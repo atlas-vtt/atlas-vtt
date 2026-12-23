@@ -1,3 +1,5 @@
+import type { TokenRingOpening } from './tokenRingStyle';
+
 /**
  * Shared token ring geometry.
  *
@@ -29,23 +31,16 @@ export function getTokenRingCenterRadius(
   return (outerDiameter + safeTokenSize) / 4;
 }
 
-/**
- * The opening of the ring image, where a framed token's art shows through its band: a circle in fractions of the
- * ring's outer radius, its centre above the ring's (`y` < 0) since the band is drawn thicker below. The map's ring
- * (`token-ring.webp`) and the portraits' (`token-ring-small.webp`) share it, as `tokenRingOpening.gpu.test.ts` measures.
- */
-export const TOKEN_RING_OPENING = Object.freeze({ y: -0.048, radius: 0.715 });
-
 /** A circle on a token's vertical through its centre, in world pixels: `y` below the centre, negative above. */
 export interface TokenRingCircle {
   y: number;
   radius: number;
 }
 
-/** The part of a framed token's art its ring leaves visible, for a ring drawn as `getTokenRingOuterDiameter` sizes it. */
-export function tokenRingOpening(tokenSize: number, strokeWidth: number = 4, ringScale: number = 1): TokenRingCircle {
+/** The part of a framed token's art a ring with `opening` leaves visible, drawn as `getTokenRingOuterDiameter` sizes it. */
+export function tokenRingOpening(opening: TokenRingOpening, tokenSize: number, strokeWidth: number = 4, ringScale: number = 1): TokenRingCircle {
   const outerRadius = getTokenRingOuterDiameter(tokenSize, strokeWidth, ringScale) / 2;
-  return { y: TOKEN_RING_OPENING.y * outerRadius, radius: TOKEN_RING_OPENING.radius * outerRadius };
+  return { y: opening.y * outerRadius, radius: opening.radius * outerRadius };
 }
 
 /**

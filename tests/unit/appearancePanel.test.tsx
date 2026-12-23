@@ -97,8 +97,12 @@ it('chooses what the tokens\' rings are made of', () => {
   );
   const ring = (name: string): HTMLElement => screen.getByRole('radio', { name });
   expect(ring('Iron').getAttribute('aria-checked')).toBe('true');
-  act(() => { fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Token ring' })).getByRole('radio', { name: 'Wood' })); });
+  act(() => { fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Token ring' })).getByRole('radio', { name: 'Walnut' })); });
   expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('wood');
+  act(() => { fireEvent.click(ring('Slim walnut')); });
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('wood-slim');
+  act(() => { fireEvent.click(ring('Oak')); });
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('oak');
   expect(ring('Iron').getAttribute('aria-checked')).toBe('false');
 });
 

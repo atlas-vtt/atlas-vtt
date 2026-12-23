@@ -1,19 +1,42 @@
 import ironRingUrl from '../../assets/token-ring.webp';
+import oakRingUrl from '../../assets/token-ring-oak.avif';
+import slimWoodRingUrl from '../../assets/token-ring-wood-slim.avif';
 import woodRingUrl from '../../assets/token-ring-wood.avif';
 
 /** What the tokens' rings are made of. The ids are stored in the settings. */
-export type TokenRingStyle = 'iron' | 'wood';
+export type TokenRingStyle = 'iron' | 'wood' | 'wood-slim' | 'oak';
 
 export const DEFAULT_TOKEN_RING_STYLE: TokenRingStyle = 'iron';
 
-/** The picture of each ring. All have the opening of `TOKEN_RING_OPENING`. */
-export const TOKEN_RING_PICTURES: Readonly<Record<TokenRingStyle, string>> = { iron: ironRingUrl, wood: woodRingUrl };
+/**
+ * Where a framed token's art shows through its ring: a circle in fractions of the ring's outer radius, `y` from the
+ * ring's centre (negative above it, where a band is drawn thicker below).
+ */
+export interface TokenRingOpening {
+  readonly y: number;
+  readonly radius: number;
+}
+
+interface TokenRingLook {
+  readonly picture: string;
+  /** Measured from the picture by `tokenRingOpening.gpu.test.ts`. */
+  readonly opening: TokenRingOpening;
+  /** Its picture has a colour of its own, which a token's colour takes the place of. */
+  readonly wooden: boolean;
+}
+
+export const TOKEN_RINGS: Readonly<Record<TokenRingStyle, TokenRingLook>> = {
+  iron: { picture: ironRingUrl, opening: { y: -0.048, radius: 0.715 }, wooden: false },
+  wood: { picture: woodRingUrl, opening: { y: -0.048, radius: 0.715 }, wooden: true },
+  'wood-slim': { picture: slimWoodRingUrl, opening: { y: -0.026, radius: 0.825 }, wooden: true },
+  oak: { picture: oakRingUrl, opening: { y: 0, radius: 0.795 }, wooden: true },
+};
 
 /** The tint of a ring without a colour: its picture as it is. */
 export const UNTINTED_RING = 0xffffff;
 
 export function isTokenRingStyle(value: unknown): value is TokenRingStyle {
-  return value === 'iron' || value === 'wood';
+  return typeof value === 'string' && Object.hasOwn(TOKEN_RINGS, value);
 }
 
 let style: TokenRingStyle = DEFAULT_TOKEN_RING_STYLE;

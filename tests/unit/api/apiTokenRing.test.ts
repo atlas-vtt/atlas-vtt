@@ -1,12 +1,14 @@
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import tokenRingImageUrl from '../../../src/app/assets/token-ring.webp';
 import { createAtlasApi } from '../../../src/app/api/atlasApi';
 import { tokenCropPlacement } from '../../../src/app/packages/components/asset-manager/token-creator/cropMath';
 import { frameImageRect } from '../../../src/app/imageProcessing/imageLayout';
-import { getTokenRingOuterDiameter, TOKEN_RING_OPENING } from '../../../src/app/pixi/token-renderer/tokenRingMetrics';
+import { getTokenRingOuterDiameter } from '../../../src/app/pixi/token-renderer/tokenRingMetrics';
+import { setTokenRingStyle, TOKEN_RINGS } from '../../../src/app/pixi/token-renderer/tokenRingStyle';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../../src/app/pixi/token-renderer/tokenSizing';
 
-const ring = createAtlasApi({} as never, () => null, '1.0.0').libraryTokens.ring();
+const { libraryTokens } = createAtlasApi({} as never, () => null, '1.0.0');
+const ring = libraryTokens.ring();
 
 it('names where a medium token\'s ring lies over the picture it is made from', () => {
   expect(ring.opening.x).toBe(0.5);
@@ -24,12 +26,23 @@ it('is the ring image\'s opening once the picture is a token\'s art on a 70 px g
   const ringRadius = getTokenRingOuterDiameter(art, computeTokenStrokeWidth(70)) / 2;
 
   expect(picture.left + toWorld(ring.opening.x) - art / 2).toBeCloseTo(0, 9);
-  expect(picture.top + toWorld(ring.opening.y) - art / 2).toBeCloseTo(TOKEN_RING_OPENING.y * ringRadius, 9);
-  expect(toWorld(ring.opening.radius)).toBeCloseTo(TOKEN_RING_OPENING.radius * ringRadius, 9);
+  expect(picture.top + toWorld(ring.opening.y) - art / 2).toBeCloseTo(TOKEN_RINGS.iron.opening.y * ringRadius, 9);
+  expect(toWorld(ring.opening.radius)).toBeCloseTo(TOKEN_RINGS.iron.opening.radius * ringRadius, 9);
   expect(toWorld(ring.outer.radius)).toBeCloseTo(ringRadius, 9);
 });
 
 it('hands on the picture the map draws the ring from', () => {
   expect(ring.picture).toBe(tokenRingImageUrl);
   expect(ring.picture.length).toBeGreaterThan(0);
+});
+
+it('shows more of the picture inside a slimmer ring the GM chose, and hands on that ring', () => {
+  onTestFinished(() => setTokenRingStyle('iron'));
+  setTokenRingStyle('wood-slim');
+  const slim = libraryTokens.ring();
+
+  expect(slim.outer).toEqual(ring.outer);
+  expect(slim.opening.radius / ring.opening.radius).toBeCloseTo(0.825 / 0.715, 6);
+  expect(slim.picture).toBe(TOKEN_RINGS['wood-slim'].picture);
+  expect(slim.picture).not.toBe(ring.picture);
 });

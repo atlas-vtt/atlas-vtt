@@ -1,6 +1,6 @@
 import type { Plugin } from 'obsidian';
 import { dataUrlToArrayBuffer } from '../audio/dataUrl';
-import { setTokenRingStyle, TOKEN_RING_PICTURES } from '../pixi/token-renderer/tokenRingStyle';
+import { setTokenRingStyle, TOKEN_RINGS, type TokenRingStyle } from '../pixi/token-renderer/tokenRingStyle';
 import { inEveryDocument } from '../platform/atlasDocuments';
 import type { SettingsService } from '../services/SettingsService';
 import './wood-token-rings.scss';
@@ -21,14 +21,17 @@ function stylesheetAddress(picture: string): string {
  */
 export function registerTokenRingStyleSync(plugin: Plugin, settings: SettingsService): void {
   const documents = new Set<Document>();
-  let woodPicture: string | null = null;
+  const addresses = new Map<TokenRingStyle, string>();
+  const addressOf = (style: TokenRingStyle): string => {
+    const address = addresses.get(style) ?? stylesheetAddress(TOKEN_RINGS[style].picture);
+    addresses.set(style, address);
+    return address;
+  };
   const apply = (doc: Document): void => {
-    const wood = settings.get('tokenRing') === 'wood';
-    if (wood) {
-      woodPicture ??= stylesheetAddress(TOKEN_RING_PICTURES.wood);
-      doc.body.style.setProperty(WOOD_RING_PROPERTY, `url("${woodPicture}")`);
-    }
-    doc.body.toggleClass(WOOD_RINGS_CLASS, wood);
+    const style = settings.get('tokenRing');
+    const { wooden } = TOKEN_RINGS[style];
+    if (wooden) doc.body.style.setProperty(WOOD_RING_PROPERTY, `url("${addressOf(style)}")`);
+    doc.body.toggleClass(WOOD_RINGS_CLASS, wooden);
   };
   const applyAll = (): void => {
     setTokenRingStyle(settings.get('tokenRing'));
@@ -45,5 +48,7 @@ export function registerTokenRingStyleSync(plugin: Plugin, settings: SettingsSer
   });
   applyAll();
   plugin.register(settings.onChange(applyAll));
-  plugin.register(() => { if (woodPicture?.startsWith('blob:')) URL.revokeObjectURL(woodPicture); });
+  plugin.register(() => {
+    for (const address of addresses.values()) if (address.startsWith('blob:')) URL.revokeObjectURL(address);
+  });
 }

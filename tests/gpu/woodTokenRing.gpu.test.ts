@@ -7,14 +7,14 @@ import { page } from 'vitest/browser';
 import type { Plugin } from 'obsidian';
 import { TokenPortrait } from '../../src/app/packages/components/shared/TokenPortrait';
 import { SpriteFactory } from '../../src/app/pixi/token-renderer/SpriteFactory';
-import { setTokenRingStyle } from '../../src/app/pixi/token-renderer/tokenRingStyle';
+import { setTokenRingStyle, TOKEN_RINGS, type TokenRingStyle } from '../../src/app/pixi/token-renderer/tokenRingStyle';
 import type { TokenGroupContainer } from '../../src/app/pixi/token-renderer/types';
 import { registerTokenRingStyleSync } from '../../src/app/plugin/tokenRingStyleSync';
 import { SettingsService } from '../../src/app/services/SettingsService';
 import type { GridSystem } from '../../src/app/grid/GridSystem';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
-/** The wooden ring as the map draws it and as a portrait shows it, with and without a colour. */
+/** The wooden rings as the map draws it and as a portrait shows it, with and without a colour. */
 
 const SIDE = 200;
 const NO_ART = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -90,11 +90,14 @@ async function inPortrait(colour: string): Promise<Rgb> {
   return meanOf(picture);
 }
 
-it('is brown without a colour and dyed in a token\'s colour, on the map as in a portrait', async () => {
+const WOODEN = (Object.keys(TOKEN_RINGS) as TokenRingStyle[]).filter((style) => TOKEN_RINGS[style].wooden);
+
+it.each(WOODEN)('%s is brown without a colour and dyed in a token\'s colour, on the map as in a portrait', async (style) => {
   let redraw = (): void => undefined;
-  const redrawn = new Promise<void>((resolve) => { redraw = resolve; });
   factory.setTokenRingTextureReadyCallback(() => redraw());
-  settings.set('tokenRing', 'wood');
+  // From here on: the ring before it, already loaded, calls back at once.
+  const redrawn = new Promise<void>((resolve) => { redraw = resolve; });
+  settings.set('tokenRing', style);
   await redrawn;
 
   for (const colour of ['#ffffff', '#2563eb', '#dc2626', '#9333ea']) {

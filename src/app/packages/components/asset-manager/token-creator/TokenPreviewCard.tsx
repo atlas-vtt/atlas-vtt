@@ -1,6 +1,6 @@
 import { TokenRingToggle } from './TokenRingToggle';
 import { TokenSizeSelect } from './TokenSizeSelect';
-import { onTokenRingStyleChange, TOKEN_RING_PICTURES, tokenRingStyle } from '../../../../pixi/token-renderer/tokenRingStyle';
+import { onTokenRingStyleChange, TOKEN_RINGS, tokenRingStyle } from '../../../../pixi/token-renderer/tokenRingStyle';
 import React, { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Check, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { cn } from '../../../../../utils/cn';
@@ -30,7 +30,7 @@ const ENTER_STAGGER_CAP = 12;
 
 function RingImage(): React.JSX.Element {
   const style = useSyncExternalStore(onTokenRingStyleChange, tokenRingStyle);
-  return <img className="atlas-token-card__ring" src={TOKEN_RING_PICTURES[style]} alt="" />;
+  return <img className="atlas-token-card__ring" src={TOKEN_RINGS[style].picture} alt="" />;
 }
 
 /** Natural size of the image behind a URL, for aspect-aware drag limits. */

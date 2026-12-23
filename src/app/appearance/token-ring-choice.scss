@@ -5,6 +5,7 @@ $ring-size: 56px;
 // The kinds of token ring side by side (TokenRingRow.tsx), the chosen one outlined as the chosen swatch is.
 .atlas-token-ring-choice {
   display: flex;
+  flex-wrap: wrap;
   gap: $spacing-l;
   // The chosen ring's outline stands outside it: room for it, so no parent clips it.
   padding: $border-width-l * 2;

@@ -1,7 +1,7 @@
 import { CanvasSource, Texture } from 'pixi.js';
 import { loadAsset } from '../utils/assetLifecycle';
 import { textureCanvas } from '../utils/textureCanvas';
-import { TOKEN_RING_PICTURES, tokenRingStyle, UNTINTED_RING, type TokenRingStyle } from './tokenRingStyle';
+import { TOKEN_RINGS, tokenRingStyle, UNTINTED_RING, type TokenRingStyle } from './tokenRingStyle';
 
 interface RingTextures {
   /** The ring without a colour. */
@@ -38,7 +38,7 @@ function pendingRings(style: TokenRingStyle): Promise<RingTextures | null> {
 async function loadRings(style: TokenRingStyle): Promise<RingTextures | null> {
   try {
     const texture = await loadAsset<Texture>({
-      src: TOKEN_RING_PICTURES[style],
+      src: TOKEN_RINGS[style].picture,
       parser: 'texture',
       data: {
         autoGenerateMipmaps: true,
@@ -46,7 +46,7 @@ async function loadRings(style: TokenRingStyle): Promise<RingTextures | null> {
       },
     });
     if (!(texture instanceof Texture) || texture === Texture.EMPTY) return null;
-    const rings = { bare: texture, dyed: style === 'wood' ? withoutColour(texture) : texture };
+    const rings = { bare: texture, dyed: TOKEN_RINGS[style].wooden ? withoutColour(texture) : texture };
     loadedRings.set(style, rings);
     return rings;
   } catch (error) {

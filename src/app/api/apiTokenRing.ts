@@ -1,6 +1,6 @@
 import { tokenCropPlacement } from '../packages/components/asset-manager/token-creator/cropMath';
 import { getTokenRingOuterDiameter, tokenRingOpening } from '../pixi/token-renderer/tokenRingMetrics';
-import { TOKEN_RING_PICTURES, tokenRingStyle } from '../pixi/token-renderer/tokenRingStyle';
+import { TOKEN_RINGS, tokenRingStyle } from '../pixi/token-renderer/tokenRingStyle';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from '../pixi/token-renderer/tokenSizing';
 import type { PictureCircle, TokenRing } from './apiTypes';
 
@@ -17,6 +17,7 @@ export function tokenRing(): TokenRing {
   const stroke = computeTokenStrokeWidth(CELL);
   const pictureSide = art * tokenCropPlacement(1, { x: 0, y: 0 }).width;
   const circle = (y: number, radius: number): PictureCircle => Object.freeze({ x: 0.5, y: 0.5 + y / pictureSide, radius: radius / pictureSide });
-  const opening = tokenRingOpening(art, stroke);
-  return Object.freeze({ opening: circle(opening.y, opening.radius), outer: circle(0, getTokenRingOuterDiameter(art, stroke) / 2), picture: TOKEN_RING_PICTURES[tokenRingStyle()] });
+  const ring = TOKEN_RINGS[tokenRingStyle()];
+  const opening = tokenRingOpening(ring.opening, art, stroke);
+  return Object.freeze({ opening: circle(opening.y, opening.radius), outer: circle(0, getTokenRingOuterDiameter(art, stroke) / 2), picture: ring.picture });
 }
