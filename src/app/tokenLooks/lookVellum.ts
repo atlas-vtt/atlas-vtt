@@ -1,0 +1,38 @@
+import { isHexColor } from '../utils/hexColor';
+import type { LookBackground, Vellum } from './lookTypes';
+
+/**
+ * What a look names in place of a vellum picture not made yet: a token in the making (a creator's card, a plugin's
+ * card) gets its vellum made at its save, from its art as it is then. Names no file, so nothing draws it.
+ */
+export const VELLUM_TO_MAKE = 'atlas:vellum';
+
+/** The vellum `background` is, or null for none: a `vellum` this version cannot read is a picture like any other. */
+export function vellumOf(background: LookBackground | null | undefined): Vellum | null {
+  if (!background || !('picture' in background)) return null;
+  const { vellum } = background;
+  return vellum === true || isHexColor(vellum) ? vellum : null;
+}
+
+/** A background of vellum whose picture is still to be made. */
+export const vellumToMake = (vellum: Vellum): LookBackground => ({ picture: VELLUM_TO_MAKE, vellum });
+
+/** Whether `background` is vellum whose picture is still to be made. */
+export const vellumWaits = (background: LookBackground | null | undefined): boolean =>
+  vellumOf(background) !== null && background !== null && background !== undefined && 'picture' in background && background.picture === VELLUM_TO_MAKE;
+
+/** Below this chroma (HSV saturation times value) a colour has no hue worth following: its vellum keeps its own warm tone. */
+const GREY = 0.06;
+
+/** The hue in [0, 1) the vellum of `colour` (`#rrggbb`) is tinted toward; null for a grey, whose vellum is untinted. */
+export function vellumHue(colour: string): number | null {
+  const value = Number.parseInt(colour.slice(1), 16);
+  const r = ((value >> 16) & 255) / 255;
+  const g = ((value >> 8) & 255) / 255;
+  const b = (value & 255) / 255;
+  const max = Math.max(r, g, b);
+  const chroma = max - Math.min(r, g, b);
+  if (chroma < GREY) return null;
+  const hue = max === r ? ((g - b) / chroma + 6) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
+  return hue / 6;
+}

@@ -1,13 +1,15 @@
 import React, { useEffect, useRef } from 'react';
-import { ImagePlus } from 'lucide-react';
+import { ImagePlus, Sparkles } from 'lucide-react';
 import { SegmentedControl } from '../packages/components/primitives/SegmentedControl';
 import { LabelTooltip } from '../packages/components/primitives/tooltip';
-import type { LookBackground } from '../tokenLooks/lookTypes';
+import type { LookBackground, Vellum } from '../tokenLooks/lookTypes';
+import { vellumOf } from '../tokenLooks/lookVellum';
+import { vellumSwatch } from './vellum/vellumSwatches';
 import { t } from '../i18n';
-import { BACKGROUND_GRADIENTS, MIXED, RING_COLOURS, type PanelChange, type Shared } from './ringPanelModel';
+import { MIXED, RING_COLOURS, VELLUM_HUES, type PanelChange, type Shared } from './ringPanelModel';
 
 /** A colour input drawn as a swatch; it tells its colour once, when the picker closes (`change`), not at every step. */
-function ColourPick({ value, label, active, onPick }: { value: string; label: string; active: boolean; onPick: (colour: string) => void }): React.JSX.Element {
+function ColourPick({ value, label, active, onPick, fill, disabled = false }: { value: string; label: string; active: boolean; onPick: (colour: string) => void; fill?: string; disabled?: boolean }): React.JSX.Element {
   const input = useRef<HTMLInputElement>(null);
   const pick = useRef(onPick);
   pick.current = onPick;
@@ -19,28 +21,46 @@ function ColourPick({ value, label, active, onPick }: { value: string; label: st
     return () => element.removeEventListener('change', changed);
   }, []);
   return (
-    <span className={`atlas-swatch atlas-swatch--custom atlas-look-swatch${active ? ' atlas-look-swatch--on' : ''}`} style={active ? { background: value } : undefined}>
+    <span className={`atlas-swatch atlas-swatch--custom atlas-look-swatch${active ? ' atlas-look-swatch--on' : ''}`} style={active ? { background: fill ?? value } : undefined}>
       <LabelTooltip label={label}>
-        <input ref={input} type="color" aria-label={label} defaultValue={/^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'} />
+        <input ref={input} type="color" aria-label={label} disabled={disabled} defaultValue={/^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'} />
       </LabelTooltip>
     </span>
   );
 }
 
-function Swatch({ label, on, fill, none = false, onClick }: { label: string; on: boolean; fill?: string; none?: boolean; onClick: () => void }): React.JSX.Element {
+interface SwatchProps {
+  label: string;
+  on: boolean;
+  fill?: string;
+  none?: boolean;
+  /** Said in place of `label` where the swatch cannot be chosen. */
+  disabled?: string | null;
+  className?: string;
+  children?: React.ReactNode;
+  onClick: () => void;
+}
+
+function Swatch({ label, on, fill, none = false, disabled = null, className = '', children, onClick }: SwatchProps): React.JSX.Element {
   return (
-    <LabelTooltip label={label}>
+    <LabelTooltip label={disabled ?? label}>
       <button
         type="button"
         aria-label={label}
         aria-pressed={on}
-        className={`atlas-swatch atlas-look-swatch${none ? ' atlas-look-swatch--none' : ''}${on ? ' atlas-look-swatch--on' : ''}`}
+        aria-disabled={disabled !== null}
+        className={`atlas-swatch atlas-look-swatch${none ? ' atlas-look-swatch--none' : ''}${on ? ' atlas-look-swatch--on' : ''}${disabled !== null ? ' atlas-look-swatch--off' : ''} ${className}`}
         style={fill ? { background: fill } : undefined}
-        onClick={onClick}
-      />
+        onClick={disabled === null ? onClick : undefined}
+      >
+        {children}
+      </button>
     </LabelTooltip>
   );
 }
+
+/** A swatch's fill of vellum in `vellum`'s colour. */
+const vellumFill = (vellum: Vellum): string => `center / cover no-repeat url("${vellumSwatch(vellum)}")`;
 
 function Row({ label, wide = false, children }: { label: string; wide?: boolean; children: React.ReactNode }): React.JSX.Element {
   return (
@@ -66,33 +86,46 @@ export function ColourRow({ value, onChange }: { value: Shared<string | null>; o
   );
 }
 
-const gradient = (colours: readonly [string, string]): string => `radial-gradient(circle at 40% 30%, ${colours[0]}, ${colours[1]})`;
-const sameBackground = (a: LookBackground | null | undefined, b: LookBackground | null): boolean => JSON.stringify(a ?? null) === JSON.stringify(b);
-
 interface BackgroundRowProps {
   value: Shared<LookBackground | null | undefined>;
   onChange: (change: PanelChange) => void;
   /** Asks for a picture (the vault's or the computer's) and gives its vault path. */
   onPicture: (anchor: HTMLElement) => void;
+  /** Why no token here can show vellum (a painting fills its square); null where one can. */
+  noVellum?: string | null;
 }
 
-export function BackgroundRow({ value, onChange, onPicture }: BackgroundRowProps): React.JSX.Element {
+const isHue = (vellum: Vellum | null): boolean => typeof vellum === 'string' && VELLUM_HUES.some(({ colour }) => colour === vellum.toLowerCase());
+
+export function BackgroundRow({ value, onChange, onPicture, noVellum = null }: BackgroundRowProps): React.JSX.Element {
   const current = value === MIXED ? undefined : value;
-  const colour = current && 'colour' in current ? current.colour : null;
-  const picture = current !== undefined && current !== null && 'picture' in current;
+  const vellum = vellumOf(current);
+  const picture = current !== undefined && current !== null && 'picture' in current && vellum === null;
+  const own = typeof vellum === 'string' && !isHue(vellum) ? vellum : null;
   return (
     <Row label={t('ringPanel.background')}>
       <Swatch label={t('ringPanel.none')} none on={value !== MIXED && (value === null || value === undefined)} onClick={() => onChange({ background: null })} />
-      {BACKGROUND_GRADIENTS.map((entry) => (
+      <Swatch label={t('ringPanel.vellum')} className="atlas-look-swatch--vellum" fill={vellumFill(true)} on={vellum === true} disabled={noVellum} onClick={() => onChange({ vellum: true })}>
+        <Sparkles aria-hidden />
+      </Swatch>
+      {VELLUM_HUES.map((entry) => (
         <Swatch
           key={entry.id}
-          label={t(`ringPanel.gradient.${entry.id}` as 'ringPanel.gradient.dusk')}
-          fill={gradient(entry.colours)}
-          on={value !== MIXED && sameBackground(value, { gradient: entry.colours })}
-          onClick={() => onChange({ background: { gradient: [...entry.colours] } })}
+          label={t(`ringPanel.vellumHue.${entry.id}`)}
+          fill={vellumFill(entry.colour)}
+          on={typeof vellum === 'string' && vellum.toLowerCase() === entry.colour}
+          disabled={noVellum}
+          onClick={() => onChange({ vellum: entry.colour })}
         />
       ))}
-      <ColourPick value={colour ?? '#3a3a3a'} label={t('ringPanel.backgroundColour')} active={colour !== null} onPick={(next) => onChange({ background: { colour: next } })} />
+      <ColourPick
+        value={own ?? '#a08060'}
+        label={noVellum ?? t('ringPanel.vellumColour')}
+        active={own !== null}
+        {...(own !== null && { fill: vellumFill(own) })}
+        disabled={noVellum !== null}
+        onPick={(next) => onChange({ vellum: next.toLowerCase() })}
+      />
       <LabelTooltip label={t('ringPanel.backgroundPicture')}>
         <button
           type="button"

@@ -1,4 +1,5 @@
-import type { LookBackground, TokenLook } from '../tokenLooks/lookTypes';
+import type { LookBackground, TokenLook, Vellum } from '../tokenLooks/lookTypes';
+import { vellumToMake } from '../tokenLooks/lookVellum';
 
 /**
  * What the ring panel shows and changes of one token. `ring` undefined follows the default ring;
@@ -16,6 +17,8 @@ export type PanelChange =
   | { readonly ring: string | null }
   | { readonly colour: string | null }
   | { readonly background: LookBackground | null }
+  /** Vellum, whose picture each token's host makes from that token's art. */
+  | { readonly vellum: Vellum }
   | { readonly over: boolean };
 
 /** The panel's part: everything, or only the rings (the default ring of Appearance). */
@@ -75,6 +78,7 @@ export function lookWith(look: TokenLook | undefined, change: PanelChange, below
   }
   // A ring may bring a background of its own, which only a stored none keeps away.
   if ('background' in change) next.background = change.background;
+  if ('vellum' in change) next.background = vellumToMake(change.vellum);
   if ('over' in change) {
     if (change.over) next.over = 'top';
     else if (below?.over !== undefined && below.over !== null) next.over = null;
@@ -99,12 +103,15 @@ export function tagsFromText(text: string): string[] {
   return [...new Set(text.split(',').map((tag) => tag.trim()).filter(Boolean))];
 }
 
-/** Backgrounds offered as swatches: a few gradients that sit well behind most art. */
-export const BACKGROUND_GRADIENTS: readonly { readonly id: string; readonly colours: [string, string] }[] = [
-  { id: 'dusk', colours: ['#6f5a86', '#2b2338'] },
-  { id: 'moss', colours: ['#7c8b5a', '#2c3420'] },
-  { id: 'ochre', colours: ['#c79a5b', '#54381d'] },
-  { id: 'slate', colours: ['#6d8698', '#25313b'] },
+/**
+ * Vellum in four fixed hues, beside the art's own: quiet and warm, as the art's own reads, none dark. Only their hue
+ * counts (`vellumHue`): the vellum keeps its own lightness and softness.
+ */
+export const VELLUM_HUES: readonly { readonly id: 'plum' | 'sage' | 'ochre' | 'slate'; readonly colour: string }[] = [
+  { id: 'plum', colour: '#9a7896' },
+  { id: 'sage', colour: '#8fa07e' },
+  { id: 'ochre', colour: '#c4a064' },
+  { id: 'slate', colour: '#7f93a3' },
 ];
 
 /** Ring colours offered as swatches, the token menu's Ring Color's own; any other comes from the colour picker. */

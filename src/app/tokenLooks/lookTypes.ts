@@ -44,11 +44,17 @@ export interface Ring {
   readonly licence?: string;
 }
 
-/** What lies behind see-through art. */
+/** Vellum's colour: the art's own (`true`), or `#rrggbb` that its hue follows. */
+export type Vellum = true | string;
+
+/**
+ * What lies behind see-through art. Vellum is a picture Atlas made of it and the art's shadows (`vellum` says in what
+ * colour), so every reader that knows pictures draws it, and the panel knows what to make anew.
+ */
 export type LookBackground =
   | { colour: string }
   | { gradient: [string, string] }
-  | { picture: string };
+  | { picture: string; vellum?: Vellum };
 
 /** The art as drawn: a whole picture (vault path), its longer side in token diameters and its offset from the centre. */
 export interface LookArt {

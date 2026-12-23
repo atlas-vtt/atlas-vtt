@@ -46,7 +46,7 @@ export interface PortraitEffect {
 }
 
 /** The art disc and the band of the ring a portrait of today draws: art inset 5 % under the ring, whose outer edge is the box. */
-const FOOTPRINT = { diameter: 0.9, inset: 0.05 } as const;
+export const PORTRAIT_FOOTPRINT = { diameter: 0.9, inset: 0.05 } as const;
 /** Art laid out as a square: CSS fits the picture into it by its own proportions (`contain`), as the layout would. */
 const SQUARE = { width: 1, height: 1 } as const;
 const TOKEN: LookBox = { x: -0.5, y: -0.5, width: 1, height: 1 };
@@ -134,7 +134,7 @@ function clipStyle(clip: LookClip, prefix: string, shape: string | null, round: 
  * did, with nothing added.
  */
 export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | null, fit: PortraitFit = 'silhouette', ghost = false): PortraitDrawing {
-  const layout = layOutLook(shown, FOOTPRINT, SQUARE);
+  const layout = layOutLook(shown, PORTRAIT_FOOTPRINT, SQUARE);
   const { view, cut } = windowOf(layout.parts, fit);
   const classes: string[] = cut ? [`${MODIFIER}close`] : [];
   const style: Record<string, string> = {};

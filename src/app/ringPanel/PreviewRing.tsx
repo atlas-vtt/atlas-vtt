@@ -17,6 +17,9 @@ import { RingPanel } from './RingPanel';
 import { RingPopover } from './RingPopover';
 import { useDefaultRing, useRingLibrary } from './useRingLibrary';
 import { useShownLook } from './useShownLook';
+import { useCardVellum, type CardLook } from './vellum/cardVellum';
+import { cardArtSource } from './vellum/artSources';
+import { vellumOf } from '../tokenLooks/lookVellum';
 import { cardFramed, ringDefaultsOf, type RingDefaults } from './cardFrame';
 
 /** What the creator lends its cards' panels: plugins' entries for the cards a panel is open for, and the way to choose an edited token's picture again. */
@@ -55,11 +58,6 @@ export function keepsStoredArt(preview: TokenPreview, defaults: RingDefaults): b
   return preview.imageScale === imageScale && preview.imagePosition.x === imagePosition.x && preview.imagePosition.y === imagePosition.y;
 }
 
-/** A card's token as its portrait draws it: its look, with the art where the card puts it, and the art's address. */
-export interface CardLook {
-  readonly look: PortraitLook;
-  readonly art: string | null;
-}
 
 /**
  * `shown` wearing `art` as its whole picture, loaded from `url`: a card's upload is no file of the vault yet, so the
@@ -85,11 +83,13 @@ export function useCardFigure(app: App, preview: TokenPreview, known?: { width: 
   const size = known ?? loaded;
   const { previewUrl, imageScale, imagePosition } = preview;
   const framed = cardFramed(preview, defaults);
-  return useMemo((): CardLook => {
+  const figure = useMemo((): CardLook => {
     if (stored) return { look: lookWithArt(shown, stored.art, stored.url), art: stored.url };
     if (!size || !previewUrl) return { look: { shown, pictureUrl: panelPictureUrl }, art: null };
     return { look: lookWithArt(shown, cardArt(previewUrl, imageScale, imagePosition, size, framed), previewUrl), art: previewUrl };
   }, [shown, stored, size, previewUrl, imageScale, imagePosition, framed]);
+  const source = useMemo(() => (figure.art ? cardArtSource(figure.art, preview.file) : null), [figure.art, preview.file]);
+  return useCardVellum(figure, vellumOf(preview.look?.background), preview.name, source);
 }
 
 interface PreviewRingProps {
