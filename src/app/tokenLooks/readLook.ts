@@ -69,7 +69,7 @@ const readOpening = (value: unknown): RingOpening =>
  */
 export function readRing(value: unknown): Ring | null {
   if (!isRecord(value) || !isText(value.id) || !isBesideRing(value.picture)) return null;
-  const optional = (key: 'animation' | 'background', check: (field: unknown) => boolean): Partial<Ring> => (check(value[key]) ? { [key]: value[key] as string } : {});
+  const optional = (key: 'animation' | 'background' | 'shape', check: (field: unknown) => boolean): Partial<Ring> => (check(value[key]) ? { [key]: value[key] as string } : {});
   const text = (key: 'source' | 'author' | 'licence'): Partial<Ring> => (isText(value[key]) ? { [key]: value[key] } : {});
   return {
     id: value.id,
@@ -77,7 +77,9 @@ export function readRing(value: unknown): Ring | null {
     ...(Array.isArray(value.tags) && { tags: value.tags.filter(isText) }),
     picture: value.picture,
     ...optional('animation', isBesideRing),
+    ...(isSize(value.aspect) && { aspect: value.aspect }),
     opening: readOpening(value.opening),
+    ...optional('shape', isBesideRing),
     span: isSize(value.span) ? value.span : 1,
     colouring: value.colouring === 'none' ? 'none' : 'recolour',
     ...optional('background', isBesideRing),

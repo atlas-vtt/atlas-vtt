@@ -19,10 +19,10 @@ export interface LibraryRing {
 /** A new ring: its pictures name files of `files` it is added with. */
 export type NewRing = Omit<Ring, 'id'>;
 
-/** What may change of a ring: anything but its id and its pictures. */
-export type RingEdit = Partial<Omit<Ring, 'id' | 'picture' | 'animation' | 'background'>>;
+const PICTURE_FIELDS = ['picture', 'animation', 'background', 'shape'] as const;
 
-const PICTURE_FIELDS = ['picture', 'animation', 'background'] as const;
+/** What may change of a ring: anything but its id and its pictures. */
+export type RingEdit = Partial<Omit<Ring, 'id' | (typeof PICTURE_FIELDS)[number]>>;
 
 const clampScale = (value: number): number => Math.min(LOOK_SCALE.max, Math.max(LOOK_SCALE.min, value));
 
@@ -35,6 +35,8 @@ function shownOwnRing(ring: Ring): ShownRing {
     picture: beside(ring.picture),
     animation: ring.animation ? beside(ring.animation) : null,
     opening: ring.opening,
+    aspect: ring.aspect ?? 1,
+    shape: ring.shape ? beside(ring.shape) : null,
     span: clampScale(ring.span),
     recolours: ring.colouring === 'recolour',
     background: ring.background ? beside(ring.background) : null,

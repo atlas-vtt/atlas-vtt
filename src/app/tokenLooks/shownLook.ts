@@ -15,6 +15,10 @@ export interface ShownRing {
   readonly picture: PictureRef;
   readonly animation: PictureRef | null;
   readonly opening: RingOpening;
+  /** The picture's height by its width. */
+  readonly aspect: number;
+  /** Where an opening that is no circle shows the art, laid over the ring's picture. */
+  readonly shape: PictureRef | null;
   /** Its width in token diameters, held to `LOOK_SCALE`. */
   readonly span: number;
   /** Whether the token's colour dyes it. */
@@ -28,7 +32,7 @@ export type ShownBackground =
   | { readonly kind: 'gradient'; readonly colours: readonly [string, string] }
   | { readonly kind: 'picture'; readonly picture: PictureRef };
 
-/** The art: the token's own (`picture` null) or a whole picture, its size in token diameters and its offset in them. */
+/** The art: the token's own (`picture` null; `scale` 1 as Atlas always drew it) or a whole picture, its longer side in token diameters; its offset in them. */
 export interface ShownArt {
   readonly picture: PictureRef | null;
   readonly scale: number;

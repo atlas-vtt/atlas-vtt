@@ -23,7 +23,14 @@ export interface Ring {
   readonly picture: string;
   /** A moving picture; the still `picture` always exists beside it. */
   readonly animation?: string;
+  /** The picture's height by its width; absent for a square one. */
+  readonly aspect?: number;
   readonly opening: RingOpening;
+  /**
+   * For an opening that is no circle (a shield, an arch): a picture laid over the ring's own, opaque
+   * where the art may show. `opening` is then the largest circle inside it.
+   */
+  readonly shape?: string;
   /** The picture's width in token diameters: 1 fits the square, up to `LOOK_SCALE.max`. */
   readonly span: number;
   /** Whether a token's colour dyes the ring. */
@@ -41,7 +48,7 @@ export type LookBackground =
   | { gradient: [string, string] }
   | { picture: string };
 
-/** The art as drawn: a whole picture (vault path), its size in token diameters and its offset from the centre. */
+/** The art as drawn: a whole picture (vault path), its longer side in token diameters and its offset from the centre. */
 export interface LookArt {
   picture: string;
   scale: number;
@@ -49,7 +56,7 @@ export interface LookArt {
   y: number;
 }
 
-/** What of the art rises over the ring: all of it, or what a painted mask (vault path) keeps. */
+/** What of the art rises over the ring: its part above the token's centre, or what a painted mask over the art's picture (vault path) keeps. */
 export type LookOver = 'top' | { mask: string };
 
 /** A picture drawn behind the token or in front of it, `span` token diameters wide. */

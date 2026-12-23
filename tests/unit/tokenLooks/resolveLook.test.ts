@@ -5,7 +5,7 @@ import type { ShownRing } from '../../../src/app/tokenLooks/shownLook';
 
 const OWN: ShownRing = {
   id: 'ring_fire', builtIn: false, picture: { kind: 'vault', path: 'atlas-vtt/rings/ring_fire.webp' }, animation: null,
-  opening: { x: 0, y: 0, radius: 0.6 }, span: 1.4, recolours: false, background: { kind: 'vault', path: 'atlas-vtt/rings/back.webp' },
+  opening: { x: 0, y: 0, radius: 0.6 }, aspect: 1, shape: null, span: 1.4, recolours: false, background: { kind: 'vault', path: 'atlas-vtt/rings/back.webp' },
 };
 const ringOf = (id: string): ShownRing | null => (id === OWN.id ? OWN : shownBuiltInRing(id));
 const shown = (placed: object, library: object | null, defaultRing: string | null = 'atlas:iron') => resolveShownLook(placed, library, defaultRing, ringOf);

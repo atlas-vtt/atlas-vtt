@@ -50,6 +50,8 @@ const shown = new Map(BUILT_IN.map((ring): [string, ShownRing] => [ring.id, Obje
   picture: Object.freeze({ kind: 'built-in', ringId: ring.id }),
   animation: null,
   opening: ring.opening,
+  aspect: 1,
+  shape: null,
   span: 1,
   recolours: true,
   background: null,
