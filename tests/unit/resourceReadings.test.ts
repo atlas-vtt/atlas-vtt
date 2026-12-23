@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { readingOf, type ResourceRules } from '../../src/app/resources/collectionResources';
+import { atHome } from '../../src/app/resources/otherReadings';
+import type { ResourceHolder } from '../../src/app/resources/resourceTypes';
 import { followedToken, readAlike } from '../../src/app/resources/rulesFollowing';
 import { syncedReadings } from '../../src/app/resources/statblockResourceSync';
 import { HP } from '../mocks/resourceFixtures';
@@ -127,6 +129,35 @@ describe('a statblock that holds both hp and health', () => {
     const { token } = followedToken({ statblockPath: 'Both.md', resources: { hp: { current: 28, max: 31 } } }, rules, { fields });
     expect(token).toMatchObject({ resources: { hp: { current: 20, max: 20 } }, otherReadings: { hp: { 'drains:health': { current: 28, max: 31 } } } });
     expect(syncedReadings(token, { ...fields, hp: 9 })).toEqual({ hp: { 'drains:health': { current: 28, max: 31 } } });
+  });
+});
+
+describe('a collection that reads hp beside a campaign that reads hit_points', () => {
+  const rules: ResourceRules = { collection: [HP], campaign: [{ ...HP, field: 'hit_points' }], plays: 'campaign', known: true };
+  type Bar = { readonly current: number; readonly max: number } | undefined;
+  /** A creature with `bar` that comes to the table, is hurt to `left` there, goes to its map's file, and comes to the table again. */
+  const evening = (fields: Readonly<Record<string, unknown>>, bar: Bar, left: number | null, emptyFields: readonly string[] = []): { readonly came: Bar; readonly filed: ResourceHolder; readonly again: Bar } => {
+    const follow = (token: ResourceHolder): ResourceHolder => followedToken({ ...token, statblockPath: 'Orc.md' }, rules, { fields, emptyFields }).token;
+    const came = follow(bar ? { resources: { hp: bar } } : {});
+    const shown = came.resources?.hp;
+    const { resources, otherReadings } = atHome(left === null || !shown ? came : { ...came, resources: { hp: { ...shown, current: left } } });
+    return { came: shown, filed: { resources, otherReadings }, again: follow({ resources, otherReadings }).resources?.hp };
+  };
+
+  it('has one value of a creature whose statblock has one of the two', () => {
+    expect(evening({ hp: 20 }, { current: 15, max: 20 }, 5)).toEqual({ came: { current: 15, max: 20 }, filed: { resources: { hp: { current: 5, max: 20 } } }, again: { current: 5, max: 20 } });
+  });
+
+  it('keeps the damage by one field where the creature had no number by the other yet', () => {
+    const { came, filed, again } = evening({ hp: 20, hit_points: 44 }, undefined, 30);
+    expect([came, again]).toEqual([{ current: 44, max: 44 }, { current: 30, max: 44 }]);
+    expect(filed.resources?.hp).toBeUndefined();
+  });
+
+  it.each([['the campaign\'s field is empty', { hp: 20, hit_points: '' }, ['hit_points']], ['it is empty and nobody says so', { hp: 20, hit_points: '' }, []]])('gives nothing of the collection\'s number away where %s', (_what, fields, empty) => {
+    const { came, filed } = evening(fields, { current: 15, max: 20 }, null, empty);
+    expect(came).toBeUndefined();
+    expect(filed.resources).toEqual({ hp: { current: 15, max: 20 } });
   });
 });
 

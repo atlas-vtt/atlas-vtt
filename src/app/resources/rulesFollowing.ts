@@ -5,7 +5,7 @@
  */
 import { shownFieldsOf } from '../statblocks/model/resolvedTypes';
 import { playedResources, readingOf, readingsOf, type ResourceRules } from './collectionResources';
-import { nameIn, otherNameIn, otherNames, readingParts, readingsHeld, shownReading, turned, type Turn } from './otherReadings';
+import { nameIn, otherNameIn, otherNames, readingParts, readingsHeld, renamed, shownReading, turned, type Turn } from './otherReadings';
 import { matchingKey } from './resourceFields';
 import type { FieldMeanings } from '../statblocks/resolve/fieldMeanings';
 import { isSpent, spentValue, startingValue, withCurrent } from './resourceValues';
@@ -75,10 +75,10 @@ export function followedToken<T extends LinkedToken>(token: T, rules: ResourceRu
   if (!rules.known) return { token, wantsStatblock: false };
   const read = statblock ?? null;
   const fields = read ? shownFieldsOf(read) : {};
-  /** Whether a value is held by a reading, maybe under its field's other name. */
-  const holds = (held: ReadingValues, reading: Reading): boolean => {
+  /** The name a value is held by a reading under: its field's other one only where the creature has that field but once. */
+  const nameOf = (held: ReadingValues, reading: Reading): Reading => {
     const name = nameIn(held, reading);
-    return held[name] !== undefined && readAlike(fields, name, reading, read?.meanings);
+    return readAlike(fields, name, reading, read?.meanings) ? name : reading;
   };
   const unread = Boolean(token.statblockPath) && statblock === undefined;
   const applying = new Map(playedResources(rules).map((definition) => [definition.key, definition]));
@@ -92,37 +92,59 @@ export function followedToken<T extends LinkedToken>(token: T, rules: ResourceRu
       wantsStatblock = true;
       continue;
     }
-    const from = shownReading(token, key, home, () => readAlike(fields, home, otherNames(home)[0]!, read?.meanings));
+    const twoNames = otherNames(home).includes(shown);
+    // Whether the two names are one field is the statblock's to say, once
+    if (unread && twoNames && mark?.shown !== shown) {
+      wantsStatblock = true;
+      continue;
+    }
+    const alike = twoNames && (unread ? mark?.alike === true : readAlike(fields, home, shown, read?.meanings));
+    let from = shownReading(token, key, home, () => readAlike(fields, home, otherNames(home)[0]!, read?.meanings));
     const own = rules.collection.find((each) => each.key === key);
     const definition = applying.get(key) ?? own;
-    const held = readingsHeld(token, key, from);
-    // Of a number that names no reading beside one that does, the named one tells how the creature is
-    const known = nameIn(held, home);
-    const last = from === UNTRACKED && held[known] ? known : from;
+    let held = readingsHeld(token, key, from);
     let gained = false;
-
-    // The collection reads it otherwise since the token heard of it last
-    const was = nameIn(held, mark?.home ?? home);
-    const before = mark && mark.home !== home ? held[was] : undefined;
-    if (before && own && !held[home]) {
-      if (unread && (!before.maxByHand || otherNameIn(held, home))) {
+    // What it holds by the collection's reading under the field's other name goes under the collection's, unless that name is asked for
+    const twin = held[home] ? undefined : otherNameIn(held, home);
+    if (twin && twin !== shown) {
+      if (unread && !mark?.alike) {
         wantsStatblock = true;
         continue;
       }
-      const value = holds(held, home) ? undefined : carried(own, read, before, was);
+      if (mark?.alike || readAlike(fields, twin, home, read?.meanings)) {
+        held = renamed(held, twin, home);
+        if (from === twin) from = home;
+        gained = true;
+      }
+    }
+    // Of a number that names no reading beside one that does, the named one tells how the creature is
+    const known = nameOf(held, home);
+    const last = from === UNTRACKED && held[known] ? known : from;
+
+    // The collection reads it otherwise since the token heard of it last
+    const old = mark?.home ?? home;
+    const was = nameOf(held, old);
+    const before = mark && mark.home !== home ? held[was] : undefined;
+    if (before && own && !held[home]) {
+      if (unread && (!before.maxByHand || was !== old || otherNameIn(held, home))) {
+        wantsStatblock = true;
+        continue;
+      }
+      const value = held[nameOf(held, home)] ? undefined : carried(own, read, before, was);
       if (value) held[home] = value;
-      gained = value !== undefined;
+      gained ||= value !== undefined;
     }
     if (!held[shown] && (definition || otherNameIn(held, shown))) {
       if (unread) {
         wantsStatblock = true;
         continue;
       }
-      const start = definition && !holds(held, shown) ? started(definition, read, from === shown ? undefined : held[last], last) : undefined;
+      held = renamed(held, nameOf(held, shown), shown);
+      const start = definition && !held[shown] ? started(definition, read, from === shown ? undefined : held[last], last) : undefined;
       if (start) held[shown] = start;
       gained ||= start !== undefined;
     }
-    if (gained || from !== shown || mark?.home !== (home === shown ? undefined : home)) turns[key] = { held, shown, home };
+    if (gained || from !== shown || mark?.home !== (home === shown ? undefined : home) || (mark?.alike === true) !== alike) turns[key] = { held, shown, home, alike };
   }
   return { token: Object.keys(turns).length > 0 ? turned(token, turns) : token, wantsStatblock };
 }
