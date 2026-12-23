@@ -24,19 +24,22 @@ export function rollStart(seconds = 1.75): number {
     if (roll !== serial) return;
     const now = c.currentTime;
     if (end <= now) return;
-    if (now - start < 0.12) play({ urls: POOLS.cast, gain: 0.81, highpass: 90, lowpass: 5200, rate: jitter(0.074) });
+    if (now - start < 0.12) play({ urls: POOLS.cast, gain: 0.68, rate: jitter(0.074) });
 
     const rate = Math.min(1.03, Math.max(0.97, SPIN_SECONDS / seconds)) * jitter(0.046);
     const when = Math.max(now, end - SPIN_SECONDS / rate);
     // Staggering a large pool can take a full second. Carry the low part
     // of the spin under those first dice until the final one takes over.
-    if (when - now > 0.42) {
-      play({ urls: POOLS.spin, rate: 1, gain: 0.33, lowpass: 1650, decay: 3.8 });
+    const lead = when - now;
+    if (lead > 0.42) {
+      const leadRate = Math.min(1, SPIN_SECONDS / (lead + 0.72));
+      play({ urls: POOLS.spin, rate: leadRate, gain: 0.33, lowpass: 1650, attack: lead, decay: lead + 3.8 });
     }
     play({
       ...SPIN,
       rate,
       gain: 0.55,
+      attack: (end - when) * 0.76,
       when,
       offset: Math.max(0, SPIN_SECONDS - (end - when) * rate),
     });

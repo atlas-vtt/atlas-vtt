@@ -121,6 +121,7 @@ export interface Voice {
   pan?: number;
   lowpass?: number;
   highpass?: number;
+  attack?: number;
   decay?: number;
   offset?: number;
   /** Cards already include the effects and dice settings. Bypass the 3D slider for them. */
@@ -128,7 +129,7 @@ export interface Voice {
 }
 
 export function voice({
-  urls, rate, gain, when, pan = 0, lowpass, highpass, decay, offset = 0, cardVolume,
+  urls, rate, gain, when, pan = 0, lowpass, highpass, decay, offset = 0, attack = offset > 0 ? 0.012 : 0, cardVolume,
 }: Voice): (() => void) | null {
   const c = ctx;
   const url = urls[Math.floor(Math.random() * urls.length)];
@@ -142,10 +143,9 @@ export function voice({
 
   const env = c.createGain();
   const level = cardVolume === undefined ? gain : gain * MASTER * cardVolume;
-  if (offset > 0) {
-    // A fast roll can start in the middle of the spin recording.
+  if (attack > 0) {
     env.gain.setValueAtTime(0, at);
-    env.gain.linearRampToValueAtTime(level, at + 0.012);
+    env.gain.linearRampToValueAtTime(level, at + attack);
   } else {
     env.gain.setValueAtTime(level, at);
   }
