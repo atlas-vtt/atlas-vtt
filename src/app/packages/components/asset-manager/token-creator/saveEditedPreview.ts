@@ -86,7 +86,7 @@ async function editedLook(save: EditedPreviewSave, cropped: boolean, written: st
   const look: TokenLook = await held.look({ ...chosen, ...(art && { art }) }, preview.name);
   const withVellum = await withSavedVellum(app, {
     look: Object.keys(look).length > 0 ? look : undefined, showRing: save.framed, name: preview.name,
-    art: { still: await vellumStill(app, art, wholeBytes, editToken), moving: false },
+    art: { still: vellum ? await vellumStill(app, art, wholeBytes, editToken).catch(() => new Blob()) : new Blob(), moving: false },
   }, vellum, (name, bytes) => kept(writeLookPicture(app, name, bytes, storedArtExtension(bytes))));
   return withVellum;
 }
