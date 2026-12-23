@@ -10,7 +10,7 @@ function play(layer: Voice): void {
 
 // The last flick of the recording should pass just before contact. On fast throws
 // enter partway through it, so doubling animation speed never shifts it up an octave.
-const SPIN_SECONDS = 1.48;
+export const SPIN_SECONDS = 1.68;
 
 export function rollStart(seconds = 1.75): number {
   rollEnd();
@@ -23,25 +23,35 @@ export function rollStart(seconds = 1.75): number {
     if (roll !== serial) return;
     const now = c.currentTime;
     if (end <= now) return;
-    if (now - start < 0.12) play({ urls: POOLS.cast, gain: 0.91, rate: jitter(0.13) });
+    if (now - start < 0.12) play({ urls: POOLS.cast, gain: 1.21, rate: jitter(0.074) });
 
-    const rate = Math.min(1.24, Math.max(0.84, SPIN_SECONDS / (seconds * 0.89))) * jitter(0.08);
+    const rate = Math.min(1.03, Math.max(0.97, SPIN_SECONDS / seconds)) * jitter(0.046);
     const when = Math.max(now, end - SPIN_SECONDS / rate);
+    // Staggering a large pool can take a full second. Carry the low part
+    // of the spin under those first dice until the final one takes over.
+    if (when - now > 0.42) {
+      play({ urls: POOLS.spin, rate: 1, gain: 0.46, lowpass: 1650, decay: 3.8 });
+    }
     play({
       urls: POOLS.spin,
       rate,
-      gain: 0.45,
+      gain: 0.69,
       when,
       offset: Math.max(0, SPIN_SECONDS - (end - when) * rate),
     });
-    if (end - now < 0.14) return;
-    play({
-      urls: POOLS.scatter,
-      rate: (seconds < 1 ? 1.14 : 0.88) * jitter(0.18),
-      gain: 0.21,
-      when: Math.max(now, end - Math.min(seconds * 0.62, 0.59)),
-      pan: (Math.random() - 0.5) * 0.4,
-    });
+    // A die rolls over its last few edges at widening intervals.
+    for (const [i, lead] of [0.26, 0.225, 0.182, 0.13, 0.068].entries()) {
+      const at = end - lead * jitter(0.036);
+      if (at <= now) continue;
+      play({
+        urls: POOLS.facet,
+        rate: (1.22 - i * 0.056) * jitter(0.1),
+        gain: (0.078 + 0.034 * i) * jitter(0.28),
+        when: at,
+        highpass: 2700,
+        pan: (Math.random() - 0.5) * 0.38,
+      });
+    }
   });
   return roll;
 }

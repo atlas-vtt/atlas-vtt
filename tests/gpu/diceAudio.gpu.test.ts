@@ -1,3 +1,10 @@
+import '../setup/obsidianDom';
+import React from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { throwStyle } from '../../src/app/dice3d/diceDisplay';
+import { sceneFromRolls } from '../../src/app/dice3d/diceScene';
+import { DiceStage } from '../../src/app/react/components/dice3d/DiceStage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { playDiceReveal } from '../../src/app/audio/diceRevealSound';
 import { audio, prime, setDiceVolume } from '../../src/app/dice3d/audio/diceSamples';
@@ -5,11 +12,29 @@ import { bank, bounce, disposeDiceSounds, rattle, reveal, rollEnd, rollStart } f
 import { seededRandom } from '../../src/app/dice3d/atlasCell';
 import { resetAudioUnlock } from '../../src/app/sound/engine/audioUnlock';
 
+vi.mock('../../src/app/dice3d/audio/diceSounds', { spy: true });
+
 const RATE = 48000;
 
 function peak(buffer: AudioBuffer, channel: number, from = 0, to = buffer.duration): number {
   const samples = buffer.getChannelData(channel).subarray(from * RATE, to * RATE);
   return samples.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+}
+
+async function bandLevel(mix: AudioBuffer, type: BiquadFilterType, hz: number): Promise<(from: number, to: number) => number> {
+  const render = new OfflineAudioContext(2, mix.length, RATE);
+  const source = render.createBufferSource();
+  source.buffer = mix;
+  const filter = render.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = hz;
+  source.connect(filter).connect(render.destination);
+  source.start();
+  const data = (await render.startRendering()).getChannelData(0);
+  return (from: number, to: number): number => {
+    const samples = data.subarray(from * RATE, to * RATE);
+    return Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
+  };
 }
 
 describe('dice rendered through Web Audio', () => {
@@ -42,6 +67,47 @@ describe('dice rendered through Web Audio', () => {
       expect(peak(mix, channel, 0, 0.1)).toBeGreaterThan(0.075);
       expect(peak(mix, channel, duration - 0.12, duration)).toBeGreaterThan(0.02);
       expect(peak(mix, channel)).toBeLessThan(1);
+    }
+  });
+
+  it('builds bright edge sounds over sustained bass and releases them on contact', async () => {
+    const roll = rollStart(1.6);
+    const resume = OfflineAudioContext.prototype.resume.bind(context);
+    const landed = context.suspend(1.6);
+    const rendered = context.startRendering();
+    await landed;
+    rollEnd(roll);
+    reveal(null);
+    await resume();
+    const mix = await rendered;
+    const bass = await bandLevel(mix, 'lowpass', 140);
+    const edges = await bandLevel(mix, 'highpass', 3400);
+    expect(bass(1.25, 1.55)).toBeGreaterThan(0.01);
+    expect(edges(1.3, 1.6)).toBeGreaterThan(2 * edges(0.35, 0.7));
+    expect(edges(1.6, 1.66)).toBeGreaterThan(3 * edges(1.7, 1.85));
+    expect(bass(1.8, 2)).toBeGreaterThan(0.01);
+    expect(peak(mix, 0)).toBeLessThan(1);
+  });
+
+  it('gives only the last die the result sound, in place of its rattle', async () => {
+    const scene = sceneFromRolls([{ die: 'd20', value: 4, max: 20 }, { die: 'd20', value: 20, max: 20 }])!;
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    vi.clearAllMocks();
+    try {
+      const settled = new Promise<void>((onSettled) => {
+        flushSync(() => root.render(React.createElement(DiceStage, {
+          scene, crit: 'high', muted: false, style: throwStyle('fast'), frame: null, seed: 'pair', label: 'Roll', onSettled,
+        })));
+      });
+      await settled;
+      expect(rattle).toHaveBeenCalledOnce();
+      expect(reveal).toHaveBeenCalledExactlyOnceWith('high');
+      expect(rattle).toHaveBeenCalledBefore(reveal);
+    } finally {
+      root.unmount();
+      host.remove();
     }
   });
 

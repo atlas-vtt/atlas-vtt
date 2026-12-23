@@ -3,28 +3,29 @@ import { resumeOnGesture } from '../../sound/engine/audioUnlock';
 import { followOutputDevice, forgetOutputFollower } from '../../sound/engine/outputDevice';
 import cast from '../../sounds/dice-sfx/cast.mp3?inline';
 import spin from '../../sounds/dice-sfx/spin.mp3?inline';
-import scatter from '../../sounds/dice-sfx/scatter.mp3?inline';
+import hollow from '../../sounds/dice-sfx/hollow.mp3?inline';
 import facet1 from '../../sounds/dice-sfx/facet-1.mp3?inline';
 import facet2 from '../../sounds/dice-sfx/facet-2.mp3?inline';
 import facet3 from '../../sounds/dice-sfx/facet-3.mp3?inline';
 import seat from '../../sounds/dice-sfx/seat.mp3?inline';
-import bell from '../../sounds/dice-sfx/impactbell-heavy-000.mp3?inline';
+import bloom from '../../sounds/dice-sfx/bloom.mp3?inline';
 import glass from '../../sounds/dice-sfx/impactglass-light-002.mp3?inline';
 
 export const POOLS = {
   cast: [cast],
   spin: [spin],
-  scatter: [scatter],
+  hollow: [hollow],
   facet: [facet1, facet2, facet3],
   seat: [seat],
-  bell: [bell],
+  bloom: [bloom],
   glass: [glass],
 };
 
-const MASTER = 0.26;
+const MASTER = 0.55;
 let volume = 1;
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let output: DynamicsCompressorNode | null = null;
 let primed: Promise<void> | null = null;
 let ready = false;
 const decoded = new Map<string, AudioBuffer>();
@@ -41,7 +42,14 @@ export function audio(): AudioContext | null {
     followOutputDevice(ctx);
     master = ctx.createGain();
     master.gain.value = masterLevel();
-    master.connect(ctx.destination);
+    // A card or an exploding die may arrive over the previous landing's bass tail.
+    output = ctx.createDynamicsCompressor();
+    output.threshold.value = -4;
+    output.knee.value = 3;
+    output.ratio.value = 16;
+    output.attack.value = 0.001;
+    output.release.value = 0.14;
+    master.connect(output).connect(ctx.destination);
   }
   if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
   return ctx;
@@ -75,6 +83,7 @@ export function disposeDiceSamples(): void {
   ctx?.close().catch(() => undefined);
   ctx = null;
   master = null;
+  output = null;
   primed = null;
   ready = false;
   decoded.clear();
@@ -114,7 +123,7 @@ export function voice({
   const c = ctx;
   const url = urls[Math.floor(Math.random() * urls.length)];
   const buffer = url && decoded.get(url);
-  if (!c || !master || !buffer || offset >= buffer.duration) return null;
+  if (!c || !master || !output || !buffer || offset >= buffer.duration) return null;
 
   const at = when ?? c.currentTime;
   const source = c.createBufferSource();
@@ -149,7 +158,7 @@ export function voice({
     panner.pan.value = Math.max(-1, Math.min(1, pan));
     tail = tail.connect(panner);
   }
-  tail.connect(cardVolume === undefined ? master : c.destination);
+  tail.connect(cardVolume === undefined ? master : output);
   source.start(at, offset);
   if (decay !== undefined) source.stop(at + decay + 0.01);
 

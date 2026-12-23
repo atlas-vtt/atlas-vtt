@@ -4,7 +4,7 @@ import { cn } from '../../../../utils/cn';
 import { CloseButton } from '../../../packages/components/primitives/CloseButton';
 import { chainDepth, layoutDice, restingFrame, type DiceScene } from '../../../dice3d/diceScene';
 import type { ThrowStyle } from '../../../dice3d/diceDisplay';
-import { ratchet, reveal } from '../../../dice3d/audio/diceSounds';
+import { ratchet } from '../../../dice3d/audio/diceSounds';
 import type { DiceRollResult } from '../../../types/diceTypes';
 import type { RollAudience, RollSourcePresentation, UseDiceAvatar } from '../dice/diceSourcePresentation';
 import { DiceStage, type DiceStageHandle } from './DiceStage';
@@ -257,11 +257,7 @@ export function DiceRollPanel({ result, presentation, audience, scene, compact: 
           style={style}
           seed={result.id}
           frame={compact ? field : null}
-          onSettled={() => {
-            setLanded(true);
-            // The verdict belongs to the roll being watched; a displaced one reports silently.
-            if (!muted && !displaced.current) reveal(result.crit ?? null);
-          }}
+          onSettled={() => setLanded(true)}
           label={shown === null ? t('diceRoll.rolling', { formula: shownFormula(result.formula) }) : t('diceRoll.rolled', { label, total: String(shown) })}
           className="atlas-dice-roll__stage"
         />

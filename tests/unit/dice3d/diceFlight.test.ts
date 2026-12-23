@@ -9,7 +9,7 @@ const { clock, voices, waiting } = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../src/app/dice3d/audio/diceSamples', () => ({
-  POOLS: { cast: ['cast'], spin: ['spin'], scatter: ['scatter'] },
+  POOLS: { cast: ['cast'], spin: ['spin'], facet: ['facet'] },
   audio: () => clock,
   jitter: () => 1,
   whenReady: (play: () => void) => clock.ready ? play() : waiting.push(play),
@@ -31,10 +31,11 @@ describe('dice in flight', () => {
   it.each([0.75, 1.65, 3.2])('brings the end of the spin to the landing at %s seconds', (duration) => {
     clock.currentTime = 42;
     rollStart(duration);
-    const spin = voices.find((layer) => layer.urls[0] === 'spin')!;
+    const spin = voices.find((layer) => layer.urls[0] === 'spin' && layer.when !== undefined)!;
     expect(spin.when).toBeGreaterThanOrEqual(42);
-    expect(spin.rate).toBeLessThan(1.4);
-    expect(spin.when! + (1.48 - spin.offset!) / spin.rate).toBeCloseTo(42 + duration);
+    expect(spin.rate).toBeGreaterThan(0.94);
+    expect(spin.rate).toBeLessThan(1.06);
+    expect(spin.when! + (1.68 - spin.offset!) / spin.rate).toBeCloseTo(42 + duration);
   });
 
   it('stops only the flight that belongs to the closing panel', () => {
@@ -62,7 +63,24 @@ describe('dice in flight', () => {
     rollStart(1.6);
     clock.currentTime = 0.6;
     waiting.forEach((play) => play());
-    expect(voices.map((layer) => layer.urls[0])).toEqual(['spin', 'scatter']);
+    expect(voices[0]?.urls).toEqual(['spin']);
     expect(voices[0]?.offset).toBeGreaterThan(0);
+    const edges = voices.slice(1);
+    expect(edges).toHaveLength(5);
+    for (const edge of edges) {
+      expect(edge.urls).toEqual(['facet']);
+      expect(edge.when).toBeGreaterThan(1.3);
+      expect(edge.when).toBeLessThan(1.6);
+    }
+    const gaps = edges.slice(1).map((edge, i) => edge.when! - edges[i]!.when!);
+    expect(gaps.at(-1)).toBeGreaterThan(gaps[0]!);
+  });
+
+  it('discards the entire throw if decoding finishes after contact', () => {
+    clock.ready = false;
+    rollStart(1.5);
+    clock.currentTime = 1.6;
+    waiting.forEach((play) => play());
+    expect(voices).toHaveLength(0);
   });
 });
