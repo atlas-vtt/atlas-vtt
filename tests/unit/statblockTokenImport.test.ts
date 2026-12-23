@@ -273,6 +273,11 @@ describe('bulk importing recognized statblock notes', () => {
     expect(await link.createTokenFromStatblockImage(note)).toBeNull();
     expect(await assets.getTokenAssets()).toHaveLength(1);
     expect(files.get(note)).toBe('Original note');
+    // Nothing chose its ring: it wears the default ring, as a creator's new card does, its art cut to the ring's disc.
+    const [token] = await assets.getTokenAssets();
+    expect(token).toMatchObject({ showRing: true });
+    expect(token!.look).toBeUndefined();
+    expect(convert.mock.calls.map(([, framed]) => framed)).toEqual([true]);
   });
 
   it('discovers explicit layouts and persists separate ring choices', async () => {

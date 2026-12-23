@@ -36,6 +36,7 @@ type PlannedImport = ConvertingImport | { item: StatblockImportItem };
 
 export interface StatblockImportOptions {
   signal?: AbortSignal;
+  /** A note's token without a ring (`false`); one not named follows the default ring, as a creator's card does. */
   ringByPath?: Readonly<Record<string, boolean>>;
   onProgress?: (completed: number, total: number) => void;
 }
@@ -93,7 +94,7 @@ export class StatblockTokenImportService {
       const lookup = statblockLookup(await this.assets.getTokenAssets(), bestiary, { collection, collections });
       const planned: PlannedImport[] = [];
       for (const path of new Set(paths.map(path => normalizePath(path)))) {
-        planned.push(await this.plan(path, lookup, options.ringByPath?.[path] ?? false, conversion.signal));
+        planned.push(await this.plan(path, lookup, options.ringByPath?.[path] ?? true, conversion.signal));
       }
       for (const entry of planned) {
         if (options.signal?.aborted) break;
