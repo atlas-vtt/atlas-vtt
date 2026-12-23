@@ -2,11 +2,11 @@ import type { App } from 'obsidian';
 import { playedSystemCampaignName } from '../campaigns/playedSystemCampaignName';
 import { t } from '../i18n';
 import { isBestiaryResolved } from '../services/FantasyStatblocksService';
-import { readStatblockRecord } from '../statblocks/resolve/statblockRecord';
 import type { ViewAtlasStore } from '../storeFactory';
 import type { InitiativeRules } from '../types/initiativeRulesTypes';
 import { showNotice } from '../ui/notice';
 import { ownModifier } from './initiativeModifier';
+import { readModifierStatblock } from './modifierStatblock';
 import { readStatblockModifiers } from './statblockModifiers';
 
 /**
@@ -71,10 +71,7 @@ async function rollNow(app: App, store: Pick<ViewAtlasStore, 'getState'>, rules:
   if (entries.length === 0) return;
   // Asked before the read: a parse that ends meanwhile does not make what was read whole.
   const parsing = !isBestiaryResolved();
-  const { modifiers, unread, without } = await readStatblockModifiers(entries, before.objects.tokens, rules, async (path) => {
-    const read = await readStatblockRecord(app, path);
-    return read && { fields: read.record, meanings: read.meanings, labels: read.labels, fantasy: read.fantasy };
-  });
+  const { modifiers, unread, without } = await readStatblockModifiers(entries, before.objects.tokens, rules, (path) => readModifierStatblock(app, path));
 
   // Another scene, or the tracker gone, while the statblocks were read: nothing is rolled.
   const now = store.getState();

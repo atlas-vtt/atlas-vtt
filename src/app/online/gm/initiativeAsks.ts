@@ -1,38 +1,78 @@
 import { initiativeRulesForMap } from '../../gameSystems/initiativeRules';
+import { InitiativeFormulas } from '../../initiative/initiativeFormulas';
+import type { ModifierStatblock } from '../../initiative/modifierFields';
+import type { WaitingTurn } from '../../initiative/playersAsks';
 import { nameplateShownToPlayers } from '../../pixi/token-renderer/nameplateVisibility';
+import type { InitiativeRules } from '../../types/initiativeRulesTypes';
 import { MAX_NAME, type RollAsk } from '../protocol/index.ts';
 import type { MapLayerSource } from './atlasMapLayers.ts';
 import type { SceneStore } from './atlasView.ts';
-import { standingAsks, type InitiativeAsksPorts } from './PlayerInitiative.ts';
+import { gatedStatblocks } from './book/statblockGate.ts';
+import { standingAsks, type InitiativeAsksPorts, type InitiativeTab } from './PlayerInitiative.ts';
 import type { AtlasInputs } from './sceneSignal.ts';
 
 export interface SceneAsksPorts {
   /** The shared tab's map with its rules, or null while it cannot be read. */
   mapLayers(): MapLayerSource | null;
   atlas(): Pick<AtlasInputs, 'settings'>;
+  /** A statblock note as initiative reads it (`readModifierStatblock`); without it statblocks add nothing. */
+  readStatblock?: ((path: string) => Promise<ModifierStatblock | null>) | undefined;
+  /** What the asks are told as changed, without a change of the scene or of Atlas: a statblock was read. */
+  changed(): void;
 }
 
-/** What says which rolls the shared scene's tracker waits for from players. */
-export function asksPorts(store: SceneStore, ports: SceneAsksPorts): InitiativeAsksPorts {
-  return {
-    tab: () => store.getState(),
-    rules: () => {
-      const layers = ports.mapLayers();
-      return initiativeRulesForMap(layers?.rules() ?? null, layers?.presets() ?? [], store.getState().mapPath);
-    },
-    taken: () => ports.atlas().settings.playersRollInitiative === true,
-  };
-}
+/**
+ * Which rolls the shared scene's tracker waits for from players, one for the scene and all its floors. An ask
+ * says who is asked; what they roll is worked out by the map's rules at each reading, for what its player
+ * is told and again as they answer.
+ */
+export class InitiativeAsks implements InitiativeAsksPorts {
+  private readonly formulas: InitiativeFormulas;
+  private last: InitiativeRules | null = null;
+  private stopStatblocks: (() => void) | null = null;
 
-/** The initiative the GM asks for each token now, by GM id, as its player is told it: the token's name only where players read it. */
-export function sharedAsks(store: SceneStore, ports: SceneAsksPorts): ReadonlyMap<string, readonly RollAsk[]> {
-  const asks = new Map<string, RollAsk[]>();
-  const { objects, tokenSettings } = store.getState();
-  for (const { id, tokenId, formula } of standingAsks(asksPorts(store, ports))) {
-    const token = objects.tokens[tokenId];
-    const named = token?.kind === 'character' && nameplateShownToPlayers(token, tokenSettings?.showNameplates ?? false, ports.atlas().settings.showNames);
-    const ask: RollAsk = { id, formula, ...(named && token.name !== '' && { name: token.name.slice(0, MAX_NAME) }) };
-    asks.set(tokenId, [...(asks.get(tokenId) ?? []), ask]);
+  constructor(private readonly store: SceneStore, private readonly ports: SceneAsksPorts) {
+    this.formulas = new InitiativeFormulas(async (path) => (await ports.readStatblock?.(path)) ?? null, () => ports.changed());
   }
-  return asks;
+
+  start(): void {
+    this.stopStatblocks ??= gatedStatblocks.onChange((path) => this.formulas.refresh(path));
+  }
+
+  stop(): void {
+    this.stopStatblocks?.();
+    this.stopStatblocks = null;
+  }
+
+  tab(): InitiativeTab {
+    return this.store.getState();
+  }
+
+  /** The map's initiative rules; while the tab cannot be read (the GM works on another scene) as last read. */
+  rules(): InitiativeRules {
+    const layers = this.ports.mapLayers();
+    if (layers !== null || this.last === null) this.last = initiativeRulesForMap(layers?.rules() ?? null, layers?.presets() ?? [], this.store.getState().mapPath);
+    return this.last;
+  }
+
+  taken(): boolean {
+    return this.ports.atlas().settings.playersRollInitiative === true;
+  }
+
+  formulaOf(entry: WaitingTurn): string | null {
+    return this.formulas.of(entry, this.store.getState().objects.tokens, this.rules());
+  }
+
+  /** The initiative the GM asks for each token now, by GM id, as its player is told it: the token's name only where players read it. */
+  shared(): ReadonlyMap<string, readonly RollAsk[]> {
+    const asks = new Map<string, RollAsk[]>();
+    const { objects, tokenSettings } = this.store.getState();
+    for (const { id, tokenId, formula } of standingAsks(this)) {
+      const token = objects.tokens[tokenId];
+      const named = token?.kind === 'character' && nameplateShownToPlayers(token, tokenSettings?.showNameplates ?? false, this.ports.atlas().settings.showNames);
+      const ask: RollAsk = { id, formula, ...(named && token.name !== '' && { name: token.name.slice(0, MAX_NAME) }) };
+      asks.set(tokenId, [...(asks.get(tokenId) ?? []), ask]);
+    }
+    return asks;
+  }
 }

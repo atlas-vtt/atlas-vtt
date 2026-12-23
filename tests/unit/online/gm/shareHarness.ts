@@ -24,6 +24,7 @@ import type { AssetStoring } from '../../../../src/app/online/gm/assets/assetUse
 import type { PictureBasis } from '../../../../src/app/online/gm/eyesSight.ts';
 import { rendererShows, type GmTab } from '../../../../src/app/online/gm/floorSource.ts';
 import type { MemoryPorts } from '../../../../src/app/online/gm/memory/memoryPorts.ts';
+import type { ModifierStatblock } from '../../../../src/app/initiative/modifierFields';
 import { fakeStoring } from './fakeStoring.ts';
 import type { FogPictureFile } from '../../../../src/app/online/gm/fogPicture.ts';
 import { PlayerPages } from './playerPages.ts';
@@ -94,6 +95,8 @@ export interface ShareHarness {
   hurries: number;
   /** Reads and draws the floors below an open one, read as the share starts; none by default. */
   belowPictures: BelowPictures | undefined;
+  /** The statblock notes as initiative reads their modifier, by path; none by default. */
+  readonly statblocks: Map<string, ModifierStatblock>;
   /** The rolls taken into the table's log. */
   readonly logged: LoggedRoll[];
   /** The roll buttons of the table's log, as a player may roll them; none by default. */
@@ -206,6 +209,7 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
     gmRuler: null,
     marks: null,
     playerDrags: [],
+    statblocks: new Map(),
     logged: [],
     requests: () => null,
     nameOf: () => null,
@@ -229,6 +233,7 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
       logRoll: (roll) => harness.logged.push(roll),
       rollRequest: (from, answer) => harness.requests(from, answer),
       nameOf: (player) => harness.nameOf(player),
+      initiativeStatblock: (path) => Promise.resolve(harness.statblocks.get(path) ?? null),
     foundPin: (mapPath, pinId) => harness.foundPin(mapPath, pinId),
       pinsChanged: (mapPath, pins) => harness.pinsChanged(mapPath, pins),
       tab: () => harness.gmTab ?? tab,

@@ -6,7 +6,7 @@ import { rollFaceOf } from './log/logEntries.ts';
 import type { SpokenAs } from './log/TableLog.ts';
 import { LogSpeakers } from './logSpeakers.ts';
 import { PlayerInitiative } from './PlayerInitiative.ts';
-import { asksPorts } from './initiativeAsks.ts';
+import { InitiativeAsks } from './initiativeAsks.ts';
 import { PlayerRolls } from './PlayerRolls.ts';
 import { gatedStatblocks } from './book/statblockGate.ts';
 import { whenRollLanded } from '../../dice3d/rollsInFlight';
@@ -28,6 +28,8 @@ export interface SceneDiceParts {
   besideToken(player: string, alias: string): string | undefined;
   /** The id players know a token by, while it is in a list they were sent. */
   listedAlias(tokenId: string): string | undefined;
+  /** What players are asked for in the tracker reads otherwise, though neither the scene nor Atlas changed. */
+  asksChanged(): void;
   /** A token of the scene as the players' frame shows it now, and who sees it; null when nobody does. */
   namedToken(mapPath: string, tokenId: string): NamedToken | null;
 }
@@ -44,6 +46,8 @@ export class SceneDice {
   private readonly rolls: PlayerRolls;
   private readonly speakers: LogSpeakers;
   private readonly parts: SceneDiceParts;
+  /** The initiative the GM asks players for. */
+  readonly asks: InitiativeAsks;
 
   constructor(store: SceneStore, ports: SceneSharePorts, parts: SceneDiceParts) {
     this.store = store;
@@ -58,8 +62,8 @@ export class SceneDice {
       alias: (id) => parts.alias(id),
       logged: (roll, source) => ports.logRoll?.({ ...roll, ...rollFaceOf(source, store.getState().objects.tokens) }),
     });
-    const initiative = new PlayerInitiative({
-      ...asksPorts(store, { mapLayers: () => ports.tab().mapLayers(), atlas: () => ports.atlas() }),
+    this.asks = new InitiativeAsks(store, { mapLayers: () => ports.tab().mapLayers(), atlas: () => ports.atlas(), readStatblock: ports.initiativeStatblock, changed: () => parts.asksChanged() });
+    const initiative = new PlayerInitiative(this.asks, {
       nameOf: (player) => ports.nameOf?.(player) ?? null,
       statblocks: gatedStatblocks,
       landed: whenRollLanded,
@@ -88,10 +92,12 @@ export class SceneDice {
 
   start(): void {
     this.share.start(this.ports.tab().dice());
+    this.asks.start();
   }
 
   stop(): void {
     this.share.stop();
+    this.asks.stop();
   }
 
   /** Reads the speakers' artwork again: its reference may go out another way now (without a stored id). */

@@ -11,7 +11,6 @@ import type { RulerPaths } from './dragRulers.ts';
 import { ExploredShare, type SavedMemory } from './ExploredShare.ts';
 import { FeedGroup, keptWhileRead, ownScene, type FeedMember } from './feed/FeedGroup.ts';
 import type { FloorSharePorts } from './floorPorts.ts';
-import { sharedAsks } from './initiativeAsks.ts';
 import { InputShare } from './InputShare.ts';
 import { LiveShare } from './LiveShare.ts';
 import type { ToldAbove } from './mapLayerInputs.ts';
@@ -55,9 +54,10 @@ export interface FloorPicturePorts extends FloorSharePorts {
 
 /**
  * What a picture is made of changed: what players see (`SceneChange`), who owns which token, the memory its players
- * remember, the map's layers beside its tokens, what lies below the floor's open parts, or the assets the store keeps.
+ * remember, the map's layers beside its tokens, what lies below the floor's open parts, the initiative players are asked for, or
+ * the assets the store keeps.
  */
-export type PictureChange = SceneChange | 'owners' | 'memory' | 'layers' | 'below' | 'assets';
+export type PictureChange = SceneChange | 'owners' | 'memory' | 'layers' | 'below' | 'asks' | 'assets';
 
 /**
  * What the players who see a floor through one set of eyes are sent of it beside its scene: the tokens they see, the
@@ -91,8 +91,7 @@ export function openPicture(store: SceneStore, ports: FloorPicturePorts, floor: 
     const token = store.getState().objects.tokens[tokenId];
     return token === undefined ? [] : ownBarsOf(token, ports.tokenRules?.() ?? NO_TOKEN_RULES);
   };
-  const asks = (): ReturnType<typeof sharedAsks> => sharedAsks(store, { mapLayers: () => ports.mapLayers?.() ?? null, atlas: () => ports.atlas() });
-  const mine = seats === undefined ? null : new MineShare({ onlinePlayers: () => ports.members(), ownerOf, diceOf, barsOf, asks }, ports);
+  const mine = seats === undefined ? null : new MineShare({ onlinePlayers: () => ports.members(), ownerOf, diceOf, barsOf, asks: () => ports.asks.shared() }, ports);
   // The initiative list shows the players' look-alike numbers too: it follows them as they change
   const tokens: TokenShare = new TokenShare(store, { ...ports, numbersChanged: () => layers.update(), liveCarriedUntil: (alias) => live?.carriedUntil(alias) }, (listed) => mine?.setList(listed));
   const live: LiveShare | null = ports.sendLive === undefined ? null : new LiveShare(store, {
@@ -118,7 +117,7 @@ export function openPicture(store: SceneStore, ports: FloorPicturePorts, floor: 
   const members: FeedMember[] = [tokens.feed, ...(live === null ? [] : [keptWhileRead(live.feed)]), inputs.feed, ...(below === null ? [] : [below.feed]), explored.feed, layers.feed, ...(mine === null ? [] : [ownScene(mine.feed)])];
   const follow = (change: PictureChange): void => {
     if (change === 'below') return below?.viewChanged();
-    if (change !== 'memory' && change !== 'layers' && change !== 'assets') below?.feed.update();
+    if (change !== 'memory' && change !== 'layers' && change !== 'asks' && change !== 'assets') below?.feed.update();
     switch (change) {
       // The GM's sight changes which tokens players see, the map's layers and the sight inputs alone.
       case 'sight':
@@ -130,6 +129,9 @@ export function openPicture(store: SceneStore, ports: FloorPicturePorts, floor: 
       case 'owners':
         tokens.update();
         mine?.update();
+        return;
+      case 'asks':
+        mine?.feed.update();
         return;
       case 'memory':
         explored.update();

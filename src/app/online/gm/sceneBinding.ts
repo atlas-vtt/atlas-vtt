@@ -2,6 +2,7 @@ import type { MeasureRules } from '../marks/index.ts';
 import { type App } from 'obsidian';
 import { resolveMeasurementSettings, type MeasurementSettings } from '../../grid/measurementFormat';
 import type { AreaMap } from '../../measure/areaOnMap';
+import { readModifierStatblock } from '../../initiative/modifierStatblock';
 import { levelObjects } from '../../levels/levelObjects';
 import { difficultCells } from '../../mapFeatures/featureIndex';
 import { mapFeatureList } from '../../mapFeatures/mapFeatures';
@@ -165,6 +166,7 @@ export function bindScene(ports: SceneBindingPorts, tab: AtlasTab, presented: Pr
     pinsChanged: (mapPath, pins) => live() && ports.pinsChanged(mapPath, pins),
     presentedLevel: () => store.presentedLevel,
     rollRequest: (from, answer) => (shown() ? ports.rollRequest(from, answer) : null),
+    initiativeStatblock: (path) => readModifierStatblock(ports.app, path),
     askDoor: (asked) => (live() ? showDoorAsk({ app: ports.app, leaf, view: tab.view, renderer, store: tab.store, presented: store }, asked) : () => undefined),
     ...clock,
   });

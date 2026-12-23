@@ -279,7 +279,7 @@ export class SceneShare {
       floor,
       state: () => store.getState(), map: () => share?.mapBounds ?? null, reach: () => share?.openWorld ?? null,
       cell: () => this.ports.tab().tokenSource()?.getGridOptions()?.size ?? this.store.getState().grid?.size ?? DEFAULT_CELL,
-      aliases: this.tokens.aliases,
+      aliases: this.tokens.aliases, asks: this.dice.asks,
       routes: this.routes.open(floor, () => store.getState()),
       notice: this.notice,
       describe: () => this.describe(floor),

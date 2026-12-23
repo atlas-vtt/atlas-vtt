@@ -249,6 +249,7 @@ export interface ViewAtlasState extends ViewState, UIActions {
   addToInitiative: (entry: Omit<InitiativeEntry, 'id' | 'order' | 'isActive'>) => string;
   removeFromInitiative: InitiativeTurnActions['removeFromInitiative'];
   askForInitiative: InitiativeSlice['askForInitiative'];
+  endInitiativeAsks: InitiativeSlice['endInitiativeAsks'];
   throwPlayersInitiative: InitiativeSlice['throwPlayersInitiative'];
   landPlayersInitiative: InitiativeSlice['landPlayersInitiative'];
   updateInitiativeEntry: (id: string, updates: Partial<InitiativeEntry>) => void;

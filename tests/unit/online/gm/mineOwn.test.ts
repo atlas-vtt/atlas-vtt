@@ -65,7 +65,7 @@ describe('the initiative the GM asks for', () => {
   const entry = (tokenId: string, order: number, changes: Partial<InitiativeEntry>): InitiativeEntry => ({ id: `e-${tokenId}`, tokenId, name: tokenId, initiative: 0, initiativeModifier: 0, imagePath: '', isActive: false, isNPC: true, order, awaitingInitiative: true, ...changes });
 
   it('is told to the token\'s player alone, as the formula they roll, by name where players read names', async () => {
-    const { share } = await table({ initiative: { entries: [entry('f', 0, { asked: { id: 'ask-f', formula: '1d20+3' } }), entry('r', 1, {}), entry('ogre', 2, { asked: { id: 'ask-ogre', formula: '1d20+9' } })], round: 0, isActive: false } });
+    const { share } = await table({ initiative: { entries: [entry('f', 0, { initiativeModifier: 3, asked: { id: 'ask-f' } }), entry('r', 1, {}), entry('ogre', 2, { initiativeModifier: 9, asked: { id: 'ask-ogre' } })], round: 0, isActive: false } });
     share.settings = { ...share.settings, playersRollInitiative: true, showNames: false };
     share.atlasChanged();
     await share.settle();
@@ -83,7 +83,7 @@ describe('the initiative the GM asks for', () => {
     const levels = [{ id: 'ground', name: 'Ground', elevation: { bottom: 0, top: 10 } }, { id: 'cellar', name: 'Cellar', elevation: { bottom: -10, top: 0 } }];
     const on = (id: string, level: string, changes: Partial<TokenEntity> = {}): TokenEntity => ({ ...creature(id, 1, 5), level, ...changes });
     const tokens = { f: on('f', 'ground'), g: on('g', 'cellar'), h: on('h', 'cellar', { isHidden: true }), r: on('r', 'cellar') };
-    const asked = Object.keys(tokens).map((id, order) => entry(id, order, { asked: { id: `ask-${id}`, formula: '1d20' } }));
+    const asked = Object.keys(tokens).map((id, order) => entry(id, order, { asked: { id: `ask-${id}` } }));
     const { share, owners, pass } = await table({ levels, viewedLevel: 'ground', objects: { ...sceneState().objects, tokens }, initiative: { entries: asked, round: 0, isActive: false } });
     owners.give(['g', 'h'], {}, ANA);
     share.settings = { ...share.settings, playersRollInitiative: true, showNames: true };

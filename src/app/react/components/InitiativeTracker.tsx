@@ -28,9 +28,7 @@ import { useInitiativeCardMenu } from './useInitiativeCardMenu';
 import { initiativeTrackerOptions } from './initiativeTrackerOptions';
 import { useStore } from 'zustand';
 import { tableControlsStore } from '../../stores/tableControlsStore';
-import { askPlayersForInitiative } from '../../initiative/askPlayers';
 import { askable } from '../../initiative/playersAsks';
-import { runInBackground } from '../../utils/backgroundTask';
 import { DEFAULT_TURN_OPTIONS } from '../../initiative/turnOptions';
 import { clearCombatants } from '../../initiative/offMapCombatants';
 import { nextTokenlessEnemy } from '../../initiative/tokenlessEnemies';
@@ -224,7 +222,7 @@ export const InitiativeTracker: React.FC = () => {
       {
         setCompact: (on) => settings?.set('initiativeCompact', on),
         setBanner: (banner) => settings?.set('initiativeTurnOptions', { banner }),
-        askPlayers: () => { if (app) runInBackground(askPlayersForInitiative(app, store, rules), 'Asking players for initiative', t('initiative.modifierReadError')); },
+        askPlayers: () => store.getState().askForInitiative(askable(store.getState(), rules).map(({ id }) => id)),
         clear: () => clearCombatants(store),
         resetNumbers: () => store.getState().resetInitiativeNumbers(),
         addEnemy: () => addToInitiative(nextTokenlessEnemy(store.getState().initiative.entries, app ? mapEnemyImage(app, store.getState().mapPath) : '')),

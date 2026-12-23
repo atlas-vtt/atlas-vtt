@@ -117,7 +117,7 @@ describe('a combatant whose player was asked for its number', () => {
 
   it('says that it waits for their roll only while they can make it', () => {
     state.objects.tokens = { hero: token('hero') };
-    state.initiative.entries = [{ ...entryOf('hero'), awaitingInitiative: true, asked: { id: 'ask-1', formula: '1d20' } }];
+    state.initiative.entries = [{ ...entryOf('hero'), awaitingInitiative: true, asked: { id: 'ask-1' } }];
     const { container } = render(<InitiativeTracker />);
     const waits = (): boolean => container.querySelector('.atlas-initiative-card__awaited') !== null;
     expect(waits()).toBe(false);

@@ -50,6 +50,7 @@ export class FloorTokens {
       besideToken: (player, alias) => this.deps.shareOf(player)?.tokens.besideToken(alias),
       listedAlias: (tokenId) => [...this.deps.floors.values()].map((share) => share.tokens.listedAlias(tokenId)).find((alias) => alias !== undefined),
       namedToken: (mapPath, tokenId) => this.namedToken(mapPath, tokenId),
+      asksChanged: () => this.deps.floors.forEach((share) => share.follow('asks')),
     };
   }
 

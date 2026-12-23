@@ -7,6 +7,7 @@ import type { MarkSharePorts } from './MarkShare.ts';
 import type { RulesSharePorts } from './RulesShare.ts';
 import type { SeatSource } from './seatSource.ts';
 import type { TokenSharePorts } from './TokenShare.ts';
+import type { ModifierStatblock } from '../../initiative/modifierFields';
 import type { NotePin } from '../../types';
 import type { DoorAskShown } from './doors/PlayerDoorAsks.ts';
 import type { AtlasInputs } from './sceneSignal.ts';
@@ -45,6 +46,8 @@ export interface SceneSharePorts extends Omit<TokenSharePorts, 'tokenSource' | '
   readFogPicture?(path: string): Promise<FogPictureFile | null>;
   /** Reads and draws the floors below an open one; without it players see nothing below. */
   readonly belowPictures?: BelowPictures | undefined;
+  /** A statblock note as initiative reads its modifier (`readModifierStatblock`); without it the initiative players are asked for adds none of a statblock's. */
+  readonly initiativeStatblock?: ((path: string) => Promise<ModifierStatblock | null>) | undefined;
   /** Shows the GM a player's ask to open a door; returns what withdraws it. Without it players' asks are not taken. */
   askDoor?(shown: DoorAskShown): () => void;
 }

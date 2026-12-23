@@ -217,8 +217,8 @@ export class FloorShare {
     return this.moves.draggerOf(tokenId);
   }
 
-  /** Who owns which token, which tokens are player tokens or who is connected changed, or what players see of the map beside its tokens. */
-  follow(change: Extract<PictureChange, 'owners' | 'layers'>): void {
+  /** Who owns which token, which tokens are player tokens or who is connected changed, what players see of the map beside its tokens, or what they are asked for. */
+  follow(change: Extract<PictureChange, 'owners' | 'layers' | 'asks'>): void {
     this.pictures.follow(change);
   }
 

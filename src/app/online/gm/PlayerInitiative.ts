@@ -18,9 +18,11 @@ export interface InitiativeAsksPorts {
   rules(): InitiativeRules;
   /** The GM's switch: players' rolls fill in initiative. */
   taken(): boolean;
+  /** What the combatant rolls by those rules; null while its statblock is read for the first time. */
+  formulaOf(entry: WaitingTurn): string | null;
 }
 
-export interface PlayerInitiativePorts extends InitiativeAsksPorts {
+export interface PlayerInitiativePorts {
   nameOf(player: string): string | null;
   readonly statblocks: Pick<StatblockGate, 'read' | 'libraryStatblock'>;
   /** Runs `run` once the dice of the roll `id` have landed on the GM's screen. */
@@ -30,7 +32,6 @@ export interface PlayerInitiativePorts extends InitiativeAsksPorts {
 /** A player's roll as the tracker takes it. */
 export interface PlayersRoll {
   readonly id: string;
-  readonly formula: string;
   readonly total: number;
   /** The constants it added, where it is a plain sum. */
   readonly modifiers: number;
@@ -51,10 +52,14 @@ function waiting(ports: InitiativeAsksPorts): WaitingTurn[] {
 
 /**
  * The asks that stand now, whose player has yet to roll: of combatants players see, while the fight goes
- * by numbers and the GM takes players' rolls. The one source for what a player is asked and for what an answer does.
+ * by numbers and the GM takes players' rolls, with what they roll by the rules of now. The one source for what a
+ * player is asked and for what an answer does.
  */
 export function standingAsks(ports: InitiativeAsksPorts): StandingAsk[] {
-  return waiting(ports).filter(isAsked).flatMap(({ tokenId, asked }) => (asked ? [{ id: asked.id, tokenId, formula: asked.formula }] : []));
+  return waiting(ports).filter(isAsked).flatMap((entry): StandingAsk[] => {
+    const formula = ports.formulaOf(entry);
+    return entry.asked === undefined || formula === null ? [] : [{ id: entry.asked.id, tokenId: entry.tokenId, formula }];
+  });
 }
 
 /**
@@ -67,16 +72,16 @@ export function standingAsks(ports: InitiativeAsksPorts): StandingAsk[] {
  * claim too. Only a token's own player reaches it: the caller checks who owns it.
  */
 export class PlayerInitiative {
-  constructor(private readonly ports: PlayerInitiativePorts) {}
+  constructor(private readonly asks: InitiativeAsksPorts, private readonly ports: PlayerInitiativePorts) {}
 
   /** The ask `id` while it stands. */
   ask(id: string): StandingAsk | null {
-    return standingAsks(this.ports).find((ask) => ask.id === id) ?? null;
+    return standingAsks(this.asks).find((ask) => ask.id === id) ?? null;
   }
 
   /** Player `from` answered the ask `id`, which stood: `roll` is what the GM asked for. */
   answered(from: string, id: string, roll: PlayersRoll): void {
-    const entry = waiting(this.ports).find(({ asked }) => asked?.id === id);
+    const entry = waiting(this.asks).find(({ asked }) => asked?.id === id);
     if (entry) this.take(from, entry.id, roll);
   }
 
@@ -85,7 +90,7 @@ export class PlayerInitiative {
     const entry = this.next(tokenId);
     if (entry === undefined) return;
     if (namesInitiative(name)) return this.take(from, entry.id, roll);
-    const token = this.ports.tab().objects.tokens[tokenId];
+    const token = this.asks.tab().objects.tokens[tokenId];
     if (token === undefined) return;
     void this.rollsItsInitiative(token, name).then((yes) => {
       if (yes && this.next(tokenId)?.id === entry.id) this.take(from, entry.id, roll);
@@ -94,24 +99,24 @@ export class PlayerInitiative {
 
   /** The first turn of a token that waits for a number and has no dice in the air. */
   private next(tokenId: string): WaitingTurn | undefined {
-    return waiting(this.ports).find((entry) => entry.tokenId === tokenId && !entry.asked?.thrown);
+    return waiting(this.asks).find((entry) => entry.tokenId === tokenId && !entry.asked?.thrown);
   }
 
   private async rollsItsInitiative(token: TokenEntity, name: string): Promise<boolean> {
     const path = (token.kind === 'character' ? token.statblockPath?.trim() : undefined) || this.ports.statblocks.libraryStatblock(token);
     const statblock = path ? await this.ports.statblocks.read(path) : null;
     if (statblock === null) return false;
-    return rollsInitiativeOf(name, { meanings: statblock.meanings, labels: labelsOf(statblock.template?.fields ?? []) }, this.ports.rules());
+    return rollsInitiativeOf(name, { meanings: statblock.meanings, labels: labelsOf(statblock.template?.fields ?? []) }, this.asks.rules());
   }
 
-  private take(from: string, entryId: string, { id, formula, total, modifiers }: PlayersRoll): void {
-    const ask = this.ports.tab().throwPlayersInitiative?.(entryId, formula) ?? null;
+  private take(from: string, entryId: string, { id, total, modifiers }: PlayersRoll): void {
+    const ask = this.asks.tab().throwPlayersInitiative?.(entryId) ?? null;
     if (ask === null) return;
     const by = this.ports.nameOf(from);
     const roll: InitiativeRoll = { total, modifier: modifiers, ...(by !== null && { by }) };
     this.ports.landed(id, () => {
-      const stands = waiting(this.ports).some(({ asked }) => asked?.id === ask);
-      this.ports.tab().landPlayersInitiative?.(ask, stands ? roll : null);
+      const stands = waiting(this.asks).some(({ asked }) => asked?.id === ask);
+      this.asks.tab().landPlayersInitiative?.(ask, stands ? roll : null);
     });
   }
 }
