@@ -8,9 +8,10 @@
  */
 
 import { TFile, type App } from 'obsidian';
-import type { TokenAsset } from '../../../services/AssetService';
+import { AssetService, type TokenAsset } from '../../../services/AssetService';
 import { TokenStatblockLinkService } from '../../../services/TokenStatblockLinkService';
 import { setLibraryTokenLook } from '../../../services/tokenRingSync';
+import { trashReplacedLookPictures } from '../../../services/tokenLooks/replacedLookPictures';
 import { lookWith, ringSwitch, type PanelChange } from '../../../ringPanel/ringPanelModel';
 import { linkedTokenArt, statblockImageFile, statblockImageSrc, statblockImageToken } from '../../render/shared/statblockImage';
 import type { TemplateField } from '../../model/templateTypes';
@@ -63,10 +64,14 @@ export function shownArt(pane: PaneEditController, field: TemplateField): ShownA
   return linked ?? { src: '', token: null };
 }
 
-/** Changes the token's look as the ring panel asks, which every copy on a map that follows it shows; a ring put on or taken off is said. */
+/**
+ * Changes the token's look as the ring panel asks, which every copy on a map that follows it shows; a ring put on or
+ * taken off is said. A picture Atlas wrote for the look that it lets go goes to the trash where nothing shows it.
+ */
 export async function setLook(pane: PaneEditController, token: TokenAsset, change: PanelChange): Promise<void> {
   const look = lookWith(token.look, change);
   await setLibraryTokenLook(pane.app, token, look, ringSwitch(look, token.showRing));
+  await trashReplacedLookPictures(pane.app, AssetService.getInstance(pane.app), token, look);
   if ('ring' in change) pane.announce(change.ring !== null ? t('statblockEditor.token.hasRing', { name: token.name }) : t('statblockEditor.token.noRing', { name: token.name }));
 }
 
