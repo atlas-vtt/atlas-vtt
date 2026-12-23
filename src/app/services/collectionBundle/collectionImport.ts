@@ -86,7 +86,9 @@ export async function openCollectionImport(
   const targets = await planTargets(app, assets, bundle, collectionId, record, templates.planned, { presets, diceSets });
   // Looks name their ring by id: one that comes in under another id is followed like a renamed record.
   const rings = await planRingImport(app, bundle.rings);
-  for (const [from, to] of ringIdMap(rings)) if (!targets.rewrites.has(from)) targets.rewrites.set(from, to);
+  const ringIds = new Map([...ringIdMap(rings)].filter(([from]) => !targets.rewrites.has(from)));
+  for (const [from, to] of ringIds) targets.rewrites.set(from, to);
+  targets.ringIds = ringIds;
   // Compare against what the user sees: open maps may hold unsaved changes.
   await saveOpenMaps(app, new Set([...targets.paths.values(), ...Object.values(record?.files ?? {}).map((file) => file.target)]));
   const { items, unitAssets } = await gatherImportInputs(app, assets, bundle, targets, existing, record);

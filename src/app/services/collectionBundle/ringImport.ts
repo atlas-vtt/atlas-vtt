@@ -24,16 +24,17 @@ export interface PlannedRing {
   write?: { path: string; record: StoredRecord; pictures: ReadonlyArray<{ from: string; to: string }> };
 }
 
-/** What a ring shows: its shape and the bytes of each picture; a picture the vault lacks so far reads as `missing`. */
+/** What a ring shows: its form and the bytes of each picture; a picture the vault lacks so far reads as `missing`. */
 type RingContent = Readonly<Record<string, unknown>>;
 
 /** Fields of a ring that decide how it looks; its name, tags and credits do not, so a renamed ring is the same ring. */
-const shapeOf = (ring: Ring): Record<string, unknown> => ({
+const formOf = (ring: Ring): Record<string, unknown> => ({
   opening: ring.opening, span: ring.span, aspect: ring.aspect ?? 1, colouring: ring.colouring,
 });
 
 async function contentOf(ring: Ring, hashOf: (name: string) => Promise<string | null>): Promise<RingContent> {
-  const content: Record<string, unknown> = { shape: await hashJson(shapeOf(ring)) };
+  // `form`, not `shape`: a ring's `shape` is one of its pictures.
+  const content: Record<string, unknown> = { form: await hashJson(formOf(ring)) };
   for (const field of RING_PICTURE_FIELDS) {
     const name = ring[field];
     content[field] = name === undefined ? 'none' : await hashOf(name) ?? 'missing';

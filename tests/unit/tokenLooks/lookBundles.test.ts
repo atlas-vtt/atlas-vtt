@@ -194,6 +194,26 @@ describe('importing the rings a bundle carries', () => {
     expect(other.vault.files.get(WHOLE)).toBe('SOMEONE ELSE');
   });
 
+  it('on an update whose ring changed, brings the new one beside the vault\'s and the looks wear it, once', async () => {
+    const fen = await creator();
+    const other = await vaultWith();
+    await importInto(other, await release(fen, 1));
+    fen.rings.update(fen.ring, { span: 2 });
+    const update = await release(fen, 2);
+
+    await importInto(other, update);
+    const worn = (await tokenIn(other)).look?.ring;
+    expect(worn).not.toBe(fen.ring);
+    expect(other.rings.get(worn!)?.ring.span).toBe(2);
+    expect(other.rings.get(fen.ring)?.ring.span).toBe(1.4);
+    expect((await encounterLook(other))?.ring).toBe(worn);
+
+    const before = ringFiles(other);
+    await importInto(other, update);
+    expect(ringFiles(other)).toEqual(before);
+    expect((await tokenIn(other)).look?.ring).toBe(worn);
+  });
+
   it('makes the same bundle as before for a collection without looks', async () => {
     const fen = await creator(() => ({}));
     const manifest = await manifestOf(await release(fen));
