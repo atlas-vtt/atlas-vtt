@@ -11,6 +11,9 @@ import type { WallSegment } from '../../../../src/app/types/wallTypes';
 import { PLAYER_SETTINGS } from './gmLighting.ts';
 import type { PlayerPage } from './playerPages.ts';
 import { sceneState, shareHarness, token, type ShareHarness } from './shareHarness.ts';
+import { lookRig, ownRing, RINGS } from './lookRig.ts';
+import { sha256Hex } from '../../../../src/app/online/gm/assetServe.ts';
+import { storedRef } from './fakeStoring.ts';
 
 /**
  * A gallery over a hall: the gallery's floor is open on x 1000 to 1400, y 500 to 900. What the opening shows of the
@@ -32,7 +35,12 @@ function pngOf(width: number, height: number, mark: number): Uint8Array<ArrayBuf
 }
 /** A gallery's map half as large as the hall's: past its edge all of the hall lies open. */
 const SMALL = 1000;
-const IMAGES = new Map([['maps/gallery.png', pngOf(SIDE, SIDE, 1)], ['maps/landing.png', pngOf(SMALL, SMALL, 3)], ['maps/secret hall.png', pngOf(SIDE, SIDE, 2)], ['art/a.webp', new Uint8Array([4, 5, 6])]]);
+const RAT_RING = new Uint8Array([8, 1, 8]);
+const GHOST_RING = new Uint8Array([8, 2, 8]);
+const IMAGES = new Map([
+  ['maps/gallery.png', pngOf(SIDE, SIDE, 1)], ['maps/landing.png', pngOf(SMALL, SMALL, 3)], ['maps/secret hall.png', pngOf(SIDE, SIDE, 2)], ['art/a.webp', new Uint8Array([4, 5, 6])],
+  [`${RINGS}/Rat tails.webp`, RAT_RING], [`${RINGS}/Ghost chains.webp`, GHOST_RING], [`${RINGS}/Dweller claws.webp`, new Uint8Array([8, 3, 8])],
+]);
 const LEVELS: SceneLevel[] = [
   { id: 'lvl-hall', name: 'The Secret Hall', elevation: { bottom: 0, top: 10 }, background: 'maps/secret hall.png' },
   { id: 'lvl-gallery', name: 'The Gallery', elevation: { bottom: 10, top: 20 }, background: 'maps/gallery.png' },
@@ -108,6 +116,26 @@ describe('what players on an open floor are told of the one below', () => {
       for (const secret of ['Secret', 'Lurker', 'Ghost', 'Dweller', 'lvl-', '"x":300', '"x":1200,', '"x":1350', '1700', 'maps/']) expect(said(page).replaceAll('"x":1700', '')).not.toContain(secret);
       const ground = last(page, 'below-ground')!.floors[0]!;
       expect(ground.fog?.map((operation) => 'x' in operation && operation.x)).toEqual([1000]);
+    }
+  });
+
+  it('shows the look a token down there wears, its ring once and by reference, and nothing of a hidden or dark one\'s', async () => {
+    const rig = lookRig();
+    try {
+      for (const [id, file] of [['rat-ring', 'Rat tails.webp'], ['ghost-ring', 'Ghost chains.webp'], ['dweller-ring', 'Dweller claws.webp']] as const) rig.rings.set(id, ownRing(id, file));
+      const base = gallery();
+      const worn = (id: string, ring: string): TokenEntity => ({ ...base.objects.tokens[id]!, look: { ring }, ringColor: '#336699' });
+      const table = await started({ ...base, objects: { ...base.objects, tokens: { ...base.objects.tokens, rat: worn('rat', 'rat-ring'), ghost: worn('ghost', 'ghost-ring'), dark: worn('dark', 'dweller-ring') } } });
+      const sight = last(table.pages.of(ANA), 'below-sight');
+      const rat = sight?.floors[0]?.seen[0];
+      expect(rat?.ring).toBe('#336699');
+      const look = sight?.looks?.[rat?.look ?? ''];
+      expect(sight?.rings?.[look?.ring ?? '']?.picture).toEqual(await storedRef(RAT_RING, 'image/webp'));
+      expect(Object.keys(sight?.looks ?? {})).toHaveLength(1);
+      const told = said(table.pages.of(ANA)) + said(table.pages.of(BEN));
+      for (const secret of [RINGS, 'Ghost chains', 'Dweller', 'ring-', await sha256Hex(GHOST_RING)]) expect(told).not.toContain(secret);
+    } finally {
+      rig.uninstall();
     }
   });
 
