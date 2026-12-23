@@ -1,4 +1,4 @@
-import { getTokenRingOuterDiameter, tokenArtBox } from '../pixi/token-renderer/tokenRingMetrics';
+import { getTokenRingOuterDiameter } from '../pixi/token-renderer/tokenRingMetrics';
 import type { ShownLook, ShownRing } from './shownLook';
 
 /** A box around the token's centre: its top left corner from the centre, and its size, in world pixels. */
@@ -40,13 +40,23 @@ export interface LookLayout {
 
 const centred = (width: number, height: number, cx = 0, cy = 0): LookBox => ({ x: cx - width / 2, y: cy - height / 2, width, height });
 
-function within(box: LookBox, frame: LookBox): LookBox {
+/** What of `box` lies inside `frame`; null where nothing does. */
+function within(box: LookBox, frame: LookBox): LookBox | null {
   const x = Math.max(box.x, frame.x);
   const y = Math.max(box.y, frame.y);
-  return { x, y, width: Math.max(0, Math.min(box.x + box.width, frame.x + frame.width) - x), height: Math.max(0, Math.min(box.y + box.height, frame.y + frame.height) - y) };
+  const width = Math.min(box.x + box.width, frame.x + frame.width) - x;
+  const height = Math.min(box.y + box.height, frame.y + frame.height) - y;
+  return width > 0 && height > 0 ? { x, y, width, height } : null;
+}
+
+/** What of `box` lies above the token's centre; null where nothing does. */
+function aboveCentre(box: LookBox): LookBox | null {
+  const height = Math.min(box.y + box.height, 0) - box.y;
+  return height > 0 ? { ...box, height } : null;
 }
 
 function around(boxes: readonly LookBox[]): LookBox {
+  if (boxes.length === 0) return centred(0, 0);
   const minX = Math.min(...boxes.map(({ x }) => x));
   const minY = Math.min(...boxes.map(({ y }) => y));
   const maxX = Math.max(...boxes.map(({ x, width }) => x + width));
@@ -67,19 +77,33 @@ function ringBox(ring: ShownRing, tokenDiameter: number): LookBox {
   return centred(width, width * ring.aspect, (-middle.x * width) / 2, (-middle.y * width) / 2);
 }
 
-/** The radius of the disc the art fills: a built-in ring's is the token's own, an own ring's its opening. */
-const discRadius = (ring: ShownRing, diameter: number, tokenDiameter: number): number =>
-  (ring.builtIn ? diameter / 2 : (ring.opening.radius * ring.span * tokenDiameter * UNDER_BAND) / 2);
+/**
+ * The radius of the disc the art fills: a built-in ring's is the token's own, an own ring's its opening's
+ * and a little under the band, never past the edge of the ring's picture.
+ */
+function discRadius(ring: ShownRing, diameter: number, tokenDiameter: number): number {
+  if (ring.builtIn) return diameter / 2;
+  const { x, y, radius } = ring.opening;
+  const reach = Math.max(0, Math.min(radius * UNDER_BAND, 1 - Math.abs(x), ring.aspect - Math.abs(y)));
+  return (reach * ring.span * tokenDiameter) / 2;
+}
 
-/** The art's size: a whole picture's by its longer side, the token's own as Atlas always drew it, within `radius` where it is framed. */
-function artSize({ art }: ShownLook, { diameter, inset }: LookFootprint, tokenDiameter: number, radius: number | null, picture: { readonly width: number; readonly height: number }): { width: number; height: number } {
-  if (art.picture) {
-    const longest = Math.max(picture.width, picture.height) || 1;
-    const side = (art.scale * tokenDiameter) / longest;
-    return { width: (picture.width || 1) * side, height: (picture.height || 1) * side };
-  }
-  const own = tokenArtBox(radius === null ? diameter : radius * 2, inset, radius !== null, picture.width, picture.height);
-  return { width: own.width * art.scale, height: own.height * art.scale };
+/** The side of the smallest square around the token's centre that covers `box`. */
+const coveringSide = (box: LookBox): number => 2 * Math.max(-box.x, box.x + box.width, -box.y, box.y + box.height);
+
+/**
+ * The art's size: a whole picture's by its longer side; the token's own as Atlas always drew it, filling
+ * the disc of a ring (all of a shape that is no circle) or, without one, within the token's diameter.
+ */
+function artSize(look: ShownLook, tokenDiameter: number, radius: number | null, frame: LookBox | null, picture: { readonly width: number; readonly height: number }): { width: number; height: number } {
+  const { art } = look;
+  const width = picture.width || 1;
+  const height = picture.height || 1;
+  const longest = Math.max(width, height);
+  if (art.picture) return { width: (width * art.scale * tokenDiameter) / longest, height: (height * art.scale * tokenDiameter) / longest };
+  if (radius === null) return { width: (tokenDiameter * width * art.scale) / longest, height: (tokenDiameter * height * art.scale) / longest };
+  const side = (look.ring?.shape && frame ? coveringSide(frame) : radius * 2) * art.scale;
+  return { width: side, height: side };
 }
 
 /**
@@ -93,10 +117,11 @@ function artSize({ art }: ShownLook, { diameter, inset }: LookFootprint, tokenDi
 export function layOutLook(look: ShownLook, footprint: LookFootprint, art: { readonly width: number; readonly height: number }): LookLayout {
   const { diameter, inset } = footprint;
   const { ring } = look;
-  const tokenDiameter = getTokenRingOuterDiameter(diameter, inset);
+  // Without an inset (a portrait) the footprint is the ring's whole width.
+  const tokenDiameter = inset === 0 ? diameter : getTokenRingOuterDiameter(diameter, inset);
   const radius = ring && discRadius(ring, diameter, tokenDiameter);
   const frame = ring && ringBox(ring, tokenDiameter);
-  const size = artSize(look, footprint, tokenDiameter, radius, art);
+  const size = artSize(look, tokenDiameter, radius, frame, art);
   const artBox = centred(size.width, size.height, look.art.x * tokenDiameter, look.art.y * tokenDiameter);
   const clip: LookClip = ring?.shape && frame ? { box: frame } : radius === null ? null : { radius };
   const behind: { box: LookBox; clip: LookClip } = clip === null
@@ -109,10 +134,15 @@ export function layOutLook(look: ShownLook, footprint: LookFootprint, art: { rea
     ...effects('behind'),
     ...(look.background ? [{ part: 'background' as const, ...behind }] : []),
     { part: 'art', box: artBox, clip },
+    // Without a ring the art lies whole already: nothing of it rises over anything.
     ...(frame ? [{ part: 'ring' as const, box: frame }] : []),
-    ...(look.over ? [{ part: 'over' as const, box: artBox, cut: look.over.kind === 'mask' ? 'mask' as const : 'below' as const }] : []),
+    ...(frame && look.over ? [{ part: 'over' as const, box: artBox, cut: look.over.kind === 'mask' ? 'mask' as const : 'below' as const }] : []),
     ...effects('front'),
   ];
-  const drawn = parts.map((part) => (part.part === 'art' && part.clip !== null ? within(part.box, clipBox(part.clip)) : part.box));
+  const drawn = parts.flatMap((part) => {
+    if (part.part === 'art' && part.clip !== null) return within(part.box, clipBox(part.clip)) ?? [];
+    if (part.part === 'over' && part.cut === 'below') return aboveCentre(part.box) ?? [];
+    return [part.box];
+  });
   return { parts, bounds: around(drawn), tokenDiameter };
 }

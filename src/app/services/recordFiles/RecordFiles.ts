@@ -79,7 +79,7 @@ export class RecordFiles<Stored extends StoredRecord> {
   private holders(): string[] {
     const paths = [...this.files.keys()].sort();
     if (this.layout.namedHolds !== true) return paths;
-    const named = (path: string): boolean => this.layout.isNamedAfter(this.layout.namedPath(path), this.files.get(path)?.record?.name);
+    const named = (path: string): boolean => this.layout.isNamedAfter(this.layout.namedPath(path), this.nameOf(path));
     return [...paths.filter(named), ...paths.filter((path) => !named(path))];
   }
 
@@ -242,7 +242,7 @@ export class RecordFiles<Stored extends StoredRecord> {
 
   /** A renamed record's file or folder takes the new name. */
   private async followName(id: string, path: string): Promise<void> {
-    const name = this.files.get(path)?.record?.name;
+    const name = this.nameOf(path);
     const named = this.layout.namedPath(path);
     if (this.pathOf(id) !== path || this.layout.isNamedAfter(named, name)) return;
     const target = this.layout.freeNamedPath(name, (candidate) => this.isTaken(candidate, named));
@@ -250,6 +250,12 @@ export class RecordFiles<Stored extends StoredRecord> {
     if (target === named || !file) return;
     await this.app.fileManager.renameFile(file, target);
     this.move(path, this.layout.recordPathIn(target));
+  }
+
+  /** What the record in the file at `path` names its file after. */
+  private nameOf(path: string): unknown {
+    const record = this.files.get(path)?.record;
+    return record && this.layout.nameOf ? this.layout.nameOf(record) : record?.name;
   }
 
   private isTaken(path: string, except: string | null = null): boolean {

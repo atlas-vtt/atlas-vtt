@@ -6,7 +6,7 @@ import type { GridSystem } from '../grid/GridSystem';
 import { tokenToFile } from '../resources/resourceFileFormat';
 import { libraryTokenOf } from '../characters/playerCharacters';
 import { AssetService, type TokenAsset } from '../services/AssetService';
-import { carriedLook } from '../tokenLooks/resolveLook';
+import { carriedLook, lookLibraryOf } from '../tokenLooks/resolveLook';
 import { captureFormation, formationGridFromOptions } from './encounterFormation';
 import { saveEncounter, type EncounterTokenDraft } from './encounterSaveService';
 import { t } from '../i18n';
@@ -70,7 +70,7 @@ export async function saveMapTokensAsEncounter(
       cell: slots[index]!.cell,
       offset: slots[index]!.offset,
       // The look it shows on the map, whichever library token the encounter names
-      state: snapshotTokenState(token, libraryTokenOf(token, library)),
+      state: snapshotTokenState(token, lookLibraryOf(token, (id) => library.find((asset) => asset.id === id), (art) => library.find((asset) => asset.imagePath === art))),
     };
     if (token.size !== undefined) draft.size = token.size;
     if (character?.statblockPath) draft.statblockPath = character.statblockPath;

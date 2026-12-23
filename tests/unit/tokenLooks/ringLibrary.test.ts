@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
 import { RingLibrary } from '../../../src/app/services/rings/RingLibrary';
+import { layOutLook } from '../../../src/app/tokenLooks/lookLayout';
+import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
 
 const FOLDER = 'atlas-vtt/rings';
 const ringFile = (id: string, fields: Record<string, unknown> = {}): string =>
@@ -97,5 +99,57 @@ describe('the ring library', () => {
     expect(trashed.mock.calls.map(([file]) => file.path).sort()).toEqual([`${FOLDER}/ring_a.json`, `${FOLDER}/ring_a.webp`]);
     expect(files.has(`${FOLDER}/shared.webp`)).toBe(true);
     expect(library.get('ring_a')).toBeNull();
+  });
+
+  it('never takes another ring\'s file for a picture, so deleting a ring trashes no other', async () => {
+    const { library, files } = await loaded({
+      [`${FOLDER}/ring_good.json`]: ringFile('ring_good'), [`${FOLDER}/ring_good.webp`]: 'g',
+      [`${FOLDER}/ring_evil.json`]: ringFile('ring_evil', { picture: 'ring_good.json', background: 'ring_good.JSON' }),
+    });
+    expect(library.get('ring_evil')).toBeNull();
+    await library.remove('ring_evil');
+    expect(files.has(`${FOLDER}/ring_good.json`)).toBe(true);
+  });
+
+  it('draws a ring of any proportions and opening a file names within the token\'s reach', async () => {
+    const { library } = await loaded({
+      [`${FOLDER}/ring_x.json`]: ringFile('ring_x', { aspect: 1e308, opening: { x: 1e308, y: -1e308, radius: 1e308 } }), [`${FOLDER}/ring_x.webp`]: 'x',
+    });
+    const shown = library.get('ring_x')!.shown;
+    const layout = layOutLook(resolveShownLook({ look: { ring: 'ring_x' } }, null, null, () => shown), { diameter: 62, inset: 4 }, { width: 400, height: 400 });
+    expect(Object.values(layout.bounds).every(Number.isFinite)).toBe(true);
+    expect(layout.bounds.height).toBeLessThanOrEqual(3 * 70 * 3);
+  });
+
+  it('takes a ring from the file named by its id over a conflict copy, and from a readable file over one it cannot read', async () => {
+    const { library } = await loaded({
+      [`${FOLDER}/ring_a.json`]: ringFile('ring_a', { name: 'Canonical' }),
+      [`${FOLDER}/ring_a (conflict).json`]: ringFile('ring_a', { name: 'Copy' }),
+      [`${FOLDER}/ring_a 2.json`]: ringFile('ring_a', { name: 'Second copy' }),
+      [`${FOLDER}/ring_b (conflict).json`]: JSON.stringify({ format: 1, id: 'ring_b' }),
+      [`${FOLDER}/ring_b.json`]: ringFile('ring_b', { name: 'Readable' }),
+      [`${FOLDER}/ring_a.webp`]: 'a', [`${FOLDER}/ring_b.webp`]: 'b',
+    });
+    expect(library.get('ring_a')?.ring.name).toBe('Canonical');
+    expect(library.get('ring_b')?.ring.name).toBe('Readable');
+  });
+
+  it('tells of a ring whose shape, background or moving picture comes or goes after its file and still', async () => {
+    const { library, files, emit } = await loaded({
+      [`${FOLDER}/ring_a.json`]: ringFile('ring_a', { shape: 'ring_a-shape.webp', background: 'ring_a-back.webp' }), [`${FOLDER}/ring_a.webp`]: 'a',
+    });
+    expect(library.get('ring_a')?.shown).toMatchObject({ shape: null, background: null });
+    const changes: string[][] = [];
+    library.onChange((changed) => changes.push([...changed]));
+
+    files.set(`${FOLDER}/ring_a-shape.webp`, 'shape');
+    emit('create', new TFile(`${FOLDER}/ring_a-shape.webp`));
+    expect(changes).toEqual([['ring_a']]);
+    expect(library.get('ring_a')?.shown.shape).toEqual({ kind: 'vault', path: `${FOLDER}/ring_a-shape.webp` });
+
+    files.delete(`${FOLDER}/ring_a-shape.webp`);
+    emit('delete', new TFile(`${FOLDER}/ring_a-shape.webp`));
+    expect(changes).toEqual([['ring_a'], ['ring_a']]);
+    expect(library.get('ring_a')?.shown.shape).toBeNull();
   });
 });

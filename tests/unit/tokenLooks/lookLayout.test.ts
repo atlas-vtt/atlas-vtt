@@ -93,6 +93,25 @@ describe('a token laid out', () => {
       expect(partOf(layout, 'background')).toEqual({ part: 'background', box: ring, clip: { box: ring } });
     });
 
+    it('lets the art reach under a thin band no farther than the ring\'s picture', () => {
+      const thin: ShownRing = { ...wings, opening: { x: 0.2, y: 0, radius: 0.78 }, aspect: 1, span: 1 };
+      const layout = layOutLook(wearing(thin), footprint, { width: 400, height: 400 });
+      const ring = partOf(layout, 'ring')!.box;
+      expect((partOf(layout, 'art')!.clip as { radius: number }).radius).toBeLessThanOrEqual(ring.x + ring.width);
+    });
+
+    it('covers the whole shape of an opening that is no circle with the token\'s own art', () => {
+      const shield = { ...wings, shape: { kind: 'vault', path: 'shape.webp' } as const };
+      const layout = layOutLook(wearing(shield), footprint, { width: 400, height: 400 });
+      const ring = partOf(layout, 'ring')!.box;
+      const art = partOf(layout, 'art')!.box;
+      expect(art.x).toBeLessThanOrEqual(ring.x);
+      expect(art.y).toBeLessThanOrEqual(ring.y);
+      expect(art.x + art.width).toBeGreaterThanOrEqual(ring.x + ring.width);
+      expect(art.y + art.height).toBeGreaterThanOrEqual(ring.y + ring.height);
+      expect(sizeOf(partOf(layout, 'art'))).toMatchObject({ cx: 0, cy: 0 });
+    });
+
     it('keeps a whole picture in proportion and as large with a ring as without one', () => {
       const art = { picture: 'dragon.webp', scale: 2, x: 0, y: 0 };
       const tall = { width: 300, height: 600 };
@@ -101,5 +120,31 @@ describe('a token laid out', () => {
       expect({ width: framed.width, height: framed.height }).toEqual({ width: 70, height: 140 });
       expect(bare).toEqual(framed);
     });
+  });
+
+  it('draws no art over the ring where it wears none: the art is whole already', () => {
+    expect(layOutLook(lookOf({ look: { ring: null, over: 'top' } }), { diameter: 62, inset: 4 }, { width: 400, height: 400 }).parts.map(({ part }) => part)).toEqual(['art']);
+  });
+
+  it('reaches only as far as what is drawn: the art over the ring above the centre, framed art inside its disc', () => {
+    const footprint = { diameter: 62, inset: 4 };
+    const over = layOutLook(lookOf({ look: { ring: 'atlas:iron', over: 'top', art: { picture: 'tall.webp', scale: 2, x: 0, y: 0.5 } } }), footprint, { width: 400, height: 400 });
+    expect(over.bounds.y + over.bounds.height).toBeLessThanOrEqual(35);
+    const panned = layOutLook(lookOf({ look: { ring: 'atlas:iron', art: { picture: 'a.webp', scale: 1, x: 5, y: 0 } } }), footprint, { width: 400, height: 400 });
+    expect(panned.bounds).toEqual({ x: -35, y: -35, width: 70, height: 70 });
+  });
+
+  it('measures a footprint without inset, as a portrait has it, by its own diameter', () => {
+    const framed = layOutLook(lookOf({ look: { ring: 'atlas:iron' } }), { diameter: 40, inset: 0 }, { width: 400, height: 400 });
+    expect(framed.tokenDiameter).toBe(40);
+    expect(sizeOf(partOf(framed, 'ring'))).toMatchObject({ width: 40, height: 40 });
+    const bare = layOutLook(lookOf({ look: { ring: null } }), { diameter: 40, inset: 0 }, { width: 200, height: 400 });
+    expect(sizeOf(partOf(bare, 'art'))).toMatchObject({ width: 20, height: 40 });
+  });
+
+  it('keeps the art within reach wherever a look puts it', () => {
+    const layout = layOutLook(lookOf({ look: { ring: null, art: { picture: 'a.webp', scale: 1, x: 1e308, y: -1e308 } } }), { diameter: 62, inset: 4 }, { width: 400, height: 400 });
+    expect(Object.values(layout.bounds).every(Number.isFinite)).toBe(true);
+    expect(Math.abs(layout.bounds.x)).toBeLessThanOrEqual(4 * 70);
   });
 });

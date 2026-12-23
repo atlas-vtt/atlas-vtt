@@ -60,3 +60,17 @@ it('takes the look the token shows along, its library token\'s under its own, si
   const [draft] = vi.mocked(saveEncounter).mock.calls[0]![3];
   expect(draft!.state).toMatchObject({ look: { ring: 'ring_moss', colour: '#aa0000' }, showRing: true, assetId: 'goblin' });
 });
+
+it('takes no look of another library token with the same art where the one it names is gone, as the map shows it', async () => {
+  const art = 'atlas-vtt/collections/Goblin Warrens/tokens/goblin.webp';
+  const library = [{ id: 'goblin-archer', type: 'token', name: 'Goblin archer', imagePath: art, tags: [], collection: 'Goblin Warrens', createdAt: 1, modifiedAt: 1, look: { ring: 'ring_moss', colour: '#00aa00' } }];
+  vi.spyOn(AssetService, 'getInstance').mockReturnValue({ ...assetService, getTokenAssets: async () => library } as unknown as AssetService);
+  const store = storeWith(null);
+  Object.assign(store.getState().objects.tokens.t1 as unknown as Record<string, unknown>, { assetId: 'goblin-deleted', look: { colour: '#aa0000' } });
+
+  await saveMapTokensAsEncounter({} as never, store, null, ['t1']);
+
+  const [draft] = vi.mocked(saveEncounter).mock.calls[0]![3];
+  expect(draft!.state).toMatchObject({ look: { colour: '#aa0000' } });
+  expect(draft!.state).not.toHaveProperty('look.ring');
+});

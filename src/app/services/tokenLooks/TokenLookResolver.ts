@@ -1,6 +1,6 @@
 import { builtInRingPicture, IRON_RING_ID } from '../../tokenLooks/builtInRings';
 import type { LookSubject } from '../../tokenLooks/lookSource';
-import { resolveShownLook, wantedRing } from '../../tokenLooks/resolveLook';
+import { lookLibraryOf, resolveShownLook, wantedRing } from '../../tokenLooks/resolveLook';
 import type { LookChange, LookSource, PictureRef, ShownLook, ShownRing } from '../../tokenLooks/shownLook';
 import type { TokenAsset } from '../AssetService';
 
@@ -32,8 +32,26 @@ type Change = LookChange<LookSubject>;
 
 const ALL: Change = { all: true, touches: () => true };
 
-/** What of a library token its placed tokens' looks depend on. */
-const lookKey = (token: TokenAsset): string => JSON.stringify([token.imagePath, token.look ?? null, token.showRing ?? null]);
+/**
+ * What of a library token its placed tokens' looks depend on, as it was when read: the index changes
+ * records in place (an art rename), so nothing of the live record tells what it was before.
+ */
+interface Seen {
+  readonly imagePath: string;
+  readonly showRing: boolean | undefined;
+  readonly look: TokenAsset['look'];
+  /** The look as text, worked out only for a look object not seen before. */
+  readonly lookText: string;
+}
+
+function seen(token: TokenAsset, before: Seen | undefined): Seen {
+  const { imagePath, showRing, look } = token;
+  if (before && before.look === look && before.imagePath === imagePath && before.showRing === showRing) return before;
+  const lookText = before && before.look === look ? before.lookText : JSON.stringify(look ?? null);
+  return { imagePath, showRing, look, lookText };
+}
+
+const sameLook = (a: Seen, b: Seen): boolean => a.imagePath === b.imagePath && a.showRing === b.showRing && a.lookText === b.lookText;
 
 const sameOwn = (a: LookSubject, b: LookSubject): boolean => a.look === b.look && a.ringColor === b.ringColor && a.showRing === b.showRing;
 
@@ -45,11 +63,11 @@ const sameOwn = (a: LookSubject, b: LookSubject): boolean => a.look === b.look &
  */
 export class TokenLookResolver implements LookSource<LookSubject> {
   private generation = 0;
-  private readonly resolved = new WeakMap<LookSubject, Resolved>();
+  private resolved = new WeakMap<LookSubject, Resolved>();
   private lastById = new Map<string, Resolved>();
   private byId = new Map<string, TokenAsset>();
   private byArt = new Map<string, TokenAsset>();
-  private keys = new Map<string, string>();
+  private seen = new Map<string, Seen>();
   private defaultId: string | null;
   private readonly listeners = new Set<(change: Change) => void>();
   private readonly stops: Array<() => void>;
@@ -100,25 +118,49 @@ export class TokenLookResolver implements LookSource<LookSubject> {
     this.listeners.clear();
   }
 
-  /** The library token a placed one follows (`libraryTokenOf`): the one it names, else the first that shows its art. */
+  /** The library token a placed one follows (`lookLibraryOf`). */
   private libraryTokenOf(token: LookSubject): TokenAsset | null {
-    return (token.assetId !== undefined ? this.byId.get(token.assetId) : undefined) ?? this.byArt.get(token.imagePath) ?? null;
+    return lookLibraryOf(token, (id) => this.byId.get(id), (imagePath) => this.byArt.get(imagePath));
   }
 
+  /** Reads the library tokens; says the ids whose look changed and the art they showed before and after. */
   private readLibrary(): { ids: Set<string>; art: Set<string> } {
     const tokens = this.inputs.libraryTokens();
-    const keys = new Map(tokens.map((token) => [token.id, lookKey(token)]));
+    if (this.unchanged(tokens)) return { ids: new Set(), art: new Set() };
+    const next = new Map<string, Seen>();
     const changed = { ids: new Set<string>(), art: new Set<string>() };
-    for (const id of new Set([...keys.keys(), ...this.keys.keys()])) {
-      if (keys.get(id) === this.keys.get(id)) continue;
-      changed.ids.add(id);
-      for (const token of [this.byId.get(id), tokens.find((candidate) => candidate.id === id)]) if (token) changed.art.add(token.imagePath);
+    for (const token of tokens) {
+      const before = this.seen.get(token.id);
+      const now = seen(token, before);
+      next.set(token.id, now);
+      if (before && sameLook(before, now)) continue;
+      changed.ids.add(token.id);
+      changed.art.add(now.imagePath);
+      if (before) changed.art.add(before.imagePath);
     }
-    this.keys = keys;
-    this.byId = new Map(tokens.map((token) => [token.id, token]));
-    this.byArt = new Map();
-    for (const token of tokens) if (!this.byArt.has(token.imagePath)) this.byArt.set(token.imagePath, token);
+    for (const [id, before] of this.seen) {
+      if (next.has(id)) continue;
+      changed.ids.add(id);
+      changed.art.add(before.imagePath);
+    }
+    this.seen = next;
+    // Records replaced by equal ones may stay: a placed token reads nothing else of them.
+    if (changed.ids.size > 0) {
+      this.byId = new Map(tokens.map((token) => [token.id, token]));
+      this.byArt = new Map();
+      for (const token of tokens) if (!this.byArt.has(token.imagePath)) this.byArt.set(token.imagePath, token);
+    }
     return changed;
+  }
+
+  /** Whether every library token is the one read last with the same look: what most saves of the index find, cheaply. */
+  private unchanged(tokens: readonly TokenAsset[]): boolean {
+    if (tokens.length !== this.seen.size) return false;
+    for (const token of tokens) {
+      const before = this.seen.get(token.id);
+      if (!before || before.look !== token.look || before.imagePath !== token.imagePath || before.showRing !== token.showRing) return false;
+    }
+    return true;
   }
 
   private libraryChanged(): void {
@@ -128,9 +170,15 @@ export class TokenLookResolver implements LookSource<LookSubject> {
   }
 
   private ringsChanged(changed: ReadonlySet<string>): void {
+    // What every token was resolved to before: a listener resolving a token anew must not change what the next one is told.
+    const before = this.resolved;
+    this.resolved = new WeakMap();
+    const fellBack = this.defaultId !== null && changed.has(this.defaultId);
     const wears = (token: LookSubject): boolean => {
-      const known = this.resolved.get(token);
-      return !known || (known.wanted !== null && changed.has(known.wanted)) || (known.look.ring !== null && changed.has(known.look.ring.id));
+      const known = before.get(token);
+      if (!known) return true;
+      const { wanted, look: { ring } } = known;
+      return (wanted !== null && changed.has(wanted)) || (ring !== null && changed.has(ring.id)) || (fellBack && wanted !== null && ring?.id !== wanted);
     };
     this.advance({ all: false, touches: wears });
   }
