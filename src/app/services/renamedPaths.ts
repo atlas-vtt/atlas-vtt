@@ -1,4 +1,5 @@
 import { normalizeImagePath } from '../utils/pathUtils';
+import { movedLook } from '../tokenLooks/lookPictures';
 
 /** A file that now lives at `to` instead of `from`. */
 export interface PathMove {
@@ -45,6 +46,8 @@ function movedPinTarget(target: string, moved: MovedPath): string | null {
 interface TokenPaths {
   imagePath?: string | undefined;
   statblockPath?: string | null | undefined;
+  /** Its own look, whose pictures are vault paths (`lookPictures`). */
+  look?: unknown;
 }
 
 interface PinPaths {
@@ -87,9 +90,17 @@ function follow<K extends string>(record: Partial<Record<K, string | null | unde
   return true;
 }
 
+/** Points the pictures of `holder`'s look at their new places; returns whether any moved. */
+export function followLook(holder: { look?: unknown }, moved: MovedPath): boolean {
+  const next = movedLook(holder.look, moved);
+  if (next === null) return false;
+  holder.look = next;
+  return true;
+}
+
 /**
  * Points everything a map refers to at the new places of moved files, in
- * place: its own path, the background of every level, token art and statblocks, pin
+ * place: its own path, the background of every level, token art, looks and statblocks, pin
  * targets, and the portraits and statblocks of initiative entries and dice
  * rolls. Returns whether anything changed.
  */
@@ -106,6 +117,7 @@ export function rewriteMapReferences(map: MapReferences | null | undefined, move
   for (const token of tokenLike) {
     changed = follow(token, 'imagePath', moved) || changed;
     changed = follow(token, 'statblockPath', moved) || changed;
+    changed = followLook(token, moved) || changed;
   }
   for (const pin of Object.values(map.objects?.pins ?? {})) {
     const target = pin.notePath ? movedPinTarget(pin.notePath, moved) : null;
