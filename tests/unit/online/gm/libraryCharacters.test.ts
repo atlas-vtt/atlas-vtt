@@ -193,6 +193,17 @@ describe('a character no scene has shown', () => {
     });
   });
 
+  it('tells the players a table finds as its GM comes back their dice at once', async () => {
+    workspace.leaves = [];
+    workspace.presented = null;
+    await advance(5_000);
+    for (const { id } of PLAYERS) table.relay.outbox.leave(id);
+    const since = table.pages.mark();
+    table.relay.outbox.welcome(PLAYERS);
+    await advance(0);
+    for (const { id } of PLAYERS) expect(table.pages.of(id).since(since).filter(({ t }) => t === 'table-dice')).toHaveLength(1);
+  });
+
   it('rolls at once where the scene goes: the dice are told with it', async () => {
     const since = table.pages.mark();
     workspace.leaves = [];

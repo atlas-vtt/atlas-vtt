@@ -33,7 +33,6 @@ import type { TableSoundShare } from './sound/TableSoundShare.ts';
 import { tableSoundShare } from './sound/tableSoundPorts.ts';
 import { tableControlsStore } from '../../stores/tableControlsStore';
 import { TableModeShare } from './tableModeShare.ts';
-
 export type { OnlineTableEvents };
 import { tableOffMapRolls } from './offMap/tableOffMapRolls.ts';
 import { FoundShare } from './pins/FoundShare.ts';
@@ -217,6 +216,7 @@ export class OnlineTable {
         this.sound?.welcome();
         this.resend();
         ownership.welcome(players);
+        if (this.bound() === null) this.offMap.tell(); // they are at the table only now
       },
       joined: (player) => {
         if (!this.roster.joined(player)) return;
