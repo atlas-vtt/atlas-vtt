@@ -151,6 +151,7 @@ function EditTokenModalInner({ app, token, initial, definitions, lighting, speed
               onSpeedChange={setSpeed}
               speedContext={speedContext}
               statblockSpeed={statblockSpeed}
+              ring={<EditTokenRing app={app} token={token} value={ring} onChange={setRing} />}
             />
             {definitions.length > 0 && (
               <TokenResourcesSection
@@ -160,7 +161,6 @@ function EditTokenModalInner({ app, token, initial, definitions, lighting, speed
                 defaults={resourceDefaults}
               />
             )}
-            <EditTokenRing app={app} token={token} value={ring} onChange={setRing} />
             <TokenVisionSection vision={vision} onChange={setVision} context={context} />
           </div>
           <div className="atlas-edit-token__column">

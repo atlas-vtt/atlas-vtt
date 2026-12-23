@@ -63,10 +63,12 @@ interface TokenIdentitySectionProps {
   speedContext: TokenSpeedContext;
   /** The speed the linked statblock states, if any. */
   statblockSpeed: number | undefined;
+  /** The token's ring row, last among its own fields. */
+  ring?: React.ReactNode;
 }
 
 export function TokenIdentitySection({
-  name, onNameChange, showNameplate, onShowNameplateChange, nameRef, speed, onSpeedChange, speedContext, statblockSpeed,
+  name, onNameChange, showNameplate, onShowNameplateChange, nameRef, speed, onSpeedChange, speedContext, statblockSpeed, ring,
 }: TokenIdentitySectionProps): React.ReactElement {
   const nameId = useId();
   return (
@@ -85,6 +87,7 @@ export function TokenIdentitySection({
       </div>
       <SwitchRow label={t('editToken.showNameplate')} value={showNameplate} onChange={onShowNameplateChange} />
       <TokenSpeedField value={speed} onChange={onSpeedChange} context={speedContext} statblockSpeed={statblockSpeed} />
+      {ring}
     </EditTokenSection>
   );
 }
