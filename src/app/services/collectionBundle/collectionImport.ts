@@ -20,7 +20,7 @@ import { PRESET_RECORDS, withPresetDiceSet } from './bundlePresetFiles';
 import { planRecordImport, recordsChangedSinceReview, writeRecords } from './bundleRecordFiles';
 import { recordIdMap } from '../vaultRecords/bundleRecords';
 import { t } from '../../i18n';
-import { planRingImport, ringIdMap, ringsChangedSinceReview, writeRings } from './ringImport';
+import { planRingImport, ringIdMap, ringsChangedSinceReview, takeInRings, writeRings, type WrittenRing } from './ringImport';
 
 export interface ImportDecision {
   /** Name for a new collection; defaults to the bundle's, or the suggested free name when that is taken. */
@@ -181,6 +181,7 @@ async function applyImport(
   let written = 0;
   let removed = 0;
   let collection: CollectionMetadata;
+  let rings: WrittenRing[] = [];
   try {
     await assertUnchangedSinceReview(app, assets, context, actions);
     const upsert: Asset[] = [];
@@ -206,7 +207,8 @@ async function applyImport(
     written += await writeTemplates(journal, targets.templates);
     written += await writeRecords(app, PRESET_RECORDS, journal, targets.presets);
     written += await writeRecords(app, DICE_SET_RECORDS, journal, targets.diceSets);
-    written += await writeRings(app, zip, journal, context.rings);
+    rings = await writeRings(zip, journal, context.rings);
+    written += rings.length;
     // Removals come last, checked against the vault as the writes left it.
     const removalTargets = new Set(removals.map((item) => targets.targetOf(idOf(item.key))!));
     const inUse = removalTargets.size > 0 ? await pathsInUse(app, assets, targets, upsert, remove, removalTargets) : new Set<string>();
@@ -227,6 +229,7 @@ async function applyImport(
     const note = unrestored.length > 0 ? ` ${unrestored.length} files could not be restored; their previous versions are in ${journal.backupFolder}.` : ' Nothing was changed.';
     throw new Error(`The import failed: ${reason}.${note}`);
   }
+  takeInRings(app, rings);
 
   try {
     await writeInstallRecord(app, await nextInstallRecord(context, actions, collection, systemPresetsOf(app)));

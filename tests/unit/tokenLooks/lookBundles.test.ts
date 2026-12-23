@@ -143,6 +143,19 @@ describe('importing the rings a bundle carries', () => {
     expect(empty.vault.files.get(BACKDROP)).toBe('SWAMP');
   });
 
+  it('that fails, leaves the vault\'s rings as they were, in its files and in the library', async () => {
+    const fen = await creator();
+    const blob = await release(fen);
+    const empty = await vaultWith();
+    vi.spyOn(empty.assets, 'commitCollectionImport').mockRejectedValueOnce(new Error('The disk is full'));
+
+    await expect(importInto(empty, blob)).rejects.toThrow('disk is full');
+
+    expect(ringFiles(empty)).toEqual([]);
+    expect(empty.rings.get(fen.ring)).toBeNull();
+    expect(empty.rings.pathOf(fen.ring)).toBeNull();
+  });
+
   it('into the vault that made it, adds nothing twice', async () => {
     const fen = await creator();
     const blob = await release(fen);

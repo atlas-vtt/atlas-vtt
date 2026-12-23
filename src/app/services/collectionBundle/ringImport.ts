@@ -134,16 +134,26 @@ export function ringsChangedSinceReview(app: App, planned: readonly PlannedRing[
   return planned.some(({ write }) => write && [write.path, ...write.pictures.map(({ to }) => to)].some((path) => isPathTaken(app, path)));
 }
 
-/** Writes the rings the plan brings in, each's pictures before its file, through the import's journal; returns how many. */
-export async function writeRings(app: App, zip: JSZip, journal: Pick<ImportJournal, 'write'>, planned: readonly PlannedRing[]): Promise<number> {
-  let written = 0;
+/** A ring file an import wrote, which the library takes in once the import stands (`takeInRings`). */
+export interface WrittenRing {
+  readonly path: string;
+  readonly text: string;
+}
+
+/** Writes the rings the plan brings in, each's pictures before its file, through the import's journal. */
+export async function writeRings(zip: JSZip, journal: Pick<ImportJournal, 'write'>, planned: readonly PlannedRing[]): Promise<WrittenRing[]> {
+  const written: WrittenRing[] = [];
   for (const { write } of planned) {
     if (!write) continue;
     for (const { from, to } of write.pictures) await journal.write(to, await zip.file(from)!.async('arraybuffer'));
     const text = recordText(write.record, RING_FORMAT);
     await journal.write(write.path, toBuffer(text));
-    RingLibrary.forApp(app).recordWrite(write.path, text);
-    written += 1;
+    written.push({ path: write.path, text });
   }
   return written;
+}
+
+/** Shows the rings an import wrote at once, without waiting for the vault's events: only once it stands, as a rolled back one wrote none. */
+export function takeInRings(app: App, written: readonly WrittenRing[]): void {
+  for (const { path, text } of written) RingLibrary.forApp(app).recordWrite(path, text);
 }
