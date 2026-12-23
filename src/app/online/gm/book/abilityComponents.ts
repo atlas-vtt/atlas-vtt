@@ -130,13 +130,14 @@ function listsOf(build: SheetBuild, block: TabsBlock | EntriesBlock): ListOf[] {
 export function abilityComponent(build: SheetBuild, block: TabsBlock | EntriesBlock, place: ComponentPlace, access: 'edit' | 'read'): AbilityComponent | null {
   const lists = listsOf(build, block);
   const first = lists[0] ? build.shown.fields.get(lists[0].block.field) : undefined;
-  const naming = { parts: abilityParts(first?.entry), nameKey: first?.entry?.nameKey ?? 'name', textKey: first?.entry?.textKey ?? 'desc' };
+  const parts = abilityParts(first?.entry);
+  const keys = { nameKey: first?.entry?.nameKey ?? 'name', textKey: first?.entry?.textKey ?? 'desc' };
   const tabs = lists.map(({ label, block: list }): AbilityTab => {
     const intro = list.introField ? valueText(build.shown.reader(list.introField)).trim() : '';
-    return { label, list: list.field, ...(intro !== '' && { intro: build.texts.of(intro) }), entries: abilityEntries(build, list, naming, access === 'edit' && build.editable) };
+    return { label, list: list.field, ...(intro !== '' && { intro: build.texts.of(intro) }), entries: abilityEntries(build, list, { parts, ...keys }, access === 'edit' && build.editable) };
   }).filter((tab) => isFieldKey(tab.list) && (access === 'edit' || tab.entries.length > 0));
   if (tabs.length === 0) return null;
-  return { id: componentId(block.id), name: componentName(build, block, place), access, tabs, ...(first?.entry?.counters === true && { counters: true }), ...naming, ...cardPlace(build, block, place) };
+  return { id: componentId(block.id), name: componentName(build, block, place), access, parts, tabs, ...(first?.entry?.counters === true && { counters: true }), ...keys, ...cardPlace(build, block, place) };
 }
 
 /** One level line of a spell list as a tab, its spells by name as plain words. */
