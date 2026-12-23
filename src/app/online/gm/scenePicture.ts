@@ -4,6 +4,7 @@ import { getTokenRingOuterDiameter } from '../../pixi/token-renderer/tokenRingMe
 import { nameplateShownToPlayers } from '../../pixi/token-renderer/nameplateVisibility';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../pixi/token-renderer/tokenSizing';
 import type { ShownRollToken } from '../../services/playerRollSource';
+import type { ShownLook } from '../../tokenLooks/shownLook';
 import type { TokenEntity } from '../../types';
 import type { GridState } from '../../types/gridTypes';
 import { tokenUIOf, type TokenRules } from './tokenUI.ts';
@@ -39,6 +40,11 @@ export interface PictureInputs {
   readonly held?: ReadonlySet<string>;
   /** A token's speed and what it moved this turn (`sharedTokenMove`), or null for a token that tells none; without it none does. */
   move?(token: TokenEntity): SharedTokenMove | null;
+  /**
+   * The look a token wears and its name in the table that goes with the list (`LookTable`), undefined where it wears
+   * none players are sent; without it every token shows Atlas's ring or none, as its switch says.
+   */
+  look?(token: TokenEntity): { readonly shown: ShownLook; readonly name: string | undefined };
 }
 
 const WHITE = '#ffffff';
@@ -101,6 +107,9 @@ export function sharedTokens(inputs: PictureInputs): SharedToken[] {
     const name = shown.name === null || !nameSent(claim, nameplate) ? null : shown.name.slice(0, MAX_NAME);
     const move = inputs.move?.(token);
     const video = shown.imagePath === undefined ? null : inputs.video?.(shown.imagePath);
+    const look = inputs.look?.(token);
+    // An older page draws Atlas's own ring wherever the look has any, in the token's colour.
+    const ringed = look === undefined ? shown.showRing : look.shown.ring !== null;
     shared.push({
       layer: finiteOr(token.layer, 0),
       token: {
@@ -113,7 +122,7 @@ export function sharedTokens(inputs: PictureInputs): SharedToken[] {
         art: shown.imagePath === undefined ? null : inputs.art(shown.imagePath),
         ...(video && { video }),
         name,
-        ring: shown.showRing ? { colour: ringColour(shown.ringColor), size: getTokenRingOuterDiameter(size, stroke) } : null,
+        ring: ringed ? { colour: ringColour(look?.shown.colour ?? shown.ringColor), size: getTokenRingOuterDiameter(size, stroke) } : null,
         claim,
         badge: inputs.badge(id),
         // Atlas's player window shows the nameplates the GM's map shows while its own setting is on, player tokens included.
@@ -122,6 +131,7 @@ export function sharedTokens(inputs: PictureInputs): SharedToken[] {
         ...(inputs.held?.has(id) ? { held: true as const } : {}),
         ...(move ? { move } : {}),
         ...(claim === null ? {} : sharedFollows(inputs, token)),
+        ...(look?.name !== undefined && { look: look.name }),
       },
     });
   }

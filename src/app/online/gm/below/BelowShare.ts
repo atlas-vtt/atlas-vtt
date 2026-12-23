@@ -10,6 +10,9 @@ import type { FeedOut } from '../feed/feedOutbox.ts';
 import { ringColour } from '../scenePicture.ts';
 import { SharedFogLog } from '../sharedFogLog.ts';
 import { TokenArtRefs } from '../tokenArt.ts';
+import { lookSource } from '../../../tokenLooks/lookSource';
+import { LookPictures } from '../looks/lookPictures.ts';
+import { LookTable } from '../looks/LookTable.ts';
 import type { VaultImage } from '../TokenShare.ts';
 import type { FloorsBelow } from './BelowView.ts';
 import { BelowSight, type LookingFrom } from './BelowSight.ts';
@@ -48,16 +51,21 @@ export const BELOW_INTERVAL_MS = 66;
 export class BelowShare {
   readonly feed: Feed;
   private readonly art: TokenArtRefs;
+  private readonly lookPictures: LookPictures;
+  /** The looks of the tokens players see below, which go with them. */
+  private readonly lookTable: LookTable;
   private readonly aliases = new Map<string, string>();
   private sights: { readonly of: FloorsBelow; readonly each: readonly BelowSight[] } | null = null;
 
   constructor(private readonly store: SceneStore, private readonly ports: BelowSharePorts) {
     this.art = new TokenArtRefs((path) => ports.readImage(path), () => this.feed.update(), ports.stored);
+    this.lookPictures = new LookPictures((path) => ports.readImage(path), () => this.feed.update(), ports.stored);
+    this.lookTable = new LookTable(() => ports.randomId(), this.lookPictures.of);
     this.feed = new Feed(ports, { interval: BELOW_INTERVAL_MS, build: (scene, out) => this.build(scene, out), reset: () => this.reset() });
   }
 
   refreshAssets(): void {
-    this.art.clear();
+    this.forgetArt();
     this.feed.update();
   }
 
@@ -68,8 +76,14 @@ export class BelowShare {
   }
 
   private reset(): void {
-    this.art.clear();
+    this.forgetArt();
     this.sights = null;
+  }
+
+  private forgetArt(): void {
+    this.art.clear();
+    this.lookPictures.clear();
+    this.lookTable.clear();
   }
 
   private build(scene: FeedScene, out: FeedOut): void {
@@ -93,7 +107,9 @@ export class BelowShare {
     const floors = told as NonNullable<(typeof told)[number]>[];
     this.show(scene, out, below.view);
     out.send({ t: 'below-ground', scene: scene.id, floors: floors.map(({ ground }) => ground) });
-    out.send({ t: 'below-sight', scene: scene.id, floors: floors.map(({ floor, seen }) => ({ ...floor, seen: seen.map((token) => this.looks(token)) })) });
+    const sights = floors.map(({ floor, seen }) => ({ ...floor, seen: seen.map((token) => this.looks(token)) }));
+    const { table, wear } = this.lookTable.tableOf(sights.flatMap(({ seen }) => seen));
+    out.send({ t: 'below-sight', scene: scene.id, floors: sights.map((sight) => ({ ...sight, seen: sight.seen.map(wear) })), ...table });
   }
 
   /** Tells the view, or that there is none. */
@@ -101,9 +117,15 @@ export class BelowShare {
     if (out.send({ t: 'below', scene: scene.id, view })) out.forget('below-ground', 'below-sight');
   }
 
+  /** A token players see below as the page draws it: its art, Atlas's ring or none in its colour for an older page, and the look it wears. */
   private looks(token: TokenEntity): SharedBelowToken {
     const path = token.imagePath ?? '';
-    return { id: this.ports.tokenAlias(token.id), art: path === '' ? null : this.art.art(path), ring: token.showRing === false ? null : ringColour(token.ringColor) };
+    const shown = lookSource.shownLook(token);
+    const look = this.lookTable.nameOf(shown);
+    return {
+      id: this.ports.tokenAlias(token.id), art: path === '' ? null : this.art.art(path),
+      ring: shown.ring === null ? null : ringColour(shown.colour ?? token.ringColor), ...(look !== undefined && { look }),
+    };
   }
 
   /** The sight of floor `at` of `of`, kept while the floors below stay. */

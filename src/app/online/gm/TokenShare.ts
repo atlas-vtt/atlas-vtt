@@ -1,4 +1,5 @@
-import type { SharedToken, SnapGrid } from '../protocol/index.ts';
+import type { SharedLooks, SharedToken, SnapGrid } from '../protocol/index.ts';
+import { lookSource } from '../../tokenLooks/lookSource';
 import type { AssetStoring } from './assets/assetUses.ts';
 import { playable, type PlayerTokenSource, type SceneStore } from './atlasView.ts';
 import { Feed, type FeedPorts, type FeedScene } from './feed/Feed.ts';
@@ -9,6 +10,8 @@ import { sharedTokenMove, type TokenMoves } from './moveShare.ts';
 import type { SeatSource } from './seatSource.ts';
 import { SeenTokens } from './seenTokens.ts';
 import { TokenArtRefs } from './tokenArt.ts';
+import { LookPictures } from './looks/lookPictures.ts';
+import { LookTable } from './looks/LookTable.ts';
 import { sharedTokens, snapGridOf } from './scenePicture.ts';
 import { NO_TOKEN_RULES, shownBadgeNumbers, type TokenRules } from './tokenUI.ts';
 import { levelObjects } from '../../levels/levelObjects';
@@ -74,6 +77,9 @@ export class TokenShare {
   private besideAliases: ReadonlyMap<string, string> = new Map();
   private readonly aliases: Map<string, string>;
   private readonly art: TokenArtRefs;
+  private readonly lookPictures: LookPictures;
+  /** The looks of the tokens in the list, which go with it. */
+  private readonly looks: LookTable;
   /** The GM's look-alike numbers of the tokens players see, as the last list read them. */
   private numbers: ReadonlyMap<string, number> = new Map();
   /** Where the last list put each token, and the dragged ones it kept there. */
@@ -87,6 +93,8 @@ export class TokenShare {
     this.seen = new SeenTokens(() => ports.now());
     this.places = new ListedPlaces(ports, () => this.update());
     this.art = new TokenArtRefs((path) => ports.readImage(path), () => this.update(), ports.stored);
+    this.lookPictures = new LookPictures((path) => ports.readImage(path), () => this.update(), ports.stored);
+    this.looks = new LookTable(() => ports.randomId(), this.lookPictures.of);
     // The lists go whole for a new scene, a joiner or a player who asks, else as deltas.
     this.feed = new Feed(ports, { interval: TOKEN_INTERVAL_MS, paceSends: true, sequenced: ['tokens'], build: (scene, out) => this.build(scene, out), reset: () => this.reset() });
   }
@@ -144,7 +152,7 @@ export class TokenShare {
 
   /** Reads every artwork again: its reference may go out another way now (without a stored id). */
   refreshArt(): void {
-    this.art.clear();
+    this.forgetArt();
     this.update();
   }
 
@@ -183,19 +191,25 @@ export class TokenShare {
     this.places.reset();
     this.seen.reset();
     this.numbers = new Map();
-    this.art.clear();
+    this.forgetArt();
     this.listed(null);
+  }
+
+  private forgetArt(): void {
+    this.art.clear();
+    this.lookPictures.clear();
+    this.looks.clear();
   }
 
   private build(scene: FeedScene, out: FeedOut): void {
     const built = this.read();
     if (built === null) return;
-    const { tokens, cell, snap, aliases, beside, seenChanged } = built;
+    const { tokens, looks, cell, snap, aliases, beside, seenChanged } = built;
     const wasListedIn = this.listedIn;
     // A combatant put beside the map, or hidden or shown there, changes which tokens are a player's while the list stays as it was
     const besideChanged = beside.size !== this.besideAliases.size || [...beside].some(([id, alias]) => this.besideAliases.get(id) !== alias);
     this.besideAliases = beside;
-    if (out.sequenced('tokens', { tokens, cell, snap })) {
+    if (out.sequenced('tokens', { tokens, cell, snap, ...looks })) {
       this.listedIn = scene.id;
       this.listedIds = new Map([...aliases].map(([id, alias]) => [alias, id]));
       this.listedAliases = aliases;
@@ -209,7 +223,7 @@ export class TokenShare {
    * The list now with the players' ids of its tokens by GM id, or null while the scene loads or the
    * tab has no renderer.
    */
-  private read(): { readonly tokens: SharedToken[]; readonly cell: number; readonly snap: SnapGrid | null; readonly aliases: Map<string, string>; readonly beside: Map<string, string>; readonly seenChanged: boolean } | null {
+  private read(): { readonly tokens: SharedToken[]; readonly looks: SharedLooks; readonly cell: number; readonly snap: SnapGrid | null; readonly aliases: Map<string, string>; readonly beside: Map<string, string>; readonly seenChanged: boolean } | null {
     const state = this.store.getState();
     const source = this.ports.tokenSource();
     if (!playable(state) || state.mapPath === null || source === null) return null;
@@ -254,6 +268,10 @@ export class TokenShare {
       move: (token) => sharedTokenMove(turnState, moves, token, settings.limitMoves === true),
       art: (path) => this.art.art(path),
       video: (path) => this.art.video(path),
+      look: (token) => {
+        const shown = lookSource.shownLook(token);
+        return { shown, name: this.looks.nameOf(shown) };
+      },
       alias: (id) => {
         const alias = this.alias(id);
         gmIds.set(alias, id);
@@ -268,6 +286,7 @@ export class TokenShare {
       const alias = this.besideAlias(id);
       return alias === undefined ? [] : [[id, alias]];
     }));
-    return { tokens: this.places.keep(tokens, state.heldTokens, (alias) => this.listedIds.get(alias)), cell: gridSize, snap: snapGridOf(state.grid), aliases, beside, seenChanged };
+    const worn = this.looks.share(this.places.keep(tokens, state.heldTokens, (alias) => this.listedIds.get(alias)));
+    return { tokens: worn.tokens, looks: worn.table, cell: gridSize, snap: snapGridOf(state.grid), aliases, beside, seenChanged };
   }
 }

@@ -26,6 +26,11 @@ export class RefsByPath {
     return null;
   }
 
+  /** Whether a path's reference is still being worked out: `get` answers null meanwhile, as it does for none. */
+  pending(path: string): boolean {
+    return this.refs.get(path) === 'reading';
+  }
+
   /** Forgets every path: a new scene reads its references afresh. */
   clear(): void {
     this.refs.clear();
