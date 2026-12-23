@@ -131,11 +131,13 @@ export class BookRests {
     const picks = character === null ? null : this.picksOf(character, message.picks ?? []);
     const fits = character !== null && key === character.key && path !== null && picks !== null;
     const ask = { button: message.button, spends: message.spends, ...(picks !== null && picks.length > 0 && { picks }) };
-    const taken = fits && key !== undefined ? this.party.answer(key, ask, () => this.host.character(from)?.key === key) : null;
+    const plays = (): boolean => this.host.character(from)?.key === key;
+    const taken = fits && key !== undefined ? this.party.answer(key, ask, plays) : null;
     if (taken !== null) {
       // The page let its waiting request for another rest go when it sent this one
       if (key !== undefined) this.requests.letGo(key);
-      return void taken.then((outcome) => this.host.answer(from, message.request, outcome === 'done' ? 'done' : 'refused'));
+      // Dropped with the call: the GM let it go
+      return void taken.then((outcome) => this.host.answer(from, message.request, outcome === 'dropped' && plays() ? 'declined' : outcome === 'done' ? 'done' : 'refused'));
     }
     const asked = fits && this.requests.ask({ player: from, request: message.request, character: key, characterId: message.character, name: character.sheet.name || UNNAMED, path, ask });
     if (!asked) this.host.answer(from, message.request, 'refused');

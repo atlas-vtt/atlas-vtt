@@ -349,22 +349,55 @@ describe('a rest for the party', () => {
       release();
       await advance(0);
       expect(rested()).toEqual(['pc-mira']);
-      expect(said(ANA).at(-1)).toBe('refused');
+      expect(said(ANA).at(-1)).toBe('declined');
     });
 
-    it('takes an answer once though the GM calls the same rest again before its turn', async () => {
+    it.each([['calls the same rest again', false], ['lets it go and calls it anew', true]])('takes the answer to the newest call alone where the GM %s before its turn', async (_what, ends) => {
       const { rests } = table.online.table!;
       askShort();
       await advance(ARM_MS + 100);
       rests.approveAll('Short rest');
       await party().start('Short rest', ['pc-brannoch']);
       answer();
+      if (ends) party().end();
+      await party().start('Short rest', ['pc-brannoch']);
+      expect(calls(ANA).at(-1)).toMatchObject({ button: 'short' });
+      answer({ request: 'c'.repeat(24), spends: [0] });
+      release();
+      await advance(0);
+      expect(taken).toEqual([{ character: 'pc-mira', request: { button: 'kurz', spends: [] } }, { character: 'pc-brannoch', request: { button: 'short', spends: [0] } }]);
+      expect(said(ANA).at(-1)).toBe('done');
+      expect(party().view()).toBeNull();
+    });
+
+    it('takes no answer to a call let go where nobody answered the next', async () => {
+      askShort();
+      await advance(ARM_MS + 100);
+      table.online.table!.rests.approveAll('Short rest');
+      await party().start('Short rest', ['pc-brannoch']);
+      answer();
+      party().end();
       await party().start('Short rest', ['pc-brannoch']);
       release();
       await advance(0);
-      expect(taken).toEqual([{ character: 'pc-mira', request: { button: 'kurz', spends: [] } }, { character: 'pc-brannoch', request: { button: 'short', spends: [2] } }]);
-      expect(said(ANA).at(-1)).toBe('done');
-      expect(party().view()).toBeNull();
+      expect(rested()).toEqual(['pc-mira']);
+      expect(party().view()).toEqual({ name: 'Short rest', waiting: ['Brannoch'] });
+    });
+
+    it.each([['once', false, ['pc-brannoch', 'pc-mira']], ['not at all where the GM gave it by hand', true, ['pc-brannoch']]] as const)('rests a character whom the GM gave to another player, called and gave back meanwhile, %s', async (_how, isGiven, expected) => {
+      await approveBoth();
+      const give = (player: string): void => table.ownership.give(['b'], { b: { assetId: 'pc-mira' } }, player);
+      table.ownership.give(['a'], { a: { assetId: 'pc-brannoch' } }, null);
+      give(ANA);
+      await advance(1_000);
+      const called = party().start('Short rest', ['pc-mira']);
+      if (isGiven) byHand('Mira.md', 'kurz');
+      give(BEN);
+      await advance(1_000);
+      release();
+      await called;
+      await advance(0);
+      expect(rested()).toEqual([...expected]);
     });
 
     it('goes on with those that wait where one fails', async () => {
