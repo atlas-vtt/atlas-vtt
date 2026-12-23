@@ -70,7 +70,7 @@ it.each([1, 2])('keeps both dice distinguishable through a paired throw at %ix',
   expect(obscured / frames).toBeLessThan(0.09);
 });
 
-it.each(DIE_BODIES)('d%i stops flat, slowly tips forward and comes back without striking twice', (sides) => {
+it.each(DIE_BODIES)('d%i carries through contact, balances on the edge and returns without striking twice', (sides) => {
   for (const speed of [1, 2]) {
     const die = launch('finish-91', sides, 1, speed)[0]!;
     const rng = throwRandom('finish-91', 1000);
@@ -89,6 +89,9 @@ it.each(DIE_BODIES)('d%i stops flat, slowly tips forward and comes back without 
     stepDie(die, cue - die.t + 1e-8, rng);
     expect(die.impact?.kind).toBe('settle');
     expect(qAngle(die.q, die.target)).toBeLessThan(1e-6);
+    const atContact = vDot(die.w, rollAxis);
+    const landing = die.landing!;
+    const pivot = qRotate({ ...die.target, w: -die.target.w }, landing.front);
     let peak = 0;
     let peakTime = 0;
     let previous = 0;
@@ -100,13 +103,17 @@ it.each(DIE_BODIES)('d%i stops flat, slowly tips forward and comes back without 
       expect(die.impact).toBeNull();
       const angle = qAngle(die.q, die.target);
       angles.push(angle);
-      if (frame <= 5) {
-        expect(angle).toBeLessThan(1e-6);
-        expect(Math.hypot(die.p[0], die.p[2])).toBeLessThan(1e-6);
+      if (frame === 1) {
+        expect(atContact).toBeGreaterThan(0.8);
+        expect(vDot(die.w, rollAxis)).toBeGreaterThan(0.75 * atContact);
+        expect(Math.hypot(...die.w)).toBeLessThan(1.05 * atContact);
       }
+      const foot = qRotate(die.q, pivot);
+      expect(die.p[0] + die.radius * foot[0]).toBeCloseTo(die.radius * landing.front[0], 5);
+      expect(die.p[2] + die.radius * foot[2]).toBeCloseTo(die.radius * landing.front[2], 5);
+      expect(die.p[1] + die.radius * foot[1]).toBeCloseTo(FLOOR_Y, 5);
       if (angle > peak) peakTime = frame / 120;
-      // At 120 Hz a quick flick would travel several degrees per frame.
-      expect(Math.abs(angle - previous)).toBeLessThan(0.014);
+      expect(Math.abs(angle - previous)).toBeLessThan(2.1 * Math.sqrt(speed) / 120);
       if (returning) expect(angle).toBeLessThanOrEqual(previous + 1e-6);
       if (angle < peak - 1e-6) returning = true;
       previous = angle;
@@ -115,7 +122,12 @@ it.each(DIE_BODIES)('d%i stops flat, slowly tips forward and comes back without 
       const height = Math.min(...die.landing!.corners.flat().map((v) => qRotate(die.q, v)[1]));
       expect(die.p[1] + die.radius * height).toBeCloseTo(FLOOR_Y, 5);
     }
-    const descent = angles.slice(angles.indexOf(peak));
+    const crest = angles.indexOf(peak);
+    const shoulder = Math.round(0.05 * 120 / Math.sqrt(speed));
+    expect(angles[crest - shoulder]).toBeGreaterThan(peak * 0.98);
+    expect(angles[crest + shoulder]).toBeGreaterThan(peak * 0.98);
+    expect(angles[Math.round(crest / 2)]).toBeGreaterThan(peak * 0.7);
+    const descent = angles.slice(crest);
     const steps = descent.slice(1).map((angle, i) => descent[i]! - angle);
     const fastest = Math.max(...steps);
     expect(steps.length / 120).toBeGreaterThan(peakTime * 0.8);
@@ -124,8 +136,10 @@ it.each(DIE_BODIES)('d%i stops flat, slowly tips forward and comes back without 
     expect(steps.at(-1)).toBeLessThan(fastest * 0.35);
     expect(peakTime).toBeGreaterThan(speed === 1 ? 0.29 : 0.2);
     expect(peakTime).toBeLessThan(0.38);
-    expect(peak).toBeGreaterThan(0.1);
-    expect(peak).toBeLessThan(0.23);
+    const edge = [-landing.axis[2], 0, landing.axis[0]] as const;
+    const balance = Math.atan2(vDot(landing.front, edge), landing.height);
+    expect(peak).toBeGreaterThan(0.24);
+    expect(peak).toBeLessThan(balance);
     expect(forward).toBeGreaterThan(0.025);
     expect(die.phase).toBe('rest');
     expect(die.q).toEqual(die.target);

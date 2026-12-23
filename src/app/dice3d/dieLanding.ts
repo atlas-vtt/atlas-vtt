@@ -1,7 +1,7 @@
 import { dieGeometry, type DieSides } from './dieGeometry';
 import type { DieAnim } from './dieMotion';
 import { LANDED_AT, restHeight, travelLeft } from './dieTour';
-import { qAxisAngle, qRotate, vAdd, vDot, vNormalize, vScale, vSub, type Quat, type Vec3 } from './vectorMath';
+import { qAxisAngle, qMul, qRotate, vAdd, vDot, vNormalize, vScale, vSub, type Quat, type Vec3 } from './vectorMath';
 
 export const CONTACT_START = 0.55;
 const corners = new Map<DieSides, Vec3[][]>();
@@ -45,6 +45,7 @@ function energyOf(die: DieAnim): number {
 export interface Landing extends LandingTiming {
   corners: Vec3[][];
   axis: Vec3;
+  approach: Vec3;
   rear: number;
   height: number;
   front: Vec3;
@@ -66,9 +67,10 @@ export function landingFor(die: DieAnim, sides: DieSides, speed: number, timing:
   const direction: Vec3 = [-rollAxis[2], 0, rollAxis[0]];
   const rear = Math.max(...face.map((v) => -vDot(v, direction)));
   const height = -face[0]![1];
-  // The lean after a full stop needs a real edge. The approach can
+  // The forward lean needs a real leading edge. The approach can
   // roll over a corner without steering the die to line up with one.
   let axis = rollAxis;
+  const front = face.reduce((a, b) => vDot(a, direction) > vDot(b, direction) ? a : b);
   if (finish === 'brake') {
     let best = -Infinity;
     for (const [i, a] of face.entries()) {
@@ -80,14 +82,13 @@ export function landingFor(die: DieAnim, sides: DieSides, speed: number, timing:
     }
   }
   const along: Vec3 = [-axis[2], 0, axis[0]];
-  const front = face.reduce((a, b) => vDot(a, along) > vDot(b, along) ? a : b);
   const energy = energyOf(die);
   const balance = Math.atan2(rear, height);
   const angle = Math.min(1.09, balance * (1.2 + 0.55 * energy));
   const start = LANDED_AT - (0.105 + 0.084 * angle) * Math.sqrt(speed) / die.tour.duration;
   // Stay short of the balance point so momentum can never suggest a reroll.
   const limit = Math.atan2(vDot(front, along), -front[1]);
-  const overrun = Math.min(0.65 * limit, 0.115 + 0.105 * energy);
+  const overrun = Math.min(0.86 * limit, (0.15 + 0.06 * energy) * (1 + 0.75 * limit));
   const lastLeg = Math.hypot(spanX, spanZ) / die.radius * Math.min(
     travelLeft(CONTACT_START) ** die.tour.ease,
     (wallX - Math.sign(rollAxis[2]) * die.home[0]) / Math.abs(spanX),
@@ -96,7 +97,7 @@ export function landingFor(die: DieAnim, sides: DieSides, speed: number, timing:
   // The ramp takes at most twice this fraction out of forward speed.
   // Stay below half so even a short run from the wall cannot reverse.
   const reserve = finish === 'click' ? Math.min(height * angle, 0.45 * lastLeg) : 0;
-  return { ...timing, corners: faces, axis, rear, height, front, overrun, reserve, start, lastLeg };
+  return { ...timing, corners: faces, axis, approach: rollAxis, rear, height, front, overrun, reserve, start, lastLeg };
 }
 
 export function smoothstep(t: number): number {
@@ -104,10 +105,17 @@ export function smoothstep(t: number): number {
   return u * u * (3 - 2 * u);
 }
 
-/** Hold back a little travel for the click, entirely on the final leg.
- * The squared ramp leaves the speed at the wall unchanged. */
-function clickDistance(landing: Landing, s: number, distance: number): number {
-  if (!landing.reserve || distance >= landing.lastLeg) return 0;
+/** Keep the bank and its velocity intact. Only the last straight leg
+ * can trade travel for a click or carry momentum through the flat face. */
+function extraDistance(landing: Landing, s: number, distance: number): number {
+  if (distance >= landing.lastLeg || landing.finish === 'roll') return 0;
+  if (landing.finish === 'brake') {
+    // At flat contact the horizontal speed is the angular speed times
+    // the height of the centre above the new pivot.
+    const speed = 2 * landing.overrun * landing.height / (landing.peak - LANDED_AT);
+    const carry = speed * (LANDED_AT - s) * (1 - (distance / landing.lastLeg) ** 2);
+    return Math.hypot(distance, carry) - distance;
+  }
   const u = Math.max(0, (s - landing.start) / (LANDED_AT - landing.start));
   return landing.reserve * (1 - distance / landing.lastLeg) ** 2 * (1 - u * u);
 }
@@ -117,7 +125,7 @@ function clickDistance(landing: Landing, s: number, distance: number): number {
  * while matching the slope where the corner starts carrying the weight. */
 export function rollingAngle(landing: Landing, s: number, distance: number): number {
   const { height, rear } = landing;
-  const remaining = distance + clickDistance(landing, s, distance);
+  const remaining = distance + extraDistance(landing, s, distance);
   const offset = (remaining - rear) / Math.hypot(height, rear);
   return Math.atan2(rear, height) + (offset < 0 ? Math.asin(offset) : 2.4 * Math.tanh(offset / 2.4));
 }
@@ -126,7 +134,15 @@ export function edgeTurn(landing: Landing, s: number): Quat {
   if (landing.finish === 'brake') {
     if (s < landing.peak) {
       const t = (s - LANDED_AT) / (landing.peak - LANDED_AT);
-      return qAxisAngle(landing.axis, landing.overrun * smoothstep((t - 0.18) / 0.82));
+      // Start with the incoming speed. Both halves reach zero velocity
+      // and zero acceleration on the edge, with no frozen frames.
+      const remaining = (1 - t) ** 3;
+      const rise = 1 - remaining * (1 + t);
+      // An oblique throw meets one corner first. Pass the turn onto
+      // the whole edge as the last sideways momentum dies away.
+      const corner = rise * remaining;
+      return qMul(qAxisAngle(landing.approach, landing.overrun * corner),
+        qAxisAngle(landing.axis, landing.overrun * (rise - corner)));
     }
     // Leave the balance point gently. Most of the weight comes down
     // late, with just enough deceleration to seat the face quietly.
@@ -151,10 +167,10 @@ export function seatDie(die: DieAnim, s: number, x: number, y: number, z: number
   const lift = (restHeight(die.radius, height) - die.floor) * smoothstep((s - CONTACT_START) / 0.18);
   die.floor += lift;
   if (s < LANDED_AT) {
-    if (!landing.reserve) return [x, y + lift, z];
+    if (landing.finish === 'roll') return [x, y + lift, z];
     const { spanX, spanZ, ease, rollAxis } = die.tour;
     const distance = Math.hypot(spanX, spanZ) * travelLeft(s) ** ease / die.radius;
-    const extra = clickDistance(landing, s, distance) * die.radius;
+    const extra = extraDistance(landing, s, distance) * die.radius;
     return [x + rollAxis[2] * extra, y + lift, z - rollAxis[0] * extra];
   }
   const drift = vSub(landing.front, qRotate(edgeTurn(landing, s), landing.front));
