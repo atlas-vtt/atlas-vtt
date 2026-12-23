@@ -46,14 +46,16 @@ export function EditTokenRing({ app, token, value, onChange }: EditTokenRingProp
   const ring = shown.ring ? RingLibrary.forApp(app).get(shown.ring.id) : null;
   const own = value.look !== undefined;
   return (
-    <div className="atlas-edit-token__ring">
-      <span className="atlas-edit-token__ring-label">{t('ringPanel.title')}</span>
-      <RingButton ring={ring} colour={shown.colour} label={t('ringPanel.title')} open={anchor !== null} onClick={(button) => setAnchor((open) => (open ? null : button))} />
-      <LabelTooltip label={t('ringPanel.libraryLook')}>
-        <Button variant="ghost" size="icon" className="atlas-edit-token__ring-reset" aria-label={t('ringPanel.libraryLook')} disabled={!own} onClick={() => onChange(libraryLook(value))}>
-          <Undo2 />
-        </Button>
-      </LabelTooltip>
+    <div className="atlas-edit-token__field">
+      <span className="atlas-edit-token__label">{t('ringPanel.title')}</span>
+      <div className="atlas-edit-token__ring">
+        <RingButton ring={ring} colour={shown.colour} label={t('ringPanel.title')} open={anchor !== null} onClick={(button) => setAnchor((open) => (open ? null : button))} />
+        <LabelTooltip label={t('ringPanel.libraryLook')}>
+          <Button variant="ghost" size="icon" className="atlas-edit-token__ring-reset" aria-label={t('ringPanel.libraryLook')} disabled={!own} onClick={() => onChange(libraryLook(value))}>
+            <Undo2 />
+          </Button>
+        </LabelTooltip>
+      </div>
       {anchor && (
         <RingPopover anchor={anchor} onClose={() => setAnchor(null)} label={t('ringPanel.title')}>
           <RingPanel app={app} values={[placedPanelValue(shown)]} look={shown} art={art} wholeArt={whole !== null} onChange={(change) => onChange(withUpdates(value, placedChange(value, change)))} />

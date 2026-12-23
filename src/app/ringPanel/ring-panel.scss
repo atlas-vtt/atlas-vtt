@@ -166,8 +166,13 @@ $tile-figure: 62px;
   left: $spacing-xs;
   right: $spacing-xs;
   bottom: $spacing-xs;
+  width: auto;
   height: 22px;
   padding: 0 $spacing-xs;
+  border: $border-width-s solid color-mix(in oklch, var(--mono-100) $border-opacity-strong, transparent);
+  border-radius: $radius-s;
+  background: var(--background-primary);
+  color: var(--text-normal);
   font-size: $font-ui-smaller;
   text-align: center;
 }
@@ -213,7 +218,7 @@ $tile-figure: 62px;
   min-width: 0;
 }
 
-.atlas-ring-panel__option--wide .atlas-segmented__option {
+.atlas-vtt-plugin .atlas-ring-panel__option--wide .atlas-segmented__option {
   flex: 1 1 auto;
 }
 
@@ -382,17 +387,12 @@ $tile-figure: 62px;
   color: var(--text-muted);
 }
 
-// A placed token's ring in its Edit token dialog: its name, the ring as a button, the way back to its library token's look.
+// A placed token's ring in its Edit token dialog, under its label as the dialog's fields are: the ring as a button and
+// the way back to its library token's look.
 .atlas-edit-token__ring {
   display: flex;
   align-items: center;
   gap: $spacing-s;
-}
-
-.atlas-edit-token__ring-label {
-  flex: none;
-  color: var(--text-muted);
-  font-size: $font-ui-small;
 }
 
 .atlas-vtt-plugin .atlas-edit-token__ring .atlas-ring-button {
