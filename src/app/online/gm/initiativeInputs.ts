@@ -122,7 +122,7 @@ export function sharedInitiative(inputs: InitiativeInputs): SharedInitiative | n
       ...(token.defeated ? { defeated: true } : {}),
       // In a fight by cards a combatant is numbered once it holds a card
       ...(!showNumbers || (list.byCards ? entry.card !== undefined : hasInitiative(entry)) ? {} : { unnumbered: true }),
-      art: artOf(look, entry.imagePath, inputs.art),
+      art: artOf(look, entry.imagePath, (path) => inputs.art(path)),
       ring: (look === null ? token.showRing : look.ring !== null) ? { colour: token.ringColor ? ringColour(token.ringColor) : null } : null,
       side: legacySide(token.side),
       ...(isBuiltInSide(token.side) ? {} : { sideId: token.side }),

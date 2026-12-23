@@ -1,5 +1,6 @@
 import { MAX_LOOK_EFFECTS, SHARED_LOOK_SCALE, type AssetRef, type SharedLook, type SharedLookArt, type SharedLookBackground, type SharedLookEffect, type SharedLookOver, type SharedRing } from '../../protocol/index.ts';
 import { IRON_RING_ID } from '../../../tokenLooks/builtInRings';
+import { clamp } from '../../../utils/math';
 import type { ShownBackground, ShownLook, ShownRing } from '../../../tokenLooks/shownLook';
 import { hexColour } from '../scenePicture.ts';
 import type { PictureOf } from './lookPictures.ts';
@@ -12,7 +13,6 @@ export interface LookParts {
 
 /** Fractions as players are sent them: finer than any screen shows; more digits only cost bytes. */
 const fine = (value: number): number => Math.round(value * 1e4) / 1e4;
-const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 const scale = (value: number): number => fine(clamp(value, SHARED_LOOK_SCALE.min, SHARED_LOOK_SCALE.max));
 const offset = (value: number): number => fine(clamp(value, -SHARED_LOOK_SCALE.max, SHARED_LOOK_SCALE.max));
 /** A length that must stay above 0, at most the farthest anything of a token reaches. */

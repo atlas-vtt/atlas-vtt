@@ -80,6 +80,17 @@ describe('the looks players are sent with the token list', () => {
     expect(changes[0]?.lists?.tokens?.patch?.map((patch) => Object.keys(patch).sort())).toEqual([['id', 'ring']]);
   });
 
+  it('follow a token whose look changed: its new look goes, and the ring nobody wears any more leaves the table', async () => {
+    const table = await started();
+    const worn = lastList(table).tokens[0]?.look;
+    await table.set(withTokens(token('a', { look: { ring: 'atlas:wood' }, ringColor: '#ff0000' }), WORN[1]!, WORN[2]!));
+    await table.advance(TOKEN_INTERVAL_MS);
+    const list = lastList(table);
+    expect(list.tokens[0]?.look).not.toBe(worn);
+    expect(list.looks?.[list.tokens[0]?.look ?? '']).toEqual({ ring: 'atlas:wood' });
+    expect(list.rings).toBeUndefined();
+  });
+
   it('reach a player who joins late, with the list whole', async () => {
     const table = await started();
     table.pages.join('ana');
