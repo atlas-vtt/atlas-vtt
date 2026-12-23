@@ -21,7 +21,7 @@ export const SPARK_VERTEX = /* glsl */ `
     vAxis = rate > 0.001 ? motion / rate : vec2(1.0, 0.0);
     float pixels = uScale / depth;
     float width = max(3.0, aSize * pixels);
-    gl_PointSize = width + min(0.46, rate * 0.048) * pixels * (1.0 - aFlash);
+    gl_PointSize = width + min(0.46, rate * 0.048) * pixels * (1.0 - min(1.0, aFlash));
     gl_Position = aFade > 0.0 ? projectionMatrix * mv : vec4(2.0, 0.0, 0.0, 1.0);
     vWidth = width / gl_PointSize;
     vTint = aTint;
@@ -42,7 +42,12 @@ export const SPARK_FRAGMENT = /* glsl */ `
     vec2 uv = vec2(dot(p, vAxis), dot(p, vec2(-vAxis.y, vAxis.x)));
     float a;
     float core;
-    if (vFlash > 0.5) {
+    if (vFlash > 1.5) {
+      float wash = dot(uv * vec2(1.5, 2.7), uv * vec2(1.5, 2.7));
+      float glint = exp(-abs(uv.y) * 67.0 - abs(uv.x) * 4.2);
+      core = glint + exp(-wash * 32.0);
+      a = core + 0.51 * exp(-wash * 2.1);
+    } else if (vFlash > 0.5) {
       float d = length(p);
       float flare = max(0.0, 1.0 - abs(uv.x)) * exp(-abs(uv.y) * 36.0);
       core = exp(-d * 14.0) + flare * flare;
@@ -50,9 +55,10 @@ export const SPARK_FRAGMENT = /* glsl */ `
     } else {
       float head = 0.52 * (1.0 - vWidth);
       float x = (uv.x - head) / (uv.x > head ? vWidth : 1.0 + head);
-      float d = length(vec2(x, uv.y / vWidth));
-      core = 1.0 - smoothstep(0.0, 0.48, d);
-      a = core + 0.56 * (1.0 - smoothstep(0.0, 1.0, d));
+      float taper = 1.0 + min(x, 0.0) * (1.0 - vWidth);
+      float d = length(vec2(x, uv.y / (vWidth * max(0.2, taper))));
+      core = 1.0 - smoothstep(0.0, 0.37, d);
+      a = core + 0.38 * (1.0 - smoothstep(0.0, 1.0, d));
     }
     float alpha = min(1.0, a) * vFade;
     if (alpha < 0.01) discard;

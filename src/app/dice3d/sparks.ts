@@ -4,11 +4,12 @@ import { SPARK_FRAGMENT, SPARK_VERTEX } from './sparkShader';
 import type { Vec3 } from './vectorMath';
 
 export interface SparkBurst {
+  kind: 'wall' | 'landing';
   count: number;
   at: Vec3;
-  /** Wall normal or the upward normal of the table. */
+  /** Wall normal or direction of the last roll. */
   dir: Vec3;
-  drift?: number;
+  drift: number;
   speed: number;
   drag: number;
   shell: number;
@@ -90,36 +91,19 @@ export class Sparks {
   emit(burst: SparkBurst): void {
     HOT.set(burst.hot);
     COOL.set(burst.cool);
-    const [nx, up, nz] = burst.dir;
-    const wall = up === 0;
-    const start = Math.random() * Math.PI * 2;
+    const heading = Math.atan2(burst.dir[2], burst.dir[0]);
+    const shoulder = (1.42 + Math.random() * 0.68) * burst.drift;
     for (let n = 0; n < burst.count; n++) {
       const i = this.next;
       this.next = (this.next + 1) % CAPACITY;
       if (this.age[i]! >= this.life[i]!) this.alive++;
 
-      const flash = wall && n === 0;
-      // Distribute the landing around the outline, leaving the number clear.
-      // At the rail, fan into the tray with a bias towards the incoming slide.
-      const angle = wall
-        ? Math.max(-1.51, Math.min(1.51, (Math.random() - 0.5) * 2.85 + (burst.drift ?? 0) * 0.54))
-        : start + (n + Math.random() * 2) * 2 * Math.PI / burst.count;
-      const along = Math.sin(angle);
-      const inward = Math.cos(angle);
-      const dx = wall ? nx * inward + nz * along : inward;
-      const dz = wall ? nz * inward - nx * along : along;
-      const speed = burst.speed * (0.32 + Math.random() ** 2 * 1.15);
-      const born = flash ? 0 : burst.shell * (0.73 + Math.random() * 0.47);
-      this.position[i * 3] = burst.at[0] + dx * born;
-      this.position[i * 3 + 1] = burst.at[1];
-      this.position[i * 3 + 2] = burst.at[2] + dz * born;
-      this.velocity[i * 3] = flash ? nz : dx * speed;
-      this.velocity[i * 3 + 1] = flash ? 0 : speed * (Math.random() * 0.74 - (wall ? 0.26 : 0));
-      this.velocity[i * 3 + 2] = flash ? -nx : dz * speed;
-      this.flash[i] = flash ? 1 : 0;
+      this.flash[i] = 0;
       this.age[i] = 0;
-      this.life[i] = flash ? 0.094 : burst.life * (0.56 + Math.random() * 0.73);
-      this.size0[i] = burst.size * (flash ? 9 : 0.54 + Math.random() * 0.96);
+      this.position[i * 3 + 1] = burst.at[1];
+      if (n === 0) this.glint(i, burst);
+      else if (burst.kind === 'wall') this.railSpark(i, burst, heading);
+      else this.ember(i, burst, heading, shoulder, n);
       this.drag[i] = burst.drag * (0.82 + Math.random() * 0.36);
       this.gravity[i] = burst.gravity;
 
@@ -128,6 +112,54 @@ export class Sparks {
         .toArray(this.tint0, i * 3);
     }
     this.points.geometry.getAttribute('aFlash').needsUpdate = true;
+  }
+
+  private glint(i: number, burst: SparkBurst): void {
+    const wall = burst.kind === 'wall';
+    const [nx, , nz] = burst.dir;
+    const distance = wall ? 0 : burst.shell;
+    this.position[i * 3] = burst.at[0] + nx * distance;
+    this.position[i * 3 + 2] = burst.at[2] + nz * distance;
+    // The shader uses the projected tangent to light the edge.
+    this.velocity[i * 3] = nz;
+    this.velocity[i * 3 + 1] = 0;
+    this.velocity[i * 3 + 2] = -nx;
+    this.flash[i] = wall ? 1 : 2;
+    this.life[i] = wall ? 0.094 : 0.195;
+    this.size0[i] = burst.size * (wall ? 9 : 15);
+  }
+
+  private railSpark(i: number, burst: SparkBurst, heading: number): void {
+    const spread = (Math.random() - 0.5) * 2.85 + burst.drift * 0.54;
+    const angle = heading - Math.max(-1.51, Math.min(1.51, spread));
+    const speed = burst.speed * (0.32 + Math.random() ** 2 * 1.15);
+    const born = burst.shell * (0.73 + Math.random() * 0.47);
+    this.position[i * 3] = burst.at[0] + Math.cos(angle) * born;
+    this.position[i * 3 + 2] = burst.at[2] + Math.sin(angle) * born;
+    this.velocity[i * 3] = Math.cos(angle) * speed;
+    this.velocity[i * 3 + 1] = speed * (Math.random() * 0.74 - 0.26);
+    this.velocity[i * 3 + 2] = Math.sin(angle) * speed;
+    this.life[i] = burst.life * (0.56 + Math.random() * 0.73);
+    this.size0[i] = burst.size * (0.54 + Math.random() * 0.96);
+  }
+
+  private ember(i: number, burst: SparkBurst, heading: number, shoulder: number, n: number): void {
+    const dust = n % 3 === 2;
+    const streak = n % 6 === 1;
+    // The leading edge touches first. Two smaller sprays peel off the
+    // shoulders as the die rocks back onto its face.
+    const patch = n % 5 < 3 ? 0 : n % 5 === 3 ? shoulder : -shoulder * 1.24;
+    const edge = heading + patch + (Math.random() - 0.5) * 0.69;
+    const angle = edge - (Math.random() - 0.5) * 1.92 - burst.drift * 0.42;
+    const speed = burst.speed * ((streak ? 1.17 : dust ? 0.2 : 0.48) + Math.random() ** 2 * 0.67);
+    this.position[i * 3] = burst.at[0] + Math.cos(edge) * burst.shell;
+    this.position[i * 3 + 2] = burst.at[2] + Math.sin(edge) * burst.shell;
+    this.velocity[i * 3] = Math.cos(angle) * speed;
+    this.velocity[i * 3 + 1] = speed * Math.random() * 0.74;
+    this.velocity[i * 3 + 2] = Math.sin(angle) * speed;
+    this.age[i] = -((patch ? 0.026 : 0) + Math.random() ** 2 * (dust ? 0.116 : 0.037));
+    this.life[i] = burst.life * ((dust ? 0.71 : 0.35) + Math.random() * 0.39);
+    this.size0[i] = burst.size * ((dust ? 0.48 : 0.6) + Math.random() * 0.56);
   }
 
   /** Whether any spark still glows. */
@@ -149,8 +181,9 @@ export class Sparks {
         continue;
       }
       // Show a fresh impact before advancing it by a potentially long frame.
-      const elapsed = this.age[i] === 0 ? Math.min(dt, 1 / 120) : dt;
-      this.age[i] = this.age[i]! + elapsed;
+      const age = this.age[i]!;
+      const elapsed = age <= 0 ? Math.min(dt + age, 1 / 120) : dt;
+      this.age[i] = Math.max(0, age) + elapsed;
       const u = this.age[i]! / life;
       if (u >= 1) {
         this.fade[i] = 0;
@@ -158,10 +191,15 @@ export class Sparks {
       }
       alive++;
 
+      if (u < 0) {
+        this.fade[i] = 0;
+        continue;
+      }
+
       const x = i * 3;
       const y = x + 1;
       const z = x + 2;
-      const flash = this.flash[i] === 1;
+      const flash = this.flash[i]! > 0;
       if (!flash) {
         const drag = this.drag[i]!;
         const slow = Math.exp(-drag * elapsed);
@@ -180,8 +218,8 @@ export class Sparks {
       }
 
       const heat = 1 - u;
-      this.size[i] = this.size0[i]! * (0.54 + 0.46 * heat);
-      this.fade[i] = flash ? heat * heat : heat * (0.9 + 0.1 * Math.sin(u * 13 + i));
+      this.size[i] = this.size0[i]! * (0.65 + 0.35 * heat);
+      this.fade[i] = flash ? heat * heat : Math.sqrt(heat) * (0.84 + 0.16 * Math.sin(u * 16 + i));
       this.tint[x] = this.tint0[x]!;
       this.tint[y] = this.tint0[y]! * (0.52 + heat * 0.48);
       this.tint[z] = this.tint0[z]!;

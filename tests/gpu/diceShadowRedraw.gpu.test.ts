@@ -119,6 +119,34 @@ describe('the dice shadow', () => {
     expect(rimPixels(fresh.pixels, false)).toBe(0);
   });
 
+  it.each([-1, 1])('lights the leading edge on landing in direction %i, leaving the number clear', async (direction) => {
+    await loadDiceArtwork();
+    const { renderer, frame, dice } = stageWithRestingDie();
+    const anim = dice[0]!.anim;
+    anim.tour.rollAxis = [0, 0, -direction];
+    const before = frame();
+    // Reset the clock so the first frame always precedes the side sprays.
+    renderer.reset();
+    renderer.setPlan(dice);
+    anim.impact = { kind: 'settle', strength: 1, at: [0, 0, 0] };
+    const contact = frame();
+    let glint = 0;
+    let centre = 0;
+    let trailing = 0;
+    for (let i = 0; i < before.pixels.length; i += 4) {
+      const dx = ((i / 4) % WIDTH - WIDTH / 2) * direction;
+      const dy = Math.floor(i / 4 / WIDTH) - HEIGHT / 2;
+      if (contact.pixels[i]! > before.pixels[i]! + 20) {
+        if (dx > 32) glint++;
+        if (dx < -32) trailing++;
+        if (Math.hypot(dx, dy) < 20) centre++;
+      }
+    }
+    expect(glint).toBeGreaterThan(30);
+    expect(centre).toBe(0);
+    expect(trailing).toBe(0);
+  });
+
   it('tells when the stage is still', async () => {
     await loadDiceArtwork();
     const { renderer, dice, frame } = stageWithRestingDie();
