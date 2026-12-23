@@ -10,7 +10,15 @@ import { PICTURE_LIMITS } from './apiLookTypes';
 /** A picture another plugin handed in, checked and its bytes copied: new bytes, or a file of the vault. */
 export type PictureSource =
   | { readonly kind: 'bytes'; readonly data: ArrayBuffer; readonly extension: string; readonly mime: string }
-  | { readonly kind: 'path'; readonly path: string };
+  | {
+    readonly kind: 'path';
+    readonly path: string;
+    /** For a slot that takes a still: refuses a file of the vault that moves, which only its bytes tell (`checkStills`). */
+    readonly checkStill?: () => Promise<void>;
+  };
+
+/** What a slot takes: a still only (a ring's picture, shape and background, a look's background, mask and effect), or any picture. */
+export type PictureKind = 'still' | 'any';
 
 const ASCII = (bytes: Uint8Array, from: number, text: string): boolean => [...text].every((char, index) => bytes[from + index] === char.charCodeAt(0));
 
@@ -27,19 +35,24 @@ function formatOf(data: ArrayBuffer): { extension: string; mime: string } | null
 }
 
 const VAULT_PICTURES = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'webm']);
+/** The kinds of picture file that may move or not, which only their bytes tell. */
+const MAYBE_MOVING = new Set(['png', 'gif', 'webp']);
 
 /** Whether a picture of this extension moves: a video. GIF and WebP may, which only their bytes tell. */
 export const isMovingExtension = (extension: string): boolean => extension === 'webm';
 
 /**
  * `value` as a picture: bytes are copied at once, so the caller may reuse its buffer, and must be a PNG, JPEG, WebP,
- * AVIF, GIF or WebM within `PICTURE_LIMITS`; a path must name a picture file of the vault. Throws for anything else.
+ * AVIF, GIF or WebM within `PICTURE_LIMITS`; a path must name a picture file of the vault. A slot that takes a still
+ * (`kind`) refuses one that moves. Throws for anything else.
  */
-export function readPicture(app: App, call: string, field: string, value: unknown): PictureSource {
+export function readPicture(app: App, call: string, field: string, value: unknown, kind: PictureKind): PictureSource {
+  const moves = (): never => { throw apiError(call, `${field} is a moving picture; it takes a still one.`); };
   if (isArrayBuffer(value)) {
     const format = formatOf(value);
     if (!format) throw apiError(call, `${field} is no PNG, JPEG, WebP, AVIF, GIF or WebM.`);
     const moving = isMovingExtension(format.extension) || isAnimatedImage(value);
+    if (moving && kind === 'still') moves();
     const limit = moving ? PICTURE_LIMITS.moving : PICTURE_LIMITS.still;
     if (value.byteLength > limit) throw apiError(call, `${field} has ${value.byteLength} bytes, more than ${limit}.`);
     return { kind: 'bytes', data: value.slice(0), ...format };
@@ -47,8 +60,18 @@ export function readPicture(app: App, call: string, field: string, value: unknow
   const path: unknown = isRecord(value) ? value.path : undefined;
   const safe = typeof path === 'string' ? safeRelative(normalizePath(path)) : null;
   const file = safe ? app.vault.getFileByPath(safe) : null;
-  if (!(file instanceof TFile) || !VAULT_PICTURES.has(file.extension.toLowerCase())) throw apiError(call, `${field} is no picture's bytes and names no picture of the vault.`);
-  return { kind: 'path', path: file.path };
+  const extension = file?.extension.toLowerCase() ?? '';
+  if (!(file instanceof TFile) || !VAULT_PICTURES.has(extension)) throw apiError(call, `${field} is no picture's bytes and names no picture of the vault.`);
+  if (kind === 'still' && isMovingExtension(extension)) moves();
+  const checkStill = kind === 'still' && MAYBE_MOVING.has(extension)
+    ? async (): Promise<void> => { if (isAnimatedImage(await app.vault.readBinary(file))) moves(); }
+    : undefined;
+  return { kind: 'path', path: file.path, ...(checkStill && { checkStill }) };
+}
+
+/** Refuses, before anything is written, a file of the vault among `sources` that moves where a still was asked for. */
+export async function checkStills(sources: Iterable<PictureSource>): Promise<void> {
+  for (const source of sources) if (source.kind === 'path') await source.checkStill?.();
 }
 
 /** The bytes and kind of a picture, read from the vault where it is one there. */

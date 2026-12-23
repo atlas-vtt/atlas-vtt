@@ -5,7 +5,7 @@ import { isRecord } from '../utils/guards';
 import { isHexColor } from '../utils/hexColor';
 import { apiError } from './apiError';
 import type { LookSummary } from './apiLookTypes';
-import { readPicture, type PictureSource } from './apiPictures';
+import { checkStills, readPicture, type PictureKind, type PictureSource } from './apiPictures';
 
 type Read<T> = T | null | undefined;
 
@@ -44,7 +44,7 @@ export function readLookInput(app: App, call: string, value: unknown): ReadLook 
   const unknown = Object.keys(value).find((key) => !FIELDS.has(key));
   if (unknown !== undefined) throw apiError(call, `look has no field ${unknown}.`);
   const fail = (what: string): never => { throw apiError(call, `look.${what}`); };
-  const picture = (field: string, input: unknown): PictureSource => readPicture(app, call, `look.${field}`, input);
+  const picture = (field: string, input: unknown, kind: PictureKind = 'still'): PictureSource => readPicture(app, call, `look.${field}`, input, kind);
   const span = (field: string, input: unknown): number => {
     if (typeof input !== 'number' || !(input >= LOOK_SCALE.min && input <= LOOK_SCALE.max)) fail(`${field} is no number from ${LOOK_SCALE.min} to ${LOOK_SCALE.max}.`);
     return input as number;
@@ -65,7 +65,7 @@ export function readLookInput(app: App, call: string, value: unknown): ReadLook 
   if (background !== undefined) read.background = readBackground(background, colour, picture, fail);
   if (art !== undefined) {
     read.art = art === null ? null : isRecord(art)
-      ? { picture: picture('art.picture', art.picture), scale: span('art.scale', art.scale), x: offset('art.x', art.x), y: offset('art.y', art.y) }
+      ? { picture: picture('art.picture', art.picture, 'any'), scale: span('art.scale', art.scale), x: offset('art.x', art.x), y: offset('art.y', art.y) }
       : fail('art is no object.');
   }
   if (over !== undefined) {
@@ -79,7 +79,7 @@ export function readLookInput(app: App, call: string, value: unknown): ReadLook 
       if (effect.tint !== undefined && typeof effect.tint !== 'boolean') fail(`effects[${index}].tint is no boolean.`);
       return {
         picture: picture(`effects[${index}].picture`, effect.picture),
-        ...(effect.animation !== undefined && { animation: picture(`effects[${index}].animation`, effect.animation) }),
+        ...(effect.animation !== undefined && { animation: picture(`effects[${index}].animation`, effect.animation, 'any') }),
         span: span(`effects[${index}].span`, effect.span),
         at: effect.at as 'behind' | 'front',
         ...(effect.tint !== undefined && { tint: effect.tint as boolean }),
@@ -113,8 +113,9 @@ export function picturesOf(read: ReadLook): PictureSource[] {
   return [...background, ...art, ...over, ...effects];
 }
 
-/** Stores every picture `read` names (`store`), each once; the vault path of each, for `lookWithInput`. */
+/** Stores every picture `read` names (`store`), each once, once none that should be still moves; the vault path of each, for `lookWithInput`. */
 export async function storedPictures(read: ReadLook, store: (source: PictureSource) => Promise<string>): Promise<(source: PictureSource) => string> {
+  await checkStills(picturesOf(read));
   const paths = new Map<PictureSource, string>();
   for (const source of picturesOf(read)) if (!paths.has(source)) paths.set(source, await store(source));
   return (source) => paths.get(source)!;

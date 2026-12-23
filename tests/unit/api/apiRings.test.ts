@@ -147,3 +147,40 @@ describe('rings', () => {
     expect(ringFiles(files)).toEqual([]);
   });
 });
+
+/** A PNG that moves (APNG): its animation chunk comes before its image data. */
+function apng(): ArrayBuffer {
+  const bytes = new Uint8Array(new ArrayBuffer(53));
+  bytes.set(new Uint8Array(png(), 0, 33));
+  bytes.set([0, 0, 0, 8, 0x61, 0x63, 0x54, 0x4c, 0, 0, 0, 2, 0, 0, 0, 0], 33);
+  return bytes.buffer;
+}
+const webm = (): ArrayBuffer => new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3]).buffer;
+
+describe('a ring\'s pictures', () => {
+  it('take a still where the ring asks for one, handed in or in the vault, and a moving picture only as its animation', async () => {
+    const { api, app, files } = await atlas();
+    await app.vault.createBinary('Art/moving.png', apng());
+    await app.vault.createBinary('Art/moving.webm', webm());
+    const opening = { x: 0, y: 0, radius: 0.6 };
+    for (const picture of [webm(), apng(), { path: 'Art/moving.png' }, { path: 'Art/moving.webm' }]) {
+      await expect(api.rings.add({ name: 'Still', picture, opening })).rejects.toThrow('picture is a moving picture');
+      await expect(api.rings.add({ name: 'Still', picture: png(), shape: picture, opening })).rejects.toThrow('shape is a moving picture');
+      await expect(api.rings.add({ name: 'Still', picture: png(), background: picture, opening })).rejects.toThrow('background is a moving picture');
+    }
+    expect(ringFiles(files)).toEqual([]);
+
+    const moving = await api.rings.add({ name: 'Moving', picture: png(), animation: webm(), opening });
+    expect(moving.animated).toBe(true);
+    await expect(api.rings.update(moving.id, { picture: apng() })).rejects.toThrow('picture is a moving picture');
+  });
+
+  it('take an opening anywhere within the picture, a tall one\'s too', async () => {
+    const { api } = await atlas();
+    const tall = await api.rings.add({ name: 'Tall', picture: png(4, 8), opening: { x: 0, y: 1.2, radius: 0.7 } });
+    expect(tall).toMatchObject({ aspect: 2, opening: { y: 1.2 } });
+    await expect(api.rings.update(tall.id, { opening: { x: 0, y: -1.8, radius: 0.5 } })).resolves.toMatchObject({ opening: { y: -1.8 } });
+    await expect(api.rings.update(tall.id, { opening: { x: 0, y: 2.5, radius: 0.5 } })).rejects.toThrow('opening');
+    await expect(api.rings.add({ name: 'Square', picture: png(), opening: { x: 0, y: 1.2, radius: 0.5 } })).rejects.toThrow('opening');
+  });
+});

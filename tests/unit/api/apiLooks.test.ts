@@ -209,3 +209,39 @@ describe('the pictures a look of a library token lets go', () => {
     expect(files.has('Art/mask.png')).toBe(true);
   });
 });
+
+describe('the pictures of a look', () => {
+  /** A PNG that moves (APNG): its animation chunk comes before its image data. */
+  const apng = (): ArrayBuffer => {
+    const bytes = new Uint8Array(new ArrayBuffer(53));
+    bytes.set(new Uint8Array(png(), 0, 33));
+    bytes.set([0, 0, 0, 8, 0x61, 0x63, 0x54, 0x4c, 0, 0, 0, 2, 0, 0, 0, 0], 33);
+    return bytes.buffer;
+  };
+
+  it('take a still in every slot that asks for one, handed in or in the vault, writing nothing for a refused look', async () => {
+    const { api, app, files, collection } = await atlas();
+    await app.vault.createBinary('Art/moving.png', apng());
+    await app.vault.createBinary('Art/moving.webm', webm());
+    for (const picture of [webm(), apng(), { path: 'Art/moving.png' }, { path: 'Art/moving.webm' }]) {
+      for (const [look, field] of [
+        [{ background: { picture } }, 'look.background.picture'],
+        [{ over: { mask: picture } }, 'look.over.mask'],
+        [{ effects: [{ picture, span: 1, at: 'front' }] }, 'look.effects[0].picture'],
+      ] as const) {
+        await expect(api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), look: look as never })).rejects.toThrow(`${field} is a moving picture`);
+      }
+    }
+    expect(await api.libraryTokens.list(collection)).toEqual([]);
+    expect(lookFiles(files)).toEqual([]);
+  });
+
+  it('take a moving picture as an effect\'s animation and as the art', async () => {
+    const { api, collection } = await atlas();
+    await api.libraryTokens.create({
+      collectionId: collection, name: 'Imp', image: png(),
+      look: { art: { picture: webm(), scale: 1, x: 0, y: 0 }, effects: [{ picture: png(2), animation: apng(), span: 1, at: 'front' }] },
+    });
+    expect((await api.libraryTokens.list(collection))[0]!.look).toMatchObject({ art: { scale: 1 }, effects: [{ span: 1 }] });
+  });
+});

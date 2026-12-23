@@ -8,7 +8,7 @@ import { LOOK_SCALE, type RingOpening } from '../tokenLooks/lookTypes';
 import type { PictureRef } from '../tokenLooks/shownLook';
 import { isRecord, isStringArray } from '../utils/guards';
 import { apiError } from './apiError';
-import { pictureBytes, readPicture, type PictureSource } from './apiPictures';
+import { checkStills, pictureBytes, readPicture, type PictureSource } from './apiPictures';
 import { RING_TEXT_LIMITS, type RingSummary } from './apiRingTypes';
 import { stillRunning, type Running } from './apiRunning';
 
@@ -79,12 +79,12 @@ function readRingInput(app: App, call: string, value: unknown, change: boolean):
   if (!isRecord(value)) throw apiError(call, 'the ring is no object.');
   const read: ReadRing = { pictures: {} };
   if (!change || value.name !== undefined) read.name = readText(call, 'name', value.name);
-  if (!change || value.picture !== undefined) read.pictures.picture = readPicture(app, call, 'picture', value.picture);
+  if (!change || value.picture !== undefined) read.pictures.picture = readPicture(app, call, 'picture', value.picture, 'still');
   for (const field of OPTIONAL_PICTURES) {
     const picture = value[field];
     if (picture === undefined) continue;
     if (picture === null && !change) throw apiError(call, `${field} is null.`);
-    read.pictures[field] = picture === null ? null : readPicture(app, call, field, picture);
+    read.pictures[field] = picture === null ? null : readPicture(app, call, field, picture, field === 'animation' ? 'any' : 'still');
   }
   if (value.tags !== undefined) {
     const { tags } = value;
@@ -93,7 +93,8 @@ function readRingInput(app: App, call: string, value: unknown, change: boolean):
   }
   if (value.opening !== undefined) {
     const { opening } = value;
-    const ok = isRecord(opening) && [opening.x, opening.y].every((n) => typeof n === 'number' && Math.abs(n) <= 1)
+    // Below or above the centre as far as a picture may be tall (`measured` holds it within this one's proportions).
+    const ok = isRecord(opening) && typeof opening.x === 'number' && Math.abs(opening.x) <= 1 && typeof opening.y === 'number' && Math.abs(opening.y) <= LOOK_SCALE.max
       && typeof opening.radius === 'number' && opening.radius > 0 && opening.radius <= 1 && (opening.reach === undefined || (typeof opening.reach === 'number' && opening.reach > 0 && opening.reach <= 2 * LOOK_SCALE.max));
     if (!ok) throw apiError(call, 'opening is no { x, y, radius } within the picture.');
     read.opening = { x: opening.x as number, y: opening.y as number, radius: opening.radius as number, ...(opening.reach !== undefined && { reach: opening.reach as number }) };
@@ -113,6 +114,7 @@ function readRingInput(app: App, call: string, value: unknown, change: boolean):
 
 /** The files a ring's pictures are written as, by field. */
 async function pictureFiles(app: App, read: ReadRing): Promise<Partial<Record<RingPictureField, { name: string; data: ArrayBuffer } | null>>> {
+  await checkStills(Object.values(read.pictures).flatMap((source) => source ?? []));
   const files: Partial<Record<RingPictureField, { name: string; data: ArrayBuffer } | null>> = {};
   for (const [field, source] of Object.entries(read.pictures) as [RingPictureField, PictureSource | null][]) {
     if (source === null) {
@@ -125,6 +127,11 @@ async function pictureFiles(app: App, read: ReadRing): Promise<Partial<Record<Ri
   return files;
 }
 
+/** Refuses an opening whose centre lies below or above a picture `aspect` times as tall as it is wide. */
+function checkOpeningWithin(call: string, opening: RingOpening | undefined, aspect: number | undefined): void {
+  if (opening && aspect !== undefined && Math.abs(opening.y) > aspect) throw apiError(call, 'opening is no { x, y, radius } within the picture.');
+}
+
 /**
  * What the ring's opening, proportions, span and shape are: as given, else found from the still's transparency
  * (`measure`), as the panel's import finds them. Null where nothing is to be found (no new still, an opening given).
@@ -133,6 +140,7 @@ async function measured(call: string, read: ReadRing, still: { name: string; dat
   if (!still) return {};
   const header = headerOf(new DataView(still.data));
   const aspect = header ? { aspect: header.height / header.width } : {};
+  checkOpeningWithin(call, read.opening, aspect.aspect);
   if (read.opening) return aspect;
   const { found } = await measure({ picture: new Blob([still.data]) });
   if (!found) throw apiError(call, 'picture has no see-through opening, and no opening was given.');
@@ -187,6 +195,7 @@ async function changeRing(app: App, running: Running, measure: Measure, id: stri
   if (!entry) return null;
   if (entry.readOnly) throw apiError(call, `the ring ${id} is ${entry.builtIn ? 'built in' : 'written by a newer Atlas'} and cannot be changed.`);
   const files = await stillRunning(running, pictureFiles(app, read));
+  if (!files.picture) checkOpeningWithin(call, read.opening, entry.shown.aspect);
   const found = await stillRunning(running, measured(call, read, files.picture, measure));
   const { shapeFile, ...fields } = found;
   const shape = shapeFile === null && !entry.ring.shape ? {} : shapeFile !== undefined ? { shape: shapeFile } : {};
