@@ -55,14 +55,19 @@ it('stages statblocks beside uploads and applies ring and tag edits to the same 
   choose('Ring of Goblin: No ring', 'Iron');
   expect(screen.getByRole('button', { name: 'Ring: Mixed' })).toBeTruthy();
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  // A colour for the mixed selection changes the colour alone: each card keeps its ring.
+  fireEvent.click(screen.getByRole('button', { name: 'Ring: Mixed' }));
+  expect(screen.getAllByRole('radio', { checked: true }).filter((tile) => tile.closest('.atlas-ring-tiles'))).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Blue' }));
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   fireEvent.click(screen.getByRole('checkbox', { name: 'Select Wolf' }));
   fireEvent.click(screen.getByRole('button', { name: 'Enemy' }));
   fireEvent.click(screen.getByRole('button', { name: /Create.*↵/ }));
   await waitFor(() => expect(fake.save).toHaveBeenCalled());
   const queued = fake.save.mock.lastCall![0].previews;
   expect(queued.map((p: { name: string; showRing: boolean; look?: object; tags: string[]; statblockPath?: string }) => ({ name: p.name, showRing: p.showRing, look: p.look, tags: p.tags, statblockPath: p.statblockPath }))).toEqual([
-    { name: 'Wolf', showRing: false, look: { ring: null }, tags: [], statblockPath: undefined },
-    { name: 'Goblin', showRing: true, look: { ring: 'atlas:iron' }, tags: ['Enemy'], statblockPath: 'Bestiary/Goblin.md' },
+    { name: 'Wolf', showRing: false, look: { ring: null, colour: '#086ddd' }, tags: [], statblockPath: undefined },
+    { name: 'Goblin', showRing: true, look: { ring: 'atlas:iron', colour: '#086ddd' }, tags: ['Enemy'], statblockPath: 'Bestiary/Goblin.md' },
   ]);
 });
 
