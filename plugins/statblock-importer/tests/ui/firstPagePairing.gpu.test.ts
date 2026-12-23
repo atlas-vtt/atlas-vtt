@@ -6,8 +6,8 @@ import { t } from '../../src/i18n';
 import { openToolBook, type ToolBook } from '../support/toolBook';
 
 /**
- * The reading popover's switch for whether the first page stands alone in two pages: on where never chosen; switched
- * off, the first page stands beside the second at once, without a page turn, and the book keeps it.
+ * The reading popover's choice of how the pages pair up in two pages: the first alone where never chosen; paired, it
+ * stands beside the second at once, without a page turn, and the book keeps it.
  */
 
 let book: ToolBook | null = null;
@@ -31,27 +31,33 @@ const slots = (host: HTMLElement): (number | null)[] => (['left', 'right'] as co
 });
 
 describe('the first page alone or beside the second', () => {
-  it('is alone where never chosen, and switched off stands beside the second at once, kept by the book', async () => {
+  it('is alone where never chosen, and paired stands beside the second at once, kept by the book', async () => {
     book = await openToolBook({ mode: 'floating', width: 1100, height: 760, page: 0, layout: 'spread' });
+    const { host, job } = book;
     await settle();
-    expect(slots(book.host)).toEqual([null, 0]);
+    expect(slots(host)).toEqual([null, 0]);
 
-    const trigger = book.host.querySelector<HTMLButtonElement>(`.asi-reader-bar [aria-label="${t('reader.display.label')}"]`);
+    const trigger = host.querySelector<HTMLButtonElement>(`.asi-reader-bar [aria-label="${t('reader.display.label')}"]`);
     if (!trigger) throw new Error('no display button');
     act(() => trigger.click());
     await settle(200);
-    const row = [...book.host.querySelectorAll<HTMLElement>('.asi-page-display__switch')].find((each) => each.textContent === t('reader.display.firstPageAlone'));
-    const toggle = row?.querySelector<HTMLElement>('[role="switch"]');
-    if (!toggle) throw new Error('no switch for the first page');
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    const option = (label: string): HTMLElement => {
+      const found = host.querySelector<HTMLElement>(`.asi-page-display [role="radio"][aria-label="${label}"]`);
+      if (!found) throw new Error(`no option ${label}`);
+      return found;
+    };
+    const [alone, together] = [option(t('reader.display.pairing.alone')), option(t('reader.display.pairing.together'))];
+    const chosen = (): (string | null)[] => [alone, together].map((each) => each.getAttribute('aria-checked'));
+    expect([alone.textContent, together.textContent, chosen()]).toEqual(['1 | 2–3', '1–2 | 3–4', ['true', 'false']]);
 
-    act(() => toggle.click());
+    act(() => together.click());
     expect(document.querySelector('.asi-page-turn__strip')).toBeNull();
     await settle();
-    expect([toggle.getAttribute('aria-checked'), slots(book.host), book.job.reader.store.getState().firstPagePaired]).toEqual(['false', [0, 1], true]);
+    await page.screenshot({ path: '__screenshots__/pairing-choice.png' });
+    expect([chosen(), slots(host), job.reader.store.getState().firstPagePaired]).toEqual([['false', 'true'], [0, 1], true]);
 
-    act(() => toggle.click());
+    act(() => alone.click());
     await settle();
-    expect([toggle.getAttribute('aria-checked'), slots(book.host), 'firstPagePaired' in book.job.reader.store.getState()]).toEqual(['true', [null, 0], false]);
+    expect([chosen(), slots(host), 'firstPagePaired' in job.reader.store.getState()]).toEqual([['true', 'false'], [null, 0], false]);
   });
 });
