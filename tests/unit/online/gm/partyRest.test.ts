@@ -10,6 +10,7 @@ import { setStatblockGate } from '../../../../src/app/online/gm/book/statblockGa
 import { restCards, sameRestCards } from '../../../../src/app/online/gm/dock/knockStack.ts';
 import type { PartyRestActions } from '../../../../src/app/online/gm/dock/partyRestModel.ts';
 import { renderPartyRest } from '../../../../src/app/online/gm/dock/partyRestRow.ts';
+import * as notice from '../../../../src/app/ui/notice';
 import { checkRest, type RestOffer, type RestRequest } from '../../../../src/app/recovery/restOffer';
 import { workspace } from './fakeTable.ts';
 import { ANA, BEN, cave, openTable, type OpenTable } from './bookTableHarness.ts';
@@ -258,6 +259,126 @@ describe('a rest for the party', () => {
     // One after the other: each reads the notes as the one before it left them
     expect(most).toBe(1);
     expect(rests.cards()).toEqual([]);
+  });
+
+  describe('while another rest is being taken', () => {
+    let release: () => void;
+    let fail: (reason: Error) => void;
+    beforeEach(() => {
+      hold = new Promise((resolve, reject) => { [release, fail] = [resolve, reject]; });
+    });
+
+    /** Brannoch's request is being taken, and Mira's, approved with it, waits for its turn. */
+    const approveBoth = async (): Promise<NonNullable<OpenTable['online']['table']>['rests']> => {
+      const { rests } = table.online.table!;
+      answer();
+      askShort();
+      await advance(ARM_MS + 100);
+      rests.approveAll('Short rest');
+      await advance(0);
+      expect(most).toBe(1);
+      return rests;
+    };
+    const rested = (): string[] => taken.map(({ character }) => character);
+
+    it('takes none that waits once the table is over, and finishes the one it writes', async () => {
+      await approveBoth();
+      table.online.stop();
+      release();
+      await advance(3_000);
+      expect(rested()).toEqual(['pc-brannoch']);
+    });
+
+    it('ends the party\'s rest with the table, without a word on those it did not reach', async () => {
+      const long = party().start('Long rest', ['pc-brannoch']);
+      const short = party().start('Short rest', ['pc-brannoch', 'pc-mira']);
+      await advance(0);
+      const { rests } = table.online.table!;
+      expect(rests.party.view()?.waiting).toEqual(['Brannoch']);
+      const told = vi.spyOn(notice, 'showNotice');
+      table.online.stop();
+      expect(rests.party.view()).toBeNull();
+      release();
+      await Promise.all([long, short]);
+      expect(rested()).toEqual(['pc-brannoch']);
+      expect(told).not.toHaveBeenCalled();
+      told.mockRestore();
+    });
+
+    it('takes no request of a player who lost the character meanwhile, and tells them', async () => {
+      await approveBoth();
+      table.ownership.give(['b'], { b: { assetId: 'pc-mira' } }, null);
+      await advance(1_000);
+      release();
+      await advance(0);
+      expect(rested()).toEqual(['pc-brannoch']);
+      expect(said(BEN).at(-1)).toBe('refused');
+      expect(table.online.table!.rests.cards()).toEqual([]);
+    });
+
+    it('takes the one the GM calls for a character though its player lost it meanwhile', async () => {
+      table.online.table!.rests.receive(BEN, { t: 'book-rest', request: 'b'.repeat(24), character: sheetId(BEN), button: 'kurz', spends: [] });
+      const long = party().start('Long rest', ['pc-brannoch']);
+      const short = party().start('Short rest', ['pc-mira']);
+      table.ownership.give(['b'], { b: { assetId: 'pc-mira' } }, null);
+      await advance(1_000);
+      release();
+      await Promise.all([long, short]);
+      expect(rested()).toEqual(['pc-brannoch', 'pc-mira']);
+    });
+
+    it('takes none a second time where the GM gave it by hand meanwhile', async () => {
+      const rests = await approveBoth();
+      const before = said(BEN).length;
+      byHand('Mira.md', 'kurz');
+      expect(rests.cards().map(({ character }) => character)).toEqual(['Brannoch']);
+      release();
+      await advance(0);
+      expect(rested()).toEqual(['pc-brannoch']);
+      expect(said(BEN).slice(before)).toEqual(['sheet', 'done']);
+    });
+
+    it('takes no answer to a call the GM let go meanwhile, nor whoever of the called had no turn yet', async () => {
+      askShort();
+      await advance(ARM_MS + 100);
+      const { rests } = table.online.table!;
+      rests.approveAll('Short rest');
+      await party().start('Short rest', ['pc-brannoch']);
+      answer();
+      party().end();
+      release();
+      await advance(0);
+      expect(rested()).toEqual(['pc-mira']);
+      expect(said(ANA).at(-1)).toBe('refused');
+    });
+
+    it('takes an answer once though the GM calls the same rest again before its turn', async () => {
+      const { rests } = table.online.table!;
+      askShort();
+      await advance(ARM_MS + 100);
+      rests.approveAll('Short rest');
+      await party().start('Short rest', ['pc-brannoch']);
+      answer();
+      await party().start('Short rest', ['pc-brannoch']);
+      release();
+      await advance(0);
+      expect(taken).toEqual([{ character: 'pc-mira', request: { button: 'kurz', spends: [] } }, { character: 'pc-brannoch', request: { button: 'short', spends: [2] } }]);
+      expect(said(ANA).at(-1)).toBe('done');
+      expect(party().view()).toBeNull();
+    });
+
+    it('goes on with those that wait where one fails', async () => {
+      await approveBoth();
+      const failing = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      hold = null;
+      fail(new Error('the note is gone'));
+      await advance(0);
+      expect(rested()).toEqual(['pc-mira']);
+      expect(said(ANA).at(-1)).toBe('refused');
+      expect(said(BEN).at(-1)).toBe('done');
+      expect(failing).toHaveBeenCalledOnce();
+      failing.mockRestore();
+    });
   });
 });
 

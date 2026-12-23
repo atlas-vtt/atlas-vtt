@@ -1,8 +1,8 @@
 import type { BookRestCall } from '../../protocol/index.ts';
 import type { RestOffer, RestRequest } from '../../../recovery/restOffer';
 import type { PlayedCharacter } from './characters.ts';
-import type { RestGate, TakenRest } from './restGate.ts';
-import { sameRest } from './resting.ts';
+import type { RestGate } from './restGate.ts';
+import { sameRest, type RestEnd } from './resting.ts';
 
 /** A rest the GM may call, by its name, and the characters whose sheets offer it. */
 export interface PartyRestOption {
@@ -21,11 +21,11 @@ export interface PartyRestPorts {
   randomId(): string;
   /** Every character played, with its player. */
   played(): readonly { readonly player: string; readonly character: PlayedCharacter }[];
-  /** The character takes the rest (`Resting`). */
-  take(path: string, character: string, ask: RestRequest): Promise<TakenRest>;
+  /** The character takes the rest once its turn comes (`Resting`), if `asks` still holds then. */
+  take(path: string, character: string, ask: RestRequest, asks: () => boolean): Promise<RestEnd>;
   isTaking(character: string, button: string): boolean;
   /** The request for the rest that already waits for the GM is granted; null where none waits. */
-  grant(character: string, button: string): Promise<TakenRest> | null;
+  grant(character: string, button: string): Promise<RestEnd> | null;
   isOnline(player: string): boolean;
   send(player: string, call: BookRestCall): void;
   /** Characters whose rest could not be taken as called, by name. */
@@ -53,10 +53,10 @@ const plain = (offer: Pick<RestOffer, 'id' | 'spends'>): RestRequest => ({ butto
  * asks them, and their answer is taken without another question to the GM. The call waits for a
  * character until it has rested, by whatever way (`took`): an answer that no longer fits leaves its
  * player to choose again. Those who have not answered the GM can rest as they are, spending nothing,
- * or let go.
+ * or let go, and with them whoever of the called has not had their turn yet.
  */
 export class PartyRest {
-  private call: { readonly id: string; readonly name: string; waiting: readonly Called[] } | null = null;
+  private call: { readonly id: string; readonly name: string; readonly letGo: AbortController; waiting: readonly Called[] } | null = null;
   /** What each character offers, read once until something about it changes: the panel asks at every redraw. */
   private readonly read = new Map<string, readonly RestOffer[]>();
 
@@ -80,7 +80,7 @@ export class PartyRest {
 
   /** Calls the rest `name` for the characters `keys`; one called before is let go. */
   async start(name: string, keys: readonly string[]): Promise<void> {
-    this.end();
+    this.settle(this.call?.waiting ?? []);
     const called = this.ports.played().flatMap(({ character }): { member: Called; offer: RestOffer }[] => {
       const path = character.statblockPath;
       const offer = path === null || !keys.includes(character.key) ? undefined : this.ports.rests.offers(path, character.key)?.find((each) => sameRest(each.name, name));
@@ -89,19 +89,23 @@ export class PartyRest {
       return [{ offer, member: { key: character.key, name: character.sheet.name, path, button: offer.id } }];
     });
     const choosing = called.filter(({ offer }) => asks(offer)).map(({ member }) => member);
-    if (choosing.length > 0) this.call = { id: this.ports.randomId(), name, waiting: choosing };
+    const letGo = new AbortController();
+    if (choosing.length > 0) this.call = { id: this.ports.randomId(), name, letGo, waiting: choosing };
     const resting = called.flatMap(({ offer, member }) => {
       const granted = this.ports.grant(member.key, member.button);
-      if (granted !== null || !asks(offer)) return [{ offer, member, taken: granted ?? this.take(member, plain(offer)) }];
+      // Beside their request where they made one: the GM's call holds though its player leaves the character
+      if (!asks(offer)) return [{ offer, member, taken: this.take(member, plain(offer), () => !letGo.signal.aborted) }];
+      if (granted !== null) return [{ offer, member, taken: granted }];
       this.tell(member);
       return [];
     });
     this.ports.changed();
     const failed: string[] = [];
     for (const { offer, member, taken } of resting) {
-      if (await taken === 'done') continue;
+      const outcome = await taken;
+      if (outcome === 'done') continue;
       if (asks(offer)) this.tell(member);
-      else failed.push(member.name);
+      else if (outcome === 'refused') failed.push(member.name);
     }
     if (failed.length > 0) this.ports.untaken(failed, name);
   }
@@ -109,13 +113,14 @@ export class PartyRest {
   /**
    * A player's request for the rest the GM called and that waits for their character `key`, however
    * they came to ask (a page from before calls knows none): taken without a question to the GM. Null
-   * where no call waits for it, and the request is one like any other.
+   * where no call waits for it, and the request is one like any other. `plays`: whether the player who
+   * answers plays the character still, asked again when its turn comes, as is whether the call waits.
    */
-  answer(key: string, ask: RestRequest): Promise<TakenRest> | null {
-    const member = this.call?.waiting.find((each) => each.key === key && each.button === ask.button);
+  answer(key: string, ask: RestRequest, plays: () => boolean): Promise<RestEnd> | null {
+    const member = this.waitingFor(key, ask.button);
     if (member === undefined) return null;
-    return this.take(member, ask).then((outcome) => {
-      if (outcome === 'refused') this.tell(member);
+    return this.take(member, ask, () => plays() && this.waitingFor(key, ask.button) !== undefined).then((outcome) => {
+      if (outcome !== 'done') this.tell(member);
       return outcome;
     });
   }
@@ -135,15 +140,16 @@ export class PartyRest {
       // Their own answer may have come while the others rested
       if (this.call?.id !== id || !this.call.waiting.includes(member)) continue;
       const offer = this.ports.rests.offers(member.path, member.key)?.find((each) => each.id === member.button);
-      if (offer === undefined || await this.take(member, plain(offer)) === 'refused') failed.push(member.name);
+      if (offer === undefined || await this.take(member, plain(offer), () => this.call?.waiting.includes(member) === true) === 'refused') failed.push(member.name);
     }
-    if (this.call?.id === id) this.end();
+    if (this.call?.id === id) this.settle(this.call.waiting);
     if (failed.length > 0) this.ports.untaken(failed, name);
   }
 
   /** Lets the call go: nobody else rests by it. */
   end(): void {
     if (this.call === null) return;
+    this.call.letGo.abort();
     this.settle(this.call.waiting);
   }
 
@@ -157,8 +163,12 @@ export class PartyRest {
     this.read.clear();
   }
 
-  private take(member: Called, ask: RestRequest): Promise<TakenRest> {
-    return this.ports.take(member.path, member.key, ask);
+  private take(member: Called, ask: RestRequest, asks: () => boolean): Promise<RestEnd> {
+    return this.ports.take(member.path, member.key, ask, asks);
+  }
+
+  private waitingFor(key: string, button: string): Called | undefined {
+    return this.call?.waiting.find((each) => each.key === key && each.button === button);
   }
 
   /** Who plays the character now: the GM may have given it to another while its rest is called. */

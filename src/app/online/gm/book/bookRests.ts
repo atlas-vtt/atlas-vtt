@@ -62,14 +62,14 @@ export class BookRests {
     });
     this.requests = new RestRequests({
       check: (path, character, request) => host.rests.check(path, character, request, this.alliesOf(character)),
-      take: (path, character, request) => this.resting.take(path, character, request),
+      take: (path, character, request, asks) => this.resting.take(path, character, request, asks),
       plays: (player, character) => host.character(player)?.key === character,
       answer: (player, answer) => host.answer(player, answer.request, answer.outcome),
       changed: () => host.changed(),
     }, host.cards);
     this.party = new PartyRest({
       rests: host.rests, randomId: () => host.randomId(), played: () => host.playedBy(), isOnline: (player) => host.isOnline(player),
-      take: (path, character, request) => this.resting.take(path, character, request), isTaking: (character, button) => this.resting.isTaking(character, button),
+      take: (path, character, request, asks) => this.resting.take(path, character, request, asks), isTaking: (character, button) => this.resting.isTaking(character, button),
       grant: (character, button) => this.requests.grant(character, button),
       send: (player, call) => host.call(player, call), untaken: (names, rest) => host.untaken(names, rest), changed: () => host.changed(),
     });
@@ -87,9 +87,9 @@ export class BookRests {
     this.party.took(character, button);
   }
 
-  /** Atlas took a rest of the character whose statblock is the note at `path`: the GM's own press of its button counts as the rest its player asked for. */
+  /** Atlas took a rest of the character whose statblock is the note at `path`: the GM's own press of its button counts as the rest its player asked for, and as the one that still waits its turn. */
   heard(path: string, button: string): void {
-    for (const { key, statblockPath } of this.host.played()) if (statblockPath === path && !this.resting.isTaking(key, button)) this.took(key, button);
+    for (const { key, statblockPath } of this.host.played()) if (statblockPath === path && this.resting.restedByHand(key, button)) this.took(key, button);
   }
 
   /** The statblock a character's player is sent, with the character's buttons where it has any. */
@@ -131,11 +131,11 @@ export class BookRests {
     const picks = character === null ? null : this.picksOf(character, message.picks ?? []);
     const fits = character !== null && key === character.key && path !== null && picks !== null;
     const ask = { button: message.button, spends: message.spends, ...(picks !== null && picks.length > 0 && { picks }) };
-    const taken = fits && key !== undefined ? this.party.answer(key, ask) : null;
+    const taken = fits && key !== undefined ? this.party.answer(key, ask, () => this.host.character(from)?.key === key) : null;
     if (taken !== null) {
       // The page let its waiting request for another rest go when it sent this one
       if (key !== undefined) this.requests.letGo(key);
-      return void taken.then((outcome) => this.host.answer(from, message.request, outcome));
+      return void taken.then((outcome) => this.host.answer(from, message.request, outcome === 'done' ? 'done' : 'refused'));
     }
     const asked = fits && this.requests.ask({ player: from, request: message.request, character: key, characterId: message.character, name: character.sheet.name || UNNAMED, path, ask });
     if (!asked) this.host.answer(from, message.request, 'refused');
@@ -171,8 +171,10 @@ export class BookRests {
     this.requests.playerLeft(player);
   }
 
-  /** The table is over: every request goes, unanswered. */
+  /** The table is over: every request goes, unanswered, and no rest that waits its turn is taken. */
   stop(): void {
+    this.resting.stop();
+    this.party.end();
     this.requests.dispose();
   }
 }

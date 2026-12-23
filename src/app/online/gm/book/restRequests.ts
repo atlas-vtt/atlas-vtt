@@ -2,6 +2,7 @@ import type { BookRestAnswer } from '../../protocol/index.ts';
 import type { RestRequest } from '../../../recovery/restOffer';
 import type { ArmedCards } from '../armedCards.ts';
 import type { CheckedRest, TakenRest } from './restGate.ts';
+import type { RestEnd } from './resting.ts';
 
 /** A player's rest request as the GM is shown it: a card over the online control. */
 export interface RestCard {
@@ -36,7 +37,8 @@ export interface AskedRest {
 
 export interface RestRequestPorts {
   check(path: string, character: string, request: RestRequest): CheckedRest | null;
-  take(path: string, character: string, request: RestRequest): Promise<TakenRest>;
+  /** Takes the rest once its turn comes (`Resting`), if `asks` still holds then. */
+  take(path: string, character: string, request: RestRequest, asks: () => boolean): Promise<RestEnd>;
   /** Whether the player plays the character still. */
   plays(player: string, character: string): boolean;
   /** Answers a request, to its player alone. */
@@ -122,18 +124,18 @@ export class RestRequests {
   }
 
   /** The GM calls the rest `button` that a character's request waits for: it is taken as asked, whether its card takes an answer yet or not. Null where none waits. */
-  grant(character: string, button: string): Promise<TakenRest> | null {
+  grant(character: string, button: string): Promise<RestEnd> | null {
     const pending = this.list.find((other) => other.character === character && other.ask.button === button && !other.card.answered);
     return pending === undefined ? null : this.take(pending);
   }
 
-  private async take(pending: Pending): Promise<TakenRest> {
+  private async take(pending: Pending): Promise<RestEnd> {
     this.list = this.list.map((other) => (other === pending ? { ...other, card: { ...other.card, answered: true } } : other));
     this.ports.changed();
-    const outcome = this.ports.plays(pending.player, pending.character) ? await this.ports.take(pending.path, pending.character, pending.ask) : 'refused';
+    const outcome = await this.ports.take(pending.path, pending.character, pending.ask, () => this.ports.plays(pending.player, pending.character));
     // This request alone: its player may have left meanwhile, and another request come for the character. A rest taken was answered by `took`.
     const left = this.list.find((other) => other.request === pending.request && other.player === pending.player);
-    if (left !== undefined) this.answered(left, outcome);
+    if (left !== undefined) this.answered(left, outcome === 'done' ? 'done' : 'refused');
     return outcome;
   }
 
