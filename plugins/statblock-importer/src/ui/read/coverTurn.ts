@@ -3,7 +3,7 @@ import { cutCover, type CoverOpen } from '../../panels/flight/coverOpen';
 import type { CropInsets } from '../../read/pageCrop';
 import type { PageTurn } from '../../read/pageTurn';
 import type { PageTone } from '../../read/readerTypes';
-import { viewSlots } from '../../read/spreads';
+import { viewSlots, type Paging } from '../../read/spreads';
 import type { PageBitmap } from '../../worker/protocol';
 import type { MarksOf } from './leafMarks';
 import { leafPlan, type Box, type LeafPlan, type SlotGeometry } from './leafPlan';
@@ -26,7 +26,7 @@ const COVER_EASING = 'cubic-bezier(0.5, 0, 0.25, 1)';
 
 /** The view the reader shows, as far as a cover opening onto it tells. */
 export interface CoverScene {
-  readonly view: { readonly layout: 'single' | 'spread'; readonly view: number; readonly pageCount: number; readonly zoom: number };
+  readonly view: Paging & { readonly view: number; readonly pageCount: number; readonly zoom: number };
   readonly geometry: SlotGeometry | null;
 }
 
@@ -42,7 +42,7 @@ export interface OpenCoverScene extends CoverScene {
 /** The cover's turn onto the spread `scene` shows, and the pages it opens onto; null where that is not two pages at the size that fits. */
 export function coverOpening({ view, geometry }: CoverScene): { readonly plan: LeafPlan; readonly left: number; readonly right: number } | null {
   if (!geometry || view.layout !== 'spread' || view.zoom !== 1) return null;
-  const [left = null, right = null] = viewSlots(view.view, view.pageCount, 'spread');
+  const [left = null, right = null] = viewSlots(view.view, view.pageCount, view);
   if (left === null || right === null) return null;
   const turn: PageTurn = { direction: 1, layout: 'spread', front: null, back: left, reveals: right, under: null, lands: 'left', zoomed: false };
   return { plan: leafPlan(turn, geometry), left, right };

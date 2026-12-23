@@ -26,6 +26,7 @@
  *     what stops a token and nothing seen by, a window, is told beside the walls (`SharedLightingScene.stops`);
  *     a player's drag and drop name the corners of their way (`via`) and the tokens moved along (`with`), the GM may limit how far a token goes in its turn (`SharedTokenMove.left`, a refusal's `limit`), and a token follows another (`follow`, `SharedToken.follows`).
  *     - the party has an inventory of its own (`PARTY_GM_LEVEL`): the page is sent it (`book-party`) and its character's bag alone (`book-bag`), and moves items and coins between the two (`book-party-give`, `book-party-take`, `book-party-coins`), told why where it was not made whole (`book-party-refused`).
+ *     a hidden combatant's turn tells players nothing; initiative numbers where the GM shows them (`SharedInitiative.numbers`), asked of a player for a token of theirs (`mine.asks`) and answered by them (`RollAnswer`); the resources each player sees on their own tokens alone (`mine.bars`).
  *   the book's maps: a campaign's world maps and a scene's floors beside each other (`BookMapOrder`), the drawings on each (`BookMapDrawings`), ways shown but closed (`MapLock`), the light its lights give a map seen whole (`BookMapLight.lights`), and a pin's name only where the GM's map shows it (`name` of an entrance, a sign and a table's pin);
  *   found pins without a tick (`unmarked`) and found notes the log shows no line of (`FoundEntry.quiet`).
  *   what a floor's open parts show of the floors below it (`below`, `below-ground`, `below-sight`);

@@ -53,6 +53,7 @@ export const reader: Translation = {
   'reader.display.margins.vertical': 'Сверху и снизу',
   'reader.display.layers': 'Слои PDF',
   'reader.display.layersReset': 'Сбросить',
+  'reader.display.firstPageAlone': 'Первая страница отдельно',
   'reader.side.contents': 'Оглавление',
   'reader.side.bookmarks': 'Закладки',
   'reader.side.highlights': 'Выделения',

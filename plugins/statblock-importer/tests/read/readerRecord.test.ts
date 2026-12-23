@@ -169,6 +169,22 @@ describe('a book\'s reader record', () => {
     const parsedBad = parseReaderRecord(JSON.stringify({ ...base, crop: { mode: 'custom', x: 'wide', y: 0.1 } }), SHA);
     expect(parsedBad?.crop).toBeUndefined();
   });
+
+  it('keeps the first page beside the second where asked, writes nothing where it stands alone, and reads only a yes back', () => {
+    const base = newReaderRecord(pdf);
+    const paired = readerReducer(base, { type: 'firstPagePaired', firstPagePaired: true });
+    expect(paired.firstPagePaired).toBe(true);
+    expect(readerReducer(paired, { type: 'firstPagePaired', firstPagePaired: true })).toBe(paired);
+    expect(readerReducer(base, { type: 'firstPagePaired', firstPagePaired: false })).toBe(base);
+    expect('firstPagePaired' in readerReducer(paired, { type: 'firstPagePaired', firstPagePaired: false })).toBe(false);
+
+    expect(parseReaderRecord(JSON.stringify(paired), SHA)).toEqual(paired);
+    for (const odd of [false, 'yes', 1]) {
+      const read = parseReaderRecord(JSON.stringify({ ...base, firstPagePaired: odd }), SHA);
+      expect(read).not.toHaveProperty('firstPagePaired');
+      expect(read).not.toHaveProperty('unknown');
+    }
+  });
 });
 
 describe('a book\'s reader record opened', () => {

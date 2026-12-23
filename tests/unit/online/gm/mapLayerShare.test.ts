@@ -84,10 +84,15 @@ describe("the map's layers players are sent", () => {
   it("list every combatant whose token is not hidden, in turn order, as Atlas's player window does", async () => {
     const shared = await table(fight(TOKENS));
     const list = last(shared.sent, 'initiative')?.list as SharedInitiative;
-    expect(list.combatants.map(({ initiative }) => initiative)).toEqual([18, 12]);
     expect(list.combatants.map(({ name, turn, hp }) => ({ name, turn, hp }))).toEqual([{ name: 'hero', turn: true, hp: null }, { name: 'ogre', turn: false, hp: null }]);
     expect(list.combatants[1]?.ring).toEqual({ colour: '#ff0000' });
     expect(list).toMatchObject({ isActive: true, round: 3, bySides: false });
+
+    // The numbers go out once the GM shows them
+    expect(list.combatants.map(({ initiative }) => initiative)).toEqual([0, 0]);
+    shared.settings = { ...shared.settings, showInitiativeNumbers: true };
+    await shared.advance(1000);
+    expect(last(shared.sent, 'initiative')?.list).toMatchObject({ numbers: true, combatants: [{ initiative: 18 }, { initiative: 12 }] });
 
     shared.settings = { ...shared.settings, showNames: false };
     await shared.advance(1000);

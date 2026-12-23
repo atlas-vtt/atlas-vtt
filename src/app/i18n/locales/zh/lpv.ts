@@ -27,6 +27,8 @@ export const lpv: Translation = {
   'lpv.openWindow': '打开玩家窗口',
   'lpv.showDiceRolls': '显示骰子投掷',
   'lpv.showInitiative': '显示先攻面板',
+  'lpv.showInitiativeNumbers': '显示先攻数值',
+  'lpv.showInitiativeNumbersHint': '玩家可在先攻列表中看到每位参战者的数值。',
   'lpv.initiativePulse': '当前回合边框闪动',
   'lpv.initiativePulseHint': '轮到行动的参战者的边框会闪动，而不是静止不变。',
   'lpv.initiativeScale': '先攻大小',

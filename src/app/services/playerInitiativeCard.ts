@@ -10,21 +10,21 @@ import type { ActiveCondition } from '../utils/activeConditions';
 import type { Combatant, PlayerInitiativeEntry } from './playerInitiativeList';
 import type { PlayerCardIcon, PlayerInitiativeLook } from './playerInitiativeView';
 
-/** What tells a combatant's card apart in the players' list (`TURN_KEY_ATTRIBUTE`): its token, else its name. */
-export function playerCardKey(entry: Pick<PlayerInitiativeEntry, 'tokenId' | 'name'>): string {
-  return entry.tokenId ?? `name:${entry.name}`;
+/** What tells a combatant's card apart in the players' list (`TURN_KEY_ATTRIBUTE`): its entry, one of several a token may have. */
+export function playerCardKey(entry: Pick<PlayerInitiativeEntry, 'id'>): string {
+  return entry.id;
 }
 
 /**
  * One combatant of the players' list, drawn as the GM's tracker draws a tile (`InitiativeCard`, `initiative-panel.scss`)
  * without what is the GM's: a card filled with its token's art, red rising in it as it loses hit points (where players
- * see them), and the number its badge shows players. Its initiative (number or card dealt) stays on the GM's screen:
- * players read the order from the list itself. A card without art shows its name where the players may read it, else
+ * see them), and the number its badge shows players. Its initiative (`number`: rolled, or the card dealt) stands in its
+ * top right where the GM shows players the numbers; elsewhere (null) they read the order from the list itself. A card without art shows its name where the players may read it, else
  * the GM's stand-in. A token whose art brings its own frame (no ring on the map) is cropped closer, so the frame falls
  * outside the card. Its conditions fan down its left edge where no token on the map shows them (`cardShowsConditions`).
  * `combatActive` marks the combatant whose turn it is.
  */
-export function renderPlayerCard(parent: HTMLElement, { entry, token }: Combatant, look: PlayerInitiativeLook, combatActive: boolean): void {
+export function renderPlayerCard(parent: HTMLElement, { entry, token }: Combatant, look: PlayerInitiativeLook, combatActive: boolean, number: number | null): void {
   // Marked by its combatant, so it glides to its new place as the turn passes (`turnMotion.ts`)
   const card = parent.createDiv({ cls: 'atlas-initiative-card atlas-initiative-card--tile', attr: { role: 'listitem', [TURN_KEY_ATTRIBUTE]: playerCardKey(entry) } });
   if (combatActive && holdsTurn(entry)) {
@@ -54,6 +54,7 @@ export function renderPlayerCard(parent: HTMLElement, { entry, token }: Combatan
   if (token.defeated) renderDefeated(card, look);
   const badge = entry.tokenId === undefined ? null : look.badgeNumber?.(entry.tokenId) ?? null;
   if (badge !== null) card.createSpan({ cls: 'atlas-initiative-card__marks' }).createSpan({ cls: 'atlas-initiative-card__instance-badge', text: String(badge) });
+  if (number !== null) card.createSpan({ cls: 'atlas-initiative-card__number', text: String(number) });
   if (shownName !== null) card.createSpan({ cls: 'atlas-initiative-card__name', text: shownName });
   const onMap = entry.tokenId !== undefined && token.offMap !== true;
   if (token.conditions?.length && cardShowsConditions(onMap, look.trueScale === true)) renderConditions(card, token.conditions);

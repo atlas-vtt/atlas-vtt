@@ -13,6 +13,7 @@ export const MAX_SIDE_ID = 64;
 
 /** A combatant on the players' initiative list: never one whose token is hidden. */
 export interface SharedCombatant {
+  /** Its number, or in a fight by cards its card, where the GM shows players the numbers (`SharedInitiative.numbers`); 0 elsewhere, and always sent by an older GM. */
   readonly initiative: number;
   /** Shown only while the player view shows names. */
   readonly name: string | null;
@@ -23,7 +24,7 @@ export interface SharedCombatant {
   readonly delayed?: true;
   /** Defeated, as the GM's card shows it: drawn dimmed and marked. Absent from older GMs. */
   readonly defeated?: true;
-  /** No number rolled or typed yet: an empty slot, not the 0 `initiative` holds. Absent from older GMs. */
+  /** No number rolled or typed yet: an empty slot, not the 0 `initiative` holds. Said only where the numbers are shown; absent from older GMs. */
   readonly unnumbered?: true;
   /**
    * In a list that starts at the turn (`SharedInitiative.fromTurn`), the combatant acts in the next
@@ -64,7 +65,7 @@ export interface SharedSideTurn {
   /** `players`, `opponents`, or the id of a side the collection named. */
   readonly id: string;
   readonly name: string;
-  /** This round's roll, where the sides roll for their order. */
+  /** This round's roll, where the sides roll for their order and the numbers are shown (an older GM always sends it). */
   readonly roll: number | null;
   /** The side has the turn; sides with equal rolls have it at once. */
   readonly turn: boolean;
@@ -81,6 +82,8 @@ export interface SharedInitiative {
   readonly sides?: readonly SharedSideTurn[];
   /** A fight by cards: each combatant's `initiative` is the card it was dealt, and the lowest acts first. Absent from older GMs. */
   readonly byCards?: true;
+  /** The GM shows players the initiative numbers (by sides the rolls, by cards the cards). Added later (level 20): an older page shows none. */
+  readonly numbers?: true;
   readonly combatants: readonly SharedCombatant[];
   /**
    * The GM's lists start at the turn during a fight: in turn order the combatants without
@@ -171,6 +174,7 @@ export function parseInitiative(value: unknown): SharedInitiative | null | undef
     ...(value.fromTurn === true ? { fromTurn: true as const } : {}),
     ...(sides ? { sides } : {}),
     ...(value.byCards === true ? { byCards: true as const } : {}),
+    ...(value.numbers === true ? { numbers: true as const } : {}),
     ...(value.bannerOff === true ? { bannerOff: true as const } : {}),
     ...(value.movesOnTurn === true ? { movesOnTurn: true as const } : {}),
     ...(value.dock === 'left' ? { dock: 'left' as const } : {}),

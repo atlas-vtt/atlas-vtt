@@ -40,6 +40,7 @@ const SETTINGS_FILE_KEYS = [
   'initiativeEdges',
   'initiativeFacesPlayers',
   'initiativeMovesOnTurn',
+  'initiativePlayersRoll',
   'laserPointer',
   'localPlayerView',
   'onboarding',

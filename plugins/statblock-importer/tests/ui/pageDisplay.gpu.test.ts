@@ -175,12 +175,12 @@ describe('PDF layers and reading tones', () => {
     act(() => trigger.click());
     await settle(300);
 
-    const rows = [...book.host.querySelectorAll('.asi-page-display__layer')];
+    const rows = [...book.host.querySelectorAll('.asi-page-display__layers .asi-page-display__switch')];
     expect(rows).toHaveLength(2);
     expect(book.host.querySelector('.asi-page-display__reset')).toBeNull();
 
     const switchFor = (name: string): HTMLElement => {
-      const row = rows.find((each) => each.querySelector('.asi-page-display__layer-name')?.textContent === name);
+      const row = rows.find((each) => each.querySelector('.asi-page-display__switch-name')?.textContent === name);
       const sw = row?.querySelector<HTMLElement>('[role="switch"]');
       if (!sw) throw new Error(`no switch for ${name}`);
       return sw;

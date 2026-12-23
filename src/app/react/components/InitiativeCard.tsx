@@ -45,14 +45,14 @@ interface InitiativeCardProps {
   hasTurn?: boolean;
   /** The fight runs by cards: the card dealt stands where the number does. */
   byCards?: boolean;
-  /** The GM chose to see names on the cards. */
-  showName?: boolean;
-  /** The compact list: no portrait, its marks beside the name. */
+  /** The compact list: no portrait, its marks beside the combatant's name. */
   compact?: boolean;
   /** The side tooltips open on: away from the edge the tracker stands at. */
   tooltipSide?: 'left' | 'right';
   /** The card's number is being typed in place. */
   isEditingNumber?: boolean;
+  /** Its player was asked for its number, and can still roll it. */
+  awaitsPlayer?: boolean;
   onStartNumberEdit?: (entry: InitiativeEntry) => void;
   onCommitNumber?: (entry: InitiativeEntry, text: string, step: NumberStep) => void;
   onCancelNumberEdit?: () => void;
@@ -83,10 +83,10 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
   bySides = false,
   hasTurn = false,
   byCards = false,
-  showName = false,
   compact = false,
   tooltipSide = 'left',
   isEditingNumber = false,
+  awaitsPlayer = false,
   onStartNumberEdit = NOTHING,
   onCommitNumber = NOTHING,
   onCancelNumberEdit = NOTHING,
@@ -250,13 +250,16 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
           </>
         )}
 
-        {showName && <span className="atlas-initiative-card__name" aria-hidden="true">{name}</span>}
+        {compact && <span className="atlas-initiative-card__name" aria-hidden="true">{name}</span>}
 
         {/* Initiative number, typed in place; in a fight by cards the card dealt, which nothing edits */}
         {!bySides && (byCards ? <DealtCard card={entry.card} /> : (
           <InitiativeNumber
             value={entry.initiative}
             empty={!hasInitiative(entry)}
+            asked={awaitsPlayer}
+            rolledBy={entry.rolledBy}
+            tooltipSide={tooltipSide}
             editing={isEditingNumber}
             onStartEdit={() => onStartNumberEdit(entry)}
             onCommit={(text, step) => onCommitNumber(entry, text, step)}

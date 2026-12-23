@@ -108,11 +108,11 @@ describe('conditions on the players\' initiative cards', () => {
 
   it('name them all beside the list while the GM hovers the combatant in the tracker', () => {
     const tip = (): string[] => [...document.querySelectorAll('.atlas-player-initiative__conditions-tip .atlas-initiative-conditions-tip__name')].map((name) => name.textContent ?? '');
-    playersCard(troll(), false, 't');
+    playersCard(troll(), false, 'entry-0');
     expect(tip()).toEqual(['Blinded', 'Charmed']);
     playersCard(troll(), false, 'someone else');
     expect(tip()).toEqual([]);
-    playersCard(troll({ conditions: [] }), false, 't');
+    playersCard(troll({ conditions: [] }), false, 'entry-0');
     expect(tip()).toEqual([]);
   });
 });

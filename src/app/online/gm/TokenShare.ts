@@ -136,6 +136,11 @@ export class TokenShare {
     return isOffMap(token) && !hiddenFromPlayers(token) ? this.alias(tokenId) : undefined;
   }
 
+  /** The GM id of a combatant beside the map, by the id players know it by. */
+  besideToken(alias: string): string | undefined {
+    return [...this.besideAliases].find(([, known]) => known === alias)?.[0];
+  }
+
   /** The scene of the last list players were sent, or null while none is. */
   get listedScene(): string | null {
     return this.listedIn;
@@ -225,18 +230,16 @@ export class TokenShare {
     this.numbers = numbers;
     if (changed) this.ports.numbersChanged?.();
     // The store holds the fight too: the scene's type names only what every share reads
-    const turnState: TurnShareState = state;
     const rules = this.ports.tokenRules?.() ?? NO_TOKEN_RULES;
+    const turnState: TurnShareState = state;
     const { settings } = this.ports.atlas();
-    const showInitiative = settings.showInitiative === true;
-    const turn = sharedTurnTokens(turnState, showInitiative, rules.resources);
+    const turn = sharedTurnTokens(turnState, settings.showInitiative === true, rules.resources);
     // The GM decides which tokens wait for their turn: the page never works it out itself
     const moveRules = { movesOnTurn: settings.movesOnTurn === true, definitions: rules.resources };
     const held = new Set([...shown.keys()].filter((id) => movesOutOfTurn(turnState, moveRules, id)));
     const moves = this.ports.tokenMoves?.() ?? null;
     const everyToken = mapTokens(levelObjects(state));
-    // A speed that comes from a statblock is known once the statblock is read: asked for here, sent with a later list.
-    // One that follows out of the players' sight is limited too
+    // A speed is known once its statblock is read: asked for here, sent with a later list. Followers out of the players' sight are limited too
     moves?.prepare(withFollowers(everyToken, shown.keys()), settings.limitMoves === true);
     const tokens = sharedTokens({
       tokens: everyToken,
