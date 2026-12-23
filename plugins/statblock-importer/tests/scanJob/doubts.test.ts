@@ -82,8 +82,8 @@ describe('the doubts a statblock shows', () => {
   it('leave no doubt shown on a statblock whose doubts are all taken care of', () => {
     const draft = book(['ac-doubtful']);
     const inDoubt = (statblock: DraftStatblock): boolean => shownDoubts(statblock).length > 0;
-    expect(nextStatblock(draft, { page: 5, layout: 'spread', shown: null }, inDoubt)?.page).toBe(1);
-    expect(nextStatblock(edited(draft, { ac: 18 }), { page: 5, layout: 'spread', shown: null }, inDoubt)).toBeNull();
+    expect(nextStatblock(draft, { page: 5, layout: 'spread', firstPagePaired: false, shown: null }, inDoubt)?.page).toBe(1);
+    expect(nextStatblock(edited(draft, { ac: 18 }), { page: 5, layout: 'spread', firstPagePaired: false, shown: null }, inDoubt)).toBeNull();
   });
 });
 

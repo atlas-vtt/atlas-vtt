@@ -19,9 +19,14 @@ export function shiftInside(popover: Span, view: Span, margin = MARGIN): number 
   return pastLeft > 0 ? shift + pastLeft : shift;
 }
 
-/** Sets the popover's shift and lift that keep it inside the spread's view, as it now lies. */
+/** Sets the most room the popover may take in the spread's view, and the shift and lift that keep it inside, as it now lies. */
 function placeInside(element: HTMLElement, view: Element): void {
-  element.setCssProps({ '--asi-popover-shift': '0px', '--asi-popover-lift': '0px' });
+  element.setCssProps({
+    '--asi-popover-shift': '0px',
+    '--asi-popover-lift': '0px',
+    '--asi-popover-room-x': `${view.clientWidth - 2 * MARGIN}px`,
+    '--asi-popover-room-y': `${view.clientHeight - 2 * MARGIN}px`,
+  });
   const box = element.getBoundingClientRect();
   const bounds = view.getBoundingClientRect();
   const scale = element.offsetWidth > 0 ? box.width / element.offsetWidth : 1;

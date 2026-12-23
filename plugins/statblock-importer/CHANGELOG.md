@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3
+
+- Choose per book how pages pair up in the two-page layout (**Page appearance** → **Two-page layout**): the first page alone, then 2–3, or 1–2, then 3–4, so maps and art printed across facing pages line up.
+- Books keeps working when Atlas VTT is updated first.
+- Scrolling over a highlight's note, or while you type in it, now scrolls the note and no longer turns the page.
+- The note on a highlight is wider and taller before it starts to scroll, and a soft shadow shows where there is more of it to scroll to.
+
 ## 0.1.2
 
 - Updated the plugin display name to **Atlas VTT - Books** to follow Obsidian's community directory naming guidelines.

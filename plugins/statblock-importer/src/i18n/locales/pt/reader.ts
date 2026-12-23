@@ -52,6 +52,8 @@ export const reader = {
   'reader.display.margins.vertical': 'Superior e inferior',
   'reader.display.layers': 'Camadas do PDF',
   'reader.display.layersReset': 'Redefinir',
+  'reader.display.pairing.alone': 'Página 1 sozinha, depois 2 e 3 juntas',
+  'reader.display.pairing.together': 'Páginas 1 e 2 juntas, depois 3 e 4',
   'reader.side.contents': 'Sumário',
   'reader.side.bookmarks': 'Marcadores',
   'reader.side.highlights': 'Destaques',
