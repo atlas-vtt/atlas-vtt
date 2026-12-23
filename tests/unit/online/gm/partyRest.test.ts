@@ -238,10 +238,37 @@ describe('a rest for the party', () => {
     expect(party().view()).toBeNull();
   });
 
-  it('is told again to a page that comes back', async () => {
+  it('is told again to a page that comes back, whether the one before left or not, or the GM came back', async () => {
     await party().start('Short rest', ['pc-brannoch']);
+    const back: (() => void)[] = [
+      () => { table.relay.outbox.leave(ANA); table.relay.outbox.join({ id: ANA, name: 'Ana' }); },
+      () => table.relay.outbox.join({ id: ANA, name: 'Ana' }),
+      () => table.relay.outbox.welcome([{ id: ANA, name: 'Ana' }, { id: BEN, name: 'Ben' }]),
+    ];
+    for (const [at, comes] of back.entries()) {
+      comes();
+      table.from(ANA, { t: 'book-parts' });
+      await advance(1_000);
+      expect(calls(ANA)).toHaveLength(at + 2);
+    }
+  });
+
+  it('is told once however often a page says that it reads its book, and again once its player has the character back', async () => {
+    await party().start('Short rest', ['pc-brannoch']);
+    for (let i = 0; i < 100; i += 1) table.from(ANA, { t: 'book-parts' });
+    expect(calls(ANA)).toHaveLength(1);
+    for (const player of [BEN, ANA]) {
+      table.ownership.give(['a'], { a: { assetId: 'pc-brannoch' } }, player);
+      await advance(3_000);
+      for (const each of [ANA, BEN]) table.from(each, { t: 'book-parts' });
+    }
+    expect([calls(ANA).length, calls(BEN).length]).toEqual([2, 1]);
+    // Another call is another word.
+    await party().start('Short rest', ['pc-brannoch']);
+    expect(calls(ANA).at(-1)?.call).not.toBeNull();
+    const before = calls(ANA).length;
     table.from(ANA, { t: 'book-parts' });
-    expect(calls(ANA)).toHaveLength(2);
+    expect(calls(ANA)).toHaveLength(before);
   });
 
   it('approves requests for the same rest together, once each takes an answer', async () => {

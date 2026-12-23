@@ -40,6 +40,16 @@ interface Called {
   readonly button: string;
 }
 
+/** A rest called, and whose rest it waits for still. */
+interface PartyCall {
+  readonly id: string;
+  readonly name: string;
+  readonly letGo: AbortController;
+  readonly waiting: readonly Called[];
+  /** The players whose page knows of it, each with the character it was told of. */
+  readonly told: Map<string, string>;
+}
+
 /** Whether a rest asks its player anything: how much to spend of what they hold, or which actions to take. */
 const asks = (offer: RestOffer): boolean => offer.choices.length > 0 || offer.spends.some((spend) => spend.max > 0);
 
@@ -56,7 +66,7 @@ const plain = (offer: Pick<RestOffer, 'id' | 'spends'>): RestRequest => ({ butto
  * or let go, and with them whoever of the called has not had their turn yet.
  */
 export class PartyRest {
-  private call: { readonly id: string; readonly name: string; readonly letGo: AbortController; waiting: readonly Called[] } | null = null;
+  private call: PartyCall | null = null;
   /** What each character offers, read once until something about it changes: the panel asks at every redraw. */
   private readonly read = new Map<string, readonly RestOffer[]>();
 
@@ -90,7 +100,7 @@ export class PartyRest {
     });
     const choosing = called.filter(({ offer }) => asks(offer)).map(({ member }) => member);
     const letGo = new AbortController();
-    if (choosing.length > 0) this.call = { id: this.ports.randomId(), name, letGo, waiting: choosing };
+    if (choosing.length > 0) this.call = { id: this.ports.randomId(), name, letGo, waiting: choosing, told: new Map() };
     const resting = called.flatMap(({ offer, member }) => {
       const granted = this.ports.grant(member.key, member.button);
       // Beside their request where they made one: the GM's call holds though its player leaves the character
@@ -153,9 +163,19 @@ export class PartyRest {
     this.settle(this.call.waiting);
   }
 
-  /** A page reached the table: it is told of the call that waits for its character. */
+  /** A page says that it reads its book, which it may do as often as it likes: it is told once of the call that waits for the character it plays. */
   reached(player: string): void {
-    for (const member of this.call?.waiting ?? []) if (this.playersOf(member).includes(player)) this.tell(member);
+    const { call } = this;
+    if (call === null) return;
+    const member = call.waiting.find((each) => this.playersOf(each).includes(player));
+    if (member === undefined) call.told.delete(player);
+    else if (call.told.get(player) !== member.key) this.tellPlayer(call, member, player);
+  }
+
+  /** The player left or reached the table anew, or everyone did: their page knows of no call. */
+  left(player?: string): void {
+    if (player === undefined) this.call?.told.clear();
+    else this.call?.told.delete(player);
   }
 
   /** What characters offer may be other now. */
@@ -187,8 +207,14 @@ export class PartyRest {
 
   /** Tells a character's player of the call, while it waits for them. */
   private tell(member: Called): void {
-    if (this.call?.waiting.includes(member) !== true) return;
-    for (const player of this.playersOf(member)) this.ports.send(player, { t: 'book-rest-call', call: this.call.id, button: member.button });
+    const { call } = this;
+    if (call?.waiting.includes(member) !== true) return;
+    for (const player of this.playersOf(member)) this.tellPlayer(call, member, player);
+  }
+
+  private tellPlayer(call: PartyCall, member: Called, player: string): void {
+    call.told.set(player, member.key);
+    this.ports.send(player, { t: 'book-rest-call', call: call.id, button: member.button });
   }
 
   private offersOf(character: PlayedCharacter): readonly RestOffer[] {

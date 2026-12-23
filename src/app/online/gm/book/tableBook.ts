@@ -175,6 +175,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
       if (to === undefined) withBook.clear();
       else withBook.delete(to);
       share.resend(to);
+      share.rests.party.left(to);
       links.resend(to);
     },
     playerLeft: (player) => {

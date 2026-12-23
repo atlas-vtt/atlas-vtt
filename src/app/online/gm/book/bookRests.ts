@@ -170,6 +170,7 @@ export class BookRests {
 
   /** A player left the table: their requests go, unanswered. */
   playerLeft(player: string): void {
+    this.party.left(player);
     this.requests.playerLeft(player);
   }
 
