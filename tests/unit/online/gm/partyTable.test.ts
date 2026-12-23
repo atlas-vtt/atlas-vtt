@@ -167,7 +167,7 @@ describe('the party\'s inventory at a running table', () => {
     from(ANA, { t: 'book-parts', bag: true });
     await advance(100);
     const since = pages.mark();
-    from(ANA, { t: 'book-purse', purse: [{ name: 'Gold', amount: 11 }], from: [{ name: 'Gold', amount: 8 }], n: 7 });
+    from(ANA, { t: 'book-purse', purse: [{ name: 'Gold', amount: 11 }], from: [{ name: 'Gold', amount: 8 }], n: 7, by: '0a1b2c3d' });
     await advance(100);
     const told = (read(pages.since(since)[ANA]) as { readonly t: string }[]).filter(({ t }) => t === 'book-bag' || t === 'book-taken');
     expect(told).toMatchObject([{ t: 'book-taken', n: 7, outcome: 'taken' }, { t: 'book-bag', bag: { purse: [{ name: 'Gold', amount: 8 }] } }]);
@@ -182,7 +182,7 @@ describe('the party\'s inventory at a running table', () => {
     await advance(100);
     const since = pages.mark();
     from(ANA, { t: 'book-party-give', items: [id(1)], count: 1 });
-    from(ANA, { t: 'book-equip', item: id(2), slot: 'main-hand', n: 42 });
+    from(ANA, { t: 'book-equip', item: id(2), slot: 'main-hand', n: 42, by: '0a1b2c3d' });
     from(ANA, { t: 'book-party-take', items: [id(1)], count: 1 });
     await advance(100);
     const told = (read(pages.since(since)[ANA]) as { readonly t: string }[]).filter(({ t }) => t === 'book-bag' || t === 'book-taken');

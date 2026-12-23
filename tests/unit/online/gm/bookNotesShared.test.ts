@@ -1,8 +1,9 @@
-import { parseGmMessage, type BookSharedMessage, type GmMessage } from '../../../../src/app/online/protocol/index.ts';
+import { parseGmMessage, writeBase, type BookSharedMessage, type GmMessage } from '../../../../src/app/online/protocol/index.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOOK_BURST, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { setQuestGate, type HandedQuest } from '../../../../src/app/online/gm/book/questGate.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
+import { EMPTY_BOOK } from '../../../../src/app/online/gm/book/bookStore.ts';
 import { ANA, ANA_OWN, BEN, BRANNOCH, keptBooks, MIRA, openTable, traffic, type KeptBooks, type OpenTable } from './bookTableHarness.ts';
 import { workspace } from './fakeTable.ts';
 import { advanceSettled as advance } from './settled.ts';
@@ -24,6 +25,8 @@ vi.mock('../../../../src/app/online/gm/atlasLighting.ts', async (original) => ({
 
 const PLAYERS = [{ id: ANA, name: 'Ana' }, { id: BEN, name: 'Ben' }];
 const id = (count: number): string => count.toString(16).padStart(24, '0');
+/** What a device's writes go by. */
+const PHONE = '0a1b2c3d';
 const PARTS = { t: 'book-parts', tiles: true, fog: true, bag: true, shared: true };
 const note = (count: number, title = `Note ${count}`, body = 'Text'): object => ({ t: 'book-note', note: { id: id(count), title, body } });
 const pin = (count: number, more: object = {}): object => ({ t: 'book-pin', pin: { id: id(count), x: 0.5, y: 0.5, kind: 'danger', title: 'Mill', body: 'Goblins', ...more } });
@@ -54,6 +57,7 @@ beforeEach(async () => {
   await advance(500);
 });
 afterEach(() => {
+  table.online.stop();
   setQuestGate(null);
   workspace.assets = null;
   vi.useRealTimers();
@@ -106,6 +110,7 @@ describe('notes and pins shared with everyone', () => {
     older.from(ANA, share('note', 1, 'all'));
     await advance(1_000);
     expect(older.pages.of(BEN).all('book-shared')).toEqual([]);
+    older.online.stop();
   });
 });
 
@@ -114,14 +119,14 @@ describe('an id another player shares', () => {
     table.from(ANA, note(1, 'The ford'));
     table.from(ANA, share('note', 1, 'all'));
     table.from(ANA, pin(2));
-    table.from(BEN, { ...note(1, 'Stolen'), n: 1 });
-    table.from(BEN, { ...pin(2, { title: 'Stolen' }), n: 2 });
+    table.from(BEN, { ...note(1, 'Stolen'), n: 1, by: PHONE });
+    table.from(BEN, { ...pin(2, { title: 'Stolen' }), n: 2, by: PHONE });
     expect(answers(BEN)).toEqual([[1, 'refused'], [2, 'refused']]);
     expect(kept.dump()).not.toContain('Stolen');
     expect(shared(BEN)?.notes).toHaveLength(1);
     // The author writes on, and the id of a pin is free for a note.
-    table.from(ANA, { ...note(1, 'The ford, again'), n: 1 });
-    table.from(BEN, { ...note(2, 'Mine'), n: 3 });
+    table.from(ANA, { ...note(1, 'The ford, again'), n: 1, by: PHONE });
+    table.from(BEN, { ...note(2, 'Mine'), n: 3, by: PHONE });
     expect([answers(ANA), answers(BEN).at(-1)]).toEqual([[[1, 'taken']], [3, 'taken']]);
   });
 });
@@ -179,70 +184,98 @@ describe('how a player files their notes', () => {
   });
 });
 
-describe('a write of a device', () => {
+describe('a stamped write', () => {
   const purse = (from: number, to: number): object => ({ t: 'book-purse', from: [{ name: 'Gold', amount: from }], purse: [{ name: 'Gold', amount: to }] });
-  const PHONE = '0a1b2c3d';
   const gold = (): number | undefined => kept.read('lib-brannoch')?.purse[0]?.amount;
+  const as = (n: number, by = PHONE): object => ({ n, by });
 
-  it('that comes again is answered as taken and done once, also by an Atlas that was restarted since', async () => {
-    table.from(ANA, { ...purse(0, 50), n: 1, by: PHONE });
-    table.from(ANA, { ...purse(50, 47), n: 2, by: PHONE });
-    table.from(ANA, { ...purse(50, 47), n: 2, by: PHONE });
+  it('is answered once it is kept, and one without a stamp is not', () => {
+    table.from(ANA, { ...note(1), ...as(7) });
+    table.from(ANA, note(2));
+    expect(answers(ANA)).toEqual([[7, 'taken']]);
+    expect(answers(BEN)).toEqual([]);
+  });
+
+  it('that comes again is answered as it was and done once, also by an Atlas that was restarted since', async () => {
+    table.from(ANA, { ...purse(0, 50), ...as(1) });
+    table.from(ANA, { ...purse(50, 47), ...as(2) });
+    table.from(ANA, { ...purse(50, 47), ...as(2) });
     expect(gold()).toBe(47);
     expect(answers(ANA)).toEqual([[1, 'taken'], [2, 'taken'], [2, 'taken']]);
     table.online.stop();
     workspace.leaves = [];
     table = await openTable(new BookShelf(kept), PLAYERS, { [BRANNOCH]: ANA, [MIRA]: BEN }, PLAYERS, { brannoch: { assetId: 'lib-brannoch' }, mira: { assetId: 'lib-mira' } });
     await advance(500);
-    // The book says which writes are in it, to their player and nobody else.
-    expect(last(ANA, 'book')?.taken).toEqual([[PHONE, 2]]);
+    // The book says what became of it, to its player and nobody else.
+    expect(last(ANA, 'book')?.taken).toEqual([[PHONE, 2, 'taken']]);
     expect(traffic(table.pages.of(BEN).all())).not.toContain(PHONE);
-    table.from(ANA, { ...purse(50, 47), n: 2, by: PHONE });
-    table.from(ANA, { ...purse(47, 40), n: 2, by: 'ffffffff' });
+    table.from(ANA, { ...purse(50, 47), ...as(2) });
+    table.from(ANA, { ...purse(47, 40), ...as(2, 'ffffffff') });
     expect(gold()).toBe(40);
   });
 
-  it('that is refused is not remembered, so it may be made again', () => {
-    table.from(ANA, { t: 'book-item-delete', id: id(9), n: 1, by: PHONE });
-    table.from(ANA, { ...purse(0, 5), n: 1, by: PHONE });
-    expect(answers(ANA)).toEqual([[1, 'refused'], [1, 'taken']]);
+  it('that is refused stays refused, and the whole book follows', async () => {
+    const before = table.pages.of(ANA).all('book').length;
+    table.from(ANA, { t: 'book-item-delete', id: id(9), ...as(1) });
+    table.from(ANA, { ...purse(0, 5), ...as(1) });
+    table.from(ANA, { ...purse(0, 5), ...as(2) });
+    expect(answers(ANA)).toEqual([[1, 'refused'], [1, 'refused'], [2, 'taken']]);
     expect(gold()).toBe(5);
+    await advance(REFUSAL_BOOK_MS);
+    expect(table.pages.of(ANA).all('book').length).toBeGreaterThan(before);
   });
 
   it('that fails here is refused, and those after it are taken', () => {
     const failed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(kept, 'write').mockImplementationOnce(() => { throw new Error('disk'); });
-    table.from(ANA, { ...purse(0, 5), n: 1, by: PHONE });
-    table.from(ANA, { ...purse(0, 5), n: 2, by: PHONE });
+    table.from(ANA, { ...purse(0, 5), ...as(1) });
+    table.from(ANA, { ...purse(0, 5), ...as(2) });
     expect(answers(ANA)).toEqual([[1, 'refused'], [2, 'taken']]);
     expect(failed).toHaveBeenCalledOnce();
     failed.mockRestore();
   });
-});
-
-describe('a numbered write', () => {
-  it('is answered once it is kept, and an unnumbered one is not', () => {
-    table.from(ANA, { ...note(1), n: 7 });
-    table.from(ANA, note(2));
-    expect(answers(ANA)).toEqual([[7, 'taken']]);
-    expect(answers(BEN)).toEqual([]);
-  });
-
-  it('is answered as refused where the book does not take it, with the whole book', async () => {
-    const before = table.pages.of(ANA).all('book').length;
-    table.from(ANA, { t: 'book-item-delete', id: id(9), n: 3 });
-    expect(answers(ANA)).toEqual([[3, 'refused']]);
-    await advance(REFUSAL_BOOK_MS);
-    expect(table.pages.of(ANA).all('book').length).toBe(before + 1);
-  });
 
   it('that comes too fast is to be sent again: nothing of it is lost', async () => {
-    for (let n = 1; n <= BOOK_BURST + 5; n += 1) table.from(ANA, { ...note(n), n });
-    const late = answers(ANA).flatMap((answer) => ((answer as unknown[])[1] === 'later' ? [(answer as unknown[])[0]] : []));
-    expect(late.length).toBeGreaterThan(0);
+    for (let n = 1; n <= BOOK_BURST + 1; n += 1) table.from(ANA, { ...note(n), ...as(n) });
+    expect(answers(ANA).at(-1)).toEqual([BOOK_BURST + 1, 'later']);
     await advance(10_000);
-    for (const n of late) table.from(ANA, { ...note(n as number), n });
-    expect(kept.read(ANA_OWN)?.notes).toHaveLength(BOOK_BURST + 5);
+    table.from(ANA, { ...note(BOOK_BURST + 1), ...as(BOOK_BURST + 1) });
+    expect(kept.read(ANA_OWN)?.notes).toHaveLength(BOOK_BURST + 1);
+  });
+
+  it('made on something else than what is there now is not made: its player hears so, then what is there', async () => {
+    table.from(ANA, note(1, 'The ford', 'Deep'));
+    const read = (body: string): string => writeBase(null, { title: 'The ford', body, quest: null });
+    table.from(ANA, { ...note(1, 'The ford', 'Dry'), ...as(1, 'ffffffff'), on: read('Deep') });
+    const since = table.pages.mark();
+    table.from(ANA, { ...note(1, 'The ford', 'Frozen'), ...as(1), on: read('Deep') });
+    expect(answers(ANA)).toEqual([[1, 'taken'], [1, 'both']]);
+    expect(kept.read(ANA_OWN)?.notes).toMatchObject([{ body: 'Dry' }]);
+    await advance(REFUSAL_BOOK_MS);
+    const told = table.pages.of(ANA).since(since).map(({ t }) => t).filter((t) => t === 'book' || t === 'book-taken');
+    expect(told).toEqual(['book-taken', 'book']);
+    expect(last(ANA, 'book')?.taken).toContainEqual([PHONE, 1, 'both']);
+    table.from(ANA, { ...note(1, 'The ford', 'Frozen'), ...as(2), on: read('Dry') });
+    expect(answers(ANA).at(-1)).toEqual([2, 'taken']);
+  });
+
+  it('meant for a character the player no longer plays spends nothing of the one they play', () => {
+    const who = last(ANA, 'book')?.book.character?.who ?? '';
+    table.from(ANA, { ...purse(0, 9), ...as(1), on: writeBase('other', null) });
+    table.from(ANA, { ...purse(0, 5), ...as(2), on: writeBase(who, null) });
+    expect(answers(ANA)).toEqual([[1, 'both'], [2, 'taken']]);
+    expect(gold()).toBe(5);
+  });
+
+  it('from another device of the player that a sync tool brought here reaches the page they have open', async () => {
+    table.from(ANA, note(1, 'Here'));
+    await advance(REFUSAL_BOOK_MS);
+    const before = table.pages.of(ANA).all('book').length;
+    const book = kept.read(ANA_OWN) ?? EMPTY_BOOK;
+    kept.put(ANA_OWN, { ...book, notes: [...book.notes, { id: id(2), title: 'There', body: '', at: 1 }] });
+    await advance(REFUSAL_BOOK_MS);
+    expect(table.pages.of(ANA).all('book').length).toBe(before + 1);
+    expect(last(ANA, 'book')?.book.notes.map(({ title }) => title)).toEqual(['Here', 'There']);
   });
 });
 

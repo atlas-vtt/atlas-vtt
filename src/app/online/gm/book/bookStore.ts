@@ -15,7 +15,7 @@ export interface StoredBook {
   /** The player's slots and what lies in them: only items of this book, only in slots it shows. */
   readonly slots: BookSlots;
   readonly equipped: readonly Equipped[];
-  /** In a player's own book: the last write taken from each of their devices, whichever book it went into (`PlayerWrites`). */
+  /** In a player's own book: the last write of each of their devices and what became of it, whichever book it went into (`PlayerWrites`). */
   readonly taken?: TakenWrites;
 }
 

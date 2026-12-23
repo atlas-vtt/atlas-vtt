@@ -76,8 +76,10 @@ export class ResourceWrites {
     const state = this.store.getState();
     if (!loaded(state)) return answer(null);
     if (!holds(state)) return this.apply(edit, answer);
-    // The latest word of the player wins; the sheet that follows it answers the earlier one too.
-    this.waiting.set(`${edit.tokenId}\n${edit.key}`, { edit, answer });
+    // The latest word of the player wins, and what becomes of it is the answer to the earlier one too.
+    const key = `${edit.tokenId}\n${edit.key}`;
+    const earlier = this.waiting.get(key);
+    this.waiting.set(key, { edit, answer: (taken, max) => (earlier?.answer(taken, max), answer(taken, max)) });
   }
 
   /** Takes the waiting edits once the write that let go has finished (its listeners run inside the drag's undo step). */

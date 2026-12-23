@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  fitsPlayerFrame, MAX_NOTE_FOLDER, MAX_PLAYER_FRAME, parseBookCharacter, parseBookNote, parseBookParts, parseBookQuest, parseGmMessage, parsePlayerMessage, parseTakenWrites, PROTOCOL_VERSION, takenUpTo, withTaken, writeStamp, type TakenWrites,
+  fitsPlayerFrame, MAX_NOTE_FOLDER, MAX_PLAYER_FRAME, parseBookCharacter, parseBookNote, parseBookParts, parseBookQuest, parseGmMessage, parsePlayerMessage, parseTakenWrites, PROTOCOL_VERSION, lastWriteOf, withWrite, writeBase, writeStamp, type TakenWrites,
 } from '../../../../src/app/online/protocol/index.ts';
 
 const ID = 'a'.repeat(24);
@@ -45,30 +45,34 @@ describe('what others share', () => {
 
 describe('a stamped write', () => {
   it('reads as the write it is, its stamp beside it', () => {
-    const body = { t: 'book-note-delete', id: ID, n: 12, by: '0a1b2c3d' };
+    const body = { t: 'book-note-delete', id: ID, n: 12, by: '0a1b2c3d', on: 'abc~0' };
     expect(parsePlayerMessage(body)).toEqual({ t: 'book-note-delete', id: ID });
-    expect(writeStamp(body)).toEqual({ by: '0a1b2c3d', n: 12 });
-    expect(writeStamp({ ...body, by: 'mine' })).toEqual({ by: null, n: 12 });
+    expect(writeStamp(body)).toEqual({ by: '0a1b2c3d', n: 12, on: 'abc~0' });
+    expect(writeStamp({ ...body, on: 7 })).toEqual({ by: '0a1b2c3d', n: 12 });
+    expect(writeStamp({ ...body, by: 'mine' })).toBeNull();
     expect(writeStamp({ ...body, n: 1.5 })).toBeNull();
     expect(parseGmMessage({ t: 'book-taken', n: 12, by: '0a1b2c3d', outcome: 'later' })).toEqual({ t: 'book-taken', n: 12, by: '0a1b2c3d', outcome: 'later' });
-    expect(parseGmMessage({ t: 'book-taken', n: 12, by: 7, outcome: 'taken' })).toEqual({ t: 'book-taken', n: 12, outcome: 'taken' });
-    expect(parseGmMessage({ t: 'book-taken', n: 12, outcome: 'maybe' })).toBeNull();
+    expect(parseGmMessage({ t: 'book-taken', n: 12, by: 7, outcome: 'taken' })).toBeNull();
+    expect(parseGmMessage({ t: 'book-taken', n: 12, by: '0a1b2c3d', outcome: 'maybe' })).toBeNull();
   });
 
-  it('is known as taken by the device it was made on, and the device that wrote longest ago is forgotten', () => {
+  it('is known by the device it was made on with what became of it, never by one before it, and the device that wrote longest ago is forgotten', () => {
     const device = (count: number): string => count.toString(16).padStart(8, '0');
     let taken: TakenWrites = [];
-    for (let count = 0; count < 16; count += 1) taken = withTaken(taken, device(count), 5);
-    taken = withTaken(withTaken(taken, device(0), 6), device(99), 1);
-    expect([device(0), device(1), device(2), device(99)].map((by) => takenUpTo(taken, by))).toEqual([6, 0, 5, 1]);
-    expect(parseTakenWrites([...taken, ['x', 1], [device(3), -1], null])).toEqual(taken);
+    for (let count = 0; count < 16; count += 1) taken = withWrite(taken, [device(count), 5, 'taken']);
+    taken = withWrite(withWrite(taken, [device(0), 6, 'refused']), [device(99), 1, 'both']);
+    // An answer that took long comes after the one to a later write.
+    taken = withWrite(taken, [device(0), 4, 'taken']);
+    expect([device(0), device(1), device(2), device(99)].map((by) => lastWriteOf(taken, by)?.slice(1))).toEqual([[6, 'refused'], undefined, [5, 'taken'], [1, 'both']]);
+    expect(parseTakenWrites([...taken, ['x', 1, 'taken'], [device(3), -1, 'taken'], [device(3), 9, 'later'], null])).toEqual(taken);
     expect(parseTakenWrites('all')).toEqual([]);
   });
 
   it('fits a frame with the longest stamp wherever the page says it fits', () => {
     const write = (length: number): Parameters<typeof fitsPlayerFrame>[0] => ({ t: 'book-note', note: { id: ID, title: '', body: 'x'.repeat(length) } });
     const longest = Array.from({ length: MAX_PLAYER_FRAME }, (_, length) => length).filter((length) => fitsPlayerFrame(write(length))).at(-1) ?? 0;
-    expect(JSON.stringify({ v: PROTOCOL_VERSION, t: 'send', body: { ...write(longest), by: 'ffffffff', n: 9_999_999 } }).length).toBe(MAX_PLAYER_FRAME);
+    expect(JSON.stringify({ v: PROTOCOL_VERSION, t: 'send', body: { ...write(longest), by: 'ffffffff', n: 9_999_999, on: writeBase('who', { title: 'x' }) } }).length).toBeLessThanOrEqual(MAX_PLAYER_FRAME);
+    expect(MAX_PLAYER_FRAME - longest).toBeLessThan(200);
   });
 });
 

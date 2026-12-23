@@ -1,4 +1,4 @@
-import { takenUpTo, withTaken, writeStamp, type GmMessage, type TakenOutcome, type WriteStamp } from '../../protocol/index.ts';
+import { lastWriteOf, withWrite, writeStamp, type GmMessage, type TakenOutcome, type WriteStamp } from '../../protocol/index.ts';
 import type { BookShelf } from './BookShelf.ts';
 import { ownBookOf } from './playerWritings.ts';
 
@@ -8,8 +8,8 @@ export interface PlayerWritesPorts {
   send(body: GmMessage, to: string): void;
   /** Whether the player is within their rate; counts the write. */
   take(player: string): boolean;
-  /** Writes it: false where it is refused at once, else `done` hears once whether it was written. `mayWrite`: whether the player may write now, where that is known. */
-  write(from: string, body: Body, done: (taken: boolean) => void, mayWrite?: boolean): boolean;
+  /** Writes it; `done` hears what became of it, at once or later. `mayWrite`: whether the player may write now, where that is known. */
+  write(from: string, body: Body, done: (outcome: TakenOutcome) => void, mayWrite?: boolean): void;
   /** The player is owed their whole book. */
   owe(player: string): void;
 }
@@ -17,15 +17,15 @@ export interface PlayerWritesPorts {
 /**
  * What players write into their books, as it comes in: within their rate, and kept until the quests and
  * characters it is checked against are read. A page that stamps its writes is told what became of each,
- * once that is known, and keeps one that came too fast to send it again; whoever's write is refused is
- * owed their whole book. The last write taken from each of a player's devices is kept in the player's own
- * book, so it is on disk with what it wrote: a write that comes again is answered and not done twice.
+ * and whoever's write was not made is owed their whole book. The stamped writes of a device are made one
+ * after the other, and the last with what became of it is kept in the player's own book, so it is on disk
+ * with what it wrote: one that comes again is answered as it was, and not done twice.
  */
 export class PlayerWrites {
   /** The writes that came before the first pass (a page sends what waited as soon as it reaches the GM); null from then on. */
   private early: { readonly from: string; readonly body: Body }[] | null = [];
-  /** The stamped writes not answered yet, as one into a character's note: their answer comes once, however often they do. */
-  private readonly underWay = new Set<string>();
+  /** The number of the write under way of each device, as one into a character's note. */
+  private readonly underWay = new Map<string, number>();
 
   constructor(private readonly ports: PlayerWritesPorts, private readonly shelf: BookShelf) {}
 
@@ -34,8 +34,7 @@ export class PlayerWrites {
     if (this.ports.take(from)) {
       if (this.early === null) this.write(from, body);
       else this.early.push({ from, body });
-    } else if (stamp === null) this.ports.owe(from);
-    else this.answer(from, stamp, 'later');
+    } else this.tell(from, stamp, stamp === null ? 'refused' : 'later');
   }
 
   /** Whether writes wait for the first pass. */
@@ -52,38 +51,43 @@ export class PlayerWrites {
 
   private write(from: string, body: Body, mayWrite?: boolean): void {
     const stamp = writeStamp(body);
-    if (stamp?.by != null && takenUpTo(this.shelf.of(ownBookOf(from)).taken ?? [], stamp.by) >= stamp.n) return this.answer(from, stamp, 'taken');
-    const key = JSON.stringify([from, stamp]);
-    if (this.underWay.has(key)) return;
-    if (stamp !== null) this.underWay.add(key);
-    const done = (taken: boolean): void => {
-      this.underWay.delete(key);
-      if (stamp === null) return;
-      if (taken) this.remember(from, stamp);
-      this.answer(from, stamp, taken ? 'taken' : 'refused');
+    const device = `${from} ${stamp?.by}`;
+    if (stamp !== null) {
+      const [, last = 0, became = 'taken'] = lastWriteOf(this.shelf.of(ownBookOf(from)).taken ?? [], stamp.by) ?? [];
+      if (last >= stamp.n) return this.tell(from, stamp, last === stamp.n ? became : 'taken');
+      const now = this.underWay.get(device);
+      // Its answer comes once, however often it does.
+      if (now === stamp.n) return;
+      if (now !== undefined) return this.tell(from, stamp, 'later');
+      this.underWay.set(device, stamp.n);
+    }
+    let answered = false;
+    const done = (outcome: TakenOutcome): void => {
+      if (answered) return;
+      answered = true;
+      if (stamp !== null) {
+        this.underWay.delete(device);
+        if (outcome !== 'later') this.remember(from, [stamp.by, stamp.n, outcome]);
+      }
+      this.tell(from, stamp, outcome);
     };
-    if (this.tryWrite(from, body, done, mayWrite)) return;
-    this.ports.owe(from);
-    done(false);
-  }
-
-  /** A write that fails is refused: its page would wait for an answer, and everything after it with it. */
-  private tryWrite(from: string, body: Body, done: (taken: boolean) => void, mayWrite?: boolean): boolean {
     try {
-      return this.ports.write(from, body, done, mayWrite);
+      this.ports.write(from, body, done, mayWrite);
     } catch (error) {
+      // Its page would wait for an answer, and everything after it with it.
       console.error('[Atlas] A player\'s write into their book failed:', error);
-      return false;
+      done('refused');
     }
   }
 
-  private remember(from: string, { by, n }: WriteStamp): void {
-    if (by === null) return;
+  private remember(from: string, write: Parameters<typeof withWrite>[1]): void {
     const book = this.shelf.of(ownBookOf(from));
-    this.shelf.keep(ownBookOf(from), { ...book, taken: withTaken(book.taken ?? [], by, n) });
+    this.shelf.keep(ownBookOf(from), { ...book, taken: withWrite(book.taken ?? [], write) });
   }
 
-  private answer(from: string, { n, by }: WriteStamp, outcome: TakenOutcome): void {
-    this.ports.send({ t: 'book-taken', n, ...(by !== null && { by }), outcome }, from);
+  /** Answers a stamped write, before the whole book that shows what the GM holds in the place of one not made. */
+  private tell(from: string, stamp: WriteStamp | null, outcome: TakenOutcome): void {
+    if (stamp !== null) this.ports.send({ t: 'book-taken', by: stamp.by, n: stamp.n, outcome }, from);
+    if (outcome === 'refused' || outcome === 'both') this.ports.owe(from);
   }
 }

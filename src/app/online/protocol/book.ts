@@ -31,6 +31,7 @@ export * from './bookRest.ts';
 export * from './bookStatblock.ts';
 export * from './bookStatblockEdits.ts';
 export * from './bookTaken.ts';
+export * from './bookWriteBase.ts';
 export * from './writingShare.ts';
 export * from './questText.ts';
 export * from './sheetCounters.ts';
@@ -66,7 +67,7 @@ export interface PlayerBook {
  * numbered write (`BookTaken`) or their rest request.
  */
 export type BookMessage =
-  /** `taken`: the player's own writes that are in it, by the device they were made on. */
+  /** `taken`: the last write of each of the player's devices, and what became of it. */
   | { readonly t: 'book'; readonly book: PlayerBook; readonly taken?: TakenWrites }
   | { readonly t: 'book-sheet'; readonly character: BookCharacter | null }
   | { readonly t: 'book-item'; readonly item: BookItem }

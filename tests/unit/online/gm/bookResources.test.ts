@@ -178,7 +178,8 @@ describe('a player\'s edit on the real Atlas store', () => {
     await tick();
 
     expect(store.getState().objects.tokens.ogre?.resources?.hp?.current).toBe(3);
-    expect(answers).toEqual([3]);
+    // Both are answered: a page waits for the word on each.
+    expect(answers).toEqual([3, 3]);
     expect(history.getState().pastStates).toHaveLength(2);
     history.getState().undo();
     expect(store.getState().objects.tokens.ogre?.resources?.hp?.current).toBe(7);

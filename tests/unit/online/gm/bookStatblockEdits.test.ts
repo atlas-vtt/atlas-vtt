@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseGmMessage, sheetBase, sheetItemKeys, type BookStatblock, type SheetRaw } from '../../../../src/app/online/protocol/index.ts';
+import { parseGmMessage, sheetBase, sheetItemKeys, writeBase, type BookStatblock, type SheetRaw } from '../../../../src/app/online/protocol/index.ts';
 import { BOOK_POLL_MS, BookShare, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { setStatblockGate } from '../../../../src/app/online/gm/book/statblockGate.ts';
@@ -110,18 +110,84 @@ describe('a player changing their own character\'s statblock at a running table'
     online.stop();
   });
 
-  it('answers a stamped edit before the statblock that holds it, which follows also where it reads as before: the page holds its next edit against that', async () => {
-    const { online, pages, from } = await table();
-    for (const [n, value] of [[1, '40 ft.'], [2, '40 ft.']] as const) {
-      const since = pages.mark();
-      from(ANA, { t: 'book-field', key: 'speed', base: sheetBase(n === 1 ? '30 ft.' : '40 ft.'), value, n, by: '0a1b2c3d' });
+  describe('stamped, as every edit that waited is', () => {
+    const PHONE = '0a1b2c3d';
+    type Opened = Awaited<ReturnType<typeof table>>;
+    const answers = ({ pages }: Opened): unknown[] => pages.of(ANA).all('book-taken').map(({ by, n, outcome }) => [by, n, outcome]);
+    const on = ({ pages }: Opened, held: SheetRaw): string => writeBase((pages.of(ANA).all('book').at(-1) as { book: { character: { who: string } } }).book.character.who, held);
+    const word = (item: string): object => ({ t: 'book-list', op: 'add', key: 'tags', item });
+    const tags = (): unknown => propertiesOf(notes.text(PATH))?.tags;
+
+    it('is answered before the statblock that holds it', async () => {
+      const opened = await table();
+      const since = opened.pages.mark();
+      opened.from(ANA, { ...word('Sly'), n: 1, by: PHONE });
       await advance(BOOK_POLL_MS);
-      const heard = pages.of(ANA).since(since).filter(({ t }) => t === 'book-taken' || t === 'book-statblock');
-      const answered = heard.findIndex(({ t }) => t === 'book-taken');
-      expect(heard[answered]).toMatchObject({ n, outcome: 'taken' });
-      expect(heard.slice(answered + 1).map(({ t }) => t), `edit ${n}`).toEqual(['book-statblock']);
-    }
-    online.stop();
+      expect(opened.pages.of(ANA).since(since).map(({ t }) => t).filter((t) => t === 'book-taken' || t === 'book-statblock')).toEqual(['book-taken', 'book-statblock']);
+      opened.online.stop();
+    });
+
+    it('is written once by an Atlas that crashed after it wrote the note and before it kept what it had done', async () => {
+      const first = await table();
+      const before = on(first, sheetBase(['Brave']));
+      first.from(ANA, { ...word('Sly'), n: 1, by: PHONE, on: before });
+      await advance(BOOK_POLL_MS);
+      expect(tags()).toEqual(['Brave', 'Sly']);
+      first.online.stop();
+      workspace.leaves = [];
+      const second = await table();
+      second.from(ANA, { ...word('Sly'), n: 1, by: PHONE, on: before });
+      await advance(REFUSAL_BOOK_MS);
+      expect(answers(second)).toEqual([[PHONE, 1, 'both']]);
+      expect(tags()).toEqual(['Brave', 'Sly']);
+      second.online.stop();
+    });
+
+    it('is not made on a list of abilities or a value the GM changed since', async () => {
+      const opened = await table();
+      const [cleave = ''] = sheetItemKeys([{ name: 'Cleave', desc: 'Hits twice.' }]);
+      const add = { t: 'book-ability', op: 'add', list: 'actions', after: cleave, entry: { name: 'Roar', text: '', parts: {} } };
+      opened.from(ANA, { ...add, n: 1, by: PHONE, on: on(opened, [cleave]) });
+      await advance(REFUSAL_BOOK_MS);
+      opened.from(ANA, { ...add, n: 2, by: PHONE, on: on(opened, [cleave]) });
+      opened.from(ANA, { t: 'book-field', key: 'speed', base: sheetBase('25 ft.'), value: '40 ft.', n: 3, by: PHONE, on: on(opened, sheetBase('25 ft.')) });
+      expect(answers(opened)).toEqual([[PHONE, 1, 'taken'], [PHONE, 2, 'both'], [PHONE, 3, 'both']]);
+      expect(propertiesOf(notes.text(PATH))?.actions).toHaveLength(2);
+      opened.online.stop();
+    });
+
+    it('is to come again while its note is being read anew, and then taken', async () => {
+      const opened = await table();
+      notes.templatesChanged();
+      opened.from(ANA, { ...word('Sly'), n: 1, by: PHONE });
+      expect(answers(opened)).toEqual([[PHONE, 1, 'later']]);
+      await advance(REFUSAL_BOOK_MS);
+      opened.from(ANA, { ...word('Sly'), n: 1, by: PHONE });
+      await advance(BOOK_POLL_MS);
+      expect(answers(opened).at(-1)).toEqual([PHONE, 1, 'taken']);
+      expect(tags()).toEqual(['Brave', 'Sly']);
+      opened.online.stop();
+    });
+
+    it('is under way alone of its device while the note takes long, and is answered once however often it comes', async () => {
+      const opened = await table();
+      const release = notes.hold();
+      const slow = { ...word('Sly'), n: 1, by: PHONE };
+      opened.from(ANA, slow);
+      opened.from(ANA, slow);
+      const coins = { t: 'book-purse', from: [], purse: [{ name: 'Gold', amount: 5 }] };
+      opened.from(ANA, { ...coins, n: 2, by: PHONE });
+      opened.from(ANA, { ...coins, n: 1, by: 'ffffffff' });
+      expect(answers(opened)).toEqual([[PHONE, 2, 'later'], ['ffffffff', 1, 'taken']]);
+      release();
+      await advance(BOOK_POLL_MS);
+      expect(answers(opened).at(-1)).toEqual([PHONE, 1, 'taken']);
+      expect(answers(opened)).toHaveLength(3);
+      opened.from(ANA, { ...coins, n: 2, by: PHONE });
+      expect(answers(opened).at(-1)).toEqual([PHONE, 2, 'taken']);
+      expect(tags()).toEqual(['Brave', 'Sly']);
+      opened.online.stop();
+    });
   });
 
   it('looks again at the editing player\'s book alone, however many players sit at the table', async () => {
