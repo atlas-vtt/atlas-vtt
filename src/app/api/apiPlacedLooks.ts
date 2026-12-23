@@ -5,6 +5,7 @@ import { isStringArray } from '../utils/guards';
 import { isHexColor } from '../utils/hexColor';
 import { apiError } from './apiError';
 import { checkLookRing, lookWithInput, readLookInput, storedPictures } from './apiLooks';
+import { placedLookWithVellum } from '../ringPanel/vellum/placedVellum';
 import { WrittenPictures } from './apiPictures';
 import { stillRunning, type Running } from './apiRunning';
 import { shownTokens, storeOf } from './tokenAccess';
@@ -41,10 +42,11 @@ export async function setTokenLook(app: App, running: Running, id: unknown, valu
       await written.discard();
       return;
     }
-    const changes = read && path
+    const asked = read && path
       ? { look: lookWithInput(token.look, read, path), ...(read.ring !== undefined && { showRing: ringSwitch(read.ring === null ? { ring: null } : { ring: read.ring }, token.showRing) }) }
       // Nothing of its own: it follows its library token again, the ring switch older versions read included.
       : { look: undefined, showRing: undefined };
+    const changes = await stillRunning(running, placedLookWithVellum(app, token, asked));
     runHistoryTransaction(store, () => store.getState().updateTokens([{ id, changes }]));
   } catch (error) {
     await written.discard();

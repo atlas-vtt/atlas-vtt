@@ -4,7 +4,7 @@ import type { ViewAtlasState } from '../../storeFactory';
 import { levelObjects } from '../../levels/levelObjects';
 import { mapTokens } from '../../tokens/offMap';
 import type { TokenLook } from '../../tokenLooks/lookTypes';
-import { vellumWaits } from '../../tokenLooks/lookVellum';
+import { vellumOf, vellumWaits } from '../../tokenLooks/lookVellum';
 import { resolveShownLook } from '../../tokenLooks/resolveLook';
 import type { TokenUpdates } from '../../types/viewState';
 import type { TokenEntity } from '../../types';
@@ -74,4 +74,15 @@ export function changePlacedLooks(app: App, store: StoreApi<ViewAtlasState>, ids
     const now = mapTokens(levelObjects(store.getState()));
     store.getState().updateTokens(made.filter(({ id }) => now[id]));
   })(), 'Making vellum for placed tokens');
+}
+
+/**
+ * `changes` a plugin's call makes to a placed token (`tokens.setLook`), with the vellum it asks for made from the token's
+ * own art at once and stored, or, where none can be, the background it had.
+ */
+export async function placedLookWithVellum(app: App, token: TokenEntity, changes: TokenUpdates): Promise<TokenUpdates> {
+  const vellum = vellumOf(changes.look?.background);
+  if (vellum === null || !vellumWaits(changes.look?.background)) return changes;
+  const background = await liveVellum(app, placedVellumToken(app, token, changes), { vellum }, 'vault').catch(() => undefined);
+  return withBackground(token, changes, background);
 }
