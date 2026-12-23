@@ -297,7 +297,7 @@ export class BookShare {
     };
     if (scene === null) this.characters.release(inputs);
     else this.characters.update(scene, inputs, only);
-    this.characters.fromLibrary(only === undefined ? known : [...only].filter((player) => known.has(player)), inputs);
+    this.characters.fromLibrary(only === undefined ? known : [...only].filter((player) => known.has(player)), inputs, scene?.tokens);
   }
 
   /** A player chose the token they act with: their book follows it (`Characters.choose`), read at once while their writes are within their rate, else at the next poll. */

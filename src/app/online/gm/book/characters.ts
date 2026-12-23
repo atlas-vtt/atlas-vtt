@@ -70,7 +70,9 @@ export const characterKeyOf = (token: TokenEntity): string => token.assetId ?? `
  * theirs in the scene all the same. Such a token is read as the scene holds it, for its own player
  * alone; what others read of a character (`shownName`) is only what the frame showed them.
  * A character stays its player's for the table while the shared scene holds none of their tokens
- * (another scene, or none is shared), with the sheet it last had. It ends when the GM gives it to
+ * (another scene, or none is shared), with the look its token last had and its numbers as the GM's
+ * library has them by then (`fromLibrary`): a rest or an edit of the GM's reaches the sheet, scene or
+ * no scene. It ends when the GM gives it to
  * someone else or takes it back, whatever scene is shown (`release`), when the table no longer
  * knows the player, or when they play another character.
  * A book is open to one player at a time: a token of a library token someone else plays is passed
@@ -80,6 +82,8 @@ export class Characters {
   private readonly played = new Map<string, PlayedCharacter>();
   /** The name the players' frame last showed each character's token by, by the character's key. */
   private readonly shownAs = new Map<string, string>();
+  /** The resources each character's token last held in a shared scene, by the character's key. */
+  private readonly lastHeld = new Map<string, Readonly<Record<string, ResourceValue>>>();
   /** The token each player chose to play, by GM id, until they choose another. */
   private readonly chosen = new Map<string, string>();
 
@@ -145,17 +149,23 @@ export class Characters {
   }
 
   /**
-   * Gives each of `players` who plays nobody yet a character the campaign gave them, read from its
-   * library token, until a token of theirs is in a shared scene (`update`); one given so is read anew,
-   * and goes with the campaign's gift.
+   * Reads from the library who has no token in the shared scene (`tokens`; none without a scene). Each
+   * of `players` who plays nobody yet is given a character the campaign gave them, until a token of
+   * theirs is in a shared scene (`update`); one given so is read anew, and goes with the campaign's
+   * gift. A character read from a scene before keeps its token's look and takes the library's numbers.
    */
-  fromLibrary(players: Iterable<string>, inputs: Pick<CharacterInputs, 'sheet' | 'library'>): void {
+  fromLibrary(players: Iterable<string>, inputs: Pick<CharacterInputs, 'sheet' | 'library'>, tokens: BookScene['tokens'] = {}): void {
     for (const player of players) {
       const held = this.played.get(player);
-      if (held !== undefined && !held.tokenId.startsWith(LIBRARY_PREFIX)) continue;
+      if (held !== undefined && !held.tokenId.startsWith(LIBRARY_PREFIX)) {
+        if (tokens[held.tokenId] === undefined) this.played.set(player, this.withLibraryNumbers(held, inputs.library?.(player) ?? [], inputs));
+        continue;
+      }
       this.played.delete(player);
-      for (const { token, collection, definitions } of inputs.library?.(player) ?? []) {
-        const key = characterKeyOf(token);
+      for (const entry of inputs.library?.(player) ?? []) {
+        const { collection, definitions } = entry;
+        const key = characterKeyOf(entry.token);
+        const token = this.withLastHeld(key, entry);
         const statblockPath = token.kind === 'character' ? token.statblockPath ?? null : null;
         const sheet = this.playersOf(key).length > 0 ? null : inputs.sheet(tokenFace(token), token, statblockPath, definitions);
         if (sheet === null) continue;
@@ -166,6 +176,21 @@ export class Characters {
         break;
       }
     }
+  }
+
+  /** A character whose token no shared scene holds now, with its numbers as the library has them; as it was where the library has none of it. */
+  private withLibraryNumbers(held: PlayedCharacter, library: readonly LibraryCharacter[], inputs: Pick<CharacterInputs, 'sheet'>): PlayedCharacter {
+    const entry = library.find(({ token }) => characterKeyOf(token) === held.key);
+    if (entry === undefined) return held;
+    const token = this.withLastHeld(held.key, entry);
+    const sheet = inputs.sheet(tokenFace(token), token, held.statblockPath, entry.definitions);
+    return sheet === null ? held : { ...held, sheet: { ...held.sheet, resources: sheet.resources }, drawnWith: { definitions: entry.definitions, resources: token.resources } };
+  }
+
+  /** The library's token of a character; a number no campaign keeps is what its token last held in a shared scene, not where the statblock starts it. */
+  private withLastHeld(key: string, { token, starting }: LibraryCharacter): TokenEntity {
+    const last = Object.entries(this.lastHeld.get(key) ?? {}).filter(([resource]) => starting.has(resource) || token.resources?.[resource] === undefined);
+    return last.length === 0 ? token : { ...token, resources: { ...token.resources, ...Object.fromEntries(last) } };
   }
 
   /**
@@ -219,6 +244,7 @@ export class Characters {
         if (before !== undefined) holders.delete(before.key);
         holders.set(key, owner);
         if (seen !== undefined) this.shownAs.set(key, sheet.name);
+        this.lastHeld.set(key, token.resources ?? {});
         const drawnWith = { definitions: scene.resources, resources: token.resources };
         this.played.set(owner, {
           collection: scene.collection, key, imagePath, tokenId, placed: placedOf(token), sheet, shownName: this.shownAs.get(key) ?? null, statblockPath, drawnWith,

@@ -2,11 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NO_SCENE } from '../../../../src/app/online/protocol/index.ts';
 import { BOOK_POLL_MS, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
+import { setRestGate, type RestGate } from '../../../../src/app/online/gm/book/restGate.ts';
 import { setStatblockGate } from '../../../../src/app/online/gm/book/statblockGate.ts';
+import { CampaignPlay } from '../../../../src/app/campaigns/campaignPlay';
+import { PartySync } from '../../../../src/app/campaigns/partyValues/PartySync';
+import type { PartyValue } from '../../../../src/app/campaigns/partyValues/partyKeys';
 import { AssetService, type TokenAsset } from '../../../../src/app/services/AssetService';
 import type { StatblockTemplate } from '../../../../src/app/statblocks/model/templateTypes';
-import { workspace } from './fakeTable.ts';
-import { ANA, BEN, BRANNOCH, cave, MIRA_ART, openTable, type OpenTable } from './bookTableHarness.ts';
+import { app, present, workspace } from './fakeTable.ts';
+import { ANA, BEN, BRANNOCH, cave, MIRA, MIRA_ART, openTable, type OpenTable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 import { StatblockNotes, templateOf } from './statblockNotes.ts';
 
@@ -116,6 +120,77 @@ describe('a character no scene has shown', () => {
     table.ownership.give(['tok'], { tok: { assetId: 'lib-mira' } }, null);
     await advance(10);
     expect(lastSheet(BEN)).toBeNull();
+  });
+
+  describe('that a scene had shown', () => {
+    /** What the played campaign keeps of Mira. */
+    let kept: Map<string, PartyValue>;
+
+    beforeEach(() => {
+      kept = new Map();
+      PartySync.register(app, {
+        characterOf: ({ assetId }: { assetId?: string }) => (assetId === 'lib-mira' ? 'lib-mira' : null),
+        value: (_campaign: string, character: string, key: string) => (character === 'lib-mira' ? kept.get(key) : undefined),
+        destroy: () => undefined,
+      } as unknown as PartySync);
+      CampaignPlay.forApp(app).play('c1');
+      setRestGate({
+        offers: (_path, character) => (character === 'lib-mira' ? [{ id: 'long', name: 'Long rest', spends: [], choices: [] }] : null),
+        check: () => null,
+        take: () => {
+          kept.set('hp', { current: 12, max: 12 });
+          return Promise.resolve('done');
+        },
+        onRested: () => () => undefined,
+      } satisfies RestGate);
+    });
+
+    afterEach(() => {
+      PartySync.release(app);
+      setRestGate(null);
+      CampaignPlay.forApp(app).stop();
+    });
+
+    const hp = (): { current: number; max: number } | undefined => lastSheet(BEN)?.resources.find(({ key }) => key === 'hp');
+
+    it('takes a rest while none is shown, and is read from its token again once one is', async () => {
+      kept.set('hp', { current: 4, max: 12 });
+      await showNone();
+      expect(hp()).toMatchObject({ current: 4, max: 12 });
+      await table.online.table!.rests.party.start('Long rest', ['lib-mira']);
+      await advance(0);
+      expect(hp()).toMatchObject({ current: 12, max: 12 });
+      // A blow the GM deals in their own Atlas, no scene shown
+      kept.set('hp', { current: 5, max: 12 });
+      await advance(BOOK_POLL_MS);
+      expect(hp()).toMatchObject({ current: 5 });
+      const scene = cave({ mira: { assetId: 'lib-mira', statblockPath: PATH, resources: { hp: { current: 9, max: 12 } } } });
+      table.tab.store.set(scene);
+      workspace.leaves = [table.tab.leaf];
+      present(table.tab);
+      await advance(3_000);
+      expect(hp()).toMatchObject({ current: 9 });
+    });
+
+    it('does so too while the scene shown holds no token of it', async () => {
+      kept.set('hp', { current: 4, max: 12 });
+      table.tab.store.set(cave({ mira: { assetId: 'lib-mira', statblockPath: PATH } }));
+      await advance(BOOK_POLL_MS * 2);
+      const scene = cave();
+      const { [MIRA]: _gone, ...tokens } = scene.objects.tokens;
+      table.tab.store.set({ ...scene, objects: { ...scene.objects, tokens } });
+      await advance(BOOK_POLL_MS * 2);
+      await table.online.table!.rests.party.start('Long rest', ['lib-mira']);
+      await advance(0);
+      expect(hp()).toMatchObject({ current: 12, max: 12 });
+    });
+
+    it('keeps the numbers its token held where the campaign keeps none, not those its statblock starts with', async () => {
+      await showNone();
+      expect(hp()).toMatchObject({ current: 4, max: 12 });
+      await advance(BOOK_POLL_MS * 3);
+      expect(hp()).toMatchObject({ current: 4, max: 12 });
+    });
   });
 
   it('rolls at once where the scene goes: the dice are told with it', async () => {
