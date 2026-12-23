@@ -4,7 +4,7 @@ import { runHistoryTransaction } from '../stores/history';
 import { isStringArray } from '../utils/guards';
 import { isHexColor } from '../utils/hexColor';
 import { apiError } from './apiError';
-import { lookWithInput, readLookInput, storedPictures } from './apiLooks';
+import { checkLookRing, lookWithInput, readLookInput, storedPictures } from './apiLooks';
 import { WrittenPictures } from './apiPictures';
 import { stillRunning, type Running } from './apiRunning';
 import { shownTokens, storeOf } from './tokenAccess';
@@ -29,6 +29,7 @@ export function setTokenColour(app: App, ids: unknown, colour: unknown): void {
 export async function setTokenLook(app: App, running: Running, id: unknown, value: unknown): Promise<void> {
   if (typeof id !== 'string') throw apiError('tokens.setLook', 'id is no token id.');
   const read = value === null ? null : readLookInput(app, 'tokens.setLook', value);
+  await stillRunning(running, checkLookRing(app, 'tokens.setLook', read));
   const store = storeOf(app);
   const before = store && Object.hasOwn(shownTokens(store), id) ? shownTokens(store)[id] : undefined;
   if (!store || !before) return;

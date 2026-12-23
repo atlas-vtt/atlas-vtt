@@ -8,12 +8,13 @@ import { stillRunning, type Running } from './apiRunning';
 import type { CreatedToken, LibraryTokenSummary } from './apiTypes';
 import { apiError } from './apiError';
 import { assetsChanged, NO_COLLECTION, nonEmpty, readArt, readTags, registeredTags, requireCollection } from './apiLibraryShared';
-import { lookSummary, lookWithInput, readLookInput, storedPictures, type ReadLook } from './apiLooks';
+import { checkLookRing, lookSummary, lookWithInput, readLookInput, storedPictures, type ReadLook } from './apiLooks';
 import { WrittenPictures } from './apiPictures';
 import { TOKEN_SIZES } from './apiLibraryTypes';
 import { ringSwitch } from '../ringPanel/ringPanelModel';
 import { setLibraryTokenLook } from '../services/tokenRingSync';
 import type { TokenLook } from '../tokenLooks/lookTypes';
+import { trashReplacedLookPictures } from '../services/tokenLooks/replacedLookPictures';
 
 const CREATE = 'libraryTokens.create';
 const UPDATE = 'libraryTokens.update';
@@ -107,6 +108,7 @@ export async function listTokens(app: App, running: Running, collectionId: unkno
  */
 export async function createToken(app: App, running: Running, value: unknown): Promise<CreatedToken> {
   const token = readTokenInput(app, value);
+  await stillRunning(running, checkLookRing(app, CREATE, token.look));
   const assets = AssetService.getInstance(app);
   await stillRunning(running, requireCollection('libraryTokens.create', assets, token.collectionId));
   const converted = await stillRunning(running, convertTokenArt(token.art, true));
@@ -153,6 +155,7 @@ export async function removeTokens(app: App, running: Running, ids: unknown): Pr
 export async function updateToken(app: App, running: Running, id: unknown, value: unknown): Promise<CreatedToken | null> {
   if (typeof id !== 'string') throw apiError(UPDATE, 'id is no token id.');
   const change = readTokenChange(app, value);
+  await stillRunning(running, checkLookRing(app, UPDATE, change.look));
   const assets = AssetService.getInstance(app);
   const before = await stillRunning(running, assets.getAssetById(id));
   if (before?.type !== 'token') return null;
@@ -166,18 +169,20 @@ export async function updateToken(app: App, running: Running, id: unknown, value
       if (token?.type !== 'token') return null;
       const tags = change.tags && await stillRunning(running, registeredTags(assets, token.collection, 'tokens', change.tags));
       const changed = await updateConvertedToken(app, assets, token, { ...change.record, ...(tags && { tags }) }, converted);
-      if (change.look === undefined) return changed;
+      if (change.look === undefined) return { changed, look: changed.look };
       const look: TokenLook | undefined = change.look && path ? lookWithInput(changed.look, change.look, path) : undefined;
       // Through the ring sync, which keeps the switch older versions read true on the token and its placed copies.
       await setLibraryTokenLook(app, changed, look, ringSwitch(look, change.look === null ? true : changed.showRing));
-      return changed;
+      return { changed, look };
     }));
     if (!updated) {
       await pictures.discard();
       return null;
     }
+    // Read against the library as the change left it, once the lock is let go.
+    await trashReplacedLookPictures(app, assets, updated.changed, updated.look);
     assetsChanged(app);
-    return Object.freeze({ id: updated.id, imagePath: updated.imagePath });
+    return Object.freeze({ id: updated.changed.id, imagePath: updated.changed.imagePath });
   } catch (error) {
     await pictures.discard();
     throw error;

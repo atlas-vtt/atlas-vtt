@@ -5,12 +5,12 @@ import type { PreviewImage } from '../packages/components/asset-manager/token-cr
 import { ringSwitch } from '../ringPanel/ringPanelModel';
 import { dropHeld } from '../ringPanel/heldPictures';
 import { AssetService } from '../services/AssetService';
-import { lookPictures } from '../tokenLooks/lookPictures';
 import { isRecord } from '../utils/guards';
 import { readCardArt, holdPluginPicture } from './apiCardEdits';
+import type { PictureSource } from './apiPictures';
 import { apiError } from './apiError';
 import { NO_COLLECTION, nonEmpty, readTags, registeredTags, requireCollection } from './apiLibraryShared';
-import { lookWithInput, readLookInput, storedPictures, type ReadLook } from './apiLooks';
+import { checkLookRing, lookWithInput, readLookInput, storedPictures, type ReadLook } from './apiLooks';
 import { AtlasUnloaded, stillRunning, type Running } from './apiRunning';
 import { CARD_LIMITS, type TokenEditorEntry } from './apiTokenEditorTypes';
 import type { OpenAssetManager } from './apiAssetManager';
@@ -72,17 +72,28 @@ export async function createCards(app: App, running: Running, open: OpenAssetMan
   if (!Array.isArray(cards) || cards.length === 0 || cards.length > CARD_LIMITS.cards) throw apiError(CREATE, `cards is no list of 1 to ${CARD_LIMITS.cards} cards.`);
   if (collectionId !== undefined && !nonEmpty(collectionId)) throw apiError(CREATE, NO_COLLECTION);
   const read = cards.map((card, index) => readCard(app, card, index));
+  for (const card of read) await stillRunning(running, checkLookRing(app, CREATE, card.look));
   const assets = AssetService.getInstance(app);
   const collection = nonEmpty(collectionId) ?? rememberedCollection('token', AssetService.defaultCollectionId());
   await stillRunning(running, requireCollection(CREATE, assets, collection));
   const staged: string[] = [];
+  const hold = (source: Extract<PictureSource, { data: ArrayBuffer }>): string => {
+    const address = holdPluginPicture(source);
+    staged.push(address);
+    return address;
+  };
   const images: PreviewImage[] = [];
-  for (const card of read) {
-    const tags = card.tags && await stillRunning(running, registeredTags(assets, collection, 'tokens', card.tags));
-    const path = card.look && await storedPictures(card.look, async (source) => (source.kind === 'path' ? source.path : holdPluginPicture(source)));
-    const look = card.look && path ? lookWithInput(undefined, card.look, path) : undefined;
-    staged.push(...lookPictures(look));
-    images.push({ file: card.file, name: card.name, ...(tags && { tags }), ...(look && { look, showRing: ringSwitch(look, true) }) });
+  try {
+    for (const card of read) {
+      const tags = card.tags && await stillRunning(running, registeredTags(assets, collection, 'tokens', card.tags));
+      const path = card.look && await storedPictures(card.look, async (source) => (source.kind === 'path' ? source.path : hold(source)));
+      const look = card.look && path ? lookWithInput(undefined, card.look, path) : undefined;
+      images.push({ file: card.file, name: card.name, ...(tags && { tags }), ...(look && { look, showRing: ringSwitch(look, true) }) });
+    }
+  } catch (error) {
+    // No creator has the cards: nothing holds what was held for them.
+    dropHeld(staged);
+    throw error;
   }
   await new Promise<void>((resolve, reject) => {
     const entry = {

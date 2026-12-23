@@ -100,9 +100,14 @@ export class RingLibrary {
     );
   }
 
-  /** Reads the rings folder once. */
+  /** Reads the rings folder once: every call after the first answers when that read is done. Until then `list` holds the built-in rings and those added since, and `onChange` tells when the rest are there. */
   load(): Promise<void> {
     return this.files.load();
+  }
+
+  /** Whether the rings folder was read (`load`), so `list` holds every ring the vault has. */
+  isLoaded(): boolean {
+    return this.files.isLoaded();
   }
 
   /** Every ring a token can wear now; the same array while nothing changed. */

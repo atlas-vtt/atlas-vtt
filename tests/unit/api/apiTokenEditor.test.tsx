@@ -177,4 +177,24 @@ describe('tokenEditor.create', () => {
     expect(creatorRequests.list()).toEqual([]);
     expect(isHeld(mask.mask)).toBe(false);
   });
+  it('lets go of what it held for the cards before one failed, which no creator then takes', async () => {
+    const { api, assets, collection } = await atlas();
+    const held: string[] = [];
+    const createObjectURL = URL.createObjectURL;
+    URL.createObjectURL = vi.fn((blob: Blob) => {
+      const url = createObjectURL(blob);
+      held.push(url);
+      return url;
+    });
+    vi.spyOn(assets, 'createTag').mockRejectedValueOnce(new Error('The tags could not be written'));
+
+    await expect(api.tokenEditor.create([
+      { art: png(1), name: 'One', look: { background: { picture: png(9) } } },
+      { art: png(2), name: 'Two', tags: ['goblin'] },
+    ], collection)).rejects.toThrow('could not be written');
+
+    expect(held).toHaveLength(1);
+    expect(isHeld(held[0]!)).toBe(false);
+    expect(creatorRequests.list()).toEqual([]);
+  });
 });

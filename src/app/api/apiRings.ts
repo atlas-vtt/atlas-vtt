@@ -163,6 +163,8 @@ export function addRing(app: App, running: Running, measure: Measure, value: unk
   const read = readRingInput(app, ADD, value, false);
   return bySource(read.source, async () => {
     const library = RingLibrary.forApp(app);
+    // At Atlas's start the vault's rings may not be read yet: a ring of this source among them is changed, not added again.
+    await stillRunning(running, library.load());
     const same = read.source === undefined ? undefined : library.list().find((entry) => !entry.builtIn && !entry.readOnly && entry.ring.source === read.source);
     if (same) return (await changeRing(app, running, measure, same.ring.id, read, ADD))!;
     const files = await stillRunning(running, pictureFiles(app, read));
@@ -180,6 +182,7 @@ export function addRing(app: App, running: Running, measure: Measure, value: unk
 
 async function changeRing(app: App, running: Running, measure: Measure, id: string, read: ReadRing, call: string): Promise<RingSummary | null> {
   const library = RingLibrary.forApp(app);
+  await stillRunning(running, library.load());
   const entry = library.get(id);
   if (!entry) return null;
   if (entry.readOnly) throw apiError(call, `the ring ${id} is ${entry.builtIn ? 'built in' : 'written by a newer Atlas'} and cannot be changed.`);
@@ -202,5 +205,7 @@ export function updateRing(app: App, running: Running, measure: Measure, id: unk
 /** `rings.remove`: an id of no own ring does nothing. */
 export async function removeRing(app: App, running: Running, id: unknown): Promise<void> {
   if (typeof id !== 'string') throw apiError('rings.remove', 'id is no ring id.');
-  await stillRunning(running, RingLibrary.forApp(app).remove(id));
+  const library = RingLibrary.forApp(app);
+  await stillRunning(running, library.load());
+  await stillRunning(running, library.remove(id));
 }

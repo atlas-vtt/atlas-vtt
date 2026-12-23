@@ -67,7 +67,7 @@ describe('the look of a library token', () => {
 
     await api.libraryTokens.update(made.id, { look: { colour: null, background: { gradient: ['#112233', '#445566'] }, effects: [] } });
     const [changed] = await api.libraryTokens.list(collection);
-    expect(changed!.look).toEqual({ ring: 'atlas:oak', over: { mask: maskPath }, background: { gradient: ['#112233', '#445566'] } });
+    expect(changed!.look).toEqual({ ring: 'atlas:oak', over: { mask: maskPath }, background: { gradient: ['#112233', '#445566'] }, effects: [] });
 
     await api.libraryTokens.update(made.id, { look: null });
     expect((await api.libraryTokens.list(collection))[0]!.look).toBeUndefined();
@@ -145,5 +145,67 @@ describe('the look of a placed token', () => {
     viewed.store = null;
     await call;
     expect(lookFiles(files)).toEqual([]);
+  });
+});
+
+describe('a look field handed in as undefined', () => {
+  it('is left out, as every other call of the API takes it, on a library token and a placed one', async () => {
+    const { api, collection } = await atlas();
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Orc', image: png(), look: { ring: 'atlas:oak', colour: undefined, background: undefined, art: undefined, over: undefined, effects: undefined } });
+    await api.libraryTokens.update(made.id, { look: { ring: undefined, colour: '#ff0000' } });
+    expect((await api.libraryTokens.list(collection))[0]!.look).toEqual({ ring: 'atlas:oak', colour: '#ff0000' });
+
+    const { store } = openStore();
+    viewed.store = store;
+    const [id] = store.getState().addTokens([{ x: 0, y: 0, imagePath: 'art/a.png' }]);
+    await api.tokens.setLook(id!, { ring: undefined, colour: '#00ff00', background: { picture: undefined, colour: '#000000' } as never });
+    expect(store.getState().objects.tokens[id!]!.look).toEqual({ colour: '#00ff00', background: { colour: '#000000' } });
+  });
+});
+
+describe('an empty list of effects and null', () => {
+  it('differ on a placed token: the empty list hides its library token\'s effects, null goes back to them', async () => {
+    const { api, app, collection } = await atlas();
+    const { resolveShownLook } = await import('../../../src/app/tokenLooks/resolveLook');
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), look: { effects: [{ picture: png(6), span: 1.5, at: 'behind' }] } });
+    const library = (await AssetService.getInstance(app).getAssetById(made.id)) as { look?: never };
+    const { store } = openStore();
+    viewed.store = store;
+    const [id] = store.getState().addTokens([{ x: 0, y: 0, imagePath: made.imagePath, assetId: made.id }]);
+    const shown = (): unknown[] => resolveShownLook(store.getState().objects.tokens[id!]!, library, 'atlas:iron', () => null).effects;
+    expect(shown()).toHaveLength(1);
+
+    await api.tokens.setLook(id!, { effects: [] });
+    expect(shown()).toEqual([]);
+
+    await api.tokens.setLook(id!, { effects: null });
+    expect(shown()).toHaveLength(1);
+  });
+
+  it('differ on a library token too: the empty list is stored, null takes its own away', async () => {
+    const { api, collection } = await atlas();
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), look: { ring: 'atlas:oak', effects: [{ picture: png(6), span: 1.5, at: 'behind' }] } });
+    await api.libraryTokens.update(made.id, { look: { effects: [] } });
+    expect((await api.libraryTokens.list(collection))[0]!.look).toEqual({ ring: 'atlas:oak', effects: [] });
+    await api.libraryTokens.update(made.id, { look: { effects: null } });
+    expect((await api.libraryTokens.list(collection))[0]!.look).toEqual({ ring: 'atlas:oak' });
+  });
+});
+
+describe('the pictures a look of a library token lets go', () => {
+  it('go to the trash where Atlas wrote them for it and nothing else shows them; one picked from the vault stays', async () => {
+    const { api, app, files, collection } = await atlas();
+    await app.vault.createBinary('Art/mask.png', png(8));
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Hag', image: png(), look: { over: { mask: png(3) }, background: { picture: { path: 'Art/mask.png' } } } });
+    const [before] = await api.libraryTokens.list(collection);
+    const written = (before!.look!.over as { mask: string }).mask;
+    expect(files.has(written)).toBe(true);
+
+    await api.libraryTokens.update(made.id, { look: { over: { mask: png(4) }, background: null } });
+
+    const [after] = await api.libraryTokens.list(collection);
+    expect(files.has((after!.look!.over as { mask: string }).mask)).toBe(true);
+    expect(files.has(written)).toBe(false);
+    expect(files.has('Art/mask.png')).toBe(true);
   });
 });

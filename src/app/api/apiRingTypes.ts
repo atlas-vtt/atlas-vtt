@@ -81,7 +81,11 @@ export type RingChange = {
 
 /** The rings a token can wear, and the vault's own that plugins add. */
 export interface RingsApi {
-  /** Built-in rings first, then the vault's own by name; an own ring is listed once its file and its picture are both in the vault. */
+  /**
+   * Built-in rings first, then the vault's own by name; an own ring is listed once its file and its picture are both in the
+   * vault. Right after Atlas starts, the vault's own may not be read yet: `list` answers with the rings known then, and
+   * `onChange` tells when the rest are there. `add`, `update`, `remove` and a look that names a ring wait for them.
+   */
   readonly list: () => readonly RingSummary[];
   /** The ring a token without a choice wears; null where the GM chose none. */
   readonly defaultId: () => string | null;
@@ -94,6 +98,6 @@ export interface RingsApi {
   readonly update: (id: string, change: RingChange) => Promise<RingSummary | null>;
   /** Puts an own ring and its pictures in the vault's trash. Tokens that wore it show the default ring. An id of no own ring does nothing. */
   readonly remove: (id: string) => Promise<void>;
-  /** Calls `listener` whenever a ring came, changed or went, also through sync from another device. */
+  /** Calls `listener` whenever a ring came, changed or went: also when Atlas has read the vault's own after its start, and through sync from another device. */
   readonly onChange: (listener: () => void) => Remove;
 }
