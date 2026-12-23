@@ -26,7 +26,7 @@ beforeEach(() => {
 
 async function setup(stored: string, showRing: boolean, thumbnailPath?: string, optimized?: ProcessedImage) {
   const { app, files } = createInMemoryApp({ files: { [stored]: 'original art' } });
-  app.workspace = { trigger: vi.fn() };
+  app.workspace.trigger = vi.fn();
   const assetService = AssetService.getInstance(app);
   const token = await assetService.addTokenAsset({ name: 'Acolyte', imagePath: stored, tags: [], collection: 'Default', showRing, ...(thumbnailPath && { thumbnailPath }) });
   const editToken: EditTokenInput = { id: token.id, name: 'Acolyte', imageUrl: `app://vault/${stored}`, imagePath: stored, tags: [], showRing };

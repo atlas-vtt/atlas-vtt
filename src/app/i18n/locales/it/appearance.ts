@@ -18,7 +18,6 @@ export const appearance = {
   "appearance.ivyHint": "Foglie e rampicanti dei pannelli Medievale, con le loro ombreggiature.",
   "appearance.ivyMediaevalOnly": "L’edera cresce solo nello stile Medievale.",
   "appearance.ivyNatural": "Naturale",
-  "appearance.tokenRing": "Anello del token",
   "appearance.tokenRingIron": "Ferro",
   "appearance.tokenRingIronSlim": "Ferro sottile",
   "appearance.tokenRingWalnut": "Noce",

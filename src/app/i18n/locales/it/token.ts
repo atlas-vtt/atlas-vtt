@@ -20,6 +20,7 @@ export const token = {
   "token.playerCharacterFailed": "Impossibile modificare lo stato di personaggio giocante di questo token.",
   "token.linkFailed": "Impossibile collegare lo statblock",
   "token.ringColor": "Colore del bordo",
+  "token.customColour": "Personalizzato…",
   "token.reset": "Ripristina",
   "token.height": "Altezza",
   "token.onTheFloor": "A terra",

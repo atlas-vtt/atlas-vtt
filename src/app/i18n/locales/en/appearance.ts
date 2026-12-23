@@ -19,7 +19,6 @@ export const appearance = {
   'appearance.ivyHint': 'The leaves and vines on Medieval panels, shading kept.',
   'appearance.ivyMediaevalOnly': 'Only the Medieval look grows ivy.',
   'appearance.ivyNatural': 'Natural',
-  'appearance.tokenRing': 'Token ring',
   'appearance.tokenRingIron': 'Iron',
   'appearance.tokenRingIronSlim': 'Slim iron',
   'appearance.tokenRingWalnut': 'Walnut',

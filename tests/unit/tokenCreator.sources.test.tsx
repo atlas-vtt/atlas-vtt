@@ -43,21 +43,26 @@ it('stages statblocks beside uploads and applies ring and tag edits to the same 
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   expect(container.querySelectorAll('.atlas-token-card')).toHaveLength(2);
   await waitFor(() => expect(container.querySelectorAll('.atlas-token-card__busy')).toHaveLength(0));
-  fireEvent.click(screen.getByRole('switch', { name: 'Token ring for all' }));
-  expect(container.querySelectorAll('.atlas-token-card__ring')).toHaveLength(0);
-  expect(container.querySelectorAll('.atlas-token-card__mask')).toHaveLength(0);
-  fireEvent.click(screen.getByRole('switch', { name: 'Token ring for Goblin' }));
-  expect(container.querySelectorAll('.atlas-token-card__ring')).toHaveLength(1);
-  const ringForAll = screen.getByRole('switch', { name: 'Token ring for all' });
-  expect(document.getElementById(ringForAll.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Mixed token ring settings');
+  // The selection's ring (both cards are selected), then Goblin's own: one panel at a time, Escape closes it.
+  const choose = (button: string, ring: string): void => {
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    fireEvent.click(screen.getByRole('radio', { name: ring }));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('radiogroup', { name: 'Rings' })).toBeNull();
+  };
+  choose('Ring: Iron', 'No ring');
+  expect(screen.getByRole('button', { name: 'Ring of Goblin: No ring' })).toBeTruthy();
+  choose('Ring of Goblin: No ring', 'Iron');
+  expect(screen.getByRole('button', { name: 'Ring: Mixed' })).toBeTruthy();
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
   fireEvent.click(screen.getByRole('checkbox', { name: 'Select Wolf' }));
   fireEvent.click(screen.getByRole('button', { name: 'Enemy' }));
   fireEvent.click(screen.getByRole('button', { name: /Create.*↵/ }));
   await waitFor(() => expect(fake.save).toHaveBeenCalled());
   const queued = fake.save.mock.lastCall![0].previews;
-  expect(queued.map((p: { name: string; showRing: boolean; tags: string[]; statblockPath?: string }) => ({ name: p.name, showRing: p.showRing, tags: p.tags, statblockPath: p.statblockPath }))).toEqual([
-    { name: 'Wolf', showRing: false, tags: [], statblockPath: undefined },
-    { name: 'Goblin', showRing: true, tags: ['Enemy'], statblockPath: 'Bestiary/Goblin.md' },
+  expect(queued.map((p: { name: string; showRing: boolean; look?: object; tags: string[]; statblockPath?: string }) => ({ name: p.name, showRing: p.showRing, look: p.look, tags: p.tags, statblockPath: p.statblockPath }))).toEqual([
+    { name: 'Wolf', showRing: false, look: { ring: null }, tags: [], statblockPath: undefined },
+    { name: 'Goblin', showRing: true, look: { ring: 'atlas:iron' }, tags: ['Enemy'], statblockPath: 'Bestiary/Goblin.md' },
   ]);
 });
 
@@ -66,8 +71,8 @@ it('preserves edited tags and ring choice when replacing a token image', async (
   app.workspace = { trigger: vi.fn() };
   const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} editToken={{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: ['Enemy'], showRing: false }} /></AtlasUIContext.Provider>);
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['art'], 'Replacement.png', { type: 'image/png' })] } });
-  await waitFor(() => expect(container.querySelector('[style*="blob:preview"]')).not.toBeNull());
-  expect(container.querySelector('.atlas-token-card__ring')).toBeNull();
+  await waitFor(() => expect(container.querySelector('.atlas-token-card__pending')).toBeNull());
+  expect(screen.getByRole('button', { name: 'Ring of Goblin: No ring' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Enemy' }).getAttribute('aria-pressed')).toBe('true');
 });
 

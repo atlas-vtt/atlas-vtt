@@ -33,6 +33,9 @@ const app = {
     createFolder: vi.fn().mockResolvedValue(undefined),
     createBinary: vi.fn().mockResolvedValue({}),
     create: vi.fn(async (_path: string, _content: string) => ({})),
+    // The ring library the cards' ring buttons read follows the vault's events.
+    on: vi.fn(() => ({})),
+    offref: vi.fn(),
   },
   // The creator's Statblocks row lists the vault's templates, read once the layout is ready.
   workspace: { trigger: vi.fn(), onLayoutReady: vi.fn(), getLeaf: () => ({ openFile: vi.fn().mockResolvedValue(undefined) }) },

@@ -98,6 +98,7 @@ import { tabs } from './tabs';
 import { templateEditor } from './templateEditor';
 import { timer } from './timer';
 import { token } from './token';
+import { ringPanel } from './ringPanel';
 import { tokens } from './tokens';
 import { toolbar } from './toolbar';
 import { toolbarEdit } from './toolbarEdit';
@@ -239,6 +240,7 @@ export const it: Translation = mergeTranslations(
   templateEditor,
   timer,
   token,
+  ringPanel,
   tokens,
   toolbar,
   toolbarEdit,

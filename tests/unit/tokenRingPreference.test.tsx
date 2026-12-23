@@ -96,9 +96,9 @@ it('starts at whole-image fit when turning the ring off and keeps later zoom edi
   act(() => result.current.update('existing', { showRing: false }));
   expect(result.current.previews[0]).toMatchObject({ showRing: false, imageScale: 1, imagePosition: { x: 0, y: 0 } });
   act(() => result.current.updateSelected({ imageScale: 1.8 }));
-  act(() => result.current.setAllRings(false));
+  act(() => result.current.changeSelectedLooks({ ring: null }));
   expect(result.current.previews[0]?.imageScale).toBe(1.8);
-  act(() => result.current.setAllRings(true));
+  act(() => result.current.changeSelectedLooks({ ring: 'atlas:iron' }));
   expect(result.current.previews[0]).toMatchObject({ showRing: true, imageScale: 0.8, imagePosition: { x: 0, y: 0 } });
   act(() => result.current.update('existing', { showRing: false }));
   expect(result.current.previews[0]).toMatchObject({ showRing: false, imageScale: 1, imagePosition: { x: 0, y: 0 } });

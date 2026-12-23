@@ -84,7 +84,7 @@ describe('what can be done with a token', () => {
     const actions = ofToken('goblin');
     expect(ids(actions)).toEqual([
       'size', 'height', 'aura', 'follow', 'visibility', 'vision', 'carry-light', 'duplicate', 'copy', 'save-encounter', 'edit', 'initiative',
-      'link-statblock', 'create-statblock', 'ring', 'reset', 'kill', 'delete',
+      'link-statblock', 'create-statblock', 'ring-panel', 'ring', 'reset', 'kill', 'delete',
     ]);
     expect(bar(actions)).toEqual(['edit:Edit', 'duplicate:Duplicate', 'delete:Delete']);
     expect(actions.every((action) => action.kind === 'row' || action.enabled)).toBe(true);

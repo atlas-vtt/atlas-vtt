@@ -42,7 +42,7 @@ const imported = (name: string): UvttImported => ({
 
 const openFile = vi.fn(async (_file: TFile): Promise<void> => {});
 const app = {
-  vault: { getFileByPath: vi.fn((path: string): TFile | null => Object.assign(new TFile(), { path })), getAbstractFileByPath: vi.fn(() => null) },
+  vault: { getFileByPath: vi.fn((path: string): TFile | null => Object.assign(new TFile(), { path })), getAbstractFileByPath: vi.fn(() => null), on: vi.fn(() => ({})), offref: vi.fn() },
   // The token creator's Statblocks row lists the vault's templates, read once the layout is ready.
   workspace: { getLeaf: () => ({ openFile }), trigger: vi.fn(), onLayoutReady: vi.fn() },
 } as unknown as App;

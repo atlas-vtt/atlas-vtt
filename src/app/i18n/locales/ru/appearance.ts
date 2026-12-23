@@ -18,7 +18,6 @@ export const appearance: Translation = {
   'appearance.ivyHint': 'Листья и лозы на панелях стиля «Средневековье», тени сохраняются.',
   'appearance.ivyMediaevalOnly': 'Плющ растёт только в стиле «Средневековье».',
   'appearance.ivyNatural': 'Природный',
-  'appearance.tokenRing': 'Кольцо токена',
   'appearance.tokenRingIron': 'Железо',
   'appearance.tokenRingIronSlim': 'Тонкое железо',
   'appearance.tokenRingWalnut': 'Орех',
