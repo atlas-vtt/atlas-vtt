@@ -2,7 +2,7 @@ import type { App } from 'obsidian';
 import type { ContextMenuEntry } from '../react/components/context-menu/AtlasContextMenu';
 import { IMAGE_PRESETS, optimizeImage } from '../imageProcessing/imageProcessing';
 import { storedArtExtension } from '../services/assetImageFiles';
-import { writeAssetFile } from '../services/storedArt';
+import { writeLookPicture } from '../services/storedArt';
 import { t } from '../i18n';
 import { showNotice } from '../ui/notice';
 import { pickVaultPicture } from '../ui/vaultPicturePicker';
@@ -23,12 +23,12 @@ export async function backgroundPicture(file: File): Promise<{ name: string; byt
 /** Stores a picture from the computer as a background in Atlas's assets folder, converted like token art; returns its path. */
 export async function storeBackgroundPicture(app: App, file: File): Promise<string> {
   const { name, bytes } = await backgroundPicture(file);
-  return writeAssetFile(app, name, bytes, storedArtExtension(bytes));
+  return writeLookPicture(app, name, bytes, storedArtExtension(bytes));
 }
 
 /** Stores a picture a plugin made for the token `name` in Atlas's assets folder, as it is; returns its path. */
 export async function storePluginPicture(app: App, file: File, name: string): Promise<string> {
-  return writeAssetFile(app, name, await file.arrayBuffer(), file.name.slice(file.name.lastIndexOf('.') + 1));
+  return writeLookPicture(app, name, await file.arrayBuffer(), file.name.slice(file.name.lastIndexOf('.') + 1));
 }
 
 /** `look` with the pictures the panel held stored as backgrounds are, as a dialog saves a placed token. */

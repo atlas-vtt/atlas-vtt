@@ -73,7 +73,7 @@ describe('a background picture chosen from the computer in the creator', () => {
 
     const { Goblin, Kobold } = await create(b, cards);
 
-    expect(background(Goblin!)).toMatch(/^atlas-vtt\/assets\/swamp/);
+    expect(background(Goblin!)).toMatch(/^atlas-vtt\/assets\/look-swamp/);
     expect(background(Kobold!)).toBe(background(Goblin!));
     expect(b.vault.files.has(background(Goblin!))).toBe(true);
     // Each token's art and whole art, and the one background
@@ -89,7 +89,7 @@ describe('an edit of a library token', () => {
     const old = background(Goblin!);
 
     const edited = await edit(b, Goblin!, { look: { ...Goblin!.look, background: { picture: held('cave') } } });
-    expect(background(edited)).toMatch(/^atlas-vtt\/assets\/cave/);
+    expect(background(edited)).toMatch(/^atlas-vtt\/assets\/look-cave/);
     expect(b.vault.files.has(background(edited))).toBe(true);
     // The kobold still shows it
     expect(b.vault.files.has(old)).toBe(true);

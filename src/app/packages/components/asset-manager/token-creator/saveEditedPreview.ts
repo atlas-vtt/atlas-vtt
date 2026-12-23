@@ -15,7 +15,7 @@ import { setLibraryTokenLook } from '../../../../services/tokenRingSync';
 import { ringSwitch } from '../../../../ringPanel/ringPanelModel';
 import { convertWholeArt } from '../../../../ringPanel/wholeArt';
 import { cardArt } from '../../../../ringPanel/cardArt';
-import { writeAssetFile } from '../../../../services/storedArt';
+import { writeLookPicture } from '../../../../services/storedArt';
 import { storedArtExtension } from '../../../../services/assetImageFiles';
 import type { LookArt, TokenLook } from '../../../../tokenLooks/lookTypes';
 import { showNotice } from '../../../../ui/notice';
@@ -59,7 +59,7 @@ async function editedLook(save: EditedPreviewSave, cropped: boolean, written: st
   if (preview.file && !await keptArtOf('token', preview.file)) {
     try {
       const whole = await convertWholeArt(preview.file);
-      const path = await writeAssetFile(app, preview.name, whole.bytes, storedArtExtension(whole.bytes));
+      const path = await writeLookPicture(app, preview.name, whole.bytes, storedArtExtension(whole.bytes));
       written.push(path);
       art = cardArt(path, preview.imageScale, preview.imagePosition, whole, preview.showRing !== false);
     } catch (error) {

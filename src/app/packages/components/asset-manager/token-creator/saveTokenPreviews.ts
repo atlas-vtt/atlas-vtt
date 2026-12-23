@@ -120,7 +120,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const batch = new ArtBatch<WrittenPreview>(app, thumbnails);
   // Pictures the ring panel or a plugin held are stored once, in the batch of the first token that names them.
   const heldPictures = (): HeldPictureStore => new HeldPictureStore({
-    background: async (file) => (await batch.write(await backgroundPicture(file))).imagePath,
+    background: async (file) => (await batch.write({ ...await backgroundPicture(file), forLook: true })).imagePath,
     asItIs: async (file, name) => {
       const path = await storePluginPicture(app, file, name);
       batch.hold(path);
@@ -170,7 +170,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
         ...((thumbnail || !video) && { thumbnail }),
       });
       const whole = await wholeArts.get(preview.id);
-      const wholePath = whole && !options.signal?.aborted ? (await batch.write({ name: preview.name, bytes: whole.bytes })).imagePath : null;
+      const wholePath = whole && !options.signal?.aborted ? (await batch.write({ name: preview.name, bytes: whole.bytes, forLook: true })).imagePath : null;
       const look = mode === 'token' ? await held.look(newTokenLook(preview, whole && wholePath ? cardArt(wholePath, preview.imageScale, preview.imagePosition, whole, preview.showRing !== false) : null), preview.name) : undefined;
       const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };
       const asset: NewAsset = mode === 'map'
