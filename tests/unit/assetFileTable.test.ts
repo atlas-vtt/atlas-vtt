@@ -781,6 +781,91 @@ const ROWS: Row[] = [
       'background Art/my-map.png',
     ],
   },
+  // A look's pictures go with their token; the user's own picture outside Atlas's folder is never trashed.
+  {
+    name: 'a token whose look names pictures', subject: 'Hag',
+    build: async (b) => {
+      await put(b, { [`${A}/hag.webp`]: 'HAG', [`${A}/hag-whole.webp`]: 'WHOLE', [`${A}/swamp.webp`]: 'SWAMP', [`${S}/files/smoke.webp`]: 'SMOKE', 'Art/hag-mask.png': 'MASK' });
+      return b.assets.addTokenAsset({
+        name: 'Hag', imagePath: `${A}/hag.webp`, collection: 'source', tags: [],
+        look: { art: { picture: `${A}/hag-whole.webp`, scale: 1, x: 0, y: 0 }, over: { mask: 'Art/hag-mask.png' }, background: { picture: `${A}/swamp.webp` }, effects: [{ picture: `${S}/files/smoke.webp`, span: 2, at: 'behind' }] },
+      });
+    },
+    delete: {
+      gone: [`${A}/hag-whole.webp`, `${A}/hag.webp`, `${A}/swamp.webp`, `${S}/files/smoke.webp`, `${S}/tokens/{Hag}.json`],
+      arrived: [],
+    },
+    move: {
+      gone: [`${S}/files/smoke.webp`, `${S}/tokens/{Hag}.json`],
+      arrived: [`${T}/files/smoke.webp`, `${T}/tokens/{Hag}.json`],
+    },
+    copy: {
+      gone: [],
+      arrived: ['Art/hag-mask-2.png', `${A}/hag-2.webp`, `${A}/hag-whole-2.webp`, `${A}/swamp-2.webp`, `${T}/files/smoke.webp`, `${T}/tokens/{Hag copy}.json`],
+    },
+    export: [
+      'token-image Art/hag-mask.png',
+      `token-image ${A}/hag-whole.webp`,
+      `token-image ${A}/hag.webp`,
+      `token-image ${A}/swamp.webp`,
+      `token-image ${S}/files/smoke.webp`,
+    ],
+  },
+  {
+    name: 'a look picture another token shows', subject: 'Hag',
+    build: async (b) => {
+      await put(b, { [`${A}/hag.webp`]: 'HAG', [`${A}/crone.webp`]: 'CRONE', [`${A}/swamp.webp`]: 'SWAMP' });
+      const look = { background: { picture: `${A}/swamp.webp` } };
+      await b.assets.addTokenAsset({ name: 'Crone', imagePath: `${A}/crone.webp`, collection: 'source', tags: [], look });
+      return b.assets.addTokenAsset({ name: 'Hag', imagePath: `${A}/hag.webp`, collection: 'source', tags: [], look });
+    },
+    delete: {
+      gone: [`${A}/hag.webp`, `${S}/tokens/{Hag}.json`],
+      arrived: [],
+    },
+    move: {
+      gone: [`${S}/tokens/{Hag}.json`],
+      arrived: [`${T}/tokens/{Hag}.json`],
+    },
+    copy: {
+      gone: [],
+      arrived: [`${A}/hag-2.webp`, `${A}/swamp-2.webp`, `${T}/tokens/{Hag copy}.json`],
+    },
+    export: [
+      `token-image ${A}/crone.webp`,
+      `token-image ${A}/hag.webp`,
+      `token-image ${A}/swamp.webp`,
+    ],
+  },
+  {
+    name: 'a look picture a placed token shows on a scene', subject: 'Hag',
+    build: async (b) => {
+      await put(b, {
+        [`${A}/hag.webp`]: 'HAG', [`${A}/swamp.webp`]: 'SWAMP',
+        [LAIR]: atlasmap({ objects: { tokens: { t1: { id: 't1', kind: 'character', x: 0, y: 0, imagePath: `${A}/other.webp`, look: { background: { picture: `${A}/swamp.webp` } } } }, pins: {}, fog: {}, texts: {}, drawings: {}, walls: {}, lights: {} } }),
+      });
+      await scene(b, 'Lair', LAIR);
+      return b.assets.addTokenAsset({ name: 'Hag', imagePath: `${A}/hag.webp`, collection: 'source', tags: [], look: { background: { picture: `${A}/swamp.webp` } } });
+    },
+    delete: {
+      gone: [`${A}/hag.webp`, `${S}/tokens/{Hag}.json`],
+      arrived: [],
+    },
+    move: {
+      gone: [`${S}/tokens/{Hag}.json`],
+      arrived: [`${T}/tokens/{Hag}.json`],
+    },
+    copy: {
+      gone: [],
+      arrived: [`${A}/hag-2.webp`, `${A}/swamp-2.webp`, `${T}/tokens/{Hag copy}.json`],
+    },
+    export: [
+      `asset-file ${S}/scenes/{Lair}.json`,
+      `scene-map ${LAIR}`,
+      `token-image ${A}/hag.webp`,
+      `token-image ${A}/swamp.webp`,
+    ],
+  },
 ];
 
 /** `path` with every known asset id written as `{Name}`. */
