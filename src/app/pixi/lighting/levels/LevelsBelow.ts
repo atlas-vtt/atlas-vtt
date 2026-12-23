@@ -85,6 +85,8 @@ export interface LevelsBelowDeps {
   /** Something the stack depends on came in (a level's image or map): the view's lighting updates. */
   onReady: () => void;
   guard: (work: () => void) => void;
+  /** Pace explored-memory stamps on levels below for every change, not only while `heldTokens` is non-empty. */
+  paceStamps?: boolean;
 }
 
 /**
@@ -123,6 +125,8 @@ export class LevelsBelow {
   private eraserPlaced = false;
   /** When what the view sees through the openings was last recorded. */
   private recordedAt = -Infinity;
+  /** Sight through the openings waiting for the next pacing interval so nothing seen last is lost. */
+  private pendingRecord: { sight: Sight; state: LightingState } | null = null;
 
   constructor(private readonly deps: LevelsBelowDeps) {
     this.layout = deps.host.layOut(deps.onReady);
@@ -193,8 +197,11 @@ export class LevelsBelow {
     this.stack = this.drawnOf(stack);
     this.bind(this.shownStack());
     this.aim(snapshotGrid(this.stack));
-    if (this.stack && this.mayRecord(state)) {
-      for (const level of this.levels.values()) if (level.ready()) level.recordThrough(viewed.sight, this.stack, state);
+    if (this.stack) {
+      if (this.mayRecord(state)) this.recordThroughNow(viewed.sight, state);
+      else this.pendingRecord = { sight: viewed.sight, state };
+    } else {
+      this.pendingRecord = null;
     }
   }
 
@@ -205,20 +212,26 @@ export class LevelsBelow {
   private followLighting(lit: boolean): void {
     if (lit === this.lit) return;
     this.lit = lit;
+    this.pendingRecord = null;
     this.unlit.setLit(lit);
     for (const [id, level] of [...this.levels]) this.remove(id, level, true);
   }
 
   /**
    * Whether what the view sees through the openings is recorded now: always, except while the
-   * pointer drags tokens, then at most every `RECORD_WHILE_DRAGGING_MS` (a stamp costs about as much
-   * as the rest of a drag step); the drop records where they came to stand.
+   * pointer drags tokens (or `paceStamps` is enabled), then at most every `RECORD_WHILE_DRAGGING_MS`
+   * (a stamp costs about as much as the rest of a drag step); the drop or next frame records the rest.
    */
   private mayRecord(state: LightingState): boolean {
-    const now = performance.now();
-    if (Object.keys(state.heldTokens).length > 0 && now - this.recordedAt < RECORD_WHILE_DRAGGING_MS) return false;
-    this.recordedAt = now;
-    return true;
+    const paced = this.deps.paceStamps === true || Object.keys(state.heldTokens).length > 0;
+    return !paced || performance.now() - this.recordedAt >= RECORD_WHILE_DRAGGING_MS;
+  }
+
+  private recordThroughNow(sight: Sight, state: LightingState): void {
+    this.pendingRecord = null;
+    this.recordedAt = performance.now();
+    if (!this.stack) return;
+    for (const level of this.levels.values()) if (level.ready()) level.recordThrough(sight, this.stack, state);
   }
 
   /** How the players perceive the tokens of the levels below drawn, from the view above; everything else unseen. */
@@ -255,6 +268,10 @@ export class LevelsBelow {
   animate(now: number, view?: Box): void {
     if (!this.stack?.box) return;
     let changed = false;
+    if (this.pendingRecord !== null && performance.now() - this.recordedAt >= RECORD_WHILE_DRAGGING_MS) {
+      this.recordThroughNow(this.pendingRecord.sight, this.pendingRecord.state);
+      changed = true;
+    }
     for (const level of this.levels.values()) {
       if (level.animate(now, view) || level.stage.hasChanges()) changed = true;
     }
@@ -276,6 +293,8 @@ export class LevelsBelow {
    * otherwise (a restored context, a stop). The maps read are forgotten too: the next scene's may differ.
    */
   reset(flush: boolean): void {
+    if (flush && this.pendingRecord !== null && this.stack !== null) this.recordThroughNow(this.pendingRecord.sight, this.pendingRecord.state);
+    this.pendingRecord = null;
     this.stack = this.drawnOf(null);
     this.bind(null);
     this.grid = null;

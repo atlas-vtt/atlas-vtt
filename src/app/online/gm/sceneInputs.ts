@@ -69,9 +69,13 @@ export function sharedWall(wall: WallSegment): SharedWall {
 }
 
 /** The parts of a lit scene that change seldom: its scale, walls, light zones and the senses of its collection. */
-export function sharedLightingScene(state: SceneState, rules: SightRules, measurement: MeasurementSettings): SharedLightingScene {
+export function sharedLightingScene(
+  state: SceneState,
+  rules: SightRules,
+  measurement: MeasurementSettings,
+  walls: readonly WallSegment[] = wallList(levelObjects(state).walls),
+): SharedLightingScene {
   const { unitDistance, cellSize } = unitScaleOf(measurement, state.grid);
-  const walls = wallList(levelObjects(state).walls);
   // A window stops a token and nothing players see by: their lighting never gets it, their tokens stop at it.
   const stops = walls.filter((wall) => wall.blocks === 'movement' && !stopsNothing(wall)).map((wall) => sharedWall(wall).p);
   return {

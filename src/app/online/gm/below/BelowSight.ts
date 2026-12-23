@@ -143,7 +143,7 @@ export class BelowSight {
     const by = [walls, lightZones, state.grid, rules, shown, ...cutBy];
     if (this.ground === null || by.some((input, at) => input !== this.ground?.by[at])) {
       const near = wallsBetween(wallList(walls).filter(stands), sources, litSurroundings(shown.box, state.grid?.size ?? 0));
-      const scene = sharedLightingScene({ ...state, objects: { ...state.objects, walls: Object.fromEntries(near.map((wall) => [wall.id, wall])) } }, rules, source.measurement());
+      const scene = sharedLightingScene(state, rules, source.measurement(), near);
       this.ground = { by, walls: scene.walls.map(({ door: _door, ...wall }) => wall), zones: scene.zones.filter(({ polygon }) => shown.touches(cornersOf(polygon))) };
     }
     return { walls: this.ground.walls, zones: this.ground.zones, fog };
