@@ -110,9 +110,11 @@ export function resolveShownLook(placed: LookedToken, library: LookHolder | null
  */
 export function carriedLook(placed: LookHolder, library: LookHolder | null): { look?: TokenLook; showRing?: boolean } {
   const ring = chosenRing(placed, library);
+  // A switch the library token's look outdated would decide without it.
+  const showRing = ring === undefined ? (placed.showRing === false || undefined) : ring !== null;
   return {
     ...(library?.look && { look: { ...library.look, ...placed.look } }),
-    ...(ring !== undefined && { showRing: ring !== null }),
+    ...(showRing !== undefined && { showRing }),
   };
 }
 
