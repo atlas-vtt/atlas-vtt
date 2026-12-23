@@ -1,14 +1,16 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { App } from 'obsidian';
 import { AtlasUIContext } from '../react/root/AtlasUIContext';
 import { RingLibrary } from '../services/rings/RingLibrary';
 import type { TokenPreview } from '../packages/components/asset-manager/token-creator/types';
-import type { ShownLook } from '../tokenLooks/shownLook';
+import type { LookArt } from '../tokenLooks/lookTypes';
+import type { PortraitLook } from '../tokenLooks/portraitLayout';
+import { panelPictureUrl } from './heldPictures';
+import type { PictureRef, ShownLook } from '../tokenLooks/shownLook';
 import { t } from '../i18n';
 import { cardArt } from './cardArt';
 import { cropReset } from '../packages/components/asset-manager/token-creator/cropMath';
 import { previewPanelValue } from './creatorLook';
-import type { FigureArt } from './LookFigure';
 import { MIXED, shownRingId, type PanelChange, type RingPanelEntry, type Shared } from './ringPanelModel';
 import { RingButton } from './RingButton';
 import { RingPanel } from './RingPanel';
@@ -25,7 +27,7 @@ export interface CreatorRingHost {
 export const CreatorRingContext = createContext<CreatorRingHost>({});
 
 /** The natural size of the picture at `url`, once it has loaded. */
-export function useImageSize(url: string): { width: number; height: number } | null {
+function useImageSize(url: string): { width: number; height: number } | null {
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   useEffect(() => {
     if (!url) return undefined;
@@ -45,22 +47,39 @@ export function keepsStoredArt(preview: TokenPreview): boolean {
   return preview.imageScale === imageScale && preview.imagePosition.x === imagePosition.x && preview.imagePosition.y === imagePosition.y;
 }
 
+/** A card's token as its portrait draws it: its look, with the art where the card puts it, and the art's address. */
+export interface CardLook {
+  readonly look: PortraitLook;
+  readonly art: string | null;
+}
+
 /**
- * A card's art as the figures draw it: its picture, and the look with the art the card's zoom and drag make (or the
- * stored whole art). `known` is the picture's size where the card has it already, so it is not loaded twice.
+ * `shown` wearing `art` as its whole picture, loaded from `url`: a card's upload is no file of the vault yet, so the
+ * look names it by its address and the portrait loads it from there.
  */
-export function useCardFigure(app: App, preview: TokenPreview, known?: { width: number; height: number }): { look: ShownLook; art: FigureArt | null } {
+function lookWithArt(shown: ShownLook, art: LookArt, url: string): PortraitLook {
+  const picture: PictureRef = { kind: 'vault', path: art.picture };
+  return {
+    shown: { ...shown, art: { picture, scale: art.scale, x: art.x, y: art.y } },
+    pictureUrl: (ref) => (ref.kind === 'vault' && ref.path === art.picture ? url : panelPictureUrl(ref)),
+  };
+}
+
+/**
+ * A card's token as its portrait draws it: the look with the art the card's zoom and drag make (or the stored whole
+ * art). `known` is the picture's size where the card has it already, so it is not loaded twice.
+ */
+export function useCardFigure(app: App, preview: TokenPreview, known?: { width: number; height: number }): CardLook {
   const shown = useShownLook(app, preview);
   const stored = keepsStoredArt(preview) ? preview.storedArt! : null;
-  const loaded = useImageSize(stored || !known ? stored?.url ?? preview.previewUrl : '');
-  const size = stored || !known ? loaded : known;
-  if (stored) return size ? { look: { ...shown, art: { ...shown.art, picture: { kind: 'vault', path: stored.art.picture }, scale: stored.art.scale, x: stored.art.x, y: stored.art.y } }, art: { url: stored.url, ...size } } : { look: shown, art: null };
-  if (!size || !preview.previewUrl) return { look: shown, art: null };
-  const art = cardArt(preview.previewUrl, preview.imageScale, preview.imagePosition, size, preview.showRing !== false);
-  return {
-    look: { ...shown, art: { picture: { kind: 'vault', path: preview.previewUrl }, scale: art.scale, x: art.x, y: art.y } },
-    art: { url: preview.previewUrl, ...size },
-  };
+  const loaded = useImageSize(stored || known ? '' : preview.previewUrl);
+  const size = known ?? loaded;
+  const { previewUrl, imageScale, imagePosition, showRing } = preview;
+  return useMemo((): CardLook => {
+    if (stored) return { look: lookWithArt(shown, stored.art, stored.url), art: stored.url };
+    if (!size || !previewUrl) return { look: { shown, pictureUrl: panelPictureUrl }, art: null };
+    return { look: lookWithArt(shown, cardArt(previewUrl, imageScale, imagePosition, size, showRing !== false), previewUrl), art: previewUrl };
+  }, [shown, stored, size, previewUrl, imageScale, imagePosition, showRing]);
 }
 
 interface PreviewRingProps {
@@ -89,6 +108,7 @@ function PreviewRingPanel({ app, previews, anchor, onChange, onClose }: Pick<Pre
         {...(host.entriesFor && { entries: host.entriesFor(previews) })}
         wholeArt={wholeArt}
         onWholeArtNeeded={host.chooseArt}
+        holdPictures
       />
     </RingPopover>
   );

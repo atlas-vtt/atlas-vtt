@@ -73,7 +73,7 @@ export interface LookInput {
 
 /**
  * A look as Atlas stores it: pictures as vault paths, a field left out where the token follows the level below. Frozen.
- * A picture handed to `TokenEdit.set` that the GM has not saved yet has a path that starts with `atlas-staged:` and
+ * A picture handed to `TokenEdit.set` that the GM has not saved yet has a `blob:` address in its place and
  * names no file.
  */
 export interface LookSummary {

@@ -336,6 +336,8 @@ export const statblockEditor: Translation = {
   'statblockEditor.token.noRing': '{name} 没有指示物环。',
   'statblockEditor.token.none': '此合集中还没有指示物。',
   'statblockEditor.token.ring': '指示物环',
+  'statblockEditor.token.ringNoToken': '此图片不属于任何指示物',
+  'statblockEditor.token.ringNoArt': '请先添加指示物图片',
   'statblockEditor.token.search': '搜索指示物',
   'statblockEditor.token.statblockImage': '数据卡图片',
   'statblockEditor.token.tokens': '指示物',

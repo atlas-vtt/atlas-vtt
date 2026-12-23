@@ -10,16 +10,25 @@ import { mapTokens } from '../tokens/offMap';
 import { lookSource } from '../tokenLooks/lookSource';
 import type { TokenEntity } from '../types';
 import { t } from '../i18n';
-import type { FigureArt } from './LookFigure';
-import { placedChange, placedPanelValue } from './placedLook';
+import { portraitPictureUrl } from '../tokenLooks/portraitLook';
+import { artSrc } from '../services/artStills';
+import { normalizeImagePath } from '../utils/pathUtils';
+import { placedChange, placedLibraryToken, placedPanelValue } from './placedLook';
 import { RingPanel } from './RingPanel';
 import { RingPopover } from './RingPopover';
-import { useImageSize } from './PreviewRing';
 
-/** Where a token's art loads from: its whole art where its look keeps one, else its picture. */
+/** An address the art names itself by, which no file of the vault stands behind. */
+const ADDRESS = /^(https?|data|blob):/i;
+
+/**
+ * Where a token's art loads from: its whole art where its look keeps one, else its picture, as the map finds it
+ * (`normalizeImagePath`), a moving one by its still.
+ */
 export function tokenArtUrl(app: App, token: Pick<TokenEntity, 'imagePath'>, whole: string | null): string | null {
-  const file = app.vault.getFileByPath(whole ?? token.imagePath);
-  return file ? app.vault.getResourcePath(file) : null;
+  const path = whole ?? token.imagePath;
+  if (ADDRESS.test(path)) return path;
+  const file = app.vault.getFileByPath(normalizeImagePath(path));
+  return file ? artSrc(app, file) : null;
 }
 
 interface MapRingPanelProps {
@@ -36,23 +45,21 @@ function MapRingPanel({ app, store, ids, at, onClose }: MapRingPanelProps): Reac
   const first = chosen[0];
   const look = first ? lookSource.shownLook(first) : null;
   const whole = look?.art.picture?.kind === 'vault' ? look.art.picture.path : null;
-  const url = first ? tokenArtUrl(app, first, whole) : null;
-  const size = useImageSize(url ?? '');
+  const art = first ? tokenArtUrl(app, first, whole) : null;
   if (!first || !look) return null;
-  const art: FigureArt | null = url && size ? { url, ...size } : null;
   return (
     <RingPopover anchor={at} onClose={onClose} label={t('ringPanel.title')}>
       <RingPanel
         app={app}
         values={chosen.map((token) => placedPanelValue(lookSource.shownLook(token)))}
-        look={look}
+        look={{ shown: look, pictureUrl: portraitPictureUrl }}
         art={art}
         wholeArt={whole !== null}
         onChange={(change) => {
           const current = mapTokens(levelObjects(store.getState()));
           store.getState().updateTokens(ids.flatMap((id) => {
             const token = current[id];
-            return token ? [{ id, changes: placedChange(token, change) }] : [];
+            return token ? [{ id, changes: placedChange(token, change, placedLibraryToken(app, token)?.look) }] : [];
           }));
         }}
       />

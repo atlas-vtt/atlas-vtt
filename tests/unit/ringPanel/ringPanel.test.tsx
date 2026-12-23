@@ -8,6 +8,7 @@ import { RingPanel } from '../../../src/app/ringPanel/RingPanel';
 import { RingPopover } from '../../../src/app/ringPanel/RingPopover';
 import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
 import { shownBuiltInRing } from '../../../src/app/tokenLooks/builtInRings';
+import { portraitPictureUrl } from '../../../src/app/tokenLooks/portraitLook';
 import type { PanelChange, PanelValue, RingPanelEntry } from '../../../src/app/ringPanel/ringPanelModel';
 
 const FOLDER = 'atlas-vtt/rings';
@@ -42,7 +43,7 @@ function opener(): HTMLElement {
 }
 
 const value = (fields: Partial<PanelValue> = {}): PanelValue => ({ ring: undefined, colour: null, background: undefined, over: false, ...fields });
-const look = resolveShownLook({}, null, 'atlas:iron', shownBuiltInRing);
+const look = { shown: resolveShownLook({}, null, 'atlas:iron', shownBuiltInRing), pictureUrl: portraitPictureUrl };
 
 function Harness({ app, values, entries, wholeArt = true, onWholeArtNeeded, onClose = () => undefined }: {
   app: Parameters<typeof RingPanel>[0]['app'];
@@ -188,5 +189,15 @@ describe('the ring panel', () => {
     expect(tiles()).toContain('Coals');
     // The dialog stays open: Enter and Escape in the name field are the field's.
     expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('shows "No ring" as the ring button\'s crossed circle where there is no art to show bare', async () => {
+    const app = await appWithRings();
+    render(<Harness app={app} values={[value()]} />);
+    expect(tile('No ring').querySelector('.atlas-ring-button__none')).not.toBeNull();
+    expect(tile('No ring').querySelector('.atlas-token-portrait')).toBeNull();
+    // Every ring shows itself without art
+    expect(tile('Oak').querySelector('.atlas-token-portrait .atlas-token-ring')).not.toBeNull();
+    expect(tile('Oak').querySelector('img')).toBeNull();
   });
 });

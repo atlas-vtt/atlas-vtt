@@ -9,10 +9,11 @@ export interface PortraitLook {
 }
 
 /**
- * How a portrait frames its token: the whole silhouette inside its box, wings included, or closer, for portraits too
- * small to read a face beside its wings: no more than `CLOSE_SPAN` token diameters around its centre, cut round there.
+ * How a portrait frames its token: the whole silhouette inside its box, wings included; closer, for portraits too
+ * small to read a face beside its wings: no more than `CLOSE_SPAN` token diameters around its centre, cut round there;
+ * or the token's own square, what reaches past it overflowing the box, as a card's well shows it.
  */
-export type PortraitFit = 'silhouette' | 'close';
+export type PortraitFit = 'silhouette' | 'close' | 'token';
 
 /** The most a close portrait shows: the band of a ring of up to 1.5 token diameters, its wings cut off. */
 const CLOSE_SPAN = 1.5;
@@ -30,6 +31,18 @@ export interface PortraitDrawing {
   readonly style: Readonly<Record<string, string>>;
   /** The ring's colour, where it dyes the ring. */
   readonly ringColour: string | null;
+  /** The look draws a whole picture of its own in place of the portrait's art. */
+  readonly wholeArt: boolean;
+  /** The whole art, unclipped, for a layer drawn faintly behind the token (`ghost`); null where none was asked for. */
+  readonly ghost: Readonly<Record<string, string>> | null;
+  /** The look's effects as layers, each its custom properties, behind ones first. */
+  readonly effects: readonly PortraitEffect[];
+}
+
+/** An effect a portrait draws as a layer of its own, behind the token or in front of all of it. */
+export interface PortraitEffect {
+  readonly behind: boolean;
+  readonly style: Readonly<Record<string, string>>;
 }
 
 /** The art disc and the band of the ring a portrait of today draws: art inset 5 % under the ring, whose outer edge is the box. */
@@ -75,7 +88,6 @@ const clipBox = (clip: NonNullable<LookClip>): LookBox => ('radius' in clip ? { 
 
 /** What a part shows of itself: the art within its clip. */
 function shownBox(part: LaidPart): LookBox | null {
-  if (part.part === 'effect') return null;
   if (part.part !== 'art' || part.clip === null) return part.box;
   const clip = clipBox(part.clip);
   const x = Math.max(part.box.x, clip.x);
@@ -88,6 +100,7 @@ function shownBox(part: LaidPart): LookBox | null {
  * the token's centre and no wider than `CLOSE_SPAN`; `cut` where something reaches past that.
  */
 function windowOf(parts: readonly LaidPart[], fit: PortraitFit): { view: LookBox; cut: boolean } {
+  if (fit === 'token') return { view: TOKEN, cut: false };
   const bounds = around([TOKEN, ...parts.flatMap((part) => shownBox(part) ?? [])]);
   if (fit === 'close') {
     const reach = 2 * Math.max(-bounds.x, -bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
@@ -115,24 +128,30 @@ function clipStyle(clip: LookClip, prefix: string, shape: string | null, round: 
 
 /**
  * How a portrait draws `look` (`layOutLook`): its parts as boxes in percent of the portrait's square, which shows the
- * token's whole silhouette or its circle (`fit`). `art` is the portrait's own picture, drawn again over the ring where
- * the look has no whole picture of its own. A token without a look draws as a portrait always did, with nothing added.
+ * token's whole silhouette, its circle or its own square (`fit`). `art` is the portrait's own picture, drawn again over
+ * the ring where the look has no whole picture of its own; null for none (a ring shown alone). `ghost` asks for the whole
+ * art again, unclipped, as a card shows what a drag brings into view. A token without a look draws as a portrait always
+ * did, with nothing added.
  */
-export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string, fit: PortraitFit = 'silhouette'): PortraitDrawing {
+export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | null, fit: PortraitFit = 'silhouette', ghost = false): PortraitDrawing {
   const layout = layOutLook(shown, FOOTPRINT, SQUARE);
   const { view, cut } = windowOf(layout.parts, fit);
   const classes: string[] = cut ? [`${MODIFIER}close`] : [];
   const style: Record<string, string> = {};
+  const effects: PortraitEffect[] = [];
   const { ring } = shown;
   const shapeUrl = ring?.shape ? pictureUrl(ring.shape) : null;
   const shape = shapeUrl === null ? null : cssUrl(shapeUrl);
   const wholeArt = shown.art.picture ? pictureUrl(shown.art.picture) : null;
+  const shownArt = wholeArt ?? art;
   const fitted = shown.art.picture !== null || ring === null ? 'contain' : 'cover';
   let ringColour: string | null = null;
+  let ghostStyle: Record<string, string> | null = null;
 
   for (const part of layout.parts) {
     if (part.part === 'art') {
-      const frame = part.clip === null ? view : clipBox(part.clip);
+      // Art no ring cuts lies whole in its own box, which may reach past the portrait's.
+      const frame = part.clip === null ? part.box : clipBox(part.clip);
       const wrapper = inset(frame, view);
       if (wrapper !== (ring === null ? '0% 0% 0% 0%' : '5% 5% 5% 5%')) style['--atlas-look-clip'] = wrapper;
       Object.assign(style, clipStyle(part.clip, '--atlas-look-clip', shape, ['--atlas-look-clip-radius', '0']));
@@ -145,6 +164,7 @@ export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string, f
         classes.push(`${MODIFIER}whole-art`);
         style['--atlas-look-art-image'] = cssUrl(wholeArt);
       }
+      if (ghost && shownArt !== null) ghostStyle = { '--atlas-look-ghost': inset(part.box, view), '--atlas-look-ghost-image': cssUrl(shownArt), '--atlas-look-ghost-size': fitted };
     } else if (part.part === 'ring' && ring) {
       const box = inset(part.box, view);
       if (box !== '0% 0% 0% 0%') style['--atlas-look-ring'] = box;
@@ -159,18 +179,25 @@ export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string, f
       if (paint === null) continue;
       classes.push(`${MODIFIER}backed`);
       Object.assign(style, { '--atlas-look-back': inset(part.box, view), '--atlas-look-back-paint': paint }, clipStyle(part.clip, '--atlas-look-back', shape, ['--atlas-look-back-clip', 'none']));
-    } else if (part.part === 'over') {
+    } else if (part.part === 'over' && shownArt !== null) {
       classes.push(`${MODIFIER}over`);
       const below = part.cut === 'below' ? Math.min(1, Math.max(0, (part.box.y + part.box.height) / part.box.height)) : 0;
       const mask = shown.over?.kind === 'mask' ? pictureUrl(shown.over.mask) : null;
       Object.assign(style, {
         '--atlas-look-over': inset(part.box, view),
-        '--atlas-look-over-image': cssUrl(wholeArt ?? art),
+        '--atlas-look-over-image': cssUrl(shownArt),
         '--atlas-look-over-size': fitted,
         ...(below > 0 && { '--atlas-look-over-cut': `inset(0 0 ${percent(below)} 0)` }),
         ...(mask !== null && { '--atlas-look-over-mask': cssUrl(mask) }),
       });
+    } else if (part.part === 'effect') {
+      const effect = shown.effects[part.index];
+      // Its still: a moving one may be a video, which no stylesheet can paint.
+      const url = effect ? pictureUrl(effect.picture) : null;
+      if (effect && url !== null) effects.push({ behind: effect.at === 'behind', style: { '--atlas-look-effect': inset(part.box, view), '--atlas-look-effect-image': cssUrl(url) } });
     }
   }
-  return { framed: ring !== null, classes, style, ringColour };
+  // Layers of their own stack below and above the token's parts only within the portrait.
+  if (ghostStyle !== null || effects.length > 0) classes.push(`${MODIFIER}layered`);
+  return { framed: ring !== null, classes, style, ringColour, wholeArt: wholeArt !== null, ghost: ghostStyle, effects };
 }

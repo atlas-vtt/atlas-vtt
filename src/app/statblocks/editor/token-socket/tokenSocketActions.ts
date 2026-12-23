@@ -10,7 +10,8 @@
 import { TFile, type App } from 'obsidian';
 import type { TokenAsset } from '../../../services/AssetService';
 import { TokenStatblockLinkService } from '../../../services/TokenStatblockLinkService';
-import { setTokenRing } from '../../../services/tokenRingSync';
+import { setLibraryTokenLook } from '../../../services/tokenRingSync';
+import { lookWith, ringSwitch, type PanelChange } from '../../../ringPanel/ringPanelModel';
 import { linkedTokenArt, statblockImageFile, statblockImageSrc, statblockImageToken } from '../../render/shared/statblockImage';
 import type { TemplateField } from '../../model/templateTypes';
 import { valueText } from '../../values/valueText';
@@ -42,7 +43,7 @@ export function artFile(pane: PaneEditController, field: TemplateField): TFile |
   return file && isVaultImage(file) ? file : null;
 }
 
-/** The token whose art the note's art is: the token the panel's Ring switch frames; null for art of no token. */
+/** The token whose art the note's art is, whose ring the panel's ring button sets; null for art of no token. */
 export function artToken(pane: PaneEditController, field: TemplateField): TokenAsset | null {
   return statblockImageToken(pane.app, valueText(pane.read(field).value), pane.notePath);
 }
@@ -51,7 +52,7 @@ export function artToken(pane: PaneEditController, field: TemplateField): TokenA
 export interface ShownArt {
   /** '' for nothing to show. */
   src: string;
-  /** The token the art is, whose ring the panel's switch sets; null for art of no token. */
+  /** The token the art is, whose ring the panel's ring button sets; null for art of no token. */
   token: TokenAsset | null;
 }
 
@@ -62,10 +63,11 @@ export function shownArt(pane: PaneEditController, field: TemplateField): ShownA
   return linked ?? { src: '', token: null };
 }
 
-/** Frames the token, and every token placed with its art, with the ring or without. */
-export async function setRing(pane: PaneEditController, token: TokenAsset, showRing: boolean): Promise<void> {
-  await setTokenRing(pane.app, token, showRing);
-  pane.announce(showRing ? t('statblockEditor.token.hasRing', { name: token.name }) : t('statblockEditor.token.noRing', { name: token.name }));
+/** Changes the token's look as the ring panel asks, which every copy on a map that follows it shows; a ring put on or taken off is said. */
+export async function setLook(pane: PaneEditController, token: TokenAsset, change: PanelChange): Promise<void> {
+  const look = lookWith(token.look, change);
+  await setLibraryTokenLook(pane.app, token, look, ringSwitch(look, token.showRing));
+  if ('ring' in change) pane.announce(change.ring !== null ? t('statblockEditor.token.hasRing', { name: token.name }) : t('statblockEditor.token.noRing', { name: token.name }));
 }
 
 /** Writes `path` as the note's art: one step of the note's history, as any value the pane edits. */

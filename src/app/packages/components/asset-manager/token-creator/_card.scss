@@ -84,7 +84,8 @@
 
 // The token as its look draws it (`CardFigure`): its box is the ring's outer edge, 88 % of the well around the 80 % crop
 // circle, and what reaches past it (wings, art over the top, art zoomed past the square) shows up to the well's edge.
-.atlas-token-card__look {
+// Within the well, so it wins over the portrait's own place in the flow.
+.atlas-token-card__art .atlas-token-card__look {
   position: absolute;
   inset: 6%;
   pointer-events: none;

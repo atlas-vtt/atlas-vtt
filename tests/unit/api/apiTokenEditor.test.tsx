@@ -7,7 +7,7 @@ import { createAtlasApi, registerAtlasApi } from '../../../src/app/api/atlasApi'
 import { releaseTokenEditor } from '../../../src/app/api/apiTokenEditor';
 import { AssetService } from '../../../src/app/services/AssetService';
 import { RingLibrary } from '../../../src/app/services/rings/RingLibrary';
-import { stagedUrl } from '../../../src/app/ringPanel/stagedPictures';
+import { isHeld } from '../../../src/app/ringPanel/heldPictures';
 import { discardCreatorDrafts } from '../../../src/app/packages/components/asset-manager/token-creator/creatorDraft';
 import { creatorRequests } from '../../../src/app/packages/components/asset-manager/token-creator/creatorRequests';
 import { saveTokenPreviews } from '../../../src/app/packages/components/asset-manager/token-creator/saveTokenPreviews';
@@ -94,9 +94,9 @@ describe('an entry in the token editor\'s ring panel', () => {
     const shown = view.result.current.previews.previews[0]!;
     expect(shown).toMatchObject({ name: 'Red wyvern', tags: ['Dragons'], look: { ring: 'atlas:oak' }, showRing: true });
     const mask = (shown.look!.over as { mask: string }).mask;
-    expect(mask).toMatch(/^atlas-staged:/);
+    expect(mask).toMatch(/^blob:/);
     expect(shown.look!.art).toBeUndefined();
-    expect(stagedUrl(mask)).toMatch(/^blob:/);
+    expect(isHeld(mask)).toBe(true);
     expect(edit!.look).toMatchObject({ over: { mask } });
     expect(vaultAssets(files)).toEqual([]);
     await expect(edit!.set({ look: { colour: 'gold' } })).rejects.toThrow('TokenEdit.set: look.colour');
@@ -125,7 +125,7 @@ describe('an entry in the token editor\'s ring panel', () => {
 
     expect(edit!.signal.aborted).toBe(true);
     await expect(edit!.saved).resolves.toBeNull();
-    expect(stagedUrl(picture)).toBeNull();
+    expect(isHeld(picture)).toBe(false);
     await expect(edit!.set({ name: 'Too late', look: { over: { mask: png(5) } } })).resolves.toBeUndefined();
     expect(vaultAssets(files)).toEqual([]);
   });
@@ -175,6 +175,6 @@ describe('tokenEditor.create', () => {
     for (const [unload] of plugin.register.mock.calls as [() => void][]) unload();
     await expect(call).rejects.toThrow('unloaded');
     expect(creatorRequests.list()).toEqual([]);
-    expect(stagedUrl(mask.mask)).toBeNull();
+    expect(isHeld(mask.mask)).toBe(false);
   });
 });

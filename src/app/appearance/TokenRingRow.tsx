@@ -7,6 +7,7 @@ import { RingPanel } from '../ringPanel/RingPanel';
 import { RingPopover } from '../ringPanel/RingPopover';
 import { useDefaultRing } from '../ringPanel/useRingLibrary';
 import { lookSource } from '../tokenLooks/lookSource';
+import { portraitPictureUrl } from '../tokenLooks/portraitLook';
 import { t } from '../i18n';
 
 /** The default ring, which every token without a ring of its own wears: a button that opens the ring panel's rings. */
@@ -26,7 +27,7 @@ export function TokenRingRow({ app }: { app: App }): React.JSX.Element {
             app={app}
             part="rings"
             values={[{ ring: defaultRing.id, colour: null, background: undefined, over: false }]}
-            look={{ ring: shown, colour: null, background: null, art: { picture: null, scale: 1, x: 0, y: 0 }, over: null, effects: [] }}
+            look={{ shown: { ring: shown, colour: null, background: null, art: { picture: null, scale: 1, x: 0, y: 0 }, over: null, effects: [] }, pictureUrl: portraitPictureUrl }}
             art={null}
             onChange={(change) => { if ('ring' in change) defaultRing.set(change.ring); }}
           />

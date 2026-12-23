@@ -1,7 +1,7 @@
 import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '../packages/components/primitives/button';
-import { pictureAddress } from './pictureAddress';
+import { portraitPictureUrl } from '../tokenLooks/portraitLook';
 import type { ShownRing } from '../tokenLooks/shownLook';
 import { t } from '../i18n';
 import type { LibraryRing } from '../services/rings/RingLibrary';
@@ -21,7 +21,7 @@ interface RingButtonProps {
 }
 
 function Mini({ ring }: { ring: ShownRing }): React.JSX.Element | null {
-  const url = pictureAddress(ring.picture);
+  const url = portraitPictureUrl(ring.picture);
   return url ? <img className="atlas-ring-button__mini" src={url} alt="" draggable={false} /> : null;
 }
 

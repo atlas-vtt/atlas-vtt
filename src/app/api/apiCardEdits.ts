@@ -1,7 +1,7 @@
 import type { App } from 'obsidian';
 import type { EditTokenInput, TokenPreview, TokenPreviewPatch } from '../packages/components/asset-manager/token-creator/types';
 import { ringSwitch } from '../ringPanel/ringPanelModel';
-import { dropStaged, stagePicture } from '../ringPanel/stagedPictures';
+import { dropHeld, holdPicture } from '../ringPanel/heldPictures';
 import { isRecord } from '../utils/guards';
 import { apiError } from './apiError';
 import { nonEmpty, readArt, readTags } from './apiLibraryShared';
@@ -54,6 +54,10 @@ export function cardsGone(host: CardHost, live: ReadonlySet<string>): void {
   }
 }
 
+/** Holds a plugin's picture until its card is saved; the address a look names it by. */
+export const holdPluginPicture = (source: Extract<PictureSource, { data: ArrayBuffer }>): string =>
+  holdPicture(new File([source.data], `picture.${source.extension}`, { type: source.mime }), true);
+
 const isWebm = (data: ArrayBuffer): boolean => {
   const bytes = new Uint8Array(data, 0, Math.min(4, data.byteLength));
   return bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
@@ -78,7 +82,7 @@ async function cardArt(host: CardHost, card: TokenPreview): Promise<{ data: Arra
 
 /**
  * A plugin's edit of the card `cardId`: it reads the card as it is when asked, and a change shows on the card at once,
- * its pictures held in memory (`stagePicture`) until the GM saves. Once the card or its creator goes, or Atlas
+ * its pictures held in memory (`holdPluginPicture`) until the GM saves. Once the card or its creator goes, or Atlas
  * unloads (`stop`), `set` does nothing.
  */
 export function cardEdit(host: CardHost, cardId: string, stop: AbortSignal): TokenEdit {
@@ -112,14 +116,14 @@ export function cardEdit(host: CardHost, cardId: string, stop: AbortSignal): Tok
     const staged: string[] = [];
     const stage = async (source: PictureSource): Promise<string> => {
       if (source.kind === 'path') return source.path;
-      const path = stagePicture(source.data, source.extension, source.mime);
+      const path = holdPluginPicture(source);
       staged.push(path);
       return path;
     };
     const path = read && await storedPictures(read, stage);
     const card = host.card(cardId);
     if (signal.aborted || !card) {
-      dropStaged(staged);
+      dropHeld(staged);
       return;
     }
     const look = read && path ? lookWithInput(card.look, read, path) : card.look;

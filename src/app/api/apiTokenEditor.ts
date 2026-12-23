@@ -3,11 +3,11 @@ import { creatorRequests, type CreatorRequest } from '../packages/components/ass
 import { rememberedCollection } from '../packages/components/asset-manager/token-creator/creatorDraft';
 import type { PreviewImage } from '../packages/components/asset-manager/token-creator/types';
 import { ringSwitch } from '../ringPanel/ringPanelModel';
-import { dropStaged, stagePicture } from '../ringPanel/stagedPictures';
+import { dropHeld } from '../ringPanel/heldPictures';
 import { AssetService } from '../services/AssetService';
 import { lookPictures } from '../tokenLooks/lookPictures';
 import { isRecord } from '../utils/guards';
-import { readCardArt } from './apiCardEdits';
+import { readCardArt, holdPluginPicture } from './apiCardEdits';
 import { apiError } from './apiError';
 import { NO_COLLECTION, nonEmpty, readTags, registeredTags, requireCollection } from './apiLibraryShared';
 import { lookWithInput, readLookInput, storedPictures, type ReadLook } from './apiLooks';
@@ -79,7 +79,7 @@ export async function createCards(app: App, running: Running, open: OpenAssetMan
   const images: PreviewImage[] = [];
   for (const card of read) {
     const tags = card.tags && await stillRunning(running, registeredTags(assets, collection, 'tokens', card.tags));
-    const path = card.look && await storedPictures(card.look, async (source) => (source.kind === 'path' ? source.path : stagePicture(source.data, source.extension, source.mime)));
+    const path = card.look && await storedPictures(card.look, async (source) => (source.kind === 'path' ? source.path : holdPluginPicture(source)));
     const look = card.look && path ? lookWithInput(undefined, card.look, path) : undefined;
     staged.push(...lookPictures(look));
     images.push({ file: card.file, name: card.name, ...(tags && { tags }), ...(look && { look, showRing: ringSwitch(look, true) }) });
@@ -94,7 +94,7 @@ export async function createCards(app: App, running: Running, open: OpenAssetMan
       window.clearTimeout(timer);
       pending.delete(entry);
       // Still waiting: no creator took the cards, so nothing holds their pictures.
-      if (creatorRequests.remove(entry.request)) dropStaged(staged);
+      if (creatorRequests.remove(entry.request)) dropHeld(staged);
       if (error) reject(error);
       else resolve();
     }

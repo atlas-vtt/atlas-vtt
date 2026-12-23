@@ -123,7 +123,7 @@ const px = (value: string): number => Number.parseFloat(value) || 0;
 describe('the token art panel', () => {
   useEditorStyles();
 
-  it('holds the search and the Ring switch in one row, has no rules, and keeps its size across its tabs', async () => {
+  it('holds the search and the ring button in one row, has no rules, and keeps its size across its tabs', async () => {
     await pane();
     const panel = await openPanel();
     const style = getComputedStyle(panel);
@@ -138,22 +138,20 @@ describe('the token art panel', () => {
     }
     expect(panel.querySelector('.atlas-sb-token-panel__footer')).toBeNull();
 
-    // One row: the search fills it from the panel's text edge; the switch ends on the far edge.
+    // One row: the search fills it from the panel's text edge; the ring button ends on the far edge.
     const search = rect(panel.querySelector('.atlas-sb-token-panel__search')!);
-    const toggle = rect(panel.querySelector('.atlas-sb-token-panel__controls .atlas-toggle')!);
-    const label = rect(panel.querySelector('.atlas-sb-token-panel__controls .atlas-dropdown-toggle-row__label')!);
-    expect(Math.abs((search.top + search.bottom) / 2 - (toggle.top + toggle.bottom) / 2)).toBeLessThanOrEqual(ROUNDING);
-    expect(Math.abs((label.top + label.bottom) / 2 - (toggle.top + toggle.bottom) / 2)).toBeLessThanOrEqual(1);
+    const ring = rect(panel.querySelector('.atlas-sb-token-panel__controls .atlas-ring-button')!);
+    expect(Math.abs((search.top + search.bottom) / 2 - (ring.top + ring.bottom) / 2)).toBeLessThanOrEqual(ROUNDING);
     expect(Math.abs(search.left - inner.left - inset)).toBeLessThanOrEqual(ROUNDING);
-    expect(Math.abs(inner.right - toggle.right - inset)).toBeLessThanOrEqual(ROUNDING);
-    expect(label.left).toBeGreaterThan(search.right);
+    expect(Math.abs(inner.right - ring.right - inset)).toBeLessThanOrEqual(ROUNDING);
+    expect(ring.left).toBeGreaterThan(search.right);
     expect(search.width).toBeGreaterThan(rect(panel).width / 2);
 
     // The tabs come next, across the panel, and the choices under them.
     const tabs = rect(panel.querySelector('.atlas-sb-token-panel__sources')!);
     const row = rect(panel.querySelector('.atlas-sb-token-panel__controls')!);
     expect(Math.abs(row.height - search.height)).toBeLessThanOrEqual(ROUNDING);
-    expect(Math.abs(toggle.height - search.height)).toBeLessThanOrEqual(ROUNDING);
+    expect(Math.abs(ring.height - search.height)).toBeLessThanOrEqual(ROUNDING);
     expect(Math.abs(tabs.top - row.bottom - inset)).toBeLessThanOrEqual(ROUNDING);
     expect(Math.abs(tabs.left - inner.left - inset)).toBeLessThanOrEqual(ROUNDING);
     expect(Math.abs(inner.right - tabs.right - inset)).toBeLessThanOrEqual(ROUNDING);
@@ -174,7 +172,7 @@ describe('the token art panel', () => {
     await page.screenshot({ element: panel, path: '__screenshots__/token-art-panel/vault.png' });
   });
 
-  it('keeps its search at the height it has beside a note in a plugin\'s sheet without the Ring switch, its tokens giving up rows when short of room', async () => {
+  it('keeps its search at the height it has beside a note in a plugin\'s sheet without the ring button, its tokens giving up rows when short of room', async () => {
     const harness = await pane();
     const native = await openPanel();
     const noteSearch = rect(native.querySelector('.atlas-sb-token-panel__search')!).height;
@@ -197,7 +195,7 @@ describe('the token art panel', () => {
       await frames(12);
     });
     const panel = [...document.querySelectorAll<HTMLElement>('.atlas-sb-token-panel')].find((each) => each !== native)!;
-    expect(panel.querySelector('.atlas-sb-token-panel__controls .atlas-toggle')).toBeNull();
+    expect(panel.querySelector('.atlas-sb-token-panel__controls .atlas-ring-button')).toBeNull();
     panel.style.setProperty('--atlas-keep-in-view-max-height', '360px');
     await act(async () => { await frames(4); });
 

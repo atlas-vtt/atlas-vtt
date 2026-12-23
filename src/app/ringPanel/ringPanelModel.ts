@@ -53,24 +53,31 @@ export function panelValueOf(look: TokenLook | undefined, showRing: boolean | un
     ring,
     colour: liveColour ?? look?.colour ?? null,
     background: look?.background,
-    over: look?.over !== undefined,
+    over: look?.over !== undefined && look.over !== null,
   };
 }
 
-/** The look with `change` made; a field that comes back to nothing is left out, so a look that holds nothing is undefined. */
-export function lookWith(look: TokenLook | undefined, change: PanelChange): TokenLook | undefined {
+/** No colour, stored where a colour below would show otherwise: white is none (`resolveShownLook`). */
+export const NO_COLOUR = '#ffffff';
+
+/**
+ * The look with `change` made. "None" is stored where what the look follows (`below`: a placed token's
+ * library look) or its ring would bring something; elsewhere a field that comes back to nothing is
+ * left out, so a look that holds nothing is undefined.
+ */
+export function lookWith(look: TokenLook | undefined, change: PanelChange, below?: TokenLook): TokenLook | undefined {
   const next: TokenLook = { ...look };
   if ('ring' in change) next.ring = change.ring;
   if ('colour' in change) {
-    if (change.colour === null) delete next.colour;
-    else next.colour = change.colour;
+    if (change.colour !== null) next.colour = change.colour;
+    else if (below?.colour !== undefined) next.colour = NO_COLOUR;
+    else delete next.colour;
   }
-  if ('background' in change) {
-    if (change.background === null) delete next.background;
-    else next.background = change.background;
-  }
+  // A ring may bring a background of its own, which only a stored none keeps away.
+  if ('background' in change) next.background = change.background;
   if ('over' in change) {
     if (change.over) next.over = 'top';
+    else if (below?.over !== undefined && below.over !== null) next.over = null;
     else delete next.over;
   }
   return Object.keys(next).length > 0 ? next : undefined;

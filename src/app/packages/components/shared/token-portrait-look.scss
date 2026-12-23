@@ -68,3 +68,35 @@
 .atlas-token-portrait--close {
   clip-path: circle(50%);
 }
+
+// Layers of their own: the whole art faint behind a card's token, and a look's effects behind it or in front of all of
+// it. Stacked within the portrait, so a layer behind never sinks under what the portrait stands on.
+.atlas-token-portrait--layered {
+  isolation: isolate;
+}
+
+.atlas-token-portrait__ghost,
+.atlas-token-portrait__effect {
+  position: absolute;
+  pointer-events: none;
+}
+
+.atlas-token-portrait__ghost {
+  z-index: -1;
+  inset: var(--atlas-look-ghost);
+  background: var(--atlas-look-ghost-image) center / var(--atlas-look-ghost-size, contain) no-repeat;
+  opacity: 0.36;
+}
+
+.atlas-token-portrait__effect {
+  inset: var(--atlas-look-effect);
+  background: var(--atlas-look-effect-image) center / contain no-repeat;
+}
+
+.atlas-token-portrait__effect--behind {
+  z-index: -1;
+}
+
+.atlas-token-portrait__effect--front {
+  z-index: 1;
+}

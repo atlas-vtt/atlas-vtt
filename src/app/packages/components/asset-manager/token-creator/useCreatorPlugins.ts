@@ -4,7 +4,7 @@ import { cardEdit, cardsGone, type CardHost } from '../../../../api/apiCardEdits
 import { editsStopped, tokenEditorEntries } from '../../../../api/apiTokenEditor';
 import type { CreatorRingHost } from '../../../../ringPanel/PreviewRing';
 import type { RingPanelEntry } from '../../../../ringPanel/ringPanelModel';
-import { holdStaged, releaseStaged } from '../../../../ringPanel/stagedPictures';
+import { keepHeld, releaseHeld } from '../../../../ringPanel/heldPictures';
 import { picturesOfLooks } from '../../../../tokenLooks/lookPictures';
 import { creatorDraft } from './creatorDraft';
 import { creatorRequests } from './creatorRequests';
@@ -60,13 +60,13 @@ export function useCreatorPlugins({ app, mode, previews, editToken, createTag, t
   useEffect(() => {
     const controller = new AbortController();
     stop.current = controller;
-    const stopHolding = holdStaged(() => picturesOfLooks(latest.current.previews));
+    const stopHolding = keepHeld(() => picturesOfLooks(latest.current.previews));
     return () => {
       controller.abort();
       cardsGone(host, new Set());
       stopHolding();
       // After the previews' own cleanup has kept the draft, which holds its cards' pictures on.
-      window.setTimeout(() => releaseStaged(picturesOfLooks(creatorDraft(mode)?.previews ?? [])), 0);
+      window.setTimeout(() => releaseHeld(picturesOfLooks(creatorDraft(mode)?.previews ?? [])), 0);
     };
   }, [host, mode]);
 

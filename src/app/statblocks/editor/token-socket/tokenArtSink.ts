@@ -3,7 +3,8 @@ import { AssetService, type TokenAsset } from '../../../services/AssetService';
 import type { TemplateField } from '../../model/templateTypes';
 import type { PaneEditController } from '../statblock-pane/paneEditContext';
 import type { HostArt } from '../values-sheet/sheetArt';
-import { artFile, artSrc, isTheArt, linkToken, makeToken, setArt, setRing, shownArt, unlinkToken } from './tokenSocketActions';
+import { artFile, artSrc, isTheArt, linkToken, makeToken, setArt, setLook, shownArt, unlinkToken } from './tokenSocketActions';
+import type { PanelChange } from '../../../ringPanel/ringPanelModel';
 import type { CardToken } from './useNoteTokens';
 import { t } from '../../../i18n';
 
@@ -28,7 +29,7 @@ export interface NoteArtSink extends ArtSinkBase {
   readonly kind: 'note';
   /** The note the tokens are linked to. */
   readonly notePath: string;
-  /** The token the art is, whose ring the panel's switch sets; null for art of no token. */
+  /** The token the art is, whose ring the panel's ring button sets; null for art of no token. */
   readonly framed: TokenAsset | null;
   /** The note's art as a vault image, which a token can be made of. */
   readonly artImage: TFile | null;
@@ -36,7 +37,7 @@ export interface NoteArtSink extends ArtSinkBase {
   readonly isTheArt: (token: CardToken) => boolean;
   readonly useArtOf: (token: CardToken) => Promise<void>;
   readonly unlink: (token: CardToken) => Promise<void>;
-  readonly setRing: (token: TokenAsset, showRing: boolean) => Promise<void>;
+  readonly setLook: (token: TokenAsset, change: PanelChange) => Promise<void>;
   readonly makeToken: (collectionId: string) => Promise<void>;
 }
 
@@ -73,7 +74,7 @@ export function noteArtSink(pane: PaneEditController, notePath: string, field: T
     unlink: async (token) => {
       if (await unlinkToken(app, token)) pane.announce(t('statblockEditor.token.unlinked', { name: token.name }));
     },
-    setRing: (token, showRing) => setRing(pane, token, showRing),
+    setLook: (token, change) => setLook(pane, token, change),
     makeToken: async (collectionId) => {
       await makeToken(app, notePath, collectionId);
     },

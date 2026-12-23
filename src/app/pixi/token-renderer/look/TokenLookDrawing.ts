@@ -1,4 +1,4 @@
-import { Container, Texture } from 'pixi.js';
+import { Container, Texture, type TextureSource } from 'pixi.js';
 import { IRON_RING_ID, shownBuiltInRing } from '../../../tokenLooks/builtInRings';
 import { layOutLook, type LaidPart, type LookBox, type LookClip, type LookLayout } from '../../../tokenLooks/lookLayout';
 import { lookSource } from '../../../tokenLooks/lookSource';
@@ -8,6 +8,7 @@ import { destroyTree } from '../../utils/destroyTree';
 import { getTokenRingOuterDiameter } from '../tokenRingMetrics';
 import { boxGeometry, discGeometry } from './clipGeometry';
 import { holdComposed, type ComposedHold, type Composition, type Placed } from './composedPictures';
+import { cutPart, cutsLive } from './cutMesh';
 import { holdLoadedPicture, holdPicture, ringTexture, type PictureHold } from './lookPictures';
 import { ART_PART_LABEL, gradientPainter, meshPart, scaledBox, spritePart, standInRing, turnPart, type DrawnPart, RING_PART_LABEL } from './lookParts';
 
@@ -33,6 +34,9 @@ export const LOOK_FRONT_LABEL = 'tokenLookFront';
 
 const OWN_ART = Object.freeze({ picture: null, scale: 1, x: 0, y: 0 });
 
+/** Sources seen showing a new frame: art that moves (a video, an animated image), which a composed picture would freeze. */
+const moving = new WeakSet<TextureSource>();
+
 /**
  * One token's look on the canvas, as `layOutLook` lays it out: effects behind, background, art cut by its clip, ring,
  * the art over the ring, effects in front. Its parts are plain sprites and meshes, batched with every other token's;
@@ -51,6 +55,10 @@ export class TokenLookDrawing {
   private shownRing: ShownRing | null = null;
   private drawnLayout: LookLayout | null = null;
   private destroyed = false;
+  /** The art drawn through a composed picture, watched for a new frame, and what stops watching it. */
+  private watched: { source: TextureSource; stop: () => void } | null = null;
+  /** The art last drawn through a composed picture; null where none was. */
+  private composedArt: Texture | null = null;
 
   /** `onRedrawn` hears when a picture arrived and the look was drawn again by itself. */
   constructor(private readonly onRedrawn: () => void) {}
@@ -93,6 +101,7 @@ export class TokenLookDrawing {
         const held = take(picture, false);
         return held?.texture ? held : null;
       });
+      this.watch(this.composedArt);
     } finally {
       for (const [url, held] of oldPictures) if (this.pictures.get(url) !== held) held.release();
       for (const [key, held] of oldComposed) if (this.composed.get(key) !== held) held.release();
@@ -107,6 +116,7 @@ export class TokenLookDrawing {
 
   destroy(): void {
     this.destroyed = true;
+    this.watch(null);
     this.clear();
     for (const held of this.pictures.values()) held.release();
     for (const held of this.composed.values()) held.release();
@@ -114,6 +124,27 @@ export class TokenLookDrawing {
     this.composed.clear();
     destroyTree(this.behind);
     destroyTree(this.front);
+  }
+
+  /**
+   * Watches art drawn through a composed picture for its first new frame: from then on it is cut as it is drawn
+   * (`cutPart`), so a video or an animated image keeps moving inside a ring's shape and under its mask.
+   */
+  private watch(art: Texture | null): void {
+    const source = art && !moving.has(art.source) ? art.source : null;
+    if (this.watched?.source === source) return;
+    this.watched?.stop();
+    this.watched = null;
+    if (!source) return;
+    const moved = (): void => {
+      moving.add(source);
+      this.watch(null);
+      if (this.destroyed || !this.last) return;
+      this.draw(this.last);
+      this.onRedrawn();
+    };
+    source.once('update', moved);
+    this.watched = { source, stop: () => source.off('update', moved) };
   }
 
   private await(url: string, held: PictureHold): void {
@@ -158,6 +189,7 @@ export class TokenLookDrawing {
     const colourTint = tokenRingTint(input.colour);
 
     this.clear();
+    this.composedArt = null;
     for (const laid of layout.parts) {
       const part = this.partOf(laid, { look, input, art, artKey, shape, ringPicture, tint, colourTint, hold });
       if (!part) continue;
@@ -189,8 +221,11 @@ export class TokenLookDrawing {
         const fillTint = background.kind === 'colour' ? tokenRingTint(background.colour) : undefined;
         return this.clipped({ texture: fill, box: laid.box }, laid.clip, shape, 'tokenBackground', `background:${fill.source.uid}`, fillTint);
       }
-      case 'art':
-        return art && this.clipped({ texture: art, box: laid.box }, laid.clip, shape, ART_PART_LABEL, artKey);
+      case 'art': {
+        if (!art) return null;
+        const cutter = laid.clip && 'box' in laid.clip && shape ? { texture: shape, box: laid.clip.box } : null;
+        return cutter ? this.cutArt({ texture: art, box: laid.box }, cutter, ART_PART_LABEL, artKey) : this.clipped({ texture: art, box: laid.box }, laid.clip, shape, ART_PART_LABEL, artKey);
+      }
       case 'ring': {
         const box = scaledBox(laid.box, input.ringScale);
         const texture = ringPicture && look.ring ? ringTexture(look.ring, ringPicture, tint) : null;
@@ -201,10 +236,19 @@ export class TokenLookDrawing {
         if (!art) return null;
         if (laid.cut === 'below') return meshPart(art, boxGeometry(laid.box, 0), 'tokenArtOver');
         const mask = look.over?.kind === 'mask' ? hold(look.over.mask)?.texture : null;
-        if (!mask) return null;
-        return this.composedPart({ key: `over|${artKey}|${mask.source.uid}`, frame: laid.box, picture: { texture: art, box: laid.box }, cutter: { texture: mask, box: laid.box } }, laid.box, 'tokenArtOver');
+        return mask ? this.cutArt({ texture: art, box: laid.box }, { texture: mask, box: laid.box }, 'tokenArtOver', `over|${artKey}`) : null;
       }
     }
+  }
+
+  /**
+   * The art kept where `cutter` is opaque (a ring's shape, a painted mask): a picture composed once and shared while it
+   * stands still, cut as it is drawn once it moves (`moving`), so all of it moves together with what lies around it.
+   */
+  private cutArt(picture: Placed, cutter: Placed, label: string, key: string): DrawnPart {
+    if (moving.has(picture.texture.source) && cutsLive(picture, cutter)) return cutPart(picture, cutter, label);
+    this.composedArt = picture.texture;
+    return this.composedPart({ key: `${key}|${cutter.texture.source.uid}|${boxKey(picture.box, cutter.box)}`, frame: cutter.box, picture, cutter }, cutter.box, label);
   }
 
   /** `picture` cut by `clip`: a disc is a mesh of the circle, a ring's shape a picture composed once per pair, no clip the picture whole. */
