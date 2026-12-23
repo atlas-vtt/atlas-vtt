@@ -26,7 +26,7 @@ export interface VellumOrder {
 /** The quick vellum a panel or card shows at once; the stored one is made at the size the token needs. */
 export const QUICK_VELLUM = { minSize: 32, maxSize: 192, quality: 0.85 } as const;
 /** A stored vellum: as many pixels as the art has across it, never more than a token's whole art. */
-export const STORED_VELLUM = { minSize: 64, maxSize: 1024, quality: 0.85 } as const;
+export const STORED_VELLUM = { minSize: 64, maxSize: 1024, quality: 0.92 } as const;
 
 type Size = typeof QUICK_VELLUM | typeof STORED_VELLUM;
 

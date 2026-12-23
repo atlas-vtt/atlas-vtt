@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { Asset } from '../../../src/app/services/AssetService';
+import { belongingsOf, trashedOnDelete } from '../../../src/app/services/assetBelongings';
+import { madeForLook } from '../../../src/app/services/assetImageFiles';
 import { lookWith } from '../../../src/app/ringPanel/ringPanelModel';
 import { cardVellumChoice } from '../../../src/app/ringPanel/vellum/cardVellum';
 import { vellumAsked } from '../../../src/app/ringPanel/vellum/liveVellum';
@@ -144,5 +147,16 @@ describe('where vellum lies and the art on it', () => {
     expect(frame.aspect).toBeCloseTo(1.3, 3);
     const bare = vellumFrame(shown({ ring: null, art: { picture: 'a.webp', scale: 1, x: 0, y: 0 } }), { width: 1, height: 1 })!;
     expect(bare.placement.width).toBeCloseTo(1, 3);
+  });
+});
+
+describe('a vellum picture with its token', () => {
+  it('travels as a shared picture Atlas made: bundles and copies carry it, a delete leaves it while anything still shows it', () => {
+    const token = { id: 'token-1', type: 'token', name: 'Imp', imagePath: 'atlas-vtt/assets/Imp.webp', collection: 'Default', tags: [], look: { background: VELLUM } } as unknown as Asset;
+    const files = belongingsOf(token);
+    expect(files).toContainEqual({ path: VELLUM.picture, role: 'token-image', shared: true });
+    expect(madeForLook(VELLUM.picture)).toBe(true);
+    expect(trashedOnDelete(files, (path) => path === VELLUM.picture, new Set())).not.toContain(VELLUM.picture);
+    expect(trashedOnDelete(files, () => false, new Set())).toContain(VELLUM.picture);
   });
 });
