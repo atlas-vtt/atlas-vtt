@@ -37,6 +37,8 @@ import { sceneTokens } from '../../tokens/offMap';
 import { everyLevelObjects } from '../../levels/levelObjects';
 import { getDomHost } from '../../host/dom';
 import { portalHost } from '../../host/portalHost';
+import { EditTokenRing } from '../../ringPanel/EditTokenRing';
+import type { PlacedLook } from '../../ringPanel/placedLook';
 
 interface EditTokenValues {
   name: string;
@@ -47,9 +49,13 @@ interface EditTokenValues {
   maxima: Record<string, number | undefined>;
   vision: VisionForm;
   light: LightForm;
+  /** The token's own look, live colour and ring switch. */
+  ring: PlacedLook;
 }
 
 interface EditTokenModalProps {
+  app: App;
+  token: TokenEntity;
   initial: EditTokenValues;
   /** The resources of the map's collection, in the order they show. */
   definitions: readonly ResourceDefinition[];
@@ -68,7 +74,7 @@ interface EditTokenModalProps {
  * vision) and the light it carries on the right, so the fields are read and tabbed through
  * column by column. A dialog too narrow for two columns stacks them in the same order.
  */
-function EditTokenModalInner({ initial, definitions, lighting, speedContext, statblock, onSave, onClose }: EditTokenModalProps): React.ReactElement {
+function EditTokenModalInner({ app, token, initial, definitions, lighting, speedContext, statblock, onSave, onClose }: EditTokenModalProps): React.ReactElement {
   const inherited = useStatblockSenses(statblock);
   const resourceDefaults = useStatblockResourceDefaults(statblock, definitions);
   const statblockSpeed = useStatblockSpeed(statblock, speedContext.settings);
@@ -80,6 +86,7 @@ function EditTokenModalInner({ initial, definitions, lighting, speedContext, sta
   );
   const [vision, setVision] = useState(initial.vision);
   const [light, setLight] = useState(initial.light);
+  const [ring, setRing] = useState(initial.ring);
   const [dialog, setDialog] = useState<HTMLDivElement | null>(null);
   useAnchoredTop(dialog);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -101,6 +108,7 @@ function EditTokenModalInner({ initial, definitions, lighting, speedContext, sta
       maxima: Object.fromEntries(definitions.map(({ key }) => [key, parseNumberInput(maxInputs[key] ?? '')])),
       vision,
       light,
+      ring,
     }, resourceDefaults);
   };
 
@@ -152,6 +160,7 @@ function EditTokenModalInner({ initial, definitions, lighting, speedContext, sta
                 defaults={resourceDefaults}
               />
             )}
+            <EditTokenRing app={app} token={token} value={ring} onChange={setRing} />
             <TokenVisionSection vision={vision} onChange={setVision} context={context} />
           </div>
           <div className="atlas-edit-token__column">
@@ -222,6 +231,7 @@ export function openEditTokenModal(
     maxima: Object.fromEntries(definitions.map(({ key }) => [key, character?.resources?.[key]?.max])),
     vision: visionForm(token.vision, lighting.senses),
     light: lightForm(token.light, lighting.lightPresets),
+    ring: { look: token.look, ringColor: token.ringColor, showRing: token.showRing },
   };
 
   /**
@@ -240,6 +250,7 @@ export function openEditTokenModal(
       ...(changed('speed') && { speed: values.speed }),
       ...(changed('vision') && { vision: visionFromForm(values.vision) }),
       ...(changed('light') && { light: lightFromForm(values.light) }),
+      ...(changed('ring') && { look: values.ring.look, ringColor: values.ring.ringColor, showRing: values.ring.showRing }),
       ...(maxima.length > 0 && current && buildResourceEdits(
         current.kind === 'character' ? current : {},
         maxima.map((definition) => ({ definition, max: values.maxima[definition.key] })),
@@ -254,6 +265,8 @@ export function openEditTokenModal(
   root.render(
     <TooltipProvider delayDuration={300}>
       <EditTokenModalInner
+        app={app}
+        token={token}
         initial={initial}
         lighting={lighting}
         speedContext={speedContext}

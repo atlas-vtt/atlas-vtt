@@ -35,6 +35,7 @@ import type { ConditionDefinition } from '../types/collectionSettingsTypes';
 import { runInBackground } from '../utils/backgroundTask';
 import { actionOf, PRIMARY_ORDER, WHOLE_SELECTION, type SelectionAction } from './selectionActions';
 import { deleteWholeSelection, groupOf } from './wholeSelection';
+import { ringActions } from '../ringPanel/ringActions';
 
 /** What the actions of a token need of the view it stands in. */
 export interface TokenActionHost {
@@ -55,22 +56,9 @@ export interface TokenActionHost {
   paste(): void;
   /** Opens the token's statblock preview at a point of the window, as a held Mod over the token does. */
   preview(character: Character, at: { x: number; y: number }): void;
+  /** Opens the ring panel for these tokens beside a point of the window. */
+  ringPanel(tokenIds: readonly string[], at: { x: number; y: number }): void;
 }
-
-const RING_COLORS = (): { name: string; value: string | null }[] => [
-  { name: t('color.default'), value: null },
-  { name: t('color.blue'), value: '#086ddd' },
-  { name: t('color.orange'), value: '#ec7500' },
-  { name: t('color.red'), value: '#e93147' },
-  { name: t('color.yellow'), value: '#e0ac00' },
-  { name: t('color.brown'), value: '#a97142' },
-  { name: t('color.purple'), value: '#7852ee' },
-  { name: t('color.green'), value: '#08b94e' },
-  { name: t('color.pink'), value: '#d53984' },
-  { name: t('color.cyan'), value: '#00bfbc' },
-  { name: t('color.gray'), value: '#ababab' },
-  { name: t('color.white'), value: '#ffffff' },
-];
 
 /** The selected tokens when `tokenId` is one of them, otherwise that token alone. */
 function targetsOf(state: ViewAtlasState, tokenId: string): string[] {
@@ -256,16 +244,8 @@ export function tokenActions(host: TokenActionHost, token: TokenEntity, at: { x:
     if (create) add(actionOf('create-statblock', create));
   }
 
-  // Ring colour of the selection in one undo step; the token's colour is ticked
-  add({
-    kind: 'choices', id: 'ring', enabled: true, label: t('token.ringColor'), icon: 'circle',
-    choices: RING_COLORS().map((color) => ({
-      type: 'item' as const,
-      label: color.name,
-      checked: color.value === token.ringColor || (color.value === null && !token.ringColor),
-      onClick: () => store.getState().updateTokens(targets.map((id) => ({ id, changes: { ringColor: color.value ?? undefined } }))),
-    })),
-  });
+  // The ring panel and the ring colour, for the selection
+  for (const action of ringActions(host, token, targets, at)) add(action);
 
   // One change of a resource for every selected token that holds it (an area's damage), the GM's
   const resources = host.resources();

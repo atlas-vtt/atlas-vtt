@@ -71,8 +71,8 @@ export function RingTiles({ tiles, chosen, defaultKey, look, art, onChoose, onMe
   const [focused, setFocused] = useState<string | null>(null);
   const stop = keys.includes(focused ?? '\0') ? focused : chosen !== null && keys.includes(chosen) ? chosen : keys[0] ?? null;
 
+  /** Focuses a tile; its `onFocus` makes it the tab stop. */
   const focusTile = (key: string): void => {
-    setFocused(key);
     grid.current?.querySelector<HTMLElement>(`[data-ring-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: false });
   };
 

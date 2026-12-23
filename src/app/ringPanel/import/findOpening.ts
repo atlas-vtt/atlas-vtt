@@ -1,4 +1,5 @@
 import type { RingOpening } from '../../tokenLooks/lookTypes';
+import { clamp } from '../../utils/math';
 
 /** A picture's transparency: one alpha value per pixel, row by row. */
 export interface AlphaPicture {
@@ -32,8 +33,6 @@ const NOTCH = 0.03;
 /** A hole is no circle where more of it than this lies beyond the art's disc (a gap behind the ring), or the disc reaches out of the frame. */
 const MISFIT = { gap: 0.03, leak: 0.01 };
 const RAYS = 90;
-
-const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
 /** Marks the see-through pixels that reach the picture's edge; the others are holes inside the ring. */
 function outside({ alpha, width, height }: AlphaPicture): Uint8Array {

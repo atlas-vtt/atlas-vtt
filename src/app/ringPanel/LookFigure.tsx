@@ -1,7 +1,7 @@
 import React from 'react';
 import { layOutLook, type LaidPart, type LookBox } from '../tokenLooks/lookLayout';
 import { pictureAddress } from './pictureAddress';
-import type { PictureRef, ShownBackground, ShownLook } from '../tokenLooks/shownLook';
+import type { ShownBackground, ShownLook } from '../tokenLooks/shownLook';
 import './look-figure.scss';
 
 /** The token's art as the figure loads it: an address and the picture's size, which a whole picture's proportions follow. */

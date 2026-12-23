@@ -1,36 +1,37 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { App } from 'obsidian';
-import { useAtlasSettings } from '../keyboard/useMapHotkeys';
-import { LabelTooltip } from '../packages/components/primitives/tooltip';
-import { BUILT_IN_RING_IDS, builtInRing, IRON_RING_ID } from '../tokenLooks/builtInRings';
 import { SettingChoiceRow } from '../react/components/command-palette/SettingRows';
-import { SettingsService } from '../services/SettingsService';
+import { RingLibrary } from '../services/rings/RingLibrary';
+import { RingButton } from '../ringPanel/RingButton';
+import { RingPanel } from '../ringPanel/RingPanel';
+import { RingPopover } from '../ringPanel/RingPopover';
+import { useDefaultRing } from '../ringPanel/useRingLibrary';
+import { lookSource } from '../tokenLooks/lookSource';
 import { t } from '../i18n';
-import './token-ring-choice.scss';
 
-/** The default ring, one of the built-in rings, each as its picture and named by its tooltip, to click. */
+/** The default ring, which every token without a ring of its own wears: a button that opens the ring panel's rings. */
 export function TokenRingRow({ app }: { app: App }): React.JSX.Element {
-  const settings = useAtlasSettings(SettingsService.forApp(app));
-  const chosen = settings ? settings.get('tokenRing') : IRON_RING_ID;
-  const rings = BUILT_IN_RING_IDS.map((id) => builtInRing(id)!);
+  const defaultRing = useDefaultRing(app);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const ring = defaultRing.id === null ? null : RingLibrary.forApp(app).get(defaultRing.id);
+  const shown = lookSource.defaultRing();
   return (
-    <SettingChoiceRow label={t('appearance.tokenRing')}>
-      <div className="atlas-token-ring-choice" role="radiogroup" aria-label={t('appearance.tokenRing')}>
-        {rings.map(({ id, name, picture }) => (
-          <LabelTooltip key={id} label={name}>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={id === chosen}
-              aria-label={name}
-              className="atlas-token-ring-choice__option"
-              onClick={() => settings?.set('tokenRing', id)}
-            >
-              <img src={picture} alt="" draggable={false} />
-            </button>
-          </LabelTooltip>
-        ))}
+    <SettingChoiceRow label={t('ringPanel.defaultRing')}>
+      <div className="atlas-default-ring">
+        <RingButton ring={ring} label={t('ringPanel.defaultRing')} open={anchor !== null} onClick={(button) => setAnchor((open) => (open ? null : button))} />
       </div>
+      {anchor && (
+        <RingPopover anchor={anchor} onClose={() => setAnchor(null)} label={t('ringPanel.defaultRing')}>
+          <RingPanel
+            app={app}
+            part="rings"
+            values={[{ ring: defaultRing.id, colour: null, background: undefined, over: false }]}
+            look={{ ring: shown, colour: null, background: null, art: { picture: null, scale: 1, x: 0, y: 0 }, over: null, effects: [] }}
+            art={null}
+            onChange={(change) => { if ('ring' in change) defaultRing.set(change.ring); }}
+          />
+        </RingPopover>
+      )}
     </SettingChoiceRow>
   );
 }

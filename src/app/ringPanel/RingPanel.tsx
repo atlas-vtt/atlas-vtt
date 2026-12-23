@@ -50,7 +50,8 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', entr
   const [menu, setMenu] = useState<OpenTileMenu | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState<LibraryRing | null>(null);
-  const [focusRequest, setFocusRequest] = useState(0);
+  // The chosen tile takes focus as the panel opens, so keys reach the panel and not what opened it.
+  const [focusRequest, setFocusRequest] = useState(1);
   const importer = useRingImport(app);
 
   const tiles = useMemo((): TileRing[] => {

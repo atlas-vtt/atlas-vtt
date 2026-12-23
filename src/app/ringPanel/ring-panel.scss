@@ -370,3 +370,32 @@ $tile-figure: 62px;
   height: $icon-s;
   color: var(--text-muted);
 }
+
+// A placed token's ring in its Edit token dialog: its name, the ring as a button, the way back to its library token's look.
+.atlas-edit-token__ring {
+  display: flex;
+  align-items: center;
+  gap: $spacing-s;
+}
+
+.atlas-edit-token__ring-label {
+  flex: none;
+  color: var(--text-muted);
+  font-size: $font-ui-small;
+}
+
+.atlas-vtt-plugin .atlas-edit-token__ring .atlas-ring-button {
+  flex: 1 1 auto;
+}
+
+.atlas-vtt-plugin .atlas-edit-token__ring-reset {
+  @include atlas-icon-button;
+  width: $button-height-m;
+  height: $button-height-m;
+}
+
+.atlas-default-ring {
+  flex: none;
+  width: 220px;
+  max-width: 100%;
+}
