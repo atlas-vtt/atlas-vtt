@@ -88,16 +88,24 @@ export function sidecarPath(asset: Asset): string | null {
   return asset.type === 'map' || asset.type === 'scene' ? assetJsonPath(asset) : null;
 }
 
-/** Every vault path an asset record owns: a token's look pictures too, so no check takes one in as a token of its own. */
+/** Every vault path an asset record owns. */
 export function ownedPaths(asset: Asset): string[] {
   const record = asset.type === 'token' || asset.type === 'note' ? recordFilePath(asset) : null;
-  const look = asset.type === 'token' ? lookPictures(asset.look) : [];
-  return [primaryPath(asset), sidecarPath(asset), record, ...look].filter((path): path is string => Boolean(path));
+  return [primaryPath(asset), sidecarPath(asset), record].filter((path): path is string => Boolean(path));
 }
 
-/** The paths owned by any asset in the index. */
+/**
+ * The paths an asset record owns or shows besides, which no check may take in as an asset of its own
+ * or hand to another record whose file moved: a token's look pictures too. They may be shared, so
+ * they decide nothing about whose a file is.
+ */
+export function claimedPaths(asset: Asset): string[] {
+  return asset.type === 'token' ? [...ownedPaths(asset), ...lookPictures(asset.look)] : ownedPaths(asset);
+}
+
+/** The paths any asset in the index owns or shows (`claimedPaths`). */
 export function indexedPaths(metadata: AssetMetadata): Set<string> {
-  return new Set(Object.values(metadata.assets).flatMap(ownedPaths));
+  return new Set(Object.values(metadata.assets).flatMap(claimedPaths));
 }
 
 /** Token lists of a group asset: the top-level one and the copy inside its JSON payload. */
