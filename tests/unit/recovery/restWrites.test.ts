@@ -7,6 +7,7 @@ import { getHistoryStore } from '../../../src/app/stores/history';
 import type { Character } from '../../../src/app/types';
 import type { TokenAsset } from '../../../src/app/services/AssetService';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
+import { collectionOnly, HP } from '../../mocks/resourceFixtures';
 import { FIELDS, character as restCharacter, row } from './restFixtures';
 
 const party = vi.hoisted(() => ({ value: vi.fn(() => ({ current: 4, max: 6, maxByHand: true })), setValue: vi.fn(() => true) }));
@@ -25,6 +26,7 @@ function setUp() {
   };
   store.setState({ persistenceEnabled: false, objects: { ...store.getState().objects, tokens } });
   const record = { uses: [row('Wand', 3, 3)] };
+  const holds: CharacterRest['holds'] = [{ store, tokenIds: ['a', 'b'], rules: collectionOnly([HP]) }];
   const rest: CharacterRest = {
     asset: ASSET,
     notePath: 'Mira.md',
@@ -33,7 +35,8 @@ function setUp() {
     record,
     buttons: [],
     character: restCharacter(),
-    holds: [{ store, tokenIds: ['a', 'b'] }],
+    holds,
+    resourceHolds: () => holds,
     resourcePlace: (key) => (key === 'hp' || key === 'hitDice' ? { kind: 'token', store, tokenId: 'a' } : key === 'stress' ? { kind: 'party', campaignId: 'camp' } : null),
   };
   return { app, store, rest, record };

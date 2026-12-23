@@ -1,8 +1,8 @@
 import { statblockResourceValue } from './statblockResourceValues';
-import { holdsValue, startingValue, withCurrent } from './resourceValues';
+import { holdsValue, withCurrent } from './resourceValues';
 import { parseResourceValue, resolveField } from './resourceFields';
-import type { ResourceDefinition, ResourceHolder, ResourceValue } from './resourceTypes';
-import { shownFieldsOf } from '../statblocks/model/resolvedTypes';
+import { readingParts } from './otherReadings';
+import type { HeldValue, Reading, ReadingValues, ResourceDefinition, ResourceHolder, ResourceValue } from './resourceTypes';
 import { NO_MEANINGS, type FieldMeanings } from '../statblocks/resolve/fieldMeanings';
 
 /** A statblock's fields with the meanings of its template, as the resolver gives them. */
@@ -13,12 +13,15 @@ export interface StatblockFields {
   emptyFields?: readonly string[];
 }
 
+/** All a statblock is read by for a resource. */
+type StatblockResource = Pick<ResourceDefinition, 'key' | 'field' | 'direction'>;
+
 /**
  * Whether the statblock says the creature has none of a resource: its field is there but
  * empty, or holds a quantity too small to show (0 hit points). An absent field, or text that is
  * no quantity yet, says nothing: a read without a base statblock or a value being typed.
  */
-function statesNone(record: Readonly<Record<string, unknown>>, definition: ResourceDefinition, meanings: FieldMeanings): boolean {
+function statesNone(record: Readonly<Record<string, unknown>>, definition: StatblockResource, meanings: FieldMeanings): boolean {
   const value = resolveField(record, definition.field, meanings);
   if (value === undefined) return false;
   if (value === null || (typeof value === 'string' && value.trim() === '')) return true;
@@ -32,17 +35,10 @@ function statedRecord(record: Readonly<Record<string, unknown>>, emptyFields: re
 }
 
 /** How a held value takes the maximum its statblock now gives. */
-type TakeMax = (definition: ResourceDefinition, held: ResourceValue, fromStatblock: ResourceValue) => ResourceValue;
+type TakeMax = (definition: StatblockResource, held: ResourceValue, fromStatblock: ResourceValue) => ResourceValue;
 
 /** The current value is kept, within the new maximum. */
 const keepCurrent: TakeMax = (_definition, held, fromStatblock) => withCurrent(fromStatblock, held.current);
-
-/**
- * A held value of a resource that now reads another field: where it starts (full when draining,
- * empty when filling) it starts again from the new field, any other keeps its current value.
- */
-const restartAtStart: TakeMax = (definition, held, fromStatblock) =>
-  held.current === startingValue(definition, held.max).current ? fromStatblock : keepCurrent(definition, held, fromStatblock);
 
 /**
  * A linked token's resources after its statblock changed: each defined
@@ -53,7 +49,7 @@ const restartAtStart: TakeMax = (definition, held, fromStatblock) =>
 export function syncedResources(
   token: ResourceHolder,
   record: Readonly<Record<string, unknown>>,
-  definitions: readonly ResourceDefinition[],
+  definitions: readonly StatblockResource[],
   meanings: FieldMeanings = NO_MEANINGS,
   emptyFields: readonly string[] = [],
   takeMax: TakeMax = keepCurrent,
@@ -73,70 +69,22 @@ export function syncedResources(
   return next;
 }
 
-interface LinkedToken extends ResourceHolder {
-  statblockPath?: string | undefined;
-}
-
-/** Where linked tokens are read and changed: the map's store. */
-export interface ResourceTokens {
-  tokens(): Readonly<Record<string, LinkedToken>>;
-  apply(entries: Array<{ id: string; changes: { resources: Record<string, ResourceValue> } }>): void;
-}
-
-/** The definitions of `next` that read another statblock field than the definition of their key in `previous`. */
-export function refieldedResources(previous: readonly ResourceDefinition[], next: readonly ResourceDefinition[]): ResourceDefinition[] {
-  const fields = new Map(previous.map((definition) => [definition.key, definition.field]));
-  return next.filter((definition) => fields.has(definition.key) && fields.get(definition.key) !== definition.field);
-}
-
-/**
- * Linked tokens follow their statblock for the resources of `definitions`: each starts those it
- * does not hold yet and its statblock has (a resource added to the collection after it was
- * placed, or a map from before resources), and re-reads those of `refielded` it holds, which now
- * read another statblock field: unless set by hand (`overriddenMax`), such a value takes the new
- * field's maximum, a value where it starts restarting, and leaves the token where the statblock
- * empties the field. Other values stay, as does a value whose new field the statblock lacks.
- */
-export async function followStatblockResources(
-  host: ResourceTokens,
-  definitions: readonly ResourceDefinition[],
-  refielded: readonly ResourceDefinition[],
-  readStatblock: (path: string) => Promise<StatblockFields | null>,
-): Promise<void> {
-  const missing = (token: LinkedToken): ResourceDefinition[] => definitions.filter((definition) => !token.resources?.[definition.key]);
-  const following = (token: LinkedToken): ResourceDefinition[] =>
-    refielded.filter((definition) => token.resources?.[definition.key] && !token.overriddenMax?.includes(definition.key));
-  const concerned = (): Array<[string, LinkedToken & { statblockPath: string }]> => Object.entries(host.tokens())
-    .filter((entry): entry is [string, LinkedToken & { statblockPath: string }] => Boolean(entry[1].statblockPath))
-    .filter(([, token]) => missing(token).length > 0 || following(token).length > 0);
-
-  // ponytail: reads the statblock of every token missing a resource on each call; remember
-  // statblocks with nothing to add if maps with hundreds of them load slowly.
-  const paths = [...new Set(concerned().map(([, token]) => token.statblockPath))];
-  if (paths.length === 0) return;
-  const records = new Map(await Promise.all(paths.map(async (path) => [path, await readStatblock(path)] as const)));
-
-  // Read the tokens again: they may have changed while the statblocks were read.
-  const entries: Parameters<ResourceTokens['apply']>[0] = [];
-  for (const [id, token] of concerned()) {
-    const statblock = records.get(token.statblockPath);
-    if (!statblock) continue;
-    const fields = shownFieldsOf(statblock);
-    const resources = syncedResources(token, fields, following(token), statblock.meanings, statblock.emptyFields, restartAtStart);
-    for (const definition of missing(token)) {
-      const value = statblockResourceValue(fields, definition, statblock.meanings);
-      if (value) resources[definition.key] = value;
-    }
-    if (JSON.stringify(resources) !== JSON.stringify(token.resources ?? {})) entries.push({ id, changes: { resources } });
-  }
-  if (entries.length > 0) host.apply(entries);
-}
-
-/** Linked tokens start every resource of `definitions` they do not hold yet and their statblock has. Values they hold stay. */
-export function fillMissingResources(
-  host: ResourceTokens,
-  definitions: readonly ResourceDefinition[],
-  readStatblock: (path: string) => Promise<StatblockFields | null>,
-): Promise<void> {
-  return followStatblockResources(host, definitions, [], readStatblock);
+/** What the token holds by the readings that do not apply now, after its statblock changed: each takes the maximum of its own field, as `syncedResources` does. */
+export function syncedReadings(
+  token: ResourceHolder,
+  record: Readonly<Record<string, unknown>>,
+  meanings: FieldMeanings = NO_MEANINGS,
+  emptyFields: readonly string[] = [],
+): Record<string, ReadingValues> | undefined {
+  const readings = Object.entries(token.otherReadings ?? {}).flatMap(([key, values]): [string, ReadingValues][] => {
+    const synced = Object.entries<HeldValue | undefined>(values).flatMap(([reading, held]): [string, HeldValue][] => {
+      if (!held) return [];
+      const parts = readingParts(reading as Reading);
+      if (held.maxByHand || !parts) return [[reading, held]];
+      const value = syncedResources({ resources: { [key]: held } }, record, [{ key, ...parts }], meanings, emptyFields)[key];
+      return value ? [[reading, value]] : [];
+    });
+    return synced.length > 0 ? [[key, Object.fromEntries(synced)]] : [];
+  });
+  return readings.length > 0 ? Object.fromEntries(readings) : undefined;
 }

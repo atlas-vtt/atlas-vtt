@@ -2,7 +2,9 @@ import { setIcon } from 'obsidian';
 import { scrollWithin } from '../../../utils/scrollWithin';
 import { WIDGET_ICON_PATHS, WIDGET_ICON_VIEW_BOX } from '../../../types/widgetIcons';
 import type { CampaignChoice } from '../campaignChoices.ts';
-import { textButton } from './controls.ts';
+import type { TableRules } from '../tableRules.ts';
+import { renderNewCampaign, type NewCampaignActions } from './newCampaign.ts';
+import { renderRulesChoice, type RulesChoiceActions } from './rulesChoice.ts';
 import { t } from '../../../i18n';
 
 /** The campaigns a table can start on, and the one it would start on now. */
@@ -13,17 +15,18 @@ export interface CampaignPick {
   readonly chosen: string | null;
   /** What the GM typed into the search; only campaigns whose name holds it show. */
   readonly query: string;
+  /** Whose rules the table's maps play by; absent or null where the campaign's and this map's are the same. */
+  readonly rules?: TableRules | null;
+  /** In a vault without campaigns: the name typed for the first one, and what is wrong with it once Start was pressed. */
+  readonly name?: string;
+  readonly nameError?: string | null;
 }
 
 /** What the picker's controls do. */
-export interface CampaignPickerActions {
+export interface CampaignPickerActions extends NewCampaignActions, RulesChoiceActions {
   choose(campaignId: string): void;
   /** Keeps what the GM typed, for the next drawing; the picker filters by itself, without one. */
   search(query: string): void;
-  /** Starts the table on the chosen campaign (Enter or a double click on a campaign). */
-  start(): void;
-  /** Opens Atlas's dashboard, where campaigns are made. */
-  openCampaigns(): void;
 }
 
 /**
@@ -134,8 +137,8 @@ function searchField(parent: HTMLElement, query: string): { field: HTMLInputElem
  * The step before a table starts: which campaign it plays. Each campaign shows its world map, name,
  * when it was played and its players; the chosen one is ringed and ticked. The list has room for five
  * and scrolls past them, and the search above it finds a campaign by its name. Where the chosen one
- * keeps a game system of its own, a line under them says so. A vault without campaigns gets the way
- * to make one.
+ * plays by other rules than this map's collection, the choice between the two stands under them. A
+ * vault without campaigns gets the field that names the first one.
  */
 export function renderCampaignPicker(parent: HTMLElement, pick: CampaignPick, actions: CampaignPickerActions, disabled = false): void {
   const section = parent.createDiv({ cls: 'atlas-online-campaigns' });
@@ -147,8 +150,7 @@ export function renderCampaignPicker(parent: HTMLElement, pick: CampaignPick, ac
     return;
   }
   if (list.length === 0) {
-    section.createDiv({ cls: 'atlas-online-help atlas-online-campaigns__note', text: t('online.noCampaigns') });
-    textButton(section, t('online.openDashboard'), () => actions.openCampaigns()).dataset.focusKey = 'open-campaigns';
+    renderNewCampaign(section, label.id, pick, actions, disabled);
     return;
   }
   const { field, clear } = searchField(section, pick.query);
@@ -162,8 +164,7 @@ export function renderCampaignPicker(parent: HTMLElement, pick: CampaignPick, ac
   });
   const none = box.createDiv({ cls: 'atlas-online-help atlas-online-campaigns__none', text: t('online.noCampaignMatch') });
   field.disabled = disabled;
-  // The campaign's rules win over the collections' on every map it plays (`rulesForMap`): units, conditions, resources.
-  if (list.some((choice) => choice.id === pick.chosen && choice.ownSystem)) section.createDiv({ cls: 'atlas-online-help atlas-online-campaigns__system', text: t('online.campaignOwnSystem') });
+  renderRulesChoice(section, pick.rules ?? null, actions, disabled);
 
   /** Shows the campaigns the search finds, and says so where it finds none. */
   const filter = (): CampaignChoice[] => {

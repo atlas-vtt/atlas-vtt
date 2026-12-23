@@ -16,8 +16,8 @@ interface HeldRest {
   readonly asks: (() => boolean)[];
   readonly end: Promise<RestEnd>;
   isBeingTaken: boolean;
-  /** The GM gave it by hand while it waited. */
-  isGiven: boolean;
+  /** How it ended before its turn: `done` where the GM gave it by hand, `dropped` where one asked for later took its place. It stays ended, though those who asked for it might again. */
+  over: 'done' | 'dropped' | null;
 }
 
 /** Names as people compare them: two templates' "Long rest" are one rest. */
@@ -52,7 +52,8 @@ export class Resting {
       same.asks.push(asks);
       return same.end;
     }
-    const rest: HeldRest = { asks: [asks], isBeingTaken: false, isGiven: false, end: this.last.then(() => this.inTurn(key, rest, path, character, request)) };
+    if (same !== undefined) same.over = 'dropped';
+    const rest: HeldRest = { asks: [asks], isBeingTaken: false, over: null, end: this.last.then(() => this.inTurn(key, rest, path, character, request)) };
     this.held.set(key, rest);
     this.last = rest.end.catch(() => undefined);
     return rest.end;
@@ -64,7 +65,7 @@ export class Resting {
     const rest = this.held.get(key);
     if (rest === undefined) return true;
     if (rest.isBeingTaken) return false;
-    rest.isGiven = true;
+    rest.over = 'done';
     this.held.delete(key);
     return true;
   }
@@ -79,11 +80,10 @@ export class Resting {
   }
 
   private async inTurn(key: string, rest: HeldRest, path: string, character: string, request: RestRequest): Promise<RestEnd> {
-    if (rest.isGiven) return 'done';
+    if (rest.over !== null) return rest.over;
     rest.isBeingTaken = this.isDue(rest);
     const outcome = rest.isBeingTaken ? await this.taking(path, character, request) : 'dropped';
-    // One asked for after nobody wanted this one any longer has its place already
-    if (this.held.get(key) === rest) this.held.delete(key);
+    this.held.delete(key);
     if (outcome === 'done') this.ports.taken(character, request.button);
     return outcome;
   }

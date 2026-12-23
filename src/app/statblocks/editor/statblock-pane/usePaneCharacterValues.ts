@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import type { App } from 'obsidian';
 import { PartySync } from '../../../campaigns/partyValues/PartySync';
+import { PlayedRules } from '../../../campaigns/playedRules';
 import { characterOfNote } from '../../../characters/playerCharacters';
 import { characterRestOf } from '../../../recovery/characterRest';
-import { collectionResources } from '../../../resources/collectionResources';
 import type { ResourceDefinition, ResourceValue } from '../../../resources/resourceTypes';
 import { AssetService } from '../../../services/AssetService';
 import { openMapViews } from '../../../services/collectionScenes';
@@ -32,11 +32,13 @@ function watchValues(app: App, refresh: () => void): () => void {
     app.workspace.on('layout-change', () => { watchStores(); settled(); }),
     app.workspace.on(COLLECTION_SETTINGS_CHANGED, settled),
   ];
+  const stopRules = PlayedRules.forApp(app)?.onChange(settled);
   const stopParty = PartySync.forApp(app)?.onChange(settled);
   return () => {
     if (timer !== null) window.clearTimeout(timer);
     for (const stop of stores) stop();
     for (const ref of refs) app.workspace.offref(ref);
+    stopRules?.();
     stopParty?.();
   };
 }
@@ -74,7 +76,7 @@ export function usePaneCharacterValues(app: App, notePath: string | undefined, t
   return useMemo((): StatblockTokenContext | undefined => {
     if (!character || notePath === undefined) return (last.current = undefined);
     const rest = characterRestOf(app, character, { notePath, templateId: template.id, template, record });
-    const definitions = collectionResources(AssetService.getInstance(app).getCollectionSettings(character.collection));
+    const { definitions } = rest;
     const resources = Object.fromEntries(rest.character.resources.flatMap((definition): [string, ResourceValue][] => {
       const value = rest.character.resourceValue(definition.key);
       return value ? [[definition.key, value]] : [];

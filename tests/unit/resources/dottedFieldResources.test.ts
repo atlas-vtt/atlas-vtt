@@ -3,7 +3,8 @@ import type { PlayedSystem, RulesLookup } from '../../../src/app/gameSystems/map
 import { mapResources } from '../../../src/app/resources/collectionResources';
 import { draftResourceKey, HP_RESOURCE, savedResources } from '../../../src/app/resources/resourceDefinitions';
 import { tokenFromFile, tokenToFile } from '../../../src/app/resources/resourceFileFormat';
-import { fillMissingResources } from '../../../src/app/resources/statblockResourceSync';
+import { followStatblockResources } from '../../../src/app/resources/rulesFollowing';
+import { collectionOnly } from '../../mocks/resourceFixtures';
 import { startingResources } from '../../../src/app/resources/statblockResourceValues';
 import type { ResourceDefinition, ResourceHolder } from '../../../src/app/resources/resourceTypes';
 import { visibleResources } from '../../../src/app/resources/visibleResources';
@@ -74,7 +75,7 @@ describe('resources that read a dotted statblock field (#623)', () => {
       acer: { statblockPath: 'Acer.md', resources: { hp: { current: 40, max: 66 } } },
     };
     const apply = vi.fn();
-    await fillMissingResources({ tokens: () => tokens, apply }, resources, async () => ({ fields: SHEET }));
+    await followStatblockResources({ tokens: () => tokens, apply }, () => collectionOnly(resources), async () => ({ fields: SHEET }));
     expect(apply).toHaveBeenCalledWith([{ id: 'acer', changes: { resources: {
       hp: { current: 40, max: 66 },
       'lvl-1': { current: 4, max: 4 },

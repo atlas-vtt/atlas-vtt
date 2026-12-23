@@ -4,12 +4,14 @@ import type { BookScene } from '../../../../src/app/online/gm/book/bookScene.ts'
 import type { PlayedCharacter } from '../../../../src/app/online/gm/book/characters.ts';
 import { checkResourceEdit, type ResourceEdit } from '../../../../src/app/online/gm/book/resourceEdit.ts';
 import { ResourceWrites, type TokenResourceEdit } from '../../../../src/app/online/gm/book/resourceWrites.ts';
+import { HP_RESOURCE } from '../../../../src/app/resources/resourceDefinitions';
 import type { ResourceDefinition } from '../../../../src/app/resources/resourceTypes';
 import { PartyReconciler } from '../../../../src/app/campaigns/partyValues/PartyReconciler';
 import { partyKey } from '../../../../src/app/campaigns/partyValues/partyKeys';
 import { holdTokens } from '../../../../src/app/lighting/sightOnDrop';
 import { beginHistoryTransaction, endHistoryTransaction, runUntracked } from '../../../../src/app/stores/history';
 import type { TokenEntity } from '../../../../src/app/types';
+import { collectionOnly } from '../../../mocks/resourceFixtures';
 import { ANA, BEN, STORE_FACTORY, table as realTable, type StoreFactory } from './realStore.ts';
 import { token } from './shareHarness.ts';
 
@@ -209,9 +211,9 @@ describe('a player\'s edit on the real Atlas store', () => {
       draft.objects.tokens.twin = token('twin', { assetId: 'lib-ogre', resources: { ...VALUES } });
     }));
     const reconciler = new PartyReconciler(store as never);
-    reconciler.setContext({ campaignId: 'campaign-1', characterOf: (held) => (held.assetId === 'lib-ogre' ? 'lib-ogre' : null) });
+    reconciler.setContext({ campaignId: 'campaign-1', characterOf: (held) => (held.assetId === 'lib-ogre' ? 'lib-ogre' : null), resourceRules: () => collectionOnly([HP_RESOURCE]) });
     history.getState().clear();
-    const hp = (): unknown[] => [store.getState().objects.tokens.ogre?.resources?.hp?.current, store.getState().objects.tokens.twin?.resources?.hp?.current, (store.getState() as unknown as { partyValues: Record<string, { current: number }> }).partyValues[partyKey('campaign-1', 'lib-ogre', 'hp')]?.current];
+    const hp = (): unknown[] => [store.getState().objects.tokens.ogre?.resources?.hp?.current, store.getState().objects.tokens.twin?.resources?.hp?.current, (store.getState() as unknown as { partyValues: Record<string, { current: number }> }).partyValues[partyKey({ campaignId: 'campaign-1', characterId: 'lib-ogre', resourceKey: 'hp', reading: 'drains:hp' })]?.current];
 
     resources.write(edit(2), (taken) => answers.push(taken));
     expect(hp()).toEqual([2, 2, 2]);

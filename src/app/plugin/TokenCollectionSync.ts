@@ -2,7 +2,7 @@ import type { App, EventRef } from 'obsidian';
 import { mapConditions } from '../gameSystems/mapRules';
 import type { MeasurementSettings } from '../grid/measurementFormat';
 import type { MovementRules } from '../measure/movementRules';
-import { mapResources } from '../resources/collectionResources';
+import { mapResources, resourceRules, type ResourceRules } from '../resources/collectionResources';
 import type { ResourceDefinition } from '../resources/resourceTypes';
 import { mapMeasurementSettings } from '../services/mapMeasurementSettings';
 import { mapMovementRules } from '../services/mapMovementRules';
@@ -39,6 +39,9 @@ export class TokenCollectionSync {
   readonly conditions = (): ConditionDefinition[] => mapConditions(rulesLookup(this.app), this.readState().mapPath);
 
   readonly resources = (): readonly ResourceDefinition[] => mapResources(rulesLookup(this.app), this.readState().mapPath);
+
+  /** What the map's tokens hold their resources by: its collection's rules and the played campaign's. */
+  readonly resourceRules = (): ResourceRules => resourceRules(rulesLookup(this.app), this.readState().mapPath);
 
   readonly measurement = (): MeasurementSettings => mapMeasurementSettings(rulesLookup(this.app), this.readState());
 

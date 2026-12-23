@@ -114,12 +114,12 @@ export class PartyRest {
    * A player's request for the rest the GM called and that waits for their character `key`, however
    * they came to ask (a page from before calls knows none): taken without a question to the GM. Null
    * where no call waits for it, and the request is one like any other. `plays`: whether the player who
-   * answers plays the character still, asked again when its turn comes, as is whether the call waits.
+   * answers plays the character still, asked again when its turn comes, as is whether this very call waits: an answer to one let go is none to the next.
    */
   answer(key: string, ask: RestRequest, plays: () => boolean): Promise<RestEnd> | null {
     const member = this.waitingFor(key, ask.button);
     if (member === undefined) return null;
-    return this.take(member, ask, () => plays() && this.waitingFor(key, ask.button) !== undefined).then((outcome) => {
+    return this.take(member, ask, () => plays() && this.call?.waiting.includes(member) === true).then((outcome) => {
       if (outcome !== 'done') this.tell(member);
       return outcome;
     });

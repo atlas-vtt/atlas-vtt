@@ -5,7 +5,9 @@ import { COLOUR_PATTERN, MAX_COORDINATE } from './tokens.ts';
 
 /** The level of a GM that takes drawings and texts from players while it lets them draw (`SharedRules.draw`), and tells each player which are theirs (`draw-mine`). */
 export const PLAYERS_DRAW_GM_LEVEL = 14;
-/** The most drawings one player has on one level of a scene. */
+/** The first GM level that takes stamps from players (`draw-stamp`). */
+export const PLAYER_STAMPS_GM_LEVEL = 20;
+/** The most drawings one player has on one level of a scene, stamps among them. */
 export const MAX_PLAYER_DRAWINGS = 200;
 /** The most points all of one player's drawings on one level have together. */
 export const MAX_PLAYER_DRAWING_POINTS = 20_000;
@@ -76,7 +78,9 @@ export type DrawStylePick =
   | { readonly curved: boolean }
   | { readonly fill: Fill | null }
   | { readonly font: DrawTextLook['font'] }
-  | { readonly look: DrawTextLook['look'] };
+  | { readonly look: DrawTextLook['look'] }
+  /** A stamp's symbol. Added later (level 20). */
+  | { readonly icon: string };
 
 /** The plane mapped as `x' = a·x + c·y + tx`, `y' = b·x + d·y + ty`, and the degrees it turns what it maps: a move, a turn, a scaling. */
 export type DrawMap = readonly [a: number, b: number, c: number, d: number, tx: number, ty: number, turn: number];
@@ -105,6 +109,9 @@ export type PlayerDrawAdd = { readonly t: 'draw-add'; readonly mode: DrawShapeMo
 
 /** A player wrote a text, centred on (x, y): its words, the width they wrap at (`wrap`) with where its lines then break (`breaks`), and its look. */
 export type PlayerDrawText = { readonly t: 'draw-text'; readonly x: number; readonly y: number; readonly text: string; readonly wrap?: number; readonly breaks?: readonly number[]; readonly look: DrawTextLook } & DrawRequest;
+
+/** A player placed a stamp, centred on (x, y): its symbol by its key in Atlas's set, a colour and a named size. Added later (level 20). */
+export type PlayerDrawStamp = { readonly t: 'draw-stamp'; readonly x: number; readonly y: number; readonly icon: string; readonly look: Pick<DrawLook, 'colour' | 'size'> } & DrawRequest;
 
 /** A line's points set anew (one drawing): its points flat, and of a curve the points it was clicked with. `from` counts the points sent ahead. */
 export interface DrawLinePlace {
@@ -140,7 +147,7 @@ export type PlayerDrawRemove = { readonly t: 'draw-remove'; readonly ids: readon
  */
 export type PlayerDrawErase = { readonly t: 'draw-erase'; readonly pts: readonly number[]; readonly size: DrawSizeName; readonly whole?: true } & DrawRequest;
 
-export type PlayerDrawMessage = PlayerStroke | PlayerDrawPoints | PlayerDrawAdd | PlayerDrawText | PlayerDrawChange | PlayerDrawRemove | PlayerDrawErase;
+export type PlayerDrawMessage = PlayerStroke | PlayerDrawPoints | PlayerDrawAdd | PlayerDrawText | PlayerDrawStamp | PlayerDrawChange | PlayerDrawRemove | PlayerDrawErase;
 
 /** The most numbers (x, y pairs) of the points a curve was clicked with that its maker is told. */
 export const MAX_OWN_ANCHOR_NUMBERS = 128;
@@ -189,7 +196,7 @@ export interface DrawRefused {
   readonly reason: DrawRefusal;
 }
 
-const PLAYER_TYPES: readonly string[] = ['stroke', 'draw-points', 'draw-add', 'draw-text', 'draw-change', 'draw-remove', 'draw-erase'];
+const PLAYER_TYPES: readonly string[] = ['stroke', 'draw-points', 'draw-add', 'draw-text', 'draw-stamp', 'draw-change', 'draw-remove', 'draw-erase'];
 
 /** Whether a message type is one of a player's Draw tool. */
 export const isPlayerDrawType = (t: unknown): boolean => typeof t === 'string' && PLAYER_TYPES.includes(t);

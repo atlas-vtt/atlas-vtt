@@ -17,7 +17,7 @@ vi.mock('events', async () => import('eventemitter3'));
  */
 
 const MARA = { id: 'acc_mara', handle: 'mara', name: 'Mara' };
-const SNAPSHOT: OnlineSnapshot = { status: 'idle', link: null, campaignId: null, sharedLeaf: null, sharedName: null, sharedTokens: {}, players: [], playerTokens: [], seats: null, gate: null, rests: [], cardOrder: [] };
+const SNAPSHOT: OnlineSnapshot = { status: 'idle', link: null, campaignId: null, sharedLeaf: null, sharedName: null, sharedTokens: {}, players: [], playerTokens: [], seats: null, gate: null, rests: [], hands: [], cardOrder: [] };
 const CHOICES: CampaignChoice[] = [
   { id: 'a', name: 'Rise of the Blood Olms', activity: 'Played 2d ago', players: 4, art: paintedMap(30, 320, 200), hue: 30, playing: true },
   { id: 'b', name: 'The Witherwild, a campaign with a very long name indeed', activity: 'Played 9d ago', players: 1, art: paintedMap(140, 320, 200), hue: 140, playing: false },
@@ -25,7 +25,7 @@ const CHOICES: CampaignChoice[] = [
 ];
 
 const actions = (): MenuActions => ({
-  start: vi.fn(), choose: vi.fn(), search: vi.fn(), openCampaigns: vi.fn(), signIn: vi.fn(), cancelSignIn: vi.fn(), reopenSignIn: vi.fn(), signOut: vi.fn(), retry: vi.fn(), openAccountPage: vi.fn(), update: vi.fn(),
+  start: vi.fn(), choose: vi.fn(), search: vi.fn(), typeName: vi.fn(), useRules: vi.fn(), signIn: vi.fn(), cancelSignIn: vi.fn(), reopenSignIn: vi.fn(), signOut: vi.fn(), retry: vi.fn(), openAccountPage: vi.fn(), update: vi.fn(),
   newCode: vi.fn(), setRequireCode: vi.fn(), setAskToJoin: vi.fn(), hideImage: vi.fn(), addPlayer: vi.fn(), newLink: vi.fn(),
   stop: vi.fn(), share: vi.fn(), copy: () => Promise.resolve(true), toggleQr: vi.fn(),
 });
@@ -104,10 +104,10 @@ describe('the start menu\'s campaign step', () => {
     await page.screenshot({ path: '__screenshots__/atlas-online-campaign-picker-none.png', element: none });
   });
 
-  it('offers the dashboard where the vault has no campaigns', async () => {
+  it('takes the first campaign\'s name where the vault has none, over a Start that can be pressed', async () => {
     const surface = mount('dark', []);
-    expect(surface.querySelector('.atlas-online-campaigns .atlas-online-button')?.textContent).toBe('Open dashboard');
-    expect(surface.querySelector<HTMLButtonElement>('[data-focus-key="start"]')?.disabled).toBe(true);
+    expect(surface.querySelector<HTMLInputElement>('[data-focus-key="campaign-name"]')!.getBoundingClientRect().height).toBeGreaterThan(20);
+    expect(surface.querySelector<HTMLButtonElement>('[data-focus-key="start"]')?.disabled).toBe(false);
     await page.screenshot({ path: '__screenshots__/atlas-online-campaign-picker-empty.png', element: surface });
   });
 });

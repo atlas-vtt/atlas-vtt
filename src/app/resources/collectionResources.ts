@@ -1,9 +1,10 @@
 import { BUILT_IN_SYSTEM_PRESETS } from '../gameSystems/builtInPresets';
-import { rulesForMap, type RulesLookup } from '../gameSystems/mapRules';
+import { collectionRulesForMap, rulesForMap, type MapRules, type RulesLookup } from '../gameSystems/mapRules';
 import type { CollectionSettings } from '../types/collectionSettingsTypes';
 import type { SystemPreset } from '../types/systemPresetTypes';
 import { HP_RESOURCE, withLegacyBars } from './resourceDefinitions';
-import { MAX_RESOURCES, type ResourceDefinition } from './resourceTypes';
+import { normalizedKey } from './resourceFields';
+import { MAX_RESOURCES, UNTRACKED, type Reading, type ResourceDefinition } from './resourceTypes';
 
 /**
  * The resources of a collection. One saved before resources existed reads as its
@@ -38,8 +39,72 @@ export function legacyCollectionResources(
  * map's own switch. A map in a collection the index does not know (yet) tracks HP.
  */
 export function mapResources(lookup: RulesLookup, mapPath: string | null | undefined): ResourceDefinition[] {
-  const { source, settings } = rulesForMap(lookup, mapPath);
+  return resourcesOf(rulesForMap(lookup, mapPath));
+}
+
+function resourcesOf({ source, settings }: MapRules): ResourceDefinition[] {
   if (settings) return collectionResources(settings);
   const outsideCollections = source.kind === 'none' && source.outsideCollections;
   return outsideCollections ? withLegacyBars([{ ...HP_RESOURCE }], undefined, true) : [{ ...HP_RESOURCE }];
+}
+
+/** The two rules a map's tokens may hold their resources by, and which of them applies now. */
+export interface ResourceRules {
+  /** What the map's own rules track: its collection's, whatever is played. */
+  readonly collection: readonly ResourceDefinition[];
+  /** What the played campaign's own system tracks, also while it rests; null while none is played or it has none. */
+  readonly campaign: readonly ResourceDefinition[] | null;
+  /** Whose apply: the campaign's system may rest while its maps play by their collections' rules. */
+  readonly plays: 'collection' | 'campaign';
+  /** False while the asset index does not know the map's collection yet: `collection` is a stand-in then. */
+  readonly known: boolean;
+}
+
+export type ResourceRulesProvider = () => ResourceRules;
+
+function rulesBeside(lookup: RulesLookup, own: MapRules): ResourceRules {
+  const played = lookup.playedSystem();
+  const campaign = played?.settings ?? lookup.restingSystem?.() ?? null;
+  return {
+    collection: resourcesOf(own),
+    campaign: campaign && collectionResources(campaign),
+    plays: played ? 'campaign' : 'collection',
+    known: own.source.kind !== 'none' || own.source.outsideCollections,
+  };
+}
+
+/** The resources a token on the map at `mapPath` holds by its collection's rules and by the played campaign's. */
+export const resourceRules = (lookup: RulesLookup, mapPath: string | null | undefined): ResourceRules =>
+  rulesBeside(lookup, collectionRulesForMap(lookup, mapPath));
+
+/** The same for a character of the collection `id`, whatever map it is on. */
+export const characterResourceRules = (lookup: RulesLookup, id: string): ResourceRules =>
+  rulesBeside(lookup, { source: { kind: 'collection', id }, settings: lookup.getCollectionSettings(id) });
+
+/** The resources that apply now. */
+export const playedResources = ({ collection, campaign, plays }: ResourceRules): readonly ResourceDefinition[] =>
+  (plays === 'campaign' && campaign ? campaign : collection);
+
+/** Every resource a map's tokens show or keep for later in `resources`: those that apply now, and the collection's further ones. */
+export function heldResources(rules: ResourceRules): readonly ResourceDefinition[] {
+  const played = playedResources(rules);
+  return [...played, ...rules.collection.filter(({ key }) => !played.some((each) => each.key === key))];
+}
+
+/**
+ * How a definition reads its resource. Two spellings (`max_stress` and `Max Stress`) are one field. `hp` and
+ * `health` are two, since a statblock may hold both; `hp` and `hit_points` have names of their own too, and are one for
+ * a creature whose statblock has but one of them (`readAlike`).
+ */
+export const readingOf = ({ field, direction }: Pick<ResourceDefinition, 'field' | 'direction'>): Reading => `${direction}:${normalizedKey(field)}`;
+
+export const readingIn = (definitions: readonly ResourceDefinition[] | null, key: string): Reading | undefined => {
+  const definition = definitions?.find((each) => each.key === key);
+  return definition && readingOf(definition);
+};
+
+/** By which reading the rules have a token hold `key`: `home` the collection's, `shown` the one that applies now. */
+export function readingsOf(rules: ResourceRules, key: string): { home: Reading; shown: Reading } {
+  const home = readingIn(rules.collection, key) ?? UNTRACKED;
+  return { home, shown: (rules.plays === 'campaign' && readingIn(rules.campaign, key)) || home };
 }
