@@ -6,7 +6,7 @@
 
 import type { DiceCrit } from '../tools/diceCrit';
 import type { DiePlan } from './diceScene';
-import { landingFor } from './dieLanding';
+import { landingFor, landingTiming, type LandingTiming } from './dieLanding';
 import { beginRoll, type DieAnim } from './dieMotion';
 import type { Rng } from './dieTour';
 import { separatePaths } from './throwPaths';
@@ -34,14 +34,18 @@ export function beginThrow(
   const hand = plan.filter((die) => die.follows === undefined).length;
   const stagger = Math.min(STAGGER, 0.36 / Math.max(1, hand - 1));
   let thrownTogether = 0;
-  const finishes = anims.map((anim, i) => {
+  const finishes: LandingTiming[] = [];
+  anims.forEach((anim, i) => {
     const follows = plan[i]?.follows;
     const before = follows === undefined ? undefined : anims[follows];
-    const delay = before ? before.delay + before.tour.duration + CHAIN_PAUSE : thrownTogether * stagger;
+    const timing = follows === undefined ? undefined : finishes[follows];
+    const delay = before && timing
+      ? before.delay + before.tour.duration * timing.end + CHAIN_PAUSE
+      : thrownTogether * stagger;
     if (!before) thrownTogether += 1;
     const rng = rngFor(i);
     beginRoll(anim, targets[i] ?? anim.q, delay, rng, maxWallHits, speed);
-    return rng();
+    finishes.push(landingTiming(anim, speed, rng()));
   });
   separatePaths(anims, plan);
   anims.forEach((die, i) => {

@@ -37,7 +37,7 @@
 
 ## Improved
 
-- Dice spin faster in the air and tumble all the way over, even on throws that used to wobble in place. Dice take different paths and settle in different ways. Some stop smoothly, some click into place, and others tip forward before rocking back. A crisp snap fades into the whir of the spinning dice, then a soft sweep builds. You hear a wooden knock at the tray edge. Sparks fade around the number as a changing note sounds on impact. Less bass and a shorter echo leave room for the next roll. Critical successes still ring out.
+- Dice spin faster in the air and tumble all the way over, even on throws that used to wobble in place. Dice take different paths and settle in different ways. Some stop smoothly, some click into place, and others pause, lean slowly toward the next face and rock back. A crisp snap fades into the whir of the spinning dice, then a soft sweep builds. You hear a wooden knock at the tray edge. Sparks fade around the number as a changing note sounds on impact. Less bass and a shorter echo leave room for the next roll. Critical successes still ring out.
 - **Ring Color:** It works on every ring and has "Custom…" for any colour.
 - **Initiative portraits:** Cards show a token's art without its ring, and art without a ring is no longer cut off.
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.

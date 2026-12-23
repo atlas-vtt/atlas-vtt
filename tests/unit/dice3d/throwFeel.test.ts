@@ -70,7 +70,7 @@ it.each([1, 2])('keeps both dice distinguishable through a paired throw at %ix',
   expect(obscured / frames).toBeLessThan(0.09);
 });
 
-it.each(DIE_BODIES)('d%i can brake on its leading edge without changing the result or striking twice', (sides) => {
+it.each(DIE_BODIES)('d%i stops flat, slowly tips forward and comes back without striking twice', (sides) => {
   for (const speed of [1, 2]) {
     const die = launch('finish-5', sides, 1, speed)[0]!;
     const rng = throwRandom('finish-5', 1000);
@@ -78,25 +78,43 @@ it.each(DIE_BODIES)('d%i can brake on its leading edge without changing the resu
     const direction = [-rollAxis[2], 0, rollAxis[0]] as const;
     const cue = duration * LANDED_AT;
     const dt = speed / 120;
-    while (die.t + dt < cue) stepDie(die, dt, rng);
+    let approachSpeed = Infinity;
+    while (die.t + dt < cue) {
+      stepDie(die, dt, rng);
+      if (die.t < 0.88 * duration) continue;
+      const rate = Math.hypot(...die.w);
+      expect(rate).toBeLessThan(approachSpeed);
+      approachSpeed = rate;
+    }
     stepDie(die, cue - die.t + 1e-8, rng);
     expect(die.impact?.kind).toBe('settle');
+    expect(qAngle(die.q, die.target)).toBeLessThan(1e-6);
     let peak = 0;
+    let peakTime = 0;
     let previous = 0;
     let forward = 0;
     let returning = false;
-    for (let frame = 0; frame < 36; frame++) {
+    for (let frame = 1; frame <= 80; frame++) {
       stepDie(die, dt, rng);
       expect(die.impact).toBeNull();
       const angle = qAngle(die.q, die.target);
+      if (frame <= 5) {
+        expect(angle).toBeLessThan(1e-6);
+        expect(Math.hypot(die.p[0], die.p[2])).toBeLessThan(1e-6);
+      }
+      if (angle > peak) peakTime = frame / 120;
+      // At 120 Hz a quick flick would travel several degrees per frame.
+      expect(Math.abs(angle - previous)).toBeLessThan(0.018);
       if (returning) expect(angle).toBeLessThanOrEqual(previous + 1e-6);
-      if (angle < peak) returning = true;
+      if (angle < peak - 1e-6) returning = true;
       previous = angle;
       peak = Math.max(peak, angle);
       forward = Math.max(forward, vDot(die.p, direction));
       const height = Math.min(...die.landing!.corners.flat().map((v) => qRotate(die.q, v)[1]));
       expect(die.p[1] + die.radius * height).toBeCloseTo(FLOOR_Y, 5);
     }
+    expect(peakTime).toBeGreaterThan(speed === 1 ? 0.29 : 0.2);
+    expect(peakTime).toBeLessThan(0.38);
     expect(peak).toBeGreaterThan(0.1);
     expect(peak).toBeLessThan(0.23);
     expect(forward).toBeGreaterThan(0.025);

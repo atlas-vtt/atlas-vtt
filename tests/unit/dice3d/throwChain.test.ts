@@ -36,6 +36,22 @@ describe('a throw with exploding dice', () => {
     expect(anims.every((anim) => anim.phase === 'rest')).toBe(true);
   });
 
+  it.each([1, 2])('lets a die rock back before the next die launches at %ix', (speed) => {
+    const dice = scene.plan.map((_, i) => makeDie(throwRandom('finish-5', -1 - i)));
+    beginThrow(dice, scene.plan, targets, (i) => throwRandom('finish-5', i), speed === 2 ? 3 : Infinity, speed);
+    const parent = dice[0]!;
+    const child = dice[1]!;
+    const rng = throwRandom('finish-5', 1000);
+    expect(parent.landing?.finish).toBe('brake');
+    for (let i = 0; i < 180 && parent.phase === 'throw'; i++) {
+      stepDie(parent, speed / 60, rng);
+      stepDie(child, speed / 60, rng);
+    }
+    expect(parent.phase).toBe('rest');
+    expect(child.delay).toBeGreaterThan(0);
+    expect(child.delay).toBeLessThanOrEqual(0.18);
+  });
+
   it('bursts where a die exploded: as a success upwards, as a failure downwards', () => {
     expect(scene.plan.map((_, i) => burstOf(scene.plan, i))).toEqual(['high', 'high', null, null]);
     const fumble = sceneFromRolls([{ max: 10, value: 1 }, { max: 10, value: 7, exploded: true, negative: true }])!;
