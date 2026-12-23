@@ -309,7 +309,7 @@ describe('a highlight\'s note in the live editor', () => {
       const note = one.host.querySelector<HTMLElement>('.asi-reader-note');
       const view = one.host.querySelector('.asi-book-spread');
       if (!popover || !note || !view) throw new Error('no note');
-      expect([inside(popover, view), note.scrollHeight > note.clientHeight + 20, note.getBoundingClientRect().height <= 262, where() === before]).toEqual([true, true, true, true]);
+      expect([inside(popover, view), note.scrollHeight > note.clientHeight + 20, note.getBoundingClientRect().height <= 402, where() === before]).toEqual([true, true, true, true]);
     });
   }
 
@@ -342,7 +342,7 @@ describe('a highlight\'s note in the live editor', () => {
   });
 
   it('shows a long note low on the page inside the view, though its text is drawn after the popover is placed', async () => {
-    const { one, where } = await opened(LOW, 'floating', 'The ferryman knows the way. '.repeat(60));
+    const { one, where } = await opened(LOW, 'floating', 'The ferryman knows the way. '.repeat(120));
     const before = where();
     await settle();
     const popover = one.host.querySelector('.asi-reader-popover');

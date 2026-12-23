@@ -625,6 +625,9 @@ $side-row-gap: $spacing-xs;
       @include atlas-elevated-surface;
       @include atlas-flex-col($spacing-s);
       box-sizing: border-box;
+      // The view's room, measured (`useInsideView`): a note in it gives way and scrolls.
+      max-width: var(--asi-popover-room-x, none);
+      max-height: var(--asi-popover-room-y, none);
       padding: $spacing-s;
       transform-origin: top center;
     }
@@ -635,6 +638,7 @@ $side-row-gap: $spacing-xs;
 
     .asi-reader-popover__row {
       @include atlas-flex-row($spacing-s);
+      flex: none;
     }
 
     .asi-reader-popover__colors {
