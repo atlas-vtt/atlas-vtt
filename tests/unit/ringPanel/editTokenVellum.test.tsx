@@ -97,6 +97,18 @@ describe('vellum in Edit token on a map', () => {
     expect(saved().look).toMatchObject({ ring: 'atlas:iron', background: { vellum: true, auto: true } });
   });
 
+  it('cancelled while its save waits for the vellum: nothing is saved', async () => {
+    const { saved } = open(ringless);
+    openPanel();
+    chooseRing('Iron');
+    await waitFor(() => expect(work.paints).toHaveLength(1));
+    await save();
+    cancel();
+    await act(async () => { work.paints[0]!(); for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(saved().look).toEqual({ ring: null });
+    expect(addresses.filter(isHeld)).toEqual([]);
+  });
+
   it('cancelled before the ring\'s vellum is made: nothing is saved, nothing is held', async () => {
     const { saved } = open(ringless);
     openPanel();

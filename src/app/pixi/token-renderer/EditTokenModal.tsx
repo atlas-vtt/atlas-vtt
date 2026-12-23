@@ -129,6 +129,8 @@ function EditTokenModalInner({ app, token, initial, definitions, lighting, speed
     };
     // The vellum the dialog shows, or is still making, is saved with it.
     vellums.settled(() => {
+      // Cancelled while it waited: nothing is saved.
+      if (!vellums.open) return;
       void onSave({ ...values, ring: ringNow.current }, resourceDefaults).finally(() => { saving.current = false; });
     });
   };
