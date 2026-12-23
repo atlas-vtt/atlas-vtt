@@ -1,4 +1,5 @@
 import type { PlayerFollow } from '../protocol/index.ts';
+import { isHistoryTransactionOpen } from '../../stores/history';
 import { mapTokens, sceneTokens } from '../../tokens/offMap';
 import { mayFollow } from '../../tokens/followers';
 import { playable } from './atlasView.ts';
@@ -16,8 +17,9 @@ export interface PlayerFollowPorts {
 /**
  * Players' word that a token of theirs follows another, or no longer: written as the GM's own, one
  * undo step, where the token is the sender's and both stand in the list they see. It follows a
- * player token only, and never one that follows it. Anything else changes nothing: the page shows
- * what the token list says.
+ * player token only, and never one that follows it. Nothing is taken while the GM paused play, nor
+ * while a gesture has an undo step open (`PlayerTurns`). What is not taken changes nothing: the page
+ * shows what the token list says.
  */
 export class PlayerFollows {
   private readonly rate = new MoveRate();
@@ -30,9 +32,9 @@ export class PlayerFollows {
     if (!this.rate.take(from, this.ports.now()) || !playable(state) || context.scene !== scene) return;
     const tokenId = context.listedToken(id);
     const leaderId = leader === null ? undefined : context.listedToken(leader);
-    if (tokenId === undefined || context.ownerOf(tokenId) !== from) return;
+    if (tokenId === undefined || context.ownerOf(tokenId) !== from || context.paused?.() === true) return;
     if (leader !== null && (leaderId === undefined || !this.ports.playerToken(leaderId) || !mayFollow(mapTokens(state.objects), tokenId, leaderId))) return;
-    if (mapTokens(state.objects)[tokenId]?.follows === leaderId) return;
+    if (mapTokens(state.objects)[tokenId]?.follows === leaderId || isHistoryTransactionOpen(this.store)) return;
     this.store.setState((draft) => {
       const token = sceneTokens(draft.objects)[tokenId];
       if (token === undefined) return;

@@ -2,6 +2,7 @@ import { MAX_KEPT, type FullMeasure, type PlayerMeasureDrop, type PlayerMeasureK
 import { levelObjects } from '../../levels/levelObjects';
 import { measureList } from '../../measure/keptMeasures';
 import type { KeptMeasure } from '../../measure/measureTypes';
+import { isHistoryTransactionOpen } from '../../stores/history';
 import { keepNewMeasure } from '../../stores/measuresSlice';
 import { removeObjectsIn } from '../../stores/sceneObjectWrites';
 import { measureFromFull, plainMeasure } from '../marks/index.ts';
@@ -31,7 +32,7 @@ const KEEPS_PER_SECOND = 2;
  * (`GmMeasures`), so it looks the same to everyone.
  *
  * A request is dropped unless its sender sits at the table, names the scene of the floor they see and is within
- * its rate. A measurement is taken with nothing but what it measures (`plainMeasure`: no colour, effect or aura of
+ * its rate, and while a gesture has an undo step open (`PlayerTurns`): the page then shows the GM's word again. A measurement is taken with nothing but what it measures (`plainMeasure`: no colour, effect or aura of
  * a page's saying), near the map, and only while its keeper has fewer than `MAX_KEPT` on the floor. A player lets
  * go only what they kept and is still theirs, named by the ids they were told (`told`), never the scene's own.
  */
@@ -43,7 +44,7 @@ export class PlayerMeasures {
 
   receive(from: string, message: PlayerMeasureKeep | PlayerMeasureDrop): void {
     if (!this.ports.seated(from) || this.ports.scene() === null || message.scene !== this.ports.scene()) return;
-    if (!this.rate.take(from, this.ports.now())) return;
+    if (!this.rate.take(from, this.ports.now()) || isHistoryTransactionOpen(this.store)) return;
     if (message.t === 'measure-keep') this.keep(from, message.measure);
     else this.drop(from, message.ids);
   }

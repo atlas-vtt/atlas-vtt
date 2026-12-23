@@ -12,6 +12,7 @@ import { madeText } from '../../annotations/madeText';
 import { levelObjects } from '../../levels/levelObjects';
 import { placedOnViewedLevel } from '../../levels/sceneLevels';
 import { styleWrites, type StyleWrite } from '../../packages/components/toolbar/drawStyle';
+import { isHistoryTransactionOpen } from '../../stores/history';
 import { changeDrawing, changeText, newAnnotationId, newDrawing } from '../../stores/annotationWrites';
 import { removeObjectsIn } from '../../stores/sceneObjectWrites';
 import { isStampIcon } from '../../pixi/mapIcons';
@@ -47,8 +48,8 @@ type Verdict = DrawRefusal | null;
  * decides and writes, each taken request as one write of the GM's store and so one undo step.
  *
  * Every request is refused unless the GM lets players draw now, its sender sits at the table and
- * names the scene of the floor they see, the map is loaded, and the sender is within the rate of
- * its kind: drawings made, erasings, and every other write (`drawCheck.ts`).
+ * names the scene of the floor they see, the map is loaded, no gesture has an undo step open
+ * (`PlayerTurns`), and the sender is within the rate of its kind: drawings made, erasings, and every other write (`drawCheck.ts`).
  * A drawing is made here from what the gesture made and the tool's own words for its look
  * (`playerDrawing`, `madeText`): its width, opacity and size are the GM's tool's, never numbers a
  * page names, and it is one that is cheap to build, draw and cut whatever the page sent. It must
@@ -142,7 +143,7 @@ export class PlayerDrawings {
   }
 
   private deal(from: string, message: Request): Verdict {
-    const refusal = this.refusal(from, message.scene);
+    const refusal = this.refusal(from, message.scene) ?? (isHistoryTransactionOpen(this.store) ? 'busy' : null);
     if (refusal !== null) return refusal;
     // An erasing is held to a rate of its own, which also one that is refused takes from.
     if (message.t === 'draw-erase') return this.erase(from, message);

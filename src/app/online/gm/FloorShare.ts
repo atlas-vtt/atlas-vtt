@@ -34,6 +34,7 @@ import { viewedLevelId } from '../../levels/sceneLevels';
 import { drawCell } from '../../annotations/drawSizes';
 import { isVideoMapPath, videoMimeType } from '../../pixi/mosaicCanvas/video/videoMapFiles';
 import { isHistoryTravelling } from '../../stores/history';
+import { heldOnWindow, windowDragWays } from '../../playerMoves/heldOnWindow';
 import { sceneDiceShelf, sharedDiceRow } from './diceRowShare.ts';
 import { t } from '../../i18n';
 
@@ -95,9 +96,9 @@ export class FloorShare {
     this.pictures = new FloorPictures(store, ports, {
       // Every mark on a token is told by the pictures; the GM's canvas and settings, by which marks stand at all, change with these two alone
       changed: (change) => (change === 'store' || change === 'atlas' ? this.marks.update() : this.marks.seenChanged()),
-      rulers: (): RulerPaths => dragRulerPaths(store.getState(), ports.gmDragRuler?.() ?? null, this.moves.dragWays()),
-      // A held token no player drags is held by the GM's own pointer
-      holder: (tokenId) => (cursorsShown() ? this.moves.draggerOf(tokenId) ?? GM_MARKS : undefined),
+      rulers: (): RulerPaths => dragRulerPaths(store.getState(), ports.gmDragRuler?.() ?? null, new Map([...this.moves.dragWays(), ...windowDragWays(store)])),
+      // A held token no player drags is held by the GM's own pointer, or by a finger on the player window, which has no cursor
+      holder: (tokenId) => (cursorsShown() && !heldOnWindow(store, tokenId) ? this.moves.draggerOf(tokenId) ?? GM_MARKS : undefined),
       drawnBy: (player, above) => (playersDraw() ? this.drawings.mine(player, above) : null),
       map: () => this.mapSize,
       below: this.below === null ? undefined : { current: () => this.below?.current ?? null, models: new BelowModels(store, { lightingSource: () => ports.lightingSource(), cell: () => ports.tokenSource()?.getGridOptions()?.size ?? store.getState().grid?.size ?? 0 }) },
