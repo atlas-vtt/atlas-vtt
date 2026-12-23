@@ -92,7 +92,7 @@ export async function storeVellum(app: App, order: VellumOrder, options: { auto:
   const key = await orderKey(order, art, options.auto);
   if (key === null) return null;
   let made = stored.get(app);
-  if (!made) stored.set(app, made = new Map());
+  if (!made) stored.set(app, made = new Map<string, Promise<LookBackground | null>>());
   const before = made.get(key);
   if (before) {
     const background = await before.catch(() => null);

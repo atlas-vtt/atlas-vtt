@@ -33,6 +33,7 @@ export function previewFromEdit(token: EditTokenInput, framed: (card: Pick<Token
     ...(token.look?.art && token.wholeArtUrl && { storedArt: { art: token.look.art, url: token.wholeArtUrl } }),
     storedRing: showRing,
     hadRing,
+    ...(token.imagePath && { artPath: token.imagePath }),
     ...(token.size !== undefined && { size: token.size }),
     file: null,
     previewUrl: token.imageUrl,

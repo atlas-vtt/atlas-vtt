@@ -106,7 +106,7 @@ async function vellumStill(app: App, art: LookArt | undefined, wholeBytes: Array
 export async function saveEditedPreview(save: EditedPreviewSave): Promise<number> {
   const { app, assetService, thumbnails, editToken, preview, tags, collectionId, mode } = save;
   const cropped = cropsStoredImage(preview, editToken, save.framed);
-  const vellum = mode === 'token' ? await editedVellumPlan(preview, save.framed, vellumChanged(preview, editToken, cropped)) : null;
+  const vellum = mode === 'token' ? await editedVellumPlan(app, preview, save.framed, vellumChanged(preview, editToken, cropped)) : null;
   const written: string[] = [];
   let look: TokenLook | undefined;
   try {

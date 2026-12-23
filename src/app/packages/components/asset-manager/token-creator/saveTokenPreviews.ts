@@ -117,7 +117,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const conversion = new AbortController();
   const stopConversion = (): void => conversion.abort();
   options.signal?.addEventListener('abort', stopConversion, { once: true });
-  const vellums = new Map(mode === 'token' ? previews.map((preview) => [preview.id, cardVellumSave(preview, framed(preview))] as const) : []);
+  const vellums = new Map(mode === 'token' ? previews.map((preview) => [preview.id, cardVellumSave(app, preview, framed(preview))] as const) : []);
   const cutOut = async (preview: TokenPreview): Promise<boolean> => (await vellums.get(preview.id))?.cutPaper ?? false;
   const prepared = prepareSaveImages(previews, framed, options, conversion.signal, cutOut);
   const wholeArts = mode === 'token' ? prepareWholeArts(previews, conversion.signal, cutOut) : new Map<string, Promise<WholeArt | null>>();

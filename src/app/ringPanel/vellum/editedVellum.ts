@@ -24,13 +24,14 @@ export function vellumChanged(preview: TokenPreview, editToken: EditTokenInput, 
  * vellum by itself where the edit put a ring on, a stored one again where the edit changed what it shows. Art on paper
  * is cut out of it for vellum chosen by hand.
  */
-export async function editedVellumPlan(preview: TokenPreview, framed: boolean, changed: boolean): Promise<CardVellumSave | null> {
+export async function editedVellumPlan(app: App, preview: TokenPreview, framed: boolean, changed: boolean): Promise<CardVellumSave | null> {
   const background = preview.look?.background;
   const choice = cardVellumChoice(preview, framed);
   if (!choice || (!vellumWaits(background) && background !== undefined && !changed)) return null;
   if (choice.auto) return { ...choice, cutPaper: false };
   const url = preview.storedArt && !preview.file ? preview.storedArt.url : preview.previewUrl;
-  const reading = url ? await readArt(cardArtSource(url, preview.file)).catch(() => null) : null;
+  const source = url ? cardArtSource(app, preview, url) : null;
+  const reading = source ? await readArt(source).catch(() => null) : null;
   return { ...choice, cutPaper: reading?.surface === 'paper' };
 }
 

@@ -189,11 +189,10 @@ async function render(bitmap: ImageBitmap, source: Size, layout: Exclude<ImageLa
   return renderFrame(bitmap, layout);
 }
 
-/** What art shows through (`readSurface`): the cut-out copy is the result's image, empty where there is none. */
+/** What art shows through (`readSurface`), its small copy the result's image. */
 async function renderSurface(bitmap: ImageBitmap, layout: Extract<ImageLayout, { kind: 'surface' }>, quality: number): Promise<ImageJobResult> {
-  const { surface, cutOut } = await readSurface(bitmap, layout.maxSize, reduced);
-  const image = cutOut ? await encodeImage(cutOut, quality) : new Blob();
-  return { image, thumbnail: null, preview: null, sourcePreview: null, surface };
+  const { surface, copy } = await readSurface(bitmap, layout.maxSize, reduced);
+  return { image: await encodeImage(copy, quality), thumbnail: null, preview: null, sourcePreview: null, surface };
 }
 
 /**

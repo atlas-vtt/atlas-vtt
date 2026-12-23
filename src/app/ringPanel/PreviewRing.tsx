@@ -88,7 +88,8 @@ export function useCardFigure(app: App, preview: TokenPreview, known?: { width: 
     if (!size || !previewUrl) return { look: { shown, pictureUrl: panelPictureUrl }, art: null };
     return { look: lookWithArt(shown, cardArt(previewUrl, imageScale, imagePosition, size, framed), previewUrl), art: previewUrl };
   }, [shown, stored, size, previewUrl, imageScale, imagePosition, framed]);
-  const source = useMemo(() => (figure.art ? cardArtSource(figure.art, preview.file) : null), [figure.art, preview.file]);
+  const { file, storedArt: storedWhole, artPath } = preview;
+  const source = useMemo(() => (figure.art ? cardArtSource(app, { file, storedArt: storedWhole, artPath }, figure.art) : null), [app, figure.art, file, storedWhole, artPath]);
   const choice = cardVellumChoice(preview, framed);
   return useCardVellum(figure, useMemo(() => choice, [choice?.vellum, choice?.auto]), preview.name, source);
 }
@@ -111,8 +112,9 @@ function PreviewRingPanel({ app, previews, anchor, onChange, onClose }: Pick<Pre
   const wholeArt = previews.every((preview) => preview.file !== null || keepsStoredArt(preview, defaults));
   const sources = useMemo(() => previews.flatMap((preview) => {
     const url = keepsStoredArt(preview, defaults) ? preview.storedArt!.url : preview.previewUrl;
-    return url ? [cardArtSource(url, preview.file)] : [];
-  }), [previews, defaults]);
+    const source = url ? cardArtSource(app, preview, url) : null;
+    return source ? [source] : [];
+  }), [app, previews, defaults]);
   const readings = useArtReadings(sources);
   // Vellum that comes by itself is what the card shows, so the panel marks it, once the art is read as see-through.
   const values = previews.map((preview, index) => {

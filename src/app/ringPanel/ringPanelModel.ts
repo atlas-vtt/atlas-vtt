@@ -111,7 +111,7 @@ export const VELLUM_HUES: readonly { readonly id: 'plum' | 'sage' | 'ochre' | 's
   { id: 'plum', colour: '#8c7a9e' },
   { id: 'sage', colour: '#93a07c' },
   { id: 'ochre', colour: '#c4a064' },
-  { id: 'slate', colour: '#8a96a0' },
+  { id: 'slate', colour: '#8696a6' },
 ];
 
 /** Ring colours offered as swatches, the token menu's Ring Color's own; any other comes from the colour picker. */

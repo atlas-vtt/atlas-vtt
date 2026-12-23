@@ -17,14 +17,14 @@ export interface ArtSource {
 export interface ArtReading {
   readonly surface: ArtSurface;
   readonly moving: boolean;
-  /** The art the vellum lies behind: the still, or its cut-out copy where it was on paper. */
+  /** The art the vellum lies behind, small: a copy of the still, cut out where it was on paper. */
   readonly art: Blob;
   /** Where a card loads the cut-out copy; null for art that was not on paper. */
   readonly cutOutUrl: string | null;
 }
 
-/** The cut-out copy is as large as a card's whole art (`TOKEN_CARD_PREVIEW`) and a little more. */
-const CUT_OUT_SIDE = 512;
+/** The copy is as large as a card's whole art (`TOKEN_CARD_PREVIEW`) and a little more: quick vellums are painted from it. */
+const ART_SIDE = 512;
 /** Readings kept: each holds a still and perhaps a cut-out of a few dozen kilobytes. */
 const KEPT = 400;
 
@@ -51,8 +51,8 @@ export function readArt(source: ArtSource): Promise<ArtReading> {
   let reading!: Promise<ArtReading>;
   reading = (async (): Promise<ArtReading> => {
     const { still, moving } = await source.load();
-    const { surface, cutOut } = await readArtSurface(still, CUT_OUT_SIDE, { background: true });
-    const read: ArtReading = { surface, moving, art: cutOut ?? still, cutOutUrl: cutOut ? URL.createObjectURL(cutOut) : null };
+    const { surface, copy } = await readArtSurface(still, ART_SIDE, { background: true });
+    const read: ArtReading = { surface, moving, art: copy, cutOutUrl: surface === 'paper' ? URL.createObjectURL(copy) : null };
     if (readings.get(source.key) === reading) known.set(source.key, read);
     else if (read.cutOutUrl) URL.revokeObjectURL(read.cutOutUrl);
     return read;

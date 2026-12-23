@@ -282,10 +282,10 @@ export function renderVellumImage(source: Blob, layout: Omit<Extract<ImageLayout
   return process(source, { layout: { kind: 'vellum', ...layout }, quality }, options);
 }
 
-/** What `source` shows through, and for art on paper a copy of it cut out, at most `maxSize` a side (`readSurface`). */
-export async function readArtSurface(source: Blob, maxSize: number, options: Pick<ProcessOptions, 'signal' | 'background'> = {}): Promise<{ surface: ArtSurface; cutOut: Blob | null }> {
+/** What `source` shows through, and a copy of it at most `maxSize` a side, cut out of its paper where it was on paper (`readSurface`). */
+export async function readArtSurface(source: Blob, maxSize: number, options: Pick<ProcessOptions, 'signal' | 'background'> = {}): Promise<{ surface: ArtSurface; copy: Blob }> {
   const { image, surface } = await process(source, { layout: { kind: 'surface', maxSize }, quality: IMAGE_PRESETS.token.quality }, options);
-  return { surface: surface ?? 'opaque', cutOut: surface === 'paper' ? image : null };
+  return { surface: surface ?? 'opaque', copy: image };
 }
 
 /** `source` with its longer side at most `spec.size` pixels, as the bytes of a derived file: WebP, or PNG where the platform encodes no WebP. */

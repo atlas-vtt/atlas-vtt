@@ -78,7 +78,7 @@ export type ImageLayout =
     vellum: Extract<FrameBackdrop, { kind: 'vellum' }>;
     keyPaper?: boolean | undefined;
   }
-  /** What the art shows through (`ArtSurface`), and for art on paper a copy of it cut out, at most `maxSize` a side. */
+  /** What the art shows through (`ArtSurface`), and a copy of it at most `maxSize` a side: for art on paper, cut out. */
   | { kind: 'surface'; maxSize: number };
 
 /** A smaller copy of the result. */
@@ -141,7 +141,7 @@ export interface ImageJobResult {
   frame?: FrameOutcome | undefined;
   /** Set for a vellum: the share of its inner disc the art leaves clear, as it lies on it. */
   clear?: number | undefined;
-  /** Set for a `surface` job, whose `image` is the cut-out copy of art on paper and empty for any other. */
+  /** Set for a `surface` job, whose `image` is the art's small copy, cut out of its paper where it was on paper. */
   surface?: ArtSurface | undefined;
 }
 

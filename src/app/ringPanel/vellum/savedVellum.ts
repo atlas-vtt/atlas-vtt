@@ -19,11 +19,12 @@ export interface CardVellumSave extends CardVellumChoice {
  * What a new card's save makes of its vellum (`cardVellumChoice`); null for none. Art read as lying on paper is cut out
  * of it for vellum chosen by hand.
  */
-export async function cardVellumSave(card: TokenPreview, framed: boolean): Promise<CardVellumSave | null> {
+export async function cardVellumSave(app: App, card: TokenPreview, framed: boolean): Promise<CardVellumSave | null> {
   const choice = cardVellumChoice(card, framed);
   if (!choice) return null;
-  if (choice.auto || !card.previewUrl) return { ...choice, cutPaper: false };
-  const reading = await readArt(cardArtSource(card.previewUrl, card.file)).catch(() => null);
+  const source = choice.auto || !card.previewUrl ? null : cardArtSource(app, card, card.previewUrl);
+  if (!source) return { ...choice, cutPaper: false };
+  const reading = await readArt(source).catch(() => null);
   return { ...choice, cutPaper: reading?.surface === 'paper' };
 }
 

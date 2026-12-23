@@ -83,19 +83,38 @@ function free(drawable: Drawable): void {
   else releaseCanvas(drawable);
 }
 
-/** What `bitmap` shows through, and for art on paper a copy of it cut out, at most `maxSize` a side; null for any other. */
-export async function readSurface(bitmap: ImageBitmap, maxSize: number, reduce: Reduce): Promise<{ surface: ArtSurface; cutOut: OffscreenCanvas | null }> {
+/**
+ * What `bitmap` shows through, and a copy of it at most `maxSize` a side for what vellum is painted from: for art on
+ * paper cut out of it, else as it is.
+ */
+export async function readSurface(bitmap: ImageBitmap, maxSize: number, reduce: Reduce): Promise<{ surface: ArtSurface; copy: OffscreenCanvas }> {
   const whole = { centerX: 0.5, centerY: 0.5, width: 1, fit: 'contain' as const };
-  const framed = frameArt(bitmap, { kind: 'frame', placement: whole, minSize: 1, maxSize, keyPaper: true });
-  if (framed.paper === null) {
-    if (framed.art !== bitmap) free(framed.art);
-    return { surface: framed.subject ? 'see-through' : 'opaque', cutOut: null };
-  }
+  // Read at twice the copy's size at most: a key of a large upload's every pixel would hold hundreds of megabytes.
+  const read = fitWithin(bitmap, maxSize * 2, maxSize * 2);
+  const source = read.width < bitmap.width ? await smaller(bitmap, read, reduce) : bitmap;
+  const framed = frameArt(source, { kind: 'frame', placement: whole, minSize: 1, maxSize, keyPaper: true });
+  const surface: ArtSurface = framed.paper !== null ? 'paper' : framed.subject ? 'see-through' : 'opaque';
+  // Stray scraps dropped from art with alpha of its own are left in the copy: only the paper's key is the art's own.
+  const art = framed.paper !== null ? framed.art : source;
   const size = fitWithin(bitmap, maxSize, maxSize);
-  const scaled = await reduce(framed.art, size);
-  const cutOut = new OffscreenCanvas(size.width, size.height);
-  cutOut.getContext('2d')?.drawImage(scaled, 0, 0, size.width, size.height);
-  if (scaled !== framed.art) free(scaled);
-  free(framed.art);
-  return { surface: 'paper', cutOut };
+  const scaled = await reduce(art, size);
+  const copy = new OffscreenCanvas(size.width, size.height);
+  copy.getContext('2d')?.drawImage(scaled, 0, 0, size.width, size.height);
+  if (scaled !== art) free(scaled);
+  if (framed.art !== source) free(framed.art);
+  if (source !== bitmap) free(source);
+  return { surface, copy };
+}
+
+/** `bitmap` scaled to `size` as a bitmap of its own. */
+async function smaller(bitmap: ImageBitmap, size: Size, reduce: Reduce): Promise<ImageBitmap> {
+  const scaled = await reduce(bitmap, size);
+  const canvas = new OffscreenCanvas(size.width, size.height);
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(scaled, 0, 0, size.width, size.height);
+  }
+  if (scaled !== bitmap) free(scaled);
+  return createImageBitmap(canvas);
 }

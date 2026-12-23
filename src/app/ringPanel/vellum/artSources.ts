@@ -5,21 +5,36 @@ import { isVideoArt } from '../../services/artStills';
 import { formatOf } from '../../utils/assetFormats';
 import { normalizeImagePath } from '../../utils/pathUtils';
 import type { ArtSource } from './artReadings';
+import type { TokenPreview } from '../../packages/components/asset-manager/token-creator/types';
 
 /** Whether an upload moves: a video, or an animated picture. */
 async function moves(file: Blob): Promise<boolean> {
   return file.type.startsWith('video/') || await isAnimatedImageFile(file);
 }
 
-/** A creator card's art: the still it shows (`url`, its converted picture), and whether the upload it came from moves. */
-export function cardArtSource(url: string, upload: File | null): ArtSource {
-  return {
-    key: url,
-    load: async () => {
-      const still = await (await fetch(url)).blob();
-      return { still, moving: upload ? await moves(upload) : await moves(still) };
-    },
-  };
+/** What of a creator's card its art is read from: its upload, else the edited token's whole art or picture in the vault. */
+export interface CardArt {
+  readonly file: File | null;
+  readonly storedArt?: TokenPreview['storedArt'] | undefined;
+  readonly artPath?: string | undefined;
+}
+
+/**
+ * A creator card's art, named by `key`, the address the card shows it from: its upload, or an edited token's stored art;
+ * null for a card with neither.
+ */
+export function cardArtSource(app: App, card: CardArt, key: string): ArtSource | null {
+  const { file } = card;
+  if (file) {
+    return {
+      key,
+      load: async () => (file.type.startsWith('video/')
+        ? { still: await videoPosterBlob(await file.arrayBuffer(), file.type), moving: true }
+        : { still: file, moving: await moves(file) }),
+    };
+  }
+  const path = card.storedArt?.art.picture ?? card.artPath;
+  return path ? { ...vaultArtSource(app, path), key } : null;
 }
 
 /** Art of the vault at `path`: a video's first frame stands for it. */
