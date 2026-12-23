@@ -15,11 +15,14 @@ export const MAX_LOOK_EFFECTS = MAX_EFFECTS;
 /**
  * A picture handed to the API: new bytes (PNG, JPEG, WebP, AVIF, GIF or WebM, at most `PICTURE_LIMITS`), which Atlas copies
  * at the call and writes into the vault itself, or a picture already in the vault by its path: a look names it where it
- * lies and follows it when the GM moves it, a ring takes a copy beside its file. Atlas deletes no picture outside its own folder.
+ * lies and follows it when the GM moves it, a ring takes a copy beside its file. Where a still is asked for (a ring's
+ * picture, shape and background, a look's background, mask and an effect's `picture`), a picture that moves (WebM, an
+ * animated GIF, WebP or PNG) is refused. Atlas trashes only the pictures it wrote itself for a look, once nothing shows
+ * them: any other picture a path names is never trashed.
  */
 export type PictureInput = ArrayBuffer | { readonly path: string };
 
-/** What lies behind see-through art. Colours are `#rrggbb`. */
+/** What lies behind see-through art: a colour (`#rrggbb`), a gradient of two, or a still picture. */
 export type LookBackgroundInput =
   | { readonly colour: string }
   | { readonly gradient: readonly [string, string] }
@@ -36,13 +39,13 @@ export interface LookArtInput {
 
 /**
  * What of the art rises over the ring: `'top'` is its part above the token's centre, turning with the token; a mask is
- * a picture laid over the art's whole picture (`art`, else the token's own), opaque where the art rises over the ring.
+ * a still laid over the art's whole picture (`art`, else the token's own), opaque where the art rises over the ring.
  */
 export type LookOverInput = 'top' | { readonly mask: PictureInput };
 
 /** A picture drawn behind the token or in front of it, centred on it. */
 export interface LookEffectInput {
-  /** The still, shown wherever the moving picture cannot play (a phone past its limit of playing videos, an iPhone). */
+  /** The still, shown wherever the moving picture cannot play (a phone past its limit of playing videos, an iPhone); one that moves is refused. */
   readonly picture: PictureInput;
   /** A moving picture (WebM, an animated GIF or WebP) played in place of the still. Kept with it; this version of Atlas draws the still `picture`. */
   readonly animation?: PictureInput;
@@ -54,10 +57,10 @@ export interface LookEffectInput {
 }
 
 /**
- * A change to a token's look. A field left out stays as it is; `null` goes back to the level below (a placed token's own
- * change to its library token's, a library token's to Atlas's default), except `ring` and `background`, where `null`
- * means none, even where the ring brings a background. Atlas stores the look as its own data, so it shows for players
- * online, in shared collections and without the plugin that made it.
+ * A change to a token's look. A field left out, or `undefined`, stays as it is; `null` goes back to the level below (a
+ * placed token's own change to its library token's, a library token's to Atlas's default), except `ring` and
+ * `background`, where `null` means none, even where the ring brings a background. Atlas stores the look as its own
+ * data, so it shows for players online, in shared collections and without the plugin that made it.
  */
 export interface LookInput {
   /** A ring's id (`rings.list`); `null` wears no ring. A ring that is deleted later shows as the default ring. */
@@ -67,7 +70,10 @@ export interface LookInput {
   readonly background?: LookBackgroundInput | null;
   readonly art?: LookArtInput | null;
   readonly over?: LookOverInput | null;
-  /** At most `MAX_LOOK_EFFECTS`; the list replaces the one before, and an empty list takes them all away. */
+  /**
+   * At most `MAX_LOOK_EFFECTS`; the list replaces the one before. An empty list is kept and shows none, also on a placed
+   * token whose library token has effects; `null` goes back to the level below.
+   */
   readonly effects?: readonly LookEffectInput[] | null;
 }
 
@@ -81,6 +87,8 @@ export interface LookSummary {
   readonly colour?: string;
   readonly background?: { readonly colour: string } | { readonly gradient: readonly [string, string] } | { readonly picture: string } | null;
   readonly art?: { readonly picture: string; readonly scale: number; readonly x: number; readonly y: number };
-  readonly over?: 'top' | { readonly mask: string };
+  /** `null`: the art stays inside the ring, also where its library token's rises over it (the ring panel sets it on a placed token). */
+  readonly over?: 'top' | { readonly mask: string } | null;
+  /** An empty list shows none, also where the library token has effects. */
   readonly effects?: readonly { readonly picture: string; readonly animation?: string; readonly span: number; readonly at: 'behind' | 'front'; readonly tint?: boolean }[];
 }

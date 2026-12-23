@@ -1,7 +1,10 @@
 import type { PictureInput } from './apiLookTypes';
 import type { Remove } from './apiTypes';
 
-/** Where a ring leaves the art visible: a circle, in fractions of the ring picture's half width, from the picture's centre (`y` below it). */
+/**
+ * Where a ring leaves the art visible: a circle, in fractions of the ring picture's half width, from the picture's centre
+ * (`y` below it). `x` lies within -1 to 1, `y` within the picture: as far as its height by its width, up or down.
+ */
 export interface RingOpeningSummary {
   readonly x: number;
   readonly y: number;
@@ -45,7 +48,7 @@ export const RING_TEXT_LIMITS = { name: 120, tags: 20, tag: 60 } as const;
 export interface NewRing {
   /** At most `RING_TEXT_LIMITS.name` characters. */
   readonly name: string;
-  /** The still picture, which must be see-through where the art shows. */
+  /** The still picture, which must be see-through where the art shows; one that moves is refused. */
   readonly picture: PictureInput;
   /** A moving picture (WebM, an animated GIF or WebP) played in place of the still where it can play. Kept with it; this version of Atlas draws the still `picture`. */
   readonly animation?: PictureInput;
@@ -56,13 +59,13 @@ export interface NewRing {
    * that is no circle; a picture without a see-through opening is then refused.
    */
   readonly opening?: RingOpeningSummary;
-  /** For an opening that is no circle: a picture as large as the ring's, opaque where the art may show. */
+  /** For an opening that is no circle: a still as large as the ring's, opaque where the art may show. */
   readonly shape?: PictureInput;
   /** Within `SPAN_LIMITS`. Left out: what was found, else 1. */
   readonly span?: number;
   /** Left out: `'recolour'`. */
   readonly colouring?: 'recolour' | 'none';
-  /** A picture behind the art that the ring brings along, as a Foundry ring set does. */
+  /** A still behind the art that the ring brings along, as a Foundry ring set does. */
   readonly background?: PictureInput;
   readonly author?: string;
   readonly licence?: string;
