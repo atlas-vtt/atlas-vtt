@@ -22,11 +22,16 @@ export const MAX_LOOK_EFFECTS = MAX_EFFECTS;
  */
 export type PictureInput = ArrayBuffer | { readonly path: string };
 
-/** What lies behind see-through art: a colour (`#rrggbb`), a gradient of two, or a still picture. */
+/**
+ * What lies behind see-through art: a colour (`#rrggbb`), a gradient of two, a still picture, or vellum, in the art's
+ * own colour (`true`) or tinted toward `#rrggbb`. Atlas makes the vellum from the token's art as it lies, with its soft
+ * shadows, and stores it as a picture; `LookSummary` names that picture and the vellum.
+ */
 export type LookBackgroundInput =
   | { readonly colour: string }
   | { readonly gradient: readonly [string, string] }
-  | { readonly picture: PictureInput };
+  | { readonly picture: PictureInput }
+  | { readonly vellum: true | string };
 
 /** The art drawn whole, in place of the token's cropped picture: a picture, its longer side in token diameters, its offset from the centre in them. */
 export interface LookArtInput {
@@ -86,7 +91,11 @@ export interface LookInput {
 export interface LookSummary {
   readonly ring?: string | null;
   readonly colour?: string;
-  readonly background?: { readonly colour: string } | { readonly gradient: readonly [string, string] } | { readonly picture: string } | null;
+  /**
+   * Vellum is a picture Atlas made, with `vellum` its colour (`true`: the art's own); `auto` where it came by itself, with
+   * a ring on see-through art and no background chosen, and goes with the ring.
+   */
+  readonly background?: { readonly colour: string } | { readonly gradient: readonly [string, string] } | { readonly picture: string; readonly vellum?: true | string; readonly auto?: true } | null;
   readonly art?: { readonly picture: string; readonly scale: number; readonly x: number; readonly y: number };
   /** `null`: the art stays inside the ring, also where its library token's rises over it (the ring panel sets it on a placed token). */
   readonly over?: 'top' | { readonly mask: string } | null;

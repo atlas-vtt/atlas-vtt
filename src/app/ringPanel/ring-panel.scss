@@ -252,6 +252,23 @@ $tile-figure: 62px;
     background: linear-gradient(135deg, transparent 46%, var(--text-muted) 47%, var(--text-muted) 53%, transparent 54%), var(--background-secondary);
   }
 
+  // Vellum in the art's own colour: the vellum's own tone, marked as the art's.
+  &.atlas-look-swatch--vellum {
+    display: grid;
+    place-items: center;
+    color: color-mix(in oklch, #6b5434 70%, transparent);
+
+    svg {
+      width: 11px;
+      height: 11px;
+    }
+  }
+
+  &.atlas-look-swatch--off {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
   &.atlas-look-swatch--picture {
     display: grid;
     place-items: center;

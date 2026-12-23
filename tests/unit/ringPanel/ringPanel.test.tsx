@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
 import { RingLibrary } from '../../../src/app/services/rings/RingLibrary';
-import { RingPanel } from '../../../src/app/ringPanel/RingPanel';
+import { RingPanel, type VellumArt } from '../../../src/app/ringPanel/RingPanel';
 import { RingPopover } from '../../../src/app/ringPanel/RingPopover';
 import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
 import { shownBuiltInRing } from '../../../src/app/tokenLooks/builtInRings';
@@ -45,8 +45,9 @@ function opener(): HTMLElement {
 const value = (fields: Partial<PanelValue> = {}): PanelValue => ({ ring: undefined, colour: null, background: undefined, over: false, ...fields });
 const look = { shown: resolveShownLook({}, null, 'atlas:iron', shownBuiltInRing), pictureUrl: portraitPictureUrl };
 
-function Harness({ app, values, entries, wholeArt = true, onWholeArtNeeded, onClose = () => undefined }: {
+function Harness({ app, values, entries, wholeArt = true, onWholeArtNeeded, onClose = () => undefined, vellumArt }: {
   app: Parameters<typeof RingPanel>[0]['app'];
+  vellumArt?: VellumArt;
   values: PanelValue[];
   entries?: RingPanelEntry[];
   wholeArt?: boolean;
@@ -61,7 +62,7 @@ function Harness({ app, values, entries, wholeArt = true, onWholeArtNeeded, onCl
       <output data-testid="changes">{JSON.stringify(changes)}</output>
       {open && (
         <RingPopover anchor={opener()} label="Ring" onClose={() => { setOpen(false); onClose(); }}>
-          <RingPanel app={app} values={values} look={look} art={null} onChange={(change) => setChanges((all) => [...all, change])} entries={entries ?? []} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} />
+          <RingPanel app={app} values={values} look={look} art={null} onChange={(change) => setChanges((all) => [...all, change])} entries={entries ?? []} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} {...(vellumArt && { vellumArt })} />
         </RingPopover>
       )}
     </>
@@ -95,12 +96,14 @@ describe('the ring panel', () => {
 
   it('tells a click at once, and only what was touched', async () => {
     const app = await appWithRings();
-    render(<Harness app={app} values={[value({ ring: 'ring_fire', colour: '#e93147' })]} />);
+    // Art still being read: vellum is offered until it turns out that none of it shows through.
+    const reading: VellumArt = { sources: [{ key: 'art-being-read', load: () => new Promise(() => undefined) }], cutsPaper: true };
+    render(<Harness app={app} values={[value({ ring: 'ring_fire', colour: '#e93147' })]} vellumArt={reading} />);
     fireEvent.click(tile('Oak'));
-    fireEvent.click(screen.getByRole('button', { name: 'Moss' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sage vellum' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Over the top' }));
     fireEvent.click(tile('No ring'));
-    expect(changes()).toEqual([{ ring: 'atlas:oak' }, { background: { gradient: ['#7c8b5a', '#2c3420'] } }, { over: true }, { ring: null }]);
+    expect(changes()).toEqual([{ ring: 'atlas:oak' }, { vellum: '#93a07c' }, { over: true }, { ring: null }]);
   });
 
   it('says "mixed" by marking nothing where the tokens differ, and offers colour only to a token that wears a ring', async () => {

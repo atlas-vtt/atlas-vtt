@@ -1,0 +1,66 @@
+import type { App } from 'obsidian';
+import type { TokenPreview } from '../../packages/components/asset-manager/token-creator/types';
+import { vellumWaits } from '../../tokenLooks/lookVellum';
+import type { TokenLook } from '../../tokenLooks/lookTypes';
+import { resolveShownLook } from '../../tokenLooks/resolveLook';
+import { ringDefaultsOf } from '../cardFrame';
+import { readArt, type ArtStill } from './artReadings';
+import { cardArtSource } from './artSources';
+import { cardVellumChoice, type CardVellumChoice } from './cardVellum';
+import { storeVellum, type VellumWriter } from './makeVellum';
+
+/** The vellum a card's save makes: chosen or come by itself, and whether its art is cut out of its paper first. */
+export interface CardVellumSave extends CardVellumChoice {
+  /** Only vellum chosen by hand cuts art out of its paper. */
+  readonly cutPaper: boolean;
+}
+
+/**
+ * What a new card's save makes of its vellum (`cardVellumChoice`); null for none. Art read as lying on paper is cut out
+ * of it for vellum chosen by hand.
+ */
+export async function cardVellumSave(app: App, card: TokenPreview, framed: boolean): Promise<CardVellumSave | null> {
+  const choice = cardVellumChoice(card, framed);
+  if (!choice) return null;
+  const source = choice.auto || !card.previewUrl ? null : cardArtSource(app, card, card.previewUrl);
+  if (!source) return { ...choice, cutPaper: false };
+  const reading = await readArt(source).catch(() => null);
+  return { ...choice, cutPaper: reading?.surface === 'paper' };
+}
+
+const withoutBackground = (look: TokenLook | undefined): TokenLook | undefined => {
+  if (!look || !('background' in look)) return look;
+  const { background: _made, ...rest } = look;
+  return Object.keys(rest).length > 0 ? rest : undefined;
+};
+
+/** What a token's vellum is made for: its look as it is saved, its art and its name. */
+export interface VellumSubject {
+  readonly look: TokenLook | undefined;
+  readonly showRing: boolean | undefined;
+  /** The art the token shows, cut out where it is to be, as a still. */
+  readonly art: ArtStill;
+  /** Names the vellum's file and seeds its skin. */
+  readonly name: string;
+}
+
+/**
+ * `subject`'s look with the vellum `plan` asks for, made from its art as the look lays it out, at the size the token
+ * needs, and stored by `write`; without it where it would not show, or cannot be made. A look never keeps a vellum still
+ * to be made (`VELLUM_TO_MAKE`).
+ */
+export async function withSavedVellum(app: App, subject: VellumSubject, plan: CardVellumChoice | null, write?: VellumWriter): Promise<TokenLook | undefined> {
+  const { look } = subject;
+  if (!plan) return vellumWaits(look?.background) ? withoutBackground(look) : look;
+  const defaults = ringDefaultsOf(app);
+  const shown = resolveShownLook({ look, showRing: subject.showRing }, null, defaults.defaultRing, defaults.ringOf);
+  try {
+    const order = { seed: subject.name, artKey: subject.name, art: () => Promise.resolve(subject.art.still), shown, vellum: plan.vellum, moving: subject.art.moving };
+    const background = await storeVellum(app, order, { auto: plan.auto, ...(write && { write }) });
+    const rest = withoutBackground(look);
+    return background ? { ...rest, background } : rest;
+  } catch (error) {
+    console.warn(`[Vellum] ${subject.name} is saved without its vellum:`, error);
+    return withoutBackground(look);
+  }
+}

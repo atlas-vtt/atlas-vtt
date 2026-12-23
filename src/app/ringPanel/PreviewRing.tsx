@@ -17,6 +17,9 @@ import { RingPanel } from './RingPanel';
 import { RingPopover } from './RingPopover';
 import { useDefaultRing, useRingLibrary } from './useRingLibrary';
 import { useShownLook } from './useShownLook';
+import { cardVellumChoice, useCardVellum, type CardLook } from './vellum/cardVellum';
+import { cardArtSource } from './vellum/artSources';
+import { useArtReadings } from './vellum/artReadings';
 import { cardFramed, ringDefaultsOf, type RingDefaults } from './cardFrame';
 
 /** What the creator lends its cards' panels: plugins' entries for the cards a panel is open for, and the way to choose an edited token's picture again. */
@@ -55,11 +58,6 @@ export function keepsStoredArt(preview: TokenPreview, defaults: RingDefaults): b
   return preview.imageScale === imageScale && preview.imagePosition.x === imagePosition.x && preview.imagePosition.y === imagePosition.y;
 }
 
-/** A card's token as its portrait draws it: its look, with the art where the card puts it, and the art's address. */
-export interface CardLook {
-  readonly look: PortraitLook;
-  readonly art: string | null;
-}
 
 /**
  * `shown` wearing `art` as its whole picture, loaded from `url`: a card's upload is no file of the vault yet, so the
@@ -85,11 +83,15 @@ export function useCardFigure(app: App, preview: TokenPreview, known?: { width: 
   const size = known ?? loaded;
   const { previewUrl, imageScale, imagePosition } = preview;
   const framed = cardFramed(preview, defaults);
-  return useMemo((): CardLook => {
+  const figure = useMemo((): CardLook => {
     if (stored) return { look: lookWithArt(shown, stored.art, stored.url), art: stored.url };
     if (!size || !previewUrl) return { look: { shown, pictureUrl: panelPictureUrl }, art: null };
     return { look: lookWithArt(shown, cardArt(previewUrl, imageScale, imagePosition, size, framed), previewUrl), art: previewUrl };
   }, [shown, stored, size, previewUrl, imageScale, imagePosition, framed]);
+  const { file, storedArt: storedWhole, artPath } = preview;
+  const source = useMemo(() => (figure.art ? cardArtSource(app, { file, storedArt: storedWhole, artPath }, figure.art) : null), [app, figure.art, file, storedWhole, artPath]);
+  const choice = cardVellumChoice(preview, framed);
+  return useCardVellum(figure, useMemo(() => choice, [choice?.vellum, choice?.auto]), preview.name, source);
 }
 
 interface PreviewRingProps {
@@ -108,11 +110,23 @@ function PreviewRingPanel({ app, previews, anchor, onChange, onClose }: Pick<Pre
   const figure = useCardFigure(app, first);
   const defaults = useCardRingDefaults(app);
   const wholeArt = previews.every((preview) => preview.file !== null || keepsStoredArt(preview, defaults));
+  const sources = useMemo(() => previews.flatMap((preview) => {
+    const url = keepsStoredArt(preview, defaults) ? preview.storedArt!.url : preview.previewUrl;
+    const source = url ? cardArtSource(app, preview, url) : null;
+    return source ? [source] : [];
+  }), [app, previews, defaults]);
+  const readings = useArtReadings(sources);
+  // Vellum that comes by itself is what the card shows, so the panel marks it, once the art is read as see-through.
+  const values = previews.map((preview, index) => {
+    const auto = cardVellumChoice(preview, cardFramed(preview, defaults))?.auto === true && readings[index]?.surface === 'see-through';
+    return previewPanelValue(preview, auto);
+  });
   return (
     <RingPopover anchor={anchor} onClose={onClose} label={t('ringPanel.title')}>
       <RingPanel
         app={app}
-        values={previews.map(previewPanelValue)}
+        values={values}
+        vellumArt={{ sources, cutsPaper: true }}
         look={figure.look}
         art={figure.art}
         onChange={onChange}

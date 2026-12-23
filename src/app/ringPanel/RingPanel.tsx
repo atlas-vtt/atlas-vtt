@@ -15,6 +15,8 @@ import { NO_RING_KEY, RingTiles, type TileRing } from './RingTiles';
 import { useRingImport } from './useRingImport';
 import { useRingLibrary, useDefaultRing } from './useRingLibrary';
 import { backgroundPictureEntries } from './backgroundPicture';
+import { useArtReadings } from './vellum/artReadings';
+import { noVellumOf, type VellumArt } from './vellum/vellumArt';
 import './ring-panel.scss';
 
 export interface RingPanelProps {
@@ -35,6 +37,8 @@ export interface RingPanelProps {
   onWholeArtNeeded?: (() => void) | undefined;
   /** The host saves later: a picture from the computer is held until then (`heldPictures.ts`), not stored at once. */
   holdPictures?: boolean;
+  /** The art of each token the panel is open for, read for what it shows vellum through; none offers no vellum. */
+  vellumArt?: VellumArt;
 }
 
 const keyOf = (id: string | null): string => id ?? NO_RING_KEY;
@@ -44,7 +48,9 @@ const keyOf = (id: string | null): string => id ?? NO_RING_KEY;
  * wearing it, then the token's colour, background and art, then what plugins add. A click shows at
  * once; the host applies each change to every token it is open for.
  */
-export function RingPanel({ app, values, look, art, onChange, part = 'all', entries = [], wholeArt = true, onWholeArtNeeded, holdPictures = false }: RingPanelProps): React.JSX.Element {
+export type { VellumArt };
+
+export function RingPanel({ app, values, look, art, onChange, part = 'all', entries = [], wholeArt = true, onWholeArtNeeded, holdPictures = false, vellumArt }: RingPanelProps): React.JSX.Element {
   const rings = useRingLibrary(app);
   const defaultRing = useDefaultRing(app);
   const [query, setQuery] = useState('');
@@ -54,6 +60,7 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', entr
   // The chosen tile takes focus as the panel opens, so keys reach the panel and not what opened it.
   const [focusRequest, setFocusRequest] = useState(1);
   const importer = useRingImport(app);
+  const readings = useArtReadings(part === 'all' ? vellumArt?.sources ?? [] : []);
 
   const tiles = useMemo((): TileRing[] => {
     const all: TileRing[] = [null, ...rings];
@@ -147,6 +154,7 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', entr
           <BackgroundRow
             value={shared(values, 'background')}
             onChange={onChange}
+            noVellum={noVellumOf(readings, vellumArt)}
             onPicture={(anchor) => {
               const box = anchor.getBoundingClientRect();
               setMenu({ at: { x: box.left, y: box.bottom }, tile: anchor, entries: backgroundPictureEntries(app, (picture) => onChange({ background: { picture } }), holdPictures) });

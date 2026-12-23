@@ -1,6 +1,7 @@
 import type { App } from 'obsidian';
 import { RingLibrary } from '../services/rings/RingLibrary';
-import { LOOK_SCALE, MAX_EFFECTS, type LookBackground, type LookEffect, type TokenLook } from '../tokenLooks/lookTypes';
+import { LOOK_SCALE, MAX_EFFECTS, type LookBackground, type LookEffect, type TokenLook, type Vellum } from '../tokenLooks/lookTypes';
+import { vellumToMake } from '../tokenLooks/lookVellum';
 import { isRecord } from '../utils/guards';
 import { isHexColor } from '../utils/hexColor';
 import { apiError } from './apiError';
@@ -13,7 +14,7 @@ type Read<T> = T | null | undefined;
 export interface ReadLook {
   readonly ring?: string | null;
   readonly colour?: string | null;
-  readonly background?: { colour: string } | { gradient: [string, string] } | { picture: PictureSource } | null;
+  readonly background?: { colour: string } | { gradient: [string, string] } | { picture: PictureSource } | { vellum: Vellum } | null;
   readonly art?: { picture: PictureSource; scale: number; x: number; y: number } | null;
   readonly over?: 'top' | { mask: PictureSource } | null;
   readonly effects?: readonly { picture: PictureSource; animation?: PictureSource; span: number; at: 'behind' | 'front'; tint?: boolean }[] | null;
@@ -101,7 +102,8 @@ function readBackground(
     return { gradient: [colour('background.gradient[0]', gradient[0]), colour('background.gradient[1]', gradient[1])] };
   }
   if (value.picture !== undefined) return { picture: picture('background.picture', value.picture) };
-  return fail('background has no colour, gradient or picture.');
+  if (value.vellum !== undefined) return { vellum: value.vellum === true ? true : colour('background.vellum', value.vellum) };
+  return fail('background has no colour, gradient, picture or vellum.');
 }
 
 /** Every picture `read` names, so a caller can count or stage them before anything is written. */
@@ -135,7 +137,8 @@ export function lookWithInput(before: TokenLook | undefined, read: ReadLook, pat
   set('ring', read.ring, 'none');
   set('colour', read.colour, 'below');
   const background = read.background;
-  set('background', background && 'picture' in background ? { picture: path(background.picture) } : background as Read<LookBackground>, 'none');
+  // Vellum is made from the token's art by the caller once the look is laid out (`apiVellum.ts`).
+  set('background', background && 'picture' in background ? { picture: path(background.picture) } : background && 'vellum' in background ? vellumToMake(background.vellum) : background as Read<LookBackground>, 'none');
   set('art', read.art && { ...read.art, picture: path(read.art.picture) }, 'below');
   set('over', read.over === null || read.over === 'top' || read.over === undefined ? read.over : { mask: path(read.over.mask) }, 'none');
   // An empty list is a list: it takes the effects away, the library token's too; null goes back to them.

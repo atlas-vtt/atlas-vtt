@@ -5,6 +5,7 @@ import { RingButton } from '../../../ringPanel/RingButton';
 import { RingPanel } from '../../../ringPanel/RingPanel';
 import { RingPopover } from '../../../ringPanel/RingPopover';
 import { panelValueOf } from '../../../ringPanel/ringPanelModel';
+import { vaultArtSource } from '../../../ringPanel/vellum/artSources';
 import { AssetService } from '../../../services/AssetService';
 import { RingLibrary } from '../../../services/rings/RingLibrary';
 import { libraryTokenSubject } from '../../../tokenLooks/portraitLook';
@@ -46,6 +47,7 @@ export function TokenRingChoice({ app, sink, busy }: { app: App; sink: NoteArtSi
             look={look}
             art={sink.src || null}
             wholeArt={token.look?.art !== undefined}
+            vellumArt={{ sources: [vaultArtSource(app, token.look?.art?.picture ?? token.imagePath)], cutsPaper: false }}
             // Not through the panel's `run`, which hands focus back to the token panel: it stays in the ring panel.
             onChange={(change) => { runInBackground(sink.setLook(token, change), 'Setting the ring'); }}
           />
