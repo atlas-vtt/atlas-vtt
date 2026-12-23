@@ -56,7 +56,8 @@ class CommentReader {
     return !DIGIT.test(text.charAt(mark.at - 1)) && !LETTER.test(text.slice(next.end, next.end + 2)) && words.trim() !== '' && !endsElement(words);
   }
 
-  private isPlain(at: number, end: number): boolean {
+  /** Whether every reader takes the mark from `at` to `end` for one: it stands in plain words, whole and not escaped. */
+  isPlain(at: number, end: number): boolean {
     return this.notInWords[at] === 0 && this.notInWords[end - 1] === 0 && this.text[at - 1] !== '\\' && (this.text[at] !== '%' || end - at === 2);
   }
 
@@ -82,8 +83,8 @@ export function hideComments(text: string, start: number, lines: readonly NoteLi
   if (marks.length === 0) return;
   const reader = new CommentReader(text, lines, notInWords());
   const percents = marks.filter(({ opens }) => opens === '%%');
-  // One mark too many, and nobody tells which
-  if (percents.length % 2 === 1) findings.inDoubt(percents[0]?.at ?? start, 'a comment mark (%% or <!--)');
+  // One mark too many, or one that may be none, and nobody tells which two belong together
+  if (percents.length % 2 === 1 || !percents.every(({ at, end }) => reader.isPlain(at, end))) findings.inDoubt(percents[0]?.at ?? start, 'a comment mark (%% or <!--)');
   for (let index = 0; index < marks.length; index += 1) {
     const mark = marks[index];
     if (mark === undefined || mark.at >= findings.doubtFrom) return;

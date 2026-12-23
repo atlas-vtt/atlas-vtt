@@ -14,10 +14,10 @@ function codeSpanEnd(text: string, at: number, end: number): { readonly marks: n
   return { marks, end: null };
 }
 
-/** Marks what of a text stands in code, in a line or between fences, as a page draws it: a fence nothing ends goes on to the end. */
-export function codeIn(text: string): Uint8Array {
+/** Marks what of a text from `start` on stands in code, in a line or between fences, as a page draws it: a fence nothing ends goes on to the end. */
+export function codeIn(text: string, start = 0): Uint8Array {
   const code = new Uint8Array(text.length);
-  const lines = noteLines(text);
+  const lines = noteLines(text, start);
   const { all, torn } = fencesOf(text, lines);
   for (const { from, to } of all) code.fill(1, from, to);
   if (torn < text.length) code.fill(1, torn);

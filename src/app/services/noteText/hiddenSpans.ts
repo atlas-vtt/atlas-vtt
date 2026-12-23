@@ -23,14 +23,14 @@ function hideBlocks(text: string, { all, torn }: Fences, findings: Findings): vo
 
 const FOOTNOTE = /\[\^([^\]\s]+)\](:?)/g;
 
-/** Hides the footnotes no word players read refers to, and of two by one name the first, which reading view leaves out, each with what is indented under it. */
-function hideUnusedFootnotes(text: string, lines: readonly NoteLine[], findings: Findings): void {
-  const found = [...text.matchAll(FOOTNOTE)];
+/** Hides the footnotes no word players read refers to (none in the note's properties, nor past what is in doubt), and of two by one name the first, which reading view leaves out, each with what is indented under it. */
+function hideUnusedFootnotes(text: string, start: number, lines: readonly NoteLine[], findings: Findings): void {
+  const found = [...text.matchAll(FOOTNOTE)].filter(({ index }) => index >= start);
   if (found.length === 0) return;
-  const code = codeIn(text);
+  const code = codeIn(text, start);
   const starts = new Set(lines.map(({ at }) => at));
   const begins = ({ index, 2: colon }: RegExpExecArray): boolean => colon === ':' && starts.has(index);
-  const used = new Set(found.filter((each) => !begins(each) && findings.hidden[each.index] === 0 && code[each.index] === 0).map(([, name = '']) => name.toLowerCase()));
+  const used = new Set(found.filter((each) => !begins(each) && each.index < findings.doubtFrom && findings.hidden[each.index] === 0 && code[each.index] === 0).map(([, name = '']) => name.toLowerCase()));
   const definitions = new Map(found.filter(begins).map(({ 1: name = '', index }) => [index, name.toLowerCase()]));
   const shown = new Set([...new Map([...definitions].map(([index, name]) => [name, index]))].flatMap(([name, index]) => (used.has(name) ? [index] : [])));
   for (const [index, line] of lines.entries()) {
@@ -69,6 +69,6 @@ export function hiddenIn(text: string, start = 0, blocks = true): Findings {
     const name = BLOCK_NAME.exec(text.slice(line.at, line.to));
     if (name !== null) findings.hide(line.at + name.index, line.to);
   }
-  hideUnusedFootnotes(text, lines, findings);
+  hideUnusedFootnotes(text, start, lines, findings);
   return findings;
 }

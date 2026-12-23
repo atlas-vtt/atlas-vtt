@@ -1,4 +1,4 @@
-import { columnWithin, type NoteLine } from './noteLines';
+import { columnWithin, isBlank, type NoteLine } from './noteLines';
 
 /** A block of code between fences: the lines it goes from and to, where it stands, and the language it names. */
 export interface Fence {
@@ -33,22 +33,44 @@ const LANGUAGE = /^[\w{}+#.:=-]*$/;
 const IN_LINE = /^(`+)[^`]+\1(?!`)/;
 
 /**
+ * How far what the fence on line `first` stands in goes in: a list item's words, else nothing. Null
+ * where a list before it may hold it, since only its own item tells how far that goes in.
+ */
+function columnAround(lines: readonly NoteLine[], first: number): number | null {
+  const own = lines[first];
+  if (own === undefined || own.item || own.column === 0) return own?.column ?? null;
+  for (let index = first - 1; index >= 0; index -= 1) {
+    const [line, before] = [lines[index], lines[index - 1]];
+    if (line === undefined) return null;
+    if (isBlank(line)) {
+      if (line.quotes < own.quotes) return 0;
+    } else if (line.item || line.nested || line.quotes !== own.quotes) return null;
+    // Words at the margin after a blank line end every list
+    else if (line.column === 0 && (before === undefined || isBlank(before))) return 0;
+  }
+  return 0;
+}
+
+/**
  * The line that ends the fence opened by `marks` on line `first`, or null where that is not plain:
- * the next line that begins with marks of a fence must hold nothing but as many of its own and stand
- * in as far, and every line before it in the same quotes and at least as far in. A fence without a
- * language around nothing is more likely the end of one and the beginning of the next.
+ * the next line that begins with marks of a fence must hold nothing but as many of its own, up to
+ * three blanks further in than what the fence stands in, and every line before it must stand in that
+ * as well. Where a list may hold the fence, both go by the fence itself. A fence without a language
+ * around nothing is more likely the end of one and the beginning of the next.
  */
 function lastLine(text: string, lines: readonly NoteLine[], first: number, marks: string): number | null {
   const own = lines[first];
   if (own === undefined || own.nested) return null;
+  const around = columnAround(lines, first);
+  const [least, most] = around === null || own.column > around + 3 ? [own.column, own.column] : [around, around + 3];
   for (let next = first + 1; next < lines.length; next += 1) {
     const line = lines[next];
-    const column = line === undefined ? null : columnWithin(text, own, line);
+    const column = line === undefined ? null : columnWithin(text, { ...own, column: least }, line);
     if (line === undefined || column === null) return null;
     const words = text.slice(line.at, line.to).trimEnd();
     if (!FENCE.test(words)) continue;
     const isEmpty = text.slice(own.at + marks.length, line.from).trim() === '';
-    return !isEmpty && words.length >= marks.length && column === own.column && line.quotes === own.quotes && !line.item && !line.nested && words === marks.charAt(0).repeat(words.length) ? next : null;
+    return !isEmpty && words.length >= marks.length && column <= most && line.quotes === own.quotes && !line.item && !line.nested && words === marks.charAt(0).repeat(words.length) ? next : null;
   }
   return null;
 }
