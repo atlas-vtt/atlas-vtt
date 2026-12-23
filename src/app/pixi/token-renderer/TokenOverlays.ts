@@ -3,6 +3,7 @@ import type { TokenOverlay } from '../../api/apiTypes';
 import { tokenOverlays } from '../../api/extensionPoints';
 import { loadAsset } from '../utils/assetLifecycle';
 import { destroyTree } from '../utils/destroyTree';
+import { footprintRingOf } from './tokenArtwork';
 import { getTokenRingOuterDiameter } from './tokenRingMetrics';
 import type { TokenGroupContainer } from './types';
 
@@ -86,8 +87,7 @@ export class TokenOverlays {
   }
 }
 
-/** The ring's outer diameter, or where it would be on a token without one. */
+/** The ring's outer diameter on the footprint, or where it would be on a token without one. */
 function ringDiameter(tokenGroup: TokenGroupContainer): number {
-  const ring: Container | null = tokenGroup.getChildByLabel('tokenRing');
-  return ring && ring.width > 0 ? ring.width : getTokenRingOuterDiameter(tokenGroup.tokenSize, tokenGroup.strokeWidth);
+  return footprintRingOf(tokenGroup) ?? getTokenRingOuterDiameter(tokenGroup.tokenSize, tokenGroup.strokeWidth);
 }
