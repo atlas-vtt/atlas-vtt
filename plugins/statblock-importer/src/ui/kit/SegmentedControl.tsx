@@ -5,6 +5,8 @@ import { cls } from './classes';
 export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
+  /** Names the option for assistive technology where its label is a sign rather than words. */
+  spoken?: string;
 }
 
 interface SegmentedControlProps<T extends string> {
@@ -52,6 +54,7 @@ export function SegmentedControl<T extends string>({ value, options, onChange, a
           variant="ghost"
           role="radio"
           aria-checked={option.value === value}
+          aria-label={option.spoken}
           tabIndex={index === activeIndex ? 0 : -1}
           disabled={disabled}
           className={`${cls('segmented__option')}${option.value === value ? ` ${cls('active')}` : ''}`}
