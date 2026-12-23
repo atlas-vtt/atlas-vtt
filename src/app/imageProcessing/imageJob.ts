@@ -22,15 +22,64 @@ export interface FramePlacement {
   fit?: 'contain';
 }
 
+/**
+ * What fills a frame behind its image, so the result is opaque: transparency
+ * breaks a token's ring. `vellum` is the approved token look, tinted toward the
+ * art's hue and seeded (by a record key) so each token gets its own skin;
+ * `colour` is one 0xRRGGBB colour; `image` draws `rect` (x0, y0, x1, y1 in the
+ * backdrop's pixels) of another image across the frame, such as the page
+ * around the art, over `paper` (0xRRGGBB, the vellum's tone when unset) where
+ * it leaves gaps; `paper` is the paper the art was cut out of where the frame
+ * keyed it out (`keyPaper`), else `rgb` (the vellum's tone when unset).
+ */
+export type FrameBackdrop =
+  | { kind: 'vellum'; seed: string; hue?: number | null | undefined; shadow?: boolean | undefined }
+  | { kind: 'colour'; rgb: number }
+  | { kind: 'paper'; rgb?: number | undefined }
+  | { kind: 'image'; source: Blob | ImageBitmap; rect: readonly [number, number, number, number]; paper?: number | undefined };
+
+/**
+ * What a token's art shows through to what lies behind it: transparency of its own (`see-through`), plain paper
+ * around it that can be cut out (`paper`), or neither, a painting that fills its frame (`opaque`).
+ */
+export type ArtSurface = 'see-through' | 'paper' | 'opaque';
+
 export type ImageLayout =
   /** The whole image, scaled down (never up) to fit within the bounds and, if set, `maxPixels` in all. */
   | { kind: 'fit'; maxWidth: number; maxHeight: number; maxPixels?: number | undefined }
   /**
    * A square frame showing the image at `placement`; areas the image does not
    * cover stay transparent. The frame gets as many pixels as the source has
-   * across it, clamped to `minSize`..`maxSize`.
+   * across it, clamped to `minSize`..`maxSize`. A backdrop fills those areas instead.
+   * `keyPaper` cuts opaque art out of the plain paper around it (a creature
+   * on a white page); `holdSubject` replaces a crop that would cut cut-out art
+   * by one that holds all of it, in its middle.
    */
-  | { kind: 'frame'; placement: FramePlacement; minSize: number; maxSize: number };
+  | {
+    kind: 'frame';
+    placement: FramePlacement;
+    minSize: number;
+    maxSize: number;
+    backdrop?: FrameBackdrop | undefined;
+    keyPaper?: boolean | undefined;
+    holdSubject?: boolean | undefined;
+  }
+  /**
+   * The vellum behind a token's art, without the art: a frame `aspect` times as high as wide, sized as a frame is,
+   * whose square around its middle holds the art at `placement`, which the art's hue and shadows follow (`keyPaper`:
+   * cut out of its paper first).
+   */
+  | {
+    kind: 'vellum';
+    placement: FramePlacement;
+    aspect: number;
+    minSize: number;
+    maxSize: number;
+    vellum: Extract<FrameBackdrop, { kind: 'vellum' }>;
+    keyPaper?: boolean | undefined;
+  }
+  /** What the art shows through (`ArtSurface`), and for art on paper a copy of it cut out, at most `maxSize` a side. */
+  | { kind: 'surface'; maxSize: number };
 
 /** A smaller copy of the result. */
 export interface ThumbnailSpec {
@@ -88,6 +137,26 @@ export interface ImageJobResult {
   sourcePreview: Blob | null;
   /** Set when the source had more pixels than its bounds, or a canvas of this device, allow and lost them. */
   scaledDown?: ScaleDown | undefined;
+  /** Set for a frame. */
+  frame?: FrameOutcome | undefined;
+  /** Set for a `surface` job, whose `image` is the cut-out copy of art on paper and empty for any other. */
+  surface?: ArtSurface | undefined;
+}
+
+/** What a frame did with its art. */
+export interface FrameOutcome {
+  /** The art was cut out of the plain paper it was printed on. */
+  keyedOut: boolean;
+  /** That paper's colour (0xRRGGBB); null where nothing was keyed out. */
+  paper: number | null;
+  /** The crop the frame shows, which `holdSubject` may have widened. */
+  placement: FramePlacement;
+  /**
+   * The cut-out subject's box in the source's pixels (left and top inclusive,
+   * right and bottom exclusive), stray scraps left out; null where the art is
+   * no cut-out (not keyed out, and not held as one).
+   */
+  subject: { left: number; top: number; right: number; bottom: number } | null;
 }
 
 export interface ImageJobRequest {
