@@ -157,9 +157,9 @@ export class LevelsBelow {
    */
   drop(state: LightingState): void {
     const keep = new Set(this.layout.shownBelow(state));
-    for (const [id, level] of [...this.levels]) {
-      if (!keep.has(id)) this.remove(id, level, true);
-    }
+    const gone = [...this.levels].filter(([id]) => !keep.has(id));
+    if (gone.length > 0 && this.pendingRecord !== null) this.recordThroughNow(this.pendingRecord.sight, this.pendingRecord.state);
+    for (const [id, level] of gone) this.remove(id, level, true);
   }
 
   /**

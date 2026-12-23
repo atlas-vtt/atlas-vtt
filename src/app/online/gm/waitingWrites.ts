@@ -1,4 +1,5 @@
 import { isHistoryTransactionOpen, onHistoryTransactionClosed, type HistoryHost } from '../../stores/history';
+import { queueOfOpenStep } from '../../stores/history/openStep';
 import type { Timers } from '../../utils/workerTimers';
 import { WRITE_WAIT_MS } from '../protocol/index.ts';
 
@@ -33,15 +34,18 @@ interface Waiting {
  * Players' writes of the shared scene, held back while a gesture has an undo step open (the GM's drag, any
  * player's, a finger's on the player window, a slider): written then, one would join that step, and go with it
  * when it is undone or called off. They are written the moment the step has closed, in the order they came
- * whoever sent them and whatever they are, each a step of its own. One queue for the scene, so nothing overtakes
- * what waits.
+ * whoever sent them and whatever they are, each a step of its own. One queue for the scene, which the GM's own rests
+ * wait in too (`afterOpenStep`), so nothing overtakes what waits.
  */
 export class WaitingWrites {
   private readonly queue: Waiting[] = [];
   private timer: number | undefined;
   private stopHearing: (() => void) | null = null;
 
-  constructor(private readonly store: HistoryHost, private readonly timers: Timers) {}
+  constructor(private readonly store: HistoryHost, private readonly timers: Timers) {
+    const own = this.lane();
+    queueOfOpenStep(store, (write) => own.take({ from: '', write, patient: true }));
+  }
 
   lane(): WriteLane {
     const lane: WriteLane = { take: (asked) => this.take(lane, asked), forget: (player) => this.forget(lane, player) };
