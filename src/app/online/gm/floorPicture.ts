@@ -1,6 +1,12 @@
 import type { DrawMine, SharedBar } from '../protocol/index.ts';
+import { levelForeground } from '../../levels/levelEdits';
+import { viewedLevelId } from '../../levels/sceneLevels';
+import type { PartyLighting } from '../../perception/playersPerception';
 import type { SightPolicy } from '../../vision/tokenSightPolicy';
-import type { SceneStore } from './atlasView.ts';
+import type { SceneState, SceneStore } from './atlasView.ts';
+import type { BelowModels } from './below/BelowModels.ts';
+import { BelowShare } from './below/BelowShare.ts';
+import type { FloorsBelow } from './below/BelowView.ts';
 import type { RulerPaths } from './dragRulers.ts';
 import { ExploredShare, type SavedMemory } from './ExploredShare.ts';
 import { FeedGroup, keptWhileRead, ownScene, type FeedMember } from './feed/FeedGroup.ts';
@@ -28,6 +34,8 @@ export interface PictureFloor {
   drawnBy(player: string, above: ToldAbove): Pick<DrawMine, 'drawings' | 'texts' | 'seen'> | null;
   /** The floor map's size in world pixels, or null while it is unknown. */
   map(): MapSize | null;
+  /** What the floor's open parts show of the floors below it, and those floors as they are lit; without it nothing below is told. */
+  readonly below?: { current(): FloorsBelow | null; readonly models: BelowModels } | undefined;
 }
 
 export interface FloorPicturePorts extends FloorSharePorts {
@@ -35,6 +43,10 @@ export interface FloorPicturePorts extends FloorSharePorts {
   members(): readonly string[];
   /** Whose tokens give sight in the players' sight inputs (`sharedSight`); unset, every one's. */
   sightPolicy?(): SightPolicy;
+  /** What these eyes see of the floor now; null while it cannot be told. */
+  seen(): PartyLighting | null;
+  /** Whose characters see for these eyes on another floor, the one `state` shows; unset, every one of the party's. */
+  policyOn?(state: SceneState): SightPolicy;
   /** The explored memory the picture's players remember; undefined while it cannot be said. */
   memory(): SavedMemory | undefined;
   /** That memory as a data URL, or null for none; unset, the memory the GM saved of the floor. */
@@ -43,9 +55,9 @@ export interface FloorPicturePorts extends FloorSharePorts {
 
 /**
  * What a picture is made of changed: what players see (`SceneChange`), who owns which token, the memory its players
- * remember, the map's layers beside its tokens, or the assets the store keeps.
+ * remember, the map's layers beside its tokens, what lies below the floor's open parts, or the assets the store keeps.
  */
-export type PictureChange = SceneChange | 'owners' | 'memory' | 'layers' | 'assets';
+export type PictureChange = SceneChange | 'owners' | 'memory' | 'layers' | 'below' | 'assets';
 
 /**
  * What the players who see a floor through one set of eyes are sent of it beside its scene: the tokens they see, the
@@ -98,9 +110,15 @@ export function openPicture(store: SceneStore, ports: FloorPicturePorts, floor: 
     })),
     map: () => floor.map(),
   });
+  const below = floor.below === undefined ? null : new BelowShare(store, {
+    ...ports, models: floor.below.models, below: () => floor.below?.current() ?? null, tokenAlias: (id) => tokens.alias(id),
+    roofed: () => levelForeground(store.getState(), viewedLevelId(store.getState())) !== null,
+  });
   // A drag under way outlasts a read of the scene, and which tokens are a player's follows the token list.
-  const members: FeedMember[] = [tokens.feed, ...(live === null ? [] : [keptWhileRead(live.feed)]), inputs.feed, explored.feed, layers.feed, ...(mine === null ? [] : [ownScene(mine.feed)])];
+  const members: FeedMember[] = [tokens.feed, ...(live === null ? [] : [keptWhileRead(live.feed)]), inputs.feed, ...(below === null ? [] : [below.feed]), explored.feed, layers.feed, ...(mine === null ? [] : [ownScene(mine.feed)])];
   const follow = (change: PictureChange): void => {
+    if (change === 'below') return below?.viewChanged();
+    if (change !== 'memory' && change !== 'layers' && change !== 'assets') below?.feed.update();
     switch (change) {
       // The GM's sight changes which tokens players see, the map's layers and the sight inputs alone.
       case 'sight':
@@ -125,6 +143,7 @@ export function openPicture(store: SceneStore, ports: FloorPicturePorts, floor: 
         layers.refreshArt();
         explored.refreshAssets();
         inputs.refreshAssets();
+        below?.refreshAssets();
         return;
       default:
         // Which tokens are a player's and their dice follow the scene and Atlas.

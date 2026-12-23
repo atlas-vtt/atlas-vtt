@@ -5,16 +5,17 @@ import { GmMeasures, type KeptBy, type TokenAlias } from './gmMeasures.ts';
 
 type MeasureEntry = MarksMessage['measures'][number];
 
-/** Players told the GM's measurements alike: the picture they see, and which tokens it shows. Who they are the picture's routes say (`FloorRoutes`). */
+/** Players told the GM's measurements alike: the picture they see, who sees it now, and which tokens it shows. */
 export interface MarkAudience {
   /** The picture's key, which tells this audience from the others from one look to the next. */
   readonly key: string;
+  /** `all`: the whole table shares the picture, and a page not placed yet is shown it too. */
+  readonly players: 'all' | readonly string[];
   readonly seen: TokenSeen;
 }
 
 /** The GM's measurements as the audience of one picture is told them. */
-export interface ToldMeasures {
-  readonly key: string;
+export interface ToldMeasures extends Pick<MarkAudience, 'players'> {
   readonly entries: MeasureEntry[];
 }
 
@@ -54,13 +55,17 @@ export class GmMeasureAudiences {
     }
   }
 
-  /** What each audience is told now, in `color`; `alias` names the tokens auras lie around, `keptBy` the measurements players kept. */
-  told(audiences: readonly MarkAudience[], color: string, now: number, alias?: TokenAlias, keptBy?: KeptBy): ToldMeasures[] {
+  /**
+   * What each audience is told now, in `color`; `alias` names the tokens auras lie around, `keptBy` the measurements
+   * players kept. `next`: it is the next word of a measurement being drawn, which tells the time since the last; else
+   * one said again beside those, which tells and takes none.
+   */
+  told(audiences: readonly MarkAudience[], color: string, now: number, next: boolean, alias?: TokenAlias, keptBy?: KeptBy): ToldMeasures[] {
     return audiences.map((audience) => {
       const measures = this.of(audience, now);
       const state: MeasureState = { color, ...measures.shown(audience.seen, alias, keptBy) };
-      const span = measures.takeSpan();
-      return { key: audience.key, entries: hasNone(state) ? [] : [measureEntry(GM_MARKS, state, span ?? null)] };
+      const span = next ? measures.takeSpan() : undefined;
+      return { players: audience.players, entries: hasNone(state) ? [] : [measureEntry(GM_MARKS, state, span ?? null)] };
     });
   }
 

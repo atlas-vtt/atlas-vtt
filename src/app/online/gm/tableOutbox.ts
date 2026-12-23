@@ -18,6 +18,8 @@ export interface TableOutbox extends RosterLink {
   send(body: GmMessage, to?: string): void;
   /** Sends a live message, which a newer one of the same `key` replaces while it waits. */
   sendLive(body: GmMessage, key: string, to?: string): void;
+  /** What waits to go with the messages of the next moment goes now. */
+  hurry(): void;
   /** Sends one time exchange; false where it cannot go. */
   sendTime(t1: number): boolean;
   sendGate(frame: GateFrame): void;

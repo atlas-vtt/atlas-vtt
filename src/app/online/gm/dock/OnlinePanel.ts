@@ -5,11 +5,11 @@ import type { MenuEntry } from './dockMenu.ts';
 import { renderFeedback, type FeedbackActions, type FeedbackView } from './feedbackForm.ts';
 import { gateEntries, gateRowsOf, renderCodeRow, renderPausedRow, type GateRowActions, type GateRows } from './gateRows.ts';
 import { renderImageRow, type ImageRowActions } from './imageRow.ts';
-import { closingOf, groupsOf, NO_CAMPAIGNS, seatsNoteOf, selectionBarOf, statusOf, tableTitle, type OnlinePlayer, type OnlineSnapshot, type PlayerGroup, type SceneFacts, type SelectionBar, type Tone } from './panelModel.ts';
+import { closingOf, groupsOf, NO_CAMPAIGNS, seatsNoteOf, statusOf, tableTitle, type OnlinePlayer, type OnlineSnapshot, type PlayerGroup, type SceneFacts, type Tone } from './panelModel.ts';
 import { renderPlayerList, type ListActions } from './playerList.ts';
 import { addPlayerRow, confirmPrompt, forgetGonePlayerPrompt, linkEntries, namePrompt, openPrompt, renderPlayerPrompt, type AddPlayerActions, type LinkActions } from './prompts.ts';
 import { renderRulesChoice, type RulesChoiceActions } from './rulesChoice.ts';
-import { renderSelectionBar, type SelectionActions } from './selectionBar.ts';
+import { renderSelectionBar, selectionBarOf, type SelectionActions, type SelectionBar } from './selectionBar.ts';
 import type { TableRules } from '../tableRules.ts';
 import { t } from '../../../i18n';
 

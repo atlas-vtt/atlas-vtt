@@ -10,6 +10,7 @@ import type { TokenRenderer } from '../../src/app/pixi/TokenRenderer';
 import { RenderScheduler } from '../../src/app/pixi/RenderScheduler';
 import { LightingController } from '../../src/app/pixi/lighting/LightingController';
 import type { BelowMapImage } from '../../src/app/pixi/lighting/levels/BelowLevel';
+import { BelowLayout } from '../../src/app/pixi/lighting/levels/belowLayout';
 import type { BelowLevelsHost } from '../../src/app/pixi/lighting/levels/LevelsBelow';
 import type { TokenArt } from '../../src/app/pixi/lighting/levels/BelowTokens';
 import type { FogCover } from '../../src/app/vision/throughSight';
@@ -245,10 +246,10 @@ export async function openLevelsView({ map, pane, paneHeight = pane, resolution 
       return shown ? (point) => shown.covers(point) : null;
     },
     art: tokens,
-    levelArt: (background) => {
+    layOut: (changed) => new BelowLayout((background) => {
       const found = background === null ? undefined : maps[background];
       return found ? Promise.resolve(fakeLevelArt(found)) : Promise.reject(new Error(`No map ${String(background)} in the fake vault`));
-    },
+    }, changed),
     viewedFog: viewedFog ?? ((): FogCover => undefined),
     placeEraser: (eraser) => viewport.addChildAt(eraser, viewport.getChildIndex(floor) + 1),
     previewing: () => !sameStretch(floorImage.mapStretch, viewedImagePlacement(store.getState())),

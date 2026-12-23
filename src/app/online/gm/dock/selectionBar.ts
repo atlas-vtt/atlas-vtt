@@ -3,8 +3,26 @@ import { MOTION_EASE_OUT, prefersReducedMotion } from '../../../utils/motion';
 import { textButton } from './controls.ts';
 import { openMenuBelow } from './dockMenu.ts';
 import { playerTitle } from './playerList.ts';
-import type { OnlinePlayer, SelectionBar } from './panelModel.ts';
+import type { OnlinePlayer, OnlineSnapshot, SceneFacts } from './panelModel.ts';
 import { t } from '../../../i18n';
+
+export type SelectionBar =
+  | { readonly kind: 'share' }
+  | { readonly kind: 'selected'; readonly tokenIds: readonly string[]; readonly action: 'mark' | 'unmark'; readonly canAssign: boolean };
+
+/**
+ * The bar at the panel's foot. In another view than the shared one, or while the GM works on another
+ * scene there, it offers to show that view's map on the player view;
+ * in the shared view it acts on the selected tokens: mark them, or unmark them once all are player
+ * tokens, and give them to a player.
+ */
+export function selectionBarOf(snapshot: OnlineSnapshot, scene: SceneFacts): SelectionBar | null {
+  if (!scene.isShared) return { kind: 'share' };
+  const tokenIds = scene.selected.filter((id) => Object.hasOwn(scene.tokens, id));
+  if (tokenIds.length === 0) return null;
+  const marked = new Set(snapshot.playerTokens.map((seat) => seat.tokenId));
+  return { kind: 'selected', tokenIds, action: tokenIds.every((id) => marked.has(id)) ? 'unmark' : 'mark', canAssign: snapshot.players.length > 0 };
+}
 
 export interface SelectionActions {
   mark(tokenIds: readonly string[]): void;

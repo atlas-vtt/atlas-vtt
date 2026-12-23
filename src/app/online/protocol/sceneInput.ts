@@ -1,4 +1,5 @@
 import { isCount, parseAsset } from './asset.ts';
+import { parseBelow } from './below.ts';
 import { parseSeq } from './delta.ts';
 import { parseFog, parseFogEdge, parseFogLook } from './fog.ts';
 import type { GmMessage } from './game.ts';
@@ -43,6 +44,10 @@ export function parseSceneInput(value: Record<string, unknown>, scene: string): 
       const seq = parseSeq(value.seq);
       return sight === null || seq === null ? null : { t: 'sight', scene, ...(seq !== undefined && { seq }), ...sight };
     }
+    case 'below':
+    case 'below-ground':
+    case 'below-sight':
+      return parseBelow(value, scene);
     case 'live':
       return parseLive(value, scene);
     case 'explored': {

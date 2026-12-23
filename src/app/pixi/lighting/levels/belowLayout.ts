@@ -25,6 +25,20 @@ export interface BelowLayoutResult {
   reach: MapBounds | null;
 }
 
+/** Lays a view's level over the levels below it, for `LevelsBelow`. */
+export interface LevelLayout {
+  /** The levels below the view draws while its level may be open somewhere, nearest first; none otherwise. */
+  shownBelow(state: LayoutState): string[];
+  update(state: LayoutState, viewBounds: MapBounds): BelowLayoutResult;
+  /** Whether level `id`'s map holds floor at `point`; null where that is not known, which counts as floor. */
+  artFloorAt(id: string, point: Point): boolean | null;
+  /** Forgets every map read: another scene, or a map that changed. */
+  reset(): void;
+}
+
+/** What the levels are laid out from: the scene's levels, their maps and surfaces, and the level shown. */
+export type LayoutState = Pick<LightingState, 'levels' | 'viewedLevel' | 'levelAlignments' | 'grid' | 'background'> & { objects: Pick<LightingState['objects'], 'levelSurfaces'> };
+
 const NOTHING: BelowLayoutResult = { stack: null, shown: [], reach: null };
 
 /** A level's map: being read, read, or not readable (which holds floor everywhere). */
@@ -51,7 +65,7 @@ export function opensArt(level: SceneLevel | null | undefined): boolean {
  * ground beyond its own image. Worked out again only when what it is made of changes. Maps of the
  * levels further down are read only once the view is open somewhere: their floor stops the view.
  */
-export class BelowLayout {
+export class BelowLayout implements LevelLayout {
   private readonly arts = new Map<string, ArtState>();
   private readonly cells = new Map<string, KeptCells>();
   /** Counts the maps read: a new one changes the layout. */
@@ -63,14 +77,14 @@ export class BelowLayout {
   constructor(private readonly read: LevelArtSource, private readonly onRead: () => void) {}
 
   /** The levels below the view draws (`levelsShownBelow`) while the viewed level may be open somewhere; none otherwise. */
-  shownBelow(state: LightingState): string[] {
+  shownBelow(state: LayoutState): string[] {
     const viewed = viewedLevelId(state);
     if (!hasLevels(state.levels) || viewed === null) return [];
     if (!opensArt(levelById(state.levels, viewed)) && !levelSurfaceList(levelObjects(state).levelSurfaces).some((surface) => surface.open)) return [];
     return levelsShownBelow(state.levels, viewed);
   }
 
-  update(state: LightingState, viewBounds: MapBounds): BelowLayoutResult {
+  update(state: LayoutState, viewBounds: MapBounds): BelowLayoutResult {
     const viewed = viewedLevelId(state);
     const shown = this.shownBelow(state);
     if (viewed === null || shown.length === 0 || !state.levels) return this.keep([], NOTHING);
@@ -111,7 +125,7 @@ export class BelowLayout {
     return result;
   }
 
-  private lay(state: LightingState, viewed: string, shown: readonly string[], below: readonly SceneLevel[], viewBounds: MapBounds): BelowLayoutResult {
+  private lay(state: LayoutState, viewed: string, shown: readonly string[], below: readonly SceneLevel[], viewBounds: MapBounds): BelowLayoutResult {
     const levels = state.levels!;
     // The grid reaches over the maps of the levels below drawn whose size is known.
     let [width, height] = [viewBounds.width, viewBounds.height];
@@ -132,7 +146,7 @@ export class BelowLayout {
   }
 
   /** A level as the stack reads it on `grid`: its surfaces, and its map where that has been read, on `area` alone where given. */
-  private stackLevel(state: LightingState, level: SceneLevel, grid: StackGrid, area?: TexelBox): StackLevel {
+  private stackLevel(state: LayoutState, level: SceneLevel, grid: StackGrid, area?: TexelBox): StackLevel {
     const surfaces = levelSurfaceList(levelObjectsOn(state, level.id).levelSurfaces);
     const art = this.artOf(state, level.id);
     if (!art) return { id: level.id, surfaces };
@@ -148,7 +162,7 @@ export class BelowLayout {
   }
 
   /** Level `id`'s map once it has been read; read now where it has not been asked for. */
-  private artOf(state: LightingState, id: string): LevelArt | null {
+  private artOf(state: LayoutState, id: string): LevelArt | null {
     const background = levelBackground(state, id);
     const key = background ?? '';
     const known = this.arts.get(key);

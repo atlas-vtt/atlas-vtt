@@ -1,9 +1,10 @@
 import type { WorkspaceLeaf } from 'obsidian';
 import { describe, expect, it } from 'vitest';
 import {
-  badgeOf, closingOf, groupsOf, menuModel, NO_CAMPAIGNS, onlineApi, playerColour, seatsNoteOf, selectionBarOf, tooltipOf,
+  badgeOf, closingOf, groupsOf, menuModel, NO_CAMPAIGNS, onlineApi, playerColour, seatsNoteOf, tooltipOf,
   type ControlSource, type OnlineSnapshot, type SceneFacts,
 } from '../../../../src/app/online/gm/dock/panelModel.ts';
+import { selectionBarOf } from '../../../../src/app/online/gm/dock/selectionBar.ts';
 import { closingText, type LostTable } from '../../../../src/app/online/gm/tableEnd.ts';
 import { PLAYER_COLOURS } from '../../../../src/app/online/protocol/index.ts';
 

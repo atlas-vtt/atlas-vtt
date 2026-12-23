@@ -29,6 +29,7 @@ import { imageDisplayChanged } from '../../services/imageDisplayChanges';
 import { PlayerLootDisplay } from '../../services/PlayerLootDisplay';
 import { copyText } from './dock/dockDom.ts';
 import { onlineApi } from './dock/panelModel.ts';
+import { visionShared } from './atlasLighting.ts';
 import type { OnlineCommandId } from './onlineCommands.ts';
 import { OnlineControl } from './OnlineControl.ts';
 import type { OnlineDataFile } from './onlineData.ts';
@@ -219,7 +220,7 @@ export class OnlineFeature extends Component {
     });
     this.register(() => loot.setOutlet(null));
     const docks = new DockMounts(this.app.workspace, {
-      api: onlineApi(this.online, () => images.hide()),
+      api: onlineApi(this.online, () => images.hide(), visionShared(this.app)),
       account: this.account,
       campaigns: appCampaignChoices(this.app),
       imageSrc: gmImageSrc(this.app),

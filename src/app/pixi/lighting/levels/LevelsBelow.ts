@@ -14,7 +14,7 @@ import { addBeforeRender, BEFORE_RENDER_ORDER } from '../../RenderScheduler';
 import { NO_BELOW, type BelowPictures as ShownPictures, type LightingMode } from '../engine/compositeFilter';
 import type { BelowShown, LightingEngine } from '../engine/LightingEngine';
 import type { LightingState, LightingStore } from '../LightingRenderer';
-import { BelowLayout, type LevelArtSource } from './belowLayout';
+import type { LevelLayout } from './belowLayout';
 import { BelowPerception } from './belowPerception';
 import { BelowLevel, type BelowLiquids, type BelowMapImage } from './BelowLevel';
 import { BelowSnapshots, type BelowPicture } from './BelowSnapshots';
@@ -47,8 +47,8 @@ export interface BelowLevelsHost extends RoofHost {
   createLiquids?(level: string, changed: () => void): BelowLiquids;
   /** The view's token art, which the tokens of the levels below show too: one decode, one upload, one eviction. */
   art: TokenArt;
-  /** A level's map as the level stack reads it: its size and its transparent parts (a video's poster's). */
-  levelArt: LevelArtSource;
+  /** How the view's level lies over the levels below it: from the levels' own maps (`BelowLayout`), or as whoever shares the scene tells it. `changed` lays the view anew. */
+  layOut(changed: () => void): LevelLayout;
   /** The committed fog of the level the view shows (null: unreadable, which hides all). */
   viewedFog(): FogCover;
   /** Whether the roof of the level the view shows covers a point in the players' picture; null without one. */
@@ -59,6 +59,10 @@ export interface BelowLevelsHost extends RoofHost {
   previewing(): boolean;
   /** How large a fog canvas may be on this device; unset, a level's size and the renderer's largest texture decide alone. */
   fogCanvasBudget?: FogCanvasBudget;
+  /** The colour fog below is drawn in where the view's own is not black (a player's page, whose fog is its table's ground). */
+  fogColour?: () => string | undefined;
+  /** The colour ground nobody saw down there takes, where it is not the view's own (a player's page, whose table is paper while it is dark down there). */
+  unexploredColour?: () => string;
 }
 
 export interface LevelsBelowDeps {
@@ -106,7 +110,7 @@ export class LevelsBelow {
   private readonly openings = new Container({ label: 'level-openings', eventMode: 'none' });
   /** Whether the levels drawn below were built for a lit scene. */
   private lit = true;
-  private readonly layout: BelowLayout;
+  private readonly layout: LevelLayout;
   private readonly snapshots: BelowSnapshots;
   /** Where the snapshots lie: over the drawn stack's box. */
   private grid: SnapshotGrid | null = null;
@@ -121,7 +125,7 @@ export class LevelsBelow {
   private recordedAt = -Infinity;
 
   constructor(private readonly deps: LevelsBelowDeps) {
-    this.layout = new BelowLayout(deps.host.levelArt, deps.onReady);
+    this.layout = deps.host.layOut(deps.onReady);
     this.unlit = new UnlitOpenings(deps.app.renderer);
     this.openings.addChild(this.stackTexture.eraser, this.unlit.view);
     this.snapshots = new BelowSnapshots(deps.app.renderer, () => this.show(NO_BELOW, 1));
@@ -368,6 +372,8 @@ export class LevelsBelow {
       ...(deps.host.createLiquids && { liquids: (changed: () => void) => deps.host.createLiquids!(id, changed) }),
       fadeMs: deps.fadeMs ?? 0,
       ...(deps.host.fogCanvasBudget && { fogCanvasBudget: deps.host.fogCanvasBudget }),
+      ...(deps.host.fogColour && { fogColour: deps.host.fogColour }),
+      ...(deps.host.unexploredColour && { unexploredColour: deps.host.unexploredColour }),
       requestRender: deps.requestRender,
       onReady: deps.onReady,
       guard: deps.guard,

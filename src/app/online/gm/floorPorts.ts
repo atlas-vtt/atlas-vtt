@@ -1,11 +1,16 @@
 import type { GmMessage, SharedFloor } from '../protocol/index.ts';
+import { levelObjects } from '../../levels/levelObjects';
+import { measureList } from '../../measure/keptMeasures';
+import { mapTokens } from '../../tokens/offMap';
+import { hiddenTokensShine } from '../../vision/playersLights';
 import { PLAYER_SIGHT_POLICY, type SightPolicy } from '../../vision/tokenSightPolicy';
 import type { SceneState } from './atlasView.ts';
 import type { PerceivedFloor } from '../../perception/playersPerception';
 import { EyesSight } from './eyesSight.ts';
 import type { FloorRoutes } from './floorRoutes.ts';
-import { FloorSight } from './floorSight.ts';
-import { cpuFloorSource, eyesPicture, floorReads, type FloorReads, type FloorSource, type GmTab, type PictureSources } from './floorSource.ts';
+import { isLit } from './atlasLighting.ts';
+import { FloorSight, type FloorSightPorts } from './floorSight.ts';
+import { cpuFloorSource, eyesPicture, floorReads, playersCanvasSource, type FloorReads, type FloorSource, type GmTab, type PictureSources } from './floorSource.ts';
 import type { MapSize } from './moveCheck.ts';
 import type { Floor } from './playerFloors.ts';
 import type { SceneSharePorts } from './sceneSharePorts.ts';
@@ -28,6 +33,8 @@ export interface FloorPortsDeps {
   state(): SceneState;
   /** The size of the floor's map, or null while it is not known. */
   map(): MapSize | null;
+  /** The world its open parts look over; null while they show nothing below. */
+  reach(): MapSize | null;
   /** The grid's cell, which a sensed token's outline is sized by. */
   cell(): number;
   /** The ids players know tokens by, the same on every floor. */
@@ -42,15 +49,24 @@ export interface FloorPortsDeps {
 /**
  * The ports of one floor's share: the scene's, with messages going to the floor's players (`FloorRoutes`), and
  * the floor read from the source the GM's tab names for it at each read: the tab itself while its view shows the
- * floor, the floor worked out here on the CPU otherwise (`FloorSight`), nothing while the scene is held. A
- * player's own picture is cut from the same source's basis.
+ * floor (with the light worked out here while hidden tokens shine on it, `playersCanvasSource`), the floor worked out
+ * here on the CPU otherwise (`FloorSight`), nothing while the scene is held. A player's own picture is cut from the
+ * same source's basis.
  */
 export function floorPorts(ports: SceneSharePorts, deps: FloorPortsDeps): FloorSharePorts {
   const tab = (): GmTab => ports.tab();
-  const sight = new FloorSight({ state: () => deps.state(), map: () => deps.map(), lightingSource: () => tab().lightingSource(), cell: () => deps.cell() });
+  const sightPorts: FloorSightPorts = { state: () => deps.state(), map: () => deps.map(), reach: () => deps.reach(), lightingSource: () => tab().lightingSource(), cell: () => deps.cell() };
+  const sight = new FloorSight(sightPorts);
   const context: PerceivedFloor = { state: () => deps.state(), rules: () => tab().lightingSource()?.rules() };
   const cpu = cpuFloorSource(sight, eyesPicture(new EyesSight(PLAYER_SIGHT_POLICY, context), () => sight, tab));
-  const source = (): FloorSource => tab().sourceOf(deps.floor, cpu);
+  const drawn = (): FloorSource => tab().sourceOf(deps.floor, cpu);
+  const playersOwn = playersCanvasSource(drawn, new FloorSight(sightPorts, { reflectedLight: true }), new EyesSight(PLAYER_SIGHT_POLICY, context), tab);
+  const source = (): FloorSource => {
+    const read = drawn();
+    const state = deps.state();
+    const objects = levelObjects(state);
+    return read !== cpu && isLit(state) && hiddenTokensShine(mapTokens(objects), measureList(objects.measures)) ? playersOwn(read) : read;
+  };
   const { routes } = deps;
   const seats = ports.seats;
   return {
@@ -66,6 +82,7 @@ export function floorPorts(ports: SceneSharePorts, deps: FloorPortsDeps): FloorS
       onlinePlayers: () => routes.playersOn(),
       ownerOf: (tokenId, token) => seats.ownerOf(tokenId, token),
       claimOf: (mapPath, tokenId, token) => seats.claimOf(mapPath, tokenId, token),
+      sightGroupOf: (player) => seats.sightGroupOf?.(player),
     },
     notice: (text) => deps.notice(text),
     floor: () => deps.describe(),

@@ -189,7 +189,7 @@ export class OnlineTable {
         seats: ownership,
         send: (body, to) => this.connection.send(body, to),
         sendLive: (body, key, to) => this.connection.sendLive(body, key, to),
-        covers: this.covers,
+        hurry: () => this.connection.hurry(), covers: this.covers,
         readImage: (path) => readVaultImage(app, path),
         stored,
         memory: { store: memories, images: CANVAS_MEMORY_IMAGES, live: keptMemoriesOf(app) },
@@ -225,8 +225,8 @@ export class OnlineTable {
       },
       joined: (player) => {
         if (!this.roster.joined(player)) return;
-        // The log as it was, then the line that they joined, which everyone gets.
-        this.resend(player.id);
+        // What a page whose seat this one took had under way (a drag, a measurement, a book over the map) goes with it; the log as it was, then the line that they joined, which everyone gets.
+        void (this.covers.playerLeft(player.id), this.bound()?.share.playerLeft(player.id), this.resend(player.id));
         ownership.joined(player);
         this.log.joined(player);
       },

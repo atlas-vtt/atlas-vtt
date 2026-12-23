@@ -1,4 +1,5 @@
 import { DeltaReader, parseGmMessage, type DeltaOf, type GmMessage, type RollRequestAnswer } from '../../../../src/app/online/protocol/index.ts';
+import type { BelowPictures } from '../../../../src/app/online/gm/below/belowPicture.ts';
 import type { TokenMoves } from '../../../../src/app/online/gm/moveShare.ts';
 import type { LoggedRoll, RollRequest } from '../../../../src/app/online/gm/log/TableLog.ts';
 import { produce } from 'immer';
@@ -89,6 +90,10 @@ export interface ShareHarness {
   marks: GmMarkSource | null;
   /** The rulers of the players' drags the GM's overlay was given, in order. */
   readonly playerDrags: (readonly RemoteDrag[])[];
+  /** How often what the share sent was not to wait for the next moment's messages. */
+  hurries: number;
+  /** Reads and draws the floors below an open one, read as the share starts; none by default. */
+  belowPictures: BelowPictures | undefined;
   /** The rolls taken into the table's log. */
   readonly logged: LoggedRoll[];
   /** The roll buttons of the table's log, as a player may roll them; none by default. */
@@ -216,6 +221,8 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
     },
     videos: new Map(),
     videoReads: 0,
+    hurries: 0,
+    belowPictures: undefined,
     fogPictures: new Map(),
     share: new SceneShare(store, signal, {
       presentedLevel: () => harness.presented,
@@ -233,8 +240,12 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
         return Promise.resolve(bytes === undefined || mime === null ? null : { bytes, mime });
       },
       readFogPicture: (path) => Promise.resolve(harness.fogPictures.get(path) ?? null),
+      get belowPictures() {
+        return harness.belowPictures;
+      },
       send: (body, to) => sent(body, to),
       sendLive: (body, key, to) => sent(body, to, key),
+      hurry: () => void (harness.hurries += 1),
       notice: (text) => harness.notices.push(text),
       randomId: () => counterId((ids += 1)),
       now: () => now,

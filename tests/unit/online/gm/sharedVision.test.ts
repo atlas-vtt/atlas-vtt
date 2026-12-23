@@ -53,8 +53,10 @@ function rooms(tokens: Record<string, Partial<TokenEntity>> = {}): SceneState {
   return { ...state, objects: { ...state.objects, walls: WALLS, tokens: all, pins: { den: DEN } } };
 }
 
+/** The groups the GM lets players see together in. */
+let groups: Readonly<Record<string, number>> = {};
 /** Ana, Ben and Cara at the table; Ana and Ben own their tokens, Cara none. */
-const seats: SeatSource = { onlinePlayers: () => [ANA, BEN, CARA], ownerOf: (id) => OWNERS[id], claimOf: (_map, id) => (OWNERS[id] === undefined ? null : 'taken') };
+const seats: SeatSource = { onlinePlayers: () => [ANA, BEN, CARA], ownerOf: (id) => OWNERS[id], sightGroupOf: (player) => groups[player], claimOf: (_map, id) => (OWNERS[id] === undefined ? null : 'taken') };
 
 /** The party's map layers as the GM's renderer tells them: it sees the door. */
 const partyLayers: MapLayerSource = { grid: () => null, rules: () => null, presets: () => [], doorsSeen: () => new Set(['door']), pointsSeen: (points) => points.map(() => true), sensed: () => [] };
@@ -109,6 +111,42 @@ const doors = (shown: PlayerPage): number => shown.last('doors')?.doors.length ?
 describe.each<Basis>(['cpu', 'renderer'])('players\' own pictures cut from the %s picture', (from) => {
   beforeEach(() => {
     basis = from;
+    groups = {};
+  });
+
+  describe('players the GM lets see together', () => {
+    it('see through each other\'s characters, and everyone else through their own alone', async () => {
+      groups = { [ANA]: 1, [CARA]: 1 };
+      const table = await started(rooms(), false);
+      expect(seers(page(table, CARA))).toEqual(['200,200']);
+      expect(names(page(table, CARA))).toEqual(['Ana', 'Rat']);
+      expect(names(page(table, BEN))).toEqual(['Ben', 'Goblin']);
+      expect(JSON.stringify(page(table, CARA).inbox)).not.toContain('Goblin');
+    });
+
+    it('are shown each other in the dark, where neither sees the other', async () => {
+      groups = { [ANA]: 1, [BEN]: 1 };
+      const blind = { enabled: true, senses: [] };
+      const table = await started(rooms({ ana: { vision: blind }, ben: { vision: blind } }), false);
+      for (const player of [ANA, BEN]) expect(names(page(table, player))).toEqual(['Ana', 'Ben']);
+    });
+
+    it('see together from the moment the GM pairs them, and alone again once parted', async () => {
+      const table = await started(rooms(), false);
+      groups = { [ANA]: 2, [BEN]: 2 };
+      table.share.ownersChanged();
+      await table.advance(1000);
+      for (const player of [ANA, BEN]) {
+        expect(names(page(table, player))).toEqual(['Ana', 'Ben', 'Goblin', 'Rat']);
+        expect(seers(page(table, player))).toEqual(['200,200', '800,200']);
+      }
+      expect(names(page(table, CARA))).toEqual([]);
+      groups = {};
+      table.share.ownersChanged();
+      await table.advance(1000);
+      expect(names(page(table, ANA))).toEqual(['Ana', 'Rat']);
+      expect(seers(page(table, ANA))).toEqual(['200,200']);
+    });
   });
 
   describe('Shared vision off', () => {
@@ -213,7 +251,6 @@ describe.each<Basis>(['cpu', 'renderer'])('players\' own pictures cut from the %
       ] } as unknown as Measurements;
       table.marks = {
         measurements: { get: () => records, subscribe: () => () => undefined }, laser: new FakeLaser(), laserLook: () => ({ color: '#ff0059', size: 16 }), footprints: () => [],
-        seen: () => (tokenId) => table.perception?.(tokenId) === 'seen',
       };
     };
     /** The areas `player` was last told of, an aura by `aura`. */
@@ -230,18 +267,18 @@ describe.each<Basis>(['cpu', 'renderer'])('players\' own pictures cut from the %
       expect(toAll(marks(off))).toEqual([]);
     });
 
-    it('is told to all in one message where every picture agrees', async () => {
+    it('is told to all in one message only where everyone shares the party\'s picture, not where players\' own pictures happen to agree', async () => {
       const on = await started(rooms(), true, auraAroundGoblin);
       await on.advance(2000);
       expect(kept(on, ANA)).toEqual(['aura', 'area']);
       expect(marks(on).length).toBeGreaterThan(0);
       expect(toAll(marks(on))).toEqual(marks(on));
-      // The goblin walks into the dark beyond Ben's door: with Shared vision off nobody sees it, and the area goes to all at once.
+      // The goblin walks into the dark beyond Ben's door: with Shared vision off nobody sees it, and each is told of the area alone.
       const off = await started(rooms({ goblin: { x: 2500, y: 2500 } }), false, auraAroundGoblin);
       await off.advance(2000);
       expect(marks(off).length).toBeGreaterThan(0);
-      expect(toAll(marks(off))).toEqual(marks(off));
-      expect(kept(off, BEN)).toEqual(['area']);
+      expect(toAll(marks(off))).toEqual([]);
+      for (const player of [ANA, BEN]) expect(kept(off, player)).toEqual(['area']);
     });
   });
 

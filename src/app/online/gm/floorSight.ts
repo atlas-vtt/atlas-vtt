@@ -25,6 +25,8 @@ export interface FloorSightPorts {
   state(): SceneState;
   /** The size of the floor's map, or null while it is not known. */
   map(): MapSize | null;
+  /** The world the floor's open parts look over, where they show a larger map below; null or unset, the floor's own map. */
+  reach?(): MapSize | null;
   /** Where the GM's lighting reads its rules and measurement, or null while it cannot be read. */
   lightingSource(): LightingSource | null;
   /** The grid's cell, which a sensed token's outline is sized by. */
@@ -33,16 +35,20 @@ export interface FloorSightPorts {
 
 /**
  * The players' picture of a floor the GM's view does not show, worked out on the CPU as Atlas's own
- * lighting works it out (`SceneModelBuilder`, without the light walls reflect) with the floor's committed
- * fog: the CPU source of the players' perception (`PlayersPerception`). A floor with a roof is read failing
- * closed, since the roof's pieces are known only where the GM's view draws it.
+ * lighting works it out (`SceneModelBuilder`, without the light walls reflect and without what hidden tokens
+ * carry) with the floor's committed fog: the CPU source of the players' perception (`PlayersPerception`). A floor
+ * with a roof is read failing closed, since the roof's pieces are known only where the GM's view draws it.
  */
 export class FloorSight implements PictureBasis {
-  private readonly builder = new SceneModelBuilder({ reflectedLight: false });
+  private readonly builder: SceneModelBuilder;
   private readonly fog = new FogCoverageCache();
   private readonly membership = new FogMembership();
+  private lightNames: readonly string[] = [];
 
-  constructor(private readonly ports: FloorSightPorts) {}
+  /** `reflectedLight`: with the light walls reflect, as the GM's canvas has it. */
+  constructor(private readonly ports: FloorSightPorts, { reflectedLight = false }: { readonly reflectedLight?: boolean } = {}) {
+    this.builder = new SceneModelBuilder({ reflectedLight, hiddenLights: false });
+  }
 
   /** The floor's lighting worked out now; it cannot tell while the floor's rules cannot be read. */
   light(): FloorLight {
@@ -50,8 +56,15 @@ export class FloorSight implements PictureBasis {
     const source = this.ports.lightingSource();
     if (!isLit(state)) return UNLIT;
     if (source === null) return CANNOT_TELL;
-    const { model } = this.builder.update(state, this.ports.map() ?? UNKNOWN_MAP, () => source.measurement(), () => source.rules());
+    const map = this.ports.map() ?? UNKNOWN_MAP;
+    const { model } = this.builder.update(state, map, () => source.measurement(), () => source.rules(), this.ports.reach?.() ?? map);
+    this.lightNames = model.lights.map(({ key }) => key);
     return { lit: true, lighting: { sight: model.sight, ambient: model.ambient, reaches: model.reaches } };
+  }
+
+  /** What each reach of the last `light` is the reach of, in its order: `light:`, `token:` or `measure:` and an id. */
+  lightKeys(): readonly string[] {
+    return this.lightNames;
   }
 
   /** `lit` under the floor's committed fog and, where the floor has one, a roof it cannot read. */

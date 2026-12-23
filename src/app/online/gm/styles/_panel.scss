@@ -247,6 +247,22 @@
     @include atlas-truncate;
   }
 
+  // Who a player sees together with: an eye and their group's number (`seesWith.ts`)
+  .atlas-online-player__sees {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    color: var(--text-muted);
+    font-size: $font-ui-smaller;
+    font-variant-numeric: tabular-nums;
+
+    svg {
+      width: $icon-s;
+      height: $icon-s;
+    }
+  }
+
   .atlas-online-player.is-away {
     .atlas-online-avatar {
       opacity: 0.6;
