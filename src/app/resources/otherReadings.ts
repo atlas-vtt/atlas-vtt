@@ -68,18 +68,26 @@ export interface Turn {
   readonly held: ReadingValues;
   readonly shown: Reading;
   readonly home: Reading;
+  /** The two are names of one field on the creature's statblock. */
+  readonly alike?: boolean;
 }
 
 const isEmpty = (record: object): boolean => Object.keys(record).length === 0;
 
-/** The token holding the resources of `turns` as those say. A value held by its field's other name goes on under the one shown. */
+/** `held` with a value it holds by the name `from` under the name `to`, where it has none by that. */
+export function renamed(held: ReadingValues, from: Reading, to: Reading): ReadingValues {
+  const { [from]: value, ...others } = held;
+  return from === to || !value || held[to] ? held : { ...others, [to]: value };
+}
+
+/** The token holding the resources of `turns` as those say. */
 export function turned<T extends ResourceHolder>(token: T, turns: Readonly<Record<string, Turn>>): T {
   const resources = { ...token.resources };
   const otherReadings = { ...token.otherReadings };
   const shownReadings = { ...token.shownReadings };
   const byHand = new Set(token.overriddenMax ?? []);
-  for (const [key, { held, shown, home }] of Object.entries(turns)) {
-    const { [nameIn(held, shown)]: value, ...others } = held;
+  for (const [key, { held, shown, home, alike }] of Object.entries(turns)) {
+    const { [shown]: value, ...others } = held;
     if (value) resources[key] = { current: value.current, max: value.max };
     else delete resources[key];
     if (value?.maxByHand) byHand.add(key);
@@ -87,7 +95,7 @@ export function turned<T extends ResourceHolder>(token: T, turns: Readonly<Recor
     if (isEmpty(others)) delete otherReadings[key];
     else otherReadings[key] = others;
     if (shown === home) delete shownReadings[key];
-    else shownReadings[key] = { home, shown };
+    else shownReadings[key] = { home, shown, ...(alike && { alike }) };
   }
   const { resources: _resources, overriddenMax: _byHand, otherReadings: _others, shownReadings: _shown, ...rest } = token;
   const next: ResourceHolder = rest;
@@ -101,7 +109,10 @@ export function turned<T extends ResourceHolder>(token: T, turns: Readonly<Recor
 /** The token as its collection's rules hold it, as files keep it; the same one where it shows nothing otherwise. */
 export function atHome<T extends ResourceHolder>(token: T): T {
   if (!token.shownReadings) return token;
-  const turns = Object.entries(token.shownReadings).map(([key, { home, shown }]): [string, Turn] => [key, { held: readingsHeld(token, key, shown), shown: home, home }]);
+  const turns = Object.entries(token.shownReadings).map(([key, { home, shown, alike }]): [string, Turn] => {
+    const held = readingsHeld(token, key, shown);
+    return [key, { held: alike ? renamed(held, shown, home) : held, shown: home, home }];
+  });
   return turned(token, Object.fromEntries(turns));
 }
 

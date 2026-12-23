@@ -211,7 +211,7 @@ describe('a player\'s edit on the real Atlas store', () => {
       draft.objects.tokens.twin = token('twin', { assetId: 'lib-ogre', resources: { ...VALUES } });
     }));
     const reconciler = new PartyReconciler(store as never);
-    reconciler.setContext({ campaignId: 'campaign-1', characterOf: (held) => (held.assetId === 'lib-ogre' ? 'lib-ogre' : null), resourceRules: () => collectionOnly([HP_RESOURCE]) });
+    reconciler.setContext({ campaignId: 'campaign-1', characterOf: (held) => (held.assetId === 'lib-ogre' ? 'lib-ogre' : null), resourceRules: () => collectionOnly([HP_RESOURCE]), oneField: () => true });
     history.getState().clear();
     const hp = (): unknown[] => [store.getState().objects.tokens.ogre?.resources?.hp?.current, store.getState().objects.tokens.twin?.resources?.hp?.current, (store.getState() as unknown as { partyValues: Record<string, { current: number }> }).partyValues[partyKey({ campaignId: 'campaign-1', characterId: 'lib-ogre', resourceKey: 'hp', reading: 'drains:hp' })]?.current];
 
