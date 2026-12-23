@@ -22,16 +22,20 @@ export function insetFaces(sides: DieSides): Vec3[][] {
 
 export interface LandingTiming {
   finish: 'roll' | 'click' | 'brake';
+  peak: number;
   end: number;
 }
 
 /** Chain delays need the duration before the paths and pivot edges are chosen. */
 export function landingTiming(die: DieAnim, speed: number, draw: number): LandingTiming {
-  if (draw < 0.5) return { finish: 'roll', end: 1 };
-  if (draw < 0.7) return { finish: 'click', end: 1 };
-  // Give even a fast roll enough real time to read as a separate movement.
-  const seconds = (0.50 + 0.08 * energyOf(die)) * Math.sqrt(speed);
-  return { finish: 'brake', end: LANDED_AT + seconds / die.tour.duration };
+  if (draw < 0.7) return { finish: draw < 0.5 ? 'roll' : 'click', peak: LANDED_AT, end: 1 };
+  const energy = energyOf(die);
+  const scale = Math.sqrt(speed) / die.tour.duration;
+  const peak = LANDED_AT + (0.31 + 0.05 * energy) * scale;
+  // A taller centre of mass sits nearer the tipping point on its edge.
+  // Keep the low d4 from snapping back on fast throws.
+  const fall = (0.21 + 0.12 * Math.max(0.5, die.lie) + 0.06 * energy) * scale;
+  return { finish: 'brake', peak, end: peak + fall };
 }
 
 function energyOf(die: DieAnim): number {
@@ -55,7 +59,7 @@ export function landingFor(die: DieAnim, sides: DieSides, speed: number, timing:
   const faces = insetFaces(sides);
   const base = dieGeometry(sides).normals.findIndex((n) => qRotate(die.target, n)[1] < -0.999);
   if (base < 0) return null;
-  const { finish, end } = timing;
+  const { finish } = timing;
   const face = faces[base]!.map((v) => qRotate(die.target, v));
   // A braking die catches its leading edge. On triangular faces the
   // opposite support is a corner, so reversing the old pivot would slide.
@@ -90,7 +94,7 @@ export function landingFor(die: DieAnim, sides: DieSides, speed: number, timing:
     (wallX - Math.sign(rollAxis[2]) * die.home[0]) / Math.abs(spanX),
     (wallZ + Math.sign(rollAxis[0]) * die.home[1]) / Math.abs(spanZ),
   );
-  return { corners: faces, axis, pivot, front, finish, overrun, end, angle, start, lastLeg };
+  return { ...timing, corners: faces, axis, pivot, front, overrun, angle, start, lastLeg };
 }
 
 export function smoothstep(t: number): number {
@@ -104,13 +108,18 @@ export function edgeTurn(landing: Landing, s: number): Quat {
     const turn = landing.finish === 'click' ? u * u : smoothstep(u);
     return qAxisAngle(landing.axis, -landing.angle * (1 - turn));
   }
-  const u = Math.min(1, (s - LANDED_AT) / (landing.end - LANDED_AT));
   if (landing.finish === 'brake') {
-    // Hold flat for a few frames, hesitate at the balance point, then
-    // let gravity bring the die back a little faster than it tipped.
-    const lean = u < 0.62 ? smoothstep((u - 0.11) / 0.51) : smoothstep((1 - u) / 0.38);
-    return qAxisAngle(landing.axis, landing.overrun * lean);
+    if (s < landing.peak) {
+      const t = (s - LANDED_AT) / (landing.peak - LANDED_AT);
+      return qAxisAngle(landing.axis, landing.overrun * smoothstep((t - 0.18) / 0.82));
+    }
+    // Leave the balance point gently. Most of the weight comes down
+    // late, with just enough deceleration to seat the face quietly.
+    const t = Math.min(1, (s - landing.peak) / (landing.end - landing.peak));
+    const fall = t ** 3 * (4 - 3 * t);
+    return qAxisAngle(landing.axis, landing.overrun * (1 - fall));
   }
+  const u = Math.min(1, (s - LANDED_AT) / (landing.end - LANDED_AT));
   return qAxisAngle(landing.axis, landing.finish === 'click' ? 0.022 * Math.sin(Math.PI * u) ** 2 : 0);
 }
 

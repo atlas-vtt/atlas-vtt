@@ -72,8 +72,8 @@ it.each([1, 2])('keeps both dice distinguishable through a paired throw at %ix',
 
 it.each(DIE_BODIES)('d%i stops flat, slowly tips forward and comes back without striking twice', (sides) => {
   for (const speed of [1, 2]) {
-    const die = launch('finish-5', sides, 1, speed)[0]!;
-    const rng = throwRandom('finish-5', 1000);
+    const die = launch('finish-91', sides, 1, speed)[0]!;
+    const rng = throwRandom('finish-91', 1000);
     const { rollAxis, duration } = die.tour;
     const direction = [-rollAxis[2], 0, rollAxis[0]] as const;
     const cue = duration * LANDED_AT;
@@ -94,17 +94,19 @@ it.each(DIE_BODIES)('d%i stops flat, slowly tips forward and comes back without 
     let previous = 0;
     let forward = 0;
     let returning = false;
-    for (let frame = 1; frame <= 80; frame++) {
+    const angles: number[] = [];
+    for (let frame = 1; frame <= 96 && die.phase !== 'rest'; frame++) {
       stepDie(die, dt, rng);
       expect(die.impact).toBeNull();
       const angle = qAngle(die.q, die.target);
+      angles.push(angle);
       if (frame <= 5) {
         expect(angle).toBeLessThan(1e-6);
         expect(Math.hypot(die.p[0], die.p[2])).toBeLessThan(1e-6);
       }
       if (angle > peak) peakTime = frame / 120;
       // At 120 Hz a quick flick would travel several degrees per frame.
-      expect(Math.abs(angle - previous)).toBeLessThan(0.018);
+      expect(Math.abs(angle - previous)).toBeLessThan(0.014);
       if (returning) expect(angle).toBeLessThanOrEqual(previous + 1e-6);
       if (angle < peak - 1e-6) returning = true;
       previous = angle;
@@ -113,6 +115,13 @@ it.each(DIE_BODIES)('d%i stops flat, slowly tips forward and comes back without 
       const height = Math.min(...die.landing!.corners.flat().map((v) => qRotate(die.q, v)[1]));
       expect(die.p[1] + die.radius * height).toBeCloseTo(FLOOR_Y, 5);
     }
+    const descent = angles.slice(angles.indexOf(peak));
+    const steps = descent.slice(1).map((angle, i) => descent[i]! - angle);
+    const fastest = Math.max(...steps);
+    expect(steps.length / 120).toBeGreaterThan(peakTime * 0.8);
+    expect(descent[Math.round(steps.length * 0.2)]).toBeGreaterThan(peak * 0.95);
+    expect((steps.indexOf(fastest) + 0.5) / steps.length).toBeGreaterThan(0.58);
+    expect(steps.at(-1)).toBeLessThan(fastest * 0.35);
     expect(peakTime).toBeGreaterThan(speed === 1 ? 0.29 : 0.2);
     expect(peakTime).toBeLessThan(0.38);
     expect(peak).toBeGreaterThan(0.1);
