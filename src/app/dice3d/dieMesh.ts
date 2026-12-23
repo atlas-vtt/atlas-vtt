@@ -9,12 +9,10 @@ import { atlasLayout } from './atlasCell';
 import { buildTextures, diceArtworkReady, loadDiceArtwork, type FaceNumbers } from './dieArtwork';
 import { dieGeometry, type DieSides } from './dieGeometry';
 import { colouredAssets, refreshColouredDice } from './dieColours';
+import { insetFaces } from './dieLanding';
 import { activeLook } from './dieSkin';
 import { FACE_CELL_REACH, faceFrame } from './faceFrame';
-import { vAdd, vCross, vDot, vNormalize, vScale, vSub, type Vec3 } from './vectorMath';
-
-/** How far each face is pulled in towards the chamfer. */
-const CHAMFER = 0.105;
+import { vAdd, vCross, vDot, vNormalize, vSub, type Vec3 } from './vectorMath';
 
 export interface DieAssets {
   geometry: THREE.BufferGeometry;
@@ -53,19 +51,13 @@ export function chamferedGeometry(sides: DieSides): THREE.BufferGeometry {
   const blank = cellCenter(sides, sides);
 
   // Inset corners per face, plus the UV mapping into the face's cell.
-  const inset: Vec3[][] = [];
+  const inset = insetFaces(sides);
   const insetUv: Uv[][] = [];
   const { cols, rows } = atlasLayout(sides);
   for (let f = 0; f < die.faces.length; f++) {
     const frame = faceFrame(die, f);
     const [cu, cv] = cellCenter(sides, f);
     const face = die.faces[f]!;
-    inset.push(
-      face.map((vi) => {
-        const v = die.vertices[vi]!;
-        return vAdd(v, vScale(vSub(frame.center, v), CHAMFER));
-      }),
-    );
     insetUv.push(
       face.map((vi): Uv => {
         const d = vSub(die.vertices[vi]!, frame.center);
@@ -114,6 +106,13 @@ export function chamferedGeometry(sides: DieSides): THREE.BufferGeometry {
       edges.set(key, list);
     }
   }
+  // Sample a strip of the unprinted card. A single UV at the centre
+  // would lose both the grain and the wear on every bevel.
+  const stock = (x: number, y: number): Uv => [blank[0] + x / cols, blank[1] + y / rows];
+  const a = stock(-0.31, -0.024);
+  const b = stock(0.31, -0.024);
+  const c = stock(0.31, 0.024);
+  const d = stock(-0.31, 0.024);
   for (const pair of edges.values()) {
     if (pair.length !== 2) continue;
     const e1 = pair[0]!;
@@ -124,8 +123,8 @@ export function chamferedGeometry(sides: DieSides): THREE.BufferGeometry {
     const p2a = insetAt(e2.face, e1.a);
     const p2b = insetAt(e2.face, e1.b);
     const out = vNormalize(vAdd(die.normals[e1.face]!, die.normals[e2.face]!));
-    pushTriangle(p1a, p1b, p2b, blank, blank, blank, out);
-    pushTriangle(p1a, p2b, p2a, blank, blank, blank, out);
+    pushTriangle(p1a, p1b, p2b, a, b, c, out);
+    pushTriangle(p1a, p2b, p2a, a, c, d, out);
   }
 
   // 3. The corners: three or more chamfers meet there in a cap.
@@ -140,8 +139,9 @@ export function chamferedGeometry(sides: DieSides): THREE.BufferGeometry {
     const e1 = vNormalize(vCross(axis, Math.abs(axis[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
     const e2 = vCross(axis, e1);
     around.sort((p, q) => Math.atan2(vDot(p, e2), vDot(p, e1)) - Math.atan2(vDot(q, e2), vDot(q, e1)));
+    const cap = around.map((p) => stock(vDot(p, e1) * 0.6, vDot(p, e2) * 0.6));
     for (let k = 1; k < around.length - 1; k++) {
-      pushTriangle(around[0]!, around[k]!, around[k + 1]!, blank, blank, blank, axis);
+      pushTriangle(around[0]!, around[k]!, around[k + 1]!, cap[0]!, cap[k]!, cap[k + 1]!, axis);
     }
   }
 
@@ -171,7 +171,7 @@ export function dieAssets(sides: DieSides, colour?: string, numbers: FaceNumbers
     map: textures.map,
     bumpMap: textures.bumpMap,
     bumpScale: 1.5,
-    roughness: 0.92,
+    roughness: 0.82,
     metalness: 0,
     envMapIntensity: 0.2,
   });

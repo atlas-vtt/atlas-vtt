@@ -3,8 +3,9 @@
  * the rolled face in dieTumble.ts, so the final frame needs no correction.
  */
 
-import { qAxisAngle, qIdentity, qMul, qNormalize, qSlerp, type Quat, type Vec3 } from './vectorMath';
-import { cellOf, damp, fold, planTour, randomAxis, restHeight, STAGE_X, STAGE_Z, TUMBLE_HEIGHT, wallSide } from './dieTour';
+import { seatDie, type Landing } from './dieLanding';
+import { qAxisAngle, qIdentity, qMul, qNormalize, qSlerp, vNormalize, type Quat, type Vec3 } from './vectorMath';
+import { cellOf, damp, fold, LANDED_AT, planTour, randomAxis, restHeight, STAGE_X, STAGE_Z, travelLeft, TUMBLE_HEIGHT, wallSide } from './dieTour';
 import { angularVelocity, poseAt } from './dieTumble';
 import type { DieTour, Rng } from './dieTour';
 
@@ -13,11 +14,7 @@ export type DiePhase = 'throw' | 'rest';
 
 /** An impact of this frame, read by the caller for sound and sparks; `null` again next step. */
 export interface DieImpact {
-  /**
-   * `settle` is not a hit but **the moment the throw stands**, reported a hair
-   * before the clock runs out: the last tenth of a second moves invisibly, and
-   * sparks tied to the clock would fall into a silence that is already over.
-   */
+  /** The result, glint and sound share the instant the last edge falls. */
   kind: 'floor' | 'wall' | 'settle';
   /** 0 to 1: how hard it was. Volume, pitch and spark count depend on it. */
   strength: number;
@@ -42,7 +39,7 @@ export interface DieAnim {
   radius: number;
   /** How high the centre lies above the table once the die lies on a face, as a share of the radius. */
   lie: number;
-  /** Where the table holds the centre right now (see `floorAt`). */
+  /** Where the table holds the centre right now. */
   floor: number;
   /** Half the stage in world units: the walls stand here. */
   stage: readonly [number, number];
@@ -58,7 +55,9 @@ export interface DieAnim {
   impact: DieImpact | null;
   /** What the impacts left of the pose. Decays towards rest. */
   wobble: Quat;
+  impulse: Quat;
   tour: DieTour;
+  landing: Landing | null;
   /** The unfolded cell the die is in; a change means a wall lay exactly between. */
   cellX: number;
   cellZ: number;
@@ -71,16 +70,7 @@ const RESTITUTION = 0.62;
 const BOUNCE_FLOOR = 0.3;
 /** How fast an impact runs out of the pose. */
 const WOBBLE_DECAY = 7;
-/** The share of the throw from which it counts as arrived, for sparks and sound. */
-export const LANDED_AT = 0.95;
-
-// A d4 lies far lower than it tumbles. Carry it down with the changing
-// support height, including the last edge, without creating a false bounce.
-function floorAt(die: DieAnim, s: number): number {
-  const u = Math.max(0, Math.min(1, (s - 0.79) / (LANDED_AT - 0.79)));
-  const lift = die.tour.rockAmount * 0.43 * Math.sin(Math.PI * u) ** 2;
-  return restHeight(die.radius, die.lie + (TUMBLE_HEIGHT - die.lie) * damp(s) + lift);
-}
+export { LANDED_AT } from './dieTour';
 
 /**
  * A die lying still and visible on its spot until `beginRoll` launches it.
@@ -98,6 +88,7 @@ export function makeDie(
   const floor = restHeight(radius, lie);
   return {
     phase: 'rest',
+    landing: null,
     p: [home[0], floor, home[1]],
     v: [0, 0, 0],
     q,
@@ -115,17 +106,24 @@ export function makeDie(
     wallHits: 0,
     impact: null,
     wobble: qIdentity(),
+    impulse: qIdentity(),
     tour: planTour(home, radius, stage, rng),
     cellX: 0,
     cellZ: 0,
   };
 }
 
-export function beginRoll(die: DieAnim, target: Quat, delay: number, rng: Rng, maxWallHits = Infinity): void {
+export function beginRoll(die: DieAnim, target: Quat, delay: number, rng: Rng, maxWallHits = Infinity, speed = 1): void {
   die.phase = 'throw';
+  die.landing = null;
   die.floor = restHeight(die.radius);
   die.p = [die.home[0], die.floor + 0.02, die.home[1]];
   die.tour = planTour(die.home, die.radius, die.stage, rng, maxWallHits);
+  // At double speed a full-strength spin can skip almost half a turn
+  // between frames, making the same face appear to rock backwards.
+  const turns = speed ** -0.7;
+  die.tour.turnA *= turns;
+  die.tour.turnB *= turns;
   die.cellX = cellOf(die.home[0], die.tour.wallX);
   die.cellZ = cellOf(die.home[1], die.tour.wallZ);
   die.v = [0, 2.9 + rng() * 1.0, 0];
@@ -136,6 +134,7 @@ export function beginRoll(die: DieAnim, target: Quat, delay: number, rng: Rng, m
   die.wallHits = 0;
   die.impact = null;
   die.wobble = qIdentity();
+  die.impulse = qIdentity();
   die.t = 0;
   die.q = poseAt(die, 0);
   // The spin of the first frame, so the motion blur does not lag a turn behind.
@@ -144,8 +143,8 @@ export function beginRoll(die: DieAnim, target: Quat, delay: number, rng: Rng, m
 }
 
 /** An impact knocks the pose. It decays, and `poseAt` blends it out by the end. */
-function jolt(die: DieAnim, amount: number, rng: Rng): void {
-  die.wobble = qNormalize(qMul(qAxisAngle(randomAxis(rng), amount), die.wobble));
+function jolt(die: DieAnim, amount: number, axis: Vec3): void {
+  die.impulse = qNormalize(qMul(qAxisAngle(axis, amount), die.impulse));
 }
 
 // The centre turns a radius inside the rim. Sparks and sound start at the skin.
@@ -156,13 +155,14 @@ function hitWall(
   here: Vec3,
   s: number,
   vy: number,
-  rng: Rng,
 ): number {
   die.wallHits += 1;
   const { spanX, spanZ } = die.tour;
   const incidence = Math.abs(normal[0] * spanX + normal[2] * spanZ) / Math.hypot(spanX, spanZ);
   const punch = (1 - s) * (0.45 + 0.55 * incidence);
-  jolt(die, 0.12 + punch * 0.3, rng);
+  // Catch the bevel along the rail. A glancing hit adds a little yaw.
+  const shear = (normal[2] * die.v[0] - normal[0] * die.v[2]) / (Math.hypot(die.v[0], die.v[2]) || 1);
+  jolt(die, 0.16 + punch * 0.36, vNormalize([normal[2], shear, -normal[0]]));
   const skinDistance = wall + die.radius;
   const at: Vec3 = [
     normal[0] !== 0 ? -normal[0] * skinDistance : here[0],
@@ -198,15 +198,13 @@ export function stepDie(die: DieAnim, dt: number, rng: Rng): void {
   const s = Math.min(1, die.t / duration);
 
   // **The path.** A straight line on the unfolded table, folded into the zigzag.
-  // `tau(1) = 1` puts the last point on the spot, and its zero slope there
-  // makes the die arrive without speed.
-  const tau = 1 - Math.pow(1 - s, ease);
+  const tau = 1 - Math.pow(travelLeft(s), ease);
   const ux = die.home[0] + spanX * tau;
   const uz = die.home[1] + spanZ * tau;
   const x = fold(ux, wallX);
   const z = fold(uz, wallZ);
 
-  const floor = floorAt(die, s);
+  const floor = restHeight(die.radius, die.lie + (TUMBLE_HEIGHT - die.lie) * damp(s));
   const height = Math.max(0, die.p[1] - die.floor);
   const grounded = height < 1e-6 && die.v[1] === 0;
   let vy = grounded ? 0 : die.v[1] - GRAVITY * dt;
@@ -227,7 +225,7 @@ export function stepDie(die: DieAnim, dt: number, rng: Rng): void {
     }
     if (impactSpeed > BOUNCE_FLOOR) {
       const hit = Math.min(1, impactSpeed / 4);
-      jolt(die, hit * 0.22 * (1 - s), rng);
+      jolt(die, hit * 0.25 * (1 - s), randomAxis(rng));
       die.bounces += 1;
       die.impact = { kind: 'floor', strength: hit, at: [x, floor, z], normal: [0, 1, 0] };
     }
@@ -242,30 +240,30 @@ export function stepDie(die: DieAnim, dt: number, rng: Rng): void {
     const crossing = ((die.cellX + nextX) * wallX - die.home[0]) / spanX;
     const atZ = fold(die.home[1] + crossing * spanZ, wallZ);
     die.cellX = nextX;
-    vy = hitWall(die, [-side, 0, 0], wallX, [x, y, atZ], s, vy, rng);
+    vy = hitWall(die, [-side, 0, 0], wallX, [x, y, atZ], s, vy);
   }
   if (nextZ !== die.cellZ) {
     const side = wallSide(die.cellZ, nextZ);
     const crossing = ((die.cellZ + nextZ) * wallZ - die.home[1]) / spanZ;
     const atX = fold(die.home[0] + crossing * spanX, wallX);
     die.cellZ = nextZ;
-    vy = hitWall(die, [0, 0, -side], wallZ, [atX, y, z], s, vy, rng);
+    vy = hitWall(die, [0, 0, -side], wallZ, [atX, y, z], s, vy);
   }
 
-  // Velocity from the actual path, for trails and sound.
-  if (dt > 0) die.v = [(x - die.p[0]) / dt, vy, (z - die.p[2]) / dt];
-  die.p = [x, y, z];
-
   // **The spin.** Read off, not summed up, and its speed measured from that.
-  die.wobble = qSlerp(die.wobble, qIdentity(), 1 - Math.exp(-WOBBLE_DECAY * dt));
+  die.wobble = qSlerp(die.wobble, die.impulse, 1 - Math.exp(-32 * dt));
+  die.impulse = qSlerp(die.impulse, qIdentity(), 1 - Math.exp(-WOBBLE_DECAY * dt));
   const previous = die.q;
   die.q = poseAt(die, s);
   die.w = angularVelocity(previous, die.q, dt);
 
-  // The throw stands, reported a hair early so sparks and sound fall on the last visible motion.
+  const p = seatDie(die, s, x, y, z);
+  die.v = [(p[0] - die.p[0]) / dt, vy, (p[2] - die.p[2]) / dt];
+  die.p = p;
+
   const landedAt = duration * LANDED_AT;
   if (die.t >= landedAt && die.t - dt < landedAt) {
-    die.impact = { kind: 'settle', strength: 1, at: [x, floor, z], normal: [0, 1, 0] };
+    die.impact = { kind: 'settle', strength: 1, at: p, normal: [0, 1, 0] };
   }
 
   if (s >= 1 && vy === 0 && y <= floor + 1e-6) {

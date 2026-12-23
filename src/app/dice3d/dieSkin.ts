@@ -107,8 +107,8 @@ export function paintCard(
 export function paintWear(ctx: CanvasRenderingContext2D, x: number, y: number, edge: boolean, look: ResolvedLook): void {
   const [inner, outer] = look.body === null ? ['58 38 20', '44 28 14'] : ['0 0 0', '0 0 0'];
   const g = ctx.createRadialGradient(x, y, CELL * 0.2, x, y, CELL * 0.62);
-  g.addColorStop(0, `rgb(${inner} / 0)`);
-  g.addColorStop(0.6, `rgb(${inner} / ${edge ? 0.22 : 0.1})`);
+  g.addColorStop(0, `rgb(${inner} / ${edge ? 0.105 : 0})`);
+  g.addColorStop(0.6, `rgb(${inner} / ${edge ? 0.17 : 0.09})`);
   g.addColorStop(1, `rgb(${outer} / ${edge ? 0.62 : 0.4})`);
   ctx.fillStyle = g;
   ctx.fillRect(x - CELL / 2, y - CELL / 2, CELL, CELL);

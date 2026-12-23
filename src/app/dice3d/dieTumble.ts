@@ -1,33 +1,37 @@
+import { edgeGrip, edgeTurn, smoothstep } from './dieLanding';
 import type { DieAnim } from './dieMotion';
+import { ROLL_START, travelLeft } from './dieTour';
 import { qAxisAngle, qIdentity, qMul, qNormalize, qSlerp, vScale, type Quat, type Vec3 } from './vectorMath';
 
-/**
- * **The pose at time `s`**, written down, not summed up: the target, turned
- * back by `back = −(1−s)^spinEase`. At `s = 1` every factor above the target is
- * the identity, so exactly the target remains without anything turning it there.
- */
+/** Work backwards from the rolled face so the last pose needs no correction. */
 export function poseAt(die: DieAnim, s: number): Quat {
   const { axisA, axisB, turnA, turnB, spinEase, rockAxis, rockAmount } = die.tour;
-  // During the run-out the remaining travel drives the last turn. Both
-  // rotations go to zero at home, so no correction to the rolled face is needed.
-  const blend = Math.min(1, Math.max(0, (s - 0.66) / 0.27));
-  const grip = blend * blend * (3 - 2 * blend);
-  const back = -Math.pow(1 - s, spinEase) * (1 - 0.72 * grip);
+  // Add about one turn in flight. Zero slope at both ends preserves the
+  // launch speed and hands the die back to the same rolling motion.
+  const extra = 0.14 * (1 - smoothstep(s / ROLL_START));
+  const grip = smoothstep((s - ROLL_START) / 0.27);
+  const left = travelLeft(s);
+  const edge = die.landing ? edgeGrip(die.landing, s) : 0;
+  const unwind = die.landing ? smoothstep((s - ROLL_START) / 0.21) : 0.72 * grip;
+  const back = -Math.pow(left, spinEase) * (1 - unwind) - extra;
   let q = qMul(qAxisAngle(axisB, turnB * back), die.target);
   q = qMul(qAxisAngle(axisA, turnA * back), q);
 
   if (grip > 0) {
     const { spanX, spanZ, ease, rollAxis } = die.tour;
-    const distance = Math.hypot(spanX, spanZ) * Math.pow(1 - s, ease);
+    const distance = Math.hypot(spanX, spanZ) * Math.pow(left, ease);
     const turn = 2.4 * Math.tanh(distance / (2.4 * die.radius));
-    q = qMul(qAxisAngle(rollAxis, -turn * grip), q);
-    const u = (s - 0.66) / 0.34;
+    q = qMul(qAxisAngle(rollAxis, -turn * grip * (1 - edge)), q);
+    const u = (s - ROLL_START) / (1 - ROLL_START);
     const rock = rockAmount * Math.sin(3 * Math.PI * u) * Math.sin(Math.PI * u) ** 2;
-    q = qMul(qAxisAngle(rockAxis, rock), q);
+    q = qMul(qAxisAngle(rockAxis, rock * (1 - edge)), q);
   }
 
   // The impacts, blended out with `1 − s` so none can move the arrival.
-  if (s < 1) q = qMul(qSlerp(qIdentity(), die.wobble, 1 - s), q);
+  if (s < 1) q = qMul(qSlerp(qIdentity(), die.wobble, (1 - s) * (1 - edge)), q);
+  // Scale each turn before composing. Interpolating two finished poses
+  // would reverse direction whenever their separation crossed half a turn.
+  if (die.landing && edge > 0) q = qMul(qSlerp(qIdentity(), edgeTurn(die.landing, s), edge), q);
   return qNormalize(q);
 }
 

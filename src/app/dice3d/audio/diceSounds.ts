@@ -9,7 +9,11 @@ let nextWall = 0;
 let nextFloor = 0;
 let lastLanding = -1;
 let landings = 0;
-const finishes = [...POOLS.plate, ...POOLS.metal];
+// The higher metal notes cut through more than the softer plate notes.
+const finishes = [
+  ...POOLS.plate.map((url) => ({ url, gain: 0.45 })),
+  ...POOLS.metal.map((url) => ({ url, gain: 0.34 })),
+];
 let lastFinish = -1;
 
 export function disposeDiceSounds(): void {
@@ -80,15 +84,18 @@ export function rattle(pan = 0): void {
 }
 
 export function resultSound(crit: DiceCrit, when: number, cardVolume?: number): void {
-  voice({ urls: POOLS.seat, gain: 0.43, highpass: 69, lowpass: 6300, rate: jitter(0.064), when, cardVolume });
+  voice({
+    urls: POOLS.seat, gain: 0.29, highpass: 165, lowpass: 5000, decay: 0.58,
+    rate: jitter(0.064), when, cardVolume,
+  });
   // The landing snap has 10 ms of lead-in. Align each accent with that attack.
   const impact = when + 0.01;
   if (crit === 'high') {
-    voice({ urls: POOLS.bloom, gain: 0.48, rate: 1, when: impact, cardVolume });
+    voice({ urls: POOLS.bloom, gain: 0.39, rate: 1, highpass: 160, when: impact, cardVolume });
   } else if (crit === 'low') {
-    voice({ urls: POOLS.hollow, gain: 0.21, rate: jitter(0.08), when, cardVolume });
+    voice({ urls: POOLS.hollow, gain: 0.11, highpass: 150, decay: 0.42, rate: jitter(0.08), when, cardVolume });
     voice({
-      urls: POOLS.wood, gain: 0.82, rate: 0.78 + Math.random() * 0.16, when: impact, cardVolume,
+      urls: POOLS.wood, gain: 0.54, highpass: 155, rate: 0.78 + Math.random() * 0.16, when: impact, cardVolume,
       lowpass: 1050 * jitter(0.38), decay: 0.52 * jitter(0.4),
     });
   } else {
@@ -96,12 +103,13 @@ export function resultSound(crit: DiceCrit, when: number, cardVolume?: number): 
     const count = finishes.length - (lastFinish < 0 ? 0 : 1);
     const pick = Math.floor(Math.random() * count);
     lastFinish = lastFinish >= 0 && pick >= lastFinish ? pick + 1 : pick;
+    const finish = finishes[lastFinish]!;
     voice({
-      urls: [finishes[lastFinish]!],
+      urls: [finish.url],
       rate: 0.73 + Math.random() * 0.52,
-      gain: 0.53 * jitter(0.22),
+      gain: finish.gain * jitter(0.16),
       lowpass: 3300 * jitter(0.6),
-      decay: 0.44 * jitter(0.42),
+      decay: 0.58 * jitter(0.32),
       // Metal and plate recordings have 22 ms of lead-in at their original pitch.
       offset: 0.012,
       attack: 0.003,

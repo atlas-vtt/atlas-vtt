@@ -62,27 +62,43 @@ describe('dice rendered through Web Audio', () => {
     vi.restoreAllMocks();
   });
 
-  it.each([0.75, 1.65, 3.2])('swells from a soft start into the last turn of a %s second throw', async (duration) => {
+  it.each([0.75, 1.65, 3.2])('opens with a snap that fades into the spin of a %s second throw', async (duration) => {
     rollStart(duration);
     const mix = await context.startRendering();
-    const wheel = await bandLevel(mix, 'highpass', 720);
-    // The seeded launch should have distinct teeth over the rising swish.
-    for (const at of [0.13, 0.17, 0.21]) {
-      expect(wheel(at, at + 0.01)).toBeGreaterThan(1.6 * wheel(at - 0.02, at - 0.01));
-    }
+    const edge = await bandLevel(mix, 'highpass', 1150);
+    const snap = edge(0.02, 0.067);
+    const shimmer = edge(0.08, 0.125);
+    expect(snap).toBeGreaterThan(0.01);
+    expect(snap).toBeGreaterThan(1.5 * shimmer);
+    expect(shimmer).toBeGreaterThan(1.4 * edge(0.16, 0.225));
+    expect(edge(0.238, 0.283)).toBeGreaterThan(0.003);
     for (const channel of [0, 1]) {
       const data = mix.getChannelData(channel);
-      const opening = rms(data, 0, 0.1);
+      expect(peak(mix, channel, 0, 0.1)).toBeLessThan(0.12);
       const middle = rms(data, duration * 0.4, duration * 0.6);
-      expect(opening).toBeGreaterThan(0.002);
-      expect(peak(mix, channel, 0, 0.1)).toBeLessThan(0.05);
-      expect(middle).toBeGreaterThan(2 * opening);
+      expect(middle).toBeGreaterThan(0.01);
       expect(rms(data, duration - 0.12, duration)).toBeGreaterThan(1.3 * middle);
       expect(peak(mix, channel)).toBeLessThan(1);
     }
   });
 
-  it('builds bright edge sounds over sustained bass and releases them on contact', async () => {
+  it('keeps the launch restrained once the compressor has warmed up', async () => {
+    rollStart(0.75);
+    const next = context.suspend(1);
+    const rendered = context.startRendering();
+    await next;
+    rollStart(0.75);
+    await OfflineAudioContext.prototype.resume.call(context);
+    const mix = await rendered;
+    const bass = await bandLevel(mix, 'lowpass', 140);
+    expect(bass(1, 1.17)).toBeLessThan(0.022);
+    for (const channel of [0, 1]) {
+      expect(peak(mix, channel, 1, 1.1)).toBeGreaterThan(0.07);
+      expect(peak(mix, channel, 1, 1.1)).toBeLessThan(0.21);
+    }
+  });
+
+  it('keeps the wheel and rising edges clear over light bass', async () => {
     const roll = rollStart(1.6);
     const resume = OfflineAudioContext.prototype.resume.bind(context);
     const landed = context.suspend(1.6);
@@ -97,13 +113,26 @@ describe('dice rendered through Web Audio', () => {
     const edges = await bandLevel(mix, 'highpass', 3400);
     expect(bass(0, 0.17)).toBeLessThan(0.015);
     expect(bass(1.25, 1.55)).toBeGreaterThan(0.01);
-    expect(bass(1.25, 1.55)).toBeLessThan(0.04);
+    expect(bass(1.25, 1.55)).toBeLessThan(0.024);
     expect(body(1.05, 1.4)).toBeGreaterThan(0.014);
     expect(edges(1.3, 1.6)).toBeGreaterThan(2 * edges(0.35, 0.7));
     expect(edges(1.6, 1.66)).toBeGreaterThan(3 * edges(1.7, 1.85));
-    expect(bass(1.8, 2)).toBeGreaterThan(0.01);
-    expect(bass(1.8, 2)).toBeLessThan(0.065);
+    expect(bass(1.6, 1.66)).toBeLessThan(0.035);
+    expect(bass(1.8, 2)).toBeLessThan(0.002);
     expect(peak(mix, 0)).toBeLessThan(1);
+  });
+
+  it.each([null, 'low'] as const)('leaves room for the next throw after a %s result', async (crit) => {
+    resultSound(crit, 0.1);
+    resultSound(crit, 0.5);
+    const mix = await context.startRendering();
+    for (const channel of [0, 1]) {
+      const data = mix.getChannelData(channel);
+      for (const at of [0.1, 0.5]) {
+        expect(rms(data, at, at + 0.05)).toBeGreaterThan(0.02);
+        expect(rms(data, at + 0.22, at + 0.38)).toBeLessThan(0.002);
+      }
+    }
   });
 
   it('gives only the last die the result sound, in place of its rattle', async () => {

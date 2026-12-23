@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { SPARK_FRAGMENT, SPARK_VERTEX } from './sparkShader';
 import type { Vec3 } from './vectorMath';
 
-export interface SparkBurst {
-  kind: 'wall' | 'landing';
+export type SparkBurst = ({ kind: 'wall' } | { kind: 'landing'; spread: number }) & {
   count: number;
   at: Vec3;
   /** Wall normal or direction of the last roll. */
@@ -20,7 +19,7 @@ export interface SparkBurst {
   hot: THREE.ColorRepresentation;
   cool: THREE.ColorRepresentation;
   gravity: number;
-}
+};
 
 const CAPACITY = 420;
 
@@ -74,8 +73,6 @@ export class Sparks {
         fragmentShader: SPARK_FRAGMENT,
         transparent: true,
         depthWrite: false,
-        // Contact happens at the silhouette, sometimes behind a bevel.
-        depthTest: false,
       }),
     );
     this.points.frustumCulled = false;
@@ -92,7 +89,6 @@ export class Sparks {
     HOT.set(burst.hot);
     COOL.set(burst.cool);
     const heading = Math.atan2(burst.dir[2], burst.dir[0]);
-    const shoulder = (1.42 + Math.random() * 0.68) * burst.drift;
     for (let n = 0; n < burst.count; n++) {
       const i = this.next;
       this.next = (this.next + 1) % CAPACITY;
@@ -103,7 +99,7 @@ export class Sparks {
       this.position[i * 3 + 1] = burst.at[1];
       if (n === 0) this.glint(i, burst);
       else if (burst.kind === 'wall') this.railSpark(i, burst, heading);
-      else this.ember(i, burst, heading, shoulder, n);
+      else this.ember(i, burst, heading, burst.spread * burst.drift, n);
       this.drag[i] = burst.drag * (0.82 + Math.random() * 0.36);
       this.gravity[i] = burst.gravity;
 
@@ -143,13 +139,14 @@ export class Sparks {
     this.size0[i] = burst.size * (0.54 + Math.random() * 0.96);
   }
 
-  private ember(i: number, burst: SparkBurst, heading: number, shoulder: number, n: number): void {
+  private ember(i: number, burst: SparkBurst, heading: number, spread: number, n: number): void {
     const dust = n % 3 === 2;
     const streak = n % 6 === 1;
-    // The leading edge touches first. Two smaller sprays peel off the
-    // shoulders as the die rocks back onto its face.
-    const patch = n % 5 < 3 ? 0 : n % 5 === 3 ? shoulder : -shoulder * 1.24;
-    const edge = heading + patch + (Math.random() - 0.5) * 0.69;
+    // Follow the contacting edge out around the silhouette. Distant
+    // embers catch later as the light reaches them.
+    const side = Math.random() * 2 - 1;
+    const arc = spread * side * Math.abs(side);
+    const edge = heading + arc + (Math.random() - 0.5) * 0.43;
     const angle = edge - (Math.random() - 0.5) * 1.92 - burst.drift * 0.42;
     const speed = burst.speed * ((streak ? 1.17 : dust ? 0.2 : 0.48) + Math.random() ** 2 * 0.67);
     this.position[i * 3] = burst.at[0] + Math.cos(edge) * burst.shell;
@@ -157,7 +154,7 @@ export class Sparks {
     this.velocity[i * 3] = Math.cos(angle) * speed;
     this.velocity[i * 3 + 1] = speed * Math.random() * 0.74;
     this.velocity[i * 3 + 2] = Math.sin(angle) * speed;
-    this.age[i] = -((patch ? 0.026 : 0) + Math.random() ** 2 * (dust ? 0.116 : 0.037));
+    this.age[i] = -(Math.abs(arc) * 0.032 + Math.random() ** 2 * (dust ? 0.116 : 0.037));
     this.life[i] = burst.life * ((dust ? 0.71 : 0.35) + Math.random() * 0.39);
     this.size0[i] = burst.size * ((dust ? 0.48 : 0.6) + Math.random() * 0.56);
   }

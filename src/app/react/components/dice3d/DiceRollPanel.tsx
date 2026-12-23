@@ -54,8 +54,8 @@ const LINGER_STUCK_MS = 9000;
  * per modifier, visibly and audibly (`ratchet`). Adding at once would show a
  * number nobody can match to the dice.
  */
-const TICK_DELAY_MS = 420;
-const TICK_EVERY_MS = 260;
+const TICK_DELAY_MS = 310;
+const TICK_EVERY_MS = 225;
 /** The fade out (`atlas-dice-roll-out` in dice-roll.scss, a little shorter) and then the panel goes. */
 const LEAVE_MS = 430;
 const LEAVE_REDUCED_MS = 130;

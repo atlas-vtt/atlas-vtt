@@ -4,6 +4,7 @@ import { dieGeometry, faceIndexForValue, lyingHeight, REST_YAW, restingQuaternio
 import { LANDED_AT, makeDie, restImmediately, stepDie } from '../../../dice3d/dieMotion';
 import { beginThrow, burstOf } from '../../../dice3d/throwChain';
 import type { Rng } from '../../../dice3d/dieTour';
+import { GLEAM, landingLight } from '../../../dice3d/throwLight';
 import { throwRandom } from '../../../dice3d/throwSeed';
 import { layoutDice, type DiceScene, type RestingFrame } from '../../../dice3d/diceScene';
 import { loadDiceArtwork } from '../../../dice3d/dieArtwork';
@@ -48,8 +49,6 @@ interface DiceStageProps {
   ref?: React.Ref<DiceStageHandle>;
 }
 
-/** How long the light takes to swell once the dice lie. */
-const GLEAM = 0.28;
 /** Dropped dice start to fade this long after the roll lies, and are faded this much later. */
 const DIM_AFTER = 0.18;
 const DIM_FOR = 0.36;
@@ -126,7 +125,7 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
     const resting = diceRef.current.filter((die) => die.anim.phase === 'rest');
     const lying = resting.length === diceRef.current.length && resting.length > 0;
     const rested = lying ? Math.min(...resting.map((die) => die.anim.restFor)) : 0;
-    const emphasis = lying ? Math.min(1, rested / (GLEAM * speed)) : 0;
+    const emphasis = reduced ? 1 : landingLight(diceRef.current, speed);
     // Reduced motion lays the dice down at once: what they show, faded included, is there at once.
     const dim = !lying ? 0 : reduced ? 1 : Math.max(0, Math.min(1, (rested / speed - DIM_AFTER) / DIM_FOR));
     renderer.render(diceRef.current, emphasis, crit, dim);
@@ -142,14 +141,13 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
         flightRef.current = rollStart(die.anim.tour.duration * LANDED_AT / speed);
       }
       const hit = die.anim.impact;
+      if (hit?.kind === 'settle') pendingLandings.current--;
       if (hit && !wasResting && !muted) {
         const pan = Math.max(-1, Math.min(1, hit.at[0] / die.anim.stage[0]));
         if (hit.kind === 'wall') bank(hit.strength, pan);
         else if (hit.kind === 'floor') bounce(hit.strength, pan);
         else if (hit.kind === 'settle') {
-          // Sparks happen before the pose is fully at rest. The last impact
-          // owns the result sound, even when several dice land in one frame.
-          pendingLandings.current--;
+          // Only the last impact owns the result, even on a shared frame.
           if (pendingLandings.current === 0) {
             rollEnd(flightRef.current);
             reveal(crit);
@@ -160,7 +158,7 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
     }
 
     const allResting = diceRef.current.every((die) => die.anim.phase === 'rest');
-    if (allResting && !settledRef.current) {
+    if ((pendingLandings.current === 0 || allResting) && !settledRef.current) {
       settledRef.current = true;
       settledCb.current();
     }
@@ -175,14 +173,15 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
     const holder = holderRef.current;
     const win = holder ? getDomHost().ownerWindow(holder) : undefined;
     if (!win || frameRef.current !== null) return;
-    lastRef.current = 0;
+    lastRef.current = win.performance.now();
     const tick = (now: number): void => {
       const previous = lastRef.current;
-      lastRef.current = now;
-      // The first step is zero: between the request and the first frame lies
-      // the whole setup, and the die would jump.
-      const dt = previous === 0 ? 0 : Math.min(0.04, (now - previous) / 1000);
-      const more = advance(dt);
+      // A missed frame must not permanently move the reveal behind the
+      // sweep. Limit catch-up after a suspended window to avoid a burst.
+      const elapsed = Math.max(0, now - previous);
+      const step = Math.min(40, elapsed);
+      lastRef.current = now - Math.min(80, elapsed - step);
+      const more = advance(step / 1000);
       paint();
       frameRef.current = more ? win.requestAnimationFrame(tick) : null;
     };
@@ -263,7 +262,7 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
     });
     const anims = diceRef.current.map((die) => die.anim);
     if (reduced) anims.forEach((anim, i) => restImmediately(anim, targets[i]!));
-    else beginThrow(anims, scene.plan, targets, (i) => throwRandom(seed, i), maxWallHits);
+    else beginThrow(anims, scene.plan, targets, (i) => throwRandom(seed, i), maxWallHits, speed);
     settledRef.current = false;
     pendingLandings.current = anims.length;
 

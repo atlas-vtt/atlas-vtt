@@ -37,7 +37,7 @@
 
 ## Improved
 
-- Dice tumble, bounce and rock onto their last face. The familiar wheel ticks fade into a soft swish that builds to the last turn. Each hit against the tray makes a wooden knock. Sparks skim off the last edge and fade around the number. The landing note sounds on impact and varies from roll to roll. Critical successes ring out and critical failures end with a low thud.
+- Dice spin faster in the air and tumble all the way over, even on throws that used to wobble in place. Thrown together, dice take different paths and tip over their last edge as the result appears. A crisp snap fades into the whir of the spinning dice, then a soft sweep builds. You hear a wooden knock at the tray edge. Sparks fade around the number as a changing note sounds on impact. Less bass and a shorter echo leave room for the next roll. Critical successes still ring out.
 - **Ring Color:** It works on every ring and has "Custom…" for any colour.
 - **Initiative portraits:** Cards show a token's art without its ring, and art without a ring is no longer cut off.
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
