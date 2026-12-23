@@ -88,7 +88,7 @@ it('switches the look\'s transparency, which only Atlas\' looks have', () => {
   expect(glass().getAttribute('aria-checked')).toBe('true');
 });
 
-it('chooses what the tokens\' rings are made of', () => {
+it('chooses the default ring among the built-in ones', () => {
   const created = app();
   render(
     <AtlasUIContext.Provider value={{ app: created, view: null, pixiApp: null, renderer: null }}>
@@ -98,13 +98,13 @@ it('chooses what the tokens\' rings are made of', () => {
   const ring = (name: string): HTMLElement => screen.getByRole('radio', { name });
   expect(ring('Iron').getAttribute('aria-checked')).toBe('true');
   act(() => { fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Token ring' })).getByRole('radio', { name: 'Walnut' })); });
-  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('wood');
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('atlas:wood');
   act(() => { fireEvent.click(ring('Slim walnut')); });
-  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('wood-slim');
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('atlas:wood-slim');
   act(() => { fireEvent.click(ring('Slim iron')); });
-  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('iron-slim');
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('atlas:iron-slim');
   act(() => { fireEvent.click(ring('Oak')); });
-  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('oak');
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('atlas:oak');
   expect(ring('Iron').getAttribute('aria-checked')).toBe('false');
 });
 

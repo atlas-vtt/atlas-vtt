@@ -103,8 +103,8 @@ const EXPECTED: Record<PreferenceName, Expected> = {
     change: { colour: 'dark' }, reads: { colour: 'dark', font: 'medieval' }, stores: { diceColour: 'dark', diceFont: 'medieval' }, again: { saves: false, notifies: 0 },
   },
   tokenRing: {
-    empty: 'iron', malformed: { stored: { tokenRing: 'marble' }, reads: 'iron' },
-    change: 'wood', reads: 'wood', stores: { tokenRing: 'wood' }, again: { saves: false, notifies: 0 },
+    empty: 'atlas:iron', malformed: { stored: { tokenRing: 42 }, reads: 'atlas:iron' },
+    change: 'ring_1766400000000_fire', reads: 'ring_1766400000000_fire', stores: { tokenRing: 'ring_1766400000000_fire' }, again: { saves: false, notifies: 0 },
   },
   initiativeCompact: boolean('initiativeCompact', false),
   initiativeLayout: {

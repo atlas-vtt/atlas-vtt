@@ -3,7 +3,8 @@ import type { TokenEntity } from '../../../types';
 import type { TokenPerception } from '../../../vision/tokenPerception';
 import { HIDDEN_TOKEN_ALPHA } from '../../playerSafeFrame';
 import { getTokenRingOuterDiameter, tokenArtBox } from '../../token-renderer/tokenRingMetrics';
-import { onTokenRingStyleChange, tokenRingTint } from '../../token-renderer/tokenRingStyle';
+import { onDefaultRingChange } from '../../../tokenLooks/lookSource';
+import { tokenRingTint } from '../../../tokenLooks/ringTint';
 import { loadedTokenRingTexture, loadTokenRingTexture } from '../../token-renderer/tokenRingTexture';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../token-renderer/tokenSizing';
 import { destroyTree } from '../../utils/destroyTree';
@@ -55,7 +56,7 @@ export class BelowTokens {
   private cellSize = 0;
   private ringScale = 1;
   private loads = 0;
-  private readonly stopFollowingRingStyle = onTokenRingStyleChange(() => {
+  private readonly stopFollowingDefaultRing = onDefaultRingChange(() => {
     for (const shown of this.shown.values()) this.drawRing(shown);
     this.onArt();
   });
@@ -101,7 +102,7 @@ export class BelowTokens {
 
   /** Lets go of every token and of the art each holds. */
   destroy(): void {
-    this.stopFollowingRingStyle();
+    this.stopFollowingDefaultRing();
     for (const [id, shown] of this.shown) this.remove(id, shown);
     destroyTree(this.view);
   }

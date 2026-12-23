@@ -1,5 +1,5 @@
 import React from 'react';
-import { tokenRingTint, UNTINTED_RING } from '../../../pixi/token-renderer/tokenRingStyle';
+import { tokenRingTint, UNTINTED_RING } from '../../../tokenLooks/ringTint';
 import { RevealImage } from '../primitives/RevealImage';
 import { Skeleton } from '../primitives/Skeleton';
 import './token-portrait.scss';

@@ -13,7 +13,8 @@ import type { GridSystem } from '../../grid/GridSystem';
 import { destroyTree } from '../utils/destroyTree';
 import { textureCanvas } from '../utils/textureCanvas';
 import { getTokenRingOuterDiameter } from './tokenRingMetrics';
-import { onTokenRingStyleChange, tokenRingTint } from './tokenRingStyle';
+import { onDefaultRingChange } from '../../tokenLooks/lookSource';
+import { tokenRingTint } from '../../tokenLooks/ringTint';
 import { loadedTokenRingTexture, loadTokenRingTexture } from './tokenRingTexture';
 import { OVERLAYS_LABEL } from './TokenOverlays';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from './tokenSizing';
@@ -25,7 +26,7 @@ export class SpriteFactory {
   private gridSystem: GridSystem;
   public isPlayerView: boolean;
   private onTokenRingTextureReady: (() => void) | undefined;
-  private stopFollowingRingStyle: (() => void) | undefined;
+  private stopFollowingDefaultRing: (() => void) | undefined;
   private ringTextureLoad: Promise<Texture | null> | null = null;
 
   constructor(gridSystem: GridSystem, isPlayerView: boolean = false) {
@@ -141,11 +142,11 @@ export class SpriteFactory {
     }
   }
 
-  /** Calls `callback` once the rings' texture is there, and again whenever the GM chose another kind of ring; undefined stops it. */
+  /** Calls `callback` once the rings' texture is there, and again whenever the default ring turned into another; undefined stops it. */
   setTokenRingTextureReadyCallback(callback: (() => void) | undefined): void {
     this.onTokenRingTextureReady = callback;
-    this.stopFollowingRingStyle?.();
-    this.stopFollowingRingStyle = callback && onTokenRingStyleChange(() => {
+    this.stopFollowingDefaultRing?.();
+    this.stopFollowingDefaultRing = callback && onDefaultRingChange(() => {
       void loadTokenRingTexture().then(() => this.onTokenRingTextureReady?.());
     });
 

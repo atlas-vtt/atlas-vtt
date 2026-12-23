@@ -1,4 +1,4 @@
-import { tokenRingTint, UNTINTED_RING } from '../../../pixi/token-renderer/tokenRingStyle';
+import { tokenRingTint, UNTINTED_RING } from '../../../tokenLooks/ringTint';
 import './token-portrait.scss';
 
 interface TokenPortraitElementOptions {

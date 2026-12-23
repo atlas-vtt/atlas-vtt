@@ -1,6 +1,7 @@
 import { TokenRingToggle } from './TokenRingToggle';
 import { TokenSizeSelect } from './TokenSizeSelect';
-import { onTokenRingStyleChange, TOKEN_RINGS, tokenRingStyle } from '../../../../pixi/token-renderer/tokenRingStyle';
+import { builtInRingPicture, IRON_RING_ID } from '../../../../tokenLooks/builtInRings';
+import { lookSource, onDefaultRingChange } from '../../../../tokenLooks/lookSource';
 import React, { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Check, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { cn } from '../../../../../utils/cn';
@@ -28,9 +29,15 @@ interface TokenPreviewCardProps {
 const WHEEL_ZOOM_SENSITIVITY = 0.0025;
 const ENTER_STAGGER_CAP = 12;
 
+/** The ring a new token wears: the default ring, iron where the default is none. */
+const defaultRingUrl = (): string | null => {
+  const ring = lookSource.defaultRing();
+  return ring ? lookSource.pictureUrl(ring.picture) : builtInRingPicture(IRON_RING_ID);
+};
+
 function RingImage(): React.JSX.Element {
-  const style = useSyncExternalStore(onTokenRingStyleChange, tokenRingStyle);
-  return <img className="atlas-token-card__ring" src={TOKEN_RINGS[style].picture} alt="" />;
+  const url = useSyncExternalStore(onDefaultRingChange, defaultRingUrl);
+  return <img className="atlas-token-card__ring" src={url ?? undefined} alt="" />;
 }
 
 /** Natural size of the image behind a URL, for aspect-aware drag limits. */

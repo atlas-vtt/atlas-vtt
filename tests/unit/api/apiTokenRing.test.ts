@@ -1,10 +1,12 @@
 import { expect, it, onTestFinished } from 'vitest';
+import slimWoodRingUrl from '../../../src/app/assets/token-ring-wood-slim.avif';
 import tokenRingImageUrl from '../../../src/app/assets/token-ring.webp';
 import { createAtlasApi } from '../../../src/app/api/atlasApi';
 import { tokenCropPlacement } from '../../../src/app/packages/components/asset-manager/token-creator/cropMath';
 import { frameImageRect } from '../../../src/app/imageProcessing/imageLayout';
 import { getTokenRingOuterDiameter } from '../../../src/app/pixi/token-renderer/tokenRingMetrics';
-import { setTokenRingStyle, TOKEN_RINGS } from '../../../src/app/pixi/token-renderer/tokenRingStyle';
+import { builtInRing } from '../../../src/app/tokenLooks/builtInRings';
+import { wearDefaultRing } from '../../helpers/defaultRing';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../../src/app/pixi/token-renderer/tokenSizing';
 
 const { libraryTokens } = createAtlasApi({} as never, () => null, '1.0.0');
@@ -26,8 +28,8 @@ it('is the ring image\'s opening once the picture is a token\'s art on a 70 px g
   const ringRadius = getTokenRingOuterDiameter(art, computeTokenStrokeWidth(70)) / 2;
 
   expect(picture.left + toWorld(ring.opening.x) - art / 2).toBeCloseTo(0, 9);
-  expect(picture.top + toWorld(ring.opening.y) - art / 2).toBeCloseTo(TOKEN_RINGS.iron.opening.y * ringRadius, 9);
-  expect(toWorld(ring.opening.radius)).toBeCloseTo(TOKEN_RINGS.iron.opening.radius * ringRadius, 9);
+  expect(picture.top + toWorld(ring.opening.y) - art / 2).toBeCloseTo(builtInRing('atlas:iron')!.opening.y * ringRadius, 9);
+  expect(toWorld(ring.opening.radius)).toBeCloseTo(builtInRing('atlas:iron')!.opening.radius * ringRadius, 9);
   expect(toWorld(ring.outer.radius)).toBeCloseTo(ringRadius, 9);
 });
 
@@ -36,13 +38,12 @@ it('hands on the picture the map draws the ring from', () => {
   expect(ring.picture.length).toBeGreaterThan(0);
 });
 
-it('shows more of the picture inside a slimmer ring the GM chose, and hands on that ring', () => {
-  onTestFinished(() => setTokenRingStyle('iron'));
-  setTokenRingStyle('wood-slim');
+it('shows more of the picture inside a slimmer default ring the GM chose, and hands on that ring', () => {
+  onTestFinished(wearDefaultRing('atlas:wood-slim'));
   const slim = libraryTokens.ring();
 
   expect(slim.outer).toEqual(ring.outer);
   expect(slim.opening.radius / ring.opening.radius).toBeCloseTo(0.825 / 0.715, 6);
-  expect(slim.picture).toBe(TOKEN_RINGS['wood-slim'].picture);
+  expect(slim.picture).toBe(slimWoodRingUrl);
   expect(slim.picture).not.toBe(ring.picture);
 });

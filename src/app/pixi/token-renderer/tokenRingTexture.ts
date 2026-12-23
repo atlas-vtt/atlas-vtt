@@ -1,7 +1,10 @@
 import { CanvasSource, Texture } from 'pixi.js';
 import { loadAsset } from '../utils/assetLifecycle';
 import { textureCanvas } from '../utils/textureCanvas';
-import { TOKEN_RINGS, tokenRingStyle, UNTINTED_RING, type TokenRingStyle } from './tokenRingStyle';
+import { IRON_RING_ID, shownBuiltInRing } from '../../tokenLooks/builtInRings';
+import { lookSource } from '../../tokenLooks/lookSource';
+import { UNTINTED_RING } from '../../tokenLooks/ringTint';
+import type { ShownRing } from '../../tokenLooks/shownLook';
 
 interface RingTextures {
   /** The ring without a colour. */
@@ -10,35 +13,44 @@ interface RingTextures {
   dyed: Texture;
 }
 
-// Loaded once per app session and shared by every token and preview that draws a ring.
-const loadedRings = new Map<TokenRingStyle, RingTextures>();
-const pendingLoads = new Map<TokenRingStyle, Promise<RingTextures | null>>();
+// Loaded once per app session and picture, and shared by every token and preview that draws the ring.
+const loadedRings = new Map<string, RingTextures>();
+const pendingLoads = new Map<string, Promise<RingTextures | null>>();
 
 const forTint = (rings: RingTextures, tint: number): Texture => (tint === UNTINTED_RING ? rings.bare : rings.dyed);
 
-/** The texture of a ring drawn in `tint`, of the kind the GM chose, or null until it has loaded. */
+/** The ring the canvas draws around framed tokens: the default ring, iron where the default is none. */
+function drawnRing(): { ring: ShownRing; url: string | null } {
+  const ring = lookSource.defaultRing() ?? shownBuiltInRing(IRON_RING_ID)!;
+  return { ring, url: lookSource.pictureUrl(ring.picture) };
+}
+
+/** The texture of the default ring drawn in `tint`, or null until it has loaded. */
 export function loadedTokenRingTexture(tint: number = UNTINTED_RING): Texture | null {
-  const rings = loadedRings.get(tokenRingStyle());
+  const { url } = drawnRing();
+  const rings = url === null ? undefined : loadedRings.get(url);
   return rings ? forTint(rings, tint) : null;
 }
 
-/** Loads the ring of the kind the GM chose once; resolves to null when it cannot be loaded. */
+/** Loads the default ring once; resolves to null when it cannot be loaded. */
 export async function loadTokenRingTexture(tint: number = UNTINTED_RING): Promise<Texture | null> {
-  const style = tokenRingStyle();
-  const rings = loadedRings.get(style) ?? await pendingRings(style);
+  const { ring, url } = drawnRing();
+  if (url === null) return null;
+  const rings = loadedRings.get(url) ?? await pendingRings(url, ring.id !== IRON_RING_ID);
   return rings && forTint(rings, tint);
 }
 
-function pendingRings(style: TokenRingStyle): Promise<RingTextures | null> {
-  const pending = pendingLoads.get(style) ?? loadRings(style).finally(() => pendingLoads.delete(style));
-  pendingLoads.set(style, pending);
+function pendingRings(url: string, greyForColour: boolean): Promise<RingTextures | null> {
+  const pending = pendingLoads.get(url) ?? loadRings(url, greyForColour).finally(() => pendingLoads.delete(url));
+  pendingLoads.set(url, pending);
   return pending;
 }
 
-async function loadRings(style: TokenRingStyle): Promise<RingTextures | null> {
+/** The iron ring is grey already: a colour multiplies into it as it is. */
+async function loadRings(url: string, greyForColour: boolean): Promise<RingTextures | null> {
   try {
     const texture = await loadAsset<Texture>({
-      src: TOKEN_RINGS[style].picture,
+      src: url,
       parser: 'texture',
       data: {
         autoGenerateMipmaps: true,
@@ -46,8 +58,8 @@ async function loadRings(style: TokenRingStyle): Promise<RingTextures | null> {
       },
     });
     if (!(texture instanceof Texture) || texture === Texture.EMPTY) return null;
-    const rings = { bare: texture, dyed: style !== 'iron' ? withoutColour(texture) : texture };
-    loadedRings.set(style, rings);
+    const rings = { bare: texture, dyed: greyForColour ? withoutColour(texture) : texture };
+    loadedRings.set(url, rings);
     return rings;
   } catch (error) {
     console.error('[TokenRing] Failed to load the token ring texture:', error);

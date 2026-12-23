@@ -1,4 +1,4 @@
-// Portraits (`token-portrait.scss`) while the GM's rings are another kind than its own; `registerTokenRingStyleSync` hands over
+// Portraits (`token-portrait.scss`) while the default ring is another than its own iron one; `registerTokenLooks` hands over
 // the picture. A colour is multiplied into the ring's greys, as the canvas does (`tokenRingTexture.ts`): brown under blue or violet
 // comes out near black.
 .atlas-chosen-token-rings .atlas-token-ring {

@@ -70,3 +70,17 @@ export function installLookSource(source: LookSource<LookSubject>): () => void {
     tell(ALL);
   };
 }
+
+/**
+ * Calls `listener` whenever the ring a token without any choice wears turns into another (`defaultRing`), the
+ * way drawers that show that one ring follow it; returns what stops it.
+ */
+export function onDefaultRingChange(listener: () => void): () => void {
+  let shown = lookSource.defaultRing();
+  return lookSource.onChange(() => {
+    const next = lookSource.defaultRing();
+    if (next === shown) return;
+    shown = next;
+    listener();
+  });
+}
