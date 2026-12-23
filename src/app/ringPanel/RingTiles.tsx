@@ -73,7 +73,7 @@ export function RingTiles({ tiles, chosen, defaultKey, look, art, onChoose, onMe
 
   /** Focuses a tile; its `onFocus` makes it the tab stop. */
   const focusTile = (key: string): void => {
-    grid.current?.querySelector<HTMLElement>(`[data-ring-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: false });
+    [...(grid.current?.querySelectorAll<HTMLElement>('[data-ring-key]') ?? [])].find((tile) => tile.dataset.ringKey === key)?.focus({ preventScroll: false });
   };
 
   useEffect(() => {
