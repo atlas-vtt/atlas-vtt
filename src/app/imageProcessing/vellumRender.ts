@@ -81,7 +81,6 @@ export async function readSurface(bitmap: ImageBitmap, maxSize: number, reduce: 
   const source = read.width < bitmap.width ? await smaller(bitmap, read, reduce) : bitmap;
   const framed = frameArt(source, { kind: 'frame', placement: whole, minSize: 1, maxSize, keyPaper: true });
   const surface: ArtSurface = framed.paper !== null ? 'paper' : framed.ownAlpha ? 'see-through' : 'opaque';
-  const masks: SurfaceMasks = { size: { width: bitmap.width, height: bitmap.height }, alpha: maskOf(source), cut: framed.paper !== null ? maskOf(framed.art) : null };
   // Stray scraps dropped from art with alpha of its own are left in the copy: only the paper's key is the art's own.
   const art = framed.paper !== null ? framed.art : source;
   const size = fitWithin(bitmap, maxSize, maxSize);
@@ -89,6 +88,8 @@ export async function readSurface(bitmap: ImageBitmap, maxSize: number, reduce: 
   const copy = new OffscreenCanvas(size.width, size.height);
   copy.getContext('2d')?.drawImage(scaled, 0, 0, size.width, size.height);
   if (scaled !== art) free(scaled);
+  // The copy is the art as vellum lies behind it: as it is, or cut out of its paper beside the paper as it was.
+  const masks: SurfaceMasks = { size: { width: bitmap.width, height: bitmap.height }, alpha: framed.paper !== null ? maskOf(source) : maskOf(copy), cut: framed.paper !== null ? maskOf(copy) : null };
   if (framed.art !== source) free(framed.art);
   if (source !== bitmap) free(source);
   return { surface, copy, masks };
