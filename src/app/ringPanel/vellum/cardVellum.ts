@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Vellum } from '../../tokenLooks/lookTypes';
 import { isAutoVellum, vellumOf } from '../../tokenLooks/lookVellum';
 import type { TokenPreview } from '../../packages/components/asset-manager/token-creator/types';
@@ -47,8 +47,6 @@ interface QuickKey {
  */
 function useQuickVellum(quick: QuickKey | null, order: VellumOrder | null, auto: boolean): string | null {
   const [shown, setShown] = useState<{ key: string; base: string; url: string | null } | null>(null);
-  const latest = useRef(quick);
-  latest.current = quick;
   const key = quick?.key ?? null;
   const showsAny = shown !== null && shown.base === quick?.base;
   useEffect(() => {
@@ -61,10 +59,10 @@ function useQuickVellum(quick: QuickKey | null, order: VellumOrder | null, auto:
     }
     const wanted = new AbortController();
     const paint = (): void => {
-      quickVellum(quick.key, order, auto, wanted.signal).then((url) => { if (latest.current?.key === quick.key) setShown({ key: quick.key, base, url }); }, (error: unknown) => {
+      quickVellum(quick.key, order, auto, wanted.signal).then((url) => { if (!wanted.signal.aborted) setShown({ key: quick.key, base, url }); }, (error: unknown) => {
         if (wanted.signal.aborted) return;
         console.warn('[Vellum] Could not paint a quick vellum:', error);
-        if (latest.current?.key === quick.key) setShown({ key: quick.key, base, url: null });
+        setShown({ key: quick.key, base, url: null });
       });
     };
     const timer = showsAny ? window.setTimeout(paint, VELLUM_REST_MS) : null;
@@ -117,8 +115,9 @@ export function useCardVellum(figure: CardLook, choice: CardVellumChoice | null,
   const [reading] = useArtReadings(choice !== null && source ? [source] : []);
   // Art on paper is cut out only for vellum chosen by hand.
   const cut = choice !== null && !choice.auto && reading?.surface === 'paper';
-  const shows = choice !== null && !!reading && figure.art !== null && vellumShowsBehind(reading.masks, figure.look.shown, { auto: choice.auto, cut });
-  const quick = shows && figure.art ? cardVellumKey(figure.art, seed, choice, figure.look.shown) : null;
+  const auto = choice?.auto ?? false;
+  const shows = useMemo(() => choice !== null && !!reading && figure.art !== null && vellumShowsBehind(reading.masks, figure.look.shown, { auto, cut }), [choice !== null, reading, figure, auto, cut]);
+  const quick = shows && choice && figure.art ? cardVellumKey(figure.art, seed, choice, figure.look.shown) : null;
   const order = useMemo((): VellumOrder | null => (quick && reading && choice ? orderOf(reading, seed, choice.vellum, figure.look.shown) : null), [quick?.key]);
   const url = useQuickVellum(quick, order, choice?.auto ?? false);
   const cutOut = shows && cut ? reading.cutOutUrl : null;

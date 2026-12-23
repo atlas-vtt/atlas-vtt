@@ -1,8 +1,9 @@
 import type { SurfaceMasks } from '../../imageProcessing/imageProcessing';
-import { clearInOpening } from '../../imageProcessing/openingClear';
+import type { Size } from '../../imageProcessing/imageJob';
+import { clearInOpening, type AlphaMask } from '../../imageProcessing/openingClear';
 import { CLEAR_FOR_AUTO_VELLUM } from '../../tokenLooks/lookVellum';
 import type { ShownLook } from '../../tokenLooks/shownLook';
-import { vellumFrame } from './vellumFrame';
+import { frameKey, vellumFrame, type VellumFrame } from './vellumFrame';
 
 /** What of a chosen vellum must show: under less, the art covers all of it, a picture nothing would ever see. */
 const CLEAR_FOR_CHOSEN = 0.005;
@@ -24,5 +25,17 @@ export function vellumShowsBehind(masks: SurfaceMasks, shown: ShownLook, ask: Ve
   const frame = vellumFrame(shown, masks.size);
   if (!frame) return false;
   const mask = ask.cut ? masks.cut ?? masks.alpha : masks.alpha;
-  return vellumShows(clearInOpening(mask, masks.size, frame.placement, frame.aspect), ask.auto);
+  return vellumShows(clearOf(mask, masks.size, frame), ask.auto);
+}
+
+/** Counted once per mask and frame: a panel open for many cards asks again at every render. */
+const counted = new WeakMap<AlphaMask, Map<string, number>>();
+
+function clearOf(mask: AlphaMask, size: Size, frame: VellumFrame): number {
+  let known = counted.get(mask);
+  if (!known) counted.set(mask, known = new Map());
+  const key = frameKey(frame);
+  let clear = known.get(key);
+  if (clear === undefined) known.set(key, clear = clearInOpening(mask, size, frame.placement, frame.aspect));
+  return clear;
 }
