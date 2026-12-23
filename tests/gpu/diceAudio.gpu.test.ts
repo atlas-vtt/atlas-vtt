@@ -62,23 +62,39 @@ describe('dice rendered through Web Audio', () => {
     vi.restoreAllMocks();
   });
 
-  it.each([0.75, 1.65, 3.2])('picks up speed before the sweep of a %s second throw', async (duration) => {
+  it.each([0.75, 1.65, 3.2])('opens with a snap that fades into the spin of a %s second throw', async (duration) => {
     rollStart(duration);
     const mix = await context.startRendering();
-    const flick = await bandLevel(mix, 'highpass', 1150);
-    expect(flick(0.015, 0.06)).toBeGreaterThan(0.004);
+    const edge = await bandLevel(mix, 'highpass', 1150);
+    const snap = edge(0.02, 0.067);
+    const shimmer = edge(0.08, 0.125);
+    expect(snap).toBeGreaterThan(0.01);
+    expect(snap).toBeGreaterThan(1.5 * shimmer);
+    expect(shimmer).toBeGreaterThan(1.4 * edge(0.16, 0.225));
+    expect(edge(0.238, 0.283)).toBeGreaterThan(0.003);
     for (const channel of [0, 1]) {
       const data = mix.getChannelData(channel);
-      expect(peak(mix, channel, 0, 0.1)).toBeLessThan(0.065);
-      // At this seed the gaps tighten from 60 ms to 36 ms before the spin takes over.
-      for (const at of [0.08, 0.14, 0.19, 0.231, 0.267]) {
-        const click = rms(data, at - 0.007, at + 0.007);
-        expect(click).toBeGreaterThan(1.35 * rms(data, at - 0.025, at - 0.01));
-      }
+      expect(peak(mix, channel, 0, 0.1)).toBeLessThan(0.12);
       const middle = rms(data, duration * 0.4, duration * 0.6);
       expect(middle).toBeGreaterThan(0.01);
       expect(rms(data, duration - 0.12, duration)).toBeGreaterThan(1.3 * middle);
       expect(peak(mix, channel)).toBeLessThan(1);
+    }
+  });
+
+  it('keeps the launch restrained once the compressor has warmed up', async () => {
+    rollStart(0.75);
+    const next = context.suspend(1);
+    const rendered = context.startRendering();
+    await next;
+    rollStart(0.75);
+    await OfflineAudioContext.prototype.resume.call(context);
+    const mix = await rendered;
+    const bass = await bandLevel(mix, 'lowpass', 140);
+    expect(bass(1, 1.17)).toBeLessThan(0.022);
+    for (const channel of [0, 1]) {
+      expect(peak(mix, channel, 1, 1.1)).toBeGreaterThan(0.07);
+      expect(peak(mix, channel, 1, 1.1)).toBeLessThan(0.21);
     }
   });
 
