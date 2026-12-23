@@ -93,12 +93,14 @@ export function tableBook(ports: TableBookPorts): TableBook {
   };
   /** The items a player is shown: their character's, and the party's. */
   const shownTo = (player: string): readonly BookItem[] => [...itemsOf(player), ...ports.shelf.of(PARTY_BOOK).items];
+  /** The players whose page was sent its book since it last reached the GM. */
+  const withBook = new Set<string>();
   const links: NoteLinks = new NoteLinks({
     ...timed, gate: gatedNoteLinks, stored: ports.stored,
     send: (body, to) => ports.send(body, to),
     randomId: () => ports.randomId(),
     online: () => ownership.list().filter((player) => player.online).map((player) => player.id),
-    own: (player) => ({
+    own: (player) => (!withBook.has(player) ? null : {
       sheet: share.statblocks.linksOf(player),
       // An item's text stands in no note: its links are found as from the vault's root
       items: shownTo(player).map((item) => ({ source: '', targets: linksAsWritten([item.description ?? '', item.price ?? '', ...item.properties.map((property) => property.value)].join('\n')) })),
@@ -116,6 +118,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
   const share: BookShare = new BookShare({
     send: (body, to) => {
       ports.send(body, to);
+      if (body.t === 'book') withBook.add(to);
       if (HOLD_LINKS.has(body.t)) links.changed();
     },
     statblockSent: () => links.changed(),
@@ -169,10 +172,13 @@ export function tableBook(ports: TableBookPorts): TableBook {
       return share.receive(from, body);
     },
     resend: (to) => {
+      if (to === undefined) withBook.clear();
+      else withBook.delete(to);
       share.resend(to);
       links.resend(to);
     },
     playerLeft: (player) => {
+      withBook.delete(player);
       share.playerLeft(player);
       links.playerLeft(player);
     },

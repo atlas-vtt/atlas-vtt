@@ -13,7 +13,7 @@ import { vaultNoteLinks } from '../../../../src/app/plugin/vaultNoteLinks';
 import type { StatblockTemplate, TemplateBlock, TemplateField } from '../../../../src/app/statblocks/model/templateTypes';
 import { FakeNotes } from './fakeNotes.ts';
 import { workspace } from './fakeTable.ts';
-import { ANA, BEN, BRANNOCH_BOOK, cave, openTable, traffic, type OpenTable } from './bookTableHarness.ts';
+import { ANA, BEN, BRANNOCH_BOOK, MIRA_BOOK, cave, openTable, traffic, type OpenTable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 import { propertiesOf, StatblockNotes, templateOf } from './statblockNotes.ts';
 import { SECRET, SECRET_NOTES, WRITTEN_ANEW } from '../../noteText/secretNotes.ts';
@@ -191,6 +191,60 @@ describe('the notes a player opens by the links on their sheet', () => {
     table.from(BEN, { t: 'log-post', of: { kind: 'item', id: rope.id } });
     await advance(20);
     expect(traffic(sentTo(ANA).all())).toContain('Burnt by a dragon.');
+  });
+
+  describe('once the item a link stands in is another\'s', () => {
+    const wand: BookItem = { ...KEY, id: 'f'.repeat(24), name: 'Wand', description: 'Casts [[Fireball]].' };
+    /** Ben's Mira holds the wand; Ben read its note and the one it leads to, by these ids. */
+    let read: { readonly fireball: string; readonly burning: string };
+    const leave = (): void => table.relay.outbox.leave(BEN);
+    const comeBack = async (): Promise<void> => {
+      table.relay.outbox.join({ id: BEN, name: 'Ben' });
+      await advance(REFUSAL_BOOK_MS);
+    };
+    const giveToAna = (): void => {
+      shelf.keep(MIRA_BOOK, EMPTY_BOOK);
+      shelf.keep(BRANNOCH_BOOK, withItems(EMPTY_BOOK, [KEY, wand])!);
+    };
+
+    beforeEach(async () => {
+      shelf.keep(MIRA_BOOK, withItems(EMPTY_BOOK, [wand])!);
+      leave();
+      await comeBack();
+      const fireball = linksOf(BEN).items?.[0]?.id ?? '';
+      const burning = (await ask(fireball, BEN))?.links?.[0]?.id ?? '';
+      expect(await ask(burning, BEN)).toMatchObject({ title: 'Burning' });
+      read = { fireball, burning };
+    });
+
+    it('while its player is away, their page hears that it has no links, and neither its note nor those behind it open for them', async () => {
+      leave();
+      giveToAna();
+      const since = table.pages.mark();
+      await comeBack();
+      expect(sentTo(BEN).since(since).filter(({ t }) => t === 'book-links')).toEqual([{ t: 'book-links', links: {} }]);
+      expect(await ask(read.fireball, BEN)).toBeNull();
+      expect(await ask(read.burning, BEN)).toBeNull();
+      expect(await ask(read.fireball, ANA)).toMatchObject({ title: 'Fireball' });
+    });
+
+    it('opens no more by its old id from the moment its player let it go', async () => {
+      table.from(BEN, { t: 'book-item-delete', id: wand.id });
+      expect(await ask(read.fireball, BEN)).toBeNull();
+      expect(await ask(read.burning, BEN)).toBeNull();
+    });
+
+    it('is asked for by nobody who was not sent it: an id is no key', async () => {
+      const hands = linksOf(ANA).sheet?.find((link) => link.target !== 'Fireball')?.id ?? '';
+      expect(await ask(hands, ANA)).toMatchObject({ title: 'Burning Hands' });
+      expect(await ask(hands, BEN)).toBeNull();
+    });
+
+    it('goes on from the note that is open on a page whose connection was lost for a moment', async () => {
+      leave();
+      await comeBack();
+      expect(await ask(read.burning, BEN)).toMatchObject({ title: 'Burning' });
+    });
   });
 
   it('opens no link that two quests write alike and only one of them may open', async () => {

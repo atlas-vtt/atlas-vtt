@@ -31,8 +31,8 @@ export interface NoteLinksPorts extends Timers {
   randomId(): string;
   /** The players connected now. */
   online(): readonly string[];
-  /** The texts of one player's own. */
-  own(player: string): Pick<LinkSources, 'sheet' | 'items' | 'found'>;
+  /** The texts of one player's own; null until their page, which starts anew, is sent its book. */
+  own(player: string): Pick<LinkSources, 'sheet' | 'items' | 'found'> | null;
   /** The texts every player reads. */
   shared(): Pick<LinkSources, 'quests'>;
 }
@@ -43,14 +43,18 @@ const keyOf = (place: NotePlace): string => `${place.path}\n${place.heading ?? '
  * The notes players open by the links in what the GM's Atlas sent them. Which notes those are is the
  * gate's alone to say, at every request: a player is told an id for each link that opens one now, and
  * asks by the id. The id is random and stands for a place in the vault, so it opens nothing once the
- * note is gone from there or its folder is closed. A link that opens nothing is not named at all,
- * whether its note exists or not.
+ * note is gone from there or its folder is closed. An id opens its note only for a player who gets there
+ * by the links they hold now: those in their texts, and on through the notes they were sent, so what went
+ * to another player opens for that one alone. A link that opens nothing is not named at all, whether its
+ * note exists or not.
  */
 export class NoteLinks {
   private readonly ids = new Map<string, string>();
   private readonly places = new Map<string, NotePlace>();
-  /** The links each player was last told of. */
+  /** The links each player was last told of; none for one whose page starts anew. */
   private readonly told = new Map<string, SentLinks>();
+  /** The ids in each note a player was sent, as it was sent last. They count only while the note itself is within reach, so they outlast a lost connection. */
+  private readonly within = new Map<string, Map<string, readonly string[]>>();
   private readonly rate = new MoveRate(OPEN_BURST, OPENS_PER_SECOND);
   private timer: number | null = null;
   private stopGate: (() => void) | null = null;
@@ -72,10 +76,7 @@ export class NoteLinks {
   /** A player's texts, or where a link leads, may be others now. */
   changed(): void {
     if (this.stopGate === null || this.timer !== null) return;
-    this.timer = this.ports.setTimer(() => {
-      this.timer = null;
-      this.tell();
-    }, GATHER_MS);
+    this.timer = this.ports.setTimer(() => this.tell(), GATHER_MS);
   }
 
   /** The links again, to one player or to all, whose page starts anew. */
@@ -104,13 +105,27 @@ export class NoteLinks {
   }
 
   private tell(): void {
+    if (this.timer !== null) this.ports.clearTimer(this.timer);
+    this.timer = null;
     const everyone = this.linksIn(this.ports.shared());
     for (const player of this.ports.online()) {
-      const links = { ...this.linksIn(this.ports.own(player)), ...everyone };
-      const last = this.told.get(player) ?? {};
+      const own = this.ports.own(player);
+      if (own === null) continue;
+      const links = { ...this.linksIn(own), ...everyone };
+      const last = this.told.get(player);
       this.told.set(player, links);
-      if (JSON.stringify(links) !== JSON.stringify(last)) this.ports.send({ t: 'book-links', links }, player);
+      // A page that starts anew may still hold the links of before: it hears of none, too.
+      if (last === undefined || JSON.stringify(links) !== JSON.stringify(last)) this.ports.send({ t: 'book-links', links }, player);
     }
+  }
+
+  /** Whether the links a player holds now lead to a note, by itself or through others they were sent. */
+  private reaches(player: string, id: string): boolean {
+    const links = this.told.get(player) ?? {};
+    const reached = new Set(NOTE_LINK_PLACES.flatMap((place) => links[place]?.map((link) => link.id) ?? []));
+    // A set hands out what is added while it is gone through.
+    for (const note of reached) for (const next of this.within.get(player)?.get(note) ?? []) reached.add(next);
+    return reached.has(id);
   }
 
   private linksIn(sources: Partial<LinkSources>): SentLinks {
@@ -153,11 +168,17 @@ export class NoteLinks {
   }
 
   private async open(player: string, id: string): Promise<void> {
-    const place = this.places.get(id);
+    // What a change took away a moment ago opens no more.
+    if (this.timer !== null) this.tell();
+    // Not sent its book yet: the page asks again.
+    if (!this.told.has(player)) return;
+    const place = this.reaches(player, id) ? this.places.get(id) : undefined;
     const reading = place === undefined ? null : await this.read(place, this.ports.stored);
     if (this.stopGate === null) return;
     if (reading === null) return this.ports.send({ t: 'linked-note', id, note: null }, player);
     const links = [...reading.links].map(([target, to]): NoteLink => ({ target, id: this.idOf(to) })).slice(0, MAX_NOTE_LINKS);
+    const sent = this.within.get(player) ?? new Map<string, readonly string[]>();
+    this.within.set(player, sent.set(id, links.map((link) => link.id)));
     this.ports.send({ t: 'linked-note', id, note: { ...reading.note, ...(links.length > 0 && { links }) } }, player);
   }
 }
