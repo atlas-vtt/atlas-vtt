@@ -83,7 +83,7 @@ export class CollectionReferenceCollector {
   }
 
   private async readLibrary(): Promise<void> {
-    const tokens = this.libraryTokens ?? await this.assets.getAssets(undefined, 'token') as TokenAsset[];
+    const tokens = this.libraryTokens ?? await this.assets.getAssets(undefined, 'token');
     const byId = new Map(tokens.map((token) => [token.id, token]));
     const byArt = new Map<string, TokenAsset>();
     for (const token of tokens) if (!byArt.has(token.imagePath)) byArt.set(token.imagePath, token);

@@ -9,7 +9,7 @@ type Placed = Pick<TokenEntity, 'assetId' | 'imagePath' | 'look' | 'showRing'>;
 /** The library tokens of the vault, and which of them travel with a bundle. */
 export interface LookCarry {
   readonly tokens: readonly TokenAsset[];
-  travels(id: string): boolean;
+  readonly travels: (id: string) => boolean;
 }
 
 const decoder = new TextDecoder();

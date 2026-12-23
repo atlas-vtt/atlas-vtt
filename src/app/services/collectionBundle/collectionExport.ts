@@ -100,7 +100,7 @@ export async function prepareCollectionExport(app: App, assets: AssetService, co
   const collection = await assets.getCollection(collectionId);
   if (!collection) throw new Error(`Collection ${collectionId} not found`);
   const collectionAssets = (await assets.getAssets(collectionId)).filter((asset) => EXPORTED_TYPES.has(asset.type));
-  const libraryTokens = await assets.getAssets(undefined, 'token') as TokenAsset[];
+  const libraryTokens = await assets.getAssets(undefined, 'token');
   const { files: referenced, missing, rings } = await new CollectionReferenceCollector(app, assets, libraryTokens)
     .collect(collectionAssets, [...collection.settings.lootBases ?? [], ...collection.settings.abilityBases ?? []], tableNotePaths(collection.settings));
   missing.push(...await missingRings(app, rings, collectionAssets));
