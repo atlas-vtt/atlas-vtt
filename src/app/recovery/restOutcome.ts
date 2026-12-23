@@ -8,7 +8,7 @@
 import type { ResourceValue } from '../resources/resourceTypes';
 import type { FieldValue } from '../statblocks/model/templateTypes';
 import { restoreCounters, restoresRow } from '../statblocks/values/counterRestore';
-import { shownCounterRows } from '../statblocks/values/counterValues';
+import { counterRowsOf } from '../statblocks/values/entryCounters';
 import { computeFormula, type FilledFormula } from './recoveryFormula';
 import { regainedRows, rowsLeftAt, sharedRows } from './restCounters';
 import { spendable } from './restPlan';
@@ -104,7 +104,7 @@ function applyRule(planned: PlannedRule, choices: RestChoices, ledgers: Ledgers,
     return null;
   }
   // Full rolls each row's own regained formula, in the order of the rows it restores (`restoreCounters`).
-  const rolling = (shownCounterRows(target.field, target.value) ?? []).flatMap((row, index) => (row.used > 0 && row.regain !== null && restoresRow(target.rows, row) ? [index] : []));
+  const rolling = (counterRowsOf(target.field, target.value) ?? []).flatMap((row, index) => (row.used > 0 && row.regain !== null && restoresRow(target.rows, row) ? [index] : []));
   const rowRolls = new Map<number, RestRoll>();
   const regain: Regain = (formula, flavor) => {
     const rolled = roll(formula, flavor);

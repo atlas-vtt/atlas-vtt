@@ -39,10 +39,11 @@ export function randomPatch(random: () => number, model: Model, entries: readonl
   const kinds = new Map(entries.map((entry) => [entry.key, entry.kind]));
   const keys = Object.keys(model).filter((key) => kinds.get(key) !== 'frozen');
   const lists = keys.filter((key) => hasDistinctItems(model[key]));
-  const choice = pick(random, ['set', 'set', 'setNew', 'setNested', 'delete', 'insert', 'remove', 'move', 'rename', 'stale', 'noop']);
+  const choice = pick(random, ['set', 'set', 'setNew', 'setNested', 'delete', 'insert', 'remove', 'move', 'moveOver', 'rename', 'stale', 'noop']);
   if (choice === 'setNew' || keys.length === 0) return setNew(random, model);
   if (choice === 'setNested') return setNested(random, model, keys) ?? setTop(random, model, keys);
   if ((choice === 'insert' || choice === 'remove' || choice === 'move') && lists.length > 0) return listPatch(random, model, choice, lists);
+  if (choice === 'moveOver') return moveOver(random, model, lists, keys) ?? setTop(random, model, keys);
   if (choice === 'delete') return deleteTop(random, model, keys);
   if (choice === 'rename') return rename(random, model, keys);
   if (choice === 'stale') return stale(random, model, keys);
@@ -121,6 +122,20 @@ function listPatch(random: () => number, model: Model, kind: 'insert' | 'remove'
     touches: [list],
     model: touched(next),
   };
+}
+
+/** An item to another list, to an empty key, or to one the note has not. */
+function moveOver(random: () => number, model: Model, lists: string[], keys: string[]): PlannedPatch | null {
+  const list = lists.length === 0 ? null : pick(random, lists);
+  const items = list === null ? [] : (model[list] as FieldValue[]);
+  if (list === null || items.length === 0) return null;
+  const at = int(random, items.length);
+  const item = items[at]!;
+  const to = pick(random, [...keys.filter((key) => key !== list && (model[key] === null || lists.includes(key))), `new-list ${unique++}`]);
+  const held = (model[to] ?? []) as FieldValue[];
+  const place = int(random, held.length + 1);
+  const next = { ...model, [list]: items.filter((_, index) => index !== at), [to]: [...held.slice(0, place), item, ...held.slice(place)] };
+  return { patch: { op: 'move', list, item, at, to, after: held[place - 1] ?? null }, expect: 'fresh', touches: [list, to], model: next };
 }
 
 function rename(random: () => number, model: Model, keys: string[]): PlannedPatch {

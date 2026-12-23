@@ -1,4 +1,5 @@
 import type { App } from 'obsidian';
+import type { CollectionSettings } from '../types/collectionSettingsTypes';
 import { AssetService, Asset } from './AssetService';
 import { isPersistedMapEnvelope } from './MapPersistence';
 import { normalizeImagePath } from '../utils/pathUtils';
@@ -184,16 +185,19 @@ export class FileReferenceService {
   }
 
   // ---------------------------------------------------------------------------
-  /** Collections keep rolling on a loot base or a table note after it is renamed or moved. */
+  /** Collections keep their loot bases, ability bases and table notes after one is renamed or moved. */
   private async updateRandomTableSources(moved: MovedPath): Promise<void> {
     const assetService = AssetService.getInstance(this.app);
     for (const collection of await assetService.getCollections()) {
-      const { lootBases } = collection.settings;
-      const basesMoved = lootBases?.some((path) => moved(path) !== null) ?? false;
+      const movedBases = (key: 'lootBases' | 'abilityBases'): Pick<CollectionSettings, typeof key> => {
+        const bases = collection.settings[key];
+        return bases?.some((path) => moved(path) !== null) ? { [key]: bases.map((path) => moved(path) ?? path) } : {};
+      };
+      const bases = { ...movedBases('lootBases'), ...movedBases('abilityBases') };
       const randomTables = withMovedTableNotes(collection.settings, moved);
-      if (!basesMoved && !randomTables) continue;
+      if (Object.keys(bases).length === 0 && !randomTables) continue;
       await assetService.updateCollectionSettings(collection.id, {
-        ...(basesMoved && lootBases && { lootBases: lootBases.map((path) => moved(path) ?? path) }),
+        ...bases,
         ...(randomTables && { randomTables }),
       });
     }

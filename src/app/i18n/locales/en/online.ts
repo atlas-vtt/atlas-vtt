@@ -199,4 +199,10 @@ export const online = {
   'online.doorAskHeading': '{player} asks to open this door',
   'online.doorAskAllow': 'Open it',
   'online.doorAskDeny': 'Keep it shut',
+  'online.rest.approveAll': 'Approve all',
+  'online.rest.finish': 'Rest them now',
+  'online.rest.party': 'Party rest',
+  'online.rest.start': 'Start rest',
+  'online.rest.untaken': '{names} ({rest}): the player has to choose for this one.',
+  'online.rest.waiting': '{rest}: waiting for {names}',
 } as const satisfies Record<string, Message>;

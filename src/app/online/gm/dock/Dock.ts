@@ -13,7 +13,7 @@ import { DockTooltip } from './dockTooltip.ts';
 import { FeedbackDraft } from './feedbackForm.ts';
 import { gateRowActions } from './gateRows.ts';
 import { InviteQr } from './inviteQr.ts';
-import { KNOCK_ROOM, knockCards, KnockStack, restCards, stackCards } from './knockStack.ts';
+import { KNOCK_ROOM, knockCards, KnockStack, restCards, sameRestCards, stackCards } from './knockStack.ts';
 import { DockSurface } from './dockSurface.ts';
 import { PANEL_WIDTH, panelView, renderPanel, type PanelActions } from './OnlinePanel.ts';
 import { badgeOf, isRunning, menuModel, tableTitle, tooltipOf, type OnlineSnapshot, type SceneFacts } from './panelModel.ts';
@@ -207,7 +207,7 @@ export class Dock {
     this.button.setOpen(surface !== 'closed', surface === 'closed' ? null : this.surfaceId);
     // Who waits stands over the control, where the closed control's tooltip would.
     const { api } = this.deps;
-    const cards = stackCards([...knockCards(snapshot.gate?.waiting ?? [], api.gate), ...restCards(snapshot.rests, api.rests)], snapshot.cardOrder);
+    const cards = stackCards([...knockCards(snapshot.gate?.waiting ?? [], api.gate), ...restCards(snapshot.rests, api.rests), ...sameRestCards(snapshot.rests, api.rests)], snapshot.cardOrder);
     this.knocks.update(cards, () => api.gate.moved());
     this.tooltip.setText(tooltipOf(snapshot));
     this.tooltip.setEnabled(surface === 'closed' && cards.length === 0);
@@ -241,7 +241,7 @@ export class Dock {
   }
 
   private drawPanel(layer: HTMLElement, snapshot: OnlineSnapshot, scene: SceneFacts, fresh: boolean): string {
-    const view = panelView(snapshot, scene, this.feedback.view(), this.qr.isOpen, tableTitle(snapshot, this.pick()));
+    const view = panelView(snapshot, scene, this.feedback.view(), this.qr.isOpen, tableTitle(snapshot, this.pick()), this.deps.api.partyRest.facts());
     const key = JSON.stringify(view);
     if (fresh || key !== this.shownKey) renderPanel(layer, view, this.panelActions(scene));
     return key;
@@ -328,7 +328,7 @@ export class Dock {
       removeFromCampaign: (playerId) => api.removeFromCampaign(playerId),
       selected: () => (scene.isShared ? selectedTokenIds(this.store.getState()) : []),
       imageSrc: (path) => this.deps.imageSrc(path),
-      ...this.feedback.actions,
+      ...this.feedback.actions, startRest: (name, characters) => api.partyRest.startRest(name, characters), finishRest: () => api.partyRest.finishRest(), endRest: () => api.partyRest.endRest(),
     };
   }
 

@@ -16,6 +16,13 @@ export const DELTA_LISTS: Readonly<Record<DeltaOf, readonly string[]>> = { token
 
 export const isDeltaOf = (value: unknown): value is DeltaOf => value === 'tokens' || value === 'sight' || value === 'fog';
 
+/** A player whose `tokens`, `sight` or `fog` messages no longer follow on (a delta it cannot apply) asks for the whole message. */
+export interface PlayerResync {
+  readonly t: 'resync';
+  readonly scene: string;
+  readonly of: DeltaOf;
+}
+
 /** Fields a delta never sets: they name the message, not its content. */
 const FRAMING = ['t', 'scene', 'seq'];
 

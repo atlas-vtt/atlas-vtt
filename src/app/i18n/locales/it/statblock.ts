@@ -42,5 +42,10 @@ export const statblock = {
   "statblock.playersRead": "Può vedere",
   "statblock.rollAsBonus": "Tira come bonus",
   "statblock.deletedUndo": "{what} eliminato. Premi {keys} per annullare.",
+  "statblock.give.done": "{ability}: assegnata a {name}",
+  "statblock.give.failed": "Impossibile assegnare {ability} a {name}",
+  "statblock.give.label": "Assegna a un personaggio",
+  "statblock.give.noList": "Nessun elenco di capacità",
+  "statblock.give.pick": "Personaggio ed elenco",
   "statblock.removedUndo": "{what} rimosso. Premi {keys} per annullare.",
 } satisfies Translation;

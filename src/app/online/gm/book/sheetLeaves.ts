@@ -1,12 +1,12 @@
 import {
-  bookLine, isResourceKey, MAX_BOOK_TITLE, MAX_COUNTER, MAX_COUNTERS, MAX_FORMULA, MAX_SHEET_LIST, MAX_TABLE_COLUMNS, MAX_TABLE_ROWS,
+  bookLine, isFieldKey, isResourceKey, MAX_BOOK_TITLE, MAX_COUNTER, MAX_COUNTERS, MAX_FORMULA, MAX_SHEET_LIST, MAX_TABLE_COLUMNS, MAX_TABLE_ROWS,
   type SheetCounter, type SheetField, type SheetNode, type SheetPair, type SheetRaw, type SheetValue,
 } from '../../protocol/index.ts';
 import { valuePrompt, type BlockDisplay } from '../../../statblocks/render/blockDisplay';
 import { MAX_TRACK_BOXES } from '../../../statblocks/render/values/trackBoxes';
 import { metricNumberText } from '../../../statblocks/render/values/blockText';
 import { shownTable } from '../../../statblocks/render/values/shownTable';
-import type { CountersBlock, FieldKey, MetricBlock, ScoresBlock, TemplateBlock, TrackBlock } from '../../../statblocks/model/templateTypes';
+import { mayAddToRolls, type CountersBlock, type FieldKey, type MetricBlock, type ScoresBlock, type TemplateBlock, type TrackBlock } from '../../../statblocks/model/templateTypes';
 import { shownCounterRows, type CounterRow } from '../../../statblocks/values/counterValues';
 import { listItems } from '../../../statblocks/values/listText';
 import { numericValue } from '../../../statblocks/values/numberText';
@@ -71,6 +71,24 @@ function trackedResource(build: SheetBuild, key: FieldKey): Pick<SheetValue, 're
   return tracked && isResourceKey(tracked.key) && build.resources[tracked.key] ? { resource: tracked.key } : {};
 }
 
+/** A number field's whole number; null for any other field or value. */
+function wholeOf(build: SheetBuild, key: FieldKey): number | null {
+  const number = build.shown.fields.get(key)?.type === 'number' ? numericValue(build.shown.reader(key)) : null;
+  return number !== null && Number.isInteger(number) ? number : null;
+}
+
+/** The whole number a Value shows, as the GM's card adds it (`armableValues`): what its pattern writes where that is one, else its number field's. */
+function statNumber(build: SheetBuild, block: Extract<TemplateBlock, { type: 'stat' }>, display: BlockDisplay): number | null {
+  const written = block.pattern && display.state === 'value' && display.text ? numericValue(display.text.text) : null;
+  return written !== null && Number.isInteger(written) ? written : wholeOf(build, block.field);
+}
+
+/** What of a value its player may add to their next roll, where its block has "Add to next roll" (`armableValues`): nothing for a value that is no whole number; pairs each say their own. */
+function addsOf(block: TemplateBlock, key: FieldKey, number?: number | null): Pick<SheetValue, 'adds'> {
+  if (!mayAddToRolls(block) || block.addsToRolls !== true || number === null || !isFieldKey(key)) return {};
+  return { adds: { id: key, ...(number !== undefined && { number }) } };
+}
+
 /** The label a block shows its value under: its own, else its field's, else its key. */
 export function labelOf(build: SheetBuild, block: { label?: string | undefined; field: string }): string {
   return block.label ?? build.shown.fields.get(block.field)?.label ?? block.field;
@@ -104,7 +122,7 @@ function pairsNode(build: SheetBuild, block: Extract<TemplateBlock, { type: 'pai
     const roll = sheetRoll(shown, rollable, build.shown.namedRolls);
     return name === '' && shown === '' ? [] : [{ label: name, value: shown, ...(roll !== null && { roll }) }];
   });
-  return { k: 'value', value: sheetValue(build, label, found.map((pair) => pairText(pair, signed)).join(', '), 'pairs', field, null, { pairs }) };
+  return { k: 'value', value: { ...sheetValue(build, label, found.map((pair) => pairText(pair, signed)).join(', '), 'pairs', field, null, { pairs }), ...addsOf(block, block.field) } };
 }
 
 function metricNode(build: SheetBuild, block: MetricBlock, display: BlockDisplay): SheetNode | null {
@@ -116,7 +134,7 @@ function metricNode(build: SheetBuild, block: MetricBlock, display: BlockDisplay
     const text = metricNumberText(key, build.shown).text;
     const known = build.shown.fields.get(key);
     const label = known?.label ?? key;
-    return sheetValue(build, label, text, 'plain', field, text.trim() === '' && field ? valuePrompt(known, label) : null, { rollable: rollableBlock(block), ...trackedResource(build, key) });
+    return { ...sheetValue(build, label, text, 'plain', field, text.trim() === '' && field ? valuePrompt(known, label) : null, { rollable: rollableBlock(block), ...trackedResource(build, key) }), ...addsOf(block, key, wholeOf(build, key)) };
   });
   return values.length > 0 ? { k: 'metric', heading, values } : null;
 }
@@ -234,7 +252,7 @@ export function leafNode(build: SheetBuild, block: TemplateBlock, display: Block
     }
     case 'stat': {
       const value = plainValue(build, labelOf(build, block), display, sheetFieldOf(build, block.field, block), rollableBlock(block));
-      return { k: 'value', value: { ...value, ...trackedResource(build, block.field) } };
+      return { k: 'value', value: { ...value, ...trackedResource(build, block.field), ...(display.state === 'value' && addsOf(block, block.field, statNumber(build, block, display))) } };
     }
     case 'tags': return wordsNode(build, block, display, sheetFieldOf(build, block.field, block));
     case 'pairs': return pairsNode(build, block, display, sheetFieldOf(build, block.field, block));

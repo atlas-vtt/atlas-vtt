@@ -1,11 +1,12 @@
 import { animatePanelIn } from '../../../ui/panelMotion';
+import { sameRest } from '../book/resting.ts';
 import type { RestCard } from '../book/restRequests.ts';
 import type { GateActions, WaitingPlayer } from '../joinGate.ts';
 import { knockKey } from '../waitingKnocks.ts';
 import { textButton } from './controls.ts';
 import { DockTooltip } from './dockTooltip.ts';
 import { BAR_GAP, roomAbove, rowOf } from './dockDom.ts';
-import type { RestActions } from './panelModel.ts';
+import type { RestActions } from './partyRestModel.ts';
 import { t } from '../../../i18n';
 
 /** The cards' width; never wider than the row the control hangs from. */
@@ -86,6 +87,20 @@ export function restCards(rests: readonly RestCard[], actions: RestActions): Sta
       { text: t('online.approve'), kind: 'cta', run: () => actions.approve(rest.key) },
     ],
   }));
+}
+
+/** A card over the requests for one rest where several wait: approves them together, once each of them takes an answer. */
+export function sameRestCards(rests: readonly RestCard[], actions: RestActions): StackCard[] {
+  return rests.flatMap(({ button }, at): StackCard[] => {
+    const same = rests.filter((rest) => sameRest(rest.button, button));
+    if (same.length < 2 || same[0] !== rests[at]) return [];
+    const name = `${same.length} × ${button}`;
+    return [{
+      key: `rests:${button}`, label: name, before: '', name, text: '', about: same.map((rest) => rest.character).join(', '),
+      armed: same.every((rest) => rest.armed), answered: same.some((rest) => rest.answered),
+      actions: [{ text: t('online.rest.approveAll'), kind: 'cta', run: () => actions.approveAll(button) }],
+    }];
+  });
 }
 
 /** Every card in the order the cards came (`order`, their keys), so a new card goes above those that were there. */

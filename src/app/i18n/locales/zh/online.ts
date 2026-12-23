@@ -198,4 +198,10 @@ export const online: Translation = {
   'online.doorAskHeading': '{player} 请求打开这扇门',
   'online.doorAskAllow': '打开',
   'online.doorAskDeny': '保持关闭',
+  'online.rest.approveAll': '全部批准',
+  'online.rest.finish': '立即休息',
+  'online.rest.party': '队伍休息',
+  'online.rest.start': '开始休息',
+  'online.rest.untaken': '{names}（{rest}）：需要玩家自己选择。',
+  'online.rest.waiting': '{rest}：等待{names}',
 };

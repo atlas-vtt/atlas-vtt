@@ -18,5 +18,6 @@ export const command = {
   "command.viewChangelog": "Mostra note di versione",
   "command.openAtlas": "Apri Atlas VTT",
   "command.generateDungeon": "Genera dungeon",
+  'command.giveNoteAsAbility': 'Assegna questa nota a un personaggio come capacità',
   "command.openSceneBrowser": "Apri gestione risorse",
 } satisfies Translation;

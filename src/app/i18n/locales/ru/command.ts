@@ -18,5 +18,6 @@ export const command: Translation = {
   'command.viewChangelog': 'Открыть список изменений',
   'command.openPlayerWindow': 'Открыть окно игроков',
   'command.generateDungeon': 'Сгенерировать подземелье',
+  'command.giveNoteAsAbility': 'Дать эту заметку персонажу как способность',
   'command.newStatblockTemplate': 'Новый шаблон статблока…',
 };

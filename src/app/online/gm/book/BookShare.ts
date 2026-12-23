@@ -7,13 +7,14 @@ import { AskedAnswer } from './askedAnswer.ts';
 import { BookPasses, type PassScope } from './bookPasses.ts';
 import { BookRests } from './bookRests.ts';
 import { BookWriter } from './BookWriter.ts';
+import { bookRestsHost } from './bookRestsHost.ts';
 import type { BookShelf } from './BookShelf.ts';
 import { characterSign, sheetOf } from './bookSheet.ts';
 import { placedSheetValues } from './placedResources.ts';
 import { trackedSheetValues } from './trackedSheet.ts';
 import { EMPTY_BOOK, type StoredBook } from './bookStore.ts';
 import type { BookChange } from './campaignBookSource.ts';
-import { characterKeyOf, Characters, sameNames, type PlayedCharacter } from './characters.ts';
+import { characterKeyOf, Characters, sameNames, type CharacterInputs, type PlayedCharacter } from './characters.ts';
 import type { DrawnStatblock } from './statblockSheet.ts';
 import { SettledPanelWidth } from './settledPanelWidth.ts';
 import { PartyShare } from './PartyShare.ts';
@@ -126,8 +127,7 @@ export class BookShare {
     this.questList = new AskedAnswer(() => ports.quests(), NO_QUESTS, () => this.update());
     const panel = new SettledPanelWidth(() => ports.statblockPanelWidth?.(), () => ports.now());
     this.statblocks = new StatblockShare({
-      read: (path) => ports.readStatblock(path), write: (path, patches) => ports.writeStatblock(path, patches), now: () => ports.now(),
-      panelWidth: () => panel.get(),
+      read: (path) => ports.readStatblock(path), write: (path, patches) => ports.writeStatblock(path, patches), now: () => ports.now(), panelWidth: () => panel.get(),
       readLink: (path, link) => ports.readStatblockLink?.(path, link) ?? Promise.resolve(null),
       stored: ports.stored, sentAnew: () => ports.statblockSent?.(),
       // What arrives once the table stopped is dropped: nothing more goes out.
@@ -144,15 +144,11 @@ export class BookShare {
         this.passes.of([player]);
       },
     }, { shelf, characters: this.characters, writingBooks: this.writingBooks, statblocks: this.statblocks, party: this.party, shared: this.shared });
-    this.rests = new BookRests({
-      rests: ports.rests, cards: ports.cards, randomId: () => ports.randomId(),
-      answer: (player, request, outcome) => ports.send({ t: 'book-rest-answer', request, outcome }, player),
-      character: (player) => this.characters.of(player),
-      played: () => this.characters.all(),
+    this.rests = new BookRests(bookRestsHost(ports, {
+      characters: () => this.characters, isOnline: (player) => this.isOnline(player),
       mayWrite: (player) => this.isOnline(player) && this.rate.take(player, ports.now()),
       resend: (player) => this.whileRunning(() => this.resendStatblock(player)),
-      changed: () => ports.cardsChanged(),
-    });
+    }));
   }
 
   start(): void {
@@ -224,7 +220,7 @@ export class BookShare {
     this.quests = quests;
     const scene = this.ports.scene();
     const names = this.characters.names();
-    if (scene !== null) this.read(scene, new Set(players.map((player) => player.id)), reach === 'all' ? undefined : reach);
+    this.read(scene, new Set(players.map((player) => player.id)), reach === 'all' ? undefined : reach);
     const renamed = reach !== 'all' && !sameNames(names, this.characters.names());
     this.writes.ready((player) => players.some((known) => known.id === player));
     this.statblocks.retain(this.characters.statblockPaths());
@@ -272,6 +268,7 @@ export class BookShare {
       this.parts.add(from);
       this.party.reads(from, body.bag === true);
       this.shared.reads(from, body.shared === true);
+      this.rests.party.reached(from);
       if (this.mapForms.draws(from, { tiles: body.tiles === true, fog: body.fog === true })) this.passes.of([from]);
       return true;
     }
@@ -295,23 +292,33 @@ export class BookShare {
     return this.characters.playersOf(character);
   }
 
-  /** Who plays which character in the scene (only the players of `only` where it is given), with the artwork of a new scene read afresh. */
-  private read(scene: BookScene, known: ReadonlySet<string>, only?: ReadonlySet<string>): void {
-    if (scene.mapPath !== this.mapPath) this.art.clear();
-    this.mapPath = scene.mapPath;
-    this.characters.update(scene, {
-      ownerOf: (tokenId) => this.ports.ownerOf(tokenId, scene.tokens[tokenId]),
+  /** The character a player plays now, or null. */
+  readonly characterOf = (player: string): PlayedCharacter | null => this.characters.of(player);
+
+  /** The collection a character played at the table comes from; undefined while none is. */
+  readonly collection = (): string | undefined => this.characters.all()[0]?.collection;
+
+  /** Who plays which character (only the players of `only` where it is given): in the shared scene, else as the campaign gave it, with the artwork of a new scene read afresh. */
+  private read(scene: BookScene | null, known: ReadonlySet<string>, only?: ReadonlySet<string>): void {
+    if (scene !== null && scene.mapPath !== this.mapPath) this.art.clear();
+    this.mapPath = scene?.mapPath ?? this.mapPath;
+    const inputs: CharacterInputs = {
+      ownerOf: (tokenId, placed) => this.ports.ownerOf(tokenId, scene?.tokens[tokenId] ?? placed),
       isKnown: (player) => known.has(player),
-      sheet: (face, token, statblockPath) => {
+      library: (player) => this.ports.libraryCharacters?.(player, (path) => this.statblocks.resolved(path)) ?? [],
+      sheet: (face, token, statblockPath, definitions = scene?.resources ?? []) => {
         const resolved = statblockPath === null ? null : this.statblocks.resolved(statblockPath);
         // Beside the token's own: the numbers its statblock tracks, and the gauges its template places for resources it holds none of
-        const extra = [...trackedSheetValues(resolved, scene.resources, token.resources), ...placedSheetValues(resolved, scene.resources, token.resources)];
+        const extra = [...trackedSheetValues(resolved, definitions, token.resources), ...placedSheetValues(resolved, definitions, token.resources)];
         const maxEditable = (definition: ResourceDefinition): boolean => resourceMaxRoute(resolved, definition, token, statblockPath) !== null;
-        const sheet = sheetOf(face, token, scene.resources, (path) => this.art.get(path), extra, maxEditable);
+        const sheet = sheetOf(face, token, definitions, (path) => this.art.get(path), extra, maxEditable);
         return sheet && { ...sheet, who: characterSign(characterKeyOf(token)) };
       },
       libraryStatblock: (placed) => this.ports.libraryStatblock(placed),
-    }, only);
+    };
+    if (scene === null) this.characters.release(inputs);
+    else this.characters.update(scene, inputs, only);
+    this.characters.fromLibrary(only === undefined ? known : [...only].filter((player) => known.has(player)), inputs, scene?.tokens);
   }
 
   /** A player chose the token they act with: their book follows it (`Characters.choose`), read at once while their writes are within their rate, else at the next poll. */

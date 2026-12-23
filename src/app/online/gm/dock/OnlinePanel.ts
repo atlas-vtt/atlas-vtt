@@ -5,6 +5,8 @@ import { renderFeedback, type FeedbackActions, type FeedbackView } from './feedb
 import { gateEntries, gateRowsOf, renderCodeRow, renderPausedRow, type GateRowActions, type GateRows } from './gateRows.ts';
 import { renderImageRow, type ImageRowActions } from './imageRow.ts';
 import { closingOf, groupsOf, seatsNoteOf, selectionBarOf, statusOf, type OnlinePlayer, type OnlineSnapshot, type PlayerGroup, type SceneFacts, type SelectionBar, type Tone } from './panelModel.ts';
+import type { PartyRestActions, PartyRestFacts } from './partyRestModel.ts';
+import { renderPartyRest } from './partyRestRow.ts';
 import { renderPlayerList, type ListActions } from './playerList.ts';
 import { addPlayerRow, confirmPrompt, forgetGonePlayerPrompt, linkEntries, namePrompt, openPrompt, renderPlayerPrompt, type AddPlayerActions, type LinkActions } from './prompts.ts';
 import { renderSelectionBar, type SelectionActions } from './selectionBar.ts';
@@ -34,14 +36,15 @@ export interface PanelView {
   readonly groups: readonly PlayerGroup[];
   readonly players: readonly OnlinePlayer[];
   readonly bar: SelectionBar | null;
+  readonly partyRest: PartyRestFacts;
   readonly feedback: FeedbackView;
 }
 
 /** What the panel shows of a snapshot, the map views, the feedback form and whether the QR card is open. */
-export function panelView(snapshot: OnlineSnapshot, scene: SceneFacts, feedback: FeedbackView, qr = false, title = t('online.table')): PanelView {
+export function panelView(snapshot: OnlineSnapshot, scene: SceneFacts, feedback: FeedbackView, qr = false, title = t('online.table'), partyRest: PartyRestFacts = { options: [], call: null }): PanelView {
   const groups = groupsOf(snapshot, scene);
   const players = groups.flatMap((group) => (group.player === null ? [] : [group.player]));
-  return { title, status: statusOf(snapshot), seatsNote: seatsNoteOf(snapshot), link: snapshot.link, qr, gate: gateRowsOf(snapshot.gate), imageShown: snapshot.imageShown === true, closing: closingOf(snapshot), updateAfter: snapshot.updateAfter === true, groups, players, bar: selectionBarOf(snapshot, scene), feedback };
+  return { title, status: statusOf(snapshot), seatsNote: seatsNoteOf(snapshot), link: snapshot.link, qr, gate: gateRowsOf(snapshot.gate), imageShown: snapshot.imageShown === true, closing: closingOf(snapshot), updateAfter: snapshot.updateAfter === true, groups, players, bar: selectionBarOf(snapshot, scene), feedback, partyRest };
 }
 
 /** The campaign's players as the panel changes them, once the GM has answered. */
@@ -50,7 +53,7 @@ export interface CampaignActions {
   removeFromCampaign(playerId: string): void;
 }
 
-export interface PanelActions extends Omit<ListActions, 'askRename' | 'askRemoveFromCampaign' | 'playerPrompt'>, CampaignActions, AddPlayerActions, LinkActions, SelectionActions, FeedbackActions, GateRowActions, ImageRowActions, ClosingRowActions {
+export interface PanelActions extends Omit<ListActions, 'askRename' | 'askRemoveFromCampaign' | 'playerPrompt'>, CampaignActions, AddPlayerActions, LinkActions, SelectionActions, FeedbackActions, PartyRestActions, GateRowActions, ImageRowActions, ClosingRowActions {
   close(): void;
   stop(): void;
   copy(): Promise<boolean>;
@@ -99,7 +102,7 @@ function listActions(layer: HTMLElement, actions: PanelActions, redraw: () => vo
  * status as a dot, "…" (Send feedback, the gates' New code and two switches), Stop and
  * Close; the line of a table that closes for want of access; the line of a pause; the line of a shown image; Copy invite link (with
  * its menu) and the join code; the players with their tokens and Add player, or in its place the question or field the GM is answering
- * (Stop, a new link, a new player's name and code; renaming and removing stand in the player's row); the bar for the selected tokens
+ * (Stop, a new link, a new player's name and code; renaming and removing stand in the player's row); a rest for the party; the bar for the selected tokens
  * or to show this map; the feedback form while open. Redrawn whole on every change, keeping focus and the list's scroll position.
  */
 export function renderPanel(layer: HTMLElement, view: PanelView, actions: PanelActions): void {
@@ -123,6 +126,7 @@ export function renderPanel(layer: HTMLElement, view: PanelView, actions: PanelA
   renderCodeRow(layer, view.gate);
   renderPlayerList(layer, view.groups, view.players, listActions(layer, actions, redraw));
   addPlayerRow(layer, actions, redraw);
+  renderPartyRest(layer, view.partyRest, actions, redraw);
   if (view.bar !== null) renderSelectionBar(layer, view.bar, view.players, actions, !hadBar);
   if (view.feedback.open) renderFeedback(layer, view.feedback, actions);
   restore(layer, kept);

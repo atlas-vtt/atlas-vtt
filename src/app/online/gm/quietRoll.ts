@@ -5,7 +5,7 @@ import type { AdvantageSide, RollingDice } from '../../types/diceSetTypes';
 import { sharedRoll } from './RollShare.ts';
 
 /** A number in [0, 1) from the cryptographic source. */
-function cryptoRandom(): number {
+export function cryptoRandom(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
 }
 

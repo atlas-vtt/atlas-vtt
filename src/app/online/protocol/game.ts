@@ -5,7 +5,7 @@ import { isNoteLinkType, parseNoteAsk, parseNoteLinkMessage, type NoteLinkMessag
 import { parseSignFound, type PlayerSignFound } from './bookLevels.ts';
 import { parseBookRestMessage, type BookRestMessage } from './bookRest.ts';
 import { parseBump, parseDoorAnswer, parseDoorAsk, type DoorAnswer, type PlayerBump, type PlayerDoorAsk } from './doors.ts';
-import { isDeltaOf, parseDelta, parseSeq, type DeltaMessage, type DeltaOf } from './delta.ts';
+import { isDeltaOf, parseDelta, parseSeq, type DeltaMessage, type PlayerResync } from './delta.ts';
 import { parseFloor, type SharedFloor } from './floor.ts';
 import { parseGmScreenWire, type SealedFrame, type SealOpen } from './gmScreenWire.ts';
 import type { SharedFog, SharedFogEdge, SharedFogLook } from './fog.ts';
@@ -29,7 +29,7 @@ import { parseMine, parseRollAnswer, type MineMessage, type RollAnswer } from '.
 import { isRecord } from './shape.ts';
 import { parseDragCancel, parseMoveRefused, parsePlayerFollow, parsePlayerMove, parsePlayerTurn, parseSnapGrid, parseTurnRefused, type MoveRefused, type PlayerDrag, type PlayerDragCancel, type PlayerFollow, type PlayerMove, type PlayerTurn, type SnapGrid, type TurnRefused } from './moves.ts';
 import { parseRules, type RulesMessage } from './rules.ts';
-import { parseTableMode, type TableModeMessage } from './tableMode.ts';
+import { parseTableDice, parseTableMode, type TableDiceMessage, type TableModeMessage } from './tableMode.ts';
 import { isSceneId, parseSceneInput } from './sceneInput.ts';
 import { parsePlayerSoundState, parseSoundMessage, parseSoundPrepare, type PlayerSoundState, type SoundMessage, type SoundPrepare } from './sound.ts';
 import { MAX_TOKEN_SIZE, parseTokens, type SharedToken } from './tokens.ts';
@@ -137,7 +137,7 @@ export type GmMessage =
   /** What the player's own tools (measure, laser) work by in scene `scene`. */
   | RulesMessage
   /** How the table plays, and whether the GM hid the map or paused play. It belongs to the table, not to a scene. */
-  | TableModeMessage
+  | TableModeMessage | TableDiceMessage
   | RollMessage
   | RollRefused
   | MarksMessage
@@ -152,13 +152,6 @@ export type GmMessage =
   /** The opening of a GM screen's channel to one of the GM's devices, and its sealed frames: never sent to a table's players. */
   | SealOpen
   | SealedFrame;
-
-/** A player whose `tokens`, `sight` or `fog` messages no longer follow on (a delta it cannot apply) asks for the whole message. */
-export interface PlayerResync {
-  readonly t: 'resync';
-  readonly scene: string;
-  readonly of: DeltaOf;
-}
 
 export type PlayerMessage = PlayerResync | PlayerMove | PlayerDrag | PlayerDragCancel | PlayerFollow | PlayerTurn | PlayerRoll | RollAnswer | PlayerLaser | PlayerMeasure | PlayerMeasureKeep | PlayerMeasureDrop | PlayerCursor | PlayerLogMessage | PlayerBookMessage | PlayerBookParts | PlayerBookCover | BookTokenMessage | BookRestMessage | PlayerPinFound | PlayerSignFound | PlayerSoundState | PlayerDrawMessage | PlayerDoorAsk | PlayerBump | PlayerNoteAsk | PlayerLogPost;
 
@@ -219,7 +212,8 @@ export function parseGmMessage(value: unknown): GmMessage | null {
     case 'rules':
       return parseRules(value);
     case 'table-mode':
-      return parseTableMode(value);
+    case 'table-dice':
+      return value.t === 'table-mode' ? parseTableMode(value) : parseTableDice(value);
     case 'roll':
       return parseRoll(value);
     case 'roll-refused':
