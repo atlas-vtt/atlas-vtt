@@ -1,0 +1,194 @@
+import { TFile, type App, type EventRef, type TAbstractFile } from 'obsidian';
+import { BUILT_IN_RING_IDS, builtInRing, shownBuiltInRing } from '../../tokenLooks/builtInRings';
+import { LOOK_SCALE, type Ring } from '../../tokenLooks/lookTypes';
+import { readRing } from '../../tokenLooks/readLook';
+import type { PictureRef, ShownRing } from '../../tokenLooks/shownLook';
+import { newId } from '../../utils/ids';
+import type { StoredRecord } from '../recordFiles/recordLayout';
+import { isBesideRings, RING_FORMAT, RingFiles, RINGS_FOLDER } from './ringFiles';
+
+/** A ring of the library: built in, or one of the vault's own with its file. */
+export interface LibraryRing {
+  readonly ring: Ring;
+  readonly shown: ShownRing;
+  readonly builtIn: boolean;
+  /** Written by a newer Atlas: shown, never changed. Built-in rings cannot be changed either. */
+  readonly readOnly: boolean;
+}
+
+/** A new ring: its pictures name files of `files` it is added with. */
+export type NewRing = Omit<Ring, 'id'>;
+
+/** What may change of a ring: anything but its id and its pictures. */
+export type RingEdit = Partial<Omit<Ring, 'id' | 'picture' | 'animation' | 'background'>>;
+
+const PICTURE_FIELDS = ['picture', 'animation', 'background'] as const;
+
+const clampScale = (value: number): number => Math.min(LOOK_SCALE.max, Math.max(LOOK_SCALE.min, value));
+
+/** The ring as a token shows it, its pictures as vault paths beside its file. */
+function shownOwnRing(ring: Ring): ShownRing {
+  const beside = (name: string): PictureRef => ({ kind: 'vault', path: `${RINGS_FOLDER}/${name}` });
+  return Object.freeze({
+    id: ring.id,
+    builtIn: false,
+    picture: beside(ring.picture),
+    animation: ring.animation ? beside(ring.animation) : null,
+    opening: ring.opening,
+    span: clampScale(ring.span),
+    recolours: ring.colouring === 'recolour',
+    background: ring.background ? beside(ring.background) : null,
+  });
+}
+
+/** What tells one state of a listed ring from another. */
+const ringKey = (entry: LibraryRing): string => (entry.builtIn ? entry.ring.id : JSON.stringify([entry.ring, entry.readOnly]));
+
+const BUILT_IN: readonly LibraryRing[] = BUILT_IN_RING_IDS.map((id) => ({ ring: builtInRing(id)!, shown: shownBuiltInRing(id)!, builtIn: true, readOnly: true }));
+
+const libraries = new WeakMap<App, RingLibrary>();
+
+/**
+ * The rings a token can wear: those that come with Atlas, then the vault's own (`atlas-vtt/rings/<id>.json`,
+ * their pictures beside them), by name. It follows the files that sync brings, changes or takes away
+ * while Atlas runs; an own ring is listed once its file and its picture are both there.
+ */
+export class RingLibrary {
+  private readonly files: RingFiles;
+  private readonly listeners = new Set<(changed: ReadonlySet<string>) => void>();
+  private readonly refs: EventRef[] = [];
+  private listed: readonly LibraryRing[] = BUILT_IN;
+  private byId = new Map(BUILT_IN.map((entry) => [entry.ring.id, entry]));
+  private keys = new Map(BUILT_IN.map((entry) => [entry.ring.id, ringKey(entry)]));
+
+  static forApp(app: App): RingLibrary {
+    let library = libraries.get(app);
+    if (!library) {
+      library = new RingLibrary(app);
+      libraries.set(app, library);
+    }
+    return library;
+  }
+
+  private constructor(private readonly app: App) {
+    this.files = new RingFiles(app);
+    this.files.onChange(() => this.relist());
+    const besideChanged = (file: TAbstractFile, oldPath?: string): void => {
+      if (isBesideRings(file.path) || (oldPath !== undefined && isBesideRings(oldPath))) this.relist();
+    };
+    this.refs.push(
+      app.vault.on('create', (file) => besideChanged(file)),
+      app.vault.on('delete', (file) => besideChanged(file)),
+      app.vault.on('rename', besideChanged),
+    );
+  }
+
+  /** Reads the rings folder once. */
+  load(): Promise<void> {
+    return this.files.load();
+  }
+
+  /** Every ring a token can wear now; the same array while nothing changed. */
+  list(): readonly LibraryRing[] {
+    return this.listed;
+  }
+
+  /** The ring of `id`, or null where none is listed (deleted, or its picture not there yet). */
+  get(id: string): LibraryRing | null {
+    return this.byId.get(id) ?? null;
+  }
+
+  /**
+   * Adds a ring of the vault's own: its pictures first, each under the ring's id so no two rings
+   * share a file name, then its file. `files` holds the pictures its fields name.
+   */
+  async add(ring: NewRing, files: Readonly<Record<string, ArrayBuffer>>): Promise<LibraryRing> {
+    const id = newId('ring');
+    const stored: Record<string, unknown> = { ...ring, id };
+    for (const field of PICTURE_FIELDS) {
+      const name = ring[field];
+      if (name === undefined) continue;
+      const data = files[name];
+      if (!data) throw new Error(`[RingLibrary] No file was given for the ${field} ${name}`);
+      stored[field] = `${id}-${name.replace(/[/\\]/g, '-')}`;
+    }
+    if (!readRing(stored)) throw new Error('[RingLibrary] A ring needs a picture');
+    await this.ensureFolder();
+    for (const field of PICTURE_FIELDS) {
+      const name = ring[field];
+      if (name !== undefined) await this.app.vault.createBinary(`${RINGS_FOLDER}/${stored[field] as string}`, files[name]!);
+    }
+    this.files.create(stored as StoredRecord);
+    await this.files.flush();
+    const added = this.get(id);
+    if (!added) throw new Error(`[RingLibrary] The ring ${id} could not be added`);
+    return added;
+  }
+
+  /** Changes a ring of the vault's own; on disk the change goes onto what its file holds then, so fields of a newer Atlas stay. */
+  update(id: string, change: RingEdit): void {
+    const entry = this.get(id) ?? this.ownRing(id);
+    if (!entry || entry.readOnly) throw new Error(`[RingLibrary] The ring ${id} cannot be changed`);
+    const fields = Object.fromEntries(Object.entries(change).filter(([key]) => key !== 'id' && !(PICTURE_FIELDS as readonly string[]).includes(key)));
+    this.files.update(id, (stored) => ({ ...stored, ...fields }));
+  }
+
+  /** Puts a ring of the vault's own in the trash, its file and the pictures no other ring names. */
+  async remove(id: string): Promise<void> {
+    const entry = this.ownRing(id);
+    if (!entry) return;
+    const others = this.files.entries().filter((stored) => stored.id !== id).flatMap((stored) => PICTURE_FIELDS.map((field) => stored[field]));
+    this.files.remove(id);
+    await this.files.flush();
+    for (const field of PICTURE_FIELDS) {
+      const name = entry.ring[field];
+      const file = name && !others.includes(name) ? this.app.vault.getFileByPath(`${RINGS_FOLDER}/${name}`) : null;
+      if (file) await this.app.fileManager.trashFile(file);
+    }
+  }
+
+  /** Calls `listener` with the ids of the rings that came, changed or went; returns what stops it. */
+  onChange(listener: (changed: ReadonlySet<string>) => void): () => void {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  }
+
+  /** Settles once every change made so far is on disk. */
+  flush(): Promise<void> {
+    return this.files.flush();
+  }
+
+  destroy(): void {
+    for (const ref of this.refs.splice(0)) this.app.vault.offref(ref);
+    this.files.destroy();
+    this.listeners.clear();
+    libraries.delete(this.app);
+  }
+
+  /** An own ring as its file holds it, listed or not (its picture may be missing). */
+  private ownRing(id: string): LibraryRing | null {
+    const stored = this.files.entries().find((record) => record.id === id);
+    const ring = stored ? readRing(stored) : null;
+    if (!stored || !ring || this.byId.get(id)?.builtIn) return null;
+    return { ring, shown: shownOwnRing(ring), builtIn: false, readOnly: typeof stored.format === 'number' && stored.format > RING_FORMAT };
+  }
+
+  private relist(): void {
+    const own = this.files.entries()
+      .flatMap((stored) => this.ownRing(stored.id) ?? [])
+      .filter(({ ring }) => this.app.vault.getAbstractFileByPath(`${RINGS_FOLDER}/${ring.picture}`) instanceof TFile)
+      .sort((a, b) => a.ring.name.localeCompare(b.ring.name) || a.ring.id.localeCompare(b.ring.id));
+    const listed = [...BUILT_IN, ...own];
+    const keys = new Map(listed.map((entry) => [entry.ring.id, ringKey(entry)]));
+    const changed = new Set([...keys.keys(), ...this.keys.keys()].filter((id) => keys.get(id) !== this.keys.get(id)));
+    if (changed.size === 0) return;
+    this.keys = keys;
+    this.listed = listed;
+    this.byId = new Map(listed.map((entry) => [entry.ring.id, entry]));
+    for (const listener of [...this.listeners]) listener(changed);
+  }
+
+  private async ensureFolder(): Promise<void> {
+    if (!this.app.vault.getFolderByPath(RINGS_FOLDER)) await this.app.vault.createFolder(RINGS_FOLDER).catch(() => undefined);
+  }
+}
