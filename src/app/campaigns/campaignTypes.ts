@@ -27,6 +27,8 @@ export interface Campaign {
   readonly used?: CampaignUsage;
   /** The game system every map plays by while the campaign is played; without one, each map's collection's. */
   readonly system?: CampaignSystem;
+  /** A game system of its own the campaign keeps while its maps play by their collections' rules (`useCollectionRules`). */
+  readonly restingSystem?: CampaignSystem;
   /** The vault folders whose notes its players may open by a link, online. */
   readonly playerFolders?: readonly string[];
   /** Written by a newer Atlas: read, never changed here. */

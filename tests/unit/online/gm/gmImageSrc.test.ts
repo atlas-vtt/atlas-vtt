@@ -26,7 +26,7 @@ function vault(): { app: ReturnType<typeof createInMemoryApp>['app']; file: (pat
 /** The `src` of the dock's portrait of the one player token, `imagePath`, drawn with `imageSrc`. */
 function dockSrc(imageSrc: (path: string) => string, imagePath: string): string | null {
   const scene: SceneFacts = { isShared: true, selected: [], tokens: { t: { id: 't', imagePath } } as unknown as SceneFacts['tokens'] };
-  const shot = { status: 'online', link: null, campaignId: null, sharedLeaf: null, sharedName: null, sharedTokens: {}, players: [], playerTokens: [{ tokenId: 't', label: 'T', ownerId: null }], seats: null, gate: null, rests: [], cardOrder: [] } as unknown as OnlineSnapshot;
+  const shot = { status: 'online', link: null, campaignId: null, sharedLeaf: null, sharedName: null, sharedTokens: {}, players: [], playerTokens: [{ tokenId: 't', label: 'T', ownerId: null }], seats: null, gate: null, rests: [], hands: [], cardOrder: [] } as unknown as OnlineSnapshot;
   const actions = { selectToken: vi.fn(), assign: vi.fn(), release: vi.fn(), unmark: vi.fn(), kick: vi.fn(), drawingsOf: () => 0, clearDrawings: vi.fn(), playerCode: () => null, newPlayerCode: vi.fn(), askRename: vi.fn(), askRemoveFromCampaign: vi.fn(), playerPrompt: () => false, selected: () => [], imageSrc } as unknown as ListActions;
   const list = renderPlayerList(document.body.createDiv(), groupsOf(shot, scene), shot.players, actions);
   return list.querySelector('.atlas-online-token img')?.getAttribute('src') ?? null;

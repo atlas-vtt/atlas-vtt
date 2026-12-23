@@ -142,7 +142,7 @@ export function CollectionSettingsModal({
     await deleteSystemPreset(app, systemPresets.service, preset.id);
   };
 
-  const playedNotice = played && <PlayedCampaignNotice campaignName={played.campaign.name} onEdit={() => setCampaignOpen(true)} />;
+  const playedNotice = played && <PlayedCampaignNotice campaignName={played.campaign.name} onEdit={() => setCampaignOpen(true)} onUseCollection={() => played.service.useCollectionRules(played.campaign.id, true)} />;
 
   const renderOther = (tab: SettingsTab): React.ReactNode => {
     switch (tab) {

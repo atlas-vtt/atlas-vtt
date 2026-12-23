@@ -12,6 +12,7 @@ const bytesOf = (...values: number[]): SoundBytes => {
 const refsOver = (bytes: () => Promise<SoundBytes>): SoundRefs => new SoundRefs({
   bytes,
   growing: () => null,
+  segmentsId: async (key) => `segments-${key}`,
   copyRef: async (copy) => ({ ...copy, id: `id-${copy.hash}` }),
   segmentsRef: () => Promise.resolve(null),
 });
@@ -51,6 +52,7 @@ describe('how a sound goes up', () => {
     const refs = (bytes: Uint8Array, growing: InstanceType<typeof GrowingCopy> | null): SoundRefs => new SoundRefs({
       bytes: () => Promise.resolve({ byteLength: bytes.length, read: (start, end) => Promise.resolve(bytes.subarray(start, end)) }),
       growing: () => growing,
+      segmentsId: async (key) => `segments-${key}`,
       copyRef: async (copy) => ({ ...copy, id: `whole-${copy.hash}` }),
       segmentsRef: async (key, _version, segments, use, handed) => {
         segmented.push({ key, kind: use.kind, handed });
@@ -74,6 +76,7 @@ describe('a store before segments', () => {
     const refs = new SoundRefs({
       bytes: () => Promise.resolve({ byteLength: 8 * 1024 * 1024, read: (start, end) => Promise.resolve(new Uint8Array(end - start)) }),
       growing: () => made,
+      segmentsId: async (key) => `segments-${key}`,
       copyRef: async (copy) => ({ ...copy, id: `whole-${copy.hash}` }),
       segmentsRef: () => { throw new Error('No segments on this store.'); },
       segmentsTaken: () => false,

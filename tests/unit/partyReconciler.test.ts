@@ -5,14 +5,17 @@ import { PartyReconciler } from '../../src/app/campaigns/partyValues/PartyReconc
 import { partyKey } from '../../src/app/campaigns/partyValues/partyKeys';
 import type { PartyContext } from '../../src/app/campaigns/partyValues/partyReconcile';
 import { getHistoryStore, runUntracked } from '../../src/app/stores/history';
+import { HP_RESOURCE } from '../../src/app/resources/resourceDefinitions';
 import { resourceUpdate } from '../../src/app/resources/resourceValues';
 import type { TokenInput } from '../../src/app/types/viewState';
+import { collectionOnly } from '../mocks/resourceFixtures';
 
 const CAMPAIGN = 'campaign-1';
-const HP = partyKey(CAMPAIGN, 'pc-ayla', 'hp');
+const HP = partyKey({ campaignId: CAMPAIGN, characterId: 'pc-ayla', resourceKey: 'hp', reading: 'drains:hp' });
 const context: PartyContext = {
   campaignId: CAMPAIGN,
   characterOf: (token) => (token.assetId === 'pc-ayla' ? 'pc-ayla' : null),
+  resourceRules: () => collectionOnly([HP_RESOURCE]),
 };
 
 function scene(): { store: ViewAtlasStore; reconciler: PartyReconciler; history: NonNullable<ReturnType<typeof getHistoryStore>> } {

@@ -5,6 +5,7 @@ import {
   type DrawLinePlace, type DrawMap, type DrawMine, type DrawOwn, type DrawRefused, type DrawShapeMode, type DrawStylePick, type DrawWordsPlace, type PlayerDrawChange, type PlayerDrawMessage,
 } from './draw.ts';
 import { SHOWN, UNSEEN, UNSHOWN } from './identity.ts';
+import { isIconKey } from './mapLayers.ts';
 import { isRecord } from './shape.ts';
 import { MAX_COORDINATE } from './tokens.ts';
 
@@ -16,7 +17,7 @@ interface DrawRequest {
 
 const orNull = <T>(list: readonly T[], value: unknown): value is T | null => value === null || isOneOf(list, value);
 
-const PICK_FIELDS = ['colour', 'size', 'seeThrough', 'dash', 'ends', 'curved', 'fill', 'font', 'look'] as const;
+const PICK_FIELDS = ['colour', 'size', 'seeThrough', 'dash', 'ends', 'curved', 'fill', 'font', 'look', 'icon'] as const;
 
 /**
  * One pick of the tool's bars, or null for anything else: an object with exactly one field the
@@ -27,7 +28,7 @@ export function parseDrawStyle(value: unknown): DrawStylePick | null {
   if (!isRecord(value)) return null;
   const keys = Object.keys(value).filter((key) => isOneOf(PICK_FIELDS, key));
   if (keys.length !== 1) return null;
-  const { colour, size, seeThrough, dash, ends, curved, fill, font, look } = value;
+  const { colour, size, seeThrough, dash, ends, curved, fill, font, look, icon } = value;
   switch (keys[0]) {
     case 'colour': return isDrawColour(colour) ? { colour } : null;
     case 'size': return isOneOf(DRAW_SIZE_NAMES, size) ? { size } : null;
@@ -38,6 +39,7 @@ export function parseDrawStyle(value: unknown): DrawStylePick | null {
     case 'fill': return orNull(DRAWING_FILLS, fill) ? { fill } : null;
     case 'font': return isOneOf(DRAW_FONT_NAMES, font) ? { font } : null;
     case 'look': return isOneOf(DRAW_TEXT_LOOKS, look) ? { look } : null;
+    case 'icon': return isIconKey(icon) ? { icon } : null;
     default: return null;
   }
 }
@@ -151,6 +153,11 @@ export function parsePlayerDraw(value: Record<string, unknown>): PlayerDrawMessa
       if (wrap !== undefined && !isWrap(wrap)) return null;
       if (breaks !== undefined && (wrap === undefined || !isDrawBreaks(breaks, text.length))) return null;
       return { t: 'draw-text', ...request, x, y, text, ...(wrap !== undefined && { wrap }), ...(breaks !== undefined && { breaks }), look };
+    }
+    case 'draw-stamp': {
+      const { x, y, icon } = value;
+      const look = parseDrawLook(value.look);
+      return look === null || !isDrawPlace(x) || !isDrawPlace(y) || !isIconKey(icon) ? null : { t: 'draw-stamp', ...request, x, y, icon, look: { colour: look.colour, size: look.size } };
     }
     case 'draw-change':
       return parseChange(value, request);

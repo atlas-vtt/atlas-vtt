@@ -1,3 +1,4 @@
+import { parseHands, parsePlayerHand, type HandsMessage, type PlayerHand } from './hands.ts';
 import { isCount, parseAsset, parseAssetProgress, parseVideoAsset, type AssetProgress, type AssetRef } from './asset.ts';
 import type { BelowMessage } from './below.ts';
 import { isBookType, isPlayerBookType, parseBookCover, parseBookParts, parseBookMessage, parseBookTokenMessage, parsePlayerBookMessage, type BookMessage, type BookTokenMessage, type PlayerBookCover, type PlayerBookMessage, type PlayerBookParts } from './book.ts';
@@ -144,16 +145,17 @@ export type GmMessage =
   /** The table's log: chat, rolls, who came and went. It belongs to the table, not to a scene. */
   | LogMessage
   | ImageMessage
+  /** The hands players raised. Added later (level 20). */
+  | HandsMessage
   /** The table's sound, and what may be asked for next. They belong to the table, not to a scene. */
   | SoundMessage
   | SoundPrepare
   /** A player's own pages besides the table: character, items, notes, pins. It belongs to the table, not to a scene. */
   | BookMessage | NoteLinkMessage
   /** The opening of a GM screen's channel to one of the GM's devices, and its sealed frames: never sent to a table's players. */
-  | SealOpen
-  | SealedFrame;
+  | SealOpen | SealedFrame;
 
-export type PlayerMessage = PlayerResync | PlayerMove | PlayerDrag | PlayerDragCancel | PlayerFollow | PlayerTurn | PlayerRoll | RollAnswer | PlayerLaser | PlayerMeasure | PlayerMeasureKeep | PlayerMeasureDrop | PlayerCursor | PlayerLogMessage | PlayerBookMessage | PlayerBookParts | PlayerBookCover | BookTokenMessage | BookRestMessage | PlayerPinFound | PlayerSignFound | PlayerSoundState | PlayerDrawMessage | PlayerDoorAsk | PlayerBump | PlayerNoteAsk | PlayerLogPost;
+export type PlayerMessage = PlayerResync | PlayerMove | PlayerDrag | PlayerDragCancel | PlayerFollow | PlayerTurn | PlayerRoll | RollAnswer | PlayerLaser | PlayerMeasure | PlayerMeasureKeep | PlayerMeasureDrop | PlayerCursor | PlayerLogMessage | PlayerBookMessage | PlayerBookParts | PlayerBookCover | BookTokenMessage | BookRestMessage | PlayerPinFound | PlayerSignFound | PlayerSoundState | PlayerDrawMessage | PlayerDoorAsk | PlayerBump | PlayerHand | PlayerNoteAsk | PlayerLogPost;
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
@@ -234,6 +236,8 @@ export function parseGmMessage(value: unknown): GmMessage | null {
       return parseLogMessage(value);
     case 'shown-image':
       return parseImageMessage(value);
+    case 'hands':
+      return parseHands(value);
     case 'sound':
       return parseSoundMessage(value);
     case 'sound-prepare':
@@ -257,6 +261,7 @@ export function parsePlayerMessage(value: unknown): PlayerMessage | null {
   if (value.t === 'turn') return parsePlayerTurn(value);
   if (value.t === 'door-ask') return parseDoorAsk(value);
   if (value.t === 'bump') return parseBump(value);
+  if (value.t === 'hand') return parsePlayerHand(value);
   if (value.t === 'pin-found') return parsePinFound(value, isSceneId);
   if (value.t === 'sign-found') return parseSignFound(value);
   if (value.t === 'roll') return parsePlayerRoll(value);

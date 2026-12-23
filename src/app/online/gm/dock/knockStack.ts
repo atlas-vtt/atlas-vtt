@@ -1,6 +1,7 @@
 import { animatePanelIn } from '../../../ui/panelMotion';
 import { sameRest } from '../book/resting.ts';
 import type { RestCard } from '../book/restRequests.ts';
+import type { HandActions, HandCard } from '../HandShare.ts';
 import type { GateActions, WaitingPlayer } from '../joinGate.ts';
 import { knockKey } from '../waitingKnocks.ts';
 import { textButton } from './controls.ts';
@@ -101,6 +102,19 @@ export function sameRestCards(rests: readonly RestCard[], actions: RestActions):
       actions: [{ text: t('online.rest.approveAll'), kind: 'cta', run: () => actions.approveAll(button) }],
     }];
   });
+}
+
+/** A card per raised hand: one answer, once the player had their say. */
+export function handCards(hands: readonly HandCard[], actions: HandActions): StackCard[] {
+  return hands.map((hand) => ({
+    key: hand.key,
+    label: t('online.knock.hand', { name: hand.name }),
+    name: hand.name,
+    ...aroundName((name) => t('online.knock.hand', { name })),
+    armed: hand.armed,
+    answered: false,
+    actions: [{ text: t('online.done'), kind: 'ghost', run: () => actions.answered(hand.player) }],
+  }));
 }
 
 /** Every card in the order the cards came (`order`, their keys), so a new card goes above those that were there. */

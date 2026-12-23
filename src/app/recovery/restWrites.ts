@@ -92,7 +92,7 @@ function writeScene(app: App, parts: readonly CharacterWrite[]): void {
         sync?.setValue(place.campaignId, rest.asset.id, key, { ...sync.value(place.campaignId, rest.asset.id, key), ...value });
       } else if (place?.kind === 'token') {
         // Every token of the character on every open map, its forms' too: without a played campaign nothing else carries the value to them
-        for (const { store, tokenIds } of rest.holds) {
+        for (const { store, tokenIds } of rest.resourceHolds(key)) {
           for (const tokenId of tokenIds) {
             const token = store.getState().objects.tokens[tokenId];
             if (!token) continue;

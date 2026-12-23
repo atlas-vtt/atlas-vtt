@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ALL_PLAYERS, parseGmMessage, type AssetRef, type GmMessage, type PlayerSoundState } from '@/app/online/protocol/index.ts';
 import { SOUND_SEND_MS, TableSoundShare, type ShareDirector, type SoundSharePorts } from '@/app/online/gm/sound/TableSoundShare.ts';
+import { REFUSED_AGAIN_MS } from '@/app/online/gm/sound/playRefs.ts';
 import type { CopyState } from '@/app/online/gm/assets/uploadQueue.ts';
 import type { Mood, SoundInfo, SoundRecord, TableSound } from '@/app/sound/soundTypes';
 import { EMPTY_MIX } from '@/app/soundDirector/soundMix';
@@ -85,6 +86,8 @@ class Rig {
         return Promise.resolve(this.refusing ? null : ({ ...copy, id: copy.hash.replace(/./, 'f') } satisfies AssetRef));
       },
       segmentsRef: () => Promise.resolve(null),
+      segmentsId: () => Promise.resolve(null),
+      playOrder: () => undefined,
       copyState: (id) => this.copies.get(id) ?? { state: 'ready' },
       presentedPath: () => 'Scene.atlasmap',
       onPresentedChange: () => () => undefined,
@@ -192,6 +195,18 @@ describe('a table\'s sound for players', () => {
     expect(sound?.key).toMatch(/^[0-9a-f]{64}$/);
     expect(sound?.key).not.toContain('s'.repeat(8));
     expect(rig.share.copyOf(record('a'))).toEqual({ state: 'nowhere' });
+  });
+
+  it('asks again for a sound near at hand the store did not take at first', async () => {
+    rig = new Rig();
+    rig.refusing = true;
+    rig.share.start();
+    rig.play(tableWith(['a']));
+    await rig.advance(1000);
+    rig.refusing = false;
+    await rig.advance(REFUSED_AGAIN_MS);
+    const message = rig.sounds().at(-1);
+    expect(message?.t === 'sound' ? message.state.layers[0]?.sound.asset : undefined).toBeDefined();
   });
 
   it('tells the director when the first answer moves the clock past what a voice corrects, and not when answers settle', async () => {

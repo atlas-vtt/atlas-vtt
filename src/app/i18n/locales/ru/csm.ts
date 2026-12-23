@@ -138,6 +138,7 @@ export const csm: Translation = {
   'csm.grid.difficultTerrainHint': 'Линейка перемещения токена считает каждую клетку или гекс труднопроходимой местности дважды.',
   'csm.playedCampaign': 'Пока идёт кампания {name}, все карты используют её игровую систему.',
   'csm.playedCampaignEdit': 'Изменить правила кампании',
+  'csm.playedCampaignUseCollection': 'Использовать правила коллекции',
   'csm.filters.templateFilters': 'Из шаблонов статблоков',
   'csm.filters.templateFiltersHint': 'Каждое поле шаблонов статблоков этой коллекции с числом, рейтингом, выбором или списком становится фильтром.',
   'csm.statblockFieldChips': 'Поля в статблоках этой коллекции',
