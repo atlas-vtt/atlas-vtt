@@ -178,6 +178,11 @@ export class SceneShare {
     return this.tokens.shareOfScene(scene)?.listedToken(scene, alias);
   }
 
+  /** The id players know a token by, the same on every floor. */
+  playersId(tokenId: string): string {
+    return this.tokens.alias(tokenId);
+  }
+
   /** The player whose drag holds a token (by GM token id), on whichever floor, or undefined while none does. */
   draggerOf(tokenId: string): string | undefined {
     for (const share of this.floors.values()) {

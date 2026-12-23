@@ -18,6 +18,8 @@ export interface BookScene {
   shown(tokenIds: readonly string[]): ReadonlyMap<string, ShownRollToken>;
   /** The GM id of a token by the id players know it by in the list of `scene` (the shared scene's id), while that list is the last they were sent. */
   listedToken(scene: string, alias: string): string | undefined;
+  /** The id players know a token of the scene by, the same on every floor. */
+  playersId?(tokenId: string): string;
 }
 
 /**
@@ -38,7 +40,7 @@ function collectionOf(collections: CollectionLookup | null, mapPath: string): st
  * as they were.
  */
 export function bookSceneOf(
-  state: SceneState, source: PlayerTokenSource | null, rules: TokenRules | null, collections: CollectionLookup | null, listedToken: BookScene['listedToken'],
+  state: SceneState, source: PlayerTokenSource | null, rules: TokenRules | null, collections: CollectionLookup | null, { listedToken, playersId }: Pick<BookScene, 'listedToken' | 'playersId'>,
 ): BookScene | null {
   const { mapPath } = state;
   if (!playable(state) || mapPath === null || source === null) return null;
@@ -51,5 +53,6 @@ export function bookSceneOf(
     resources: rules?.resources ?? [],
     shown: (tokenIds) => (tokenIds.length === 0 ? new Map() : source.playerRollTokens(mapPath, tokenIds)),
     listedToken,
+    ...(playersId !== undefined && { playersId }),
   };
 }

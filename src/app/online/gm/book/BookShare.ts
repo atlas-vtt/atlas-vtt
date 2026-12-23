@@ -312,7 +312,9 @@ export class BookShare {
         const extra = [...trackedSheetValues(resolved, definitions, token.resources), ...placedSheetValues(resolved, definitions, token.resources)];
         const maxEditable = (definition: ResourceDefinition): boolean => resourceMaxRoute(resolved, definition, token, statblockPath) !== null;
         const sheet = sheetOf(face, token, definitions, (path) => this.art.get(path), extra, maxEditable);
-        return sheet && { ...sheet, who: characterSign(characterKeyOf(token)) };
+        // Its own player's token, under the id their list has for it: hidden from them it is in no list, and marks nothing
+        const inScene = scene?.tokens[token.id] === undefined ? null : scene.playersId?.(token.id);
+        return sheet && { ...sheet, who: characterSign(characterKeyOf(token)), ...(inScene !== undefined && { token: inScene }) };
       },
       libraryStatblock: (placed) => this.ports.libraryStatblock(placed),
     };

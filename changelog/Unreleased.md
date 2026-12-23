@@ -15,6 +15,7 @@
 
 - **Your book between sessions:** Open your table's link when no table runs. Your notes, pins, sheet and inventory are there, and what you write goes to your GM when the next session starts. If you both changed the same thing, both notes are kept, coins add up, and for a value on your sheet you choose.
 - **Notes to share, sort and file:** Share a note or pin with your GM or the table, drag notes into order and file them in folders. Everything you wrote so far stays yours alone. GMs find shared notes beside the character's note.
+- **The sheet over the map:** Players who open their sheet with `C` see it beside their notes or abilities where the window is wide enough, and switch between their characters with larger portraits that carry their names.
 - **Links that open:** Links on sheets, spells, items and quests open the notes they name, if the GM allows their folder on the campaign's page. Checkboxes in a text can be ticked.
 - **Hit points with a press:** − and + stand under every number you may change, and `-7` or `+7` counts from where it is. Add a number such as your proficiency to the next roll.
 - **Abilities your way:** Sort them, move them to another tab, and post one to the table log for everyone to read.

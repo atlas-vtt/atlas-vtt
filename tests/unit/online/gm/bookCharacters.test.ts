@@ -233,18 +233,18 @@ describe('the scene as the books read it', () => {
   const source = fakeTokenSource(() => sceneState(), () => undefined, () => 70);
 
   it('names the scene\'s collection, none for a scene outside every collection', () => {
-    expect(bookSceneOf(sceneState({ mapPath: 'atlas-vtt/collections/Cairn/scenes/a.atlasmap' }), source, null, lookup, () => undefined)).toMatchObject({ collection: 'Cairn', resources: [] });
-    expect(bookSceneOf(sceneState({ mapPath: 'Scenes/Loose.atlasmap' }), source, null, lookup, () => undefined)).toMatchObject({ collection: '' });
-    expect(bookSceneOf(sceneState({ mapPath: 'Scenes/Loose.atlasmap' }), source, null, null, () => undefined)).toMatchObject({ collection: '' });
+    expect(bookSceneOf(sceneState({ mapPath: 'atlas-vtt/collections/Cairn/scenes/a.atlasmap' }), source, null, lookup, { listedToken: () => undefined })).toMatchObject({ collection: 'Cairn', resources: [] });
+    expect(bookSceneOf(sceneState({ mapPath: 'Scenes/Loose.atlasmap' }), source, null, lookup, { listedToken: () => undefined })).toMatchObject({ collection: '' });
+    expect(bookSceneOf(sceneState({ mapPath: 'Scenes/Loose.atlasmap' }), source, null, null, { listedToken: () => undefined })).toMatchObject({ collection: '' });
   });
 
   it('is none while the scene loads, has no renderer, or lies in a collection Atlas does not know yet', () => {
     const mapPath = 'atlas-vtt/collections/Cairn/scenes/a.atlasmap';
-    expect(bookSceneOf(sceneState({ mapPath, isMapLoading: true }), source, null, lookup, () => undefined)).toBeNull();
-    expect(bookSceneOf(sceneState({ mapPath, mapLoaded: false }), source, null, lookup, () => undefined)).toBeNull();
-    expect(bookSceneOf(sceneState({ mapPath }), null, null, lookup, () => undefined)).toBeNull();
-    expect(bookSceneOf(sceneState({ mapPath: 'atlas-vtt/collections/Unknown/scenes/a.atlasmap' }), source, null, lookup, () => undefined)).toBeNull();
-    expect(bookSceneOf(sceneState({ mapPath }), source, null, null, () => undefined)).toBeNull();
+    expect(bookSceneOf(sceneState({ mapPath, isMapLoading: true }), source, null, lookup, { listedToken: () => undefined })).toBeNull();
+    expect(bookSceneOf(sceneState({ mapPath, mapLoaded: false }), source, null, lookup, { listedToken: () => undefined })).toBeNull();
+    expect(bookSceneOf(sceneState({ mapPath }), null, null, lookup, { listedToken: () => undefined })).toBeNull();
+    expect(bookSceneOf(sceneState({ mapPath: 'atlas-vtt/collections/Unknown/scenes/a.atlasmap' }), source, null, lookup, { listedToken: () => undefined })).toBeNull();
+    expect(bookSceneOf(sceneState({ mapPath }), source, null, null, { listedToken: () => undefined })).toBeNull();
   });
 });
 
