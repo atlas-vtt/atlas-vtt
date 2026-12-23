@@ -3,6 +3,7 @@ import type { TokenEntity } from '../../../types';
 import type { TokenPerception } from '../../../vision/tokenPerception';
 import { HIDDEN_TOKEN_ALPHA } from '../../playerSafeFrame';
 import { getTokenRingOuterDiameter, tokenArtBox } from '../../token-renderer/tokenRingMetrics';
+import { onTokenRingStyleChange, tokenRingTint } from '../../token-renderer/tokenRingStyle';
 import { loadedTokenRingTexture, loadTokenRingTexture } from '../../token-renderer/tokenRingTexture';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../token-renderer/tokenSizing';
 import { destroyTree } from '../../utils/destroyTree';
@@ -54,6 +55,10 @@ export class BelowTokens {
   private cellSize = 0;
   private ringScale = 1;
   private loads = 0;
+  private readonly stopFollowingRingStyle = onTokenRingStyleChange(() => {
+    for (const shown of this.shown.values()) this.drawRing(shown);
+    this.onArt();
+  });
 
   constructor(private readonly art: TokenArt, private readonly onArt: () => void) {}
 
@@ -96,6 +101,7 @@ export class BelowTokens {
 
   /** Lets go of every token and of the art each holds. */
   destroy(): void {
+    this.stopFollowingRingStyle();
     for (const [id, shown] of this.shown) this.remove(id, shown);
     destroyTree(this.view);
   }
@@ -145,7 +151,8 @@ export class BelowTokens {
   /** The ring the map draws around the token (`SpriteFactory.createTokenRing`): its texture, tinted, white without a colour. */
   private drawRing(shown: Shown): void {
     const { ring, token } = shown;
-    const texture = loadedTokenRingTexture();
+    const tint = tokenRingTint(token.ringColor);
+    const texture = loadedTokenRingTexture(tint);
     ring.visible = token.showRing !== false && texture !== null;
     if (token.showRing === false) return;
     if (!texture) {
@@ -159,8 +166,7 @@ export class BelowTokens {
     const size = computeTokenPixelSize(this.cellSize, token.size || 1) * this.ringScale;
     ring.texture = texture;
     ring.width = ring.height = getTokenRingOuterDiameter(size, computeTokenStrokeWidth(this.cellSize), this.ringScale);
-    const tint = Number.parseInt((token.ringColor || '#ffffff').replace('#', ''), 16);
-    ring.tint = Number.isFinite(tint) ? tint : 0xffffff;
+    ring.tint = tint;
   }
 
   /** Takes the art of `path` for the token, letting go of what it held; a later load wins over an earlier one still on its way. */

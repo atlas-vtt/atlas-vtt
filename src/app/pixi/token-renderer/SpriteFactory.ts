@@ -13,6 +13,7 @@ import type { GridSystem } from '../../grid/GridSystem';
 import { destroyTree } from '../utils/destroyTree';
 import { textureCanvas } from '../utils/textureCanvas';
 import { getTokenRingOuterDiameter } from './tokenRingMetrics';
+import { onTokenRingStyleChange, tokenRingTint } from './tokenRingStyle';
 import { loadedTokenRingTexture, loadTokenRingTexture } from './tokenRingTexture';
 import { OVERLAYS_LABEL } from './TokenOverlays';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from './tokenSizing';
@@ -24,6 +25,7 @@ export class SpriteFactory {
   private gridSystem: GridSystem;
   public isPlayerView: boolean;
   private onTokenRingTextureReady: (() => void) | undefined;
+  private stopFollowingRingStyle: (() => void) | undefined;
   private ringTextureLoad: Promise<Texture | null> | null = null;
 
   constructor(gridSystem: GridSystem, isPlayerView: boolean = false) {
@@ -139,8 +141,13 @@ export class SpriteFactory {
     }
   }
 
+  /** Calls `callback` once the rings' texture is there, and again whenever the GM chose another kind of ring; undefined stops it. */
   setTokenRingTextureReadyCallback(callback: (() => void) | undefined): void {
     this.onTokenRingTextureReady = callback;
+    this.stopFollowingRingStyle?.();
+    this.stopFollowingRingStyle = callback && onTokenRingStyleChange(() => {
+      void loadTokenRingTexture().then(() => this.onTokenRingTextureReady?.());
+    });
 
     if (callback && loadedTokenRingTexture()) {
       callback();
@@ -183,9 +190,8 @@ export class SpriteFactory {
     const strokeWidth = container.strokeWidth || computeTokenStrokeWidth(this.gridSystem.getOptions().size);
     const ringScale = baseTokenSize > 0 ? tokenSize / baseTokenSize : 1;
     const ringSize = getTokenRingOuterDiameter(tokenSize, strokeWidth, ringScale);
-    const parsedColor = Number.parseInt(ringColor.replace('#', ''), 16);
-    const ringTint = Number.isFinite(parsedColor) ? parsedColor : 0xffffff;
-    const ringTexture = this.getTokenRingTexture();
+    const ringTint = tokenRingTint(ringColor);
+    const ringTexture = this.getTokenRingTexture(ringTint);
 
     if (!ringTexture || ringTexture === Texture.EMPTY) {
       return this.createFallbackRing(container, tokenSize, ringSize, ringTint);
@@ -207,8 +213,8 @@ export class SpriteFactory {
     return ring;
   }
 
-  private getTokenRingTexture(): Texture | null {
-    const loaded = loadedTokenRingTexture();
+  private getTokenRingTexture(tint: number): Texture | null {
+    const loaded = loadedTokenRingTexture(tint);
     if (!loaded) void this.preloadTokenRingTexture();
     return loaded;
   }

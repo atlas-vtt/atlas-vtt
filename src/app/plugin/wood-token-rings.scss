@@ -1,0 +1,15 @@
+// Portraits (`token-portrait.scss`) while the GM's rings are wooden; `registerTokenRingStyleSync` hands over the picture.
+// A colour is multiplied into the wood's greys, as the canvas does (`tokenRingTexture.ts`): brown under blue or violet
+// comes out near black.
+.atlas-wood-token-rings .atlas-token-ring {
+  --atlas-token-ring-image: var(--atlas-wood-ring-image);
+
+  &[style*='--atlas-token-ring-color'] {
+    background-color: transparent;
+    background-image:
+      linear-gradient(var(--atlas-token-ring-color), var(--atlas-token-ring-color)),
+      linear-gradient(#808080, #808080),
+      var(--atlas-token-ring-image);
+    background-blend-mode: multiply, saturation, normal;
+  }
+}
