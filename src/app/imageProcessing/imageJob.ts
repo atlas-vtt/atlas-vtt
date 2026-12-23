@@ -139,6 +139,8 @@ export interface ImageJobResult {
   scaledDown?: ScaleDown | undefined;
   /** Set for a frame. */
   frame?: FrameOutcome | undefined;
+  /** Set for a vellum: the share of its inner disc the art leaves clear, as it lies on it. */
+  clear?: number | undefined;
   /** Set for a `surface` job, whose `image` is the cut-out copy of art on paper and empty for any other. */
   surface?: ArtSurface | undefined;
 }

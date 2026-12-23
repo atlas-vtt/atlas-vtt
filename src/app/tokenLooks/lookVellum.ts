@@ -14,8 +14,18 @@ export function vellumOf(background: LookBackground | null | undefined): Vellum 
   return vellum === true || isHexColor(vellum) ? vellum : null;
 }
 
-/** A background of vellum whose picture is still to be made. */
-export const vellumToMake = (vellum: Vellum): LookBackground => ({ picture: VELLUM_TO_MAKE, vellum });
+/** A background of vellum whose picture is still to be made; `auto` where it comes by itself with a ring. */
+export const vellumToMake = (vellum: Vellum, auto = false): LookBackground => ({ picture: VELLUM_TO_MAKE, vellum, ...(auto && { auto: true as const }) });
+
+/** Whether `background` is vellum that came by itself with a ring, which goes with the ring. */
+export const isAutoVellum = (background: LookBackground | null | undefined): boolean =>
+  vellumOf(background) === true && background !== null && background !== undefined && 'auto' in background && background.auto === true;
+
+/**
+ * The share of the background's inner disc the art must leave clear, as it lies, for vellum to come by itself: art with
+ * a few soft edge pixels, or see-through only in corners a ring hides, has a background of its own.
+ */
+export const CLEAR_FOR_AUTO_VELLUM = 0.05;
 
 /** Whether `background` is vellum whose picture is still to be made. */
 export const vellumWaits = (background: LookBackground | null | undefined): boolean =>

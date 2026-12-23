@@ -117,6 +117,8 @@ function resolvedBackdrop(backdrop: FrameBackdrop | undefined, paper: number | n
 interface RenderedFrame {
   canvas: OffscreenCanvas;
   outcome?: FrameOutcome;
+  /** A vellum's: the share of its inner disc the art leaves clear. */
+  clear?: number;
 }
 
 async function renderFrame(bitmap: ImageBitmap, layout: Extract<ImageLayout, { kind: 'frame' }>): Promise<RenderedFrame> {
@@ -183,7 +185,7 @@ function shownSource(bitmap: ImageBitmap, scaledDecode: ImageJob['scaledDecode']
 /** A fit is sized from the natural source, so a JPEG decoded at a smaller scale comes out as a whole decode would. */
 async function render(bitmap: ImageBitmap, source: Size, layout: Exclude<ImageLayout, { kind: 'surface' }>): Promise<RenderedFrame> {
   if (layout.kind === 'fit') return { canvas: await renderFit(bitmap, fitSize(source, layout)) };
-  if (layout.kind === 'vellum') return { canvas: await renderVellum(bitmap, layout, reduced) };
+  if (layout.kind === 'vellum') return renderVellum(bitmap, layout, reduced);
   return renderFrame(bitmap, layout);
 }
 
@@ -257,11 +259,11 @@ export async function renderImageJob(job: ImageJob): Promise<ImageJobResult> {
       return { image: job.source, sourcePreview, ...await renderCopies(bitmap, job) };
     }
     if (job.layout.kind === 'surface') return await renderSurface(bitmap, job.layout, job.quality);
-    const { canvas, outcome } = await render(bitmap, source, job.layout);
+    const { canvas, outcome, clear } = await render(bitmap, source, job.layout);
     const scaledDown = scaleDown(job.layout, source, canvas);
     // The output no longer needs the decoded source; free it before the slow encode.
     bitmap.close();
-    return { image: await encodeImage(canvas, job.quality), sourcePreview, ...await renderCopies(canvas, job), scaledDown, ...(outcome && { frame: outcome }) };
+    return { image: await encodeImage(canvas, job.quality), sourcePreview, ...await renderCopies(canvas, job), scaledDown, ...(outcome && { frame: outcome }), ...(clear !== undefined && { clear }) };
   } finally {
     bitmap.close();
   }
