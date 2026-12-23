@@ -91,6 +91,34 @@ describe('the dice shadow', () => {
     expect(settled.pixels).not.toEqual(before.pixels);
   });
 
+  it('paints sparks at both sides of a corner and clears them for the next throw', async () => {
+    await loadDiceArtwork();
+    const { renderer, dice, frame } = stageWithRestingDie();
+    const [x, z] = renderer.stage();
+    const rimPixels = (pixels: Uint8Array, top: boolean): number => {
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const onRim = top ? i / 4 < WIDTH * 44 : (i / 4) % WIDTH > WIDTH - 44;
+        if (onRim && pixels[i]! > 150 && pixels[i + 3]! > 40) count++;
+      }
+      return count;
+    };
+    const anim = dice[0]!.anim;
+    anim.impact = {
+      kind: 'wall', strength: 1, at: [x, 0, -z + anim.radius], normal: [-1, 0, 0],
+      preceding: { kind: 'wall', strength: 1, at: [x - anim.radius, 0, -z], normal: [0, 0, 1] },
+    };
+    const hit = frame();
+    expect(rimPixels(hit.pixels, true)).toBeGreaterThan(20);
+    expect(rimPixels(hit.pixels, false)).toBeGreaterThan(20);
+    renderer.reset();
+    anim.impact = null;
+    renderer.setPlan(dice);
+    const fresh = frame();
+    expect(rimPixels(fresh.pixels, true)).toBe(0);
+    expect(rimPixels(fresh.pixels, false)).toBe(0);
+  });
+
   it('tells when the stage is still', async () => {
     await loadDiceArtwork();
     const { renderer, dice, frame } = stageWithRestingDie();

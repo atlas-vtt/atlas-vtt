@@ -1,14 +1,4 @@
-/**
- * **Motion blur.**
- *
- * The smear is made of copies of the same pose, a few milliseconds earlier.
- * The spacing between them must **not** be measured in milliseconds: at
- * 60 rad/s twelve milliseconds are a good 40 degrees apart, and five such
- * copies are not a smear but a stack of prints. So it is measured in **angle**:
- * the chain always sweeps the same arc however fast the die spins, and only
- * gets denser.
- */
-
+/** A short exposure capped in angle so fast spins still show one silhouette. */
 import * as THREE from 'three';
 
 import type { DieAssets } from './dieMesh';
@@ -17,7 +7,7 @@ import { isRetired } from './dieColours';
 
 const GHOSTS = 8;
 /** The arc the whole chain sweeps (rad). A good hand's breadth of smear. */
-const SMEAR_ARC = 1.15;
+const SMEAR_ARC = 0.72;
 /** Spin speed (rad/s) from which the smear begins. */
 const BLUR_FROM = 9;
 /**
@@ -117,7 +107,6 @@ export class GhostTrail {
     this.materials.push(mats);
   }
 
-  /** The same pose a little rotation earlier. The spacing is an angle, not a time (see `SMEAR_ARC`). */
   update(index: number, body: THREE.Mesh, anim: DieAnim): void {
     const w = anim.w;
     const speed = Math.hypot(w[0], w[1], w[2]);
@@ -125,8 +114,11 @@ export class GhostTrail {
     // spreads over the copies that exist, not over eight imagined ones of
     // which five are missing.
     const chainLength = this.chains[index]?.length ?? 0;
-    const trail = speed > BLUR_FROM ? Math.min(chainLength, Math.round(speed / BLUR_FROM) + 2) : 0;
-    const step = trail > 0 ? SMEAR_ARC / (trail * speed) : 0;
+    const blur = Math.max(0, Math.min(1, (speed - BLUR_FROM) / 32));
+    const trail = blur > 0 && anim.delay <= 0 ? Math.min(chainLength, Math.ceil(speed / BLUR_FROM) + 1) : 0;
+    // A long exposure at low angular speed used to drag the silhouette
+    // through the wall. Keep the shutter time bounded even on a slow turn.
+    const step = trail > 0 ? Math.min(0.013, SMEAR_ARC / speed) / trail : 0;
     for (let g = 0; g < chainLength; g++) {
       const ghost = this.chains[index]?.[g];
       const mat = this.materials[index]?.[g];
@@ -140,13 +132,14 @@ export class GhostTrail {
       GHOST_AXIS.set(w[0] / speed, w[1] / speed, w[2] / speed);
       GHOST_TURN.setFromAxisAngle(GHOST_AXIS, -speed * back);
       ghost.quaternion.copy(GHOST_TURN).multiply(body.quaternion);
-      ghost.position.set(anim.p[0] - anim.v[0] * back, anim.p[1] - anim.v[1] * back, anim.p[2] - anim.v[2] * back);
+      const shift = anim.impact?.kind === 'wall' ? 0 : back;
+      ghost.position.set(anim.p[0] - anim.v[0] * shift, anim.p[1] - anim.v[1] * shift, anim.p[2] - anim.v[2] * shift);
       // The ghosts swell a touch: the smear turns soft instead of looking
       // like stacked prints.
-      ghost.scale.setScalar(anim.radius * (1 + (g + 1) * 0.012));
+      ghost.scale.setScalar(anim.radius * (1 + (g + 1) * 0.004 * blur));
       // The smear fades out instead of breaking off: at the back almost
       // nothing is left.
-      mat.opacity = 0.62 * (1 - (g + 1) / (trail + 1)) ** 1.35;
+      mat.opacity = 0.48 * blur * (1 - (g + 1) / (trail + 1)) ** 1.35;
     }
   }
 }

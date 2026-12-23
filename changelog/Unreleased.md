@@ -33,7 +33,7 @@
 
 ## Improved
 
-- Hear dice knock against the sides of the tray as the spin builds. Each roll lands with a deep snap and a changing note, with a bright chime for critical successes and a low thud for critical failures.
+- Dice tumble, bounce and rock onto their last face. Sparks fly from the sides of the tray with each knock and leave the final number clear. Rolls land with a deep snap and a changing note, with a bright chime for critical successes and a low thud for critical failures.
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
 - **Remote:** It shows your character's hit points, its ruler turns corners, and a table that starts with phones as remotes tells you so.
 - **Pins for players:** Show a pin's name, lock a pin, and turn off the tick and the log line for opened pins.

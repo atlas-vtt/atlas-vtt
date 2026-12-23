@@ -45,6 +45,7 @@ export interface DieTour {
    * until the end**, not stop halfway and wait.
    */
   spinEase: number;
+  rollAxis: Vec3;
   /** Axis and amplitude of the final rock. */
   rockAxis: Vec3;
   rockAmount: number;
@@ -189,9 +190,14 @@ export function planTour(
   const [axisA, axisB] = tumbleAxes(rng);
   const rockAngle = rng() * Math.PI * 2;
 
+  const spanX = spanFor(home[0], wallX, hitsX, rng() < 0.5 ? 1 : -1);
+  const spanZ = spanFor(home[1], wallZ, hitsZ, rng() < 0.5 ? 1 : -1);
+  // Up crossed with the direction of travel after the last reflection.
+  const rollAxis = vNormalize([hitsZ % 2 ? -spanZ : spanZ, 0, hitsX % 2 ? spanX : -spanX]);
   return {
-    spanX: spanFor(home[0], wallX, hitsX, rng() < 0.5 ? 1 : -1),
-    spanZ: spanFor(home[1], wallZ, hitsZ, rng() < 0.5 ? 1 : -1),
+    spanX,
+    spanZ,
+    rollAxis,
     wallX,
     wallZ,
     duration: 1.45 + rng() * 0.4,
