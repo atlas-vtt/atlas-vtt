@@ -250,10 +250,14 @@ export async function deleteWhatGoes(
   const goes = whatGoes(index, ids);
   if (goes.records.length === 0 && collections.length === 0) return null;
   const belongings = await belongingsOfDeleted(app, assetService, goes);
-  await keepLooksOfDeleted(app, goes.asked, goes.keptArt);
   await save(goes);
   // Saved, the delete has happened: what follows is carried through whatever fails in it. A scene
   // that keeps a placement of trashed art shows the missing-assets notice when it is next opened.
+  try {
+    await keepLooksOfDeleted(app, index, goes);
+  } catch (error) {
+    console.error('[assetDelete] The placements of the deleted tokens could not all keep their look:', error);
+  }
   const folders = collections.map((id) => `${collectionFolderPath(id)}/`);
   try {
     await beforeTrash?.(goes, (path) => belongings.paths.has(path) || folders.some((folder) => path.startsWith(folder)));

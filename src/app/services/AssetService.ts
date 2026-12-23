@@ -928,6 +928,7 @@ export class AssetService {
       this.library = new LibrarySync(this.app);
       await this.loadMetadata();
     }
+    this.indexChanged();
     return { away, changed: true };
   }
 

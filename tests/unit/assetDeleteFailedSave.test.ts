@@ -156,6 +156,23 @@ describe('a delete whose index save fails', () => {
   });
 });
 
+describe('a delete of a token whose art another keeps, whose index save fails', () => {
+  it('writes the deleted token\'s look onto no placement, in no scene file and on no open map', async () => {
+    const goblin = await assets.addTokenAsset({ name: 'Goblin', imagePath: GOBLIN, collection: AssetService.defaultCollectionId(), tags: [], look: { ring: 'atlas:oak', colour: '#aa0000' } });
+    await assets.addTokenAsset({ name: 'Goblin archer', imagePath: GOBLIN, collection: AssetService.defaultCollectionId(), tags: [] });
+    const store = placeGoblin();
+    const files = { open: vault.files.get(OPEN), closed: vault.files.get(CLOSED) };
+    const shown = store.getState().objects.tokens;
+    const plan = await planAssetDelete(vault.app, assets, [goblin.id]);
+    failIndexSaves();
+
+    await expect(carryOutAssetDelete(vault.app, assets, plan)).rejects.toThrow('EACCES');
+
+    expect({ open: vault.files.get(OPEN), closed: vault.files.get(CLOSED) }).toEqual(files);
+    expect(store.getState().objects.tokens).toBe(shown);
+  });
+});
+
 describe('a delete whose save cannot write an encounter it changes', () => {
   it('leaves the vault as it was and puts nothing in the system trash', async () => {
     vault.files.set('atlas-vtt/assets/wolf.webp', 'WOLF');

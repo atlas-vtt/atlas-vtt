@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const assets = vi.hoisted(() => ({
   stored: new Map<string, Record<string, unknown>>(),
+  loadedTokenAssets: () => [...assets.stored.values()],
   updateAsset: vi.fn(async (_id: string, _updates: object) => undefined),
   getAssetById: vi.fn(async (id: string): Promise<Record<string, unknown> | null> => assets.stored.get(id) ?? null),
 }));
@@ -15,6 +16,8 @@ vi.mock('../../src/app/stores/history', () => ({
 }));
 
 import { mapWithRing, setLibraryTokenRing, setTokenRing } from '../../src/app/services/tokenRingSync';
+import { resolveShownLook } from '../../src/app/tokenLooks/resolveLook';
+import { shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 
 const ART = 'atlas-vtt/assets/Aboleth.webp';
 
@@ -29,19 +32,21 @@ describe('a token\'s ring, switched beside its statblock', () => {
     history.untracked = 0;
   });
 
+  const ofArt = (token: { imagePath?: string }): boolean => token.imagePath === ART;
+
   it('frames every token placed with the art in a map file, and leaves the others', () => {
     const written = mapWithRing(mapFile({
       a: { id: 'a', imagePath: ART, showRing: false },
       b: { id: 'b', imagePath: 'other.webp', showRing: false },
-    }), ART, true);
+    }), ofArt, true);
     const tokens = JSON.parse(written!).state.objects.tokens;
     expect(tokens.a.showRing).toBe(true);
     expect(tokens.b.showRing).toBe(false);
   });
 
   it('writes no map file whose tokens already show it so', () => {
-    expect(mapWithRing(mapFile({ a: { id: 'a', imagePath: ART } }), ART, true)).toBeNull();
-    expect(mapWithRing(mapFile({ a: { id: 'a', imagePath: ART, showRing: false } }), ART, false)).toBeNull();
+    expect(mapWithRing(mapFile({ a: { id: 'a', imagePath: ART } }), ofArt, true)).toBeNull();
+    expect(mapWithRing(mapFile({ a: { id: 'a', imagePath: ART, showRing: false } }), ofArt, false)).toBeNull();
   });
 
   it('changes the asset, an open map untracked, and only the closed map files', async () => {
@@ -66,6 +71,7 @@ describe('a token\'s ring, switched beside its statblock', () => {
       },
     } as never;
 
+    assets.stored.set('tok', { id: 'tok', type: 'token', imagePath: ART });
     await setTokenRing(app, { id: 'tok', imagePath: ART }, false);
 
     expect(assets.updateAsset).toHaveBeenCalledWith('tok', { showRing: false });
@@ -118,5 +124,36 @@ describe('a token\'s ring, switched beside its statblock', () => {
     await setTokenRing(app, { id: 'tok', imagePath: ART }, false);
     expect(assets.updateAsset).toHaveBeenCalledWith('tok', { showRing: false });
     expect(written().showRing).toBe(false);
+  });
+
+  it('switches only the placed tokens that follow the library token and wear no ring of their own', async () => {
+    const orcA = { id: 'orcA', type: 'token', imagePath: ART, showRing: true };
+    const orcB = { id: 'orcB', type: 'token', imagePath: ART, look: { ring: 'atlas:wood' }, showRing: true };
+    assets.stored.set('orcA', orcA);
+    assets.stored.set('orcB', orcB);
+    const tokens = {
+      pA: { id: 'pA', imagePath: ART, assetId: 'orcA' },
+      pOld: { id: 'pOld', imagePath: ART },
+      pB: { id: 'pB', imagePath: ART, assetId: 'orcB', showRing: true },
+      pOwn: { id: 'pOwn', imagePath: ART, assetId: 'orcA', look: { ring: 'atlas:oak' }, showRing: true },
+    };
+    const updateTokens = vi.fn();
+    const store = { getState: () => ({ isPlayerView: false, mapPath: 'open.atlasmap', objects: { tokens }, updateTokens }) };
+    const files = new Map([['cave.atlasmap', mapFile(tokens)]]);
+    const app = {
+      workspace: { getLeavesOfType: () => [{ view: { getStore: () => store } }], trigger: vi.fn() },
+      vault: {
+        getFiles: () => [...files.keys()].map((path) => ({ path, extension: 'atlasmap' })),
+        read: async (file: { path: string }) => files.get(file.path)!,
+        process: async (file: { path: string }, fn: (text: string) => string) => { files.set(file.path, fn(files.get(file.path)!)); },
+      },
+    } as never;
+
+    await setLibraryTokenRing(app, orcA, null);
+
+    const saved = JSON.parse(files.get('cave.atlasmap')!).state.objects.tokens;
+    expect(Object.fromEntries(Object.entries(saved).map(([id, token]) => [id, (token as { showRing?: boolean }).showRing]))).toEqual({ pA: false, pOld: false, pB: true, pOwn: true });
+    expect(resolveShownLook(saved.pB, orcB, 'atlas:iron', shownBuiltInRing).ring?.id).toBe('atlas:wood');
+    expect(updateTokens).toHaveBeenCalledWith([{ id: 'pA', changes: { showRing: false } }, { id: 'pOld', changes: { showRing: false } }]);
   });
 });

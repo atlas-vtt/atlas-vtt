@@ -6,9 +6,9 @@ const isText = (value: unknown): value is string => typeof value === 'string' &&
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const isSize = (value: unknown): value is number => isNumber(value) && value > 0;
 
-/** A picture beside a ring's file: a file name in its folder, never a way out of it. */
+/** A picture beside a ring's file: a file name in its folder, never a way out of it and never a ring's own file. */
 const isBesideRing = (value: unknown): value is string =>
-  isText(value) && !/[/\\]/.test(value) && value !== '.' && value !== '..';
+  isText(value) && !/[/\\]/.test(value) && value !== '.' && value !== '..' && !value.toLowerCase().endsWith('.json');
 
 function isBackground(value: unknown): value is LookBackground | null {
   if (value === null) return true;

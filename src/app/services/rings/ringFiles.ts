@@ -2,6 +2,7 @@ import type { App } from 'obsidian';
 import { RecordFiles, type RecordLayout } from '../recordFiles/RecordFiles';
 import { readRecordText, recordText, type StoredRecord } from '../recordFiles/recordLayout';
 import { freeNamedPath, nameStem } from '../recordFiles/recordNames';
+import { readRing } from '../../tokenLooks/readLook';
 import { ATLAS_VTT_DIR } from '../assetPaths';
 import { isRecord } from '../../utils/guards';
 import { parentPath } from '../../utils/pathUtils';
@@ -14,11 +15,13 @@ export const RING_FORMAT = 1;
 
 const SUFFIX = '.json';
 
-const isStoredRing = (value: unknown): value is StoredRecord => isRecord(value) && typeof value.id === 'string' && value.id !== '';
+/** A ring file this version can show: one it cannot read never hides one of the same id it can (a broken conflict copy). */
+const isStoredRing = (value: unknown): value is StoredRecord => isRecord(value) && readRing(value) !== null;
 
 /**
  * A ring file lies in the rings folder, its pictures beside it, and is named by its ring's id, never
- * its name: two devices adding rings never write one path, of which sync would keep one.
+ * its name: two devices adding rings never write one path, of which sync would keep one. Where a
+ * conflict copy holds the id too, the file named by it holds the ring.
  */
 const RING_LAYOUT: RecordLayout<StoredRecord> = {
   root: RINGS_FOLDER,
@@ -29,7 +32,9 @@ const RING_LAYOUT: RecordLayout<StoredRecord> = {
   namedPath: (path) => path,
   recordPathIn: (path) => path,
   freeNamedPath: (name, isTaken) => freeNamedPath(RINGS_FOLDER, nameStem(name, 'ring'), SUFFIX, isTaken),
-  isNamedAfter: () => true,
+  nameOf: (record) => record.id,
+  isNamedAfter: (path, id) => path === `${RINGS_FOLDER}/${nameStem(id, 'ring')}${SUFFIX}`,
+  namedHolds: true,
 };
 
 /** Whether `path` is a picture or other file beside the ring files, which a ring may name. */

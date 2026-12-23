@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { shownBuiltInRing } from '../../../src/app/tokenLooks/builtInRings';
-import { carriedLook, resolveShownLook, wantedRing } from '../../../src/app/tokenLooks/resolveLook';
+import { carriedLook, lookLibraryOf, resolveShownLook, wantedRing } from '../../../src/app/tokenLooks/resolveLook';
 import type { ShownRing } from '../../../src/app/tokenLooks/shownLook';
 
 const OWN: ShownRing = {
@@ -26,6 +26,13 @@ describe('the ring a token shows', () => {
     expect(shown({ look: { ring: 'atlas:oak' } }, { look: { ring: null }, showRing: false }).ring?.id).toBe('atlas:oak');
     expect(shown({ look: { ring: null } }, { look: { ring: 'atlas:oak' } }).ring).toBeNull();
     expect(shown({ look: { colour: '#112233' } }, { look: { ring: 'ring_fire' } }).ring).toBe(OWN);
+  });
+
+  it('is the one its library token\'s look names, over the switch placing copied from that token for older versions', () => {
+    expect(shown({ showRing: false }, { look: { ring: 'atlas:oak' }, showRing: true }).ring?.id).toBe('atlas:oak');
+    expect(shown({ showRing: true }, { look: { ring: null }, showRing: false }).ring).toBeNull();
+    expect(shown({ showRing: false }, { look: { colour: '#aa0000' } }, 'atlas:oak').ring?.id).toBe('atlas:oak');
+    expect(shown({ showRing: false }, { look: { colour: '#aa0000' }, showRing: false }).ring).toBeNull();
   });
 
   it('is the default ring where the one chosen is missing, and iron where that is missing too', () => {
@@ -75,8 +82,38 @@ describe('the look a token takes along without its library token', () => {
     expect(carriedLook({}, { look: { colour: '#00aa00' } })).toEqual({ look: { colour: '#00aa00' } });
   });
 
-  it('is nothing where the library token has no look', () => {
-    expect(carriedLook({ look: { colour: '#aa0000' } }, { showRing: false })).toEqual({});
+  it('is only the switch where the library token has no look, and that only where a ring was switched', () => {
+    expect(carriedLook({ look: { colour: '#aa0000' } }, { showRing: false })).toEqual({ showRing: false });
+    expect(carriedLook({}, { showRing: false })).toEqual({ showRing: false });
+    expect(carriedLook({}, { showRing: true })).toEqual({});
     expect(carriedLook({}, null)).toEqual({});
+  });
+
+  it('shows without its library token what it showed with it', () => {
+    const cases: Array<[object, object | null]> = [
+      [{ showRing: false }, { look: { ring: 'ring_fire', colour: '#aa0000' } }],
+      [{}, { showRing: false }],
+      [{ showRing: false }, { look: { colour: '#aa0000' } }],
+      [{ look: { ring: null } }, { look: { ring: 'ring_fire', background: { colour: '#000000' } } }],
+      [{ look: { over: 'top' } }, { look: { ring: 'atlas:oak', art: { picture: 'a.webp', scale: 2, x: 0, y: 0 } } }],
+    ];
+    for (const [placed, library] of cases) {
+      expect(shown({ ...placed, ...carriedLook(placed, library) }, null)).toEqual(shown(placed, library));
+    }
+  });
+});
+
+describe('the library token a placed one takes its look from', () => {
+  const tokens = new Map([['orc', { id: 'orc' }], ['orc-chief', { id: 'orc-chief' }]]);
+  const byArt = new Map([['orc.webp', tokens.get('orc')!]]);
+  const libraryOf = (token: { assetId?: string; imagePath: string }) => lookLibraryOf(token, (id) => tokens.get(id), (path) => byArt.get(path));
+
+  it('is the one it names, else, for a token placed before tokens named theirs, the first that shows its art', () => {
+    expect(libraryOf({ assetId: 'orc-chief', imagePath: 'orc.webp' })?.id).toBe('orc-chief');
+    expect(libraryOf({ imagePath: 'orc.webp' })?.id).toBe('orc');
+  });
+
+  it('is none where the one it names is gone: another token with the same art is another variant', () => {
+    expect(libraryOf({ assetId: 'orc-deleted', imagePath: 'orc.webp' })).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import { LOOK_SCALE, type Ring } from '../../tokenLooks/lookTypes';
 import { readRing } from '../../tokenLooks/readLook';
 import type { PictureRef, ShownRing } from '../../tokenLooks/shownLook';
 import { newId } from '../../utils/ids';
+import { clamp } from '../../utils/math';
 import type { StoredRecord } from '../recordFiles/recordLayout';
 import { isBesideRings, RING_FORMAT, RingFiles, RINGS_FOLDER } from './ringFiles';
 
@@ -24,27 +25,34 @@ const PICTURE_FIELDS = ['picture', 'animation', 'background', 'shape'] as const;
 /** What may change of a ring: anything but its id and its pictures. */
 export type RingEdit = Partial<Omit<Ring, 'id' | (typeof PICTURE_FIELDS)[number]>>;
 
-const clampScale = (value: number): number => Math.min(LOOK_SCALE.max, Math.max(LOOK_SCALE.min, value));
+/** How much taller than wide a ring's picture may be drawn, or wider than tall: no more than a ring may span. */
+const MAX_ASPECT = LOOK_SCALE.max;
 
-/** The ring as a token shows it, its pictures as vault paths beside its file. */
-function shownOwnRing(ring: Ring): ShownRing {
+/**
+ * The ring as a token shows it, its pictures as vault paths beside its file, each only once it is there
+ * (`has`). What its file says of its size is held within what a token can show: its opening inside its picture.
+ */
+function shownOwnRing(ring: Ring, has: (name: string) => boolean): ShownRing {
   const beside = (name: string): PictureRef => ({ kind: 'vault', path: `${RINGS_FOLDER}/${name}` });
+  const present = (name: string | undefined): PictureRef | null => (name && has(name) ? beside(name) : null);
+  const aspect = clamp(ring.aspect ?? 1, 1 / MAX_ASPECT, MAX_ASPECT);
+  const { x, y, radius } = ring.opening;
   return Object.freeze({
     id: ring.id,
     builtIn: false,
     picture: beside(ring.picture),
-    animation: ring.animation ? beside(ring.animation) : null,
-    opening: ring.opening,
-    aspect: ring.aspect ?? 1,
-    shape: ring.shape ? beside(ring.shape) : null,
-    span: clampScale(ring.span),
+    animation: present(ring.animation),
+    opening: { x: clamp(x, -1, 1), y: clamp(y, -aspect, aspect), radius: clamp(radius, 0, 1) },
+    aspect,
+    shape: present(ring.shape),
+    span: clamp(ring.span, LOOK_SCALE.min, LOOK_SCALE.max),
     recolours: ring.colouring === 'recolour',
-    background: ring.background ? beside(ring.background) : null,
+    background: present(ring.background),
   });
 }
 
-/** What tells one state of a listed ring from another. */
-const ringKey = (entry: LibraryRing): string => (entry.builtIn ? entry.ring.id : JSON.stringify([entry.ring, entry.readOnly]));
+/** What tells one state of a listed ring from another: its file, and which of its pictures are there. */
+const ringKey = (entry: LibraryRing): string => (entry.builtIn ? entry.ring.id : JSON.stringify([entry.ring, entry.readOnly, entry.shown]));
 
 const BUILT_IN: readonly LibraryRing[] = BUILT_IN_RING_IDS.map((id) => ({ ring: builtInRing(id)!, shown: shownBuiltInRing(id)!, builtIn: true, readOnly: true }));
 
@@ -172,13 +180,18 @@ export class RingLibrary {
     const stored = this.files.entries().find((record) => record.id === id);
     const ring = stored ? readRing(stored) : null;
     if (!stored || !ring || this.byId.get(id)?.builtIn) return null;
-    return { ring, shown: shownOwnRing(ring), builtIn: false, readOnly: typeof stored.format === 'number' && stored.format > RING_FORMAT };
+    return { ring, shown: shownOwnRing(ring, (name) => this.isBeside(name)), builtIn: false, readOnly: typeof stored.format === 'number' && stored.format > RING_FORMAT };
+  }
+
+  /** Whether the file `name` lies beside the ring files. */
+  private isBeside(name: string): boolean {
+    return this.app.vault.getAbstractFileByPath(`${RINGS_FOLDER}/${name}`) instanceof TFile;
   }
 
   private relist(): void {
     const own = this.files.entries()
       .flatMap((stored) => this.ownRing(stored.id) ?? [])
-      .filter(({ ring }) => this.app.vault.getAbstractFileByPath(`${RINGS_FOLDER}/${ring.picture}`) instanceof TFile)
+      .filter(({ ring }) => this.isBeside(ring.picture))
       .sort((a, b) => a.ring.name.localeCompare(b.ring.name) || a.ring.id.localeCompare(b.ring.id));
     const listed = [...BUILT_IN, ...own];
     const keys = new Map(listed.map((entry) => [entry.ring.id, ringKey(entry)]));
