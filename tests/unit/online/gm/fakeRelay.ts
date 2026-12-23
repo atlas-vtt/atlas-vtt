@@ -189,6 +189,7 @@ export class RelayOutbox implements TableOutbox {
 
   /** A player's page connects. */
   join(player: PlayerInfo): void {
+    if (!this.players.has(player.id)) this.queue.joined(this.players);
     this.players.add(player.id);
     this.pages.join(player.id);
     this.events.joined(player);

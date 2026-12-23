@@ -5,7 +5,7 @@ import type { SceneState } from '../../../../src/app/online/gm/atlasView.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import type { GmMarkSource } from '../../../../src/app/online/gm/MarkShare.ts';
 import { OnlineControl } from '../../../../src/app/online/gm/OnlineControl.ts';
-import { BATCH_MS, BULK_BUFFERED } from '../../../../src/app/online/gm/sendQueue.ts';
+import { BATCH_MS, BULK_BUFFERED, MAX_BUFFERED } from '../../../../src/app/online/gm/sendQueue.ts';
 import { MARKS_INTERVAL_MS, type MarksMessage } from '../../../../src/app/online/protocol/index.ts';
 import type { WallSegment } from '../../../../src/app/types/wallTypes';
 import { fakeAtlasTab } from './fakeAtlasTab.ts';
@@ -209,6 +209,36 @@ describe('marks on a creature one player sees, at a running table', () => {
     expect(t.relay.pages.of(BEN).scene?.id).toBeDefined();
     expect(pointing(t.marks(ANA).at(-1))).toEqual([]);
     expect(pointing(t.marks(BEN).at(-1))).toEqual([]);
+    t.stop();
+  });
+
+  it('that wait on a stuck line for everyone never reach one who joins once each sees their own, and reach who was there', async () => {
+    sharedVision(true);
+    const t = await table(walled(), [ana]);
+    const before = t.marks(ANA).length;
+    t.relay.outbox.socket.bufferedAmount = MAX_BUFFERED + 1;
+    await t.point();
+    await advance(ROUND);
+    sharedVision(false);
+    t.relay.outbox.join(ben);
+    await advance(BATCH_MS);
+    t.relay.outbox.socket.bufferedAmount = 0;
+    await advance(ROUND);
+    expect(t.marks(BEN).length).toBeGreaterThan(0);
+    expect(told(t.marks(BEN))).toEqual([NONE]);
+    expect(told(t.marks(ANA).slice(before))).toEqual([ALL]);
+    t.stop();
+  });
+
+  it('of a page go when another takes its seat, also the measurement it was drawing', async () => {
+    const t = await table(walled(), [ana, ben]);
+    t.relay.outbox.from(ANA, { t: 'measure', scene: String(t.relay.pages.of(ANA).scene?.id), color: '#66ffa9', live: { shape: 'line', a: [100, 100], b: [300, 100] }, kept: [] });
+    await advance(ROUND);
+    const measured = (): string[] => (t.marks(BEN).at(-1)?.measures ?? []).filter(({ live }) => live !== null).map(({ who }) => who);
+    expect(measured()).toEqual([ANA]);
+    t.relay.outbox.join(ana);
+    await advance(ROUND);
+    expect(measured()).toEqual([]);
     t.stop();
   });
 
