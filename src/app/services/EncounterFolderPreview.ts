@@ -1,7 +1,7 @@
 import { setIcon } from 'obsidian';
 import type { IPreviewWindow, PreviewAnchor } from './NotePreviewUIManager';
 import type { EncounterAsset } from '../packages/components/asset-manager/types';
-import { createTokenPortrait } from '../packages/components/shared/tokenPortraitElement';
+import { createFollowedTokenPortrait } from '../packages/components/shared/followedTokenPortrait';
 import { encounterFolderName, encounterFolderTrail } from '../encounters/encounterFolders';
 import { tokenCountText } from '../encounters/encounterTokenCount';
 import { animatePanelIn, animatePanelOutAndRemove } from '../ui/panelMotion';
@@ -39,6 +39,8 @@ export class EncounterFolderPreview implements IPreviewWindow {
   private wrapper: HTMLElement | null;
   private card: HTMLElement | null;
   private escapeHandler: ((event: KeyboardEvent) => void) | null = null;
+  /** What stops its portraits following their tokens' looks. */
+  private readonly unfollow: (() => void)[] = [];
 
   constructor(private readonly options: EncounterFolderPreviewOptions) {
     this.notePath = options.folder;
@@ -77,6 +79,7 @@ export class EncounterFolderPreview implements IPreviewWindow {
     this.wrapper = null;
     if (this.escapeHandler) this.options.doc.removeEventListener('keydown', this.escapeHandler, true);
     this.escapeHandler = null;
+    for (const stop of this.unfollow.splice(0)) stop();
     this.options.onClosed(this);
     animatePanelOutAndRemove(card, () => wrapper.remove());
   }
@@ -118,7 +121,7 @@ export class EncounterFolderPreview implements IPreviewWindow {
     });
     const faces = row.createDiv({ cls: 'atlas-encounter-folder-preview__faces' });
     for (const preview of encounter.tokenPreviews.slice(0, ROW_PORTRAITS)) {
-      createTokenPortrait(faces, { src: preview.url, alt: '', showRing: preview.showRing ?? true, ringColor: preview.ringColor, cls: 'atlas-encounter-folder-preview__face' });
+      this.unfollow.push(createFollowedTokenPortrait(faces, preview.token, { src: preview.url, alt: '', cls: 'atlas-encounter-folder-preview__face' }).stop);
     }
     if (encounter.tokenPreviews.length === 0) setIcon(faces, 'swords');
     row.createSpan({ cls: 'atlas-encounter-folder-preview__row-name', text: encounter.name });

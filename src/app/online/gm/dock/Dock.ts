@@ -18,6 +18,7 @@ import { DockSurface } from './dockSurface.ts';
 import { PANEL_WIDTH, panelView, renderPanel, type PanelActions } from './OnlinePanel.ts';
 import { badgeOf, isRunning, menuModel, tooltipOf, type OnlineSnapshot, type SceneFacts } from './panelModel.ts';
 import { t } from '../../../i18n';
+import { lookSource } from '../../../tokenLooks/lookSource';
 
 export type { DockDeps } from './dockDeps.ts';
 
@@ -138,6 +139,8 @@ export class Dock {
       if (keyStaysInControl(event)) event.stopPropagation();
     }, false);
     this.cleanups.push(this.deps.api.onChange(() => this.update()), this.deps.account.onChange(() => this.update()), this.deps.campaigns.onChange(() => this.update()));
+    // The list's portraits wear their tokens' looks (`portraitLookOf`), read anew whenever it is drawn.
+    this.cleanups.push(lookSource.onChange(() => this.redraw()));
     this.cleanups.push(this.store.subscribe((state) => {
       const view = viewFactsOf(state);
       if (makesWay(this.state.surface, this.view, view)) this.go(close(this.state), false);

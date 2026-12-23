@@ -77,7 +77,7 @@ describe('asset manager statblock preview', () => {
     fireEvent.mouseMove(card('goblin'), { metaKey: true });
     settle();
     const tokens = statblockElement()?.getAttribute('data-tokens');
-    expect(JSON.parse(tokens ?? '[]')).toEqual([{ name: 'Goblin', imagePath: 'art/goblin.webp', showRing: false }]);
+    expect(JSON.parse(tokens ?? '[]')).toEqual([{ name: 'Goblin', imagePath: 'art/goblin.webp', showRing: false, assetId: 'goblin' }]);
   });
 
   it('opens above the asset manager, at the pointer, and keeps inside the window like the preview on the map', () => {

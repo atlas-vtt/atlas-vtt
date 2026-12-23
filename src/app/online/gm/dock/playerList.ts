@@ -1,5 +1,6 @@
 import { setIcon } from 'obsidian';
 import { createTokenPortrait } from '../../../packages/components/shared/tokenPortraitElement';
+import { portraitLookOf } from '../../../tokenLooks/portraitLook';
 import { openMenuBelow, type MenuEntry } from './dockMenu.ts';
 import { secretCode } from './secretCode.ts';
 import type { GroupPlayer, OnlinePlayer, PlayerGroup, TokenRow } from './panelModel.ts';
@@ -42,7 +43,7 @@ function avatar(parent: HTMLElement, player: GroupPlayer, face: TokenRow | null,
     return;
   }
   const picture = parent.createSpan({ cls: `atlas-online-avatar atlas-online-avatar--token ${presence}`, attr: { 'aria-hidden': 'true' } });
-  createTokenPortrait(picture, { src: actions.imageSrc(face.imagePath), alt: '', showRing: face.showRing, ringColor: face.ringColor ?? undefined, cls: 'atlas-online-avatar__portrait' });
+  createTokenPortrait(picture, { src: actions.imageSrc(face.imagePath), alt: '', look: portraitLookOf(face.token), cls: 'atlas-online-avatar__portrait' });
 }
 
 /** A mark beside a name for a token the players do not see. */
@@ -133,7 +134,7 @@ function ownerPicker(row: HTMLElement, token: TokenRow, players: readonly Online
 function tokenRow(list: HTMLElement, token: TokenRow, players: readonly OnlinePlayer[], actions: ListActions): void {
   const row = list.createDiv({ cls: 'atlas-online-token' });
   const main = row.createEl('button', { cls: 'atlas-online-token__main', attr: { type: 'button', 'data-focus-key': `token:${token.tokenId}` } });
-  createTokenPortrait(main, { src: actions.imageSrc(token.imagePath), alt: '', showRing: token.showRing, ringColor: token.ringColor ?? undefined, cls: 'atlas-online-token__portrait' });
+  createTokenPortrait(main, { src: actions.imageSrc(token.imagePath), alt: '', look: portraitLookOf(token.token), cls: 'atlas-online-token__portrait' });
   main.createSpan({ cls: 'atlas-online-token__name', text: token.label });
   if (token.hidden) hiddenMark(main);
   main.addEventListener('click', () => actions.selectToken(token.tokenId));

@@ -8,6 +8,7 @@ import { TokenStatblockLinkService } from '../../../services/TokenStatblockLinkS
 import type { DiceAvatar, RollSourcePresentation } from './diceSourcePresentation';
 import { artSrc } from '../../../services/artStills';
 import { useArtStills } from '../../hooks/useArtStills';
+import { libraryTokenSubject } from '../../../tokenLooks/portraitLook';
 
 /**
  * Resolves the avatar for a roll at render time rather than storing a URL with
@@ -40,6 +41,8 @@ export function useDiceAvatar(source: DiceRollResult['source'], presentation?: R
     (state): string | undefined => (tokenId ? state.objects?.tokens?.[tokenId]?.ringColor : undefined),
     undefined,
   );
+  const mapLook = useOptionalAtlasStore((state) => (tokenId ? state.objects?.tokens?.[tokenId]?.look : undefined), undefined);
+  const mapAssetId = useOptionalAtlasStore((state) => (tokenId ? state.objects?.tokens?.[tokenId]?.assetId : undefined), undefined);
   // ponytail: read per render, so a re-link shows on the next re-render (the log
   // ticks every 10 s); subscribe to metadataCache 'changed' if that is too slow.
   const assets = AssetService.getInstance(app);
@@ -54,16 +57,22 @@ export function useDiceAvatar(source: DiceRollResult['source'], presentation?: R
   const imagePath = currentImagePath ?? linkedToken?.imagePath ?? lookup?.tokenImagePath ?? statblockImagePath;
   const file = imagePath ? app.vault.getAbstractFileByPath(imagePath) : null;
   const imageFile = file instanceof TFile ? file : null;
+  const libraryToken = currentImagePath === undefined && imageFile ? assets.findTokenAssetByImagePath(imageFile.path) : null;
   const showRing = currentImagePath !== undefined
     ? mapShowRing !== false
-    : libraryTokenShowsRing(assets, imageFile);
+    : libraryToken ? libraryToken.showRing !== false : false;
 
   // A video's first frame shows once it was taken
   const stillsTaken = useArtStills(app);
   const found = useMemo((): DiceAvatar | null => {
     const src = imageFile ? artSrc(app, imageFile) : null;
-    return src === null ? null : { src, showRing, ringColor };
-  }, [app, imageFile, showRing, ringColor, stillsTaken]);
+    if (src === null || !imageFile) return null;
+    // The look the canvas draws the map token in; else the library token's drawn with that art; any other art unframed
+    const token = currentImagePath !== undefined
+      ? { id: tokenId, assetId: mapAssetId, imagePath: currentImagePath, look: mapLook, showRing: mapShowRing, ringColor }
+      : libraryToken ? libraryTokenSubject(libraryToken) : { imagePath: imageFile.path, showRing: false };
+    return { src, showRing, ringColor, token };
+  }, [app, imageFile, showRing, ringColor, stillsTaken, currentImagePath, tokenId, mapAssetId, mapLook, mapShowRing, libraryToken]);
   return presentation === undefined ? found : presentation?.avatar ?? null;
 }
 
@@ -71,10 +80,4 @@ export function useDiceAvatar(source: DiceRollResult['source'], presentation?: R
 function linkedLibraryToken(assets: AssetService, statblockPath: string, recordedImagePath: string | undefined): TokenAsset | null {
   const linked = assets.loadedTokenAssets().filter((asset) => asset.statblockPath === statblockPath);
   return linked.find((asset) => asset.imagePath === recordedImagePath) ?? linked[0] ?? null;
-}
-
-function libraryTokenShowsRing(assets: AssetService, imageFile: TFile | null): boolean {
-  if (!imageFile) return false;
-  const asset = assets.findTokenAssetByImagePath(imageFile.path);
-  return asset ? asset.showRing !== false : false;
 }

@@ -93,13 +93,15 @@ describe('which tokens a players frame shows for rolls', () => {
       token('ringed', { ringColor: '#aa0000' }),
     ];
     const shown = shownRollTokens(scene(named), MAP, spritesOf(named), () => undefined);
-    expect(Object.fromEntries(shown)).toEqual({
+    expect(Object.fromEntries([...shown].map(([id, { token: _subject, ...face }]) => [id, face]))).toEqual({
       custom: { name: 'Grimfang', imagePath: 'tokens/custom.webp', showRing: true, ringColor: undefined, mapShowsNameplates: false },
       statblock: { name: 'Dire Wolf', imagePath: 'tokens/statblock.webp', showRing: true, ringColor: undefined, mapShowsNameplates: false },
       unread: { name: 'Unknown Creature', imagePath: 'tokens/unread.webp', showRing: true, ringColor: undefined, mapShowsNameplates: false },
       plain: { name: null, imagePath: undefined, showRing: false, ringColor: '#00ff00', mapShowsNameplates: false },
       ringed: { name: null, imagePath: 'tokens/ringed.webp', showRing: true, ringColor: '#aa0000', mapShowsNameplates: false },
     });
+    // The token its portrait's look is resolved from, beside the GM's map
+    expect(shown.get('ringed')?.token).toEqual({ id: 'ringed', imagePath: 'tokens/ringed.webp', ringColor: '#aa0000' });
     // The map's Show nameplates and a token's own go with it, for the roll to decide what players read
     const settings = scene(named, { tokenSettings: { showNameplates: true } });
     const own = [token('own', { showNameplate: true })];

@@ -5,7 +5,7 @@ import type { App } from 'obsidian';
 import { Trash2 } from 'lucide-react';
 import { useAnchoredPopoverVariants } from '../../../packages/components/primitives/dialogMotion';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
-import { TokenPortrait } from '../../../packages/components/shared/TokenPortrait';
+import { TokenLookPortrait } from '../../../packages/components/shared/TokenLookPortrait';
 import { useKeepInView } from '../../../packages/components/primitives/useKeepInView';
 import type { ImageBlock } from '../../model/templateTypes';
 import { valueText } from '../../values/valueText';
@@ -21,6 +21,7 @@ import { t } from '../../../i18n';
 import './token-socket.scss';
 import { portalHost } from '../../../host/portalHost';
 import { REFRESH_ASSETS } from '../../../services/assetEvents';
+import { libraryTokenSubject } from '../../../tokenLooks/portraitLook';
 
 export interface TokenSocketProps {
   block: ImageBlock;
@@ -133,7 +134,7 @@ export function TokenSocket({ block, art }: TokenSocketProps): React.JSX.Element
     const named = valueText(pane.read(field).value) !== '';
     // A portrait is the card's own drawing, which shows a linked token's art too where the note's cannot be shown.
     const shown = block.shape === 'token' && src
-      ? <TokenPortrait className="atlas-sb-token-image" src={src} alt="" showRing={sink.framed?.showRing !== false} />
+      ? <TokenLookPortrait className="atlas-sb-token-image" src={src} alt="" token={libraryTokenSubject(sink.framed)} />
       : art;
     return (
       <PanelSocket
@@ -149,7 +150,7 @@ export function TokenSocket({ block, art }: TokenSocketProps): React.JSX.Element
 
   // The card draws the values' image, not the plugin's art: the socket draws that itself.
   const shown = block.shape === 'token'
-    ? <TokenPortrait className="atlas-sb-token-image" src={src} alt="" showRing />
+    ? <TokenLookPortrait className="atlas-sb-token-image" src={src} alt="" token={libraryTokenSubject(null)} />
     : <img className="atlas-sb-portrait-image" src={src} alt="" draggable={false} decoding="async" />;
   return (
     <span className="atlas-sb-token-socket-host" data-shape={block.shape}>

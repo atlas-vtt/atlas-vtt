@@ -29,8 +29,8 @@ describe('the party on a scene', () => {
       { imagePath: 'art/aria.webp', assetId: 'aria', ringColor: '#00ff00' },
       { imagePath: 'art/unknown.webp' },
     ], records)).toEqual([
-      { id: 'brom', name: 'BROM', artPath: 'art/brom.webp', showRing: false },
-      { id: 'aria', name: 'ARIA', artPath: 'thumbs/aria.webp', showRing: true, ringColor: '#ff0000' },
+      { id: 'brom', name: 'BROM', artPath: 'art/brom.webp', token: { assetId: 'brom', imagePath: 'art/elsewhere.webp', showRing: false } },
+      { id: 'aria', name: 'ARIA', artPath: 'thumbs/aria.webp', token: { assetId: 'aria', imagePath: 'art/aria.webp', ringColor: '#ff0000' } },
     ]);
   });
 

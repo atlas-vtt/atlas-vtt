@@ -84,7 +84,7 @@ function statblockEntries(asset: AnyAsset, selectedAssets: AnyAsset[], deps: Ass
     const notePath = asset.statblockPath;
     return [
       // The statblock a held Mod shows over the card, kept until a press outside it
-      previewEntry(() => previewStatblockByHand(deps.app, notePath, { name: asset.name, imagePath: asset.imagePath, showRing: asset.showRing })),
+      previewEntry(() => previewStatblockByHand(deps.app, notePath, { name: asset.name, imagePath: asset.imagePath, showRing: asset.showRing, assetId: asset.id })),
       { type: 'item', label: t('assetGrid.openStatblock'), icon: 'scroll-text', onClick: () => deps.openStatblock(asset) },
       { type: 'item', label: t('am.menu.changeStatblock'), icon: 'file-text', onClick: () => deps.openStatblockLinkModal(asset) },
       { type: 'item', label: t('am.menu.unlinkStatblock'), icon: 'unlink', onClick: () => deps.unlinkStatblock(asset) },
