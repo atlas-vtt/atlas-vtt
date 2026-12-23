@@ -14,7 +14,7 @@ import { SettingsService } from '../../src/app/services/SettingsService';
 import type { GridSystem } from '../../src/app/grid/GridSystem';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
-/** The wooden rings as the map draws it and as a portrait shows it, with and without a colour. */
+/** The rings besides the stylesheet's iron one as the map draws it and as a portrait shows it, with and without a colour. */
 
 const SIDE = 200;
 const NO_ART = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -90,9 +90,9 @@ async function inPortrait(colour: string): Promise<Rgb> {
   return meanOf(picture);
 }
 
-const WOODEN = (Object.keys(TOKEN_RINGS) as TokenRingStyle[]).filter((style) => TOKEN_RINGS[style].wooden);
+const CHOSEN = (Object.keys(TOKEN_RINGS) as TokenRingStyle[]).filter((style) => style !== 'iron');
 
-it.each(WOODEN)('%s is brown without a colour and dyed in a token\'s colour, on the map as in a portrait', async (style) => {
+it.each(CHOSEN)('%s has its own colour without one and dyed in a token\'s colour, on the map as in a portrait', async (style) => {
   let redraw = (): void => undefined;
   factory.setTokenRingTextureReadyCallback(() => redraw());
   // From here on: the ring before it, already loaded, calls back at once.
@@ -104,8 +104,8 @@ it.each(WOODEN)('%s is brown without a colour and dyed in a token\'s colour, on 
     const [map, portrait] = [onMap(colour), await inPortrait(colour)];
     for (const channel of [0, 1, 2] as const) expect(Math.abs(map[channel] - portrait[channel]), `${colour}: ${map.join()} on the map, ${portrait.join()} in a portrait`).toBeLessThan(4);
     if (colour === '#ffffff') {
-      expect(map[0]).toBeGreaterThan(map[1] * 1.2);
-      expect(map[1]).toBeGreaterThan(map[2] * 1.2);
+      if (style === 'iron-slim') expect(Math.max(...map) / Math.min(...map), map.join()).toBeLessThan(1.1);
+      else for (const [more, less] of [[0, 1], [1, 2]] as const) expect(map[more]).toBeGreaterThan(map[less] * 1.2);
     } else {
       // The colour's own proportions, none of the brown left in them
       const wanted = [1, 3, 5].map((at) => Number.parseInt(colour.slice(at, at + 2), 16));

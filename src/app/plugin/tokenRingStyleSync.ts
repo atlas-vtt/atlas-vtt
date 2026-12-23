@@ -1,13 +1,13 @@
 import type { Plugin } from 'obsidian';
 import { dataUrlToArrayBuffer } from '../audio/dataUrl';
-import { setTokenRingStyle, TOKEN_RINGS, type TokenRingStyle } from '../pixi/token-renderer/tokenRingStyle';
+import { DEFAULT_TOKEN_RING_STYLE, setTokenRingStyle, TOKEN_RINGS, type TokenRingStyle } from '../pixi/token-renderer/tokenRingStyle';
 import { inEveryDocument } from '../platform/atlasDocuments';
 import type { SettingsService } from '../services/SettingsService';
-import './wood-token-rings.scss';
+import './chosen-token-rings.scss';
 
-/** On `body` while the tokens' rings are wooden (`wood-token-rings.scss`). */
-export const WOOD_RINGS_CLASS = 'atlas-wood-token-rings';
-const WOOD_RING_PROPERTY = '--atlas-wood-ring-image';
+/** On `body` while the tokens' rings are not the iron ones `token-portrait.scss` draws (`chosen-token-rings.scss`). */
+export const CHOSEN_RINGS_CLASS = 'atlas-chosen-token-rings';
+const CHOSEN_RING_PROPERTY = '--atlas-chosen-ring-image';
 
 /** An address for a stylesheet: a data URI as a blob, which every portrait would otherwise parse again (#137). */
 function stylesheetAddress(picture: string): string {
@@ -29,9 +29,9 @@ export function registerTokenRingStyleSync(plugin: Plugin, settings: SettingsSer
   };
   const apply = (doc: Document): void => {
     const style = settings.get('tokenRing');
-    const { wooden } = TOKEN_RINGS[style];
-    if (wooden) doc.body.style.setProperty(WOOD_RING_PROPERTY, `url("${addressOf(style)}")`);
-    doc.body.toggleClass(WOOD_RINGS_CLASS, wooden);
+    const chosen = style !== DEFAULT_TOKEN_RING_STYLE;
+    if (chosen) doc.body.style.setProperty(CHOSEN_RING_PROPERTY, `url("${addressOf(style)}")`);
+    doc.body.toggleClass(CHOSEN_RINGS_CLASS, chosen);
   };
   const applyAll = (): void => {
     setTokenRingStyle(settings.get('tokenRing'));
@@ -42,8 +42,8 @@ export function registerTokenRingStyleSync(plugin: Plugin, settings: SettingsSer
     apply(doc);
     return () => {
       documents.delete(doc);
-      doc.body.removeClass(WOOD_RINGS_CLASS);
-      doc.body.style.removeProperty(WOOD_RING_PROPERTY);
+      doc.body.removeClass(CHOSEN_RINGS_CLASS);
+      doc.body.style.removeProperty(CHOSEN_RING_PROPERTY);
     };
   });
   applyAll();

@@ -20,6 +20,7 @@ export const appearance: Translation = {
   'appearance.ivyNatural': 'Природный',
   'appearance.tokenRing': 'Кольцо токена',
   'appearance.tokenRingIron': 'Железо',
+  'appearance.tokenRingIronSlim': 'Тонкое железо',
   'appearance.tokenRingWalnut': 'Орех',
   'appearance.tokenRingWalnutSlim': 'Тонкий орех',
   'appearance.tokenRingOak': 'Дуб',

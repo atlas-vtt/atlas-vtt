@@ -1,10 +1,11 @@
 import ironRingUrl from '../../assets/token-ring.webp';
+import slimIronRingUrl from '../../assets/token-ring-iron-slim.avif';
 import oakRingUrl from '../../assets/token-ring-oak.avif';
 import slimWoodRingUrl from '../../assets/token-ring-wood-slim.avif';
 import woodRingUrl from '../../assets/token-ring-wood.avif';
 
 /** What the tokens' rings are made of. The ids are stored in the settings. */
-export type TokenRingStyle = 'iron' | 'wood' | 'wood-slim' | 'oak';
+export type TokenRingStyle = 'iron' | 'iron-slim' | 'wood' | 'wood-slim' | 'oak';
 
 export const DEFAULT_TOKEN_RING_STYLE: TokenRingStyle = 'iron';
 
@@ -21,15 +22,14 @@ interface TokenRingLook {
   readonly picture: string;
   /** Measured from the picture by `tokenRingOpening.gpu.test.ts`. */
   readonly opening: TokenRingOpening;
-  /** Its picture has a colour of its own, which a token's colour takes the place of. */
-  readonly wooden: boolean;
 }
 
 export const TOKEN_RINGS: Readonly<Record<TokenRingStyle, TokenRingLook>> = {
-  iron: { picture: ironRingUrl, opening: { y: -0.048, radius: 0.715 }, wooden: false },
-  wood: { picture: woodRingUrl, opening: { y: -0.048, radius: 0.715 }, wooden: true },
-  'wood-slim': { picture: slimWoodRingUrl, opening: { y: -0.026, radius: 0.825 }, wooden: true },
-  oak: { picture: oakRingUrl, opening: { y: 0, radius: 0.795 }, wooden: true },
+  iron: { picture: ironRingUrl, opening: { y: -0.048, radius: 0.715 } },
+  'iron-slim': { picture: slimIronRingUrl, opening: { y: 0, radius: 0.794 } },
+  wood: { picture: woodRingUrl, opening: { y: -0.048, radius: 0.715 } },
+  'wood-slim': { picture: slimWoodRingUrl, opening: { y: -0.026, radius: 0.825 } },
+  oak: { picture: oakRingUrl, opening: { y: 0, radius: 0.795 } },
 };
 
 /** The tint of a ring without a colour: its picture as it is. */

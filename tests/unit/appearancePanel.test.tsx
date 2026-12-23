@@ -101,6 +101,8 @@ it('chooses what the tokens\' rings are made of', () => {
   expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('wood');
   act(() => { fireEvent.click(ring('Slim walnut')); });
   expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('wood-slim');
+  act(() => { fireEvent.click(ring('Slim iron')); });
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('iron-slim');
   act(() => { fireEvent.click(ring('Oak')); });
   expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('oak');
   expect(ring('Iron').getAttribute('aria-checked')).toBe('false');

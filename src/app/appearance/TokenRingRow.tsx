@@ -10,6 +10,7 @@ import './token-ring-choice.scss';
 
 const RINGS: readonly { style: TokenRingStyle; label: string }[] = [
   { style: 'iron', label: t('appearance.tokenRingIron') },
+  { style: 'iron-slim', label: t('appearance.tokenRingIronSlim') },
   { style: 'wood', label: t('appearance.tokenRingWalnut') },
   { style: 'wood-slim', label: t('appearance.tokenRingWalnutSlim') },
   { style: 'oak', label: t('appearance.tokenRingOak') },

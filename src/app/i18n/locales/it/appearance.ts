@@ -20,6 +20,7 @@ export const appearance = {
   "appearance.ivyNatural": "Naturale",
   "appearance.tokenRing": "Anello del token",
   "appearance.tokenRingIron": "Ferro",
+  "appearance.tokenRingIronSlim": "Ferro sottile",
   "appearance.tokenRingWalnut": "Noce",
   "appearance.tokenRingWalnutSlim": "Noce sottile",
   "appearance.tokenRingOak": "Rovere",

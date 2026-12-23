@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { App, Plugin } from 'obsidian';
 import { SettingsService } from '../../src/app/services/SettingsService';
-import { registerTokenRingStyleSync, WOOD_RINGS_CLASS } from '../../src/app/plugin/tokenRingStyleSync';
+import { registerTokenRingStyleSync, CHOSEN_RINGS_CLASS } from '../../src/app/plugin/tokenRingStyleSync';
 import { onTokenRingStyleChange, setTokenRingStyle, tokenRingStyle } from '../../src/app/pixi/token-renderer/tokenRingStyle';
 
 vi.mock('../../src/app/assets/token-ring-wood.avif', () => ({ default: `data:image/avif;base64,${btoa('wood')}` }));
@@ -43,32 +43,32 @@ it('turns the rings wooden on the maps and in every window, also one opened late
   const { settings, popOut, unload } = atlas();
   const redrawn = vi.fn();
   const stop = onTokenRingStyleChange(redrawn);
-  expect(document.body.classList.contains(WOOD_RINGS_CLASS)).toBe(false);
+  expect(document.body.classList.contains(CHOSEN_RINGS_CLASS)).toBe(false);
 
   settings.set('tokenRing', 'wood');
   expect(tokenRingStyle()).toBe('wood');
   expect(redrawn).toHaveBeenCalledTimes(1);
   const popout = popOut();
   for (const { body } of [document, popout]) {
-    expect(body.classList.contains(WOOD_RINGS_CLASS)).toBe(true);
-    expect(body.style.getPropertyValue('--atlas-wood-ring-image')).toBe('url("blob:4")');
+    expect(body.classList.contains(CHOSEN_RINGS_CLASS)).toBe(true);
+    expect(body.style.getPropertyValue('--atlas-chosen-ring-image')).toBe('url("blob:4")');
   }
   // One picture for all windows
   expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
 
   settings.set('tokenRing', 'iron');
   expect(tokenRingStyle()).toBe('iron');
-  expect(popout.body.classList.contains(WOOD_RINGS_CLASS)).toBe(false);
+  expect(popout.body.classList.contains(CHOSEN_RINGS_CLASS)).toBe(false);
 
   settings.set('tokenRing', 'oak');
   expect(tokenRingStyle()).toBe('oak');
-  for (const { body } of [document, popout]) expect(body.style.getPropertyValue('--atlas-wood-ring-image')).toBe('url("blob:7")');
+  for (const { body } of [document, popout]) expect(body.style.getPropertyValue('--atlas-chosen-ring-image')).toBe('url("blob:7")');
 
   settings.set('tokenRing', 'wood');
-  expect(popout.body.style.getPropertyValue('--atlas-wood-ring-image')).toBe('url("blob:4")');
+  expect(popout.body.style.getPropertyValue('--atlas-chosen-ring-image')).toBe('url("blob:4")');
   expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
   unload();
-  expect(document.body.classList.contains(WOOD_RINGS_CLASS)).toBe(false);
+  expect(document.body.classList.contains(CHOSEN_RINGS_CLASS)).toBe(false);
   expect(vi.mocked(URL.revokeObjectURL).mock.calls).toEqual([['blob:4'], ['blob:7']]);
   stop();
 });

@@ -21,6 +21,7 @@ export const appearance = {
   'appearance.ivyNatural': 'Natural',
   'appearance.tokenRing': 'Token ring',
   'appearance.tokenRingIron': 'Iron',
+  'appearance.tokenRingIronSlim': 'Slim iron',
   'appearance.tokenRingWalnut': 'Walnut',
   'appearance.tokenRingWalnutSlim': 'Slim walnut',
   'appearance.tokenRingOak': 'Oak',

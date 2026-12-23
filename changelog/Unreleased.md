@@ -9,7 +9,7 @@
 - **Extra turns:** Right-click a card in the tracker and pick "Add Another Turn" for a creature that acts several times a round.
 - **Abilities with uses:** Switch uses on for a list in the template editor. They are spent on the line and come back with a rest.
 - **Feats, spells and boons as notes:** Keep them in a base and give them to a character as an ability.
-- **Wooden token rings:** Pick Walnut, Slim walnut or Oak instead of Iron under Token ring in Appearance settings, and every token on your maps, in the player window and in Atlas' lists and statblocks wears one. A ring with a colour turns to stained wood.
+- **More token rings:** Pick Slim iron, Walnut, Slim walnut or Oak under Token ring in Appearance settings, and every token on your maps, in the player window and in Atlas' lists and statblocks wears one. A wooden ring with a colour turns to stained wood.
 
 ## Atlas Online
 

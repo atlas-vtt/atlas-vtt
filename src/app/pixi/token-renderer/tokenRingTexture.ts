@@ -46,7 +46,7 @@ async function loadRings(style: TokenRingStyle): Promise<RingTextures | null> {
       },
     });
     if (!(texture instanceof Texture) || texture === Texture.EMPTY) return null;
-    const rings = { bare: texture, dyed: TOKEN_RINGS[style].wooden ? withoutColour(texture) : texture };
+    const rings = { bare: texture, dyed: style !== 'iron' ? withoutColour(texture) : texture };
     loadedRings.set(style, rings);
     return rings;
   } catch (error) {
@@ -57,7 +57,7 @@ async function loadRings(style: TokenRingStyle): Promise<RingTextures | null> {
 
 /**
  * The ring in greys, to multiply a colour into: brown under blue or violet comes out near black.
- * `wood-token-rings.scss` takes the colour out of a portrait's ring by the same blend.
+ * `chosen-token-rings.scss` takes the colour out of a portrait's ring by the same blend.
  */
 function withoutColour(ring: Texture): Texture {
   const { width, height } = ring.source;
