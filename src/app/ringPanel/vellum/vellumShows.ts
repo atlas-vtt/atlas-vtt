@@ -33,7 +33,7 @@ const counted = new WeakMap<AlphaMask, Map<string, number>>();
 
 function clearOf(mask: AlphaMask, size: Size, frame: VellumFrame): number {
   let known = counted.get(mask);
-  if (!known) counted.set(mask, known = new Map());
+  if (!known) counted.set(mask, known = new Map<string, number>());
   const key = frameKey(frame);
   let clear = known.get(key);
   if (clear === undefined) known.set(key, clear = clearInOpening(mask, size, frame.placement, frame.aspect));
