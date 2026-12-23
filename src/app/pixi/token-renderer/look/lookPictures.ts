@@ -21,6 +21,8 @@ interface Picture {
   holds: number;
   texture: Texture | null;
   failed: boolean;
+  /** Whether its load has ended: until then the entry stays, held or not, since PIXI hands a second load of the URL the same texture. */
+  done: boolean;
   settled: Promise<void>;
   grey: Texture | null;
 }
@@ -31,13 +33,24 @@ function load(url: string, picture: Picture): Promise<void> {
   return loadAsset<Texture>({ src: url, parser: 'texture', data: { autoGenerateMipmaps: true, scaleMode: 'linear' } })
     .then((texture) => {
       if (!(texture instanceof Texture) || texture === Texture.EMPTY) throw new Error('not a picture');
-      if (pictures.get(url) === picture) picture.texture = texture;
-      else void unloadAsset(url);
+      picture.texture = texture;
     })
     .catch((error: unknown) => {
       console.warn(`[TokenLook] A picture of a token's look could not be loaded (${url.slice(0, 80)}):`, error);
       picture.failed = true;
+    })
+    .finally(() => {
+      picture.done = true;
+      if (picture.holds === 0) forget(url, picture);
     });
+}
+
+/** Unloads a picture nobody holds any more. */
+function forget(url: string, picture: Picture): void {
+  if (pictures.get(url) !== picture) return;
+  pictures.delete(url);
+  if (picture.grey !== picture.texture) picture.grey?.destroy(true);
+  if (picture.texture) void unloadAsset(url);
 }
 
 /**
@@ -47,7 +60,7 @@ function load(url: string, picture: Picture): Promise<void> {
 export function holdPicture(url: string): PictureHold {
   let picture = pictures.get(url);
   if (!picture) {
-    const made: Picture = { holds: 0, texture: null, failed: false, settled: Promise.resolve(), grey: null };
+    const made: Picture = { holds: 0, texture: null, failed: false, done: false, settled: Promise.resolve(), grey: null };
     made.settled = load(url, made);
     pictures.set(url, made);
     picture = made;
@@ -67,10 +80,7 @@ export function holdPicture(url: string): PictureHold {
     release: () => {
       if (released) return;
       released = true;
-      if (--held.holds > 0 || pictures.get(url) !== held) return;
-      pictures.delete(url);
-      if (held.grey !== held.texture) held.grey?.destroy(true);
-      if (held.texture) void unloadAsset(url);
+      if (--held.holds === 0 && held.done) forget(url, held);
     },
   };
 }

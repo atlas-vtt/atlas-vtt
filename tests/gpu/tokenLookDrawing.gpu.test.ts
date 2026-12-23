@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { GridSystem } from '../../src/app/grid/GridSystem';
 import { DownedTokenOverlay } from '../../src/app/pixi/token-renderer/DownedTokenOverlay';
 import { composedPictureCount } from '../../src/app/pixi/token-renderer/look/composedPictures';
-import { heldPictureCount } from '../../src/app/pixi/token-renderer/look/lookPictures';
+import { heldPictureCount, holdPicture } from '../../src/app/pixi/token-renderer/look/lookPictures';
 import { LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL } from '../../src/app/pixi/token-renderer/look/TokenLookDrawing';
 import { SpriteFactory } from '../../src/app/pixi/token-renderer/SpriteFactory';
 import { footprintRingOf } from '../../src/app/pixi/token-renderer/tokenArtwork';
@@ -267,5 +267,22 @@ describe('effects', () => {
     expect(parts.some((part) => part.mask)).toBe(false);
     expect(parts.some((part) => part.filters && [part.filters].flat().length > 0)).toBe(false);
     expect(group.getChildByLabel('tokenArt', true)).toBeInstanceOf(Mesh);
+  });
+});
+
+describe('the pictures of looks', () => {
+  it('keeps a picture let go of while it loads for whoever holds it again meanwhile, and unloads it after the last hold', async () => {
+    const url = solidPicture('#123456', 32);
+    const first = holdPicture(url);
+    first.release();
+    const second = holdPicture(url);
+    await second.settled;
+    await first.settled;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(second.texture?.destroyed).toBe(false);
+    expect(second.texture?.source.width).toBe(32);
+    const count = heldPictureCount();
+    second.release();
+    expect(heldPictureCount()).toBe(count - 1);
   });
 });
