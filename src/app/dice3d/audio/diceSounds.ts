@@ -80,7 +80,7 @@ export function rattle(pan = 0): void {
 }
 
 export function resultSound(crit: DiceCrit, when: number, cardVolume?: number): void {
-  voice({ urls: POOLS.seat, gain: 0.59, rate: jitter(0.064), when, cardVolume });
+  voice({ urls: POOLS.seat, gain: 0.43, highpass: 69, lowpass: 6300, rate: jitter(0.064), when, cardVolume });
   // Leave the snap clear before the short pitched part of the landing.
   const at = when + 0.084;
   if (crit === 'high') {

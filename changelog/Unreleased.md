@@ -33,7 +33,7 @@
 
 ## Improved
 
-- Dice tumble, bounce and rock onto their last face. A warm rush builds under each knock against the tray. Sparks skim off the last edge and fade around the number. Rolls land with a deep snap and a changing note, with a bright chime for critical successes and a low thud for critical failures.
+- Dice tumble, bounce and rock onto their last face. A soft swish builds to the last turn, with a knock each time the die hits the tray edge. Sparks skim off the last edge and fade around the number. The landing note varies from roll to roll. Critical successes ring out and critical failures end with a low thud.
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
 - **Remote:** It shows your character's hit points, its ruler turns corners, and a table that starts with phones as remotes tells you so.
 - **Pins for players:** Show a pin's name, lock a pin, and turn off the tick and the log line for opened pins.

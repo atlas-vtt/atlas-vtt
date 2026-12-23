@@ -21,6 +21,11 @@ function peak(buffer: AudioBuffer, channel: number, from = 0, to = buffer.durati
   return samples.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
 }
 
+function rms(data: Float32Array, from: number, to: number): number {
+  const samples = data.subarray(from * RATE, to * RATE);
+  return Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
+}
+
 async function bandLevel(mix: AudioBuffer, type: BiquadFilterType, hz: number): Promise<(from: number, to: number) => number> {
   const render = new OfflineAudioContext(2, mix.length, RATE);
   const source = render.createBufferSource();
@@ -31,17 +36,14 @@ async function bandLevel(mix: AudioBuffer, type: BiquadFilterType, hz: number): 
   source.connect(filter).connect(render.destination);
   source.start();
   const data = (await render.startRendering()).getChannelData(0);
-  return (from: number, to: number): number => {
-    const samples = data.subarray(from * RATE, to * RATE);
-    return Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
-  };
+  return (from, to) => rms(data, from, to);
 }
 
 describe('dice rendered through Web Audio', () => {
   let context: OfflineAudioContext;
 
   beforeEach(async () => {
-    context = new OfflineAudioContext(2, 2 * RATE, RATE);
+    context = new OfflineAudioContext(2, 3.5 * RATE, RATE);
     vi.spyOn(Math, 'random').mockImplementation(seededRandom(742));
     // The test advances the audio clock explicitly at each animation event.
     vi.stubGlobal('AudioContext', class {
@@ -60,12 +62,17 @@ describe('dice rendered through Web Audio', () => {
     vi.restoreAllMocks();
   });
 
-  it.each([0.75, 1.65])('sounds from launch to the last turn of a %s second throw', async (duration) => {
+  it.each([0.75, 1.65, 3.2])('swells from a soft start into the last turn of a %s second throw', async (duration) => {
     rollStart(duration);
     const mix = await context.startRendering();
     for (const channel of [0, 1]) {
-      expect(peak(mix, channel, 0, 0.1)).toBeGreaterThan(0.075);
-      expect(peak(mix, channel, duration - 0.12, duration)).toBeGreaterThan(0.02);
+      const data = mix.getChannelData(channel);
+      const opening = rms(data, 0, 0.1);
+      const middle = rms(data, duration * 0.4, duration * 0.6);
+      expect(opening).toBeGreaterThan(0.002);
+      expect(peak(mix, channel, 0, 0.1)).toBeLessThan(0.05);
+      expect(middle).toBeGreaterThan(2 * opening);
+      expect(rms(data, duration - 0.12, duration)).toBeGreaterThan(1.3 * middle);
       expect(peak(mix, channel)).toBeLessThan(1);
     }
   });
@@ -83,11 +90,14 @@ describe('dice rendered through Web Audio', () => {
     const bass = await bandLevel(mix, 'lowpass', 140);
     const body = await bandLevel(mix, 'bandpass', 480);
     const edges = await bandLevel(mix, 'highpass', 3400);
+    expect(bass(0, 0.17)).toBeLessThan(0.015);
     expect(bass(1.25, 1.55)).toBeGreaterThan(0.01);
+    expect(bass(1.25, 1.55)).toBeLessThan(0.04);
     expect(body(1.05, 1.4)).toBeGreaterThan(0.014);
     expect(edges(1.3, 1.6)).toBeGreaterThan(2 * edges(0.35, 0.7));
     expect(edges(1.6, 1.66)).toBeGreaterThan(3 * edges(1.7, 1.85));
     expect(bass(1.8, 2)).toBeGreaterThan(0.01);
+    expect(bass(1.8, 2)).toBeLessThan(0.065);
     expect(peak(mix, 0)).toBeLessThan(1);
   });
 
@@ -122,7 +132,7 @@ describe('dice rendered through Web Audio', () => {
     rollEnd(roll);
     await resume();
     const mix = await rendered;
-    expect(peak(mix, 0, 0, 0.3)).toBeGreaterThan(0.075);
+    expect(rms(mix.getChannelData(0), 0.2, 0.33)).toBeGreaterThan(0.01);
     expect(peak(mix, 0, 0.37)).toBe(0);
     expect(peak(mix, 1, 0.37)).toBe(0);
   });
