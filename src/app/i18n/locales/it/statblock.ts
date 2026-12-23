@@ -34,6 +34,7 @@ export const statblock = {
   "statblock.counterUses": "Usi di {name}",
   "statblock.countersNameFirst": "Assegna prima un nome ai contatori: fai clic sulla loro etichetta nella scheda.",
   "statblock.trackedNowhere": "{label} viene conservato con il token del personaggio o con la campagna che sta giocando: posiziona il personaggio su una mappa o gioca la sua campagna",
+  "statblock.playersComment": "I giocatori possono solo leggere un valore che contiene un %%commento%%, e non vedono mai il commento.",
   "statblock.playersEdit": "Può modificare",
   "statblock.playersHidden": "Nascosto",
   "statblock.playersMissPart": "I giocatori lo vedono senza le parti calcolate da {names}, che per loro è nascosto.",

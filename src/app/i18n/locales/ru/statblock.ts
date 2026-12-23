@@ -41,6 +41,7 @@ export const statblock: Translation = {
   'statblock.playerPage': 'Страница игрока',
   'statblock.playerPageSheet': 'Лист',
   'statblock.players': 'Игроки',
+  'statblock.playersComment': 'Значение, в котором есть %%комментарий%%, игроки могут только читать, а сам комментарий никогда не видят.',
   'statblock.playersEdit': 'Можно менять',
   'statblock.playersHidden': 'Скрыто',
   'statblock.playersMissPart': 'Игроки видят это без частей, вычисляемых из скрытого от них значения ({names}).',

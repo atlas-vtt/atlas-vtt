@@ -34,6 +34,7 @@ export const statblock: Translation = {
   'statblock.playerPage': '玩家页面',
   'statblock.playerPageSheet': '角色卡',
   'statblock.players': '玩家',
+  'statblock.playersComment': '含有 %%注释%% 的值，玩家只能查看，且永远看不到注释。',
   'statblock.playersEdit': '可编辑',
   'statblock.playersHidden': '隐藏',
   'statblock.playersMissPart': '玩家看到此项时不含由对他们隐藏的 {names} 计算的部分。',

@@ -7,7 +7,7 @@ import { playerAccessChoices, withPlayerAccess } from '../../../model/playerSett
 import type { FieldKey, PlayerAccess, StatblockTemplate, TemplateBlock, TemplateField } from '../../../model/templateTypes';
 import { useTemplateEditor } from '../editorContext';
 import { boundFieldOf } from '../inspector/blockEdits';
-import { SelectSetting } from '../inspector/InspectorControls';
+import { SelectSetting, SettingNote } from '../inspector/InspectorControls';
 import type { EditorSession } from '../sessionTypes';
 
 const LABELS: Readonly<Record<PlayerAccess, () => string>> = {
@@ -34,7 +34,8 @@ interface PlayersSettingProps {
  * What players may do with a tile's values: change them, only see them, or not see them at all.
  * The default comes first; a spell list is never changed by a player, so it offers only the other
  * two. Where the tile's fields differ (set by hand in the file), the strictest shows, and a choice
- * sets them all in one step.
+ * sets them all in one step. A value they may change is still only theirs to read where a note's
+ * value holds a comment of the GM's (`withCommentsKept`), which no template tells, so the row says it.
  */
 export function PlayersSetting({ block, session }: PlayersSettingProps): React.JSX.Element | null {
   const { template } = useTemplateEditor().snapshot;
@@ -44,11 +45,14 @@ export function PlayersSetting({ block, session }: PlayersSettingProps): React.J
   const choices = playerAccessChoices(fields);
   const value = fields.map((field) => playerAccess(template, field.key)).reduce(stricter);
   return (
-    <SelectSetting<PlayerAccess>
-      label={t('statblock.players')}
-      value={value}
-      options={choices.map((access) => ({ value: access, label: LABELS[access]() }))}
-      onChange={(access) => session.apply((current) => withPlayerAccess(current, keys, access))}
-    />
+    <>
+      <SelectSetting<PlayerAccess>
+        label={t('statblock.players')}
+        value={value}
+        options={choices.map((access) => ({ value: access, label: LABELS[access]() }))}
+        onChange={(access) => session.apply((current) => withPlayerAccess(current, keys, access))}
+      />
+      {value === 'edit' && <SettingNote>{t('statblock.playersComment')}</SettingNote>}
+    </>
   );
 }

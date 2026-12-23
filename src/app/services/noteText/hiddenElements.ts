@@ -19,6 +19,19 @@ const STYLE_IN_DOUBT = /[&\\]|\/\*/;
 /** What may hold an end tag that ends nothing, or make one of what looks like none. */
 const NOT_WORDS = /[`$\\]|~~~|%%|<!--/;
 
+/** What of a paragraph may stand before a span of code that nobody reads otherwise: words, and code whose backticks end on its line. Three may begin a fence. */
+const BEFORE_CODE = /^(?:[^`<$\\]|(``?)[^`\n]+\1(?!`))*?(``?)$/;
+
+/** Whether the `<` at `at` begins a tag that is all a span of code holds (`` `<canvas>` ``): the name of a tag there, and no tag. */
+function isNamedInCode(text: string, start: number, at: number): boolean {
+  const end = text[at - 1] === '`' ? tagEnd(text, at) : null;
+  if (end === null) return false;
+  let from = text.lastIndexOf('\n', at) + 1;
+  while (from > start && !/^[ \t>]*$/.test(text.slice(text.lastIndexOf('\n', from - 2) + 1, from - 1))) from = text.lastIndexOf('\n', from - 2) + 1;
+  const marks = BEFORE_CODE.exec(text.slice(Math.max(from, start), at))?.[2];
+  return marks !== undefined && text.startsWith(marks, end) && text[end + marks.length] !== '`';
+}
+
 type Hiding = 'shown' | 'hidden' | 'in doubt';
 
 function hidingOf(name: string, attributes: string): Hiding {
@@ -117,7 +130,7 @@ class ElementReader {
 export function hideElements(text: string, start: number, findings: Findings): void {
   const reader = new ElementReader(text, findings.hidden);
   for (let at = text.indexOf('<', start); at >= 0 && at < findings.doubtFrom;) {
-    const reading = reader.read(at);
+    const reading = reader.read(at) ?? (isNamedInCode(text, start, at) ? { end: at + 1, hidden: false } : null);
     if (reading === null) return findings.inDoubt(at, 'an element of HTML that hides its words');
     if (reading.hidden) findings.hide(at, reading.end);
     at = text.indexOf('<', reading.end);

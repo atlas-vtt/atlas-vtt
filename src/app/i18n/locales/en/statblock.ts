@@ -29,6 +29,7 @@ export const statblock = {
   'statblock.playerPage': 'Players\' page',
   'statblock.playerPageSheet': 'Sheet',
   'statblock.players': 'Players',
+  'statblock.playersComment': 'Players can only read a value with a %%comment%% in it, and never see the comment.',
   'statblock.playersEdit': 'Can edit',
   'statblock.playersHidden': 'Hidden',
   'statblock.playersMissPart': 'Players see this without the parts worked out from {names}, which is hidden from them.',

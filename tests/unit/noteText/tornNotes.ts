@@ -23,8 +23,8 @@ const INSIDE = ['SECRET', ' SECRET ', 'SECRET `SECRET` SECRET', '**SECRET**', ' 
 const LONG = ['SECRET', 'SECRET\n\nSECRET', '# SECRET\n\n- SECRET\n  - SECRET', '```statblock\nSECRET\n```\nSECRET', '```\nSECRET\n```', '> SECRET\n\nSECRET', '| SECRET | SECRET |\n| - | - |', '```\nSECRET', '<div>\nSECRET\n\nSECRET</div>'];
 const LONE = ['50%%', '5%% ', '`%%`', '`<!--`', '$50%%$', '\\%%', '%%%', '<b title="%%">x</b>', '<b title="<!--">x</b>', '[x%%](y.md)', '[[a%%b]]', '\n```\na %% b\n```\n', '\t5%% ', '<div>%%</div>', '$$\n1%%\n$$', '-->', '`-->`', '%%%%'];
 const WORDS = [
-  'words ', 'words', ' ', '\n', '\n\n', '\n\n', '\n- ', '\n  - ', '\n1. ', '\n> ', '\n>> ', '\n\n- > ', '\n    ', '\n\t', '\n# ', '\n---\n', '\n| a | b |\n| - | - |\n| ', ' | ', '`', '``', '```', '\n```\n', '\n```text\n', '\n~~~\n', '\n  ```\n', '\n\t```\n', '\n    ```md\n', '\n> ```\n', '\n- ```\n', '\n````\n',
-  '`x`', '[', ']', '](', ')', '[[', ']]', '[x](y.md)', '[[Inn|the inn]]', '$', '$$', '\n$$\n', '\\', '<', '>', '<b>', '</b>', '<div>', '</div>', '\n<div>\n', '\n</div>\n', '</span>', '<span>', '<br>', '<b title="', '"', "'", '<https://a.b/c>', 'x](<https://a.b/> "t")', '[^1]', '\n[^1]: ', '&', '**', '*', '5% ', '\r\n',
+  'words ', 'words', ' ', '\n', '\n\n', '\n\n', '\n- ', '\n  - ', '\n1. ', '\n> ', '\n>> ', '\n\n- > ', '\n    ', '\n\t', '\n# ', '\n---\n', '\n| a | b |\n| - | - |\n| ', ' | ', '`', '``', '```', '\n```\n', '\n```text\n', '\n~~~\n', '\n  ```\n', '\n\t```\n', '\n    ```md\n', '\n> ```\n', '\n- ```\n', '\n````\n', '\n ```\n', '\n   ```\n', '\n> ```\n', '\n>   ```\n', '\n  - ```\n',
+  '`x`', '`<canvas>`', '``<b hidden>``', '[', ']', '](', ')', '[[', ']]', '[x](y.md)', '[[Inn|the inn]]', '$', '$$', '\n$$\n', '\\', '<', '>', '<b>', '</b>', '<div>', '</div>', '\n<div>\n', '\n</div>\n', '</span>', '<span>', '<br>', '<b title="', '"', "'", '<https://a.b/c>', 'x](<https://a.b/> "t")', '[^1]', '\n[^1]: ', '&', '**', '*', '5% ', '\r\n',
 ];
 
 const pick = (random: Random, from: readonly string[]): string => from[Math.floor(random() * from.length)] ?? '';

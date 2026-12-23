@@ -127,7 +127,7 @@ function abilityEntries(build: SheetBuild, block: EntriesBlock, parts: readonly 
   const shownList = Array.isArray(shown) ? shown : [shown];
   const asWritten = readField(build.shown.record, field).value;
   const writtenList = Array.isArray(asWritten) ? asWritten : [asWritten];
-  return keyedEntryItems(readField(build.record, field).value).map(({ key, index }): AbilityEntry => {
+  return keyedEntryItems(asWritten).map(({ key, index }): AbilityEntry => {
     const content = readEntry(build, entryContent(shownList[index], shape, parts));
     build.texts.nameLinks(field.key, key, nameLinkTarget(entryName(writtenList[index], shape) ?? ''));
     const written = edit ? writtenEntry(build, entryContent(writtenList[index], shape, parts), content) : undefined;

@@ -29,6 +29,7 @@ export const statblock: Translation = {
   'statblock.playerPage': 'Seite der Spieler',
   'statblock.playerPageSheet': 'Bogen',
   'statblock.players': 'Spieler',
+  'statblock.playersComment': 'Einen Wert mit einem %%Kommentar%% können Spieler nur lesen, und den Kommentar sehen sie nie.',
   'statblock.playersEdit': 'Dürfen bearbeiten',
   'statblock.playersHidden': 'Verborgen',
   'statblock.playersMissPart': 'Spieler sehen das ohne die Teile, die aus {names} berechnet werden, was ihnen verborgen ist.',
