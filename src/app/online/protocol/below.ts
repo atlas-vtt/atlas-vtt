@@ -1,6 +1,7 @@
 import { isCount, isSide, parseAsset, type AssetRef } from './asset.ts';
 import { parseFog, type SharedFog } from './fog.ts';
 import { parseSight, parseWalls, parseZones, type SharedSight, type SharedWall, type SharedZone } from './lighting.ts';
+import { parseLookName, parseLookTable, type SharedLooks } from './looks.ts';
 import { isRecord } from './shape.ts';
 import { COLOUR_PATTERN, MAX_TOKENS, TOKEN_ID_PATTERN } from './tokens.ts';
 
@@ -47,11 +48,15 @@ export interface SharedBelowGround {
   readonly fog: SharedFog;
 }
 
-/** How a token on a floor below looks: its artwork and its ring's colour (null: no ring). Its place and size are the sight's (`SightToken`). */
+/**
+ * How a token on a floor below looks: its artwork, its ring's colour (null: no ring) and the look it wears, by
+ * its name in the `below-sight` message's table (absent: Atlas's ring or none, and from older GMs). Its place and size are the sight's (`SightToken`).
+ */
 export interface SharedBelowToken {
   readonly id: string;
   readonly art: AssetRef | null;
   readonly ring: string | null;
+  readonly look?: string;
 }
 
 /** The parts of a floor below that change while it is played: the lights that reach the openings, the tokens that see that floor and those players see through the openings. */
@@ -65,8 +70,8 @@ export type BelowMessage =
   | { readonly t: 'below'; readonly scene: string; readonly view: SharedBelowView | null }
   /** The ground of each floor of the last `below`, in its order. */
   | { readonly t: 'below-ground'; readonly scene: string; readonly floors: readonly SharedBelowGround[] }
-  /** The lights and tokens of each floor of the last `below`, in its order. */
-  | { readonly t: 'below-sight'; readonly scene: string; readonly floors: readonly SharedBelowFloor[] };
+  /** The lights and tokens of each floor of the last `below`, in its order, and the looks the tokens players see there wear. */
+  | ({ readonly t: 'below-sight'; readonly scene: string; readonly floors: readonly SharedBelowFloor[] } & SharedLooks);
 
 const isWorldSide = (value: unknown): value is number => typeof value === 'number' && value > 0 && value <= MAX_WORLD_SIDE;
 
@@ -129,7 +134,8 @@ function parseSeen(value: unknown): SharedBelowToken | null {
   const art = value.art === null ? null : parseImage(value.art);
   if (value.art !== null && art === null) return null;
   const { ring } = value;
-  return ring === null || (typeof ring === 'string' && COLOUR_PATTERN.test(ring)) ? { id: value.id, art, ring } : null;
+  const look = parseLookName(value.look);
+  return ring === null || (typeof ring === 'string' && COLOUR_PATTERN.test(ring)) ? { id: value.id, art, ring, ...(look !== undefined && { look }) } : null;
 }
 
 function parseBelowFloor(value: Record<string, unknown>): SharedBelowFloor | null {
@@ -150,5 +156,5 @@ export function parseBelow(value: Record<string, unknown>, scene: string): Below
     return floors === null ? null : { t: 'below-ground', scene, floors };
   }
   const floors = floorsOf(value.floors, parseBelowFloor);
-  return floors === null ? null : { t: 'below-sight', scene, floors };
+  return floors === null ? null : { t: 'below-sight', scene, floors, ...parseLookTable(value) };
 }

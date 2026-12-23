@@ -25,6 +25,7 @@ import { isPlayerDrawType, type DrawMine, type DrawRefused, type PlayerDrawMessa
 import { parseDrawMine, parseDrawRefused, parsePlayerDraw } from './drawParse.ts';
 import { parsePinFound, type PlayerPinFound, type SensedMark, type SharedDoor, type SharedGrid, type SharedPin } from './mapLayers.ts';
 import { parseMapPlacement, type SharedMapPlacement } from './mapPlacement.ts';
+import { parseLookTable, type SharedLooks } from './looks.ts';
 import { parseMarks, parsePlayerKept, parsePlayerMark, type MarksMessage, type PlayerCursor, type PlayerLaser, type PlayerMeasure, type PlayerMeasureDrop, type PlayerMeasureKeep } from './marks.ts';
 import { parseMine, parseRollAnswer, type MineMessage, type RollAnswer } from './mine.ts';
 import { isRecord } from './shape.ts';
@@ -72,8 +73,9 @@ export type GmMessage =
    * Every token the players see in the scene `scene`, in drawing order (the last lies on top), the
    * grid's cell size the tokens are sized by (`cell`, world pixels), and the grid a player's own token
    * snaps to when dropped (null: it does not snap). `seq` numbers it for the deltas that follow (`DeltaMessage`).
+   * The looks its tokens wear go with it (`SharedLooks`), only those of tokens in it.
    */
-  | { readonly t: 'tokens'; readonly scene: string; readonly seq?: number; readonly tokens: readonly SharedToken[]; readonly cell: number; readonly snap: SnapGrid | null }
+  | ({ readonly t: 'tokens'; readonly scene: string; readonly seq?: number; readonly tokens: readonly SharedToken[]; readonly cell: number; readonly snap: SnapGrid | null } & SharedLooks)
   | MineMessage
   /** How far the GM's uploads to the asset store have come. */
   | AssetProgress
@@ -196,7 +198,7 @@ export function parseGmMessage(value: unknown): GmMessage | null {
       const seq = parseSeq(value.seq);
       const { cell } = value;
       if (tokens === null || snap === undefined || seq === null || typeof cell !== 'number' || !Number.isFinite(cell) || !(cell > 0) || cell > MAX_TOKEN_SIZE) return null;
-      return { t: 'tokens', scene: value.scene, ...(seq !== undefined && { seq }), tokens, cell, snap };
+      return { t: 'tokens', scene: value.scene, ...(seq !== undefined && { seq }), tokens, cell, snap, ...parseLookTable(value) };
     }
     case 'mine':
       return parseMine(value);
