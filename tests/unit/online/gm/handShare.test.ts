@@ -12,13 +12,15 @@ const DURN = 'b'.repeat(20);
 class Rig {
   private time = 0;
   private ids = 0;
+  /** How often the GM's cards were drawn anew. */
+  draws = 0;
   private readonly due = new Map<number, { at: number; run: () => void }>();
   readonly sent: { body: GmMessage; to: string | undefined }[] = [];
   readonly hands: HandShare;
 
   constructor() {
     const timers = { now: () => this.time, setTimer: (run: () => void, ms: number) => (this.due.set((this.ids += 1), { at: this.time + ms, run }), this.ids), clearTimer: (id: number) => void this.due.delete(id) };
-    this.hands = new HandShare({ timers, cards: new ArmedCards(timers), send: (body, to) => void this.sent.push({ body, to }), nameOf: (player) => ({ [MARA]: 'Mara', [DURN]: 'Durn' })[player] ?? null, isHere: () => true, changed: () => undefined });
+    this.hands = new HandShare({ timers, cards: new ArmedCards(timers), send: (body, to) => void this.sent.push({ body, to }), nameOf: (player) => ({ [MARA]: 'Mara', [DURN]: 'Durn' })[player] ?? null, isHere: () => true, changed: () => void (this.draws += 1) });
   }
 
   advance(ms: number): void {
@@ -76,6 +78,22 @@ describe('a raised hand', () => {
     rig.advance(1000);
     expect(rig.sent.length).toBeLessThanOrEqual(6);
     expect(rig.up()).toEqual(['Mara']);
+  });
+
+  it('raised over and over draws the GM\'s cards no oftener either, and one the GM answered meanwhile stays down', () => {
+    for (let press = 0; press < 1000; press += 1) say(MARA, press % 2 === 0);
+    rig.advance(1000);
+    expect(rig.draws).toBeLessThanOrEqual(4);
+    expect(rig.up()).toEqual([]);
+
+    say(MARA, true);
+    rig.advance(1000);
+    rig.advance(ARM_MS);
+    expect(rig.hands.list()).toMatchObject([{ armed: true }]);
+    for (const up of [true, false, true]) say(MARA, up);
+    rig.hands.answered(MARA);
+    rig.advance(1000);
+    expect(rig.hands.list()).toEqual([]);
   });
 
   it('is taken from nobody the table does not know, and nothing but a plain yes or no is read', () => {
