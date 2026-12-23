@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const assets = vi.hoisted(() => ({ updateAsset: vi.fn(async () => undefined) }));
+const assets = vi.hoisted(() => ({
+  stored: new Map<string, Record<string, unknown>>(),
+  updateAsset: vi.fn(async (_id: string, _updates: object) => undefined),
+  getAssetById: vi.fn(async (id: string): Promise<Record<string, unknown> | null> => assets.stored.get(id) ?? null),
+}));
 vi.mock('../../src/app/services/AssetService', () => ({ AssetService: { getInstance: () => assets } }));
 const history = vi.hoisted(() => ({ untracked: 0 }));
 vi.mock('../../src/app/stores/history', () => ({
@@ -10,7 +14,7 @@ vi.mock('../../src/app/stores/history', () => ({
   },
 }));
 
-import { mapWithRing, setTokenRing } from '../../src/app/services/tokenRingSync';
+import { mapWithRing, setLibraryTokenRing, setTokenRing } from '../../src/app/services/tokenRingSync';
 
 const ART = 'atlas-vtt/assets/Aboleth.webp';
 
@@ -21,6 +25,7 @@ function mapFile(tokens: Record<string, Record<string, unknown>>): string {
 describe('a token\'s ring, switched beside its statblock', () => {
   beforeEach(() => {
     assets.updateAsset.mockClear();
+    assets.stored.clear();
     history.untracked = 0;
   });
 
@@ -70,5 +75,48 @@ describe('a token\'s ring, switched beside its statblock', () => {
     // The open map saves its own state: its file is left to it.
     expect(JSON.parse(files.get('open.atlasmap')!).state.objects.tokens.a.showRing).toBeUndefined();
     expect(trigger).toHaveBeenCalledWith('atlas-vtt:refresh-assets');
+  });
+
+  /** An app whose one closed map places the art; counts what reaches the map files. */
+  function appWithClosedMap(showRing: boolean): { app: never; reads: () => number; written: () => Record<string, unknown> } {
+    const files = new Map([['closed.atlasmap', mapFile({ a: { id: 'a', imagePath: ART, showRing } })]]);
+    let reads = 0;
+    const app = {
+      workspace: { getLeavesOfType: () => [], trigger: vi.fn() },
+      vault: {
+        getFiles: () => [...files.keys()].map((path) => ({ path, extension: 'atlasmap' })),
+        read: async (file: { path: string }) => { reads++; return files.get(file.path)!; },
+        process: async (file: { path: string }, fn: (text: string) => string) => { files.set(file.path, fn(files.get(file.path)!)); },
+      },
+    } as never;
+    return { app, reads: () => reads, written: () => JSON.parse(files.get('closed.atlasmap')!).state.objects.tokens.a };
+  }
+
+  it('changes which ring a library token wears without reading or writing a map file', async () => {
+    assets.stored.set('tok', { id: 'tok', type: 'token', imagePath: ART, look: { ring: 'atlas:oak', colour: '#aa0000' } });
+    const { app, reads } = appWithClosedMap(true);
+
+    await setLibraryTokenRing(app, { id: 'tok', imagePath: ART }, 'ring_fire');
+
+    expect(assets.updateAsset).toHaveBeenCalledWith('tok', { look: { ring: 'ring_fire', colour: '#aa0000' }, showRing: true });
+    expect(reads()).toBe(0);
+  });
+
+  it('keeps the switch of placed tokens true for older versions where the ring goes on or off', async () => {
+    assets.stored.set('tok', { id: 'tok', type: 'token', imagePath: ART, showRing: false, look: { ring: null } });
+    const { app, written } = appWithClosedMap(false);
+
+    await setTokenRing(app, { id: 'tok', imagePath: ART }, true);
+
+    expect(assets.updateAsset).toHaveBeenCalledWith('tok', { look: undefined, showRing: true });
+    expect(written().showRing).toBe(true);
+  });
+
+  it('switches a token from before looks by its switch alone', async () => {
+    assets.stored.set('tok', { id: 'tok', type: 'token', imagePath: ART, showRing: true });
+    const { app, written } = appWithClosedMap(true);
+    await setTokenRing(app, { id: 'tok', imagePath: ART }, false);
+    expect(assets.updateAsset).toHaveBeenCalledWith('tok', { showRing: false });
+    expect(written().showRing).toBe(false);
   });
 });

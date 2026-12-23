@@ -93,3 +93,11 @@ export function carriedLook(placed: LookHolder, library: LookHolder | null): { l
   const look: TokenLook = { ...library.look, ...placed.look };
   return look.ring === undefined ? { look } : { look, showRing: look.ring !== null };
 }
+
+/**
+ * The ring switch older versions read off a token: on where its look names a ring, off where it names none,
+ * else as it was stored. Placing copies it, and only it, of all that makes the ring.
+ */
+export function ringSwitchOf({ look, showRing }: LookHolder): boolean | undefined {
+  return look?.ring !== undefined ? look.ring !== null : showRing;
+}

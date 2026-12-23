@@ -13,6 +13,7 @@ import { redrawEncounterThumbnail } from '../encounters/storedEncounterThumbnail
 import { runInBackground } from '../utils/backgroundTask';
 import { normalizeImagePath } from '../utils/pathUtils';
 import { trashVaultItem } from '../utils/trashVaultItem';
+import { keepLooksOfDeleted } from './tokenLooks/looksOfDeleted';
 
 /** What deleting a set of assets takes from an index, by the one rule the confirmation and the delete share. */
 export interface WhatGoes {
@@ -249,6 +250,7 @@ export async function deleteWhatGoes(
   const goes = whatGoes(index, ids);
   if (goes.records.length === 0 && collections.length === 0) return null;
   const belongings = await belongingsOfDeleted(app, assetService, goes);
+  await keepLooksOfDeleted(app, goes.asked, goes.keptArt);
   await save(goes);
   // Saved, the delete has happened: what follows is carried through whatever fails in it. A scene
   // that keeps a placement of trashed art shows the missing-assets notice when it is next opened.

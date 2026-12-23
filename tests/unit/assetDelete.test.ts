@@ -46,6 +46,23 @@ describe('what deleting tokens does to the maps that place their art', () => {
     expect(placedImages()).toEqual([ORC, WOLF]);
   });
 
+  it('writes a deleted token\'s look onto its placements that stay, and leaves those of the token that keeps the art', async () => {
+    const orc = await token('Orc', ORC);
+    const chief = await token('Orc chief', ORC);
+    await assets.updateAsset(orc.id, { look: { ring: 'ring_fire', colour: '#aa0000' } });
+    const scene = JSON.parse(cave) as { state: { objects: { tokens: Record<string, Record<string, unknown>> } } };
+    Object.assign(scene.state.objects.tokens.chief!, { assetId: orc.id, look: { colour: '#0000aa' } });
+    scene.state.objects.tokens.second = { ...placed('second', ORC), assetId: chief.id };
+    vault.files.set(CAVE, JSON.stringify(scene));
+
+    await carryOutAssetDelete(vault.app, assets, await planAssetDelete(vault.app, assets, [orc.id]));
+
+    const { tokens } = (JSON.parse(vault.files.get(CAVE)!) as typeof scene).state.objects;
+    expect(tokens.chief).toMatchObject({ look: { ring: 'ring_fire', colour: '#0000aa' }, showRing: true });
+    expect(tokens.second).not.toHaveProperty('look');
+    expect(tokens.wolf).not.toHaveProperty('look');
+  });
+
   it('removes the placements of art no token keeps', async () => {
     const wolf = await token('Wolf', WOLF);
     await token('Orc', ORC);

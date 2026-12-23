@@ -11,6 +11,7 @@ import { systemPresetsOf } from '../../../../services/mapCollectionRules';
 import { rulesLookup } from '../../../../services/mapRules';
 import { placementVision } from '../../../../creatures/placementVision';
 import { isPlayerCharacter } from '../../../../characters/playerCharacters';
+import { ringSwitchOf } from '../../../../tokenLooks/resolveLook';
 import { t } from '../../../../i18n';
 import { loadStatblockOverrides, type StatblockOverrides } from './statblockLoader';
 import type { SpawnContext, SpawnTarget } from './spawnTarget';
@@ -78,7 +79,7 @@ export async function resolveTokenSource(ctx: SpawnContext, ref: TokenSourceRef)
     name: ref.name || t('initiative.token'),
     statblockPath: record?.statblockPath ?? ref.statblockPath ?? null,
     size: record?.size ?? ref.size,
-    showRing: record?.showRing ?? ref.showRing,
+    showRing: (record && ringSwitchOf(record)) ?? ref.showRing,
     playerCharacter: record !== null && isPlayerCharacter(record),
   };
 }
