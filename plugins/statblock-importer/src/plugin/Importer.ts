@@ -266,7 +266,7 @@ export class Importer {
 
   /** Says what to do for an Atlas the importer can work in: install or enable it, update it, or update the importer. */
   private atlasNeeded(): void {
-    const absence = this.atlas.absence() ?? 'older';
+    const absence = this.atlas.absence();
     showNotice(t(extractsIn(this.sessions) ? `atlas.${absence}` : `tokens.atlas.${absence}`));
   }
 

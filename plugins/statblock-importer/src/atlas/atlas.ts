@@ -52,17 +52,22 @@ export interface AtlasSource {
   readonly templates: () => Promise<readonly FitTemplate[]>;
 }
 
-/** The one API version the importer is built against: while Atlas's major is 0, every minor may change what is there. */
+/**
+ * The API version the importer is built against, the oldest it takes. Later ones only add to it up to the end of major 1,
+ * so an Atlas updated before the importer keeps it working; a part one changed all the same is `null` by its shape.
+ */
 export const API_VERSION = { major: 0, minor: 3 } as const;
+const LAST_MAJOR = 1;
 
-function versionFits(value: unknown): boolean {
-  return isRecord(value) && value.major === API_VERSION.major && value.minor === API_VERSION.minor;
-}
-
-/** Why the importer has no Atlas: none installed or enabled, one older than its API, or one newer. */
+/** Why the importer cannot do its work in Atlas: none installed or enabled, one older than it needs, or one newer than it knows. */
 export type AtlasAbsence = 'missing' | 'older' | 'newer';
 
 const isVersionPart = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+
+function versionFits(value: unknown): boolean {
+  if (!isRecord(value) || !isVersionPart(value.major) || !isVersionPart(value.minor)) return false;
+  return value.major === API_VERSION.major ? value.minor >= API_VERSION.minor : value.major > API_VERSION.major && value.major <= LAST_MAJOR;
+}
 
 /** Why `api`, as an Atlas plugin hands it out, is none the importer can use; an API it cannot read is an old one. */
 function absenceOf(api: unknown): AtlasAbsence {
@@ -127,9 +132,8 @@ export class AtlasWatch implements AtlasSource {
 
   getSnapshot = (): Atlas | null => this.current?.atlas ?? null;
 
-  /** Why there is no Atlas now; `null` while there is one. */
-  absence(): AtlasAbsence | null {
-    if (this.current) return null;
+  /** Why Atlas as it is now lacks what the importer asked of it: all of it, or the one part. */
+  absence(): AtlasAbsence {
     if (this.api !== undefined) return absenceOf(this.api);
     return atlasPluginOf(this.app) === undefined ? 'missing' : 'older';
   }

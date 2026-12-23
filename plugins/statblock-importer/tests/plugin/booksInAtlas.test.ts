@@ -36,9 +36,9 @@ const ATLAS_CASES: readonly (readonly [unknown, MessageKey])[] = [
   ...[{ major: 0, minor: 2 }, '0.3', { major: Infinity, minor: 0 }, { major: 0, minor: Infinity }, { major: 0, minor: 3.5 }, { major: 0.5, minor: 0 }, { major: -1, minor: 9 }, { major: 0, minor: Number.NaN }]
     .map((apiVersion) => [{ ...atlasStandIn().api, apiVersion }, 'atlas.older'] as const),
   [{ ...atlasStandIn().api, apiVersion: { major: 2, minor: 0 } }, 'atlas.newer'],
-  // One that lacks what the books show on: a later Atlas dropped it, one of the importer's own version never had it.
-  [{ ...atlasStandIn().api, apiVersion: { major: 0, minor: 4 }, assetManager: undefined }, 'atlas.newer'],
-  [{ ...atlasStandIn().api, assetManager: undefined }, 'atlas.older'],
+  // One that lacks what the books show on and in: a later Atlas dropped it, one of the importer's own version never had it.
+  [{ ...atlasStandIn().api, apiVersion: { major: 0, minor: 4 }, assetManager: undefined, views: undefined }, 'atlas.newer'],
+  [{ ...atlasStandIn().api, assetManager: undefined, views: undefined }, 'atlas.older'],
 ];
 
 describe('the books, which show on Atlas\'s Books tab', () => {
