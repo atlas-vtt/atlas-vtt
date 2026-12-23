@@ -152,3 +152,20 @@ describe('an edited token\'s vellum at save', () => {
     expect(token.look?.background).toMatchObject({ vellum: true, auto: true });
   });
 });
+
+describe('a vellum an edit replaces', () => {
+  it('goes to the trash once the token wears a new one and nothing else shows it', async () => {
+    const OLD = 'atlas-vtt/assets/look-Imp_vellum_1798063169469_e0gair.webp';
+    const { files, assetService, options } = setup([]);
+    files.set('atlas-vtt/assets/imp.png', '3');
+    files.set(OLD, 'old vellum');
+    const look = { ring: 'atlas:iron', background: { picture: OLD, vellum: '#c4a064' } };
+    const stored = await assetService.addTokenAsset({ name: 'Imp', imagePath: 'atlas-vtt/assets/imp.png', tags: [], collection: 'Default', showRing: true, look });
+    const preview: TokenPreview = { ...card('Imp', look), id: stored.id, file: new File(['new art'], 'imp2.png'), hadRing: true };
+    await saveTokenPreviews({ ...options, previews: [preview], editToken: { id: stored.id, name: 'Imp', imageUrl: 'app://imp', imagePath: stored.imagePath, tags: [], showRing: true, look } });
+    const background = ((await assetService.getAssetById(stored.id)) as TokenAsset).look!.background as { picture: string; vellum: string };
+    expect(background.vellum).toBe('#c4a064');
+    expect(background.picture).not.toBe(OLD);
+    expect(files.has(OLD)).toBe(false);
+  });
+});
