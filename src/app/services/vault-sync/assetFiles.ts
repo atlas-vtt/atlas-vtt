@@ -1,5 +1,6 @@
 import type { Asset, AssetMetadata, AssetUpdates, GroupAsset, GroupTokenRef } from '../AssetService';
 import { collectionFolderPath } from '../assetPaths';
+import { lookPictures } from '../../tokenLooks/lookPictures';
 
 type JsonBackedType = Exclude<Asset['type'], 'token' | 'note'>;
 
@@ -87,10 +88,11 @@ export function sidecarPath(asset: Asset): string | null {
   return asset.type === 'map' || asset.type === 'scene' ? assetJsonPath(asset) : null;
 }
 
-/** Every vault path an asset record owns. */
+/** Every vault path an asset record owns: a token's look pictures too, so no check takes one in as a token of its own. */
 export function ownedPaths(asset: Asset): string[] {
   const record = asset.type === 'token' || asset.type === 'note' ? recordFilePath(asset) : null;
-  return [primaryPath(asset), sidecarPath(asset), record].filter((path): path is string => Boolean(path));
+  const look = asset.type === 'token' ? lookPictures(asset.look) : [];
+  return [primaryPath(asset), sidecarPath(asset), record, ...look].filter((path): path is string => Boolean(path));
 }
 
 /** The paths owned by any asset in the index. */

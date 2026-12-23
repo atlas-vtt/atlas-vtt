@@ -1,5 +1,5 @@
 import { TFile, type App } from 'obsidian';
-import type { Asset, AssetService, GroupTokenRef, SceneAsset } from '../AssetService';
+import type { Asset, AssetService, GroupTokenRef, SceneAsset, TokenAsset } from '../AssetService';
 import { isPersistedMapEnvelope, type PersistedMapEnvelope } from '../MapPersistence';
 import { SceneSnapshotService } from '../../snapshots/SceneSnapshotService';
 import { snapshotFolderOf } from '../../snapshots/sceneSnapshotFolders';
@@ -14,6 +14,10 @@ import type { CollectionSettings } from '../../types/collectionSettingsTypes';
 import { systemPresetsOf } from '../mapCollectionRules';
 import { sceneImagePaths } from '../../levels/levelFile';
 import type { BundleFile, BundleFileRole } from './bundleFormat';
+import { lookPictures, ownRingOf } from '../../tokenLooks/lookPictures';
+import { carriedLook, lookLibraryOf } from '../../tokenLooks/resolveLook';
+import type { TokenLook } from '../../tokenLooks/lookTypes';
+import type { TokenEntity } from '../../types';
 
 /** A file the collection refers to that is no longer in the vault. */
 export interface MissingReference {
@@ -28,6 +32,8 @@ interface CollectedFiles {
   missing: MissingReference[];
   /** Scenes whose map file is gone or cannot be read, so what they show is not known. */
   unreadScenes: SceneAsset[];
+  /** The rings of the vault's own the looks name (built-in ones never travel), with the assets that show them. */
+  rings: Map<string, string[]>;
 }
 
 /** What names a loot base in a report of missing files: the collection's settings refer to it, no asset does. */
@@ -55,11 +61,15 @@ export class CollectionReferenceCollector {
   private readonly statblockNotes = new Set<string>();
   private readonly missing = new Map<string, MissingReference>();
   private readonly unreadScenes: SceneAsset[] = [];
+  private readonly rings = new Map<string, string[]>();
   private owner: Asset | null = null;
+  private libraryOf: (token: Pick<TokenEntity, 'assetId' | 'imagePath'>) => TokenAsset | null = () => null;
 
-  constructor(private readonly app: App, private readonly assets: AssetService) {}
+  /** `libraryTokens`: the tokens placed tokens follow the look of; unset, the index's. */
+  constructor(private readonly app: App, private readonly assets: AssetService, private readonly libraryTokens?: readonly TokenAsset[]) {}
 
   async collect(assets: readonly Asset[], lootBases: readonly string[] = [], tableNotes: readonly string[] = []): Promise<CollectedFiles> {
+    await this.readLibrary();
     // Loot and tables come first: an item or table note a pin also opens must still travel with the collection.
     for (const path of lootBases) await this.collectLootBase(path);
     for (const path of tableNotes) await this.collectTableNote(path);
@@ -69,7 +79,25 @@ export class CollectionReferenceCollector {
     }
     this.owner = null;
     for (const notePath of this.statblockNotes) this.collectStatblockImage(notePath);
-    return { files: [...this.files.values()], missing: [...this.missing.values()], unreadScenes: this.unreadScenes };
+    return { files: [...this.files.values()], missing: [...this.missing.values()], unreadScenes: this.unreadScenes, rings: this.rings };
+  }
+
+  private async readLibrary(): Promise<void> {
+    const tokens = this.libraryTokens ?? await this.assets.getAssets(undefined, 'token') as TokenAsset[];
+    const byId = new Map(tokens.map((token) => [token.id, token]));
+    const byArt = new Map<string, TokenAsset>();
+    for (const token of tokens) if (!byArt.has(token.imagePath)) byArt.set(token.imagePath, token);
+    this.libraryOf = (token) => lookLibraryOf(token, (id) => byId.get(id), (art) => byArt.get(art));
+  }
+
+  /** The pictures and the ring of a look the current asset shows. */
+  private addLook(look: TokenLook | undefined): void {
+    for (const path of lookPictures(look)) this.add(path, 'token-image');
+    const ring = ownRingOf(look);
+    if (ring === null) return;
+    const owners = this.rings.get(ring) ?? [];
+    if (this.owner && !owners.includes(this.owner.id)) owners.push(this.owner.id);
+    this.rings.set(ring, owners);
   }
 
   /**
@@ -122,6 +150,7 @@ export class CollectionReferenceCollector {
     switch (asset.type) {
       case 'token':
         this.addStatblockNote(asset.statblockPath);
+        this.addLook(asset.look);
         break;
       case 'scene':
         await this.collectScene(asset, sceneMap);
@@ -139,6 +168,7 @@ export class CollectionReferenceCollector {
     for (const ref of refs) {
       this.add(ref.imagePath, 'token-image');
       this.addStatblockNote(ref.statblockPath);
+      if ('state' in ref && ref.state) this.addLook((ref.state as { look?: TokenLook }).look);
     }
   }
 
@@ -171,6 +201,8 @@ export class CollectionReferenceCollector {
     for (const image of sceneImagePaths(state)) this.add(image, 'background');
     for (const token of Object.values(state.objects?.tokens ?? {})) {
       this.add(token.imagePath, 'token-image');
+      // What it shows: its library token's look with its own changes over it, which a scene carries where that token stays behind.
+      this.addLook(carriedLook(token, this.libraryOf(token)).look ?? token.look);
       if (token.kind !== 'character') continue;
       this.addStatblockNote(token.statblockPath);
       this.addLinkedNote(token.notePath);
