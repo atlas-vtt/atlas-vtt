@@ -57,6 +57,7 @@ export const BOUNDARIES = {
       "src/app/pixi/token-renderer/tokenSizing.ts",
       "src/app/pixi/token-renderer/tokenRingMetrics.ts",
       "src/app/pixi/token-renderer/tokenRingTexture.ts",
+      "src/app/pixi/token-renderer/look/**/*.ts",
       "src/app/tokenLooks/**/*.ts",
       "src/app/pixi/tokenPlacement/placementLayout.ts",
       "src/app/resources/otherReadings.ts",
