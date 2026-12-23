@@ -11,7 +11,7 @@ function play(layer: Voice): void {
 // The last flick of the recording should pass just before contact. On fast throws
 // enter partway through it, so doubling animation speed never shifts it up an octave.
 export const SPIN_SECONDS = 1.68;
-export const SPIN = { urls: POOLS.spin, highpass: 80, lowpass: 4600 };
+export const SPIN = { urls: POOLS.spin, highpass: 155, lowpass: 4600 };
 
 export function rollStart(seconds = 1.75): number {
   rollEnd();
@@ -33,12 +33,15 @@ export function rollStart(seconds = 1.75): number {
     const lead = when - now;
     if (lead > 0.42) {
       const leadRate = Math.min(1, SPIN_SECONDS / (lead + 0.72));
-      play({ urls: POOLS.spin, rate: leadRate, gain: 0.33, lowpass: 1650, attack: lead, decay: lead + 3.8 });
+      play({
+        urls: POOLS.spin, rate: leadRate, gain: 0.31, highpass: 135, lowpass: 1650,
+        attack: lead, decay: lead + 3.8,
+      });
     }
     play({
       ...SPIN,
       rate,
-      gain: 0.55,
+      gain: 0.54,
       attack: (end - when) * 0.76,
       when,
       offset: Math.max(0, SPIN_SECONDS - (end - when) * rate),

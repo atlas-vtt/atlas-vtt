@@ -33,7 +33,7 @@
 
 ## Improved
 
-- Dice tumble, bounce and rock onto their last face. The familiar wheel ticks fade into a soft swish that builds to the last turn. Each hit against the tray makes a wooden knock. Sparks skim off the last edge and fade around the number. The landing note sounds on impact and varies from roll to roll. Critical successes ring out and critical failures end with a low thud.
+- Dice tumble, bounce and rock onto their last face. The wheel ticks over a lighter sweep, with a wooden knock at the tray edge. Sparks fade around the number as a changing note sounds on impact. Less bass and a shorter echo leave room for the next roll. Critical successes still ring out.
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
 - **Remote:** It shows your character's hit points, its ruler turns corners, and a table that starts with phones as remotes tells you so.
 - **Pins for players:** Show a pin's name, lock a pin, and turn off the tick and the log line for opened pins.
