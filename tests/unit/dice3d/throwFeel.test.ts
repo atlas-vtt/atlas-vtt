@@ -6,7 +6,7 @@ import { landingLight } from '../../../src/app/dice3d/throwLight';
 import { throwRandom } from '../../../src/app/dice3d/throwSeed';
 import { FLOOR_Y, LANDED_AT } from '../../../src/app/dice3d/dieTour';
 import { makeDie, stepDie } from '../../../src/app/dice3d/dieMotion';
-import { qAngle, qRotate } from '../../../src/app/dice3d/vectorMath';
+import { qAngle, qRotate, vDot } from '../../../src/app/dice3d/vectorMath';
 
 function launch(seed: string, sides: DieSides, count: number, speed: number) {
   const { offsets, radius } = layoutDice(count);
@@ -21,8 +21,8 @@ function launch(seed: string, sides: DieSides, count: number, speed: number) {
 
 it.each(DIE_BODIES)('d%i rolls on its bevel and tips onto its face on the result cue', (sides) => {
   for (const speed of [1, 2]) {
-    const die = launch('edge', sides, 1, speed)[0]!;
-    const rng = throwRandom('edge', 1000);
+    const die = launch('finish-4', sides, 1, speed)[0]!;
+    const rng = throwRandom('finish-4', 1000);
     const elapsed = die.tour.duration * LANDED_AT;
     const vertices = die.landing!.corners.flat();
     let lowest = Infinity;
@@ -68,4 +68,56 @@ it.each([1, 2])('keeps both dice distinguishable through a paired throw at %ix',
     }
   }
   expect(obscured / frames).toBeLessThan(0.09);
+});
+
+it.each(DIE_BODIES)('d%i can brake on its leading edge without changing the result or striking twice', (sides) => {
+  for (const speed of [1, 2]) {
+    const die = launch('finish-5', sides, 1, speed)[0]!;
+    const rng = throwRandom('finish-5', 1000);
+    const { rollAxis, duration } = die.tour;
+    const direction = [-rollAxis[2], 0, rollAxis[0]] as const;
+    const cue = duration * LANDED_AT;
+    const dt = speed / 120;
+    while (die.t + dt < cue) stepDie(die, dt, rng);
+    stepDie(die, cue - die.t + 1e-8, rng);
+    expect(die.impact?.kind).toBe('settle');
+    let peak = 0;
+    let previous = 0;
+    let forward = 0;
+    let returning = false;
+    for (let frame = 0; frame < 36; frame++) {
+      stepDie(die, dt, rng);
+      expect(die.impact).toBeNull();
+      const angle = qAngle(die.q, die.target);
+      if (returning) expect(angle).toBeLessThanOrEqual(previous + 1e-6);
+      if (angle < peak) returning = true;
+      previous = angle;
+      peak = Math.max(peak, angle);
+      forward = Math.max(forward, vDot(die.p, direction));
+      const height = Math.min(...die.landing!.corners.flat().map((v) => qRotate(die.q, v)[1]));
+      expect(die.p[1] + die.radius * height).toBeCloseTo(FLOOR_Y, 5);
+    }
+    expect(peak).toBeGreaterThan(0.1);
+    expect(peak).toBeLessThan(0.23);
+    expect(forward).toBeGreaterThan(0.025);
+    expect(die.phase).toBe('rest');
+    expect(die.q).toEqual(die.target);
+  }
+});
+
+it('varies the finish within a hand and lets a soft roll stop without a recoil', () => {
+  const dice = launch('finish-10', 20, 3, 1);
+  expect(dice.map((die) => die.landing?.finish)).toEqual(['roll', 'click', 'brake']);
+  const die = dice[0]!;
+  const rng = throwRandom('finish-10', 1000);
+  const dt = die.tour.duration * LANDED_AT / 120;
+  for (let i = 0; i < 119; i++) stepDie(die, dt, rng);
+  expect(qAngle(die.q, die.target)).toBeLessThan(0.01);
+  stepDie(die, dt + 1e-8, rng);
+  expect(die.impact?.kind).toBe('settle');
+  for (let i = 0; i < 15; i++) {
+    stepDie(die, 1 / 120, rng);
+    expect(qAngle(die.q, die.target)).toBeLessThan(1e-6);
+    expect(die.impact).toBeNull();
+  }
 });

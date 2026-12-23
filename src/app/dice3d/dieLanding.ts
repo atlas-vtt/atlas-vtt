@@ -23,6 +23,10 @@ export interface Landing {
   corners: Vec3[][];
   axis: Vec3;
   pivot: Vec3;
+  front: Vec3;
+  finish: 'roll' | 'click' | 'brake';
+  overrun: number;
+  end: number;
   angle: number;
   start: number;
   lastLeg: number;
@@ -30,35 +34,45 @@ export interface Landing {
 
 /** Find the edge of the bottom face that the die would tip over on its
  * last approach. This works for the d4 too, where the result faces down. */
-export function landingFor(die: DieAnim, sides: DieSides, speed: number): Landing | null {
+export function landingFor(die: DieAnim, sides: DieSides, speed: number, draw: number): Landing | null {
   const faces = insetFaces(sides);
   const base = dieGeometry(sides).normals.findIndex((n) => qRotate(die.target, n)[1] < -0.999);
   if (base < 0) return null;
-  const face = faces[base]!;
+  const finish = draw < 0.5 ? 'roll' : draw < 0.7 ? 'click' : 'brake';
+  const face = faces[base]!.map((v) => qRotate(die.target, v));
+  // A braking die catches its leading edge. On triangular faces the
+  // opposite support is a corner, so reversing the old pivot would slide.
+  const sign = finish === 'brake' ? -1 : 1;
   let best = -Infinity;
   let axis = die.tour.rollAxis;
   let pivot = face[0]!;
-  for (const [i, v] of face.entries()) {
-    const a = qRotate(die.target, v);
-    const b = qRotate(die.target, face[(i + 1) % face.length]!);
-    const edge = vNormalize(vSub(b, a));
+  for (const [i, a] of face.entries()) {
+    const b = face[(i + 1) % face.length]!;
+    const edge = vScale(vNormalize(vSub(b, a)), sign);
     const alignment = vDot(edge, die.tour.rollAxis);
     if (alignment <= best) continue;
     best = alignment;
     axis = edge;
     pivot = vScale(vAdd(a, b), 0.5);
   }
-  // At the balance point the centre is directly above the edge. A little
-  // momentum carries it past that point on the more energetic throws.
-  const balance = Math.atan2(Math.hypot(pivot[0], pivot[2]), -pivot[1]);
-  const angle = Math.min(1.09, balance * (1.2 + 0.55 * (die.tour.rockAmount - 0.13) / 0.09));
-  const fall = (0.105 + 0.084 * angle) * Math.sqrt(speed);
+  const along: Vec3 = [-axis[2], 0, axis[0]];
+  const front = face.reduce((a, b) => vDot(a, along) > vDot(b, along) ? a : b);
+  if (finish === 'brake') pivot = face.reduce((a, b) => vDot(a, along) < vDot(b, along) ? a : b);
+  const energy = (die.tour.rockAmount - 0.13) / 0.09;
+  const balance = Math.atan2(-vDot(pivot, along), -pivot[1]);
+  const angle = finish === 'click' ? Math.min(1.09, balance * (1.2 + 0.55 * energy))
+    : finish === 'brake' ? 0.36 + 0.14 * energy : 0.18 + 0.16 * energy;
+  const fall = (finish === 'click' ? 0.105 + 0.084 * angle : 0.19 + 0.035 * energy) * Math.sqrt(speed);
+  // Stay short of the balance point so momentum can never suggest a reroll.
+  const limit = Math.atan2(vDot(front, along), -front[1]);
+  const overrun = Math.min(0.65 * limit, 0.115 + 0.105 * energy);
+  const end = finish === 'brake' ? LANDED_AT + (0.17 + 0.05 * energy) * speed ** 0.18 / die.tour.duration : 1;
   const { spanX, spanZ, wallX, wallZ, rollAxis } = die.tour;
   const lastLeg = Math.min(
     (wallX - Math.sign(rollAxis[2]) * die.home[0]) / Math.abs(spanX),
     (wallZ + Math.sign(rollAxis[0]) * die.home[1]) / Math.abs(spanZ),
   );
-  return { corners: faces, axis, pivot, angle, start: LANDED_AT - fall / die.tour.duration, lastLeg };
+  return { corners: faces, axis, pivot, front, finish, overrun, end, angle, start: LANDED_AT - fall / die.tour.duration, lastLeg };
 }
 
 export function smoothstep(t: number): number {
@@ -67,12 +81,16 @@ export function smoothstep(t: number): number {
 }
 
 export function edgeTurn(landing: Landing, s: number): Quat {
-  const u = Math.max(0, (s - landing.start) / (LANDED_AT - landing.start));
-  // A falling edge picks up speed right up to contact. Only a small recoil
-  // remains afterwards, with no second strike.
-  const angle = u < 1 ? -landing.angle * (1 - u * u)
-    : 0.022 * Math.sin(Math.PI * (s - LANDED_AT) / (1 - LANDED_AT)) ** 2;
-  return qAxisAngle(landing.axis, angle);
+  if (s < LANDED_AT) {
+    const u = Math.max(0, (s - landing.start) / (LANDED_AT - landing.start));
+    const turn = landing.finish === 'roll' ? smoothstep(u) : u * u;
+    return qAxisAngle(landing.axis, -landing.angle * (1 - turn));
+  }
+  const u = Math.min(1, (s - LANDED_AT) / (landing.end - LANDED_AT));
+  // Keep the forward angular velocity at contact and ease back just once.
+  const follow = landing.finish === 'brake' ? landing.overrun * 1.24 * Math.sin(Math.PI * u) * (1 - u * u)
+    : landing.finish === 'click' ? 0.022 * Math.sin(Math.PI * u) ** 2 : 0;
+  return qAxisAngle(landing.axis, follow);
 }
 
 export function edgeGrip(landing: Landing, s: number): number {
@@ -95,7 +113,8 @@ export function seatDie(die: DieAnim, s: number, x: number, y: number, z: number
   // already tipping. Keep the centre on the rail until the last bank.
   const remaining = travelLeft(s) ** die.tour.ease;
   const grip = edgeGrip(landing, s) * smoothstep((1 - remaining / landing.lastLeg) / 0.68);
-  const drift = vSub(landing.pivot, qRotate(edgeTurn(landing, s), landing.pivot));
+  const pivot = s < LANDED_AT ? landing.pivot : landing.front;
+  const drift = vSub(pivot, qRotate(edgeTurn(landing, s), pivot));
   const dx = (die.home[0] + drift[0] * die.radius - x) * grip;
   const dz = (die.home[1] + drift[2] * die.radius - z) * grip;
   return [x + dx, y + lift, z + dz];

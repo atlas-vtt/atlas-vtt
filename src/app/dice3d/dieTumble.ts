@@ -1,10 +1,11 @@
 import { edgeGrip, edgeTurn, smoothstep } from './dieLanding';
 import type { DieAnim } from './dieMotion';
-import { ROLL_START, travelLeft } from './dieTour';
+import { LANDED_AT, ROLL_START, travelLeft } from './dieTour';
 import { qAxisAngle, qIdentity, qMul, qNormalize, qSlerp, vScale, type Quat, type Vec3 } from './vectorMath';
 
 /** Work backwards from the rolled face so the last pose needs no correction. */
 export function poseAt(die: DieAnim, s: number): Quat {
+  if (die.landing && s >= LANDED_AT) return qMul(edgeTurn(die.landing, s), die.target);
   const { axisA, axisB, turnA, turnB, spinEase, rockAxis, rockAmount } = die.tour;
   // Add about one turn in flight. Zero slope at both ends preserves the
   // launch speed and hands the die back to the same rolling motion.

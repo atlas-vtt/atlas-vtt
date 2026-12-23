@@ -34,16 +34,18 @@ export function beginThrow(
   const hand = plan.filter((die) => die.follows === undefined).length;
   const stagger = Math.min(STAGGER, 0.36 / Math.max(1, hand - 1));
   let thrownTogether = 0;
-  anims.forEach((anim, i) => {
+  const finishes = anims.map((anim, i) => {
     const follows = plan[i]?.follows;
     const before = follows === undefined ? undefined : anims[follows];
     const delay = before ? before.delay + before.tour.duration + CHAIN_PAUSE : thrownTogether * stagger;
     if (!before) thrownTogether += 1;
-    beginRoll(anim, targets[i] ?? anim.q, delay, rngFor(i), maxWallHits, speed);
+    const rng = rngFor(i);
+    beginRoll(anim, targets[i] ?? anim.q, delay, rng, maxWallHits, speed);
+    return rng();
   });
   separatePaths(anims, plan);
   anims.forEach((die, i) => {
-    die.landing = landingFor(die, plan[i]!.sides, speed);
+    die.landing = landingFor(die, plan[i]!.sides, speed, finishes[i]!);
   });
 }
 
