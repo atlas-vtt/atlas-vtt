@@ -92,8 +92,9 @@ export function heldResources(rules: ResourceRules): readonly ResourceDefinition
 }
 
 /**
- * How a definition reads its resource. Two spellings (`max_stress` and `Max Stress`) are one field; `hp` and
- * `health` are two, since a statblock may hold both.
+ * How a definition reads its resource. Two spellings (`max_stress` and `Max Stress`) are one field. `hp` and
+ * `health` are two, since a statblock may hold both; `hp` and `hit_points` have names of their own too, and are one for
+ * a creature whose statblock has but one of them (`readAlike`).
  */
 export const readingOf = ({ field, direction }: Pick<ResourceDefinition, 'field' | 'direction'>): Reading => `${direction}:${normalizedKey(field)}`;
 

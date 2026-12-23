@@ -28,6 +28,18 @@ describe('the values a campaign\'s file keeps of its characters', () => {
     expect(partyValuesOf(waiting)).toEqual({});
   });
 
+  it('keep the one without a name in its place while another is written, for as long as nobody can tell it', () => {
+    const waiting = file({ resources: { hp: value(12, 20) } });
+    const written = withPartyChanges(waiting, new Map([[key('drains:hitpoint'), value(28, 31)]]), by());
+    expect(written.characters).toEqual({ ayla: { resources: { hp: value(12, 20) }, readings: { hp: { 'drains:hitpoint': value(28, 31) } } } });
+    expect(partyValuesOf(withReadingsNamed(written, by('drains:hp')))).toEqual({ [key('drains:hp')]: value(12, 20), [key('drains:hitpoint')]: value(28, 31) });
+  });
+
+  it('lie where an older Atlas looks also by the other name of its field', () => {
+    const written = withPartyChanges(file({}), new Map([[key('drains:hitpoints'), value(28, 31)]]), by('drains:hp'));
+    expect(written.characters).toEqual({ ayla: { resources: { hp: { ...value(28, 31), reading: 'drains:hitpoints' } } } });
+  });
+
   it('are the older Atlas\'s where it wrote one that lies beside as well', () => {
     const edited = file({ resources: { hp: value(8, 20) }, readings: { hp: { 'drains:hp': value(12, 20) } } });
     expect(partyValuesOf(withReadingsNamed(edited, by('drains:hp')))).toEqual({ [key('drains:hp')]: value(8, 20) });

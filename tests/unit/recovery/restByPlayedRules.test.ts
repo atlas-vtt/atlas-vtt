@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AtlasView } from '../../../src/app/atlas-view';
 import { PartySync } from '../../../src/app/campaigns/partyValues/PartySync';
 import { characterRestOf } from '../../../src/app/recovery/characterRest';
+import { writeCharacterResources } from '../../../src/app/recovery/restWrites';
 import { takeRest } from '../../../src/app/recovery/takeRest';
 import { AssetService } from '../../../src/app/services/AssetService';
 import { TEMPLATE_FORMAT, type StatblockTemplate } from '../../../src/app/statblocks/model/templateTypes';
@@ -64,6 +65,21 @@ describe('a rest while the campaign counts a resource the other way', () => {
     if (!withScene) return;
     await rest();
     expect(cave.token('ayla')?.resources?.stress).toEqual({ current: 0, max: 6 });
+  });
+});
+
+describe('a rest on a map whose collection has another name for the field', () => {
+  it.each([['one field', {}, 20], ['two, where the statblock has both', { hit_points: 44 }, 15]])('writes the character\'s tokens on both as %s', async (_how, more, elsewhere) => {
+    const { table, cave } = await resting(true);
+    vi.mocked(AssetService.getInstance).mockReturnValue({
+      ...AssetService.getInstance(), getCollectionSettings: (id: string) => ({ conditions: [], resources: id === 'keep' ? SYSTEM : [{ ...COLLECTION[0]!, field: 'hit_points' }] }),
+    } as unknown as AssetService);
+    const keep = table.open(KEEP, [{ ...hurt('ayla', 'pc-ayla'), resources: { hp: { current: 15, max: 20 } } }]);
+    open.views = [viewOf(cave, true), viewOf(keep, false)];
+    const rest = characterRestOf(table.vault.app, AYLA, { notePath: 'Party/Sheet.md', templateId: TEMPLATE.id, template: TEMPLATE, record: { hp: 20, ...more } });
+    writeCharacterResources(table.vault.app, rest, new Map([['hp', { current: 20, max: 20 }]]));
+    expect(cave.token('ayla')?.resources?.hp?.current).toBe(20);
+    expect(keep.token('ayla')?.resources?.hp?.current).toBe(elsewhere);
   });
 });
 

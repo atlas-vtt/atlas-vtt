@@ -84,6 +84,6 @@ export interface ResourceHolder {
   overriddenMax?: string[] | undefined;
   /** What it holds by the readings that do not apply now. */
   otherReadings?: Record<string, ReadingValues> | undefined;
-  /** Where `resources` is not by the reading of the map's collection: that one, and the one it is by. Never in a file. */
+  /** Where `resources` is not by the reading of the map's collection: that one as the token last heard of it, and the one it is by. Never in a file. */
   shownReadings?: Record<string, { home: Reading; shown: Reading }> | undefined;
 }

@@ -1,5 +1,5 @@
 import { statblockResourceValue } from './statblockResourceValues';
-import { holdsValue, startingValue, withCurrent } from './resourceValues';
+import { holdsValue, withCurrent } from './resourceValues';
 import { parseResourceValue, resolveField } from './resourceFields';
 import { readingParts } from './otherReadings';
 import type { HeldValue, Reading, ReadingValues, ResourceDefinition, ResourceHolder, ResourceValue } from './resourceTypes';
@@ -39,13 +39,6 @@ type TakeMax = (definition: StatblockResource, held: ResourceValue, fromStatbloc
 
 /** The current value is kept, within the new maximum. */
 const keepCurrent: TakeMax = (_definition, held, fromStatblock) => withCurrent(fromStatblock, held.current);
-
-/**
- * A held value of a resource that now reads another field: where it starts (full when draining,
- * empty when filling) it starts again from the new field, any other keeps its current value.
- */
-export const restartAtStart: TakeMax = (definition, held, fromStatblock) =>
-  held.current === startingValue(definition, held.max).current ? fromStatblock : keepCurrent(definition, held, fromStatblock);
 
 /**
  * A linked token's resources after its statblock changed: each defined

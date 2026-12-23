@@ -1,11 +1,13 @@
 import { vi } from 'vitest';
 import { TFile } from 'obsidian';
 import { CampaignService } from '../../src/app/campaigns/CampaignService';
+import { COLLECTION_SETTINGS_CHANGED } from '../../src/app/services/assetEvents';
 import { PlayedRules } from '../../src/app/campaigns/playedRules';
 import { copyMapObjects, pasteClipboard } from '../../src/app/clipboard/mapClipboardActions';
 import type { RulesLookup } from '../../src/app/gameSystems/mapRules';
 import { StatblockTokenSync } from '../../src/app/plugin/StatblockTokenSync';
 import { playedResources, resourceRules } from '../../src/app/resources/collectionResources';
+import { readAlike } from '../../src/app/resources/rulesFollowing';
 import { tokenFromFile, tokenToFile } from '../../src/app/resources/resourceFileFormat';
 import type { ResourceDefinition } from '../../src/app/resources/resourceTypes';
 import { getHistoryStore } from '../../src/app/stores/history';
@@ -39,8 +41,9 @@ export interface OpenScene {
   close(): void;
 }
 
-/** What a vault holds that outlives a session, and what another device gets of it: the campaign's files, and the note as it reads. */
+/** What a vault holds that outlives a session, and what another device gets of it: the campaign's files, the note as it reads, and how the scenes' collection reads resources. */
 export interface Vault {
+  readonly collection: readonly ResourceDefinition[];
   readonly files: Readonly<Record<string, string>>;
   readonly sheet: Record<string, unknown>;
 }
@@ -52,6 +55,8 @@ export interface ReadingsTable extends PartyDevice {
   /** Opens a scene as the map view does: it joins the party, its tokens follow the rules, and each new token is prepared for drawing. */
   open(mapPath: string, tokens: readonly TokenInput[]): OpenScene;
   definitions(): readonly ResourceDefinition[];
+  /** The collection's own resources, saved in its settings. */
+  editCollection(resources: readonly ResourceDefinition[]): void;
   /** Whether the asset index was read, which knows the scenes' collections; every scene hears of it. */
   indexRead(read: boolean): void;
   /** The note every token links, edited. */
@@ -75,6 +80,7 @@ export const hurt = (id: string, assetId: string): TokenInput => ({
 } as TokenInput);
 
 const newVault = (characters?: unknown): Vault => ({
+  collection: COLLECTION,
   sheet: { name: 'Sheet', hp: 20, hit_point: 31, alt_hp: 50, stress: 6, hope: 6 },
   files: {
     [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile({ system: { ...dnd5eSystem(), resources: SYSTEM } }),
@@ -82,23 +88,31 @@ const newVault = (characters?: unknown): Vault => ({
   },
 });
 
-export async function readingsTable(vault: Vault = newVault()): Promise<ReadingsTable> {
-  let { sheet } = vault;
+/** An Atlas over `vault`. With `lateLibrary` it stands as at a start of Obsidian that has not read the library yet, which `indexRead(true)` then has. */
+export async function readingsTable(vault: Vault = newVault(), lateLibrary = false): Promise<ReadingsTable> {
+  let { sheet, collection } = vault;
   let rules: PlayedRules | null = null;
-  let indexed = true;
+  let indexed = !lateLibrary;
+  let libraryRead = (): void => undefined;
+  const library = lateLibrary ? new Promise<void>((resolve) => { libraryRead = resolve; }) : Promise.resolve();
   const syncs = new Set<StatblockTokenSync>();
   const lookup: RulesLookup = {
     getCollectionForMap: (path) => (indexed ? path.split('/')[2] ?? null : null),
-    getCollectionSettings: (id) => ({ conditions: [], resources: [...(id === 'keep' ? SYSTEM : COLLECTION)] }),
+    getCollectionSettings: (id) => ({ conditions: [], resources: [...(id === 'keep' ? SYSTEM : collection)] }),
     playedSystem: () => rules?.played() ?? null,
     restingSystem: () => rules?.resting() ?? null,
   };
-  const device = partyDevice({ ...vault.files }, null, (mapPath) => resourceRules(lookup, mapPath ?? CAVE));
-  await device.ready;
+  const device = partyDevice({ ...vault.files }, null, (mapPath) => resourceRules(lookup, mapPath ?? CAVE), undefined, library, async () => readAlike(sheet, 'drains:hp', 'drains:hitpoints'));
+  await (lateLibrary ? device.characters.load() : device.ready);
   const { app } = device.vault;
   const noteChanged = new Set<(file: TFile) => Promise<void>>();
   vi.spyOn(app.metadataCache, 'on').mockImplementation(((_name: string, callback: (file: TFile) => Promise<void>) => (noteChanged.add(callback), {})) as never);
   vi.spyOn(app.metadataCache, 'getFileCache').mockImplementation(() => ({ frontmatter: sheet }) as never);
+  const settingsSaved = new Set<() => void>();
+  vi.spyOn(app.workspace, 'on').mockImplementation(((name: string, callback: () => void) => {
+    if (name === COLLECTION_SETTINGS_CHANGED) settingsSaved.add(callback);
+    return {};
+  }) as never);
   rules = PlayedRules.open(app, device.campaigns, device.play);
   const { links } = statblockFixture();
   links.readStatblockRecord.mockImplementation(async () => ({ fields: sheet }));
@@ -134,8 +148,15 @@ export async function readingsTable(vault: Vault = newVault()): Promise<Readings
       };
     },
     definitions: () => playedResources(resourceRules(lookup, CAVE)),
+    editCollection: (resources) => {
+      collection = resources;
+      // As `onMapRulesChange` tells a map of it
+      if (!lookup.playedSystem()) for (const sync of syncs) sync.followRules();
+      for (const saved of settingsSaved) saved();
+    },
     indexRead: (read) => {
       indexed = read;
+      if (read) libraryRead();
       for (const sync of syncs) sync.followRules();
     },
     editNote: async (changes) => {
@@ -147,7 +168,7 @@ export async function readingsTable(vault: Vault = newVault()): Promise<Readings
     paste: async ({ store }) => (await pasteClipboard(store, { x: 300, y: 300 }))[0]!,
     vaultNow: async () => {
       await Promise.all([device.sync.flush(), device.campaigns.flush()]);
-      return { files: Object.fromEntries(device.vault.files), sheet };
+      return { files: Object.fromEntries(device.vault.files), sheet, collection };
     },
     synced: async (files) => {
       for (const [path, text] of Object.entries(files)) {

@@ -2,7 +2,7 @@
  * A token holds one value of a resource for each reading it was played with: the statblock field
  * that gives its maximum and the way it counts, which a played campaign's system may choose
  * otherwise than the map's collection. `resources` holds the one that applies, `otherReadings` the
- * rest, and nothing is ever worked out from one reading for another. A file always holds the
+ * rest; no rule set's value is ever worked out from another's. A file always holds the
  * collection's in `resources` (`atHome`), where every Atlas looks for it; a resource the collection
  * does not track has none there but what lay there before (`UNTRACKED`).
  */
@@ -30,40 +30,86 @@ export function heldValue(token: ResourceHolder, key: string): HeldValue | undef
   return value && heldOf({ ...value, ...(token.overriddenMax?.includes(key) && { maxByHand: true }) });
 }
 
-/** `record` with `key` set to `value`, or without it; undefined for an empty one. */
-function withEntry<V>(record: Readonly<Record<string, V>> | undefined, key: string, value: V | undefined): Record<string, V> | undefined {
-  const next: Record<string, V> = { ...record };
-  delete next[key];
-  if (value !== undefined) next[key] = value;
-  return Object.keys(next).length > 0 ? next : undefined;
+/** Fields that are one unless a statblock has both (`readAlike`). `health` is none of them: it often stands beside `hp`. */
+const ONE_FIELD: readonly string[] = ['hp', 'hitpoints'];
+
+/** The other names of the field a reading is of. */
+export function otherNames(reading: Reading): Reading[] {
+  const parts = readingParts(reading);
+  return parts && ONE_FIELD.includes(parts.field) ? ONE_FIELD.filter((field) => field !== parts.field).map((field): Reading => `${parts.direction}:${field}`) : [];
 }
+
+/** The other name `values` hold a reading by, where its field has two; undefined for none. */
+export const otherNameIn = (values: object, reading: Reading): Reading | undefined => otherNames(reading).find((name) => name in values);
+
+/** The name `values` hold a reading by: its own first. A creature with a value by each of two names has two fields. */
+export const nameIn = (values: object, reading: Reading): Reading => (reading in values ? reading : otherNameIn(values, reading) ?? reading);
 
 /**
- * The token showing `key` by the reading `to` where it showed it by `from`: that value is put
- * aside, and what it holds by `to` comes forward, or `start` where it holds none by it yet.
- * `home` is the reading of its collection.
+ * By which reading the token shows `key`, where its collection reads it by `home`. A file names no reading for its
+ * collection's number; that it was another then shows where the token holds one by `home` beside it. By the field's
+ * other name it may be a field of its own, which `oneField` tells once it is known.
  */
-export function turned<T extends ResourceHolder>(token: T, key: string, from: Reading, to: Reading, home: Reading, start?: HeldValue): T {
-  const now = heldValue(token, key);
-  const { [to]: value = start, ...others }: ReadingValues = { ...token.otherReadings?.[key], ...(now && { [from]: now }) };
-  const byHand = (token.overriddenMax ?? []).filter((each) => each !== key);
-  if (value?.maxByHand) byHand.push(key);
-  const next = {
-    ...token,
-    resources: withEntry(token.resources, key, value && { current: value.current, max: value.max }),
-    overriddenMax: byHand.length > 0 ? byHand : undefined,
-    otherReadings: withEntry(token.otherReadings, key, Object.keys(others).length > 0 ? others : undefined),
-    shownReadings: withEntry(token.shownReadings, key, to === home ? undefined : { home, shown: to }),
-  };
-  for (const field of ['resources', 'overriddenMax', 'otherReadings', 'shownReadings'] as const) if (next[field] === undefined) delete next[field];
-  return next;
+export function shownReading({ shownReadings, otherReadings }: ResourceHolder, key: string, home: Reading, oneField: () => boolean | undefined): Reading {
+  const mark = shownReadings?.[key];
+  if (mark) return mark.shown;
+  const others = otherReadings?.[key];
+  return others && (others[home] || (otherNameIn(others, home) && oneField() !== false)) ? UNTRACKED : home;
 }
 
-/** The token as its collection's rules hold it, as files keep it. */
+/** All a token holds of a resource, by reading, where it shows it by `shown`. */
+export function readingsHeld(token: ResourceHolder, key: string, shown: Reading): ReadingValues {
+  const now = heldValue(token, key);
+  return { ...token.otherReadings?.[key], ...(now && { [shown]: now }) };
+}
+
+/** What a token is to hold of a resource: every value by its reading, the one it shows, and its collection's. */
+export interface Turn {
+  readonly held: ReadingValues;
+  readonly shown: Reading;
+  readonly home: Reading;
+}
+
+const isEmpty = (record: object): boolean => Object.keys(record).length === 0;
+
+/** The token holding the resources of `turns` as those say. A value held by its field's other name goes on under the one shown. */
+export function turned<T extends ResourceHolder>(token: T, turns: Readonly<Record<string, Turn>>): T {
+  const resources = { ...token.resources };
+  const otherReadings = { ...token.otherReadings };
+  const shownReadings = { ...token.shownReadings };
+  const byHand = new Set(token.overriddenMax ?? []);
+  for (const [key, { held, shown, home }] of Object.entries(turns)) {
+    const { [nameIn(held, shown)]: value, ...others } = held;
+    if (value) resources[key] = { current: value.current, max: value.max };
+    else delete resources[key];
+    if (value?.maxByHand) byHand.add(key);
+    else byHand.delete(key);
+    if (isEmpty(others)) delete otherReadings[key];
+    else otherReadings[key] = others;
+    if (shown === home) delete shownReadings[key];
+    else shownReadings[key] = { home, shown };
+  }
+  const { resources: _resources, overriddenMax: _byHand, otherReadings: _others, shownReadings: _shown, ...rest } = token;
+  const next: ResourceHolder = rest;
+  if (!isEmpty(resources)) next.resources = resources;
+  if (byHand.size > 0) next.overriddenMax = [...byHand];
+  if (!isEmpty(otherReadings)) next.otherReadings = otherReadings;
+  if (!isEmpty(shownReadings)) next.shownReadings = shownReadings;
+  return next as T;
+}
+
+/** The token as its collection's rules hold it, as files keep it; the same one where it shows nothing otherwise. */
 export function atHome<T extends ResourceHolder>(token: T): T {
-  let next = token;
-  for (const [key, { home, shown }] of Object.entries(token.shownReadings ?? {})) next = turned(next, key, shown, home, home);
-  return next;
+  if (!token.shownReadings) return token;
+  const turns = Object.entries(token.shownReadings).map(([key, { home, shown }]): [string, Turn] => [key, { held: readingsHeld(token, key, shown), shown: home, home }]);
+  return turned(token, Object.fromEntries(turns));
+}
+
+/** The token saying of what it holds by its collection's readings `before` that it is by those, wherever `now` they are others. */
+export function namedBefore<T extends ResourceHolder>(token: T, before: ReadonlyMap<string, Reading>, now: ReadonlyMap<string, Reading>): T {
+  const marks = [...before].filter(([key, reading]) => now.has(key) && now.get(key) !== reading && token.resources?.[key] && !token.shownReadings?.[key])
+    .map(([key, reading]) => [key, { home: reading, shown: reading }] as const);
+  return marks.length > 0 ? { ...token, shownReadings: { ...token.shownReadings, ...Object.fromEntries(marks) } } : token;
 }
 
 /** A value with a finite current and maximum, as files hold it; null for anything else. */

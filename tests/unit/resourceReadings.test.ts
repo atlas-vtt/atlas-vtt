@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { readingOf, type ResourceRules } from '../../src/app/resources/collectionResources';
-import { followedToken } from '../../src/app/resources/rulesFollowing';
+import { followedToken, readAlike } from '../../src/app/resources/rulesFollowing';
 import { syncedReadings } from '../../src/app/resources/statblockResourceSync';
 import { HP } from '../mocks/resourceFixtures';
 import { CAMPAIGN } from '../helpers/partyDevice';
@@ -92,6 +92,15 @@ describe('the party\'s values, by reading', () => {
 });
 
 describe('one field under two names', () => {
+  it('is told by the statblock for hp and hit_points: one unless it has both', () => {
+    const names = ['drains:hp', 'drains:hitpoints'] as const;
+    expect(readAlike({ hp: 20 }, ...names)).toBe(true);
+    expect(readAlike({ 'Hit Points': 20 }, ...names)).toBe(true);
+    expect(readAlike({ hp: 20, hit_points: 31 }, ...names)).toBe(false);
+    expect(readAlike({ hp: 20 }, 'drains:hp', 'fills:hitpoints')).toBe(false);
+    expect(readAlike({ hp: 20 }, 'drains:hp', 'drains:health')).toBe(false);
+  });
+
   it('has one value, but hp and health are two, as a statblock may hold both', () => {
     expect(readingOf({ field: 'Hit Points', direction: 'drains' })).toBe(readingOf({ field: 'hit_points', direction: 'drains' }));
     expect(readingOf({ field: 'health', direction: 'drains' })).not.toBe(readingOf({ field: 'hp', direction: 'drains' }));
@@ -102,7 +111,7 @@ describe('one field under two names', () => {
 
 describe('a number no rules track, as an earlier Atlas left one of the campaign\'s in a scene', () => {
   const rules: ResourceRules = { collection: [], campaign: [HP], plays: 'campaign', known: true };
-  const met = (current: number): object => followedToken({ statblockPath: 'Orc.md', resources: { hp: { current, max: 20 } } }, rules, new Map(), { fields: { hp: 20 } }).token;
+  const met = (current: number): object => followedToken({ statblockPath: 'Orc.md', resources: { hp: { current, max: 20 } } }, rules, { fields: { hp: 20 } }).token;
 
   it('is put aside for the campaign\'s own, which starts full, or spent where that one is', () => {
     expect(met(7)).toMatchObject({ resources: { hp: { current: 20, max: 20 } }, otherReadings: { hp: { untracked: { current: 7, max: 20 } } } });
@@ -115,9 +124,17 @@ describe('a statblock that holds both hp and health', () => {
   const fields = { hp: 20, health: 31 };
 
   it('gives each rule set its own, and an edit of the note cuts neither by the other', () => {
-    const { token } = followedToken({ statblockPath: 'Both.md', resources: { hp: { current: 28, max: 31 } } }, rules, new Map(), { fields });
+    const { token } = followedToken({ statblockPath: 'Both.md', resources: { hp: { current: 28, max: 31 } } }, rules, { fields });
     expect(token).toMatchObject({ resources: { hp: { current: 20, max: 20 } }, otherReadings: { hp: { 'drains:health': { current: 28, max: 31 } } } });
     expect(syncedReadings(token, { ...fields, hp: 9 })).toEqual({ hp: { 'drains:health': { current: 28, max: 31 } } });
+  });
+});
+
+describe('a map whose collection the asset index does not know yet', () => {
+  it('starts nothing the stand-in for its rules reads', () => {
+    const token = { statblockPath: 'Troll.md', resources: { stamina: { current: 15, max: 30 } } };
+    const standIn: ResourceRules = { collection: [HP], campaign: null, plays: 'collection', known: false };
+    expect(followedToken(token, standIn, { fields: { stamina: 30, hp: 10 } })).toEqual({ token, wantsStatblock: false });
   });
 });
 

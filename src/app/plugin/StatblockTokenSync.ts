@@ -3,12 +3,13 @@ import type { ViewAtlasStore } from '../storeFactory';
 import type { TokenEntity } from '../types';
 import type { TokenUpdates } from '../types/viewState';
 import { heldResources, playedResources, type ResourceRulesProvider } from '../resources/collectionResources';
-import { atHome } from '../resources/otherReadings';
+import { atHome, namedBefore } from '../resources/otherReadings';
 import { collectionReadings, followStatblockResources, type CollectionReadings, type ResourceTokens } from '../resources/rulesFollowing';
 import type { StatblockFields } from '../resources/statblockResourceSync';
 import { isHistoryTravelling, runUntracked } from '../stores/history';
 import { everyLevelObjects } from '../levels/levelObjects';
 import { sceneTokens } from '../tokens/offMap';
+import { COLLECTION_SETTINGS_CHANGED } from '../services/assetEvents';
 import type { TokenStatblockLinkService, LinkChangeEvent } from '../services/TokenStatblockLinkService';
 import { buildStatblockLinkUpdates } from '../pixi/token-renderer/statblockFrontmatter';
 import { applyLinkChange, syncLinkedTokens } from '../pixi/token-renderer/statblockTokenSync';
@@ -25,10 +26,11 @@ interface StatblockTokenLinks extends Pick<TokenStatblockLinkService,
 /** Keeps the tokens of one map in step with their linked notes, read through the statblock resolver. */
 export class StatblockTokenSync {
   private readonly metadataChange: EventRef;
+  private readonly settingsChange: EventRef;
   /** Link changes of the statblock link service, applied in the order they came. */
   private linkChanges: Promise<void> = Promise.resolve();
   private destroyed = false;
-  /** How the map's collection read its resources when its tokens last followed, the map that was for, and whether a campaign's system applied. */
+  /** How the map's collection last read each resource as its tokens followed, the map that was for, and whether a campaign's system applied. */
   private followed: { mapPath: string | null; readings: CollectionReadings; played: boolean } | null = null;
   private readonly stopTokens: () => void;
 
@@ -39,13 +41,15 @@ export class StatblockTokenSync {
     private readonly resourceRules: ResourceRulesProvider,
   ) {
     this.metadataChange = obsApp.metadataCache.on('changed', (file) => this.metadataChanged(file));
+    // While a campaign's system applies, a saved collection changes no rules in force, but by what its tokens go home to
+    this.settingsChange = obsApp.workspace.on(COLLECTION_SETTINGS_CHANGED, () => { if (this.followed?.played) this.followRules(); });
     tokenStatblockLinkService.on('link-changed', this.handleLinkChange);
     this.stopTokens = store.subscribe((state, before) => this.tokensChanged(state.objects.tokens, before.objects.tokens));
   }
 
   public prepareToken(token: TokenEntity): Promise<TokenEntity> {
     // A copy made while a campaign's system applied, pasted after its table closed
-    if (token.shownReadings && this.followed && !this.followed.played) this.follow(this.followed.readings, new Set([token.id]));
+    if (token.shownReadings && this.followed && !this.followed.played) this.follow(new Set([token.id]));
     return statblockTokenAppearance(this.obsApp, token, this.tokenStatblockLinkService, () => playedResources(this.resourceRules()));
   }
 
@@ -53,6 +57,7 @@ export class StatblockTokenSync {
     this.destroyed = true;
     this.stopTokens();
     this.obsApp.metadataCache.offref(this.metadataChange);
+    this.obsApp.workspace.offref(this.settingsChange);
     this.tokenStatblockLinkService.off('link-changed', this.handleLinkChange);
   }
 
@@ -109,17 +114,30 @@ export class StatblockTokenSync {
     const { isPlayerView, mapPath } = this.store.getState();
     if (isPlayerView) return;
     const rules = this.resourceRules();
-    const before = this.followed;
-    this.followed = { mapPath, readings: collectionReadings(rules), played: rules.plays === 'campaign' };
+    const now = collectionReadings(rules);
     // Another map's rules say nothing of what this map's tokens hold
-    this.follow(before?.mapPath === mapPath ? before.readings : this.followed.readings);
+    const before = this.followed?.mapPath === mapPath ? this.followed.readings : now;
+    this.followed = { mapPath, readings: new Map([...before, ...now]), played: rules.plays === 'campaign' };
+    this.nameBefore(before, now);
+    this.follow();
+  }
+
+  /** What tokens hold by a reading the collection no longer has says so at once: until each is brought over, nobody takes its number for the new reading's. */
+  private nameBefore(before: CollectionReadings, now: CollectionReadings): void {
+    if ([...now].every(([key, reading]) => (before.get(key) ?? reading) === reading)) return;
+    const host = this.resourceTokens(this.store.getState().mapPath);
+    const entries = Object.entries(host.tokens()).flatMap(([id, token]) => {
+      const { shownReadings } = namedBefore(token, before, now);
+      return shownReadings === token.shownReadings ? [] : [{ id, changes: { shownReadings } }];
+    });
+    if (entries.length > 0) host.apply(entries);
   }
 
   /** The tokens `ids` name, or all of the map, follow the rules once everyone heard of them: the party lets go of the tokens before those go home. */
-  private follow(before: CollectionReadings, ids?: ReadonlySet<string>): void {
+  private follow(ids?: ReadonlySet<string>): void {
     const { mapPath } = this.store.getState();
     runInBackground(
-      Promise.resolve().then(() => followStatblockResources(this.resourceTokens(mapPath, ids), this.resourceRules, before, this.readStatblock)),
+      Promise.resolve().then(() => followStatblockResources(this.resourceTokens(mapPath, ids), this.resourceRules, this.readStatblock)),
       'Following token resources',
     );
   }
@@ -133,7 +151,7 @@ export class StatblockTokenSync {
     const joined = Object.entries(tokens)
       .filter(([id, token]) => token !== before[id] && (travelling || before[id] === undefined) && (played || token.shownReadings))
       .map(([id]) => id);
-    if (joined.length > 0) this.follow(this.followed.readings, new Set(joined));
+    if (joined.length > 0) this.follow(new Set(joined));
   }
 
   private resourceTokens(mapPath: string | null, ids?: ReadonlySet<string>): ResourceTokens {

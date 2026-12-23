@@ -1,15 +1,15 @@
 import type { App } from 'obsidian';
-import { characterOf, libraryTokenOf, type PlacedTokenSource } from '../../characters/playerCharacters';
-import { readingsOf, type ResourceRules } from '../../resources/collectionResources';
+import type { PlacedTokenSource } from '../../characters/playerCharacters';
+import type { ResourceRules } from '../../resources/collectionResources';
 import type { HeldValue } from '../../resources/resourceTypes';
-import type { TokenAsset } from '../../services/AssetService';
 import type { ViewAtlasStore } from '../../storeFactory';
 import { runUntracked } from '../../stores/history';
 import type { CampaignPlay } from '../campaignPlay';
 import { onPlayedCampaignChange } from '../playedCampaign';
 import type { CharacterFiles } from './CharacterFiles';
 import { changesBetween, withChanges, type PartyChangeMap } from './partyChanges';
-import { partyKey, type PartyKey, type PartyValues } from './partyKeys';
+import type { PartyValues } from './partyKeys';
+import { PartyCharacters, type PartyCharactersDeps } from './PartyCharacters';
 import { PartyFiles, type PartyCampaigns } from './PartyFiles';
 import type { PartyContext } from './partyReconcile';
 import { PartyReconciler } from './PartyReconciler';
@@ -17,18 +17,14 @@ import { PartyReconciler } from './PartyReconciler';
 /** How long values wait after the last change before they are written to the campaign's file. */
 export const PARTY_WRITE_MS = 500;
 
-export interface PartySyncDeps {
+export interface PartySyncDeps extends PartyCharactersDeps {
   app: App;
   campaigns: PartyCampaigns;
   play: CampaignPlay;
   characters: CharacterFiles;
-  /** The library's tokens, read from memory. */
-  tokens: () => readonly TokenAsset[];
   /** What tokens of the map at `mapPath` hold their resources by. */
   resourceRules: (mapPath: string | null) => ResourceRules;
-  /** What a character of the library's `collection` holds its resources by, whatever map it is on. */
-  characterRules: (collection: string | null) => ResourceRules;
-  /** Settles once the campaigns and their characters files were read; nothing is kept before. */
+  /** Settles once the campaigns, their characters files and the library were read, in which each value finds its name and its character; nothing is kept or taken before. */
   ready: Promise<void>;
 }
 
@@ -68,7 +64,6 @@ export class PartySync {
   private readonly views = new Map<string, ViewLink>();
   private readonly listeners = new Set<() => void>();
   private readonly stops: (() => void)[] = [];
-  private readonly characterIds = new Map<string, string | null>();
   private readonly pending: PartyChangeMap = new Map();
   private loaded = false;
   private destroyed = false;
@@ -78,13 +73,19 @@ export class PartySync {
   private timer: number | null = null;
 
   private readonly files: PartyFiles;
+  private readonly party: PartyCharacters;
 
   constructor(private readonly deps: PartySyncDeps) {
-    this.files = new PartyFiles(deps.campaigns, deps.characters, (id, key) => (this.collectionOf(id) === null ? undefined : readingsOf(this.rulesOf(id), key).home));
+    this.party = new PartyCharacters(deps, () => {
+      this.settle();
+      this.changed();
+    });
+    this.files = new PartyFiles(deps.campaigns, deps.characters, this.party.homeReading);
     const update = (): void => this.update();
     this.stops.push(onPlayedCampaignChange(deps.app, update, () => deps.play, () => deps.campaigns), deps.characters.onChange(update));
     void deps.ready.then(() => {
       this.loaded = true;
+      this.party.libraryRead();
       this.update();
     }, (error: unknown) => console.error('[Atlas] Reading the campaigns\' characters failed:', error));
   }
@@ -96,7 +97,7 @@ export class PartySync {
     const unsubscribe = store.subscribe((state) => state.partyValues, (values) => this.storeChanged(viewId, values));
     this.views.set(viewId, { store, reconciler, unsubscribe });
     if (this.campaignId !== null) {
-      this.mirrorInto(store, this.values);
+      this.mirror(store);
       reconciler.setContext(this.context(this.campaignId, store));
     }
   }
@@ -111,9 +112,13 @@ export class PartySync {
 
   /** Which library tokens are player characters may have changed: every view looks at its tokens again. */
   charactersChanged(): void {
-    this.characterIds.clear();
-    if (this.campaignId === null) return;
-    this.followFile(this.campaignId);
+    this.party.forget();
+    if (!this.loaded) return;
+    this.update();
+    this.settle();
+  }
+
+  private settle(): void {
     for (const { reconciler } of this.views.values()) reconciler.settle();
   }
 
@@ -129,44 +134,29 @@ export class PartySync {
 
   /** The value a campaign keeps of a character's resource, by the rules its maps play by; or undefined. */
   value(campaignId: string, characterId: string, resourceKey: string): HeldValue | undefined {
-    const values = campaignId === this.campaignId ? this.values : this.files.values(campaignId);
-    return values[this.shownKey(campaignId, characterId, resourceKey)];
+    const values = this.valuesOf(campaignId);
+    const key = this.party.shownKey(campaignId, characterId, resourceKey, values);
+    return key === null ? undefined : values[key];
   }
 
-  /** The key of the value a character shows by the rules that apply to its collection. */
-  private shownKey(campaignId: string, characterId: string, resourceKey: string): PartyKey {
-    return partyKey({ campaignId, characterId, resourceKey, reading: readingsOf(this.rulesOf(characterId), resourceKey).shown });
+  private valuesOf(campaignId: string): PartyValues {
+    return campaignId === this.campaignId ? this.values : this.files.values(campaignId);
   }
 
-  /** The library collection of a character; null for one the library does not know (yet). */
-  private collectionOf(characterId: string): string | null {
-    return this.deps.tokens().find((token) => token.id === characterId)?.collection ?? null;
-  }
-
-  private rulesOf(characterId: string): ResourceRules {
-    return this.deps.characterRules(this.collectionOf(characterId));
-  }
-
-  /** The player character a token was placed from (`characterOf`: one of its forms names it), by its library token id, remembered until the library changes; null for a token of no player character. */
+  /** The player character a token was placed from, by its library token id; null for a token of no player character. */
   characterOf(token: PlacedTokenSource): string | null {
-    const key = `${token.assetId ?? ''}\u0000${token.imagePath}`;
-    let id = this.characterIds.get(key);
-    if (id === undefined) {
-      const tokens = this.deps.tokens();
-      const record = libraryTokenOf(token, tokens);
-      id = record ? characterOf(record, tokens)?.id ?? null : null;
-      this.characterIds.set(key, id);
-    }
-    return id;
+    return this.party.idOf(token);
   }
 
   /**
    * Sets a value the campaign keeps of a character, as Atlas's own write: no undo step. Every open
    * scene that holds the character shows it, when the campaign is played. False when the campaign
-   * cannot be changed (gone, or written by a newer Atlas).
+   * cannot be changed (gone, or written by a newer Atlas), or nobody knows yet by which reading the value is.
    */
   setValue(campaignId: string, characterId: string, resourceKey: string, value: HeldValue): boolean {
-    const changes: PartyChangeMap = new Map([[this.shownKey(campaignId, characterId, resourceKey), value]]);
+    const key = this.party.shownKey(campaignId, characterId, resourceKey, this.valuesOf(campaignId));
+    if (key === null) return false;
+    const changes: PartyChangeMap = new Map([[key, value]]);
     if (campaignId === this.campaignId) {
       this.take(changes, null);
       return true;
@@ -199,25 +189,24 @@ export class PartySync {
   }
 
   private update(): void {
+    if (this.destroyed) return;
+    // What an older Atlas wrote has its name before anything can change the system it was by, played or not
+    this.files.nameReadings();
     const target = this.target();
-    if (target !== this.campaignId) {
-      this.stop();
-      if (target !== null) this.start(target);
-    } else if (target !== null) {
-      this.followFile(target);
-    }
+    if (target === null || target !== this.campaignId) this.stop();
+    if (target === null) return;
+    // Naming and stopping change files, each of which comes back here at once and may have started the campaign by now
+    if (target === this.campaignId) this.followFile(target);
+    else this.start(target);
   }
 
   private start(campaignId: string): void {
-    // A file it changes comes back through `update`, which starts the campaign then
-    this.files.nameReadings(campaignId);
-    if (this.campaignId === campaignId) return;
-    this.campaignId = campaignId;
     this.values = this.files.values(campaignId);
-    for (const { store, reconciler } of this.views.values()) {
-      this.mirrorInto(store, this.values);
-      reconciler.setContext(this.context(campaignId, store));
-    }
+    // Every scene first, before the campaign counts as started: what one still remembers of an earlier table is no edit
+    for (const { store } of this.views.values()) this.mirror(store);
+    this.campaignId = campaignId;
+    this.party.forget();
+    for (const { store, reconciler } of this.views.values()) reconciler.setContext(this.context(campaignId, store));
     this.changed();
   }
 
@@ -243,13 +232,12 @@ export class PartySync {
 
   /** The file changed (here or on another device): its values reach the views, except where this device has changes waiting. */
   private followFile(campaignId: string): void {
-    this.files.nameReadings(campaignId);
     const onFile = this.files.values(campaignId);
     const changes = changesBetween(this.values, onFile, campaignId);
     for (const key of this.pending.keys()) changes.delete(key);
     if (changes.size === 0) return;
     this.values = withChanges(this.values, changes);
-    for (const { store } of this.views.values()) this.mirrorChanges(store, changes);
+    for (const { store } of this.views.values()) this.mirror(store);
     this.changed();
   }
 
@@ -265,7 +253,7 @@ export class PartySync {
     this.values = withChanges(this.values, changes);
     for (const [key, value] of changes) this.pending.set(key, value);
     this.schedule();
-    for (const [viewId, { store }] of this.views) if (viewId !== from) this.mirrorChanges(store, changes);
+    for (const [viewId, { store }] of this.views) if (viewId !== from) this.mirror(store);
     this.changed();
   }
 
@@ -274,15 +262,13 @@ export class PartySync {
     this.timer = window.setTimeout(() => void this.flush(), PARTY_WRITE_MS);
   }
 
-  private mirrorInto(store: ViewAtlasStore, values: PartyValues): void {
+  /** Shows a store the campaign's values, all of them as they are now: a part would leave the rest to look like changes of the store's. */
+  private mirror(store: ViewAtlasStore): void {
+    const { values } = this;
     if (store.getState().partyValues !== values) runUntracked(store, () => store.setState({ partyValues: values }));
   }
 
-  private mirrorChanges(store: ViewAtlasStore, changes: PartyChangeMap): void {
-    this.mirrorInto(store, withChanges(store.getState().partyValues, changes));
-  }
-
   private context(campaignId: string, store: ViewAtlasStore): PartyContext {
-    return { campaignId, characterOf: (token) => this.characterOf(token), resourceRules: () => this.deps.resourceRules(store.getState().mapPath) };
+    return { campaignId, characterOf: (token) => this.characterOf(token), resourceRules: () => this.deps.resourceRules(store.getState().mapPath), oneField: this.party.oneField };
   }
 }

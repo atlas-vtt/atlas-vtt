@@ -94,7 +94,7 @@ describe('native statblocks reach tokens', () => {
   it('starts a resource defined later from the hit points the template means', async () => {
     const apply = vi.fn();
     const tokens = { guard: { kind: 'character', statblockPath: GUARD } };
-    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly([HP_RESOURCE]), new Map(), (path) => linkService().readStatblockRecord(path));
+    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly([HP_RESOURCE]), (path) => linkService().readStatblockRecord(path));
     expect(apply).toHaveBeenCalledWith([{ id: 'guard', changes: { resources: { hp: { current: 40, max: 40 } } } }]);
   });
 

@@ -18,6 +18,8 @@ import { playerCharacterOfNote } from '../characters/noteCharacter';
 import { mapConditions, type RulesLookup } from '../gameSystems/mapRules';
 import { shownRecord } from '../online/gm/book/playerAccess.ts';
 import { characterResourceRules, playedResources, readingsOf, resourceRules, type ResourceRules } from '../resources/collectionResources';
+import { meaningsOf } from '../statblocks/resolve/fieldMeanings';
+import { readAlike } from '../resources/rulesFollowing';
 import { resourceOfField, trackedResources } from '../resources/trackedResources';
 import type { ResourceDefinition, ResourceValue } from '../resources/resourceTypes';
 import { AssetService, type TokenAsset } from '../services/AssetService';
@@ -119,7 +121,8 @@ export function characterRestOf(app: App, asset: TokenAsset, note: RestNote): Ch
   const ownRules = characterResourceRules(lookup, asset.collection);
   const rules = holds[0]?.rules ?? ownRules;
   const definitions = playedResources(rules);
-  const readsAlike = (others: ResourceRules, key: string): boolean => readingsOf(others, key).shown === readingsOf(rules, key).shown;
+  const meanings = meaningsOf(note.template.fields);
+  const readsAlike = (others: ResourceRules, key: string): boolean => readAlike(note.record, readingsOf(others, key).shown, readingsOf(rules, key).shown, meanings);
   const resourceHolds = (key: string): TokenHold[] => holds.filter((hold) => readsAlike(hold.rules, key));
   const buttons = note.template.recovery ?? NO_BUTTONS;
   const sync = PartySync.forApp(app);

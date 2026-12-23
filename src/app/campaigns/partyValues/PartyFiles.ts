@@ -1,4 +1,5 @@
 import { collectionResources, readingIn } from '../../resources/collectionResources';
+import type { ResourceDefinition } from '../../resources/resourceTypes';
 import { campaignFolderOf } from '../campaignPaths';
 import type { CampaignStorage } from '../CampaignFiles';
 import type { Campaign } from '../campaignTypes';
@@ -30,17 +31,23 @@ export class PartyFiles {
 
   /** How an older Atlas reads the values of the campaign, also while its system rests, of which it does not know. */
   private olderReading(campaignId: string): OlderReading {
-    const campaign = this.campaign(campaignId);
-    const system = campaign?.system ?? campaign?.restingSystem;
-    const tracked = system ? collectionResources(system) : null;
-    return (characterId, resourceKey) => readingIn(tracked, resourceKey) ?? this.collectionReading(characterId, resourceKey);
+    let tracked: readonly ResourceDefinition[] | null | undefined;
+    return (characterId, resourceKey) => {
+      if (tracked === undefined) {
+        const campaign = this.campaign(campaignId);
+        const system = campaign?.system ?? campaign?.restingSystem;
+        tracked = system ? collectionResources(system) : null;
+      }
+      return readingIn(tracked, resourceKey) ?? this.collectionReading(characterId, resourceKey);
+    };
   }
 
-  /** Names the readings an older Atlas left out, by the campaign's system as it is now. */
-  nameReadings(campaignId: string): void {
-    const stored = this.stored(campaignId);
-    const named = (each: StoredCharacters): StoredCharacters => withReadingsNamed(each, this.olderReading(campaignId));
-    if (stored && named(stored) !== stored) this.characters.update(campaignId, named);
+  /** Names the readings an older Atlas left out, in every campaign, by its system as it is now: those it can tell. */
+  nameReadings(): void {
+    for (const stored of this.characters.entries()) {
+      const named = (each: StoredCharacters): StoredCharacters => withReadingsNamed(each, this.olderReading(stored.id));
+      if (named(stored) !== stored && this.isWritable(stored.id)) this.characters.update(stored.id, named);
+    }
   }
 
   /** Writes changes into the campaign's characters file, creating it in the campaign's folder. */

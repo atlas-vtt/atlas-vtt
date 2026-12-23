@@ -10,7 +10,7 @@
 
 import type { RecordLayout, StoredRecord } from '../../services/recordFiles/recordLayout';
 import { campaignFileLayout } from '../campaignFileLayout';
-import { heldOf, isReading, readHeldValue, readOtherReadings } from '../../resources/otherReadings';
+import { heldOf, isReading, nameIn, readHeldValue, readOtherReadings } from '../../resources/otherReadings';
 import type { Reading } from '../../resources/resourceTypes';
 import { isRecord } from '../../utils/guards';
 import { partyKey, readPartyKey, type PartyValue, type PartyValues } from './partyKeys';
@@ -107,17 +107,21 @@ function withKey(record: unknown, key: string, value: unknown): Record<string, u
 
 /**
  * A character's entry with its value of one resource by `reading` set, or gone. The one by `older` lies in
- * `resources`, where every Atlas looks, the others in `readings` beside it.
+ * `resources`, where every Atlas looks, the others in `readings` beside it. A value there whose reading nobody can
+ * tell yet stays as it is.
  */
 function withValue(entry: Record<string, unknown>, resourceKey: string, reading: Reading, value: PartyValue | undefined, older: Reading | undefined): Record<string, unknown> {
   const { resources, readings, ...others } = entry;
   const kept = isRecord(resources) ? resources[resourceKey] : undefined;
   const { reading: keptReading, ...keptValue } = isRecord(kept) ? kept : {};
-  let held: Record<string, unknown> = { ...(isRecord(readings) && isRecord(readings[resourceKey]) && readings[resourceKey]) };
   const keptBy = isReading(keptReading) ? keptReading : older;
-  if (keptBy && readHeldValue(keptValue)) held[keptBy] = keptValue;
-  held = withKey(held, reading, value && heldOf(value));
-  const first = older ?? keptBy ?? reading;
+  const isKept = readHeldValue(keptValue) !== null;
+  const held = withKey({
+    ...(isRecord(readings) && isRecord(readings[resourceKey]) && readings[resourceKey]),
+    ...(keptBy && isKept && { [keptBy]: keptValue }),
+  }, reading, value && heldOf(value));
+  if (!keptBy && isKept) return { ...others, resources, readings: withKey(readings, resourceKey, held) };
+  const first = nameIn(held, older ?? keptBy ?? reading);
   const { [first]: open, ...beside } = held;
   const nextReadings = withKey(readings, resourceKey, Object.keys(beside).length > 0 ? beside : undefined);
   return {

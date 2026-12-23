@@ -135,6 +135,21 @@ describe('hit points rolled as creatures join', () => {
     PlayedRules.release(ctx.app);
   });
 
+  it('are the collection\'s too where it only has another name for the campaign\'s field', async () => {
+    const { ctx, store } = openScene(false, () => 0);
+    vi.mocked(ctx.assetService!.getCollectionSettings).mockReturnValue({ conditions: [], resources: [{ ...HP, field: 'hit_points' }] });
+    const campaigns = memoryCampaigns([{ id: 'saga', name: 'Saga', createdAt: 1, system: { ...dnd5eSystem(), resources: [HP], initiative: { mode: 'turn-order', roll: '1d20', firstSide: 'players', rollHitPoints: true } } }]);
+    const play = CampaignPlay.forApp(ctx.app);
+    PlayedRules.open(ctx.app, campaigns, play);
+    play.play('saga');
+    await spawnTokenAsset(ctx, goblin, 1);
+    const [fresh] = tokensOf(store);
+    expect(heldValue(fresh!, 'hp')).toEqual({ current: 2, max: 2, maxByHand: true });
+    expect(tokenToFile(fresh!)).toMatchObject({ hp: { current: 2, max: 2 }, maxHpOverridden: true });
+    expect(tokenToFile(fresh!)).not.toHaveProperty('otherReadings');
+    PlayedRules.release(ctx.app);
+  });
+
   it('roll for a creature an encounter saved with its whole state', async () => {
     const { ctx, store } = openScene(true, () => 0);
     const state = { kind: 'character', name: 'Goblin', statblockPath: 'Bestiary/Goblin.md', hp: 7 };

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { namedBefore } from '../../../src/app/resources/otherReadings';
 import { collectionReadings, followStatblockResources } from '../../../src/app/resources/rulesFollowing';
 import { syncedResources } from '../../../src/app/resources/statblockResourceSync';
 import { collectionOnly } from '../../mocks/resourceFixtures';
+import type { ResourceDefinition } from '../../../src/app/resources/resourceTypes';
 import { HP_RESOURCE, STRESS_RESOURCE as STRESS } from '../../../src/app/resources/resourceDefinitions';
 
 const STR = { ...HP_RESOURCE, key: 'str', name: 'STR', field: 'stats.0', defeatedWhenSpent: false };
@@ -57,7 +59,7 @@ describe('a resource defined after its token was placed', () => {
   const run = async (tokens: Record<string, object>, definitions = [HP_RESOURCE, STR]) => {
     const apply = vi.fn();
     const read = vi.fn(async (path: string) => (statblocks[path] ? { fields: statblocks[path] } : null));
-    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly(definitions), new Map(), read);
+    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly(definitions), read);
     return { apply, read };
   };
 
@@ -91,22 +93,25 @@ describe('a resource that reads another statblock field (#615)', () => {
   const HIT_POINT = { ...HP_RESOURCE, field: 'hit_point' };
   /** What the collection read before: `hp` for the hit points, `stress` for the stress. */
   const BEFORE = collectionReadings(collectionOnly([HP_RESOURCE, STRESS]));
+  /** The tokens as an edit of the collection finds them. */
+  const edited = (tokens: Record<string, object>, definitions: ResourceDefinition[]): Record<string, object> =>
+    Object.fromEntries(Object.entries(tokens).map(([id, token]) => [id, namedBefore(token, BEFORE, collectionReadings(collectionOnly(definitions)))]));
   const statblocks: Record<string, Record<string, unknown>> = { 'Hero.md': { hp: 7, hit_point: 30, stats: [12] }, 'Ghost.md': { hp: 7, hit_point: null } };
   const run = async (tokens: Record<string, object>, definitions = [HIT_POINT]) => {
     const apply = vi.fn();
     const read = vi.fn(async (path: string) => (statblocks[path] ? { fields: statblocks[path] } : null));
-    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly(definitions), BEFORE, read);
+    await followStatblockResources({ tokens: () => edited(tokens, definitions) as never, apply }, () => collectionOnly(definitions), read);
     return { apply, read };
   };
 
-  it('takes the new field\'s maximum: a full value stays full, a spent one keeps its current value', async () => {
+  it('takes the new field\'s maximum: a full value stays full, a hurt one keeps its current value, and the old field\'s is kept beside', async () => {
     const { apply } = await run({
       full: { kind: 'character', statblockPath: 'Hero.md', resources: { hp: { current: 7, max: 7 } } },
       hurt: { kind: 'character', statblockPath: 'Hero.md', resources: { hp: { current: 4, max: 7 } } },
     });
     expect(apply).toHaveBeenCalledWith([
-      { id: 'full', changes: { resources: { hp: { current: 30, max: 30 } } } },
-      { id: 'hurt', changes: { resources: { hp: { current: 4, max: 30 } } } },
+      { id: 'full', changes: { resources: { hp: { current: 30, max: 30 } }, otherReadings: { hp: { 'drains:hp': { current: 7, max: 7 } } } } },
+      { id: 'hurt', changes: { resources: { hp: { current: 4, max: 30 } }, otherReadings: { hp: { 'drains:hp': { current: 4, max: 7 } } } } },
     ]);
   });
 
@@ -115,30 +120,41 @@ describe('a resource that reads another statblock field (#615)', () => {
     const { apply } = await run({
       hero: { kind: 'character', statblockPath: 'Hero.md', resources: { hp: { current: 50, max: 60 }, stress: { current: 0, max: 7 } } },
     }, [HIT_POINT, stress]);
-    expect(apply).toHaveBeenCalledWith([{ id: 'hero', changes: { resources: { hp: { current: 30, max: 30 }, stress: { current: 0, max: 30 } } } }]);
+    expect(apply).toHaveBeenCalledWith([{ id: 'hero', changes: {
+      resources: { hp: { current: 30, max: 30 }, stress: { current: 0, max: 30 } },
+      otherReadings: { hp: { 'drains:hp': { current: 50, max: 60 } }, stress: { 'fills:stress': { current: 0, max: 7 } } },
+    } }]);
   });
 
-  it('leaves maxima set by hand, unlinked tokens and fields the statblock lacks alone', async () => {
+  it('leaves the numbers of maxima set by hand, unlinked tokens and fields the statblock lacks as they are', async () => {
     const { apply, read } = await run({
       manual: { kind: 'character', statblockPath: 'Hero.md', resources: { hp: { current: 2, max: 7 } }, overriddenMax: ['hp'] },
       unlinked: { kind: 'character', resources: { hp: { current: 2, max: 7 } } },
       unknown: { kind: 'character', statblockPath: 'Gone.md', resources: { hp: { current: 2, max: 7 } } },
     });
-    expect(read).toHaveBeenCalledTimes(1);
-    expect(apply).not.toHaveBeenCalled();
+    expect(read.mock.calls).toEqual([['Gone.md']]);
+    const kept = { resources: { hp: { current: 2, max: 7 } }, otherReadings: { hp: { 'drains:hp': { current: 2, max: 7 } } } };
+    const last = Object.fromEntries(apply.mock.calls.flatMap(([entries]) => (entries as { id: string; changes: object }[]).map(({ id, changes }) => [id, changes])));
+    expect(last).toEqual({
+      manual: { ...kept, overriddenMax: ['hp'], otherReadings: { hp: { 'drains:hp': { current: 2, max: 7, maxByHand: true } } } },
+      unlinked: kept,
+      unknown: kept,
+    });
   });
 
   it('starts the resources a token lacks in the same pass, each statblock read once', async () => {
     const apply = vi.fn();
     const read = vi.fn(async (path: string) => (statblocks[path] ? { fields: statblocks[path] } : null));
     const tokens = { hero: { kind: 'character', statblockPath: 'Hero.md', resources: { hp: { current: 7, max: 7 } } } };
-    await followStatblockResources({ tokens: () => tokens as never, apply }, () => collectionOnly([HIT_POINT, STR]), BEFORE, read);
+    await followStatblockResources({ tokens: () => edited(tokens, [HIT_POINT, STR]) as never, apply }, () => collectionOnly([HIT_POINT, STR]), read);
     expect(read).toHaveBeenCalledTimes(1);
-    expect(apply).toHaveBeenCalledWith([{ id: 'hero', changes: { resources: { hp: { current: 30, max: 30 }, str: { current: 12, max: 12 } } } }]);
+    expect(apply).toHaveBeenCalledWith([{ id: 'hero', changes: {
+      resources: { hp: { current: 30, max: 30 }, str: { current: 12, max: 12 } }, otherReadings: { hp: { 'drains:hp': { current: 7, max: 7 } } },
+    } }]);
   });
 
   it('drops the value where the statblock empties the new field', async () => {
     const { apply } = await run({ ghost: { kind: 'character', statblockPath: 'Ghost.md', resources: { hp: { current: 7, max: 7 } } } });
-    expect(apply).toHaveBeenCalledWith([{ id: 'ghost', changes: { resources: {} } }]);
+    expect(apply).toHaveBeenCalledWith([{ id: 'ghost', changes: { resources: {}, otherReadings: { hp: { 'drains:hp': { current: 7, max: 7 } } } } }]);
   });
 });

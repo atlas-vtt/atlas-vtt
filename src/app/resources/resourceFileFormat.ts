@@ -155,15 +155,22 @@ export function sceneFromFile<S extends SceneParts>(scene: S): S {
 
 /** A scene's state as its file holds it; `sceneFromFile` reads it back unchanged. */
 export function sceneToFile<S extends SceneParts>(scene: S): S {
+  // Tokens that show another reading than their collection's, as the file has them: once each, also for the initiative's copies
+  const turnedHome = new Map<object, ResourceHolder>();
+  const filed = mapTokens(scene, (token) => {
+    const home: ResourceHolder = atHome(token);
+    if (home !== token) turnedHome.set(token, home);
+    return tokenToFile(home);
+  });
   const tokens: Record<string, ResourceHolder> = scene.objects?.tokens ?? {};
   const vitalsOf = (tokenId: unknown): object => {
     const token = typeof tokenId === 'string' ? tokens[tokenId] : undefined;
-    const { hp, stress } = (token && atHome(token).resources) ?? {};
+    const { hp, stress } = (token && (turnedHome.get(token) ?? token).resources) ?? {};
     return { ...(hp && { hp }), ...(stress && { stress }), isDefeated: !!hp && hp.current <= 0 };
   };
   return {
     ...scene,
-    ...mapTokens(scene, tokenToFile),
+    ...filed,
     ...(isRecord(scene.tokenSettings) && { tokenSettings: tokenSettingsToFile(scene.tokenSettings) }),
     ...mapEntries(scene, (entry) => ({ ...entry, ...vitalsOf(entry.tokenId) })),
   };

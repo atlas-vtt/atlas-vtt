@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { TFolder } from 'obsidian';
+import { CampaignService } from '../../src/app/campaigns/CampaignService';
 import { getHistoryStore } from '../../src/app/stores/history';
 import { CAMPAIGNS_FOLDER } from '../../src/app/campaigns/campaignPaths';
 import { tokenToFile } from '../../src/app/resources/resourceFileFormat';
+import { dnd5eSystem } from '../mocks/playedCampaignWorld';
+import { HP } from '../mocks/resourceFixtures';
 import {
   CAMPAIGN, CAMPAIGN_FOLDER, CHARACTERS_PATH, campaignFile, fileChanged, hpKey, LIBRARY, partyDevice, placed, settle, type PartyDevice,
 } from '../helpers/partyDevice';
@@ -193,6 +196,25 @@ describe('a played campaign\'s character values', () => {
     expect(hpIn(a, id!)).toBe(3);
     await party.sync.flush();
     expect(onDisk(party)).toEqual({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 3, max: 20, reading: 'drains:hp' } } } } });
+  });
+
+  it('of an older Atlas have their name before the campaign\'s system can be another, also where no table was started yet', async () => {
+    const system = { ...dnd5eSystem(), resources: [HP] };
+    const party = device({
+      [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile({ system }), [CHARACTERS_PATH]: JSON.stringify({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 12, max: 20 } } } } }),
+    }, null);
+    await party.ready;
+    new CampaignService(party.campaigns).update(CAMPAIGN, { system: { ...system, resources: [{ ...HP, field: 'alt_hp' }] } });
+    await party.sync.flush();
+    expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 12, max: 20, reading: 'drains:hp' } } } } });
+  });
+
+  it('are not set while nobody can tell by which reading they are', async () => {
+    const party = device();
+    expect(party.sync.setValue(CAMPAIGN, 'pc-ayla', 'hp', { current: 1, max: 20 })).toBe(false);
+    await party.ready;
+    expect(party.sync.setValue(CAMPAIGN, 'pc-gone', 'hp', { current: 1, max: 20 })).toBe(false);
+    expect(party.sync.setValue(CAMPAIGN, 'pc-ayla', 'hp', { current: 1, max: 20 })).toBe(true);
   });
 
   it('follow the campaign\'s folder when it is renamed', async () => {
