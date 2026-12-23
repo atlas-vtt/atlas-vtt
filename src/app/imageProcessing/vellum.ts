@@ -8,6 +8,7 @@
 
 import type { Rgb } from './oklab';
 import { withContrast, type VellumColours } from './vellumContrast';
+import { poreField, sample, skinFields } from './vellumNoise';
 
 const CREAM: Rgb = [246 / 255, 239 / 255, 224 / 255];
 const TAN: Rgb = [222 / 255, 207 / 255, 178 / 255];
@@ -42,41 +43,6 @@ export function seededRandom(seed: string): () => number {
   };
 }
 
-const smooth = (t: number): number => t * t * (3 - 2 * t);
-
-/** Value noise of `cells` × `cells` random values, read smoothly at (x, y) in [0, 1]. */
-function valueNoise(random: () => number, cells: number): (x: number, y: number) => number {
-  const side = cells + 1;
-  const grid = Float32Array.from({ length: side * side }, random);
-  return (x, y) => {
-    const gx = Math.min(Math.max(x, 0), 1) * cells;
-    const gy = Math.min(Math.max(y, 0), 1) * cells;
-    const x0 = Math.min(Math.floor(gx), cells - 1);
-    const y0 = Math.min(Math.floor(gy), cells - 1);
-    const fx = smooth(gx - x0);
-    const fy = smooth(gy - y0);
-    const at = (cx: number, cy: number): number => grid[cy * side + cx] ?? 0;
-    const top = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx;
-    const bottom = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx;
-    return top * (1 - fy) + bottom * fy;
-  };
-}
-
-/** Octaves of value noise, each twice as fine and half as strong; in [0, 1]. */
-function fractalNoise(random: () => number, base: number, octaves = 5): (x: number, y: number) => number {
-  const layers = Array.from({ length: octaves }, (_, octave) => valueNoise(random, base * 2 ** octave));
-  const norm = layers.reduce((sum, _, octave) => sum + 0.5 ** octave, 0);
-  return (x, y) => layers.reduce((sum, layer, octave) => sum + layer(x, y) * 0.5 ** octave, 0) / norm;
-}
-
-/** `values` moved to mean 0 and spread 1. */
-function normalised(values: Float32Array): Float32Array {
-  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-  const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
-  const spread = Math.sqrt(variance) || 1;
-  return values.map((value) => (value - mean) / spread);
-}
-
 /**
  * A token shows a window of the skin two thirds as wide as the skin, as the
  * bake that made the approved look cut each token's piece from one larger
@@ -87,94 +53,25 @@ function normalised(values: Float32Array): Float32Array {
 const WINDOW = 2 / 3;
 /** The slow features (clouds, streaks) are worked out on a grid of the skin at most this wide and read smoothly at every pixel. */
 const COARSE = 384;
-/** Streaks are softened by a blur of this share of the skin's width. */
-const STREAK_BLUR = 1 / 256;
-/** Pores are about this many across a token at most: grain the size of the bake's, never coarser than a pixel and a half. */
-const PORE_CELLS = 400;
-
-/** `values` (a `side` square) blurred by about `sigma` cells: three box blurs along each axis, edges clamped. */
-function blurred(values: Float32Array, side: number, sigma: number): Float32Array {
-  const radius = Math.round((Math.sqrt(4 * sigma * sigma + 1) - 1) / 2);
-  if (radius < 1) return values;
-  let current = values;
-  const pass = (source: Float32Array, horizontal: boolean): Float32Array => {
-    const result = new Float32Array(source.length);
-    const at = (line: number, step: number): number => {
-      const clamped = Math.min(side - 1, Math.max(0, step));
-      return source[horizontal ? line * side + clamped : clamped * side + line] ?? 0;
-    };
-    for (let line = 0; line < side; line++) {
-      for (let step = 0; step < side; step++) {
-        let sum = 0;
-        for (let offset = -radius; offset <= radius; offset++) sum += at(line, step + offset);
-        result[horizontal ? line * side + step : step * side + line] = sum / (2 * radius + 1);
-      }
-    }
-    return result;
-  };
-  for (let round = 0; round < 3; round++) current = pass(pass(current, true), false);
-  return current;
-}
-
-/** Reads a `side` square field smoothly at (u, v) in [0, 1]. */
-function sampler(field: Float32Array, side: number): (u: number, v: number) => number {
-  return (u, v) => {
-    const gx = u * (side - 1);
-    const gy = v * (side - 1);
-    const x0 = Math.min(Math.floor(gx), Math.max(0, side - 2));
-    const y0 = Math.min(Math.floor(gy), Math.max(0, side - 2));
-    const x1 = Math.min(x0 + 1, side - 1);
-    const y1 = Math.min(y0 + 1, side - 1);
-    const fx = gx - x0;
-    const fy = gy - y0;
-    const at = (x: number, y: number): number => field[y * side + x] ?? 0;
-    return (at(x0, y0) * (1 - fx) + at(x1, y0) * fx) * (1 - fy) + (at(x0, y1) * (1 - fx) + at(x1, y1) * fx) * fy;
-  };
-}
-
-/** The whole skin's clouds and soft streaks on a `side` grid, each moved to mean 0 and spread 1. */
-function skinFields(random: () => number, side: number): { clouds: Float32Array; streaks: Float32Array } {
-  const warpX = fractalNoise(random, 3);
-  const warpY = fractalNoise(random, 3);
-  const clouds = fractalNoise(random, 3);
-  const ridges = fractalNoise(random, 2);
-  const cloudGrid = new Float32Array(side * side);
-  const streakGrid = new Float32Array(side * side);
-  for (let y = 0; y < side; y++) {
-    for (let x = 0; x < side; x++) {
-      const u = x / Math.max(1, side - 1);
-      const v = y / Math.max(1, side - 1);
-      const qx = warpX(u, v) - 0.5;
-      const qy = warpY(u, v) - 0.5;
-      cloudGrid[y * side + x] = clouds(u + qx * 0.22, v + qy * 0.22);
-      streakGrid[y * side + x] = Math.max(0, 1 - Math.abs(ridges(u + qy * 0.35, v + qx * 0.35) * 2 - 1)) ** 7;
-    }
-  }
-  return { clouds: normalised(cloudGrid), streaks: normalised(blurred(streakGrid, side, side * STREAK_BLUR)) };
-}
 
 /**
  * The skin's texture as a multiplier around 1 per pixel of a `size` square:
  * clouds read through a warp, so they wander; soft streaks along the ridges of
- * another noise; a fine grain of pores. Each seed shows its own window of its skin.
+ * another noise; a fine grain of pores (`vellumNoise.ts`, as the bake makes
+ * them). Each seed shows its own window of its skin.
  */
 export function vellumTexture(size: number, seed: string): Float32Array {
   const random = seededRandom(seed);
   const side = Math.min(Math.ceil(size / WINDOW), COARSE);
-  const fields = skinFields(random, side);
-  const cloud = sampler(fields.clouds, side);
-  const streak = sampler(fields.streaks, side);
-  const pores = valueNoise(random, Math.max(2, Math.min(PORE_CELLS, Math.round(size / 1.5))));
+  const { clouds, streaks } = skinFields(random, side);
+  const pores = poreField(random, size);
   const left = random() * (1 - WINDOW);
   const top = random() * (1 - WINDOW);
-  const pore = new Float32Array(size * size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) pore[y * size + x] = pores(x / Math.max(1, size - 1), y / Math.max(1, size - 1));
-  }
-  return normalised(pore).map((grain, index) => {
-    const u = left + ((index % size) / Math.max(1, size - 1)) * WINDOW;
-    const v = top + (Math.floor(index / size) / Math.max(1, size - 1)) * WINDOW;
-    return 1 + cloud(u, v) * CLOUDS - Math.max(0, streak(u, v)) * STREAKS + grain * PORES;
+  const step = (WINDOW * (side - 1)) / Math.max(1, size - 1);
+  return pores.map((grain, index) => {
+    const x = left * (side - 1) + (index % size) * step;
+    const y = top * (side - 1) + Math.floor(index / size) * step;
+    return 1 + sample(clouds, side, x, y) * CLOUDS - Math.max(0, sample(streaks, side, x, y)) * STREAKS + grain * PORES;
   });
 }
 
