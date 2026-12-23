@@ -34,11 +34,16 @@ async function libraryOf(): Promise<{ files: Record<string, string>; ayla: strin
 }
 
 /** A start of Obsidian with a campaign that was played, whose characters an Atlas before 0.25 kept; the library is checked against the vault, which Obsidian has listed or not yet, until `checked`. */
-async function started(kept: { current: number; max: number }, listed: boolean): Promise<{ store: ViewAtlasStore; ayla: string; assets: AssetService; checked(): Promise<void>; onDisk(): unknown }> {
+async function started(kept: { current: number; max: number }, listed: boolean, playing = true): Promise<{ store: ViewAtlasStore; ayla: string; assets: AssetService; checked(): Promise<void>; onDisk(): unknown }> {
   const { files, ayla } = await libraryOf();
   const characters = { format: 1, campaignId: CAMPAIGN, characters: { [ayla]: { resources: { hp: kept } } } };
   const vault = createInMemoryApp({ files: { ...files, [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile(), [CHARACTERS_PATH]: JSON.stringify(characters) } });
   const { app } = vault;
+  const listeners = new Map<string, (() => void)[]>();
+  Object.assign(app.workspace, {
+    on: (name: string, listener: () => void) => (listeners.set(name, [...(listeners.get(name) ?? []), listener]), {}),
+    trigger: (name: string) => { for (const listener of listeners.get(name) ?? []) listener(); },
+  });
   let layoutReady = (): void => undefined;
   if (!listed) Object.assign(app.workspace, { layoutReady: false, onLayoutReady: (then: () => void) => { layoutReady = then; } });
   const assets = AssetService.getInstance(app);
@@ -49,7 +54,7 @@ async function started(kept: { current: number; max: number }, listed: boolean):
     await held;
     return check(...args);
   });
-  CampaignPlay.forApp(app).play(CAMPAIGN);
+  if (playing) CampaignPlay.forApp(app).play(CAMPAIGN);
   const campaigns = CampaignFiles.open(app);
   const plugin = { app, registerEvent: vi.fn(), register: (end: () => void) => ends.push(end) } as unknown as Plugin;
   registerPartySync(plugin, campaigns, campaigns.load());
@@ -86,6 +91,17 @@ describe('a campaign that was played as Obsidian closed', () => {
 
     await at.checked();
     expect(at.store.getState().objects.tokens[id!]?.resources?.hp).toEqual({ current: 6, max: 31 });
+    expect(at.onDisk()).toEqual({ [at.ayla]: { resources: { hp: { current: 6, max: 31, reading: 'drains:hitpoint' } } } });
+  });
+});
+
+describe('a campaign nobody plays, whose characters an Atlas before 0.25 kept', () => {
+  it('has its file left alone, until its characters\' collection counts otherwise: then each number keeps the reading it was by', async () => {
+    const at = await started({ current: 6, max: 31 }, true, false);
+    await at.checked();
+    expect(at.onDisk()).toEqual({ [at.ayla]: { resources: { hp: { current: 6, max: 31 } } } });
+    await at.assets.updateCollectionSettings('dungeon', { resources: [{ ...HP, field: 'alt_hp' }] });
+    await at.checked();
     expect(at.onDisk()).toEqual({ [at.ayla]: { resources: { hp: { current: 6, max: 31, reading: 'drains:hitpoint' } } } });
   });
 });

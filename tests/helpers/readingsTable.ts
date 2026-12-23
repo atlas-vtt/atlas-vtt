@@ -153,6 +153,7 @@ export async function readingsTable(vault: Vault = newVault(), lateLibrary = fal
       // As `onMapRulesChange` tells a map of it
       if (!lookup.playedSystem()) for (const sync of syncs) sync.followRules();
       for (const saved of settingsSaved) saved();
+      device.sync.collectionRulesChanged();
     },
     indexRead: (read) => {
       indexed = read;

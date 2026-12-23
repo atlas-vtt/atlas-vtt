@@ -183,9 +183,9 @@ class Run {
     const key = this.pick(['hp', 'stress']);
     const kept = entry?.resources?.[key];
     const name = this.model.older(key)!;
-    if (!kept || this.oneName(kept.reading!) !== name) return;
+    if (!kept || this.oneName(kept.reading ?? name) !== name) return;
     const value = { current: this.number(kept.max), max: kept.max, ...(kept.maxByHand && { maxByHand: true as const }) };
-    entry.resources![key] = { ...value, ...(!older && { reading: kept.reading! }) };
+    entry.resources![key] = { ...value, ...(!older && { reading: kept.reading ?? name.replaceAll('_', '') }) };
     this.model.party[key]![name] = value;
     this.steps.push(`${older ? 'an Atlas before 0.25' : 'another Atlas'} writes ${name} of ${key} as ${JSON.stringify(value)}`);
     await this.table.synced({ [CHARACTERS_PATH]: JSON.stringify(stored) });
@@ -311,9 +311,17 @@ class Run {
       expect(held, `${key} by ${name} is kept once`).not.toHaveProperty([name]);
       held[name] = { current, max, ...(maxByHand && { maxByHand }) };
     };
-    for (const [key, held] of Object.entries(resources)) put(key, held.reading ?? 'unnamed', held);
+    for (const [key, held] of Object.entries(resources)) put(key, held.reading ?? this.waitingName(key, Object.keys(readings[key] ?? {})), held);
     for (const [key, held] of Object.entries(readings)) for (const [reading, value] of Object.entries(held)) put(key, reading, value);
     return values;
+  }
+
+  /** The name of a value an Atlas before 0.25 left without one, which its file waits for until the campaign is played or its system changes: the one of the campaign's names the file does not say. */
+  private waitingName(key: string, said: readonly string[]): Name {
+    expect(this.model.rules.playing, `${key} has no name on file though the campaign is played`).toBe(false);
+    const names = Object.keys(this.model.party[key] ?? {}).filter((name) => !said.some((reading) => this.oneName(reading) === name));
+    expect(names, `the names ${key} may have`).toHaveLength(1);
+    return names[0] as Name;
   }
 
   private agreeScene(scene: Scene, step: string): void {

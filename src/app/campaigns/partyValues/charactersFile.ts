@@ -96,6 +96,13 @@ export function withReadingsNamed(stored: StoredCharacters, olderReading: OlderR
   return characters.length > 0 ? { ...stored, characters: { ...(stored.characters as object), ...Object.fromEntries(characters) } } : stored;
 }
 
+/** The readings the values of `resources` have in a file, as `withReadingsNamed` asks for them. */
+export const readingsNamedIn = ({ characters }: StoredCharacters): OlderReading => (characterId, resourceKey) => {
+  const entry = isRecord(characters) ? characters[characterId] : undefined;
+  const raw = isRecord(entry) && isRecord(entry.resources) ? entry.resources[resourceKey] : undefined;
+  return isRecord(raw) && isReading(raw.reading) ? raw.reading : undefined;
+};
+
 /** An empty characters file for a campaign. */
 export const emptyCharacters = (campaignId: string): StoredCharacters => ({ id: campaignId, campaignId, characters: {} });
 

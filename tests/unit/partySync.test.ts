@@ -200,10 +200,13 @@ describe('a played campaign\'s character values', () => {
 
   it('of an older Atlas have their name before the campaign\'s system can be another, also where no table was started yet', async () => {
     const system = { ...dnd5eSystem(), resources: [HP] };
-    const party = device({
-      [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile({ system }), [CHARACTERS_PATH]: JSON.stringify({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 12, max: 20 } } } } }),
-    }, null);
+    const before = JSON.stringify({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 12, max: 20 } } } } });
+    const party = device({ [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile({ system }), [CHARACTERS_PATH]: before }, null);
     await party.ready;
+    await party.sync.flush();
+    // Nobody plays the campaign: Atlas leaves its file alone, and still knows the value
+    expect(party.vault.files.get(CHARACTERS_PATH)).toBe(before);
+    expect(party.sync.value(CAMPAIGN, 'pc-ayla', 'hp')).toEqual({ current: 12, max: 20 });
     new CampaignService(party.campaigns).update(CAMPAIGN, { system: { ...system, resources: [{ ...HP, field: 'alt_hp' }] } });
     await party.sync.flush();
     expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 12, max: 20, reading: 'drains:hp' } } } } });

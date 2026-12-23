@@ -5,7 +5,7 @@ import type { CampaignStorage } from '../CampaignFiles';
 import type { Campaign } from '../campaignTypes';
 import { parseCampaign } from '../campaignValidation';
 import type { CharacterFiles } from './CharacterFiles';
-import { charactersPathIn, emptyCharacters, isWritable, partyValuesOf, withPartyChanges, withReadingsNamed, type OlderReading, type StoredCharacters } from './charactersFile';
+import { charactersPathIn, emptyCharacters, isWritable, partyValuesOf, readingsNamedIn, withPartyChanges, withReadingsNamed, type OlderReading, type StoredCharacters } from './charactersFile';
 import type { PartyChangeMap } from './partyChanges';
 import type { PartyValues } from './partyKeys';
 
@@ -14,6 +14,9 @@ export type PartyCampaigns = CampaignStorage & { pathOf(id: string): string | nu
 
 /** The campaigns' characters files as `PartySync` reads and writes them: a campaign's values, and whether they can be changed. */
 export class PartyFiles {
+  /** The files that wait for their readings' names (`nameReadings`), by campaign: as stored, and with the names as they were first told. */
+  private readonly unnamed = new Map<string, { readonly stored: StoredCharacters; readonly named: StoredCharacters }>();
+
   /** `collectionReading` is how a character's own collection reads a resource; undefined while the library does not know the character. */
   constructor(private readonly campaigns: PartyCampaigns, private readonly characters: CharacterFiles, private readonly collectionReading: OlderReading) {}
 
@@ -42,11 +45,21 @@ export class PartyFiles {
     };
   }
 
-  /** Names the readings an older Atlas left out, in every campaign, by its system as it is now: those it can tell. */
-  nameReadings(): void {
+  /**
+   * Names the readings an older Atlas left out, those it can tell. The names are written into the file of
+   * the campaign that is `played`; of any other they are kept in mind, and its file stays as it is until
+   * they would be others by now, as once the GM gave it another system: then those first told are written.
+   */
+  nameReadings(played: string | null): void {
     for (const stored of this.characters.entries()) {
-      const named = (each: StoredCharacters): StoredCharacters => withReadingsNamed(each, this.olderReading(stored.id));
-      if (named(stored) !== stored && this.isWritable(stored.id)) this.characters.update(stored.id, named);
+      const { id } = stored;
+      const now = this.isWritable(id) ? withReadingsNamed(stored, this.olderReading(id)) : stored;
+      const known = this.unnamed.get(id);
+      const named = known?.stored === stored ? withReadingsNamed(known.named, this.olderReading(id)) : now;
+      this.unnamed.delete(id);
+      if (named === stored) continue;
+      if (id !== played && JSON.stringify(named) === JSON.stringify(now)) this.unnamed.set(id, { stored, named });
+      else this.characters.update(id, (each) => withReadingsNamed(withReadingsNamed(each, readingsNamedIn(named)), this.olderReading(id)));
     }
   }
 
@@ -68,6 +81,7 @@ export class PartyFiles {
 
   values(campaignId: string): PartyValues {
     const stored = this.stored(campaignId);
-    return stored ? partyValuesOf(stored) : {};
+    const waiting = this.unnamed.get(campaignId);
+    return stored ? partyValuesOf(waiting?.stored === stored ? waiting.named : stored) : {};
   }
 }

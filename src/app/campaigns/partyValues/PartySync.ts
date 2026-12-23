@@ -118,6 +118,11 @@ export class PartySync {
     this.settle();
   }
 
+  /** A collection may read its resources otherwise from now on: what an older Atlas wrote by it keeps the reading it had. */
+  collectionRulesChanged(): void {
+    if (!this.destroyed) this.files.nameReadings(this.target());
+  }
+
   private settle(): void {
     for (const { reconciler } of this.views.values()) reconciler.settle();
   }
@@ -190,8 +195,8 @@ export class PartySync {
 
   private update(): void {
     if (this.destroyed) return;
-    // What an older Atlas wrote has its name before anything can change the system it was by, played or not
-    this.files.nameReadings();
+    // What an older Atlas wrote has its name before anything can change the system it was by, played or not; the file of a campaign nobody plays stays as it is
+    this.files.nameReadings(this.target());
     const target = this.target();
     if (target === null || target !== this.campaignId) this.stop();
     if (target === null) return;

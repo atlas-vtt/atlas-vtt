@@ -8,7 +8,7 @@ import { readAlike } from '../resources/rulesFollowing';
 import { readStatblockRecord } from '../statblocks/resolve/statblockRecord';
 import { rulesLookup } from '../services/mapRules';
 import { AssetService } from '../services/AssetService';
-import { REFRESH_ASSETS } from '../services/assetEvents';
+import { COLLECTION_SETTINGS_CHANGED, REFRESH_ASSETS } from '../services/assetEvents';
 
 /**
  * Opens the app's `PartySync` before the views, so every restored map view joins it. It starts
@@ -35,6 +35,7 @@ export function registerPartySync(plugin: Plugin, campaigns: CampaignFiles, camp
   });
   PartySync.register(app, sync);
   plugin.registerEvent(app.workspace.on(REFRESH_ASSETS, () => sync.charactersChanged()));
+  plugin.registerEvent(app.workspace.on(COLLECTION_SETTINGS_CHANGED, () => sync.collectionRulesChanged()));
   plugin.register(() => {
     PartySync.release(app);
     characters.destroy();
