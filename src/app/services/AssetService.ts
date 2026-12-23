@@ -5,6 +5,7 @@ import { App, TFile, TFolder } from 'obsidian';
 import { ensureAdapterFolder, renameFolderInVault } from '../plugin/vaultFolders';
 import { wholeFileAt, writeWhole } from '../plugin/wholeFiles';
 import type { TokenStateSnapshot } from '../types';
+import type { TokenLook } from '../tokenLooks/lookTypes';
 import type { CellCoord, EncounterFormation } from '../encounters/encounterFormation';
 import { getDataFilePath } from '../utils/dataFileMigration';
 import { SerialLock } from '../utils/serialLock';
@@ -50,8 +51,10 @@ export interface BaseAsset {
 }
 
 export interface TokenAsset extends BaseAsset {
-  /** False preserves the whole artwork without an Atlas frame. Defaults to true. */
+  /** False preserves the whole artwork without an Atlas frame. Defaults to true; kept true to `look` for older versions. */
   showRing?: boolean;
+  /** Its ring and appearance (`tokenLooks/`), which its placed tokens follow but for what was changed on them. */
+  look?: TokenLook;
   type: 'token';
   imagePath: string;
   /** Default footprint of spawned tokens as the size multiplier from `tokenSizing.ts`; missing means 1×1. */

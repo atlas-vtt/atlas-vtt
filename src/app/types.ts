@@ -6,6 +6,7 @@ import type { LightEmission, TokenVision } from './types/lightingTypes';
 import type { OnOneLevel } from './types/sceneLevelTypes';
 import type { PinLink } from './types/pinLinkTypes';
 import type { ResourceHolder } from './resources/resourceTypes';
+import type { TokenLook } from './tokenLooks/lookTypes';
 
 /**
  * Note pin object that links to an Obsidian note
@@ -79,8 +80,10 @@ export interface BaseToken extends OnOneLevel {
   /** The library token it was placed from (`libraryTokenOf`); unset on tokens placed before tokens carried it. */
   assetId?: string;
   tags?: string[];
-  /** Hex colour for the Atlas ring; undefined uses white. */
+  /** Hex colour for the Atlas ring; undefined uses white. Wins over the look's colour. */
   ringColor?: string;
+  /** What was changed on this placed token of its library token's look (`tokenLooks/`); the rest follows that one. */
+  look?: TokenLook;
   /** Active condition IDs referencing ConditionDefinition.id from collection settings */
   conditions?: string[];
   /** Numbers of active valued conditions, by condition id; a valued condition without one has 1. */

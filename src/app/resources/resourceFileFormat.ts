@@ -9,6 +9,7 @@
  */
 import { isFiniteNumber, isRecord } from '../utils/guards';
 import { atHome, readOtherReadings } from './otherReadings';
+import { withReadLook } from '../tokenLooks/readLook';
 import type { ResourceHolder, ResourceValue } from './resourceTypes';
 
 /** Maxima the old bars showed for values stored as bare numbers; a larger number is its own maximum. */
@@ -32,7 +33,8 @@ function valueOf(raw: unknown, bareMax: number): ResourceValue | null {
  * of this feature wrote one) is kept below the file's fields: where both name a resource,
  * an older Atlas wrote the field last.
  */
-export function tokenFromFile<T extends object>(token: T): T & ResourceHolder {
+export function tokenFromFile<T extends object>(stored: T): T & ResourceHolder {
+  const token = withReadLook(stored);
   const file = token as Record<string, unknown>;
   if (!FILE_FIELDS.some((field) => field in file)) return token;
 
