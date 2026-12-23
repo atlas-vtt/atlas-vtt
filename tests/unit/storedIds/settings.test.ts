@@ -48,6 +48,7 @@ const SETTINGS_FILE_KEYS = [
   'soundRoots',
   'starterTokensAdded',
   'tableTv',
+  'tokenRing',
   'toolbar',
   'toolbarAutoHide',
 ];

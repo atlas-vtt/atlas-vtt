@@ -116,6 +116,11 @@ export const PREFERENCE_ACCESS = {
     read: ({ settings }) => settings.get('diceLook'),
     write: value<object>(({ settings }, look) => settings.set('diceLook', look)),
   },
+  tokenRing: {
+    store: 'synced', keys: ['tokenRing'],
+    read: ({ settings }) => settings.get('tokenRing'),
+    write: value<'iron' | 'wood'>(({ settings }, style) => settings.set('tokenRing', style)),
+  },
   initiativeCompact: {
     store: 'synced', keys: ['initiativeCompact'],
     read: ({ settings }) => settings.get('initiativeCompact'),

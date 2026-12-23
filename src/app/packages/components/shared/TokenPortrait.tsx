@@ -1,4 +1,5 @@
 import React from 'react';
+import { tokenRingTint, UNTINTED_RING } from '../../../pixi/token-renderer/tokenRingStyle';
 import { RevealImage } from '../primitives/RevealImage';
 import { Skeleton } from '../primitives/Skeleton';
 import './token-portrait.scss';
@@ -30,7 +31,7 @@ function Art({ src, alt, lazy, reveal, pending, fallback }: Pick<TokenPortraitPr
 
 /** Circular token art framed by the same ring image the canvas draws. */
 export function TokenPortrait({ src, alt, ringColor, showRing = true, className, style, lazy, reveal, pending, fallback }: TokenPortraitProps): React.JSX.Element {
-  const ringStyle = ringColor ? ({ '--atlas-token-ring-color': ringColor } as React.CSSProperties) : undefined;
+  const ringStyle = tokenRingTint(ringColor) !== UNTINTED_RING ? ({ '--atlas-token-ring-color': ringColor } as React.CSSProperties) : undefined;
 
   return (
     <div className={`atlas-token-portrait ${showRing ? '' : 'atlas-token-portrait--unframed'} ${className ?? ''}`} style={style}>

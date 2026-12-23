@@ -220,10 +220,7 @@ export class TokenRenderer {
 
     // Initialize sprite factory
     this.spriteFactory = new SpriteFactory(this.gridSystem, isPlayerView);
-    this.spriteFactory.setTokenRingTextureReadyCallback(() => {
-      // Rebuild rings once the textured asset is available.
-      this.updateAllTokenSizes();
-    });
+    this.spriteFactory.setTokenRingTextureReadyCallback(() => this.updateAllTokenSizes());
     void this.spriteFactory.preloadTokenRingTexture();
 
     // The view's token art, which the levels below it show too
@@ -1276,6 +1273,7 @@ export class TokenRenderer {
   public destroy(): void {
     this.isDestroyed = true;
     this.stopDrawingForAudience();
+    this.spriteFactory.setTokenRingTextureReadyCallback(undefined);
     this.exit.finishAll();
     this.artUploads.destroy();
 

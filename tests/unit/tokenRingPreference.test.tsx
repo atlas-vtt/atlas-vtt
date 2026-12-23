@@ -32,6 +32,11 @@ it('leaves the ring image to the stylesheet and sets only the tint inline', () =
   expect(ring.style.getPropertyValue('--atlas-token-ring-color')).toBe('#aa0000');
 });
 
+it('leaves a white ring untinted, as the map does', () => {
+  const view = render(<TokenPortrait src="goblin.webp" alt="Goblin" ringColor="#ffffff" />);
+  expect(view.container.querySelector<HTMLElement>('.atlas-token-ring')!.style.getPropertyValue('--atlas-token-ring-color')).toBe('');
+});
+
 it('keeps unframed art proportional and unmasked when resized or reframed', () => {
   const container = Object.assign(new Container(), { tokenData: { showRing: false }, strokeWidth: 4 }) as TokenGroupContainer;
   const sprite = new Sprite(new Texture({ source: new TextureSource({ width: 200, height: 100 }) }));

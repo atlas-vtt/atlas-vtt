@@ -2,6 +2,11 @@
   "version": "0.25.0-beta.0",
   "releases": [
     {
+      "version": "0.25.0-beta.0",
+      "title": "Coming in 0.25.0",
+      "markdown": "## New\n\n- Token rings carved from wood: pick Wood instead of Iron under Token ring in Appearance settings, and every token on your maps, in the player window and in Atlas' lists and statblocks wears one. A ring with a colour turns to stained wood"
+    },
+    {
       "version": "0.24.0",
       "date": "2026-12-21",
       "title": "Atlas VTT - Books",

@@ -3,7 +3,7 @@ import defaults0212 from '../../fixtures/settings/data-0.21.2-defaults.json';
 import filled0212 from '../../fixtures/settings/data-0.21.2-filled.json';
 import file0120 from '../../fixtures/settings/data-0.12.0.json';
 import newerFile from '../../fixtures/settings/data-newer.json';
-import type { PreferenceName } from './preferenceAccess';
+import type { PreferenceName } from '../../oracles/settingsServiceBaseline/preferenceAccess';
 
 /** A seeded generator (mulberry32): the same seed gives the same sequence on every run. */
 export function seeded(seed: number): () => number {

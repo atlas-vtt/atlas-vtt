@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ringUrl from '../../src/app/assets/token-ring.webp';
 import smallRingUrl from '../../src/app/assets/token-ring-small.webp';
+import woodRingUrl from '../../src/app/assets/token-ring-wood.avif';
 import { TOKEN_RING_OPENING } from '../../src/app/pixi/token-renderer/tokenRingMetrics';
 
 /** The ring images' opening measured from their pixels: where the band begins along rays from the centre, fitted by a circle. */
@@ -52,7 +53,7 @@ async function openingOf(url: string): Promise<Fit> {
 }
 
 describe('the ring images\' opening', () => {
-  it.each([['map', ringUrl], ['portrait', smallRingUrl]])('is TOKEN_RING_OPENING in the %s ring', async (_, url) => {
+  it.each([['map', ringUrl], ['portrait', smallRingUrl], ['wooden', woodRingUrl]])('is TOKEN_RING_OPENING in the %s ring', async (_, url) => {
     const fit = await openingOf(url);
 
     expect(Math.abs(fit.x)).toBeLessThan(0.006);

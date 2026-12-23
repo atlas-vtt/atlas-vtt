@@ -102,6 +102,10 @@ const EXPECTED: Record<PreferenceName, Expected> = {
     empty: { colour: 'light', font: 'medieval' }, malformed: { stored: { diceColour: 'plaid', diceFont: 'comic' }, reads: { colour: 'light', font: 'medieval' } },
     change: { colour: 'dark' }, reads: { colour: 'dark', font: 'medieval' }, stores: { diceColour: 'dark', diceFont: 'medieval' }, again: { saves: false, notifies: 0 },
   },
+  tokenRing: {
+    empty: 'iron', malformed: { stored: { tokenRing: 'marble' }, reads: 'iron' },
+    change: 'wood', reads: 'wood', stores: { tokenRing: 'wood' }, again: { saves: false, notifies: 0 },
+  },
   initiativeCompact: boolean('initiativeCompact', false),
   initiativeLayout: {
     empty: { fromTurn: true, dock: 'right', edges: ['right'], facesPlayers: false },
