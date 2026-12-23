@@ -5,6 +5,7 @@ import { readRing } from '../../tokenLooks/readLook';
 import type { PictureRef, ShownRing } from '../../tokenLooks/shownLook';
 import { newId } from '../../utils/ids';
 import { clamp } from '../../utils/math';
+import { baseName } from '../../utils/pathUtils';
 import type { StoredRecord } from '../recordFiles/recordLayout';
 import { isBesideRings, RING_FORMAT, RingFiles, RINGS_FOLDER } from './ringFiles';
 
@@ -89,7 +90,10 @@ export class RingLibrary {
     this.refs.push(
       app.vault.on('create', (file) => besideChanged(file)),
       app.vault.on('delete', (file) => besideChanged(file)),
-      app.vault.on('rename', besideChanged),
+      app.vault.on('rename', (file, oldPath) => {
+        if (file instanceof TFile && isBesideRings(oldPath) && isBesideRings(file.path)) this.followPicture(baseName(oldPath), file.name);
+        besideChanged(file, oldPath);
+      }),
     );
   }
 
@@ -166,6 +170,30 @@ export class RingLibrary {
   /** Settles once every change made so far is on disk. */
   flush(): Promise<void> {
     return this.files.flush();
+  }
+
+  /** The file that holds the ring `id` of the vault's own, listed or not; null where none does. */
+  pathOf(id: string): string | null {
+    return this.files.pathOf(id);
+  }
+
+  /** A ring file another part of Atlas (an import) has just written, taken in without waiting for the vault's event. */
+  recordWrite(path: string, text: string): void {
+    this.files.recordWrite(path, text);
+  }
+
+  /**
+   * A picture renamed beside the rings stays the picture of every ring that named it. One moved out of
+   * the folder is gone for them, as a deleted one is: a ring names only files beside it.
+   */
+  private followPicture(from: string, to: string): void {
+    if (from === to || !isBesideRings(`${RINGS_FOLDER}/${to}`)) return;
+    for (const stored of this.files.entries()) {
+      const named = PICTURE_FIELDS.filter((field) => stored[field] === from);
+      // A newer Atlas's file is never rewritten: its ring waits for the picture under its old name.
+      if (named.length === 0 || (typeof stored.format === 'number' && stored.format > RING_FORMAT)) continue;
+      this.files.update(stored.id, (onDisk) => ({ ...onDisk, ...Object.fromEntries(named.filter((field) => onDisk[field] === from).map((field) => [field, to])) }));
+    }
   }
 
   destroy(): void {
