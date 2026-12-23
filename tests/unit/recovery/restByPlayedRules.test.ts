@@ -7,7 +7,7 @@ import { takeRest } from '../../../src/app/recovery/takeRest';
 import { AssetService } from '../../../src/app/services/AssetService';
 import { TEMPLATE_FORMAT, type StatblockTemplate } from '../../../src/app/statblocks/model/templateTypes';
 import { CAMPAIGN, LIBRARY } from '../../helpers/partyDevice';
-import { CAVE, COLLECTION, hurt, readingsTable, settle, type OpenScene, type ReadingsTable } from '../../helpers/readingsTable';
+import { CAVE, COLLECTION, hurt, KEEP, readingsTable, settle, SYSTEM, type OpenScene, type ReadingsTable } from '../../helpers/readingsTable';
 import { button, roller } from './restFixtures';
 
 const open = vi.hoisted(() => ({ views: [] as unknown[] }));
@@ -29,18 +29,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+function viewOf({ store }: OpenScene, shown: boolean): AtlasView {
+  store.setState({ mapLoaded: true });
+  return { getStore: () => store, containerEl: { isShown: () => shown } } as unknown as AtlasView;
+}
+
 /** Ayla with 2 of 6 stress by the collection, which counts it up; the campaign counts it down. */
 async function resting(withScene: boolean): Promise<{ table: ReadingsTable; cave: OpenScene; rest(): Promise<void> }> {
   const table = await readingsTable();
   at = table;
   const { app } = table.vault;
   vi.spyOn(AssetService, 'getInstance').mockReturnValue({
-    loadedTokenAssets: () => LIBRARY, getCollectionForMap: () => 'dungeon', getCollectionSettings: () => ({ conditions: [], resources: [...COLLECTION] }),
+    loadedTokenAssets: () => LIBRARY, getCollectionForMap: (path: string) => path.split('/')[2],
+    getCollectionSettings: (id: string) => ({ conditions: [], resources: [...(id === 'keep' ? SYSTEM : COLLECTION)] }),
   } as unknown as AssetService);
   PartySync.register(app, table.sync);
   const cave = table.open(CAVE, [hurt('ayla', 'pc-ayla')]);
-  cave.store.setState({ mapLoaded: true });
-  if (withScene) open.views = [{ getStore: () => cave.store, containerEl: { isShown: () => true } } as unknown as AtlasView];
+  if (withScene) open.views = [viewOf(cave, true)];
   const note = { notePath: 'Party/Sheet.md', templateId: TEMPLATE.id, template: TEMPLATE, record: { stress: 6 } };
   return { table, cave, rest: async () => void await takeRest(app, characterRestOf(app, AYLA, note), 'long', { picks: [], spend: new Map() } as never, roller()) };
 }
@@ -59,5 +64,17 @@ describe('a rest while the campaign counts a resource the other way', () => {
     if (!withScene) return;
     await rest();
     expect(cave.token('ayla')?.resources?.stress).toEqual({ current: 0, max: 6 });
+  });
+});
+
+describe('a rest on a map whose collection counts a resource the other way than the character\'s own', () => {
+  it('goes by the map\'s, and leaves its token on a map that counts as its own does alone', async () => {
+    const { table, cave, rest } = await resting(true);
+    const keep = table.open(KEEP, [{ ...hurt('ayla', 'pc-ayla'), resources: { stress: { current: 4, max: 6 } } }]);
+    open.views = [viewOf(cave, false), viewOf(keep, true)];
+    await settle();
+    await rest();
+    expect(keep.token('ayla')?.resources?.stress).toEqual({ current: 6, max: 6 });
+    expect(cave.token('ayla')?.resources?.stress).toEqual({ current: 2, max: 6 });
   });
 });
