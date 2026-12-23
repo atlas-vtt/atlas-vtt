@@ -9,6 +9,7 @@ import { showConditionsTip } from './playerConditionsTip';
 import '../initiative/initiative-panel.scss';
 import './player-initiative.scss';
 import { t } from '../i18n';
+import type { CardArt } from '../initiative/art/cardArt';
 
 /** How the list draws names and portraits, and how the GM laid the lists out. */
 export interface PlayerInitiativeLook {
@@ -21,6 +22,11 @@ export interface PlayerInitiativeLook {
   portraitSrc(imagePath: string): string | null;
   /** Hands `apply` the `object-view-box` that shows a portrait's art without its transparent margins (`withArtViewBox`). */
   artViewBox?(imagePath: string, apply: (viewBox: string) => void): void;
+  /**
+   * The bare art a combatant's card shows, where the window knows its token's look (`cardArtOf`); without it the entry's
+   * picture, filling the card where the map frames the token.
+   */
+  cardArt?(tokenId: string | undefined, imagePath: string): CardArt;
   /** The number a combatant's badge shows the players on the map, which tells look-alikes apart; null for none. */
   badgeNumber?(tokenId: string): number | null;
   /** The GM's choice: during a fight the list starts at the turn and runs on into the next round. */

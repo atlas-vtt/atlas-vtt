@@ -16,6 +16,8 @@ import { portraitSrc } from '../utils/portraitSrc';
 import { withArtViewBox } from '../initiative/art/artInset';
 import { playerCardKey } from './playerInitiativeCard';
 import { PlayerInitiativeStage } from './playerInitiativeStage';
+import { cardArtOf, type CardArt } from '../initiative/art/cardArt';
+import { lookSource } from '../tokenLooks/lookSource';
 
 /** What of the GM's layout the list is drawn by: drawn anew when it changes. */
 const layoutKey = ({ fromTurn, edges, facesPlayers }: InitiativeLayout): string => [fromTurn, facesPlayers, ...edges].join();
@@ -35,6 +37,8 @@ interface InitiativeScene {
   mapShowsNameplates: boolean;
   /** The card (`playerCardKey`) of the combatant whose conditions the GM's tracker names while it is hovered, or null. */
   conditionsShown: string | null;
+  /** Each combatant's bare art by its token's id (`cardArtOf`), as a key that changes when one does. */
+  arts: string;
 }
 
 /**
@@ -54,6 +58,7 @@ export class PlayerInitiativePanel extends PlayerSceneOverlay<InitiativeScene> {
   private readonly stopLayout: () => void;
   private readonly stopTheme: () => void;
   private readonly stopRules: () => void;
+  private readonly stopLooks: () => void;
   /** The theme's ivy was lent to the lists' container; read again with each scene presented and when the theme changes. */
   private ivyLent = false;
   /** How the lists come, go and move (`PlayerInitiativeStage`), as on the online player page. */
@@ -84,6 +89,8 @@ export class PlayerInitiativePanel extends PlayerSceneOverlay<InitiativeScene> {
     this.stopTheme = () => app.workspace.offref(themeRef);
     // Who is defeated and whose hit points players see follow the map's resources
     this.stopRules = onMapRulesChange(app, 'any', () => this.reselect());
+    // The cards show the tokens' bare art, which their looks name
+    this.stopLooks = lookSource.onChange(() => this.reselect());
   }
 
   /** Draws anew, the lists gliding from where they stood (`PlayerInitiativeStage.glide`). */
@@ -97,6 +104,7 @@ export class PlayerInitiativePanel extends PlayerSceneOverlay<InitiativeScene> {
     this.stopLayout();
     this.stopTheme();
     this.stopRules();
+    this.stopLooks();
     super.destroy();
   }
 
@@ -141,7 +149,11 @@ export class PlayerInitiativePanel extends PlayerSceneOverlay<InitiativeScene> {
     // The GM hovers a combatant in the tracker: the list shows it and names its conditions (`showConditionsTip`)
     const shownEntry = entries.find((entry) => entry.id === conditionsShownEntry);
     const conditionsShown = shownEntry ? playerCardKey(shownEntry) : null;
-    return { fight, initiativeTrackerOpen, list, turn, mapShowsNameplates: tokenSettings?.showNameplates ?? false, conditionsShown };
+    const arts = list === null ? '{}' : JSON.stringify(Object.fromEntries(entries.flatMap(({ tokenId, imagePath }) => {
+      const token = tokenId === undefined ? undefined : state.objects.tokens[tokenId];
+      return token ? [[token.id, cardArtOf(lookSource.shownLook(token), imagePath)]] : [];
+    })));
+    return { fight, initiativeTrackerOpen, list, turn, mapShowsNameplates: tokenSettings?.showNameplates ?? false, conditionsShown, arts };
   }
 
   protected render(container: HTMLElement, scene: InitiativeScene, settings: PlayerSettings): void {
@@ -151,6 +163,7 @@ export class PlayerInitiativePanel extends PlayerSceneOverlay<InitiativeScene> {
     this.stage.begin(container, drawn, scene.fight?.isActive === true, () => this.settings.get('initiativeTurnOptions').banner);
     if (!drawn || scene.list === null) return;
     const list = JSON.parse(scene.list) as PlayerInitiativeList;
+    const arts = new Map(Object.entries(JSON.parse(scene.arts) as Record<string, CardArt>));
     const live = this.badgeNumbers;
     const held = this.shownNumbers;
     const shown = new Map<string, number>();
@@ -183,6 +196,7 @@ export class PlayerInitiativePanel extends PlayerSceneOverlay<InitiativeScene> {
         badgeNumber: (tokenId) => shown.get(tokenId) ?? null,
         portraitSrc: (imagePath) => portraitSrc(this.app, imagePath),
         artViewBox: (imagePath, apply) => withArtViewBox(this.app, imagePath, apply),
+        cardArt: (tokenId, imagePath) => (tokenId === undefined ? undefined : arts.get(tokenId)) ?? { path: imagePath, fill: true },
         icon: setIcon,
         trueScale: this.trueScale(),
         conditionsShown: scene.conditionsShown ?? undefined,
