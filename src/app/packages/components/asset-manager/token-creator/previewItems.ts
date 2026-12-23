@@ -1,7 +1,7 @@
 import { t } from '../../../../i18n';
 import { assetNameFromFileName } from '../../../../services/assetImageFiles';
 import { cropReset } from './cropMath';
-import type { EditTokenInput, TokenPreview } from './types';
+import type { EditTokenInput, TokenPreview, TokenPreviewPatch } from './types';
 
 export function revokeIfBlob(url: string): void {
   if (url.startsWith('blob:')) URL.revokeObjectURL(url);
@@ -27,6 +27,8 @@ export function previewFromEdit(token: EditTokenInput): TokenPreview {
     id: token.id,
     tags: token.tags,
     showRing,
+    ...(token.look !== undefined && { look: token.look }),
+    ...(token.look?.art && token.wholeArtUrl && { storedArt: { art: token.look.art, url: token.wholeArtUrl } }),
     storedRing: showRing,
     ...(token.size !== undefined && { size: token.size }),
     file: null,
@@ -36,6 +38,14 @@ export function previewFromEdit(token: EditTokenInput): TokenPreview {
     isSelected: true,
     isOptimizing: false,
   };
+}
+
+/** A change of ring mode starts at that mode's default fit. */
+export function updatedPreview(preview: TokenPreview, patch: TokenPreviewPatch): TokenPreview {
+  const next = { ...preview, ...patch };
+  return patch.showRing !== undefined && patch.showRing !== (preview.showRing ?? true)
+    ? { ...next, ...cropReset(next), ...patch }
+    : next;
 }
 
 /** `previews` with the conversion results that had not reached the list yet; an image they replace is given back. */

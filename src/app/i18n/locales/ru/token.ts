@@ -19,6 +19,7 @@ export const token: Translation = {
   'token.playerCharacterFailed': 'Не удалось изменить, является ли этот токен персонажем игрока.',
   'token.linkFailed': 'Не удалось привязать статблок',
   'token.ringColor': 'Цвет кольца',
+  'token.customColour': 'Свой…',
   'token.reset': 'Сбросить',
   'token.placeHint': 'Щёлкните, чтобы поставить · Esc — отмена',
   'token.placeHintMany': 'Щёлкните, чтобы поставить всех · Shift-щелчок — по одному · Esc — отмена',

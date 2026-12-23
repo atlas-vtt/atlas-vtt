@@ -16,6 +16,7 @@ export const token: Translation = {
   'token.addInitiative': '加入先攻',
   'token.linkFailed': '无法关联数据卡',
   'token.ringColor': '环颜色',
+  'token.customColour': '自定义…',
   'token.reset': '重置',
   'token.placeHint': '单击放置 · Esc 取消',
   'token.placeHintMany': '单击全部放置 · Shift 单击逐个放置 · Esc 取消',

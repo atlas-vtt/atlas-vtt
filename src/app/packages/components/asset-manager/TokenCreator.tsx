@@ -6,6 +6,8 @@ import { motion } from 'framer-motion';
 import { Upload } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
 import { useAtlasUI } from '../../../react/root/AtlasUIContext';
+import { CreatorRingContext, type CreatorRingHost } from '../../../ringPanel/PreviewRing';
+import { pickFiles } from '../../../ringPanel/pickFiles';
 import { CloseButton } from '../primitives/CloseButton';
 import { dialogOverlayMotion, useDialogWindowVariants } from '../primitives/dialogMotion';
 import { useFocusTrap } from '../primitives/useFocusTrap';
@@ -133,6 +135,8 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
     if (images.length > 0) previews.addFiles(images);
   }, [editToken, previews, onImportMaps, collection]);
   const drop = useFileDrop(handleFiles, !choosingImages && !save.settling);
+  // An edited token without its whole picture asks for it again before its art can rise over its ring.
+  const ringHost = useMemo<CreatorRingHost>(() => (editToken ? { chooseArt: () => pickFiles(windowRef.current?.ownerDocument ?? activeDocument, { accept: 'image/*' }, handleFiles) } : {}), [editToken, handleFiles]);
   const { isDragging } = drop;
 
   const canSubmit = previews.previews.length > 0 && !isSubmitting && !save.saveBlocked && !isCreatingTag && assetService !== null;
@@ -208,7 +212,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
           <StatblockImportContent app={app} collection={collection} queuedPaths={queuedPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
         ) : usingVault ? (
           <VaultImageContent app={app} mode={mode} queuedPaths={queuedVaultPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
-        ) : <CreatorPreviewPane mode={mode} previews={shown} inert={isSubmitting} settling={save.settling} />}
+        ) : <CreatorRingContext.Provider value={ringHost}><CreatorPreviewPane mode={mode} previews={shown} inert={isSubmitting} settling={save.settling} /></CreatorRingContext.Provider>}
 
         {!choosingImages && (
           <TokenCreatorFooter

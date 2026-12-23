@@ -18,7 +18,6 @@ export const appearance: Translation = {
   'appearance.ivyHint': 'Die Blätter und Ranken auf den Mittelalter-Panels, die Schattierung bleibt.',
   'appearance.ivyMediaevalOnly': 'Nur im Mittelalter-Stil wächst Efeu.',
   'appearance.ivyNatural': 'Natürlich',
-  'appearance.tokenRing': 'Token-Ring',
   'appearance.tokenRingIron': 'Eisen',
   'appearance.tokenRingIronSlim': 'Schmales Eisen',
   'appearance.tokenRingWalnut': 'Nussbaum',

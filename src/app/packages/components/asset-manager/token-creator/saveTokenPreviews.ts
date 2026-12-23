@@ -6,7 +6,10 @@ import { AssetService, type NewAsset } from '../../../../services/AssetService';
 import { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
 import { t } from '../../../../i18n';
 import { ArtBatch } from '../../../../services/storedArt';
-import { takesVideo } from './creatorKeptArt';
+import { keptArtOf, takesVideo } from './creatorKeptArt';
+import { convertWholeArt, type WholeArt } from '../../../../ringPanel/wholeArt';
+import { cardArt } from '../../../../ringPanel/cardArt';
+import type { LookArt, TokenLook } from '../../../../tokenLooks/lookTypes';
 import { prepareSaveImages, type SaveImageContext } from './prepareSaveImages';
 import { saveEditedPreview } from './saveEditedPreview';
 import type { EditTokenInput, TokenPreview } from './types';
@@ -43,6 +46,25 @@ interface WrittenPreview {
   id: string;
   asset: NewAsset;
   art: string;
+}
+
+/** Starts converting each still token's whole art (`look.art`), beside its cropped picture; kept art (a video, an animation) is whole already. */
+function prepareWholeArts(previews: readonly TokenPreview[], signal: AbortSignal): Map<string, Promise<WholeArt | null>> {
+  const prepared = new Map<string, Promise<WholeArt | null>>();
+  for (const preview of previews) {
+    const file = preview.file;
+    if (!file) continue;
+    const whole = keptArtOf('token', file).then((kept) => (kept ? null : convertWholeArt(file, signal)));
+    // A token is saved without its whole art where that fails: it shows as Atlas always drew it.
+    prepared.set(preview.id, whole.catch(() => null));
+  }
+  return prepared;
+}
+
+/** The look a new token is saved with: what the ring panel set, and its whole art where it was kept. */
+function newTokenLook(preview: TokenPreview, art: LookArt | null): TokenLook | undefined {
+  const look: TokenLook = { ...preview.look, ...(art && { art }) };
+  return Object.keys(look).length > 0 ? look : undefined;
 }
 
 /** Throws when a queued statblock note no longer resolves to an importable creature. */
@@ -88,6 +110,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const stopConversion = (): void => conversion.abort();
   options.signal?.addEventListener('abort', stopConversion, { once: true });
   const prepared = prepareSaveImages(previews, options, conversion.signal);
+  const wholeArts = mode === 'token' ? prepareWholeArts(previews, conversion.signal) : new Map<string, Promise<WholeArt | null>>();
   let saved = 0;
   let done = 0;
 
@@ -129,11 +152,14 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
         // A video without one is left to the background pass: reading it again now would only wait.
         ...((thumbnail || !video) && { thumbnail }),
       });
+      const whole = await wholeArts.get(preview.id);
+      const wholePath = whole && !options.signal?.aborted ? (await batch.write({ name: preview.name, bytes: whole.bytes })).imagePath : null;
+      const look = mode === 'token' ? newTokenLook(preview, whole && wholePath ? cardArt(wholePath, preview.imageScale, preview.imagePosition, whole, preview.showRing !== false) : null) : undefined;
       const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };
       const asset: NewAsset = mode === 'map'
         ? { type: 'map', name: preview.name, mapFilePath: imagePath, ...metadata }
         : {
-          type: 'token', showRing: preview.showRing !== false, name: preview.name, imagePath,
+          type: 'token', showRing: preview.showRing !== false, name: preview.name, imagePath, ...(look && { look }),
           ...(preview.size !== undefined && { size: preview.size }),
           ...(preview.statblockPath ? { statblockPath: preview.statblockPath } : {}),
           ...(options.playerCharacters && { playerCharacter: true as const }), ...metadata,

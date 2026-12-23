@@ -1,4 +1,5 @@
 import type { ScaleDown } from '../../../../imageProcessing/imageJob';
+import type { LookArt, TokenLook } from '../../../../tokenLooks/lookTypes';
 
 export type CreatorMode = 'token' | 'map';
 
@@ -10,6 +11,10 @@ export interface EditTokenInput {
   imageUrl: string;
   imagePath?: string | undefined;
   tags: string[];
+  /** The token's look as stored; the panel changes it, the art in it is kept unless the image changes. */
+  look?: TokenLook | undefined;
+  /** Where the whole art its look names (`look.art`) loads from. */
+  wholeArtUrl?: string | undefined;
 }
 
 /** Offset of the image centre from the well centre, as a fraction of the well width. */
@@ -38,6 +43,10 @@ export interface TokenPreview {
   /** The vault image the preview was read from. */
   vaultPath?: string;
   showRing?: boolean;
+  /** Ring, colour, background and art over the ring as the ring panel set them; the art itself is the card's crop. */
+  look?: TokenLook | undefined;
+  /** An edited token's whole art as its look holds it, drawn while the crop is left as it was. */
+  storedArt?: { readonly art: LookArt; readonly url: string } | undefined;
   /** The ring the edited asset's image was stored with; stored without one, it is the whole artwork. */
   storedRing?: boolean;
   /** Default footprint saved on the asset; undefined keeps 1×1. */
@@ -59,7 +68,7 @@ export interface TokenPreview {
   refused?: string | undefined;
 }
 
-export type TokenPreviewPatch = Partial<Pick<TokenPreview, 'name' | 'imageScale' | 'imagePosition' | 'showRing' | 'size' | 'tags'>>;
+export type TokenPreviewPatch = Partial<Pick<TokenPreview, 'name' | 'imageScale' | 'imagePosition' | 'showRing' | 'size' | 'tags' | 'look'>>;
 
 export const ZOOM_MIN = 0.5;
 export const ZOOM_MAX = 3;

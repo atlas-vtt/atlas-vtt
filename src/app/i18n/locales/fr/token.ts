@@ -19,6 +19,7 @@ export const token: Translation = {
   'token.playerCharacterFailed': 'Impossible de changer si ce jeton est un personnage joueur.',
   'token.linkFailed': 'Impossible de lier la fiche',
   'token.ringColor': 'Couleur de l\'anneau',
+  'token.customColour': 'Personnalisée…',
   'token.height': 'Hauteur',
   'token.onTheFloor': 'Au sol',
   'token.follow': 'Suivre',

@@ -18,7 +18,6 @@ export const appearance: Translation = {
   'appearance.ivyHint': '中世纪面板上的叶子和藤蔓，保留明暗。',
   'appearance.ivyMediaevalOnly': '只有中世纪风格才会长出常春藤。',
   'appearance.ivyNatural': '自然',
-  'appearance.tokenRing': '指示物环',
   'appearance.tokenRingIron': '铁',
   'appearance.tokenRingIronSlim': '细铁',
   'appearance.tokenRingWalnut': '胡桃木',

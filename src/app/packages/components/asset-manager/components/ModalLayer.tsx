@@ -1,3 +1,4 @@
+import { resourceUrl } from '../utils/assetFormatters';
 import React, { useState, type RefObject } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { TokenCreator } from '../TokenCreator';
@@ -140,6 +141,8 @@ export function ModalLayer({
               imagePath: (crud.editingToken as TokenAsset).imagePath,
               tags: crud.editingToken.tags || [],
               showRing: (crud.editingToken as TokenAsset).showRing ?? true,
+              look: (crud.editingToken as TokenAsset).look,
+              wholeArtUrl: resourceUrl(data.app, (crud.editingToken as TokenAsset).look?.art?.picture),
               size: (crud.editingToken as TokenAsset).size,
             } : null}
           />

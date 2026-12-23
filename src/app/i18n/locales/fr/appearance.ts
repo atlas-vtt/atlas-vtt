@@ -18,7 +18,6 @@ export const appearance: Translation = {
   'appearance.ivyHint': 'Les feuilles et les lianes des panneaux Médiéval, ombres conservées.',
   'appearance.ivyMediaevalOnly': 'Seul le style Médiéval fait pousser du lierre.',
   'appearance.ivyNatural': 'Naturelle',
-  'appearance.tokenRing': 'Anneau du jeton',
   'appearance.tokenRingIron': 'Fer',
   'appearance.tokenRingIronSlim': 'Fer fin',
   'appearance.tokenRingWalnut': 'Noyer',

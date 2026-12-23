@@ -41,6 +41,9 @@ function openMaps(app: App): OpenMap[] {
   });
 }
 
+/** The game master's map stores of the open views. */
+export const openMapStores = (app: App): ViewAtlasStore[] => openMaps(app).map((view) => view.getStore());
+
 /** The map file with every token `takes` picks given the ring switch; null when none of them changes. */
 export function mapWithRing(content: string, takes: (token: PlacedRing) => boolean, showRing: boolean): string | null {
   const data: unknown = JSON.parse(content);
@@ -66,17 +69,38 @@ function lookWithRing(look: TokenLook | undefined, ring: string | null | undefin
 }
 
 /**
+ * Gives the library token `look` (undefined: none) and `showRing`, the ring switch older versions read,
+ * which the caller keeps true to the look. Where the switch flips, every placed token that
+ * follows the token and wears no ring of its own takes it too.
+ */
+export async function setLibraryTokenLook(app: App, asset: RingedToken, look: TokenLook | undefined, showRing: boolean): Promise<void> {
+  const assets = AssetService.getInstance(app);
+  const stored = await assets.getAssetById(asset.id);
+  const before = stored?.type === 'token' ? stored : asset;
+  await assets.updateAsset(asset.id, { ...(look !== before.look && { look }), showRing });
+  if ((before.showRing !== false) !== showRing) await setPlacedRingSwitch(app, followersOf(asset.id, assets.loadedTokenAssets()), showRing);
+  app.workspace.trigger(REFRESH_ASSETS);
+}
+
+/**
  * Gives the library token the ring `ring`: a ring's id, `null` for none, undefined for the default ring.
  * A token without a look keeps having none where only the switch changes.
  */
 export async function setLibraryTokenRing(app: App, asset: RingedToken, ring: string | null | undefined): Promise<void> {
-  const assets = AssetService.getInstance(app);
-  const stored = await assets.getAssetById(asset.id);
+  const stored = await AssetService.getInstance(app).getAssetById(asset.id);
   const before = stored?.type === 'token' ? stored : asset;
-  const showRing = ring !== null;
-  const look = before.look === undefined && typeof ring !== 'string' ? undefined : lookWithRing(before.look, ring);
-  await assets.updateAsset(asset.id, { ...(look !== before.look && { look }), showRing });
-  if ((before.showRing !== false) !== showRing) await setPlacedRingSwitch(app, followersOf(asset.id, assets.loadedTokenAssets()), showRing);
+  if (before.look === undefined && typeof ring !== 'string') {
+    await setLibraryTokenSwitch(app, before, ring !== null);
+    return;
+  }
+  await setLibraryTokenLook(app, before, lookWithRing(before.look, ring), ring !== null);
+}
+
+/** Only the switch: a token without a look turned on or off. */
+async function setLibraryTokenSwitch(app: App, asset: RingedToken, showRing: boolean): Promise<void> {
+  const assets = AssetService.getInstance(app);
+  await assets.updateAsset(asset.id, { showRing });
+  if ((asset.showRing !== false) !== showRing) await setPlacedRingSwitch(app, followersOf(asset.id, assets.loadedTokenAssets()), showRing);
   app.workspace.trigger(REFRESH_ASSETS);
 }
 

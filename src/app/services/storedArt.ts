@@ -104,7 +104,7 @@ export class ArtBatch<R> {
 }
 
 /** Writes `data` as it is into Atlas' shared assets folder under a unique name with `extension`, and returns its path. */
-async function writeAssetFile(app: App, name: string, data: ArrayBuffer, extension: string): Promise<string> {
+export async function writeAssetFile(app: App, name: string, data: ArrayBuffer, extension: string): Promise<string> {
   if (!app.vault.getAbstractFileByPath(GLOBAL_ASSETS_DIR)) {
     await app.vault.createFolder(GLOBAL_ASSETS_DIR);
   }
