@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import type { App } from 'obsidian';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { appearanceSettings } from '../../src/app/api/extensionPoints';
 import { SettingsService } from '../../src/app/services/SettingsService';
@@ -86,6 +86,20 @@ it('switches the look\'s transparency, which only Atlas\' looks have', () => {
   expect(glass().getAttribute('aria-checked')).toBe('false');
   act(() => { fireEvent.click(glass()); });
   expect(glass().getAttribute('aria-checked')).toBe('true');
+});
+
+it('chooses what the tokens\' rings are made of', () => {
+  const created = app();
+  render(
+    <AtlasUIContext.Provider value={{ app: created, view: null, pixiApp: null, renderer: null }}>
+      <AppearancePanel />
+    </AtlasUIContext.Provider>,
+  );
+  const ring = (name: string): HTMLElement => screen.getByRole('radio', { name });
+  expect(ring('Iron').getAttribute('aria-checked')).toBe('true');
+  act(() => { fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Token ring' })).getByRole('radio', { name: 'Wood' })); });
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('wood');
+  expect(ring('Iron').getAttribute('aria-checked')).toBe('false');
 });
 
 it('switches square corners and the toolbar shown on hover from Appearance settings', () => {

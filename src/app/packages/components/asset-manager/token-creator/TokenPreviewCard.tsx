@@ -1,7 +1,7 @@
 import { TokenRingToggle } from './TokenRingToggle';
 import { TokenSizeSelect } from './TokenSizeSelect';
-import tokenRingImageUrl from '../../../../assets/token-ring.webp';
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { onTokenRingStyleChange, TOKEN_RING_PICTURES, tokenRingStyle } from '../../../../pixi/token-renderer/tokenRingStyle';
+import React, { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Check, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { cn } from '../../../../../utils/cn';
 import { Button } from '../../primitives/button';
@@ -28,9 +28,10 @@ interface TokenPreviewCardProps {
 const WHEEL_ZOOM_SENSITIVITY = 0.0025;
 const ENTER_STAGGER_CAP = 12;
 
-// Built here and not inside the `framed &&` that shows it: the bundler writes an imported constant out
-// again wherever it stands in a logical expression, which put the ring image into the bundle twice.
-const ringImage = <img className="atlas-token-card__ring" src={tokenRingImageUrl} alt="" />;
+function RingImage(): React.JSX.Element {
+  const style = useSyncExternalStore(onTokenRingStyleChange, tokenRingStyle);
+  return <img className="atlas-token-card__ring" src={TOKEN_RING_PICTURES[style]} alt="" />;
+}
 
 /** Natural size of the image behind a URL, for aspect-aware drag limits. */
 function useImageAspect(url: string): ImageAspect | null {
@@ -190,7 +191,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       {/* The card never shows the upload itself: its place is held until the converted image is there. */}
       {preview.isOptimizing && <Skeleton className="atlas-token-card__pending" live />}
       {preview.refused !== undefined && <p className="atlas-token-card__refused" role="alert">{preview.refused}</p>}
-      {framed && <><div className="atlas-token-card__mask" />{ringImage}</>}
+      {framed && <><div className="atlas-token-card__mask" /><RingImage /></>}
 
       <LabelTooltip label={t('creator.select', { name: preview.name })}>
         <button

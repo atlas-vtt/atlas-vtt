@@ -29,6 +29,8 @@ import { TokenStatblockLinkService } from '../../../src/app/services/TokenStatbl
 import { AssetService } from '../../../src/app/services/AssetService';
 import { createViewAtlasStore } from '../../../src/app/storeFactory';
 import { computeTokenPixelSize } from '../../../src/app/pixi/token-renderer/tokenSizing';
+import { setTokenRingStyle } from '../../../src/app/pixi/token-renderer/tokenRingStyle';
+import { loadTokenRingTexture } from '../../../src/app/pixi/token-renderer/tokenRingTexture';
 import { TextureCache } from '../../../src/app/pixi/token-renderer/TextureCache';
 import { getHistoryStore } from '../../../src/app/stores/history';
 import type { GridSystem } from '../../../src/app/grid/GridSystem';
@@ -227,6 +229,27 @@ describe('TokenRenderer Integration Tests', () => {
     await Promise.resolve();
     expect(reads).not.toHaveBeenCalled();
     reads.mockRestore();
+  });
+
+  it('draws every ring anew when the GM picks another kind, until the map closes', async () => {
+    onTestFinished(() => setTokenRingStyle('iron'));
+    store.getState().addTokens([token({ id: 'ringed' })]);
+    await vi.waitFor(() => expect(tokenRenderer.getTokenSprites().ringed).toBeInstanceOf(Container));
+    const ring = (): Container | null | undefined => tokenRenderer.getTokenSprites().ringed?.getChildByLabel('tokenRing');
+    const iron = ring();
+    expect(iron).toBeTruthy();
+
+    setTokenRingStyle('wood');
+    await vi.waitFor(() => expect(ring()).not.toBe(iron));
+    expect(iron?.destroyed).toBe(true);
+
+    const redraw = vi.spyOn(tokenRenderer, 'updateAllTokenSizes');
+    tokenRenderer.destroy();
+    setTokenRingStyle('iron');
+    setTokenRingStyle('wood');
+    await loadTokenRingTexture();
+    await Promise.resolve();
+    expect(redraw).not.toHaveBeenCalled();
   });
 
   it('loads tokens already present when the renderer is constructed', async () => {

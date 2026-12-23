@@ -55,7 +55,7 @@ import { experimentalSettingsSection } from './src/app/settings/experimentalSett
 import { mapsSettingsSection } from './src/app/settings/mapsSettingsSection';
 import { optionalTabsSettingsSection } from './src/app/settings/optionalTabsSettingsSection';
 import { mapImageCacheSettingsSection } from './src/app/settings/mapImageCacheSettingsSection';
-import { registerDiceLookSync } from './src/app/plugin/diceLookSync';
+import { registerPieceLookSync } from './src/app/plugin/pieceLookSync';
 import { registerLookSync } from './src/app/appearance/atlasLook';
 import { LookService } from './src/app/appearance/lookService';
 import { registerAtlasApi } from './src/app/api/atlasApi';
@@ -281,7 +281,7 @@ export default class AtlasVTTPlugin extends Plugin {
     await storageReady;
     await this.settingsService.initialize();
     if (this.unloaded) return;
-    registerDiceLookSync(this, this.settingsService);
+    registerPieceLookSync(this, this.settingsService);
     const looks = LookService.forApp(this.app, this.settingsService);
     this.looks = looks;
     looks.reconcileAtStart();

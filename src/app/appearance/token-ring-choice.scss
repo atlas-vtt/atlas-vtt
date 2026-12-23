@@ -1,0 +1,47 @@
+@use '../../../styles/tokens' as *;
+
+$ring-size: 56px;
+
+// The kinds of token ring side by side (TokenRingRow.tsx), the chosen one outlined as the chosen swatch is.
+.atlas-token-ring-choice {
+  display: flex;
+  gap: $spacing-l;
+  // The chosen ring's outline stands outside it: room for it, so no parent clips it.
+  padding: $border-width-l * 2;
+}
+
+// Obsidian styles every <button>; the options start from nothing.
+button.atlas-token-ring-choice__option {
+  flex: none;
+  width: $ring-size;
+  height: $ring-size;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: $radius-full;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform $transition-fast $transition-ease;
+
+  &:hover > img {
+    filter: brightness(1.12);
+  }
+
+  // Pressed in, as the colour swatches are, instead of tinted.
+  &:active {
+    transform: scale(0.94);
+  }
+
+  &[aria-checked='true'] {
+    outline: $border-width-l solid var(--text-normal);
+    outline-offset: $border-width-l;
+  }
+
+  > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+}

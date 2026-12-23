@@ -1,3 +1,4 @@
+import { tokenRingTint, UNTINTED_RING } from '../../../pixi/token-renderer/tokenRingStyle';
 import './token-portrait.scss';
 
 interface TokenPortraitElementOptions {
@@ -18,7 +19,7 @@ export function createTokenPortrait(parent: HTMLElement, { src, alt, showRing, r
     .createEl('img', { attr: { src, alt, draggable: 'false', decoding: 'async' } });
   if (showRing) {
     const ring = portrait.createDiv({ cls: 'atlas-token-ring' });
-    if (ringColor) ring.style.setProperty('--atlas-token-ring-color', ringColor);
+    if (ringColor && tokenRingTint(ringColor) !== UNTINTED_RING) ring.style.setProperty('--atlas-token-ring-color', ringColor);
   }
   return portrait;
 }

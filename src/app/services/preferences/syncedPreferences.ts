@@ -6,6 +6,7 @@ import type { ExperimentalFeatureId } from '../../experimental/experimentalFeatu
 import { readToolbarLayout, type StoredToolbarLayout } from '../../toolbar/toolbarLayout';
 import { readDungeonGeneratorSettings } from '../../dungeons/generatorSettings';
 import { readSharedSoundRoots } from '../../soundLibrary/soundRootsStore';
+import { DEFAULT_TOKEN_RING_STYLE, isTokenRingStyle, type TokenRingStyle } from '../../pixi/token-renderer/tokenRingStyle';
 import { isRecord } from '../../utils/guards';
 import { readSoundSettings } from '../soundSettings';
 import { readTableTvSettings } from '../tableTvSettings';
@@ -97,6 +98,8 @@ export const SYNCED_PREFERENCES = {
   fogEdge: fields('synced', 'fogEdge', readFogEdge),
   /** When a dragged token shows how far it has moved: always, only while a fight runs, or never. */
   dragDistance: whole('synced', 'dragDistance', readDragDistance),
+  /** What the tokens' rings are made of. */
+  tokenRing: whole('synced', 'tokenRing', (stored): TokenRingStyle => (isTokenRingStyle(stored) ? stored : DEFAULT_TOKEN_RING_STYLE)),
   /** The GM's tracker is a compact list without portraits. */
   initiativeCompact: flag('initiativeCompact', false),
   experimental,

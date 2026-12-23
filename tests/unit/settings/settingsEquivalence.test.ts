@@ -24,9 +24,9 @@ import { sameValue, type AnyPreferenceRow } from '../../../src/app/services/pref
 import { DEFAULT_SETTINGS } from '../../../src/app/services/atlasSettings';
 import { isRecord } from '../../../src/app/utils/guards';
 import { SettingsService as SettingsServiceBefore } from '../../oracles/settingsServiceBaseline/SettingsService';
-import { PREFERENCE_ACCESS as ACCESS_BEFORE } from '../../oracles/settingsServiceBaseline/preferenceAccess';
+import { PREFERENCE_ACCESS as ACCESS_BEFORE, type PreferenceName } from '../../oracles/settingsServiceBaseline/preferenceAccess';
 import { memoryPluginData } from '../../mocks/pluginData';
-import { PREFERENCE_ACCESS, type PreferenceName } from './preferenceAccess';
+import { PREFERENCE_ACCESS } from './preferenceAccess';
 import { MALFORMED, randomDevice, randomFile, randomStep, seeded, type Step } from './equivalenceSteps';
 
 const SEQUENCES = Number(process.env.VITE_SETTINGS_EQUIVALENCE_SEQUENCES ?? 300);
@@ -34,8 +34,10 @@ const STEPS = 30;
 
 type Change = 'unchanged' | 'malformed' | 'kept';
 
-const NAMES = Object.keys(PREFERENCE_ACCESS) as PreferenceName[];
-const SYNCED_ROWS: readonly AnyPreferenceRow[] = Object.values(PREFERENCES).filter((row) => row.store === 'synced');
+/** The preferences both services know: one added since has nothing to be compared with. */
+const NAMES = Object.keys(ACCESS_BEFORE) as PreferenceName[];
+const KEYS_BEFORE = new Set<string>(Object.values(ACCESS_BEFORE).flatMap((access) => access.keys));
+const SYNCED_ROWS: readonly AnyPreferenceRow[] = Object.values(PREFERENCES).filter((row) => row.store === 'synced' && row.keys.every((key: string) => KEYS_BEFORE.has(key)));
 const SYNCED_KEYS = [...new Set(SYNCED_ROWS.flatMap((row) => row.keys))];
 const DEVICE_ROWS: readonly AnyPreferenceRow[] = Object.values(DEVICE_PREFERENCES);
 const DEVICE_KEYS = [...new Set(DEVICE_ROWS.flatMap((row) => row.keys))];

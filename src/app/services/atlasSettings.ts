@@ -1,3 +1,4 @@
+import type { TokenRingStyle } from '../pixi/token-renderer/tokenRingStyle';
 import type { HotkeyOverrides } from '../keyboard/hotkeyOverrides';
 import { DEFAULT_LASER_POINTER_SETTINGS, type LaserPointerSettings } from '../tools/laserPointerSettings';
 import type { DiceDisplay } from '../dice3d/diceDisplay';
@@ -63,6 +64,8 @@ export interface AtlasSettings {
   diceColour: DiceColour;
   /** Face of the dice numerals and roll totals. */
   diceFont: DiceFont;
+  /** What the tokens' rings are made of; unset, iron. */
+  tokenRing?: TokenRingStyle;
   /** The GM's tracker is a compact list without portraits. */
   initiativeCompact?: boolean;
   /** The edge the players' list stands at; `top` and `bottom` run it as a row. */
