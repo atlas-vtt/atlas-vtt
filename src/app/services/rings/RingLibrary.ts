@@ -23,6 +23,9 @@ export type NewRing = Omit<Ring, 'id'>;
 
 const PICTURE_FIELDS = ['picture', 'animation', 'background', 'shape'] as const;
 
+/** A field of a ring that names a picture beside its file. */
+export type RingPictureField = (typeof PICTURE_FIELDS)[number];
+
 /** What may change of a ring: anything but its id and its pictures. */
 export type RingEdit = Partial<Omit<Ring, 'id' | (typeof PICTURE_FIELDS)[number]>>;
 
@@ -145,6 +148,41 @@ export class RingLibrary {
     if (!entry || entry.readOnly) throw new Error(`[RingLibrary] The ring ${id} cannot be changed`);
     const fields = Object.fromEntries(Object.entries(change).filter(([key]) => key !== 'id' && !(PICTURE_FIELDS as readonly string[]).includes(key)));
     this.files.update(id, (stored) => ({ ...stored, ...fields }));
+  }
+
+  /**
+   * Changes a ring of the vault's own with new pictures (`null` takes an optional one away): each written beside it under
+   * a name of its own, never over a file something may show, then the ring's file; replaced pictures no other ring names
+   * go to the trash.
+   */
+  async replace(id: string, change: RingEdit, files: Partial<Record<RingPictureField, { readonly name: string; readonly data: ArrayBuffer } | null>>): Promise<void> {
+    const entry = this.ownRing(id);
+    if (!entry || entry.readOnly || files.picture === null) throw new Error(`[RingLibrary] The ring ${id} cannot be changed`);
+    const named = new Map<RingPictureField, string | null>();
+    await this.ensureFolder();
+    for (const field of PICTURE_FIELDS) {
+      const file = files[field];
+      if (file === undefined) continue;
+      const name = file && `${id}-${newId(field).slice(-8)}-${file.name.replace(/[/\\]/g, '-')}`;
+      if (file && name) await this.app.vault.createBinary(`${RINGS_FOLDER}/${name}`, file.data);
+      named.set(field, name);
+    }
+    const fields = Object.fromEntries(Object.entries(change).filter(([key]) => key !== 'id' && !(PICTURE_FIELDS as readonly string[]).includes(key)));
+    this.files.update(id, (stored) => {
+      const next: StoredRecord = { ...stored, ...fields };
+      for (const [field, name] of named) {
+        if (name === null) delete next[field];
+        else next[field] = name;
+      }
+      return next;
+    });
+    await this.files.flush();
+    const kept = new Set(this.files.entries().flatMap((stored) => PICTURE_FIELDS.map((field) => stored[field])));
+    for (const field of named.keys()) {
+      const old = entry.ring[field];
+      const file = old && !kept.has(old) ? this.app.vault.getFileByPath(`${RINGS_FOLDER}/${old}`) : null;
+      if (file) await this.app.fileManager.trashFile(file);
+    }
   }
 
   /** Puts a ring of the vault's own in the trash, its file and the pictures no other ring names. */
