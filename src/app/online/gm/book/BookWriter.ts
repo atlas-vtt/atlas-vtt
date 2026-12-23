@@ -1,5 +1,5 @@
 import {
-  heldInBook, isPartyMove, parsePlayerBookMessage, writeBase, writeStamp, type BookQuest, type BookResourceMessage, type PlayerBookMessage, type TakenOutcome,
+  heldInBook, isPartyMove, parsePlayerBookMessage, writeBase, writeStamp, type BookQuest, type BookResourceMessage, type PlayerBookMessage, type TakenOutcome, type WriteOutcome,
 } from '../../protocol/index.ts';
 import type { BookSharePorts } from './bookSharePorts.ts';
 import type { BookShelf } from './BookShelf.ts';
@@ -64,20 +64,19 @@ export class BookWriter {
     const ofSheet = message.t === 'book-resource' || isStatblockEdit(message);
     if (stamp !== null && ofSheet && character !== null && !this.at.statblocks.isShown(from, character)) return done('later');
     if (stamp?.on !== undefined && stamp.on !== this.baseOf(from, character, message)) return done('both');
-    const became = (taken: boolean): void => done(taken ? 'taken' : 'refused');
     const quests = new Set(this.ports.quests().map((quest) => quest.id));
     if (isWriting(message)) {
       const keys = this.at.writingBooks.of(from, character);
       const outcome = isOthersEntry(this.at.shelf, keys, this.at.writingBooks.ofOthers(from), message) ? 'refused' : writeWriting(this.at.shelf, keys, message, this.ports.atlas.clock(), quests);
       if (outcome === 'page-full') this.ports.owe(from);
-      became(outcome !== 'refused');
-      if (outcome !== 'refused') this.at.shared.changed();
-      return;
+      if (outcome === 'refused') return done('refused');
+      done('taken');
+      return this.at.shared.changed();
     }
     // Recovery buttons replaced refills; a page of an older Atlas may still ask for one.
     if (character === null || message.t === 'book-refill') return done('refused');
-    if (message.t === 'book-resource') return this.editResource(from, character, message, became);
-    if (isStatblockEdit(message)) return this.at.statblocks.write(from, character, message, became);
+    if (message.t === 'book-resource') return this.editResource(from, character, message, done);
+    if (isStatblockEdit(message)) return this.at.statblocks.write(from, character, message, done);
     if (isPartyMove(message)) return this.at.party.move(from, character.key, message), done('taken');
     const before = this.at.shelf.of(character.key);
     const written = applyBookMessage(before, message, this.ports.atlas.clock(), quests);
@@ -93,20 +92,20 @@ export class BookWriter {
    * holds then. A maximum their note gives is written into the note first, and the rest of the edit
    * follows once it is in.
    */
-  private editResource(from: string, character: PlayedCharacter, message: BookResourceMessage, done: (taken: boolean) => void): void {
+  private editResource(from: string, character: PlayedCharacter, message: BookResourceMessage, done: (outcome: WriteOutcome) => void): void {
     const scene = this.ports.atlas.scene();
     const resolved = character.statblockPath === null ? null : this.at.statblocks.resolved(character.statblockPath);
     const edit = checkResourceEdit(from, character, scene, (tokenId) => this.ports.atlas.ownerOf(tokenId, scene?.tokens[tokenId]), message, resolved);
-    if (edit === null) return done(false);
+    if (edit === null) return done('refused');
     const { max } = edit;
     if (max?.route.kind !== 'note') return this.takeResource(from, character, edit, done);
-    this.at.statblocks.writeMax(from, character, max.route.field, max.value, (taken) => (taken ? this.takeResource(from, character, edit, done) : done(false)));
+    this.at.statblocks.writeMax(from, character, max.route.field, max.value, (outcome) => (outcome === 'taken' ? this.takeResource(from, character, edit, done) : done(outcome)));
   }
 
-  private takeResource(from: string, character: PlayedCharacter, edit: ResourceEdit, done: (taken: boolean) => void): void {
+  private takeResource(from: string, character: PlayedCharacter, edit: ResourceEdit, done: (outcome: WriteOutcome) => void): void {
     this.ports.atlas.editResource(edit, (taken, max) => {
-      done(taken !== null);
-      if (taken === null) return;
+      if (taken === null) return done('refused');
+      done('taken');
       if (this.at.characters.of(from)?.tokenId === character.tokenId) this.at.characters.setValue(from, edit.key, taken, max);
       this.ports.valueTaken(from);
     });

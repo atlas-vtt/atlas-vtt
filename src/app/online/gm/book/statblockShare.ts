@@ -1,4 +1,4 @@
-import { sheetBase, type BookAbilityMessage, type BookFieldMessage, type BookListMessage, type BookStatblock, type SheetRaw } from '../../protocol/index.ts';
+import { sheetBase, type BookAbilityMessage, type BookFieldMessage, type BookListMessage, type BookStatblock, type SheetRaw, type WriteOutcome } from '../../protocol/index.ts';
 import { fieldByKey } from '../../../statblocks/model/fieldKeys';
 import type { ResolvedStatblock } from '../../../statblocks/model/resolvedTypes';
 import { withHeaderFields } from '../../../statblocks/model/templateHeader';
@@ -154,26 +154,26 @@ export class StatblockShare {
     return message.t === 'book-ability' ? keyedEntryItems(read.value).map(({ key }) => key) : sheetBase(read.value);
   }
 
-  /** A player's edit of their own character's statblock; `done` hears whether it was written, before the statblock that holds it goes. */
-  write(from: string, character: PlayedCharacter, message: StatblockEditMessage, done: (taken: boolean) => void): void {
+  /** A player's edit of their own character's statblock; `done` hears what became of it, before the statblock that holds it goes. */
+  write(from: string, character: PlayedCharacter, message: StatblockEditMessage, done: (outcome: WriteOutcome) => void): void {
     const inputs = this.inputsFor(from, character);
     const checked = inputs === null ? null : checkedEdit(inputs, message);
-    if (inputs === null || checked === null || character.statblockPath === null) return done(false);
+    if (inputs === null || checked === null || character.statblockPath === null) return done('refused');
     const asSent = inputs.sent !== null && inputs.sent !== undefined && showsAsSent(inputs.sent, message);
-    this.commit(character.statblockPath, checked, (taken) => {
-      done(taken);
-      if (taken) this.ports.answered(from, asSent);
+    this.commit(character.statblockPath, checked, (outcome) => {
+      done(outcome);
+      if (outcome === 'taken') this.ports.answered(from, asSent);
     });
   }
 
   /**
    * A maximum a player set of their character's resource that their note's number field `key` gives
-   * (`checkMaxFieldEdit`); `done` hears whether it is written, at once where the note holds that number already.
+   * (`checkMaxFieldEdit`); `done` hears what became of it, at once where the note holds that number already.
    */
-  writeMax(from: string, character: PlayedCharacter, key: string, max: number, done: (taken: boolean) => void): void {
+  writeMax(from: string, character: PlayedCharacter, key: string, max: number, done: (outcome: WriteOutcome) => void): void {
     const inputs = this.inputsFor(from, character);
     const checked = inputs === null ? null : checkMaxFieldEdit(inputs, key, max);
-    if (checked === null || character.statblockPath === null) return done(false);
+    if (checked === null || character.statblockPath === null) return done('refused');
     this.commit(character.statblockPath, checked, done);
   }
 
@@ -186,19 +186,21 @@ export class StatblockShare {
     return { resolved: this.sheets.resolved(path), sent: sent?.path === path ? sent.drawn.statblock : null, read: (field) => this.sheets.read(path, field) };
   }
 
-  /** Writes a checked edit into the note, held as written until it is read back; `done` hears whether it is in. */
-  private commit(path: string, checked: CheckedEdit, done: (taken: boolean) => void): void {
-    if (checked.patches.length === 0) return done(true);
+  /** Writes a checked edit into the note, held as written until it is read back; `done` hears what became of it. */
+  private commit(path: string, checked: CheckedEdit, done: (outcome: WriteOutcome) => void): void {
+    if (checked.patches.length === 0) return done('taken');
     this.sheets.hold(path, checked.written);
-    const refused = (): void => {
+    const notWritten = (outcome: WriteOutcome): void => {
       this.sheets.drop(path);
-      done(false);
+      done(outcome);
     };
     void this.ports.write(path, checked.patches).then((outcome) => {
-      if (outcome.conflicts.length > 0 || outcome.problem !== null) return refused();
+      if (outcome.problem !== null) return notWritten('refused');
+      // The GM changed the very thing while it was being written.
+      if (outcome.conflicts.length > 0) return notWritten('both');
       this.sheets.settle(path, checked.written);
-      done(true);
-    }, refused);
+      done('taken');
+    }, () => notWritten('refused'));
     this.ports.changed(path);
   }
 }

@@ -169,6 +169,18 @@ describe('a player changing their own character\'s statblock at a running table'
       opened.online.stop();
     });
 
+    it('is not taken for refused where the GM changed the very place while it was being written', async () => {
+      const opened = await table();
+      const release = notes.hold();
+      opened.from(ANA, { ...word('Sly'), n: 1, by: PHONE, on: on(opened, sheetBase(['Brave'])) });
+      notes.edit(PATH, notes.text(PATH).replace('- Brave', '- Bold'));
+      release();
+      await advance(REFUSAL_BOOK_MS);
+      expect(answers(opened)).toEqual([[PHONE, 1, 'both']]);
+      expect(tags()).toEqual(['Bold']);
+      opened.online.stop();
+    });
+
     it('is under way alone of its device while the note takes long, and is answered once however often it comes', async () => {
       const opened = await table();
       const release = notes.hold();
