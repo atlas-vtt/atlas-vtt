@@ -26,22 +26,47 @@ const CONE_EDGE = 1;
  * and stay hard; so do shadow edges within that space, which the viewer's own art covers.
  */
 export function sightWedges(origin: Point, polygon: Polygon, radius: number, apex = 0): SightWedge[] {
+  const n = polygon.length;
+  if (n < 2) return [];
   const wedges: SightWedge[] = [];
-  const angle = polygon.map((p) => Math.atan2(p.y - origin.y, p.x - origin.x));
-  const dist = polygon.map((p) => Math.hypot(p.x - origin.x, p.y - origin.y));
-  for (let i = 0; i + 1 < polygon.length; i++) {
-    if (Math.abs(angle[i + 1]! - angle[i]!) > 1e-4 || Math.abs(dist[i + 1]! - dist[i]!) < 1) continue;
-    // Only a vision cone's edge starts at the origin or its own space's edge (a wall corner is never that close to the origin).
-    if (Math.min(dist[i]!, dist[i + 1]!) < apex + CONE_EDGE) continue;
-    const nearFirst = dist[i]! < dist[i + 1]!;
-    const a = polygon[nearFirst ? i : i + 1]!;
-    const d = Math.max(dist[nearFirst ? i : i + 1]!, 1e-6);
-    wedges.push({
-      a,
-      e: { x: (a.x - origin.x) / d, y: (a.y - origin.y) / d },
-      side: nearFirst ? 1 : -1,
-      phi: Math.min(Math.atan(radius / Math.max(d, 1)), MAX_PHI),
-    });
+  const ox = origin.x;
+  const oy = origin.y;
+  const minDist = apex + CONE_EDGE;
+  const minDistFloor = Math.max(0, minDist - 1e-6);
+  const minDistFloorSq = minDistFloor * minDistFloor;
+  let dx0 = polygon[0]!.x - ox;
+  let dy0 = polygon[0]!.y - oy;
+  let r0sq = dx0 * dx0 + dy0 * dy0;
+  for (let i = 0; i + 1 < n; i++) {
+    const p1 = polygon[i + 1]!;
+    const dx1 = p1.x - ox;
+    const dy1 = p1.y - oy;
+    const r1sq = dx1 * dx1 + dy1 * dy1;
+    // Fast collinearity rejection: |sin(dtheta)| <= 1e-4 implies dot > 0 and cross^2 <= 1e-8 * r0^2 * r1^2.
+    const dot = dx0 * dx1 + dy0 * dy1;
+    if (dot > 0 && r0sq >= minDistFloorSq && r1sq >= minDistFloorSq) {
+      const cross = dx0 * dy1 - dy0 * dx1;
+      if (cross * cross <= 1.0002e-8 * r0sq * r1sq) {
+        const a0 = Math.atan2(dy0, dx0);
+        const a1 = Math.atan2(dy1, dx1);
+        const d0 = Math.hypot(dx0, dy0);
+        const d1 = Math.hypot(dx1, dy1);
+        if (Math.abs(a1 - a0) <= 1e-4 && Math.abs(d1 - d0) >= 1 && Math.min(d0, d1) >= minDist) {
+          const nearFirst = d0 < d1;
+          const a = nearFirst ? polygon[i]! : p1;
+          const d = Math.max(nearFirst ? d0 : d1, 1e-6);
+          wedges.push({
+            a,
+            e: { x: (a.x - ox) / d, y: (a.y - oy) / d },
+            side: nearFirst ? 1 : -1,
+            phi: Math.min(Math.atan(radius / Math.max(d, 1)), MAX_PHI),
+          });
+        }
+      }
+    }
+    dx0 = dx1;
+    dy0 = dy1;
+    r0sq = r1sq;
   }
   return wedges;
 }
