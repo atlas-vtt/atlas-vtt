@@ -5,12 +5,10 @@ import { VideoMapRefusedError } from '../../../../import/videoMaps/videoMapConve
 import { takesVideo } from './creatorKeptArt';
 import { convertForPreview } from './tokenImages';
 import type { CreatorMode, EditTokenInput, PreviewImage, TokenPreview, TokenPreviewPatch } from './types';
-import { cropReset } from './cropMath';
-import { previewFromEdit, previewFromFile, revokeIfBlob, withQueuedPatches } from './previewItems';
+import { previewFromEdit, previewFromFile, revokeIfBlob, updatedPreview, withQueuedPatches } from './previewItems';
 import { useBatchProgress } from './useBatchProgress';
 import type { ProgressCount } from '../../primitives/useLingeringTask';
 import { previewLookPatch } from '../../../../ringPanel/creatorLook';
-import type { PanelChange } from '../../../../ringPanel/ringPanelModel';
 import { creatorDraft, dropSavedPreviews, keepCreatorDraft, takeCreatorDraft, type KeptConversion, type PreviewConversionKind } from './creatorDraft';
 
 export type { PreviewConversionKind } from './creatorDraft';
@@ -33,7 +31,7 @@ export interface TokenPreviewsApi {
   update: (id: string, patch: TokenPreviewPatch) => void;
   updateSelected: (patch: TokenPreviewPatch) => void;
   /** Changes what the ring panel touched on the selected cards, and only that. */
-  changeSelectedLooks: (change: PanelChange) => void;
+  changeSelectedLooks: (change: Parameters<typeof previewLookPatch>[1]) => void;
   /** The background conversion of this preview once it settles, if it produced `kind`. */
   waitForOptimized: (id: string, kind: PreviewConversionKind) => Promise<ProcessedImage | undefined>;
   /** How far the conversion of the images added last is, or null when none runs. */
@@ -52,14 +50,6 @@ interface PendingOptimization {
   kind: PreviewConversionKind;
   controller: AbortController;
   settled: boolean;
-}
-
-/** A change of ring mode starts at that mode's default fit. */
-function updatedPreview(preview: TokenPreview, patch: TokenPreviewPatch): TokenPreview {
-  const next = { ...preview, ...patch };
-  return patch.showRing !== undefined && patch.showRing !== (preview.showRing ?? true)
-    ? { ...next, ...cropReset(next), ...patch }
-    : next;
 }
 
 /**
