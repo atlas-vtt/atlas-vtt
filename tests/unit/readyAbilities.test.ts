@@ -39,6 +39,15 @@ describe('an ability kept ready as a note', () => {
     }
     expect(readyAbility('Ring', { description: 'It glows. `%%` the lich %%' }, '').text).not.toContain('lich');
   });
+
+  it('keeps it too where a property is a list: a comment left open in one item hides nothing of another, and shows nothing', () => {
+    const list = ['Visible %% the lich lent it', '%% until the third night'];
+    expect(readyAbility('Boon', { description: list }, '').text).toBe('Visible');
+    expect(readyAbility('Boon', { description: { 'By day': list, 'By night': '30 feet' } }, '').text).toBe('By day Visible, By night 30 feet');
+    const shape: EntryShape = { extras: [{ key: 'tags', label: 'Tags', type: 'text' }, { key: 'kind', label: 'Kind', type: 'choice', several: true, options: ['Action', 'Reaction', 'Lich'] }] };
+    const kind = ['Action %%', 'Lich', '%% Reaction'];
+    expect(readyAbilityItem(readyAbility('Boon', { tags: list, kind }, ''), shape, RESTS)).toEqual({ name: 'Boon', tags: 'Visible', kind: 'Action, Lich' });
+  });
 });
 
 describe('where it goes on the statblock', () => {

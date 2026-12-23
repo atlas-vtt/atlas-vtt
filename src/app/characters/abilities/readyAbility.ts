@@ -5,7 +5,7 @@
  */
 
 import type { RecoveryButton } from '../../recovery/recoveryTypes';
-import { withoutComments } from '../../services/noteText/noteText';
+import { valueForPlayers } from '../../online/gm/book/valueForPlayers.ts';
 import type { EntryExtraShape, EntryShape, FieldValue } from '../../statblocks/model/templateTypes';
 import { isEmptyValue } from '../../statblocks/values/emptyValue';
 import { withEntryCounter } from '../../statblocks/values/entryCounters';
@@ -26,7 +26,7 @@ const RESET = /^(resets?|recharges?|refresh|refreshes|recovery)$/i;
 export interface ReadyAbility {
   readonly name: string;
   readonly text: string;
-  /** The note's properties that hold something, by name. */
+  /** The note's properties that hold something, by name, without what the GM wrote in them for themselves. */
   readonly properties: ReadonlyMap<string, FieldValue>;
 }
 
@@ -36,9 +36,10 @@ export interface ReadyAbility {
  * second for the GM, also where nothing of the first is for players.
  */
 export function readyAbility(name: string, frontmatter: Readonly<Record<string, FieldValue>>, body: string): ReadyAbility {
-  const properties = new Map(Object.entries(frontmatter).filter(([, value]) => !isEmptyValue(value)));
+  // Each text by itself, before a list becomes one line: half a comment in one item would close on half of another's
+  const properties = new Map(Object.entries(frontmatter).filter(([, value]) => !isEmptyValue(value)).map(([key, value]) => [key, valueForPlayers(value, name) as FieldValue]));
   const described = [...properties].find(([key]) => TEXT.test(key))?.[1];
-  const text = described === undefined ? body : withoutComments(valueText(described), name);
+  const text = described === undefined ? body : valueText(described);
   return { name, text: text.slice(0, MAX_READY_TEXT).trim(), properties };
 }
 
@@ -46,8 +47,8 @@ export function readyAbility(name: string, frontmatter: Readonly<Record<string, 
 const plain = (name: string): string => name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 /** What of a property fits a part: among a choice's options only those it has, in their order. */
-function partValue(extra: EntryExtraShape, value: FieldValue, of: string): FieldValue | undefined {
-  const text = withoutComments(valueText(value), of);
+function partValue(extra: EntryExtraShape, value: FieldValue): FieldValue | undefined {
+  const text = valueText(value);
   if (extra.type !== 'choice') return extraValue(extra, text);
   const said = new Set([text, ...splitListText(text)].map(plain));
   const options = (extra.options ?? []).filter((option) => said.has(plain(option)));
@@ -71,7 +72,7 @@ export function readyAbilityItem(ability: ReadyAbility, shape: EntryShape | unde
   const uses = shape?.counters === true ? usesOf(ability, recovery) : null;
   const parts = (shape?.extras ?? []).flatMap((extra): [string, FieldValue][] => {
     const property = [...ability.properties].find(([key]) => !(uses !== null && (USES.test(key) || RESET.test(key))) && (plain(key) === plain(extra.key) || plain(key) === plain(extra.label)));
-    const value = property === undefined ? undefined : partValue(extra, property[1], ability.name);
+    const value = property === undefined ? undefined : partValue(extra, property[1]);
     return value === undefined ? [] : [[extra.key, value]];
   });
   const item: FieldValue = { [entryNameKey(shape)]: ability.name, ...Object.fromEntries(parts), ...(ability.text !== '' && { [entryTextKey(shape)]: ability.text }) };
