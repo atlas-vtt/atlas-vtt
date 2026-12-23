@@ -11,6 +11,8 @@ import { convertWholeArt, type WholeArt } from '../../../../ringPanel/wholeArt';
 import { cardArt } from '../../../../ringPanel/cardArt';
 import { backgroundPicture, storePluginPicture, takeBack } from '../../../../ringPanel/backgroundPicture';
 import { HeldPictureStore } from '../../../../ringPanel/heldPictures';
+import { cardVellumSave, withSavedVellum } from '../../../../ringPanel/vellum/savedVellum';
+import { isAnimatedImageFile } from '../../../../imageProcessing/animatedImages';
 import type { LookArt, TokenLook } from '../../../../tokenLooks/lookTypes';
 import { prepareSaveImages, type SaveImageContext } from './prepareSaveImages';
 import { saveEditedPreview } from './saveEditedPreview';
@@ -53,12 +55,12 @@ interface WrittenPreview {
 }
 
 /** Starts converting each still token's whole art (`look.art`), beside its cropped picture; kept art (a video, an animation) is whole already. */
-function prepareWholeArts(previews: readonly TokenPreview[], signal: AbortSignal): Map<string, Promise<WholeArt | null>> {
+function prepareWholeArts(previews: readonly TokenPreview[], signal: AbortSignal, cutOut: (preview: TokenPreview) => Promise<boolean>): Map<string, Promise<WholeArt | null>> {
   const prepared = new Map<string, Promise<WholeArt | null>>();
   for (const preview of previews) {
     const file = preview.file;
     if (!file) continue;
-    const whole = keptArtOf('token', file).then((kept) => (kept ? null : convertWholeArt(file, signal)));
+    const whole = keptArtOf('token', file).then(async (kept) => (kept ? null : convertWholeArt(file, signal, await cutOut(preview))));
     // A token is saved without its whole art where that fails: it shows as Atlas always drew it.
     prepared.set(preview.id, whole.catch(() => null));
   }
@@ -115,8 +117,10 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const conversion = new AbortController();
   const stopConversion = (): void => conversion.abort();
   options.signal?.addEventListener('abort', stopConversion, { once: true });
-  const prepared = prepareSaveImages(previews, framed, options, conversion.signal);
-  const wholeArts = mode === 'token' ? prepareWholeArts(previews, conversion.signal) : new Map<string, Promise<WholeArt | null>>();
+  const vellums = new Map(mode === 'token' ? previews.map((preview) => [preview.id, cardVellumSave(preview, framed(preview))] as const) : []);
+  const cutOut = async (preview: TokenPreview): Promise<boolean> => (await vellums.get(preview.id))?.cutPaper ?? false;
+  const prepared = prepareSaveImages(previews, framed, options, conversion.signal, cutOut);
+  const wholeArts = mode === 'token' ? prepareWholeArts(previews, conversion.signal, cutOut) : new Map<string, Promise<WholeArt | null>>();
   let saved = 0;
   let done = 0;
 
@@ -189,7 +193,11 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
       written(stored);
       const whole = await wholeArts.get(preview.id);
       const wholePath = whole && !options.signal?.aborted ? written(await batch.write({ name: preview.name, bytes: whole.bytes, forLook: true })) : null;
-      const look = mode === 'token' ? await held.look(newTokenLook(preview, whole && wholePath ? cardArt(wholePath, preview.imageScale, preview.imagePosition, whole, framed(preview)) : null), preview.name) : undefined;
+      const chosenLook = mode === 'token' ? await held.look(newTokenLook(preview, whole && wholePath ? cardArt(wholePath, preview.imageScale, preview.imagePosition, whole, framed(preview)) : null), preview.name) : undefined;
+      const look = mode === 'token' ? await withSavedVellum(app, {
+        look: chosenLook, showRing: framed(preview), name: preview.name,
+        art: whole ? { still: new Blob([whole.bytes]), moving: false } : { still: thumbnail ?? image, moving: video !== null || await isAnimatedImageFile(image) },
+      }, await vellums.get(preview.id) ?? null, async (name, bytes) => written(await batch.write({ name, bytes, forLook: true }))) : undefined;
       const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };
       const asset: NewAsset = mode === 'map'
         ? { type: 'map', name: preview.name, mapFilePath: imagePath, ...metadata }

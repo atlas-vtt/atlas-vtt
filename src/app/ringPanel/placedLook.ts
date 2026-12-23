@@ -1,14 +1,11 @@
 import type { App } from 'obsidian';
-import type { StoreApi } from 'zustand';
 import { AssetService, type TokenAsset } from '../services/AssetService';
-import type { ViewAtlasState } from '../storeFactory';
-import { levelObjects } from '../levels/levelObjects';
-import { mapTokens } from '../tokens/offMap';
 import type { LookBackground, TokenLook } from '../tokenLooks/lookTypes';
 import { lookLibraryOf } from '../tokenLooks/resolveLook';
 import type { ShownBackground, ShownLook } from '../tokenLooks/shownLook';
 import type { TokenUpdates } from '../types/viewState';
 import { lookWith, ringSwitch, type PanelChange, type PanelValue } from './ringPanelModel';
+import { vellumOf } from '../tokenLooks/lookVellum';
 
 /** A placed token's own changes: its look, its live colour (Ring Color) and the switch older versions read. */
 export interface PlacedLook {
@@ -28,9 +25,15 @@ function storedBackground(background: ShownBackground | null): LookBackground | 
  * What the panel shows of a placed token: what it shows, its own changes over its library token's look
  * (`shown`), so a tile is marked for the ring it wears however it came by it.
  */
-export function placedPanelValue(shown: ShownLook): PanelValue {
-  return { ring: shown.ring?.id ?? null, colour: shown.colour, background: storedBackground(shown.background), over: shown.over !== null };
+export function placedPanelValue(shown: ShownLook, stored?: LookBackground | null): PanelValue {
+  // A vellum tells the panel what was chosen, which what it shows no longer says; one that came by itself shows only with a ring.
+  const background = vellumOf(stored) !== null && shown.background !== null ? stored : storedBackground(shown.background);
+  return { ring: shown.ring?.id ?? null, colour: shown.colour, background, over: shown.over !== null };
 }
+
+/** What a placed token's own look, over its library token's (`library`), says of its background; undefined for nothing chosen. */
+export const placedBackground = (token: PlacedLook, library?: TokenLook): LookBackground | null | undefined =>
+  (token.look?.background !== undefined ? token.look.background : library?.background);
 
 /** The library token whose look a placed token follows (`lookLibraryOf`), as the index holds it now. */
 export function placedLibraryToken(app: App, token: { readonly assetId?: string | undefined; readonly imagePath: string }): TokenAsset | null {
@@ -51,18 +54,6 @@ export function placedChange(token: PlacedLook, change: PanelChange, library?: T
   }
   const look = lookWith(token.look, change, library);
   return { look, ...('ring' in change && { showRing: ringSwitch(look, token.showRing) }) };
-}
-
-/**
- * Changes the placed tokens `ids` as the ring panel, Ring Color in the token's menu and the selection's bar all do:
- * each by `placedChange` over its own library token's look, in one write and so one undo step.
- */
-export function changePlacedLooks(app: App, store: StoreApi<ViewAtlasState>, ids: readonly string[], change: PanelChange): void {
-  const tokens = mapTokens(levelObjects(store.getState()));
-  store.getState().updateTokens(ids.flatMap((id) => {
-    const token = tokens[id];
-    return token ? [{ id, changes: placedChange(token, change, placedLibraryToken(app, token)?.look) }] : [];
-  }));
 }
 
 /** `token` with `updates` laid over it, as the store will hold it. */

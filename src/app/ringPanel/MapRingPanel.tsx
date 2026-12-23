@@ -8,12 +8,15 @@ import type { ViewAtlasState } from '../storeFactory';
 import { levelObjects } from '../levels/levelObjects';
 import { mapTokens } from '../tokens/offMap';
 import { lookSource } from '../tokenLooks/lookSource';
+import type { ShownLook } from '../tokenLooks/shownLook';
 import type { TokenEntity } from '../types';
 import { t } from '../i18n';
 import { portraitPictureUrl } from '../tokenLooks/portraitLook';
 import { artSrc } from '../services/artStills';
 import { normalizeImagePath } from '../utils/pathUtils';
-import { changePlacedLooks, placedPanelValue } from './placedLook';
+import { placedBackground, placedLibraryToken, placedPanelValue } from './placedLook';
+import { vaultArtSource } from './vellum/artSources';
+import { changePlacedLooks } from './vellum/placedVellum';
 import { RingPanel } from './RingPanel';
 import { RingPopover } from './RingPopover';
 
@@ -30,6 +33,10 @@ export function tokenArtUrl(app: App, token: Pick<TokenEntity, 'imagePath'>, who
   const file = app.vault.getFileByPath(normalizeImagePath(path));
   return file ? artSrc(app, file) : null;
 }
+
+/** The art a placed token shows: its whole art where its look keeps one, else its picture. */
+export const shownArtPath = (shown: ShownLook, token: Pick<TokenEntity, 'imagePath'>): string =>
+  (shown.art.picture?.kind === 'vault' ? shown.art.picture.path : token.imagePath);
 
 interface MapRingPanelProps {
   app: App;
@@ -58,9 +65,10 @@ function MapRingPanel({ app, store, ids, at, onClose }: MapRingPanelProps): Reac
     <RingPopover anchor={at} onClose={onClose} label={t('ringPanel.title')}>
       <RingPanel
         app={app}
-        values={chosen.map((token) => placedPanelValue(lookSource.shownLook(token)))}
+        values={chosen.map((token) => placedPanelValue(lookSource.shownLook(token), placedBackground(token, placedLibraryToken(app, token)?.look)))}
         look={{ shown: look, pictureUrl: portraitPictureUrl }}
         art={art}
+        vellumArt={{ sources: chosen.map((token) => vaultArtSource(app, shownArtPath(lookSource.shownLook(token), token))), cutsPaper: false }}
         wholeArt={whole !== null}
         onChange={(change) => changePlacedLooks(app, store, ids, change)}
       />

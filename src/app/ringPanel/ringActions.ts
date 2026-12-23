@@ -5,7 +5,7 @@ import type { TokenEntity } from '../types';
 import { t } from '../i18n';
 import { pickColour } from './pickColour';
 import { lookSource } from '../tokenLooks/lookSource';
-import { changePlacedLooks } from './placedLook';
+import { changePlacedLooks } from './vellum/placedVellum';
 
 /** The ring colours a placed token's menu offers; any other comes from Custom…. */
 export const RING_COLORS = (): { name: string; value: string | null }[] => [
