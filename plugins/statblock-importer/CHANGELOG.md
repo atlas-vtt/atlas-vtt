@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Dark pages: paper enclosed by art turns dark with the page, and art that belongs to the page's background keeps its colours instead of showing as a negative.
+
 ## 0.1.3
 
 - Choose per book how pages pair up in the two-page layout (**Page appearance** → **Two-page layout**): the first page alone, then 2–3, or 1–2, then 3–4, so maps and art printed across facing pages line up.
