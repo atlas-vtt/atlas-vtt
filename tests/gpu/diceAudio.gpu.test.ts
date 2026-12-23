@@ -157,7 +157,7 @@ describe('dice rendered through Web Audio', () => {
     expect(peak(mix, 0, 0.28)).toBeLessThan(0.001);
   });
 
-  it('changes the ordinary finish even if the random draw repeats', async () => {
+  it('varies the note on impact without a second strike, even if the random draw repeats', async () => {
     vi.mocked(Math.random).mockReturnValue(0.35);
     resultSound(null, 0.1);
     resultSound(null, 1.6);
@@ -165,8 +165,10 @@ describe('dice rendered through Web Audio', () => {
     const difference = (from: number, to: number): number =>
       data.subarray(from * RATE, to * RATE).reduce((max, value, i) =>
         Math.max(max, Math.abs(value - data[Math.round((1.5 + from) * RATE) + i]!)), 0);
-    expect(difference(0.11, 0.17)).toBeLessThan(0.01);
-    expect(difference(0.19, 0.28)).toBeGreaterThan(0.04);
+    // The identical snap cancels, leaving only the two different notes.
+    const impact = difference(0.1, 0.14);
+    expect(impact).toBeGreaterThan(0.04);
+    expect(difference(0.18, 0.28)).toBeLessThan(impact * 0.2);
   });
 
   it('pans a bounce and keeps a whole handful striking together below clipping', async () => {
