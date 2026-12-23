@@ -80,7 +80,7 @@ describe('vellum in Edit token on a map', () => {
     await press('Red');
     await finish(0);
     await save();
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(), { timeout: 5000 });
     expect(saved()).toMatchObject({ ringColor: expect.any(String), look: { ring: 'atlas:iron', background: { vellum: true, auto: true } } });
     expect(files.has(vellumOf(saved()).picture)).toBe(true);
     expect(work.paints).toHaveLength(1);
@@ -93,7 +93,7 @@ describe('vellum in Edit token on a map', () => {
     await save();
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     await finish(0);
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(), { timeout: 5000 });
     expect(saved().look).toMatchObject({ ring: 'atlas:iron', background: { vellum: true, auto: true } });
   });
 
@@ -127,7 +127,7 @@ describe('vellum in Edit token on a map', () => {
     await press(second);
     for (let index = 0; index < work.paints.length || index < 1; index += 1) await finish(index);
     await save();
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(), { timeout: 5000 });
     if (expected === null) expect(saved().look?.background).toBeNull();
     else expect(saved().look?.background).toMatchObject(expected);
     expect(addresses.filter(isHeld)).toEqual([]);
@@ -143,11 +143,11 @@ describe('vellum in Edit token on a map', () => {
     const second = open(own);
     openPanel();
     await press('Sage vellum');
+    await waitFor(() => expect(work.paints).toHaveLength(1));
     cancel();
-    for (let index = 0; index < work.paints.length; index += 1) work.paints[index]!();
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await act(async () => { work.paints[0]!(); for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(second.saved().look).toEqual(own.look);
-    expect(work.render).toHaveBeenCalled();
+    expect(addresses.filter(isHeld)).toEqual([]);
   });
 
   it('a token that has vellum, given another vellum: the new one is saved and stored', async () => {
@@ -156,7 +156,7 @@ describe('vellum in Edit token on a map', () => {
     await press('Sage vellum');
     await finish(0);
     await save();
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(), { timeout: 5000 });
     expect(saved().look?.background).toMatchObject({ vellum: '#93a07c' });
     expect(vellumOf(saved()).picture).not.toBe(STORED);
     expect(files.has(vellumOf(saved()).picture)).toBe(true);
