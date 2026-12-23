@@ -1,5 +1,6 @@
 import type { Rect } from '../geometry/rect';
 import { ART_DIM_LUT, artRegions, preserveArtRegions, type PaperStats, type TonePageSize } from './pageToneArt';
+import { preservePaintedMasses } from './pageTonePaint';
 import type { PageTone } from './readerTypes';
 
 export { artRegions };
@@ -66,6 +67,32 @@ export function applySepiaTone(src: Uint8ClampedArray, out: Uint8ClampedArray): 
   }
 }
 
+/** Channel distance over which the paper's grain spreads about its commonest colour. */
+const PAPER_GRAIN = 24;
+
+/** The paper's colour among a page's pale samples (`pale`: r, g, b in turn): the commonest one, not drawn off by pale art. */
+function paperOf(pale: readonly number[]): PaperStats {
+  const bins = new Map<number, number>();
+  let common = 0xfff;
+  let most = 0;
+  for (let i = 0; i < pale.length; i += 3) {
+    const bin = ((pale[i]! >> 4) << 8) | ((pale[i + 1]! >> 4) << 4) | (pale[i + 2]! >> 4);
+    const count = (bins.get(bin) ?? 0) + 1;
+    bins.set(bin, count);
+    if (count > most) { most = count; common = bin; }
+  }
+  const [r, g, b] = [(common >> 8) * 16 + 8, ((common >> 4) & 15) * 16 + 8, (common & 15) * 16 + 8];
+  let [n, sumR, sumG, sumB] = [0, 0, 0, 0];
+  for (let i = 0; i < pale.length; i += 3) {
+    if (Math.abs(pale[i]! - r) > PAPER_GRAIN || Math.abs(pale[i + 1]! - g) > PAPER_GRAIN || Math.abs(pale[i + 2]! - b) > PAPER_GRAIN) continue;
+    n++;
+    sumR += pale[i]!;
+    sumG += pale[i + 1]!;
+    sumB += pale[i + 2]!;
+  }
+  return n > 0 ? { paperR: sumR / n, paperG: sumG / n, paperB: sumB / n } : { paperR: 255, paperG: 255, paperB: 255 };
+}
+
 interface PageStats extends PaperStats {
   readonly fullPageArt: boolean;
 }
@@ -75,9 +102,7 @@ function samplePageStats(src: Uint8ClampedArray, width: number, height: number):
   let bright = 0;
   let colorful = 0;
   let samples = 0;
-  let pR = 0;
-  let pG = 0;
-  let pB = 0;
+  const pale: number[] = [];
   const stepX = Math.max(1, Math.floor(width / SAMPLE_GRID));
   const stepY = Math.max(1, Math.floor(height / SAMPLE_GRID));
   for (let y = 0; y < height; y += stepY) {
@@ -92,9 +117,7 @@ function samplePageStats(src: Uint8ClampedArray, width: number, height: number):
       samples++;
       if (lum > 185) {
         bright++;
-        pR += r;
-        pG += g;
-        pB += b;
+        pale.push(r, g, b);
       }
       if (chroma > 25) colorful++;
     }
@@ -103,12 +126,7 @@ function samplePageStats(src: Uint8ClampedArray, width: number, height: number):
   const brightShare = bright / Math.max(1, samples);
   const colorfulShare = colorful / Math.max(1, samples);
   const fullPageArt = brightShare < 0.35 && (meanLum < 130 || colorfulShare > 0.35);
-  return {
-    fullPageArt,
-    paperR: bright > 0 ? pR / bright : 255,
-    paperG: bright > 0 ? pG / bright : 255,
-    paperB: bright > 0 ? pB / bright : 255,
-  };
+  return { fullPageArt, ...paperOf(pale) };
 }
 
 function invertColorRgb(r: number, g: number, b: number): number {
@@ -208,6 +226,9 @@ export function applyDarkTone(
     return;
   }
   invertPagePixels(src, out);
+  const [sx, sy] = [width / Math.max(1, pageSize.width), height / Math.max(1, pageSize.height)];
+  const pictures = regions.map(([x0, y0, x1, y1]): Rect => [x0 * sx, y0 * sy, x1 * sx, y1 * sy]);
+  preservePaintedMasses(src, out, width, height, sy, { r: stats.paperR, g: stats.paperG, b: stats.paperB }, ART_DIM_LUT, pictures);
   if (regions.length > 0) preserveArtRegions(src, out, width, height, pageSize, regions, stats);
 }
 
