@@ -18,7 +18,6 @@ import { preferenceReader } from '../mocks/preferenceReader';
 
 vi.mock('../../src/app/audio/diceRevealSound', () => ({
   playDiceReveal: vi.fn(async () => undefined),
-  disposeDiceRevealSound: vi.fn(),
 }));
 
 afterEach(() => {
@@ -40,7 +39,7 @@ describe('dice volume', () => {
     expect(settings.get('diceVolume')).toBe(0);
   });
 
-  it('scales the level every 3D roll fades in to', () => {
+  it('scales the level of every 3D roll', () => {
     const full = masterLevel();
     setDiceVolume(0.5);
     expect(masterLevel()).toBeCloseTo(full / 2);

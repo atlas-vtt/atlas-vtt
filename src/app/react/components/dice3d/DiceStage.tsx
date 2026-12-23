@@ -3,14 +3,14 @@ import { useReducedMotion } from 'framer-motion';
 import { dieGeometry, faceIndexForValue, lyingHeight, REST_YAW, restingQuaternion } from '../../../dice3d/dieGeometry';
 import { makeDie, restImmediately, stepDie } from '../../../dice3d/dieMotion';
 import { beginThrow, burstOf } from '../../../dice3d/throwChain';
-import { STAGE_X, type Rng } from '../../../dice3d/dieTour';
+import type { Rng } from '../../../dice3d/dieTour';
 import { throwRandom } from '../../../dice3d/throwSeed';
 import { layoutDice, type DiceScene, type RestingFrame } from '../../../dice3d/diceScene';
 import { loadDiceArtwork } from '../../../dice3d/dieArtwork';
 import { stagePixelRatio, type DiceRenderer, type StageDie } from '../../../dice3d/DiceRenderer';
 import { borrowStage, returnStage } from '../../../dice3d/stagePool';
 import { getDomHost } from '../../../host/dom';
-import { bank, burst, rattle, rollEnd, rollStart } from '../../../dice3d/audio/diceSounds';
+import { bank, bounce, burst, rattle, rollEnd, rollStart } from '../../../dice3d/audio/diceSounds';
 import type { DiceCrit } from '../../../tools/diceCrit';
 import type { ThrowStyle } from '../../../dice3d/diceDisplay';
 
@@ -80,11 +80,8 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
   const frameRef = useRef<number | null>(null);
   const lastRef = useRef(0);
   const settledRef = useRef(false);
-  /**
-   * This throw's wheel: other rolls throw meanwhile, and only its own wheel is
-   * this stage's to stop. 0 is no roll's number, so a stage that started none stops none.
-   */
-  const wheelRef = useRef(0);
+  // A stage may only stop its own flight. Zero belongs to no throw.
+  const flightRef = useRef(0);
   const reduced = useReducedMotion() === true;
 
   const settledCb = useRef(onSettled);
@@ -140,18 +137,16 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
       const wasResting = die.anim.phase === 'rest';
       const wasWaiting = die.anim.delay > 0;
       stepDie(die.anim, dt * speed, stepRandoms.current[i] ?? Math.random);
-      // A die thrown for an explosion sets the wheel running again, for its own flight.
       if (die.waits && wasWaiting && die.anim.delay <= 0 && !wasResting && !muted) {
-        wheelRef.current = rollStart(die.anim.tour.duration / speed);
+        flightRef.current = rollStart(die.anim.tour.duration / speed);
       }
-      // Two events make a sound, not three: the rim cracks where it was hit
-      // (panned across the stage) and the landing rattles. The floor stays
-      // silent; while the die flies, the wheel owns the air.
       const hit = die.anim.impact;
       if (hit && !wasResting && !muted) {
-        if (hit.kind === 'wall') bank(hit.strength, Math.max(-1, Math.min(1, hit.at[0] / STAGE_X)));
+        const pan = Math.max(-1, Math.min(1, hit.at[0] / die.anim.stage[0]));
+        if (hit.kind === 'wall') bank(hit.strength, pan);
+        else if (hit.kind === 'floor') bounce(hit.strength, pan);
         else if (hit.kind === 'settle') {
-          rattle();
+          rattle(pan);
           if (die.burst) burst(die.burst === 'low');
         }
       }
@@ -160,7 +155,7 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
     const allResting = diceRef.current.every((die) => die.anim.phase === 'rest');
     if (allResting && !settledRef.current) {
       settledRef.current = true;
-      if (!muted) rollEnd(wheelRef.current);
+      if (!muted) rollEnd(flightRef.current);
       settledCb.current();
     }
     if (!allResting) return true;
@@ -198,10 +193,9 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
       }
       if (flying) {
         paint();
-        // Skipping means landing earlier, not landing silently: the skipped
-        // flight never reports its touchdown, and the wheel must stop now.
+        // A skipped flight never reports its touchdown.
         if (!muted) {
-          rollEnd(wheelRef.current);
+          rollEnd(flightRef.current);
           rattle();
         }
       }
@@ -273,16 +267,14 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
     if (reduced) {
       paint();
       settledRef.current = true;
-      // Reduced motion is not a silent roll: the die lies there, and what lies
-      // there rattled first.
       if (!muted) rattle();
       settledCb.current();
       return;
     }
-    // The wheel gets the real duration of this throw: the latest die decides.
-    // A die thrown later for an explosion starts the wheel again (`advance`).
+    // The spin ends with the last die of the initial throw.
+    // A die thrown later for an explosion starts the flight again (`advance`).
     const together = diceRef.current.filter((die) => !die.waits);
-    if (!muted) wheelRef.current = rollStart(Math.max(...together.map((die) => die.anim.delay + die.anim.tour.duration)) / speed);
+    if (!muted) flightRef.current = rollStart(Math.max(...together.map((die) => die.anim.delay + die.anim.tour.duration)) / speed);
     start();
   }, [scene, reduced, muted, speed, maxWallHits, seed, start, paint]);
 
@@ -291,8 +283,7 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
     const win = holder ? getDomHost().ownerWindow(holder) : undefined;
     if (frameRef.current !== null) win?.cancelAnimationFrame(frameRef.current);
     frameRef.current = null;
-    // A panel closing mid-throw silences the wheel at once.
-    if (!muted) rollEnd(wheelRef.current);
+    if (!muted) rollEnd(flightRef.current);
   }, [muted]);
 
   return <div ref={holderRef} role="img" aria-label={label} className={className} />;
