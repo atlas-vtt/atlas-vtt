@@ -1,11 +1,12 @@
 import type { App } from 'obsidian';
 import type { EditTokenInput, TokenPreview, TokenPreviewPatch } from '../packages/components/asset-manager/token-creator/types';
 import { ringSwitch } from '../ringPanel/ringPanelModel';
-import { stagePicture } from '../ringPanel/stagedPictures';
+import { dropStaged, stagePicture } from '../ringPanel/stagedPictures';
 import { isRecord } from '../utils/guards';
 import { apiError } from './apiError';
 import { nonEmpty, readArt, readTags } from './apiLibraryShared';
 import { lookSummary, lookWithInput, readLookInput, storedPictures } from './apiLooks';
+import type { PictureSource } from './apiPictures';
 import type { TokenEdit } from './apiTokenEditorTypes';
 import { CARD_LIMITS } from './apiTokenEditorTypes';
 
@@ -108,9 +109,19 @@ export function cardEdit(host: CardHost, cardId: string, stop: AbortSignal): Tok
     const tags = readTags(SET, change.tags);
     if (signal.aborted) return;
     const named = tags && await Promise.all(tags.filter((tag) => tag.trim()).map((tag) => host.createTag(tag.trim())));
-    const path = read && await storedPictures(read, async (source) => (source.kind === 'path' ? source.path : stagePicture(source.data, source.extension, source.mime)));
+    const staged: string[] = [];
+    const stage = async (source: PictureSource): Promise<string> => {
+      if (source.kind === 'path') return source.path;
+      const path = stagePicture(source.data, source.extension, source.mime);
+      staged.push(path);
+      return path;
+    };
+    const path = read && await storedPictures(read, stage);
     const card = host.card(cardId);
-    if (signal.aborted || !card) return;
+    if (signal.aborted || !card) {
+      dropStaged(staged);
+      return;
+    }
     const look = read && path ? lookWithInput(card.look, read, path) : card.look;
     const patch: TokenPreviewPatch = {
       ...(read && { look, ...(read.ring !== undefined && { showRing: ringSwitch(look, card.showRing) }) }),
