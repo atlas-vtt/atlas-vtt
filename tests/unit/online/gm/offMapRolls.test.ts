@@ -62,6 +62,14 @@ describe('dice while no scene is shared', () => {
     expect(rolls.receive(BEN, { t: 'laser' })).toBe(false);
   });
 
+  it.each(['self', 'gm'] as const)('show a private roll (%s) to its roller though they play a character, which is no token of a map', (mode) => {
+    const { rolls, sent, logged } = table();
+    rolls.receive(ANA, roll({ mode }));
+    expect(sent.map(({ to }) => to)).toEqual([ANA]);
+    expect(parseGmMessage(JSON.parse(JSON.stringify(sent[0]?.body)))).toMatchObject({ t: 'roll', who: ANA, token: null, result: { formula: '1d20+5' } });
+    expect(logged).toMatchObject([{ who: ANA, mode, token: null, face: { name: 'Mira' } }]);
+  });
+
   it('are told to each player once, and again to one who comes back', () => {
     const { rolls, sent } = table();
     rolls.tell();
