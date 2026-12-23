@@ -1,6 +1,6 @@
 import { normalizePath, TFile, type App } from 'obsidian';
 import { isAnimatedImage } from '../imageProcessing/animatedImages';
-import { writeAssetFile } from '../services/storedArt';
+import { writeLookPicture } from '../services/storedArt';
 import { trashVaultItems } from '../utils/trashVaultItem';
 import { safeRelative } from '../soundLibrary/soundPaths';
 import { isArrayBuffer, isRecord } from '../utils/guards';
@@ -71,7 +71,7 @@ export class WrittenPictures {
   /** The vault path the look names for `source`. */
   async path(source: PictureSource): Promise<string> {
     if (source.kind === 'path') return source.path;
-    const path = await writeAssetFile(this.app, this.name, source.data, source.extension);
+    const path = await writeLookPicture(this.app, this.name, source.data, source.extension);
     this.written.push(path);
     return path;
   }

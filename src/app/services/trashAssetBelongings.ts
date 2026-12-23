@@ -9,6 +9,7 @@ import { trashSceneSnapshots } from '../snapshots/sceneSnapshotFolders';
 import { inPool } from '../utils/inPool';
 import { trashVaultItems } from '../utils/trashVaultItem';
 import { assetFilePath } from './vault-sync/assetFiles';
+import { madeForLook } from './assetImageFiles';
 import { lookPicturesInUse } from './tokenLooks/lookPicturesInUse';
 
 const RECORD_READ_CONCURRENCY = 8;
@@ -24,7 +25,8 @@ export interface Belongings {
  * The files a batch of deleted assets leaves behind (`belongingsOf`, `trashedOnDelete`), and for a
  * scene its snapshots and what players explored of its map in every campaign: map and scene
  * references are read once against the assets that stay. A shared file stays while an asset that
- * stays or a note still uses it, a look's picture while anything that stays shows it (`lookPicturesInUse`). Read before the index lets the records go, since saving it
+ * stays or a note still uses it. Of a look's pictures only those Atlas wrote for it go (`madeForLook`), once nothing that stays
+ * shows them (`lookPicturesInUse`); one the GM or a plugin picked from the vault is theirs. Read before the index lets the records go, since saving it
  * trashes their files and an older record names its scene's map only in its JSON.
  */
 export async function belongingsOfDeleted(
@@ -92,7 +94,7 @@ function sharedFilePredicate(
 ): (path: string) => boolean {
   if (asset.type === 'map') return mapInUse;
   if (asset.type === 'encounter') return (path) => encounterThumbnailsInUse.has(path);
-  if (asset.type === 'token') return lookInUse;
+  if (asset.type === 'token') return (path) => !madeForLook(path) || lookInUse(path);
   return () => false;
 }
 

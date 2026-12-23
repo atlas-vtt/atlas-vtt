@@ -5,6 +5,7 @@ vi.mock('../../../src/app/plugin/atlasLeaves', () => ({ getLoadedAtlasView: () =
 
 import { TFile } from 'obsidian';
 import { AssetService, type EncounterAsset, type TokenAsset } from '../../../src/app/services/AssetService';
+import { lookPictureName } from '../../../src/app/services/assetImageFiles';
 import { transferAssets } from '../../../src/app/services/assetTransfer/assetTransfer';
 import { FileReferenceService } from '../../../src/app/services/FileReferenceService';
 import { RingLibrary } from '../../../src/app/services/rings/RingLibrary';
@@ -16,8 +17,10 @@ import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
 const A = 'atlas-vtt/assets';
 const S = 'atlas-vtt/collections/source';
 const LAIR = `${S}/scenes/Lair.atlasmap`;
-const WHOLE = `${A}/hag-whole.webp`;
-const MOVED = `${A}/Witches/hag-whole.webp`;
+/** Named as Atlas names what it writes for a look: only such a picture goes with its token. */
+const WHOLE_NAME = lookPictureName('hag', 'webp');
+const WHOLE = `${A}/${WHOLE_NAME}`;
+const MOVED = `${A}/Witches/${WHOLE_NAME}`;
 const LOOK: TokenLook = { art: { picture: WHOLE, scale: 1.1, x: 0, y: 0 }, effects: [{ picture: WHOLE, span: 2, at: 'front' }] };
 
 const atlasmap = (tokens: Record<string, unknown>): string => JSON.stringify({
