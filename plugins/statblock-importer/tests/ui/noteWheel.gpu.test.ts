@@ -112,6 +112,25 @@ describe('the wheel and a highlight\'s note', () => {
   });
 });
 
+describe('the shadow at the ends of a highlight\'s note', () => {
+  /** Whether a shadow lies at the note's top and at its foot. */
+  const shadows = (note: HTMLElement): boolean[] => ['::before', '::after'].map((end) => getComputedStyle(note, end).opacity === '1');
+
+  it('lies at each end the note scrolls on past, and at none of a note shown whole', async () => {
+    const one = await opened(LONG);
+    const note = part(one, '.asi-reader-note');
+    const seen = [shadows(note)];
+    for (const top of [200, note.scrollHeight]) {
+      note.scrollTop = top;
+      await settle();
+      seen.push(shadows(note));
+    }
+    act(() => one.job.reader.edit({ type: 'noteHighlight', id: 'h', note: 'Bones in the moss' }));
+    await settle();
+    expect([...seen, shadows(note)]).toEqual([[false, true], [true, true], [true, false], [false, false]]);
+  });
+});
+
 describe('the size of a highlight\'s note', () => {
   it('has room for a long line and many of them where the view does, and shows no scrollbar but Atlas\'s', async () => {
     const one = await opened(LONG);

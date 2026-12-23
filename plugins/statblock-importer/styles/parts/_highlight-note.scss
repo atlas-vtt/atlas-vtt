@@ -28,6 +28,7 @@ $note-height: 320px;
       max-height: $note-height;
       overflow-y: auto;
       @include atlas-scrollbar;
+      @include atlas-scroll-shadow;
       // At its end the note keeps the wheel: neither the zoomed pages nor the map behind scroll on.
       overscroll-behavior: contain;
       color: var(--text-normal);
@@ -37,6 +38,20 @@ $note-height: 320px;
       white-space: normal;
       user-select: text;
       cursor: text;
+
+      // The shadow lies across the whole popover, and at its foot reaches down into its corners, where the note itself
+      // ends short of them.
+      &::before,
+      &::after {
+        left: calc(anchor(left) - var(--asi-note-inset));
+      }
+
+      &::after {
+        --asi-popover-corner: calc(var(--input-height) / 2 + #{$surface-inset});
+        bottom: calc(anchor(bottom) - var(--asi-note-inset));
+        height: var(--asi-popover-corner);
+        border-radius: 0 0 var(--asi-popover-corner) var(--asi-popover-corner);
+      }
 
       &:focus,
       &:focus-visible {
