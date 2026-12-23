@@ -3,11 +3,12 @@ import * as THREE from 'three';
 
 import type { DieAssets } from './dieMesh';
 import type { DieAnim } from './dieMotion';
+import { fold } from './dieTour';
 import { isRetired } from './dieColours';
 
 const GHOSTS = 8;
 /** The arc the whole chain sweeps (rad). A good hand's breadth of smear. */
-const SMEAR_ARC = 0.72;
+const SMEAR_ARC = 0.54;
 /** Spin speed (rad/s) from which the smear begins. */
 const BLUR_FROM = 9;
 /**
@@ -118,7 +119,7 @@ export class GhostTrail {
     const trail = blur > 0 && anim.delay <= 0 ? Math.min(chainLength, Math.ceil(speed / BLUR_FROM) + 1) : 0;
     // A long exposure at low angular speed used to drag the silhouette
     // through the wall. Keep the shutter time bounded even on a slow turn.
-    const step = trail > 0 ? Math.min(0.013, SMEAR_ARC / speed) / trail : 0;
+    const step = trail > 0 ? Math.min(0.0105, SMEAR_ARC / speed) / trail : 0;
     for (let g = 0; g < chainLength; g++) {
       const ghost = this.chains[index]?.[g];
       const mat = this.materials[index]?.[g];
@@ -132,14 +133,17 @@ export class GhostTrail {
       GHOST_AXIS.set(w[0] / speed, w[1] / speed, w[2] / speed);
       GHOST_TURN.setFromAxisAngle(GHOST_AXIS, -speed * back);
       ghost.quaternion.copy(GHOST_TURN).multiply(body.quaternion);
-      const shift = anim.impact?.kind === 'wall' ? 0 : back;
-      ghost.position.set(anim.p[0] - anim.v[0] * shift, anim.p[1] - anim.v[1] * shift, anim.p[2] - anim.v[2] * shift);
+      // Reflect the exposed part of the previous leg at the rail too.
+      const { wallX, wallZ } = anim.tour;
+      const x = anim.p[0] - anim.v[0] * back;
+      const z = anim.p[2] - anim.v[2] * back;
+      ghost.position.set(Math.abs(x) > wallX ? fold(x, wallX) : x, anim.p[1] - anim.v[1] * back, Math.abs(z) > wallZ ? fold(z, wallZ) : z);
       // The ghosts swell a touch: the smear turns soft instead of looking
       // like stacked prints.
-      ghost.scale.setScalar(anim.radius * (1 + (g + 1) * 0.004 * blur));
+      ghost.scale.setScalar(anim.radius * (1 + (g + 1) * 0.002 * blur));
       // The smear fades out instead of breaking off: at the back almost
       // nothing is left.
-      mat.opacity = 0.48 * blur * (1 - (g + 1) / (trail + 1)) ** 1.35;
+      mat.opacity = 0.37 * blur * (1 - (g + 1) / (trail + 1)) ** 1.35;
     }
   }
 }

@@ -6,7 +6,7 @@ import { qAngle } from '../../../src/app/dice3d/vectorMath';
 it.each(['spin-2016', 'spin-3615', 'spin-813'])('turns the die over repeatedly during flight (%s)', (seed) => {
   for (const speed of [1, 2]) {
     const die = makeDie(throwRandom(seed, -1));
-    beginRoll(die, die.q, 0, throwRandom(seed, 0), speed === 2 ? 3 : Infinity);
+    beginRoll(die, die.q, 0, throwRandom(seed, 0), speed === 2 ? 3 : Infinity, speed);
     const rng = throwRandom(seed, 1000);
     // Summing small frame-to-frame angles counts rocking back and forth as spin.
     // Wait until the pose is close to a half turn away before counting it.

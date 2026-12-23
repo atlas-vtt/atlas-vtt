@@ -54,6 +54,17 @@ export interface DieTour {
 /** The table. Nothing exists below it. */
 export const FLOOR_Y = -0.72;
 
+export const ROLL_START = 0.66;
+export const LANDED_AT = 0.95;
+
+/** Finish the travel on the landing cue. Ease into the shorter clock only
+ * once the die has traction, leaving the launch and first banks alone. */
+export function travelLeft(s: number): number {
+  if (s >= LANDED_AT) return 0;
+  const u = Math.max(0, (s - ROLL_START) / (LANDED_AT - ROLL_START));
+  return 1 - s - (1 - LANDED_AT) * u * u;
+}
+
 /**
  * **The stage when nobody measures it.** At runtime the renderer passes the
  * real size (it knows the camera and canvas); these are the fallback for tests
@@ -101,8 +112,9 @@ export function restHeight(radius: number, share = TUMBLE_HEIGHT): number {
  * and period `4·wall`, exactly the way between both walls and back.
  */
 export function fold(u: number, wall: number): number {
-  const s = Math.sin((Math.PI * u) / (2 * wall));
-  return ((2 * wall) / Math.PI) * Math.asin(s < -1 ? -1 : s > 1 ? 1 : s);
+  const cell = cellOf(u, wall);
+  const local = u - 2 * cell * wall;
+  return cell % 2 ? -local : local;
 }
 
 /** Which unfolded cell `u` lies in. A change of cell is a wall hit. */
@@ -136,7 +148,7 @@ export function wallSide(prev: number, next: number): 1 | -1 {
  * with an even hit count the distance is a whole multiple of the wall width,
  * with an odd one the way back across the spot subtracts twice the offset.
  */
-function spanFor(home: number, wall: number, hits: number, dir: 1 | -1): number {
+export function spanFor(home: number, wall: number, hits: number, dir: 1 | -1): number {
   const straight = dir * 2 * hits * wall;
   return hits % 2 === 1 ? straight - 2 * home : straight;
 }
@@ -173,6 +185,11 @@ function tumbleAxes(rng: Rng): [Vec3, Vec3] {
   return [a, vNormalize([a[1] - a[2], a[2] - a[0], a[0] - a[1]])];
 }
 
+/** Up crossed with the direction of travel after the last reflection. */
+export function finalAxis(spanX: number, spanZ: number, hitsX: number, hitsZ: number): Vec3 {
+  return vNormalize([hitsZ % 2 ? -spanZ : spanZ, 0, hitsX % 2 ? spanX : -spanX]);
+}
+
 /** Roll the path: a hit pair, two directions, a pace, a tumble. */
 export function planTour(
   home: readonly [number, number],
@@ -192,8 +209,6 @@ export function planTour(
 
   const spanX = spanFor(home[0], wallX, hitsX, rng() < 0.5 ? 1 : -1);
   const spanZ = spanFor(home[1], wallZ, hitsZ, rng() < 0.5 ? 1 : -1);
-  // Up crossed with the direction of travel after the last reflection.
-  const rollAxis = vNormalize([hitsZ % 2 ? -spanZ : spanZ, 0, hitsX % 2 ? spanX : -spanX]);
   const duration = 1.45 + rng() * 0.4;
   const ease = 1.55 + rng() * 0.35;
   const turnA = (rng() < 0.5 ? 1 : -1) * (26 + rng() * 18);
@@ -205,7 +220,7 @@ export function planTour(
   return {
     spanX,
     spanZ,
-    rollAxis,
+    rollAxis: finalAxis(spanX, spanZ, hitsX, hitsZ),
     wallX,
     wallZ,
     duration,

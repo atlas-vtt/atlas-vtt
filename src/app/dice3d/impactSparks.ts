@@ -34,21 +34,23 @@ export function wallSparks(die: DieAnim, hit: DieImpact): SparkBurst {
 }
 
 export function landingSparks(die: DieAnim, crit: Crit): SparkBurst {
+  const axis = die.landing?.axis ?? die.tour.rollAxis;
   const grand = crit === 'high';
   const low = crit === 'low';
   const scale = Math.sqrt(die.radius / 0.92);
   return {
     kind: 'landing',
-    count: Math.round((grand ? 84 : low ? 24 : 44) * scale),
+    spread: grand ? Math.PI : 1.15 + Math.random() * 0.85,
+    count: Math.round((grand ? 74 : low ? 19 : 26) * scale),
     at: [die.p[0], die.p[1], die.p[2]],
-    dir: [-die.tour.rollAxis[2], 0, die.tour.rollAxis[0]],
+    dir: [-axis[2], 0, axis[0]],
     drift: Math.sign(die.w[1]) || 1,
     shell: die.radius * 0.91,
-    speed: (grand ? 6.4 : low ? 3.9 : 5.2) * scale,
+    speed: (grand ? 6.6 : low ? 3.4 : 4.1) * scale,
     drag: grand ? 4.1 : 5.3,
-    life: grand ? 0.84 : low ? 0.43 : 0.63,
+    life: grand ? 0.87 : low ? 0.36 : 0.48,
     size: (grand ? 0.12 : 0.104) * scale,
     ...(grand ? EMBER.high : low ? EMBER.low : EMBER.land),
-    gravity: low ? 9 : 5,
+    gravity: low ? 12 : grand ? 1.4 : 6,
   };
 }

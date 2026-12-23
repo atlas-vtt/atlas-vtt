@@ -49,9 +49,9 @@ export const SPARK_FRAGMENT = /* glsl */ `
       a = core + 0.51 * exp(-wash * 2.1);
     } else if (vFlash > 0.5) {
       float d = length(p);
-      float flare = max(0.0, 1.0 - abs(uv.x)) * exp(-abs(uv.y) * 36.0);
+      float flare = max(0.0, 1.0 - abs(uv.x)) * exp(-abs(uv.y) * 19.0);
       core = exp(-d * 14.0) + flare * flare;
-      a = core + 0.59 * exp(-d * 4.5) + flare * 0.55;
+      a = core + 0.59 * exp(-d * 5.2) + flare * 0.55;
     } else {
       float head = 0.52 * (1.0 - vWidth);
       float x = (uv.x - head) / (uv.x > head ? vWidth : 1.0 + head);
@@ -62,6 +62,7 @@ export const SPARK_FRAGMENT = /* glsl */ `
     }
     float alpha = min(1.0, a) * vFade;
     if (alpha < 0.01) discard;
-    gl_FragColor = vec4(mix(vTint, vec3(1.0, 0.97, 0.82), min(1.0, core)), alpha);
+    vec3 glow = mix(vTint, vec3(1.0, 0.96, 0.76), min(1.0, core));
+    gl_FragColor = vec4(glow, alpha);
   }
 `;

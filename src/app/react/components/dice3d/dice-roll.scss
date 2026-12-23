@@ -74,7 +74,7 @@ $dice-roll-engraving-fade: radial-gradient(ellipse 74% 74% at 50% 50%, #000 38%,
   @include atlas-flex-col($spacing-s);
   pointer-events: auto;
   user-select: none;
-  animation: atlas-dice-roll-in 420ms $dice-roll-pop both;
+  animation: atlas-dice-roll-in 255ms $dice-roll-pop both;
 
   &--leaving {
     animation: atlas-dice-roll-out 400ms $transition-ease-out forwards;
@@ -289,7 +289,7 @@ $dice-roll-engraving-fade: radial-gradient(ellipse 74% 74% at 50% 50%, #000 38%,
 
 // The total the dice landed on rises into place (the row's total does not: a row arrives settled).
 .atlas-dice-roll__slot .atlas-dice-roll__total {
-  animation: atlas-dice-roll-total-in 300ms $dice-roll-pop both;
+  animation: atlas-dice-roll-total-in 215ms $dice-roll-pop both;
 }
 
 // "Critical success" / "Critical failure" under the total, centred like it (over the caption's own start).
