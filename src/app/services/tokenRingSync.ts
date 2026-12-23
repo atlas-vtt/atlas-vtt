@@ -104,11 +104,6 @@ async function setLibraryTokenSwitch(app: App, asset: RingedToken, showRing: boo
   app.workspace.trigger(REFRESH_ASSETS);
 }
 
-/** Turns the library token's ring on (the one it names, else the default ring) or off. */
-export function setTokenRing(app: App, asset: RingedToken, showRing: boolean): Promise<void> {
-  return setLibraryTokenRing(app, asset, showRing ? asset.look?.ring || undefined : null);
-}
-
 /** Whether a placed token follows the library token `id` (`lookLibraryOf`) and wears no ring of its own. */
 function followersOf(id: string, library: readonly TokenAsset[]): (token: PlacedRing) => boolean {
   const byId = new Map(library.map((token) => [token.id, token]));

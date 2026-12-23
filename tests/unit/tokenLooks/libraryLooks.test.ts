@@ -5,7 +5,7 @@ import { AssetService, type TokenAsset } from '../../../src/app/services/AssetSe
 import { getDataFilePath } from '../../../src/app/utils/dataFileMigration';
 import { LEGACY_INDEX_FILE } from '../../../src/app/services/library/libraryPaths';
 import { TokenLookResolver } from '../../../src/app/services/tokenLooks/TokenLookResolver';
-import { setLibraryTokenRing, setTokenRing } from '../../../src/app/services/tokenRingSync';
+import { setLibraryTokenRing } from '../../../src/app/services/tokenRingSync';
 import { carryOutAssetDelete, planAssetDelete } from '../../../src/app/services/assetDelete';
 import type { TokenLook } from '../../../src/app/tokenLooks/lookTypes';
 import { resolveTokenSource } from '../../../src/app/packages/components/asset-manager/utils/tokenSpawnData';
@@ -169,7 +169,7 @@ describe('an undo of a step taken on a map before its library token changed', ()
   it('keeps the ring a library token from before looks was switched to beside the map', async () => {
     const orc = await assets.addTokenAsset({ name: 'Orc', imagePath: ART, collection: 'fen', tags: [], showRing: false });
     const { undo } = openMap(orc);
-    await setTokenRing(vault.app, orc, true);
+    await setLibraryTokenRing(vault.app, orc, undefined);
 
     for (const token of undo()) expect(resolver.shownLook(token).ring?.id).toBe('atlas:iron');
   });

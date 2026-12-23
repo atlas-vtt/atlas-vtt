@@ -15,7 +15,7 @@ vi.mock('../../src/app/stores/history', () => ({
   },
 }));
 
-import { mapWithRing, setLibraryTokenRing, setTokenRing } from '../../src/app/services/tokenRingSync';
+import { mapWithRing, setLibraryTokenRing } from '../../src/app/services/tokenRingSync';
 import { resolveShownLook } from '../../src/app/tokenLooks/resolveLook';
 import { shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 
@@ -72,7 +72,7 @@ describe('a token\'s ring, switched beside its statblock', () => {
     } as never;
 
     assets.stored.set('tok', { id: 'tok', type: 'token', imagePath: ART });
-    await setTokenRing(app, { id: 'tok', imagePath: ART }, false);
+    await setLibraryTokenRing(app, { id: 'tok', imagePath: ART }, null);
 
     expect(assets.updateAsset).toHaveBeenCalledWith('tok', { showRing: false });
     expect(updateTokens).toHaveBeenCalledWith([{ id: 'a', changes: { showRing: false } }]);
@@ -112,7 +112,7 @@ describe('a token\'s ring, switched beside its statblock', () => {
     assets.stored.set('tok', { id: 'tok', type: 'token', imagePath: ART, showRing: false, look: { ring: null } });
     const { app, written } = appWithClosedMap(false);
 
-    await setTokenRing(app, { id: 'tok', imagePath: ART }, true);
+    await setLibraryTokenRing(app, { id: 'tok', imagePath: ART }, undefined);
 
     expect(assets.updateAsset).toHaveBeenCalledWith('tok', { look: undefined, showRing: true });
     expect(written().showRing).toBe(true);
@@ -121,7 +121,7 @@ describe('a token\'s ring, switched beside its statblock', () => {
   it('switches a token from before looks by its switch alone', async () => {
     assets.stored.set('tok', { id: 'tok', type: 'token', imagePath: ART, showRing: true });
     const { app, written } = appWithClosedMap(true);
-    await setTokenRing(app, { id: 'tok', imagePath: ART }, false);
+    await setLibraryTokenRing(app, { id: 'tok', imagePath: ART }, null);
     expect(assets.updateAsset).toHaveBeenCalledWith('tok', { showRing: false });
     expect(written().showRing).toBe(false);
   });
