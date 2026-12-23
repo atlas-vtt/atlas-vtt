@@ -206,6 +206,17 @@ $tile-figure: 62px;
   gap: 6px;
 }
 
+// A segmented choice takes the room its short label leaves: each option by what its word needs, so they keep to one
+// line where they can and wrap inside the track where a language runs long.
+.atlas-ring-panel__option--wide .atlas-ring-panel__option-control {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.atlas-ring-panel__option--wide .atlas-segmented__option {
+  flex: 1 1 auto;
+}
+
 // Round swatches of the panel: the swatch's fill is the choice, a ring of the text colour marks the chosen one.
 .atlas-vtt-plugin .atlas-swatch.atlas-look-swatch {
   width: 20px;

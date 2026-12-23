@@ -42,9 +42,9 @@ function Swatch({ label, on, fill, none = false, onClick }: { label: string; on:
   );
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }): React.JSX.Element {
+function Row({ label, wide = false, children }: { label: string; wide?: boolean; children: React.ReactNode }): React.JSX.Element {
   return (
-    <div className="atlas-ring-panel__option">
+    <div className={`atlas-ring-panel__option${wide ? ' atlas-ring-panel__option--wide' : ''}`}>
       <span className="atlas-ring-panel__option-label">{label}</span>
       <div className="atlas-ring-panel__option-control">{children}</div>
     </div>
@@ -132,7 +132,7 @@ export function ArtRow({ value, onChange, wholeArt, onWholeArtNeeded }: ArtRowPr
     else onChange({ over: choice === 'top' });
   };
   return (
-    <Row label={t('ringPanel.art')}>
+    <Row label={t('ringPanel.art')} wide>
       <SegmentedControl<ArtChoice | ''>
         ariaLabel={t('ringPanel.art')}
         value={value === MIXED ? '' : value ? 'top' : 'inside'}
