@@ -4,6 +4,7 @@ import { playerMoveScene } from '../../../src/app/playerMoves/moveScene';
 import type { TokenMoves } from '../../../src/app/online/gm/moveShare';
 import type { MapView } from '../../../src/app/online/gm/mapView';
 import { SettingsService } from '../../../src/app/services/SettingsService';
+import type { ArtFloors } from '../../../src/app/levels/levelSurfaces';
 import { runUntracked } from '../../../src/app/stores/history';
 import type { TvRotation } from '../../../src/app/services/tableTvSettings';
 import type { TokenEntity } from '../../../src/app/types';
@@ -27,6 +28,8 @@ export interface Rig {
   /** The tokens the players' picture does not show, though they are the party's. */
   readonly unseen: Set<string>;
   frame: PlayerFrame | null;
+  /** What the view draws of the levels' maps; not known unless a test says so. */
+  art: ArtFloors | undefined;
   /** What hears the presses, which holds a pressed pointer's capture. */
   readonly surface: HTMLElement;
   readonly rotation: Mock<() => TvRotation>;
@@ -61,6 +64,7 @@ export function rig(allowed = true, movement: TokenMoves = OWN_SPEEDS): Rig {
       getMapRect: () => ({ x: 0, y: 0, width: 2000, height: 1500 }),
       getTokenRenderer: () => ({ tokenMovement: () => movement, collectionRules: () => ({ resources: () => [] }) }),
       getMeasureRenderer: () => null,
+      getLightingController: () => ({ renderer: { artFloors: () => made.art } }),
       playerRollTokens: (_map: string, ids: readonly string[]) => new Map(ids.filter((id) => !unseen.has(id)).map((id) => [id, {}])),
     },
   } as unknown as MapView;
@@ -69,7 +73,7 @@ export function rig(allowed = true, movement: TokenMoves = OWN_SPEEDS): Rig {
   const layer = surface.createDiv();
   const scene = playerMoveScene(view);
   const made: Rig = {
-    table, settings, layer, surface, unseen, frame: FRAME, rotation: vi.fn(() => 0 as const),
+    table, settings, layer, surface, unseen, frame: FRAME, art: undefined, rotation: vi.fn(() => 0 as const),
     moves: new PlayerTokenMoves(settings, { scene: () => scene, frame: () => made.frame, rotation: () => made.rotation() }),
     point: (type, x, y, init = {}) => {
       layer.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0, pointerType: 'touch', ...init } as PointerEventInit));

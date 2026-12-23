@@ -41,4 +41,21 @@ describe('what the view lays out of the levels\' maps, for a drop', () => {
     expect(layout.artFloorAt('upper', { x: 500, y: 50 })).toBeNull();
     expect(layout.artFloorAt('cellar', { x: 20, y: 50 })).toBeNull();
   });
+
+  it('knows no openings any more once the level\'s transparent parts are closed, or its map is another not read yet', async () => {
+    const store = createViewAtlasStore(createInMemoryApp().app, `below-layout-${Math.random()}`);
+    store.setState({ levels: LEVELS, viewedLevel: 'upper', background: 'ground.png' });
+    const layout = new BelowLayout((background) => (background === 'new.png' ? new Promise(() => undefined) : Promise.resolve(artOf(background))), () => undefined);
+    const look = (upper: Partial<SceneLevel>): boolean | null => {
+      store.setState({ levels: [LEVELS[0]!, { ...LEVELS[1]!, ...upper }] });
+      layout.update(store.getState(), { width: 200, height: 100 });
+      return layout.artFloorAt('upper', { x: 20, y: 50 });
+    };
+    look({});
+    await Promise.resolve();
+    expect(look({})).toBe(false);
+    expect(look({ openArt: false })).toBeNull();
+    expect(look({})).toBe(false);
+    expect(look({ background: 'new.png' })).toBeNull();
+  });
 });

@@ -89,6 +89,23 @@ describe('moving the party\'s tokens on the player window', () => {
     expect(steps(r)).toBe(1);
   });
 
+  it('lets a token fall where the map of its level is transparent, as from the GM\'s hand, in the drag\'s undo step', () => {
+    const r = rig();
+    const levels = [{ id: 'hall', name: 'Hall' }, { id: 'gallery', name: 'Gallery' }];
+    r.edit((draft) => {
+      Object.assign(draft, { levels, viewedLevel: 'gallery' });
+      for (const token of Object.values(draft.objects.tokens)) token.level = 'gallery';
+    });
+    r.art = (level, { x }) => (level === 'gallery' ? x < 400 : true);
+    const level = (): string | undefined => r.table.store.getState().objects.tokens.ogre?.level;
+    drag(r, [105, 105], [245, 105]);
+    expect(level()).toBe('gallery');
+    drag(r, [245, 105], [455, 105]);
+    expect([r.place('ogre'), level()]).toEqual([[455, 105], 'hall']);
+    r.table.history.getState().undo();
+    expect([r.place('ogre'), level()]).toEqual([[245, 105], 'gallery']);
+  });
+
   it('ends a token\'s way where its movement of the turn does, where the GM limits that, and says so', () => {
     const r = rig();
     r.edit((draft) => {

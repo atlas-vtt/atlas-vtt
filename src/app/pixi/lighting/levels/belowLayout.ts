@@ -87,7 +87,11 @@ export class BelowLayout implements LevelLayout {
   update(state: LayoutState, viewBounds: MapBounds): BelowLayoutResult {
     const viewed = viewedLevelId(state);
     const shown = this.shownBelow(state);
-    if (viewed === null || shown.length === 0 || !state.levels) return this.keep([], NOTHING);
+    if (viewed === null || shown.length === 0 || !state.levels) {
+      // Nothing of it is open: what was laid out while something was answers no drop any more
+      if (viewed !== null) this.cells.delete(viewed);
+      return this.keep([], NOTHING);
+    }
     const below = levelsBelow(state.levels, viewed);
     const inputs = [state.levels, viewed, viewBounds.width, viewBounds.height, state.levelAlignments, state.grid?.mapStretch, state.background, this.artsRead,
       levelObjects(state).levelSurfaces, ...below.map((level) => levelObjectsOn(state, level.id).levelSurfaces)];
@@ -149,7 +153,10 @@ export class BelowLayout implements LevelLayout {
   private stackLevel(state: LayoutState, level: SceneLevel, grid: StackGrid, area?: TexelBox): StackLevel {
     const surfaces = levelSurfaceList(levelObjectsOn(state, level.id).levelSurfaces);
     const art = this.artOf(state, level.id);
-    if (!art) return { id: level.id, surfaces };
+    if (!art) {
+      this.cells.delete(level.id);
+      return { id: level.id, surfaces };
+    }
     const placement = levelImagePlacement(state, level.id);
     const opens = opensArt(level);
     const kept = this.cells.get(level.id);

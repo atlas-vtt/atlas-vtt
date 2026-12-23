@@ -6,6 +6,7 @@ import { checkMove, insideMap, MoveRate, refusalReason, samePlace, type MoveCont
 import type { Point } from '../movement/index.ts';
 import { landingOf, type Landing } from './landings.ts';
 import { PlayerDrags } from './playerDrags.ts';
+import type { ArtFloors } from '../../levels/levelSurfaces';
 import { fallsShort, movedOn, putDown } from './playerWays.ts';
 import { mapTokens } from '../../tokens/offMap';
 import { heldOnWindow } from '../../playerMoves/heldOnWindow';
@@ -24,6 +25,7 @@ export interface MoveStore {
 export interface PlayerMovePorts {
   /** The shared scene, the token list of the picture player `from` sees, the owners and the map's size, as they are now. */
   context(from: string): Omit<MoveContext, 'tokens'>;
+  artFloors?(): ArtFloors | undefined;
   send(body: GmMessage, to: string): void;
   now(): number;
   setTimer(run: () => void, ms: number): number;

@@ -120,7 +120,7 @@ export class FloorShare {
       ...ports, accent, cursorsShown, doors: doorsAllowed, rollDice: () => mapRollDice(ports.dice?.() ?? null), draw, diceRow: () => sharedDiceRow(sceneDiceShelf(ports.mapLayers(), store)),
     });
     const context = moveContexts({ store, ports, tokensOf: (from) => this.pictures.of(from)?.tokens, ownerOf, map: () => this.mapSize, lit: () => this.scene?.lit === true });
-    this.moves = new PlayerMoves(store, { ...ports, context });
+    this.moves = new PlayerMoves(store, { ...ports, context, artFloors: () => this.below?.artFloors });
     this.turns = new PlayerTurns(store, { ...ports, context, gmHolds: (state) => this.moves.gmHolds(state) });
     this.follows = new PlayerFollows(store, { context, now: () => ports.now(), playerToken: (id) => this.claimed(id) });
     this.doors = new PlayerDoorAsks(store, {
