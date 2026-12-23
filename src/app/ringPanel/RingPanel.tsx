@@ -33,6 +33,8 @@ export interface RingPanelProps {
   wholeArt?: boolean;
   /** Called where "Over the top" needs the picture chosen again. */
   onWholeArtNeeded?: (() => void) | undefined;
+  /** The host saves later: a picture from the computer is held until then (`heldPictures.ts`), not stored at once. */
+  holdPictures?: boolean;
 }
 
 const keyOf = (id: string | null): string => id ?? NO_RING_KEY;
@@ -42,7 +44,7 @@ const keyOf = (id: string | null): string => id ?? NO_RING_KEY;
  * wearing it, then the token's colour, background and art, then what plugins add. A click shows at
  * once; the host applies each change to every token it is open for.
  */
-export function RingPanel({ app, values, look, art, onChange, part = 'all', entries = [], wholeArt = true, onWholeArtNeeded }: RingPanelProps): React.JSX.Element {
+export function RingPanel({ app, values, look, art, onChange, part = 'all', entries = [], wholeArt = true, onWholeArtNeeded, holdPictures = false }: RingPanelProps): React.JSX.Element {
   const rings = useRingLibrary(app);
   const defaultRing = useDefaultRing(app);
   const [query, setQuery] = useState('');
@@ -141,7 +143,7 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', entr
             onChange={onChange}
             onPicture={(anchor) => {
               const box = anchor.getBoundingClientRect();
-              setMenu({ at: { x: box.left, y: box.bottom }, tile: anchor, entries: backgroundPictureEntries(app, (picture) => onChange({ background: { picture } })) });
+              setMenu({ at: { x: box.left, y: box.bottom }, tile: anchor, entries: backgroundPictureEntries(app, (picture) => onChange({ background: { picture } }), holdPictures) });
             }}
           />
           {wearsRing && <ArtRow value={shared(values, 'over')} onChange={onChange} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} />}

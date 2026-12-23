@@ -39,6 +39,9 @@ import { getDomHost } from '../../host/dom';
 import { portalHost } from '../../host/portalHost';
 import { EditTokenRing } from '../../ringPanel/EditTokenRing';
 import type { PlacedLook } from '../../ringPanel/placedLook';
+import { holdsPictures } from '../../ringPanel/heldPictures';
+import { storeHeldPictures } from '../../ringPanel/backgroundPicture';
+import { runInBackground } from '../../utils/backgroundTask';
 
 interface EditTokenValues {
   name: string;
@@ -257,7 +260,10 @@ export function openEditTokenModal(
         resourceDefaults,
       )),
     };
-    if (current && Object.keys(updates).length > 0) store.getState().updateToken(token.id, updates);
+    const write = (all: TokenUpdates): void => { if (current && Object.keys(all).length > 0) store.getState().updateToken(token.id, all); };
+    // A picture the ring panel held is stored only now that the token is saved.
+    if (holdsPictures(updates.look)) runInBackground(storeHeldPictures(app, updates.look).then((look) => write({ ...updates, look })), 'Storing a token\'s pictures');
+    else write(updates);
     cleanup();
   };
 

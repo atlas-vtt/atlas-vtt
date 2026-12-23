@@ -1,4 +1,4 @@
-import { type App } from 'obsidian';
+import { TFile, type App } from 'obsidian';
 import type { AssetService } from '../../../../services/AssetService';
 import type { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
 import { replaceStoredArt, type StoredArt } from '../../../../services/storedArt';
@@ -19,6 +19,10 @@ import { writeAssetFile } from '../../../../services/storedArt';
 import { storedArtExtension } from '../../../../services/assetImageFiles';
 import type { LookArt, TokenLook } from '../../../../tokenLooks/lookTypes';
 import { showNotice } from '../../../../ui/notice';
+import { trashVaultItems } from '../../../../utils/trashVaultItem';
+import { HeldPictureStore } from '../../../../ringPanel/heldPictures';
+import { backgroundPicture } from '../../../../ringPanel/backgroundPicture';
+import { trashReplacedLookPictures } from '../../../../services/tokenLooks/replacedLookPictures';
 
 export interface EditedPreviewSave extends SaveImageContext {
   app: App;
@@ -44,9 +48,10 @@ function cropsStoredImage(preview: TokenPreview, editToken: EditTokenInput): boo
 /**
  * The look an edit saves: what the panel set, with the whole art kept where the picture and its crop
  * stayed as they were, new where a picture was chosen, and none where only the stored crop changed
- * (the cropped picture is then what is drawn).
+ * (the cropped picture is then what is drawn). Pictures the panel held are stored with it. `written`
+ * names every file it wrote, for a record that fails to take back.
  */
-async function editedLook(save: EditedPreviewSave, cropped: boolean): Promise<TokenLook | undefined> {
+async function editedLook(save: EditedPreviewSave, cropped: boolean, written: string[]): Promise<TokenLook | undefined> {
   const { app, preview, editToken } = save;
   const { art: _art, ...chosen } = preview.look ?? {};
   let art: LookArt | undefined = cropped ? undefined : editToken.look?.art;
@@ -54,14 +59,32 @@ async function editedLook(save: EditedPreviewSave, cropped: boolean): Promise<To
     try {
       const whole = await convertWholeArt(preview.file);
       const path = await writeAssetFile(app, preview.name, whole.bytes, storedArtExtension(whole.bytes));
+      written.push(path);
       art = cardArt(path, preview.imageScale, preview.imagePosition, whole, preview.showRing !== false);
     } catch (error) {
       console.warn(`[TokenCreator] ${preview.name} is saved without its whole art`, error);
       art = undefined;
     }
   }
-  const look: TokenLook = { ...chosen, ...(art && { art }) };
+  const held = new HeldPictureStore(async (file) => {
+    const { name, bytes } = await backgroundPicture(file);
+    const path = await writeAssetFile(app, name, bytes, storedArtExtension(bytes));
+    written.push(path);
+    return path;
+  });
+  const look: TokenLook = await held.look({ ...chosen, ...(art && { art }) });
   return Object.keys(look).length > 0 ? look : undefined;
+}
+
+/** Trashes the files an edit wrote for a record that was not saved. */
+async function takeBack(app: App, written: readonly string[]): Promise<void> {
+  const files = written.flatMap((path) => {
+    const file = app.vault.getAbstractFileByPath(path);
+    return file instanceof TFile ? [file] : [];
+  });
+  await trashVaultItems(app, files, (file, error) => {
+    if (error) console.error('[TokenCreator] Could not take back a picture of an edit that was not saved:', file.path, error);
+  });
 }
 
 /**
@@ -78,9 +101,18 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<number
       size: preview.size, tags: preview.tags ?? tags,
       ...(replaced && { thumbnailPath: replaced.thumbnailPath }),
     });
-    // Through the ring sync, which keeps the switch older versions read true on the token and its copies on maps.
-    const look = mode === 'token' ? await editedLook(save, cropped) : undefined;
-    if (mode === 'token') await setLibraryTokenLook(app, { id: editToken.id, imagePath: replaced?.imagePath ?? editToken.imagePath ?? editToken.imageUrl }, look, ringSwitch(look, preview.showRing));
+    if (mode === 'token') {
+      const written: string[] = [];
+      const look = await editedLook(save, cropped, written);
+      // Through the ring sync, which keeps the switch older versions read true on the token and its copies on maps.
+      try {
+        await setLibraryTokenLook(app, { id: editToken.id, imagePath: replaced?.imagePath ?? editToken.imagePath ?? editToken.imageUrl }, look, ringSwitch(look, preview.showRing));
+      } catch (error) {
+        await takeBack(app, written);
+        throw error;
+      }
+      if (before?.type === 'token') await trashReplacedLookPictures(app, assetService, before, look);
+    }
     return before?.type === 'token' || before?.type === 'map' ? before.thumbnailPath : undefined;
   };
   const cropped = cropsStoredImage(preview, editToken);

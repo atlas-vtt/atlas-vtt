@@ -5,7 +5,7 @@ import { RingLibrary } from '../services/rings/RingLibrary';
 import type { TokenPreview } from '../packages/components/asset-manager/token-creator/types';
 import type { LookArt } from '../tokenLooks/lookTypes';
 import type { PortraitLook } from '../tokenLooks/portraitLayout';
-import { portraitPictureUrl } from '../tokenLooks/portraitLook';
+import { panelPictureUrl } from './heldPictures';
 import type { PictureRef, ShownLook } from '../tokenLooks/shownLook';
 import { t } from '../i18n';
 import { cardArt } from './cardArt';
@@ -61,7 +61,7 @@ function lookWithArt(shown: ShownLook, art: LookArt, url: string): PortraitLook 
   const picture: PictureRef = { kind: 'vault', path: art.picture };
   return {
     shown: { ...shown, art: { picture, scale: art.scale, x: art.x, y: art.y } },
-    pictureUrl: (ref) => (ref.kind === 'vault' && ref.path === art.picture ? url : portraitPictureUrl(ref)),
+    pictureUrl: (ref) => (ref.kind === 'vault' && ref.path === art.picture ? url : panelPictureUrl(ref)),
   };
 }
 
@@ -77,7 +77,7 @@ export function useCardFigure(app: App, preview: TokenPreview, known?: { width: 
   const { previewUrl, imageScale, imagePosition, showRing } = preview;
   return useMemo((): CardLook => {
     if (stored) return { look: lookWithArt(shown, stored.art, stored.url), art: stored.url };
-    if (!size || !previewUrl) return { look: { shown, pictureUrl: portraitPictureUrl }, art: null };
+    if (!size || !previewUrl) return { look: { shown, pictureUrl: panelPictureUrl }, art: null };
     return { look: lookWithArt(shown, cardArt(previewUrl, imageScale, imagePosition, size, showRing !== false), previewUrl), art: previewUrl };
   }, [shown, stored, size, previewUrl, imageScale, imagePosition, showRing]);
 }
@@ -108,6 +108,7 @@ function PreviewRingPanel({ app, previews, anchor, onChange, onClose }: Pick<Pre
         {...(host.entries && { entries: host.entries })}
         wholeArt={wholeArt}
         onWholeArtNeeded={host.chooseArt}
+        holdPictures
       />
     </RingPopover>
   );

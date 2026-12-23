@@ -6,7 +6,7 @@ import { LabelTooltip } from '../packages/components/primitives/tooltip';
 import { RingLibrary } from '../services/rings/RingLibrary';
 import type { TokenEntity } from '../types';
 import { t } from '../i18n';
-import { portraitPictureUrl } from '../tokenLooks/portraitLook';
+import { panelPictureUrl } from './heldPictures';
 import { tokenArtUrl } from './MapRingPanel';
 import { placedChange, placedLibraryToken, placedPanelValue, withUpdates, type PlacedLook } from './placedLook';
 import { RingButton } from './RingButton';
@@ -36,7 +36,7 @@ export function EditTokenRing({ app, token, value, onChange }: EditTokenRingProp
   const shown = useShownLook(app, draft, library);
   const whole = shown.art.picture?.kind === 'vault' ? shown.art.picture.path : null;
   const art = tokenArtUrl(app, token, whole);
-  const look = useMemo(() => ({ shown, pictureUrl: portraitPictureUrl }), [shown]);
+  const look = useMemo(() => ({ shown, pictureUrl: panelPictureUrl }), [shown]);
   const ring = shown.ring ? RingLibrary.forApp(app).get(shown.ring.id) : null;
   const own = value.look !== undefined;
   return (
@@ -52,7 +52,7 @@ export function EditTokenRing({ app, token, value, onChange }: EditTokenRingProp
       </div>
       {anchor && (
         <RingPopover anchor={anchor} onClose={() => setAnchor(null)} label={t('ringPanel.title')}>
-          <RingPanel app={app} values={[placedPanelValue(shown)]} look={look} art={art} wholeArt={whole !== null} onChange={(change) => onChange(withUpdates(value, placedChange(value, change, library?.look)))} />
+          <RingPanel app={app} values={[placedPanelValue(shown)]} look={look} art={art} wholeArt={whole !== null} holdPictures onChange={(change) => onChange(withUpdates(value, placedChange(value, change, library?.look)))} />
         </RingPopover>
       )}
     </div>

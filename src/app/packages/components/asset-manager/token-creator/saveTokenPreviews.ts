@@ -9,6 +9,8 @@ import { ArtBatch } from '../../../../services/storedArt';
 import { keptArtOf, takesVideo } from './creatorKeptArt';
 import { convertWholeArt, type WholeArt } from '../../../../ringPanel/wholeArt';
 import { cardArt } from '../../../../ringPanel/cardArt';
+import { backgroundPicture } from '../../../../ringPanel/backgroundPicture';
+import { HeldPictureStore } from '../../../../ringPanel/heldPictures';
 import type { LookArt, TokenLook } from '../../../../tokenLooks/lookTypes';
 import { prepareSaveImages, type SaveImageContext } from './prepareSaveImages';
 import { saveEditedPreview } from './saveEditedPreview';
@@ -115,6 +117,9 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   let done = 0;
 
   const batch = new ArtBatch<WrittenPreview>(app, thumbnails);
+  // Pictures the ring panel held are stored once, in the batch of the first token that names them.
+  const heldPictures = (): HeldPictureStore => new HeldPictureStore(async (file) => (await batch.write(await backgroundPicture(file))).imagePath);
+  let held = heldPictures();
   const register = async (): Promise<void> => {
     const written = batch.pending;
     if (written.length === 0) return;
@@ -129,6 +134,8 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
         throw error;
       }
       showNotice(t(`creator.${mode}.saveFailedCount`, { count: written.length, error: error instanceof Error ? error.message : t('creator.indexWriteFailed') }));
+      // The batch took back what it stored of them: a later token stores it again.
+      held = heldPictures();
       return;
     }
     saved += written.length;
@@ -154,7 +161,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
       });
       const whole = await wholeArts.get(preview.id);
       const wholePath = whole && !options.signal?.aborted ? (await batch.write({ name: preview.name, bytes: whole.bytes })).imagePath : null;
-      const look = mode === 'token' ? newTokenLook(preview, whole && wholePath ? cardArt(wholePath, preview.imageScale, preview.imagePosition, whole, preview.showRing !== false) : null) : undefined;
+      const look = mode === 'token' ? await held.look(newTokenLook(preview, whole && wholePath ? cardArt(wholePath, preview.imageScale, preview.imagePosition, whole, preview.showRing !== false) : null)) : undefined;
       const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };
       const asset: NewAsset = mode === 'map'
         ? { type: 'map', name: preview.name, mapFilePath: imagePath, ...metadata }
