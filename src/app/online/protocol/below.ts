@@ -1,7 +1,7 @@
 import { isCount, isSide, parseAsset, type AssetRef } from './asset.ts';
 import { parseFog, type SharedFog } from './fog.ts';
 import { parseSight, parseWalls, parseZones, type SharedSight, type SharedWall, type SharedZone } from './lighting.ts';
-import { parseLookName, parseLookTable, type SharedLooks } from './looks.ts';
+import { parseLookColour, parseLookName, parseLookTable, type SharedLooks } from './looks.ts';
 import { isRecord } from './shape.ts';
 import { COLOUR_PATTERN, MAX_TOKENS, TOKEN_ID_PATTERN } from './tokens.ts';
 
@@ -57,6 +57,8 @@ export interface SharedBelowToken {
   readonly art: AssetRef | null;
   readonly ring: string | null;
   readonly look?: string;
+  /** The token's colour for what its look dyes where `ring` is null (`SharedToken.lookColour`). */
+  readonly lookColour?: string;
 }
 
 /** The parts of a floor below that change while it is played: the lights that reach the openings, the tokens that see that floor and those players see through the openings. */
@@ -135,7 +137,8 @@ function parseSeen(value: unknown): SharedBelowToken | null {
   if (value.art !== null && art === null) return null;
   const { ring } = value;
   const look = parseLookName(value.look);
-  return ring === null || (typeof ring === 'string' && COLOUR_PATTERN.test(ring)) ? { id: value.id, art, ring, ...(look !== undefined && { look }) } : null;
+  const lookColour = look === undefined ? undefined : parseLookColour(value.lookColour);
+  return ring === null || (typeof ring === 'string' && COLOUR_PATTERN.test(ring)) ? { id: value.id, art, ring, ...(look !== undefined && { look }), ...(lookColour !== undefined && { lookColour }) } : null;
 }
 
 function parseBelowFloor(value: Record<string, unknown>): SharedBelowFloor | null {

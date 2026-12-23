@@ -62,6 +62,15 @@ export function ringColour(colour: string | undefined): string {
 }
 
 /**
+ * The colour a token sends beside its look (`SharedToken.lookColour`): where it wears no ring, whose colour would carry
+ * it, and its look dyes something; none otherwise.
+ */
+export function lookColourOf(look: ShownLook): Pick<SharedToken, 'lookColour'> {
+  const colour = look.ring === null && look.effects.some(({ tinted }) => tinted) ? hexColour(look.colour ?? undefined) : null;
+  return colour === null ? {} : { lookColour: colour };
+}
+
+/**
  * Whether players are sent a token's name: always for a player token or a token a player has (they pick
  * theirs by name), else only while Atlas shows players its nameplate.
  */
@@ -131,7 +140,7 @@ export function sharedTokens(inputs: PictureInputs): SharedToken[] {
         ...(inputs.held?.has(id) ? { held: true as const } : {}),
         ...(move ? { move } : {}),
         ...(claim === null ? {} : sharedFollows(inputs, token)),
-        ...(look?.name !== undefined && { look: look.name }),
+        ...(look?.name !== undefined && { look: look.name, ...lookColourOf(look.shown) }),
       },
     });
   }

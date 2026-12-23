@@ -210,6 +210,21 @@ describe('what players on an open floor are told of the one below', () => {
     expect(seen(party.pages.of(BEN))).toEqual(['1100,700']);
   });
 
+  it('carries the colour of a token down there without a ring beside its look, where the look dyes something', async () => {
+    const rig = lookRig();
+    try {
+      const base = gallery();
+      const rat: TokenEntity = { ...base.objects.tokens.rat!, look: { ring: null, effects: [{ picture: 'art/a.webp', span: 2, at: 'front', tint: true }] }, ringColor: '#f16677' };
+      const table = await started({ ...base, objects: { ...base.objects, tokens: { ...base.objects.tokens, rat } } });
+      const seen = last(table.pages.of(ANA), 'below-sight')?.floors[0]?.seen[0];
+      expect(seen?.ring).toBeNull();
+      expect(seen?.look).toBeDefined();
+      expect(seen?.lookColour).toBe('#f16677');
+    } finally {
+      rig.uninstall();
+    }
+  });
+
   it('lets them look past the edge of a floor smaller than the one below', async () => {
     const levels = [LEVELS[0]!, { ...LEVELS[1]!, background: 'maps/landing.png' }];
     const tokens = [who('ana', 'Ana', 100, 100, 'lvl-gallery', { vision: EYES, side: 'players' }), who('rat', 'Rat', 1400, 1900, 'lvl-hall')];

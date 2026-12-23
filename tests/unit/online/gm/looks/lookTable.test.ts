@@ -101,9 +101,11 @@ describe('the looks players are sent', () => {
 
   it('takes the name off tokens whose looks are past the most a table holds', () => {
     const table = new LookTable(randomId, pictures({}));
-    const shifted = Array.from({ length: MAX_LOOKS + 3 }, (_, index) => ({ id: index, look: table.nameOf(looked({ ring: 'atlas:oak', over: 'top', effects: [], background: { colour: `#${index.toString(16).padStart(6, '0')}` } })) }));
+    const shifted = Array.from({ length: MAX_LOOKS + 3 }, (_, index) => ({ id: index, lookColour: '#aa0000', look: table.nameOf(looked({ ring: 'atlas:oak', over: 'top', effects: [], background: { colour: `#${index.toString(16).padStart(6, '0')}` } })) }));
     const { tokens: worn, table: sent } = table.share(shifted);
     expect(Object.keys(sent.looks ?? {})).toHaveLength(MAX_LOOKS);
+    // A token that wears none takes no colour for it either.
+    expect(worn.filter(({ look }) => look === undefined).every((token) => !('lookColour' in token))).toBe(true);
     expect(worn.filter(({ look }) => look !== undefined)).toHaveLength(MAX_LOOKS);
     expect(worn.every(({ look }) => look === undefined || Object.hasOwn(sent.looks ?? {}, look))).toBe(true);
   });

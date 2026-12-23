@@ -16,10 +16,16 @@ const MAX_NAMES = 4096;
 /** A name's length: random enough among a table's few hundred, short since every token wearing a look repeats it. */
 const NAME_LENGTH = 12;
 
-/** `token` without its look's name. */
-function plain<T extends { readonly look?: string }>(token: T): T {
-  const { look, ...rest } = token;
-  return look === undefined ? token : (rest as T);
+/** A token as a list carries it: the name of the look it wears, and its colour beside it (`SharedToken.lookColour`). */
+interface Wearer {
+  readonly look?: string;
+  readonly lookColour?: string;
+}
+
+/** `token` without its look's name, and so without the colour that goes with it. */
+function plain<T extends Wearer>(token: T): T {
+  const { look, lookColour, ...rest } = token;
+  return look === undefined && lookColour === undefined ? token : (rest as T);
 }
 
 /**
@@ -50,7 +56,7 @@ export class LookTable {
   }
 
   /** `tokens` and the table of the looks they name (`tableOf`), each token wearing none whose look is not in it. */
-  share<T extends { readonly look?: string }>(tokens: readonly T[]): { readonly tokens: T[]; readonly table: SharedLooks } {
+  share<T extends Wearer>(tokens: readonly T[]): { readonly tokens: T[]; readonly table: SharedLooks } {
     const { table, wear } = this.tableOf(tokens);
     return { tokens: tokens.map(wear), table };
   }
@@ -59,7 +65,7 @@ export class LookTable {
    * The table of the looks `tokens` name, and only those, at most `MAX_LOOKS` and `MAX_SHARED_RINGS`, with what takes
    * the name off a token whose look is past them. A table without a look is no table at all, as an older GM sends.
    */
-  tableOf<T extends { readonly look?: string }>(tokens: readonly T[]): { readonly table: SharedLooks; readonly wear: (token: T) => T } {
+  tableOf<T extends Wearer>(tokens: readonly T[]): { readonly table: SharedLooks; readonly wear: (token: T) => T } {
     const looks: Record<string, SharedLook> = {};
     const rings: Record<string, SharedRing> = {};
     let ringCount = 0;

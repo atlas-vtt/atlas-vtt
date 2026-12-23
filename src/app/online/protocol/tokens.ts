@@ -1,5 +1,5 @@
 import { parseAsset, parseVideoAsset, type AssetRef } from './asset.ts';
-import { parseLookName } from './looks.ts';
+import { parseLookColour, parseLookName } from './looks.ts';
 import { isRecord } from './shape.ts';
 import { parseBadge, parseTokenUI, type SharedTokenUI } from './tokenUI.ts';
 
@@ -77,6 +77,11 @@ export interface SharedToken {
    * for a token drawn as Atlas always drew one, its ring Atlas's own or none as `ring` says, and from older GMs.
    */
   readonly look?: string;
+  /**
+   * The token's colour, `#rrggbb`, for what its look dyes (a tinted effect) where `ring` is null and so carries none.
+   * Its own field, never `ring`: an older page draws a ring wherever `ring` is set. Absent from older GMs.
+   */
+  readonly lookColour?: string;
 }
 
 /** `left` is how much farther the token may go in the running turn, where the GM limits players' moves: its moves end there. */
@@ -126,10 +131,11 @@ function parseToken(value: unknown): SharedToken | null {
   const move = parseTokenMove(value.move);
   // A look's name that cannot be read is left out, never the token: it shows `ring` as an older page does.
   const look = parseLookName(value.look);
+  const lookColour = look === undefined ? undefined : parseLookColour(value.lookColour);
   // A video that cannot be read is left out, never the token: the still shows. One file, never a pyramid of tiles or a sound's segments.
   const read = parseVideoAsset(value.video);
   const video = read === null || read.tiles === true || read.segments === true ? null : read;
-  return { id: value.id, x, y, size, cells, rotation, art: asset, ...(video !== null && { video }), name, ring, claim: value.claim as Claim, badge, ui, ...(value.turn === true ? { turn: true as const } : {}), ...(value.held === true ? { held: true as const } : {}), ...(move !== undefined && { move }), ...parseFollows(value.follows, value.id), ...(look !== undefined && { look }) };
+  return { id: value.id, x, y, size, cells, rotation, art: asset, ...(video !== null && { video }), name, ring, claim: value.claim as Claim, badge, ui, ...(value.turn === true ? { turn: true as const } : {}), ...(value.held === true ? { held: true as const } : {}), ...(move !== undefined && { move }), ...parseFollows(value.follows, value.id), ...(look !== undefined && { look }), ...(lookColour !== undefined && { lookColour }) };
 }
 
 /** The tokens of a `tokens` message, or null when the list or any token in it is malformed. */

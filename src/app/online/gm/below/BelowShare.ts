@@ -7,7 +7,7 @@ import { isLit, type LightingSource } from '../atlasLighting.ts';
 import { playable, type SceneState, type SceneStore } from '../atlasView.ts';
 import { Feed, type FeedPorts, type FeedScene } from '../feed/Feed.ts';
 import type { FeedOut } from '../feed/feedOutbox.ts';
-import { ringColour } from '../scenePicture.ts';
+import { lookColourOf, ringColour } from '../scenePicture.ts';
 import { SharedFogLog } from '../sharedFogLog.ts';
 import { TokenArtRefs } from '../tokenArt.ts';
 import type { FileStamp } from '../artRefs.ts';
@@ -128,7 +128,7 @@ export class BelowShare {
     const look = this.lookTable.nameOf(shown);
     return {
       id: this.ports.tokenAlias(token.id), art: path === '' ? null : this.art.art(path),
-      ring: shown.ring === null ? null : ringColour(shown.colour ?? token.ringColor), ...(look !== undefined && { look }),
+      ring: shown.ring === null ? null : ringColour(shown.colour ?? token.ringColor), ...(look !== undefined && { look, ...lookColourOf(shown) }),
     };
   }
 

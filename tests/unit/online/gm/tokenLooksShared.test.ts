@@ -172,6 +172,20 @@ describe('the looks players are sent with the token list', () => {
     expect(ringOf(lastList(table))).toBe(await sha256Hex(redrawn));
   });
 
+  it('carry the colour of a token without a ring beside its look where the look dyes something, never in its ring', async () => {
+    const glowing = (ringColor: string): TokenEntity => token('a', { look: { ring: null, effects: [{ picture: 'art/c.webp', span: 2, at: 'behind', tint: true }] }, ringColor });
+    const table = await started(withTokens(glowing('#f16677'), token('b', { look: { ring: null, effects: [{ picture: 'art/c.webp', span: 2, at: 'behind' }] }, ringColor: '#f16677' })));
+    const [a, b] = lastList(table).tokens;
+    // An older page draws no ring, as before; a newer one dyes the effect.
+    expect(a?.ring).toBeNull();
+    expect(a?.lookColour).toBe('#f16677');
+    // A look that dyes nothing needs no colour.
+    expect(b?.lookColour).toBeUndefined();
+    await table.set(withTokens(glowing('#2563eb'), token('b', { look: { ring: null, effects: [{ picture: 'art/c.webp', span: 2, at: 'behind' }] }, ringColor: '#f16677' })));
+    await table.advance(TOKEN_INTERVAL_MS);
+    expect(lastList(table).tokens[0]?.lookColour).toBe('#2563eb');
+  });
+
   it('start anew with another scene, naming only its own tokens\' looks', async () => {
     const table = await started();
     await table.set(sceneState({ mapPath: 'Scenes/Other.atlasmap', objects: { ...sceneState().objects, tokens: { b: WORN[1]! } } }));
