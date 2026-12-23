@@ -27,22 +27,27 @@ export function rollStart(seconds = 1.75): number {
     if (now - start < 0.12) play({ urls: POOLS.cast, gain: 0.68, rate: jitter(0.074) });
 
     const rate = Math.min(1.03, Math.max(0.97, SPIN_SECONDS / seconds)) * jitter(0.046);
-    const when = Math.max(now, end - SPIN_SECONDS / rate);
+    // Give the opening wheel a few clicks on its own. Trim the front of the
+    // sweep so its crest and final flick still fall on the same frames.
+    const rise = Math.max(now, start + Math.min(0.32, seconds * 0.2));
+    const spinStart = Math.max(now, end - SPIN_SECONDS / rate);
+    const when = Math.max(rise, spinStart);
+    const crest = spinStart + (end - spinStart) * 0.76;
     // Staggering a large pool can take a full second. Carry the low part
     // of the spin under those first dice until the final one takes over.
-    const lead = when - now;
-    if (lead > 0.42) {
+    if (when - now > 0.42) {
+      const lead = when - rise;
       const leadRate = Math.min(1, SPIN_SECONDS / (lead + 0.72));
       play({
         urls: POOLS.spin, rate: leadRate, gain: 0.31, highpass: 135, lowpass: 1650,
-        attack: lead, decay: lead + 3.8,
+        when: rise, attack: lead, decay: lead + 3.8,
       });
     }
     play({
       ...SPIN,
       rate,
       gain: 0.54,
-      attack: (end - when) * 0.76,
+      attack: crest - when,
       when,
       offset: Math.max(0, SPIN_SECONDS - (end - when) * rate),
     });

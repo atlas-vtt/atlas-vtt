@@ -28,11 +28,18 @@ describe('dice in flight', () => {
     clock.currentTime = 0;
   });
 
-  it.each([0.75, 1.65, 3.2])('brings the end of the spin to the landing at %s seconds', (duration) => {
+  it.each([
+    [0.75, 0.15, 0.57],
+    [1.65, 0.32, 1.254],
+    [3.2, 0.32, 2.784],
+  ])('leaves the wheel clear before the sweep on a %s second throw', (duration, delay, crest) => {
     clock.currentTime = 42;
     rollStart(duration);
-    const spin = voices.find((layer) => layer.urls[0] === 'spin' && layer.when !== undefined)!;
-    expect(spin.when).toBeGreaterThanOrEqual(42);
+    expect(voices[0]?.urls).toEqual(['cast']);
+    const sweeps = voices.filter((layer) => layer.urls[0] === 'spin');
+    expect(sweeps[0]?.when).toBeCloseTo(42 + delay);
+    const spin = sweeps.at(-1)!;
+    expect(spin.when! + spin.attack!).toBeCloseTo(42 + crest);
     expect(spin.rate).toBeGreaterThan(0.94);
     expect(spin.rate).toBeLessThan(1.06);
     expect(spin.when! + (1.68 - spin.offset!) / spin.rate).toBeCloseTo(42 + duration);
