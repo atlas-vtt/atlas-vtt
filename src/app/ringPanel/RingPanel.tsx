@@ -133,7 +133,7 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', entr
         onRenamed={renamed}
         focusRequest={focusRequest}
       />
-      {tiles.length === 1 && query.trim() !== '' && <p className="atlas-ring-panel__empty">{t('ringPanel.noMatch')}</p>}
+      {tiles.length === 0 && <p className="atlas-ring-panel__empty">{t('ringPanel.noMatch')}</p>}
       {part === 'all' && (
         <div className="atlas-ring-panel__options">
           {wearsRing && <ColourRow value={shared(values, 'colour')} onChange={onChange} />}

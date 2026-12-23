@@ -98,5 +98,5 @@ export const BACKGROUND_GRADIENTS: readonly { readonly id: string; readonly colo
   { id: 'slate', colours: ['#6d8698', '#25313b'] },
 ];
 
-/** Ring colours offered as swatches; any other comes from the colour picker. */
-export const RING_COLOURS: readonly string[] = ['#d23b3b', '#e0852c', '#d9bd3a', '#4fa75a', '#3f86d6', '#9356cf'];
+/** Ring colours offered as swatches, the token menu's Ring Color's own; any other comes from the colour picker. */
+export const RING_COLOURS: readonly string[] = ['#e93147', '#ec7500', '#e0ac00', '#08b94e', '#086ddd', '#7852ee'];
