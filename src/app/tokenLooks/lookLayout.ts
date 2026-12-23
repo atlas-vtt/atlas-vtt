@@ -88,21 +88,20 @@ function discRadius(ring: ShownRing, diameter: number, tokenDiameter: number): n
   return (reach * ring.span * tokenDiameter) / 2;
 }
 
-/** The side of the smallest square around the token's centre that covers `box`. */
-const coveringSide = (box: LookBox): number => 2 * Math.max(-box.x, box.x + box.width, -box.y, box.y + box.height);
-
 /**
  * The art's size: a whole picture's by its longer side; the token's own as Atlas always drew it, filling
  * the disc of a ring (all of a shape that is no circle) or, without one, within the token's diameter.
  */
-function artSize(look: ShownLook, tokenDiameter: number, radius: number | null, frame: LookBox | null, picture: { readonly width: number; readonly height: number }): { width: number; height: number } {
+function artSize(look: ShownLook, tokenDiameter: number, radius: number | null, picture: { readonly width: number; readonly height: number }): { width: number; height: number } {
   const { art } = look;
   const width = picture.width || 1;
   const height = picture.height || 1;
   const longest = Math.max(width, height);
   if (art.picture) return { width: (width * art.scale * tokenDiameter) / longest, height: (height * art.scale * tokenDiameter) / longest };
   if (radius === null) return { width: (tokenDiameter * width * art.scale) / longest, height: (tokenDiameter * height * art.scale) / longest };
-  const side = (look.ring?.shape && frame ? coveringSide(frame) : radius * 2) * art.scale;
+  const { ring } = look;
+  const reach = ring?.shape && ring.opening.reach ? (ring.opening.reach * UNDER_BAND * ring.span * tokenDiameter) / 2 : 0;
+  const side = Math.max(radius, reach) * 2 * art.scale;
   return { width: side, height: side };
 }
 
@@ -121,7 +120,7 @@ export function layOutLook(look: ShownLook, footprint: LookFootprint, art: { rea
   const tokenDiameter = inset === 0 ? diameter : getTokenRingOuterDiameter(diameter, inset);
   const radius = ring && discRadius(ring, diameter, tokenDiameter);
   const frame = ring && ringBox(ring, tokenDiameter);
-  const size = artSize(look, tokenDiameter, radius, frame, art);
+  const size = artSize(look, tokenDiameter, radius, art);
   const artBox = centred(size.width, size.height, look.art.x * tokenDiameter, look.art.y * tokenDiameter);
   const clip: LookClip = ring?.shape && frame ? { box: frame } : radius === null ? null : { radius };
   const behind: { box: LookBox; clip: LookClip } = clip === null

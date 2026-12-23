@@ -100,16 +100,13 @@ describe('a token laid out', () => {
       expect((partOf(layout, 'art')!.clip as { radius: number }).radius).toBeLessThanOrEqual(ring.x + ring.width);
     });
 
-    it('covers the whole shape of an opening that is no circle with the token\'s own art', () => {
-      const shield = { ...wings, shape: { kind: 'vault', path: 'shape.webp' } as const };
-      const layout = layOutLook(wearing(shield), footprint, { width: 400, height: 400 });
-      const ring = partOf(layout, 'ring')!.box;
-      const art = partOf(layout, 'art')!.box;
-      expect(art.x).toBeLessThanOrEqual(ring.x);
-      expect(art.y).toBeLessThanOrEqual(ring.y);
-      expect(art.x + art.width).toBeGreaterThanOrEqual(ring.x + ring.width);
-      expect(art.y + art.height).toBeGreaterThanOrEqual(ring.y + ring.height);
-      expect(sizeOf(partOf(layout, 'art'))).toMatchObject({ cx: 0, cy: 0 });
+    it('covers the whole shape of an opening that is no circle with the token\'s own art, and not the wings around it', () => {
+      const shield = { ...wings, opening: { ...wings.opening, reach: 0.7 }, shape: { kind: 'vault', path: 'shape.webp' } as const };
+      const art = partOf(layOutLook(wearing(shield), footprint, { width: 400, height: 400 }), 'art')!;
+      // 0.7 of half the ring's width, which is 112
+      expect(art.box.width / 2).toBeGreaterThanOrEqual(0.7 * 56);
+      expect(art.box.width / 2).toBeLessThan(0.75 * 56);
+      expect(sizeOf(art)).toMatchObject({ cx: 0, cy: 0 });
     });
 
     it('keeps a whole picture in proportion and as large with a ring as without one', () => {

@@ -36,13 +36,13 @@ function shownOwnRing(ring: Ring, has: (name: string) => boolean): ShownRing {
   const beside = (name: string): PictureRef => ({ kind: 'vault', path: `${RINGS_FOLDER}/${name}` });
   const present = (name: string | undefined): PictureRef | null => (name && has(name) ? beside(name) : null);
   const aspect = clamp(ring.aspect ?? 1, 1 / MAX_ASPECT, MAX_ASPECT);
-  const { x, y, radius } = ring.opening;
+  const { x, y, radius, reach } = ring.opening;
   return Object.freeze({
     id: ring.id,
     builtIn: false,
     picture: beside(ring.picture),
     animation: present(ring.animation),
-    opening: { x: clamp(x, -1, 1), y: clamp(y, -aspect, aspect), radius: clamp(radius, 0, 1) },
+    opening: { x: clamp(x, -1, 1), y: clamp(y, -aspect, aspect), radius: clamp(radius, 0, 1), ...(reach !== undefined && { reach: clamp(reach, 0, 2 * Math.max(1, aspect)) }) },
     aspect,
     shape: present(ring.shape),
     span: clamp(ring.span, LOOK_SCALE.min, LOOK_SCALE.max),

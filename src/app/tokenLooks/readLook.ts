@@ -60,7 +60,7 @@ export function readTokenLook(value: unknown): TokenLook | undefined {
 const CENTRED_OPENING: RingOpening = { x: 0, y: 0, radius: 0.8 };
 
 const readOpening = (value: unknown): RingOpening =>
-  isRecord(value) && isNumber(value.x) && isNumber(value.y) && isSize(value.radius) ? { x: value.x, y: value.y, radius: value.radius } : CENTRED_OPENING;
+  isRecord(value) && isNumber(value.x) && isNumber(value.y) && isSize(value.radius) ? { x: value.x, y: value.y, radius: value.radius, ...(isSize(value.reach) && { reach: value.reach }) } : CENTRED_OPENING;
 
 /**
  * A ring as a ring file holds it, or null when it names no id or no picture: nothing could be shown.

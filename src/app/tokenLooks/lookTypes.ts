@@ -12,6 +12,8 @@ export interface RingOpening {
   readonly x: number;
   readonly y: number;
   readonly radius: number;
+  /** With a `shape`: how far the whole opening reaches from that centre, up, down or to a side, whichever is most. */
+  readonly reach?: number;
 }
 
 /** A ring, built in or the vault's own. Pictures are file names beside the ring's file. */
