@@ -35,3 +35,41 @@ it('gives an own ring new pictures under new names, takes an optional one away, 
   await expect(library.replace('atlas:iron', {}, {})).rejects.toThrow('cannot be changed');
   await expect(library.replace(id, {}, { picture: null })).rejects.toThrow('cannot be changed');
 });
+
+it('writes a picture two fields name once, and takes back what it wrote of a ring it could not add', async () => {
+  const { app, files } = createInMemoryApp();
+  const library = RingLibrary.forApp(app);
+  libraries.push(library);
+  await library.load();
+  const ring = { name: 'Shared', picture: 'same.png', background: 'same.png', opening: { x: 0, y: 0, radius: 0.7 }, span: 1, colouring: 'recolour' as const };
+
+  const added = await library.add(ring, { 'same.png': bytes('one') });
+  expect(added.ring.background).toBe(added.ring.picture);
+  expect([...files.keys()].filter((path) => path.startsWith(`${FOLDER}/`))).toHaveLength(2);
+
+  app.vault.createBinary = async (path: string) => {
+    if (path.endsWith('shape.png')) throw new Error('The disk is full');
+    files.set(path, 'written');
+    return null as never;
+  };
+  await expect(library.add({ ...ring, name: 'Shaped', shape: 'shape.png' }, { 'same.png': bytes('two'), 'shape.png': bytes('shape') })).rejects.toThrow('disk is full');
+  expect([...files.keys()].filter((path) => path.startsWith(`${FOLDER}/`))).toHaveLength(2);
+});
+
+it('keeps each of two changes at once and trashes the pictures both replaced', async () => {
+  const { app, files } = createInMemoryApp();
+  const library = RingLibrary.forApp(app);
+  libraries.push(library);
+  await library.load();
+  const added = await library.add({ name: 'Gold', picture: 'ring.png', opening: { x: 0, y: 0, radius: 0.7 }, span: 1, colouring: 'recolour' }, { 'ring.png': bytes('first') });
+
+  await Promise.all([
+    library.replace(added.ring.id, { name: 'Second' }, { picture: { name: 'ring.png', data: bytes('second') } }),
+    library.replace(added.ring.id, { span: 2 }, { picture: { name: 'ring.png', data: bytes('third') } }),
+  ]);
+
+  const now = library.get(added.ring.id)!.ring;
+  expect(now).toMatchObject({ name: 'Second', span: 2 });
+  expect([...files.keys()].filter((path) => path.startsWith(`${FOLDER}/`) && !path.endsWith('.json'))).toEqual([`${FOLDER}/${now.picture}`]);
+  expect(files.get(`${FOLDER}/${now.picture}`)).toBe('third');
+});

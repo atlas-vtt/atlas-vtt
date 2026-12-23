@@ -6,6 +6,7 @@ import type { PictureRef, ShownRing } from '../../tokenLooks/shownLook';
 import { newId } from '../../utils/ids';
 import { clamp } from '../../utils/math';
 import { baseName } from '../../utils/pathUtils';
+import { SerialLock } from '../../utils/serialLock';
 import type { StoredRecord } from '../recordFiles/recordLayout';
 import { isBesideRings, RING_FORMAT, RingFiles, RINGS_FOLDER } from './ringFiles';
 
@@ -74,6 +75,8 @@ export class RingLibrary {
   private listed: readonly LibraryRing[] = BUILT_IN;
   private byId = new Map(BUILT_IN.map((entry) => [entry.ring.id, entry]));
   private keys = new Map(BUILT_IN.map((entry) => [entry.ring.id, ringKey(entry)]));
+  /** Changes of own rings' pictures, one after another: each reads what it replaces from the files as the one before left them. */
+  private readonly changes = new SerialLock();
 
   static forApp(app: App): RingLibrary {
     let library = libraries.get(app);
@@ -127,18 +130,26 @@ export class RingLibrary {
   async add(ring: NewRing, files: Readonly<Record<string, ArrayBuffer>>): Promise<LibraryRing> {
     const id = newId('ring');
     const stored: Record<string, unknown> = { ...ring, id };
+    /** Each picture given, under the name it is written as: once, however many fields name it. */
+    const named = new Map<string, string>();
     for (const field of PICTURE_FIELDS) {
       const name = ring[field];
       if (name === undefined) continue;
-      const data = files[name];
-      if (!data) throw new Error(`[RingLibrary] No file was given for the ${field} ${name}`);
-      stored[field] = `${id}-${name.replace(/[/\\]/g, '-')}`;
+      if (!files[name]) throw new Error(`[RingLibrary] No file was given for the ${field} ${name}`);
+      if (!named.has(name)) named.set(name, `${id}-${name.replace(/[/\\]/g, '-')}`);
+      stored[field] = named.get(name);
     }
     if (!readRing(stored)) throw new Error('[RingLibrary] A ring needs a picture');
     await this.ensureFolder();
-    for (const field of PICTURE_FIELDS) {
-      const name = ring[field];
-      if (name !== undefined) await this.app.vault.createBinary(`${RINGS_FOLDER}/${stored[field] as string}`, files[name]!);
+    const written: string[] = [];
+    try {
+      for (const [name, file] of named) {
+        await this.app.vault.createBinary(`${RINGS_FOLDER}/${file}`, files[name]!);
+        written.push(file);
+      }
+    } catch (error) {
+      await this.trashBeside(written);
+      throw error;
     }
     this.files.create(stored as StoredRecord);
     await this.files.flush();
@@ -160,7 +171,11 @@ export class RingLibrary {
    * a name of its own, never over a file something may show, then the ring's file; replaced pictures no other ring names
    * go to the trash.
    */
-  async replace(id: string, change: RingEdit, files: Partial<Record<RingPictureField, { readonly name: string; readonly data: ArrayBuffer } | null>>): Promise<void> {
+  replace(id: string, change: RingEdit, files: Partial<Record<RingPictureField, { readonly name: string; readonly data: ArrayBuffer } | null>>): Promise<void> {
+    return this.changes.run(() => this.replaceNow(id, change, files));
+  }
+
+  private async replaceNow(id: string, change: RingEdit, files: Partial<Record<RingPictureField, { readonly name: string; readonly data: ArrayBuffer } | null>>): Promise<void> {
     const entry = this.ownRing(id);
     if (!entry || entry.readOnly || files.picture === null) throw new Error(`[RingLibrary] The ring ${id} cannot be changed`);
     const named = new Map<RingPictureField, string | null>();
@@ -183,23 +198,25 @@ export class RingLibrary {
     });
     await this.files.flush();
     const kept = new Set(this.files.entries().flatMap((stored) => PICTURE_FIELDS.map((field) => stored[field])));
-    for (const field of named.keys()) {
-      const old = entry.ring[field];
-      const file = old && !kept.has(old) ? this.app.vault.getFileByPath(`${RINGS_FOLDER}/${old}`) : null;
-      if (file) await this.app.fileManager.trashFile(file);
-    }
+    await this.trashBeside([...named.keys()].flatMap((field) => entry.ring[field] ?? []).filter((old) => !kept.has(old)));
   }
 
   /** Puts a ring of the vault's own in the trash, its file and the pictures no other ring names. */
-  async remove(id: string): Promise<void> {
-    const entry = this.ownRing(id);
-    if (!entry) return;
-    const others = this.files.entries().filter((stored) => stored.id !== id).flatMap((stored) => PICTURE_FIELDS.map((field) => stored[field]));
-    this.files.remove(id);
-    await this.files.flush();
-    for (const field of PICTURE_FIELDS) {
-      const name = entry.ring[field];
-      const file = name && !others.includes(name) ? this.app.vault.getFileByPath(`${RINGS_FOLDER}/${name}`) : null;
+  remove(id: string): Promise<void> {
+    return this.changes.run(async () => {
+      const entry = this.ownRing(id);
+      if (!entry) return;
+      this.files.remove(id);
+      await this.files.flush();
+      const others = new Set(this.files.entries().flatMap((stored) => PICTURE_FIELDS.map((field) => stored[field])));
+      await this.trashBeside(PICTURE_FIELDS.flatMap((field) => entry.ring[field] ?? []).filter((name) => !others.has(name)));
+    });
+  }
+
+  /** Trashes the files `names` beside the ring files, each once. */
+  private async trashBeside(names: readonly string[]): Promise<void> {
+    for (const name of new Set(names)) {
+      const file = this.app.vault.getFileByPath(`${RINGS_FOLDER}/${name}`);
       if (file) await this.app.fileManager.trashFile(file);
     }
   }
