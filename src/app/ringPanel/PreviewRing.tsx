@@ -16,9 +16,9 @@ import { RingPopover } from './RingPopover';
 import { useDefaultRing, useRingLibrary } from './useRingLibrary';
 import { useShownLook } from './useShownLook';
 
-/** What the creator lends its cards' panels: plugins' entries, and the way to choose an edited token's picture again. */
+/** What the creator lends its cards' panels: plugins' entries for the cards a panel is open for, and the way to choose an edited token's picture again. */
 export interface CreatorRingHost {
-  readonly entries?: readonly RingPanelEntry[];
+  readonly entriesFor?: (previews: readonly TokenPreview[]) => readonly RingPanelEntry[];
   readonly chooseArt?: (() => void) | undefined;
 }
 
@@ -86,7 +86,7 @@ function PreviewRingPanel({ app, previews, anchor, onChange, onClose }: Pick<Pre
         look={figure.look}
         art={figure.art}
         onChange={onChange}
-        {...(host.entries && { entries: host.entries })}
+        {...(host.entriesFor && { entries: host.entriesFor(previews) })}
         wholeArt={wholeArt}
         onWholeArtNeeded={host.chooseArt}
       />

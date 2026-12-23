@@ -25,6 +25,10 @@ export interface ImagePosition {
 
 export interface PreviewImage {
   file: File;
+  /** A card's id: an image with the id of a card there gives that card new art in place. */
+  id?: string;
+  /** Its ring and appearance, as a plugin gave it (`tokenEditor.create`). */
+  look?: TokenLook | undefined;
   tags?: string[];
   showRing?: boolean;
   size?: number | undefined;

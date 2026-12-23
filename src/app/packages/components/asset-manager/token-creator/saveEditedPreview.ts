@@ -19,6 +19,8 @@ import { writeAssetFile } from '../../../../services/storedArt';
 import { storedArtExtension } from '../../../../services/assetImageFiles';
 import type { LookArt, TokenLook } from '../../../../tokenLooks/lookTypes';
 import { showNotice } from '../../../../ui/notice';
+import { cardSaved } from '../../../../api/apiCardEdits';
+import { storeStaged } from '../../../../ringPanel/stagedPictures';
 
 export interface EditedPreviewSave extends SaveImageContext {
   app: App;
@@ -61,7 +63,8 @@ async function editedLook(save: EditedPreviewSave, cropped: boolean): Promise<To
     }
   }
   const look: TokenLook = { ...chosen, ...(art && { art }) };
-  return Object.keys(look).length > 0 ? look : undefined;
+  // Pictures a plugin put on the card (`TokenEdit.set`) are written now.
+  return Object.keys(look).length > 0 ? storeStaged(app, look, preview.name, () => undefined) : undefined;
 }
 
 /**
@@ -102,6 +105,7 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<number
   } else {
     await record();
   }
+  cardSaved(preview.id, editToken.id);
   const stored = await assetService.getAssetById(editToken.id);
   if (stored && stored.collection !== collectionId) {
     await transferAssets(app, assetService, { assetIds: [editToken.id], targetCollectionId: collectionId, mode: 'move' });

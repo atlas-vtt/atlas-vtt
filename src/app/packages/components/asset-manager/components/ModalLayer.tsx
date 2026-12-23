@@ -1,5 +1,5 @@
 import { resourceUrl } from '../utils/assetFormatters';
-import React, { useState, type RefObject } from 'react';
+import React, { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { TokenCreator } from '../TokenCreator';
 import { EncounterBuilder } from '../encounter-builder/EncounterBuilder';
@@ -31,6 +31,7 @@ import { creatorForDroppedFiles } from '../utils/droppedFiles';
 import { sharedFolderOf } from '../utils/sharedFolder';
 import { movedWhat, selectionWhat } from '../utils/moveNotice';
 import type { CreatorMode } from '../token-creator/types';
+import { creatorRequests } from '../token-creator/creatorRequests';
 
 /** Files dropped on the window, which the creator they opened takes as it mounts. */
 interface DroppedFiles {
@@ -59,6 +60,10 @@ export function ModalLayer({
   const itemOpener = useInstalledItemOpener({ app: data.app, selectedCollection, setSettingsModalCollectionId: crud.setSettingsModalCollectionId, closeAssetManager: onClose });
   const [dropped, setDropped] = useState<DroppedFiles | null>(null);
   const droppedFor = (creator: CreatorMode): { initialFiles?: File[] } => (dropped?.creator === creator ? { initialFiles: dropped.files } : {});
+  // Cards a plugin asked for open Create tokens, which takes them (`tokenEditor.create`).
+  const requested = useSyncExternalStore(creatorRequests.subscribe, creatorRequests.list).length > 0;
+  const { isTokenCreatorOpen, setIsTokenCreatorOpen } = crud;
+  useEffect(() => { if (isOpen && requested && !isTokenCreatorOpen) setIsTokenCreatorOpen(true); }, [isOpen, requested, isTokenCreatorOpen, setIsTokenCreatorOpen]);
   const closeMapCreator = (): void => {
     crud.setIsMapCreatorOpen(false);
     setDropped(null);

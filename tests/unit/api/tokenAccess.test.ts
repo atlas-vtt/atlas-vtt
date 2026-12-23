@@ -12,7 +12,10 @@ vi.mock('../../../src/app/soundRemote/remoteMapView', () => ({
   remoteMapView: () => (viewed.store ? { getStore: () => viewed.store } : null),
 }));
 
-const { createTokenAccess, releaseMapWatches } = await import('../../../src/app/api/tokenAccess');
+const { companionMenuRows, createTokenAccess, releaseMapWatches } = await import('../../../src/app/api/tokenAccess');
+const { tokenMenuItems } = await import('../../../src/app/api/extensionPoints');
+const { levelObjects } = await import('../../../src/app/levels/levelObjects');
+const { mapTokens } = await import('../../../src/app/tokens/offMap');
 
 /** The workspace is only reached for its events; the map comes from `remoteMapView`. */
 const app = { workspace: { on: () => ({}), offref: () => undefined } } as never;
@@ -28,6 +31,7 @@ function sceneWithTokens(): { store: ViewAtlasStore; history: () => { pastStates
 }
 
 afterEach(() => {
+  tokenMenuItems.clear();
   viewed.store = null;
   vi.restoreAllMocks();
 });
@@ -149,5 +153,29 @@ describe('the token half of the companion API', () => {
     const { store } = sceneWithTokens();
     const size = store.getState().grid?.size ?? null;
     expect(createTokenAccess(app).cellSize()).toBe(size);
+  });
+});
+
+describe('the rows a companion adds to a token\'s menu', () => {
+  it('hand the plugin the token and those the row acts on, as they are when it is chosen', () => {
+    const { store, ids } = sceneWithTokens();
+    const [first, second] = ids as [string, string];
+    const chosen: { token: { id: string; x: number }; tokens: readonly { id: string }[] }[] = [];
+    tokenMenuItems.add({ title: 'Frame this token', icon: 'frame', onClick: (token, tokens) => { chosen.push({ token, tokens }); } });
+    tokenMenuItems.add({ title: 'Broken', onClick: () => { throw new Error('a plugin\'s own mistake'); } });
+    const tokens = (): ReturnType<typeof mapTokens> => mapTokens(levelObjects(store.getState()));
+    const rows = companionMenuRows(tokens, tokens()[first]!, [first, second, 'gone']);
+    expect(rows.map((row) => [row.id, row.label, row.icon])).toEqual([['companion-0', 'Frame this token', 'frame'], ['companion-1', 'Broken', undefined]]);
+
+    // The menu stays open while the map changes: the plugin gets the token where it is now.
+    store.getState().setTokenPositions([{ id: first, x: 99, y: 20 }]);
+    rows[0]!.run();
+    expect(chosen[0]!.token).toMatchObject({ id: first, x: 99, y: 20 });
+    expect(chosen[0]!.tokens.map((each) => each.id)).toEqual([first, second]);
+
+    // A plugin that throws is reported, and the menu goes on.
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() => rows[1]!.run()).not.toThrow();
+    expect(errors).toHaveBeenCalledTimes(1);
   });
 });

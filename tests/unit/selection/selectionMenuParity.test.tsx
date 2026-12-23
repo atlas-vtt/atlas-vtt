@@ -6,6 +6,7 @@ import type { FederatedPointerEvent } from 'pixi.js';
 import type { Viewport } from 'pixi-viewport';
 import { annotationList } from '../../../src/app/annotations/annotationList';
 import type { Annotation } from '../../../src/app/annotations/annotationTypes';
+import { tokenMenuItems } from '../../../src/app/api/extensionPoints';
 import type { GridSystem } from '../../../src/app/grid/GridSystem';
 import { selectionMenuStyles } from '../../../src/app/packages/components/toolbar/selectionMenuStyles';
 import { annotationMenu } from '../../../src/app/pixi/annotations/annotationMenu';
@@ -141,5 +142,22 @@ describe('the desktop menus of what is selected', () => {
     expect(shape(pinMenuEntries(store, store.getState().objects.pins[id]!))).toMatchSnapshot();
     store.getState().patchObject('pins', id, { showName: true, readable: true });
     expect(shape(pinMenuEntries(store, store.getState().objects.pins[id]!))).toMatchSnapshot();
+  });
+
+  it('a row another plugin added, after Atlas\' own rows and before what ends the token', () => {
+    const { rightClick } = scene(() => []);
+    const before = rightClick('crate') as { item?: string }[];
+    const chosen: string[] = [];
+    const remove = tokenMenuItems.add({ title: 'Frame this token', icon: 'frame', onClick: (token) => { chosen.push(token.id); } });
+    const rows = rightClick('crate') as { item?: string; icon?: string }[];
+    remove();
+    const at = rows.findIndex((row) => row.item === 'Frame this token');
+    expect(rows[at]).toEqual({ item: 'Frame this token', icon: 'frame' });
+    // Everything else is as it was, and Delete stays last.
+    expect(rows.filter((_, index) => index !== at)).toEqual(before);
+    expect(JSON.stringify(rows.at(-1))).toContain('Delete');
+    expect(at).toBeLessThan(rows.length - 1);
+    opened.entries.find((entry) => entry.type === 'item' && entry.label === 'Frame this token' && entry.onClick());
+    expect(chosen).toEqual(['crate']);
   });
 });
