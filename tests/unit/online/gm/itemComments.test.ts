@@ -19,6 +19,15 @@ describe("the GM's comments in an item", () => {
     expect(item?.properties).toEqual([{ label: 'Details', value: 'd8, _bulky_' }]);
   });
 
+  it('never reach either in any other of its words, nor does what HTML hides', () => {
+    const words = 'Fine %%SECRET%%<b hidden>SECRET</b>';
+    const secret: LootDraw = { ...draw, name: words, type: words, rarity: words, price: words, description: words, properties: [{ id: 'p', label: words, value: words }] };
+    const told = { name: 'Fine', type: 'Fine', rarity: 'Fine', price: 'Fine', description: 'Fine', properties: [{ label: 'Fine', value: 'Fine' }] };
+    expect(bookItemOf(secret, '0123456789abcdef01234567', 1)).toMatchObject(told);
+    expect(lootCardOf(secret)).toEqual(told);
+    expect(JSON.stringify([bookItemOf(secret, '0123456789abcdef01234567', 1), lootCardOf(secret)])).not.toContain('SECRET');
+  });
+
   it('never reach the log', () => {
     const card = lootCardOf(draw);
     expect(JSON.stringify(card)).not.toMatch(/cursed|reroll|see the curse/);

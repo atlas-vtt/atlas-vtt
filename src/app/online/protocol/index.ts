@@ -1,6 +1,7 @@
 export * from './annotations.ts';
 export * from './asset.ts';
 export * from './book.ts';
+export * from './bookLinks.ts';
 export * from './bookSlots.ts';
 export * from './bookText.ts';
 export * from './build.ts';
@@ -41,6 +42,7 @@ export * from './live.ts';
 export * from './chat.ts';
 export * from './log.ts';
 export * from './logParse.ts';
+export * from './logPost.ts';
 export * from './logShown.ts';
 export * from './mapLayers.ts';
 export * from './mapPlacement.ts';

@@ -29,6 +29,8 @@ export interface Campaign {
   readonly system?: CampaignSystem;
   /** A game system of its own the campaign keeps while its maps play by their collections' rules (`useCollectionRules`). */
   readonly restingSystem?: CampaignSystem;
+  /** The vault folders whose notes its players may open by a link, online. */
+  readonly playerFolders?: readonly string[];
   /** Written by a newer Atlas: read, never changed here. */
   readonly readOnly?: true;
 }
@@ -51,6 +53,6 @@ export type StoredCampaign = StoredRecord;
  * The fields a campaign's settings change; a field given as undefined is removed. `system` changes
  * the stored system field by field (`CampaignService.update`), `worldMaps` sets all of them in order.
  */
-export type CampaignChanges = Partial<Pick<Campaign, 'description' | 'worldMaps'>> & {
+export type CampaignChanges = Partial<Pick<Campaign, 'description' | 'worldMaps' | 'playerFolders'>> & {
   readonly system?: Partial<CampaignSystem> | undefined;
 };

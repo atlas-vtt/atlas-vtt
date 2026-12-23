@@ -1,0 +1,78 @@
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+@use 'campaign-controls' as *;
+
+// The folders whose notes a campaign's players may open (CampaignPlayerFolders.tsx), as the quests are set.
+
+.campaign-player-folders {
+  @include atlas-flex-col($spacing-s);
+}
+
+.campaign-player-folders__heading {
+  @include atlas-flex-row($spacing-s);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-height: var(--input-height);
+}
+
+.campaign-player-folders__add.btn {
+  @include campaign-ghost-control;
+}
+
+.dashboard-panel.campaign-player-folders__panel {
+  height: auto;
+  max-height: none;
+  padding: $spacing-s;
+
+  > .campaigns-empty {
+    padding: $spacing-xs $spacing-s;
+  }
+}
+
+.campaign-player-folders__list {
+  @include atlas-flex-col(2px);
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.campaign-player-folders__folder {
+  @include atlas-flex-row($spacing-s);
+  min-width: 0;
+  min-height: var(--input-height);
+  padding-inline-start: $spacing-s;
+  font-size: $font-ui-small;
+  color: var(--text-normal);
+
+  > svg {
+    flex-shrink: 0;
+    width: $icon-s;
+    height: $icon-s;
+    color: var(--text-muted);
+  }
+}
+
+.campaign-player-folders__path {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.campaign-player-folders__missing {
+  flex-shrink: 0;
+  font-size: $font-ui-smaller;
+  color: var(--text-faint);
+}
+
+.campaign-player-folders__remove.btn {
+  @include campaign-ghost-control;
+  width: var(--input-height);
+  padding: 0;
+}
+
+.campaign-player-folders__hint {
+  margin: 0;
+  font-size: $font-ui-smaller;
+  color: var(--text-faint);
+}

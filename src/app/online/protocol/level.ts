@@ -31,6 +31,7 @@
  *   - a hidden combatant's turn tells players nothing; initiative numbers where the GM shows them (`SharedInitiative.numbers`), asked of a player for a token of theirs (`mine.asks`) and answered by them (`RollAnswer`); the resources each player sees on their own tokens alone (`mine.bars`).
  *   - the book's maps: a campaign's world maps and a scene's floors beside each other (`BookMapOrder`), the drawings on each (`BookMapDrawings`), ways shown but closed (`MapLock`), the light its lights give a map seen whole (`BookMapLight.lights`), and a pin's name only where the GM's map shows it (`name` of an entrance, a sign and a table's pin);
  *   - found pins without a tick (`unmarked`) and found notes the log shows no line of (`FoundEntry.quiet`).
+ *   - links open notes in the folders the GM names (`book-links`, `note-ask`, `linked-note`), an ability or item is posted to the log (`log-post`, the `post` entry), and a section of the sheet says it stands with the abilities (`SheetFrame.place`);
  */
 export const GM_LEVEL = 20;
 

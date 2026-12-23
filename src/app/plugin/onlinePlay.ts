@@ -1,8 +1,10 @@
 import type { Plugin } from 'obsidian';
 import { CampaignPlay } from '../campaigns/campaignPlay';
+import { followPlayerFolders, playedPlayerFolders } from '../campaigns/playedPlayerFolders';
 import type { AtlasAccount } from '../account/AtlasAccount';
 import { onlinePlayAvailable } from '../account/tokenStore.ts';
 import { ONLINE_COMMANDS } from '../online/gm/onlineCommands.ts';
+import { setNoteLinkGate } from '../online/gm/book/noteLinkGate.ts';
 import { setQuestGate } from '../online/gm/book/questGate.ts';
 import { setRestGate } from '../online/gm/book/restGate.ts';
 import { setStatblockGate } from '../online/gm/book/statblockGate.ts';
@@ -16,6 +18,7 @@ import { campaignQuestGate } from './campaignQuestGate';
 import { campaignWorldMapGate } from './campaignWorldMapGate';
 import { characterRestGate } from './characterRestGate';
 import { characterStatblockGate } from './characterStatblockGate';
+import { vaultNoteLinks } from './vaultNoteLinks';
 
 /** Online play as the plugin holds it. */
 export interface OnlinePlay {
@@ -40,11 +43,14 @@ export function registerOnlinePlay(plugin: Plugin, account: AtlasAccount): Onlin
   setQuestGate(campaignQuestGate(plugin.app));
   setStatblockGate(characterStatblockGate(plugin.app));
   setRestGate(characterRestGate(plugin.app));
+  setNoteLinkGate(vaultNoteLinks(plugin.app, playedPlayerFolders(plugin.app)));
+  followPlayerFolders(plugin);
   plugin.register(() => {
     setWorldMapGate(null);
     setQuestGate(null);
     setStatblockGate(null);
     setRestGate(null);
+    setNoteLinkGate(null);
   });
   const feature = plugin.addChild(new OnlineFeature(plugin, onlineDataFile(plugin.app), account));
   // A token's own menu gives it to a player while a table runs.

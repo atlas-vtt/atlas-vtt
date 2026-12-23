@@ -7,7 +7,7 @@ import { sectionHeading } from '../../../statblocks/render/values/sectionHeading
 import { strandedDividers } from '../../../statblocks/render/strandedDividers';
 import { abilityComponent, spellsComponent } from './abilityComponents.ts';
 import { clippedLine } from './bookTexts.ts';
-import { blockAccess } from './playerAccess.ts';
+import { blockAccess, playersBlock } from './playerAccess.ts';
 import type { SheetBudget } from './sheetBudget.ts';
 import type { SheetBuild } from './sheetFields.ts';
 import { leafNode } from './sheetLeaves.ts';
@@ -47,6 +47,7 @@ export function frameOf(block: TemplateBlock, inRow: boolean): SheetFrame {
     ...(look !== undefined && { look }),
     ...(inRow && { size: rowSizeOf(block) }),
     ...(block.type === 'row' && block.align !== undefined && { align: block.align }),
+    ...(block.playerPage !== undefined && { place: block.playerPage }),
   };
 }
 
@@ -65,7 +66,7 @@ function unconditioned(block: TemplateBlock): TemplateBlock {
  * empty and the player may fill it in, with the prompt the note's panel shows.
  */
 export function sheetDisplay(build: SheetBuild, block: TemplateBlock): BlockDisplay | null {
-  const own = unconditioned(block);
+  const own = unconditioned(playersBlock(build.template, block));
   const shown = blockDisplay(own, build.shown);
   if (shown || !build.editable || blockAccess(build.template, block) !== 'edit') return shown;
   const editing = blockDisplay(own, build.editing);
@@ -100,8 +101,9 @@ function tabsOf(build: SheetBuild, block: Extract<TemplateBlock, { type: 'tabs' 
 }
 
 /** One block as the sheet draws it: nodes in its place (none, or a container's flattened where the sheet would nest too deep). */
-function blockNodes(build: SheetBuild, block: TemplateBlock, depth: number, place: BlockPlace, walk: SheetWalk): SheetNode[] {
-  if (!build.holds(block)) return [];
+function blockNodes(build: SheetBuild, written: TemplateBlock, depth: number, place: BlockPlace, walk: SheetWalk): SheetNode[] {
+  if (!build.holds(written)) return [];
+  const block = playersBlock(build.template, written);
   const access = blockAccess(build.template, block);
   if (access === 'hidden') return [];
   if (block.type === 'spells') {

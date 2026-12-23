@@ -5,6 +5,8 @@ import { checkAbilityEdit } from './abilityEdit.ts';
 import type { PlayedCharacter } from './characters.ts';
 import { checkFieldEdit, checkMaxFieldEdit } from './fieldEdit.ts';
 import { checkListEdit } from './listEdit.ts';
+import type { LinkSource } from './NoteLinks.ts';
+import { sheetLinks } from './sheetLinks.ts';
 import type { CheckedEdit, EditInputs } from './statblockChecks.ts';
 import type { StatblockWriteOutcome } from './statblockGate.ts';
 import type { DrawnStatblock } from './statblockSheet.ts';
@@ -34,6 +36,8 @@ export interface StatblockSharePorts {
   owe(player: string): void;
   /** A character's note is sent its player read-only, because its template is missing: once per note. */
   readOnly?(path: string): void;
+  /** What a player was sent of their statblock is another now: the links in it are (`links`). */
+  sentAnew?(): void;
 }
 
 /** What the GM is told when a character's note goes to its player read-only: the note by its name, and that its template is missing. */
@@ -89,6 +93,18 @@ export class StatblockShare {
   sent(player: string, character: PlayedCharacter | null, drawn: DrawnStatblock | null): void {
     if (drawn === null) this.sentTo.delete(player);
     else this.sentTo.set(player, { path: character?.statblockPath ?? null, drawn });
+    this.ports.sentAnew?.();
+  }
+
+  /** What a player was last sent of their statblock; null for none. */
+  sentOf(player: string): DrawnStatblock | null {
+    return this.sentTo.get(player)?.drawn ?? null;
+  }
+
+  /** The links in what a player was last sent of their statblock (`sheetLinks`), with the note they stand in. */
+  linksOf(player: string): LinkSource[] {
+    const sent = this.sentTo.get(player);
+    return sent?.path == null ? [] : [{ source: sent.path, targets: sheetLinks(sent.drawn) }];
   }
 
   /** The player left: what they were sent no longer counts. */

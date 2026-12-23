@@ -2,6 +2,7 @@ import { CAMPAIGN_FORMAT } from './campaignPaths';
 import { readCampaignSystem } from './campaignSystem';
 import type { Campaign, StoredCampaign } from './campaignTypes';
 import { readUsage } from './campaignUsage';
+import { readPlayerFolders } from './playerFolders';
 import { isAssetId, isTime } from './campaignValues';
 import { readWorldMaps } from './worldMaps';
 
@@ -28,6 +29,7 @@ export function parseCampaign(stored: StoredCampaign): Campaign | null {
   const description = textWithin(stored.description, MAX_CAMPAIGN_DESCRIPTION);
   const used = readUsage(stored.used);
   const system = readCampaignSystem(stored.system);
+  const playerFolders = readPlayerFolders(stored.playerFolders);
   return {
     id: stored.id,
     name,
@@ -39,6 +41,7 @@ export function parseCampaign(stored: StoredCampaign): Campaign | null {
     ...(isAssetId(stored.lastScene) && { lastScene: stored.lastScene }),
     ...(used !== undefined && { used }),
     ...(system !== undefined && (stored.useCollectionRules === true ? { restingSystem: system } : { system })),
+    ...(playerFolders.length > 0 && { playerFolders }),
     ...(typeof stored.format === 'number' && stored.format > CAMPAIGN_FORMAT && { readOnly: true as const }),
   };
 }

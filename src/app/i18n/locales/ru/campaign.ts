@@ -47,4 +47,11 @@ export const campaign: Translation = {
   'campaign.delete': 'Удалить кампанию',
   'campaign.deleteTitle': 'Удалить «{name}»?',
   'campaign.deleteMessage': 'Сцены, карты и токены, которые она использовала, останутся в библиотеке.',
+  'campaign.playerNotes': 'Заметки, доступные игрокам',
+  'campaign.playerNotesAdd': 'Добавить папку',
+  'campaign.playerNotesNone': 'Пока нет.',
+  'campaign.playerNotesPick': 'Выберите папку',
+  'campaign.playerNotesRemove': 'Убрать {folder}',
+  'campaign.playerNotesMissing': 'Не найдена',
+  'campaign.playerNotesHint': 'Онлайн ссылки на листах, предметах и квестах открывают заметки из этих папок. Текст между %% остаётся скрытым.',
 };

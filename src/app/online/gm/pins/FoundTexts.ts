@@ -3,12 +3,15 @@ import type { FoundNote } from '../../protocol/index.ts';
 import { QuestImages } from '../../../plugin/questImages';
 import type { FoundLogEntry, FoundPin } from '../log/logEntries.ts';
 import type { AssetStoring } from '../assets/assetUses.ts';
+import { linksAsWritten, type LinkSource } from '../book/NoteLinks.ts';
 import { foundHandout, pinNoteFile, readPinNote, type FoundHandout, type NoteReading } from './foundNotes.ts';
 
 /** The found notes players hold, wherever they are kept, and the way to tell of a changed one. */
 export interface HeldNotes {
   entries(): readonly FoundLogEntry[];
   revise(entry: FoundLogEntry): void;
+  /** The links in the notes players hold may be others now. */
+  linksChanged(): void;
 }
 
 /** A found note as last handed on: where it was read, its link, and what its entry and assets hold. */
@@ -16,6 +19,8 @@ interface Kept {
   readonly path: string;
   readonly pin: FoundPin;
   readonly handout: FoundHandout;
+  /** The links in what players read of it. */
+  readonly links: LinkSource;
 }
 
 /** A read of a found note: what players read of it now, and the assets that go with it. */
@@ -65,8 +70,14 @@ export class FoundTexts {
 
   /** Keeps the note of a new entry current and its assets stored. */
   keep(id: string, read: FoundRead, pin: FoundPin): void {
-    this.kept.set(id, { path: read.reading.path, pin, handout: read.handout });
+    this.kept.set(id, { path: read.reading.path, pin, handout: read.handout, links: { source: read.reading.path, targets: linksAsWritten(read.reading.body) } });
+    this.held.linksChanged();
     this.listen();
+  }
+
+  /** The links in the found notes players hold, each note's with its place in the vault. */
+  links(): LinkSource[] {
+    return this.held.entries().flatMap((entry) => this.kept.get(entry.id)?.links ?? []);
   }
 
   /**
@@ -79,6 +90,7 @@ export class FoundTexts {
     this.held.revise({ ...entry, pin });
     const kept = this.kept.get(id);
     this.kept.delete(id);
+    this.held.linksChanged();
     if (!readable) {
       // A read of the old link still under way is outrun: only the last read of an entry counts (`refresh`).
       this.reads.set(id, (this.reads.get(id) ?? 0) + 1);
@@ -103,7 +115,6 @@ export class FoundTexts {
     };
   }
 
-
   private noteChanged(path: string): void {
     for (const [id, kept] of this.kept) if (kept.path === path) void this.refresh(id, path + headingPart(kept.pin.link), kept.pin);
   }
@@ -115,7 +126,7 @@ export class FoundTexts {
   }
 
   private renamed(file: TAbstractFile, oldPath: string): void {
-    for (const [id, kept] of this.kept) if (kept.path === oldPath) this.kept.set(id, { ...kept, path: file.path });
+    for (const [id, kept] of this.kept) if (kept.path === oldPath) this.kept.set(id, { ...kept, path: file.path, links: { ...kept.links, source: file.path } });
     this.imageChanged(file);
   }
 

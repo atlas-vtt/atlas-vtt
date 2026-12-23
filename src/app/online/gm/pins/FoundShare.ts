@@ -10,6 +10,7 @@ import { NotesApart } from './NotesApart.ts';
 import type { AssetStoring } from '../assets/assetUses.ts';
 import type { NotePin } from '../../../types';
 import { isReadablePin } from './ReadablePins.ts';
+import type { LinkSource } from '../book/NoteLinks.ts';
 import type { WorldMapSign } from '../book/worldMapGate.ts';
 
 /** Pins a player may open: a burst of `FIND_BURST`, then one a second. */
@@ -28,6 +29,8 @@ export interface FoundSharePorts {
   layers(): SceneShare['layers'] | null;
   /** The readable pin of the world map `player` knows as `alias` among those they were handed (`BookShare.signOf`), or null. */
   sign?(alias: string, player: string): WorldMapSign | null;
+  /** The links in the notes players found may be others now. */
+  linksChanged?(): void;
   /** A pin was found: who shows found pins shows it so. */
   found?(): void;
 }
@@ -56,7 +59,7 @@ export class FoundShare {
 
   constructor(private readonly log: TableLog, private readonly ports: FoundSharePorts) {
     this.apart = new NotesApart((body, to) => ports.send(body, to));
-    this.texts = new FoundTexts(ports.app, { entries: () => this.entries(), revise: (entry) => (this.logged(entry.id) === undefined ? this.apart : log).revise(entry) }, ports.stored);
+    this.texts = new FoundTexts(ports.app, { entries: () => this.entries(), revise: (entry) => (this.logged(entry.id) === undefined ? this.apart : log).revise(entry), linksChanged: () => ports.linksChanged?.() }, ports.stored);
   }
 
   start(): void {
@@ -65,6 +68,11 @@ export class FoundShare {
 
   stop(): void {
     this.texts.stop();
+  }
+
+  /** The links in the notes players found, for `NoteLinks`. */
+  links(): LinkSource[] {
+    return this.texts.links();
   }
 
   /** The found notes' references may go another way now: their notes are read again, and changed entries go out. */

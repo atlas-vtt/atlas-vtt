@@ -12,7 +12,7 @@ import { toFieldValue } from '../../../statblocks/values/fieldValueOf';
 import { readField } from '../../../statblocks/values/fieldValues';
 import { splitListText } from '../../../statblocks/values/listText';
 import { valueText } from '../../../statblocks/values/valueText';
-import { abilityLink, shownAbilityName } from './abilityLinks.ts';
+import { abilityLink, nameLinkTarget, shownAbilityName } from './abilityLinks.ts';
 import { clippedLine } from './bookTexts.ts';
 import type { SheetBuild } from './sheetFields.ts';
 
@@ -119,8 +119,9 @@ function abilityEntries(build: SheetBuild, block: EntriesBlock, parts: readonly 
   const shownList = Array.isArray(shown) ? shown : [shown];
   const asWritten = readField(build.shown.record, field).value;
   const writtenList = Array.isArray(asWritten) ? asWritten : [asWritten];
-  return keyedEntryItems(readField(build.record, field).value).map(({ key, index }): AbilityEntry => {
+  return keyedEntryItems(asWritten).map(({ key, index }): AbilityEntry => {
     const content = readEntry(build, entryContent(shownList[index], shape, parts));
+    build.texts.nameLinks(field.key, key, nameLinkTarget(entryName(writtenList[index], shape) ?? ''));
     const written = edit ? writtenEntry(build, entryContent(writtenList[index], shape, parts), content) : undefined;
     return { key, name: content.name, text: build.texts.of(content.text), parts: content.parts, ...(written !== undefined && { written }) };
   });
@@ -167,13 +168,17 @@ export function abilityComponent(build: SheetBuild, block: TabsBlock | EntriesBl
 }
 
 /** One level line of a spell list as a tab, its spells by name as plain words. */
-function levelTab(list: string, line: SpellLine): AbilityTab {
-  const names = splitListText(line.spells).flatMap((spell) => shownAbilityName(spell) ?? []);
-  const keys = sheetItemKeys(names);
+function levelTab(build: SheetBuild, list: string, line: SpellLine): AbilityTab {
+  const spells = splitListText(line.spells).flatMap((spell) => {
+    const name = shownAbilityName(spell);
+    return name === null ? [] : [{ name, link: nameLinkTarget(spell) }];
+  });
+  const keys = sheetItemKeys(spells.map(({ name }) => name));
+  spells.forEach(({ link }, index) => build.texts.nameLinks(list, keys[index] ?? '0~0', link));
   return {
     label: clippedLine(line.level ?? '', MAX_BOOK_TITLE),
     list,
-    entries: names.map((spell, index): AbilityEntry => ({ key: keys[index] ?? '0~0', name: spell, text: { opening: '' }, parts: {} })),
+    entries: spells.map(({ name }, index): AbilityEntry => ({ key: keys[index] ?? '0~0', name, text: { opening: '' }, parts: {} })),
   };
 }
 
@@ -186,7 +191,7 @@ export function spellsComponent(build: SheetBuild, block: SpellsBlock, place: Co
   const name = valueText(build.shown.reader('name')) || 'The creature';
   const groups = spellGroups(spellEntries(build.shown.reader(block.field)), `${name} knows the following spells:`, (value) => valueText(toFieldValue(value)));
   const tabs = groups.flatMap((group): AbilityTab[] => {
-    const [first, ...rest] = group.spells.map((line) => levelTab(block.field, line)).filter((tab) => tab.entries.length > 0);
+    const [first, ...rest] = group.spells.map((line) => levelTab(build, block.field, line)).filter((tab) => tab.entries.length > 0);
     const intro = build.texts.of(group.header);
     return first ? [{ ...first, intro }, ...rest] : [{ label: null, list: block.field, intro, entries: [] }];
   }).slice(0, MAX_ABILITY_TABS);

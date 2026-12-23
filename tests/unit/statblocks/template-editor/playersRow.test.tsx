@@ -72,6 +72,16 @@ describe('the Players row of a tile\'s Options', () => {
     expect(session.steps).toBe(steps + 1);
   });
 
+  it('says of a value players may change that one with a comment in it is only read', () => {
+    flag.on = true;
+    const { frame } = mountEditor(new FakeSession(richTemplate()));
+    fireEvent.click(frame('stat-ac1'));
+    const words = /only read a value with a %%comment%%/;
+    expect(within(tileOptions()).getByText(words)).toBeDefined();
+    choose(tileOptions(), 'Can see');
+    expect(within(tileOptions()).queryByText(words)).toBeNull();
+  });
+
   it('gives a Metric Options that set all its numbers at once', () => {
     flag.on = true;
     const session = new FakeSession(richTemplate());
@@ -79,5 +89,32 @@ describe('the Players row of a tile\'s Options', () => {
     fireEvent.click(frame('metric01'));
     choose(tileOptions(), 'Can see');
     expect(session.template.players).toEqual({ major: 'read', severe: 'read' });
+  });
+
+  it('puts a tile on the players\' Abilities page and back on their Sheet, storing only the exception', () => {
+    flag.on = true;
+    const session = new FakeSession(richTemplate());
+    const { frame } = mountEditor(session);
+    const page = (): HTMLElement => within(tileOptions()).getByRole('radiogroup', { name: 'Players\' page' });
+    const stored = (): unknown => session.template.layout.blocks.find((block) => block.id === 'metric01')?.playerPage;
+    fireEvent.click(frame('metric01'));
+    fireEvent.click(within(page()).getByRole('radio', { name: 'Abilities' }));
+    expect(stored()).toBe('abilities');
+    fireEvent.click(within(page()).getByRole('radio', { name: 'Sheet' }));
+    expect(stored()).toBeUndefined();
+  });
+
+  it('says that players miss a tile worked out from a value hidden from them, and names the value', () => {
+    flag.on = true;
+    const template = richTemplate();
+    const worked: TemplateBlock = { id: 'worked01', type: 'metric', heading: 'Danger', fields: ['major'], whenEmpty: 'fallback', fallback: '{severe}' };
+    const session = new FakeSession({ ...template, layout: { ...template.layout, blocks: [...template.layout.blocks, worked] } });
+    const { frame } = mountEditor(session);
+    fireEvent.click(frame('worked01'));
+    expect(tileOptions().textContent).not.toContain('Severe, which is hidden');
+    cleanup();
+    const hiding = new FakeSession({ ...session.template, players: { severe: 'hidden' } });
+    fireEvent.click(mountEditor(hiding).frame('worked01'));
+    expect(tileOptions().textContent).toContain('Players see this without the parts worked out from Severe, which is hidden from them.');
   });
 });

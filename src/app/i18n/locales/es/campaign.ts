@@ -47,4 +47,11 @@ export const campaign: Translation = {
   'campaign.delete': 'Eliminar campaña',
   'campaign.deleteTitle': '¿Eliminar {name}?',
   'campaign.deleteMessage': 'Las escenas, mapas y tokens que usaba se quedan en tu biblioteca.',
+  'campaign.playerNotes': 'Notas que los jugadores pueden abrir',
+  'campaign.playerNotesAdd': 'Añadir carpeta',
+  'campaign.playerNotesNone': 'Aún no hay ninguna.',
+  'campaign.playerNotesPick': 'Elige una carpeta',
+  'campaign.playerNotesRemove': 'Quitar {folder}',
+  'campaign.playerNotesMissing': 'No encontrada',
+  'campaign.playerNotesHint': 'En línea, los enlaces de fichas, objetos y misiones abren las notas de estas carpetas. El texto entre %% sigue oculto.',
 };
