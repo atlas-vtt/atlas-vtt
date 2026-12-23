@@ -209,8 +209,10 @@ export class PartySync {
   }
 
   private start(campaignId: string): void {
-    this.campaignId = campaignId;
+    // A file it changes comes back through `update`, which starts the campaign then
     this.files.nameReadings(campaignId);
+    if (this.campaignId === campaignId) return;
+    this.campaignId = campaignId;
     this.values = this.files.values(campaignId);
     for (const { store, reconciler } of this.views.values()) {
       this.mirrorInto(store, this.values);

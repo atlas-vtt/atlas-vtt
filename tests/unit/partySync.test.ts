@@ -178,6 +178,23 @@ describe('a played campaign\'s character values', () => {
     expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 6, max: 20, reading: 'drains:hp' } } } } });
   });
 
+  it('are the file\'s when the table starts again, also where an older Atlas wrote it meanwhile: nothing an open scene still remembers comes back', async () => {
+    const party = device();
+    await party.ready;
+    const a = party.openView();
+    const [id] = a.getState().addTokens([placed('pc-ayla', 20)]);
+    party.sync.setValue(CAMPAIGN, 'pc-bram', 'hp', { current: 30, max: 30 });
+    await party.sync.flush();
+    party.play.stop();
+    party.vault.files.set(CHARACTERS_PATH, JSON.stringify({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 3, max: 20 } } } } }));
+    fileChanged(party, CHARACTERS_PATH);
+    await settle();
+    party.play.play(CAMPAIGN);
+    expect(hpIn(a, id!)).toBe(3);
+    await party.sync.flush();
+    expect(onDisk(party)).toEqual({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 3, max: 20, reading: 'drains:hp' } } } } });
+  });
+
   it('follow the campaign\'s folder when it is renamed', async () => {
     const party = device();
     await party.ready;
