@@ -3,7 +3,7 @@ import type { SelectionAction } from '../selection/selectionActions';
 import { StatblockTokenSync } from '../plugin/StatblockTokenSync';
 import { TokenCollectionSync } from '../plugin/TokenCollectionSync';
 import type { ResourceDefsProvider } from '../resources/resourceTypes';
-import { fitTokenArtwork } from './token-renderer/tokenArtwork';
+import { fitTokenArtwork, wearTokenArt } from './token-renderer/tokenArtwork';
 import { followTokenLooks, lookInputsChanged, releaseTokenLooks } from './token-renderer/tokenLookFollower';
 import { SettingsService, type AtlasSettings } from '../services/SettingsService';
 import { HIDDEN_TOKEN_ALPHA, gmTokenLayers, type HideableLayer, type LayerVisibility } from './playerSafeFrame';
@@ -1127,10 +1127,7 @@ export class TokenRenderer {
     const key = normalizeImagePath(path);
     const reloaded = await this.textureCache.reload(path, (texture) => {
       for (const tokenGroup of Object.values(this.tokenSprites)) {
-        if (!tokenGroup || normalizeImagePath(tokenGroup.artPath) !== key) continue;
-        const sprite = tokenGroup.getChildByLabel('tokenSprite');
-        if (sprite instanceof Sprite) sprite.texture = texture;
-        fitTokenArtwork(tokenGroup);
+        if (tokenGroup && normalizeImagePath(tokenGroup.artPath) === key) wearTokenArt(tokenGroup, texture);
       }
     });
     if (reloaded && this.pixiApp) requestRender(this.pixiApp);
@@ -1532,6 +1529,7 @@ export class TokenRenderer {
     const art = this.textureCache.hold(token.imagePath);
     const group = await this.spriteFactory.createTokenSprite({ ...token, id: 'placement-preview', kind: token.kind ?? 'token' } as TokenEntity, await art.texture, art);
     group.zIndex = 0;
+    art.onReplaced((texture) => wearTokenArt(group, texture));
     const ringScale = this.store.getState().tokenSettings?.tokenRingSize ?? 1;
     if (ringScale !== 1) this.spriteFactory.createTokenRing(group, token.ringColor || '#ffffff', group.tokenSize * ringScale);
     return {

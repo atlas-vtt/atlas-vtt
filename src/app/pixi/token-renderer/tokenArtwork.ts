@@ -1,4 +1,4 @@
-import { Sprite, type Container } from 'pixi.js';
+import { Sprite, type Container, type Texture } from 'pixi.js';
 import { lookSource } from '../../tokenLooks/lookSource';
 import { isHexColor } from '../../utils/hexColor';
 import { TokenLookDrawing } from './look/TokenLookDrawing';
@@ -104,6 +104,13 @@ export function footprintRingOf(container: Container): number | null | undefined
 export function releaseTokenLook(container: Container): void {
   drawn.get(container)?.drawing.destroy();
   drawn.delete(container);
+}
+
+/** Puts `texture`, the art the token holds, on its art sprite, and draws its look with it. */
+export function wearTokenArt(container: TokenGroupContainer, texture: Texture): void {
+  const sprite = container.getChildByLabel('tokenSprite');
+  if (sprite instanceof Sprite) sprite.texture = texture;
+  fitTokenArtwork(container);
 }
 
 /** Fits the artwork to the token again after its texture changed. */
