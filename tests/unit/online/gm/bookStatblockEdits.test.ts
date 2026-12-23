@@ -177,12 +177,14 @@ describe('a player changing their own character\'s statblock at a running table'
       opened.from(ANA, slow);
       const coins = { t: 'book-purse', from: [], purse: [{ name: 'Gold', amount: 5 }] };
       opened.from(ANA, { ...coins, n: 2, by: PHONE });
+      // Another device's coins do not wait for the note; its edit of the note does.
       opened.from(ANA, { ...coins, n: 1, by: 'ffffffff' });
-      expect(answers(opened)).toEqual([[PHONE, 2, 'later'], ['ffffffff', 1, 'taken']]);
+      opened.from(ANA, { ...word('Kind'), n: 2, by: 'ffffffff', on: on(opened, sheetBase(['Brave'])) });
+      expect(answers(opened)).toEqual([[PHONE, 2, 'later'], ['ffffffff', 1, 'taken'], ['ffffffff', 2, 'later']]);
       release();
       await advance(BOOK_POLL_MS);
       expect(answers(opened).at(-1)).toEqual([PHONE, 1, 'taken']);
-      expect(answers(opened)).toHaveLength(3);
+      expect(answers(opened)).toHaveLength(4);
       opened.from(ANA, { ...coins, n: 2, by: PHONE });
       expect(answers(opened).at(-1)).toEqual([PHONE, 2, 'taken']);
       expect(tags()).toEqual(['Brave', 'Sly']);

@@ -62,7 +62,7 @@ export class BookWriter {
     const stamp = writeStamp(body);
     if (message === null || !mayWrite) return done('refused');
     const ofSheet = message.t === 'book-resource' || isStatblockEdit(message);
-    if (stamp !== null && ofSheet && character !== null && !this.at.statblocks.isRead(from, character)) return done('later');
+    if (stamp !== null && ofSheet && character !== null && !this.at.statblocks.isShown(from, character)) return done('later');
     if (stamp?.on !== undefined && stamp.on !== this.baseOf(from, character, message)) return done('both');
     const became = (taken: boolean): void => done(taken ? 'taken' : 'refused');
     const quests = new Set(this.ports.quests().map((quest) => quest.id));

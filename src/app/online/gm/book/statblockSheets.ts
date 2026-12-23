@@ -183,6 +183,11 @@ export class StatblockSheets {
     return entry !== undefined && entry.resolved !== undefined && entry.trusted === entry.doubted;
   }
 
+  /** Whether a write into the note is under way: what the note holds then, nobody was shown. */
+  isWriting(path: string): boolean {
+    return [...this.entries.get(path)?.written.values() ?? []].some((held) => held.settledAt === null);
+  }
+
   /** Notes no character names any more are dropped. */
   retain(paths: ReadonlySet<string>): void {
     for (const path of [...this.entries.keys()]) if (!paths.has(path)) this.entries.delete(path);

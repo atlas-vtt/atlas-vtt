@@ -140,9 +140,9 @@ export class StatblockShare {
     this.ports.readOnly?.(path);
   }
 
-  /** Whether an edit of a character can be looked at now: its note is read as it stands and its player was sent its statblock, or it has none. */
-  isRead(player: string, { statblockPath: path }: PlayedCharacter): boolean {
-    return path === null || (this.sheets.checkable(path) && this.sentTo.get(player)?.path === path);
+  /** Whether an edit of a character can be held against what its player was shown: its note is read as it stands, nothing is being written into it, and they were sent its statblock; or it has none. */
+  isShown(player: string, { statblockPath: path }: PlayedCharacter): boolean {
+    return path === null || (this.sheets.checkable(path) && !this.sheets.isWriting(path) && this.sentTo.get(player)?.path === path);
   }
 
   /** What a character's note holds now of the value or the list an edit is about, by the names their page knows it by (`writeBase`); null for nothing. */
