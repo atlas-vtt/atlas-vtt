@@ -40,8 +40,11 @@ export interface PaintedVellum {
   readonly clear: number;
 }
 
-/** The vellum of `order` as a picture, or null where the token shows no art to lie behind. */
-export async function vellumPicture(order: VellumOrder, size: Size, signal?: AbortSignal): Promise<PaintedVellum | null> {
+/**
+ * The vellum of `order` as a picture, or null where the token shows no art to lie behind. A quick vellum waits behind
+ * other work in the image workers, as does one made `behind` it (work nobody waits for).
+ */
+export async function vellumPicture(order: VellumOrder, size: Size, signal?: AbortSignal, behind = size === QUICK_VELLUM): Promise<PaintedVellum | null> {
   const art = await order.art();
   const dimensions = await imageDimensions(art);
   const frame = vellumFrame(order.shown, dimensions ?? { width: 1, height: 1 });
@@ -51,7 +54,7 @@ export async function vellumPicture(order: VellumOrder, size: Size, signal?: Abo
   const { image, clear } = await renderVellumImage(art, {
     placement: frame.placement, aspect: frame.aspect, minSize: size.minSize, maxSize: size.maxSize,
     vellum: { kind: 'vellum', seed: order.seed, ...(hue !== undefined && { hue }), ...(tint !== undefined && { tint }), ...(order.moving && { shadow: false }) },
-  }, size.quality, { ...(signal && { signal }), background: size === QUICK_VELLUM });
+  }, size.quality, { ...(signal && { signal }), background: behind });
   return { picture: image, clear: clear ?? 0 };
 }
 
