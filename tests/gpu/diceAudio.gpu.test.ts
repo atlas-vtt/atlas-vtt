@@ -62,22 +62,20 @@ describe('dice rendered through Web Audio', () => {
     vi.restoreAllMocks();
   });
 
-  it.each([0.75, 1.65, 3.2])('leaves space between the opening clicks before the sweep of a %s second throw', async (duration) => {
+  it.each([0.75, 1.65, 3.2])('picks up speed before the sweep of a %s second throw', async (duration) => {
     rollStart(duration);
     const mix = await context.startRendering();
-    const wheel = await bandLevel(mix, 'highpass', 720);
-    // The first full click of the release wheel peaks at 0.082. A sweep
-    // under the opening masks the gaps even if the peaks stay unchanged.
-    for (const at of [0.13, 0.17, 0.21]) {
-      expect(wheel(at, at + 0.01)).toBeGreaterThan(1.6 * wheel(at - 0.02, at - 0.01));
-    }
+    const flick = await bandLevel(mix, 'highpass', 1150);
+    expect(flick(0.015, 0.06)).toBeGreaterThan(0.004);
     for (const channel of [0, 1]) {
       const data = mix.getChannelData(channel);
-      const gap = rms(data, 0.147, 0.161);
+      expect(peak(mix, channel, 0, 0.1)).toBeLessThan(0.065);
+      // At this seed the gaps tighten from 60 ms to 36 ms before the spin takes over.
+      for (const at of [0.08, 0.14, 0.19, 0.231, 0.267]) {
+        const click = rms(data, at - 0.007, at + 0.007);
+        expect(click).toBeGreaterThan(1.35 * rms(data, at - 0.025, at - 0.01));
+      }
       const middle = rms(data, duration * 0.4, duration * 0.6);
-      expect(peak(mix, channel, 0, 0.07)).toBeLessThan(0.012);
-      expect(peak(mix, channel, 0.07, 0.1)).toBeCloseTo(0.082, 2);
-      expect(gap).toBeLessThan(0.002);
       expect(middle).toBeGreaterThan(0.01);
       expect(rms(data, duration - 0.12, duration)).toBeGreaterThan(1.3 * middle);
       expect(peak(mix, channel)).toBeLessThan(1);
