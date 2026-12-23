@@ -1,5 +1,6 @@
 import { fogSparesToken } from '../characters/partyTokens';
 import { levelObjects } from '../levels/levelObjects';
+import type { ArtFloors } from '../levels/levelSurfaces';
 import { isLit } from '../online/gm/atlasLighting';
 import type { ObservedStore, SceneState } from '../online/gm/atlasView';
 import type { MapView } from '../online/gm/mapView';
@@ -32,6 +33,8 @@ export interface PlayerMoveScene {
   prepare(): void;
   /** The map's cell in world pixels; 0 while no map is drawn. */
   cell(): number;
+  /** What the view draws of the levels' maps, by which a drop falls (`placeTokens`). */
+  artFloors(): ArtFloors | undefined;
   /** What a move by `mover` is checked against, by the rules online players' moves follow. */
   context(state: Pick<SceneState, 'objects'>, mover: string, rules: MoveRules): MoveContext;
 }
@@ -56,6 +59,7 @@ export function playerMoveScene(view: MapView): PlayerMoveScene | null {
       renderer.getTokenRenderer()?.tokenMovement().prepare(withFollowers(tokens, party), true);
     },
     cell: () => renderer.getGridOptions()?.size ?? 0,
+    artFloors: () => renderer.getLightingController()?.renderer.artFloors?.(),
     context: (state, mover, { movesOnTurn, limitMoves }) => {
       const now: SceneState & Partial<MoveShareState> = store.getState();
       const map = renderer.getMapRect();

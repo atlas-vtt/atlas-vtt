@@ -4,6 +4,7 @@ import { getHistoryStore, runUntracked } from '../../../../src/app/stores/histor
 import type { HistoryState } from '../../../../src/app/stores/history';
 import type { ViewState as AtlasViewState } from '../../../../src/app/types/viewState';
 import type { HeldTokens } from '../../../../src/app/types/viewUIState';
+import type { Timers } from '../../../../src/app/utils/workerTimers';
 import type { StoreApi } from 'zustand';
 import type { MoveContext } from '../../../../src/app/online/gm/moveCheck.ts';
 import { PlayerMoves, type MoveState, type MoveStore } from '../../../../src/app/online/gm/playerMoves.ts';
@@ -36,6 +37,8 @@ export const STORE_FACTORY = '../../../../src/app/storeFactory';
 export const ANA = 'a'.repeat(20);
 export const BEN = 'b'.repeat(20);
 export const SCENE = 'scene-1';
+/** The clock and the timers of the page itself, which fake timers move. */
+export const REAL_TIMERS: Timers = { now: () => Date.now(), setTimer: (run, ms) => setTimeout(run, ms) as unknown as number, clearTimer: (timer) => clearTimeout(timer) };
 /** The ids players know the tokens by. */
 export const ALIAS = { ogre: '1'.repeat(24), bear: '2'.repeat(24), wolf: '3'.repeat(24) } as const;
 const LISTED = new Map<string, string>([[ALIAS.ogre, 'ogre'], [ALIAS.bear, 'bear'], [ALIAS.wolf, 'wolf']]);
@@ -73,9 +76,7 @@ export function table(createViewAtlasStore: StoreFactory, walls: () => MoveWalls
   const moves = new PlayerMoves(store, {
     context,
     send,
-    now: () => Date.now(),
-    setTimer: (run, ms) => setTimeout(run, ms) as unknown as number,
-    clearTimer: (timer) => clearTimeout(timer),
+    ...REAL_TIMERS,
   });
   const turns = new PlayerTurns(store, { context, send, now: () => Date.now(), gmHolds: (state) => moves.gmHolds(state) });
   // As the floor's share hands it every change of the store.

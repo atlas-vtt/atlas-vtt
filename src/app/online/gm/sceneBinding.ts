@@ -2,6 +2,7 @@ import type { MeasureRules } from '../marks/index.ts';
 import { type App } from 'obsidian';
 import { resolveMeasurementSettings, type MeasurementSettings } from '../../grid/measurementFormat';
 import type { AreaMap } from '../../measure/areaOnMap';
+import { readModifierStatblock } from '../../initiative/modifierStatblock';
 import { levelObjects } from '../../levels/levelObjects';
 import { difficultCells } from '../../mapFeatures/featureIndex';
 import { mapFeatureList } from '../../mapFeatures/mapFeatures';
@@ -21,6 +22,7 @@ import { ownerIn, type SeatSource } from './seatSource.ts';
 import type { PresentedTab } from './presentedScene.ts';
 import { PresentedStore } from './presentedStore.ts';
 import { SceneShare } from './SceneShare.ts';
+import { WaitingWrites } from './waitingWrites.ts';
 import { SceneSignal } from './sceneSignal.ts';
 import { sceneSources } from './sceneSources.ts';
 import type { AtlasTab, TabBinding } from './sharedTab.ts';
@@ -140,10 +142,12 @@ export function bindScene(ports: SceneBindingPorts, tab: AtlasTab, presented: Pr
     setTimer: (run: () => void, ms: number) => timers.setTimer(() => live() && run(), ms),
     clearTimer: (timer: number) => timers.clearTimer(timer),
   };
+  const waits = new WaitingWrites(store, clock);
   // The theme is read once at each change of it, not with every message that carries the accent.
   const signal = new SceneSignal(sceneSources(ports.app, store, renderer, lastWhileShown(shown, () => accentColour(leaf.view.containerEl.ownerDocument))));
   const share: SceneShare = new SceneShare(store, signal, {
     tab: shownTab,
+    waits,
     measurement,
     nameOf: (player) => ports.nameOf(player),
     atlas: () => signal.inputs.atlas,
@@ -165,13 +169,14 @@ export function bindScene(ports: SceneBindingPorts, tab: AtlasTab, presented: Pr
     pinsChanged: (mapPath, pins) => live() && ports.pinsChanged(mapPath, pins),
     presentedLevel: () => store.presentedLevel,
     rollRequest: (from, answer) => (shown() ? ports.rollRequest(from, answer) : null),
+    initiativeStatblock: (path) => readModifierStatblock(ports.app, path),
     askDoor: (asked) => (live() ? showDoorAsk({ app: ports.app, leaf, view: tab.view, renderer, store: tab.store, presented: store }, asked) : () => undefined),
     ...clock,
   });
   const resources = new ResourceWrites(store, {
     definitions: () => shownTab().tokenRules()?.resources ?? [],
     ownerOf: ownerIn(ports.seats, store),
-    ...clock,
+    writes: waits.lane(),
   });
   const binding: SceneBinding = {
     share,
@@ -182,10 +187,7 @@ export function bindScene(ports: SceneBindingPorts, tab: AtlasTab, presented: Pr
       return !store.held;
     },
     present: (next) => store.present(next),
-    start: () => {
-      share.start();
-      resources.start();
-    },
+    start: () => share.start(),
     stop: () => {
       resources.stop();
       share.stop();

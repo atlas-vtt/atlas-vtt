@@ -11,6 +11,7 @@ import type { FloorRoutes } from './floorRoutes.ts';
 import { isLit } from './atlasLighting.ts';
 import { FloorSight, type FloorSightPorts } from './floorSight.ts';
 import { cpuFloorSource, eyesPicture, floorReads, playersCanvasSource, type FloorReads, type FloorSource, type GmTab, type PictureSources } from './floorSource.ts';
+import type { InitiativeAsks } from './initiativeAsks.ts';
 import type { MapSize } from './moveCheck.ts';
 import type { Floor } from './playerFloors.ts';
 import type { SceneSharePorts } from './sceneSharePorts.ts';
@@ -24,6 +25,8 @@ export interface FloorSharePorts extends SceneSharePorts, FloorReads {
   eyes(policy: SightPolicy): PictureSources;
   /** Whose eyes the floor's players see it through, and who hears each of its messages. */
   readonly routes: FloorRoutes;
+  /** The initiative the GM asks players for, on every floor of the scene. */
+  readonly asks: InitiativeAsks;
 }
 
 /** What makes a floor's ports out of the scene's. */
@@ -41,6 +44,7 @@ export interface FloorPortsDeps {
   readonly aliases: Map<string, string>;
   /** Who hears the floor's messages. */
   readonly routes: FloorRoutes;
+  readonly asks: InitiativeAsks;
   notice(text: string): void;
   /** Which floor of its map this is, for players to tell; none for a scene of one floor. */
   describe(): SharedFloor | undefined;
@@ -74,6 +78,7 @@ export function floorPorts(ports: SceneSharePorts, deps: FloorPortsDeps): FloorS
     ...floorReads(source, tab),
     source,
     aliases: deps.aliases,
+    asks: deps.asks,
     routes,
     send: (body, to) => routes.send(body, to),
     ...(ports.sendLive !== undefined && { sendLive: (body: GmMessage, key: string, to?: string) => routes.sendLive(body, key, to) }),

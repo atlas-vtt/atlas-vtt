@@ -1,6 +1,7 @@
 import type { AssetRef, SharedBelowView } from '../../protocol/index.ts';
 import { imageWorldRect } from '../../../grid/mapStretch';
 import type { LevelArt } from '../../../levels/artRaster';
+import type { ArtFloors } from '../../../levels/levelSurfaces';
 import { levelImagePlacement } from '../../../levels/levelAlignment';
 import { levelBackground, levelForeground } from '../../../levels/levelEdits';
 import { VIEWED, type LevelStack } from '../../../levels/levelStack';
@@ -73,6 +74,9 @@ export class BelowView {
       if (this.last !== null && !this.stopped) this.follow(this.last.state, this.last.map);
     });
   }
+
+  /** Whether a level's map holds floor at a point, as the openings are laid: a token put down where it does not falls. */
+  readonly artFloors: ArtFloors = (level, point) => this.layout.artFloorAt(level, point);
 
   /** What players see below now; null while they see nothing there. */
   get current(): FloorsBelow | null {

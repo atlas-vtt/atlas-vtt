@@ -54,8 +54,9 @@ export class OffMapRolls {
       rollAs: (who, run, notes) => this.share.rollAs(who, run, notes),
       quietRoll: (formula, set, setAppearance, advantage) => this.quietRoll(formula, set, setAppearance, advantage),
       request: (from, answer) => ports.request(from, answer),
-      logged: (roll) => ports.logged({ ...roll, token: null }),
-      alias: (id) => id, send: (body, to) => ports.send(body, to), now: () => ports.now(),
+      logged: (roll) => ports.logged(roll),
+      // Their character stands in for a token here and is none to a page: a roll that named it would not be read
+      alias: () => null, send: (body, to) => ports.send(body, to), now: () => ports.now(),
     });
     this.share.start(this.dice);
   }

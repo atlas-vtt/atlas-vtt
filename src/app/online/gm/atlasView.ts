@@ -25,6 +25,8 @@ export function playable(state: SceneLoad): boolean {
  */
 export interface PlayerTokenSource {
   playerRollTokens(mapPath: string, tokenIds?: readonly string[]): ReadonlyMap<string, ShownRollToken>;
+  /** The GM ids of the tokens the players' frame shows, when a caller needs only membership without roll-token faces. */
+  seenTokenIds?(mapPath: string): ReadonlySet<string>;
   getGridOptions(): { readonly size: number } | null;
 }
 

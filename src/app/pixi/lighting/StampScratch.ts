@@ -192,15 +192,20 @@ function keepShapes(kept: Map<Polygon, Container>, parent: Container, polygons: 
  */
 function shapeOf(polygon: Polygon, from: Point | undefined): Container {
   if (!from) return fillPolygons(new Graphics(), [polygon]);
-  const positions = new Float32Array(2 * (polygon.length + 1));
+  const n = polygon.length;
+  const positions = new Float32Array(2 * (n + 1));
   positions[0] = from.x;
   positions[1] = from.y;
-  polygon.forEach((p, i) => {
+  const indices = new Uint32Array(3 * n);
+  for (let i = 0; i < n; i++) {
+    const p = polygon[i]!;
     positions[2 + 2 * i] = p.x;
     positions[3 + 2 * i] = p.y;
-  });
-  const indices = new Uint32Array(3 * polygon.length);
-  for (let i = 0; i < polygon.length; i++) indices.set([0, i + 1, ((i + 1) % polygon.length) + 1], 3 * i);
+    const base = 3 * i;
+    indices[base] = 0;
+    indices[base + 1] = i + 1;
+    indices[base + 2] = i + 1 < n ? i + 2 : 1;
+  }
   return new Mesh({ geometry: new MeshGeometry({ positions, uvs: new Float32Array(positions.length), indices }), texture: Texture.WHITE });
 }
 

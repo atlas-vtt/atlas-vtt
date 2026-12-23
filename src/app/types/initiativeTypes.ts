@@ -106,12 +106,13 @@ export interface InitiativeEntry {
   conditionValues?: Record<string, number>;
 }
 
-/** A roll for initiative a player owes. Only the roll that names its id fills the number in, and only while it stands. */
+/**
+ * A roll for initiative a player owes. Only the roll that names its id fills the number in, and only while it
+ * stands. What is rolled is not kept: it follows the map's rules and the combatant's modifier (`InitiativeFormulas`).
+ */
 export interface AskedInitiative {
   /** Tells it from every other ask, of the same combatant too. */
   readonly id: string;
-  /** What is rolled, its modifier included. */
-  readonly formula: string;
   /** Its dice are in the air. Never saved. */
   readonly thrown?: true;
 }

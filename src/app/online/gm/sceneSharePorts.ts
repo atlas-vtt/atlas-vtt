@@ -7,11 +7,13 @@ import type { MarkSharePorts } from './MarkShare.ts';
 import type { RulesSharePorts } from './RulesShare.ts';
 import type { SeatSource } from './seatSource.ts';
 import type { TokenSharePorts } from './TokenShare.ts';
+import type { ModifierStatblock } from '../../initiative/modifierFields';
 import type { NotePin } from '../../types';
 import type { DoorAskShown } from './doors/PlayerDoorAsks.ts';
 import type { AtlasInputs } from './sceneSignal.ts';
 import type { MemoryPorts } from './memory/memoryPorts.ts';
 import type { PageCovers } from './coveredPages.ts';
+import type { WaitingWrites } from './waitingWrites.ts';
 import type { FogPictureFile } from './fogPicture.ts';
 
 /** What the shared scene of an Atlas tab reads of the tab and the table, and how it reaches players. */
@@ -21,6 +23,8 @@ export interface SceneSharePorts extends Omit<TokenSharePorts, 'tokenSource' | '
   atlas(): AtlasInputs;
   /** The GM's shared tab: its renderer and view while it shows the presented scene, nothing (`HELD_TAB`) while the GM works on another. */
   tab(): GmTab;
+  /** Players' writes of the scene, held back while an undo step is open. */
+  readonly waits: WaitingWrites;
   /** Sends a live message (where dragged tokens are now) ahead of other frames, the latest of a key winning; without it drags reach players through the token list only. */
   sendLive?(body: GmMessage, key: string, to?: string): void;
   /** The pages live marks leave out (their book covers the map); without it, none. */
@@ -45,6 +49,8 @@ export interface SceneSharePorts extends Omit<TokenSharePorts, 'tokenSource' | '
   readFogPicture?(path: string): Promise<FogPictureFile | null>;
   /** Reads and draws the floors below an open one; without it players see nothing below. */
   readonly belowPictures?: BelowPictures | undefined;
+  /** A statblock note as initiative reads its modifier (`readModifierStatblock`); without it the initiative players are asked for adds none of a statblock's. */
+  readonly initiativeStatblock?: ((path: string) => Promise<ModifierStatblock | null>) | undefined;
   /** Shows the GM a player's ask to open a door; returns what withdraws it. Without it players' asks are not taken. */
   askDoor?(shown: DoorAskShown): () => void;
 }

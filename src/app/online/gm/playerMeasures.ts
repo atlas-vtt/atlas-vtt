@@ -9,6 +9,7 @@ import type { SceneStore } from './atlasView.ts';
 import { fullNearMap } from './markCheck.ts';
 import { MoveRate, type MapSize } from './moveCheck.ts';
 import { PlayerAliases } from './playerDrawingState.ts';
+import type { WriteLane } from './waitingWrites.ts';
 
 export interface PlayerMeasurePorts {
   now(): number;
@@ -18,6 +19,8 @@ export interface PlayerMeasurePorts {
   scene(): string | null;
   /** The map's size, which a measurement must lie near; null while it is unknown. */
   map(): MapSize | null;
+  /** Where a request is written, or waits while an undo step is open. */
+  readonly writes: WriteLane;
 }
 
 /** Measurements a player may keep or let go: a burst as large as all they may have, then two a second. */
@@ -31,7 +34,7 @@ const KEEPS_PER_SECOND = 2;
  * (`GmMeasures`), so it looks the same to everyone.
  *
  * A request is dropped unless its sender sits at the table, names the scene of the floor they see and is within
- * its rate. A measurement is taken with nothing but what it measures (`plainMeasure`: no colour, effect or aura of
+ * its rate; while a gesture has an undo step open it waits (`WaitingWrites`). A measurement is taken with nothing but what it measures (`plainMeasure`: no colour, effect or aura of
  * a page's saying), near the map, and only while its keeper has fewer than `MAX_KEPT` on the floor. A player lets
  * go only what they kept and is still theirs, named by the ids they were told (`told`), never the scene's own.
  */
@@ -42,10 +45,16 @@ export class PlayerMeasures {
   constructor(private readonly store: SceneStore, private readonly ports: PlayerMeasurePorts) {}
 
   receive(from: string, message: PlayerMeasureKeep | PlayerMeasureDrop): void {
-    if (!this.ports.seated(from) || this.ports.scene() === null || message.scene !== this.ports.scene()) return;
-    if (!this.rate.take(from, this.ports.now())) return;
-    if (message.t === 'measure-keep') this.keep(from, message.measure);
-    else this.drop(from, message.ids);
+    const taken = (): boolean => this.ports.seated(from) && this.ports.scene() !== null && message.scene === this.ports.scene();
+    if (!taken() || !this.rate.take(from, this.ports.now())) return;
+    this.ports.writes.take({
+      from,
+      write: () => {
+        if (!taken()) return;
+        if (message.t === 'measure-keep') this.keep(from, message.measure);
+        else this.drop(from, message.ids);
+      },
+    });
   }
 
   /** Who kept `measure` and the id they let it go by, as players are told it; null for one of the GM's own. */

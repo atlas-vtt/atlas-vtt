@@ -49,7 +49,11 @@ export function regionContains(region: SightRegion, point: Point): boolean {
 }
 
 function withinRadius(region: SightRegion, point: Point): boolean {
-  return Math.hypot(point.x - region.origin.x, point.y - region.origin.y) <= region.radius + (region.polygon ? RADIUS_SLACK : 0);
+  const limit = region.radius + (region.polygon ? RADIUS_SLACK : 0);
+  if (limit < 0) return false;
+  const dx = point.x - region.origin.x;
+  const dy = point.y - region.origin.y;
+  return dx * dx + dy * dy <= limit * limit;
 }
 
 /** For a point within the region's radius: whether walls and the cone leave it in reach. */

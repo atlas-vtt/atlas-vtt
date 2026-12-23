@@ -1,7 +1,8 @@
-import { MAX_PLAYER_STROKE_POINTS, type GmMessage, type PlayerDrawPoints } from '../protocol/index.ts';
+import { MAX_PLAYER_STROKE_POINTS, type GmMessage, type PlayerDrawMessage, type PlayerDrawPoints, type PlayerStroke } from '../protocol/index.ts';
 import type { DrawingStroke } from '../../types';
-import { drawPointsRate, pointsOf } from './drawCheck.ts';
+import { drawPointsRate, drawRate, eraseRate, pointsOf, writeRate } from './drawCheck.ts';
 import type { MapSize, MoveRate } from './moveCheck.ts';
+import type { WriteLane } from './waitingWrites.ts';
 
 type Point = DrawingStroke['points'][number];
 
@@ -15,6 +16,8 @@ export interface PlayerDrawingPorts {
   seated(player: string): boolean;
   /** The map's size, which drawings must stay near; null while it is unknown. */
   map(): MapSize | null;
+  /** Where a request is written, or waits while an undo step is open. */
+  readonly writes: WriteLane;
   /** A request was dealt with: the players are told what is theirs now. */
   changed(): void;
   /** The drawing a player was making (the request `n`) was made, or was not. */
@@ -66,6 +69,58 @@ export class PlayerAliases {
   }
 }
 
+/** Which of each player's requests came, by the numbers the page gives them, which only grow, and which are still to be dealt with. */
+export class RequestNumbers {
+  private readonly players = new Map<string, { last: number; readonly open: number[] }>();
+
+  /** Whether the request `n` never came before. */
+  isNew(player: string, n: number): boolean {
+    return n > (this.players.get(player)?.last ?? 0);
+  }
+
+  /** The request `n` came; false for one that came before. */
+  came(player: string, n: number): boolean {
+    if (!this.isNew(player, n)) return false;
+    const { open } = this.players.get(player) ?? { open: [] };
+    this.players.set(player, { last: n, open: [...open, n] });
+    return true;
+  }
+
+  dealt(player: string, n: number): void {
+    const known = this.players.get(player);
+    if (known !== undefined) this.players.set(player, { ...known, open: known.open.filter((open) => open !== n) });
+  }
+
+  /** The number up to which every request of the player's was dealt with. */
+  seen(player: string): number {
+    const known = this.players.get(player);
+    const waits = known?.open[0];
+    return waits === undefined ? known?.last ?? 0 : waits - 1;
+  }
+
+  playerLeft(player: string): void {
+    this.players.delete(player);
+  }
+
+  clear(): void {
+    this.players.clear();
+  }
+}
+
+/** A message of a player's Draw tool that is answered: neither the drawing under way nor points sent ahead. */
+export type DrawRequest = Exclude<PlayerDrawMessage, PlayerStroke | PlayerDrawPoints>;
+
+/** How fast each player may ask: for drawings, for erasings, and for every other write. */
+export class RequestRates {
+  private readonly draws = drawRate();
+  private readonly erases = eraseRate();
+  private readonly others = writeRate();
+
+  take(player: string, { t }: DrawRequest, now: number): boolean {
+    return (t === 'draw-erase' ? this.erases : t === 'draw-add' || t === 'draw-stamp' ? this.draws : this.others).take(player, now);
+  }
+}
+
 /** Points of a long drawing sent ahead of its request. */
 interface Ahead {
   readonly n: number;
@@ -93,18 +148,21 @@ export class PointsAhead {
     ahead.points.push(...points);
   }
 
+  /** The points of a drawing or of a line set anew, with those sent ahead, which go: the next request's may come before this one is written. Null where some are missing, and for any other request. */
+  whole(from: string, message: DrawRequest): Point[] | null {
+    const told = message.t === 'draw-add' ? message : message.t === 'draw-change' && 'line' in message ? message.line : null;
+    const points = told === null ? null : this.all(from, message.n, told.from, told.pts);
+    if (this.players.get(from)?.n === message.n) this.players.delete(from);
+    return points;
+  }
+
   /** The points of the request `n` with those sent ahead of it; null where some are missing or there are more than a drawing may have. */
-  all(from: string, n: number, sentAhead: number | undefined, flat: readonly number[]): Point[] | null {
+  private all(from: string, n: number, sentAhead: number | undefined, flat: readonly number[]): Point[] | null {
     const points = pointsOf(flat);
     if (sentAhead === undefined || sentAhead === 0) return points.length <= MAX_PLAYER_STROKE_POINTS ? points : null;
     const ahead = this.players.get(from);
     if (ahead === undefined || ahead.n !== n || ahead.broken || ahead.points.length !== sentAhead) return null;
     return ahead.points.length + points.length <= MAX_PLAYER_STROKE_POINTS ? [...ahead.points, ...points] : null;
-  }
-
-  /** The request `n` was dealt with: what was sent ahead of it goes. */
-  done(from: string, n: number): void {
-    if (this.players.get(from)?.n === n) this.players.delete(from);
   }
 
   playerLeft(player: string): void {

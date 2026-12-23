@@ -67,4 +67,15 @@ describe('a player\'s move on the real Atlas store', () => {
     expect(history.getState().pastStates).toHaveLength(1);
     expect(sent).toEqual([{ body: { t: 'move-refused', scene: SCENE, id: ALIAS.ogre, x: 1050, y: 105 }, to: ANA }]);
   });
+
+  it('is refused too when the GM drops that token right where the move found it on its way', async () => {
+    const { store, moves, sent } = table();
+    holdTokens(store, ['ogre']);
+    store.getState().moveToken('ogre', 420, 210);
+    moves.receive(ANA, move(735, 315));
+    store.getState().dropTokens([{ id: 'ogre', x: 420, y: 210 }]);
+    await tick();
+    expect(store.getState().objects.tokens.ogre?.x).toBe(420);
+    expect(sent).toEqual([{ body: { t: 'move-refused', scene: SCENE, id: ALIAS.ogre, x: 420, y: 210 }, to: ANA }]);
+  });
 });

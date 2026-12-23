@@ -3,7 +3,7 @@ import { isRecord, parsePlayerHand, type GmMessage, type TablePerson } from '../
 import type { ArmedCards } from './armedCards.ts';
 import type { Timers } from './companionTimers.ts';
 
-/** Players hear of hands at most this often: one who raises and lowers theirs over and over costs the table no more. */
+/** A player's hand goes up or down, and players hear of hands, at most this often: one who raises and lowers theirs over and over costs the GM and the table no more. */
 const HANDS_SEND_MS = 500;
 
 /** A raised hand as the GM is shown it: a card over the online control. */
@@ -41,6 +41,8 @@ export const handKey = (player: string): string => `hand:${player}`;
  */
 export class HandShare implements HandActions {
   private raised: readonly TablePerson[] = [];
+  /** What each player last said of their own hand, and the pace it is taken at. */
+  private readonly said = new Map<string, { up: boolean; readonly pacer: Pacer }>();
   private readonly pacer: Pacer;
   private readonly heard = (): void => {
     if (this.raised.length > 0) this.ports.changed();
@@ -59,17 +61,19 @@ export class HandShare implements HandActions {
   receive(from: string, body: unknown): boolean {
     if (!isRecord(body) || body.t !== 'hand') return false;
     const hand = parsePlayerHand(body);
-    if (hand?.up === true) this.raise(from);
-    else if (hand?.up === false) this.lower(from);
+    if (hand !== null && this.ports.nameOf(from) !== null) this.heed(from, hand.up);
     return true;
   }
 
   answered(player: string): void {
-    if (this.ports.cards.isArmed(handKey(player))) this.lower(player);
+    if (!this.ports.cards.isArmed(handKey(player))) return;
+    this.forget(player);
+    this.lower(player);
   }
 
   /** Also when the GM removes them: the relay says who left only while the GM's own link stands. */
   playerLeft(player: string): void {
+    this.forget(player);
     this.lower(player);
   }
 
@@ -80,6 +84,7 @@ export class HandShare implements HandActions {
    */
   resend(to?: string): void {
     if (to === undefined) {
+      for (const player of [...this.said.keys()]) if (!this.ports.isHere(player)) this.forget(player);
       if (this.takeDown((id) => !this.ports.isHere(id))) this.ports.changed();
       this.pacer.cancel();
     }
@@ -88,8 +93,23 @@ export class HandShare implements HandActions {
 
   dispose(): void {
     this.pacer.cancel();
+    for (const player of [...this.said.keys()]) this.forget(player);
     this.stopListening();
     this.raised = [];
+  }
+
+  /** The player says their hand is up or down: their last word holds, however many came before it. */
+  private heed(player: string, up: boolean): void {
+    const said = this.said.get(player) ?? { up, pacer: new Pacer(this.ports.timers, HANDS_SEND_MS, () => (this.said.get(player)?.up === true ? this.raise(player) : this.lower(player))) };
+    said.up = up;
+    this.said.set(player, said);
+    said.pacer.request();
+  }
+
+  /** What the player last said counts no more. */
+  private forget(player: string): void {
+    this.said.get(player)?.pacer.cancel();
+    this.said.delete(player);
   }
 
   private raise(player: string): void {

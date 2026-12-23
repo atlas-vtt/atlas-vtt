@@ -4,7 +4,7 @@ import type { InitiativeEntry } from '../types/initiativeTypes';
 import type { TokenEntity } from '../types';
 import { hasInitiative } from './awaitingInitiative';
 import { fightForPlayers, type FightScene } from './playersFight';
-import { listedByCards, listedBySides } from './sides';
+import { goesByNumbers } from './sides';
 
 /** A combatant on a token that waits for its number. */
 export type WaitingTurn = InitiativeEntry & { readonly tokenId: string };
@@ -15,7 +15,7 @@ export type WaitingTurn = InitiativeEntry & { readonly tokenId: string };
  */
 export function waitingTurns(scene: FightScene, rules: InitiativeRules): WaitingTurn[] {
   const fight = fightForPlayers(scene);
-  if (fight === undefined || listedBySides(fight, rules) || listedByCards(fight, rules)) return [];
+  if (fight === undefined || !goesByNumbers(fight, rules)) return [];
   return fight.entries.filter((entry): entry is WaitingTurn => entry.tokenId !== undefined && !hasInitiative(entry));
 }
 

@@ -18,6 +18,7 @@ export function bindScene(scene: PlayerMoveScene, rules: () => MoveRules, allowe
   const { store } = scene;
   const drags = new PlayerDrags(store, {
     context: (state, mover) => scene.context(state, mover, rules()),
+    artFloors: () => scene.artFloors(),
     now: () => performance.now(),
     // A finger that rests keeps its token: its end always comes, as a release, a cancel or a lost pointer
     setTimer: () => 0,

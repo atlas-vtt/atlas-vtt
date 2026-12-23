@@ -1,11 +1,12 @@
 import type { MovedToken, MoveRefusedReason, PlayerDrag, PlayerDragCancel } from '../protocol/index.ts';
 import { wayPath, type Point } from '../movement/index.ts';
 import { DragStep } from './dragStep.ts';
-import { landingOf, writeLandings, type Landing } from './landings.ts';
+import { landingOf, putAll, writeLandings, type Landing } from './landings.ts';
 import { LiveDrags, type LiveDrag } from './liveDrags.ts';
 import { checkMove, MoveRate, refusalReason, samePlace, type MoveContext } from './moveCheck.ts';
 import type { MoveState, MoveStore } from './playerMoves.ts';
 import { cameAlong, fallsShort, movedOn, putDown, wayRules, type PutDown } from './playerWays.ts';
+import type { ArtFloors } from '../../levels/levelSurfaces';
 import { sceneTokens } from '../../tokens/offMap';
 import { playable } from './atlasView.ts';
 
@@ -21,6 +22,8 @@ export interface PlayerDragPorts {
   now(): number;
   setTimer(run: () => void, ms: number): number;
   clearTimer(timer: number): void;
+  /** What is drawn of the levels' maps: a token put down where its level's shows none below falls, as from the GM's hand. */
+  artFloors?(): ArtFloors | undefined;
   /** How fast a player may send drag messages; without it as fast as `DRAG_BURST` and `DRAGS_PER_SECOND` say. */
   readonly rate?: MoveRate;
 }
@@ -35,16 +38,6 @@ export interface Dropped {
 }
 
 const key = (from: string, tokenId: string): string => `${from}\n${tokenId}`;
-
-/** Moves tokens of a store draft to places, those that are there. */
-function putAll(tokens: Record<string, { x: number; y: number }>, places: readonly { readonly id: string; readonly at: Point }[]): void {
-  for (const { id, at } of places) {
-    const token = tokens[id];
-    if (token === undefined) continue;
-    token.x = at.x;
-    token.y = at.y;
-  }
-}
 
 /**
  * Players' drags of their own tokens, followed live on the GM's map as Atlas's own drag runs: the
@@ -196,7 +189,7 @@ export class PlayerDrags {
   /** Puts down tokens no drag holds, for good though a drag under way be called off. */
   land(landings: readonly Landing[]): void {
     this.step.moved();
-    this.step.write((draft) => writeLandings(draft, landings));
+    this.step.write((draft) => writeLandings(draft, landings, this.ports.artFloors?.()));
   }
 
   /** Players left the table: their drags end with the tokens where they are, all at once, so none comes along behind another put down before it. */
@@ -249,7 +242,7 @@ export class PlayerDrags {
     if (landings.length > 0) this.step.moved();
     this.step.write((draft) => {
       putAll(sceneTokens(draft.objects), back);
-      writeLandings(draft, landings);
+      writeLandings(draft, landings, this.ports.artFloors?.());
       if (last && Object.keys(draft.heldTokens).length > 0) draft.heldTokens = {};
     });
     if (last) this.close();

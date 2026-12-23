@@ -188,6 +188,12 @@ export interface DrawMine {
 export const DRAW_REFUSALS = ['off', 'scene', 'rate', 'shape', 'place', 'full', 'gone', 'busy'] as const;
 export type DrawRefusal = (typeof DRAW_REFUSALS)[number];
 
+/**
+ * How long, in ms, the GM holds back what players draw, measure or have follow while a token is dragged, so that
+ * each is an undo step of its own; what waited longer is not taken. A page waits a little longer for its answer.
+ */
+export const WRITE_WAIT_MS = 25_000;
+
 /** Sent to one player: their request `n` was not taken. */
 export interface DrawRefused {
   readonly t: 'draw-refused';

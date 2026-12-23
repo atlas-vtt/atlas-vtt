@@ -35,7 +35,7 @@ function frozenOnTheOgre(): MovingRig {
     atlasStore: table.store,
     renderer: {
       getGridOptions: () => ({ size: 70 }), getMapRect: () => ({ x: 0, y: 0, width: 2000, height: 1500 }),
-      getTokenRenderer: () => null, getMeasureRenderer: () => null,
+      getTokenRenderer: () => null, getMeasureRenderer: () => null, getLightingController: () => null,
       playerRollTokens: (_map: string, ids: readonly string[]) => new Map(ids.map((id) => [id, {}])),
     },
   } as unknown as MapView)!;

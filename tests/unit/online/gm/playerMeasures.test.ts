@@ -3,6 +3,8 @@ import { measureList } from '../../../../src/app/measure/keptMeasures';
 import type { SceneState, SceneStore } from '../../../../src/app/online/gm/atlasView.ts';
 import { GmMeasures } from '../../../../src/app/online/gm/gmMeasures.ts';
 import { PlayerMeasures } from '../../../../src/app/online/gm/playerMeasures.ts';
+import { WaitingWrites } from '../../../../src/app/online/gm/waitingWrites.ts';
+import { REAL_TIMERS } from './realStore.ts';
 import { MAX_KEPT, parsePlayerMessage, type FullMeasure, type PlayerMessage } from '../../../../src/app/online/protocol/index.ts';
 
 const ANA = 'a'.repeat(20);
@@ -26,7 +28,7 @@ function sceneStore(): SceneStore {
 function table(seated: readonly string[] = [ANA, BEN]): { store: SceneStore; measures: PlayerMeasures; clock: { now: number }; kept: () => ReturnType<typeof measureList> } {
   const store = sceneStore();
   const clock = { now: 0 };
-  const measures = new PlayerMeasures(store, { now: () => clock.now, seated: (player) => seated.includes(player), scene: () => 's1', map: () => MAP });
+  const measures = new PlayerMeasures(store, { writes: new WaitingWrites(store, REAL_TIMERS).lane(), now: () => clock.now, seated: (player) => seated.includes(player), scene: () => 's1', map: () => MAP });
   return { store, measures, clock, kept: () => measureList(store.getState().objects.measures) };
 }
 

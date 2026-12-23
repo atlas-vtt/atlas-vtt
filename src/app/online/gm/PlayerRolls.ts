@@ -133,8 +133,8 @@ export interface PlayerRollsPorts {
   readonly initiative?: Pick<PlayerInitiative, 'ask' | 'answered' | 'rolled'> | undefined;
   /** Takes a private roll into the table's log. */
   logged(roll: LoggedRoll): void;
-  /** The id players know a token by. */
-  alias(tokenId: string): string;
+  /** The id players know a token by; null for one that lies on no map. */
+  alias(tokenId: string): string | null;
   send(body: GmMessage, to?: string): void;
   now(): number;
 }

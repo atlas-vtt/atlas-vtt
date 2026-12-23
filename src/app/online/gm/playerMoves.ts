@@ -6,8 +6,10 @@ import { checkMove, insideMap, MoveRate, refusalReason, samePlace, type MoveCont
 import type { Point } from '../movement/index.ts';
 import { landingOf, type Landing } from './landings.ts';
 import { PlayerDrags } from './playerDrags.ts';
+import type { ArtFloors } from '../../levels/levelSurfaces';
 import { fallsShort, movedOn, putDown } from './playerWays.ts';
 import { mapTokens } from '../../tokens/offMap';
+import { heldOnWindow } from '../../playerMoves/heldOnWindow';
 import { hiddenFromPlayers } from '../../perception/framePerception';
 import { playable, type SceneLoad } from './atlasView.ts';
 
@@ -23,13 +25,14 @@ export interface MoveStore {
 export interface PlayerMovePorts {
   /** The shared scene, the token list of the picture player `from` sees, the owners and the map's size, as they are now. */
   context(from: string): Omit<MoveContext, 'tokens'>;
+  artFloors?(): ArtFloors | undefined;
   send(body: GmMessage, to: string): void;
   now(): number;
   setTimer(run: () => void, ms: number): number;
   clearTimer(timer: number): void;
 }
 
-/** A move held while the GM drags: who sent it, with which others (`group`, by GM id), and where the token stood then. */
+/** A move held while the GM drags: who sent it, with which others (`group`, by GM id), and where the token stood then, before the GM took it where it is one the GM holds. */
 interface Waiting {
   readonly from: string;
   readonly scene: string;
@@ -53,7 +56,8 @@ interface TakenMove {
  * wall in its way and ends on a place it reaches, and its sender hears where. Everyone sees it
  * through the token list. While the GM holds tokens (a write would join the GM's drag in one undo
  * step) a move waits, and is taken once the GM's drag has closed, unless the GM moved that token
- * meanwhile. A refused move tells its sender where the token stays.
+ * meanwhile. So it does while tokens are dragged on the player window, but a move of a token held
+ * there is refused. A refused move tells its sender where the token stays.
  */
 export class PlayerMoves {
   private readonly store: MoveStore;
@@ -144,6 +148,7 @@ export class PlayerMoves {
     for (const move of moves) {
       const verdict = checkMove(from, { scene, ...move }, context);
       if (!verdict.ok) this.refuse(from, scene, move, refusalReason(verdict));
+      else if (heldOnWindow(this.store, verdict.tokenId)) this.refuse(from, scene, move);
       else if (waits) this.wait(verdict.tokenId, { from, scene, move, group });
       else taken.push({ tokenId: verdict.tokenId, move });
     }
@@ -153,8 +158,10 @@ export class PlayerMoves {
   private wait(tokenId: string, waiting: Omit<Waiting, 'x' | 'y'>): void {
     const earlier = this.waiting.get(tokenId);
     if (earlier !== undefined && earlier.from !== waiting.from) this.refuse(earlier.from, earlier.scene, earlier.move);
-    const token = mapTokens(this.store.getState().objects)[tokenId];
-    this.waiting.set(tokenId, { ...waiting, x: token?.x ?? Number.NaN, y: token?.y ?? Number.NaN });
+    const { heldTokens, objects } = this.store.getState();
+    // A drag is written as it goes: a place on its way is not where the token stood
+    const stood = heldTokens[tokenId] ?? mapTokens(objects)[tokenId];
+    this.waiting.set(tokenId, { ...waiting, x: stood?.x ?? Number.NaN, y: stood?.y ?? Number.NaN });
   }
 
   /** Takes the waiting moves once the GM's write that let go has finished (its listeners run inside the drag's undo step). */
