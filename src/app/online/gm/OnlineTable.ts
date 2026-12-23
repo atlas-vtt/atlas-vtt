@@ -137,7 +137,7 @@ export class OnlineTable {
       nameOf: (player) => ownership.nameOf(player),
       setTimer: (run, ms) => timers.setTimer(run, ms),
       clearTimer: (timer) => timers.clearTimer(timer),
-      changed: () => void (events.log(), this.bound()?.share.layers.update()),
+      changed: () => void (events.log(), this.bound()?.share.layers.update(), this.books.linksChanged()),
       speaker: (who, key) => this.bound()?.share.dice.speaker(who, key) ?? Promise.resolve(null),
       rollInline: (formula) => this.bound()?.share.dice.quietRoll(formula) ?? null,
     }, savedLog);
@@ -153,7 +153,7 @@ export class OnlineTable {
       app, send: (body, to) => this.connection.send(body, to), now: () => timers.now(), nameOf: (player) => ownership.nameOf(player),
       layers: () => this.bound()?.share.layers ?? null, stored,
       sign: (alias, player) => this.books.share.signOf(alias, player),
-      found: () => this.books.share.update(),
+      found: () => this.books.share.update(), linksChanged: () => this.books.linksChanged(),
     });
     this.books = tableBook({
       app, shelf, ownership, randomId: () => randomHex(12),
@@ -164,7 +164,7 @@ export class OnlineTable {
       tokenWrites: () => this.bound()?.resources ?? null,
       cards: this.cards,
       cardsChanged: () => events.changed(),
-      foundPins: () => this.found.foundPins(),
+      found: this.found, log: this.log,
     });
     this.covers = new CoveredPages({
       // Each method by itself: the timers are a class, whose methods a spread leaves behind
@@ -232,14 +232,14 @@ export class OnlineTable {
       left: (player) => {
         this.covers.playerLeft(player);
         this.bound()?.share.playerLeft(player);
-        this.books.share.playerLeft(player);
+        this.books.playerLeft(player);
         this.assets?.playerLeft(player);
         this.sound?.playerLeft(player);
         ownership.left(player);
         this.log.left(player);
       },
       // The log, the found pins and the books are the table's, so they hear players while no scene is shared too.
-      message: (from, body) => void (this.bound()?.share.heard(from, body), this.covers.receive(from, body) || this.log.receive(from, body) || this.sound?.receive(from, body) || this.found.receive(from, body) || this.books.share.receive(from, body) || this.bound()?.share.receive(from, body)),
+      message: (from, body) => void (this.bound()?.share.heard(from, body), this.covers.receive(from, body) || this.log.receive(from, body) || this.sound?.receive(from, body) || this.found.receive(from, body) || this.books.receive(from, body) || this.bound()?.share.receive(from, body)),
       access: (closesAt) => this.setClosing(closesAt),
       time: (t1, t2) => this.sound?.heardTime(t1, t2),
     }, this.gate);
@@ -438,7 +438,7 @@ export class OnlineTable {
     else binding.share.resend(to);
     this.log.resend(to);
     this.image.resend(to);
-    this.books.share.resend(to);
+    this.books.resend(to);
     this.sound?.resend(to);
     this.assets?.resend(to);
   }

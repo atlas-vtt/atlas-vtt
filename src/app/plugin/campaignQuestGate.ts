@@ -77,6 +77,7 @@ export function campaignQuestGate(
       return last;
     },
     asset: (hash) => handouts.asset(hash),
+    links: () => handouts.links(),
     onChange: (listener) => {
       const stops = [
         onPlayedCampaignChange(app, listener, play, storage),

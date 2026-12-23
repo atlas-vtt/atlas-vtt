@@ -47,4 +47,11 @@ export const campaign: Translation = {
   'campaign.delete': '删除战役',
   'campaign.deleteTitle': '删除{name}？',
   'campaign.deleteMessage': '它用到的场景、地图和指示物会保留在你的素材库中。',
+  'campaign.playerNotes': '玩家可以打开的笔记',
+  'campaign.playerNotesAdd': '添加文件夹',
+  'campaign.playerNotesNone': '暂无。',
+  'campaign.playerNotesPick': '选择文件夹',
+  'campaign.playerNotesRemove': '移除 {folder}',
+  'campaign.playerNotesMissing': '未找到',
+  'campaign.playerNotesHint': '在线游玩时，角色卡、物品和任务上的链接可打开这些文件夹中的笔记。%% 之间的文字仍然隐藏。',
 };

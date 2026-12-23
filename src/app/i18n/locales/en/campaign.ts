@@ -47,4 +47,11 @@ export const campaign = {
   'campaign.delete': 'Delete campaign',
   'campaign.deleteTitle': 'Delete {name}?',
   'campaign.deleteMessage': 'The scenes, maps and tokens it used stay in your library.',
+  'campaign.playerNotes': 'Notes players may open',
+  'campaign.playerNotesAdd': 'Add folder',
+  'campaign.playerNotesNone': 'None yet.',
+  'campaign.playerNotesPick': 'Choose a folder',
+  'campaign.playerNotesRemove': 'Remove {folder}',
+  'campaign.playerNotesMissing': 'Not found',
+  'campaign.playerNotesHint': 'Online, links on sheets, items and quests open notes in these folders. Text in %% stays hidden.',
 } as const satisfies Record<string, Message>;

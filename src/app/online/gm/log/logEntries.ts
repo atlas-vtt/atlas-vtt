@@ -216,15 +216,15 @@ function vaultPath(value: unknown): string | undefined {
 }
 
 /** The entries that take reactions: what was said, rolled, shown, handed out, rested or found. */
-export type ReactableEntry = Extract<LogEntry, { readonly kind: 'chat' | 'roll' | 'image' | 'loot' | 'rest' | 'found' }>;
+export type ReactableEntry = Extract<LogEntry, { readonly kind: 'chat' | 'roll' | 'image' | 'loot' | 'rest' | 'found' | 'post' }>;
 
 /** Whether an entry takes reactions: what was said, rolled, shown, handed out, rested or found. */
 export function takesReactions(entry: LogEntry): entry is ReactableEntry {
-  return entry.kind === 'chat' || entry.kind === 'roll' || entry.kind === 'image' || entry.kind === 'loot' || entry.kind === 'rest' || entry.kind === 'found';
+  return entry.kind === 'chat' || entry.kind === 'roll' || entry.kind === 'image' || entry.kind === 'loot' || entry.kind === 'rest' || entry.kind === 'found' || entry.kind === 'post';
 }
 
-/** Whether the GM may delete an entry: a chat message, an image shown, an item handed out, a rest, a note found. */
-export const isRemovable = (entry: LogEntry): boolean => entry.kind === 'chat' || entry.kind === 'image' || entry.kind === 'loot' || entry.kind === 'rest' || entry.kind === 'found';
+/** Whether the GM may delete an entry: a chat message, an image shown, an item handed out, a rest, a post, a note found. */
+export const isRemovable = (entry: LogEntry): boolean => entry.kind === 'chat' || entry.kind === 'image' || entry.kind === 'loot' || entry.kind === 'rest' || entry.kind === 'found' || entry.kind === 'post';
 
 /** A readable pin as kept with a found note's entry, or undefined. */
 function readFoundPin(value: unknown): FoundPin | undefined {

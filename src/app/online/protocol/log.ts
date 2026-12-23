@@ -1,5 +1,6 @@
 import type { ChatStyle, LogSpeaker, RollMode, TablePerson } from './chat.ts';
 import type { SharedRoll } from './dice.ts';
+import type { PostedCard } from './logPost.ts';
 import type { FoundNote, LootCard, ShownImageRef } from './logShown.ts';
 import { SHOWN, UNSEEN, UNSHOWN } from './relay.ts';
 
@@ -119,6 +120,12 @@ export interface FoundEntry extends EntryBase, FoundNote {
   readonly reactions?: readonly LogReaction[];
 }
 
+/** An ability, a spell or an item a player posted from their page for everyone to read. */
+export interface PostEntry extends EntryBase, PostedCard {
+  readonly kind: 'post';
+  readonly reactions?: readonly LogReaction[];
+}
+
 /**
  * One value a rest changed: its label, what it was and became, and the roll that decided it ("2d8+2 = 9").
  * `character` names another character than the one resting, whom an action picked in the rest was taken for.
@@ -149,7 +156,7 @@ export interface RestEntry extends EntryBase {
   readonly reactions?: readonly LogReaction[];
 }
 
-export type LogEntry = ChatEntry | RollEntry | SecretEntry | PresenceEntry | ImageEntry | LootEntry | FoundEntry | RestEntry;
+export type LogEntry = ChatEntry | RollEntry | SecretEntry | PresenceEntry | ImageEntry | LootEntry | FoundEntry | PostEntry | RestEntry;
 
 /**
  * Why the GM did not take a player's chat message, edit, deletion or reaction: too fast, no text,

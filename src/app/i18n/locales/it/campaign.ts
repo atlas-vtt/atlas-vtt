@@ -47,4 +47,11 @@ export const campaign = {
   "campaign.deleteTitle": "Eliminare {name}?",
   "campaign.deleteMessage": "Le scene, le mappe e i token utilizzati restano nella tua libreria.",
   "campaign.systemWhenPlayed": "Le mappe seguono queste regole solo mentre il tavolo online di questa campagna è aperto.",
+  "campaign.playerNotes": "Note che i giocatori possono aprire",
+  "campaign.playerNotesAdd": "Aggiungi cartella",
+  "campaign.playerNotesNone": "Ancora nessuna.",
+  "campaign.playerNotesPick": "Scegli una cartella",
+  "campaign.playerNotesRemove": "Rimuovi {folder}",
+  "campaign.playerNotesMissing": "Non trovata",
+  "campaign.playerNotesHint": "Online, i link su schede, oggetti e missioni aprono le note di queste cartelle. Il testo tra %% resta nascosto.",
 } satisfies Translation;

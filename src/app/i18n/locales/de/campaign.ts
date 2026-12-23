@@ -47,4 +47,11 @@ export const campaign: Translation = {
   'campaign.delete': 'Kampagne löschen',
   'campaign.deleteTitle': '{name} löschen?',
   'campaign.deleteMessage': 'Die Szenen, Karten und Tokens, die sie genutzt hat, bleiben in deiner Bibliothek.',
+  'campaign.playerNotes': 'Notizen, die Spieler öffnen dürfen',
+  'campaign.playerNotesAdd': 'Ordner hinzufügen',
+  'campaign.playerNotesNone': 'Noch keine.',
+  'campaign.playerNotesPick': 'Ordner auswählen',
+  'campaign.playerNotesRemove': '{folder} entfernen',
+  'campaign.playerNotesMissing': 'Nicht gefunden',
+  'campaign.playerNotesHint': 'Online öffnen Links auf Bögen, Gegenständen und Quests Notizen in diesen Ordnern. Text in %% bleibt verborgen.',
 };
