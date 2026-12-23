@@ -32,4 +32,10 @@ it('opens a ring\'s menu at the pointer, above the panel', async () => {
   // Over the panel: what stands at the menu's middle is the menu
   const hit = document.elementFromPoint(menu.left + menu.width / 2, menu.top + menu.height / 2);
   expect(hit?.closest('[role="menu"]')).not.toBeNull();
+
+  // Straight from one ring's menu to another's, as a GM right-clicks the next ring at once
+  act(() => { fireEvent.keyDown(document.querySelector('[role="menu"]')!, { key: 'Escape' }); });
+  act(() => { fireEvent.contextMenu(document.querySelector<HTMLElement>('.atlas-ring-tile__choose[aria-label="Iron"]')!, at); });
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
 });
