@@ -47,7 +47,7 @@ $tile-figure: 62px;
   padding: $spacing-s;
 
   &--dropping {
-    outline: $border-width-l dashed color-mix(in oklch, var(--text-normal) 40%, transparent);
+    outline: $border-width-l solid var(--interactive-accent);
     outline-offset: -$spacing-xs;
     border-radius: inherit;
   }
@@ -302,7 +302,7 @@ $tile-figure: 62px;
 
 .atlas-adjust-opening__circle {
   position: absolute;
-  border: $border-width-l dashed color-mix(in oklch, white 85%, transparent);
+  border: $border-width-l solid color-mix(in oklch, white 85%, transparent);
   border-radius: 50%;
   box-shadow: 0 0 0 1px color-mix(in oklch, black 50%, transparent);
   cursor: move;
