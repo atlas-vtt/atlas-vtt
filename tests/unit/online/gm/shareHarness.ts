@@ -133,9 +133,9 @@ const counterId = (count: number): string => count.toString(16).padStart(24, '0'
  * where everyone shares the party's picture: Shared vision is on, so what it sends reaches every page); `real`
  * (Atlas's own view store) replaces the fake store, and is written through its own actions, not `set`;
  * `stored` hands players assets the store keeps (by default all of them, `fakeStoring`); `memory` keeps each
- * player's own explored memory (none by default).
+ * player's own explored memory (none by default); `stamp` tells the vault's files apart from what they held before (none by default).
  */
-export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Uint8Array<ArrayBuffer>>, seats?: SeatSource, real?: ObservedStore, stored?: AssetStoring, memory?: MemoryPorts): ShareHarness {
+export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Uint8Array<ArrayBuffer>>, seats?: SeatSource, real?: ObservedStore, stored?: AssetStoring, memory?: MemoryPorts, stamp?: (path: string) => string | null): ShareHarness {
   let current = initial;
   const listeners: ((next: SceneState) => void)[] = [];
   const store: ObservedStore = real ?? {
@@ -255,6 +255,7 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
         return Promise.resolve(bytes === undefined || mime === null ? null : { bytes, mime });
       },
       readFogPicture: (path) => Promise.resolve(harness.fogPictures.get(path) ?? null),
+      ...(stamp !== undefined && { pictureStamp: stamp }),
       get belowPictures() {
         return harness.belowPictures;
       },

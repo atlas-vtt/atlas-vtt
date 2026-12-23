@@ -135,6 +135,43 @@ describe('the looks players are sent with the token list', () => {
     expect(JSON.stringify(table.sent)).not.toContain(wingsHash);
   });
 
+  it('go out once every picture of a look is read, also where the last of them cannot be sent', async () => {
+    let refuse: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { refuse = resolve; });
+    const store = fakeStoring();
+    // The ring is read at once; the background's storage answers later, and with nothing.
+    const slow: AssetStoring = { ...store, refOf: async (bytes, mime, use, path) => (path === 'art/c.webp' ? gate.then(() => null) : store.refOf(bytes, mime, use, path)) };
+    const table = await started(withTokens(token('a', { look: { ring: WINGS.id, background: { picture: 'art/c.webp' } } })), slow);
+    expect(lastList(table).tokens[0]?.look).toBeUndefined();
+    refuse();
+    await table.advance(TOKEN_INTERVAL_MS);
+    const list = lastList(table);
+    // The look goes without the background it cannot send, as the ring alone.
+    expect(list.tokens[0]?.look).toBeDefined();
+    expect(list.looks?.[list.tokens[0]?.look ?? '']?.background).toBeUndefined();
+  });
+
+  it('send a picture again that changed under the same path', async () => {
+    const bytes = new Map(IMAGES);
+    const stamps = new Map<string, string>();
+    const table = shareHarness(withTokens(...WORN), bytes, undefined, undefined, undefined, undefined, (path) => stamps.get(path) ?? null);
+    table.share.start();
+    await table.set(withTokens(...WORN));
+    await table.advance(TOKEN_INTERVAL_MS);
+    const ringOf = (list: ReturnType<typeof lastList>): string | undefined => list.rings?.[list.looks?.[list.tokens[0]?.look ?? '']?.ring ?? '']?.picture.hash;
+    expect(ringOf(lastList(table))).toBe(await sha256Hex(WINGS_BYTES));
+    // The ring's picture goes, and comes back with other bytes at the same path.
+    const redrawn = new Uint8Array([9, 9, 9, 2]);
+    bytes.set(`${RINGS}/Wyvern wings.webp`, redrawn);
+    stamps.set(`${RINGS}/Wyvern wings.webp`, 'restored');
+    rig.ringsChanged(WINGS.id);
+    table.atlasChanged();
+    // Read again, then sent with the next list.
+    await table.advance(TOKEN_INTERVAL_MS);
+    await table.advance(TOKEN_INTERVAL_MS);
+    expect(ringOf(lastList(table))).toBe(await sha256Hex(redrawn));
+  });
+
   it('start anew with another scene, naming only its own tokens\' looks', async () => {
     const table = await started();
     await table.set(sceneState({ mapPath: 'Scenes/Other.atlasmap', objects: { ...sceneState().objects, tokens: { b: WORN[1]! } } }));
