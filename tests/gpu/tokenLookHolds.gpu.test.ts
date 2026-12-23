@@ -18,6 +18,7 @@ import type { ShownLook } from '../../src/app/tokenLooks/shownLook';
 import type { TokenEntity } from '../../src/app/types';
 import { installTestLooks, ownRing, picture, PLAIN_LOOK, wingedRingPicture, type TestLooks } from '../helpers/lookFixtures';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { destroyTree } from '../../src/app/pixi/utils/destroyTree';
 
 /**
  * Who holds a picture, and for how long: whatever draws a picture holds it while it draws it, so no one else's letting go
@@ -232,6 +233,17 @@ describe('a picture shared by others', () => {
 });
 
 describe('a view going', () => {
+  it('lets go of a look\'s pictures when its token\'s group is destroyed, whoever destroys it', async () => {
+    looks = installTestLooks({ g: look({ ring: ownRing('gone.png', { span: 1.5 }) }) });
+    looks.files.set('gone.png', wingedRingPicture('#906030', 0.5));
+    const count = heldPictureCount();
+    const group = await token('g');
+    await drawnWhen(() => expect(ringOf(group).texture.source.width).toBe(256));
+    groups.splice(groups.indexOf(group), 1);
+    destroyTree(group);
+    expect(heldPictureCount()).toBe(count);
+  });
+
   it('lets go of every picture when a view and its renderer go while its pictures still load', async () => {
     const pictures = heldPictureCount();
     const composed = composedPictureCount();
