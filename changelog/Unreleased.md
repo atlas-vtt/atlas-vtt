@@ -11,7 +11,8 @@
 - **Feats, spells and boons as notes:** Keep them in a base and give them to a character as an ability.
 - **A ring for every token:** The new ring panel shows a token's own art in every ring. Open it in Create tokens or Edit token, for one token or all you selected, or right-click a token on the map and pick "Ring…". Slim iron, Walnut, Slim walnut and Oak are new. Choose the ring for new tokens there or in Appearance settings.
 - **Your own rings:** Import one ring picture or a whole folder. Atlas finds the opening, and shields and winged frames work too. Name your rings, tag and search them. Shared collections bring their rings along.
-- **Art past the square:** Rings and art may reach up to three times a token's size, while moves, clicks and sight stay on the token's square. Put a colour, a gradient or a picture behind see-through art, or let the art rise over its ring.
+- **Art past the square:** Rings and art may reach up to three times a token's size, while moves, clicks and sight stay on the token's square. Let the art rise over its ring.
+- **Vellum behind tokens:** See-through art that wears a ring gets vellum in its own colour with a soft shadow, for one token or forty at once, as Atlas's bestiary tokens have it. Pick another hue, your own colour, a picture or None in the ring panel. Art on white paper is cut out of its paper when you choose vellum.
 - **Rings from plugins:** Other plugins can add rings to the panel, open from it and change a token's look.
 
 ## Atlas Online
