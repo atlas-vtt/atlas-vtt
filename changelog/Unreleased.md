@@ -33,7 +33,7 @@
 
 ## Improved
 
-- Dice spin faster in the air, bounce and rock onto their last face. A crisp snap fades into the whir of the spinning dice, then a soft sweep builds. You hear a wooden knock at the tray edge. Sparks fade around the number as a changing note sounds on impact. Less bass and a shorter echo leave room for the next roll. Critical successes still ring out.
+- Dice spin faster in the air and tumble all the way over, even on throws that used to wobble in place. A crisp snap fades into the whir of the spinning dice, then a soft sweep builds. You hear a wooden knock at the tray edge. Sparks fade around the number as a changing note sounds on impact. Less bass and a shorter echo leave room for the next roll. Critical successes still ring out.
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
 - **Remote:** It shows your character's hit points, its ruler turns corners, and a table that starts with phones as remotes tells you so.
 - **Pins for players:** Show a pin's name, lock a pin, and turn off the tick and the log line for opened pins.

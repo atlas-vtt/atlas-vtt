@@ -9,7 +9,7 @@
  * (`spanFor`).
  */
 
-import { vNormalize, type Vec3 } from './vectorMath';
+import { vDot, vNormalize, type Vec3 } from './vectorMath';
 
 export type Rng = () => number;
 
@@ -167,7 +167,7 @@ function tumbleAxes(rng: Rng): [Vec3, Vec3] {
   const a = randomAxis(rng);
   for (let tries = 0; tries < 8; tries++) {
     const b = randomAxis(rng);
-    if (Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) < 0.8) return [a, b];
+    if (Math.abs(vDot(a, b)) < 0.8) return [a, b];
   }
   // Fallback: anything across `a`.
   return [a, vNormalize([a[1] - a[2], a[2] - a[0], a[0] - a[1]])];
@@ -194,19 +194,26 @@ export function planTour(
   const spanZ = spanFor(home[1], wallZ, hitsZ, rng() < 0.5 ? 1 : -1);
   // Up crossed with the direction of travel after the last reflection.
   const rollAxis = vNormalize([hitsZ % 2 ? -spanZ : spanZ, 0, hitsX % 2 ? spanX : -spanX]);
+  const duration = 1.45 + rng() * 0.4;
+  const ease = 1.55 + rng() * 0.35;
+  const turnA = (rng() < 0.5 ? 1 : -1) * (26 + rng() * 18);
+  const turnB = (rng() < 0.5 ? 1 : -1) * (16 + rng() * 14);
+  // Opposing turns at similar rates can rock back to the same face every
+  // cycle. Reverse the secondary turn at half strength so it helps the spin
+  // without pushing a quick throw into a blur.
+  const opposing = turnA * turnB * vDot(axisA, axisB) < 0;
   return {
     spanX,
     spanZ,
     rollAxis,
     wallX,
     wallZ,
-    duration: 1.45 + rng() * 0.4,
-    ease: 1.55 + rng() * 0.35,
+    duration,
+    ease,
     axisA,
     axisB,
-    // Well over seven turns together: enough for a blur rather than a frame.
-    turnA: (rng() < 0.5 ? 1 : -1) * (26 + rng() * 18),
-    turnB: (rng() < 0.5 ? 1 : -1) * (16 + rng() * 14),
+    turnA,
+    turnB: opposing ? -turnB * 0.5 : turnB,
     spinEase: 1.8 + rng() * 0.4,
     // The rock goes over an edge, so about a **lying** axis.
     rockAxis: vNormalize([Math.cos(rockAngle), 0.12, Math.sin(rockAngle)]),
