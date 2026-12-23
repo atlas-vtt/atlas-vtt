@@ -3,10 +3,10 @@
 @use '../kit/mixins' as *;
 @use 'reader' as reader;
 
-/// The note's width: room for a line of prose, inside the narrowest panel.
-$note-width: 320px;
-/// Past this height the note scrolls under Atlas's scrollbar.
-$note-height: 260px;
+/// The note's width and most height where the view has room for them; in a smaller one its popover holds it to the view
+/// (`useInsideView`). Past its height the note scrolls under Atlas's scrollbar.
+$note-width: 360px;
+$note-height: 320px;
 
 @mixin highlight-note {
   .asi-importer {
@@ -16,9 +16,21 @@ $note-height: 260px;
     .asi-reader-note {
       --file-margins: 0px;
       box-sizing: border-box;
-      width: min(#{$note-width}, 70vw);
+      // Its text as far inside the popover as the swatches above it (`_reader.scss`), the note itself out to the edge at
+      // its end, so the scrollbar stands in that room, clear of the text.
+      --asi-note-inset: calc(#{$surface-inset} + var(--asi-popover-swatch-inset));
+      width: calc(#{$note-width} + var(--asi-note-inset));
+      max-width: calc(100% + #{$surface-inset} - var(--asi-popover-swatch-inset));
+      margin-inline: var(--asi-popover-swatch-inset) (-$surface-inset);
+      margin-block-end: var(--asi-popover-swatch-inset);
+      padding-inline-end: var(--asi-note-inset);
+      min-height: 0;
       max-height: $note-height;
       overflow-y: auto;
+      @include atlas-scrollbar;
+      @include atlas-scroll-shadow;
+      // At its end the note keeps the wheel: neither the zoomed pages nor the map behind scroll on.
+      overscroll-behavior: contain;
       color: var(--text-normal);
       font-family: var(--font-text);
       font-size: var(--font-text-size);
@@ -26,6 +38,20 @@ $note-height: 260px;
       white-space: normal;
       user-select: text;
       cursor: text;
+
+      // The shadow lies across the whole popover, and at its foot reaches down into its corners, where the note itself
+      // ends short of them.
+      &::before,
+      &::after {
+        left: calc(anchor(left) - var(--asi-note-inset));
+      }
+
+      &::after {
+        --asi-popover-corner: calc(var(--input-height) / 2 + #{$surface-inset});
+        bottom: calc(anchor(bottom) - var(--asi-note-inset));
+        height: var(--asi-popover-corner);
+        border-radius: 0 0 var(--asi-popover-corner) var(--asi-popover-corner);
+      }
 
       &:focus,
       &:focus-visible {
@@ -52,8 +78,11 @@ $note-height: 260px;
         outline: none;
       }
 
+      // The note scrolls, never the editor in it, which would keep room for a second scrollbar.
       .markdown-source-view.mod-cm6 .cm-scroller {
         padding: 0;
+        overflow: visible;
+        scrollbar-gutter: auto;
       }
 
       .cm-content {

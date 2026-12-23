@@ -28,27 +28,30 @@ function importerWith(api: unknown, sessions: unknown = undefined, library: unkn
   return unloadAfterTest(new Importer(plugin, { atlas, sessions, library } as unknown as ImporterParts), atlas);
 }
 
-/** Atlases without API 0.3, and what the importer says to do about each. */
+/** Atlases the importer cannot use, and what the importer says to do about each. */
 const ATLAS_CASES: readonly (readonly [unknown, MessageKey])[] = [
   [undefined, 'atlas.missing'],
   [NO_API, 'atlas.older'],
   // A version that is no whole number of zero or more is none the importer can read: as an old Atlas's.
   ...[{ major: 0, minor: 2 }, '0.3', { major: Infinity, minor: 0 }, { major: 0, minor: Infinity }, { major: 0, minor: 3.5 }, { major: 0.5, minor: 0 }, { major: -1, minor: 9 }, { major: 0, minor: Number.NaN }]
     .map((apiVersion) => [{ ...atlasStandIn().api, apiVersion }, 'atlas.older'] as const),
-  ...[{ major: 0, minor: 4 }, { major: 1, minor: 0 }].map((apiVersion) => [{ ...atlasStandIn().api, apiVersion }, 'atlas.newer'] as const),
+  [{ ...atlasStandIn().api, apiVersion: { major: 2, minor: 0 } }, 'atlas.newer'],
+  // One that lacks what the books show on and in: a later Atlas dropped it, one of the importer's own version never had it.
+  [{ ...atlasStandIn().api, apiVersion: { major: 0, minor: 4 }, assetManager: undefined, views: undefined }, 'atlas.newer'],
+  [{ ...atlasStandIn().api, assetManager: undefined, views: undefined }, 'atlas.older'],
 ];
 
 describe('the books, which show on Atlas\'s Books tab', () => {
-  it('open the asset manager on that tab, with Atlas of API 0.3', () => {
+  it.each([[0, 3], [0, 4], [1, 0]])('open the asset manager on that tab, with Atlas of API %i.%i', (major, minor) => {
     const stand = atlasStandIn();
-    const importer = importerWith(stand.api);
+    const importer = importerWith({ ...stand.api, apiVersion: { major, minor } });
     // At its start the importer becomes Atlas's book provider (`BookSync`): without one, Atlas has no Books tab.
     stand.api.books.setProvider({ ...bookProvider(importer), collectionChanged: () => undefined });
     importer.openBooks();
     expect(stand.opened).toEqual(['books']);
   });
 
-  it('open nothing without an Atlas of API 0.3, and say what to do: install or enable Atlas, update Atlas, or update the importer', () => {
+  it('open nothing without an Atlas the importer can use, and say what to do: install or enable Atlas, update Atlas, or update the importer', () => {
     for (const [api, text] of ATLAS_CASES) {
       Notice.shown = [];
       importerWith(api).openBooks();

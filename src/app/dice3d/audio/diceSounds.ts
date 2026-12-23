@@ -81,14 +81,14 @@ export function rattle(pan = 0): void {
 
 export function resultSound(crit: DiceCrit, when: number, cardVolume?: number): void {
   voice({ urls: POOLS.seat, gain: 0.43, highpass: 69, lowpass: 6300, rate: jitter(0.064), when, cardVolume });
-  // Leave the snap clear before the short pitched part of the landing.
-  const at = when + 0.084;
+  // The landing snap has 10 ms of lead-in. Align each accent with that attack.
+  const impact = when + 0.01;
   if (crit === 'high') {
-    voice({ urls: POOLS.bloom, gain: 0.48, rate: 1, when: at, cardVolume });
+    voice({ urls: POOLS.bloom, gain: 0.48, rate: 1, when: impact, cardVolume });
   } else if (crit === 'low') {
     voice({ urls: POOLS.hollow, gain: 0.21, rate: jitter(0.08), when, cardVolume });
     voice({
-      urls: POOLS.wood, gain: 0.82, rate: 0.78 + Math.random() * 0.16, when: at, cardVolume,
+      urls: POOLS.wood, gain: 0.82, rate: 0.78 + Math.random() * 0.16, when: impact, cardVolume,
       lowpass: 1050 * jitter(0.38), decay: 0.52 * jitter(0.4),
     });
   } else {
@@ -102,7 +102,10 @@ export function resultSound(crit: DiceCrit, when: number, cardVolume?: number): 
       gain: 0.53 * jitter(0.22),
       lowpass: 3300 * jitter(0.6),
       decay: 0.44 * jitter(0.42),
-      when: at,
+      // Metal and plate recordings have 22 ms of lead-in at their original pitch.
+      offset: 0.012,
+      attack: 0.003,
+      when,
       cardVolume,
     });
   }

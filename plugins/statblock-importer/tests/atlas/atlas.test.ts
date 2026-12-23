@@ -52,11 +52,11 @@ async function templatesOf(source: AtlasSource): Promise<string[]> {
 }
 
 describe('Atlas as the importer meets it', () => {
-  it('is there only with API 0.3 exactly, which the importer is built against', () => {
+  it('is there from API 0.3 on, in every later version that only adds to it, and not before or past the next break', () => {
     expect(atlasOf(undefined)).toBeNull();
     expect(atlasOf('atlas')).toBeNull();
-    for (const version of [{ major: 0, minor: 2 }, { major: 0, minor: 4 }, { major: 1, minor: 3 }, '0.3']) expect(atlasOf({ ...atlasApi(), apiVersion: version })).toBeNull();
-    expect(atlasOf(atlasApi())).not.toBeNull();
+    for (const version of [{ major: 0, minor: 2 }, { major: 2, minor: 0 }, '0.3']) expect(atlasOf({ ...atlasApi(), apiVersion: version })).toBeNull();
+    for (const version of [{ major: 0, minor: 3 }, { major: 0, minor: 4 }, { major: 1, minor: 0 }, { major: 1, minor: 7 }]) expect(atlasOf({ ...atlasApi(), apiVersion: version })?.views).toBeTruthy();
   });
 
   it('is none where Atlas has none of its parts', () => {
