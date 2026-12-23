@@ -1,12 +1,9 @@
-import { TFile, type App } from 'obsidian';
+import type { App } from 'obsidian';
 import type { EditTokenInput, TokenPreview } from '../../packages/components/asset-manager/token-creator/types';
 import { vellumWaits } from '../../tokenLooks/lookVellum';
-import type { LookArt } from '../../tokenLooks/lookTypes';
-import { storedArtExtension } from '../../services/assetImageFiles';
-import { writeLookPicture } from '../../services/storedArt';
-import { convertWholeArt } from '../wholeArt';
 import { readArt } from './artReadings';
-import { cardArtSource } from './artSources';
+import { ringDefaultsOf } from '../cardFrame';
+import { cardSource } from '../cardShown';
 import { cardVellumChoice } from './cardVellum';
 import type { CardVellumSave } from './savedVellum';
 
@@ -29,18 +26,7 @@ export async function editedVellumPlan(app: App, preview: TokenPreview, framed: 
   const choice = cardVellumChoice(preview, framed);
   if (!choice || (!vellumWaits(background) && background !== undefined && !changed)) return null;
   if (choice.auto) return { ...choice, cutPaper: false };
-  const url = preview.storedArt && !preview.file ? preview.storedArt.url : preview.previewUrl;
-  const source = url ? cardArtSource(app, preview, url) : null;
+  const source = cardSource(app, preview, ringDefaultsOf(app));
   const reading = source ? await readArt(source).catch(() => null) : null;
   return { ...choice, cutPaper: reading?.surface === 'paper' };
-}
-
-/** The stored whole art of an edited token, cut out of its paper and written as a new look picture; its art in the look then names it. */
-export async function cutOutStoredArt(app: App, art: LookArt, name: string, written: string[]): Promise<LookArt> {
-  const file = app.vault.getAbstractFileByPath(art.picture);
-  if (!(file instanceof TFile)) return art;
-  const cut = await convertWholeArt(new Blob([await app.vault.readBinary(file)]), undefined, true);
-  const path = await writeLookPicture(app, name, cut.bytes, storedArtExtension(cut.bytes));
-  written.push(path);
-  return { ...art, picture: path };
 }

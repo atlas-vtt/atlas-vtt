@@ -25,6 +25,8 @@ export interface FrameArt {
   placement: FramePlacement;
   /** The cut-out subject's box in the art's pixels, stray scraps left out; null for art that is no cut-out. */
   subject: PixelBox | null;
+  /** The art has transparency of its own; false where it was not looked at (neither `keyPaper` nor `holdSubject`). */
+  ownAlpha: boolean;
 }
 
 /** Stray scraps found on the analysis copy, `width` × `height`. */
@@ -61,21 +63,22 @@ function cutOutCopy(source: ImageBitmap, paper: number | null, strays: Strays | 
  * Art without a subject of its own (an opaque painting) keeps its crop.
  */
 export function frameArt(source: ImageBitmap, layout: Extract<ImageLayout, { kind: 'frame' }>): FrameArt {
-  if (!layout.keyPaper && !layout.holdSubject) return { art: source, paper: null, placement: layout.placement, subject: null };
+  if (!layout.keyPaper && !layout.holdSubject) return { art: source, paper: null, placement: layout.placement, subject: null, ownAlpha: false };
   const analysis = pixelsOf(source, fitWithin(source, ANALYSIS_SIDE, ANALYSIS_SIDE)).data;
   const { data, width, height } = analysis;
   const ownAlpha = hasOwnAlpha(data);
   const paper = layout.keyPaper && !ownAlpha ? borderPaper(data, width, height) : null;
   if (paper !== null) keyOutPaper(data, width, height, paper);
-  if (paper === null && !ownAlpha) return { art: source, paper, placement: layout.placement, subject: null };
+  if (paper === null && !ownAlpha) return { art: source, paper, placement: layout.placement, subject: null, ownAlpha };
   const cells = strayIslands(data, width, height);
   if (cells) dropIslands(data, width, height, cells, width, height);
-  const art = paper === null && !cells ? source : cutOutCopy(source, paper, cells && { cells, width, height });
   const box = alphaBox(data, width, height);
-  if (!box) return { art, paper, placement: layout.placement, subject: null };
+  // Keying that leaves nothing (a picture all of one colour) found no paper: the picture is all there is.
+  if (!box) return { art: source, paper: null, placement: layout.placement, subject: null, ownAlpha };
+  const art = paper === null && !cells ? source : cutOutCopy(source, paper, cells && { cells, width, height });
   const scaleX = source.width / width;
   const scaleY = source.height / height;
   const subject = { left: box.left * scaleX, top: box.top * scaleY, right: box.right * scaleX, bottom: box.bottom * scaleY };
   const holds = !layout.holdSubject || cropHolds(layout.placement, source, subject);
-  return { art, paper, placement: holds ? layout.placement : subjectPlacement(source, subject), subject };
+  return { art, paper, placement: holds ? layout.placement : subjectPlacement(source, subject), subject, ownAlpha };
 }

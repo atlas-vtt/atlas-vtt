@@ -1,8 +1,9 @@
-import type { ArtSurface, ImageLayout } from './imageJob';
+import type { ArtSurface, ImageLayout, SurfaceMasks } from './imageJob';
 import { releaseCanvas } from './canvasLimit';
 import { drawBackdrop } from './frameBackdrop';
 import { frameArt } from './frameArt';
 import { fitWithin, frameImageRect, frameSize, type Size } from './imageLayout';
+import { alphaMaskOf, clearInOpening, maskSize, type AlphaMask } from './openingClear';
 
 /**
  * Runs inside an image worker: the vellum behind a token's art as a picture of its own, and what art shows through to
@@ -22,34 +23,20 @@ export function vellumSize(side: number, aspect: number): Size {
     : { width: side, height: Math.max(1, Math.round(side * aspect)) };
 }
 
-/** Side of the copy of the frame the art's clear share is counted on. */
-const CLEAR_SAMPLE = 64;
-/** Alpha below which the art leaves a pixel clear. */
-const CLEAR_ALPHA = 128;
-
-/** The share of the disc inside a `width` × `height` frame, centred in a `side` square, that `art` at `rect` leaves clear. */
-function clearShare(art: Drawable, rect: { left: number; top: number; width: number; height: number }, side: number, size: Size): number {
-  const sample = new OffscreenCanvas(CLEAR_SAMPLE, CLEAR_SAMPLE);
-  const ctx = sample.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return 0;
-  const scale = CLEAR_SAMPLE / side;
-  ctx.drawImage(art, rect.left * scale, rect.top * scale, rect.width * scale, rect.height * scale);
-  const pixels = ctx.getImageData(0, 0, CLEAR_SAMPLE, CLEAR_SAMPLE).data;
-  const radius = (Math.min(size.width, size.height) / 2) * scale;
-  const middle = CLEAR_SAMPLE / 2;
-  let inside = 0;
-  let clear = 0;
-  for (let y = 0; y < CLEAR_SAMPLE; y++) {
-    for (let x = 0; x < CLEAR_SAMPLE; x++) {
-      if (Math.hypot(x + 0.5 - middle, y + 0.5 - middle) > radius) continue;
-      inside++;
-      if ((pixels[(y * CLEAR_SAMPLE + x) * 4 + 3] ?? 0) < CLEAR_ALPHA) clear++;
-    }
-  }
-  return inside > 0 ? clear / inside : 0;
+/** The alpha of `art` at its mask's size (`openingClear.ts`). */
+function maskOf(art: Drawable): AlphaMask {
+  const size = maskSize(art);
+  const canvas = new OffscreenCanvas(size.width, size.height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Could not create a drawing surface for the image.');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(art, 0, 0, size.width, size.height);
+  const mask = alphaMaskOf(ctx.getImageData(0, 0, size.width, size.height).data, size.width, size.height);
+  releaseCanvas(canvas);
+  return mask;
 }
 
-/** A painted vellum, and the share of its inner disc the art leaves clear (`clearShare`). */
+/** A painted vellum, and the share of its inner disc the art leaves clear (`clearInOpening`). */
 export interface RenderedVellum {
   canvas: OffscreenCanvas;
   clear: number;
@@ -69,7 +56,7 @@ export async function renderVellum(bitmap: ImageBitmap, layout: VellumLayout, re
   const scaled = await reduce(framed.art, rect);
   await drawBackdrop(ctx, side, layout.vellum, scaled, rect);
   const size = vellumSize(side, layout.aspect);
-  const clear = clearShare(scaled, rect, side, size);
+  const clear = clearInOpening(maskOf(framed.art), bitmap, layout.placement, layout.aspect);
   if (scaled !== framed.art) free(scaled);
   if (framed.art !== bitmap) free(framed.art);
   if (size.width === side && size.height === side) return { canvas: square, clear };
@@ -87,13 +74,14 @@ function free(drawable: Drawable): void {
  * What `bitmap` shows through, and a copy of it at most `maxSize` a side for what vellum is painted from: for art on
  * paper cut out of it, else as it is.
  */
-export async function readSurface(bitmap: ImageBitmap, maxSize: number, reduce: Reduce): Promise<{ surface: ArtSurface; copy: OffscreenCanvas }> {
+export async function readSurface(bitmap: ImageBitmap, maxSize: number, reduce: Reduce): Promise<{ surface: ArtSurface; copy: OffscreenCanvas; masks: SurfaceMasks }> {
   const whole = { centerX: 0.5, centerY: 0.5, width: 1, fit: 'contain' as const };
   // Read at twice the copy's size at most: a key of a large upload's every pixel would hold hundreds of megabytes.
   const read = fitWithin(bitmap, maxSize * 2, maxSize * 2);
   const source = read.width < bitmap.width ? await smaller(bitmap, read, reduce) : bitmap;
   const framed = frameArt(source, { kind: 'frame', placement: whole, minSize: 1, maxSize, keyPaper: true });
-  const surface: ArtSurface = framed.paper !== null ? 'paper' : framed.subject ? 'see-through' : 'opaque';
+  const surface: ArtSurface = framed.paper !== null ? 'paper' : framed.ownAlpha ? 'see-through' : 'opaque';
+  const masks: SurfaceMasks = { size: { width: bitmap.width, height: bitmap.height }, alpha: maskOf(source), cut: framed.paper !== null ? maskOf(framed.art) : null };
   // Stray scraps dropped from art with alpha of its own are left in the copy: only the paper's key is the art's own.
   const art = framed.paper !== null ? framed.art : source;
   const size = fitWithin(bitmap, maxSize, maxSize);
@@ -103,7 +91,7 @@ export async function readSurface(bitmap: ImageBitmap, maxSize: number, reduce: 
   if (scaled !== art) free(scaled);
   if (framed.art !== source) free(framed.art);
   if (source !== bitmap) free(source);
-  return { surface, copy };
+  return { surface, copy, masks };
 }
 
 /** `bitmap` scaled to `size` as a bitmap of its own. */

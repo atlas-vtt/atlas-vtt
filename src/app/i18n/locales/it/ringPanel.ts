@@ -37,7 +37,7 @@ export const ringPanel: Translation = {
   "ringPanel.vellumHue.ochre": "Pergamena ocra",
   "ringPanel.vellumHue.slate": "Pergamena ardesia",
   "ringPanel.vellumColour": "Pergamena del tuo colore",
-  "ringPanel.noVellum.fills": "L'immagine riempie il suo quadrato: dietro non si vede nulla",
+  "ringPanel.noVellum.fills": "L'immagine riempie l'apertura: dietro non si vede nulla",
   "ringPanel.noVellum.opaque": "Qui solo un'immagine trasparente mostra la pergamena",
   "ringPanel.backgroundPicture": "Immagine…",
   "ringPanel.fromVault": "Dal vault…",

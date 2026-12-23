@@ -1,3 +1,5 @@
+import type { AlphaMask } from './openingClear';
+
 /**
  * Messages between the main thread and the image workers. Everything here is
  * structured-cloneable: Blobs are passed by reference, ImageBitmaps are
@@ -143,6 +145,15 @@ export interface ImageJobResult {
   clear?: number | undefined;
   /** Set for a `surface` job, whose `image` is the art's small copy, cut out of its paper where it was on paper. */
   surface?: ArtSurface | undefined;
+  /** Set for a `surface` job: the art's alpha, as it is and cut out of its paper, for what it leaves clear of an opening. */
+  masks?: SurfaceMasks | undefined;
+}
+
+/** A `surface` job's masks of the art (`openingClear.ts`): as it is, cut out of its paper (null where it was on none), and its size. */
+export interface SurfaceMasks {
+  size: Size;
+  alpha: AlphaMask;
+  cut: AlphaMask | null;
 }
 
 /** What a frame did with its art. */

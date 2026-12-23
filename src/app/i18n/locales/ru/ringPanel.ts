@@ -37,7 +37,7 @@ export const ringPanel: Translation = {
   'ringPanel.vellumHue.ochre': 'Охристый пергамент',
   'ringPanel.vellumHue.slate': 'Сланцевый пергамент',
   'ringPanel.vellumColour': 'Пергамент своего цвета',
-  'ringPanel.noVellum.fills': 'Изображение заполняет квадрат: за ним ничего не видно',
+  'ringPanel.noVellum.fills': 'Изображение заполняет проём: за ним ничего не видно',
   'ringPanel.noVellum.opaque': 'Здесь пергамент виден только за прозрачным изображением',
   'ringPanel.backgroundPicture': 'Изображение…',
   'ringPanel.fromVault': 'Из хранилища…',

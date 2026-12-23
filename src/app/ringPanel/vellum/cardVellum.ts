@@ -5,7 +5,10 @@ import type { TokenPreview } from '../../packages/components/asset-manager/token
 import type { PortraitLook } from '../../tokenLooks/portraitLayout';
 import type { PictureRef, ShownLook } from '../../tokenLooks/shownLook';
 import { useArtReadings, type ArtReading, type ArtSource } from './artReadings';
-import { QUICK_VELLUM, vellumPicture, vellumShows, type VellumOrder } from './makeVellum';
+import { KeptJobs } from './keptJobs';
+import { QUICK_VELLUM, vellumPicture, type VellumOrder } from './makeVellum';
+import { letGoOfUrl, useShownUrls } from './shownUrls';
+import { vellumShows, vellumShowsBehind } from './vellumShows';
 
 /** A card's token as its portrait draws it (`useCardFigure`). */
 export interface CardLook {
@@ -18,70 +21,68 @@ export const VELLUM_REST_MS = 160;
 /** Quick vellums kept, by what they are a picture of. */
 const KEPT = 500;
 
-const painting = new Map<string, Promise<string | null>>();
-const painted = new Map<string, string | null>();
+const painted = new KeptJobs<string | null>(KEPT, (url) => { if (url) letGoOfUrl(url); });
 
-function keep(key: string, url: string | null): void {
-  painted.set(key, url);
-  while (painted.size > KEPT) {
-    const [oldest, old] = painted.entries().next().value!;
-    painted.delete(oldest);
-    painting.delete(oldest);
-    if (old) URL.revokeObjectURL(old);
-  }
+/** Every quick vellum let go and every one being painted stopped: Atlas unloads. */
+export const forgetQuickVellums = (): void => painted.clear();
+
+/** The quick vellum of `order` at the address a portrait loads it from, painted once per `key` while a card wants it. */
+function quickVellum(key: string, order: VellumOrder, auto: boolean, wanted: AbortSignal): Promise<string | null> {
+  return painted.run(key, async (signal) => {
+    const picture = await vellumPicture(order, QUICK_VELLUM, signal);
+    return picture && vellumShows(picture.clear, auto) ? URL.createObjectURL(picture.picture) : null;
+  }, wanted);
 }
 
-/** The quick vellum of `order` at the address a portrait loads it from, painted once per `key`. */
-function quickVellum(key: string, order: VellumOrder, auto: boolean): Promise<string | null> {
-  let pending = painting.get(key);
-  if (!pending) {
-    pending = vellumPicture(order, QUICK_VELLUM).then((painted) => {
-      const url = painted && vellumShows(painted.clear, auto) ? URL.createObjectURL(painted.picture) : null;
-      keep(key, url);
-      return url;
-    });
-    pending.catch(() => painting.delete(key));
-    painting.set(key, pending);
-  }
-  return pending;
+/** A card's quick vellum by what it is a picture of (`key`), and of which art in which colour (`base`), whatever its place. */
+interface QuickKey {
+  readonly key: string;
+  readonly base: string;
 }
 
 /**
  * The quick vellum of the latest `key`: the first at once, a later one once the hand rests (`VELLUM_REST_MS`), and
- * meanwhile the one before, so a drag stays smooth. A job that comes back after a newer choice is dropped.
+ * meanwhile the one before, so a drag stays smooth; never one of other art or another colour (`base`), nor one of the
+ * card's art from before. A job that comes back after a newer choice is dropped, and one a card no longer wants stops.
  */
-function useQuickVellum(key: string | null, order: VellumOrder | null, auto: boolean): string | null {
-  const [shown, setShown] = useState<{ key: string; url: string | null } | null>(null);
-  const latest = useRef(key);
-  latest.current = key;
-  const showsAny = shown !== null;
+function useQuickVellum(quick: QuickKey | null, order: VellumOrder | null, auto: boolean): string | null {
+  const [shown, setShown] = useState<{ key: string; base: string; url: string | null } | null>(null);
+  const latest = useRef(quick);
+  latest.current = quick;
+  const key = quick?.key ?? null;
+  const showsAny = shown !== null && shown.base === quick?.base;
   useEffect(() => {
-    if (key === null || order === null) return undefined;
-    const done = painted.get(key);
+    if (quick === null || order === null) return undefined;
+    const { base } = quick;
+    const done = painted.state(quick.key);
     if (done !== undefined) {
-      setShown({ key, url: done });
+      setShown({ key: quick.key, base, url: done });
       return undefined;
     }
+    const wanted = new AbortController();
     const paint = (): void => {
-      quickVellum(key, order, auto).then((url) => { if (latest.current === key) setShown({ key, url }); }, (error: unknown) => {
+      quickVellum(quick.key, order, auto, wanted.signal).then((url) => { if (latest.current?.key === quick.key) setShown({ key: quick.key, base, url }); }, (error: unknown) => {
+        if (wanted.signal.aborted) return;
         console.warn('[Vellum] Could not paint a quick vellum:', error);
+        if (latest.current?.key === quick.key) setShown({ key: quick.key, base, url: null });
       });
     };
-    if (!showsAny) {
-      paint();
-      return undefined;
-    }
-    const timer = window.setTimeout(paint, VELLUM_REST_MS);
-    return () => window.clearTimeout(timer);
+    const timer = showsAny ? window.setTimeout(paint, VELLUM_REST_MS) : null;
+    if (timer === null) paint();
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      wanted.abort();
+    };
     // `order` belongs to `key`: what it holds is what the key names.
   }, [key]);
-  return key === null ? null : shown?.url ?? null;
+  return quick === null || shown?.base !== quick.base ? null : shown.url;
 }
 
 /** What makes a card's quick vellum the same picture: its art, its place, the ring's opening, the colour. */
-function cardVellumKey(url: string, seed: string, choice: CardVellumChoice, shown: ShownLook): string {
+function cardVellumKey(url: string, seed: string, choice: CardVellumChoice, shown: ShownLook): QuickKey {
   const { ring, art } = shown;
-  return JSON.stringify([url, seed, choice.vellum, choice.auto, art.scale, art.x, art.y, ring && [ring.id, ring.builtIn, ring.opening, ring.span, ring.aspect, ring.shape]]);
+  const base = JSON.stringify([url, seed, choice.vellum, choice.auto]);
+  return { base, key: JSON.stringify([base, art.scale, art.x, art.y, ring && [ring.id, ring.builtIn, ring.opening, ring.span, ring.aspect, ring.shape]]) };
 }
 
 /** The vellum a card shows: one chosen, or one that comes by itself (`auto`), which shows only behind art that leaves enough of it clear. */
@@ -114,27 +115,30 @@ const withoutBackground = (look: PortraitLook): PortraitLook => ({ ...look, show
  */
 export function useCardVellum(figure: CardLook, choice: CardVellumChoice | null, seed: string, source: ArtSource | null): CardLook {
   const [reading] = useArtReadings(choice !== null && source ? [source] : []);
-  const shows = choice !== null && reading !== undefined && reading.surface !== 'opaque' && !(choice.auto && reading.surface === 'paper');
-  const key = shows && figure.art ? cardVellumKey(figure.art, seed, choice, figure.look.shown) : null;
-  const order = useMemo((): VellumOrder | null => (key && reading && choice ? orderOf(reading, seed, choice.vellum, figure.look.shown) : null), [key]);
-  const quick = useQuickVellum(key, order, choice?.auto ?? false);
+  // Art on paper is cut out only for vellum chosen by hand.
+  const cut = choice !== null && !choice.auto && reading?.surface === 'paper';
+  const shows = choice !== null && !!reading && figure.art !== null && vellumShowsBehind(reading.masks, figure.look.shown, { auto: choice.auto, cut });
+  const quick = shows && figure.art ? cardVellumKey(figure.art, seed, choice, figure.look.shown) : null;
+  const order = useMemo((): VellumOrder | null => (quick && reading && choice ? orderOf(reading, seed, choice.vellum, figure.look.shown) : null), [quick?.key]);
+  const url = useQuickVellum(quick, order, choice?.auto ?? false);
+  const cutOut = shows && cut ? reading.cutOutUrl : null;
+  useShownUrls(url, cutOut);
   return useMemo((): CardLook => {
     if (choice === null) return figure;
     if (!shows || !reading) return { ...figure, look: withoutBackground(figure.look) };
-    // Art on paper is cut out only for vellum chosen by hand.
-    const art = choice.auto ? figure.art : reading.cutOutUrl ?? figure.art;
+    const art = cutOut ?? figure.art;
     const original = figure.art;
-    const background: PictureRef | null = quick ? { kind: 'vault', path: quick } : null;
+    const background: PictureRef | null = url ? { kind: 'vault', path: url } : null;
     const look: PortraitLook = {
       shown: { ...figure.look.shown, background: background && { kind: 'picture', picture: background } },
       pictureUrl: (ref) => {
-        if (ref.kind === 'vault' && quick !== null && ref.path === quick) return quick;
-        const url = figure.look.pictureUrl(ref);
-        return url !== null && url === original ? art : url;
+        if (ref.kind === 'vault' && url !== null && ref.path === url) return url;
+        const shownUrl = figure.look.pictureUrl(ref);
+        return shownUrl !== null && shownUrl === original ? art : shownUrl;
       },
     };
     return { look, art };
-  }, [figure, choice?.vellum, choice?.auto, shows, reading, quick]);
+  }, [figure, choice?.vellum, choice?.auto, shows, reading, url, cutOut]);
 }
 
 function orderOf(reading: ArtReading, seed: string, vellum: Vellum, shown: ShownLook): VellumOrder {

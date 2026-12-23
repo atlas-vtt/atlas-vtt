@@ -3,7 +3,7 @@ import { fittingCanvas, learnCanvasLimit } from './canvasLimit';
 import { BAND_FORMATS, BAND_MAX_PIXELS, bandDecodable, DECODED_MAX_PIXELS, DECODER_MAX_SIDE, decodable, holdsDecoded, scaledJpegDecodeSize, sourcePixelsWithin } from './decodeLimits';
 import type { BandUnsupportedReason } from './band/bandTypes';
 import { unsupportedMessage } from './band/unsupportedMessage';
-import type { ArtSurface, FrameBackdrop, FramePlacement, ImageJob, ImageJobResult, ImageLayout, ScaleDown, ThumbnailSpec } from './imageJob';
+import type { ArtSurface, FrameBackdrop, FramePlacement, ImageJob, ImageJobResult, ImageLayout, ScaleDown, SurfaceMasks, ThumbnailSpec } from './imageJob';
 import { imageHeader, type ImageHeader } from './imageDimensions';
 import { withDecodedImage } from './imageElement';
 import { fitSize, vectorRasterSize, type Size } from './imageLayout';
@@ -12,7 +12,7 @@ import ImageWorker from './imageWorker?worker&inline';
 import { DESKTOP_BUDGETS, imageWorkerCount } from '../platform/deviceBudgets';
 import { deviceProfile } from '../platform/deviceProfile';
 
-export type { ArtSurface, FrameBackdrop, FramePlacement, ThumbnailSpec, ImageJobResult as ProcessedImage } from './imageJob';
+export type { ArtSurface, FrameBackdrop, FramePlacement, SurfaceMasks, ThumbnailSpec, ImageJobResult as ProcessedImage } from './imageJob';
 
 /**
  * Image conversion for imports: decoding, scaling and encoding run in a
@@ -283,9 +283,10 @@ export function renderVellumImage(source: Blob, layout: Omit<Extract<ImageLayout
 }
 
 /** What `source` shows through, and a copy of it at most `maxSize` a side, cut out of its paper where it was on paper (`readSurface`). */
-export async function readArtSurface(source: Blob, maxSize: number, options: Pick<ProcessOptions, 'signal' | 'background'> = {}): Promise<{ surface: ArtSurface; copy: Blob }> {
-  const { image, surface } = await process(source, { layout: { kind: 'surface', maxSize }, quality: IMAGE_PRESETS.token.quality }, options);
-  return { surface: surface ?? 'opaque', copy: image };
+export async function readArtSurface(source: Blob, maxSize: number, options: Pick<ProcessOptions, 'signal' | 'background'> = {}): Promise<{ surface: ArtSurface; copy: Blob; masks: SurfaceMasks }> {
+  const { image, surface, masks } = await process(source, { layout: { kind: 'surface', maxSize }, quality: IMAGE_PRESETS.token.quality }, options);
+  if (!masks) throw new Error('The image workers read no mask of the art.');
+  return { surface: surface ?? 'opaque', copy: image, masks };
 }
 
 /** `source` with its longer side at most `spec.size` pixels, as the bytes of a derived file: WebP, or PNG where the platform encodes no WebP. */

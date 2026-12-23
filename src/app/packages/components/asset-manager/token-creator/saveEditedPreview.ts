@@ -1,4 +1,4 @@
-import { TFile, type App } from 'obsidian';
+import type { App } from 'obsidian';
 import type { AssetService } from '../../../../services/AssetService';
 import type { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
 import { replaceStoredArt, type StoredArt } from '../../../../services/storedArt';
@@ -24,7 +24,9 @@ import { HeldPictureStore } from '../../../../ringPanel/heldPictures';
 import { storeBackgroundPicture, storePluginPicture, takeBack } from '../../../../ringPanel/backgroundPicture';
 import { trashReplacedLookPictures } from '../../../../services/tokenLooks/replacedLookPictures';
 import { withSavedVellum, type CardVellumSave } from '../../../../ringPanel/vellum/savedVellum';
-import { cutOutStoredArt, editedVellumPlan, vellumChanged } from '../../../../ringPanel/vellum/editedVellum';
+import { editedVellumPlan, vellumChanged } from '../../../../ringPanel/vellum/editedVellum';
+import type { ArtStill } from '../../../../ringPanel/vellum/artReadings';
+import { cardArtSource, vaultArtSource } from '../../../../ringPanel/vellum/artSources';
 
 export interface EditedPreviewSave extends SaveImageContext {
   app: App;
@@ -49,53 +51,89 @@ function cropsStoredImage(preview: TokenPreview, editToken: EditTokenInput, fram
   return (framed && editToken.showRing === false) || imageScale !== initial.imageScale || imagePosition.x !== 0 || imagePosition.y !== 0;
 }
 
+/** The art an edit stores, read and converted before anything is written. */
+interface EditedArt {
+  /** What the new picture is made from (an upload, or the stored picture for a crop or a cut); null keeps the stored one. */
+  readonly source: File | null;
+  /** The token's new picture, made from `source`. */
+  readonly prepared: ProcessedImage | null;
+  /** `source` is kept as it is (a video, an animated picture). */
+  readonly kept: boolean;
+  /** New whole art, and where in the look it lies once written; null where the edit makes none. */
+  readonly whole: { readonly bytes: ArrayBuffer; readonly art: (path: string) => LookArt } | null;
+}
+
 /**
- * The look an edit saves: what the panel set, with the whole art kept where the picture and its crop
- * stayed as they were, new where a picture was chosen, and none where only the stored crop changed
- * (the cropped picture is then what is drawn). Pictures the panel held are stored with it. `written`
- * names every file it wrote, for a record that fails to take back.
+ * Reads and converts what an edit stores: the token's picture where an upload, a crop or a cut out of its paper makes
+ * one anew, and its whole art where a picture was chosen or the stored one is cut out of its paper. Null where the
+ * picture cannot be converted, which it tells.
  */
-async function editedLook(save: EditedPreviewSave, cropped: boolean, written: string[], vellum: CardVellumSave | null): Promise<TokenLook | undefined> {
-  const { app, preview, editToken } = save;
-  const { art: _art, ...chosen } = preview.look ?? {};
-  let art: LookArt | undefined = cropped ? undefined : editToken.look?.art;
-  let wholeBytes: ArrayBuffer | null = null;
-  if (art && vellum?.cutPaper && !preview.file) {
-    art = await cutOutStoredArt(app, art, preview.name, written);
+async function readEditedArt(save: EditedPreviewSave, cropped: boolean, cutPaper: boolean): Promise<EditedArt | null> {
+  const { app, preview, editToken, mode } = save;
+  const source = preview.file ?? (cropped || cutPaper ? await storedImageFile(app, editToken) : null);
+  let prepared: ProcessedImage | null = null;
+  try {
+    prepared = source ? await prepareSaveImage(source, preview, save.framed, save, undefined, cutPaper) : null;
+  } catch (error) {
+    console.error(`[TokenCreator] Failed to optimize ${preview.name}:`, error);
+    showNotice(t(`creator.${mode}.optimizeFailed`, { name: preview.name }));
+    return null;
   }
-  if (preview.file && !await keptArtOf('token', preview.file)) {
+  const kept = source !== null && await keptArtOf(mode, source) !== null;
+  const stored = editToken.look?.art;
+  let whole: EditedArt['whole'] = null;
+  if (mode === 'token' && preview.file && !kept) {
     try {
-      const whole = await convertWholeArt(preview.file, undefined, vellum?.cutPaper ?? false);
-      wholeBytes = whole.bytes;
-      const path = await writeLookPicture(app, preview.name, whole.bytes, storedArtExtension(whole.bytes));
-      written.push(path);
-      art = cardArt(path, preview.imageScale, preview.imagePosition, whole, save.framed);
+      const converted = await convertWholeArt(preview.file, undefined, cutPaper);
+      whole = { bytes: converted.bytes, art: (path) => cardArt(path, preview.imageScale, preview.imagePosition, converted, save.framed) };
     } catch (error) {
       console.warn(`[TokenCreator] ${preview.name} is saved without its whole art`, error);
-      art = undefined;
+    }
+  } else if (mode === 'token' && !preview.file && !cropped && cutPaper && stored) {
+    const file = app.vault.getFileByPath(stored.picture);
+    if (file) {
+      const cut = await convertWholeArt(new Blob([await app.vault.readBinary(file)]), undefined, true);
+      whole = { bytes: cut.bytes, art: (path) => ({ ...stored, picture: path }) };
     }
   }
+  return { source, prepared, kept, whole };
+}
+
+/** The art the token shows once saved, as its vellum is made from it: its whole art, else its picture, as each is stored. */
+function storedStill(app: App, art: EditedArt, lookArt: LookArt | undefined, editToken: EditTokenInput): Promise<ArtStill> {
+  if (art.whole) return Promise.resolve({ still: new Blob([art.whole.bytes]), moving: false });
+  if (lookArt) return vaultArtSource(app, lookArt.picture).load();
+  if (art.source && art.prepared) {
+    // Art kept as it is moves (a video's first frame, an animation's): it casts no shadow.
+    return art.kept ? cardArtSource(app, { file: art.source }, 'edited')!.load() : Promise.resolve({ still: art.prepared.image, moving: false });
+  }
+  return vaultArtSource(app, editToken.imagePath ?? '').load();
+}
+
+/**
+ * The look an edit saves: what the panel set, with the whole art kept where the picture and its crop stayed as they
+ * were, new where a picture was chosen or cut out of its paper, and none where only the stored crop changed (the
+ * cropped picture is then what is drawn); its vellum made from the art as it is stored. Everything it needs is written
+ * here, and `written` names it, for a record that fails to take back.
+ */
+async function editedLook(save: EditedPreviewSave, cropped: boolean, art: EditedArt, written: string[], vellum: CardVellumSave | null): Promise<TokenLook | undefined> {
+  const { app, preview, editToken } = save;
+  const { art: _art, ...chosen } = preview.look ?? {};
   const kept = async (path: Promise<string>): Promise<string> => {
     written.push(await path);
     return path;
   };
+  let lookArt: LookArt | undefined = cropped || preview.file ? undefined : editToken.look?.art;
+  if (art.whole) lookArt = art.whole.art(await kept(writeLookPicture(app, preview.name, art.whole.bytes, storedArtExtension(art.whole.bytes))));
   const held = new HeldPictureStore({
     background: (file) => kept(storeBackgroundPicture(app, file)),
     asItIs: (file, name) => kept(storePluginPicture(app, file, name)),
   });
-  const look: TokenLook = await held.look({ ...chosen, ...(art && { art }) }, preview.name);
-  const withVellum = await withSavedVellum(app, {
-    look: Object.keys(look).length > 0 ? look : undefined, showRing: save.framed, name: preview.name,
-    art: { still: vellum ? await vellumStill(app, art, wholeBytes, editToken).catch(() => new Blob()) : new Blob(), moving: false },
+  const look: TokenLook = await held.look({ ...chosen, ...(lookArt && { art: lookArt }) }, preview.name);
+  const still = vellum ? await storedStill(app, art, lookArt, editToken).catch(() => ({ still: new Blob(), moving: false })) : { still: new Blob(), moving: false };
+  return withSavedVellum(app, {
+    look: Object.keys(look).length > 0 ? look : undefined, showRing: save.framed, name: preview.name, art: still,
   }, vellum, (name, bytes) => kept(writeLookPicture(app, name, bytes, storedArtExtension(bytes))));
-  return withVellum;
-}
-
-/** The art an edited token's vellum is made from: its whole art as it is saved, else its stored picture. */
-async function vellumStill(app: App, art: LookArt | undefined, wholeBytes: ArrayBuffer | null, editToken: EditTokenInput): Promise<Blob> {
-  if (wholeBytes) return new Blob([wholeBytes]);
-  const file = app.vault.getAbstractFileByPath(art?.picture ?? editToken.imagePath ?? '');
-  return file instanceof TFile ? new Blob([await app.vault.readBinary(file)]) : Promise.reject(new Error('The token has no art to lay vellum behind.'));
 }
 
 /**
@@ -107,10 +145,14 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<number
   const { app, assetService, thumbnails, editToken, preview, tags, collectionId, mode } = save;
   const cropped = cropsStoredImage(preview, editToken, save.framed);
   const vellum = mode === 'token' ? await editedVellumPlan(app, preview, save.framed, vellumChanged(preview, editToken, cropped)) : null;
+  // One order: the art is read and converted, the look worked out from it as it will be stored, everything written,
+  // then the record changed; what a failure leaves is taken back.
+  const art = await readEditedArt(save, cropped, vellum?.cutPaper ?? false);
+  if (!art) return 0;
   const written: string[] = [];
   let look: TokenLook | undefined;
   try {
-    look = mode === 'token' ? await editedLook(save, cropped, written, vellum) : undefined;
+    look = mode === 'token' ? await editedLook(save, cropped, art, written, vellum) : undefined;
   } catch (error) {
     await takeBack(app, written);
     throw error;
@@ -133,19 +175,10 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<number
     return before?.type === 'token' || before?.type === 'map' ? before.thumbnailPath : undefined;
   };
   try {
-    const source = preview.file ?? (cropped || vellum?.cutPaper ? await storedImageFile(app, editToken) : null);
-    if (source) {
-      let prepared: ProcessedImage;
-      try {
-        prepared = await prepareSaveImage(source, preview, save.framed, save, undefined, vellum?.cutPaper ?? false);
-      } catch (error) {
-        console.error(`[TokenCreator] Failed to optimize ${preview.name}:`, error);
-        showNotice(t(`creator.${mode}.optimizeFailed`, { name: preview.name }));
-        await takeBack(app, written);
-        return 0;
-      }
-      const art = { storedPath: editToken.imagePath, name: preview.name, bytes: await prepared.image.arrayBuffer(), keptName: source.name, thumbnail: prepared.thumbnail };
-      await replaceStoredArt(app, thumbnails, art, async (replaced) => {
+    const { source, prepared } = art;
+    if (source && prepared) {
+      const stored = { storedPath: editToken.imagePath, name: preview.name, bytes: await prepared.image.arrayBuffer(), keptName: source.name, thumbnail: prepared.thumbnail };
+      await replaceStoredArt(app, thumbnails, stored, async (replaced) => {
         if (mode === 'map') prebuildMosaicCanvasAt(app, replaced.imagePath);
         return record(replaced);
       });

@@ -3,7 +3,10 @@ import { imageDimensions } from '../../imageProcessing/imageDimensions';
 import { renderVellumImage } from '../../imageProcessing/imageProcessing';
 import { storedArtExtension } from '../../services/assetImageFiles';
 import { writeLookPicture } from '../../services/storedArt';
-import { CLEAR_FOR_AUTO_VELLUM, vellumHue, vellumTint } from '../../tokenLooks/lookVellum';
+import { vellumHue, vellumTint } from '../../tokenLooks/lookVellum';
+import { vellumShows } from './vellumShows';
+
+export { vellumShows };
 import { TINT } from '../../imageProcessing/vellum';
 import type { LookBackground, Vellum } from '../../tokenLooks/lookTypes';
 import type { ShownLook } from '../../tokenLooks/shownLook';
@@ -51,12 +54,6 @@ export async function vellumPicture(order: VellumOrder, size: Size, signal?: Abo
   }, size.quality, { ...(signal && { signal }), background: size === QUICK_VELLUM });
   return { picture: image, clear: clear ?? 0 };
 }
-
-/** Whether a vellum whose art leaves `clear` of it shows: one that came by itself needs `CLEAR_FOR_AUTO_VELLUM`, a chosen one anything. */
-export const vellumShows = (clear: number, auto: boolean): boolean => clear >= (auto ? CLEAR_FOR_AUTO_VELLUM : CLEAR_FOR_CHOSEN);
-
-/** What of a chosen vellum must show: under less, the art covers all of it, a picture nothing would ever see. */
-const CLEAR_FOR_CHOSEN = 0.005;
 
 /** What makes two orders the same picture; null where the token shows no art to lie behind. */
 async function orderKey(order: VellumOrder, art: Blob, auto: boolean): Promise<string | null> {

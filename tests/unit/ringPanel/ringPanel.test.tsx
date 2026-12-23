@@ -97,7 +97,7 @@ describe('the ring panel', () => {
   it('tells a click at once, and only what was touched', async () => {
     const app = await appWithRings();
     // Art still being read: vellum is offered until it turns out that none of it shows through.
-    const reading: VellumArt = { sources: [{ key: 'art-being-read', load: () => new Promise(() => undefined) }], cutsPaper: true };
+    const reading: VellumArt = { tokens: [{ source: { key: 'art-being-read', load: () => new Promise(() => undefined) }, shown: () => look.shown }], cutsPaper: true };
     render(<Harness app={app} values={[value({ ring: 'ring_fire', colour: '#e93147' })]} vellumArt={reading} />);
     fireEvent.click(tile('Oak'));
     fireEvent.click(screen.getByRole('button', { name: 'Sage vellum' }));

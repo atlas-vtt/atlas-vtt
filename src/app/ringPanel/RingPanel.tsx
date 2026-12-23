@@ -60,7 +60,7 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', entr
   // The chosen tile takes focus as the panel opens, so keys reach the panel and not what opened it.
   const [focusRequest, setFocusRequest] = useState(1);
   const importer = useRingImport(app);
-  const readings = useArtReadings(part === 'all' ? vellumArt?.sources ?? [] : []);
+  const readings = useArtReadings(part === 'all' ? vellumArt?.tokens.map((token) => token.source) ?? [] : []);
 
   const tiles = useMemo((): TileRing[] => {
     const all: TileRing[] = [null, ...rings];

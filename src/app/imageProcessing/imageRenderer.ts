@@ -191,8 +191,8 @@ async function render(bitmap: ImageBitmap, source: Size, layout: Exclude<ImageLa
 
 /** What art shows through (`readSurface`), its small copy the result's image. */
 async function renderSurface(bitmap: ImageBitmap, layout: Extract<ImageLayout, { kind: 'surface' }>, quality: number): Promise<ImageJobResult> {
-  const { surface, copy } = await readSurface(bitmap, layout.maxSize, reduced);
-  return { image: await encodeImage(copy, quality), thumbnail: null, preview: null, sourcePreview: null, surface };
+  const { surface, copy, masks } = await readSurface(bitmap, layout.maxSize, reduced);
+  return { image: await encodeImage(copy, quality), thumbnail: null, preview: null, sourcePreview: null, surface, masks };
 }
 
 /**

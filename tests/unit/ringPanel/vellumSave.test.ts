@@ -13,7 +13,7 @@ import { createInMemoryApp } from '../../mocks/inMemoryVault';
 // its opening the art leaves clear that `vellum.clear` says.
 const whole = vi.hoisted(() => ({ convert: vi.fn(async () => ({ bytes: new Uint8Array([7, 7]).buffer, width: 200, height: 200 })) }));
 vi.mock('../../../src/app/ringPanel/wholeArt', () => ({ convertWholeArt: whole.convert }));
-const converted = vi.hoisted(() => ({ image: { arrayBuffer: async () => new Uint8Array([1, 2]).buffer } as Blob, thumbnail: null, preview: null, sourcePreview: null }));
+const converted = vi.hoisted(() => ({ image: new Blob([new Uint8Array([1, 2])]), thumbnail: null, preview: null, sourcePreview: null }));
 vi.mock('../../../src/app/packages/components/asset-manager/token-creator/tokenImages', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../../src/app/packages/components/asset-manager/token-creator/tokenImages')>(),
   cropTokenImage: async () => converted,

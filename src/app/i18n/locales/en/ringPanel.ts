@@ -37,7 +37,7 @@ export const ringPanel = {
   'ringPanel.vellumHue.ochre': 'Ochre vellum',
   'ringPanel.vellumHue.slate': 'Slate vellum',
   'ringPanel.vellumColour': 'Vellum in your colour',
-  'ringPanel.noVellum.fills': 'The art fills its square: nothing behind it shows',
+  'ringPanel.noVellum.fills': 'The art fills the opening: nothing behind it shows',
   'ringPanel.noVellum.opaque': 'Only see-through art shows vellum here',
   'ringPanel.backgroundPicture': 'Picture…',
   'ringPanel.fromVault': 'From the vault…',

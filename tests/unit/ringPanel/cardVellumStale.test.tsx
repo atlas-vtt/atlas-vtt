@@ -16,7 +16,7 @@ vi.mock('../../../src/app/ringPanel/vellum/makeVellum', async (importOriginal) =
 }));
 vi.mock('../../../src/app/imageProcessing/imageProcessing', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../../src/app/imageProcessing/imageProcessing')>(),
-  readArtSurface: async () => ({ surface: 'see-through', cutOut: null }),
+  readArtSurface: async () => ({ surface: 'see-through', copy: new Blob(), masks: { size: { width: 1, height: 1 }, alpha: { width: 1, height: 1, alpha: new Uint8Array([0]) }, cut: null } }),
 }));
 let made = 0;
 URL.createObjectURL = vi.fn(() => `blob:vellum-${++made}`);

@@ -1,5 +1,5 @@
 import type { LookBackground, TokenLook, Vellum } from '../tokenLooks/lookTypes';
-import { vellumToMake } from '../tokenLooks/lookVellum';
+import { isAutoVellum, vellumOf, vellumToMake } from '../tokenLooks/lookVellum';
 
 /**
  * What the ring panel shows and changes of one token. `ring` undefined follows the default ring;
@@ -37,13 +37,20 @@ export interface RingPanelEntry {
 export const MIXED = Symbol('mixed');
 export type Shared<T> = T | typeof MIXED;
 
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** What of a value is the GM's choice: a vellum is chosen by its colour, whatever picture each token's art made of it. */
+function choiceOf(key: keyof PanelValue, value: unknown): unknown {
+  if (key !== 'background') return value ?? null;
+  const vellum = vellumOf(value as LookBackground | null | undefined);
+  return vellum === null ? value ?? null : { vellum: typeof vellum === 'string' ? vellum.toLowerCase() : vellum };
+}
+
+const same = (key: keyof PanelValue, a: unknown, b: unknown): boolean => JSON.stringify(choiceOf(key, a)) === JSON.stringify(choiceOf(key, b));
 
 /** What every value says of `key`, or `MIXED` where they differ (nothing selected reads as mixed). */
 export function shared<K extends keyof PanelValue>(values: readonly PanelValue[], key: K): Shared<PanelValue[K]> {
   const [first, ...rest] = values;
   if (!first) return MIXED;
-  return rest.every((value) => same(value[key], first[key])) ? first[key] : MIXED;
+  return rest.every((value) => same(key, value[key], first[key])) ? first[key] : MIXED;
 }
 
 /** The ring a value shows: its own, the default where it follows that (`ring` undefined). */
@@ -59,6 +66,10 @@ export function panelValueOf(look: TokenLook | undefined, showRing: boolean | un
     over: look?.over !== undefined && look.over !== null,
   };
 }
+
+/** `value` as a token shows it: one that wears no ring (`wearsRing` false) shows no vellum that came with one, so the panel marks None. */
+export const withShownBackground = (value: PanelValue, wearsRing: boolean): PanelValue =>
+  (!wearsRing && isAutoVellum(value.background) ? { ...value, background: null } : value);
 
 /** No colour, stored where a colour below would show otherwise: white is none (`resolveShownLook`). */
 export const NO_COLOUR = '#ffffff';
