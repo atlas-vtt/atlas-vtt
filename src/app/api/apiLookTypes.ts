@@ -14,8 +14,8 @@ export const MAX_LOOK_EFFECTS = MAX_EFFECTS;
 
 /**
  * A picture handed to the API: new bytes (PNG, JPEG, WebP, AVIF, GIF or WebM, at most `PICTURE_LIMITS`), which Atlas copies
- * at the call and writes into the vault itself, or a picture already in the vault by its path, which Atlas names and
- * never moves, changes or deletes.
+ * at the call and writes into the vault itself, or a picture already in the vault by its path: a look names it where it
+ * lies and follows it when the GM moves it, a ring takes a copy beside its file. Atlas deletes no picture outside its own folder.
  */
 export type PictureInput = ArrayBuffer | { readonly path: string };
 
