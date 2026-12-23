@@ -116,7 +116,11 @@ describe('what players are sent of fog and lighting', () => {
         await table.set(next);
         await table.advance(INPUT_INTERVAL_MS);
         const listed = tokenLists(table.sent).at(-1)?.tokens.map((entry) => entry.name) ?? [];
-        const expected = generated.filter((entry) => entry.role === 'free' && sees(entry.id) === 'seen').map((entry) => entry.name);
+        // Seen as the GM's lighting would have it had no hidden token a light: one who stands in such a light alone stays unknown
+        const { tokens } = next.objects;
+        const unlit = Object.fromEntries(Object.entries(tokens).map(([id, { light, ...rest }]) => [id, rest.isHidden === true ? rest : { ...rest, light }] as [string, TokenEntity]));
+        const seen = gmPerception({ ...next, objects: { ...next.objects, tokens: unlit } }, GENERIC_SOURCE, MAP);
+        const expected = generated.filter((entry) => entry.role === 'free' && seen(entry.id) === 'seen').map((entry) => entry.name);
         expect(listed.sort(), `trial ${trial} step ${step}: the players' tokens`).toEqual(expected.sort());
       }
 

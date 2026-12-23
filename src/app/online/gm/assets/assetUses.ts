@@ -54,6 +54,8 @@ export const ASSET_USES = {
   art: { kind: 'image', rank: ASSET_RANKS.art },
   /** The picture the fog shows where it covers: with the art, since players see it over all the map fog hides. */
   fogPicture: { kind: 'image', rank: ASSET_RANKS.art },
+  /** What players see of the floors below theirs through its open parts, and where it is open: with the map it is seen through. */
+  below: { kind: 'image', rank: ASSET_RANKS.floorMap },
   /** An explored memory too large to go inline: after the map, since a newer one may replace it every few seconds. */
   explored: { kind: 'image', rank: ASSET_RANKS.mapLevels },
   /** An animated map's video. */

@@ -3,6 +3,7 @@ import type { ResolvedStatblock } from '../../../statblocks/model/resolvedTypes'
 import type { FieldValue } from '../../../statblocks/model/templateTypes';
 import { deepEqual } from '../../../statblocks/notes/listIdentity';
 import { readField, type FieldRead, type KeyedField } from '../../../statblocks/values/fieldValues';
+import { withCommentsKept } from './playerAccess.ts';
 import { drawnStatblock, type DrawnStatblock } from './statblockSheet.ts';
 import type { AssetStoring } from '../assets/assetUses.ts';
 
@@ -56,7 +57,7 @@ interface Entry {
   doubted: number;
   trusted: number;
   readonly written: Map<string, Held>;
-  /** The note as last read with what was written since: what is drawn and checked. */
+  /** The note as last read with what was written since, and as its player may change it (`withCommentsKept`): what is drawn and checked. */
   source: ResolvedStatblock | null | undefined;
   /** The drawing last asked for by each character whose statblock the note is, by the character's key. */
   readonly drawings: Map<string, Drawing>;
@@ -244,7 +245,7 @@ export class StatblockSheets {
       entry.source = undefined;
     }
     if (entry.resolved === undefined || entry.resolved === null) return entry.resolved;
-    entry.source ??= withWritten(entry.resolved, entry.written);
+    entry.source ??= withCommentsKept(withWritten(entry.resolved, entry.written));
     return entry.source;
   }
 }

@@ -5,7 +5,7 @@ import { randomHex } from '../../utils/randomHex';
 import { messageParts } from './assetServe.ts';
 import { companionTimers, type Timers } from './companionTimers.ts';
 import type { GateFrame } from './joinGate.ts';
-import { SendQueue } from './sendQueue.ts';
+import { liveKey, SendQueue, sendFrame } from './sendQueue.ts';
 import { Deadline, OPEN_TIMEOUT_MS, Pulse, WELCOME_TIMEOUT_MS } from './socketWatch.ts';
 
 export type TableStatus = 'connecting' | 'online' | 'stopped' | 'refused';
@@ -50,9 +50,6 @@ export function backoff(attempt: number, random: () => number = cryptoFraction):
 function cryptoFraction(): number {
   return (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) / 2 ** 32;
 }
-
-/** A `send` frame of a message as a batch carries it (`{"to":…,"body":…}`), so it is written out once. */
-const sendFrame = (entry: string): string => `{"v":${PROTOCOL_VERSION},"t":"send",${entry.slice(1)}`;
 
 /** A random id for the parts of one large message. */
 const partId = (): string => randomHex(12);
@@ -197,7 +194,12 @@ export class TableConnection {
   sendLive(body: GmMessage, key: string, to: string = ALL_PLAYERS): void {
     if (this.isGone(to)) return;
     const entry = JSON.stringify({ to, body });
-    this.queue.pushLive(`${to}\n${key}`, sendFrame(entry), to, entry);
+    this.queue.pushLive(liveKey(to, key), sendFrame(entry), to, entry);
+  }
+
+  /** The messages waiting to go with those of the next moment go now. */
+  hurry(): void {
+    this.queue.hurry();
   }
 
   /** Whether a message to `to` would reach nobody: no player is connected, or not that one. */
@@ -313,6 +315,7 @@ export class TableConnection {
     else if (frame.t === 'player-joined') {
       // A page that takes a seat from another gets nothing queued for that one: the relay says it joined, not that the other left, and it may be an older page.
       this.queue.drop((to) => to === frame.id);
+      if (!this.players.has(frame.id)) this.queue.joined(this.players);
       this.players.add(frame.id);
       this.events.joined({ id: frame.id, name: frame.name });
     } else if (frame.t === 'player-left') {

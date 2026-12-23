@@ -1,4 +1,5 @@
 import { addressAt, namesFile } from './addresses';
+import { WEB_LINK } from './surroundings';
 
 /** What goes on over a line break within a paragraph, past the quote marks of its next line. */
 const ON = '[ \\t]*(?:\\n[ \\t>]*)?';
@@ -35,33 +36,13 @@ const NAME = '[a-z][a-z0-9:_.-]*';
 const TAG = new RegExp(`<(/?)(${NAME})(?=[\\s/>])((?:"[^"]*"|'[^']*'|[^"'<>])*)>`, 'iy');
 /** A tag whose quotes or whose end are missing: a browser takes for its own whatever stands there. */
 const BROKEN_TAG = new RegExp(`<(/?)(${NAME})(?=[\\s/>])([^<>]*>|\\s[^<>]*?=[^<>]*?(?=\\n[ \\t>]*\\n|<|$))`, 'iy');
-/** An address in angle brackets, a declaration, and what a browser reads as a comment. */
-const ANGLES = /<(?:([^\s<>@:/]+@[^\s<>]+|(?:https?|mailto):[^\s<>]*)|[a-z][a-z0-9+.-]+:[^<>\n]*|[!?][^<>]*|\/[^<>]*)>/iy;
+/** Any other address in angle brackets, a declaration, and what a browser reads as a comment. */
+const ANGLES = /<(?:[a-z][a-z0-9+.-]+:[^<>\n]*|[!?][^<>]*|\/[^<>]*)>/iy;
 
-/** Elements whose content no page shows, or shows only where it cannot show the element. */
-const UNSHOWN = /^(?:script|style|template|iframe|object|svg|math|title|head|textarea|select|datalist|audio|video|canvas|map|noscript|noembed|noframes|xmp)$/i;
-const NO_CONTENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
 /** What stands on a line of its own on a page. */
 const APART = /^(?:address|article|aside|blockquote|br|dd|details|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|summary|table|td|th|tr|ul)$/i;
 /** A line in a quote, a list or a table, which a line break would take apart. */
 const HELD_TOGETHER = /^[ \t]*(?:[>|#*+-]|\d+[.)])/;
-
-const isHidden = (attributes: string): boolean => /(?:^|\s)hidden(?=[\s=/]|$)/i.test(attributes.replace(/"[^"]*"|'[^']*'/g, '""'))
-  || /style\s*=[^]*?(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse)|(?:opacity|font-size)\s*:\s*0(?![.\d]*[1-9]))/i.test(attributes);
-
-/** Where the element `name` ends whose content begins at `at` (`ends`: whether an end tag of its kind follows): past its end tag, else with its paragraph; a style or a script without one goes on to the end. */
-function elementEnd(text: string, name: string, at: number, ends: boolean): number {
-  const tags = new RegExp(`<(/?)${name}(?=[\\s/>])[^>]*>`, 'gi');
-  tags.lastIndex = at;
-  let depth = 1;
-  for (let found = ends ? tags.exec(text) : null; found !== null; found = tags.exec(text)) {
-    depth += found[1] === '/' ? -1 : 1;
-    if (depth === 0) return tags.lastIndex;
-  }
-  if (/^(?:script|style)$/i.test(name)) return text.length;
-  const blank = text.slice(at).search(/\n[ \t>]*\n/);
-  return blank < 0 ? text.length : at + blank;
-}
 
 /** The marks a checkbox is drawn by on the page, the only tags a text is sent with: Atlas's own words, never the note's. */
 const EMPTY_BOX = '<input type="checkbox">';
@@ -74,44 +55,36 @@ function tagWords(text: string, at: number, name: string, attributes: string): s
   return APART.test(name) ? ' ' : '';
 }
 
-/** A text with the words between its tags of HTML in place of them: no tag of its own is written out, and what a page would not show goes with its tag. The angle brackets around a link's address stay for the link to be read. */
+/** Where the angle brackets end that begin at `at` around a link's address (`](<Party/My note.md>)`); null where none do. */
+function linkAddressEnd(text: string, at: number): number | null {
+  const opening = /\]\([ \t]*(?:\n[ \t>]*)?$/.exec(text.slice(Math.max(0, at - 20), at));
+  const link = opening === null ? null : addressAt(text, at - opening[0].length + 1);
+  return link === null || link.address === null ? null : text.indexOf('>', at) + 1;
+}
+
+/**
+ * A text with the words between its tags of HTML in place of them: no tag of its own is written out.
+ * What a page hides with a tag is gone before (`hiddenIn`). The angle brackets around a link's address
+ * stay for the link to be read.
+ */
 export function withoutTags(text: string): string {
-  /** Where the last end tag of each kind stands, looked for once. */
-  const lastEnds = new Map<string, number>();
-  const lastEnd = (name: string): number => {
-    const kind = name.toLowerCase();
-    const last = lastEnds.get(kind) ?? text.toLowerCase().lastIndexOf(`</${kind}`);
-    lastEnds.set(kind, last);
-    return last;
-  };
   let read = '';
   let from = 0;
   for (let at = text.indexOf('<'); at >= 0; at = text.indexOf('<', Math.max(at + 1, from))) {
-    const opening = /\]\([ \t]*(?:\n[ \t>]*)?$/.exec(text.slice(Math.max(0, at - 20), at));
-    const address = opening === null ? null : addressAt(text, at - opening[0].length + 1);
-    if (address !== null && address.address !== null) {
-      read += text.slice(from, address.end);
-      from = address.end;
+    const address = linkAddressEnd(text, at);
+    if (address !== null) {
+      read += text.slice(from, address);
+      from = address;
       continue;
     }
-    const pattern = [TAG, ANGLES, BROKEN_TAG].find((each) => {
-      each.lastIndex = at;
-      return each.test(text);
-    });
-    if (pattern === undefined) continue;
-    const end = pattern.lastIndex;
-    pattern.lastIndex = at;
-    const found = pattern.exec(text);
-    read += text.slice(from, at);
-    from = end;
-    if (pattern === ANGLES) {
-      read += found?.[1] ?? '';
-      continue;
+    for (const pattern of [WEB_LINK, TAG, ANGLES, BROKEN_TAG]) {
+      pattern.lastIndex = at;
+      const found = pattern.exec(text);
+      if (found === null) continue;
+      read += text.slice(from, at) + (pattern === WEB_LINK ? found[1] ?? '' : pattern === ANGLES ? '' : tagWords(text, at, found[2] ?? '', found[3] ?? ''));
+      from = pattern.lastIndex;
+      break;
     }
-    const [, closing = '', name = '', attributes = ''] = found ?? [];
-    const holds = closing === '' && !NO_CONTENT.test(name) && !attributes.endsWith('/') && (UNSHOWN.test(name) || isHidden(attributes));
-    if (holds) from = elementEnd(text, name, end, lastEnd(name) >= end);
-    else if (!(NO_CONTENT.test(name) && isHidden(attributes))) read += tagWords(text, at, name, attributes);
   }
   return read + text.slice(from);
 }

@@ -218,6 +218,11 @@ export class OnlineControl {
     this.current?.roster.remove(playerId);
   }
 
+  /** Lets a player see together with another while Shared vision is off, or alone again. */
+  setSeesWith(playerId: string, otherId: string, together: boolean): void {
+    this.current?.roster.seats.setSeesWith(playerId, otherId, together);
+  }
+
   /**
    * Gives the campaign a new link, so the old one stops working; a running table starts again on it.
    * Where it could not start again (no Atlas tab, signed out) nothing changes and the GM is told why.

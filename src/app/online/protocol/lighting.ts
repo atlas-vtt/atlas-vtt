@@ -151,6 +151,9 @@ function parseZone(value: unknown): SharedZone | null {
   return { polygon: value.polygon, ambient: value.ambient, ...(value.colour !== undefined && { colour: value.colour }) };
 }
 
+/** Walls as light and sight read them, or null where the list or one of them is malformed. */
+export const parseWalls = (value: unknown): SharedWall[] | null => listOf(value, MAX_WALLS, parseWall);
+
 /** A scene's light zones, or null where the list or one of them is malformed. */
 export const parseZones = (value: unknown): SharedZone[] | null => listOf(value, MAX_ZONES, parseZone);
 
@@ -212,7 +215,7 @@ function parseHeld(value: unknown): SharedSight['held'][number] | null {
 /** The fields of a `lighting` message, or null for anything malformed. */
 export function parseLightingScene(value: Record<string, unknown>): SharedLightingScene | null {
   if (!isFiniteIn(value.cellSize, Number.MIN_VALUE, MAX_TOKEN_SIZE) || !isFiniteIn(value.unitDistance, Number.MIN_VALUE, MAX_COORDINATE)) return null;
-  const walls = listOf(value.walls, MAX_WALLS, parseWall);
+  const walls = parseWalls(value.walls);
   const zones = parseZones(value.zones);
   const senses = listOf(value.senses, MAX_SENSES, (entry) => (isRecord(entry) ? entry : null));
   if (walls === null || zones === null || senses === null) return null;

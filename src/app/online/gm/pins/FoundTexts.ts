@@ -10,6 +10,8 @@ import { foundHandout, pinNoteFile, readPinNote, type FoundHandout, type NoteRea
 export interface HeldNotes {
   entries(): readonly FoundLogEntry[];
   revise(entry: FoundLogEntry): void;
+  /** The links in the notes players hold may be others now. */
+  linksChanged(): void;
 }
 
 /** A found note as last handed on: where it was read, its link, and what its entry and assets hold. */
@@ -69,6 +71,7 @@ export class FoundTexts {
   /** Keeps the note of a new entry current and its assets stored. */
   keep(id: string, read: FoundRead, pin: FoundPin): void {
     this.kept.set(id, { path: read.reading.path, pin, handout: read.handout, links: { source: read.reading.path, targets: linksAsWritten(read.reading.body) } });
+    this.held.linksChanged();
     this.listen();
   }
 
@@ -87,6 +90,7 @@ export class FoundTexts {
     this.held.revise({ ...entry, pin });
     const kept = this.kept.get(id);
     this.kept.delete(id);
+    this.held.linksChanged();
     if (!readable) {
       // A read of the old link still under way is outrun: only the last read of an entry counts (`refresh`).
       this.reads.set(id, (this.reads.get(id) ?? 0) + 1);
@@ -122,7 +126,7 @@ export class FoundTexts {
   }
 
   private renamed(file: TAbstractFile, oldPath: string): void {
-    for (const [id, kept] of this.kept) if (kept.path === oldPath) this.kept.set(id, { ...kept, path: file.path });
+    for (const [id, kept] of this.kept) if (kept.path === oldPath) this.kept.set(id, { ...kept, path: file.path, links: { ...kept.links, source: file.path } });
     this.imageChanged(file);
   }
 

@@ -131,6 +131,26 @@ export function cpuFloorSource(sight: PictureBasis, party: PictureSources): Floo
   return { ...NO_CANVAS, tokenSource: () => party.tokenSource(), mapLayers: () => party.mapLayers(), basis: () => sight };
 }
 
+/**
+ * The GM's canvas as the source of a floor that hidden tokens light: the canvas counts their light, by which players would be
+ * told of what stands in it. Its tokens, fog and roof stay the canvas's; the light is `light`'s, which has none of theirs.
+ */
+export function playersCanvasSource(canvas: () => FloorSource, light: PictureBasis, party: EyesSight, tab: () => GmTab): (read: FloorSource) => FloorSource {
+  const basis = (): PictureBasis => {
+    const drawn = canvas().basis();
+    if (drawn === null) return light;
+    return {
+      ...drawn,
+      light: () => {
+        const told = drawn.light();
+        return told.lit && told.lighting !== null ? light.light() : told;
+      },
+    };
+  };
+  const picture = eyesPicture(party, basis, tab);
+  return (read) => ({ ...read, tokenSource: () => picture.tokenSource(), mapLayers: () => picture.mapLayers(), basis });
+}
+
 /** What a floor's shares read by name: the floor's picture and canvas, and the tab's rules. */
 export type FloorReads = Omit<GmTab, 'basis' | 'followsSight' | 'sourceOf'>;
 

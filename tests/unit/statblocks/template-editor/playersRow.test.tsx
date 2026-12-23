@@ -72,6 +72,16 @@ describe('the Players row of a tile\'s Options', () => {
     expect(session.steps).toBe(steps + 1);
   });
 
+  it('says of a value players may change that one with a comment in it is only read', () => {
+    flag.on = true;
+    const { frame } = mountEditor(new FakeSession(richTemplate()));
+    fireEvent.click(frame('stat-ac1'));
+    const words = /only read a value with a %%comment%%/;
+    expect(within(tileOptions()).getByText(words)).toBeDefined();
+    choose(tileOptions(), 'Can see');
+    expect(within(tileOptions()).queryByText(words)).toBeNull();
+  });
+
   it('gives a Metric Options that set all its numbers at once', () => {
     flag.on = true;
     const session = new FakeSession(richTemplate());

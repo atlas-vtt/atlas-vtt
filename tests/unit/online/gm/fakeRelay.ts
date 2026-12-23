@@ -136,6 +136,10 @@ export class RelayOutbox implements TableOutbox {
     this.queue.pushLive(`${to}\n${key}`, frame({ t: 'send', to, body }), to, JSON.stringify({ to, body }));
   }
 
+  hurry(): void {
+    this.queue.hurry();
+  }
+
   sendCode(message: YourCodeMessage, to: string): void {
     if (this.isGone(to)) return;
     this.queue.push(frame({ t: 'send', to, body: message }), to, JSON.stringify({ to, body: message }));
@@ -185,6 +189,7 @@ export class RelayOutbox implements TableOutbox {
 
   /** A player's page connects. */
   join(player: PlayerInfo): void {
+    if (!this.players.has(player.id)) this.queue.joined(this.players);
     this.players.add(player.id);
     this.pages.join(player.id);
     this.events.joined(player);

@@ -29,10 +29,10 @@ export interface FoundSharePorts {
   layers(): SceneShare['layers'] | null;
   /** The readable pin of the world map `player` knows as `alias` among those they were handed (`BookShare.signOf`), or null. */
   sign?(alias: string, player: string): WorldMapSign | null;
+  /** The links in the notes players found may be others now. */
+  linksChanged?(): void;
   /** A pin was found: who shows found pins shows it so. */
   found?(): void;
-  /** A note the log shows no line of was handed to a player, or changed: the links they hold are others. */
-  handedApart?(): void;
 }
 
 /** A pin a player opens, as the GM has it: the scene file it is saved in, its id there and the note it links. */
@@ -59,7 +59,7 @@ export class FoundShare {
 
   constructor(private readonly log: TableLog, private readonly ports: FoundSharePorts) {
     this.apart = new NotesApart((body, to) => ports.send(body, to));
-    this.texts = new FoundTexts(ports.app, { entries: () => this.entries(), revise: (entry) => this.revise(entry) }, ports.stored);
+    this.texts = new FoundTexts(ports.app, { entries: () => this.entries(), revise: (entry) => (this.logged(entry.id) === undefined ? this.apart : log).revise(entry), linksChanged: () => ports.linksChanged?.() }, ports.stored);
   }
 
   start(): void {
@@ -132,15 +132,13 @@ export class FoundShare {
     if (find !== undefined) {
       const { id, at, who, name } = find;
       this.apart.hand({ id, at, who, name, kind: 'found', ...note, pin: found }, from);
-      this.texts.keep(id, read, found);
-      return this.ports.handedApart?.();
+      return this.texts.keep(id, read, found);
     }
     const logged = atlasPlayerSettings(this.ports.app).logFoundPins !== false;
     const entry = this.log.pinFound(from, note, found, logged);
     if (entry === null) return;
     if (!logged) this.apart.hand(entry, from);
     this.texts.keep(entry.id, read, found);
-    if (!logged) this.ports.handedApart?.();
     this.ports.layers()?.update();
     this.ports.found?.();
   }
@@ -152,12 +150,6 @@ export class FoundShare {
     const view = line === undefined ? null : viewOf(line, to);
     if (view !== null) this.ports.send({ t: 'log-entry', entry: view }, to);
     return view !== null;
-  }
-
-  private revise(entry: FoundLogEntry): void {
-    if (this.logged(entry.id) !== undefined) return this.log.revise(entry);
-    this.apart.revise(entry);
-    this.ports.handedApart?.();
   }
 
   /** The log's line of the find `id`, or undefined where it shows none. */

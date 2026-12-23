@@ -135,7 +135,6 @@ async function session(): Promise<{ readonly harness: ShareHarness; readonly wir
   const laser = new FakeLaser();
   harness.marks = {
     measurements: { get: () => aura, subscribe: () => () => undefined }, laser, laserLook: () => ({ color: '#ff0059', size: 16 }), footprints: () => [],
-    seen: () => (tokenId) => harness.perception?.(tokenId) === 'seen',
   };
   harness.share.start();
   await harness.set(start);

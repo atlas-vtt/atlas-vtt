@@ -1,4 +1,5 @@
 import { isCount, parseAsset, parseAssetProgress, parseVideoAsset, type AssetProgress, type AssetRef } from './asset.ts';
+import type { BelowMessage } from './below.ts';
 import { isBookType, isPlayerBookType, parseBookCover, parseBookParts, parseBookMessage, parseBookTokenMessage, parsePlayerBookMessage, type BookMessage, type BookTokenMessage, type PlayerBookCover, type PlayerBookMessage, type PlayerBookParts } from './book.ts';
 import { isNoteLinkType, parseNoteAsk, parseNoteLinkMessage, type NoteLinkMessage, type PlayerNoteAsk } from './bookLinks.ts';
 import { parseSignFound, type PlayerSignFound } from './bookLevels.ts';
@@ -83,6 +84,8 @@ export type GmMessage =
   | { readonly t: 'fog'; readonly scene: string; readonly seq?: number; readonly fog: SharedFog; readonly edge?: SharedFogEdge; readonly look?: SharedFogLook }
   | ({ readonly t: 'lighting'; readonly scene: string } & SharedLightingScene)
   | ({ readonly t: 'sight'; readonly scene: string; readonly seq?: number } & SharedSight)
+  /** What the players see of the floors below theirs, through its open parts. */
+  | BelowMessage
   /** The change from the last `tokens`, `sight` or `fog` message to the next. */
   | DeltaMessage
   /** Where the tokens being dragged are now: the fast lane beside the token list, the latest wins. */

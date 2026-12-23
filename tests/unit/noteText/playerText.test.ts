@@ -54,12 +54,16 @@ describe('a text rewritten for a player', () => {
     expect(told).not.toHaveBeenCalled();
   });
 
+  it('keeps an address of the web in angle brackets as words', () => {
+    expect(read('See <https://example.com/a?b=c> or <mail@example.com>, not <obsidian://open?vault=x>.').text).toBe('See https://example.com/a?b=c or mail@example.com, not .');
+  });
+
   it('leaves words in brackets, dice and comparisons as they are', () => {
     const text = 'Roll [1d6][fire] on x[2] (half), f(x) and a [sic] (yes). 5 < 6 > 4, 2 <3 and [Mira]: come in, both of you.';
     expect(read(text).text).toBe(text);
   });
 
   it('reads a title without its comments, its links as words', () => {
-    expect(plainText('The [[NPCs/Orlok|baron]] %%is dead%%')).toBe('The baron');
+    expect(plainText('The [[NPCs/Orlok|baron]] %%is dead%%', 'Note')).toBe('The baron');
   });
 });

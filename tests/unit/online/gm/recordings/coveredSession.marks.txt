@@ -2,6 +2,7 @@
 ana * {"t":"marks","scene":"#0","lasers":[{"who":"benbenbenbenbenbenbe","color":"#66ffa9","size":16,"at":[100,100],"pts":[100,100,110,100],"on":true}],"measures":[]}
 ben * {"t":"marks","scene":"#0","lasers":[{"who":"benbenbenbenbenbenbe","color":"#66ffa9","size":16,"at":[100,100],"pts":[100,100,110,100],"on":true}],"measures":[]}
 # Ana's book covers her map, Ben points
+ben > {"t":"marks","scene":"#0","lasers":[{"who":"benbenbenbenbenbenbe","color":"#66ffa9","size":16,"at":[100,100],"pts":[100,100,110,100],"on":true}],"measures":[]}
 # Ana's map shows again
 ana > {"t":"marks","scene":"#0","lasers":[{"who":"benbenbenbenbenbenbe","color":"#66ffa9","size":16,"at":[100,100],"pts":[100,100,110,100],"on":true}],"measures":[]}
 # Ben's book covers his map, Ana points

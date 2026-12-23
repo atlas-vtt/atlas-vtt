@@ -1,6 +1,7 @@
 import { abilityLinkTarget, ASSET_CAPS, bookText, MAX_SHEET_TEXT, TEXT_MIME_TYPE, type AssetRef, type SheetText } from '../../protocol/index.ts';
 import { ASSET_USES, type AssetStoring } from '../assets/assetUses.ts';
 import { openingOf } from './bookTexts.ts';
+import { textForPlayers } from './valueForPlayers.ts';
 
 /** A text of a sheet as players fetch it whole: its reference, and the bytes it is stored as. */
 export interface SheetTextAsset {
@@ -40,9 +41,9 @@ export class SheetTexts {
     if (link !== null) this.names.set(abilityLinkTarget(list, key), link);
   }
 
-  /** A text as the sheet carries it: cleaned as a book's text, its opening cut at a word, and the whole text by hash where it is longer. */
+  /** A text as the sheet carries it: without the GM's comments (a template's own words may hold one too), cleaned as a book's text, its opening cut at a word, and the whole text by hash where it is longer. */
   of(value: string): SheetText {
-    const text = bookText(withinAsset(value), ASSET_CAPS.text) ?? '';
+    const text = bookText(withinAsset(textForPlayers(value, 'a statblock')), ASSET_CAPS.text) ?? '';
     const opening = openingOf(text, MAX_SHEET_TEXT);
     if (opening === text) return { opening };
     this.wanted.add(text);
