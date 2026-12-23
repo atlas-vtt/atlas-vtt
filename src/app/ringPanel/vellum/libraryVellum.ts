@@ -73,7 +73,7 @@ const asked = new WeakMap<App, Map<string, Asked>>();
  */
 export async function changeLibraryLook(app: App, token: LibraryVellumToken & { readonly id: string }, change: PanelChange, write: (look: LibraryLookWrite) => Promise<void>): Promise<void> {
   let tokens = asked.get(app);
-  if (!tokens) asked.set(app, tokens = new Map());
+  if (!tokens) asked.set(app, tokens = new Map<string, Asked>());
   const stored = { look: token.look, showRing: token.showRing !== false };
   const state: Asked = tokens.get(token.id) ?? { asked: stored, shown: stored, busy: 0, written: Promise.resolve(), making: new Set() };
   tokens.set(token.id, state);
