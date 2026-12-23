@@ -53,8 +53,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function Read({ scanJob, page }: { scanJob: Parameters<typeof panelOf>[0]; page: number }): React.JSX.Element {
-  const [viewer, dispatch] = useReducer(viewerReducer, undefined, () => initialViewer(page, 'spread'));
+function Read({ scanJob, page, paired }: { scanJob: Parameters<typeof panelOf>[0]; page: number; paired: boolean }): React.JSX.Element {
+  const [viewer, dispatch] = useReducer(viewerReducer, undefined, () => initialViewer(page, 'spread', paired));
   const value = useMemo(() => ({ viewer, dispatch }), [viewer]);
   const inbox = useMemo(() => new PlaceInbox(), []);
   const view = React.createElement('output', { key: 'page', 'data-page': viewer.page });
@@ -62,7 +62,7 @@ function Read({ scanJob, page }: { scanJob: Parameters<typeof panelOf>[0]; page:
 }
 
 /** The Read tab of a 400-page book without an outline, at `page`; every tenth page lies on its side. */
-function mounted(page = 0, kept: KeptView = freshView()): { readonly host: HTMLElement; readonly asked: Asked[] } {
+function mounted(page = 0, kept: KeptView = freshView(), paired = false): { readonly host: HTMLElement; readonly asked: Asked[] } {
   const asked: Asked[] = [];
   const draft = draftOf(bookPdf('f00d', 'Book.pdf', PAGES), [], { templateId: null, createMode: 'new', folder: 'Book' });
   const scanJob = sessionStandIn({
@@ -90,7 +90,7 @@ function mounted(page = 0, kept: KeptView = freshView()): { readonly host: HTMLE
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
-  act(() => root?.render(React.createElement(PanelProvider, { value: panel, children: React.createElement(Read, { scanJob, page }) })));
+  act(() => root?.render(React.createElement(PanelProvider, { value: panel, children: React.createElement(Read, { scanJob, page, paired }) })));
   return { host, asked };
 }
 
@@ -163,6 +163,13 @@ describe('the side panel\'s pages', () => {
     act(() => target?.click());
     expect(host.querySelector('output')?.dataset.page).toBe('43');
     expect(current()).toEqual(['44', '45']);
+  });
+
+  it('marks the pages of the spread in view where the first page has the second beside it', () => {
+    const { host } = mounted(41, freshView(), true);
+    wait(0);
+    const current = (): string[] => [...host.querySelectorAll('.asi-reader-side__thumb[aria-current="true"]')].map((button) => button.querySelector('.asi-reader-side__thumb-number')?.textContent ?? '');
+    expect(current()).toEqual(['41', '42']);
   });
 
   it('shows the pages whose number holds what is searched, a page on its side as low as its shape', () => {

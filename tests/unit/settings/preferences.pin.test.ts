@@ -28,7 +28,7 @@ interface Expected {
 }
 
 const DEFAULT_PLAYER_VIEW = {
-  showToolbar: false, showTokenNameplates: false, showNotePreviews: false, showWidgets: true, showInitiative: true, showDiceRolls: false,
+  showToolbar: false, showTokenNameplates: false, showNotePreviews: false, showWidgets: true, showInitiative: true, showInitiativeNumbers: false, showDiceRolls: false,
   showCommandPalette: false, showCursors: false, initiativeScale: 1, initiativePulse: false, turnBannerAtLists: false, turnDim: false,
   initiativeMaxCards: 0, playersDraw: false, playersOpenDoors: false, sharedVision: false, tickFoundPins: true, logFoundPins: true,
 };
@@ -110,10 +110,10 @@ const EXPECTED: Record<PreferenceName, Expected> = {
     stores: { initiativeDock: 'top', initiativeEdges: undefined, initiativeFacesPlayers: undefined }, again: { saves: false, notifies: 0 },
   },
   initiativeTurnOptions: {
-    empty: { banner: true, movesOnTurn: false },
-    malformed: { stored: { initiativeBanner: 'no', initiativeMovesOnTurn: 'yes' }, reads: { banner: true, movesOnTurn: false } },
-    change: { movesOnTurn: true }, reads: { banner: true, movesOnTurn: true },
-    stores: { initiativeBanner: true, initiativeMovesOnTurn: true }, again: { saves: false, notifies: 0 },
+    empty: { banner: true, movesOnTurn: false, playersRoll: true },
+    malformed: { stored: { initiativeBanner: 'no', initiativeMovesOnTurn: 'yes', initiativePlayersRoll: 'no' }, reads: { banner: true, movesOnTurn: false, playersRoll: true } },
+    change: { movesOnTurn: true }, reads: { banner: true, movesOnTurn: true, playersRoll: true },
+    stores: { initiativeBanner: true, initiativeMovesOnTurn: true, initiativePlayersRoll: true }, again: { saves: false, notifies: 0 },
   },
   experimental: {
     empty: false, malformed: { stored: { experimental: 'all' }, reads: false },

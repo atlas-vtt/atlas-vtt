@@ -22,14 +22,15 @@ beforeEach(() => {
 
 afterEach(() => host.remove());
 
-function draw(active: number, hidden: number[] = []): { list: HTMLElement; cards: HTMLElement[]; current: HTMLElement | null } {
+/** `seen`: the last turn the players saw, while a hidden combatant acts. */
+function draw(active: number, hidden: number[] = [], seen?: number): { list: HTMLElement; cards: HTMLElement[]; current: HTMLElement | null } {
   host.empty();
   const entries: PlayerInitiativeEntry[] = Array.from({ length: 12 }, (_, index) => ({
-    tokenId: `token-${index}`, name: `Combatant ${index}`, initiative: 20 - index,
+    id: `entry-${index}`, tokenId: `token-${index}`, name: `Combatant ${index}`, initiative: 20 - index,
     imagePath: PORTRAIT, order: index, isActive: index === active,
   }));
   const tokens = Object.fromEntries(entries.map(({ tokenId }, index): [string, TokenEntity] => [tokenId!, { id: tokenId!, kind: 'token', x: 0, y: 0, imagePath: PORTRAIT, showRing: false, ...(hidden.includes(index) ? { isHidden: true } : {}) }]));
-  const list = playersListOf({ entries, isActive: true, round: 1 }, tokens, { initiative: { mode: 'turn-order', roll: '1d20', firstSide: 'players' } });
+  const list = playersListOf({ entries, isActive: true, round: 1, ...(seen !== undefined && { seenTurn: { round: 1, holder: `entry-${seen}` } }) }, tokens, { initiative: { mode: 'turn-order', roll: '1d20', firstSide: 'players' } });
   renderPlayerInitiative(host, list, { showNames: true, mapShowsNameplates: true, portraitSrc: (src) => src });
   return {
     list: host.querySelector<HTMLElement>('.atlas-initiative-panel__list')!,
@@ -73,11 +74,14 @@ describe('the player initiative list shows who is on deck', () => {
     for (const card of [current!, cards[6]!, cards[7]!]) expectVisible(list, card);
   });
 
-  it('does not reveal or scroll to an opponent whose active turn is hidden', () => {
-    const { list, current } = draw(6, [6]);
-    expect(current).toBeNull();
+  it('stays at the last turn players saw while a hidden opponent acts', () => {
+    const before = draw(5, [6]);
+    const scrolled = before.list.scrollTop;
+    expect(before.current?.querySelector('img')?.alt).toBe('Combatant 5');
+    const { list, current } = draw(6, [6], 5);
+    expect(current?.querySelector('img')?.alt).toBe('Combatant 5');
     expect(list.textContent).not.toContain('Combatant 6');
-    expect(list.scrollTop).toBe(0);
+    expect(list.scrollTop).toBe(scrolled);
   });
 
   it('handles the last turn and the return to the first turn without changing the order', () => {

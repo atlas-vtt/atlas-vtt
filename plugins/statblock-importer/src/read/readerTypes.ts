@@ -50,6 +50,8 @@ export interface ReaderRecord {
    */
   readonly layout?: PageLayout;
   readonly zen?: boolean;
+  /** In two pages, the first page has the second beside it, as a book printed with art across its first two pages (alone where never chosen). */
+  readonly firstPagePaired?: true;
   /** Per-book reading tone independent of Obsidian's theme ('paper' when absent). */
   readonly tone?: PageTone;
   /** Per-book PDF layer visibility overrides keyed by layer name (only overrides differing from PDF defaults). */

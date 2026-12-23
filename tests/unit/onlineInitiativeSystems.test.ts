@@ -19,10 +19,11 @@ const entry = (tokenId: string, order: number, extra: Partial<InitiativeEntry> =
   id: tokenId, tokenId, name: tokenId, initiative: 0, initiativeModifier: 0, imagePath: '', isActive: false, isNPC: true, order, ...extra,
 });
 
-function share(initiative: InitiativeState, tokens: Record<string, TokenEntity>) {
+function share(initiative: InitiativeState, tokens: Record<string, TokenEntity>, showNumbers = true) {
   return sharedInitiative({
     state: { initiativeTrackerOpen: true, mapPath: 'map.atlasmap', tokenSettings: { showNameplates: true, hiddenResources: [], showInstanceBadges: false, tokenRingSize: 1 }, initiative, objects: { tokens } },
     shown: true,
+    showNumbers,
     showNames: true,
     rules: {} as RulesLookup,
     presets: [],
@@ -76,5 +77,23 @@ describe("the online players' list of a fight by cards", () => {
     // Numbered once a card is dealt, whatever number the entry holds
     expect(list?.combatants.map((c) => [c.initiative, c.turn, c.unnumbered])).toEqual([[3, true, undefined], [7, false, undefined], [0, false, true]]);
     expect(parseInitiative(JSON.parse(JSON.stringify(list)))).toEqual(list);
+  });
+});
+
+describe('the initiative numbers of the online players\' list', () => {
+  const sides = { first: 'players' as const, active: 'players', order: THREE.sides!, roll: '1d6', rolls: { 1: { players: 4, 'side-allies': 4, opponents: 2 } } };
+  const fights: Record<string, Partial<InitiativeState>> = {
+    'turn order': { entries: [entry('a', 0, { initiative: 17, isActive: true }), entry('b', 1, { awaitingInitiative: true })] },
+    cards: { cards: { deck: 10 }, entries: [entry('a', 0, { card: 3, isActive: true }), entry('b', 1)] },
+    sides: { sides, entries: [entry('a', 0), entry('b', 1)] },
+  };
+
+  it.each(Object.entries(fights))('never leave the GM in %s while players are not shown them', (_name, fight) => {
+    const told = (showNumbers: boolean) => share({ ...createDefaultInitiativeState(), isActive: true, round: 1, ...fight }, { a: token('a'), b: token('b') }, showNumbers);
+    expect(told(true)).toMatchObject({ numbers: true });
+    const list = told(false);
+    expect(list).not.toHaveProperty('numbers');
+    expect(list?.combatants.map((c) => [c.initiative, c.unnumbered])).toEqual([[0, undefined], [0, undefined]]);
+    expect(list?.sides?.every((side) => side.roll === null) ?? true).toBe(true);
   });
 });

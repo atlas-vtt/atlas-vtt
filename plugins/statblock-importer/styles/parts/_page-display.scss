@@ -98,7 +98,7 @@
       @include atlas-scrollbar;
     }
 
-    .asi-page-display__layer {
+    .asi-page-display__switch {
       @include atlas-flex-row($spacing-s);
       flex: none;
       justify-content: space-between;
@@ -113,7 +113,7 @@
       }
     }
 
-    .asi-page-display__layer-name {
+    .asi-page-display__switch-name {
       flex: 1 1 auto;
       min-width: 0;
       color: var(--text-normal);

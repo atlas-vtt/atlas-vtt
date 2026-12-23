@@ -17,20 +17,21 @@ import type { LiveMessage } from './live.ts';
 import type { LogMessage, PlayerLogMessage } from './log.ts';
 import { isPlayerLogType, parseLogMessage, parsePlayerLog } from './logParse.ts';
 import { parseLogPost, type PlayerLogPost } from './logPost.ts';
-import { parsePlayerRoll, parseRoll, parseRollDice, parseRollRefused, type PlayerRoll, type RollMessage, type RollRefused, type SharedRollDice } from './dice.ts';
+import { parsePlayerRoll, parseRoll, parseRollRefused, type PlayerRoll, type RollMessage, type RollRefused } from './dice.ts';
 import type { SharedAnnotations } from './annotations.ts';
 import { isPlayerDrawType, type DrawMine, type DrawRefused, type PlayerDrawMessage } from './draw.ts';
 import { parseDrawMine, parseDrawRefused, parsePlayerDraw } from './drawParse.ts';
 import { parsePinFound, type PlayerPinFound, type SensedMark, type SharedDoor, type SharedGrid, type SharedPin } from './mapLayers.ts';
 import { parseMapPlacement, type SharedMapPlacement } from './mapPlacement.ts';
 import { parseMarks, parsePlayerKept, parsePlayerMark, type MarksMessage, type PlayerCursor, type PlayerLaser, type PlayerMeasure, type PlayerMeasureDrop, type PlayerMeasureKeep } from './marks.ts';
+import { parseMine, parseRollAnswer, type MineMessage, type RollAnswer } from './mine.ts';
 import { isRecord } from './shape.ts';
-import { MAX_SCENE_ID, parseDragCancel, parseMoveRefused, parsePlayerFollow, parsePlayerMove, parsePlayerTurn, parseSnapGrid, parseTurnRefused, type MoveRefused, type PlayerDrag, type PlayerDragCancel, type PlayerFollow, type PlayerMove, type PlayerTurn, type SnapGrid, type TurnRefused } from './moves.ts';
+import { parseDragCancel, parseMoveRefused, parsePlayerFollow, parsePlayerMove, parsePlayerTurn, parseSnapGrid, parseTurnRefused, type MoveRefused, type PlayerDrag, type PlayerDragCancel, type PlayerFollow, type PlayerMove, type PlayerTurn, type SnapGrid, type TurnRefused } from './moves.ts';
 import { parseRules, type RulesMessage } from './rules.ts';
 import { parseTableMode, type TableModeMessage } from './tableMode.ts';
 import { isSceneId, parseSceneInput } from './sceneInput.ts';
 import { parsePlayerSoundState, parseSoundMessage, parseSoundPrepare, type PlayerSoundState, type SoundMessage, type SoundPrepare } from './sound.ts';
-import { MAX_TOKEN_SIZE, MAX_TOKENS, parseTokens, TOKEN_ID_PATTERN, type SharedToken } from './tokens.ts';
+import { MAX_TOKEN_SIZE, parseTokens, type SharedToken } from './tokens.ts';
 import type { SharedWidgetBar } from './widgets.ts';
 
 export { EXPLORED_INLINE_BYTES, MAX_EXPLORED_SERIAL } from './sceneInput.ts';
@@ -71,13 +72,7 @@ export type GmMessage =
    * snaps to when dropped (null: it does not snap). `seq` numbers it for the deltas that follow (`DeltaMessage`).
    */
   | { readonly t: 'tokens'; readonly scene: string; readonly seq?: number; readonly tokens: readonly SharedToken[]; readonly cell: number; readonly snap: SnapGrid | null }
-  /**
-   * Sent to one player: the ids of the tokens in scene `scene`'s list that are theirs, and of their
-   * combatants beside the map (`SharedCombatant.beside`; an older GM names none), and by id the dice a
-   * roll for one of them is made with where they are not the scene's (`SharedRules.dice`: its
-   * character's template names a set of its own). Added later: an older GM names no dice.
-   */
-  | { readonly t: 'mine'; readonly scene: string; readonly tokens: readonly string[]; readonly dice?: Readonly<Record<string, SharedRollDice>> }
+  | MineMessage
   /** How far the GM's uploads to the asset store have come. */
   | AssetProgress
   /**
@@ -162,7 +157,7 @@ export interface PlayerResync {
   readonly of: DeltaOf;
 }
 
-export type PlayerMessage = PlayerResync | PlayerMove | PlayerDrag | PlayerDragCancel | PlayerFollow | PlayerTurn | PlayerRoll | PlayerLaser | PlayerMeasure | PlayerMeasureKeep | PlayerMeasureDrop | PlayerCursor | PlayerLogMessage | PlayerBookMessage | PlayerBookParts | PlayerBookCover | BookTokenMessage | BookRestMessage | PlayerPinFound | PlayerSignFound | PlayerSoundState | PlayerDrawMessage | PlayerDoorAsk | PlayerBump | PlayerNoteAsk | PlayerLogPost;
+export type PlayerMessage = PlayerResync | PlayerMove | PlayerDrag | PlayerDragCancel | PlayerFollow | PlayerTurn | PlayerRoll | RollAnswer | PlayerLaser | PlayerMeasure | PlayerMeasureKeep | PlayerMeasureDrop | PlayerCursor | PlayerLogMessage | PlayerBookMessage | PlayerBookParts | PlayerBookCover | BookTokenMessage | BookRestMessage | PlayerPinFound | PlayerSignFound | PlayerSoundState | PlayerDrawMessage | PlayerDoorAsk | PlayerBump | PlayerNoteAsk | PlayerLogPost;
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
@@ -188,16 +183,6 @@ function parseScene(value: unknown): SharedScene | null | undefined {
   return map === null ? undefined : { id: value.id, map, lit: value.lit, ...sceneExtras(value), ...parseMapPlacement(value), ...sceneVideo(value) };
 }
 
-/** The dice of a player's tokens by id, only for tokens of `tokens`; entries that do not parse are left out, and so is a malformed whole. */
-function parseTokenDice(value: unknown, tokens: readonly string[]): Readonly<Record<string, SharedRollDice>> | undefined {
-  if (!isRecord(value) || Object.keys(value).length > MAX_TOKENS) return undefined;
-  const entries = tokens.flatMap((id) => {
-    const dice = Object.hasOwn(value, id) ? parseRollDice(value[id]) : undefined;
-    return dice === undefined ? [] : [[id, dice] as const];
-  });
-  return entries.length === 0 ? undefined : Object.fromEntries(entries);
-}
-
 /** A GM message as the client reads it, or null for anything malformed. */
 export function parseGmMessage(value: unknown): GmMessage | null {
   if (!isRecord(value)) return null;
@@ -215,13 +200,8 @@ export function parseGmMessage(value: unknown): GmMessage | null {
       if (tokens === null || snap === undefined || seq === null || typeof cell !== 'number' || !Number.isFinite(cell) || !(cell > 0) || cell > MAX_TOKEN_SIZE) return null;
       return { t: 'tokens', scene: value.scene, ...(seq !== undefined && { seq }), tokens, cell, snap };
     }
-    case 'mine': {
-      if (typeof value.scene !== 'string' || value.scene.length > MAX_SCENE_ID || !Array.isArray(value.tokens) || value.tokens.length > MAX_TOKENS) return null;
-      const tokens = value.tokens.filter((id): id is string => typeof id === 'string' && TOKEN_ID_PATTERN.test(id));
-      if (tokens.length !== value.tokens.length) return null;
-      const dice = parseTokenDice(value.dice, tokens);
-      return { t: 'mine', scene: value.scene, tokens, ...(dice !== undefined && { dice }) };
-    }
+    case 'mine':
+      return parseMine(value);
     case 'asset-progress':
       return parseAssetProgress(value);
     case 'part':
@@ -283,6 +263,7 @@ export function parsePlayerMessage(value: unknown): PlayerMessage | null {
   if (value.t === 'pin-found') return parsePinFound(value, isSceneId);
   if (value.t === 'sign-found') return parseSignFound(value);
   if (value.t === 'roll') return parsePlayerRoll(value);
+  if (value.t === 'roll-answer') return parseRollAnswer(value);
   if (value.t === 'laser' || value.t === 'measure' || value.t === 'cursor') return parsePlayerMark(value);
   if (value.t === 'measure-keep' || value.t === 'measure-drop') return parsePlayerKept(value);
   if (isPlayerDrawType(value.t)) return parsePlayerDraw(value);

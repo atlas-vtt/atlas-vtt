@@ -52,6 +52,7 @@ export const reader = {
   'reader.display.margins.vertical': 'Oben & unten',
   'reader.display.layers': 'PDF-Ebenen',
   'reader.display.layersReset': 'Zurücksetzen',
+  'reader.display.firstPageAlone': 'Erste Seite einzeln',
   'reader.side.contents': 'Inhalt',
   'reader.side.bookmarks': 'Lesezeichen',
   'reader.side.highlights': 'Markierungen',

@@ -66,8 +66,8 @@ export function MapTool({ viewer }: ToolProps): React.JSX.Element | null {
   const [preview, setPreview] = useState<{ readonly key: string; readonly canvas: OffscreenCanvas | null; readonly loading: boolean }>({ key: '', canvas: null, loading: false });
   const saving = useRef(false);
 
-  const view = viewOf(viewer.page, viewer.layout);
-  const slots = viewSlots(view, pageCount, viewer.layout);
+  const view = viewOf(viewer.page, viewer);
+  const slots = viewSlots(view, pageCount, viewer);
   const pages = shownPages(viewer, pageCount);
   const inView = `${viewer.layout}:${pages.join(',')}`;
   const inViewRef = useRef(inView);
