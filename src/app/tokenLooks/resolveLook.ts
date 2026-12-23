@@ -1,0 +1,95 @@
+import { isHexColor } from '../utils/hexColor';
+import { IRON_RING_ID } from './builtInRings';
+import { LOOK_SCALE, MAX_EFFECTS, type LookBackground, type LookHolder, type TokenLook } from './lookTypes';
+import type { PictureRef, ShownArt, ShownBackground, ShownEffect, ShownLook, ShownOver, ShownRing } from './shownLook';
+
+/** A placed token as a look is resolved for it: its own look and switch, and its live colour. */
+export interface LookedToken extends LookHolder {
+  readonly ringColor?: string | undefined;
+}
+
+/** The ring of `id` as the library has it now; null where it has none (deleted, or not there yet). */
+export type RingOf = (id: string) => ShownRing | null;
+
+const WHITE = '#ffffff';
+
+const colourOf = (value: string | undefined): string | null => (isHexColor(value) && value.toLowerCase() !== WHITE ? value : null);
+
+const inScale = (value: number): number => Math.min(LOOK_SCALE.max, Math.max(LOOK_SCALE.min, value));
+
+const vault = (path: string): PictureRef => ({ kind: 'vault', path });
+
+/**
+ * The ring one level chooses: its look's where that names one (`null` none), else none where its
+ * switch is off (a token from before looks, or kept true to a look), else undefined: the level below decides.
+ */
+function chosenRing({ look, showRing }: LookHolder): string | null | undefined {
+  if (look?.ring !== undefined) return look.ring;
+  return showRing === false ? null : undefined;
+}
+
+/**
+ * The id of the ring a token asks for, placed over library over the default ring (`null`: none).
+ * The ring it shows is another where that one is missing (`resolveShownLook`).
+ */
+export function wantedRing(placed: LookHolder, library: LookHolder | null, defaultRing: string | null): string | null {
+  const placedChoice = chosenRing(placed);
+  if (placedChoice !== undefined) return placedChoice;
+  const libraryChoice = library ? chosenRing(library) : undefined;
+  return libraryChoice !== undefined ? libraryChoice : defaultRing;
+}
+
+/** A field of the look a token shows: the placed token's where it changed it, else its library token's. */
+function field<K extends keyof TokenLook>(placed: LookHolder, library: LookHolder | null, key: K): TokenLook[K] | undefined {
+  const own = placed.look?.[key];
+  return own !== undefined ? own : library?.look?.[key];
+}
+
+function shownBackground(stored: LookBackground | null | undefined, ring: ShownRing | null): ShownBackground | null {
+  if (stored === null) return null;
+  if (stored === undefined) return ring?.background ? { kind: 'picture', picture: ring.background } : null;
+  if ('colour' in stored) return { kind: 'colour', colour: stored.colour };
+  if ('gradient' in stored) return { kind: 'gradient', colours: stored.gradient };
+  return { kind: 'picture', picture: vault(stored.picture) };
+}
+
+const OWN_ART: ShownArt = Object.freeze({ picture: null, scale: 1, x: 0, y: 0 });
+
+/**
+ * What a token shows (`ShownLook`): its library token's look with what was changed on the placed
+ * token over it, over the defaults. A ring that is missing shows as the default ring, and where
+ * that is missing too as iron; never an error, never an empty token.
+ */
+export function resolveShownLook(placed: LookedToken, library: LookHolder | null, defaultRing: string | null, ringOf: RingOf): ShownLook {
+  const wanted = wantedRing(placed, library, defaultRing);
+  const ring = wanted === null ? null : ringOf(wanted) ?? (defaultRing === null ? null : ringOf(defaultRing) ?? ringOf(IRON_RING_ID));
+  const art = field(placed, library, 'art');
+  const over = field(placed, library, 'over');
+  const effects = (field(placed, library, 'effects') ?? []).slice(0, MAX_EFFECTS).map((effect): ShownEffect => ({
+    picture: vault(effect.picture),
+    animation: effect.animation ? vault(effect.animation) : null,
+    span: inScale(effect.span),
+    at: effect.at,
+    tinted: effect.tint === true,
+  }));
+  const shownOver: ShownOver | null = over === undefined ? null : over === 'top' ? { kind: 'top' } : { kind: 'mask', mask: vault(over.mask) };
+  return {
+    ring,
+    colour: colourOf(placed.ringColor) ?? colourOf(field(placed, library, 'colour')),
+    background: shownBackground(field(placed, library, 'background'), ring),
+    art: art ? { picture: vault(art.picture), scale: inScale(art.scale), x: art.x, y: art.y } : OWN_ART,
+    over: shownOver,
+    effects: [...effects.filter(({ at }) => at === 'behind'), ...effects.filter(({ at }) => at === 'front')],
+  };
+}
+
+/**
+ * The look a placed token takes along where it leaves its library token behind (an encounter, a
+ * deleted library token): the library's look with the placed token's changes over it, and its switch
+ * kept true to it. Nothing where the library token has no look.
+ */
+export function carriedLook(placed: LookHolder, library: LookHolder | null): { look?: TokenLook; showRing?: boolean } {
+  if (!library?.look) return {};
+  const look: TokenLook = { ...library.look, ...placed.look };
+  return look.ring === undefined ? { look } : { look, showRing: look.ring !== null };
+}
