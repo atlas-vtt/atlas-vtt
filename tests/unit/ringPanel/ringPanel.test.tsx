@@ -103,7 +103,7 @@ describe('the ring panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sage vellum' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Over the top' }));
     fireEvent.click(tile('No ring'));
-    expect(changes()).toEqual([{ ring: 'atlas:oak' }, { vellum: '#8fa07e' }, { over: true }, { ring: null }]);
+    expect(changes()).toEqual([{ ring: 'atlas:oak' }, { vellum: '#93a07c' }, { over: true }, { ring: null }]);
   });
 
   it('says "mixed" by marking nothing where the tokens differ, and offers colour only to a token that wears a ring', async () => {

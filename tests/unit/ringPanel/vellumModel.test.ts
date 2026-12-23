@@ -8,7 +8,7 @@ import { vellumAsked } from '../../../src/app/ringPanel/vellum/liveVellum';
 import { vellumFrame } from '../../../src/app/ringPanel/vellum/vellumFrame';
 import { noVellumOf } from '../../../src/app/ringPanel/vellum/vellumArt';
 import { IRON_RING_ID, shownBuiltInRing } from '../../../src/app/tokenLooks/builtInRings';
-import { isAutoVellum, VELLUM_TO_MAKE, vellumHue, vellumOf, vellumToMake } from '../../../src/app/tokenLooks/lookVellum';
+import { isAutoVellum, VELLUM_TO_MAKE, vellumHue, vellumOf, vellumTint, vellumToMake } from '../../../src/app/tokenLooks/lookVellum';
 import type { TokenLook } from '../../../src/app/tokenLooks/lookTypes';
 import { readTokenLook } from '../../../src/app/tokenLooks/readLook';
 import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
@@ -33,6 +33,12 @@ describe('vellum as a look stores it', () => {
     expect(vellumOf({ picture: VELLUM.picture })).toBeNull();
     expect(vellumOf({ colour: '#9a7896' })).toBeNull();
     expect(vellumOf(null)).toBeNull();
+  });
+
+  it('leans toward a quiet colour less than toward the art\'s own, and toward a grey not at all', () => {
+    expect(vellumTint('#ff0000')).toBe(1);
+    expect(vellumTint('#8a96a0')).toBeLessThan(vellumTint('#c4a064'));
+    expect(vellumTint('#808080')).toBe(0.35);
   });
 
   it('follows a colour\'s hue, and a grey none', () => {

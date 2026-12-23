@@ -104,14 +104,14 @@ export function tagsFromText(text: string): string[] {
 }
 
 /**
- * Vellum in four fixed hues, beside the art's own: quiet and warm, as the art's own reads, none dark. Only their hue
- * counts (`vellumHue`): the vellum keeps its own lightness and softness.
+ * Vellum in four fixed hues, beside the art's own: quiet and warm, none dark. Their hue counts (`vellumHue`), and their
+ * saturation how far the vellum leans toward it (`vellumTint`); the vellum keeps its own lightness and softness.
  */
 export const VELLUM_HUES: readonly { readonly id: 'plum' | 'sage' | 'ochre' | 'slate'; readonly colour: string }[] = [
-  { id: 'plum', colour: '#9a7896' },
-  { id: 'sage', colour: '#8fa07e' },
+  { id: 'plum', colour: '#8c7a9e' },
+  { id: 'sage', colour: '#93a07c' },
   { id: 'ochre', colour: '#c4a064' },
-  { id: 'slate', colour: '#7f93a3' },
+  { id: 'slate', colour: '#8a96a0' },
 ];
 
 /** Ring colours offered as swatches, the token menu's Ring Color's own; any other comes from the colour picker. */

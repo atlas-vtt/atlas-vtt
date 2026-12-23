@@ -12,8 +12,8 @@ import { poreField, sample, skinFields } from './vellumNoise';
 
 const CREAM: Rgb = [246 / 255, 239 / 255, 224 / 255];
 const TAN: Rgb = [222 / 255, 207 / 255, 178 / 255];
-/** How far the vellum moves toward the art's hue. */
-const TINT = 0.9;
+/** How far the vellum moves toward the art's hue; a colour of the GM's own may move it less (`paintVellum`'s `tint`). */
+export const TINT = 0.9;
 /** Where the light sits, in frame units: behind a portrait's head. */
 const LIGHT = { x: 0.5, y: 0.4 };
 const CLOUDS = 0.036;
@@ -121,9 +121,9 @@ const gaussian = (random: () => number): number => Math.sqrt(-2 * Math.log(1 - r
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t, a[2] * (1 - t) + b[2] * t];
 
 /** The vellum's colours behind the head and at the rim, tinted toward `hue`. */
-function vellumColours(hue: number | null): VellumColours {
+function vellumColours(hue: number | null, tint = TINT): VellumColours {
   if (hue === null) return { inner: CREAM, outer: TAN };
-  return { inner: mix(CREAM, hsvToRgb(hue, 0.16, 0.965), TINT), outer: mix(TAN, hsvToRgb(hue, 0.3, 0.84), TINT) };
+  return { inner: mix(CREAM, hsvToRgb(hue, 0.16, 0.965), tint), outer: mix(TAN, hsvToRgb(hue, 0.3, 0.84), tint) };
 }
 
 /**
@@ -131,8 +131,8 @@ function vellumColours(hue: number | null): VellumColours {
  * light or deep enough to stand apart from art of mean lightness `subject`
  * (OKLab L; null where unknown).
  */
-export function paintVellum(size: number, hue: number | null, seed: string, subject: number | null = null): Uint8ClampedArray<ArrayBuffer> {
-  const { inner, outer } = withContrast(vellumColours(hue), subject);
+export function paintVellum(size: number, hue: number | null, seed: string, subject: number | null = null, tint = TINT): Uint8ClampedArray<ArrayBuffer> {
+  const { inner, outer } = withContrast(vellumColours(hue, tint), subject);
   const texture = vellumTexture(size, seed);
   const random = seededRandom(`${seed}:dither`);
   const pixels = new Uint8ClampedArray(new ArrayBuffer(size * size * 4));

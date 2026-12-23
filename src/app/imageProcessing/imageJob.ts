@@ -33,7 +33,7 @@ export interface FramePlacement {
  * keyed it out (`keyPaper`), else `rgb` (the vellum's tone when unset).
  */
 export type FrameBackdrop =
-  | { kind: 'vellum'; seed: string; hue?: number | null | undefined; shadow?: boolean | undefined }
+  | { kind: 'vellum'; seed: string; hue?: number | null | undefined; tint?: number | undefined; shadow?: boolean | undefined }
   | { kind: 'colour'; rgb: number }
   | { kind: 'paper'; rgb?: number | undefined }
   | { kind: 'image'; source: Blob | ImageBitmap; rect: readonly [number, number, number, number]; paper?: number | undefined };

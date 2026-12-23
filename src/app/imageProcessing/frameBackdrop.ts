@@ -71,7 +71,7 @@ function castShadow(ctx: OffscreenCanvasRenderingContext2D, art: ImageBitmap | O
 function drawVellum(ctx: OffscreenCanvasRenderingContext2D, frame: number, vellum: Extract<FrameBackdrop, { kind: 'vellum' }>, art: ImageBitmap | OffscreenCanvas, rect: Rect): void {
   const reading = readArt(art, rect, frame);
   const hue = vellum.hue === undefined ? reading.hue : vellum.hue;
-  ctx.putImageData(new ImageData(paintVellum(frame, hue, vellum.seed, reading.lightness), frame, frame), 0, 0);
+  ctx.putImageData(new ImageData(paintVellum(frame, hue, vellum.seed, reading.lightness, vellum.tint), frame, frame), 0, 0);
   if (vellum.shadow === false) return;
   const drop = reading.paintedShadow ? { ...DROP_SHADOW, alpha: DROP_SHADOW.alpha * PAINTED_SHADOW_DROP } : DROP_SHADOW;
   castShadow(ctx, art, rect, frame, drop);

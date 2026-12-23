@@ -46,3 +46,20 @@ export function vellumHue(colour: string): number | null {
   const hue = max === r ? ((g - b) / chroma + 6) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
   return hue / 6;
 }
+
+/** A colour's saturation from which its vellum moves as far toward its hue as the art's own does. */
+const FULL_TINT_SATURATION = 0.3;
+/** The least share of that a colour's vellum keeps, so even a greyish one shows its hue. */
+const LEAST_TINT = 0.35;
+
+/**
+ * How far toward its hue the vellum of `colour` moves, as a share of how far the art's own does: a quiet colour gives
+ * quiet vellum, nearer the vellum's own warm tone. Only the hue and this share count, never the colour's lightness.
+ */
+export function vellumTint(colour: string): number {
+  const value = Number.parseInt(colour.slice(1), 16);
+  const channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  const max = Math.max(...channels);
+  const saturation = max === 0 ? 0 : (max - Math.min(...channels)) / max;
+  return Math.min(1, Math.max(LEAST_TINT, saturation / FULL_TINT_SATURATION));
+}

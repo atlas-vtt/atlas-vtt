@@ -3,7 +3,8 @@ import { imageDimensions } from '../../imageProcessing/imageDimensions';
 import { renderVellumImage } from '../../imageProcessing/imageProcessing';
 import { storedArtExtension } from '../../services/assetImageFiles';
 import { writeLookPicture } from '../../services/storedArt';
-import { CLEAR_FOR_AUTO_VELLUM, vellumHue } from '../../tokenLooks/lookVellum';
+import { CLEAR_FOR_AUTO_VELLUM, vellumHue, vellumTint } from '../../tokenLooks/lookVellum';
+import { TINT } from '../../imageProcessing/vellum';
 import type { LookBackground, Vellum } from '../../tokenLooks/lookTypes';
 import type { ShownLook } from '../../tokenLooks/shownLook';
 import { frameKey, vellumFrame } from './vellumFrame';
@@ -43,9 +44,10 @@ export async function vellumPicture(order: VellumOrder, size: Size, signal?: Abo
   const frame = vellumFrame(order.shown, dimensions ?? { width: 1, height: 1 });
   if (!frame) return null;
   const hue = order.vellum === true ? undefined : vellumHue(order.vellum);
+  const tint = order.vellum === true ? undefined : vellumTint(order.vellum) * TINT;
   const { image, clear } = await renderVellumImage(art, {
     placement: frame.placement, aspect: frame.aspect, minSize: size.minSize, maxSize: size.maxSize,
-    vellum: { kind: 'vellum', seed: order.seed, ...(hue !== undefined && { hue }), ...(order.moving && { shadow: false }) },
+    vellum: { kind: 'vellum', seed: order.seed, ...(hue !== undefined && { hue }), ...(tint !== undefined && { tint }), ...(order.moving && { shadow: false }) },
   }, size.quality, { ...(signal && { signal }), background: size === QUICK_VELLUM });
   return { picture: image, clear: clear ?? 0 };
 }
