@@ -96,8 +96,8 @@ export class TokenShare {
    * a drop of a token the list kept where it was listed (the lane ends that drag now), and a list of other tokens.
    */
   update(): void {
-    if (this.othersSeen()) this.updateAtOnce();
-    else if (this.places.dropped(() => this.store.getState().heldTokens)) this.feed.updateNow();
+    if (!this.feed.paced) this.feed.update();
+    else if (this.places.dropped(() => this.store.getState().heldTokens) || this.othersSeen()) this.feed.updateNow();
     else this.feed.update();
   }
 
@@ -106,13 +106,9 @@ export class TokenShare {
    * same tokens' where none was worked out for `TOKEN_INTERVAL_MS`, else once that has passed, unless the store's next change comes first.
    */
   sightChanged(): void {
-    if (this.othersSeen()) this.updateAtOnce();
+    if (this.feed.soonDue) this.update();
+    else if (this.othersSeen()) this.feed.updateNow();
     else this.feed.soon(() => this.update());
-  }
-
-  private updateAtOnce(): void {
-    this.feed.updateNow();
-    this.ports.hurry?.();
   }
 
   /** Whether players see other tokens now than the last list of the shared scene held. */
@@ -157,7 +153,7 @@ export class TokenShare {
     const state = this.store.getState();
     const source = this.ports.tokenSource();
     if (!playable(state) || state.mapPath === null || source === null) return null;
-    return new Set(source.playerRollTokens(state.mapPath).keys());
+    return source.seenTokenIds?.(state.mapPath) ?? new Set(source.playerRollTokens(state.mapPath).keys());
   }
 
   /**
@@ -194,7 +190,8 @@ export class TokenShare {
   private build(scene: FeedScene, out: FeedOut): void {
     const built = this.read();
     if (built === null) return;
-    const { tokens, cell, snap, aliases, beside } = built;
+    const { tokens, cell, snap, aliases, beside, seenChanged } = built;
+    const wasListedIn = this.listedIn;
     // A combatant put beside the map, or hidden or shown there, changes which tokens are a player's while the list stays as it was
     const besideChanged = beside.size !== this.besideAliases.size || [...beside].some(([id, alias]) => this.besideAliases.get(id) !== alias);
     this.besideAliases = beside;
@@ -203,6 +200,7 @@ export class TokenShare {
       this.listedIds = new Map([...aliases].map(([id, alias]) => [alias, id]));
       this.listedAliases = aliases;
       this.places.sent(tokens);
+      if (wasListedIn === scene.id && seenChanged) this.ports.hurry?.();
     } else if (!besideChanged || this.listedIn !== scene.id) return;
     this.listed({ scene: scene.id, aliases: this.listedAliases, beside });
   }
@@ -211,7 +209,7 @@ export class TokenShare {
    * The list now with the players' ids of its tokens by GM id, or null while the scene loads or the
    * tab has no renderer.
    */
-  private read(): { readonly tokens: SharedToken[]; readonly cell: number; readonly snap: SnapGrid | null; readonly aliases: Map<string, string>; readonly beside: Map<string, string> } | null {
+  private read(): { readonly tokens: SharedToken[]; readonly cell: number; readonly snap: SnapGrid | null; readonly aliases: Map<string, string>; readonly beside: Map<string, string>; readonly seenChanged: boolean } | null {
     const state = this.store.getState();
     const source = this.ports.tokenSource();
     if (!playable(state) || state.mapPath === null || source === null) return null;
@@ -221,7 +219,7 @@ export class TokenShare {
     const { mapPath } = state;
     const seats = this.ports.seats;
     const shown = source.playerRollTokens(state.mapPath);
-    this.seen.listed(shown.keys());
+    const seenChanged = this.seen.listed(shown.keys());
     // The GM's numbers, as Atlas's player window shows them: on the tokens they see, and the combatants beside the map their list shows unless hidden
     const scene = sceneTokens(levelObjects(state));
     const inView = (id: string): boolean => (isOffMap(scene[id]) ? !hiddenFromPlayers(scene[id]) : shown.has(id));
@@ -270,6 +268,6 @@ export class TokenShare {
       const alias = this.besideAlias(id);
       return alias === undefined ? [] : [[id, alias]];
     }));
-    return { tokens: this.places.keep(tokens, state.heldTokens, (alias) => this.listedIds.get(alias)), cell: gridSize, snap: snapGridOf(state.grid), aliases, beside };
+    return { tokens: this.places.keep(tokens, state.heldTokens, (alias) => this.listedIds.get(alias)), cell: gridSize, snap: snapGridOf(state.grid), aliases, beside, seenChanged };
   }
 }

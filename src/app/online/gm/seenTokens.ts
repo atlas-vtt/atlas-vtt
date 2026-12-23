@@ -13,9 +13,12 @@ export class SeenTokens {
 
   constructor(private readonly now: () => number) {}
 
-  /** Notes the GM ids of the tokens a list is read with. */
-  listed(tokenIds: Iterable<string>): void {
-    this.seen = new Set(tokenIds);
+  /** Notes the GM ids of the tokens a list is read with, and whether they differ from the last list. */
+  listed(tokenIds: Iterable<string>): boolean {
+    const next = new Set(tokenIds);
+    const diff = next.size !== this.seen.size || [...next].some((id) => !this.seen.has(id));
+    this.seen = next;
+    return diff;
   }
 
   reset(): void {

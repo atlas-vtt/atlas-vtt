@@ -18,3 +18,10 @@ export function selectSight(sight: Sight, tokens: Record<string, TokenEntity>, p
   if (regions.length === sight.regions.length) return sight;
   return regions.length > 0 ? { all: false, regions } : NO_SIGHT;
 }
+
+/** Whether two sights hold the exact same region objects in the same order, so downstream memos stay valid. */
+export function sameSight(a: Sight, b: Sight): boolean {
+  if (a === b) return true;
+  if (a.all || b.all || a.regions.length !== b.regions.length) return false;
+  return a.regions.every((region, index) => region === b.regions[index]);
+}
