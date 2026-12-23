@@ -33,8 +33,8 @@ interface ReadRing {
 const freeze = Object.freeze;
 
 function urlOf(app: App, picture: PictureRef | null): string | undefined {
-  if (!picture) return undefined;
-  if (picture.kind === 'built-in') return builtInRingPicture(picture.ringId) ?? undefined;
+  if (picture?.kind === 'built-in') return builtInRingPicture(picture.ringId) ?? undefined;
+  if (picture?.kind !== 'vault') return undefined;
   const file = app.vault.getFileByPath(picture.path);
   return file ? app.vault.getResourcePath(file) : undefined;
 }
