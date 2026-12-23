@@ -7,6 +7,7 @@ import { Upload } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
 import { useAtlasUI } from '../../../react/root/AtlasUIContext';
 import { CreatorRingContext } from '../../../ringPanel/PreviewRing';
+import { useRingDefaults } from '../../../ringPanel/cardFrame';
 import { useCreatorPlugins } from './token-creator/useCreatorPlugins';
 import { pickFiles } from '../../../ringPanel/pickFiles';
 import { CloseButton } from '../primitives/CloseButton';
@@ -139,7 +140,10 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   const drop = useFileDrop(handleFiles, !choosingImages && !save.settling);
   // An edited token without its whole picture asks for it again before its art can rise over its ring.
   const chooseArt = useMemo(() => (editToken ? () => pickFiles(windowRef.current?.ownerDocument ?? activeDocument, { accept: 'image/*' }, handleFiles) : undefined), [editToken, handleFiles]);
-  const ringHost = useCreatorPlugins({ app, mode, previews, editToken: editToken ?? null, createTag, takesCards: isOpen && creating && mode === 'token', onCollection: setCollection, chooseArt });
+  const plugins = useCreatorPlugins({ app, mode, previews, editToken: editToken ?? null, createTag, takesCards: isOpen && creating && mode === 'token', onCollection: setCollection, chooseArt });
+  // Followed here once, not by each of hundreds of cards: whether a card is framed goes by it (`cardFramed`).
+  const ringDefaults = useRingDefaults(app);
+  const ringHost = useMemo(() => ({ ...plugins, ringDefaults }), [plugins, ringDefaults]);
   const { isDragging } = drop;
 
   const canSubmit = previews.previews.length > 0 && !isSubmitting && !save.saveBlocked && !isCreatingTag && assetService !== null;

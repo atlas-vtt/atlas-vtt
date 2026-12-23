@@ -17,15 +17,22 @@ import { RingPanel } from './RingPanel';
 import { RingPopover } from './RingPopover';
 import { useDefaultRing, useRingLibrary } from './useRingLibrary';
 import { useShownLook } from './useShownLook';
-import { cardFramed, useRingDefaults, type RingDefaults } from './cardFrame';
+import { cardFramed, ringDefaultsOf, type RingDefaults } from './cardFrame';
 
 /** What the creator lends its cards' panels: plugins' entries for the cards a panel is open for, and the way to choose an edited token's picture again. */
 export interface CreatorRingHost {
   readonly entriesFor?: (previews: readonly TokenPreview[]) => readonly RingPanelEntry[];
   readonly chooseArt?: (() => void) | undefined;
+  /** The default ring and the rings, followed once for all the creator's cards (`useRingDefaults`). */
+  readonly ringDefaults?: RingDefaults;
 }
 
 export const CreatorRingContext = createContext<CreatorRingHost>({});
+
+/** The ring defaults a card follows: its creator's; outside one, the vault's as they are now. */
+export function useCardRingDefaults(app: App | null): RingDefaults {
+  return useContext(CreatorRingContext).ringDefaults ?? ringDefaultsOf(app);
+}
 
 /** The natural size of the picture at `url`, once it has loaded. */
 function useImageSize(url: string): { width: number; height: number } | null {
@@ -72,7 +79,7 @@ function lookWithArt(shown: ShownLook, art: LookArt, url: string): PortraitLook 
  */
 export function useCardFigure(app: App, preview: TokenPreview, known?: { width: number; height: number }): CardLook {
   const shown = useShownLook(app, preview);
-  const defaults = useRingDefaults(app);
+  const defaults = useCardRingDefaults(app);
   const stored = keepsStoredArt(preview, defaults) ? preview.storedArt! : null;
   const loaded = useImageSize(stored || known ? '' : preview.previewUrl);
   const size = known ?? loaded;
@@ -99,7 +106,7 @@ function PreviewRingPanel({ app, previews, anchor, onChange, onClose }: Pick<Pre
   const host = useContext(CreatorRingContext);
   const first = previews[0]!;
   const figure = useCardFigure(app, first);
-  const defaults = useRingDefaults(app);
+  const defaults = useCardRingDefaults(app);
   const wholeArt = previews.every((preview) => preview.file !== null || keepsStoredArt(preview, defaults));
   return (
     <RingPopover anchor={anchor} onClose={onClose} label={t('ringPanel.title')}>

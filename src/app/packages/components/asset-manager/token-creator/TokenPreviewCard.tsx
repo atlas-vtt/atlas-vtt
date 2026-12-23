@@ -1,8 +1,8 @@
 import { TokenSizeSelect } from './TokenSizeSelect';
 import { CardFigure } from '../../../../ringPanel/CardFigure';
-import { PreviewRing, useOptionalApp } from '../../../../ringPanel/PreviewRing';
+import { PreviewRing, useCardRingDefaults, useOptionalApp } from '../../../../ringPanel/PreviewRing';
 import { previewLookPatch } from '../../../../ringPanel/creatorLook';
-import { cardFramed, useRingDefaults } from '../../../../ringPanel/cardFrame';
+import { cardFramed } from '../../../../ringPanel/cardFrame';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { cn } from '../../../../../utils/cn';
@@ -107,7 +107,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
 
   const app = useOptionalApp();
   const isCropEditable = mode === 'token';
-  const ringDefaults = useRingDefaults(app);
+  const ringDefaults = useCardRingDefaults(app);
   const framed = isCropEditable && cardFramed(preview, ringDefaults);
   const aspect = useImageAspect(preview.previewUrl);
   const wellSize = useWellSize(artElement);
