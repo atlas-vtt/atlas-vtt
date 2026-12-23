@@ -3,10 +3,10 @@
 @use '../kit/mixins' as *;
 @use 'reader' as reader;
 
-/// The note's width: room for a line of prose, inside the narrowest panel.
-$note-width: 320px;
-/// Past this height the note scrolls under Atlas's scrollbar.
-$note-height: 260px;
+/// The note's width and most height where the view has room for them; in a smaller one its popover holds it to the view
+/// (`useInsideView`). Past its height the note scrolls under Atlas's scrollbar.
+$note-width: 420px;
+$note-height: 400px;
 
 @mixin highlight-note {
   .asi-importer {
@@ -16,9 +16,13 @@ $note-height: 260px;
     .asi-reader-note {
       --file-margins: 0px;
       box-sizing: border-box;
-      width: min(#{$note-width}, 70vw);
+      width: $note-width;
+      max-width: 100%;
+      min-height: 0;
       max-height: $note-height;
       overflow-y: auto;
+      // At its end the note keeps the wheel: neither the zoomed pages nor the map behind scroll on.
+      overscroll-behavior: contain;
       color: var(--text-normal);
       font-family: var(--font-text);
       font-size: var(--font-text-size);

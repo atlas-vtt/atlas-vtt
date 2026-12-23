@@ -92,6 +92,19 @@ describe('the wheel and a highlight\'s note', () => {
     }
   });
 
+  it('scrolls the note and leaves zoomed pages where they lie', async () => {
+    const one = await opened(LONG);
+    const spread = part(one, '.asi-book-spread');
+    act(() => { part(one, '.asi-reader-popover__row').dispatchEvent(new WheelEvent('wheel', { deltaY: -120, ctrlKey: true, bubbles: true, cancelable: true })); });
+    await settle(800);
+    const from = [spread.scrollTop, spread.scrollLeft];
+    await notch(part(one, '.asi-reader-note'), 120);
+    await notch(part(one, '.asi-reader-popover__row'), 120);
+    expect([
+      spread.scrollHeight > spread.clientHeight + 50, part(one, '.asi-reader-note').scrollTop > 180, [spread.scrollTop, spread.scrollLeft], shownPage(one),
+    ]).toEqual([true, true, from, '4']);
+  });
+
   it('turns no page over a note short enough to show whole', async () => {
     const one = await opened('Bones in the moss');
     await notch(part(one, '.asi-reader-note'), 120);

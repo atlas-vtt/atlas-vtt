@@ -3,6 +3,8 @@
 ## 0.1.3
 
 - Choose per book whether the first page stands on its own in the two-page layout (**Page appearance** → **First page on its own**), so maps and art printed across facing pages line up.
+- Scrolling over a highlight's note, or while you type in it, now scrolls the note and no longer turns the page.
+- The note on a highlight is wider and taller before it starts to scroll.
 
 ## 0.1.2
 
