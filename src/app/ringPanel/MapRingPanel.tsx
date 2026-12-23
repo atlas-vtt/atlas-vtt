@@ -1,4 +1,4 @@
-import React, { useSyncExternalStore } from 'react';
+import React, { useEffect, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { App } from 'obsidian';
 import type { StoreApi } from 'zustand';
@@ -13,7 +13,7 @@ import { t } from '../i18n';
 import { portraitPictureUrl } from '../tokenLooks/portraitLook';
 import { artSrc } from '../services/artStills';
 import { normalizeImagePath } from '../utils/pathUtils';
-import { placedChange, placedLibraryToken, placedPanelValue } from './placedLook';
+import { changePlacedLooks, placedPanelValue } from './placedLook';
 import { RingPanel } from './RingPanel';
 import { RingPopover } from './RingPopover';
 
@@ -39,13 +39,20 @@ interface MapRingPanelProps {
   onClose: () => void;
 }
 
+/** A count that goes up whenever the looks change: a ring deleted or renamed, the default ring, a library token's look. */
+const looksChanged = (listener: () => void): (() => void) => lookSource.onChange(() => { looksRevision++; listener(); });
+let looksRevision = 0;
+
 function MapRingPanel({ app, store, ids, at, onClose }: MapRingPanelProps): React.JSX.Element | null {
   const tokens = useSyncExternalStore(store.subscribe, () => mapTokens(levelObjects(store.getState())));
+  useSyncExternalStore(looksChanged, () => looksRevision);
   const chosen = ids.flatMap((id) => tokens[id] ?? []);
   const first = chosen[0];
   const look = first ? lookSource.shownLook(first) : null;
   const whole = look?.art.picture?.kind === 'vault' ? look.art.picture.path : null;
   const art = first ? tokenArtUrl(app, first, whole) : null;
+  // Its tokens went (deleted, undone, another floor): the panel goes with them.
+  useEffect(() => { if (!first) onClose(); }, [first, onClose]);
   if (!first || !look) return null;
   return (
     <RingPopover anchor={at} onClose={onClose} label={t('ringPanel.title')}>
@@ -55,13 +62,7 @@ function MapRingPanel({ app, store, ids, at, onClose }: MapRingPanelProps): Reac
         look={{ shown: look, pictureUrl: portraitPictureUrl }}
         art={art}
         wholeArt={whole !== null}
-        onChange={(change) => {
-          const current = mapTokens(levelObjects(store.getState()));
-          store.getState().updateTokens(ids.flatMap((id) => {
-            const token = current[id];
-            return token ? [{ id, changes: placedChange(token, change, placedLibraryToken(app, token)?.look) }] : [];
-          }));
-        }}
+        onChange={(change) => changePlacedLooks(app, store, ids, change)}
       />
     </RingPopover>
   );

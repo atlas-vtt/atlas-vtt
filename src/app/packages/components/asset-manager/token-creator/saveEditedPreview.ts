@@ -1,4 +1,4 @@
-import { TFile, type App } from 'obsidian';
+import type { App } from 'obsidian';
 import type { AssetService } from '../../../../services/AssetService';
 import type { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
 import { replaceStoredArt, type StoredArt } from '../../../../services/storedArt';
@@ -20,9 +20,8 @@ import { storedArtExtension } from '../../../../services/assetImageFiles';
 import type { LookArt, TokenLook } from '../../../../tokenLooks/lookTypes';
 import { showNotice } from '../../../../ui/notice';
 import { cardSaved } from '../../../../api/apiCardEdits';
-import { trashVaultItems } from '../../../../utils/trashVaultItem';
 import { HeldPictureStore } from '../../../../ringPanel/heldPictures';
-import { storeBackgroundPicture, storePluginPicture } from '../../../../ringPanel/backgroundPicture';
+import { storeBackgroundPicture, storePluginPicture, takeBack } from '../../../../ringPanel/backgroundPicture';
 import { trashReplacedLookPictures } from '../../../../services/tokenLooks/replacedLookPictures';
 
 export interface EditedPreviewSave extends SaveImageContext {
@@ -33,17 +32,19 @@ export interface EditedPreviewSave extends SaveImageContext {
   preview: TokenPreview;
   tags: string[];
   collectionId: string;
+  /** Whether the card shows a ring (`cardFramed`): its picture is then cropped to the circle. */
+  framed: boolean;
 }
 
 /**
  * An edit without an upload crops the stored image when zoom or position changed,
  * or the ring was just turned on (the stored image is then the whole artwork).
  */
-function cropsStoredImage(preview: TokenPreview, editToken: EditTokenInput): boolean {
+function cropsStoredImage(preview: TokenPreview, editToken: EditTokenInput, framed: boolean): boolean {
   if (preview.file) return false;
   const { imageScale, imagePosition } = preview;
-  const initial = cropReset(preview);
-  return (preview.showRing !== false && editToken.showRing === false) || imageScale !== initial.imageScale || imagePosition.x !== 0 || imagePosition.y !== 0;
+  const initial = cropReset(preview, framed);
+  return (framed && editToken.showRing === false) || imageScale !== initial.imageScale || imagePosition.x !== 0 || imagePosition.y !== 0;
 }
 
 /**
@@ -61,7 +62,7 @@ async function editedLook(save: EditedPreviewSave, cropped: boolean, written: st
       const whole = await convertWholeArt(preview.file);
       const path = await writeAssetFile(app, preview.name, whole.bytes, storedArtExtension(whole.bytes));
       written.push(path);
-      art = cardArt(path, preview.imageScale, preview.imagePosition, whole, preview.showRing !== false);
+      art = cardArt(path, preview.imageScale, preview.imagePosition, whole, save.framed);
     } catch (error) {
       console.warn(`[TokenCreator] ${preview.name} is saved without its whole art`, error);
       art = undefined;
@@ -79,23 +80,23 @@ async function editedLook(save: EditedPreviewSave, cropped: boolean, written: st
   return Object.keys(look).length > 0 ? look : undefined;
 }
 
-/** Trashes the files an edit wrote for a record that was not saved. */
-async function takeBack(app: App, written: readonly string[]): Promise<void> {
-  const files = written.flatMap((path) => {
-    const file = app.vault.getAbstractFileByPath(path);
-    return file instanceof TFile ? [file] : [];
-  });
-  await trashVaultItems(app, files, (file, error) => {
-    if (error) console.error('[TokenCreator] Could not take back a picture of an edit that was not saved:', file.path, error);
-  });
-}
-
 /**
  * Updates the edited asset from its single preview, writing a new image only when one was
- * uploaded or the crop changed. Returns the number of assets saved (0 or 1).
+ * uploaded or the crop changed. Returns the number of assets saved (0 or 1). The pictures of its
+ * look are stored first: where one fails, nothing of the edit is saved and the error reaches the caller.
  */
 export async function saveEditedPreview(save: EditedPreviewSave): Promise<number> {
   const { app, assetService, thumbnails, editToken, preview, tags, collectionId, mode } = save;
+  const cropped = cropsStoredImage(preview, editToken, save.framed);
+  const written: string[] = [];
+  let look: TokenLook | undefined;
+  try {
+    look = mode === 'token' ? await editedLook(save, cropped, written) : undefined;
+  } catch (error) {
+    await takeBack(app, written);
+    throw error;
+  }
+  let lookStored = false;
   /** Names the edit in the asset's record, with the art that replaced its own; returns the thumbnail it named before. */
   const record = async (replaced?: StoredArt): Promise<string | undefined> => {
     const before = await assetService.getAssetById(editToken.id);
@@ -105,37 +106,37 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<number
       ...(replaced && { thumbnailPath: replaced.thumbnailPath }),
     });
     if (mode === 'token') {
-      const written: string[] = [];
-      const look = await editedLook(save, cropped, written);
       // Through the ring sync, which keeps the switch older versions read true on the token and its copies on maps.
-      try {
-        await setLibraryTokenLook(app, { id: editToken.id, imagePath: replaced?.imagePath ?? editToken.imagePath ?? editToken.imageUrl }, look, ringSwitch(look, preview.showRing));
-      } catch (error) {
-        await takeBack(app, written);
-        throw error;
-      }
+      await setLibraryTokenLook(app, { id: editToken.id, imagePath: replaced?.imagePath ?? editToken.imagePath ?? editToken.imageUrl }, look, ringSwitch(look, preview.showRing));
+      lookStored = true;
       if (before?.type === 'token') await trashReplacedLookPictures(app, assetService, before, look);
     }
     return before?.type === 'token' || before?.type === 'map' ? before.thumbnailPath : undefined;
   };
-  const cropped = cropsStoredImage(preview, editToken);
-  const source = preview.file ?? (cropped ? await storedImageFile(app, editToken) : null);
-  if (source) {
-    let prepared: ProcessedImage;
-    try {
-      prepared = await prepareSaveImage(source, preview, save);
-    } catch (error) {
-      console.error(`[TokenCreator] Failed to optimize ${preview.name}:`, error);
-      showNotice(t(`creator.${mode}.optimizeFailed`, { name: preview.name }));
-      return 0;
+  try {
+    const source = preview.file ?? (cropped ? await storedImageFile(app, editToken) : null);
+    if (source) {
+      let prepared: ProcessedImage;
+      try {
+        prepared = await prepareSaveImage(source, preview, save.framed, save);
+      } catch (error) {
+        console.error(`[TokenCreator] Failed to optimize ${preview.name}:`, error);
+        showNotice(t(`creator.${mode}.optimizeFailed`, { name: preview.name }));
+        await takeBack(app, written);
+        return 0;
+      }
+      const art = { storedPath: editToken.imagePath, name: preview.name, bytes: await prepared.image.arrayBuffer(), keptName: source.name, thumbnail: prepared.thumbnail };
+      await replaceStoredArt(app, thumbnails, art, async (replaced) => {
+        if (mode === 'map') prebuildMosaicCanvasAt(app, replaced.imagePath);
+        return record(replaced);
+      });
+    } else {
+      await record();
     }
-    const art = { storedPath: editToken.imagePath, name: preview.name, bytes: await prepared.image.arrayBuffer(), keptName: source.name, thumbnail: prepared.thumbnail };
-    await replaceStoredArt(app, thumbnails, art, async (replaced) => {
-      if (mode === 'map') prebuildMosaicCanvasAt(app, replaced.imagePath);
-      return record(replaced);
-    });
-  } else {
-    await record();
+  } catch (error) {
+    // Pictures of a look that was never stored belong to nothing.
+    if (!lookStored) await takeBack(app, written);
+    throw error;
   }
   cardSaved(preview.id, editToken.id);
   const stored = await assetService.getAssetById(editToken.id);

@@ -1,4 +1,4 @@
-import type { App } from 'obsidian';
+import { TFile, type App } from 'obsidian';
 import type { ContextMenuEntry } from '../react/components/context-menu/AtlasContextMenu';
 import { IMAGE_PRESETS, optimizeImage } from '../imageProcessing/imageProcessing';
 import { storedArtExtension } from '../services/assetImageFiles';
@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { showNotice } from '../ui/notice';
 import { pickVaultPicture } from '../ui/vaultPicturePicker';
 import { runInBackground } from '../utils/backgroundTask';
+import { trashVaultItems } from '../utils/trashVaultItem';
 import { HeldPictureStore, holdPicture } from './heldPictures';
 import type { TokenLook } from '../tokenLooks/lookTypes';
 import { pickFiles } from './pickFiles';
@@ -31,9 +32,34 @@ export async function storePluginPicture(app: App, file: File, name: string): Pr
   return writeAssetFile(app, name, await file.arrayBuffer(), file.name.slice(file.name.lastIndexOf('.') + 1));
 }
 
-/** `look` with the pictures the panel held stored as backgrounds are, as a dialog saves a placed token. */
-export const storeHeldPictures = <T extends TokenLook | undefined>(app: App, look: T): Promise<T> =>
-  new HeldPictureStore({ background: (file) => storeBackgroundPicture(app, file), asItIs: (file, name) => storePluginPicture(app, file, name) }).look(look, 'token');
+/** Trashes files a save wrote for a record that was not saved: they belong to nothing. */
+export async function takeBack(app: App, written: readonly string[]): Promise<void> {
+  const files = written.flatMap((path) => {
+    const file = app.vault.getAbstractFileByPath(path);
+    return file instanceof TFile ? [file] : [];
+  });
+  await trashVaultItems(app, files, (file, error) => {
+    if (error) console.error('[Atlas] Could not take back a picture of a save that failed:', file.path, error);
+  });
+}
+
+/**
+ * `look` with the pictures the panel held stored as backgrounds are, as a dialog saves a placed token. Where one
+ * cannot be stored, those stored before it are taken back and the error reaches the caller.
+ */
+export async function storeHeldPictures<T extends TokenLook | undefined>(app: App, look: T): Promise<T> {
+  const written: string[] = [];
+  const kept = async (path: Promise<string>): Promise<string> => {
+    written.push(await path);
+    return path;
+  };
+  try {
+    return await new HeldPictureStore({ background: (file) => kept(storeBackgroundPicture(app, file)), asItIs: (file, name) => kept(storePluginPicture(app, file, name)) }).look(look, 'token');
+  } catch (error) {
+    await takeBack(app, written);
+    throw error;
+  }
+}
 
 /**
  * Where a background picture comes from: the vault, or the computer. One from the computer is stored at once, or,

@@ -49,7 +49,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   const { assetService, failed: libraryFailed, collections } = useAssetCatalog(app, isOpen);
   // Creating keeps its work when the creator closes (decision #11); editing a token keeps nothing.
   const creating = !editToken;
-  const previews = useTokenPreviews(mode, creating);
+  const previews = useTokenPreviews(mode, creating, app);
   const [source, setSource] = useState<CreatorSource>(initialSource);
   const [importController, setImportController] = useState(() => new AbortController());
   const [importRunning, setImportRunning] = useState(false);
@@ -125,8 +125,9 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
       const tags = current?.tags ?? editToken.tags;
       const showRing = current?.showRing ?? editToken.showRing ?? true;
       const size = current?.size ?? editToken.size;
-      previews.reset(null);
-      previews.addImages([{ file, name, tags, showRing, size }]);
+      // The new picture takes the card's place and keeps its look; only the whole art it replaces goes.
+      const { art: _art, ...look } = (current ? current.look : editToken.look) ?? {};
+      previews.addImages([{ file, id: current?.id ?? editToken.id, name, tags, showRing, size, ...(Object.keys(look).length > 0 && { look }) }]);
       return;
     }
     const maps = onImportMaps ? files.filter(file => isUvttFileName(file.name)) : [];

@@ -5,9 +5,11 @@ const square = { width: 100, height: 100 };
 const portrait = { width: 100, height: 200 };
 
 it('starts and resets ringless uploads and stored images at whole-image fit', () => {
-  expect(cropReset({ file: null, showRing: false })).toEqual({ imageScale: 1, imagePosition: { x: 0, y: 0 } });
-  expect(cropReset({ file: new File(['art'], 'token.png'), showRing: false }).imageScale).toBe(1);
-  expect(cropReset({ file: null, showRing: true }).imageScale).toBe(TOKEN_CROP_FRACTION);
+  expect(cropReset({ file: null }, false)).toEqual({ imageScale: 1, imagePosition: { x: 0, y: 0 } });
+  expect(cropReset({ file: new File(['art'], 'token.png') }, false).imageScale).toBe(1);
+  expect(cropReset({ file: new File(['art'], 'token.png') }, true).imageScale).toBe(1);
+  expect(cropReset({ file: null }, true).imageScale).toBe(TOKEN_CROP_FRACTION);
+  expect(cropReset({ file: null, storedRing: false }, true).imageScale).toBe(1);
 });
 
 describe('renderedImageRect', () => {

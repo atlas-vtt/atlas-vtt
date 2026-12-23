@@ -41,6 +41,7 @@ export const ringPanel = {
   'ringPanel.fromComputer': 'From the computer…',
   'ringPanel.pickBackground': 'Pick a background picture',
   'ringPanel.pictureFailed': 'Could not use {name} as a background.',
+  'ringPanel.picturesNotSaved': 'Could not store the token\'s pictures. Nothing was saved.',
   'ringPanel.art': 'Art',
   'ringPanel.artInside': 'Inside',
   'ringPanel.artOver': 'Over the top',

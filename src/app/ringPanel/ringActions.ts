@@ -4,6 +4,8 @@ import type { TokenActionHost } from '../selection/tokenActionList';
 import type { TokenEntity } from '../types';
 import { t } from '../i18n';
 import { pickColour } from './pickColour';
+import { lookSource } from '../tokenLooks/lookSource';
+import { changePlacedLooks } from './placedLook';
 
 /** The ring colours a placed token's menu offers; any other comes from Custom…. */
 export const RING_COLORS = (): { name: string; value: string | null }[] => [
@@ -24,21 +26,21 @@ export const RING_COLORS = (): { name: string; value: string | null }[] => [
 /**
  * A placed token's ring in its menu and the selection's bar: Ring… opens the ring panel (the GM's), and
  * Ring Color stays one click, with Custom… for any colour. Each choice changes the selection the token
- * belongs to in one undo step; the token's own colour is ticked.
+ * belongs to in one undo step, the way the panel does; the colour the token shows is ticked.
  */
 export function ringActions(host: TokenActionHost, token: TokenEntity, targets: readonly string[], at: { x: number; y: number }): SelectionAction[] {
-  const { store } = host;
-  const colour = (ringColor: string | undefined): void => store.getState().updateTokens(targets.map((id) => ({ id, changes: { ringColor } })));
+  const colour = (value: string | undefined): void => changePlacedLooks(host.app, host.store, targets, { colour: value ?? null });
+  const shown = lookSource.shownLook(token).colour;
   const presets = RING_COLORS();
-  const custom = token.ringColor !== undefined && !presets.some((preset) => preset.value === token.ringColor);
+  const custom = shown !== null && !presets.some((preset) => preset.value === shown);
   const choices: ContextMenuEntry[] = [
     ...presets.map((preset): ContextMenuEntry => ({
       type: 'item',
       label: preset.name,
-      checked: preset.value === token.ringColor || (preset.value === null && !token.ringColor),
+      checked: preset.value === shown,
       onClick: () => colour(preset.value ?? undefined),
     })),
-    { type: 'item', label: t('token.customColour'), checked: custom, onClick: () => pickColour(activeDocument, token.ringColor, colour) },
+    { type: 'item', label: t('token.customColour'), checked: custom, onClick: () => pickColour(activeDocument, shown ?? undefined, colour) },
   ];
   return [
     ...(host.isPlayerView ? [] : [{ kind: 'run' as const, id: 'ring-panel', enabled: true, label: t('ringPanel.open'), icon: 'circle-dot', run: () => host.ringPanel(targets, at) }]),

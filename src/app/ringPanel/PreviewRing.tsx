@@ -17,6 +17,7 @@ import { RingPanel } from './RingPanel';
 import { RingPopover } from './RingPopover';
 import { useDefaultRing, useRingLibrary } from './useRingLibrary';
 import { useShownLook } from './useShownLook';
+import { cardFramed, useRingDefaults, type RingDefaults } from './cardFrame';
 
 /** What the creator lends its cards' panels: plugins' entries for the cards a panel is open for, and the way to choose an edited token's picture again. */
 export interface CreatorRingHost {
@@ -41,9 +42,9 @@ function useImageSize(url: string): { width: number; height: number } | null {
 }
 
 /** Whether an edited token's whole art is what its card draws: it has one, and neither its picture nor its crop was changed. */
-export function keepsStoredArt(preview: TokenPreview): boolean {
+export function keepsStoredArt(preview: TokenPreview, defaults: RingDefaults): boolean {
   if (!preview.storedArt || preview.file) return false;
-  const { imageScale, imagePosition } = cropReset(preview);
+  const { imageScale, imagePosition } = cropReset(preview, cardFramed(preview, defaults));
   return preview.imageScale === imageScale && preview.imagePosition.x === imagePosition.x && preview.imagePosition.y === imagePosition.y;
 }
 
@@ -71,15 +72,17 @@ function lookWithArt(shown: ShownLook, art: LookArt, url: string): PortraitLook 
  */
 export function useCardFigure(app: App, preview: TokenPreview, known?: { width: number; height: number }): CardLook {
   const shown = useShownLook(app, preview);
-  const stored = keepsStoredArt(preview) ? preview.storedArt! : null;
+  const defaults = useRingDefaults(app);
+  const stored = keepsStoredArt(preview, defaults) ? preview.storedArt! : null;
   const loaded = useImageSize(stored || known ? '' : preview.previewUrl);
   const size = known ?? loaded;
-  const { previewUrl, imageScale, imagePosition, showRing } = preview;
+  const { previewUrl, imageScale, imagePosition } = preview;
+  const framed = cardFramed(preview, defaults);
   return useMemo((): CardLook => {
     if (stored) return { look: lookWithArt(shown, stored.art, stored.url), art: stored.url };
     if (!size || !previewUrl) return { look: { shown, pictureUrl: panelPictureUrl }, art: null };
-    return { look: lookWithArt(shown, cardArt(previewUrl, imageScale, imagePosition, size, showRing !== false), previewUrl), art: previewUrl };
-  }, [shown, stored, size, previewUrl, imageScale, imagePosition, showRing]);
+    return { look: lookWithArt(shown, cardArt(previewUrl, imageScale, imagePosition, size, framed), previewUrl), art: previewUrl };
+  }, [shown, stored, size, previewUrl, imageScale, imagePosition, framed]);
 }
 
 interface PreviewRingProps {
@@ -96,7 +99,8 @@ function PreviewRingPanel({ app, previews, anchor, onChange, onClose }: Pick<Pre
   const host = useContext(CreatorRingContext);
   const first = previews[0]!;
   const figure = useCardFigure(app, first);
-  const wholeArt = previews.every((preview) => preview.file !== null || keepsStoredArt(preview));
+  const defaults = useRingDefaults(app);
+  const wholeArt = previews.every((preview) => preview.file !== null || keepsStoredArt(preview, defaults));
   return (
     <RingPopover anchor={anchor} onClose={onClose} label={t('ringPanel.title')}>
       <RingPanel

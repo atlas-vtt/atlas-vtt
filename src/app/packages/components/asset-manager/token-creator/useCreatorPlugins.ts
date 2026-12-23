@@ -6,7 +6,6 @@ import type { CreatorRingHost } from '../../../../ringPanel/PreviewRing';
 import type { RingPanelEntry } from '../../../../ringPanel/ringPanelModel';
 import { keepHeld, releaseHeld } from '../../../../ringPanel/heldPictures';
 import { picturesOfLooks } from '../../../../tokenLooks/lookPictures';
-import { creatorDraft } from './creatorDraft';
 import { creatorRequests } from './creatorRequests';
 import type { CreatorMode, EditTokenInput, TokenPreview } from './types';
 import type { TokenPreviewsApi } from './useTokenPreviews';
@@ -43,10 +42,11 @@ export function useCreatorPlugins({ app, mode, previews, editToken, createTag, t
   const host = useMemo<CardHost>(() => ({
     app,
     get editToken() { return edited.current; },
-    card: (id) => latest.current.previews.find((preview) => preview.id === id),
+    // The cards as they are now: a plugin's `set` changes a card and replaces its art before the creator renders again.
+    card: (id) => latest.current.current().find((preview) => preview.id === id),
     update: (id, patch) => latest.current.update(id, patch),
     replaceArt: (id, file) => {
-      const card = latest.current.previews.find((preview) => preview.id === id);
+      const card = latest.current.current().find((preview) => preview.id === id);
       if (!card) return;
       const { name, tags, showRing, size, look, statblockPath, vaultPath } = card;
       latest.current.addImages([{ file, id, name, look, ...(tags && { tags }), ...(showRing !== undefined && { showRing }), size, ...(statblockPath && { statblockPath }), ...(vaultPath && { vaultPath }) }]);
@@ -60,13 +60,13 @@ export function useCreatorPlugins({ app, mode, previews, editToken, createTag, t
   useEffect(() => {
     const controller = new AbortController();
     stop.current = controller;
-    const stopHolding = keepHeld(() => picturesOfLooks(latest.current.previews));
+    const stopHolding = keepHeld(() => picturesOfLooks(latest.current.current()));
     return () => {
       controller.abort();
       cardsGone(host, new Set());
       stopHolding();
       // After the previews' own cleanup has kept the draft, which holds its cards' pictures on.
-      window.setTimeout(() => releaseHeld(picturesOfLooks(creatorDraft(mode)?.previews ?? [])), 0);
+      window.setTimeout(releaseHeld, 0);
     };
   }, [host, mode]);
 

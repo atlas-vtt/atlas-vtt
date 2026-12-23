@@ -41,6 +41,7 @@ export const ringPanel: Translation = {
   'ringPanel.fromComputer': 'Depuis l\'ordinateur…',
   'ringPanel.pickBackground': 'Choisir une image de fond',
   'ringPanel.pictureFailed': 'Impossible d\'utiliser {name} comme fond.',
+  'ringPanel.picturesNotSaved': 'Impossible d\'enregistrer les images du jeton. Rien n\'a été enregistré.',
   'ringPanel.art': 'Image',
   'ringPanel.artInside': 'Dedans',
   'ringPanel.artOver': 'Par-dessus',

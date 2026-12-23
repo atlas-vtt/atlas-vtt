@@ -2,6 +2,7 @@ import { TokenSizeSelect } from './TokenSizeSelect';
 import { CardFigure } from '../../../../ringPanel/CardFigure';
 import { PreviewRing, useOptionalApp } from '../../../../ringPanel/PreviewRing';
 import { previewLookPatch } from '../../../../ringPanel/creatorLook';
+import { cardFramed, useRingDefaults } from '../../../../ringPanel/cardFrame';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { cn } from '../../../../../utils/cn';
@@ -106,7 +107,8 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
 
   const app = useOptionalApp();
   const isCropEditable = mode === 'token';
-  const framed = isCropEditable && preview.showRing !== false;
+  const ringDefaults = useRingDefaults(app);
+  const framed = isCropEditable && cardFramed(preview, ringDefaults);
   const aspect = useImageAspect(preview.previewUrl);
   const wellSize = useWellSize(artElement);
 
@@ -134,7 +136,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
   }, [artElement, isCropEditable]);
 
   const setScale = (scale: number): void => onChange({ imageScale: clampZoom(scale) });
-  const initialCrop = cropReset(preview);
+  const initialCrop = cropReset(preview, framed);
   const resetCrop = (): void => onChange(initialCrop);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
@@ -175,11 +177,11 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
   const imageStyle: React.CSSProperties = preview.previewUrl && !drawsLook ? { backgroundImage: `url(${preview.previewUrl})`, ...placement } : {};
 
   const zoomPercent = Math.round(preview.imageScale * 100);
-  // The ring button is made again only where what it shows changed, not at every step of a zoom or drag.
-  const { look, showRing, name, file, storedArt, previewUrl } = preview;
+  // The ring button is made again only where the card changed. Its panel draws the art where zoom and drag put it.
+  const { look, showRing, name, file, storedArt, previewUrl, imageScale, imagePosition } = preview;
   const ringButton = useMemo(
     () => app && <PreviewRing app={app} previews={[previewRef.current]} label={t('ringPanel.ringOf', { name })} onChange={(change) => onChangeRef.current(previewLookPatch(previewRef.current, change))} />,
-    [app, look, showRing, name, file, storedArt, previewUrl],
+    [app, look, showRing, name, file, storedArt, previewUrl, imageScale, imagePosition],
   );
 
   const art = (

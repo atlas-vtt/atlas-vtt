@@ -41,6 +41,7 @@ export const ringPanel: Translation = {
   "ringPanel.fromComputer": "Dal computer…",
   "ringPanel.pickBackground": "Scegli un'immagine di sfondo",
   "ringPanel.pictureFailed": "Impossibile usare {name} come sfondo.",
+  "ringPanel.picturesNotSaved": "Impossibile salvare le immagini del token. Non è stato salvato nulla.",
   "ringPanel.art": "Immagine",
   "ringPanel.artInside": "Dentro",
   "ringPanel.artOver": "Sopra il bordo",

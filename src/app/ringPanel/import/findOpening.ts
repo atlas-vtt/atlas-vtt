@@ -222,6 +222,16 @@ function bandReach({ alpha, width, height }: AlphaPicture, circle: Circle): numb
   return ends[Math.floor(ends.length / 2)] ?? circle.radius;
 }
 
+/** How far a hole reaches from `circle`'s centre, up, down or to a side, whichever is most: the square the art must cover. */
+function holeReach(hole: Uint8Array, width: number, circle: Circle): number {
+  let most = 0;
+  for (let index = 0; index < hole.length; index++) {
+    if (!hole[index]) continue;
+    most = Math.max(most, Math.abs((index % width) + 0.5 - circle.x), Math.abs(Math.floor(index / width) + 0.5 - circle.y));
+  }
+  return most;
+}
+
 /** The shape of a hole as a picture's alpha: opaque inside, the ring's own soft edge where it meets the hole. */
 function shapeOf(hole: Uint8Array, { alpha, width }: AlphaPicture): Uint8Array {
   const shape = new Uint8Array(hole.length);
@@ -248,14 +258,16 @@ export function findOpening(picture: AlphaPicture): FoundOpening | null {
   let circle = hole ? envelope(holeEdge(hole, width, height)) : openRing(picture);
   if (!circle || circle.radius < 2) return null;
   let shape: Uint8Array | undefined;
+  let holeReachesTo: number | undefined;
   if (hole && !fits(circle, hole, out, width, height)) {
     shape = shapeOf(hole, picture);
     circle = innerCircle(hole, width, height);
+    holeReachesTo = holeReach(hole, width, circle) / half;
   }
   const reach = bandReach(picture, circle) / half;
   const aspect = Math.abs(height / width - 1) > 0.01 ? height / width : undefined;
   return {
-    opening: { x: (circle.x - half) / half, y: (circle.y - height / 2) / half, radius: circle.radius / half },
+    opening: { x: (circle.x - half) / half, y: (circle.y - height / 2) / half, radius: circle.radius / half, ...(holeReachesTo !== undefined && { reach: holeReachesTo }) },
     ...(aspect !== undefined && { aspect }),
     span: clamp(1 / Math.max(reach, 1e-3), MIN_SPAN, MAX_FIRST_SPAN),
     ...(shape && { shape }),
