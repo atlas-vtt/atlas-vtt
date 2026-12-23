@@ -16,11 +16,14 @@ $note-height: 320px;
     .asi-reader-note {
       --file-margins: 0px;
       box-sizing: border-box;
-      // Out to the popover's edge, so the scrollbar stands in its padding, clear of the text.
-      width: $note-width + $spacing-s;
-      max-width: calc(100% + #{$spacing-s});
-      margin-inline-end: -$spacing-s;
-      padding-inline-end: $spacing-s;
+      // Its text as far inside the popover as the swatches above it (`_reader.scss`), the note itself out to the edge at
+      // its end, so the scrollbar stands in that room, clear of the text.
+      --asi-note-inset: calc(#{$surface-inset} + var(--asi-popover-swatch-inset));
+      width: calc(#{$note-width} + var(--asi-note-inset));
+      max-width: calc(100% + #{$surface-inset} - var(--asi-popover-swatch-inset));
+      margin-inline: var(--asi-popover-swatch-inset) (-$surface-inset);
+      margin-block-end: var(--asi-popover-swatch-inset);
+      padding-inline-end: var(--asi-note-inset);
       min-height: 0;
       max-height: $note-height;
       overflow-y: auto;
