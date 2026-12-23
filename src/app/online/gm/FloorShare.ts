@@ -3,6 +3,8 @@ import type { ShownRollToken } from '../../services/playerRollSource';
 import { isLit, LIGHTING_REFUSAL, type AtlasPlayerSettings } from './atlasLighting.ts';
 import { playable, type SceneState } from './atlasView.ts';
 import { dragRulerPaths, PlayerDragRulers, type RulerPaths } from './dragRulers.ts';
+import { BelowModels } from './below/BelowModels.ts';
+import { BelowView } from './below/BelowView.ts';
 import { readFloorImages } from './floorImages.ts';
 import { readFloorVideo } from './floorVideo.ts';
 import { floorPlacement, floorWorldSize } from './floorPlacement.ts';
@@ -57,6 +59,8 @@ export class FloorShare {
   private refusal: string | null = null;
   /** The id the next scene keeps: references made again (`refreshAssets`) are no new scene. */
   private keepId: string | null = null;
+  /** What the floor's open parts show of the floors below it; null where nothing draws it. */
+  private readonly below: BelowView | null;
   /** What each set of eyes sees of the floor. */
   private readonly pictures: FloorPictures;
   private readonly rules: RulesShare;
@@ -86,12 +90,17 @@ export class FloorShare {
     const cursorsShown = (): boolean => settings().showCursors;
     const playersDraw = (): boolean => settings().playersDraw === true;
     const accent = (): string | null => ports.atlas().accent;
+    const { belowPictures } = ports;
+    this.below = belowPictures === undefined ? null : new BelowView({ pictures: belowPictures, stored: ports.stored, randomId: () => ports.randomId(), changed: () => this.pictures.follow('below') });
     this.pictures = new FloorPictures(store, ports, {
+      // Every mark on a token is told by the pictures; the GM's canvas and settings, by which marks stand at all, change with these two alone
+      changed: (change) => (change === 'store' || change === 'atlas' ? this.marks.update() : this.marks.seenChanged()),
       rulers: (): RulerPaths => dragRulerPaths(store.getState(), ports.gmDragRuler?.() ?? null, this.moves.dragWays()),
       // A held token no player drags is held by the GM's own pointer
       holder: (tokenId) => (cursorsShown() ? this.moves.draggerOf(tokenId) ?? GM_MARKS : undefined),
       drawnBy: (player, above) => (playersDraw() ? this.drawings.mine(player, above) : null),
       map: () => this.mapSize,
+      below: this.below === null ? undefined : { current: () => this.below?.current ?? null, models: new BelowModels(store, { lightingSource: () => ports.lightingSource(), cell: () => ports.tokenSource()?.getGridOptions()?.size ?? store.getState().grid?.size ?? 0 }) },
     });
     // The players of this floor: each sees the floor their own token stands on.
     const seated = (player: string): boolean => seats?.onlinePlayers().includes(player) === true;
@@ -129,8 +138,7 @@ export class FloorShare {
     this.marks = new MarkShare({
       ...ports, accent, cursorsShown, tokenAlias: (tokenId) => this.tokens.alias(tokenId), keptBy: (measure) => this.measures.told(measure),
       gmMarks: () => ports.gmMarks?.() ?? null,
-      audiences: (seen) => this.pictures.markAudiences(seen),
-      playersOf: (key) => ports.routes.members(key),
+      audiences: () => this.pictures.markAudiences(),
       // A drawing under way is followed only where a request to make it would be taken.
       strokesTaken: (player, scene) => (this.drawings.refusal(player, scene) === null ? { cell: drawCell(store.getState().grid) } : null),
       fog: () => this.pictures.party.layers.committedFog(),
@@ -154,11 +162,17 @@ export class FloorShare {
     return this.mapSize;
   }
 
+  /** The world the floor's open parts look over, which sight on it reaches across; null while they show nothing below. */
+  get openWorld(): MapSize | null {
+    return this.below?.current?.view.world ?? null;
+  }
+
   start(): void {
     void this.update(this.store.getState(), 'atlas');
   }
 
   stop(): void {
+    this.below?.stop();
     void this.pictures.stop();
     this.moves.stop();
     this.doors.stop();
@@ -167,8 +181,8 @@ export class FloorShare {
   }
 
   /**
-   * Something players see changed (`SceneSignal`), `scene` being the store's state: the GM's marks follow it,
-   * then the scene and each picture; players' drags and door asks follow the store, and the rules the grid,
+   * Something players see changed (`SceneSignal`), `scene` being the store's state: the scene and each picture
+   * follow it, and the marks the pictures; players' drags and door asks follow the store, and the rules the grid,
    * the map and Atlas. The GM's sight is the picture of the floor the renderer draws alone, and changes no more
    * than what each picture shows and to whom the GM's measurements are told.
    */
@@ -176,10 +190,8 @@ export class FloorShare {
     const state = this.store.onFloor(scene);
     if (change === 'sight') {
       if (!this.ports.source().followsSight || !playable(state)) return;
-      this.marks.seenChanged();
       return this.pictures.follow(change);
     }
-    this.marks.update();
     void this.update(state, change);
     if (change === 'store') {
       this.moves.storeChanged(state);
@@ -224,6 +236,7 @@ export class FloorShare {
     this.keepId = this.scene?.id ?? null;
     this.key = null;
     this.pictures.follow('assets');
+    this.below?.refreshAssets();
     void this.update(this.store.getState(), 'atlas');
   }
 
@@ -317,6 +330,7 @@ export class FloorShare {
     const key = JSON.stringify([state.mapPath, level, background, lit, floor ?? null, placement]);
     if (key === this.key) {
       this.dragRulers.update(state, this.moves.dragWays());
+      this.below?.follow(state, this.mapSize);
       return this.pictures.follow(change);
     }
     this.key = key;
@@ -352,5 +366,6 @@ export class FloorShare {
     this.pictures.assign();
     this.resend();
     this.feeds.setScene(scene);
+    this.below?.follow(this.store.getState(), scene === null ? null : size);
   }
 }

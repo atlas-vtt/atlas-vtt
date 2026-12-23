@@ -37,6 +37,8 @@ const NONE_ALONE: ReadonlySet<string> = new Set();
 /** A player in the GM's list. */
 export interface KnownPlayer extends PlayerInfo {
   readonly online: boolean;
+  /** The group they see together with while Shared vision is off (`CampaignPlayer.sightGroup`). */
+  readonly sightGroup?: number;
 }
 
 /** Whether a token is a player token by default: it is on the players' side, as Atlas's initiative and lighting take it (`sideOf`). */
@@ -60,6 +62,8 @@ export class Ownership {
   private characters: ReadonlyMap<string, string> | null = null;
   /** The campaign's players' names by id, read from the seats until they change. */
   private names: ReadonlyMap<string, string> | null = null;
+  /** The groups the campaign's players see together in, by player id, read from the seats until they change. */
+  private groups: ReadonlyMap<string, number> | null = null;
   private readonly online = new Set<string>();
   private readonly listeners = new Set<() => void>();
 
@@ -187,10 +191,16 @@ export class Ownership {
     return this.names.get(playerId) ?? null;
   }
 
+  /** The group a player sees together with while Shared vision is off; undefined for one who sees alone. */
+  sightGroupOf(playerId: string): number | undefined {
+    this.groups ??= new Map((this.campaign?.players() ?? []).flatMap(({ id, sightGroup }): [string, number][] => (sightGroup === undefined ? [] : [[id, sightGroup]])));
+    return this.groups.get(playerId);
+  }
+
   /** Every player of the campaign: those online first, then by name. */
   list(): KnownPlayer[] {
     return (this.campaign?.players() ?? [])
-      .map(({ id, name }) => ({ id, name, online: this.online.has(id) }))
+      .map(({ id, name, sightGroup }) => ({ id, name, online: this.online.has(id), ...(sightGroup !== undefined && { sightGroup }) }))
       .sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
   }
 
@@ -212,6 +222,7 @@ export class Ownership {
   private forgetSeats(): void {
     this.characters = null;
     this.names = null;
+    this.groups = null;
   }
 
   /**

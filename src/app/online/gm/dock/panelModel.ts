@@ -24,6 +24,8 @@ export interface OnlinePlayer {
   readonly id: string;
   readonly name: string;
   readonly online: boolean;
+  /** The group they see together with while Shared vision is off; none sees through their own characters alone. */
+  readonly sightGroup?: number;
 }
 
 export interface PlayerTokenClaim {
@@ -46,6 +48,8 @@ export interface OnlineSnapshot {
   /** The tokens of the scene players see, as they see it (as they last saw it while the GM works on another scene). */
   readonly sharedTokens: Readonly<Record<string, SceneToken>>;
   readonly players: readonly OnlinePlayer[];
+  /** Every player sees through every player character's sight, whatever groups they are in. */
+  readonly sharedVision?: boolean;
   /** The player tokens of the shared scene (of the active tab while no table runs). */
   readonly playerTokens: readonly PlayerTokenClaim[];
   /** The players the running table seats, by the GM's plan; null while none runs. */
@@ -107,6 +111,8 @@ export interface OnlineApi {
   /** Adds a player to the campaign; null where it cannot (the GM is told why). */
   addPlayer(name: string): AddedPlayer | null;
   renamePlayer(playerId: string, name: string): void;
+  /** Lets a player see together with another while Shared vision is off, or alone again. */
+  setSeesWith(playerId: string, otherId: string, together: boolean): void;
   /** Removes a player from the campaign: they can no longer join. */
   removeFromCampaign(playerId: string): void;
   /** Gives the campaign a new link, so the old one stops working. */
@@ -122,7 +128,7 @@ export interface OnlineApi {
 }
 
 /** The part of `OnlineControl` the control uses. */
-export type ControlSource = Pick<OnlineControl, 'onChange' | 'status' | 'link' | 'campaignId' | 'seats' | 'isStarting' | 'lost' | 'outdated' | 'updateAfterSession' | 'start' | 'stop' | 'share' | 'players' | 'kick' | 'playerDrawings' | 'clearPlayerDrawings' | 'playerCode' | 'newPlayerCode' | 'addPlayer' | 'renamePlayer' | 'removeFromCampaign' | 'newLink' | 'playerTokens' | 'markPlayerTokens' | 'give'> & {
+export type ControlSource = Pick<OnlineControl, 'onChange' | 'status' | 'link' | 'campaignId' | 'seats' | 'isStarting' | 'lost' | 'outdated' | 'updateAfterSession' | 'start' | 'stop' | 'share' | 'players' | 'kick' | 'playerDrawings' | 'clearPlayerDrawings' | 'playerCode' | 'newPlayerCode' | 'addPlayer' | 'renamePlayer' | 'setSeesWith' | 'removeFromCampaign' | 'newLink' | 'playerTokens' | 'markPlayerTokens' | 'give'> & {
   readonly table: {
     readonly sharedTab: WorkspaceLeaf | null;
     readonly sharedStore: { getState(): { readonly objects: { readonly tokens: Readonly<Record<string, SceneToken>> } } } | null;
@@ -135,11 +141,17 @@ export type ControlSource = Pick<OnlineControl, 'onChange' | 'status' | 'link' |
   } | null;
 };
 
+/** Whether every player sees the party's picture now, and what tells of a change of it. */
+export interface VisionShared {
+  read(): boolean;
+  follow(listener: () => void): () => void;
+}
+
 /**
  * The control's view of `OnlineControl`. A table that connects again after it was online is reconnecting.
  * `hideImage` takes the shown image away, from Atlas's own player window too, which the table does not know.
  */
-export function onlineApi(control: ControlSource, hideImage: () => void): OnlineApi {
+export function onlineApi(control: ControlSource, hideImage: () => void, vision?: VisionShared): OnlineApi {
   let onlineLink: string | null = null;
   const status = (): OnlineStatus => {
     const current = control.status();
@@ -159,6 +171,7 @@ export function onlineApi(control: ControlSource, hideImage: () => void): Online
       sharedName: control.table?.sharedStore === null ? null : control.table?.presentedName ?? null,
       sharedTokens: control.table?.sharedStore?.getState().objects.tokens ?? {},
       players: control.players(),
+      sharedVision: vision?.read() === true,
       playerTokens: control.playerTokens().map(({ tokenId, label, owner }) => ({ tokenId, label, ownerId: owner?.id ?? null })),
       seats: control.seats(),
       gate: control.table?.gate.view() ?? null,
@@ -186,6 +199,7 @@ export function onlineApi(control: ControlSource, hideImage: () => void): Online
       return added === null ? null : { id: added.id, name: added.name, code: added.code };
     },
     renamePlayer: (playerId, name) => control.renamePlayer(playerId, name),
+    setSeesWith: (playerId, otherId, together) => control.setSeesWith(playerId, otherId, together),
     removeFromCampaign: (playerId) => control.removeFromCampaign(playerId),
     newLink: () => control.newLink(),
     hideImage,
@@ -203,7 +217,10 @@ export function onlineApi(control: ControlSource, hideImage: () => void): Online
       decline: (key) => control.table?.rests.decline(key),
     },
     partyRest: partyRestApi(() => control.table?.rests.party ?? null),
-    onChange: (listener) => control.onChange(listener),
+    onChange: (listener) => {
+      const stops = [control.onChange(listener), vision?.follow(listener)];
+      return () => stops.forEach((stop) => stop?.());
+    },
   };
 }
 

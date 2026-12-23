@@ -277,7 +277,7 @@ export class SceneShare {
     let share: FloorShare | null = null;
     share = new FloorShare(store, floorPorts(this.ports, {
       floor,
-      state: () => store.getState(), map: () => share?.mapBounds ?? null,
+      state: () => store.getState(), map: () => share?.mapBounds ?? null, reach: () => share?.openWorld ?? null,
       cell: () => this.ports.tab().tokenSource()?.getGridOptions()?.size ?? this.store.getState().grid?.size ?? DEFAULT_CELL,
       aliases: this.tokens.aliases,
       routes: this.routes.open(floor, () => store.getState()),

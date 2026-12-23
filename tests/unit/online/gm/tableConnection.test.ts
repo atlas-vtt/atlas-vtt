@@ -520,6 +520,24 @@ describe('what goes out to players', () => {
     expect(sent.map((frame) => frame.to)).toEqual(['*']);
   });
 
+  it('sends a live message to all that waits as somebody joins to those who were there as it was said, the newest of each', () => {
+    const { connection, timers } = table();
+    const said = (note: string): GmMessage => ({ t: 'scene', scene: { id: note } as unknown as SharedScene });
+    last().welcome([ANA, BEN], true);
+    timers.advance(BATCH_MS);
+    // Goes at once, so what follows waits for the next batch.
+    connection.send({ t: 'scene', scene: null });
+    connection.sendLive(said('older'), 'key', ANA.id);
+    connection.sendLive(said('to all'), 'key');
+    connection.sendLive(said('newer'), 'key', BEN.id);
+    const from = last().sent.length;
+    const cara = 'c'.repeat(20);
+    last().receive(JSON.stringify({ v: 1, t: 'player-joined', id: cara, name: 'Cara' }));
+    timers.advance(BATCH_MS);
+    const sent = sends(from).flatMap((frame) => (frame.t === 'sends' ? (frame as unknown as { sends: { to: string; body: { scene: { id: string } } }[] }).sends : []));
+    expect(sent.map(({ to, body }) => [to, body.scene.id])).toEqual([[ANA.id, 'to all'], [BEN.id, 'newer']]);
+  });
+
   it('is heard as each game message went out, with whom it went to, and not for the live lane', () => {
     const { connection } = table();
     const heard: [string, string][] = [];
