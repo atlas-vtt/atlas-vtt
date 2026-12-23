@@ -192,6 +192,26 @@ describe('an empty list of effects and null', () => {
   });
 });
 
+it('hands `over: null` back as it was read: the art stays inside the ring where its library token\'s rises over it', async () => {
+  const { api, app, collection } = await atlas();
+  const { resolveShownLook } = await import('../../../src/app/tokenLooks/resolveLook');
+  const made = await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), look: { over: 'top' } });
+  const library = (await AssetService.getInstance(app).getAssetById(made.id)) as { look?: never };
+  const { store } = openStore();
+  viewed.store = store;
+  // As the ring panel stores "Inside" on a copy.
+  const [id] = store.getState().addTokens([{ x: 0, y: 0, imagePath: made.imagePath, assetId: made.id, look: { over: null } }]);
+  const shown = (): unknown => resolveShownLook(store.getState().objects.tokens[id!]!, library, 'atlas:iron', () => null).over;
+  expect(shown()).toBeNull();
+
+  const { over } = api.tokens.list()[0]!.look!;
+  await api.tokens.setLook(id!, { over: over as null, colour: '#102030' });
+  expect(shown()).toBeNull();
+
+  await api.tokens.setLook(id!, null);
+  expect(shown()).toEqual({ kind: 'top' });
+});
+
 describe('the pictures a look of a library token lets go', () => {
   it('go to the trash where Atlas wrote them for it and nothing else shows them; one picked from the vault stays', async () => {
     const { api, app, files, collection } = await atlas();

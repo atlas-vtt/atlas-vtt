@@ -58,9 +58,10 @@ export interface LookEffectInput {
 
 /**
  * A change to a token's look. A field left out, or `undefined`, stays as it is; `null` goes back to the level below (a
- * placed token's own change to its library token's, a library token's to Atlas's default), except `ring` and
- * `background`, where `null` means none, even where the ring brings a background. Atlas stores the look as its own
- * data, so it shows for players online, in shared collections and without the plugin that made it.
+ * placed token's own change to its library token's, a library token's to Atlas's default), except `ring`,
+ * `background` and `over`, where `null` means none, even where the ring brings a background. A `null` or an
+ * empty list read from a token (`LookSummary`) means the same handed back. Atlas stores the look as its own data, so it shows for players
+ * online, in shared collections and without the plugin that made it.
  */
 export interface LookInput {
   /** A ring's id (`rings.list`); `null` wears no ring. A ring that is deleted later shows as the default ring. */

@@ -122,8 +122,8 @@ export async function storedPictures(read: ReadLook, store: (source: PictureSour
 }
 
 /**
- * `before` with `read` laid over it: a field `read` gives replaces it, `null` takes it away (`ring` and `background`:
- * none; an empty list of effects is kept, as none). `path` gives the vault path a picture is stored under (`storedPictures`). Undefined where the look holds nothing then.
+ * `before` with `read` laid over it: a field `read` gives replaces it, `null` takes it away (`ring`, `background`
+ * and `over`: none; an empty list of effects is kept, as none). `path` gives the vault path a picture is stored under (`storedPictures`). Undefined where the look holds nothing then.
  */
 export function lookWithInput(before: TokenLook | undefined, read: ReadLook, path: (source: PictureSource) => string): TokenLook | undefined {
   const next: TokenLook = { ...before };
@@ -137,7 +137,7 @@ export function lookWithInput(before: TokenLook | undefined, read: ReadLook, pat
   const background = read.background;
   set('background', background && 'picture' in background ? { picture: path(background.picture) } : background as Read<LookBackground>, 'none');
   set('art', read.art && { ...read.art, picture: path(read.art.picture) }, 'below');
-  set('over', read.over === null || read.over === 'top' || read.over === undefined ? read.over : { mask: path(read.over.mask) }, 'below');
+  set('over', read.over === null || read.over === 'top' || read.over === undefined ? read.over : { mask: path(read.over.mask) }, 'none');
   // An empty list is a list: it takes the effects away, the library token's too; null goes back to them.
   set('effects', read.effects && read.effects.map(({ animation, ...effect }): LookEffect => ({ ...effect, picture: path(effect.picture), ...(animation && { animation: path(animation) }) })), 'below');
   return Object.keys(next).length > 0 ? next : undefined;
