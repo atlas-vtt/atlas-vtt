@@ -18,7 +18,6 @@ export const appearance: Translation = {
   'appearance.ivyHint': 'As folhas e trepadeiras dos painéis Medieval, mantendo o sombreado.',
   'appearance.ivyMediaevalOnly': 'A hera só cresce no visual Medieval.',
   'appearance.ivyNatural': 'Natural',
-  'appearance.tokenRing': 'Anel do token',
   'appearance.tokenRingIron': 'Ferro',
   'appearance.tokenRingIronSlim': 'Ferro fino',
   'appearance.tokenRingWalnut': 'Nogueira',

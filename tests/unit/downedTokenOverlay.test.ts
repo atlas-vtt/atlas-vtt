@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ColorMatrixFilter, Container, Sprite, Texture } from 'pixi.js';
 import { manualTicker } from '../mocks/manualTicker';
 import { DownedTokenOverlay } from '../../src/app/pixi/token-renderer/DownedTokenOverlay';
+import { LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL } from '../../src/app/pixi/token-renderer/look/TokenLookDrawing';
 import { isTokenDowned } from '../../src/app/pixi/token-renderer/isTokenDowned';
 import type { TokenGroupContainer } from '../../src/app/pixi/token-renderer/types';
 import type { Character, TokenEntity } from '../../src/app/types';
@@ -16,8 +17,8 @@ vi.mock('../../src/app/pixi/token-renderer/downedEmblemTexture', () => ({
 
 function tokenGroup(): TokenGroupContainer {
   const group = Object.assign(new Container(), { tokenId: 't1', tokenSize: 70, strokeWidth: 4 });
-  group.addChild(new Sprite({ texture: Texture.WHITE, label: 'tokenSprite' }));
-  group.addChild(new Sprite({ texture: Texture.WHITE, label: 'tokenRing' }));
+  group.addChild(new Sprite({ texture: Texture.WHITE, label: LOOK_BEHIND_LABEL }));
+  group.addChild(new Sprite({ texture: Texture.WHITE, label: LOOK_FRONT_LABEL }));
   return group;
 }
 
@@ -57,8 +58,8 @@ describe('DownedTokenOverlay', () => {
     overlay.update(group, true, false);
 
     expect(marker(group)?.alpha).toBeGreaterThan(0);
-    expect(greyFilters(group, 'tokenSprite')).toHaveLength(1);
-    expect(greyFilters(group, 'tokenRing')).toHaveLength(1);
+    expect(greyFilters(group, LOOK_BEHIND_LABEL)).toHaveLength(1);
+    expect(greyFilters(group, LOOK_FRONT_LABEL)).toHaveLength(1);
   });
 
   it('never stacks a second skull or filter when updates repeat', () => {
@@ -69,7 +70,7 @@ describe('DownedTokenOverlay', () => {
     overlay.update(group, true, false);
 
     expect(group.children.filter((child) => child.label === 'downedMarker')).toHaveLength(1);
-    expect(greyFilters(group, 'tokenSprite')).toHaveLength(1);
+    expect(greyFilters(group, LOOK_BEHIND_LABEL)).toHaveLength(1);
   });
 
   it('greys a ring rebuilt while downed', () => {
@@ -77,11 +78,11 @@ describe('DownedTokenOverlay', () => {
     const group = tokenGroup();
     overlay.update(group, true, false);
 
-    group.getChildByLabel('tokenRing')!.destroy();
-    group.addChild(new Sprite({ texture: Texture.WHITE, label: 'tokenRing' }));
+    group.getChildByLabel(LOOK_FRONT_LABEL)!.destroy();
+    group.addChild(new Sprite({ texture: Texture.WHITE, label: LOOK_FRONT_LABEL }));
     overlay.refresh(group);
 
-    expect(greyFilters(group, 'tokenRing')).toHaveLength(1);
+    expect(greyFilters(group, LOOK_FRONT_LABEL)).toHaveLength(1);
   });
 
   it('removes the skull and the grey once healed', () => {
@@ -94,8 +95,8 @@ describe('DownedTokenOverlay', () => {
 
     expect(marker(group)).toBeNull();
     expect(shown.destroyed).toBe(true);
-    expect(greyFilters(group, 'tokenSprite')).toHaveLength(0);
-    expect(greyFilters(group, 'tokenRing')).toHaveLength(0);
+    expect(greyFilters(group, LOOK_BEHIND_LABEL)).toHaveLength(0);
+    expect(greyFilters(group, LOOK_FRONT_LABEL)).toHaveLength(0);
   });
 
   it('fades the skull in and out on the ticker, removing it once the heal finished', async () => {
@@ -117,7 +118,7 @@ describe('DownedTokenOverlay', () => {
     advance(600);
     // Motion calls onComplete from a promise after the last frame
     await vi.waitFor(() => expect(marker(group)).toBeNull());
-    expect(greyFilters(group, 'tokenSprite')).toHaveLength(0);
+    expect(greyFilters(group, LOOK_BEHIND_LABEL)).toHaveLength(0);
     expect(requestRender).toHaveBeenCalled();
   });
 
@@ -134,6 +135,6 @@ describe('DownedTokenOverlay', () => {
     advance(700);
 
     expect(marker(group)?.alpha).toBeCloseTo(fullAlpha);
-    expect(greyFilters(group, 'tokenSprite')).toHaveLength(1);
+    expect(greyFilters(group, LOOK_BEHIND_LABEL)).toHaveLength(1);
   });
 });

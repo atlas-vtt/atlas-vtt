@@ -34,6 +34,7 @@ import { showNotice } from '../../ui/notice';
 import { vaultBelowPictures } from './below/belowPictureFile.ts';
 import { showDoorAsk } from './doors/doorAskDesk.ts';
 import { readFogPicture } from './fogPictureFile.ts';
+import { vaultFileStamp } from './vaultImage.ts';
 import type { PageCovers } from './coveredPages.ts';
 import type { NotePin } from '../../types';
 
@@ -152,6 +153,7 @@ export function bindScene(ports: SceneBindingPorts, tab: AtlasTab, presented: Pr
     nameOf: (player) => ports.nameOf(player),
     atlas: () => signal.inputs.atlas,
     readImage: (path) => ports.readImage(path),
+    pictureStamp: (path) => vaultFileStamp(ports.app, path),
     readFogPicture: (path) => readFogPicture(ports.app, path),
     belowPictures: vaultBelowPictures(ports.app),
     decodeMask: decodeMaskAlpha,

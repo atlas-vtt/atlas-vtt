@@ -2,10 +2,11 @@ import React from 'react';
 import { Sparkles, Unlink } from 'lucide-react';
 import { Button } from '../../../packages/components/primitives/button';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
-import { TokenPortrait } from '../../../packages/components/shared/TokenPortrait';
+import { TokenLookPortrait } from '../../../packages/components/shared/TokenLookPortrait';
 import { t } from '../../../i18n';
 import type { NoteArtSink } from './tokenArtSink';
 import type { NoteTokens } from './useNoteTokens';
+import { libraryTokenSubject } from '../../../tokenLooks/portraitLook';
 
 /** Runs one of the panel's actions at a time, `label` saying what it does meanwhile. */
 export type PanelRun = (label: string, action: () => Promise<unknown>, after?: () => void) => void;
@@ -30,11 +31,12 @@ export function NoteTokenRows({ sink, tokens, busy, run }: NoteTokenRowsProps): 
         <ul className="atlas-sb-token-panel__linked" aria-label={t('statblockEditor.token.linkedList')}>
           {tokens.linked.map((token) => (
             <li key={token.id} className="atlas-sb-token-panel__row">
-              <TokenPortrait
+              <TokenLookPortrait
                 className="atlas-sb-token-panel__portrait"
                 src={token.thumbnailUrl || token.imageUrl}
                 alt=""
-                showRing={token.showRing !== false}
+                token={libraryTokenSubject(token)}
+                fit="close"
                 pending={token.thumbnailPending}
               />
               <span className="atlas-sb-token-panel__name">{token.name}</span>

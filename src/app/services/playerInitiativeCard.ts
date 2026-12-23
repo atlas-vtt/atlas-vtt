@@ -20,8 +20,8 @@ export function playerCardKey(entry: Pick<PlayerInitiativeEntry, 'id'>): string 
  * without what is the GM's: a card filled with its token's art, red rising in it as it loses hit points (where players
  * see them), and the number its badge shows players. Its initiative (`number`: rolled, or the card dealt) stands in its
  * top right where the GM shows players the numbers; elsewhere (null) they read the order from the list itself. A card without art shows its name where the players may read it, else
- * the GM's stand-in. A token whose art brings its own frame (no ring on the map) is cropped closer, so the frame falls
- * outside the card. Its conditions fan down its left edge where no token on the map shows them (`cardShowsConditions`).
+ * the GM's stand-in. A token's art is its bare art (`cardArtOf`); art the map shows without a ring is
+ * shown whole. Its conditions fan down its left edge where no token on the map shows them (`cardShowsConditions`).
  * `combatActive` marks the combatant whose turn it is.
  */
 export function renderPlayerCard(parent: HTMLElement, { entry, token }: Combatant, look: PlayerInitiativeLook, combatActive: boolean, number: number | null): void {
@@ -38,15 +38,16 @@ export function renderPlayerCard(parent: HTMLElement, { entry, token }: Combatan
   // Its turn flashes in its token's ring colour
   const flash = turnColor(token);
   if (flash) card.style.setProperty('--atlas-turn-color', flash);
-  const src = entry.imagePath ? look.portraitSrc(entry.imagePath) : null;
+  const shown = look.cardArt?.(entry.tokenId, entry.imagePath) ?? { path: entry.imagePath, fill: token.showRing };
+  const src = shown.path ? look.portraitSrc(shown.path) : null;
   // A combatant the GM's map leaves unnamed shows a placeholder for its name
   const name = nameShownToPlayers(entry.name, token, look.mapShowsNameplates, look.showNames);
   // Players read hit points as the GM's card shows them: red rising in the art (`woundShare`), where they may see them
   const wound = token.hp ? woundShare([{ definition: { direction: 'drains' }, value: token.hp }]) : null;
-  const art = src ? renderArt(card, src, name === entry.name ? name : '', token.showRing, wound) : null;
+  const art = src ? renderArt(card, src, name === entry.name ? name : '', shown.fill, wound) : null;
   // Its art alone, where the image has transparent margins (a token cropped zoomed out), as the GM's card shows it
   const img = art?.querySelector('img');
-  if (img) look.artViewBox?.(entry.imagePath, (viewBox) => img.style.setProperty('--atlas-art-view-box', viewBox));
+  if (img && shown.fill) look.artViewBox?.(shown.path, (viewBox) => img.style.setProperty('--atlas-art-view-box', viewBox));
   // The art says who it is; a card without art (an enemy added by name, a player without a picture) has nothing but
   // its name to tell it apart, where the GM shows it, else the GM's stand-in. Resources show on the tokens
   const shownName = art ? null : name ?? (entry.tokenId === undefined ? entry.name : null);
@@ -74,10 +75,10 @@ function renderConditions(card: HTMLElement, conditions: readonly ActiveConditio
   if (rest.length > 0) list.createSpan({ cls: 'atlas-initiative-card__condition-more', text: `+${rest.length}`, attr: { role: 'listitem', 'aria-label': formatList(rest.map(({ name }) => name)) } });
 }
 
-/** The token's art filling the card and the red of the life it lost rising in it. */
-function renderArt(card: HTMLElement, src: string, alt: string, ringed: boolean, wound: number | null): HTMLElement {
+/** The token's art filling the card, or whole in it (`cardArtOf`), and the red of the life it lost rising in it. */
+function renderArt(card: HTMLElement, src: string, alt: string, fill: boolean, wound: number | null): HTMLElement {
   const art = card.createDiv({ cls: 'atlas-initiative-card__art' });
-  if (!ringed) art.addClass('atlas-initiative-card__art--framed');
+  if (!fill) art.addClass('atlas-initiative-card__art--whole');
   art.createEl('img', { attr: { src, alt, draggable: 'false', decoding: 'async' } });
   if (wound !== null) art.createDiv({ cls: 'atlas-initiative-wound', attr: { 'aria-hidden': 'true' } }).style.setProperty('--atlas-wound', String(wound));
   return art;

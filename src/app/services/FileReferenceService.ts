@@ -4,7 +4,7 @@ import { AssetService, Asset } from './AssetService';
 import { isPersistedMapEnvelope } from './MapPersistence';
 import { normalizeImagePath } from '../utils/pathUtils';
 import { moveSceneThumbnail } from './sceneThumbnailFile';
-import { movedFolderPathOf, movedPathOf, rewriteMapReferences, type MovedPath, type PathMove } from './renamedPaths';
+import { followLook, movedFolderPathOf, movedPathOf, rewriteMapReferences, type MovedPath, type PathMove } from './renamedPaths';
 import { SceneSnapshotService } from '../snapshots/SceneSnapshotService';
 import { allSnapshotFiles, hiddenSnapshotFiles } from '../snapshots/sceneSnapshotFolders';
 import { STATBLOCK_IMAGE_KEYS } from './statblockImageKeys';
@@ -98,6 +98,7 @@ export class FileReferenceService {
         case 'token':
           changed = follow(asset, 'imagePath') || changed;
           changed = follow(asset, 'statblockPath') || changed;
+          changed = followLook(asset, moved) || changed;
           break;
         case 'encounter':
         case 'player':
@@ -105,6 +106,8 @@ export class FileReferenceService {
             for (const token of list ?? []) {
               changed = follow(token, 'imagePath') || changed;
               changed = follow(token, 'statblockPath') || changed;
+              // An encounter carries the look its tokens showed on the map they were saved from.
+              if ('state' in token && token.state) changed = followLook(token.state, moved) || changed;
             }
           }
           break;

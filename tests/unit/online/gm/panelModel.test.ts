@@ -121,8 +121,9 @@ describe('the list', () => {
       ['Ana', 'wolf', []], ['Ben', 'ogre', []], ['clem', null, []], [null, null, ['bear']],
     ]);
     const bear = groups[3]?.tokens[0];
-    expect(bear).toMatchObject({ label: 'Bear', hidden: true, ringColor: '#ff0000', showRing: true, owner: null });
-    expect(groups[0]?.face).toMatchObject({ showRing: false, hidden: false, owner: { name: 'Ana', initial: 'A' } });
+    // Its portrait wears the look of the scene's token, found by its id
+    expect(bear).toMatchObject({ label: 'Bear', hidden: true, token: { id: 'bear', ringColor: '#ff0000' }, owner: null });
+    expect(groups[0]?.face).toMatchObject({ token: { id: 'wolf', showRing: false }, hidden: false, owner: { name: 'Ana', initial: 'A' } });
   });
 
   it('shows a player with several tokens by the first of them, in the scene\'s order, and lists the others', () => {

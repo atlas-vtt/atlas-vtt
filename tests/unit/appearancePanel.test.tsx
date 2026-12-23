@@ -88,24 +88,28 @@ it('switches the look\'s transparency, which only Atlas\' looks have', () => {
   expect(glass().getAttribute('aria-checked')).toBe('true');
 });
 
-it('chooses what the tokens\' rings are made of', () => {
+it('chooses the default ring in the ring panel, none included', () => {
   const created = app();
   render(
     <AtlasUIContext.Provider value={{ app: created, view: null, pixiApp: null, renderer: null }}>
       <AppearancePanel />
     </AtlasUIContext.Provider>,
   );
-  const ring = (name: string): HTMLElement => screen.getByRole('radio', { name });
+  act(() => { fireEvent.click(screen.getByRole('button', { name: 'Default ring: Iron' })); });
+  const rings = screen.getByRole('radiogroup', { name: 'Rings' });
+  const ring = (name: string): HTMLElement => within(rings).getByRole('radio', { name });
   expect(ring('Iron').getAttribute('aria-checked')).toBe('true');
-  act(() => { fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Token ring' })).getByRole('radio', { name: 'Walnut' })); });
-  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('wood');
-  act(() => { fireEvent.click(ring('Slim walnut')); });
-  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('wood-slim');
-  act(() => { fireEvent.click(ring('Slim iron')); });
-  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('iron-slim');
+  // Only the rings: no colour, background or art for a default
+  expect(screen.queryByText('Background')).toBeNull();
+  act(() => { fireEvent.click(ring('Walnut')); });
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('atlas:wood');
   act(() => { fireEvent.click(ring('Oak')); });
-  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('oak');
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('atlas:oak');
   expect(ring('Iron').getAttribute('aria-checked')).toBe('false');
+  expect(ring('Oak').getAttribute('aria-checked')).toBe('true');
+  act(() => { fireEvent.click(ring('No ring')); });
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Default ring: No ring' })).toBeTruthy();
 });
 
 it('switches square corners and the toolbar shown on hover from Appearance settings', () => {

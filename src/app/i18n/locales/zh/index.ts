@@ -63,6 +63,7 @@ import { mapIcon } from './mapIcon';
 import { pinMenu } from './pinMenu';
 import { resource } from './resource';
 import { token } from './token';
+import { ringPanel } from './ringPanel';
 import { image } from './image';
 import { link } from './link';
 import { mapPreview } from './mapPreview';
@@ -200,6 +201,7 @@ export const zh: Translation = mergeTranslations(
   pinMenu,
   resource,
   token,
+  ringPanel,
   image,
   {
     'index.unreadable': 'Atlas VTT 无法读取素材索引（{path}），因此没有改动它。请重启 Obsidian 再试。',

@@ -9,6 +9,7 @@ import type { MapCanvas } from './mapView.ts';
 import { gatedStatblocks } from './book/statblockGate.ts';
 import type { Follow, SceneSources } from './sceneSignal.ts';
 import { COLLECTION_SETTINGS_CHANGED, REFRESH_ASSETS } from '../../services/assetEvents';
+import { lookSource } from '../../tokenLooks/lookSource';
 
 /** `follow` heard only where `read` gives another text than at its last change: Atlas tells of every setting, players' pictures read a few. */
 function whenRead(read: () => string, follow: Follow): Follow {
@@ -44,7 +45,7 @@ function onAssetIndexReady(app: App): Follow {
  * Every input of what players see of a shared view beside its store, and what tells of each change: the
  * view's canvas audience (the players' sight, the roof, a token drawn once its art loaded, a level's map image),
  * Atlas's settings for the players' view (the table's controls the signal reads itself), the map's rules
- * (measurement, senses, conditions, resources, dice, movement), the characters' statblocks (their dice
+ * (measurement, senses, conditions, resources, dice, movement), the looks tokens wear, the characters' statblocks (their dice
  * sets), the creature index (speeds read from statblocks), the asset index (which statblock a library
  * token links) and the theme (`accent`, which only reads it). A new input is one more entry here.
  */
@@ -63,6 +64,8 @@ export function sceneSources(app: App, store: ObservedStore, renderer: MapCanvas
       (listener) => gatedStatblocks.onChange(() => listener()),
       (listener) => CreatureIndex.forApp(app).subscribe(listener),
       onWorkspace(app, REFRESH_ASSETS),
+      // The rings and looks tokens wear: their library tokens', the ring library's, the default ring.
+      (listener) => lookSource.onChange(() => listener()),
       (listener) => {
         const ref = app.workspace.on('css-change', listener);
         return () => app.workspace.offref(ref);

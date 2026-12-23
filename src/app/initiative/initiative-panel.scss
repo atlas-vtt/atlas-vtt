@@ -500,8 +500,8 @@ $tile-corner-radius: initiative-corner-radius($tile-border);
     @include initiative-art($tile-border);
   }
 
-  .atlas-initiative-card__art--framed {
-    @include initiative-art-framed;
+  .atlas-initiative-card__art--whole {
+    @include initiative-art-whole;
   }
 
   // Stands in for a token without art, in the middle of the card

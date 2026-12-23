@@ -5,11 +5,12 @@ import { Container, Sprite, WebGLRenderer } from 'pixi.js';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import type { Plugin } from 'obsidian';
-import { TokenPortrait } from '../../src/app/packages/components/shared/TokenPortrait';
+import { TokenLookPortrait } from '../../src/app/packages/components/shared/TokenLookPortrait';
 import { SpriteFactory } from '../../src/app/pixi/token-renderer/SpriteFactory';
-import { setTokenRingStyle, TOKEN_RINGS, type TokenRingStyle } from '../../src/app/pixi/token-renderer/tokenRingStyle';
+import { BUILT_IN_RING_IDS, IRON_RING_ID } from '../../src/app/tokenLooks/builtInRings';
 import type { TokenGroupContainer } from '../../src/app/pixi/token-renderer/types';
-import { registerTokenRingStyleSync } from '../../src/app/plugin/tokenRingStyleSync';
+import { registerTokenLooks } from '../../src/app/plugin/tokenLooksSync';
+import { AssetService } from '../../src/app/services/AssetService';
 import { SettingsService } from '../../src/app/services/SettingsService';
 import type { GridSystem } from '../../src/app/grid/GridSystem';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
@@ -31,8 +32,8 @@ beforeAll(async () => {
   const { app } = createInMemoryApp();
   settings = new SettingsService(app);
   await settings.initialize();
-  const workspace = { containerEl: { doc: document }, iterateAllLeaves: () => undefined, on: () => ({}), offref: () => undefined };
-  registerTokenRingStyleSync({ app: { workspace }, register: (cleanup: () => void) => cleanups.push(cleanup) } as unknown as Plugin, settings);
+  Object.defineProperty(app.workspace, 'containerEl', { value: { doc: document } });
+  registerTokenLooks({ app, register: (cleanup: () => void) => cleanups.push(cleanup) } as unknown as Plugin, settings);
   factory = new SpriteFactory({ getOptions: () => ({ size: 70, type: 'square' }) } as unknown as GridSystem);
   host = document.body.createDiv({ cls: 'atlas-vtt-plugin' });
   host.style.cssText = `position:fixed;inset:0 auto auto 0;width:${SIDE}px;height:${SIDE}px;background:#000`;
@@ -43,7 +44,7 @@ afterAll(() => {
   act(() => root.unmount());
   host.remove();
   for (const cleanup of cleanups) cleanup();
-  setTokenRingStyle('iron');
+  AssetService.resetInstance();
   renderer.destroy();
 });
 
@@ -78,7 +79,7 @@ function onMap(colour: string): Rgb {
 }
 
 async function inPortrait(colour: string): Promise<Rgb> {
-  act(() => root.render(h(TokenPortrait, { src: NO_ART, alt: '', ringColor: colour, style: { width: SIDE } })));
+  act(() => root.render(h(TokenLookPortrait, { src: NO_ART, alt: '', token: { imagePath: '', ringColor: colour }, style: { width: SIDE } })));
   const ring = host.querySelector<HTMLElement>('.atlas-token-ring')!;
   const image = new Image();
   image.src = /url\("([^"]+)"\)/.exec(getComputedStyle(ring).backgroundImage)![1]!;
@@ -90,7 +91,7 @@ async function inPortrait(colour: string): Promise<Rgb> {
   return meanOf(picture);
 }
 
-const CHOSEN = (Object.keys(TOKEN_RINGS) as TokenRingStyle[]).filter((style) => style !== 'iron');
+const CHOSEN = BUILT_IN_RING_IDS.filter((id) => id !== IRON_RING_ID);
 
 it.each(CHOSEN)('%s has its own colour without one and dyed in a token\'s colour, on the map as in a portrait', async (style) => {
   let redraw = (): void => undefined;
@@ -104,7 +105,7 @@ it.each(CHOSEN)('%s has its own colour without one and dyed in a token\'s colour
     const [map, portrait] = [onMap(colour), await inPortrait(colour)];
     for (const channel of [0, 1, 2] as const) expect(Math.abs(map[channel] - portrait[channel]), `${colour}: ${map.join()} on the map, ${portrait.join()} in a portrait`).toBeLessThan(4);
     if (colour === '#ffffff') {
-      if (style === 'iron-slim') expect(Math.max(...map) / Math.min(...map), map.join()).toBeLessThan(1.1);
+      if (style === 'atlas:iron-slim') expect(Math.max(...map) / Math.min(...map), map.join()).toBeLessThan(1.1);
       else for (const [more, less] of [[0, 1], [1, 2]] as const) expect(map[more]).toBeGreaterThan(map[less] * 1.2);
     } else {
       // The colour's own proportions, none of the brown left in them

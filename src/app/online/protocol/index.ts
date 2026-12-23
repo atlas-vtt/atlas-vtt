@@ -45,6 +45,7 @@ export * from './log.ts';
 export * from './logParse.ts';
 export * from './logPost.ts';
 export * from './logShown.ts';
+export * from './looks.ts';
 export * from './mapLayers.ts';
 export * from './mapPlacement.ts';
 export * from './marks.ts';

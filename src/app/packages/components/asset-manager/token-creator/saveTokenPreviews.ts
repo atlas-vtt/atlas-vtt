@@ -6,9 +6,15 @@ import { AssetService, type NewAsset } from '../../../../services/AssetService';
 import { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
 import { t } from '../../../../i18n';
 import { ArtBatch } from '../../../../services/storedArt';
-import { takesVideo } from './creatorKeptArt';
+import { keptArtOf, takesVideo } from './creatorKeptArt';
+import { convertWholeArt, type WholeArt } from '../../../../ringPanel/wholeArt';
+import { cardArt } from '../../../../ringPanel/cardArt';
+import { backgroundPicture, storePluginPicture, takeBack } from '../../../../ringPanel/backgroundPicture';
+import { HeldPictureStore } from '../../../../ringPanel/heldPictures';
+import type { LookArt, TokenLook } from '../../../../tokenLooks/lookTypes';
 import { prepareSaveImages, type SaveImageContext } from './prepareSaveImages';
 import { saveEditedPreview } from './saveEditedPreview';
+import { cardFramed, ringDefaultsOf } from '../../../../ringPanel/cardFrame';
 import type { EditTokenInput, TokenPreview } from './types';
 import type { UnsettledPreview } from './creatorDraft';
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
@@ -17,6 +23,7 @@ import { prebuildMosaicCanvasAt } from '../../../../pixi/mosaicCanvas/prebuildMo
 import { showNotice } from '../../../../ui/notice';
 import { primaryPath } from '../../../../services/vault-sync/assetFiles';
 import { REFRESH_ASSETS } from '../../../../services/assetEvents';
+import { cardSaved } from '../../../../api/apiCardEdits';
 
 export interface SaveTokenPreviewsOptions extends SaveImageContext {
   app: App;
@@ -45,6 +52,25 @@ interface WrittenPreview {
   art: string;
 }
 
+/** Starts converting each still token's whole art (`look.art`), beside its cropped picture; kept art (a video, an animation) is whole already. */
+function prepareWholeArts(previews: readonly TokenPreview[], signal: AbortSignal): Map<string, Promise<WholeArt | null>> {
+  const prepared = new Map<string, Promise<WholeArt | null>>();
+  for (const preview of previews) {
+    const file = preview.file;
+    if (!file) continue;
+    const whole = keptArtOf('token', file).then((kept) => (kept ? null : convertWholeArt(file, signal)));
+    // A token is saved without its whole art where that fails: it shows as Atlas always drew it.
+    prepared.set(preview.id, whole.catch(() => null));
+  }
+  return prepared;
+}
+
+/** The look a new token is saved with: what the ring panel set, and its whole art where it was kept. */
+function newTokenLook(preview: TokenPreview, art: LookArt | null): TokenLook | undefined {
+  const look: TokenLook = { ...preview.look, ...(art && { art }) };
+  return Object.keys(look).length > 0 ? look : undefined;
+}
+
 /** Throws when a queued statblock note no longer resolves to an importable creature. */
 async function checkStatblock(app: App, preview: TokenPreview, lookup: StatblockLookup | null): Promise<void> {
   if (!preview.statblockPath || !lookup) return;
@@ -71,13 +97,15 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const destination = destinations.find(c => c.id === collection) ?? destinations.find(c => c.name === collection);
   if (!destination) throw new Error('The destination collection no longer exists. Choose another collection.');
   const thumbnails = AssetThumbnailService.getInstance(app, assetService);
+  const defaults = ringDefaultsOf(app);
+  const framed = (preview: TokenPreview): boolean => mode === 'token' && cardFramed(preview, defaults);
   const hasStatblocks = previews.some(p => p.statblockPath);
   if (hasStatblocks) await assetService.refreshMetadata();
 
   if (editToken) {
     const preview = previews[0];
     if (!preview) return 0;
-    return saveEditedPreview({ ...options, thumbnails, editToken, preview, collectionId: destination.id });
+    return saveEditedPreview({ ...options, thumbnails, editToken, preview, collectionId: destination.id, framed: framed(preview) });
   }
 
   // Built once: every preview of this save links a different note, so the tokens it adds never change another's check.
@@ -87,16 +115,40 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const conversion = new AbortController();
   const stopConversion = (): void => conversion.abort();
   options.signal?.addEventListener('abort', stopConversion, { once: true });
-  const prepared = prepareSaveImages(previews, options, conversion.signal);
+  const prepared = prepareSaveImages(previews, framed, options, conversion.signal);
+  const wholeArts = mode === 'token' ? prepareWholeArts(previews, conversion.signal) : new Map<string, Promise<WholeArt | null>>();
   let saved = 0;
   let done = 0;
 
   const batch = new ArtBatch<WrittenPreview>(app, thumbnails);
+  /** The files written for the preview being written, taken back where it fails before it joins the batch. */
+  let writing: string[] = [];
+  let storedHeld = false;
+  const written = (stored: { imagePath: string; thumbnailPath?: string }): string => {
+    writing.push(stored.imagePath, ...(stored.thumbnailPath ? [stored.thumbnailPath] : []));
+    return stored.imagePath;
+  };
+  // Pictures the ring panel or a plugin held are stored once, in the batch of the first token that names them.
+  const heldPictures = (): HeldPictureStore => new HeldPictureStore({
+    background: async (file) => {
+      storedHeld = true;
+      return written(await batch.write({ ...await backgroundPicture(file), forLook: true }));
+    },
+    asItIs: async (file, name) => {
+      storedHeld = true;
+      const path = await storePluginPicture(app, file, name);
+      batch.hold(path);
+      return written({ imagePath: path });
+    },
+  });
+  let held = heldPictures();
   const register = async (): Promise<void> => {
     const written = batch.pending;
     if (written.length === 0) return;
     try {
-      await batch.register((previews) => assetService.addAssets(previews.map(w => w.asset)));
+      const added = await batch.register((previews) => assetService.addAssets(previews.map(w => w.asset)));
+      // A plugin's edits of these cards learn the token each became (`TokenEdit.saved`).
+      written.forEach(({ id }, index) => { if (added[index]) cardSaved(id, added[index].id); });
     } catch (error) {
       if (error instanceof AssetRegistrationUncertainError) {
         options.onUnsettled?.(written.map(({ id, art }) => {
@@ -106,6 +158,8 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
         throw error;
       }
       showNotice(t(`creator.${mode}.saveFailedCount`, { count: written.length, error: error instanceof Error ? error.message : t('creator.indexWriteFailed') }));
+      // The batch took back what it stored of them: a later token stores it again.
+      held = heldPictures();
       return;
     }
     saved += written.length;
@@ -119,27 +173,37 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   /** Writes a preview's files into the batch; a failure is reported and leaves nothing behind. */
   const write = async (preview: TokenPreview, pending: Promise<ProcessedImage>): Promise<void> => {
     const video = preview.file !== null && takesVideo(mode, preview.file.name) ? preview.file : null;
+    writing = [];
+    storedHeld = false;
     try {
       await checkStatblock(app, preview, lookup);
       const { image, thumbnail } = await pending;
       if (options.signal?.aborted) return;
-      const { imagePath, thumbnailPath } = await batch.write({
+      const stored = await batch.write({
         name: preview.name, bytes: await image.arrayBuffer(),
         ...(video && { keptName: video.name }),
         // A video without one is left to the background pass: reading it again now would only wait.
         ...((thumbnail || !video) && { thumbnail }),
       });
+      const { imagePath, thumbnailPath } = stored;
+      written(stored);
+      const whole = await wholeArts.get(preview.id);
+      const wholePath = whole && !options.signal?.aborted ? written(await batch.write({ name: preview.name, bytes: whole.bytes, forLook: true })) : null;
+      const look = mode === 'token' ? await held.look(newTokenLook(preview, whole && wholePath ? cardArt(wholePath, preview.imageScale, preview.imagePosition, whole, framed(preview)) : null), preview.name) : undefined;
       const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };
       const asset: NewAsset = mode === 'map'
         ? { type: 'map', name: preview.name, mapFilePath: imagePath, ...metadata }
         : {
-          type: 'token', showRing: preview.showRing !== false, name: preview.name, imagePath,
+          type: 'token', showRing: framed(preview), name: preview.name, imagePath, ...(look && { look }),
           ...(preview.size !== undefined && { size: preview.size }),
           ...(preview.statblockPath ? { statblockPath: preview.statblockPath } : {}),
           ...(options.playerCharacters && { playerCharacter: true as const }), ...metadata,
         };
       batch.add({ id: preview.id, asset, art: imagePath });
     } catch (error) {
+      // What was written for it belongs to nothing; pictures stored for it are stored again by a later token that names them.
+      await takeBack(app, writing);
+      if (storedHeld) held = heldPictures();
       showNotice(`${preview.name}: ${error instanceof Error ? error.message : t('creator.saveFailed')}`);
     } finally {
       if (!options.signal?.aborted) options.onProgress?.(++done, prepared.size);

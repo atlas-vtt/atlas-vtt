@@ -13,11 +13,11 @@ export const STORED_IMAGE_SCALE = TOKEN_CROP_FRACTION;
 
 /**
  * Fresh uploads and art stored without a ring, both the whole artwork, fill the
- * well; a stored ringed image fits the crop circle. Ringless images fit the
- * whole well at their natural aspect ratio.
+ * well; a stored ringed image fits the crop circle while the card is framed
+ * (`cardFramed`). Ringless images fit the whole well at their natural aspect ratio.
  */
-export function cropReset(preview: Pick<TokenPreview, 'file' | 'showRing' | 'storedRing'>): Required<Pick<TokenPreviewPatch, 'imageScale' | 'imagePosition'>> {
-  const storedCrop = preview.showRing !== false && !preview.file && preview.storedRing !== false;
+export function cropReset(preview: Pick<TokenPreview, 'file' | 'storedRing'>, framed: boolean): Required<Pick<TokenPreviewPatch, 'imageScale' | 'imagePosition'>> {
+  const storedCrop = framed && !preview.file && preview.storedRing !== false;
   return { imageScale: storedCrop ? STORED_IMAGE_SCALE : 1, imagePosition: { x: 0, y: 0 } };
 }
 

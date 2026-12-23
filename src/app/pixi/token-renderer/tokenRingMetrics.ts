@@ -1,4 +1,4 @@
-import type { TokenRingOpening } from './tokenRingStyle';
+import type { RingOpening } from '../../tokenLooks/lookTypes';
 
 /**
  * Shared token ring geometry.
@@ -38,7 +38,7 @@ export interface TokenRingCircle {
 }
 
 /** The part of a framed token's art a ring with `opening` leaves visible, drawn as `getTokenRingOuterDiameter` sizes it. */
-export function tokenRingOpening(opening: TokenRingOpening, tokenSize: number, strokeWidth: number = 4, ringScale: number = 1): TokenRingCircle {
+export function tokenRingOpening(opening: RingOpening, tokenSize: number, strokeWidth: number = 4, ringScale: number = 1): TokenRingCircle {
   const outerRadius = getTokenRingOuterDiameter(tokenSize, strokeWidth, ringScale) / 2;
   return { y: opening.y * outerRadius, radius: opening.radius * outerRadius };
 }

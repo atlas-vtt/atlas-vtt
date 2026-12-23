@@ -5,18 +5,20 @@ import { VideoMapRefusedError } from '../../../../import/videoMaps/videoMapConve
 import { takesVideo } from './creatorKeptArt';
 import { convertForPreview } from './tokenImages';
 import type { CreatorMode, EditTokenInput, PreviewImage, TokenPreview, TokenPreviewPatch } from './types';
-import { cropReset } from './cropMath';
-import { previewFromEdit, previewFromFile, revokeIfBlob, withQueuedPatches } from './previewItems';
+import { previewFromEdit, previewFromFile, revokeIfBlob, updatedPreview, withQueuedPatches } from './previewItems';
 import { useBatchProgress } from './useBatchProgress';
 import type { ProgressCount } from '../../primitives/useLingeringTask';
+import type { App } from 'obsidian';
+import { previewLookPatch } from '../../../../ringPanel/creatorLook';
+import { cardFramed, ringDefaultsOf } from '../../../../ringPanel/cardFrame';
 import { creatorDraft, dropSavedPreviews, keepCreatorDraft, takeCreatorDraft, type KeptConversion, type PreviewConversionKind } from './creatorDraft';
 
 export type { PreviewConversionKind } from './creatorDraft';
 
 export interface TokenPreviewsApi {
   previews: TokenPreview[];
-  defaultRing: boolean;
-  setAllRings: (showRing: boolean) => void;
+  /** The cards as they are now, with changes made since this render. */
+  current: () => readonly TokenPreview[];
   selectedIds: string[];
   addFiles: (files: File[]) => void;
   addImages: (images: PreviewImage[]) => void;
@@ -31,6 +33,10 @@ export interface TokenPreviewsApi {
   toggleSelected: (id: string) => void;
   update: (id: string, patch: TokenPreviewPatch) => void;
   updateSelected: (patch: TokenPreviewPatch) => void;
+  /** Changes what the ring panel touched on the selected cards, and only that. */
+  changeSelectedLooks: (change: Parameters<typeof previewLookPatch>[1]) => void;
+  /** Whether a card shows a ring now (`cardFramed`): its frame, crop and saved switch follow it. */
+  framed: (card: Pick<TokenPreview, 'look' | 'showRing'>) => boolean;
   /** The background conversion of this preview once it settles, if it produced `kind`. */
   waitForOptimized: (id: string, kind: PreviewConversionKind) => Promise<ProcessedImage | undefined>;
   /** How far the conversion of the images added last is, or null when none runs. */
@@ -51,14 +57,6 @@ interface PendingOptimization {
   settled: boolean;
 }
 
-/** A change of ring mode starts at that mode's default fit. */
-function updatedPreview(preview: TokenPreview, patch: TokenPreviewPatch): TokenPreview {
-  const next = { ...preview, ...patch };
-  return patch.showRing !== undefined && patch.showRing !== (preview.showRing ?? true)
-    ? { ...next, ...cropReset(next), ...patch }
-    : next;
-}
-
 /**
  * Owns the preview list of the token creator: file intake, background
  * conversion, selection and per-preview edits. Uploads are converted in
@@ -67,19 +65,17 @@ function updatedPreview(preview: TokenPreview, patch: TokenPreviewPatch): TokenP
  * preview is removed or on unmount. With `keepsDraft` (creating, not editing)
  * the list starts from the draft a closed creator left and is kept as the draft
  * when this one closes (`creatorDraft.ts`), conversions that had not finished
- * starting again on the next open.
+ * starting again on the next open. Whether a card is framed follows the ring it shows, by `app`'s default ring.
  */
-export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPreviewsApi {
+export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App | null = null): TokenPreviewsApi {
   const [restored] = useState(() => (keepsDraft ? creatorDraft(mode) : undefined));
-  const [defaultRing, setDefaultRing] = useState(restored?.defaultRing ?? true);
   const [previews, setPreviews] = useState<TokenPreview[]>(() => [...(restored?.previews ?? [])]);
   const previewsRef = useRef(previews);
   const liveIds = useRef(new Set(previews.map((p) => p.id)));
-  const defaultRingRef = useRef(defaultRing);
-  defaultRingRef.current = defaultRing;
   const keepsDraftRef = useRef(keepsDraft);
   keepsDraftRef.current = keepsDraft;
   const closed = useRef(false);
+  const framed = useCallback((card: Pick<TokenPreview, 'look' | 'showRing'>): boolean => mode === 'token' && cardFramed(card, ringDefaultsOf(app)), [mode, app]);
   const changePreviews = useCallback((update: (current: TokenPreview[]) => TokenPreview[]): void => {
     const next = update(previewsRef.current);
     previewsRef.current = next;
@@ -138,16 +134,15 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
     clearOptimizations();
   }, [clearOptimizations]);
 
-
   const patchPreview = useCallback((id: string, patch: TokenPreviewPatch): void => {
-    changePreviews((prev) => prev.map((p) => (p.id === id ? updatedPreview(p, patch) : p)));
-  }, [changePreviews]);
+    changePreviews((prev) => prev.map((p) => (p.id === id ? updatedPreview(p, patch, framed) : p)));
+  }, [changePreviews, framed]);
 
-  const optimizeOne = useCallback(async (preview: TokenPreview, framed: boolean, signal: AbortSignal): Promise<ProcessedImage | undefined> => {
+  const optimizeOne = useCallback(async (preview: TokenPreview, cropped: boolean, signal: AbortSignal): Promise<ProcessedImage | undefined> => {
     const { file } = preview;
     if (!file) return undefined;
     try {
-      const result = await convertForPreview(file, mode, framed, signal);
+      const result = await convertForPreview(file, mode, cropped, signal);
       if (!signal.aborted && liveIds.current.has(preview.id)) {
         queuePatch(preview.id, {
           compressionRatio: Math.round((1 - result.image.size / file.size) * 100),
@@ -173,10 +168,10 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
     startOptimizations(fresh.length);
     for (const preview of fresh) {
       const controller = new AbortController();
-      const framed = preview.showRing !== false;
+      const cropped = framed(preview);
       const pending: PendingOptimization = {
-        controller, settled: false, kind: mode === 'token' && framed ? 'default-crop' : 'whole',
-        result: optimizeOne(preview, framed, controller.signal),
+        controller, settled: false, kind: cropped ? 'default-crop' : 'whole',
+        result: optimizeOne(preview, cropped, controller.signal),
       };
       void pending.result.finally(() => {
         pending.settled = true;
@@ -186,23 +181,27 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
       });
       pendingRef.current.set(preview.id, pending);
     }
-  }, [mode, optimizeOne, startOptimizations, scheduleFlush]);
+  }, [framed, optimizeOne, startOptimizations, scheduleFlush]);
 
   const addImages = useCallback((images: PreviewImage[]): void => {
     // A statblock or a vault image is added once; the same key never names both.
     const sourceOf = (image: Pick<PreviewImage, 'statblockPath' | 'vaultPath'>): string | undefined => image.statblockPath ?? image.vaultPath;
-    const paths = new Set(previewsRef.current.flatMap(p => sourceOf(p) ?? []));
+    const paths = new Set(previewsRef.current.filter(p => !images.some(image => image.id === p.id)).flatMap(p => sourceOf(p) ?? []));
     const fresh = images.filter(image => {
       const source = sourceOf(image);
       const takes = image.file.type.startsWith('image/') || takesVideo(mode, image.file.name);
       if (!takes || (source && paths.has(source))) return false;
       if (source) paths.add(source);
       return true;
-    }).map(image => ({ ...previewFromFile(image.file), ...image, tags: image.tags ?? [], showRing: image.showRing ?? defaultRing }));
+    }).map(image => ({ ...previewFromFile(image.file), ...image, tags: image.tags ?? [], showRing: image.showRing ?? true }));
     if (fresh.length === 0) return;
-    changePreviews((prev) => [...prev, ...fresh]);
+    // An image for a card that is there takes its place, where it stands.
+    const replacing = new Map(fresh.filter(p => liveIds.current.has(p.id)).map(p => [p.id, p]));
+    replacing.forEach((_, id) => cancelOptimization(id));
+    previewsRef.current.forEach(p => { if (replacing.has(p.id)) revokeIfBlob(p.previewUrl); });
+    changePreviews((prev) => [...prev.map(p => replacing.get(p.id) ?? p), ...fresh.filter(p => !replacing.has(p.id))]);
     startConversions(fresh);
-  }, [mode, defaultRing, changePreviews, startConversions]);
+  }, [mode, changePreviews, startConversions, cancelOptimization]);
 
   useEffect(() => () => {
     closed.current = true;
@@ -218,16 +217,15 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
     const conversions = new Map<string, KeptConversion>();
     pendingRef.current.forEach(({ result, kind, settled }, id) => { if (settled) conversions.set(id, { result, kind }); });
     cancelAllOptimizations();
-    keepCreatorDraft(mode, { previews: kept, defaultRing: defaultRingRef.current, conversions });
+    keepCreatorDraft(mode, { previews: kept, conversions });
     previewsRef.current = [];
   }, [cancelAllOptimizations, mode]);
 
   const reset = useCallback((editToken?: EditTokenInput | null): void => {
     previewsRef.current.forEach((p) => revokeIfBlob(p.previewUrl));
     cancelAllOptimizations();
-    setDefaultRing(editToken?.showRing ?? true);
-    changePreviews(() => editToken?.imageUrl ? [previewFromEdit(editToken)] : []);
-  }, [changePreviews, cancelAllOptimizations]);
+    changePreviews(() => editToken?.imageUrl ? [previewFromEdit(editToken, framed)] : []);
+  }, [changePreviews, cancelAllOptimizations, framed]);
 
   const removeMany = useCallback((ids: readonly string[]): void => {
     if (closed.current) return keepsDraftRef.current ? dropSavedPreviews(mode, ids) : undefined;
@@ -263,8 +261,8 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
   }, [changePreviews]);
 
   const updateSelected = useCallback((patch: TokenPreviewPatch): void => {
-    changePreviews((prev) => prev.map((p) => (p.isSelected ? updatedPreview(p, patch) : p)));
-  }, [changePreviews]);
+    changePreviews((prev) => prev.map((p) => (p.isSelected ? updatedPreview(p, patch, framed) : p)));
+  }, [changePreviews, framed]);
 
   const waitForOptimized = useCallback(async (id: string, kind: PreviewConversionKind): Promise<ProcessedImage | undefined> => {
     const pending = pendingRef.current.get(id);
@@ -275,8 +273,7 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
 
   return {
     previews,
-    defaultRing,
-    setAllRings: (showRing) => { setDefaultRing(showRing); changePreviews(current => current.map(p => updatedPreview(p, { showRing }))); },
+    current: () => previewsRef.current,
     selectedIds,
     addFiles: files => addImages(files.map(file => ({ file }))),
     addImages,
@@ -293,6 +290,8 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false): TokenPr
     toggleSelected,
     update: patchPreview,
     updateSelected,
+    changeSelectedLooks: (change) => changePreviews((prev) => prev.map((p) => (p.isSelected ? updatedPreview(p, previewLookPatch(p, change), framed) : p))),
+    framed,
     waitForOptimized,
     optimization,
   };

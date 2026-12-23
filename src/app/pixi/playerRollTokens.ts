@@ -59,6 +59,7 @@ export function shownRollTokens(
     if (!token || !sprites[id] || !seen(id)) continue;
     shown.set(id, Object.freeze({
       ...tokenFace(token),
+      token: { id: token.id, assetId: token.assetId, imagePath: token.imagePath, look: token.look, showRing: token.showRing, ringColor: token.ringColor },
       ...(token.showNameplate === true ? { showNameplate: true } : {}),
       mapShowsNameplates: scene.tokenSettings?.showNameplates ?? false,
     }));

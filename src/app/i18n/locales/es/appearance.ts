@@ -18,7 +18,6 @@ export const appearance: Translation = {
   'appearance.ivyHint': 'Las hojas y enredaderas de los paneles Medieval, sin perder el sombreado.',
   'appearance.ivyMediaevalOnly': 'La hiedra solo crece en el estilo Medieval.',
   'appearance.ivyNatural': 'Natural',
-  'appearance.tokenRing': 'Anillo de token',
   'appearance.tokenRingIron': 'Hierro',
   'appearance.tokenRingIronSlim': 'Hierro fino',
   'appearance.tokenRingWalnut': 'Nogal',

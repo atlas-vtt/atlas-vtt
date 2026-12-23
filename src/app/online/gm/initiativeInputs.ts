@@ -7,6 +7,9 @@ import type { TokenEntity } from '../../types';
 import type { SystemPreset } from '../../types/systemPresetTypes';
 import type { ViewState } from '../../types/viewState';
 import { ringColour } from './scenePicture.ts';
+import { cardArtOf } from '../../initiative/art/cardArt';
+import { lookSource } from '../../tokenLooks/lookSource';
+import type { ShownLook } from '../../tokenLooks/shownLook';
 import { hasInitiative } from '../../initiative/awaitingInitiative';
 import { nameplateShownToPlayers } from '../../pixi/token-renderer/nameplateVisibility';
 
@@ -47,6 +50,13 @@ const finite = (value: unknown): value is number => typeof value === 'number' &&
 /** A look-alike number as players are sent it: a whole number within the protocol's bound, else none. */
 function instanceOf(badge: number | null): { instance?: number } {
   return badge !== null && Number.isInteger(badge) && badge >= 1 && badge <= MAX_INSTANCE_NUMBER ? { instance: badge } : {};
+}
+
+/** The bare art a combatant's card shows, as Atlas's player window shows it (`cardArtOf`): its token's look's whole picture, else the entry's art. */
+function artOf(look: ShownLook | null, imagePath: unknown, art: InitiativeInputs['art']): AssetRef | null {
+  const own = typeof imagePath === 'string' ? imagePath : '';
+  const path = look === null ? own : cardArtOf(look, own).path;
+  return path === '' ? null : art(path);
 }
 
 /** The token a card brings into view, where the players know it. */
@@ -101,6 +111,8 @@ export function sharedInitiative(inputs: InitiativeInputs): SharedInitiative | n
   const mapShowsNameplates = state.tokenSettings?.showNameplates ?? false;
   const combatants = list.combatants.slice(0, MAX_COMBATANTS).map((combatant): SharedCombatant => {
     const { entry, token } = combatant;
+    const placed = entry.tokenId === undefined ? undefined : state.objects.tokens[entry.tokenId];
+    const look = placed === undefined ? null : lookSource.shownLook(placed);
     return {
       initiative: shownNumber(entry),
       name: nameplateShownToPlayers(token, mapShowsNameplates, inputs.showNames) && typeof entry.name === 'string' ? entry.name.slice(0, MAX_NAME) : null,
@@ -110,8 +122,8 @@ export function sharedInitiative(inputs: InitiativeInputs): SharedInitiative | n
       ...(token.defeated ? { defeated: true } : {}),
       // In a fight by cards a combatant is numbered once it holds a card
       ...(!showNumbers || (list.byCards ? entry.card !== undefined : hasInitiative(entry)) ? {} : { unnumbered: true }),
-      art: typeof entry.imagePath === 'string' && entry.imagePath !== '' ? inputs.art(entry.imagePath) : null,
-      ring: token.showRing ? { colour: token.ringColor ? ringColour(token.ringColor) : null } : null,
+      art: artOf(look, entry.imagePath, (path) => inputs.art(path)),
+      ring: (look === null ? token.showRing : look.ring !== null) ? { colour: token.ringColor ? ringColour(token.ringColor) : null } : null,
       side: legacySide(token.side),
       ...(isBuiltInSide(token.side) ? {} : { sideId: token.side }),
       hp: token.hp !== null && finite(token.hp.current) && finite(token.hp.max) ? { current: token.hp.current, max: token.hp.max } : null,

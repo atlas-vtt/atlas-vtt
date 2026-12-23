@@ -98,7 +98,7 @@ export function cropTokenImage(file: File, scale: number, position: ImagePositio
  */
 export async function convertForPreview(file: File, mode: CreatorMode, framed: boolean, signal?: AbortSignal): Promise<ProcessedImage> {
   if (mode === 'token' && framed && !await keptArtOf(mode, file)) {
-    const { imageScale, imagePosition } = cropReset({ file });
+    const { imageScale, imagePosition } = cropReset({ file }, true);
     return cropTokenImage(file, imageScale, imagePosition, signal, true);
   }
   return optimizeUpload(file, mode, { signal, thumbnail: true, background: true });

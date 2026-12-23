@@ -29,7 +29,7 @@ import { TokenStatblockLinkService } from '../../../src/app/services/TokenStatbl
 import { AssetService } from '../../../src/app/services/AssetService';
 import { createViewAtlasStore } from '../../../src/app/storeFactory';
 import { computeTokenPixelSize } from '../../../src/app/pixi/token-renderer/tokenSizing';
-import { setTokenRingStyle } from '../../../src/app/pixi/token-renderer/tokenRingStyle';
+import { wearDefaultRing } from '../../helpers/defaultRing';
 import { loadTokenRingTexture } from '../../../src/app/pixi/token-renderer/tokenRingTexture';
 import { TextureCache } from '../../../src/app/pixi/token-renderer/TextureCache';
 import { getHistoryStore } from '../../../src/app/stores/history';
@@ -231,22 +231,22 @@ describe('TokenRenderer Integration Tests', () => {
     reads.mockRestore();
   });
 
-  it('draws every ring anew when the GM picks another kind, until the map closes', async () => {
-    onTestFinished(() => setTokenRingStyle('iron'));
+  it('draws every ring anew when the GM picks another default ring, until the map closes', async () => {
+    const wearing = [wearDefaultRing('atlas:iron')];
+    onTestFinished(() => { for (const restore of wearing.reverse()) restore(); });
     store.getState().addTokens([token({ id: 'ringed' })]);
     await vi.waitFor(() => expect(tokenRenderer.getTokenSprites().ringed).toBeInstanceOf(Container));
-    const ring = (): Container | null | undefined => tokenRenderer.getTokenSprites().ringed?.getChildByLabel('tokenRing');
+    const ring = (): Container | null | undefined => tokenRenderer.getTokenSprites().ringed?.getChildByLabel('tokenRing', true);
     const iron = ring();
     expect(iron).toBeTruthy();
 
-    setTokenRingStyle('wood');
+    wearing.push(wearDefaultRing('atlas:wood'));
     await vi.waitFor(() => expect(ring()).not.toBe(iron));
     expect(iron?.destroyed).toBe(true);
 
     const redraw = vi.spyOn(tokenRenderer, 'updateAllTokenSizes');
     tokenRenderer.destroy();
-    setTokenRingStyle('iron');
-    setTokenRingStyle('wood');
+    wearing.push(wearDefaultRing('atlas:iron'), wearDefaultRing('atlas:wood'));
     await loadTokenRingTexture();
     await Promise.resolve();
     expect(redraw).not.toHaveBeenCalled();
@@ -497,13 +497,13 @@ describe('TokenRenderer Integration Tests', () => {
     it('should update ring color when token ringColor changes', async () => {
       store.getState().addTokens([token({ id: 'token-1', ringColor: '#ff0000' })]);
       await waitForTokens('token-1');
-      const ringBefore = tokenGroup('token-1').getChildByLabel('tokenRing');
+      const ringBefore = tokenGroup('token-1').getChildByLabel('tokenRing', true);
       expect(ringBefore).not.toBeNull();
 
       store.getState().updateToken('token-1', { ringColor: '#00ff00' });
 
       await vi.waitFor(() => {
-        const ringAfter = tokenGroup('token-1').getChildByLabel('tokenRing');
+        const ringAfter = tokenGroup('token-1').getChildByLabel('tokenRing', true);
         expect(ringAfter).not.toBeNull();
         expect(ringAfter).not.toBe(ringBefore);
       });

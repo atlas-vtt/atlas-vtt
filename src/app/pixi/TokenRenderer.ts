@@ -3,7 +3,8 @@ import type { SelectionAction } from '../selection/selectionActions';
 import { StatblockTokenSync } from '../plugin/StatblockTokenSync';
 import { TokenCollectionSync } from '../plugin/TokenCollectionSync';
 import type { ResourceDefsProvider } from '../resources/resourceTypes';
-import { fitTokenArtwork, syncTokenArtwork } from './token-renderer/tokenArtwork';
+import { fitTokenArtwork, wearTokenArt } from './token-renderer/tokenArtwork';
+import { followTokenLooks, lookInputsChanged, releaseTokenLooks } from './token-renderer/tokenLookFollower';
 import { SettingsService, type AtlasSettings } from '../services/SettingsService';
 import { HIDDEN_TOKEN_ALPHA, gmTokenLayers, type HideableLayer, type LayerVisibility } from './playerSafeFrame';
 import type { TokenPerception } from '../vision/tokenPerception';
@@ -15,7 +16,7 @@ import type { CanvasAudience } from './audience/CanvasAudience';
 import { TurnFlashes } from './token-renderer/turnMarker/TurnFlashes';
 import { ShownBadgeNumbers, type PlayerBadgeNumbers } from './token-renderer/PlayerBadgeNumbers';
 import type { TokenSeen } from '../vision/measureOrigin';
-import { Sprite, Container, Graphics, Application, Ticker } from "pixi.js";
+import { Sprite, Container, Application, Ticker } from "pixi.js";
 import { Viewport } from "pixi-viewport";
 import { App as ObsidianApp } from 'obsidian';
 import type { TokenEntity } from "../types";
@@ -83,7 +84,6 @@ export class TokenRenderer {
   private tokenSprites: Record<string, TokenGroupContainer | null> = {};
   /** The ways the tokens of a group being turned face until it is put down (`showFacings`). */
   private groupFacings: ReadonlyMap<string, number> | null = null;
-  private tokenRings: Record<string, Graphics | Sprite> = {};
   private _unsubscribeFromStore?: () => void;
   private _unsubscribeFromViewport?: () => void;
   private selectionOverlayUpdater: () => void;
@@ -100,6 +100,7 @@ export class TokenRenderer {
   private previousSceneArt: string[] = [];
   private readonly hiddenTokenIcon = new HiddenTokenIcon();
   private readonly overlays = new TokenOverlays(() => this.redrawOverlays());
+  private readonly stopFollowingLooks: () => void;
   private readonly stopFollowingOverlays = tokenOverlays.subscribe(() => this.redrawOverlays());
   /** Square corners (Appearance settings) switched: the bars and badges every token draws take the new corners. */
   private readonly stopWatchingCorners: () => void;
@@ -223,6 +224,12 @@ export class TokenRenderer {
     this.spriteFactory = new SpriteFactory(this.gridSystem, isPlayerView);
     this.spriteFactory.setTokenRingTextureReadyCallback(() => this.updateAllTokenSizes());
     void this.spriteFactory.preloadTokenRingTexture();
+    this.stopFollowingLooks = followTokenLooks(this.spriteFactory, {
+      tokens: () => mapTokens(levelObjects(this.store.getState())),
+      sprite: (tokenId) => this.tokenSprites[tokenId] ?? null,
+      redraw: (token, group) => this.updateTokenRing(token.id, group, group.tokenSize, token.ringColor),
+      redrawn: (group) => this.lookRedrawn(group),
+    });
 
     // The view's token art, which the levels below it show too
     this.textureCache = textureCache ?? new TextureCache(this.obsApp);
@@ -404,10 +411,7 @@ export class TokenRenderer {
       this.tokenSprites = {};
       this.boxes.clear();
       this.playerBadges.reset();
-      
-      // Also clear token rings
-      this.tokenRings = {};
-      
+
       // Clear only token-specific UI elements, not the singleton controls
       // This preserves TokenControlsUI, TokenRotationUI, and TokenResizeUI
       this.uiManager.destroyAllTokenUIs();
@@ -600,15 +604,8 @@ export class TokenRenderer {
 
     // Route all ring redraws through SpriteFactory to keep visuals consistent
     // between initial create and subsequent updates (size/color changes).
-    const ring = this.spriteFactory.createTokenRing(tokenGroup, resolvedRingColor, sizeWithMultiplier);
-    syncTokenArtwork(tokenGroup, size);
-    this.downedTokenOverlay.refresh(tokenGroup);
-    this.overlays.refresh(tokenGroup);
-    if (ring) {
-      this.tokenRings[tokenId] = ring;
-    } else {
-      delete this.tokenRings[tokenId];
-    }
+    this.spriteFactory.createTokenRing(tokenGroup, resolvedRingColor, sizeWithMultiplier);
+    this.lookRedrawn(tokenGroup);
 
     // Update instance badge position/size for ring size changes
     if (current) this.drawInstanceBadge(current, tokenGroup, this.countTokensWithImage(current.imagePath), sizeWithMultiplier);
@@ -702,6 +699,14 @@ export class TokenRenderer {
     if (!prevToken || (prevToken.isHidden ?? false) !== isHidden) {
       this.reestablishTokenInteractivity(tokenGroup);
     }
+  }
+
+  /** `group`'s look was drawn anew: the grey and overlays it wears are laid on again, and it is measured where it may now reach. */
+  private lookRedrawn(group: TokenGroupContainer): void {
+    this.downedTokenOverlay.refresh(group);
+    this.overlays.refresh(group);
+    this.boxes.drawn(group.tokenId);
+    if (this.pixiApp) requestRender(this.pixiApp);
   }
 
   /** Another plugin added or took back an overlay, or its picture arrived: every token draws the overlays anew. */
@@ -1003,15 +1008,13 @@ export class TokenRenderer {
         this.applyDownedState(token, existingTokenGroup, prevToken);
         this.overlays.update(existingTokenGroup);
         
-        // Update ring color if it changed
-        const newRingColor = token.ringColor;
-        const prevRingColor = prevToken?.ringColor;
-        if (newRingColor !== prevRingColor || token.showRing !== prevToken?.showRing) {
+        // Draw the look again where what it is drawn from changed
+        if (lookInputsChanged(token, prevToken)) {
           // Calculate token size for ring update
           const currentSize = tempSize !== undefined ? tempSize : (token.size || 1);
           const tokenSize = computeTokenPixelSize(this.gridSystem.getOptions().size, currentSize);
           
-          this.updateTokenRing(token.id, existingTokenGroup, tokenSize, newRingColor);
+          this.updateTokenRing(token.id, existingTokenGroup, tokenSize, token.ringColor);
         }
         
         // Update token UI with any state changes
@@ -1124,10 +1127,7 @@ export class TokenRenderer {
     const key = normalizeImagePath(path);
     const reloaded = await this.textureCache.reload(path, (texture) => {
       for (const tokenGroup of Object.values(this.tokenSprites)) {
-        if (!tokenGroup || normalizeImagePath(tokenGroup.artPath) !== key) continue;
-        const sprite = tokenGroup.getChildByLabel('tokenSprite');
-        if (sprite instanceof Sprite) sprite.texture = texture;
-        fitTokenArtwork(tokenGroup);
+        if (tokenGroup && normalizeImagePath(tokenGroup.artPath) === key) wearTokenArt(tokenGroup, texture);
       }
     });
     if (reloaded && this.pixiApp) requestRender(this.pixiApp);
@@ -1179,8 +1179,8 @@ export class TokenRenderer {
     // Size changes
     if (token.size !== prevToken.size) return true;
 
-    // Ring color changes
-    if (token.ringColor !== prevToken.ringColor || token.showRing !== prevToken.showRing) return true;
+    // What the look is drawn from
+    if (lookInputsChanged(token, prevToken)) return true;
 
     // Visibility/hidden state changes
     if (token.isHidden !== prevToken.isHidden) return true;
@@ -1222,8 +1222,6 @@ export class TokenRenderer {
       this.deselect(id);
       if (tokenGroup) {
         delete this.tokenSprites[id];
-        // Clean up ring tracking (ring is destroyed with tokenGroup)
-        delete this.tokenRings[id];
         this.uiManager.destroyTokenUI(id);
         this.boxes.gone(id);
         leaving.push(tokenGroup);
@@ -1274,6 +1272,7 @@ export class TokenRenderer {
     this.isDestroyed = true;
     this.stopDrawingForAudience();
     this.spriteFactory.setTokenRingTextureReadyCallback(undefined);
+    this.stopFollowingLooks();
     this.exit.finishAll();
     this.artUploads.destroy();
 
@@ -1340,8 +1339,8 @@ export class TokenRenderer {
     // Now destroy the container and its children. 
     // Textures associated with sprites in tokenContainer should be handled by PixiAppManager.destroy
     // if they were not individually destroyed from the cache.
+    releaseTokenLooks(this.tokenContainer);
     destroyTree(this.tokenContainer);
-    
     // Destroy all cached textures using centralized method
     this.textureCache.destroyAll();
     this.hiddenTokenIcon.destroy();
@@ -1351,7 +1350,6 @@ export class TokenRenderer {
     
     // Clear all references
     this.tokenSprites = {};
-    this.tokenRings = {};
 
     this.pixiApp = null;
   }
@@ -1531,6 +1529,7 @@ export class TokenRenderer {
     const art = this.textureCache.hold(token.imagePath);
     const group = await this.spriteFactory.createTokenSprite({ ...token, id: 'placement-preview', kind: token.kind ?? 'token' } as TokenEntity, await art.texture, art);
     group.zIndex = 0;
+    art.onReplaced((texture) => wearTokenArt(group, texture));
     const ringScale = this.store.getState().tokenSettings?.tokenRingSize ?? 1;
     if (ringScale !== 1) this.spriteFactory.createTokenRing(group, token.ringColor || '#ffffff', group.tokenSize * ringScale);
     return {

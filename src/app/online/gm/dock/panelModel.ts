@@ -13,6 +13,7 @@ import type { CampaignPick } from './campaignPicker.ts';
 import type { TableRules } from '../tableRules.ts';
 import { t } from '../../../i18n';
 import { hiddenFromPlayers } from '../../../perception/framePerception';
+import type { LookSubject } from '../../../tokenLooks/lookSource';
 
 /**
  * What the control on the map reads of online play, and what it shows from that. The control reads
@@ -285,10 +286,7 @@ export function statusOf(snapshot: OnlineSnapshot): { readonly text: string; rea
 }
 
 /** A token as the panel shows it: the shared scene's record. */
-export interface SceneToken {
-  readonly imagePath: string;
-  readonly showRing?: boolean;
-  readonly ringColor?: string;
+export interface SceneToken extends LookSubject {
   readonly isHidden?: boolean;
 }
 
@@ -335,8 +333,8 @@ export interface TokenRow {
   readonly tokenId: string;
   readonly label: string;
   readonly imagePath: string;
-  readonly showRing: boolean;
-  readonly ringColor: string | null;
+  /** What its portrait's look is resolved from: the scene's token. */
+  readonly token: LookSubject;
   readonly hidden: boolean;
   readonly owner: GroupPlayer | null;
 }
@@ -371,7 +369,7 @@ export function groupsOf(snapshot: OnlineSnapshot, scene: SceneFacts): PlayerGro
     const token = scene.tokens[seat.tokenId];
     if (token === undefined) return [];
     const owner = seat.ownerId === null ? null : known.get(seat.ownerId) ?? null;
-    return [{ tokenId: seat.tokenId, label: seat.label, imagePath: token.imagePath, showRing: token.showRing !== false, ringColor: token.ringColor ?? null, hidden: hiddenFromPlayers(token), owner }];
+    return [{ tokenId: seat.tokenId, label: seat.label, imagePath: token.imagePath, token: { ...token, id: seat.tokenId }, hidden: hiddenFromPlayers(token), owner }];
   });
   const groups: PlayerGroup[] = players.map((player) => {
     const [face = null, ...tokens] = rows.filter((row) => row.owner?.id === player.id);

@@ -162,6 +162,8 @@ export const statblockEditor = {
   "statblockEditor.token.loading": "Caricamento dei token",
   "statblockEditor.token.none": "Ancora nessun token in questa collezione.",
   "statblockEditor.token.ring": "Bordo",
+  "statblockEditor.token.ringNoToken": "Questa immagine non appartiene a nessun token",
+  "statblockEditor.token.ringNoArt": "Aggiungi prima l'immagine del token",
   "statblockEditor.token.search": "Cerca token",
   "statblockEditor.token.statblockImage": "Immagine dello statblock",
   "statblockEditor.token.tokens": "Token",

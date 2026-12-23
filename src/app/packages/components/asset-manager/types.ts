@@ -8,6 +8,8 @@ import { createAtlasButton } from '../../../ui/atlasButton';
 import type { MapPick } from './mapPick';
 import type { AssetManagerShow, BookStatus } from '../../../api/apiTypes';
 import type { CoverShape } from './utils/coverFormats';
+import type { LookSubject } from '../../../tokenLooks/lookSource';
+import type { TokenLook } from '../../../tokenLooks/lookTypes';
 
 // ─── Tab / View Constants ───────────────────────────────────────────
 
@@ -67,6 +69,7 @@ export interface Asset {
 export interface TokenAsset extends Asset {
   /** False preserves the whole artwork without an Atlas frame. Defaults to true. */
   showRing?: boolean;
+  look?: TokenLook | undefined;
   type: 'tokens';
   imageUrl: string;
   imagePath?: string;
@@ -93,8 +96,8 @@ export interface SceneAsset extends Asset {
 
 export interface EncounterTokenPreview {
   url: string;
-  showRing?: boolean;
-  ringColor?: string;
+  /** What its look is resolved from (`lookSource`): the token as saved, or by its art the library token it is placed from. */
+  token: LookSubject;
 }
 
 export interface EncounterAsset extends Asset {

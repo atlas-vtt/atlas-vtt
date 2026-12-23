@@ -235,9 +235,9 @@
 # the goblin given to Cara
 >cara tokens#3 20a502b26c16e03e
 >cara mine a5e75cca454ae1ab
+>ben delta/tokens#9 bf08a08d1d21f660
 >cara initiative 83c5316e49e88060
 >cara sight#3 52ffe53937b4e1d4
->ben delta/tokens#9 bf08a08d1d21f660
 >ben marks live:marks eec994112a2f3ce8
 >cara marks live:marks eec994112a2f3ce8
 # the memory saved again

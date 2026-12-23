@@ -9,10 +9,14 @@
 - **Extra turns:** Right-click a card in the tracker and pick "Add Another Turn" for a creature that acts several times a round.
 - **Abilities with uses:** Switch uses on for a list in the template editor. They are spent on the line and come back with a rest.
 - **Feats, spells and boons as notes:** Keep them in a base and give them to a character as an ability.
-- **More token rings:** Pick Slim iron, Walnut, Slim walnut or Oak under Token ring in Appearance settings, and every token on your maps, in the player window and in Atlas' lists and statblocks wears one. A wooden ring with a colour turns to stained wood.
+- **A ring for every token:** The new ring panel shows a token's own art in every ring. Open it in Create tokens or Edit token, for one token or all you selected, or right-click a token on the map and pick "Ring…". Slim iron, Walnut, Slim walnut and Oak are new. Choose the ring for new tokens there or in Appearance settings.
+- **Your own rings:** Import one ring picture or a whole folder. Atlas finds the opening, and shields and winged frames work too. Name your rings, tag and search them. Shared collections bring their rings along.
+- **Art past the square:** Rings and art may reach up to three times a token's size, while moves, clicks and sight stay on the token's square. Put a colour, a gradient or a picture behind see-through art, or let the art rise over its ring.
+- **Rings from plugins:** Other plugins can add rings to the panel, open from it and change a token's look.
 
 ## Atlas Online
 
+- **Every ring online:** Players see each token in its own ring, your own rings included, and ring colours change at once.
 - **Your book between sessions:** Open your table's link when no table runs. Your notes, pins, sheet and inventory are there, and what you write goes to your GM when the next session starts. If you both changed the same thing, both notes are kept, coins add up, and for a value on your sheet you choose.
 - **Notes to share, sort and file:** Share a note or pin with your GM or the table, drag notes into order and file them in folders. Everything you wrote so far stays yours alone. GMs find shared notes beside the character's note.
 - **The sheet over the map:** Players who open their sheet with `C` see it beside their notes or abilities where the window is wide enough, and switch between their characters by pressing their large portraits beside it.
@@ -34,6 +38,8 @@
 ## Improved
 
 - Dice spin faster in the air and tumble all the way over, even on throws that used to wobble in place. Thrown together, dice take different paths and tip over their last edge as the result appears. A crisp snap fades into the whir of the spinning dice, then a soft sweep builds. You hear a wooden knock at the tray edge. Sparks fade around the number as a changing note sounds on impact. Less bass and a shorter echo leave room for the next roll. Critical successes still ring out.
+- **Ring Color:** It works on every ring and has "Custom…" for any colour.
+- **Initiative portraits:** Cards show a token's art without its ring, and art without a ring is no longer cut off.
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
 - **Remote:** It shows your character's hit points, its ruler turns corners, and a table that starts with phones as remotes tells you so.
 - **Pins for players:** Show a pin's name, lock a pin, and turn off the tick and the log line for opened pins.

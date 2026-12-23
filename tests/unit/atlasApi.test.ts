@@ -3,7 +3,7 @@ import type { App, Plugin } from 'obsidian';
 import { API_READY_EVENT, API_UNLOAD_EVENT, createAtlasApi, registerAtlasApi } from '../../src/app/api/atlasApi';
 import type { AtlasApi } from '../../src/app/api/apiTypes';
 import { API_VERSION } from '../../src/app/api/apiVersion';
-import { appearanceSettings, tokenOverlays } from '../../src/app/api/extensionPoints';
+import { appearanceSettings, tokenMenuItems, tokenOverlays } from '../../src/app/api/extensionPoints';
 import { serializeTemplate } from '../../src/app/statblocks/format/templateFormat';
 import { TemplateLibrary } from '../../src/app/statblocks/library/TemplateLibrary';
 import { TEMPLATE_FORMAT } from '../../src/app/statblocks/model/templateTypes';
@@ -13,6 +13,7 @@ const apps: App[] = [];
 afterEach(() => {
   appearanceSettings.clear();
   tokenOverlays.clear();
+  tokenMenuItems.clear();
   for (const app of apps.splice(0)) TemplateLibrary.release(app);
 });
 
@@ -110,4 +111,20 @@ it('never announces an API Atlas took away before the layout was ready', () => {
   atlas.layoutReady();
   expect(atlas.trigger.mock.calls).toEqual([[API_UNLOAD_EVENT, api]]);
   expect(atlas.plugin.api).toBeUndefined();
+});
+
+it('keeps a token menu row until its plugin takes it back, and ignores what is not one', () => {
+  const api = createAtlasApi({ workspace: { on: () => ({}), offref: () => undefined } } as never, () => null, '1.0.0');
+  const onClick = (): void => undefined;
+  const remove = api.tokens.addMenuItem({ title: 'Frame this token', icon: 'frame', onClick });
+  expect(tokenMenuItems.list()).toEqual([{ title: 'Frame this token', icon: 'frame', onClick }]);
+  expect(Object.isFrozen(tokenMenuItems.list()[0])).toBe(true);
+  remove();
+  expect(tokenMenuItems.list()).toEqual([]);
+
+  // A row without an icon keeps the icon's room; one without words or without anything to do is none.
+  api.tokens.addMenuItem({ title: 'Plain', onClick });
+  expect(tokenMenuItems.list()).toEqual([{ title: 'Plain', onClick }]);
+  for (const bad of [null, { title: ' ', onClick }, { title: 'No click' }, { title: 7, onClick }]) api.tokens.addMenuItem(bad as never)();
+  expect(tokenMenuItems.list()).toHaveLength(1);
 });

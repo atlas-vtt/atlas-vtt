@@ -1,5 +1,6 @@
-import React from 'react';
-import { TokenPortrait } from '../../../packages/components/shared/TokenPortrait';
+import React, { useEffect, useReducer } from 'react';
+import { TokenLookPortrait } from '../../../packages/components/shared/TokenLookPortrait';
+import { lookSource } from '../../../tokenLooks/lookSource';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
 import type { PartyFace } from './useCampaignParties';
 
@@ -12,12 +13,12 @@ interface PartyFacesProps {
   size: 'row' | 'page';
 }
 
-function Face({ face, turn }: { face: PartyFace; turn?: number | undefined }): React.JSX.Element {
+function Face({ face, turn, close }: { face: PartyFace; turn?: number | undefined; close: boolean }): React.JSX.Element {
   const style = turn === undefined ? undefined : ({ '--campaign-face-turn': `${turn}deg` } as React.CSSProperties);
   return (
     <LabelTooltip label={face.name}>
       <span className="campaign-face" role="img" style={style}>
-        <TokenPortrait src={face.src} alt="" showRing={face.showRing} ringColor={face.ringColor} />
+        <TokenLookPortrait src={face.src} alt="" token={face.token} fit={close ? 'close' : undefined} />
       </span>
     </LabelTooltip>
   );
@@ -35,20 +36,23 @@ export function fanTurns(count: number): number[] {
  * without a ring stand side by side. Each names its character and shows the name on hover.
  */
 export function PartyFaces({ faces, size }: PartyFacesProps): React.JSX.Element | null {
+  const [, redraw] = useReducer((revision: number) => revision + 1, 0);
+  useEffect(() => lookSource.onChange(redraw), []);
   if (faces.length === 0) return null;
-  const ringed = faces.filter((face) => face.showRing);
-  const plain = faces.filter((face) => !face.showRing);
+  const isRinged = (face: PartyFace): boolean => lookSource.shownLook(face.token).ring !== null;
+  const ringed = faces.filter(isRinged);
+  const plain = faces.filter((face) => !isRinged(face));
   const turns = fanTurns(ringed.length);
   return (
     <span className={`campaign-party campaign-party--${size}`}>
       {ringed.length > 0 && (
         <span className="campaign-party__fan">
-          {ringed.map((face, index) => <Face key={face.id} face={face} turn={turns[index]} />)}
+          {ringed.map((face, index) => <Face key={face.id} face={face} turn={turns[index]} close={size === 'row'} />)}
         </span>
       )}
       {plain.length > 0 && (
         <span className="campaign-party__row">
-          {plain.map((face) => <Face key={face.id} face={face} />)}
+          {plain.map((face) => <Face key={face.id} face={face} close={size === 'row'} />)}
         </span>
       )}
     </span>

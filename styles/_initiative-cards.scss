@@ -58,19 +58,13 @@ $initiative-art-dim: brightness(0.86) saturate(0.9);
   }
 }
 
-/// Art that brings its own frame (a token without a ring on the map), cropped closer so the frame falls outside the card.
-/// Not where the browser crops it to its view box already: a round token cropped to the square in its disc lost its
-/// frame there, and both crops cut its face. In the mixin so every list that includes it (the players' page too) follows.
-@mixin initiative-art-framed {
+/// Art the map draws without a ring (a frame painted into it, a cut-out figure): shown whole, nothing of it cut off,
+/// where a closer crop cut figures and left pieces of painted frames in the corners. In the mixin so every list that
+/// includes it (the players' page too) follows.
+@mixin initiative-art-whole {
   img {
-    transform: scale(1.4);
-    transform-origin: 50% 45%;
-  }
-
-  @supports (object-view-box: inset(0%)) {
-    img[style*='--atlas-art-view-box'] {
-      transform: none;
-    }
+    object-fit: contain;
+    object-view-box: none;
   }
 }
 

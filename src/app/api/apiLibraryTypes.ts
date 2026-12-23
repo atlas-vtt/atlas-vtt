@@ -1,3 +1,5 @@
+import type { LookInput, LookSummary } from './apiLookTypes';
+
 /** A kind of statblock a game system writes ("Creature", "Hazard"), and the template it starts from. */
 export interface StatblockRoleSummary {
   readonly id: string;
@@ -39,7 +41,14 @@ export interface NewToken {
    * empty one left out, one the collection has already in its spelling (case and spaces aside), and each once.
    */
   readonly tags?: readonly string[];
+  /** Its ring and appearance, which its placed tokens follow; pictures in it are written into Atlas's assets folder. */
+  readonly look?: LookInput;
+  /** Its footprint, one of `TOKEN_SIZES`; left out, medium. */
+  readonly size?: number;
 }
+
+/** The footprints a token can have, as Atlas stores them: tiny, small, medium, large, huge, gargantuan. */
+export const TOKEN_SIZES: readonly number[] = [0.75, 0.875, 1, 1.5, 2, 2.5];
 
 /** What to change on a library token; a field left out stays. */
 export interface TokenChange {
@@ -50,6 +59,13 @@ export interface TokenChange {
   readonly statblockPath?: string;
   /** Tags that replace the token's own, taken as `create` takes them; left out, the token keeps its tags. */
   readonly tags?: readonly string[];
+  /**
+   * Laid over the token's look as `LookInput` says (`null`: no look of its own, Atlas's default). Its placed tokens follow
+   * it on every map, but for what was changed on a placed token itself.
+   */
+  readonly look?: LookInput | null;
+  /** Its footprint, one of `TOKEN_SIZES`; tokens placed before keep theirs. */
+  readonly size?: number;
 }
 
 /** A library token made by `libraryTokens.create` or changed by `libraryTokens.update`. */
@@ -69,6 +85,10 @@ export interface LibraryTokenSummary {
   readonly statblockPath?: string;
   /** Its tags, by the names the asset manager shows. */
   readonly tags: readonly string[];
+  /** Its look as stored, where it has one: its placed tokens follow it. */
+  readonly look?: LookSummary;
+  /** Its footprint (`TOKEN_SIZES`), where it is not medium. */
+  readonly size?: number;
 }
 
 /** A circle over a picture, in fractions of the picture's side from its top-left corner. */

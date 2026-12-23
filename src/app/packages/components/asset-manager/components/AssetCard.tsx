@@ -2,7 +2,8 @@ import React, { memo, useEffect, useId, useRef, useState } from 'react';
 import { Check, FileX, Film, Map as MapIcon } from 'lucide-react';
 import type { AnyAsset } from '../types';
 import type { AssetCardHandlers } from '../hooks/useAssetCardHandlers';
-import { TokenPortrait } from '../../shared/TokenPortrait';
+import { TokenLookPortrait } from '../../shared/TokenLookPortrait';
+import { libraryTokenSubject } from '../../../../tokenLooks/portraitLook';
 import { LabelTooltip, Tooltip, TooltipContent, TooltipTrigger } from '../../primitives/tooltip';
 import { AssetTagMenu } from './AssetTagMenu';
 import { ProcessingBadge } from './ProcessingBadge';
@@ -62,13 +63,12 @@ function Artwork({ asset }: { asset: AnyAsset }): React.JSX.Element {
     return (
       <div className="atlas-encounter-preview">
         {asset.tokenPreviews.map((preview, index) => (
-          <TokenPortrait
+          <TokenLookPortrait
             key={`${asset.id}-encounter-preview-${index}`}
             style={encounterPreviewStyle(index, asset.tokenPreviews.length)}
             src={preview.url}
             alt={`${asset.name} token ${index + 1}`}
-            showRing={preview.showRing}
-            ringColor={preview.ringColor}
+            token={preview.token}
             reveal
           />
         ))}
@@ -79,12 +79,12 @@ function Artwork({ asset }: { asset: AnyAsset }): React.JSX.Element {
   }
   if (asset.thumbnailPending) {
     return asset.type === 'tokens'
-      ? <TokenPortrait src="" alt={asset.name} showRing={asset.showRing} pending />
+      ? <TokenLookPortrait src="" alt={asset.name} token={libraryTokenSubject(asset)} pending />
       : <Skeleton className="atlas-asset-card-art-skeleton" live />;
   }
   if (asset.thumbnailUrl) {
     return asset.type === 'tokens'
-      ? <TokenPortrait src={asset.thumbnailUrl} alt={asset.name} showRing={asset.showRing} reveal fallback={<ArtFallback asset={asset} />} />
+      ? <TokenLookPortrait src={asset.thumbnailUrl} alt={asset.name} token={libraryTokenSubject(asset)} reveal fallback={<ArtFallback asset={asset} />} />
       : <RevealImage src={asset.thumbnailUrl} alt={asset.name} fallback={<ArtFallback asset={asset} />} placeholder={asset.type === 'books' ? <CoverSkeleton name={asset.name} /> : undefined} />;
   }
   return <ArtFallback asset={asset} />;

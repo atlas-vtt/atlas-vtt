@@ -336,6 +336,8 @@ export const statblockEditor: Translation = {
   'statblockEditor.token.noRing': '{name} n\'a pas d\'anneau.',
   'statblockEditor.token.none': 'Aucun jeton dans cette collection pour l\'instant.',
   'statblockEditor.token.ring': 'Anneau',
+  'statblockEditor.token.ringNoToken': 'Cette illustration n\'appartient à aucun jeton',
+  'statblockEditor.token.ringNoArt': 'Ajoutez d\'abord une illustration de jeton',
   'statblockEditor.token.search': 'Rechercher des jetons',
   'statblockEditor.token.statblockImage': 'Image de la fiche',
   'statblockEditor.token.tokens': 'Jetons',

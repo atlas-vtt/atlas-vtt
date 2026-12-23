@@ -1,3 +1,4 @@
+import type { LookSubject } from '../../../tokenLooks/lookSource';
 import type { DiceRollResult } from '../../../types/diceTypes';
 
 /** A roller's portrait: the token's artwork, framed as it is on the map. */
@@ -5,6 +6,13 @@ export interface DiceAvatar {
   src: string;
   showRing: boolean;
   ringColor: string | undefined;
+  /** The token whose look the portrait wears, where it is drawn beside the GM's vault; else Atlas's ring by `showRing` in `ringColor`. */
+  token?: LookSubject | undefined;
+}
+
+/** What a roller's portrait resolves its look from (`useTokenLook`). */
+export function avatarToken({ token, showRing, ringColor }: DiceAvatar): LookSubject {
+  return token ?? { imagePath: '', showRing, ringColor };
 }
 
 /** Who a shown roll names, fixed when it arrived: the name and portrait players may see. */

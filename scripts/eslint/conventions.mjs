@@ -483,12 +483,19 @@ export const CONVENTIONS = [
   },
   {
     name: 'pixi-asset-loads',
-    selectors: ["MemberExpression[object.name='Assets'][property.name='load']"],
-    message: 'Load the asset with loadAsset (src/app/pixi/utils/assetLifecycle.ts).',
-    why: 'An unload of the same URL may still be under way, and a load beside it gets the texture that unload is about to destroy.',
-    owners: ['src/app/pixi/utils/assetLifecycle.ts'],
-    bad: ["import { Assets, type Texture } from 'pixi.js';\nexport const ring = (url: string): Promise<Texture> => Assets.load<Texture>(url);"],
-    good: ["import type { Texture } from 'pixi.js';\nimport { loadAsset } from './pixi/utils/assetLifecycle';\nexport const ring = (url: string): Promise<Texture> => loadAsset<Texture>(url);"],
+    selectors: [
+      "MemberExpression[object.name='Assets'][property.name=/^(load|unload)$/]",
+      "CallExpression[callee.name=/^(loadAsset|unloadAsset)$/]",
+    ],
+    message: 'Hold the picture with holdPicture (src/app/pixi/token-renderer/look/lookPictures.ts) for as long as you draw it, and release the hold after.',
+    why: "PIXI's Assets hands every load of an address the same texture, so whoever unloads it destroys what every other user of that address draws; the holds count the users and unload after the last.",
+    owners: ['src/app/pixi/utils/assetLifecycle.ts', 'src/app/pixi/token-renderer/look/lookPictures.ts'],
+    bad: [
+      "import { Assets, type Texture } from 'pixi.js';\nexport const ring = (url: string): Promise<Texture> => Assets.load<Texture>(url);",
+      "import type { Texture } from 'pixi.js';\nimport { loadAsset } from './pixi/utils/assetLifecycle';\nexport const ring = (url: string): Promise<Texture> => loadAsset<Texture>(url);",
+      "import { unloadAsset } from './pixi/utils/assetLifecycle';\nexport const drop = (url: string): Promise<void> => unloadAsset(url);",
+    ],
+    good: ["import { holdPicture, type PictureHold } from './pixi/token-renderer/look/lookPictures';\nexport const ring = (url: string): PictureHold => holdPicture(url);"],
   },
   {
     name: 'pixi-resource-urls',

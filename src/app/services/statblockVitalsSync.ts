@@ -1,4 +1,5 @@
 import type { ResourceHolder } from '../resources/resourceTypes';
+import type { TokenLook } from '../tokenLooks/lookTypes';
 
 /**
  * Mirrors Atlas token HP/stress into the checkbox tracks that the Fantasy
@@ -17,6 +18,9 @@ export interface TokenVitals extends ResourceHolder {
   imagePath?: string | undefined;
   ringColor?: string | undefined;
   showRing?: boolean | undefined;
+  /** The library token it was placed from and its own look: what its portrait's look is resolved from. */
+  assetId?: string | undefined;
+  look?: TokenLook | undefined;
 }
 
 /**
@@ -25,8 +29,8 @@ export interface TokenVitals extends ResourceHolder {
  * values locked rather than syncing anything.
  */
 export function toTokenVitals(entity: unknown): TokenVitals {
-  const { id, name, imagePath, ringColor, showRing, instanceNumber, resources, overriddenMax } = (entity ?? {}) as TokenVitals;
-  return { id, name, imagePath, ringColor, showRing, instanceNumber, resources, overriddenMax };
+  const { id, name, imagePath, ringColor, showRing, assetId, look, instanceNumber, resources, overriddenMax } = (entity ?? {}) as TokenVitals;
+  return { id, name, imagePath, ringColor, showRing, assetId, look, instanceNumber, resources, overriddenMax };
 }
 
 /** The tracks the Fantasy Statblocks Daggerheart layout renders, by the resource key that drives each. */
