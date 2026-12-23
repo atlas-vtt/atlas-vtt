@@ -12,11 +12,11 @@ import { gameSystemSummaries } from './apiGameSystems';
 import { createMap } from './apiMaps';
 import { tokenRing } from './apiTokenRing';
 import { createToken, listTokens, removeTokens, updateToken } from './apiTokens';
-import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
+import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenMenuItem, TokenOverlay } from './apiTypes';
 import { AtlasUnloaded, type Running } from './apiRunning';
 import { API_VERSION } from './apiVersion';
 import { rollPieces } from '../tools/textRolls';
-import { appearanceSettings, tokenOverlays } from './extensionPoints';
+import { appearanceSettings, tokenMenuItems, tokenOverlays } from './extensionPoints';
 import { INERT_SHEET, releaseStatblockSheets, showStatblockSheet } from './statblockSheet';
 import { createTokenAccess, releaseMapWatches } from './tokenAccess';
 import { overlayHost, releaseOverlayHosts, type OpenStartPage } from './viewOverlay';
@@ -53,6 +53,16 @@ function readOverlay(value: unknown): TokenOverlay | null {
   const span: unknown = Reflect.get(value, 'span');
   if (typeof image !== 'string' || image === '' || typeof span !== 'number' || !Number.isFinite(span) || span <= 0) return null;
   return freeze({ image, span });
+}
+
+/** A menu row as another plugin hands it in, copied so it cannot change under Atlas; `null` when it is not one. */
+function readMenuItem(value: unknown): TokenMenuItem | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const title: unknown = Reflect.get(value, 'title');
+  const icon: unknown = Reflect.get(value, 'icon');
+  const onClick: unknown = Reflect.get(value, 'onClick');
+  if (typeof title !== 'string' || title.trim() === '' || typeof onClick !== 'function') return null;
+  return freeze({ title, onClick: onClick as TokenMenuItem['onClick'], ...(typeof icon === 'string' && icon !== '' ? { icon } : {}) });
 }
 
 function templateSummaries(app: App): readonly TemplateSummary[] {
@@ -96,6 +106,10 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
       addOverlay: (overlay: TokenOverlay): Remove => {
         const read = readOverlay(overlay);
         return read ? tokenOverlays.add(read) : nothing;
+      },
+      addMenuItem: (item: TokenMenuItem): Remove => {
+        const read = readMenuItem(item);
+        return read ? tokenMenuItems.add(read) : nothing;
       },
       list: tokenAccess.list,
       cellSize: tokenAccess.cellSize,
@@ -167,6 +181,7 @@ export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }
     releaseHandoutWatches();
     appearanceSettings.clear();
     tokenOverlays.clear();
+    tokenMenuItems.clear();
     bookProvider.clear();
     BookStore.release(app);
     plugin.api = undefined;
