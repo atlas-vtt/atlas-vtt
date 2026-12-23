@@ -1,12 +1,14 @@
+import type { AssetRef } from '../online/protocol/asset.ts';
 import type { RingOpening } from './lookTypes';
 
 /**
- * A picture a drawer can load: a built-in ring's by its id, or a file of the vault by its path.
- * The players' page adds its own kind for what reaches it from the table.
+ * A picture a drawer can load: a built-in ring's by its id, a file of the vault by its path, or, on the players'
+ * page, an asset the table sent, by its reference. Drawers hand it unread to their look source.
  */
 export type PictureRef =
   | { readonly kind: 'built-in'; readonly ringId: string }
-  | { readonly kind: 'vault'; readonly path: string };
+  | { readonly kind: 'vault'; readonly path: string }
+  | { readonly kind: 'asset'; readonly ref: AssetRef };
 
 /** The ring a token shows, complete: nothing of it needs the vault's rules any more. */
 export interface ShownRing {

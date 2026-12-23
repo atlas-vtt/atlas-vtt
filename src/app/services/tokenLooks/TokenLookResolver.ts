@@ -105,7 +105,8 @@ export class TokenLookResolver implements LookSource<LookSubject> {
   }
 
   pictureUrl(picture: PictureRef): string | null {
-    return picture.kind === 'built-in' ? builtInRingPicture(picture.ringId) : this.inputs.vaultUrl(picture.path);
+    if (picture.kind === 'built-in') return builtInRingPicture(picture.ringId);
+    return picture.kind === 'vault' ? this.inputs.vaultUrl(picture.path) : null;
   }
 
   onChange(listener: (change: Change) => void): () => void {
