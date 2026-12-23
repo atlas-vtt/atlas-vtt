@@ -6,7 +6,7 @@ import { knockKey } from '../waitingKnocks.ts';
 import { textButton } from './controls.ts';
 import { DockTooltip } from './dockTooltip.ts';
 import { BAR_GAP, roomAbove, rowOf } from './dockDom.ts';
-import type { RestActions } from './panelModel.ts';
+import type { RestActions } from './partyRestModel.ts';
 import { t } from '../../../i18n';
 
 /** The cards' width; never wider than the row the control hangs from. */

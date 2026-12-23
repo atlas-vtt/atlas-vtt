@@ -2,7 +2,7 @@ import { playerTone } from '../../protocol/index.ts';
 import type { WorkspaceLeaf } from 'obsidian';
 import type { AccountView } from '../account/accountView.ts';
 import type { PartyRest } from '../book/PartyRest.ts';
-import { partyRestApi, type PartyRestApi } from './partyRestModel.ts';
+import { partyRestApi, restActions, type PartyRestApi, type RestActions } from './partyRestModel.ts';
 import type { RestCard } from '../book/restRequests.ts';
 import type { GateActions, GateView } from '../joinGate.ts';
 import { gateRowsOf, type GateRows } from './gateRows.ts';
@@ -77,14 +77,6 @@ export interface AddedPlayer {
   readonly id: string;
   readonly name: string;
   readonly code: string;
-}
-
-/** What the GM does with a player's rest request: nothing while its card has not stood long enough to be meant. */
-export interface RestActions {
-  approve(key: string): void;
-  /** Approves every request for the rest `button` in one press. */
-  approveAll(button: string): void;
-  decline(key: string): void;
 }
 
 export interface OnlineApi {
@@ -211,11 +203,7 @@ export function onlineApi(control: ControlSource, hideImage: () => void, vision?
       decline: (id) => control.table?.gate.decline(id),
       moved: () => control.table?.gate.moved(),
     },
-    rests: {
-      approve: (key) => control.table?.rests.approve(key),
-      approveAll: (button) => control.table?.rests.approveAll(button),
-      decline: (key) => control.table?.rests.decline(key),
-    },
+    rests: restActions(() => control.table?.rests ?? null),
     partyRest: partyRestApi(() => control.table?.rests.party ?? null),
     onChange: (listener) => {
       const stops = [control.onChange(listener), vision?.follow(listener)];
