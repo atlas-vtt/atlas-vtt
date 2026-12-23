@@ -4,11 +4,13 @@ import type { PictureOf } from './lookPictures.ts';
 import { lookParts, type LookParts } from './sharedLook.ts';
 
 interface Named {
+  /** What it names, as text (`names`). */
+  readonly key: string;
   readonly look: SharedLook;
-  readonly ring?: { readonly name: string; readonly ring: SharedRing };
+  readonly ring?: { readonly name: string; readonly key: string; readonly ring: SharedRing };
 }
 
-/** Names kept at most; past them every look is named anew. */
+/** Names kept at most between two lists; past them only those the last list named are kept. */
 const MAX_NAMES = 4096;
 
 /** A name's length: random enough among a table's few hundred, short since every token wearing a look repeats it. */
@@ -26,8 +28,9 @@ function plain<T extends { readonly look?: string }>(token: T): T {
  * token's own) changes nothing here. A look is named once its pictures are read; until then its tokens wear none.
  */
 export class LookTable {
-  /** Names by what they name, as text. */
+  /** Names by what they name, as text, and the other way round. */
   private names = new Map<string, string>();
+  private keys = new Map<string, string>();
   private named = new Map<string, Named>();
   /** The name of each look worked out, null for a plain one, until the pictures go another way. */
   private resolved = new WeakMap<ShownLook, string | null>();
@@ -61,6 +64,7 @@ export class LookTable {
     const rings: Record<string, SharedRing> = {};
     let ringCount = 0;
     const used = [...new Set(tokens.flatMap(({ look }) => (look === undefined ? [] : [look])))].sort();
+    if (this.names.size > MAX_NAMES) this.keepOnly(used);
     for (const name of used) {
       const named = this.named.get(name);
       if (named === undefined || Object.keys(looks).length >= MAX_LOOKS) continue;
@@ -82,25 +86,39 @@ export class LookTable {
     this.resolved = new WeakMap();
   }
 
+  /**
+   * Forgets every name but those of the looks `worn` names and their rings, all of them together: a look worked out
+   * before is worked out again, and one still worn keeps its name, so a name never changes while it is in use.
+   */
+  private keepOnly(worn: readonly string[]): void {
+    const kept = worn.flatMap((name) => {
+      const entry = this.named.get(name);
+      return entry === undefined ? [] : [entry];
+    });
+    const keys = kept.flatMap((entry): [string, string][] => [[entry.key, this.names.get(entry.key)!], ...(entry.ring ? [[entry.ring.key, entry.ring.name] as [string, string]] : [])]);
+    this.names = new Map(keys);
+    this.keys = new Map(keys.map(([key, name]) => [name, key]));
+    this.named = new Map(kept.map((entry) => [this.names.get(entry.key)!, entry]));
+    this.resolved = new WeakMap();
+  }
+
   private name(parts: LookParts): string {
-    if (this.names.size >= MAX_NAMES) {
-      this.names = new Map();
-      this.named = new Map();
-    }
-    const ring = parts.ring === null || typeof parts.ring === 'string' ? null : { name: this.nameFor(`ring ${JSON.stringify(parts.ring)}`), ring: parts.ring };
+    const ringKey = `ring ${JSON.stringify(parts.ring)}`;
+    const ring = parts.ring === null || typeof parts.ring === 'string' ? null : { name: this.nameFor(ringKey), key: ringKey, ring: parts.ring };
     const look: SharedLook = { ring: ring === null ? (parts.ring as string | null) : ring.name, ...parts.rest };
-    const name = this.nameFor(`look ${JSON.stringify(look)}`);
-    this.named.set(name, { look, ...(ring && { ring }) });
+    const key = `look ${JSON.stringify(look)}`;
+    const name = this.nameFor(key);
+    this.named.set(name, { key, look, ...(ring && { ring }) });
     return name;
   }
 
   private nameFor(key: string): string {
     let name = this.names.get(key);
     if (name === undefined) {
-      const taken = new Set(this.names.values());
       do name = this.randomId().slice(-NAME_LENGTH);
-      while (taken.has(name));
+      while (this.keys.has(name));
       this.names.set(key, name);
+      this.keys.set(name, key);
     }
     return name;
   }
