@@ -129,7 +129,7 @@
 >ben widgets a6a2f9bfcbb6da67
 >ben mine e9e9bb835be9135e
 >ben rules 6e446b7566fd3b31
->ben marks eec994112a2f3ce8
+>ben marks live:marks eec994112a2f3ce8
 # resend to all
 * scene 48517ef7426fc44e
 >ana tokens#2 f41afb64e86c5744
@@ -178,9 +178,9 @@
 >cara widgets a6a2f9bfcbb6da67
 >cara mine a573ac81e3df66d1
 * rules 6e446b7566fd3b31
->ana marks 1dfbb0867181f376
->ben marks eec994112a2f3ce8
->cara marks 1dfbb0867181f376
+>ana marks live:marks 1dfbb0867181f376
+>ben marks live:marks eec994112a2f3ce8
+>cara marks live:marks 1dfbb0867181f376
 # after the resends
 # the assets refreshed
 * scene 48517ef7426fc44e
@@ -230,7 +230,9 @@
 >cara doors dfcee3e411c6c612
 >cara sensed f05a870606bd4ecd
 * rules 6e446b7566fd3b31
-* marks live:marks 1dfbb0867181f376
+>ana marks live:marks 1dfbb0867181f376
+>ben marks live:marks 1dfbb0867181f376
+>cara marks live:marks 1dfbb0867181f376
 # the goblin given to Cara
 >cara tokens#3 20a502b26c16e03e
 >cara mine a5e75cca454ae1ab
@@ -313,7 +315,7 @@
 >dan sensed f05a870606bd4ecd
 >dan widgets a6a2f9bfcbb6da67
 >dan rules 6e446b7566fd3b31
->dan marks eec994112a2f3ce8
+>dan marks live:marks eec994112a2f3ce8
 >dan mine a573ac81e3df66d1
 # Shared vision off
 >ana tokens#1 f9ccbba1cc20f952
@@ -419,7 +421,9 @@
 >dan doors df6868075b8b8386
 >dan sensed 8feafd68756e5478
 * rules ec7652cd7b076033
-* marks live:marks 1f7634bfd1a1a2a4
+>ana marks live:marks 1f7634bfd1a1a2a4
+>cara marks live:marks 1f7634bfd1a1a2a4
+>dan marks live:marks 1f7634bfd1a1a2a4
 >cara marks live:marks 4b3afcdbcf27cca9
 # a burst on the other map
 >cara delta/tokens#3 939a7177c8520b16

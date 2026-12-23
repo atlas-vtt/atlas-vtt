@@ -1,31 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { KeptMeasure } from '../../../../src/app/measure/measureTypes';
 import type { SceneState } from '../../../../src/app/online/gm/atlasView.ts';
 import type { Measurements } from '../../../../src/app/pixi/measure/measurements';
 import type { WallSegment } from '../../../../src/app/types/wallTypes';
+import { ALL, NONE, ON_GOBLIN, toldOfGoblin } from './goblinMarks.ts';
 import { ANA, BEN, cave, DARKNESS, names, started, TORCH } from './hiddenLightTable.ts';
 import type { ShareHarness } from './shareHarness.ts';
 
-/**
- * The marks that stand on a token a player sees: the GM's aura around the goblin, a cone kept from it, the ruler being
- * drawn from it and the rings of its ranges. Each is told exactly to the players whose own picture shows the goblin.
- */
-const aura = { id: 'aura', kind: 'measure', shape: 'circle', points: [{ x: 1500, y: 1000 }, { x: 1700, y: 1000 }], follows: 'goblin', aura: 10 } as KeptMeasure;
-const cone = { id: 'cone', kind: 'measure', shape: 'cone', points: [{ x: 1500, y: 1000 }, { x: 1700, y: 1000 }], origin: { tokenIds: ['goblin'], unseenAtStart: false } } as unknown as KeptMeasure;
-const ON_GOBLIN = {
-  live: { shape: 'ruler', points: [{ x: 1500, y: 1000 }, { x: 1700, y: 1000 }], pressed: { x: 1500, y: 1000 } },
-  kept: [aura, cone],
-  ranges: { rings: { at: { x: 1500, y: 1000 }, tokenIds: ['goblin'], rings: [{ reach: 100, label: '30 ft', color: null }] }, check: null, hidden: false, loose: false },
-} as unknown as Measurements;
-const ALL = { aura: 1, kept: 2, live: true, rings: 1 };
-const NONE = { aura: 0, kept: 0, live: false, rings: 0 };
-
-/** What `player`'s page holds of the marks on the goblin. */
-function onGoblin(table: ShareHarness, player: string): typeof ALL {
-  const entry = table.pages.of(player).last('marks')?.measures[0];
-  const kept = entry?.full?.kept ?? [];
-  return { aura: kept.filter((area) => area.aura !== undefined).length, kept: kept.length, live: (entry?.full?.live ?? null) !== null, rings: entry?.ranges?.rings?.rings.length ?? 0 };
-}
+/** Each mark on the goblin is told exactly to the players whose own picture shows it: what `player`'s page holds of them. */
+const onGoblin = (table: ShareHarness, player: string): typeof ALL => toldOfGoblin(table.pages.of(player).last('marks'));
 
 const withLurker = (state: SceneState, isHidden: boolean): SceneState => ({ ...state, objects: { ...state.objects, tokens: { ...state.objects.tokens, lurker: { ...state.objects.tokens['lurker']!, isHidden } } } });
 
@@ -80,4 +62,19 @@ describe('marks on a token and who sees together', () => {
     await table.advance(1000);
     expect(onGoblin(table, BEN)).toMatchObject({ aura: 1, kept: 2 });
   });
+});
+
+it('the GM\'s sight, which changes with every frame of a drag, asks for the marks alone, not for the players\' cursors on the GM\'s map', async () => {
+  let shows = 0;
+  const table = await started(cave({ lurker: {}, ambient: 1 }), { canvas: true, sharedVision: false, measurements: ON_GOBLIN, cursorsShown: () => (shows += 1) });
+  table.settings = { ...table.settings, showCursors: true };
+  await table.advance(1000);
+  expect(shows).toBeGreaterThan(0);
+  shows = 0;
+  for (let frame = 0; frame < 30; frame += 1) {
+    table.sightChanged();
+    await table.advance(16);
+  }
+  expect(shows).toBe(0);
+  expect(onGoblin(table, ANA)).toEqual(ALL);
 });

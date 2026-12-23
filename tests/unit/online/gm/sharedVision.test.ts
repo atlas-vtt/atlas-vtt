@@ -267,18 +267,18 @@ describe.each<Basis>(['cpu', 'renderer'])('players\' own pictures cut from the %
       expect(toAll(marks(off))).toEqual([]);
     });
 
-    it('is told to all in one message where every picture agrees', async () => {
+    it('is told to all in one message only where everyone shares the party\'s picture, not where players\' own pictures happen to agree', async () => {
       const on = await started(rooms(), true, auraAroundGoblin);
       await on.advance(2000);
       expect(kept(on, ANA)).toEqual(['aura', 'area']);
       expect(marks(on).length).toBeGreaterThan(0);
       expect(toAll(marks(on))).toEqual(marks(on));
-      // The goblin walks into the dark beyond Ben's door: with Shared vision off nobody sees it, and the area goes to all at once.
+      // The goblin walks into the dark beyond Ben's door: with Shared vision off nobody sees it, and each is told of the area alone.
       const off = await started(rooms({ goblin: { x: 2500, y: 2500 } }), false, auraAroundGoblin);
       await off.advance(2000);
       expect(marks(off).length).toBeGreaterThan(0);
-      expect(toAll(marks(off))).toEqual(marks(off));
-      expect(kept(off, BEN)).toEqual(['area']);
+      expect(toAll(marks(off))).toEqual([]);
+      for (const player of [ANA, BEN]) expect(kept(off, player)).toEqual(['area']);
     });
   });
 

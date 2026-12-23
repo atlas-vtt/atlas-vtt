@@ -93,8 +93,8 @@ export class FloorShare {
     const { belowPictures } = ports;
     this.below = belowPictures === undefined ? null : new BelowView({ pictures: belowPictures, stored: ports.stored, randomId: () => ports.randomId(), changed: () => this.pictures.follow('below') });
     this.pictures = new FloorPictures(store, ports, {
-      // Every mark on a token is told by the pictures
-      changed: () => this.marks.update(),
+      // Every mark on a token is told by the pictures; the GM's canvas and settings, by which marks stand at all, change with these two alone
+      changed: (change) => (change === 'store' || change === 'atlas' ? this.marks.update() : this.marks.seenChanged()),
       rulers: (): RulerPaths => dragRulerPaths(store.getState(), ports.gmDragRuler?.() ?? null, this.moves.dragWays()),
       // A held token no player drags is held by the GM's own pointer
       holder: (tokenId) => (cursorsShown() ? this.moves.draggerOf(tokenId) ?? GM_MARKS : undefined),
@@ -139,7 +139,6 @@ export class FloorShare {
       ...ports, accent, cursorsShown, tokenAlias: (tokenId) => this.tokens.alias(tokenId), keptBy: (measure) => this.measures.told(measure),
       gmMarks: () => ports.gmMarks?.() ?? null,
       audiences: () => this.pictures.markAudiences(),
-      playersOf: (key) => ports.routes.members(key),
       // A drawing under way is followed only where a request to make it would be taken.
       strokesTaken: (player, scene) => (this.drawings.refusal(player, scene) === null ? { cell: drawCell(store.getState().grid) } : null),
       fog: () => this.pictures.party.layers.committedFog(),

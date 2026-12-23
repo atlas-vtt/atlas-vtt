@@ -75,9 +75,10 @@ describe('MarkShare', () => {
     harness.advance(MARKS_INTERVAL_MS);
     expect(lastMarks(harness)?.lasers[0]?.pts).toEqual([100, 100, 110, 100]);
     const count = harness.sent.length;
-    harness.share.receive(ANA, laser({ pts: [] }));
+    harness.share.receive(ANA, laser({ pts: [], span: 500 }));
     harness.share.update();
     harness.advance(5 * MARKS_INTERVAL_MS);
+    // The pointer rests: that time went by is told, and nothing after it.
     expect(harness.sent.length).toBe(count + 1);
     expect(lastMarks(harness)?.lasers[0]?.pts).toEqual([]);
     harness.share.update();
@@ -336,7 +337,7 @@ describe('MarkShare', () => {
     expect(harness.sent.at(-1)).toEqual({ body: lastMarks(harness), to: ANA });
   });
 
-  it('goes to everyone through the live lane, one waiting at most, and to a joiner in order with the rest', () => {
+  it('goes to everyone through the live lane, one waiting at most, a joiner too, whose page keeps it for its scene', () => {
     const harness = markHarness();
     harness.share.feed.setScene({ id: 's1', lit: false });
     harness.share.receive(BEN, measure());
@@ -344,7 +345,7 @@ describe('MarkShare', () => {
     expect(harness.live).toEqual(['marks']);
     expect(harness.sent.at(-1)?.to).toBeUndefined();
     harness.share.feed.resend(ANA);
-    expect(harness.live).toHaveLength(1);
+    expect(harness.live).toEqual(['marks', 'marks']);
     expect(harness.sent.at(-1)?.to).toBe(ANA);
   });
 });

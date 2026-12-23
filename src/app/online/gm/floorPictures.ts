@@ -24,8 +24,8 @@ interface OwnLook {
 
 /** What the pictures read of their floor, and whom they tell. */
 export interface PicturesFloor extends PictureFloor {
-  /** What a picture shows, or whose eyes a player sees through, may be another: called once every picture is up to date. */
-  changed(): void;
+  /** What a picture shows, or whose eyes a player sees through, may be another by `change`: called once every picture is up to date. */
+  changed(change: PictureChange): void;
 }
 
 type OwnEyes = Extract<Eyes, { kind: 'player' }>;
@@ -83,7 +83,8 @@ export class FloorPictures {
       changed: (player) => this.pictures.get(playerEyesKey(player))?.follow('memory'),
     });
     this.feeds = new FeedGroup(() => [...this.pictures.values()].map(({ feeds }) => feeds), {
-      seat: (player) => this.seat(player),
+      // Who is being sent everything is only placed: a word of the placing in the midst of it would come twice.
+      seat: (player) => void (this.isPlaced(player) || this.place([player])),
       sceneChanged: (scene) => this.sceneChanged(scene),
       // Nothing of the scene before goes out from a picture opened while the scene is read.
       cleared: () => {
@@ -102,7 +103,11 @@ export class FloorPictures {
 
   /** Places a player of the floor not placed behind eyes yet, about to be sent their picture or heard from. */
   seat(player: string): void {
-    if (this.ports.routes.eyesOf(player) === undefined) this.assign([player]);
+    if (!this.isPlaced(player)) this.assign([player]);
+  }
+
+  private isPlaced(player: string): boolean {
+    return this.ports.routes.eyesOf(player) !== undefined;
   }
 
   /**
@@ -111,7 +116,7 @@ export class FloorPictures {
    */
   assign(joining: readonly string[] = []): void {
     this.place(joining);
-    this.floor.changed();
+    this.floor.changed('owners');
   }
 
   private place(joining: readonly string[] = []): void {
@@ -138,7 +143,7 @@ export class FloorPictures {
     if (change === 'store' || change === 'atlas' || change === 'owners') this.place();
     if (change === 'store' || change === 'atlas') this.observeRemovals();
     for (const picture of this.pictures.values()) picture.follow(change);
-    this.floor.changed();
+    this.floor.changed(change);
   }
 
   /** The floor's own part of a new scene, before its pictures take it: the memory's removals and the players' memories follow it. */
@@ -169,12 +174,13 @@ export class FloorPictures {
    * (`shownIds`), looked up once and only where a mark stands on a token.
    */
   markAudiences(): MarkAudience[] {
-    const audiences = this.ports.routes.audiences();
+    const { routes } = this.ports;
+    const audiences = routes.audiences();
     return (audiences === 'all' ? [PARTY] : audiences).flatMap((key) => {
       const tokens = this.pictures.get(key)?.tokens;
       if (tokens === undefined) return [];
       let shown: ReadonlySet<string> | null | undefined;
-      return [{ key, seen: (tokenId: string) => (shown ??= tokens.shownIds())?.has(tokenId) === true }];
+      return [{ key, players: audiences === 'all' ? audiences : routes.members(key), seen: (tokenId: string) => (shown ??= tokens.shownIds())?.has(tokenId) === true }];
     });
   }
 

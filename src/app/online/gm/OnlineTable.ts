@@ -224,8 +224,8 @@ export class OnlineTable {
       },
       joined: (player) => {
         if (!this.roster.joined(player)) return;
-        // The log as it was, then the line that they joined, which everyone gets.
-        this.resend(player.id);
+        // A page that took the seat of one whose book covered its map says so itself; the log as it was, then the line that they joined, which everyone gets.
+        void (this.covers.playerLeft(player.id), this.resend(player.id));
         ownership.joined(player);
         this.log.joined(player);
       },

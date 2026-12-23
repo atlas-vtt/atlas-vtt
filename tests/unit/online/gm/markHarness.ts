@@ -172,7 +172,7 @@ export function markHarness(map: MapSize | null = { width: 2000, height: 2000 })
         harness.live.push(key);
       },
       gmMarks: () => source,
-      audiences: () => [{ key: '', seen: (id) => harness.seen(id) }],
+      audiences: () => [{ key: '', players: 'all', seen: (id) => harness.seen(id) }],
       accent: () => '#123456',
       showPlayerMarks: (marks) => {
         harness.shown = marks;

@@ -17,7 +17,7 @@ import { GRID_SIZE, sceneState, shareHarness, token, type ShareHarness } from '.
 /** Ana plays the token `ana`, Ben the token `ben`, where a cave has one. */
 export const ANA = 'a'.repeat(20);
 export const BEN = 'b'.repeat(20);
-const MAP = { width: 3000, height: 3000 };
+export const MAP = { width: 3000, height: 3000 };
 const IMAGES = new Map([['maps/cave.webp', new Uint8Array([9, 9, 9])]]);
 export const TORCH: LightEmission = { bright: 10, dim: 20, color: '#ff7a2a', intensity: 1, animation: 'torch' };
 export const DARKNESS: LightEmission = { bright: 0, dim: 20, color: '#000000', intensity: 1, animation: 'none', darkness: true };
@@ -42,7 +42,7 @@ export function cave({ lurker, measures = {}, ambient = 0, ben, walls = {} }: Ca
 }
 
 /** The GM's marks where the measure tool shows `records`; it stands on tokens where they stand. */
-function marksOf(records: Measurements, state: () => SceneState): GmMarkSource {
+export function marksOf(records: Measurements, state: () => SceneState): GmMarkSource {
   return {
     measurements: { get: () => records, subscribe: () => () => undefined }, laser: new FakeLaser(), laserLook: () => ({ color: '#ff0059', size: 16 }),
     footprints: () => Object.values(state().objects.tokens).map(({ id, x, y }) => ({ id, x, y, radius: GRID_SIZE / 2 })),
@@ -56,10 +56,12 @@ export interface TableOptions {
   /** What the GM measures; nothing by default. */
   readonly measurements?: Measurements;
   readonly groupOf?: (player: string) => number | undefined;
+  /** Hears each time the GM's canvas is shown the players' cursors. */
+  readonly cursorsShown?: () => void;
 }
 
 /** A running table in `state`, everyone with a character seated. */
-export async function started(state: SceneState, { canvas, sharedVision, measurements, groupOf }: TableOptions): Promise<ShareHarness> {
+export async function started(state: SceneState, { canvas, sharedVision, measurements, groupOf, cursorsShown }: TableOptions): Promise<ShareHarness> {
   const owners: Record<string, string> = { ana: ANA, ben: BEN };
   const online = Object.keys(state.objects.tokens).flatMap((id) => owners[id] ?? []);
   const seats: SeatSource = { onlinePlayers: () => online, ownerOf: (id) => owners[id], claimOf: () => null, ...(groupOf !== undefined && { sightGroupOf: groupOf }) };
@@ -70,7 +72,7 @@ export async function started(state: SceneState, { canvas, sharedVision, measure
   const store = { getState: () => table.state(), setState: () => undefined, subscribe: () => () => undefined };
   const marks = measurements === undefined ? null : marksOf(measurements, () => table.state());
   const tab = gmTabOf({ leaf: { view: fake.view } as unknown as WorkspaceLeaf, view: fake.view, store, renderer: fake.renderer }, {
-    source: () => marks, showPlayers: () => undefined, showPlayerDrags: () => undefined, showPlayerCursors: () => undefined, showPlayerStrokes: () => undefined,
+    source: () => marks, showPlayers: () => undefined, showPlayerDrags: () => undefined, showPlayerCursors: () => cursorsShown?.(), showPlayerStrokes: () => undefined,
   });
   table.gmTab = canvas ? tab : { ...tab, sourceOf: (_floor, cpu) => cpu };
   table.share.start();

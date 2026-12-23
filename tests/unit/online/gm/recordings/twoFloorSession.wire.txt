@@ -1,4 +1,4 @@
-sha256 73ec3063793ca2169f6eb9516780a004e65c979a5684c5f766926e40fe724cbd
+sha256 fc145c5c72a6a939aaa460f6d650b6f0327e80a72562168cccdb759b6aae81a4
 # start
 ana > scene 25f3f242df6e0373
 ana > tokens 1fcb249825a68415
@@ -65,6 +65,7 @@ ana > fog 874182bd9a0ab7c3
 ana > sight 9b870bd3ea233985
 ana > explored fbd472a1d384f036
 ana > mine a7bd65d4566fbaae
+ana > marks 17906125732639e2
 ana > delta/tokens 7b1dac2018c14496
 ana > mine eb8f71d20ad500f0
 ana > delta/sight 48aaf65e35291770
@@ -110,6 +111,7 @@ dan > fog 47881e5eed290eea
 dan > sight d79d4e2503125867
 dan > explored 4ba03a445dbd6a9b
 dan > mine a573ac81e3df66d1
+dan > marks d7869bee43183435
 # Dan is given a token on the ground
 dan > tokens ffb9e73328ab3c75
 dan > mine e9e9bb835be9135e
@@ -134,6 +136,7 @@ ben > fog 47881e5eed290eea
 ben > sight 24758877017c15a5
 ben > explored 4ba03a445dbd6a9b
 ben > mine 0bf73dafbdf8778e
+ben > marks d7869bee43183435
 # Atlas presents the upper floor
 cara > scene b6cbecdb625f60a4
 cara > tokens cf440d7c0641b663
@@ -148,6 +151,7 @@ cara > fog 874182bd9a0ab7c3
 cara > sight 31e65a86dae77602
 cara > explored 9e63b3a7bae34219
 cara > mine a7bd65d4566fbaae
+cara > marks 17906125732639e2
 # everyone downstairs
 ana > scene 25f3f242df6e0373
 ana > tokens a1f98a757e8b66df
@@ -162,6 +166,7 @@ ana > fog 47881e5eed290eea
 ana > sight 172868113c2352f2
 ana > explored 89833fed42beffd6
 ana > mine 0bf73dafbdf8778e
+ana > marks d7869bee43183435
 ben > tokens e0f46d07efbfed40
 ben > mine 0ce5b8f2893a2a25
 ben > fog 003a94e012a80148
@@ -175,6 +180,7 @@ ben > fog 003a94e012a80148
 ben > sight f84e73ff72b8bac2
 ben > explored 383543ce2e36ad08
 ben > mine 0ce5b8f2893a2a25
+ben > marks 8b915a4e49432aba
 dan > delta/tokens 9af4ee38e4142b79
 dan > delta/sight cc4fb0a30c3acf86
 # Atlas presents the ground again, where everyone stands
@@ -191,6 +197,7 @@ cara > fog 47881e5eed290eea
 cara > sight d79d4e2503125867
 cara > explored 30bfc453ded9133e
 cara > mine a573ac81e3df66d1
+cara > marks d7869bee43183435
 # Shared vision on, everyone downstairs
 ana > tokens 5def343162e69f1e
 ana > lighting eb286faead193ce3
@@ -198,6 +205,7 @@ ana > fog 47881e5eed290eea
 ana > sight 04fa425b7e515407
 ana > explored 45535c1925fd21ca
 ana > mine 0bf73dafbdf8778e
+ana * marks d7869bee43183435
 ben > mine 0ce5b8f2893a2a25
 ben > tokens 2584bb313065f680
 ben > lighting b4afe169e03637d1
@@ -205,6 +213,7 @@ ben > fog 003a94e012a80148
 ben > sight e8b003ea9857f78a
 ben > explored 5aff540a1bba895c
 ben > mine 0ce5b8f2893a2a25
+ben * marks 8b915a4e49432aba
 cara > mine a573ac81e3df66d1
 cara > tokens 95313598a921ddf8
 cara > lighting eb286faead193ce3
@@ -212,6 +221,7 @@ cara > fog 47881e5eed290eea
 cara > sight 20523f794b4942cd
 cara > explored 45535c1925fd21ca
 cara > mine a573ac81e3df66d1
+cara * marks d7869bee43183435
 dan > mine e9e9bb835be9135e
 dan > tokens f01b0b08cee8ecbf
 dan > lighting eb286faead193ce3
@@ -219,6 +229,7 @@ dan > fog 47881e5eed290eea
 dan > sight 4088142180e0c68e
 dan > explored 45535c1925fd21ca
 dan > mine e9e9bb835be9135e
+dan * marks d7869bee43183435
 # the GM comes back to the table
 ana * scene 25f3f242df6e0373
 ana * tokens 5def343162e69f1e
@@ -227,6 +238,7 @@ ana * fog 47881e5eed290eea
 ana * sight 04fa425b7e515407
 ana * explored 45535c1925fd21ca
 ana > mine 0bf73dafbdf8778e
+ana * marks d7869bee43183435
 ben * scene 85f709b712312c77
 ben * tokens 2584bb313065f680
 ben * lighting b4afe169e03637d1
@@ -234,6 +246,7 @@ ben * fog 003a94e012a80148
 ben * sight e8b003ea9857f78a
 ben * explored 5aff540a1bba895c
 ben > mine 0ce5b8f2893a2a25
+ben * marks 8b915a4e49432aba
 cara * scene 25f3f242df6e0373
 cara * tokens 95313598a921ddf8
 cara * lighting eb286faead193ce3
@@ -241,6 +254,7 @@ cara * fog 47881e5eed290eea
 cara * sight 20523f794b4942cd
 cara * explored 45535c1925fd21ca
 cara > mine a573ac81e3df66d1
+cara * marks d7869bee43183435
 dan * scene 25f3f242df6e0373
 dan * tokens f01b0b08cee8ecbf
 dan * lighting eb286faead193ce3
@@ -248,6 +262,7 @@ dan * fog 47881e5eed290eea
 dan * sight 4088142180e0c68e
 dan * explored 45535c1925fd21ca
 dan > mine e9e9bb835be9135e
+dan * marks d7869bee43183435
 # another map
 ana * scene e4f34cbc9c2462ad
 ana * tokens a026f79c9315830c
