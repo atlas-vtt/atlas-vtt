@@ -42,25 +42,29 @@ export function sightWedges(origin: Point, polygon: Polygon, radius: number, ape
     const dx1 = p1.x - ox;
     const dy1 = p1.y - oy;
     const r1sq = dx1 * dx1 + dy1 * dy1;
-    // Fast collinearity rejection: |sin(dtheta)| <= 1e-4 implies dot > 0 and cross^2 <= 1e-8 * r0^2 * r1^2.
-    const dot = dx0 * dx1 + dy0 * dy1;
-    if (dot > 0 && r0sq >= minDistFloorSq && r1sq >= minDistFloorSq) {
-      const cross = dx0 * dy1 - dy0 * dx1;
-      if (cross * cross <= 1.0002e-8 * r0sq * r1sq) {
-        const a0 = Math.atan2(dy0, dx0);
-        const a1 = Math.atan2(dy1, dx1);
-        const d0 = Math.hypot(dx0, dy0);
-        const d1 = Math.hypot(dx1, dy1);
-        if (Math.abs(a1 - a0) <= 1e-4 && Math.abs(d1 - d0) >= 1 && Math.min(d0, d1) >= minDist) {
-          const nearFirst = d0 < d1;
-          const a = nearFirst ? polygon[i]! : p1;
-          const d = Math.max(nearFirst ? d0 : d1, 1e-6);
-          wedges.push({
-            a,
-            e: { x: (a.x - ox) / d, y: (a.y - oy) / d },
-            side: nearFirst ? 1 : -1,
-            phi: Math.min(Math.atan(radius / Math.max(d, 1)), MAX_PHI),
-          });
+    // Fast rejection: |r1 - r0| >= 1 implies (r1^2 - r0^2)^2 = (r1 - r0)^2 * (r0 + r1)^2 >= r0^2 + r1^2,
+    // and |sin(dtheta)| <= 1e-4 implies dot > 0 and cross^2 <= 1e-8 * r0^2 * r1^2.
+    const drSq = r1sq - r0sq;
+    if (drSq * drSq >= 0.9999 * (r0sq + r1sq) && r0sq >= minDistFloorSq && r1sq >= minDistFloorSq) {
+      const dot = dx0 * dx1 + dy0 * dy1;
+      if (dot > 0) {
+        const cross = dx0 * dy1 - dy0 * dx1;
+        if (cross * cross <= 1.0002e-8 * r0sq * r1sq) {
+          const a0 = Math.atan2(dy0, dx0);
+          const a1 = Math.atan2(dy1, dx1);
+          const d0 = Math.hypot(dx0, dy0);
+          const d1 = Math.hypot(dx1, dy1);
+          if (Math.abs(a1 - a0) <= 1e-4 && Math.abs(d1 - d0) >= 1 && Math.min(d0, d1) >= minDist) {
+            const nearFirst = d0 < d1;
+            const a = nearFirst ? polygon[i]! : p1;
+            const d = Math.max(nearFirst ? d0 : d1, 1e-6);
+            wedges.push({
+              a,
+              e: { x: (a.x - ox) / d, y: (a.y - oy) / d },
+              side: nearFirst ? 1 : -1,
+              phi: Math.min(Math.atan(radius / Math.max(d, 1)), MAX_PHI),
+            });
+          }
         }
       }
     }
