@@ -1,6 +1,7 @@
 import type { Plugin } from 'obsidian';
 import { AssetService } from '../services/AssetService';
 import { RingLibrary } from '../services/rings/RingLibrary';
+import { picturesLooksShow } from '../services/tokenLooks/picturesLooksShow';
 import type { SettingsService } from '../services/SettingsService';
 import { TokenLookResolver } from '../services/tokenLooks/TokenLookResolver';
 import { installLookSource } from '../tokenLooks/lookSource';
@@ -15,6 +16,7 @@ export function registerTokenLooks(plugin: Plugin, settings: SettingsService): v
   const { app } = plugin;
   const rings = RingLibrary.forApp(app);
   const assets = AssetService.getInstance(app);
+  rings.keepWhatLooksShow((paths) => picturesLooksShow(app, assets, paths));
   const resolver = new TokenLookResolver({
     libraryTokens: () => assets.loadedTokenAssets(),
     onLibraryChange: (listener) => assets.onIndexChanged(listener),

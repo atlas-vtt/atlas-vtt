@@ -99,3 +99,26 @@ describe('madeForLook', () => {
     }
   });
 });
+
+describe('a ring that lets its picture go', () => {
+  it('leaves it where a token\'s look shows it, picked from the vault', async () => {
+    const { RingLibrary } = await import('../../../src/app/services/rings/RingLibrary');
+    const { picturesLooksShow } = await import('../../../src/app/services/tokenLooks/picturesLooksShow');
+    const b = await bench();
+    const rings = RingLibrary.forApp(b.vault.app);
+    rings.keepWhatLooksShow((paths) => picturesLooksShow(b.vault.app, b.assets, paths));
+    const bytes = (text: string): ArrayBuffer => new TextEncoder().encode(text).buffer;
+    const ring = { name: 'Gold', picture: 'ring.png', background: 'back.png', opening: { x: 0, y: 0, radius: 0.7 }, span: 1, colouring: 'recolour' as const };
+    const gold = (await rings.add(ring, { 'ring.png': bytes('ring'), 'back.png': bytes('back') })).ring;
+    const back = `${RINGS_FOLDER}/${gold.background!}`;
+    await orc(b, { background: { picture: back } });
+
+    await rings.replace(gold.id, {}, { background: null });
+    expect(b.vault.files.has(back)).toBe(true);
+
+    await rings.remove(gold.id);
+    expect(b.vault.files.has(back)).toBe(true);
+    expect(b.vault.files.has(`${RINGS_FOLDER}/${gold.picture}`)).toBe(false);
+    rings.destroy();
+  });
+});

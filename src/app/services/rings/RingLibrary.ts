@@ -1,14 +1,14 @@
 import { TFile, type App, type EventRef, type TAbstractFile } from 'obsidian';
 import { BUILT_IN_RING_IDS, builtInRing, shownBuiltInRing } from '../../tokenLooks/builtInRings';
-import { LOOK_SCALE, type Ring } from '../../tokenLooks/lookTypes';
+import type { Ring } from '../../tokenLooks/lookTypes';
 import { readRing } from '../../tokenLooks/readLook';
-import type { PictureRef, ShownRing } from '../../tokenLooks/shownLook';
+import type { ShownRing } from '../../tokenLooks/shownLook';
 import { newId } from '../../utils/ids';
-import { clamp } from '../../utils/math';
 import { baseName } from '../../utils/pathUtils';
 import { SerialLock } from '../../utils/serialLock';
 import type { StoredRecord } from '../recordFiles/recordLayout';
 import { isBesideRings, RING_FORMAT, RingFiles, RINGS_FOLDER } from './ringFiles';
+import { shownOwnRing } from './shownOwnRing';
 
 /** A ring of the library: built in, or one of the vault's own with its file. */
 export interface LibraryRing {
@@ -29,32 +29,6 @@ export type RingPictureField = (typeof PICTURE_FIELDS)[number];
 
 /** What may change of a ring: anything but its id and its pictures. */
 export type RingEdit = Partial<Omit<Ring, 'id' | (typeof PICTURE_FIELDS)[number]>>;
-
-/** How much taller than wide a ring's picture may be drawn, or wider than tall: no more than a ring may span. */
-const MAX_ASPECT = LOOK_SCALE.max;
-
-/**
- * The ring as a token shows it, its pictures as vault paths beside its file, each only once it is there
- * (`has`). What its file says of its size is held within what a token can show: its opening inside its picture.
- */
-function shownOwnRing(ring: Ring, has: (name: string) => boolean): ShownRing {
-  const beside = (name: string): PictureRef => ({ kind: 'vault', path: `${RINGS_FOLDER}/${name}` });
-  const present = (name: string | undefined): PictureRef | null => (name && has(name) ? beside(name) : null);
-  const aspect = clamp(ring.aspect ?? 1, 1 / MAX_ASPECT, MAX_ASPECT);
-  const { x, y, radius, reach } = ring.opening;
-  return Object.freeze({
-    id: ring.id,
-    builtIn: false,
-    picture: beside(ring.picture),
-    animation: present(ring.animation),
-    opening: { x: clamp(x, -1, 1), y: clamp(y, -aspect, aspect), radius: clamp(radius, 0, 1), ...(reach !== undefined && { reach: clamp(reach, 0, 2 * Math.max(1, aspect)) }) },
-    aspect,
-    shape: present(ring.shape),
-    span: clamp(ring.span, LOOK_SCALE.min, LOOK_SCALE.max),
-    recolours: ring.colouring === 'recolour',
-    background: present(ring.background),
-  });
-}
 
 /** What tells one state of a listed ring from another: its file, and which of its pictures are there. */
 const ringKey = (entry: LibraryRing): string => (entry.builtIn ? entry.ring.id : JSON.stringify([entry.ring, entry.readOnly, entry.shown]));
@@ -77,6 +51,8 @@ export class RingLibrary {
   private keys = new Map(BUILT_IN.map((entry) => [entry.ring.id, ringKey(entry)]));
   /** Changes of own rings' pictures, one after another: each reads what it replaces from the files as the one before left them. */
   private readonly changes = new SerialLock();
+  /** Which of the pictures beside the rings a token's look names, which a ring that lets them go leaves (`keepWhatLooksShow`). */
+  private looksShow: (paths: readonly string[]) => Promise<ReadonlySet<string>> = async () => new Set();
 
   static forApp(app: App): RingLibrary {
     let library = libraries.get(app);
@@ -213,10 +189,17 @@ export class RingLibrary {
     });
   }
 
-  /** Trashes the files `names` beside the ring files, each once. */
+  /** Keeps a ring's picture that a token's look names too (picked from the vault) when the ring lets it go. */
+  keepWhatLooksShow(looksShow: (paths: readonly string[]) => Promise<ReadonlySet<string>>): void {
+    this.looksShow = looksShow;
+  }
+
+  /** Trashes the files `names` beside the ring files, each once, but for those a look shows. */
   private async trashBeside(names: readonly string[]): Promise<void> {
-    for (const name of new Set(names)) {
-      const file = this.app.vault.getFileByPath(`${RINGS_FOLDER}/${name}`);
+    const paths = [...new Set(names)].map((name) => `${RINGS_FOLDER}/${name}`);
+    const shown = await this.looksShow(paths);
+    for (const path of paths) {
+      const file = shown.has(path) ? null : this.app.vault.getFileByPath(path);
       if (file) await this.app.fileManager.trashFile(file);
     }
   }
