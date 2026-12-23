@@ -138,6 +138,7 @@ export const BOUNDARIES = {
       "src/app/react/components/dice/RollAudienceMark.tsx",
       "src/app/react/hooks/useElementHeight.ts",
       "src/app/packages/components/shared/TokenPortrait.tsx",
+      "src/app/packages/components/shared/TokenLookPortrait.tsx",
       "src/app/tools/diceLabels.ts",
       "src/app/tools/namedModifiers.ts",
       "src/app/pixi/measure/AreaBody.ts",

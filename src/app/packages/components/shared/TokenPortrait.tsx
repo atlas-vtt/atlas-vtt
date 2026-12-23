@@ -1,16 +1,17 @@
 import React from 'react';
-import { tokenRingTint, UNTINTED_RING } from '../../../tokenLooks/ringTint';
+import { drawPortrait, type PortraitFit, type PortraitLook } from '../../../tokenLooks/portraitLayout';
 import { RevealImage } from '../primitives/RevealImage';
 import { Skeleton } from '../primitives/Skeleton';
 import './token-portrait.scss';
 
-interface TokenPortraitProps {
+export interface TokenPortraitProps {
   /** The art; ignored while `pending`. */
   src: string;
-  showRing?: boolean | undefined;
+  /** What the token wears, as the map draws it: its ring in its colour or none, background, whole art. */
+  look: PortraitLook;
   alt: string;
-  /** Tints the ring like the canvas does; untinted (white) when omitted. */
-  ringColor?: string | undefined;
+  /** The whole silhouette in the box (the default), or the token's circle filling it, for faces too small beside wings. */
+  fit?: PortraitFit | undefined;
   className?: string | undefined;
   style?: React.CSSProperties | undefined;
   /** Defer loading until the portrait nears the viewport, for long lists. */
@@ -29,16 +30,18 @@ function Art({ src, alt, lazy, reveal, pending, fallback }: Pick<TokenPortraitPr
   return <img src={src} alt={alt} draggable={false} decoding="async" loading={lazy ? 'lazy' : undefined} />;
 }
 
-/** Circular token art framed by the same ring image the canvas draws. */
-export function TokenPortrait({ src, alt, ringColor, showRing = true, className, style, lazy, reveal, pending, fallback }: TokenPortraitProps): React.JSX.Element {
-  const ringStyle = tokenRingTint(ringColor) !== UNTINTED_RING ? ({ '--atlas-token-ring-color': ringColor } as React.CSSProperties) : undefined;
+/** Token art as the map draws it (`drawPortrait`): in its ring, on its background, its wings within the box. No canvas. */
+export function TokenPortrait({ src, look, alt, fit, className, style, lazy, reveal, pending, fallback }: TokenPortraitProps): React.JSX.Element {
+  const drawing = React.useMemo(() => drawPortrait(look, src, fit), [look, src, fit]);
+  const classes = ['atlas-token-portrait', drawing.framed ? '' : 'atlas-token-portrait--unframed', ...drawing.classes, className ?? ''];
+  const ringStyle = drawing.ringColour === null ? undefined : ({ '--atlas-token-ring-color': drawing.ringColour } as React.CSSProperties);
 
   return (
-    <div className={`atlas-token-portrait ${showRing ? '' : 'atlas-token-portrait--unframed'} ${className ?? ''}`} style={style}>
+    <div className={classes.filter(Boolean).join(' ')} style={{ ...drawing.style, ...style }}>
       <div className="atlas-token-image-wrapper">
         <Art src={src} alt={alt} lazy={lazy} reveal={reveal} pending={pending} fallback={fallback} />
       </div>
-      {showRing && <div className="atlas-token-ring" style={ringStyle} />}
+      {drawing.framed && <div className="atlas-token-ring" style={ringStyle} />}
     </div>
   );
 }

@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 import { useTokenPreviews } from '../../src/app/packages/components/asset-manager/token-creator/useTokenPreviews';
-import React from 'react';
-import { act, cleanup, render, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Container, Mesh, Sprite, Texture, TextureSource } from 'pixi.js';
-import { TokenPortrait } from '../../src/app/packages/components/shared/TokenPortrait';
 import { syncTokenArtwork, TOKEN_ART_DISC_LABEL } from '../../src/app/pixi/token-renderer/tokenArtwork';
 import { saveTokenPreviews } from '../../src/app/packages/components/asset-manager/token-creator/saveTokenPreviews';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
@@ -15,27 +13,6 @@ import type { TokenGroupContainer } from '../../src/app/pixi/token-renderer/type
 const crop = vi.hoisted(() => vi.fn());
 vi.mock('../../src/app/packages/components/asset-manager/token-creator/tokenImages', () => ({ cropTokenImage: crop, optimizeUpload: vi.fn() }));
 afterEach(cleanup);
-
-it('preserves legacy portraits and removes the frame for an explicit opt-out', () => {
-  const view = render(<TokenPortrait src="goblin.webp" alt="Goblin" />);
-  expect(view.container.querySelector('.atlas-token-ring')).toBeTruthy();
-  view.rerender(<TokenPortrait src="goblin.webp" alt="Goblin" showRing={false} />);
-  expect(view.container.querySelector('.atlas-token-ring')).toBeNull();
-  expect(view.container.querySelector('.atlas-token-portrait--unframed')).toBeTruthy();
-});
-
-// The ring image is a 230 KB data URI: set inline, every card made the browser parse it again (#137).
-it('leaves the ring image to the stylesheet and sets only the tint inline', () => {
-  const view = render(<TokenPortrait src="goblin.webp" alt="Goblin" ringColor="#aa0000" />);
-  const ring = view.container.querySelector<HTMLElement>('.atlas-token-ring')!;
-  expect(ring.style.getPropertyValue('--atlas-token-ring-image')).toBe('');
-  expect(ring.style.getPropertyValue('--atlas-token-ring-color')).toBe('#aa0000');
-});
-
-it('leaves a white ring untinted, as the map does', () => {
-  const view = render(<TokenPortrait src="goblin.webp" alt="Goblin" ringColor="#ffffff" />);
-  expect(view.container.querySelector<HTMLElement>('.atlas-token-ring')!.style.getPropertyValue('--atlas-token-ring-color')).toBe('');
-});
 
 it('keeps unframed art proportional and unmasked when resized or reframed', () => {
   const container = Object.assign(new Container(), { tokenData: { showRing: false }, strokeWidth: 4 }) as TokenGroupContainer;

@@ -3,8 +3,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { Plugin } from 'obsidian';
 import { SettingsService } from '../../src/app/services/SettingsService';
 import { AssetService } from '../../src/app/services/AssetService';
-import { registerTokenLooks, CHOSEN_RINGS_CLASS } from '../../src/app/plugin/tokenLooksSync';
+import { registerTokenLooks } from '../../src/app/plugin/tokenLooksSync';
 import { lookSource, onDefaultRingChange } from '../../src/app/tokenLooks/lookSource';
+import { portraitLookOf } from '../../src/app/tokenLooks/portraitLook';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
 vi.mock('../../src/app/assets/token-ring-wood.avif', () => ({ default: `data:image/avif;base64,${btoa('wood')}` }));
@@ -38,37 +39,32 @@ function atlas(): { settings: SettingsService; popOut: () => Document } {
   };
 }
 
-it('turns the default ring wooden on the maps and in every window, also one opened later, and back', () => {
+/** The address a portrait loads the ring of a token without a choice from. */
+const portraitRing = (): string | null => {
+  const { shown, pictureUrl } = portraitLookOf({ imagePath: 'a.webp' });
+  return shown.ring && pictureUrl(shown.ring.picture);
+};
+
+it('turns the default ring wooden on the maps and in portraits, each picture a blob made once, and back', () => {
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(({ size }: Blob) => `blob:${size}`), revokeObjectURL: vi.fn() }));
-  const { settings, popOut } = atlas();
+  const { settings } = atlas();
   const redrawn = vi.fn();
   const stop = onDefaultRingChange(redrawn);
-  expect(document.body.classList.contains(CHOSEN_RINGS_CLASS)).toBe(false);
 
   settings.set('tokenRing', 'atlas:wood');
   expect(lookSource.defaultRing()?.id).toBe('atlas:wood');
   expect(lookSource.shownLook({ imagePath: 'a.webp' }).ring?.id).toBe('atlas:wood');
   expect(redrawn).toHaveBeenCalledTimes(1);
-  const popout = popOut();
-  for (const { body } of [document, popout]) {
-    expect(body.classList.contains(CHOSEN_RINGS_CLASS)).toBe(true);
-    expect(body.style.getPropertyValue('--atlas-chosen-ring-image')).toBe('url("blob:4")');
-  }
-  // One picture for all windows
+  expect(portraitRing()).toBe('blob:4');
+  expect(portraitRing()).toBe('blob:4');
   expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
 
-  settings.set('tokenRing', 'atlas:iron');
-  expect(lookSource.defaultRing()?.id).toBe('atlas:iron');
-  expect(popout.body.classList.contains(CHOSEN_RINGS_CLASS)).toBe(false);
-
   settings.set('tokenRing', 'atlas:oak');
-  for (const { body } of [document, popout]) expect(body.style.getPropertyValue('--atlas-chosen-ring-image')).toBe('url("blob:7")');
-
+  expect(portraitRing()).toBe('blob:7');
   settings.set('tokenRing', 'atlas:wood');
-  expect(popout.body.style.getPropertyValue('--atlas-chosen-ring-image')).toBe('url("blob:4")');
+  expect(portraitRing()).toBe('blob:4');
   expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
   unloads.splice(0).forEach((unload) => unload());
-  expect(document.body.classList.contains(CHOSEN_RINGS_CLASS)).toBe(false);
   expect(vi.mocked(URL.revokeObjectURL).mock.calls).toEqual([['blob:4'], ['blob:7']]);
   expect(lookSource.defaultRing()?.id).toBe('atlas:iron');
   stop();
@@ -79,10 +75,9 @@ it('wears the vault\'s own ring as the default once it is read, and none where t
   settings.set('tokenRing', 'ring_fire');
   await vi.waitFor(() => expect(lookSource.defaultRing()?.id).toBe('ring_fire'));
   expect(lookSource.pictureUrl(lookSource.defaultRing()!.picture)).toBe('app://vault/atlas-vtt/rings/ring_fire.webp');
-  expect(document.body.style.getPropertyValue('--atlas-chosen-ring-image')).toBe('url("app://vault/atlas-vtt/rings/ring_fire.webp")');
+  expect(portraitRing()).toBe('app://vault/atlas-vtt/rings/ring_fire.webp');
 
   settings.set('tokenRing', null);
   expect(lookSource.defaultRing()).toBeNull();
   expect(lookSource.shownLook({ imagePath: 'a.webp' }).ring).toBeNull();
-  expect(document.body.classList.contains(CHOSEN_RINGS_CLASS)).toBe(false);
 });
