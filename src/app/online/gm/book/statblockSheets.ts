@@ -1,10 +1,11 @@
+import type { BookStatblock } from '../../protocol/index.ts';
 import type { ResourceDefinition, ResourceValue } from '../../../resources/resourceTypes';
 import type { ResolvedStatblock } from '../../../statblocks/model/resolvedTypes';
 import type { FieldValue } from '../../../statblocks/model/templateTypes';
 import { deepEqual } from '../../../statblocks/notes/listIdentity';
 import { readField, type FieldRead, type KeyedField } from '../../../statblocks/values/fieldValues';
 import { withCommentsKept } from './playerAccess.ts';
-import { drawnStatblock, type DrawnStatblock } from './statblockSheet.ts';
+import { drawnStatblock, statblockSheet, type DrawnStatblock } from './statblockSheet.ts';
 import type { AssetStoring } from '../assets/assetUses.ts';
 
 /**
@@ -124,6 +125,14 @@ export class StatblockSheets {
     return undefined;
   }
 
+  /** The statblock of a note as its player gets it now, at once: the one drawn, or while that is on its way one without the texts it takes a while to fetch. Null for none. */
+  sheet(path: string, character: string, definitions: readonly ResourceDefinition[], resources: Readonly<Record<string, ResourceValue>> | undefined): BookStatblock | null {
+    const source = this.resolved(path);
+    if (source === undefined || source === null) return null;
+    const last = this.entries.get(path)?.drawings.get(character);
+    return last?.source === source && last.drawn !== undefined ? last.drawn.statblock : statblockSheet({ resolved: source, definitions, resources });
+  }
+
   /** The note as it is drawn now (what was written since it was read included), undefined before it was read. */
   resolved(path: string): ResolvedStatblock | null | undefined {
     const entry = this.entries.get(path);
@@ -182,6 +191,11 @@ export class StatblockSheets {
   checkable(path: string): boolean {
     const entry = this.entries.get(path);
     return entry !== undefined && entry.resolved !== undefined && entry.trusted === entry.doubted;
+  }
+
+  /** Whether a write into the note is under way: what the note holds then, nobody was shown. */
+  isWriting(path: string): boolean {
+    return [...this.entries.get(path)?.written.values() ?? []].some((held) => held.settledAt === null);
   }
 
   /** Notes no character names any more are dropped. */

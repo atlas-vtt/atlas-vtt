@@ -11,6 +11,8 @@ import { QuestImages, stampOf, type ResolvedEmbed } from './questImages';
 interface Handout {
   readonly quest: Quest;
   readonly id: string;
+  /** The id of the quest it is part of, where players read that one. */
+  readonly parent: string | undefined;
   /** The note's text as it was read, so a change of its properties alone hashes nothing again. */
   readonly body: string;
   readonly text: QuestTextParts;
@@ -38,10 +40,10 @@ export class QuestHandouts {
     this.images = new QuestImages(app);
   }
 
-  /** The quest as players read it under `id`; null for a note that is gone or a quest whose title shows nothing. */
-  async of(quest: Quest, id: string): Promise<HandedQuest | null> {
+  /** The quest as players read it under `id`, part of the one with the id `parent`; null for a note that is gone or a quest whose title shows nothing. */
+  async of(quest: Quest, id: string, parent?: string): Promise<HandedQuest | null> {
     const known = this.handed.get(quest.path);
-    const same = known !== undefined && known.quest === quest && known.id === id;
+    const same = known !== undefined && known.quest === quest && known.id === id && known.parent === parent;
     const body = same ? known.body : await readQuestBody(this.app, quest.path).catch(() => null);
     if (body === null) return this.forget(quest.path);
     const text = known?.body === body ? known.text : await questTextParts(body);
@@ -57,10 +59,10 @@ export class QuestHandouts {
       images.push({ target, width, height, image });
       paths.set(image.hash, file.path);
     });
-    const made = bookQuestOf(quest, id, { opening: text.opening, text: text.whole?.ref, images });
+    const made = bookQuestOf(quest, id, { opening: text.opening, text: text.whole?.ref, images }, parent);
     const kept = known?.book ?? null;
     const book = made !== null && kept !== null && JSON.stringify(kept) === JSON.stringify(made) ? kept : made;
-    this.handed.set(quest.path, { quest, id, body, text, stamps, images: paths, book });
+    this.handed.set(quest.path, { quest, id, parent, body, text, stamps, images: paths, book });
     return book;
   }
 

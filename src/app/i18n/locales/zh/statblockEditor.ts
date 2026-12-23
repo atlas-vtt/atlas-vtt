@@ -353,6 +353,8 @@ export const statblockEditor: Translation = {
   'statblockEditor.useTemplate': '使用模板',
   'statblockEditor.useTyped': '使用 {value}',
   'statblockEditor.usedByCollection': '此合集正在使用',
+  'statblockEditor.uses': '使用次数',
+  'statblockEditor.usesBack': '恢复于',
   'statblockEditor.whatItDoes': '作用',
   'statblockEditor.whereFrom': '{name} 的来源',
 };

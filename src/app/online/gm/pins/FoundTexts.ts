@@ -75,9 +75,9 @@ export class FoundTexts {
     this.listen();
   }
 
-  /** The links in the found notes players hold, each note's with its place in the vault. */
-  links(): LinkSource[] {
-    return this.held.entries().flatMap((entry) => this.kept.get(entry.id)?.links ?? []);
+  /** The links in these found notes, each note's with its place in the vault. */
+  links(ids: readonly string[]): LinkSource[] {
+    return ids.flatMap((id) => this.kept.get(id)?.links ?? []);
   }
 
   /**

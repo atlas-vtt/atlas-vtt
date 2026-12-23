@@ -12,6 +12,7 @@ import type { VaultImage } from '../TokenShare.ts';
 import type { BookScene } from './bookScene.ts';
 import type { ResourceEdit } from './resourceEdit.ts';
 import type { ResourceAnswer } from './resourceWrites.ts';
+import type { LibraryCharacter } from '../offMap/libraryCharacter.ts';
 import type { RestGate } from './restGate.ts';
 import type { StatblockWriteOutcome } from './statblockGate.ts';
 import type { FileStat, WorldMapAnswer } from './worldMap.ts';
@@ -33,6 +34,8 @@ export interface BookSharePorts extends Timers {
   charactersOf(player: string): readonly string[];
   /** The name of a library token, or null for one that is gone; without it only characters in the scene are named. */
   characterName?(characterId: string): string | null;
+  /** The characters the campaign gives a player, as their library tokens hold them, for one no shared scene has shown yet; `resolved` reads a statblock note. */
+  libraryCharacters?(player: string, resolved: (path: string) => ResolvedStatblock | null | undefined): readonly LibraryCharacter[];
   readImage(path: string): Promise<VaultImage | null>;
   /** How players are handed assets the store keeps for them; without it they are handed none. */
   stored?: AssetStoring | undefined;

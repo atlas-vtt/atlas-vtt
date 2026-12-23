@@ -11,7 +11,7 @@ import { selectionResourceEntry, type OpenSelectionEditor } from '../../src/app/
 import { SelectionResourceEditing } from '../../src/app/pixi/selectionResourceEditor';
 import { ContextMenuProvider, openContextMenuGlobal, type ContextMenuEntry } from '../../src/app/react/root/ContextMenuContext';
 import type { TokenInput } from '../../src/app/types/viewState';
-import { ARMOR, HP, STRESS } from '../mocks/resourceFixtures';
+import { collectionOnly, ARMOR, HP, STRESS } from '../mocks/resourceFixtures';
 
 const DEFINITIONS = [HP, STRESS, ARMOR];
 
@@ -145,7 +145,7 @@ describe('one change for the resource of every selected token', () => {
 
   it('changes a player character\'s other tokens and the campaign\'s value with it, in the same step', () => {
     const { store, history } = scene();
-    new PartyReconciler(store).setContext({ campaignId: 'c', characterOf: (token) => (token.assetId === 'pc' ? 'pc' : null) });
+    new PartyReconciler(store).setContext({ campaignId: 'c', characterOf: (token) => (token.assetId === 'pc' ? 'pc' : null), resourceRules: () => collectionOnly(DEFINITIONS) });
     const [ayla, aylaElsewhere, goblin] = store.getState().addTokens([
       creature(0, { hp: { current: 20, max: 20 } }, { assetId: 'pc' }),
       creature(70, { hp: { current: 20, max: 20 } }, { assetId: 'pc' }),

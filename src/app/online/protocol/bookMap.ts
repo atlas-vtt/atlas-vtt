@@ -3,6 +3,7 @@ import { bookLine, bookText } from './bookText.ts';
 import { MAX_QUEST_IMAGES, parseQuestImage, type QuestImage } from './questText.ts';
 import { isRecord } from './shape.ts';
 import { MAX_TOKEN_VALUE } from './tokenUI.ts';
+import { isWritingShare, type WritingShare } from './writingShare.ts';
 
 /** What a book holds of the world map at most: the player's own pins, the quests the GM gave, a quest's rewards. */
 export const MAX_BOOK_PINS = 120;
@@ -43,6 +44,8 @@ export interface BookPin extends MapPlace {
   readonly kind: PinKind;
   readonly title: string;
   readonly body: string;
+  /** Whom it is shared with (`book-share`); a pin written anew keeps what it was shared as. */
+  readonly shared?: WritingShare;
 }
 
 /** A place on a map the world map leads into: that map (`BookNestedMap.id`) and shares of its image's width and height. */
@@ -53,6 +56,8 @@ export interface NestedMapPlace extends MapPlace {
 /** A quest the GM gave the character: where it leads (or nowhere), what it pays, and how far it has got. */
 export interface BookQuest {
   readonly id: string;
+  /** The quest it is part of, which stands before it in the book; none stands by itself. */
+  readonly parent?: string;
   readonly kind: QuestKind;
   readonly state: QuestState;
   readonly title: string;
@@ -93,7 +98,7 @@ export function parseBookPin(value: unknown): BookPin | null {
   const title = bookLine(value.title, MAX_MAP_TITLE, true);
   const body = bookText(value.body, MAX_PIN_BODY);
   if (kind === null || title === null || body === null || (value.map !== undefined && (typeof value.map !== 'string' || !ID.test(value.map)))) return null;
-  return { id: value.id, ...(value.map !== undefined && { map: value.map }), x: value.x, y: value.y, kind, title, body };
+  return { id: value.id, ...(value.map !== undefined && { map: value.map }), x: value.x, y: value.y, kind, title, body, ...(isWritingShare(value.shared) && { shared: value.shared }) };
 }
 
 function parsePlace(value: unknown): MapPlace | null | undefined {
@@ -144,5 +149,6 @@ export function parseBookQuest(value: unknown): BookQuest | null {
   const rewards = parseRewards(value.rewards);
   if (title === null || body === null || text === null || images === null || place === undefined || nestedPlace === null || rewards === null) return null;
   if (typeof xp !== 'number' || !Number.isInteger(xp) || xp < 0 || xp > MAX_TOKEN_VALUE) return null;
-  return { id: value.id, kind: value.kind, state: value.state, title, body, ...(text !== undefined && { text }), ...(images !== undefined && images.length > 0 && { images }), place, ...(place === null && nestedPlace !== undefined && { nestedPlace }), xp, rewards };
+  const parent = typeof value.parent === 'string' && ID.test(value.parent) && value.parent !== value.id ? { parent: value.parent } : {};
+  return { id: value.id, ...parent, kind: value.kind, state: value.state, title, body, ...(text !== undefined && { text }), ...(images !== undefined && images.length > 0 && { images }), place, ...(place === null && nestedPlace !== undefined && { nestedPlace }), xp, rewards };
 }

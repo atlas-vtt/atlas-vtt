@@ -2,6 +2,7 @@ import { MAX_BOOK_QUESTS, MAX_MAP_TITLE, MAX_QUEST_REWARDS, MAX_TOKEN_VALUE } fr
 import type { HashedRef } from '../assets/assetUses.ts';
 import type { HandedImage, HandedQuest } from './questGate.ts';
 import { isQuestForPlayers, isQuestOver, type Quest } from '../../../campaigns/quests/questTypes';
+import { questOutline } from '../../../campaigns/quests/questOutline';
 import { questKind } from '../../../campaigns/quests/questProperties';
 import { clippedLine } from './bookTexts.ts';
 
@@ -15,15 +16,17 @@ export interface BookQuestText {
 /**
  * A quest note as players read it: its title (the note's name), its Markdown text and its
  * properties, each within the book's limits (longer titles are cut, rewards past the limit left
- * out). Null for a quest whose title shows nothing, or that the GM hides from players.
+ * out). `parent`: the id of the quest it is part of, where players are sent that one. Null for a quest
+ * whose title shows nothing, or that the GM hides from players.
  */
-export function bookQuestOf(quest: Quest, id: string, text: BookQuestText): HandedQuest | null {
+export function bookQuestOf(quest: Quest, id: string, text: BookQuestText, parent?: string): HandedQuest | null {
   if (!isQuestForPlayers(quest)) return null;
   const title = clippedLine(quest.title, MAX_MAP_TITLE);
   if (title === null) return null;
   const rewards = quest.rewards.flatMap((reward) => clippedLine(reward, MAX_MAP_TITLE) ?? []).slice(0, MAX_QUEST_REWARDS);
   return {
     id,
+    ...(parent !== undefined && { parent }),
     kind: questKind(quest),
     state: quest.status,
     title,
@@ -37,8 +40,24 @@ export function bookQuestOf(quest: Quest, id: string, text: BookQuestText): Hand
   };
 }
 
-/** The quests a book shows, in its order: those still before the party first, then those behind it; none the GM hides; no more than a book holds. */
-export function bookQuestOrder<T extends Pick<Quest, 'status'>>(quests: readonly T[]): T[] {
-  const shown = quests.filter(isQuestForPlayers);
-  return [...shown.filter((quest) => !isQuestOver(quest)), ...shown.filter(isQuestOver)].slice(0, MAX_BOOK_QUESTS);
+/** A quest a book shows, with the one it is part of there. */
+export interface ShownQuest<T> {
+  readonly quest: T;
+  readonly parent: T | undefined;
+}
+
+/**
+ * The quests a book shows, in its order: those still before the party first, then those behind it, each
+ * followed by those that are part of it; no more than a book holds. None the GM hides, and nothing that
+ * tells of one: a part of a hidden quest stands where that would, and names none it is part of.
+ */
+export function bookQuestOrder<T extends Pick<Quest, 'status'>>(quests: readonly T[], parentOf: (quest: T) => T | undefined = () => undefined): ShownQuest<T>[] {
+  const outline = questOutline([...quests.filter((quest) => !isQuestOver(quest)), ...quests.filter(isQuestOver)], (quest) => {
+    const parent = parentOf(quest);
+    if (parent === undefined) return undefined;
+    // An open quest does not stand under one that is behind the party, nor one behind it where a hidden one would among the open.
+    return isQuestOver(quest) ? (isQuestForPlayers(parent) ? parent : undefined) : isQuestOver(parent) ? undefined : parent;
+  });
+  return outline.filter(({ quest }) => isQuestForPlayers(quest)).slice(0, MAX_BOOK_QUESTS)
+    .map(({ quest, parent }) => ({ quest, parent: parent !== undefined && isQuestForPlayers(parent) ? parent : undefined }));
 }

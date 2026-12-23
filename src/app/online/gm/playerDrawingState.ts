@@ -1,9 +1,25 @@
-import { MAX_PLAYER_STROKE_POINTS, type PlayerDrawPoints } from '../protocol/index.ts';
+import { MAX_PLAYER_STROKE_POINTS, type GmMessage, type PlayerDrawPoints } from '../protocol/index.ts';
 import type { DrawingStroke } from '../../types';
 import { drawPointsRate, pointsOf } from './drawCheck.ts';
-import type { MoveRate } from './moveCheck.ts';
+import type { MapSize, MoveRate } from './moveCheck.ts';
 
 type Point = DrawingStroke['points'][number];
+
+/** What a player's drawings on a floor need of the table around them. */
+export interface PlayerDrawingPorts {
+  send(body: GmMessage, to: string): void;
+  now(): number;
+  /** Whether the GM lets players draw now (Atlas's setting, read at every message). */
+  allowed(): boolean;
+  /** Whether a player sits at the table and looks at this floor. */
+  seated(player: string): boolean;
+  /** The map's size, which drawings must stay near; null while it is unknown. */
+  map(): MapSize | null;
+  /** A request was dealt with: the players are told what is theirs now. */
+  changed(): void;
+  /** The drawing a player was making (the request `n`) was made, or was not. */
+  strokeEnded?(player: string, n: number, made: boolean): void;
+}
 
 /** The ids one player names their own drawings and texts by: short, counted per player, and of no use to anyone else. */
 interface Aliases {

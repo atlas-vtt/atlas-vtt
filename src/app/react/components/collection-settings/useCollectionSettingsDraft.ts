@@ -23,6 +23,8 @@ export interface CollectionSettingsDraft extends Omit<RulesDraft, 'toSettings'> 
   setHiddenCreatureFilters: (ids: string[]) => void;
   lootBases: string[];
   setLootBases: (lootBases: string[]) => void;
+  abilityBases: string[];
+  setAbilityBases: (abilityBases: string[]) => void;
   lootCurrency: string;
   setLootCurrency: (lootCurrency: string) => void;
   /** The table notes as stored, entries of a newer Atlas included; change them with `withRandomTable`. */
@@ -56,6 +58,7 @@ export function useCollectionSettingsDraft(
 ): CollectionSettingsDraft {
   const rules = useRulesDraft();
   const [lootBases, setLootBases] = useState<string[]>([]);
+  const [abilityBases, setAbilityBases] = useState<string[]>([]);
   const [lootCurrency, setLootCurrency] = useState('');
   const [randomTables, setRandomTables] = useState<readonly RandomTableSource[]>([]);
   const [itemRarities, setItemRarities] = useState<readonly RarityOption[] | undefined>(undefined);
@@ -72,6 +75,7 @@ export function useCollectionSettingsDraft(
     const settings = assetService.getCollectionSettings(collectionId);
     load(settings);
     setLootBases(settings.lootBases ?? []);
+    setAbilityBases(settings.abilityBases ?? []);
     setLootCurrency(settings.lootCurrency ?? '');
     setParty(collectionParty(settings));
     setEnemyImagePath(collectionEnemyImage(settings));
@@ -102,6 +106,7 @@ export function useCollectionSettingsDraft(
     customCreatureFilters, setCustomCreatureFilters,
     hiddenCreatureFilters, setHiddenCreatureFilters,
     lootBases, setLootBases,
+    abilityBases, setAbilityBases,
     lootCurrency, setLootCurrency,
     randomTables, setRandomTables,
     itemRarities, setItemRarities,
@@ -117,6 +122,7 @@ export function useCollectionSettingsDraft(
         customCreatureFilters: parseCreatureFilters(customCreatureFilters),
         hiddenCreatureFilters,
         lootBases,
+        abilityBases: abilityBases.length > 0 ? abilityBases : undefined,
         lootCurrency: lootCurrency.trim() || undefined,
         randomTables: randomTables.length > 0 ? [...randomTables] : undefined,
         itemRarities,

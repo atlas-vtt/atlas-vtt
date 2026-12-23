@@ -1,0 +1,63 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { App } from 'obsidian';
+import type { StoredBook } from '../../src/app/online/gm/book/bookStore';
+import { EMPTY_BOOK } from '../../src/app/online/gm/book/bookStore';
+import { SHARED_NOTES_TAB } from '../../src/app/react/components/playerNotes/SharedNotes';
+
+const books = new Map<string, StoredBook>();
+const listeners = new Set<() => void>();
+vi.mock('../../src/app/campaigns/inventory/campaignInventories', () => ({
+  inventoryAt: (_app: unknown, { key }: { key: string }) => books.get(key) ?? EMPTY_BOOK,
+  onInventoryChange: (_app: unknown, _campaign: string, listener: () => void) => (listeners.add(listener), () => listeners.delete(listener)),
+  onOwnersChange: () => () => undefined,
+}));
+vi.mock('../../src/app/campaigns/inventory/inventoryOwners', () => ({
+  ownersOfNote: (_app: unknown, path: string) => (path === 'Mira.md' ? [{ campaignId: 'c', campaignName: 'Cairn', characterId: 'lib-mira', characterName: 'Mira', playerId: 'p1', playerName: 'Ana' }] : []),
+}));
+
+const app = {} as App;
+const id = (n: number): string => n.toString(16).padStart(24, '0');
+const show = (): void => void render(<SHARED_NOTES_TAB.Panel app={app} notePath="Mira.md" rowEnd={null} />);
+
+afterEach(() => {
+  cleanup();
+  books.clear();
+});
+
+describe('the tab with what a player shares', () => {
+  it('stands beside the notes of characters that have a player', () => {
+    expect(SHARED_NOTES_TAB.shows(app, 'Mira.md')).toBe(true);
+    expect(SHARED_NOTES_TAB.shows(app, 'Orc.md')).toBe(false);
+  });
+
+  it('shows the player\'s words as plain text: no link, image, HTML or code of theirs does anything in the GM\'s vault', () => {
+    const body = 'See [[Secret]] and ![](https://example.com/a.png)\n<img src=x onerror=alert(1)>\n```dataviewjs\napp.vault\n```\n**bold**';
+    books.set('player:p1', { ...EMPTY_BOOK, notes: [{ id: id(1), title: '<b>Title</b>', body, at: 1, shared: 'gm' }, { id: id(2), title: 'Private', body: 'MINE ALONE', at: 2 }] });
+    show();
+    expect(screen.getByRole('heading', { name: '<b>Title</b>' })).toBeTruthy();
+    expect(document.querySelectorAll('a, img, script, iframe, b, code')).toHaveLength(0);
+    expect(document.body.textContent).toContain('See Secret and ![](https://example.com/a.png)');
+    expect(document.body.textContent).not.toContain('MINE ALONE');
+  });
+
+  it('shows a note and a pin of one id each', () => {
+    const failed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    books.set('player:p1', { ...EMPTY_BOOK, notes: [{ id: id(1), title: 'The ford', body: '', at: 1, shared: 'gm' }], pins: [{ id: id(1), x: 0, y: 0, kind: 'note', title: 'The mill', body: '', shared: 'gm' }] });
+    show();
+    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['The ford', 'The mill']);
+    expect(failed).not.toHaveBeenCalled();
+    failed.mockRestore();
+  });
+
+  it('follows what is shared while it is open', () => {
+    show();
+    expect(screen.getByText(/Ana shares nothing/)).toBeTruthy();
+    books.set('lib-mira', { ...EMPTY_BOOK, pins: [{ id: id(3), x: 0, y: 0, kind: 'danger', title: 'Bad bridge', body: 'Two planks gone', shared: 'all' }] });
+    act(() => listeners.forEach((listener) => listener()));
+    expect(screen.getByRole('heading', { name: 'Bad bridge' })).toBeTruthy();
+    expect(screen.getByText('Pin: Danger · Everyone')).toBeTruthy();
+  });
+});

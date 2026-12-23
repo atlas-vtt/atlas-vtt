@@ -1,5 +1,6 @@
 import { inventory } from './inventory';
 import { noteTabs } from './noteTabs';
+import { playerNotes } from './playerNotes';
 import { mergeTranslations } from '../../mergeTranslations';
 import type { Translation } from '../../types';
 import { align } from './align';
@@ -163,6 +164,7 @@ export const zh: Translation = mergeTranslations(
   initiative,
   inventory,
   noteTabs,
+  playerNotes,
   loot,
   lpv,
   map,

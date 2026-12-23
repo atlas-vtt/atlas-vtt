@@ -3,7 +3,7 @@ import { sheetOf } from '../../../../src/app/online/gm/book/bookSheet.ts';
 import type { BookScene } from '../../../../src/app/online/gm/book/bookScene.ts';
 import type { PlayedCharacter } from '../../../../src/app/online/gm/book/characters.ts';
 import { checkResourceEdit, editableValue } from '../../../../src/app/online/gm/book/resourceEdit.ts';
-import { sentFields } from '../../../../src/app/online/gm/book/statblockChecks.ts';
+import { sheetFields } from '../../../../src/app/online/protocol/index.ts';
 import { statblockSheet } from '../../../../src/app/online/gm/book/statblockSheet.ts';
 import { trackedSheetValues } from '../../../../src/app/online/gm/book/trackedSheet.ts';
 import type { SheetNode } from '../../../../src/app/online/protocol/index.ts';
@@ -63,7 +63,7 @@ describe('tracked numbers on a player\'s sheet', () => {
     const stress = { ...HP, key: 'stress', name: 'Stress', field: 'Stress', direction: 'fills' as const };
     const statblock = statblockSheet({ resolved: RESOLVED, definitions: [HP, stress], resources: { ...HELD, stress: { current: 3, max: 4 } } })!;
     expect(statblock.blocks.find((node) => node.k === 'track')).toMatchObject({ field: null });
-    expect(sentFields(statblock).map((field) => field.key)).not.toContain('stress');
+    expect(sheetFields(statblock).map((field) => field.key)).not.toContain('stress');
     // A Track bound to a resource the collection does not define is drawn where it starts, and writes nothing either
     const unknown: StatblockTemplate = { ...TEMPLATE, layout: { ...TEMPLATE.layout, blocks: [{ id: 'track001', type: 'track', field: 'stress', look: 'boxes', counts: 'up', resource: 'strain' }] } };
     const bound = statblockSheet({ resolved: resolvedOf(unknown, { name: 'Ana', stress: 4 }), definitions: [HP], resources: HELD })!;

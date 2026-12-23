@@ -1,15 +1,18 @@
 import { parseBookCharacter, parseBookResourceMessage, type BookCharacter, type BookResourceMessage } from './bookCharacter.ts';
-import { distinct, isBookId, isBookTime, MAX_BOOK_ITEMS, parseBookItem, parseList, parsePurse, type BookItem, type PurseRow } from './bookItems.ts';
+import { distinct, isBookId, MAX_BOOK_ITEMS, parseBookItem, parseList, parsePurse, type BookItem, type PurseRow } from './bookItems.ts';
 import { MAX_BOOK_PINS, parseBookPin, type BookPin, type BookQuest } from './bookMap.ts';
-import { heardNumber, isPartyMessageType, isPartyMoveType, parsePartyMessage, parsePartyMove, type PartyMessage, type PartyMove } from './bookParty.ts';
+import {
+  isFilingType, MAX_BOOK_NOTES, parseBookNote, parseBookNoteDraft, parseBookShared, parseFiling, type BookNote, type BookNoteDraft, type BookSharedMessage, type FilingMessage,
+} from './bookNotes.ts';
+import { isPartyMessageType, isPartyMoveType, parsePartyMessage, parsePartyMove, type PartyMessage, type PartyMove } from './bookParty.ts';
 import { isBookPartType, parseBookPart, parseQuests, parseWorldMap, type BookPartMessage, type BookWorldMap } from './bookParts.ts';
-import { parseBookRestAnswer, type BookRestAnswer } from './bookRest.ts';
+import { parseBookRestAnswer, parseBookRestCall, type BookRestAnswer, type BookRestCall } from './bookRest.ts';
 import { DEFAULT_BOOK_SLOTS, parseBookSlots, parseEquipped, parseSlotMessage, settledEquipped, type BookSlots, type Equipped, type SlotMessage } from './bookSlots.ts';
 import { parseBookStatblock, type BookStatblockMessage } from './bookStatblock.ts';
 import {
   parseBookAbilityMessage, parseBookFieldMessage, parseBookListMessage, parseBookRefillMessage, type BookAbilityMessage, type BookFieldMessage, type BookListMessage, type BookRefillMessage,
 } from './bookStatblockEdits.ts';
-import { bookLine, bookText, MAX_BOOK_TITLE } from './bookText.ts';
+import { parseBookTaken, parseTakenWrites, type BookTaken, type TakenWrites } from './bookTaken.ts';
 import { MAX_SCENE_ID } from './moves.ts';
 import { isRecord } from './shape.ts';
 import { TOKEN_ID_PATTERN } from './tokens.ts';
@@ -19,6 +22,7 @@ export * from './bookCharacter.ts';
 export { BOOK_ID_PATTERN, ITEM_TONES, itemStacks, MAX_BOOK_ITEMS, MAX_COIN_NAME, MAX_ITEM_PROPERTIES, MAX_ITEM_TEXT, MAX_ITEM_VALUE, MAX_PURSE_ROWS, parseBookItem, parsePurse, type BookItem, type ItemStack, type ItemTone, type PurseRow } from './bookItems.ts';
 export * from './bookLevels.ts';
 export * from './bookMap.ts';
+export * from './bookNotes.ts';
 export * from './bookParts.ts';
 export * from './bookParty.ts';
 export * from './bookPurse.ts';
@@ -26,34 +30,21 @@ export * from './bookVeil.ts';
 export * from './bookRest.ts';
 export * from './bookStatblock.ts';
 export * from './bookStatblockEdits.ts';
+export * from './bookStatblockFields.ts';
+export * from './bookTaken.ts';
+export * from './bookWriteBase.ts';
+export * from './writingShare.ts';
 export * from './questText.ts';
 export * from './sheetCounters.ts';
 export * from './sheetLayout.ts';
 export * from './sheetReferences.ts';
 export * from './sheetValues.ts';
 
-/** What a player's book holds at most. */
-export const MAX_BOOK_NOTES = 60;
-/** The longest texts of a book, in characters. A note's body is as long as one player frame carries. */
-export const MAX_NOTE_BODY = 2000;
 /**
  * From this GM level on a player may take an item out of their character's book (`book-item-delete`):
  * the GM keeps the book without it, where the book holds it. A GM below it leaves the message unread.
  */
 export const ITEM_REMOVAL_GM_LEVEL = 8;
-
-/** A note as its player writes it; shown as text only. A note written on a quest names it, and is not among the free notes. */
-export interface BookNoteDraft {
-  readonly id: string;
-  readonly title: string;
-  readonly body: string;
-  readonly quest?: string;
-}
-
-/** A note as the GM keeps it: `at` is the GM's clock when it was last written. */
-export interface BookNote extends BookNoteDraft {
-  readonly at: number;
-}
 
 /** Everything one player's pages besides the table show. Without a character only the world map is there. */
 export interface PlayerBook {
@@ -73,23 +64,26 @@ export interface PlayerBook {
 /**
  * Sent to one player: their book whole, the character alone once only it changed, an item just
  * handed over, their character's statblock, another part alone (`BookPartMessage`), the party's
- * inventory (`PartyMessage`), or the GM's answer to their rest request. A whole book says, as a bag
- * does, which of the page's numbered edits is the last that is in it (`heard`); an older GM's does not.
+ * inventory (`PartyMessage`), what others share (`BookSharedMessage`), or the GM's answer to a
+ * numbered write (`BookTaken`) or their rest request.
  */
 export type BookMessage =
-  | { readonly t: 'book'; readonly book: PlayerBook; readonly heard?: number }
+  /** `taken`: the last write of each of the player's devices, and what became of it. */
+  | { readonly t: 'book'; readonly book: PlayerBook; readonly taken?: TakenWrites }
   | { readonly t: 'book-sheet'; readonly character: BookCharacter | null }
   | { readonly t: 'book-item'; readonly item: BookItem }
   | BookStatblockMessage
   | BookPartMessage
   | PartyMessage
-  | BookRestAnswer;
+  | BookSharedMessage
+  | BookTaken
+  | BookRestAnswer | BookRestCall;
 
 /**
  * What a player writes into their own book. The GM keeps it and answers a refused one with the whole
  * book. A purse written with `from`, what the page showed when it was edited, is a change against that
  * (`editedPurse`), and the GM answers with the bag where the purse was another by then; without it, as
- * an older page sends it, it takes the purse's place. An edit of the bag may carry a number (`NumberedEdit`).
+ * an older page sends it, it takes the purse's place.
  */
 export type PlayerBookMessage =
   | { readonly t: 'book-item-delete'; readonly id: string }
@@ -98,6 +92,7 @@ export type PlayerBookMessage =
   | { readonly t: 'book-pin'; readonly pin: BookPin }
   | { readonly t: 'book-pin-delete'; readonly id: string }
   | { readonly t: 'book-purse'; readonly purse: readonly PurseRow[]; readonly from?: readonly PurseRow[] }
+  | FilingMessage
   | BookResourceMessage
   | BookFieldMessage
   | BookAbilityMessage
@@ -118,25 +113,11 @@ export interface BookTokenMessage {
   readonly token: string;
 }
 
-const GM_TYPES: readonly unknown[] = ['book', 'book-sheet', 'book-item', 'book-statblock', 'book-map', 'book-quests', 'book-rest-answer'];
+const GM_TYPES: readonly unknown[] = ['book', 'book-sheet', 'book-item', 'book-statblock', 'book-map', 'book-quests', 'book-rest-answer', 'book-rest-call', 'book-shared', 'book-taken'];
 const PLAYER_TYPES: readonly unknown[] = ['book-item-delete', 'book-note', 'book-note-delete', 'book-pin', 'book-pin-delete', 'book-purse', 'book-resource', 'book-field', 'book-ability', 'book-list', 'book-refill', 'book-equip', 'book-slots'];
 
 export const isBookType = (t: unknown): t is BookMessage['t'] => GM_TYPES.includes(t) || isPartyMessageType(t);
-export const isPlayerBookType = (t: unknown): t is PlayerBookMessage['t'] => PLAYER_TYPES.includes(t) || isPartyMoveType(t);
-
-/** A note as its player sent it, cleaned; a title may be empty. */
-export function parseBookNoteDraft(value: unknown): BookNoteDraft | null {
-  if (!isRecord(value) || !isBookId(value.id)) return null;
-  const title = bookLine(value.title, MAX_BOOK_TITLE, true);
-  const body = bookText(value.body, MAX_NOTE_BODY);
-  if (title === null || body === null || (value.quest !== undefined && value.quest !== null && !isBookId(value.quest))) return null;
-  return isBookId(value.quest) ? { id: value.id, title, body, quest: value.quest } : { id: value.id, title, body };
-}
-
-function parseBookNote(value: unknown): BookNote | null {
-  const draft = parseBookNoteDraft(value);
-  return draft === null || !isRecord(value) || !isBookTime(value.at) ? null : { ...draft, at: value.at };
-}
+export const isPlayerBookType = (t: unknown): t is PlayerBookMessage['t'] => PLAYER_TYPES.includes(t) || isPartyMoveType(t) || isFilingType(t);
 
 export function parsePlayerBook(value: unknown): PlayerBook | null {
   if (!isRecord(value)) return null;
@@ -157,8 +138,7 @@ export function parsePlayerBook(value: unknown): PlayerBook | null {
 export function parseBookMessage(value: Record<string, unknown>): BookMessage | null {
   if (value.t === 'book') {
     const book = parsePlayerBook(value.book);
-    const heard = heardNumber(value);
-    return book === null ? null : { t: 'book', book, ...(heard !== undefined && { heard }) };
+    return book === null ? null : { t: 'book', book, ...(value.taken !== undefined && { taken: parseTakenWrites(value.taken) }) };
   }
   if (value.t === 'book-sheet') {
     const character = parseBookCharacter(value.character);
@@ -170,7 +150,10 @@ export function parseBookMessage(value: Record<string, unknown>): BookMessage | 
   }
   if (isBookPartType(value.t)) return parseBookPart(value);
   if (isPartyMessageType(value.t)) return parsePartyMessage(value);
+  if (value.t === 'book-shared') return parseBookShared(value);
+  if (value.t === 'book-taken') return parseBookTaken(value);
   if (value.t === 'book-rest-answer') return parseBookRestAnswer(value);
+  if (value.t === 'book-rest-call') return parseBookRestCall(value);
   const item = value.t === 'book-item' ? parseBookItem(value.item) : null;
   return item === null ? null : { t: 'book-item', item };
 }
@@ -215,6 +198,10 @@ export function parsePlayerBookMessage(value: Record<string, unknown>): PlayerBo
     case 'book-equip':
     case 'book-slots':
       return parseSlotMessage(value);
+    case 'book-note-file':
+    case 'book-note-order':
+    case 'book-share':
+      return parseFiling(value);
     case 'book-party-give':
     case 'book-party-take':
     case 'book-party-coins':

@@ -28,11 +28,11 @@ export class WorldMapForms {
 
   constructor(private readonly maps: WorldMaps, private readonly signs: WorldMapSigns) {}
 
-  /** A page said what it draws of the book's maps: true where that changes what it is handed, which it is not handed until built anew. */
-  draws(player: string, draws: PageDraws): boolean {
+  /** A page said what it draws of the book's maps: true where that changes what it is handed, which it is not handed until built anew. Building costs, so another word than its last counts only where it `may`. */
+  draws(player: string, draws: PageDraws, may: () => boolean = () => true): boolean {
     const last = this.said.get(player);
+    if ((last?.tiles === draws.tiles && last.fog === draws.fog) || !may()) return false;
     this.said.set(player, draws);
-    if (last?.tiles === draws.tiles && last.fog === draws.fog) return false;
     this.handed.delete(player);
     return true;
   }
@@ -76,6 +76,11 @@ export class WorldMapForms {
   /** What `player` is handed: undefined until it is built for the form their page draws. */
   of(player: string): WorldMapFile | null | undefined {
     return this.handed.get(player);
+  }
+
+  /** The maps `player` is handed besides the world map itself, by the ids their book names them by. */
+  idsOf(player: string): ReadonlySet<string> {
+    return new Set(this.handed.get(player)?.map.maps?.map(({ id }) => id));
   }
 
   /** The quests as `player` is sent them: each placed where a pin of the maps they are handed places it, else nowhere. */

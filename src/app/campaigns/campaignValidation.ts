@@ -40,7 +40,7 @@ export function parseCampaign(stored: StoredCampaign): Campaign | null {
     ...readWorldMaps(stored),
     ...(isAssetId(stored.lastScene) && { lastScene: stored.lastScene }),
     ...(used !== undefined && { used }),
-    ...(system !== undefined && { system }),
+    ...(system !== undefined && (stored.useCollectionRules === true ? { restingSystem: system } : { system })),
     ...(playerFolders.length > 0 && { playerFolders }),
     ...(typeof stored.format === 'number' && stored.format > CAMPAIGN_FORMAT && { readOnly: true as const }),
   };

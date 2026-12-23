@@ -4,6 +4,7 @@ import type { Message } from '../../types';
 export const templateEditor = {
   'templateEditor.aBlock': 'a block',
   'templateEditor.abilities': 'Abilities',
+  'templateEditor.abilityUses': 'Can have uses',
   'templateEditor.add': 'Add',
   'templateEditor.addAValue': 'Add a value',
   'templateEditor.addAbove': 'Add above…',

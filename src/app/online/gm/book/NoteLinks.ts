@@ -32,9 +32,9 @@ export interface NoteLinksPorts extends Timers {
   /** The players connected now. */
   online(): readonly string[];
   /** The texts of one player's own. */
-  own(player: string): Pick<LinkSources, 'sheet' | 'items'>;
+  own(player: string): Pick<LinkSources, 'sheet' | 'items' | 'found'>;
   /** The texts every player reads. */
-  shared(): Pick<LinkSources, 'quests' | 'found'>;
+  shared(): Pick<LinkSources, 'quests'>;
 }
 
 const keyOf = (place: NotePlace): string => `${place.path}\n${place.heading ?? ''}`;

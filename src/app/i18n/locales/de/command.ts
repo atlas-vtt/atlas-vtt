@@ -10,6 +10,7 @@ export const command: Translation = {
   'command.openAtlas': 'Atlas VTT öffnen',
   'command.openDashboard': 'Übersicht öffnen',
   'command.generateDungeon': 'Dungeon generieren',
+  'command.giveNoteAsAbility': 'Diese Notiz einem Charakter als Fähigkeit geben',
   'command.openPlayerWindow': 'Spielerfenster öffnen',
   'command.openSceneBrowser': 'Asset-Manager öffnen',
   'command.reportIssue': 'Problem melden…',

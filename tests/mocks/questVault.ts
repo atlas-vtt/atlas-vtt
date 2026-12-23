@@ -109,6 +109,11 @@ export function questVault(files: Record<string, string>, created: Record<string
     return frontmatter === undefined ? {} : { frontmatter };
   });
 
+  // A link finds a note by its path or by its name, as Obsidian does where no two share one.
+  const linked = app.metadataCache.getFirstLinkpathDest as ((link: string, from: string) => TFile | null) | undefined;
+  app.metadataCache.getFirstLinkpathDest = vi.fn((link: string, from: string) => linked?.(link, from) ?? (app.vault.getMarkdownFiles as () => TFile[])().find((file) => file.path === link || file.path === `${link}.md` || file.basename === link) ?? null);
+  app.metadataCache.fileToLinktext = vi.fn((file: TFile) => file.basename);
+
   const write = (path: string, content: string): void => {
     if (!ctimes.has(path)) ctimes.set(path, clock);
     mtimes.set(path, clock++);

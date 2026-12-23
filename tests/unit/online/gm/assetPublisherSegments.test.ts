@@ -43,7 +43,7 @@ describe('a sound in segments, from the publisher', () => {
     const offered = harness.client.offers.flat().find((asset) => asset.id === ref.id);
     expect(offered).toMatchObject({ kind: 'segments', size: live.boundBytes, segments: { pieces: live.boundPieces } });
     // A segment is cut once a page of the next begins: the two full half-minutes went at once, with the manifest.
-    expect(harness.client.batches.map((batch) => batch.names)).toEqual([['manifest.json', '0.ogg', '1.ogg']]);
+    expect(harness.client.batches.map((batch) => batch.names)).toEqual([['manifest.json', '0.ogg'], ['1.ogg']]);
     feed(62, made.pages.length);
     growing.end();
     await harness.advance(2000);

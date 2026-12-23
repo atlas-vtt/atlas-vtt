@@ -10,7 +10,13 @@ import { isOffMap } from '../../src/app/tokens/offMap';
 import type { ResourceDefinition } from '../../src/app/resources/resourceTypes';
 import type { TokenEntity } from '../../src/app/types';
 import { loadStatblockOverrides } from '../../src/app/packages/components/asset-manager/utils/statblockLoader';
+import { CampaignPlay } from '../../src/app/campaigns/campaignPlay';
+import { PlayedRules } from '../../src/app/campaigns/playedRules';
+import { heldValue } from '../../src/app/resources/otherReadings';
+import { tokenToFile } from '../../src/app/resources/resourceFileFormat';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { memoryCampaigns } from '../mocks/memoryCampaigns';
+import { dnd5eSystem } from '../mocks/playedCampaignWorld';
 
 vi.mock('../../src/app/plugin/atlasLeaves', () => ({ loadAtlasView: vi.fn(async () => null) }));
 // A goblin's statblock: 7 hit points, written as "7 (2d6)"
@@ -109,6 +115,39 @@ describe('hit points rolled as creatures join', () => {
     await spawnTokenAsset(ctx, goblin, 1);
     expect(tokensOf(store)[0]).toMatchObject({ resources: { hp: { current: 7, max: 7 } } });
     expect(tokensOf(store)[0]?.overriddenMax).toBeUndefined();
+  });
+
+  it('are held by the campaign\'s reading while its system applies, and leave the collection\'s value as it was saved', async () => {
+    const { ctx, store } = openScene(false, () => 0);
+    const campaigns = memoryCampaigns([{ id: 'saga', name: 'Saga', createdAt: 1, system: { ...dnd5eSystem(), resources: [{ ...HP, direction: 'fills' }], initiative: { mode: 'turn-order', roll: '1d20', firstSide: 'players', rollHitPoints: true } } }]);
+    const play = CampaignPlay.forApp(ctx.app);
+    PlayedRules.open(ctx.app, campaigns, play);
+    play.play('saga');
+    const state = { kind: 'character', name: 'Goblin', statblockPath: 'Bestiary/Goblin.md', hp: { current: 4, max: 7 }, otherReadings: { hp: { 'fills:hp': { current: 12, max: 20 } } } };
+    const encounter = { id: 'ambush', name: 'Ambush', type: 'encounters', tokens: [{ id: 'goblin', name: 'Goblin', imagePath: 'tokens/goblin.png', state }] } as unknown as EncounterAsset;
+    await spawnEncounterTokens(ctx, encounter);
+    await spawnTokenAsset(ctx, goblin, 1);
+    const [saved, fresh] = tokensOf(store);
+    expect([saved, fresh].map((token) => heldValue(token!, 'hp'))).toEqual([{ current: 2, max: 2, maxByHand: true }, { current: 2, max: 2, maxByHand: true }]);
+    expect(tokenToFile(saved!)).toMatchObject({ hp: { current: 4, max: 7 }, otherReadings: { hp: { 'fills:hp': { current: 2, max: 2, maxByHand: true } } } });
+    expect(tokenToFile(fresh!)).toMatchObject({ hp: { current: 7, max: 7 } });
+    expect(tokenToFile(fresh!)).not.toHaveProperty('maxHpOverridden');
+    PlayedRules.release(ctx.app);
+  });
+
+  it('are the collection\'s too where it only has another name for the campaign\'s field', async () => {
+    const { ctx, store } = openScene(false, () => 0);
+    vi.mocked(ctx.assetService!.getCollectionSettings).mockReturnValue({ conditions: [], resources: [{ ...HP, field: 'hit_points' }] });
+    const campaigns = memoryCampaigns([{ id: 'saga', name: 'Saga', createdAt: 1, system: { ...dnd5eSystem(), resources: [HP], initiative: { mode: 'turn-order', roll: '1d20', firstSide: 'players', rollHitPoints: true } } }]);
+    const play = CampaignPlay.forApp(ctx.app);
+    PlayedRules.open(ctx.app, campaigns, play);
+    play.play('saga');
+    await spawnTokenAsset(ctx, goblin, 1);
+    const [fresh] = tokensOf(store);
+    expect(heldValue(fresh!, 'hp')).toEqual({ current: 2, max: 2, maxByHand: true });
+    expect(tokenToFile(fresh!)).toMatchObject({ hp: { current: 2, max: 2 }, maxHpOverridden: true });
+    expect(tokenToFile(fresh!)).not.toHaveProperty('otherReadings');
+    PlayedRules.release(ctx.app);
   });
 
   it('roll for a creature an encounter saved with its whole state', async () => {

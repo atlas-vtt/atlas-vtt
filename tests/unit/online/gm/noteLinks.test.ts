@@ -139,7 +139,8 @@ describe('the notes a player opens by the links on their sheet', () => {
   });
 
   it('opens the note an ability is named with, and names it to nobody', async () => {
-    const [hands = '', charm = ''] = sheetItemKeys([{ name: '[[Burning Hands]]' }, { name: '[[GM/Charm|Charm]]' }]);
+    // An ability they only read goes by the words it shows.
+    const [hands = '', charm = ''] = sheetItemKeys([{ name: 'Burning Hands' }, { name: 'Charm' }]);
     expect(await ask(idOf(abilityLinkTarget('feats', hands)))).toMatchObject({ body: 'A sheet of flames.' });
     expect(idOf(abilityLinkTarget('feats', charm))).toBe('');
     expect(targets()).toEqual(['Fireball', abilityLinkTarget('feats', hands)]);
@@ -150,7 +151,7 @@ describe('the notes a player opens by the links on their sheet', () => {
     const whole = `Flames. ${'word '.repeat(700)}End of [[Smoke|it]].`;
     vault.put('Party/Burning Hands.md', whole);
     await advance(400);
-    const [hands = ''] = sheetItemKeys([{ name: '[[Burning Hands]]' }]);
+    const [hands = ''] = sheetItemKeys([{ name: 'Burning Hands' }]);
     table.from(ANA, { t: 'log-post', of: { kind: 'ability', list: 'feats', key: hands } });
     await advance(20);
     expect(traffic(sentTo(BEN).all())).toContain('word End of it.');

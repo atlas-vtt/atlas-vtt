@@ -123,6 +123,7 @@ function readEntryShape(raw: unknown, where: string, problems: string[]): EntryS
     ...r.opt('nameKey', asKey, 'a key'),
     ...r.opt('textKey', asKey, 'a key'),
     ...r.optList('extras', (item, index) => readEntryExtra(item, index, r.where, problems), 'entry parts with a key'),
+    ...r.opt('counters', asBoolean, 'true or false'),
   });
 }
 

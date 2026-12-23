@@ -1,4 +1,5 @@
 import { TokenCreatorModal } from '../packages/components/asset-manager/token-creator/TokenCreatorModal';
+import { registerGiveAbilityCommand } from '../characters/abilities/GiveAbilityModal';
 import { Plugin, TFile, type WorkspaceLeaf } from 'obsidian';
 import { AtlasView } from '../atlas-view';
 import { DASHBOARD_VIEW_TYPE } from '../dashboard-view';
@@ -263,4 +264,5 @@ export function registerCommands(plugin: Plugin, deps: CommandDependencies): voi
   if (isDesktopApp()) registerPlayerViewCommands(plugin, deps.imageDisplay);
   registerMapCommands(plugin, deps);
   registerStatblockCommands(plugin);
+  registerGiveAbilityCommand(plugin);
 }

@@ -2,6 +2,7 @@ import type { AssetKind } from '../../protocol/index.ts';
 import type { OfferAnswer, OfferRefusal, UploadWay } from './assetRoutes.ts';
 import type { LivePyramid } from './livePyramid.ts';
 import type { LiveSegments } from '../sound/liveSegments.ts';
+import { ASSET_RANKS, type PlayOrder } from './assetUses.ts';
 import { retryMs } from './uploadPace.ts';
 
 /**
@@ -39,6 +40,8 @@ export interface QueueEntry {
   readonly kind: AssetKind;
   /** Its priority: the lower, the sooner (`ASSET_RANKS`). */
   rank: number;
+  /** Of a sound of what plays: its place in the order it goes up, from 0, and when it is heard; null for every other asset. */
+  play: { readonly place: number; readonly heard: keyof PlayOrder } | null;
   /** The floor map (vault path) a map sent as one image is of: it ranks by who looks at that floor. */
   readonly map?: string | undefined;
   /** When it was last asked for, by the queue's count: of one rank, the latest goes first. */
@@ -63,6 +66,16 @@ export interface QueueEntry {
   quotaRetries: number;
   /** When the store last answered an offer of it that it holds or wants it: the store lets go of what is not offered for a day. */
   offeredAt: number;
+}
+
+/** The places a playing list's ranks are told apart by: enough that all a state names stay before what ranks next. */
+const PLAY_PLACES = 10_000;
+
+/** An entry's rank now: a sound that plays goes by its place, and the start of one that sounds now before everything. */
+export function rankOf({ rank, play, next }: Pick<QueueEntry, 'rank' | 'play' | 'next'>): number {
+  if (play === null) return rank;
+  if (play.heard === 'now' && next === 0) return ASSET_RANKS.soundStart;
+  return (play.heard === 'later' ? ASSET_RANKS.soundLater : ASSET_RANKS.sound) + play.place / PLAY_PLACES;
 }
 
 /** How an asset stands for the GM: players can have it, it is on its way, or the store has none. */
@@ -91,6 +104,8 @@ export const MAX_ENTRIES = 4000;
 export class UploadQueue {
   private readonly entries = new Map<string, QueueEntry>();
   private count = 0;
+  /** What plays, by id, as last told: a sound of it that is asked for only now takes its place at once. */
+  private playing: ReadonlyMap<string, QueueEntry['play']> = new Map();
 
   get(id: string): QueueEntry | undefined {
     return this.entries.get(id);
@@ -101,7 +116,7 @@ export class UploadQueue {
   }
 
   /** Adds an asset, or asks for one known again: its rank rises where this use ranks higher, and it goes to the front of its rank. */
-  note(entry: Omit<QueueEntry, 'stamp' | 'state' | 'upload' | 'next' | 'refusal' | 'failures' | 'rejected' | 'retryAt' | 'quotaRetries' | 'offeredAt'>): QueueEntry {
+  note(entry: Omit<QueueEntry, 'stamp' | 'play' | 'state' | 'upload' | 'next' | 'refusal' | 'failures' | 'rejected' | 'retryAt' | 'quotaRetries' | 'offeredAt'>): QueueEntry {
     const known = this.entries.get(entry.id);
     this.count += 1;
     if (known !== undefined) {
@@ -113,10 +128,17 @@ export class UploadQueue {
       known.source ??= entry.source;
       return known;
     }
-    const added: QueueEntry = { ...entry, stamp: this.count, state: 'new', upload: null, next: 0, refusal: null, failures: 0, rejected: 0, retryAt: 0, quotaRetries: 0, offeredAt: 0 };
+    const added: QueueEntry = { ...entry, stamp: this.count, play: this.playing.get(entry.id) ?? null, state: 'new', upload: null, next: 0, refusal: null, failures: 0, rejected: 0, retryAt: 0, quotaRetries: 0, offeredAt: 0 };
     this.entries.set(entry.id, added);
     this.trim();
     return added;
+  }
+
+  /** What plays, by id: it goes up in that order, whatever was asked for last. */
+  playOrder({ now, next, later }: PlayOrder): void {
+    const placed = [...now.map((id) => [id, 'now'] as const), ...next.map((id) => [id, 'next'] as const), ...later.map((id) => [id, 'later'] as const)];
+    this.playing = new Map(placed.map(([id, heard], place) => [id, { place, heard }]));
+    for (const entry of this.entries.values()) entry.play = this.playing.get(entry.id) ?? null;
   }
 
   /** What waits to be offered now, a refusal for room that was to pass among it once its wait is over. */
@@ -130,7 +152,8 @@ export class UploadQueue {
     let best: QueueEntry | undefined;
     for (const entry of this.entries.values()) {
       if (entry.state !== 'queued' || entry.retryAt > now || !allow(entry) || waitsForPiece(entry)) continue;
-      if (best === undefined || entry.rank < best.rank || (entry.rank === best.rank && entry.stamp > best.stamp)) best = entry;
+      const before = best === undefined ? -1 : rankOf(entry) - rankOf(best);
+      if (best === undefined || before < 0 || (before === 0 && entry.stamp > best.stamp)) best = entry;
     }
     return best;
   }

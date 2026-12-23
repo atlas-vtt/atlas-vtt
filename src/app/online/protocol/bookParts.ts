@@ -46,16 +46,18 @@ export type BookPartMessage =
  * a map's veil over it (`BookMapVeil`); a GM that knows the word hands it the maps whose players' view
  * hides anything with their veils, and no such map to any other page. `bag`: it reads its character's
  * bag alone (`book-bag`); any other page gets its whole book when the bag changed by another hand.
+ * `shared`: it reads what the other players share (`book-shared`), which no other page is sent.
  */
 export interface PlayerBookParts {
   readonly t: 'book-parts';
   readonly tiles?: true;
   readonly fog?: true;
   readonly bag?: true;
+  readonly shared?: true;
 }
 
 /** A page's word that it reads its book in parts, as the GM reads it. */
-export const parseBookParts = (value: Record<string, unknown>): PlayerBookParts => ({ t: 'book-parts', ...(value.tiles === true && { tiles: true }), ...(value.fog === true && { fog: true }), ...(value.bag === true && { bag: true }) });
+export const parseBookParts = (value: Record<string, unknown>): PlayerBookParts => ({ t: 'book-parts', ...(value.tiles === true && { tiles: true }), ...(value.fog === true && { fog: true }), ...(value.bag === true && { bag: true }), ...(value.shared === true && { shared: true }) });
 
 /**
  * A page tells the GM whether its book covers the map now (sent when that changes, and on every

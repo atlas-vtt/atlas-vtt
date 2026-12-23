@@ -42,19 +42,30 @@ export class StatblockNotes {
   lagging = false;
   private readonly listeners = new Set<(path: string | null) => void>();
   private readonly unread = new Set<string>();
+  /** What a write waits for (`hold`). */
+  private held: Promise<void> = Promise.resolve();
 
   /** Makes this the gate the books read and write statblocks through. */
   install(): this {
     setStatblockGate({
       libraryStatblock: (placed: PlacedTokenSource) => this.library.get(placed.imagePath) ?? null,
       read: (path) => Promise.resolve(this.resolved(path)),
-      write: (path, patches) => Promise.resolve(this.write(path, patches)),
+      write: (path, patches) => this.held.then(() => this.write(path, patches)),
       onChange: (listener) => {
         this.listeners.add(listener);
         return () => void this.listeners.delete(listener);
       },
     });
     return this;
+  }
+
+  /** Writes take long, until the returned function is called. */
+  hold(): () => void {
+    let release = (): void => {};
+    this.held = new Promise((resolve) => {
+      release = resolve;
+    });
+    return release;
   }
 
   /** A note of a template, with its text (frontmatter and body). */

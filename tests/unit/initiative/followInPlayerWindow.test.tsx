@@ -15,9 +15,14 @@ import { playerWindowStore } from '../../../src/app/stores/playerWindowStore';
 import { openPlayerWindowRig, type PlayerWindowRig } from '../../helpers/playerWindowRig';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
 
-afterEach(() => {
+/** Closes the table there is, its player window too, whose clock would run on. */
+const leave = (): void => {
   cleanup();
   PlayerWindowService.getInstance()?.destroy();
+};
+
+afterEach(() => {
+  leave();
   vi.restoreAllMocks();
 });
 
@@ -107,7 +112,7 @@ describe('the turn followed while players look along with the GM\'s view', () =>
     const onlyHidden = table(scene(['hero', 'spy?'], { rules: { mode: 'sides', roll: '1d20', firstSide: 'players' }, sides: { hero: 'players' } }));
     onlyHidden.next();
     expect(onlyHidden.players()).toBe(0);
-    cleanup();
+    leave();
 
     const hiddenFirst = table(scene(['hero', 'spy?', 'goblin'], { rules: { mode: 'sides', roll: '1d20', firstSide: 'players' }, sides: { hero: 'players' } }));
     hiddenFirst.next();
@@ -168,7 +173,7 @@ describe('the turn followed where players do not see the GM\'s view', () => {
     closed.rig.closeWindow();
     closed.next();
     expect(closed.gm()).toBe(5000);
-    cleanup();
+    leave();
 
     const elsewhere = table(scene(['hero', 'ghost?']));
     elsewhere.tab('scene-b');

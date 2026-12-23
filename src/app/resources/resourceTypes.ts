@@ -63,9 +63,27 @@ export interface VisibleResource {
   slot: number;
 }
 
+/** The reading of a number no rules track: one a statblock keeps, whose way of counting nobody has said. */
+export const UNTRACKED = 'untracked';
+
+/** How rules read a resource: which way it counts and the statblock field that gives its maximum, as `drains:hp` (`readingOf`). */
+export type Reading = `${ResourceDirection}:${string}` | typeof UNTRACKED;
+
+/** A value with whether its maximum was set by hand. */
+export interface HeldValue extends ResourceValue {
+  maxByHand?: true;
+}
+
+/** A resource's values, one for each reading (`otherReadings.ts`). */
+export type ReadingValues = { [reading in Reading]?: HeldValue };
+
 /** The part of a token that holds resources. */
 export interface ResourceHolder {
   resources?: Record<string, ResourceValue> | undefined;
   /** Keys whose maximum was set by hand and no longer follows the statblock. */
   overriddenMax?: string[] | undefined;
+  /** What it holds by the readings that do not apply now. */
+  otherReadings?: Record<string, ReadingValues> | undefined;
+  /** Where `resources` is not by the reading of the map's collection: that one as the token last heard of it, and the one it is by. Never in a file. */
+  shownReadings?: Record<string, { home: Reading; shown: Reading }> | undefined;
 }

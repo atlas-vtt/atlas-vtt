@@ -1,4 +1,4 @@
-import { MAX_FIELD_TEXT, sheetBase, type BookFieldMessage, type SheetRaw } from '../../protocol/index.ts';
+import { isBlankValue, MAX_FIELD_TEXT, sheetBase, sheetFields, type BookFieldMessage, type SheetRaw } from '../../protocol/index.ts';
 import { fieldPatches } from '../../../statblocks/editor/statblock-pane/valuePatches';
 import { fieldByKey } from '../../../statblocks/model/fieldKeys';
 import { withHeaderFields } from '../../../statblocks/model/templateHeader';
@@ -7,10 +7,11 @@ import { picksChoice } from '../../../statblocks/values/choicePicks';
 import { textProblem, valueMisfit } from '../../../statblocks/values/valueFit';
 import { countersAfterEdit } from './counterEdit.ts';
 import { playerAccess } from './playerAccess.ts';
+import { givenValue } from './sheetFields.ts';
 import { noteMaxRoute } from './resourceMax.ts';
 import { withCell } from './tableCellEdit.ts';
 import {
-  amongOptions, clears, editableTemplate, inOptionOrder, isDice, isLine, isPlainList, playerReferences, referencesSafeIn, sentFields, writtenValue,
+  amongOptions, editableTemplate, inOptionOrder, isDice, isLine, isPlainList, playerReferences, referencesSafeIn, writtenValue,
   type CheckedEdit, type EditInputs, type PlayerReferences,
 } from './statblockChecks.ts';
 
@@ -58,7 +59,7 @@ function newValue(field: TemplateField, stored: FieldValue | undefined, message:
     if (next === null || next.value === undefined) return next;
     return fitsField(field, next.value, references) ? next : null;
   }
-  if (clears(message.value)) return { value: undefined };
+  if (isBlankValue(message.value)) return { value: undefined };
   return fitsField(field, message.value, references) ? { value: message.value as FieldValue } : null;
 }
 
@@ -74,11 +75,12 @@ function newValue(field: TemplateField, stored: FieldValue | undefined, message:
 export function checkFieldEdit(inputs: EditInputs, message: BookFieldMessage): CheckedEdit | null {
   const template = editableTemplate(inputs);
   if (template === null || inputs.sent === null || inputs.sent === undefined) return null;
-  if (!sentFields(inputs.sent).some((field) => field.key === message.key) || playerAccess(template, message.key) !== 'edit') return null;
+  if (!sheetFields(inputs.sent).some((field) => field.key === message.key) || playerAccess(template, message.key) !== 'edit') return null;
   const field = fieldByKey(withHeaderFields(template).fields, message.key);
   const read = field === undefined ? undefined : inputs.read(field);
   if (field === undefined || read === undefined || !EDITED.has(field.type)) return null;
-  if (sheetBase(read.value) !== message.base) return null;
+  const held = givenValue(read.value);
+  if (held === undefined || sheetBase(held) !== message.base) return null;
   const references = playerReferences(inputs, template);
   // What the player wrote may name the note's values only as they were shown them
   if (!referencesSafeIn(message.value, references)) return null;

@@ -1,0 +1,44 @@
+// What a player shares with their GM, beside their character's note (SharedNotes.tsx): plain text on the
+// surface it stands on, one after the other.
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+
+.atlas-vtt-plugin {
+  .atlas-shared-notes {
+    @include atlas-flex-col($spacing-2xl);
+  }
+
+  .atlas-shared-notes__none {
+    margin: 0;
+    color: var(--text-faint);
+  }
+
+  .atlas-shared-notes__title {
+    margin: 0;
+    font-size: $font-ui-medium;
+    font-weight: $font-weight-medium;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    color: var(--text-normal);
+  }
+
+  .atlas-shared-notes__meta {
+    margin: 0 0 $spacing-s;
+    font-size: $font-ui-smaller;
+    color: var(--text-muted);
+  }
+
+  .atlas-shared-notes__text {
+    font-family: var(--font-text);
+    font-size: var(--font-text-size);
+    line-height: var(--line-height-normal);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    color: var(--text-normal);
+    user-select: text;
+  }
+
+  .atlas-shared-notes-whose {
+    min-width: 160px;
+  }
+}

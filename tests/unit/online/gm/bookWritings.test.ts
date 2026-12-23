@@ -193,7 +193,7 @@ describe('what a player wrote on the world map, whichever scene the GM presents'
     table.online.stop();
   });
 
-  it('leaves a character another player plays right now to that player; a character handed over takes its older entries along', async () => {
+  it('goes with a character the GM hands over, at once and whatever scene is shown; what its last player wrote since stays theirs', async () => {
     const shelf = new BookShelf(keptBooks());
     shelf.keep('lib-brannoch', bookWith({ pins: [PIN] }));
     const table = await openTable(shelf, PLAYERS, {}, undefined, HEROES);
@@ -202,14 +202,15 @@ describe('what a player wrote on the world map, whichever scene the GM presents'
     await advance(100);
     expect(lastBook(table, ANA)).toMatchObject({ character: { name: 'Brannoch' }, pins: [{ id: PIN.id }] });
 
-    // A scene without the token, and it is Ben's now: Ana still plays it there, so its book is still hers alone.
+    // A scene without the token, and it is Ben's now: Ana plays it no more, there or anywhere.
     showNext(table.tab, fen([]));
     await advance(1_000);
+    expect(lastBook(table, ANA)).toMatchObject({ character: { name: 'Brannoch' } });
     table.ownership.give([BRANNOCH], cavern, BEN);
     await advance(1_000);
-    expect(lastBook(table, ANA)).toMatchObject({ character: { name: 'Brannoch' }, pins: [{ id: PIN.id }] });
-    expect(JSON.stringify(lastBook(table, BEN))).not.toContain('The ford');
-    table.from(BEN, { t: 'book-pin-delete', id: PIN.id });
+    expect(lastBook(table, ANA)).toMatchObject({ character: null, pins: [] });
+    expect(lastBook(table, BEN)).toMatchObject({ pins: [{ id: PIN.id }] });
+    table.from(ANA, { t: 'book-pin-delete', id: PIN.id });
     table.from(ANA, { t: 'book-pin', pin: { ...pinAt(1), title: 'Ana\'s own' } });
     await advance(100);
     expect(shelf.of('lib-brannoch').pins).toMatchObject([{ id: PIN.id }]);
@@ -219,7 +220,7 @@ describe('what a player wrote on the world map, whichever scene the GM presents'
     await advance(1_000);
     expect(lastBook(table, BEN)).toMatchObject({ character: { name: 'Brannoch' }, pins: [{ id: PIN.id }] });
     expect(JSON.stringify(lastBook(table, BEN))).not.toContain('Ana\'s own');
-    expect(lastBook(table, ANA)).toMatchObject({ pins: [{ title: 'Ana\'s own' }] });
+    expect(shelf.of(ownBookOf(ANA)).pins).toMatchObject([{ title: 'Ana\'s own' }]);
     table.online.stop();
   });
 

@@ -89,7 +89,7 @@ describe('what goes over the wire about the party\'s inventory', () => {
     expect(parseGmMessage({ t: 'book-party-refused', reason: 'full', item: id(1), moved: 50 })).toEqual({ t: 'book-party-refused', reason: 'full', item: id(1), moved: 50 });
     expect(parseGmMessage({ t: 'book-party-refused', reason: 'no' })).toBeNull();
     const bag = { ...party, slots: { hidden: [], own: [] }, equipped: [{ slot: 'head', item: id(1) }, { slot: 'neck', item: id(9) }] };
-    expect(parseGmMessage({ t: 'book-bag', bag, heard: 7 })).toMatchObject({ t: 'book-bag', bag: { equipped: [{ slot: 'head', item: id(1) }] }, heard: 7 });
+    expect(parseGmMessage({ t: 'book-bag', bag })).toMatchObject({ t: 'book-bag', bag: { equipped: [{ slot: 'head', item: id(1) }] } });
   });
 });
 

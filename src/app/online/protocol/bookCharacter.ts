@@ -33,6 +33,11 @@ export interface SheetResource {
 
 /** The character a player plays: the token the GM linked to them, as little as a sheet needs. */
 export interface BookCharacter {
+  /**
+   * What tells this character from the player's others, the same at every table (`NOTES_GM_LEVEL`): what a
+   * page wrote on one character's sheet while the table was closed never goes to another's. It names nothing.
+   */
+  readonly who?: string;
   readonly name: string;
   /** The token's artwork, asked for by hash like the map. */
   readonly art: AssetRef | null;
@@ -56,6 +61,7 @@ export interface BookResourceMessage {
 /** The GM level from which the GM's Atlas takes a resource's maximum (`book-resource` with `max`, `SheetResource.maxEditable`) and a Counters row's. */
 export const RESOURCE_MAX_GM_LEVEL = 7;
 
+const WHO = /^[0-9a-z]{1,16}$/;
 const isValue = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_TOKEN_VALUE;
 
 /** A key a resource may be named by: a string of 1 to `MAX_RESOURCE_KEY` characters, none of them a control character. */
@@ -98,7 +104,8 @@ export function parseBookCharacter(value: unknown): BookCharacter | null | undef
   const resources = parseResources(value.resources);
   const ringOk = value.ring === null || (typeof value.ring === 'string' && HEX_COLOUR.test(value.ring));
   if (name === null || resources === null || !ringOk || (art === null && value.art !== null)) return undefined;
-  return { name, art, ring: value.ring as string | null, resources };
+  const who = typeof value.who === 'string' && WHO.test(value.who) ? { who: value.who } : {};
+  return { ...who, name, art, ring: value.ring as string | null, resources };
 }
 
 /** A player's edit of a resource as the GM reads it, or null when it is malformed. */

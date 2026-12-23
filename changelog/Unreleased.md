@@ -1,0 +1,52 @@
+## New
+
+- **Move tokens on the player window:** Players move the party's tokens right on the shared screen, by touch or mouse, several at once. Switch on "Players may move tokens" under Table settings. Walls hold, and you can undo every move.
+- **Freeze the player window:** It stays on its part of the map while you look elsewhere and play goes on. Pausing play is a button of its own.
+- **Movement limit:** "Limit how far players move" keeps a player's token within its speed on its turn in a fight. It is off until you switch it on, and never limits you.
+- **Followers:** Right-click a token and choose whom it follows. It comes along behind, never through walls and never up stairs.
+- **Inventory beside a character's note:** A tab shows what a character wears, carries and has in the purse, with or without a table running. Add, change or move items, and give things to players who are not there.
+- **Party inventory:** The party shares an inventory. You find it beside each character's and on the campaign's page.
+- **Extra turns:** Right-click a card in the tracker and pick "Add Another Turn" for a creature that acts several times a round.
+- **Abilities with uses:** Switch uses on for a list in the template editor. They are spent on the line and come back with a rest.
+- **Feats, spells and boons as notes:** Keep them in a base and give them to a character as an ability.
+
+## Atlas Online
+
+- **Your book between sessions:** Open your table's link when no table runs. Your notes, pins, sheet and inventory are there, and what you write goes to your GM when the next session starts. If you both changed the same thing, both notes are kept, coins add up, and for a value on your sheet you choose.
+- **Notes to share, sort and file:** Share a note or pin with your GM or the table, drag notes into order and file them in folders. Everything you wrote so far stays yours alone. GMs find shared notes beside the character's note.
+- **Links that open:** Links on sheets, spells, items and quests open the notes they name, if the GM allows their folder on the campaign's page. Checkboxes in a text can be ticked.
+- **Hit points with a press:** − and + stand under every number you may change, and `-7` or `+7` counts from where it is. Add a number such as your proficiency to the next roll.
+- **Abilities your way:** Sort them, move them to another tab, and post one to the table log for everyone to read.
+- **Rests for the whole party:** The GM calls a rest and each player is taken to their choices for it. Rests can read hit dice such as `d8` from the sheet.
+- **Players roll initiative:** "Ask players to roll" in the tracker's menu gives each a button. "Show initiative numbers" lets them read the numbers.
+- **Corners and groups:** Add corners while you drag a token with Space or a second finger, and move several tokens together.
+- **Floors below:** You look down through the open parts of your floor and see the level under it with its light, fog and creatures.
+- **Split parties:** With Shared vision off, "Sees with" lets some players still see together.
+- **Map screen:** Switch between the floors your GM shows and between several world maps, with drawings, texts and stamps on them.
+- **Raise a hand:** Next to More, or with H.
+- **More under More:** A plain font, a small top bar, a compact initiative list and a volume for others' dice.
+- **Draw in any colour,** and place stamps where your GM lets you draw.
+- **Party inventory:** Take and give items and coins with a press or a drag, whole stacks at once.
+- **Start without a campaign:** Press Start, name the campaign, and the table opens.
+
+## Improved
+
+- **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
+- **Remote:** It shows your character's hit points, its ruler turns corners, and a table that starts with phones as remotes tells you so.
+- **Pins for players:** Show a pin's name, lock a pin, and turn off the tick and the log line for opened pins.
+- **Ask to open:** It appears after a press on the door's badge and no longer covers tokens.
+- **Resource visibility:** "Own" shows a resource to each player on their own tokens only.
+- **Statblock templates:** "Players' page" chooses where players find a tile, and a tile they miss because of a hidden value says so.
+
+## Fixed
+
+- **Hidden creatures:** Their turn no longer shows in the initiative players see, and a creature lit only by a hidden token stays hidden from players.
+- **Comments in statblock values:** A `%%comment%%` you write into a value stays yours. Until now players received it.
+- **Joining:** Nobody gets in before the GM's Atlas has set the join code, and a player whose page was still open comes back as themselves.
+- **Campaign and collection rules:** Conditions, hit points and other resources keep their numbers when a campaign plays by other rules than the collection, and when you change which statblock field a resource reads or which way it counts.
+- **Sight online:** Creatures, auras and measurements appear and go exactly as a character sees them, and lit scenes no longer open black on the Map screen.
+- **Token moves online:** Tokens stop at the windows of generated dungeons at once instead of jumping back, and Escape calls off a drag.
+- **Music online:** Players hear music and ambience within seconds, also from long playlists.
+- **Purse:** Coins given while a player writes in the purse are no longer lost, and 1.5 no longer becomes 15.
+- **Fog edges:** Soft and crackled edges look the same in every browser.
+- **Hidden graphics:** A browser that hides its graphics card says which protection to turn off, instead of showing no map.

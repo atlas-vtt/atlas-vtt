@@ -3,7 +3,8 @@ import type { ResourceDefinition } from '../../../../src/app/resources/resourceT
 import type { TokenEntity } from '../../../../src/app/types';
 import type { SceneState } from '../../../../src/app/online/gm/atlasView.ts';
 import type { BookShelf, BookSource } from '../../../../src/app/online/gm/book/BookShelf.ts';
-import { isEmptyBook, type StoredBook } from '../../../../src/app/online/gm/book/bookStore.ts';
+import type { BookChange } from '../../../../src/app/online/gm/book/campaignBookSource.ts';
+import { EMPTY_BOOK, isEmptyBook, type StoredBook } from '../../../../src/app/online/gm/book/bookStore.ts';
 import { OnlineControl } from '../../../../src/app/online/gm/OnlineControl.ts';
 import { boundOwnership, fakeCampaigns } from './fakeSeats.ts';
 import type { Ownership } from '../../../../src/app/online/gm/ownership.ts';
@@ -48,10 +49,13 @@ export interface KeptBooks extends BookSource {
   /** How many times a book was handed to the source to keep. */
   writes: number;
   dump(): string;
+  /** The campaign's file holds another book, as when a sync tool brought another device's. */
+  put(characterId: string, book: StoredBook): void;
 }
 
 export function keptBooks(): KeptBooks {
   const kept = new Map<string, StoredBook>();
+  const listeners = new Set<(change: BookChange) => void>();
   return {
     writes: 0,
     read: (characterId) => kept.get(characterId),
@@ -62,6 +66,12 @@ export function keptBooks(): KeptBooks {
       return true;
     },
     dump: () => JSON.stringify([...kept]),
+    put(characterId, after) {
+      const before = kept.get(characterId) ?? EMPTY_BOOK;
+      kept.set(characterId, after);
+      for (const listener of listeners) listener({ characterId, before, after, byGm: true, filed: true });
+    },
+    onChange: (listener) => (listeners.add(listener), () => void listeners.delete(listener)),
   };
 }
 

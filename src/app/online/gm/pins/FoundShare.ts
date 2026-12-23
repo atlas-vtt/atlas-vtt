@@ -70,9 +70,9 @@ export class FoundShare {
     this.texts.stop();
   }
 
-  /** The links in the notes players found, for `NoteLinks`. */
-  links(): LinkSource[] {
-    return this.texts.links();
+  /** The links in the found notes a player holds, for `NoteLinks`: the log's, and those only they opened. */
+  links(player: string): LinkSource[] {
+    return this.texts.links([...this.log.entries().map(({ id }) => id), ...this.apart.readBy(player)]);
   }
 
   /** The found notes' references may go another way now: their notes are read again, and changed entries go out. */

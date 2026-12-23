@@ -10,6 +10,7 @@ export const command = {
   'command.openAtlas': 'Open Atlas VTT',
   'command.openDashboard': 'Open dashboard',
   'command.generateDungeon': 'Generate dungeon',
+  'command.giveNoteAsAbility': 'Give this note to a character as an ability',
   'command.openPlayerWindow': 'Open player window',
   'command.openSceneBrowser': 'Open asset manager',
   'command.reportIssue': 'Report an issue…',

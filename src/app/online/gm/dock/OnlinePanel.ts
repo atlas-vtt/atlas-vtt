@@ -1,13 +1,18 @@
 import { renderClosingRow, renderUpdateRow, type ClosingRowActions } from './closingRow.ts';
 import { inviteRow, surfaceHeader } from './controls.ts';
+import type { CampaignPick } from './campaignPicker.ts';
 import type { MenuEntry } from './dockMenu.ts';
 import { renderFeedback, type FeedbackActions, type FeedbackView } from './feedbackForm.ts';
 import { gateEntries, gateRowsOf, renderCodeRow, renderPausedRow, type GateRowActions, type GateRows } from './gateRows.ts';
 import { renderImageRow, type ImageRowActions } from './imageRow.ts';
-import { closingOf, groupsOf, seatsNoteOf, selectionBarOf, statusOf, type OnlinePlayer, type OnlineSnapshot, type PlayerGroup, type SceneFacts, type SelectionBar, type Tone } from './panelModel.ts';
+import { closingOf, groupsOf, NO_CAMPAIGNS, seatsNoteOf, statusOf, tableTitle, type OnlinePlayer, type OnlineSnapshot, type PlayerGroup, type SceneFacts, type Tone } from './panelModel.ts';
+import type { PartyRestActions, PartyRestFacts } from './partyRestModel.ts';
+import { renderPartyRest } from './partyRestRow.ts';
 import { renderPlayerList, type ListActions } from './playerList.ts';
 import { addPlayerRow, confirmPrompt, forgetGonePlayerPrompt, linkEntries, namePrompt, openPrompt, renderPlayerPrompt, type AddPlayerActions, type LinkActions } from './prompts.ts';
-import { renderSelectionBar, type SelectionActions } from './selectionBar.ts';
+import { renderRulesChoice, type RulesChoiceActions } from './rulesChoice.ts';
+import { renderSelectionBar, selectionBarOf, type SelectionActions, type SelectionBar } from './selectionBar.ts';
+import type { TableRules } from '../tableRules.ts';
 import { t } from '../../../i18n';
 
 /** The panel's width; it never grows wider than the row it hangs from. */
@@ -31,17 +36,20 @@ export interface PanelView {
   readonly closing: string | null;
   /** The relay let this Atlas in although it needs a newer one. */
   readonly updateAfter: boolean;
+  /** Whose rules the maps play by, where the campaign's and this map's differ. */
+  readonly rules: TableRules | null;
   readonly groups: readonly PlayerGroup[];
   readonly players: readonly OnlinePlayer[];
   readonly bar: SelectionBar | null;
+  readonly partyRest: PartyRestFacts;
   readonly feedback: FeedbackView;
 }
 
 /** What the panel shows of a snapshot, the map views, the feedback form and whether the QR card is open. */
-export function panelView(snapshot: OnlineSnapshot, scene: SceneFacts, feedback: FeedbackView, qr = false, title = t('online.table')): PanelView {
+export function panelView(snapshot: OnlineSnapshot, scene: SceneFacts, feedback: FeedbackView, qr = false, campaigns: CampaignPick = NO_CAMPAIGNS, partyRest: PartyRestFacts = { options: [], call: null }): PanelView {
   const groups = groupsOf(snapshot, scene);
   const players = groups.flatMap((group) => (group.player === null ? [] : [group.player]));
-  return { title, status: statusOf(snapshot), seatsNote: seatsNoteOf(snapshot), link: snapshot.link, qr, gate: gateRowsOf(snapshot.gate), imageShown: snapshot.imageShown === true, closing: closingOf(snapshot), updateAfter: snapshot.updateAfter === true, groups, players, bar: selectionBarOf(snapshot, scene), feedback };
+  return { title: tableTitle(snapshot, campaigns), rules: campaigns.rules ?? null, status: statusOf(snapshot), seatsNote: seatsNoteOf(snapshot), link: snapshot.link, qr, gate: gateRowsOf(snapshot.gate), imageShown: snapshot.imageShown === true, closing: closingOf(snapshot), updateAfter: snapshot.updateAfter === true, groups, players, bar: selectionBarOf(snapshot, scene), feedback, partyRest };
 }
 
 /** The campaign's players as the panel changes them, once the GM has answered. */
@@ -50,7 +58,7 @@ export interface CampaignActions {
   removeFromCampaign(playerId: string): void;
 }
 
-export interface PanelActions extends Omit<ListActions, 'askRename' | 'askRemoveFromCampaign' | 'playerPrompt'>, CampaignActions, AddPlayerActions, LinkActions, SelectionActions, FeedbackActions, GateRowActions, ImageRowActions, ClosingRowActions {
+export interface PanelActions extends Omit<ListActions, 'askRename' | 'askRemoveFromCampaign' | 'playerPrompt'>, CampaignActions, AddPlayerActions, LinkActions, SelectionActions, FeedbackActions, PartyRestActions, GateRowActions, ImageRowActions, ClosingRowActions, RulesChoiceActions {
   close(): void;
   stop(): void;
   copy(): Promise<boolean>;
@@ -99,7 +107,7 @@ function listActions(layer: HTMLElement, actions: PanelActions, redraw: () => vo
  * status as a dot, "…" (Send feedback, the gates' New code and two switches), Stop and
  * Close; the line of a table that closes for want of access; the line of a pause; the line of a shown image; Copy invite link (with
  * its menu) and the join code; the players with their tokens and Add player, or in its place the question or field the GM is answering
- * (Stop, a new link, a new player's name and code; renaming and removing stand in the player's row); the bar for the selected tokens
+ * (Stop, a new link, a new player's name and code; renaming and removing stand in the player's row); a rest for the party; the bar for the selected tokens
  * or to show this map; the feedback form while open. Redrawn whole on every change, keeping focus and the list's scroll position.
  */
 export function renderPanel(layer: HTMLElement, view: PanelView, actions: PanelActions): void {
@@ -121,8 +129,10 @@ export function renderPanel(layer: HTMLElement, view: PanelView, actions: PanelA
   renderImageRow(layer, view.imageShown, actions);
   if (view.link !== null) inviteRow(layer, () => actions.copy(), { open: view.qr, toggle: () => actions.toggleQr() }, linkEntries(layer, actions, redraw));
   renderCodeRow(layer, view.gate);
+  renderRulesChoice(layer, view.rules, actions);
   renderPlayerList(layer, view.groups, view.players, listActions(layer, actions, redraw));
   addPlayerRow(layer, actions, redraw);
+  renderPartyRest(layer, view.partyRest, actions, redraw);
   if (view.bar !== null) renderSelectionBar(layer, view.bar, view.players, actions, !hadBar);
   if (view.feedback.open) renderFeedback(layer, view.feedback, actions);
   restore(layer, kept);

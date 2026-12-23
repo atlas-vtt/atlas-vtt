@@ -105,6 +105,34 @@ $quest-status-width: 112px;
   color: var(--text-faint);
 }
 
+// A quest with those that are part of it, carried and put down as one.
+.campaign-quests__item {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  row-gap: 2px;
+  position: relative;
+  min-width: 0;
+  touch-action: pan-y;
+  transition: translate $transition-fast $transition-ease;
+
+  > * {
+    grid-column: 1 / -1;
+  }
+
+  &.is-held {
+    z-index: 1;
+    border-radius: $radius-m;
+    background: var(--background-secondary);
+    box-shadow: var(--shadow-s);
+    transition: none;
+  }
+
+  &.is-settling {
+    transition: none;
+  }
+}
+
 // ── A quest ─────────────────────────────────────────────────────────────────
 
 .campaign-quest {
@@ -114,7 +142,7 @@ $quest-status-width: 112px;
   align-items: center;
   position: relative;
   min-width: 0;
-  padding: $spacing-xs;
+  padding: $spacing-xs calc(#{$spacing-xs} + var(--input-height)) $spacing-xs $spacing-xs;
   border-radius: $radius-m;
   transition: background-color $transition-fast $transition-ease;
 
@@ -147,6 +175,45 @@ $quest-status-width: 112px;
   &:hover {
     background: transparent;
   }
+}
+
+// Quests that are part of another stand in under it; the statuses keep their one column.
+.campaign-quest__open {
+  margin-inline-start: calc(min(var(--campaign-quest-depth, 0), 4) * #{$spacing-l});
+}
+
+.campaign-quest__menu {
+  @include atlas-ghost-button;
+  @include atlas-focus-ring;
+  position: absolute;
+  inset-inline-end: $spacing-xs;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: var(--input-height);
+  height: var(--input-height);
+  padding: 0;
+  border-radius: $control-inset-radius;
+  box-shadow: none;
+  opacity: 0;
+  translate: 0 -50%;
+
+  svg {
+    width: $icon-s;
+    height: $icon-s;
+  }
+
+  &:focus-visible {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    opacity: 1;
+  }
+}
+
+.campaign-quest:hover .campaign-quest__menu {
+  opacity: 1;
 }
 
 .campaign-quest__title {

@@ -12,7 +12,6 @@ import { t } from '../../../i18n';
 
 /** What the menu's sign-in parts do, and the choice of the table's campaign. */
 export interface AccountActions extends CampaignPickerActions, SignInActions {
-  start(): void;
   /** Opens Atlas's page in Obsidian, where Obsidian installs the update. */
   update(): void;
 }
@@ -79,9 +78,9 @@ function updateFoot(layer: HTMLElement, head: HTMLElement, actions: AccountActio
   button(layer, 'Update', 'update', () => actions.update(), 'cta', true);
 }
 
-/** Start online table: the menu's last control, in its bottom corners. */
+/** Start online table: the menu's last control, in its bottom corners. It waits only while something is being read, which the menu says. */
 function startButton(layer: HTMLElement, starting: boolean, enabled: boolean, actions: AccountActions): void {
-  const start = button(layer, starting ? 'Starting…' : 'Start online table', 'start', () => actions.start(), 'cta', true);
+  const start = button(layer, starting ? t('online.status.starting') : t('online.command.startTable'), 'start', () => actions.start(), 'cta', true);
   start.disabled = !enabled || starting;
 }
 
@@ -103,5 +102,5 @@ export function renderAccountMenu(layer: HTMLElement, account: AccountView, star
   }
   if (outdated) return updateFoot(signedInFoot(layer, actions), head, actions);
   renderCampaignPicker(layer, campaigns, actions, starting);
-  startButton(signedInFoot(layer, actions), starting, campaigns.chosen !== null, actions);
+  startButton(signedInFoot(layer, actions), starting, campaigns.list !== null, actions);
 }

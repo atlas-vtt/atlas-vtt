@@ -1,12 +1,16 @@
 import { playerTone } from '../../protocol/index.ts';
 import type { WorkspaceLeaf } from 'obsidian';
 import type { AccountView } from '../account/accountView.ts';
+import type { PartyRest } from '../book/PartyRest.ts';
+import { partyRestApi, restActions, type PartyRestApi, type RestActions } from './partyRestModel.ts';
 import type { RestCard } from '../book/restRequests.ts';
+import type { HandActions, HandCard } from '../HandShare.ts';
 import type { GateActions, GateView } from '../joinGate.ts';
 import { gateRowsOf, type GateRows } from './gateRows.ts';
 import type { OnlineControl } from '../OnlineControl.ts';
 import { closingText, type LostTable } from '../tableEnd.ts';
 import type { CampaignPick } from './campaignPicker.ts';
+import type { TableRules } from '../tableRules.ts';
 import { t } from '../../../i18n';
 import { hiddenFromPlayers } from '../../../perception/framePerception';
 
@@ -56,6 +60,8 @@ export interface OnlineSnapshot {
   readonly gate: GateView | null;
   /** Players' rest requests waiting for the GM, in the order they came; none while no table runs. */
   readonly rests: readonly RestCard[];
+  /** The hands players raised, in the order they went up; none while no table runs. */
+  readonly hands: readonly HandCard[];
   /** The keys of every card over the control (`knockKey`, `restKey`), in the order they came. */
   readonly cardOrder: readonly string[];
   /** Players are shown an image over the map ("Display on player view"); absent while they are shown none. */
@@ -75,12 +81,6 @@ export interface AddedPlayer {
   readonly id: string;
   readonly name: string;
   readonly code: string;
-}
-
-/** What the GM does with a player's rest request: nothing while its card has not stood long enough to be meant. */
-export interface RestActions {
-  approve(key: string): void;
-  decline(key: string): void;
 }
 
 export interface OnlineApi {
@@ -119,6 +119,9 @@ export interface OnlineApi {
   readonly gate: GateActions;
   /** The GM's answers to players' rest requests, by card key; nothing happens while no table runs. */
   readonly rests: RestActions;
+  readonly partyRest: PartyRestApi;
+  /** The GM answers a raised hand; nothing happens while no table runs. */
+  readonly hands: HandActions;
   onChange(listener: () => void): () => void;
 }
 
@@ -129,7 +132,8 @@ export type ControlSource = Pick<OnlineControl, 'onChange' | 'status' | 'link' |
     readonly sharedStore: { getState(): { readonly objects: { readonly tokens: Readonly<Record<string, SceneToken>> } } } | null;
     readonly presentedName: string | null;
     readonly gate: GateActions & { view(): GateView };
-    readonly rests: RestActions & { cards(): readonly RestCard[] };
+    readonly rests: RestActions & { cards(): readonly RestCard[]; readonly party: Pick<PartyRest, 'options' | 'view' | 'start' | 'finish' | 'end'> };
+    readonly hands: HandActions & { list(): readonly HandCard[] };
     cardOrder(): readonly string[];
     readonly image: { readonly isShown: boolean };
     readonly closesAt: number | null;
@@ -171,6 +175,7 @@ export function onlineApi(control: ControlSource, hideImage: () => void, vision?
       seats: control.seats(),
       gate: control.table?.gate.view() ?? null,
       rests: control.table?.rests.cards() ?? [],
+      hands: control.table?.hands.list() ?? [],
       cardOrder: control.table?.cardOrder() ?? [],
       ...(control.table?.image.isShown === true && { imageShown: true }),
     }),
@@ -206,10 +211,9 @@ export function onlineApi(control: ControlSource, hideImage: () => void, vision?
       decline: (id) => control.table?.gate.decline(id),
       moved: () => control.table?.gate.moved(),
     },
-    rests: {
-      approve: (key) => control.table?.rests.approve(key),
-      decline: (key) => control.table?.rests.decline(key),
-    },
+    rests: restActions(() => control.table?.rests ?? null),
+    partyRest: partyRestApi(() => control.table?.rests.party ?? null),
+    hands: { answered: (player) => control.table?.hands.answered(player) },
     onChange: (listener) => {
       const stops = [control.onChange(listener), vision?.follow(listener)];
       return () => stops.forEach((stop) => stop?.());
@@ -300,7 +304,7 @@ export interface SceneFacts {
 
 export type MenuModel =
   | { readonly kind: 'start'; readonly account: AccountView; readonly starting: boolean; readonly lost: LostTable | null; readonly outdated: boolean; readonly campaigns: CampaignPick }
-  | { readonly kind: 'waiting'; readonly title: string; readonly link: string | null; readonly status: { readonly text: string; readonly tone: Tone }; readonly isShared: boolean; readonly gate: GateRows | null; readonly qr: boolean; readonly imageShown: boolean; readonly closing: string | null; readonly updateAfter: boolean };
+  | { readonly kind: 'waiting'; readonly title: string; readonly link: string | null; readonly status: { readonly text: string; readonly tone: Tone }; readonly isShared: boolean; readonly gate: GateRows | null; readonly qr: boolean; readonly imageShown: boolean; readonly closing: string | null; readonly updateAfter: boolean; readonly rules: TableRules | null };
 
 /** No campaigns read yet. */
 export const NO_CAMPAIGNS: CampaignPick = { list: null, chosen: null, query: '' };
@@ -318,7 +322,7 @@ export function menuModel(snapshot: OnlineSnapshot, scene: SceneFacts, account: 
   if (!isRunning(snapshot.status) || snapshot.status === 'starting') {
     return { kind: 'start', account, starting: snapshot.status === 'starting', lost: snapshot.status === 'refused' ? snapshot.lost ?? 'refused' : null, outdated: snapshot.outdated === true, campaigns };
   }
-  return { kind: 'waiting', title: tableTitle(snapshot, campaigns), link: snapshot.link, status: statusOf(snapshot), isShared: scene.isShared, gate: gateRowsOf(snapshot.gate), qr, imageShown: snapshot.imageShown === true, closing: closingOf(snapshot), updateAfter: snapshot.updateAfter === true };
+  return { kind: 'waiting', title: tableTitle(snapshot, campaigns), link: snapshot.link, status: statusOf(snapshot), isShared: scene.isShared, gate: gateRowsOf(snapshot.gate), qr, imageShown: snapshot.imageShown === true, closing: closingOf(snapshot), updateAfter: snapshot.updateAfter === true, rules: campaigns.rules ?? null };
 }
 
 export interface GroupPlayer extends OnlinePlayer {
@@ -375,22 +379,4 @@ export function groupsOf(snapshot: OnlineSnapshot, scene: SceneFacts): PlayerGro
   });
   const free = rows.filter((row) => row.owner === null);
   return free.length > 0 || groups.length === 0 ? [...groups, { player: null, face: null, tokens: free }] : groups;
-}
-
-export type SelectionBar =
-  | { readonly kind: 'share' }
-  | { readonly kind: 'selected'; readonly tokenIds: readonly string[]; readonly action: 'mark' | 'unmark'; readonly canAssign: boolean };
-
-/**
- * The bar at the panel's foot. In another view than the shared one, or while the GM works on another
- * scene there, it offers to show that view's map on the player view;
- * in the shared view it acts on the selected tokens: mark them, or unmark them once all are player
- * tokens, and give them to a player.
- */
-export function selectionBarOf(snapshot: OnlineSnapshot, scene: SceneFacts): SelectionBar | null {
-  if (!scene.isShared) return { kind: 'share' };
-  const tokenIds = scene.selected.filter((id) => Object.hasOwn(scene.tokens, id));
-  if (tokenIds.length === 0) return null;
-  const marked = new Set(snapshot.playerTokens.map((seat) => seat.tokenId));
-  return { kind: 'selected', tokenIds, action: tokenIds.every((id) => marked.has(id)) ? 'unmark' : 'mark', canAssign: snapshot.players.length > 0 };
 }

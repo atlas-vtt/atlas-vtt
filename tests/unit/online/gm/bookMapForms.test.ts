@@ -130,7 +130,7 @@ describe('what each page is handed of a fogged world map', () => {
       nameWorldMapTree(tree());
       await advance(1_000);
       const kinds = (open.pages.since(since)[ANA] ?? []).map((body) => (body as { t: string }).t);
-      expect(kinds.filter((kind) => kind.startsWith('book'))).toEqual(['book', 'book']);
+      expect(kinds.filter((kind) => kind.startsWith('book'))).toEqual(['book', 'book-statblock', 'book', 'book-statblock']);
       expect(shownMap(open, ANA)?.veil).toBeUndefined();
       nameWorldMapTree(tree(600));
       open.from(ANA, { t: 'book-parts', tiles: true, fog: true });

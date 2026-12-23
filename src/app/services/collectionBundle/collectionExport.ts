@@ -94,7 +94,7 @@ export async function prepareCollectionExport(app: App, assets: AssetService, co
   if (!collection) throw new Error(`Collection ${collectionId} not found`);
   const collectionAssets = (await assets.getAssets(collectionId)).filter((asset) => EXPORTED_TYPES.has(asset.type));
   const { files: referenced, missing } = await new CollectionReferenceCollector(app, assets)
-    .collect(collectionAssets, collection.settings.lootBases, tableNotePaths(collection.settings));
+    .collect(collectionAssets, [...collection.settings.lootBases ?? [], ...collection.settings.abilityBases ?? []], tableNotePaths(collection.settings));
   const withTemplates = await withStatblockTemplates(app, withLinkedFiles(app, referenced), collection.settings);
   const files = await withDiceSetFiles(app, withSystemPresetFile(app, withTemplates, collection.settings), collection.settings);
   const fileSizes = new Map<string, number>();

@@ -176,5 +176,8 @@ export function sheetItemKeys(list: readonly (SheetRaw | undefined)[]): string[]
   });
 }
 
-/** The base that names a stored value (undefined: the note holds none). */
-export const sheetBase = (value: SheetRaw | undefined): string => sheetItemKeys([value])[0] ?? 'u~0';
+/** A value that holds nothing: the GM's Atlas deletes its key, or leaves an empty list there, and the sheet reads the same. */
+export const isBlankValue = (value: SheetRaw | undefined): boolean => value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
+
+/** The base that names a value as the sheet's field gives it (`SheetField.value`); nothing has one base, however the note writes it. */
+export const sheetBase = (value: SheetRaw | undefined): string => sheetItemKeys([isBlankValue(value) ? undefined : value])[0] ?? 'u~0';

@@ -110,13 +110,14 @@ describe('a player\'s own character\'s statblock at a running table', () => {
   it('is sent to the character\'s player alone, after their book, with nothing of what players may not see', async () => {
     const { online, pages, relay } = await linkedTable();
     const all = pages.heard();
-    const ana = statblocks(all, ANA);
+    // The first book is of a token without a note, and says that it has none: no page waits for one.
+    const [none, ...ana] = statblocks(all, ANA);
+    expect(none).toBeNull();
     expect(ana).toHaveLength(1);
     expect(ana[0]).toMatchObject({ editable: true, displayName: 'Brannoch', abilities: [{ name: 'Actions', tabs: [{ list: 'actions', entries: [{ name: 'Cleave' }] }] }] });
     expect(speedOf(ana[0])).toBe('30 ft.');
     // Ben plays Mira, who has no statblock: he is sent none, and nothing of Brannoch's.
-    expect(statblocks(all, BEN)).toEqual([]);
-    expect(Object.keys(pages.heard('book-statblock'))).toEqual([ANA]);
+    expect(statblocks(all, BEN)).toEqual([null]);
     const toBen = traffic(pages.of(BEN).inbox);
     for (const his of ['Cleave', '30 ft.', 'sailed']) expect(toBen).not.toContain(his);
     for (const secret of [SECRET, BODY, BRANNOCH_NOTE, 'atlas-template']) expect(traffic(relay.sent().map(({ body }) => body))).not.toContain(secret);
@@ -178,8 +179,8 @@ describe('a player\'s own character\'s statblock at a running table', () => {
     table.tab.store.set(cave({ brannoch: { statblockPath: BRANNOCH_NOTE }, mira: { statblockPath: BRANNOCH_NOTE } }));
     await advance(BOOK_POLL_MS);
     const all = table.pages.heard();
-    expect(statblocks(all, ANA).map(speedOf)).toEqual(['30 ft.']);
-    expect(statblocks(all, BEN).map(speedOf)).toEqual(['30 ft.']);
+    expect(statblocks(all, ANA).map(speedOf)).toEqual([undefined, '30 ft.']);
+    expect(statblocks(all, BEN).map(speedOf)).toEqual([undefined, '30 ft.']);
 
     // Nothing changed: neither is drawn or sent again.
     const since = table.pages.mark();
@@ -224,14 +225,14 @@ describe('a player\'s own character\'s statblock at a running table', () => {
     await advance(1_000);
     const all = pages.heard();
     expect(statblocks(all, BEN).map(speedOf)).toEqual(['25 ft.']);
-    expect(statblocks(all, ANA)).toEqual([]);
+    expect(statblocks(all, ANA)).toEqual([null]);
     expect(kinds(all, CAL)).toEqual(['book']);
     online.stop();
   });
 
   it('names the whole text of a long value by the id the store keeps it under, to its player alone', async () => {
     const { online, pages } = await linkedTable();
-    const story = statblocks(pages.heard(), ANA)[0]?.blocks.find((block) => block.k === 'value' && block.value.look === 'markdown');
+    const story = statblocks(pages.heard(), ANA).at(-1)?.blocks.find((block) => block.k === 'value' && block.value.look === 'markdown');
     const whole = story?.k === 'value' ? story.value.text.whole : undefined;
     expect(whole).toEqual(await storedRef(new TextEncoder().encode(STORY).slice(), TEXT_MIME_TYPE));
     expect(traffic(pages.of(BEN).inbox)).not.toContain(whole?.hash);

@@ -15,6 +15,7 @@ function lookupOver(app: App, collections: () => CollectionLookup): RulesLookup 
     getCollectionForMap: (mapPath) => collections().getCollectionForMap(mapPath),
     getCollectionSettings: (collectionId) => collections().getCollectionSettings(collectionId),
     playedSystem: () => PlayedRules.forApp(app)?.played() ?? null,
+    restingSystem: () => PlayedRules.forApp(app)?.resting() ?? null,
   };
 }
 

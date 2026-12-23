@@ -57,13 +57,13 @@ export function campaignQuestGate(
       handouts.retain(new Set());
       return [];
     }
-    const shown = bookQuestOrder(quests.of(campaign, list));
-    const idOf = await ids.idsOf(quests.all(), shown);
-    const books = await Promise.all(shown.map(async (quest) => {
+    const shown = bookQuestOrder(quests.of(campaign, list), (quest) => quests.parentOf(quest));
+    const idOf = await ids.idsOf(quests.all(), shown.map(({ quest }) => quest));
+    const books = await Promise.all(shown.map(async ({ quest, parent }) => {
       const id = idOf.get(quest.path);
-      return id === undefined ? null : handouts.of(quest, id);
+      return id === undefined ? null : handouts.of(quest, id, parent && idOf.get(parent.path));
     }));
-    handouts.retain(new Set(shown.map((quest) => quest.path)));
+    handouts.retain(new Set(shown.map(({ quest }) => quest.path)));
     // Each id once: a book with an id twice would not be read.
     const kept = new Map<string, HandedQuest>();
     for (const book of books) if (book !== null && !kept.has(book.id)) kept.set(book.id, book);

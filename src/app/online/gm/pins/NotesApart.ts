@@ -14,6 +14,11 @@ export class NotesApart {
     return [...this.notes.values()].map(({ entry }) => entry);
   }
 
+  /** The notes a player was handed. */
+  readBy(player: string): string[] {
+    return [...this.notes].filter(([, { readers }]) => readers.has(player)).map(([id]) => id);
+  }
+
   /** Hands a note to a player who opened its pin. */
   hand(entry: FoundLogEntry, to: string): void {
     const readers = this.notes.get(entry.id)?.readers ?? new Set<string>();

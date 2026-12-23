@@ -276,6 +276,21 @@ describe('the GM\'s settings for opened pins', () => {
   });
 });
 
+describe('the links in found notes', () => {
+  it('are every player\'s while the log holds the note, and only its reader\'s once the log shows no line of it', async () => {
+    const { log, found, shown, open, vault } = await table({ keep: pin('keep', 300) });
+    vault.write(NOTE, KEEP.replace('on a hill', 'by [[The marsh]]'));
+    const alias = shown()[0]?.id ?? '';
+    await open(ANA, alias);
+    const targets = (player: string): string[] => found.links(player).flatMap((source) => [...source.targets].map(([, target]) => target));
+    expect([targets(ANA), targets(BEN)]).toEqual([['The marsh'], ['The marsh']]);
+    log.clear();
+    expect([targets(ANA), targets(BEN)]).toEqual([[], []]);
+    await open(BEN, alias);
+    expect([targets(ANA), targets(BEN)]).toEqual([[], ['The marsh']]);
+  });
+});
+
 describe('a found pin the GM points at another note', () => {
   /** The GM points the pin `id` at `notePath`, as the pin's editor writes it. */
   async function relink(made: Table, id: string, notePath: string): Promise<void> {

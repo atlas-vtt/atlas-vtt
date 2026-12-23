@@ -35,27 +35,16 @@ export type PartyRefusal = 'gone' | 'full';
  * character whole, to one whose page reads it (`book-parts` with `bag`), when it changed by another
  * hand than theirs or by a move; and to one whose move was not made whole, why.
  *
- * `heard` is the number of the last of the page's own edits of the bag (`NumberedEdit`) that is in it:
- * a bag that left the GM before a later one arrived there does not hold it, and the page lays it over.
+ * A bag that left the GM before an edit of the page's own arrived there does not hold that edit, which
+ * is still unanswered then (`book-taken`): the page lays it over.
  * `item` is the first copy the move named (none for coins), `moved` how many of its copies went all the same.
  */
 export type PartyMessage =
   | { readonly t: 'book-party'; readonly party: PartyInventory }
-  | { readonly t: 'book-bag'; readonly bag: BookBag; readonly heard: number }
+  | { readonly t: 'book-bag'; readonly bag: BookBag }
   | { readonly t: 'book-party-refused'; readonly reason: PartyRefusal; readonly item?: string; readonly moved?: number };
 
-/** The number an edit of the bag carries, higher than that of every edit before it; a GM that counts none leaves it unread. */
-export interface NumberedEdit {
-  readonly edit: number;
-}
-
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
-
-/** The number of a player's edit as the GM reads it; null for one without. */
-export const editNumber = (value: Record<string, unknown>): number | null => (isCount(value.edit) ? value.edit : null);
-
-/** The number of the last of the page's edits that is in a book or bag, 0 for none; undefined where the GM does not say. */
-export const heardNumber = (value: Record<string, unknown>): number | undefined => (value.heard === 0 || isCount(value.heard) ? value.heard : undefined);
 
 /**
  * A move a player asks for between their character's bag and the party's inventory: `count` copies of
@@ -97,7 +86,7 @@ export function parsePartyMessage(value: Record<string, unknown>): PartyMessage 
   }
   if (value.t === 'book-bag') {
     const bag = parseBag(value.bag);
-    return bag === null ? null : { t: 'book-bag', bag, heard: heardNumber(value) ?? 0 };
+    return bag === null ? null : { t: 'book-bag', bag };
   }
   if (value.t !== 'book-party-refused' || (value.reason !== 'gone' && value.reason !== 'full')) return null;
   return { t: 'book-party-refused', reason: value.reason, ...(isBookId(value.item) && { item: value.item }), ...(isCount(value.moved) && { moved: value.moved }) };

@@ -2,11 +2,15 @@ import { isResourceKey, MAX_BOOK_TITLE, MAX_SHEET_RESOURCES, MAX_TOKEN_VALUE, pa
 import type { ResourceDefinition, ResourceHolder } from '../../../resources/resourceTypes';
 import { visibleResources } from '../../../resources/visibleResources';
 import type { TokenFace } from '../../../services/playerRollSource';
+import { hashText } from '../../../utils/hashing';
 import { hexColour, ringColour } from '../scenePicture.ts';
 import { clippedLine } from './bookTexts.ts';
 import type { TrackedSheetValue } from './trackedSheet.ts';
 
 const DIRECTIONS: readonly string[] = ['drains', 'fills', 'static'];
+
+/** What tells a character from others for its own player (`BookCharacter.who`), made from its book's key, which is never sent. */
+export const characterSign = (key: string): string => hashText(key);
 
 const isValue = (value: number): boolean => Number.isFinite(value) && Math.abs(value) <= MAX_TOKEN_VALUE;
 

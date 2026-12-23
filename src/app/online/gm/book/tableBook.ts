@@ -7,6 +7,7 @@ import type { TableLog } from '../log/TableLog.ts';
 import type { FoundShare } from '../pins/FoundShare.ts';
 import { atlasPlayerSettings } from '../atlasLighting.ts';
 import { readFogPicture } from '../fogPictureFile.ts';
+import { libraryCharacter } from '../offMap/libraryCharacter.ts';
 import type { Ownership } from '../ownership.ts';
 import type { VaultImage } from '../TokenShare.ts';
 import type { BookScene } from './bookScene.ts';
@@ -101,8 +102,9 @@ export function tableBook(ports: TableBookPorts): TableBook {
       sheet: share.statblocks.linksOf(player),
       // An item's text stands in no note: its links are found as from the vault's root
       items: shownTo(player).map((item) => ({ source: '', targets: linksAsWritten([item.description ?? '', item.price ?? '', ...item.properties.map((property) => property.value)].join('\n')) })),
+      found: ports.found.links(player),
     }),
-    shared: () => ({ quests: gatedQuestLinks(), found: ports.found.links() }),
+    shared: () => ({ quests: gatedQuestLinks() }),
   });
   const posts = new LogPosts({
     now: () => timers.now(),
@@ -125,6 +127,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     ownerOf: (tokenId, token) => ownership.ownerOf(tokenId, token),
     charactersOf: (player) => ownership.charactersOf(player),
     characterName: (characterId) => AssetService.getInstance(app).loadedTokenAssets().find(({ id }) => id === characterId)?.name ?? null,
+    libraryCharacters: (player, resolved) => ownership.charactersOf(player).flatMap((characterId) => libraryCharacter(app, characterId, resolved) ?? []),
     readImage: (path) => ports.readImage(path),
     stored: ports.stored,
     stat: (path) => {
