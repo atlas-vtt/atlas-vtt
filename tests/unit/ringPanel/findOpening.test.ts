@@ -87,6 +87,25 @@ describe('the opening of a ring found from its transparency', () => {
     expect(found.opening.radius).toBeLessThan(0.62);
   });
 
+  it('says how far an opening that is no circle reaches, so the art covers all of it and not only the circle inside it', () => {
+    const side = 200;
+    const alpha = new Uint8Array(side * side);
+    // A tall shield: a square top on a half disc, see-through inside a thin band, reaching higher than it is wide
+    const shield = (u: number, v: number, grow: number): boolean => Math.abs(u) < 0.2 + grow && (v < 0 ? v > -0.4 - grow : Math.hypot(u, v) < 0.2 + grow);
+    for (let py = 0; py < side; py++) {
+      for (let px = 0; px < side; px++) {
+        const [u, v] = [(px + 0.5) / side - 0.5, (py + 0.5) / side - 0.5];
+        if (shield(u, v, 0.04) && !shield(u, v, 0)) alpha[py * side + px] = 255;
+      }
+    }
+    const found = findOpening({ alpha, width: side, height: side })!;
+    expect(found.shape).toBeDefined();
+    const { y, radius, reach } = found.opening;
+    // The hole runs from 0.8 half widths above the picture's middle to 0.4 below it; the circle inside it sits in its top
+    expect(reach).toBeGreaterThan(radius);
+    expect(reach!).toBeCloseTo(Math.max(0.8 + y, 0.4 - y), 1);
+  });
+
   it('puts the band on the square\'s edge and never guesses wider than the cap', () => {
     expect(findOpening(drawnRing(200, 0.7, 1))!.span).toBeCloseTo(1, 1);
     expect(findOpening(drawnRing(200, 0.5, 0.8))!.span).toBeCloseTo(1.25, 1);
