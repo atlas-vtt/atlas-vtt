@@ -55,7 +55,7 @@ async function device(files: Record<string, string> = { [`${FOLDER}/campaign.jso
 async function deliver(vault: ReturnType<typeof createInMemoryApp>, books: Record<string, StoredBook>): Promise<void> {
   vault.files.set(PATH, `${JSON.stringify({ format: 1, campaignId: 'c1', books })}\n`);
   vault.emit('modify', vault.app.vault.getFileByPath(PATH));
-  await vi.waitFor(() => expect(CampaignBooks.forApp(vault.app)?.filed('c1')).toEqual(JSON.parse(JSON.stringify(books))));
+  await vi.waitFor(() => expect(CampaignBooks.forApp(vault.app)?.filed('c1')?.books).toEqual(JSON.parse(JSON.stringify(books))));
 }
 
 const fileBooks = (vault: ReturnType<typeof createInMemoryApp>): Record<string, { notes: { id: string }[] }> => (JSON.parse(vault.files.get(PATH) ?? '{"books":{}}') as { books: Record<string, { notes: { id: string }[] }> }).books;
@@ -134,6 +134,19 @@ describe('the books of the campaign being played', () => {
     expect(fileBooks(vault).mine?.notes[0]?.id).toBe(id(3));
     await deliver(vault, { theirs: bookWith(2), same: bookWith(5) });
     expect(heard.at(-1)).toEqual(['mine', id(3), undefined, true]);
+  });
+
+  it('are told also where only what stands beside a book is another by now, as a share another device wrote', async () => {
+    const { vault, books } = await device();
+    const source = new CampaignBookSource(books, 'c1', fakeTimers);
+    source.write('mine', bookWith(1));
+    source.flush();
+    await books.flush();
+    const heard: unknown[] = [];
+    source.onChange(({ before, after }) => heard.push([before.notes[0]?.shared, after.notes[0]?.shared]));
+    vault.files.set(PATH, JSON.stringify({ ...JSON.parse(vault.files.get(PATH)!) as object, beside: { mine: { notes: { [id(1)]: { shared: 'all' } } } } }));
+    vault.emit('modify', vault.app.vault.getFileByPath(PATH));
+    await vi.waitFor(() => expect(heard).toEqual([[undefined, 'all']]));
   });
 
   it('keep what another device adds to them right after a player\'s move, which is on the disk by then', async () => {

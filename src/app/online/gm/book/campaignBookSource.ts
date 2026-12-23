@@ -1,8 +1,8 @@
 import type { CampaignBooks } from '../../../campaigns/players/CampaignBooks';
-import { isBookKey, withBook } from '../../../campaigns/players/booksFile';
+import { bookIn, booksApart, isBookKey, withBook, type StoredBooks } from '../../../campaigns/players/booksFile';
 import { companionTimers, type Timers } from '../companionTimers.ts';
 import type { BookSource } from './BookShelf.ts';
-import { EMPTY_BOOK, readStoredBook, type StoredBook } from './bookStore.ts';
+import { EMPTY_BOOK, type StoredBook } from './bookStore.ts';
 
 /** How long a character's book waits after its first change before the campaign's file is written: every note typed would write it otherwise. */
 export const BOOK_WRITE_MS = 2_000;
@@ -33,8 +33,8 @@ export class CampaignBookSource implements FlushableBookSource {
   private readonly pending = new Map<string, StoredBook>();
   private readonly listeners = new Set<(change: BookChange) => void>();
   private timer: { readonly on: Timers; readonly id: number } | null = null;
-  /** The books as the campaign's file held them when it was last looked at. */
-  private filed: Readonly<Record<string, unknown>>;
+  /** The campaign's file as it was when it was last looked at; undefined for none. */
+  private filed: StoredBooks | undefined;
 
   constructor(
     private readonly books: CampaignBooks,
@@ -109,9 +109,10 @@ export class CampaignBookSource implements FlushableBookSource {
     this.filed = this.books.filed(this.campaignId);
     // The first reading of the file is no change of it.
     if (!this.books.isLoaded()) return;
-    for (const characterId of new Set([...Object.keys(before), ...Object.keys(this.filed)])) {
-      if (before[characterId] === this.filed[characterId] || this.pending.has(characterId)) continue;
-      const [was, is] = [readStoredBook(before[characterId]) ?? EMPTY_BOOK, readStoredBook(this.filed[characterId]) ?? EMPTY_BOOK];
+    const bookOf = (stored: StoredBooks | undefined, characterId: string): StoredBook => (stored && bookIn(stored, characterId)) ?? EMPTY_BOOK;
+    for (const characterId of booksApart(before, this.filed)) {
+      if (this.pending.has(characterId)) continue;
+      const [was, is] = [bookOf(before, characterId), bookOf(this.filed, characterId)];
       if (JSON.stringify(was) !== JSON.stringify(is)) this.tell({ characterId, before: was, after: is, byGm: true, filed: true });
     }
   }

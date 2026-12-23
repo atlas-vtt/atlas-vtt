@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CampaignFiles } from '../../../src/app/campaigns/CampaignFiles';
 import { CAMPAIGNS_FOLDER } from '../../../src/app/campaigns/campaignPaths';
 import { CampaignBooks } from '../../../src/app/campaigns/players/CampaignBooks';
-import { bookIn, emptyBooks, isBooksPath, withBook } from '../../../src/app/campaigns/players/booksFile';
+import { bookIn, BOOKS_LAYOUT, emptyBooks, isBooksPath, withBook } from '../../../src/app/campaigns/players/booksFile';
 import { EMPTY_BOOK, type StoredBook } from '../../../src/app/online/gm/book/bookStore';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
 
@@ -43,6 +43,48 @@ describe('books.json', () => {
     expect(bookIn(next, 'A')?.notes.map((note) => note.id)).toEqual([noteId(3)]);
     expect((next.books as Record<string, unknown>).B).toBe((held.books as Record<string, unknown>).B);
     expect(withBook(next, 'A', EMPTY_BOOK).books).toEqual({ B: (held.books as Record<string, unknown>).B });
+  });
+
+  /** A player's own book with all that Atlas 0.25 added to one: how notes are filed, what is shared, and the last write of a device. */
+  const FILED: StoredBook = {
+    ...EMPTY_BOOK,
+    notes: [{ id: noteId(1), title: 'The ford', body: 'Deep', at: 1, folder: 'Places', place: 1, shared: 'all' }, { id: noteId(2), title: 'Orlok', body: 'Heir?', at: 2, place: 0 }],
+    pins: [{ id: noteId(3), x: 0.5, y: 0.25, kind: 'danger', title: 'Mill', body: '', shared: 'gm' }],
+    taken: [['0a1b2c3d', 7, 'taken']],
+  };
+
+  it('keeps what 0.24.0 does not know of a book through its writing, a device\'s last write above all', () => {
+    const ben: StoredBook = { ...EMPTY_BOOK, taken: [['11223344', 2, 'refused']] };
+    const written = withBook(withBook(emptyBooks('c1'), 'player:ana', FILED), 'player:ben', ben);
+    expect([bookIn(written, 'player:ana'), bookIn(written, 'player:ben')]).toEqual([FILED, ben]);
+    // 0.24.0 writes a book anew from the fields it reads and leaves the rest of the file: this is what its own `booksFile.ts` made of
+    // that file, after Ana wrote over a note and wrote another, and Ben, whose book it saw none of, wrote his first.
+    const blank = { purse: [], slots: { hidden: [], own: [] }, equipped: [] };
+    const older = {
+      format: 1, campaignId: 'c1',
+      books: {
+        'player:ana': {
+          items: [], notes: [{ id: noteId(1), title: 'The ford', body: 'Dry', at: 9 }, { id: noteId(2), title: 'Orlok', body: 'Heir?', at: 2 }, { id: noteId(5), title: 'New', body: '', at: 10 }],
+          pins: [{ id: noteId(3), x: 0.5, y: 0.25, kind: 'danger', title: 'Mill', body: '' }], ...blank,
+        },
+        'player:ben': { items: [], notes: [{ id: noteId(6), title: 'Ben', body: '', at: 11 }], pins: [], ...blank },
+      },
+      beside: written.beside,
+    };
+    const read = BOOKS_LAYOUT.read(JSON.stringify(older))!;
+    expect(bookIn(read, 'player:ana')).toEqual({ ...FILED, notes: [{ ...FILED.notes[0], body: 'Dry', at: 9 }, FILED.notes[1], { id: noteId(5), title: 'New', body: '', at: 10 }] });
+    expect(bookIn(read, 'player:ben')).toMatchObject({ notes: [{ title: 'Ben' }], taken: ben.taken });
+    // What stood beside a note that is gone goes with the next write.
+    const without = withBook(read, 'player:ana', { ...FILED, notes: [], pins: [] });
+    expect(without.beside).toEqual({ 'player:ana': { taken: FILED.taken }, 'player:ben': { taken: ben.taken } });
+  });
+
+  it('moves out of a book what an Atlas between the two kept in it, as the book is next written', () => {
+    const inside = { ...emptyBooks('c1'), books: { 'player:ana': FILED } };
+    expect(bookIn(inside, 'player:ana')).toEqual(FILED);
+    const moved = withBook(inside, 'player:ana', bookIn(inside, 'player:ana')!);
+    expect(bookIn(moved, 'player:ana')).toEqual(FILED);
+    expect(JSON.stringify(moved.books)).not.toMatch(/folder|place|shared|taken/);
   });
 
   it('a later format is never written', async () => {

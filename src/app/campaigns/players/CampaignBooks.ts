@@ -1,7 +1,6 @@
 import type { App } from 'obsidian';
 import type { StoredBook } from '../../online/gm/book/bookStore';
 import { RecordFiles } from '../../services/recordFiles/RecordFiles';
-import { isRecord } from '../../utils/guards';
 import { CampaignFiles } from '../CampaignFiles';
 import { campaignFolderOf } from '../campaignPaths';
 import { BOOKS_LAYOUT, bookIn, booksPathIn, emptyBooks, isWritable, type StoredBooks } from './booksFile';
@@ -43,19 +42,18 @@ export class CampaignBooks extends RecordFiles<StoredBooks> {
 
   /** A character's book in the campaign's file; undefined for none. */
   of(campaignId: string, characterId: string): StoredBook | undefined {
-    const stored = this.entries().find((entry) => entry.id === campaignId);
+    const stored = this.filed(campaignId);
     return stored ? bookIn(stored, characterId) : undefined;
   }
 
-  /** The books of the campaign's file as it holds them, by key; one that did not change is the same object. */
-  filed(campaignId: string): Readonly<Record<string, unknown>> {
-    const books = this.entries().find((entry) => entry.id === campaignId)?.books;
-    return isRecord(books) ? books : {};
+  /** The campaign's file as it is held now; undefined for none. A book in it that did not change is the same object (`booksApart`). */
+  filed(campaignId: string): StoredBooks | undefined {
+    return this.entries().find((entry) => entry.id === campaignId);
   }
 
   /** Whether `change` can be made: the campaign has a books file of a format this Atlas writes, or a folder to create one in. */
   canChange(campaignId: string): boolean {
-    const stored = this.entries().find((entry) => entry.id === campaignId);
+    const stored = this.filed(campaignId);
     return stored ? isWritable(stored) : CampaignFiles.forApp(this.app)?.pathOf(campaignId) != null;
   }
 
@@ -66,7 +64,7 @@ export class CampaignBooks extends RecordFiles<StoredBooks> {
    * the disk holds once the write lands, so anything random or timed is drawn before and passed in.
    */
   change(campaignId: string, change: (stored: StoredBooks) => StoredBooks): boolean {
-    const stored = this.entries().find((entry) => entry.id === campaignId);
+    const stored = this.filed(campaignId);
     if (stored) {
       if (!isWritable(stored)) return false;
       this.update(campaignId, change);
