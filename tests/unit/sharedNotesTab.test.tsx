@@ -43,6 +43,15 @@ describe('the tab with what a player shares', () => {
     expect(document.body.textContent).not.toContain('MINE ALONE');
   });
 
+  it('shows a note and a pin of one id each', () => {
+    const failed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    books.set('player:p1', { ...EMPTY_BOOK, notes: [{ id: id(1), title: 'The ford', body: '', at: 1, shared: 'gm' }], pins: [{ id: id(1), x: 0, y: 0, kind: 'note', title: 'The mill', body: '', shared: 'gm' }] });
+    show();
+    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['The ford', 'The mill']);
+    expect(failed).not.toHaveBeenCalled();
+    failed.mockRestore();
+  });
+
   it('follows what is shared while it is open', () => {
     show();
     expect(screen.getByText(/Ana shares nothing/)).toBeTruthy();

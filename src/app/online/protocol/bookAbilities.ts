@@ -1,7 +1,8 @@
 import { bookLine, MAX_BOOK_TITLE } from './bookText.ts';
 import { isRecord } from './shape.ts';
 import { parseCounter, type SheetCounter } from './sheetCounters.ts';
-import { isFieldKey, isSheetKey, MAX_SHEET_OPTIONS, optionalSheetLine, parseLines, parseSheetRaw, parseSheetText, spendText, type SheetBudget, type SheetRaw, type SheetText } from './sheetValues.ts';
+import type { AbilityInput } from './bookStatblockEdits.ts';
+import { isBlankValue, isFieldKey, isSheetKey, MAX_SHEET_OPTIONS, optionalSheetLine, parseLines, parseSheetRaw, parseSheetText, spendText, type SheetBudget, type SheetRaw, type SheetText } from './sheetValues.ts';
 
 export const MAX_ABILITY_COMPONENTS = 24;
 export const MAX_ABILITY_TABS = 24;
@@ -33,7 +34,7 @@ export interface AbilityWritten {
 
 /**
  * An ability as the note holds it, references filled in as the card shows it: `key` names it among
- * the list's items (content hash and occurrence). `written` comes only with a list the player edits.
+ * the list's items (`abilityContent` and occurrence). `written` comes only with a list the player edits.
  */
 export interface AbilityEntry {
   readonly key: string;
@@ -43,6 +44,22 @@ export interface AbilityEntry {
   readonly written?: AbilityWritten;
   /** The uses the ability carries itself, named as it is; none where its list has none or it has none. */
   readonly counter?: SheetCounter;
+}
+
+/** An ability as its player is given it to change: as written, where that differs from what shows. The uses it carries are named by the counter it shows. */
+export type NamedAbility = Omit<AbilityInput, 'counter'> & { readonly counter?: Pick<SheetCounter, 'max' | 'reset' | 'regain'> | null };
+
+/**
+ * What names an ability among its list (`AbilityEntry.key`, by `sheetItemKeys`): its name, its text, its parts
+ * and the uses it carries, empty ones left out, written as a note keeps an ability that holds nothing else.
+ * Exactly what its player is shown, so nothing hidden changes a key or can be told by one, and the page works
+ * out the key of what its player writes. How many uses are spent renames nothing.
+ */
+export function abilityContent({ name, text, parts, counter }: NamedAbility, { nameKey = 'name', textKey = 'desc' }: Pick<AbilityComponent, 'nameKey' | 'textKey'>): SheetRaw {
+  return {
+    [nameKey]: name, ...(text !== '' && { [textKey]: text }), ...Object.fromEntries(Object.entries(parts).filter(([, value]) => !isBlankValue(value))),
+    ...(counter && { counter: { max: counter.max, ...(counter.reset !== null && { reset: counter.reset }), ...(counter.regain !== null && { regain: counter.regain }) } }),
+  };
 }
 
 /** What an ability's `written` spends of the budget beside its text: its name and parts, as `takeAbility` counts them. */

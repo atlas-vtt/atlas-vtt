@@ -21,7 +21,7 @@
     "src/app/online/gm/OnlineTable.ts": 450,
     "src/app/online/gm/TableConnection.ts": 400,
     "src/app/online/gm/assets/AssetPublisher.ts": 350,
-    "src/app/online/gm/book/BookShare.ts": 407,
+    "src/app/online/gm/book/BookShare.ts": 414,
     "src/app/online/gm/dock/Dock.ts": 350,
     "src/app/online/gm/dock/panelModel.ts": 400,
     "src/app/online/gm/log/TableLog.ts": 350,

@@ -47,7 +47,7 @@ function OwnersNotes({ app, owner }: { readonly app: App; readonly owner: Invent
   return (
     <div className="atlas-shared-notes">
       {shared.map((entry) => (
-        <article key={`${entry.pin ?? 'note'}:${entry.id}`} className="atlas-shared-notes__note">
+        <article key={`${entry.pin === undefined ? 'note' : 'pin'}:${entry.id}`} className="atlas-shared-notes__note">
           <h3 className="atlas-shared-notes__title">{nameOf(entry)}</h3>
           <p className="atlas-shared-notes__meta">{metaOf(entry)}</p>
           {entry.body !== '' && <div className="atlas-shared-notes__text">{plainWords(entry.body)}</div>}

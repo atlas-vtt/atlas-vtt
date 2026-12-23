@@ -156,6 +156,28 @@ describe('a player changing their own character\'s statblock at a running table'
       opened.online.stop();
     });
 
+    it('tells nothing of what its player may not change: a guess that is right is answered as any other', async () => {
+      const secret: TemplateField[] = [{ key: 'dc', label: 'DC', type: 'number' }, { key: 'plots', label: 'Plots', type: 'entries', entry: {} }, { key: 'seen', label: 'Seen', type: 'text' }];
+      const shows: TemplateBlock[] = [{ id: 'dc000001', type: 'stat', field: 'dc', look: 'run-in' }, { id: 'plots001', type: 'entries', field: 'plots' }, { id: 'seen0001', type: 'stat', field: 'seen', look: 'run-in' }];
+      const template: StatblockTemplate = { ...templateOf([...FIELDS, ...secret], [...BLOCKS, ...shows]), players: { dc: 'hidden', plots: 'hidden', seen: 'read' } };
+      notes.put(PATH, template, NOTE.replace(TEMPLATE.id, template.id).replace('tags:', 'dc: 17\nseen: Old\nplots:\n  - name: Betrayer\ntags:').replace('    desc: Hits twice.', '    desc: Hits twice.\n    curse: 3'));
+      const opened = await table();
+      let n = 0;
+      const guess = (edit: object, held: SheetRaw): void => opened.from(ANA, { ...edit, n: (n += 1), by: PHONE, on: on(opened, held) });
+      const field = (key: string, was: SheetRaw): void => guess({ t: 'book-field', key, base: sheetBase(was), value: 1 }, sheetBase(was));
+      const add = (list: string, held: readonly { readonly [key: string]: SheetRaw }[]): void => guess({ t: 'book-ability', op: 'add', list, after: null, entry: { name: 'Roar', text: '', parts: {} } }, sheetItemKeys(held));
+      for (const dc of [16, 17, 18]) field('dc', dc);
+      for (const seen of ['Old', 'New']) field('seen', seen);
+      for (const plots of [[], [{ name: 'Betrayer' }], [{ name: 'Friend' }]]) add('plots', plots);
+      expect(answers(opened)).toEqual(Array.from({ length: 8 }, (_, at) => [PHONE, at + 1, 'both']));
+      // The abilities they may change go by what they are shown of them: a key the sheet leaves out is no part of it.
+      add('actions', [{ name: 'Cleave', desc: 'Hits twice.', curse: 3 }]);
+      add('actions', [{ name: 'Cleave', desc: 'Hits twice.' }]);
+      await advance(BOOK_POLL_MS);
+      expect(answers(opened).slice(8)).toEqual([[PHONE, 9, 'both'], [PHONE, 10, 'taken']]);
+      opened.online.stop();
+    });
+
     it('is to come again while its note is being read anew, and then taken', async () => {
       const opened = await table();
       notes.templatesChanged();

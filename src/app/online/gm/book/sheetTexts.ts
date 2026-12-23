@@ -12,6 +12,9 @@ export interface SheetTextAsset {
 /** A text cut to what one asset holds, never inside a character of two units. */
 const withinAsset = (text: string): string => (text.length > ASSET_CAPS.text ? text.slice(0, ASSET_CAPS.text).replace(/[\ud800-\udbff]$/, '') : text);
 
+/** A text as players read it: without the GM's comments (a template's own words may hold one too), cleaned as a book's text. */
+export const sheetTextOf = (value: string): string => bookText(withinAsset(textForPlayers(value, 'a statblock')), ASSET_CAPS.text) ?? '';
+
 /**
  * The whole texts a drawn statblock names by hash. Hashing takes a promise, so a statblock is drawn
  * twice: the first time names every text longer than its opening (`wanted`), the texts are hashed
@@ -41,9 +44,9 @@ export class SheetTexts {
     if (link !== null) this.names.set(abilityLinkTarget(list, key), link);
   }
 
-  /** A text as the sheet carries it: without the GM's comments (a template's own words may hold one too), cleaned as a book's text, its opening cut at a word, and the whole text by hash where it is longer. */
+  /** A text as the sheet carries it: its opening cut at a word, and the whole text by hash where it is longer. */
   of(value: string): SheetText {
-    const text = bookText(withinAsset(textForPlayers(value, 'a statblock')), ASSET_CAPS.text) ?? '';
+    const text = sheetTextOf(value);
     const opening = openingOf(text, MAX_SHEET_TEXT);
     if (opening === text) return { opening };
     this.wanted.add(text);

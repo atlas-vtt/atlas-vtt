@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseGmMessage, sheetBase, sheetItemKeys, type BookStatblock } from '../../../../src/app/online/protocol/index.ts';
+import { parseGmMessage, sheetBase, sheetItemKeys, sheetFields, type BookStatblock } from '../../../../src/app/online/protocol/index.ts';
 import { BOOK_POLL_MS, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
-import { sentFields } from '../../../../src/app/online/gm/book/statblockChecks.ts';
 import { setStatblockGate } from '../../../../src/app/online/gm/book/statblockGate.ts';
 import type { StatblockTemplate, TemplateBlock, TemplateField } from '../../../../src/app/statblocks/model/templateTypes';
 import { workspace } from './fakeTable.ts';
@@ -105,7 +104,7 @@ function statblocks(messages: readonly PageMessage[]): (BookStatblock | null)[] 
   });
 }
 
-const offered = (statblock: BookStatblock | null | undefined): string[] => [...new Set(statblock ? sentFields(statblock).map(({ key }) => key) : [])].sort();
+const offered = (statblock: BookStatblock | null | undefined): string[] => [...new Set(statblock ? sheetFields(statblock).map(({ key }) => key) : [])].sort();
 
 describe('a comment of the GM\'s in a character\'s statblock at a running table', () => {
   let notes: StatblockNotes;

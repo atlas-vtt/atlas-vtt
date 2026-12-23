@@ -1,9 +1,6 @@
-import { sheetBase, type BookAbilityMessage, type BookFieldMessage, type BookListMessage, type BookStatblock, type SheetRaw, type WriteOutcome } from '../../protocol/index.ts';
-import { fieldByKey } from '../../../statblocks/model/fieldKeys';
+import { heldInStatblock, sheetFields, type BookStatblock, type SheetRaw, type StatblockEditMessage, type WriteOutcome } from '../../protocol/index.ts';
 import type { ResolvedStatblock } from '../../../statblocks/model/resolvedTypes';
-import { withHeaderFields } from '../../../statblocks/model/templateHeader';
 import type { NotePatch } from '../../../statblocks/notes/patchTypes';
-import { keyedEntryItems } from '../../../statblocks/values/entryKeys';
 import { checkAbilityEdit } from './abilityEdit.ts';
 import type { PlayedCharacter } from './characters.ts';
 import { checkFieldEdit, checkMaxFieldEdit } from './fieldEdit.ts';
@@ -47,8 +44,6 @@ export function readOnlySheetText(path: string): string {
   return t('online.sheet.templateMissing', { note });
 }
 
-/** A player's edit of their character's statblock: a value, an entry of a list, or an ability. */
-type StatblockEditMessage = BookFieldMessage | BookAbilityMessage | BookListMessage;
 export const isStatblockEdit = (message: { readonly t: string }): message is StatblockEditMessage => message.t === 'book-field' || message.t === 'book-ability' || message.t === 'book-list';
 
 /** A player's edit checked by the check for its kind. */
@@ -145,13 +140,10 @@ export class StatblockShare {
     return path === null || (this.sheets.checkable(path) && !this.sheets.isWriting(path) && this.sentTo.get(player)?.path === path);
   }
 
-  /** What a character's note holds now of the value or the list an edit is about, by the names their page knows it by (`writeBase`); null for nothing. */
-  held({ statblockPath: path }: PlayedCharacter, message: StatblockEditMessage): SheetRaw {
-    const template = path === null ? null : this.sheets.resolved(path)?.template;
-    const field = template ? fieldByKey(withHeaderFields(template).fields, message.t === 'book-ability' ? message.list : message.key) : undefined;
-    const read = path === null || field === undefined ? undefined : this.sheets.read(path, field);
-    if (read === undefined) return null;
-    return message.t === 'book-ability' ? keyedEntryItems(read.value).map(({ key }) => key) : sheetBase(read.value);
+  /** What the thing an edit is about reads now, off the character's statblock as its player is shown it (`heldInStatblock`); undefined where they are not offered to change it. */
+  held(character: PlayedCharacter, message: StatblockEditMessage): SheetRaw | undefined {
+    const { statblockPath: path, key, drawnWith } = character;
+    return heldInStatblock(path === null ? null : this.sheets.sheet(path, key, drawnWith.definitions, drawnWith.resources), message);
   }
 
   /** A player's edit of their own character's statblock; `done` hears what became of it, before the statblock that holds it goes. */
@@ -212,16 +204,7 @@ export class StatblockShare {
  */
 function showsAsSent(sent: BookStatblock, message: StatblockEditMessage): boolean {
   if (message.t !== 'book-field' || message.cell !== undefined) return false;
-  const values = fieldValues(sent, message.key);
+  const fields = sheetFields(sent).filter((field) => field.key === message.key);
   const asked = JSON.stringify(message.value);
-  return values.length > 0 && values.every((value) => JSON.stringify(value) === asked);
-}
-
-/** The values a statblock offers its player to change under `key`, wherever it shows them. */
-function fieldValues(node: unknown, key: string): unknown[] {
-  if (Array.isArray(node)) return node.flatMap((child) => fieldValues(child, key));
-  if (node === null || typeof node !== 'object') return [];
-  const record = node as Record<string, unknown>;
-  const own = record.key === key && typeof record.base === 'string' && typeof record.type === 'string' ? [record.value] : [];
-  return [...own, ...Object.values(record).flatMap((child) => fieldValues(child, key))];
+  return fields.length > 0 && fields.every(({ value }) => JSON.stringify(value) === asked);
 }

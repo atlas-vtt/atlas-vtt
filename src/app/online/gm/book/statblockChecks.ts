@@ -1,4 +1,4 @@
-import { bookLine, MAX_BOOK_TITLE, MAX_SHEET_LIST, type BookStatblock, type SheetField, type SheetNode, type SheetRaw, type SheetValue } from '../../protocol/index.ts';
+import { bookLine, MAX_BOOK_TITLE, MAX_SHEET_LIST, type BookStatblock, type SheetRaw } from '../../protocol/index.ts';
 import type { ResolvedStatblock } from '../../../statblocks/model/resolvedTypes';
 import { withHeaderFields } from '../../../statblocks/model/templateHeader';
 import type { FieldValue, StatblockTemplate, TemplateField } from '../../../statblocks/model/templateTypes';
@@ -39,9 +39,6 @@ export function editableTemplate(inputs: EditInputs): StatblockTemplate | null {
 export function writtenValue(key: string, read: FieldRead, value: FieldValue | undefined): WrittenValue {
   return { key, cleared: read.key === key ? [] : [read.key], value };
 }
-
-/** A value that clears its field: its key is deleted, as the note pane does. */
-export const clears = (value: SheetRaw): boolean => value === null || value === '' || (Array.isArray(value) && value.length === 0);
 
 /** A line as a page writes it: already one clean line within a title's length. */
 export const isLine = (value: unknown): value is string => typeof value === 'string' && bookLine(value, MAX_BOOK_TITLE) === value;
@@ -143,22 +140,3 @@ export const amongOptions = (value: SheetRaw, options: readonly string[] | undef
 /** A list of plain values, each a line or a number. */
 export const isPlainList = (value: SheetRaw): value is readonly (string | number)[] =>
   Array.isArray(value) && value.length <= MAX_SHEET_LIST && value.every((item: SheetRaw) => isLine(item) || typeof item === 'number');
-
-/** Every value of a sent statblock the player may change, wherever the sheet shows it. */
-export function sentFields(statblock: BookStatblock): SheetField[] {
-  const fields: SheetField[] = [];
-  const ofValue = (value: SheetValue | undefined): void => void (value?.field && fields.push(value.field));
-  const walk = (nodes: readonly SheetNode[]): void => {
-    for (const node of nodes) {
-      if (node.k === 'section' || node.k === 'row') walk(node.nodes);
-      else if (node.k === 'tabs') for (const tab of node.tabs) walk(tab.nodes);
-      else if (node.k === 'value') ofValue(node.value);
-      else if (node.k === 'metric') node.values.forEach(ofValue);
-      else if ((node.k === 'table' || node.k === 'track' || node.k === 'counters') && node.field !== null) fields.push(node.field);
-    }
-  };
-  Object.values(statblock.sigils).forEach(ofValue);
-  walk(statblock.blocks);
-  return fields;
-}
-

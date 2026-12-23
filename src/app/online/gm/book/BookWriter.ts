@@ -47,12 +47,12 @@ export class BookWriter {
     return writingsIn(this.at.writingBooks.of(player, character).map((key) => this.at.shelf.of(key)));
   }
 
-  /** What the thing a write is about reads now (`WriteStamp.on`). */
-  private baseOf(from: string, character: PlayedCharacter | null, message: PlayerBookMessage): string {
+  /** What the thing a write is about reads now as its player is shown it (`WriteStamp.on`); null where it is not theirs to change. */
+  private baseOf(from: string, character: PlayedCharacter | null, message: PlayerBookMessage): string | null {
     if (isWriting(message)) return writeBase(null, heldInBook({ ...EMPTY_BOOK, ...this.writingsOf(from, character), character: null }, message));
-    if (character === null) return writeBase(null, null);
+    if (character === null) return null;
     const held = isStatblockEdit(message) ? this.at.statblocks.held(character, message) : heldInBook({ ...this.at.shelf.of(character.key), character: character.sheet }, message);
-    return writeBase(character.sheet.who ?? null, held);
+    return held === undefined ? null : writeBase(character.sheet.who ?? null, held);
   }
 
   /** Writes what a player sent: a note or pin into their books, anything else into their character's book; `done` hears what became of it. */
@@ -63,6 +63,7 @@ export class BookWriter {
     if (message === null || !mayWrite) return done('refused');
     const ofSheet = message.t === 'book-resource' || isStatblockEdit(message);
     if (stamp !== null && ofSheet && character !== null && !this.at.statblocks.isShown(from, character)) return done('later');
+    // What they may not change, or another character's, never compares: the answer says nothing of what it holds.
     if (stamp?.on !== undefined && stamp.on !== this.baseOf(from, character, message)) return done('both');
     const quests = new Set(this.ports.quests().map((quest) => quest.id));
     if (isWriting(message)) {

@@ -30,6 +30,7 @@ export * from './bookVeil.ts';
 export * from './bookRest.ts';
 export * from './bookStatblock.ts';
 export * from './bookStatblockEdits.ts';
+export * from './bookStatblockFields.ts';
 export * from './bookTaken.ts';
 export * from './bookWriteBase.ts';
 export * from './writingShare.ts';

@@ -1,5 +1,5 @@
 import {
-  bookLine, MAX_BOOK_TITLE, MAX_SHEET_OPTIONS, parseSheetField, parseSheetRaw, sheetBase, type SheetField, type SheetFieldType, type SheetRaw,
+  bookLine, MAX_BOOK_TITLE, MAX_SHEET_OPTIONS, isBlankValue, parseSheetField, parseSheetRaw, sheetBase, type SheetField, type SheetFieldType, type SheetRaw,
 } from '../../protocol/index.ts';
 import type { ResourceDefinition, ResourceValue } from '../../../resources/resourceTypes';
 import type { SheetState } from '../../../statblocks/render/sheetState';
@@ -47,11 +47,17 @@ function sheetOptions(options: readonly string[] | undefined): string[] | null |
   return lines.every((line, index): line is string => line !== null && line === options[index]?.trim()) ? lines : null;
 }
 
+/** A stored value as its player is given it to change: blank for one the note holds nothing of; undefined where a sheet cannot hold it. */
+export function givenValue(stored: unknown): SheetRaw | undefined {
+  const value = stored === undefined ? null : parseSheetRaw(stored);
+  return value !== undefined && isBlankValue(value) ? null : value;
+}
+
 /**
  * What a player may change of a field, or null where they may not: the template lets them
  * (`playerAccess`), the statblock may be changed at all, the field has a type a page edits, and its
- * value is small enough to come back in one edit. `base` names the value the note holds now, as the
- * GM's Atlas names it (`sheetBase`), so an edit made against an older value is refused.
+ * value is small enough to come back in one edit. `base` names that very value (`sheetBase`), so an
+ * edit made against an older one is refused.
  */
 export function sheetFieldOf(build: SheetBuild, key: FieldKey, block?: TemplateBlock): SheetField | null {
   if (!build.editable || playerAccess(build.template, key) !== 'edit' || (block && blockAccess(build.template, block) !== 'edit')) return null;
@@ -59,13 +65,13 @@ export function sheetFieldOf(build: SheetBuild, key: FieldKey, block?: TemplateB
   const type = field ? FIELD_TYPES[field.type] : undefined;
   if (!field || !type) return null;
   const stored = readField(build.record, field).value;
-  const value: SheetRaw | undefined = stored === undefined ? null : parseSheetRaw(stored);
+  const value = givenValue(stored);
   const options = sheetOptions(field.options);
   if (value === undefined || options === null || jsonBytes(value) > MAX_EDITED_BYTES) return null;
   const unit = clippedLine(field.unit, MAX_BOOK_TITLE);
   // The parser is the page's: a field it would refuse is offered as a value to read.
   return parseSheetField({
-    key: field.key, base: sheetBase(stored), type, value,
+    key: field.key, base: sheetBase(value), type, value,
     ...(options !== undefined && { options }),
     ...(field.open === true && { open: true }),
     ...(field.several === true && { several: true }),

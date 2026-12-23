@@ -269,7 +269,7 @@ export class BookShare {
       this.party.reads(from, body.bag === true);
       this.shared.reads(from, body.shared === true);
       this.rests.party.reached(from);
-      if (this.mapForms.draws(from, { tiles: body.tiles === true, fog: body.fog === true })) this.passes.of([from]);
+      if (this.mapForms.draws(from, { tiles: body.tiles === true, fog: body.fog === true }, () => this.rate.take(from, this.ports.now()))) this.passes.of([from]);
       return true;
     }
     if (body.t === 'book-token') return this.follow(from, body);

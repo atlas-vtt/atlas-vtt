@@ -243,6 +243,19 @@ describe('a stamped write', () => {
     expect(kept.read(ANA_OWN)?.notes).toHaveLength(BOOK_BURST + 1);
   });
 
+  it('are held back by a page that asks for its maps another way again and again', async () => {
+    const before = table.pages.of(ANA).all('book-taken').length;
+    for (let turn = 0; turn < 2 * BOOK_BURST; turn += 1) table.from(ANA, { ...PARTS, tiles: turn % 2 === 0 });
+    table.from(ANA, { ...note(1), ...as(1) });
+    expect(answers(ANA).slice(before)).toEqual([[1, 'later']]);
+    // The same word again costs nothing: a page says it with every book.
+    await advance(60_000);
+    table.from(ANA, PARTS);
+    for (let turn = 0; turn < 2 * BOOK_BURST; turn += 1) table.from(ANA, PARTS);
+    table.from(ANA, { ...note(1), ...as(1) });
+    expect(answers(ANA).at(-1)).toEqual([1, 'taken']);
+  });
+
   it('made on something else than what is there now is not made: its player hears so, then what is there', async () => {
     table.from(ANA, note(1, 'The ford', 'Deep'));
     const read = (body: string): string => writeBase(null, { title: 'The ford', body, quest: null });

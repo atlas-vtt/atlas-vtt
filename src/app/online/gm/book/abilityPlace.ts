@@ -8,19 +8,23 @@ import { keyedEntryItems } from '../../../statblocks/values/entryKeys';
 import { entryNameKey, entryTextKey, entryTextKeyOf, listedEntryRecord } from '../../../statblocks/values/entryValues';
 import type { FieldRead } from '../../../statblocks/values/fieldValues';
 import { MAX_ABILITIES } from '../../protocol/index.ts';
+import { keyedAbilities, type AbilityNaming } from './shownAbilities.ts';
 import { writtenValue, type CheckedEdit } from './statblockChecks.ts';
 
-/** A list of abilities a player's edit names: its field, and what the note holds of it. */
+/** A list of abilities a player's edit names: its field, what the note holds of it, and what its abilities go by. */
 export interface HeldList {
   readonly field: TemplateField;
   readonly read: FieldRead;
+  /** How the component it stands in names its abilities. */
+  readonly naming: AbilityNaming;
 }
 
 /** Whether the note keeps the list as one the writer changes item by item. */
 const inPlace = ({ read }: HeldList): boolean => Array.isArray(read.value) && !read.viaFormerKey;
 
-const itemsOf = ({ read }: HeldList): readonly FieldValue[] => (Array.isArray(read.value) ? read.value : keyedEntryItems(read.value).map((entry) => entry.item));
-const indexOf = ({ read }: HeldList, key: string): number | undefined => keyedEntryItems(read.value).find((entry) => entry.key === key)?.index;
+export const itemsOf = ({ read }: HeldList): readonly FieldValue[] => (Array.isArray(read.value) ? read.value : keyedEntryItems(read.value).map((entry) => entry.item));
+/** Where the ability its player names by `key` stands in the stored list; undefined for none. */
+export const placeOf = ({ field, read, naming }: HeldList, key: string): number | undefined => keyedAbilities(read.value, field.entry, naming).find((ability) => ability.key === key)?.index;
 
 /** The edit that leaves `list` with `items`, written whole against what the note holds: a list changed meanwhile refuses it. */
 const whole = ({ field, read }: HeldList, items: readonly FieldValue[]): CheckedEdit => ({
@@ -41,7 +45,7 @@ function asIn(item: FieldValue, from: EntryShape | undefined, to: EntryShape | u
 /** Sets how many uses of an ability are spent; null where it is gone or carries none. */
 export function usedAbility(list: HeldList, message: Extract<BookAbilityMessage, { op: 'use' }>): CheckedEdit | null {
   const items = itemsOf(list);
-  const at = indexOf(list, message.key);
+  const at = placeOf(list, message.key);
   const item = at === undefined ? undefined : items[at];
   const row = entryCounter(item, list.field.entry);
   if (at === undefined || item === undefined || row === null || message.used > row.max) return null;
@@ -58,11 +62,11 @@ export function usedAbility(list: HeldList, message: Extract<BookAbilityMessage,
  */
 export function movedAbility(from: HeldList, to: HeldList, message: Extract<BookAbilityMessage, { op: 'move' }>): CheckedEdit | null {
   const items = itemsOf(from);
-  const at = indexOf(from, message.key);
+  const at = placeOf(from, message.key);
   const item = at === undefined ? undefined : items[at];
   const isSameList = from.field.key === to.field.key;
   if (at === undefined || item === undefined || (isSameList && message.after === message.key)) return null;
-  const after = message.after === null ? -1 : indexOf(to, message.after);
+  const after = message.after === null ? -1 : placeOf(to, message.after);
   if (after === undefined) return null;
   const without = items.filter((_, index) => index !== at);
   const others = itemsOf(to);

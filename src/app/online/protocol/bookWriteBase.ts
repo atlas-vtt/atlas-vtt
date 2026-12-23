@@ -5,8 +5,9 @@ import { sheetBase, type SheetRaw } from './sheetValues.ts';
 
 /**
  * What names the state a write was made on (`WriteStamp.on`): the character it goes to (`BookCharacter.who`,
- * null for the player's own notes and pins) and what the thing it changes read (`held`). Page and GM's Atlas
- * each work it out over their own book, so a write is made only on what its player saw.
+ * null for the player's own notes and pins) and what the thing it changes read (`held`: `heldInBook`,
+ * `heldInStatblock`). Page and GM's Atlas each work it out by the same function, over the page's book and over
+ * what the GM's Atlas shows that player, so a write is made only on what its player saw.
  */
 export const writeBase = (who: string | null, held: SheetRaw): string => sheetBase([who, held]);
 
