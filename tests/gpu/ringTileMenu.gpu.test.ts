@@ -19,7 +19,7 @@ it('opens a ring\'s menu at the pointer, above the panel', async () => {
   const anchor = document.body.appendChild(document.createElement('button'));
   anchor.style.cssText = 'position: fixed; left: 300px; top: 200px; width: 120px; height: 32px';
   render(React.createElement(RingPopover, { anchor, label: 'Ring', onClose: () => undefined },
-    React.createElement(RingPanel, { app, values: [{ ring: undefined, colour: null, background: undefined, over: false }], look: { ring: null, colour: null, background: null, art: { picture: null, scale: 1, x: 0, y: 0 }, over: null, effects: [] }, art: null, onChange: () => undefined })));
+    React.createElement(RingPanel, { app, values: [{ ring: undefined, colour: null, background: undefined, over: false }], look: { shown: { ring: null, colour: null, background: null, art: { picture: null, scale: 1, x: 0, y: 0 }, over: null, effects: [] }, pictureUrl: () => null }, art: null, onChange: () => undefined })));
   await new Promise((resolve) => setTimeout(resolve, 200));
   const tile = document.querySelector<HTMLElement>('.atlas-ring-tile__choose[aria-label="Oak"]')!;
   const box = tile.getBoundingClientRect();
