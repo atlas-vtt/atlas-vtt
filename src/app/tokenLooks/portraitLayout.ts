@@ -180,9 +180,11 @@ export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | 
       classes.push(`${MODIFIER}backed`);
       Object.assign(style, { '--atlas-look-back': inset(part.box, view), '--atlas-look-back-paint': paint }, clipStyle(part.clip, '--atlas-look-back', shape, ['--atlas-look-back-clip', 'none']));
     } else if (part.part === 'over' && shownArt !== null) {
+      const mask = shown.over?.kind === 'mask' ? pictureUrl(shown.over.mask) : null;
+      // Unmasked, the whole picture would lie over the ring: until its mask is there none does, as on the map.
+      if (shown.over?.kind === 'mask' && mask === null) continue;
       classes.push(`${MODIFIER}over`);
       const below = part.cut === 'below' ? Math.min(1, Math.max(0, (part.box.y + part.box.height) / part.box.height)) : 0;
-      const mask = shown.over?.kind === 'mask' ? pictureUrl(shown.over.mask) : null;
       Object.assign(style, {
         '--atlas-look-over': inset(part.box, view),
         '--atlas-look-over-image': cssUrl(shownArt),
@@ -194,7 +196,8 @@ export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | 
       const effect = shown.effects[part.index];
       // Its still: a moving one may be a video, which no stylesheet can paint.
       const url = effect ? pictureUrl(effect.picture) : null;
-      if (effect && url !== null) effects.push({ behind: effect.at === 'behind', style: { '--atlas-look-effect': inset(part.box, view), '--atlas-look-effect-image': cssUrl(url) } });
+      const tint = effect?.tinted && shown.colour !== null ? { '--atlas-look-effect-tint': shown.colour } : {};
+      if (effect && url !== null) effects.push({ behind: effect.at === 'behind', style: { '--atlas-look-effect': inset(part.box, view), '--atlas-look-effect-image': cssUrl(url), ...tint } });
     }
   }
   // Layers of their own stack below and above the token's parts only within the portrait.

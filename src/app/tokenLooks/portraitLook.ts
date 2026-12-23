@@ -48,9 +48,9 @@ interface LibraryToken extends LookHolder {
 }
 
 /**
- * What a portrait of a library token resolves its look from: the token by its id, its own look and switch carried
- * along for a source that does not know the library. Art no library token is known for wears the default ring.
+ * What a portrait of a library token resolves its look from: the token by its id, its record's look and switch carried
+ * along for a source that knows no library token of that id. Art no library token is known for wears the default ring.
  */
 export function libraryTokenSubject(token: LibraryToken | null): LookSubject {
-  return token ? { assetId: token.id, imagePath: token.imagePath ?? '', look: token.look, showRing: token.showRing } : { imagePath: '' };
+  return token ? { assetId: token.id, imagePath: token.imagePath ?? '', library: { look: token.look, showRing: token.showRing } } : { imagePath: '' };
 }

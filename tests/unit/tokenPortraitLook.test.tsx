@@ -12,7 +12,7 @@ import { TokenLookResolver } from '../../src/app/services/tokenLooks/TokenLookRe
 import { shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 import { installLookSource } from '../../src/app/tokenLooks/lookSource';
 import type { PortraitLook } from '../../src/app/tokenLooks/portraitLayout';
-import { portraitLookOf } from '../../src/app/tokenLooks/portraitLook';
+import { libraryTokenSubject, portraitLookOf } from '../../src/app/tokenLooks/portraitLook';
 import { resolveShownLook } from '../../src/app/tokenLooks/resolveLook';
 import type { PictureRef, ShownRing } from '../../src/app/tokenLooks/shownLook';
 
@@ -115,6 +115,21 @@ describe('a portrait following its token\'s look', () => {
     act(() => vault.change([goblin({ ring: null })]));
     expect(portrait().classList.contains('atlas-token-portrait--unframed')).toBe(true);
     expect(portrait().querySelector('.atlas-token-ring')).toBeNull();
+  });
+
+  it('of a library token follows the library, never the record it was handed, which may be older', () => {
+    const vault = library([goblin({ ring: 'ring_sun' })]);
+    stops.push(vault.stop);
+    const handed = goblin({ ring: 'ring_sun' });
+    const view = render(<TokenLookPortrait src="art.webp" alt="" token={libraryTokenSubject(handed)} />);
+    const portrait = (): HTMLElement => view.container.querySelector<HTMLElement>('.atlas-token-portrait')!;
+    expect(portrait().style.getPropertyValue('--atlas-look-ring-image')).toContain('sun');
+    act(() => vault.change([goblin({ ring: null })]));
+    expect(portrait().querySelector('.atlas-token-ring')).toBeNull();
+    act(() => vault.change([goblin({ ring: 'atlas:wood' })]));
+    expect(portraitLookOf(libraryTokenSubject(goblin({ ring: 'atlas:oak' }))).shown.ring?.id).toBe('atlas:wood');
+    // A record the library does not hold (yet) shows as it was handed.
+    expect(portraitLookOf(libraryTokenSubject({ ...goblin({ ring: 'atlas:oak' }), id: 'not-in-the-index' })).shown.ring?.id).toBe('atlas:oak');
   });
 
   it('built with the DOM is dressed anew when its look changes, and no more once stopped', () => {
