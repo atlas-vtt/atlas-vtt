@@ -23,8 +23,10 @@ function isUntouchedCrop(preview: TokenPreview, framed: boolean): boolean {
  * reused when it made exactly that (an untouched crop, the whole image), so the
  * upload is decoded once; otherwise the image is converted now.
  */
-export async function prepareSaveImage(file: File, preview: TokenPreview, framed: boolean, context: SaveImageContext, signal?: AbortSignal): Promise<ProcessedImage> {
+export async function prepareSaveImage(file: File, preview: TokenPreview, framed: boolean, context: SaveImageContext, signal?: AbortSignal, cutOut = false): Promise<ProcessedImage> {
   if (await keptArtOf(context.mode, file)) return (await context.waitForOptimized(preview.id, 'whole')) ?? optimizeUpload(file, context.mode, { signal, thumbnail: true });
+  // Art cut out of its paper for vellum chosen by hand: no conversion made ahead of time is that.
+  if (cutOut && context.mode === 'token') return cropTokenImage(file, preview.imageScale, preview.imagePosition, signal, false, framed, true);
   if (context.mode === 'token' && !framed && !isUntouchedCrop(preview, framed)) {
     return cropTokenImage(file, preview.imageScale, preview.imagePosition, signal, false, false);
   }
@@ -39,11 +41,15 @@ export async function prepareSaveImage(file: File, preview: TokenPreview, framed
  * Starts preparing every preview's image at once; the image workers bound how
  * many run together, and the caller registers assets in order as they finish.
  */
-export function prepareSaveImages(previews: readonly TokenPreview[], framed: (preview: TokenPreview) => boolean, context: SaveImageContext, signal: AbortSignal): Map<string, Promise<ProcessedImage>> {
+export function prepareSaveImages(
+  previews: readonly TokenPreview[], framed: (preview: TokenPreview) => boolean, context: SaveImageContext, signal: AbortSignal,
+  cutOut: (preview: TokenPreview) => Promise<boolean> = () => Promise.resolve(false),
+): Map<string, Promise<ProcessedImage>> {
   const prepared = new Map<string, Promise<ProcessedImage>>();
   for (const preview of previews) {
-    if (!preview.file) continue;
-    const image = prepareSaveImage(preview.file, preview, framed(preview), context, signal);
+    const file = preview.file;
+    if (!file) continue;
+    const image = cutOut(preview).then((cut) => prepareSaveImage(file, preview, framed(preview), context, signal, cut));
     // Failures surface when the caller awaits this preview; previews it never reaches must not raise unhandled rejections.
     image.catch(() => undefined);
     prepared.set(preview.id, image);

@@ -11,6 +11,8 @@ const convert = vi.hoisted(() => vi.fn());
 vi.mock('../../../src/app/packages/components/asset-manager/token-creator/tokenImages', () => ({ convertTokenArt: convert, optimizeUpload: convert }));
 vi.mock('../../../src/app/services/ServiceManager', () => ({ ServiceManager: class {} }));
 vi.mock('../../../src/app/MapLoader', () => ({ MapLoader: { load: vi.fn() } }));
+// A video's first frame stands for it where vellum is painted; jsdom plays no video.
+vi.mock('../../../src/app/pixi/mosaicCanvas/video/videoPoster', () => ({ videoPosterBlob: async () => new Blob(['poster']) }));
 const viewed = vi.hoisted(() => ({ store: null as ViewAtlasStore | null }));
 vi.mock('../../../src/app/soundRemote/remoteMapView', () => ({ remoteMapView: () => (viewed.store ? { getStore: () => viewed.store } : null) }));
 

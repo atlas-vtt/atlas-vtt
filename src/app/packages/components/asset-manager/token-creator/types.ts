@@ -53,6 +53,10 @@ export interface TokenPreview {
   storedArt?: { readonly art: LookArt; readonly url: string } | undefined;
   /** The ring the edited asset's image was stored with; stored without one, it is the whole artwork. */
   storedRing?: boolean;
+  /** The edited token's picture in the vault, which its card shows where it keeps no whole art. */
+  artPath?: string;
+  /** Whether the edited token wore a ring as it was opened: vellum comes by itself only with a ring put on, never to a token only opened. */
+  hadRing?: boolean;
   /** Default footprint saved on the asset; undefined keeps 1×1. */
   size?: number | undefined;
   id: string;

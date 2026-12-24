@@ -28,7 +28,7 @@ import { editInStatblockPane } from './src/app/statblocks/editor/create/entryPoi
 import { registerStatblockFileMenu } from './src/app/statblocks/editor/create/statblockCommands';
 import { registerStatblockInitiativeMenu } from './src/app/initiative/statblockCombatant';
 import { disposeImageProcessing } from './src/app/imageProcessing/imageProcessing';
-import { disposeRingMeasurer } from './src/app/ringPanel/import/ringMeasurer';
+import { disposeRingPanel } from './src/app/ringPanel/vellum/disposeVellum';
 import { disposeSpectralEngine } from './src/app/pixi/spectralEngine/spectralEngineService';
 import { releaseAssetWorkers } from './src/app/pixi/utils/assetLifecycle';
 import { registerLootQueryView } from './src/app/loot/lootQueryView';
@@ -413,7 +413,7 @@ export default class AtlasVTTPlugin extends Plugin {
     DungeonWorkerClient.release(this.app);
     MosaicCanvasService.release(this.app);
     disposeImageProcessing();
-    disposeRingMeasurer();
+    disposeRingPanel();
     disposeSpectralEngine();
     releaseAssetWorkers();
     // Last: what is still mounted in the hosts goes with them.

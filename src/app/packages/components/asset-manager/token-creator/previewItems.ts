@@ -24,6 +24,7 @@ export function previewFromFile(file: File): TokenPreview {
 /** An edited token's card; `framed` tells whether `token` shows a ring (`cardFramed`). */
 export function previewFromEdit(token: EditTokenInput, framed: (card: Pick<TokenPreview, 'look' | 'showRing'>) => boolean): TokenPreview {
   const showRing = token.showRing ?? true;
+  const hadRing = framed({ look: token.look, showRing });
   return {
     id: token.id,
     tags: token.tags,
@@ -31,11 +32,13 @@ export function previewFromEdit(token: EditTokenInput, framed: (card: Pick<Token
     ...(token.look !== undefined && { look: token.look }),
     ...(token.look?.art && token.wholeArtUrl && { storedArt: { art: token.look.art, url: token.wholeArtUrl } }),
     storedRing: showRing,
+    hadRing,
+    ...(token.imagePath && { artPath: token.imagePath }),
     ...(token.size !== undefined && { size: token.size }),
     file: null,
     previewUrl: token.imageUrl,
     name: token.name,
-    ...cropReset({ file: null, storedRing: showRing }, framed({ look: token.look, showRing })),
+    ...cropReset({ file: null, storedRing: showRing }, hadRing),
     isSelected: true,
     isOptimizing: false,
   };

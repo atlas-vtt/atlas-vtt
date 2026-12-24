@@ -9,6 +9,7 @@ import type { CreatedToken, LibraryTokenSummary } from './apiTypes';
 import { apiError } from './apiError';
 import { assetsChanged, NO_COLLECTION, nonEmpty, readArt, readTags, registeredTags, requireCollection } from './apiLibraryShared';
 import { checkLookRing, lookSummary, lookWithInput, readLookInput, storedPictures, type ReadLook } from './apiLooks';
+import { apiLookWithVellum } from './apiVellum';
 import { WrittenPictures } from './apiPictures';
 import { TOKEN_SIZES } from './apiLibraryTypes';
 import { ringSwitch } from '../ringPanel/ringPanelModel';
@@ -114,7 +115,8 @@ export async function createToken(app: App, running: Running, value: unknown): P
   const converted = await stillRunning(running, convertTokenArt(token.art, true));
   const pictures = new WrittenPictures(app, token.name);
   try {
-    const look = token.look && lookWithInput(undefined, token.look, await stillRunning(running, storedPictures(token.look, (source) => pictures.path(source))));
+    const given = token.look && lookWithInput(undefined, token.look, await stillRunning(running, storedPictures(token.look, (source) => pictures.path(source))));
+    const look = await stillRunning(running, apiLookWithVellum(app, { name: token.name, before: null, look: given, showRing: ringSwitch(given, true), picture: converted.image, artChanged: true }, pictures.vellums, running));
     // Written under the index lock, which a delete holds too: a collection deleted while the art converted is not made again.
     const asset = await stillRunning(running, assets.runExclusive(async () => {
       await stillRunning(running, requireCollection('libraryTokens.create', assets, token.collectionId));
@@ -169,8 +171,11 @@ export async function updateToken(app: App, running: Running, id: unknown, value
       if (token?.type !== 'token') return null;
       const tags = change.tags && await stillRunning(running, registeredTags(assets, token.collection, 'tokens', change.tags));
       const changed = await updateConvertedToken(app, assets, token, { ...change.record, ...(tags && { tags }) }, converted);
-      if (change.look === undefined) return { changed, look: changed.look };
-      const look: TokenLook | undefined = change.look && path ? lookWithInput(changed.look, change.look, path) : undefined;
+      const before = { look: changed.look, showRing: changed.showRing !== false };
+      const given: TokenLook | undefined = change.look === undefined ? changed.look : change.look && path ? lookWithInput(changed.look, change.look, path) : undefined;
+      const showRing = change.look === undefined ? before.showRing : ringSwitch(given, changed.showRing);
+      const look = await stillRunning(running, apiLookWithVellum(app, { name: changed.name, before, look: given, showRing, picture: changed.imagePath, artChanged: converted !== null }, pictures.vellums, running));
+      if (change.look === undefined && look === changed.look) return { changed, look };
       // Through the ring sync, which keeps the switch older versions read true on the token and its placed copies.
       await setLibraryTokenLook(app, changed, look, ringSwitch(look, change.look === null ? true : changed.showRing));
       return { changed, look };

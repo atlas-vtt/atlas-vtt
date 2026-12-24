@@ -43,6 +43,7 @@ import { holdsPictures } from '../../ringPanel/heldPictures';
 import { useKeptPictures } from '../../ringPanel/useKeptPictures';
 import { storeHeldPictures } from '../../ringPanel/backgroundPicture';
 import { showNotice } from '../../ui/notice';
+import { DialogVellums } from '../../ringPanel/vellum/dialogVellum';
 
 interface EditTokenValues {
   name: string;
@@ -91,6 +92,14 @@ function EditTokenModalInner({ app, token, initial, definitions, lighting, speed
   const [vision, setVision] = useState(initial.vision);
   const [light, setLight] = useState(initial.light);
   const [ring, setRing] = useState(initial.ring);
+  // What a save stores: the ring as last set, a vellum that came after the last draw included.
+  const ringNow = useRef(initial.ring);
+  const changeRing = (next: EditTokenValues['ring']): void => {
+    ringNow.current = next;
+    setRing(next);
+  };
+  const [vellums] = useState(() => new DialogVellums());
+  useEffect(() => () => vellums.close(), [vellums]);
   // The pictures its ring panel chose from the computer are the dialog's until it closes.
   useKeptPictures(ring.look);
   const saving = useRef(false);
@@ -110,15 +119,20 @@ function EditTokenModalInner({ app, token, initial, definitions, lighting, speed
   const handleSave = (): void => {
     if (saving.current) return;
     saving.current = true;
-    void onSave({
+    const values = {
       name,
       showNameplate,
       speed: positiveNumber(parseNumberInput(speed)),
       maxima: Object.fromEntries(definitions.map(({ key }) => [key, parseNumberInput(maxInputs[key] ?? '')])),
       vision,
       light,
-      ring,
-    }, resourceDefaults).finally(() => { saving.current = false; });
+    };
+    // The vellum the dialog shows, or is still making, is saved with it.
+    vellums.settled(() => {
+      // Cancelled while it waited: nothing is saved.
+      if (!vellums.open) return;
+      void onSave({ ...values, ring: ringNow.current }, resourceDefaults).finally(() => { saving.current = false; });
+    });
   };
 
   useEditTokenKeys(overlayRef, onClose, handleSave);
@@ -143,7 +157,7 @@ function EditTokenModalInner({ app, token, initial, definitions, lighting, speed
               onSpeedChange={setSpeed}
               speedContext={speedContext}
               statblockSpeed={statblockSpeed}
-              ring={<EditTokenRing app={app} token={token} value={ring} onChange={setRing} />}
+              ring={<EditTokenRing app={app} token={token} value={ring} onChange={changeRing} vellums={vellums} />}
             />
             {definitions.length > 0 && (
               <TokenResourcesSection
