@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import { isAutoVellum, vellumOf, vellumToMake, vellumWaits } from '../../tokenLooks/lookVellum';
+import { isAutoVellum, takesAutoVellum, vellumOf, vellumToMake, vellumWaits } from '../../tokenLooks/lookVellum';
 import type { LookBackground, TokenLook, Vellum } from '../../tokenLooks/lookTypes';
 import type { ShownLook, ShownRing } from '../../tokenLooks/shownLook';
 import type { ArtSource, ArtStill } from './artReadings';
@@ -36,10 +36,12 @@ export function vellumAsked(token: LiveVellumToken, byItself = true): { vellum: 
   const { before, after, background } = token;
   const vellum = vellumOf(background);
   const auto = isAutoVellum(background);
-  if (vellum !== null && vellumWaits(background)) return auto && after.ring === null ? null : { vellum, auto };
-  if (after.ring === null) return null;
-  if (byItself && before.ring === null && background === undefined) return { vellum: true, auto: true };
-  if (vellum !== null && (token.artChanged === true || frameOf(before) !== frameOf(after))) return { vellum, auto };
+  if (vellum !== null && vellumWaits(background)) return auto && !takesAutoVellum(after.ring) ? null : { vellum, auto };
+  if (after.ring === null || (auto && !takesAutoVellum(after.ring))) return null;
+  if (byItself && !takesAutoVellum(before.ring) && background === undefined && takesAutoVellum(after.ring)) return { vellum: true, auto: true };
+  // One the ring before hid may have been made for other art than the token has now.
+  const hidden = auto && !takesAutoVellum(before.ring);
+  if (vellum !== null && (token.artChanged === true || hidden || frameOf(before) !== frameOf(after))) return { vellum, auto };
   return null;
 }
 
@@ -61,13 +63,6 @@ export function shownWhileMade<T extends { readonly look?: TokenLook | undefined
   const next: TokenLook = kept === undefined ? rest : { ...rest, background: kept };
   return { ...asked, look: Object.keys(next).length > 0 ? next : undefined };
 }
-
-/**
- * What a vellum made for `token` is a picture of: its art, its frame and its background. A host that shows the change
- * at once takes the vellum only while this is what the token is now; a new colour or Over the top keeps it.
- */
-export const vellumInputs = (app: App, token: Pick<LiveVellumToken, 'artPath' | 'after' | 'background'>): string =>
-  JSON.stringify([vaultArtSource(app, token.artPath).key, frameOf(token.after), token.background === undefined ? 'nothing chosen' : token.background]);
 
 /** Loads each art once for a change made on many tokens at once. */
 export type ArtLoads = Map<string, Promise<ArtStill>>;

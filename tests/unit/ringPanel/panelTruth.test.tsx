@@ -32,12 +32,12 @@ describe('what the background row tells', () => {
 
   it('marks None for a token turned to No ring whose vellum came with its ring', () => {
     const look = { ring: null, background: auto };
-    expect(previewPanelValue({ look, showRing: false }, false, false).background).toBeNull();
-    expect(withShownBackground(panelValueOf(look, false), false).background).toBeNull();
+    expect(previewPanelValue({ look, showRing: false }, false, null).background).toBeNull();
+    expect(withShownBackground(panelValueOf(look, false), null).background).toBeNull();
     // One chosen by hand stays without a ring.
     const chosen = { ring: null, background: { ...goblin } };
-    expect(previewPanelValue({ look: chosen, showRing: false }, false, false).background).toEqual(goblin);
-    row(previewPanelValue({ look, showRing: false }, false, false).background);
+    expect(previewPanelValue({ look: chosen, showRing: false }, false, null).background).toEqual(goblin);
+    row(previewPanelValue({ look, showRing: false }, false, null).background);
     expect(screen.getByRole('button', { name: 'None' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Vellum in the art\'s colour' }).getAttribute('aria-pressed')).toBe('false');
   });

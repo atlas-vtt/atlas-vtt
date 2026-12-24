@@ -6,7 +6,6 @@ import { runHistoryTransaction, runUntracked } from '../stores/history';
 import { mapTokens } from '../tokens/offMap';
 import type { TokenEntity } from '../types';
 import type { PlaceOptions, Remove, TokenHandle, TokenMove } from './apiTypes';
-import { lookSummary } from './apiLooks';
 import { tokenMenuItems } from './extensionPoints';
 
 /**
@@ -32,13 +31,12 @@ export function shownTokens(store: ViewAtlasStore): Readonly<Record<string, Toke
 function handleOf(token: TokenEntity): TokenHandle {
   return Object.freeze({
     id: token.id, name: nameOf(token), x: token.x, y: token.y, imagePath: token.imagePath,
-    ...(token.assetId !== undefined && { assetId: token.assetId }), look: lookSummary(token.look), ringColour: token.ringColor ?? null,
+    ...(token.assetId !== undefined && { assetId: token.assetId }), ringColour: token.ringColor ?? null,
   });
 }
 
 function handlesOf(store: ViewAtlasStore | null): readonly TokenHandle[] {
-  if (!store) return [];
-  return Object.values(shownTokens(store)).map(handleOf);
+  return Object.freeze(store ? Object.values(shownTokens(store)).map(handleOf) : []);
 }
 
 /** A row another plugin added to a token's menu (`AtlasApi.tokens.addMenuItem`), ready to draw and run. */

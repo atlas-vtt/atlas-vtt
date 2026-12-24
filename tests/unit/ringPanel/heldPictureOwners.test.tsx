@@ -4,8 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { holdPicture, isHeld, releaseHeld } from '../../../src/app/ringPanel/heldPictures';
 import { creatorDraft, discardCreatorDraft, discardCreatorDrafts } from '../../../src/app/packages/components/asset-manager/token-creator/creatorDraft';
 import { useTokenPreviews } from '../../../src/app/packages/components/asset-manager/token-creator/useTokenPreviews';
-import { useCreatorPlugins } from '../../../src/app/packages/components/asset-manager/token-creator/useCreatorPlugins';
-import { createInMemoryApp } from '../../mocks/inMemoryVault';
+import { useCreatorPictures } from '../../../src/app/packages/components/asset-manager/token-creator/useCreatorPictures';
 
 vi.mock('../../../src/app/packages/components/asset-manager/token-creator/tokenImages', () => ({ convertForPreview: async () => ({ image: new Blob(['art']), thumbnail: null, preview: null, sourcePreview: null }) }));
 
@@ -31,10 +30,9 @@ it('lets go of a picture chosen in a ring panel once nothing that owns a look na
 });
 
 it('keeps a background a card of Create tokens holds while its draft is kept, and lets it go with the draft', async () => {
-  const { app } = createInMemoryApp();
   const view = renderHook(() => {
     const previews = useTokenPreviews('token', true);
-    useCreatorPlugins({ app, mode: 'token', previews, editToken: null, createTag: async (name) => name, takesCards: false, onCollection: () => undefined });
+    useCreatorPictures('token', previews);
     return previews;
   });
   act(() => view.result.current.addFiles([new File(['art'], 'Imp.png', { type: 'image/png' })]));

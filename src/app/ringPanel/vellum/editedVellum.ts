@@ -2,7 +2,7 @@ import type { App } from 'obsidian';
 import type { EditTokenInput, TokenPreview } from '../../packages/components/asset-manager/token-creator/types';
 import { vellumWaits } from '../../tokenLooks/lookVellum';
 import { readArt } from './artReadings';
-import { ringDefaultsOf } from '../cardFrame';
+import { cardRing, ringDefaultsOf } from '../cardFrame';
 import { cardSource } from '../cardShown';
 import { cardVellumChoice } from './cardVellum';
 import type { CardVellumSave } from './savedVellum';
@@ -23,7 +23,7 @@ export function vellumChanged(preview: TokenPreview, editToken: EditTokenInput, 
  */
 export async function editedVellumPlan(app: App, preview: TokenPreview, framed: boolean, changed: boolean): Promise<CardVellumSave | null> {
   const background = preview.look?.background;
-  const choice = cardVellumChoice(preview, framed);
+  const choice = cardVellumChoice(preview, framed ? cardRing(preview, ringDefaultsOf(app)) : null);
   if (!choice || (!vellumWaits(background) && background !== undefined && !changed)) return null;
   if (choice.auto) return { ...choice, cutPaper: false };
   const source = cardSource(app, preview, ringDefaultsOf(app));

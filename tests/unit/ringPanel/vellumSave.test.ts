@@ -146,7 +146,7 @@ describe('an edited token\'s vellum at save', () => {
     const stored = await assetService.addTokenAsset({ name: 'Imp', imagePath: 'atlas-vtt/assets/imp.png', tags: [], collection: 'Default', showRing, ...(before.look && { look: before.look }) });
     const hadRing = showRing && before.look?.ring !== null;
     const preview: TokenPreview = {
-      ...card('Imp', before.look), id: stored.id, file: null, previewUrl: 'app://imp', ...cropReset({ file: null, storedRing: showRing }, hadRing), showRing, storedRing: showRing, hadRing, ...changes,
+      ...card('Imp', before.look), id: stored.id, file: null, previewUrl: 'app://imp', ...cropReset({ file: null, storedRing: showRing }, hadRing), showRing, storedRing: showRing, hadVellumRing: hadRing, ...changes,
     };
     await saveTokenPreviews({ ...options, previews: [preview], editToken: { id: stored.id, name: 'Imp', imageUrl: 'app://imp', imagePath: stored.imagePath, tags: [], showRing, look: before.look } });
     return { token: (await assetService.getAssetById(stored.id)) as TokenAsset, written: [...files.keys()].filter((path) => !before_.has(path) && path.includes('/assets/')) };
@@ -217,7 +217,7 @@ describe('a vellum an edit replaces', () => {
     files.set(OLD, 'old vellum');
     const look = { ring: 'atlas:iron', background: { picture: OLD, vellum: '#c4a064' } };
     const stored = await assetService.addTokenAsset({ name: 'Imp', imagePath: 'atlas-vtt/assets/imp.png', tags: [], collection: 'Default', showRing: true, look });
-    const preview: TokenPreview = { ...card('Imp', look), id: stored.id, file: new File(['new art'], 'imp2.png'), hadRing: true };
+    const preview: TokenPreview = { ...card('Imp', look), id: stored.id, file: new File(['new art'], 'imp2.png'), hadVellumRing: true };
     await saveTokenPreviews({ ...options, previews: [preview], editToken: { id: stored.id, name: 'Imp', imageUrl: 'app://imp', imagePath: stored.imagePath, tags: [], showRing: true, look } });
     const background = ((await assetService.getAssetById(stored.id)) as TokenAsset).look!.background as { picture: string; vellum: string };
     expect(background.vellum).toBe('#c4a064');

@@ -54,6 +54,12 @@ describe('the rest of a token\'s look', () => {
     });
   });
 
+  it('keeps a placed token\'s own "none" over what its library token has: no effects, the art inside its ring', () => {
+    const library = { look: { over: 'top' as const, effects: [{ picture: 'atlas-vtt/assets/fire.webp', span: 1.5, at: 'behind' as const }] } };
+    expect(shown({}, library)).toMatchObject({ over: { kind: 'top' }, effects: [{ span: 1.5 }] });
+    expect(shown({ look: { over: null, effects: [] } }, library)).toMatchObject({ over: null, effects: [] });
+  });
+
   it('colours by the placed token\'s live colour first; white is no colour', () => {
     expect(shown({ ringColor: '#123456', look: { colour: '#aa0000' } }, null).colour).toBe('#123456');
     expect(shown({ ringColor: '#FFFFFF' }, { look: { colour: '#ffffff' } }).colour).toBeNull();

@@ -3,7 +3,7 @@ import type { TokenPreview } from '../../packages/components/asset-manager/token
 import { vellumWaits } from '../../tokenLooks/lookVellum';
 import type { TokenLook } from '../../tokenLooks/lookTypes';
 import { resolveShownLook } from '../../tokenLooks/resolveLook';
-import { ringDefaultsOf } from '../cardFrame';
+import { cardRing, ringDefaultsOf } from '../cardFrame';
 import { readArt, type ArtStill } from './artReadings';
 import { cardSource } from '../cardShown';
 import { cardVellumChoice, type CardVellumChoice } from './cardVellum';
@@ -20,7 +20,7 @@ export interface CardVellumSave extends CardVellumChoice {
  * of it for vellum chosen by hand.
  */
 export async function cardVellumSave(app: App, card: TokenPreview, framed: boolean): Promise<CardVellumSave | null> {
-  const choice = cardVellumChoice(card, framed);
+  const choice = cardVellumChoice(card, framed ? cardRing(card, ringDefaultsOf(app)) : null);
   if (!choice) return null;
   // A card's upload is read already where its small copy is still being made: only the art counts.
   const source = choice.auto ? null : cardSource(app, card, ringDefaultsOf(app));

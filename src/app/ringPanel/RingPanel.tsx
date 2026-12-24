@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { setIcon, type App } from 'obsidian';
+import type { App } from 'obsidian';
 import { Search } from 'lucide-react';
 import { Button } from '../packages/components/primitives/button';
 import type { LibraryRing } from '../services/rings/RingLibrary';
@@ -9,7 +9,7 @@ import { t } from '../i18n';
 import { AdjustOpening } from './AdjustOpening';
 import { ArtRow, BackgroundRow, ColourRow } from './LookOptions';
 import { ringMenuEntries } from './ringMenu';
-import { ringMatches, shared, shownRingId, type PanelChange, type PanelPart, type PanelValue, type RingPanelEntry } from './ringPanelModel';
+import { ringMatches, shared, shownRingId, type PanelChange, type PanelPart, type PanelValue } from './ringPanelModel';
 import { RingTileMenu, type OpenTileMenu } from './RingTileMenu';
 import { NO_RING_KEY, RingTiles, type TileRing } from './RingTiles';
 import { useRingImport } from './useRingImport';
@@ -31,8 +31,6 @@ export interface RingPanelProps {
   onChange: (change: PanelChange) => void;
   /** `rings` shows only search, import and the rings: the default ring of Appearance. */
   part?: PanelPart;
-  /** What plugins add; nothing is shown while it is empty. */
-  entries?: readonly RingPanelEntry[];
   /** The whole picture of the art is there, so it can rise over the ring. */
   wholeArt?: boolean;
   /** Called where "Over the top" needs the picture chosen again. */
@@ -47,12 +45,12 @@ const keyOf = (id: string | null): string => id ?? NO_RING_KEY;
 
 /**
  * The ring panel: search, Import…, "No ring" and every ring as a tile showing this token's own art
- * wearing it, then the token's colour, background and art, then what plugins add. A click shows at
+ * wearing it, then the token's colour, background and art. A click shows at
  * once; the host applies each change to every token it is open for.
  */
 export type { VellumArt };
 
-export function RingPanel({ app, values, look, art, onChange, part = 'all', entries = [], wholeArt = true, onWholeArtNeeded, holdPictures = false, vellumArt }: RingPanelProps): React.JSX.Element {
+export function RingPanel({ app, values, look, art, onChange, part = 'all', wholeArt = true, onWholeArtNeeded, holdPictures = false, vellumArt }: RingPanelProps): React.JSX.Element {
   const rings = useRingLibrary(app);
   const defaultRing = useDefaultRing(app);
   const [query, setQuery] = useState('');
@@ -166,16 +164,6 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', entr
             }}
           />
           {wearsRing && <ArtRow value={shared(values, 'over')} onChange={onChange} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} />}
-        </div>
-      )}
-      {part === 'all' && entries.length > 0 && (
-        <div className="atlas-ring-panel__entries">
-          {entries.map((entry) => (
-            <Button key={entry.id} variant="outline" size="sm" className="atlas-ring-panel__entry" onClick={() => entry.open()}>
-              {entry.icon && <span className="atlas-ring-panel__entry-icon" aria-hidden ref={(el) => { if (el) setIcon(el, entry.icon!); }} />}
-              {entry.title}
-            </Button>
-          ))}
         </div>
       )}
       <RingTileMenu menu={menu} onClose={() => setMenu(null)} />

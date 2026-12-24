@@ -27,11 +27,6 @@ export async function storeBackgroundPicture(app: App, file: File): Promise<stri
   return writeLookPicture(app, name, bytes, storedArtExtension(bytes));
 }
 
-/** Stores a picture a plugin made for the token `name` in Atlas's assets folder, as it is; returns its path. */
-export async function storePluginPicture(app: App, file: File, name: string): Promise<string> {
-  return writeLookPicture(app, name, await file.arrayBuffer(), file.name.slice(file.name.lastIndexOf('.') + 1));
-}
-
 /** Trashes files a save wrote for a record that was not saved: they belong to nothing. */
 export async function takeBack(app: App, written: readonly string[]): Promise<void> {
   const files = written.flatMap((path) => {
@@ -54,7 +49,7 @@ export async function storeHeldPictures<T extends TokenLook | undefined>(app: Ap
     return path;
   };
   try {
-    return await new HeldPictureStore({ background: (file) => kept(storeBackgroundPicture(app, file)), asItIs: (file, name) => kept(storePluginPicture(app, file, name)) }).look(look, 'token');
+    return await new HeldPictureStore((file) => kept(storeBackgroundPicture(app, file))).look(look);
   } catch (error) {
     await takeBack(app, written);
     throw error;

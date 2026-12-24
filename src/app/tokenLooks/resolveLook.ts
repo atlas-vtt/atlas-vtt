@@ -2,7 +2,7 @@ import { isHexColor } from '../utils/hexColor';
 import { clamp } from '../utils/math';
 import { IRON_RING_ID } from './builtInRings';
 import { LOOK_SCALE, MAX_EFFECTS, type LookBackground, type LookHolder, type TokenLook } from './lookTypes';
-import { isAutoVellum } from './lookVellum';
+import { isAutoVellum, takesAutoVellum } from './lookVellum';
 import type { PictureRef, ShownArt, ShownBackground, ShownEffect, ShownLook, ShownOver, ShownRing } from './shownLook';
 
 /** A placed token as a look is resolved for it: its own look and switch, and its live colour. */
@@ -66,9 +66,9 @@ function field<K extends keyof TokenLook>(placed: LookHolder, library: LookHolde
 }
 
 function shownBackground(stored: LookBackground | null | undefined, ring: ShownRing | null): ShownBackground | null {
-  // Vellum that came by itself with a ring goes with it.
-  if (stored === null || (ring === null && isAutoVellum(stored))) return null;
-  if (stored === undefined) return ring?.background ? { kind: 'picture', picture: ring.background } : null;
+  if (stored === null) return null;
+  // Vellum that came by itself with a ring goes with it, and gives way to a background the ring brings.
+  if (stored === undefined || (isAutoVellum(stored) && !takesAutoVellum(ring))) return ring?.background ? { kind: 'picture', picture: ring.background } : null;
   if ('colour' in stored) return { kind: 'colour', colour: stored.colour };
   if ('gradient' in stored) return { kind: 'gradient', colours: stored.gradient };
   return { kind: 'picture', picture: vault(stored.picture) };

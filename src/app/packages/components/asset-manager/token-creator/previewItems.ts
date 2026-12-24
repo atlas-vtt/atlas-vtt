@@ -1,5 +1,7 @@
 import { t } from '../../../../i18n';
 import { assetNameFromFileName } from '../../../../services/assetImageFiles';
+import { takesAutoVellum } from '../../../../tokenLooks/lookVellum';
+import type { ShownRing } from '../../../../tokenLooks/shownLook';
 import { cropReset } from './cropMath';
 import type { EditTokenInput, TokenPreview, TokenPreviewPatch } from './types';
 
@@ -21,10 +23,10 @@ export function previewFromFile(file: File): TokenPreview {
   };
 }
 
-/** An edited token's card; `framed` tells whether `token` shows a ring (`cardFramed`). */
-export function previewFromEdit(token: EditTokenInput, framed: (card: Pick<TokenPreview, 'look' | 'showRing'>) => boolean): TokenPreview {
+/** An edited token's card, `ringOf` giving the ring it shows as it is opened (null for none). */
+export function previewFromEdit(token: EditTokenInput, ringOf: (card: Pick<TokenPreview, 'look' | 'showRing'>) => ShownRing | null): TokenPreview {
   const showRing = token.showRing ?? true;
-  const hadRing = framed({ look: token.look, showRing });
+  const ring = ringOf({ look: token.look, showRing });
   return {
     id: token.id,
     tags: token.tags,
@@ -32,13 +34,13 @@ export function previewFromEdit(token: EditTokenInput, framed: (card: Pick<Token
     ...(token.look !== undefined && { look: token.look }),
     ...(token.look?.art && token.wholeArtUrl && { storedArt: { art: token.look.art, url: token.wholeArtUrl } }),
     storedRing: showRing,
-    hadRing,
+    hadVellumRing: takesAutoVellum(ring),
     ...(token.imagePath && { artPath: token.imagePath }),
     ...(token.size !== undefined && { size: token.size }),
     file: null,
     previewUrl: token.imageUrl,
     name: token.name,
-    ...cropReset({ file: null, storedRing: showRing }, hadRing),
+    ...cropReset({ file: null, storedRing: showRing }, ring !== null),
     isSelected: true,
     isOptimizing: false,
   };

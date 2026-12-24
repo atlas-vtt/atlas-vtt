@@ -90,3 +90,14 @@ it('leaves a token whose look changed meanwhile as it is now, and keeps nothing 
   expect(await backgroundOf(assets, imp.id)).toBeNull();
   expect([...files.keys()].filter((path) => !before.has(path) && path.includes('_vellum_'))).toEqual([]);
 });
+
+it('leaves vellum alone that a ring with a background of its own hides, and makes one chosen by hand anew', async () => {
+  const { app, library, assets, token } = await setup();
+  await library.replace(RING, { }, { background: { name: 'background.webp', data: new Uint8Array([1]).buffer } });
+  const hidden = await token('Imp', { ring: RING, background: { picture: OLD('Imp'), vellum: true, auto: true } });
+  const chosen = await token('Wisp', { ring: RING, background: { picture: OLD('Wisp'), vellum: '#c4a064' } });
+  library.update(RING, { opening: { x: 0, y: -0.2, radius: 0.5 } });
+  expect(await remakeOpeningVellums(app, RING)).toBe(1);
+  expect(await backgroundOf(assets, hidden.id)).toEqual({ picture: OLD('Imp'), vellum: true, auto: true });
+  expect(await backgroundOf(assets, chosen.id)).not.toEqual({ picture: OLD('Wisp'), vellum: '#c4a064' });
+});

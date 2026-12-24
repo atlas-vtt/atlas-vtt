@@ -1,5 +1,6 @@
 import type { LookBackground, TokenLook, Vellum } from '../tokenLooks/lookTypes';
-import { isAutoVellum, vellumOf, vellumToMake } from '../tokenLooks/lookVellum';
+import { isAutoVellum, takesAutoVellum, vellumOf, vellumToMake } from '../tokenLooks/lookVellum';
+import type { ShownRing } from '../tokenLooks/shownLook';
 
 /**
  * What the ring panel shows and changes of one token. `ring` undefined follows the default ring;
@@ -23,15 +24,6 @@ export type PanelChange =
 
 /** The panel's part: everything, or only the rings (the default ring of Appearance). */
 export type PanelPart = 'all' | 'rings';
-
-/** An entry a plugin adds to the panel, last (`api.tokenEditor.addEntry`). */
-export interface RingPanelEntry {
-  readonly id: string;
-  readonly title: string;
-  /** An icon's id, as Obsidian's `setIcon` takes one. */
-  readonly icon?: string | undefined;
-  open(): void;
-}
 
 /** Where the tokens differ. */
 export const MIXED = Symbol('mixed');
@@ -67,9 +59,16 @@ export function panelValueOf(look: TokenLook | undefined, showRing: boolean | un
   };
 }
 
-/** `value` as a token shows it: one that wears no ring (`wearsRing` false) shows no vellum that came with one, so the panel marks None. */
-export const withShownBackground = (value: PanelValue, wearsRing: boolean): PanelValue =>
-  (!wearsRing && isAutoVellum(value.background) ? { ...value, background: null } : value);
+/**
+ * `value` as a token wearing `ring` shows it, where it chose no background or has vellum that came by itself: the
+ * background the ring brings, and without a ring no vellum that came with one, so the panel marks None.
+ */
+export function withShownBackground(value: PanelValue, ring: Pick<ShownRing, 'background'> | null): PanelValue {
+  const auto = isAutoVellum(value.background);
+  if (value.background !== undefined && (!auto || takesAutoVellum(ring))) return value;
+  if (ring?.background?.kind === 'vault') return { ...value, background: { picture: ring.background.path } };
+  return auto ? { ...value, background: null } : value;
+}
 
 /** No colour, stored where a colour below would show otherwise: white is none (`resolveShownLook`). */
 export const NO_COLOUR = '#ffffff';

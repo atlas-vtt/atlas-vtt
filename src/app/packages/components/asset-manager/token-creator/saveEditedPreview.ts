@@ -19,9 +19,8 @@ import { writeLookPicture } from '../../../../services/storedArt';
 import { storedArtExtension } from '../../../../services/assetImageFiles';
 import type { LookArt, TokenLook } from '../../../../tokenLooks/lookTypes';
 import { showNotice } from '../../../../ui/notice';
-import { cardSaved } from '../../../../api/apiCardEdits';
 import { HeldPictureStore } from '../../../../ringPanel/heldPictures';
-import { storeBackgroundPicture, storePluginPicture, takeBack } from '../../../../ringPanel/backgroundPicture';
+import { storeBackgroundPicture, takeBack } from '../../../../ringPanel/backgroundPicture';
 import { trashReplacedLookPictures } from '../../../../services/tokenLooks/replacedLookPictures';
 import { withSavedVellum, type CardVellumSave } from '../../../../ringPanel/vellum/savedVellum';
 import { editedVellumPlan, vellumChanged } from '../../../../ringPanel/vellum/editedVellum';
@@ -125,11 +124,8 @@ async function editedLook(save: EditedPreviewSave, cropped: boolean, art: Edited
   };
   let lookArt: LookArt | undefined = cropped || preview.file ? undefined : editToken.look?.art;
   if (art.whole) lookArt = art.whole.art(await kept(writeLookPicture(app, preview.name, art.whole.bytes, storedArtExtension(art.whole.bytes))));
-  const held = new HeldPictureStore({
-    background: (file) => kept(storeBackgroundPicture(app, file)),
-    asItIs: (file, name) => kept(storePluginPicture(app, file, name)),
-  });
-  const look: TokenLook = await held.look({ ...chosen, ...(lookArt && { art: lookArt }) }, preview.name);
+  const held = new HeldPictureStore((file) => kept(storeBackgroundPicture(app, file)));
+  const look: TokenLook = await held.look({ ...chosen, ...(lookArt && { art: lookArt }) });
   const still = vellum ? await storedStill(app, art, lookArt, editToken).catch(() => ({ still: new Blob(), moving: false })) : { still: new Blob(), moving: false };
   return withSavedVellum(app, {
     look: Object.keys(look).length > 0 ? look : undefined, showRing: save.framed, name: preview.name, art: still,
@@ -190,7 +186,6 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<number
     if (!lookStored) await takeBack(app, written);
     throw error;
   }
-  cardSaved(preview.id, editToken.id);
   const stored = await assetService.getAssetById(editToken.id);
   if (stored && stored.collection !== collectionId) {
     await transferAssets(app, assetService, { assetIds: [editToken.id], targetCollectionId: collectionId, mode: 'move' });

@@ -5,12 +5,13 @@ import { VideoMapRefusedError } from '../../../../import/videoMaps/videoMapConve
 import { takesVideo } from './creatorKeptArt';
 import { convertForPreview } from './tokenImages';
 import type { CreatorMode, EditTokenInput, PreviewImage, TokenPreview, TokenPreviewPatch } from './types';
+import type { ShownRing } from '../../../../tokenLooks/shownLook';
 import { previewFromEdit, previewFromFile, revokeIfBlob, updatedPreview, withQueuedPatches } from './previewItems';
 import { useBatchProgress } from './useBatchProgress';
 import type { ProgressCount } from '../../primitives/useLingeringTask';
 import type { App } from 'obsidian';
 import { previewLookPatch } from '../../../../ringPanel/creatorLook';
-import { cardFramed, ringDefaultsOf } from '../../../../ringPanel/cardFrame';
+import { cardRing, ringDefaultsOf } from '../../../../ringPanel/cardFrame';
 import { creatorDraft, dropSavedPreviews, keepCreatorDraft, takeCreatorDraft, type KeptConversion, type PreviewConversionKind } from './creatorDraft';
 
 export type { PreviewConversionKind } from './creatorDraft';
@@ -35,7 +36,7 @@ export interface TokenPreviewsApi {
   updateSelected: (patch: TokenPreviewPatch) => void;
   /** Changes what the ring panel touched on the selected cards, and only that. */
   changeSelectedLooks: (change: Parameters<typeof previewLookPatch>[1]) => void;
-  /** Whether a card shows a ring now (`cardFramed`): its frame, crop and saved switch follow it. */
+  /** Whether a card shows a ring now (`cardRing`): its frame, crop and saved switch follow it. */
   framed: (card: Pick<TokenPreview, 'look' | 'showRing'>) => boolean;
   /** The background conversion of this preview once it settles, if it produced `kind`. */
   waitForOptimized: (id: string, kind: PreviewConversionKind) => Promise<ProcessedImage | undefined>;
@@ -75,7 +76,8 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
   const keepsDraftRef = useRef(keepsDraft);
   keepsDraftRef.current = keepsDraft;
   const closed = useRef(false);
-  const framed = useCallback((card: Pick<TokenPreview, 'look' | 'showRing'>): boolean => mode === 'token' && cardFramed(card, ringDefaultsOf(app)), [mode, app]);
+  const ringOf = useCallback((card: Pick<TokenPreview, 'look' | 'showRing'>): ShownRing | null => (mode === 'token' ? cardRing(card, ringDefaultsOf(app)) : null), [mode, app]);
+  const framed = useCallback((card: Pick<TokenPreview, 'look' | 'showRing'>): boolean => ringOf(card) !== null, [ringOf]);
   const changePreviews = useCallback((update: (current: TokenPreview[]) => TokenPreview[]): void => {
     const next = update(previewsRef.current);
     previewsRef.current = next;
@@ -224,8 +226,8 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
   const reset = useCallback((editToken?: EditTokenInput | null): void => {
     previewsRef.current.forEach((p) => revokeIfBlob(p.previewUrl));
     cancelAllOptimizations();
-    changePreviews(() => editToken?.imageUrl ? [previewFromEdit(editToken, framed)] : []);
-  }, [changePreviews, cancelAllOptimizations, framed]);
+    changePreviews(() => editToken?.imageUrl ? [previewFromEdit(editToken, ringOf)] : []);
+  }, [changePreviews, cancelAllOptimizations, ringOf]);
 
   const removeMany = useCallback((ids: readonly string[]): void => {
     if (closed.current) return keepsDraftRef.current ? dropSavedPreviews(mode, ids) : undefined;
