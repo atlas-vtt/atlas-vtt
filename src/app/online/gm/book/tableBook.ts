@@ -27,6 +27,7 @@ import { drawLights } from './lightPicture.ts';
 import { gatedWorldMap, onWorldMapChange } from './worldMapGate.ts';
 import { AssetService } from '../../../services/AssetService';
 import { showNotice } from '../../../ui/notice';
+import { itemForPlayers } from './bookItem.ts';
 import type { BookShelf } from './BookShelf.ts';
 
 export interface TableBookPorts {
@@ -92,7 +93,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     return character === null ? [] : ports.shelf.of(character.key).items;
   };
   /** The items a player is shown: their character's, and the party's. */
-  const shownTo = (player: string): readonly BookItem[] => [...itemsOf(player), ...ports.shelf.of(PARTY_BOOK).items];
+  const shownTo = (player: string): readonly BookItem[] => [...itemsOf(player), ...ports.shelf.of(PARTY_BOOK).items].map(itemForPlayers);
   /** The players whose page was sent its book since it last reached the GM. */
   const withBook = new Set<string>();
   const links: NoteLinks = new NoteLinks({

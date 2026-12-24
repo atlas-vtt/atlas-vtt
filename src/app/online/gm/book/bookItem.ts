@@ -31,3 +31,23 @@ export function bookItemOf(draw: LootDraw, id: string, at: number): BookItem | n
     }).slice(0, MAX_ITEM_PROPERTIES),
   });
 }
+
+const shownItems = new WeakMap<BookItem, BookItem>();
+
+/**
+ * An item of a book as it leaves for a player, read again as one that is handed out now (`bookItemOf`): a book an older
+ * Atlas wrote holds items with the GM's comments in them. The book itself keeps them.
+ */
+export function itemForPlayers(item: BookItem): BookItem {
+  let shown = shownItems.get(item);
+  if (shown === undefined) {
+    const { id, at, name, type, rarity, tone, price, description, properties } = item;
+    const draw: LootDraw = {
+      id, notePath: '', source: [], name, properties: properties.map((property) => ({ id, ...property })),
+      ...(type !== null && { type }), ...(rarity !== null && { rarity }), ...(tone !== null && { tone }), ...(price !== null && { price }), ...(description !== null && { description }),
+    };
+    shown = bookItemOf(draw, id, at) ?? { ...item, name: UNNAMED, type: null, rarity: null, price: null, description: null, properties: [] };
+    shownItems.set(item, shown);
+  }
+  return shown;
+}

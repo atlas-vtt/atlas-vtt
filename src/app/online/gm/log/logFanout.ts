@@ -1,14 +1,15 @@
 import type { GmMessage, LogEntry } from '../../protocol/index.ts';
+import { entryForPlayers } from './entryForPlayers.ts';
 import { entriesWithin, isOpen, sharedEntry, viewOf, type GmLogEntry } from './logEntries.ts';
 
 type Send = (body: GmMessage, to?: string) => void;
 
 /** An entry added or changed, to each player as they may see it: once to all where everyone sees it alike. */
 export function publishEntry(send: Send, players: Iterable<string>, entry: GmLogEntry): void {
-  if (isOpen(entry)) return send({ t: 'log-entry', entry: sharedEntry(entry) });
+  if (isOpen(entry)) return send({ t: 'log-entry', entry: entryForPlayers(sharedEntry(entry)) });
   for (const player of players) {
     const view = viewOf(entry, player);
-    if (view !== null) send({ t: 'log-entry', entry: view }, player);
+    if (view !== null) send({ t: 'log-entry', entry: entryForPlayers(view) }, player);
   }
 }
 
@@ -22,7 +23,7 @@ export function retractEntry(send: Send, players: Iterable<string>, entry: GmLog
 export function snapshotFor(list: readonly GmLogEntry[], player: string | null, bytes: number): LogEntry[] {
   const seen = list.flatMap((entry) => {
     const view = player === null ? (entry.hidden === true ? null : sharedEntry(entry)) : viewOf(entry, player);
-    return view === null ? [] : [view];
+    return view === null ? [] : [entryForPlayers(view)];
   });
   return entriesWithin(seen, bytes);
 }
