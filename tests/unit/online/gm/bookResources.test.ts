@@ -50,6 +50,12 @@ describe('a player\'s edit of a resource, checked', () => {
     expect(check(ogre, cave, 'hp', 99)).toEqual({ kind: 'token', from: ANA, tokenId: 'ogre', key: 'hp', current: 99 });
   });
 
+  it('takes a step where it takes a number, and refuses it where it refuses one', () => {
+    const stepped = (key: string, from = ANA): ResourceEdit | null => checkResourceEdit(from, ogre, cave, (tokenId) => OWNERS[tokenId], { t: 'book-resource', key, add: -2 });
+    expect(stepped('hp')).toEqual({ kind: 'token', from: ANA, tokenId: 'ogre', key: 'hp', add: -2 });
+    expect([stepped('ac'), stepped('doom'), stepped('mana'), stepped('hp', BEN)]).toEqual([null, null, null, null]);
+  });
+
   it('is refused for a fixed resource, one the sheet does not offer, a token given away, and a player without a character', () => {
     expect(check(ogre, cave, 'doom')).toBeNull();
     expect(check(ogre, cave, 'ac')).toBeNull();
@@ -98,6 +104,7 @@ function writes(): ReturnType<typeof realTable> & { readonly resources: Resource
   return { ...real, resources, answers: [] };
 }
 
+const step = (add: number): TokenResourceEdit => ({ kind: 'token', from: ANA, tokenId: 'ogre', key: 'hp', add });
 const edit = (current: number, key = 'hp', from = ANA, tokenId = 'ogre'): TokenResourceEdit => ({ kind: 'token', from, tokenId, key, current });
 
 describe('a player\'s edit on the real Atlas store', () => {
@@ -184,6 +191,33 @@ describe('a player\'s edit on the real Atlas store', () => {
     history.getState().undo();
     expect(store.getState().objects.tokens.ogre?.resources?.hp?.current).toBe(7);
     expect(store.getState().objects.tokens.bear?.x).toBe(420);
+  });
+
+  it('adds a step to what the token holds when it is written, beside the GM\'s change and Undo, within the range', () => {
+    const { store, history, resources, answers } = writes();
+    const hp = (): number | undefined => store.getState().objects.tokens.ogre?.resources?.hp?.current;
+    const take = (add: number): void => resources.write(step(add), (taken) => answers.push(taken));
+    take(-1);
+    store.getState().updateToken('ogre', { resources: { ...VALUES, hp: { current: 2, max: 12 } } });
+    take(-1);
+    expect(hp()).toBe(1);
+    history.getState().undo();
+    history.getState().undo();
+    expect(hp()).toBe(6);
+    take(-1);
+    take(-20);
+    take(30);
+    expect(answers).toEqual([6, 1, 5, 0, 12]);
+  });
+
+  it('writes each step that waited for the GM\'s drag, and the number between two of them', async () => {
+    const { store, resources, answers } = writes();
+    beginHistoryTransaction(store);
+    for (const each of [step(-1), step(-1), edit(4), edit(5), step(-2)]) resources.write(each, (taken) => answers.push(taken));
+    endHistoryTransaction(store);
+    await tick();
+    expect(store.getState().objects.tokens.ogre?.resources?.hp?.current).toBe(3);
+    expect(answers).toEqual([6, 5, 5, 5, 3]);
   });
 
   it('refuses a waiting edit whose token the GM gave away meanwhile, and every edit still waiting when it stops', async () => {

@@ -37,6 +37,8 @@ export function heldInBook(book: Pick<PlayerBook, 'character' | 'notes' | 'pins'
     case 'book-slots':
       return { hidden: book.slots.hidden, own: book.slots.own.map(({ id, name }) => ({ id, name })) };
     case 'book-resource': {
+      // A step counts whatever the value is by now
+      if (edit.add !== undefined) return null;
       const held = book.character?.resources.find((resource) => resource.key === edit.key);
       return held === undefined ? null : { current: held.current, max: held.max };
     }

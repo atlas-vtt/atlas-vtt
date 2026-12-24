@@ -1,7 +1,7 @@
 import type { ResourceDefinition } from '../../../resources/resourceTypes';
 import { resourceUpdate, withCurrent } from '../../../resources/resourceValues';
 import type { ViewState } from '../../../types/viewState';
-import { editableValue, withMaxValue, type ResourceEdit } from './resourceEdit.ts';
+import { currentAfter, editableValue, withMaxValue, type ResourceEdit } from './resourceEdit.ts';
 import { playable, type SceneLoad } from '../atlasView.ts';
 import type { WriteLane } from '../waitingWrites.ts';
 
@@ -39,15 +39,15 @@ const loaded = (state: ResourceWriteState): boolean => playable(state);
  * undo step each, through `resourceUpdate` on the token as the store holds it then, clamped to the
  * resource's range. A maximum the player set by hand is remembered as the GM's would be
  * (`overriddenMax`); one the token takes from its note is not. While a gesture has an undo step open
- * an edit waits (`WaitingWrites`), the latest of each token and resource, and is checked again when its
+ * an edit waits (`WaitingWrites`), of numbers written one after the other the latest, and is checked again when its
  * turn comes: the token must still be its sender's and the resource one they may change. An edit that
  * is not taken is answered with null.
  */
 export class ResourceWrites {
   private readonly store: ResourceWriteStore;
   private readonly ports: ResourceWritePorts;
-  /** The edits not written yet, by token and resource, each with one turn. */
-  private readonly waiting = new Map<string, Waiting>();
+  /** The edits not written yet, in their order, each with one turn. */
+  private waiting: readonly { current: Waiting }[] = [];
 
   constructor(store: ResourceWriteStore, ports: ResourceWritePorts) {
     this.store = store;
@@ -57,24 +57,29 @@ export class ResourceWrites {
   /** Ends the writes: edits that wait are refused. */
   stop(): void {
     this.ports.writes.forget();
-    const waiting = [...this.waiting.values()];
-    this.waiting.clear();
-    for (const { answer } of waiting) answer(null);
+    const { waiting } = this;
+    this.waiting = [];
+    for (const { current } of waiting) current.answer(null);
   }
 
   write(edit: TokenResourceEdit, answer: ResourceAnswer): void {
     if (!loaded(this.store.getState())) return answer(null);
-    const key = `${edit.tokenId}\n${edit.key}`;
-    const earlier = this.waiting.get(key);
-    // The latest word of the player wins, and what becomes of it is the answer to the earlier one too.
-    this.waiting.set(key, { edit, answer: (taken, max) => (earlier?.answer(taken, max), answer(taken, max)) });
-    if (earlier === undefined) this.ports.writes.take({ from: edit.from, patient: true, write: () => this.writeLatest(key) });
-  }
-
-  private writeLatest(key: string): void {
-    const latest = this.waiting.get(key);
-    this.waiting.delete(key);
-    if (latest !== undefined) this.apply(latest.edit, latest.answer);
+    const earlier = this.waiting.findLast(({ current }) => current.edit.tokenId === edit.tokenId && current.edit.key === edit.key);
+    // The latest number of the player's wins over one that waits, and what becomes of it is the answer to that one too; a step counts beside both.
+    if (earlier !== undefined && earlier.current.edit.add === undefined && edit.add === undefined) {
+      const before = earlier.current.answer;
+      earlier.current = { edit, answer: (taken, max) => (before(taken, max), answer(taken, max)) };
+      return;
+    }
+    const turn = { current: { edit, answer } };
+    this.waiting = [...this.waiting, turn];
+    this.ports.writes.take({
+      from: edit.from, patient: true,
+      write: () => {
+        this.waiting = this.waiting.filter((waits) => waits !== turn);
+        this.apply(turn.current.edit, turn.current.answer);
+      },
+    });
   }
 
   private apply(edit: TokenResourceEdit, answer: ResourceAnswer): void {
@@ -83,7 +88,7 @@ export class ResourceWrites {
     const { max } = edit;
     const value = token === undefined || !loaded(state) || this.ports.ownerOf(edit.tokenId) !== edit.from ? null : editableValue(token, this.ports.definitions(), edit.key, edit.tracked, max !== undefined);
     if (token === undefined || value === null) return answer(null);
-    const next = max === undefined ? withCurrent(value, edit.current) : withMaxValue(value, edit.current, max.value, max.fixed);
+    const next = max === undefined ? withCurrent(value, currentAfter(value.current, edit)) : withMaxValue(value, currentAfter(value.current, edit), max.value, max.fixed);
     const byHand = max?.route.kind === 'hand';
     const newlyByHand = byHand && token.overriddenMax?.includes(edit.key) !== true;
     if (next.current !== value.current || next.max !== value.max || newlyByHand) {

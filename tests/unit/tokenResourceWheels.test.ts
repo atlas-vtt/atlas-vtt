@@ -76,15 +76,18 @@ describe('resource wheels on a token', () => {
   it('leaves the bars and wheels to another layer, their places still to be read, and draws them again after it', () => {
     const { ui } = tokenUI();
     try {
-      ui.update(hero, 62, { showTokenNameplates: false });
+      ui.update(hero, 62);
       const slots = ui.getResourceSlots();
-      const anchors = ui.getContainer().children.slice(1, 3);
+      // The bars' view, among what hangs below the token, and the anchors of the wheels on both sides
+      const bars = ui.getContainer().children[0]!.children.find(({ zIndex }) => zIndex === 10)!;
+      expect(bars.children).toHaveLength(2);
+      const drawn = [bars, ...ui.getContainer().children.slice(1, 3)];
       ui.setResourcesDrawnElsewhere(true);
-      ui.update({ ...hero, resources: { ...hero.resources, hp: { current: 1, max: 10 } } }, 62, { showTokenNameplates: false });
-      expect(anchors.map(({ renderable }) => renderable)).toEqual([false, false]);
+      ui.update({ ...hero, resources: { ...hero.resources, hp: { current: 1, max: 10 } } }, 62);
+      expect(drawn.map(({ renderable }) => renderable)).toEqual([false, false, false]);
       expect(ui.getResourceSlots()).toEqual(slots);
       ui.setResourcesDrawnElsewhere(false);
-      expect(anchors.map(({ renderable }) => renderable)).toEqual([true, true]);
+      expect(drawn.map(({ renderable }) => renderable)).toEqual([true, true, true]);
     } finally { ui.destroy(); }
   });
 

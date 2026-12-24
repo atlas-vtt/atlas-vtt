@@ -33,7 +33,7 @@ export interface SheetResource {
   /**
    * The socket its bar or wheel has on the character's token (`SharedBar.slot`), by which a page finds the
    * resource a bar on the map shows; none for a number the token shows no bar of, and from a GM below
-   * `RESOURCE_SLOT_GM_LEVEL`.
+   * `RESOURCE_STEP_GM_LEVEL`.
    */
   readonly slot?: number;
 }
@@ -60,17 +60,33 @@ export interface BookCharacter {
  * the resource's range. With `max` they set its maximum too (a whole number), and `current` is the
  * value kept within it; a GM below `RESOURCE_MAX_GM_LEVEL` reads the current value alone.
  */
-export interface BookResourceMessage {
+export interface BookResourceTotal {
   readonly t: 'book-resource';
   readonly key: string;
   readonly current: number;
   readonly max?: number;
+  readonly add?: undefined;
 }
+
+/**
+ * A player steps one of their character's resources: a whole number that is added to whatever the resource
+ * holds when the GM's Atlas writes it, within its range, so it counts beside the GM's own changes. A stamped
+ * one is made on its character alone (`WriteStamp.on`), not on the value. Needs `RESOURCE_STEP_GM_LEVEL`.
+ */
+export interface BookResourceStep {
+  readonly t: 'book-resource';
+  readonly key: string;
+  readonly add: number;
+  readonly current?: undefined;
+  readonly max?: undefined;
+}
+
+export type BookResourceMessage = BookResourceTotal | BookResourceStep;
 
 /** The GM level from which the GM's Atlas takes a resource's maximum (`book-resource` with `max`, `SheetResource.maxEditable`) and a Counters row's. */
 export const RESOURCE_MAX_GM_LEVEL = 7;
-/** The GM level from which a sheet says which bar or wheel of the token shows a resource (`SheetResource.slot`). */
-export const RESOURCE_SLOT_GM_LEVEL = 21;
+/** The GM level from which a player steps a resource (`BookResourceStep`), and a sheet says which bar or wheel of the token shows it (`SheetResource.slot`). */
+export const RESOURCE_STEP_GM_LEVEL = 21;
 
 const WHO = /^[0-9a-z]{1,16}$/;
 const isValue = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_TOKEN_VALUE;
@@ -123,7 +139,9 @@ export function parseBookCharacter(value: unknown): BookCharacter | null | undef
 
 /** A player's edit of a resource as the GM reads it, or null when it is malformed. */
 export function parseBookResourceMessage(value: Record<string, unknown>): BookResourceMessage | null {
-  if (!isResourceKey(value.key) || !isValue(value.current)) return null;
+  if (!isResourceKey(value.key)) return null;
+  if (value.add !== undefined) return isValue(value.add) && Number.isInteger(value.add) && value.add !== 0 && value.current === undefined && value.max === undefined ? { t: 'book-resource', key: value.key, add: value.add } : null;
+  if (!isValue(value.current)) return null;
   if (value.max === undefined) return { t: 'book-resource', key: value.key, current: value.current };
   const max = value.max;
   return isValue(max) && Number.isInteger(max) && max >= 0 ? { t: 'book-resource', key: value.key, current: value.current, max } : null;
