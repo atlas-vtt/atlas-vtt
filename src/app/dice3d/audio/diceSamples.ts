@@ -121,6 +121,7 @@ export interface Voice {
   pan?: number;
   lowpass?: number;
   highpass?: number;
+  highShelf?: { frequency: number; gainDb: number; hold: number; end: number };
   attack?: number;
   decay?: number;
   offset?: number;
@@ -129,7 +130,8 @@ export interface Voice {
 }
 
 export function voice({
-  urls, rate, gain, when, pan = 0, lowpass, highpass, decay, offset = 0, attack = offset > 0 ? 0.012 : 0, cardVolume,
+  urls, rate, gain, when, pan = 0, lowpass, highpass, highShelf, decay, offset = 0,
+  attack = offset > 0 ? 0.012 : 0, cardVolume,
 }: Voice): (() => void) | null {
   const c = ctx;
   const url = urls[Math.floor(Math.random() * urls.length)];
@@ -162,6 +164,16 @@ export function voice({
     filter.frequency.value = frequency;
     filter.Q.value = 0.7;
     tail = tail.connect(filter);
+  }
+  if (highShelf) {
+    const shelf = c.createBiquadFilter();
+    shelf.type = 'highshelf';
+    shelf.frequency.value = highShelf.frequency;
+    // Keep the release aligned with the recording as the pitch varies.
+    shelf.gain.setValueAtTime(highShelf.gainDb, at);
+    shelf.gain.setValueAtTime(highShelf.gainDb, at + highShelf.hold / rate);
+    shelf.gain.linearRampToValueAtTime(0, at + highShelf.end / rate);
+    tail = tail.connect(shelf);
   }
   if (pan !== 0 && typeof c.createStereoPanner === 'function') {
     const panner = c.createStereoPanner();

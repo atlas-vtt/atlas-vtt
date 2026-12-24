@@ -66,6 +66,10 @@ describe('dice rendered through Web Audio', () => {
     rollStart(duration);
     const mix = await context.startRendering();
     const edge = await bandLevel(mix, 'highpass', 1150);
+    const treble = await bandLevel(mix, 'highpass', 6000);
+    const launch = mix.getChannelData(0);
+    expect(treble(0.02, 0.067)).toBeLessThan(0.35 * rms(launch, 0.02, 0.067));
+    expect(treble(0.08, 0.125)).toBeLessThan(0.28 * rms(launch, 0.08, 0.125));
     const snap = edge(0.02, 0.067);
     const shimmer = edge(0.08, 0.125);
     expect(snap).toBeGreaterThan(0.01);

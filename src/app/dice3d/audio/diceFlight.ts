@@ -24,7 +24,13 @@ export function rollStart(seconds = 1.75): number {
     if (roll !== serial) return;
     const now = c.currentTime;
     if (end <= now) return;
-    if (now - start < 0.12) play({ urls: POOLS.cast, gain: 0.68, rate: jitter(0.074) });
+    if (now - start < 0.12) {
+      // Tame the spring's metallic ring, then let the wheel clicks through.
+      play({
+        urls: POOLS.cast, gain: 0.68, rate: jitter(0.074),
+        highShelf: { frequency: 3600, gainDb: -7, hold: 0.17, end: 0.235 },
+      });
+    }
 
     const rate = Math.min(1.03, Math.max(0.97, SPIN_SECONDS / seconds)) * jitter(0.046);
     // Give the opening wheel a few clicks on its own. Trim the front of the
