@@ -3,6 +3,7 @@ import { InitiativeFormulas } from '../../initiative/initiativeFormulas';
 import type { ModifierStatblock } from '../../initiative/modifierFields';
 import type { WaitingTurn } from '../../initiative/playersAsks';
 import { nameplateShownToPlayers } from '../../pixi/token-renderer/nameplateVisibility';
+import { textForPlayers } from '../../services/noteText/noteText';
 import type { InitiativeRules } from '../../types/initiativeRulesTypes';
 import { MAX_NAME, type RollAsk } from '../protocol/index.ts';
 import type { MapLayerSource } from './atlasMapLayers.ts';
@@ -70,7 +71,8 @@ export class InitiativeAsks implements InitiativeAsksPorts {
     for (const { id, tokenId, formula } of standingAsks(this)) {
       const token = objects.tokens[tokenId];
       const named = token?.kind === 'character' && nameplateShownToPlayers(token, tokenSettings?.showNameplates ?? false, this.ports.atlas().settings.showNames);
-      const ask: RollAsk = { id, formula, ...(named && token.name !== '' && { name: token.name.slice(0, MAX_NAME) }) };
+      const name = named ? textForPlayers(token.name, 'a token') : '';
+      const ask: RollAsk = { id, formula, ...(name !== '' && { name: name.slice(0, MAX_NAME) }) };
       asks.set(tokenId, [...(asks.get(tokenId) ?? []), ask]);
     }
     return asks;

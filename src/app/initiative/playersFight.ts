@@ -10,6 +10,7 @@ import type { TokenEntity } from '../types';
 import type { InitiativeEntry, InitiativeState, SeenTurn, SidesFight } from '../types/initiativeTypes';
 import type { SideId } from '../types/initiativeRulesTypes';
 import { isBuiltInSide } from '../gameSystems/initiativeSideRules';
+import { textForPlayers } from '../services/noteText/noteText';
 import { cardRounds } from './cardDeal';
 import { entrySide, entryToken } from './party';
 import { backToRoundBefore, beginRound, NO_ROUND_CHANGES } from './rounds';
@@ -160,13 +161,19 @@ function sidesSeen(fight: FightParts, sides: SidesFight, tokens: Tokens): SidesF
   };
 }
 
+/** An entry by the name players may read; the entry itself where that is its name. */
+function namedForPlayers(entry: InitiativeEntry): InitiativeEntry {
+  const name = textForPlayers(entry.name, 'a combatant');
+  return name === entry.name ? entry : { ...entry, name };
+}
+
 function shownFight<F extends FightParts>(fight: F, tokens: Tokens): F {
   const { seenTurn } = fight;
   const told: F = seenTurn ? JSON.parse(JSON.stringify(fight)) as F : { ...fight };
   delete told.seenTurn;
   if (seenTurn?.round === 0) beforeStart(told, seenTurn.order);
   else if (seenTurn) goToTurn(told, seenTurn);
-  told.entries = amongSeen(told, tokens).entries;
+  told.entries = amongSeen(told, tokens).entries.map(namedForPlayers);
   if (told.sides) told.sides = sidesSeen(told, told.sides, tokens);
   return told;
 }
@@ -184,7 +191,7 @@ function readOfTokens({ entries, sides }: FightParts, tokens: Tokens): string {
 const shown = new WeakMap<FightParts, { readonly tokens: Tokens; readonly read: string; readonly told: FightParts }>();
 
 /**
- * The scene's fight as players are shown it: those they see, and the sides they know of. While somebody
+ * The scene's fight as players are shown it: those they see, by names without the GM's comments, and the sides they know of. While somebody
  * hidden from them acts, the turn they saw last (`seenTurn`, kept by `withSeenTurn`) goes on until the
  * next one they see, and a fight that began with a hidden turn stands as before its start.
  */

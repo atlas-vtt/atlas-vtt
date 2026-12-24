@@ -1,7 +1,7 @@
 import { abilityLinkTarget, ASSET_CAPS, bookText, MAX_SHEET_TEXT, TEXT_MIME_TYPE, type AssetRef, type SheetText } from '../../protocol/index.ts';
 import { ASSET_USES, type AssetStoring } from '../assets/assetUses.ts';
 import { openingOf } from './bookTexts.ts';
-import { textForPlayers } from './valueForPlayers.ts';
+import { textForPlayers } from '../../../services/noteText/noteText';
 
 /** A text of a sheet as players fetch it whole: its reference, and the bytes it is stored as. */
 export interface SheetTextAsset {

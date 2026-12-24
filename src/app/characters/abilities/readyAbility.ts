@@ -6,6 +6,7 @@
 
 import type { RecoveryButton } from '../../recovery/recoveryTypes';
 import { valueForPlayers } from '../../online/gm/book/valueForPlayers.ts';
+import { textForPlayers } from '../../services/noteText/noteText';
 import type { EntryExtraShape, EntryShape, FieldValue } from '../../statblocks/model/templateTypes';
 import { isEmptyValue } from '../../statblocks/values/emptyValue';
 import { withEntryCounter } from '../../statblocks/values/entryCounters';
@@ -40,7 +41,7 @@ export function readyAbility(name: string, frontmatter: Readonly<Record<string, 
   const properties = new Map(Object.entries(frontmatter).filter(([, value]) => !isEmptyValue(value)).map(([key, value]) => [key, valueForPlayers(value, name) as FieldValue]));
   const described = [...properties].find(([key]) => TEXT.test(key))?.[1];
   const text = described === undefined ? body : valueText(described);
-  return { name, text: text.slice(0, MAX_READY_TEXT).trim(), properties };
+  return { name: textForPlayers(name, name) || name, text: text.slice(0, MAX_READY_TEXT).trim(), properties };
 }
 
 /** Names as they compare: "Casting time" is `casting_time`. */

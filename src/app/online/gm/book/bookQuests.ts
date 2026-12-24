@@ -4,6 +4,7 @@ import type { HandedImage, HandedQuest } from './questGate.ts';
 import { isQuestForPlayers, isQuestOver, type Quest } from '../../../campaigns/quests/questTypes';
 import { questOutline } from '../../../campaigns/quests/questOutline';
 import { questKind } from '../../../campaigns/quests/questProperties';
+import { textForPlayers } from '../../../services/noteText/noteText';
 import { clippedLine } from './bookTexts.ts';
 
 /** A quest's text as players are sent it: its opening, the whole text by hash where the opening is not all of it, and the images it embeds. */
@@ -16,14 +17,15 @@ export interface BookQuestText {
 /**
  * A quest note as players read it: its title (the note's name), its Markdown text and its
  * properties, each within the book's limits (longer titles are cut, rewards past the limit left
- * out). `parent`: the id of the quest it is part of, where players are sent that one. Null for a quest
+ * out) and without the GM's comments. `parent`: the id of the quest it is part of, where players are sent that one. Null for a quest
  * whose title shows nothing, or that the GM hides from players.
  */
 export function bookQuestOf(quest: Quest, id: string, text: BookQuestText, parent?: string): HandedQuest | null {
   if (!isQuestForPlayers(quest)) return null;
-  const title = clippedLine(quest.title, MAX_MAP_TITLE);
+  const line = (text: string): string | null => clippedLine(textForPlayers(text, quest.path), MAX_MAP_TITLE);
+  const title = line(quest.title);
   if (title === null) return null;
-  const rewards = quest.rewards.flatMap((reward) => clippedLine(reward, MAX_MAP_TITLE) ?? []).slice(0, MAX_QUEST_REWARDS);
+  const rewards = quest.rewards.flatMap((reward) => line(reward) ?? []).slice(0, MAX_QUEST_REWARDS);
   return {
     id,
     ...(parent !== undefined && { parent }),

@@ -2,7 +2,7 @@ import { getFrontMatterInfo, type App, type TFile } from 'obsidian';
 import { bookLine, MAX_FOUND_TITLE, type FoundNote, type QuestImage } from '../../protocol/index.ts';
 import type { QuestImages } from '../../../plugin/questImages';
 import { headingSection } from '../../../services/noteHeadings';
-import { noteTextForPlayers } from '../../../services/noteText/noteText';
+import { noteTextForPlayers, textForPlayers } from '../../../services/noteText/noteText';
 import { plainText } from '../../../services/noteText/playerText';
 import { withoutDefinitions } from '../../../services/noteText/playerTags';
 import { noteFile, pinNoteLink } from '../../../tools/pinNoteLink';
@@ -47,7 +47,7 @@ export function readNotePart(app: App, file: TFile, heading: string | null, cont
   const section = heading === null || cache === null ? null : headingSection(cache, heading);
   if (heading !== null && section === null) return null;
   const body = noteTextForPlayers(content, bodyStart, section?.start ?? bodyStart, section?.end ?? content.length, file.path);
-  return body === null ? null : { title: section === null ? file.basename : plainText(section.heading, file.path), body };
+  return body === null ? null : { title: section === null ? textForPlayers(file.basename, file.path) : plainText(section.heading, file.path), body };
 }
 
 /** The note file a pin's link names from the map `sourcePath` (`#heading` alone names the map's own note), or null. */

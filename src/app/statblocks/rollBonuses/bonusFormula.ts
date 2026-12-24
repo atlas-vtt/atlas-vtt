@@ -6,6 +6,7 @@
  * is rolled, so a value that takes it past a limit refuses the roll. Pure.
  */
 
+import { textForPlayers } from '../../services/noteText/noteText';
 import { formulaLabel, labelledConstant } from '../../tools/namedModifiers';
 import type { ArmableValues } from './armableValues';
 import type { ArmedBonus } from './armedBonuses';
@@ -13,13 +14,16 @@ import type { ArmedBonus } from './armedBonuses';
 /** A formula that is a bare bonus: a whole number the dice set's dice complete (`+4`, `-1`, `2`). */
 const BARE_BONUS = /^[+-]?\d+$/;
 
+/** A name of the statblock as a formula can hold it. Players read it too, so without the GM's comments. */
+const shownLabel = (name: string): string => formulaLabel(textForPlayers(name, 'a roll'));
+
 /**
  * A bare bonus named by what the roll is for (`+4` rolled for Agility is `+4[Agility]`), so the roll
  * shows it as "Agility +4" rather than as its modifier; null where the formula is no bare bonus or
  * the name holds nothing a formula can write. The set's dice that complete it stay unnamed.
  */
 export function namedBareBonus(formula: string, name: string | undefined): string | null {
-  const label = name === undefined ? '' : formulaLabel(name);
+  const label = name === undefined ? '' : shownLabel(name);
   return label !== '' && BARE_BONUS.test(formula) ? labelledConstant({ label, value: Number(formula) }) : null;
 }
 
@@ -33,5 +37,5 @@ export function armedValues(ids: readonly string[], shown: ArmableValues): Armed
 
 /** `formula` with every armed value added after it; a label that holds nothing a formula can write adds the number alone. */
 export function withArmedBonuses(formula: string, armed: readonly ArmedBonus[]): string {
-  return formula + armed.map(({ label, value }) => labelledConstant({ label: formulaLabel(label), value })).join('');
+  return formula + armed.map(({ label, value }) => labelledConstant({ label: shownLabel(label), value })).join('');
 }
