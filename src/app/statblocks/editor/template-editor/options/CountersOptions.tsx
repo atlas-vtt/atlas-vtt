@@ -59,7 +59,6 @@ export function CountersOptions({ block, session }: CountersOptionsProps): React
           <SwitchSetting
             label={t('templateEditor.tracked.label')}
             value={block.tracked === true}
-            disabled={readOnly}
             onChange={(on) => editBlock(session, block.id, 'counters', { tracked: on ? true : undefined })} />
         </div>
       )}
