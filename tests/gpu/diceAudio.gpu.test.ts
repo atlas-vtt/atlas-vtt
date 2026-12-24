@@ -86,6 +86,19 @@ describe('dice rendered through Web Audio', () => {
     }
   });
 
+  it.each([1.6, 3.2])('keeps the wheel audible through the sweep of a %s second throw', async (duration) => {
+    rollStart(duration);
+    const mix = await context.startRendering();
+    const wheel = await bandLevel(mix, 'highpass', 1800);
+    const sweep = await bandLevel(mix, 'lowpass', 400);
+    for (let from = 0.55; from < duration - 0.4; from += 0.15) {
+      const turn = wheel(from, from + 0.15);
+      expect(turn).toBeGreaterThan(0.0045);
+      expect(turn).toBeGreaterThan(0.22 * sweep(from, from + 0.15));
+    }
+    expect(wheel(duration + 0.12, duration + 0.25)).toBeLessThan(0.0001);
+  });
+
   it('keeps the launch restrained once the compressor has warmed up', async () => {
     rollStart(0.75);
     const next = context.suspend(1);

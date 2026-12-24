@@ -9,7 +9,7 @@ const { clock, voices, waiting } = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../src/app/dice3d/audio/diceSamples', () => ({
-  POOLS: { cast: ['cast'], spin: ['spin'], facet: ['facet'] },
+  POOLS: { cast: ['cast'], wheel: ['wheel'], spin: ['spin'], facet: ['facet'] },
   audio: () => clock,
   jitter: () => 1,
   whenReady: (play: () => void) => clock.ready ? play() : waiting.push(play),
@@ -45,6 +45,19 @@ describe('dice in flight', () => {
     expect(spin.when! + (1.68 - spin.offset!) / spin.rate).toBeCloseTo(42 + duration);
   });
 
+  it('crossfades one wheel through a staggered throw and leaves quick throws alone', () => {
+    rollStart(0.75);
+    expect(voices.some((layer) => layer.loop)).toBe(false);
+    rollStart(3.2);
+    const loops = voices.filter((layer) => layer.loop);
+    expect(loops).toHaveLength(1);
+    const wheel = loops[0]!;
+    expect(wheel.urls).toEqual(['wheel']);
+    expect(wheel.when! + wheel.attack!).toBeLessThan(0.6);
+    expect(wheel.loop!.until - wheel.loop!.release).toBeGreaterThan(2.6);
+    expect(wheel.loop!.until).toBeLessThan(3.1);
+  });
+
   it('stops only the flight that belongs to the closing panel', () => {
     const first = rollStart();
     const previous = voices.splice(0);
@@ -72,10 +85,12 @@ describe('dice in flight', () => {
     waiting.forEach((play) => play());
     expect(voices[0]?.urls).toEqual(['spin']);
     expect(voices[0]?.offset).toBeGreaterThan(0);
-    const edges = voices.slice(1);
+    const wheel = voices.find((layer) => layer.loop);
+    expect(wheel?.when).toBe(clock.currentTime);
+    expect(wheel?.loop?.until).toBeCloseTo(1.46);
+    const edges = voices.filter((layer) => layer.urls[0] === 'facet');
     expect(edges).toHaveLength(5);
     for (const edge of edges) {
-      expect(edge.urls).toEqual(['facet']);
       expect(edge.when).toBeGreaterThan(1.3);
       expect(edge.when).toBeLessThan(1.6);
     }

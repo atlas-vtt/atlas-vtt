@@ -45,7 +45,7 @@ export function rollStart(seconds = 1.75): number {
       const lead = when - rise;
       const leadRate = Math.min(1, SPIN_SECONDS / (lead + 0.72));
       play({
-        urls: POOLS.spin, rate: leadRate, gain: 0.31, highpass: 135, lowpass: 1650,
+        urls: POOLS.spin, rate: leadRate, gain: 0.25, highpass: 135, lowpass: 1650,
         when: rise, attack: lead, decay: lead + 3.8,
       });
     }
@@ -53,6 +53,7 @@ export function rollStart(seconds = 1.75): number {
       ...SPIN,
       rate,
       gain: 0.54,
+      highpass: 205,
       attack: crest - when,
       when,
       offset: Math.max(0, SPIN_SECONDS - (end - when) * rate),
@@ -68,6 +69,19 @@ export function rollStart(seconds = 1.75): number {
         when: at,
         highpass: 2700,
         pan: (Math.random() - 0.5) * 0.38,
+      });
+    }
+    // Crossfade the launch clicks into a dry wheel, then give the last edges
+    // room to slow down. On quick rolls the two already meet.
+    const wheelStart = Math.max(now, start + 0.34);
+    const until = end - 0.14;
+    const span = until - wheelStart;
+    if (span > 0.3) {
+      play({
+        urls: POOLS.wheel, rate, when: wheelStart,
+        gain: 0.105 * Math.min(1, span / 0.58),
+        attack: Math.min(0.24, span * 0.4),
+        loop: { until, release: Math.min(0.34, span * 0.6) },
       });
     }
   });
