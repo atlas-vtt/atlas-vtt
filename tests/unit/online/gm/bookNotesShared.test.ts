@@ -1,4 +1,4 @@
-import { characterBase, parseGmMessage, writeBase, type BookSharedMessage, type GmMessage } from '../../../../src/app/online/protocol/index.ts';
+import { characterBase, parseGmMessage, writeBase, type BookSharedMessage, type GmMessage, type WritingShare } from '../../../../src/app/online/protocol/index.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOOK_BURST, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { setQuestGate, type HandedQuest } from '../../../../src/app/online/gm/book/questGate.ts';
@@ -30,7 +30,7 @@ const PHONE = '0a1b2c3d';
 const PARTS = { t: 'book-parts', tiles: true, fog: true, bag: true, shared: true };
 const note = (count: number, title = `Note ${count}`, body = 'Text'): object => ({ t: 'book-note', note: { id: id(count), title, body } });
 const pin = (count: number, more: object = {}): object => ({ t: 'book-pin', pin: { id: id(count), x: 0.5, y: 0.5, kind: 'danger', title: 'Mill', body: 'Goblins', ...more } });
-const share = (kind: 'note' | 'pin', count: number, how: 'gm' | 'all' | null): object => ({ t: 'book-share', kind, id: id(count), with: how });
+const share = (kind: 'note' | 'pin', count: number, how: WritingShare | null): object => ({ t: 'book-share', kind, id: id(count), with: how });
 
 let kept: KeptBooks;
 let table: OpenTable;
@@ -286,6 +286,25 @@ describe('a stamped write', () => {
     expect(last(ANA, 'book')?.taken).toContainEqual([PHONE, 1, 'both']);
     table.from(ANA, { ...note(1, 'The ford', 'Frozen'), ...as(2), on: read('Dry') });
     expect(answers(ANA).at(-1)).toEqual([2, 'taken']);
+  });
+
+  it('of a note made on both what it read and who read it is not made where either is another by now: no text finds readers its player did not see, and no reader a text', () => {
+    const on = (body: string, readers: WritingShare | null): string => writeBase(null, { text: { title: 'The ford', body, quest: null }, shared: readers });
+    const held = (): unknown => kept.read(ANA_OWN)?.notes.map(({ body, shared: readers }) => [body, readers ?? null]);
+    table.from(ANA, note(1, 'The ford', 'Deep'));
+    // A private text of another device's came before the share, and then the note was opened before a private text.
+    table.from(ANA, { ...note(1, 'The ford', 'My plan'), ...as(1, 'ffffffff'), on: on('Deep', null) });
+    table.from(ANA, { ...share('note', 1, 'all'), ...as(1), on: on('Deep', null) });
+    expect(held()).toEqual([['My plan', null]]);
+    table.from(ANA, { ...share('note', 1, 'all'), ...as(2, 'ffffffff'), on: on('My plan', null) });
+    table.from(ANA, { ...note(1, 'The ford', 'My secret'), ...as(2), on: on('My plan', null) });
+    table.from(ANA, { t: 'book-note-delete', id: id(1), ...as(3), on: on('My plan', null) });
+    expect(held()).toEqual([['My plan', 'all']]);
+    table.from(ANA, { ...note(1, 'The ford', 'Our plan'), ...as(4), on: on('My plan', 'all') });
+    expect(answers(ANA)).toEqual([[1, 'taken'], [1, 'both'], [2, 'taken'], [2, 'both'], [3, 'both'], [4, 'taken']]);
+    // A page of the level before says the one alone.
+    table.from(ANA, { ...share('note', 1, null), ...as(5), on: writeBase(null, 'all') });
+    expect(held()).toEqual([['Our plan', null]]);
   });
 
   it('meant for a character the player no longer plays spends nothing of the one they play', () => {

@@ -1,5 +1,5 @@
 import {
-  characterBase, heldInBook, isItemAdd, isPartyMove, madeOn, parsePlayerBookMessage, writeBase, writeStamp, type BookQuest, type BookResourceMessage, type ItemAddMessage, type PlayerBookMessage, type TakenOutcome, type WriteOutcome,
+  characterBase, isItemAdd, isMadeOn, isPartyMove, madeOn, parsePlayerBookMessage, writeBase, writeStamp, type BookQuest, type BookResourceMessage, type ItemAddMessage, type PlayerBookMessage, type TakenOutcome, type WriteOutcome,
 } from '../../protocol/index.ts';
 import type { BookSharePorts } from './bookSharePorts.ts';
 import type { BookShelf } from './BookShelf.ts';
@@ -48,17 +48,18 @@ export class BookWriter {
     return writingsIn(this.at.writingBooks.of(player, character).map((key) => this.at.shelf.of(key)));
   }
 
-  /** What the thing a write is about reads now as its player is shown it (`WriteStamp.on`); null where it is not theirs to change. */
-  private baseOf(from: string, character: PlayedCharacter | null, message: PlayerBookMessage): string | null {
-    if (isWriting(message)) return writeBase(null, heldInBook({ ...EMPTY_BOOK, ...this.writingsOf(from, character), character: null }, message));
-    if (character === null) return null;
-    const held = isStatblockEdit(message) ? this.at.statblocks.held(character, message) : heldInBook({ ...this.at.shelf.of(character.key), character: character.sheet }, message);
-    return held === undefined ? null : writeBase(character.sheet.who ?? null, held);
-  }
-
-  /** Whether a write was made for the character played now, whatever the thing it changes reads (`characterBase`). */
-  private isFor(character: PlayedCharacter | null, message: PlayerBookMessage, on: string): boolean {
-    return character !== null && !isWriting(message) && on === characterBase(character.sheet.who ?? null);
+  /**
+   * Whether a write was made on what its player is shown of the thing now (`WriteStamp.on`), or for the character played
+   * now whatever the thing reads (`characterBase`); never where it is not theirs to change.
+   */
+  private isOnThis(from: string, character: PlayedCharacter | null, message: PlayerBookMessage, on: string): boolean {
+    if (isWriting(message)) return isMadeOn(on, null, { ...EMPTY_BOOK, ...this.writingsOf(from, character), character: null }, message);
+    if (character === null) return false;
+    const who = character.sheet.who ?? null;
+    if (on === characterBase(who)) return true;
+    if (!isStatblockEdit(message)) return isMadeOn(on, who, { ...this.at.shelf.of(character.key), character: character.sheet }, message);
+    const held = this.at.statblocks.held(character, message);
+    return held !== undefined && on === writeBase(who, held);
   }
 
   /** Writes what a player sent: a note or pin into their books, anything else into their character's book; `done` hears what became of it. */
@@ -70,7 +71,7 @@ export class BookWriter {
     const ofSheet = message.t === 'book-resource' || isStatblockEdit(message);
     if (stamp !== null && ofSheet && character !== null && !this.at.statblocks.isShown(from, character)) return done('later');
     // What they may not change, or another character's, never compares: the answer says nothing of what it holds.
-    if (on !== undefined && !this.isFor(character, message, on) && on !== this.baseOf(from, character, message)) return done('both');
+    if (on !== undefined && !this.isOnThis(from, character, message, on)) return done('both');
     const quests = new Set(this.ports.quests().map((quest) => quest.id));
     if (isWriting(message)) {
       const keys = this.at.writingBooks.of(from, character);
