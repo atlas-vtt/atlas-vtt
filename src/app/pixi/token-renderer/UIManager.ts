@@ -371,9 +371,9 @@ export class UIManager {
     }
   }
 
-  /** Keeps the UI of `tokenIds` at rest while the pointer holds or drags them; the rest are released. */
-  setTokensHeld(tokenIds: string[]): void {
-    for (const [tokenId, ui] of Object.entries(this.tokenUIs)) ui.setHeld(tokenIds.includes(tokenId));
+  /** The pointer holds `tokenIds`, `moving` once it drags them; the rest are released. */
+  setTokensHeld(tokenIds: string[], moving: boolean): void {
+    for (const [tokenId, ui] of Object.entries(this.tokenUIs)) ui.setHeld(tokenIds.includes(tokenId), moving);
   }
 
   /** Scale of `tokenId`'s bars, which its +/- controls match. */

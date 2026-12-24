@@ -162,16 +162,8 @@ export function restingTokenUIScale(gridSize: number): number {
   return tokenUIScale(computeTokenPixelSize(gridSize, 1));
 }
 
-/** Screen pixels per UI unit of a selected token's bars, whatever the zoom or token size. */
+/** Screen pixels per UI unit of a selected or hovered token's bars, whatever the zoom or token size: a click on a hovered token changes no size. */
 export const SELECTED_TOKEN_UI_SCREEN_SCALE = 2.25;
-
-/** Screen pixels per UI unit of a hovered token's bars, where the map shows them smaller: their numbers can be read. */
-const READING_TOKEN_UI_SCREEN_SCALE = 1.9;
-
-/** World scale of a hovered token's bars at viewport `zoom`. */
-export function readingTokenUIScale(restingScale: number, zoom: number): number {
-  return Math.max(restingScale, READING_TOKEN_UI_SCREEN_SCALE / zoom);
-}
 
 /**
  * World scale of a selected token's bars at viewport `zoom`: a constant size on screen,

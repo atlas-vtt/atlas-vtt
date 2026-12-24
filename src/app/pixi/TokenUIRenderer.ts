@@ -23,10 +23,10 @@ import type { ResourceDefsProvider, ResourceViewer, VisibleResource } from '../r
 import { shapeOf, visibleResources } from '../resources/visibleResources';
 import { destroyTree } from './utils/destroyTree';
 import { canvasBadgeColors, canvasBadgeTheme, watchCanvasTheme } from './utils/canvasBadgeColors';
-import { computeTokenStrokeWidth, NAMEPLATE_COVER, NAMEPLATE_HEIGHT, NAMEPLATE_TEXT, readingTokenUIScale, RESIZE_HANDLE_SIZE, restingTokenUIScale, selectedTextResolution, selectedTokenUIScale, TOKEN_TEXT_RESOLUTION, tokenHandlePlace, tokenTextResolution, tokenUIScale } from './token-renderer/tokenSizing';
+import { computeTokenStrokeWidth, NAMEPLATE_COVER, NAMEPLATE_HEIGHT, NAMEPLATE_TEXT, RESIZE_HANDLE_SIZE, restingTokenUIScale, selectedTextResolution, selectedTokenUIScale, TOKEN_TEXT_RESOLUTION, tokenHandlePlace, tokenTextResolution, tokenUIScale } from './token-renderer/tokenSizing';
 import { getTokenRingCenterRadius } from './token-renderer/tokenRingMetrics';
 import { ValueTransition } from './utils/ValueTransition';
-import { MOTION_NORMAL_MS, MOTION_SLOW_MS, prefersReducedMotion } from '../utils/motion';
+import { MOTION_NORMAL_MS, prefersReducedMotion } from '../utils/motion';
 import { t } from '../i18n';
 import { squareCorners, uiCorner } from './utils/squareCorners';
 import { drawRaised, type PartBox } from './utils/uiParts';
@@ -97,10 +97,13 @@ export class TokenUIRenderer implements HudInRoom {
   private resourceMark: { key: string; area: ResourceBarHitArea } | null = null;
   /** Bars and nameplate, anchored at the token's bottom edge and scaled with the token. */
   private belowToken: Container;
-  /** Eases the UI between its resting scale (0) and a selected token's on-screen size (1). */
-  private emphasis: ValueTransition;
-  /** Opens the panel of a hovered token as a small card to read, 0 to 1. */
-  private reading: ValueTransition;
+  /**
+   * The panel, from the UI at rest (0) to the size, place and gauges it has on screen (1), alike for a
+   * token that is hovered and one that is selected alone: a click on a hovered token leaves it as it is.
+   */
+  private readonly opening = new ValueTransition(0, MOTION_NORMAL_MS, () => this.layoutUIScale());
+  /** What the selected token's panel has besides, its - and + (0 to 1). */
+  private readonly controls = new ValueTransition(0, MOTION_NORMAL_MS, () => this.layoutUIScale());
   private dwell: number | null = null;
   /** The panel under the name and bars of a hovered or selected token. */
   private readonly panel = new HudPanel();
@@ -164,8 +167,9 @@ export class TokenUIRenderer implements HudInRoom {
   /** It is the whole selection: only such a token gets its panel and controls. */
   private isSelectedAlone = false;
   private pilePlace = 0;
-  /** The pointer is down on this token (a press or drag), which keeps its UI at rest. */
+  /** The pointer is down on this token: a press leaves its UI as it is, a drag puts it at rest. */
   private isHeld = false;
+  private isDragged = false;
   /** Hovered without Cmd/Ctrl, which is reserved for the statblock preview. */
   private isPlainHover = false;
   private revealAlpha = 0;
@@ -227,8 +231,6 @@ export class TokenUIRenderer implements HudInRoom {
     this.delta = new ValueDelta(ticker, () => 1 / (this.zoomProvider?.() ?? 1), () => this.crown);
     // Conditions come last, so the hover card lies above this token's own bars and wheels
     this.container.addChild(this.belowToken, this.besideToken, this.leftOfToken, this.heightChip.view, this.delta.view, this.conditionUI.container);
-    this.emphasis = new ValueTransition(0, MOTION_SLOW_MS, () => this.layoutUIScale());
-    this.reading = new ValueTransition(0, MOTION_NORMAL_MS, () => this.layoutUIScale());
     
     this.resources = new ResourceStack(ticker);
     this.resources.view.zIndex = 10; // Above the nameplate, below the defeated overlay
@@ -517,7 +519,7 @@ export class TokenUIRenderer implements HudInRoom {
 
   /** The panel shows, or is on its way: this token is selected alone or read under the pointer, and has bars to put on it. */
   private opensPanel(): boolean {
-    return this.resources.keys.length > 0 && (this.emphasis.targetValue === 1 || this.reading.targetValue === 1);
+    return this.resources.keys.length > 0 && this.opening.targetValue === 1;
   }
 
   /** Where each shown resource sits: bars in units of the bottom-edge anchor, wheels in units of their side's anchor. */
@@ -650,7 +652,7 @@ export class TokenUIRenderer implements HudInRoom {
   /** Where the bars and the wheels of each side hang from, in world units from the token's middle: its controls hang from there too. */
   public getAnchors(): HudAnchors {
     const at = ({ position: { x, y } }: Container): Point => ({ x, y });
-    return { below: at(this.belowToken), right: at(this.besideToken), left: at(this.leftOfToken), wheelScale: this.besideToken.scale.x, open: this.emphasis.value };
+    return { below: at(this.belowToken), right: at(this.besideToken), left: at(this.leftOfToken), wheelScale: this.besideToken.scale.x, open: Math.min(this.opening.value, this.controls.value) };
   }
 
   /** This token as something in the way of another's name and bars. */
@@ -789,7 +791,7 @@ export class TokenUIRenderer implements HudInRoom {
 
   /** Whether something this UI shows follows the zoom: a selected token's size, the height chip, the conditions card. */
   private followsZoom(): boolean {
-    return this.emphasis.value > 0 || this.emphasis.targetValue > 0 || this.reading.value > 0 || this.heightChip.view.visible || this.conditionUI.cardShown;
+    return this.opening.value > 0 || this.opening.targetValue > 0 || this.heightChip.view.visible || this.conditionUI.cardShown;
   }
 
   /**
@@ -845,37 +847,43 @@ export class TokenUIRenderer implements HudInRoom {
     return this.hasContent;
   }
 
-  /** Marks the pointer as down on this token; a held or dragged token keeps its UI at rest. */
-  public setHeld(held: boolean): void {
-    if (this.isHeld === held) return;
+  /**
+   * The pointer is down on this token, `moving` once it drags it. Until it does, a press may be a click:
+   * the panel of a hovered token stays open under it, and none opens before the pointer is up.
+   */
+  public setHeld(held: boolean, moving = held): void {
+    const dragged = held && moving;
+    if (this.isHeld === held && this.isDragged === dragged) return;
     this.isHeld = held;
-    this.updateEmphasis();
+    this.isDragged = dragged;
+    this.updateOpening();
     this.updateConditionCard();
     this.updateHeightChipVisibility();
   }
 
-  /** The chip steps aside while its token is resized, turned, pressed or dragged, as the conditions card does. */
+  /** The chip steps aside while its token is resized, turned or dragged. */
   private updateHeightChipVisibility(): void {
-    this.heightChip.view.visible = this.heightText !== '' && this.gestures === 0 && !this.isHeld;
+    this.heightChip.view.visible = this.heightText !== '' && this.gestures === 0 && !this.isDragged;
     this.shownChanged();
   }
 
   /**
-   * Eases the UI to a selected token's size on screen, to the card a token under the resting pointer
-   * is read on, or back to rest while it is neither, is held, or is one of several selected.
+   * Opens the panel of a token that is selected alone or that the pointer rests on, and closes it once the
+   * token is neither, is dragged, or is one of several selected.
    */
-  private updateEmphasis(): void {
-    const selected = this.isSelectedAlone && !this.isHeld ? 1 : 0;
-    const read = this.isPlainHover && !this.isSelected && !this.isHeld && !this.playersView ? 1 : 0;
+  private updateOpening(): void {
     if (this.dwell !== null) window.clearTimeout(this.dwell);
     this.dwell = null;
-    if (read === 1 && this.reading.targetValue === 0) {
+    if (this.isHeld && !this.isDragged) return;
+    const selected = this.isSelectedAlone && !this.isDragged;
+    const read = this.isPlainHover && !this.isSelected && !this.isDragged && !this.playersView;
+    if (read && this.opening.targetValue === 0) {
       this.dwell = window.setTimeout(() => {
         this.dwell = null;
-        this.moveTo(this.reading, 1);
+        this.moveTo(this.opening, 1);
       }, HOVER_DWELL_MS);
-    } else if (read === 0) this.moveTo(this.reading, 0);
-    this.moveTo(this.emphasis, selected);
+    } else this.moveTo(this.opening, selected || read ? 1 : 0);
+    this.moveTo(this.controls, selected ? 1 : 0);
   }
 
   private moveTo(transition: ValueTransition, target: number): void {
@@ -889,7 +897,7 @@ export class TokenUIRenderer implements HudInRoom {
     this.shownChanged();
   }
 
-  /** The scale of a selected token's UI: its constant size on screen, never below the resting size. */
+  /** The scale of an open panel: its constant size on screen, never below the resting size. */
   private selectedScale(): number {
     const resting = this.restingScale();
     const zoom = this.zoomProvider?.();
@@ -897,9 +905,9 @@ export class TokenUIRenderer implements HudInRoom {
   }
 
   /**
-   * Scales the anchors between `restingTokenUIScale` and `selectedTokenUIScale` by the
-   * current emphasis, and moves the wheels' columns clear of what grew. The selected size
-   * follows the zoom, so it is recomputed on every call.
+   * Scales the anchors between `restingTokenUIScale` and `selectedTokenUIScale` as far as the
+   * panel is open, and moves the wheels' columns clear of what grew. The panel's size follows
+   * the zoom, so it is recomputed on every call.
    */
   private layoutUIScale(): void {
     const state = this.store?.getState();
@@ -907,16 +915,15 @@ export class TokenUIRenderer implements HudInRoom {
     const ringScale = state?.tokenSettings?.tokenRingSize ?? 1;
     const resting = restingTokenUIScale(gridSize);
     const zoom = this.zoomProvider?.() ?? 1;
-    const selected = this.emphasis.value;
-    const read = resting + (readingTokenUIScale(resting, zoom) - resting) * this.reading.value;
-    const scale = read + (this.selectedScale() - read) * selected;
-    const open = Math.max(selected, this.reading.value);
-    this.placeBelow(open, selected, scale);
+    const open = this.opening.value;
+    const controls = this.controls.value;
+    const scale = resting + (this.selectedScale() - resting) * open;
+    this.placeBelow(open, controls, scale);
     const rise = this.panelRise(this.layout.panel, scale) * open;
     this.belowToken.position.y = this.currentTokenSize / 2 + rise;
     this.belowToken.scale.set(scale);
     // Beside a finger's taller panel the wheels are larger too, their edges still level with its own
-    const grown = 1 + (this.wheelGrowth(this.layout.panel) - 1) * selected;
+    const grown = 1 + (this.wheelGrowth(this.layout.panel) - 1) * controls;
     const wheelScale = scale * grown;
     this.wheels.setNumberShare(Math.min(1, LARGE_WHEEL_NUMBER / grown));
     this.besideToken.scale.set(wheelScale);
@@ -928,13 +935,14 @@ export class TokenUIRenderer implements HudInRoom {
       uiScale: scale,
       barsBottom: this.resources.keys.length > 0 ? this.layout.bottom : 0,
       nameplateHalfWidth: this.nameplateHalfWidth * this.nameGrowth(scale),
-      panel: this.layout.panel && { top: this.layout.panel.y, bottom: this.layout.bottom, halfWidth: this.layout.panel.width / 2, share: Math.max(selected, this.reading.value) },
+      panel: this.layout.panel && { top: this.layout.panel.y, bottom: this.layout.bottom, halfWidth: this.layout.panel.width / 2, share: open },
     });
     this.besideToken.position.set(anchor.x, anchor.y + rise);
     this.leftOfToken.position.set(-anchor.x, anchor.y + rise);
     // The chip keeps one size on screen, like the condition card. At rest it stands over the ring's
     // outer edge, above its badges where the token has conditions (they fan out up to the top), and
-    // rises over the rotate button while the token is selected; both grow with the token
+    // rises to where it clears the rotate button as the panel opens, so that it stands still as the
+    // token is selected; both grow with the token
     const tokenScale = tokenUIScale(this.currentTokenSize);
     const restingReach = (this.currentToken?.conditions?.length ?? 0) > 0
       ? CONDITION_BADGE_REACH * tokenScale
@@ -942,13 +950,13 @@ export class TokenUIRenderer implements HudInRoom {
     const ringRadius = this.ringRadius();
     const handle = tokenHandlePlace(this.currentTokenSize, ringRadius, zoom);
     const handleReach = handle.radius - ringRadius + (RESIZE_HANDLE_SIZE / 2) * handle.scale;
-    const reach = restingReach + this.emphasis.value * Math.max(0, handleReach - restingReach);
+    const reach = restingReach + open * Math.max(0, handleReach - restingReach);
     this.heightChip.place(ringRadius, 1 / zoom, reach);
     // What rises from the token starts over all of it, a panel above it included
     const above = open > 0 && this.layout.panel ? -(this.currentTokenSize / 2 + rise + this.layout.panel.y * scale) : 0;
     this.crown = Math.max(above, this.barsRise() * (1 - open) + this.currentTokenSize / 2, ringRadius + reach + (this.heightText ? HeightChip.room / zoom : 0));
     // Asked of the selection, not of the growing scale: the text is rasterised once, not at every step
-    const constantSize = (this.emphasis.targetValue === 1 || this.reading.targetValue === 1) && this.selectedScale() > resting;
+    const constantSize = this.opening.targetValue === 1 && this.selectedScale() > resting;
     this.setTextResolution(constantSize ? selectedTextResolution(this.doc.defaultView?.devicePixelRatio || 1) : tokenTextResolution(resting));
     this.onScaleChange?.(scale);
     this.onExtentChange?.();
@@ -988,7 +996,7 @@ export class TokenUIRenderer implements HudInRoom {
 
   /** A resting name that cannot be read is only in the way: it waits for the pointer. */
   private showReadableName(): void {
-    const readable = this.nameEditor.writing || this.opensPanel() || this.emphasis.targetValue === 1 || this.reading.targetValue === 1 || this.restingNameShows();
+    const readable = this.nameEditor.writing || this.opening.targetValue === 1 || this.restingNameShows();
     if (this.nameText.renderable === readable) return;
     this.nameText.renderable = readable;
     this.nameBadge.renderable = readable;
@@ -1008,7 +1016,7 @@ export class TokenUIRenderer implements HudInRoom {
   public setHoverState(hovered: boolean, modifierKeyDown = false): void {
     this.isHovered = hovered;
     this.isPlainHover = hovered && !modifierKeyDown;
-    this.updateEmphasis();
+    this.updateOpening();
     this.updateConditionCard();
   }
 
@@ -1043,7 +1051,7 @@ export class TokenUIRenderer implements HudInRoom {
     this.isSelected = selected;
     this.isSelectedAlone = alone;
     this.restack();
-    this.updateEmphasis();
+    this.updateOpening();
     this.updateConditionCard();
     this.updateRevealed();
   }
@@ -1076,7 +1084,7 @@ export class TokenUIRenderer implements HudInRoom {
 
   /** Fades what a token shows only while its panel is open. */
   private updateRevealed(): void {
-    const target = this.emphasis.targetValue === 1 || this.reading.targetValue === 1 ? 1 : 0;
+    const target = this.opening.targetValue;
     if (target === this.reveal.targetValue) return;
     if (prefersReducedMotion(this.doc.body)) this.reveal.jumpTo(target);
     else this.reveal.animateTo(target);
@@ -1085,8 +1093,7 @@ export class TokenUIRenderer implements HudInRoom {
   destroy(): void {
     // End any active editing
     this.nameEditor.destroy();
-    this.emphasis.cancel();
-    for (const motion of [this.reading, this.reveal, this.tuck]) motion.cancel();
+    for (const motion of [this.opening, this.controls, this.reveal, this.tuck]) motion.cancel();
     this.hint?.destroy();
     if (this.dwell !== null) window.clearTimeout(this.dwell);
     this.resources.destroy();

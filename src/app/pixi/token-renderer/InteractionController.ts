@@ -111,7 +111,7 @@ export class InteractionController {
   private artFloors: (() => ArtFloors | undefined) | undefined;
   /** The map's size in world pixels, which sets how wide walls stop a dragged token. */
   private mapSize: () => MapSize | null = () => null;
-  private onTokensHeldChange?: (tokenIds: string[]) => void;
+  private onTokensHeldChange?: (tokenIds: string[], moving: boolean) => void;
   private onTokensLiftedChange?: (tokenIds: string[]) => void;
   private updateHandlePositions?: () => void;
   private dragRuler?: DragRuler;
@@ -277,7 +277,7 @@ export class InteractionController {
     this.dragState.isDragging = true;
     if (!leaves) this.onTokensLiftedChange?.(this.dragState.dragIds);
     // Tokens outside the selection stay at rest until release, so a drag never grows their UI
-    this.reportHeld(this.dragState.dragIds.filter((id) => !selectedIds.includes(id)));
+    this.reportHeld(this.dragState.dragIds.filter((id) => !selectedIds.includes(id)), false);
     
     // Don't set isDragging in store yet - wait for actual movement
     
@@ -414,7 +414,7 @@ export class InteractionController {
     if (this.dragState.copyOnDrag) this.dragCopiesInstead();
     this.onTokensLiftedChange?.(this.dragState.dragIds);
     // Held are the tokens that move: the copies of an Alt-drag, before anything has moved.
-    this.reportHeld(this.dragState.dragIds);
+    this.reportHeld(this.dragState.dragIds, true);
     this.startDragRuler(this.dragState.dragIds[grabbedIndex]);
     this.dragState.walls = sessionDragWalls(this.store.getState(), this.mapSize());
     this.followers.begin(this.store.getState(), this.mapSize(), this.dragState.dragIds);
@@ -603,13 +603,13 @@ export class InteractionController {
     this.dragState.selectsOnRelease = false;
     this.dragState.deselectsOnRelease = false;
     this.onTokensLiftedChange?.([]);
-    this.reportHeld([]);
+    this.reportHeld([], false);
   }
 
   /** The store notes where the held tokens stand (`holdTokens`: sight waits there for the drop); then the token UI. */
-  private reportHeld(tokenIds: string[]): void {
+  private reportHeld(tokenIds: string[], moving: boolean): void {
     holdTokens(this.store, tokenIds);
-    this.onTokensHeldChange?.(tokenIds);
+    this.onTokensHeldChange?.(tokenIds, moving);
   }
 
   /** What this view gives the actions of a token (`tokenActions`). */
@@ -679,10 +679,10 @@ export class InteractionController {
   }
 
   /**
-   * Receives the tokens whose UI stays at rest while the pointer is down: the ones a press
-   * newly selects, every dragged token once a drag starts, and none on release.
+   * Receives the tokens the pointer holds: the ones a press would newly select, then, `moving`, every
+   * dragged token once a drag starts, and none on release.
    */
-  setTokensHeldCallback(callback: (tokenIds: string[]) => void): void {
+  setTokensHeldCallback(callback: (tokenIds: string[], moving: boolean) => void): void {
     this.onTokensHeldChange = callback;
   }
 

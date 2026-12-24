@@ -271,8 +271,8 @@ export class TokenRenderer {
     this.interactionController.setHandlePositionUpdater(() => 
       this.uiManager.updateHandlePositions()
     );
-    this.interactionController.setTokensHeldCallback((tokenIds) => {
-      this.uiManager.setTokensHeld(tokenIds);
+    this.interactionController.setTokensHeldCallback((tokenIds, moving) => {
+      this.uiManager.setTokensHeld(tokenIds, moving);
       this.heldTokenIds = new Set(tokenIds);
       // A token released out of the players' sight now follows it.
       this.audience.refresh();
