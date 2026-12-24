@@ -4,13 +4,14 @@ import { withHeaderFields } from '../../../statblocks/model/templateHeader';
 import type { FieldValue, StatblockTemplate, TemplateField } from '../../../statblocks/model/templateTypes';
 import type { NotePatch } from '../../../statblocks/notes/patchTypes';
 import { referencesAgree, rollsWithReferences } from '../../../statblocks/values/diceValues';
-import { splitRef, type FieldRead, type KeyedField } from '../../../statblocks/values/fieldValues';
+import { splitRef, type FieldRead, type FieldRecord, type KeyedField } from '../../../statblocks/values/fieldValues';
 import { namesReference, type FieldLookup } from '../../../statblocks/values/references';
 import { fillReferences, namedReferences } from '../../../statblocks/values/fillReferences';
 import { fieldsNamedBy } from '../../../statblocks/values/referenceNames';
 import { keysRead, statblockLookup, tracedStatblockLookup } from '../../../statblocks/values/statblockLookup';
 import { playerAccess, shownRecord } from './playerAccess.ts';
 import type { WrittenValue } from './statblockSheets.ts';
+import { valueForPlayers } from './valueForPlayers.ts';
 
 /** What a player's statblock edit is checked against. */
 export interface EditInputs {
@@ -76,7 +77,8 @@ function referencePaths(text: string): string[] {
 /** What a player's `@` references read, and whether one they wrote names only what they may see. */
 export function playerReferences(inputs: EditInputs, template: StatblockTemplate): PlayerReferences {
   const { fields } = withHeaderFields(template);
-  const record = inputs.resolved?.fields ?? {};
+  // Without the GM's comments, as the player reads it: a refusal would tell which field holds one
+  const record = valueForPlayers(inputs.resolved?.fields ?? {}, 'a statblock') as FieldRecord;
   const shown = shownRecord(record, template, fields);
   const visible = (field: TemplateField): boolean => playerAccess(template, field.key) !== 'hidden';
   const hidden = (path: string): boolean => fieldsNamedBy(fields, path.split('.')[0] ?? '').some((field) => !visible(field));

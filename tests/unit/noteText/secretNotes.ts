@@ -56,7 +56,11 @@ export const SECRET_NOTES: readonly SecretNote[] = [
   note('a comment, then another on the line of its end mark', ['50%% off', '', '%%', 'a', '%% %%', 'SECRET', '%%', 'words.'], '50'),
   note('the name a block is linked by', ['Fair words. ^SECRET-heir', '', '- one', '^SECRET-list'], 'Fair words.', 'one'),
   note('footnotes no word refers to', ['Fair[^a] words.', '', '[^gm]: SECRET', 'SECRET', '', '    SECRET', '', '    SECRET', '', '[^a]: By the sea.', '', '%% see[^b] %%', '', '[^b]: SECRET', '- one', '', 'Then.'], 'Fair[^a] words.', '[^a]: By the sea.', 'Then.'),
-  // What stands in code, in formulas or in a tag may be a mark or none
+  // What stands in code, in formulas, in a tag or in an address may be a mark or none
+  ...['https://a.b/.%%.', 'https://a.b/(%%)', 'HTTP://a.b/:%%;', 'www.a.b/_%%_'].map((address) => note(`a comment between two addresses that hold a mark: ${address}`, [`Fair ${address} %% SECRET %% ${address}`], 'Fair')),
+  note('a comment that holds an address', ['Fair %%see https://a.b/SECRET%% words.', '%% SECRET www.a.b %%', 'Then.'], 'Fair', 'words.', 'Then.'),
+  note('what follows a comment in a footnote that a block of code cuts in two', ['Fair[^1].', '', '[^1]: Foot', '%%', '```', 'its code', '```', '%%', 'SECRET'], 'Fair', 'Foot'),
+  note('a comment between two declarations that hold a mark', ['Fair <!A %% > %% SECRET %% <!A %% >'], 'Fair'),
   note('a comment without an end after a fence behind a tab', ['Fair', '\t```', 'visible', '%% SECRET'], 'Fair'),
   note('a comment of HTML without an end after a fence behind a tab', ['Fair', '\t```', 'visible', '<!-- SECRET'], 'Fair'),
   ...['text', 'ad-note', 'md', ''].map((language) => note(`a comment without an end after four blanks and a fence of ${language}`, ['Fair', `    \`\`\`${language}`, 'visible', '%% SECRET'], 'Fair')),

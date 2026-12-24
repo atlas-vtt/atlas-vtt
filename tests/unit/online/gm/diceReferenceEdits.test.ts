@@ -57,3 +57,24 @@ describe('a player\'s dice with @ references', () => {
     expect(checkAbilityEdit(inputs, add('1d8 + @hidden'))).toBeNull();
   });
 });
+
+describe('a reference to a field whose value holds a comment of the GM\'s', () => {
+  const editOf = (agi: unknown, value: string): CheckedEdit | null => {
+    const held = { ...fields, agi };
+    const noted = resolvedOf(TEMPLATE, held);
+    return checkFieldEdit({ resolved: noted, sent: statblockSheet({ resolved: noted, definitions: [], resources: undefined }), read: (field) => storedRead(held, field) }, dice(value));
+  };
+
+  it('is taken as one to the same field without it, so nothing tells which fields hold one', () => {
+    for (const agi of [2, '2 %%SECRET%%']) {
+      expect(written(editOf(agi, '1d20 + @agi'))).toMatchObject({ dmg: '1d20 + @agi' });
+      expect(editOf(agi, '1d20 + @hidden')).toBeNull();
+    }
+  });
+
+  it('tells nothing of a comment in a hidden one either', () => {
+    const held = { ...fields, hidden: '7 %%SECRET%%' };
+    const noted = resolvedOf(TEMPLATE, held);
+    expect(checkFieldEdit({ resolved: noted, sent: statblockSheet({ resolved: noted, definitions: [], resources: undefined }), read: (field) => storedRead(held, field) }, dice('1d20 + @hidden'))).toBeNull();
+  });
+});

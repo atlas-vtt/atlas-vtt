@@ -9,6 +9,14 @@ import type { DiceSource } from '../../src/app/online/gm/atlasDice';
 import { InitiativeAsks } from '../../src/app/online/gm/initiativeAsks';
 import { sharedInitiative } from '../../src/app/online/gm/initiativeInputs';
 import { RollShare } from '../../src/app/online/gm/RollShare';
+import { cutLine } from '../../src/app/online/gm/shownText';
+import { bookItemOf } from '../../src/app/online/gm/book/bookItem';
+import { clippedLine } from '../../src/app/online/gm/book/bookTexts';
+import { lootCardOf } from '../../src/app/online/gm/log/lootCard';
+import { restRecordOf } from '../../src/app/online/gm/log/restEntry';
+import type { LootDraw } from '../../src/app/loot/lootRoller';
+import type { RestSummary } from '../../src/app/recovery/restEvents';
+import { pinName } from '../../src/app/tools/pinNames';
 import { tokenFace } from '../../src/app/services/playerRollSource';
 import { armedValues, namedBareBonus, withArmedBonuses } from '../../src/app/statblocks/rollBonuses/bonusFormula';
 import type { TokenEntity } from '../../src/app/types';
@@ -74,6 +82,36 @@ describe('a comment of the GM\'s in a name players read', () => {
   it('is no part of a quest\'s title or rewards, nor is a reward that is nothing else', () => {
     const quest = { path: 'q.md', title: 'The heir %%SECRET%%', campaign: 'c', kind: 'main', status: 'open', experience: 100, rewards: ['A sword %%SECRET%%', '%%SECRET%%', 'Gold'] } as unknown as Parameters<typeof bookQuestOf>[0];
     expect(bookQuestOf(quest, 'id', { opening: '', images: [] })).toMatchObject({ title: 'The heir', rewards: ['A sword', 'Gold'] });
+  });
+
+  it('is no part of a pin\'s, named by its note', () => {
+    expect(pinName({ notePath: 'Places/The Inn %%SECRET%%.md' })).toBe('The Inn');
+  });
+
+  it('is no part of a rest in the log', () => {
+    const who = { id: 'heir', name: 'Brannoch %%SECRET%%' };
+    const change = (character: typeof who, label: string): RestSummary['changes'][number] => ({ character, target: { kind: 'resource', key: 'x' }, label, from: 0, to: 1, rolls: [] });
+    const skipped = [{ label: 'Rage %%SECRET%%' }] as unknown as RestSummary['skipped'];
+    const record = restRecordOf({
+      characterId: 'heir', characterName: who.name, notePath: 'Heir.md', button: { id: 'b', name: 'Long rest %%SECRET%%' }, picks: ['Tend %%SECRET%%'], text: '', skipped,
+      changes: [change(who, 'Second Wind %%SECRET%%'), change({ id: 'ally', name: 'Kestrel %%SECRET%%' }, 'Action Surge <!-- SECRET -->')],
+    });
+    expect(record).toMatchObject({ character: 'Brannoch', button: 'Long rest', picks: ['Tend'], skipped: ['Rage'], changes: [{ label: 'Second Wind' }, { label: 'Action Surge', character: 'Kestrel' }] });
+    expect(JSON.stringify(record)).not.toContain('SECRET');
+  });
+
+  it('is no part of a line of a book, nor of one in the log', () => {
+    expect([clippedLine('Fails %%SECRET%%', 60), cutLine('Fails %%SECRET%%', 60), clippedLine('%%SECRET%%', 60), cutLine('<!-- SECRET -->', 60)]).toEqual(['Fails', 'Fails', null, null]);
+    expect(clippedLine('Fails %%SECRET', 60)).toBe('Fails');
+  });
+
+  it('is no part of an item\'s words, in a book or in the log', () => {
+    const words = 'Fine %%SECRET%%';
+    const draw: LootDraw = { id: 'd', notePath: 'Items/Bow.md', source: [], name: words, type: words, rarity: words, price: words, description: words, properties: [{ id: 'p', label: words, value: words }] };
+    for (const shown of [bookItemOf(draw, '0123456789abcdef01234567', 1), lootCardOf(draw)]) {
+      expect(shown).toMatchObject({ name: 'Fine', type: 'Fine', rarity: 'Fine', price: 'Fine', description: 'Fine', properties: [{ label: 'Fine', value: 'Fine' }] });
+      expect(JSON.stringify(shown)).not.toContain('SECRET');
+    }
   });
 
   it('is no part of the name an ability is given by', () => {

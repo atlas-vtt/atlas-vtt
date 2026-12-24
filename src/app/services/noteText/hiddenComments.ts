@@ -19,6 +19,9 @@ function endsElement(words: string): boolean {
   let open = 0;
   return [...words.matchAll(TAGS)].some(([, end]) => (open += end === '/' ? -1 : 1) < 0);
 }
+/** An address of the web that goes on to where the text ends: it takes in every mark up to the next blank. */
+const IN_ADDRESS = /(?:https?:\/\/|www\.)[^ \t\n]*$/i;
+const FOOTNOTE = /^\[\^[^\]\s]+\]:/;
 const LETTER = /^[\p{L}\p{N}]/u;
 const DIGIT = /\d/;
 
@@ -37,7 +40,8 @@ class CommentReader {
 
   /** Where the comment `mark` begins ends; null where that is in doubt. `next`: the mark after it. */
   endOf(mark: Mark, next: Mark | undefined): number | null {
-    if (!this.isPlain(mark.at, mark.end)) return null;
+    // Within a comment an address is none, so only the mark that begins one can be part of it
+    if (!this.isPlain(mark.at, mark.end) || IN_ADDRESS.test(this.text.slice(this.lines[mark.line]?.from ?? 0, mark.at))) return null;
     if (mark.opens === '%%') return next?.opens === '%%' && this.isPlain(next.at, next.end) && this.isMeant(mark, next) && this.isPair(mark, next.at, next.line) ? next.end : null;
     const close = this.text.indexOf('-->', mark.end);
     // A browser takes `<!-->` for a whole comment
@@ -61,12 +65,19 @@ class CommentReader {
     return this.notInWords[at] === 0 && this.notInWords[end - 1] === 0 && this.text[at - 1] !== '\\' && (this.text[at] !== '%' || end - at === 2);
   }
 
+  /** Whether a line belongs to a footnote (`[^1]: …`), where a block of code or a blank line in a comment ends the comment. */
+  private isInFootnote(at: number): boolean {
+    const begins = this.lines.slice(0, at + 1).findLastIndex(isBlank) + 1;
+    return this.lines.slice(begins, at + 1).some((line) => FOOTNOTE.test(this.text.slice(line.at, line.to)));
+  }
+
   /** Whether every reader takes the marks at `mark` and at `close`, on line `last`, for one comment's. */
   private isPair(mark: Mark, close: number, last: number): boolean {
     const { text, lines } = this;
     const [open, end] = [lines[mark.line], lines[last]];
     if (open === undefined || end === undefined || (open.nested && open !== end)) return false;
     if (open === end) return true;
+    if (this.isInFootnote(mark.line)) return false;
     const between = lines.slice(mark.line + 1, last + 1);
     const alone = close === end.at;
     const endsLine = text.slice(close + (mark.opens === '%%' ? 2 : 3), end.to).trim() === '';
