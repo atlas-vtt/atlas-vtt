@@ -136,6 +136,10 @@ export function beginRoll(die: DieAnim, target: Quat, delay: number, rng: Rng, m
   die.wobble = qIdentity();
   die.impulse = qIdentity();
   die.t = 0;
+  startSpin(die);
+}
+
+export function startSpin(die: DieAnim): void {
   die.q = poseAt(die, 0);
   // The spin of the first frame, so the motion blur does not lag a turn behind.
   const probe = 1 / 240 / die.tour.duration;
@@ -195,7 +199,8 @@ export function stepDie(die: DieAnim, dt: number, rng: Rng): void {
 
   die.t += dt;
   const { spanX, spanZ, wallX, wallZ, duration, ease } = die.tour;
-  const s = Math.min(1, die.t / duration);
+  const end = die.landing?.end ?? 1;
+  const s = Math.min(end, die.t / duration);
 
   // **The path.** A straight line on the unfolded table, folded into the zigzag.
   const tau = 1 - Math.pow(travelLeft(s), ease);
@@ -266,7 +271,7 @@ export function stepDie(die: DieAnim, dt: number, rng: Rng): void {
     die.impact = { kind: 'settle', strength: 1, at: p, normal: [0, 1, 0] };
   }
 
-  if (s >= 1 && vy === 0 && y <= floor + 1e-6) {
+  if (s >= end && vy === 0 && y <= floor + 1e-6) {
     die.phase = 'rest';
     die.q = die.target;
     die.p = [die.home[0], floor, die.home[1]];

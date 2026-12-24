@@ -6,11 +6,11 @@
 
 import type { DiceCrit } from '../tools/diceCrit';
 import type { DiePlan } from './diceScene';
-import { landingFor } from './dieLanding';
-import { beginRoll, type DieAnim } from './dieMotion';
+import { landingFor, landingTiming, type LandingTiming } from './dieLanding';
+import { beginRoll, startSpin, type DieAnim } from './dieMotion';
 import type { Rng } from './dieTour';
 import { separatePaths } from './throwPaths';
-import type { Quat } from './vectorMath';
+import { vDot, type Quat } from './vectorMath';
 
 /** Dice leave one after another, as from one hand, not in chorus. */
 const STAGGER = 0.075;
@@ -34,16 +34,30 @@ export function beginThrow(
   const hand = plan.filter((die) => die.follows === undefined).length;
   const stagger = Math.min(STAGGER, 0.36 / Math.max(1, hand - 1));
   let thrownTogether = 0;
+  const finishes: LandingTiming[] = [];
   anims.forEach((anim, i) => {
     const follows = plan[i]?.follows;
     const before = follows === undefined ? undefined : anims[follows];
-    const delay = before ? before.delay + before.tour.duration + CHAIN_PAUSE : thrownTogether * stagger;
+    const timing = follows === undefined ? undefined : finishes[follows];
+    const delay = before && timing
+      ? before.delay + before.tour.duration * timing.end + CHAIN_PAUSE
+      : thrownTogether * stagger;
     if (!before) thrownTogether += 1;
-    beginRoll(anim, targets[i] ?? anim.q, delay, rngFor(i), maxWallHits, speed);
+    const rng = rngFor(i);
+    beginRoll(anim, targets[i] ?? anim.q, delay, rng, maxWallHits, speed);
+    finishes.push(landingTiming(anim, speed, rng()));
   });
   separatePaths(anims, plan);
   anims.forEach((die, i) => {
-    die.landing = landingFor(die, plan[i]!.sides, speed);
+    die.landing = landingFor(die, plan[i]!.sides, speed, finishes[i]!);
+    // Only the final route tells us which way the tumble should unwind.
+    // Opposing the rolling motion would stall the die and then reverse it.
+    const { turnA, turnB, axisA, axisB, rollAxis } = die.tour;
+    if (die.landing && turnA * vDot(axisA, rollAxis) + turnB * vDot(axisB, rollAxis) < 0) {
+      die.tour.turnA = -turnA;
+      die.tour.turnB = -turnB;
+      startSpin(die);
+    }
   });
 }
 
