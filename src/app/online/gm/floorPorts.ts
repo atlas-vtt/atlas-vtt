@@ -53,7 +53,7 @@ export interface FloorPortsDeps {
 /**
  * The ports of one floor's share: the scene's, with messages going to the floor's players (`FloorRoutes`), and
  * the floor read from the source the GM's tab names for it at each read: the tab itself while its view shows the
- * floor (with the light worked out here while hidden tokens shine on it, `playersCanvasSource`), the floor worked out
+ * floor (but for the light of hidden tokens, `playersCanvasSource`), the floor worked out
  * here on the CPU otherwise (`FloorSight`), nothing while the scene is held. A player's own picture is cut from the
  * same source's basis.
  */
@@ -64,12 +64,14 @@ export function floorPorts(ports: SceneSharePorts, deps: FloorPortsDeps): FloorS
   const context: PerceivedFloor = { state: () => deps.state(), rules: () => tab().lightingSource()?.rules() };
   const cpu = cpuFloorSource(sight, eyesPicture(new EyesSight(PLAYER_SIGHT_POLICY, context), () => sight, tab));
   const drawn = (): FloorSource => tab().sourceOf(deps.floor, cpu);
-  const playersOwn = playersCanvasSource(drawn, new FloorSight(sightPorts, { reflectedLight: true }), new EyesSight(PLAYER_SIGHT_POLICY, context), tab);
+  const shines = (): boolean => {
+    const objects = levelObjects(deps.state());
+    return hiddenTokensShine(mapTokens(objects), measureList(objects.measures));
+  };
+  const playersCanvas = playersCanvasSource({ canvas: drawn, shines, tab }, new FloorSight(sightPorts, { reflectedLight: true }), new EyesSight(PLAYER_SIGHT_POLICY, context));
   const source = (): FloorSource => {
     const read = drawn();
-    const state = deps.state();
-    const objects = levelObjects(state);
-    return read !== cpu && isLit(state) && hiddenTokensShine(mapTokens(objects), measureList(objects.measures)) ? playersOwn(read) : read;
+    return read !== cpu && isLit(deps.state()) ? playersCanvas(read) : read;
   };
   const { routes } = deps;
   const seats = ports.seats;

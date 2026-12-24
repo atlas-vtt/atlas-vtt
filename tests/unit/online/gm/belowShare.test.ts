@@ -9,6 +9,7 @@ import type { LevelSurface, SceneLevel } from '../../../../src/app/types/sceneLe
 import type { TokenEntity } from '../../../../src/app/types';
 import type { WallSegment } from '../../../../src/app/types/wallTypes';
 import { PLAYER_SETTINGS } from './gmLighting.ts';
+import { LateCanvas, lateTab } from './hiddenLightTable.ts';
 import type { PlayerPage } from './playerPages.ts';
 import { sceneState, shareHarness, token, type ShareHarness } from './shareHarness.ts';
 import { lookRig, ownRing, RINGS } from './lookRig.ts';
@@ -70,7 +71,7 @@ function gallery(changes: Partial<{ tokens: TokenEntity[]; fog: FogOperation[]; 
 
 interface Table extends ShareHarness { readonly drawn: BelowPictureRequest[] }
 
-async function started(state: SceneState, sharedVision = false): Promise<Table> {
+async function started(state: SceneState, sharedVision = false, late?: LateCanvas): Promise<Table> {
   const seats: SeatSource = { onlinePlayers: () => [ANA, BEN], ownerOf: (id) => OWNERS[id], claimOf: (_map, id) => (OWNERS[id] === undefined ? null : 'taken') };
   const table = Object.assign(shareHarness(state, IMAGES, seats), { drawn: [] as BelowPictureRequest[] });
   table.settings = { ...PLAYER_SETTINGS, sharedVision };
@@ -81,6 +82,7 @@ async function started(state: SceneState, sharedVision = false): Promise<Table> 
     levelArt: (background) => Promise.resolve(background === 'maps/landing.png' ? { width: SMALL, height: SMALL, alpha: null } : { width: SIDE, height: SIDE, alpha: null }),
     draw: (request) => (table.drawn.push(request), Promise.resolve({ openings: new Uint8Array([1, table.drawn.length]), picture: { bytes: new Uint8Array([2, table.drawn.length]), mime: 'image/webp' } })),
   };
+  if (late !== undefined) table.gmTab = lateTab(table, { width: SIDE, height: SIDE }, late);
   table.share.start();
   await table.set(state);
   for (let i = 0; i < 6; i++) await table.advance(500);
@@ -165,6 +167,21 @@ describe('what players on an open floor are told of the one below', () => {
     return { ...state, objects: { ...state.objects, walls, measures, tokens: { ...state.objects.tokens, ghost: { ...state.objects.tokens.ghost!, ...ghost } as TokenEntity } } } as SceneState;
   };
   const aura = { id: 'aura', kind: 'measure', shape: 'circle', points: [{ x: 0, y: 0 }, { x: 70, y: 0 }], follows: 'ghost', aura: 30, light: TORCH, level: 'lvl-hall' };
+
+  it('tells nothing of who stood in it either once the token goes or its light is put out, whatever light the GM\'s canvas still shows', async () => {
+    const lit = haunted({ x: 1350, y: 750, light: TORCH });
+    const { ghost, ...others } = lit.objects.tokens;
+    for (const tokens of [others, { ...others, ghost: { ...ghost!, light: undefined } as unknown as TokenEntity }]) {
+      const late = new LateCanvas();
+      const table = await started(lit, false, late);
+      late.waiting(true);
+      await table.set({ ...lit, objects: { ...lit.objects, tokens } } as SceneState);
+      await table.advance(1000);
+      const page = table.pages.of(ANA);
+      expect(seen(page)).toEqual(['1100,700']);
+      expect(said(page)).not.toContain('"x":1350');
+    }
+  });
 
   it('tells nothing of who stands in the light of a hidden token, carried or an aura\'s, nor of the walls that cut it', async () => {
     for (const state of [haunted({ x: 1350, y: 750, light: TORCH }), haunted({ x: 1350, y: 750 }, { aura })]) {
