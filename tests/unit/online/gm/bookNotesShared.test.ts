@@ -307,6 +307,40 @@ describe('a stamped write', () => {
     expect(held()).toEqual([['Our plan', null]]);
   });
 
+  it('of a pin made on both is taken while both hold, its end and a note\'s too, and not where the readers are others', () => {
+    const at = (kind: string, readers: WritingShare | null): string => writeBase(null, { text: { map: null, x: 0.5, y: 0.5, kind, title: 'Mill', body: 'Goblins' }, shared: readers });
+    const whole = (readers: WritingShare | null): string => writeBase(null, { text: { title: 'The ford', body: 'Deep', quest: null }, shared: readers });
+    table.from(ANA, pin(1));
+    table.from(ANA, note(2, 'The ford', 'Deep'));
+    const writes: readonly (readonly [object, string, string])[] = [
+      [share('pin', 1, 'gm'), at('danger', 'all'), 'both'], [share('pin', 1, 'gm'), at('danger', null), 'taken'],
+      [pin(1, { kind: 'treasure' }), at('danger', null), 'both'], [pin(1, { kind: 'treasure' }), at('danger', 'gm'), 'taken'],
+      [{ t: 'book-pin-delete', id: id(1) }, at('treasure', null), 'both'], [{ t: 'book-pin-delete', id: id(1) }, at('treasure', 'gm'), 'taken'],
+      [{ t: 'book-note-delete', id: id(2) }, whole('all'), 'both'], [{ t: 'book-note-delete', id: id(2) }, whole(null), 'taken'],
+    ];
+    writes.forEach(([write, on], index) => table.from(ANA, { ...write, ...as(index + 1), on }));
+    expect(answers(ANA)).toEqual(writes.map(([, , outcome], index) => [index + 1, outcome]));
+    expect(kept.read(ANA_OWN)).toMatchObject({ notes: [], pins: [] });
+  });
+
+  it('of a note on a quest is made on that quest too', () => {
+    const on = (quest: string | null): string => writeBase(null, { text: { title: '', body: 'A fake', quest }, shared: null });
+    const mine = (body: string): object => ({ t: 'book-note', note: { id: id(1), title: '', body, quest: id(9) } });
+    kept.put(ANA_OWN, { ...EMPTY_BOOK, notes: [{ id: id(1), title: '', body: 'A fake', quest: id(9), at: 1 }] });
+    table.from(ANA, { ...mine('It is real'), ...as(1), on: on(null) });
+    table.from(ANA, { ...mine('It is real'), ...as(2), on: on(id(9)) });
+    expect(answers(ANA)).toEqual([[1, 'both'], [2, 'taken']]);
+  });
+
+  it('made on something that does not read is not made; one that says nothing of it is, as from an older page', () => {
+    for (const [n, on] of [[1, 'no base'], [2, 7], [3, null], [4, '']] as const) table.from(ANA, { ...note(1, 'The ford', 'Deep'), ...as(n), on });
+    expect(answers(ANA).map(([, outcome]) => outcome)).toEqual(['both', 'both', 'both', 'both']);
+    table.from(ANA, { ...note(1, 'The ford', 'Deep'), on: 'no base' });
+    expect(kept.read(ANA_OWN)?.notes ?? []).toEqual([]);
+    table.from(ANA, { ...note(1, 'The ford', 'Deep'), ...as(5) });
+    expect(answers(ANA).at(-1)).toEqual([5, 'taken']);
+  });
+
   it('meant for a character the player no longer plays spends nothing of the one they play', () => {
     const who = last(ANA, 'book')?.book.character?.who ?? '';
     table.from(ANA, { ...purse(0, 9), ...as(1), on: writeBase('other', null) });

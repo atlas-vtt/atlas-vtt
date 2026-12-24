@@ -70,8 +70,8 @@ export class BookWriter {
     if (message === null || !mayWrite) return done('refused');
     const ofSheet = message.t === 'book-resource' || isStatblockEdit(message);
     if (stamp !== null && ofSheet && character !== null && !this.at.statblocks.isShown(from, character)) return done('later');
-    // What they may not change, or another character's, never compares: the answer says nothing of what it holds.
-    if (on !== undefined && !this.isOnThis(from, character, message, on)) return done('both');
+    // What they may not change, or another character's, never compares: the answer says nothing of what it holds. Nor does what does not read as a base: only a write that says nothing of it is made whatever is there.
+    if (body.on !== undefined && (on === undefined || !this.isOnThis(from, character, message, on))) return done('both');
     const quests = new Set(this.ports.quests().map((quest) => quest.id));
     if (isWriting(message)) {
       const keys = this.at.writingBooks.of(from, character);
