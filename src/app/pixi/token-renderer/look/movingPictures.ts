@@ -2,7 +2,6 @@ import { Texture, VideoSource } from 'pixi.js';
 import { lookSource } from '../../../tokenLooks/lookSource';
 import type { PictureRef } from '../../../tokenLooks/shownLook';
 import { isOpaqueFrame } from '../../../utils/opaqueFrame';
-import type { ArtHold } from '../art/artHold';
 
 /** One drawing's hold on a moving picture of a look: a ring's animation, an effect's. */
 export interface MovingHold {
@@ -24,7 +23,7 @@ export interface MovingPictures {
 
 /** A view's token art (`TextureCache`), as far as looks play by it. */
 interface VaultArt {
-  hold(imagePath: string, missing: () => Texture): ArtHold;
+  hold(imagePath: string, missing: () => Texture): Omit<MovingHold, 'texture'> & { readonly texture: Promise<Texture> };
   evict(imagePath: string): void;
 }
 
