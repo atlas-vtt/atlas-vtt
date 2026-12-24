@@ -34,38 +34,41 @@ function quickVellum(key: string, order: VellumOrder, auto: boolean, wanted: Abo
   }, wanted);
 }
 
-/** A card's quick vellum by what it is a picture of (`key`), and of which art in which colour (`base`), whatever its place. */
+/** A card's quick vellum by what it is a picture of (`key`): which art (`art`), in which colour (`colour`), and its place. */
 interface QuickKey {
   readonly key: string;
-  readonly base: string;
+  readonly art: string;
+  readonly colour: string;
 }
 
 /**
- * The quick vellum of the latest `key`: the first at once, a later one once the hand rests (`VELLUM_REST_MS`), and
- * meanwhile the one before, so a drag stays smooth; never one of other art or another colour (`base`), nor one of the
+ * The quick vellum of the latest `key`: the first and one in a new colour at once, one for a new place once the hand
+ * rests (`VELLUM_REST_MS`), and meanwhile the one before, so nothing blinks; never one from before None, nor one of the
  * card's art from before. A job that comes back after a newer choice is dropped, and one a card no longer wants stops.
  */
 function useQuickVellum(quick: QuickKey | null, order: VellumOrder | null, auto: boolean): string | null {
-  const [shown, setShown] = useState<{ key: string; base: string; url: string | null } | null>(null);
+  const [shown, setShown] = useState<(QuickKey & { url: string | null }) | null>(null);
   const key = quick?.key ?? null;
-  const showsAny = shown !== null && shown.base === quick?.base;
+  const onlyMoved = shown !== null && shown.art === quick?.art && shown.colour === quick.colour;
   useEffect(() => {
-    if (quick === null || order === null) return undefined;
-    const { base } = quick;
+    if (quick === null || order === null) {
+      setShown(null);
+      return undefined;
+    }
     const done = painted.state(quick.key);
     if (done !== undefined) {
-      setShown({ key: quick.key, base, url: done });
+      setShown({ ...quick, url: done });
       return undefined;
     }
     const wanted = new AbortController();
     const paint = (): void => {
-      quickVellum(quick.key, order, auto, wanted.signal).then((url) => { if (!wanted.signal.aborted) setShown({ key: quick.key, base, url }); }, (error: unknown) => {
+      quickVellum(quick.key, order, auto, wanted.signal).then((url) => { if (!wanted.signal.aborted) setShown({ ...quick, url }); }, (error: unknown) => {
         if (wanted.signal.aborted) return;
         console.warn('[Vellum] Could not paint a quick vellum:', error);
-        setShown({ key: quick.key, base, url: null });
+        setShown({ ...quick, url: null });
       });
     };
-    const timer = showsAny ? window.setTimeout(paint, VELLUM_REST_MS) : null;
+    const timer = onlyMoved ? window.setTimeout(paint, VELLUM_REST_MS) : null;
     if (timer === null) paint();
     return () => {
       if (timer !== null) window.clearTimeout(timer);
@@ -73,14 +76,15 @@ function useQuickVellum(quick: QuickKey | null, order: VellumOrder | null, auto:
     };
     // `order` belongs to `key`: what it holds is what the key names.
   }, [key]);
-  return quick === null || shown?.base !== quick.base ? null : shown.url;
+  return quick === null || shown?.art !== quick.art ? null : shown.url;
 }
 
 /** What makes a card's quick vellum the same picture: its art, its place, the ring's opening, the colour. */
 function cardVellumKey(url: string, seed: string, choice: CardVellumChoice, shown: ShownLook): QuickKey {
   const { ring, art } = shown;
-  const base = JSON.stringify([url, seed, choice.vellum, choice.auto]);
-  return { base, key: JSON.stringify([base, art.scale, art.x, art.y, ring && [ring.id, ring.builtIn, ring.opening, ring.span, ring.aspect, ring.shape]]) };
+  const of = JSON.stringify([url, seed]);
+  const colour = JSON.stringify([choice.vellum, choice.auto]);
+  return { art: of, colour, key: JSON.stringify([of, colour, art.scale, art.x, art.y, ring && [ring.id, ring.builtIn, ring.opening, ring.span, ring.aspect, ring.shape]]) };
 }
 
 /** The vellum a card shows: one chosen, or one that comes by itself (`auto`), which shows only behind art that leaves enough of it clear. */
