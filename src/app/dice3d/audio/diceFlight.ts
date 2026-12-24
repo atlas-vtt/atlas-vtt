@@ -14,6 +14,7 @@ function play(layer: Voice): void {
 // The last flick of the recording should pass just before contact. On fast throws
 // enter partway through it, so doubling animation speed never shifts it up an octave.
 export const SPIN_SECONDS = 1.68;
+const WHEEL_SECONDS = 2.4;
 export const SPIN = { urls: POOLS.spin, highpass: 155, lowpass: 4600 };
 
 export function rollStart(seconds = 1.75): number {
@@ -59,38 +60,23 @@ export function rollStart(seconds = 1.75): number {
       ...SPIN,
       rate,
       gain: 0.54,
+      // Only the body under the wheel. Its own flicks would beat against the edges.
       highpass: { from: 620, to: 205, at: crest },
+      lowpass: 420,
       attack: crest - when,
       when,
       offset: Math.max(0, SPIN_SECONDS - (end - when) * rate),
     });
-    // A die rolls over its last few edges at widening intervals.
-    for (const [i, lead] of [0.26, 0.225, 0.182, 0.13, 0.068].entries()) {
-      const at = end - lead * jitter(0.036);
-      if (at <= now) continue;
-      play({
-        urls: POOLS.facet,
-        rate: (1.22 - i * 0.056) * jitter(0.1),
-        gain: (0.078 + 0.034 * i) * jitter(0.28),
-        when: at,
-        highpass: 2700,
-        pan: (Math.random() - 0.5) * 0.38,
-      });
-    }
-    // Crossfade the launch clicks into a dry wheel, then give the last edges
-    // room to slow down. On quick rolls the two already meet.
-    const wheelStart = Math.max(now, start + 0.2);
-    const until = end - 0.14;
-    const span = until - wheelStart;
-    if (span > 0.3) {
-      play({
-        urls: POOLS.wheel, rate, when: wheelStart,
-        gain: 0.105 * Math.min(1, span / 0.58),
-        attack: Math.min(0.19, span * 0.4),
-        fade: { from: until - Math.min(0.34, span * 0.6), to: until },
-        loop: { follow: (pan) => { wheel = { clock: c, pan, until }; } },
-      });
-    }
+    // The recording purrs, rings, then opens into single edges that spread out
+    // until contact. Playing its end against the landing keeps those stages with
+    // the die on a throw of any length.
+    const wheelStart = Math.max(now, start + 0.08, end - WHEEL_SECONDS / rate);
+    play({
+      urls: POOLS.wheel, rate, when: wheelStart, gain: 0.27 * jitter(0.12),
+      attack: Math.min(0.16, (end - wheelStart) * 0.4),
+      offset: Math.max(0, WHEEL_SECONDS - (end - wheelStart) * rate),
+      follow: (pan) => { wheel = { clock: c, pan, until: end }; },
+    });
   });
   return roll;
 }
