@@ -17,9 +17,9 @@ const LOWEST = 0.62;
 /** Distance between the centres of neighbouring badges, in UI units. */
 const BADGE_PITCH = 2 * CONDITION_BADGE_REACH + 0.5;
 /** Between the centres of a badge and of a handle beside it, in UI units: the handles only show once the token is selected, and no badge moves for them. */
-const HANDLE_PITCH = CONDITION_BADGE_REACH + 9 + 3;
+const HANDLE_PITCH = CONDITION_BADGE_REACH + 12 + 1;
 /** How far outside the ring's middle the badges stand, in UI units. */
-const OUTWARD = 3;
+const OUTWARD = 4.5;
 const MAX_SLOTS = 6;
 const OVERFLOW_COLOR = 0x4a4a54;
 /** A new badge grows from this share of its size while it fades in. */

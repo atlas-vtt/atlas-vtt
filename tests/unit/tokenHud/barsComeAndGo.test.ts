@@ -21,8 +21,8 @@ let restoreGraphics: () => void;
 beforeEach(() => { restoreGraphics = stubJsdomGraphics(); vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] }); });
 afterEach(() => { restoreGraphics(); vi.useRealTimers(); });
 
-/** A map with a token and another beside or right below it, on whose face its panel would lie. */
-function table(first: Character, x = 300, y = 380): { manager: UIManager; show: (token: Character) => void; select: (...ids: string[]) => void; done: () => void } {
+/** A map with a token and another beside or right below it, on whose face its panel lies. */
+function table(first: Character, x = 300, y = 380): { manager: UIManager; show: (token: Character) => void; select: (...ids: string[]) => void; zoomTo: (zoom: number) => void; done: () => void } {
   const { app } = createInMemoryApp({ files: {} });
   const store = createViewAtlasStore(app, 'bars-come');
   const tokens: Record<string, Character> = { hero: first, below: hero('below', x, y) };
@@ -45,66 +45,75 @@ function table(first: Character, x = 300, y = 380): { manager: UIManager; show: 
     vi.advanceTimersByTime(1_000);
   };
   const select = (...ids: string[]): void => { store.getState().setSelection(ids); vi.advanceTimersByTime(1_000); };
+  /** As a wheel's scroll does, view and all: the view keeps its middle. */
+  const zoomTo = (zoom: number): void => {
+    viewport.scale.set(zoom);
+    Object.assign(viewport, { left: 450 - 450 / zoom, right: 450 + 450 / zoom, top: 450 - 450 / zoom, bottom: 450 + 450 / zoom });
+    for (const event of ['zoomed', 'zoomed-end']) viewport.emit(event as never);
+    vi.advanceTimersByTime(1_000);
+  };
   select('hero');
-  return { manager, show, select, done: () => manager.destroyAll() };
+  return { manager, show, select, zoomTo, done: () => manager.destroyAll() };
 }
 /** How far the panel of the selected token stands from its place right under it. */
 const moved = (manager: UIManager): number => { const { x, y } = manager.getTokenUIs().hero!.getAnchors().below; return Math.hypot(x, y - 31); };
 
-describe('the panel of a selected token whose bars come or go', () => {
-  it('finds its place among the tokens around as one that had them when it was selected', () => {
-    const had = table(hero('hero', 300, 300));
-    const place = moved(had.manager);
-    had.done();
-    expect(place).toBeGreaterThan(20);
-    const got = table(bare(hero('hero', 300, 300)));
-    got.show(hero('hero', 300, 300));
-    expect(moved(got.manager)).toBeCloseTo(place);
-    expect(got.manager.getControlsUI()!.getContainer().visible).toBe(true);
-    got.done();
-  });
+/** The token at the lower end of the view, where its panel has no room under it. */
+const low = (token: Character): Character => ({ ...token, y: 820 });
 
-  it('has those it covered come back once its bars are gone', () => {
-    const { manager, show, done } = table(hero('hero', 300, 300));
-    const below = manager.getTokenUIs().below!;
-    const aside = vi.spyOn(below, 'setAside');
-    const closed = vi.fn();
-    const ui = manager.getTokenUIs().hero!;
-    const real = ui.onPanelClosed;
-    ui.onPanelClosed = () => { closed(); real?.(); };
-    show(bare(hero('hero', 300, 300)));
-    expect(closed).toHaveBeenCalledTimes(1);
-    expect(aside.mock.lastCall?.[0] ?? false).toBe(false);
-    expect(manager.getControlsUI()!.getContainer().visible).toBe(false);
+describe('the place of a selected token\'s panel', () => {
+  it('is right under its token, whoever stands there, and stays that through every zoom', () => {
+    const { manager, zoomTo, done } = table(hero('hero', 300, 300));
+    expect(moved(manager)).toBeCloseTo(0);
+    for (const zoom of [0.4, 0.7, 1.4, 3, 1]) {
+      zoomTo(zoom);
+      expect(moved(manager)).toBeCloseTo(0);
+    }
     done();
   });
 
+  it('is over a token at the lower end of the view, and stays on that side while the map zooms', () => {
+    const { manager, zoomTo, done } = table(low(hero('hero', 300, 300)));
+    const over = (): boolean => manager.getTokenUIs().hero!.getAnchors().below.y < 0;
+    expect(over()).toBe(true);
+    for (const zoom of [0.5, 2, 1]) {
+      zoomTo(zoom);
+      expect(over()).toBe(true);
+    }
+    done();
+  });
+});
+
+describe('the panel of a selected token whose bars come or go', () => {
+  it('stands where that of one stands that had them when it was selected, with its buttons', () => {
+    const had = table(low(hero('hero', 300, 300)));
+    const place = moved(had.manager);
+    had.done();
+    expect(place).toBeGreaterThan(20);
+    const got = table(bare(low(hero('hero', 300, 300))));
+    got.show(low(hero('hero', 300, 300)));
+    expect(moved(got.manager)).toBeCloseTo(place);
+    expect(got.manager.getControlsUI()!.getContainer().visible).toBe(true);
+    got.show(bare(low(hero('hero', 300, 300))));
+    expect(got.manager.getControlsUI()!.getContainer().visible).toBe(false);
+    got.done();
+  });
+
   it('leaves the name and the wheels at the token once its bars are gone', () => {
-    const { manager, show, done } = table(holding('hp', 'ammo'));
+    const { manager, show, done } = table(low(holding('hp', 'ammo')));
     expect(moved(manager)).toBeGreaterThan(20);
-    show(holding('ammo'));
+    show(low(holding('ammo')));
     expect(moved(manager)).toBeCloseTo(0);
     done();
   });
 
   it('leaves them at the token also where the bars went while it was not selected', () => {
-    const { manager, show, select, done } = table(holding('hp', 'ammo'));
+    const { manager, show, select, done } = table(low(holding('hp', 'ammo')));
     select();
-    show(holding('ammo'));
+    show(low(holding('ammo')));
     select('hero');
     expect(moved(manager)).toBeCloseTo(0);
     done();
-  });
-
-  it.each([[['hp'], ['hp', 'str'], [300, 380]], [['hp'], ['hp', 'ammo'], [400, 380]]] as const)('stands clear of the others with a gauge more: %j, then %j', (first, then, [x, y]) => {
-    const had = table(holding(...then), x, y);
-    const place = moved(had.manager);
-    had.done();
-    const got = table(holding(...first), x, y);
-    expect(moved(got.manager)).not.toBeCloseTo(place);
-    got.show(holding(...then));
-    expect(moved(got.manager)).toBeCloseTo(place);
-    got.done();
   });
 
   it('keeps the name on show that is being written as a value changes', () => {

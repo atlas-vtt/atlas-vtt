@@ -15,7 +15,7 @@ import { turnLabel } from './groupTurn';
 /** The button's look, in screen pixels. */
 const LOOK = {
   /** The disc, a little larger than a token's own rotate handle: it turns a whole group. */
-  radius: 12,
+  radius: 15,
   /** What a press may miss the disc by and still take it. */
   reach: 4,
   /** From the frame's top edge to the disc. */

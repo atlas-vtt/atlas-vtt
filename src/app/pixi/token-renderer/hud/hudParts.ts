@@ -1,7 +1,6 @@
 import type { Point } from '../../../types/visionTypes';
 import type { Box } from '../../../vision/polygonBounds';
 import type { Band } from './aboveHead';
-import type { PanelNeighbour } from './panelPlace';
 
 /** Where the bars and the wheels of each side hang from, in world units from the token's middle, and the scale of the wheels' anchors. */
 export interface HudAnchors {
@@ -13,26 +12,27 @@ export interface HudAnchors {
   readonly open: number;
 }
 
-/** The room a token's panel takes with its wheels, in world units (`panelPlace`). */
-export interface PanelRoom {
+/** A token as something in the way of another's name and bars: its art, and what hangs below it at rest (null for nothing). In world units. */
+export interface HudNeighbour {
+  readonly x: number;
+  readonly y: number;
   readonly radius: number;
-  readonly clearance: number;
-  readonly reachUp: number;
-  readonly reachSide: number;
-  readonly halfWidth: number;
-  readonly height: number;
-  readonly header: number;
-  readonly wings: number;
+  readonly below: Box | null;
 }
 
-/** What the tokens' HUDs tell and hear of each other while they share a room (`HudRoom`). */
+/**
+ * What the tokens' HUDs tell and hear of each other while they share a room (`HudRoom`). Boxes and bands
+ * are those of a name at its usual size, however large it is written on a map zoomed out: who gives way to
+ * whom must not change with the zoom.
+ */
 export interface HudInRoom {
-  asNeighbour(x: number, y: number): PanelNeighbour;
+  asNeighbour(x: number, y: number): HudNeighbour;
   untuckedBox(): Box | null;
   bandAboveHead(): Band | null;
-  nameBand(): Band | null;
-  setAside(aside: boolean): void;
+  /** `asWritten`: at the size it has on this zoom. */
+  nameBand(asWritten: boolean): Band | null;
   setTucked(tucked: boolean): void;
   setRoomAbove(free: boolean): void;
-  setNameRoom(room: number): void;
+  /** `usual` is the room for a name at its usual size, `now` for one as large as it is written on this zoom. */
+  setNameRoom(usual: number, now: number): void;
 }

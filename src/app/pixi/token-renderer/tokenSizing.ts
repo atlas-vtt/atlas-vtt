@@ -85,8 +85,8 @@ export function tokenUIScale(spriteSize: number): number {
 export const RESIZE_HANDLE_SIZE = 16;
 /** How far from its middle a mouse takes a handle: past its disc, to 24 screen pixels across and more. */
 export const RESIZE_HANDLE_REACH = 11;
-/** A handle's diameter on screen, in pixels: never too small to take, never a plate over the art. */
-const HANDLE_ON_SCREEN = { least: 18, most: 26 } as const;
+/** A handle's diameter on screen, in pixels, never too small to take and never a plate over the art; in between it is this much of its own size on its token. */
+const HANDLE_ON_SCREEN = { least: 24, most: 38, share: 1.3 } as const;
 
 /** From the middle of a ring of the usual size in to its token's edge, in UI units. */
 const RING_INSET = 2;
@@ -107,7 +107,7 @@ export interface TokenHandlePlace {
 export function tokenHandlePlace(spriteSize: number, ringRadius: number, zoom: number): TokenHandlePlace {
   const own = tokenUIScale(spriteSize);
   const onScreen = (pixels: number): number => pixels / RESIZE_HANDLE_SIZE / zoom;
-  const scale = Math.min(Math.max(own, onScreen(HANDLE_ON_SCREEN.least)), onScreen(HANDLE_ON_SCREEN.most));
+  const scale = Math.min(Math.max(own * HANDLE_ON_SCREEN.share, onScreen(HANDLE_ON_SCREEN.least)), onScreen(HANDLE_ON_SCREEN.most));
   const half = (RESIZE_HANDLE_SIZE / 2) * scale;
   const outward = Math.max(spriteSize / 2, ringRadius - RING_INSET * own);
   // On a small token it stands wholly outside; in between it is on its way there
@@ -180,14 +180,6 @@ export function readingTokenUIScale(restingScale: number, zoom: number): number 
  */
 export function selectedTokenUIScale(restingScale: number, zoom: number): number {
   return Math.max(restingScale, SELECTED_TOKEN_UI_SCREEN_SCALE / zoom);
-}
-
-/** On a token this small on screen, in pixels, the selected UI is a size smaller: it must not dwarf what it belongs to. */
-const SMALL_ON_SCREEN = { token: 44, scale: 1.95 } as const;
-
-/** World scale of the HUD of the selected token, `spriteSize` wide, at viewport `zoom`. */
-export function selectedHudScale(restingScale: number, spriteSize: number, zoom: number): number {
-  return spriteSize * zoom < SMALL_ON_SCREEN.token ? Math.max(restingScale, SMALL_ON_SCREEN.scale / zoom) : selectedTokenUIScale(restingScale, zoom);
 }
 
 /**

@@ -12,7 +12,7 @@ import { Container } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import type { BarsSpan, TokenGroupContainer } from './types';
 import { HudRoom } from './hud/HudRoom';
-import { tokenArtTexture } from './tokenArtwork';
+import { standsOver } from './hud/panelSide';
 import { SelectionBars } from './hud/SelectionBars';
 import type { Box } from '../../vision/polygonBounds';
 import type { TokenEntity } from '../../types';
@@ -134,7 +134,7 @@ export class UIManager {
     }
     
     this.room = new HudRoom({
-      viewport, ui: (tokenId) => this.tokenUIs[tokenId], all: () => Object.keys(this.tokenUIs), touching: (box) => this.tokensTouching(box), keepBelow: isFinger,
+      viewport, ui: (tokenId) => this.tokenUIs[tokenId], all: () => Object.keys(this.tokenUIs), touching: (box) => this.tokensTouching(box),
       position: (tokenId) => {
         const sprite = this.getTokenSprite(tokenId);
         return sprite?.visible ? sprite.position : null;
@@ -173,7 +173,7 @@ export class UIManager {
       if (settled) this.room.changed();
     };
     const onZoom = (): void => follow(false);
-    // The panel finds its place anew once the view rests, never while it moves
+    // The room for resting names is measured once the view rests
     const onZoomed = (): void => follow(true);
     this.viewport.on('zoomed', onZoom);
     this.viewport.on('zoomed-end', onZoomed);
@@ -190,6 +190,7 @@ export class UIManager {
     }
     
     const ui = new TokenUIRenderer(this.store, this.viewport.options?.ticker, viewportDocument(this.viewport));
+    const uiElement = ui.getContainer();
     ui.conditionDefsProvider = this.conditionDefsProvider;
     ui.resourceDefsProvider = () => this.resourceDefsProvider();
     ui.measurementProvider = this.measurementProvider;
@@ -198,14 +199,15 @@ export class UIManager {
     ui.finger = isFinger;
     ui.onScaleChange = (scale) => this.tokenControlsUI?.setScaleFor(tokenId, scale);
     ui.onExtentChange = () => this.onUIExtentChange?.(tokenId);
-    ui.artProvider = () => tokenArtTexture(this.getTokenSprite(tokenId));
-    ui.placePanel = (room) => this.room.open(tokenId, room);
-    ui.onPanelClosed = () => this.room.close(tokenId);
+    ui.standsOver = (reach) => {
+      const { top, bottom, scale } = this.viewport;
+      // Above a token chosen by a finger stands its bar of actions
+      return !isFinger() && standsOver(uiElement.position.y, reach, { top, bottom, zoom: scale.x || 1 });
+    };
     ui.setPlayersView(this.playersView);
     this.tokenUIs[tokenId] = ui;
     ui.setPilePlace(this.pilePlaces.get(tokenId) ?? 0);
     
-    const uiElement = ui.getContainer();
     this.uiContainer.addChild(uiElement);
     
     // Initial update, where the token is drawn

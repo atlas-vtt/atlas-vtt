@@ -100,14 +100,13 @@ describe('token UI scale', () => {
     } finally { uiManager.destroyAll(); }
   });
 
-  it('shows a token that is small on screen a slightly smaller panel, so it dwarfs its token less', () => {
+  it('gives a token that is small on screen the same panel: its size never changes as the map zooms', () => {
     useAnimationFrames();
     const { store, uiManager, barScreenWidth } = buildView(medium, 0.5);
     try {
       store.getState().setSelection(['hero']);
       vi.advanceTimersByTime(MOTION_SLOW_MS + 50);
-      expect(barScreenWidth()).toBeLessThan(selectedBarOnScreen);
-      expect(barScreenWidth()).toBeGreaterThan(selectedBarOnScreen * 0.8);
+      expect(barScreenWidth()).toBeCloseTo(selectedBarOnScreen, 6);
     } finally { uiManager.destroyAll(); }
   });
 
@@ -243,8 +242,8 @@ describe('token UI scale', () => {
           resizeUI.updateHandlePositions(undefined, { hero: size });
           rotationUI.updateHandlePositions(undefined, { hero: size });
           for (const handle of handles) {
-            expect(handle.scale.x * RESIZE_HANDLE_SIZE * zoom).toBeGreaterThanOrEqual(18 - 1e-9);
-            expect(handle.scale.x * RESIZE_HANDLE_SIZE * zoom).toBeLessThanOrEqual(26 + 1e-9);
+            expect(handle.scale.x * RESIZE_HANDLE_SIZE * zoom).toBeGreaterThanOrEqual(24 - 1e-9);
+            expect(handle.scale.x * RESIZE_HANDLE_SIZE * zoom).toBeLessThanOrEqual(38 + 1e-9);
           }
         }
       }

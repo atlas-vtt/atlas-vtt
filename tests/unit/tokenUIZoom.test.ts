@@ -4,7 +4,7 @@ import { Text, type Container } from 'pixi.js';
 import { createStore } from 'zustand/vanilla';
 import type { MeasurementSettings } from '../../src/app/grid/measurementFormat';
 import { TokenUIRenderer } from '../../src/app/pixi/TokenUIRenderer';
-import { computeTokenPixelSize, NAMEPLATE_TEXT, restingTokenUIScale, selectedHudScale } from '../../src/app/pixi/token-renderer/tokenSizing';
+import { computeTokenPixelSize, NAMEPLATE_TEXT, restingTokenUIScale, selectedTokenUIScale } from '../../src/app/pixi/token-renderer/tokenSizing';
 import type { Character } from '../../src/app/types';
 import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
@@ -54,11 +54,11 @@ describe('a token\'s UI on zoom', () => {
     expect(told).toEqual([]);
     expect(ui.getUIScale()).toBeCloseTo(resting);
     ui.setSelectionState(true);
-    expect(ui.getUIScale()).toBeCloseTo(selectedHudScale(resting, SPRITE, 0.25));
+    expect(ui.getUIScale()).toBeCloseTo(selectedTokenUIScale(resting, 0.25));
     told.length = 0;
     zoom = 0.5;
     ui.refreshScale();
-    expect(told.at(-1)).toBeCloseTo(selectedHudScale(resting, SPRITE, 0.5));
+    expect(told.at(-1)).toBeCloseTo(selectedTokenUIScale(resting, 0.5));
   });
 
   it('stands a height chip that shows after a zoom at that zoom\'s size', () => {
@@ -86,7 +86,7 @@ describe('a resting name on the map', () => {
     let zoom = 1;
     const { ui } = tokenUI(() => zoom);
     ui.update(goblin(), SPRITE);
-    ui.setNameRoom(500);
+    ui.setNameRoom(500, 500);
     const usual = onScreen(ui, 1);
     for (zoom of [0.9, 0.6, 0.4]) {
       ui.refreshScale(true);
@@ -106,14 +106,37 @@ describe('a resting name on the map', () => {
   it('is cut to the room its neighbours leave, and gone where that is no more than a letter or two', () => {
     const { ui } = tokenUI(() => 1);
     ui.update(goblin({ name: 'Brother Tam of the Lantern' }), SPRITE);
-    ui.setNameRoom(66);
+    ui.setNameRoom(66, 66);
     expect(nameOf(ui).text).toMatch(/^Br.*…$/);
     const cut = nameOf(ui).text;
-    ui.setNameRoom(20);
+    ui.setNameRoom(20, 20);
     expect(nameOf(ui).renderable).toBe(false);
-    ui.setNameRoom(66);
+    ui.setNameRoom(66, 66);
     expect(nameOf(ui).text).toBe(cut);
     expect(nameOf(ui).renderable).toBe(true);
+  });
+});
+
+describe('a resting name between neighbours as the map zooms', () => {
+  it('is never cut anew: it shows as it was written, or not at all where it no longer fits', () => {
+    let zoom = 1;
+    const { ui } = tokenUI(() => zoom);
+    const name = ui.getContainer().children[0]!.children.find((child): child is Text => child instanceof Text)!;
+    ui.update(goblin({ name: 'Brother Tam of the Lantern' }), SPRITE);
+    ui.setNameRoom(66, 66);
+    const written = name.text;
+    const shown: boolean[] = [];
+    for (zoom of [0.9, 0.7, 0.5, 0.7, 0.9, 1, 2]) {
+      ui.refreshScale();
+      ui.refreshScale(true);
+      ui.setNameRoom(66, 66);
+      expect(name.text).toBe(written);
+      shown.push(name.renderable);
+    }
+    expect(shown[2]).toBe(false);
+    // The same zoom shows the same, whichever way it was come to
+    expect(shown.slice(3, 5)).toEqual([shown[1], shown[0]]);
+    expect(shown.at(-1)).toBe(true);
   });
 });
 

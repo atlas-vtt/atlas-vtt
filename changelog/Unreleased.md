@@ -40,9 +40,9 @@
 
 ## Improved
 
-- **Bars and buttons on tokens:** Select a token and its name, bars and buttons stand on one small panel in the look of your theme, each number inside its bar, with the round gauges beside it. It opens where it covers no other token, and rest the pointer on a token to read it the same way. Press the name to change it. Bars of up to eight points show each of them.
+- **Bars and buttons on tokens:** Select a token and its name, bars and buttons stand on one small panel in the look of your theme, each number inside its bar, with the round gauges beside it. It stays right under its token as you zoom, and rest the pointer on a token to read it the same way. Press the name to change it. Bars of up to eight points show each of them.
 - **See every hit:** A bar shows what was just lost before it closes up, healing runs in as a light, and "−7" rises from the token, for you alone. Blows in a row add up.
-- **Names on the map:** They stay readable when you zoom out and end where the next token begins. Where another token stands right below, name and bars move over the token's head.
+- **Names on the map:** They stay readable when you zoom out and end where the next token begins, or hide where there is no room. Where another token stands right below, name and bars move over the token's head.
 - **Change hit points of several tokens:** Point at a bar and it lights up on every selected token, with a note that says what a press changes.
 - Dice spin faster in the air and tumble all the way over, even on throws that used to wobble in place. Dice follow through in the direction of their last bounce and settle in different ways. Some stop smoothly, some click into place, and others roll up onto an edge, balance there for a moment and fall gently back onto the same face. A soft click starts the roll and leads straight into the spin, a run of soft clicks that spreads out and quietens as the dice slow down, over a warm breath that builds until they land. The sound of the spin follows the dice across the tray and stays clear until they land. Dice strike the visible edge of the panel with a wooden knock and a spray of sparks that skims the rim. Sparks fade around the number as a changing note sounds on impact. Less bass and a shorter echo leave room for the next roll. Critical successes still ring out. When the music or ambience plays with reverb, the dice are rolled in the same space: a landing echoes softly in a cathedral or a cave.
 - **Ring Color:** It works on every ring and has "Custom" for any colour.
@@ -64,7 +64,7 @@
 - **Joining:** Nobody gets in before the GM's Atlas has set the join code, and a player whose page was still open comes back as themselves.
 - **Campaign and collection rules:** Conditions, hit points and other resources keep their numbers when a campaign plays by other rules than the collection, and when you change which statblock field a resource reads or which way it counts.
 - **Sight online:** Creatures, auras and measurements appear and go exactly as a character sees them, and lit scenes no longer open black on the Map screen.
-- **Bars that come and go:** A selected token that gets its first hit points or another bar has its − and + right away, clear of its neighbours, and a name you are writing stays when a value changes.
+- **Bars that come and go:** A selected token that gets its first hit points or another bar has its − and + right away, and a name you are writing stays when a value changes.
 - **Token moves online:** Tokens stop at the windows of generated dungeons at once instead of jumping back, and Escape calls off a drag.
 - **Music online:** Players hear music and ambience within seconds, also from long playlists.
 - **Purse:** Coins given while a player writes in the purse are no longer lost, and 1.5 no longer becomes 15.

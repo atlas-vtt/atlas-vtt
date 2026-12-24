@@ -6,8 +6,6 @@ import { WHEEL_SIZE, wheelSlot } from './wheelGeometry';
 
 /** The +/- stepper a selected token's wheel gets on its outer side: distance from the wheel and button diameter. */
 export const WHEEL_STEPPER = { gap: 3.2, size: 9.35 } as const;
-/** What that takes beside the wheel, in UI units. */
-export const STEPPER_WINGS = WHEEL_STEPPER.gap + WHEEL_STEPPER.size + 1;
 
 /**
  * A token's wheels beside it: `right` in the units of the anchor `wheelAnchor` gives, `left`

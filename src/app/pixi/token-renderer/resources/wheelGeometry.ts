@@ -8,8 +8,6 @@ export const WHEEL_SIZE = 18;
 const WHEEL_GAP = 1.6;
 /** Space between an anchor and its wheels, in UI units: as wide as between a bar and its buttons. */
 const WHEEL_MARGIN = barDimensions.token.gap;
-/** What a side's wheels add to the width of what they stand beside, in UI units. */
-export const WHEEL_COLUMN = WHEEL_MARGIN + WHEEL_SIZE;
 /** How tall a side's two wheels stand, in UI units. */
 export const WHEELS_HEIGHT = 2 * WHEEL_SIZE + WHEEL_GAP;
 /** Wheels on each side of the token. */
