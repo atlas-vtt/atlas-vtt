@@ -33,4 +33,7 @@ it('tells the GM who keeps their own rolls to themselves that a player\'s roll, 
   expect(heard('player', (roll) => share.rollAs('ana', roll))).toBe('Shown to players.');
   expect(heard('shown', (roll) => share.rollAs('gm', roll, {}, true))).toBe('Shown to players.');
   expect(heard('gm', (roll) => share.rollAs('gm', roll))).toBe('Only you see this roll.');
+  expect(heard('within a player\'s', (roll) => share.rollAs('ana', () => share.rollAs('gm', roll)))).toBe('Only you see this roll.');
+  expect(heard('within a shown one', (roll) => share.rollAs('gm', () => share.rollAs('gm', roll), {}, true))).toBe('Only you see this roll.');
+  expect(heard('after one within', (roll) => share.rollAs('ana', () => { share.rollAs('gm', () => undefined); roll(); }))).toBe('Shown to players.');
 });

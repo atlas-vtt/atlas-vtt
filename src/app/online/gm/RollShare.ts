@@ -1,4 +1,4 @@
-import { rollInTheOpen } from '../../services/openRolls';
+import { withOpenRoll } from '../../services/openRolls';
 import { MAX_ABILITY_NAME, type GmMessage, type SharedRoll } from '../protocol/index.ts';
 import { rollForPlayers, type ShownRollToken } from '../../services/playerRollSource';
 import type { DiceRollOrigin } from '../../types/diceRollOrigin';
@@ -90,8 +90,7 @@ export class RollShare {
     const previous = this.making;
     this.making = { who, notes, chosenPublic };
     try {
-      if (who === 'gm' && !chosenPublic) run();
-      else rollInTheOpen(run);
+      withOpenRoll(who !== 'gm' || chosenPublic, run);
     } finally {
       this.making = previous;
     }
