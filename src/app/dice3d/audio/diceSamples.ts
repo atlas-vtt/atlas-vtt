@@ -2,6 +2,7 @@ import { dataUrlToArrayBuffer } from '../../audio/dataUrl';
 import { resumeOnGesture } from '../../sound/engine/audioUnlock';
 import { followOutputDevice, forgetOutputFollower } from '../../sound/engine/outputDevice';
 import cast from '../../sounds/dice-sfx/cast.mp3?inline';
+import wheel from '../../sounds/dice-sfx/wheel.mp3?inline';
 import spin from '../../sounds/dice-sfx/spin.mp3?inline';
 import wood from '../../sounds/dice-sfx/wood.mp3?inline';
 import metal1 from '../../sounds/dice-sfx/metal-1.mp3?inline';
@@ -20,6 +21,7 @@ import glass from '../../sounds/dice-sfx/impactglass-light-002.mp3?inline';
 
 export const POOLS = {
   cast: [cast],
+  wheel: [wheel],
   spin: [spin],
   wood: [wood],
   metal: [metal1, metal2, metal3],
@@ -121,15 +123,18 @@ export interface Voice {
   pan?: number;
   lowpass?: number;
   highpass?: number;
+  highShelf?: { frequency: number; gainDb: number; hold: number; end: number };
   attack?: number;
   decay?: number;
+  loop?: { until: number; release: number };
   offset?: number;
   /** Cards already include the effects and dice settings. Bypass the 3D slider for them. */
   cardVolume?: number | undefined;
 }
 
 export function voice({
-  urls, rate, gain, when, pan = 0, lowpass, highpass, decay, offset = 0, attack = offset > 0 ? 0.012 : 0, cardVolume,
+  urls, rate, gain, when, pan = 0, lowpass, highpass, highShelf, decay, loop, offset = 0,
+  attack = offset > 0 ? 0.012 : 0, cardVolume,
 }: Voice): (() => void) | null {
   const c = ctx;
   const url = urls[Math.floor(Math.random() * urls.length)];
@@ -149,7 +154,11 @@ export function voice({
   } else {
     env.gain.setValueAtTime(level, at);
   }
-  if (decay !== undefined) {
+  if (loop) {
+    source.loop = true;
+    env.gain.setValueAtTime(level, loop.until - loop.release);
+    env.gain.linearRampToValueAtTime(0, loop.until);
+  } else if (decay !== undefined) {
     env.gain.exponentialRampToValueAtTime(level * 0.0016, at + decay);
   }
 
@@ -163,6 +172,16 @@ export function voice({
     filter.Q.value = 0.7;
     tail = tail.connect(filter);
   }
+  if (highShelf) {
+    const shelf = c.createBiquadFilter();
+    shelf.type = 'highshelf';
+    shelf.frequency.value = highShelf.frequency;
+    // Keep the release aligned with the recording as the pitch varies.
+    shelf.gain.setValueAtTime(highShelf.gainDb, at);
+    shelf.gain.setValueAtTime(highShelf.gainDb, at + highShelf.hold / rate);
+    shelf.gain.linearRampToValueAtTime(0, at + highShelf.end / rate);
+    tail = tail.connect(shelf);
+  }
   if (pan !== 0 && typeof c.createStereoPanner === 'function') {
     const panner = c.createStereoPanner();
     panner.pan.value = Math.max(-1, Math.min(1, pan));
@@ -170,7 +189,8 @@ export function voice({
   }
   tail.connect(cardVolume === undefined ? master : output);
   source.start(at, offset);
-  if (decay !== undefined) source.stop(at + decay + 0.01);
+  if (loop) source.stop(loop.until);
+  else if (decay !== undefined) source.stop(at + decay + 0.01);
 
   return () => {
     // Cutting a low-frequency swell at an arbitrary frame makes a click.
