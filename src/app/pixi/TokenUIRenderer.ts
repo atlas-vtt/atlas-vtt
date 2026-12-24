@@ -122,6 +122,8 @@ export class TokenUIRenderer implements HudInRoom {
   private readonly portrait = new OwnerPortrait();
   /** The token's own art, for that portrait. */
   public artProvider: () => Texture | null = () => null;
+  /** The colour round it: that of the view's selection, where it is not the theme's accent. */
+  public portraitRim: () => number | undefined = () => undefined;
   /** Another token stands right below: the resting bars lie on this one's own lower edge, without the name. 0 to 1. */
   private roomAbove = false;
   private readonly tuck = new ValueTransition(0, MOTION_NORMAL_MS, () => this.layoutUIScale());
@@ -966,7 +968,7 @@ export class TokenUIRenderer implements HudInRoom {
       return;
     }
     const half = (this.nameText.getLocalBounds().width * this.nameText.scale.x) / 2;
-    this.portrait.show(art, nameY, this.fullName ? this.nameText.position.x - half : null);
+    this.portrait.show(art, nameY, this.fullName ? this.nameText.position.x - half : null, this.portraitRim());
     this.portrait.view.alpha = open;
   }
 

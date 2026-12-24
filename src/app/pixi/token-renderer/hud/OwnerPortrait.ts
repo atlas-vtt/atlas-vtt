@@ -18,11 +18,10 @@ export class OwnerPortrait {
   private art: Texture | null = null;
   private accent = -1;
 
-  /** Shows `art` before a name that begins at `nameLeft`, or alone in the middle where there is none; `y` is the row's middle. */
-  show(art: Texture, y: number, nameLeft: number | null): void {
+  /** Shows `art` before a name that begins at `nameLeft`, or alone in the middle where there is none; `y` is the row's middle, `accent` the colour round it. */
+  show(art: Texture, y: number, nameLeft: number | null, accent = canvasBadgeTheme().accent): void {
     this.view.visible = true;
     this.view.position.set(nameLeft === null ? 0 : nameLeft - GAP - REACH, y);
-    const { accent } = canvasBadgeTheme();
     if (art === this.art && accent === this.accent) return;
     this.letGo();
     this.art = art;
