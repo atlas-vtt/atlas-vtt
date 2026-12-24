@@ -122,18 +122,21 @@ export interface Voice {
   when?: number;
   pan?: number;
   lowpass?: number;
-  highpass?: number;
+  /** A pair opens thin and lets the low end in by the time given. */
+  highpass?: number | { from: number; to: number; at: number };
   highShelf?: { frequency: number; gainDb: number; hold: number; end: number };
   attack?: number;
   decay?: number;
-  loop?: { until: number; release: number; follow: (pan: AudioParam) => void };
+  /** Holds the level until `from`, then fades out and stops at `to`. */
+  fade?: { from: number; to: number };
+  loop?: { follow: (pan: AudioParam) => void };
   offset?: number;
   /** Cards already include the effects and dice settings. Bypass the 3D slider for them. */
   cardVolume?: number | undefined;
 }
 
 export function voice({
-  urls, rate, gain, when, pan = 0, lowpass, highpass, highShelf, decay, loop, offset = 0,
+  urls, rate, gain, when, pan = 0, lowpass, highpass, highShelf, decay, fade, loop, offset = 0,
   attack = offset > 0 ? 0.012 : 0, cardVolume,
 }: Voice): (() => void) | null {
   const c = ctx;
@@ -154,10 +157,10 @@ export function voice({
   } else {
     env.gain.setValueAtTime(level, at);
   }
-  if (loop) {
-    source.loop = true;
-    env.gain.setValueAtTime(level, loop.until - loop.release);
-    env.gain.linearRampToValueAtTime(0, loop.until);
+  source.loop = loop !== undefined;
+  if (fade) {
+    env.gain.setValueAtTime(level, fade.from);
+    env.gain.linearRampToValueAtTime(0, fade.to);
   } else if (decay !== undefined) {
     env.gain.exponentialRampToValueAtTime(level * 0.0016, at + decay);
   }
@@ -168,7 +171,11 @@ export function voice({
     if (frequency === undefined) continue;
     const filter = c.createBiquadFilter();
     filter.type = type;
-    filter.frequency.value = frequency;
+    if (typeof frequency === 'number') filter.frequency.value = frequency;
+    else {
+      filter.frequency.setValueAtTime(frequency.from, at);
+      filter.frequency.exponentialRampToValueAtTime(frequency.to, frequency.at);
+    }
     filter.Q.value = 0.7;
     tail = tail.connect(filter);
   }
@@ -194,7 +201,7 @@ export function voice({
   }
   tail.connect(cardVolume === undefined ? master : output);
   source.start(at, offset);
-  if (loop) source.stop(loop.until);
+  if (fade) source.stop(fade.to);
   else if (decay !== undefined) source.stop(at + decay + 0.01);
 
   return () => {

@@ -29,9 +29,12 @@ export function rollStart(seconds = 1.75): number {
     if (end <= now) return;
     if (now - start < 0.12) {
       // Tame the spring's metallic ring, then let the wheel clicks through.
+      // The recording swells into a low cloth swish after its clicks. Heard on
+      // every throw it tires the ear, so the wheel takes over before it.
       play({
-        urls: POOLS.cast, gain: 0.68, rate: jitter(0.074),
-        highShelf: { frequency: 3600, gainDb: -7, hold: 0.17, end: 0.235 },
+        urls: POOLS.cast, gain: 0.6 * jitter(0.16), rate: jitter(0.074), attack: 0.006,
+        highpass: 180, fade: { from: now + 0.24, to: now + 0.46 },
+        highShelf: { frequency: 3600, gainDb: -10, hold: 0.17, end: 0.235 },
       });
     }
 
@@ -48,7 +51,7 @@ export function rollStart(seconds = 1.75): number {
       const lead = when - rise;
       const leadRate = Math.min(1, SPIN_SECONDS / (lead + 0.72));
       play({
-        urls: POOLS.spin, rate: leadRate, gain: 0.25, highpass: 135, lowpass: 1650,
+        urls: POOLS.spin, rate: leadRate, gain: 0.2, highpass: 420, lowpass: 1650,
         when: rise, attack: lead, decay: lead + 3.8,
       });
     }
@@ -56,7 +59,7 @@ export function rollStart(seconds = 1.75): number {
       ...SPIN,
       rate,
       gain: 0.54,
-      highpass: 205,
+      highpass: { from: 620, to: 205, at: crest },
       attack: crest - when,
       when,
       offset: Math.max(0, SPIN_SECONDS - (end - when) * rate),
@@ -76,18 +79,16 @@ export function rollStart(seconds = 1.75): number {
     }
     // Crossfade the launch clicks into a dry wheel, then give the last edges
     // room to slow down. On quick rolls the two already meet.
-    const wheelStart = Math.max(now, start + 0.34);
+    const wheelStart = Math.max(now, start + 0.2);
     const until = end - 0.14;
     const span = until - wheelStart;
     if (span > 0.3) {
       play({
         urls: POOLS.wheel, rate, when: wheelStart,
         gain: 0.105 * Math.min(1, span / 0.58),
-        attack: Math.min(0.24, span * 0.4),
-        loop: {
-          until, release: Math.min(0.34, span * 0.6),
-          follow: (pan) => { wheel = { clock: c, pan, until }; },
-        },
+        attack: Math.min(0.19, span * 0.4),
+        fade: { from: until - Math.min(0.34, span * 0.6), to: until },
+        loop: { follow: (pan) => { wheel = { clock: c, pan, until }; } },
       });
     }
   });

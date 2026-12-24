@@ -45,18 +45,23 @@ describe('dice in flight', () => {
     expect(spin.when! + (1.68 - spin.offset!) / spin.rate).toBeCloseTo(42 + duration);
   });
 
-  it('crossfades one wheel through a staggered throw and leaves quick throws alone', () => {
-    rollStart(0.75);
+  it('crossfades one wheel into every throw long enough to hold it', () => {
+    rollStart(0.6);
     expect(voices.some((layer) => layer.loop)).toBe(false);
+    rollStart(0.75);
+    const quick = voices.splice(0).filter((layer) => layer.loop);
+    expect(quick).toHaveLength(1);
     rollStart(3.2);
     const loops = voices.filter((layer) => layer.loop);
     expect(loops).toHaveLength(1);
     const wheel = loops[0]!;
     expect(wheel.urls).toEqual(['wheel']);
     expect(wheel.rate).toBe(voices.filter(v => v.urls[0] === 'spin').at(-1)!.rate);
-    expect(wheel.when! + wheel.attack!).toBeLessThan(0.6);
-    expect(wheel.loop!.until - wheel.loop!.release).toBeGreaterThan(2.6);
-    expect(wheel.loop!.until).toBeLessThan(3.1);
+    expect(wheel.gain).toBeGreaterThan(quick[0]!.gain);
+    const launch = voices.find((layer) => layer.urls[0] === 'cast')!;
+    expect(wheel.when! + wheel.attack!).toBeLessThan(launch.fade!.to);
+    expect(wheel.fade!.from).toBeGreaterThan(2.6);
+    expect(wheel.fade!.to).toBeLessThan(3.1);
   });
 
   it('stops only the flight that belongs to the closing panel', () => {
@@ -88,7 +93,7 @@ describe('dice in flight', () => {
     expect(voices[0]?.offset).toBeGreaterThan(0);
     const wheel = voices.find((layer) => layer.loop);
     expect(wheel?.when).toBe(clock.currentTime);
-    expect(wheel?.loop?.until).toBeCloseTo(1.46);
+    expect(wheel?.fade?.to).toBeCloseTo(1.46);
     const edges = voices.filter((layer) => layer.urls[0] === 'facet');
     expect(edges).toHaveLength(5);
     for (const edge of edges) {
