@@ -5,6 +5,7 @@ import { App, TFile, TFolder } from 'obsidian';
 import { ensureAdapterFolder, renameFolderInVault } from '../plugin/vaultFolders';
 import { wholeFileAt, writeWhole } from '../plugin/wholeFiles';
 import type { TokenStateSnapshot } from '../types';
+import type { TokenLook } from '../tokenLooks/lookTypes';
 import type { CellCoord, EncounterFormation } from '../encounters/encounterFormation';
 import { getDataFilePath } from '../utils/dataFileMigration';
 import { SerialLock } from '../utils/serialLock';
@@ -50,8 +51,10 @@ export interface BaseAsset {
 }
 
 export interface TokenAsset extends BaseAsset {
-  /** False preserves the whole artwork without an Atlas frame. Defaults to true. */
+  /** False preserves the whole artwork without an Atlas frame. Defaults to true; kept true to `look` for older versions. */
   showRing?: boolean;
+  /** Its ring and appearance (`tokenLooks/`), which its placed tokens follow but for what was changed on them. */
+  look?: TokenLook;
   type: 'token';
   imagePath: string;
   /** Default footprint of spawned tokens as the size multiplier from `tokenSizing.ts`; missing means 1×1. */
@@ -269,6 +272,7 @@ export class AssetService {
   /** Collections whose folder is being renamed to their name, so no check starts it twice. */
   private readonly folderRenames = new Set<string>();
   private readonly reconciledListeners = new Set<(result: VaultReconciliation) => void>();
+  private readonly indexListeners = new Set<() => void>();
   private library: LibrarySync;
   /** Whether the folder the library lives in is out of the vault; see `followLibraryFolder`. */
   private libraryAway = false;
@@ -417,6 +421,7 @@ export class AssetService {
       await this.migrateCollectionFields();
       return stored.kind !== 'current';
     });
+    this.indexChanged();
   }
 
   /** The cached index without the library bookkeeping stored beside it, which the library sync takes. */
@@ -584,6 +589,7 @@ export class AssetService {
     if (!this.metadata) return Promise.resolve();
     const persistFiles = this.automaticDepth === 0;
     this.saveCount++;
+    this.indexChanged();
     return this.writes.run(async () => {
       if (!this.metadata) return;
       const snapshot = snapshotIndex(this.metadata);
@@ -922,6 +928,7 @@ export class AssetService {
       this.library = new LibrarySync(this.app);
       await this.loadMetadata();
     }
+    this.indexChanged();
     return { away, changed: true };
   }
 
@@ -954,6 +961,18 @@ export class AssetService {
   onReconciled(listener: (result: VaultReconciliation) => void): () => void {
     this.reconciledListeners.add(listener);
     return () => this.reconciledListeners.delete(listener);
+  }
+
+  /** Calls `listener` whenever the index in memory may have changed: once it is loaded, and with every save. Returns what stops it. */
+  onIndexChanged(listener: () => void): () => void {
+    this.indexListeners.add(listener);
+    return () => this.indexListeners.delete(listener);
+  }
+
+  private indexChanged(): void {
+    for (const listener of [...this.indexListeners]) {
+      try { listener(); } catch (error) { console.error('[AssetService] An index listener failed:', error); }
+    }
   }
 
   private notifyReconciled(result: VaultReconciliation): void {

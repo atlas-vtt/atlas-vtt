@@ -43,3 +43,14 @@ export function withAbilityParts(
     return updateField(current, field.key, { entry: Object.keys(entry).length > 0 ? entry : undefined });
   }, template);
 }
+
+/** The template with every property of `keys` letting its abilities carry uses of their own, or not. */
+export function withAbilityCounters(template: StatblockTemplate, keys: readonly FieldKey[], on: boolean): StatblockTemplate {
+  return keys.reduce((current, key) => {
+    const field = fieldByKey(current.fields, key);
+    if (!field || field.type !== 'entries' || (field.entry?.counters === true) === on) return current;
+    const { counters: _counters, ...entry } = field.entry ?? {};
+    const next: EntryShape = on ? { ...entry, counters: true } : entry;
+    return updateField(current, key, { entry: Object.keys(next).length > 0 ? next : undefined });
+  }, template);
+}

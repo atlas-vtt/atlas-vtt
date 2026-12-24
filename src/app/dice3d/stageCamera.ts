@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 
+import type { DieImpact } from './dieMotion';
 import { STAGE_X, STAGE_Z } from './dieTour';
 
 /**
@@ -33,8 +34,8 @@ export const VIEW_HALF_WIDTH = 2.72;
 const WALL_MARGIN = 0.12;
 
 /** How hard a wall hit nudges the camera, and how fast that dies down. */
-const SHAKE_PER_HIT = 0.03;
-const SHAKE_DECAY = 9;
+const SHAKE_PER_HIT = 0.021;
+const SHAKE_DECAY = 23;
 /** A shake this small moves the picture by about a hundredth of a pixel. */
 const SHAKE_UNSEEN = 1e-4;
 
@@ -55,6 +56,9 @@ export class StageCamera {
   /** Where the camera looks: the point the dice come to rest on. */
   private focus = 0;
   private shake = 0;
+  private elapsed = 0;
+  private pushX = 0;
+  private pushZ = 0;
 
   constructor() {
     this.aim(1, 0);
@@ -108,14 +112,18 @@ export class StageCamera {
     this.half = [Math.max(0.4, x - WALL_MARGIN), Math.max(0.4, z - WALL_MARGIN)];
   }
 
-  /**
-   * A tremor when a die just hit the wall (`bang` is the strongest hit this
-   * frame). It stays tiny: it should confirm the blow, not shake the picture,
-   * and above all it must not move the walls the die bounces off.
-   */
-  place(bang: number, dt: number): void {
-    this.shake = Math.max(this.shake * Math.exp(-SHAKE_DECAY * dt), bang * SHAKE_PER_HIT);
-    this.aim(this.reachValue, this.focus, (Math.random() - 0.5) * this.shake * this.reachValue);
+  /** A brief deflection along the contact normal and a smaller return. */
+  place(hit: DieImpact | null, dt: number): void {
+    this.elapsed += dt;
+    this.shake *= Math.exp(-SHAKE_DECAY * dt);
+    if (hit && hit.strength * SHAKE_PER_HIT > this.shake) {
+      this.shake = hit.strength * SHAKE_PER_HIT;
+      this.elapsed = 0;
+      this.pushX = hit.normal[0];
+      this.pushZ = hit.normal[2];
+    }
+    const offset = this.shaking ? this.shake * Math.cos(this.elapsed * 42) : 0;
+    this.aim(this.reachValue, this.focus, offset * this.pushX, offset * this.pushZ);
   }
 
   /** Whether a wall hit still moves the camera by anything a pixel could show. */
@@ -128,13 +136,13 @@ export class StageCamera {
   }
 
   /** Camera at `reach` times the base distance, looking at `focusZ` in the depth. */
-  private aim(reach: number, focusZ: number, jitter = 0): void {
+  private aim(reach: number, focusZ: number, dx = 0, dz = 0): void {
     this.camera.position.set(
-      CAMERA.direction[0] * reach + jitter,
+      CAMERA.direction[0] * reach + dx,
       CAMERA.direction[1] * reach,
-      CAMERA.direction[2] * reach + focusZ + jitter,
+      CAMERA.direction[2] * reach + focusZ + dz,
     );
-    this.camera.lookAt(0, 0, focusZ);
+    this.camera.lookAt(dx, 0, focusZ + dz);
     this.camera.updateMatrixWorld();
   }
 

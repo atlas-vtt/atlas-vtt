@@ -14,13 +14,10 @@ import { currentTurn, turnKey } from '../turnHolders';
 import { fightSides, sideName } from '../sides';
 import { entryToken } from '../party';
 import { turnColor } from '../turnColor';
+import type { LookSubject } from '../../tokenLooks/lookSource';
 
-/** The portrait of the combatant whose turn it is, drawn as the map draws its token. */
-export interface TurnBannerPortrait {
-  readonly imagePath: string;
-  readonly showRing: boolean;
-  readonly ringColor?: string | undefined;
-}
+/** The portrait of the combatant whose turn it is, drawn as the map draws its token: what its look is resolved from. */
+export type TurnBannerPortrait = LookSubject;
 
 export interface TurnBanner {
   /** A fight's own banner, its start or end (`fightBanner`); unset for a turn's. */
@@ -80,7 +77,7 @@ export function turnBannerOf(
   const title = viewer.kind === 'gm'
     ? (token ? tokenDisplayName(token) : null) ?? entry.name
     : token ? nameShownToPlayers(entry.name, token, viewer.mapShowsNameplates, viewer.showNames) : viewer.showNames ? entry.name : null;
-  const portrait = entry.imagePath ? { imagePath: entry.imagePath, showRing: token?.showRing !== false, ringColor: token?.ringColor } : null;
+  const portrait = entry.imagePath ? { imagePath: entry.imagePath, id: token?.id, assetId: token?.assetId, look: token?.look, showRing: token?.showRing, ringColor: token?.ringColor } : null;
   const color = turnColor(token);
   return { key, round, title: title || null, portrait, ...(color ? { color } : {}) };
 }

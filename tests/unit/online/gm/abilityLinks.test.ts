@@ -138,10 +138,10 @@ describe('an ability whose name is a link longer than a line', () => {
     expect(edit(wave!.key, { name: 'Tidal Wave', text: '', parts: {} })?.patches).toEqual([
       { op: 'set', path: ['actions', 0], base: { name: WAVE_LINK }, next: { name: 'Tidal Wave' } },
     ]);
-    // A name that is no link is cut where a line ends, and written as it is sent.
+    // A name longer than a line comes cut, and stays whole in the note where it is sent back so.
     expect(warcry?.name).toBe([...WARCRY].slice(0, MAX_BOOK_TITLE).join('').trim());
-    expect(edit(warcry!.key, { name: warcry!.name, text: 'Shouted.', parts: {} })?.patches).toEqual([
-      { op: 'set', path: ['actions', 4], base: { name: WARCRY, desc: 'Shouted.' }, next: { name: warcry!.name, desc: 'Shouted.' } },
+    expect(edit(warcry!.key, { name: warcry!.name, text: 'Shouted twice.', parts: {} })?.patches).toEqual([
+      { op: 'set', path: ['actions', 4], base: { name: WARCRY, desc: 'Shouted.' }, next: { name: WARCRY, desc: 'Shouted twice.' } },
     ]);
   });
 });

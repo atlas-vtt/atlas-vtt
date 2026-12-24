@@ -1,9 +1,13 @@
 import { isPlayerCharacter, libraryTokenOf, type PlacedTokenSource } from '../characters/playerCharacters';
 import type { TokenAsset } from '../services/AssetService';
+import type { LookSubject } from '../tokenLooks/lookSource';
+import type { TokenLook } from '../tokenLooks/lookTypes';
 
 /** A token placed on a scene, as far as a party's faces need it. */
 export interface PlacedFace extends PlacedTokenSource {
   ringColor?: string;
+  look?: TokenLook;
+  showRing?: boolean;
 }
 
 /** A player character who stood on a scene: its library token, drawn as the scene drew it. */
@@ -13,9 +17,8 @@ export interface PartyMember {
   name: string;
   /** The art to show: the record's thumbnail, else its image. */
   artPath: string;
-  showRing: boolean;
-  /** The ring colour of the first token placed from it on the scene. */
-  ringColor?: string;
+  /** The first token placed from it on the scene, which its look is resolved from. */
+  token: LookSubject;
 }
 
 /**
@@ -32,8 +35,8 @@ export function partyOf(placed: readonly PlacedFace[], tokens: readonly TokenAss
       id: record.id,
       name: record.name,
       artPath: record.thumbnailPath ?? record.imagePath,
-      showRing: record.showRing !== false,
-      ...(token.ringColor !== undefined && { ringColor: token.ringColor }),
+      // The switch a token placed by an older Atlas may lack is its library token's, which placing copies
+      token: { ...token, assetId: record.id, showRing: token.showRing ?? record.showRing },
     });
   }
   return [...members.values()];

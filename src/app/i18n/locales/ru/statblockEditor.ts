@@ -337,6 +337,8 @@ export const statblockEditor: Translation = {
   'statblockEditor.token.noRing': '{name}: без кольца.',
   'statblockEditor.token.none': 'В этой коллекции пока нет токенов.',
   'statblockEditor.token.ring': 'Кольцо',
+  'statblockEditor.token.ringNoToken': 'Это изображение не принадлежит ни одному токену',
+  'statblockEditor.token.ringNoArt': 'Сначала добавьте изображение токена',
   'statblockEditor.token.search': 'Поиск токенов',
   'statblockEditor.token.statblockImage': 'Изображение статблока',
   'statblockEditor.token.tokens': 'Токены',
@@ -354,6 +356,8 @@ export const statblockEditor: Translation = {
   'statblockEditor.useTemplate': 'Использовать шаблон',
   'statblockEditor.useTyped': 'Использовать {value}',
   'statblockEditor.usedByCollection': 'Используются в этой коллекции',
+  'statblockEditor.uses': 'Применения',
+  'statblockEditor.usesBack': 'Восстанавливаются после',
   'statblockEditor.whatItDoes': 'Что оно делает',
   'statblockEditor.whereFrom': 'Откуда {name}',
 };

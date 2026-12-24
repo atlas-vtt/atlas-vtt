@@ -1,8 +1,8 @@
 import React from 'react';
-import { TokenPortrait } from '../../../packages/components/shared/TokenPortrait';
+import { TokenLookPortrait } from '../../../packages/components/shared/TokenLookPortrait';
 import type { DiceRollResult } from '../../../types/diceTypes';
 import { cn } from '../../../../utils/cn';
-import type { RollAudience, RollSourcePresentation, UseDiceAvatar } from '../dice/diceSourcePresentation';
+import { avatarToken, type RollAudience, type RollSourcePresentation, type UseDiceAvatar } from '../dice/diceSourcePresentation';
 import { RollAudienceMark } from '../dice/RollAudienceMark';
 
 interface DiceRollHeaderProps {
@@ -29,12 +29,11 @@ export function DiceRollHeader({ result, presentation, label, formula, audience,
   return (
     <span className="atlas-dice-roll__who">
       {avatar && (
-        <TokenPortrait
+        <TokenLookPortrait
           className="atlas-dice-roll__avatar"
           src={avatar.src}
           alt={name ?? ''}
-          showRing={avatar.showRing}
-          ringColor={avatar.ringColor}
+          token={avatarToken(avatar)}
         />
       )}
       <span className={cn('atlas-dice-roll__label', formula && 'atlas-dice-roll__label--formula')}>{label}</span>

@@ -20,6 +20,7 @@ import { RELAY_ORIGIN } from './servers.ts';
 import type { TableCampaigns } from './tableCampaigns.ts';
 import { createCampaignTable, NO_ACCOUNT, refused, startBlock, type HostAccount } from './tableStart.ts';
 import type { TableStatus } from './TableConnection.ts';
+import type { TokenOwners } from './tokenOwners.ts';
 import { relayOutbox, type OpenOutbox } from './tableOutbox.ts';
 import type { LostTable } from './tableEnd.ts';
 import { t } from '../../i18n';
@@ -217,6 +218,11 @@ export class OnlineControl {
     this.current?.roster.remove(playerId);
   }
 
+  /** Lets a player see together with another while Shared vision is off, or alone again. */
+  setSeesWith(playerId: string, otherId: string, together: boolean): void {
+    this.current?.roster.seats.setSeesWith(playerId, otherId, together);
+  }
+
   /**
    * Gives the campaign a new link, so the old one stops working; a running table starts again on it.
    * Where it could not start again (no Atlas tab, signed out) nothing changes and the GM is told why.
@@ -275,6 +281,16 @@ export class OnlineControl {
   /** Gives tokens to a player, or takes them back from whoever has them (null). A token nobody had sees from then on (`seeAsPlayers`). */
   give(tokenIds: readonly string[], playerId: string | null): void {
     giveTokens(this.ownership, this.sharedScene(), tokenIds, playerId);
+  }
+
+  /** Who plays which token of any map tab, for the token's own menu; null while no table runs. */
+  tokenOwners(): TokenOwners | null {
+    if (this.current === null) return null;
+    return {
+      players: () => this.players(),
+      ownerOf: (store, tokenId) => this.ownership.ownerOf(tokenId, store.getState().objects.tokens[tokenId]),
+      give: (store, tokenIds, playerId) => giveTokens(this.ownership, workScene(store), tokenIds, playerId),
+    };
   }
 
   private sharedScene(): WorkScene | null {
@@ -395,9 +411,10 @@ export class OnlineControl {
    */
   private syncShown(): void {
     const online = this.current !== null;
-    // The player window bar shows while a table runs; a pause of online players ends with their table
-    if (tableControlsStore.getState().online !== online) {
-      tableControlsStore.setState(online ? { online } : { online, paused: playerWindowStore.getState().isFrozen });
+    // The player window bar shows while a table runs; a pause ends with the table, unless the player window it also holds is open
+    const now = tableControlsStore.getState();
+    if (now.online !== online) {
+      tableControlsStore.setState(online ? { online } : { online, paused: now.paused && playerWindowStore.getState().isOpen });
     }
     if (this.current === null && this.shown !== null) {
       this.shown();

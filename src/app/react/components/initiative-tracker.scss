@@ -157,16 +157,6 @@ $tracker-min-height-named: $tracker-chrome-height + 140px;
   visibility: hidden;
 }
 
-// This round's roll of a side, where the sides roll for their order
-.atlas-initiative-side__roll {
-  min-width: 16px;
-  padding-inline: $spacing-xs;
-  border-radius: $radius-s;
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-  font-variant-numeric: tabular-nums;
-}
-
 // What the GM does with a card: drags it, hovers it for its statblock. `:where` keeps the specificity of the shared
 // card rules, which the compact list overrides
 :where(.atlas-initiative-tracker) .atlas-initiative-card {
@@ -347,6 +337,10 @@ $held-room: $spacing-l;
 }
 
 .atlas-initiative-card .atlas-initiative-card__initiative {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   background: transparent;
   cursor: text;
 
@@ -364,6 +358,25 @@ $held-room: $spacing-l;
     border-color: var(--background-modifier-border);
     color: var(--text-faint);
   }
+
+  // The player's roll is awaited: a plate as solid as a number's, so its dice read over any art
+  &--awaited {
+    background: var(--background-primary);
+  }
+}
+
+// The die of a number a player rolled, before it, and the dice awaited from a player in the empty slot
+.atlas-initiative-card__rolled,
+.atlas-initiative-card__awaited {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  color: var(--text-muted);
+}
+
+.atlas-initiative-card__awaited {
+  width: 14px;
+  height: 14px;
 }
 
 // Typed in place, the field keeps the plate's size and colours (each layout sets them for both) and only gains the

@@ -31,6 +31,15 @@ export interface InitiativeEntry {
   awaitingInitiative?: true;
 
   /**
+   * The roll of its token's player that gives it its number, asked for by the GM or begun by the player,
+   * until it has one (`setInitiative`) or the fight ends. Older versions ignore it.
+   */
+  asked?: AskedInitiative;
+
+  /** The name of the player whose roll its number is, until another takes its place. Older versions ignore it. */
+  rolledBy?: string;
+
+  /**
    * The GM's own modifier, added to every roll (`ownModifier`). Every version writes it, 0 where
    * there is none, and older ones add it to their rolls.
    */
@@ -97,6 +106,17 @@ export interface InitiativeEntry {
   conditionValues?: Record<string, number>;
 }
 
+/**
+ * A roll for initiative a player owes. Only the roll that names its id fills the number in, and only while it
+ * stands. What is rolled is not kept: it follows the map's rules and the combatant's modifier (`InitiativeFormulas`).
+ */
+export interface AskedInitiative {
+  /** Tells it from every other ask, of the same combatant too. */
+  readonly id: string;
+  /** Its dice are in the air. Never saved. */
+  readonly thrown?: true;
+}
+
 /** A fight by sides as it runs: which side has the turn, and in what order the sides act. */
 export interface SidesFight {
   /** Of the players and the opponents, the side that acts first; what older versions read. */
@@ -124,6 +144,18 @@ export interface CardsFight {
   share?: true;
   /** Each round's cards as the round was left, by round and entry id: stepping back or on into a round takes them up again. */
   kept?: Record<string, Record<string, number>>;
+}
+
+/** The turn players are shown while somebody hidden from them acts: the last one whose holder they saw. */
+export interface SeenTurn {
+  /** Its round; 0 where the fight began with a hidden turn, so for the players it has not begun. */
+  round: number;
+  /** Who held it, an entry's id or by sides a side's; null where players saw nobody hold it. */
+  holder: string | null;
+  /** The hidden turn it is shown in place of (`turnKey`): a file whose turn is another was played on by an older Atlas, which left this behind. */
+  during: string;
+  /** Where a fight by cards has not begun for them: the entries' ids as they stood before its cards sorted them. */
+  order?: string[];
 }
 
 /**
@@ -159,6 +191,12 @@ export interface InitiativeState {
    * over the start puts their marks back. Only rounds that cleared something are kept.
    */
   satOut?: Record<string, string[]>;
+
+  /**
+   * Set exactly while somebody hidden from the players acts: what they are shown of the turn meanwhile
+   * (`fightForPlayers`). Every write keeps it (`withSeenTurn`). Older versions ignore it.
+   */
+  seenTurn?: SeenTurn;
 }
 
 /**

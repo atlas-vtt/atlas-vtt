@@ -621,11 +621,19 @@ $side-row-gap: $spacing-xs;
       }
     }
 
+    // Its corner controls, the first swatch and the last action, are round, so its radius is half their row's height plus
+    // the row's inset and the border (`$surface-radius`): both ends of the row run concentric with the corners.
     .asi-reader-popover__surface {
       @include atlas-elevated-surface;
-      @include atlas-flex-col($spacing-s);
+      @include atlas-flex-col($surface-inset);
+      // How much further in than the row a swatch stands, above, below and beside it alike.
+      --asi-popover-swatch-inset: calc((var(--input-height) - #{$dot}) / 2);
       box-sizing: border-box;
-      padding: $spacing-s;
+      border-radius: calc(var(--input-height) / 2 + #{$surface-inset + $border-width-m});
+      // The view's room, measured (`useInsideView`): a note in it gives way and scrolls.
+      max-width: var(--asi-popover-room-x, none);
+      max-height: var(--asi-popover-room-y, none);
+      padding: $surface-inset;
       transform-origin: top center;
     }
 
@@ -635,6 +643,8 @@ $side-row-gap: $spacing-xs;
 
     .asi-reader-popover__row {
       @include atlas-flex-row($spacing-s);
+      flex: none;
+      padding-inline-start: var(--asi-popover-swatch-inset);
     }
 
     .asi-reader-popover__colors {
@@ -694,13 +704,15 @@ $side-row-gap: $spacing-xs;
       }
     }
 
-    // The actions, icons alone, after the colours.
+    // The actions, icons alone, at the row's other end.
     .asi-reader-popover__actions {
       @include atlas-flex-row($spacing-xs);
+      margin-inline-start: auto;
 
       .btn--icon {
         width: var(--input-height);
         height: var(--input-height);
+        border-radius: $radius-full;
       }
     }
 

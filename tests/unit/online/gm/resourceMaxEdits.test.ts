@@ -17,7 +17,8 @@ import type { StatblockTemplate, TemplateField } from '../../../../src/app/statb
 import { applyFrontmatterPatches } from '../../../../src/app/statblocks/notes/frontmatterPatch';
 import { templateOf } from '../../statblocks/render/sheetTestKit';
 import { resolvedOf } from './statblockSheet/sheetKit';
-import { ANA, BEN, STORE_FACTORY, table as realTable, type StoreFactory } from './realStore.ts';
+import { WaitingWrites } from '../../../../src/app/online/gm/waitingWrites.ts';
+import { ANA, BEN, REAL_TIMERS, STORE_FACTORY, table as realTable, type StoreFactory } from './realStore.ts';
 import { token } from './shareHarness.ts';
 import { propertiesOf } from './statblockNotes.ts';
 
@@ -157,9 +158,8 @@ describe('a maximum on the real Atlas store', () => {
     }));
     const resources = new ResourceWrites(real.store, {
       definitions: () => [HP], ownerOf: (tokenId) => (tokenId === 'ogre' ? ANA : BEN),
-      now: () => Date.now(), setTimer: (run, ms) => setTimeout(run, ms) as unknown as number, clearTimer: (timer) => clearTimeout(timer),
+      writes: new WaitingWrites(real.store, REAL_TIMERS).lane(),
     });
-    resources.start();
     return { ...real, resources, answers: [] };
   }
   const edit = (current: number, max: number, kind: 'hand' | 'note'): TokenResourceEdit => ({

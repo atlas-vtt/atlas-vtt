@@ -3,10 +3,11 @@ import { parseDoubt, plainDoubt } from '../../src/scanJob/doubtKind';
 import { draftOf, includedCount, readStatblocks, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { changedKeys, fieldsOf } from '../../src/scanJob/book/fieldChanges';
-import { rectFrom, spreadCount, spreadOfPage, spreadPages, spreads, squareFrom } from '../../src/read/spreads';
+import { rectFrom, squareFrom, viewCount, viewOf, viewPages, viewSlots, type Paging } from '../../src/read/spreads';
 import { shownDoubts } from '../../src/scanJob/book/doubts';
 import { nextStatblock, type ReadingPlace, type StatblockPlace } from '../../src/scanJob/book/nextStatblock';
 import { bookPdf, fiveE } from './scanFixtures';
+import { PAIRED, SINGLE, SPREAD } from '../support/paging';
 
 const PDF = bookPdf('abc', 'Deep Dwellers.pdf', 9);
 const CHOICE = { templateId: 'builtin:5e-2024-monster', createMode: 'with', folder: 'Deep Dwellers' } as const;
@@ -23,40 +24,60 @@ function apply(draft: BookDraft, ...actions: DraftAction[]): BookDraft {
 }
 
 describe('the spreads of a book', () => {
+  const views = (pageCount: number, paging: Paging): readonly (readonly number[])[] => Array.from({ length: viewCount(pageCount, paging) }, (_, view) => viewPages(view, pageCount, paging));
+
   it('show the first page alone, then two pages side by side, and a last odd page alone', () => {
-    expect(spreads(6)).toEqual([[0], [1, 2], [3, 4], [5]]);
-    expect(spreads(5)).toEqual([[0], [1, 2], [3, 4]]);
-    expect(spreads(1)).toEqual([[0]]);
-    expect(spreads(0)).toEqual([]);
-    expect(spreadPages(9, 3)).toEqual([]);
+    expect(views(6, SPREAD)).toEqual([[0], [1, 2], [3, 4], [5]]);
+    expect(views(5, SPREAD)).toEqual([[0], [1, 2], [3, 4]]);
+    expect(views(1, SPREAD)).toEqual([[0]]);
+    expect(views(0, SPREAD)).toEqual([]);
+    expect(viewPages(9, 3, SPREAD)).toEqual([]);
   });
 
-  it('find the spread of every page', () => {
-    for (const pageCount of [1, 2, 7, 8]) {
-      expect(spreadCount(pageCount)).toBe(spreads(pageCount).length);
-      for (let page = 0; page < pageCount; page++) expect(spreadPages(spreadOfPage(page), pageCount)).toContain(page);
+  it('show the first page beside the second where the book asks, then two by two, and a last odd page alone', () => {
+    expect(views(6, PAIRED)).toEqual([[0, 1], [2, 3], [4, 5]]);
+    expect(views(5, PAIRED)).toEqual([[0, 1], [2, 3], [4]]);
+    expect(views(1, PAIRED)).toEqual([[0]]);
+    expect(views(0, PAIRED)).toEqual([]);
+    expect(viewPages(9, 3, PAIRED)).toEqual([]);
+  });
+
+  it('stand a first page alone on the right and a last page left over on the left', () => {
+    expect([viewSlots(0, 5, SPREAD), viewSlots(3, 6, SPREAD), viewSlots(0, 1, SPREAD)]).toEqual([[null, 0], [5, null], [null, 0]]);
+    expect([viewSlots(0, 5, PAIRED), viewSlots(2, 5, PAIRED), viewSlots(0, 1, PAIRED)]).toEqual([[0, 1], [4, null], [0, null]]);
+    expect(viewSlots(2, 5, SINGLE)).toEqual([2]);
+  });
+
+  it('find the view of every page', () => {
+    for (const paging of [SPREAD, PAIRED, SINGLE]) {
+      for (const pageCount of [1, 2, 7, 8]) {
+        expect(views(pageCount, paging).flat()).toEqual(Array.from({ length: pageCount }, (_, page) => page));
+        for (let page = 0; page < pageCount; page++) expect(viewPages(viewOf(page, paging), pageCount, paging)).toContain(page);
+      }
     }
   });
 
   it('go to the page of the next ticked statblock in doubt, in a later spread or page, round to the start', () => {
     const draft = book();
-    const pageOf = (from: BookDraft, page: number, layout: 'spread' | 'single'): number | undefined => nextDoubt(from, { page, layout, shown: null })?.page;
-    expect(pageOf(draft, 0, 'spread')).toBe(1);
-    expect(pageOf(draft, 2, 'spread')).toBe(7);
-    expect(pageOf(draft, 7, 'spread')).toBe(1);
-    expect(pageOf(draft, 1, 'single')).toBe(7);
-    expect(pageOf(apply(draft, { type: 'addStatblock', page: 2, rect: [300, 60, 560, 500], reading: { fields: {}, doubts: [] } }), 1, 'single')).toBe(2);
+    const pageOf = (from: BookDraft, page: number, paging: Paging): number | undefined => nextDoubt(from, { page, ...paging, shown: null })?.page;
+    expect(pageOf(draft, 0, SPREAD)).toBe(1);
+    expect(pageOf(draft, 2, SPREAD)).toBe(7);
+    expect(pageOf(draft, 7, SPREAD)).toBe(1);
+    expect(pageOf(draft, 1, SINGLE)).toBe(7);
+    // The second page stands beside the first: its statblock is in view, and the next in doubt is the one after it.
+    expect(pageOf(draft, 0, PAIRED)).toBe(7);
+    expect(pageOf(apply(draft, { type: 'addStatblock', page: 2, rect: [300, 60, 560, 500], reading: { fields: {}, doubts: [] } }), 1, SINGLE)).toBe(2);
     const unticked = apply(draft, { type: 'toggle', id: 'statblock-7' }, { type: 'toggle', id: 'statblock-1' });
-    expect(nextDoubt(unticked, { page: 0, layout: 'spread', shown: null })).toBeNull();
+    expect(nextDoubt(unticked, { page: 0, ...SPREAD, shown: null })).toBeNull();
   });
 
   it('goes from the statblock shown to the next in doubt on its own page, whether or not the shown one is in doubt', () => {
     // several statblocks on one page, the one shown without a doubt and before one with a doubt
     const onePage = [fiveE(1, 'Mage', {}, ['hp-unchecked']), fiveE(2, 'Knight'), fiveE(3, 'Archmage', {}, ['hp-unchecked']), fiveE(4, 'Assassin', {}, ['hp-unchecked'])];
     const draft = draftOf(PDF, onePage.map((statblock, index) => ({ ...statblock, page: index === 3 ? 5 : 3 })), CHOICE);
-    expect(nextDoubt(draft, { page: 3, layout: 'spread', shown: 'statblock-2' })?.statblockId).toBe('statblock-3');
-    expect(nextDoubt(draft, { page: 3, layout: 'spread', shown: 'statblock-1' })?.statblockId).toBe('statblock-3');
-    expect(nextDoubt(draft, { page: 3, layout: 'spread', shown: 'statblock-3' })?.statblockId).toBe('statblock-4');
+    expect(nextDoubt(draft, { page: 3, ...SPREAD, shown: 'statblock-2' })?.statblockId).toBe('statblock-3');
+    expect(nextDoubt(draft, { page: 3, ...SPREAD, shown: 'statblock-1' })?.statblockId).toBe('statblock-3');
+    expect(nextDoubt(draft, { page: 3, ...SPREAD, shown: 'statblock-3' })?.statblockId).toBe('statblock-4');
   });
 });
 

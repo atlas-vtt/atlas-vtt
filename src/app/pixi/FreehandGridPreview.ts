@@ -7,7 +7,6 @@
  */
 
 import { Container, Graphics, Sprite } from 'pixi.js';
-import type { Texture } from 'pixi.js';
 import { alignmentGridColor } from '../grid/GridSystem';
 import type { GridType } from '../grid/GridSystem';
 import { gridOffsetCenteredAt } from '../grid/gridPlacement';
@@ -17,7 +16,8 @@ import type { FadeStop } from './radialFade';
 import { destroyTree } from './utils/destroyTree';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from './token-renderer/tokenSizing';
 import { getTokenRingOuterDiameter } from './token-renderer/tokenRingMetrics';
-import { loadedTokenRingTexture, loadTokenRingTexture } from './token-renderer/tokenRingTexture';
+import type { PictureHold } from './token-renderer/look/lookPictures';
+import { holdDefaultRingPicture } from './token-renderer/tokenRingTexture';
 
 /** On-screen size of one preview cell, in CSS pixels. */
 export const FREEHAND_CELL_SCREEN_SIZE = 80;
@@ -50,6 +50,8 @@ export class FreehandGridPreview {
   private readonly lines = new Graphics();
   private readonly token = new Container();
   private gridType: GridType;
+  /** The ring's picture, held while the preview shows it. */
+  private ring: PictureHold | null = null;
 
   constructor(gridType: GridType) {
     this.gridType = gridType;
@@ -81,6 +83,8 @@ export class FreehandGridPreview {
 
   destroy(): void {
     destroyTree(this.root);
+    this.ring?.release();
+    this.ring = null;
   }
 
   /** Grid lines around the origin, fading out in a circle; a dark halo under them keeps them readable on bright maps. */
@@ -107,13 +111,14 @@ export class FreehandGridPreview {
     this.token.addChild(disc);
 
     const ringSize = getTokenRingOuterDiameter(tokenSize, strokeWidth);
-    const addRing = (texture: Texture | null): void => {
-      if (!texture || this.root.destroyed) return;
-      const ring = new Sprite({ texture, anchor: 0.5, width: ringSize, height: ringSize });
-      this.token.addChild(ring);
+    const ring = holdDefaultRingPicture();
+    this.ring = ring;
+    if (!ring) return;
+    const addRing = (): void => {
+      if (!ring.texture || this.root.destroyed) return;
+      this.token.addChild(new Sprite({ texture: ring.texture, anchor: 0.5, width: ringSize, height: ringSize }));
     };
-    const loaded = loadedTokenRingTexture();
-    if (loaded) addRing(loaded);
-    else void loadTokenRingTexture().then(addRing);
+    if (ring.texture) addRing();
+    else void ring.settled.then(addRing);
   }
 }

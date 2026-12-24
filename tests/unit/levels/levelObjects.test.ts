@@ -65,6 +65,18 @@ describe('the objects a view shows', () => {
     expect(after.fog).toBe(before.fog);
   });
 
+  it('keep an unchanged kind\'s identity after another objects set was read for the same level', () => {
+    const all = objects();
+    const before = levelObjects({ objects: all, levels: LEVELS, viewedLevel: 'ground' });
+
+    // An alternate subset of walls read for the same level must not displace the real record's identity
+    levelObjects({ objects: { ...all, walls: {} }, levels: LEVELS, viewedLevel: 'ground' });
+    const moved: SceneObjects = { ...all, tokens: { ...all.tokens, b: { ...all.tokens.b!, x: 50 } } };
+    const after = levelObjects({ objects: moved, levels: LEVELS, viewedLevel: 'ground' });
+
+    expect(after.walls).toBe(before.walls);
+  });
+
   it('leave out an entry that is no object, except on the first level', () => {
     const all: SceneObjects = { ...objects(), walls: { broken: 'not a wall' as unknown as WallSegment } };
 

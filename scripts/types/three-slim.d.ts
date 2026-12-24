@@ -199,6 +199,7 @@ export declare class Points<G extends BufferGeometry = BufferGeometry, M extends
 }
 
 export declare class Scene extends Object3D {
+  environmentIntensity: number;
   environment: Texture | null; background: Color | Texture | null;
   constructor();
 }

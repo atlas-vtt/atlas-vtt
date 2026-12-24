@@ -39,6 +39,6 @@ export async function deleteSystemPreset(
 
 function clearCampaignSystems(service: CampaignService, presetId: string): void {
   for (const campaign of service.list()) {
-    if (campaign.readOnly !== true && campaign.system?.systemPresetId === presetId) service.update(campaign.id, { system: undefined });
+    if (campaign.readOnly !== true && (campaign.system ?? campaign.restingSystem)?.systemPresetId === presetId) service.update(campaign.id, { system: undefined });
   }
 }

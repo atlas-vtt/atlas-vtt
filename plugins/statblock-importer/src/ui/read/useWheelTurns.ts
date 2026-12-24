@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
+import { noteTakesWheel } from './noteWheel';
 import { wheelPixels } from './spreadZoom';
 import { WheelTurns } from './wheelTurns';
 
@@ -10,8 +11,8 @@ function atEnd(element: HTMLElement, down: boolean): boolean {
 
 /**
  * The wheel turns the pages of the spread in `view` (`WheelTurns`), as a key turns them (`turn`); Ctrl or Cmd with the
- * wheel stays the zoom's. Heard before the spread's own wheel, which pans it when zoomed, so where a gesture begins is
- * read before that gesture's first pan.
+ * wheel stays the zoom's, and an open note may have it first (`noteTakesWheel`). Heard before the spread's own wheel,
+ * which pans it when zoomed, so where a gesture begins is read before that gesture's first pan.
  */
 export function useWheelTurns(view: RefObject<HTMLElement | null>, turn: (step: number) => void): void {
   const [turns] = useState(() => new WheelTurns());
@@ -19,7 +20,7 @@ export function useWheelTurns(view: RefObject<HTMLElement | null>, turn: (step: 
     const element = view.current;
     if (!element) return undefined;
     const wheel = (event: WheelEvent): void => {
-      if (event.ctrlKey || event.metaKey || event.deltaY === 0) return;
+      if (event.ctrlKey || event.metaKey || noteTakesWheel(element, event) || event.deltaY === 0) return;
       const page = event.deltaMode === 2 ? element.clientHeight : 0;
       const pixels = wheelPixels(event.deltaY, event.deltaMode, page);
       if (pixels === 0) return;

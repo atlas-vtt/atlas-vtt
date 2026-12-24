@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { TokenPortrait } from '../../shared/TokenPortrait';
+import { TokenLookPortrait } from '../../shared/TokenLookPortrait';
+import { libraryTokenSubject } from '../../../../tokenLooks/portraitLook';
 import { Button } from '../../primitives/button';
 import { DropdownMenu } from '../../primitives/DropdownMenu';
 import { LabelTooltip } from '../../primitives/tooltip';
@@ -30,7 +31,7 @@ function PickChip({ pick, onCountChange, reveal, onRevealed }: {
   const { token, count } = pick;
   const face = (
     <>
-      <TokenPortrait src={token.thumbnailUrl ?? token.imageUrl} alt="" showRing={token.showRing} className="atlas-encounter-tray__portrait" />
+      <TokenLookPortrait src={token.thumbnailUrl ?? token.imageUrl} alt="" token={libraryTokenSubject(token)} fit="close" className="atlas-encounter-tray__portrait" />
       <span className="atlas-encounter-tray__name">{token.name}</span>
     </>
   );

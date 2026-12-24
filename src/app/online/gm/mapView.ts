@@ -51,7 +51,7 @@ export interface MapTokens {
 
 /** The canvas's lighting (`LightingController`), there for a lit scene's view. */
 export interface MapLighting {
-  readonly renderer: Pick<SceneLightingView, 'isEnabled' | 'sightIsCurrent' | 'currentSight' | 'ambientLight' | 'lightReaches'>;
+  readonly renderer: Pick<SceneLightingView, 'artFloors' | 'isEnabled' | 'sightIsCurrent' | 'currentSight' | 'ambientLight' | 'lightReaches'>;
   /** The rules and measurement the GM's lighting works the scene out by. */
   readonly sightAids: LightingSource;
 }

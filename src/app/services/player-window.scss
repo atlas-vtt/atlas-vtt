@@ -137,6 +137,46 @@ body.atlas-player-window {
     display: none !important;
   }
 
+  // Players move tokens on it (PlayerTokenMoves): the picture takes presses, which a drag region never hands
+  // on, and fingers neither scroll nor zoom. The window is then moved by its title bar, which full screen drops.
+  &.atlas-player-window--moves {
+    &,
+    #atlas-player-canvas,
+    .atlas-player-overlays {
+      -webkit-app-region: no-drag;
+      touch-action: none;
+    }
+
+    &.atlas-player-window--full-screen #atlas-player-titlebar-container {
+      display: none;
+    }
+  }
+
+  &.atlas-player-window--over-token {
+    cursor: grab;
+  }
+
+  &.atlas-player-window--drags-token {
+    cursor: grabbing;
+  }
+
+  // Why the token under a finger does not move, above the finger, turned with the picture
+  .atlas-player-move-note {
+    position: absolute;
+    left: calc(50% + var(--atlas-player-move-note-x, 0px));
+    top: calc(50% + var(--atlas-player-move-note-y, 0px));
+    transform: translate(-50%, calc(-100% - 2.5rem));
+    padding: $spacing-s $spacing-m;
+    border-radius: $radius-m;
+    background: rgba(0, 0, 0, 0.75);
+    color: rgba(255, 255, 255, 0.95);
+    font-size: 1rem;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 2000;
+    animation: atlas-player-move-note 1800ms ease-out both;
+  }
+
   // The curtain (PlayerWindowService.setCurtain): black over everything players see, the loot
   // handout (z 10001) included, but under the image display (z 10003): an image the GM shows
   // reaches players with the curtain down. The canvas is blacked as well. The rule below says
@@ -193,6 +233,18 @@ body.atlas-player-window {
   overflow: hidden;
   padding: 0;
   background: #1a1a1a;
+}
+
+@keyframes atlas-player-move-note {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  8%,
+  80% {
+    opacity: 1;
+  }
 }
 
 // The DM's result cards slide in from the right edge; the player's drop from the top.

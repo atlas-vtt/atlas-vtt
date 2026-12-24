@@ -749,6 +749,7 @@ export class MenuItem {
   setIcon(icon: string | null): this { this.icon = icon; return this; }
   setChecked(checked: boolean | null): this { this.checked = checked; return this; }
   setSection(_section: string): this { return this; }
+  setIsLabel(_isLabel: boolean): this { return this; }
   onClick(handler: (event: MouseEvent | KeyboardEvent) => unknown): this { this.handler = handler; return this; }
 }
 

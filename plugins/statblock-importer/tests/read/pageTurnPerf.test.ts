@@ -149,8 +149,8 @@ describe('page turn and reader performance invariants', () => {
 
     const book = {};
     const geometry: SlotGeometry = { slotWidth: 420, slotHeight: 560, spine: 2, pageSize: () => ({ width: 420, height: 544 }) };
-    const before: TurnView = { book, pageCount: 20, layout: 'spread', view: 1, zoom: 1, moved: 'step' };
-    const after: TurnView = { book, pageCount: 20, layout: 'spread', view: 2, zoom: 1, moved: 'step' };
+    const before: TurnView = { book, pageCount: 20, layout: 'spread', firstPagePaired: false, view: 1, zoom: 1, moved: 'step' };
+    const after: TurnView = { book, pageCount: 20, layout: 'spread', firstPagePaired: false, view: 2, zoom: 1, moved: 'step' };
     const turn = pageTurnOf(before, after)!;
     const plan = leafPlan(turn, geometry);
     const view = leafView({ above: 200, below: 200, left: 200, right: 200 }, plan);
@@ -198,7 +198,7 @@ describe('page turn and reader performance invariants', () => {
       createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
     };
     vi.spyOn(canvas, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
-    const marks = pageMarks({ highlights: [], bookmarks: [2] }, 2, { width: 600, height: 800 }, 'spread');
+    const marks = pageMarks({ highlights: [], bookmarks: [2] }, 2, { width: 600, height: 800 }, { layout: 'spread', firstPagePaired: false });
     expect(marks?.ribbon).not.toBeNull();
     const resolveColours = vi.fn(() => ({ yellow: '#ff0', green: '#0f0', blue: '#00f', pink: '#f0f', purple: '#808' }));
     paintMarks(canvas, marks!, resolveColours, 0, 1);
@@ -477,7 +477,7 @@ describe('page turn and reader performance invariants', () => {
 
     const book = {};
     const geometry: SlotGeometry = { slotWidth: 420, slotHeight: 560, spine: 2, pageSize: () => ({ width: 420, height: 544 }) };
-    const plan = leafPlan(pageTurnOf({ book, pageCount: 20, layout: 'spread', view: 1, zoom: 1, moved: 'step' }, { book, pageCount: 20, layout: 'spread', view: 2, zoom: 1, moved: 'step' })!, geometry);
+    const plan = leafPlan(pageTurnOf({ book, pageCount: 20, layout: 'spread', firstPagePaired: false, view: 1, zoom: 1, moved: 'step' }, { book, pageCount: 20, layout: 'spread', firstPagePaired: false, view: 2, zoom: 1, moved: 'step' })!, geometry);
     const view = leafView({ above: 200, below: 200, left: 200, right: 200 }, plan);
     const castMs = time(() => {
       for (let i = 0; i < 100; i++) {

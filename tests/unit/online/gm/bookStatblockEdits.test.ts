@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseGmMessage, sheetBase, sheetItemKeys, type BookStatblock, type SheetRaw } from '../../../../src/app/online/protocol/index.ts';
+import { parseGmMessage, sheetBase, sheetItemKeys, writeBase, type BookStatblock, type SheetRaw } from '../../../../src/app/online/protocol/index.ts';
 import { BOOK_POLL_MS, BookShare, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { setStatblockGate } from '../../../../src/app/online/gm/book/statblockGate.ts';
@@ -108,6 +108,122 @@ describe('a player changing their own character\'s statblock at a running table'
     await advance(BOOK_POLL_MS);
     expect(kinds(pages.of(ANA).since(since))).toEqual([]);
     online.stop();
+  });
+
+  describe('stamped, as every edit that waited is', () => {
+    const PHONE = '0a1b2c3d';
+    type Opened = Awaited<ReturnType<typeof table>>;
+    const answers = ({ pages }: Opened): unknown[] => pages.of(ANA).all('book-taken').map(({ by, n, outcome }) => [by, n, outcome]);
+    const on = ({ pages }: Opened, held: SheetRaw): string => writeBase((pages.of(ANA).all('book').at(-1) as { book: { character: { who: string } } }).book.character.who, held);
+    const word = (item: string): object => ({ t: 'book-list', op: 'add', key: 'tags', item });
+    const tags = (): unknown => propertiesOf(notes.text(PATH))?.tags;
+
+    it('is answered before the statblock that holds it', async () => {
+      const opened = await table();
+      const since = opened.pages.mark();
+      opened.from(ANA, { ...word('Sly'), n: 1, by: PHONE });
+      await advance(BOOK_POLL_MS);
+      expect(opened.pages.of(ANA).since(since).map(({ t }) => t).filter((t) => t === 'book-taken' || t === 'book-statblock')).toEqual(['book-taken', 'book-statblock']);
+      opened.online.stop();
+    });
+
+    it('is written once by an Atlas that crashed after it wrote the note and before it kept what it had done', async () => {
+      const first = await table();
+      const before = on(first, sheetBase(['Brave']));
+      first.from(ANA, { ...word('Sly'), n: 1, by: PHONE, on: before });
+      await advance(BOOK_POLL_MS);
+      expect(tags()).toEqual(['Brave', 'Sly']);
+      first.online.stop();
+      workspace.leaves = [];
+      const second = await table();
+      second.from(ANA, { ...word('Sly'), n: 1, by: PHONE, on: before });
+      await advance(REFUSAL_BOOK_MS);
+      expect(answers(second)).toEqual([[PHONE, 1, 'both']]);
+      expect(tags()).toEqual(['Brave', 'Sly']);
+      second.online.stop();
+    });
+
+    it('is not made on a list of abilities or a value the GM changed since', async () => {
+      const opened = await table();
+      const [cleave = ''] = sheetItemKeys([{ name: 'Cleave', desc: 'Hits twice.' }]);
+      const add = { t: 'book-ability', op: 'add', list: 'actions', after: cleave, entry: { name: 'Roar', text: '', parts: {} } };
+      opened.from(ANA, { ...add, n: 1, by: PHONE, on: on(opened, [cleave]) });
+      await advance(REFUSAL_BOOK_MS);
+      opened.from(ANA, { ...add, n: 2, by: PHONE, on: on(opened, [cleave]) });
+      opened.from(ANA, { t: 'book-field', key: 'speed', base: sheetBase('25 ft.'), value: '40 ft.', n: 3, by: PHONE, on: on(opened, sheetBase('25 ft.')) });
+      expect(answers(opened)).toEqual([[PHONE, 1, 'taken'], [PHONE, 2, 'both'], [PHONE, 3, 'both']]);
+      expect(propertiesOf(notes.text(PATH))?.actions).toHaveLength(2);
+      opened.online.stop();
+    });
+
+    it('tells nothing of what its player may not change: a guess that is right is answered as any other', async () => {
+      const secret: TemplateField[] = [{ key: 'dc', label: 'DC', type: 'number' }, { key: 'plots', label: 'Plots', type: 'entries', entry: {} }, { key: 'seen', label: 'Seen', type: 'text' }];
+      const shows: TemplateBlock[] = [{ id: 'dc000001', type: 'stat', field: 'dc', look: 'run-in' }, { id: 'plots001', type: 'entries', field: 'plots' }, { id: 'seen0001', type: 'stat', field: 'seen', look: 'run-in' }];
+      const template: StatblockTemplate = { ...templateOf([...FIELDS, ...secret], [...BLOCKS, ...shows]), players: { dc: 'hidden', plots: 'hidden', seen: 'read' } };
+      notes.put(PATH, template, NOTE.replace(TEMPLATE.id, template.id).replace('tags:', 'dc: 17\nseen: Old\nplots:\n  - name: Betrayer\ntags:').replace('    desc: Hits twice.', '    desc: Hits twice.\n    curse: 3'));
+      const opened = await table();
+      let n = 0;
+      const guess = (edit: object, held: SheetRaw): void => opened.from(ANA, { ...edit, n: (n += 1), by: PHONE, on: on(opened, held) });
+      const field = (key: string, was: SheetRaw): void => guess({ t: 'book-field', key, base: sheetBase(was), value: 1 }, sheetBase(was));
+      const add = (list: string, held: readonly { readonly [key: string]: SheetRaw }[]): void => guess({ t: 'book-ability', op: 'add', list, after: null, entry: { name: 'Roar', text: '', parts: {} } }, sheetItemKeys(held));
+      for (const dc of [16, 17, 18]) field('dc', dc);
+      for (const seen of ['Old', 'New']) field('seen', seen);
+      for (const plots of [[], [{ name: 'Betrayer' }], [{ name: 'Friend' }]]) add('plots', plots);
+      expect(answers(opened)).toEqual(Array.from({ length: 8 }, (_, at) => [PHONE, at + 1, 'both']));
+      // The abilities they may change go by what they are shown of them: a key the sheet leaves out is no part of it.
+      add('actions', [{ name: 'Cleave', desc: 'Hits twice.', curse: 3 }]);
+      add('actions', [{ name: 'Cleave', desc: 'Hits twice.' }]);
+      await advance(BOOK_POLL_MS);
+      expect(answers(opened).slice(8)).toEqual([[PHONE, 9, 'both'], [PHONE, 10, 'taken']]);
+      opened.online.stop();
+    });
+
+    it('is to come again while its note is being read anew, and then taken', async () => {
+      const opened = await table();
+      notes.templatesChanged();
+      opened.from(ANA, { ...word('Sly'), n: 1, by: PHONE });
+      expect(answers(opened)).toEqual([[PHONE, 1, 'later']]);
+      await advance(REFUSAL_BOOK_MS);
+      opened.from(ANA, { ...word('Sly'), n: 1, by: PHONE });
+      await advance(BOOK_POLL_MS);
+      expect(answers(opened).at(-1)).toEqual([PHONE, 1, 'taken']);
+      expect(tags()).toEqual(['Brave', 'Sly']);
+      opened.online.stop();
+    });
+
+    it('is not taken for refused where the GM changed the very place while it was being written', async () => {
+      const opened = await table();
+      const release = notes.hold();
+      opened.from(ANA, { ...word('Sly'), n: 1, by: PHONE, on: on(opened, sheetBase(['Brave'])) });
+      notes.edit(PATH, notes.text(PATH).replace('- Brave', '- Bold'));
+      release();
+      await advance(REFUSAL_BOOK_MS);
+      expect(answers(opened)).toEqual([[PHONE, 1, 'both']]);
+      expect(tags()).toEqual(['Bold']);
+      opened.online.stop();
+    });
+
+    it('is under way alone of its device while the note takes long, and is answered once however often it comes', async () => {
+      const opened = await table();
+      const release = notes.hold();
+      const slow = { ...word('Sly'), n: 1, by: PHONE };
+      opened.from(ANA, slow);
+      opened.from(ANA, slow);
+      const coins = { t: 'book-purse', from: [], purse: [{ name: 'Gold', amount: 5 }] };
+      opened.from(ANA, { ...coins, n: 2, by: PHONE });
+      // Another device's coins do not wait for the note; its edit of the note does.
+      opened.from(ANA, { ...coins, n: 1, by: 'ffffffff' });
+      opened.from(ANA, { ...word('Kind'), n: 2, by: 'ffffffff', on: on(opened, sheetBase(['Brave'])) });
+      expect(answers(opened)).toEqual([[PHONE, 2, 'later'], ['ffffffff', 1, 'taken'], ['ffffffff', 2, 'later']]);
+      release();
+      await advance(BOOK_POLL_MS);
+      expect(answers(opened).at(-1)).toEqual([PHONE, 1, 'taken']);
+      expect(answers(opened)).toHaveLength(4);
+      opened.from(ANA, { ...coins, n: 2, by: PHONE });
+      expect(answers(opened).at(-1)).toEqual([PHONE, 2, 'taken']);
+      expect(tags()).toEqual(['Brave', 'Sly']);
+      opened.online.stop();
+    });
   });
 
   it('looks again at the editing player\'s book alone, however many players sit at the table', async () => {

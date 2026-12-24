@@ -67,7 +67,7 @@ vi.mock('../../../../src/app/recovery/characterRest', async () => {
   const { character } = await import('../../recovery/restFixtures');
   const resting = character({ resources: { hp: { current: 3, max: 20 }, hitDice: { current: 2, max: 4 } }, note: { con: 1 } });
   return {
-    characterRestOf: () => ({ character: resting, holds: [] }),
+    characterRestOf: () => ({ character: resting, definitions: [], holds: [] }),
     // Only Bram's note (of the other player characters) is a native statblock; Ghost's is not.
     characterRest: (_app: unknown, path: string) => {
       const id = allyNotes.get(path);

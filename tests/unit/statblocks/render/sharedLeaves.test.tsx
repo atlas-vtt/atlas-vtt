@@ -94,7 +94,7 @@ describe('useTokenPortrait', () => {
     } as never;
     const seen: Array<StatblockPortrait | undefined> = [];
     render(<Probe app={app} tokens={[{}, { imagePath: 'tokens/hob.png', ringColor: '#ff0000' }]} seen={seen} />);
-    expect(seen.at(-1)).toEqual({ src: 'app://local/tokens/hob.png', ringColor: '#ff0000', showRing: undefined });
+    expect(seen.at(-1)).toEqual({ src: 'app://local/tokens/hob.png', token: { imagePath: 'tokens/hob.png', ringColor: '#ff0000' } });
 
     render(<Probe app={app} tokens={[{ imagePath: 'tokens/missing.png' }]} seen={seen} />);
     expect(seen.at(-1)).toBeUndefined();

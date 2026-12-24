@@ -2,7 +2,9 @@ import { MAX_CONDITION_NAME, MAX_CONDITION_TEXT, MAX_TOKEN_CONDITIONS, MAX_TOKEN
 import { resolveActiveConditions, type ActiveCondition } from '../../utils/activeConditions';
 import { isTokenDowned } from '../../pixi/token-renderer/isTokenDowned';
 import type { ResourceDefinition } from '../../resources/resourceTypes';
+import { playerAudience } from '../../resources/playerAudience';
 import { visibleResources } from '../../resources/visibleResources';
+import type { VisibleResource } from '../../resources/resourceTypes';
 import type { TokenEntity } from '../../types';
 import type { ConditionDefinition } from '../../types/collectionSettingsTypes';
 import { instanceBadgeNumbers } from '../../initiative/cardInstanceNumber';
@@ -21,17 +23,25 @@ const HEX_COLOUR = /^#[0-9a-f]{6}$/;
 const hexColour = (colour: number): string => `#${(colour & 0xffffff).toString(16).padStart(6, '0')}`;
 const finiteValue = (value: number): boolean => Number.isFinite(value) && Math.abs(value) <= MAX_TOKEN_VALUE;
 
-/**
- * The resources of the token Atlas's player window draws, bars below it and wheels beside it
- * (`visibleResources` for the viewer `player`), each with its socket. Nothing of a resource
- * players may not see is read.
- */
-function barsOf(token: TokenEntity, rules: TokenRules): SharedBar[] {
-  return visibleResources(token, rules.resources, 'player').flatMap(({ definition, value, slot }): SharedBar[] => {
+/** Resources as players are sent them, each with its socket. */
+function sharedBars(resources: readonly VisibleResource[]): SharedBar[] {
+  return resources.flatMap(({ definition, value, slot }): SharedBar[] => {
     const colour = definition.color.toLowerCase();
     if (!HEX_COLOUR.test(colour) || !finiteValue(value.current) || !finiteValue(value.max)) return [];
     return [{ colour, direction: definition.direction, defeats: definition.defeatedWhenSpent === true, current: value.current, max: value.max, slot }];
   });
+}
+
+/**
+ * The resources of the token Atlas's player window draws, bars below it and wheels beside it
+ * (`visibleResources` for the viewer `player`). Nothing of a resource players may not see is read.
+ */
+const barsOf = (token: TokenEntity, rules: TokenRules): SharedBar[] => sharedBars(visibleResources(token, rules.resources, 'player'));
+
+/** The resources a token's own player alone sees on it: those the GM shows each player on their own (`playerAudience`). */
+export function ownBarsOf(token: TokenEntity, rules: TokenRules): SharedBar[] {
+  if (token.kind !== 'character') return [];
+  return sharedBars(visibleResources(token, rules.resources, 'owner').filter(({ definition }) => playerAudience(definition) === 'own'));
 }
 
 /**

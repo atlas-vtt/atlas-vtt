@@ -336,6 +336,8 @@ export const statblockEditor: Translation = {
   'statblockEditor.token.noRing': '{name} 没有指示物环。',
   'statblockEditor.token.none': '此合集中还没有指示物。',
   'statblockEditor.token.ring': '指示物环',
+  'statblockEditor.token.ringNoToken': '此图片不属于任何指示物',
+  'statblockEditor.token.ringNoArt': '请先添加指示物图片',
   'statblockEditor.token.search': '搜索指示物',
   'statblockEditor.token.statblockImage': '数据卡图片',
   'statblockEditor.token.tokens': '指示物',
@@ -353,6 +355,8 @@ export const statblockEditor: Translation = {
   'statblockEditor.useTemplate': '使用模板',
   'statblockEditor.useTyped': '使用 {value}',
   'statblockEditor.usedByCollection': '此合集正在使用',
+  'statblockEditor.uses': '使用次数',
+  'statblockEditor.usesBack': '恢复于',
   'statblockEditor.whatItDoes': '作用',
   'statblockEditor.whereFrom': '{name} 的来源',
 };

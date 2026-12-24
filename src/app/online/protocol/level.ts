@@ -22,8 +22,24 @@
  * 17: a measurement a player keeps is the scene's (`MEASURE_KEEP_GM_LEVEL`): the page asks (`measure-keep`), the GM keeps it as its own and tells it with its keeper (`FullMeasure.by`, `id`), who lets it go by that id (`measure-drop`); the GM moves, changes and deletes it like any other (2026-11-22).
  * 18: a map of the book whose players' view hides anything goes with its veil (`BookMapVeil`: its fog, the party's memory of a lit scene) to a page that says it draws one (`book-parts` with `fog`), and to no other page (2026-12-17).
  * 19: a player turns their own token (`TURN_GM_LEVEL`): the page says which way it looks (`turn`), the GM turns it under the rules of a move without a place (the sender's own token, not while play is paused, not out of its turn) and says when it did not (`turn-refused`) (2026-12-17).
+ * 20: what players asked for after the beta (2026-12-22):
+ *     - what stops a token and nothing seen by, a window, is told beside the walls (`SharedLightingScene.stops`).
+ *     - a player's drag and drop name the corners of their way (`via`) and the tokens moved along (`with`), the GM may limit how far a token goes in its turn (`SharedTokenMove.left`, a refusal's `limit`), and a token follows another (`follow`, `SharedToken.follows`).
+ *     - the party has an inventory of its own (`PARTY_GM_LEVEL`): the page is sent it (`book-party`) and its character's bag alone (`book-bag`), and moves items and coins between the two (`book-party-give`, `book-party-take`, `book-party-coins`), told why where it was not made whole (`book-party-refused`).
+ *     - notes lie in folders and in the player's order and notes and pins may be shared (`NOTES_GM_LEVEL`: `book-note-file`, `book-note-order`, `book-share`, `book-shared`), a stamped write is answered (`book-taken`) and done once (`taken` of the `book` message), a character says which it is (`BookCharacter.who`), and a quest names the one it is part of (`BookQuest.parent`).
+ *     - a hidden combatant's turn tells players nothing; initiative numbers where the GM shows them (`SharedInitiative.numbers`), asked of a player for a token of theirs (`mine.asks`) and answered by them (`RollAnswer`); the resources each player sees on their own tokens alone (`mine.bars`).
+ *     - an ability carries uses of its own (`AbilityEntry.counter`, spent with `book-ability` `use`) and is sorted and moved between its component's tabs (`move`) (`ABILITY_ORDER_GM_LEVEL`).
+ *     - a value says it may be added to the next roll (`SheetValue.adds`): the page adds it to the formula it sends.
+ *     - dice roll while no scene is shared (`table-dice`, a roll that names `NO_SCENE`).
+ *     - the GM calls a rest for the party (`book-rest-call`), whose request is then taken without another word of the GM's.
+ *     - links open notes in the folders the GM names (`book-links`, `note-ask`, `linked-note`), an ability or item is posted to the log (`log-post`, the `post` entry), and a section of the sheet says it stands with the abilities (`SheetFrame.place`).
+ *     - the book's maps: a campaign's world maps and a scene's floors beside each other (`BookMapOrder`), the drawings on each (`BookMapDrawings`), ways shown but closed (`MapLock`), the light its lights give a map seen whole (`BookMapLight.lights`), and a pin's name only where the GM's map shows it (`name` of an entrance, a sign and a table's pin).
+ *     - found pins without a tick (`unmarked`) and found notes the log shows no line of (`FoundEntry.quiet`).
+ *     - what a floor's open parts show of the floors below it (`below`, `below-ground`, `below-sight`).
+ *     - players place stamps where they may draw (`draw-stamp`, and a stamp's symbol among the picks of `draw-change`).
+ *     - a player raises their hand (`hand`) and everyone hears whose are up (`hands`).
  */
-export const GM_LEVEL = 19;
+export const GM_LEVEL = 20;
 
 /** The level of a GM that names none: one from before levels, which serves level 1. */
 export const UNNAMED_GM_LEVEL = 1;

@@ -15,20 +15,39 @@ export interface MenuEntry {
   readonly checked?: boolean;
   /** Stays in its place, switched off. */
   readonly disabled?: boolean;
+  /** Said after the title in a quieter tone. */
+  readonly detail?: string;
+}
+
+/** A row that opens a menu of choices beside it, which stays open while several are made. */
+export interface MenuBranch {
+  readonly title: string;
+  readonly icon?: string;
+  readonly apart?: boolean;
+  /** Read again whenever `subscribe` tells of a change. */
+  choices(): readonly MenuEntry[];
+  subscribe(onChange: () => void): () => void;
 }
 
 /** Atlas' menu entries for `entries`. A separator never opens the menu: a list may begin with a row that stands apart in a longer one. */
-export function menuEntries(entries: readonly MenuEntry[]): ContextMenuEntry[] {
+export function menuEntries(entries: readonly (MenuEntry | MenuBranch)[]): ContextMenuEntry[] {
   const icons = entries.some((entry) => entry.icon !== undefined);
   return entries.flatMap((entry, index): ContextMenuEntry[] => [
     ...(entry.apart === true && index > 0 ? [MENU_SEPARATOR] : []),
-    {
+    'choices' in entry ? {
+      type: 'submenu',
+      label: entry.title,
+      ...(entry.icon !== undefined && { icon: entry.icon }),
+      children: () => menuEntries(entry.choices()).map((choice) => (choice.type === 'item' ? { ...choice, keepOpen: true } : choice)),
+      subscribe: (onChange) => entry.subscribe(onChange),
+    } : {
       type: 'item',
       label: entry.title,
       onClick: entry.run,
       ...(icons && { leading: React.createElement(MenuIcon, { name: entry.icon ?? '' }) }),
       ...(entry.warning === true && { destructive: true }),
       ...(entry.disabled === true && { disabled: true }),
+      ...(entry.detail !== undefined && { detail: entry.detail }),
       ...(entry.checked !== undefined && { checked: entry.checked }),
     },
   ]);
@@ -38,7 +57,7 @@ export function menuEntries(entries: readonly MenuEntry[]): ContextMenuEntry[] {
  * Opens Atlas' menu below `anchor`, in the window `anchor` lives in; `anchor` stays shown while it is
  * open, and takes focus back when the menu closes from the keyboard.
  */
-export function openMenuBelow(entries: readonly MenuEntry[], anchor: HTMLElement): void {
+export function openMenuBelow(entries: readonly (MenuEntry | MenuBranch)[], anchor: HTMLElement): void {
   const rect = anchor.getBoundingClientRect();
   anchor.addClass('is-open');
   openContextMenuGlobal(menuEntries(entries), { x: rect.left, y: rect.bottom }, {

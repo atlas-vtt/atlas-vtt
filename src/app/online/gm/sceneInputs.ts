@@ -7,6 +7,7 @@ import type { MeasurementSettings } from '../../grid/measurementFormat';
 import { lightList, readEmission } from '../../lighting/lightingObjects';
 import { unitScaleOf } from '../../lighting/lightingUnits';
 import { lightZoneList } from '../../lighting/lightZones';
+import { stopsNothing } from '../../lighting/segments';
 import { heldForSight } from '../../lighting/sightOnDrop';
 import type { TokenEntity } from '../../types';
 import type { FogOperation } from '../../types/fogTypes';
@@ -24,6 +25,7 @@ import { mapTokens } from '../../tokens/offMap';
 import { isAura, measureList } from '../../measure/keptMeasures';
 import { measureLightKey, measureLights } from '../../measure/measureLights';
 import { hiddenFromPlayers } from '../../perception/framePerception';
+import { playersLightMeasures } from '../../vision/playersLights';
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
@@ -67,13 +69,20 @@ export function sharedWall(wall: WallSegment): SharedWall {
 }
 
 /** The parts of a lit scene that change seldom: its scale, walls, light zones and the senses of its collection. */
-export function sharedLightingScene(state: SceneState, rules: SightRules, measurement: MeasurementSettings): SharedLightingScene {
+export function sharedLightingScene(
+  state: SceneState,
+  rules: SightRules,
+  measurement: MeasurementSettings,
+  walls: readonly WallSegment[] = wallList(levelObjects(state).walls),
+): SharedLightingScene {
   const { unitDistance, cellSize } = unitScaleOf(measurement, state.grid);
+  // A window stops a token and nothing players see by: their lighting never gets it, their tokens stop at it.
+  const stops = walls.filter((wall) => wall.blocks === 'movement' && !stopsNothing(wall)).map((wall) => sharedWall(wall).p);
   return {
     cellSize,
     unitDistance,
-    // A window stops a token and nothing players see by, so their lighting never gets it.
-    walls: wallList(levelObjects(state).walls).filter((wall) => wall.blocks !== 'movement').map(sharedWall),
+    walls: walls.filter((wall) => wall.blocks !== 'movement').map(sharedWall),
+    ...(stops.length > 0 && { stops }),
     zones: lightZoneList(levelObjects(state).lightZones).map((zone) => ({
       polygon: zone.polygon.flatMap((corner) => [corner.x, corner.y]), ambient: zone.ambient, ...(zone.ambientColor && { colour: zone.ambientColor }),
     })),
@@ -171,9 +180,8 @@ function sharedMeasureLights(inputs: SightInputs, sent: ReadonlySet<string>): Sh
   const tokens = mapTokens(levelObjects(state));
   // Every token places the areas that follow it, a hidden one too: an area grouped with it keeps its light, and that light waits for the drop as the GM's does.
   const places = Object.fromEntries(Object.values(tokens).map((token) => [token.id, { ...token, ...held[token.id] }]));
-  const lit = measures.filter((measure) => !(isAura(measure) && hiddenFromPlayers(tokens[measure.follows])));
   const bearers = new Map(measures.flatMap((measure): [string, string][] => (isAura(measure) && sent.has(measure.follows) ? [[measureLightKey(measure.id), measure.follows]] : [])));
-  return measureLights({ measures: lit, scale: unitScaleOf(measurement, state.grid), coneAngle: measurement.coneAngle }, places).map((light) => {
+  return measureLights({ measures: playersLightMeasures(measures, tokens), scale: unitScaleOf(measurement, state.grid), coneAngle: measurement.coneAngle }, places).map((light) => {
     const bearer = bearers.get(light.key);
     return {
       id: inputs.lightAlias(light.key), x: light.x, y: light.y, emission: sharedEmission(light.emission), ...(finite(light.rotation) && { rotation: light.rotation }),

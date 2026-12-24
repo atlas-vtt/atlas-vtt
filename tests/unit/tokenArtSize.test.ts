@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Container, Sprite, Texture, TextureSource } from 'pixi.js';
+import { Container, Mesh, Sprite, Texture, TextureSource } from 'pixi.js';
 import { syncTokenArtwork } from '../../src/app/pixi/token-renderer/tokenArtwork';
 import { getTokenRingOuterDiameter, tokenArtBox } from '../../src/app/pixi/token-renderer/tokenRingMetrics';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../src/app/pixi/token-renderer/tokenSizing';
@@ -53,7 +53,7 @@ describe('token art size with and without a ring', () => {
 
   it('draws the tokens of a level below at the same size as the map: framed in their circle, unframed whole', async () => {
     const texture = artOf(200, 100);
-    const shared = { hold: () => ({ texture: Promise.resolve(texture), setSeen: (): void => {}, release: (): void => {} }) };
+    const shared = { hold: () => ({ texture: Promise.resolve(texture), setSeen: (): void => {}, onReplaced: (): void => {}, release: (): void => {} }) };
     let loaded = 0;
     const below = new BelowTokens(shared, () => { loaded++; });
     const token = (id: string, showRing: boolean): TokenEntity => ({ id, x: 0, y: 0, size: 1, imagePath: `${id}.png`, showRing } as TokenEntity);
@@ -61,9 +61,12 @@ describe('token art size with and without a ring', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(loaded).toBe(2);
-    const [framed, unframed] = below.view.children.map((group) => group.children.find((child): child is Sprite => child instanceof Sprite && child.label !== 'token-below-ring')!);
-    expect([framed!.width, framed!.height]).toEqual([62, 62]);
-    expect(framed!.mask).toBeTruthy();
+    const [framed, unframed] = below.view.children.map((group) => group.getChildByLabel('tokenArt', true)!);
+    // Framed: a disc of the circle, no mask; unframed: the whole art.
+    expect(framed).toBeInstanceOf(Mesh);
+    expect([framed!.width, framed!.height].map(Math.round)).toEqual([62, 62]);
+    expect(framed!.mask).toBeFalsy();
+    expect(unframed).toBeInstanceOf(Sprite);
     expect([unframed!.width, unframed!.height]).toEqual([70, 35]);
     expect(unframed!.mask).toBeFalsy();
     below.destroy();

@@ -4,13 +4,13 @@ import type { CampaignChoice } from '../../../../src/app/online/gm/campaignChoic
 import { campaignPick, matchesQuery, renderCampaignPicker, type CampaignPickerActions } from '../../../../src/app/online/gm/dock/campaignPicker.ts';
 import { tableTitle, type OnlineSnapshot } from '../../../../src/app/online/gm/dock/panelModel.ts';
 
-const choice = (id: string, over: Partial<CampaignChoice> = {}): CampaignChoice => ({ id, name: id.toUpperCase(), activity: 'Played 3d ago', players: 0, art: null, hue: 120, ownSystem: false, ...over });
+const choice = (id: string, over: Partial<CampaignChoice> = {}): CampaignChoice => ({ id, name: id.toUpperCase(), activity: 'Played 3d ago', players: 0, art: null, hue: 120, ...over });
 const STRAHD = choice('strahd', { name: 'Curse of Strahd', players: 4 });
 const CAVES = choice('caves', { name: 'Blue Mouth Caves', players: 1 });
 const LIST = [STRAHD, CAVES];
 
 function actions(): CampaignPickerActions & { [K in keyof CampaignPickerActions]: ReturnType<typeof vi.fn> } {
-  return { choose: vi.fn(), search: vi.fn(), start: vi.fn(), openCampaigns: vi.fn() };
+  return { choose: vi.fn(), search: vi.fn(), start: vi.fn(), typeName: vi.fn(), useRules: vi.fn() };
 }
 
 /** The picker with the caves picked, unless a test picks another. */
@@ -46,14 +46,6 @@ describe('the campaign a table starts on', () => {
     expect(rows.map((row) => row.getAttribute('aria-checked'))).toEqual(['false', 'true']);
     // One tab stop, as a radio group has.
     expect(rows.map((row) => row.tabIndex)).toEqual([-1, 0]);
-  });
-
-  it('says when the chosen campaign\'s own game system replaces the collections\' rules on the shared maps', () => {
-    const note = (layer: HTMLElement): string | undefined => layer.querySelector('.atlas-online-campaigns__system')?.textContent ?? undefined;
-    const own = [STRAHD, choice('caves', { name: 'Blue Mouth Caves', ownSystem: true })];
-    expect(note(picker(own, 'caves').layer)).toBe('Every map at this table plays by this campaign\'s game system, not its collection\'s.');
-    expect(note(picker(own, 'strahd').layer)).toBeUndefined();
-    expect(note(picker(LIST).layer)).toBeUndefined();
   });
 
   it('shows the world map, or the campaign\'s own tint where it has none', () => {
@@ -137,11 +129,14 @@ describe('the campaign a table starts on', () => {
     expect(clear?.hidden).toBe(true);
   });
 
-  it('offers the dashboard to a vault without campaigns, and waits for them while they are read', () => {
+  it('takes the name of the first campaign in a vault without any, and waits for them while they are read', () => {
     const empty = picker([]);
     expect(empty.rows).toHaveLength(0);
-    empty.layer.querySelector<HTMLButtonElement>('.atlas-online-button')?.click();
-    expect(empty.does.openCampaigns).toHaveBeenCalledTimes(1);
+    type(empty.field, 'Saga');
+    expect(empty.does.typeName).toHaveBeenLastCalledWith('Saga');
+    key(empty.field, 'Enter');
+    expect(empty.does.start).toHaveBeenCalledTimes(1);
+    expect(empty.layer.querySelector('[role="alert"]')).toBeNull();
     expect(picker(null).layer.textContent).toContain('Reading your campaigns');
   });
 

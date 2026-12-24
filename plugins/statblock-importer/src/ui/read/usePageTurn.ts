@@ -33,7 +33,7 @@ export interface TurnScene {
 }
 
 const keyOf = ({ view, geometry, tone, crop }: TurnScene): string => [
-  view.pageCount, view.layout, view.view, view.zoom, view.moved,
+  view.pageCount, view.layout, view.firstPagePaired, view.view, view.zoom, view.moved,
   geometry?.slotWidth, geometry?.slotHeight, geometry?.spine,
   tone ?? 'paper',
   crop ? `${crop.top},${crop.right},${crop.bottom},${crop.left}` : '0',

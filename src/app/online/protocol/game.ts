@@ -1,9 +1,12 @@
+import { parseHands, parsePlayerHand, type HandsMessage, type PlayerHand } from './hands.ts';
 import { isCount, parseAsset, parseAssetProgress, parseVideoAsset, type AssetProgress, type AssetRef } from './asset.ts';
+import type { BelowMessage } from './below.ts';
 import { isBookType, isPlayerBookType, parseBookCover, parseBookParts, parseBookMessage, parseBookTokenMessage, parsePlayerBookMessage, type BookMessage, type BookTokenMessage, type PlayerBookCover, type PlayerBookMessage, type PlayerBookParts } from './book.ts';
+import { isNoteLinkType, parseNoteAsk, parseNoteLinkMessage, type NoteLinkMessage, type PlayerNoteAsk } from './bookLinks.ts';
 import { parseSignFound, type PlayerSignFound } from './bookLevels.ts';
 import { parseBookRestMessage, type BookRestMessage } from './bookRest.ts';
 import { parseBump, parseDoorAnswer, parseDoorAsk, type DoorAnswer, type PlayerBump, type PlayerDoorAsk } from './doors.ts';
-import { isDeltaOf, parseDelta, parseSeq, type DeltaMessage, type DeltaOf } from './delta.ts';
+import { isDeltaOf, parseDelta, parseSeq, type DeltaMessage, type PlayerResync } from './delta.ts';
 import { parseFloor, type SharedFloor } from './floor.ts';
 import { parseGmScreenWire, type SealedFrame, type SealOpen } from './gmScreenWire.ts';
 import type { SharedFog, SharedFogEdge, SharedFogLook } from './fog.ts';
@@ -15,20 +18,23 @@ import type { SharedWeather } from './weather.ts';
 import type { LiveMessage } from './live.ts';
 import type { LogMessage, PlayerLogMessage } from './log.ts';
 import { isPlayerLogType, parseLogMessage, parsePlayerLog } from './logParse.ts';
-import { parsePlayerRoll, parseRoll, parseRollDice, parseRollRefused, type PlayerRoll, type RollMessage, type RollRefused, type SharedRollDice } from './dice.ts';
+import { parseLogPost, type PlayerLogPost } from './logPost.ts';
+import { parsePlayerRoll, parseRoll, parseRollRefused, type PlayerRoll, type RollMessage, type RollRefused } from './dice.ts';
 import type { SharedAnnotations } from './annotations.ts';
 import { isPlayerDrawType, type DrawMine, type DrawRefused, type PlayerDrawMessage } from './draw.ts';
 import { parseDrawMine, parseDrawRefused, parsePlayerDraw } from './drawParse.ts';
 import { parsePinFound, type PlayerPinFound, type SensedMark, type SharedDoor, type SharedGrid, type SharedPin } from './mapLayers.ts';
 import { parseMapPlacement, type SharedMapPlacement } from './mapPlacement.ts';
+import { parseLookTable, type SharedLooks } from './looks.ts';
 import { parseMarks, parsePlayerKept, parsePlayerMark, type MarksMessage, type PlayerCursor, type PlayerLaser, type PlayerMeasure, type PlayerMeasureDrop, type PlayerMeasureKeep } from './marks.ts';
+import { parseMine, parseRollAnswer, type MineMessage, type RollAnswer } from './mine.ts';
 import { isRecord } from './shape.ts';
-import { MAX_SCENE_ID, parseDragCancel, parseMoveRefused, parsePlayerMove, parsePlayerTurn, parseSnapGrid, parseTurnRefused, type MoveRefused, type PlayerDrag, type PlayerDragCancel, type PlayerMove, type PlayerTurn, type SnapGrid, type TurnRefused } from './moves.ts';
+import { parseDragCancel, parseMoveRefused, parsePlayerFollow, parsePlayerMove, parsePlayerTurn, parseSnapGrid, parseTurnRefused, type MoveRefused, type PlayerDrag, type PlayerDragCancel, type PlayerFollow, type PlayerMove, type PlayerTurn, type SnapGrid, type TurnRefused } from './moves.ts';
 import { parseRules, type RulesMessage } from './rules.ts';
-import { parseTableMode, type TableModeMessage } from './tableMode.ts';
+import { parseTableDice, parseTableMode, type TableDiceMessage, type TableModeMessage } from './tableMode.ts';
 import { isSceneId, parseSceneInput } from './sceneInput.ts';
 import { parsePlayerSoundState, parseSoundMessage, parseSoundPrepare, type PlayerSoundState, type SoundMessage, type SoundPrepare } from './sound.ts';
-import { MAX_TOKEN_SIZE, MAX_TOKENS, parseTokens, TOKEN_ID_PATTERN, type SharedToken } from './tokens.ts';
+import { MAX_TOKEN_SIZE, parseTokens, type SharedToken } from './tokens.ts';
 import type { SharedWidgetBar } from './widgets.ts';
 
 export { EXPLORED_INLINE_BYTES, MAX_EXPLORED_SERIAL } from './sceneInput.ts';
@@ -67,15 +73,10 @@ export type GmMessage =
    * Every token the players see in the scene `scene`, in drawing order (the last lies on top), the
    * grid's cell size the tokens are sized by (`cell`, world pixels), and the grid a player's own token
    * snaps to when dropped (null: it does not snap). `seq` numbers it for the deltas that follow (`DeltaMessage`).
+   * The looks its tokens wear go with it (`SharedLooks`), only those of tokens in it.
    */
-  | { readonly t: 'tokens'; readonly scene: string; readonly seq?: number; readonly tokens: readonly SharedToken[]; readonly cell: number; readonly snap: SnapGrid | null }
-  /**
-   * Sent to one player: the ids of the tokens in scene `scene`'s list that are theirs, and of their
-   * combatants beside the map (`SharedCombatant.beside`; an older GM names none), and by id the dice a
-   * roll for one of them is made with where they are not the scene's (`SharedRules.dice`: its
-   * character's template names a set of its own). Added later: an older GM names no dice.
-   */
-  | { readonly t: 'mine'; readonly scene: string; readonly tokens: readonly string[]; readonly dice?: Readonly<Record<string, SharedRollDice>> }
+  | ({ readonly t: 'tokens'; readonly scene: string; readonly seq?: number; readonly tokens: readonly SharedToken[]; readonly cell: number; readonly snap: SnapGrid | null } & SharedLooks)
+  | MineMessage
   /** How far the GM's uploads to the asset store have come. */
   | AssetProgress
   /**
@@ -86,6 +87,8 @@ export type GmMessage =
   | { readonly t: 'fog'; readonly scene: string; readonly seq?: number; readonly fog: SharedFog; readonly edge?: SharedFogEdge; readonly look?: SharedFogLook }
   | ({ readonly t: 'lighting'; readonly scene: string } & SharedLightingScene)
   | ({ readonly t: 'sight'; readonly scene: string; readonly seq?: number } & SharedSight)
+  /** What the players see of the floors below theirs, through its open parts. */
+  | BelowMessage
   /** The change from the last `tokens`, `sight` or `fog` message to the next. */
   | DeltaMessage
   /** Where the tokens being dragged are now: the fast lane beside the token list, the latest wins. */
@@ -137,30 +140,24 @@ export type GmMessage =
   /** What the player's own tools (measure, laser) work by in scene `scene`. */
   | RulesMessage
   /** How the table plays, and whether the GM hid the map or paused play. It belongs to the table, not to a scene. */
-  | TableModeMessage
+  | TableModeMessage | TableDiceMessage
   | RollMessage
   | RollRefused
   | MarksMessage
   /** The table's log: chat, rolls, who came and went. It belongs to the table, not to a scene. */
   | LogMessage
   | ImageMessage
+  /** The hands players raised. Added later (level 20). */
+  | HandsMessage
   /** The table's sound, and what may be asked for next. They belong to the table, not to a scene. */
   | SoundMessage
   | SoundPrepare
   /** A player's own pages besides the table: character, items, notes, pins. It belongs to the table, not to a scene. */
-  | BookMessage
+  | BookMessage | NoteLinkMessage
   /** The opening of a GM screen's channel to one of the GM's devices, and its sealed frames: never sent to a table's players. */
-  | SealOpen
-  | SealedFrame;
+  | SealOpen | SealedFrame;
 
-/** A player whose `tokens`, `sight` or `fog` messages no longer follow on (a delta it cannot apply) asks for the whole message. */
-export interface PlayerResync {
-  readonly t: 'resync';
-  readonly scene: string;
-  readonly of: DeltaOf;
-}
-
-export type PlayerMessage = PlayerResync | PlayerMove | PlayerDrag | PlayerDragCancel | PlayerTurn | PlayerRoll | PlayerLaser | PlayerMeasure | PlayerMeasureKeep | PlayerMeasureDrop | PlayerCursor | PlayerLogMessage | PlayerBookMessage | PlayerBookParts | PlayerBookCover | BookTokenMessage | BookRestMessage | PlayerPinFound | PlayerSignFound | PlayerSoundState | PlayerDrawMessage | PlayerDoorAsk | PlayerBump;
+export type PlayerMessage = PlayerResync | PlayerMove | PlayerDrag | PlayerDragCancel | PlayerFollow | PlayerTurn | PlayerRoll | RollAnswer | PlayerLaser | PlayerMeasure | PlayerMeasureKeep | PlayerMeasureDrop | PlayerCursor | PlayerLogMessage | PlayerBookMessage | PlayerBookParts | PlayerBookCover | BookTokenMessage | BookRestMessage | PlayerPinFound | PlayerSignFound | PlayerSoundState | PlayerDrawMessage | PlayerDoorAsk | PlayerBump | PlayerHand | PlayerNoteAsk | PlayerLogPost;
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
@@ -186,16 +183,6 @@ function parseScene(value: unknown): SharedScene | null | undefined {
   return map === null ? undefined : { id: value.id, map, lit: value.lit, ...sceneExtras(value), ...parseMapPlacement(value), ...sceneVideo(value) };
 }
 
-/** The dice of a player's tokens by id, only for tokens of `tokens`; entries that do not parse are left out, and so is a malformed whole. */
-function parseTokenDice(value: unknown, tokens: readonly string[]): Readonly<Record<string, SharedRollDice>> | undefined {
-  if (!isRecord(value) || Object.keys(value).length > MAX_TOKENS) return undefined;
-  const entries = tokens.flatMap((id) => {
-    const dice = Object.hasOwn(value, id) ? parseRollDice(value[id]) : undefined;
-    return dice === undefined ? [] : [[id, dice] as const];
-  });
-  return entries.length === 0 ? undefined : Object.fromEntries(entries);
-}
-
 /** A GM message as the client reads it, or null for anything malformed. */
 export function parseGmMessage(value: unknown): GmMessage | null {
   if (!isRecord(value)) return null;
@@ -211,15 +198,10 @@ export function parseGmMessage(value: unknown): GmMessage | null {
       const seq = parseSeq(value.seq);
       const { cell } = value;
       if (tokens === null || snap === undefined || seq === null || typeof cell !== 'number' || !Number.isFinite(cell) || !(cell > 0) || cell > MAX_TOKEN_SIZE) return null;
-      return { t: 'tokens', scene: value.scene, ...(seq !== undefined && { seq }), tokens, cell, snap };
+      return { t: 'tokens', scene: value.scene, ...(seq !== undefined && { seq }), tokens, cell, snap, ...parseLookTable(value) };
     }
-    case 'mine': {
-      if (typeof value.scene !== 'string' || value.scene.length > MAX_SCENE_ID || !Array.isArray(value.tokens) || value.tokens.length > MAX_TOKENS) return null;
-      const tokens = value.tokens.filter((id): id is string => typeof id === 'string' && TOKEN_ID_PATTERN.test(id));
-      if (tokens.length !== value.tokens.length) return null;
-      const dice = parseTokenDice(value.dice, tokens);
-      return { t: 'mine', scene: value.scene, tokens, ...(dice !== undefined && { dice }) };
-    }
+    case 'mine':
+      return parseMine(value);
     case 'asset-progress':
       return parseAssetProgress(value);
     case 'part':
@@ -234,7 +216,8 @@ export function parseGmMessage(value: unknown): GmMessage | null {
     case 'rules':
       return parseRules(value);
     case 'table-mode':
-      return parseTableMode(value);
+    case 'table-dice':
+      return value.t === 'table-mode' ? parseTableMode(value) : parseTableDice(value);
     case 'roll':
       return parseRoll(value);
     case 'roll-refused':
@@ -255,6 +238,8 @@ export function parseGmMessage(value: unknown): GmMessage | null {
       return parseLogMessage(value);
     case 'shown-image':
       return parseImageMessage(value);
+    case 'hands':
+      return parseHands(value);
     case 'sound':
       return parseSoundMessage(value);
     case 'sound-prepare':
@@ -264,6 +249,7 @@ export function parseGmMessage(value: unknown): GmMessage | null {
       return parseGmScreenWire(value);
     default:
       if (isBookType(value.t)) return parseBookMessage(value);
+      if (isNoteLinkType(value.t)) return parseNoteLinkMessage(value);
       return isSceneId(value.scene) ? parseSceneInput(value, value.scene) : null;
   }
 }
@@ -273,12 +259,15 @@ export function parsePlayerMessage(value: unknown): PlayerMessage | null {
   if (!isRecord(value)) return null;
   if (value.t === 'move' || value.t === 'drag') return parsePlayerMove(value, value.t);
   if (value.t === 'drag-cancel') return parseDragCancel(value);
+  if (value.t === 'follow') return parsePlayerFollow(value);
   if (value.t === 'turn') return parsePlayerTurn(value);
   if (value.t === 'door-ask') return parseDoorAsk(value);
   if (value.t === 'bump') return parseBump(value);
+  if (value.t === 'hand') return parsePlayerHand(value);
   if (value.t === 'pin-found') return parsePinFound(value, isSceneId);
   if (value.t === 'sign-found') return parseSignFound(value);
   if (value.t === 'roll') return parsePlayerRoll(value);
+  if (value.t === 'roll-answer') return parseRollAnswer(value);
   if (value.t === 'laser' || value.t === 'measure' || value.t === 'cursor') return parsePlayerMark(value);
   if (value.t === 'measure-keep' || value.t === 'measure-drop') return parsePlayerKept(value);
   if (isPlayerDrawType(value.t)) return parsePlayerDraw(value);
@@ -288,6 +277,8 @@ export function parsePlayerMessage(value: unknown): PlayerMessage | null {
   if (value.t === 'book-rest') return parseBookRestMessage(value);
   if (value.t === 'book-parts') return parseBookParts(value);
   if (value.t === 'book-cover') return parseBookCover(value);
+  if (value.t === 'note-ask') return parseNoteAsk(value);
+  if (value.t === 'log-post') return parseLogPost(value);
   if (value.t === 'sound-state') return parsePlayerSoundState(value);
   if (value.t === 'resync') return isSceneId(value.scene) && isDeltaOf(value.of) ? { t: 'resync', scene: value.scene, of: value.of } : null;
   return null;

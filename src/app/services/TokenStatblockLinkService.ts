@@ -3,7 +3,7 @@ import { App, TFile } from 'obsidian';
 import { EventEmitter } from '../utils/typedEmitter';
 import { AssetService, type TokenAsset } from './AssetService';
 import { difficultyLabel, statblockDisplayName } from '../creatures/statblockRating';
-import { mapResources } from '../resources/collectionResources';
+import { resourceRules } from '../resources/collectionResources';
 import { rulesLookup } from './mapRules';
 import { tokenFromFile, tokenToFile } from '../resources/resourceFileFormat';
 import { statblockUnlinkUpdates, type UnlinkedNames } from '../pixi/token-renderer/statblockFrontmatter';
@@ -33,7 +33,7 @@ export interface TokenStatblockLink {
  * writes them onto the token whatever its `kind`, so all are optional here.
  */
 type StoredStatblockFields = Pick<BaseToken, 'imagePath' | 'assetId'>
-  & Partial<Pick<Character, 'name' | 'difficulty' | 'statblockPath' | 'statblockName' | 'resources' | 'overriddenMax'>>;
+  & Partial<Pick<Character, 'name' | 'difficulty' | 'statblockPath' | 'statblockName' | 'resources' | 'overriddenMax' | 'otherReadings'>>;
 
 function nonEmpty<T extends object>(record: T): T | undefined {
   return Object.keys(record).length > 0 ? record : undefined;
@@ -378,6 +378,7 @@ export class TokenStatblockLinkService extends EventEmitter {
             setOrDelete(token, 'resources', nonEmpty({ ...token.resources, ...startingResources(statblockData.record, definitions, statblockData.meanings) }));
             setOrDelete(token, 'difficulty', statblockData.difficulty);
             delete token.overriddenMax;
+            delete token.otherReadings;
           }
         } else {
           Object.assign(token, statblockUnlinkUpdates(token, names, mapPath));
@@ -392,7 +393,8 @@ export class TokenStatblockLinkService extends EventEmitter {
     for (const mapFile of mapFiles) {
       try {
         // Only a link reads the map's resources; an unlink clears whatever the token holds.
-        const definitions = statblockData ? mapResources(rulesLookup(this.app, this.assetService), mapFile.path) : [];
+        // A file holds what the collection's rules read, whatever campaign is played.
+        const definitions = statblockData ? resourceRules(rulesLookup(this.app, this.assetService), mapFile.path).collection : [];
         if (rewriteMap(mapFile.path, await this.app.vault.read(mapFile), definitions) === null) continue;
         await this.app.vault.process(mapFile, (latest) => rewriteMap(mapFile.path, latest, definitions) ?? latest);
       } catch (error) {

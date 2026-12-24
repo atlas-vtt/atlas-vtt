@@ -1,9 +1,12 @@
-import type { ImageJob, ImageJobResult, ImageLayout, ThumbnailSpec } from './imageJob';
+import type { FrameBackdrop, FrameOutcome, ImageJob, ImageJobResult, ImageLayout, ThumbnailSpec } from './imageJob';
 import { bandDecoderFor } from './band/bandDecoders';
 import { reducedSize } from './band/bandTypes';
 import { drawingCanvas, fittingCanvas, learnCanvasLimit, releaseCanvas } from './canvasLimit';
 import { decodable } from './decodeLimits';
 import { encodeImage } from './imageEncoder';
+import { drawBackdrop } from './frameBackdrop';
+import { frameArt } from './frameArt';
+import { readSurface, renderVellum } from './vellumRender';
 import { fitSize, frameImageRect, frameSize, scaleDown, type Size } from './imageLayout';
 import { imageHeader, type ImageFormat } from './imageDimensions';
 
@@ -105,14 +108,32 @@ async function renderFit(source: Drawable, size: Size): Promise<OffscreenCanvas>
   return canvas;
 }
 
-async function renderFrame(bitmap: ImageBitmap, layout: Extract<ImageLayout, { kind: 'frame' }>): Promise<OffscreenCanvas> {
-  const frame = frameSize(bitmap, layout.placement, layout.minSize, layout.maxSize);
-  const rect = frameImageRect(bitmap, layout.placement, frame);
+/** A `paper` backdrop is the paper the art was cut out of, else its own colour. */
+function resolvedBackdrop(backdrop: FrameBackdrop | undefined, paper: number | null): FrameBackdrop | undefined {
+  if (backdrop?.kind !== 'paper') return backdrop;
+  return paper !== null ? { kind: 'colour', rgb: paper } : backdrop.rgb !== undefined ? { kind: 'colour', rgb: backdrop.rgb } : backdrop;
+}
+
+interface RenderedFrame {
+  canvas: OffscreenCanvas;
+  outcome?: FrameOutcome;
+  /** A vellum's: the share of its inner disc the art leaves clear. */
+  clear?: number;
+}
+
+async function renderFrame(bitmap: ImageBitmap, layout: Extract<ImageLayout, { kind: 'frame' }>): Promise<RenderedFrame> {
+  const { art, paper, placement, subject } = frameArt(bitmap, layout);
+  const frame = frameSize(bitmap, placement, layout.minSize, layout.maxSize);
+  const rect = frameImageRect(bitmap, placement, frame);
   const canvas = new OffscreenCanvas(frame, frame);
-  const scaled = await reduced(bitmap, rect);
-  context(canvas).drawImage(scaled, rect.left, rect.top, rect.width, rect.height);
-  freeIntermediate(scaled, bitmap);
-  return canvas;
+  const scaled = await reduced(art, rect);
+  const ctx = context(canvas);
+  const backdrop = resolvedBackdrop(layout.backdrop, paper);
+  if (backdrop) await drawBackdrop(ctx, frame, backdrop, scaled, rect);
+  ctx.drawImage(scaled, rect.left, rect.top, rect.width, rect.height);
+  freeIntermediate(scaled, art);
+  freeIntermediate(art, bitmap);
+  return { canvas, outcome: { keyedOut: paper !== null, paper, placement, subject } };
 }
 
 function scaledCopy(source: Drawable, spec: ThumbnailSpec): Promise<OffscreenCanvas> {
@@ -162,8 +183,16 @@ function shownSource(bitmap: ImageBitmap, scaledDecode: ImageJob['scaledDecode']
 }
 
 /** A fit is sized from the natural source, so a JPEG decoded at a smaller scale comes out as a whole decode would. */
-function render(bitmap: ImageBitmap, source: Size, layout: ImageLayout): Promise<OffscreenCanvas> {
-  return layout.kind === 'fit' ? renderFit(bitmap, fitSize(source, layout)) : renderFrame(bitmap, layout);
+async function render(bitmap: ImageBitmap, source: Size, layout: Exclude<ImageLayout, { kind: 'surface' }>): Promise<RenderedFrame> {
+  if (layout.kind === 'fit') return { canvas: await renderFit(bitmap, fitSize(source, layout)) };
+  if (layout.kind === 'vellum') return renderVellum(bitmap, layout, reduced);
+  return renderFrame(bitmap, layout);
+}
+
+/** What art shows through (`readSurface`), its small copy the result's image. */
+async function renderSurface(bitmap: ImageBitmap, layout: Extract<ImageLayout, { kind: 'surface' }>, quality: number): Promise<ImageJobResult> {
+  const { surface, copy, masks } = await readSurface(bitmap, layout.maxSize, reduced);
+  return { image: await encodeImage(copy, quality), thumbnail: null, preview: null, sourcePreview: null, surface, masks };
 }
 
 /**
@@ -228,11 +257,12 @@ export async function renderImageJob(job: ImageJob): Promise<ImageJobResult> {
     if (job.source instanceof Blob && !job.scaledDecode && await keepsSource(job, job.source, bitmap)) {
       return { image: job.source, sourcePreview, ...await renderCopies(bitmap, job) };
     }
-    const canvas = await render(bitmap, source, job.layout);
+    if (job.layout.kind === 'surface') return await renderSurface(bitmap, job.layout, job.quality);
+    const { canvas, outcome, clear } = await render(bitmap, source, job.layout);
     const scaledDown = scaleDown(job.layout, source, canvas);
     // The output no longer needs the decoded source; free it before the slow encode.
     bitmap.close();
-    return { image: await encodeImage(canvas, job.quality), sourcePreview, ...await renderCopies(canvas, job), scaledDown };
+    return { image: await encodeImage(canvas, job.quality), sourcePreview, ...await renderCopies(canvas, job), scaledDown, ...(outcome && { frame: outcome }), ...(clear !== undefined && { clear }) };
   } finally {
     bitmap.close();
   }

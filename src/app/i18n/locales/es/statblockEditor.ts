@@ -336,6 +336,8 @@ export const statblockEditor: Translation = {
   'statblockEditor.token.noRing': '{name} no tiene anillo.',
   'statblockEditor.token.none': 'Aún no hay tokens en esta colección.',
   'statblockEditor.token.ring': 'Anillo',
+  'statblockEditor.token.ringNoToken': 'Esta imagen no pertenece a ningún token',
+  'statblockEditor.token.ringNoArt': 'Primero añade la imagen del token',
   'statblockEditor.token.search': 'Buscar tokens',
   'statblockEditor.token.statblockImage': 'Imagen del bloque de estadísticas',
   'statblockEditor.token.tokens': 'Tokens',
@@ -353,6 +355,8 @@ export const statblockEditor: Translation = {
   'statblockEditor.useTemplate': 'Usar plantilla',
   'statblockEditor.useTyped': 'Usar {value}',
   'statblockEditor.usedByCollection': 'Lo usa esta colección',
+  'statblockEditor.uses': 'Usos',
+  'statblockEditor.usesBack': 'Vuelven tras',
   'statblockEditor.whatItDoes': 'Qué hace',
   'statblockEditor.whereFrom': 'De dónde viene {name}',
 };

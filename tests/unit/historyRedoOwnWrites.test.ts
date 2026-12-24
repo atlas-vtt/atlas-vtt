@@ -8,7 +8,7 @@ import { removeUndefinedConditions } from '../../src/app/services/collectionCond
 import { removeUndefinedSenses } from '../../src/app/services/collectionSenseCleanup';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import { getHistoryStore } from '../../src/app/stores/history';
-import { HP, STRESS } from '../mocks/resourceFixtures';
+import { collectionOnly, HP, STRESS } from '../mocks/resourceFixtures';
 import { character, statblockFixture } from '../mocks/statblockTokenSync';
 import { CAVE, collectionScene, darkvision, openStore, rename, tabScene, token, TOWER } from '../helpers/historyScenes';
 
@@ -83,12 +83,12 @@ describe('resources Atlas starts for the token an edit moved', () => {
     const store = createViewAtlasStore(fixture.app, `redo-own-writes-${Math.random()}`);
     store.getState().setPersistenceEnabled(false);
     let definitions: readonly ResourceDefinition[] = [HP];
-    const sync = new StatblockTokenSync(fixture.app, store, fixture.links, () => definitions);
+    const sync = new StatblockTokenSync(fixture.app, store, fixture.links, () => collectionOnly(definitions));
     const history = getHistoryStore(store)!;
     store.getState().addTokens([character({ resources: { hp: { current: 2, max: 7 } } })]);
     store.getState().moveToken('hero', 70, 20);
     definitions = [HP, STRESS];
-    sync.fillMissingResources();
+    sync.followRules();
     await vi.waitFor(() => expect(token(store, 'hero')).toMatchObject({ resources: { stress: { current: 0, max: 6 } } }));
     history.getState().undo();
     expect(token(store, 'hero')).toMatchObject({ x: 10 });

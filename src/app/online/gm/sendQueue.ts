@@ -1,4 +1,4 @@
-import { MAX_BATCH_SENDS, MAX_GM_FRAME, PROTOCOL_VERSION } from '../protocol/index.ts';
+import { ALL_PLAYERS, MAX_BATCH_SENDS, MAX_GM_FRAME, PROTOCOL_VERSION } from '../protocol/index.ts';
 import { companionTimers, type Timers } from './companionTimers.ts';
 
 /** What the queue needs of a socket. */
@@ -30,6 +30,12 @@ const DRAIN_CHECK_MS = 10;
 const BATCH_HEAD = `{"v":${PROTOCOL_VERSION},"t":"sends","sends":[`;
 const BATCH_TAIL = ']}';
 
+/** A `send` frame of a message as a batch carries it (`{"to":…,"body":…}`), so it is written out once. */
+export const sendFrame = (entry: string): string => `{"v":${PROTOCOL_VERSION},"t":"send",${entry.slice(1)}`;
+
+/** The key of a live message for `to`: each recipient's newest waits, and so does the newest to all. */
+export const liveKey = (to: string, key: string): string => `${to}\n${key}`;
+
 /** The clock and timers the queue paces with; the companion's in Obsidian, fakes in tests. */
 export type QueueClock = Timers;
 
@@ -49,7 +55,8 @@ type Next = { readonly frame: QueuedFrame; readonly live: true; readonly key: st
  * after them, and only while the socket holds little unsent, so a large asset never holds a live
  * frame back for long. Frames wait while no socket is attached and go out once one is. A socket of a
  * relay that takes `sends` frames (`attach` with `batching`) gets the game messages of a moment in
- * one frame, live ones first, at most every `BATCH_MS`, each frame within the relay's limits.
+ * one frame, live ones first, at most every `BATCH_MS` (sooner where a message must not wait: `hurry`), each
+ * frame within the relay's limits.
  */
 export class SendQueue {
   private frames: QueuedFrame[] = [];
@@ -62,6 +69,8 @@ export class SendQueue {
   private sentAt = Number.NEGATIVE_INFINITY;
   /** The last batch left messages behind that did not fit in it: the next goes without waiting. */
   private full = false;
+  /** What waits goes without waiting for its moment (`hurry`). */
+  private hurried = false;
   private readonly clock: QueueClock;
 
   constructor(clock: QueueClock = companionTimers()) {
@@ -84,6 +93,41 @@ export class SendQueue {
     this.live.delete(key);
     this.live.set(key, { text: frame, to, entry });
     this.pump();
+  }
+
+  /** What waits for its moment (`BATCH_MS`) goes now, still within the relay's rate and the socket's room. */
+  hurry(): void {
+    if (this.socket === null || this.length === 0 || this.hurried) return;
+    this.hurried = true;
+    if (this.timer !== undefined) this.clock.clearTimer(this.timer);
+    this.timer = undefined;
+    this.pump();
+  }
+
+  /**
+   * Somebody new joins those `there`: a live message to all that waits still was said to those alone, so it goes to each
+   * of them by themselves. The relay would hand it to the newcomer too, who may not see what everyone saw as it was said.
+   */
+  joined(there: ReadonlySet<string>): void {
+    if (![...this.live.values()].some(({ to }) => to === ALL_PLAYERS)) return;
+    const waiting = [...this.live];
+    this.live.clear();
+    for (const [key, frame] of waiting) {
+      const { entry } = frame;
+      if (frame.to !== ALL_PLAYERS || entry === undefined) {
+        this.live.delete(key);
+        this.live.set(key, frame);
+        continue;
+      }
+      const { body } = JSON.parse(entry) as { readonly body: unknown };
+      for (const to of there) {
+        const own = liveKey(to, key.slice(liveKey(ALL_PLAYERS, '').length));
+        const said = JSON.stringify({ to, body });
+        // What waited for them longer than this is older.
+        this.live.delete(own);
+        this.live.set(own, { text: sendFrame(said), to, entry: said });
+      }
+    }
   }
 
   /** Drops the waiting game messages for recipients that are gone. */
@@ -113,12 +157,13 @@ export class SendQueue {
       const next = this.next();
       if (next === null) return;
       const gap = this.sentAt + BATCH_MS - this.clock.now();
-      if (this.batching && !this.full && gap > 0) return this.wait(gap);
+      if (this.batching && !this.full && !this.hurried && gap > 0) return this.wait(gap);
       this.refill();
       if (this.tokens < 1) return this.wait(((1 - this.tokens) * 1000) / FRAMES_PER_SECOND);
       if (this.socket.bufferedAmount > (next.live ? MAX_BUFFERED : BULK_BUFFERED)) return this.wait(DRAIN_CHECK_MS);
       const text = this.batching ? this.takeBatch(this.socket.bufferedAmount) : this.take(next).text;
       this.tokens -= 1;
+      this.hurried = false;
       this.sentAt = this.clock.now();
       this.socket.send(text);
     }

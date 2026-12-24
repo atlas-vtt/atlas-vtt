@@ -91,6 +91,62 @@ describe('the dice shadow', () => {
     expect(settled.pixels).not.toEqual(before.pixels);
   });
 
+  it('paints sparks at both sides of a corner and clears them for the next throw', async () => {
+    await loadDiceArtwork();
+    const { renderer, dice, frame } = stageWithRestingDie();
+    const [x, z] = renderer.stage();
+    const rimPixels = (pixels: Uint8Array, top: boolean): number => {
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const onRim = top ? i / 4 < WIDTH * 44 : (i / 4) % WIDTH > WIDTH - 44;
+        if (onRim && pixels[i]! > 150 && pixels[i + 3]! > 40) count++;
+      }
+      return count;
+    };
+    const anim = dice[0]!.anim;
+    anim.impact = {
+      kind: 'wall', strength: 1, at: [x, 0, -z + anim.radius], normal: [-1, 0, 0],
+      preceding: { kind: 'wall', strength: 1, at: [x - anim.radius, 0, -z], normal: [0, 0, 1] },
+    };
+    const hit = frame();
+    expect(rimPixels(hit.pixels, true)).toBeGreaterThan(20);
+    expect(rimPixels(hit.pixels, false)).toBeGreaterThan(20);
+    renderer.reset();
+    anim.impact = null;
+    renderer.setPlan(dice);
+    const fresh = frame();
+    expect(rimPixels(fresh.pixels, true)).toBe(0);
+    expect(rimPixels(fresh.pixels, false)).toBe(0);
+  });
+
+  it.each([-1, 1])('lights the leading edge on landing in direction %i, leaving the number clear', async (direction) => {
+    await loadDiceArtwork();
+    const { renderer, frame, dice } = stageWithRestingDie();
+    const anim = dice[0]!.anim;
+    anim.tour.rollAxis = [0, 0, -direction];
+    const before = frame();
+    // Reset the clock so the first frame always precedes the side sprays.
+    renderer.reset();
+    renderer.setPlan(dice);
+    anim.impact = { kind: 'settle', strength: 1, at: [0, 0, 0] };
+    const contact = frame();
+    let glint = 0;
+    let centre = 0;
+    let trailing = 0;
+    for (let i = 0; i < before.pixels.length; i += 4) {
+      const dx = ((i / 4) % WIDTH - WIDTH / 2) * direction;
+      const dy = Math.floor(i / 4 / WIDTH) - HEIGHT / 2;
+      if (contact.pixels[i]! > before.pixels[i]! + 20) {
+        if (dx > 32) glint++;
+        if (dx < -32) trailing++;
+        if (Math.hypot(dx, dy) < 20) centre++;
+      }
+    }
+    expect(glint).toBeGreaterThan(30);
+    expect(centre).toBe(0);
+    expect(trailing).toBe(0);
+  });
+
   it('tells when the stage is still', async () => {
     await loadDiceArtwork();
     const { renderer, dice, frame } = stageWithRestingDie();

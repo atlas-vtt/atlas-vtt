@@ -28,9 +28,9 @@ interface Expected {
 }
 
 const DEFAULT_PLAYER_VIEW = {
-  showToolbar: false, showTokenNameplates: false, showNotePreviews: false, showWidgets: true, showInitiative: true, showDiceRolls: false,
+  showToolbar: false, showTokenNameplates: false, showNotePreviews: false, showWidgets: true, showInitiative: true, showInitiativeNumbers: false, showDiceRolls: false,
   showCommandPalette: false, showCursors: false, initiativeScale: 1, initiativePulse: false, turnBannerAtLists: false, turnDim: false,
-  initiativeMaxCards: 0, playersDraw: false, playersOpenDoors: false, sharedVision: false,
+  initiativeMaxCards: 0, playersDraw: false, playersOpenDoors: false, sharedVision: false, tickFoundPins: true, logFoundPins: true,
 };
 const DEFAULT_SOUND = { musicDb: 0, ambienceDb: -6, masterDb: 0, fadeSeconds: 4, crossfadeSeconds: 4, followScenes: true };
 const DEFAULT_DUNGEON = {
@@ -102,6 +102,10 @@ const EXPECTED: Record<PreferenceName, Expected> = {
     empty: { colour: 'light', font: 'medieval' }, malformed: { stored: { diceColour: 'plaid', diceFont: 'comic' }, reads: { colour: 'light', font: 'medieval' } },
     change: { colour: 'dark' }, reads: { colour: 'dark', font: 'medieval' }, stores: { diceColour: 'dark', diceFont: 'medieval' }, again: { saves: false, notifies: 0 },
   },
+  tokenRing: {
+    empty: 'atlas:iron', malformed: { stored: { tokenRing: 42 }, reads: 'atlas:iron' },
+    change: 'ring_1766400000000_fire', reads: 'ring_1766400000000_fire', stores: { tokenRing: 'ring_1766400000000_fire' }, again: { saves: false, notifies: 0 },
+  },
   initiativeCompact: boolean('initiativeCompact', false),
   initiativeLayout: {
     empty: { fromTurn: true, dock: 'right', edges: ['right'], facesPlayers: false },
@@ -110,10 +114,10 @@ const EXPECTED: Record<PreferenceName, Expected> = {
     stores: { initiativeDock: 'top', initiativeEdges: undefined, initiativeFacesPlayers: undefined }, again: { saves: false, notifies: 0 },
   },
   initiativeTurnOptions: {
-    empty: { banner: true, movesOnTurn: false },
-    malformed: { stored: { initiativeBanner: 'no', initiativeMovesOnTurn: 'yes' }, reads: { banner: true, movesOnTurn: false } },
-    change: { movesOnTurn: true }, reads: { banner: true, movesOnTurn: true },
-    stores: { initiativeBanner: true, initiativeMovesOnTurn: true }, again: { saves: false, notifies: 0 },
+    empty: { banner: true, movesOnTurn: false, playersRoll: true },
+    malformed: { stored: { initiativeBanner: 'no', initiativeMovesOnTurn: 'yes', initiativePlayersRoll: 'no' }, reads: { banner: true, movesOnTurn: false, playersRoll: true } },
+    change: { movesOnTurn: true }, reads: { banner: true, movesOnTurn: true, playersRoll: true },
+    stores: { initiativeBanner: true, initiativeMovesOnTurn: true, initiativePlayersRoll: true }, again: { saves: false, notifies: 0 },
   },
   experimental: {
     empty: false, malformed: { stored: { experimental: 'all' }, reads: false },

@@ -65,8 +65,9 @@ describe('reading a quest note', () => {
   });
 
   it('gives players the text without frontmatter and without the comments the GM wrote for themselves', () => {
-    expect(questBody(note('atlas-type: quest', 'The crown lies %%behind the false wall%% under the root.\n\n<!-- the abbot lies -->Ask the [[Abbot]].'))).toBe('The crown lies  under the root.\n\nAsk the [[Abbot]].');
-    expect(questBody('No frontmatter.\n%% the rest is the GM\'s')).toBe('No frontmatter.');
+    expect(questBody(note('atlas-type: quest', 'The crown lies %%behind the false wall%% under the root.\n\n<!-- the abbot lies -->Ask the [[Abbot]].'), 'Q.md')).toBe('The crown lies  under the root.\n\nAsk the [[Abbot]].');
+    expect(questBody('No frontmatter.\n%% the rest is the GM\'s', 'Q.md')).toBe('No frontmatter.');
+    expect(questBody('Go <span hidden>SECRET</span><div style="display: none">SECRET</div>north to [the inn][1].\n\n[1]: GM/SECRET/Inn.md "SECRET"', 'Q.md')).toBe('Go north to [the inn][1].');
   });
 });
 

@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { TFolder } from 'obsidian';
+import { CampaignService } from '../../src/app/campaigns/CampaignService';
 import { getHistoryStore } from '../../src/app/stores/history';
-import { partyKey } from '../../src/app/campaigns/partyValues/partyKeys';
 import { CAMPAIGNS_FOLDER } from '../../src/app/campaigns/campaignPaths';
 import { tokenToFile } from '../../src/app/resources/resourceFileFormat';
+import { dnd5eSystem } from '../mocks/playedCampaignWorld';
+import { HP } from '../mocks/resourceFixtures';
 import {
-  CAMPAIGN, CAMPAIGN_FOLDER, CHARACTERS_PATH, campaignFile, fileChanged, hpKey, partyDevice, placed, settle, type PartyDevice,
+  CAMPAIGN, CAMPAIGN_FOLDER, CHARACTERS_PATH, campaignFile, fileChanged, hpKey, LIBRARY, partyDevice, placed, settle, type PartyDevice,
 } from '../helpers/partyDevice';
 
 const devices: PartyDevice[] = [];
@@ -37,7 +39,7 @@ describe('a played campaign\'s character values', () => {
     // Mirrored, not edited: B has no step of its own for it.
     expect(getHistoryStore(b)!.getState().pastStates).toHaveLength(1);
     await party.sync.flush();
-    expect(onDisk(party)).toEqual({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 7, max: 20 } } } } });
+    expect(onDisk(party)).toEqual({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 7, max: 20, reading: 'drains:hp' } } } } });
   });
 
   it('are one for a character\'s forms: every player character linking its note shares them, under the first made', async () => {
@@ -49,7 +51,7 @@ describe('a played campaign\'s character values', () => {
     party.setHp(a, bear!, 6);
     expect(hpIn(a, ayla!)).toBe(6);
     await party.sync.flush();
-    expect(onDisk(party)).toEqual({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 6, max: 20 } } } } });
+    expect(onDisk(party)).toEqual({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 6, max: 20, reading: 'drains:hp' } } } } });
   });
 
   it('carry an undo in one view to the others and to the file', async () => {
@@ -148,7 +150,7 @@ describe('a played campaign\'s character values', () => {
     expect(party.sync.setValue(CAMPAIGN, 'pc-bram', 'hp', { current: 30, max: 30 })).toBe(true);
     await party.sync.flush();
     expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 12 } } }, 'pc-bram': { resources: { hp: { current: 30 } } } } });
-    expect(a.getState().partyValues[partyKey(CAMPAIGN, 'pc-bram', 'hp')]).toEqual({ current: 30, max: 30 });
+    expect(a.getState().partyValues[hpKey('pc-bram')]).toEqual({ current: 30, max: 30 });
   });
 
   it('write a campaign that is not played into its file alone', async () => {
@@ -161,6 +163,61 @@ describe('a played campaign\'s character values', () => {
     await party.sync.flush();
     expect(JSON.parse(party.vault.files.get(`${other}/characters.json`)!)).toMatchObject({ campaignId: 'c2', characters: { 'pc-ayla': { resources: { hp: { current: 1 } } } } });
     expect(a.getState().partyValues[hpKey('pc-ayla')]?.current).toBe(20);
+  });
+
+  it('of an older Atlas wait for the library where only a character\'s collection tells how they count', async () => {
+    let library: typeof LIBRARY = [];
+    const older = { 'pc-ayla': { resources: { hp: { current: 6, max: 20 } } } };
+    const party = device({ [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile(), [CHARACTERS_PATH]: JSON.stringify({ format: 1, campaignId: CAMPAIGN, characters: older }) }, CAMPAIGN, undefined, () => library);
+    await party.ready;
+    const a = party.openView();
+    const [id] = a.getState().addTokens([placed('pc-ayla', 20)]);
+    expect(hpIn(a, id!)).toBe(20);
+    expect(onDisk(party)).toMatchObject({ characters: older });
+    library = LIBRARY;
+    party.sync.charactersChanged();
+    expect(hpIn(a, id!)).toBe(6);
+    await party.sync.flush();
+    expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 6, max: 20, reading: 'drains:hp' } } } } });
+  });
+
+  it('are the file\'s when the table starts again, also where an older Atlas wrote it meanwhile: nothing an open scene still remembers comes back', async () => {
+    const party = device();
+    await party.ready;
+    const a = party.openView();
+    const [id] = a.getState().addTokens([placed('pc-ayla', 20)]);
+    party.sync.setValue(CAMPAIGN, 'pc-bram', 'hp', { current: 30, max: 30 });
+    await party.sync.flush();
+    party.play.stop();
+    party.vault.files.set(CHARACTERS_PATH, JSON.stringify({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 3, max: 20 } } } } }));
+    fileChanged(party, CHARACTERS_PATH);
+    await settle();
+    party.play.play(CAMPAIGN);
+    expect(hpIn(a, id!)).toBe(3);
+    await party.sync.flush();
+    expect(onDisk(party)).toEqual({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 3, max: 20, reading: 'drains:hp' } } } } });
+  });
+
+  it('of an older Atlas have their name before the campaign\'s system can be another, also where no table was started yet', async () => {
+    const system = { ...dnd5eSystem(), resources: [HP] };
+    const before = JSON.stringify({ format: 1, campaignId: CAMPAIGN, characters: { 'pc-ayla': { resources: { hp: { current: 12, max: 20 } } } } });
+    const party = device({ [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile({ system }), [CHARACTERS_PATH]: before }, null);
+    await party.ready;
+    await party.sync.flush();
+    // Nobody plays the campaign: Atlas leaves its file alone, and still knows the value
+    expect(party.vault.files.get(CHARACTERS_PATH)).toBe(before);
+    expect(party.sync.value(CAMPAIGN, 'pc-ayla', 'hp')).toEqual({ current: 12, max: 20 });
+    new CampaignService(party.campaigns).update(CAMPAIGN, { system: { ...system, resources: [{ ...HP, field: 'alt_hp' }] } });
+    await party.sync.flush();
+    expect(onDisk(party)).toMatchObject({ characters: { 'pc-ayla': { resources: { hp: { current: 12, max: 20, reading: 'drains:hp' } } } } });
+  });
+
+  it('are not set while nobody can tell by which reading they are', async () => {
+    const party = device();
+    expect(party.sync.setValue(CAMPAIGN, 'pc-ayla', 'hp', { current: 1, max: 20 })).toBe(false);
+    await party.ready;
+    expect(party.sync.setValue(CAMPAIGN, 'pc-gone', 'hp', { current: 1, max: 20 })).toBe(false);
+    expect(party.sync.setValue(CAMPAIGN, 'pc-ayla', 'hp', { current: 1, max: 20 })).toBe(true);
   });
 
   it('follow the campaign\'s folder when it is renamed', async () => {

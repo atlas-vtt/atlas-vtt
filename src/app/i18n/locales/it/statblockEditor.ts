@@ -162,6 +162,8 @@ export const statblockEditor = {
   "statblockEditor.token.loading": "Caricamento dei token",
   "statblockEditor.token.none": "Ancora nessun token in questa collezione.",
   "statblockEditor.token.ring": "Bordo",
+  "statblockEditor.token.ringNoToken": "Questa immagine non appartiene a nessun token",
+  "statblockEditor.token.ringNoArt": "Aggiungi prima l'immagine del token",
   "statblockEditor.token.search": "Cerca token",
   "statblockEditor.token.statblockImage": "Immagine dello statblock",
   "statblockEditor.token.tokens": "Token",
@@ -363,5 +365,7 @@ export const statblockEditor = {
   "statblockEditor.undidIn": "Annullato in {name}.",
   "statblockEditor.unshown": "Non mostrati con questo modello: {list}",
   "statblockEditor.useTyped": "Usa {value}",
+  "statblockEditor.uses": "Usi",
+  "statblockEditor.usesBack": "Tornano dopo",
   "statblockEditor.whatItDoes": "Cosa fa",
 } satisfies Translation;

@@ -31,10 +31,11 @@ export function comparableSettings(
   return { ...rest, ...(ownResources && { resources }), ...(ownRoles && { statblockRoles }) };
 }
 
-/** `settings` with each loot base at the path `pathOf` gives it; a base without one is left out. */
-export function withLootBases(settings: CollectionSettings, pathOf: (path: string) => string | undefined): CollectionSettings {
-  const { lootBases } = settings;
-  return lootBases ? { ...settings, lootBases: lootBases.flatMap((path) => pathOf(path) ?? []) } : settings;
+/** `settings` with each loot and ability base at the path `pathOf` gives it; a base without one is left out. */
+export function withBases(settings: CollectionSettings, pathOf: (path: string) => string | undefined): CollectionSettings {
+  const { lootBases, abilityBases } = settings;
+  const placed = (paths: readonly string[]): string[] => paths.flatMap((path) => pathOf(path) ?? []);
+  return { ...settings, ...(lootBases && { lootBases: placed(lootBases) }), ...(abilityBases && { abilityBases: placed(abilityBases) }) };
 }
 
 /** `settings` with each random table's note and save folder where `paths` puts them; a table whose note has no place is left out. */
@@ -95,7 +96,7 @@ export interface BundledPaths {
  * and new notes then go where Obsidian puts new notes.
  */
 export function exportedSettings(settings: CollectionSettings, presets: readonly SystemPreset[], paths: BundledPaths): CollectionSettings {
-  return withTableNotes(withRoleFolders(withPresetRoles(withLootBases(settings, paths.file), presets), paths.folder), paths);
+  return withTableNotes(withRoleFolders(withPresetRoles(withBases(settings, paths.file), presets), paths.folder), paths);
 }
 
 /** Where an import puts what the bundle's settings point at. */
@@ -139,6 +140,6 @@ export function importedSettings(collection: CollectionMetadata, places: Importe
     file: (path) => places.paths.get(path) ?? path,
     folder: (folder) => folderBelow(folder, collectionFolderPath(collection.id), collectionFolderPath(places.collectionId)),
   };
-  const withPaths = withRecordIds(withTableNotes(withLootBases(collection.settings, paths.file), paths), places);
+  const withPaths = withRecordIds(withTableNotes(withBases(collection.settings, paths.file), paths), places);
   return withRoleFolders(withSettingsTemplates(withPaths, places.templateIds), paths.folder);
 }

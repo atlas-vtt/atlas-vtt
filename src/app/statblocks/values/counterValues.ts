@@ -189,7 +189,7 @@ export function withCounterUsed(field: Pick<TemplateField, 'counterRows'>, value
 export type CounterPress = { pip: number } | { step: 1 | -1 };
 
 /** The uses a press leaves the row with: a pip takes it down to that pip where it is still left, else up to it. */
-function usedAfterPress(row: CounterRow, press: CounterPress): number {
+export function usedAfterPress(row: CounterRow, press: CounterPress): number {
   if ('step' in press) return row.used - press.step;
   const left = row.max - row.used;
   return row.max - (press.pip < left ? press.pip : press.pip + 1);

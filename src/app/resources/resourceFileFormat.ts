@@ -3,9 +3,13 @@
  * wrote before resources were defined per collection (`hp`, `stress` and `maxStress`,
  * `hope`, `statblockResources`, the two bar switches of a scene, the copies in initiative
  * entries), so every version of Atlas reads every file. In memory a token holds
- * `resources` and a scene `hiddenResources`; nothing but this module knows the file's fields.
+ * `resources` and a scene `hiddenResources`; nothing but this module knows the file's fields. The
+ * values are always those of the collection's rules (`atHome`), also while a campaign with a system
+ * of its own is played: another Atlas, or this one after a crash, reads what the collection holds.
  */
 import { isFiniteNumber, isRecord } from '../utils/guards';
+import { atHome, readOtherReadings } from './otherReadings';
+import { withReadLook } from '../tokenLooks/readLook';
 import type { ResourceHolder, ResourceValue } from './resourceTypes';
 
 /** Maxima the old bars showed for values stored as bare numbers; a larger number is its own maximum. */
@@ -16,7 +20,7 @@ const BARE_STRESS_MAX = 10;
 const HP = 'hp';
 const STRESS = 'stress';
 const HOPE = 'hope';
-const FILE_FIELDS = [HP, STRESS, 'maxStress', HOPE, 'statblockResources', 'maxHpOverridden', 'maxStressOverridden'] as const;
+const FILE_FIELDS = [HP, STRESS, 'maxStress', HOPE, 'statblockResources', 'maxHpOverridden', 'maxStressOverridden', 'otherReadings', 'shownReadings'] as const;
 
 function valueOf(raw: unknown, bareMax: number): ResourceValue | null {
   if (isFiniteNumber(raw)) return { current: raw, max: Math.max(raw, bareMax) };
@@ -29,7 +33,8 @@ function valueOf(raw: unknown, bareMax: number): ResourceValue | null {
  * of this feature wrote one) is kept below the file's fields: where both name a resource,
  * an older Atlas wrote the field last.
  */
-export function tokenFromFile<T extends object>(token: T): T & ResourceHolder {
+export function tokenFromFile<T extends object>(stored: T): T & ResourceHolder {
+  const token = withReadLook(stored);
   const file = token as Record<string, unknown>;
   if (!FILE_FIELDS.some((field) => field in file)) return token;
 
@@ -57,11 +62,14 @@ export function tokenFromFile<T extends object>(token: T): T & ResourceHolder {
   const merged = { ...(isRecord(file.resources) ? file.resources : {}), ...resources };
   if (Object.keys(merged).length > 0) next.resources = merged;
   if (overridden.size > 0) next.overriddenMax = [...overridden];
+  const others = readOtherReadings(file.otherReadings);
+  if (others) next.otherReadings = others;
   return next as T & ResourceHolder;
 }
 
-/** A token as a file holds it; `tokenFromFile` reads it back unchanged. */
-export function tokenToFile<T extends ResourceHolder>(token: T): object {
+/** A token as a file holds it, by its collection's rules; `tokenFromFile` reads it back unchanged. */
+export function tokenToFile<T extends ResourceHolder>(held: T): object {
+  const token = atHome(held);
   const { resources, overriddenMax, ...rest } = token;
   if (!resources && !overriddenMax) return token;
 
@@ -149,14 +157,22 @@ export function sceneFromFile<S extends SceneParts>(scene: S): S {
 
 /** A scene's state as its file holds it; `sceneFromFile` reads it back unchanged. */
 export function sceneToFile<S extends SceneParts>(scene: S): S {
+  // Tokens that show another reading than their collection's, as the file has them: once each, also for the initiative's copies
+  const turnedHome = new Map<object, ResourceHolder>();
+  const filed = mapTokens(scene, (token) => {
+    const home: ResourceHolder = atHome(token);
+    if (home !== token) turnedHome.set(token, home);
+    return tokenToFile(home);
+  });
   const tokens: Record<string, ResourceHolder> = scene.objects?.tokens ?? {};
   const vitalsOf = (tokenId: unknown): object => {
-    const { hp, stress } = (typeof tokenId === 'string' ? tokens[tokenId]?.resources : undefined) ?? {};
+    const token = typeof tokenId === 'string' ? tokens[tokenId] : undefined;
+    const { hp, stress } = (token && (turnedHome.get(token) ?? token).resources) ?? {};
     return { ...(hp && { hp }), ...(stress && { stress }), isDefeated: !!hp && hp.current <= 0 };
   };
   return {
     ...scene,
-    ...mapTokens(scene, tokenToFile),
+    ...filed,
     ...(isRecord(scene.tokenSettings) && { tokenSettings: tokenSettingsToFile(scene.tokenSettings) }),
     ...mapEntries(scene, (entry) => ({ ...entry, ...vitalsOf(entry.tokenId) })),
   };

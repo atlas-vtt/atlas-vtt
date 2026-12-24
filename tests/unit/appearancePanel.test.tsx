@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import type { App } from 'obsidian';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { appearanceSettings } from '../../src/app/api/extensionPoints';
 import { SettingsService } from '../../src/app/services/SettingsService';
@@ -86,6 +86,30 @@ it('switches the look\'s transparency, which only Atlas\' looks have', () => {
   expect(glass().getAttribute('aria-checked')).toBe('false');
   act(() => { fireEvent.click(glass()); });
   expect(glass().getAttribute('aria-checked')).toBe('true');
+});
+
+it('chooses the default ring in the ring panel, none included', () => {
+  const created = app();
+  render(
+    <AtlasUIContext.Provider value={{ app: created, view: null, pixiApp: null, renderer: null }}>
+      <AppearancePanel />
+    </AtlasUIContext.Provider>,
+  );
+  act(() => { fireEvent.click(screen.getByRole('button', { name: 'Default ring: Iron' })); });
+  const rings = screen.getByRole('radiogroup', { name: 'Rings' });
+  const ring = (name: string): HTMLElement => within(rings).getByRole('radio', { name });
+  expect(ring('Iron').getAttribute('aria-checked')).toBe('true');
+  // Only the rings: no colour, background or art for a default
+  expect(screen.queryByText('Background')).toBeNull();
+  act(() => { fireEvent.click(ring('Walnut')); });
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('atlas:wood');
+  act(() => { fireEvent.click(ring('Oak')); });
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('atlas:oak');
+  expect(ring('Iron').getAttribute('aria-checked')).toBe('false');
+  expect(ring('Oak').getAttribute('aria-checked')).toBe('true');
+  act(() => { fireEvent.click(ring('No ring')); });
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Default ring: No ring' })).toBeTruthy();
 });
 
 it('switches square corners and the toolbar shown on hover from Appearance settings', () => {

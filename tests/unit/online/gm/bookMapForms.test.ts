@@ -130,12 +130,28 @@ describe('what each page is handed of a fogged world map', () => {
       nameWorldMapTree(tree());
       await advance(1_000);
       const kinds = (open.pages.since(since)[ANA] ?? []).map((body) => (body as { t: string }).t);
-      expect(kinds.filter((kind) => kind.startsWith('book'))).toEqual(['book', 'book']);
+      expect(kinds.filter((kind) => kind.startsWith('book') && kind !== 'book-links')).toEqual(['book', 'book-statblock', 'book', 'book-statblock']);
       expect(shownMap(open, ANA)?.veil).toBeUndefined();
       nameWorldMapTree(tree(600));
       open.from(ANA, { t: 'book-parts', tiles: true, fog: true });
       await advance(1_000);
     }
+    open.online.stop();
+  });
+
+  it('tells a page that draws no veils of no pin another player shares on a veiled world map', async () => {
+    const open = await table(600);
+    for (const [player, fog] of [[ANA, false], [BEN, true]] as const) open.from(player, { t: 'book-parts', tiles: true, fog, shared: true });
+    await advance(200);
+    open.from(BEN, { t: 'book-pin', pin: { id: 'a'.repeat(24), x: 0.9, y: 0.5, kind: 'danger', title: 'SECRETMILL', body: '' } });
+    open.from(BEN, { t: 'book-share', kind: 'pin', id: 'a'.repeat(24), with: 'all' });
+    await advance(1_000);
+    expect(shownMap(open, ANA)).toBeNull();
+    expect(open.pages.of(ANA).all('book-shared').at(-1)).toMatchObject({ pins: [] });
+    expect(traffic(open.pages.of(ANA).all())).not.toContain('SECRETMILL');
+    open.from(ANA, { t: 'book-parts', tiles: true, fog: true, shared: true });
+    await advance(1_000);
+    expect(open.pages.of(ANA).all('book-shared').at(-1)).toMatchObject({ pins: [{ title: 'SECRETMILL' }] });
     open.online.stop();
   });
 

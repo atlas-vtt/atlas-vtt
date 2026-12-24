@@ -1,5 +1,6 @@
 import type { App } from 'obsidian';
 import type { StoreApi } from 'zustand';
+import { companionMenuRows } from '../api/tokenAccess';
 import { copyMapObjects, holdsMapClipboard } from '../clipboard/mapClipboardActions';
 import { saveMapTokensAsEncounter } from '../encounters/saveMapTokensAsEncounter';
 import type { GridSystem } from '../grid/GridSystem';
@@ -10,10 +11,12 @@ import type { TokenMovement } from '../pixi/token-renderer/tokenMovement';
 import { conditionsSubmenu } from '../react/components/context-menu/conditionsMenu';
 import { selectionResourceEntry } from '../react/components/context-menu/selectionResourceMenu';
 import { tokenAuraSubmenu } from '../react/components/context-menu/tokenAuraMenu';
+import { tokenFollowSubmenu } from '../react/components/context-menu/tokenFollowMenu';
 import { tokenHeightSubmenu } from '../react/components/context-menu/tokenHeightMenu';
 import { tokenLevelSubmenu } from '../react/components/context-menu/tokenLevelMenu';
 import { tokenLightingEntries } from '../react/components/context-menu/tokenLightingMenu';
 import { tokenMovementSubmenu } from '../react/components/context-menu/tokenMovementMenu';
+import { tokenPlayerSubmenu } from '../react/components/context-menu/tokenPlayerMenu';
 import { tokenSizeSubmenu } from '../react/components/context-menu/tokenSizeMenu';
 import type { ResourceDefinition } from '../resources/resourceTypes';
 import { isKillable } from '../resources/resourceValues';
@@ -33,6 +36,7 @@ import type { ConditionDefinition } from '../types/collectionSettingsTypes';
 import { runInBackground } from '../utils/backgroundTask';
 import { actionOf, PRIMARY_ORDER, WHOLE_SELECTION, type SelectionAction } from './selectionActions';
 import { deleteWholeSelection, groupOf } from './wholeSelection';
+import { ringActions } from '../ringPanel/ringActions';
 
 /** What the actions of a token need of the view it stands in. */
 export interface TokenActionHost {
@@ -53,22 +57,9 @@ export interface TokenActionHost {
   paste(): void;
   /** Opens the token's statblock preview at a point of the window, as a held Mod over the token does. */
   preview(character: Character, at: { x: number; y: number }): void;
+  /** Opens the ring panel for these tokens beside a point of the window. */
+  ringPanel(tokenIds: readonly string[], at: { x: number; y: number }): void;
 }
-
-const RING_COLORS = (): { name: string; value: string | null }[] => [
-  { name: t('color.default'), value: null },
-  { name: t('color.blue'), value: '#086ddd' },
-  { name: t('color.orange'), value: '#ec7500' },
-  { name: t('color.red'), value: '#e93147' },
-  { name: t('color.yellow'), value: '#e0ac00' },
-  { name: t('color.brown'), value: '#a97142' },
-  { name: t('color.purple'), value: '#7852ee' },
-  { name: t('color.green'), value: '#08b94e' },
-  { name: t('color.pink'), value: '#d53984' },
-  { name: t('color.cyan'), value: '#00bfbc' },
-  { name: t('color.gray'), value: '#ababab' },
-  { name: t('color.white'), value: '#ffffff' },
-];
 
 /** The selected tokens when `tokenId` is one of them, otherwise that token alone. */
 function targetsOf(state: ViewAtlasState, tokenId: string): string[] {
@@ -92,10 +83,11 @@ function toggleInitiative({ store }: TokenActionHost, tokenIds: readonly string[
   for (const tokenId of tokenIds) {
     const state = store.getState();
     const { initiative, addToInitiative, removeFromInitiative } = state;
-    const entry = initiative.entries.find((e) => e.tokenId === tokenId);
+    // Every turn of it, where the GM gave it more than one a round
+    const turns = initiative.entries.filter((entry) => entry.tokenId === tokenId);
     const token = mapTokens(levelObjects(state))[tokenId];
-    if (remove && entry) removeFromInitiative(entry.id);
-    else if (!remove && !entry && token) addToInitiative(initiativeEntryForToken(token));
+    if (remove) turns.forEach((entry) => removeFromInitiative(entry.id));
+    else if (turns.length === 0 && token) addToInitiative(initiativeEntryForToken(token));
   }
 }
 
@@ -184,6 +176,14 @@ export function tokenActions(host: TokenActionHost, token: TokenEntity, at: { x:
   const aura = isPlayerView ? null : tokenAuraSubmenu(store, targets, settings);
   if (aura) add(actionOf('aura', aura));
 
+  // Which token the selection comes along behind; the GM's to say here, a player says it of their own
+  const follow = isPlayerView ? null : tokenFollowSubmenu(store, token.id, targets);
+  if (follow) add(actionOf('follow', follow));
+
+  // Who plays the selection at the running online table; the GM's to say
+  const player = isPlayerView ? null : tokenPlayerSubmenu(store, targets);
+  if (player) add(actionOf('assign-player', player));
+
   // Hide or show the selection in one undo step; the token decides which way
   const isHidden = mapTokens(levelObjects(state))[token.id]?.isHidden || false;
   add({
@@ -245,16 +245,8 @@ export function tokenActions(host: TokenActionHost, token: TokenEntity, at: { x:
     if (create) add(actionOf('create-statblock', create));
   }
 
-  // Ring colour of the selection in one undo step; the token's colour is ticked
-  add({
-    kind: 'choices', id: 'ring', enabled: true, label: t('token.ringColor'), icon: 'circle',
-    choices: RING_COLORS().map((color) => ({
-      type: 'item' as const,
-      label: color.name,
-      checked: color.value === token.ringColor || (color.value === null && !token.ringColor),
-      onClick: () => store.getState().updateTokens(targets.map((id) => ({ id, changes: { ringColor: color.value ?? undefined } }))),
-    })),
-  });
+  // The ring panel and the ring colour, for the selection
+  for (const action of ringActions(host, token, targets, at)) add(action);
 
   // One change of a resource for every selected token that holds it (an area's damage), the GM's
   const resources = host.resources();
@@ -269,6 +261,9 @@ export function tokenActions(host: TokenActionHost, token: TokenEntity, at: { x:
   if (characters.some((one) => visibleResources(one, resources, 'dm').length > 0)) {
     add({ kind: 'run', id: 'reset', enabled: true, label: t('token.reset'), icon: 'rotate-ccw', run: () => store.getState().resetTokens(targets, resources) });
   }
+
+  // What other plugins added (`AtlasApi.tokens.addMenuItem`), the GM's
+  if (!isPlayerView) for (const row of companionMenuRows(() => mapTokens(levelObjects(store.getState())), token, targets)) add({ kind: 'run', enabled: true, ...row });
 
   // What ends a token, side by side: Kill where one of them has a resource that defeats it when spent
   if (characters.some((one) => isKillable(one, resources))) {

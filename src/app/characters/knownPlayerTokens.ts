@@ -41,7 +41,7 @@ export class KnownPlayerTokens implements PlayerTokenSource {
     };
   }
 
-  private isCharacter({ assetId, imagePath = '' }: PlayerTokenRef): boolean {
+  isCharacter({ assetId, imagePath = '' }: PlayerTokenRef): boolean {
     if (assetId === undefined && imagePath === '') return false;
     const key = `${assetId ?? ''}\u0000${imagePath}`;
     let known = this.characters.get(key);

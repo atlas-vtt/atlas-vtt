@@ -47,8 +47,10 @@ export class FloorTokens {
       alias: (tokenId) => this.alias(tokenId),
       listedScene: (player) => this.deps.shareOf(player)?.tokens.listedScene ?? null,
       listedToken: (player, alias) => this.deps.shareOf(player)?.tokens.listedToken(alias),
+      besideToken: (player, alias) => this.deps.shareOf(player)?.tokens.besideToken(alias),
       listedAlias: (tokenId) => [...this.deps.floors.values()].map((share) => share.tokens.listedAlias(tokenId)).find((alias) => alias !== undefined),
       namedToken: (mapPath, tokenId) => this.namedToken(mapPath, tokenId),
+      asksChanged: () => this.deps.floors.forEach((share) => share.follow('asks')),
     };
   }
 

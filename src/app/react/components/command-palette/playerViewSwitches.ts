@@ -17,7 +17,7 @@ import { DEFAULT_TURN_OPTIONS } from '../../../initiative/turnOptions';
 type LocalPlayerViewSettings = AtlasSettings['localPlayerView'];
 /** The settings that are switches; the sizes and durations are sliders of the palette's panel. */
 type PlayerViewSwitchKey = {
-  [Key in keyof LocalPlayerViewSettings]: LocalPlayerViewSettings[Key] extends boolean ? Key : never;
+  [Key in keyof LocalPlayerViewSettings]-?: LocalPlayerViewSettings[Key] extends boolean | undefined ? Key : never;
 }[Exclude<keyof LocalPlayerViewSettings, 'showToolbar' | 'showCommandPalette' | 'showNotePreviews'>];
 
 interface SwitchText {
@@ -30,6 +30,7 @@ interface SwitchText {
 const UI_SWITCHES: ReadonlyArray<SwitchText> = [
   { key: 'showWidgets', label: t('lpv.showWidgets') },
   { key: 'showInitiative', label: t('lpv.showInitiative') },
+  { key: 'showInitiativeNumbers', label: t('lpv.showInitiativeNumbers'), hint: t('lpv.showInitiativeNumbersHint') },
   { key: 'showDiceRolls', label: t('lpv.showDiceRolls') },
 ];
 
@@ -38,6 +39,8 @@ const ONLINE_SWITCHES: ReadonlyArray<SwitchText> = [
   { key: 'showCursors', label: t('lpv.showCursors') },
   { key: 'playersDraw', label: t('lpv.playersDraw'), hint: t('lpv.playersDrawHint') },
   { key: 'playersOpenDoors', label: t('lpv.playersOpenDoors'), hint: t('lpv.playersOpenDoorsHint') },
+  { key: 'tickFoundPins', label: t('lpv.tickFoundPins') },
+  { key: 'logFoundPins', label: t('lpv.logFoundPins') },
   { key: 'sharedVision', label: t('lpv.sharedVision'), hint: t('lpv.sharedVisionHint') },
 ];
 
@@ -47,6 +50,10 @@ const INITIATIVE_SWITCHES: ReadonlyArray<SwitchText> = [
   { key: 'turnBannerAtLists', label: t('lpv.turnBannerAtLists'), hint: t('lpv.turnBannerAtListsHint') },
   { key: 'turnDim', label: t('lpv.turnDim'), hint: t('lpv.turnDimHint') },
 ];
+
+const PLAYERS_MOVE: SwitchText = { key: 'playersMoveTokens', label: t('lpv.playersMoveTokens'), hint: t('lpv.playersMoveTokensHint') };
+
+const LIMIT_MOVES: SwitchText = { key: 'limitMoves', label: t('lpv.limitMoves'), hint: t('lpv.limitMovesHint') };
 
 const TOKEN_SWITCHES: ReadonlyArray<SwitchText> = [
   { key: 'showTokenNameplates', label: t('tokens.showNameplates') },
@@ -80,8 +87,10 @@ export interface PlayerViewSwitches {
   shared: PlayerViewSwitch[];
   /** Whether the initiative list runs as a row, and is mirrored for the far side of the table: the player window only. */
   initiativeLayout: PlayerViewSwitch[];
-  /** The players' cursors, whether players may draw or ask to open doors, whether they share vision, and whether they move only on their turn: online play only, none while it is switched off. */
+  /** The players' cursors, whether players may draw or ask to open doors, whether they share vision, whether they move only on their turn, and whether their rolls fill in initiative: online play only, none while it is switched off. */
   online: PlayerViewSwitch[];
+  /** Whether players move the party's tokens on the player window, and then whether only on their turn where online play's own switches do not say so. */
+  window: PlayerViewSwitch[];
   /** The initiative list's pulse and turn banner in the player window. */
   initiative: PlayerViewSwitch[];
   /** Rendering up to 4K, on this device: the player window only. */
@@ -152,7 +161,7 @@ export function usePlayerViewSwitches(explicit?: SettingsService): PlayerViewSwi
     onToggle: () => settings?.set('initiativeLayout', playersListLayout(rows ? 'horizontal' : 'vertical', !mirrored)),
   };
   // A GM's choice for the table rather than a player view setting, but the player view's online settings are where it is looked for
-  const movesOnTurn = (settings?.get('initiativeTurnOptions') ?? DEFAULT_TURN_OPTIONS).movesOnTurn;
+  const { movesOnTurn, playersRoll } = settings?.get('initiativeTurnOptions') ?? DEFAULT_TURN_OPTIONS;
   const movesOnTurnSwitch: PlayerViewSwitch = {
     id: 'movesOnTurn',
     label: t('initiative.movesOnTurn'),
@@ -161,10 +170,24 @@ export function usePlayerViewSwitches(explicit?: SettingsService): PlayerViewSwi
     onToggle: () => settings?.set('initiativeTurnOptions', { movesOnTurn: !movesOnTurn }),
   };
 
+  const playersRollSwitch: PlayerViewSwitch = {
+    id: 'playersRoll',
+    label: t('initiative.playersRoll'),
+    hint: t('initiative.playersRollHint'),
+    value: playersRoll,
+    onToggle: () => settings?.set('initiativeTurnOptions', { playersRoll: !playersRoll }),
+  };
+
+  // They hold for whoever moves tokens as a player: online, and at the player window
+  const moveRules = [switchOf(LIMIT_MOVES), movesOnTurnSwitch];
+  const onlinePlay = onlinePlayAvailable();
+
   return {
-    shared: UI_SWITCHES.map(switchOf),
+    // Numbers stand on the list: without it their switch means nothing
+    shared: UI_SWITCHES.map((text) => ({ ...switchOf(text), ...(text.key === 'showInitiativeNumbers' && listOff) })),
     initiativeLayout: [initiativeRows, initiativeMirrored],
-    online: onlinePlayAvailable() ? [...ONLINE_SWITCHES.map(switchOf), movesOnTurnSwitch] : [],
+    online: onlinePlay ? [...ONLINE_SWITCHES.map(switchOf), ...moveRules, playersRollSwitch] : [],
+    window: [switchOf(PLAYERS_MOVE), ...(values.playersMoveTokens && !onlinePlay ? moveRules : [])],
     initiative: INITIATIVE_SWITCHES.map(switchOf),
     view4k: { id: 'view4k', label: t('lpv.view4k'), value: view4k, onToggle: () => settings?.set('playerView4k', !view4k) },
     hasRules: source.kind !== 'none',

@@ -11,6 +11,11 @@ export interface ArtHold {
    * are on screen tells each token's hold here; nothing else does.
    */
   setSeen(seen: boolean): void;
+  /**
+   * Hears the art replaced by a new reading of its file (`TextureCache.reload`), before the art it replaces is
+   * destroyed: whoever draws the old must draw the new by then. Null stops it.
+   */
+  onReplaced(listener: ((texture: Texture) => void) | null): void;
   /** Lets go. Once only. */
   release(): void;
 }

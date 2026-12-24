@@ -52,6 +52,7 @@ export function vaultWithEvents(): InMemoryApp {
   const index: Record<string, Asset> = Object.fromEntries(ASSETS.map((asset) => [asset.id, asset]));
   vi.spyOn(AssetService, 'getInstance').mockReturnValue({
     getAssetById: async (id: string) => index[id] || null,
+    getCollectionForMap: () => null,
     getAssets: async (_collection: string | undefined, type: string) => ASSETS.filter((asset) => asset.type === type),
   } as unknown as AssetService);
   return memory;

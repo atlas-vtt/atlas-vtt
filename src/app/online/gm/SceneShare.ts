@@ -48,6 +48,8 @@ export class SceneShare {
   private readonly caughtUp = new Map<string, number>();
   /** The ids players know tokens by, the same on every floor, and what rolls and books read of the floors' lists. */
   private readonly tokens: FloorTokens;
+  /** The id players know a token by, the same on every floor. */
+  readonly playersId = (tokenId: string): string => this.tokens.alias(tokenId);
   /** The random id the floors of the scene's map share, by map path. */
   private group: { readonly map: string | null; readonly id: string } | null = null;
   private viewed: Floor | undefined = undefined;
@@ -153,8 +155,8 @@ export class SceneShare {
     const message = parsePlayerMessage(body);
     if (message === null) return;
     this.seat(from);
-    if (message.t === 'roll' || message.t === 'move' || message.t === 'drag' || message.t === 'turn') this.catchUp(from, message.scene);
-    if (message.t === 'roll') return this.dice.receive(from, message);
+    if (message.t === 'roll' || message.t === 'roll-answer' || message.t === 'move' || message.t === 'drag' || message.t === 'turn') this.catchUp(from, message.scene);
+    if (message.t === 'roll' || message.t === 'roll-answer') return this.dice.receive(from, message);
     this.shareOf(from)?.receive(from, message);
     if (message.t === 'move' || message.t === 'drag' || message.t === 'turn') this.noteActing(from, message.scene, message.id);
   }
@@ -277,9 +279,9 @@ export class SceneShare {
     let share: FloorShare | null = null;
     share = new FloorShare(store, floorPorts(this.ports, {
       floor,
-      state: () => store.getState(), map: () => share?.mapBounds ?? null,
+      state: () => store.getState(), map: () => share?.mapBounds ?? null, reach: () => share?.openWorld ?? null,
       cell: () => this.ports.tab().tokenSource()?.getGridOptions()?.size ?? this.store.getState().grid?.size ?? DEFAULT_CELL,
-      aliases: this.tokens.aliases,
+      aliases: this.tokens.aliases, asks: this.dice.asks,
       routes: this.routes.open(floor, () => store.getState()),
       notice: this.notice,
       describe: () => this.describe(floor),

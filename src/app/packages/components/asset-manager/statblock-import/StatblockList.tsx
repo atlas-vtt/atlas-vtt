@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { TFile, type App } from 'obsidian';
 import { ImageOff } from 'lucide-react';
-import { TokenPortrait } from '../../shared/TokenPortrait';
+import { TokenLookPortrait } from '../../shared/TokenLookPortrait';
 import { LabelTooltip } from '../../primitives/tooltip';
 import type { StatblockImportCandidate, StatblockImportStatus } from '../../../../services/statblockImportCandidates';
 import { formatList, t } from '../../../../i18n';
@@ -74,7 +74,7 @@ export function StatblockList({ app, rows, selected, queued, disabled, scrollEle
             style={{ transform: `translateY(${start - virtualizer.options.scrollMargin}px)` }}
           >
             <input type="checkbox" aria-label={`Select ${row.name}`} checked={selected.has(row.path)} disabled={disabled || row.status !== 'ready' || isQueued} onChange={() => onToggle(row.path)} />
-            <span className="atlas-statblock-import__portrait">{url ? <TokenPortrait src={url} alt="" showRing={false} reveal /> : <ImageOff size={20} />}</span>
+            <span className="atlas-statblock-import__portrait">{url ? <TokenLookPortrait src={url} alt="" token={{ imagePath: row.imagePath ?? '', showRing: false }} reveal /> : <ImageOff size={20} />}</span>
             <span className="atlas-statblock-import__identity"><strong>{row.name}</strong><span>{row.path}</span></span>
             {showTooltip ? <LabelTooltip label={row.detail} describe>{status}</LabelTooltip> : status}
           </div>

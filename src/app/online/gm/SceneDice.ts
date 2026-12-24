@@ -1,11 +1,15 @@
 import type { AdvantageSide, DiceSet } from '../../types/diceSetTypes';
-import type { PlayerRoll, SharedRoll } from '../protocol/index.ts';
+import type { PlayerRoll, RollAnswer, SharedRoll } from '../protocol/index.ts';
 import type { DiceSource } from './atlasDice.ts';
 import type { SceneStore } from './atlasView.ts';
 import { rollFaceOf } from './log/logEntries.ts';
 import type { SpokenAs } from './log/TableLog.ts';
 import { LogSpeakers } from './logSpeakers.ts';
+import { PlayerInitiative } from './PlayerInitiative.ts';
+import { InitiativeAsks } from './initiativeAsks.ts';
 import { PlayerRolls } from './PlayerRolls.ts';
+import { gatedStatblocks } from './book/statblockGate.ts';
+import { whenRollLanded } from '../../dice3d/rollsInFlight';
 import { pinnedDesignedRoll, sceneDiceShelf } from './diceRowShare.ts';
 import { quietRoll } from './quietRoll.ts';
 import { RollShare, type NamedToken, type RollNotes } from './RollShare.ts';
@@ -20,8 +24,12 @@ export interface SceneDiceParts {
   listedScene(player: string): string | null;
   /** The GM id of a token in the list player `player` was last sent, by the id players know it by. */
   listedToken(player: string, alias: string): string | undefined;
+  /** The GM id of a combatant beside the map, by the id players know it by; undefined for any other. */
+  besideToken(player: string, alias: string): string | undefined;
   /** The id players know a token by, while it is in a list they were sent. */
   listedAlias(tokenId: string): string | undefined;
+  /** What players are asked for in the tracker reads otherwise, though neither the scene nor Atlas changed. */
+  asksChanged(): void;
   /** A token of the scene as the players' frame shows it now, and who sees it; null when nobody does. */
   namedToken(mapPath: string, tokenId: string): NamedToken | null;
 }
@@ -38,6 +46,8 @@ export class SceneDice {
   private readonly rolls: PlayerRolls;
   private readonly speakers: LogSpeakers;
   private readonly parts: SceneDiceParts;
+  /** The initiative the GM asks players for. */
+  readonly asks: InitiativeAsks;
 
   constructor(store: SceneStore, ports: SceneSharePorts, parts: SceneDiceParts) {
     this.store = store;
@@ -52,11 +62,18 @@ export class SceneDice {
       alias: (id) => parts.alias(id),
       logged: (roll, source) => ports.logRoll?.({ ...roll, ...rollFaceOf(source, store.getState().objects.tokens) }),
     });
+    this.asks = new InitiativeAsks(store, { mapLayers: () => ports.tab().mapLayers(), atlas: () => ports.atlas(), readStatblock: ports.initiativeStatblock, changed: () => parts.asksChanged() });
+    const initiative = new PlayerInitiative(this.asks, {
+      nameOf: (player) => ports.nameOf?.(player) ?? null,
+      statblocks: gatedStatblocks,
+      landed: whenRollLanded,
+    });
     this.rolls = new PlayerRolls({
+      initiative,
       context: (from) => ({
         scene: parts.listedScene(from),
         mapPath: store.getState().mapPath,
-        listedToken: (alias) => parts.listedToken(from, alias),
+        listedToken: (alias) => parts.listedToken(from, alias) ?? parts.besideToken(from, alias),
         ownerOf: ownerIn(seats, store),
         tokens: store.getState().objects.tokens,
       }),
@@ -75,10 +92,12 @@ export class SceneDice {
 
   start(): void {
     this.share.start(this.ports.tab().dice());
+    this.asks.start();
   }
 
   stop(): void {
     this.share.stop();
+    this.asks.stop();
   }
 
   /** Reads the speakers' artwork again: its reference may go out another way now (without a stored id). */
@@ -86,8 +105,9 @@ export class SceneDice {
     this.speakers.clear();
   }
 
-  receive(from: string, message: PlayerRoll): void {
-    this.rolls.receive(from, message);
+  receive(from: string, message: PlayerRoll | RollAnswer): void {
+    if (message.t === 'roll') this.rolls.receive(from, message);
+    else this.rolls.answer(from, message);
   }
 
   /** The token `who` may speak as in the log by `key`, or null (`LogSpeakers`). */

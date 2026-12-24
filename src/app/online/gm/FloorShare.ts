@@ -3,6 +3,8 @@ import type { ShownRollToken } from '../../services/playerRollSource';
 import { isLit, LIGHTING_REFUSAL, type AtlasPlayerSettings } from './atlasLighting.ts';
 import { playable, type SceneState } from './atlasView.ts';
 import { dragRulerPaths, PlayerDragRulers, type RulerPaths } from './dragRulers.ts';
+import { BelowModels } from './below/BelowModels.ts';
+import { BelowView } from './below/BelowView.ts';
 import { readFloorImages } from './floorImages.ts';
 import { readFloorVideo } from './floorVideo.ts';
 import { floorPlacement, floorWorldSize } from './floorPlacement.ts';
@@ -14,25 +16,26 @@ import type { FloorSharePorts } from './floorPorts.ts';
 import type { FloorStore } from './floorStore.ts';
 import type { SceneChange } from './sceneSignal.ts';
 import type { ListedPin } from './pins/ReadablePins.ts';
+import type { WriteLane } from './waitingWrites.ts';
 import { MarkShare } from './MarkShare.ts';
 import { PlayerMeasures } from './playerMeasures.ts';
-import { sceneWalls, type MapSize, type MoveContext } from './moveCheck.ts';
+import type { MapSize } from './moveCheck.ts';
+import { moveContexts } from './moveContexts.ts';
 import { ownerIn } from './seatSource.ts';
 import { PlayerDrawings } from './playerDrawings.ts';
 import { ClearedPlayers } from './playerDrawingsClear.ts';
 import { PlayerMoves } from './playerMoves.ts';
 import { PlayerTurns } from './playerTurns.ts';
 import { PlayerDoorAsks, type DoorAskShown } from './doors/PlayerDoorAsks.ts';
-import { playerMoveDistance } from './playerTurnMoves.ts';
-import { movesOutOfTurn } from './turnShare.ts';
+import { PlayerFollows } from './playerFollows.ts';
 import { RulesShare } from './RulesShare.ts';
 import type { TokenShare } from './TokenShare.ts';
-import { levelObjects } from '../../levels/levelObjects';
 import { levelBackground } from '../../levels/levelEdits';
 import { viewedLevelId } from '../../levels/sceneLevels';
 import { drawCell } from '../../annotations/drawSizes';
 import { isVideoMapPath, videoMimeType } from '../../pixi/mosaicCanvas/video/videoMapFiles';
 import { isHistoryTravelling } from '../../stores/history';
+import { heldOnWindow, windowDragWays } from '../../playerMoves/heldOnWindow';
 import { sceneDiceShelf, sharedDiceRow } from './diceRowShare.ts';
 import { t } from '../../i18n';
 
@@ -58,11 +61,14 @@ export class FloorShare {
   private refusal: string | null = null;
   /** The id the next scene keeps: references made again (`refreshAssets`) are no new scene. */
   private keepId: string | null = null;
+  /** What the floor's open parts show of the floors below it; null where nothing draws it. */
+  private readonly below: BelowView | null;
   /** What each set of eyes sees of the floor. */
   private readonly pictures: FloorPictures;
   private readonly rules: RulesShare;
   private readonly moves: PlayerMoves;
   private readonly turns: PlayerTurns;
+  private readonly follows: PlayerFollows;
   /** Players' asks to open this floor's doors, and their tokens' bumps. */
   private readonly doors: PlayerDoorAsks;
   private readonly measures: PlayerMeasures;
@@ -71,8 +77,8 @@ export class FloorShare {
   private readonly drawings: PlayerDrawings;
   /** Whose drawings the GM cleared: what such a player is drawing just then goes with them. */
   private readonly cleared = new ClearedPlayers();
-  /** Whether a player's own request is being written now: what it removes is no clearing by the GM. */
-  private dealing = false;
+  /** Where the floor's players' follows, drawings and measurements are written, or wait. */
+  private readonly writes: WriteLane;
   private readonly dragRulers: PlayerDragRulers;
   /** What follows the scene message: the pictures, the rules and the marks, in the order they take a scene and are sent again. */
   private readonly feeds: FeedGroup;
@@ -86,16 +92,23 @@ export class FloorShare {
     const cursorsShown = (): boolean => settings().showCursors;
     const playersDraw = (): boolean => settings().playersDraw === true;
     const accent = (): string | null => ports.atlas().accent;
+    const { belowPictures } = ports;
+    this.below = belowPictures === undefined ? null : new BelowView({ pictures: belowPictures, stored: ports.stored, randomId: () => ports.randomId(), changed: () => this.pictures.follow('below') });
     this.pictures = new FloorPictures(store, ports, {
-      rulers: (): RulerPaths => dragRulerPaths(store.getState(), ports.gmDragRuler?.() ?? null, this.moves.dragStarts()),
-      // A held token no player drags is held by the GM's own pointer
-      holder: (tokenId) => (cursorsShown() ? this.moves.draggerOf(tokenId) ?? GM_MARKS : undefined),
+      // Every mark on a token is told by the pictures; the GM's canvas and settings, by which marks stand at all, change with these two alone
+      changed: (change) => (change === 'store' || change === 'atlas' ? this.marks.update() : this.marks.seenChanged()),
+      rulers: (): RulerPaths => dragRulerPaths(store.getState(), ports.gmDragRuler?.() ?? null, new Map([...this.moves.dragWays(), ...windowDragWays(store)])),
+      // A held token no player drags is held by the GM's own pointer, or by a finger on the player window, which has no cursor
+      holder: (tokenId) => (cursorsShown() && !heldOnWindow(store, tokenId) ? this.moves.draggerOf(tokenId) ?? GM_MARKS : undefined),
       drawnBy: (player, above) => (playersDraw() ? this.drawings.mine(player, above) : null),
       map: () => this.mapSize,
+      below: this.below === null ? undefined : { current: () => this.below?.current ?? null, models: new BelowModels(store, { lightingSource: () => ports.lightingSource(), cell: () => ports.tokenSource()?.getGridOptions()?.size ?? store.getState().grid?.size ?? 0 }) },
     });
     // The players of this floor: each sees the floor their own token stands on.
     const seated = (player: string): boolean => seats?.onlinePlayers().includes(player) === true;
+    const writes = (this.writes = ports.waits.lane());
     this.drawings = new PlayerDrawings(store, {
+      writes,
       send: (body, to) => ports.send(body, to),
       now: () => ports.now(),
       allowed: playersDraw,
@@ -109,21 +122,10 @@ export class FloorShare {
     this.rules = new RulesShare(store, {
       ...ports, accent, cursorsShown, doors: doorsAllowed, rollDice: () => mapRollDice(ports.dice?.() ?? null), draw, diceRow: () => sharedDiceRow(sceneDiceShelf(ports.mapLayers(), store)),
     });
-    // A player acts on tokens their own picture lists, and on none where they are not placed on this floor: a refusal tells where a token stands only to someone who sees it
-    const context = (from: string): Omit<MoveContext, 'tokens'> => ({
-      scene: this.pictures.of(from)?.tokens.listedScene ?? null,
-      listedToken: (alias) => this.pictures.of(from)?.tokens.listedToken(alias),
-      ownerOf,
-      map: this.mapSize,
-      // The walls of this floor, on which every token of its list stands
-      walls: sceneWalls(levelObjects(store.getState()).walls, this.scene?.lit === true, this.mapSize),
-      paused: () => ports.atlas().paused,
-      outOfTurn: (tokenId) => movesOutOfTurn(store.getState(), { movesOnTurn: settings().movesOnTurn === true, definitions: ports.tokenRules?.()?.resources ?? [] }, tokenId),
-      // A player's drop counts towards the turn's movement as the GM's own drag does (`DragRuler.countDrop`)
-      turnMove: (tokenId, from, to) => (ports.tokenMoves?.()?.rules().countPerTurn === true ? playerMoveDistance(store.getState(), ports.measurement?.() ?? null, tokenId, from, to) : null),
-    });
-    this.moves = new PlayerMoves(store, { ...ports, context });
+    const context = moveContexts({ store, ports, tokensOf: (from) => this.pictures.of(from)?.tokens, ownerOf, map: () => this.mapSize, lit: () => this.scene?.lit === true });
+    this.moves = new PlayerMoves(store, { ...ports, context, artFloors: () => this.below?.artFloors });
     this.turns = new PlayerTurns(store, { ...ports, context, gmHolds: (state) => this.moves.gmHolds(state) });
+    this.follows = new PlayerFollows(store, { context, writes, now: () => ports.now(), playerToken: (id) => this.claimed(id) });
     this.doors = new PlayerDoorAsks(store, {
       allowed: doorsAllowed,
       scene: () => this.tokens.listedScene,
@@ -135,13 +137,12 @@ export class FloorShare {
       ...(ports.askDoor !== undefined && { ask: (shown: DoorAskShown) => ports.askDoor?.(shown) ?? (() => undefined) }),
       bump: (tokenId, dx, dy) => ports.bumpToken?.(tokenId, dx, dy),
     });
-    this.measures = new PlayerMeasures(store, { now: () => ports.now(), seated, scene: () => this.sceneId, map: () => this.mapSize });
+    this.measures = new PlayerMeasures(store, { writes, now: () => ports.now(), seated, scene: () => this.sceneId, map: () => this.mapSize });
     // An aura names its token by the id the token list gives it
     this.marks = new MarkShare({
       ...ports, accent, cursorsShown, tokenAlias: (tokenId) => this.tokens.alias(tokenId), keptBy: (measure) => this.measures.told(measure),
       gmMarks: () => ports.gmMarks?.() ?? null,
-      audiences: (seen) => this.pictures.markAudiences(seen),
-      playersOf: (key) => ports.routes.members(key),
+      audiences: () => this.pictures.markAudiences(),
       // A drawing under way is followed only where a request to make it would be taken.
       strokesTaken: (player, scene) => (this.drawings.refusal(player, scene) === null ? { cell: drawCell(store.getState().grid) } : null),
       fog: () => this.pictures.party.layers.committedFog(),
@@ -165,11 +166,18 @@ export class FloorShare {
     return this.mapSize;
   }
 
+  /** The world the floor's open parts look over, which sight on it reaches across; null while they show nothing below. */
+  get openWorld(): MapSize | null {
+    return this.below?.current?.view.world ?? null;
+  }
+
   start(): void {
     void this.update(this.store.getState(), 'atlas');
   }
 
   stop(): void {
+    this.writes.forget();
+    this.below?.stop();
     void this.pictures.stop();
     this.moves.stop();
     this.doors.stop();
@@ -178,8 +186,8 @@ export class FloorShare {
   }
 
   /**
-   * Something players see changed (`SceneSignal`), `scene` being the store's state: the GM's marks follow it,
-   * then the scene and each picture; players' drags and door asks follow the store, and the rules the grid,
+   * Something players see changed (`SceneSignal`), `scene` being the store's state: the scene and each picture
+   * follow it, and the marks the pictures; players' drags and door asks follow the store, and the rules the grid,
    * the map and Atlas. The GM's sight is the picture of the floor the renderer draws alone, and changes no more
    * than what each picture shows and to whom the GM's measurements are told.
    */
@@ -187,10 +195,8 @@ export class FloorShare {
     const state = this.store.onFloor(scene);
     if (change === 'sight') {
       if (!this.ports.source().followsSight || !playable(state)) return;
-      this.marks.seenChanged();
       return this.pictures.follow(change);
     }
-    this.marks.update();
     void this.update(state, change);
     if (change === 'store') {
       this.moves.storeChanged(state);
@@ -215,8 +221,8 @@ export class FloorShare {
     return this.moves.draggerOf(tokenId);
   }
 
-  /** Who owns which token, which tokens are player tokens or who is connected changed, or what players see of the map beside its tokens. */
-  follow(change: Extract<PictureChange, 'owners' | 'layers'>): void {
+  /** Who owns which token, which tokens are player tokens or who is connected changed, what players see of the map beside its tokens, or what they are asked for. */
+  follow(change: Extract<PictureChange, 'owners' | 'layers' | 'asks'>): void {
     this.pictures.follow(change);
   }
 
@@ -225,6 +231,7 @@ export class FloorShare {
     this.moves.playerLeft(player);
     this.doors.playerLeft(player);
     this.marks.playerLeft(player);
+    this.writes.forget(player);
     this.drawings.playerLeft(player);
     this.pictures.playerLeft(player);
   }
@@ -235,6 +242,7 @@ export class FloorShare {
     this.keepId = this.scene?.id ?? null;
     this.key = null;
     this.pictures.follow('assets');
+    this.below?.refreshAssets();
     void this.update(this.store.getState(), 'atlas');
   }
 
@@ -256,21 +264,17 @@ export class FloorShare {
    */
   receive(from: string, message: PlayerMessage): void {
     // What a player does with tokens is read by their picture: a player who reached the floor while it read its map is placed first.
-    if (message.t === 'move' || message.t === 'drag' || message.t === 'drag-cancel' || message.t === 'turn') this.pictures.seat(from);
+    if (message.t === 'move' || message.t === 'drag' || message.t === 'drag-cancel' || message.t === 'turn' || message.t === 'follow') this.pictures.seat(from);
     if (message.t === 'move') return this.moves.receive(from, message);
     if (message.t === 'drag') return this.moves.drag(from, message);
     if (message.t === 'drag-cancel') return this.moves.dragCancel(from, message);
     if (message.t === 'turn') return this.turns.receive(from, message);
+    if (message.t === 'follow') return this.follows.receive(from, message);
     if (message.t === 'door-ask' || message.t === 'bump') return this.doors.receive(from, message);
     if (message.t === 'laser' || message.t === 'measure' || message.t === 'cursor' || message.t === 'stroke') return this.marks.receive(from, message);
     if (message.t === 'measure-keep' || message.t === 'measure-drop') return this.measures.receive(from, message);
-    if (message.t === 'draw-points' || message.t === 'draw-add' || message.t === 'draw-text' || message.t === 'draw-change' || message.t === 'draw-remove' || message.t === 'draw-erase') {
-      this.dealing = true;
-      try {
-        return this.drawings.receive(from, message);
-      } finally {
-        this.dealing = false;
-      }
+    if (message.t === 'draw-points' || message.t === 'draw-add' || message.t === 'draw-text' || message.t === 'draw-stamp' || message.t === 'draw-change' || message.t === 'draw-remove' || message.t === 'draw-erase') {
+      return this.drawings.receive(from, message);
     }
     if (message.t === 'resync') this.feeds.resync(from, message);
   }
@@ -297,11 +301,18 @@ export class FloorShare {
     return this.store.getState().mapPath === mapPath ? this.pictures.seers(mapPath, tokenId) : [];
   }
 
+  /** Whether players know a token as a player token. */
+  private claimed(tokenId: string): boolean {
+    const { mapPath, objects } = this.store.getState();
+    const token = objects.tokens[tokenId];
+    return mapPath !== null && token !== undefined && (this.ports.seats?.claimOf(mapPath, tokenId, token) ?? null) !== null;
+  }
+
   private async update(state: SceneState, change: SceneChange): Promise<void> {
     if (!playable(state)) return this.pictures.mapLoading();
     const cleared = this.cleared.look(state);
     // Not what a player's own request removed, and not what an undo took back.
-    if (cleared.size > 0 && !this.dealing && !isHistoryTravelling(this.store)) this.marks.dropStrokes(cleared);
+    if (cleared.size > 0 && !this.drawings.dealing && !isHistoryTravelling(this.store)) this.marks.dropStrokes(cleared);
     const lit = isLit(state);
     const refusal = lit && this.ports.lightingSource() === null ? LIGHTING_REFUSAL : null;
     if (refusal !== null) {
@@ -319,7 +330,8 @@ export class FloorShare {
     const placement = floorPlacement(state, level, background);
     const key = JSON.stringify([state.mapPath, level, background, lit, floor ?? null, placement]);
     if (key === this.key) {
-      this.dragRulers.update(state, this.moves.dragStarts());
+      this.dragRulers.update(state, this.moves.dragWays());
+      this.below?.follow(state, this.mapSize);
       return this.pictures.follow(change);
     }
     this.key = key;
@@ -343,6 +355,7 @@ export class FloorShare {
   }
 
   private publish(scene: SharedScene | null, size: MapSize | null): void {
+    if (scene?.id !== this.scene?.id) this.writes.forget();
     this.scene = scene;
     this.mapSize = size;
     this.moves.sceneChanged();
@@ -355,5 +368,6 @@ export class FloorShare {
     this.pictures.assign();
     this.resend();
     this.feeds.setScene(scene);
+    this.below?.follow(this.store.getState(), scene === null ? null : size);
   }
 }

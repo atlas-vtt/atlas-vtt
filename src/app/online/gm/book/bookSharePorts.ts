@@ -6,11 +6,13 @@ import type { ArmedCards } from '../armedCards.ts';
 import type { AssetStoring } from '../assets/assetUses.ts';
 import type { Timers } from '../companionTimers.ts';
 import type { FogPictureFile } from '../fogPicture.ts';
+import type { LightDrawer } from './lightPicture.ts';
 import type { KnownPlayer, OwnedToken } from '../ownership.ts';
 import type { VaultImage } from '../TokenShare.ts';
 import type { BookScene } from './bookScene.ts';
 import type { ResourceEdit } from './resourceEdit.ts';
 import type { ResourceAnswer } from './resourceWrites.ts';
+import type { LibraryCharacter } from '../offMap/libraryCharacter.ts';
 import type { RestGate } from './restGate.ts';
 import type { StatblockWriteOutcome } from './statblockGate.ts';
 import type { FileStat, WorldMapAnswer } from './worldMap.ts';
@@ -30,6 +32,10 @@ export interface BookSharePorts extends Timers {
   ownerOf(tokenId: string, token: OwnedToken | undefined): string | undefined;
   /** The characters (library token ids) the campaign gives a player (`Ownership.charactersOf`). */
   charactersOf(player: string): readonly string[];
+  /** The name of a library token, or null for one that is gone; without it only characters in the scene are named. */
+  characterName?(characterId: string): string | null;
+  /** The characters the campaign gives a player, as their library tokens hold them, for one no shared scene has shown yet; `resolved` reads a statblock note. */
+  libraryCharacters?(player: string, resolved: (path: string) => ResolvedStatblock | null | undefined): readonly LibraryCharacter[];
   readImage(path: string): Promise<VaultImage | null>;
   /** How players are handed assets the store keeps for them; without it they are handed none. */
   stored?: AssetStoring | undefined;
@@ -39,8 +45,12 @@ export interface BookSharePorts extends Timers {
   worldMap(): Promise<WorldMapAnswer>;
   /** The vault's picture at a path as players may be sent it as the fog of a map of the book; without it that fog is plain. */
   readFogPicture?(path: string): Promise<FogPictureFile | null>;
+  /** Draws the lights of a map of the book players see all of; without it such a map shows by its ambient light alone. */
+  drawLights?: LightDrawer | undefined;
   /** The log entries that tell who found readable pins, by `foundPinKey`: the world map's signs show them found. */
   foundPins?(): ReadonlyMap<string, string>;
+  /** Whether a found sign bears a tick; it does without. */
+  pinTicks?(): boolean;
   /** Tells the GM something they need to act on (a world map whose image cannot be sent). */
   notice(text: string): void;
   /** The quests of the campaign being played, as players read them: the same for every character. */
@@ -55,6 +65,8 @@ export interface BookSharePorts extends Timers {
   writeStatblock(path: string, patches: readonly NotePatch[]): Promise<StatblockWriteOutcome>;
   /** The text a link in an ability's name of a statblock note names (a heading of the note, another note), or null where there is none. */
   readStatblockLink?(path: string, link: string): Promise<string | null>;
+  /** A player was sent their statblock, or none. */
+  statblockSent?(): void;
   /** The width of the statblock panel beside a note on this device, which the players' cards are laid out at; unset, a default. */
   statblockPanelWidth?(): number | undefined;
   /** Atlas's recovery buttons of the characters players play: what each offers, a request checked, a rest taken. */

@@ -80,12 +80,12 @@ export interface TemplatePlaces {
 }
 
 /** Atlas held in memory: away unless a test hands one in, and set anew as a test makes it come and go. */
-export function atlasSource(atlas: Atlas | null = null, { app, listed = null }: TemplatePlaces = {}): AtlasSource & { absence: () => AtlasAbsence | null; set: (next: Atlas | null) => void } {
+export function atlasSource(atlas: Atlas | null = null, { app, listed = null }: TemplatePlaces = {}): AtlasSource & { absence: () => AtlasAbsence; set: (next: Atlas | null) => void } {
   let current = atlas;
   const listeners = new Set<() => void>();
   return {
     getSnapshot: () => current,
-    absence: () => (current ? null : 'missing'),
+    absence: () => (current ? 'older' : 'missing'),
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

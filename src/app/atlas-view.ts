@@ -5,7 +5,7 @@ import { SceneOpenHistory } from './services/sceneOpenHistory';
 import { createViewAtlasStore, ViewAtlasStore } from './storeFactory';
 import { getHistoryStore, runUntracked, type HistoryState } from './stores/history';
 import { withoutExploredEdits } from './stores/exploredEditHistory';
-import { withoutTokens } from './stores/forgottenTokens';
+import { withoutTokens, withTokensChanged } from './stores/forgottenTokens';
 import { createTabMetaStore, type TabMetaStore } from './stores/tabMetaStore';
 import type { SceneTab } from './types/sceneTabTypes';
 import type AtlasVTTPlugin from '../../main';
@@ -486,6 +486,12 @@ export class AtlasView extends FileView {
   forgetTokens(goes: Parameters<typeof withoutTokens>[1]): void {
     getHistoryStore(this.store)?.setState((history) => withoutTokens(history, goes));
     for (const [tabId, kept] of this.temporalCache) this.temporalCache.set(tabId, withoutTokens(kept, goes));
+  }
+
+  /** Changes tokens in every history this view keeps as Atlas changed them outside the GM's steps (`withTokensChanged`). */
+  changeTokensInHistory(change: Parameters<typeof withTokensChanged>[1]): void {
+    getHistoryStore(this.store)?.setState((history) => withTokensChanged(history, change));
+    for (const [tabId, kept] of this.temporalCache) this.temporalCache.set(tabId, withTokensChanged(kept, change));
   }
 
   /** Save the current viewport position/zoom for a tab. */

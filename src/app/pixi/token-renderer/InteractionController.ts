@@ -21,6 +21,7 @@ import { abandonHistoryTransaction, beginHistoryTransaction, endHistoryTransacti
 import { EventEmitter } from '../../utils/typedEmitter';
 import type { ConditionDefinition } from '../../types/collectionSettingsTypes';
 import { copyDragSelection } from './dragCopy';
+import { DragFollowers } from './DragFollowers';
 import type { DragRuler } from './DragRuler';
 import type { TokenMovement } from './tokenMovement';
 import { isSecondaryPress } from '../utils/pointerButtons';
@@ -40,6 +41,7 @@ import { deviceProfile } from '../../platform/deviceProfile';
 import type { SelectionAction } from '../../selection/selectionActions';
 import { selectionMenu } from '../../selection/selectionMenu';
 import { tokenActions, type TokenActionHost } from '../../selection/tokenActionList';
+import { openMapRingPanel } from '../../ringPanel/MapRingPanel';
 import { picksMore } from '../../annotations/selectMore';
 import { pasteAtViewCentre } from '../../selection/wholeSelection';
 import { toolSwitch } from '../../types/toolSwitches';
@@ -113,6 +115,7 @@ export class InteractionController {
   private onTokensLiftedChange?: (tokenIds: string[]) => void;
   private updateHandlePositions?: () => void;
   private dragRuler?: DragRuler;
+  private readonly followers = new DragFollowers();
   /** The map's movement rules and its tokens' speeds (`tokenMovement`); a view without them moves tokens as ever. */
   private movement?: TokenMovement;
   /** Where a lost pointer is heard while the pointer is down (`watchLostPointer`). */
@@ -375,6 +378,7 @@ export class InteractionController {
       const target = { x: initPos.x + dx, y: initPos.y + dy };
       const at = walls ? walls.follow(state, id, current[id] ?? initPos, target) : target;
       current[id] = at;
+      this.followers.moved(state, id, at);
       return [{ id, x: at.x, y: at.y }];
     });
 
@@ -413,6 +417,7 @@ export class InteractionController {
     this.reportHeld(this.dragState.dragIds);
     this.startDragRuler(this.dragState.dragIds[grabbedIndex]);
     this.dragState.walls = sessionDragWalls(this.store.getState(), this.mapSize());
+    this.followers.begin(this.store.getState(), this.mapSize(), this.dragState.dragIds);
     this.dragState.current = {};
   }
 
@@ -563,7 +568,12 @@ export class InteractionController {
         const from = this.dragState.initialPositions[id];
         return from ? [{ id, from, to: { x, y } }] : [];
       }));
-      if (tokenUpdates.length > 0) stepHeld = dropTokensOnStairs(this.store, tokenUpdates, menuAt, this.artFloors?.());
+      const along = this.followers.drop(state, tokenUpdates);
+      for (const { id, at, path } of along) {
+        this.places?.glide(id, at.x, at.y);
+        this.dragRuler?.countWay(id, path);
+      }
+      if (tokenUpdates.length > 0) stepHeld = dropTokensOnStairs(this.store, tokenUpdates, menuAt, this.artFloors?.(), along.map(({ id, at }) => ({ id, ...at })));
       
       // Update UI
       this.onSelectionUpdate?.();
@@ -621,6 +631,7 @@ export class InteractionController {
         screenX: at.x,
         screenY: at.y,
       }),
+      ringPanel: (ids, at) => openMapRingPanel(this.obsApp, this.store, ids, at),
     };
   }
 

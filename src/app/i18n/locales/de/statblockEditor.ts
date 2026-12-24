@@ -336,6 +336,8 @@ export const statblockEditor: Translation = {
   'statblockEditor.token.noRing': '{name} hat keinen Ring.',
   'statblockEditor.token.none': 'Noch keine Tokens in dieser Sammlung.',
   'statblockEditor.token.ring': 'Ring',
+  'statblockEditor.token.ringNoToken': 'Dieses Bild gehört zu keinem Token',
+  'statblockEditor.token.ringNoArt': 'Zuerst ein Token-Bild hinzufügen',
   'statblockEditor.token.search': 'Tokens durchsuchen',
   'statblockEditor.token.statblockImage': 'Bild des Statblocks',
   'statblockEditor.token.tokens': 'Tokens',
@@ -353,6 +355,8 @@ export const statblockEditor: Translation = {
   'statblockEditor.useTemplate': 'Vorlage verwenden',
   'statblockEditor.useTyped': '{value} verwenden',
   'statblockEditor.usedByCollection': 'Von dieser Sammlung verwendet',
+  'statblockEditor.uses': 'Anwendungen',
+  'statblockEditor.usesBack': 'Zurück nach',
   'statblockEditor.whatItDoes': 'Was es bewirkt',
   'statblockEditor.whereFrom': 'Woher {name} kommt',
 };

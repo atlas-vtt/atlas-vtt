@@ -6,6 +6,7 @@ import type { ExperimentalFeatureId } from '../../experimental/experimentalFeatu
 import { readToolbarLayout, type StoredToolbarLayout } from '../../toolbar/toolbarLayout';
 import { readDungeonGeneratorSettings } from '../../dungeons/generatorSettings';
 import { readSharedSoundRoots } from '../../soundLibrary/soundRootsStore';
+import { IRON_RING_ID } from '../../tokenLooks/builtInRings';
 import { isRecord } from '../../utils/guards';
 import { readSoundSettings } from '../soundSettings';
 import { readTableTvSettings } from '../tableTvSettings';
@@ -97,6 +98,11 @@ export const SYNCED_PREFERENCES = {
   fogEdge: fields('synced', 'fogEdge', readFogEdge),
   /** When a dragged token shows how far it has moved: always, only while a fight runs, or never. */
   dragDistance: whole('synced', 'dragDistance', readDragDistance),
+  /**
+   * The ring tokens without a choice of their own wear: any ring's id, or null for none. An id the ring library
+   * lacks is kept (sync may bring its ring later); until then tokens wear iron.
+   */
+  tokenRing: whole('synced', 'tokenRing', (stored): string | null => (stored === null || (typeof stored === 'string' && stored !== '') ? stored : IRON_RING_ID)),
   /** The GM's tracker is a compact list without portraits. */
   initiativeCompact: flag('initiativeCompact', false),
   experimental,

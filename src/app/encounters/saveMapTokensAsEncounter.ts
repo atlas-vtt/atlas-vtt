@@ -5,7 +5,8 @@ import type { TokenEntity, TokenStateSnapshot } from '../types';
 import type { GridSystem } from '../grid/GridSystem';
 import { tokenToFile } from '../resources/resourceFileFormat';
 import { libraryTokenOf } from '../characters/playerCharacters';
-import { AssetService } from '../services/AssetService';
+import { AssetService, type TokenAsset } from '../services/AssetService';
+import { carriedLook, lookLibraryOf } from '../tokenLooks/resolveLook';
 import { captureFormation, formationGridFromOptions } from './encounterFormation';
 import { saveEncounter, type EncounterTokenDraft } from './encounterSaveService';
 import { t } from '../i18n';
@@ -18,10 +19,13 @@ function orderByCentroidDistance(tokens: TokenEntity[]): TokenEntity[] {
   return [...tokens].sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
 }
 
-/** The token's state as the encounter's file holds it; where it is put down is the encounter's to say. */
-function snapshotTokenState(token: TokenEntity): TokenStateSnapshot {
+/**
+ * The token's state as the encounter's file holds it; where it is put down is the encounter's to say. The
+ * encounter travels without the library token (`carriedLook`), so it takes that one's look along.
+ */
+function snapshotTokenState(token: TokenEntity, library: TokenAsset | null): TokenStateSnapshot {
   const { id: _id, x: _x, y: _y, instanceNumber: _instanceNumber, offMap: _offMap, ...state } = token;
-  return tokenToFile(state) as TokenStateSnapshot;
+  return tokenToFile({ ...state, ...carriedLook(token, library) }) as TokenStateSnapshot;
 }
 
 /**
@@ -65,7 +69,8 @@ export async function saveMapTokensAsEncounter(
       imagePath: token.imagePath,
       cell: slots[index]!.cell,
       offset: slots[index]!.offset,
-      state: snapshotTokenState(token),
+      // The look it shows on the map, whichever library token the encounter names
+      state: snapshotTokenState(token, lookLibraryOf(token, (id) => library.find((asset) => asset.id === id), (art) => library.find((asset) => asset.imagePath === art))),
     };
     if (token.size !== undefined) draft.size = token.size;
     if (character?.statblockPath) draft.statblockPath = character.statblockPath;

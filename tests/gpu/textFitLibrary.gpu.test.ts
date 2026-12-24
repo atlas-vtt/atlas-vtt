@@ -16,7 +16,7 @@ import { memoryCampaigns } from '../mocks/memoryCampaigns';
 import { questVault } from '../mocks/questVault';
 import { DAY, mountDashboard, paintedMap } from './dashboardHarness';
 import { mountTablesWindow, RARITY_SETTINGS, TABLE_SETTINGS, TABLES_THEME } from './randomTablesHarness';
-import { openCreateCollection, openCreator, openLibrary, releaseLibrarySurfaces } from './textFitLibrarySurfaces';
+import { openCreateCollection, openCreator, openCreatorRingPanel, openLibrary, releaseLibrarySurfaces } from './textFitLibrarySurfaces';
 import { LANGUAGES, describeMisfits, textMisfits } from './textFit';
 
 const views = vi.hoisted(() => {
@@ -194,6 +194,7 @@ const SURFACES: ReadonlyArray<{ name: string; open: (size: Size) => Promise<Elem
   { name: 'asset manager, encounters', open: () => openLibrary('encounters', 'rest') },
   { name: 'asset manager, maps', open: () => openLibrary('maps', 'rest') },
   { name: 'token creator', open: () => openCreator('token') },
+  { name: 'token creator, ring panel', open: openCreatorRingPanel },
   { name: 'map creator', open: () => openCreator('map') },
   { name: 'create collection', open: () => openCreateCollection('details') },
   { name: 'create collection, own system', open: () => openCreateCollection('custom') },

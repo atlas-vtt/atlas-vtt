@@ -52,6 +52,8 @@ export const reader = {
   'reader.display.margins.vertical': 'Oben & unten',
   'reader.display.layers': 'PDF-Ebenen',
   'reader.display.layersReset': 'Zurücksetzen',
+  'reader.display.pairing.alone': 'Seite 1 allein, dann 2 und 3 zusammen',
+  'reader.display.pairing.together': 'Seiten 1 und 2 zusammen, dann 3 und 4',
   'reader.side.contents': 'Inhalt',
   'reader.side.bookmarks': 'Lesezeichen',
   'reader.side.highlights': 'Markierungen',

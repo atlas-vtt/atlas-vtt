@@ -21,6 +21,7 @@ import { tokenCenterShift } from '../../grid/gridPlacement';
 import type { Point } from '../../grid/hexGeometry';
 import { formatDistance, type MeasurementSettings } from '../../grid/measurementFormat';
 import { movedThisTurn } from '../../initiative/movedThisTurn';
+import { fightAround } from '../../initiative/playersFight';
 import { dragMove, movedGameUnits, type DragMove } from '../../measure/dragMovement';
 import type { ViewAtlasState } from '../../storeFactory';
 import type { LayerVisibility } from '../playerSafeFrame';
@@ -64,7 +65,8 @@ export class DragRuler {
     private readonly store: Pick<StoreApi<ViewAtlasState>, 'getState'>,
     private readonly settingsProvider: () => MeasurementSettings,
     private readonly tokenVisible: (tokenId: string) => boolean = () => true,
-    private readonly shown: () => boolean = () => true,
+    /** Whether a drag shows its distance, by whether a fight runs. */
+    private readonly shown: (fightRuns: boolean) => boolean = () => true,
     private readonly movement: Pick<TokenMovement, 'rules' | 'speedOf'> | null = null,
   ) {}
 
@@ -102,10 +104,15 @@ export class DragRuler {
     });
   }
 
+  /** A token players see is measured as they know the fight: its ruler, which they see too, would tell of one that began with a hidden turn. */
+  private shows(): boolean {
+    return this.shown(fightAround(this.store.getState(), this.tokenId)?.isActive === true);
+  }
+
   /** The path the ruler shows now, or null while it shows none (no drag, one that has not left its start, or distances switched off). */
   path(): DragRulerPath | null {
     const landing = this.landing;
-    if (!this.tokenId || !landing || !this.shown() || this.waypoints.every(point => samePoint(point, landing))) return null;
+    if (!this.tokenId || !landing || !this.shows() || this.waypoints.every(point => samePoint(point, landing))) return null;
     return { tokenId: this.tokenId, points: [...this.waypoints, landing] };
   }
 
@@ -136,6 +143,14 @@ export class DragRuler {
     for (const [distance, tokenIds] of moved) this.store.getState().countTurnMove(tokenIds, distance);
   }
 
+  /** Counts what a token that came along behind the dragged one moved in the running turn, on its own way through `path`; as `countDrop`, in the drag's history transaction. */
+  countWay(id: string, path: readonly Point[]): void {
+    if (!this.movement?.rules().countPerTurn) return;
+    const settings = this.settingsProvider();
+    const distance = movedGameUnits(this.cost(path, this.gridSystem.getOptions(), settings, this.tokenSize(id)), settings);
+    if (distance !== null && distance > 0) this.store.getState().countTurnMove([id], distance);
+  }
+
   /** Players never see the ruler of a token hidden from them, or of one they do not see (`isSeen`, with dynamic lighting), nor see it leave. */
   getPlayerViewLayers(isSeen: (tokenId: string) => boolean = () => true): LayerVisibility[] {
     const token = this.token(this.tokenId ?? this.leftTokenId);
@@ -152,7 +167,7 @@ export class DragRuler {
   refreshVisibility(): void {
     const landing = this.landing;
     if (!this.tokenId || !landing) return;
-    const visible = this.shown() && this.tokenVisible(this.tokenId) && this.waypoints.some((point) => !samePoint(point, landing));
+    const visible = this.shows() && this.tokenVisible(this.tokenId) && this.waypoints.some((point) => !samePoint(point, landing));
     for (const layer of this.view.layers) layer.visible = visible;
   }
 
@@ -167,7 +182,7 @@ export class DragRuler {
     event.preventDefault();
     event.stopPropagation();
     const last = this.waypoints[this.waypoints.length - 1];
-    if (event.repeat || !this.landing || !this.shown() || (last && samePoint(last, this.landing))) return;
+    if (event.repeat || !this.landing || !this.shows() || (last && samePoint(last, this.landing))) return;
     this.waypoints.push(this.landing);
     this.redraw();
   };

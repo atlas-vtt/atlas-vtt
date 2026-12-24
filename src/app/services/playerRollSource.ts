@@ -4,6 +4,7 @@ import { nameShownToPlayers } from '../pixi/token-renderer/nameplateVisibility';
 import { tokenDisplayName } from '../pixi/token-renderer/tokenDisplayName';
 import type { PreparedDiceRoll, RollSourcePresentation } from '../react/components/dice/diceSourcePresentation';
 import type { TokenEntity } from '../types';
+import type { LookSubject } from '../tokenLooks/lookSource';
 
 /** A token the players' picture shows, as a roll may name it: plain data read from the map. */
 export interface ShownRollToken {
@@ -14,6 +15,8 @@ export interface ShownRollToken {
   readonly imagePath: string | undefined;
   readonly showRing: boolean;
   readonly ringColor: string | undefined;
+  /** The token its portrait's look is resolved from, where the roll is shown beside the GM's map (the player window). */
+  readonly token?: LookSubject;
 }
 
 /** What a token shows of itself wherever it is named: its name, artwork and ring. */
@@ -76,6 +79,6 @@ function presentationOf(shown: ShownRollToken, view: PlayerRollView): RollSource
   const src = shown.imagePath ? view.imageSrc(shown.imagePath) : null;
   return {
     name: nameShownToPlayers(shown.name, shown, shown.mapShowsNameplates, view.showNames),
-    avatar: src ? { src, showRing: shown.showRing, ringColor: shown.ringColor } : null,
+    avatar: src ? { src, showRing: shown.showRing, ringColor: shown.ringColor, ...(shown.token && { token: shown.token }) } : null,
   };
 }

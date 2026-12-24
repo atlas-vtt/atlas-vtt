@@ -125,6 +125,13 @@ describe('a turn page by page', () => {
     expect([layer().childElementCount, layer().dataset.hides]).toEqual([0, undefined]);
   });
 
+  it('turns with a leaf after the first page was paired with the second, the view in the same place', () => {
+    mount(2);
+    dispatch({ type: 'layout', layout: 'spread', firstPagePaired: true });
+    step(1);
+    expect([leaves(), played.length]).toEqual([1, 1]);
+  });
+
   it('turns one page alone with a leaf too', () => {
     mount(2, {}, () => true, 'single');
     step(1);
@@ -181,8 +188,15 @@ describe('what turns without a leaf', () => {
 
   it('a change of layout: no leaf and no sound', () => {
     mount(1);
-    dispatch({ type: 'layout', layout: 'single' });
+    dispatch({ type: 'layout', layout: 'single', firstPagePaired: false });
     expect([leaves(), played.length]).toEqual([0, 0]);
+  });
+
+  it('the first page paired with the second right after a step, which moves the view one back: no leaf and no sound', () => {
+    mount(0);
+    step(1);
+    dispatch({ type: 'layout', layout: 'spread', firstPagePaired: true });
+    expect([leaves(), played.length]).toEqual([0, 1]);
   });
 
   it('a zoomed book: it sounds, and draws no leaf', () => {

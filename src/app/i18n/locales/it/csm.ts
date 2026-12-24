@@ -1,6 +1,9 @@
 import type { Translation } from '../../types';
 
 export const csm = {
+  "csm.abilities.hint": "Apri una di queste basi e assegna una qualsiasi delle sue note a un personaggio come capacità.",
+  "csm.abilities.removeBase": "Rimuovi base",
+  "csm.abilities.title": "Capacità da assegnare",
   "csm.close": "Chiudi impostazioni",
   "csm.conditions.add": "Aggiungi condizione",
   "csm.conditions.chooseIcon": "Scegli icona",
@@ -120,12 +123,14 @@ export const csm = {
   "csm.widgets.initiativeDesc": "Indicatore dell’ordine dei turni per gli incontri di combattimento",
   "csm.widgets.timer": "Timer",
   "csm.widgets.timerDesc": "Conto alla rovescia per incontri a tempo o pause",
+  "csm.abilities.count": { "one": "{count} capacità", "other": "{count} capacità" },
   "csm.loot.views": {
     "one": "{count} vista",
     "other": "{count} viste"
   },
   "csm.playedCampaign": "Mentre si gioca {name}, ogni mappa usa il suo sistema di gioco.",
   "csm.playedCampaignEdit": "Modifica le regole della campagna",
+  "csm.playedCampaignUseCollection": "Usa le regole della collezione",
   "csm.conditions.effectOfThis": "Effetto di questa condizione sulla visione",
   "csm.conditions.intro.touch": "Definisci le condizioni da attivare sui token. Ciascuna appare come un contrassegno sul bordo del token. Tocca un contrassegno per assegnargli un’icona e attiva # per le condizioni con un valore numerico, come Spaventato 2.",
   "csm.filters.templateFilters": "Dai modelli degli statblock",

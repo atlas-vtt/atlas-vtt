@@ -2,6 +2,13 @@ import type { Translation } from '../../types';
 
 export const initiative: Translation = {
   'initiative.card': '先攻卡片',
+  'initiative.addTurn': '再添加一个回合',
+  'initiative.playersRoll': '玩家的投骰填入先攻',
+  'initiative.playersRollHint': '在线玩家的先攻投骰会成为其参战者的数值（仅当尚无数值时）',
+  'initiative.askPlayers': '请玩家投先攻',
+  'initiative.askPlayersHint': '在线玩家会看到一个按钮，点按即可将先攻直接投入列表',
+  'initiative.rolledBy': '由 {player} 投出',
+  'initiative.typeAsked': '等待玩家投骰，点击可输入',
   'initiative.edit': '编辑先攻',
   'initiative.editHint': 'Enter 保存 · Esc 取消',
   'initiative.remove': '移出先攻',
@@ -42,7 +49,7 @@ export const initiative: Translation = {
   'initiative.turnBanner': '回合横幅',
   'initiative.turnBannerHint': '回合轮转时，短暂显示轮到谁，你和玩家都能看到',
   'initiative.movesOnTurn': '玩家只能在自己的回合移动',
-  'initiative.movesOnTurnHint': '战斗中，在线玩家只能在自己的指示物轮到回合时移动它',
+  'initiative.movesOnTurnHint': '战斗中，玩家只能在自己的指示物轮到回合时移动它',
   'initiative.bannerTurn': '回合',
   'initiative.bannerRound': '第 {round} 轮',
   'initiative.combatStarted': '战斗开始',

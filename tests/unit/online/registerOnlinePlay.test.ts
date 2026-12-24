@@ -26,8 +26,9 @@ function host(): { plugin: Plugin; children: Set<unknown>; commands: Map<string,
   const commands = new Map<string, (checking: boolean) => boolean>();
   const local = new Map<string, unknown>([['atlas-vtt:table-campaign', 'a'.repeat(24)]]);
   const plugin = {
-    app: { vault: { adapter: {} }, loadLocalStorage: (key: string): unknown => local.get(key) ?? null, saveLocalStorage: (key: string, value: unknown): void => void local.set(key, value) },
+    app: { vault: { adapter: {}, on: (): object => ({}) }, loadLocalStorage: (key: string): unknown => local.get(key) ?? null, saveLocalStorage: (key: string, value: unknown): void => void local.set(key, value) },
     register: (): void => undefined,
+    registerEvent: (): void => undefined,
     addCommand: (command: { id: string; checkCallback: (checking: boolean) => boolean }): void => void commands.set(command.id, command.checkCallback),
     addChild: <T>(child: T): T => (children.add(child), child),
   } as unknown as Plugin;

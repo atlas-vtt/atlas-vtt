@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { FormPart } from '@/app/online/gm/assets/multipartBody.ts';
 import { GrowingCopy } from '@/app/sound/codec/growingCopy';
 import { OggOpusWriter, type WrittenPage } from '@/app/sound/codec/oggOpusWriter';
 import { writeOpusHead } from '@/app/sound/codec/opusFormat';
@@ -28,9 +29,19 @@ const bytesOf = async (blob: Blob): Promise<SoundBytes> => {
   return { byteLength: all.length, read: (start, end) => Promise.resolve(all.subarray(start, end)) };
 };
 
+/** Every part, batch after batch, as it goes up. */
+const partsOf = async (live: LiveSegments): Promise<FormPart[]> => {
+  const parts: FormPart[] = [];
+  for (let next = 0; !live.doneAt(next); ) {
+    const batch = await live.batch(next);
+    parts.push(...batch.parts);
+    next = batch.next;
+  }
+  return parts;
+};
+
 const positions = async (live: LiveSegments): Promise<number[]> => {
-  const batch = await live.batch(0);
-  return batch.parts.filter((part) => part.name.endsWith('.ogg')).flatMap((part) => packetsOfSegment(part.bytes, Number(part.name.split('.')[0])).map((packet) => packet.startGranule));
+  return (await partsOf(live)).filter((part) => part.name.endsWith('.ogg')).flatMap((part) => packetsOfSegment(part.bytes, Number(part.name.split('.')[0])).map((packet) => packet.startGranule));
 };
 
 describe('a long sound in segments', () => {
@@ -40,10 +51,11 @@ describe('a long sound in segments', () => {
     expect(live.done).toBe(true);
     expect(live.pieces).toBe(1 + 4);
     expect(readSegmentManifest(new TextDecoder().decode(live.manifest))?.preSkip).toBe(PRE_SKIP);
-    const batch = await live.batch(0);
-    expect(batch.parts.map((part) => part.name)).toEqual(['manifest.json', '0.ogg', '1.ogg', '2.ogg', '3.ogg']);
-    expect(batch.next).toBe(4);
-    expect(live.bytes).toBe(batch.parts.reduce((sum, part) => sum + part.bytes.byteLength, 0));
+    // The first goes alone, so players hear the sound's start as soon as can be.
+    expect((await live.batch(0)).parts.map((part) => part.name)).toEqual(['manifest.json', '0.ogg']);
+    const parts = await partsOf(live);
+    expect(parts.map((part) => part.name)).toEqual(['manifest.json', '0.ogg', '1.ogg', '2.ogg', '3.ogg']);
+    expect(live.bytes).toBe(parts.reduce((sum, part) => sum + part.bytes.byteLength, 0));
     const starts = await positions(live);
     starts.forEach((start, index) => expect(start).toBe(index * FRAMES));
     expect(live.boundBytes).toBeGreaterThan(live.bytes);
@@ -106,7 +118,7 @@ describe('a sound in segments going up', () => {
     });
     expect(run.end).toBe('stored');
     expect(sent.flat()).toEqual(['manifest.json', ...Array.from({ length: 10 }, (_, index) => `${index}.ogg`)]);
-    // Eight segments to a batch: the store is told the true size before the batch that ends the sound.
-    expect(events).toEqual(['put 9', 'parts 8', 'settle', 'put 2', 'parts 10']);
+    // The first segment alone, then eight to a batch: the store is told the true size before the batch that ends the sound.
+    expect(events).toEqual(['put 2', 'parts 1', 'put 8', 'parts 9', 'settle', 'put 1', 'parts 10']);
   });
 });

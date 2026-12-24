@@ -3,6 +3,7 @@ import { encounterThumbnailPath } from '../encounters/encounterThumbnailFile';
 import { ATLAS_VTT_DIR } from './assetPaths';
 import type { BundleFileRole } from './collectionBundle/bundleFormat';
 import { thumbnailFiles } from './thumbnailFiles';
+import { lookPictures } from '../tokenLooks/lookPictures';
 import { assetFilePath } from './vault-sync/assetFiles';
 
 /** The scene thumbnail lives next to its map file. */
@@ -43,7 +44,8 @@ export function belongingsOf(asset: Asset, found: FoundFiles = {}): Belonging[] 
   const files = ((): Belonging[] => {
     switch (asset.type) {
       case 'token':
-        return [backing, ...thumbnails(asset.thumbnailPath, false)];
+        // A look's pictures may be the user's own or another token's too: shared, so a delete trashes only Atlas's own that nothing still shows.
+        return [backing, ...thumbnails(asset.thumbnailPath, false), ...lookPictures(asset.look).map((path) => shared(path, 'token-image'))];
       case 'map':
         return [backing, shared(asset.mapFilePath, 'background'), ...thumbnails(asset.thumbnailPath, true)];
       case 'scene':
@@ -59,7 +61,7 @@ export function belongingsOf(asset: Asset, found: FoundFiles = {}): Belonging[] 
   return files.filter((file) => file.path);
 }
 
-/** The image and thumbnails of every token among `assets`, each token's alone: a copy gets its own. */
+/** The image, thumbnails and look pictures of every token among `assets`, each token's alone: a copy gets its own. */
 export function tokenArtwork(assets: readonly Asset[]): Set<string> {
   return new Set(assets.flatMap((asset) => (asset.type === 'token' ? belongingsOf(asset).map((file) => file.path) : [])));
 }

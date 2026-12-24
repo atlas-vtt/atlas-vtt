@@ -1,23 +1,19 @@
-import { describe, expect, it, vi } from 'vitest';
-import { Sprite, Texture } from 'pixi.js';
+import { describe, expect, it } from 'vitest';
+import { Texture, type Container } from 'pixi.js';
 import { BelowTokens } from '../../../src/app/pixi/lighting/levels/BelowTokens';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../../src/app/pixi/token-renderer/tokenSizing';
 import { getTokenRingOuterDiameter } from '../../../src/app/pixi/token-renderer/tokenRingMetrics';
 import type { TokenEntity } from '../../../src/app/types';
 
-vi.mock('../../../src/app/pixi/token-renderer/tokenRingTexture', () => ({
-  loadedTokenRingTexture: (): Texture => Texture.WHITE,
-  loadTokenRingTexture: (): Promise<Texture> => Promise.resolve(Texture.WHITE),
-}));
-
-const art = { hold: () => ({ texture: Promise.resolve(Texture.WHITE), seen: true, setSeen: (): void => {}, release: (): void => {} }) };
+const art = { hold: () => ({ texture: Promise.resolve(Texture.WHITE), seen: true, setSeen: (): void => {}, onReplaced: (): void => {}, release: (): void => {} }) };
 
 function token(changes: Partial<TokenEntity>): TokenEntity {
   return { id: 't', x: 100, y: 100, size: 1, imagePath: 'goblin.png', ...changes } as TokenEntity;
 }
 
-function ringOf(tokens: BelowTokens): Sprite | undefined {
-  return tokens.view.children[0]?.children.find((child): child is Sprite => child.label === 'token-below-ring');
+/** The ring as drawn: its picture where it loaded, a plain ring in its place here, where no picture loads. */
+function ringOf(tokens: BelowTokens): (Container & { tint: number }) | null {
+  return tokens.view.children[0]?.getChildByLabel('tokenRing', true) ?? null;
 }
 
 describe('Tokens of a level below', () => {
@@ -37,6 +33,6 @@ describe('Tokens of a level below', () => {
     expect(ringOf(tokens)?.tint).toBe(0xffffff);
 
     tokens.sync({ t: token({ showRing: false }) }, 70, 1);
-    expect(ringOf(tokens)?.visible).toBe(false);
+    expect(ringOf(tokens)).toBeNull();
   });
 });

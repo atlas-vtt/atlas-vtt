@@ -9,7 +9,7 @@ const NONE: readonly Quest[] = [];
 const ignoreChanges = (): (() => void) => () => undefined;
 
 /**
- * The quest notes of `campaign`, main quests first, `campaigns` being every campaign of the vault;
+ * The quest notes of `campaign` in the GM's order, `campaigns` being every campaign of the vault;
  * follows every edit of a quest note from anywhere.
  */
 export function useQuests(app: App, campaign: Campaign, campaigns: readonly Campaign[]): readonly Quest[] {

@@ -1,7 +1,9 @@
-import { TokenRingToggle } from './TokenRingToggle';
 import { TokenSizeSelect } from './TokenSizeSelect';
-import tokenRingImageUrl from '../../../../assets/token-ring.webp';
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { CardFigure } from '../../../../ringPanel/CardFigure';
+import { PreviewRing, useCardRingDefaults, useOptionalApp } from '../../../../ringPanel/PreviewRing';
+import { previewLookPatch } from '../../../../ringPanel/creatorLook';
+import { cardFramed } from '../../../../ringPanel/cardFrame';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { cn } from '../../../../../utils/cn';
 import { Button } from '../../primitives/button';
@@ -27,10 +29,6 @@ interface TokenPreviewCardProps {
 
 const WHEEL_ZOOM_SENSITIVITY = 0.0025;
 const ENTER_STAGGER_CAP = 12;
-
-// Built here and not inside the `framed &&` that shows it: the bundler writes an imported constant out
-// again wherever it stands in a logical expression, which put the ring image into the bundle twice.
-const ringImage = <img className="atlas-token-card__ring" src={tokenRingImageUrl} alt="" />;
 
 /** Natural size of the image behind a URL, for aspect-aware drag limits. */
 function useImageAspect(url: string): ImageAspect | null {
@@ -107,8 +105,10 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
+  const app = useOptionalApp();
   const isCropEditable = mode === 'token';
-  const framed = isCropEditable && preview.showRing !== false;
+  const ringDefaults = useCardRingDefaults(app);
+  const framed = isCropEditable && cardFramed(preview, ringDefaults);
   const aspect = useImageAspect(preview.previewUrl);
   const wellSize = useWellSize(artElement);
 
@@ -136,7 +136,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
   }, [artElement, isCropEditable]);
 
   const setScale = (scale: number): void => onChange({ imageScale: clampZoom(scale) });
-  const initialCrop = cropReset(preview);
+  const initialCrop = cropReset(preview, framed);
   const resetCrop = (): void => onChange(initialCrop);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
@@ -172,9 +172,17 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
         backgroundPosition: `calc(50% + ${preview.imagePosition.x * wellSize}px) calc(50% + ${preview.imagePosition.y * wellSize}px)`,
       }
     : { backgroundSize: 'contain', backgroundPosition: 'center' };
-  const imageStyle: React.CSSProperties = preview.previewUrl ? { backgroundImage: `url(${preview.previewUrl})`, ...placement } : {};
+  // A token's card draws its art through its look (`CardFigure`); the layer under it only takes the drag and the wheel.
+  const drawsLook = isCropEditable && app !== null;
+  const imageStyle: React.CSSProperties = preview.previewUrl && !drawsLook ? { backgroundImage: `url(${preview.previewUrl})`, ...placement } : {};
 
   const zoomPercent = Math.round(preview.imageScale * 100);
+  // The ring button is made again only where the card changed. Its panel draws the art where zoom and drag put it.
+  const { look, showRing, name, file, storedArt, previewUrl, imageScale, imagePosition } = preview;
+  const ringButton = useMemo(
+    () => app && <PreviewRing app={app} previews={[previewRef.current]} label={t('ringPanel.ringOf', { name })} onChange={(change) => onChangeRef.current(previewLookPatch(previewRef.current, change))} />,
+    [app, look, showRing, name, file, storedArt, previewUrl, imageScale, imagePosition],
+  );
 
   const art = (
     <div
@@ -190,7 +198,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       {/* The card never shows the upload itself: its place is held until the converted image is there. */}
       {preview.isOptimizing && <Skeleton className="atlas-token-card__pending" live />}
       {preview.refused !== undefined && <p className="atlas-token-card__refused" role="alert">{preview.refused}</p>}
-      {framed && <><div className="atlas-token-card__mask" />{ringImage}</>}
+      {drawsLook && aspect && !preview.isOptimizing && preview.refused === undefined && <CardFigure app={app} preview={preview} size={aspect} />}
 
       <LabelTooltip label={t('creator.select', { name: preview.name })}>
         <button
@@ -238,7 +246,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
 
       {preview.tags && preview.tags.length > 0 && <div className="atlas-token-card__tags">{preview.tags.join(' · ')}</div>}
       {mode === 'token' && <>
-        <TokenRingToggle label={t('creator.toggleRingFor', { name: preview.name })} value={preview.showRing !== false} onChange={showRing => onChange({ showRing })} />
+        {ringButton}
         <TokenSizeSelect className="atlas-setting-dropdown" value={preview.size} onChange={size => onChange({ size })} />
       </>}
       {isCropEditable && (

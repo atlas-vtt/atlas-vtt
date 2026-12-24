@@ -133,7 +133,8 @@ describe('the online table', () => {
     await advance(3_000);
     expect(seen.marks[0]?.disposed).toBe(true);
     expect(seen.marks[0]?.renderer()).toBeNull();
-    expect(sentSince(relay, before)).toEqual(['scene']);
+    // No scene, and the dice that roll without one
+    expect(sentSince(relay, before)).toEqual(['scene', 'table-dice']);
     expect(lastScene(relay)).toBeNull();
     // A player's move while Atlas is gone reaches no store and breaks nothing.
     relay.outbox.from(ANA, { t: 'move', scene: 'x', id: 'y', x: 1, y: 1 });

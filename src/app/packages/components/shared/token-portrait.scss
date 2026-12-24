@@ -2,19 +2,22 @@
 
 // Token portrait: circular art inset 5% under the ring image, matching the
 // canvas ring-to-token ratio (78:70).
+// A look moves its parts with the `--atlas-look-*` properties `drawPortrait` sets (`tokenLooks/portraitLayout.ts`),
+// and draws the rest in `token-portrait-look.scss`. This sheet also goes to players' devices, which are sent neither:
+// there the portrait is Atlas's iron ring or none.
 .atlas-token-portrait {
   position: relative;
   aspect-ratio: 1;
 }
 
 .atlas-token-ring {
-  // Declared here, not inline: the ring is a 75 KB data URI, which every card
-  // that set it inline made the browser parse again (#137).
+  // Declared here, not inline: the ring is a 75 KB data URI, which every card that set it inline made
+  // the browser parse again (#137). Another ring's picture is a short address (`token-portrait-look.scss`).
   // The canvas' ring at half its size: no portrait is wider than 256 px (an asset
   // card in a one-column grid), and the 1024 px ring would be inlined here a second time.
   --atlas-token-ring-image: url('../../../assets/token-ring-small.webp');
   position: absolute;
-  inset: 0;
+  inset: var(--atlas-look-ring, 0);
   // Multiplying the ring image with a colour reproduces the canvas sprite
   // tint; the mask then restores the ring's own transparency.
   background: var(--atlas-token-ring-color, #fff) var(--atlas-token-ring-image) center / 100% 100% no-repeat;
@@ -25,24 +28,30 @@
 
 .atlas-token-image-wrapper {
   position: absolute;
-  inset: 5%;
-  border-radius: 50%;
+  inset: var(--atlas-look-clip, 5%);
+  border-radius: var(--atlas-look-clip-radius, 50%);
   overflow: hidden;
   box-shadow: 0 2px 6px color-mix(in oklch, #{$shadow-color} 35%, transparent);
+  -webkit-mask: var(--atlas-look-clip-shape, none) center / 100% 100% no-repeat;
+  mask: var(--atlas-look-clip-shape, none) center / 100% 100% no-repeat;
 
   img {
+    position: absolute;
+    top: var(--atlas-look-art-y, 0);
+    left: var(--atlas-look-art-x, 0);
     display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+    width: var(--atlas-look-art-w, 100%);
+    max-width: none;
+    height: var(--atlas-look-art-h, 100%);
+    object-fit: var(--atlas-look-art-fit, cover);
   }
 }
 
 .atlas-token-portrait--unframed .atlas-token-image-wrapper {
-  inset: 0;
+  inset: var(--atlas-look-clip, 0);
   border-radius: 0;
   box-shadow: none;
-  img { object-fit: contain; }
+  img { object-fit: var(--atlas-look-art-fit, contain); }
 }
 
 // Cut-out art has no outline of its own until it is there: its placeholder is a token's circle.

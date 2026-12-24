@@ -1,4 +1,6 @@
 import { DeltaReader, parseGmMessage, type DeltaOf, type GmMessage, type RollRequestAnswer } from '../../../../src/app/online/protocol/index.ts';
+import type { BelowPictures } from '../../../../src/app/online/gm/below/belowPicture.ts';
+import type { TokenMoves } from '../../../../src/app/online/gm/moveShare.ts';
 import type { LoggedRoll, RollRequest } from '../../../../src/app/online/gm/log/TableLog.ts';
 import { produce } from 'immer';
 import type { NotePin, TokenEntity } from '../../../../src/app/types';
@@ -6,6 +8,7 @@ import type { TokenPerception } from '../../../../src/app/vision/tokenPerception
 import type { ObservedStore, SceneState } from '../../../../src/app/online/gm/atlasView.ts';
 import type { SeatSource } from '../../../../src/app/online/gm/seatSource.ts';
 import { imageMimeType, SceneShare } from '../../../../src/app/online/gm/SceneShare.ts';
+import { WaitingWrites } from '../../../../src/app/online/gm/waitingWrites.ts';
 import { SceneSignal } from '../../../../src/app/online/gm/sceneSignal.ts';
 import type { DiceSource } from '../../../../src/app/online/gm/atlasDice.ts';
 import type { AtlasPlayerSettings, LightingSource } from '../../../../src/app/online/gm/atlasLighting.ts';
@@ -22,6 +25,7 @@ import type { AssetStoring } from '../../../../src/app/online/gm/assets/assetUse
 import type { PictureBasis } from '../../../../src/app/online/gm/eyesSight.ts';
 import { rendererShows, type GmTab } from '../../../../src/app/online/gm/floorSource.ts';
 import type { MemoryPorts } from '../../../../src/app/online/gm/memory/memoryPorts.ts';
+import type { ModifierStatblock } from '../../../../src/app/initiative/modifierFields';
 import { fakeStoring } from './fakeStoring.ts';
 import type { FogPictureFile } from '../../../../src/app/online/gm/fogPicture.ts';
 import { PlayerPages } from './playerPages.ts';
@@ -58,6 +62,8 @@ export interface ShareHarness {
   readonly notices: string[];
   /** The players' frame's perception of each token (the lighting with fog); unset sees all that are not hidden. */
   perception: TokenPerception | undefined;
+  /** How the map's tokens move; null, as it starts, on a map that knows no speeds. */
+  moves: TokenMoves | null;
   /** Whether the tab has a renderer. */
   rendered: boolean;
   /** The GM's renderer tells that what players see changed without a store change (their sight, a token drawn): set `perception`, `layers` or `basis` first. */
@@ -86,10 +92,18 @@ export interface ShareHarness {
   marks: GmMarkSource | null;
   /** The rulers of the players' drags the GM's overlay was given, in order. */
   readonly playerDrags: (readonly RemoteDrag[])[];
+  /** How often what the share sent was not to wait for the next moment's messages. */
+  hurries: number;
+  /** Reads and draws the floors below an open one, read as the share starts; none by default. */
+  belowPictures: BelowPictures | undefined;
+  /** The statblock notes as initiative reads their modifier, by path; none by default. */
+  readonly statblocks: Map<string, ModifierStatblock>;
   /** The rolls taken into the table's log. */
   readonly logged: LoggedRoll[];
   /** The roll buttons of the table's log, as a player may roll them; none by default. */
   requests: (from: string, answer: RollRequestAnswer) => RollRequest | null;
+  /** The name a player goes by at the table; none by default. */
+  nameOf: (player: string) => string | null;
   /** The log entry of whoever found a readable pin; nobody by default. */
   foundPin: (mapPath: string, pinId: string) => string | null;
   /** Told of the shared map's pins whenever they changed; nobody listens by default. */
@@ -119,9 +133,9 @@ const counterId = (count: number): string => count.toString(16).padStart(24, '0'
  * where everyone shares the party's picture: Shared vision is on, so what it sends reaches every page); `real`
  * (Atlas's own view store) replaces the fake store, and is written through its own actions, not `set`;
  * `stored` hands players assets the store keeps (by default all of them, `fakeStoring`); `memory` keeps each
- * player's own explored memory (none by default).
+ * player's own explored memory (none by default); `stamp` tells the vault's files apart from what they held before (none by default).
  */
-export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Uint8Array<ArrayBuffer>>, seats?: SeatSource, real?: ObservedStore, stored?: AssetStoring, memory?: MemoryPorts): ShareHarness {
+export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Uint8Array<ArrayBuffer>>, seats?: SeatSource, real?: ObservedStore, stored?: AssetStoring, memory?: MemoryPorts, stamp?: (path: string) => string | null): ShareHarness {
   let current = initial;
   const listeners: ((next: SceneState) => void)[] = [];
   const store: ObservedStore = real ?? {
@@ -160,7 +174,7 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
     showPlayerStrokes: () => undefined,
     lightingSource: () => harness.lighting,
     tokenRules: () => harness.rules,
-    tokenMoves: () => null,
+    tokenMoves: () => harness.moves,
     dice: () => harness.dice,
     bumpToken: () => undefined,
     sourceOf: (floor, cpu) => (rendererShows(store.getState(), floor, () => harness.drawn) ? tab : cpu),
@@ -170,11 +184,21 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
     harness.sent.push({ body, to, ...(live !== undefined && { live }) });
     pages.deliver(body, to);
   };
+  const clock = {
+    now: () => now,
+    setTimer: (run: () => void, ms: number): number => {
+      timerIds += 1;
+      timers.set(timerIds, { at: now + ms, run });
+      return timerIds;
+    },
+    clearTimer: (timer: number) => void timers.delete(timer),
+  };
   const harness: ShareHarness = {
     sent: [],
     pages,
     notices: [],
     perception: undefined,
+    moves: null,
     rendered: true,
     sightChanged: () => sight.forEach((listener) => listener()),
     atlasChanged: () => atlas.forEach((listener) => listener()),
@@ -195,8 +219,10 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
     gmRuler: null,
     marks: null,
     playerDrags: [],
+    statblocks: new Map(),
     logged: [],
     requests: () => null,
+    nameOf: () => null,
     foundPin: () => null,
     pinsChanged: () => undefined,
     get presented() {
@@ -209,12 +235,16 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
     },
     videos: new Map(),
     videoReads: 0,
+    hurries: 0,
+    belowPictures: undefined,
     fogPictures: new Map(),
     share: new SceneShare(store, signal, {
       presentedLevel: () => harness.presented,
       logRoll: (roll) => harness.logged.push(roll),
       rollRequest: (from, answer) => harness.requests(from, answer),
-      foundPin: (mapPath, pinId) => harness.foundPin(mapPath, pinId),
+      nameOf: (player) => harness.nameOf(player),
+      initiativeStatblock: (path) => Promise.resolve(harness.statblocks.get(path) ?? null),
+    foundPin: (mapPath, pinId) => harness.foundPin(mapPath, pinId),
       pinsChanged: (mapPath, pins) => harness.pinsChanged(mapPath, pins),
       tab: () => harness.gmTab ?? tab,
       atlas: () => signal.inputs.atlas,
@@ -225,17 +255,17 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
         return Promise.resolve(bytes === undefined || mime === null ? null : { bytes, mime });
       },
       readFogPicture: (path) => Promise.resolve(harness.fogPictures.get(path) ?? null),
+      ...(stamp !== undefined && { pictureStamp: stamp }),
+      get belowPictures() {
+        return harness.belowPictures;
+      },
       send: (body, to) => sent(body, to),
       sendLive: (body, key, to) => sent(body, to, key),
+      hurry: () => void (harness.hurries += 1),
       notice: (text) => harness.notices.push(text),
       randomId: () => counterId((ids += 1)),
-      now: () => now,
-      setTimer: (run, ms) => {
-        timerIds += 1;
-        timers.set(timerIds, { at: now + ms, run });
-        return timerIds;
-      },
-      clearTimer: (timer) => void timers.delete(timer),
+      waits: new WaitingWrites(store, clock),
+      ...clock,
       seats,
       playerMemory: memory,
       stored: stored ?? fakeStoring(undefined, (path) => {

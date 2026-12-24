@@ -1,3 +1,6 @@
+import { inventory } from './inventory';
+import { noteTabs } from './noteTabs';
+import { playerNotes } from './playerNotes';
 import { mergeTranslations } from '../../mergeTranslations';
 import { draw } from './draw';
 import { measure } from './measure';
@@ -95,6 +98,7 @@ import { tabs } from './tabs';
 import { templateEditor } from './templateEditor';
 import { timer } from './timer';
 import { token } from './token';
+import { ringPanel } from './ringPanel';
 import { tokens } from './tokens';
 import { toolbar } from './toolbar';
 import { toolbarEdit } from './toolbarEdit';
@@ -187,6 +191,9 @@ export const it: Translation = mergeTranslations(
   laser,
   downloads,
   levels,
+  inventory,
+  noteTabs,
+  playerNotes,
   light,
   link,
   loot,
@@ -233,6 +240,7 @@ export const it: Translation = mergeTranslations(
   templateEditor,
   timer,
   token,
+  ringPanel,
   tokens,
   toolbar,
   toolbarEdit,

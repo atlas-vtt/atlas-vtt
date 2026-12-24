@@ -23,7 +23,7 @@ import { ownSpeed } from '../../creatures/statblockSpeeds';
 import { parseNumberInput } from './NumberOverrideField';
 import { buildResourceEdits } from '../../resources/resourceEdits';
 import type { ResourceDefinition, ResourceValue } from '../../resources/resourceTypes';
-import { handledByAnotherControl } from '../../keyboard/tooltipEscape';
+import { useEditTokenKeys } from './useEditTokenKeys';
 import { TokenIdentitySection, TokenResourcesSection } from './EditTokenSections';
 import type { TokenSpeedContext } from './TokenSpeedField';
 import { TokenLightSection, TokenVisionSection, type TokenLightingContext } from './TokenLightingFields';
@@ -37,6 +37,13 @@ import { sceneTokens } from '../../tokens/offMap';
 import { everyLevelObjects } from '../../levels/levelObjects';
 import { getDomHost } from '../../host/dom';
 import { portalHost } from '../../host/portalHost';
+import { EditTokenRing } from '../../ringPanel/EditTokenRing';
+import type { PlacedLook } from '../../ringPanel/placedLook';
+import { holdsPictures } from '../../ringPanel/heldPictures';
+import { useKeptPictures } from '../../ringPanel/useKeptPictures';
+import { storeHeldPictures } from '../../ringPanel/backgroundPicture';
+import { showNotice } from '../../ui/notice';
+import { DialogVellums } from '../../ringPanel/vellum/dialogVellum';
 
 interface EditTokenValues {
   name: string;
@@ -47,9 +54,13 @@ interface EditTokenValues {
   maxima: Record<string, number | undefined>;
   vision: VisionForm;
   light: LightForm;
+  /** The token's own look, live colour and ring switch. */
+  ring: PlacedLook;
 }
 
 interface EditTokenModalProps {
+  app: App;
+  token: TokenEntity;
   initial: EditTokenValues;
   /** The resources of the map's collection, in the order they show. */
   definitions: readonly ResourceDefinition[];
@@ -58,8 +69,8 @@ interface EditTokenModalProps {
   speedContext: TokenSpeedContext;
   /** The statblock the token links, whose senses it follows while it has none of its own. */
   statblock: StatblockLink | null;
-  /** Saves the form; `resourceDefaults` is what the linked statblock gives each resource. */
-  onSave: (values: EditTokenValues, resourceDefaults: Record<string, ResourceValue>) => void;
+  /** Saves the form; `resourceDefaults` is what the linked statblock gives each resource. Settles once it saved or said why not. */
+  onSave: (values: EditTokenValues, resourceDefaults: Record<string, ResourceValue>) => Promise<void>;
   onClose: () => void;
 }
 
@@ -68,7 +79,7 @@ interface EditTokenModalProps {
  * vision) and the light it carries on the right, so the fields are read and tabbed through
  * column by column. A dialog too narrow for two columns stacks them in the same order.
  */
-function EditTokenModalInner({ initial, definitions, lighting, speedContext, statblock, onSave, onClose }: EditTokenModalProps): React.ReactElement {
+function EditTokenModalInner({ app, token, initial, definitions, lighting, speedContext, statblock, onSave, onClose }: EditTokenModalProps): React.ReactElement {
   const inherited = useStatblockSenses(statblock);
   const resourceDefaults = useStatblockResourceDefaults(statblock, definitions);
   const statblockSpeed = useStatblockSpeed(statblock, speedContext.settings);
@@ -80,6 +91,18 @@ function EditTokenModalInner({ initial, definitions, lighting, speedContext, sta
   );
   const [vision, setVision] = useState(initial.vision);
   const [light, setLight] = useState(initial.light);
+  const [ring, setRing] = useState(initial.ring);
+  // What a save stores: the ring as last set, a vellum that came after the last draw included.
+  const ringNow = useRef(initial.ring);
+  const changeRing = (next: EditTokenValues['ring']): void => {
+    ringNow.current = next;
+    setRing(next);
+  };
+  const [vellums] = useState(() => new DialogVellums());
+  useEffect(() => () => vellums.close(), [vellums]);
+  // The pictures its ring panel chose from the computer are the dialog's until it closes.
+  useKeptPictures(ring.look);
+  const saving = useRef(false);
   const [dialog, setDialog] = useState<HTMLDivElement | null>(null);
   useAnchoredTop(dialog);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -94,34 +117,25 @@ function EditTokenModalInner({ initial, definitions, lighting, speedContext, sta
   }, []);
 
   const handleSave = (): void => {
-    onSave({
+    if (saving.current) return;
+    saving.current = true;
+    const values = {
       name,
       showNameplate,
       speed: positiveNumber(parseNumberInput(speed)),
       maxima: Object.fromEntries(definitions.map(({ key }) => [key, parseNumberInput(maxInputs[key] ?? '')])),
       vision,
       light,
-    }, resourceDefaults);
+    };
+    // The vellum the dialog shows, or is still making, is saved with it.
+    vellums.settled(() => {
+      // Cancelled while it waited: nothing is saved.
+      if (!vellums.open) return;
+      void onSave({ ...values, ring: ringNow.current }, resourceDefaults).finally(() => { saving.current = false; });
+    });
   };
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent): void => {
-      // A control that took the key itself (a switch, an open list) has prevented the default.
-      if (handledByAnotherControl(e)) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      } else if (e.key === 'Enter' && !takesEnter(e.target)) {
-        e.preventDefault();
-        handleSave();
-      }
-    };
-    // The window the dialog is in
-    const win = overlayRef.current?.ownerDocument.defaultView ?? window;
-    win.addEventListener('keydown', handleKeyDown);
-    return () => win.removeEventListener('keydown', handleKeyDown);
-  });
+  useEditTokenKeys(overlayRef, onClose, handleSave);
 
   return (
     <div ref={overlayRef} className="atlas-modal-overlay" onClick={onClose}>
@@ -143,6 +157,7 @@ function EditTokenModalInner({ initial, definitions, lighting, speedContext, sta
               onSpeedChange={setSpeed}
               speedContext={speedContext}
               statblockSpeed={statblockSpeed}
+              ring={<EditTokenRing app={app} token={token} value={ring} onChange={changeRing} vellums={vellums} />}
             />
             {definitions.length > 0 && (
               <TokenResourcesSection
@@ -166,14 +181,6 @@ function EditTokenModalInner({ initial, definitions, lighting, speedContext, sta
       </div>
     </div>
   );
-}
-
-/**
- * Enter on a button presses it and on a colour cell opens the picker; anywhere else in the modal
- * it saves. A popout's elements are not `instanceof` this window's classes.
- */
-function takesEnter(target: EventTarget | null): boolean {
-  return (target as Element | null)?.closest?.('button, input[type="color"]') != null;
 }
 
 /** What the rules the token's map plays by say about vision and light. */
@@ -222,6 +229,7 @@ export function openEditTokenModal(
     maxima: Object.fromEntries(definitions.map(({ key }) => [key, character?.resources?.[key]?.max])),
     vision: visionForm(token.vision, lighting.senses),
     light: lightForm(token.light, lighting.lightPresets),
+    ring: { look: token.look, ringColor: token.ringColor, showRing: token.showRing },
   };
 
   /**
@@ -229,7 +237,18 @@ export function openEditTokenModal(
    * the modal is open (damage, a carried light, a move), and a field the GM did not touch must
    * not put back what the token had when the modal opened.
    */
-  const handleSave = (values: EditTokenValues, resourceDefaults: Record<string, ResourceValue>): void => {
+  const handleSave = async (values: EditTokenValues, resourceDefaults: Record<string, ResourceValue>): Promise<void> => {
+    // A picture the ring panel held is stored only now that the token is saved; where that fails, nothing is, and the dialog stays.
+    let look = values.ring.look;
+    if (holdsPictures(look)) {
+      try {
+        look = await storeHeldPictures(app, look);
+      } catch (error) {
+        console.error('[EditToken] The token\'s pictures could not be stored:', error);
+        showNotice(t('ringPanel.picturesNotSaved'));
+        return;
+      }
+    }
     // The token wherever it stands now: a floor it went to while the modal was open included
     const current = sceneTokens(everyLevelObjects(store.getState()))[token.id];
     const changed = <K extends keyof EditTokenValues>(key: K): boolean => JSON.stringify(values[key]) !== JSON.stringify(initial[key]);
@@ -240,6 +259,7 @@ export function openEditTokenModal(
       ...(changed('speed') && { speed: values.speed }),
       ...(changed('vision') && { vision: visionFromForm(values.vision) }),
       ...(changed('light') && { light: lightFromForm(values.light) }),
+      ...(changed('ring') && { look, ringColor: values.ring.ringColor, showRing: values.ring.showRing }),
       ...(maxima.length > 0 && current && buildResourceEdits(
         current.kind === 'character' ? current : {},
         maxima.map((definition) => ({ definition, max: values.maxima[definition.key] })),
@@ -254,6 +274,8 @@ export function openEditTokenModal(
   root.render(
     <TooltipProvider delayDuration={300}>
       <EditTokenModalInner
+        app={app}
+        token={token}
         initial={initial}
         lighting={lighting}
         speedContext={speedContext}

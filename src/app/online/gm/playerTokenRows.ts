@@ -1,3 +1,5 @@
+import { isCharacterToken } from '../../characters/playerTokens';
+import type { TokenEntity } from '../../types';
 import { tokenLabel, type WorkScene } from './atlasView.ts';
 import type { KnownPlayer, Ownership } from './ownership.ts';
 import { seeAsPlayers } from './playerTokenVision.ts';
@@ -28,8 +30,24 @@ export function markTokens(ownership: Ownership, scene: WorkScene | null, tokenI
   ownership.markPlayerTokens(scene.mapPath, tokenIds, scene.store.getState().objects.tokens, player);
 }
 
+/**
+ * Whether a token is given as this one creature on the map, and not as the character it was placed
+ * from, which a player keeps on every scene. A player character of the library is a character, and
+ * so is whatever a player has as theirs already; any other of which the map holds several (a wolf of
+ * the pack) is one of them, as is a token that was given by itself before. Told by what a token is and
+ * never by how giving it leaves it (whose side it is on, whether it sees), so giving it once more, or
+ * taking it back in between, means the same again.
+ */
+function givenAlone(ownership: Ownership, tokens: Readonly<Record<string, TokenEntity>>, tokenId: string): boolean {
+  const token = tokens[tokenId];
+  if (token?.assetId === undefined || isCharacterToken(token) || ownership.ownerOfCharacter(token.assetId) !== undefined) return false;
+  return ownership.isGivenAlone(tokenId) || Object.values(tokens).some((other) => other.assetId === token.assetId && other.id !== tokenId);
+}
+
 /** Gives tokens of a scene to a player, or takes them back (null); a token nobody had sees from then on (`seeAsPlayers`). */
 export function giveTokens(ownership: Ownership, scene: WorkScene | null, tokenIds: readonly string[], playerId: string | null): void {
+  const tokens = scene?.store.getState().objects.tokens ?? {};
+  const alone = playerId === null ? undefined : new Set(tokenIds.filter((id) => givenAlone(ownership, tokens, id)));
   if (scene !== null && playerId !== null && ownership.nameOf(playerId) !== null) seeAsPlayers(scene.store, tokenIds, (id, token) => ownership.ownerOf(id, token) === undefined);
-  ownership.give(tokenIds, scene?.store.getState().objects.tokens ?? {}, playerId);
+  ownership.give(tokenIds, tokens, playerId, alone);
 }

@@ -119,8 +119,8 @@ const NOTE_PIN_PICKER = '.atlas-note-pin-dropdown:not(.atlas-panel-leaving):not(
 const STAMP_SYMBOLS = '.atlas-stamp-symbols .pin-place-flyout.is-open';
 /**
  * Overlays, modals, pickers, and surfaces that block map and preview hotkeys across the focused document:
- * an inert active view (`ViewOverlayHost.setModal`), Obsidian modals/menus/prompts, Atlas dialogs/overlays,
- * Table mode, the note pin picker, and the Stamp symbol flyout.
+ * an inert active view (`ViewOverlayHost.setModal`), Obsidian modals/menus/prompts, Atlas dialogs/overlays (the ring
+ * panel among them), Table mode, the note pin picker, and the Stamp symbol flyout.
  */
 export const MAP_BLOCKING_OVERLAYS = [
   '.workspace-leaf.mod-active > [inert]',
@@ -135,6 +135,7 @@ export const MAP_BLOCKING_OVERLAYS = [
   '.atlas-text-dialog-backdrop',
   '.atlas-dm-screen-wrapper',
   '.atlas-grid-alignment-panel',
+  '.atlas-ring-popover',
   '[aria-modal="true"]',
   '.atlas-table-surface',
   NOTE_PIN_PICKER,

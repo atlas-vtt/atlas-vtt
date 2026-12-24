@@ -64,6 +64,23 @@ describe('the send queue towards a relay that takes batches', () => {
     expect(carried(sent[1] ?? '')).toEqual([{ t: 'b' }, { t: 'c' }, { t: 'd' }]);
   });
 
+  it('sends what waits at once where it must not wait, and what comes after with the next moment again', () => {
+    const { queue, sent, time } = batching();
+    const push = (t: string): void => {
+      const next = message({ t });
+      queue.push(next.frame, '*', next.entry);
+    };
+    for (const t of ['a', 'b', 'c']) push(t);
+    expect(sent).toHaveLength(1);
+    queue.hurry();
+    expect(carried(sent[1] ?? '')).toEqual([{ t: 'b' }, { t: 'c' }]);
+    queue.hurry();
+    push('d');
+    expect(sent).toHaveLength(2);
+    time.advance(BATCH_MS);
+    expect(carried(sent[2] ?? '')).toEqual([{ t: 'd' }]);
+  });
+
   it('puts the newest live message of each key first, and never sends faster than once a moment while messages keep coming', () => {
     const { queue, sent, time } = batching();
     for (let step = 0; step < 100; step += 1) {

@@ -18,6 +18,8 @@ export type ReaderAction =
   | { readonly type: 'layout'; readonly layout: PageLayout }
   /** The book's panel shows its pages alone (Zen mode), or with its bars. */
   | { readonly type: 'zen'; readonly zen: boolean }
+  /** In two pages, the first page stands beside the second, or alone on the right. */
+  | { readonly type: 'firstPagePaired'; readonly firstPagePaired: boolean }
   /** Per-book page reading tone independent of Obsidian's theme. */
   | { readonly type: 'tone'; readonly tone: PageTone }
   /** Per-book PDF layer overrides (keyed by layer name; empty clears all overrides). */
@@ -126,7 +128,7 @@ function highlightOf(value: unknown, pageCount: number): Highlight | null {
   return { id: value.id, page, rects, text: value.text, ...(name ? { name } : {}), ...(note ? { note } : {}), color, createdAt: value.createdAt };
 }
 
-const RECORD_KEYS: ReadonlySet<string> = new Set(['version', 'pdf', 'page', 'bookmarks', 'bookmarkNames', 'highlights', 'layout', 'zen', 'tone', 'layers', 'crop', 'contentsOpen']);
+const RECORD_KEYS: ReadonlySet<string> = new Set(['version', 'pdf', 'page', 'bookmarks', 'bookmarkNames', 'highlights', 'layout', 'zen', 'firstPagePaired', 'tone', 'layers', 'crop', 'contentsOpen']);
 
 function layersOf(value: unknown): Readonly<Record<string, boolean>> | null {
   if (!isPlainRecord(value)) return null;
@@ -161,7 +163,7 @@ export function parseReaderRecord(text: string, sha256: string): ReaderRecord | 
   const contentsOpen = openEntriesOf(raw.contentsOpen);
   return {
     version: 1, pdf, page: pageOf(raw.page, pdf.pageCount) ?? 0, bookmarks, bookmarkNames: bookmarkNamesOf(raw.bookmarkNames, bookmarks), highlights,
-    ...(layout ? { layout } : {}), ...(raw.zen === true ? { zen: true } : {}), ...(tone ? { tone } : {}), ...(layers ? { layers } : {}), ...(crop ? { crop } : {}), ...(contentsOpen ? { contentsOpen } : {}), ...(Object.keys(unknown).length > 0 ? { unknown } : {}),
+    ...(layout ? { layout } : {}), ...(raw.zen === true ? { zen: true } : {}), ...(raw.firstPagePaired === true ? { firstPagePaired: true } : {}), ...(tone ? { tone } : {}), ...(layers ? { layers } : {}), ...(crop ? { crop } : {}), ...(contentsOpen ? { contentsOpen } : {}), ...(Object.keys(unknown).length > 0 ? { unknown } : {}),
   };
 }
 
@@ -198,6 +200,11 @@ export function readerReducer(record: ReaderRecord, action: ReaderAction): Reade
       if ((record.zen ?? false) === action.zen) return record;
       const { zen: _was, ...rest } = record;
       return action.zen ? { ...rest, zen: true } : rest;
+    }
+    case 'firstPagePaired': {
+      if ((record.firstPagePaired ?? false) === action.firstPagePaired) return record;
+      const { firstPagePaired: _was, ...rest } = record;
+      return action.firstPagePaired ? { ...rest, firstPagePaired: true } : rest;
     }
     case 'tone': {
       if ((record.tone ?? 'paper') === action.tone) return record;

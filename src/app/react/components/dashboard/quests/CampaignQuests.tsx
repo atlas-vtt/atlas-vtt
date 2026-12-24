@@ -1,16 +1,20 @@
-import React, { useId, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import type { App } from 'obsidian';
 import { ChevronRight } from 'lucide-react';
 import type { Campaign } from '../../../../campaigns/campaignTypes';
 import type { CampaignService } from '../../../../campaigns/CampaignService';
 import { createQuestNote, setQuestStatus } from '../../../../campaigns/quests/questNotes';
+import { questOutline } from '../../../../campaigns/quests/questOutline';
 import { questKind } from '../../../../campaigns/quests/questProperties';
+import { QuestIndex } from '../../../../campaigns/quests/QuestIndex';
 import { isQuestOver, type Quest, type QuestKind } from '../../../../campaigns/quests/questTypes';
 import { useQuests } from '../../../../campaigns/quests/useQuests';
 import { Button } from '../../../../packages/components/primitives/button';
 import { runInBackground } from '../../../../utils/backgroundTask';
 import { t } from '../../../../i18n';
 import { NewQuestField } from './NewQuestField';
+import { QuestList } from './QuestList';
+import { openQuestMenu } from './questMenu';
 import { QuestRow } from './QuestRow';
 import { GameIcon } from '../../GameIcon';
 import { WIDGET_ICON_PATHS } from '../../../../types/widgetIcons';
@@ -31,7 +35,9 @@ function openNote(app: App, path: string): void {
 
 /**
  * The campaign's quests, which are notes of the vault naming it: main quests, then side quests,
- * then those done or failed, folded away. Each row sets its status; its name opens its note. A new quest is a note in the campaign's folder, opened at once.
+ * then those done or failed, folded away, each in the GM's order with those that are part of it under
+ * it, as players read them. Each row sets its status; its name opens its note, and its menu says which
+ * quest it is part of. A new quest is a note in the campaign's folder, opened at once.
  */
 export function CampaignQuests({ app, campaign, campaigns, service, disabled }: CampaignQuestsProps): React.JSX.Element {
   const quests = useQuests(app, campaign, campaigns);
@@ -40,30 +46,49 @@ export function CampaignQuests({ app, campaign, campaigns, service, disabled }: 
   const headingId = useId();
   const overId = useId();
   const folder = service.folderOf(campaign.id);
-  const over = quests.filter(isQuestOver);
+  const [insideOf, setInsideOf] = useState<string | null>(null);
+  const outline = useMemo(() => {
+    const here = new Set(quests);
+    return questOutline(quests, (quest) => {
+      const parent = QuestIndex.forApp(app)?.parentOf(quest);
+      // As in the players' log: an open quest does not stand under one that is behind the party
+      return parent !== undefined && here.has(parent) && (isQuestOver(quest) || !isQuestOver(parent)) ? parent : undefined;
+    });
+  }, [app, quests]);
+  const roots = outline.filter(({ depth }) => depth === 0).map(({ quest }) => quest);
+  const partsOf = (quest: Quest): Quest[] => outline.filter(({ parent }) => parent === quest).map((entry) => entry.quest);
+  const over = roots.filter(isQuestOver);
   const groups: [string, Quest[]][] = [
-    [t('quest.mainQuests'), quests.filter((quest) => !isQuestOver(quest) && questKind(quest) === 'main')],
-    [t('quest.sideQuests'), quests.filter((quest) => !isQuestOver(quest) && questKind(quest) === 'side')],
+    [t('quest.mainQuests'), roots.filter((quest) => !isQuestOver(quest) && questKind(quest) === 'main')],
+    [t('quest.sideQuests'), roots.filter((quest) => !isQuestOver(quest) && questKind(quest) === 'side')],
   ];
 
-  const create = (title: string, kind: QuestKind): void => {
+  const create = (title: string, kind: QuestKind, parent?: string): void => {
     setIsCreating(false);
+    setInsideOf(null);
     if (folder === null) return;
     runInBackground(
-      createQuestNote(app, folder, campaign.id, title, kind).then((file) => app.workspace.getLeaf('tab').openFile(file)),
+      createQuestNote(app, folder, campaign.id, title, kind, parent).then((file) => app.workspace.getLeaf('tab').openFile(file)),
       `Creating the quest ${title}`,
       t('quest.createFailed'),
     );
   };
 
-  const row = (quest: Quest): React.JSX.Element => (
+  const row = (quest: Quest, depth: number): React.JSX.Element => (
     <QuestRow
-      key={quest.path}
+      depth={depth}
+      onMenu={(event) => openQuestMenu(app, event, quest, outline, () => setInsideOf(quest.path))}
       quest={quest}
       disabled={disabled}
       onOpen={() => openNote(app, quest.path)}
       onStatus={(status) => runInBackground(setQuestStatus(app, quest.path, status), `Setting the status of ${quest.path}`, t('quest.writeFailed'))}
     />
+  );
+  const foot = (quest: Quest): React.JSX.Element | null => (insideOf === quest.path && folder !== null
+    ? <NewQuestField initialKind={questKind(quest)} onCreate={(title, kind) => create(title, kind, quest.path)} onCancel={() => setInsideOf(null)} />
+    : null);
+  const list = (shown: readonly Quest[], id?: string): React.JSX.Element => (
+    <QuestList app={app} quests={shown} partsOf={partsOf} disabled={disabled} row={row} foot={foot} {...(id !== undefined && { id })} />
   );
 
   return (
@@ -83,7 +108,7 @@ export function CampaignQuests({ app, campaign, campaigns, service, disabled }: 
         {groups.map(([label, shown]) => shown.length > 0 && (
           <div key={label} className="campaign-quests__group">
             <h3 className="campaign-quests__label">{label}</h3>
-            <ul className="campaign-quests__list">{shown.map(row)}</ul>
+            {list(shown)}
           </div>
         ))}
         {over.length > 0 && (
@@ -93,7 +118,7 @@ export function CampaignQuests({ app, campaign, campaigns, service, disabled }: 
               <span>{t('quest.over')}</span>
               <span className="campaign-quests__count">{over.length}</span>
             </button>
-            {showOver && <ul id={overId} className="campaign-quests__list">{over.map(row)}</ul>}
+            {showOver && list(over, overId)}
           </div>
         )}
       </div>

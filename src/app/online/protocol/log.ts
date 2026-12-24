@@ -1,5 +1,6 @@
 import type { ChatStyle, LogSpeaker, RollMode, TablePerson } from './chat.ts';
 import type { SharedRoll } from './dice.ts';
+import type { PostedCard } from './logPost.ts';
 import type { FoundNote, LootCard, ShownImageRef } from './logShown.ts';
 import { SHOWN, UNSEEN, UNSHOWN } from './relay.ts';
 
@@ -109,9 +110,19 @@ export interface LootEntry extends EntryBase {
   readonly reactions?: readonly LogReaction[];
 }
 
-/** A note a readable pin let the players read, found by the player the entry names: everyone may read it. */
+/**
+ * A note a readable pin let the players read, found by the player the entry names: everyone may read it.
+ * `quiet`: the log shows no line of it (the GM wants none, or took it out): it is sent to a player who opened its pin, to read.
+ */
 export interface FoundEntry extends EntryBase, FoundNote {
   readonly kind: 'found';
+  readonly quiet?: true;
+  readonly reactions?: readonly LogReaction[];
+}
+
+/** An ability, a spell or an item a player posted from their page for everyone to read. */
+export interface PostEntry extends EntryBase, PostedCard {
+  readonly kind: 'post';
   readonly reactions?: readonly LogReaction[];
 }
 
@@ -145,7 +156,7 @@ export interface RestEntry extends EntryBase {
   readonly reactions?: readonly LogReaction[];
 }
 
-export type LogEntry = ChatEntry | RollEntry | SecretEntry | PresenceEntry | ImageEntry | LootEntry | FoundEntry | RestEntry;
+export type LogEntry = ChatEntry | RollEntry | SecretEntry | PresenceEntry | ImageEntry | LootEntry | FoundEntry | PostEntry | RestEntry;
 
 /**
  * Why the GM did not take a player's chat message, edit, deletion or reaction: too fast, no text,

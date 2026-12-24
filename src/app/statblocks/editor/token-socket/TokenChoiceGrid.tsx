@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
-import { TokenPortrait } from '../../../packages/components/shared/TokenPortrait';
+import { TokenLookPortrait } from '../../../packages/components/shared/TokenLookPortrait';
 import { Skeleton, SkeletonGroup } from '../../../packages/components/primitives/Skeleton';
 import { tokenDetails } from './tokenDetails';
 import type { CardToken } from './useNoteTokens';
 import { t } from '../../../i18n';
+import { libraryTokenSubject } from '../../../tokenLooks/portraitLook';
 
 const PLACEHOLDERS = 8;
 
@@ -115,10 +116,10 @@ export function TokenChoiceGrid({ tokens, linkedIds, loaded, busy, onChoose, que
             onClick={() => { if (!linked) onChoose(token); }}
           >
             <span className="atlas-sb-token-choice__art">
-              <TokenPortrait
+              <TokenLookPortrait
                 src={token.thumbnailUrl || token.imageUrl}
                 alt=""
-                showRing={token.showRing !== false}
+                token={libraryTokenSubject(token)}
                 reveal
                 pending={token.thumbnailPending}
               />

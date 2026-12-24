@@ -84,6 +84,7 @@ export interface AtlasSettings {
   initiativeBanner: boolean;
   /** Whether online players move their tokens in a fight only on their turn. Read with `initiativeTurnOptions`. */
   initiativeMovesOnTurn: boolean;
+  initiativePlayersRoll: boolean;
   /** Experimental features the GM switched on. Read with `isExperimentalOn`. */
   experimental: Partial<Record<ExperimentalFeatureId, boolean>>;
   /** The GM's toolbar layout, only what differs from the default; read with `getToolbarLayout`. */
@@ -101,6 +102,7 @@ export interface AtlasSettings {
     showNotePreviews: boolean;
     showWidgets: boolean;
     showInitiative: boolean;
+    showInitiativeNumbers: boolean;
     /** Show the DM's dice rolls to players as toasts in the player window. */
     showDiceRolls: boolean;
     showCommandPalette: boolean;
@@ -118,6 +120,8 @@ export interface AtlasSettings {
     initiativeMaxCards: number;
     /** Online play: players draw and write on the shared map with a Draw tool of their own. */
     playersDraw: boolean;
+    tickFoundPins: boolean;
+    logFoundPins: boolean;
     /** Online play: players at a closed door may ask the GM to open it. */
     playersOpenDoors: boolean;
     /** Online play: every player sees through every player character's vision; off, each through their own characters' alone. */
@@ -150,6 +154,7 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
   initiativeDock: 'right',
   initiativeBanner: true,
   initiativeMovesOnTurn: false,
+  initiativePlayersRoll: true,
   experimental: {},
   toolbar: {},
   dungeonGenerator: DEFAULT_DUNGEON_GENERATOR_SETTINGS,
@@ -160,6 +165,7 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
     showNotePreviews: false, // Hide note previews
     showWidgets: true,
     showInitiative: true,
+    showInitiativeNumbers: false,
     showDiceRolls: false,
     showCommandPalette: false, // Hide command palette
     showCursors: false,
@@ -169,6 +175,8 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
     turnDim: false,
     initiativeMaxCards: 0,
     playersDraw: false,
+    tickFoundPins: true,
+    logFoundPins: true,
     playersOpenDoors: false,
     sharedVision: false,
   },

@@ -1,3 +1,6 @@
+import { inventory } from './inventory';
+import { noteTabs } from './noteTabs';
+import { playerNotes } from './playerNotes';
 import { mergeTranslations } from '../../mergeTranslations';
 import type { Translation } from '../../types';
 import { align } from './align';
@@ -76,6 +79,7 @@ import { mapIcon } from './mapIcon';
 import { pinMenu } from './pinMenu';
 import { resource } from './resource';
 import { token } from './token';
+import { ringPanel } from './ringPanel';
 import { image } from './image';
 import { link } from './link';
 import { mapPreview } from './mapPreview';
@@ -161,6 +165,9 @@ export const ru: Translation = mergeTranslations(
   history,
   importReview,
   initiative,
+  inventory,
+  noteTabs,
+  playerNotes,
   loot,
   lpv,
   map,
@@ -202,6 +209,7 @@ export const ru: Translation = mergeTranslations(
   pinMenu,
   resource,
   token,
+  ringPanel,
   image,
   {
     'index.unreadable': 'Atlas VTT не смог прочитать индекс ресурсов ({path}) и не стал его менять. Перезапустите Obsidian, чтобы попробовать снова.',

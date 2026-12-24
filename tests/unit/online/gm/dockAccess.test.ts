@@ -14,11 +14,11 @@ const CAN_HOST: AccountView = { kind: 'can-host', account: MARA, access: { plan:
 const SCENE: SceneFacts = { isShared: true, tokens: {}, selected: [] };
 const CLOSES_AT = Date.UTC(2026, 9, 12, 14, 30);
 
-const snapshot = (over: Partial<OnlineSnapshot> = {}): OnlineSnapshot => ({ status: 'idle', link: null, campaignId: null, sharedLeaf: null, sharedName: null, sharedTokens: {}, players: [], playerTokens: [], seats: null, gate: null, rests: [], cardOrder: [], ...over });
+const snapshot = (over: Partial<OnlineSnapshot> = {}): OnlineSnapshot => ({ status: 'idle', link: null, campaignId: null, sharedLeaf: null, sharedName: null, sharedTokens: {}, players: [], playerTokens: [], seats: null, gate: null, rests: [], hands: [], cardOrder: [], ...over });
 
 function actions(): MenuActions & { openAccountPage: ReturnType<typeof vi.fn<() => void>> } {
   return {
-    start: vi.fn(), choose: vi.fn(), search: vi.fn(), openCampaigns: vi.fn(), signIn: vi.fn(), cancelSignIn: vi.fn(), reopenSignIn: vi.fn(), signOut: vi.fn(), retry: vi.fn(), openAccountPage: vi.fn<() => void>(), update: vi.fn(),
+    start: vi.fn(), choose: vi.fn(), search: vi.fn(), typeName: vi.fn(), useRules: vi.fn(), signIn: vi.fn(), cancelSignIn: vi.fn(), reopenSignIn: vi.fn(), signOut: vi.fn(), retry: vi.fn(), openAccountPage: vi.fn<() => void>(), update: vi.fn(),
     newCode: vi.fn(), setRequireCode: vi.fn(), setAskToJoin: vi.fn(), hideImage: vi.fn(),
     stop: vi.fn(), share: vi.fn(), copy: () => Promise.resolve(true), toggleQr: vi.fn(),
   };
@@ -70,7 +70,7 @@ describe('the online menu before a table runs', () => {
   });
 
   it('offers Start to an account the relay says may host, with its handle beside the title and no more words', () => {
-    const shown = menu({}, CAN_HOST, { list: [{ id: 'c1', name: 'Strahd', activity: 'Played 3d ago', players: 2, art: null, hue: 40, ownSystem: false }], chosen: 'c1', query: '' });
+    const shown = menu({}, CAN_HOST, { list: [{ id: 'c1', name: 'Strahd', activity: 'Played 3d ago', players: 2, art: null, hue: 40 }], chosen: 'c1', query: '' });
     expect(shown.lines).toEqual(['Online play']);
     expect(shown.layer.querySelector('.atlas-online-title-row .atlas-online-handle')?.textContent).toBe('@mara');
     expect(shown.buttons).toEqual(['Sign out', 'Start online table']);

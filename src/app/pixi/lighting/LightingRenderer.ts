@@ -202,6 +202,7 @@ export class LightingRenderer implements SceneLightingView {
       fadeMs: deps.roofFadeMs ?? (prefersReducedMotion(deps.app.canvas) ? 0 : MOTION_SLOW_MS),
       onReady: () => this.run(() => this.update(deps.store.getState())),
       guard: (work) => this.run(work),
+      ...(deps.paceStamps && { paceStamps: true }),
     }) : null;
     renderer.canvas.addEventListener('webglcontextlost', this.onContextLost);
     this.layer.zIndex = LIGHTING_Z_INDEX;

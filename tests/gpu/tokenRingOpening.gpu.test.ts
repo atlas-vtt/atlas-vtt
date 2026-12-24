@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import ringUrl from '../../src/app/assets/token-ring.webp';
 import smallRingUrl from '../../src/app/assets/token-ring-small.webp';
-import { TOKEN_RING_OPENING } from '../../src/app/pixi/token-renderer/tokenRingMetrics';
+import { BUILT_IN_RING_IDS, builtInRing } from '../../src/app/tokenLooks/builtInRings';
 
 /** The ring images' opening measured from their pixels: where the band begins along rays from the centre, fitted by a circle. */
 
@@ -52,11 +51,15 @@ async function openingOf(url: string): Promise<Fit> {
 }
 
 describe('the ring images\' opening', () => {
-  it.each([['map', ringUrl], ['portrait', smallRingUrl]])('is TOKEN_RING_OPENING in the %s ring', async (_, url) => {
+  const rings = BUILT_IN_RING_IDS.map((id) => builtInRing(id)!);
+  const portrait = { ...rings[0]!, id: 'portrait', picture: smallRingUrl };
+
+  it.each([...rings, portrait].map((ring): [string, typeof ring] => [ring.id, ring]))('is where builtInRings.ts says in the %s ring', async (_, { picture: url, opening }) => {
     const fit = await openingOf(url);
 
+    expect(fit.x).toBeCloseTo(opening.x, 2);
     expect(Math.abs(fit.x)).toBeLessThan(0.006);
-    expect(fit.y).toBeCloseTo(TOKEN_RING_OPENING.y, 2);
-    expect(fit.radius).toBeCloseTo(TOKEN_RING_OPENING.radius, 2);
+    expect(fit.y).toBeCloseTo(opening.y, 2);
+    expect(fit.radius).toBeCloseTo(opening.radius, 2);
   });
 });

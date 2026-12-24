@@ -28,6 +28,7 @@ import { editInStatblockPane } from './src/app/statblocks/editor/create/entryPoi
 import { registerStatblockFileMenu } from './src/app/statblocks/editor/create/statblockCommands';
 import { registerStatblockInitiativeMenu } from './src/app/initiative/statblockCombatant';
 import { disposeImageProcessing } from './src/app/imageProcessing/imageProcessing';
+import { disposeRingPanel } from './src/app/ringPanel/vellum/disposeVellum';
 import { disposeSpectralEngine } from './src/app/pixi/spectralEngine/spectralEngineService';
 import { releaseAssetWorkers } from './src/app/pixi/utils/assetLifecycle';
 import { registerLootQueryView } from './src/app/loot/lootQueryView';
@@ -55,7 +56,7 @@ import { experimentalSettingsSection } from './src/app/settings/experimentalSett
 import { mapsSettingsSection } from './src/app/settings/mapsSettingsSection';
 import { optionalTabsSettingsSection } from './src/app/settings/optionalTabsSettingsSection';
 import { mapImageCacheSettingsSection } from './src/app/settings/mapImageCacheSettingsSection';
-import { registerDiceLookSync } from './src/app/plugin/diceLookSync';
+import { registerPieceLookSync } from './src/app/plugin/pieceLookSync';
 import { registerLookSync } from './src/app/appearance/atlasLook';
 import { LookService } from './src/app/appearance/lookService';
 import { registerAtlasApi } from './src/app/api/atlasApi';
@@ -75,8 +76,8 @@ import { registerAtlasLinks } from './src/app/links/registerAtlasLinks';
 import { openDashboard, registerCommands } from './src/app/plugin/registerCommands';
 import { startFirstRun } from './src/app/plugin/firstRun';
 import { registerArmarium } from './src/app/plugin/armarium';
+import { registerCharacterInventories } from './src/app/plugin/characterInventories';
 import { CampaignFiles } from './src/app/campaigns/CampaignFiles';
-import { CampaignBooks } from './src/app/campaigns/players/CampaignBooks';
 import { CampaignPlayers } from './src/app/campaigns/players/CampaignPlayers';
 import { releaseMapPictures } from './src/app/react/components/dashboard/mapPicture';
 import { PlayedRules } from './src/app/campaigns/playedRules';
@@ -222,9 +223,7 @@ export default class AtlasVTTPlugin extends Plugin {
     // Who plays a campaign online is its players file, read once the campaigns are.
     const campaignPlayers = CampaignPlayers.open(this.app);
     void campaignsRead.then(() => campaignPlayers.whenLoaded()).catch((error: unknown) => console.error('[Atlas] Reading the campaigns\' players failed:', error));
-    // The books of their characters are a campaign file too.
-    const campaignBooks = CampaignBooks.open(this.app);
-    void campaignsRead.then(() => campaignBooks.whenLoaded()).catch((error: unknown) => console.error('[Atlas] Reading the campaigns\' books failed:', error));
+    registerCharacterInventories(this, campaignsRead);
     // The campaign this device plays records the scenes its map views open.
     this.register(recordCampaignPlay(this.app, campaignFiles, campaignsRead));
     // And keeps one set of values for each of its player characters, shared by every map view.
@@ -283,7 +282,7 @@ export default class AtlasVTTPlugin extends Plugin {
     await storageReady;
     await this.settingsService.initialize();
     if (this.unloaded) return;
-    registerDiceLookSync(this, this.settingsService);
+    registerPieceLookSync(this, this.settingsService);
     const looks = LookService.forApp(this.app, this.settingsService);
     this.looks = looks;
     looks.reconcileAtStart();
@@ -386,7 +385,6 @@ export default class AtlasVTTPlugin extends Plugin {
     LookService.release(this.app);
     SystemPresetFiles.release(this.app);
     PlayedRules.release(this.app);
-    CampaignBooks.release(this.app);
     CampaignPlayers.release(this.app);
     CampaignFiles.release(this.app);
     QuestIndex.release(this.app);
@@ -415,6 +413,7 @@ export default class AtlasVTTPlugin extends Plugin {
     DungeonWorkerClient.release(this.app);
     MosaicCanvasService.release(this.app);
     disposeImageProcessing();
+    disposeRingPanel();
     disposeSpectralEngine();
     releaseAssetWorkers();
     // Last: what is still mounted in the hosts goes with them.

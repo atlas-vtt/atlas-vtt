@@ -6,6 +6,7 @@ import { FogCoverageCache } from '../../fog/FogCoverageCache';
 import { validateFogOperation } from '../../fog/fogOperationShape';
 import { inflateShape } from '../../lighting/polygonClip';
 import { coverCanvas } from '../utils/coverCanvas';
+import { drawBlurred } from './drawBlurred';
 import { drawFogCoverage } from './drawFogCoverage';
 import type { PixelRect } from '../utils/RectCanvasSource';
 import { blurSource, FOG_COLOR, renderOperation, renderOperations, spreadEdges } from './fogRenderUtils';
@@ -189,9 +190,8 @@ export class FogCanvasCompositor {
     spreadCtx.restore();
     if (blur > 0) {
       spreadEdges(spreadCtx, { x: drawn.x - span.x, y: drawn.y - span.y, width: drawn.width, height: drawn.height });
-      this.ctx.filter = `blur(${blur}px)`;
-    }
-    this.ctx.drawImage(spread, span.x, span.y);
+      drawBlurred(this.ctx, spread, span.x, span.y, blur);
+    } else this.ctx.drawImage(spread, span.x, span.y);
   }
 
   /**

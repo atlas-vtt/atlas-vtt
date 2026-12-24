@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ResourceHolder } from '../../../src/app/resources/resourceTypes';
 import { sceneFromFile, sceneToFile, tokenFromFile, tokenSettingsFromFile, tokenSettingsToFile, tokenToFile } from '../../../src/app/resources/resourceFileFormat';
 
 describe('tokenFromFile', () => {
@@ -191,5 +192,16 @@ describe('unrelated saved fields', () => {
 
     expect(saved.objects.tokens.hero).toEqual(token);
     expect(saved.initiative.entries[0]?.isNPC).toBe(false);
+  });
+});
+
+describe('values by other readings', () => {
+  it('come back as they were written, and what no Atlas wrote is left out', () => {
+    const token = { id: 'a', resources: { hp: { current: 12, max: 20 } }, overriddenMax: ['hp'], otherReadings: { hp: { 'drains:hit_point': { current: 28, max: 31 } } }, shownReadings: { hp: { home: 'drains:hit_point', shown: 'drains:hp' } } } satisfies ResourceHolder & { id: string };
+    const file = tokenToFile(token);
+    expect(file).toEqual({ id: 'a', hp: { current: 28, max: 31 }, otherReadings: { hp: { 'drains:hp': { current: 12, max: 20, maxByHand: true } } } });
+    expect(tokenFromFile(file)).toEqual({ id: 'a', resources: { hp: { current: 28, max: 31 } }, otherReadings: { hp: { 'drains:hp': { current: 12, max: 20, maxByHand: true } } } });
+    expect(tokenFromFile({ id: 'a', hp: { current: 3, max: 4 }, shownReadings: { hp: { home: 'x', shown: 'y' } }, otherReadings: { hp: { 'sideways:hp': { current: 1, max: 2 }, 'fills:hp': { current: '1', max: 2 } }, stress: 4, luck: { 'fills:luck': { current: 1, max: 2 } } } }))
+      .toEqual({ id: 'a', resources: { hp: { current: 3, max: 4 } }, otherReadings: { luck: { 'fills:luck': { current: 1, max: 2 } } } });
   });
 });

@@ -1,21 +1,31 @@
 import { normalizePath, type App } from 'obsidian';
-import type { GmMessage } from '../../protocol/index.ts';
+import { isRecord, type BookItem, type GmMessage } from '../../protocol/index.ts';
 import { setLootRecipientSource } from '../../../loot/lootRecipients';
 import type { ArmedCards } from '../armedCards.ts';
-import { companionTimers } from '../companionTimers.ts';
+import { companionTimers, type Timers } from '../companionTimers.ts';
+import type { TableLog } from '../log/TableLog.ts';
+import type { FoundShare } from '../pins/FoundShare.ts';
+import { atlasPlayerSettings } from '../atlasLighting.ts';
 import { readFogPicture } from '../fogPictureFile.ts';
+import { libraryCharacter } from '../offMap/libraryCharacter.ts';
 import type { Ownership } from '../ownership.ts';
 import type { VaultImage } from '../TokenShare.ts';
 import type { BookScene } from './bookScene.ts';
 import { BookShare } from './BookShare.ts';
 import type { AssetStoring } from '../assets/assetUses.ts';
+import { PARTY_BOOK } from './partyMoves.ts';
 import { StoredQuests } from './storedQuests.ts';
 import { writeCharacterValue } from './characterValues.ts';
 import type { ResourceWrites } from './resourceWrites.ts';
-import { gatedQuestAsset, gatedQuests, onQuestsChange } from './questGate.ts';
+import { LogPosts } from './LogPosts.ts';
+import { gatedNoteLinks } from './noteLinkGate.ts';
+import { linksAsWritten, NoteLinks } from './NoteLinks.ts';
+import { gatedQuestAsset, gatedQuestLinks, gatedQuests, onQuestsChange } from './questGate.ts';
 import { gatedRests } from './restGate.ts';
 import { gatedStatblocks } from './statblockGate.ts';
+import { drawLights } from './lightPicture.ts';
 import { gatedWorldMap, onWorldMapChange } from './worldMapGate.ts';
+import { AssetService } from '../../../services/AssetService';
 import { showNotice } from '../../../ui/notice';
 import type { BookShelf } from './BookShelf.ts';
 
@@ -37,13 +47,25 @@ export interface TableBookPorts {
   readonly cards: ArmedCards;
   /** The rest requests' cards changed. */
   cardsChanged(): void;
-  /** The log entries that tell who found readable pins (`FoundShare.foundPins`). */
-  foundPins(): ReadonlyMap<string, string>;
+  /** The notes found at readable pins: who found each is told on the world map, and their links open. */
+  readonly found: Pick<FoundShare, 'foundPins' | 'links'>;
+  /** The table's log, which players post abilities and items to. */
+  readonly log: Pick<TableLog, 'posted'>;
 }
+
+/** The books' messages whose texts may hold links. */
+const HOLD_LINKS: ReadonlySet<GmMessage['t']> = new Set(['book', 'book-item', 'book-bag', 'book-party', 'book-quests']);
 
 /** A running table's books, and what they hang on while it runs. */
 export interface TableBook {
   readonly share: BookShare;
+  /** A player's message: true when it was the books', a link they open or something they post. */
+  receive(from: string, body: unknown): boolean;
+  /** The books and the links again, to one player or to all. */
+  resend(to?: string): void;
+  playerLeft(player: string): void;
+  /** Texts outside the books hold other links now (a note was found, or a found one written anew). */
+  linksChanged(): void;
   /** References the books hand out may go another way now (the store refused ids): they are made again. */
   refreshAssets(): void;
   start(): void;
@@ -61,18 +83,54 @@ export interface TableBook {
 export function tableBook(ports: TableBookPorts): TableBook {
   const { app, ownership } = ports;
   const timers = companionTimers();
+  // Each method by itself: the timers are a class, whose methods a spread leaves behind
+  const timed: Timers = { now: () => timers.now(), setTimer: (run, ms) => timers.setTimer(run, ms), clearTimer: (timer) => timers.clearTimer(timer) };
   const storedQuests = new StoredQuests(ports.stored, gatedQuestAsset);
-  const share = new BookShare({
+  /** The items in the book of the character a player plays now. */
+  const itemsOf = (player: string): readonly BookItem[] => {
+    const character = share.characters.of(player);
+    return character === null ? [] : ports.shelf.of(character.key).items;
+  };
+  /** The items a player is shown: their character's, and the party's. */
+  const shownTo = (player: string): readonly BookItem[] => [...itemsOf(player), ...ports.shelf.of(PARTY_BOOK).items];
+  /** The players whose page was sent its book since it last reached the GM. */
+  const withBook = new Set<string>();
+  const links: NoteLinks = new NoteLinks({
+    ...timed, gate: gatedNoteLinks, stored: ports.stored,
     send: (body, to) => ports.send(body, to),
+    randomId: () => ports.randomId(),
+    online: () => ownership.list().filter((player) => player.online).map((player) => player.id),
+    own: (player) => (!withBook.has(player) ? null : {
+      sheet: share.statblocks.linksOf(player),
+      // An item's text stands in no note: its links are found as from the vault's root
+      items: shownTo(player).map((item) => ({ source: '', targets: linksAsWritten([item.description ?? '', item.price ?? '', ...item.properties.map((property) => property.value)].join('\n')) })),
+      found: ports.found.links(player),
+    }),
+    shared: () => ({ quests: gatedQuestLinks() }),
+  });
+  const posts = new LogPosts({
     now: () => timers.now(),
-    setTimer: (run, ms) => timers.setTimer(run, ms),
-    clearTimer: (timer) => timers.clearTimer(timer),
+    statblock: (player) => share.statblocks.sentOf(player),
+    items: (player) => shownTo(player),
+    linkedText: (player, target) => links.sheetNote(player, target),
+    posted: (player, card) => ports.log.posted(player, card),
+  });
+  const share: BookShare = new BookShare({
+    send: (body, to) => {
+      ports.send(body, to);
+      if (body.t === 'book') withBook.add(to);
+      if (HOLD_LINKS.has(body.t)) links.changed();
+    },
+    statblockSent: () => links.changed(),
+    ...timed,
     clock: () => Date.now(),
     randomId: () => ports.randomId(),
     scene: () => ports.scene(),
     players: () => ownership.list(),
     ownerOf: (tokenId, token) => ownership.ownerOf(tokenId, token),
     charactersOf: (player) => ownership.charactersOf(player),
+    characterName: (characterId) => AssetService.getInstance(app).loadedTokenAssets().find(({ id }) => id === characterId)?.name ?? null,
+    libraryCharacters: (player, resolved) => ownership.charactersOf(player).flatMap((characterId) => libraryCharacter(app, characterId, resolved) ?? []),
     readImage: (path) => ports.readImage(path),
     stored: ports.stored,
     stat: (path) => {
@@ -81,7 +139,9 @@ export function tableBook(ports: TableBookPorts): TableBook {
     },
     worldMap: () => gatedWorldMap(),
     readFogPicture: (path) => readFogPicture(app, path),
-    foundPins: () => ports.foundPins(),
+    drawLights,
+    foundPins: () => ports.found.foundPins(),
+    pinTicks: () => atlasPlayerSettings(app).tickFoundPins !== false,
     notice: (text) => showNotice(text),
     quests: async () => storedQuests.of(await gatedQuests()),
     editResource: (edit, answer) => {
@@ -105,6 +165,25 @@ export function tableBook(ports: TableBookPorts): TableBook {
   let stops: (() => void)[] = [];
   return {
     share,
+    receive: (from, body) => {
+      if (links.receive(from, body) || posts.receive(from, body)) return true;
+      // Their page takes an item away by itself, so no book follows that would say so
+      if (isRecord(body) && body.t === 'book-item-delete') links.changed();
+      return share.receive(from, body);
+    },
+    resend: (to) => {
+      if (to === undefined) withBook.clear();
+      else withBook.delete(to);
+      share.resend(to);
+      share.rests.party.left(to);
+      links.resend(to);
+    },
+    playerLeft: (player) => {
+      withBook.delete(player);
+      share.playerLeft(player);
+      links.playerLeft(player);
+    },
+    linksChanged: () => links.changed(),
     refreshAssets: () => {
       storedQuests.clear();
       share.refreshAssets();
@@ -118,9 +197,11 @@ export function tableBook(ports: TableBookPorts): TableBook {
         gatedStatblocks.onChange((path) => share.statblockChanged(path)),
         () => setLootRecipientSource(null),
         () => share.stop(),
+        () => links.stop(),
       ];
       share.start();
-      setLootRecipientSource(share);
+      setLootRecipientSource(share.recipients);
+      links.start();
     },
     stop: () => {
       for (const stop of stops) stop();

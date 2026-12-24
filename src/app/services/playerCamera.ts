@@ -74,6 +74,8 @@ export interface PlayerCameraStep {
   readonly moved?: boolean;
   /** Players dip through black to what they see next, as to another scene. */
   readonly dip?: boolean;
+  /** Players see another place of the same scene at once, without a dip or a glide. */
+  readonly jump?: boolean;
   /** A camera a scene was presented through, kept as the frame its map returns players to. */
   readonly remember?: { readonly map: string; readonly camera: PlayerCameraState };
   /** Players follow the GM on another scene and were shown nothing of it: the camera kept to restore the window goes. */
@@ -103,6 +105,11 @@ export function cameraPlayersAreOn(camera: PlayerCamera, world: PlayerCameraWorl
  */
 export function outlinedCamera(camera: PlayerCamera, world: PlayerCameraWorld): PlayerCameraState | null {
   return camera.frozen ?? (world.live() ? world.view() : undefined) ?? cameraPlayersSee(camera, world);
+}
+
+/** Whether `event` leaves players pinned as they were (a glide's step, a scene that takes their pin over), rather than being a pin of the GM's own. */
+export function keepsPin(event: PlayerCameraEvent): boolean {
+  return event.type === 'tick' || (event.type === 'present' && !event.camera && !(event.anotherScene && event.remembered));
 }
 
 export function nextPlayerCamera(camera: PlayerCamera, event: PlayerCameraEvent, world: PlayerCameraWorld): PlayerCameraStep {
@@ -147,7 +154,7 @@ function unfrozen(camera: PlayerCamera, world: PlayerCameraWorld): PlayerCameraS
 function movedTo(camera: PlayerCamera, to: PlayerCameraState, world: PlayerCameraWorld): PlayerCameraStep {
   const from = cameraPlayersAreOn(camera, world);
   const ms = from && !world.curtained() && !sameCamera(from, to) ? world.glideMs() : 0;
-  if (!from || !(ms > 0)) return pinned(camera, to, world);
+  if (!from || !(ms > 0)) return { ...pinned(camera, to, world), ...(from && !sameCamera(from, to) ? { jump: true } : {}) };
   // Players who followed the GM stop doing so here, not when the glide lands
   const step = camera.frozen ? { camera } : pinned(camera, from, world, false);
   const start = step.camera.frozen ?? from;

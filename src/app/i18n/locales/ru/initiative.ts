@@ -2,6 +2,13 @@ import type { Translation } from '../../types';
 
 export const initiative: Translation = {
   'initiative.card': 'карточка инициативы',
+  'initiative.addTurn': 'Добавить ещё один ход',
+  'initiative.playersRoll': 'Броски игроков задают инициативу',
+  'initiative.playersRollHint': 'Бросок инициативы онлайн-игрока становится значением его участника, пока у того его нет',
+  'initiative.askPlayers': 'Попросить игроков бросить',
+  'initiative.askPlayersHint': 'Онлайн-игроки получают кнопку, которая бросает их инициативу прямо в список',
+  'initiative.rolledBy': 'Бросок: {player}',
+  'initiative.typeAsked': 'Ждём бросок игрока, нажмите, чтобы ввести',
   'initiative.edit': 'Изменить инициативу',
   'initiative.editHint': 'Enter — сохранить · Esc — отмена',
   'initiative.remove': 'Убрать из инициативы',
@@ -51,7 +58,7 @@ export const initiative: Translation = {
   'initiative.turnBanner': 'Баннер хода',
   'initiative.turnBannerHint': 'Когда ход переходит, на мгновение показывает, чей он, вам и игрокам',
   'initiative.movesOnTurn': 'Игроки двигаются только в свой ход',
-  'initiative.movesOnTurnHint': 'Во время боя онлайн-игроки могут двигать свой токен, только пока у него ход',
+  'initiative.movesOnTurnHint': 'Во время боя игроки могут двигать свой токен, только пока у него ход',
   'initiative.bannerTurn': 'Ход',
   'initiative.bannerRound': 'Раунд {round}',
   'initiative.combatStarted': 'Бой начался',

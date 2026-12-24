@@ -1,5 +1,6 @@
 import '../setup/obsidianDom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { forgetBlurWay } from '../../src/app/pixi/fog/drawBlurred';
 import { FogCanvasCompositor } from '../../src/app/pixi/fog/FogCanvasCompositor';
 import type { FogRectangleFill } from '../../src/app/types/fogTypes';
 import { fogScenes } from '../helpers/fogCoverageScene';
@@ -106,6 +107,105 @@ describe('a soft fog edge', () => {
     c.composite({ paint: rect('paint', 1, 0, 0, SIDE, SIDE / 2) });
     const image = c.getCanvas().getContext('2d')!.getImageData(0, 0, SIDE, SIDE / 2).data;
     expect(image.filter((_, i) => i % 4 === 3).every((alpha) => alpha === 255)).toBe(true);
+  });
+});
+
+// Safari's canvas has no filter; its fog must fade as every other browser's
+describe('a soft fog edge where the canvas has no filter', () => {
+  const filter = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'filter')!;
+  const without = (): void => {
+    delete (CanvasRenderingContext2D.prototype as { filter?: string }).filter;
+    forgetBlurWay();
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Object.defineProperty(CanvasRenderingContext2D.prototype, 'filter', filter);
+    forgetBlurWay();
+    for (const c of owned.splice(0)) c.destroy();
+  });
+  const ops = { paint: rect('paint', 1, 0, 0, SIDE, SIDE), hole: rect('hole', 2, 60, 80, 90, 70, true) };
+  const drawn = (edge: number): Uint8ClampedArray => {
+    const c = compositor(edge);
+    c.composite(ops);
+    return alphas(c);
+  };
+
+  const mostApart = (a: Uint8ClampedArray, b: Uint8ClampedArray): number => a.reduce((most, alpha, i) => Math.max(most, Math.abs(alpha - b[i]!)), 0);
+
+  // The filter of a wide blur is Chromium's own approximation, some 5 % off the true fade at its worst
+  it.each([[1.5, 3], [5, 14], [12, 14], [40, 14]])('fades as with the filter (blur %s)', (edge, most) => {
+    const filtered = drawn(edge);
+    without();
+    const shadowed = drawn(edge);
+    expect(mostApart(filtered, shadowed)).toBeLessThanOrEqual(most);
+    expect(shadowed.some((alpha) => alpha > 20 && alpha < 235)).toBe(true);
+  });
+
+  it.each([5, 12, 40])('fades as a normal distribution does (blur %s)', (edge) => {
+    without();
+    const c = compositor(edge);
+    c.composite({ paint: rect('paint', 1, 0, 0, SIDE / 2, SIDE) });
+    const fog = alphas(c);
+    // The share of the distribution past each pixel's middle, summed in tenths of a pixel
+    const past = (from: number): number => {
+      let sum = 0;
+      for (let at = from; at < from + 6 * edge + SIDE; at += 0.1) sum += Math.exp(-(at * at) / (2 * edge * edge));
+      return (sum * 0.1) / (edge * Math.sqrt(2 * Math.PI));
+    };
+    for (let x = 4; x < SIDE; x += 4) expect(Math.abs(alphaAt(fog, x, SIDE / 2) - 255 * past(x + 0.5 - SIDE / 2)), `${x}`).toBeLessThan(8);
+  });
+
+  it('fades by the shadow where the filter is there and blurs nothing', () => {
+    const filtered = drawn(3);
+    Object.defineProperty(CanvasRenderingContext2D.prototype, 'filter', { configurable: true, get: () => 'none', set: () => undefined });
+    forgetBlurWay();
+    expect(mostApart(filtered, drawn(3))).toBeLessThanOrEqual(3);
+  });
+
+  // Safari has drawn a shadow whose blur is past 8 narrower than asked
+  it.each([5, 40])('asks no shadow for a wide blur (blur %s)', (edge) => {
+    without();
+    const setter = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'shadowBlur')!.set!;
+    const asked: number[] = [];
+    vi.spyOn(CanvasRenderingContext2D.prototype, 'shadowBlur', 'set').mockImplementation(function (this: CanvasRenderingContext2D, value: number) {
+      asked.push(value);
+      setter.call(this, value);
+    });
+    expect(drawn(edge).some((alpha) => alpha > 20 && alpha < 235)).toBe(true);
+    expect(Math.max(...asked)).toBeLessThanOrEqual(8);
+  });
+
+  it('keeps the fog whole with a hard edge where the shadow does not blur either', () => {
+    const hard = drawn(0);
+    without();
+    vi.spyOn(CanvasRenderingContext2D.prototype, 'shadowBlur', 'set').mockImplementation(() => undefined);
+    const fog = drawn(12);
+    expect(fog.reduce((sum, alpha) => sum + alpha, 0)).toBeGreaterThanOrEqual(hard.reduce((sum, alpha) => sum + alpha, 0) * 0.99);
+    expect(fog.filter((alpha) => alpha > 20 && alpha < 235).length).toBe(0);
+  });
+});
+
+describe('a soft fog edge where the browser gives no other canvas', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    forgetBlurWay();
+    for (const c of owned.splice(0)) c.destroy();
+  });
+
+  it('draws the fog whole with a hard edge, and soft again once it gives one', () => {
+    const ops = { paint: rect('paint', 1, 0, 0, SIDE / 2, SIDE) };
+    const [starved, later] = [compositor(12), compositor(12)];
+    const real = HTMLCanvasElement.prototype.getContext;
+    const none = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement, ...asked: unknown[]) {
+      return this.width === 32 && this.height === 32 ? null : Reflect.apply(real, this, asked) as null;
+    } as typeof real);
+    forgetBlurWay();
+    starved.composite(ops);
+    const fog = alphas(starved);
+    expect(fog.reduce((sum, alpha) => sum + alpha, 0)).toBe((255 * SIDE * SIDE) / 2);
+    none.mockRestore();
+    later.composite(ops);
+    expect(alphas(later).some((alpha) => alpha > 20 && alpha < 235)).toBe(true);
   });
 });
 

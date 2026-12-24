@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { POOLS, warmDiceSounds } from '../../../src/app/dice3d/audio/diceSamples';
-import { bank, ratchet, rattle, reveal, rollEnd, rollStart } from '../../../src/app/dice3d/audio/diceSounds';
+import { bank, bounce, burst, ratchet, rattle, reveal, rollEnd, rollStart } from '../../../src/app/dice3d/audio/diceSounds';
 
 describe('dice sounds', () => {
   it('has samples in every pool', () => {
@@ -16,6 +16,8 @@ describe('dice sounds', () => {
     expect(() => {
       warmDiceSounds();
       bank(0.8, -0.4);
+      bounce(0.5, 0.3);
+      burst();
       rollEnd(rollStart());
       rollEnd();
       rattle();

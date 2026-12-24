@@ -1,20 +1,20 @@
 import {
-  bookLine, isFieldKey, MAX_ABILITY_PARTS, MAX_ABILITY_TABS, MAX_BOOK_TITLE, MAX_SHEET_OPTIONS, parseSheetRaw, sheetItemKeys,
-  type AbilityComponent, type AbilityEntry, type AbilityPart, type AbilityWritten, type AbilityTab, type SheetRaw,
+  bookLine, isFieldKey, MAX_ABILITY_PARTS, MAX_ABILITY_TABS, MAX_BOOK_TITLE, MAX_SHEET_OPTIONS, sheetItemKeys,
+  type AbilityComponent, type AbilityEntry, type AbilityPart, type AbilityWritten, type AbilityTab,
 } from '../../protocol/index.ts';
 import { tabLabel } from '../../../statblocks/model/blockCatalogue';
-import type { EntriesBlock, EntryShape, FieldValue, SectionBlock, SpellsBlock, TabsBlock } from '../../../statblocks/model/templateTypes';
+import type { EntriesBlock, EntryShape, SectionBlock, SpellsBlock, TabsBlock } from '../../../statblocks/model/templateTypes';
 import { sectionHeading } from '../../../statblocks/render/values/sectionHeading';
 import { spellEntries, spellGroups, type SpellLine } from '../../../statblocks/render/shared/spellGroups';
-import { keyedEntryItems } from '../../../statblocks/values/entryKeys';
-import { entryName, entryText } from '../../../statblocks/values/entryValues';
+import { entryName } from '../../../statblocks/values/entryValues';
 import { toFieldValue } from '../../../statblocks/values/fieldValueOf';
 import { readField } from '../../../statblocks/values/fieldValues';
 import { splitListText } from '../../../statblocks/values/listText';
 import { valueText } from '../../../statblocks/values/valueText';
-import { abilityLink, shownAbilityName } from './abilityLinks.ts';
+import { nameLinkTarget, shownAbilityName } from './abilityLinks.ts';
 import { clippedLine } from './bookTexts.ts';
 import type { SheetBuild } from './sheetFields.ts';
+import { entryContent, keyedAbilities, shownUses, writtenName, type AbilityNaming, type EntryContent } from './shownAbilities.ts';
 
 /** A component's id: its block's, where that is one a page takes, else a hash of it. */
 const BLOCK_ID = /^[0-9a-z]{1,16}$/;
@@ -55,24 +55,6 @@ function abilityParts(shape: EntryShape | undefined): AbilityPart[] {
   }).slice(0, MAX_ABILITY_PARTS);
 }
 
-/** An ability's name (whole, as the note writes it, until it is read for the player), text and the values of its parts as one item of its list holds them, and what its name links. */
-interface EntryContent {
-  readonly name: string;
-  readonly text: string;
-  readonly parts: Readonly<Record<string, SheetRaw>>;
-  readonly link: string | null;
-}
-
-function entryContent(item: FieldValue | undefined, shape: EntryShape | undefined, parts: readonly AbilityPart[]): EntryContent {
-  const record = item !== undefined && item !== null && typeof item === 'object' && !Array.isArray(item) ? item : {};
-  const values = parts.flatMap((part): [string, SheetRaw][] => {
-    const value = record[part.key] === undefined ? undefined : parseSheetRaw(record[part.key]);
-    return value === undefined ? [] : [[part.key, value]];
-  });
-  const name = entryName(item, shape) ?? '';
-  return { name, text: entryText(item, shape) ?? '', parts: Object.fromEntries(values), link: abilityLink(name) };
-}
-
 /**
  * An ability as the player reads it: its name as plain words, and where it has no text of its own
  * and its name links a heading of the statblock's own note, the text there (the gate follows no
@@ -82,15 +64,6 @@ function readEntry(build: SheetBuild, content: EntryContent): EntryContent {
   const name = shownAbilityName(content.name) ?? clippedLine(content.name, MAX_BOOK_TITLE) ?? '';
   const text = content.text.trim() === '' && content.link !== null ? build.texts.linkedText(content.link) : content.text;
   return { ...content, name, text };
-}
-
-/**
- * An ability's name as its player's form starts from it: as the note writes it, cut to a line. A
- * link longer than a line is not carried at all, since half of it would be saved as the name: the
- * form then starts from the words shown, which keep the link when saved (`checkAbilityEdit`).
- */
-function writtenName(written: EntryContent): string | null {
-  return written.link === null ? clippedLine(written.name, MAX_BOOK_TITLE) ?? '' : bookLine(written.name, MAX_BOOK_TITLE, true);
 }
 
 /** What of an ability as written differs from what shows (its `@` references); undefined where nothing does. */
@@ -107,22 +80,23 @@ function writtenEntry(build: SheetBuild, written: EntryContent, shown: EntryCont
 
 /**
  * The abilities of one list as the note holds them, references filled in, each named by its key
- * among the list's items as written (`entryItemKeys`). A list the player edits also carries what
+ * among them (`keyedAbilities`). A list the player edits also carries what
  * differs as written, from the values the player may see, so their edit keeps its references.
  */
-function abilityEntries(build: SheetBuild, block: EntriesBlock, parts: readonly AbilityPart[], edit: boolean): AbilityEntry[] {
+function abilityEntries(build: SheetBuild, block: EntriesBlock, naming: AbilityNaming, edit: boolean): AbilityEntry[] {
   const field = build.shown.fields.get(block.field);
   if (!field) return [];
   const shape = field.entry;
-  // Keys name the note's items as written; what shows is the item with its references filled in
   const shown = build.shown.reader(field.key);
   const shownList = Array.isArray(shown) ? shown : [shown];
   const asWritten = readField(build.shown.record, field).value;
   const writtenList = Array.isArray(asWritten) ? asWritten : [asWritten];
-  return keyedEntryItems(readField(build.record, field).value).map(({ key, index }): AbilityEntry => {
-    const content = readEntry(build, entryContent(shownList[index], shape, parts));
-    const written = edit ? writtenEntry(build, entryContent(writtenList[index], shape, parts), content) : undefined;
-    return { key, name: content.name, text: build.texts.of(content.text), parts: content.parts, ...(written !== undefined && { written }) };
+  return keyedAbilities(edit ? asWritten : shown, shape, naming, edit).map(({ key, index }): AbilityEntry => {
+    const content = readEntry(build, entryContent(shownList[index], shape, naming));
+    build.texts.nameLinks(field.key, key, nameLinkTarget(entryName(writtenList[index], shape) ?? ''));
+    const written = edit ? writtenEntry(build, entryContent(writtenList[index], shape, naming), content) : undefined;
+    const counter = shownUses(shownList[index], shape);
+    return { key, name: content.name, text: build.texts.of(content.text), parts: content.parts, ...(written !== undefined && { written }), ...(counter !== null && { counter }) };
   });
 }
 
@@ -157,23 +131,27 @@ export function abilityComponent(build: SheetBuild, block: TabsBlock | EntriesBl
   const lists = listsOf(build, block);
   const first = lists[0] ? build.shown.fields.get(lists[0].block.field) : undefined;
   const parts = abilityParts(first?.entry);
+  const keys = { nameKey: first?.entry?.nameKey ?? 'name', textKey: first?.entry?.textKey ?? 'desc' };
   const tabs = lists.map(({ label, block: list }): AbilityTab => {
     const intro = list.introField ? valueText(build.shown.reader(list.introField)).trim() : '';
-    return { label, list: list.field, ...(intro !== '' && { intro: build.texts.of(intro) }), entries: abilityEntries(build, list, parts, access === 'edit' && build.editable) };
+    return { label, list: list.field, ...(intro !== '' && { intro: build.texts.of(intro) }), entries: abilityEntries(build, list, { parts, ...keys }, access === 'edit' && build.editable) };
   }).filter((tab) => isFieldKey(tab.list) && (access === 'edit' || tab.entries.length > 0));
   if (tabs.length === 0) return null;
-  const keys = { nameKey: first?.entry?.nameKey ?? 'name', textKey: first?.entry?.textKey ?? 'desc' };
-  return { id: componentId(block.id), name: componentName(build, block, place), access, parts, tabs, ...keys, ...cardPlace(build, block, place) };
+  return { id: componentId(block.id), name: componentName(build, block, place), access, parts, tabs, ...(first?.entry?.counters === true && { counters: true }), ...keys, ...cardPlace(build, block, place) };
 }
 
 /** One level line of a spell list as a tab, its spells by name as plain words. */
-function levelTab(list: string, line: SpellLine): AbilityTab {
-  const names = splitListText(line.spells).flatMap((spell) => shownAbilityName(spell) ?? []);
-  const keys = sheetItemKeys(names);
+function levelTab(build: SheetBuild, list: string, line: SpellLine): AbilityTab {
+  const spells = splitListText(line.spells).flatMap((spell) => {
+    const name = shownAbilityName(spell);
+    return name === null ? [] : [{ name, link: nameLinkTarget(spell) }];
+  });
+  const keys = sheetItemKeys(spells.map(({ name }) => name));
+  spells.forEach(({ link }, index) => build.texts.nameLinks(list, keys[index] ?? '0~0', link));
   return {
     label: clippedLine(line.level ?? '', MAX_BOOK_TITLE),
     list,
-    entries: names.map((spell, index): AbilityEntry => ({ key: keys[index] ?? '0~0', name: spell, text: { opening: '' }, parts: {} })),
+    entries: spells.map(({ name }, index): AbilityEntry => ({ key: keys[index] ?? '0~0', name, text: { opening: '' }, parts: {} })),
   };
 }
 
@@ -186,7 +164,7 @@ export function spellsComponent(build: SheetBuild, block: SpellsBlock, place: Co
   const name = valueText(build.shown.reader('name')) || 'The creature';
   const groups = spellGroups(spellEntries(build.shown.reader(block.field)), `${name} knows the following spells:`, (value) => valueText(toFieldValue(value)));
   const tabs = groups.flatMap((group): AbilityTab[] => {
-    const [first, ...rest] = group.spells.map((line) => levelTab(block.field, line)).filter((tab) => tab.entries.length > 0);
+    const [first, ...rest] = group.spells.map((line) => levelTab(build, block.field, line)).filter((tab) => tab.entries.length > 0);
     const intro = build.texts.of(group.header);
     return first ? [{ ...first, intro }, ...rest] : [{ label: null, list: block.field, intro, entries: [] }];
   }).slice(0, MAX_ABILITY_TABS);

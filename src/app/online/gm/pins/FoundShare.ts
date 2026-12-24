@@ -1,14 +1,16 @@
 import type { App } from 'obsidian';
 import { isRecord, parsePlayerMessage, type GmMessage, type PlayerPinFound, type PlayerSignFound } from '../../protocol/index.ts';
-import { viewOf } from '../log/logEntries.ts';
+import { atlasPlayerSettings } from '../atlasLighting.ts';
+import { viewOf, type FoundLogEntry, type GmLogEntry } from '../log/logEntries.ts';
 import type { TableLog } from '../log/TableLog.ts';
 import { MoveRate } from '../moveCheck.ts';
 import type { SceneShare } from '../SceneShare.ts';
 import { FoundTexts } from './FoundTexts.ts';
+import { NotesApart } from './NotesApart.ts';
 import type { AssetStoring } from '../assets/assetUses.ts';
 import type { NotePin } from '../../../types';
 import { isReadablePin } from './ReadablePins.ts';
-import { foundPinKey } from './foundPinKey.ts';
+import type { LinkSource } from '../book/NoteLinks.ts';
 import type { WorldMapSign } from '../book/worldMapGate.ts';
 
 /** Pins a player may open: a burst of `FIND_BURST`, then one a second. */
@@ -27,6 +29,8 @@ export interface FoundSharePorts {
   layers(): SceneShare['layers'] | null;
   /** The readable pin of the world map `player` knows as `alias` among those they were handed (`BookShare.signOf`), or null. */
   sign?(alias: string, player: string): WorldMapSign | null;
+  /** The links in the notes players found may be others now. */
+  linksChanged?(): void;
   /** A pin was found: who shows found pins shows it so. */
   found?(): void;
 }
@@ -41,19 +45,21 @@ interface OpenedPin {
 /**
  * The readable pins players find. A player who opens a pin they see now (checked again here: the pin
  * readable, in the players' picture of the shared scene, the player at the table), or a sign of the
- * world map they were handed, finds it the first time: the log tells everyone who found it and holds its note to read (`TableLog.pinFound`). Later
- * opens, by anyone, find the same entry, which goes again to whoever opens it. The GM undoes a find
- * by deleting its entry. A found note's whole text and images are stored for players and named by id
- * in its entry (`FoundTexts`), nothing else.
+ * world map they were handed, finds it the first time (`TableLog.pinFound`): the log tells everyone who
+ * found it and holds its note to read. Later opens, by anyone, bring the same entry to whoever opens it.
+ * Where the log shows no line of it (the GM wants none, `logFoundPins`, or took it out, or it left the
+ * log), its note is read anew for the player who opens it, and goes to them alone (`NotesApart`). A found
+ * note's whole text and images are stored for players and named by id in its entry (`FoundTexts`), nothing else.
  */
 export class FoundShare {
   private readonly rate = new MoveRate(FIND_BURST, FINDS_PER_SECOND);
-  /** Pins being read for a first find, by map and pin: a second open meanwhile finds nothing new. */
-  private readonly finding = new Set<string>();
   private readonly texts: FoundTexts;
+  /** The notes the log shows no line of. */
+  private readonly apart: NotesApart;
 
   constructor(private readonly log: TableLog, private readonly ports: FoundSharePorts) {
-    this.texts = new FoundTexts(ports.app, log, ports.stored);
+    this.apart = new NotesApart((body, to) => ports.send(body, to));
+    this.texts = new FoundTexts(ports.app, { entries: () => this.entries(), revise: (entry) => (this.logged(entry.id) === undefined ? this.apart : log).revise(entry), linksChanged: () => ports.linksChanged?.() }, ports.stored);
   }
 
   start(): void {
@@ -64,25 +70,24 @@ export class FoundShare {
     this.texts.stop();
   }
 
+  /** The links in the found notes a player holds, for `NoteLinks`: the log's, and those only they opened. */
+  links(player: string): LinkSource[] {
+    return this.texts.links([...this.log.entries().map(({ id }) => id), ...this.apart.readBy(player)]);
+  }
+
   /** The found notes' references may go another way now: their notes are read again, and changed entries go out. */
   refreshAssets(): void {
     this.texts.refreshAll();
   }
 
-  /** The log entry that tells who found the pin `pinId` of the map `mapPath`, or null while nobody has. */
+  /** What the find of the pin `pinId` of the map `mapPath` is known by, or null while nobody has found it. */
   entryOf(mapPath: string, pinId: string): string | null {
-    return this.log.entries().find((entry) => entry.kind === 'found' && entry.pin?.map === mapPath && entry.pin.pin === pinId)?.id ?? null;
+    return this.log.found.of(mapPath, pinId)?.id ?? null;
   }
 
-  /** The log entries that tell who found pins, by `foundPinKey`: the first of each. */
+  /** What the finds are known by, by `foundPinKey`. */
   foundPins(): Map<string, string> {
-    const found = new Map<string, string>();
-    for (const entry of this.log.entries()) {
-      if (entry.kind !== 'found' || entry.pin === undefined) continue;
-      const key = foundPinKey(entry.pin.map, entry.pin.pin);
-      if (!found.has(key)) found.set(key, entry.id);
-    }
-    return found;
+    return this.log.found.ids();
   }
 
   /**
@@ -91,8 +96,8 @@ export class FoundShare {
    * it links (the readable rule), the entry keeps the text it has and follows no note.
    */
   followPins(mapPath: string, pins: Readonly<Record<string, NotePin>>): void {
-    for (const entry of this.log.entries()) {
-      if (entry.kind !== 'found' || entry.pin?.map !== mapPath) continue;
+    for (const entry of this.entries()) {
+      if (entry.pin?.map !== mapPath) continue;
       const pin = pins[entry.pin.pin];
       if (pin !== undefined && pin.notePath !== entry.pin.link) this.texts.relink(entry, { ...entry.pin, link: pin.notePath }, isReadablePin(pin));
     }
@@ -117,30 +122,43 @@ export class FoundShare {
     const opened = this.opened(from, message);
     if (opened === null) return;
     const { map, pin, link } = opened;
-    const known = this.entryOf(map, pin);
-    if (known !== null) return this.sendEntry(known, from);
-    const key = foundPinKey(map, pin);
-    if (this.finding.has(key)) return;
-    this.finding.add(key);
-    try {
-      const read = await this.texts.read(link, map);
-      const raced = this.entryOf(map, pin);
-      if (raced !== null) return this.sendEntry(raced, from);
-      const found = { map, pin, link };
-      const id = read === null ? null : this.log.pinFound(from, read.handout.note, found);
-      if (id === null || read === null) return;
-      this.texts.keep(id, read, found);
-      this.ports.layers()?.update();
-      this.ports.found?.();
-    } finally {
-      this.finding.delete(key);
+    if (this.sendLine(map, pin, from)) return;
+    const read = await this.texts.read(link, map);
+    // Another player may have found it, or its line may have gone, while the note was read.
+    if (read === null || this.sendLine(map, pin, from)) return;
+    const { note } = read.handout;
+    const found = { map, pin, link };
+    const find = this.log.found.of(map, pin);
+    if (find !== undefined) {
+      const { id, at, who, name } = find;
+      this.apart.hand({ id, at, who, name, kind: 'found', ...note, pin: found }, from);
+      return this.texts.keep(id, read, found);
     }
+    const logged = atlasPlayerSettings(this.ports.app).logFoundPins !== false;
+    const entry = this.log.pinFound(from, note, found, logged);
+    if (entry === null) return;
+    if (!logged) this.apart.hand(entry, from);
+    this.texts.keep(entry.id, read, found);
+    this.ports.layers()?.update();
+    this.ports.found?.();
   }
 
-  /** A found pin's entry to the player who opened it, who may no longer hold it (it left their part of the log). */
-  private sendEntry(id: string, to: string): void {
-    const entry = this.log.entries().find((logged) => logged.id === id);
-    const view = entry === undefined ? null : viewOf(entry, to);
+  /** Sends the log's line of a found pin to a player who opened it, who may no longer hold it (it left their part of the log); false where the log has none. */
+  private sendLine(map: string, pin: string, to: string): boolean {
+    const id = this.log.found.of(map, pin)?.id;
+    const line = id === undefined ? undefined : this.logged(id);
+    const view = line === undefined ? null : viewOf(line, to);
     if (view !== null) this.ports.send({ t: 'log-entry', entry: view }, to);
+    return view !== null;
+  }
+
+  /** The log's line of the find `id`, or undefined where it shows none. */
+  private logged(id: string): GmLogEntry | undefined {
+    return this.log.entries().find((entry) => entry.id === id);
+  }
+
+  /** Every found note players hold: the log's lines, and those it shows no line of. */
+  private entries(): FoundLogEntry[] {
+    return [...this.log.entries().filter((entry) => entry.kind === 'found'), ...this.apart.entries()];
   }
 }

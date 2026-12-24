@@ -29,6 +29,7 @@ import { imageDisplayChanged } from '../../services/imageDisplayChanges';
 import { PlayerLootDisplay } from '../../services/PlayerLootDisplay';
 import { copyText } from './dock/dockDom.ts';
 import { onlineApi } from './dock/panelModel.ts';
+import { visionShared } from './atlasLighting.ts';
 import type { OnlineCommandId } from './onlineCommands.ts';
 import { OnlineControl } from './OnlineControl.ts';
 import type { OnlineDataFile } from './onlineData.ts';
@@ -39,7 +40,6 @@ import { appCampaigns, playedSeats, playSavedTable, type TableCampaigns } from '
 import { carryAssignmentsOver, readLegacyAssignments } from './legacyAssignments.ts';
 import { NO_ASSIGNMENTS, type TokenAssignments } from '../../campaigns/players/tokenAssignments';
 import { appCampaignChoices } from './campaignChoices.ts';
-import { DASHBOARD_VIEW_TYPE } from '../../dashboard-view';
 import { DEFAULT_SETTINGS, onlineSettingsSections, readSettings, type OnlineSettings } from './settings.ts';
 import { t } from '../../i18n';
 import { nameAnnotationAuthors } from '../../annotations/annotationAuthors';
@@ -220,10 +220,9 @@ export class OnlineFeature extends Component {
     });
     this.register(() => loot.setOutlet(null));
     const docks = new DockMounts(this.app.workspace, {
-      api: onlineApi(this.online, () => images.hide()),
+      api: onlineApi(this.online, () => images.hide(), visionShared(this.app)),
       account: this.account,
       campaigns: appCampaignChoices(this.app),
-      openCampaigns: () => void this.app.workspace.getLeaf(true).setViewState({ type: DASHBOARD_VIEW_TYPE, active: true }),
       imageSrc: gmImageSrc(this.app),
       feedback: diagnostics,
       opened: (leaf) => logs.close(leaf),

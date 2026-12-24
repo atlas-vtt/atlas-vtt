@@ -1,10 +1,12 @@
-import type { BookAbilityMessage, BookFieldMessage, BookListMessage, BookStatblock } from '../../protocol/index.ts';
+import { heldInStatblock, sheetFields, type BookStatblock, type SheetRaw, type StatblockEditMessage, type WriteOutcome } from '../../protocol/index.ts';
 import type { ResolvedStatblock } from '../../../statblocks/model/resolvedTypes';
 import type { NotePatch } from '../../../statblocks/notes/patchTypes';
 import { checkAbilityEdit } from './abilityEdit.ts';
 import type { PlayedCharacter } from './characters.ts';
 import { checkFieldEdit, checkMaxFieldEdit } from './fieldEdit.ts';
 import { checkListEdit } from './listEdit.ts';
+import type { LinkSource } from './NoteLinks.ts';
+import { sheetLinks } from './sheetLinks.ts';
 import type { CheckedEdit, EditInputs } from './statblockChecks.ts';
 import type { StatblockWriteOutcome } from './statblockGate.ts';
 import type { DrawnStatblock } from './statblockSheet.ts';
@@ -30,10 +32,10 @@ export interface StatblockSharePorts {
    * it was), when only a statblock that reads otherwise goes.
    */
   answered(player: string, asSent: boolean): void;
-  /** A player's edit was refused once it was written: they are owed their whole book. */
-  owe(player: string): void;
   /** A character's note is sent its player read-only, because its template is missing: once per note. */
   readOnly?(path: string): void;
+  /** What a player was sent of their statblock is another now: the links in it are (`links`). */
+  sentAnew?(): void;
 }
 
 /** What the GM is told when a character's note goes to its player read-only: the note by its name, and that its template is missing. */
@@ -42,8 +44,7 @@ export function readOnlySheetText(path: string): string {
   return t('online.sheet.templateMissing', { note });
 }
 
-/** A player's edit of their character's statblock: a value, an entry of a list, or an ability. */
-type StatblockEditMessage = BookFieldMessage | BookAbilityMessage | BookListMessage;
+export const isStatblockEdit = (message: { readonly t: string }): message is StatblockEditMessage => message.t === 'book-field' || message.t === 'book-ability' || message.t === 'book-list';
 
 /** A player's edit checked by the check for its kind. */
 function checkedEdit(inputs: EditInputs, message: StatblockEditMessage): CheckedEdit | null {
@@ -89,6 +90,18 @@ export class StatblockShare {
   sent(player: string, character: PlayedCharacter | null, drawn: DrawnStatblock | null): void {
     if (drawn === null) this.sentTo.delete(player);
     else this.sentTo.set(player, { path: character?.statblockPath ?? null, drawn });
+    this.ports.sentAnew?.();
+  }
+
+  /** What a player was last sent of their statblock; null for none. */
+  sentOf(player: string): DrawnStatblock | null {
+    return this.sentTo.get(player)?.drawn ?? null;
+  }
+
+  /** The links in what a player was last sent of their statblock (`sheetLinks`), with the note they stand in. */
+  linksOf(player: string): LinkSource[] {
+    const sent = this.sentTo.get(player);
+    return sent?.path == null ? [] : [{ source: sent.path, targets: sheetLinks(sent.drawn) }];
   }
 
   /** The player left: what they were sent no longer counts. */
@@ -122,27 +135,38 @@ export class StatblockShare {
     this.ports.readOnly?.(path);
   }
 
-  /** A player's edit of their own character's statblock: false when it is refused at once. */
-  write(from: string, character: PlayedCharacter, message: StatblockEditMessage): boolean {
+  /** Whether an edit of a character can be held against what its player was shown: its note is read as it stands, nothing is being written into it, and they were sent its statblock; or it has none. */
+  isShown(player: string, { statblockPath: path }: PlayedCharacter): boolean {
+    return path === null || (this.sheets.checkable(path) && !this.sheets.isWriting(path) && this.sentTo.get(player)?.path === path);
+  }
+
+  /** What the thing an edit is about reads now, off the character's statblock as its player is shown it (`heldInStatblock`); undefined where they are not offered to change it. */
+  held(character: PlayedCharacter, message: StatblockEditMessage): SheetRaw | undefined {
+    const { statblockPath: path, key, drawnWith } = character;
+    return heldInStatblock(path === null ? null : this.sheets.sheet(path, key, drawnWith.definitions, drawnWith.resources), message);
+  }
+
+  /** A player's edit of their own character's statblock; `done` hears what became of it, before the statblock that holds it goes. */
+  write(from: string, character: PlayedCharacter, message: StatblockEditMessage, done: (outcome: WriteOutcome) => void): void {
     const inputs = this.inputsFor(from, character);
     const checked = inputs === null ? null : checkedEdit(inputs, message);
-    if (inputs === null || checked === null || character.statblockPath === null) return false;
+    if (inputs === null || checked === null || character.statblockPath === null) return done('refused');
     const asSent = inputs.sent !== null && inputs.sent !== undefined && showsAsSent(inputs.sent, message);
-    this.commit(from, character.statblockPath, checked, () => this.ports.answered(from, asSent));
-    return true;
+    this.commit(character.statblockPath, checked, (outcome) => {
+      done(outcome);
+      if (outcome === 'taken') this.ports.answered(from, asSent);
+    });
   }
 
   /**
    * A maximum a player set of their character's resource that their note's number field `key` gives
-   * (`checkMaxFieldEdit`): false when it is refused at once. `taken` follows once it is written (or
-   * at once where the note holds that number already); a write refused later owes the player their book.
+   * (`checkMaxFieldEdit`); `done` hears what became of it, at once where the note holds that number already.
    */
-  writeMax(from: string, character: PlayedCharacter, key: string, max: number, taken: () => void): boolean {
+  writeMax(from: string, character: PlayedCharacter, key: string, max: number, done: (outcome: WriteOutcome) => void): void {
     const inputs = this.inputsFor(from, character);
     const checked = inputs === null ? null : checkMaxFieldEdit(inputs, key, max);
-    if (checked === null || character.statblockPath === null) return false;
-    this.commit(from, character.statblockPath, checked, taken);
-    return true;
+    if (checked === null || character.statblockPath === null) return done('refused');
+    this.commit(character.statblockPath, checked, done);
   }
 
   /** What a player's edit of their character's note is checked against; null while the note may have changed (a template restricting a field) and is read again first. */
@@ -154,19 +178,21 @@ export class StatblockShare {
     return { resolved: this.sheets.resolved(path), sent: sent?.path === path ? sent.drawn.statblock : null, read: (field) => this.sheets.read(path, field) };
   }
 
-  /** Writes a checked edit into the note, held as written until it is read back; `taken` once it is in, the player owed their book where it is refused. */
-  private commit(from: string, path: string, checked: CheckedEdit, taken: () => void): void {
-    if (checked.patches.length === 0) return taken();
+  /** Writes a checked edit into the note, held as written until it is read back; `done` hears what became of it. */
+  private commit(path: string, checked: CheckedEdit, done: (outcome: WriteOutcome) => void): void {
+    if (checked.patches.length === 0) return done('taken');
     this.sheets.hold(path, checked.written);
-    const refused = (): void => {
+    const notWritten = (outcome: WriteOutcome): void => {
       this.sheets.drop(path);
-      this.ports.owe(from);
+      done(outcome);
     };
     void this.ports.write(path, checked.patches).then((outcome) => {
-      if (outcome.conflicts.length > 0 || outcome.problem !== null) return refused();
+      if (outcome.problem !== null) return notWritten('refused');
+      // The GM changed the very thing while it was being written.
+      if (outcome.conflicts.length > 0) return notWritten('both');
       this.sheets.settle(path, checked.written);
-      taken();
-    }, refused);
+      done('taken');
+    }, () => notWritten('refused'));
     this.ports.changed(path);
   }
 }
@@ -178,16 +204,7 @@ export class StatblockShare {
  */
 function showsAsSent(sent: BookStatblock, message: StatblockEditMessage): boolean {
   if (message.t !== 'book-field' || message.cell !== undefined) return false;
-  const values = fieldValues(sent, message.key);
+  const fields = sheetFields(sent).filter((field) => field.key === message.key);
   const asked = JSON.stringify(message.value);
-  return values.length > 0 && values.every((value) => JSON.stringify(value) === asked);
-}
-
-/** The values a statblock offers its player to change under `key`, wherever it shows them. */
-function fieldValues(node: unknown, key: string): unknown[] {
-  if (Array.isArray(node)) return node.flatMap((child) => fieldValues(child, key));
-  if (node === null || typeof node !== 'object') return [];
-  const record = node as Record<string, unknown>;
-  const own = record.key === key && typeof record.base === 'string' && typeof record.type === 'string' ? [record.value] : [];
-  return [...own, ...Object.values(record).flatMap((child) => fieldValues(child, key))];
+  return fields.length > 0 && fields.every(({ value }) => JSON.stringify(value) === asked);
 }

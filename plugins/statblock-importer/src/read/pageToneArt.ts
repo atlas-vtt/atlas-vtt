@@ -1,6 +1,7 @@
 import { rectArea, type Rect } from '../geometry/rect';
 import type { ImageDraw } from '../source/pdfTypes';
 import { BACKGROUND_SHARE, JOIN_PT } from './pagePictures';
+import { markPockets } from './pageTonePockets';
 
 /**
  * Non-background illustration detection and dark-mode artwork preservation: opaque framed illustrations keep their
@@ -33,6 +34,12 @@ const INK_MAX_PT = 30;
 const INK_MAX_CHROMA = 32;
 const INK_PAPER_DIST = 70;
 const INK_MIN_SHARE = 0.2;
+/** Below this share of paper along its border a picture is framed; up to a vignette's share some of it is a painting's pale
+ * edge, so only the bare paper there is taken off. */
+const FRAMED_SHARE = 0.08;
+const VIGNETTE_SHARE = 0.35;
+const PAPER_LIMIT = 46;
+const GRAIN_LIMIT = 30;
 
 function meet(a: Rect, b: Rect): boolean {
   const gapX = Math.max(a[0], b[0]) - Math.min(a[2], b[2]);
@@ -140,6 +147,8 @@ function preserveVignette(
   bw: number,
   bh: number,
   inkPx: number,
+  scale: number,
+  limit: number,
   paperR: number,
   paperG: number,
   paperB: number,
@@ -159,7 +168,7 @@ function preserveVignette(
     const dr = r > paperR ? r - paperR : paperR - r;
     const dg = g > paperG ? g - paperG : paperG - g;
     const db = b > paperB ? b - paperB : paperB - b;
-    if (dr < 46 && dg < 46 && db < 46) {
+    if (dr < limit && dg < limit && db < limit) {
       ext[idx] = 1;
       queue[tail++] = idx;
     }
@@ -181,6 +190,7 @@ function preserveVignette(
     if (ly > 0) seed(lx, ly - 1);
     if (ly + 1 < bh) seed(lx, ly + 1);
   }
+  markPockets(src, width, { x0, y0, width: bw, height: bh }, ext, queue, scale, { r: paperR, g: paperG, b: paperB });
   const ink = inkOnPaper(src, width, x0, y0, bw, bh, ext, queue, inkPx, paperR, paperG, paperB);
   for (let ly = 0; ly < bh; ly++) {
     let idx = ly * bw;
@@ -272,7 +282,7 @@ export function preserveArtRegions(
     }
     // Pure B&W ink drawings on light paper invert cleanly into white-on-charcoal line art.
     if (colorPx / Math.max(1, totalPx) < 0.03 && borderPaperShare > 0.5) continue;
-    if (borderPaperShare < 0.35) {
+    if (borderPaperShare < FRAMED_SHARE) {
       for (let y = y0; y < y1; y++) {
         let at = (y * width + x0) * 4;
         for (let x = x0; x < x1; x++, at += 4) {
@@ -282,7 +292,7 @@ export function preserveArtRegions(
         }
       }
     } else {
-      preserveVignette(src, out, width, x0, y0, bw, bh, Math.max(4, INK_MAX_PT * sy), paperR, paperG, paperB);
+      preserveVignette(src, out, width, x0, y0, bw, bh, Math.max(4, INK_MAX_PT * sy), sy, borderPaperShare < VIGNETTE_SHARE ? GRAIN_LIMIT : PAPER_LIMIT, paperR, paperG, paperB);
     }
   }
 }

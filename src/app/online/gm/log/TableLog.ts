@@ -1,10 +1,11 @@
-import { GM_AUTHOR, isLogReaction, isPlayerLogType, isRecord, MAX_LOG_ENTRIES, parseLogEntry, parsePlayerLog, type ChatRefusal, type FoundNote, type LogEntry, type LogReactionEmoji, type LootCard, type PlayerInfo, type PlayerLogMessage, type ShownImageRef, type RollRequestAnswer, type TablePerson } from '../../protocol/index.ts';
+import { GM_AUTHOR, isLogReaction, isPlayerLogType, isRecord, MAX_LOG_ENTRIES, parseLogEntry, parsePlayerLog, type ChatRefusal, type FoundNote, type LogEntry, type LogReactionEmoji, type LootCard, type PlayerInfo, type PlayerLogMessage, type PostedCard, type ShownImageRef, type RollRequestAnswer, type TablePerson } from '../../protocol/index.ts';
 import { MoveRate } from '../moveCheck.ts';
 import { chatFields, keepsRolls, rollButton } from './logChat.ts';
 import { CHAT_BURST, CHATS_PER_SECOND, GM_NAME, LOG_SNAPSHOT_BYTES, REACT_BURST, REACTS_PER_SECOND, REFUSAL_BURST, REFUSALS_PER_SECOND, rollEntry, type ChatDraft, type LoggedRoll, type RollRequest, type SpokenAs, type TableLogPorts } from './logTypes.ts';
-import { entriesWithin, imageFileIn, isRemovable, readSavedLog, requoted, seesWhole, sharedEntry, speakerArtIn, takesReactions, viewOf, type FoundPin, type GmLogEntry, type SavedLog } from './logEntries.ts';
+import { entriesWithin, imageFileIn, isRemovable, readSavedLog, requoted, seesWhole, sharedEntry, speakerArtIn, takesReactions, viewOf, type FoundLogEntry, type FoundPin, type GmLogEntry, type SavedLog } from './logEntries.ts';
 import { publishEntry, retractEntry, sendLog } from './logFanout.ts';
 import { LEAVE_GRACE_MS, LogPresence } from './LogPresence.ts';
+import { FoundPins, findOf } from '../pins/FoundPins.ts';
 import { reacted } from './logReactions.ts';
 import type { RestRecord } from './restEntry.ts';
 
@@ -21,6 +22,8 @@ export type { ChatDraft, LoggedRoll, RollRequest, SpokenAs, TableLogPorts };
  */
 export class TableLog {
   private readonly ports: TableLogPorts;
+  /** The readable pins players found, whatever the log shows of them. */
+  readonly found: FoundPins;
   private list: GmLogEntry[];
   private readonly chatRate = new MoveRate(CHAT_BURST, CHATS_PER_SECOND);
   private readonly reactRate = new MoveRate(REACT_BURST, REACTS_PER_SECOND);
@@ -36,6 +39,7 @@ export class TableLog {
     this.ports = ports;
     const kept = readSavedLog(saved);
     this.list = kept.entries;
+    this.found = new FoundPins(isRecord(saved) ? saved.found : undefined, kept.entries);
     // Who was there is kept beside the entries: their lines may have left the log, or the GM cleared it.
     this.presence = new LogPresence({
       nameOf: (player) => ports.nameOf(player),
@@ -51,9 +55,9 @@ export class TableLog {
     return this.list;
   }
 
-  /** The log as kept with the table: the newest entries that fit `LOG_SNAPSHOT_BYTES`, and who is counted as there. */
+  /** The log as kept with the table: the newest entries that fit `LOG_SNAPSHOT_BYTES`, who is counted as there, and the pins found. */
   saved(): SavedLog {
-    return { entries: entriesWithin(this.list, LOG_SNAPSHOT_BYTES), present: [...this.presence.players] };
+    return { entries: entriesWithin(this.list, LOG_SNAPSHOT_BYTES), present: [...this.presence.players], found: this.found.saved() };
   }
 
   /** The players at the table, as players are told for whispers. */
@@ -97,11 +101,26 @@ export class TableLog {
     });
   }
 
-  /** A player at the table found a readable pin: everyone reads its note. Its entry's id, or null where it could not be logged. */
-  pinFound(who: string, note: FoundNote, pin: FoundPin): string | null {
+  /**
+   * A player at the table found a readable pin: its find is remembered (`found`), and everyone reads its
+   * note in the log's line of it, unless the GM wants no lines (`logged`). Its entry, or null where a
+   * client would not read it.
+   */
+  pinFound(who: string, note: FoundNote, pin: FoundPin, logged = true): FoundLogEntry | null {
     const name = this.presence.nameOf(who);
-    const entry: GmLogEntry | null = name === null ? null : { ...this.stamp(who, name), kind: 'found', ...note, pin };
-    return entry !== null && this.add(entry) ? entry.id : null;
+    const entry: FoundLogEntry | null = name === null ? null : { ...this.stamp(who, name), kind: 'found', ...note, pin };
+    const find = entry === null || parseLogEntry(sharedEntry(entry)) === null ? null : findOf(entry);
+    if (entry === null || find === null) return null;
+    this.found.add(find);
+    if (logged) this.add(entry);
+    else this.ports.changed();
+    return entry;
+  }
+
+  /** A player posted an ability, a spell or an item of theirs: everyone reads it. */
+  posted(who: string, card: PostedCard): void {
+    const name = this.presence.nameOf(who);
+    if (name !== null) this.add({ ...this.stamp(who, name), kind: 'post', ...card });
   }
 
   /** An entry the table changed (a found note's new text), to everyone who holds it; nothing where a client would not read it. */
@@ -147,7 +166,7 @@ export class TableLog {
     return this.changeText(GM_AUTHOR, id, text);
   }
 
-  /** The GM deletes a chat message, their own or a player's, an image, an item, a rest or a found note, of those the GM sees. */
+  /** The GM deletes a chat message, their own or a player's, an image, an item, a rest or a found note, of those the GM sees. A deleted note's pin stays found. */
   remove(id: string): void {
     const entry = this.visible(id, GM_AUTHOR);
     if (entry !== undefined && isRemovable(entry)) this.drop(entry);
@@ -201,7 +220,7 @@ export class TableLog {
     if (message.t === 'chat-edit') return this.changeText(from, message.id, message.text);
     if (message.t === 'react') return this.setReaction(from, message.id, message.emoji, message.on) ? null : 'gone';
     const entry = this.visible(message.id, from);
-    if (entry?.kind !== 'chat' || entry.who !== from) return 'gone';
+    if ((entry?.kind !== 'chat' && entry?.kind !== 'post') || entry.who !== from) return 'gone';
     this.drop(entry);
     return null;
   }

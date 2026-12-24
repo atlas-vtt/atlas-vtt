@@ -16,7 +16,7 @@ The full guides, with screenshots and clips of every feature, are on **[atlas-vt
 
 Open any book from the **Books** tab to read it in a floating panel right over your scene. Flip through one page or two facing pages side by side, pop the book into its own window (**Open in new window**), open a second view of the same book (<kbd>D</kbd>), hide the chrome with **Zen mode**, stash it into the corner (<kbd>M</kbd>) to bring back anytime — even across restarts — or close it (<kbd>W</kbd>).
 
-- **Page appearance:** Switch between **Original**, **Sepia** and **Dark** reading tones, trim margins (**Full**, **Auto** or **Custom**) and toggle optional PDF layers.
+- **Page appearance:** Switch between **Original**, **Sepia** and **Dark** reading tones, trim margins (**Full**, **Auto** or **Custom**), pair the first page with the second so maps printed across two facing pages line up, and toggle optional PDF layers.
 - **Click-to-roll dice:** Click dice formulas printed on a page (`2d6+3`, `1d20`, …) to roll them straight into Atlas VTT.
 - **Built for heavy RPG PDFs:** Powered by MuPDF WebAssembly in background workers, with fast page turning, smooth zoom and pan, and instant thumbnail browsing.
 - **Languages:** English, German, Spanish, French, Italian, Portuguese, Russian and Chinese. Atlas VTT - Books follows Obsidian's language.

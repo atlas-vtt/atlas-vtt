@@ -19,6 +19,8 @@ import { InitiativeNumber, type NumberStep } from './InitiativeNumber';
 import { woundShare } from '../../initiative/woundShare';
 import { useCardPreviewHover } from './useCardPreviewHover';
 import { useArtViewBox } from './useArtViewBox';
+import { cardArtOf } from '../../initiative/art/cardArt';
+import { useTokenLook } from '../../tokenLooks/useTokenLook';
 import { useArtStills } from '../hooks/useArtStills';
 import { portraitSrc } from '../../utils/portraitSrc';
 import { t } from '../../i18n';
@@ -45,14 +47,14 @@ interface InitiativeCardProps {
   hasTurn?: boolean;
   /** The fight runs by cards: the card dealt stands where the number does. */
   byCards?: boolean;
-  /** The GM chose to see names on the cards. */
-  showName?: boolean;
-  /** The compact list: no portrait, its marks beside the name. */
+  /** The compact list: no portrait, its marks beside the combatant's name. */
   compact?: boolean;
   /** The side tooltips open on: away from the edge the tracker stands at. */
   tooltipSide?: 'left' | 'right';
   /** The card's number is being typed in place. */
   isEditingNumber?: boolean;
+  /** Its player was asked for its number, and can still roll it. */
+  awaitsPlayer?: boolean;
   onStartNumberEdit?: (entry: InitiativeEntry) => void;
   onCommitNumber?: (entry: InitiativeEntry, text: string, step: NumberStep) => void;
   onCancelNumberEdit?: () => void;
@@ -83,10 +85,10 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
   bySides = false,
   hasTurn = false,
   byCards = false,
-  showName = false,
   compact = false,
   tooltipSide = 'left',
   isEditingNumber = false,
+  awaitsPlayer = false,
   onStartNumberEdit = NOTHING,
   onCommitNumber = NOTHING,
   onCancelNumberEdit = NOTHING,
@@ -130,8 +132,10 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
   // Only the players' own side is framed: a player at the table has no token
   const playerSide = entry.partyMemberId !== undefined || (token !== undefined && sideOf(token) === 'players');
 
+  // The bare art, without a ring: the look's whole picture, else the token's own
+  const art = cardArtOf(useTokenLook(token ?? { imagePath: entry.imagePath }).shown, entry.imagePath);
   // The art without the transparent margins its image may have (a token cropped zoomed out), so it fills the card
-  const artViewBox = useArtViewBox(app, entry.imagePath);
+  const artViewBox = useArtViewBox(app, art.path || undefined);
   const artStyle = artViewBox ? ({ '--atlas-art-view-box': artViewBox } as React.CSSProperties) : undefined;
 
   // A video's first frame shows once it was taken
@@ -221,8 +225,8 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
           <>
             {entry.imagePath && (
               // The token's art faded in behind the line, from its right end
-              <div className={`atlas-initiative-card__backdrop${token?.showRing === false ? ' atlas-initiative-card__backdrop--framed' : ''}`} aria-hidden="true">
-                <img src={getImageUrl(entry.imagePath)} alt="" draggable={false} decoding="async" style={artStyle} />
+              <div className="atlas-initiative-card__backdrop" aria-hidden="true">
+                <img src={getImageUrl(art.path)} alt="" draggable={false} decoding="async" style={artStyle} />
                 {woundFill}
               </div>
             )}
@@ -232,8 +236,8 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
           <>
             {entry.imagePath ? (
               // The card names the combatant (`aria-label`): its art is a picture no one needs read again
-              <div className={`atlas-initiative-card__art${token?.showRing === false ? ' atlas-initiative-card__art--framed' : ''}`} aria-hidden="true">
-                <img src={getImageUrl(entry.imagePath)} alt="" draggable={false} decoding="async" style={artStyle} />
+              <div className={`atlas-initiative-card__art${art.fill ? '' : ' atlas-initiative-card__art--whole'}`} aria-hidden="true">
+                <img src={getImageUrl(art.path)} alt="" draggable={false} decoding="async" style={art.fill ? artStyle : undefined} />
                 {woundFill}
               </div>
             ) : (
@@ -250,13 +254,16 @@ export const InitiativeCard: React.FC<InitiativeCardProps> = ({
           </>
         )}
 
-        {showName && <span className="atlas-initiative-card__name" aria-hidden="true">{name}</span>}
+        {compact && <span className="atlas-initiative-card__name" aria-hidden="true">{name}</span>}
 
         {/* Initiative number, typed in place; in a fight by cards the card dealt, which nothing edits */}
         {!bySides && (byCards ? <DealtCard card={entry.card} /> : (
           <InitiativeNumber
             value={entry.initiative}
             empty={!hasInitiative(entry)}
+            asked={awaitsPlayer}
+            rolledBy={entry.rolledBy}
+            tooltipSide={tooltipSide}
             editing={isEditingNumber}
             onStartEdit={() => onStartNumberEdit(entry)}
             onCommit={(text, step) => onCommitNumber(entry, text, step)}

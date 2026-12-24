@@ -40,6 +40,7 @@ const SETTINGS_FILE_KEYS = [
   'initiativeEdges',
   'initiativeFacesPlayers',
   'initiativeMovesOnTurn',
+  'initiativePlayersRoll',
   'laserPointer',
   'localPlayerView',
   'onboarding',
@@ -48,6 +49,7 @@ const SETTINGS_FILE_KEYS = [
   'soundRoots',
   'starterTokensAdded',
   'tableTv',
+  'tokenRing',
   'toolbar',
   'toolbarAutoHide',
 ];

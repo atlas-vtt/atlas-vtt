@@ -1,6 +1,6 @@
 import type { Rect } from '../geometry/rect';
 import type { TurnSlot } from './pageTurn';
-import type { PageLayout } from './spreads';
+import { onLeft, type Paging } from './spreads';
 
 /**
  * The bookmark ribbon carried by a bookmarked page: one pure geometry and palette shared by the page's SVG overlay
@@ -80,9 +80,9 @@ export const RIBBON_RETRACT_MS = 160;
 export const RIBBON_DROP_EASING = 'cubic-bezier(0.23, 1, 0.32, 1)';
 export const RIBBON_RETRACT_EASING = 'cubic-bezier(0.4, 0, 1, 1)';
 
-/** Which corner carries the ribbon for a page in `layout`: left outer corner on a spread's left (odd) page, right outer corner otherwise. */
-export function ribbonSide(layout: PageLayout, page: number): RibbonSide {
-  return layout === 'spread' && page % 2 === 1 ? 'left' : 'right';
+/** Which corner carries the ribbon for a page laid out by `paging`: left outer corner on a spread's left page, right outer corner otherwise. */
+export function ribbonSide(paging: Paging, page: number): RibbonSide {
+  return onLeft(page, paging) ? 'left' : 'right';
 }
 
 /** Which corner carries the ribbon for a rendered page slot. */

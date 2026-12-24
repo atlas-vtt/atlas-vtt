@@ -15,7 +15,10 @@ export interface GmRollDraft {
   readonly request?: RollRequestAnswer;
 }
 
-/** Why a GM's roll was not made: it does not roll, the token is gone, or no map is shared. */
+/** The dice a GM's roll is made with: the shared scene's, or the table's own while none is shared. */
+export type GmDice = Pick<SceneDice, 'speaker' | 'quietRoll' | 'rollAsGm'>;
+
+/** Why a GM's roll was not made: it does not roll, the token is gone, or the table is closed. */
 export type GmRollRefusal = 'roll' | 'speaker' | 'unavailable';
 
 /**
@@ -24,13 +27,12 @@ export type GmRollRefusal = 'roll' | 'speaker' | 'unavailable';
  * one is rolled quietly, so Atlas's own player window does not show it, and goes into the log for its
  * audience. A roll button is rolled as it says.
  */
-export async function gmRoll(draft: GmRollDraft, log: TableLog, dice: SceneDice | null, store: SceneStore | null): Promise<GmRollRefusal | null> {
+export async function gmRoll(draft: GmRollDraft, log: TableLog, dice: GmDice, store: SceneStore | null): Promise<GmRollRefusal | null> {
   const request = draft.request === undefined ? undefined : log.requestOf('gm', draft.request);
   if (request === null) return 'roll';
   const formula = request?.formula ?? draft.formula;
   const mode = request === undefined ? draft.mode : buttonMode(request);
   if (!rollableFormula(formula)) return 'roll';
-  if (dice === null || store === null) return 'unavailable';
   const spoken = draft.speaker === undefined ? null : await dice.speaker('gm', draft.speaker);
   if (draft.speaker !== undefined && spoken === null) return 'speaker';
   // A flavor that would not show as written (another plugin's) is cleaned, so the roll keeps its line in the log.
@@ -45,10 +47,10 @@ export async function gmRoll(draft: GmRollDraft, log: TableLog, dice: SceneDice 
     if (roll === null) return 'roll';
     return log.rolled({ who: 'gm', roll, token: null, shared: true, mode, to: rollAudience(mode, 'gm', request?.to), ...notes }) ? null : 'roll';
   }
-  const state = store.getState();
+  const state = store?.getState();
   const tokenId = draft.speaker;
-  const token = tokenId === undefined ? undefined : state.objects.tokens[tokenId];
-  const { mapPath } = state;
+  const token = tokenId === undefined ? undefined : state?.objects.tokens[tokenId];
+  const mapPath = state?.mapPath ?? null;
   const rolled = dice.rollAsGm((source) => {
     if (tokenId === undefined || token === undefined || mapPath === null) return source.rollDice(formula, { type: 'toolbar' }) !== null;
     return source.rollDice(formula, { type: 'toolbar', tokenId, tokenName: tokenLabel(token) }, { viewId: source.viewId, mapPath, tokenId }) !== null;

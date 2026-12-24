@@ -1,4 +1,4 @@
-import { MAX_SHEET_KEYS, MAX_SHEET_LIST, type BookListMessage, type SheetPairItem } from '../../protocol/index.ts';
+import { MAX_SHEET_KEYS, MAX_SHEET_LIST, sheetFields, type BookListMessage, type SheetPairItem } from '../../protocol/index.ts';
 import { fieldPatches, listItems, removeItemPatches } from '../../../statblocks/editor/statblock-pane/valuePatches';
 import { fieldByKey } from '../../../statblocks/model/fieldKeys';
 import { withHeaderFields } from '../../../statblocks/model/templateHeader';
@@ -9,7 +9,7 @@ import type { FieldRead } from '../../../statblocks/values/fieldValues';
 import { formatSigned } from '../../../statblocks/values/numberText';
 import { normalisePairs } from '../../../statblocks/values/pairValues';
 import { playerAccess } from './playerAccess.ts';
-import { editableTemplate, playerReferences, referencesSafeIn, sentFields, writtenValue, type CheckedEdit, type EditInputs } from './statblockChecks.ts';
+import { editableTemplate, playerReferences, referencesSafeIn, writtenValue, type CheckedEdit, type EditInputs } from './statblockChecks.ts';
 
 /** A list edit worked out: the patches it is written with and what the field holds once they are in. */
 interface ListChange {
@@ -132,7 +132,7 @@ function pairChange(read: FieldRead, key: string, message: BookListMessage): Lis
 export function checkListEdit(inputs: EditInputs, message: BookListMessage): CheckedEdit | null {
   const template = editableTemplate(inputs);
   if (template === null || inputs.sent === null || inputs.sent === undefined) return null;
-  const sent = sentFields(inputs.sent).find((field) => field.key === message.key);
+  const sent = sheetFields(inputs.sent).find((field) => field.key === message.key);
   if ((sent?.type !== 'list' && sent?.type !== 'pairs') || playerAccess(template, message.key) !== 'edit') return null;
   const field = fieldByKey(withHeaderFields(template).fields, message.key);
   const read = field === undefined ? undefined : inputs.read(field);
