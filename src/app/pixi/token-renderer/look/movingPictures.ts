@@ -1,7 +1,7 @@
 import { Texture } from 'pixi.js';
 import { lookSource } from '../../../tokenLooks/lookSource';
 import type { PictureRef } from '../../../tokenLooks/shownLook';
-import type { TextureCache } from '../TextureCache';
+import type { ArtHold } from '../art/artHold';
 
 /** One drawing's hold on a moving picture of a look: a ring's animation, an effect's. */
 export interface MovingHold {
@@ -21,11 +21,17 @@ export interface MovingPictures {
   hold(picture: PictureRef): MovingHold | null;
 }
 
+/** A view's token art (`TextureCache`), as far as looks play by it. */
+interface VaultArt {
+  hold(imagePath: string, missing: () => Texture): ArtHold;
+  evict(imagePath: string): void;
+}
+
 /**
  * Plays rings and effects as `cache` plays the token art of its view: one player a file, only while a token that shows
  * it is in view, within the same number that play at once. A file no look shows any more is closed at once.
  */
-export function vaultMovingPictures(cache: Pick<TextureCache, 'hold' | 'evict'>): MovingPictures {
+export function vaultMovingPictures(cache: VaultArt): MovingPictures {
   return {
     hold: (picture) => {
       if (picture.kind !== 'vault' || lookSource.pictureUrl(picture) === null) return null;

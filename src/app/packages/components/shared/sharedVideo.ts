@@ -1,3 +1,5 @@
+import { getDomHost } from '../../../host/dom';
+
 /** Paints the frame `video` shows now. */
 type Paint = (video: HTMLVideoElement) => void;
 
@@ -9,7 +11,7 @@ interface Playing {
 const playing = new Map<string, Playing>();
 
 function play(url: string): Playing {
-  const video = activeDocument.createElement('video');
+  const video = getDomHost().createVideo(getDomHost().activeDocument());
   Object.assign(video, { muted: true, loop: true, playsInline: true, src: url });
   const entry: Playing = { video, paints: new Set() };
   const shown = (): void => {

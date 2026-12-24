@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { getDomHost } from '../../../host/dom';
 import type { PortraitLook } from '../../../tokenLooks/portraitLayout';
 import type { PictureRef } from '../../../tokenLooks/shownLook';
 import { extensionOf, takesExtension } from '../../../utils/assetFormats';
@@ -35,7 +36,7 @@ function useDecoded(urls: readonly string[]): ReadonlySet<string> {
 /** `look` as it moves on a card or a tile: its stills until what moves is there, and for good where the GM asks for less motion or `moving` is false. */
 export function useMovingLook(look: PortraitLook, moving: boolean): MovingLook {
   const { ring, effects } = look.shown;
-  const plays = moving && !prefersReducedMotion(activeDocument.body);
+  const plays = moving && !prefersReducedMotion(getDomHost().activeDocument().body);
   const urlOf = (picture: PictureRef | null | undefined): string | null => (plays && picture ? look.pictureUrl(picture) : null);
   const ringUrl = urlOf(ring?.animation);
   const effectUrls = effects.map((effect) => urlOf(effect.animation));
