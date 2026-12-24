@@ -105,15 +105,38 @@ describe('the ring panel', () => {
     expect(changes()).toEqual([{ ring: 'atlas:oak' }, { vellum: '#93a07c' }, { over: true }, { ring: null }]);
   });
 
-  it('says "mixed" by marking nothing where the tokens differ, and offers colour only to a token that wears a ring', async () => {
+  it('says "mixed" by marking nothing where the tokens differ', async () => {
     const app = await appWithRings();
-    const { unmount } = render(<Harness app={app} values={[value({ ring: 'atlas:oak' }), value({ ring: 'ring_bone' })]} />);
+    render(<Harness app={app} values={[value({ ring: 'atlas:oak' }), value({ ring: 'ring_bone' })]} />);
     expect(within(screen.getByRole('radiogroup', { name: 'Rings' })).getAllByRole('radio').filter((one) => one.getAttribute('aria-checked') === 'true')).toHaveLength(0);
+  });
+
+  it('keeps every row in its place without a ring, where colour and art are greyed out, say why and change nothing', async () => {
+    const app = await appWithRings();
     const rows = (): string[] => [...document.querySelectorAll('.atlas-ring-panel__option-label')].map((label) => label.textContent ?? '');
+    const colours = (): HTMLElement[] => ['Default', 'Red', 'Purple'].map((name) => screen.getByRole('button', { name }));
+    const art = (): HTMLElement[] => ['Inside', 'Over the top'].map((name) => screen.getByRole('radio', { name }));
+    const off = (elements: HTMLElement[]): boolean[] => elements.map((element) => element.getAttribute('aria-disabled') === 'true');
+    const { unmount } = render(<Harness app={app} values={[value({ ring: 'atlas:oak' })]} />);
     expect(rows()).toEqual(['Colour', 'Background', 'Art']);
+    expect(off([...colours(), ...art()])).toEqual([false, false, false, false, false]);
     unmount();
-    render(<Harness app={app} values={[value({ ring: null })]} />);
-    expect(rows()).toEqual(['Background']);
+
+    render(<Harness app={app} values={[value({ ring: null })]} onWholeArtNeeded={() => { throw new Error('asked for a picture without a ring'); }} wholeArt={false} />);
+    expect(rows()).toEqual(['Colour', 'Background', 'Art']);
+    expect(off([...colours(), ...art()])).toEqual([true, true, true, true, true]);
+    const custom = screen.getByLabelText('Custom colour');
+    fireEvent.change(custom, { target: { value: '#123456' } });
+    for (const element of [...colours(), ...art()]) fireEvent.click(element);
+    expect(changes()).toEqual([]);
+    // The background shows without a ring too
+    fireEvent.click(screen.getByRole('button', { name: 'None' }));
+    expect(changes()).toEqual([{ background: null }]);
+
+    act(() => { colours()[1]!.focus(); });
+    expect((await screen.findByRole('tooltip')).textContent).toContain('No ring selected');
+    act(() => { art()[0]!.focus(); });
+    expect((await screen.findByRole('tooltip')).textContent).toContain('No ring selected');
   });
 
   it('closes on Escape and on a press outside, but not on a press inside', async () => {

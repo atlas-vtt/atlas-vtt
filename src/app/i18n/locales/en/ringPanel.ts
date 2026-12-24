@@ -14,6 +14,7 @@ export const ringPanel = {
   'ringPanel.importFolder': 'Folder…',
   'ringPanel.rings': 'Rings',
   'ringPanel.noRing': 'No ring',
+  'ringPanel.noRingSelected': 'No ring selected',
   'ringPanel.noMatch': 'No ring matches.',
   'ringPanel.usedForNew': 'Used for new tokens',
   'ringPanel.useForNew': 'Use for new tokens',

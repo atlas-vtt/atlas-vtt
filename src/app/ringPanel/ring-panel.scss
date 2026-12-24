@@ -215,6 +215,10 @@ $tile-figure: 62px;
   font-size: $font-ui-small;
 }
 
+.atlas-ring-panel__option--off .atlas-ring-panel__option-label {
+  color: var(--text-faint);
+}
+
 .atlas-ring-panel__option-control {
   display: flex;
   flex: none;
@@ -267,6 +271,8 @@ $tile-figure: 62px;
   &.atlas-look-swatch--off {
     opacity: 0.35;
     cursor: not-allowed;
+    // Not to be chosen, so it answers neither the pointer nor a press as the others do.
+    scale: none;
 
     input {
       cursor: not-allowed;

@@ -14,6 +14,7 @@ export const ringPanel: Translation = {
   'ringPanel.importFolder': 'Pasta…',
   'ringPanel.rings': 'Anéis',
   'ringPanel.noRing': 'Sem anel',
+  'ringPanel.noRingSelected': 'Nenhum anel selecionado',
   'ringPanel.noMatch': 'Nenhum anel corresponde.',
   'ringPanel.usedForNew': 'Para tokens novos',
   'ringPanel.useForNew': 'Usar para tokens novos',

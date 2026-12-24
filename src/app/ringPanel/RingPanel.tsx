@@ -70,7 +70,7 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', whol
   const shownIds = values.map((value) => shownRingId(value, defaultRing.id));
   const chosen = shownIds.length > 0 && shownIds.every((id) => id === shownIds[0]) ? keyOf(shownIds[0]!) : null;
   const ring = shared(values, 'ring');
-  const wearsRing = chosen !== NO_RING_KEY && !(ring === null);
+  const noRing = chosen === NO_RING_KEY || ring === null ? t('ringPanel.noRingSelected') : null;
 
   const openMenu = (ringOfTile: TileRing, at: { x: number; y: number }, tile: HTMLElement): void => {
     setMenu({
@@ -153,7 +153,7 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', whol
       {tiles.length === 0 && <p className="atlas-ring-panel__empty">{t('ringPanel.noMatch')}</p>}
       {part === 'all' && (
         <div className="atlas-ring-panel__options">
-          {wearsRing && <ColourRow value={shared(values, 'colour')} onChange={onChange} />}
+          <ColourRow value={shared(values, 'colour')} onChange={onChange} off={noRing} />
           <BackgroundRow
             value={shared(values, 'background')}
             onChange={onChange}
@@ -163,7 +163,7 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', whol
               setMenu({ at: { x: box.left, y: box.bottom }, tile: anchor, entries: backgroundPictureEntries(app, (picture) => onChange({ background: { picture } }), holdPictures) });
             }}
           />
-          {wearsRing && <ArtRow value={shared(values, 'over')} onChange={onChange} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} />}
+          <ArtRow value={shared(values, 'over')} onChange={onChange} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} off={noRing} />
         </div>
       )}
       <RingTileMenu menu={menu} onClose={() => setMenu(null)} />

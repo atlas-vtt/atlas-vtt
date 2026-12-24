@@ -14,6 +14,7 @@ export const ringPanel: Translation = {
   'ringPanel.importFolder': 'Папка…',
   'ringPanel.rings': 'Кольца',
   'ringPanel.noRing': 'Без кольца',
+  'ringPanel.noRingSelected': 'Кольцо не выбрано',
   'ringPanel.noMatch': 'Колец не найдено.',
   'ringPanel.usedForNew': 'Для новых токенов',
   'ringPanel.useForNew': 'Для новых токенов',

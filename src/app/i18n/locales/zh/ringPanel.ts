@@ -14,6 +14,7 @@ export const ringPanel: Translation = {
   'ringPanel.importFolder': '文件夹…',
   'ringPanel.rings': '环',
   'ringPanel.noRing': '无环',
+  'ringPanel.noRingSelected': '未选择环',
   'ringPanel.noMatch': '没有匹配的环。',
   'ringPanel.usedForNew': '用于新指示物',
   'ringPanel.useForNew': '用于新指示物',

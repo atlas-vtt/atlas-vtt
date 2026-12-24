@@ -14,6 +14,7 @@ export const ringPanel: Translation = {
   "ringPanel.importFolder": "Cartella…",
   "ringPanel.rings": "Anelli",
   "ringPanel.noRing": "Nessun anello",
+  "ringPanel.noRingSelected": "Nessun anello selezionato",
   "ringPanel.noMatch": "Nessun anello corrisponde.",
   "ringPanel.usedForNew": "Per i nuovi token",
   "ringPanel.useForNew": "Usa per i nuovi token",

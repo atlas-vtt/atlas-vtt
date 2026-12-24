@@ -14,6 +14,7 @@ export const ringPanel: Translation = {
   'ringPanel.importFolder': 'Dossier…',
   'ringPanel.rings': 'Anneaux',
   'ringPanel.noRing': 'Sans anneau',
+  'ringPanel.noRingSelected': 'Aucun anneau sélectionné',
   'ringPanel.noMatch': 'Aucun anneau ne correspond.',
   'ringPanel.usedForNew': 'Pour les nouveaux jetons',
   'ringPanel.useForNew': 'Utiliser pour les nouveaux jetons',

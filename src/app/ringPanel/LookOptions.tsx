@@ -8,11 +8,22 @@ import { vellumSwatch } from './vellum/vellumSwatches';
 import { t } from '../i18n';
 import { MIXED, RING_COLOURS, VELLUM_HUES, type PanelChange, type Shared } from './ringPanelModel';
 
+interface ColourPickProps {
+  value: string;
+  label: string;
+  active: boolean;
+  fill?: string;
+  /** Why no colour can be picked, said in the tooltip; null where one can. */
+  disabled: string | null;
+  onPick: (colour: string) => void;
+}
+
 /** A colour input drawn as a swatch; it tells its colour once, when the picker closes (`change`), not at every step. */
-function ColourPick({ value, label, active, onPick, fill, disabled = false }: { value: string; label: string; active: boolean; onPick: (colour: string) => void; fill?: string; disabled?: boolean }): React.JSX.Element {
+function ColourPick({ value, label, active, onPick, fill, disabled }: ColourPickProps): React.JSX.Element {
   const input = useRef<HTMLInputElement>(null);
   const pick = useRef(onPick);
-  pick.current = disabled ? () => undefined : onPick;
+  const off = disabled !== null;
+  pick.current = off ? () => undefined : onPick;
   useEffect(() => {
     const element = input.current;
     if (!element) return undefined;
@@ -21,15 +32,15 @@ function ColourPick({ value, label, active, onPick, fill, disabled = false }: { 
     return () => element.removeEventListener('change', changed);
   }, []);
   // Not `disabled`: a disabled input takes no focus and shows no tooltip, and the tooltip says why it cannot be chosen.
-  const refuse = (event: React.SyntheticEvent): void => { if (disabled) event.preventDefault(); };
+  const refuse = (event: React.SyntheticEvent): void => { if (off) event.preventDefault(); };
   return (
-    <span className={`atlas-swatch atlas-swatch--custom atlas-look-swatch${active ? ' atlas-look-swatch--on' : ''}${disabled ? ' atlas-look-swatch--off' : ''}`} style={active ? { background: fill ?? value } : undefined}>
-      <LabelTooltip label={label}>
+    <span className={`atlas-swatch atlas-swatch--custom atlas-look-swatch${active ? ' atlas-look-swatch--on' : ''}${off ? ' atlas-look-swatch--off' : ''}`} style={active ? { background: fill ?? value } : undefined}>
+      <LabelTooltip label={disabled ?? label} describe={off}>
         <input
           ref={input}
           type="color"
           aria-label={label}
-          aria-disabled={disabled}
+          aria-disabled={off}
           defaultValue={/^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'}
           onClick={refuse}
           onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') refuse(event); }}
@@ -53,7 +64,7 @@ interface SwatchProps {
 
 function Swatch({ label, on, fill, none = false, disabled = null, className = '', children, onClick }: SwatchProps): React.JSX.Element {
   return (
-    <LabelTooltip label={disabled ?? label}>
+    <LabelTooltip label={disabled ?? label} describe={disabled !== null}>
       <button
         type="button"
         aria-label={label}
@@ -75,9 +86,9 @@ function vellumFill(vellum: Vellum): string {
   return swatch ? `center / cover no-repeat url("${swatch}")` : vellum === true ? '#f6efe0' : vellum;
 }
 
-function Row({ label, wide = false, children }: { label: string; wide?: boolean; children: React.ReactNode }): React.JSX.Element {
+function Row({ label, wide = false, off = false, children }: { label: string; wide?: boolean; off?: boolean; children: React.ReactNode }): React.JSX.Element {
   return (
-    <div className={`atlas-ring-panel__option${wide ? ' atlas-ring-panel__option--wide' : ''}`}>
+    <div className={`atlas-ring-panel__option${wide ? ' atlas-ring-panel__option--wide' : ''}${off ? ' atlas-ring-panel__option--off' : ''}`}>
       <span className="atlas-ring-panel__option-label">{label}</span>
       <div className="atlas-ring-panel__option-control">{children}</div>
     </div>
@@ -86,15 +97,22 @@ function Row({ label, wide = false, children }: { label: string; wide?: boolean;
 
 const COLOUR_NAMES = ['color.red', 'color.orange', 'color.yellow', 'color.green', 'color.blue', 'color.purple'] as const;
 
-export function ColourRow({ value, onChange }: { value: Shared<string | null>; onChange: (change: PanelChange) => void }): React.JSX.Element {
+interface ColourRowProps {
+  value: Shared<string | null>;
+  onChange: (change: PanelChange) => void;
+  /** Why no colour can be chosen; null where one can. The row keeps its place either way. */
+  off?: string | null;
+}
+
+export function ColourRow({ value, onChange, off = null }: ColourRowProps): React.JSX.Element {
   const custom = typeof value === 'string' && !RING_COLOURS.includes(value.toLowerCase());
   return (
-    <Row label={t('ringPanel.colour')}>
-      <Swatch label={t('color.default')} none on={value === null} onClick={() => onChange({ colour: null })} />
+    <Row label={t('ringPanel.colour')} off={off !== null}>
+      <Swatch label={t('color.default')} none on={value === null} disabled={off} onClick={() => onChange({ colour: null })} />
       {RING_COLOURS.map((colour, index) => (
-        <Swatch key={colour} label={t(COLOUR_NAMES[index]!)} fill={colour} on={value === colour} onClick={() => onChange({ colour })} />
+        <Swatch key={colour} label={t(COLOUR_NAMES[index]!)} fill={colour} on={value === colour} disabled={off} onClick={() => onChange({ colour })} />
       ))}
-      <ColourPick value={custom ? value : '#ffffff'} label={t('ringPanel.customColour')} active={custom} onPick={(colour) => onChange({ colour })} />
+      <ColourPick value={custom ? value : '#ffffff'} label={t('ringPanel.customColour')} active={custom} disabled={off} onPick={(colour) => onChange({ colour })} />
     </Row>
   );
 }
@@ -133,10 +151,10 @@ export function BackgroundRow({ value, onChange, onPicture, noVellum = null }: B
       ))}
       <ColourPick
         value={own ?? '#a08060'}
-        label={noVellum ?? t('ringPanel.vellumColour')}
+        label={t('ringPanel.vellumColour')}
         active={own !== null}
         {...(own !== null && { fill: vellumFill(own) })}
-        disabled={noVellum !== null}
+        disabled={noVellum}
         onPick={(next) => onChange({ vellum: next.toLowerCase() })}
       />
       <LabelTooltip label={t('ringPanel.backgroundPicture')}>
@@ -162,23 +180,23 @@ interface ArtRowProps {
   /** The whole picture is there, so art can rise over the ring; without it "Over the top" asks for it again. */
   wholeArt: boolean;
   onWholeArtNeeded?: (() => void) | undefined;
+  /** Why the art has no ring to lie in or rise over; null where it has one. The row keeps its place either way. */
+  off?: string | null;
 }
 
-export function ArtRow({ value, onChange, wholeArt, onWholeArtNeeded }: ArtRowProps): React.JSX.Element {
+export function ArtRow({ value, onChange, wholeArt, onWholeArtNeeded, off = null }: ArtRowProps): React.JSX.Element {
+  const topOff = off ?? (!wholeArt && !onWholeArtNeeded ? t('ringPanel.artOverNeedsPicture') : null);
+  // Each option by itself, not the whole control: a disabled button shows no tooltip, and the tooltip says why.
   const options = [
-    { value: 'inside' as const, label: t('ringPanel.artInside') },
-    {
-      value: 'top' as const,
-      label: t('ringPanel.artOver'),
-      ...(!wholeArt && !onWholeArtNeeded && { disabled: true, hint: t('ringPanel.artOverNeedsPicture') }),
-    },
+    { value: 'inside' as const, label: t('ringPanel.artInside'), ...(off !== null && { disabled: true, hint: off }) },
+    { value: 'top' as const, label: t('ringPanel.artOver'), ...(topOff !== null && { disabled: true, hint: topOff }) },
   ];
   const choose = (choice: ArtChoice): void => {
     if (choice === 'top' && !wholeArt) onWholeArtNeeded?.();
     else onChange({ over: choice === 'top' });
   };
   return (
-    <Row label={t('ringPanel.art')} wide>
+    <Row label={t('ringPanel.art')} wide off={off !== null}>
       <SegmentedControl<ArtChoice | ''>
         ariaLabel={t('ringPanel.art')}
         value={value === MIXED ? '' : value ? 'top' : 'inside'}
