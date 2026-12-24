@@ -61,9 +61,26 @@ interface Asked {
   written: Promise<void>;
   /** The vellums being made, by `askKey`. */
   readonly making: Set<string>;
+  /** Resolves once nothing is under way any more. */
+  readonly settled: Promise<void>;
+  readonly settle: () => void;
 }
 
 const asked = new WeakMap<App, Map<string, Asked>>();
+
+function newlyAsked(stored: LibraryLookWrite): Asked {
+  let settle = (): void => undefined;
+  const settled = new Promise<void>((resolve) => { settle = resolve; });
+  return { asked: stored, shown: stored, busy: 0, written: Promise.resolve(), making: new Set(), settled, settle };
+}
+
+/**
+ * Waits until every look a panel asked for the library token `id` is written, its vellum made: who writes the token's
+ * look besides would have it written over by the last of them.
+ */
+export async function libraryLookSettled(app: App, id: string): Promise<void> {
+  for (let state = asked.get(app)?.get(id); state; state = asked.get(app)?.get(id)) await state.settled;
+}
 
 /**
  * Changes a library token's look as a panel without a save asks, each choice over the one asked for before even while
@@ -75,7 +92,7 @@ export async function changeLibraryLook(app: App, token: LibraryVellumToken & { 
   let tokens = asked.get(app);
   if (!tokens) asked.set(app, tokens = new Map<string, Asked>());
   const stored = { look: token.look, showRing: token.showRing !== false };
-  const state: Asked = tokens.get(token.id) ?? { asked: stored, shown: stored, busy: 0, written: Promise.resolve(), making: new Set() };
+  const state: Asked = tokens.get(token.id) ?? newlyAsked(stored);
   tokens.set(token.id, state);
   const show = (next: LibraryLookWrite): Promise<void> => {
     const before = state.shown;
@@ -108,6 +125,9 @@ export async function changeLibraryLook(app: App, token: LibraryVellumToken & { 
     await shown;
   } finally {
     state.busy -= 1;
-    if (state.busy === 0 && tokens.get(token.id) === state) tokens.delete(token.id);
+    if (state.busy === 0 && tokens.get(token.id) === state) {
+      tokens.delete(token.id);
+      state.settle();
+    }
   }
 }

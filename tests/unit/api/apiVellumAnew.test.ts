@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import type { AtlasApi } from '../../../src/app/api/apiTypes';
+import type { TokenAsset } from '../../../src/app/services/AssetService';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
 
 // Workers do not exist in jsdom: a token's art comes back converted as it was handed in, and each vellum is painted
@@ -19,6 +20,8 @@ vi.mock('../../../src/app/imageProcessing/imageProcessing', async (importOrigina
 const { createAtlasApi } = await import('../../../src/app/api/atlasApi');
 const { AssetService } = await import('../../../src/app/services/AssetService');
 const { RingLibrary } = await import('../../../src/app/services/rings/RingLibrary');
+const { changeLibraryLook } = await import('../../../src/app/ringPanel/vellum/libraryVellum');
+const { setLibraryTokenLook } = await import('../../../src/app/services/tokenRingSync');
 
 function png(mark = 0): ArrayBuffer {
   const bytes = new Uint8Array(34);
@@ -182,6 +185,42 @@ describe('a vellum a plugin\'s call makes anew', () => {
     await call;
     expect((await assets.getAssetById(made.id) as { look?: unknown }).look).toEqual({ ring: 'atlas:oak', background: { colour: '#102030' }, over: 'top' });
     expect(vellumFiles(files).every((path) => files.get(path) !== 'vellum 2')).toBe(true);
+  });
+
+  it('waits for a vellum the GM chose in the statblock\'s panel, and keeps it, new art shown', async () => {
+    const { api, app, collection } = await atlas();
+    const assets = AssetService.getInstance(app);
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(1), look: { ring: 'atlas:iron' } });
+    const token = (): TokenAsset => assets.loadedTokenAssets().find(({ id }) => id === made.id)!;
+    const whole = 'atlas-vtt/assets/look-Imp_1798111758236_87o0k7.webp';
+    await app.vault.createBinary(whole, png(5));
+    await assets.updateAsset(made.id, { look: { ...token().look, art: { picture: whole, scale: 1.2, x: 0, y: 0 } } });
+    vellum.hold = true;
+    const chosen = changeLibraryLook(app, token(), { vellum: '#9a7896' }, ({ look, showRing }) => setLibraryTokenLook(app, token(), look, showRing));
+    await vi.waitFor(() => expect(vellum.paints).toHaveLength(1));
+    const call = api.libraryTokens.update(made.id, { image: png(2), look: { ring: 'atlas:oak' } });
+    // The GM's vellum is painted last: whatever the call paints meanwhile comes through before it.
+    const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
+    await pause();
+    for (const paint of vellum.paints.slice(1)) paint();
+    await pause();
+    vellum.hold = false;
+    for (const paint of vellum.paints) paint();
+    await Promise.all([chosen, call]);
+    expect(token().look).toEqual({ ring: 'atlas:oak', background: { picture: expect.any(String), vellum: '#9a7896' } });
+  });
+
+  it('is made for the art the token has now where a ring with a background of its own hid it meanwhile', async () => {
+    const { api, app, collection } = await atlas();
+    const bringing = await api.rings.add({ name: 'Leaf', picture: png(4), background: png(6), opening: { x: 0, y: 0, radius: 0.5 }, span: 1.4 });
+    const plain = await api.rings.add({ name: 'Plain', picture: png(4), opening: { x: 0, y: 0, radius: 0.5 }, span: 1.4 });
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(1), look: { ring: plain.id } });
+    const old = await backgroundOf(app, 'Imp');
+    await api.libraryTokens.update(made.id, { look: { ring: bringing.id } });
+    await api.libraryTokens.update(made.id, { image: png(2) });
+    expect(vellum.render).toHaveBeenCalledTimes(1);
+    await api.libraryTokens.update(made.id, { look: { ring: plain.id } });
+    expect((await backgroundOf(app, 'Imp')).picture).not.toBe(old.picture);
   });
 
   it('stays where Atlas unloads once the token it was made anew for is saved', async () => {

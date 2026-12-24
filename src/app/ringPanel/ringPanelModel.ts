@@ -60,11 +60,15 @@ export function panelValueOf(look: TokenLook | undefined, showRing: boolean | un
 }
 
 /**
- * `value` as a token wearing `ring` shows it: without a ring no vellum that came with one, so the panel marks None, and
- * with one that brings a background nothing chosen.
+ * `value` as a token wearing `ring` shows it, where it chose no background or has vellum that came by itself: the
+ * background the ring brings, and without a ring no vellum that came with one, so the panel marks None.
  */
-export const withShownBackground = (value: PanelValue, ring: Pick<ShownRing, 'background'> | null): PanelValue =>
-  (isAutoVellum(value.background) && !takesAutoVellum(ring) ? { ...value, background: ring === null ? null : undefined } : value);
+export function withShownBackground(value: PanelValue, ring: Pick<ShownRing, 'background'> | null): PanelValue {
+  const auto = isAutoVellum(value.background);
+  if (value.background !== undefined && (!auto || takesAutoVellum(ring))) return value;
+  if (ring?.background?.kind === 'vault') return { ...value, background: { picture: ring.background.path } };
+  return auto ? { ...value, background: null } : value;
+}
 
 /** No colour, stored where a colour below would show otherwise: white is none (`resolveShownLook`). */
 export const NO_COLOUR = '#ffffff';

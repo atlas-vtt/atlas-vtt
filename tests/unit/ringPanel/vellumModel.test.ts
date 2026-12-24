@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Asset } from '../../../src/app/services/AssetService';
 import { belongingsOf, trashedOnDelete } from '../../../src/app/services/assetBelongings';
 import { madeForLook } from '../../../src/app/services/assetImageFiles';
-import { lookWith } from '../../../src/app/ringPanel/ringPanelModel';
+import { lookWith, panelValueOf, withShownBackground } from '../../../src/app/ringPanel/ringPanelModel';
 import { placedPanelValue } from '../../../src/app/ringPanel/placedLook';
 import { cardVellumChoice } from '../../../src/app/ringPanel/vellum/cardVellum';
 import { vellumAsked, type LiveVellumToken } from '../../../src/app/ringPanel/vellum/liveVellum';
@@ -163,6 +163,10 @@ describe('a ring that brings a background of its own', () => {
     expect(wearing(auto).background).toEqual({ kind: 'picture', picture: bringing.background });
     expect(wearing(VELLUM).background).toEqual({ kind: 'picture', picture: { kind: 'vault', path: VELLUM.picture } });
     expect(placedPanelValue(wearing(auto), auto).background).toEqual({ picture: bringing.background.path });
+    // The panel marks a picture, as the token shows one, and not None.
+    expect(withShownBackground(panelValueOf({ ring: 'leaf', background: auto }, true), bringing).background).toEqual({ picture: bringing.background.path });
+    expect(withShownBackground(panelValueOf({ ring: 'leaf' }, true), bringing).background).toEqual({ picture: bringing.background.path });
+    expect(withShownBackground(panelValueOf({ ring: 'leaf', background: null }, true), bringing).background).toBeNull();
     expect(cardVellumChoice({ look: { background: vellumToMake('#c4a064') } }, bringing)).toEqual({ vellum: '#c4a064', auto: false });
   });
 });
