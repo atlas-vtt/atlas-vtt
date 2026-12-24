@@ -157,7 +157,7 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
       }
     }
 
-    if (!muted) trackRoll(flightRef.current, diceRef.current, speed);
+    if (!muted) trackRoll(flightRef.current, diceRef.current, speed, dt);
     const allResting = diceRef.current.every((die) => die.anim.phase === 'rest');
     if ((pendingLandings.current === 0 || allResting) && !settledRef.current) {
       settledRef.current = true;

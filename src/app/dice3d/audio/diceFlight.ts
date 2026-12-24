@@ -3,7 +3,7 @@ import type { DieAnim } from '../dieMotion';
 import { LANDED_AT } from '../dieTour';
 
 let serial = 0;
-let wheel: { clock: BaseAudioContext; rate: AudioParam; pan: AudioParam; until: number; pitch: number } | null = null;
+let wheel: { clock: BaseAudioContext; start: number; end: number; angle: number; last: number } | null = null;
 const stops: Array<() => void> = [];
 
 function play(layer: Voice): void {
@@ -28,10 +28,10 @@ export function rollStart(seconds = 1.75): number {
     const now = c.currentTime;
     if (end <= now) return;
     if (now - start < 0.12) {
-      // Tame the spring's metallic ring, then let the wheel clicks through.
+      // Fade the recorded clicks under the live ones as the spring releases.
       play({
         urls: POOLS.cast, gain: 0.68, rate: jitter(0.074),
-        highShelf: { frequency: 3600, gainDb: -7, hold: 0.17, end: 0.235 },
+        highShelf: { frequency: 3600, gainDb: -7, tailDb: -21, hold: 0.17, end: 0.235 },
       });
     }
 
@@ -56,49 +56,22 @@ export function rollStart(seconds = 1.75): number {
       ...SPIN,
       rate,
       gain: 0.54,
-      highpass: 205,
+      // Keep the body of the sweep below its baked-in accelerating ticks.
+      highpass: 205, lowpass: 1350,
       attack: crest - when,
       when,
       offset: Math.max(0, SPIN_SECONDS - (end - when) * rate),
     });
-    // A die rolls over its last few edges at widening intervals.
-    for (const [i, lead] of [0.26, 0.225, 0.182, 0.13, 0.068].entries()) {
-      const at = end - lead * jitter(0.036);
-      if (at <= now) continue;
-      play({
-        urls: POOLS.facet,
-        rate: (1.22 - i * 0.056) * jitter(0.1),
-        gain: (0.078 + 0.034 * i) * jitter(0.28),
-        when: at,
-        highpass: 2700,
-        pan: (Math.random() - 0.5) * 0.38,
-      });
-    }
-    const wheelStart = Math.max(now, start + Math.min(0.31, seconds * 0.3));
-    const until = end - Math.min(0.14, seconds * 0.15);
-    const span = until - wheelStart;
-    if (span > 0.18) {
-      const pitch = jitter(0.055);
-      play({
-        urls: POOLS.wheel, rate: pitch, when: wheelStart, offset: Math.random() * 0.24,
-        gain: 0.105 * Math.min(1, span / 0.58),
-        attack: Math.min(0.24, span * 0.4),
-        loop: {
-          until, release: Math.min(0.34, span * 0.6),
-          follow: (rate, pan) => { wheel = { clock: c, rate, pan, until, pitch }; },
-        },
-      });
-    }
+    wheel = { clock: c, start: start + Math.min(0.21, seconds * 0.22), end, angle: 0, last: -Infinity };
   });
   return roll;
 }
 
-/** One wheel follows the moving dice. A nearly settled die contributes
- * little to the position of a hand still tumbling across the tray. */
-export function trackRoll(roll: number, dice: readonly { anim: DieAnim }[], speed: number): void {
+/** One shared rhythm for a handful, weighted towards the dice still moving. */
+export function trackRoll(roll: number, dice: readonly { anim: DieAnim }[], speed: number, dt: number): void {
   if (roll !== serial || !wheel) return;
   const now = wheel.clock.currentTime;
-  if (now >= wheel.until) return;
+  if (now < wheel.start || now >= wheel.end) return;
   let weight = 0;
   let energy = 0;
   let position = 0;
@@ -109,12 +82,26 @@ export function trackRoll(roll: number, dice: readonly { anim: DieAnim }[], spee
     energy += omega * omega;
     position += omega * anim.p[0] / anim.tour.wallX;
   }
-  const spin = weight ? energy / weight : 0;
-  const pan = weight ? Math.max(-1, Math.min(1, position / weight)) : 0;
-  // Smooth the tiny jolts at each bevel. Keep the final few measured
-  // radians from dragging the resonant tone into the bass.
-  wheel.rate.setTargetAtTime(wheel.pitch * Math.min(1.32, 0.61 + spin * 0.0095), now, 0.045);
-  wheel.pan.setTargetAtTime(pan * 0.38, now, 0.025);
+  if (!weight) return;
+  const spin = energy / weight;
+  const pan = Math.max(-1, Math.min(1, position / weight));
+
+  // One quarter turn per click. A single frame can cross two edges.
+  // Reserve one 30 fps frame on the audio clock to retain their spacing.
+  const step = Math.PI / 2;
+  wheel.angle += spin * Math.min(dt, now - wheel.start, 0.04);
+  while (wheel.angle >= step - 1e-9) {
+    wheel.angle = Math.max(0, wheel.angle - step);
+    const when = now + Math.max(0, 1 / 30 - wheel.angle / spin);
+    if (when < wheel.last + 0.012 || when >= wheel.end - 0.04) continue;
+    wheel.last = when;
+    const attack = Math.min(1, 0.45 + (when - wheel.start) / 0.32);
+    const accent = Math.min(1, (when - wheel.start) / (wheel.end - wheel.start));
+    play({
+      urls: POOLS.turn, when, pan: pan * 0.42,
+      rate: jitter(0.064), gain: (0.143 + 0.25 * accent ** 3) * attack * jitter(0.38),
+    });
+  }
 }
 
 /** An older panel can settle or leave while the next throw is still in the air. */

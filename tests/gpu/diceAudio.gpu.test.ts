@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { playDiceReveal } from '../../src/app/audio/diceRevealSound';
 import { audio, prime, setDiceVolume } from '../../src/app/dice3d/audio/diceSamples';
 import { bank, bounce, disposeDiceSounds, rattle, resultSound, reveal, rollEnd, rollStart, trackRoll } from '../../src/app/dice3d/audio/diceSounds';
-import { makeDie } from '../../src/app/dice3d/dieMotion';
+import { LANDED_AT, makeDie } from '../../src/app/dice3d/dieMotion';
 import { seededRandom } from '../../src/app/dice3d/atlasCell';
 import { resetAudioUnlock } from '../../src/app/sound/engine/audioUnlock';
 
@@ -64,9 +64,31 @@ describe('dice rendered through Web Audio', () => {
     vi.restoreAllMocks();
   });
 
+  async function flight(duration: number, { cross = false, land = false } = {}): Promise<AudioBuffer> {
+    const roll = rollStart(duration);
+    const anim = makeDie(seededRandom(42));
+    anim.phase = 'throw';
+    anim.tour.duration = duration / LANDED_AT;
+    const steps = Array.from({ length: Math.round(duration * 60) }, (_, i) => context.suspend((i + 1) / 60));
+    const rendered = context.startRendering();
+    for (const [i, step] of steps.entries()) {
+      await step;
+      anim.t = (i + 1) / 60;
+      const side = cross ? (anim.t < 1 ? -1 : 1) : 0;
+      anim.p = [side * anim.tour.wallX, 0, 0];
+      anim.w = [0, cross ? (anim.t < 1 ? 16 : anim.t < 1.7 ? 8 : 0) * Math.PI : 44, 0];
+      trackRoll(roll, [{ anim }], 1, 1 / 60);
+      if (land && i === steps.length - 1) {
+        rollEnd(roll);
+        reveal(null);
+      }
+      await OfflineAudioContext.prototype.resume.call(context);
+    }
+    return rendered;
+  }
+
   it.each([0.75, 1.65, 3.2])('opens with a snap that fades into the spin of a %s second throw', async (duration) => {
-    rollStart(duration);
-    const mix = await context.startRendering();
+    const mix = await flight(duration);
     const edge = await bandLevel(mix, 'highpass', 1150);
     const treble = await bandLevel(mix, 'highpass', 6000);
     const launch = mix.getChannelData(0);
@@ -89,13 +111,9 @@ describe('dice rendered through Web Audio', () => {
   });
 
   it.each([1.6, 3.2])('keeps the wheel audible through the sweep of a %s second throw', async (duration) => {
-    rollStart(duration);
-    const mix = await context.startRendering();
+    const mix = await flight(duration);
     const wheel = await bandLevel(mix, 'highpass', 1800);
     const sweep = await bandLevel(mix, 'lowpass', 400);
-    const ring = await bandLevel(mix, 'bandpass', 1100);
-    const rattle = await bandLevel(mix, 'bandpass', 2500);
-    expect(ring(0.6, 1.05)).toBeGreaterThan(1.3 * rattle(0.6, 1.05));
     for (let from = 0.55; from < duration - 0.4; from += 0.15) {
       const turn = wheel(from, from + 0.15);
       expect(turn).toBeGreaterThan(0.0045);
@@ -104,25 +122,21 @@ describe('dice rendered through Web Audio', () => {
     expect(wheel(duration + 0.12, duration + 0.25)).toBeLessThan(0.0001);
   });
 
-  it('follows a fast spin on the left into a slower turn on the right', async () => {
-    const roll = rollStart(3.2);
-    const anim = makeDie(seededRandom(42));
-    anim.phase = 'throw';
-    anim.p = [-anim.tour.wallX, 0, 0];
-    anim.w = [0, 36, 0];
-    trackRoll(roll, [{ anim }], 2);
-    const crossing = context.suspend(1);
-    const rendered = context.startRendering();
-    await crossing;
-    anim.p = [anim.tour.wallX, 0, 0];
-    anim.w = [0, 0, 19];
-    trackRoll(roll, [{ anim }], 1);
-    await OfflineAudioContext.prototype.resume.call(context);
-    const mix = await rendered;
-    const fast = await bandLevel(mix, 'bandpass', 1380, 8);
-    const slow = await bandLevel(mix, 'bandpass', 850, 8);
-    expect(fast(0.65, 0.96)).toBeGreaterThan(slow(0.65, 0.96));
-    expect(slow(1.2, 1.5)).toBeGreaterThan(fast(1.2, 1.5));
+  it('spaces the audible clicks farther apart across the tray and stops them at zero spin', async () => {
+    const mix = await flight(3.2, { cross: true });
+    const edge = await bandLevel(mix, 'highpass', 4600);
+    const clicks = (from: number, to: number): number => {
+      let count = 0;
+      for (let t = from; t < to; t += 0.002) {
+        if (edge(t, t + 0.002) <= 0.003) continue;
+        count++;
+        t += 0.016;
+      }
+      return count;
+    };
+    expect(clicks(0.48, 0.98)).toBe(16);
+    expect(clicks(1.12, 1.62)).toBe(8);
+    expect(clicks(1.8, 3.2)).toBe(0);
     const left = mix.getChannelData(0);
     const right = mix.getChannelData(1);
     expect(rms(left, 0.65, 0.96)).toBeGreaterThan(rms(right, 0.65, 0.96));
@@ -146,15 +160,7 @@ describe('dice rendered through Web Audio', () => {
   });
 
   it('keeps the wheel and rising edges clear over light bass', async () => {
-    const roll = rollStart(1.6);
-    const resume = OfflineAudioContext.prototype.resume.bind(context);
-    const landed = context.suspend(1.6);
-    const rendered = context.startRendering();
-    await landed;
-    rollEnd(roll);
-    reveal(null);
-    await resume();
-    const mix = await rendered;
+    const mix = await flight(1.6, { land: true });
     const bass = await bandLevel(mix, 'lowpass', 140);
     const body = await bandLevel(mix, 'bandpass', 480);
     const edges = await bandLevel(mix, 'highpass', 3400);
