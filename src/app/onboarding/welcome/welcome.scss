@@ -20,6 +20,20 @@
   }
 }
 
+// What its look page opens beside it in the portal host, the ring panel, a ring's menu and the menu's questions, stands
+// over the wizard in that order.
+.atlas-welcome-overlay ~ .atlas-ring-popover-scope .atlas-ring-popover {
+  z-index: $z-atlas-modal + $z-notification + 1;
+}
+
+.atlas-welcome-overlay ~ * .atlas-ring-menu {
+  z-index: $z-atlas-modal + $z-notification + 2;
+}
+
+.atlas-welcome-overlay ~ .atlas-text-dialog-backdrop {
+  z-index: $z-atlas-modal + $z-notification + 3;
+}
+
 @keyframes atlas-welcome-sink {
   from { backdrop-filter: blur(0px) saturate(1); }
 }

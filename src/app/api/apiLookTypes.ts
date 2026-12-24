@@ -52,7 +52,7 @@ export type LookOverInput = 'top' | { readonly mask: PictureInput };
 export interface LookEffectInput {
   /** The still, shown wherever the moving picture cannot play (a phone past its limit of playing videos, an iPhone); one that moves is refused. */
   readonly picture: PictureInput;
-  /** A moving picture (WebM, an animated GIF or WebP) played in place of the still. Kept with it; this version of Atlas draws the still `picture`. */
+  /** A moving picture (WebM, an animated GIF, WebP or PNG) played in place of the still: in view, as many at once as the device plays. */
   readonly animation?: PictureInput;
   /** Its width in token diameters, within `SPAN_LIMITS`. */
   readonly span: number;
