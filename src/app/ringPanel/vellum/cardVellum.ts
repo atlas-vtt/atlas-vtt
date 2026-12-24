@@ -107,14 +107,14 @@ export interface CardVellumChoice {
  * (`takesAutoVellum`), and with nothing chosen (`background` absent) vellum by itself where a ring is on a new card or
  * was put on the edited token, never on one only opened. `null` (None) shows none.
  */
-export function cardVellumChoice(card: Pick<TokenPreview, 'look' | 'hadRing'>, ring: Pick<ShownRing, 'background'> | null): CardVellumChoice | null {
+export function cardVellumChoice(card: Pick<TokenPreview, 'look' | 'hadVellumRing'>, ring: Pick<ShownRing, 'background'> | null): CardVellumChoice | null {
   const background = card.look?.background;
   const vellum = vellumOf(background);
   if (vellum !== null) {
     const auto = isAutoVellum(background);
     return auto && !takesAutoVellum(ring) ? null : { vellum, auto };
   }
-  return background === undefined && takesAutoVellum(ring) && card.hadRing !== true ? { vellum: true, auto: true } : null;
+  return background === undefined && takesAutoVellum(ring) && card.hadVellumRing !== true ? { vellum: true, auto: true } : null;
 }
 
 const withoutBackground = (look: PortraitLook): PortraitLook => ({ ...look, shown: { ...look.shown, background: null } });

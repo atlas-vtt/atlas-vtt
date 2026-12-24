@@ -38,7 +38,7 @@ export function vellumAsked(token: LiveVellumToken, byItself = true): { vellum: 
   const auto = isAutoVellum(background);
   if (vellum !== null && vellumWaits(background)) return auto && !takesAutoVellum(after.ring) ? null : { vellum, auto };
   if (after.ring === null || (auto && !takesAutoVellum(after.ring))) return null;
-  if (byItself && before.ring === null && background === undefined && takesAutoVellum(after.ring)) return { vellum: true, auto: true };
+  if (byItself && !takesAutoVellum(before.ring) && background === undefined && takesAutoVellum(after.ring)) return { vellum: true, auto: true };
   // One the ring before hid may have been made for other art than the token has now.
   const hidden = auto && !takesAutoVellum(before.ring);
   if (vellum !== null && (token.artChanged === true || hidden || frameOf(before) !== frameOf(after))) return { vellum, auto };
