@@ -10,6 +10,7 @@ import { TokenRotationUI } from '../../src/app/pixi/TokenRotationUI';
 import { SpriteFactory } from '../../src/app/pixi/token-renderer/SpriteFactory';
 import type { ViewAtlasState } from '../../src/app/storeFactory';
 import type { TokenEntity } from '../../src/app/types';
+import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
 const token = { id: 't1', x: 0, y: 0, size: 1, rotation: 0, imagePath: 'art.png' } as TokenEntity;
 
@@ -55,8 +56,7 @@ function hitAt(stage: Container, target: Container): Container | null {
 
 describe('token handles', () => {
   beforeAll(async () => {
-    // jsdom has no 2D canvas; the handle icons are optional and skipped when the context is missing.
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    stubJsdomGraphics();
     // Pixi installs the pointer-event mixin lazily with the browser environment, which a renderer normally triggers.
     await loadEnvironmentExtensions(false);
   });

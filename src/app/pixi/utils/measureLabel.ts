@@ -49,8 +49,8 @@ export class MeasureLabel {
   private drawn = '';
 
   constructor(private readonly relative = 1) {
-    this.text.scale.set(NAMEPLATE_TEXT.textScale);
-    this.text.alpha = NAMEPLATE_TEXT.alpha;
+    this.text.scale.set(LABEL_LOOK.textScale);
+    this.text.alpha = LABEL_LOOK.alpha;
     this.view.addChild(this.pill, this.text);
   }
 
@@ -73,7 +73,7 @@ export class MeasureLabel {
     const colors = labelColors();
     if (this.text.style.fill !== colors.text) this.text.style.fill = colors.text;
     const bounds = this.text.getLocalBounds();
-    const size = pillSize({ width: bounds.width * NAMEPLATE_TEXT.textScale, height: bounds.height * NAMEPLATE_TEXT.textScale });
+    const size = pillSize({ width: bounds.width * LABEL_LOOK.textScale, height: bounds.height * LABEL_LOOK.textScale });
     this.size = size;
     const drawn = `${size.width}|${size.height}|${uiCorner(size.radius)}|${colors.border}|${colors.background}|${onScreen}`;
     if (drawn !== this.drawn) {

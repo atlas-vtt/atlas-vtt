@@ -4,7 +4,7 @@ import { Text, type Container } from 'pixi.js';
 import { createStore } from 'zustand/vanilla';
 import type { MeasurementSettings } from '../../src/app/grid/measurementFormat';
 import { TokenUIRenderer } from '../../src/app/pixi/TokenUIRenderer';
-import { computeTokenPixelSize, restingTokenUIScale, selectedTokenUIScale } from '../../src/app/pixi/token-renderer/tokenSizing';
+import { computeTokenPixelSize, NAMEPLATE_TEXT, restingTokenUIScale, selectedHudScale } from '../../src/app/pixi/token-renderer/tokenSizing';
 import type { Character } from '../../src/app/types';
 import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
@@ -54,11 +54,11 @@ describe('a token\'s UI on zoom', () => {
     expect(told).toEqual([]);
     expect(ui.getUIScale()).toBeCloseTo(resting);
     ui.setSelectionState(true);
-    expect(ui.getUIScale()).toBeCloseTo(selectedTokenUIScale(resting, 0.25));
+    expect(ui.getUIScale()).toBeCloseTo(selectedHudScale(resting, SPRITE, 0.25));
     told.length = 0;
     zoom = 0.5;
     ui.refreshScale();
-    expect(told.at(-1)).toBeCloseTo(selectedTokenUIScale(resting, 0.5));
+    expect(told.at(-1)).toBeCloseTo(selectedHudScale(resting, SPRITE, 0.5));
   });
 
   it('stands a height chip that shows after a zoom at that zoom\'s size', () => {
@@ -74,6 +74,46 @@ describe('a token\'s UI on zoom', () => {
     ui.setHeld(false);
     expect(chip.visible).toBe(true);
     expect(chip.scale.x * zoom).toBeCloseTo(onScreen);
+  });
+});
+
+describe('a resting name on the map', () => {
+  const nameOf = (ui: TokenUIRenderer): Text => ui.getContainer().children[0]!.children.find((child): child is Text => child instanceof Text)!;
+  /** How tall the name's letters are on screen, by its font's size. */
+  const onScreen = (ui: TokenUIRenderer, zoom: number): number => NAMEPLATE_TEXT.fontSize * nameOf(ui).scale.x * ui.getUIScale() * zoom;
+
+  it('keeps a size that can be read as the map is zoomed out, and waits for the pointer on a token that is a speck', () => {
+    let zoom = 1;
+    const { ui } = tokenUI(() => zoom);
+    ui.update(goblin(), SPRITE);
+    ui.setNameRoom(500);
+    const usual = onScreen(ui, 1);
+    for (zoom of [0.9, 0.6, 0.4]) {
+      ui.refreshScale(true);
+      expect(onScreen(ui, zoom)).toBeGreaterThanOrEqual(10 - 1e-6);
+      expect(onScreen(ui, zoom)).toBeLessThanOrEqual(usual + 1e-6);
+      expect(nameOf(ui).renderable).toBe(true);
+    }
+    zoom = 0.3;
+    ui.refreshScale(true);
+    expect(nameOf(ui).renderable).toBe(false);
+    zoom = 1;
+    ui.refreshScale(true);
+    expect(onScreen(ui, 1)).toBeCloseTo(usual);
+    expect(nameOf(ui).renderable).toBe(true);
+  });
+
+  it('is cut to the room its neighbours leave, and gone where that is no more than a letter or two', () => {
+    const { ui } = tokenUI(() => 1);
+    ui.update(goblin({ name: 'Brother Tam of the Lantern' }), SPRITE);
+    ui.setNameRoom(66);
+    expect(nameOf(ui).text).toMatch(/^Br.*…$/);
+    const cut = nameOf(ui).text;
+    ui.setNameRoom(20);
+    expect(nameOf(ui).renderable).toBe(false);
+    ui.setNameRoom(66);
+    expect(nameOf(ui).text).toBe(cut);
+    expect(nameOf(ui).renderable).toBe(true);
   });
 });
 

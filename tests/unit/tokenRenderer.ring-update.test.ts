@@ -19,6 +19,7 @@ describe('TokenRenderer ring updates', () => {
       downedTokenOverlay: { refresh: vi.fn() },
       overlays: { refresh: vi.fn() },
       boxes: { drawn: vi.fn() },
+      uiManager: { tokensChanged: vi.fn() },
       store: {
         getState: () => ({
           tokenSettings: {

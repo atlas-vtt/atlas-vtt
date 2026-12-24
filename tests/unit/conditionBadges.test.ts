@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Sprite } from 'pixi.js';
-import { createConditionBadge } from '../../src/app/pixi/token-renderer/ConditionBadge';
+import { CONDITION_BADGE_REACH, createConditionBadge } from '../../src/app/pixi/token-renderer/ConditionBadge';
 import { ConditionBadgeRing, type ActiveCondition } from '../../src/app/pixi/token-renderer/ConditionBadgeRing';
 import { resolveActiveConditions } from '../../src/app/utils/activeConditions';
 import { getTokenRingCenterRadius } from '../../src/app/pixi/token-renderer/tokenRingMetrics';
-import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../src/app/pixi/token-renderer/tokenSizing';
+import { computeTokenPixelSize, computeTokenStrokeWidth, RESIZE_HANDLE_SIZE, tokenHandlePlace } from '../../src/app/pixi/token-renderer/tokenSizing';
 import { conditionGlyph, isLightBadgeColor } from '../../src/app/utils/conditionGlyph';
 import type { ConditionDefinition } from '../../src/app/types/collectionSettingsTypes';
 import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
@@ -75,18 +75,22 @@ describe('resolveActiveConditions', () => {
 });
 
 describe('ConditionBadgeRing', () => {
-  it('fits three badges between the handles of a medium token', () => {
+  it('keeps three badges of a medium token clear of each other and of the handles at the top and the left, on the ring', () => {
     restoreGraphics = stubJsdomGraphics();
     const ring = new ConditionBadgeRing();
     try {
       ring.update(conditions(3), ringRadius(1), 1, false);
       expect(ring.container.children).toHaveLength(3);
-      for (const badge of ring.container.children) {
-        const angle = Math.atan2(badge.position.y, badge.position.x);
-        expect(angle).toBeLessThan(-Math.PI / 2);
-        expect(angle).toBeGreaterThan(-Math.PI);
-        expect(Math.hypot(badge.position.x, badge.position.y)).toBeCloseTo(ringRadius(1));
-      }
+      const { radius, scale } = tokenHandlePlace(computeTokenPixelSize(70, 1), ringRadius(1), 1);
+      const handles = [{ x: 0, y: -radius }, { x: -radius, y: 0 }];
+      const places = ring.container.children.map(({ position: { x, y } }) => ({ x, y }));
+      const apart = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
+      places.forEach((place, index) => {
+        expect(place.x).toBeLessThan(0);
+        expect(apart(place, { x: 0, y: 0 })).toBeGreaterThanOrEqual(ringRadius(1));
+        for (const handle of handles) expect(apart(place, handle)).toBeGreaterThan(CONDITION_BADGE_REACH + (RESIZE_HANDLE_SIZE / 2) * scale);
+        for (const other of places.slice(index + 1)) expect(apart(place, other)).toBeGreaterThan(2 * CONDITION_BADGE_REACH);
+      });
     } finally {
       ring.destroy();
     }
@@ -120,6 +124,26 @@ describe('ConditionBadgeRing', () => {
     } finally {
       ring.destroy();
     }
+  });
+});
+
+describe('the count of a condition far out', () => {
+  it('is a dot where its number could not be read, and the number again nearer', () => {
+    restoreGraphics = stubJsdomGraphics();
+    const ring = new ConditionBadgeRing();
+    const shown = (): string[] => ring.container.children[0]!.getChildByLabel('valuePip')!.children.filter(({ label, visible }) => visible && label.startsWith('pip')).map(({ label }) => label);
+    try {
+      ring.update([{ ...conditions(1)[0]!, value: 2 }], ringRadius(1), 1, false);
+      ring.setPixels(1);
+      expect(shown()).toEqual(['pipDigit']);
+      ring.setPixels(0.5);
+      expect(shown()).toEqual(['pipDot']);
+      // A badge that comes far out is a dot from the start
+      ring.update([{ ...conditions(1)[0]!, id: 'other', value: 3 }], ringRadius(1), 1, false);
+      expect(shown()).toEqual(['pipDot']);
+      ring.setPixels(2);
+      expect(shown()).toEqual(['pipDigit']);
+    } finally { ring.destroy(); }
   });
 });
 

@@ -11,6 +11,10 @@ import type { LayerVisibility } from '../playerSafeFrame';
 import { Container } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import type { BarsSpan, TokenGroupContainer } from './types';
+import { HudRoom } from './hud/HudRoom';
+import { tokenArtTexture } from './tokenArtwork';
+import { SelectionBars } from './hud/SelectionBars';
+import type { Box } from '../../vision/polygonBounds';
 import type { TokenEntity } from '../../types';
 import type { ViewAtlasState, ViewAtlasStore } from '../../storeFactory';
 import { TokenUIRenderer } from '../TokenUIRenderer';
@@ -21,7 +25,7 @@ import type { ConditionDefinition } from '../../types/collectionSettingsTypes';
 import type { MeasurementSettings } from '../../grid/measurementFormat';
 import { destroyTree } from '../utils/destroyTree';
 import { viewportDocument } from '../utils/viewportDocument';
-import { restingTokenUIScale } from './tokenSizing';
+import { RESIZE_HANDLE_SIZE, restingTokenUIScale } from './tokenSizing';
 import { levelObjects } from '../../levels/levelObjects';
 import { mapTokens } from '../../tokens/offMap';
 
@@ -42,10 +46,14 @@ export class UIManager {
   /** The canvas shows the players' view (session view, the peek): token UIs draw what players see. */
   private playersView = false;
   private tokenControlsUI?: TokenControlsUI;
-  private readonly selectionBar: { hovered: string | null; active: string | null } = { hovered: null, active: null };
-  /** The token whose bars show their +/- buttons, whose wheels make room for them. */
-  private barButtonsTokenId: string | null = null;
-  private barButtonsSpan: number | undefined;
+  private readonly room: HudRoom;
+  /** The tokens drawn where a box is, with their UI. */
+  public tokensTouching: (box: Box) => readonly string[] = () => [];
+  /** The bars of several selected tokens, which change together. */
+  public readonly selectionBars: SelectionBars;
+  private readonly handleHost = new Container({ label: 'tokenHandles', zIndex: TOKEN_UI_Z_INDEX, sortableChildren: true, eventMode: 'passive' });
+  /** The token whose handles `handleHost` holds. */
+  private handleToken: string | null = null;
   private tokenRotationUI?: TokenRotationUI;
   private tokenResizeUI?: TokenResizeUI;
   
@@ -83,6 +91,7 @@ export class UIManager {
     this.store = store;
     this.viewId = viewId;
     this.isPlayerView = isPlayerView;
+    this.selectionBars = new SelectionBars(store, () => this.tokenUIs, () => this.resourceDefsProvider());
     
     // Create UI container for non-rotating elements: a render group, as the tokens' (`TokenRenderer`)
     this.uiContainer = new Container({ isRenderGroup: true });
@@ -100,15 +109,35 @@ export class UIManager {
       this.tokenControlsUI = new TokenControlsUI(this.viewport, this.store);
       this.tokenControlsUI.resourceDefsProvider = () => this.resourceDefsProvider();
       this.tokenControlsUI.slotsProvider = (tokenId) => this.tokenUIs[tokenId]?.getResourceSlots() ?? [];
-      this.tokenControlsUI.wheelAnchorProvider = (tokenId) => this.tokenUIs[tokenId]?.getWheelAnchor() ?? null;
-      this.tokenControlsUI.onBarButtonsChange = (tokenId, span) => this.setBarButtonsToken(tokenId, span);
+      this.tokenControlsUI.anchorsProvider = (tokenId) => this.tokenUIs[tokenId]?.getAnchors() ?? null;
+      this.tokenControlsUI.onNamePress = (tokenId) => this.tokenUIs[tokenId]?.startNameEdit();
+      this.tokenControlsUI.panelProvider = (tokenId) => this.tokenUIs[tokenId]?.getPanel() ?? null;
       this.tokenRotationUI = new TokenRotationUI(this.viewport, this.store);
       this.tokenResizeUI = new TokenResizeUI(this.viewport, this.store);
       
+      // The one selected token's handles lie above every token: a neighbour never covers them
+      this.viewport.addChild(this.handleHost);
+      const hostOf = (tokenId: string, group: Container): Container => {
+        this.handleToken = tokenId;
+        this.handleHost.position.copyFrom(group.position);
+        this.handleHost.visible = group.visible;
+        return this.handleHost;
+      };
+      this.tokenRotationUI.hostOf = hostOf;
+      this.tokenResizeUI.hostOf = hostOf;
+
       // Set up cross-references between rotation and resize UI
       this.tokenRotationUI.setResizeUI(this.tokenResizeUI);
     }
     
+    this.room = new HudRoom({
+      viewport, ui: (tokenId) => this.tokenUIs[tokenId], all: () => Object.keys(this.tokenUIs), touching: (box) => this.tokensTouching(box),
+      position: (tokenId) => {
+        const sprite = this.getTokenSprite(tokenId);
+        return sprite?.visible ? sprite.position : null;
+      },
+    });
+
     // Set up subscriptions
     this.setupSubscriptions();
   }
@@ -133,14 +162,21 @@ export class UIManager {
     );
 
     // A selected token's bars keep their size on screen, so they follow the zoom like map pins
-    const onZoom = (): void => {
-      for (const ui of Object.values(this.tokenUIs)) ui.refreshScale();
+    const follow = (settled: boolean): void => {
+      for (const ui of Object.values(this.tokenUIs)) ui.refreshScale(settled);
+      // Handles keep to a size on screen
+      this.tokenResizeUI?.updateHandlePositions();
+      this.tokenRotationUI?.updateHandlePositions();
+      if (settled) this.room.changed();
     };
+    const onZoom = (): void => follow(false);
+    // The panel finds its place anew once the view rests, never while it moves
+    const onZoomed = (): void => follow(true);
     this.viewport.on('zoomed', onZoom);
-    this.viewport.on('zoomed-end', onZoom);
+    this.viewport.on('zoomed-end', onZoomed);
     this.unsubscribeViewport = (): void => {
       this.viewport.off('zoomed', onZoom);
-      this.viewport.off('zoomed-end', onZoom);
+      this.viewport.off('zoomed-end', onZoomed);
     };
   }
 
@@ -158,6 +194,9 @@ export class UIManager {
     ui.zoomProvider = () => this.viewport.scale.x;
     ui.onScaleChange = (scale) => this.tokenControlsUI?.setScaleFor(tokenId, scale);
     ui.onExtentChange = () => this.onUIExtentChange?.(tokenId);
+    ui.artProvider = () => tokenArtTexture(this.getTokenSprite(tokenId));
+    ui.placePanel = (room) => this.room.open(tokenId, room);
+    ui.onPanelClosed = () => this.room.close(tokenId);
     ui.setPlayersView(this.playersView);
     this.tokenUIs[tokenId] = ui;
     ui.setPilePlace(this.pilePlaces.get(tokenId) ?? 0);
@@ -171,6 +210,7 @@ export class UIManager {
     
     // Set up hover handlers for the UI
     this.setupUIHoverHandlers(tokenId, container);
+    this.room.changed();
     
     return ui;
   }
@@ -188,71 +228,26 @@ export class UIManager {
     
     // The token's diameter, not its art's: unframed art has its own shape and reaches past it
     ui.update(token, tokenSprite.tokenSize || 70);
+    this.room.changed();
   }
 
   updateSelectionUI(selectedTokenIds: string[]): void {
-    this.markSelectionBars();
-    // Update TokenControlsUI based on selection
-    if (this.tokenControlsUI) {
-      if (selectedTokenIds.length === 1) {
-        const tokenId = selectedTokenIds[0];
-        if (tokenId) {
-          const tokenSprite = this.getTokenSprite(tokenId);
-          if (tokenSprite) {
-            const tokenSize = tokenSprite.tokenSize || 70;
-            this.tokenControlsUI.show(
-              tokenId,
-              tokenSprite.position.x,
-              tokenSprite.position.y,
-              tokenSize,
-              this.barScale(tokenId)
-            );
-          }
-        }
-      } else {
-        this.tokenControlsUI.hide();
-      }
+    // First what each token shows: the controls lay out from it
+    for (const [tokenId, ui] of Object.entries(this.tokenUIs)) {
+      const selected = selectedTokenIds.includes(tokenId);
+      ui.setSelectionState(selected, selected && selectedTokenIds.length === 1);
     }
-    
-    // Update rotation UI based on selection
-    if (this.tokenRotationUI) {
-      if (selectedTokenIds.length === 1) {
-        const tokenId = selectedTokenIds[0];
-        if (tokenId) {
-          const tokenSprite = this.getTokenSprite(tokenId);
-          if (tokenSprite) {
-            const tokenSize = tokenSprite.tokenSize || 70;
-            this.tokenRotationUI.show(tokenId, tokenSize);
-          }
-        }
-      } else {
-        this.tokenRotationUI.hide();
-      }
-    }
-    
-    // Update resize UI based on selection
-    if (this.tokenResizeUI) {
-      if (selectedTokenIds.length === 1) {
-        const tokenId = selectedTokenIds[0];
-        if (tokenId) {
-          const tokenSprite = this.getTokenSprite(tokenId);
-          if (tokenSprite) {
-            const tokenSize = tokenSprite.tokenSize || 70;
-            this.tokenResizeUI.show(tokenId, tokenSize);
-          }
-        }
-      } else {
-        this.tokenResizeUI.hide();
-      }
-    }
-    
-    // Update selection state for all token UIs
-    for (const tokenId in this.tokenUIs) {
-      const ui = this.tokenUIs[tokenId];
-      if (ui) {
-        const isSelected = selectedTokenIds.includes(tokenId);
-        ui.setSelectionState(isSelected);
-      }
+    this.selectionBars.mark();
+    // The +/- buttons and the handles are the one selected token's
+    const alone = selectedTokenIds.length === 1 ? selectedTokenIds[0] : undefined;
+    const sprite = alone ? this.getTokenSprite(alone) : null;
+    if (alone && sprite) {
+      const size = sprite.tokenSize || 70;
+      this.tokenControlsUI?.show(alone, sprite.position.x, sprite.position.y, size, this.barScale(alone));
+      this.tokenRotationUI?.show(alone, size);
+      this.tokenResizeUI?.show(alone, size);
+    } else if (!alone) {
+      for (const ui of [this.tokenControlsUI, this.tokenRotationUI, this.tokenResizeUI]) ui?.hide();
     }
     this.onSelectionUIChange?.();
   }
@@ -287,6 +282,7 @@ export class UIManager {
       }
       ui.destroy();
       delete this.tokenUIs[tokenId];
+      this.room.changed();
     }
     
     // Clean up hover handlers
@@ -314,9 +310,11 @@ export class UIManager {
     }
     
     // Destroy control UIs
+    this.room.destroy();
     this.tokenControlsUI?.destroy();
     this.tokenRotationUI?.destroy();
     this.tokenResizeUI?.destroy();
+    destroyTree(this.handleHost);
     
     // Unsubscribe from stores
     this.unsubscribeSelection?.();
@@ -335,9 +333,15 @@ export class UIManager {
 
   // Helper methods
 
+  /** Tokens moved or are drawn anew on the map. */
+  tokensChanged(): void {
+    this.room.changed();
+  }
+
   /** Puts a token's UI where its sprite is drawn, and the +/- controls with it while it is the one token selected (`TokenPlaces`). */
   moveWithToken(tokenId: string, x: number, y: number): void {
     this.tokenUIs[tokenId]?.getContainer().position.set(x, y);
+    if (tokenId === this.handleToken) this.handleHost.position.set(x, y);
     const { selectedIds } = this.store.getState();
     if (selectedIds.length === 1 && selectedIds[0] === tokenId) this.tokenControlsUI?.updatePosition(x, y, this.getTokenSprite(tokenId)?.tokenSize || 70);
   }
@@ -362,14 +366,6 @@ export class UIManager {
   }
 
   /** Scale of `tokenId`'s bars, which its +/- controls match. */
-  private setBarButtonsToken(tokenId: string | null, span?: number): void {
-    if (tokenId === this.barButtonsTokenId && span === this.barButtonsSpan) return;
-    if (tokenId !== this.barButtonsTokenId && this.barButtonsTokenId) this.tokenUIs[this.barButtonsTokenId]?.setBarButtonsShown(false);
-    this.barButtonsTokenId = tokenId;
-    this.barButtonsSpan = span;
-    if (tokenId) this.tokenUIs[tokenId]?.setBarButtonsShown(true, span);
-  }
-
   private barScale(tokenId: string): number {
     return this.tokenUIs[tokenId]?.getUIScale() ?? restingTokenUIScale(this.store.getState().grid?.size ?? 70);
   }
@@ -394,6 +390,7 @@ export class UIManager {
   /** Shows or hides a token's UI with its token; while hidden, no later update of the token shows it again. */
   setTokenUIVisibility(tokenId: string, visible: boolean): void {
     this.tokenUIs[tokenId]?.setHiddenWithToken(!visible);
+    if (tokenId === this.handleToken) this.handleHost.visible = visible;
   }
 
   private setupUIHoverHandlers(tokenId: string, tokenGroup: Container): void {
@@ -412,37 +409,6 @@ export class UIManager {
   }
 
   /** Viewport-driven hover state update. Pass null to clear all hover. */
-  /** The resource the pointer is on in a selection of two or more; lights it on every selected token. */
-  public hoverSelectionBar(key: string | null): void {
-    if (this.selectionBar.hovered === key) return;
-    this.selectionBar.hovered = key;
-    this.markSelectionBars();
-  }
-
-  /** The resource whose change for the selection is open; it stays lit until it closes. */
-  public setSelectionBarActive(key: string | null): void {
-    this.selectionBar.active = key;
-    this.markSelectionBars();
-  }
-
-  private markSelectionBars(): void {
-    const { selectedIds } = this.store.getState();
-    const lit = new Set(selectedIds.length > 1 ? selectedIds : []);
-    const key = this.selectionBar.active ?? this.selectionBar.hovered;
-    for (const [tokenId, ui] of Object.entries(this.tokenUIs)) {
-      ui.markResource(lit.has(tokenId) ? key : null, this.selectionBar.active !== null);
-    }
-  }
-
-  /** The key of the resource one of `tokenIds` draws at `point` on the screen, or null. */
-  public resourceAt(tokenIds: readonly string[], point: { x: number; y: number }): string | null {
-    for (const tokenId of tokenIds) {
-      const key = this.tokenUIs[tokenId]?.resourceAt(point);
-      if (key) return key;
-    }
-    return null;
-  }
-
   public setHoverState(tokenId: string | null, modifierKeyDown = false): void {
     const changed = tokenId !== this._prevHoverId;
     const modChanged = modifierKeyDown !== this._prevModifier;
@@ -487,7 +453,11 @@ export class UIManager {
   /** How far a selected token's bars stand out from it, in world units. */
   public bars(tokenId: string): BarsSpan {
     const ui = this.tokenUIs[tokenId];
-    return { halfWidth: ui?.getBarsHalfWidth() ?? 0, reach: ui?.getBarsReach() ?? 0 };
+    const handles = tokenId === this.handleToken
+      ? [...(this.tokenRotationUI?.getHandles() ?? []), ...(this.tokenResizeUI?.getHandles() ?? [])].filter(({ visible, parent }) => visible && parent !== null)
+        .map(({ x, y, scale }) => ({ x, y, radius: (RESIZE_HANDLE_SIZE / 2) * scale.x }))
+      : [];
+    return { halfWidth: ui?.getBarsHalfWidth() ?? 0, reach: ui?.getBarsReach() ?? 0, rise: ui?.barsRise() ?? 0, handles };
   }
 
   private updateAllTokenSettings(): void {
@@ -567,8 +537,7 @@ export class UIManager {
     }
     const dmControls: Container[] = [
       ...(this.tokenControlsUI ? [this.tokenControlsUI.getContainer()] : []),
-      ...(this.tokenRotationUI?.getHandles() ?? []),
-      ...(this.tokenResizeUI?.getHandles() ?? []),
+      this.handleHost,
     ];
     return [
       { layer: this.uiContainer, visible: false },

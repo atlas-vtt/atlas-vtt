@@ -98,7 +98,7 @@ async function setup(size: number, more: Partial<Character> = {}): Promise<Harne
 
 /** The condition hover card container inside a token UI container (`TokenUIRenderer` -> `TokenConditionsUI` -> `ConditionHoverPanel`). */
 function conditionCardOf(tokenUIContainer: Container): Container {
-  const conditions = tokenUIContainer.children[4];
+  const conditions = tokenUIContainer.children.at(-1);
   if (!(conditions instanceof Container) || !(conditions.children[1] instanceof Container)) {
     throw new Error('Expected condition hover card container in token UI');
   }
@@ -152,7 +152,7 @@ describe('token condition hover card in the player window', () => {
     medium.tokens.pointer.hover('dragon', undefined);
     const mediumCard = captureCard(medium, 0.75);
     const mediumRingScale = (medium.viewport.children.find((child) => child.zIndex === 100 && child.eventMode === 'none') as Container)
-      .children[0]!.children[4]!.children[0]!.children[0]!.scale.x;
+      .children[0]!.children.at(-1)!.children[0]!.children[0]!.scale.x;
     medium.destroy();
     current = undefined;
 
@@ -160,7 +160,7 @@ describe('token condition hover card in the player window', () => {
     huge.tokens.pointer.hover('dragon', undefined);
     const hugeCard = captureCard(huge, 0.75);
     const hugeRingScale = (huge.viewport.children.find((child) => child.zIndex === 100 && child.eventMode === 'none') as Container)
-      .children[0]!.children[4]!.children[0]!.children[0]!.scale.x;
+      .children[0]!.children.at(-1)!.children[0]!.children[0]!.scale.x;
 
     expect(mediumCard.playerVisible).toBe(false);
     expect(hugeCard.playerVisible).toBe(false);

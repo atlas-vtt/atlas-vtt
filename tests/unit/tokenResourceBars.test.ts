@@ -33,7 +33,7 @@ afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
 
 /** The UI drawn below the token, laid out from the token's bottom edge. */
 const belowToken = (ui: TokenUIRenderer): Container => ui.getContainer().children[0] as Container;
-/** One container per drawn bar: its track, its fill layer and its label. */
+/** One container per drawn bar: its rim, its groove, its fill, the marks of its points and its label. */
 const barViews = (ui: TokenUIRenderer): Container[] => (belowToken(ui).children.find((c) => c.zIndex === 10) as Container).children as Container[];
 const tokenUI = (): TokenUIRenderer => {
   const ui = new TokenUIRenderer(setup());
@@ -77,7 +77,7 @@ describe('resource fill geometry', () => {
     try {
       ui.update(hero, 70);
       ui.update({ ...hero, resources: { ...hero.resources, stress: { current: 1, max: 100 } } }, 70);
-      const labels = barViews(ui).flatMap((bar) => bar.children[3]!.children).filter((c): c is Text => c instanceof Text && c.label === 'resource-max').map(c => c.text);
+      const labels = barViews(ui).flatMap((bar) => bar.children.find((part) => part instanceof ResourceBarLabel)!.children).filter((c): c is Text => c instanceof Text && c.label === 'resource-max').map(c => c.text);
       expect(labels).toContain('100');
     } finally { ui.destroy(); }
   });
@@ -87,25 +87,25 @@ describe('resource fill geometry', () => {
     const ui = tokenUI();
     try {
       ui.update(hero, 70);
-      // Each fill layer holds the loss/gain trail and then the fill itself
-      const fill = (barViews(ui)[index]!.children[1] as Container).children[1] as Graphics;
+      const fill = barViews(ui)[index]!.children[2] as Graphics;
+      const { left, width, height } = ui.getResourceSlots()[index]!;
       const { rim } = GAUGE_LOOK;
-      const share = (64 - 2 * rim) / 50;
-      const middle = 2 + index * 12 + 5;
-      expect(fill.containsPoint(new Point(-32 + rim + share / 2, middle))).toBe(true);
-      expect(fill.containsPoint(new Point(-32 + rim + share + 0.1, middle))).toBe(false);
+      const share = (width - 2 * rim) / 50;
+      expect(fill.containsPoint(new Point(left + rim + share / 2, height / 2))).toBe(true);
+      expect(fill.containsPoint(new Point(left + rim + share + 0.1, height / 2))).toBe(false);
     } finally { ui.destroy(); }
   });
 
   it('divides a bar into its points only where they are few enough to count', () => {
     stubJsdomGraphics();
     const ui = tokenUI();
-    const lines = (): number[] => barViews(ui).map((bar) => (bar.children[2] as Graphics).context.instructions.length);
+    /** The gaps between points, and the dots in the spent ones. */
+    const marks = (): number[] => barViews(ui).map((bar) => (bar.children[3] as Graphics).context.instructions.length);
     try {
       ui.update({ ...hero, resources: { hp: { current: 3, max: 50 }, stress: { current: 1, max: 6 } } }, 70);
-      expect(lines()).toEqual([0, 5]);
+      expect(marks()).toEqual([0, 5 + 5]);
       ui.update({ ...hero, resources: { hp: { current: 1, max: 1 }, stress: { current: 1, max: 9 } } }, 70);
-      expect(lines()).toEqual([0, 0]);
+      expect(marks()).toEqual([0, 0]);
     } finally { ui.destroy(); }
   });
 });
@@ -153,7 +153,7 @@ describe('resource value popover editing', () => {
     return { store, controls, viewport, canvas, bars, click, inputs, key, token };
   }
 
-  it('shows the whole bar as a pointer target and highlights it on hover', () => {
+  it('shows the whole bar as a pointer target and highlights it on hover', async () => {
     const { bars, controls, viewport } = mount();
     try {
       const [hpBar] = bars;
@@ -161,12 +161,14 @@ describe('resource value popover editing', () => {
       expect(hpBar!.containsPoint(new Point(-30, 7))).toBe(true);
       expect(hpBar!.containsPoint(new Point(30, 7))).toBe(true);
       expect(hpBar!.containsPoint(new Point(0, 1))).toBe(false);
-      // Idle draws only the transparent target; hover adds a ring around the bar.
-      expect(hpBar!.context.instructions).toHaveLength(1);
+      // The target is there but not seen until the pointer lights it.
+      const light = (): number => (hpBar!.context.instructions[0]!.data as { style: { alpha: number } }).style.alpha;
+      expect(light()).toBe(0);
       hpBar!.emit('pointerover');
-      expect(hpBar!.context.instructions).toHaveLength(2);
+      expect(light()).toBeGreaterThan(0);
       hpBar!.emit('pointerout');
-      expect(hpBar!.context.instructions).toHaveLength(1);
+      // It stays lit for the way to its buttons
+      await vi.waitFor(() => expect(light()).toBe(0));
     } finally { controls.destroy(); viewport.destroy(); }
   });
 
@@ -228,8 +230,15 @@ describe('resource value popover editing', () => {
       key(current!, 'Enter');
       expect(document.querySelector('.atlas-token-value-editor')).not.toBeNull();
       expect(max!.hasAttribute('aria-invalid')).toBe(true);
+      const said = (): string | undefined => document.querySelector('.atlas-token-value-editor__hint')?.textContent ?? undefined;
+      expect(said()).toBe('A number like 30 or −7');
       expect(document.activeElement).toBe(max);
       expect(token().resources?.hp).toEqual({ current: 1, max: 50 });
+      // Typing on takes the refusal back
+      max!.value = '60';
+      max!.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(max!.hasAttribute('aria-invalid')).toBe(false);
+      expect(said()).toBe('Set 30 · Change −7 or +5');
     } finally { controls.destroy(); viewport.destroy(); }
   });
 

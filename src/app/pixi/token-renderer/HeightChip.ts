@@ -8,7 +8,9 @@ import { nameplateStyle } from './nameplateStyle';
 /** Screen pixels per UI unit: its text is as large as the condition card's (13 px). */
 const SCREEN_SIZE = 13 / (NAMEPLATE_TEXT.fontSize * NAMEPLATE_TEXT.textScale);
 /** Between the chip and what it stands clear of, in screen pixels. */
-const CLEAR_GAP = 4;
+const CLEAR_GAP = 7;
+/** Besides, under the ring: the selection's ring lies there. */
+const UNDER_GAP = 8;
 
 /**
  * A token's height on a pill in the nameplate's look ("↑ 30ft"), over the top of the token as the
@@ -18,6 +20,8 @@ const CLEAR_GAP = 4;
  * card. It is drawn again only when its text or the theme is another.
  */
 export class HeightChip {
+  /** The room it takes over what it stands clear of, in screen pixels. */
+  static readonly room = CLEAR_GAP + NAMEPLATE_HEIGHT * SCREEN_SIZE;
   readonly view = new Container({ label: 'heightChip', eventMode: 'none', interactiveChildren: false });
   private readonly pill = new Graphics();
   private readonly text = new Text({
@@ -62,6 +66,12 @@ export class HeightChip {
     const scale = SCREEN_SIZE * screenScale;
     this.view.scale.set(scale);
     this.view.position.set(0, -(ringRadius + reach + CLEAR_GAP * screenScale + (NAMEPLATE_HEIGHT / 2) * scale));
+  }
+
+  /** Stands it as far below the ring instead: what a handle is dragged to, clear of the handle itself. */
+  placeUnder(ringRadius: number, screenScale: number, reach: number): void {
+    this.place(ringRadius, screenScale, reach + UNDER_GAP * screenScale);
+    this.view.position.y *= -1;
   }
 
   destroy(): void {

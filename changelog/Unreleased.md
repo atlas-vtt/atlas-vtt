@@ -40,7 +40,10 @@
 
 ## Improved
 
-- **Bars and buttons on tokens:** Resource bars, wheels, nameplates and the round buttons look like the rest of Atlas and take the colours of your theme and Atlas look. Their edges and numbers are sharp at any zoom, and a bar of up to eight points shows each of them.
+- **Bars and buttons on tokens:** Select a token and its name, bars and buttons stand on one small panel in the look of your theme, with the round gauges beside it. It opens where it covers no other token, and rest the pointer on a token to read it the same way. Press the name to change it. Bars of up to eight points show each of them.
+- **See every hit:** A bar shows what was just lost before it closes up, healing runs in as a light, and "−7" rises from the token, for you alone. Blows in a row add up.
+- **Names on the map:** They stay readable when you zoom out and end where the next token begins. Where another token stands right below, name and bars move over the token's head.
+- **Change hit points of several tokens:** Point at a bar and it lights up on every selected token, with a note that says what a press changes.
 - Dice spin faster in the air and tumble all the way over, even on throws that used to wobble in place. Dice follow through in the direction of their last bounce and settle in different ways. Some stop smoothly, some click into place, and others roll up onto an edge, balance there for a moment and fall gently back onto the same face. A soft click starts the roll and leads straight into the spin, a run of soft clicks that spreads out and quietens as the dice slow down, over a warm breath that builds until they land. The sound of the spin follows the dice across the tray and stays clear until they land. Dice strike the visible edge of the panel with a wooden knock and a spray of sparks that skims the rim. Sparks fade around the number as a changing note sounds on impact. Less bass and a shorter echo leave room for the next roll. Critical successes still ring out. When the music or ambience plays with reverb, the dice are rolled in the same space: a landing echoes softly in a cathedral or a cave.
 - **Ring Color:** It works on every ring and has "Custom" for any colour.
 - **Initiative portraits:** Cards show a token's art without its ring, and art without a ring is no longer cut off.

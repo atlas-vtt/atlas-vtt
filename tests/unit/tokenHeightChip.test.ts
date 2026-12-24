@@ -6,7 +6,7 @@ import type { MeasurementSettings } from '../../src/app/grid/measurementFormat';
 import { TokenUIRenderer } from '../../src/app/pixi/TokenUIRenderer';
 import { CONDITION_BADGE_RADIUS } from '../../src/app/pixi/token-renderer/ConditionBadge';
 import { getTokenRingCenterRadius } from '../../src/app/pixi/token-renderer/tokenRingMetrics';
-import { computeTokenPixelSize, NAMEPLATE_HEIGHT, RESIZE_HANDLE_SIZE } from '../../src/app/pixi/token-renderer/tokenSizing';
+import { computeTokenPixelSize, NAMEPLATE_HEIGHT, RESIZE_HANDLE_SIZE, tokenHandlePlace } from '../../src/app/pixi/token-renderer/tokenSizing';
 import type { Character } from '../../src/app/types';
 import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
@@ -18,7 +18,7 @@ const BADGE_REACH = CONDITION_BADGE_RADIUS + 1;
 /** How far the ring's band reaches past its middle: half the grid stroke on a 70 px grid. */
 const BAND = 2;
 /** Between the pill and what it clears, in screen pixels: world units at zoom 1. */
-const GAP = 4;
+const GAP = 7;
 /** Where the pill's lower edge lies, in world units from the token's centre. */
 const lowerEdge = (chip: Container): number => chip.position.y + (NAMEPLATE_HEIGHT / 2) * chip.scale.y;
 
@@ -126,8 +126,9 @@ describe('the height chip of a token', () => {
     made.setSelectionState(true);
     made.update(flier(), SPRITE);
     expect(chip().scale.x).toBeCloseTo(resting);
-    // The rotate button is a disc of RESIZE_HANDLE_SIZE on the top of the ring; the pill's lower edge lies above it.
-    expect(lowerEdge(chip())).toBeCloseTo(-(RING + RESIZE_HANDLE_SIZE / 2 + GAP));
+    // The pill's lower edge lies above the rotate button, which stands on the top of the ring.
+    const button = tokenHandlePlace(SPRITE, RING, 1);
+    expect(lowerEdge(chip())).toBeCloseTo(-(button.radius + (RESIZE_HANDLE_SIZE / 2) * button.scale + GAP));
     made.setSelectionState(false);
     expect(lowerEdge(chip())).toBeCloseTo(-(RING + BAND + GAP));
   });

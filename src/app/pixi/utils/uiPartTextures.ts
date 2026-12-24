@@ -26,9 +26,9 @@ export interface UIPart {
   readonly scale: number;
   /** Clear pixels on every side of the shape. */
   readonly margin: number;
-  /** The width of each cap. */
+  /** The size of each cap, across and down. */
   readonly cap: number;
-  /** The width of the piece between the caps. */
+  /** The size of the piece between the caps, across and down. */
   readonly middle: number;
 }
 
@@ -71,13 +71,14 @@ function paintCapsule(round: boolean, paint: RaisedPaint | null): UIPart | null 
   const margin = Math.ceil(height * (paint ? RAISED_MARGIN : FLAT_MARGIN));
   const cap = height / 2;
   const middle = Math.round(height * MIDDLE);
+  // As high as it is wide, so that it stretches both ways
   const width = 2 * cap + middle;
-  const drawn = textureCanvas(width + 2 * margin, height + 2 * margin);
+  const drawn = textureCanvas(width + 2 * margin, width + 2 * margin);
   if (!drawn) return null;
   const { canvas, context } = drawn;
   const shape = (inset: number): void => {
     context.beginPath();
-    context.roundRect(margin + inset, margin + inset, width - 2 * inset, height - 2 * inset, round ? cap - inset : 0);
+    context.roundRect(margin + inset, margin + inset, width - 2 * inset, width - 2 * inset, round ? cap - inset : 0);
     context.fill();
   };
   if (paint) {

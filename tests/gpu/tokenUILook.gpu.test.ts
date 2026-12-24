@@ -64,7 +64,7 @@ describe('the look of a token\'s bars and buttons', () => {
     document.body.style.setProperty('--background-primary', 'rgb(90, 20, 120)');
     const at = await bar(50);
     // Between the hairline and the well
-    const rim = (): Pixel => at(0, 2.75);
+    const rim = (): Pixel => at(0, 3.5);
     expect(near(rim(), [90, 20, 120])).toBe(true);
     document.body.style.setProperty('--background-primary', 'color-mix(in srgb, rgb(0, 100, 0), rgb(0, 200, 0))');
     canvasThemeChanged();
@@ -73,12 +73,13 @@ describe('the look of a token\'s bars and buttons', () => {
 
   it('fills the bar to its share and keeps even a sliver inside the rounded end', async () => {
     const half = await bar(50);
-    expect(near(half(-1, LINE), FILL)).toBe(true);
+    // Before the mark at its end, which a fill near its groove in lightness has
+    expect(near(half(-3, LINE), FILL)).toBe(true);
     expect(near(half(1, LINE), FILL, 40)).toBe(false);
     const sliver = await bar(3);
-    // Two units in, the end is still curving: filled on the middle line, the rim in its corner
-    expect(near(sliver(-29.6, LINE), FILL)).toBe(true);
-    expect(near(sliver(-30.3, LINE - 3.4), FILL, 40)).toBe(false);
+    // A resting bar is 57 wide. Just inside its rim the end is still curving: filled on the middle line, the rim in its corner
+    expect(near(sliver(-26.4, LINE), FILL)).toBe(true);
+    expect(near(sliver(-27.2, LINE - 2.7), FILL, 40)).toBe(false);
   });
 
   it('draws a button in the theme\'s face with a glyph that comes forward under the pointer', async () => {
