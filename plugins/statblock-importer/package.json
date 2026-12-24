@@ -37,7 +37,7 @@
     "@vitejs/plugin-react": "^4.3.1",
     "cross-env": "^7.0.3",
     "jsdom": "^26.1.0",
-    "obsidian": "^1.13.1",
+    "obsidian": "^1.16.0",
     "pdf-lib": "1.17.1",
     "postcss": "^8.5.3",
     "sass": "^1.87.0",
