@@ -134,7 +134,7 @@ export class UIManager {
     }
     
     this.room = new HudRoom({
-      viewport, ui: (tokenId) => this.tokenUIs[tokenId], all: () => Object.keys(this.tokenUIs), touching: (box) => this.tokensTouching(box), finger: isFinger,
+      viewport, ui: (tokenId) => this.tokenUIs[tokenId], all: () => Object.keys(this.tokenUIs), touching: (box) => this.tokensTouching(box), keepBelow: isFinger,
       position: (tokenId) => {
         const sprite = this.getTokenSprite(tokenId);
         return sprite?.visible ? sprite.position : null;

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Viewport } from 'pixi-viewport';
 import { HudRoom, nameRoomBeside } from '../../../src/app/pixi/token-renderer/hud/HudRoom';
-import type { PanelRoom, TokenUIRenderer } from '../../../src/app/pixi/TokenUIRenderer';
+import type { HudInRoom, PanelRoom } from '../../../src/app/pixi/token-renderer/hud/hudParts';
 
 const RADIUS = 31;
 const PANEL_ROOM: PanelRoom = { radius: RADIUS, clearance: 15, reachUp: 20, reachSide: 20, halfWidth: 90, height: 90, header: 0, wings: 0 };
@@ -24,11 +24,11 @@ function table(places: Record<string, [number, number]>, view = WIDE): { room: H
   const uis = new Map(Object.keys(places).map((id) => [id, {
     asNeighbour: (x: number, y: number) => ({ x, y, radius: RADIUS, below: { minX: x + STACK.minX, maxX: x + STACK.maxX, minY: y + STACK.minY, maxY: y + STACK.maxY } }),
     untuckedBox: () => STACK, nameBand: () => (!tucked.has(id) ? BAND : above.has(id) ? { minY: -RADIUS - 24, maxY: -RADIUS - 5 } : null), setAside: mark(aside, id), setTucked: mark(tucked, id), bandAboveHead: () => ({ minY: -RADIUS - 24, maxY: -RADIUS - 5 }), setRoomAbove: mark(above, id), setNameRoom: (width: number) => { names.set(id, width); },
-  } as unknown as TokenUIRenderer]));
+  } as unknown as HudInRoom]));
   const at = (id: string): { x: number; y: number } => ({ x: places[id]![0], y: places[id]![1] });
   const room = new HudRoom({
     viewport: { scale: { x: 1 }, ...view } as unknown as Viewport,
-    ui: (id) => uis.get(id), position: at, finger: () => false, all: () => Object.keys(places),
+    ui: (id) => uis.get(id), position: at, keepBelow: () => false, all: () => Object.keys(places),
     touching: (box) => Object.keys(places).filter((id) => at(id).x + 40 > box.minX && at(id).x - 40 < box.maxX && at(id).y + 70 > box.minY && at(id).y - 40 < box.maxY),
   });
   return { room, aside, tucked, names, above };

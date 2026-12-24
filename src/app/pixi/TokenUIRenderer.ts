@@ -35,6 +35,7 @@ import { fitText } from './token-renderer/hud/fitText';
 import { NameEditor } from './token-renderer/hud/NameEditor';
 import { bandAbove, crossing, type Band } from './token-renderer/hud/aboveHead';
 import { HudPanel } from './token-renderer/hud/HudPanel';
+import type { HudAnchors, HudInRoom, PanelRoom } from './token-renderer/hud/hudParts';
 import { ValueDelta } from './token-renderer/hud/ValueDelta';
 import { aboveHeight, hudLayout, type HudLayout } from './token-renderer/hud/hudLayout';
 import { LARGE_NAME, LARGE_WHEEL_NUMBER, PANEL, PANEL_NAME_SCALE, panelHalfWidth, panelNameWidth } from './token-renderer/hud/panelSize';
@@ -90,29 +91,7 @@ const RESOURCE_MARK_Z_INDEX = 11;
  */
 const SELECTED_RAISE = 1_000_000;
 
-/** Where the bars and the wheels of each side hang from, in world units from the token's middle, and the scale of the wheels' anchors. */
-export interface HudAnchors {
-  readonly below: Point;
-  readonly right: Point;
-  readonly left: Point;
-  readonly wheelScale: number;
-  /** How far the selected token's panel is there, 0 to 1: closed while the token is held or dragged. */
-  readonly open: number;
-}
-
-/** The room a token's panel takes with its wheels, in world units (`panelPlace`). */
-export interface PanelRoom {
-  readonly radius: number;
-  readonly clearance: number;
-  readonly reachUp: number;
-  readonly reachSide: number;
-  readonly halfWidth: number;
-  readonly height: number;
-  readonly header: number;
-  readonly wings: number;
-}
-
-export class TokenUIRenderer {
+export class TokenUIRenderer implements HudInRoom {
   private container: Container;
   /** `update` found a bar, nameplate or condition to show. */
   private hasContent = true;

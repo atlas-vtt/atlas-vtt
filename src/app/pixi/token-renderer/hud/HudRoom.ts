@@ -1,8 +1,8 @@
 import type { Viewport } from 'pixi-viewport';
 import type { Point } from '../../../types/visionTypes';
 import type { Box } from '../../../vision/polygonBounds';
-import type { PanelRoom, TokenUIRenderer } from '../../TokenUIRenderer';
 import type { Band } from './aboveHead';
+import type { HudInRoom, PanelRoom } from './hudParts';
 import { panelPlace, type PanelNeighbour } from './panelPlace';
 
 /** What the view keeps free at its edges, in screen pixels: its toolbars above and below, a margin beside. */
@@ -18,13 +18,13 @@ const NAME = { reach: 140, gap: 4 } as const;
 
 export interface HudRoomDeps {
   viewport: Viewport;
-  ui(tokenId: string): TokenUIRenderer | undefined;
+  ui(tokenId: string): HudInRoom | undefined;
   /** Where a token is drawn; null for one that is not, or that is hidden here. */
   position(tokenId: string): Point | null;
   /** The tokens drawn where `box` is, with their UI. */
   touching(box: Box): readonly string[];
-  /** Whether a finger works the panels: a tablet's bar of actions stands over the token. */
-  finger(): boolean;
+  /** Whether above a token is taken: a tablet's bar of actions stands there. */
+  keepBelow(): boolean;
   /** Every token on the map. */
   all(): readonly string[];
 }
@@ -67,7 +67,7 @@ export class HudRoom {
       const ui = place && this.deps.ui(id);
       if (ui) neighbours.set(id, ui.asNeighbour(place.x - at.x, place.y - at.y));
     }
-    const shift = panelPlace({ ...room, neighbours: [...neighbours.values()], view: this.view(at, pixel), pixel, keepBelow: this.deps.finger() });
+    const shift = panelPlace({ ...room, neighbours: [...neighbours.values()], view: this.view(at, pixel), pixel, keepBelow: this.deps.keepBelow() });
     const top = room.radius + room.clearance + shift.y;
     const box: Box = { minX: shift.x - room.halfWidth, maxX: shift.x + room.halfWidth, minY: top, maxY: top + room.height };
     this.release(tokenId);
