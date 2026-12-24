@@ -117,6 +117,8 @@ export class TokenUIRenderer implements HudInRoom {
   /** Hears that this token's panel closed. */
   public onPanelClosed: (() => void) | null = null;
   private panelOpen = false;
+  /** How many bars the panel had as it found its place. */
+  private housedBars = 0;
   /** The panel opened away from its token, others in between: it carries the token's portrait. */
   private standsAway = false;
   private readonly portrait = new OwnerPortrait();
@@ -598,9 +600,18 @@ export class TokenUIRenderer implements HudInRoom {
     else transition.animateTo(target);
   }
 
-  /** The bars of a token that is selected or read came or went, and its panel with them. */
+  /** The bars of a token that is selected or read came or went: its panel opens, closes or finds another place with them. */
   private followBars(): void {
-    if (this.opensPanel() !== this.panelOpen) this.housePanel();
+    const open = this.opensPanel();
+    const bars = this.resources.keys.length;
+    if (open === this.panelOpen && (!open || bars === this.housedBars)) return;
+    this.housePanel();
+    // Without a panel, what is left hangs from the token again
+    if (!open) {
+      this.standsAway = false;
+      this.shiftTo({ x: 0, y: 0 });
+    }
+    if (this.hasContent && this.fullName && !this.nameEditor.writing) this.writeName();
   }
 
   /** Opens the panel where it has room, once as it opens; told that it closed, whoever gave way comes back. */
@@ -611,19 +622,22 @@ export class TokenUIRenderer implements HudInRoom {
       this.panelOpen = false;
       return;
     }
+    this.housedBars = this.resources.keys.length;
     const room = this.panelRoom();
     const to = this.placePanel?.(room) ?? { x: 0, y: 0 };
-    const at = this.shiftNow();
     if (!this.panelOpen) this.shift = { from: to, to };
-    else if (to.x !== this.shift.to.x || to.y !== this.shift.to.y) {
-      this.shift = { from: at, to };
-      this.shiftMove.jumpTo(0);
-      this.ease(this.shiftMove, 1);
-    }
+    else this.shiftTo(to);
     this.panelOpen = true;
     const { radius, clearance, halfWidth, height } = room;
     const top = radius + clearance + to.y;
     this.standsAway = panelStandsAway({ minX: to.x - halfWidth, maxX: to.x + halfWidth, minY: top, maxY: top + height }, radius + AWAY_FROM / (this.zoomProvider?.() ?? 1));
+  }
+
+  private shiftTo(to: Point): void {
+    if (to.x === this.shift.to.x && to.y === this.shift.to.y) return;
+    this.shift = { from: this.shiftNow(), to };
+    this.shiftMove.jumpTo(0);
+    this.ease(this.shiftMove, 1);
   }
 
   /** Measured as the selected token's, for a hovered one too: a click on it then moves nothing. */

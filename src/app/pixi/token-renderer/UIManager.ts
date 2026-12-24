@@ -231,12 +231,13 @@ export class UIManager {
     }
     
     // The token's diameter, not its art's: unframed art has its own shape and reaches past it
-    const had = ui.getResourceSlots().length > 0;
+    const gauges = (): string => ui.getResourceSlots().map(({ key, kind }) => `${kind} ${key}`).join();
+    const had = gauges();
     ui.update(token, tokenSprite.tokenSize || 70);
     this.room.changed();
     // A selected token's buttons come and go with its bars and wheels
     const { selectedIds } = this.store.getState();
-    if (had !== ui.getResourceSlots().length > 0 && selectedIds.length === 1 && selectedIds[0] === tokenId) this.updateSelectionUI(selectedIds);
+    if (had !== gauges() && selectedIds.length === 1 && selectedIds[0] === tokenId) this.updateSelectionUI(selectedIds);
   }
 
   updateSelectionUI(selectedTokenIds: string[]): void {
