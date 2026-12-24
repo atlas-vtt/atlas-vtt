@@ -58,16 +58,31 @@ it('keeps the token\'s ring, colour and background, and its card, when Edit toke
   })]);
 });
 
-it('leaves Enter, Ctrl+Enter and Escape typed in its ring panel to the panel', async () => {
+it('leaves Enter typed in the search for rings alone, and lets Escape end the search before it closes the window', async () => {
   const { onClose } = editOrc();
-  fireEvent.click(screen.getByRole('button', { name: 'Ring of Orc: Oak' }));
   const search = screen.getByRole('searchbox', { name: 'Search rings' });
   act(() => { search.focus(); });
   fireEvent.keyDown(search, { key: 'Enter' });
-  fireEvent.keyDown(search, { key: 'Enter', ctrlKey: true });
   await act(async () => { await Promise.resolve(); });
   expect(fake.save).not.toHaveBeenCalled();
+  fireEvent.change(search, { target: { value: 'oak' } });
+  expect(screen.queryByRole('radio', { name: 'Iron' })).toBeNull();
   fireEvent.keyDown(search, { key: 'Escape' });
-  expect(screen.queryByRole('searchbox', { name: 'Search rings' })).toBeNull();
+  expect(screen.getByRole('radio', { name: 'Iron' })).toBeTruthy();
   expect(onClose).not.toHaveBeenCalled();
+  fireEvent.keyDown(search, { key: 'Escape' });
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the window open while a question a ring asked is answered', async () => {
+  const { onClose } = editOrc();
+  const question = document.body.appendChild(document.createElement('div'));
+  question.className = 'atlas-text-dialog-backdrop';
+  const field = question.appendChild(document.createElement('input'));
+  field.focus();
+  fireEvent.keyDown(field, { key: 'Escape' });
+  fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
+  await act(async () => { await Promise.resolve(); });
+  expect(onClose).not.toHaveBeenCalled();
+  expect(fake.save).not.toHaveBeenCalled();
 });

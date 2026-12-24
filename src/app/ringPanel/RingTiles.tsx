@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { LibraryRing } from '../services/rings/RingLibrary';
 import { TokenPortrait } from '../packages/components/shared/TokenPortrait';
 import type { PortraitLook } from '../tokenLooks/portraitLayout';
+import { LabelTooltip } from '../packages/components/primitives/tooltip';
 import { t } from '../i18n';
 
 /** A tile: a ring of the library, or `null` for no ring. */
@@ -10,11 +11,12 @@ export type TileRing = LibraryRing | null;
 export const NO_RING_KEY = '';
 export const tileKey = (ring: TileRing): string => ring?.ring.id ?? NO_RING_KEY;
 
-/** Tiles in a row; the arrow keys up and down move by it. */
-const COLUMNS = 4;
-
 interface RingTilesProps {
   tiles: readonly TileRing[];
+  /** Tiles in a row; the arrow keys up and down move by it. */
+  columns: number;
+  /** Why no ring can be chosen (no token is there to wear it); null where one can. The tiles stay, their menus too. */
+  off: string | null;
   /** The key of the chosen tile, or null where the tokens differ or none is chosen. */
   chosen: string | null;
   /** The default ring's key (`tileKey`): its tile carries a dot. */
@@ -65,7 +67,7 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
  * tile; the arrow keys, Home and End move among them and Enter or Space chooses. Tiles out of
  * sight are skipped by layout and paint (`content-visibility`), so hundreds scroll smoothly.
  */
-export function RingTiles({ tiles, chosen, defaultKey, look, art, onChoose, onMenu, renaming, onRenamed, focusRequest }: RingTilesProps): React.JSX.Element {
+export function RingTiles({ tiles, columns, off, chosen, defaultKey, look, art, onChoose, onMenu, renaming, onRenamed, focusRequest }: RingTilesProps): React.JSX.Element {
   const grid = useRef<HTMLDivElement>(null);
   const keys = tiles.map(tileKey);
   const [focused, setFocused] = useState<string | null>(null);
@@ -82,7 +84,7 @@ export function RingTiles({ tiles, chosen, defaultKey, look, art, onChoose, onMe
   }, [focusRequest]);
 
   const onKeyDown = (event: React.KeyboardEvent, index: number): void => {
-    const steps: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: COLUMNS, ArrowUp: -COLUMNS };
+    const steps: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns };
     const target = event.key === 'Home' ? 0 : event.key === 'End' ? keys.length - 1 : steps[event.key] !== undefined ? index + steps[event.key]! : null;
     if (target === null) return;
     event.preventDefault();
@@ -90,8 +92,15 @@ export function RingTiles({ tiles, chosen, defaultKey, look, art, onChoose, onMe
     if (key !== undefined) focusTile(key);
   };
 
-  return (
-    <div ref={grid} className="atlas-ring-tiles" role="radiogroup" aria-label={t('ringPanel.rings')}>
+  const radios = (
+    <div
+      ref={grid}
+      className={`atlas-ring-tiles${off !== null ? ' atlas-ring-tiles--off' : ''}`}
+      style={{ '--atlas-ring-columns': columns } as React.CSSProperties}
+      role="radiogroup"
+      aria-label={t('ringPanel.rings')}
+      aria-disabled={off !== null || undefined}
+    >
       {tiles.map((ring, index) => {
         const key = keys[index]!;
         const name = ring ? ring.ring.name : t('ringPanel.noRing');
@@ -106,7 +115,7 @@ export function RingTiles({ tiles, chosen, defaultKey, look, art, onChoose, onMe
               data-ring-key={key}
               tabIndex={key === stop ? 0 : -1}
               className="atlas-ring-tile__choose"
-              onClick={() => onChoose(ring)}
+              onClick={() => { if (off === null) onChoose(ring); }}
               onFocus={() => setFocused(key)}
               onKeyDown={(event) => onKeyDown(event, index)}
               onContextMenu={(event) => {
@@ -130,4 +139,5 @@ export function RingTiles({ tiles, chosen, defaultKey, look, art, onChoose, onMe
       })}
     </div>
   );
+  return <LabelTooltip label={off ?? ''} describe suppressed={off === null}>{radios}</LabelTooltip>;
 }

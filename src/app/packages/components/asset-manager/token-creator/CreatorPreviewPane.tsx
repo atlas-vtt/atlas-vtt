@@ -13,10 +13,12 @@ interface CreatorPreviewPaneProps {
   inert: boolean;
   /** Which previews are still to be saved is not known yet: none is shown until it is. */
   settling: boolean;
+  /** Turns the ring sidebar to one card. */
+  onShowRing: (id: string) => void;
 }
 
 /** The creator's previews, or what to add while it holds none. */
-export function CreatorPreviewPane({ mode, previews, inert, settling }: CreatorPreviewPaneProps): React.JSX.Element {
+export function CreatorPreviewPane({ mode, previews, inert, settling, onShowRing }: CreatorPreviewPaneProps): React.JSX.Element {
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const count = previews.previews.length;
   return (
@@ -35,6 +37,7 @@ export function CreatorPreviewPane({ mode, previews, inert, settling }: CreatorP
           onChange={previews.update}
           onToggleSelected={previews.toggleSelected}
           onRemove={previews.remove}
+          onShowRing={onShowRing}
         />
       )}
     </div>

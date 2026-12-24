@@ -14,8 +14,6 @@ import { previewLookPatch } from '../../../../ringPanel/creatorLook';
 import { cardRing, ringDefaultsOf } from '../../../../ringPanel/cardFrame';
 import { creatorDraft, dropSavedPreviews, keepCreatorDraft, takeCreatorDraft, type KeptConversion, type PreviewConversionKind } from './creatorDraft';
 
-export type { PreviewConversionKind } from './creatorDraft';
-
 export interface TokenPreviewsApi {
   previews: TokenPreview[];
   /** The cards as they are now, with changes made since this render. */
@@ -31,6 +29,7 @@ export interface TokenPreviewsApi {
   removeSelected: () => void;
   selectAll: () => void;
   deselectAll: () => void;
+  selectOnly: (id: string) => void;
   toggleSelected: (id: string) => void;
   update: (id: string, patch: TokenPreviewPatch) => void;
   updateSelected: (patch: TokenPreviewPatch) => void;
@@ -254,8 +253,8 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
     removeMany(previewsRef.current.filter((p) => p.isSelected).map((p) => p.id));
   }, [removeMany]);
 
-  const setAllSelected = useCallback((isSelected: boolean): void => {
-    changePreviews((prev) => prev.map((p) => ({ ...p, isSelected })));
+  const selectWhere = useCallback((wanted: (preview: TokenPreview) => boolean): void => {
+    changePreviews((prev) => prev.map((p) => (p.isSelected === wanted(p) ? p : { ...p, isSelected: !p.isSelected })));
   }, [changePreviews]);
 
   const toggleSelected = useCallback((id: string): void => {
@@ -287,8 +286,9 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
     remove,
     removeMany,
     removeSelected,
-    selectAll: () => setAllSelected(true),
-    deselectAll: () => setAllSelected(false),
+    selectAll: () => selectWhere(() => true),
+    deselectAll: () => selectWhere(() => false),
+    selectOnly: (id) => selectWhere((p) => p.id === id),
     toggleSelected,
     update: patchPreview,
     updateSelected,

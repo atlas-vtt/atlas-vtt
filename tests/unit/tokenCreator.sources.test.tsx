@@ -43,23 +43,21 @@ it('stages statblocks beside uploads and applies ring and tag edits to the same 
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   expect(container.querySelectorAll('.atlas-token-card')).toHaveLength(2);
   await waitFor(() => expect(container.querySelectorAll('.atlas-token-card__busy')).toHaveLength(0));
-  // The selection's ring (both cards are selected), then Goblin's own: one panel at a time, Escape closes it.
-  const choose = (button: string, ring: string): void => {
-    fireEvent.click(screen.getByRole('button', { name: button }));
-    fireEvent.click(screen.getByRole('radio', { name: ring }));
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    expect(screen.queryByRole('radiogroup', { name: 'Rings' })).toBeNull();
-  };
-  choose('Ring: Iron', 'No ring');
+  // The sidebar changes what is selected: both cards, then Goblin alone, whose ring button turns the sidebar to it.
+  const ring = (name: string): HTMLElement => screen.getByRole('radio', { name });
+  await waitFor(() => expect(ring('Iron').getAttribute('aria-checked')).toBe('true'));
+  fireEvent.click(ring('No ring'));
   expect(screen.getByRole('button', { name: 'Ring of Goblin: No ring' })).toBeTruthy();
-  choose('Ring of Goblin: No ring', 'Iron');
-  expect(screen.getByRole('button', { name: 'Ring: Mixed' })).toBeTruthy();
-  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Ring of Goblin: No ring' }));
+  expect(screen.getByRole('checkbox', { name: 'Select Wolf' }).getAttribute('aria-checked')).toBe('false');
+  expect(document.activeElement).toBe(ring('No ring'));
+  fireEvent.click(ring('Iron'));
+  expect(screen.getByRole('button', { name: 'Ring of Goblin: Iron' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Ring of Wolf: No ring' })).toBeTruthy();
   // A colour for the mixed selection changes the colour alone: each card keeps its ring.
-  fireEvent.click(screen.getByRole('button', { name: 'Ring: Mixed' }));
+  fireEvent.click(screen.getByRole('button', { name: 'All' }));
   expect(screen.getAllByRole('radio', { checked: true }).filter((tile) => tile.closest('.atlas-ring-tiles'))).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Blue' }));
-  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   fireEvent.click(screen.getByRole('checkbox', { name: 'Select Wolf' }));
   fireEvent.click(screen.getByRole('button', { name: 'Enemy' }));
   fireEvent.click(screen.getByRole('button', { name: /Create.*↵/ }));

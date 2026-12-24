@@ -1,5 +1,4 @@
 import { TokenSizeSelect } from './TokenSizeSelect';
-import { PreviewRing, useOptionalApp } from '../../../../ringPanel/PreviewRing';
 import React, { useId, useState } from 'react';
 import { Check, FolderOpen, Minus, MoveHorizontal, Plus, ScrollText, Trash2, Upload, X } from 'lucide-react';
 import { Button } from '../../primitives/button';
@@ -50,7 +49,6 @@ export function TokenCreatorRail(props: TokenCreatorRailProps): React.JSX.Elemen
   // "Choose files…" opens the file picker once the upload's drop zone is there (it is not while another source shows).
   const [pickFiles, setPickFiles] = useState(false);
   const zoomLabelId = useId();
-  const app = useOptionalApp();
 
   const count = props.settling ? 0 : previews.previews.length;
   // Another source than images shows its list in the main pane and only a hint here, in place of the drop zone.
@@ -108,19 +106,6 @@ export function TokenCreatorRail(props: TokenCreatorRailProps): React.JSX.Elemen
         )}
       </section>
       {!sourceHint && <>
-      {mode === 'token' && app && count > 0 && !isEditing && (
-        <section className="atlas-token-creator__section">
-          <div className="atlas-token-creator__section-title">{t('ringPanel.title')}</div>
-          <PreviewRing
-            app={app}
-            previews={props.settling ? [] : previews.previews.filter(p => p.isSelected)}
-            label={t('ringPanel.title')}
-            emptyText={t('ringPanel.noneSelected')}
-            onChange={previews.changeSelectedLooks}
-          />
-        </section>
-      )}
-
       {count > 0 && !isEditing && (
         <section className="atlas-token-creator__section">
           <div className="atlas-token-creator__section-title">

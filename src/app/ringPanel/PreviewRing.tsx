@@ -9,21 +9,15 @@ import { panelPictureUrl } from './heldPictures';
 import type { PictureRef, ShownLook } from '../tokenLooks/shownLook';
 import { t } from '../i18n';
 import { cardArt } from './cardArt';
-import { previewPanelValue } from './creatorLook';
-import { MIXED, shownRingId, type PanelChange, type Shared } from './ringPanelModel';
+import { panelValueOf, shownRingId } from './ringPanelModel';
 import { RingButton } from './RingButton';
-import { RingPanel } from './RingPanel';
-import { RingPopover } from './RingPopover';
 import { useDefaultRing, useRingLibrary } from './useRingLibrary';
 import { useShownLook } from './useShownLook';
 import { cardVellumChoice, useCardVellum, type CardLook } from './vellum/cardVellum';
-import { useArtReadings } from './vellum/artReadings';
-import type { VellumArt } from './vellum/vellumArt';
-import { vellumShowsBehind } from './vellum/vellumShows';
-import { cardShownLook, cardSource, keepsStoredArt } from './cardShown';
+import { cardSource, keepsStoredArt } from './cardShown';
 import { cardFramed, cardRing, ringDefaultsOf, type RingDefaults } from './cardFrame';
 
-/** What the creator lends its cards' panels: the way to choose an edited token's picture again, and the ring defaults. */
+/** What the creator lends its cards and its ring sidebar: the way to choose an edited token's picture again, and the ring defaults. */
 export interface CreatorRingHost {
   readonly chooseArt?: (() => void) | undefined;
   /** The default ring and the rings, followed once for all the creator's cards (`useRingDefaults`). */
@@ -90,76 +84,19 @@ export function useCardFigure(app: App, preview: TokenPreview, known?: { width: 
 
 interface PreviewRingProps {
   app: App;
-  /** The cards the button changes: one card's own, or the selected ones. */
-  previews: readonly TokenPreview[];
-  label: string;
-  onChange: (change: PanelChange) => void;
-  /** Said in place of the ring where no card is chosen. */
-  emptyText?: string;
+  preview: { readonly name: string; readonly look: TokenPreview['look']; readonly showRing: boolean | undefined };
+  /** Turns the creator's ring sidebar to this card alone. */
+  onClick: () => void;
 }
 
-function PreviewRingPanel({ app, previews, anchor, onChange, onClose }: Pick<PreviewRingProps, 'app' | 'previews' | 'onChange'> & { anchor: HTMLElement; onClose: () => void }): React.JSX.Element {
-  const host = useContext(CreatorRingContext);
-  const first = previews[0]!;
-  const figure = useCardFigure(app, first);
-  const defaults = useCardRingDefaults(app);
-  const wholeArt = previews.every((preview) => preview.file !== null || keepsStoredArt(preview, defaults));
-  const vellumArt = useMemo((): VellumArt => ({
-    tokens: previews.map((preview) => ({ source: cardSource(app, preview, defaults), shown: (size) => cardShownLook(preview, defaults, size) })),
-    cutsPaper: true,
-  }), [app, previews, defaults]);
-  const readings = useArtReadings(vellumArt.tokens.map((token) => token.source));
-  // Vellum that comes by itself is what the card shows where it shows, so the panel marks it then and only then.
-  const values = previews.map((preview, index) => {
-    const ring = cardRing(preview, defaults);
-    const reading = readings[index];
-    const auto = cardVellumChoice(preview, ring)?.auto === true && !!reading
-      && vellumShowsBehind(reading.masks, cardShownLook(preview, defaults, reading.masks.size), { auto: true, cut: false });
-    return previewPanelValue(preview, auto, ring);
-  });
-  return (
-    <RingPopover anchor={anchor} onClose={onClose} label={t('ringPanel.title')}>
-      <RingPanel
-        app={app}
-        values={values}
-        vellumArt={vellumArt}
-        look={figure.look}
-        art={figure.art}
-        onChange={onChange}
-        wholeArt={wholeArt}
-        onWholeArtNeeded={host.chooseArt}
-        holdPictures
-      />
-    </RingPopover>
-  );
-}
-
-/** The ring of one card or of the selected cards: a button with the ring's picture and name that opens the ring panel beside it. */
-export function PreviewRing({ app, previews, label, onChange, emptyText }: PreviewRingProps): React.JSX.Element {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+/** A card's ring: its picture, name and colour as a button that turns the ring sidebar (`RingSidebar`) to this card. */
+export function PreviewRing({ app, preview, onClick }: PreviewRingProps): React.JSX.Element {
   const rings = useRingLibrary(app);
-  const defaultRing = useDefaultRing(app).id;
-  const ids = previews.map((preview) => shownRingId(previewPanelValue(preview), defaultRing));
-  const same = ids.length > 0 && ids.every((id) => id === ids[0]);
-  const ring: Shared<ReturnType<RingLibrary['get']>> = !same ? MIXED : ids[0] ? RingLibrary.forApp(app).get(ids[0]) ?? rings[0] ?? null : null;
-  const colours = previews.map((preview) => previewPanelValue(preview).colour);
-  const colour = colours.every((value) => value === colours[0]) ? colours[0] : null;
-  const empty = previews.length === 0;
-  return (
-    <>
-      <RingButton
-        ring={ring}
-        colour={colour ?? null}
-        label={label}
-        disabled={empty}
-        {...(empty && emptyText !== undefined && { emptyText })}
-        open={anchor !== null}
-        onClick={(button) => setAnchor((open) => (open ? null : button))}
-      />
-      {anchor && !empty && <PreviewRingPanel app={app} previews={previews} anchor={anchor} onChange={onChange} onClose={() => setAnchor(null)} />}
-    </>
-  );
+  const value = panelValueOf(preview.look, preview.showRing);
+  const id = shownRingId(value, useDefaultRing(app).id);
+  const ring = id ? RingLibrary.forApp(app).get(id) ?? rings[0] ?? null : null;
+  return <RingButton ring={ring} colour={value.colour} label={t('ringPanel.ringOf', { name: preview.name })} onClick={onClick} />;
 }
 
-/** The app a ring button opens its panel with: the view's, where the creator stands in one. */
+/** The app the creator's rings come from: the view's, where the creator stands in one. */
 export const useOptionalApp = (): App | null => useContext(AtlasUIContext)?.app ?? null;

@@ -124,18 +124,21 @@ interface BackgroundRowProps {
   onPicture: (anchor: HTMLElement) => void;
   /** Why no token here can show vellum (a painting fills its square); null where one can. */
   noVellum?: string | null;
+  /** Why no background can be chosen at all; null where one can. */
+  off?: string | null;
 }
 
 const isHue = (vellum: Vellum | null): boolean => typeof vellum === 'string' && VELLUM_HUES.some(({ colour }) => colour === vellum.toLowerCase());
 
-export function BackgroundRow({ value, onChange, onPicture, noVellum = null }: BackgroundRowProps): React.JSX.Element {
+export function BackgroundRow({ value, onChange, onPicture, noVellum: artTakesNone = null, off = null }: BackgroundRowProps): React.JSX.Element {
+  const noVellum = off ?? artTakesNone;
   const current = value === MIXED ? undefined : value;
   const vellum = vellumOf(current);
   const picture = current !== undefined && current !== null && 'picture' in current && vellum === null;
   const own = typeof vellum === 'string' && !isHue(vellum) ? vellum : null;
   return (
-    <Row label={t('ringPanel.background')}>
-      <Swatch label={t('ringPanel.none')} none on={value !== MIXED && (value === null || value === undefined)} onClick={() => onChange({ background: null })} />
+    <Row label={t('ringPanel.background')} off={off !== null}>
+      <Swatch label={t('ringPanel.none')} none on={value !== MIXED && (value === null || value === undefined)} disabled={off} onClick={() => onChange({ background: null })} />
       <Swatch label={t('ringPanel.vellum')} className="atlas-look-swatch--vellum" fill={vellumFill(true)} on={vellum === true} disabled={noVellum} onClick={() => onChange({ vellum: true })}>
         <Sparkles aria-hidden />
       </Swatch>
@@ -157,13 +160,14 @@ export function BackgroundRow({ value, onChange, onPicture, noVellum = null }: B
         disabled={noVellum}
         onPick={(next) => onChange({ vellum: next.toLowerCase() })}
       />
-      <LabelTooltip label={t('ringPanel.backgroundPicture')}>
+      <LabelTooltip label={off ?? t('ringPanel.backgroundPicture')} describe={off !== null}>
         <button
           type="button"
           aria-label={t('ringPanel.backgroundPicture')}
           aria-pressed={picture}
-          className={`atlas-swatch atlas-look-swatch atlas-look-swatch--picture${picture ? ' atlas-look-swatch--on' : ''}`}
-          onClick={(event) => onPicture(event.currentTarget)}
+          aria-disabled={off !== null}
+          className={`atlas-swatch atlas-look-swatch atlas-look-swatch--picture${picture ? ' atlas-look-swatch--on' : ''}${off !== null ? ' atlas-look-swatch--off' : ''}`}
+          onClick={(event) => { if (off === null) onPicture(event.currentTarget); }}
         >
           <ImagePlus aria-hidden />
         </button>

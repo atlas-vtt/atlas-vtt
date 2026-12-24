@@ -9,6 +9,8 @@ import { TokenLookResolver } from '../../../src/app/services/tokenLooks/TokenLoo
 import { installLookSource } from '../../../src/app/tokenLooks/lookSource';
 import { openMapRingPanel } from '../../../src/app/ringPanel/MapRingPanel';
 import { RingPanel } from '../../../src/app/ringPanel/RingPanel';
+import { RingSidebar } from '../../../src/app/ringPanel/RingSidebar';
+import { previewLookPatch } from '../../../src/app/ringPanel/creatorLook';
 import { TokenRingRow } from '../../../src/app/appearance/TokenRingRow';
 import { TokenPreviewCard } from '../../../src/app/packages/components/asset-manager/token-creator/TokenPreviewCard';
 import { previewFromEdit } from '../../../src/app/packages/components/asset-manager/token-creator/previewItems';
@@ -125,11 +127,16 @@ it('offers an edited token\'s art over the ring only while its card still draws 
   }, () => true);
   function Card(): React.JSX.Element {
     const [preview, setPreview] = useState<TokenPreview>(edited);
-    return <TokenPreviewCard preview={preview} mode="token" onChange={(_id, patch: TokenPreviewPatch) => setPreview((current) => ({ ...current, ...patch }))} onToggleSelected={() => undefined} onRemove={() => undefined} />;
+    const change = (patch: TokenPreviewPatch): void => setPreview((current) => ({ ...current, ...patch }));
+    return (
+      <>
+        <TokenPreviewCard preview={preview} mode="token" onChange={(_id, patch) => change(patch)} onToggleSelected={() => undefined} onRemove={() => undefined} onShowRing={() => undefined} />
+        <RingSidebar app={app} previews={[preview]} first={preview} isEditing inert={false} focus={0} onChange={(asked) => change(previewLookPatch(preview, asked))} />
+      </>
+    );
   }
   render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><Card /></AtlasUIContext.Provider>);
   fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Ring of Orc: Oak' }));
   fireEvent.click(screen.getByRole('radio', { name: 'Over the top' }));
   expect(screen.getByRole('radio', { name: 'Over the top' }).getAttribute('aria-checked')).toBe('false');
 });
