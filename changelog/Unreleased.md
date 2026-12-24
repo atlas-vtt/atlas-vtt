@@ -43,6 +43,7 @@
 - **Initiative portraits:** Cards show a token's art without its ring, and art without a ring is no longer cut off.
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
 - **Remote:** It shows your character's hit points, its ruler turns corners, and a table that starts with phones as remotes tells you so.
+- **Create menu:** The entries of the asset manager's + menu no longer end in "…".
 - **Pins for players:** Show a pin's name, lock a pin, and turn off the tick and the log line for opened pins.
 - **Ask to open:** It appears after a press on the door's badge and no longer covers tokens.
 - **Resource visibility:** "Own" shows a resource to each player on their own tokens only.

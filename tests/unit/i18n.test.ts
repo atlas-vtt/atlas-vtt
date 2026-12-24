@@ -136,4 +136,11 @@ describe('i18n', () => {
       }
     }
   });
+
+  it('names the entries of the asset manager\'s create menu without trailing dots', () => {
+    for (const [language, translation] of Object.entries({ en, ...TRANSLATIONS })) {
+      const dotted = Object.entries(translation).filter(([key, message]) => key.startsWith('am.header.') && /(…|\.\.\.)$/.test(String(message)));
+      expect(dotted, language).toEqual([]);
+    }
+  });
 });

@@ -55,8 +55,8 @@ describe('the asset manager', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     const labels = screen.getAllByRole('menuitem').map((item) => item.textContent);
-    expect(labels.indexOf('Create dungeon…')).toBe(labels.indexOf('Create maps…') + 1);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Create dungeon…' }));
+    expect(labels.indexOf('Create dungeon')).toBe(labels.indexOf('Create maps') + 1);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Create dungeon' }));
     expect(onGenerateDungeon).toHaveBeenCalledTimes(1);
     expect(onCreateMap).not.toHaveBeenCalled();
   });
