@@ -55,10 +55,10 @@ export const SECRET_NOTES: readonly SecretNote[] = [
   note('two comments of HTML in a block of it, neither with an end', ['<div>', '<!-- SECRET', '<!-- SECRET', '</div>']),
   note('a comment, then another on the line of its end mark', ['50%% off', '', '%%', 'a', '%% %%', 'SECRET', '%%', 'words.'], '50'),
   note('the name a block is linked by', ['Fair words. ^SECRET-heir', '', '- one', '^SECRET-list'], 'Fair words.', 'one'),
-  note('footnotes no word refers to', ['Fair[^a] words.', '', '[^gm]: SECRET', 'SECRET', '', '    SECRET', '', '    SECRET', '', '[^a]: By the sea.', '', '%% see[^b] %%', '', '[^b]: SECRET', '- one', '', 'Then.'], 'Fair[^a] words.', '[^a]: By the sea.', 'Then.'),
+  note('footnotes no word refers to', ['Fair[^a] words.', '', '[^gm]: SECRET', 'SECRET', '', '    SECRET', '', '    SECRET', '', '[^a]: By the sea.', '', '%%', 'see[^b]', '%%', '', '[^b]: SECRET', '- one', '', 'Then.'], 'Fair[^a] words.', '[^a]: By the sea.', 'Then.'),
   // What stands in code, in formulas, in a tag or in an address may be a mark or none
   ...['https://a.b/.%%.', 'https://a.b/(%%)', 'HTTP://a.b/:%%;', 'www.a.b/_%%_'].map((address) => note(`a comment between two addresses that hold a mark: ${address}`, [`Fair ${address} %% SECRET %% ${address}`], 'Fair')),
-  note('a comment that holds an address, and one after an address', ['Fair %%see https://a.b/SECRET for it%% words.', 'See www.a.b/c %%SECRET%% Then.'], 'Fair', 'words.', 'Then.'),
+  ...['Fair https://a.b/c %%SECRET%% words', 'Fair [a](b.md) %%SECRET%% words', 'Fair `a` %%SECRET%% words', 'Fair a[^1] %%SECRET%% words', 'Fair %%SECRET [a](b.md)%% words', 'Fair 5 < 6 %%SECRET%% words'].map((line) => note(`a comment beside what may take in a mark: ${line}`, [line], 'Fair')),
   note('what follows a comment in a footnote that a block of code cuts in two', ['Fair[^1].', '', '[^1]: Foot', '%%', '```', 'its code', '```', '%%', 'SECRET'], 'Fair', 'Foot'),
   note('a comment between two declarations that hold a mark', ['Fair <!A %% > %% SECRET %% <!A %% >'], 'Fair'),
   // Shapes in which readers do not pair marks one after the other, so that a comment between two others turns inside out
@@ -75,9 +75,21 @@ export const SECRET_NOTES: readonly SecretNote[] = [
   note('a comment after a mark in a block of HTML that goes on past blank lines', ['Fair', '', '<pre>', '', 'a %%', '</pre>', 'x %% SECRET %%', 'y %%'], 'Fair'),
   note('a comment after what looks like a fence in a block of HTML, and is none', ['Fair', '', '<div>', '```', 'a', '```', '%%', 'b', '', 'c', '%%', 'SECRET %%d%%'], 'Fair'),
   note('a comment after what looks like a fence in a block of HTML that ends within it', ['Fair', '', '<div>', '```', 'a', '', 'b', '```', '', 'c %% SECRET', '', '%% d'], 'Fair'),
+  note('a comment whose first mark stands in a fence past an empty line', ['Fair', '', '~~~', 'a', '', '%%', 'b', '~~~', '%%', 'SECRET %%c%%'], 'Fair'),
   note('a comment whose end mark stands in a fence', ['Fair', '', '%%', 'a', '```', '%%', '```', 'SECRET %%b%%'], 'Fair'),
   note('a comment of HTML whose end mark stands in a fence', ['Fair', '', '<!--', 'a', '```', '-->', '```', '%% SECRET'], 'Fair'),
   note('a comment after a mark in a line of HTML before a list', ['Fair', '', '<div>', '- a %%', '</div>', '', 'x %% SECRET %% y %%'], 'Fair'),
+  // What may leave code or a tag open into the lines after it, whatever stands between them: only a blank line ends a paragraph for certain
+  ...([
+    ['a list that begins at two', '2. x'], ['an empty list item', '- '], ['a list mark that stands in', '    - x'], ['a heading that stands in', '    # x'], ['a list mark behind a tab', '\t- x'], ['a list item', '- x'], ['a heading', '# x'], ['a rule', '---'],
+  ] as const).flatMap(([what, line]) => [
+    note(`a comment after code left open before ${what}`, ['Fair `', line, 'x %% ` ` %% SECRET', 'y %% z %% w'], 'Fair'),
+    note(`a comment after a tag left open before ${what}`, ['Fair <b title="', line, 'x %% "> %% > SECRET', 'y %% z %% w'], 'Fair'),
+  ]),
+  note('a comment after code left open before a fence that stands in and is none', ['Fair `', '    ~~~~', '    hello', '    ~~~~', 'x %% ` ` %% SECRET', 'y %% z %% w'], 'Fair'),
+  note('a comment over lines after code left open before a fence that stands in and is none', ['Fair `', '    ~~~~', '    hello', '    ~~~~', '%%', '`', '%%', 'SECRET', '%%', 'y', '%%'], 'Fair'),
+  note('a comment after a task whose box holds a backtick', ['Fair', '', '- [`] x %% ` ` %% SECRET', 'y %% z %% w'], 'Fair'),
+  ...['[^1]', '`y`', '[[y]]', '[y](z)'].map((end) => note(`a comment between addresses that go on into ${end}`, [`Fair https://a.b/x${end}%%. %% SECRET %% https://a.b/x${end}%%.`], 'Fair')),
   note('a comment without an end after a fence behind a tab', ['Fair', '\t```', 'visible', '%% SECRET'], 'Fair'),
   note('a comment of HTML without an end after a fence behind a tab', ['Fair', '\t```', 'visible', '<!-- SECRET'], 'Fair'),
   ...['text', 'ad-note', 'md', ''].map((language) => note(`a comment without an end after four blanks and a fence of ${language}`, ['Fair', `    \`\`\`${language}`, 'visible', '%% SECRET'], 'Fair')),
@@ -97,10 +109,10 @@ export const SECRET_NOTES: readonly SecretNote[] = [
   note('a comment in a list item, and one its end leaves open', ['- Fair', '  %%', '  SECRET', '', 'On.', '', '%%', 'SECRET'], 'Fair'),
   note('a comment that a browser ends at once', ['Fair <!--> SECRET --> words'], 'Fair'),
   note('a comment of HTML around another', ['Fair <!-- a <!-- b --> SECRET --> words'], 'Fair'),
-  note('comments as GMs write them', ['It is **old**, see [[Inn|the inn]], [this](b.md)[^1] and `2d6`. %%SECRET [[SECRET]] `SECRET`%% So it stands at 5 < 6, https://a.b/c too. <!-- SECRET -->', 'It goes on %%SECRET%% here.', '%%SECRET%%', '', '%%', 'SECRET', '', '- SECRET', '', '```statblock', 'SECRET', '```', '%%', '%% SECRET', 'SECRET', '%%', 'More.', '', '- one %%SECRET%%', '- [ ] two %%SECRET%% and %%SECRET%% three', '  - four %%SECRET%%', '\t- five %%SECRET%%', '', '  six %%SECRET%%', '', '%%', 'SECRET', '%%', '', '## Lore', '%%', 'SECRET', '%%', '<!-- SECRET', '', 'SECRET -->', 'End.', '', '[^1]: By the sea.'], '**old**', 'the inn', 'this', '`2d6`.', 'So it stands', 'too.', 'It goes on', 'here.', 'More.', 'one', 'two', 'and', 'three', 'four', 'five', 'six', 'Lore', 'End.', 'By the sea.'),
+  note('comments as GMs write them', ['See [this](b.md)[^1], `2d6` and <https://a.b/c>.', '', 'It is **old**, see [[Inn|the inn]] and ![[plan.png]]. %%SECRET [[SECRET]] 50% *SECRET*%% So it stands. <!-- SECRET -->', 'It goes on %%SECRET%% here.', '%%SECRET%%', '', '%%', 'SECRET `SECRET', '', '- [SECRET](SECRET.md)', '', '```statblock', 'SECRET', '```', '%%', '%% SECRET', 'SECRET', '%%', 'More.', '', '- one %%SECRET%%', '- [ ] two %%SECRET%% and %%SECRET%% three', '  - four %%SECRET%%', '\t\t- five %%SECRET%%', '', '> six %%SECRET%%', '> %%SECRET%% seven', '', '## Lore %%SECRET%%', '%%', 'SECRET', '%%', '<!-- SECRET', '', 'SECRET -->', 'End.', '', '[^1]: By the sea.'], 'this', '`2d6`', '**old**', 'the inn', 'So it stands', 'It goes on', 'here.', 'More.', 'one', 'two', 'and', 'three', 'four', 'five', 'six', 'seven', 'Lore', 'End.', 'By the sea.'),
   // Comments in any other shape end the note at its first mark, also where Obsidian would know them for comments
   ...([
-    ['in a heading', ['# Fair %%SECRET%% words']], ['in a quote', ['> Fair %%SECRET%% words']], ['in a table', ['| Fair | b |', '| - | - |', '| a %%SECRET%% | words |']],
+    ['in a callout', ['> [!info] Fair', '> a %%SECRET%% words']], ['in a table', ['| Fair | b |', '| - | - |', '| a %%SECRET%% | words |']],
     ['right under a table', ['| Fair | b |', '| - | - |', '<!-- SECRET -->', 'words']], ['in a footnote', ['Fair[^a].', '', '[^a]: a %%SECRET%% words']],
     ['over lines of a paragraph', ['Fair %%SECRET', 'SECRET%% words']], ['whose end mark ends a line of words', ['Fair', '', '%% SECRET', 'SECRET %%', 'words']], ['whose end mark begins a line of words', ['Fair', '', '%%', 'SECRET', '%% words']],
     ['over lines of a list item', ['- Fair', '  %%', '  SECRET', '  %%', '- words']], ['over lines of a quote', ['> Fair', '> %%', '> SECRET', '> %%', '> words']], ['over lines right under a list', ['- Fair', '%%', 'SECRET', '%%', 'words']],

@@ -1,7 +1,7 @@
-import { CommentPlaces } from './commentPlaces';
 import type { Fences } from './fences';
 import type { Findings } from './findings';
 import type { NoteLine } from './noteLines';
+import { isEmptyLine, isFenced, isPlainRun } from './plainRun';
 
 /** A mark that begins a comment, or ends one (`%%`). */
 interface Mark {
@@ -20,35 +20,56 @@ const DIGIT = /\d$/;
 
 const marksOf = (text: string, start: number): Mark[] => [...text.slice(start).matchAll(MARK)].map(({ 0: mark, index }) => ({ at: start + index, end: start + index + mark.length, opens: mark === '<!--' ? mark : '%%' }));
 
+/** How far a fence may stand in and be one wherever it stands: further in, it is code or words to some readers. */
+const MOST_BLANKS = 3;
+
 /**
  * The comments of a note where each of its marks is one of a pair in a shape that is allowed by name; null otherwise.
- * 1. Both marks on one line of a paragraph or a list item, all of it plain words (`CommentPlaces`).
+ * 1. Both marks on one line.
  * 2. A line at the left edge that begins with a mark, down to a line there that is the end mark and nothing else, or,
- *    for `<!--`, to the end of the line that holds `-->`.
+ *    for `<!--`, to the end of the line that holds `-->`; right above it no list, quote or line that stands in.
+ *
+ * Either counts only where nothing in the whole run of lines around it, from one empty line to the next, can change
+ * what a mark means (`isPlainRun`). Which line begins a paragraph, a list or a heading is never asked: readers differ in
+ * that, and nothing within a line goes on past an empty one.
  */
 class CommentReader {
   private readonly comments: Comment[] = [];
   private next = 0;
 
-  constructor(private readonly text: string, private readonly lines: readonly NoteLine[], private readonly marks: readonly Mark[], private readonly places: CommentPlaces) {}
+  constructor(private readonly text: string, private readonly lines: readonly NoteLine[], private readonly marks: readonly Mark[], private readonly fences: Fences) {}
 
   read(): readonly Comment[] | null {
-    for (let index = 0; index < this.lines.length && this.next < this.marks.length; index += 1) {
+    // The part of a run under way: from its first line or the one after a comment over lines
+    let first = 0;
+    let isMarked = false;
+    // No list, quote or line that stands in so far
+    let isAtEdge = true;
+    for (let index = 0; index < this.lines.length; index += 1) {
       const line = this.lines[index];
-      const place = this.places.read(index);
-      if (line === undefined || !this.isMarked(line)) continue;
-      const last = place.begins ? this.block(index, line) : null;
-      if (last !== null) {
-        index = last;
-        this.places.endBlock();
-      } else if (!place.within || !this.isLineRead(line)) return null;
+      if (line === undefined || isEmptyLine(this.text, line)) {
+        if (isMarked && !this.isPlain(first, index)) return null;
+        if (this.next >= this.marks.length) return this.comments;
+        [first, isMarked, isAtEdge] = [index + 1, false, true];
+        continue;
+      }
+      const mark = this.marks[this.next];
+      const last = isAtEdge && mark?.at === line.from ? this.block(index, line) : null;
+      isMarked ||= mark !== undefined && mark.at <= line.to;
+      if (last === null) {
+        isAtEdge &&= line.at === line.from;
+        if (mark !== undefined && mark.at <= line.to && !this.isLineRead(line)) return null;
+        continue;
+      }
+      if (!this.isPlain(first, index)) return null;
+      index = last;
+      first = last + 1;
     }
-    return this.next < this.marks.length ? null : this.comments;
+    return this.next < this.marks.length || (isMarked && !this.isPlain(first, this.lines.length)) ? null : this.comments;
   }
 
-  private isMarked(line: NoteLine): boolean {
-    const mark = this.marks[this.next];
-    return mark !== undefined && mark.at <= line.to;
+  private isPlain(first: number, end: number): boolean {
+    return isPlainRun(this.text, this.lines, this.fences, first, end);
   }
 
   /** Where the mark at `next` is closed: the next mark, for a comment of HTML the first `-->` before any other. */
@@ -69,11 +90,11 @@ class CommentReader {
   private block(index: number, line: NoteLine): number | null {
     const mark = this.marks[this.next];
     const close = mark === undefined ? null : this.closeOf(mark);
-    if (mark?.at !== line.from || close === null || close[0] <= line.to) return null;
+    if (mark?.at !== line.from || close === null || close[0] <= line.to || isFenced(this.fences, index, index + 1)) return null;
     let last = index + 1;
     while ((this.lines[last]?.to ?? Infinity) < close[0]) last += 1;
     const end = this.lines[last];
-    if (end === undefined || this.places.isFenced(last) || this.text.slice(close[1], end.to).trim() !== '' || (mark.opens === '%%' && close[0] !== end.from)) return null;
+    if (end === undefined || isFenced(this.fences, last, last + 1) || this.text.slice(close[1], end.to).trim() !== '' || (mark.opens === '%%' && close[0] !== end.from)) return null;
     this.take(mark, close[1]);
     return last;
   }
@@ -101,9 +122,8 @@ export function hideComments(text: string, start: number, lines: readonly NoteLi
   const marks = marksOf(text, start);
   const [first, last] = [marks[0], marks.at(-1)];
   if (first === undefined || last === undefined) return;
-  const places = new CommentPlaces(text, lines, fences);
-  const isOpen = fences.torn < last.end || lines.some((line, index) => line.from < last.at && !places.isFenced(index) && GOES_ON.test(text.slice(line.from, line.to)));
-  const comments = isOpen ? null : new CommentReader(text, lines, marks, places).read();
+  const isOpen = fences.torn < last.end || GOES_ON.test(text.slice(start, last.at)) || fences.all.some((fence) => fence.from < last.at && (lines[fence.first]?.column ?? 0) > MOST_BLANKS);
+  const comments = isOpen ? null : new CommentReader(text, lines, marks, fences).read();
   if (comments === null) return findings.inDoubt(first.at, 'a comment mark (%% or <!--)');
   for (const [from, to] of comments) findings.hideComment(from, to);
 }
