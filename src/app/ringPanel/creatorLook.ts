@@ -1,13 +1,15 @@
 import type { TokenPreview, TokenPreviewPatch } from '../packages/components/asset-manager/token-creator/types';
 import { lookWith, panelValueOf, ringSwitch, withShownBackground, type PanelChange, type PanelValue } from './ringPanelModel';
 import { vellumToMake } from '../tokenLooks/lookVellum';
+import type { ShownRing } from '../tokenLooks/shownLook';
 
 /**
- * What the panel shows of a card: with `auto`, the vellum that comes by itself, which is what the card shows. A card
- * that shows no ring (`framed` false) shows no vellum that came with one.
+ * What the panel shows of a card: with `auto`, the vellum that comes by itself, which is what the card shows. A
+ * vellum that came with a ring is none on a card whose `ring` does not take it; left out, the card is taken as it is stored.
  */
-export function previewPanelValue(preview: Pick<TokenPreview, 'look' | 'showRing'>, auto = false, framed = true): PanelValue {
-  const value = withShownBackground(panelValueOf(preview.look, preview.showRing), framed);
+export function previewPanelValue(preview: Pick<TokenPreview, 'look' | 'showRing'>, auto = false, ring?: Pick<ShownRing, 'background'> | null): PanelValue {
+  const stored = panelValueOf(preview.look, preview.showRing);
+  const value = ring === undefined ? stored : withShownBackground(stored, ring);
   return auto ? { ...value, background: vellumToMake(true, true) } : value;
 }
 

@@ -93,6 +93,18 @@ describe('the ring and colour of a library token', () => {
     expect((await api.libraryTokens.list(collection))[0]!.look).toEqual({ ring: null, colour: '#102030' });
   });
 
+  it('reach the copies on a map of a token turned off before looks, once it goes back to the default ring', async () => {
+    const { api, app, collection } = await atlas();
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Old', image: png(), look: { ring: null } });
+    await AssetService.getInstance(app).updateAsset(made.id, { look: undefined, showRing: false });
+    const map = 'Maps/old.atlasmap';
+    const stored = { state: { objects: { tokens: { t: { id: 't', kind: 'token', imagePath: made.imagePath, assetId: made.id, showRing: false, x: 0, y: 0 } } } }, version: 0 };
+    await app.vault.create(map, JSON.stringify(stored));
+    await api.libraryTokens.update(made.id, { look: null });
+    const after = JSON.parse(await app.vault.read(app.vault.getFileByPath(map)!)) as typeof stored;
+    expect(after.state.objects.tokens.t.showRing ?? true).toBe(true);
+  });
+
   it('refuse a look that is none and every field but the two, writing no token', async () => {
     const { api, collection } = await atlas();
     const refused = [{ ring: 'ring_nowhere' }, { ring: 7 }, { colour: 'red' }, { background: { vellum: true } }, { effects: [] }, { over: 'top' }, 'atlas:oak', null];

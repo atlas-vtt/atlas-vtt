@@ -1,5 +1,6 @@
 import { isHexColor } from '../utils/hexColor';
 import type { LookBackground, Vellum } from './lookTypes';
+import type { ShownRing } from './shownLook';
 
 /**
  * What a look names in place of a vellum picture not made yet: a token in the making (a creator's card) gets
@@ -63,3 +64,6 @@ export function vellumTint(colour: string): number {
   const saturation = max === 0 ? 0 : (max - Math.min(...channels)) / max;
   return Math.min(1, Math.max(LEAST_TINT, saturation / FULL_TINT_SATURATION));
 }
+
+/** Whether vellum that comes by itself goes with `ring`: with any that brings no background of its own, and never without one. */
+export const takesAutoVellum = (ring: Pick<ShownRing, 'background'> | null): boolean => ring !== null && ring.background === null;

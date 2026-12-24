@@ -10,9 +10,8 @@ import { openStore } from '../../helpers/historyScenes';
  * What a plugin that makes rings needs, each done through the API and drawn from what Atlas stores: the looks every
  * drawer reads, the players' page included, with no plugin running.
  */
-const converted = vi.hoisted(() => async (file: Blob) => ({ image: new Blob([`converted ${file.size}`]), thumbnail: null, preview: null, sourcePreview: new Blob(['card']) }));
-vi.mock('../../../src/app/packages/components/asset-manager/token-creator/tokenImages', () => ({ convertForPreview: converted, cropTokenImage: converted, optimizeUpload: converted, convertTokenArt: converted }));
-vi.mock('../../../src/app/ringPanel/wholeArt', () => ({ convertWholeArt: () => Promise.reject(new Error('no workers')) }));
+const converted = vi.hoisted(() => async (file: Blob) => ({ image: new Blob([`converted ${file.size}`]), thumbnail: null, preview: null }));
+vi.mock('../../../src/app/packages/components/asset-manager/token-creator/tokenImages', () => ({ optimizeUpload: converted, convertTokenArt: converted }));
 vi.mock('../../../src/app/services/ServiceManager', () => ({ ServiceManager: class {} }));
 vi.mock('../../../src/app/MapLoader', () => ({ MapLoader: { load: vi.fn() } }));
 const viewed = vi.hoisted(() => ({ store: null as ViewAtlasStore | null }));

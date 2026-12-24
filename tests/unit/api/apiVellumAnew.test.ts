@@ -100,6 +100,21 @@ describe('a vellum a plugin\'s call makes anew', () => {
     expect(vellum.render).toHaveBeenCalledTimes(3);
   });
 
+  it('shows new art in place of the whole art a token of Create tokens keeps, which goes to the trash', async () => {
+    const { api, app, files, collection } = await atlas();
+    const assets = AssetService.getInstance(app);
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(1) });
+    const whole = 'atlas-vtt/assets/look-Imp_1798111758236_87o0k7.webp';
+    await app.vault.createBinary(whole, png(5));
+    const stored = await assets.getAssetById(made.id) as { look?: object };
+    await assets.updateAsset(made.id, { look: { ...stored.look, art: { picture: whole, scale: 1.2, x: 0, y: 0 }, over: 'top' } });
+
+    await api.libraryTokens.update(made.id, { image: png(2), look: { ring: 'atlas:oak' } });
+    const { look } = await assets.getAssetById(made.id) as { look?: object };
+    expect(look).toEqual({ ring: 'atlas:oak', over: 'top', background: { picture: expect.any(String), vellum: true, auto: true } });
+    expect(files.has(whole)).toBe(false);
+  });
+
   it('never for a token whose background is None, nor for a change that keeps its art and opening', async () => {
     const { api, app, collection } = await atlas();
     const ghost = await api.libraryTokens.create({ collectionId: collection, name: 'Ghost', image: png(1), look: { ring: null } });

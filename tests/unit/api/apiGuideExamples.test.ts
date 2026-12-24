@@ -9,9 +9,8 @@ import { createInMemoryApp } from '../../mocks/inMemoryVault';
 import { openStore } from '../../helpers/historyScenes';
 
 /** The four examples of the guide for plugin authors, as it prints them, each run against the real API. */
-const converted = vi.hoisted(() => async () => ({ image: new Blob(['art']), thumbnail: null, preview: null, sourcePreview: new Blob(['card']) }));
-vi.mock('../../../src/app/packages/components/asset-manager/token-creator/tokenImages', () => ({ convertForPreview: converted, cropTokenImage: converted, optimizeUpload: converted, convertTokenArt: converted }));
-vi.mock('../../../src/app/ringPanel/wholeArt', () => ({ convertWholeArt: () => Promise.reject(new Error('no workers')) }));
+const converted = vi.hoisted(() => async () => ({ image: new Blob(['art']), thumbnail: null, preview: null }));
+vi.mock('../../../src/app/packages/components/asset-manager/token-creator/tokenImages', () => ({ optimizeUpload: converted, convertTokenArt: converted }));
 vi.mock('../../../src/app/services/ServiceManager', () => ({ ServiceManager: class {} }));
 vi.mock('../../../src/app/MapLoader', () => ({ MapLoader: { load: vi.fn() } }));
 const viewed = vi.hoisted(() => ({ store: null as ViewAtlasStore | null }));

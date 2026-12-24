@@ -3,6 +3,7 @@ import type { Asset } from '../../../src/app/services/AssetService';
 import { belongingsOf, trashedOnDelete } from '../../../src/app/services/assetBelongings';
 import { madeForLook } from '../../../src/app/services/assetImageFiles';
 import { lookWith } from '../../../src/app/ringPanel/ringPanelModel';
+import { placedPanelValue } from '../../../src/app/ringPanel/placedLook';
 import { cardVellumChoice } from '../../../src/app/ringPanel/vellum/cardVellum';
 import { vellumAsked, type LiveVellumToken } from '../../../src/app/ringPanel/vellum/liveVellum';
 import { vellumFrame } from '../../../src/app/ringPanel/vellum/vellumFrame';
@@ -89,27 +90,29 @@ describe('the panel\'s vellum', () => {
   });
 });
 
+const IRON = shownBuiltInRing(IRON_RING_ID)!;
+
 describe('vellum that comes by itself on a card', () => {
   it('comes with a ring on a new card, nothing chosen', () => {
-    expect(cardVellumChoice({}, true)).toEqual({ vellum: true, auto: true });
-    expect(cardVellumChoice({}, false)).toBeNull();
+    expect(cardVellumChoice({}, IRON)).toEqual({ vellum: true, auto: true });
+    expect(cardVellumChoice({}, null)).toBeNull();
   });
 
   it('comes to an edited token only where the edit put its ring on, never to one only opened', () => {
-    expect(cardVellumChoice({ hadRing: true }, true)).toBeNull();
-    expect(cardVellumChoice({ hadRing: false }, true)).toEqual({ vellum: true, auto: true });
+    expect(cardVellumChoice({ hadRing: true }, IRON)).toBeNull();
+    expect(cardVellumChoice({ hadRing: false }, IRON)).toEqual({ vellum: true, auto: true });
   });
 
   it('never where None was chosen, ring or not', () => {
-    expect(cardVellumChoice({ look: { background: null } }, true)).toBeNull();
-    expect(cardVellumChoice({ look: { background: null }, hadRing: false }, true)).toBeNull();
+    expect(cardVellumChoice({ look: { background: null } }, IRON)).toBeNull();
+    expect(cardVellumChoice({ look: { background: null }, hadRing: false }, IRON)).toBeNull();
   });
 
   it('goes with the ring and comes back with it; a vellum chosen by hand stays', () => {
     const auto = { look: { background: { ...VELLUM, auto: true as const } } };
-    expect(cardVellumChoice(auto, false)).toBeNull();
-    expect(cardVellumChoice(auto, true)).toEqual({ vellum: true, auto: true });
-    expect(cardVellumChoice({ look: { background: vellumToMake('#c4a064') } }, false)).toEqual({ vellum: '#c4a064', auto: false });
+    expect(cardVellumChoice(auto, null)).toBeNull();
+    expect(cardVellumChoice(auto, IRON)).toEqual({ vellum: true, auto: true });
+    expect(cardVellumChoice({ look: { background: vellumToMake('#c4a064') } }, null)).toEqual({ vellum: '#c4a064', auto: false });
   });
 });
 
@@ -141,6 +144,26 @@ describe('a change where the art cannot change (map, statblock)', () => {
 
   it('makes the vellum chosen, in its colour', () => {
     expect(vellumAsked(live({ before: iron, after: iron, background: vellumToMake('#7f93a3') }))).toEqual({ vellum: '#7f93a3', auto: false });
+  });
+});
+
+describe('a ring that brings a background of its own', () => {
+  const bringing = { ...IRON, id: 'leaf', builtIn: false, background: { kind: 'vault' as const, path: 'atlas-vtt/rings/leaf-back.webp' } };
+  const auto = { ...VELLUM, auto: true as const };
+  const wearing = (background?: TokenLook['background']): ShownLook =>
+    resolveShownLook({ look: { ring: 'leaf', ...(background !== undefined && { background }) } }, null, IRON_RING_ID, () => bringing);
+
+  it('gets no vellum by itself, on a card, a token on the map or one a plugin makes', () => {
+    expect(cardVellumChoice({}, bringing)).toBeNull();
+    expect(vellumAsked(live({ before: shown({ ring: null }), after: wearing(), background: undefined }))).toBeNull();
+    expect(vellumAsked(live({ before: shown({ ring: IRON_RING_ID }), after: wearing(auto), background: auto }))).toBeNull();
+  });
+
+  it('shows it over vellum that came with the ring before, and under one chosen by hand', () => {
+    expect(wearing(auto).background).toEqual({ kind: 'picture', picture: bringing.background });
+    expect(wearing(VELLUM).background).toEqual({ kind: 'picture', picture: { kind: 'vault', path: VELLUM.picture } });
+    expect(placedPanelValue(wearing(auto), auto).background).toEqual({ picture: bringing.background.path });
+    expect(cardVellumChoice({ look: { background: vellumToMake('#c4a064') } }, bringing)).toEqual({ vellum: '#c4a064', auto: false });
   });
 });
 

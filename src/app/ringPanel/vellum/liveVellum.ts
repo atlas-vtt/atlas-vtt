@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import { isAutoVellum, vellumOf, vellumToMake, vellumWaits } from '../../tokenLooks/lookVellum';
+import { isAutoVellum, takesAutoVellum, vellumOf, vellumToMake, vellumWaits } from '../../tokenLooks/lookVellum';
 import type { LookBackground, TokenLook, Vellum } from '../../tokenLooks/lookTypes';
 import type { ShownLook, ShownRing } from '../../tokenLooks/shownLook';
 import type { ArtSource, ArtStill } from './artReadings';
@@ -36,9 +36,9 @@ export function vellumAsked(token: LiveVellumToken, byItself = true): { vellum: 
   const { before, after, background } = token;
   const vellum = vellumOf(background);
   const auto = isAutoVellum(background);
-  if (vellum !== null && vellumWaits(background)) return auto && after.ring === null ? null : { vellum, auto };
-  if (after.ring === null) return null;
-  if (byItself && before.ring === null && background === undefined) return { vellum: true, auto: true };
+  if (vellum !== null && vellumWaits(background)) return auto && !takesAutoVellum(after.ring) ? null : { vellum, auto };
+  if (after.ring === null || (auto && !takesAutoVellum(after.ring))) return null;
+  if (byItself && before.ring === null && background === undefined && takesAutoVellum(after.ring)) return { vellum: true, auto: true };
   if (vellum !== null && (token.artChanged === true || frameOf(before) !== frameOf(after))) return { vellum, auto };
   return null;
 }

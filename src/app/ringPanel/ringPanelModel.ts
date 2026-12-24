@@ -1,5 +1,6 @@
 import type { LookBackground, TokenLook, Vellum } from '../tokenLooks/lookTypes';
-import { isAutoVellum, vellumOf, vellumToMake } from '../tokenLooks/lookVellum';
+import { isAutoVellum, takesAutoVellum, vellumOf, vellumToMake } from '../tokenLooks/lookVellum';
+import type { ShownRing } from '../tokenLooks/shownLook';
 
 /**
  * What the ring panel shows and changes of one token. `ring` undefined follows the default ring;
@@ -58,9 +59,12 @@ export function panelValueOf(look: TokenLook | undefined, showRing: boolean | un
   };
 }
 
-/** `value` as a token shows it: one that wears no ring (`wearsRing` false) shows no vellum that came with one, so the panel marks None. */
-export const withShownBackground = (value: PanelValue, wearsRing: boolean): PanelValue =>
-  (!wearsRing && isAutoVellum(value.background) ? { ...value, background: null } : value);
+/**
+ * `value` as a token wearing `ring` shows it: without a ring no vellum that came with one, so the panel marks None, and
+ * with one that brings a background nothing chosen.
+ */
+export const withShownBackground = (value: PanelValue, ring: Pick<ShownRing, 'background'> | null): PanelValue =>
+  (isAutoVellum(value.background) && !takesAutoVellum(ring) ? { ...value, background: ring === null ? null : undefined } : value);
 
 /** No colour, stored where a colour below would show otherwise: white is none (`resolveShownLook`). */
 export const NO_COLOUR = '#ffffff';
