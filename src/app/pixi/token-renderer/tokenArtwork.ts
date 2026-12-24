@@ -3,6 +3,7 @@ import { lookSource } from '../../tokenLooks/lookSource';
 import { isHexColor } from '../../utils/hexColor';
 import { TokenLookDrawing } from './look/TokenLookDrawing';
 import { RING_PART_LABEL } from './look/lookParts';
+import type { MovingPictures } from './look/movingPictures';
 import { tokenArtBox } from './tokenRingMetrics';
 import type { TokenGroupContainer } from './types';
 
@@ -98,6 +99,16 @@ export function onTokenLookRedrawn(container: TokenGroupContainer, listener: (()
  */
 export function footprintRingOf(container: Container): number | null | undefined {
   return drawn.get(container)?.drawing.footprintRing;
+}
+
+/** Has the token's ring and effects that move play by `player` from its next drawing on. */
+export function playTokenLook(container: TokenGroupContainer, player: MovingPictures): void {
+  drawingOf(container).drawing.motion.play(player);
+}
+
+/** Tells the token's moving ring and effects whether the token is in view. */
+export function setTokenLookSeen(container: Container, seen: boolean): void {
+  drawn.get(container)?.drawing.motion.setSeen(seen);
 }
 
 /** Lets go of the pictures the token's look holds. */

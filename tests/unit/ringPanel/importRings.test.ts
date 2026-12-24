@@ -13,6 +13,8 @@ afterEach(() => {
 const ascii = (text: string): number[] => [...text].map((char) => char.charCodeAt(0));
 /** A still PNG's head: signature, then its image data. */
 const png = (): Uint8Array => new Uint8Array([0x89, ...ascii('PNG'), 13, 10, 26, 10, 0, 0, 0, 0, ...ascii('IDAT'), 0, 0, 0, 0]);
+/** A PNG's head as far as its size, 4 pixels a side. */
+const sizedPng = (): Uint8Array => new Uint8Array([0x89, ...ascii('PNG'), 13, 10, 26, 10, 0, 0, 0, 13, ...ascii('IHDR'), 0, 0, 0, 4, 0, 0, 0, 4, 8, 6, 0, 0, 0]);
 /** An animated WebP's head: its extended header with the animation flag. */
 const animatedWebp = (): Uint8Array => new Uint8Array([...ascii('RIFF'), 0, 0, 0, 0, ...ascii('WEBP'), ...ascii('VP8X'), 10, 0, 0, 0, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 const file = (name: string, bytes: Uint8Array | string = png()): File => new File([bytes], name);
@@ -59,6 +61,17 @@ describe('importing rings', () => {
     expect(flames.animation).toMatch(/animation\.webp$/);
     expect(files.has(`atlas-vtt/rings/${flames.picture}`)).toBe(true);
     expect(files.has(`atlas-vtt/rings/${flames.animation}`)).toBe(true);
+  });
+
+  it('names every picture by what its bytes are, which players\' asset store holds it to', async () => {
+    const { app, library } = await setup();
+    // A browser hands a video's first frame over as a PNG, and a download may be named for another format than it is.
+    const measure: Measure = async () => ({ ...found, still: new Blob([sizedPng()]) });
+    const outcome = await importRings(app, [file('Flames.webp', animatedWebp()), file('Misnamed.webp', sizedPng())], measure, () => undefined);
+    const [flames, misnamed] = outcome.added.map((id) => library.get(id)!.ring);
+    expect(flames!.picture).toMatch(/still\.png$/);
+    expect(flames!.animation).toMatch(/animation\.webp$/);
+    expect(misnamed!.picture).toMatch(/ring\.png$/);
   });
 
   it('writes the shape where the opening is clearly no circle', async () => {

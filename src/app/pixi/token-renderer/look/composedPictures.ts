@@ -22,6 +22,10 @@ export interface Composition {
   readonly cutter: Placed | null;
 }
 
+/** How `box` lies in `frame`, for a composition's key: the same key, the same composed picture. */
+export const boxKey = (box: LookBox, frame: LookBox): string =>
+  [box.x - frame.x, box.y - frame.y, box.width, box.height].map((value) => (value / frame.width).toFixed(4)).join(',');
+
 /** The side a picture with nothing to cut it is drawn at: a gradient, which needs no more. */
 const PLAIN = 128;
 

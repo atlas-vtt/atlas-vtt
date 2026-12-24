@@ -7,10 +7,11 @@ import type { PictureRef, ShownLook, ShownRing } from '../../../tokenLooks/shown
 import { destroyTree } from '../../utils/destroyTree';
 import { getTokenRingOuterDiameter } from '../tokenRingMetrics';
 import { boxGeometry, discGeometry } from './clipGeometry';
-import { holdComposed, type ComposedHold, type Composition, type Placed } from './composedPictures';
+import { boxKey, holdComposed, type ComposedHold, type Composition, type Placed } from './composedPictures';
 import { cutPart, cutsLive } from './cutMesh';
 import { holdLoadedPicture, holdPicture, ringTexture, type PictureHold } from './lookPictures';
-import { ART_PART_LABEL, destroyPart, gradientPainter, meshPart, scaledBox, spritePart, standInRing, turnPart, type DrawnPart, RING_PART_LABEL } from './lookParts';
+import { LookMotion } from './LookMotion';
+import { ART_PART_LABEL, LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL, destroyPart, gradientPainter, meshPart, scaledBox, spritePart, standInRing, turnPart, type DrawnPart, RING_PART_LABEL } from './lookParts';
 
 /** What a token's look is drawn from. */
 export interface LookDraw {
@@ -27,10 +28,6 @@ export interface LookDraw {
   /** The token's turn, in radians. */
   readonly rotation: number;
 }
-
-/** The labels the look's two layers go by: what lies under the glass, and what over it. Both grey with a downed token. */
-export const LOOK_BEHIND_LABEL = 'tokenLookBehind';
-export const LOOK_FRONT_LABEL = 'tokenLookFront';
 
 const OWN_ART = Object.freeze({ picture: null, scale: 1, x: 0, y: 0 });
 
@@ -60,6 +57,8 @@ export class TokenLookDrawing {
   private watched: { source: TextureSource; stop: () => void } | null = null;
   /** The art last drawn through a composed picture; null where none was. */
   private composedArt: Texture | null = null;
+  /** What of its look moves: a view that plays it hands in its player and says whether the token is seen. */
+  readonly motion = new LookMotion(() => this.again());
 
   /** `onRedrawn` hears when a picture arrived and the look was drawn again by itself. */
   constructor(private readonly onRedrawn: () => void) {
@@ -91,6 +90,7 @@ export class TokenLookDrawing {
     const oldComposed = this.composed;
     this.pictures = new Map();
     this.composed = new Map();
+    this.motion.begin();
     const take = (picture: PictureRef, load: boolean): PictureHold | null => {
       const url = lookSource.pictureUrl(picture);
       if (url === null) return null;
@@ -109,6 +109,7 @@ export class TokenLookDrawing {
     } finally {
       for (const [url, held] of oldPictures) if (this.pictures.get(url) !== held) held.release();
       for (const [key, held] of oldComposed) if (this.composed.get(key) !== held) held.release();
+      this.motion.drawn();
     }
   }
 
@@ -123,8 +124,8 @@ export class TokenLookDrawing {
     this.destroyed = true;
     this.watch(null);
     this.clear();
-    for (const held of this.pictures.values()) held.release();
-    for (const held of this.composed.values()) held.release();
+    this.motion.destroy();
+    for (const held of [...this.pictures.values(), ...this.composed.values()]) held.release();
     this.pictures.clear();
     this.composed.clear();
     destroyTree(this.behind);
@@ -144,9 +145,7 @@ export class TokenLookDrawing {
     const moved = (): void => {
       moving.add(source);
       this.watch(null);
-      if (this.destroyed || !this.last) return;
-      this.draw(this.last);
-      this.onRedrawn();
+      this.again();
     };
     source.once('update', moved);
     this.watched = { source, stop: () => source.off('update', moved) };
@@ -157,10 +156,15 @@ export class TokenLookDrawing {
     this.awaited.add(held);
     void held.settled.then(() => {
       this.awaited.delete(held);
-      if (this.destroyed || this.pictures.get(url) !== held || !this.last) return;
-      this.draw(this.last);
-      this.onRedrawn();
+      if (this.pictures.get(url) === held) this.again();
     });
+  }
+
+  /** Draws the look again by itself: a picture of it arrived. */
+  private again(): void {
+    if (this.destroyed || !this.last) return;
+    this.draw(this.last);
+    this.onRedrawn();
   }
 
   /** The ring drawn for `wanted`: its own while its picture is there, else the one shown before, the default ring, iron. */
@@ -212,7 +216,7 @@ export class TokenLookDrawing {
     switch (laid.part) {
       case 'effect': {
         const effect = look.effects[laid.index];
-        const picture = effect && hold(effect.picture)?.texture;
+        const picture = effect && (this.motion.picture(effect.animation) ?? hold(effect.picture)?.texture);
         return picture ? spritePart(picture, laid.box, 'tokenEffect', effect.tinted ? colourTint : undefined) : null;
       }
       case 'background': {
@@ -233,7 +237,7 @@ export class TokenLookDrawing {
       }
       case 'ring': {
         const box = scaledBox(laid.box, input.ringScale);
-        const texture = ringPicture && look.ring ? ringTexture(look.ring, ringPicture, tint) : null;
+        const texture = ringPicture && look.ring ? this.motion.ring(look.ring, tint) ?? ringTexture(look.ring, ringPicture, tint) : null;
         if (!texture) return standInRing(input.diameter, box, tint);
         return spritePart(texture, box, RING_PART_LABEL, tint);
       }
@@ -292,9 +296,5 @@ interface PartInputs {
   readonly colourTint: number;
   readonly hold: Hold;
 }
-
-/** How `box` lies in `frame`, as a key: the same key, the same composed picture. */
-const boxKey = (box: LookBox, frame: LookBox): string =>
-  [box.x - frame.x, box.y - frame.y, box.width, box.height].map((value) => (value / frame.width).toFixed(4)).join(',');
 
 type Hold = (picture: PictureRef) => PictureHold | null;

@@ -42,8 +42,8 @@ describe('a portrait\'s effects', () => {
   it('are drawn as layers, behind ones first, each by its still', () => {
     const drawing = drawPortrait(look({ look: { effects: [SPARK, FIRE] } }), 'art.webp', 'token');
     expect(drawing.effects).toEqual([
-      { behind: true, style: { '--atlas-look-effect': '-50% -50% -50% -50%', '--atlas-look-effect-image': 'url("app://vault/fx/fire.webp")' } },
-      { behind: false, style: { '--atlas-look-effect': '0% 0% 0% 0%', '--atlas-look-effect-image': 'url("app://vault/fx/spark.webp")' } },
+      { index: 0, tint: null, behind: true, style: { '--atlas-look-effect': '-50% -50% -50% -50%', '--atlas-look-effect-image': 'url("app://vault/fx/fire.webp")' } },
+      { index: 1, tint: null, behind: false, style: { '--atlas-look-effect': '0% 0% 0% 0%', '--atlas-look-effect-image': 'url("app://vault/fx/spark.webp")' } },
     ]);
     expect(drawing.classes).toContain('atlas-token-portrait--layered');
   });

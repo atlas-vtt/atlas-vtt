@@ -4,6 +4,7 @@ import { textureCanvas } from '../../utils/textureCanvas';
 import { IRON_RING_ID } from '../../../tokenLooks/builtInRings';
 import { UNTINTED_RING } from '../../../tokenLooks/ringTint';
 import type { ShownRing } from '../../../tokenLooks/shownLook';
+import { drawInGreys } from '../../../utils/greys';
 
 /** A hold on one picture of a look: shared by every token that shows it, let go of by each. */
 export interface PictureHold {
@@ -92,32 +93,24 @@ export function holdLoadedPicture(url: string): PictureHold | null {
   return pictures.get(url)?.texture ? holdPicture(url) : null;
 }
 
-/** A ring's picture in `tint`: the iron ring is grey already, any other is dyed from its grey copy. */
-export function ringTexture(ring: ShownRing, hold: PictureHold, tint: number): Texture | null {
-  return tint === UNTINTED_RING || ring.id === IRON_RING_ID ? hold.texture : hold.dyed();
-}
+/** Whether a ring drawn in `tint` is dyed from its greys: the iron ring is grey already. */
+export const isDyed = (ring: ShownRing, tint: number): boolean => tint !== UNTINTED_RING && ring.id !== IRON_RING_ID;
+
+/** A ring's still picture for `tint`. */
+export const ringTexture = (ring: ShownRing, hold: PictureHold, tint: number): Texture | null => (isDyed(ring, tint) ? hold.dyed() : hold.texture);
 
 /** How many pictures are held now, for tests that hold the cache to letting go. */
 export function heldPictureCount(): number {
   return pictures.size;
 }
 
-/**
- * `picture` in greys, keeping its light and dark: a colour multiplied into it keeps its own proportions.
- * `token-portrait-look.scss` takes the colour out of a portrait's ring by the same blend.
- */
+/** `picture` in greys (`drawInGreys`). */
 function withoutColour(picture: Texture): Texture {
   const { width, height } = picture.source;
   const resource = picture.source.resource as CanvasImageSource | undefined;
   const drawn = resource && textureCanvas(width, height);
   if (!drawn) return picture;
   const { canvas, context } = drawn;
-  context.drawImage(resource, 0, 0, width, height);
-  context.globalCompositeOperation = 'saturation';
-  context.fillStyle = '#808080';
-  context.fillRect(0, 0, width, height);
-  // The grey also filled what the picture leaves empty.
-  context.globalCompositeOperation = 'destination-in';
-  context.drawImage(resource, 0, 0, width, height);
+  drawInGreys(context, resource, width, height);
   return new Texture({ source: new CanvasSource({ resource: canvas, autoGenerateMipmaps: true, scaleMode: 'linear' }) });
 }

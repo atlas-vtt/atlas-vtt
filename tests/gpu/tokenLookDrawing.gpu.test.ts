@@ -4,7 +4,7 @@ import type { GridSystem } from '../../src/app/grid/GridSystem';
 import { DownedTokenOverlay } from '../../src/app/pixi/token-renderer/DownedTokenOverlay';
 import { composedPictureCount } from '../../src/app/pixi/token-renderer/look/composedPictures';
 import { heldPictureCount, holdPicture } from '../../src/app/pixi/token-renderer/look/lookPictures';
-import { LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL } from '../../src/app/pixi/token-renderer/look/TokenLookDrawing';
+import { LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL } from '../../src/app/pixi/token-renderer/look/lookParts';
 import { SpriteFactory } from '../../src/app/pixi/token-renderer/SpriteFactory';
 import { footprintRingOf } from '../../src/app/pixi/token-renderer/tokenArtwork';
 import { getTokenRingOuterDiameter } from '../../src/app/pixi/token-renderer/tokenRingMetrics';
