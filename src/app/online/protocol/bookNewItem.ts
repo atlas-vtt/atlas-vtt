@@ -38,15 +38,19 @@ export function copyIds(id: string, count: number): string[] {
   return Array.from({ length: count }, (_, copy) => `${id.slice(0, -COUNTED)}${((start + copy) % 16 ** COUNTED).toString(16).padStart(COUNTED, '0')}`);
 }
 
+/** A `[[link]]` or an embed, with the words it shows. */
+const NOTE_LINK = /!?\[\[(?:[^[\]|\n]*\|)?([^[\]\n]*)\]\]/g;
+
 /**
- * What a player writes into an item, as words alone. Links in the GM's items open notes for players, and
+ * What a player writes into an item, as words alone: a link to a note is the words it shows. Links in the GM's items open notes for players, and
  * the party's items for all of them, so a player's words must never make one, whoever carries, copies or
  * posts the item later and whatever Atlas reads its file: every link, embed, footnote and definition
  * needs a square bracket, and every tag, and the marks a bestiary encodes links with, a `<`. Nothing is left either that begins a block of code,
  * which plugins run, or a comment, after which players would read nothing more.
  */
 export function plainItemText(text: string): string {
-  return text.replaceAll('[', '(').replaceAll(']', ')').replaceAll('`', '\'').replace(/<(?![ =\d])/g, '‹').replace(/%{2,}/g, '%').replace(/~{3,}/g, '~~');
+  // The links first, since what follows holds for whatever stands together once they are gone
+  return text.replace(NOTE_LINK, '$1').replaceAll('[', '(').replaceAll(']', ')').replaceAll('`', '\'').replace(/<(?![ =\d])/g, '‹').replace(/%{2,}/g, '%').replace(/~{3,}/g, '~~');
 }
 
 const plain = (value: unknown): unknown => (typeof value === 'string' ? plainItemText(value) : value);

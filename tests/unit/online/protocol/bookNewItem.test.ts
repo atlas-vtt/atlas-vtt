@@ -50,7 +50,7 @@ describe('an item a player adds', () => {
 
 describe('the words a player writes into an item', () => {
   /** Whatever a reader of Atlas's, or Obsidian, may take for a link, an embed, HTML, a block of code or a comment. */
-  const PIECES = ['[', '[[', ']', ']]', '![[', '](', '](Secret.md)', '|', '#', '^', '[^1]', '[1]: Secret.md', '<', '<STATBLOCK-WIKI-LINK>', '<STATBLOCK-MARKDOWN-LINK>', '<b hidden>', '</b>', '<!--', '-->', '<%', '%', '%%', '`', '```', '```dataviewjs\n', '~~~', '~', '\\', '\n', ' ', '\u200b', '\u202e', '\ufeff', '\u00ad', '\u0000', 'Secret', 'GM/Secret.md', '&#91;', '&lt;', '$', '!', '(', ')'];
+  const PIECES = ['[', '[[', ']', ']]', '![[', '[[]]', '[[a|b]]', '](', '](Secret.md)', '|', '#', '^', '[^1]', '[1]: Secret.md', '<', '<STATBLOCK-WIKI-LINK>', '<STATBLOCK-MARKDOWN-LINK>', '<b hidden>', '</b>', '<!--', '-->', '<%', '%', '%%', '`', '```', '```dataviewjs\n', '~~~', '~', '\\', '\n', ' ', '\u200b', '\u202e', '\ufeff', '\u00ad', '\u0000', 'Secret', 'GM/Secret.md', '&#91;', '&lt;', '$', '!', '(', ')'];
 
   it('hold no link and nothing that hides or runs, however they are pieced together, and leave the GM\'s Atlas as they came', () => {
     const roll = dice();
@@ -73,7 +73,9 @@ describe('the words a player writes into an item', () => {
   it('read as they were meant: emphasis, lists, sums and comparisons stay', () => {
     const text = '**Sharp** and _old_\n- 5 < 6 <= 7, 10% off\n- see (the note)';
     expect(plainItemText(text)).toBe(text);
-    expect(plainItemText('![[Secret|the vault]] [x] `d6`')).toBe('!((Secret|the vault)) (x) \'d6\'');
+    expect(plainItemText('![[Secret|the vault]] of [[Orlok]], [x](Secret.md) `d6`')).toBe('the vault of Orlok, (x)(Secret.md) \'d6\'');
+    // What stood on both sides of a link stands together without it.
+    expect(plainItemText('<[[a|]]b> %[[]]% [[[a]](x)')).toBe('‹b> % (a(x)');
   });
 });
 

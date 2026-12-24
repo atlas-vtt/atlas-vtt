@@ -177,7 +177,7 @@ describe('the items players add at a running table', () => {
       table.from(BEN, add('book-party-add', 2, TRAP));
       await advance(400);
       expect(shelf.of(MIRA_BOOK).items).toMatchObject([{ by: ANA }]);
-      expect(traffic(table.pages.of(CAL).all())).toContain('((Secret|a tale))');
+      expect(traffic(table.pages.of(CAL).all())).toContain('Letter Secret');
       opensNothing();
     });
 
@@ -188,7 +188,7 @@ describe('the items players add at a running table', () => {
       shelf.keep(PARTY_BOOK, withItems(EMPTY_BOOK, [unmarked])!);
       table.from(ANA, { t: 'book-parts', bag: true });
       await advance(400);
-      expect(traffic(table.pages.of(ANA).all())).toContain('((Secret))');
+      expect(traffic(table.pages.of(ANA).all())).toContain('Letter Secret');
       opensNothing();
     });
 
