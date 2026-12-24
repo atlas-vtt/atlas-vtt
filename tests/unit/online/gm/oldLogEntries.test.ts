@@ -16,6 +16,7 @@ const speaker = { name: `Goblin ${NOTED}`, token: null, art: null, ring: null };
 const SAVED = {
   present: [MIRA],
   entries: [
+    { ...stamp(10, MIRA, 'Mira'), kind: 'chat', text: 'and %%that%%' },
     { ...stamp(1), kind: 'roll', roll: ROLL, token: null, flavor: `Claw ${NOTED}`, speaker, request: { id: stamp(9).id, label: `Claw ${NOTED}` } },
     { ...stamp(2), kind: 'roll', roll: { ...ROLL, source: { type: 'statblock', abilityName: NOTED } }, token: null, flavor: NOTED, request: { id: stamp(9).id, label: NOTED }, namedFor: [MIRA] },
     { ...stamp(3), kind: 'loot', item: { name: `Bow ${NOTED}`, rarity: `Rare ${NOTED}`, type: NOTED, price: `5 ${NOTED}`, description: `Old. ${NOTED}`, properties: [{ label: `Trait ${NOTED}`, value: `Light ${NOTED}` }, { label: 'Curse', value: NOTED }] } },
@@ -23,7 +24,7 @@ const SAVED = {
       changes: [{ label: NOTED, from: 0, to: 1 }, { label: `Hit points ${NOTED}`, from: 1, to: 2, character: `Kestrel ${NOTED}` }, { label: `Rage ${NOTED}`, from: 1, to: 2 }] },
     { ...stamp(5, MIRA, 'Mira'), kind: 'found', title: `The Inn ${NOTED}`, body: `Warm. ${NOTED}` },
     { ...stamp(6), kind: 'chat', text: 'Take it.', style: 'ic', speaker, reply: { id: stamp(3).id, who: 'gm', name: 'GM', preview: `Bow ${NOTED}` } },
-    { ...stamp(7, MIRA, 'Mira'), kind: 'chat', text: 'I say %%this%% aloud', reply: { id: stamp(5).id, who: MIRA, name: 'Mira', preview: 'and %%that%%' } },
+    { ...stamp(7, MIRA, 'Mira'), kind: 'chat', text: 'I say %%this%% aloud', reply: { id: stamp(10).id, who: MIRA, name: 'Mira', preview: 'and %%that%%' } },
       { ...stamp(8, MIRA, 'Mira'), kind: 'post', title: `Rage ${NOTED}`, meta: `Action ${NOTED}`, body: `Angry. ${NOTED}` },
   ],
 };
@@ -53,7 +54,7 @@ describe('a log kept with the GM\'s comments in it', () => {
   it('keeps every word around them', () => {
     const { log, sent } = table(SAVED);
     log.resend(MIRA);
-    const [roll, unnamed, loot, rest, found, said, typed, post] = entriesIn(sent());
+    const [, roll, unnamed, loot, rest, found, said, typed, post] = entriesIn(sent());
     expect(roll).toMatchObject({ roll: { source: { type: 'statblock', abilityName: 'Claw' } }, flavor: 'Claw', speaker: { name: 'Goblin' }, request: { label: 'Claw' } });
     expect(unnamed).toMatchObject({ roll: { source: { type: 'statblock' } }, request: { label: '1d20' } });
     expect(unnamed).not.toHaveProperty('flavor');
@@ -69,7 +70,36 @@ describe('a log kept with the GM\'s comments in it', () => {
   it('gives each player the changes that are theirs, also where one before them goes', () => {
     const { log, sent } = table(SAVED);
     log.resend(TOM);
-    expect(entriesIn(sent())[3]).toMatchObject({ changes: [{ label: 'Hit points', character: 'Kestrel' }] });
+    expect(entriesIn(sent())[4]).toMatchObject({ changes: [{ label: 'Hit points', character: 'Kestrel' }] });
+  });
+
+  it.each<[string, object]>([
+    ['an item', { kind: 'loot', item: { name: `Bow ${NOTED}`, properties: [] } }], ['a rest', { kind: 'rest', character: `Bow ${NOTED}`, button: 'Rest' }],
+    ['something a player posted', { ...stamp(1, MIRA, 'Mira'), kind: 'post', title: `Bow ${NOTED}`, body: '' }],
+  ])('quotes %s without them in an answer, kept or new, also once what it answers has left the log', (_what, quoted) => {
+    const [answered, answer] = [{ ...stamp(1), ...quoted }, { ...stamp(2, TOM, 'Tom'), kind: 'chat', text: 'That?' }];
+    const reply = { id: answered.id, who: answered.who, name: answered.name, preview: `Bow ${NOTED}` };
+    for (const entries of [[answered, { ...answer, reply }], [{ ...answer, reply }]]) {
+      const { log, sent } = table({ present: [MIRA, TOM], entries });
+      log.resend(MIRA);
+      log.resend();
+      if (entries.length === 2) log.receive(MIRA, { t: 'chat', text: 'This?', reply: answered.id });
+      const told = entriesIn(sent()).flatMap((entry) => (entry.kind === 'chat' ? [entry.reply?.preview ?? ''] : []));
+      expect(told.length).toBeGreaterThanOrEqual(entries.length === 2 ? 3 : 2);
+      expect(told.every((preview) => preview.startsWith('Bow') && !preview.includes('SECRET'))).toBe(true);
+    }
+  });
+
+  it('is one a page reads where every pick, skipped line or label was nothing but a comment', () => {
+    const entries = [
+      { ...stamp(1), kind: 'rest', character: 'Brannoch', button: 'Rest', picks: [NOTED], changes: [], skipped: [NOTED], restPlayers: [MIRA] },
+      { ...stamp(2), kind: 'roll', roll: { ...ROLL, formula: Array.from({ length: 40 }, () => '1d4').join('+') }, token: null, request: { id: stamp(9).id, label: NOTED } },
+    ];
+    const { log, sent } = table({ present: [], entries });
+    log.resend(MIRA);
+    const [body] = sent();
+    expect(parseGmMessage(JSON.parse(JSON.stringify(body)))).toEqual(body);
+    expect(entriesIn([body!]).map(({ kind }) => kind)).toEqual(['rest', 'roll']);
   });
 
   it('goes out without them when an entry changes, and stays in the GM\'s file as it was kept', () => {

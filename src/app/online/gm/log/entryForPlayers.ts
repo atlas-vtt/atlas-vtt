@@ -1,14 +1,17 @@
-import { GM_AUTHOR, type LogEntry, type LogSpeaker, type RestChange, type SharedRoll } from '../../protocol/index.ts';
+import { bookText, MAX_FLAVOR, type LogEntry, type LogSpeaker, type SharedRoll } from '../../protocol/index.ts';
 import { textForPlayers } from '../../../services/noteText/noteText';
 import { cutLine } from '../shownText.ts';
+import type { GmLogEntry } from './logEntries.ts';
 
 /** What a name that is nothing but a comment is called. */
 const UNNAMED = 'Unnamed';
 
-const words = (text: string): string => textForPlayers(text, 'the table\'s log').trim();
+const words = (text: string): string => {
+  const shown = textForPlayers(text, 'the table\'s log');
+  return shown === text ? text : bookText(shown, text.length) ?? '';
+};
 /** A line without the GM's comments; null where nothing of it shows. */
 const line = (text: string): string | null => cutLine(text, text.length);
-const lines = (list: readonly string[]): string[] => list.flatMap((text) => line(text) ?? []);
 
 /** An optional line of an entry, absent where nothing of it shows. */
 function optional<K extends string>(key: K, text: string | undefined): Partial<Record<K, string>> {
@@ -20,26 +23,29 @@ const spokenBy = (speaker: LogSpeaker | undefined): { readonly speaker?: LogSpea
 
 const rollShown = (roll: SharedRoll): SharedRoll => (roll.source === undefined ? roll : { ...roll, source: { type: roll.source.type, ...optional('abilityName', roll.source.abilityName) } });
 
-const changesShown = (changes: readonly RestChange[]): RestChange[] => changes.flatMap((change) => {
-  const label = line(change.label);
-  return label === null ? [] : [{ ...change, label, ...(change.character !== undefined && { character: line(change.character) ?? UNNAMED }) }];
-});
+/** An optional list of lines of an entry, absent where nothing of it shows: a page reads no empty one. */
+function optionalList<K extends string>(key: K, list: readonly string[] | undefined): Partial<Record<K, string[]>> {
+  const shown = (list ?? []).flatMap((text) => line(text) ?? []);
+  return shown.length === 0 ? {} : ({ [key]: shown } as Record<K, string[]>);
+}
 
-/**
- * An entry as it leaves for a player, without the GM's comments in whatever of it was taken from a statblock, an item
- * or a note. What was put into the log since holds none; a log kept by an older Atlas does, and is sent again to
- * whoever joins. What someone typed into the chat is as they typed it.
- */
-export function entryForPlayers(entry: LogEntry): LogEntry {
+/** The changes of a rest whose label shows, each still beside the players it is told to. */
+function changesShown({ changes, changePlayers }: Extract<GmLogEntry, { kind: 'rest' }>): Pick<Extract<GmLogEntry, { kind: 'rest' }>, 'changes' | 'changePlayers'> {
+  const shown = (changes ?? []).flatMap((change, index) => {
+    const label = line(change.label);
+    return label === null ? [] : [{ change: { ...change, label, ...(change.character !== undefined && { character: line(change.character) ?? UNNAMED }) }, players: changePlayers?.[index] ?? [] }];
+  });
+  return { ...(changes !== undefined && { changes: shown.map(({ change }) => change) }), ...(changePlayers !== undefined && { changePlayers: shown.map(({ players }) => players) }) };
+}
+
+function cleaned(entry: GmLogEntry): GmLogEntry {
   switch (entry.kind) {
-    case 'chat': {
-      const { reply } = entry;
-      // An answer to something of the GM's quotes what an item or a rest is called
-      return { ...entry, ...spokenBy(entry.speaker), ...(reply?.who === GM_AUTHOR && { reply: { ...reply, preview: line(reply.preview) ?? '' } }) };
-    }
+    case 'chat':
+      return { ...entry, ...spokenBy(entry.speaker) };
     case 'roll': {
       const { flavor, request, ...rest } = entry;
-      return { ...rest, roll: rollShown(entry.roll), ...optional('flavor', flavor), ...spokenBy(entry.speaker), ...(request !== undefined && { request: { ...request, label: line(request.label) ?? entry.roll.formula } }) };
+      const label = request === undefined ? '' : line(request.label) ?? cutLine(entry.roll.formula, MAX_FLAVOR) ?? UNNAMED;
+      return { ...rest, roll: rollShown(entry.roll), ...optional('flavor', flavor), ...spokenBy(entry.speaker), ...(request !== undefined && { request: { ...request, label } }) };
     }
     case 'loot': {
       const { name, rarity, type, price, description, properties } = entry.item;
@@ -56,11 +62,8 @@ export function entryForPlayers(entry: LogEntry): LogEntry {
       };
     }
     case 'rest': {
-      const { picks, changes, skipped } = entry;
-      return {
-        ...entry, character: line(entry.character) ?? UNNAMED, button: line(entry.button) ?? UNNAMED,
-        ...(picks !== undefined && { picks: lines(picks) }), ...(changes !== undefined && { changes: changesShown(changes) }), ...(skipped !== undefined && { skipped: lines(skipped) }),
-      };
+      const { picks, changes: _changes, skipped, changePlayers: _players, ...rest } = entry;
+      return { ...rest, character: line(entry.character) ?? UNNAMED, button: line(entry.button) ?? UNNAMED, ...optionalList('picks', picks), ...changesShown(entry), ...optionalList('skipped', skipped) };
     }
     case 'found':
       return { ...entry, title: line(entry.title) ?? '…', body: words(entry.body) };
@@ -73,4 +76,20 @@ export function entryForPlayers(entry: LogEntry): LogEntry {
     case 'image': case 'joined': case 'left':
       return entry;
   }
+}
+
+/** Each entry cleaned once: a changed entry is another object. */
+const kept = new WeakMap<GmLogEntry, GmLogEntry>();
+
+/**
+ * An entry of the log without the GM's comments in whatever of it was taken from a statblock, an item or a note. What
+ * was put into the log since holds none; a log kept by an older Atlas does, and is sent again to whoever joins. What
+ * someone typed into the chat is as they typed it, and so is a quote of it: `kindOf` tells what an answer quotes, and
+ * where that has left the log and nobody knows, its quote is cleaned.
+ */
+export function entryForPlayers(entry: GmLogEntry, kindOf: (id: string) => LogEntry['kind'] | undefined): GmLogEntry {
+  let shown = kept.get(entry);
+  if (shown === undefined) kept.set(entry, (shown = cleaned(entry)));
+  if (shown.kind !== 'chat' || shown.reply === undefined || kindOf(shown.reply.id) === 'chat') return shown;
+  return { ...shown, reply: { ...shown.reply, preview: line(shown.reply.preview) ?? '' } };
 }

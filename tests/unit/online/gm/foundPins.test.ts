@@ -4,6 +4,8 @@ import { LOG_REACTIONS, MAX_LOG_ENTRIES, parseGmMessage, type GmMessage, type Sh
 import { MAP_LAYER_INTERVAL_MS } from '../../../../src/app/online/gm/MapLayerShare.ts';
 import { TableLog } from '../../../../src/app/online/gm/log/TableLog.ts';
 import { FoundShare } from '../../../../src/app/online/gm/pins/FoundShare.ts';
+import { NotesApart } from '../../../../src/app/online/gm/pins/NotesApart.ts';
+import type { FoundLogEntry } from '../../../../src/app/online/gm/log/logEntries.ts';
 import { roomPins } from '../../../../src/app/dungeons/scene/toNote';
 import { SettingsService } from '../../../../src/app/services/SettingsService';
 import type { NotePin } from '../../../../src/app/types';
@@ -338,3 +340,19 @@ describe('a found pin the GM points at another note', () => {
 function ofKindLast(pins: readonly SharedPin[]): unknown {
   return JSON.parse(JSON.stringify({ t: 'pins', scene: 'scene', pins }));
 }
+
+describe('a found note a log kept by an older Atlas holds, opened again', () => {
+  it('is sent without the GM\'s comments, also where the log shows no line of it', async () => {
+    const pages: GmMessage[] = [];
+    const send = (body: GmMessage): void => void pages.push(body);
+    const entry = { id: '1'.repeat(24), at: 1, who: ANA, name: 'Ana', kind: 'found', title: 'Copper gate %%SECRET%%', body: 'Behind the ivy. %%SECRET%%', pin: { map: 'maps/cave.atlasmap', pin: 'gate', link: 'Gone.md' } };
+    const log = new TableLog({ send, clock: () => 1, now: () => 0, randomId: () => '0'.repeat(24), nameOf: (player) => NAMES[player] ?? null, setTimer: () => 0, clearTimer: () => undefined, changed: () => undefined }, { present: [], entries: [entry] });
+    const found = new FoundShare(log, { app: questVault({}).app, send, now: () => 0, nameOf: (player) => NAMES[player] ?? null, stored: fakeStoring(), layers: () => null, sign: () => entry.pin as never });
+    found.receive(BEN, { t: 'sign-found', sign: '2'.repeat(24) });
+    await settled();
+    expect(pages).toMatchObject([{ t: 'log-entry', entry: { title: 'Copper gate', body: 'Behind the ivy.' } }]);
+    const apart: GmMessage[] = [];
+    new NotesApart((body) => void apart.push(body)).hand(entry as unknown as FoundLogEntry, BEN);
+    expect(apart).toMatchObject([{ t: 'log-entry', entry: { title: 'Copper gate', body: 'Behind the ivy.', quiet: true } }]);
+  });
+});

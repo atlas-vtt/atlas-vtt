@@ -3,7 +3,7 @@ import { MoveRate } from '../moveCheck.ts';
 import { chatFields, keepsRolls, rollButton } from './logChat.ts';
 import { CHAT_BURST, CHATS_PER_SECOND, GM_NAME, LOG_SNAPSHOT_BYTES, REACT_BURST, REACTS_PER_SECOND, REFUSAL_BURST, REFUSALS_PER_SECOND, rollEntry, type ChatDraft, type LoggedRoll, type RollRequest, type SpokenAs, type TableLogPorts } from './logTypes.ts';
 import { entriesWithin, imageFileIn, isRemovable, readSavedLog, requoted, seesWhole, sharedEntry, speakerArtIn, takesReactions, viewOf, type FoundLogEntry, type FoundPin, type GmLogEntry, type SavedLog } from './logEntries.ts';
-import { publishEntry, retractEntry, sendLog } from './logFanout.ts';
+import { publishEntry, retractEntry, sendEmptied, sendLog } from './logFanout.ts';
 import { LEAVE_GRACE_MS, LogPresence } from './LogPresence.ts';
 import { FoundPins, findOf } from '../pins/FoundPins.ts';
 import { reacted } from './logReactions.ts';
@@ -181,7 +181,7 @@ export class TableLog {
   clear(): void {
     if (this.list.length === 0) return;
     this.list = [];
-    this.ports.send({ t: 'log', entries: [] });
+    sendEmptied((body) => this.ports.send(body));
     this.ports.changed();
   }
 
@@ -306,7 +306,7 @@ export class TableLog {
     const same = this.list.filter((other) => (other.hidden === true) === hidden);
     const oldest = same.length >= MAX_LOG_ENTRIES ? same[0] : undefined;
     this.list = [...this.list.filter((other) => other !== oldest), entry];
-    publishEntry((body, to) => this.ports.send(body, to), this.presence.players, entry);
+    publishEntry((body, to) => this.ports.send(body, to), this.presence.players, this.list, entry);
     const shown = viewOf(entry, GM_AUTHOR);
     if (shown !== null) for (const listener of [...this.listeners]) listener(shown);
     this.ports.changed();
@@ -316,7 +316,7 @@ export class TableLog {
   /** Puts a changed entry in its place and tells the players; the caller says `changed` once. */
   private replace(entry: GmLogEntry): void {
     this.list = this.list.map((other) => (other.id === entry.id ? entry : other));
-    publishEntry((body, to) => this.ports.send(body, to), this.presence.players, entry);
+    publishEntry((body, to) => this.ports.send(body, to), this.presence.players, this.list, entry);
   }
 
   private drop(entry: GmLogEntry): void {

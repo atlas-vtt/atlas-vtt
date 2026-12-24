@@ -183,6 +183,24 @@ export const CONVENTIONS = [
     good: ["import { mapTokens } from '../tokens/offMap';\nexport const tokensOf = (state: { objects: { tokens: Record<string, object> } }): object => mapTokens(state.objects);"],
   },
   {
+    name: 'log-to-players',
+    selectors: ["Property[key.name='t'] Literal[value=/^log(-entry)?$/]"],
+    message: 'Tell players of the log through src/app/online/gm/log/logFanout.ts (publishEntry, sendEntry, sendLog), which takes entries as the GM keeps them.',
+    why: 'An entry an older Atlas kept may hold the GM\'s comments, and one sent past that file is sent with them.',
+    files: ['src/app/online/gm/**/*.{ts,tsx}'],
+    owners: ['src/app/online/gm/log/logFanout.ts'],
+    ignores: [TEST_HELPERS],
+    filename: 'src/app/online/gm/example.ts',
+    bad: [
+      "export const told = (entry: object): object => ({ t: 'log-entry', entry });",
+      "export const told = (entries: readonly object[]): object => ({ t: 'log' as const, entries });",
+    ],
+    good: [
+      "export const gone = (id: string): object => ({ t: 'log-remove', id });",
+      "export const isLog = (body: { t: string }): boolean => body.t === 'log-entry';",
+    ],
+  },
+  {
     name: 'players-fight',
     // The literal selectors catch `state['initiative']`, the pattern selectors `({ initiative }) =>` and `const { initiative } = state`.
     selectors: [
