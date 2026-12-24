@@ -35,7 +35,7 @@ async function library(): Promise<{ api: AtlasApi; app: ReturnType<typeof create
   return { api, app, assets, provider, defaultId: assets.getDefaultCollectionId(), remove };
 }
 
-/** The user's Move to collection… on the cards of `ids`, as the card's menu and a selection's menu run it. */
+/** The user's Move to collection on the cards of `ids`, as the card's menu and a selection's menu run it. */
 async function userMoves(app: ReturnType<typeof createInMemoryApp>['app'], ids: readonly string[], target: string): Promise<void> {
   const cards = ids.map((id) => bookCard(app, BookStore.forApp(app).get(id)!, null));
   await transferToCollection({ app, assetService: null, setAssets: vi.fn(), setSelectedAssetIds: vi.fn() }, cards, { id: target, uid: 'u', name: target }, 'move');

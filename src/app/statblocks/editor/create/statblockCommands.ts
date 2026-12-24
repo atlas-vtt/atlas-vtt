@@ -1,8 +1,8 @@
 /**
  * The statblock editor's commands and file menu items (§7.3): "New
- * statblock…", "New statblock here" on folders, "Edit statblock" on native
+ * statblock", "New statblock here" on folders, "Edit statblock" on native
  * statblocks, and for Fantasy Statblocks' statblocks "Edit with an Atlas
- * template…" and "Copy into a new statblock".
+ * template" and "Copy into a new statblock".
  */
 
 import { TFile, TFolder, type App, type Menu, type Plugin, type TAbstractFile } from 'obsidian';

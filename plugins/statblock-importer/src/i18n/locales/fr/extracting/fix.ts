@@ -16,7 +16,7 @@ export const fix = {
   'fix.outside': 'C\'est en dehors de cette fiche.',
   'fix.addPart': 'Ajouter comme partie',
   'fix.changedMark': 'Modifié par votre correction',
-  'fix.list': 'Corrections ({count})…',
+  'fix.list': 'Corrections ({count})',
   'fix.listTitle': 'Corrections',
   'fix.row': '{field} · {name} · page {page}',
   'fix.lost': 'fiche introuvable',

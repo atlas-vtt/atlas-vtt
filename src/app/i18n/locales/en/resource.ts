@@ -9,8 +9,8 @@ export const resource = {
     other: '{label} of {count} tokens',
   },
   'resource.changeSelectionEntry': {
-    one: 'Change {label} of {count} token…',
-    other: 'Change {label} of {count} tokens…',
+    one: 'Change {label} of {count} token',
+    other: 'Change {label} of {count} tokens',
   },
   'resource.changeSelectionMenu': {
     one: 'Change values of {count} token',

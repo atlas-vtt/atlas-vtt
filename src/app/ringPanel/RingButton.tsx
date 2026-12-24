@@ -16,7 +16,8 @@ interface RingButtonProps {
   disabled?: boolean;
   /** Says what stands in place of a ring's name: "None selected" where the selection is empty. */
   emptyText?: string;
-  open: boolean;
+  /** Whether the panel it opens is open; left out where the button opens none (a card, whose ring the sidebar changes). */
+  open?: boolean;
   onClick: (button: HTMLButtonElement) => void;
 }
 
@@ -25,7 +26,7 @@ function Mini({ ring }: { ring: ShownRing }): React.JSX.Element | null {
   return url ? <img className="atlas-ring-button__mini" src={url} alt="" draggable={false} /> : null;
 }
 
-/** The ring a token wears, as a button with its picture and name, which opens the ring panel. */
+/** The ring a token wears, as a button with its picture and name, which opens the ring panel or turns to it. */
 export function RingButton({ ring, colour, label, disabled = false, emptyText, open, onClick }: RingButtonProps): React.JSX.Element {
   const name = emptyText ?? (ring === MIXED ? t('ringPanel.mixed') : ring ? ring.ring.name : t('ringPanel.noRing'));
   return (
@@ -33,15 +34,14 @@ export function RingButton({ ring, colour, label, disabled = false, emptyText, o
       variant="outline"
       className="atlas-ring-button"
       aria-label={`${label}: ${name}`}
-      aria-haspopup="dialog"
-      aria-expanded={open}
+      {...(open !== undefined && { 'aria-haspopup': 'dialog' as const, 'aria-expanded': open })}
       disabled={disabled}
       onClick={(event) => onClick(event.currentTarget)}
     >
       {emptyText === undefined && ring !== MIXED && (ring ? <Mini ring={ring.shown} /> : <span className="atlas-ring-button__none" aria-hidden />)}
       <span className="atlas-ring-button__name">{name}</span>
       {colour && <span className="atlas-ring-button__dot" style={{ background: colour }} aria-hidden />}
-      <ChevronDown className="atlas-ring-button__chevron" aria-hidden />
+      {open !== undefined && <ChevronDown className="atlas-ring-button__chevron" aria-hidden />}
     </Button>
   );
 }

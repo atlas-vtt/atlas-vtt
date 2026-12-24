@@ -5,7 +5,7 @@ import type { Message } from '../../types';
  * speak of extracting them.
  */
 export const tokens = {
-  'tokens.command': 'Open a PDF as a book…',
+  'tokens.command': 'Open a PDF as a book',
   'tokens.showBooks': 'Show books in Atlas VTT',
   'tokens.fileMenu': 'Open as a book',
   'tokens.untitled': 'Untitled book',

@@ -16,7 +16,7 @@ export const fix = {
   'fix.outside': 'Das liegt außerhalb dieses Statblocks.',
   'fix.addPart': 'Als Teil hinzufügen',
   'fix.changedMark': 'Durch deine Korrektur geändert',
-  'fix.list': 'Korrekturen ({count})…',
+  'fix.list': 'Korrekturen ({count})',
   'fix.listTitle': 'Korrekturen',
   'fix.row': '{field} · {name} · Seite {page}',
   'fix.lost': 'Statblock nicht mehr gefunden',

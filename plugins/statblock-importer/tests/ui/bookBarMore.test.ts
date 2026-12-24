@@ -51,8 +51,8 @@ describe('the menu of the book bar', () => {
   it('changes the game system the book is read for, and holds nothing more while the bar is wide', () => {
     const onSystem = vi.fn();
     harness = mounted(undefined, onSystem, true);
-    expect(openMenu(harness).map((item) => item.title)).toEqual(['Game system…']);
-    choose(harness, 'Game system…');
+    expect(openMenu(harness).map((item) => item.title)).toEqual(['Game system']);
+    choose(harness, 'Game system');
     expect(onSystem).toHaveBeenCalledOnce();
   });
 });
@@ -61,7 +61,7 @@ describe('the menu of a narrow book bar', () => {
   it('holds what the narrow bar takes out of its row: the bookmark, one page or two, the zoom and the ticking', () => {
     harness = mounted();
     expect(openMenu(harness).map((item) => [item.title, item.disabled])).toEqual([
-      ['Game system…', false],
+      ['Game system', false],
       ['Bookmark current page', false],
       ['One-page layout', false],
       ['Zoom out', true],

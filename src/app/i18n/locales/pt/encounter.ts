@@ -4,7 +4,7 @@ export const encounter: Translation = {
   'encounter.saveTitle': 'Salvar como encontro',
   'encounter.createWith': { one: 'Criar um encontro com {count} token:', other: 'Criar um encontro com {count} tokens:' },
   'encounter.tokens': 'Tokens:',
-  'encounter.namePlaceholder': 'Digite o nome do encontro…',
+  'encounter.namePlaceholder': 'Digite o nome do encontro',
   'encounter.defaultName': 'Encontro {date}',
   'encounter.save': 'Salvar encontro',
   'encounter.noTokens': 'Nenhum token para salvar como encontro',

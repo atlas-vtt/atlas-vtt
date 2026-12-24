@@ -21,7 +21,7 @@ interface DiceLabDialogProps {
 
 /**
  * The dice lab in a dialog of its own, opened from the collection settings'
- * Dice tab and from a template's Dice rolls…: it needs more room than either
+ * Dice tab and from a template's Dice rolls: it needs more room than either
  * has. It opens over whatever opened it, in that window, and closes with
  * Escape where no control inside used the key.
  */

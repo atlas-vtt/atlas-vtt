@@ -6,7 +6,7 @@ export const atlasLinks = {
   'atlasLinks.encounterMissing': 'This encounter is no longer in your library.',
   'atlasLinks.fileMissing': 'Its file is no longer in the vault.',
   'atlasLinks.insertCommand': 'Insert link to scene or encounter',
-  'atlasLinks.insertPlaceholder': 'Link to a scene or encounter…',
+  'atlasLinks.insertPlaceholder': 'Link to a scene or encounter',
   'atlasLinks.kindEncounter': 'Encounter',
   'atlasLinks.kindScene': 'Scene',
   'atlasLinks.more': 'More',

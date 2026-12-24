@@ -21,8 +21,10 @@ export const SPARK_VERTEX = /* glsl */ `
     vAxis = rate > 0.001 ? motion / rate : vec2(1.0, 0.0);
     float pixels = uScale / depth;
     float width = max(3.0, aSize * pixels);
-    gl_PointSize = width + min(0.46, rate * 0.048) * pixels * (1.0 - min(1.0, aFlash));
+    gl_PointSize = width + min(0.62, rate * 0.052) * pixels * (1.0 - min(1.0, aFlash));
     gl_Position = aFade > 0.0 ? projectionMatrix * mv : vec4(2.0, 0.0, 0.0, 1.0);
+    // The contact flash lights the bevel itself, even on the far rim.
+    if (aFlash == 1.0) gl_Position.z = 0.0;
     vWidth = width / gl_PointSize;
     vTint = aTint;
     vFlash = aFlash;
@@ -48,10 +50,10 @@ export const SPARK_FRAGMENT = /* glsl */ `
       core = glint + exp(-wash * 32.0);
       a = core + 0.51 * exp(-wash * 2.1);
     } else if (vFlash > 0.5) {
-      float d = length(p);
-      float flare = max(0.0, 1.0 - abs(uv.x)) * exp(-abs(uv.y) * 19.0);
-      core = exp(-d * 14.0) + flare * flare;
-      a = core + 0.59 * exp(-d * 5.2) + flare * 0.55;
+      float streak = exp(-abs(uv.y) * 46.0 - abs(uv.x) * 2.7);
+      float wash = dot(uv * vec2(1.65, 3.2), uv * vec2(1.65, 3.2));
+      core = exp(-dot(p, p) * 245.0) + streak;
+      a = core + 0.68 * exp(-wash * 1.65) + 0.39 * exp(-wash * 11.0);
     } else {
       float head = 0.52 * (1.0 - vWidth);
       float x = (uv.x - head) / (uv.x > head ? vWidth : 1.0 + head);

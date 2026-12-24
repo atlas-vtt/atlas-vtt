@@ -27,7 +27,7 @@ describe('the command palette', () => {
     const store = create(() => ({ isDocsOpen: false, setDocsOpen: vi.fn(), openArmarium }));
     const onClose = vi.fn();
     render(<ViewStoreProvider store={store}><CommandPalette isOpen onClose={onClose} /></ViewStoreProvider>);
-    fireEvent.change(screen.getByPlaceholderText('Search commands…'), { target: { value: 'store' } });
+    fireEvent.change(screen.getByPlaceholderText('Search commands'), { target: { value: 'store' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Armarium/ }));
 

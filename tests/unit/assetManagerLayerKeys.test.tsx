@@ -35,7 +35,7 @@ describe('the collection picker', () => {
     const onSelect = vi.fn();
     render(<TooltipProvider><CollectionPicker collections={collections} selectedCollection="demo" onSelectCollection={onSelect} /></TooltipProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Demo' }));
-    const search = screen.getByRole('combobox', { name: 'Search collections…' });
+    const search = screen.getByRole('combobox', { name: 'Search collections' });
     expect(screen.getByRole('listbox', { name: 'Collections' })).toBeTruthy();
     expect(search.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: 'Demo' }).id);
 

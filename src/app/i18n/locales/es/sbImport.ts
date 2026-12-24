@@ -13,7 +13,7 @@ export const sbImport: Translation = {
   'sbImport.layout': 'Sistema / diseño',
   'sbImport.allLayouts': 'Todos los diseños',
   'sbImport.search': 'Buscar bloques de estadísticas',
-  'sbImport.searchPlaceholder': 'Buscar criaturas o carpetas…',
+  'sbImport.searchPlaceholder': 'Buscar criaturas o carpetas',
   'sbImport.selectShown': 'Seleccionar todos los mostrados',
   'sbImport.list': 'Bloques de estadísticas',
   'sbImport.added': 'Añadido a la importación',

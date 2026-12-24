@@ -73,13 +73,13 @@ describe('the Create menu', () => {
   it('offers Import PDF book only while a provider is registered, which then asks for the selected collection\'s PDF on the Books tab', async () => {
     const { app, collection } = await library();
     open(app);
-    expect(createMenuItems()).not.toContain('Import PDF book…');
+    expect(createMenuItems()).not.toContain('Import PDF book');
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
 
     const provider = reader();
     act(() => { bookProvider.set(provider); });
-    expect(createMenuItems()).toContain('Import PDF book…');
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Import PDF book…' }));
+    expect(createMenuItems()).toContain('Import PDF book');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Import PDF book' }));
     expect(provider.add).toHaveBeenCalledWith(collection);
     await waitFor(() => expect(screen.getByRole('list', { name: 'Shown books' })).toBeTruthy());
   });

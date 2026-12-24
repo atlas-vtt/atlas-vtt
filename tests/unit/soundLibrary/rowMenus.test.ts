@@ -74,15 +74,15 @@ describe('sharing music in the Armarium from the library', () => {
 
   it('offers one track as a track and a selection of several as an album', () => {
     const share = vi.fn();
-    item(menuFor([rowOf('a.opus')], share), 'Share in the Armarium…')!.onClick();
+    item(menuFor([rowOf('a.opus')], share), 'Share in the Armarium')!.onClick();
     expect(share).toHaveBeenLastCalledWith([expect.objectContaining({ path: 'a.opus' })]);
-    item(menuFor([rowOf('a.opus'), rowOf('b.opus')], share), 'Share as an album…')!.onClick();
+    item(menuFor([rowOf('a.opus'), rowOf('b.opus')], share), 'Share as an album')!.onClick();
     expect(share).toHaveBeenLastCalledWith([expect.objectContaining({ path: 'a.opus' }), expect.objectContaining({ path: 'b.opus' })]);
   });
 
   it('offers nothing for ambience, nor for a selection that holds any', () => {
-    expect(item(menuFor([rowOf('rain.ogg', 'ambience')]), 'Share in the Armarium…')).toBeUndefined();
-    expect(item(menuFor([rowOf('a.opus'), rowOf('rain.ogg', 'ambience')]), 'Share as an album…')).toBeUndefined();
+    expect(item(menuFor([rowOf('rain.ogg', 'ambience')]), 'Share in the Armarium')).toBeUndefined();
+    expect(item(menuFor([rowOf('a.opus'), rowOf('rain.ogg', 'ambience')]), 'Share as an album')).toBeUndefined();
   });
 
   it('shares a music tag of two tracks or more as an album, and no ambience tag', () => {
@@ -90,8 +90,8 @@ describe('sharing music in the Armarium from the library', () => {
     const actions = { tracksWithTag: () => 0, shareTag } as unknown as LibraryActions;
     const labels = (entries: ReturnType<typeof tagRowMenu>): string[] => entries.flatMap((entry) => ('label' in entry ? [entry.label] : []));
     expect(labels(tagRowMenu(actions, 'Rain', 'ambience', 5))).toEqual(['Rename', 'Remove']);
-    expect(item(tagRowMenu(actions, 'Tavern', 'music', 1), 'Share as an album…')?.disabled).toBe(true);
-    item(tagRowMenu(actions, 'Tavern', 'music', 3), 'Share as an album…')!.onClick();
+    expect(item(tagRowMenu(actions, 'Tavern', 'music', 1), 'Share as an album')?.disabled).toBe(true);
+    item(tagRowMenu(actions, 'Tavern', 'music', 3), 'Share as an album')!.onClick();
     expect(shareTag).toHaveBeenCalledWith('Tavern');
   });
 });

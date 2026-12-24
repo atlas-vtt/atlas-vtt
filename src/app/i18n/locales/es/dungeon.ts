@@ -82,7 +82,7 @@ export const dungeon: Translation = {
   'dungeon.problem.crowdedWalls': 'Los muros de esta mazmorra terminan demasiado juntos para que Atlas pueda unirlos.',
   'dungeon.export': 'Exportar',
   'dungeon.export.svg': 'Mapa como SVG',
-  'dungeon.export.map': 'Mapa como PNG…',
+  'dungeon.export.map': 'Mapa como PNG',
   'dungeon.export.json': 'JSON',
   'dungeon.export.saved': '{name} se guardó en {folder}.',
   'dungeon.export.failed': 'No se pudo guardar la exportación.',

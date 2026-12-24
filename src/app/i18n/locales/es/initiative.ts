@@ -95,7 +95,7 @@ export const initiative: Translation = {
   'initiative.rules.rollInfo': 'Los dados que tira cada combatiente para la iniciativa, como 1d20.',
   'initiative.modifierShort': 'Modificador',
   'initiative.modifierNone': 'Ninguno',
-  'initiative.modifierCustom': 'Escribe una clave…',
+  'initiative.modifierCustom': 'Escribe una clave',
   'initiative.fieldGroup.suggested': 'Sugeridos',
   'initiative.fieldGroup.scores': 'Puntuaciones de característica',
   'initiative.fieldGroup.other': 'Otros campos',

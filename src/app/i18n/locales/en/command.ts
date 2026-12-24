@@ -1,7 +1,7 @@
 import type { Message } from '../../types';
 
 export const command = {
-  'command.newStatblockTemplate': 'New statblock template…',
+  'command.newStatblockTemplate': 'New statblock template',
   'command.cleanUpMissingAssets': 'Clean up missing assets in current map',
   'command.createTokenFromStatblock': 'Create token from statblock image',
   'command.dismissImageFromPlayerView': 'Dismiss image from player view',
@@ -13,7 +13,7 @@ export const command = {
   'command.giveNoteAsAbility': 'Give this note to a character as an ability',
   'command.openPlayerWindow': 'Open player window',
   'command.openSceneBrowser': 'Open asset manager',
-  'command.reportIssue': 'Report an issue…',
+  'command.reportIssue': 'Report an issue',
   'command.sendMapToPlayerView': 'Send current map to player view',
   'command.showMapInPlayerWindow': 'Show current map in local player window',
   'command.toggleDiceLog': 'Toggle table log',

@@ -5,7 +5,7 @@ export const view: Translation = {
   'view.copyPath': '复制文件路径',
   'view.more': '更多选项',
   'view.pathCopied': '文件路径已复制到剪贴板',
-  'view.rename': '重命名…',
+  'view.rename': '重命名',
   'view.reveal': '在文件管理器中显示',
   'view.splitDown': '向下分屏',
   'view.splitRight': '向右分屏',

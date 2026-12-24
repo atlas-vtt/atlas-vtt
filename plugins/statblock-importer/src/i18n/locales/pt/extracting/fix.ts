@@ -16,7 +16,7 @@ export const fix = {
   'fix.outside': 'Isso está fora desta ficha.',
   'fix.addPart': 'Adicionar como parte',
   'fix.changedMark': 'Alterado pela sua correção',
-  'fix.list': 'Correções ({count})…',
+  'fix.list': 'Correções ({count})',
   'fix.listTitle': 'Correções',
   'fix.row': '{field} · {name} · página {page}',
   'fix.lost': 'ficha não encontrada mais',

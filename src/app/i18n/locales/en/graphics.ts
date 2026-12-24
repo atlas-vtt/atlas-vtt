@@ -5,7 +5,7 @@ export const graphics = {
   'graphics.title': 'Graphics Settings',
   'graphics.command': 'Graphics settings',
   'graphics.commandHint': 'Quality presets and settings',
-  'graphics.open': 'Graphics settings…',
+  'graphics.open': 'Graphics settings',
   'graphics.preset': 'Quality',
   'graphics.presetLabel': 'Preset',
   'graphics.presetHint': 'A preset sets everything below.',

@@ -5,7 +5,7 @@ export const view: Translation = {
   'view.copyPath': 'Копировать путь к файлу',
   'view.more': 'Другие действия',
   'view.pathCopied': 'Путь к файлу скопирован',
-  'view.rename': 'Переименовать…',
+  'view.rename': 'Переименовать',
   'view.reveal': 'Показать в проводнике',
   'view.splitDown': 'Разделить вниз',
   'view.splitRight': 'Разделить вправо',

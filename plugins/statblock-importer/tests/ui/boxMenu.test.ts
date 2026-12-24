@@ -68,12 +68,12 @@ describe('a statblock box\'s right-click menu', () => {
     view = boxOf(book());
     expect(openMenu(view).map((item) => [item.title, item.label])).toEqual([
       ['Charisma could not be confirmed from the modifier.', true],
-      ['Template…', false],
+      ['Template', false],
       ['Pick art', false],
     ]);
     view.unmount();
     view = boxOf(book({ type: 'setArt', id: 'statblock-1', art: { kind: 'vault', path: 'Art/aboleth.png' } }, { type: 'setField', id: 'statblock-1', key: 'hp', value: 9 }));
-    expect(openMenu(view).map((item) => item.title)).toEqual(['Charisma could not be confirmed from the modifier.', 'Template…', 'Set every value back to the value as read', 'Pick art', 'Remove art']);
+    expect(openMenu(view).map((item) => item.title)).toEqual(['Charisma could not be confirmed from the modifier.', 'Template', 'Set every value back to the value as read', 'Pick art', 'Remove art']);
     await choose('Remove art');
     expect(view.draft().statblocks[0]?.art).toBeNull();
     openMenu(view);
@@ -84,7 +84,7 @@ describe('a statblock box\'s right-click menu', () => {
   it('sets the template its note names from a second menu, the one it names now checked, and back to the book\'s', async () => {
     view = boxOf(book());
     openMenu(view);
-    await choose('Template…');
+    await choose('Template');
     expect(shownItems().map((item) => [item.title, item.checked])).toEqual([
       ['Template', null],
       ['5E (2024 rules) (whole book)', true],
@@ -93,7 +93,7 @@ describe('a statblock box\'s right-click menu', () => {
     await choose('Ships');
     expect(view.draft().statblocks[0]?.templateId).toBe('ships-a1');
     openMenu(view);
-    await choose('Template…');
+    await choose('Template');
     expect(shownItems().find((item) => item.checked)?.title).toBe('Ships');
     await choose('5E (2024 rules) (whole book)');
     expect(view.draft().statblocks[0]?.templateId).toBeNull();

@@ -3,7 +3,7 @@ import { cropReset } from './cropMath';
 import { cropTokenImage, optimizeUpload } from './tokenImages';
 import { keptArtOf } from './creatorKeptArt';
 import type { CreatorMode, TokenPreview } from './types';
-import type { PreviewConversionKind } from './useTokenPreviews';
+import type { PreviewConversionKind } from './creatorDraft';
 
 export interface SaveImageContext {
   mode: CreatorMode;

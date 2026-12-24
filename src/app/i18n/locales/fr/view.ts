@@ -8,7 +8,7 @@ export const view: Translation = {
   'view.zoomIn': 'Zoom avant',
   'view.zoomOut': 'Zoom arrière',
   'view.pathCopied': 'Chemin du fichier copié dans le presse-papiers',
-  'view.rename': 'Renommer…',
+  'view.rename': 'Renommer',
   'view.reveal': 'Afficher dans l\'explorateur de fichiers',
   'view.splitDown': 'Diviser vers le bas',
   'view.splitRight': 'Diviser vers la droite',

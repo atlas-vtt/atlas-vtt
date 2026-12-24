@@ -2,7 +2,7 @@ import type { Translation } from '../../types';
 
 export const light: Translation = {
   'light.previewFailed': 'Não foi possível tocar a prévia do som',
-  'light.configure': 'Configurar luz…',
+  'light.configure': 'Configurar luz',
   'light.delete': 'Excluir luz',
   'light.turnOn': 'Ligar',
   'light.turnOff': 'Desligar',
@@ -49,7 +49,7 @@ export const light: Translation = {
   'light.zone': 'Zona de luz',
   'light.zoneTime': 'Hora do dia na zona',
   'light.zoneName': 'Nome',
-  'light.zoneNamePlaceholder': 'Caverna, salão iluminado…',
+  'light.zoneNamePlaceholder': 'Caverna, salão iluminado',
   'light.zonesFull': { one: 'Um mapa pode ter {count} zona de luz. Exclua uma para desenhar outra.', other: 'Um mapa pode ter {count} zonas de luz. Exclua uma para desenhar outra.' },
   'light.unavailable': 'A iluminação dinâmica não pôde rodar neste dispositivo gráfico. O Atlas mostra a linha de visão sem luz e sombra.',
   'light.unavailableRetry': 'A iluminação dinâmica não pôde rodar neste dispositivo gráfico. O Atlas mostra a linha de visão sem luz e sombra. Desligue e ligue a iluminação dinâmica para tentar de novo.',

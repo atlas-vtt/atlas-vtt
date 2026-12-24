@@ -13,7 +13,7 @@ export const sbImport: Translation = {
   'sbImport.layout': 'Система / макет',
   'sbImport.allLayouts': 'Все макеты',
   'sbImport.search': 'Поиск статблоков',
-  'sbImport.searchPlaceholder': 'Поиск существ или папок…',
+  'sbImport.searchPlaceholder': 'Поиск существ или папок',
   'sbImport.selectShown': 'Выбрать показанные',
   'sbImport.list': 'Статблоки',
   'sbImport.added': 'Добавлен в импорт',

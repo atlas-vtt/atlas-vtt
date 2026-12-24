@@ -95,7 +95,7 @@ describe('the keyboard shortcuts cheat sheet', () => {
       </AtlasUIContext.Provider>,
     );
 
-    fireEvent.change(screen.getByPlaceholderText('Search commands…'), { target: { value: 'cheat sheet' } });
+    fireEvent.change(screen.getByPlaceholderText('Search commands'), { target: { value: 'cheat sheet' } });
     fireEvent.click(screen.getByText('Cheat sheet'));
 
     expect(store.getState().isHotkeyHelpOpen).toBe(true);
@@ -112,7 +112,7 @@ describe('the keyboard shortcuts cheat sheet', () => {
       </AtlasUIContext.Provider>,
     );
 
-    const input = screen.getByPlaceholderText('Search commands…');
+    const input = screen.getByPlaceholderText('Search commands');
     fireEvent.change(input, { target: { value: 'keyboard' } });
     const notPrevented = fireEvent.keyDown(input, { key: 'Enter' });
 

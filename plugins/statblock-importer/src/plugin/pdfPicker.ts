@@ -2,9 +2,9 @@ import { FuzzySuggestModal, TFile, type App, type FuzzyMatch } from 'obsidian';
 import { t } from '../i18n';
 
 /**
- * The PDF picker of the command (plan §8.1): the vault's PDFs, and first "From your computer…",
+ * The PDF picker of the command (plan §8.1): the vault's PDFs, and first "From your computer",
  * which opens the system's file dialog for a PDF outside the vault, and, where the picker offers it,
- * "Watch a folder…".
+ * "Watch a folder".
  */
 
 const FROM_COMPUTER = Symbol('from-computer');

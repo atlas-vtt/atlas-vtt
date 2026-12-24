@@ -53,7 +53,7 @@ export interface NewStatblockButtonProps {
 }
 
 /**
- * "New statblock…" in a dialog's footer: the role menu opens from it above
+ * "New statblock" in a dialog's footer: the role menu opens from it above
  * the button; with one choice the button creates at once.
  */
 export function NewStatblockButton({ choices, onChoose, onMenuOpenChange, className }: NewStatblockButtonProps): React.JSX.Element {

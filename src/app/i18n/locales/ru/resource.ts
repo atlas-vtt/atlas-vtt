@@ -69,10 +69,10 @@ export const resource: Translation = {
     other: '{label} у {count} токена',
   },
   'resource.changeSelectionEntry': {
-    one: 'Изменить {label} у {count} токена…',
-    few: 'Изменить {label} у {count} токенов…',
-    many: 'Изменить {label} у {count} токенов…',
-    other: 'Изменить {label} у {count} токена…',
+    one: 'Изменить {label} у {count} токена',
+    few: 'Изменить {label} у {count} токенов',
+    many: 'Изменить {label} у {count} токенов',
+    other: 'Изменить {label} у {count} токена',
   },
   'resource.changeSelectionMenu': {
     one: 'Изменить значения у {count} токена',

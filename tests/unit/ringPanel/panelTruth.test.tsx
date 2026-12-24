@@ -44,7 +44,8 @@ describe('what the background row tells', () => {
 
   it('greys the colour of one\'s own with the other vellums where none can show, and says why where it is pointed at', () => {
     const onChange = row(undefined, 'The art fills the opening: nothing behind it shows');
-    const own = screen.getByLabelText('The art fills the opening: nothing behind it shows', { selector: 'input' });
+    const own = screen.getByLabelText('Vellum in your colour', { selector: 'input' });
+    expect(document.getElementById(own.getAttribute('aria-describedby') ?? '')?.textContent).toBe('The art fills the opening: nothing behind it shows');
     expect(own.closest('.atlas-swatch')!.className).toContain('atlas-look-swatch--off');
     // Still reachable by keyboard, so its tooltip tells why; it chooses nothing.
     expect(own.hasAttribute('disabled')).toBe(false);

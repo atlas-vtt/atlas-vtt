@@ -151,7 +151,7 @@ describe('Save as a template', () => {
   });
 });
 
-describe('New statblock template…', () => {
+describe('New statblock template', () => {
   type Command = { id: string; checkCallback?: (checking: boolean) => boolean | void };
 
   function commands(): Command[] {

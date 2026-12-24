@@ -1,5 +1,5 @@
 /**
- * "Change HP of 4 tokens…" in the token menu of a selection, as a press on a selected token's bar
+ * "Change HP of 4 tokens" in the token menu of a selection, as a press on a selected token's bar
  * offers it too: one change typed once for every selected token that holds the resource (an area's
  * damage, a healing spell over the party).
  */

@@ -63,7 +63,7 @@ export const toolbar: Translation = {
   'toolbar.dragDistanceAlways': '始终',
   'toolbar.dragDistanceCombat': '战斗中',
   'toolbar.dragDistanceNever': '从不',
-  'toolbar.measureRules': '测量规则…',
+  'toolbar.measureRules': '测量规则',
   'toolbar.ranges': '范围',
   'toolbar.rangesTip': '点击指示物或某个位置查看它的范围',
   'toolbar.rangesNoRules': '这个游戏系统没有范围或移动阶段',

@@ -1,7 +1,6 @@
 import { TokenSizeSelect } from './TokenSizeSelect';
 import { CardFigure } from '../../../../ringPanel/CardFigure';
 import { PreviewRing, useCardRingDefaults, useOptionalApp } from '../../../../ringPanel/PreviewRing';
-import { previewLookPatch } from '../../../../ringPanel/creatorLook';
 import { cardFramed } from '../../../../ringPanel/cardFrame';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
@@ -25,6 +24,8 @@ interface TokenPreviewCardProps {
   onChange: (id: string, patch: TokenPreviewPatch) => void;
   onToggleSelected: (id: string) => void;
   onRemove: (id: string) => void;
+  /** Turns the ring sidebar to this card alone. */
+  onShowRing: (id: string) => void;
 }
 
 const WHEEL_ZOOM_SENSITIVITY = 0.0025;
@@ -94,7 +95,7 @@ function ConversionBadge({ preview, mode }: Pick<TokenPreviewCardProps, 'preview
  * import changes a few cards at a time, and rendering every card for each
  * change made thousands of previews crawl.
  */
-export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, mode, enterIndex = 0, onChange: onChangePreview, onToggleSelected, onRemove }: TokenPreviewCardProps): React.JSX.Element {
+export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, mode, enterIndex = 0, onChange: onChangePreview, onToggleSelected, onRemove, onShowRing }: TokenPreviewCardProps): React.JSX.Element {
   const onChange = (patch: TokenPreviewPatch): void => onChangePreview(preview.id, patch);
   // Decided once, at mount: switching it later would cut the enter animation short
   const [entrance] = useState(enterIndex);
@@ -177,12 +178,9 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
   const imageStyle: React.CSSProperties = preview.previewUrl && !drawsLook ? { backgroundImage: `url(${preview.previewUrl})`, ...placement } : {};
 
   const zoomPercent = Math.round(preview.imageScale * 100);
-  // The ring button is made again only where the card changed. Its panel draws the art where zoom and drag put it.
-  const { look, showRing, name, file, storedArt, previewUrl, imageScale, imagePosition } = preview;
-  const ringButton = useMemo(
-    () => app && <PreviewRing app={app} previews={[previewRef.current]} label={t('ringPanel.ringOf', { name })} onChange={(change) => onChangeRef.current(previewLookPatch(previewRef.current, change))} />,
-    [app, look, showRing, name, file, storedArt, previewUrl, imageScale, imagePosition],
-  );
+  // The ring button is made again only where what it shows changed, not at every step of a drag.
+  const { id, look, showRing, name } = preview;
+  const ringButton = useMemo(() => app && <PreviewRing app={app} preview={{ look, showRing, name }} onClick={() => onShowRing(id)} />, [app, id, look, showRing, name, onShowRing]);
 
   const art = (
     <div

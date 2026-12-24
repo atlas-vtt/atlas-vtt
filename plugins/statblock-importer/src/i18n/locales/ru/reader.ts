@@ -65,7 +65,7 @@ export const reader: Translation = {
   'reader.contents.pages': 'Миниатюры',
   'reader.contents.open': 'Развернуть «{title}»',
   'reader.contents.close': 'Свернуть «{title}»',
-  'reader.side.search': 'Поиск…',
+  'reader.side.search': 'Поиск',
   'reader.side.search.contents': 'Поиск по оглавлению',
   'reader.side.search.pages': 'Поиск по страницам и тексту',
   'reader.side.search.bookmarks': 'Поиск по закладкам',

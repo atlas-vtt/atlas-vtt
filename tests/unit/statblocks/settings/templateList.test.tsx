@@ -112,7 +112,7 @@ describe('the Statblocks tab\'s templates', () => {
     await menu('Swamp thing', 'Open');
     expect(edited).toHaveBeenCalledWith(SWAMP_ID);
     fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for 5E (2024 rules)' }), { key: 'Enter' });
-    expect((await screen.findByRole('menuitem', { name: 'Delete…' })).getAttribute('data-disabled')).not.toBeNull();
+    expect((await screen.findByRole('menuitem', { name: 'Delete' })).getAttribute('data-disabled')).not.toBeNull();
   });
 
   it('duplicates a template into the library', async () => {
@@ -137,7 +137,7 @@ describe('the Statblocks tab\'s templates', () => {
 
   it('deletes a template in use with a replacement: its statblocks switch in one batch, and so do the draft\'s roles', async () => {
     open();
-    await menu('Marsh creature', 'Delete…');
+    await menu('Marsh creature', 'Delete');
     const dialog = screen.getByRole('dialog', { name: 'Delete Marsh creature?' });
     expect(dialog.textContent).toContain('2 statblocks use it.');
     fireEvent.click(within(dialog).getByRole('combobox', { name: 'Switch them to' }));
@@ -152,7 +152,7 @@ describe('the Statblocks tab\'s templates', () => {
 
   it('deletes a template and leaves its statblocks and roles as they are', async () => {
     open();
-    await menu('Marsh creature', 'Delete…');
+    await menu('Marsh creature', 'Delete');
     const dialog = screen.getByRole('dialog', { name: 'Delete Marsh creature?' });
     expect(within(dialog).getByRole('combobox', { name: 'Switch them to' }).textContent).toBe('Leave them as they are');
     await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' })); });
@@ -163,7 +163,7 @@ describe('the Statblocks tab\'s templates', () => {
 
   it('closes the delete dialog on Escape and marks the key as used', async () => {
     open();
-    await menu('Swamp thing', 'Delete…');
+    await menu('Swamp thing', 'Delete');
     const dialog = screen.getByRole('dialog', { name: 'Delete Swamp thing?' });
     expect(document.activeElement).toBe(dialog);
     const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });

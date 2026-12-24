@@ -11,7 +11,7 @@ export const sceneLight: Translation = {
   'sceneLight.ambient': 'Umgebungslicht',
   'sceneLight.ambientColour': 'Farbe des Umgebungslichts',
   'sceneLight.forgetExplored': 'Erkundete Bereiche vergessen',
-  'sceneLight.openSettings': 'Beleuchtungseinstellungen…',
+  'sceneLight.openSettings': 'Beleuchtungseinstellungen',
   'sceneLight.settings': 'Beleuchtungseinstellungen',
   'sceneLight.settingsHint': 'Sicht, erkundete Bereiche und Dunkelsicht',
   'sceneLight.tokenVision': 'Token-Sicht',

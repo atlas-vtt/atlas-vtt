@@ -13,7 +13,7 @@ export const sbImport = {
   'sbImport.layout': 'System / layout',
   'sbImport.allLayouts': 'All layouts',
   'sbImport.search': 'Search statblocks',
-  'sbImport.searchPlaceholder': 'Search creatures or folders…',
+  'sbImport.searchPlaceholder': 'Search creatures or folders',
   'sbImport.selectShown': 'Select all shown',
   'sbImport.list': 'Statblocks',
   'sbImport.added': 'Added to import',

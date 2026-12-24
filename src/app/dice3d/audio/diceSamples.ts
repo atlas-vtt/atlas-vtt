@@ -126,7 +126,7 @@ export interface Voice {
   highShelf?: { frequency: number; gainDb: number; hold: number; end: number };
   attack?: number;
   decay?: number;
-  loop?: { until: number; release: number };
+  loop?: { until: number; release: number; follow: (pan: AudioParam) => void };
   offset?: number;
   /** Cards already include the effects and dice settings. Bypass the 3D slider for them. */
   cardVolume?: number | undefined;
@@ -182,9 +182,14 @@ export function voice({
     shelf.gain.linearRampToValueAtTime(0, at + highShelf.end / rate);
     tail = tail.connect(shelf);
   }
-  if (pan !== 0 && typeof c.createStereoPanner === 'function') {
+  if ((pan !== 0 || loop) && typeof c.createStereoPanner === 'function') {
     const panner = c.createStereoPanner();
     panner.pan.value = Math.max(-1, Math.min(1, pan));
+    if (loop) {
+      // Upmix the mono wheel first so centre pan preserves its original level.
+      panner.channelCountMode = 'explicit';
+      loop.follow(panner.pan);
+    }
     tail = tail.connect(panner);
   }
   tail.connect(cardVolume === undefined ? master : output);

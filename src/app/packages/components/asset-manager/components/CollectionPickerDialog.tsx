@@ -33,7 +33,7 @@ function cutName(row: HTMLElement): string | null {
 }
 
 /**
- * Move to collection… and Copy to collection… (decision #41): the Move dialog's pattern for collections. It opens on
+ * Move to collection and Copy to collection (decision #41): the Move dialog's pattern for collections. It opens on
  * the collection the assets are in, marked "(current)"; the field searches the collections by name, and its list is
  * the Move dialog's (keys, Escape closing the list first). The transfer itself is the caller's (`transferToCollection`).
  */

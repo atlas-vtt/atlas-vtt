@@ -9,7 +9,7 @@ export const settings: Translation = {
   'settings.hotkeys.heading': '地图快捷键',
   'settings.hotkeys.intro': '单键与组合键',
   'settings.hotkeys.introDesc': '这些快捷键只在当前地图中生效，输入文字或打开对话框时不会触发。选中快捷键栏后按下按键或组合键。Esc 取消录制。把某个键分给另一个操作之前，先清除原绑定。按住小组件数字键时生效的键可以与其他快捷键共用同一个键。',
-  'settings.hotkeys.pressKey': '请按一个键…',
+  'settings.hotkeys.pressKey': '请按一个键',
   'settings.hotkeys.resetAll': '重置全部快捷键',
   'settings.hotkeys.restore': '恢复默认',
   'settings.hotkeys.restoreFailed': '无法恢复快捷键',

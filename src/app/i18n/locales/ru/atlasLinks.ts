@@ -6,7 +6,7 @@ export const atlasLinks: Translation = {
   'atlasLinks.encounterMissing': 'Этого столкновения больше нет в библиотеке.',
   'atlasLinks.fileMissing': 'Этого файла больше нет в хранилище.',
   'atlasLinks.insertCommand': 'Вставить ссылку на сцену или столкновение',
-  'atlasLinks.insertPlaceholder': 'Ссылка на сцену или столкновение…',
+  'atlasLinks.insertPlaceholder': 'Ссылка на сцену или столкновение',
   'atlasLinks.kindEncounter': 'Столкновение',
   'atlasLinks.kindScene': 'Сцена',
   'atlasLinks.openFailed': 'Не удалось открыть сцену',

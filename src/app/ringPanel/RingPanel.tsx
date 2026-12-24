@@ -39,26 +39,37 @@ export interface RingPanelProps {
   holdPictures?: boolean;
   /** The art of each token the panel is open for, read for what it shows vellum through; none offers no vellum. */
   vellumArt?: VellumArt;
+  /** Tiles in a row. */
+  columns?: number;
+  /** Goes up to focus the chosen tile. A panel that opens focuses it at once, so keys reach the panel and not what opened it; 0 leaves focus alone. */
+  focus?: number;
+  /** Stands over the search, a part of the panel: what is dropped on it is dropped on the panel. */
+  title?: React.ReactNode;
 }
 
 const keyOf = (id: string | null): string => id ?? NO_RING_KEY;
 
 /**
- * The ring panel: search, Import…, "No ring" and every ring as a tile showing this token's own art
+ * The ring panel: search, Import, "No ring" and every ring as a tile showing this token's own art
  * wearing it, then the token's colour, background and art. A click shows at
  * once; the host applies each change to every token it is open for.
  */
 export type { VellumArt };
 
-export function RingPanel({ app, values, look, art, onChange, part = 'all', wholeArt = true, onWholeArtNeeded, holdPictures = false, vellumArt }: RingPanelProps): React.JSX.Element {
+export function RingPanel({ app, values, look, art, onChange, part = 'all', wholeArt = true, onWholeArtNeeded, holdPictures = false, vellumArt, columns = 4, focus = 1, title }: RingPanelProps): React.JSX.Element {
   const rings = useRingLibrary(app);
   const defaultRing = useDefaultRing(app);
   const [query, setQuery] = useState('');
   const [menu, setMenu] = useState<OpenTileMenu | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState<LibraryRing | null>(null);
-  // The chosen tile takes focus as the panel opens, so keys reach the panel and not what opened it.
-  const [focusRequest, setFocusRequest] = useState(1);
+  const [asked, setAsked] = useState(0);
+  // A search that hides the ring to focus gives way to it.
+  const [lastFocus, setLastFocus] = useState(focus);
+  if (focus !== lastFocus) {
+    setLastFocus(focus);
+    setQuery('');
+  }
   const importer = useRingImport(app);
   const readings = useArtReadings(part === 'all' ? vellumArt?.tokens.map((token) => token.source) ?? [] : []);
 
@@ -70,7 +81,8 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', whol
   const shownIds = values.map((value) => shownRingId(value, defaultRing.id));
   const chosen = shownIds.length > 0 && shownIds.every((id) => id === shownIds[0]) ? keyOf(shownIds[0]!) : null;
   const ring = shared(values, 'ring');
-  const wearsRing = chosen !== NO_RING_KEY && !(ring === null);
+  const noToken = values.length === 0 ? t('ringPanel.selectTokenFirst') : null;
+  const noRing = noToken ?? (chosen === NO_RING_KEY || ring === null ? t('ringPanel.noRingSelected') : null);
 
   const openMenu = (ringOfTile: TileRing, at: { x: number; y: number }, tile: HTMLElement): void => {
     setMenu({
@@ -96,20 +108,28 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', whol
     setRenaming(null);
   };
 
+  const panelClass = `atlas-ring-panel${importer.dragging ? ' atlas-ring-panel--dropping' : ''}`;
+  const dropHint = importer.dragging && <div className="atlas-ring-panel__drop">{t('ringPanel.drop')}</div>;
+
   if (adjusting) {
     return (
-      <div className="atlas-ring-panel">
+      <div className={panelClass} {...importer.dropHandlers}>
+        {title}
         <AdjustOpening ring={adjusting} art={art} onDone={(change) => {
           // The vellums of the library tokens wearing it were laid out for the old opening.
           if (change && changeRing(adjusting.ring.id, change)) runInBackground(remakeOpeningVellums(app, adjusting.ring.id), 'Making vellums anew for a ring\'s opening');
           setAdjusting(null);
+          // Back among the rings, where the keys were.
+          setAsked((request) => request + 1);
         }} />
+        {dropHint}
       </div>
     );
   }
 
   return (
-    <div className={`atlas-ring-panel${importer.dragging ? ' atlas-ring-panel--dropping' : ''}`} {...importer.dropHandlers}>
+    <div className={panelClass} {...importer.dropHandlers}>
+      {title}
       <div className="atlas-ring-panel__search">
         <Search className="atlas-ring-panel__search-icon" aria-hidden />
         <input
@@ -118,11 +138,16 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', whol
           placeholder={t('ringPanel.search')}
           aria-label={t('ringPanel.search')}
           spellCheck={false}
+          data-filled={query ? '' : undefined}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
+            if (event.key === 'Escape' && query) {
+              event.preventDefault();
+              setQuery('');
+            }
             if (event.key !== 'ArrowDown') return;
             event.preventDefault();
-            setFocusRequest((request) => request + 1);
+            setAsked((request) => request + 1);
           }}
         />
         <Button
@@ -140,6 +165,8 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', whol
       </div>
       <RingTiles
         tiles={tiles}
+        columns={columns}
+        off={noToken}
         chosen={chosen}
         defaultKey={keyOf(defaultRing.id)}
         look={look}
@@ -148,24 +175,27 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', whol
         onMenu={openMenu}
         renaming={renaming}
         onRenamed={renamed}
-        focusRequest={focusRequest}
+        focusChosen={focus}
+        focusRequest={asked}
       />
       {tiles.length === 0 && <p className="atlas-ring-panel__empty">{t('ringPanel.noMatch')}</p>}
       {part === 'all' && (
         <div className="atlas-ring-panel__options">
-          {wearsRing && <ColourRow value={shared(values, 'colour')} onChange={onChange} />}
+          <ColourRow value={shared(values, 'colour')} onChange={onChange} off={noRing} />
           <BackgroundRow
             value={shared(values, 'background')}
             onChange={onChange}
             noVellum={noVellumOf(readings, vellumArt)}
+            off={noToken}
             onPicture={(anchor) => {
               const box = anchor.getBoundingClientRect();
               setMenu({ at: { x: box.left, y: box.bottom }, tile: anchor, entries: backgroundPictureEntries(app, (picture) => onChange({ background: { picture } }), holdPictures) });
             }}
           />
-          {wearsRing && <ArtRow value={shared(values, 'over')} onChange={onChange} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} />}
+          <ArtRow value={shared(values, 'over')} onChange={onChange} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} off={noRing} />
         </div>
       )}
+      {dropHint}
       <RingTileMenu menu={menu} onClose={() => setMenu(null)} />
     </div>
   );

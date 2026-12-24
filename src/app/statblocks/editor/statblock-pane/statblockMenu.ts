@@ -8,7 +8,7 @@ export interface StatblockMenuInput {
   paneTemplate: PaneTemplate;
   /** Opens the template editor on the note's template; unset where it can't open. */
   editTemplate: (() => void) | undefined;
-  /** Opens Change template…; unset where the note can't be written. */
+  /** Opens Change template; unset where the note can't be written. */
   changeTemplate: (() => void) | undefined;
   /** Copies the template for this statblock and opens the copy to be named. */
   duplicateTemplate: (() => void) | undefined;
@@ -18,8 +18,8 @@ export interface StatblockMenuInput {
 
 /**
  * The statblock's ⋯ menu (§7.2), in the card's corner: Edit template, Change
- * template…, Duplicate template and Show Properties, each only where it can
- * act. A note whose template is missing offers Change template… alone.
+ * template, Duplicate template and Show Properties, each only where it can
+ * act. A note whose template is missing offers Change template alone.
  */
 export function statblockMenuEntries({ note, paneTemplate, editTemplate, changeTemplate, duplicateTemplate, showProperties }: StatblockMenuInput): ContextMenuEntry[] {
   if (note.kind !== 'atlas' || paneTemplate.status === 'loading') return [];

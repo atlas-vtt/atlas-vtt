@@ -30,7 +30,7 @@ function playEntries(book: AnyAsset, selected: readonly AnyAsset[], deps: AssetC
 }
 
 /**
- * Rename… for one book: the user's own name for it, which its provider's updates leave alone. The field's placeholder
+ * Rename for one book: the user's own name for it, which its provider's updates leave alone. The field's placeholder
  * is the provider's name, which an empty field gives the book again.
  */
 function renameEntries(book: AnyAsset, selected: readonly AnyAsset[], deps: AssetContextMenuDeps): ContextMenuEntry[] {

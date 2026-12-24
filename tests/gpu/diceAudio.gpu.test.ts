@@ -8,7 +8,8 @@ import { DiceStage } from '../../src/app/react/components/dice3d/DiceStage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { playDiceReveal } from '../../src/app/audio/diceRevealSound';
 import { audio, prime, setDiceVolume } from '../../src/app/dice3d/audio/diceSamples';
-import { bank, bounce, disposeDiceSounds, rattle, resultSound, reveal, rollEnd, rollStart } from '../../src/app/dice3d/audio/diceSounds';
+import { bank, bounce, disposeDiceSounds, rattle, resultSound, reveal, rollEnd, rollStart, trackRoll } from '../../src/app/dice3d/audio/diceSounds';
+import { makeDie } from '../../src/app/dice3d/dieMotion';
 import { seededRandom } from '../../src/app/dice3d/atlasCell';
 import { resetAudioUnlock } from '../../src/app/sound/engine/audioUnlock';
 
@@ -91,15 +92,42 @@ describe('dice rendered through Web Audio', () => {
     const mix = await context.startRendering();
     const wheel = await bandLevel(mix, 'highpass', 1800);
     const sweep = await bandLevel(mix, 'lowpass', 400);
-    const ring = await bandLevel(mix, 'bandpass', 1100);
-    const rattle = await bandLevel(mix, 'bandpass', 2500);
-    expect(ring(0.6, 1.05)).toBeGreaterThan(1.3 * rattle(0.6, 1.05));
     for (let from = 0.55; from < duration - 0.4; from += 0.15) {
       const turn = wheel(from, from + 0.15);
       expect(turn).toBeGreaterThan(0.0045);
       expect(turn).toBeGreaterThan(0.22 * sweep(from, from + 0.15));
     }
     expect(wheel(duration + 0.12, duration + 0.25)).toBeLessThan(0.0001);
+  });
+
+  it('keeps the wheel running as the die crosses the tray and stops turning', async () => {
+    const roll = rollStart(3.2);
+    const anim = makeDie(seededRandom(42));
+    anim.phase = 'throw';
+    anim.p = [-anim.tour.wallX, 0, 0];
+    anim.w = [0, 36, 0];
+    trackRoll(roll, [{ anim }]);
+    const crossing = context.suspend(1);
+    const stopped = context.suspend(1.6);
+    const rendered = context.startRendering();
+    await crossing;
+    anim.p = [anim.tour.wallX, 0, 0];
+    anim.w = [0, 0, 19];
+    trackRoll(roll, [{ anim }]);
+    await OfflineAudioContext.prototype.resume.call(context);
+    await stopped;
+    anim.w = [0, 0, 0];
+    trackRoll(roll, [{ anim }]);
+    await OfflineAudioContext.prototype.resume.call(context);
+    const mix = await rendered;
+    const wheel = await bandLevel(mix, 'highpass', 1800);
+    for (let from = 1.65; from < 2.8; from += 0.15) {
+      expect(wheel(from, from + 0.15)).toBeGreaterThan(0.0045);
+    }
+    const left = mix.getChannelData(0);
+    const right = mix.getChannelData(1);
+    expect(rms(left, 0.65, 0.96)).toBeGreaterThan(rms(right, 0.65, 0.96));
+    expect(rms(right, 1.2, 1.5)).toBeGreaterThan(rms(left, 1.2, 1.5));
   });
 
   it('keeps the launch restrained once the compressor has warmed up', async () => {

@@ -21,6 +21,8 @@ interface PreviewGridProps {
   onChange: (id: string, patch: TokenPreviewPatch) => void;
   onToggleSelected: (id: string) => void;
   onRemove: (id: string) => void;
+  /** Turns the ring sidebar to one card. */
+  onShowRing: (id: string) => void;
 }
 
 /**
@@ -29,7 +31,7 @@ interface PreviewGridProps {
  * scroll as one of a few. Cards of newly added previews animate in; cards
  * scrolled into view show as they are.
  */
-export function PreviewGrid({ previews, mode, scrollElement, onChange, onToggleSelected, onRemove }: PreviewGridProps): React.JSX.Element {
+export function PreviewGrid({ previews, mode, scrollElement, onChange, onToggleSelected, onRemove, onShowRing }: PreviewGridProps): React.JSX.Element {
   const gridRef = useRef<HTMLDivElement>(null);
   const { columns, gap } = useGridMetrics(gridRef, CARD_MIN_WIDTH);
   const virtualizer = useVirtualizer({
@@ -85,6 +87,7 @@ export function PreviewGrid({ previews, mode, scrollElement, onChange, onToggleS
               onChange={onChange}
               onToggleSelected={onToggleSelected}
               onRemove={onRemove}
+              onShowRing={onShowRing}
             />
           ))}
         </div>

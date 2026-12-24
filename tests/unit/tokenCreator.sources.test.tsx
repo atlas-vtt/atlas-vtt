@@ -35,7 +35,7 @@ it('stages statblocks beside uploads and applies ring and tag edits to the same 
   const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} /></AtlasUIContext.Provider>);
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['art'], 'Wolf.png', { type: 'image/png' })] } });
   await screen.findByDisplayValue('Wolf');
-  fireEvent.click(screen.getByRole('button', { name: 'Choose statblock notes…' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Choose statblock notes' }));
   await screen.findByLabelText('System / layout');
   expect(fake.scan).toHaveBeenCalledWith(expect.any(AbortSignal), expect.any(Function), 'default');
   fireEvent.click(screen.getByRole('button', { name: 'Add 1 to import' }));
@@ -43,23 +43,25 @@ it('stages statblocks beside uploads and applies ring and tag edits to the same 
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   expect(container.querySelectorAll('.atlas-token-card')).toHaveLength(2);
   await waitFor(() => expect(container.querySelectorAll('.atlas-token-card__busy')).toHaveLength(0));
-  // The selection's ring (both cards are selected), then Goblin's own: one panel at a time, Escape closes it.
-  const choose = (button: string, ring: string): void => {
-    fireEvent.click(screen.getByRole('button', { name: button }));
-    fireEvent.click(screen.getByRole('radio', { name: ring }));
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    expect(screen.queryByRole('radiogroup', { name: 'Rings' })).toBeNull();
-  };
-  choose('Ring: Iron', 'No ring');
+  // The sidebar changes what is selected: both cards, then Goblin alone, whose ring button turns the sidebar to it.
+  const ring = (name: string): HTMLElement => screen.getByRole('radio', { name });
+  await waitFor(() => expect(ring('Iron').getAttribute('aria-checked')).toBe('true'));
+  fireEvent.click(ring('No ring'));
   expect(screen.getByRole('button', { name: 'Ring of Goblin: No ring' })).toBeTruthy();
-  choose('Ring of Goblin: No ring', 'Iron');
-  expect(screen.getByRole('button', { name: 'Ring: Mixed' })).toBeTruthy();
-  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Ring of Goblin: No ring' }));
+  expect(screen.getByRole('checkbox', { name: 'Select Wolf' }).getAttribute('aria-checked')).toBe('false');
+  expect(document.activeElement).toBe(ring('No ring'));
+  fireEvent.click(ring('Iron'));
+  expect(screen.getByRole('button', { name: 'Ring of Goblin: Iron' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Ring of Wolf: No ring' })).toBeTruthy();
+  // Wolf's button turns to Wolf's ring, not to the one that had focus for Goblin, also where a search hides it.
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search rings' }), { target: { value: 'iron' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Ring of Wolf: No ring' }));
+  expect(document.activeElement).toBe(ring('No ring'));
   // A colour for the mixed selection changes the colour alone: each card keeps its ring.
-  fireEvent.click(screen.getByRole('button', { name: 'Ring: Mixed' }));
+  fireEvent.click(screen.getByRole('button', { name: 'All' }));
   expect(screen.getAllByRole('radio', { checked: true }).filter((tile) => tile.closest('.atlas-ring-tiles'))).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Blue' }));
-  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   fireEvent.click(screen.getByRole('checkbox', { name: 'Select Wolf' }));
   fireEvent.click(screen.getByRole('button', { name: 'Enemy' }));
   fireEvent.click(screen.getByRole('button', { name: /Create.*↵/ }));
@@ -118,13 +120,13 @@ it('makes maps of vault images through the same preview cards as uploads', async
   app.workspace = { trigger: vi.fn() };
   const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen mode="map" onClose={vi.fn()} /></AtlasUIContext.Provider>);
   expect(screen.queryByRole('button', { name: 'Fantasy Statblocks' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Choose from vault…' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Choose from vault' }));
   expect(screen.queryByRole('checkbox', { name: 'Select cave' })).toBeNull();
   fireEvent.click(screen.getByRole('checkbox', { name: 'Select Cave' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add 1 to import' }));
   await screen.findByDisplayValue('Cave');
   expect(container.querySelectorAll('.atlas-token-card')).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Choose from vault…' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Choose from vault' }));
   expect((screen.getByRole('checkbox', { name: 'Select Cave' }) as HTMLInputElement).disabled).toBe(true);
 });
 

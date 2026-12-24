@@ -11,7 +11,7 @@ describe('creating a scene in the asset manager', () => {
     const deps = { app: {}, folders: [], transferTargets: [], selectedAssetIds: ['keep'], assets: [keep], openCreateScene } as unknown as AssetContextMenuDeps;
     const entry = buildAssetContextMenuEntries(keep, [keep], deps)[0];
 
-    expect(entry).toMatchObject({ type: 'item', label: 'Create scene…' });
+    expect(entry).toMatchObject({ type: 'item', label: 'Create scene' });
     if (entry.type === 'item') void entry.onClick();
     expect(openCreateScene).toHaveBeenCalledWith({ backgroundPath: 'atlas-vtt/assets/keep.jpg', defaultName: 'Keep' });
   });

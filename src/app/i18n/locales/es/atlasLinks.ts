@@ -6,7 +6,7 @@ export const atlasLinks: Translation = {
   'atlasLinks.encounterMissing': 'Este encuentro ya no está en tu biblioteca.',
   'atlasLinks.fileMissing': 'Su archivo ya no está en la bóveda.',
   'atlasLinks.insertCommand': 'Insertar enlace a escena o encuentro',
-  'atlasLinks.insertPlaceholder': 'Enlazar a una escena o encuentro…',
+  'atlasLinks.insertPlaceholder': 'Enlazar a una escena o encuentro',
   'atlasLinks.kindEncounter': 'Encuentro',
   'atlasLinks.kindScene': 'Escena',
   'atlasLinks.more': 'Más',

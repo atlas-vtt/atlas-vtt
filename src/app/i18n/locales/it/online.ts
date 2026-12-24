@@ -170,7 +170,7 @@ export const online = {
   "online.removeAsk": "Rimuovere {name} dalla campagna?",
   "online.removeFromCampaign": "Rimuovi dalla campagna",
   "online.removeTitle": "Rimuovi {name} dalla campagna",
-  "online.renameMenu": "Rinomina…",
+  "online.renameMenu": "Rinomina",
   "online.seats.full": "La campagna non ha posto per {name}.",
   "online.seats.nameTaken": "Un giocatore di questa campagna si chiama già {name}.",
   "online.seats.loading": "Le campagne sono ancora in caricamento. Riprova tra un momento.",

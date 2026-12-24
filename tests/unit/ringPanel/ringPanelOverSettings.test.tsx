@@ -38,10 +38,10 @@ describe('the ring panel opened from Appearance', () => {
         <div ref={toolbar} />
         <div data-testid="map" />
         <CommandPalette isOpen onClose={onClose} toolbarRef={toolbar} />
-        <RingPopover anchor={at} label="Default ring" onClose={() => undefined}><button>Import…</button></RingPopover>
+        <RingPopover anchor={at} label="Default ring" onClose={() => undefined}><button>Import</button></RingPopover>
       </ViewStoreProvider>,
     );
-    fireEvent.pointerDown(screen.getByText('Import…'));
+    fireEvent.pointerDown(screen.getByText('Import'));
     vi.advanceTimersByTime(100);
     expect(onClose).not.toHaveBeenCalled();
 

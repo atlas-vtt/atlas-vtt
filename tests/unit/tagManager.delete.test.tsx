@@ -115,7 +115,7 @@ it('keeps map, token and book tags on their own tabs, without shortcut hints', (
 
   fireEvent.click(screen.getByRole('tab', { name: 'Map tags' }));
   expect(screen.queryByText('Dragon')).toBeNull();
-  const search = screen.getByPlaceholderText('Search or create tags…');
+  const search = screen.getByPlaceholderText('Search or create tags');
   fireEvent.change(search, { target: { value: 'Swamp' } });
   fireEvent.keyDown(search, { key: 'Enter' });
   expect(handlers.onCreateTag).toHaveBeenCalledWith('maps', 'Swamp');
@@ -144,7 +144,7 @@ it('opens on token tags when asked for book tags with no book provider', () => {
 it('creates, renames and deletes book tags on their tab', async () => {
   fireEvent.click(screen.getByRole('tab', { name: 'Book tags' }));
   expect(screen.queryByText('Dragon')).toBeNull();
-  const search = screen.getByPlaceholderText('Search or create tags…');
+  const search = screen.getByPlaceholderText('Search or create tags');
   fireEvent.change(search, { target: { value: 'Adventure' } });
   fireEvent.keyDown(search, { key: 'Enter' });
   expect(handlers.onCreateTag).toHaveBeenCalledWith('books', 'Adventure');

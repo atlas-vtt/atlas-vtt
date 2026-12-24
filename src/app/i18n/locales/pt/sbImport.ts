@@ -13,7 +13,7 @@ export const sbImport: Translation = {
   'sbImport.layout': 'Sistema / layout',
   'sbImport.allLayouts': 'Todos os layouts',
   'sbImport.search': 'Buscar fichas',
-  'sbImport.searchPlaceholder': 'Buscar criaturas ou pastas…',
+  'sbImport.searchPlaceholder': 'Buscar criaturas ou pastas',
   'sbImport.selectShown': 'Selecionar todas as mostradas',
   'sbImport.list': 'Fichas',
   'sbImport.added': 'Adicionadas à importação',

@@ -5,7 +5,7 @@ export const resource: Translation = {
   'resource.current': '{label} actual',
   'resource.max': '{label} máximo',
   'resource.changeSelection': { one: '{label} de {count} token', other: '{label} de {count} tokens' },
-  'resource.changeSelectionEntry': { one: 'Cambiar {label} de {count} token…', other: 'Cambiar {label} de {count} tokens…' },
+  'resource.changeSelectionEntry': { one: 'Cambiar {label} de {count} token', other: 'Cambiar {label} de {count} tokens' },
   'resource.changeSelectionMenu': { one: 'Cambiar valores de {count} token', other: 'Cambiar valores de {count} tokens' },
   'resource.changeAmount': 'Cambio de {label}',
   'resource.changePlaceholder': '−8 o +5',

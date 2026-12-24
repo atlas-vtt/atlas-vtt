@@ -120,7 +120,7 @@ export const initiative: Translation = {
   'initiative.rules.rollInfo': 'Кости, которые каждый участник боя бросает на инициативу, например 1d20.',
   'initiative.modifierShort': 'Модификатор',
   'initiative.modifierNone': 'Нет',
-  'initiative.modifierCustom': 'Ввести ключ…',
+  'initiative.modifierCustom': 'Ввести ключ',
   'initiative.fieldGroup.suggested': 'Рекомендуемые',
   'initiative.fieldGroup.scores': 'Характеристики',
   'initiative.fieldGroup.other': 'Другие поля',

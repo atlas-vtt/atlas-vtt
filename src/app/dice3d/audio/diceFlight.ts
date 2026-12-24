@@ -1,6 +1,9 @@
 import { POOLS, audio, jitter, voice, whenReady, type Voice } from './diceSamples';
+import type { DieAnim } from '../dieMotion';
+import { LANDED_AT } from '../dieTour';
 
 let serial = 0;
+let wheel: { clock: BaseAudioContext; pan: AudioParam; until: number } | null = null;
 const stops: Array<() => void> = [];
 
 function play(layer: Voice): void {
@@ -81,17 +84,39 @@ export function rollStart(seconds = 1.75): number {
         urls: POOLS.wheel, rate, when: wheelStart,
         gain: 0.105 * Math.min(1, span / 0.58),
         attack: Math.min(0.24, span * 0.4),
-        loop: { until, release: Math.min(0.34, span * 0.6) },
+        loop: {
+          until, release: Math.min(0.34, span * 0.6),
+          follow: (pan) => { wheel = { clock: c, pan, until }; },
+        },
       });
     }
   });
   return roll;
 }
 
+/** One wheel follows the moving dice. A nearly settled die contributes
+ * little to the position of a hand still tumbling across the tray. */
+export function trackRoll(roll: number, dice: readonly { anim: DieAnim }[]): void {
+  if (roll !== serial || !wheel) return;
+  const now = wheel.clock.currentTime;
+  if (now >= wheel.until) return;
+  let weight = 0;
+  let position = 0;
+  for (const { anim } of dice) {
+    if (anim.phase !== 'throw' || anim.delay > 0 || anim.t >= anim.tour.duration * LANDED_AT) continue;
+    const omega = Math.hypot(...anim.w);
+    weight += omega;
+    position += omega * anim.p[0] / anim.tour.wallX;
+  }
+  const pan = weight ? Math.max(-1, Math.min(1, position / weight)) : 0;
+  wheel.pan.setTargetAtTime(pan * 0.38, now, 0.025);
+}
+
 /** An older panel can settle or leave while the next throw is still in the air. */
 export function rollEnd(roll?: number): void {
   if (roll !== undefined && roll !== serial) return;
   serial++;
+  wheel = null;
   for (const stop of stops) stop();
   stops.length = 0;
 }

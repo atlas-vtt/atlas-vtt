@@ -47,11 +47,11 @@ describe('the fixes a book was taught', () => {
       harness.click(harness.host.querySelector('.asi-book-bar__more'));
       return (Reflect.get(Menu, 'shown') as { items: ShownItem[] } | null)?.items ?? [];
     };
-    expect(menu().map((item) => item.title)).not.toContain('Fixes (1)…');
+    expect(menu().map((item) => item.title)).not.toContain('Fixes (1)');
     harness.set(teach([first]));
-    expect(menu().map((item) => item.title)).toContain('Fixes (1)…');
+    expect(menu().map((item) => item.title)).toContain('Fixes (1)');
     harness.set(teach([first, second, { statblock: frame(2), key: 'name', value: { kind: 'right' } }]));
-    const list = menu().find((item) => item.title === 'Fixes (2)…');
+    const list = menu().find((item) => item.title === 'Fixes (2)');
     act(() => {
       list?.handler?.(new MouseEvent('click'));
     });

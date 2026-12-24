@@ -110,7 +110,7 @@ export const initiative = {
   'initiative.rules.rollInfo': 'The dice every combatant rolls for initiative, such as 1d20.',
   'initiative.modifierShort': 'Modifier',
   'initiative.modifierNone': 'None',
-  'initiative.modifierCustom': 'Type a key…',
+  'initiative.modifierCustom': 'Type a key',
   'initiative.fieldGroup.suggested': 'Suggested',
   'initiative.fieldGroup.scores': 'Ability scores',
   'initiative.fieldGroup.other': 'Other fields',

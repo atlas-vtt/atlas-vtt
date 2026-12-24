@@ -10,7 +10,7 @@ export const sceneLight = {
   "sceneLight.ambient": "Luce ambientale",
   "sceneLight.ambientColour": "Colore ambientale",
   "sceneLight.forgetExplored": "Dimentica aree esplorate",
-  "sceneLight.openSettings": "Impostazioni dell’illuminazione…",
+  "sceneLight.openSettings": "Impostazioni dell’illuminazione",
   "sceneLight.settings": "Impostazioni dell’illuminazione",
 
   "sceneLight.tokenVision": "Visione dei token",

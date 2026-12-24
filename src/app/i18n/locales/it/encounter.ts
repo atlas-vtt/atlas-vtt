@@ -7,7 +7,7 @@ export const encounter = {
     "other": "Crea un incontro con {count} token:"
   },
   "encounter.tokens": "Token:",
-  "encounter.namePlaceholder": "Inserisci il nome dell’incontro…",
+  "encounter.namePlaceholder": "Inserisci il nome dell’incontro",
   "encounter.defaultName": "Incontro {date}",
   "encounter.save": "Salva incontro",
   "encounter.noTokens": "Nessun token da salvare come incontro",

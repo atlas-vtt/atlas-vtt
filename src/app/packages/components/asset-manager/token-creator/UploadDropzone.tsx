@@ -15,7 +15,7 @@ interface UploadDropzoneProps {
   acceptsTokenVideos?: boolean;
   isDragging: boolean;
   onFiles: (files: File[]) => void;
-  /** Opens the file picker as soon as this is true (the rail's "Choose files…"); `onOpened` then clears it. */
+  /** Opens the file picker as soon as this is true (the rail's "Choose files"); `onOpened` then clears it. */
   openNow?: boolean;
   onOpened?: () => void;
 }

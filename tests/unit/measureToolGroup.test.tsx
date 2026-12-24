@@ -56,7 +56,7 @@ function mount(options: { playerView?: boolean; mode?: 'ruler' | 'cone' } = {}):
 
 const option = (name: string): HTMLElement => screen.getByRole('radio', { name });
 const chosen = (name: string): boolean => option(name).getAttribute('aria-checked') === 'true';
-const rules = (): HTMLElement | null => screen.queryByRole('button', { name: 'Measurement rules…' });
+const rules = (): HTMLElement | null => screen.queryByRole('button', { name: 'Measurement rules' });
 
 describe('the measure tool\'s menu', () => {
   it('shows the tool by its mode and selects the one measure tool', () => {

@@ -82,7 +82,7 @@ export const dungeon: Translation = {
   'dungeon.problem.crowdedWalls': 'Les murs de ce donjon se terminent trop près les uns des autres pour qu\'Atlas puisse les relier.',
   'dungeon.export': 'Exporter',
   'dungeon.export.svg': 'Carte en SVG',
-  'dungeon.export.map': 'Carte en PNG…',
+  'dungeon.export.map': 'Carte en PNG',
   'dungeon.export.json': 'JSON',
   'dungeon.export.saved': '{name} enregistré dans {folder}.',
   'dungeon.export.failed': 'L\'export n\'a pas pu être enregistré.',

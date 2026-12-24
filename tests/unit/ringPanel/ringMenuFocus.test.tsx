@@ -21,7 +21,7 @@ const askForTags = (): void => runInBackground(promptForText({ title: 'Tags', co
 
 function Tile(): React.JSX.Element {
   const [menu, setMenu] = useState<OpenTileMenu | null>(null);
-  const open = (event: React.MouseEvent<HTMLElement>): void => setMenu({ at: { x: 5, y: 5 }, tile: event.currentTarget, entries: [{ type: 'item', label: 'Tags…', onClick: askForTags }] });
+  const open = (event: React.MouseEvent<HTMLElement>): void => setMenu({ at: { x: 5, y: 5 }, tile: event.currentTarget, entries: [{ type: 'item', label: 'Tags', onClick: askForTags }] });
   return <><button onContextMenu={open}>Oak</button><RingTileMenu menu={menu} onClose={() => setMenu(null)} /></>;
 }
 
@@ -30,7 +30,7 @@ const settled = (): Promise<void> => act(() => new Promise<void>((resolve) => { 
 it('leaves the keyboard with the question a row of a ring\'s menu opens', async () => {
   render(<Tile />);
   fireEvent.contextMenu(screen.getByText('Oak'));
-  fireEvent.click(screen.getByText('Tags…'));
+  fireEvent.click(screen.getByText('Tags'));
   await settled();
   expect(document.activeElement).toBe(screen.getByRole('textbox'));
 });

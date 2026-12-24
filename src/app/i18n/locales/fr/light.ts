@@ -2,7 +2,7 @@ import type { Translation } from '../../types';
 
 export const light: Translation = {
   'light.previewFailed': 'Impossible de lire l\'aperçu du son',
-  'light.configure': 'Configurer la lumière…',
+  'light.configure': 'Configurer la lumière',
   'light.delete': 'Supprimer la lumière',
   'light.turnOn': 'Allumer',
   'light.turnOff': 'Éteindre',
@@ -49,7 +49,7 @@ export const light: Translation = {
   'light.zone': 'Zone de lumière',
   'light.zoneTime': 'Moment de la journée dans la zone',
   'light.zoneName': 'Nom',
-  'light.zoneNamePlaceholder': 'Grotte, salle éclairée…',
+  'light.zoneNamePlaceholder': 'Grotte, salle éclairée',
   'light.zonesFull': { one: 'Une carte peut avoir {count} zone de lumière. Supprimez-en une pour en dessiner une autre.', other: 'Une carte peut avoir {count} zones de lumière. Supprimez-en une pour en dessiner une autre.' },
   'light.unavailable': 'L\'éclairage dynamique n\'a pas pu fonctionner sur ce périphérique graphique. Atlas affiche la ligne de vue sans lumière ni ombre.',
   'light.unavailableRetry': 'L\'éclairage dynamique n\'a pas pu fonctionner sur ce périphérique graphique. Atlas affiche la ligne de vue sans lumière ni ombre. Désactivez puis réactivez l\'éclairage dynamique pour réessayer.',

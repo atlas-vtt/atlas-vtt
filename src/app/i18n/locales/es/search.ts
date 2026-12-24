@@ -5,5 +5,5 @@ export const search: Translation = {
   'search.current': 'Búsqueda: {query}',
   'search.assets': 'Buscar recursos',
   'search.placeholderFilters': 'Buscar o cr:1-3',
-  'search.placeholder': 'Buscar…',
+  'search.placeholder': 'Buscar',
 };

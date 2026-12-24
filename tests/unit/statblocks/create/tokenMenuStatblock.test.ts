@@ -77,7 +77,7 @@ describe('the map token menu and statblocks', () => {
     const { app, store, rightClick } = setup();
     rightClick();
     const names = labels();
-    expect(names.indexOf('Create statblock')).toBe(names.indexOf('Link statblock…') + 1);
+    expect(names.indexOf('Create statblock')).toBe(names.indexOf('Link statblock') + 1);
 
     const create = entryNamed('Create statblock');
     if (create?.type !== 'submenu' || typeof create.children === 'function') throw new Error('expected the role menu');
@@ -90,7 +90,7 @@ describe('the map token menu and statblocks', () => {
     creation.onLinked?.(NATIVE);
     expect(store.getState().objects.tokens.w).toEqual(expect.objectContaining({ statblockPath: NATIVE }));
 
-    const link = entryNamed('Link statblock…');
+    const link = entryNamed('Link statblock');
     if (link?.type === 'item') void link.onClick();
     const dialog = vi.mocked(StatblockDialogService).mock.instances.at(-1) as unknown as { showStatblockDialog: ReturnType<typeof vi.fn> };
     expect(dialog.showStatblockDialog.mock.calls[0]?.[4]).toEqual(expect.objectContaining({ choices: expect.any(Array) }));
@@ -101,6 +101,6 @@ describe('the map token menu and statblocks', () => {
     const { rightClick } = setup(NATIVE);
     rightClick();
     expect(labels()).toContain('Edit token');
-    for (const label of ['Edit Statblock', 'Unlink statblock', 'Link statblock…', 'Create statblock']) expect(labels()).not.toContain(label);
+    for (const label of ['Edit Statblock', 'Unlink statblock', 'Link statblock', 'Create statblock']) expect(labels()).not.toContain(label);
   });
 });

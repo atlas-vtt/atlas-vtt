@@ -9,7 +9,7 @@ export const settings: Translation = {
   'settings.hotkeys.heading': 'Kartentastenkürzel',
   'settings.hotkeys.intro': 'Einzelne Tasten und Kombinationen',
   'settings.hotkeys.introDesc': 'Diese Tastenkürzel wirken nur in der aktiven Karte, außerhalb von Textfeldern und Dialogen. Wähle ein Kürzelfeld und drücke eine Taste oder Kombination. Esc bricht die Aufnahme ab. Entferne eine Belegung, bevor du ihre Taste einer anderen Aktion zuweist. Tasten für ein gehaltenes Widget wirken nur, solange du seine Zifferntaste hältst, daher dürfen sie eine Taste mit einem anderen Kürzel teilen.',
-  'settings.hotkeys.pressKey': 'Drücke eine Taste…',
+  'settings.hotkeys.pressKey': 'Drücke eine Taste',
   'settings.hotkeys.resetAll': 'Alle Tastenkürzel zurücksetzen',
   'settings.hotkeys.restore': 'Standard wiederherstellen',
   'settings.hotkeys.restoreFailed': 'Tastenkürzel konnte nicht wiederhergestellt werden',

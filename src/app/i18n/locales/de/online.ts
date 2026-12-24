@@ -137,7 +137,7 @@ export const online: Translation = {
   'online.removeFromCampaign': 'Aus der Kampagne entfernen',
   'online.removeTitle': '{name} aus der Kampagne entfernen',
   'online.rename': 'Umbenennen',
-  'online.renameMenu': 'Umbenennen…',
+  'online.renameMenu': 'Umbenennen',
   'online.renameNamed': '{name} umbenennen',
   'online.requireCode': 'Code verlangen',
   'online.rules.label': 'Regeln',

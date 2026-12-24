@@ -53,6 +53,7 @@ describe('dice in flight', () => {
     expect(loops).toHaveLength(1);
     const wheel = loops[0]!;
     expect(wheel.urls).toEqual(['wheel']);
+    expect(wheel.rate).toBe(voices.filter(v => v.urls[0] === 'spin').at(-1)!.rate);
     expect(wheel.when! + wheel.attack!).toBeLessThan(0.6);
     expect(wheel.loop!.until - wheel.loop!.release).toBeGreaterThan(2.6);
     expect(wheel.loop!.until).toBeLessThan(3.1);

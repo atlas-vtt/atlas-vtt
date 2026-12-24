@@ -9,7 +9,7 @@ export const settings = {
   'settings.hotkeys.heading': 'Map hotkeys',
   'settings.hotkeys.intro': 'Single keys and combinations',
   'settings.hotkeys.introDesc': 'These shortcuts work only in the active map, outside text fields and dialogs. Select a shortcut field and press a key or combination. Escape cancels recording. Clear a binding before assigning its key to another action. Keys for a held widget work only while you hold its number key, so they can share a key with another shortcut.',
-  'settings.hotkeys.pressKey': 'Press a key…',
+  'settings.hotkeys.pressKey': 'Press a key',
   'settings.hotkeys.resetAll': 'Reset all hotkeys',
   'settings.hotkeys.restore': 'Restore default',
   'settings.hotkeys.restoreFailed': 'Could not restore shortcut',
