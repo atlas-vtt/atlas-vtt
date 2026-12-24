@@ -3,8 +3,8 @@
 // Overlay scrollbars (`src/app/ui/overlayScrollbars/`). Chromium has no overlay scrollbars of its own any more
 // (`overflow: overlay` is `auto`) and Obsidian styles `::-webkit-scrollbar`, so a native scrollbar takes width from
 // the area and the padding beside it looks lopsided. In Atlas' own scroll areas it takes none: the native one is
-// hidden and a thin thumb is drawn over the content at the inner edge, shown while the area scrolls and when the
-// pointer enters it, gone a second later.
+// hidden and a thin thumb is drawn over the content at the inner edge, shown while the area scrolls and while the
+// pointer is at that edge, gone a second later.
 
 // Atlas' scroll areas: an element with an `atlas-` class, of a tag that can hold a shadow root (`SCROLLBAR_HOST_TAGS`
 // in `scrollAreas.ts`, keep both alike). Obsidian's own scroll areas and text fields keep their scrollbars. So do

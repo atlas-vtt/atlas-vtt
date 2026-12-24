@@ -35,7 +35,6 @@ export const creator: Translation = {
   'creator.map.ready': { one: '{count} mapa pronto', other: '{count} mapas prontos' },
   'creator.noCollections': 'Nenhuma coleção encontrada',
   'creator.none': 'Nenhuma',
-  'creator.reduction': 'O arquivo salvo é {percent}% menor que o enviado',
   'creator.removeSelected': 'Remover selecionados',
   'creator.replaceImage': 'Substituir imagem',
   'creator.resetCrop': 'Redefinir recorte',

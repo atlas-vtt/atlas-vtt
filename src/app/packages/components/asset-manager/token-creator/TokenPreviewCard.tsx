@@ -11,6 +11,7 @@ import { LabelTooltip } from '../../primitives/tooltip';
 import { Skeleton } from '../../primitives/Skeleton';
 import { clampImagePosition, cropReset, renderedImageRect } from './cropMath';
 import type { ImageAspect } from './cropMath';
+import type { ScaleDown } from '../../../../imageProcessing/imageJob';
 import { clampZoom, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './types';
 import type { CreatorMode, ImagePosition, TokenPreview, TokenPreviewPatch } from './types';
 import { t } from '../../../../i18n';
@@ -65,24 +66,11 @@ function pixels(size: { width: number; height: number }): string {
   return `${size.width} × ${size.height}`;
 }
 
-/**
- * What the conversion did to the upload. A map that lost pixels says so with
- * its new size, since small labels may no longer be readable; token art always
- * shrinks to token size, so there the saved file size is the news.
- */
-function ConversionBadge({ preview, mode }: Pick<TokenPreviewCardProps, 'preview' | 'mode'>): React.JSX.Element | null {
-  const { scaledDown, compressionRatio } = preview;
-  if (mode === 'map' && scaledDown) {
-    return (
-      <LabelTooltip label={t('creator.scaledDown', { from: pixels(scaledDown.from) })}>
-        <div className="atlas-token-card__badge atlas-token-card__badge--scaled">{pixels(scaledDown.to)} px</div>
-      </LabelTooltip>
-    );
-  }
-  if (compressionRatio === undefined || compressionRatio <= 0) return null;
+/** A map that lost pixels in the conversion says so with its new size, since small labels may no longer be readable. */
+function ScaledDownBadge({ scaledDown }: { scaledDown: ScaleDown }): React.JSX.Element {
   return (
-    <LabelTooltip label={t('creator.reduction', { percent: compressionRatio })}>
-      <div className="atlas-token-card__badge">−{compressionRatio}%</div>
+    <LabelTooltip label={t('creator.scaledDown', { from: pixels(scaledDown.from) })}>
+      <div className="atlas-token-card__badge">{pixels(scaledDown.to)} px</div>
     </LabelTooltip>
   );
 }
@@ -220,7 +208,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
         </Button>
       </LabelTooltip>
 
-      <ConversionBadge preview={preview} mode={mode} />
+      {mode === 'map' && preview.scaledDown && <ScaledDownBadge scaledDown={preview.scaledDown} />}
     </div>
   );
 

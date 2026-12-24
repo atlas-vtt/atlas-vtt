@@ -35,7 +35,6 @@ export const creator: Translation = {
   'creator.map.ready': { one: '{count} carte prête', other: '{count} cartes prêtes' },
   'creator.noCollections': 'Aucune collection trouvée',
   'creator.none': 'Aucune',
-  'creator.reduction': 'Le fichier enregistré est {percent} % plus léger que l\'original',
   'creator.removeSelected': 'Retirer la sélection',
   'creator.replaceImage': 'Remplacer l\'image',
   'creator.resetCrop': 'Réinitialiser le recadrage',
