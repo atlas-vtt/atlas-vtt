@@ -53,7 +53,6 @@ describe('dice in flight', () => {
     anim.phase = 'throw';
     anim.tour.duration = 3.2;
     anim.w = [0, 0, 10 * Math.PI];
-    clock.currentTime = 0.25;
     const advance = (speed: number): void => {
       for (let frame = 0; frame < fps; frame++) {
         clock.currentTime += 1 / fps;
@@ -64,14 +63,18 @@ describe('dice in flight', () => {
     advance(2);
     const fast = clicks();
     expect(fast).toHaveLength(40);
+    expect(fast[0]).toBeLessThan(0.06);
     expect(fast[39]! - fast[0]!).toBeCloseTo(39 / 40);
     anim.w = [5 * Math.PI, 0, 0];
     advance(1);
     const slow = clicks().slice(fast.length);
     expect(slow).toHaveLength(10);
     expect(slow[9]! - slow[0]!).toBeCloseTo(0.9);
-    const rates = voices.filter(v => v.urls[0] === 'turn').map(v => v.rate);
-    expect(new Set(rates).size).toBe(1);
+    const turns = voices.filter(v => v.urls[0] === 'turn');
+    expect(new Set(turns.map(v => v.rate)).size).toBe(1);
+    expect(turns[0]!.gain).toEqual(turns[39]!.gain);
+    expect(turns[0]!.gain).toBeGreaterThan(1.25 * turns[40]!.gain);
+    expect(turns[40]!.gain).toEqual(turns[49]!.gain);
     anim.w = [0, 0, 0];
     advance(1);
     expect(clicks()).toHaveLength(50);
