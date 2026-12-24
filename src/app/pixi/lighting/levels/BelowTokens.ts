@@ -25,6 +25,8 @@ interface BelowArtHold {
 
 interface Shown {
   token: TokenEntity;
+  /** The token whose look is drawn: an earlier one while the next one's art is on its way, since a look changes with its art. */
+  worn: TokenEntity;
   group: Container;
   drawing: TokenLookDrawing;
   /** The token's own art as drawn, and the hold that keeps it from being destroyed while it is. */
@@ -60,7 +62,7 @@ export class BelowTokens {
   private readonly stopFollowingLooks = lookSource.onChange((change) => {
     let redrawn = false;
     for (const shown of this.shown.values()) {
-      if (!change.touches(shown.token)) continue;
+      if (!change.touches(shown.worn)) continue;
       this.draw(shown);
       redrawn = true;
     }
@@ -121,7 +123,7 @@ export class BelowTokens {
     drawing.motion.setSeen(false);
     group.addChild(drawing.behind, drawing.front);
     this.view.addChild(group);
-    const shown: Shown = { token, group, drawing, art: Texture.EMPTY, hold: null, path: '', next: null };
+    const shown: Shown = { token, worn: token, group, drawing, art: Texture.EMPTY, hold: null, path: '', next: null };
     this.shown.set(token.id, shown);
     return shown;
   }
@@ -130,15 +132,17 @@ export class BelowTokens {
     shown.token = token;
     shown.group.position.set(token.x, token.y);
     shown.group.zIndex = token.layer ?? 0;
-    this.draw(shown);
     const path = token.imagePath ?? '';
     if (path !== shown.path || (!shown.hold && !shown.next)) this.load(shown, path);
+    // Art that is here comes a moment later all the same, and a picture may be drawn before that
+    if (!shown.hold || !shown.next) shown.worn = token;
+    this.draw(shown);
   }
 
   /** The look as the map draws it (`syncTokenArtwork`), without the glass. */
   private draw(shown: Shown): void {
-    const { token } = shown;
-    const look = lookSource.shownLook(token);
+    const { token, worn } = shown;
+    const look = lookSource.shownLook(worn);
     shown.drawing.draw({
       look,
       diameter: computeTokenPixelSize(this.cellSize, token.size || 1),
@@ -172,6 +176,7 @@ export class BelowTokens {
     const previous = shown.hold;
     shown.hold = hold;
     shown.art = texture;
+    shown.worn = shown.token;
     hold.onReplaced((replaced) => {
       shown.art = replaced;
       this.draw(shown);

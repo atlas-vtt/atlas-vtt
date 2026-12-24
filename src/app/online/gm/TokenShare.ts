@@ -1,5 +1,4 @@
 import type { SharedLooks, SharedToken, SnapGrid } from '../protocol/index.ts';
-import { lookSource } from '../../tokenLooks/lookSource';
 import type { AssetStoring } from './assets/assetUses.ts';
 import { playable, type PlayerTokenSource, type SceneStore } from './atlasView.ts';
 import { Feed, type FeedPorts, type FeedScene } from './feed/Feed.ts';
@@ -9,10 +8,8 @@ import type { ListedTokens } from './mineShare.ts';
 import { sharedTokenMove, type TokenMoves } from './moveShare.ts';
 import type { SeatSource } from './seatSource.ts';
 import { SeenTokens } from './seenTokens.ts';
-import { TokenArtRefs } from './tokenArt.ts';
 import type { FileStamp } from './artRefs.ts';
-import { LookPictures } from './looks/lookPictures.ts';
-import { LookTable } from './looks/LookTable.ts';
+import { PlayerLooks } from './looks/playerLooks.ts';
 import { sharedTokens, snapGridOf } from './scenePicture.ts';
 import { NO_TOKEN_RULES, shownBadgeNumbers, type TokenRules } from './tokenUI.ts';
 import { levelObjects } from '../../levels/levelObjects';
@@ -44,7 +41,7 @@ export interface TokenSharePorts extends FeedPorts {
   /** How the tab's tokens move, or null while it cannot be read; without it players read a drag as its distance alone. */
   tokenMoves?(): TokenMoves | null;
   /** Which tokens are player tokens; without it every token is the GM's. */
-  seats?: Pick<SeatSource, 'claimOf'> | undefined;
+  seats?: (Pick<SeatSource, 'claimOf'> & Partial<Pick<SeatSource, 'ownerOf'>>) | undefined;
   /** The look-alike numbers players are shown changed (`badgeOf`): what shows them besides the token list is worked out again. */
   numbersChanged?(): void;
   /** Until when the live lane carries a held token's place, by the id players know it by (`LiveShare.carriedUntil`); without it every place goes in the list. */
@@ -61,6 +58,10 @@ export interface TokenSharePorts extends FeedPorts {
  * A drag's motion goes through the faster live lane (`LiveShare`), so drags do not send lists faster.
  */
 export const TOKEN_INTERVAL_MS = 66;
+
+/** The ring `worn` had on `now`, a token that may be of another size since. */
+const ringOn = (worn: SharedToken, now: SharedToken): SharedToken['ring'] =>
+  (worn.ring === null || worn.size === now.size ? worn.ring : { ...worn.ring, size: now.ring?.size ?? (worn.ring.size * now.size) / worn.size });
 
 /**
  * The tokens the players see in the shared scene, sent to all whenever they change (as deltas from
@@ -79,10 +80,8 @@ export class TokenShare {
   /** The ids players know the combatants beside the map by, by GM id, as the last list read them. */
   private besideAliases: ReadonlyMap<string, string> = new Map();
   private readonly aliases: Map<string, string>;
-  private readonly art: TokenArtRefs;
-  private readonly lookPictures: LookPictures;
-  /** The looks of the tokens in the list, which go with it. */
-  private readonly looks: LookTable;
+  /** The art and looks of the tokens in the list, whose table goes with it. */
+  private readonly looks: PlayerLooks<SharedToken>;
   /** The GM's look-alike numbers of the tokens players see, as the last list read them. */
   private numbers: ReadonlyMap<string, number> = new Map();
   /** Where the last list put each token, and the dragged ones it kept there. */
@@ -95,9 +94,7 @@ export class TokenShare {
     this.aliases = ports.aliases ?? new Map<string, string>();
     this.seen = new SeenTokens(() => ports.now());
     this.places = new ListedPlaces(ports, () => this.update());
-    this.art = new TokenArtRefs((path) => ports.readImage(path), () => this.update(), ports.stored);
-    this.lookPictures = new LookPictures((path) => ports.readImage(path), () => this.update(), ports.stored, ports.pictureStamp);
-    this.looks = new LookTable(() => ports.randomId(), this.lookPictures.of);
+    this.looks = new PlayerLooks(ports, () => this.update(), ringOn);
     // The lists go whole for a new scene, a joiner or a player who asks, else as deltas.
     this.feed = new Feed(ports, { interval: TOKEN_INTERVAL_MS, paceSends: true, sequenced: ['tokens'], build: (scene, out) => this.build(scene, out), reset: () => this.reset() });
   }
@@ -155,7 +152,7 @@ export class TokenShare {
 
   /** Reads every artwork again: its reference may go out another way now (without a stored id). */
   refreshArt(): void {
-    this.forgetArt();
+    this.looks.clear();
     this.update();
   }
 
@@ -194,14 +191,8 @@ export class TokenShare {
     this.places.reset();
     this.seen.reset();
     this.numbers = new Map();
-    this.forgetArt();
-    this.listed(null);
-  }
-
-  private forgetArt(): void {
-    this.art.clear();
-    this.lookPictures.clear();
     this.looks.clear();
+    this.listed(null);
   }
 
   private build(scene: FeedScene, out: FeedOut): void {
@@ -232,7 +223,7 @@ export class TokenShare {
     if (!playable(state) || state.mapPath === null || source === null) return null;
     const gridSize = source.getGridOptions()?.size ?? state.grid?.size;
     if (gridSize === undefined || !(gridSize > 0)) return null;
-    if (this.lookPictures.stale()) this.looks.clear();
+    this.looks.refresh();
     const gmIds = new Map<string, string>();
     const { mapPath } = state;
     const seats = this.ports.seats;
@@ -270,12 +261,9 @@ export class TokenShare {
       turn,
       held,
       move: (token) => sharedTokenMove(turnState, moves, token, settings.limitMoves === true),
-      art: (path) => this.art.art(path),
-      video: (path) => this.art.video(path),
-      look: (token) => {
-        const shown = lookSource.shownLook(token);
-        return { shown, name: this.looks.nameOf(shown) };
-      },
+      art: this.looks.art,
+      video: this.looks.video,
+      look: this.looks.look,
       alias: (id) => {
         const alias = this.alias(id);
         gmIds.set(alias, id);
@@ -290,7 +278,12 @@ export class TokenShare {
       const alias = this.besideAlias(id);
       return alias === undefined ? [] : [[id, alias]];
     }));
-    const worn = this.looks.share(this.places.keep(tokens, state.heldTokens, (alias) => this.listedIds.get(alias)));
-    return { tokens: worn.tokens, looks: worn.table, cell: gridSize, snap: snapGridOf(state.grid), aliases, beside, seenChanged };
+    const worn = this.looks.keep(tokens.flatMap((told) => {
+      const id = gmIds.get(told.id);
+      const token = id === undefined ? undefined : everyToken[id];
+      return token === undefined ? [] : [{ token, imagePath: shown.get(token.id)?.imagePath, told }];
+    }));
+    const { table, wear } = this.looks.tableOf(worn);
+    return { tokens: this.places.keep(worn.map(wear), state.heldTokens, (alias) => this.listedIds.get(alias)), looks: table, cell: gridSize, snap: snapGridOf(state.grid), aliases, beside, seenChanged };
   }
 }

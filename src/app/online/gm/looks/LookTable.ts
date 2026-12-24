@@ -55,15 +55,14 @@ export class LookTable {
     return name ?? undefined;
   }
 
-  /** `tokens` and the table of the looks they name (`tableOf`), each token wearing none whose look is not in it. */
-  share<T extends Wearer>(tokens: readonly T[]): { readonly tokens: T[]; readonly table: SharedLooks } {
-    const { table, wear } = this.tableOf(tokens);
-    return { tokens: tokens.map(wear), table };
+  /** Whether every picture of `look` was read, or could not be: `nameOf` answers what it is called for good. */
+  isRead(look: ShownLook): boolean {
+    return this.nameOf(look) !== undefined || this.resolved.has(look);
   }
 
   /**
    * The table of the looks `tokens` name, and only those, at most `MAX_LOOKS` and `MAX_SHARED_RINGS`, with what takes
-   * the name off a token whose look is past them. A table without a look is no table at all, as an older GM sends.
+   * the name off a token whose look is past them. A table without a look says only that none is worn (`SharedLooks.keeps`).
    */
   tableOf<T extends Wearer>(tokens: readonly T[]): { readonly table: SharedLooks; readonly wear: (token: T) => T } {
     const looks: Record<string, SharedLook> = {};
@@ -82,7 +81,7 @@ export class LookTable {
       looks[name] = named.look;
     }
     return {
-      table: used.length === 0 ? {} : { ...(ringCount > 0 && { rings }), looks },
+      table: { keeps: true, ...(used.length > 0 && { ...(ringCount > 0 && { rings }), looks }) },
       wear: (token) => (token.look === undefined || Object.hasOwn(looks, token.look) ? token : plain(token)),
     };
   }

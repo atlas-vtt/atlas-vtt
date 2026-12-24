@@ -1,4 +1,4 @@
-import type { DrawMine, SharedLiquid } from '../protocol/index.ts';
+import type { DrawMine, SharedCombatant, SharedLiquid } from '../protocol/index.ts';
 import { FogCoverageCache } from '../../fog/FogCoverageCache';
 import type { FogCoverage } from '../../fog/fogCoverage';
 import { readSceneWeather } from '../../lighting/sceneWeather';
@@ -11,7 +11,9 @@ import { AnnotationTelling } from './annotationTelling.ts';
 import type { MaskDecoder } from './exploredMaskAlpha.ts';
 import { Feed, type FeedPorts, type FeedScene } from './feed/Feed.ts';
 import type { FeedOut } from './feed/feedOutbox.ts';
-import { sharedInitiative } from './initiativeInputs.ts';
+import { sharedInitiative, type InitiativeCard } from './initiativeInputs.ts';
+import { LastTold } from './looks/lastTold.ts';
+import type { SeatSource } from './seatSource.ts';
 import { sharedDoors, sharedGrid, type ToldAbove, type ToldAnnotationLists } from './mapLayerInputs.ts';
 import type { MapSize } from './moveCheck.ts';
 import { ReadablePins, type ListedPin } from './pins/ReadablePins.ts';
@@ -20,7 +22,7 @@ import type { VaultImage } from './TokenShare.ts';
 import { WidgetShare } from './WidgetShare.ts';
 import { levelObjects } from '../../levels/levelObjects';
 import { levelMapKey } from '../../levels/sceneLevels';
-import { mapTokens } from '../../tokens/offMap';
+import { mapTokens, sceneTokens } from '../../tokens/offMap';
 import type { AtlasInputs } from './sceneSignal.ts';
 import type { NotePin } from '../../types';
 
@@ -32,6 +34,8 @@ export interface MapLayerSharePorts extends FeedPorts {
   readImage(path: string): Promise<VaultImage | null>;
   /** How players are handed assets the store keeps for them. */
   stored?: AssetStoring | undefined;
+  /** Who owns which token: a card of one given to another player keeps none of its last art. */
+  seats?: Partial<Pick<SeatSource, 'ownerOf'>> | undefined;
   /** A new alias: 24 hex characters from the cryptographic source. */
   randomId(): string;
   /** The log entry that tells who found the pin `pinId` of the map `mapPath`, or null while nobody has. */
@@ -86,6 +90,8 @@ export class MapLayerShare {
   readonly feed: Feed;
   private readonly fog = new FogCoverageCache();
   private readonly art: ArtRefs;
+  /** The cards of the initiative list, each in its last art and ring while the next art is read. */
+  private readonly cards: LastTold<SharedCombatant>;
   private readonly widgets: WidgetShare;
   private readonly pins: ReadablePins;
   /** What players are told of the drawings and texts. */
@@ -102,6 +108,7 @@ export class MapLayerShare {
   constructor(private readonly store: SceneStore, private readonly ports: MapLayerSharePorts) {
     this.annotations = new AnnotationTelling({ now: () => ports.now(), map: () => ports.map?.() ?? null, decodeMask: ports.decodeMask, memory: ports.memoryMask, changed: () => this.update() });
     this.art = new ArtRefs((path) => ports.readImage(path), () => this.update(), ports.stored);
+    this.cards = new LastTold(ports, () => this.update(), (now, { art, ring }) => ({ ...now, art, ring }));
     this.pins = new ReadablePins(() => ports.randomId());
     this.liquids = new SharedLiquids(() => ports.randomId());
     this.widgets = new WidgetShare(store, { ...ports, showWidgets: () => ports.atlas().settings.showWidgets });
@@ -128,8 +135,21 @@ export class MapLayerShare {
 
   /** Reads every portrait again: its reference may go out another way now (without a stored id). */
   refreshArt(): void {
-    this.art.clear();
+    this.forgetArt();
     this.update();
+  }
+
+  private forgetArt(): void {
+    this.art.clear();
+    this.cards.keep([]);
+  }
+
+  /** What is told of the initiative's cards now. */
+  private keepCards(cards: readonly InitiativeCard[]): SharedCombatant[] {
+    const tokens = sceneTokens(levelObjects(this.store.getState()));
+    return this.cards.keep(cards.map(({ entryId, tokenId, art, told }) => ({
+      key: entryId, owner: tokenId === undefined ? undefined : this.ports.seats?.ownerOf?.(tokenId, tokens[tokenId]), read: art === '' || !this.art.pending(art), told,
+    })));
   }
 
   private reset(scene: FeedScene | null): void {
@@ -140,7 +160,7 @@ export class MapLayerShare {
     this.annotationsTimer = undefined;
     this.liquids.clear();
     this.liquidsSent = null;
-    this.art.clear();
+    this.forgetArt();
     this.pins.clear();
     this.pinsSeen = null;
     this.fog.reset();
@@ -163,7 +183,10 @@ export class MapLayerShare {
       tokenAlias: (tokenId) => this.ports.tokenAlias?.(tokenId),
       besideAlias: (tokenId) => this.ports.besideAlias?.(tokenId),
       art: (path) => this.art.get(path),
+      keep: (cards) => this.keepCards(cards),
     });
+    // A list players are not shown leaves nothing for the next.
+    if (list === null) this.cards.keep([]);
     out.send({ t: 'initiative', scene: scene.id, list });
     this.tellPins(state);
     const pins = this.readablePins(state, source, fog);

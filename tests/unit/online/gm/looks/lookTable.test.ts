@@ -82,7 +82,7 @@ describe('the looks players are sent', () => {
     expect(Object.keys(sent.looks ?? {})).toEqual([oak]);
     expect(sent.rings).toBeUndefined();
     expect(own).toBeDefined();
-    expect(table.tableOf([{}, {}]).table).toEqual({});
+    expect(table.tableOf([{}, {}]).table).toEqual({ keeps: true });
   });
 
   it('keeps the name of a look worn, and its entry, however many other looks were named meanwhile', () => {
@@ -93,7 +93,7 @@ describe('the looks players are sent', () => {
       for (let index = 0; index < 4096; index++) table.nameOf(looked({ ring: 'atlas:oak', background: { colour: `#${(round * 4096 + index).toString(16).padStart(6, '0')}` } }));
       // Each list names the look worn as before, the whole of it there.
       expect(table.nameOf(worn)).toBe(name);
-      const { table: sent } = table.share([{ look: table.nameOf(worn) }]);
+      const { table: sent } = table.tableOf([{ look: table.nameOf(worn) }]);
       expect(sent.looks?.[name ?? '']?.over).toBe('top');
       expect(sent.rings?.[sent.looks?.[name ?? '']?.ring ?? '']?.picture).toEqual(ref('a'));
     }
@@ -102,7 +102,8 @@ describe('the looks players are sent', () => {
   it('takes the name off tokens whose looks are past the most a table holds', () => {
     const table = new LookTable(randomId, pictures({}));
     const shifted = Array.from({ length: MAX_LOOKS + 3 }, (_, index) => ({ id: index, lookColour: '#aa0000', look: table.nameOf(looked({ ring: 'atlas:oak', over: 'top', effects: [], background: { colour: `#${index.toString(16).padStart(6, '0')}` } })) }));
-    const { tokens: worn, table: sent } = table.share(shifted);
+    const { wear, table: sent } = table.tableOf(shifted);
+    const worn = shifted.map(wear);
     expect(Object.keys(sent.looks ?? {})).toHaveLength(MAX_LOOKS);
     // A token that wears none takes no colour for it either.
     expect(worn.filter(({ look }) => look === undefined).every((token) => !('lookColour' in token))).toBe(true);
