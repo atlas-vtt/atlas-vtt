@@ -41,25 +41,28 @@ export function toward(degrees: number): readonly [number, number] {
   return [Math.sin(radians), -Math.cos(radians)];
 }
 
-/** A step this wide between two points at `OUT` times the reach leaves nothing within the reach out. */
-const STEP = 45;
-const OUT = 1.1;
+/**
+ * How the slice is cut out of the art drawn a second time, over the ring. The art lies whole under it already, so the
+ * copy starts just inside the ring: from the token's centre on it would lay the art's soft shadows down twice and cover
+ * what lies on the art, and the part the ring closes would stand out as a wedge of another shade. It comes in between
+ * two radii, and at its two ends over some degrees, where a shadow that falls on the ring would else stop at a line.
+ */
+export interface ArcCut {
+  readonly arc: OverArc;
+  /** The copy is not there within `none` of the token's centre, and all there from `full`. */
+  readonly none: number;
+  readonly full: number;
+}
+
+/** Degrees the art takes to come in from an end of its slice. */
+export const SOFT_END = 3;
+/** The copy comes in between these, by the radius of the ring's opening: past the shade the inner edge of a ring casts on the art. */
+const COMES_IN = { none: 0.85, full: 0.92 } as const;
+
+export const arcCut = (arc: OverArc, opening: number): ArcCut => ({ arc, none: opening * COMES_IN.none, full: opening * COMES_IN.full });
 
 /** The corner of `box` farthest from the token's centre. */
 const reachOf = ({ x, y, width, height }: LookBox): number => Math.hypot(Math.max(Math.abs(x), Math.abs(x + width)), Math.max(Math.abs(y), Math.abs(y + height)));
-
-/** The slice's outer points, from one side to the other, past everything of `box`. */
-function rim({ at, width }: OverArc, box: LookBox): (readonly [number, number])[] {
-  const steps = Math.ceil(width / STEP);
-  const reach = reachOf(box) * OUT;
-  return Array.from({ length: steps + 1 }, (_, step) => {
-    const [x, y] = toward(at - width / 2 + (width * step) / steps);
-    return [x * reach, y * reach] as const;
-  });
-}
-
-/** The slice as one outline around all it holds of `box`: the token's centre, then its rim. */
-export const arcOutline = (arc: OverArc, box: LookBox): Polygon => [0, 0, ...rim(arc, box).flat()];
 
 /** `polygon` (convex) cut by the half plane where `inside` holds, the edges met where `cross` says. */
 function cut(polygon: Polygon, inside: (x: number, y: number) => boolean, cross: (ax: number, ay: number, bx: number, by: number) => [number, number]): Polygon {
@@ -89,11 +92,46 @@ export function withinBox(polygon: Polygon, box: LookBox): Polygon {
   return cut(out, (_, y) => y <= bottom, atY(bottom));
 }
 
-/** What the slice holds of `box`, in convex pieces side by side. */
-export function arcPieces(arc: OverArc, box: LookBox): Polygon[] {
-  const points = rim(arc, box);
-  return points.slice(1).flatMap((point, index) => {
-    const piece = withinBox([0, 0, ...points[index]!, ...point], box);
-    return piece.length >= 6 ? [piece] : [];
-  });
+/** Shades between nothing and the whole art where it comes in: finer than a map shows. */
+const SHADES = 5;
+/** The widest one piece reaches around the centre, so its straight inner edge follows the ring. */
+const STEP = 12;
+/** So far past the reach that a piece's straight outer edge leaves nothing of the art out. */
+const OUT = 1.1;
+
+/** What a slice holds of the art at one strength: convex pieces side by side, none of them under another shade's. */
+export interface ArcShade {
+  readonly alpha: number;
+  readonly pieces: readonly Polygon[];
+}
+
+/** The slice's segments around the centre, each with its shade (`SHADES` for whole): finer ones at its two soft ends. */
+function segments({ at, width }: OverArc): { from: number; to: number; shade: number }[] {
+  const start = at - width / 2;
+  const soft = SOFT_END / SHADES;
+  const whole = width - 2 * SOFT_END;
+  const steps = Math.ceil(whole / STEP);
+  return [
+    ...Array.from({ length: SHADES }, (_, i) => ({ from: start + i * soft, to: start + (i + 1) * soft, shade: i })),
+    ...Array.from({ length: steps }, (_, i) => ({ from: start + SOFT_END + (whole * i) / steps, to: start + SOFT_END + (whole * (i + 1)) / steps, shade: SHADES })),
+    ...Array.from({ length: SHADES }, (_, i) => ({ from: start + width - (i + 1) * soft, to: start + width - i * soft, shade: i })),
+  ];
+}
+
+/** What the cut holds of art laid over `box`, by strength; strengths that hold nothing are left out. */
+export function arcShades({ arc, none, full }: ArcCut, box: LookBox): ArcShade[] {
+  const far = Math.max(reachOf(box), full) * OUT;
+  const radiusOf = (shade: number): number => none + ((full - none) * shade) / SHADES;
+  const pieces: Polygon[][] = Array.from({ length: SHADES + 1 }, () => []);
+  for (const { from, to, shade } of segments(arc)) {
+    const [ax, ay] = toward(from);
+    const [bx, by] = toward(to);
+    const add = (level: number, near: number, away: number): void => {
+      const piece = withinBox([ax * near, ay * near, bx * near, by * near, bx * away, by * away, ax * away, ay * away], box);
+      if (piece.length >= 6) pieces[level]!.push(piece);
+    };
+    for (let inner = 0; inner < shade; inner++) add(inner, radiusOf(inner), radiusOf(inner + 1));
+    add(shade, radiusOf(shade), far);
+  }
+  return pieces.flatMap((held, shade) => (held.length > 0 ? [{ alpha: shade === SHADES ? 1 : (shade + 0.5) / SHADES, pieces: held }] : []));
 }

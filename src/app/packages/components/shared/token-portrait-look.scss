@@ -55,13 +55,14 @@
   mask: var(--atlas-look-back-shape, none) center / 100% 100% no-repeat;
 }
 
-// The art again over the ring: its part above the token's centre, or what its painted mask keeps.
+// The art again over the ring: the slice it comes out in (two masks, both of which must let it through), or what its painted mask keeps.
 .atlas-token-portrait--over::after {
   inset: var(--atlas-look-over);
   background: var(--atlas-look-over-image) center / var(--atlas-look-over-size, contain) no-repeat;
-  clip-path: var(--atlas-look-over-cut, none);
   -webkit-mask: var(--atlas-look-over-mask, none) center / var(--atlas-look-over-size, contain) no-repeat;
   mask: var(--atlas-look-over-mask, none) center / var(--atlas-look-over-size, contain) no-repeat;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 // Too small to read a face beside its wings: what reaches past the band is cut off round.

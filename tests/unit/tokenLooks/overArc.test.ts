@@ -1,16 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { movedArc } from '../../../src/app/ringPanel/OverArcHandles';
-import { arcOf, arcOutline, arcPieces, overArc, type OverArc, type Polygon } from '../../../src/app/tokenLooks/overArc';
+import { arcCut, arcOf, arcShades, overArc, SOFT_END, type ArcShade, type OverArc, type Polygon } from '../../../src/app/tokenLooks/overArc';
 import { readTokenLook } from '../../../src/app/tokenLooks/readLook';
 
-const area = (polygon: Polygon): number => {
-  let sum = 0;
-  for (let i = 0; i < polygon.length; i += 2) {
-    const j = (i + 2) % polygon.length;
-    sum += polygon[i]! * polygon[j + 1]! - polygon[j]! * polygon[i + 1]!;
-  }
-  return Math.abs(sum) / 2;
-};
 /** Whether a point lies in a slice, by its direction alone. */
 const inSlice = ({ at, width }: OverArc, x: number, y: number): boolean => {
   const direction = (Math.atan2(x, -y) * 180) / Math.PI;
@@ -27,25 +19,41 @@ const holds = (polygon: Polygon, x: number, y: number): boolean => {
   return true;
 };
 
+/** How much of the art a cut lets through at a point: nothing within the ring's inner edge, less toward its ends. */
+const strengthAt = (shades: readonly ArcShade[], x: number, y: number): number =>
+  shades.reduce((all, { alpha, pieces }) => all + (pieces.some((piece) => holds(piece, x, y)) ? alpha : 0), 0);
+
 describe('where the art comes over the ring', () => {
   const box = { x: -60, y: -90, width: 140, height: 200 };
+  const OPENING = 30;
 
-  it.each([[0, 180], [135, 90], [300, 20], [200, 340], [45, 250]])('holds of the art just what lies toward %i°, %i° wide', (at, width) => {
+  it.each([[0, 180], [135, 90], [300, 20], [200, 340], [45, 250]])('lets the art out just toward %i°, %i° wide, from the ring on', (at, width) => {
     const arc = overArc(at, width);
-    const pieces = arcPieces(arc, box);
+    const shades = arcShades(arcCut(arc, OPENING), box);
     for (let x = box.x + 2.3; x < box.x + box.width; x += 9.7) {
-      for (let y = box.y + 1.9; y < box.y + box.height; y += 8.3) expect(pieces.some((piece) => holds(piece, x, y)), `${x}, ${y}`).toBe(inSlice(arc, x, y));
+      for (let y = box.y + 1.9; y < box.y + box.height; y += 8.3) {
+        const radius = Math.hypot(x, y);
+        const wanted = radius < OPENING * 0.84 || !inSlice(arc, x, y) ? 0 : radius > OPENING * 0.95 && inSlice({ at, width: width - 2 * SOFT_END }, x, y) ? 1 : null;
+        const strength = strengthAt(shades, x, y);
+        if (wanted === null) expect(strength).toBeLessThanOrEqual(1);
+        else expect(strength, `${x}, ${y}`).toBe(wanted);
+      }
     }
   });
 
-  it('covers the art once: a slice and what it leaves make the whole', () => {
-    const sum = (arc: OverArc): number => arcPieces(arc, box).reduce((all, piece) => all + area(piece), 0);
-    expect(sum(overArc(70, 130)) + sum(overArc(250, 230))).toBeCloseTo(box.width * box.height, 4);
+  it('comes in little by little at its ends and at the ring, no two shades over each other', () => {
+    const shades = arcShades(arcCut(overArc(0, 120), OPENING), box);
+    const across = Array.from({ length: 40 }, (_, step) => {
+      const [x, y] = [-1, 1].map((side) => side * 50 * (side < 0 ? Math.sin(((60 - step * 0.25) * Math.PI) / 180) : -Math.cos(((60 - step * 0.25) * Math.PI) / 180))) as [number, number];
+      return strengthAt(shades, x, y);
+    });
+    for (let i = 1; i < across.length; i++) expect(across[i]! - across[i - 1]!).toBeLessThan(0.25);
+    for (let i = 1; i < across.length; i++) expect(across[i]!).toBeGreaterThanOrEqual(across[i - 1]!);
+    expect([across[0]! < 0.2, across.at(-1)]).toEqual([true, 1]);
   });
 
-  it('holds nothing of art that lies on the other side, and is one outline from the token\'s centre', () => {
-    expect(arcPieces(overArc(180, 90), { x: -10, y: -80, width: 20, height: 30 })).toEqual([]);
-    expect(arcOutline(overArc(0, 180), box).slice(0, 2)).toEqual([0, 0]);
+  it('holds nothing of art that lies on the other side', () => {
+    expect(arcShades(arcCut(overArc(180, 90), OPENING), { x: -10, y: -80, width: 20, height: 30 })).toEqual([]);
   });
 
   it('is read from a stored look: the upper half as "top" was, and none from a mask or what makes no slice', () => {

@@ -224,6 +224,30 @@ describe('cuts that are no circle', () => {
   });
 });
 
+describe('art over the ring', () => {
+  it('leaves the art inside the ring as it is, the same where it comes out as where the ring closes it', async () => {
+    const shadow = picture(64, 64, (context) => {
+      context.fillStyle = 'rgba(0, 0, 255, 0.5)';
+      context.fillRect(0, 0, 64, 64);
+    });
+    looks = installTestLooks({
+      soft: look({
+        ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.5 } }), background: { kind: 'colour', colour: '#ffffff' },
+        over: { kind: 'arc', arc: { at: 0, width: 180 } }, art: { picture: { kind: 'vault', path: 'soft.png' }, scale: 2, x: 0, y: 0 },
+      }),
+    });
+    looks.files.set('band.png', wingedRingPicture('#ffdc00', 0.5));
+    looks.files.set('soft.png', shadow);
+    const soft = await token('soft');
+    const inside = (1.6 * footprintRing * 0.5) / 2;
+    await drawnWhen(() => expect(near(at(soft)(0, inside * 1.3), YELLOW)).toBe(true));
+    // Half through on white, wherever within the ring: laid down twice it would be darker above the centre
+    for (const [x, y] of [[0, -0.6], [0, 0.6], [0.4, -0.4], [-0.4, 0.4]] as const) expect(near(at(soft)(x * inside, y * inside), [128, 128, 255]), `${x}, ${y}`).toBe(true);
+    // And over the band above alone
+    expect(near(at(soft)(0, -inside * 1.3), YELLOW)).toBe(false);
+  });
+});
+
 describe('effects', () => {
   it('draws effects behind and in front, sized by the token, tinted in its colour, turned with it and grey when it is down', async () => {
     looks = installTestLooks({

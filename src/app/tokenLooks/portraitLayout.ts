@@ -1,6 +1,6 @@
 import { IRON_RING_ID } from './builtInRings';
 import { boxOf, layOutLook, type LaidPart, type LookBox, type LookClip } from './lookLayout';
-import { arcOutline, arcPieces } from './overArc';
+import { arcShades, SOFT_END, type ArcCut } from './overArc';
 import type { PictureRef, ShownBackground, ShownLook } from './shownLook';
 
 /** A token's look as a portrait draws it: what it shows, and where its pictures load from. */
@@ -64,7 +64,7 @@ export const PORTRAIT_PROPERTIES: readonly string[] = [
   '--atlas-look-art-x', '--atlas-look-art-y', '--atlas-look-art-w', '--atlas-look-art-h', '--atlas-look-art-fit', '--atlas-look-art-image',
   '--atlas-look-ring', '--atlas-look-ring-image',
   '--atlas-look-back', '--atlas-look-back-paint', '--atlas-look-back-clip', '--atlas-look-back-shape',
-  '--atlas-look-over', '--atlas-look-over-image', '--atlas-look-over-size', '--atlas-look-over-cut', '--atlas-look-over-mask',
+  '--atlas-look-over', '--atlas-look-over-image', '--atlas-look-over-size', '--atlas-look-over-mask',
 ];
 
 const number = (value: number): string => String(Math.round(value * 10000) / 10000);
@@ -81,10 +81,12 @@ function inset(box: LookBox, frame: LookBox): string {
   return [top, right, bottom, left].map(percent).join(' ');
 }
 
-/** A polygon around the token's centre (x, y pairs) as a clip path of what lies in `box`. */
-function outline(polygon: readonly number[], box: LookBox): string {
-  const points = Array.from({ length: polygon.length / 2 }, (_, i) => `${percent((polygon[i * 2]! - box.x) / box.width)} ${percent((polygon[i * 2 + 1]! - box.y) / box.height)}`);
-  return `polygon(${points.join(', ')})`;
+/** The cut of a slice (`ArcCut`) as two masks of what lies in `box`, both of which must let the art through. */
+function arcMask({ arc, none, full }: ArcCut, box: LookBox): string {
+  const centre = `${percent(-box.x / box.width)} ${percent(-box.y / box.height)}`;
+  const degrees = (value: number): string => `${number(value)}deg`;
+  const ends = `conic-gradient(from ${degrees(arc.at - arc.width / 2)} at ${centre}, transparent, black ${degrees(SOFT_END)} ${degrees(arc.width - SOFT_END)}, transparent ${degrees(arc.width)})`;
+  return `${ends}, radial-gradient(${percent(full / box.width)} ${percent(full / box.height)} at ${centre}, transparent ${percent(none / full)}, black)`;
 }
 
 function around(boxes: readonly LookBox[]): LookBox {
@@ -100,7 +102,7 @@ const clipBox = (clip: NonNullable<LookClip>): LookBox => ('radius' in clip ? { 
 /** What a part shows of itself: the art within its clip, or the slice of it over the ring. */
 function shownBox(part: LaidPart): LookBox | null {
   if (part.part === 'over' && part.cut !== 'mask') {
-    const pieces = arcPieces(part.cut, part.box);
+    const pieces = arcShades(part.cut, part.box).flatMap((shade) => shade.pieces);
     return pieces.length > 0 ? boxOf(pieces.flat()) : null;
   }
   if (part.part !== 'art' || part.clip === null) return part.box;
@@ -203,7 +205,7 @@ export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | 
         '--atlas-look-over': inset(part.box, view),
         '--atlas-look-over-image': cssUrl(shownArt),
         '--atlas-look-over-size': fitted,
-        ...(part.cut !== 'mask' && { '--atlas-look-over-cut': outline(arcOutline(part.cut, part.box), part.box) }),
+        ...(part.cut !== 'mask' && { '--atlas-look-over-mask': arcMask(part.cut, part.box) }),
         ...(mask !== null && { '--atlas-look-over-mask': cssUrl(mask) }),
       });
     } else if (part.part === 'effect') {

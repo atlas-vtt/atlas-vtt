@@ -1,7 +1,7 @@
-import { Graphics, Mesh, Sprite, type Container, type MeshGeometry, type Shader, type Texture } from 'pixi.js';
-import type { OverArc } from '../../../tokenLooks/overArc';
-import { arcGeometry } from './clipGeometry';
+import { Container, Graphics, Mesh, Sprite, type MeshGeometry, type Shader, type Texture } from 'pixi.js';
 import type { LookBox } from '../../../tokenLooks/lookLayout';
+import { arcShades, type ArcCut } from '../../../tokenLooks/overArc';
+import { piecesGeometry } from './clipGeometry';
 import { destroyTree } from '../../utils/destroyTree';
 
 /** One display object of a token's look and where its centre lies on the unturned token, so a turn carries it round. */
@@ -30,11 +30,15 @@ export function turnPart(part: DrawnPart, rotation: number): void {
  * and a shader left over keeps listening to the pictures it was bound to. The shader's program stays for the next.
  */
 export function destroyPart(part: DrawnPart): void {
-  const mesh: Mesh<MeshGeometry, Shader> | null = part.view instanceof Mesh ? part.view : null;
-  const own = mesh && { geometry: mesh.geometry, shader: mesh.shader };
+  const own = [part.view, ...part.view.children].flatMap((view) => {
+    const mesh: Mesh<MeshGeometry, Shader> | null = view instanceof Mesh ? view : null;
+    return mesh ? [{ geometry: mesh.geometry, shader: mesh.shader }] : [];
+  });
   destroyTree(part.view);
-  own?.shader?.destroy();
-  own?.geometry.destroy(true);
+  for (const { geometry, shader } of own) {
+    shader?.destroy();
+    geometry.destroy(true);
+  }
 }
 
 const centreOf = (box: LookBox): { x: number; y: number } => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
@@ -55,10 +59,16 @@ export function meshPart(texture: Texture, geometry: MeshGeometry, label: string
   return { view: mesh, x: 0, y: 0 };
 }
 
-/** What the slice `arc` holds of a picture laid over `box`; null where that is nothing. */
-export function slicePart(texture: Texture, arc: OverArc, box: LookBox, label: string): DrawnPart | null {
-  const geometry = arcGeometry(arc, box);
-  return geometry && meshPart(texture, geometry, label);
+/** What the slice `cut` holds of a picture laid over `box`, a mesh for each of its shades, so it stays in the batch; null where that is nothing. */
+export function slicePart(texture: Texture, cut: ArcCut, box: LookBox, label: string): DrawnPart | null {
+  const shades = arcShades(cut, box);
+  if (shades.length === 0) return null;
+  const view = new Container({ label, eventMode: 'none', interactiveChildren: false });
+  for (const { alpha, pieces } of shades) {
+    const mesh = view.addChild(new Mesh({ geometry: piecesGeometry(pieces, box), texture, eventMode: 'none' }));
+    mesh.alpha = alpha;
+  }
+  return { view, x: 0, y: 0 };
 }
 
 /**

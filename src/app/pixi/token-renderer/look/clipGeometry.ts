@@ -1,6 +1,6 @@
 import { buildCircle, Circle, MeshGeometry } from 'pixi.js';
 import type { LookBox } from '../../../tokenLooks/lookLayout';
-import { arcPieces, withinBox, type OverArc, type Polygon } from '../../../tokenLooks/overArc';
+import { withinBox, type Polygon } from '../../../tokenLooks/overArc';
 
 /** A picture laid over `box`, drawn where `positions` (around the token's centre) lie, as `indices` joins them. */
 function fan(positions: Float32Array, box: LookBox, indices: Uint32Array): MeshGeometry {
@@ -41,10 +41,8 @@ export function discGeometry(radius: number, box: LookBox): MeshGeometry {
   return fan(Float32Array.from(cutRing), box, fanIndices(cutRing.length / 2, false));
 }
 
-/** What the slice `arc` around the token's centre holds of the picture laid over `box`; null where that is nothing. */
-export function arcGeometry(arc: OverArc, box: LookBox): MeshGeometry | null {
-  const pieces = arcPieces(arc, box);
-  if (pieces.length === 0) return null;
+/** The picture laid over `box`, drawn where the convex `pieces` lie. */
+export function piecesGeometry(pieces: readonly Polygon[], box: LookBox): MeshGeometry {
   const indices: number[] = [];
   let first = 0;
   for (const piece of pieces) {

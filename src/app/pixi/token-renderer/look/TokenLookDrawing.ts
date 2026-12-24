@@ -72,9 +72,9 @@ export class TokenLookDrawing {
     return last?.look.ring ? getTokenRingOuterDiameter(last.diameter, last.inset) * last.ringScale : null;
   }
 
-  /** The disc the art is cut to, where it is one: glass lies over it. */
+  /** The disc the art is cut to, where it is one and no art comes over the ring: glass lies over it, and would end at a line there. */
   get artDisc(): number | null {
-    const art = this.drawnLayout?.parts.find((part) => part.part === 'art');
+    const art = this.last?.look.over && this.last.look.ring ? undefined : this.drawnLayout?.parts.find((part) => part.part === 'art');
     return art?.part === 'art' && art.clip && 'radius' in art.clip ? art.clip.radius * 2 : null;
   }
 
