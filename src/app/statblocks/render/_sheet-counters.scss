@@ -1,13 +1,16 @@
 @use '../../../../styles/tokens' as *;
+@use 'sheet-buttons';
 
 // Counters in the native card: a small cell per row of limited uses, its name
 // over its pips (filled: left, hollow: used), cells wrapping three or four to
 // a line of a column.
 
+$counter-button-size: 20px;
+
 $pip: 9px;
 $pip-hit: 18px;
 $step: 20px;
-$cell-min: 5.5em;
+$cell-min: 8em;
 
 .atlas-sb-sheet {
   .atlas-sb-counters__body {
@@ -22,18 +25,50 @@ $cell-min: 5.5em;
     gap: $spacing-s;
   }
 
+  .atlas-sb-counter-editor {
+    display: flex;
+    align-items: end;
+    gap: $spacing-xs;
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: $spacing-xs;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+    }
+
+    [role='alert'] {
+      color: var(--text-error);
+    }
+  }
+
   .atlas-sb-counter {
     display: flex;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
+    padding: 4px;
   }
 
-  // A long name wraps rather than losing its end: it may be what tells two rows apart.
+  .atlas-sb-counter__header {
+    display: flex;
+    align-items: center;
+    gap: $spacing-xs;
+    min-width: 0;
+    height: 20px
+  }
+
+  // Keep the old name class for statblocks sent by an older GM screen.
+  .atlas-sb-counter__label,
   .atlas-sb-counter__name {
+    min-width: 0;
     color: var(--text-muted);
     font-size: $font-ui-smaller;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-grow: 1;
   }
 
   .atlas-sb-counter__pips {
@@ -73,11 +108,91 @@ $cell-min: 5.5em;
     gap: $spacing-xs;
     min-height: $pip-hit;
   }
+
+  .atlas-sb-counter-editor__max,
+  .atlas-sb-counter-editor__name {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-xs;
+    color: var(--text-muted);
+    font-size: $font-ui-smaller;
+
+    &>span {
+      width: 100%;
+    }
+  }
+
+  .atlas-sb-counter-editor__name {
+    flex-grow: 1;
+  }
+
+  input.atlas-sb-counter-editor__name-input,
+  input.atlas-sb-counter-editor__max-input {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: $pip-hit;
+    height: 30px;
+
+    padding: $spacing-s;
+    border: $border-width-s solid var(--background-modifier-border);
+    border-radius: $radius-m;
+    background: var(--background-primary);
+    color: var(--text-normal);
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    text-align: start;
+    background: var(--background-modifier-form-field);
+    transition: border-color $transition-fast $transition-ease, box-shadow $transition-fast $transition-ease;
+
+    &[aria-invalid='true'] {
+      border-color: var(--text-error);
+    }
+
+    &:focus-within {
+      outline: none;
+      border-color: var(--interactive-accent);
+      box-shadow: 0 0 0 2px color-mix(in oklch, var(--interactive-accent) 20%, transparent);
+    }
+  }
+
+  input.atlas-sb-counter-editor__name-input {
+    width: 100%;
+  }
+
+  input.atlas-sb-counter-editor__max-input {
+    width: 2.5em;
+    text-align: center;
+  }
+
+  span.atlas-sb-counter-editor__max-label {
+    text-align: center;
+  }
 }
 
 // Buttons in the card take none of the theme's button look: the pips are the control. A linked statblock (a hover
 // preview, which stands outside Atlas' own elements, and the DM screen) presses them too.
 :is(.atlas-vtt-plugin, .atlas-linked-statblock) .atlas-sb-sheet {
+  button.atlas-sb-counter__settings,
+  button.atlas-sb-counter__delete
+  {
+    @include sheet-buttons.quiet-button;
+    flex: none;
+    margin: 0;
+
+    width: $counter-button-size;
+    height: $counter-button-size;
+  }
+
+  button.atlas-sb-counter__delete {
+    justify-content: center;
+    background: var(--color-red);
+    color: var(--text-on-accent);
+
+    &:hover:not(:disabled) {
+      color: var(--text-on-accent);
+    }
+  }
+
   button.atlas-sb-counter__pip-button,
   button.atlas-sb-counter__step {
     display: inline-flex;
@@ -134,4 +249,11 @@ $cell-min: 5.5em;
     width: $step;
     height: $step;
   }
+}
+
+.atlas-vtt-plugin .atlas-sb-sheet .atlas-sb-counters__cells > button.atlas-sb-add-counter--grid {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
 }

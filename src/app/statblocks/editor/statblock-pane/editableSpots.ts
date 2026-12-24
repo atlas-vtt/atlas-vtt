@@ -15,7 +15,7 @@ import { shownTable } from '../../render/values/shownTable';
 
 /** Types the pane edits in place; a Table cell by cell, pairs and the rest as text. */
 const EDITABLE_TYPES: ReadonlySet<FieldType> = new Set<FieldType>([
-  'text', 'markdown', 'number', 'rating', 'dice', 'choice', 'list', 'scores', 'entries', 'pairs', 'image', 'spells',
+  'text', 'markdown', 'number', 'rating', 'dice', 'choice', 'list', 'scores', 'entries', 'counters', 'pairs', 'image', 'spells',
 ]);
 
 /** One value the pane can edit: a field, in the block whose values show it. */
@@ -41,7 +41,7 @@ function blockKeys(block: TemplateBlock): FieldKey[] {
     // Each number of a Metric is filled in on its own, in its own place (`ValueSlot`'s `field`).
     case 'metric': return block.fields.filter((key) => key !== '');
     case 'text': return block.field ? [block.field] : [];
-    case 'scores': case 'tags': case 'entries': case 'pairs': case 'track': case 'image': case 'spells':
+    case 'scores': case 'tags': case 'entries': case 'counters': case 'pairs': case 'track': case 'image': case 'spells':
       return [block.field];
     default: return [];
   }

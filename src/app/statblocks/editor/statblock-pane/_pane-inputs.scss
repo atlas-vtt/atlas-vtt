@@ -19,12 +19,17 @@
     }
 
     // A list that holds abilities washes the one pointed at (interaction.scss); a Table, as Obsidian's, washes nothing.
-    &:hover:not(:has([data-item-key], [data-table-live])) {
+    &:hover:not([data-block='counters']):not(:has([data-item-key], [data-table-live])) {
       background-color: var(--background-modifier-hover);
 
       &:not([data-block='metric']) {
         box-shadow: 0 0 0 $spacing-xs var(--background-modifier-hover);
       }
+    }
+
+    &[data-block='counters'] .atlas-sb-counter:hover {
+      border-radius: $control-inset-radius;
+      background-color: var(--background-modifier-hover);
     }
 
     &:focus-visible {

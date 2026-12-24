@@ -6,6 +6,9 @@ import type { ResourceDefinition, ResourceHolder, ResourceValue } from './resour
 import { visibleResources } from './visibleResources';
 import { trackedMax, trackedValue } from '../statblocks/values/trackedNumbers';
 import { isCollectionResource } from './trackedResources';
+import { isDrawnCounter, shownCounterRows } from '../statblocks/values/counterValues';
+import { toFieldValue } from '../statblocks/values/fieldValueOf';
+import { clampValue } from './resourceValues';
 
 /** One row of a token in the DM screen. */
 export interface TokenQuantity {
@@ -76,6 +79,27 @@ export function tokenQuantities(
       value: trackedValue(tracked, max, token.resources?.[tracked.key]),
       fills: tracked.counts === 'up',
       boxes: look.tracks.has(tracked.key) && fitsBoxes(max),
+    });
+  }
+
+  for (const field of look.counters ?? []) {
+    const rows = shownCounterRows(field, toFieldValue(monster[field.key]));
+    if (rows === null) continue;
+
+    rows.forEach((row, index) => {
+      if (!isDrawnCounter(row)) return;
+      const key = `${field.key}.${index}`;
+      if (quantities.has(key) || isDefined(key, key)) return;
+
+      const current = token.resources?.[key]?.current ?? row.max - row.used;
+      const max = row.max;
+      quantities.set(key, {
+        key,
+        label: row.name || field.key,
+        value: clampValue({ current, max }),
+        fills: true,
+        boxes: fitsBoxes(max),
+      });
     });
   }
 

@@ -42,6 +42,14 @@ function open(): { session: FakeSession; options: HTMLElement } {
 }
 
 describe('a Counters tile in the template editor', () => {
+  it('tracks a Counters block with the DM Screen switch', () => {
+    const { session, options } = open();
+    const tracked = within(options).getByRole('switch', { name: 'Tracked' });
+    expect(tracked.getAttribute('aria-checked')).not.toBe('true');
+    fireEvent.click(tracked);
+    expect(session.template.layout.blocks.find((block) => block.id === 'slots001')).toMatchObject({ tracked: true });
+  });
+
   it('makes a Counters property when a new tile is named', () => {
     expect(newFieldFor({ id: 'slots002', type: 'counters', field: '' }, 'ki', 'Ki')).toEqual({ key: 'ki', label: 'Ki', type: 'counters' });
   });

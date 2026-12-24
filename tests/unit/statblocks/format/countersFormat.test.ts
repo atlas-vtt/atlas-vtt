@@ -75,6 +75,16 @@ describe('Counters in the template file', () => {
     expect(JSON.parse(serializeTemplate(template))).toEqual(earlier);
   });
 
+  it('keeps the switch that shows a Counters block on the GM screen, written only while it is on', () => {
+    const on = { ...FILE, layout: { maxColumns: 1, blocks: [{ ...FILE.layout.blocks[0], tracked: true }] } };
+    const { template, problems } = read(on);
+    expect(problems).toEqual([]);
+    expect(template.layout.blocks[0]).toMatchObject({ type: 'counters', tracked: true });
+    const json = JSON.parse(serializeTemplate(template));
+    expect(Object.keys(json.layout.blocks[0])).toEqual(['id', 'type', 'field', 'label', 'tracked']);
+    expect(read(FILE).template.layout.blocks[0]).not.toHaveProperty('tracked');
+  });
+
   it('keeps a Counters block without a field as it was read', () => {
     const { template } = read({ ...FILE, layout: { maxColumns: 1, blocks: [{ id: 'slots001', type: 'counters' }] } });
     expect(template.layout.blocks[0]?.type).toBe('opaque');
