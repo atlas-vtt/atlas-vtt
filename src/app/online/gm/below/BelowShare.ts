@@ -83,6 +83,8 @@ export class BelowShare {
     if (!playable(state)) return;
     const below = this.ports.below();
     if (below === null) {
+      // Players see none of these tokens: what comes into sight later is told anew.
+      this.worn.keep([]);
       if (out.has('below')) this.show(scene, out, null);
       return;
     }

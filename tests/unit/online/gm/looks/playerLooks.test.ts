@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SharedToken } from '../../../../../src/app/online/protocol/index.ts';
 import { sha256Hex } from '../../../../../src/app/online/gm/assetServe.ts';
 import type { AssetStoring } from '../../../../../src/app/online/gm/assets/assetUses.ts';
-import { LONGEST_READ_MS } from '../../../../../src/app/online/gm/looks/playerLooks.ts';
+import { LONGEST_READ_MS } from '../../../../../src/app/online/gm/looks/lastTold.ts';
 import type { SeatSource } from '../../../../../src/app/online/gm/seatSource.ts';
 import { TOKEN_INTERVAL_MS } from '../../../../../src/app/online/gm/TokenShare.ts';
 import type { TokenEntity } from '../../../../../src/app/types';

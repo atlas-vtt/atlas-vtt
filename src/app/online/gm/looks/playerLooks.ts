@@ -8,14 +8,9 @@ import type { AssetStoring } from '../assets/assetUses.ts';
 import type { SeatSource } from '../seatSource.ts';
 import { TokenArtRefs } from '../tokenArt.ts';
 import type { VaultImage } from '../TokenShare.ts';
+import { LastTold } from './lastTold.ts';
 import { LookPictures } from './lookPictures.ts';
 import { LookTable } from './LookTable.ts';
-
-/**
- * How long a token is told in its last look and art while the next ones are read. A read ends within moments, also where
- * it fails; one that never ends (the store does not answer) must not leave a token in an old look for good.
- */
-export const LONGEST_READ_MS = 10_000;
 
 export interface PlayerLooksPorts extends PacerClock {
   readImage(path: string): Promise<VaultImage | null>;
@@ -42,32 +37,22 @@ interface Told<T extends Worn> {
   readonly told: T;
 }
 
-/** What a token was last told with once all of it was read, and since when its next is being read. */
-interface Kept<T> {
-  readonly told: T;
-  readonly owner: string | undefined;
-  readonly readingSince: number | null;
-}
-
 /**
  * How the tokens of one list look to players: their art, the pictures of their looks and the table that names them, each
- * read in the background. While a token's next ones are read it is told as it was last, look and art together, so a look
- * or art a token is told without is one it has not (`SharedLooks.keeps`). That is kept only of a token of the last list
- * that is still its owner's: one hidden, deleted or given to another player is told as far as it is read.
+ * read in the background, a token told as it was last meanwhile (`LastTold`).
  */
 export class PlayerLooks<T extends Worn> {
   private readonly arts: TokenArtRefs;
   private readonly pictures: LookPictures;
   private readonly table: LookTable;
-  /** By GM id. */
-  private kept: ReadonlyMap<string, Kept<T>> = new Map();
-  private recheck: number | undefined;
+  private readonly last: LastTold<T>;
 
   /** `again` works the list out anew; `ringOn` answers the ring `worn` had on `now`, whose size may be another. */
-  constructor(private readonly ports: PlayerLooksPorts, private readonly again: () => void, private readonly ringOn: (worn: T, now: T) => T['ring'] = (worn) => worn.ring) {
+  constructor(private readonly ports: PlayerLooksPorts, again: () => void, private readonly ringOn: (worn: T, now: T) => T['ring'] = (worn) => worn.ring) {
     const read = (path: string): Promise<VaultImage | null> => ports.readImage(path);
     this.arts = new TokenArtRefs(read, again, ports.stored);
     this.pictures = new LookPictures(read, again, ports.stored, ports.pictureStamp);
+    this.last = new LastTold(ports, again, (now, last) => this.dressed(now, last));
     this.table = new LookTable(() => ports.randomId(), this.pictures.of);
   }
 
@@ -76,8 +61,7 @@ export class PlayerLooks<T extends Worn> {
     this.arts.clear();
     this.pictures.clear();
     this.table.clear();
-    this.kept = new Map();
-    this.cancelRecheck();
+    this.last.keep([]);
   }
 
   /** Before a list is worked out: pictures whose file changed are read again. */
@@ -94,33 +78,9 @@ export class PlayerLooks<T extends Worn> {
     return { shown, name: this.table.nameOf(shown) };
   };
 
-  /** What players are told of all tokens of a list, in its order: each with its last look and art while the next are read. */
+  /** What players are told of all tokens of a list, in its order: each with its last look and art while the next are read (`LastTold`). */
   keep(list: readonly Told<T>[]): T[] {
-    const now = this.ports.now();
-    const kept = new Map<string, Kept<T>>();
-    let until = Number.POSITIVE_INFINITY;
-    const tokens = list.map(({ token, imagePath, told }) => {
-      const owner = this.ports.seats?.ownerOf?.(token.id, token);
-      if (this.isRead(token, imagePath)) {
-        kept.set(token.id, { told, owner, readingSince: null });
-        return told;
-      }
-      const last = this.kept.get(token.id);
-      const readingSince = last?.readingSince ?? now;
-      if (last === undefined || last.owner !== owner || now - readingSince >= LONGEST_READ_MS) return told;
-      kept.set(token.id, { ...last, readingSince });
-      until = Math.min(until, readingSince + LONGEST_READ_MS);
-      return this.dressed(told, last.told);
-    });
-    this.kept = kept;
-    this.cancelRecheck();
-    if (until < Number.POSITIVE_INFINITY) {
-      this.recheck = this.ports.setTimer(() => {
-        this.recheck = undefined;
-        this.again();
-      }, until - now);
-    }
-    return tokens;
+    return this.last.keep(list.map(({ token, imagePath, told }) => ({ key: token.id, owner: this.ports.seats?.ownerOf?.(token.id, token), read: this.isRead(token, imagePath), told })));
   }
 
   /** The table of the looks `tokens` name (`LookTable.tableOf`). */
@@ -138,10 +98,5 @@ export class PlayerLooks<T extends Worn> {
     const dressed = { ...now, art, ring: this.ringOn(worn, now), video, look, lookColour };
     for (const key of ['video', 'look', 'lookColour'] as const) if (dressed[key] === undefined) delete dressed[key];
     return dressed;
-  }
-
-  private cancelRecheck(): void {
-    if (this.recheck !== undefined) this.ports.clearTimer(this.recheck);
-    this.recheck = undefined;
   }
 }
