@@ -1,4 +1,4 @@
-import { POOLS, audio, jitter, voice, whenReady, type Voice } from './diceSamples';
+import { POOLS, audio, jitter, rollInSpace, voice, whenReady, type Voice } from './diceSamples';
 import type { DieAnim } from '../dieMotion';
 import { LANDED_AT } from '../dieTour';
 
@@ -19,6 +19,7 @@ export function rollStart(seconds = 1.75): number {
   const roll = serial;
   const c = audio();
   if (!c) return roll;
+  rollInSpace();
   const start = c.currentTime;
   const end = start + seconds;
   whenReady(() => {
@@ -30,7 +31,7 @@ export function rollStart(seconds = 1.75): number {
       // rings like a spring near 9.7 kHz and later swells into a low cloth swish.
       // The lowpass takes the one, the wheel takes over before the other.
       play({
-        urls: POOLS.cast, gain: 0.52 * jitter(0.16), rate: 0.95 * jitter(0.074), attack: 0.01,
+        urls: POOLS.cast, gain: 0.52 * jitter(0.16), space: 0.4, rate: 0.95 * jitter(0.074), attack: 0.01,
         highpass: 180, lowpass: 1800, fade: { from: now + 0.2, to: now + 0.46 },
       });
     }
@@ -40,7 +41,7 @@ export function rollStart(seconds = 1.75): number {
     const rate = jitter(0.046);
     const wheelStart = Math.max(now, start + 0.06, end - WHEEL_SECONDS / rate);
     play({
-      urls: POOLS.wheel, rate, when: wheelStart, gain: 0.3 * jitter(0.12), lowpass: 2400,
+      urls: POOLS.wheel, rate, when: wheelStart, gain: 0.3 * jitter(0.12), space: 0.15, lowpass: 2400,
       // Loudest as the die leaves the hand, and still just there as it lands.
       attack: 0.05, fade: { from: wheelStart + 0.05, to: end + (end - wheelStart) * 0.35 },
       offset: Math.max(0, WHEEL_SECONDS - (end - wheelStart) * rate),
@@ -53,7 +54,7 @@ export function rollStart(seconds = 1.75): number {
     const breathStart = Math.max(now, end - BREATH_SECONDS / slow);
     const span = end - breathStart;
     play({
-      urls: POOLS.spin, rate: slow, when: breathStart, gain: 0.375 * jitter(0.16),
+      urls: POOLS.spin, rate: slow, when: breathStart, gain: 0.375 * jitter(0.16), space: 0.1,
       highpass: 85, lowpass: 4500 * jitter(0.3), attack: span,
       // The recording swells of its own accord towards its last flick.
       offset: BREATH_SECONDS - span * slow,

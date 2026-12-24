@@ -4,6 +4,14 @@ import { GainTrack } from './gainTrack';
 import { roomImpulse, roomTailSeconds } from './roomImpulse';
 import type { SoundClockMap } from './soundClockMap';
 
+/** The dice ring in the same room on a context of their own, and it takes several frames to work one out. */
+let latest: { id: RoomId; rate: number; sides: ReturnType<typeof roomImpulse> } | null = null;
+
+function impulseOf(id: RoomId, rate: number): ReturnType<typeof roomImpulse> {
+  if (latest?.id !== id || latest.rate !== rate) latest = { id, rate, sides: roomImpulse(id, rate) };
+  return latest.sides;
+}
+
 interface Bus {
   input: SoundGainNode;
   track: GainTrack;
@@ -71,7 +79,7 @@ export class RoomReverb {
   private ensure(id: RoomId): void {
     if (this.buses.has(id) || !this.context.createConvolver) return;
     const convolver = this.context.createConvolver();
-    const [left, right] = roomImpulse(id, this.context.sampleRate);
+    const [left, right] = impulseOf(id, this.context.sampleRate);
     const buffer = this.context.createBuffer(2, left.length, this.context.sampleRate);
     buffer.copyToChannel(left, 0);
     buffer.copyToChannel(right, 1);

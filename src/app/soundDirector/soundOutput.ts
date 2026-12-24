@@ -1,3 +1,4 @@
+import { setDiceSpace } from '../dice3d/audio/diceSamples';
 import { resumeOnGesture } from '../sound/engine/audioUnlock';
 import { followOutputDevice, forgetOutputFollower } from '../sound/engine/outputDevice';
 import type { SoundContext } from '../sound/engine/audioNodes';
@@ -57,6 +58,7 @@ export class SoundOutput {
 
   setState(state: TableSound | null): void {
     this.player?.setState(state);
+    this.placeDice();
   }
 
   /** A copy made while it played is stored: its windows are read from the stored copy from now on. */
@@ -101,6 +103,7 @@ export class SoundOutput {
 
   tick(): void {
     this.player?.tick();
+    this.placeDice();
     this.preview?.tick();
   }
 
@@ -119,7 +122,13 @@ export class SoundOutput {
     this.preview = null;
     this.player?.dispose();
     this.player = null;
+    this.placeDice();
     this.closeContext();
+  }
+
+  /** Dice are thrown in the space the table is heard in. */
+  private placeDice(): void {
+    setDiceSpace(this.player?.space ?? null);
   }
 
   private open(): OutputContext {
