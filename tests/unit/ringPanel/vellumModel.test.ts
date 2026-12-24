@@ -11,7 +11,7 @@ import { vellumAsked, type LiveVellumToken } from '../../../src/app/ringPanel/ve
 import { vellumFrame } from '../../../src/app/ringPanel/vellum/vellumFrame';
 import { noVellumOf } from '../../../src/app/ringPanel/vellum/vellumArt';
 import { IRON_RING_ID, shownBuiltInRing } from '../../../src/app/tokenLooks/builtInRings';
-import { isAutoVellum, VELLUM_TO_MAKE, vellumHue, vellumOf, vellumTint, vellumToMake } from '../../../src/app/tokenLooks/lookVellum';
+import { isAutoVellum, VELLUM_HUES, VELLUM_TO_MAKE, vellumDye, vellumHue, vellumOf, vellumTint, vellumToMake } from '../../../src/app/tokenLooks/lookVellum';
 import type { TokenLook } from '../../../src/app/tokenLooks/lookTypes';
 import { readTokenLook } from '../../../src/app/tokenLooks/readLook';
 import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
@@ -46,6 +46,12 @@ describe('vellum as a look stores it', () => {
     expect(vellumTint('#ff0000')).toBe(1);
     expect(vellumTint('#8a96a0')).toBeLessThan(vellumTint('#c4a064'));
     expect(vellumTint('#808080')).toBe(0.35);
+  });
+
+  it('takes a colour the GM picked as it is, dark ones and greys too, and leans toward one of the four hues', () => {
+    expect(vellumDye('#000000')).toEqual({ rgb: [0, 0, 0] });
+    expect(vellumDye('#1b2a49')).toEqual({ rgb: [27 / 255, 42 / 255, 73 / 255] });
+    for (const { colour } of VELLUM_HUES) expect(vellumDye(colour.toUpperCase())).toEqual({ hue: vellumHue(colour), tint: vellumTint(colour) });
   });
 
   it('follows a colour\'s hue, and a grey none', () => {

@@ -65,13 +65,13 @@ function castShadow(ctx: OffscreenCanvasRenderingContext2D, art: ImageBitmap | O
 }
 
 /**
- * Fills the frame with vellum tinted toward the art (or the backdrop's own `hue`) and set apart from it, then the
+ * Fills the frame with vellum tinted toward the art (or the backdrop's own `hue`) and set apart from it, or in its own colour (`rgb`), then the
  * art's soft shadows, unless the backdrop leaves them out (art that moves).
  */
 function drawVellum(ctx: OffscreenCanvasRenderingContext2D, frame: number, vellum: Extract<FrameBackdrop, { kind: 'vellum' }>, art: ImageBitmap | OffscreenCanvas, rect: Rect): void {
   const reading = readArt(art, rect, frame);
-  const hue = vellum.hue === undefined ? reading.hue : vellum.hue;
-  ctx.putImageData(new ImageData(paintVellum(frame, hue, vellum.seed, reading.lightness, vellum.tint), frame, frame), 0, 0);
+  const dye = vellum.rgb ?? (vellum.hue === undefined ? reading.hue : vellum.hue);
+  ctx.putImageData(new ImageData(paintVellum(frame, dye, vellum.seed, reading.lightness, vellum.tint), frame, frame), 0, 0);
   if (vellum.shadow === false) return;
   const drop = reading.paintedShadow ? { ...DROP_SHADOW, alpha: DROP_SHADOW.alpha * PAINTED_SHADOW_DROP } : DROP_SHADOW;
   castShadow(ctx, art, rect, frame, drop);

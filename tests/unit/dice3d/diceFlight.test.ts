@@ -32,8 +32,7 @@ describe('dice in flight', () => {
     rollStart(duration);
     expect(voices.map((layer) => layer.urls)).toEqual([['cast'], ['wheel'], ['spin']]);
     const breath = voices[2]!;
-    expect(breath.fade!.to).toBeCloseTo(duration);
-    expect(breath.when! + breath.attack!).toBeLessThan(breath.fade!.from);
+    expect(breath.when! + breath.attack!).toBeCloseTo(duration);
     // The recording must not run out before the die lands.
     expect(breath.offset! + (duration - breath.when!) * breath.rate).toBeLessThan(1.68);
   });

@@ -185,13 +185,14 @@ describe('cuts that are no circle', () => {
     expect(heldPictureCount()).toBe(pictures);
   });
 
-  it('raises the art over the ring above the token\'s centre, turning with it, and by a painted mask', async () => {
+  it('raises the art over the ring within its slice, turning with it, and by a painted mask', async () => {
     const topHalf = picture(64, 64, (context) => {
       context.fillStyle = '#ffffff';
       context.fillRect(0, 0, 64, 20);
     });
     looks = installTestLooks({
-      top: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'top' } }),
+      top: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'arc', arc: { at: 0, width: 180 } } }),
+      slice: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'arc', arc: { at: 225, width: 80 } } }),
       masked: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'mask', mask: { kind: 'vault', path: 'mask.png' } }, art: { picture: { kind: 'vault', path: 'tall.png' }, scale: 1.6, x: 0, y: 0 } }),
     });
     looks.files.set('band.png', wingedRingPicture('#ffdc00', 0.3));
@@ -206,6 +207,12 @@ describe('cuts that are no circle', () => {
     factory.updateTokenRotation(top, 180);
     expect(near(at(top)(corner, corner), BLUE)).toBe(true);
     expect(near(at(top)(corner, -corner), YELLOW)).toBe(true);
+
+    // A slice toward the lower left lets the art out there alone.
+    const slice = await token('slice');
+    await drawnWhen(() => expect(near(at(slice)(0, 40), YELLOW)).toBe(true));
+    expect(near(at(slice)(-corner, corner), BLUE)).toBe(true);
+    for (const [x, y] of [[-corner, -corner], [corner, -corner], [corner, corner]] as const) expect(near(at(slice)(x, y), YELLOW)).toBe(true);
 
     const masked = await token('masked');
     await drawnWhen(() => expect(composedPictureCount()).toBeGreaterThan(0));

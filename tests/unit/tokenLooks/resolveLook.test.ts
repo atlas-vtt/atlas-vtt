@@ -49,14 +49,14 @@ describe('the rest of a token\'s look', () => {
       { look: { colour: '#00aa00', over: 'top', background: { colour: '#000000' } } },
     );
     expect(look).toMatchObject({
-      colour: '#aa0000', over: { kind: 'top' }, background: { kind: 'colour', colour: '#000000' },
+      colour: '#aa0000', over: { kind: 'arc', arc: { at: 0, width: 180 } }, background: { kind: 'colour', colour: '#000000' },
       art: { picture: { kind: 'vault', path: 'atlas-vtt/assets/whole.webp' }, scale: 3, x: 0.1, y: 0 },
     });
   });
 
   it('keeps a placed token\'s own "none" over what its library token has: no effects, the art inside its ring', () => {
     const library = { look: { over: 'top' as const, effects: [{ picture: 'atlas-vtt/assets/fire.webp', span: 1.5, at: 'behind' as const }] } };
-    expect(shown({}, library)).toMatchObject({ over: { kind: 'top' }, effects: [{ span: 1.5 }] });
+    expect(shown({}, library)).toMatchObject({ over: { kind: 'arc', arc: { at: 0, width: 180 } }, effects: [{ span: 1.5 }] });
     expect(shown({ look: { over: null, effects: [] } }, library)).toMatchObject({ over: null, effects: [] });
   });
 

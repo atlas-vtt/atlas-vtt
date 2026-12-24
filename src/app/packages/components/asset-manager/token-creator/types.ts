@@ -1,5 +1,6 @@
 import type { ScaleDown } from '../../../../imageProcessing/imageJob';
 import type { LookArt, TokenLook } from '../../../../tokenLooks/lookTypes';
+import type { OverArc } from '../../../../tokenLooks/overArc';
 
 export type CreatorMode = 'token' | 'map';
 
@@ -49,6 +50,8 @@ export interface TokenPreview {
   showRing?: boolean;
   /** Ring, colour, background and art over the ring as the ring panel set them; the art itself is the card's crop. */
   look?: TokenLook | undefined;
+  /** Where its art last came over the ring, for when it does again: Inside takes it off the look. */
+  lastArc?: OverArc;
   /** An edited token's whole art as its look holds it, drawn while the crop is left as it was. */
   storedArt?: { readonly art: LookArt; readonly url: string } | undefined;
   /** The ring the edited asset's image was stored with; stored without one, it is the whole artwork. */
@@ -74,7 +77,7 @@ export interface TokenPreview {
   refused?: string | undefined;
 }
 
-export type TokenPreviewPatch = Partial<Pick<TokenPreview, 'name' | 'imageScale' | 'imagePosition' | 'showRing' | 'size' | 'tags' | 'look'>>;
+export type TokenPreviewPatch = Partial<Pick<TokenPreview, 'name' | 'imageScale' | 'imagePosition' | 'showRing' | 'size' | 'tags' | 'look' | 'lastArc'>>;
 
 export const ZOOM_MIN = 0.5;
 export const ZOOM_MAX = 3;

@@ -31,6 +31,12 @@ describe('the vellum a token stands on', () => {
     expect(lum(20, 16)).toBeGreaterThan(lum(0, size - 1));
   });
 
+  it.each([['navy', [0.1, 0.16, 0.29]], ['black', [0, 0, 0]], ['blood red', [0.42, 0.05, 0.06]], ['white', [1, 1, 1]]] as const)('has the colour someone picked, however dark: %s', (_name, colour) => {
+    // The art's lightness moves only a vellum nobody gave a colour of its own.
+    const pixels = paintVellum(48, colour, 'x', 0.3);
+    colour.forEach((channel, index) => { expect(Math.abs(average(pixels, index) / 255 - channel)).toBeLessThan(0.09); });
+  });
+
   it('leans toward the art\'s hue: a blue creature gets bluer vellum than a red one', () => {
     const blue = paintVellum(24, 0.62, 's');
     const red = paintVellum(24, 0, 's');

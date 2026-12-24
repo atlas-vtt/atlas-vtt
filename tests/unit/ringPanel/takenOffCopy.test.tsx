@@ -76,7 +76,7 @@ const openPanel = (store: ViewAtlasStore): void => act(() => { openMapRingPanel(
 describe('a copy on the map takes off what its library token sets', () => {
   it('shows the library token\'s look until something is changed on it', () => {
     const { shown } = placed();
-    expect(shown()).toMatchObject({ ring: { id: 'atlas:oak' }, colour: '#e93147', background: { kind: 'gradient' }, over: { kind: 'top' } });
+    expect(shown()).toMatchObject({ ring: { id: 'atlas:oak' }, colour: '#e93147', background: { kind: 'gradient' }, over: { kind: 'arc', arc: { at: 0, width: 180 } } });
   });
 
   it('keeps the background off, though its library token and its ring would bring one', () => {
@@ -155,7 +155,7 @@ describe('a copy\'s Edit token dialog', () => {
     press('Library token\'s look');
     save();
     expect(own().look).toBeUndefined();
-    expect(shown()).toMatchObject({ ring: { id: 'atlas:oak' }, colour: '#e93147', background: { kind: 'gradient' }, over: { kind: 'top' } });
+    expect(shown()).toMatchObject({ ring: { id: 'atlas:oak' }, colour: '#e93147', background: { kind: 'gradient' }, over: { kind: 'arc', arc: { at: 0, width: 180 } } });
   });
 
   it('stores nothing where the panel was opened and closed without a click', () => {

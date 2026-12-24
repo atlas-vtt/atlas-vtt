@@ -12,7 +12,7 @@ function play(layer: Voice): void {
 }
 
 const WHEEL_SECONDS = 2.4;
-const BREATH_SECONDS = 1.45;
+const BREATH_SECONDS = 1.6;
 
 export function rollStart(seconds = 1.75): number {
   rollEnd();
@@ -26,38 +26,37 @@ export function rollStart(seconds = 1.75): number {
     const now = c.currentTime;
     if (end <= now) return;
     if (now - start < 0.12) {
-      // Tame the spring's metallic ring, then let the wheel clicks through.
-      // The recording swells into a low cloth swish after its clicks. Heard on
-      // every throw it tires the ear, so the wheel takes over before it.
+      // Every roll opens with this, so it nudges more than it snaps. The recording
+      // rings like a spring near 9.7 kHz and later swells into a low cloth swish.
+      // The lowpass takes the one, the wheel takes over before the other.
       play({
-        urls: POOLS.cast, gain: 0.6 * jitter(0.16), rate: jitter(0.074), attack: 0.006,
-        highpass: 180, fade: { from: now + 0.24, to: now + 0.46 },
-        highShelf: { frequency: 3600, gainDb: -10, hold: 0.17, end: 0.235 },
+        urls: POOLS.cast, gain: 0.52 * jitter(0.16), rate: 0.95 * jitter(0.074), attack: 0.01,
+        highpass: 180, lowpass: 1800, fade: { from: now + 0.2, to: now + 0.46 },
       });
     }
 
     // The recording's clicks spread out until contact. Playing its end against the
     // landing keeps them with the die on a throw of any length.
     const rate = jitter(0.046);
-    const wheelStart = Math.max(now, start + 0.08, end - WHEEL_SECONDS / rate);
+    const wheelStart = Math.max(now, start + 0.06, end - WHEEL_SECONDS / rate);
     play({
-      urls: POOLS.wheel, rate, when: wheelStart, gain: 0.16 * jitter(0.12),
-      attack: Math.min(0.32, (end - wheelStart) * 0.4),
+      urls: POOLS.wheel, rate, when: wheelStart, gain: 0.3 * jitter(0.12), lowpass: 2400,
+      // Loudest as the die leaves the hand, and still just there as it lands.
+      attack: 0.05, fade: { from: wheelStart + 0.05, to: end + (end - wheelStart) * 0.35 },
       offset: Math.max(0, WHEEL_SECONDS - (end - wheelStart) * rate),
       follow: (pan) => { wheel = { clock: c, pan, until: end }; },
     });
 
-    // A warm breath of cloth under the clicks. It ebbs before contact: a bass that
-    // grows into the landing tires the ear and takes the weight from the landing.
+    // A warm breath of cloth under the clicks builds the tension: it grows until the
+    // die lands and breaks off there. Its low end stays out, so it can press without booming.
     const slow = 0.84 * jitter(0.1);
     const breathStart = Math.max(now, start + 0.14, end - BREATH_SECONDS / slow);
     const span = end - breathStart;
     play({
-      urls: POOLS.spin, rate: slow, when: breathStart, gain: 0.3 * jitter(0.3),
-      highpass: 330, lowpass: 620 * jitter(0.3),
-      attack: span * 0.45, fade: { from: breathStart + span * 0.65, to: end },
-      // Each throw catches another stretch of the recording.
-      offset: Math.random() * (BREATH_SECONDS - span * slow),
+      urls: POOLS.spin, rate: slow, when: breathStart, gain: 0.5 * jitter(0.16),
+      highpass: 330, lowpass: 620 * jitter(0.3), attack: span,
+      // The recording swells of its own accord towards its last flick.
+      offset: BREATH_SECONDS - span * slow,
     });
   });
   return roll;

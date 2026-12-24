@@ -18,11 +18,17 @@ const detailOf = (item: LootDraw): string => [item.type, item.rarity].filter(Boo
 function FoundItems({ items, query, listId, onAdd, onWrite, keys }: { readonly items: readonly LootDraw[]; readonly query: string; readonly listId: string; readonly onAdd: (draw: LootDraw) => void; readonly onWrite: () => void; readonly keys: React.RefObject<((event: React.KeyboardEvent) => void) | null> }): React.JSX.Element {
   const found = useMemo(() => foundItems(items, query), [items, query]);
   const [active, setActive] = useState(0);
+  const [searched, setSearched] = useState(query);
+  // Other words start at the first find again, in the list that stands there: one built anew for each letter would open anew with each.
+  if (searched !== query) {
+    setSearched(query);
+    setActive(0);
+  }
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const row = list.current?.children[active];
     if (row) revealInList(row);
-  }, [active]);
+  }, [active, query]);
   const choose = (index: number): void => {
     const item = found[index];
     if (item === undefined) onWrite();
@@ -119,7 +125,7 @@ export function AddItem({ app, onAdd }: AddItemProps): React.JSX.Element {
         <VaultItems app={app}>
           {(items) => (searching ? (
             <FoundItems
-              key={query} items={items} query={query} listId={listId} keys={keys}
+              items={items} query={query} listId={listId} keys={keys}
               onAdd={(draw) => {
                 onAdd(draw);
                 // Kept in the field and selected: the next item is typed over it, the same one added again with Enter.

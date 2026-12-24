@@ -74,6 +74,7 @@ const SelectionPanel = memo(function SelectionPanel({ app, previews, first, focu
       onWholeArtNeeded={host.chooseArt}
       holdPictures
       columns={COLUMNS}
+      arcOnCards
       title={(
         <div className="atlas-token-creator__rings-title">
           <h3>{t('ringPanel.rings')}</h3>
