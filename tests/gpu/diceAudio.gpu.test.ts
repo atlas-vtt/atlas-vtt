@@ -91,6 +91,9 @@ describe('dice rendered through Web Audio', () => {
     const mix = await context.startRendering();
     const wheel = await bandLevel(mix, 'highpass', 1800);
     const sweep = await bandLevel(mix, 'lowpass', 400);
+    const ring = await bandLevel(mix, 'bandpass', 1100);
+    const rattle = await bandLevel(mix, 'bandpass', 2500);
+    expect(ring(0.6, 1.05)).toBeGreaterThan(1.3 * rattle(0.6, 1.05));
     for (let from = 0.55; from < duration - 0.4; from += 0.15) {
       const turn = wheel(from, from + 0.15);
       expect(turn).toBeGreaterThan(0.0045);
