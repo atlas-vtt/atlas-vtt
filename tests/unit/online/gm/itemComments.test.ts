@@ -28,6 +28,11 @@ describe("the GM's comments in an item", () => {
     expect(JSON.stringify([bookItemOf(secret, '0123456789abcdef01234567', 1), lootCardOf(secret)])).not.toContain('SECRET');
   });
 
+  it('leave the colour of its rarity as it is', () => {
+    expect(bookItemOf({ ...draw, rarity: 'Rare %%SECRET%%' }, '0123456789abcdef01234567', 1)).toMatchObject({ rarity: 'Rare', tone: bookItemOf({ ...draw, rarity: 'Rare' }, '0123456789abcdef01234567', 1)?.tone });
+    expect(bookItemOf({ ...draw, rarity: 'Rare' }, '0123456789abcdef01234567', 1)?.tone).not.toBeNull();
+  });
+
   it('never reach the log', () => {
     const card = lootCardOf(draw);
     expect(JSON.stringify(card)).not.toMatch(/cursed|reroll|see the curse/);

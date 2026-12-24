@@ -59,6 +59,15 @@ describe('a player\'s own statblock', () => {
     expect(statblockSheet({ ...input(), resolved: { ...resolvedOf(TEMPLATE, NOTE), template: null } })).toBeNull();
   });
 
+  it('tells no comment of the GM\'s in what the template offers to choose from: such a choice is only read, such an option of an ability is not offered', () => {
+    const noted = ['Small %%SECRET%%', 'Medium'];
+    const template = { ...TEMPLATE, fields: FIELDS.map((field) => (field.key === 'size' ? { ...field, options: noted } : field.key === 'actions' ? { ...field, entry: { extras: [{ key: 'cost', label: 'Cost', type: 'choice' as const, options: noted }] } } : field)) };
+    const statblock = statblockSheet(input({}, template, { ...NOTE, size: 'Medium' }))!;
+    expect(JSON.stringify(statblock)).not.toContain('SECRET');
+    expect(JSON.stringify(fieldsOf(statblock))).not.toContain('"size"');
+    expect(statblock.abilities[0]?.parts).toEqual([{ key: 'cost', label: 'Cost', type: 'choice', options: ['Medium'] }]);
+  });
+
   it('may not be changed where its template is missing', () => {
     const statblock = statblockSheet({ ...input(), resolved: resolvedOf(TEMPLATE, NOTE, 'missing') })!;
     expect(statblock.editable).toBe(false);

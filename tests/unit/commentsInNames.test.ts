@@ -36,6 +36,10 @@ describe('a comment of the GM\'s in a name players read', () => {
     expect([tokenFace(heir).name, tokenLabel(heir)]).toEqual(['Brannoch', 'Brannoch']);
   });
 
+  it('is no part of what a token without a name is called by its picture', () => {
+    expect(['Brannoch %%SECRET%%', '%%SECRET%%'].map((file) => tokenLabel(token({ imagePath: `tokens/${file}.webp` })))).toEqual(['Brannoch', 'Unnamed token']);
+  });
+
   it('leaves a name without one as it is', () => {
     for (const name of ['Brannoch <the Bold>', ' 50% Wolf', 'A < B']) expect(tokenFace(token({ name })).name).toBe(name);
   });

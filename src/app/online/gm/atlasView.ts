@@ -56,7 +56,7 @@ export function tokenLabel(token: TokenEntity): string {
   const name = names.map((each) => textForPlayers(each ?? '', 'a token').trim()).find((each) => each !== '');
   if (name !== undefined) return name;
   const file = token.imagePath.split('/').pop()?.replace(/\.[^.]+$/, '') ?? '';
-  return file === '' ? 'Unnamed token' : file;
+  return textForPlayers(file, 'a token') || 'Unnamed token';
 }
 
 /** An Atlas tab's store and the map path its player tokens are kept by. */

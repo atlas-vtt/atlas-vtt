@@ -3,6 +3,7 @@ import { sheetOf } from '../../../../src/app/online/gm/book/bookSheet.ts';
 import type { BookScene } from '../../../../src/app/online/gm/book/bookScene.ts';
 import type { PlayedCharacter } from '../../../../src/app/online/gm/book/characters.ts';
 import { checkMaxFieldEdit } from '../../../../src/app/online/gm/book/fieldEdit.ts';
+import { withCommentsKept } from '../../../../src/app/online/gm/book/playerAccess.ts';
 import { placedSheetValues } from '../../../../src/app/online/gm/book/placedResources.ts';
 import { checkResourceEdit } from '../../../../src/app/online/gm/book/resourceEdit.ts';
 import { resourceMaxRoute } from '../../../../src/app/online/gm/book/resourceMax.ts';
@@ -60,6 +61,14 @@ describe('which maximums a player may set', () => {
     expect(sheetFor(worked).resources.map(({ key, maxEditable }) => [key, maxEditable])).toEqual([['hp', false], ['armor', true], ['ki', false]]);
     const readOnly = resolvedOf({ ...TEMPLATE, players: { armor: 'read', hp: 'read' } }, NOTE);
     expect(sheetFor(readOnly).resources.map(({ key, maxEditable }) => [key, maxEditable])).toEqual([['hp', false], ['armor', false], ['ki', true]]);
+  });
+
+  it('the same ones where a value holds a comment of the GM\'s, so nothing tells that it does', () => {
+    for (const access of ['read', 'edit'] as const) {
+      const [plain, noted] = [30, '30 %%SECRET%%'].map((hp) => withCommentsKept(resolvedOf({ ...TEMPLATE, players: { hp: access } }, { ...NOTE, hp })));
+      expect(resourceMaxRoute(plain, HP, LINKED, PATH)).toEqual(access === 'read' ? null : { kind: 'note', field: 'hp' });
+      expect(resourceMaxRoute(noted, HP, LINKED, PATH)).toBeNull();
+    }
   });
 
   it('by hand only where no note field controls it: no note, or a maximum the GM set by hand already', () => {

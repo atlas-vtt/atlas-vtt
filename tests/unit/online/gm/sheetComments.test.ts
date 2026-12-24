@@ -2,13 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseGmMessage, sheetBase, sheetItemKeys, sheetFields, type BookStatblock } from '../../../../src/app/online/protocol/index.ts';
 import { BOOK_POLL_MS, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
+import { withCommentsKept } from '../../../../src/app/online/gm/book/playerAccess.ts';
 import { setStatblockGate } from '../../../../src/app/online/gm/book/statblockGate.ts';
+import { valueForPlayers } from '../../../../src/app/online/gm/book/valueForPlayers.ts';
 import type { StatblockTemplate, TemplateBlock, TemplateField } from '../../../../src/app/statblocks/model/templateTypes';
 import { workspace } from './fakeTable.ts';
 import { ANA, BEN, cave, openTable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 import { propertiesOf, StatblockNotes, templateOf } from './statblockNotes.ts';
 import type { PageMessage } from './playerPages.ts';
+import { resolvedOf } from './statblockSheet/sheetKit';
 
 // The GM's marks draw with PIXI over Atlas's canvas, which a table of books has no use for.
 vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
@@ -105,6 +108,17 @@ function statblocks(messages: readonly PageMessage[]): (BookStatblock | null)[] 
 }
 
 const offered = (statblock: BookStatblock | null | undefined): string[] => [...new Set(statblock ? sheetFields(statblock).map(({ key }) => key) : [])].sort();
+
+describe('a comment of the GM\'s in a statblock\'s values', () => {
+  it('takes with it a row that is named by nothing else', () => {
+    expect(valueForPlayers({ '%%SECRET%%': 5, 'Stealth %%SECRET%%': 3 }, 'Skills')).toEqual({ Stealth: 3 });
+  });
+
+  it('makes a field the player\'s to read alone under each key it had', () => {
+    const access = (values: Record<string, unknown>): unknown => withCommentsKept(resolvedOf(TEMPLATE, values)).template?.players?.['story'];
+    expect([access({ story: 'Plain', bio: 'Old %%SECRET%%' }), access({ story: 'Plain', bio: 'Old' })]).toEqual(['read', undefined]);
+  });
+});
 
 describe('a comment of the GM\'s in a character\'s statblock at a running table', () => {
   let notes: StatblockNotes;

@@ -21,7 +21,7 @@ export function bookItemOf(draw: LootDraw, id: string, at: number): BookItem | n
     name: clippedLine(shown.name, MAX_BOOK_TITLE) ?? UNNAMED,
     type: clippedLine(shown.type, MAX_BOOK_TITLE),
     rarity: clippedLine(shown.rarity, MAX_BOOK_TITLE),
-    tone: draw.tone ?? rarityTone(draw.rarity) ?? null,
+    tone: draw.tone ?? rarityTone(shown.rarity) ?? null,
     price: clippedLine(shown.price, MAX_BOOK_TITLE),
     description: clippedText(shown.description, MAX_ITEM_TEXT),
     properties: shown.properties.flatMap((property) => {
