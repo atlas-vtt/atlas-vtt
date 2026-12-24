@@ -20,7 +20,7 @@ function drawn(): DrawnStatblock {
     abilities: [{
       id: 'list', name: 'Actions', access: 'edit', parts: [{ key: 'cost', label: 'Cost', type: 'text' }, { key: 'level', label: 'Level', type: 'number' }],
       tabs: [{ label: null, list: 'actions', entries: [
-        entry('1~0', 'Cleave', { opening: 'Hits **twice**. %%weak to cold%% See [[NPCs/Orlok|the master]].' }, { cost: 'Action', level: 3 }),
+        entry('1~0', 'Cleave', { opening: 'Hits **twice**. See [[NPCs/Orlok|the master]]. %%weak to cold%%' }, { cost: 'Action', level: 3 }),
         entry('2~0', 'Tale', { opening: 'Long.', whole: ref }),
         entry('3~0', 'Fireball', { opening: '' }),
       ] }],
@@ -49,7 +49,7 @@ describe('what a player posts to the log', () => {
     const { posts, posted } = table();
     expect(posts.receive(ANA, ability('1~0'))).toBe(true);
     await vi.waitFor(() => expect(posted).toHaveLength(1));
-    expect(posted[0]).toEqual({ who: ANA, card: { title: 'Cleave', meta: 'Action · Level 3', body: 'Hits **twice**.  See the master.' } });
+    expect(posted[0]).toEqual({ who: ANA, card: { title: 'Cleave', meta: 'Action · Level 3', body: 'Hits **twice**. See the master.' } });
   });
 
   it('names no place of the vault, however its links and tags are written', async () => {

@@ -16,7 +16,8 @@ import { workspace } from './fakeTable.ts';
 import { ANA, BEN, BRANNOCH_BOOK, MIRA_BOOK, cave, openTable, traffic, type OpenTable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 import { propertiesOf, StatblockNotes, templateOf } from './statblockNotes.ts';
-import { SECRET, SECRET_NOTES, WRITTEN_ANEW } from '../../noteText/secretNotes.ts';
+import { SECRET, WRITTEN_ANEW } from '../../../helpers/commentNotes.ts';
+import { SECRET_NOTES } from '../../noteText/secretNotes.ts';
 
 // The GM's marks draw with PIXI over Atlas's canvas, which a table of books has no use for.
 vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({

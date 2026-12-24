@@ -51,7 +51,7 @@
 ## Fixed
 
 - **Hidden creatures:** Their turn no longer shows in the initiative players see, and a creature lit only by a hidden token stays hidden from players.
-- **Your comments:** A `%%comment%%` you write into a statblock's value, a name or a quest's rewards stays yours. Until now players received it.
+- **Your comments:** A `%%comment%%` you write into a statblock, a name, an item, a quest or a note stays yours. A text with links or formatting ends for players at its first comment, so put comments last.
 - **Joining:** Nobody gets in before the GM's Atlas has set the join code, and a player whose page was still open comes back as themselves.
 - **Campaign and collection rules:** Conditions, hit points and other resources keep their numbers when a campaign plays by other rules than the collection, and when you change which statblock field a resource reads or which way it counts.
 - **Sight online:** Creatures, auras and measurements appear and go exactly as a character sees them, and lit scenes no longer open black on the Map screen.

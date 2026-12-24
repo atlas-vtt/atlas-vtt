@@ -8,7 +8,7 @@ const draw: LootDraw = {
   notePath: 'Items/Bow.md',
   name: 'Sessile Oak Bow',
   source: [],
-  description: 'Slams into targets. %%Only the GM knows it is cursed.%% On **Critical Damage** something is torn off.<!-- reroll if a player has one -->',
+  description: 'Slams into targets. %%Only the GM knows it is cursed.%% On **Critical Damage** something is torn off.%% reroll if a player has one %%',
   properties: [{ id: 'details', label: 'Details', value: 'd8, _bulky_ %%see the curse%%' }],
 };
 

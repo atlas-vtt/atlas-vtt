@@ -160,7 +160,7 @@ describe('a comment of the GM\'s in a character\'s statblock at a running table'
     expect(JSON.stringify(pages.heard())).not.toContain('SECRET');
     const statblock = statblocks(sent).at(-1);
     const seen = JSON.stringify(statblock);
-    for (const words of ['Brannoch', '30 ft.', 'A sword', 'of old', '15', 'Born by the sea.', 'A friend of all.', 'Rest well.', 'Heir', 'Stealth', '12', 'Second Wind', 'Cleave', 'Hits twice.', 'Action', 'Sees well.', 'light', 'mending']) expect(seen).toContain(words);
+    for (const words of ['Brannoch', '30 ft.', 'A sword', '15', 'Born by the sea.', 'Rest well.', 'Heir', 'Stealth', '12', 'Second Wind', 'Cleave', 'Hits twice.', 'Action', 'Sees well.', 'light', 'mending']) expect(seen).toContain(words);
     // An ability that is nothing but a comment leaves no empty line
     expect(statblock?.abilities.find(({ name }) => name === 'Actions')?.tabs[0]?.entries.map(({ name }) => name)).toEqual(['Cleave']);
   });

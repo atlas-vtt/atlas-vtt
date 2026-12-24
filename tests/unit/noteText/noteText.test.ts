@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { noteTextForPlayers, withoutComments } from '../../../src/app/services/noteText/noteText';
 import { playerText } from '../../../src/app/services/noteText/playerText';
-import { SECRET, SECRET_NOTES, WRITTEN_ANEW } from './secretNotes.ts';
+import { SECRET, WRITTEN_ANEW } from '../../helpers/commentNotes.ts';
+import { SECRET_NOTES } from './secretNotes.ts';
 import { randomFrom, tornNote } from './tornNotes.ts';
 
 const closed = { note: () => null, image: () => false };
@@ -36,12 +37,13 @@ describe('what of a note players read', () => {
 
   it('leaves out a line that still says a sentence the GM hid', () => {
     const told = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    expect(noteTextForPlayers('Fair.\nThe baron is the heir to it all.\n%%\nThe baron is the heir to it all\n%%\nwords.', 0, 0, 200, 'Note')).toBe('Fair.\n\nwords.');
+    expect(noteTextForPlayers('Fair.\nThe baron is the heir to it all.\n%%The baron is the heir to it all%%\nwords.', 0, 0, 200, 'Note')).toBe('Fair.\n\nwords.');
     told.mockRestore();
   });
 
   it('leaves blocks in a text that is no note, and takes comments and what HTML hides out of it', () => {
-    expect(withoutComments('Heavy. %%SECRET%%\n\n```statblock\nhp: 9\n```\n\nOld.<b hidden>SECRET</b>', 'Bow')).toBe('Heavy. \n\n```statblock\nhp: 9\n```\n\nOld.');
+    expect(withoutComments('Heavy.\n\n```statblock\nhp: 9\n```\n\nOld.<b hidden>SECRET</b>', 'Bow')).toBe('Heavy.\n\n```statblock\nhp: 9\n```\n\nOld.');
+    expect(withoutComments('Heavy. %%SECRET%%\n\nOld.', 'Bow')).toBe('Heavy. \n\nOld.');
   });
 
   it('ends a note where it is in doubt what is hidden, a part that comes after it holds nothing, and tells the console once where, without its words', () => {

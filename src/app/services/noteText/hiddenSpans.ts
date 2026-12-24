@@ -1,7 +1,7 @@
+import { gmCommentsIn } from '../../utils/gmComments';
 import { codeIn } from './codeSpans';
 import { fencesOf, isPluginBlock, type Fences } from './fences';
 import { Findings } from './findings';
-import { hideComments } from './hiddenComments';
 import { hideElements } from './hiddenElements';
 import { isBlank, noteLines, type NoteLine } from './noteLines';
 
@@ -18,6 +18,13 @@ function hideBlocks(text: string, { all, torn }: Fences, findings: Findings): vo
   if (torn === Infinity) return;
   FENCE.lastIndex = torn;
   for (let found = FENCE.exec(text); found !== null; found = FENCE.exec(text)) if (isPluginBlock(found[1] ?? '')) return findings.inDoubt(found.index, 'a block of code (```)');
+}
+
+/** Hides the comments the GM wrote for themselves (`gmComments.ts`), or puts all from the first mark on in doubt. */
+function hideComments(text: string, start: number, findings: Findings): void {
+  const { comments, unclearFrom } = gmCommentsIn(text.slice(start));
+  for (const [from, to] of comments) findings.hideComment(start + from, start + to);
+  if (unclearFrom < Infinity) findings.inDoubt(start + unclearFrom, 'a comment mark (%% or <!--)');
 }
 
 const FOOTNOTE = /\[\^([^\]\s]+)\](:?)/g;
@@ -53,15 +60,15 @@ function hideUnusedFootnotes(text: string, start: number, lines: readonly NoteLi
  * after its language, the names of blocks and unused footnotes.
  *
  * Obsidian's reading view, its editor and a browser each pair marks in their own way once one is torn
- * or stands in code, a link or a tag. Atlas does not guess whom to follow: a comment is read only in
- * the shapes `hiddenComments.ts` names, and with a mark in any other the note is in doubt from its first (`Findings.doubtFrom`).
+ * or stands in code, a link or a tag. Atlas does not guess whom to follow: comments are taken out
+ * of a plain text alone, and any other is in doubt from its first mark on (`gmComments.ts`, `Findings.doubtFrom`).
  */
 export function hiddenIn(text: string, start = 0, blocks = true): Findings {
   const findings = new Findings(text.length);
   const lines = noteLines(text, start);
   const fences = fencesOf(text, lines);
   if (blocks) hideBlocks(text, fences, findings);
-  hideComments(text, start, lines, fences, findings);
+  hideComments(text, start, findings);
   hideElements(text, start, findings);
   if (!blocks) return findings;
   for (const line of lines) {
