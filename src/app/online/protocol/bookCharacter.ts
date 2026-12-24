@@ -3,7 +3,7 @@ import { bookLine, MAX_BOOK_TITLE } from './bookText.ts';
 import { isRecord } from './shape.ts';
 import { isPlainKey } from './sheetValues.ts';
 import { TOKEN_ID_PATTERN } from './tokens.ts';
-import { MAX_TOKEN_VALUE } from './tokenUI.ts';
+import { isBarSlot, MAX_TOKEN_VALUE } from './tokenUI.ts';
 
 /** What a sheet holds at most: the six resources a token shows, and the numbers its statblock tracks. */
 export const MAX_SHEET_RESOURCES = 32;
@@ -30,6 +30,12 @@ export interface SheetResource {
    * not say, or one below `RESOURCE_MAX_GM_LEVEL`.
    */
   readonly maxEditable: boolean;
+  /**
+   * The socket its bar or wheel has on the character's token (`SharedBar.slot`), by which a page finds the
+   * resource a bar on the map shows; none for a number the token shows no bar of, and from a GM below
+   * `RESOURCE_SLOT_GM_LEVEL`.
+   */
+  readonly slot?: number;
 }
 
 /** The character a player plays: the token the GM linked to them, as little as a sheet needs. */
@@ -63,6 +69,8 @@ export interface BookResourceMessage {
 
 /** The GM level from which the GM's Atlas takes a resource's maximum (`book-resource` with `max`, `SheetResource.maxEditable`) and a Counters row's. */
 export const RESOURCE_MAX_GM_LEVEL = 7;
+/** The GM level from which a sheet says which bar or wheel of the token shows a resource (`SheetResource.slot`). */
+export const RESOURCE_SLOT_GM_LEVEL = 21;
 
 const WHO = /^[0-9a-z]{1,16}$/;
 const isValue = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_TOKEN_VALUE;
@@ -89,6 +97,7 @@ function parseResource(value: unknown): SheetResource | null {
   return {
     key, name, colour: value.colour, direction, current: value.current, max: value.max,
     editable: editable && key !== null && direction !== 'static', maxEditable: maxEditable && key !== null,
+    ...(isBarSlot(value.slot) && { slot: value.slot }),
   };
 }
 

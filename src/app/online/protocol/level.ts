@@ -38,8 +38,10 @@
  *     - what a floor's open parts show of the floors below it (`below`, `below-ground`, `below-sight`).
  *     - players place stamps where they may draw (`draw-stamp`, and a stamp's symbol among the picks of `draw-change`).
  *     - a player raises their hand (`hand`) and everyone hears whose are up (`hands`).
+ * 21: what players asked for after the first beta with level 20 (2026-12-24):
+ *     - a sheet's resource names the bar or wheel of the token that shows it (`SheetResource.slot`, `RESOURCE_SLOT_GM_LEVEL`), so a player steps it on the map.
  */
-export const GM_LEVEL = 20;
+export const GM_LEVEL = 21;
 
 /** The level of a GM that names none: one from before levels, which serves level 1. */
 export const UNNAMED_GM_LEVEL = 1;
