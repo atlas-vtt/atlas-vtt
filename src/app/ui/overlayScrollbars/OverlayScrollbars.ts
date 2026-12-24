@@ -1,5 +1,5 @@
-import { OverlayScrollbar, type OverlayScrollbarHost } from './OverlayScrollbar';
-import { atlasScrollHost, scrollAxes, scrollsBare } from './scrollAreas';
+import { BAND_PX, OverlayScrollbar, type OverlayScrollbarHost } from './OverlayScrollbar';
+import { atlasScrollHost, atScrollbar, scrollAxes, scrollsBare } from './scrollAreas';
 
 /** Beyond this many elements noted as scrolled, the ones no longer in the page are forgotten. */
 const SCROLLED_PRUNE_AT = 128;
@@ -12,9 +12,10 @@ interface ScrollOffset {
 
 /**
  * The overlay scrollbars of one document (the main window or a popout). Nothing is set up per area in advance:
- * one passive scroll and one pointer listener on the document find an area the moment it scrolls or the pointer
- * enters it, and only then is its scrollbar made. An area is measured when its thumbs are about to show (in the
- * next frame) and when its size changes while they show (a ResizeObserver), never on every scroll.
+ * passive scroll and pointer listeners on the document find an area the moment it scrolls or the pointer comes to
+ * the edge its scrollbar lies at, and only then is its scrollbar made: a pointer that only crosses an area shows
+ * none. An area is measured when its thumbs are about to show (in the next frame) and when its size changes while
+ * they show (a ResizeObserver), never on every scroll.
  */
 export class OverlayScrollbars implements OverlayScrollbarHost {
   private readonly bars = new WeakMap<Element, OverlayScrollbar>();
@@ -23,7 +24,9 @@ export class OverlayScrollbars implements OverlayScrollbarHost {
   private readonly scrolled = new Set<Element>();
   private readonly pending = new Set<OverlayScrollbar>();
   private readonly resizes: ResizeObserver | null;
+  /** The scroll areas under the pointer, and those of them it is at the scrollbar's edge of. */
   private hovered: HTMLElement[] = [];
+  private atEdge: OverlayScrollbar[] = [];
   private frameRequest = 0;
 
   constructor(private readonly doc: Document) {
@@ -38,6 +41,7 @@ export class OverlayScrollbars implements OverlayScrollbarHost {
       : null;
     doc.addEventListener('scroll', this.onScroll, { capture: true, passive: true });
     doc.addEventListener('pointerover', this.onPointerOver, { capture: true, passive: true });
+    doc.addEventListener('pointermove', this.onPointerMove, { capture: true, passive: true });
     doc.addEventListener('pointerout', this.onPointerOut, { capture: true, passive: true });
   }
 
@@ -45,6 +49,7 @@ export class OverlayScrollbars implements OverlayScrollbarHost {
   destroy(): void {
     this.doc.removeEventListener('scroll', this.onScroll, { capture: true });
     this.doc.removeEventListener('pointerover', this.onPointerOver, { capture: true });
+    this.doc.removeEventListener('pointermove', this.onPointerMove, { capture: true });
     this.doc.removeEventListener('pointerout', this.onPointerOut, { capture: true });
     if (this.frameRequest) this.doc.defaultView?.cancelAnimationFrame(this.frameRequest);
     this.resizes?.disconnect();
@@ -52,6 +57,7 @@ export class OverlayScrollbars implements OverlayScrollbarHost {
     this.pending.clear();
     this.scrolled.clear();
     this.hovered = [];
+    this.atEdge = [];
   }
 
   shown(bar: OverlayScrollbar): void {
@@ -74,7 +80,7 @@ export class OverlayScrollbars implements OverlayScrollbarHost {
     else this.schedule(bar);
   };
 
-  /** Shows the scrollbars of the areas the pointer has just entered; a touch shows them only by scrolling. */
+  /** Notes the scroll areas the pointer is over; a touch shows their scrollbars only by scrolling. */
   private readonly onPointerOver = (event: PointerEvent): void => {
     if (event.pointerType === 'touch') return;
     const areas: HTMLElement[] = [];
@@ -82,18 +88,34 @@ export class OverlayScrollbars implements OverlayScrollbarHost {
       const area = atlasScrollHost(node);
       if (area && this.scrollsByStyle(area)) areas.push(area);
     }
-    const entered = areas.filter((area) => !this.hovered.includes(area));
     this.hovered = areas;
-    // Outermost first: its shadow root is made before an inner area's offset is noted.
-    for (const area of entered.reverse()) {
-      const bar = this.barFor(area);
-      if (bar) this.schedule(bar);
-    }
+    if (event.buttons === 0) this.showAtEdge(event);
+  };
+
+  private readonly onPointerMove = (event: PointerEvent): void => {
+    // Over nothing that scrolls (the map) a move costs nothing, and one with a button held drags something else.
+    if (event.pointerType === 'touch' || event.buttons !== 0 || (this.hovered.length === 0 && this.atEdge.length === 0)) return;
+    this.showAtEdge(event);
   };
 
   private readonly onPointerOut = (event: PointerEvent): void => {
-    if (event.relatedTarget === null) this.hovered = [];
+    if (event.relatedTarget !== null) return;
+    this.hovered = [];
+    this.showAtEdge(event);
   };
+
+  /** Shows the scrollbars the pointer came to the edge of and lets go of those it left. */
+  private showAtEdge({ clientX, clientY }: PointerEvent): void {
+    // Outermost first: its shadow root is made before an inner area's offset is noted.
+    const bars = this.hovered.filter((area) => atScrollbar(area, clientX, clientY, BAND_PX)).reverse().flatMap((area) => this.barFor(area) ?? []);
+    for (const bar of this.atEdge) if (!bars.includes(bar)) bar.hold(false);
+    for (const bar of bars) {
+      if (this.atEdge.includes(bar)) continue;
+      bar.hold(true);
+      this.schedule(bar);
+    }
+    this.atEdge = bars;
+  }
 
   private scrollsByStyle(area: HTMLElement): boolean {
     if (this.bars.has(area)) return true;

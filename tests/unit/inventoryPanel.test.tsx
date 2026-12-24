@@ -6,6 +6,7 @@ import { CampaignFiles } from '../../src/app/campaigns/CampaignFiles';
 import { CAMPAIGNS_FOLDER } from '../../src/app/campaigns/campaignPaths';
 import { editInventory, inventoryAt } from '../../src/app/campaigns/inventory/campaignInventories';
 import { CampaignBooks } from '../../src/app/campaigns/players/CampaignBooks';
+import { CampaignPlayers } from '../../src/app/campaigns/players/CampaignPlayers';
 import { MAX_BOOK_ITEMS, type BookItem } from '../../src/app/online/protocol/index';
 import { InventoryPanel } from '../../src/app/react/components/inventory/InventoryPanel';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
@@ -178,6 +179,47 @@ describe('an inventory as the GM keeps it', () => {
     act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: filled.slice(0, 5) })));
     fireEvent.click(screen.getAllByText('Undo').at(-1)!);
     expect(held().at(-1)).toBe('Axe');
+  });
+
+  describe('of what a player wrote', () => {
+    const ANA = 'anaanaanaanaanaanaan';
+    const letter = { ...item(20, 'Letter', { description: '<b>Dear</b> ![x](https://x.example/y.png)' }), by: ANA };
+    const open = (name: string): void => void fireEvent.click(screen.getByRole('button', { name }));
+
+    beforeEach(async () => {
+      await CampaignPlayers.open(vault.app).whenLoaded();
+      act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, letter] })));
+    });
+    afterEach(() => CampaignPlayers.release(vault.app));
+
+    it('says so in the opened item alone, by the player\'s name while the campaign has them, and draws nothing of the words but words', () => {
+      expect(screen.queryByText(/Added by/)).toBeNull();
+      open('Letter');
+      expect(screen.getByText('Added by a player')).toBeTruthy();
+      expect(document.querySelector('.atlas-inventory b, .atlas-inventory img')).toBeNull();
+      open('Letter');
+      CampaignPlayers.forApp(vault.app)!.change('c1', (roster) => ({ ...roster, players: { [ANA]: { name: 'Ana', code: '111111', characters: [], addedAt: 1 } } }));
+      open('Letter');
+      expect(screen.getByText('Added by Ana')).toBeTruthy();
+      open('Rope');
+      expect(screen.getAllByText(/Added by/)).toHaveLength(1);
+    });
+
+    it('says so of no copy the GM makes, and goes on saying it of one brought back and in the inventory it is moved to', () => {
+      const marks = (place: typeof PLACE): unknown[] => inventoryAt(vault.app, place).items.filter(({ name }) => name === 'Letter').map(({ by }) => by);
+      fireEvent.click(within(row('Letter')).getByRole('button', { name: 'One Letter more' }));
+      expect(marks(PLACE)).toEqual([ANA, undefined]);
+      const menu = (choice: string): void => {
+        fireEvent.keyDown(within(row('Letter')).getByRole('button', { name: 'Letter: actions' }), { key: 'Enter' });
+        fireEvent.click(screen.getByRole('menuitem', { name: choice }));
+      };
+      menu('Remove');
+      expect(marks(PLACE)).toEqual([]);
+      fireEvent.click(screen.getByText('Undo'));
+      expect(marks(PLACE)).toEqual([ANA, undefined]);
+      menu('Move to Party');
+      expect([marks(PLACE), marks(PARTY)]).toEqual([[], [ANA, undefined]]);
+    });
   });
 
   it('adds an item written by hand with what the GM says of it', async () => {

@@ -37,12 +37,13 @@ export type PartyRefusal = 'gone' | 'full';
  *
  * A bag that left the GM before an edit of the page's own arrived there does not hold that edit, which
  * is still unanswered then (`book-taken`): the page lays it over.
- * `item` is the first copy the move named (none for coins), `moved` how many of its copies went all the same.
+ * `item` is the first copy the move named (none for coins), `moved` how many of its copies went all the same. An item the
+ * player added (`book-item-add`, `book-party-add`) is answered so too where not all its copies had room: `of` is how many were asked for.
  */
 export type PartyMessage =
   | { readonly t: 'book-party'; readonly party: PartyInventory }
   | { readonly t: 'book-bag'; readonly bag: BookBag }
-  | { readonly t: 'book-party-refused'; readonly reason: PartyRefusal; readonly item?: string; readonly moved?: number };
+  | { readonly t: 'book-party-refused'; readonly reason: PartyRefusal; readonly item?: string; readonly moved?: number; readonly of?: number };
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
 
@@ -89,7 +90,7 @@ export function parsePartyMessage(value: Record<string, unknown>): PartyMessage 
     return bag === null ? null : { t: 'book-bag', bag };
   }
   if (value.t !== 'book-party-refused' || (value.reason !== 'gone' && value.reason !== 'full')) return null;
-  return { t: 'book-party-refused', reason: value.reason, ...(isBookId(value.item) && { item: value.item }), ...(isCount(value.moved) && { moved: value.moved }) };
+  return { t: 'book-party-refused', reason: value.reason, ...(isBookId(value.item) && { item: value.item }), ...(isCount(value.moved) && { moved: value.moved }), ...(isCount(value.of) && { of: value.of }) };
 }
 
 /** A player's move as the GM reads it, cleaned: each copy named once and no more of them than a book holds, a whole number of coins; null for anything malformed. */

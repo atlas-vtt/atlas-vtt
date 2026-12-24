@@ -36,7 +36,7 @@ const shownItems = new WeakMap<BookItem, BookItem>();
 
 /**
  * An item of a book as it leaves for a player, read again as one that is handed out now (`bookItemOf`): a book an older
- * Atlas wrote holds items with the GM's comments in them. The book itself keeps them.
+ * Atlas wrote holds items with the GM's comments in them. The book itself keeps them, and who of the players wrote an item.
  */
 export function itemForPlayers(item: BookItem): BookItem {
   let shown = shownItems.get(item);

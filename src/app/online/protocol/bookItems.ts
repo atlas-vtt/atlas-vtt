@@ -1,10 +1,15 @@
-import { bookLine, bookText, MAX_BOOK_TITLE } from './bookText.ts';
+import { bookLine, bookText, MAX_BOOK_TITLE, utf8Length } from './bookText.ts';
 import { isRecord } from './shape.ts';
 import { MAX_TOKEN_VALUE } from './tokenUI.ts';
 
 /** The most items one inventory holds, a character's or the party's, and the most kinds of coin in a purse. */
 export const MAX_BOOK_ITEMS = 200;
 export const MAX_PURSE_ROWS = 6;
+/**
+ * What players may fill an inventory with, in bytes of UTF-8: after every change the party's goes to all of
+ * them whole, so its size is what a coin costs the GM's line.
+ */
+export const MAX_INVENTORY_BYTES = 200 * 1024;
 /** The longest texts of an item, in characters. */
 export const MAX_ITEM_TEXT = 4000;
 export const MAX_ITEM_PROPERTIES = 16;
@@ -16,7 +21,7 @@ export const BOOK_ID_PATTERN = /^[0-9a-f]{24}$/;
 export const ITEM_TONES = ['common', 'uncommon', 'rare', 'epic', 'legendary'] as const;
 export type ItemTone = (typeof ITEM_TONES)[number];
 
-/** An item the GM handed over, as text only. `at` is the GM's clock when it was given. */
+/** An item the GM handed over or a player added, as text only. `at` is the GM's clock when it was given. */
 export interface BookItem {
   readonly id: string;
   readonly name: string;
@@ -82,6 +87,35 @@ export function parseBookItem(value: unknown): BookItem | null {
   return { id: value.id, name, type, rarity, tone, price, description, properties, at: value.at };
 }
 
+const sizes = new WeakMap<BookItem, number>();
+
+/** The bytes of what an item says, as it is sent. */
+function itemBytes(item: BookItem): number {
+  const known = sizes.get(item);
+  if (known !== undefined) return known;
+  const bytes = utf8Length(reading(item));
+  sizes.set(item, bytes);
+  return bytes;
+}
+
+/**
+ * How many of `coming` a player may put into an inventory that holds `items`, both as players read them: no
+ * more than it holds in number, and none once what it says takes `MAX_INVENTORY_BYTES`. So whether there is
+ * room is the inventory's alone to say, whatever comes, and page and GM say the same. The GM puts in more.
+ */
+export function roomFor(items: readonly BookItem[], coming: readonly BookItem[]): number {
+  let bytes = items.reduce((sum, item) => sum + itemBytes(item), 0);
+  const most = Math.min(coming.length, Math.max(0, MAX_BOOK_ITEMS - items.length));
+  for (let count = 0; count < most; count += 1) {
+    if (bytes >= MAX_INVENTORY_BYTES) return count;
+    bytes += itemBytes(coming[count]!);
+  }
+  return most;
+}
+
+/** How many items more an inventory has places for; none while it is full for players (`roomFor`). */
+export const roomIn = (items: readonly BookItem[]): number => (items.reduce((sum, item) => sum + itemBytes(item), 0) >= MAX_INVENTORY_BYTES ? 0 : Math.max(0, MAX_BOOK_ITEMS - items.length));
+
 function parsePurseRow(value: unknown): PurseRow | null {
   if (!isRecord(value) || typeof value.amount !== 'number' || !Number.isInteger(value.amount) || value.amount < 0 || value.amount > MAX_TOKEN_VALUE) return null;
   const name = bookLine(value.name, MAX_COIN_NAME);
@@ -93,9 +127,9 @@ export function parsePurse(value: unknown): PurseRow[] | null {
 }
 
 /** Copies of one item that read alike, by their ids: an inventory holds every copy as an item of its own. */
-export interface ItemStack {
+export interface ItemStack<T extends BookItem = BookItem> {
   /** The copy the stack is shown by, the first of them. */
-  readonly item: BookItem;
+  readonly item: T;
   readonly ids: readonly string[];
 }
 
@@ -107,8 +141,8 @@ const reading = ({ name, type, rarity, tone, price, description, properties }: B
  * (one that is worn) is never counted with another; those of `moving` (under way to the other
  * inventory) are counted together, apart from the copies that stay.
  */
-export function itemStacks(items: readonly BookItem[], apart: ReadonlySet<string> = new Set(), moving: ReadonlySet<string> = new Set()): ItemStack[] {
-  const stacks = new Map<string, { item: BookItem; ids: string[] }>();
+export function itemStacks<T extends BookItem>(items: readonly T[], apart: ReadonlySet<string> = new Set(), moving: ReadonlySet<string> = new Set()): ItemStack<T>[] {
+  const stacks = new Map<string, { item: T; ids: string[] }>();
   for (const item of items) {
     const key = apart.has(item.id) ? item.id : `${moving.has(item.id) ? 'moving' : ''}${reading(item)}`;
     const stack = stacks.get(key);

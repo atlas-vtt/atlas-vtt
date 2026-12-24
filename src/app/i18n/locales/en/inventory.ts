@@ -22,6 +22,8 @@ export const inventory = {
   'inventory.write': 'Write “{name}” by hand',
   'inventory.full': 'This inventory holds no more.',
   'inventory.noText': 'No description.',
+  'inventory.addedBy': 'Added by {names}',
+  'inventory.addedByPlayer': 'Added by a player',
   'inventory.actions': '{item}: actions',
   'inventory.moveTo': 'Move to {name}',
   'inventory.remove': 'Remove',

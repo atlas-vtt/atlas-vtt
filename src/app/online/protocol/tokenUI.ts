@@ -55,6 +55,9 @@ export interface SharedTokenUI {
   readonly conditions: readonly SharedCondition[];
 }
 
+/** Whether a value names a socket a token shows a resource in. */
+export const isBarSlot = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_SLOT;
+
 const isValue = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_TOKEN_VALUE;
 
 /** A static value may be 0 (an armour class); a counting one needs a maximum above 0. */
@@ -66,7 +69,7 @@ function parseBar(value: unknown): SharedBar | null {
   const { colour, direction, defeats, current, max, slot } = value;
   if (typeof colour !== 'string' || !HEX_COLOUR.test(colour) || !DIRECTIONS.includes(direction) || typeof defeats !== 'boolean') return null;
   if (!isValue(current) || !isValue(max) || !holdsValue(direction, max)) return null;
-  if (slot !== undefined && (typeof slot !== 'number' || !Number.isInteger(slot) || slot < 0 || slot > MAX_SLOT)) return null;
+  if (slot !== undefined && !isBarSlot(slot)) return null;
   return { colour, direction: direction as SharedBar['direction'], defeats, current, max, ...(slot !== undefined && { slot }) };
 }
 

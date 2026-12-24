@@ -1,4 +1,4 @@
-import { parseGmMessage, writeBase, type BookSharedMessage, type GmMessage } from '../../../../src/app/online/protocol/index.ts';
+import { characterBase, parseGmMessage, writeBase, type BookSharedMessage, type GmMessage } from '../../../../src/app/online/protocol/index.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOOK_BURST, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { setQuestGate, type HandedQuest } from '../../../../src/app/online/gm/book/questGate.ts';
@@ -294,6 +294,25 @@ describe('a stamped write', () => {
     table.from(ANA, { ...purse(0, 5), ...as(2), on: writeBase(who, null) });
     expect(answers(ANA)).toEqual([[1, 'both'], [2, 'taken']]);
     expect(gold()).toBe(5);
+  });
+
+  it('that names its character alone is taken whatever the thing holds by now, with a number or without one, and for no other', async () => {
+    const who = last(ANA, 'book')?.book.character?.who ?? '';
+    const slots = (name: string): object => ({ t: 'book-slots', slots: { hidden: [], own: [{ id: id(1), name }] } });
+    const pouch = (): unknown => last(ANA, 'book')?.book.slots.own.map(({ name }) => name);
+    table.from(ANA, { ...slots('Pouch'), ...as(1), on: writeBase(who, { hidden: ['head'], own: [] }) });
+    table.from(ANA, { ...slots('Pouch'), ...as(2), on: characterBase(who) });
+    table.from(ANA, { ...slots('Pocket'), ...as(3), on: characterBase('other') });
+    expect(answers(ANA)).toEqual([[1, 'both'], [2, 'taken'], [3, 'both']]);
+    table.from(ANA, { ...slots('Pocket'), on: characterBase('other') });
+    await advance(REFUSAL_BOOK_MS);
+    expect(pouch()).toEqual(['Pouch']);
+    table.from(ANA, { ...slots('Pocket'), on: characterBase(who) });
+    // A note is its player's, whoever they play: a character's name says nothing of it
+    table.from(ANA, { ...note(1, 'The ford', 'Deep'), ...as(4), on: characterBase(who) });
+    expect(answers(ANA).at(-1)).toEqual([4, 'both']);
+    await advance(2 * REFUSAL_BOOK_MS);
+    expect(pouch()).toEqual(['Pocket']);
   });
 
   it('from another device of the player that a sync tool brought here reaches the page they have open', async () => {

@@ -22,6 +22,8 @@ export const inventory: Translation = {
   'inventory.write': '手动填写“{name}”',
   'inventory.full': '这个物品栏已经满了。',
   'inventory.noText': '没有描述。',
+  'inventory.addedBy': '由{names}添加',
+  'inventory.addedByPlayer': '由玩家添加',
   'inventory.actions': '{item}：操作',
   'inventory.moveTo': '移到 {name}',
   'inventory.remove': '移除',

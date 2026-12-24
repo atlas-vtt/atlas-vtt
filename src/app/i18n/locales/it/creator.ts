@@ -36,7 +36,6 @@ export const creator = {
   },
   "creator.noCollections": "Nessuna collezione trovata",
   "creator.none": "Nessuno",
-  "creator.reduction": "Il file salvato occupa il {percent}% in meno rispetto a quello caricato",
   "creator.removeSelected": "Rimuovi selezionati",
   "creator.replaceImage": "Sostituisci immagine",
   "creator.resetCrop": "Reimposta ritaglio",

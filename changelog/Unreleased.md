@@ -22,7 +22,8 @@
 - **Notes to share, sort and file:** Share a note or pin with your GM or the table, drag notes into order and file them in folders. Everything you wrote so far stays yours alone. GMs find shared notes beside the character's note.
 - **The sheet over the map:** Players who open their sheet with `C` see it beside their notes or abilities where the window is wide enough, and switch between their characters by pressing their large portraits beside it.
 - **Links that open:** Links on sheets, spells, items and quests open the notes they name, if the GM allows their folder on the campaign's page. Checkboxes in a text can be ticked.
-- **Hit points with a press:** − and + stand under every number you may change, and `-7` or `+7` counts from where it is. Add a number such as your proficiency to the next roll.
+- **Hit points with a press:** Players change their own hit points and other resources with − and + on the sheet and, where players see the resource, on their selected token on the map. Every press counts, also while the GM changes the same value. `-7` or `+7` in a number counts from where it is, and a number such as your proficiency can be added to the next roll.
+- **Add items yourself:** Players add items to their own inventory and to the party's; a name is enough. Their own inventory takes them between sessions as well. In an opened item GMs read who added it.
 - **Abilities your way:** Sort them, move them to another tab, and post one to the table log for everyone to read.
 - **Rests for the whole party:** The GM calls a rest and each player is taken to their choices for it. Rests can read hit dice such as `d8` from the sheet.
 - **Players roll initiative:** "Ask players to roll" in the tracker's menu gives each a button. "Show initiative numbers" lets them read the numbers.
@@ -43,6 +44,8 @@
 - **Initiative portraits:** Cards show a token's art without its ring, and art without a ring is no longer cut off.
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
 - **Remote:** It shows your character's hit points, its ruler turns corners, and a table that starts with phones as remotes tells you so.
+- **Scrollbars:** They show while you scroll and when the pointer is at their edge, no longer each time it crosses a list.
+- **Create tokens and Create maps:** No more badge that says how much smaller a file got.
 - **Menus and buttons:** Their names no longer end in "…", in all of Atlas and on the players' page.
 - **Pins for players:** Show a pin's name, lock a pin, and turn off the tick and the log line for opened pins.
 - **Ask to open:** It appears after a press on the door's badge and no longer covers tokens.

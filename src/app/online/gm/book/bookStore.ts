@@ -1,14 +1,20 @@
 import {
-  DEFAULT_BOOK_SLOTS, editedPurse, isRecord, MAX_BOOK_ITEMS, MAX_BOOK_NOTES, MAX_BOOK_PINS, mayEquip, parseBookItem, parseBookNote, parseBookPin, parseBookSlots, parseEquipped, parsePurse, parseTakenWrites, settledEquipped, withEquipped, withoutItem,
-  type BookAbilityMessage, type BookFieldMessage, type BookItem, type BookListMessage, type BookNote, type BookNoteDraft, type BookPin, type BookRefillMessage, type BookResourceMessage, type BookSlots, type Equipped, type PartyMove, type PlayerBookMessage, type PurseRow, type TakenWrites, type WritingShare,
+  DEFAULT_BOOK_SLOTS, editedPurse, isRecord, MAX_BOOK_ITEMS, MAX_BOOK_NOTES, MAX_BOOK_PINS, mayEquip, parseBookItem, parseBookNote, parseBookPin, parseBookSlots, parseEquipped, parsePurse, parseTakenWrites, PLAYER_ID_PATTERN, settledEquipped, withEquipped, withoutItem,
+  type BookAbilityMessage, type BookFieldMessage, type BookItem, type BookListMessage, type BookNote, type BookNoteDraft, type BookPin, type BookRefillMessage, type BookResourceMessage, type BookSlots, type Equipped, type ItemAddMessage, type PartyMove, type PlayerBookMessage, type PurseRow, type TakenWrites, type WritingShare,
 } from '../../protocol/index.ts';
+
+/** An item as the GM keeps it: what players read of it, and who of them wrote it. */
+export interface StoredItem extends BookItem {
+  /** The player who wrote it, by their id; unset for one of the GM's. It is for the GM alone (`itemForPlayers`), and its words name no links (`tableBook`). */
+  readonly by?: string;
+}
 
 /**
  * What the GM keeps of one character's book. Its sheet is read from the scene, the world map and the
  * quests from the campaign being played, each time; a player's notes on a quest name it by its id.
  */
 export interface StoredBook {
-  readonly items: readonly BookItem[];
+  readonly items: readonly StoredItem[];
   readonly notes: readonly BookNote[];
   readonly pins: readonly BookPin[];
   readonly purse: readonly PurseRow[];
@@ -78,8 +84,8 @@ function unhandled(_message: never): null {
   return null;
 }
 
-/** What a player writes into the book itself; their resources and their statblock are written elsewhere. */
-export type ShelfMessage = Exclude<PlayerBookMessage, BookResourceMessage | BookFieldMessage | BookAbilityMessage | BookListMessage | BookRefillMessage | PartyMove>;
+/** What a player writes into the book itself; their resources, their statblock and the items they add (`playerItems.ts`) are written elsewhere. */
+export type ShelfMessage = Exclude<PlayerBookMessage, BookResourceMessage | BookFieldMessage | BookAbilityMessage | BookListMessage | BookRefillMessage | PartyMove | ItemAddMessage>;
 
 /**
  * A book after what its player wrote, as the protocol's parser cleaned it: a note or pin is put in
@@ -143,10 +149,17 @@ function readList<T extends Entry>(value: unknown, max: number, parse: (entry: u
   return [...read.values()].slice(-max);
 }
 
+/** An item as stored, with who wrote it. */
+function readItem(value: unknown): StoredItem | null {
+  const item = parseBookItem(value);
+  const by = isRecord(value) ? value.by : undefined;
+  return item !== null && typeof by === 'string' && PLAYER_ID_PATTERN.test(by) ? { ...item, by } : item;
+}
+
 /** A stored book, each part read through the protocol's parsers; null for a value that is no book. */
 export function readStoredBook(value: unknown): StoredBook | null {
   if (!isRecord(value)) return null;
-  const items = readList(value.items, MAX_BOOK_ITEMS, parseBookItem);
+  const items = readList(value.items, MAX_BOOK_ITEMS, readItem);
   const slots = parseBookSlots(value.slots) ?? DEFAULT_BOOK_SLOTS;
   const taken = parseTakenWrites(value.taken);
   return {

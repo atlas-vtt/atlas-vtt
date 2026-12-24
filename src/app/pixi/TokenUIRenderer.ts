@@ -507,6 +507,14 @@ export class TokenUIRenderer {
     area.setActive(active);
   }
 
+  /**
+   * Leaves this token's bars and wheels undrawn while another layer draws them in its own places (an online
+   * player's selected token, with its +/- buttons); their slots and anchors stay to be read.
+   */
+  public setResourcesDrawnElsewhere(elsewhere: boolean): void {
+    for (const part of [this.resources.view, this.defeatedOverlay, this.besideToken, this.leftOfToken]) part.renderable = !elsewhere;
+  }
+
   /** The key of the resource drawn at `point` on the screen, or null. */
   public resourceAt(point: { x: number; y: number }): string | null {
     const anchors = { bar: this.belowToken, wheel: this.besideToken, 'wheel-left': this.leftOfToken };

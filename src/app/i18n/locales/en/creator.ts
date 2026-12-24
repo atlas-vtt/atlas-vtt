@@ -35,7 +35,6 @@ export const creator = {
   'creator.map.ready': { one: '{count} map ready', other: '{count} maps ready' },
   'creator.noCollections': 'No collections found',
   'creator.none': 'None',
-  'creator.reduction': 'The saved file is {percent}% smaller than the upload',
   'creator.removeSelected': 'Remove selected',
   'creator.replaceImage': 'Replace image',
   'creator.resetCrop': 'Reset crop',
