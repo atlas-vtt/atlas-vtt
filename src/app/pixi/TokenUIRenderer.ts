@@ -731,14 +731,6 @@ export class TokenUIRenderer implements HudInRoom {
     this.hint.place(0, this.layout.bottom, 1 / ((this.zoomProvider?.() ?? 1) * this.belowToken.scale.x), GROUP_HINT_GAP);
   }
 
-  /**
-   * Leaves this token's bars and wheels undrawn while another layer draws them in its own places (an online
-   * player's selected token, with its +/- buttons); their slots and anchors stay to be read.
-   */
-  public setResourcesDrawnElsewhere(elsewhere: boolean): void {
-    for (const part of [this.resources.view, this.panel.view, this.besideToken, this.leftOfToken]) part.renderable = !elsewhere;
-  }
-
   /** The middle of the bars' lower end on the screen, past the frame round a selection. */
   public stackFoot(): Point {
     const { x, y } = this.belowToken.toGlobal({ x: 0, y: this.layout.bottom });
