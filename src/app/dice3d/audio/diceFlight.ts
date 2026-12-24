@@ -3,7 +3,7 @@ import type { DieAnim } from '../dieMotion';
 import { LANDED_AT } from '../dieTour';
 
 let serial = 0;
-let wheel: { clock: BaseAudioContext; start: number; end: number; angle: number; last: number } | null = null;
+let wheel: { clock: BaseAudioContext; start: number; rise: number; end: number; angle: number; last: number } | null = null;
 const stops: Array<() => void> = [];
 
 function play(layer: Voice): void {
@@ -31,7 +31,7 @@ export function rollStart(seconds = 1.75): number {
       // Fade the recorded clicks under the live ones as the spring releases.
       play({
         urls: POOLS.cast, gain: 0.68, rate: jitter(0.074),
-        highShelf: { frequency: 3600, gainDb: -7, tailDb: -21, hold: 0.042, end: 0.088 },
+        highShelf: { frequency: 3600, gainDb: -7, tailDb: -21, hold: 0.17, end: 0.235 },
       });
     }
 
@@ -62,7 +62,7 @@ export function rollStart(seconds = 1.75): number {
       when,
       offset: Math.max(0, SPIN_SECONDS - (end - when) * rate),
     });
-    wheel = { clock: c, start, end, angle: 0, last: -Infinity };
+    wheel = { clock: c, start, rise: start + Math.min(0.21, seconds * 0.22), end, angle: 0, last: -Infinity };
   });
   return roll;
 }
@@ -95,11 +95,13 @@ export function trackRoll(roll: number, dice: readonly { anim: DieAnim }[], spee
     const when = now + Math.max(0, 1 / 30 - wheel.angle / spin);
     if (when < wheel.last + 0.012 || when >= wheel.end - 0.04) continue;
     wheel.last = when;
-    // Keep individual slow ticks audible under the sweep as the gaps open up.
-    const gain = 0.19 + 0.135 * Math.min(1, spin / 65);
+    // Count turns from release, but leave the volume rise aligned with the end of the cast.
+    const elapsed = Math.max(0, when - wheel.rise);
+    const attack = Math.min(1, 0.45 + elapsed / 0.32);
+    const accent = Math.min(1, elapsed / (wheel.end - wheel.rise));
     play({
-      urls: POOLS.turn, when, lowpass: 3100, pan: pan * 0.42,
-      rate: jitter(0.064), gain: gain * jitter(0.22),
+      urls: POOLS.turn, when, pan: pan * 0.42,
+      rate: jitter(0.064), gain: (0.143 + 0.25 * accent ** 3) * attack * jitter(0.38),
     });
   }
 }

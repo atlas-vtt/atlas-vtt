@@ -87,20 +87,19 @@ describe('dice rendered through Web Audio', () => {
     return rendered;
   }
 
-  it.each([0.75, 1.65, 3.2])('opens with a soft snap and continuous spin on a %s second throw', async (duration) => {
+  it.each([0.75, 1.65, 3.2])('opens with a snap that fades into the spin of a %s second throw', async (duration) => {
     const mix = await flight(duration);
     const edge = await bandLevel(mix, 'highpass', 1150);
     const treble = await bandLevel(mix, 'highpass', 6000);
     const launch = mix.getChannelData(0);
     expect(treble(0.02, 0.067)).toBeLessThan(0.35 * rms(launch, 0.02, 0.067));
-    expect(treble(0.08, 0.125)).toBeLessThan(0.28 * rms(launch, 0.08, 0.125));
+    expect(treble(0.08, 0.125)).toBeLessThan(0.30 * rms(launch, 0.08, 0.125));
     const snap = edge(0.02, 0.067);
+    const shimmer = edge(0.08, 0.125);
     expect(snap).toBeGreaterThan(0.01);
-    for (const from of [0.08, 0.16, 0.24]) {
-      const turn = edge(from, from + 0.08);
-      expect(turn).toBeGreaterThan(0.55 * snap);
-      expect(turn).toBeLessThan(snap);
-    }
+    expect(snap).toBeGreaterThan(1.5 * shimmer);
+    expect(shimmer).toBeGreaterThan(1.4 * edge(0.16, 0.225));
+    expect(edge(0.238, 0.283)).toBeGreaterThan(0.003);
     for (const channel of [0, 1]) {
       const data = mix.getChannelData(channel);
       expect(peak(mix, channel, 0, 0.1)).toBeLessThan(0.12);
@@ -135,7 +134,7 @@ describe('dice rendered through Web Audio', () => {
       }
       return count;
     };
-    expect(clicks(0.096, 0.346)).toBe(8);
+    expect(clicks(0.154, 0.404)).toBe(8);
     expect(clicks(0.48, 0.98)).toBe(16);
     expect(clicks(1.12, 1.62)).toBe(8);
     expect(clicks(1.8, 3.2)).toBe(0);
@@ -161,7 +160,7 @@ describe('dice rendered through Web Audio', () => {
     }
   });
 
-  it('keeps a steady spin level over rising bass until the landing', async () => {
+  it('keeps the wheel and rising edges clear over light bass', async () => {
     const mix = await flight(1.6, { land: true });
     const bass = await bandLevel(mix, 'lowpass', 140);
     const body = await bandLevel(mix, 'bandpass', 480);
@@ -170,9 +169,7 @@ describe('dice rendered through Web Audio', () => {
     expect(bass(1.25, 1.55)).toBeGreaterThan(0.01);
     expect(bass(1.25, 1.55)).toBeLessThan(0.024);
     expect(body(1.05, 1.4)).toBeGreaterThan(0.014);
-    const cruise = edges(0.35, 0.7);
-    expect(edges(1.3, 1.6)).toBeGreaterThan(0.75 * cruise);
-    expect(edges(1.3, 1.6)).toBeLessThan(1.15 * cruise);
+    expect(edges(1.3, 1.6)).toBeGreaterThan(2 * edges(0.35, 0.7));
     expect(edges(1.6, 1.66)).toBeGreaterThan(3 * edges(1.7, 1.85));
     expect(bass(1.6, 1.66)).toBeLessThan(0.035);
     expect(bass(1.8, 2)).toBeLessThan(0.002);

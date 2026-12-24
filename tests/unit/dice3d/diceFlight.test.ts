@@ -72,12 +72,36 @@ describe('dice in flight', () => {
     expect(slow[9]! - slow[0]!).toBeCloseTo(0.9);
     const turns = voices.filter(v => v.urls[0] === 'turn');
     expect(new Set(turns.map(v => v.rate)).size).toBe(1);
-    expect(turns[0]!.gain).toEqual(turns[39]!.gain);
-    expect(turns[0]!.gain).toBeGreaterThan(1.25 * turns[40]!.gain);
-    expect(turns[40]!.gain).toEqual(turns[49]!.gain);
+    expect(turns.every(v => v.lowpass === undefined && v.highShelf === undefined)).toBe(true);
     anim.w = [0, 0, 0];
     advance(1);
     expect(clicks()).toHaveLength(50);
+  });
+
+  it('changes only the spacing when a faster throw crosses more edges', () => {
+    const anim = makeDie(seededRandom(32));
+    anim.phase = 'throw';
+    anim.w = [0, 0, 10 * Math.PI];
+    const render = (speed: number): Voice[] => {
+      clock.currentTime = 0;
+      voices.length = 0;
+      const roll = rollStart(1.6);
+      for (let frame = 1; frame <= 60; frame++) {
+        clock.currentTime = frame / 60;
+        trackRoll(roll, [{ anim }], speed, 1 / 60);
+      }
+      return voices.filter(v => v.urls[0] === 'turn');
+    };
+    const slow = render(1);
+    const fast = render(2);
+    expect(slow).toHaveLength(20);
+    expect(fast).toHaveLength(40);
+    slow.forEach((click, i) => {
+      const sameTime = fast[2 * i + 1]!;
+      expect(sameTime.when).toBeCloseTo(click.when!, 6);
+      expect(sameTime.gain).toBeCloseTo(click.gain, 6);
+      expect(sameTime.rate).toBe(click.rate);
+    });
   });
 
   it('keeps one rhythm for a handful and ignores an older panel', () => {
