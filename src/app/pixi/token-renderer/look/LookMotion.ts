@@ -6,7 +6,7 @@ import type { MovingHold, MovingPictures } from './movingPictures';
 
 interface Moving {
   readonly hold: MovingHold;
-  /** Null until its first frame is there, and where it does not play. */
+  /** Null until its first frame is there, and while it does not play. */
   texture: Texture | null;
 }
 
@@ -97,9 +97,9 @@ export class LookMotion {
     if (!hold) return null;
     const moving: Moving = { hold, texture: null };
     hold.setSeen(this.seen);
-    const show = (texture: Texture): void => {
+    const show = (texture: Texture | null): void => {
       if (![...this.shown.values()].includes(moving)) return;
-      smooth(texture);
+      if (texture) smooth(texture);
       moving.texture = texture;
       this.redraw();
     };

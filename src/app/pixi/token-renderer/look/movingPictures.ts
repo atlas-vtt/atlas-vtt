@@ -9,8 +9,8 @@ export interface MovingHold {
   readonly texture: Promise<Texture | null>;
   /** Whether the drawing is seen: a picture plays only while one that shows it is. A hold starts seen. */
   setSeen(seen: boolean): void;
-  /** Hears another texture take its place, before the one it replaces is destroyed. Null stops it. */
-  onReplaced(listener: ((texture: Texture) => void) | null): void;
+  /** Hears another texture take its place, or none (its still shows again), before the one before is destroyed. Null stops it. */
+  onReplaced(listener: ((texture: Texture | null) => void) | null): void;
   /** Lets go. Once only. */
   release(): void;
 }
