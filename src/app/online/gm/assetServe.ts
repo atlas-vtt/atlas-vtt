@@ -20,6 +20,35 @@ export function messageParts(body: GmMessage, id: () => string): GmMessage[] {
   }));
 }
 
+/** The messages of a player's book that say all there is of their kind, so a newer one takes the place of an older. */
+const WHOLE: ReadonlySet<GmMessage['t']> = new Set(['book', 'book-bag', 'book-party']);
+
+/** What a message to the players is put into the queue as. */
+export interface OutgoingMessage {
+  /** Its parts, each as an entry of a `sends` frame. */
+  readonly entries: readonly string[];
+  /** It as JSON, as it is written in a frame, or on its own where it goes in parts. */
+  readonly text: string;
+  /** Whether it is of the players' books, which go behind the table's other messages and in order among themselves. */
+  readonly isBook: boolean;
+  /** What a newer one of its kind to the same player replaces it by. */
+  readonly key?: string;
+}
+
+/** Makes messages ready to go: one that goes to several players in turn is written out and cut into parts once. */
+export function messageWriter(id: () => string): (body: GmMessage, to: string) => OutgoingMessage {
+  let last: { readonly body: GmMessage; readonly parts: readonly string[] } | null = null;
+  return (body, to) => {
+    if (last?.body !== body) last = { body, parts: messageParts(body, id).map((part) => JSON.stringify(part)) };
+    const entries = last.parts.map((part) => `{"to":${JSON.stringify(to)},"body":${part}}`);
+    const [only] = entries;
+    return {
+      entries, text: entries.length === 1 && only !== undefined ? only : JSON.stringify(body),
+      isBook: body.t.startsWith('book'), ...(WHOLE.has(body.t) && { key: `${to}\n${body.t}` }),
+    };
+  };
+}
+
 /** SHA-256 of bytes, in lowercase hex. */
 export function sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   return sha256(bytes);

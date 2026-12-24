@@ -27,7 +27,7 @@ export function bookText(value: unknown, max: number): string | null {
 }
 
 /** The bytes a text takes as UTF-8, a lone surrogate counted as the mark that replaces it. */
-function utf8Length(text: string): number {
+export function utf8Length(text: string): number {
   let bytes = 0;
   for (const character of text) {
     const code = character.codePointAt(0) ?? 0;
