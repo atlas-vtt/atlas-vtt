@@ -112,6 +112,10 @@ describe('@ typed in the pane', () => {
     };
     typeIn('mail@str');
     expect(scopes(harness)).toHaveLength(0);
+    typeIn('mid@str');
+    expect(scopes(harness)).toHaveLength(0);
+    typeIn('Hit: 1d@st');
+    expect(scopes(harness)).toHaveLength(1);
     typeIn('Hit: 2d8 + @str.');
     expect(press(harness, 'Enter')).toBe(false);
     expect(text.textContent).toBe('Hit: 2d8 + @str.mod');

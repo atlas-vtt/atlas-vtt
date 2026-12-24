@@ -9,6 +9,7 @@
 - **Extra turns:** Right-click a card in the tracker and pick "Add Another Turn" for a creature that acts several times a round.
 - **Abilities with uses:** Switch uses on for a list in the template editor. They are spent on the line and come back with a rest.
 - **Feats, spells and boons as notes:** Keep them in a base and give them to a character as an ability.
+- **Die size from a reference:** `1d@dex + 1d@ins + 1` rolls a d8 and a d10 when Dexterity is 8 and Insight is 10, and follows them when they change.
 - **A ring for every token:** The new ring panel shows a token's own art in every ring. Open it in Create tokens or Edit token, for one token or all you selected, or right-click a token on the map and pick "Ring…". Slim iron, Walnut, Slim walnut and Oak are new. Choose the ring for new tokens there or in Appearance settings.
 - **Your own rings:** Import one ring picture or a whole folder. Atlas finds the opening, and shields and winged frames work too. Name your rings, tag and search them. Shared collections bring their rings along.
 - **Art past the square:** Rings and art may reach up to three times a token's size, while moves, clicks and sight stay on the token's square. Let the art rise over its ring.

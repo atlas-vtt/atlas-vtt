@@ -9,10 +9,10 @@ import type { FieldRecord } from './fieldValues';
 import { readField } from './fieldValues';
 import { referenceNumber, roundForDisplay } from './numberText';
 import { writtenSide } from '../../tools/writtenAdvantage';
-import { DICE_AFTER, namesReference, readReference, type FieldLookup } from './references';
+import { DICE_AFTER, DIE_BEFORE, namesReference, readReference, type FieldLookup } from './references';
 import type { TemplateField } from '../model/templateTypes';
 
-/** An `@` right after a letter or digit is part of a word (an address, `art@2x.png`), never a reference. */
+/** An `@` right after a letter or digit is part of a word (an address, `art@2x.png`), never a reference, but after a die's `d` (`DIE_BEFORE`). */
 const IN_WORD = /[\p{L}\p{N}]/u;
 const SPACES = /^[ \t]*/;
 /** An operator the number comes after, with the spaces after it: `+ ` in `1d8 + @str`, a typeset minus too. */
@@ -46,7 +46,7 @@ function mergedSigns(text: string): string {
  * Where a reference stood in the written text (`from`, `to`) and where its number stands in the
  * filled one (`at`, `end`). A negative number whose sign took over the one before it (`+ @x` reading
  * `- 1`) takes in that sign on both sides. `path` is the path read, as written; `added` says the
- * number is a term of a sum (after a sign, or opening the text), not a dice count or a factor.
+ * number is a term of a sum (after a sign, or opening the text), not a dice count, a die's size or a factor.
  */
 export interface FilledReference {
   readonly from: number;
@@ -75,7 +75,8 @@ export function fillReferences(text: string, lookup: FieldLookup): Filled {
   while (cursor < text.length) {
     const at = text.indexOf('@', cursor);
     if (at < 0) break;
-    const reference = at > 0 && IN_WORD.test(text[at - 1]!) ? null : readReference(text, at, lookup);
+    const inWord = at > 0 && IN_WORD.test(text[at - 1]!) && !DIE_BEFORE.test(text.slice(0, at));
+    const reference = inWord ? null : readReference(text, at, lookup);
     if (reference === null) {
       out += text.slice(cursor, at + 1);
       cursor = at + 1;
@@ -92,6 +93,13 @@ export function fillReferences(text: string, lookup: FieldLookup): Filled {
     const start = out.length;
     const path = reference.field;
     const rest = text.slice(reference.end);
+    if (DIE_BEFORE.test(out)) {
+      // A die's size stands against its `d`: `1d@dex` reads `1d8`
+      out += numberText(value);
+      cursor = reference.end;
+      filled.push({ from: at, to: cursor, at: start, end: out.length, path, added: false });
+      continue;
+    }
     if (DICE_AFTER.test(rest)) {
       // A dice count stands against its die: `@level d6` reads `3d6`
       out += numberText(value);
@@ -153,17 +161,20 @@ export function namedReferences(value: unknown): string[] {
   return stringsIn(value).flatMap((text) => fillReferences(text, () => undefined).unresolved);
 }
 
-/** A reference written as part of a formula: next to an operator or a dice term, `+ @str`, `@level d6`. */
-const IN_FORMULA = /(?:[+\-−–*/×(]\s*@[\w.-]+|@[\w.-]+\s*(?:[+\-−–*/×)]|[dD]\d))/;
+/** A reference written as part of a formula: next to an operator or a dice term, `+ @str`, `@level d6`, `1d@dex`. */
+const IN_FORMULA = /(?:(?:[+\-−–*/×(]\s*|[dD])@[\w.-]+|@[\w.-]+\s*(?:[+\-−–*/×)]|[dD]\d))/;
 
 /** The unresolved references of a shown value that stand in a formula, strings at any depth: where prose names someone (`Ask @DM`) is none. */
 export function formulaReferences(value: unknown): string[] {
   return namedReferences(stringsIn(value).filter((text) => IN_FORMULA.test(text)));
 }
 
-/** Typed text with every reference read as 1, to check what it would be once filled in (`2d6 + @str` reads `2d6 + 1`). */
-export function withReferencesAsOne(text: string): string {
-  return fillReferences(text, () => 1).text;
+/**
+ * Typed text with every reference read as 2, to check what it would be once filled in (`2d6 + @str`
+ * reads `2d6 + 2`): the least number that is a die's size too, as `1d@dex` needs.
+ */
+export function withReferencesAsTwo(text: string): string {
+  return fillReferences(text, () => 2).text;
 }
 
 /** Whether any string inside a value names a reference. */

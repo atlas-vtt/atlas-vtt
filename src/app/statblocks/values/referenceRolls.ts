@@ -5,9 +5,10 @@
  * shown keeps its plain numbers (`2d8 - 1`).
  *
  * A reference is named where its number is a term of a sum: after a sign, or opening the roll, in a
- * formula that is a plain sum (`ParsedFormula.linear`). A dice count (`@level d6`) and a factor
- * (`2 * @str`) stay plain numbers, as do a number written with a label of its own (`@str[Might]`)
- * and every number of a formula that multiplies, divides or counts. A named formula the parser
+ * formula that is a plain sum (`ParsedFormula.linear`). A dice count (`@level d6`), a die's size
+ * (`1d@dex`) and a factor (`2 * @str`) stay plain numbers, as do a number written with a label of
+ * its own (`@str[Might]`) and every number of a formula that multiplies, divides or counts. A named
+ * formula the parser
  * refuses (one a label takes past the length limit) is none. The online player page keeps a copy of
  * this rule (`book/rolls/referenceRolls.ts`). Pure.
  */
