@@ -1,7 +1,7 @@
 import type { Translation } from '../../types';
 
 export const tokens = {
-  'tokens.command': 'Apri un PDF come libro…',
+  'tokens.command': 'Apri un PDF come libro',
   'tokens.showBooks': 'Mostra i libri in Atlas VTT',
   'tokens.fileMenu': 'Apri come libro',
   'tokens.untitled': 'Libro senza titolo',

@@ -13,7 +13,7 @@ export const sbImport = {
   "sbImport.layout": "Sistema / impaginazione",
   "sbImport.allLayouts": "Tutte le impaginazioni",
   "sbImport.search": "Cerca statblock",
-  "sbImport.searchPlaceholder": "Cerca creature o cartelle…",
+  "sbImport.searchPlaceholder": "Cerca creature o cartelle",
   "sbImport.selectShown": "Seleziona tutti quelli mostrati",
   "sbImport.list": "Statblock",
   "sbImport.added": "Aggiunto all’importazione",

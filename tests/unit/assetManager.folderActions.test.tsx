@@ -23,7 +23,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('Create subfolder… in a folder\'s menu', () => {
+describe('Create subfolder in a folder\'s menu', () => {
   function subfolderDialog(seed: Vault, deps: FolderContextMenuDeps): InputModalState {
     pick(folderOfTab(seed.vault, VILLAINS), deps, t('am.menu.newSubfolder'));
     return vi.mocked(deps.setInputModalState).mock.calls[0]![0];

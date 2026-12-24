@@ -49,10 +49,10 @@ function choose(label: string): void {
 }
 
 describe('the ring panel of tokens on the map', () => {
-  it('opens from Ring… for the selection the right-clicked token is in, and changes all of it in one undo step', () => {
+  it('opens from Ring for the selection the right-clicked token is in, and changes all of it in one undo step', () => {
     const { rightClick, steps, own } = setup(['a', 'b']);
     rightClick('b');
-    choose('Ring…');
+    choose('Ring');
     const rings = screen.getByRole('radiogroup', { name: 'Rings' });
     const before = steps();
     act(() => { fireEvent.click(within(rings).getByRole('radio', { name: 'Oak' })); });
@@ -67,7 +67,7 @@ describe('the ring panel of tokens on the map', () => {
   it('opens for the token alone where it is outside the selection, and its colour is the token\'s Ring Color', () => {
     const { rightClick, own, steps } = setup(['a', 'b']);
     rightClick('c');
-    choose('Ring…');
+    choose('Ring');
     const before = steps();
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Blue' })); });
     expect(steps()).toBe(before + 1);
@@ -75,14 +75,14 @@ describe('the ring panel of tokens on the map', () => {
     expect(own('c').look).toBeUndefined();
   });
 
-  it('gives Ring Color a Custom… colour from the system picker, for the selection in one undo step', () => {
+  it('gives Ring Color a Custom colour from the system picker, for the selection in one undo step', () => {
     const { rightClick, own, steps } = setup(['a', 'b'], { a: { ringColor: '#123456' } });
     rightClick('a');
     const ring = opened.entries.find((entry) => entry.type === 'submenu' && entry.label === 'Ring Color');
     if (ring?.type !== 'submenu') throw new Error('no Ring Color');
-    const custom = (ring.children as ContextMenuEntry[]).find((entry) => entry.type === 'item' && entry.label === 'Custom…');
-    if (custom?.type !== 'item') throw new Error('no Custom…');
-    // Its own colour is no preset, so Custom… is ticked
+    const custom = (ring.children as ContextMenuEntry[]).find((entry) => entry.type === 'item' && entry.label === 'Custom');
+    if (custom?.type !== 'item') throw new Error('no Custom');
+    // Its own colour is no preset, so Custom is ticked
     expect(custom.checked).toBe(true);
     const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
     void custom.onClick();
@@ -103,7 +103,7 @@ describe('the ring panel of tokens on the map', () => {
     await library.load();
     await library.add({ name: 'Embers', picture: 'ring.png', opening: { x: 0, y: 0, radius: 0.7 }, span: 1.2, colouring: 'recolour' }, { 'ring.png': new ArrayBuffer(4) });
     rightClick('a');
-    choose('Ring…');
+    choose('Ring');
     expect(within(screen.getByRole('radiogroup', { name: 'Rings' })).getByRole('radio', { name: 'Embers' })).toBeTruthy();
     library.destroy();
   });

@@ -1,7 +1,7 @@
 import type { Translation } from '../../types';
 
 export const armariumShare: Translation = {
-  'armariumShare.shareCollection': 'Condividi nell’Armarium…',
+  'armariumShare.shareCollection': 'Condividi nell’Armarium',
   'armariumShare.shareSelected': 'Condividi la collezione selezionata nell’Armarium',
   'armariumShare.dialogLabel': 'Condividi {name} nell’Armarium',
   'armariumShare.notReady': 'Atlas si sta ancora avviando. Riprova tra poco.',
@@ -85,8 +85,8 @@ export const armariumShare: Translation = {
   'armariumShare.leaveConfirm': 'Interrompi condivisione',
   'armariumShare.leftDiscarded': 'Condivisione interrotta. Il caricamento è stato eliminato dall’Armarium.',
   'armariumShare.leftAfterChecks': 'Condivisione interrotta. Il caricamento verrà eliminato dall’Armarium al termine dei controlli.',
-  'armariumShare.shareItem': 'Condividi nell’Armarium…',
-  'armariumShare.exportItem': 'Esporta…',
+  'armariumShare.shareItem': 'Condividi nell’Armarium',
+  'armariumShare.exportItem': 'Esporta',
   'armariumShare.itemKind.statblock-template': 'Modello di statblock',
   'armariumShare.itemKind.system-preset': 'Sistema di gioco',
   'armariumShare.itemKind.dice-set': 'Set di dadi',
@@ -112,9 +112,9 @@ export const armariumShare: Translation = {
   'armariumShare.leaveBodyItem': 'Il caricamento viene eliminato dall’Armarium e non viene pubblicato nulla. Per condividerlo in seguito, ricomincia.',
   'armariumShare.signInWhyItem': 'L’Armarium condivide ciò che crei con il tuo account Atlas. La scheda ti indica come autore e solo tu puoi pubblicarne nuove versioni.',
   'armariumShare.menu.items': 'Condividi un modello di statblock, un sistema di gioco o un set di dadi',
-  'armariumShare.menu.statblock-template': 'Modello di statblock…',
-  'armariumShare.menu.system-preset': 'Sistema di gioco…',
-  'armariumShare.menu.dice-set': 'Set di dadi…',
+  'armariumShare.menu.statblock-template': 'Modello di statblock',
+  'armariumShare.menu.system-preset': 'Sistema di gioco',
+  'armariumShare.menu.dice-set': 'Set di dadi',
   'armariumShare.pick.title.statblock-template': 'Condividi un modello di statblock',
   'armariumShare.pick.title.system-preset': 'Condividi un sistema di gioco',
   'armariumShare.pick.title.dice-set': 'Condividi un set di dadi',

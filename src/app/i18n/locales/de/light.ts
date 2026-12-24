@@ -2,7 +2,7 @@ import type { Translation } from '../../types';
 
 export const light: Translation = {
   'light.previewFailed': 'Die Soundvorschau konnte nicht abgespielt werden',
-  'light.configure': 'Licht einrichten…',
+  'light.configure': 'Licht einrichten',
   'light.delete': 'Licht löschen',
   'light.turnOn': 'Einschalten',
   'light.turnOff': 'Ausschalten',
@@ -49,7 +49,7 @@ export const light: Translation = {
   'light.zone': 'Lichtzone',
   'light.zoneTime': 'Tageszeit in der Zone',
   'light.zoneName': 'Name',
-  'light.zoneNamePlaceholder': 'Höhle, beleuchtete Halle…',
+  'light.zoneNamePlaceholder': 'Höhle, beleuchtete Halle',
   'light.zonesFull': { one: 'Eine Karte kann {count} Lichtzone haben. Lösche eine, um eine weitere zu zeichnen.', other: 'Eine Karte kann {count} Lichtzonen haben. Lösche eine, um eine weitere zu zeichnen.' },
   'light.unavailable': 'Dynamische Beleuchtung lief auf diesem Grafikgerät nicht. Atlas zeigt die Sichtlinie ohne Licht und Schatten.',
   'light.unavailableRetry': 'Dynamische Beleuchtung lief auf diesem Grafikgerät nicht. Atlas zeigt die Sichtlinie ohne Licht und Schatten. Schalte die dynamische Beleuchtung aus und wieder ein, um es erneut zu versuchen.',

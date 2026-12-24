@@ -165,7 +165,7 @@ describe('the token art panel', () => {
       [...panel.querySelectorAll<HTMLElement>('[role="radio"]')].find((tab) => tab.textContent === 'Vault images')!.click();
       await frames(12);
     });
-    expect(panel.querySelector<HTMLInputElement>('.atlas-sb-token-panel__search')!.placeholder).toBe('Search images or folders…');
+    expect(panel.querySelector<HTMLInputElement>('.atlas-sb-token-panel__search')!.placeholder).toBe('Search images or folders');
     expect(panel.querySelectorAll('.atlas-vault-images__card').length).toBeGreaterThan(0);
     expect(Math.abs(rect(panel).height - height)).toBeLessThanOrEqual(ROUNDING);
     await act(async () => { await frames(12); });

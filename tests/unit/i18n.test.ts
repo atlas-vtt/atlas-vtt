@@ -137,10 +137,16 @@ describe('i18n', () => {
     }
   });
 
-  it('names the entries of the asset manager\'s create menu without trailing dots', () => {
-    for (const [language, translation] of Object.entries({ en, ...TRANSLATIONS })) {
-      const dotted = Object.entries(translation).filter(([key, message]) => key.startsWith('am.header.') && /(…|\.\.\.)$/.test(String(message)));
-      expect(dotted, language).toEqual([]);
+  it('ends a text in dots only while something is under way ("Loading map…"), never a button, menu entry, command or search field', () => {
+    const texts = (message: Message | undefined): string[] => (message === undefined ? [] : typeof message === 'string' ? [message] : Object.values(message));
+    const dotted = (message: Message | undefined): boolean => texts(message).some((text) => /(…|\.\.\.)\s*$/.test(text));
+    // What goes on is said by a verb: "Checking…", "Signed in. Checking your account…". "Ring" and "Lighting" are none.
+    const underWay = /(^|[.:!] )(?!Ring\b|Lighting\b)[A-Z]?[a-z]*ing\b[^.…]*…$/;
+    const wrong = Object.entries(en).filter(([, message]) => dotted(message) && !texts(message).every((text) => underWay.test(text)));
+    expect(wrong, 'Take the dots off: a name says what it does without them.').toEqual([]);
+    for (const [language, translation] of Object.entries(TRANSLATIONS)) {
+      const added = (Object.entries(translation) as [MessageKey, Message][]).filter(([key, message]) => dotted(message) && !dotted(en[key]));
+      expect(added, `${language}: the English text has no dots`).toEqual([]);
     }
   });
 });

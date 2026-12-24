@@ -85,7 +85,7 @@ describe('the statblock pane\'s edge states', () => {
     expect(button.closest('.atlas-sb-card-menu')?.previousElementSibling?.classList.contains('atlas-sb-pane-card')).toBe(true);
     fireEvent.keyDown(button, { key: 'Enter' });
     const rows = await screen.findAllByRole('menuitem');
-    expect(rows.map((row) => row.textContent)).toEqual(['Edit template', 'Change template…', 'Duplicate template', 'Show Properties']);
+    expect(rows.map((row) => row.textContent)).toEqual(['Edit template', 'Change template', 'Duplicate template', 'Show Properties']);
     await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: 'Edit template' })); });
     expect(editTemplate).toHaveBeenCalledWith('builtin:generic-creature', expect.anything(), NOTE_PATH);
     fireEvent.keyDown(button, { key: 'Enter' });

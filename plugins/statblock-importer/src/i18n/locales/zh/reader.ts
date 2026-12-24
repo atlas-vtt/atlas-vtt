@@ -64,7 +64,7 @@ export const reader: Translation = {
   'reader.contents.pages': '缩略图',
   'reader.contents.open': '展开 {title}',
   'reader.contents.close': '收起 {title}',
-  'reader.side.search': '搜索…',
+  'reader.side.search': '搜索',
   'reader.side.search.contents': '搜索目录',
   'reader.side.search.pages': '搜索页面和文本',
   'reader.side.search.bookmarks': '搜索书签',

@@ -40,7 +40,7 @@ describe('the documentation panel', () => {
     const store = createDocsStore();
     const onClose = vi.fn();
     render(<ViewStoreProvider store={store}><CommandPalette isOpen onClose={onClose} /></ViewStoreProvider>);
-    fireEvent.change(screen.getByPlaceholderText('Search commands…'), { target: { value: 'help' } });
+    fireEvent.change(screen.getByPlaceholderText('Search commands'), { target: { value: 'help' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Documentation/ }));
 

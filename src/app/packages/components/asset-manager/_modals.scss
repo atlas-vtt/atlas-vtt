@@ -124,7 +124,7 @@
   }
 }
 
-// The search left no row (Move or Copy to collection…): said in the list, in a row's place and height.
+// The search left no row (Move or Copy to collection): said in the list, in a row's place and height.
 .atlas-move-folder-empty {
   @include atlas-flex-row;
   height: var(--input-height);

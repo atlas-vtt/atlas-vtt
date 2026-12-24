@@ -35,7 +35,7 @@ function setup(session: FakeSession): void {
 
 async function openDiceRolls(): Promise<HTMLElement> {
   fireEvent.keyDown(screen.getByRole('button', { name: 'More template actions' }), { key: 'Enter' });
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Dice rolls…' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Dice rolls' }));
   return screen.getByRole('dialog', { name: 'Dice rolls' });
 }
 
@@ -62,7 +62,7 @@ describe('a template\'s dice rolls', () => {
     expect(sets['builtin:generic-creature']).toBeUndefined();
   });
 
-  it('are picked in Dice rolls…: the collection\'s dice first with its set, a pick one undo step', async () => {
+  it('are picked in Dice rolls: the collection\'s dice first with its set, a pick one undo step', async () => {
     const session = new FakeSession(sampleTemplate());
     setup(session);
     const dialog = await openDiceRolls();
@@ -112,7 +112,7 @@ describe('a template\'s dice rolls', () => {
   it('opens the dice lab over the dialog, and Escape closes the lab alone', async () => {
     setup(new FakeSession(sampleTemplate()));
     const dialog = await openDiceRolls();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Dice lab…' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Dice lab' }));
     const lab = screen.getByRole('dialog', { name: 'Dice lab' });
     expect(within(lab).getByRole('list', { name: 'Dice sets' })).toBeTruthy();
     fireEvent.keyDown(lab, { key: 'Escape' });

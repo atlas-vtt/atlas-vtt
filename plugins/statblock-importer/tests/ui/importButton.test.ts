@@ -58,7 +58,7 @@ describe('the book\'s Import choices', () => {
       ['Import all statblocks (3)', false],
       ['Import statblocks with art (1)', false],
       ['Import tokens only (0)', true],
-      ['Import options…', false],
+      ['Import options', false],
     ]);
     view.unmount();
     view = renderInBook(React.createElement(ImportButton, { onOptions: () => undefined, onUndo: NO_UNDO }), book(), WITH_TOKENS);
@@ -112,10 +112,10 @@ describe('the book\'s Import choices', () => {
   it('take back the book\'s last import, which stays with the book while its panel is closed and shown again, until it is taken back', () => {
     const onUndo = vi.fn();
     view = renderInBook(React.createElement(ImportButton, { onOptions: () => undefined, onUndo }), book(), WITH_TOKENS, { lastImport: IMPORTED });
-    const undo = openMenu(view).find((item) => item.title === 'Undo import…');
+    const undo = openMenu(view).find((item) => item.title === 'Undo import');
     undo?.handler?.(new MouseEvent('click'));
     expect(onUndo.mock.calls.length).toBe(1);
     view.set({ lastImport: null });
-    expect(openMenu(view).map((item) => item.title)).not.toContain('Undo import…');
+    expect(openMenu(view).map((item) => item.title)).not.toContain('Undo import');
   });
 });

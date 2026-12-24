@@ -13,7 +13,7 @@ export const sbImport: Translation = {
   'sbImport.layout': 'Système / mise en page',
   'sbImport.allLayouts': 'Toutes les mises en page',
   'sbImport.search': 'Rechercher des fiches',
-  'sbImport.searchPlaceholder': 'Rechercher des créatures ou des dossiers…',
+  'sbImport.searchPlaceholder': 'Rechercher des créatures ou des dossiers',
   'sbImport.selectShown': 'Tout sélectionner (affichés)',
   'sbImport.list': 'Fiches',
   'sbImport.added': 'Ajouté à l\'import',

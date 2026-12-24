@@ -1,8 +1,8 @@
 import type { Translation } from '../../types';
 
 export const armariumMusic: Translation = {
-  'armariumMusic.shareTrack': '在 Armarium 分享…',
-  'armariumMusic.shareAlbum': '作为专辑分享…',
+  'armariumMusic.shareTrack': '在 Armarium 分享',
+  'armariumMusic.shareAlbum': '作为专辑分享',
   'armariumMusic.kind.music-album': '专辑',
   'armariumMusic.kind.music-track': '单曲',
   'armariumMusic.step': '音乐',

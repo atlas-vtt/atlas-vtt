@@ -5,7 +5,7 @@ import type { Translation } from '../../types';
  * speak of extracting them.
  */
 export const tokens: Translation = {
-  'tokens.command': 'Открыть PDF как книгу…',
+  'tokens.command': 'Открыть PDF как книгу',
   'tokens.showBooks': 'Показать книги в Atlas VTT',
   'tokens.fileMenu': 'Открыть как книгу',
   'tokens.untitled': 'Книга без названия',

@@ -112,7 +112,7 @@ describe('the ring panel', () => {
   it('lets an opening adjusted for a ring that was deleted meanwhile go without an error', async () => {
     panel();
     fireEvent.contextMenu(tile('Brass'));
-    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Adjust opening…' })); });
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Adjust opening' })); });
     await remove();
     expect(() => fireEvent.click(screen.getByRole('button', { name: 'Save' }))).not.toThrow();
     expect(screen.getByRole('radiogroup', { name: 'Rings' })).toBeTruthy();

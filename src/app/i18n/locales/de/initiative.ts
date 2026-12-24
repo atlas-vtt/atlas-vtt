@@ -83,7 +83,7 @@ export const initiative: Translation = {
   'initiative.rules.rollInfo': 'Die Würfel, die jeder Kampfteilnehmer für die Initiative würfelt, etwa 1d20.',
   'initiative.modifierShort': 'Modifikator',
   'initiative.modifierNone': 'Keiner',
-  'initiative.modifierCustom': 'Schlüssel eintippen…',
+  'initiative.modifierCustom': 'Schlüssel eintippen',
   'initiative.fieldGroup.suggested': 'Vorgeschlagen',
   'initiative.fieldGroup.scores': 'Attributswerte',
   'initiative.fieldGroup.other': 'Andere Felder',

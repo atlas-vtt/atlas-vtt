@@ -16,7 +16,7 @@ export const fix: Translation = {
   'fix.outside': '该位置在此数据卡范围之外。',
   'fix.addPart': '将其添加为一部分',
   'fix.changedMark': '已由你的修正更改',
-  'fix.list': '修正（{count}）…',
+  'fix.list': '修正（{count}）',
   'fix.listTitle': '修正',
   'fix.row': '{field} · {name} · 第 {page} 页',
   'fix.lost': '已找不到此数据卡',

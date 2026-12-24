@@ -13,7 +13,7 @@ export const sbImport: Translation = {
   'sbImport.layout': '系统 / 版式',
   'sbImport.allLayouts': '全部版式',
   'sbImport.search': '搜索数据卡',
-  'sbImport.searchPlaceholder': '搜索生物或文件夹…',
+  'sbImport.searchPlaceholder': '搜索生物或文件夹',
   'sbImport.selectShown': '选择当前显示的全部',
   'sbImport.list': '数据卡',
   'sbImport.added': '已加入导入',

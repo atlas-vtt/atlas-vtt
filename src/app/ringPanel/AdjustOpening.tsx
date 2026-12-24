@@ -19,7 +19,7 @@ const MIN_RADIUS = 0.08;
 const round = (value: number): number => Math.round(value * 1000) / 1000;
 
 /**
- * "Adjust opening…": the ring's picture with a circle over its opening, the token's art inside it.
+ * "Adjust opening": the ring's picture with a circle over its opening, the token's art inside it.
  * Drag the circle to move it, its handle (or the wheel) to resize it.
  */
 export function AdjustOpening({ ring, art, onDone }: AdjustOpeningProps): React.JSX.Element {

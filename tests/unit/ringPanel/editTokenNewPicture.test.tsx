@@ -86,7 +86,7 @@ it('saves nothing over an opening being adjusted, whose keys are its own', async
   const onClose = vi.fn();
   render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={onClose} editToken={ORC} /></AtlasUIContext.Provider>);
   fireEvent.contextMenu(screen.getByRole('radio', { name: 'Brass' }));
-  act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Adjust opening…' })); });
+  act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Adjust opening' })); });
   const size = screen.getByRole('slider', { name: 'Size of the opening' });
   expect(document.activeElement).toBe(size);
   fireEvent.keyDown(size, { key: 'ArrowRight' });

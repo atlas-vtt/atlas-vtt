@@ -184,10 +184,10 @@ function recordingMenu(): { menu: Menu; titles: string[]; click: (title: string)
 }
 
 describe('commands and the file menu', () => {
-  it('New statblock… asks for a role and a name, naming no collection', () => {
+  it('New statblock asks for a role and a name, naming no collection', () => {
     const { commands } = registered();
     const command = commands.find((candidate) => candidate.id === 'new-statblock')!;
-    expect(command.name).toBe('New statblock…');
+    expect(command.name).toBe('New statblock');
     command.callback?.();
     expect(startStatblockCreation).toHaveBeenCalledWith(app(), { collectionId: null, folder: undefined, from: 'command' });
   });
@@ -225,7 +225,7 @@ describe('commands and the file menu', () => {
 
     const fantasy = recordingMenu();
     fileMenu(fantasy.menu, new TFile(FANTASY));
-    expect(fantasy.titles).toEqual(['Edit with an Atlas template…']);
+    expect(fantasy.titles).toEqual(['Edit with an Atlas template']);
 
     const native = recordingMenu();
     fileMenu(native.menu, new TFile(NATIVE));

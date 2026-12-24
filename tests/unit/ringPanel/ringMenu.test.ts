@@ -46,7 +46,7 @@ describe('a ring\'s right-click', () => {
     expect(labels(ringMenuEntries(app, library.get('atlas:oak'), actions))).toEqual(['Use for new tokens']);
     expect(labels(ringMenuEntries(app, null, actions))).toEqual(['Use for new tokens']);
     const own = ringMenuEntries(app, embers, actions);
-    expect(labels(own)).toEqual(['Use for new tokens', 'Rename', 'Tags…', 'Adjust opening…', 'Delete']);
+    expect(labels(own)).toEqual(['Use for new tokens', 'Rename', 'Tags', 'Adjust opening', 'Delete']);
     const first = own[0];
     if (first?.type === 'item') await first.onClick();
     expect(useForNew).toHaveBeenCalledWith(embers);

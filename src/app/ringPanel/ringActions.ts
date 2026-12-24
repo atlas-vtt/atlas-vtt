@@ -7,7 +7,7 @@ import { pickColour } from './pickColour';
 import { lookSource } from '../tokenLooks/lookSource';
 import { changePlacedLooks } from './vellum/placedVellum';
 
-/** The ring colours a placed token's menu offers; any other comes from Custom…. */
+/** The ring colours a placed token's menu offers; any other comes from Custom. */
 export const RING_COLORS = (): { name: string; value: string | null }[] => [
   { name: t('color.default'), value: null },
   { name: t('color.blue'), value: '#086ddd' },
@@ -24,8 +24,8 @@ export const RING_COLORS = (): { name: string; value: string | null }[] => [
 ];
 
 /**
- * A placed token's ring in its menu and the selection's bar: Ring… opens the ring panel (the GM's), and
- * Ring Color stays one click, with Custom… for any colour. Each choice changes the selection the token
+ * A placed token's ring in its menu and the selection's bar: Ring opens the ring panel (the GM's), and
+ * Ring Color stays one click, with Custom for any colour. Each choice changes the selection the token
  * belongs to in one undo step, the way the panel does; the colour the token shows is ticked.
  */
 export function ringActions(host: TokenActionHost, token: TokenEntity, targets: readonly string[], at: { x: number; y: number }): SelectionAction[] {

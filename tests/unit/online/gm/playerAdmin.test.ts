@@ -103,7 +103,7 @@ describe('renaming a player', () => {
   it('asks for the name with the old one in the field, and sends the new one', () => {
     const { layer, does } = panel();
     layer.querySelector<HTMLButtonElement>('.atlas-online-player__more')?.click();
-    rowOf(menus.opened.at(-1)!, 'Rename…').run();
+    rowOf(menus.opened.at(-1)!, 'Rename').run();
     const field = layer.querySelector<HTMLInputElement>('input.atlas-online-prompt__input');
     expect(field?.value).toBe('Ana');
     expect(field?.closest('.atlas-online-group')).not.toBeNull();
@@ -117,7 +117,7 @@ describe('renaming a player', () => {
   it('sends nothing for a name that is empty', () => {
     const { layer, does } = panel();
     layer.querySelector<HTMLButtonElement>('.atlas-online-player__more')?.click();
-    rowOf(menus.opened.at(-1)!, 'Rename…').run();
+    rowOf(menus.opened.at(-1)!, 'Rename').run();
     const field = layer.querySelector<HTMLInputElement>('input.atlas-online-prompt__input')!;
     field.value = '   ';
     field.dispatchEvent(new Event('input'));

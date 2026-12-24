@@ -151,15 +151,15 @@ describe('the Move dialog\'s current folder (F5)', () => {
 });
 
 describe('the Move dialog\'s first folder (decision #28)', () => {
-  it('offers New folder… only while the tab has none, makes it in place and takes it as the target', async () => {
+  it('offers New folder only while the tab has none, makes it in place and takes it as the target', async () => {
     const { unmount } = render(<Harness />);
     openDialog();
-    expect(screen.queryByRole('button', { name: 'New folder…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New folder' })).toBeNull();
     unmount();
 
     render(<Harness folders={[]} current={null} />);
     openDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'New folder…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New folder' }));
     const name = screen.getByRole('textbox', { name: 'Folder name' });
     expect(document.activeElement).toBe(name);
     fireEvent.change(name, { target: { value: 'Beasts' } });
@@ -168,14 +168,14 @@ describe('the Move dialog\'s first folder (decision #28)', () => {
     expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('Beasts');
     expect(document.activeElement).toBe(screen.getByRole('combobox'));
     expect(moveButton().disabled).toBe(false);
-    expect(screen.queryByRole('button', { name: 'New folder…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New folder' })).toBeNull();
   });
 
   it('makes the typed folder and moves into it on Enter, in one step (decision #61)', async () => {
     const onConfirm = vi.fn();
     render(<Harness folders={[]} current={null} onConfirm={onConfirm} />);
     openDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'New folder…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New folder' }));
     const name = screen.getByRole('textbox', { name: 'Folder name' });
     expect(moveButton().disabled).toBe(true);
     fireEvent.change(name, { target: { value: ' Beasts ' } });
@@ -188,7 +188,7 @@ describe('the Move dialog\'s first folder (decision #28)', () => {
     const onConfirm = vi.fn();
     render(<Harness folders={[]} current={null} onConfirm={onConfirm} isFolderNameTaken={(n) => n === 'Loot'} />);
     openDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'New folder…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New folder' }));
     const name = screen.getByRole('textbox', { name: 'Folder name' });
     fireEvent.change(name, { target: { value: 'Loot' } });
     expect(moveButton().disabled).toBe(true);
@@ -204,7 +204,7 @@ describe('the Move dialog\'s first folder (decision #28)', () => {
     const onConfirm = vi.fn();
     render(<Harness folders={[]} current={null} onConfirm={onConfirm} onCreateFolder={() => Promise.resolve(null)} />);
     openDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'New folder…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New folder' }));
     const name = screen.getByRole('textbox', { name: 'Folder name' });
     fireEvent.change(name, { target: { value: 'Beasts' } });
     await act(async () => { fireEvent.keyDown(name, { key: 'Enter' }); });
@@ -215,7 +215,7 @@ describe('the Move dialog\'s first folder (decision #28)', () => {
   it('says why a name cannot be taken, and Escape closes the field before the dialog', () => {
     render(<Harness folders={[]} current={null} isFolderNameTaken={(n) => n === 'Loot'} />);
     openDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'New folder…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New folder' }));
     const name = screen.getByRole('textbox', { name: 'Folder name' });
     fireEvent.change(name, { target: { value: 'Loot' } });
     expect(screen.getByRole('alert').textContent).toContain('Loot');
@@ -249,7 +249,7 @@ describe('the Move dialog\'s focus (F15)', () => {
           <div data-asset-id="bear" tabIndex={-1}>bear</div>
           {/* The context menu's anchor: a point, which holds no focus. */}
           <span aria-haspopup="menu" aria-expanded={menu} />
-          {menu && <div role="menu"><button type="button" role="menuitem" onClick={() => { setMenu(false); setOpen(true); }}>Move to folder…</button></div>}
+          {menu && <div role="menu"><button type="button" role="menuitem" onClick={() => { setMenu(false); setOpen(true); }}>Move to folder</button></div>}
           <AnimatePresence>
             {open && (
               <MoveModal
@@ -282,7 +282,7 @@ describe('the Move dialog\'s focus (F15)', () => {
   });
 });
 
-describe('the token menu\'s Move to folder… (F11, decision #28)', () => {
+describe('the token menu\'s Move to folder (F11, decision #28)', () => {
   const deps = (canMoveToFolder: boolean): AssetContextMenuDeps => ({
     canMoveToFolder, folders: [], transferTargets: [], setIsMoveModalOpen: vi.fn(),
     selectedAssetIds: ['wolf'], assets: [], availableTags: [],
@@ -292,15 +292,15 @@ describe('the token menu\'s Move to folder… (F11, decision #28)', () => {
 
   it('is in the menu of a tab that files in folders, before it has any', () => {
     const withMove = deps(true);
-    expect(labels(withMove)).toContain('Move to folder…');
+    expect(labels(withMove)).toContain('Move to folder');
     const entry = assetOrganiseEntries(token('wolf', null), [token('wolf', null)], withMove)
-      .find((e) => 'label' in e && e.label === 'Move to folder…');
+      .find((e) => 'label' in e && e.label === 'Move to folder');
     if (entry && 'onClick' in entry) entry.onClick?.();
     expect(withMove.setIsMoveModalOpen).toHaveBeenCalledWith(true);
   });
 
   it('is not in the menu of the Players tab, which is flat', () => {
-    expect(labels(deps(false))).not.toContain('Move to folder…');
+    expect(labels(deps(false))).not.toContain('Move to folder');
   });
 });
 

@@ -11,7 +11,7 @@
   display: contents;
 }
 
-// The role menu of "New statblock…" in a dialog's footer. The dialog stands at
+// The role menu of "New statblock" in a dialog's footer. The dialog stands at
 // $z-atlas-modal in the portal host beside the menu, so the menu stands over it,
 // as confirmations do; Radix gives its popper wrapper the same z-index.
 .atlas-ctx-menu.atlas-sb-role-menu {
@@ -70,7 +70,7 @@
   }
 }
 
-// "New statblock…": the templates to start from, in Obsidian's own suggestion modal (§12.2).
+// "New statblock": the templates to start from, in Obsidian's own suggestion modal (§12.2).
 .atlas-vtt-plugin.atlas-sb-template-choice {
   .atlas-sb-template-choice__row {
     display: flex;

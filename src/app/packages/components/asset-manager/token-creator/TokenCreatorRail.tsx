@@ -47,7 +47,7 @@ export function TokenCreatorRail(props: TokenCreatorRailProps): React.JSX.Elemen
   const { mode, isEditing, isDragging, previews, onFiles, collection, collections, onCollectionChange, availableTags, selectedTags, onToggleTag } = props;
   const [batchScale, setBatchScale] = useState(1);
   const [batchSize, setBatchSize] = useState<number | undefined>(undefined);
-  // "Choose files…" opens the file picker once the upload's drop zone is there (it is not while another source shows).
+  // "Choose files" opens the file picker once the upload's drop zone is there (it is not while another source shows).
   const [pickFiles, setPickFiles] = useState(false);
   const zoomLabelId = useId();
 

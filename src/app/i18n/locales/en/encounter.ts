@@ -4,7 +4,7 @@ export const encounter = {
   'encounter.saveTitle': 'Save as encounter',
   'encounter.createWith': { one: 'Create an encounter with {count} token:', other: 'Create an encounter with {count} tokens:' },
   'encounter.tokens': 'Tokens:',
-  'encounter.namePlaceholder': 'Enter encounter name…',
+  'encounter.namePlaceholder': 'Enter encounter name',
   'encounter.defaultName': 'Encounter {date}',
   'encounter.save': 'Save encounter',
   'encounter.noTokens': 'No tokens to save as an encounter',

@@ -193,7 +193,7 @@ describe('the ring panel', () => {
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Use for new tokens']);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     fireEvent.contextMenu(tile('Embers'));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Use for new tokens', 'Rename', 'Tags…', 'Adjust opening…', 'Delete']);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Use for new tokens', 'Rename', 'Tags', 'Adjust opening', 'Delete']);
     act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' })); });
     const field = screen.getByRole('textbox', { name: 'Rename' });
     fireEvent.change(field, { target: { value: 'Coals' } });

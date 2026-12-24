@@ -137,7 +137,7 @@ export const online: Translation = {
   'online.removeFromCampaign': '移出战役',
   'online.removeTitle': '把 {name} 移出战役',
   'online.rename': '重命名',
-  'online.renameMenu': '重命名…',
+  'online.renameMenu': '重命名',
   'online.renameNamed': '重命名 {name}',
   'online.requireCode': '需要验证码',
   'online.rules.label': '规则',

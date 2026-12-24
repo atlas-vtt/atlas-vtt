@@ -82,7 +82,7 @@ export const dungeon: Translation = {
   'dungeon.problem.crowdedWalls': '这个地下城的墙端点挨得太近，Atlas 无法把它们连接起来。',
   'dungeon.export': '导出',
   'dungeon.export.svg': '地图存为 SVG',
-  'dungeon.export.map': '地图存为 PNG…',
+  'dungeon.export.map': '地图存为 PNG',
   'dungeon.export.json': 'JSON',
   'dungeon.export.saved': '已把 {name} 保存到 {folder}。',
   'dungeon.export.failed': '无法保存导出文件。',

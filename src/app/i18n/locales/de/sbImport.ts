@@ -13,7 +13,7 @@ export const sbImport: Translation = {
   'sbImport.layout': 'System / Layout',
   'sbImport.allLayouts': 'Alle Layouts',
   'sbImport.search': 'Statblöcke durchsuchen',
-  'sbImport.searchPlaceholder': 'Kreaturen oder Ordner suchen…',
+  'sbImport.searchPlaceholder': 'Kreaturen oder Ordner suchen',
   'sbImport.selectShown': 'Alle gezeigten auswählen',
   'sbImport.list': 'Statblöcke',
   'sbImport.added': 'Zum Import hinzugefügt',

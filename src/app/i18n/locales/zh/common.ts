@@ -25,7 +25,7 @@ export const common: Translation = {
   'common.done': '完成',
   'common.continue': '继续',
   'common.none': '无',
-  'common.select': '选择…',
+  'common.select': '选择',
   'common.confirm': '确认',
   'common.valueEmpty': '值不能为空',
   'common.duplicate': '复制一份',

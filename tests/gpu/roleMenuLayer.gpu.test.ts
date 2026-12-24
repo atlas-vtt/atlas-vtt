@@ -18,7 +18,7 @@ const CHOICES: TemplateOffer[] = [
 ];
 
 /**
- * The Link statblock dialog's chrome with "New statblock…" in its footer, mounted where each entry point puts it:
+ * The Link statblock dialog's chrome with "New statblock" in its footer, mounted where each entry point puts it:
  * from a token on the map `StatblockDialogService` renders it into its own root in the portal host; the asset
  * manager renders it inside its own container there.
  */
@@ -34,7 +34,7 @@ function mountDialog(wrapperClass: string): HTMLElement {
   return wrapper;
 }
 
-describe('the role menu of "New statblock…" in the Link statblock dialog', () => {
+describe('the role menu of "New statblock" in the Link statblock dialog', () => {
   const style = document.createElement('style');
   style.textContent = `${mainCss}\n${menuCss}\n${roleCss}`;
 

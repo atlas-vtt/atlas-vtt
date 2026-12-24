@@ -9,7 +9,7 @@ export const settings: Translation = {
   'settings.hotkeys.heading': 'Atajos del mapa',
   'settings.hotkeys.intro': 'Teclas sueltas y combinaciones',
   'settings.hotkeys.introDesc': 'Estos atajos solo funcionan en el mapa activo, fuera de campos de texto y diálogos. Selecciona un campo de atajo y pulsa una tecla o combinación. Escape cancela la grabación. Borra una asignación antes de asignar su tecla a otra acción. Las teclas de un widget mantenido solo funcionan mientras mantienes pulsada su tecla numérica, así que pueden compartir tecla con otro atajo.',
-  'settings.hotkeys.pressKey': 'Pulsa una tecla…',
+  'settings.hotkeys.pressKey': 'Pulsa una tecla',
   'settings.hotkeys.resetAll': 'Restablecer todos los atajos',
   'settings.hotkeys.restore': 'Restaurar predeterminado',
   'settings.hotkeys.restoreFailed': 'No se pudo restaurar el atajo',

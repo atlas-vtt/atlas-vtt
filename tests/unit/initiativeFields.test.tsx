@@ -54,7 +54,7 @@ describe('the collection settings\' initiative fields', () => {
     render(<InitiativeFields fieldSuggestions={suggestions} initiative={TURN_ORDER} onChange={onChange} />);
     fireEvent.click(modifierSelect());
     const groups = screen.getAllByRole('group').map((group) => [group.getAttribute('aria-label'), [...group.querySelectorAll('[role="option"]')].map((o) => o.querySelector('.atlas-select-option-text')?.textContent)]);
-    expect(groups).toEqual([['Suggested', ['Initiative']], ['Ability scores', ['Dex']], ['Other fields', ['dex_mod', 'Type a key…']]]);
+    expect(groups).toEqual([['Suggested', ['Initiative']], ['Ability scores', ['Dex']], ['Other fields', ['dex_mod', 'Type a key']]]);
     // A name, and no value: no one statblock's number speaks for the collection
     expect(screen.getByRole('option', { name: /Initiative/ }).textContent).toBe('Initiative');
     fireEvent.click(screen.getByRole('option', { name: /dex_mod/ }));
@@ -64,7 +64,7 @@ describe('the collection settings\' initiative fields', () => {
   it('takes a field the templates do not name from Other field, and no field from None', () => {
     const onChange = vi.fn();
     const { rerender } = render(<InitiativeFields fieldSuggestions={[]} initiative={TURN_ORDER} onChange={onChange} />);
-    pickField('Type a key…');
+    pickField('Type a key');
     fireEvent.change(screen.getByRole('textbox', { name: 'Modifier' }), { target: { value: 'combat.init' } });
     expect(onChange).toHaveBeenLastCalledWith({ ...TURN_ORDER, modifier: { field: 'combat.init' } });
 
@@ -75,7 +75,7 @@ describe('the collection settings\' initiative fields', () => {
 
   it('shows a field typed by hand in its own box, since no option names it', () => {
     render(<InitiativeFields fieldSuggestions={[{ path: 'initiative' }]} initiative={{ ...TURN_ORDER, modifier: { field: 'combat.init' } }} onChange={vi.fn()} />);
-    expect(modifierSelect().textContent).toContain('Type a key…');
+    expect(modifierSelect().textContent).toContain('Type a key');
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Modifier' }).value).toBe('combat.init');
   });
 

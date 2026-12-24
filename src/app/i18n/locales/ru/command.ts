@@ -9,7 +9,7 @@ export const command: Translation = {
   'command.openAtlas': 'Открыть Atlas VTT',
   'command.openDashboard': 'Открыть панель',
   'command.openSceneBrowser': 'Открыть менеджер ресурсов',
-  'command.reportIssue': 'Сообщить о проблеме…',
+  'command.reportIssue': 'Сообщить о проблеме',
   'command.sendMapToPlayerView': 'Показать текущую карту игрокам',
   'command.showMapInPlayerWindow': 'Показать текущую карту в окне игроков на этом компьютере',
   'command.toggleDiceLog': 'Показать/скрыть журнал стола',
@@ -19,5 +19,5 @@ export const command: Translation = {
   'command.openPlayerWindow': 'Открыть окно игроков',
   'command.generateDungeon': 'Сгенерировать подземелье',
   'command.giveNoteAsAbility': 'Дать эту заметку персонажу как способность',
-  'command.newStatblockTemplate': 'Новый шаблон статблока…',
+  'command.newStatblockTemplate': 'Новый шаблон статблока',
 };

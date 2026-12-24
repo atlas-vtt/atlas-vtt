@@ -2,8 +2,8 @@ import type { Message } from '../../types';
 
 /** Music in the Armarium: sharing a track or an album from the Sound library, and installing music into it. */
 export const armariumMusic = {
-  'armariumMusic.shareTrack': 'Share in the Armarium…',
-  'armariumMusic.shareAlbum': 'Share as an album…',
+  'armariumMusic.shareTrack': 'Share in the Armarium',
+  'armariumMusic.shareAlbum': 'Share as an album',
   'armariumMusic.kind.music-album': 'Album',
   'armariumMusic.kind.music-track': 'Track',
   'armariumMusic.step': 'Music',

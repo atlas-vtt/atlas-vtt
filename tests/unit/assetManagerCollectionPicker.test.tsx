@@ -53,7 +53,7 @@ const action = (name: string): HTMLButtonElement => screen.getByRole('button', {
 const field = (): HTMLInputElement => screen.getByRole('combobox') as HTMLInputElement;
 const optionNames = (): string[] => screen.getAllByRole('option').filter((o) => o.closest('[role="listbox"]')).map((o) => o.textContent ?? '');
 
-describe('Move to collection… and Copy to collection… in the token menu (decision #41)', () => {
+describe('Move to collection and Copy to collection in the token menu (decision #41)', () => {
   const deps = (targets: CollectionOption[]): AssetContextMenuDeps => ({
     canMoveToFolder: true, folders: [], transferTargets: targets, setIsMoveModalOpen: vi.fn(), pickCollection: vi.fn(),
     selectedAssetIds: ['rogue'], assets: [], availableTags: [],
@@ -63,7 +63,7 @@ describe('Move to collection… and Copy to collection… in the token menu (dec
   it('are rows that open the picker, never submenus of every collection', () => {
     const d = deps([EMPTY]);
     const rows = entries(d).filter((e) => 'label' in e && /to collection/.test(String(e.label)));
-    expect(rows.map((e) => ('label' in e ? e.label : ''))).toEqual(['Move to collection…', 'Copy to collection…']);
+    expect(rows.map((e) => ('label' in e ? e.label : ''))).toEqual(['Move to collection', 'Copy to collection']);
     expect(rows.every((e) => e.type === 'item')).toBe(true);
     for (const row of rows) if ('onClick' in row) row.onClick?.();
     expect(d.pickCollection).toHaveBeenNthCalledWith(1, [ROGUE], 'move');

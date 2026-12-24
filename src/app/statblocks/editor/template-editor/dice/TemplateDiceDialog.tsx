@@ -34,7 +34,7 @@ function collectionChoice(set: DiceSet, collectionId: string | null): DiceSetCho
 }
 
 /**
- * Dice rolls… from the capsule's ⋯: which dice a bare bonus ("+6") of the
+ * Dice rolls from the capsule's ⋯: which dice a bare bonus ("+6") of the
  * template's statblocks rolls with. The collection's dice by default, shown
  * as they are now, or a set from the vault's library; a pick is one undo step.
  * The dice lab opens over the dialog, so a set can be made or changed and

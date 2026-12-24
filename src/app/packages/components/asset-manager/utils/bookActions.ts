@@ -79,7 +79,7 @@ export async function deleteBookCards(app: App, books: readonly AnyAsset[], setS
   focus.afterLeaving();
 }
 
-/** Moves books to `target` (Move to collection…) and says so, with the way to the collection they went to. */
+/** Moves books to `target` (Move to collection) and says so, with the way to the collection they went to. */
 export async function moveBookCards(context: CollectionTransferContext, books: readonly AnyAsset[], target: CollectionOption): Promise<void> {
   const what = movedWhat(books);
   const ids = books.map((book) => book.id);

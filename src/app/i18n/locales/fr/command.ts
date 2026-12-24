@@ -1,7 +1,7 @@
 import type { Translation } from '../../types';
 
 export const command: Translation = {
-  'command.newStatblockTemplate': 'Nouveau modèle de fiche…',
+  'command.newStatblockTemplate': 'Nouveau modèle de fiche',
   'command.cleanUpMissingAssets': 'Nettoyer les ressources manquantes de la carte actuelle',
   'command.createTokenFromStatblock': 'Créer un jeton à partir de l\'image d\'une fiche',
   'command.dismissImageFromPlayerView': 'Retirer l\'image de la vue joueurs',
@@ -13,7 +13,7 @@ export const command: Translation = {
   'command.giveNoteAsAbility': 'Donner cette note à un personnage comme capacité',
   'command.openPlayerWindow': 'Ouvrir la fenêtre joueurs',
   'command.openSceneBrowser': 'Ouvrir le gestionnaire de ressources',
-  'command.reportIssue': 'Signaler un problème…',
+  'command.reportIssue': 'Signaler un problème',
   'command.sendMapToPlayerView': 'Envoyer la carte actuelle à la vue joueurs',
   'command.showMapInPlayerWindow': 'Afficher la carte actuelle dans la fenêtre joueurs locale',
   'command.toggleDiceLog': 'Afficher/masquer le journal de la table',

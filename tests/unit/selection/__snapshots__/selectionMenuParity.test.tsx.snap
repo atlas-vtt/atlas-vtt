@@ -221,7 +221,7 @@ exports[`the desktop menus of what is selected > a pin 1`] = `
   },
   {
     "icon": "pencil",
-    "item": "Rename…",
+    "item": "Rename",
   },
   {
     "icon": "files",
@@ -265,7 +265,7 @@ exports[`the desktop menus of what is selected > a pin 2`] = `
   },
   {
     "icon": "pencil",
-    "item": "Rename…",
+    "item": "Rename",
   },
   {
     "icon": "files",
@@ -821,7 +821,7 @@ exports[`the desktop menus of what is selected > a token alone 1`] = `
   },
   {
     "icon": "link",
-    "item": "Link statblock…",
+    "item": "Link statblock",
   },
   {
     "follows": false,
@@ -838,7 +838,7 @@ exports[`the desktop menus of what is selected > a token alone 1`] = `
   },
   {
     "icon": "circle-dot",
-    "item": "Ring…",
+    "item": "Ring",
   },
   {
     "follows": false,
@@ -894,7 +894,7 @@ exports[`the desktop menus of what is selected > a token alone 1`] = `
       },
       {
         "checked": false,
-        "item": "Custom…",
+        "item": "Custom",
       },
     ],
     "submenu": "Ring Color",
@@ -1062,7 +1062,7 @@ exports[`the desktop menus of what is selected > a token of a selection of token
   },
   {
     "icon": "circle-dot",
-    "item": "Ring…",
+    "item": "Ring",
   },
   {
     "follows": false,
@@ -1118,14 +1118,14 @@ exports[`the desktop menus of what is selected > a token of a selection of token
       },
       {
         "checked": false,
-        "item": "Custom…",
+        "item": "Custom",
       },
     ],
     "submenu": "Ring Color",
   },
   {
     "icon": "heart-pulse",
-    "item": "Change HP of 2 tokens…",
+    "item": "Change HP of 2 tokens",
   },
   {
     "icon": "rotate-ccw",
@@ -1304,7 +1304,7 @@ exports[`the desktop menus of what is selected > a token of a selection of token
   },
   {
     "icon": "link",
-    "item": "Link statblock…",
+    "item": "Link statblock",
   },
   {
     "follows": false,
@@ -1321,7 +1321,7 @@ exports[`the desktop menus of what is selected > a token of a selection of token
   },
   {
     "icon": "circle-dot",
-    "item": "Ring…",
+    "item": "Ring",
   },
   {
     "follows": false,
@@ -1377,14 +1377,14 @@ exports[`the desktop menus of what is selected > a token of a selection of token
       },
       {
         "checked": false,
-        "item": "Custom…",
+        "item": "Custom",
       },
     ],
     "submenu": "Ring Color",
   },
   {
     "icon": "heart-pulse",
-    "item": "Change HP of 1 token…",
+    "item": "Change HP of 1 token",
   },
   {
     "icon": "rotate-ccw",
@@ -1567,7 +1567,7 @@ exports[`the desktop menus of what is selected > a token outside the selection 1
   },
   {
     "icon": "link",
-    "item": "Link statblock…",
+    "item": "Link statblock",
   },
   {
     "follows": false,
@@ -1584,7 +1584,7 @@ exports[`the desktop menus of what is selected > a token outside the selection 1
   },
   {
     "icon": "circle-dot",
-    "item": "Ring…",
+    "item": "Ring",
   },
   {
     "follows": false,
@@ -1640,7 +1640,7 @@ exports[`the desktop menus of what is selected > a token outside the selection 1
       },
       {
         "checked": false,
-        "item": "Custom…",
+        "item": "Custom",
       },
     ],
     "submenu": "Ring Color",
@@ -1822,7 +1822,7 @@ exports[`the desktop menus of what is selected > a token without values of its o
   },
   {
     "icon": "link",
-    "item": "Link statblock…",
+    "item": "Link statblock",
   },
   {
     "follows": false,
@@ -1839,7 +1839,7 @@ exports[`the desktop menus of what is selected > a token without values of its o
   },
   {
     "icon": "circle-dot",
-    "item": "Ring…",
+    "item": "Ring",
   },
   {
     "follows": false,
@@ -1895,7 +1895,7 @@ exports[`the desktop menus of what is selected > a token without values of its o
       },
       {
         "checked": false,
-        "item": "Custom…",
+        "item": "Custom",
       },
     ],
     "submenu": "Ring Color",
@@ -2081,7 +2081,7 @@ exports[`the desktop menus of what is selected > a token without values of its o
   },
   {
     "icon": "circle-dot",
-    "item": "Ring…",
+    "item": "Ring",
   },
   {
     "follows": false,
@@ -2137,7 +2137,7 @@ exports[`the desktop menus of what is selected > a token without values of its o
       },
       {
         "checked": false,
-        "item": "Custom…",
+        "item": "Custom",
       },
     ],
     "submenu": "Ring Color",

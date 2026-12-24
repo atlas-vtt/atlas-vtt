@@ -1,7 +1,7 @@
 /**
  * Kind of value, from a Value tile's toolbar: the kinds it may hold, with a
  * tick on the one in use. A choice adds its switches (several at once, a
- * number with each) and "Choices…", which opens the tile's Options at its
+ * number with each) and "Choices", which opens the tile's Options at its
  * choices; turning a property without choices into one opens them at once.
  * Each change is one session step.
  */

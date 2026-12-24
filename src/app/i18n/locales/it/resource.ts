@@ -54,7 +54,7 @@ export const resource = {
   "resource.colour.steel": "Acciaio",
   "resource.colour.white": "Bianco",
   "resource.changeSelection": { one: "{label} di {count} token", other: "{label} di {count} token" },
-  "resource.changeSelectionEntry": { one: "Modifica {label} di {count} token…", other: "Modifica {label} di {count} token…" },
+  "resource.changeSelectionEntry": { one: "Modifica {label} di {count} token", other: "Modifica {label} di {count} token" },
   "resource.changeSelectionMenu": { one: "Modifica i valori di {count} token", other: "Modifica i valori di {count} token" },
   "resource.changeAmount": "Variazione di {label}",
   "resource.changePlaceholder": "−8 o +5",

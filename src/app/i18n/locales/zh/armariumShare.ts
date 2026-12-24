@@ -1,7 +1,7 @@
 import type { Translation } from '../../types';
 
 export const armariumShare: Translation = {
-  'armariumShare.shareCollection': '在 Armarium 分享…',
+  'armariumShare.shareCollection': '在 Armarium 分享',
   'armariumShare.shareSelected': '在 Armarium 分享所选合集',
   'armariumShare.dialogLabel': '在 Armarium 分享 {name}',
   'armariumShare.notReady': 'Atlas 仍在启动。请稍后再试。',
@@ -85,8 +85,8 @@ export const armariumShare: Translation = {
   'armariumShare.leaveConfirm': '停止分享',
   'armariumShare.leftDiscarded': '已停止分享。上传内容已从 Armarium 中丢弃。',
   'armariumShare.leftAfterChecks': '已停止分享。检查完成后，上传内容会从 Armarium 中丢弃。',
-  'armariumShare.shareItem': '在 Armarium 分享…',
-  'armariumShare.exportItem': '导出…',
+  'armariumShare.shareItem': '在 Armarium 分享',
+  'armariumShare.exportItem': '导出',
   'armariumShare.itemKind.statblock-template': '数据卡模板',
   'armariumShare.itemKind.system-preset': '游戏系统',
   'armariumShare.itemKind.dice-set': '骰组',
@@ -112,9 +112,9 @@ export const armariumShare: Translation = {
   'armariumShare.leaveBodyItem': '上传内容会从 Armarium 中丢弃，不会发布任何东西。以后要分享，请重新开始。',
   'armariumShare.signInWhyItem': 'Armarium 以你的 Atlas 账户分享你制作的内容。条目会把你列为作者，也只有你能发布它的新版本。',
   'armariumShare.menu.items': '分享数据卡模板、游戏系统或骰组',
-  'armariumShare.menu.statblock-template': '数据卡模板…',
-  'armariumShare.menu.system-preset': '游戏系统…',
-  'armariumShare.menu.dice-set': '骰组…',
+  'armariumShare.menu.statblock-template': '数据卡模板',
+  'armariumShare.menu.system-preset': '游戏系统',
+  'armariumShare.menu.dice-set': '骰组',
   'armariumShare.pick.title.statblock-template': '分享数据卡模板',
   'armariumShare.pick.title.system-preset': '分享游戏系统',
   'armariumShare.pick.title.dice-set': '分享骰组',

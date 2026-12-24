@@ -9,7 +9,7 @@
 - **Extra turns:** Right-click a card in the tracker and pick "Add Another Turn" for a creature that acts several times a round.
 - **Abilities with uses:** Switch uses on for a list in the template editor. They are spent on the line and come back with a rest.
 - **Feats, spells and boons as notes:** Keep them in a base and give them to a character as an ability.
-- **A ring for every token:** See your token's own art in every ring, large, in the new sidebar of Create tokens. It changes one token or all you selected. On the map, right-click a token and pick "Ring…", or use Edit token. Slim iron, Walnut, Slim walnut and Oak are new. Choose the ring for new tokens there or in Appearance settings.
+- **A ring for every token:** See your token's own art in every ring, large, in the new sidebar of Create tokens. It changes one token or all you selected. On the map, right-click a token and pick "Ring", or use Edit token. Slim iron, Walnut, Slim walnut and Oak are new. Choose the ring for new tokens there or in Appearance settings.
 - **Your own rings:** Import one ring picture or a whole folder. Atlas finds the opening, and shields and winged frames work too. Rings that move (GIF, animated WebP or see-through WebM) play on the map, in the ring panel and for your players. Name your rings, tag and search them. Shared collections bring their rings along.
 - **Art past the square:** Rings and art may reach up to three times a token's size, while moves, clicks and sight stay on the token's square. Let the art rise over its ring.
 - **Vellum behind tokens:** See-through art that wears a ring gets vellum in its own colour with a soft shadow, for one token or forty at once, as Atlas's bestiary tokens have it. Pick another hue, your own colour, a picture or None in the ring panel. Art on white paper is cut out of its paper when you choose vellum.
@@ -39,11 +39,11 @@
 ## Improved
 
 - Dice spin faster in the air and tumble all the way over, even on throws that used to wobble in place. Dice follow through in the direction of their last bounce and settle in different ways. Some stop smoothly, some click into place, and others roll up onto an edge, balance there for a moment and fall gently back onto the same face. A softer click starts the roll. The clicks follow the dice across the tray in stereo and spread farther apart as the dice slow down, without sliding down in pitch. Dice strike the visible edge of the panel with a wooden knock and a spray of sparks that skims the rim. Sparks fade around the number as a changing note sounds on impact. Less bass and a shorter echo leave room for the next roll. Critical successes still ring out.
-- **Ring Color:** It works on every ring and has "Custom…" for any colour.
+- **Ring Color:** It works on every ring and has "Custom" for any colour.
 - **Initiative portraits:** Cards show a token's art without its ring, and art without a ring is no longer cut off.
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
 - **Remote:** It shows your character's hit points, its ruler turns corners, and a table that starts with phones as remotes tells you so.
-- **Create menu:** The entries of the asset manager's + menu no longer end in "…".
+- **Menus and buttons:** Their names no longer end in "…", in all of Atlas and on the players' page.
 - **Pins for players:** Show a pin's name, lock a pin, and turn off the tick and the log line for opened pins.
 - **Ask to open:** It appears after a press on the door's badge and no longer covers tokens.
 - **Resource visibility:** "Own" shows a resource to each player on their own tokens only.

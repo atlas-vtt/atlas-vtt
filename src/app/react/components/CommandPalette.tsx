@@ -639,7 +639,7 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
     if (!isOpen) return;
     setSearchQuery("");
     setActiveTab("all");
-    // A page asked for with the opening (a menu's "Graphics settings…" row) is opened in place of the list.
+    // A page asked for with the opening (a menu's "Graphics settings" row) is opened in place of the list.
     const page = store.getState().commandPalettePage;
     setActiveSubmenu(isSettingsPanelId(page) ? page : null);
     setSubmenuOptions([]);

@@ -138,7 +138,7 @@ export const online = {
   'online.removeFromCampaign': 'Remove from campaign',
   'online.removeTitle': 'Remove {name} from the campaign',
   'online.rename': 'Rename',
-  'online.renameMenu': 'Rename…',
+  'online.renameMenu': 'Rename',
   'online.renameNamed': 'Rename {name}',
   'online.requireCode': 'Require code',
   'online.rules.label': 'Rules',

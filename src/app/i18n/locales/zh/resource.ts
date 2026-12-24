@@ -5,7 +5,7 @@ export const resource: Translation = {
   'resource.current': '当前{label}',
   'resource.max': '最大{label}',
   'resource.changeSelection': { other: '{count} 个指示物的{label}' },
-  'resource.changeSelectionEntry': { other: '修改 {count} 个指示物的{label}…' },
+  'resource.changeSelectionEntry': { other: '修改 {count} 个指示物的{label}' },
   'resource.changeSelectionMenu': { other: '修改 {count} 个指示物的数值' },
   'resource.changeAmount': '{label}的变化',
   'resource.changePlaceholder': '−8 或 +5',

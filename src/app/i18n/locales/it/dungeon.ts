@@ -89,7 +89,7 @@ export const dungeon = {
   "dungeon.problem.crowdedWalls": "I muri di questo dungeon terminano troppo vicini tra loro perché Atlas possa unirli.",
   "dungeon.export": "Esporta",
   "dungeon.export.svg": "Mappa come SVG",
-  "dungeon.export.map": "Mappa come PNG…",
+  "dungeon.export.map": "Mappa come PNG",
   "dungeon.export.json": "JSON",
   "dungeon.export.saved": "{name} salvato in {folder}.",
   "dungeon.export.failed": "Impossibile salvare l’esportazione.",

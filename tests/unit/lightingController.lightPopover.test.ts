@@ -25,7 +25,7 @@ describe('opening a light', () => {
     store.getState().setLightingTool({ mode: 'draw' });
     contextMenu(400, 300, 10, 10);
     const entries = contextMenuOpened.mock.calls[0]![0] as { label: string; onClick: () => void }[];
-    entries.find((entry) => entry.label === 'Configure light…')!.onClick();
+    entries.find((entry) => entry.label === 'Configure light')!.onClick();
     expect(store.getState().lightPopover).toBe(torch);
   });
 

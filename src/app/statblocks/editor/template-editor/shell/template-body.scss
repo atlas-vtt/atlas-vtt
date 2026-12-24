@@ -18,7 +18,7 @@
     min-height: 0;
   }
 
-  // Holds the layer over an empty text ("Start from a note…").
+  // Holds the layer over an empty text ("Start from a note").
   .atlas-te-note__editor {
     position: relative;
   }
@@ -149,7 +149,7 @@
     margin-inline: auto;
   }
 
-  // ── Over an empty text: "Start from a note…" under the placeholder ─────
+  // ── Over an empty text: "Start from a note" under the placeholder ─────
   // The layer takes no press but its button's, so the text still takes the rest.
   .atlas-te-note__empty {
     position: absolute;

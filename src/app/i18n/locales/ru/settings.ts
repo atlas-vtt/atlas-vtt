@@ -9,7 +9,7 @@ export const settings: Translation = {
   'settings.hotkeys.heading': 'Горячие клавиши карты',
   'settings.hotkeys.intro': 'Клавиши и сочетания',
   'settings.hotkeys.introDesc': 'Эти сочетания работают только на активной карте, вне текстовых полей и диалогов. Выберите поле и нажмите клавишу или сочетание. Escape отменяет запись. Очистите привязку, прежде чем назначить её клавишу другому действию. Клавиши удерживаемого виджета работают, только пока нажата его цифровая клавиша, поэтому могут совпадать с другими сочетаниями.',
-  'settings.hotkeys.pressKey': 'Нажмите клавишу…',
+  'settings.hotkeys.pressKey': 'Нажмите клавишу',
   'settings.hotkeys.resetAll': 'Сбросить все горячие клавиши',
   'settings.hotkeys.restore': 'Вернуть по умолчанию',
   'settings.hotkeys.restoreFailed': 'Не удалось вернуть сочетание',

@@ -76,7 +76,7 @@ describe('Atlas in Italian', () => {
     registerCommands(plugin, {} as CommandDependencies);
     expect(commands.find((command) => command.id === 'open-dashboard')?.name).toBe('Apri bacheca');
     expect(commands.find((command) => command.id === 'open-scene-browser')?.name).toBe('Apri gestione risorse');
-    expect(commands.find((command) => command.id === 'new-statblock-template')?.name).toBe('Nuovo modello di statblock…');
+    expect(commands.find((command) => command.id === 'new-statblock-template')?.name).toBe('Nuovo modello di statblock');
     expect(ribbon).toContain('Mostra immagine nella vista giocatori');
   });
 

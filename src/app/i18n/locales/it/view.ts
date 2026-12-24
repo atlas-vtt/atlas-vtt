@@ -5,7 +5,7 @@ export const view = {
   "view.copyPath": "Copia percorso del file",
   "view.more": "Altre opzioni",
   "view.pathCopied": "Percorso del file copiato negli appunti",
-  "view.rename": "Rinomina…",
+  "view.rename": "Rinomina",
   "view.reveal": "Mostra in Esplora file",
   "view.splitDown": "Dividi in basso",
   "view.splitRight": "Dividi a destra",

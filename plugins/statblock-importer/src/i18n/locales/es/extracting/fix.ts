@@ -16,7 +16,7 @@ export const fix = {
   'fix.outside': 'Eso está fuera de este bloque de estadísticas.',
   'fix.addPart': 'Añadirlo como parte',
   'fix.changedMark': 'Cambiado por tu corrección',
-  'fix.list': 'Correcciones ({count})…',
+  'fix.list': 'Correcciones ({count})',
   'fix.listTitle': 'Correcciones',
   'fix.row': '{field} · {name} · página {page}',
   'fix.lost': 'bloque de estadísticas ya no encontrado',

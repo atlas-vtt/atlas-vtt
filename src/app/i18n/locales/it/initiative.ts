@@ -93,7 +93,7 @@ export const initiative = {
   "initiative.rules.rollInfo": "I dadi che ogni combattente tira per l’iniziativa, ad esempio 1d20.",
   "initiative.modifierShort": "Modificatore",
   "initiative.modifierNone": "Nessuno",
-  "initiative.modifierCustom": "Inserisci una chiave…",
+  "initiative.modifierCustom": "Inserisci una chiave",
   "initiative.fieldGroup.suggested": "Suggeriti",
   "initiative.fieldGroup.scores": "Punteggi di caratteristica",
   "initiative.fieldGroup.other": "Altri campi",

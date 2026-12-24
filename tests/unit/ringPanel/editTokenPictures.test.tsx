@@ -43,8 +43,8 @@ function renameAndPickBackground(): string {
   fireEvent.change(screen.getByDisplayValue('Goblin'), { target: { value: 'Boss Goblin' } });
   act(() => { fireEvent.click(screen.getByRole('button', { name: 'Ring: Iron' })); });
   const panel = within(document.querySelector<HTMLElement>('.atlas-ring-panel')!);
-  act(() => { fireEvent.click(panel.getByRole('button', { name: 'Picture…' })); });
-  act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'From the computer…' })); });
+  act(() => { fireEvent.click(panel.getByRole('button', { name: 'Picture' })); });
+  act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'From the computer' })); });
   const input = document.querySelector<HTMLInputElement>('input.atlas-hidden-file-input')!;
   act(() => { fireEvent.change(input, { target: { files: [new File(['bg'], 'bg.png', { type: 'image/png' })] } }); });
   return `blob:picture-${addresses}`;

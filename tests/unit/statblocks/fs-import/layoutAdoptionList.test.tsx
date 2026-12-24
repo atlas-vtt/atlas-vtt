@@ -63,7 +63,7 @@ describe('the Statblocks tab\'s Fantasy Statblocks layouts', () => {
       ['Plain layout', 'Not imported yet', '1 statblock'],
     ]));
 
-    await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Move to Atlas…' })[0]!); });
+    await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Move to Atlas' })[0]!); });
     const dialog = await screen.findByRole('dialog', { name: 'Marsh layout is ready' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Move 3 statblocks to Atlas' }));
     await screen.findByText('Moved 3 statblocks.');
@@ -76,7 +76,7 @@ describe('the Statblocks tab\'s Fantasy Statblocks layouts', () => {
   it('names the template a layout gave before, and offers no import without the plugin', async () => {
     show();
     await waitFor(() => expect(rows()).toEqual([['Marsh layout', 'Not imported yet', '3 statblocks']]));
-    const button = screen.getByRole('button', { name: 'Move to Atlas…' });
+    const button = screen.getByRole('button', { name: 'Move to Atlas' });
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText('Turn on Fantasy Statblocks to import this layout')).toBeTruthy();
     fireEvent.click(button);
@@ -86,7 +86,7 @@ describe('the Statblocks tab\'s Fantasy Statblocks layouts', () => {
     await importFsLayout(vault.app, MARSH_LAYOUT);
     show();
     await waitFor(() => expect(rows()).toEqual([['Marsh layout', 'Template: Marsh layout', '3 statblocks']]));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Move to Atlas…' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Move to Atlas' })); });
     expect(await screen.findByRole('dialog', { name: 'Marsh layout is ready' })).toBeTruthy();
   });
 

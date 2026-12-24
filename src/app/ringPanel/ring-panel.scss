@@ -309,7 +309,7 @@ $tile-figure: 62px;
   }
 }
 
-// "Adjust opening…": the ring's picture with a circle to drag and size over its opening.
+// "Adjust opening": the ring's picture with a circle to drag and size over its opening.
 .atlas-adjust-opening {
   @include atlas-flex-col($spacing-s);
 }

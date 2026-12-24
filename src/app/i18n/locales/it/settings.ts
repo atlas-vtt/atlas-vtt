@@ -8,7 +8,7 @@ export const settings = {
   "settings.hotkeys.heading": "Scorciatoie della mappa",
   "settings.hotkeys.intro": "Tasti singoli e combinazioni",
   "settings.hotkeys.introDesc": "Queste scorciatoie funzionano solo nella mappa attiva, al di fuori dei campi di testo e delle finestre di dialogo. Seleziona un campo e premi un tasto o una combinazione. Esc annulla l’acquisizione. Rimuovi un’assegnazione prima di usare il suo tasto per un’altra azione. I tasti di un widget selezionato tenendo premuto il numero funzionano solo mentre tieni premuto quel numero, quindi possono condividere un tasto con un’altra scorciatoia.",
-  "settings.hotkeys.pressKey": "Premi un tasto…",
+  "settings.hotkeys.pressKey": "Premi un tasto",
   "settings.hotkeys.resetAll": "Reimposta tutte le scorciatoie",
   "settings.hotkeys.restore": "Ripristina predefinita",
   "settings.hotkeys.restoreFailed": "Impossibile ripristinare la scorciatoia",

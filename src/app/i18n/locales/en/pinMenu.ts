@@ -8,7 +8,7 @@ export const pinMenu = {
   'pinMenu.readable': 'Reveal to players',
   'pinMenu.locked': 'Locked for players',
   'pinMenu.showName': 'Show name',
-  'pinMenu.rename': 'Rename…',
+  'pinMenu.rename': 'Rename',
   'pinMenu.renameTitle': 'Pin name',
   'pinMenu.openOnLevel': 'Opens on level',
   'pinMenu.levelAsLeft': 'The level last shown',

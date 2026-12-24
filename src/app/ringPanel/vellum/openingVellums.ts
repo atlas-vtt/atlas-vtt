@@ -51,7 +51,7 @@ async function remade(app: App, token: TokenAsset, signal: AbortSignal | undefin
 }
 
 /**
- * After an own ring's opening changed ("Adjust opening…"): the vellums of the library tokens that wear it, made anew
+ * After an own ring's opening changed ("Adjust opening"): the vellums of the library tokens that wear it, made anew
  * for the new opening, one token at a time behind other work in the image workers; their copies on maps follow them.
  * A token whose look changed meanwhile keeps what it has now. Gives how many it made anew.
  */

@@ -21,7 +21,7 @@ export class StatblockDialogService {
    * @param onLink Callback when a statblock is selected or unlinked
    * @param assetName The name of the asset/token being linked
    * @param art The token's artwork, which the previewed statblock shows as its portrait
-   * @param newStatblock "New statblock…" for the token; absent while the statblock editor is off
+   * @param newStatblock "New statblock" for the token; absent while the statblock editor is off
    */
   public showStatblockDialog(
     currentStatblockPath: string | null,

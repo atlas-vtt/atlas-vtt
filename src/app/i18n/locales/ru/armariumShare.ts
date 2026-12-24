@@ -1,7 +1,7 @@
 import type { Translation } from '../../types';
 
 export const armariumShare: Translation = {
-  'armariumShare.shareCollection': 'Опубликовать в Armarium…',
+  'armariumShare.shareCollection': 'Опубликовать в Armarium',
   'armariumShare.shareSelected': 'Опубликовать выбранную коллекцию в Armarium',
   'armariumShare.dialogLabel': 'Опубликовать {name} в Armarium',
   'armariumShare.notReady': 'Atlas ещё запускается. Попробуйте чуть позже.',
@@ -85,8 +85,8 @@ export const armariumShare: Translation = {
   'armariumShare.leaveConfirm': 'Прекратить',
   'armariumShare.leftDiscarded': 'Публикация прекращена. Загрузка удалена из Armarium.',
   'armariumShare.leftAfterChecks': 'Публикация прекращена. Загрузка будет удалена из Armarium, когда закончатся её проверки.',
-  'armariumShare.shareItem': 'Опубликовать в Armarium…',
-  'armariumShare.exportItem': 'Экспортировать…',
+  'armariumShare.shareItem': 'Опубликовать в Armarium',
+  'armariumShare.exportItem': 'Экспортировать',
   'armariumShare.itemKind.statblock-template': 'Шаблон статблока',
   'armariumShare.itemKind.system-preset': 'Игровая система',
   'armariumShare.itemKind.dice-set': 'Набор кубиков',
@@ -112,9 +112,9 @@ export const armariumShare: Translation = {
   'armariumShare.leaveBodyItem': 'Загрузка будет удалена из Armarium, и ничего не опубликуется. Чтобы поделиться позже, начните заново.',
   'armariumShare.signInWhyItem': 'Armarium публикует ваши работы от имени вашего аккаунта Atlas. На странице вы указаны как автор, и только вы можете публиковать новые версии.',
   'armariumShare.menu.items': 'Опубликовать шаблон статблока, игровую систему или набор кубиков',
-  'armariumShare.menu.statblock-template': 'Шаблон статблока…',
-  'armariumShare.menu.system-preset': 'Игровая система…',
-  'armariumShare.menu.dice-set': 'Набор кубиков…',
+  'armariumShare.menu.statblock-template': 'Шаблон статблока',
+  'armariumShare.menu.system-preset': 'Игровая система',
+  'armariumShare.menu.dice-set': 'Набор кубиков',
   'armariumShare.pick.title.statblock-template': 'Опубликовать шаблон статблока',
   'armariumShare.pick.title.system-preset': 'Опубликовать игровую систему',
   'armariumShare.pick.title.dice-set': 'Опубликовать набор кубиков',

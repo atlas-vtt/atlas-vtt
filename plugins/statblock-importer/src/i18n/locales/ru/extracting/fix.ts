@@ -17,7 +17,7 @@ export const fix: Translation = {
   'fix.outside': 'Это за пределами данного статблока.',
   'fix.addPart': 'Добавить как часть',
   'fix.changedMark': 'Изменено вашей правкой',
-  'fix.list': 'Правки ({count})…',
+  'fix.list': 'Правки ({count})',
   'fix.listTitle': 'Правки',
   'fix.row': '{field} · {name} · с. {page}',
   'fix.lost': 'статблок больше не найден',

@@ -36,7 +36,7 @@ describe('blockMenu', () => {
     const { layout } = sampleTemplate();
     const menu = blockMenu(context(layout.blocks, 'stat-hp1'));
     expect(labels(menu)).toEqual([
-      'Options…', 'Rename', '—', 'Add above…', 'Add below…', 'Move up', 'Move down', '—',
+      'Options', 'Rename', '—', 'Add above', 'Add below', 'Move up', 'Move down', '—',
       'Duplicate', 'Copy', 'Paste below', 'Copy property name', '—', 'Delete',
     ]);
     expect(findAction(menu, 'options')?.hint).toBeTruthy();
@@ -65,7 +65,7 @@ describe('blockMenu', () => {
 
   it('leaves out Options where the tile has none', () => {
     const { layout } = sampleTemplate();
-    expect(labels(blockMenu(context(layout.blocks, 'divider1', { openOptions: undefined })))).not.toContain('Options…');
+    expect(labels(blockMenu(context(layout.blocks, 'divider1', { openOptions: undefined })))).not.toContain('Options');
   });
 
   it('keeps Move up and Move down at the ends of a row, disabled, so the menu keeps its shape', () => {

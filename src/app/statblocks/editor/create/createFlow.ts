@@ -116,7 +116,7 @@ function promptPoint(win: Window): { x: number; y: number } {
   return { x: Math.round(seen.right / 2), y: Math.round(seen.bottom * 0.15) };
 }
 
-/** The template the active leaf's template editor shows, if it shows one: "New statblock…" offers it first. */
+/** The template the active leaf's template editor shows, if it shows one: "New statblock" offers it first. */
 function editedTemplate(app: App): TemplateId | null {
   const state = app.workspace.getMostRecentLeaf?.()?.getViewState();
   if (state?.type !== TEMPLATE_EDITOR_VIEW_TYPE) return null;
@@ -125,7 +125,7 @@ function editedTemplate(app: App): TemplateId | null {
   return builtIn ?? (typeof file === 'string' ? TemplateLibrary.forApp(app).fileAt(file)?.entry?.template.id ?? null : null);
 }
 
-/** What "New statblock…" offers for a collection, the template being edited first, once the library has read the vault. */
+/** What "New statblock" offers for a collection, the template being edited first, once the library has read the vault. */
 async function offersFor(app: App, collectionId: string, preferred: TemplateId | null): Promise<TemplateOffer[]> {
   const library = TemplateLibrary.forApp(app);
   await libraryLoaded(library);

@@ -1,7 +1,7 @@
 import type { Translation } from '../../types';
 
 export const armariumShare: Translation = {
-  'armariumShare.shareCollection': 'Im Armarium teilen…',
+  'armariumShare.shareCollection': 'Im Armarium teilen',
   'armariumShare.shareSelected': 'Ausgewählte Sammlung im Armarium teilen',
   'armariumShare.dialogLabel': '{name} im Armarium teilen',
   'armariumShare.notReady': 'Atlas startet noch. Versuche es gleich noch einmal.',
@@ -85,8 +85,8 @@ export const armariumShare: Translation = {
   'armariumShare.leftDiscarded': 'Teilen abgebrochen. Der Upload wurde aus dem Armarium verworfen.',
   'armariumShare.leftAfterChecks': 'Teilen abgebrochen. Der Upload wird aus dem Armarium verworfen, sobald seine Prüfungen abgeschlossen sind.',
   'armariumShare.systemHint': 'Nicht in der Liste? Lass es bei „Keines angegeben“.',
-  'armariumShare.shareItem': 'Im Armarium teilen…',
-  'armariumShare.exportItem': 'Exportieren…',
+  'armariumShare.shareItem': 'Im Armarium teilen',
+  'armariumShare.exportItem': 'Exportieren',
   'armariumShare.itemKind.statblock-template': 'Statblock-Vorlage',
   'armariumShare.itemKind.system-preset': 'Spielsystem',
   'armariumShare.itemKind.dice-set': 'Würfelset',
@@ -112,9 +112,9 @@ export const armariumShare: Translation = {
   'armariumShare.leaveBodyItem': 'Der Upload wird aus dem Armarium verworfen und nichts wird veröffentlicht. Um es später zu teilen, beginne erneut.',
   'armariumShare.signInWhyItem': 'Das Armarium teilt, was du erstellst, unter deinem Atlas-Konto. Der Eintrag nennt dich als Urheber, und nur du kannst neue Versionen davon veröffentlichen.',
   'armariumShare.menu.items': 'Statblock-Vorlage, Spielsystem oder Würfelset teilen',
-  'armariumShare.menu.statblock-template': 'Statblock-Vorlage…',
-  'armariumShare.menu.system-preset': 'Spielsystem…',
-  'armariumShare.menu.dice-set': 'Würfelset…',
+  'armariumShare.menu.statblock-template': 'Statblock-Vorlage',
+  'armariumShare.menu.system-preset': 'Spielsystem',
+  'armariumShare.menu.dice-set': 'Würfelset',
   'armariumShare.pick.title.statblock-template': 'Statblock-Vorlage teilen',
   'armariumShare.pick.title.system-preset': 'Spielsystem teilen',
   'armariumShare.pick.title.dice-set': 'Würfelset teilen',

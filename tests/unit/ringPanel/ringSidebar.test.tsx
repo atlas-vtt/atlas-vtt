@@ -47,7 +47,7 @@ it('stays without a selection, greyed out: it says to select a token first and c
   const rings = screen.getByRole('radiogroup', { name: 'Rings' });
   expect(rings.getAttribute('aria-disabled')).toBe('true');
   for (const ring of screen.getAllByRole('radio')) fireEvent.click(ring);
-  for (const swatch of ['Default', 'Red', 'None', 'Plum vellum', 'Picture…']) fireEvent.click(screen.getByRole('button', { name: swatch }));
+  for (const swatch of ['Default', 'Red', 'None', 'Plum vellum', 'Picture']) fireEvent.click(screen.getByRole('button', { name: swatch }));
   expect(asked).toEqual([]);
   expect(screen.queryByRole('menu')).toBeNull();
   expect(document.activeElement).toBe(document.body);

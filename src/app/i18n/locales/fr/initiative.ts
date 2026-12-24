@@ -83,7 +83,7 @@ export const initiative: Translation = {
   'initiative.rules.rollInfo': 'Les dés que chaque combattant lance pour l\'initiative, comme 1d20.',
   'initiative.modifierShort': 'Modificateur',
   'initiative.modifierNone': 'Aucun',
-  'initiative.modifierCustom': 'Saisir une clé…',
+  'initiative.modifierCustom': 'Saisir une clé',
   'initiative.fieldGroup.suggested': 'Suggestions',
   'initiative.fieldGroup.scores': 'Caractéristiques',
   'initiative.fieldGroup.other': 'Autres champs',

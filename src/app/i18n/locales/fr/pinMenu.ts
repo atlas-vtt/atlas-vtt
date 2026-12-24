@@ -8,7 +8,7 @@ export const pinMenu: Translation = {
   'pinMenu.readable': 'Révéler aux joueurs',
   'pinMenu.locked': 'Fermé aux joueurs',
   'pinMenu.showName': 'Afficher le nom',
-  'pinMenu.rename': 'Renommer…',
+  'pinMenu.rename': 'Renommer',
   'pinMenu.renameTitle': 'Nom de l\'épingle',
   'pinMenu.openOnLevel': 'S\'ouvre sur le niveau',
   'pinMenu.levelAsLeft': 'Le dernier niveau affiché',

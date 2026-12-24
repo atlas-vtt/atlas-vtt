@@ -50,7 +50,7 @@ export interface RingPanelProps {
 const keyOf = (id: string | null): string => id ?? NO_RING_KEY;
 
 /**
- * The ring panel: search, Import…, "No ring" and every ring as a tile showing this token's own art
+ * The ring panel: search, Import, "No ring" and every ring as a tile showing this token's own art
  * wearing it, then the token's colour, background and art. A click shows at
  * once; the host applies each change to every token it is open for.
  */

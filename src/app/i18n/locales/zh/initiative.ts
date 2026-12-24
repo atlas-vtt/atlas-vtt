@@ -23,7 +23,7 @@ export const initiative: Translation = {
   'initiative.rules.rollInfo': '每个参战者投掷先攻时使用的骰子，例如 1d20。',
   'initiative.modifierShort': '调整值',
   'initiative.modifierNone': '无',
-  'initiative.modifierCustom': '输入字段键…',
+  'initiative.modifierCustom': '输入字段键',
   'initiative.fieldGroup.suggested': '推荐',
   'initiative.fieldGroup.scores': '属性值',
   'initiative.fieldGroup.other': '其他字段',

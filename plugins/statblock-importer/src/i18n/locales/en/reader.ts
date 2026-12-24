@@ -65,7 +65,7 @@ export const reader = {
   'reader.contents.pages': 'Thumbnails',
   'reader.contents.open': 'Expand {title}',
   'reader.contents.close': 'Collapse {title}',
-  'reader.side.search': 'Search…',
+  'reader.side.search': 'Search',
   'reader.side.search.contents': 'Search the contents',
   'reader.side.search.pages': 'Search pages and text',
   'reader.side.search.bookmarks': 'Search the bookmarks',

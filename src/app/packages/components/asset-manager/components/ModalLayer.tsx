@@ -204,7 +204,7 @@ export function ModalLayer({
         )}
       </AnimatePresence>
 
-      {/* Move or Copy to collection… */}
+      {/* Move or Copy to collection */}
       <AnimatePresence>
         {crud.collectionPick && (
           <CollectionPickerDialog
