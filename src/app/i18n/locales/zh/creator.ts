@@ -31,7 +31,6 @@ export const creator: Translation = {
   'creator.map.ready': { other: '{count} 张地图已就绪' },
   'creator.noCollections': '没有找到合集',
   'creator.none': '无',
-  'creator.reduction': '保存的文件比上传的小 {percent}%',
   'creator.removeSelected': '移除所选',
   'creator.replaceImage': '替换图片',
   'creator.resetCrop': '重置裁剪',

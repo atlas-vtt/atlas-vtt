@@ -43,6 +43,8 @@
 - **Initiative portraits:** Cards show a token's art without its ring, and art without a ring is no longer cut off.
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
 - **Remote:** It shows your character's hit points, its ruler turns corners, and a table that starts with phones as remotes tells you so.
+- **Scrollbars:** They show while you scroll and when the pointer is at their edge, no longer each time it crosses a list.
+- **Create tokens and Create maps:** No more badge that says how much smaller a file got.
 - **Menus and buttons:** Their names no longer end in "…", in all of Atlas and on the players' page.
 - **Pins for players:** Show a pin's name, lock a pin, and turn off the tick and the log line for opened pins.
 - **Ask to open:** It appears after a press on the door's badge and no longer covers tokens.

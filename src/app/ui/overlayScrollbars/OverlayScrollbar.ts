@@ -4,10 +4,10 @@ import { thumbGeometry } from './thumbGeometry';
 
 type Axis = 'y' | 'x';
 
-/** How long the thumbs stay after the last scroll or the pointer's arrival before they fade. */
+/** How long the thumbs stay after the last scroll, or after the pointer left them and the edge they lie at, before they fade. */
 export const HIDE_AFTER_MS = 1000;
 /** Thickness of a thumb's grab band (`$band` in `_overlay-scrollbars.scss`): a corner both thumbs would share is left free. */
-const BAND_PX = 12;
+export const BAND_PX = 12;
 const WHEEL_LINE_PX = 16;
 /**
  * The area's anchor name, which its frame is placed by: one of its own, since Chromium 130 (Electron 33) has no
@@ -56,6 +56,7 @@ export class OverlayScrollbar {
   private contained = false;
   private shown = false;
   private hovered = false;
+  private held = false;
   private dragging: Axis | null = null;
   private hideTimer: number | undefined;
   private lastProps = '';
@@ -133,13 +134,19 @@ export class OverlayScrollbar {
     return this.shown;
   }
 
-  /** Shows the thumbs and fades them `HIDE_AFTER_MS` later, unless the pointer is on one or drags it. */
+  /** Shows the thumbs and fades them `HIDE_AFTER_MS` later, unless the pointer is on one, at their edge or drags one. */
   reveal(): void {
     if (!this.shown) {
       this.shown = true;
       this.writeParts();
       this.host.shown(this);
     }
+    this.arm();
+  }
+
+  /** Keeps the thumbs while the pointer is at the edge they lie at; let go, they fade as after a scroll. */
+  hold(held: boolean): void {
+    this.held = held;
     this.arm();
   }
 
@@ -162,7 +169,7 @@ export class OverlayScrollbar {
   private arm(): void {
     const win = this.area.win;
     win.clearTimeout(this.hideTimer);
-    if (!this.shown || this.hovered || this.dragging) return;
+    if (!this.shown || this.hovered || this.held || this.dragging) return;
     this.hideTimer = win.setTimeout(() => this.hide(), HIDE_AFTER_MS);
   }
 

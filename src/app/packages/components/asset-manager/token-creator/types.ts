@@ -62,8 +62,6 @@ export interface TokenPreview {
   id: string;
   /** Original upload; null when editing an existing asset without replacing its image. */
   file: File | null;
-  /** Percentage by which the background conversion shrank the upload. */
-  compressionRatio?: number;
   /** Pixels the conversion took from an upload larger than Atlas keeps. */
   scaledDown?: ScaleDown | undefined;
   previewUrl: string;

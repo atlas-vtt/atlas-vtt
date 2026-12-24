@@ -35,7 +35,6 @@ export const creator: Translation = {
   'creator.map.ready': { one: '{count} Karte bereit', other: '{count} Karten bereit' },
   'creator.noCollections': 'Keine Sammlungen gefunden',
   'creator.none': 'Keine',
-  'creator.reduction': 'Die gespeicherte Datei ist {percent} % kleiner als der Upload',
   'creator.removeSelected': 'Auswahl entfernen',
   'creator.replaceImage': 'Bild ersetzen',
   'creator.resetCrop': 'Zuschnitt zurücksetzen',

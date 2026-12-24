@@ -31,7 +31,6 @@ export const creator: Translation = {
   'creator.map.ready': { one: 'Готова {count} карта', few: 'Готово {count} карты', many: 'Готово {count} карт', other: 'Готово {count} карты' },
   'creator.noCollections': 'Коллекции не найдены',
   'creator.none': 'Ничего',
-  'creator.reduction': 'Сохранённый файл на {percent}% меньше загруженного',
   'creator.removeSelected': 'Удалить выбранные',
   'creator.replaceImage': 'Заменить изображение',
   'creator.resetCrop': 'Сбросить обрезку',

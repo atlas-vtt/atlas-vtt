@@ -111,14 +111,56 @@ describe('OverlayScrollbars', () => {
     expect(parts(element)).toBe('frame');
   });
 
-  it('shows the scrollbar when the pointer enters the area, not for a touch', () => {
-    const element = area();
-    const child = element.firstElementChild!;
-    child.dispatchEvent(Object.assign(new MouseEvent('pointerover', { bubbles: true, composed: true }), { pointerType: 'touch' }));
-    expect(element.shadowRoot).toBeNull();
-    child.dispatchEvent(Object.assign(new MouseEvent('pointerover', { bubbles: true, composed: true }), { pointerType: 'mouse' }));
-    vi.advanceTimersToNextFrame();
-    expect(parts(element)).toBe('frame shown');
+  describe('under the pointer', () => {
+    /** The pointer at `x`, `y` of the page, over `target`; the areas lie at its corner, 300 px wide and 200 px high. */
+    const pointer = (target: Element, type: string, x: number, y = 100, init: MouseEventInit & { pointerType?: string } = {}): void => {
+      const { pointerType = 'mouse', ...rest } = init;
+      target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, composed: true, clientX: x, clientY: y, relatedTarget: document.body, ...rest }), { pointerType }));
+      vi.advanceTimersToNextFrame();
+    };
+
+    it('shows nothing while it crosses or rests in the area, and the scrollbar as long as it is at its edge', () => {
+      const element = area();
+      const row = element.firstElementChild!;
+      pointer(row, 'pointerover', 20);
+      pointer(row, 'pointermove', 150);
+      expect(element.shadowRoot).toBeNull();
+      pointer(row, 'pointermove', 295);
+      expect(parts(element)).toBe('frame shown');
+      vi.advanceTimersByTime(HIDE_AFTER_MS * 5);
+      expect(parts(element)).toBe('frame shown');
+      pointer(row, 'pointermove', 150);
+      vi.advanceTimersByTime(HIDE_AFTER_MS);
+      expect(parts(element)).toBe('frame');
+      pointer(row, 'pointermove', 160);
+      expect(parts(element)).toBe('frame');
+    });
+
+    it('lets go of the scrollbar when it leaves from the edge, out of the area or out of the window', () => {
+      const element = area();
+      const row = element.firstElementChild!;
+      for (const leave of [() => pointer(document.body, 'pointerover', 400), () => pointer(row, 'pointerout', 299, 100, { relatedTarget: null })]) {
+        pointer(row, 'pointerover', 295);
+        expect(parts(element)).toBe('frame shown');
+        leave();
+        vi.advanceTimersByTime(HIDE_AFTER_MS);
+        expect(parts(element)).toBe('frame');
+      }
+    });
+
+    it('shows none for a touch, a drag, an area whose content fits, or the edge it does not scroll along', () => {
+      const element = area();
+      const row = element.firstElementChild!;
+      pointer(row, 'pointerover', 295, 100, { pointerType: 'touch' });
+      pointer(row, 'pointerover', 150);
+      pointer(row, 'pointermove', 295, 100, { buttons: 1 });
+      pointer(row, 'pointermove', 150, 198);
+      expect(element.shadowRoot).toBeNull();
+      const short = area();
+      Object.defineProperty(short, 'scrollHeight', { configurable: true, get: () => 200 });
+      pointer(short.firstElementChild!, 'pointerover', 295);
+      expect(short.shadowRoot).toBeNull();
+    });
   });
 
   it('marks the frame of a positioned area, which moves it back by what the area scrolled', () => {
