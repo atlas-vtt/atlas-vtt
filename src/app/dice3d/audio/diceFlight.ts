@@ -40,7 +40,7 @@ export function rollStart(seconds = 1.75): number {
     const rate = jitter(0.046);
     const wheelStart = Math.max(now, start + 0.08, end - WHEEL_SECONDS / rate);
     play({
-      urls: POOLS.wheel, rate, when: wheelStart, gain: 0.16 * jitter(0.12),
+      urls: POOLS.wheel, rate, when: wheelStart, gain: 0.17 * jitter(0.12), lowpass: 2400,
       attack: Math.min(0.32, (end - wheelStart) * 0.4),
       offset: Math.max(0, WHEEL_SECONDS - (end - wheelStart) * rate),
       follow: (pan) => { wheel = { clock: c, pan, until: end }; },

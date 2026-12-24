@@ -114,7 +114,7 @@ describe('dice rendered through Web Audio', () => {
     const air = await bandLevel(mix, 'highpass', 5000);
     const body = await bandLevel(mix, 'bandpass', 1000);
     for (let from = 0.3; from < duration - 0.3; from += 0.25) {
-      expect(air(from, from + 0.25)).toBeLessThan(0.65 * body(from, from + 0.25));
+      expect(air(from, from + 0.25)).toBeLessThan(0.12 * body(from, from + 0.25));
     }
   });
 
