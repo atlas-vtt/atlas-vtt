@@ -64,6 +64,7 @@
 - **Joining:** Nobody gets in before the GM's Atlas has set the join code, and a player whose page was still open comes back as themselves.
 - **Campaign and collection rules:** Conditions, hit points and other resources keep their numbers when a campaign plays by other rules than the collection, and when you change which statblock field a resource reads or which way it counts.
 - **Sight online:** Creatures, auras and measurements appear and go exactly as a character sees them, and lit scenes no longer open black on the Map screen.
+- **Bars that come and go:** A selected token that gets its first hit points or another bar has its − and + right away, clear of its neighbours, and a name you are writing stays when a value changes.
 - **Token moves online:** Tokens stop at the windows of generated dungeons at once instead of jumping back, and Escape calls off a drag.
 - **Music online:** Players hear music and ambience within seconds, also from long playlists.
 - **Purse:** Coins given while a player writes in the purse are no longer lost, and 1.5 no longer becomes 15.

@@ -117,8 +117,8 @@ export class TokenUIRenderer implements HudInRoom {
   /** Hears that this token's panel closed. */
   public onPanelClosed: (() => void) | null = null;
   private panelOpen = false;
-  /** How many bars the panel had as it found its place. */
-  private housedBars = 0;
+  /** The gauges the panel had as it found its place: they make its size. */
+  private housed = '';
   /** The panel opened away from its token, others in between: it carries the token's portrait. */
   private standsAway = false;
   private readonly portrait = new OwnerPortrait();
@@ -352,10 +352,13 @@ export class TokenUIRenderer implements HudInRoom {
 
     this.lastUpdateData = updateKey;
 
-    // Clear previous graphics
-    this.nameBadge.clear();
-    this.nameText.text = '';
-    this.nameplateHalfWidth = 0;
+    // Clear previous graphics; a name being written stays on show
+    const { writing } = this.nameEditor;
+    if (!writing) {
+      this.nameBadge.clear();
+      this.nameText.text = '';
+      this.nameplateHalfWidth = 0;
+    }
     
     // Check if we have any data to display
     const hasResources = bars.length > 0 || wheels.length > 0;
@@ -393,14 +396,14 @@ export class TokenUIRenderer implements HudInRoom {
     const displayName = tokenDisplayName(token);
 
     this.fullName = showNameplate ? displayName ?? '' : '';
-    if (this.fullName) this.writeName();
+    if (this.fullName && !writing) this.writeName();
     
     // Hide unused elements (but respect resize and rotation hidden state)
     const isHidden = this.gestures > 0;
     this.resources.view.visible = bars.length > 0 && !isHidden;
     this.setWheelsVisible(!isHidden);
     this.panel.view.renderable = !isHidden;
-    const hasDisplayName = showNameplate && !!displayName;
+    const hasDisplayName = (showNameplate && !!displayName) || writing;
     this.nameBadge.visible = hasDisplayName && !isHidden; // Only show if enabled, has name, and not hidden
     this.nameText.visible = hasDisplayName && !isHidden; // Only show if enabled, has name, and not hidden
     this.followBars();
@@ -603,15 +606,19 @@ export class TokenUIRenderer implements HudInRoom {
   /** The bars of a token that is selected or read came or went: its panel opens, closes or finds another place with them. */
   private followBars(): void {
     const open = this.opensPanel();
-    const bars = this.resources.keys.length;
-    if (open === this.panelOpen && (!open || bars === this.housedBars)) return;
-    this.housePanel();
-    // Without a panel, what is left hangs from the token again
-    if (!open) {
+    // Without bars no panel opens, and what is left hangs from the token again, also where the panel had closed before
+    if (this.resources.keys.length === 0) {
       this.standsAway = false;
       this.shiftTo({ x: 0, y: 0 });
     }
+    if (open === this.panelOpen && (!open || this.gaugesHeld() === this.housed)) return;
+    this.housePanel();
     if (this.hasContent && this.fullName && !this.nameEditor.writing) this.writeName();
+  }
+
+  /** What makes the panel's size: how many bars, and whether wheels stand beside them. */
+  private gaugesHeld(): string {
+    return `${this.resources.keys.length} ${this.wheels.layout().length > 0}`;
   }
 
   /** Opens the panel where it has room, once as it opens; told that it closed, whoever gave way comes back. */
@@ -622,7 +629,7 @@ export class TokenUIRenderer implements HudInRoom {
       this.panelOpen = false;
       return;
     }
-    this.housedBars = this.resources.keys.length;
+    this.housed = this.gaugesHeld();
     const room = this.panelRoom();
     const to = this.placePanel?.(room) ?? { x: 0, y: 0 };
     if (!this.panelOpen) this.shift = { from: to, to };
@@ -635,7 +642,8 @@ export class TokenUIRenderer implements HudInRoom {
 
   private shiftTo(to: Point): void {
     if (to.x === this.shift.to.x && to.y === this.shift.to.y) return;
-    this.shift = { from: this.shiftNow(), to };
+    // Nobody sees a closed panel move
+    this.shift = { from: this.emphasis.value === 0 && this.reading.value === 0 ? to : this.shiftNow(), to };
     this.shiftMove.jumpTo(0);
     this.ease(this.shiftMove, 1);
   }
