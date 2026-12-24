@@ -1,5 +1,5 @@
 import { paintVellum, TINT } from '../../imageProcessing/vellum';
-import { vellumHue, vellumTint } from '../../tokenLooks/lookVellum';
+import { vellumDye } from '../../tokenLooks/lookVellum';
 import type { Vellum } from '../../tokenLooks/lookTypes';
 
 /** A swatch's vellum is painted at twice its 20 px, for screens of twice the density. */
@@ -15,15 +15,15 @@ export function vellumSwatch(vellum: Vellum, doc: Document = activeDocument): st
   const key = String(vellum);
   let url = swatches.get(key);
   if (url !== undefined) return url;
-  const hue = vellum === true ? null : vellumHue(vellum);
+  const dye = vellum === true ? { hue: null, tint: 1 } : vellumDye(vellum);
   const canvas = doc.createElement('canvas');
   canvas.width = SWATCH_SIDE;
   canvas.height = SWATCH_SIDE;
   const ctx = typeof ImageData === 'undefined' ? null : canvas.getContext('2d');
   // Without a canvas to paint on (a test's document) the swatch shows its plain colour.
   if (!ctx) return '';
-  const tint = vellum === true ? TINT : vellumTint(vellum) * TINT;
-  ctx.putImageData(new ImageData(paintVellum(SWATCH_SIDE, hue, `swatch:${key}`, null, tint), SWATCH_SIDE, SWATCH_SIDE), 0, 0);
+  const [colour, tint] = 'rgb' in dye ? [dye.rgb, TINT] : [dye.hue, dye.tint * TINT];
+  ctx.putImageData(new ImageData(paintVellum(SWATCH_SIDE, colour, `swatch:${key}`, null, tint), SWATCH_SIDE, SWATCH_SIDE), 0, 0);
   url = canvas.toDataURL('image/png');
   swatches.set(key, url);
   return url;

@@ -1,12 +1,13 @@
 import React, { useEffect, useRef } from 'react';
-import { ImagePlus, Sparkles } from 'lucide-react';
+import { ImagePlus, RotateCw, Sparkles } from 'lucide-react';
+import { Button } from '../packages/components/primitives/button';
 import { SegmentedControl } from '../packages/components/primitives/SegmentedControl';
 import { LabelTooltip } from '../packages/components/primitives/tooltip';
 import type { LookBackground, Vellum } from '../tokenLooks/lookTypes';
-import { vellumOf } from '../tokenLooks/lookVellum';
+import { isVellumHue, VELLUM_HUES, vellumOf } from '../tokenLooks/lookVellum';
 import { vellumSwatch } from './vellum/vellumSwatches';
 import { t } from '../i18n';
-import { MIXED, RING_COLOURS, VELLUM_HUES, type PanelChange, type Shared } from './ringPanelModel';
+import { MIXED, RING_COLOURS, type PanelChange, type Shared } from './ringPanelModel';
 
 interface ColourPickProps {
   value: string;
@@ -131,14 +132,12 @@ interface BackgroundRowProps {
   off?: string | null;
 }
 
-const isHue = (vellum: Vellum | null): boolean => typeof vellum === 'string' && VELLUM_HUES.some(({ colour }) => colour === vellum.toLowerCase());
-
 export function BackgroundRow({ value, onChange, onPicture, noVellum: artTakesNone = null, off = null }: BackgroundRowProps): React.JSX.Element {
   const noVellum = off ?? artTakesNone;
   const current = value === MIXED ? undefined : value;
   const vellum = vellumOf(current);
   const picture = current !== undefined && current !== null && 'picture' in current && vellum === null;
-  const own = typeof vellum === 'string' && !isHue(vellum) ? vellum : null;
+  const own = typeof vellum === 'string' && !isVellumHue(vellum) ? vellum : null;
   return (
     <Row label={t('ringPanel.background')} off={off !== null}>
       <Swatch label={t('ringPanel.none')} none on={value !== MIXED && (value === null || value === undefined)} disabled={off} onClick={() => onChange({ background: null })} />
@@ -179,34 +178,43 @@ export function BackgroundRow({ value, onChange, onPicture, noVellum: artTakesNo
   );
 }
 
-type ArtChoice = 'inside' | 'top';
+type ArtChoice = 'inside' | 'over';
 
 interface ArtRowProps {
   value: Shared<boolean>;
   onChange: (change: PanelChange) => void;
-  /** The whole picture is there, so art can rise over the ring; without it "Over the top" asks for it again. */
+  /** The whole picture is there, so art can come over the ring; without it "Over the ring" asks for it again. */
   wholeArt: boolean;
   onWholeArtNeeded?: (() => void) | undefined;
   /** Why the art has no ring to lie in or rise over; null where it has one. The row keeps its place either way. */
   off?: string | null;
+  /** Opens the choice of where the art comes over the ring; left out where a card's own handles choose it. */
+  onAdjust?: (() => void) | undefined;
 }
 
-export function ArtRow({ value, onChange, wholeArt, onWholeArtNeeded, off = null }: ArtRowProps): React.JSX.Element {
-  const topOff = off ?? (!wholeArt && !onWholeArtNeeded ? t('ringPanel.artOverNeedsPicture') : null);
+export function ArtRow({ value, onChange, wholeArt, onWholeArtNeeded, off = null, onAdjust }: ArtRowProps): React.JSX.Element {
+  const overOff = off ?? (!wholeArt && !onWholeArtNeeded ? t('ringPanel.artOverNeedsPicture') : null);
   // Each option by itself, not the whole control: a disabled button shows no tooltip, and the tooltip says why.
   const options = [
     { value: 'inside' as const, label: t('ringPanel.artInside'), ...(off !== null && { disabled: true, hint: off }) },
-    { value: 'top' as const, label: t('ringPanel.artOver'), ...(topOff !== null && { disabled: true, hint: topOff }) },
+    { value: 'over' as const, label: t('ringPanel.artOver'), ...(overOff !== null && { disabled: true, hint: overOff }) },
   ];
   const choose = (choice: ArtChoice): void => {
-    if (choice === 'top' && !wholeArt) onWholeArtNeeded?.();
-    else onChange({ over: choice === 'top' });
+    if (choice === 'over' && !wholeArt) onWholeArtNeeded?.();
+    else onChange({ over: choice === 'over' });
   };
   return (
     <Row label={t('ringPanel.art')} wide off={off !== null}>
+      {onAdjust && (
+        <LabelTooltip label={t('ringPanel.arcAdjust')}>
+          <Button variant="ghost" size="icon" className="atlas-ring-panel__adjust" aria-label={t('ringPanel.arcAdjust')} disabled={off !== null || value !== true} onClick={onAdjust}>
+            <RotateCw />
+          </Button>
+        </LabelTooltip>
+      )}
       <SegmentedControl<ArtChoice | ''>
         ariaLabel={t('ringPanel.art')}
-        value={value === MIXED ? '' : value ? 'top' : 'inside'}
+        value={value === MIXED ? '' : value ? 'over' : 'inside'}
         options={options}
         onChange={(choice) => { if (choice) choose(choice); }}
         roving

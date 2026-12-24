@@ -100,7 +100,7 @@ describe('the ring panel', () => {
     render(<Harness app={app} values={[value({ ring: 'ring_fire', colour: '#e93147' })]} vellumArt={reading} />);
     fireEvent.click(tile('Oak'));
     fireEvent.click(screen.getByRole('button', { name: 'Sage vellum' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Over the top' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Over the ring' }));
     fireEvent.click(tile('No ring'));
     expect(changes()).toEqual([{ ring: 'atlas:oak' }, { vellum: '#93a07c' }, { over: true }, { ring: null }]);
   });
@@ -115,7 +115,7 @@ describe('the ring panel', () => {
     const app = await appWithRings();
     const rows = (): string[] => [...document.querySelectorAll('.atlas-ring-panel__option-label')].map((label) => label.textContent ?? '');
     const colours = (): HTMLElement[] => ['Default', 'Red', 'Purple'].map((name) => screen.getByRole('button', { name }));
-    const art = (): HTMLElement[] => ['Inside', 'Over the top'].map((name) => screen.getByRole('radio', { name }));
+    const art = (): HTMLElement[] => ['Inside', 'Over the ring'].map((name) => screen.getByRole('radio', { name }));
     const off = (elements: HTMLElement[]): boolean[] => elements.map((element) => element.getAttribute('aria-disabled') === 'true');
     const { unmount } = render(<Harness app={app} values={[value({ ring: 'atlas:oak' })]} />);
     expect(rows()).toEqual(['Colour', 'Background', 'Art']);
@@ -181,7 +181,7 @@ describe('the ring panel', () => {
     const app = await appWithRings();
     const needed = vi.fn();
     render(<Harness app={app} values={[value({ ring: 'atlas:iron' })]} wholeArt={false} onWholeArtNeeded={needed} />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Over the top' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Over the ring' }));
     expect(needed).toHaveBeenCalledTimes(1);
     expect(changes()).toEqual([]);
   });

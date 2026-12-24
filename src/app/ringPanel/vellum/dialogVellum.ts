@@ -83,7 +83,7 @@ const withOwnBackground = (value: PlacedLook, background: LookBackground | null)
  * Makes the panel's `change` in the dialog's value, with the vellum it brings, held until the dialog saves. A ring shows
  * at once and its vellum follows; a chosen vellum shows once it is made. Each choice is made over the one the panel
  * asked for before, also while that is still being made, and a vellum is taken only while the panel still asks for it:
- * a newer choice of ring, background or art drops it, a new colour or Over the top keeps it.
+ * a newer choice of ring, background or art drops it, a new colour or Over the ring keeps it.
  */
 export function changeWithVellum(app: App, dialog: DialogToken, change: PanelChange, onChange: (next: PlacedLook) => void, current: () => PlacedLook, vellums: DialogVellums): void {
   const { value, library } = dialog;

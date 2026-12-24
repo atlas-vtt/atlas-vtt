@@ -40,11 +40,14 @@ describe('the looks a token list carries', () => {
         '222222222222': { ring: 'atlas:iron', effects: [{ picture: ref('e'), span: 1, at: 'sideways' }] },
         'not a name': { ring: null, over: 'top' },
         '333333333333': { ring: 'atlas:iron', over: 'top' },
+        '444444444444': { ring: 'atlas:iron', over: { at: 135, width: 90 } },
+        '555555555555': { ring: 'atlas:iron', over: { at: 135, width: 4000 } },
       },
     }));
     expect(message.tokens).toHaveLength(2);
     expect(Object.keys(message.rings ?? {})).toEqual(['aaaaaaaaaaaa']);
-    expect(Object.keys(message.looks ?? {}).sort()).toEqual(['0123456789ab', '333333333333']);
+    expect(Object.keys(message.looks ?? {}).sort()).toEqual(['0123456789ab', '333333333333', '444444444444']);
+    expect(message.looks?.['444444444444']?.over).toEqual({ at: 135, width: 90 });
   });
 
   it('keeps a token whose look name cannot be read, wearing none', () => {

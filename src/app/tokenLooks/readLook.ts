@@ -21,7 +21,8 @@ function isBackground(value: unknown): value is LookBackground | null {
 const isArt = (value: unknown): value is LookArt =>
   isRecord(value) && isText(value.picture) && isSize(value.scale) && isNumber(value.x) && isNumber(value.y);
 
-const isOver = (value: unknown): value is LookOver | null => value === null || value === 'top' || (isRecord(value) && isText(value.mask));
+const isOver = (value: unknown): value is LookOver | null => value === null || value === 'top'
+  || (isRecord(value) && (isText(value.mask) || (isNumber(value.at) && isNumber(value.width))));
 
 const isEffect = (value: unknown): value is LookEffect =>
   isRecord(value) && isText(value.picture) && isSize(value.span) && (value.at === 'behind' || value.at === 'front')

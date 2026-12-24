@@ -1,6 +1,7 @@
 import type { TokenPreview, TokenPreviewPatch } from '../packages/components/asset-manager/token-creator/types';
 import { lookWith, panelValueOf, ringSwitch, withShownBackground, type PanelChange, type PanelValue } from './ringPanelModel';
 import { vellumToMake } from '../tokenLooks/lookVellum';
+import { arcOf } from '../tokenLooks/overArc';
 import type { ShownRing } from '../tokenLooks/shownLook';
 
 /**
@@ -14,7 +15,9 @@ export function previewPanelValue(preview: Pick<TokenPreview, 'look' | 'showRing
 }
 
 /** A card changed by the panel: its look, and the ring switch older versions read, kept true to it. */
-export function previewLookPatch(preview: Pick<TokenPreview, 'look' | 'showRing'>, change: PanelChange): TokenPreviewPatch {
-  const look = lookWith(preview.look, change);
-  return { look, showRing: ringSwitch(look, preview.showRing) };
+export function previewLookPatch(preview: Pick<TokenPreview, 'look' | 'showRing' | 'lastArc'>, change: PanelChange): TokenPreviewPatch {
+  const arc = arcOf(preview.look?.over);
+  const back = 'over' in change && change.over && !arc && preview.lastArc ? { arc: preview.lastArc } : change;
+  const look = lookWith(preview.look, back);
+  return { look, showRing: ringSwitch(look, preview.showRing), ...(arc && { lastArc: arc }) };
 }

@@ -105,8 +105,7 @@ describe('a new card\'s vellum at save', () => {
     expect(background.vellum).toBe('#9a7896');
     expect(background).not.toHaveProperty('auto');
     expect(background.picture).not.toBe('atlas:vellum');
-    const hue = (vellum.render.mock.calls[0]![1] as { vellum: { hue: number } }).vellum.hue;
-    expect(hue).toBeGreaterThan(0.8);
+    expect((vellum.render.mock.calls[0]![1] as { vellum: object }).vellum).toMatchObject({ rgb: [0x9a / 255, 0x78 / 255, 0x96 / 255] });
   });
 
   it('gives forty cards forty vellums, each from its own art', async () => {

@@ -6,7 +6,7 @@ import { tokenRingTint, UNTINTED_RING } from '../../../tokenLooks/ringTint';
 import type { PictureRef, ShownLook, ShownRing } from '../../../tokenLooks/shownLook';
 import { destroyTree } from '../../utils/destroyTree';
 import { getTokenRingOuterDiameter } from '../tokenRingMetrics';
-import { boxGeometry, discGeometry } from './clipGeometry';
+import { arcGeometry, discGeometry } from './clipGeometry';
 import { boxKey, holdComposed, type ComposedHold, type Composition, type Placed } from './composedPictures';
 import { cutPart, cutsLive } from './cutMesh';
 import { holdLoadedPicture, holdPicture, ringTexture, type PictureHold } from './lookPictures';
@@ -243,7 +243,10 @@ export class TokenLookDrawing {
       }
       case 'over': {
         if (!art) return null;
-        if (laid.cut === 'below') return meshPart(art, boxGeometry(laid.box, 0), 'tokenArtOver');
+        if (laid.cut !== 'mask') {
+          const slice = arcGeometry(laid.cut, laid.box);
+          return slice && meshPart(art, slice, 'tokenArtOver');
+        }
         const mask = look.over?.kind === 'mask' ? hold(look.over.mask)?.texture : null;
         return mask ? this.cutArt({ texture: art, box: laid.box }, { texture: mask, box: laid.box }, 'tokenArtOver', `over|${artKey}`) : null;
       }

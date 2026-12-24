@@ -1,5 +1,6 @@
 import { IRON_RING_ID } from './builtInRings';
-import { layOutLook, type LaidPart, type LookBox, type LookClip } from './lookLayout';
+import { boxOf, layOutLook, type LaidPart, type LookBox, type LookClip } from './lookLayout';
+import { arcOutline, arcPieces } from './overArc';
 import type { PictureRef, ShownBackground, ShownLook } from './shownLook';
 
 /** A token's look as a portrait draws it: what it shows, and where its pictures load from. */
@@ -80,6 +81,12 @@ function inset(box: LookBox, frame: LookBox): string {
   return [top, right, bottom, left].map(percent).join(' ');
 }
 
+/** A polygon around the token's centre (x, y pairs) as a clip path of what lies in `box`. */
+function outline(polygon: readonly number[], box: LookBox): string {
+  const points = Array.from({ length: polygon.length / 2 }, (_, i) => `${percent((polygon[i * 2]! - box.x) / box.width)} ${percent((polygon[i * 2 + 1]! - box.y) / box.height)}`);
+  return `polygon(${points.join(', ')})`;
+}
+
 function around(boxes: readonly LookBox[]): LookBox {
   const minX = Math.min(...boxes.map(({ x }) => x));
   const minY = Math.min(...boxes.map(({ y }) => y));
@@ -90,8 +97,12 @@ function around(boxes: readonly LookBox[]): LookBox {
 
 const clipBox = (clip: NonNullable<LookClip>): LookBox => ('radius' in clip ? { x: -clip.radius, y: -clip.radius, width: clip.radius * 2, height: clip.radius * 2 } : clip.box);
 
-/** What a part shows of itself: the art within its clip. */
+/** What a part shows of itself: the art within its clip, or the slice of it over the ring. */
 function shownBox(part: LaidPart): LookBox | null {
+  if (part.part === 'over' && part.cut !== 'mask') {
+    const pieces = arcPieces(part.cut, part.box);
+    return pieces.length > 0 ? boxOf(pieces.flat()) : null;
+  }
   if (part.part !== 'art' || part.clip === null) return part.box;
   const clip = clipBox(part.clip);
   const x = Math.max(part.box.x, clip.x);
@@ -188,12 +199,11 @@ export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | 
       // Unmasked, the whole picture would lie over the ring: until its mask is there none does, as on the map.
       if (shown.over?.kind === 'mask' && mask === null) continue;
       classes.push(`${MODIFIER}over`);
-      const below = part.cut === 'below' ? Math.min(1, Math.max(0, (part.box.y + part.box.height) / part.box.height)) : 0;
       Object.assign(style, {
         '--atlas-look-over': inset(part.box, view),
         '--atlas-look-over-image': cssUrl(shownArt),
         '--atlas-look-over-size': fitted,
-        ...(below > 0 && { '--atlas-look-over-cut': `inset(0 0 ${percent(below)} 0)` }),
+        ...(part.cut !== 'mask' && { '--atlas-look-over-cut': outline(arcOutline(part.cut, part.box), part.box) }),
         ...(mask !== null && { '--atlas-look-over-mask': cssUrl(mask) }),
       });
     } else if (part.part === 'effect') {
