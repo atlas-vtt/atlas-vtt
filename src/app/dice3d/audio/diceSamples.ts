@@ -123,8 +123,7 @@ export interface Voice {
   when?: number;
   pan?: number;
   lowpass?: number;
-  /** A pair opens thin and lets the low end in by the time given. */
-  highpass?: number | { from: number; to: number; at: number };
+  highpass?: number;
   highShelf?: { frequency: number; gainDb: number; hold: number; end: number };
   attack?: number;
   decay?: number;
@@ -172,11 +171,7 @@ export function voice({
     if (frequency === undefined) continue;
     const filter = c.createBiquadFilter();
     filter.type = type;
-    if (typeof frequency === 'number') filter.frequency.value = frequency;
-    else {
-      filter.frequency.setValueAtTime(frequency.from, at);
-      filter.frequency.exponentialRampToValueAtTime(frequency.to, frequency.at);
-    }
+    filter.frequency.value = frequency;
     filter.Q.value = 0.7;
     tail = tail.connect(filter);
   }

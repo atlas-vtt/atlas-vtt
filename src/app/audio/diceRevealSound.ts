@@ -1,7 +1,8 @@
 import type { DiceCrit } from '../tools/diceCrit';
-import { audio, jitter, prime, voice } from '../dice3d/audio/diceSamples';
-import { SPIN, SPIN_SECONDS } from '../dice3d/audio/diceFlight';
+import { POOLS, audio, jitter, prime, voice } from '../dice3d/audio/diceSamples';
 import { resultSound } from '../dice3d/audio/diceSounds';
+
+const SPIN_SECONDS = 1.68;
 
 /** A result card compresses the whole throw into the last turn and the same final impact. */
 export async function playDiceReveal(crit: DiceCrit, volume: number): Promise<void> {
@@ -12,6 +13,9 @@ export async function playDiceReveal(crit: DiceCrit, volume: number): Promise<vo
   if (c.state === 'closed') return;
   const now = c.currentTime;
   const rate = jitter(0.07);
-  voice({ ...SPIN, offset: SPIN_SECONDS - 0.31 * rate, gain: 0.41, rate, cardVolume: volume, when: now });
+  voice({
+    urls: POOLS.spin, highpass: 155, lowpass: 4600, offset: SPIN_SECONDS - 0.31 * rate,
+    gain: 0.41, rate, cardVolume: volume, when: now,
+  });
   resultSound(crit, now + 0.31, volume);
 }

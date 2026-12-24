@@ -75,59 +75,35 @@ describe('dice rendered through Web Audio', () => {
     const shimmer = edge(0.08, 0.125);
     expect(snap).toBeGreaterThan(0.006);
     expect(snap).toBeGreaterThan(1.5 * shimmer);
-    expect(edge(0.238, 0.283)).toBeGreaterThan(0.003);
+    expect(edge(0.238, 0.283)).toBeGreaterThan(0.002);
     for (const channel of [0, 1]) {
       const data = mix.getChannelData(channel);
       expect(peak(mix, channel, 0, 0.1)).toBeLessThan(0.12);
       const middle = rms(data, duration * 0.4, duration * 0.6);
-      expect(middle).toBeGreaterThan(0.007);
-      expect(rms(data, duration - 0.12, duration)).toBeGreaterThan(1.3 * middle);
+      expect(middle).toBeGreaterThan(0.003);
       expect(peak(mix, channel)).toBeLessThan(1);
     }
   });
 
-  it.each([1.6, 2.1])('keeps the wheel audible through the sweep of a %s second throw', async (duration) => {
+  it.each([1.6, 2.1])('keeps the clicks clear of the warm breath under a %s second throw', async (duration) => {
     rollStart(duration);
     const mix = await context.startRendering();
-    const wheel = await bandLevel(mix, 'highpass', 1800);
-    const sweep = await bandLevel(mix, 'lowpass', 400);
-    for (let from = 0.55; from < duration - 0.4; from += 0.15) {
-      const turn = wheel(from, from + 0.15);
-      expect(turn).toBeGreaterThan(0.0045);
-      expect(turn).toBeGreaterThan(0.22 * sweep(from, from + 0.15));
-    }
-    expect(wheel(duration + 0.12, duration + 0.25)).toBeLessThan(0.0001);
-  });
-
-  it.each([1.6, 2.1])('lets the wheel carry the opening of a %s second throw without a low whoosh', async (duration) => {
-    rollStart(duration);
-    const mix = await context.startRendering();
+    const clicks = await bandLevel(mix, 'highpass', 1800);
     const low = await bandLevel(mix, 'lowpass', 250);
-    const wheel = await bandLevel(mix, 'highpass', 1000);
-    expect(low(0, 0.24)).toBeLessThan(0.012);
-    for (let from = 0.3; from < 0.7; from += 0.1) {
-      expect(low(from, from + 0.1)).toBeLessThan(0.006);
-      expect(wheel(from, from + 0.1)).toBeGreaterThan(1.2 * low(from, from + 0.1));
+    for (let from = 0.4; from < duration - 0.3; from += 0.2) {
+      expect(clicks(from, from + 0.2)).toBeGreaterThan(0.0016);
+      expect(low(from, from + 0.2)).toBeLessThan(0.01);
     }
+    expect(clicks(duration + 0.12, duration + 0.25)).toBeLessThan(0.0001);
   });
 
-  it('purrs on a soft bed, rings, then opens into separate edges', async () => {
-    rollStart(2);
+  it.each([0.75, 1.6, 2.1])('lets the breath ebb before a %s second throw lands', async (duration) => {
+    rollStart(duration);
     const mix = await context.startRendering();
-    const wheel = await bandLevel(mix, 'highpass', 5000);
-    const ring = await bandLevel(mix, 'bandpass', 1060);
-    const slices = (from: number, to: number): number[] => {
-      const levels: number[] = [];
-      for (let at = from; at < to; at += 0.004) levels.push(wheel(at, at + 0.004));
-      return levels.sort((a, b) => a - b);
-    };
-    const at = (levels: number[], share: number): number => levels[Math.floor(levels.length * share)]!;
-    const purr = slices(0.5, 1);
-    const edges = slices(1.4, 1.95);
-    // Dry clicks on silence sound like a rattle, however fast they come.
-    for (const levels of [purr, edges]) expect(at(levels, 0.1)).toBeGreaterThan(0.2 * at(levels, 0.9));
-    expect(at(edges, 0.5)).toBeGreaterThan(1.3 * at(purr, 0.5));
-    expect(ring(0.6, 1.05) / at(purr, 0.5)).toBeGreaterThan(1.6 * ring(1.6, 1.95) / at(edges, 0.5));
+    const breath = await bandLevel(mix, 'lowpass', 500);
+    const swell = breath(duration * 0.4, duration * 0.7);
+    expect(swell).toBeGreaterThan(0.002);
+    expect(breath(duration * 0.88, duration)).toBeLessThan(0.7 * swell);
   });
 
   it.each([1.6, 2.1])('keeps the edges of the wheel rounded under its body on a %s second throw', async (duration) => {
@@ -162,7 +138,7 @@ describe('dice rendered through Web Audio', () => {
     const mix = await rendered;
     const wheel = await bandLevel(mix, 'highpass', 1800);
     for (let from = 1.65; from < 2.8; from += 0.15) {
-      expect(wheel(from, from + 0.15)).toBeGreaterThan(0.0045);
+      expect(wheel(from, from + 0.15)).toBeGreaterThan(0.0016);
     }
     const left = mix.getChannelData(0);
     const right = mix.getChannelData(1);
@@ -186,7 +162,7 @@ describe('dice rendered through Web Audio', () => {
     }
   });
 
-  it('keeps the wheel and rising edges clear over light bass', async () => {
+  it('opens the edges over light bass and leaves the weight to the landing', async () => {
     const roll = rollStart(1.6);
     const resume = OfflineAudioContext.prototype.resume.bind(context);
     const landed = context.suspend(1.6);
@@ -200,9 +176,9 @@ describe('dice rendered through Web Audio', () => {
     const body = await bandLevel(mix, 'bandpass', 480);
     const edges = await bandLevel(mix, 'highpass', 3400);
     expect(bass(0, 0.17)).toBeLessThan(0.015);
-    expect(bass(1.25, 1.55)).toBeGreaterThan(0.01);
-    expect(bass(1.25, 1.55)).toBeLessThan(0.024);
-    expect(body(1.05, 1.4)).toBeGreaterThan(0.014);
+    expect(bass(1.25, 1.55)).toBeLessThan(0.004);
+    expect(body(1.05, 1.4)).toBeGreaterThan(0.002);
+    expect(body(1.6, 1.7)).toBeGreaterThan(3 * body(1.4, 1.55));
     expect(edges(1.3, 1.6)).toBeGreaterThan(1.3 * edges(0.35, 0.7));
     expect(edges(1.6, 1.66)).toBeGreaterThan(3 * edges(1.7, 1.85));
     expect(bass(1.6, 1.66)).toBeLessThan(0.035);
