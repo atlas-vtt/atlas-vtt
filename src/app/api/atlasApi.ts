@@ -13,8 +13,7 @@ import { createMap } from './apiMaps';
 import { tokenRing } from './apiTokenRing';
 import { createToken, listTokens, removeTokens, updateToken } from './apiTokens';
 import { addRing, defaultRingId, listRings, removeRing, updateRing } from './apiRings';
-import { setTokenColour, setTokenLook } from './apiPlacedLooks';
-import { createCards, readEntry, releaseTokenEditor, tokenEditorEntries } from './apiTokenEditor';
+import { setTokenColour } from './apiTokenColour';
 import { measureRingPicture } from '../ringPanel/import/ringMeasurer';
 import type { Measure } from '../ringPanel/import/importRings';
 import { RingLibrary } from '../services/rings/RingLibrary';
@@ -144,7 +143,6 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
       onChange: tokenAccess.onChange,
       place: tokenAccess.place,
       setColour: whileRunning(running, () => undefined, setTokenColour),
-      setLook: awaitingWhileRunning(running, resolved, setTokenLook),
     }),
     rings: freeze({
       list: whileRunning(running, () => freeze([]), listRings),
@@ -153,10 +151,6 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
       update: awaitingWhileRunning(running, unloaded, (app, isRunning, id, change) => updateRing(app, isRunning, hosts.measureRing ?? measureRingPicture, id, change)),
       remove: awaitingWhileRunning(running, resolved, removeRing),
       onChange: whileRunning(running, (): Remove => nothing, watchRings),
-    }),
-    tokenEditor: freeze({
-      addEntry: whileRunning(running, (): Remove => nothing, (_app, entry) => tokenEditorEntries.add(readEntry(entry))),
-      create: awaitingWhileRunning(running, unloaded, (app, isRunning, cards, collectionId?) => createCards(app, isRunning, hosts.openAssetManager, cards, collectionId)),
     }),
     statblocks: freeze({
       templates: whileRunning(running, (): readonly TemplateSummary[] => [], templateSummaries),
@@ -224,7 +218,6 @@ export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }
     appearanceSettings.clear();
     tokenOverlays.clear();
     tokenMenuItems.clear();
-    releaseTokenEditor();
     for (const stop of [...ringWatches]) stop();
     bookProvider.clear();
     BookStore.release(app);

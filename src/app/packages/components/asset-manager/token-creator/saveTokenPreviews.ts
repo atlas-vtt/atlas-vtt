@@ -9,7 +9,7 @@ import { ArtBatch } from '../../../../services/storedArt';
 import { keptArtOf, takesVideo } from './creatorKeptArt';
 import { convertWholeArt, type WholeArt } from '../../../../ringPanel/wholeArt';
 import { cardArt } from '../../../../ringPanel/cardArt';
-import { backgroundPicture, storePluginPicture, takeBack } from '../../../../ringPanel/backgroundPicture';
+import { backgroundPicture, takeBack } from '../../../../ringPanel/backgroundPicture';
 import { HeldPictureStore } from '../../../../ringPanel/heldPictures';
 import { cardVellumSave, withSavedVellum } from '../../../../ringPanel/vellum/savedVellum';
 import { isAnimatedImageFile } from '../../../../imageProcessing/animatedImages';
@@ -25,7 +25,6 @@ import { prebuildMosaicCanvasAt } from '../../../../pixi/mosaicCanvas/prebuildMo
 import { showNotice } from '../../../../ui/notice';
 import { primaryPath } from '../../../../services/vault-sync/assetFiles';
 import { REFRESH_ASSETS } from '../../../../services/assetEvents';
-import { cardSaved } from '../../../../api/apiCardEdits';
 
 export interface SaveTokenPreviewsOptions extends SaveImageContext {
   app: App;
@@ -132,27 +131,17 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
     writing.push(stored.imagePath, ...(stored.thumbnailPath ? [stored.thumbnailPath] : []));
     return stored.imagePath;
   };
-  // Pictures the ring panel or a plugin held are stored once, in the batch of the first token that names them.
-  const heldPictures = (): HeldPictureStore => new HeldPictureStore({
-    background: async (file) => {
-      storedHeld = true;
-      return written(await batch.write({ ...await backgroundPicture(file), forLook: true }));
-    },
-    asItIs: async (file, name) => {
-      storedHeld = true;
-      const path = await storePluginPicture(app, file, name);
-      batch.hold(path);
-      return written({ imagePath: path });
-    },
+  // Pictures the ring panel held are stored once, in the batch of the first token that names them.
+  const heldPictures = (): HeldPictureStore => new HeldPictureStore(async (file) => {
+    storedHeld = true;
+    return written(await batch.write({ ...await backgroundPicture(file), forLook: true }));
   });
   let held = heldPictures();
   const register = async (): Promise<void> => {
     const written = batch.pending;
     if (written.length === 0) return;
     try {
-      const added = await batch.register((previews) => assetService.addAssets(previews.map(w => w.asset)));
-      // A plugin's edits of these cards learn the token each became (`TokenEdit.saved`).
-      written.forEach(({ id }, index) => { if (added[index]) cardSaved(id, added[index].id); });
+      await batch.register((previews) => assetService.addAssets(previews.map(w => w.asset)));
     } catch (error) {
       if (error instanceof AssetRegistrationUncertainError) {
         options.onUnsettled?.(written.map(({ id, art }) => {
@@ -193,7 +182,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
       written(stored);
       const whole = await wholeArts.get(preview.id);
       const wholePath = whole && !options.signal?.aborted ? written(await batch.write({ name: preview.name, bytes: whole.bytes, forLook: true })) : null;
-      const chosenLook = mode === 'token' ? await held.look(newTokenLook(preview, whole && wholePath ? cardArt(wholePath, preview.imageScale, preview.imagePosition, whole, framed(preview)) : null), preview.name) : undefined;
+      const chosenLook = mode === 'token' ? await held.look(newTokenLook(preview, whole && wholePath ? cardArt(wholePath, preview.imageScale, preview.imagePosition, whole, framed(preview)) : null)) : undefined;
       const look = mode === 'token' ? await withSavedVellum(app, {
         look: chosenLook, showRing: framed(preview), name: preview.name,
         art: whole ? { still: new Blob([whole.bytes]), moving: false } : { still: thumbnail ?? image, moving: video !== null || await isAnimatedImageFile(image).catch(() => false) },

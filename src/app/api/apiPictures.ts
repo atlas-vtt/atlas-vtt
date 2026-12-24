@@ -1,9 +1,5 @@
 import { normalizePath, TFile, type App } from 'obsidian';
 import { isAnimatedImage } from '../imageProcessing/animatedImages';
-import { writeLookPicture } from '../services/storedArt';
-import { trashVaultItems } from '../utils/trashVaultItem';
-import { storedArtExtension } from '../services/assetImageFiles';
-import type { VellumKeeper } from '../ringPanel/vellum/vellumJob';
 import { safeRelative } from '../soundLibrary/soundPaths';
 import { isArrayBuffer, isRecord } from '../utils/guards';
 import { apiError } from './apiError';
@@ -19,7 +15,7 @@ export type PictureSource =
     readonly checkStill?: () => Promise<void>;
   };
 
-/** What a slot takes: a still only (a ring's picture, shape and background, a look's background, mask and effect), or any picture. */
+/** What a slot takes: a still only (a ring's picture, shape and background), or any picture. */
 export type PictureKind = 'still' | 'any';
 
 const ASCII = (bytes: Uint8Array, from: number, text: string): boolean => [...text].every((char, index) => bytes[from + index] === char.charCodeAt(0));
@@ -82,47 +78,4 @@ export async function pictureBytes(app: App, source: PictureSource): Promise<{ d
   const file = app.vault.getFileByPath(source.path);
   if (!file) throw new Error(`${source.path} is gone`);
   return { data: await app.vault.readBinary(file), extension: file.extension.toLowerCase() };
-}
-
-/**
- * The pictures one call writes into Atlas's assets folder: each new one written once, a vault picture named where it is;
- * `discard` trashes what was written, for a call that failed after it.
- */
-export class WrittenPictures {
-  private readonly written: string[] = [];
-
-  constructor(private readonly app: App, private readonly name: string) {}
-
-  /** The vault path the look names for `source`. */
-  async path(source: PictureSource): Promise<string> {
-    if (source.kind === 'path') return source.path;
-    const path = await writeLookPicture(this.app, this.name, source.data, source.extension);
-    this.written.push(path);
-    return path;
-  }
-
-  /** Keeps a vellum the call makes as one of its pictures, so a call that fails after it takes it back too. */
-  readonly vellums: VellumKeeper = {
-    keep: async (name, picture) => {
-      const bytes = await picture.arrayBuffer();
-      const path = await writeLookPicture(this.app, name, bytes, storedArtExtension(bytes));
-      this.written.push(path);
-      return path;
-    },
-    letGo: async (path) => {
-      const index = this.written.indexOf(path);
-      if (index >= 0) await this.takeBack(this.written.splice(index, 1));
-    },
-  };
-
-  async discard(): Promise<void> {
-    await this.takeBack(this.written.splice(0));
-  }
-
-  private async takeBack(paths: readonly string[]): Promise<void> {
-    const files = paths.flatMap((path) => this.app.vault.getFileByPath(path) ?? []);
-    await trashVaultItems(this.app, files, (file, error) => {
-      if (error) console.error('[AtlasApi] Could not take back a picture of a failed call:', file.path, error);
-    });
-  }
 }

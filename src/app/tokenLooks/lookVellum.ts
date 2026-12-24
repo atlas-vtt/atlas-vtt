@@ -2,8 +2,8 @@ import { isHexColor } from '../utils/hexColor';
 import type { LookBackground, Vellum } from './lookTypes';
 
 /**
- * What a look names in place of a vellum picture not made yet: a token in the making (a creator's card, a plugin's
- * card) gets its vellum made at its save, from its art as it is then. Names no file, so nothing draws it.
+ * What a look names in place of a vellum picture not made yet: a token in the making (a creator's card) gets
+ * its vellum made at its save, from its art as it is then. Names no file, so nothing draws it.
  */
 export const VELLUM_TO_MAKE = 'atlas:vellum';
 

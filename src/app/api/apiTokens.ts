@@ -8,13 +8,11 @@ import { stillRunning, type Running } from './apiRunning';
 import type { CreatedToken, LibraryTokenSummary } from './apiTypes';
 import { apiError } from './apiError';
 import { assetsChanged, NO_COLLECTION, nonEmpty, readArt, readTags, registeredTags, requireCollection } from './apiLibraryShared';
-import { checkLookRing, lookSummary, lookWithInput, readLookInput, storedPictures, type ReadLook } from './apiLooks';
-import { apiLookWithVellum } from './apiVellum';
-import { WrittenPictures } from './apiPictures';
-import { TOKEN_SIZES } from './apiLibraryTypes';
+import { checkLookRing, lookSummary, lookWithInput, readLookInput } from './apiLooks';
+import type { LookInput } from './apiLookTypes';
+import { apiLookWithVellum, WrittenVellums } from './apiVellum';
 import { ringSwitch } from '../ringPanel/ringPanelModel';
 import { setLibraryTokenLook } from '../services/tokenRingSync';
-import type { TokenLook } from '../tokenLooks/lookTypes';
 import { trashReplacedLookPictures } from '../services/tokenLooks/replacedLookPictures';
 
 const CREATE = 'libraryTokens.create';
@@ -27,14 +25,7 @@ interface TokenInput {
   art: File;
   statblockPath?: string;
   tags?: readonly string[];
-  look?: ReadLook;
-  size?: number;
-}
-
-/** A footprint of `TOKEN_SIZES`; throws for any other. */
-function readSize(call: string, value: unknown): number {
-  if (typeof value !== 'number' || !TOKEN_SIZES.includes(value)) throw apiError(call, `size is none of ${TOKEN_SIZES.join(', ')}.`);
-  return value;
+  look?: LookInput;
 }
 
 /** A note's vault path: inside the vault, ending in `.md` after a name. */
@@ -56,15 +47,14 @@ function readTokenInput(app: App, value: unknown): TokenInput {
   const art = readArt(CREATE, Reflect.get(value, 'image'), name);
   const tags = readTags(CREATE, Reflect.get(value, 'tags'));
   const look: unknown = Reflect.get(value, 'look');
-  const size: unknown = Reflect.get(value, 'size');
   return {
     collectionId, name, art, ...(tags && { tags }), ...(statblock !== undefined && { statblockPath: readStatblockPath(CREATE, statblock) }),
-    ...(look !== undefined && { look: readLookInput(app, CREATE, look) }), ...(size !== undefined && { size: readSize(CREATE, size) }),
+    ...(look !== undefined && { look: readLookInput(app, CREATE, look) }),
   };
 }
 
 /** A change of `libraryTokens.update` as Atlas uses it: what it changes, at least one thing; throws for input that is no change. */
-function readTokenChange(app: App, value: unknown): { record: TokenRecordChange; art: File | null; tags: readonly string[] | undefined; look: ReadLook | null | undefined } {
+function readTokenChange(app: App, value: unknown): { record: TokenRecordChange; art: File | null; tags: readonly string[] | undefined; look: LookInput | null | undefined } {
   if (!isRecord(value)) throw apiError(UPDATE, 'the change is no object.');
   const name: unknown = Reflect.get(value, 'name');
   const image: unknown = Reflect.get(value, 'image');
@@ -80,9 +70,7 @@ function readTokenChange(app: App, value: unknown): { record: TokenRecordChange;
   const tags = readTags(UPDATE, Reflect.get(value, 'tags'));
   const lookValue: unknown = Reflect.get(value, 'look');
   const look = lookValue === undefined || lookValue === null ? lookValue : readLookInput(app, UPDATE, lookValue);
-  const size: unknown = Reflect.get(value, 'size');
-  if (size !== undefined) record.size = readSize(UPDATE, size);
-  if (!art && !tags && look === undefined && Object.keys(record).length === 0) throw apiError(UPDATE, 'the change names no name, image, statblockPath, tags, look or size.');
+  if (!art && !tags && look === undefined && Object.keys(record).length === 0) throw apiError(UPDATE, 'the change names no name, image, statblockPath, tags or look.');
   return { record, art, tags, look };
 }
 
@@ -95,11 +83,13 @@ export async function listTokens(app: App, running: Running, collectionId: unkno
   const tokens = (await stillRunning(running, assets.getTokenAssets())).filter((token) => token.collection === id);
   // A token's tag is its name or, as the asset manager gives it, its id: listed by name.
   const names = new Map((await stillRunning(running, assets.getCollectionTags(id, 'tokens'))).map((tag) => [tag.id, tag.name]));
-  return Object.freeze(tokens.map((token) => Object.freeze({
-    id: token.id, name: token.name, imagePath: token.imagePath, tags: Object.freeze(token.tags.map((tag) => names.get(tag) ?? tag)),
-    ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }),
-    ...(token.look !== undefined && { look: lookSummary(token.look) }), ...(token.size !== undefined && token.size !== 1 && { size: token.size }),
-  })));
+  return Object.freeze(tokens.map((token) => {
+    const look = lookSummary(token.look);
+    return Object.freeze({
+      id: token.id, name: token.name, imagePath: token.imagePath, tags: Object.freeze(token.tags.map((tag) => names.get(tag) ?? tag)),
+      ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }), ...(look && { look }),
+    });
+  }));
 }
 
 /**
@@ -113,22 +103,22 @@ export async function createToken(app: App, running: Running, value: unknown): P
   const assets = AssetService.getInstance(app);
   await stillRunning(running, requireCollection('libraryTokens.create', assets, token.collectionId));
   const converted = await stillRunning(running, convertTokenArt(token.art, true));
-  const pictures = new WrittenPictures(app, token.name);
+  const vellums = new WrittenVellums(app);
   try {
-    const given = token.look && lookWithInput(undefined, token.look, await stillRunning(running, storedPictures(token.look, (source) => pictures.path(source))));
-    const look = await stillRunning(running, apiLookWithVellum(app, { name: token.name, before: null, look: given, showRing: ringSwitch(given, true), picture: converted.image, artChanged: true }, pictures.vellums, running));
+    const given = token.look && lookWithInput(undefined, token.look);
+    const look = await stillRunning(running, apiLookWithVellum(app, { name: token.name, before: null, look: given, showRing: ringSwitch(given, true), picture: converted.image, artChanged: true }, vellums, running));
     // Written under the index lock, which a delete holds too: a collection deleted while the art converted is not made again.
     const asset = await stillRunning(running, assets.runExclusive(async () => {
       await stillRunning(running, requireCollection('libraryTokens.create', assets, token.collectionId));
       return saveConvertedToken(app, assets, {
         name: token.name, showRing: ringSwitch(look, true), tags: token.tags ? await stillRunning(running, registeredTags(assets, token.collectionId, 'tokens', token.tags)) : [], collection: token.collectionId,
-        ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }), ...(look && { look }), ...(token.size !== undefined && { size: token.size }),
+        ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }), ...(look && { look }),
       }, converted);
     }));
     assetsChanged(app);
     return Object.freeze({ id: asset.id, imagePath: asset.imagePath });
   } catch (error) {
-    await pictures.discard();
+    await vellums.discard();
     throw error;
   }
 }
@@ -162,9 +152,8 @@ export async function updateToken(app: App, running: Running, id: unknown, value
   const before = await stillRunning(running, assets.getAssetById(id));
   if (before?.type !== 'token') return null;
   const converted = change.art && await stillRunning(running, convertTokenArt(change.art, true));
-  const pictures = new WrittenPictures(app, change.record.name ?? before.name);
+  const vellums = new WrittenVellums(app);
   try {
-    const path = change.look ? await stillRunning(running, storedPictures(change.look, (source) => pictures.path(source))) : null;
     // Read again under the index lock, which a delete and every other change of the API hold too: the token as it is now.
     const updated = await stillRunning(running, assets.runExclusive(async () => {
       const token = await stillRunning(running, assets.getAssetById(id));
@@ -172,16 +161,18 @@ export async function updateToken(app: App, running: Running, id: unknown, value
       const tags = change.tags && await stillRunning(running, registeredTags(assets, token.collection, 'tokens', change.tags));
       const changed = await updateConvertedToken(app, assets, token, { ...change.record, ...(tags && { tags }) }, converted);
       const before = { look: changed.look, showRing: changed.showRing !== false };
-      const given: TokenLook | undefined = change.look === undefined ? changed.look : change.look && path ? lookWithInput(changed.look, change.look, path) : undefined;
-      const showRing = change.look === undefined ? before.showRing : ringSwitch(given, changed.showRing);
-      const look = await stillRunning(running, apiLookWithVellum(app, { name: changed.name, before, look: given, showRing, picture: changed.imagePath, artChanged: converted !== null }, pictures.vellums, running));
+      const given = change.look === undefined ? changed.look : lookWithInput(changed.look, change.look);
+      // A token that goes back to Atlas's default ring wears it, whatever its switch said for the ring it had.
+      const switched = change.look === null ? true : changed.showRing;
+      const showRing = change.look === undefined ? before.showRing : ringSwitch(given, switched);
+      const look = await stillRunning(running, apiLookWithVellum(app, { name: changed.name, before, look: given, showRing, picture: changed.imagePath, artChanged: converted !== null }, vellums, running));
       if (change.look === undefined && look === changed.look) return { changed, look };
       // Through the ring sync, which keeps the switch older versions read true on the token and its placed copies.
-      await setLibraryTokenLook(app, changed, look, ringSwitch(look, change.look === null ? true : changed.showRing));
+      await setLibraryTokenLook(app, changed, look, ringSwitch(look, switched));
       return { changed, look };
     }));
     if (!updated) {
-      await pictures.discard();
+      await vellums.discard();
       return null;
     }
     // Read against the library as the change left it, once the lock is let go.
@@ -189,7 +180,7 @@ export async function updateToken(app: App, running: Running, id: unknown, value
     assetsChanged(app);
     return Object.freeze({ id: updated.changed.id, imagePath: updated.changed.imagePath });
   } catch (error) {
-    await pictures.discard();
+    await vellums.discard();
     throw error;
   }
 }

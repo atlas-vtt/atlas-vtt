@@ -286,24 +286,6 @@ $tile-figure: 62px;
   }
 }
 
-.atlas-ring-panel__entries {
-  @include atlas-flex-col($spacing-xs);
-}
-
-.atlas-vtt-plugin .atlas-ring-panel__entry {
-  justify-content: flex-start;
-  gap: $spacing-xs;
-}
-
-.atlas-ring-panel__entry-icon {
-  display: inline-flex;
-
-  svg {
-    width: 14px;
-    height: 14px;
-  }
-}
-
 // "Adjust opening…": the ring's picture with a circle to drag and size over its opening.
 .atlas-adjust-opening {
   @include atlas-flex-col($spacing-s);

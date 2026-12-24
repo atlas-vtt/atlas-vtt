@@ -10,7 +10,7 @@ import type { PictureRef, ShownLook } from '../tokenLooks/shownLook';
 import { t } from '../i18n';
 import { cardArt } from './cardArt';
 import { previewPanelValue } from './creatorLook';
-import { MIXED, shownRingId, type PanelChange, type RingPanelEntry, type Shared } from './ringPanelModel';
+import { MIXED, shownRingId, type PanelChange, type Shared } from './ringPanelModel';
 import { RingButton } from './RingButton';
 import { RingPanel } from './RingPanel';
 import { RingPopover } from './RingPopover';
@@ -23,9 +23,8 @@ import { vellumShowsBehind } from './vellum/vellumShows';
 import { cardShownLook, cardSource, keepsStoredArt } from './cardShown';
 import { cardFramed, ringDefaultsOf, type RingDefaults } from './cardFrame';
 
-/** What the creator lends its cards' panels: plugins' entries for the cards a panel is open for, and the way to choose an edited token's picture again. */
+/** What the creator lends its cards' panels: the way to choose an edited token's picture again, and the ring defaults. */
 export interface CreatorRingHost {
-  readonly entriesFor?: (previews: readonly TokenPreview[]) => readonly RingPanelEntry[];
   readonly chooseArt?: (() => void) | undefined;
   /** The default ring and the rings, followed once for all the creator's cards (`useRingDefaults`). */
   readonly ringDefaults?: RingDefaults;
@@ -127,7 +126,6 @@ function PreviewRingPanel({ app, previews, anchor, onChange, onClose }: Pick<Pre
         look={figure.look}
         art={figure.art}
         onChange={onChange}
-        {...(host.entriesFor && { entries: host.entriesFor(previews) })}
         wholeArt={wholeArt}
         onWholeArtNeeded={host.chooseArt}
         holdPictures

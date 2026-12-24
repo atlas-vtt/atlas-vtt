@@ -24,15 +24,6 @@ export type PanelChange =
 /** The panel's part: everything, or only the rings (the default ring of Appearance). */
 export type PanelPart = 'all' | 'rings';
 
-/** An entry a plugin adds to the panel, last (`api.tokenEditor.addEntry`). */
-export interface RingPanelEntry {
-  readonly id: string;
-  readonly title: string;
-  /** An icon's id, as Obsidian's `setIcon` takes one. */
-  readonly icon?: string | undefined;
-  open(): void;
-}
-
 /** Where the tokens differ. */
 export const MIXED = Symbol('mixed');
 export type Shared<T> = T | typeof MIXED;

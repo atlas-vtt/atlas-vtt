@@ -62,13 +62,6 @@ export function shownWhileMade<T extends { readonly look?: TokenLook | undefined
   return { ...asked, look: Object.keys(next).length > 0 ? next : undefined };
 }
 
-/**
- * What a vellum made for `token` is a picture of: its art, its frame and its background. A host that shows the change
- * at once takes the vellum only while this is what the token is now; a new colour or Over the top keeps it.
- */
-export const vellumInputs = (app: App, token: Pick<LiveVellumToken, 'artPath' | 'after' | 'background'>): string =>
-  JSON.stringify([vaultArtSource(app, token.artPath).key, frameOf(token.after), token.background === undefined ? 'nothing chosen' : token.background]);
-
 /** Loads each art once for a change made on many tokens at once. */
 export type ArtLoads = Map<string, Promise<ArtStill>>;
 

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import type { AtlasApi } from '../../../src/app/api/apiTypes';
 import type { Measure } from '../../../src/app/ringPanel/import/importRings';
 import type { ViewAtlasStore } from '../../../src/app/storeFactory';
+import type { TokenEntity } from '../../../src/app/types';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
 import { openStore } from '../../helpers/historyScenes';
 
@@ -18,12 +18,9 @@ const viewed = vi.hoisted(() => ({ store: null as ViewAtlasStore | null }));
 vi.mock('../../../src/app/soundRemote/remoteMapView', () => ({ remoteMapView: () => (viewed.store ? { getStore: () => viewed.store } : null) }));
 
 const { createAtlasApi } = await import('../../../src/app/api/atlasApi');
-const { releaseTokenEditor } = await import('../../../src/app/api/apiTokenEditor');
 const { AssetService } = await import('../../../src/app/services/AssetService');
 const { RingLibrary } = await import('../../../src/app/services/rings/RingLibrary');
-const { useTokenPreviews } = await import('../../../src/app/packages/components/asset-manager/token-creator/useTokenPreviews');
-const { useCreatorPlugins } = await import('../../../src/app/packages/components/asset-manager/token-creator/useCreatorPlugins');
-const { discardCreatorDrafts } = await import('../../../src/app/packages/components/asset-manager/token-creator/creatorDraft');
+const { companionMenuRows } = await import('../../../src/app/api/tokenAccess');
 
 // --- The guide's examples -------------------------------------------------------------------------------------
 
@@ -34,32 +31,18 @@ async function addGildedRing(api: AtlasApi, picture: ArrayBuffer): Promise<strin
   return ring.id;
 }
 
-async function setOnFire(api: AtlasApi, tokenId: string, ringId: string, flames: ArrayBuffer, flamesMoving: ArrayBuffer): Promise<void> {
-  await api.libraryTokens.update(tokenId, {
-    look: {
-      ring: ringId,
-      colour: '#c0392b',
-      effects: [{ picture: flames, animation: flamesMoving, span: 1.8, at: 'behind' }],
-    },
-  });
+async function addUndead(api: AtlasApi, collectionId: string, name: string, image: ArrayBuffer, boneRing: string): Promise<string> {
+  const token = await api.libraryTokens.create({ collectionId, name, image, look: { ring: boneRing, colour: '#d8d2b8' } });
+  return token.id;
 }
 
-function addPopOutEntry(api: AtlasApi, paintMask: (art: ArrayBuffer) => Promise<ArrayBuffer>, keepRecipe: (tokenId: string) => void): () => void {
-  return api.tokenEditor.addEntry({
-    title: 'Pop out',
-    icon: 'sparkles',
-    open: (edits) => {
-      for (const edit of edits) {
-        void (async () => {
-          const art = await edit.art();
-          if (!art) return;
-          const mask = await paintMask(art.data);
-          // Shows on the card at once; written into the vault only when the GM saves.
-          await edit.set({ look: { over: { mask } } });
-          const tokenId = await edit.saved;
-          if (tokenId) keepRecipe(tokenId);
-        })();
-      }
+function addFrameRow(api: AtlasApi, ringId: string): () => void {
+  return api.tokens.addMenuItem({
+    title: 'Gilded frame',
+    icon: 'frame',
+    onClick: (_token, tokens) => {
+      // Every copy of these library tokens wears it from now on.
+      for (const id of new Set(tokens.flatMap((each) => each.assetId ?? []))) void api.libraryTokens.update(id, { look: { ring: ringId } });
     },
   });
 }
@@ -77,20 +60,14 @@ function png(mark = 0): ArrayBuffer {
   bytes[33] = mark;
   return bytes.buffer;
 }
-const webm = (): ArrayBuffer => new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x42, 0x86]).buffer;
 const measure: Measure = async () => ({ found: { opening: { x: 0, y: 0, radius: 0.7 }, span: 1.2 } });
 
 const apps: App[] = [];
 beforeEach(() => {
   Reflect.set(AssetService, 'instance', null);
-  URL.createObjectURL = vi.fn(() => 'blob:card');
-  URL.revokeObjectURL = vi.fn();
 });
 afterEach(() => {
-  cleanup();
   viewed.store = null;
-  discardCreatorDrafts();
-  releaseTokenEditor();
   for (const app of apps.splice(0)) RingLibrary.forApp(app).destroy();
 });
 
@@ -111,31 +88,25 @@ it('adds a ring, once however often it runs', async () => {
   expect(api.rings.list().filter((ring) => !ring.builtIn)).toEqual([expect.objectContaining({ id, name: 'Gilded frame', opening: { x: 0, y: 0, radius: 0.7 } })]);
 });
 
-it('sets a token on fire', async () => {
+it('makes a token in a ring of its own', async () => {
   const { api, collection } = await atlas();
   const ringId = await addGildedRing(api, png(1));
-  const token = await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png() });
-  await setOnFire(api, token.id, ringId, png(3), webm());
-  expect((await api.libraryTokens.list(collection))[0]!.look).toMatchObject({ ring: ringId, colour: '#c0392b', effects: [{ span: 1.8, at: 'behind' }] });
+  const id = await addUndead(api, collection, 'Skeleton', png(), ringId);
+  expect(await api.libraryTokens.list(collection)).toEqual([expect.objectContaining({ id, name: 'Skeleton', look: { ring: ringId, colour: '#d8d2b8' } })]);
 });
 
-it('pops the art out on the card the GM edits, and keeps the recipe under the saved token\'s id', async () => {
-  const { api, app, assets, collection } = await atlas();
-  const view = renderHook(() => {
-    const previews = useTokenPreviews('token', true);
-    return { previews, host: useCreatorPlugins({ app, mode: 'token', previews, editToken: null, createTag: async (name) => name, takesCards: true, onCollection: () => undefined }) };
-  });
-  await act(() => api.tokenEditor.create([{ art: png(), name: 'Wyvern' }], collection));
-  const recipes: string[] = [];
-  addPopOutEntry(api, async () => png(8), (tokenId) => recipes.push(tokenId));
-  act(() => view.result.current.host.entriesFor!(view.result.current.previews.previews)[0]!.open());
-  await vi.waitFor(() => expect(view.result.current.previews.previews[0]!.look?.over).toBeDefined());
-
-  const { saveTokenPreviews } = await import('../../../src/app/packages/components/asset-manager/token-creator/saveTokenPreviews');
-  await saveTokenPreviews({ app, assetService: assets, mode: 'token', previews: view.result.current.previews.previews, collection, tags: [], waitForOptimized: async () => undefined });
-  const [token] = await api.libraryTokens.list(collection);
-  await vi.waitFor(() => expect(recipes).toEqual([token!.id]));
-  expect(token!.look!.over).toEqual({ mask: expect.stringMatching(/^atlas-vtt\/assets\//) });
+it('frames the tokens a row of the map\'s token menu is chosen for', async () => {
+  const { api, collection } = await atlas();
+  const ringId = await addGildedRing(api, png(1));
+  const made = await api.libraryTokens.create({ collectionId: collection, name: 'Knight', image: png() });
+  const { store } = openStore();
+  const [id] = store.getState().addTokens([{ x: 0, y: 0, imagePath: made.imagePath, assetId: made.id }]);
+  const remove = addFrameRow(api, ringId);
+  const tokens = (): Record<string, TokenEntity> => store.getState().objects.tokens;
+  companionMenuRows(tokens, tokens()[id!]!, [id!])[0]!.run();
+  remove();
+  await vi.waitFor(async () => expect((await api.libraryTokens.list(collection))[0]!.look).toEqual({ ring: ringId }));
+  expect(companionMenuRows(tokens, tokens()[id!]!, [id!])).toEqual([]);
 });
 
 it('marks the ogres bloodied for everyone at the table', async () => {

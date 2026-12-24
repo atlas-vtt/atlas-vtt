@@ -9,7 +9,7 @@ import { RingPopover } from '../../../src/app/ringPanel/RingPopover';
 import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
 import { shownBuiltInRing } from '../../../src/app/tokenLooks/builtInRings';
 import { portraitPictureUrl } from '../../../src/app/tokenLooks/portraitLook';
-import type { PanelChange, PanelValue, RingPanelEntry } from '../../../src/app/ringPanel/ringPanelModel';
+import type { PanelChange, PanelValue } from '../../../src/app/ringPanel/ringPanelModel';
 
 const FOLDER = 'atlas-vtt/rings';
 const ringFile = (id: string, name: string, tags: string[] = []): string =>
@@ -45,11 +45,10 @@ function opener(): HTMLElement {
 const value = (fields: Partial<PanelValue> = {}): PanelValue => ({ ring: undefined, colour: null, background: undefined, over: false, ...fields });
 const look = { shown: resolveShownLook({}, null, 'atlas:iron', shownBuiltInRing), pictureUrl: portraitPictureUrl };
 
-function Harness({ app, values, entries, wholeArt = true, onWholeArtNeeded, onClose = () => undefined, vellumArt }: {
+function Harness({ app, values, wholeArt = true, onWholeArtNeeded, onClose = () => undefined, vellumArt }: {
   app: Parameters<typeof RingPanel>[0]['app'];
   vellumArt?: VellumArt;
   values: PanelValue[];
-  entries?: RingPanelEntry[];
   wholeArt?: boolean;
   onWholeArtNeeded?: () => void;
   onClose?: () => void;
@@ -62,7 +61,7 @@ function Harness({ app, values, entries, wholeArt = true, onWholeArtNeeded, onCl
       <output data-testid="changes">{JSON.stringify(changes)}</output>
       {open && (
         <RingPopover anchor={opener()} label="Ring" onClose={() => { setOpen(false); onClose(); }}>
-          <RingPanel app={app} values={values} look={look} art={null} onChange={(change) => setChanges((all) => [...all, change])} entries={entries ?? []} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} {...(vellumArt && { vellumArt })} />
+          <RingPanel app={app} values={values} look={look} art={null} onChange={(change) => setChanges((all) => [...all, change])} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} {...(vellumArt && { vellumArt })} />
         </RingPopover>
       )}
     </>
@@ -153,17 +152,6 @@ describe('the ring panel', () => {
     // From the search field, the arrow down leads into the tiles
     fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Search rings' }), { key: 'ArrowDown' });
     expect(document.activeElement).toBe(tile('No ring'));
-  });
-
-  it('shows plugins\' entries last, and nothing while none is there', async () => {
-    const app = await appWithRings();
-    const { unmount } = render(<Harness app={app} values={[value()]} />);
-    expect(document.querySelector('.atlas-ring-panel__entries')).toBeNull();
-    unmount();
-    const open = vi.fn();
-    render(<Harness app={app} values={[value()]} entries={[{ id: 'studio', title: 'Open in Ring Studio…', open }]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open in Ring Studio…' }));
-    expect(open).toHaveBeenCalledTimes(1);
   });
 
   it('asks for the picture again where a token without its whole art should rise over its ring', async () => {
