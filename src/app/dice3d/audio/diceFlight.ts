@@ -24,7 +24,13 @@ export function rollStart(seconds = 1.75): number {
     if (roll !== serial) return;
     const now = c.currentTime;
     if (end <= now) return;
-    if (now - start < 0.12) play({ urls: POOLS.cast, gain: 0.68, rate: jitter(0.074) });
+    if (now - start < 0.12) {
+      // Tame the spring's metallic ring, then let the wheel clicks through.
+      play({
+        urls: POOLS.cast, gain: 0.68, rate: jitter(0.074),
+        highShelf: { frequency: 3600, gainDb: -7, hold: 0.17, end: 0.235 },
+      });
+    }
 
     const rate = Math.min(1.03, Math.max(0.97, SPIN_SECONDS / seconds)) * jitter(0.046);
     // Give the opening wheel a few clicks on its own. Trim the front of the
@@ -39,7 +45,7 @@ export function rollStart(seconds = 1.75): number {
       const lead = when - rise;
       const leadRate = Math.min(1, SPIN_SECONDS / (lead + 0.72));
       play({
-        urls: POOLS.spin, rate: leadRate, gain: 0.31, highpass: 135, lowpass: 1650,
+        urls: POOLS.spin, rate: leadRate, gain: 0.25, highpass: 135, lowpass: 1650,
         when: rise, attack: lead, decay: lead + 3.8,
       });
     }
@@ -47,6 +53,7 @@ export function rollStart(seconds = 1.75): number {
       ...SPIN,
       rate,
       gain: 0.54,
+      highpass: 205,
       attack: crest - when,
       when,
       offset: Math.max(0, SPIN_SECONDS - (end - when) * rate),
@@ -62,6 +69,19 @@ export function rollStart(seconds = 1.75): number {
         when: at,
         highpass: 2700,
         pan: (Math.random() - 0.5) * 0.38,
+      });
+    }
+    // Crossfade the launch clicks into a dry wheel, then give the last edges
+    // room to slow down. On quick rolls the two already meet.
+    const wheelStart = Math.max(now, start + 0.34);
+    const until = end - 0.14;
+    const span = until - wheelStart;
+    if (span > 0.3) {
+      play({
+        urls: POOLS.wheel, rate, when: wheelStart,
+        gain: 0.105 * Math.min(1, span / 0.58),
+        attack: Math.min(0.24, span * 0.4),
+        loop: { until, release: Math.min(0.34, span * 0.6) },
       });
     }
   });

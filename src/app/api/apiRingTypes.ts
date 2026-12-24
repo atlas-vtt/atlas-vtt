@@ -50,7 +50,7 @@ export interface NewRing {
   readonly name: string;
   /** The still picture, which must be see-through where the art shows; one that moves is refused. */
   readonly picture: PictureInput;
-  /** A moving picture (WebM, an animated GIF or WebP) played in place of the still where it can play. Kept with it; this version of Atlas draws the still `picture`. */
+  /** A moving picture (WebM, an animated GIF, WebP or PNG) played in place of the still: in view, as many at once as the device plays. */
   readonly animation?: PictureInput;
   readonly tags?: readonly string[];
   /**

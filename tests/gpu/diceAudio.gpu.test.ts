@@ -66,6 +66,10 @@ describe('dice rendered through Web Audio', () => {
     rollStart(duration);
     const mix = await context.startRendering();
     const edge = await bandLevel(mix, 'highpass', 1150);
+    const treble = await bandLevel(mix, 'highpass', 6000);
+    const launch = mix.getChannelData(0);
+    expect(treble(0.02, 0.067)).toBeLessThan(0.35 * rms(launch, 0.02, 0.067));
+    expect(treble(0.08, 0.125)).toBeLessThan(0.28 * rms(launch, 0.08, 0.125));
     const snap = edge(0.02, 0.067);
     const shimmer = edge(0.08, 0.125);
     expect(snap).toBeGreaterThan(0.01);
@@ -80,6 +84,19 @@ describe('dice rendered through Web Audio', () => {
       expect(rms(data, duration - 0.12, duration)).toBeGreaterThan(1.3 * middle);
       expect(peak(mix, channel)).toBeLessThan(1);
     }
+  });
+
+  it.each([1.6, 3.2])('keeps the wheel audible through the sweep of a %s second throw', async (duration) => {
+    rollStart(duration);
+    const mix = await context.startRendering();
+    const wheel = await bandLevel(mix, 'highpass', 1800);
+    const sweep = await bandLevel(mix, 'lowpass', 400);
+    for (let from = 0.55; from < duration - 0.4; from += 0.15) {
+      const turn = wheel(from, from + 0.15);
+      expect(turn).toBeGreaterThan(0.0045);
+      expect(turn).toBeGreaterThan(0.22 * sweep(from, from + 0.15));
+    }
+    expect(wheel(duration + 0.12, duration + 0.25)).toBeLessThan(0.0001);
   });
 
   it('keeps the launch restrained once the compressor has warmed up', async () => {

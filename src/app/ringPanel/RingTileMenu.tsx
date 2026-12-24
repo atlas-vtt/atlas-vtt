@@ -35,9 +35,10 @@ export function RingTileMenu({ menu, onClose }: { menu: OpenTileMenu | null; onC
           onEscapeKeyDown={(event) => event.stopPropagation()}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            // A right-click on another ring while this menu was open opened that one's menu: focus stays there, or
-            // the tile taking it back would close the new menu as focus leaving it.
-            if (menu.tile.isConnected && !host.querySelector('.atlas-ring-menu')) menu.tile.focus({ preventScroll: true });
+            // Only where nothing else took it: a question or a name to type that a row opened, or another ring's menu
+            // right-clicked while this one was open, keeps it.
+            const { activeElement, body } = menu.tile.ownerDocument;
+            if (menu.tile.isConnected && (!activeElement || activeElement === body)) menu.tile.focus({ preventScroll: true });
           }}
         >
           {renderEntries(menu.entries, onClose)}
