@@ -283,7 +283,7 @@ export class GaugeControls {
     const slot = slots.find((candidate) => candidate.key === key);
     const gauge = this.host.nameOf(key);
     if (!slot || !gauge || !hit.parent) return;
-    // A bar has its numbers beside it; an arrow marks what fills up as it is used
+    // A bar has its numbers in it; an arrow marks what fills up as it is used
     const range = slot.kind === 'bar' ? '' : `  ${gauge.value.current} / ${gauge.value.max}`;
     this.hint.write(`${gauge.name}${range}${gauge.direction === 'fills' ? ' \u2191' : ''}`, colorNumber(gauge.color));
     hit.parent.addChild(this.hint.view);

@@ -1,5 +1,5 @@
 import { Container, Text, TextStyle } from 'pixi.js';
-import { canvasBadgeColors } from './utils/canvasBadgeColors';
+import { canvasBadgeColors, isDarkTheme } from './utils/canvasBadgeColors';
 import { CANVAS_FONT, TOKEN_TEXT_RESOLUTION } from './token-renderer/tokenSizing';
 import type { ResourceValue } from './tokenValueEditor';
 
@@ -9,10 +9,10 @@ export const RESOURCE_NUMBER_GAP = 1.7;
 const styles = new Map<number, TextStyle>();
 
 /**
- * How every resource writes its numbers, on a bar's row or in a wheel, in ink `fill`: always on the
- * theme's own surface, never across a fill. One style object per ink: PIXI shares a text's texture
- * only among texts of the same string, resolution and `TextStyle` instance, so the same number on 300
- * tokens is rasterised and uploaded once. Never change one in place.
+ * How a wheel writes its number, in ink `fill`: on the theme's own surface, never across a fill. One
+ * style object per ink: PIXI shares a text's texture only among texts of the same string, resolution
+ * and `TextStyle` instance, so the same number on 300 tokens is rasterised and uploaded once. Never
+ * change one in place.
  */
 export function resourceNumberStyle(fill: number): TextStyle {
   let style = styles.get(fill);
@@ -22,10 +22,32 @@ export function resourceNumberStyle(fill: number): TextStyle {
   }
   return style;
 }
+
+/** Held against any colour a bar may have: white on a dark edge, or dark on a light one where the empty part of a bar is pale. */
+const BAR_INK = { dark: { fill: 0xffffff, edge: 0x101012, alpha: 0.55 }, light: { fill: 0x17171a, edge: 0xffffff, alpha: 0.6 } } as const;
+const barStyles = new Map<'dark' | 'light', TextStyle>();
+
+/** How a bar writes its numbers, which lie across the end of its fill; shared as `resourceNumberStyle`'s are. */
+export function barNumberStyle(): TextStyle {
+  const theme = isDarkTheme() ? 'dark' : 'light';
+  let style = barStyles.get(theme);
+  if (!style) {
+    const { fill, edge, alpha } = BAR_INK[theme];
+    style = new TextStyle({
+      fontFamily: CANVAS_FONT, fontSize: 19, fill, fontWeight: '700',
+      stroke: { color: edge, alpha, width: 2.5, join: 'round' },
+      // Without a distance: PIXI counts one into the text's size, which moves the number off its middle
+      dropShadow: { color: edge, alpha, blur: 3, distance: 0 },
+      padding: 6,
+    });
+    barStyles.set(theme, style);
+  }
+  return style;
+}
 /** The numbers are drawn large and scaled down, so they stay crisp when zoomed in. */
 export const RESOURCE_NUMBER_SCALE = 0.333;
 /** The maximum steps back behind the number that changes. */
-const MAXIMUM_ALPHA = 0.76;
+const MAXIMUM_ALPHA = 0.86;
 
 /** How much larger a number stands for a moment as it changes. */
 export const NUMBER_BEAT = 0.22;
@@ -37,7 +59,7 @@ export function createResourceNumber(label?: string): Text {
   return text;
 }
 
-/** Writes `text` in the theme's ink. */
+/** Writes a wheel's number in the theme's ink. */
 export function inkNumber(text: Text): void {
   const style = resourceNumberStyle(canvasBadgeColors().stroke);
   if (text.style !== style) text.style = style;
@@ -77,7 +99,8 @@ export class ResourceBarLabel extends Container {
   }
 
   private layout(fixed: boolean): void {
-    for (const text of [this.currentText, this.separator, this.maximumText]) inkNumber(text);
+    const style = barNumberStyle();
+    for (const text of [this.currentText, this.separator, this.maximumText]) if (text.style !== style) text.style = style;
     this.separator.visible = !fixed;
     this.maximumText.visible = !fixed;
     this.currentText.anchor.x = fixed ? 0.5 : 1;

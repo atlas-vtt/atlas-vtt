@@ -33,7 +33,7 @@ function mount(): { wheel: ResourceBarHitArea; bar: ResourceBarHitArea; litOf: (
   const everything = (node: Container): Container[] => node.children.flatMap((child) => [child, ...everything(child)]);
   const gauges = everything(controls.getContainer()).filter((part): part is ResourceBarHitArea => part instanceof ResourceBarHitArea);
   const [bar, wheel] = [gauges[0]!, gauges.at(-1)!];
-  const litOf = (gauge: ResourceBarHitArea): boolean => (gauge.context.instructions[0]!.data as { style: { alpha: number } }).style.alpha > 0;
+  const litOf = (gauge: ResourceBarHitArea): boolean => gauge.context.instructions.some(({ data }) => (data as { style: { alpha: number } }).style.alpha > 0);
   const plus = wheel.parent!.children[wheel.parent!.children.indexOf(wheel) + 2]!;
   return {
     wheel, bar, plus, litOf, destroy: () => { controls.destroy(); viewport.destroy(); },

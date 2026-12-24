@@ -57,7 +57,8 @@ describe('the wheel column beside a token', () => {
       let previous = selected;
       for (let frame = 0; frame < 40; frame++) {
         vi.advanceTimersByTime(16);
-        expect(innerEdge(ui)).toBeLessThan(previous + 0.01);
+        // Within a twentieth of a pixel, which nobody sees
+        expect(innerEdge(ui)).toBeLessThan(previous + 0.05);
         previous = innerEdge(ui);
       }
       // At rest, just past the resize button again

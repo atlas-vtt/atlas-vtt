@@ -99,14 +99,34 @@ describe('resource fill geometry', () => {
   it('divides a bar into its points only where they are few enough to count', () => {
     stubJsdomGraphics();
     const ui = tokenUI();
-    /** The gaps between points, and the dots in the spent ones. */
+    /** The gaps between points, each drawn from both edges of the bar, and the dots in the spent ones. */
     const marks = (): number[] => barViews(ui).map((bar) => (bar.children[3] as Graphics).context.instructions.length);
     try {
       ui.update({ ...hero, resources: { hp: { current: 3, max: 50 }, stress: { current: 1, max: 6 } } }, 70);
-      expect(marks()).toEqual([0, 5 + 5]);
+      expect(marks()).toEqual([0, 2 * 5 + 5]);
       ui.update({ ...hero, resources: { hp: { current: 1, max: 1 }, stress: { current: 1, max: 9 } } }, 70);
       expect(marks()).toEqual([0, 0]);
     } finally { ui.destroy(); }
+  });
+});
+
+describe('the numbers of a bar', () => {
+  it('stand in the middle of the bar itself while its token is selected, and not at all at rest', () => {
+    const restore = stubJsdomGraphics();
+    const ui = tokenUI();
+    const label = (): Container => barViews(ui)[0]!.children[4] as Container;
+    try {
+      ui.update(hero, 70);
+      expect(label().alpha).toBe(0);
+      vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+      ui.setSelectionState(true);
+      expect(label().alpha).toBe(1);
+      const [bar] = ui.getResourceSlots();
+      expect(barViews(ui)[0]!.position.y + label().position.y).toBeCloseTo(bar!.top + bar!.height / 2);
+    } finally {
+      ui.destroy();
+      restore();
+    }
   });
 });
 
@@ -162,13 +182,14 @@ describe('resource value popover editing', () => {
       expect(hpBar!.containsPoint(new Point(30, 7))).toBe(true);
       expect(hpBar!.containsPoint(new Point(0, 1))).toBe(false);
       // The target is there but not seen until the pointer lights it.
-      const light = (): number => (hpBar!.context.instructions[0]!.data as { style: { alpha: number } }).style.alpha;
-      expect(light()).toBe(0);
+      const lines = (): number => hpBar!.context.instructions.filter(({ action }) => action === 'stroke').length;
+      expect((hpBar!.context.instructions[0]!.data as { style: { alpha: number } }).style.alpha).toBe(0);
+      expect(lines()).toBe(0);
       hpBar!.emit('pointerover');
-      expect(light()).toBeGreaterThan(0);
+      expect(lines()).toBe(1);
       hpBar!.emit('pointerout');
       // It stays lit for the way to its buttons
-      await vi.waitFor(() => expect(light()).toBe(0));
+      await vi.waitFor(() => expect(lines()).toBe(0));
     } finally { controls.destroy(); viewport.destroy(); }
   });
 

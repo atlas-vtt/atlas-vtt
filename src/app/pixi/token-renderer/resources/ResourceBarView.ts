@@ -12,7 +12,9 @@ import { gaugeColor, gaugeEndMark, gaugeLostColor, gaugeShellInk, GAUGE_LOOK } f
 import { showsPoints } from './wheelGeometry';
 
 const { width: WIDTH, height: HEIGHT } = barDimensions.token;
-/** The rim of a bar over the map is slimmer than its row on the panel: it is a mark there, not a control. */
+const mix = (a: number, b: number, share: number): number => a + (b - a) * share;
+
+/** A resting bar is slimmer than its place: it is a mark there, not a control. */
 const REST_HEIGHT = 8.5;
 /** And slimmer still where it lies on its token's art, because another token stands right below. */
 const SLIM_HEIGHT = 6.5;
@@ -24,22 +26,24 @@ function restingRim(width: number, slim: number): PartBox {
 }
 /** The gauge inside its rim. */
 const wellOf = ({ x, y, width, height }: PartBox): PartBox => ({ x: x + GAUGE_LOOK.rim, y: y + GAUGE_LOOK.rim, width: width - 2 * GAUGE_LOOK.rim, height: height - 2 * GAUGE_LOOK.rim });
-/** On the panel it lies under its numbers. */
-const PANEL_WELL: PartBox = { x: -PANEL.barWidth / 2, y: 7.7, width: PANEL.barWidth, height: 2.8 };
+/** The bar on a panel, which has no rim, for the panel is its surface; `large` of the way to a finger's. */
+function panelWell(large: number): PartBox {
+  const height = mix(PANEL.row, PANEL.largeBar, large);
+  return { x: -PANEL.barWidth / 2, y: (PANEL.row - height) / 2, width: PANEL.barWidth, height };
+}
 /** Width of the mark at a fill's end, in UI units, of which the panel's are twice as large on screen. */
 const REST_MARK = 1.5;
-const PANEL_MARK = 0.7;
-/** The middle of the numbers, at rest and above the panel's gauge. */
-const LABEL_Y = { rest: HEIGHT / 2, panel: 3.4 } as const;
-
-/** A finger's row is twice as tall: its numbers and its gauge grow into it. */
-const LARGE = { gauge: 3.55, label: 1.18, labelY: 2.7 } as const;
-
-const mix = (a: number, b: number, share: number): number => a + (b - a) * share;
+const PANEL_MARK = 0.8;
+/** How much larger a finger's bar writes its numbers. */
+const LARGE_LABEL = 1.18;
+/** How strongly a point just spent glows on there. */
+const EMBERS = 0.55;
+/** On the panel points are parted by notches at its edges, this share of its height each: a line through the middle would cross the numbers. */
+const NOTCH = 0.24;
 
 /**
- * One resource as a bar: a pill over the map at rest, and on the panel of a hovered or selected token
- * a slim gauge under "x / y". A whole maximum of a few points is divided into them, spent ones too.
+ * One resource as a bar: a slim pill over the map at rest, and on the panel of a hovered or selected token
+ * a larger one with "x / y" in it. A whole maximum of a few points is divided into them, spent ones too.
  */
 export class ResourceBarView {
   readonly view = new Container();
@@ -62,7 +66,7 @@ export class ResourceBarView {
     this.fill = new GaugeFill((g, from, to, color, alpha, thickness = 1) => {
       const { x, y, width, height } = this.well;
       drawFlat(g, { x, y: y + (height * (1 - thickness)) / 2, width, height: height * thickness }, color, { alpha, from: from * width, to: to * width });
-    }, (g, from, to, color, alpha) => this.drawShells(g, from, to, gaugeShellInk(color), alpha), ticker, (beat) => this.label.setBeat(beat));
+    }, (g, from, to, color, alpha) => this.drawShells(g, from, to, this.panel > 0.5 ? color : gaugeShellInk(color), alpha), ticker, (beat) => this.label.setBeat(beat));
     this.fill.markWidth = REST_MARK / this.well.width;
     this.label.alpha = 0;
     this.view.addChild(this.rim, this.track, this.fill.view, this.divisions, this.label);
@@ -82,7 +86,7 @@ export class ResourceBarView {
     else this.label.setValue(value);
   }
 
-  /** Puts the bar's top edge at `top`, `panel` of the way (0 to 1) from a bar over the map, `restWidth` wide and `slim` of the way to the slimmer one, to a row of the panel, `large` of the way to a finger's. */
+  /** Puts the bar's top edge at `top`, `panel` of the way (0 to 1) from a bar over the map, `restWidth` wide and `slim` of the way to the slimmer one, to that on the panel, `large` of the way to a finger's. */
   place(top: number, panel: number, restWidth: number, slim: number, large: number): void {
     this.view.position.y = top;
     const rim = restingRim(restWidth, slim);
@@ -91,12 +95,14 @@ export class ResourceBarView {
     this.large = large;
     this.rest = rim;
     const rest = wellOf(rim);
-    const between = (key: keyof PartBox): number => mix(rest[key], key === 'height' ? mix(PANEL_WELL.height, LARGE.gauge, large) : PANEL_WELL[key], panel);
+    const open = panelWell(large);
+    const between = (key: keyof PartBox): number => mix(rest[key], open[key], panel);
     this.well = { x: between('x'), y: between('y'), width: between('width'), height: between('height') };
     this.rim.alpha = 1 - panel;
-    this.fill.markWidth = mix(REST_MARK / this.well.width, PANEL_MARK / this.well.width, panel);
-    this.label.position.y = mix(LABEL_Y.rest, mix(LABEL_Y.panel, LARGE.labelY, large), panel);
-    this.label.scale.set(mix(1, LARGE.label, large));
+    this.fill.markWidth = mix(REST_MARK, PANEL_MARK, panel) / this.well.width;
+    this.fill.numbered = panel;
+    this.label.position.y = this.well.y + this.well.height / 2;
+    this.label.scale.set(mix(1, LARGE_LABEL, large));
     this.label.alpha = panel;
     this.drawStill();
     this.fill.repaint();
@@ -124,17 +130,25 @@ export class ResourceBarView {
     drawFlat(this.track, well, groove);
     this.divisions.clear();
     const step = well.width / this.points;
-    for (let i = 1; i < this.points; i++) this.divisions.rect(well.x + step * i - GAUGE_LOOK.division / 2, well.y, GAUGE_LOOK.division, well.height).fill(face);
-    if (this.points < 2 || step < GAUGE_LOOK.dotRoom) return;
+    const notch = well.height * mix(0.5, NOTCH, this.panel);
+    for (let i = 1; i < this.points; i++) {
+      for (const y of [well.y, well.y + well.height - notch]) this.divisions.rect(well.x + step * i - GAUGE_LOOK.division / 2, y, GAUGE_LOOK.division, notch).fill(face);
+    }
+    // The dots give way to the numbers
+    if (this.points < 2 || step < GAUGE_LOOK.dotRoom || this.panel === 1) return;
     const ink = canvasBadgeColors().stroke;
     for (let i = this.points - this.spent; i < this.points; i++) {
-      this.divisions.circle(well.x + step * (i + 0.5), well.y + well.height / 2, GAUGE_LOOK.dot).fill({ color: ink, alpha: GAUGE_LOOK.dotAlpha });
+      this.divisions.circle(well.x + step * (i + 0.5), well.y + well.height / 2, GAUGE_LOOK.dot).fill({ color: ink, alpha: GAUGE_LOOK.dotAlpha * (1 - this.panel) });
     }
   }
 
-  /** The empty shells of the points between two shares: what was just spent. */
+  /** The points between two shares, just spent: empty shells, or on the panel, under the numbers, what glows on of them. */
   private drawShells(g: Graphics, from: number, to: number, color: number, alpha: number): void {
     const { well, points } = this;
+    if (this.panel > 0.5) {
+      drawFlat(g, well, color, { alpha: alpha * EMBERS, from: from * well.width, to: to * well.width });
+      return;
+    }
     const step = well.width / points;
     for (let i = Math.round(from * points); i < Math.round(to * points); i++) {
       const inset = GAUGE_LOOK.division / 2 + 0.3;

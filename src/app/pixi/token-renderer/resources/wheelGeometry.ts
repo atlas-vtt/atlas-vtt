@@ -2,8 +2,8 @@ import { BAR_SLOTS, type ResourceValue } from '../../../resources/resourceTypes'
 import { barDimensions } from '../../../styles/designTokens';
 import type { ResourceSlot } from './ResourceStack';
 
-/** Diameter of the wheel, in UI units: two bar heights. */
-export const WHEEL_SIZE = 20.2;
+/** Diameter of the wheel, in UI units: a side's two are as tall as a panel with a name and two bars. */
+export const WHEEL_SIZE = 18;
 /** Space between the two wheels of a side, in UI units. */
 const WHEEL_GAP = 1.6;
 /** Space between an anchor and its wheels, in UI units: as wide as between a bar and its buttons. */

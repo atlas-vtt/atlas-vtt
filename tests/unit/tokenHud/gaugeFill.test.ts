@@ -47,6 +47,22 @@ describe('a resource gauge that changes', () => {
     expect(reach(painted())).toBe(0.2);
   });
 
+  it('keeps what was lost clear of a number across the gauge: no line through it, no white behind it', () => {
+    const lossOf = (numbered: number): Part => {
+      const { fill, painted } = gauge();
+      fill.numbered = numbered;
+      fill.set(bar(0.8), true);
+      fill.set(bar(0.2), true);
+      return past(painted())!;
+    };
+    expect(lossOf(0).thickness).toBeLessThan(0.5);
+    const across = lossOf(1);
+    expect(across.thickness).toBe(1);
+    // Nearer to the colour lost than to white from the first frame
+    const green = (across.color >> 8) & 0xff;
+    expect(green).toBeLessThan((0xff + ((RED >> 8) & 0xff)) / 2);
+  });
+
   it('flashes what was lost, holds it for a beat, then closes it up and rests', () => {
     const { fill, painted, advance, stepping } = gauge();
     fill.set(bar(0.8), true);

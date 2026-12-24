@@ -4,9 +4,6 @@ import type { BarReach } from './token-renderer/resources/stepperLayout';
 import { canvasBadgeColors } from './utils/canvasBadgeColors';
 import { uiCorner } from './utils/squareCorners';
 
-/** The corner of a lit row of the panel, in UI units. */
-const ROW_CORNER = 2.5;
-
 /**
  * Clickable overlay on a token resource (bar or wheel) that lights up on hover and while its editor is open.
  * Under a finger a bar's overlay takes presses in a band taller than the bar (`fingerBarReach`); it is drawn as ever.
@@ -64,15 +61,19 @@ export class ResourceBarHitArea extends Graphics {
   private redraw(): void {
     if (this.destroyed || !this.slot) return;
     const { left, top, width, height, kind } = this.slot;
-    // A row of the panel, or a wheel
-    const radius = uiCorner(kind === 'bar' ? ROW_CORNER : height / 2);
+    const radius = uiCorner(height / 2);
     const lit = this.hovered && !this.active;
+    const ink = canvasBadgeColors().stroke;
     this.clear();
-    // A row is lit a little past its gauge, so its light holds it; the one being typed keeps the light in its own colour
-    const [aside, over] = kind === 'bar' ? [1.6, 0.5] : [0, 0];
-    this.roundRect(left - aside, top - over, width + 2 * aside, height + 2 * over, radius)
-      .fill(this.ring === null && this.active ? { color: this.accent, alpha: 0.22 } : { color: canvasBadgeColors().stroke, alpha: !lit || this.ring !== null ? 0 : kind === 'bar' ? 0.1 : 0.14 });
-    // A line alone: a wash over a bar on the map would change what its colour says
-    if (this.ring !== null && (lit || this.active)) this.roundRect(left - 1, top - 0.3, width + 2, height + 0.6, uiCorner(height / 2)).stroke({ width: 1.4, color: this.ring });
+    if (kind !== 'bar') {
+      this.roundRect(left, top, width, height, radius).fill(this.active ? { color: this.accent, alpha: 0.22 } : { color: ink, alpha: lit && this.ring === null ? 0.14 : 0 });
+      if (this.ring !== null && (lit || this.active)) this.roundRect(left - 1, top - 0.3, width + 2, height + 0.6, radius).stroke({ width: 1.4, color: this.ring });
+      return;
+    }
+    // Pressed where it is seen, and lit by a line alone: a wash over a bar would change what its colour says
+    this.roundRect(left, top, width, height, radius).fill({ color: ink, alpha: 0 });
+    if (!lit && !this.active) return;
+    if (this.ring !== null) this.roundRect(left - 1, top - 0.3, width + 2, height + 0.6, radius).stroke({ width: 1.4, color: this.ring });
+    else this.roundRect(left, top, width, height, radius).stroke(this.active ? { width: 1.1, color: this.accent } : { width: 0.8, color: ink, alpha: 0.6 });
   }
 }

@@ -29,6 +29,12 @@ const LIGHT = 0xffffff;
 const LOST = { dark: { from: 0xffffff, hot: 0.15, shade: 0.58 }, light: { from: 0x475569, hot: 0.1, shade: 0.45 }, alpha: 0.92, flash: 0.08 } as const;
 /** What is lost is a thin line past a small gap: only what is left is as thick as the gauge, or it would read as still there. */
 const THIN = { thickness: 0.4, gap: 0.016 } as const;
+/**
+ * With a number across the gauge, a line would strike it out and white or slate would swallow its digits:
+ * there what is lost is as thick as the gauge, in its own colour from the start, and fades to this. And
+ * the light over what is won is this much weaker.
+ */
+const NUMBERED = { hot: 0.62, shade: 0.94, faint: 0.5, light: 0.68 } as const;
 /** Won: lit until the light has run over it, with a bright front that trails off behind and a sheen that cools. */
 const WON = { dark: { ahead: 0.36, behind: 0.2, front: 0.85, point: 0.75 }, light: { ahead: 0, behind: 0.08, front: 0.36, point: 0.24 } } as const;
 /** The trail of the light's front, as a share of the gauge, and the slices it fades in. */
@@ -38,6 +44,8 @@ const FRONT_COOLS = 0.25;
 /** Width of the end mark, as a share of the gauge: a pixel and a half on a selected token's. */
 const END_MARK = 0.012;
 const END_MARK_ALPHA = 0.62;
+/** Beside a number it must not read as one of its digits. */
+const END_MARK_QUIET = 0.28;
 /** The most of a fill it may take: what little is left still shows its colour. */
 const END_MARK_MOST = 0.3;
 
@@ -88,6 +96,8 @@ export class GaugeFill {
   private hold = 0;
   /** Width of the end mark, as a share of the gauge; a bar over the map, which is smaller on screen, asks for more. */
   markWidth: number = END_MARK;
+  /** How far a number lies across the gauge, 0 to 1 (`NUMBERED`). */
+  numbered = 0;
   private stepping = false;
 
   /** `onBeat` hears 1 at a change and then down to 0, for the number beside the gauge; without a ticker every change is instant. */
@@ -182,10 +192,11 @@ export class GaugeFill {
   }
 
   private drawLost(view: Graphics, reading: GaugeReading, lost: number, heat: number): void {
-    const { from, hot, shade } = LOST[isDarkTheme() ? 'dark' : 'light'];
+    const numbered = this.numbered > 0.5;
+    const { from, hot, shade } = numbered ? { ...NUMBERED, from: LIGHT } : LOST[isDarkTheme() ? 'dark' : 'light'];
     const color = mixColor(from, reading.lost, shade + (hot - shade) * heat);
-    const alpha = LOST.alpha + LOST.flash * heat;
-    this.paint(view, reading.share + (reading.share > 0 ? Math.min(THIN.gap, (lost - reading.share) / 3) : 0), lost, color, alpha, THIN.thickness);
+    const alpha = (LOST.alpha + LOST.flash * heat) * (numbered ? NUMBERED.faint + (1 - NUMBERED.faint) * heat : 1);
+    this.paint(view, reading.share + (reading.share > 0 ? Math.min(THIN.gap, (lost - reading.share) / 3) : 0), lost, color, alpha, numbered ? 1 : THIN.thickness);
   }
 
   private draw(): void {
@@ -200,24 +211,25 @@ export class GaugeFill {
       else this.drawLost(view, reading, lost, heat);
     }
     if (share > 0) paint(view, 0, share, color, 1);
-    if (endMark != null && share > 0 && share < 1) paint(view, share - Math.min(this.markWidth, share * END_MARK_MOST), share, endMark, END_MARK_ALPHA);
+    if (endMark != null && share > 0 && share < 1) paint(view, share - Math.min(this.markWidth, share * END_MARK_MOST), share, endMark, END_MARK_ALPHA + (END_MARK_QUIET - END_MARK_ALPHA) * this.numbered);
     if (this.wonFrom === null) return;
     // White is light on a dark theme; on a pale one it would empty what was won, which darkens instead
     const dark = isDarkTheme();
     const light = dark ? LIGHT : canvasBadgeColors().stroke;
     const won = WON[dark ? 'dark' : 'light'];
+    const strength = 1 + (NUMBERED.light - 1) * this.numbered;
     if (points) {
-      paint(view, this.wonFrom, share, light, won.point * heat);
+      paint(view, this.wonFrom, share, light, won.point * heat * strength);
       return;
     }
     const front = Math.min(share, clampShare(this.front.value));
-    if (front > this.wonFrom) paint(view, this.wonFrom, front, light, won.behind * heat);
+    if (front > this.wonFrom) paint(view, this.wonFrom, front, light, won.behind * heat * strength);
     if (front >= share) return;
-    if (won.ahead > 0) paint(view, front, share, light, won.ahead);
+    if (won.ahead > 0) paint(view, front, share, light, won.ahead * strength);
     for (let i = 0; i < TRAIL.slices; i++) {
       const to = front - (TRAIL.share * i) / TRAIL.slices;
       const from = Math.max(this.wonFrom, to - TRAIL.share / TRAIL.slices);
-      if (to > from) paint(view, from, to, light, won.front * Math.min(1, heat / FRONT_COOLS) * (1 - i / TRAIL.slices) ** 2);
+      if (to > from) paint(view, from, to, light, won.front * strength * Math.min(1, heat / FRONT_COOLS) * (1 - i / TRAIL.slices) ** 2);
     }
   }
 }

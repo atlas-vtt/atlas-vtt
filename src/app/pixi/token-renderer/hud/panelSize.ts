@@ -8,24 +8,26 @@ import { barDimensions } from '../../../styles/designTokens';
 export const FINGER_STEPPER_SIZE = 20;
 
 /**
- * The panel under a token that is hovered or selected: its name, then a row per bar. In UI units.
+ * The panel under a token that is hovered or selected: its name, then a row per bar, whose numbers are in it. In UI units.
  * The selected token's has a - and a + at the ends of each row.
  * With a name and two bars it is as tall as the two wheels of a side (`wheelGeometry`), which share its edges.
  */
 export const PANEL = {
   /** The least from the token's edge to the panel. */
   clearance: 6.5,
-  paddingTop: 3.25,
-  paddingBottom: 4,
+  paddingTop: 3,
+  paddingBottom: 3,
   /** Beside the bars where no buttons stand, and beside the buttons. */
-  sidePadding: 4.5,
-  buttonPadding: 2.5,
+  sidePadding: 3,
+  buttonPadding: 3,
   barWidth: 56,
   /** Between a bar and the button at its end. */
   buttonGap: 2,
-  nameRow: 8.5,
-  nameGap: 2.25,
-  row: 11,
+  nameRow: 8,
+  nameGap: 1.6,
+  /** A bar's height, and a finger's, whose row is taller still for the buttons. */
+  row: 10,
+  largeBar: 14,
   rowGap: 2,
   /** `$surface-radius`, the corner of every Atlas surface, at the panel's size on screen. */
   corner: 6.9,
