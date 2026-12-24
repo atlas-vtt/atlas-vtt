@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  copyIds, GM_LEVEL, isPlayerBookType, ITEM_ADD_GM_LEVEL, itemsAdded, MAX_BOOK_ITEMS, MAX_BOOK_TITLE, MAX_FIELD_TEXT, parseBookItem, parseNewItem, parsePlayerBookMessage, plainItemText, type BookItem,
+  copyIds, GM_LEVEL, isPlayerBookType, ITEM_ADD_GM_LEVEL, itemsAdded, MAX_BOOK_ITEMS, MAX_BOOK_TITLE, MAX_FIELD_TEXT, parseBookItem, parseNewItem, parsePlayerBookMessage, plainItemText, roomFor, roomIn, type BookItem,
 } from '../../../../src/app/online/protocol/index.ts';
 import { itemForPlayers } from '../../../../src/app/online/gm/book/bookItem.ts';
 import { noteLinkTargets } from '../../../../src/app/services/noteLinkTargets';
@@ -31,6 +31,7 @@ describe('an item a player adds', () => {
     ['a name too long', { item: { name: 'x'.repeat(MAX_BOOK_TITLE + 1) } }],
     ['a kind that is no text', { item: { name: 'Rope', type: 7 } }],
     ['a text too long', { item: { name: 'Rope', description: 'x'.repeat(MAX_FIELD_TEXT + 1) } }],
+    ['a text of more bytes than a page sends', { item: { name: 'Rope', description: '😀'.repeat(1500) } }],
     ['an id of another shape', { id: '../x' }],
     ['no copies', { count: 0 }],
     ['half a copy', { count: 1.5 }],
@@ -76,5 +77,24 @@ describe('the words a player writes into an item', () => {
     expect(plainItemText('![[Secret|the vault]] of [[Orlok]], [x](Secret.md) `d6`')).toBe('the vault of Orlok, (x)(Secret.md) \'d6\'');
     // What stood on both sides of a link stands together without it.
     expect(plainItemText('<[[a|]]b> %[[]]% [[[a]](x)')).toBe('‹b> % (a(x)');
+  });
+});
+
+describe('the room players have in an inventory', () => {
+  const many = (count: number, description: string | null): BookItem[] => Array.from({ length: count }, (_, at) => item(at, description));
+
+  it('is 200 items, and 200 KB of what they say, in bytes: letters of three or four bytes count as such', () => {
+    expect([roomIn([]), roomIn(many(199, null)), roomIn(many(MAX_BOOK_ITEMS + 3, null))]).toEqual([200, 1, 0]);
+    expect([roomFor([], many(250, null)), roomFor(many(199, null), many(5, null))]).toEqual([200, 1]);
+    const [plain, dragon, face] = ['x', '龍', '😀'].map((letter) => roomFor([], many(200, letter.repeat(1000)))) as [number, number, number];
+    expect([plain, dragon, face]).toEqual([199, 68, 51]);
+  });
+
+  it('says the same whether it is asked of the inventory or of what is to come: full is full, whatever comes', () => {
+    for (let count = 1; count < 80; count += 1) {
+      const held = many(count, 'x'.repeat(3000));
+      expect([roomFor(held, many(1, null)), roomFor(held, many(1, 'x'.repeat(2000)))]).toEqual(roomIn(held) === 0 ? [0, 0] : [1, 1]);
+      expect(roomFor([], many(count, 'x'.repeat(3000)))).toBe(Math.min(count, 68));
+    }
   });
 });

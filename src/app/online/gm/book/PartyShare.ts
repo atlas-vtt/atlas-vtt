@@ -1,4 +1,4 @@
-import { samePurse, type GmMessage, type ItemAddMessage, type PartyInventory, type PartyMove, type PartyRefusal, type PurseRow } from '../../protocol/index.ts';
+import { ALL_PLAYERS, samePurse, type GmMessage, type ItemAddMessage, type PartyInventory, type PartyMove, type PartyRefusal, type PurseRow } from '../../protocol/index.ts';
 import { itemForPlayers } from './bookItem.ts';
 import type { BookShelf } from './BookShelf.ts';
 import type { BookChange } from './campaignBookSource.ts';
@@ -100,8 +100,13 @@ export class PartyShare {
 
   /** Something was put into the party's inventory through the table. */
   tellAll(): void {
-    const party = this.kept();
-    for (const player of this.readers.keys()) this.tell(player, party);
+    const { party, text } = this.kept();
+    const body = { t: 'book-party', party } as const;
+    const behind = [...this.readers].flatMap(([player, had]) => (had === text ? [] : [player]));
+    // It is everybody's, and goes up the GM's line once; a page that does not read it passes it over.
+    const [only] = behind;
+    if (only !== undefined) this.ports.send(body, behind.length === 1 ? only : ALL_PLAYERS);
+    for (const player of behind) this.readers.set(player, text);
   }
 
   /** A book changed by another hand than its player's: whoever reads it is sent it. */

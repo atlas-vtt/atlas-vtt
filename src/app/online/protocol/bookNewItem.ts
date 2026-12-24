@@ -1,5 +1,6 @@
 import { isBookId, MAX_BOOK_ITEMS, type BookItem } from './bookItems.ts';
-import { bookLine, bookText, MAX_BOOK_TITLE } from './bookText.ts';
+import { bookLine, bookText, MAX_BOOK_TITLE, utf8Length } from './bookText.ts';
+import { MAX_PLAYER_FRAME } from './relay.ts';
 import { isRecord } from './shape.ts';
 import { MAX_FIELD_TEXT } from './sheetValues.ts';
 
@@ -72,11 +73,11 @@ export function parseNewItem(value: unknown): NewBookItem | null {
   return { name, type, price, description: description === '' ? null : description };
 }
 
-/** An item a player adds as the GM reads it, cleaned; null for anything malformed. */
+/** An item a player adds as the GM reads it, cleaned; null for anything malformed, and for one of more bytes than a page sends (the relay counts the letters of a frame alone). */
 export function parseItemAdd(value: Record<string, unknown>): ItemAddMessage | null {
   const { t, id, count } = value;
   const item = parseNewItem(value.item);
-  if (!isItemAddType(t) || !isBookId(id) || item === null || typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > MAX_BOOK_ITEMS) return null;
+  if (!isItemAddType(t) || !isBookId(id) || item === null || typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > MAX_BOOK_ITEMS || utf8Length(JSON.stringify(item)) > MAX_PLAYER_FRAME) return null;
   return { t, id, item, count };
 }
 

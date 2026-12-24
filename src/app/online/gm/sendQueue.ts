@@ -39,12 +39,19 @@ export const liveKey = (to: string, key: string): string => `${to}\n${key}`;
 /** The clock and timers the queue paces with; the companion's in Obsidian, fakes in tests. */
 export type QueueClock = Timers;
 
+/** The frames of one whole message, the newest of its `key` alone waits: whether they have begun to go. */
+interface Whole {
+  readonly key: string;
+  begun: boolean;
+}
+
 interface QueuedFrame {
   readonly text: string;
   /** The player or players (`ALL_PLAYERS`) a game message goes to; unset for the GM's own requests. */
   readonly to: string | undefined;
   /** A game message as an entry of a `sends` frame; unset for the GM's own requests to the relay, which always go alone. */
   readonly entry: string | undefined;
+  readonly whole?: Whole;
 }
 
 type Next = { readonly frame: QueuedFrame; readonly live: true; readonly key: string } | { readonly frame: QueuedFrame; readonly live: false };
@@ -53,13 +60,15 @@ type Next = { readonly frame: QueuedFrame; readonly live: true; readonly key: st
  * Frames in two lanes, under the relay's rate limit (a token bucket) and the socket's buffer: live
  * frames (`pushLive`) keep only the latest of each key and go first; every other frame goes in order
  * after them, and only while the socket holds little unsent, so a large asset never holds a live
- * frame back for long. Frames wait while no socket is attached and go out once one is. A socket of a
+ * frame back for long. The players' books have a lane of their own behind those (`pushBook`), in order among
+ * themselves, so a chat message waits behind no more than the part of a book that is on its way. Frames wait while no socket is attached and go out once one is. A socket of a
  * relay that takes `sends` frames (`attach` with `batching`) gets the game messages of a moment in
  * one frame, live ones first, at most every `BATCH_MS` (sooner where a message must not wait: `hurry`), each
  * frame within the relay's limits.
  */
 export class SendQueue {
   private frames: QueuedFrame[] = [];
+  private books: QueuedFrame[] = [];
   private live = new Map<string, QueuedFrame>();
   private socket: QueueSocket | null = null;
   private batching = false;
@@ -79,12 +88,24 @@ export class SendQueue {
   }
 
   get length(): number {
-    return this.frames.length + this.live.size;
+    return this.frames.length + this.books.length + this.live.size;
   }
 
   /** Queues a frame; `to` names who a game message is for, so it can be dropped once they are gone; `entry` is the message as a batch carries it. */
   push(frame: string, to?: string, entry?: string): void {
     this.frames.push({ text: frame, to, entry });
+    this.pump();
+  }
+
+  /**
+   * Queues a message of a player's book, by the entries of its parts. One with a `key` is all there is to say of
+   * its kind: an older one of the same key goes no more, unless it has begun, since a page puts whole messages together.
+   * The new one stands at the end, behind the answers to edits it holds already.
+   */
+  pushBook(entries: readonly string[], to: string, key?: string): void {
+    if (key !== undefined) this.books = this.books.filter(({ whole }) => whole?.key !== key || whole.begun);
+    const whole = key === undefined ? undefined : { key, begun: false };
+    this.books.push(...entries.map((entry) => ({ text: sendFrame(entry), to, entry, ...(whole && { whole }) })));
     this.pump();
   }
 
@@ -134,6 +155,7 @@ export class SendQueue {
   drop(gone: (to: string) => boolean): void {
     const kept = (frame: QueuedFrame): boolean => frame.to === undefined || !gone(frame.to);
     this.frames = this.frames.filter(kept);
+    this.books = this.books.filter(kept);
     this.live = new Map([...this.live].filter(([, frame]) => kept(frame)));
   }
 
@@ -169,17 +191,18 @@ export class SendQueue {
     }
   }
 
-  /** The frame to send next: the oldest live one, else the oldest of the others. */
+  /** The frame to send next: the oldest live one, else the oldest of the others, the books' last. */
   private next(): Next | null {
     const [live] = this.live;
     if (live !== undefined) return { frame: live[1], live: true, key: live[0] };
-    const frame = this.frames[0];
+    const frame = this.frames[0] ?? this.books[0];
     return frame === undefined ? null : { frame, live: false };
   }
 
   private take(next: Next): QueuedFrame {
     if (next.live) this.live.delete(next.key);
-    else this.frames.shift();
+    else (this.frames.length > 0 ? this.frames : this.books).shift();
+    if (next.frame.whole !== undefined) next.frame.whole.begun = true;
     return next.frame;
   }
 

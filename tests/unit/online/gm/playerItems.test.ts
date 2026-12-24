@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bookIn, BOOKS_LAYOUT, emptyBooks, withBook } from '../../../../src/app/campaigns/players/booksFile';
-import { MAX_BOOK_ITEMS, MAX_GM_FRAME, parseGmMessage, type BookItem, type NoteLinks as SentLinks } from '../../../../src/app/online/protocol/index.ts';
+import { MAX_BOOK_ITEMS, MAX_GM_FRAME, parseGmMessage, type BookItem, type ItemAddMessage, type NoteLinks as SentLinks } from '../../../../src/app/online/protocol/index.ts';
 import { BOOK_BURST, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { withItems } from '../../../../src/app/online/gm/book/bookHoldings.ts';
 import { EMPTY_BOOK, type StoredBook, type StoredItem } from '../../../../src/app/online/gm/book/bookStore.ts';
-import { PARTY_BOOK } from '../../../../src/app/online/gm/book/partyMoves.ts';
+import { afterPartyMove, moveItems, PARTY_BOOK } from '../../../../src/app/online/gm/book/partyMoves.ts';
 import { setNoteLinkGate } from '../../../../src/app/online/gm/book/noteLinkGate.ts';
 import { withPlayerItems } from '../../../../src/app/online/gm/book/playerItems.ts';
 import { workspace } from './fakeTable.ts';
@@ -109,6 +109,15 @@ describe('the items players add at a running table', () => {
     }
     // Who wrote what is the GM's to know, and no player is told an id of another.
     expect(traffic(table.pages.of(CAL).since(since))).not.toMatch(new RegExp(`${ANA}|${BEN}`));
+  });
+
+  it('go up the GM\'s line once for all players, who each have the inventory', async () => {
+    const sent = (): number => table.relay.outbox.told.filter((told) => told.t === 'send' && (told.body as { t: string }).t === 'book-party').length;
+    const before = sent();
+    table.from(ANA, add('book-party-add', 1, { name: 'Rope' }));
+    await advance(100);
+    expect(sent()).toBe(before + 1);
+    for (const player of [ANA, BEN, CAL]) expect(said(table.pages.of(player).all()).findLast((body) => (body as { t: string }).t === 'book-party'), player).toMatchObject({ party: { items: [{ name: 'Rope' }] } });
   });
 
   it('are answered again where the inventory already holds them, for a page that waits for it', async () => {
@@ -234,6 +243,22 @@ describe('the items players add at a running table', () => {
       await advance(400);
       expect(itemLinks(BEN)).toEqual([{ target: 'Secret', id: expect.any(String) }]);
     });
+  });
+});
+
+describe('what players write into an inventory', () => {
+  const rope = (count: number, description: string | null = null): ItemAddMessage => ({ t: 'book-item-add', id: id(900), count, item: { name: 'Rope', type: null, price: null, description } });
+  const tomes = (count: number, description: string): StoredBook => withItems(EMPTY_BOOK, Array.from({ length: count }, (_, at) => given(at + 1, 'Tome', { description })))!;
+
+  it('is bound by its size, as their page reads it: no comment of the GM\'s and no mark of a player takes any of it', () => {
+    expect(withPlayerItems(tomes(60, 'x'.repeat(4000)), rope(1), ANA, 1)).toBeNull();
+    expect(withPlayerItems(tomes(60, `Old. %%${'s'.repeat(3900)}%%`), rope(1), ANA, 1)?.added).toBe(1);
+    expect(withPlayerItems(EMPTY_BOOK, rope(200, '龍'.repeat(1300)), ANA, 1)?.added).toBe(53);
+    expect(afterPartyMove(tomes(3, 'Old.'), tomes(60, 'x'.repeat(4000)), { t: 'book-party-give', items: [id(1)], count: 3 }, 1)).toBe('full');
+  });
+
+  it('does not bind the GM, who moves things into an inventory that holds more', () => {
+    expect(moveItems(tomes(3, 'Old.'), tomes(60, 'x'.repeat(4000)), [id(1), id(2)], 1)).toMatchObject({ count: 2, to: { items: { length: 62 } } });
   });
 });
 

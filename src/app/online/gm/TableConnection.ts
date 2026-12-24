@@ -2,7 +2,7 @@ import {
   ALL_PLAYERS, FINAL_CLOSE_CODES, GM_LEVEL, KEEPALIVE_PONG, PROTOCOL_VERSION, parseRelayFrame, type CampaignSeat, type ConnectionStats, type GmMessage, type PlayerInfo, type YourCodeMessage,
 } from '../protocol/index.ts';
 import { randomHex } from '../../utils/randomHex';
-import { messageParts } from './assetServe.ts';
+import { messageWriter } from './assetServe.ts';
 import { companionTimers, type Timers } from './companionTimers.ts';
 import type { GateFrame } from './joinGate.ts';
 import { liveKey, SendQueue, sendFrame } from './sendQueue.ts';
@@ -75,6 +75,7 @@ export class TableConnection {
   /** The table's gates; a connection without them tells the relay none, and its table lets newcomers in as tables always did. */
   private readonly gate: GateEvents | null;
   private readonly queue: SendQueue;
+  private readonly write = messageWriter(partId);
   private socket: WebSocket | null = null;
   private attempts = 0;
   private stopped = false;
@@ -157,14 +158,10 @@ export class TableConnection {
   /** Sends a game message to one player, or to all. */
   send(body: GmMessage, to: string = ALL_PLAYERS): void {
     if (this.isGone(to)) return;
-    const parts = messageParts(body, partId);
-    for (const part of parts) {
-      const entry = JSON.stringify({ to, body: part });
-      this.queue.push(sendFrame(entry), to, entry);
-      if (parts.length === 1) this.onSent?.(entry, to);
-    }
-    // A message in parts carries its JSON in base64: it is heard as it was written.
-    if (parts.length > 1) this.onSent?.(JSON.stringify(body), to);
+    const { entries, text, isBook, key } = this.write(body, to);
+    if (isBook) this.queue.pushBook(entries, to, key);
+    else for (const entry of entries) this.queue.push(sendFrame(entry), to, entry);
+    if (entries.length > 0) this.onSent?.(text, to);
   }
 
   /**
