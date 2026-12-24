@@ -1,6 +1,6 @@
-import { coinKey, itemStacks, MAX_PURSE_ROWS, MAX_TOKEN_VALUE, type BookItem, type PartyMove, type PartyRefusal, type PurseRow } from '../../protocol/index.ts';
-import { roomIn, withItems, withoutItems } from './bookHoldings.ts';
-import type { StoredBook } from './bookStore.ts';
+import { coinKey, itemStacks, MAX_PURSE_ROWS, MAX_TOKEN_VALUE, roomFor, type PartyMove, type PartyRefusal, type PurseRow } from '../../protocol/index.ts';
+import { withItems, withoutItems } from './bookHoldings.ts';
+import type { StoredBook, StoredItem } from './bookStore.ts';
 
 /** The book the campaign's party keeps its inventory in: no library token's id and no player's own book is called so. */
 export const PARTY_BOOK = 'party:inventory';
@@ -24,8 +24,8 @@ export function moveItems(from: StoredBook, to: StoredBook, ids: readonly string
   const held = new Map(from.items.map((item) => [item.id, item]));
   const wanted = ids.flatMap((id) => held.get(id) ?? []);
   if (wanted.length === 0) return 'gone';
-  const moving = wanted.slice(0, roomIn(to));
-  const filled = moving.length === 0 ? null : withItems(to, moving.map((item): BookItem => ({ ...item, at })));
+  const moving = wanted.slice(0, roomFor(to.items, wanted));
+  const filled = moving.length === 0 ? null : withItems(to, moving.map((item): StoredItem => ({ ...item, at })));
   return filled === null ? 'full' : { from: withoutItems(from, moving.map(({ id }) => id)), to: filled, count: moving.length };
 }
 

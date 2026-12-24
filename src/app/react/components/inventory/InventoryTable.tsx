@@ -1,16 +1,15 @@
 import React, { useId, useState } from 'react';
-import type { ItemStack } from '../../../online/protocol/index';
 import { ActionsMenuButton } from '../../../packages/components/shared/ActionsMenuButton';
 import { LootInlineText } from '../loot/LootInlineText';
 import type { ContextMenuEntry } from '../context-menu/AtlasContextMenu';
 import { t } from '../../../i18n';
 import { ItemText } from './ItemText';
 import { QuantityField } from './QuantityField';
-import { weightOf } from './inventoryRows';
+import { weightOf, type HeldStack } from './inventoryRows';
 
 /** A row of the table: what lies in a slot, or copies of an item carried. */
 export interface InventoryRow {
-  readonly stack: ItemStack;
+  readonly stack: HeldStack;
   /** The slot it is worn in; none for what is carried. */
   readonly slot?: string;
 }
@@ -19,11 +18,13 @@ interface InventoryTableProps {
   readonly rows: readonly InventoryRow[];
   readonly labelledBy: string;
   readonly disabled: boolean;
+  /** Who of the players added it; null for the GM's own. It stands under the item's text. */
+  readonly addedBy: (stack: HeldStack) => string | null;
   /** The most copies a stack may hold; without it the rows count nothing (what is worn is one of a kind). */
-  readonly most?: (stack: ItemStack) => number;
+  readonly most?: (stack: HeldStack) => number;
   /** How many copies more, or fewer below 0. */
-  readonly onQuantity?: (stack: ItemStack, change: number) => void;
-  readonly actions: (stack: ItemStack) => ContextMenuEntry[];
+  readonly onQuantity?: (stack: HeldStack, change: number) => void;
+  readonly actions: (stack: HeldStack) => ContextMenuEntry[];
 }
 
 /** The columns a table has: only those some row says something in. */
@@ -36,11 +37,12 @@ interface Columns {
   readonly value: boolean;
 }
 
-function Row({ row, columns, most, disabled, onQuantity, actions }: Omit<InventoryTableProps, 'rows' | 'labelledBy'> & { readonly row: InventoryRow; readonly columns: Columns }): React.JSX.Element {
+function Row({ row, columns, addedBy, most, disabled, onQuantity, actions }: Omit<InventoryTableProps, 'rows' | 'labelledBy'> & { readonly row: InventoryRow; readonly columns: Columns }): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const textId = useId();
   const { stack, slot } = row;
   const { item, ids } = stack;
+  const added = open ? addedBy(stack) : null;
   const cell = (shown: boolean, kind: string, text: string | null): React.ReactNode => shown && <td className={`atlas-inventory-table__${kind}`}>{text !== null && <LootInlineText text={text} />}</td>;
   return (
     <tbody className="atlas-inventory-table__item" data-open={open || undefined}>
@@ -65,7 +67,10 @@ function Row({ row, columns, most, disabled, onQuantity, actions }: Omit<Invento
       {open && (
         <tr id={textId} className="atlas-inventory-table__text">
           {columns.slot && <td />}
-          <td colSpan={8}><ItemText item={item} /></td>
+          <td colSpan={8}>
+            <ItemText item={item} />
+            {added !== null && <p className="atlas-inventory-text__added">{added}</p>}
+          </td>
         </tr>
       )}
     </tbody>

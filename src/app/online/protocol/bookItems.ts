@@ -5,6 +5,11 @@ import { MAX_TOKEN_VALUE } from './tokenUI.ts';
 /** The most items one inventory holds, a character's or the party's, and the most kinds of coin in a purse. */
 export const MAX_BOOK_ITEMS = 200;
 export const MAX_PURSE_ROWS = 6;
+/**
+ * The most characters the items of one inventory take as sent, once players write or move them: the party's go out in one
+ * message, and the relay cuts a GM off who sends more than `MAX_GM_FRAME`.
+ */
+export const MAX_INVENTORY_TEXT = 200 * 1024;
 /** The longest texts of an item, in characters. */
 export const MAX_ITEM_TEXT = 4000;
 export const MAX_ITEM_PROPERTIES = 16;
@@ -16,7 +21,7 @@ export const BOOK_ID_PATTERN = /^[0-9a-f]{24}$/;
 export const ITEM_TONES = ['common', 'uncommon', 'rare', 'epic', 'legendary'] as const;
 export type ItemTone = (typeof ITEM_TONES)[number];
 
-/** An item the GM handed over, as text only. `at` is the GM's clock when it was given. */
+/** An item the GM handed over or a player added, as text only. `at` is the GM's clock when it was given. */
 export interface BookItem {
   readonly id: string;
   readonly name: string;
@@ -82,6 +87,17 @@ export function parseBookItem(value: unknown): BookItem | null {
   return { id: value.id, name, type, rarity, tone, price, description, properties, at: value.at };
 }
 
+/** How many of `coming`, the first first, have room beside the items `held`: by their number, and by what they take as sent. */
+export function roomFor(held: readonly BookItem[], coming: readonly BookItem[]): number {
+  const most = Math.min(Math.max(0, MAX_BOOK_ITEMS - held.length), coming.length);
+  let taken = JSON.stringify(held).length;
+  for (let count = 0; count < most; count += 1) {
+    taken += JSON.stringify(coming[count]).length + 1;
+    if (taken > MAX_INVENTORY_TEXT) return count;
+  }
+  return most;
+}
+
 function parsePurseRow(value: unknown): PurseRow | null {
   if (!isRecord(value) || typeof value.amount !== 'number' || !Number.isInteger(value.amount) || value.amount < 0 || value.amount > MAX_TOKEN_VALUE) return null;
   const name = bookLine(value.name, MAX_COIN_NAME);
@@ -93,9 +109,9 @@ export function parsePurse(value: unknown): PurseRow[] | null {
 }
 
 /** Copies of one item that read alike, by their ids: an inventory holds every copy as an item of its own. */
-export interface ItemStack {
+export interface ItemStack<T extends BookItem = BookItem> {
   /** The copy the stack is shown by, the first of them. */
-  readonly item: BookItem;
+  readonly item: T;
   readonly ids: readonly string[];
 }
 
@@ -107,8 +123,8 @@ const reading = ({ name, type, rarity, tone, price, description, properties }: B
  * (one that is worn) is never counted with another; those of `moving` (under way to the other
  * inventory) are counted together, apart from the copies that stay.
  */
-export function itemStacks(items: readonly BookItem[], apart: ReadonlySet<string> = new Set(), moving: ReadonlySet<string> = new Set()): ItemStack[] {
-  const stacks = new Map<string, { item: BookItem; ids: string[] }>();
+export function itemStacks<T extends BookItem>(items: readonly T[], apart: ReadonlySet<string> = new Set(), moving: ReadonlySet<string> = new Set()): ItemStack<T>[] {
+  const stacks = new Map<string, { item: T; ids: string[] }>();
   for (const item of items) {
     const key = apart.has(item.id) ? item.id : `${moving.has(item.id) ? 'moving' : ''}${reading(item)}`;
     const stack = stacks.get(key);

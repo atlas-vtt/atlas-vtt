@@ -1,5 +1,5 @@
 import { normalizePath, type App } from 'obsidian';
-import { isRecord, type BookItem, type GmMessage } from '../../protocol/index.ts';
+import { isRecord, type GmMessage } from '../../protocol/index.ts';
 import { setLootRecipientSource } from '../../../loot/lootRecipients';
 import type { ArmedCards } from '../armedCards.ts';
 import { companionTimers, type Timers } from '../companionTimers.ts';
@@ -13,6 +13,7 @@ import type { VaultImage } from '../TokenShare.ts';
 import type { BookScene } from './bookScene.ts';
 import { BookShare } from './BookShare.ts';
 import type { AssetStoring } from '../assets/assetUses.ts';
+import type { StoredItem } from './bookStore.ts';
 import { PARTY_BOOK } from './partyMoves.ts';
 import { StoredQuests } from './storedQuests.ts';
 import { writeCharacterValue } from './characterValues.ts';
@@ -88,12 +89,12 @@ export function tableBook(ports: TableBookPorts): TableBook {
   const timed: Timers = { now: () => timers.now(), setTimer: (run, ms) => timers.setTimer(run, ms), clearTimer: (timer) => timers.clearTimer(timer) };
   const storedQuests = new StoredQuests(ports.stored, gatedQuestAsset);
   /** The items in the book of the character a player plays now. */
-  const itemsOf = (player: string): readonly BookItem[] => {
+  const itemsOf = (player: string): readonly StoredItem[] => {
     const character = share.characters.of(player);
     return character === null ? [] : ports.shelf.of(character.key).items;
   };
   /** The items a player is shown: their character's, and the party's. */
-  const shownTo = (player: string): readonly BookItem[] => [...itemsOf(player), ...ports.shelf.of(PARTY_BOOK).items].map(itemForPlayers);
+  const shownTo = (player: string): readonly StoredItem[] => [...itemsOf(player), ...ports.shelf.of(PARTY_BOOK).items];
   /** The players whose page was sent its book since it last reached the GM. */
   const withBook = new Set<string>();
   const links: NoteLinks = new NoteLinks({
@@ -103,8 +104,9 @@ export function tableBook(ports: TableBookPorts): TableBook {
     online: () => ownership.list().filter((player) => player.online).map((player) => player.id),
     own: (player) => (!withBook.has(player) ? null : {
       sheet: share.statblocks.linksOf(player),
-      // An item's text stands in no note: its links are found as from the vault's root
-      items: shownTo(player).map((item) => ({ source: '', targets: linksAsWritten([item.description ?? '', item.price ?? '', ...item.properties.map((property) => property.value)].join('\n')) })),
+      // An item's text stands in no note: its links are found as from the vault's root. What a player wrote opens nothing:
+      // its words hold no link (`plainItemText`), and none would be followed here if they did.
+      items: shownTo(player).filter(({ by }) => by === undefined).map(itemForPlayers).map((item) => ({ source: '', targets: linksAsWritten([item.description ?? '', item.price ?? '', ...item.properties.map((property) => property.value)].join('\n')) })),
       found: ports.found.links(player),
     }),
     shared: () => ({ quests: gatedQuestLinks() }),
@@ -112,7 +114,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
   const posts = new LogPosts({
     now: () => timers.now(),
     statblock: (player) => share.statblocks.sentOf(player),
-    items: (player) => shownTo(player),
+    items: (player) => shownTo(player).map(itemForPlayers),
     linkedText: (player, target) => links.sheetNote(player, target),
     posted: (player, card) => ports.log.posted(player, card),
   });

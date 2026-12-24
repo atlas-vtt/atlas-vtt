@@ -1,15 +1,16 @@
-import type { StoredBook } from '../../online/gm/book/bookStore';
+import type { StoredBook, StoredItem } from '../../online/gm/book/bookStore';
 import type { BookNote, BookPin, TakenWrites } from '../../online/protocol/index';
 import { isRecord } from '../../utils/guards';
 
 /**
  * What a book holds since Atlas 0.25, kept in the books file under a key of its own beside the
- * books: where notes are filed, what is shared, and the last writes of the player's devices. An
+ * books: where notes are filed, what is shared, which items players wrote, and the last writes of the player's devices. An
  * Atlas before 0.25 writes a book it changes without whatever it does not know in it, and leaves
  * every other key of the file as it is. So a table that is hosted once on an older device costs no
  * player their folders, and no write that comes again is done a second time.
  */
 export interface BesideBook {
+  readonly items?: Readonly<Record<string, Pick<StoredItem, 'by'>>>;
   readonly notes?: Readonly<Record<string, Pick<BookNote, 'folder' | 'place' | 'shared'>>>;
   readonly pins?: Readonly<Record<string, Pick<BookPin, 'shared'>>>;
   readonly taken?: TakenWrites;
@@ -23,12 +24,14 @@ function setById<T extends object>(entries: readonly (readonly [id: string, valu
 
 /** A book in its two parts: as every Atlas knows it, and what stands beside it; undefined for nothing. */
 export function splitBook({ taken, ...book }: StoredBook): { readonly book: StoredBook; readonly beside: BesideBook | undefined } {
+  const items = setById(book.items.map(({ id, by }) => [id, { by }]));
   const notes = setById(book.notes.map(({ id, folder, place, shared }) => [id, { folder, place, shared }]));
   const pins = setById(book.pins.map(({ id, shared }) => [id, { shared }]));
-  const beside = { ...(notes && { notes }), ...(pins && { pins }), ...(taken !== undefined && taken.length > 0 && { taken }) };
+  const beside = { ...(items && { items }), ...(notes && { notes }), ...(pins && { pins }), ...(taken !== undefined && taken.length > 0 && { taken }) };
   return {
     book: {
       ...book,
+      items: book.items.map(({ by: _by, ...item }) => item),
       notes: book.notes.map(({ folder: _folder, place: _place, shared: _shared, ...note }) => note),
       pins: book.pins.map(({ shared: _shared, ...pin }) => pin),
     },
@@ -44,5 +47,5 @@ const withValues = (list: unknown, beside: unknown): unknown =>
 export function joinBook(book: unknown, beside: unknown): unknown {
   if (!isRecord(beside)) return book;
   const held = isRecord(book) ? book : {};
-  return { ...(beside.taken !== undefined && { taken: beside.taken }), ...held, notes: withValues(held.notes, beside.notes), pins: withValues(held.pins, beside.pins) };
+  return { ...(beside.taken !== undefined && { taken: beside.taken }), ...held, items: withValues(held.items, beside.items), notes: withValues(held.notes, beside.notes), pins: withValues(held.pins, beside.pins) };
 }
