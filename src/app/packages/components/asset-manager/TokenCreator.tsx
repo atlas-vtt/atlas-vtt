@@ -20,6 +20,7 @@ import { CreatorPreviewPane } from './token-creator/CreatorPreviewPane';
 import { useAssetCatalog } from './token-creator/useAssetCatalog';
 import { useAssetTags } from './token-creator/useAssetTags';
 import { useTokenPreviews } from './token-creator/useTokenPreviews';
+import { useStoredArt } from './token-creator/useStoredArt';
 import { useStatblockRow } from './token-creator/useStatblockRow';
 import { useCreatorSave } from './token-creator/useCreatorSave';
 import { useCreatorKeys } from './token-creator/useCreatorKeys';
@@ -147,6 +148,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   useCreatorPictures(mode, previews);
   // Followed here once, not by each of hundreds of cards: whether a card is framed goes by it (`cardFramed`).
   const ringDefaults = useRingDefaults(app);
+  useStoredArt(app, previews, ringDefaults);
   const ringHost = useMemo(() => ({ chooseArt, ringDefaults }), [chooseArt, ringDefaults]);
   const { isDragging } = drop;
   const [ringFocus, setRingFocus] = useState(0);

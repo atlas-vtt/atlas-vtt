@@ -1,9 +1,6 @@
-import { renderedImageRect, type ImageAspect } from '../packages/components/asset-manager/token-creator/cropMath';
+import { CARD_TOKEN_FRACTION, renderedImageRect, type ImageAspect } from '../packages/components/asset-manager/token-creator/cropMath';
 import type { ImagePosition } from '../packages/components/asset-manager/token-creator/types';
 import { LOOK_SCALE, type LookArt } from '../tokenLooks/lookTypes';
-
-/** The token's outer edge in a creator card's well, as a fraction of the well: the ring at 88 % around the 80 % crop circle (`_card.scss`). */
-export const CARD_TOKEN_FRACTION = 0.88;
 
 const round = (value: number): number => Math.round(value * 10_000) / 10_000;
 

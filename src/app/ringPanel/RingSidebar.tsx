@@ -3,7 +3,7 @@ import type { App } from 'obsidian';
 import type { TokenPreview } from '../packages/components/asset-manager/token-creator/types';
 import { t } from '../i18n';
 import { cardRing } from './cardFrame';
-import { cardShownLook, cardSource, keepsStoredArt } from './cardShown';
+import { cardShownLook, cardSource, hasWholeArt } from './cardShown';
 import { previewPanelValue } from './creatorLook';
 import { CreatorRingContext, useCardFigure, useCardRingDefaults } from './PreviewRing';
 import { RingPanel } from './RingPanel';
@@ -45,7 +45,7 @@ const SelectionPanel = memo(function SelectionPanel({ app, previews, first, focu
   const host = useContext(CreatorRingContext);
   const figure = useCardFigure(app, previews[0] ?? first ?? NO_CARD);
   const defaults = useCardRingDefaults(app);
-  const wholeArt = previews.every((preview) => preview.file !== null || keepsStoredArt(preview, defaults));
+  const wholeArt = previews.every((preview) => hasWholeArt(preview, defaults));
   const read = useMemo(() => previews.filter((preview) => !preview.isOptimizing).slice(0, READ_AT_MOST), [previews]);
   const vellumArt = useMemo((): VellumArt => ({
     tokens: read.map((preview) => ({ source: preview.refused === undefined ? cardSource(app, preview, defaults) : null, shown: (size) => cardShownLook(preview, defaults, size) })),

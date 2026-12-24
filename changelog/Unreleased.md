@@ -13,6 +13,7 @@
 - **Your own rings:** Import one ring picture or a whole folder. Atlas finds the opening, and shields and winged frames work too. Rings that move (GIF, animated WebP or see-through WebM) play on the map, in the ring panel and for your players. Name your rings, tag and search them. Shared collections bring their rings along.
 - **Art past the square:** Rings and art may reach up to three times a token's size, while moves, clicks and sight stay on the token's square. Let part of the art come over its ring, such as a sword or a cape: press the ring button on a token's picture in Create tokens, then turn and widen the opening with the handles.
 - **Vellum behind tokens:** See-through art that wears a ring gets vellum in its own colour with a soft shadow, for one token or forty at once, as Atlas's bestiary tokens have it. Pick another hue, any colour of your own, dark ones too, a picture or None in the ring panel. Art on white paper is cut out of its paper when you choose vellum.
+- **Move a token's art any time:** Edit token zooms and moves the whole picture behind its ring, however often you save. The vellum stays where it is.
 - **Rings from plugins:** Other plugins can add rings to the ring panel, still or moving, and rows to a token's right-click menu.
 
 ## Atlas Online
