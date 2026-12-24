@@ -836,8 +836,8 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
 
     const isOutsidePress = (target: Element | null): boolean => {
       if (target?.closest?.('.atlas-onboarding-overlay')) return false;
-      // Dialogs opened from a page (naming or deleting a snapshot) and the map picker sit outside the palette.
-      if (target?.closest?.('.atlas-text-dialog-backdrop, .atlas-map-picker-container')) return false;
+      // Dialogs opened from a page (naming or deleting a snapshot), the map picker and Appearance's ring panel sit outside the palette.
+      if (target?.closest?.('.atlas-text-dialog-backdrop, .atlas-map-picker-container, .atlas-ring-popover')) return false;
 
       // Don't close if clicking on Obsidian menu elements
       if (target?.closest?.('.menu') ||

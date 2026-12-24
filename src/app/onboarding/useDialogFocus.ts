@@ -1,4 +1,8 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { isElement } from '../utils/guards';
+
+/** What a dialog's page opens over it, in the window's body (the welcome wizard's ring panel, its menus and questions): the keys pressed there are its own. */
+const OVER_THE_DIALOG = '.atlas-ring-popover, .atlas-ring-menu, .atlas-text-dialog-backdrop';
 
 /**
  * Escape belongs to the top dialog; Tab stays inside it and focus returns on dismissal. Keys are heard in the window
@@ -21,6 +25,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, onClose: () =
     focus();
     const frame = win.requestAnimationFrame(focus);
     const keydown = (event: KeyboardEvent): void => {
+      if (isElement(event.target) && event.target.closest(OVER_THE_DIALOG)) return;
       if (event.key === 'Escape') {
         event.preventDefault(); event.stopImmediatePropagation(); onClose();
       } else if (event.key === 'Tab') {
