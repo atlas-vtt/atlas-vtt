@@ -2,7 +2,8 @@ import { dataUrlToArrayBuffer } from '../../audio/dataUrl';
 import { resumeOnGesture } from '../../sound/engine/audioUnlock';
 import { followOutputDevice, forgetOutputFollower } from '../../sound/engine/outputDevice';
 import cast from '../../sounds/dice-sfx/cast.mp3?inline';
-import wheel from '../../sounds/dice-sfx/wheel.mp3?inline';
+import wheel1 from '../../sounds/dice-sfx/wheel-1.mp3?inline';
+import wheel2 from '../../sounds/dice-sfx/wheel-2.mp3?inline';
 import spin from '../../sounds/dice-sfx/spin.mp3?inline';
 import wood from '../../sounds/dice-sfx/wood.mp3?inline';
 import metal1 from '../../sounds/dice-sfx/metal-1.mp3?inline';
@@ -21,7 +22,7 @@ import glass from '../../sounds/dice-sfx/impactglass-light-002.mp3?inline';
 
 export const POOLS = {
   cast: [cast],
-  wheel: [wheel],
+  wheel: [wheel1, wheel2],
   spin: [spin],
   wood: [wood],
   metal: [metal1, metal2, metal3],
@@ -122,18 +123,22 @@ export interface Voice {
   when?: number;
   pan?: number;
   lowpass?: number;
-  highpass?: number;
+  /** A pair opens thin and lets the low end in by the time given. */
+  highpass?: number | { from: number; to: number; at: number };
   highShelf?: { frequency: number; gainDb: number; hold: number; end: number };
   attack?: number;
   decay?: number;
-  loop?: { until: number; release: number; follow: (pan: AudioParam) => void };
+  /** Holds the level until `from`, then fades out and stops at `to`. */
+  fade?: { from: number; to: number };
+  /** Hands out the position, for a voice that moves while it plays. */
+  follow?: (pan: AudioParam) => void;
   offset?: number;
   /** Cards already include the effects and dice settings. Bypass the 3D slider for them. */
   cardVolume?: number | undefined;
 }
 
 export function voice({
-  urls, rate, gain, when, pan = 0, lowpass, highpass, highShelf, decay, loop, offset = 0,
+  urls, rate, gain, when, pan = 0, lowpass, highpass, highShelf, decay, fade, follow, offset = 0,
   attack = offset > 0 ? 0.012 : 0, cardVolume,
 }: Voice): (() => void) | null {
   const c = ctx;
@@ -154,10 +159,9 @@ export function voice({
   } else {
     env.gain.setValueAtTime(level, at);
   }
-  if (loop) {
-    source.loop = true;
-    env.gain.setValueAtTime(level, loop.until - loop.release);
-    env.gain.linearRampToValueAtTime(0, loop.until);
+  if (fade) {
+    env.gain.setValueAtTime(level, fade.from);
+    env.gain.linearRampToValueAtTime(0, fade.to);
   } else if (decay !== undefined) {
     env.gain.exponentialRampToValueAtTime(level * 0.0016, at + decay);
   }
@@ -168,7 +172,11 @@ export function voice({
     if (frequency === undefined) continue;
     const filter = c.createBiquadFilter();
     filter.type = type;
-    filter.frequency.value = frequency;
+    if (typeof frequency === 'number') filter.frequency.value = frequency;
+    else {
+      filter.frequency.setValueAtTime(frequency.from, at);
+      filter.frequency.exponentialRampToValueAtTime(frequency.to, frequency.at);
+    }
     filter.Q.value = 0.7;
     tail = tail.connect(filter);
   }
@@ -182,19 +190,19 @@ export function voice({
     shelf.gain.linearRampToValueAtTime(0, at + highShelf.end / rate);
     tail = tail.connect(shelf);
   }
-  if ((pan !== 0 || loop) && typeof c.createStereoPanner === 'function') {
+  if ((pan !== 0 || follow) && typeof c.createStereoPanner === 'function') {
     const panner = c.createStereoPanner();
     panner.pan.value = Math.max(-1, Math.min(1, pan));
-    if (loop) {
+    if (follow) {
       // Upmix the mono wheel first so centre pan preserves its original level.
       panner.channelCountMode = 'explicit';
-      loop.follow(panner.pan);
+      follow(panner.pan);
     }
     tail = tail.connect(panner);
   }
   tail.connect(cardVolume === undefined ? master : output);
   source.start(at, offset);
-  if (loop) source.stop(loop.until);
+  if (fade) source.stop(fade.to);
   else if (decay !== undefined) source.stop(at + decay + 0.01);
 
   return () => {
