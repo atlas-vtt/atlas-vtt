@@ -23,11 +23,14 @@ import { TokenRotationUI } from '../TokenRotationUI';
 import { TokenResizeUI } from '../TokenResizeUI';
 import type { ConditionDefinition } from '../../types/collectionSettingsTypes';
 import type { MeasurementSettings } from '../../grid/measurementFormat';
+import { deviceProfile } from '../../platform/deviceProfile';
 import { destroyTree } from '../utils/destroyTree';
 import { viewportDocument } from '../utils/viewportDocument';
 import { RESIZE_HANDLE_SIZE, restingTokenUIScale } from './tokenSizing';
 import { levelObjects } from '../../levels/levelObjects';
 import { mapTokens } from '../../tokens/offMap';
+
+const isFinger = (): boolean => deviceProfile().pointer === 'coarse';
 
 export class UIManager {
   private viewport: Viewport;
@@ -131,7 +134,7 @@ export class UIManager {
     }
     
     this.room = new HudRoom({
-      viewport, ui: (tokenId) => this.tokenUIs[tokenId], all: () => Object.keys(this.tokenUIs), touching: (box) => this.tokensTouching(box),
+      viewport, ui: (tokenId) => this.tokenUIs[tokenId], all: () => Object.keys(this.tokenUIs), touching: (box) => this.tokensTouching(box), finger: isFinger,
       position: (tokenId) => {
         const sprite = this.getTokenSprite(tokenId);
         return sprite?.visible ? sprite.position : null;
@@ -192,6 +195,7 @@ export class UIManager {
     ui.measurementProvider = this.measurementProvider;
     ui.tableNameplates = this.tableNameplates;
     ui.zoomProvider = () => this.viewport.scale.x;
+    ui.finger = isFinger;
     ui.onScaleChange = (scale) => this.tokenControlsUI?.setScaleFor(tokenId, scale);
     ui.onExtentChange = () => this.onUIExtentChange?.(tokenId);
     ui.artProvider = () => tokenArtTexture(this.getTokenSprite(tokenId));

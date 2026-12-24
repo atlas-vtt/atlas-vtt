@@ -30,7 +30,6 @@ import { MOTION_NORMAL_MS, MOTION_SLOW_MS, prefersReducedMotion } from '../utils
 import { t } from '../i18n';
 import { squareCorners, uiCorner } from './utils/squareCorners';
 import { drawRaised, type PartBox } from './utils/uiParts';
-import { deviceProfile } from '../platform/deviceProfile';
 import { SELECTION_LOOK } from './selection/selectionGeometry';
 import { fitText } from './token-renderer/hud/fitText';
 import { NameEditor } from './token-renderer/hud/NameEditor';
@@ -220,6 +219,8 @@ export class TokenUIRenderer {
   public measurementProvider: (() => MeasurementSettings) | null = null;
   /** The resources of the map's collection, in the order they show. */
   public resourceDefsProvider: ResourceDefsProvider = () => [];
+  /** Whether the panel is a finger's: its rows as tall as one needs. The view says so (Atlas by the device, the players' page by what chose the token). */
+  public finger: () => boolean = () => false;
   /** Zoom of the view rendering this UI, for screen-sized parts (selected UI, condition card, height chip). */
   public zoomProvider: (() => number) | null = null;
   /** Receives every new UI scale, so the +/- controls can match the bars. */
@@ -557,7 +558,7 @@ export class TokenUIRenderer {
       above: above && (above.maxY - this.currentTokenSize / 2) / scale,
       clearance: Math.max(PANEL.clearance, ring / scale),
       bars: this.resources.keys.length, named: header, restingName: this.restingNameShows() ? this.nameGrowth(scale) : 0,
-      panel, buttons, scale, restingScale: this.restingScale(), finger: deviceProfile().pointer === 'coarse', tuck: this.roomAbove ? 0 : tuck,
+      panel, buttons, scale, restingScale: this.restingScale(), finger: this.finger(), tuck: this.roomAbove ? 0 : tuck,
     });
   }
 
@@ -648,7 +649,7 @@ export class TokenUIRenderer {
     return {
       radius, clearance: (panel?.y ?? 0) * scale, reachUp: Math.max(reach, badges) + clear + (this.heightText ? HeightChip.room / zoom : 0), reachSide: reach + clear,
       halfWidth: ((panel?.width ?? 0) / 2 + (this.wheels.layout().length > 0 ? WHEEL_COLUMN * this.wheelGrowth(panel) : 0)) * scale, height: (panel?.height ?? 0) * scale, header: this.fullName ? 0 : (PANEL.nameRow + PANEL.nameGap) * scale,
-      wings: this.wheels.layout().length > 0 && deviceProfile().pointer !== 'coarse' ? STEPPER_WINGS * scale : 0,
+      wings: this.wheels.layout().length > 0 && !this.finger() ? STEPPER_WINGS * scale : 0,
     };
   }
 
@@ -698,7 +699,7 @@ export class TokenUIRenderer {
   public getBarsHalfWidth(): number {
     if (!this.resources.view.visible || this.resources.keys.length === 0) return 0;
     const [share, scale] = this.settledSize();
-    return (share === 1 ? panelHalfWidth(deviceProfile().pointer === 'coarse', 1) : this.restingBarWidth() / 2) * scale;
+    return (share === 1 ? panelHalfWidth(this.finger(), 1) : this.restingBarWidth() / 2) * scale;
   }
 
   /** The panel's share and the scale the selected token's UI settles at: its panel's alone, at rest in a group. */
@@ -999,7 +1000,7 @@ export class TokenUIRenderer {
   private placeBelow(panel: number, buttons: number, scale: number): void {
     const layout = this.layout = this.layoutAt(panel, buttons, scale);
     this.panel.show(layout.panel, panel);
-    const large = deviceProfile().pointer === 'coarse' ? buttons : 0;
+    const large = this.finger() ? buttons : 0;
     const away = this.tuck.value * (1 - (layout.panel ? panel : 0));
     const { over, alpha } = this.roomAbove ? crossing(away) : { over: false, alpha: 1 };
     this.resources.view.alpha = alpha;

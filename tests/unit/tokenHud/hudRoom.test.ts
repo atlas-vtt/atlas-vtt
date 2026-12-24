@@ -28,7 +28,7 @@ function table(places: Record<string, [number, number]>, view = WIDE): { room: H
   const at = (id: string): { x: number; y: number } => ({ x: places[id]![0], y: places[id]![1] });
   const room = new HudRoom({
     viewport: { scale: { x: 1 }, ...view } as unknown as Viewport,
-    ui: (id) => uis.get(id), position: at, all: () => Object.keys(places),
+    ui: (id) => uis.get(id), position: at, finger: () => false, all: () => Object.keys(places),
     touching: (box) => Object.keys(places).filter((id) => at(id).x + 40 > box.minX && at(id).x - 40 < box.maxX && at(id).y + 70 > box.minY && at(id).y - 40 < box.maxY),
   });
   return { room, aside, tucked, names, above };
