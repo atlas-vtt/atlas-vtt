@@ -26,13 +26,12 @@ export function rollStart(seconds = 1.75): number {
     const now = c.currentTime;
     if (end <= now) return;
     if (now - start < 0.12) {
-      // Tame the spring's metallic ring, then let the wheel clicks through.
-      // The recording swells into a low cloth swish after its clicks. Heard on
-      // every throw it tires the ear, so the wheel takes over before it.
+      // Every roll opens with this, so it nudges more than it snaps. The recording
+      // rings like a spring near 9.7 kHz and later swells into a low cloth swish.
+      // The lowpass takes the one, the wheel takes over before the other.
       play({
-        urls: POOLS.cast, gain: 0.6 * jitter(0.16), rate: jitter(0.074), attack: 0.006,
-        highpass: 180, fade: { from: now + 0.24, to: now + 0.46 },
-        highShelf: { frequency: 3600, gainDb: -10, hold: 0.17, end: 0.235 },
+        urls: POOLS.cast, gain: 0.42 * jitter(0.16), rate: 0.9 * jitter(0.074), attack: 0.014,
+        highpass: 180, lowpass: 1150, fade: { from: now + 0.2, to: now + 0.46 },
       });
     }
 

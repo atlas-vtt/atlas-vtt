@@ -63,17 +63,17 @@ describe('dice rendered through Web Audio', () => {
     vi.restoreAllMocks();
   });
 
-  it.each([0.75, 1.65, 3.2])('opens with a snap that fades into the spin of a %s second throw', async (duration) => {
+  it.each([0.75, 1.65, 2.1])('opens with a soft nudge that fades into the spin of a %s second throw', async (duration) => {
     rollStart(duration);
     const mix = await context.startRendering();
     const edge = await bandLevel(mix, 'highpass', 1150);
     const treble = await bandLevel(mix, 'highpass', 6000);
     const launch = mix.getChannelData(0);
-    expect(treble(0.02, 0.067)).toBeLessThan(0.35 * rms(launch, 0.02, 0.067));
-    expect(treble(0.08, 0.125)).toBeLessThan(0.36 * rms(launch, 0.08, 0.125));
+    expect(treble(0.02, 0.067)).toBeLessThan(0.1 * rms(launch, 0.02, 0.067));
+    expect(treble(0.08, 0.125)).toBeLessThan(0.1 * rms(launch, 0.08, 0.125));
     const snap = edge(0.02, 0.067);
     const shimmer = edge(0.08, 0.125);
-    expect(snap).toBeGreaterThan(0.006);
+    expect(snap).toBeGreaterThan(0.003);
     expect(snap).toBeGreaterThan(1.5 * shimmer);
     expect(edge(0.238, 0.283)).toBeGreaterThan(0.002);
     for (const channel of [0, 1]) {
@@ -157,8 +157,8 @@ describe('dice rendered through Web Audio', () => {
     const bass = await bandLevel(mix, 'lowpass', 140);
     expect(bass(1, 1.17)).toBeLessThan(0.022);
     for (const channel of [0, 1]) {
-      expect(peak(mix, channel, 1, 1.1)).toBeGreaterThan(0.07);
-      expect(peak(mix, channel, 1, 1.1)).toBeLessThan(0.21);
+      expect(peak(mix, channel, 1, 1.1)).toBeGreaterThan(0.04);
+      expect(peak(mix, channel, 1, 1.1)).toBeLessThan(0.14);
     }
   });
 
@@ -230,7 +230,7 @@ describe('dice rendered through Web Audio', () => {
     rollEnd(roll);
     await resume();
     const mix = await rendered;
-    expect(rms(mix.getChannelData(0), 0.2, 0.33)).toBeGreaterThan(0.005);
+    expect(rms(mix.getChannelData(0), 0.2, 0.33)).toBeGreaterThan(0.003);
     expect(peak(mix, 0, 0.37)).toBe(0);
     expect(peak(mix, 1, 0.37)).toBe(0);
   });
