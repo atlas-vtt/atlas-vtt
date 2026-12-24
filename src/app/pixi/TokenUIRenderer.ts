@@ -200,9 +200,9 @@ export class TokenUIRenderer implements HudInRoom {
   public measurementProvider: (() => MeasurementSettings) | null = null;
   /** The resources of the map's collection, in the order they show. */
   public resourceDefsProvider: ResourceDefsProvider = () => [];
-  /** Whether the panel is a finger's: its rows as tall as one needs. The view says so (Atlas by the device, the players' page by what chose the token). */
+  /** Whether the panel is a finger's: its rows as tall as one needs. The view says so (by the device, or by what chose the token). */
   public finger: () => boolean = () => false;
-  /** The resting name is written whole, however long: a player's page shows the token under the mouse so, above its neighbours. Read on `update`. */
+  /** The resting name is written whole, however long, as for a token under the mouse whose name lies above its neighbours'. Read on `update`. */
   public wholeName = false;
   /** Zoom of the view rendering this UI, for screen-sized parts (selected UI, condition card, height chip). */
   public zoomProvider: (() => number) | null = null;
@@ -382,6 +382,7 @@ export class TokenUIRenderer implements HudInRoom {
     this.hasContent = hasResources || showNameplate || hasConditions || heightText !== '';
     this.container.visible = this.hasContent && !this.hiddenWithToken;
     if (!this.hasContent) {
+      this.followBars();
       this.layoutUIScale();
       return;
     }
@@ -400,6 +401,7 @@ export class TokenUIRenderer implements HudInRoom {
     const hasDisplayName = showNameplate && !!displayName;
     this.nameBadge.visible = hasDisplayName && !isHidden; // Only show if enabled, has name, and not hidden
     this.nameText.visible = hasDisplayName && !isHidden; // Only show if enabled, has name, and not hidden
+    this.followBars();
     // The wheels stand clear of the bars and nameplate just drawn
     this.layoutUIScale();
   }
@@ -594,6 +596,11 @@ export class TokenUIRenderer implements HudInRoom {
     if (transition.targetValue === target) return;
     if (prefersReducedMotion(this.doc.body)) transition.jumpTo(target);
     else transition.animateTo(target);
+  }
+
+  /** The bars of a token that is selected or read came or went, and its panel with them. */
+  private followBars(): void {
+    if (this.opensPanel() !== this.panelOpen) this.housePanel();
   }
 
   /** Opens the panel where it has room, once as it opens; told that it closed, whoever gave way comes back. */
