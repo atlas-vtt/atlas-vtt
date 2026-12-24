@@ -222,6 +222,20 @@ describe('an inventory as the GM keeps it', () => {
     });
   });
 
+  it('keeps its list of finds in place while the GM types, and starts at the first find with every letter', async () => {
+    const field = screen.getByRole('combobox');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'Tor' } });
+    const list = await screen.findByRole('listbox');
+    const byHand = screen.getByRole('option', { name: /by hand/ });
+    fireEvent.keyDown(field, { key: 'ArrowUp' });
+    expect(byHand.getAttribute('aria-selected')).toBe('true');
+    fireEvent.change(field, { target: { value: 'Torn' } });
+    expect(screen.getByRole('listbox')).toBe(list);
+    expect(screen.getByRole('option', { name: 'Write “Torn” by hand' })).toBe(byHand);
+    expect(screen.getAllByRole('option')[0]?.getAttribute('aria-selected')).toBe('true');
+  });
+
   it('adds an item written by hand with what the GM says of it', async () => {
     fireEvent.focus(screen.getByRole('combobox'));
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Torn letter' } });
