@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { playDiceReveal } from '../../src/app/audio/diceRevealSound';
 import { audio, prime, setDiceVolume } from '../../src/app/dice3d/audio/diceSamples';
 import { bank, bounce, disposeDiceSounds, rattle, resultSound, reveal, rollEnd, rollStart, trackRoll } from '../../src/app/dice3d/audio/diceSounds';
-import { LANDED_AT, makeDie } from '../../src/app/dice3d/dieMotion';
+import { makeDie } from '../../src/app/dice3d/dieMotion';
 import { seededRandom } from '../../src/app/dice3d/atlasCell';
 import { resetAudioUnlock } from '../../src/app/sound/engine/audioUnlock';
 
@@ -27,14 +27,13 @@ function rms(data: Float32Array, from: number, to: number): number {
   return Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
 }
 
-async function bandLevel(mix: AudioBuffer, type: BiquadFilterType, hz: number, q = 1): Promise<(from: number, to: number) => number> {
+async function bandLevel(mix: AudioBuffer, type: BiquadFilterType, hz: number): Promise<(from: number, to: number) => number> {
   const render = new OfflineAudioContext(2, mix.length, RATE);
   const source = render.createBufferSource();
   source.buffer = mix;
   const filter = render.createBiquadFilter();
   filter.type = type;
   filter.frequency.value = hz;
-  filter.Q.value = q;
   source.connect(filter).connect(render.destination);
   source.start();
   const data = (await render.startRendering()).getChannelData(0);
@@ -64,36 +63,14 @@ describe('dice rendered through Web Audio', () => {
     vi.restoreAllMocks();
   });
 
-  async function flight(duration: number, { cross = false, land = false } = {}): Promise<AudioBuffer> {
-    const roll = rollStart(duration);
-    const anim = makeDie(seededRandom(42));
-    anim.phase = 'throw';
-    anim.tour.duration = duration / LANDED_AT;
-    const steps = Array.from({ length: Math.round(duration * 60) }, (_, i) => context.suspend((i + 1) / 60));
-    const rendered = context.startRendering();
-    for (const [i, step] of steps.entries()) {
-      await step;
-      anim.t = (i + 1) / 60;
-      const side = cross ? (anim.t < 1 ? -1 : 1) : 0;
-      anim.p = [side * anim.tour.wallX, 0, 0];
-      anim.w = [0, cross ? (anim.t < 1 ? 16 : anim.t < 1.7 ? 8 : 0) * Math.PI : 44, 0];
-      trackRoll(roll, [{ anim }], 1, 1 / 60);
-      if (land && i === steps.length - 1) {
-        rollEnd(roll);
-        reveal(null);
-      }
-      await OfflineAudioContext.prototype.resume.call(context);
-    }
-    return rendered;
-  }
-
   it.each([0.75, 1.65, 3.2])('opens with a snap that fades into the spin of a %s second throw', async (duration) => {
-    const mix = await flight(duration);
+    rollStart(duration);
+    const mix = await context.startRendering();
     const edge = await bandLevel(mix, 'highpass', 1150);
     const treble = await bandLevel(mix, 'highpass', 6000);
     const launch = mix.getChannelData(0);
     expect(treble(0.02, 0.067)).toBeLessThan(0.35 * rms(launch, 0.02, 0.067));
-    expect(treble(0.08, 0.125)).toBeLessThan(0.30 * rms(launch, 0.08, 0.125));
+    expect(treble(0.08, 0.125)).toBeLessThan(0.28 * rms(launch, 0.08, 0.125));
     const snap = edge(0.02, 0.067);
     const shimmer = edge(0.08, 0.125);
     expect(snap).toBeGreaterThan(0.01);
@@ -111,7 +88,8 @@ describe('dice rendered through Web Audio', () => {
   });
 
   it.each([1.6, 3.2])('keeps the wheel audible through the sweep of a %s second throw', async (duration) => {
-    const mix = await flight(duration);
+    rollStart(duration);
+    const mix = await context.startRendering();
     const wheel = await bandLevel(mix, 'highpass', 1800);
     const sweep = await bandLevel(mix, 'lowpass', 400);
     for (let from = 0.55; from < duration - 0.4; from += 0.15) {
@@ -122,22 +100,30 @@ describe('dice rendered through Web Audio', () => {
     expect(wheel(duration + 0.12, duration + 0.25)).toBeLessThan(0.0001);
   });
 
-  it('spaces the audible clicks farther apart across the tray and stops them at zero spin', async () => {
-    const mix = await flight(3.2, { cross: true });
-    const edge = await bandLevel(mix, 'highpass', 4600);
-    const clicks = (from: number, to: number): number => {
-      let count = 0;
-      for (let t = from; t < to; t += 0.002) {
-        if (edge(t, t + 0.002) <= 0.003) continue;
-        count++;
-        t += 0.016;
-      }
-      return count;
-    };
-    expect(clicks(0.154, 0.404)).toBe(8);
-    expect(clicks(0.48, 0.98)).toBe(16);
-    expect(clicks(1.12, 1.62)).toBe(8);
-    expect(clicks(1.8, 3.2)).toBe(0);
+  it('keeps the wheel running as the die crosses the tray and stops turning', async () => {
+    const roll = rollStart(3.2);
+    const anim = makeDie(seededRandom(42));
+    anim.phase = 'throw';
+    anim.p = [-anim.tour.wallX, 0, 0];
+    anim.w = [0, 36, 0];
+    trackRoll(roll, [{ anim }]);
+    const crossing = context.suspend(1);
+    const stopped = context.suspend(1.6);
+    const rendered = context.startRendering();
+    await crossing;
+    anim.p = [anim.tour.wallX, 0, 0];
+    anim.w = [0, 0, 19];
+    trackRoll(roll, [{ anim }]);
+    await OfflineAudioContext.prototype.resume.call(context);
+    await stopped;
+    anim.w = [0, 0, 0];
+    trackRoll(roll, [{ anim }]);
+    await OfflineAudioContext.prototype.resume.call(context);
+    const mix = await rendered;
+    const wheel = await bandLevel(mix, 'highpass', 1800);
+    for (let from = 1.65; from < 2.8; from += 0.15) {
+      expect(wheel(from, from + 0.15)).toBeGreaterThan(0.0045);
+    }
     const left = mix.getChannelData(0);
     const right = mix.getChannelData(1);
     expect(rms(left, 0.65, 0.96)).toBeGreaterThan(rms(right, 0.65, 0.96));
@@ -161,7 +147,15 @@ describe('dice rendered through Web Audio', () => {
   });
 
   it('keeps the wheel and rising edges clear over light bass', async () => {
-    const mix = await flight(1.6, { land: true });
+    const roll = rollStart(1.6);
+    const resume = OfflineAudioContext.prototype.resume.bind(context);
+    const landed = context.suspend(1.6);
+    const rendered = context.startRendering();
+    await landed;
+    rollEnd(roll);
+    reveal(null);
+    await resume();
+    const mix = await rendered;
     const bass = await bandLevel(mix, 'lowpass', 140);
     const body = await bandLevel(mix, 'bandpass', 480);
     const edges = await bandLevel(mix, 'highpass', 3400);
