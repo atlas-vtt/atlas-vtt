@@ -30,18 +30,19 @@ export function rollStart(seconds = 1.75): number {
       // rings like a spring near 9.7 kHz and later swells into a low cloth swish.
       // The lowpass takes the one, the wheel takes over before the other.
       play({
-        urls: POOLS.cast, gain: 0.42 * jitter(0.16), rate: 0.9 * jitter(0.074), attack: 0.014,
-        highpass: 180, lowpass: 1150, fade: { from: now + 0.2, to: now + 0.46 },
+        urls: POOLS.cast, gain: 0.52 * jitter(0.16), rate: 0.95 * jitter(0.074), attack: 0.01,
+        highpass: 180, lowpass: 1800, fade: { from: now + 0.2, to: now + 0.46 },
       });
     }
 
     // The recording's clicks spread out until contact. Playing its end against the
     // landing keeps them with the die on a throw of any length.
     const rate = jitter(0.046);
-    const wheelStart = Math.max(now, start + 0.08, end - WHEEL_SECONDS / rate);
+    const wheelStart = Math.max(now, start + 0.06, end - WHEEL_SECONDS / rate);
     play({
-      urls: POOLS.wheel, rate, when: wheelStart, gain: 0.17 * jitter(0.12), lowpass: 2400,
-      attack: Math.min(0.32, (end - wheelStart) * 0.4),
+      urls: POOLS.wheel, rate, when: wheelStart, gain: 0.3 * jitter(0.12), lowpass: 2400,
+      // Loudest as the die leaves the hand, and still just there as it lands.
+      attack: 0.05, fade: { from: wheelStart + 0.05, to: end + (end - wheelStart) * 0.35 },
       offset: Math.max(0, WHEEL_SECONDS - (end - wheelStart) * rate),
       follow: (pan) => { wheel = { clock: c, pan, until: end }; },
     });
