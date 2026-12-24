@@ -47,14 +47,14 @@ export function rollStart(seconds = 1.75): number {
       follow: (pan) => { wheel = { clock: c, pan, until: end }; },
     });
 
-    // A warm breath of cloth under the clicks builds the tension: it grows until the
-    // die lands and breaks off there. Its low end stays out, so it can press without booming.
+    // A deep breath of cloth under the clicks builds the tension: it sets in with the
+    // throw, grows until the die lands and breaks off there.
     const slow = 0.84 * jitter(0.1);
-    const breathStart = Math.max(now, start + 0.14, end - BREATH_SECONDS / slow);
+    const breathStart = Math.max(now, end - BREATH_SECONDS / slow);
     const span = end - breathStart;
     play({
       urls: POOLS.spin, rate: slow, when: breathStart, gain: 0.5 * jitter(0.16),
-      highpass: 330, lowpass: 620 * jitter(0.3), attack: span,
+      highpass: 85, lowpass: 3000 * jitter(0.3), attack: span,
       // The recording swells of its own accord towards its last flick.
       offset: BREATH_SECONDS - span * slow,
     });

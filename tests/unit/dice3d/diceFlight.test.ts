@@ -44,6 +44,11 @@ describe('dice in flight', () => {
     const wheel = wheels[0]!;
     expect(wheel.when! + (2.4 - wheel.offset!) / wheel.rate).toBeCloseTo(duration);
     expect(wheel.when! + wheel.attack!).toBeLessThan(duration * 0.6);
+    // Full at the release, then down all the way, and still heard at the landing.
+    expect(wheel.fade!.from).toBeCloseTo(wheel.when! + wheel.attack!);
+    const left = (wheel.fade!.to - duration) / (wheel.fade!.to - wheel.fade!.from);
+    expect(left).toBeGreaterThan(0.2);
+    expect(left).toBeLessThan(0.35);
     const launch = voices.find((layer) => layer.urls[0] === 'cast')!;
     if (duration < 2.4) expect(wheel.when).toBeLessThan(launch.fade!.from);
   });
