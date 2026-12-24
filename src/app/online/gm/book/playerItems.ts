@@ -1,8 +1,12 @@
 import { copyIds, itemsAdded, roomFor, type ItemAddMessage } from '../../protocol/index.ts';
+import { itemForPlayers, itemsForPlayers } from './bookItem.ts';
 import { withItems } from './bookHoldings.ts';
 import type { StoredBook, StoredItem } from './bookStore.ts';
 
-/** A book with what a player added to it, and how many copies of it there was room for. */
+/** How many of `coming` a player may put into a book: as their page counts it, so nothing they do not see of it counts. */
+export const roomForPlayer = (book: StoredBook, coming: readonly StoredItem[]): number => roomFor(itemsForPlayers(book.items), coming.map(itemForPlayers));
+
+/** A book with what a player added to it, and how many copies of it there was room for; the same book where it was there already. */
 export interface PlayerAdded {
   readonly book: StoredBook;
   readonly added: number;
@@ -14,10 +18,9 @@ export interface PlayerAdded {
  */
 export function withPlayerItems(book: StoredBook, message: ItemAddMessage, by: string, at: number): PlayerAdded | null {
   const known = new Set(copyIds(message.id, message.count));
-  const there = book.items.filter(({ id }) => known.has(id)).length;
-  if (there > 0) return { book, added: there };
+  if (book.items.some(({ id }) => known.has(id))) return { book, added: message.count };
   const copies = itemsAdded(message, at).map((item): StoredItem => ({ ...item, by }));
-  const added = roomFor(book.items, copies);
+  const added = roomForPlayer(book, copies);
   const filled = added === 0 ? null : withItems(book, copies.slice(0, added));
   return filled === null ? null : { book: filled, added };
 }

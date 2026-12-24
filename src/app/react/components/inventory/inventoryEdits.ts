@@ -20,7 +20,9 @@ export function changeQuantity(app: App, place: InventoryPlace, stack: HeldStack
     const held = stack.ids.filter((id) => book.items.some((item) => item.id === id));
     if (held.length === 0) return null;
     if (change < 0) return withoutItems(book, held.slice(Math.max(1, held.length + change)));
-    return withItems(book, Array.from({ length: Math.min(change, roomIn(book)) }, (): StoredItem => ({ ...stack.item, id: newItemId(), at: now })));
+    // The copies are the GM's, whoever wrote the item.
+    const { by: _by, ...item } = stack.item;
+    return withItems(book, Array.from({ length: Math.min(change, roomIn(book)) }, (): StoredItem => ({ ...item, id: newItemId(), at: now })));
   });
 }
 

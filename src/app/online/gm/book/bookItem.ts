@@ -1,4 +1,4 @@
-import { MAX_BOOK_TITLE, MAX_ITEM_PROPERTIES, MAX_ITEM_TEXT, MAX_ITEM_VALUE, parseBookItem, type BookItem } from '../../protocol/index.ts';
+import { itemSize, MAX_BOOK_TITLE, MAX_ITEM_PROPERTIES, MAX_ITEM_TEXT, MAX_ITEM_VALUE, parseBookItem, type BookItem } from '../../protocol/index.ts';
 import { lootForPlayers } from '../../../loot/lootForPlayers';
 import { rarityTone } from '../../../loot/lootRarity';
 import type { LootDraw } from '../../../loot/lootRoller';
@@ -32,14 +32,14 @@ export function bookItemOf(draw: LootDraw, id: string, at: number): BookItem | n
   });
 }
 
-const shownItems = new WeakMap<BookItem, BookItem>();
+const readItems = new WeakMap<BookItem, BookItem>();
 
 /**
  * An item of a book as it leaves for a player, read again as one that is handed out now (`bookItemOf`): a book an older
  * Atlas wrote holds items with the GM's comments in them. The book itself keeps them, and who of the players wrote an item.
  */
 export function itemForPlayers(item: BookItem): BookItem {
-  let shown = shownItems.get(item);
+  let shown = readItems.get(item);
   if (shown === undefined) {
     const { id, at, name, type, rarity, tone, price, description, properties } = item;
     const draw: LootDraw = {
@@ -47,7 +47,30 @@ export function itemForPlayers(item: BookItem): BookItem {
       ...(type !== null && { type }), ...(rarity !== null && { rarity }), ...(tone !== null && { tone }), ...(price !== null && { price }), ...(description !== null && { description }),
     };
     shown = bookItemOf(draw, id, at) ?? { ...item, name: UNNAMED, type: null, rarity: null, price: null, description: null, properties: [] };
-    shownItems.set(item, shown);
+    readItems.set(item, shown);
   }
   return shown;
+}
+
+/** The most room (`itemSize`) the items of one message take, well below the relay's frame (`MAX_GM_FRAME`), over which it cuts the GM off. */
+export const MAX_SENT_ITEMS = 240 * 1024;
+
+/** An item as its line shows it, without what its card says. */
+const lineAlone = (item: BookItem): BookItem => ({ ...item, description: null, properties: [] });
+
+/**
+ * The items of an inventory as they leave for players, never more than `most` in all: players fill none so
+ * far (`roomFor`), a GM may. Every item is among them; those whose text has no room any more, the first
+ * first, go without it.
+ */
+export function itemsForPlayers(items: readonly BookItem[], most = MAX_SENT_ITEMS): BookItem[] {
+  const shown = items.map(itemForPlayers);
+  let left = most - shown.reduce((sum, item) => sum + itemSize(item), 0);
+  if (left >= 0) return shown;
+  return shown.map((item) => {
+    if (left >= 0) return item;
+    const line = lineAlone(item);
+    left += itemSize(item) - itemSize(line);
+    return line;
+  });
 }

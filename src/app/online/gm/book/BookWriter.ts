@@ -92,10 +92,13 @@ export class BookWriter {
 
   /** Puts an item the player wrote into their character's bag, and marks it as theirs for the GM. */
   private addItems(from: string, key: string, message: ItemAddMessage, done: (outcome: WriteOutcome) => void): void {
-    const outcome = withPlayerItems(this.at.shelf.of(key), message, from, this.ports.atlas.clock());
+    const before = this.at.shelf.of(key);
+    const outcome = withPlayerItems(before, message, from, this.ports.atlas.clock());
     if (outcome === null) return done('refused');
     this.at.shelf.keep(key, outcome.book);
     done('taken');
+    // It was there already, and some of its copies may be gone since.
+    if (outcome.book === before) return this.at.party.sendBag(from, key);
     this.at.party.addedShort(from, key, message, outcome.added);
   }
 

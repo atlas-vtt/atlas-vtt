@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  copyIds, GM_LEVEL, isPlayerBookType, ITEM_ADD_GM_LEVEL, itemsAdded, MAX_BOOK_ITEMS, MAX_BOOK_TITLE, MAX_FIELD_TEXT, MAX_GM_FRAME, MAX_INVENTORY_TEXT, parseBookItem, parseNewItem, parsePlayerBookMessage, plainItemText, roomFor, type BookItem,
+  copyIds, GM_LEVEL, isInventoryFull, isPlayerBookType, ITEM_ADD_GM_LEVEL, itemsAdded, itemSize, MAX_BOOK_ITEMS, MAX_BOOK_TITLE, MAX_FIELD_TEXT, MAX_GM_FRAME, MAX_INVENTORY_TEXT, parseBookItem, parseNewItem, parsePlayerBookMessage, plainItemText, roomFor, type BookItem,
 } from '../../../../src/app/online/protocol/index.ts';
 import { itemForPlayers } from '../../../../src/app/online/gm/book/bookItem.ts';
 import { noteLinkTargets } from '../../../../src/app/services/noteLinkTargets';
@@ -89,8 +89,18 @@ describe('the room of an inventory', () => {
     expect(room).toBeLessThan(MAX_BOOK_ITEMS);
     const sent = JSON.stringify(long.slice(0, room)).length;
     expect(sent).toBeLessThanOrEqual(MAX_INVENTORY_TEXT);
+    // Never less than an item really takes, or the frame would not hold what the count allows.
+    for (const each of [item(1), item(2, 'x'), { ...long[0]!, at: Date.now(), type: 'Gear', rarity: 'Rare', tone: 'legendary' as const, price: '1 gp', properties: [{ label: 'Weight', value: '1 lb' }] }]) expect(itemSize(each)).toBeGreaterThan(JSON.stringify(each).length);
     expect(sent).toBeLessThan(MAX_GM_FRAME);
     expect(roomFor(long.slice(0, room), long.slice(room))).toBe(0);
     expect(roomFor(long.slice(0, room - 1), long.slice(room))).toBe(1);
+  });
+
+  it('is used up by items or by characters, whatever an item\'s clock says and in whichever order its fields stand', () => {
+    expect([0, MAX_BOOK_ITEMS - 1, MAX_BOOK_ITEMS].map((count) => isInventoryFull(Array.from({ length: count }, (_, at) => item(at))))).toEqual([false, false, true]);
+    const long = Array.from({ length: 60 }, (_, count) => item(count, 'x'.repeat(4000)));
+    expect([isInventoryFull(long.slice(0, 40)), isInventoryFull(long)]).toEqual([false, true]);
+    const { id, name, ...rest } = item(1, 'words');
+    expect(itemSize({ ...rest, at: Date.now(), name, id })).toBe(itemSize(item(1, 'words')));
   });
 });

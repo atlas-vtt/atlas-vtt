@@ -1,5 +1,5 @@
 import { samePurse, type GmMessage, type ItemAddMessage, type PartyInventory, type PartyMove, type PartyRefusal, type PurseRow } from '../../protocol/index.ts';
-import { itemForPlayers } from './bookItem.ts';
+import { itemForPlayers, itemsForPlayers } from './bookItem.ts';
 import type { BookShelf } from './BookShelf.ts';
 import type { BookChange } from './campaignBookSource.ts';
 import type { StoredBook } from './bookStore.ts';
@@ -87,7 +87,7 @@ export class PartyShare {
     this.short(player, message, outcome.added);
   }
 
-  /** The page that added an item shows more copies than there was room for: it is sent the bag they went into, and told. */
+  /** The page that added an item to the character `key` shows more copies than there was room for: it is sent the bag they went into, and told. */
   addedShort(player: string, key: string, message: ItemAddMessage, added: number): void {
     if (added === message.count) return;
     this.sendBag(player, key);
@@ -95,7 +95,7 @@ export class PartyShare {
   }
 
   private short(player: string, { id, count }: ItemAddMessage, added: number): void {
-    if (added < count) this.refuse(player, 'full', id, added);
+    if (added < count) this.refuse(player, 'full', id, added, count);
   }
 
   /** Something was put into the party's inventory through the table. */
@@ -118,18 +118,18 @@ export class PartyShare {
   sendBag(player: string, key: string): void {
     if (!this.readers.has(player)) return this.ports.sendBook(player);
     const { items, purse, slots, equipped } = this.shelf.of(key);
-    this.ports.send({ t: 'book-bag', bag: { items: items.map(itemForPlayers), purse, slots, equipped } }, player);
+    this.ports.send({ t: 'book-bag', bag: { items: itemsForPlayers(items), purse, slots, equipped } }, player);
   }
 
-  /** Tells a player why what they asked for was not done, or that only `moved` of its copies went; `item`: the first copy it named. */
-  private refuse(player: string, reason: PartyRefusal, item: string | undefined, moved = 0): void {
-    this.ports.send({ t: 'book-party-refused', reason, ...(item !== undefined && { item }), ...(moved > 0 && { moved }) }, player);
+  /** Tells a player why what they asked for was not done, or that only `moved` of its copies went, of an item they added `of` so many; `item`: the first copy it named. */
+  private refuse(player: string, reason: PartyRefusal, item: string | undefined, moved = 0, of = 0): void {
+    this.ports.send({ t: 'book-party-refused', reason, ...(item !== undefined && { item }), ...(moved > 0 && { moved }), ...(of > 0 && { of }) }, player);
   }
 
   /** The party's inventory as it is now, and as text, which tells whether a player has it already. */
   private kept(): { readonly party: PartyInventory; readonly text: string } {
     const { items: kept, purse } = this.shelf.of(PARTY_BOOK);
-    const items = kept.map(itemForPlayers);
+    const items = itemsForPlayers(kept);
     return { party: { items, purse }, text: JSON.stringify([items, purse]) };
   }
 

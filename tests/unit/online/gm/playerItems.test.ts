@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bookIn, BOOKS_LAYOUT, emptyBooks, withBook } from '../../../../src/app/campaigns/players/booksFile';
-import { MAX_BOOK_ITEMS, parseGmMessage, type BookItem, type NoteLinks as SentLinks } from '../../../../src/app/online/protocol/index.ts';
+import { MAX_BOOK_ITEMS, itemsAdded, MAX_GM_FRAME, parseGmMessage, roomFor, type BookItem, type NoteLinks as SentLinks } from '../../../../src/app/online/protocol/index.ts';
 import { BOOK_BURST, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { withItems } from '../../../../src/app/online/gm/book/bookHoldings.ts';
 import { EMPTY_BOOK, type StoredBook, type StoredItem } from '../../../../src/app/online/gm/book/bookStore.ts';
-import { PARTY_BOOK } from '../../../../src/app/online/gm/book/partyMoves.ts';
+import { afterPartyMove, moveItems, PARTY_BOOK } from '../../../../src/app/online/gm/book/partyMoves.ts';
 import { setNoteLinkGate } from '../../../../src/app/online/gm/book/noteLinkGate.ts';
+import { itemsForPlayers } from '../../../../src/app/online/gm/book/bookItem.ts';
 import { withPlayerItems } from '../../../../src/app/online/gm/book/playerItems.ts';
 import { workspace } from './fakeTable.ts';
 import { ANA, BEN, BRANNOCH, BRANNOCH_BOOK, CAL, MIRA, MIRA_BOOK, openTable, traffic, type OpenTable } from './bookTableHarness.ts';
@@ -130,8 +131,8 @@ describe('the items players add at a running table', () => {
     expect(names(shelf.of(PARTY_BOOK)).slice(-3)).toEqual(['Stone', 'Rope', 'Rope']);
     expect(names(shelf.of(BRANNOCH_BOOK)).slice(-3)).toEqual(['Stone', 'Lamp', 'Lamp']);
     expect(said(table.pages.of(ANA).since(since)).map((body) => ({ ...(body as object), party: undefined, bag: undefined }))).toEqual([
-      { t: 'book-party' }, { t: 'book-party-refused', reason: 'full', item: id(1), moved: 2 },
-      { t: 'book-taken', by: '0a1b2c3d', n: 1, outcome: 'taken' }, { t: 'book-bag' }, { t: 'book-party-refused', reason: 'full', item: id(2), moved: 2 },
+      { t: 'book-party' }, { t: 'book-party-refused', reason: 'full', item: id(1), moved: 2, of: 5 },
+      { t: 'book-taken', by: '0a1b2c3d', n: 1, outcome: 'taken' }, { t: 'book-bag' }, { t: 'book-party-refused', reason: 'full', item: id(2), moved: 2, of: 5 },
     ]);
 
     const full = table.pages.mark();
@@ -142,6 +143,42 @@ describe('the items players add at a running table', () => {
       { t: 'book-party-refused', reason: 'full', item: id(3) }, { t: 'book-taken', by: '0a1b2c3d', n: 2, outcome: 'refused' }, expect.objectContaining({ t: 'book' }),
     ]);
     expect([...names(shelf.of(PARTY_BOOK)), ...names(shelf.of(BRANNOCH_BOOK))]).not.toContain('Bell');
+  });
+
+  it('added again after one of its copies went is no news of missing room, and its page is sent the bag as it is', async () => {
+    table.from(ANA, stamped(add('book-item-add', 1, { name: 'Rope' }, 3), 1));
+    table.from(ANA, stamped({ t: 'book-item-delete', id: id(1) }, 2));
+    await advance(100);
+    const since = table.pages.mark();
+    table.from(ANA, stamped(add('book-item-add', 1, { name: 'Rope' }, 3), 3));
+    await advance(100);
+    expect(said(table.pages.of(ANA).since(since))).toMatchObject([{ t: 'book-taken', outcome: 'taken' }, { t: 'book-bag', bag: { items: [{ name: 'Rope' }, { name: 'Rope' }] } }]);
+    expect(names(shelf.of(BRANNOCH_BOOK))).toEqual(['Rope', 'Rope']);
+  });
+
+  it('reach everyone also where the GM filled an inventory past what one message carries: every item is there, some without their text', async () => {
+    const heavy = Array.from({ length: MAX_BOOK_ITEMS }, (_, count) => given(count + 100, `Tome ${count}`, { description: 'x'.repeat(4000) }));
+    // What went out before: over the frame, for which the relay cuts the GM off.
+    expect(JSON.stringify(heavy).length).toBeGreaterThan(MAX_GM_FRAME);
+    const since = table.pages.mark();
+    for (const key of [BRANNOCH_BOOK, PARTY_BOOK]) shelf.keep(key, withItems(EMPTY_BOOK, heavy)!);
+    for (const player of [ANA, BEN]) table.relay.outbox.leave(player);
+    for (const [player, name] of [[ANA, 'Ana'], [BEN, 'Ben']] as const) table.relay.outbox.join({ id: player, name });
+    await advance(REFUSAL_BOOK_MS);
+    for (const player of [ANA, BEN]) table.from(player, { t: 'book-parts', bag: true });
+    await advance(400);
+    // A move of hers brings Ana her bag, too.
+    table.from(ANA, { t: 'book-party-give', items: [heavy[0]!.id], count: 1 });
+    table.from(ANA, { t: 'book-item-delete', id: heavy[1]!.id });
+    table.from(ANA, { t: 'book-purse', purse: [{ name: 'Gold', amount: 1 }], from: [{ name: 'Gold', amount: 9 }] });
+    await advance(REFUSAL_BOOK_MS);
+    const sent = [ANA, BEN].flatMap((player) => table.pages.of(player).since(since)).filter(({ t }) => ['book', 'book-bag', 'book-party'].includes(t));
+    expect(new Set(sent.map(({ t }) => t))).toEqual(new Set(['book', 'book-bag', 'book-party']));
+    for (const body of sent) expect(JSON.stringify({ to: ANA, body }).length, body.t).toBeLessThan(MAX_GM_FRAME);
+    const party = said(sent).findLast((body) => (body as { t: string }).t === 'book-party') as { party: { items: BookItem[] } };
+    expect(party.party.items.map(({ name }) => name)).toEqual(heavy.map(({ name }) => name));
+    expect(party.party.items.filter(({ description }) => description === null).length).toBeGreaterThan(0);
+    expect(shelf.of(PARTY_BOOK).items).toEqual(heavy);
   });
 
   it('are taken from nobody without a character, and no faster than any other write', async () => {
@@ -203,6 +240,29 @@ describe('the items players add at a running table', () => {
       await advance(400);
       expect(itemLinks(BEN)).toEqual([{ target: 'Secret', id: expect.any(String) }]);
     });
+  });
+});
+
+describe('the room of an inventory', () => {
+  const rope = { t: 'book-item-add', id: id(900), count: 1, item: { name: 'Rope', type: null, price: null, description: null } } as const;
+  const tomes = (count: number, description: string): StoredBook => withItems(EMPTY_BOOK, Array.from({ length: count }, (_, at) => given(at + 1, 'Tome', { description })))!;
+
+  it('counts what players see alone: neither a comment of the GM\'s nor who wrote an item takes any of it', () => {
+    const secret = tomes(60, `Old. %%${'s'.repeat(3900)}%%`);
+    expect(JSON.stringify(secret).length).toBeGreaterThan(200 * 1024);
+    expect(withPlayerItems(secret, rope, ANA, 1)?.added).toBe(1);
+    expect(afterPartyMove(tomes(1, 'Old.'), secret, { t: 'book-party-give', items: [id(1)], count: 1 }, 1)).toMatchObject({ party: { items: { length: 61 } } });
+    // As its page counts, down to the last character.
+    const near = (length: number): StoredBook => ({ ...tomes(48, 'x'.repeat(4000)), items: [...tomes(48, 'x'.repeat(4000)).items, given(800, 'Last', { description: 'x'.repeat(length), by: ANA })] });
+    for (let length = 1; length < 4000; length += 97) expect(withPlayerItems(near(length), rope, ANA, 1)?.added ?? 0).toBe(roomFor(itemsForPlayers(near(length).items), itemsAdded(rope, 0)));
+  });
+
+  it('binds players and not the GM, who moves things into an inventory that holds more', () => {
+    const full = tomes(60, 'x'.repeat(4000));
+    const bag = withItems(EMPTY_BOOK, [given(700, 'Rope')])!;
+    expect(withPlayerItems(full, rope, ANA, 1)).toBeNull();
+    expect(afterPartyMove(bag, full, { t: 'book-party-give', items: [id(700)], count: 1 }, 1)).toBe('full');
+    expect(moveItems(bag, full, [id(700)], 1)).toMatchObject({ count: 1, to: { items: { length: 61 } } });
   });
 });
 

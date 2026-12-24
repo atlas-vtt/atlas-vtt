@@ -205,10 +205,10 @@ describe('an inventory as the GM keeps it', () => {
       expect(screen.getAllByText(/Added by/)).toHaveLength(1);
     });
 
-    it('goes on saying so for copies the GM makes, for one brought back, and in the inventory it is moved to', () => {
+    it('says so of no copy the GM makes, and goes on saying it of one brought back and in the inventory it is moved to', () => {
       const marks = (place: typeof PLACE): unknown[] => inventoryAt(vault.app, place).items.filter(({ name }) => name === 'Letter').map(({ by }) => by);
       fireEvent.click(within(row('Letter')).getByRole('button', { name: 'One Letter more' }));
-      expect(marks(PLACE)).toEqual([ANA, ANA]);
+      expect(marks(PLACE)).toEqual([ANA, undefined]);
       const menu = (choice: string): void => {
         fireEvent.keyDown(within(row('Letter')).getByRole('button', { name: 'Letter: actions' }), { key: 'Enter' });
         fireEvent.click(screen.getByRole('menuitem', { name: choice }));
@@ -216,9 +216,9 @@ describe('an inventory as the GM keeps it', () => {
       menu('Remove');
       expect(marks(PLACE)).toEqual([]);
       fireEvent.click(screen.getByText('Undo'));
-      expect(marks(PLACE)).toEqual([ANA, ANA]);
+      expect(marks(PLACE)).toEqual([ANA, undefined]);
       menu('Move to Party');
-      expect([marks(PLACE), marks(PARTY)]).toEqual([[], [ANA, ANA]]);
+      expect([marks(PLACE), marks(PARTY)]).toEqual([[], [ANA, undefined]]);
     });
   });
 

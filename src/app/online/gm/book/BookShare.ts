@@ -1,4 +1,4 @@
-import { isPlayerBookType, isRecord, parseBookTokenMessage, type BookQuest, type PlayerBook } from '../../protocol/index.ts';
+import { isPlayerBookType, isRecord, parseBookTokenMessage, type BookQuest } from '../../protocol/index.ts';
 import type { ResourceDefinition } from '../../../resources/resourceTypes';
 import { ArtRefs } from '../artRefs.ts';
 import { every } from '../companionTimers.ts';
@@ -8,7 +8,7 @@ import { BookPasses, type PassScope } from './bookPasses.ts';
 import { BookRests } from './bookRests.ts';
 import { BookWriter } from './BookWriter.ts';
 import { bookRestsHost } from './bookRestsHost.ts';
-import { itemForPlayers } from './bookItem.ts';
+import { bookForPlayers } from './bookForPlayers.ts';
 import type { BookShelf } from './BookShelf.ts';
 import { characterSign, sheetOf } from './bookSheet.ts';
 import { placedSheetValues } from './placedResources.ts';
@@ -378,7 +378,7 @@ export class BookShare {
     const drawn = this.drawnFor(character);
     const worldMap = this.mapForms.of(player) ?? null;
     const sent = sentOf(character, this.writingBooks.of(player, character), worldMap, this.mapForms.questsOf(player, this.quests), drawn);
-    const book: PlayerBook = { character: character?.sheet ?? null, worldMap: worldMap?.map ?? null, items: items.map(itemForPlayers), ...this.writer.writingsOf(player, character), quests: sent.quests, purse, slots, equipped };
+    const book = bookForPlayers({ character: character?.sheet ?? null, worldMap: worldMap?.map ?? null, items, ...this.writer.writingsOf(player, character), quests: sent.quests, purse, slots, equipped });
     this.sent.set(player, sent);
     this.owed.sent(player);
     const { taken } = this.shelf.of(ownBookOf(player));
