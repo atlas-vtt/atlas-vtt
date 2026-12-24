@@ -203,6 +203,17 @@ describe('dice rendered through Web Audio', () => {
     }
   });
 
+  it('rings the chime of a highest roll without a metallic hiss over its notes', async () => {
+    resultSound('high', 0.1);
+    const mix = await context.startRendering();
+    const notes = await bandLevel(mix, 'lowpass', 2500);
+    const metal = await bandLevel(mix, 'highpass', 6000);
+    for (const [from, to] of [[0.2, 0.45], [0.45, 0.8]] as const) {
+      expect(notes(from, to)).toBeGreaterThan(0.0005);
+      expect(metal(from, to)).toBeLessThan(0.03 * notes(from, to));
+    }
+  });
+
   it('gives only the last die the result sound, in place of its rattle', async () => {
     const scene = sceneFromRolls([{ die: 'd20', value: 4, max: 20 }, { die: 'd20', value: 20, max: 20 }])!;
     const host = document.createElement('div');
