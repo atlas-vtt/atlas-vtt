@@ -60,3 +60,4 @@
 - **Purse:** Coins given while a player writes in the purse are no longer lost, and 1.5 no longer becomes 15.
 - **Fog edges:** Soft and crackled edges look the same in every browser.
 - **Hidden graphics:** A browser that hides its graphics card says which protection to turn off, instead of showing no map.
+- **Tab name:** Obsidian's tab names the scene you switch to in Atlas' own tabs.

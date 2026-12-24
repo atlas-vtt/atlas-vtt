@@ -10,6 +10,7 @@ import { createTabMetaStore, type TabMetaStore } from './stores/tabMetaStore';
 import type { SceneTab } from './types/sceneTabTypes';
 import type AtlasVTTPlugin from '../../main';
 import { claimWorkspaceLeafFocus } from './utils/activeLeafGuard';
+import { refreshLeafTitle } from './utils/leafTitle';
 import { t } from './i18n';
 import { isScenePath } from './utils/sceneFiles';
 import { runInBackground } from './utils/backgroundTask';
@@ -696,7 +697,9 @@ export class AtlasView extends FileView {
     }
 
     const mapService = this._serviceManager.getMapService();
-    return (await mapService.loadMapFromFile(rendererService, file, camera ?? null, level)) !== null;
+    const loaded = (await mapService.loadMapFromFile(rendererService, file, camera ?? null, level)) !== null;
+    if (loaded) refreshLeafTitle(this.leaf);
+    return loaded;
   }
 
   /** Remembers the scene the GM opened, for the dashboard's "Continue your adventure". Never fails the load. */
