@@ -37,7 +37,7 @@ export const ringPanel: Translation = {
   'ringPanel.vellumHue.ochre': 'Vélin ocre',
   'ringPanel.vellumHue.slate': 'Vélin ardoise',
   'ringPanel.vellumColour': 'Vélin de votre couleur',
-  'ringPanel.noVellum.fills': 'L\'image remplit son carré : rien ne se voit derrière',
+  'ringPanel.noVellum.fills': 'L\'image remplit l\'ouverture : rien ne se voit derrière',
   'ringPanel.noVellum.opaque': 'Ici, seule une image transparente montre le vélin',
   'ringPanel.backgroundPicture': 'Image…',
   'ringPanel.fromVault': 'Depuis le coffre…',

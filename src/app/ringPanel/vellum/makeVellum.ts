@@ -3,11 +3,12 @@ import { imageDimensions } from '../../imageProcessing/imageDimensions';
 import { renderVellumImage } from '../../imageProcessing/imageProcessing';
 import { storedArtExtension } from '../../services/assetImageFiles';
 import { writeLookPicture } from '../../services/storedArt';
-import { CLEAR_FOR_AUTO_VELLUM, vellumHue, vellumTint } from '../../tokenLooks/lookVellum';
+import { vellumHue, vellumTint } from '../../tokenLooks/lookVellum';
 import { TINT } from '../../imageProcessing/vellum';
 import type { LookBackground, Vellum } from '../../tokenLooks/lookTypes';
 import type { ShownLook } from '../../tokenLooks/shownLook';
 import { frameKey, vellumFrame } from './vellumFrame';
+import { vellumShows } from './vellumShows';
 
 /** One token's vellum to paint: the art as the token shows it and where, and in what colour. */
 export interface VellumOrder {
@@ -37,8 +38,11 @@ export interface PaintedVellum {
   readonly clear: number;
 }
 
-/** The vellum of `order` as a picture, or null where the token shows no art to lie behind. */
-export async function vellumPicture(order: VellumOrder, size: Size, signal?: AbortSignal): Promise<PaintedVellum | null> {
+/**
+ * The vellum of `order` as a picture, or null where the token shows no art to lie behind. A quick vellum waits behind
+ * other work in the image workers, as does one made `behind` it (work nobody waits for).
+ */
+export async function vellumPicture(order: VellumOrder, size: Size, signal?: AbortSignal, behind = size === QUICK_VELLUM): Promise<PaintedVellum | null> {
   const art = await order.art();
   const dimensions = await imageDimensions(art);
   const frame = vellumFrame(order.shown, dimensions ?? { width: 1, height: 1 });
@@ -48,15 +52,9 @@ export async function vellumPicture(order: VellumOrder, size: Size, signal?: Abo
   const { image, clear } = await renderVellumImage(art, {
     placement: frame.placement, aspect: frame.aspect, minSize: size.minSize, maxSize: size.maxSize,
     vellum: { kind: 'vellum', seed: order.seed, ...(hue !== undefined && { hue }), ...(tint !== undefined && { tint }), ...(order.moving && { shadow: false }) },
-  }, size.quality, { ...(signal && { signal }), background: size === QUICK_VELLUM });
+  }, size.quality, { ...(signal && { signal }), background: behind });
   return { picture: image, clear: clear ?? 0 };
 }
-
-/** Whether a vellum whose art leaves `clear` of it shows: one that came by itself needs `CLEAR_FOR_AUTO_VELLUM`, a chosen one anything. */
-export const vellumShows = (clear: number, auto: boolean): boolean => clear >= (auto ? CLEAR_FOR_AUTO_VELLUM : CLEAR_FOR_CHOSEN);
-
-/** What of a chosen vellum must show: under less, the art covers all of it, a picture nothing would ever see. */
-const CLEAR_FOR_CHOSEN = 0.005;
 
 /** What makes two orders the same picture; null where the token shows no art to lie behind. */
 async function orderKey(order: VellumOrder, art: Blob, auto: boolean): Promise<string | null> {

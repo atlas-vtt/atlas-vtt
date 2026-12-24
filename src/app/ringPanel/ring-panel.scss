@@ -267,6 +267,10 @@ $tile-figure: 62px;
   &.atlas-look-swatch--off {
     opacity: 0.35;
     cursor: not-allowed;
+
+    input {
+      cursor: not-allowed;
+    }
   }
 
   &.atlas-look-swatch--picture {

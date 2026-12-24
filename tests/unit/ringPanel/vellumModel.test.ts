@@ -15,6 +15,10 @@ import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
 import type { ShownLook, ShownRing } from '../../../src/app/tokenLooks/shownLook';
 
 const shown = (look: TokenLook | undefined, showRing = true): ShownLook => resolveShownLook({ look, showRing }, null, IRON_RING_ID, shownBuiltInRing);
+/** A dark figure in the middle of a 64 px picture, and a picture opaque all over. */
+const maskOf = (alphaAt: (x: number, y: number) => number) => ({ width: 64, height: 64, alpha: Uint8Array.from({ length: 64 * 64 }, (_, index) => alphaAt(index % 64, Math.floor(index / 64))) });
+const figureMask = maskOf((x, y) => (Math.hypot((x - 32) / 12, (y - 32) / 17) <= 1 ? 255 : 0));
+const opaqueMask = maskOf(() => 255);
 const VELLUM = { picture: 'atlas-vtt/assets/look-Imp_vellum_1798063169469_e0gair.webp', vellum: true as const };
 
 describe('vellum as a look stores it', () => {
@@ -64,16 +68,24 @@ describe('the panel\'s vellum', () => {
     expect(lookWith({ background: VELLUM }, { background: null })).toEqual({ background: null });
   });
 
-  it('is offered while the art is read, and refused with why once none of it shows through', () => {
-    const art = (cutsPaper: boolean) => ({ sources: [{ key: 'a', load: () => new Promise<never>(() => undefined) }], cutsPaper });
-    const read = (surface: 'see-through' | 'paper' | 'opaque') => ({ surface, moving: false, art: new Blob(), cutOutUrl: null });
+  it('is offered while the art is read, and refused with why once none of it shows in the opening', () => {
+    const art = (cutsPaper: boolean, count = 1) => ({ tokens: Array.from({ length: count }, () => ({ source: { key: 'a', load: () => new Promise<never>(() => undefined) }, shown: () => shown({ ring: IRON_RING_ID }) })), cutsPaper });
+    const read = (surface: 'see-through' | 'paper' | 'opaque') => ({
+      surface, moving: false, art: new Blob(), cutOutUrl: null,
+      masks: { size: { width: 64, height: 64 }, alpha: surface === 'see-through' ? figureMask : opaqueMask, cut: surface === 'paper' ? figureMask : null },
+    });
     expect(noVellumOf([undefined], art(true))).toBeNull();
     expect(noVellumOf([read('see-through')], art(false))).toBeNull();
     expect(noVellumOf([read('paper')], art(true))).toBeNull();
     expect(noVellumOf([read('paper')], art(false))).toBe('Only see-through art shows vellum here');
-    expect(noVellumOf([read('opaque')], art(true))).toBe('The art fills its square: nothing behind it shows');
-    expect(noVellumOf([read('opaque'), read('see-through')], art(true))).toBeNull();
+    expect(noVellumOf([read('opaque')], art(true))).toBe('The art fills the opening: nothing behind it shows');
+    expect(noVellumOf([read('opaque'), read('see-through')], art(true, 2))).toBeNull();
     expect(noVellumOf([], undefined)).toBe('Only see-through art shows vellum here');
+  });
+
+  it('is refused for art that cannot be read, once it turns out so', () => {
+    const art = { tokens: [{ source: { key: 'https://example.com/goblin.png', load: () => Promise.reject(new Error('not in the vault')) }, shown: () => shown({ ring: IRON_RING_ID }) }], cutsPaper: false };
+    expect(noVellumOf([null], art)).toBe('Only see-through art shows vellum here');
   });
 });
 

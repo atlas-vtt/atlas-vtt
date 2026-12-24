@@ -37,7 +37,7 @@ export const ringPanel: Translation = {
   'ringPanel.vellumHue.ochre': '赭石羊皮纸',
   'ringPanel.vellumHue.slate': '石板蓝羊皮纸',
   'ringPanel.vellumColour': '自选颜色的羊皮纸',
-  'ringPanel.noVellum.fills': '图片铺满方格：背后什么也看不到',
+  'ringPanel.noVellum.fills': '图片填满开口：背后什么也看不到',
   'ringPanel.noVellum.opaque': '此处只有透明图片能显出羊皮纸',
   'ringPanel.backgroundPicture': '图片…',
   'ringPanel.fromVault': '从库中…',

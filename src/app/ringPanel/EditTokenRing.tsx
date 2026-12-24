@@ -7,8 +7,7 @@ import { RingLibrary } from '../services/rings/RingLibrary';
 import type { TokenEntity } from '../types';
 import { t } from '../i18n';
 import { panelPictureUrl } from './heldPictures';
-import { shownArtPath, tokenArtUrl } from './MapRingPanel';
-import { vaultArtSource } from './vellum/artSources';
+import { tokenArtUrl, vellumArtOf } from './MapRingPanel';
 import { changeWithVellum, type DialogVellums } from './vellum/dialogVellum';
 import { placedBackground, placedLibraryToken, placedPanelValue, type PlacedLook } from './placedLook';
 import { RingButton } from './RingButton';
@@ -70,7 +69,7 @@ export function EditTokenRing({ app, token, value, onChange, vellums }: EditToke
             art={art}
             wholeArt={whole !== null}
             holdPictures
-            vellumArt={{ sources: [vaultArtSource(app, shownArtPath(shown, token))], cutsPaper: false }}
+            vellumArt={{ tokens: [vellumArtOf(app, token, shown)], cutsPaper: false }}
             onChange={(asked) => changeWithVellum(app, { token, value, library, before: shown }, asked, change, () => latest.current, vellums)}
           />
         </RingPopover>

@@ -2,15 +2,13 @@ import type { App } from 'obsidian';
 import { isAnimatedImageFile } from '../../imageProcessing/animatedImages';
 import { videoPosterBlob } from '../../pixi/mosaicCanvas/video/videoPoster';
 import { isVideoArt } from '../../services/artStills';
-import { formatOf } from '../../utils/assetFormats';
+import { extensionOf, formatOf } from '../../utils/assetFormats';
 import { normalizeImagePath } from '../../utils/pathUtils';
 import type { ArtSource } from './artReadings';
 import type { TokenPreview } from '../../packages/components/asset-manager/token-creator/types';
 
-/** Whether an upload moves: a video, or an animated picture. */
-async function moves(file: Blob): Promise<boolean> {
-  return file.type.startsWith('video/') || await isAnimatedImageFile(file);
-}
+/** Whether an upload is a video: by its type, else by its name, as a drop from the system often brings no type. */
+const isVideoUpload = (file: File): boolean => file.type.startsWith('video/') || isVideoArt(file.name);
 
 /** What of a creator's card its art is read from: its upload, else the edited token's whole art or picture in the vault. */
 export interface CardArt {
@@ -28,9 +26,9 @@ export function cardArtSource(app: App, card: CardArt, key: string): ArtSource |
   if (file) {
     return {
       key,
-      load: async () => (file.type.startsWith('video/')
-        ? { still: await videoPosterBlob(await file.arrayBuffer(), file.type), moving: true }
-        : { still: file, moving: await moves(file) }),
+      load: async () => (isVideoUpload(file)
+        ? { still: await videoPosterBlob(await file.arrayBuffer(), file.type || (formatOf(extensionOf(file.name))?.mime ?? 'video/webm')), moving: true }
+        : { still: file, moving: await isAnimatedImageFile(file) }),
     };
   }
   const path = card.storedArt?.art.picture ?? card.artPath;

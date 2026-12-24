@@ -17,6 +17,8 @@ import { useRingLibrary, useDefaultRing } from './useRingLibrary';
 import { backgroundPictureEntries } from './backgroundPicture';
 import { useArtReadings } from './vellum/artReadings';
 import { noVellumOf, type VellumArt } from './vellum/vellumArt';
+import { remakeOpeningVellums } from './vellum/openingVellums';
+import { runInBackground } from '../utils/backgroundTask';
 import './ring-panel.scss';
 
 export interface RingPanelProps {
@@ -60,7 +62,7 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', entr
   // The chosen tile takes focus as the panel opens, so keys reach the panel and not what opened it.
   const [focusRequest, setFocusRequest] = useState(1);
   const importer = useRingImport(app);
-  const readings = useArtReadings(part === 'all' ? vellumArt?.sources ?? [] : []);
+  const readings = useArtReadings(part === 'all' ? vellumArt?.tokens.map((token) => token.source) ?? [] : []);
 
   const tiles = useMemo((): TileRing[] => {
     const all: TileRing[] = [null, ...rings];
@@ -84,9 +86,11 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', entr
   };
 
   /** Changes an own ring that is still there: sync, a plugin or another window may delete it while the GM names or adjusts it. */
-  const changeRing = (id: string, change: Parameters<RingLibrary['update']>[1]): void => {
+  const changeRing = (id: string, change: Parameters<RingLibrary['update']>[1]): boolean => {
     const library = RingLibrary.forApp(app);
-    if (library.get(id)?.readOnly === false) library.update(id, change);
+    if (library.get(id)?.readOnly !== false) return false;
+    library.update(id, change);
+    return true;
   };
 
   const renamed = (name: string | null): void => {
@@ -98,7 +102,8 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', entr
     return (
       <div className="atlas-ring-panel">
         <AdjustOpening ring={adjusting} art={art} onDone={(change) => {
-          if (change) changeRing(adjusting.ring.id, change);
+          // The vellums of the library tokens wearing it were laid out for the old opening.
+          if (change && changeRing(adjusting.ring.id, change)) runInBackground(remakeOpeningVellums(app, adjusting.ring.id), 'Making vellums anew for a ring\'s opening');
           setAdjusting(null);
         }} />
       </div>

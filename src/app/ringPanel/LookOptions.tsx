@@ -12,7 +12,7 @@ import { MIXED, RING_COLOURS, VELLUM_HUES, type PanelChange, type Shared } from 
 function ColourPick({ value, label, active, onPick, fill, disabled = false }: { value: string; label: string; active: boolean; onPick: (colour: string) => void; fill?: string; disabled?: boolean }): React.JSX.Element {
   const input = useRef<HTMLInputElement>(null);
   const pick = useRef(onPick);
-  pick.current = onPick;
+  pick.current = disabled ? () => undefined : onPick;
   useEffect(() => {
     const element = input.current;
     if (!element) return undefined;
@@ -20,10 +20,20 @@ function ColourPick({ value, label, active, onPick, fill, disabled = false }: { 
     element.addEventListener('change', changed);
     return () => element.removeEventListener('change', changed);
   }, []);
+  // Not `disabled`: a disabled input takes no focus and shows no tooltip, and the tooltip says why it cannot be chosen.
+  const refuse = (event: React.SyntheticEvent): void => { if (disabled) event.preventDefault(); };
   return (
-    <span className={`atlas-swatch atlas-swatch--custom atlas-look-swatch${active ? ' atlas-look-swatch--on' : ''}`} style={active ? { background: fill ?? value } : undefined}>
+    <span className={`atlas-swatch atlas-swatch--custom atlas-look-swatch${active ? ' atlas-look-swatch--on' : ''}${disabled ? ' atlas-look-swatch--off' : ''}`} style={active ? { background: fill ?? value } : undefined}>
       <LabelTooltip label={label}>
-        <input ref={input} type="color" aria-label={label} disabled={disabled} defaultValue={/^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'} />
+        <input
+          ref={input}
+          type="color"
+          aria-label={label}
+          aria-disabled={disabled}
+          defaultValue={/^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'}
+          onClick={refuse}
+          onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') refuse(event); }}
+        />
       </LabelTooltip>
     </span>
   );

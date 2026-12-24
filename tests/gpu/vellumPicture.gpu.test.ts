@@ -1,5 +1,10 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { disposeImageProcessing, readArtSurface, renderVellumImage } from '../../src/app/imageProcessing/imageProcessing';
+import { clearInOpening } from '../../src/app/imageProcessing/openingClear';
+import { vellumShowsBehind } from '../../src/app/ringPanel/vellum/vellumShows';
+import { vellumFrame } from '../../src/app/ringPanel/vellum/vellumFrame';
+import { IRON_RING_ID, shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
+import { resolveShownLook } from '../../src/app/tokenLooks/resolveLook';
 
 /** A dark figure in the middle of a `side` square: on nothing (see-through), on white paper, or filling it all (a painting). */
 async function figure(side: number, ground: 'none' | 'paper' | 'painting'): Promise<Blob> {
@@ -75,5 +80,37 @@ describe('vellum painted in the image workers', () => {
     const cut = await pixelsOf(paper.copy);
     expect(cut.at(0.05, 0.05)[3]).toBe(0);
     expect(cut.at(0.5, 0.5)[3]).toBe(255);
+  });
+
+  it('never cuts out a picture with nothing on it or all of one colour, and reads one with nothing on it as see-through', async () => {
+    const blank = new OffscreenCanvas(200, 200);
+    blank.getContext('2d');
+    expect((await readArtSurface(await blank.convertToBlob({ type: 'image/png' }), 512)).surface).toBe('see-through');
+    for (const side of [1, 200]) {
+      const solid = new OffscreenCanvas(side, side);
+      const ctx = solid.getContext('2d')!;
+      ctx.fillStyle = '#faf8f4';
+      ctx.fillRect(0, 0, side, side);
+      const read = await readArtSurface(await solid.convertToBlob({ type: 'image/png' }), 512);
+      expect(read.surface).toBe('opaque');
+      expect((await pixelsOf(read.copy)).at(0.5, 0.5)[3]).toBe(255);
+    }
+  });
+
+  it('answers for the panel as the save does: art clear only in corners the ring hides shows nothing, a figure shows its opening', async () => {
+    const shown = resolveShownLook({ look: { ring: IRON_RING_ID, art: { picture: 'a.png', scale: 1, x: 0, y: 0 } } }, null, IRON_RING_ID, shownBuiltInRing);
+    const corners = new OffscreenCanvas(400, 400);
+    const ctx = corners.getContext('2d')!;
+    ctx.fillStyle = '#3a5f8a';
+    ctx.fillRect(0, 0, 400, 400);
+    for (const [x, y] of [[0, 0], [350, 0], [0, 350], [350, 350]]) ctx.clearRect(x!, y!, 50, 50);
+    for (const [art, shows] of [[await corners.convertToBlob({ type: 'image/png' }), false], [await figure(400, 'none'), true]] as const) {
+      const { masks } = await readArtSurface(art, 512);
+      const frame = vellumFrame(shown, masks.size)!;
+      const { clear } = await renderVellumImage(art, { ...frame, minSize: 64, maxSize: 1024, vellum: { kind: 'vellum', seed: 'Imp' } }, 0.92);
+      expect(Math.abs(clearInOpening(masks.alpha, masks.size, frame.placement, frame.aspect) - clear!)).toBeLessThan(0.02);
+      expect(vellumShowsBehind(masks, shown, { auto: true, cut: false })).toBe(shows);
+      expect(vellumShowsBehind(masks, shown, { auto: false, cut: false })).toBe(shows);
+    }
   });
 });

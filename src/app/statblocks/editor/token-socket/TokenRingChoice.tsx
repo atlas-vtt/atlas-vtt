@@ -4,7 +4,7 @@ import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
 import { RingButton } from '../../../ringPanel/RingButton';
 import { RingPanel } from '../../../ringPanel/RingPanel';
 import { RingPopover } from '../../../ringPanel/RingPopover';
-import { panelValueOf } from '../../../ringPanel/ringPanelModel';
+import { panelValueOf, withShownBackground } from '../../../ringPanel/ringPanelModel';
 import { vaultArtSource } from '../../../ringPanel/vellum/artSources';
 import { AssetService } from '../../../services/AssetService';
 import { RingLibrary } from '../../../services/rings/RingLibrary';
@@ -43,11 +43,11 @@ export function TokenRingChoice({ app, sink, busy }: { app: App; sink: NoteArtSi
         <RingPopover anchor={anchor} onClose={() => setAnchor(null)} label={t('statblockEditor.token.ring')}>
           <RingPanel
             app={app}
-            values={[panelValueOf(token.look, token.showRing)]}
+            values={[withShownBackground(panelValueOf(token.look, token.showRing), look.shown.ring !== null)]}
             look={look}
             art={sink.src || null}
             wholeArt={token.look?.art !== undefined}
-            vellumArt={{ sources: [vaultArtSource(app, token.look?.art?.picture ?? token.imagePath)], cutsPaper: false }}
+            vellumArt={{ tokens: [{ source: vaultArtSource(app, token.look?.art?.picture ?? token.imagePath), shown: () => look.shown }], cutsPaper: false }}
             // Not through the panel's `run`, which hands focus back to the token panel: it stays in the ring panel.
             onChange={(change) => { runInBackground(sink.setLook(token, change), 'Setting the ring'); }}
           />

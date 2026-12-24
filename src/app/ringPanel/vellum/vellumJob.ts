@@ -6,7 +6,8 @@ import type { ShownLook } from '../../tokenLooks/shownLook';
 import { trashVaultItems } from '../../utils/trashVaultItem';
 import { dropHeld, holdPicture } from '../heldPictures';
 import type { ArtSource } from './artReadings';
-import { STORED_VELLUM, vellumPicture, vellumShows } from './makeVellum';
+import { STORED_VELLUM, vellumPicture } from './makeVellum';
+import { vellumShows } from './vellumShows';
 
 /** One token's vellum as a host asks for it: what it is a picture of, and nothing else of the token's look. */
 export interface VellumAsk {
