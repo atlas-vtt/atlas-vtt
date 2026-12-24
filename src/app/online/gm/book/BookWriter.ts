@@ -1,5 +1,5 @@
 import {
-  heldInBook, isItemAdd, isPartyMove, parsePlayerBookMessage, writeBase, writeStamp, type BookQuest, type BookResourceMessage, type ItemAddMessage, type PlayerBookMessage, type TakenOutcome, type WriteOutcome,
+  characterBase, heldInBook, isItemAdd, isPartyMove, madeOn, parsePlayerBookMessage, writeBase, writeStamp, type BookQuest, type BookResourceMessage, type ItemAddMessage, type PlayerBookMessage, type TakenOutcome, type WriteOutcome,
 } from '../../protocol/index.ts';
 import type { BookSharePorts } from './bookSharePorts.ts';
 import type { BookShelf } from './BookShelf.ts';
@@ -38,7 +38,7 @@ export interface BookParts {
  * Makes what a player wrote: checked as the protocol's parser cleaned it, against what the GM's Atlas
  * holds by now, and written where it belongs: a note or pin into the player's own books, the character's
  * bag and the items they add into its book, a value into its note or its token. One made on something else than what is there
- * now (`WriteStamp.on`) is not made.
+ * now, or for another character than is played (`WriteStamp.on`), is not made.
  */
 export class BookWriter {
   constructor(private readonly ports: BookWriterPorts, private readonly at: BookParts) {}
@@ -56,16 +56,21 @@ export class BookWriter {
     return held === undefined ? null : writeBase(character.sheet.who ?? null, held);
   }
 
+  /** Whether a write was made for the character played now, whatever the thing it changes reads (`characterBase`). */
+  private isFor(character: PlayedCharacter | null, message: PlayerBookMessage, on: string): boolean {
+    return character !== null && !isWriting(message) && on === characterBase(character.sheet.who ?? null);
+  }
+
   /** Writes what a player sent: a note or pin into their books, anything else into their character's book; `done` hears what became of it. */
   write(from: string, body: Record<string, unknown>, done: (outcome: TakenOutcome) => void, mayWrite = this.ports.isOnline(from)): void {
     const character = this.at.characters.of(from);
     const message = parsePlayerBookMessage(body);
-    const stamp = writeStamp(body);
+    const [stamp, on] = [writeStamp(body), madeOn(body)];
     if (message === null || !mayWrite) return done('refused');
     const ofSheet = message.t === 'book-resource' || isStatblockEdit(message);
     if (stamp !== null && ofSheet && character !== null && !this.at.statblocks.isShown(from, character)) return done('later');
     // What they may not change, or another character's, never compares: the answer says nothing of what it holds.
-    if (stamp?.on !== undefined && stamp.on !== this.baseOf(from, character, message)) return done('both');
+    if (on !== undefined && !this.isFor(character, message, on) && on !== this.baseOf(from, character, message)) return done('both');
     const quests = new Set(this.ports.quests().map((quest) => quest.id));
     if (isWriting(message)) {
       const keys = this.at.writingBooks.of(from, character);
