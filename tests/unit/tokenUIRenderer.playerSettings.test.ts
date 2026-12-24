@@ -4,13 +4,12 @@ import { Text } from 'pixi.js';
 import { createStore } from 'zustand/vanilla';
 import { TokenUIRenderer } from '../../src/app/pixi/TokenUIRenderer';
 import { HP, STRESS } from '../mocks/resourceFixtures';
+import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
 afterEach(() => vi.restoreAllMocks());
 
 it('shows players the resources their definitions allow, whatever the DM hides on the map', () => {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-    createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn(),
-  } as any);
+  stubJsdomGraphics();
   vi.spyOn(Text.prototype, 'getLocalBounds').mockReturnValue({ width: 80, height: 20 } as any);
   const store = createStore(() => ({ tokenSettings: { showNameplates: false, hiddenResources: ['hp', 'stress'] }, grid: { size: 70 } }));
   const ui = new TokenUIRenderer(store as any);
@@ -35,9 +34,7 @@ it('shows players the resources their definitions allow, whatever the DM hides o
 });
 
 it("names a token for players only where the GM's map names it, and only with the player view's Show nameplates on", () => {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-    createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn(),
-  } as any);
+  stubJsdomGraphics();
   vi.spyOn(Text.prototype, 'getLocalBounds').mockReturnValue({ width: 80, height: 20 } as any);
   const store = createStore(() => ({ tokenSettings: { showNameplates: false }, grid: { size: 70 } }));
   const ui = new TokenUIRenderer(store as any);

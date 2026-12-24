@@ -17,7 +17,6 @@ describe('TokenResizeUI commit ordering', () => {
       getState: () => ({ selectedIds: ['t1'], objects: { tokens: { t1: { id: 't1', size: 1 } } }, updateTokens }),
     } as any;
 
-    vi.spyOn(TokenResizeUI.prototype as any, 'initializeTextures').mockResolvedValue(undefined);
     ui = new TokenResizeUI(viewport, store);
     Object.assign(ui, {
       isResizing: true,

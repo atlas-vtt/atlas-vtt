@@ -32,7 +32,13 @@ export function wheelSlot(key: string, slot: number): ResourceSlot {
 }
 
 /** A whole maximum from two up to this many points is divided into one segment per point. */
-export const MAX_WHEEL_SEGMENTS = 8;
+const MAX_SEGMENTS = 8;
+
+/** Whether the gauge of a value with this maximum, bar or wheel, is divided into its points: they are few enough to count at a glance. */
+export function showsPoints(max: number): boolean {
+  return Number.isInteger(max) && max > 1 && max <= MAX_SEGMENTS;
+}
+
 const TOP = -Math.PI / 2;
 const TURN = Math.PI * 2;
 
@@ -53,11 +59,10 @@ export interface WheelGauge {
 export function wheelGauge({ current, max }: ResourceValue): WheelGauge | null {
   if (!(max > 0)) return null;
   const share = Math.max(0, Math.min(1, current / max));
-  const segmented = Number.isInteger(max) && max > 1 && max <= MAX_WHEEL_SEGMENTS;
   return {
     share,
     end: TOP + TURN * share,
-    ticks: segmented ? Array.from({ length: max }, (_, i) => TOP + (TURN / max) * i) : [],
+    ticks: showsPoints(max) ? Array.from({ length: max }, (_, i) => TOP + (TURN / max) * i) : [],
   };
 }
 

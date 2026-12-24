@@ -4,11 +4,6 @@ import type { AnnotationHandles } from '../../../src/app/pixi/annotations/Annota
 import { getHistoryStore } from '../../../src/app/stores/history';
 import { CELL, drawScene, type DrawScene } from '../../helpers/drawScene';
 
-// jsdom draws no glyphs: the turn handle's never arrives
-vi.mock('../../../src/app/pixi/rotateHandleLook', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/app/pixi/rotateHandleLook')>()),
-  rotateIconTexture: () => new Promise(() => undefined),
-}));
 
 let s: DrawScene;
 afterEach(() => s.destroy());

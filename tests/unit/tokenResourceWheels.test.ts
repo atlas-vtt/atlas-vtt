@@ -224,7 +224,7 @@ describe('resource wheels on a token', () => {
       settle();
       // The nameplate is the first thing drawn below the token
       const below = ui.getContainer().children[0] as Container;
-      const plateRight = (below.children[0] as Container).getLocalBounds().maxX * below.scale.x;
+      const plateRight = (below.children[0]!.hitArea as Rectangle).right * below.scale.x;
       expect(plateRight).toBeGreaterThan((32 + 2 + 10) * below.scale.x);
       const slot = wheelSlots(ui)[0]!;
       expect(beside(ui).position.x + slot.left * beside(ui).scale.x).toBeGreaterThan(plateRight);

@@ -11,7 +11,9 @@ import { createViewAtlasStore } from '../../src/app/storeFactory';
 import type { Character } from '../../src/app/types';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { barDimensions } from '../../src/app/styles/designTokens';
+import { GAUGE_LOOK } from '../../src/app/pixi/token-renderer/resources/gaugeLook';
 import { HP, STRESS, wireControls } from '../mocks/resourceFixtures';
+import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
 const DEFINITIONS = [HP, STRESS];
 
@@ -40,10 +42,8 @@ const tokenUI = (): TokenUIRenderer => {
 };
 
 describe('resources hidden on a map', () => {
-  const context = (): CanvasRenderingContext2D => ({ createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn() }) as unknown as CanvasRenderingContext2D;
-
   it('leaves no slots for controls once every bar is hidden', () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context());
+    stubJsdomGraphics();
     const store = setup();
     const ui = new TokenUIRenderer(store);
     ui.resourceDefsProvider = () => DEFINITIONS;
@@ -57,7 +57,7 @@ describe('resources hidden on a map', () => {
   });
 
   it('hides each resource on its own, as the two old switches did', () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context());
+    stubJsdomGraphics();
     const store = setup();
     const ui = new TokenUIRenderer(store);
     ui.resourceDefsProvider = () => DEFINITIONS;
@@ -72,36 +72,40 @@ describe('resources hidden on a map', () => {
 
 describe('resource fill geometry', () => {
   it('refreshes a bar when only its maximum changes', () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn(),
-    } as CanvasRenderingContext2D);
+    stubJsdomGraphics();
     const ui = tokenUI();
     try {
       ui.update(hero, 70);
       ui.update({ ...hero, resources: { ...hero.resources, stress: { current: 1, max: 100 } } }, 70);
-      const labels = barViews(ui).flatMap((bar) => bar.children[2]!.children).filter((c): c is Text => c instanceof Text && c.label === 'resource-max').map(c => c.text);
+      const labels = barViews(ui).flatMap((bar) => bar.children[3]!.children).filter((c): c is Text => c instanceof Text && c.label === 'resource-max').map(c => c.text);
       expect(labels).toContain('100');
     } finally { ui.destroy(); }
   });
 
-  it.each([0, 1])('keeps the rounded leading edge at low values for resource %i', (index) => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn(),
-    } as CanvasRenderingContext2D);
+  it.each([0, 1])('fills resource %i no further than its share, however little that is', (index) => {
+    stubJsdomGraphics();
     const ui = tokenUI();
     try {
       ui.update(hero, 70);
       // Each fill layer holds the loss/gain trail and then the fill itself
-      const fills = barViews(ui).map((bar) => (bar.children[1] as Container).children[1]);
-      const fill = fills[index] as Graphics;
-      const x = -32 + 0.375 + 1;
-      const y = 2 + index * 12 + 0.375 + 1;
-      const height = 10 - 0.75 - 2;
-      const width = (64 - 0.75 - 2) / 50;
-      expect(fill.containsPoint(new Point(x + width / 2, y + height / 2))).toBe(true);
-      // Low fills must follow the track's curved cap, not turn into a vertical strip.
-      expect(fill.containsPoint(new Point(x + width / 2, y + 1))).toBe(false);
-      expect(fill.containsPoint(new Point(x + width + 0.1, y + height / 2))).toBe(false);
+      const fill = (barViews(ui)[index]!.children[1] as Container).children[1] as Graphics;
+      const { rim } = GAUGE_LOOK;
+      const share = (64 - 2 * rim) / 50;
+      const middle = 2 + index * 12 + 5;
+      expect(fill.containsPoint(new Point(-32 + rim + share / 2, middle))).toBe(true);
+      expect(fill.containsPoint(new Point(-32 + rim + share + 0.1, middle))).toBe(false);
+    } finally { ui.destroy(); }
+  });
+
+  it('divides a bar into its points only where they are few enough to count', () => {
+    stubJsdomGraphics();
+    const ui = tokenUI();
+    const lines = (): number[] => barViews(ui).map((bar) => (bar.children[2] as Graphics).context.instructions.length);
+    try {
+      ui.update({ ...hero, resources: { hp: { current: 3, max: 50 }, stress: { current: 1, max: 6 } } }, 70);
+      expect(lines()).toEqual([0, 5]);
+      ui.update({ ...hero, resources: { hp: { current: 1, max: 1 }, stress: { current: 1, max: 9 } } }, 70);
+      expect(lines()).toEqual([0, 0]);
     } finally { ui.destroy(); }
   });
 });
@@ -265,10 +269,8 @@ describe('resource value popover editing', () => {
 });
 
 describe('what lies at a point of the screen', () => {
-  const context = (): CanvasRenderingContext2D => ({ createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn(), fillStyle: '' } as unknown as CanvasRenderingContext2D);
-
   it('names the resource of the bar under it, and none beside the bars', () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context());
+    stubJsdomGraphics();
     const ui = tokenUI();
     try {
       ui.update(hero, 70);
@@ -284,7 +286,7 @@ describe('what lies at a point of the screen', () => {
   });
 
   it('lights the resource it is told to, on the bar itself, and takes the light away', () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context());
+    stubJsdomGraphics();
     const ui = tokenUI();
     try {
       ui.update(hero, 70);

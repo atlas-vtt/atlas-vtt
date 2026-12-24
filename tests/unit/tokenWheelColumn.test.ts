@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Container } from 'pixi.js';
+import type { Container, Rectangle } from 'pixi.js';
 import { TokenUIRenderer } from '../../src/app/pixi/TokenUIRenderer';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import type { Character } from '../../src/app/types';
@@ -96,7 +96,7 @@ describe('the wheel column beside a token', () => {
       input.value = 'Ancient Red Dragon of the Northern Wastes';
       input.dispatchEvent(new Event('input'));
       const below = ui.getContainer().children[0] as Container;
-      const plateRight = (below.children[0] as Container).getLocalBounds().maxX * below.scale.x;
+      const plateRight = (below.children[0]!.hitArea as Rectangle).right * below.scale.x;
       expect(plateRight).toBeGreaterThan(before);
       expect(innerEdge(ui)).toBeGreaterThan(plateRight);
     } finally { ui.destroy(); }

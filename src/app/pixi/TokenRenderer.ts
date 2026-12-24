@@ -71,7 +71,7 @@ import { destroyTree } from './utils/destroyTree';
 import type { BarsSpan, TokenGroupContainer } from './token-renderer/types';
 import type { TokenPreview } from './tokenPlacement/PlacementGhost';
 import type { TokenInput } from '../types/viewState';
-import { watchDarkTheme } from './utils/canvasBadgeColors';
+import { watchCanvasTheme } from './utils/canvasBadgeColors';
 import { runInBackground } from '../utils/backgroundTask';
 import { everyLevelObjects, levelObjects } from '../levels/levelObjects';
 import { mapTokens, sceneTokens } from '../tokens/offMap';
@@ -1364,11 +1364,12 @@ export class TokenRenderer {
     this.statblockSync.followRules();
   }
 
-  /** The rotation and resize handles take the light or dark theme's colours. */
+  /** A selected token's handles and +/- buttons take the theme's colours. */
   private setupThemeObserver(): void {
-    this.stopThemeWatch = watchDarkTheme(viewportDocument(this.viewport).body, () => {
+    this.stopThemeWatch = watchCanvasTheme(viewportDocument(this.viewport).body, () => {
       this.uiManager.getRotationUI()?.updateTheme();
       this.uiManager.getResizeUI()?.updateTheme();
+      this.uiManager.getControlsUI()?.updateTheme();
     });
   }
 

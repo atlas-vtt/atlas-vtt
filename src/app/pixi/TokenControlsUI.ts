@@ -1,22 +1,19 @@
-import { Container, Graphics, Texture, Sprite } from 'pixi.js';
+import { Container } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import type { Character } from '../types';
 import type { ViewAtlasState } from '../storeFactory';
 import type { TokenUpdates } from '../types/viewState';
 import type { StoreApi } from 'zustand';
-import { colors } from '../styles/designTokens';
-import { toError } from '../utils/errors';
 import type { TokenGestureEventDetail } from '../types/atlasWindowEvents';
 import { openResourceEditor, type BarAnchor, type ResourceEditor, type ResourceValue } from './tokenValueEditor';
+import { MapButton } from './MapButton';
 import { ResourceBarHitArea } from './ResourceBarHitArea';
-import { isDarkTheme } from './utils/canvasBadgeColors';
 import { destroyTree } from './utils/destroyTree';
-import { textureCanvas } from './utils/textureCanvas';
 import { BAR_BUTTON_SIZE, type ResourceSlot } from './token-renderer/resources/ResourceStack';
 import { barButtonSpan, fingerBarReach, stepperLayout, type BarReach, type StepperLayout } from './token-renderer/resources/stepperLayout';
 import { deviceProfile } from '../platform/deviceProfile';
 import { HandleHitArea } from './utils/handleHitArea';
-import { colorNumber } from './token-renderer/resources/ResourceBarView';
+import { colorNumber } from './token-renderer/resources/gaugeLook';
 import type { ResourceDefinition, ResourceDefsProvider } from '../resources/resourceTypes';
 import { resourceUpdate, withCurrent } from '../resources/resourceValues';
 import { visibleResources } from '../resources/visibleResources';
@@ -25,22 +22,11 @@ import { mapTokens } from '../tokens/offMap';
 import { actsOnPress } from './input/pressTargets';
 import { TOKEN_RESIZE_ENDED, TOKEN_RESIZE_STARTED, TOKEN_TURN_ENDED, TOKEN_TURN_STARTED } from './tokenTurnEvents';
 
-type ControlIconType = 'plus' | 'minus';
-
 /** The click-to-edit overlay and the +/- buttons of one resource. */
 interface ResourceControl {
   hit: ResourceBarHitArea;
-  minus: ControlButton;
-  plus: ControlButton;
-}
-
-/** Round +/- button; keeps what `drawButtonState` needs to redraw it. */
-interface ControlButton extends Container {
-  bg: Graphics;
-  /** Its diameter, in UI units: a bar's height for a mouse, twice that for a finger. */
-  size: number;
-  iconType: ControlIconType;
-  iconColor: number;
+  minus: MapButton;
+  plus: MapButton;
 }
 
 /** Token UI layer: above every token (zIndex 0), so a neighbour never covers a selected token's controls. */
@@ -51,10 +37,9 @@ export class TokenControlsUI {
   private viewport: Viewport;
   private store: StoreApi<ViewAtlasState>;
   private currentTokenId: string | null = null;
-  private buttons: ControlButton[] = [];
+  private buttons: MapButton[] = [];
   private isHiddenDuringResize: boolean = false;
   private isHiddenDuringRotation: boolean = false;
-  private isDestroyed: boolean = false;
 
   /** Controls per resource key, created when the resource first shows and reused after. */
   private resourceControls = new Map<string, ResourceControl>();
@@ -72,27 +57,11 @@ export class TokenControlsUI {
   public fingerButtons: () => boolean = () => deviceProfile().pointer === 'coarse';
   private readonly stopPointerWatch: () => void;
 
-  private readonly DANGER_COLOR = colors.health.critical;
-
-  // Icon SVG definitions (Lucide React Plus and Minus icons)
-  private readonly ICON_SVGS = {
-    plus: `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M5 12h14"/>
-      <path d="M12 5v14"/>
-    </svg>`,
-    minus: `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M5 12h14"/>
-    </svg>`
-  };
-  
   /** The token UI's anchors again, scaled and placed like them: below the token for bars, `wheelAnchor` and its mirror on the left for wheels. Controls live in the anchor of what they edit. */
   private readonly below = new Container();
   private readonly beside = new Container();
   private readonly leftOf = new Container();
 
-  // Texture cache for icons
-  private iconTextureCache: Map<string, Texture> = new Map();
-  
   constructor(viewport: Viewport, store: StoreApi<ViewAtlasState>) {
     this.viewport = viewport;
     this.store = store;
@@ -107,16 +76,6 @@ export class TokenControlsUI {
 
     // Don't stop propagation at container level - let individual buttons handle it
     
-    // The icons load asynchronously; buttons created before then are redrawn with them
-    this.initializeIconTextures().then(() => {
-      if (this.isDestroyed) return;
-      for (const button of this.buttons) {
-        if (!button.destroyed) this.drawButtonState(button, false);
-      }
-    }).catch(err => {
-      console.error('[TokenControlsUI] Failed to initialize textures:', err);
-    });
-
     // Add to viewport
     this.viewport.addChild(this.container);
     
@@ -132,58 +91,25 @@ export class TokenControlsUI {
     window.addEventListener(TOKEN_TURN_ENDED, this.onRotationEnded);
   }
   
-  private async initializeIconTextures(): Promise<void> {
-    // One white texture per icon; each button tints it with its colour
-    const svgSize = 48; // Match status badge icon size
-
-    for (const [iconType, svgTemplate] of Object.entries(this.ICON_SVGS)) {
-      const svg = svgTemplate.replace(/currentColor/g, '#ffffff');
-      const drawn = textureCanvas(svgSize, svgSize);
-      if (!drawn) continue;
-      const { canvas, context: ctx } = drawn;
-
-      const img = new Image();
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => {
-          try {
-            ctx.drawImage(img, 0, 0, svgSize, svgSize);
-            this.iconTextureCache.set(iconType, Texture.from(canvas));
-            resolve();
-          } catch (err) {
-            console.error(`[TokenControlsUI] Failed to create texture for ${iconType}:`, err);
-            reject(toError(err, 'Failed to build icon texture'));
-          }
-        };
-        img.onerror = (err) => {
-          console.error(`[TokenControlsUI] Failed to load SVG for ${iconType}:`, err);
-          reject(toError(err, 'Failed to build icon texture'));
-        };
-        img.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-      });
-    }
-  }
-
-  private createButton(iconType: ControlIconType, iconColor: number): ControlButton {
-    const bg = new Graphics();
+  private createButton(glyph: 'plus' | 'minus'): MapButton {
+    const radius = BAR_BUTTON_SIZE / 2;
     // Its press changes the value at once: a finger's is a tap's, so one that is the first of a pinch changes nothing
-    const button: ControlButton = actsOnPress(Object.assign(new Container(), { bg, iconType, iconColor, size: BAR_BUTTON_SIZE }));
+    const button = actsOnPress(new MapButton(glyph, radius));
     // A finger takes the button as far out as a finger needs, however small the map draws it
-    button.hitArea = new HandleHitArea(button, BAR_BUTTON_SIZE / 2);
+    button.hitArea = new HandleHitArea(button, radius);
     button.eventMode = 'static';
     button.cursor = 'pointer';
-    button.addChild(bg);
-    
-    // Draw initial state
-    this.drawButtonState(button, false);
-    
-    // Add hover handlers
-    button.on('pointerover', () => this.drawButtonState(button, true));
-    button.on('pointerout', () => this.drawButtonState(button, false));
-    
+    button.on('pointerover', () => button.setEmphasised(true));
+    button.on('pointerout', () => button.setEmphasised(false));
     this.buttons.push(button);
     return button;
   }
-  
+
+  /** Paints the shown buttons in the theme's colours. */
+  public updateTheme(): void {
+    for (const button of this.buttons) button.paint();
+  }
+
   /** Wires a resource overlay so clicking it opens the popover for `value` under that resource. */
   private bindEditor(hit: ResourceBarHitArea, slot: ResourceSlot, reach: BarReach | null, value: ResourceValue, resourceLabel: string, onCommit: (next: ResourceValue) => void): void {
     hit.layout(slot, reach);
@@ -225,60 +151,6 @@ export class TokenControlsUI {
     return { x: (topLeft.x + bottomRight.x) / 2, top: topLeft.y, bottom: bottomRight.y };
   }
 
-  private drawButtonState(button: ControlButton, isHover: boolean): void {
-    const { bg, iconType, iconColor, size } = button;
-    
-    // The icon textures load asynchronously, so a redraw can arrive after destroy
-    if (bg.destroyed) {
-      console.warn('[TokenControlsUI] drawButtonState called with invalid bg Graphics');
-      return;
-    }
-    
-    bg.clear();
-    
-    // Get theme colors
-    const isDarkMode = isDarkTheme();
-    const bgColor = isDarkMode ? 0x2a2a2a : 0xe3e3e3;
-    const strokeColor = isDarkMode ? 0xffffff : 0x000000;
-    const strokeAlpha = isDarkMode ? 0.4 : 0.3;
-    
-    // Draw background - circular like status badges
-    const radius = size / 2;
-    if (button.hitArea instanceof HandleHitArea) button.hitArea.radius = radius;
-    
-    // Background fill
-    bg.fill({ color: bgColor, alpha: 1 });
-    bg.circle(0, 0, radius);
-    bg.fill();
-    
-    // Stroke with proper line style - thinner like status badges
-    bg.setStrokeStyle({ width: 0.5, color: strokeColor, alpha: isHover ? strokeAlpha * 1.5 : strokeAlpha });
-    bg.stroke();
-    bg.circle(0, 0, radius);
-    bg.stroke();
-    
-    // Remove old icon if exists
-    while (button.children.length > 1) {
-      const oldIcon = button.removeChildAt(1);
-      if (oldIcon instanceof Sprite) {
-        oldIcon.destroy();
-      }
-    }
-    
-    // Add the icon, tinted with the button's colour
-    const iconTexture = this.iconTextureCache.get(iconType);
-
-    if (iconTexture) {
-      const iconSprite = new Sprite(iconTexture);
-      iconSprite.tint = iconColor;
-      iconSprite.anchor.set(0.5);
-      iconSprite.scale.set(size * 0.5 / 48); // Scale from 48px SVG to fit button
-      iconSprite.position.set(0, 0);
-      iconSprite.alpha = 1;
-      button.addChild(iconSprite);
-    }
-  }
-  
   /** Shows the controls of a token whose bars and wheels are drawn at `uiScale`. */
   public show(tokenId: string, worldX: number, worldY: number, tokenSize: number, uiScale: number): void {
     const state = this.store.getState();
@@ -305,6 +177,8 @@ export class TokenControlsUI {
     this.container.visible = false;
     this.editor?.close();
     for (const control of this.resourceControls.values()) this.hideControl(control);
+    // Hidden under the pointer, a button never hears it leave
+    for (const button of this.buttons) button.setEmphasised(false);
     this.onBarButtonsChange?.(null);
   }
 
@@ -410,12 +284,11 @@ export class TokenControlsUI {
     if (!control) {
       control = {
         hit: actsOnPress(new ResourceBarHitArea(color)),
-        minus: this.createButton('minus', this.DANGER_COLOR),
-        plus: this.createButton('plus', color),
+        minus: this.createButton('minus'),
+        plus: this.createButton('plus'),
       };
       this.resourceControls.set(definition.key, control);
     }
-    control.plus.iconColor = color;
     return control;
   }
 
@@ -429,8 +302,8 @@ export class TokenControlsUI {
     const positions = [[minus, -1, layout.minusX, layout.minusY], [plus, 1, layout.plusX, layout.plusY]] as const;
     for (const [button, delta, x, y] of positions) {
       button.visible = true;
-      button.size = layout.size;
-      this.drawButtonState(button, false);
+      button.setRadius(layout.size / 2);
+      if (button.hitArea instanceof HandleHitArea) button.hitArea.radius = layout.size / 2;
       button.position.set(x, y);
       button.on('pointerdown', (e) => {
         e.stopPropagation();
@@ -520,8 +393,6 @@ export class TokenControlsUI {
   }
 
   public destroy(): void {
-    // Mark as destroyed to prevent async operations
-    this.isDestroyed = true;
     this.stopPointerWatch();
     
     // Remove resize event listeners
@@ -538,9 +409,6 @@ export class TokenControlsUI {
     this.buttons.forEach(btn => {
       btn.removeAllListeners();
     });
-    
-    // Clear texture cache
-    this.iconTextureCache.clear();
     
     // Destroy graphics
     destroyTree(this.container);

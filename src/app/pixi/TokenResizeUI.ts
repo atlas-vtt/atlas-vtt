@@ -1,16 +1,13 @@
-import { Container, FederatedPointerEvent, Graphics, Sprite, Texture } from 'pixi.js';
+import { type Container, FederatedPointerEvent } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import type { ViewAtlasState } from '../storeFactory';
 import type { StoreApi } from 'zustand';
 import { getTokenRingCenterRadius } from './token-renderer/tokenRingMetrics';
-import { textureCanvas } from './utils/textureCanvas';
-import { computeTokenPixelSize, computeTokenStrokeWidth, RESIZE_HANDLE_SIZE, resizedTokenSize, TOKEN_HANDLE_LABEL, tokenUIScale } from './token-renderer/tokenSizing';
-import { toError } from '../utils/errors';
-import type { TokenHandleContainer } from './token-renderer/types';
+import { computeTokenPixelSize, computeTokenStrokeWidth, resizedTokenSize, tokenUIScale } from './token-renderer/tokenSizing';
+import { createTokenHandle } from './token-renderer/tokenHandle';
+import type { MapButton } from './MapButton';
 import { findTokenGroup } from './token-renderer/findTokenGroup';
-import { isDarkTheme } from './utils/canvasBadgeColors';
 import { destroyTree } from './utils/destroyTree';
-import { HandleHitArea } from './utils/handleHitArea';
 import { resizedTokenCenter } from '../grid/gridPlacement';
 import { levelObjects } from '../levels/levelObjects';
 import { mapTokens } from '../tokens/offMap';
@@ -19,11 +16,7 @@ import { TOKEN_RESIZE_ENDED, TOKEN_RESIZE_STARTED, TOKEN_SIZE_CHANGING, TOKEN_TU
 export class TokenResizeUI {
   private viewport: Viewport;
   private store: StoreApi<ViewAtlasState>;
-  private resizeHandles: Map<string, { left: TokenHandleContainer; right: TokenHandleContainer }> = new Map();
-  
-  // Handle appearance - matching status badge style
-  private readonly HANDLE_SIZE = RESIZE_HANDLE_SIZE; // Same as status badges
-  private readonly HANDLE_DISTANCE = 0; // Place on token edge like status badges
+  private resizeHandles: Map<string, { left: MapButton; right: MapButton }> = new Map();
   
   // Resize state
   private isResizing: boolean = false;
@@ -36,27 +29,9 @@ export class TokenResizeUI {
   private temporarySizes: Record<string, number> = {}; // Track temp sizes during drag
   private activeHandle: 'left' | 'right' | null = null;
   
-  // Icon textures
-  private iconTextures: Map<string, Texture> = new Map();
-  private texturesInitialized: boolean = false;
-  
-  // Lucide React ChevronLeft and ChevronRight icons
-  private readonly CHEVRON_LEFT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m15 18-6-6 6-6"/>
-  </svg>`;
-  
-  private readonly CHEVRON_RIGHT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m9 18 6-6-6-6"/>
-  </svg>`;
-  
   constructor(viewport: Viewport, store: StoreApi<ViewAtlasState>) {
     this.viewport = viewport;
     this.store = store;
-    
-    // Initialize icon textures
-    this.initializeTextures().catch(err => {
-      console.error('[TokenResizeUI] Failed to initialize textures:', err);
-    });
     
     // Listen for resize events to update handle positions
     window.addEventListener(TOKENS_RESIZE_UPDATE, this.onResizeUpdate);
@@ -76,63 +51,6 @@ export class TokenResizeUI {
   
   public get isCurrentlyResizing(): boolean {
     return this.isResizing;
-  }
-  
-  /**
-   * Initialize icon textures
-   */
-  private async initializeTextures(): Promise<void> {
-    if (this.texturesInitialized) return;
-    
-    // Use DPR-aware canvas size for crisp icons on retina displays
-    const baseSvgSize = 24;
-    const dpr = Math.min(window.devicePixelRatio || 1, 4); // cap at 4x
-    const canvasSize = Math.round(baseSvgSize * dpr * 2); // 2x headroom beyond DPR
-    const themes = ['light', 'dark'] as const;
-    const icons = [
-      { name: 'chevron-left', svg: this.CHEVRON_LEFT_SVG },
-      { name: 'chevron-right', svg: this.CHEVRON_RIGHT_SVG }
-    ];
-    
-    for (const theme of themes) {
-      const isDark = theme === 'dark';
-      const color = isDark ? '#ffffff' : '#000000';
-      
-      for (const icon of icons) {
-        const coloredSvg = icon.svg
-          .replace(/stroke="currentColor"/g, `stroke="${color}"`)
-          .replace(/width="\d+"/, `width="${canvasSize}"`)
-          .replace(/height="\d+"/, `height="${canvasSize}"`);
-        const key = `${icon.name}-${theme}`;
-        
-        const drawn = textureCanvas(canvasSize, canvasSize);
-
-        if (drawn) {
-          const { canvas, context: ctx } = drawn;
-          const img = new Image();
-          await new Promise<void>((resolve, reject) => {
-            img.onload = (): void => {
-              try {
-                ctx.drawImage(img, 0, 0, canvasSize, canvasSize);
-                const texture = Texture.from(canvas);
-                this.iconTextures.set(key, texture);
-                resolve();
-              } catch (err) {
-                console.error(`[TokenResizeUI] Failed to create texture for ${key}:`, err);
-                reject(toError(err, 'Failed to build icon texture'));
-              }
-            };
-            img.onerror = (err): void => {
-              console.error(`[TokenResizeUI] Failed to load SVG for ${key}:`, err);
-              reject(toError(err, 'Failed to build icon texture'));
-            };
-            img.src = `data:image/svg+xml,${encodeURIComponent(coloredSvg)}`;
-          });
-        }
-      }
-    }
-    
-    this.texturesInitialized = true;
   }
   
   /**
@@ -173,10 +91,6 @@ export class TokenResizeUI {
       
       // Force sort to ensure handles are on top
       tokenContainer.sortChildren();
-      
-      // Ensure handle stays interactive
-      leftHandle.interactive = true;
-      rightHandle.interactive = true;
       
       // Position will be updated in updateHandlePositions
     }
@@ -233,63 +147,10 @@ export class TokenResizeUI {
     }
   }
   
-  /**
-   * Create a resize handle graphic
-   */
-  private createResizeHandle(direction: 'left' | 'right'): TokenHandleContainer {
-    // Get theme colors - matching status badges
-    const isDarkMode = isDarkTheme();
-    const bg = new Graphics();
-    const handle: TokenHandleContainer = Object.assign(new Container({ label: TOKEN_HANDLE_LABEL }), { bg, isDarkMode });
-    handle.eventMode = 'static';
-    handle.interactive = true;
-    handle.cursor = 'ew-resize';
-    // Precise for a mouse, so the handle never blocks its token; a finger reaches further where the token is not nearer
-    handle.hitArea = new HandleHitArea(handle, this.HANDLE_SIZE / 2, TOKEN_HANDLE_LABEL);
-    
-    const bgColor = isDarkMode ? 0x2a2a2a : 0xe3e3e3;
-    const strokeColor = isDarkMode ? 0xffffff : 0x000000;
-    const strokeAlpha = isDarkMode ? 0.4 : 0.3;
-    
-    // Create background circle - matching status badge style
-    bg.circle(0, 0, this.HANDLE_SIZE / 2);
-    bg.fill({ color: bgColor, alpha: 0.95 });
-    bg.stroke({ width: 0.5, color: strokeColor, alpha: strokeAlpha });
-    handle.addChild(bg);
-    
-    // Add icon if texture is available
-    const iconKey = `chevron-${direction}-${isDarkMode ? 'dark' : 'light'}`;
-    const iconTexture = this.iconTextures.get(iconKey);
-    
-    if (iconTexture) {
-      const iconSprite = new Sprite(iconTexture);
-      iconSprite.anchor.set(0.5);
-      const canvasSize = iconTexture.width;
-      iconSprite.scale.set(this.HANDLE_SIZE * 0.6 / canvasSize); // 60% of badge size
-      iconSprite.position.set(0, 0);
-      handle.addChild(iconSprite);
-    }
-    
-    // Add hover effects - subtle like status badges
-    handle.on('pointerover', () => {
-      handle.cursor = 'ew-resize';
-      // Just increase alpha slightly on hover
-      bg.clear();
-      bg.circle(0, 0, this.HANDLE_SIZE / 2);
-      bg.fill({ color: bgColor, alpha: 1 });
-      bg.stroke({ width: 0.5, color: strokeColor, alpha: strokeAlpha * 1.5 });
-    });
-    
-    handle.on('pointerout', () => {
-      if (!this.isResizing) {
-        handle.cursor = 'ew-resize';
-        bg.clear();
-        bg.circle(0, 0, this.HANDLE_SIZE / 2);
-        bg.fill({ color: bgColor, alpha: 0.95 });
-        bg.stroke({ width: 0.5, color: strokeColor, alpha: strokeAlpha });
-      }
-    });
-    
+  private createResizeHandle(direction: 'left' | 'right'): MapButton {
+    // It stays forward while it resizes its token, wherever the pointer goes
+    const handle = createTokenHandle(direction === 'left' ? 'chevronLeft' : 'chevronRight', 'ew-resize', () => this.isResizing);
+
     // Add resize interaction
     handle.on('pointerdown', (e) => {
       e.stopPropagation();
@@ -465,22 +326,8 @@ export class TokenResizeUI {
     for (const handles of this.resizeHandles.values()) {
       handles.left.cursor = 'ew-resize';
       handles.right.cursor = 'ew-resize';
-      
-      // Reset handle appearance
-      const resetHandle = ({ bg, isDarkMode: wasDarkMode }: TokenHandleContainer): void => {
-        const isDarkMode = wasDarkMode || isDarkTheme();
-        const bgColor = isDarkMode ? 0x2a2a2a : 0xe3e3e3;
-        const strokeColor = isDarkMode ? 0xffffff : 0x000000;
-        const strokeAlpha = isDarkMode ? 0.4 : 0.3;
-        
-        bg.clear();
-        bg.circle(0, 0, this.HANDLE_SIZE / 2);
-        bg.fill({ color: bgColor, alpha: 0.95 });
-        bg.stroke({ width: 0.5, color: strokeColor, alpha: strokeAlpha });
-      };
-      
-      resetHandle(handles.left);
-      resetHandle(handles.right);
+      handles.left.setEmphasised(false);
+      handles.right.setEmphasised(false);
     }
     
     // Remove event listeners
@@ -522,23 +369,12 @@ export class TokenResizeUI {
     // Note: TokenRenderer will handle re-showing handles with proper token containers
   };
   
-  /**
-   * Update handle theme when theme changes
-   */
+  /** Paints the handles in the theme's colours. */
   public updateTheme(): void {
-    // Re-create all handles with new theme — must pass token containers
-    const tokenIds = Array.from(this.resizeHandles.keys());
-    if (tokenIds.length > 0) {
-      const containers: Record<string, Container> = {};
-      for (const id of tokenIds) {
-        const c = findTokenGroup(this.viewport, id);
-        if (c) containers[id] = c;
-      }
-      this.showHandles(tokenIds, containers);
-    }
+    for (const handle of this.getHandles()) handle.paint();
   }
   
-  public getHandles(): Container[] {
+  public getHandles(): MapButton[] {
     return [...this.resizeHandles.values()].flatMap(({ left, right }) => [left, right]);
   }
 
@@ -553,14 +389,6 @@ export class TokenResizeUI {
     window.removeEventListener(TOKENS_DRAG_UPDATE, this.onTokenDragUpdate);
     window.removeEventListener(TOKEN_TURN_STARTED, this.onRotationStarted);
     window.removeEventListener(TOKEN_TURN_ENDED, this.onRotationEnded);
-    
-    // Destroy textures
-    for (const texture of this.iconTextures.values()) {
-      if (texture && !texture.destroyed) {
-        texture.destroy(true);
-      }
-    }
-    this.iconTextures.clear();
     
     // No container to destroy anymore since handles are children of token containers
   }

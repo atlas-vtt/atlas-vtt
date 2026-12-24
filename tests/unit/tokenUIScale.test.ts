@@ -13,6 +13,7 @@ import type { Character } from '../../src/app/types';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { MOTION_SLOW_MS } from '../../src/app/utils/motion';
 import { HP } from '../mocks/resourceFixtures';
+import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
 const hero: Character = { id: 'hero', kind: 'character', name: '', imagePath: 'hero.png', x: 0, y: 0, size: 1, rotation: 0,
   resources: { hp: { current: 5, max: 10 } } };
@@ -41,9 +42,7 @@ describe('token UI scale', () => {
     store: ReturnType<typeof createViewAtlasStore>; viewport: Container; uiManager: UIManager; tokenGroup: Container;
     barWorldWidth: () => number; barScreenWidth: () => number; controlsScale: () => number;
   } {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn(),
-    } as unknown as CanvasRenderingContext2D);
+    stubJsdomGraphics();
     const { app } = createInMemoryApp({ files: {} });
     const store = createViewAtlasStore(app, 'token-ui-scale');
     const token = { ...hero, size: spriteWidth === medium ? 1 : 2.5 };

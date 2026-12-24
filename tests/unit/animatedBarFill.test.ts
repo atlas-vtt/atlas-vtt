@@ -1,29 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { Graphics } from 'pixi.js';
 import { manualTicker } from '../mocks/manualTicker';
-import { AnimatedBarFill, type BarFillRect } from '../../src/app/pixi/token-renderer/AnimatedBarFill';
+import { AnimatedBarFill } from '../../src/app/pixi/token-renderer/AnimatedBarFill';
+import type { PartBox } from '../../src/app/pixi/utils/uiParts';
 
-const RECT: BarFillRect = { x: 0, y: 0, width: 100, height: 6 };
+const RECT: PartBox = { x: 0, y: 0, width: 100, height: 6 };
 
-/** Right edge of what a layer of the bar draws, i.e. how full it looks. */
+/** Right edge of what a layer of the bar draws, i.e. how full it looks; a whole bar's shape has a soft edge past its end. */
 function drawnWidth(bar: AnimatedBarFill, layer: 0 | 1): number {
   const graphics = bar.view.children[layer] as Graphics;
-  return graphics.context.instructions.length === 0 ? 0 : graphics.bounds.maxX;
+  return graphics.context.instructions.length === 0 ? 0 : Math.min(RECT.width, graphics.bounds.maxX);
 }
 const trailWidth = (bar: AnimatedBarFill): number => drawnWidth(bar, 0);
 const fillWidth = (bar: AnimatedBarFill): number => drawnWidth(bar, 1);
 
 describe('AnimatedBarFill', () => {
-  it('fills the bar in one flat colour, without a gradient or gloss', () => {
+  it('fills the bar in one flat colour', () => {
     const { ticker } = manualTicker();
     const bar = new AnimatedBarFill(() => 0x22c55e, ticker);
 
     bar.set(0.5, RECT, true);
 
     const fill = bar.view.children[1] as Graphics;
-    const { style } = fill.context.instructions.at(-1)!.data as { style: { color: number; fill?: unknown } };
-    expect(style.color).toBe(0x22c55e);
-    expect(style.fill ?? null).toBeNull();
+    const colors = fill.context.instructions.map(({ data }) => (data as { style: { color: number } }).style.color);
+    expect(new Set(colors)).toEqual(new Set([0x22c55e]));
   });
 
   it('shows the first value at once', () => {

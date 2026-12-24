@@ -4,6 +4,7 @@ import { Text } from 'pixi.js';
 import { createStore } from 'zustand/vanilla';
 import { ResourceBarLabel } from '../../src/app/pixi/ResourceBarLabel';
 import { TokenUIRenderer } from '../../src/app/pixi/TokenUIRenderer';
+import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -24,9 +25,7 @@ it('gives the same bar numbers of two tokens one text texture', () => {
 });
 
 it('gives the nameplates of two tokens of one name one text texture, in either theme', async () => {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-    createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn(),
-  } as never);
+  stubJsdomGraphics();
   vi.spyOn(Text.prototype, 'getLocalBounds').mockReturnValue({ width: 80, height: 20 } as never);
   document.body.classList.add('theme-light');
   const store = createStore(() => ({ tokenSettings: { showNameplates: true }, grid: { size: 70 } }));

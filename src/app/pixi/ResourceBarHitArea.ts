@@ -1,7 +1,9 @@
 import { Graphics } from 'pixi.js';
 import type { ResourceSlot } from './token-renderer/resources/ResourceStack';
 import type { BarReach } from './token-renderer/resources/stepperLayout';
+import { canvasBadgeColors } from './utils/canvasBadgeColors';
 import { uiCorner } from './utils/squareCorners';
+import { UI_HAIRLINE } from './utils/uiParts';
 
 /**
  * Clickable overlay on a token resource (bar or wheel) that lights up on hover and while its editor is open.
@@ -62,10 +64,11 @@ export class ResourceBarHitArea extends Graphics {
     const radius = uiCorner(height / 2);
     this.clear();
     this.roundRect(left, top, width, height, radius)
-      .fill({ color: 0xffffff, alpha: this.hovered && !this.active ? 0.14 : 0 });
+      .fill({ color: 0xffffff, alpha: this.hovered && !this.active ? 0.1 : 0 });
     if (!this.hovered && !this.active) return;
-    const inset = 1;
-    this.roundRect(left - inset, top - inset, width + inset * 2, height + inset * 2, radius + inset)
-      .stroke({ width: 1, color: this.active ? this.accent : 0xffffff, alpha: this.active ? 1 : 0.7 });
+    // On the gauge's own hairline: lit in the ink while hovered, in the resource's colour while its editor is open
+    const inset = UI_HAIRLINE / 2;
+    this.roundRect(left + inset, top + inset, width - UI_HAIRLINE, height - UI_HAIRLINE, Math.max(0, radius - inset))
+      .stroke({ width: this.active ? 1 : UI_HAIRLINE, color: this.active ? this.accent : canvasBadgeColors().stroke, alpha: this.active ? 1 : 0.7 });
   }
 }

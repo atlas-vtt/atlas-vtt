@@ -13,11 +13,6 @@ import type { SelectingState } from '../../../src/app/pixi/annotations/drawToolS
 import type { DrawingStroke } from '../../../src/app/types';
 import { stubJsdomGraphics } from '../../mocks/jsdomGraphics';
 
-// jsdom draws no glyphs: the turn handle's never arrives
-vi.mock('../../../src/app/pixi/rotateHandleLook', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/app/pixi/rotateHandleLook')>()),
-  rotateIconTexture: () => new Promise(() => undefined),
-}));
 
 const P = (x: number, y: number): { x: number; y: number } => ({ x, y });
 const drawing = (id: string, points: { x: number; y: number }[], more: Partial<DrawingStroke> = {}): DrawingStroke => ({ id, kind: 'drawing', timestamp: 1, type: 'rectangle', points, color: '#ffffff', width: 4, opacity: 1, ...more });

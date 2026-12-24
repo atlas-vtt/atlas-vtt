@@ -10,6 +10,7 @@ import { TokenStatblockLinkService } from '../../src/app/services/TokenStatblock
 import { isNameplateVisible, nameShownToPlayers } from '../../src/app/pixi/token-renderer/nameplateVisibility';
 import { buildStatblockLinkUpdates, statblockUnlinkUpdates } from '../../src/app/pixi/token-renderer/statblockFrontmatter';
 import { HP_RESOURCE } from '../../src/app/resources/resourceDefinitions';
+import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -81,9 +82,7 @@ describe('per-token nameplate preference', () => {
   });
 
   it('renders and renames an opted-in token while the map hides nameplates', () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn(),
-    } as never);
+    stubJsdomGraphics();
     vi.spyOn(Text.prototype, 'getLocalBounds').mockReturnValue({ width: 80, height: 20 } as never);
     const { store } = createMapStore('maps/render.atlasmap');
     store.getState().setTokenSettings({ ...store.getState().tokenSettings, showNameplates: false });

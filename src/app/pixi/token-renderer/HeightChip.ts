@@ -1,8 +1,8 @@
 import { Container, Graphics, Text } from 'pixi.js';
-import { canvasBadgeColors, isDarkTheme } from '../utils/canvasBadgeColors';
+import { canvasBadgeColors } from '../utils/canvasBadgeColors';
 import { destroyTree } from '../utils/destroyTree';
 import { NAMEPLATE_HEIGHT, NAMEPLATE_TEXT, TOKEN_TEXT_RESOLUTION } from './tokenSizing';
-import { uiCorner } from '../utils/squareCorners';
+import { drawRaised } from '../utils/uiParts';
 import { nameplateStyle } from './nameplateStyle';
 
 /** Screen pixels per UI unit: its text is as large as the condition card's (13 px). */
@@ -25,6 +25,7 @@ export class HeightChip {
     anchor: 0.5,
     resolution: TOKEN_TEXT_RESOLUTION,
     style: nameplateStyle(0xffffff),
+    autoGenerateMipmaps: true,
   });
   /** The text and theme the pill was last drawn for. */
   private drawn = '';
@@ -38,23 +39,18 @@ export class HeightChip {
 
   /** Writes `text` on the chip; an empty one leaves nothing to show. */
   write(text: string): void {
-    const dark = isDarkTheme();
-    const key = `${dark}|${text}`;
+    const { background, stroke } = canvasBadgeColors();
+    const key = `${background}|${stroke}|${text}`;
     if (key === this.drawn) return;
     this.drawn = key;
     this.pill.clear();
     this.text.text = text;
     if (text === '') return;
-    const { background, stroke } = canvasBadgeColors();
     const style = nameplateStyle(stroke);
     if (this.text.style !== style) this.text.style = style;
     const height = NAMEPLATE_HEIGHT;
     const width = Math.max(height, this.text.getLocalBounds().width * NAMEPLATE_TEXT.textScale + NAMEPLATE_TEXT.padding * 2);
-    this.pill
-      .roundRect(-width / 2, -height / 2, width, height, uiCorner(height / 2))
-      .fill({ color: background })
-      .roundRect(-width / 2, -height / 2, width, height, uiCorner(height / 2))
-      .stroke({ width: 0.5, color: stroke, alpha: dark ? 0.4 : 0.3 });
+    drawRaised(this.pill, { x: -width / 2, y: -height / 2, width, height });
   }
 
   /**

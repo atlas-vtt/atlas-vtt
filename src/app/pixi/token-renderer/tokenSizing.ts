@@ -82,7 +82,9 @@ export function tokenUIScale(spriteSize: number): number {
 }
 
 /** Diameter of a resize or rotate handle before `tokenUIScale`; what sits beside the token must clear it. */
-export const RESIZE_HANDLE_SIZE = 20;
+export const RESIZE_HANDLE_SIZE = 16;
+/** How far from its middle a mouse takes a handle: a little past its disc. */
+export const RESIZE_HANDLE_REACH = 10;
 
 /** The label of a resize or rotate handle in its token's group, by which the selection highlight finds it. */
 export const TOKEN_HANDLE_LABEL = 'tokenHandle';
@@ -91,12 +93,18 @@ export const TOKEN_HANDLE_LABEL = 'tokenHandle';
 export const NAMEPLATE_HEIGHT = 14;
 
 /**
+ * The face of text on the map's own UI: the one Obsidian writes its interface in, which is the
+ * system's and, where the system names none (Linux), the Inter Obsidian brings.
+ */
+export const CANVAS_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif';
+
+/**
  * How a nameplate writes, in UI units: drawn at `fontSize` and scaled by `textScale` (8 units
  * tall), `padding` from the badge's ends. What should read as one family with it (a measurement's
  * distance) takes the same.
  */
 export const NAMEPLATE_TEXT = {
-  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial',
+  fontFamily: CANVAS_FONT,
   fontSize: 24,
   fontWeight: '600',
   textScale: 0.333,
@@ -136,4 +144,12 @@ export const SELECTED_TOKEN_UI_SCREEN_SCALE = 2.25;
  */
 export function selectedTokenUIScale(restingScale: number, zoom: number): number {
   return Math.max(restingScale, SELECTED_TOKEN_UI_SCREEN_SCALE / zoom);
+}
+
+/**
+ * Resolution of a selected token's text while it has its constant size on screen: painted at twice
+ * the pixels it is shown with, so that its first mipmap is the text at just that size.
+ */
+export function selectedTextResolution(pixelRatio: number): number {
+  return 2 * SELECTED_TOKEN_UI_SCREEN_SCALE * pixelRatio * NAMEPLATE_TEXT.textScale;
 }

@@ -1,11 +1,10 @@
 import { ResourceBarHitArea } from './ResourceBarHitArea';
-import { colorNumber } from './token-renderer/resources/ResourceBarView';
+import { colorNumber } from './token-renderer/resources/gaugeLook';
 import type { AtlasSettings } from '../services/SettingsService';
-import { Container, Graphics, Text, type Ticker } from 'pixi.js';
+import { Container, Graphics, Rectangle, Text, type Ticker } from 'pixi.js';
 import type { Character, BaseToken } from '../types';
 import type { ViewAtlasState } from '../storeFactory';
 import type { StoreApi } from 'zustand';
-import { barDimensions } from '../styles/designTokens';
 import { TokenConditionsUI, type TokenConditionsLayout } from './token-renderer/TokenConditionsUI';
 import { HeightChip } from './token-renderer/HeightChip';
 import { CONDITION_BADGE_RADIUS } from './token-renderer/ConditionBadge';
@@ -23,14 +22,15 @@ import type { ResourceDefsProvider, ResourceViewer, VisibleResource } from '../r
 import { isDefeated, isSpent } from '../resources/resourceValues';
 import { shapeOf, visibleResources } from '../resources/visibleResources';
 import { destroyTree } from './utils/destroyTree';
-import { canvasBadgeColors, isDarkTheme, watchDarkTheme } from './utils/canvasBadgeColors';
-import { computeTokenStrokeWidth, NAMEPLATE_HEIGHT, NAMEPLATE_TEXT, RESIZE_HANDLE_SIZE, restingTokenUIScale, selectedTokenUIScale, TOKEN_TEXT_RESOLUTION, tokenTextResolution, tokenUIScale } from './token-renderer/tokenSizing';
+import { canvasBadgeColors, watchCanvasTheme } from './utils/canvasBadgeColors';
+import { computeTokenStrokeWidth, NAMEPLATE_HEIGHT, NAMEPLATE_TEXT, RESIZE_HANDLE_SIZE, restingTokenUIScale, selectedTextResolution, selectedTokenUIScale, TOKEN_TEXT_RESOLUTION, tokenTextResolution, tokenUIScale } from './token-renderer/tokenSizing';
 import { getTokenRingCenterRadius } from './token-renderer/tokenRingMetrics';
 import { ValueTransition } from './utils/ValueTransition';
 import { MOTION_SLOW_MS, prefersReducedMotion } from '../utils/motion';
 import { t } from '../i18n';
 import { actsOnPress } from './input/pressTargets';
 import { squareCorners, uiCorner } from './utils/squareCorners';
+import { drawFlat, drawRaised, type PartBox } from './utils/uiParts';
 import { TOKEN_RESIZE_ENDED, TOKEN_RESIZE_STARTED, TOKEN_TURN_ENDED, TOKEN_TURN_STARTED } from './tokenTurnEvents';
 
 /** Above the bars, whose views stand at 10. */
@@ -172,7 +172,7 @@ export class TokenUIRenderer {
     this.nameBadge.eventMode = 'static'; // Make it interactive
     this.nameBadge.cursor = 'text'; // Show text cursor on hover
     
-    this.nameText = new Text({ text: '', style: nameplateStyle(0xffffff) });
+    this.nameText = new Text({ text: '', style: nameplateStyle(0xffffff), autoGenerateMipmaps: true });
     this.nameText.scale.set(NAMEPLATE_TEXT.textScale);
     this.nameText.resolution = TOKEN_TEXT_RESOLUTION;
     this.nameText.zIndex = 2; // Name text above name badge background
@@ -297,7 +297,7 @@ export class TokenUIRenderer {
   /** The UI takes the light or dark theme's colours (`canvasBadgeColors`): a switch redraws it. */
   private setupThemeObserver(): void {
     this.stopThemeWatch?.();
-    this.stopThemeWatch = watchDarkTheme(this.doc.body, () => {
+    this.stopThemeWatch = watchCanvasTheme(this.doc.body, () => {
       if (!this.currentToken || this.currentTokenSize <= 0) return;
       this.lastUpdateData = '';
       this.update(this.currentToken, this.currentTokenSize);
@@ -385,8 +385,7 @@ export class TokenUIRenderer {
     // A defeated token's first defeating bar is darkened
     const defeatedSlot = defeated ? this.defeatedSlot(shown) : undefined;
     if (defeatedSlot) {
-      this.defeatedOverlay.roundRect(defeatedSlot.left, defeatedSlot.top, defeatedSlot.width, defeatedSlot.height, uiCorner(barDimensions.token.radius))
-        .fill({ color: 0x000000, alpha: 0.4 });
+      drawFlat(this.defeatedOverlay, { x: defeatedSlot.left, y: defeatedSlot.top, width: defeatedSlot.width, height: defeatedSlot.height }, 0x000000, { alpha: 0.4 });
     }
 
     // Name badge - only show if showNameplate is true AND there's a meaningful name
@@ -394,9 +393,7 @@ export class TokenUIRenderer {
 
     // Only show nameplate if enabled AND we have a name to display
     if (showNameplate && displayName) {
-      const isDarkMode = isDarkTheme();
-      const { background: bgColor, stroke: strokeColor } = canvasBadgeColors();
-      const style = nameplateStyle(strokeColor);
+      const style = nameplateStyle(canvasBadgeColors().stroke);
       if (this.nameText.style !== style) this.nameText.style = style;
       this.nameText.text = displayName;
       // In PIXI v8, text updates automatically when setting the text property
@@ -411,19 +408,11 @@ export class TokenUIRenderer {
       const badgeWidth = Math.max(scaledWidth + padding * 2, 40); // Fixed min width
       const badgeHeight = NAMEPLATE_HEIGHT;
       this.nameplateHalfWidth = badgeWidth / 2;
-      const badgeRadius = uiCorner(badgeHeight / 2);
       
       // Position the name badge so its bottom edge aligns with the token's bottom edge
       const nameY = -badgeHeight / 2;
       
-      // Draw rounded rectangle background
-      this.nameBadge.clear();
-      this.nameBadge.roundRect(-badgeWidth/2, nameY - badgeHeight/2, badgeWidth, badgeHeight, badgeRadius)
-        .fill({ color: bgColor, alpha: 1 }); // Fully opaque background
-      
-      // Add border — softened so it doesn't overpower the nameplate
-      this.nameBadge.roundRect(-badgeWidth/2, nameY - badgeHeight/2, badgeWidth, badgeHeight, badgeRadius)
-        .stroke({ width: 0.5, color: strokeColor, alpha: isDarkMode ? 0.4 : 0.3 });
+      this.drawNameplate({ x: -badgeWidth / 2, y: nameY - badgeHeight / 2, width: badgeWidth, height: badgeHeight });
       
       // Position text in center of badge
       this.nameText.anchor.set(0.5, 0.5);
@@ -444,6 +433,13 @@ export class TokenUIRenderer {
     this.layoutUIScale();
   }
   
+  /** Draws the nameplate over `plate`, where it is pressed: its shadow lies on the token and takes no press from it. */
+  private drawNameplate(plate: PartBox): void {
+    this.nameBadge.clear();
+    drawRaised(this.nameBadge, plate);
+    this.nameBadge.hitArea = new Rectangle(plate.x, plate.y, plate.width, plate.height);
+  }
+
   /** The bar of the first shown resource whose spending defeated the token. */
   private defeatedSlot(shown: readonly VisibleResource[]): ResourceSlot | undefined {
     const key = shown.find(({ definition, value, slot }) => definition.defeatedWhenSpent && shapeOf(slot) === 'bar'
@@ -676,8 +672,9 @@ export class TokenUIRenderer {
     const reach = restingReach + this.emphasis.value * Math.max(0, handleReach - restingReach);
     const zoom = this.zoomProvider?.();
     this.heightChip.place(this.ringRadius(), zoom ? 1 / zoom : 1, reach);
-    // A selected token's text keeps a constant screen size, which the resting resolution covers
-    this.setTextResolution(tokenTextResolution(resting));
+    // Asked of the selection, not of the growing scale: the text is rasterised once, not at every step
+    const constantSize = this.emphasis.targetValue === 1 && this.selectedScale() > resting;
+    this.setTextResolution(constantSize ? selectedTextResolution(this.doc.defaultView?.devicePixelRatio || 1) : tokenTextResolution(resting));
     this.onScaleChange?.(scale);
     this.onExtentChange?.();
   }
@@ -934,9 +931,6 @@ export class TokenUIRenderer {
     
     // Function to update both badge size and cursor position
     const updateNameBadgeAndCursor = (): void => {
-      const isDarkMode = isDarkTheme();
-      const { background: bgColor, stroke: strokeColor } = canvasBadgeColors();
-      
       // Get current text bounds
       const textBounds = this.nameText.getLocalBounds();
       
@@ -945,8 +939,7 @@ export class TokenUIRenderer {
       const scaledTextWidth = textBounds.width * scaledTextScale;
       const padding = NAMEPLATE_TEXT.padding;
       const badgeWidth = Math.max(scaledTextWidth + padding * 2, 40); // Fixed min width
-      const badgeHeight = 14; // Fixed height
-      const badgeRadius = uiCorner(badgeHeight / 2);
+      const badgeHeight = NAMEPLATE_HEIGHT;
       // A longer name pushes the wheels out, and their controls with them
       this.nameplateHalfWidth = badgeWidth / 2;
       this.layoutUIScale();
@@ -954,23 +947,10 @@ export class TokenUIRenderer {
       // Get current name badge position
       const nameY = this.nameText.position.y;
       
-      // Redraw the name badge with new size and editing glow
-      this.nameBadge.clear();
-      this.nameBadge.roundRect(-badgeWidth/2, nameY - badgeHeight/2, badgeWidth, badgeHeight, badgeRadius)
-        .fill({ color: bgColor, alpha: 1 }); // Fully opaque background
-      
-      // Add accent color stroke during editing
-      if (this.isEditingName) {
-        const accentColor = getAccentColor();
-        
-        // Single accent-colored stroke for editing highlight
-        this.nameBadge.roundRect(-badgeWidth/2, nameY - badgeHeight/2, badgeWidth, badgeHeight, badgeRadius)
-          .stroke({ width: 1.5, color: accentColor, alpha: 0.8 });
-      } else {
-        // Normal subtle border when not editing
-        this.nameBadge.roundRect(-badgeWidth/2, nameY - badgeHeight/2, badgeWidth, badgeHeight, badgeRadius)
-          .stroke({ width: 0.5, color: strokeColor, alpha: isDarkMode ? 0.4 : 0.3 });
-      }
+      const plate: PartBox = { x: -badgeWidth / 2, y: nameY - badgeHeight / 2, width: badgeWidth, height: badgeHeight };
+      this.drawNameplate(plate);
+      // The accent's ring says the name is being written
+      if (this.isEditingName) this.nameBadge.roundRect(plate.x, plate.y, plate.width, plate.height, uiCorner(plate.height / 2)).stroke({ width: 1, color: getAccentColor() });
       
       // Update cursor position based on actual cursor position in the input
       const textHeight = textBounds.height * scaledTextScale;
