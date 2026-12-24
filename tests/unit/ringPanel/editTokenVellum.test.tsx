@@ -13,7 +13,7 @@ const work = vi.hoisted(() => ({ render: vi.fn(), paints: [] as Array<() => void
 vi.mock('../../../src/app/imageProcessing/imageProcessing', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../../src/app/imageProcessing/imageProcessing')>(),
   renderVellumImage: work.render,
-  readArtSurface: async (still: Blob) => ({ surface: 'see-through', copy: still }),
+  readArtSurface: async (still: Blob) => ({ surface: 'see-through', copy: still, masks: { size: { width: 1, height: 1 }, alpha: { width: 1, height: 1, alpha: new Uint8Array([0]) }, cut: null } }),
   optimizeImage: async (file: Blob) => ({ image: file }),
 }));
 
