@@ -12,7 +12,7 @@ const playing = new Map<string, Playing>();
 
 function play(url: string): Playing {
   const video = getDomHost().createVideo(getDomHost().activeDocument());
-  Object.assign(video, { muted: true, loop: true, playsInline: true, src: url });
+  Object.assign(video, { crossOrigin: 'anonymous', muted: true, loop: true, playsInline: true, src: url });
   const entry: Playing = { video, paints: new Set() };
   const shown = (): void => {
     if (playing.get(url) !== entry) return;
