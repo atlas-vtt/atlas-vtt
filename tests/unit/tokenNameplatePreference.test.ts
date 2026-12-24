@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { waitFor } from '@testing-library/react';
-import { Text } from 'pixi.js';
+import { CanvasTextMetrics, Text } from 'pixi.js';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import { getDataFilePath } from '../../src/app/utils/dataFileMigration';
@@ -97,6 +97,27 @@ describe('per-token nameplate preference', () => {
       ui.destroy();
     }
   });
+});
+
+it('cuts a long name to about two cells, and writes it whole where the view asks for that', () => {
+  stubJsdomGraphics();
+  vi.spyOn(CanvasTextMetrics, 'measureText').mockImplementation((text = '') => ({ width: 12 * text.length }) as never);
+  const { store } = createMapStore('maps/long.atlasmap');
+  const ui = new TokenUIRenderer(store);
+  const written = (): string => (ui as unknown as { nameText: Text }).nameText.text;
+  const token = { ...hero, id: 'hero', name: 'Bartholomew of the Silver Marches', showNameplate: true };
+  try {
+    ui.update(token, 62);
+    expect(written()).toMatch(/^Bartholomew.*…$/u);
+    ui.wholeName = true;
+    ui.update(token, 62);
+    expect(written()).toBe(token.name);
+    ui.wholeName = false;
+    ui.update(token, 62);
+    expect(written()).toMatch(/…$/u);
+  } finally {
+    ui.destroy();
+  }
 });
 
 describe('writing a name on the map', () => {

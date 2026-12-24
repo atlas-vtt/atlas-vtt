@@ -221,6 +221,8 @@ export class TokenUIRenderer {
   public resourceDefsProvider: ResourceDefsProvider = () => [];
   /** Whether the panel is a finger's: its rows as tall as one needs. The view says so (Atlas by the device, the players' page by what chose the token). */
   public finger: () => boolean = () => false;
+  /** The resting name is written whole, however long: a player's page shows the token under the mouse so, above its neighbours. Read on `update`. */
+  public wholeName = false;
   /** Zoom of the view rendering this UI, for screen-sized parts (selected UI, condition card, height chip). */
   public zoomProvider: (() => number) | null = null;
   /** Receives every new UI scale, so the +/- controls can match the bars. */
@@ -358,7 +360,7 @@ export class TokenUIRenderer {
     const heightText = tokenHeight(token) !== 0 && this.measurementProvider ? heightChipText(token, this.measurementProvider()) : '';
     // The ring's size setting moves the resize buttons, and with them the wheels
     const ringScale = tokenSettings?.tokenRingSize ?? 1;
-    const updateKey = `${resourcesKey}_${forPlayers}_${spriteWidth}_${ringScale}_${token.name || ''}_${showNameplate}_${token.statblockName || ''}_${conditionsKey}_${heightText}_${squareCorners()}`;
+    const updateKey = `${resourcesKey}_${forPlayers}_${spriteWidth}_${ringScale}_${token.name || ''}_${showNameplate}_${token.statblockName || ''}_${conditionsKey}_${heightText}_${squareCorners()}_${this.wholeName}`;
 
     // Skip update if nothing has changed
     if (this.lastUpdateData === updateKey) {
@@ -466,6 +468,7 @@ export class TokenUIRenderer {
 
   /** The room for the resting name, in the pixels of its style. */
   private restingNameRoom(): number {
+    if (this.wholeName) return Infinity;
     const resting = this.restingScale();
     const usual = Math.max(RESTING_NAME_WIDTH * resting, this.currentTokenSize);
     const room = this.nameRoom === null ? usual : Math.min(this.nameRoom, Math.max(usual, NAME_ON_SCREEN.width / (this.zoomProvider?.() ?? 1)));
