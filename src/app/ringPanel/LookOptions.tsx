@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ImagePlus, RotateCw, Sparkles } from 'lucide-react';
+import { ImagePlus, Orbit, Sparkles } from 'lucide-react';
 import { Button } from '../packages/components/primitives/button';
 import { SegmentedControl } from '../packages/components/primitives/SegmentedControl';
 import { LabelTooltip } from '../packages/components/primitives/tooltip';
@@ -208,7 +208,7 @@ export function ArtRow({ value, onChange, wholeArt, onWholeArtNeeded, off = null
       {onAdjust && (
         <LabelTooltip label={t('ringPanel.arcAdjust')}>
           <Button variant="ghost" size="icon" className="atlas-ring-panel__adjust" aria-label={t('ringPanel.arcAdjust')} disabled={off !== null || value !== true} onClick={onAdjust}>
-            <RotateCw />
+            <Orbit />
           </Button>
         </LabelTooltip>
       )}

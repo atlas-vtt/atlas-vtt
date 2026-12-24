@@ -29,6 +29,7 @@
     background: var(--background-modifier-hover);
 
     .atlas-token-card__check,
+    .atlas-token-card__arc,
     .atlas-token-card__remove {
       opacity: 1;
     }
@@ -97,26 +98,25 @@
   --atlas-card-inset: 21%;
 }
 
-// Its art over the ring: the handles lie around the token's square, and show on a card that is selected or pointed at.
+// Without its handles the token shows as it will be: nothing faint of what the ring cuts, but while a drag moves the art.
+.atlas-token-card--over:not(.atlas-token-card--arc) .atlas-token-card__image:not(.atlas-dragging) ~ .atlas-token-card__look .atlas-token-portrait__ghost {
+  opacity: 0;
+}
+
+// The handles that choose where the art comes over the ring lie around the token's square (`CardArc`).
 .atlas-token-card__over {
   position: absolute;
   inset: var(--atlas-card-inset, 6%);
   z-index: 1;
-  opacity: 0;
   pointer-events: none;
-  transition: opacity $transition-fast $transition-ease;
-
-  :is(.atlas-token-card.atlas-selected, .atlas-token-card:hover, .atlas-token-card:focus-within) & {
-    opacity: 1;
-  }
 }
 
 // ── Overlaid controls ───────────────────────────────────────────────────────
 
 .atlas-token-card__check,
+.atlas-token-card__arc,
 .atlas-token-card__remove {
   position: absolute;
-  top: $spacing-s;
   z-index: 2;
   opacity: 0;
   transition: opacity $transition-fast $transition-ease,
@@ -130,6 +130,7 @@
 }
 
 .atlas-token-card__check {
+  top: $spacing-s;
   left: $spacing-s;
   appearance: none;
   width: 22px;
@@ -200,6 +201,7 @@
   }
 }
 
+.atlas-token-card__arc,
 .atlas-token-card__remove {
   right: $spacing-s;
 
@@ -222,13 +224,43 @@
     height: $icon-xs;
   }
 
+  &:active {
+    transform: scale(0.9);
+  }
+}
+
+.atlas-token-card__remove {
+  top: $spacing-s;
+
   &:hover {
     background: var(--color-red);
     color: var(--text-on-accent);
   }
+}
 
-  &:active {
-    transform: scale(0.9);
+// In the corner below: brings out the handles and, while they are out, puts them away.
+.atlas-token-card__arc {
+  bottom: $spacing-s;
+
+  &:hover {
+    color: var(--mono-100);
+  }
+
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+
+    svg {
+      opacity: 0.4;
+    }
+  }
+
+  &[aria-pressed='true'] {
+    opacity: 1;
+  }
+
+  &.btn[aria-pressed='true'] {
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
   }
 }
 

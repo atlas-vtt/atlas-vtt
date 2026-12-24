@@ -3,7 +3,7 @@ import { CardFigure } from '../../../../ringPanel/CardFigure';
 import { PreviewRing, useCardRingDefaults, useOptionalApp } from '../../../../ringPanel/PreviewRing';
 import { cardFramed } from '../../../../ringPanel/cardFrame';
 import { previewLookPatch } from '../../../../ringPanel/creatorLook';
-import { OverArcHandles } from '../../../../ringPanel/OverArcHandles';
+import { CardArc } from '../../../../ringPanel/CardArc';
 import { arcOf } from '../../../../tokenLooks/overArc';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
@@ -130,6 +130,10 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
   }, [artElement, isCropEditable]);
 
   const over = framed && app && aspect ? arcOf(preview.look?.over) : null;
+  // Which part comes over the ring is chosen with the handles out, and the token seen as it will be with them away.
+  const [arcAsked, setArcOpen] = useState(false);
+  const arcOpen = arcAsked && over !== null;
+  if (arcAsked && !over) setArcOpen(false);
   const setScale = (scale: number): void => onChange({ imageScale: clampZoom(scale) });
   const initialCrop = cropReset(preview, framed);
   const resetCrop = (): void => onChange(initialCrop);
@@ -191,7 +195,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       {preview.isOptimizing && <Skeleton className="atlas-token-card__pending" live />}
       {preview.refused !== undefined && <p className="atlas-token-card__refused" role="alert">{preview.refused}</p>}
       {drawsLook && aspect && !preview.isOptimizing && preview.refused === undefined && <CardFigure app={app} preview={preview} size={aspect} />}
-      {over && <div className="atlas-token-card__over"><OverArcHandles arc={over} onChange={(arc) => onChange(previewLookPatch(preview, { arc }))} /></div>}
+      {drawsLook && aspect && <CardArc preview={preview} arc={over} framed={framed} open={arcOpen} onOpen={setArcOpen} onChange={(change) => onChange(previewLookPatch(preview, change))} />}
 
       <LabelTooltip label={t('creator.select', { name: preview.name })}>
         <button
@@ -221,8 +225,14 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
 
   return (
     <div
-      className={cn('atlas-token-card', `atlas-token-card--${mode}`, preview.isSelected && 'atlas-selected', !framed && 'atlas-token-card--unframed', over && 'atlas-token-card--over', entrance === null && 'atlas-token-card--settled')}
+      className={cn('atlas-token-card', `atlas-token-card--${mode}`, preview.isSelected && 'atlas-selected', !framed && 'atlas-token-card--unframed', over && 'atlas-token-card--over', arcOpen && 'atlas-token-card--arc', entrance === null && 'atlas-token-card--settled')}
       style={{ '--atlas-enter-index': Math.min(entrance ?? 0, ENTER_STAGGER_CAP) } as React.CSSProperties}
+      onKeyDown={arcOpen ? (e) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        setArcOpen(false);
+      } : undefined}
     >
       {isCropEditable ? <LabelTooltip label={t('creator.cropHint')}>{art}</LabelTooltip> : art}
 

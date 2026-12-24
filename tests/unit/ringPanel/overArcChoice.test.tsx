@@ -30,9 +30,9 @@ afterEach(() => {
 });
 
 const handle = (name: string): HTMLElement => screen.getByRole('slider', { name });
-const wolf: TokenPreview = { id: 'wolf', name: 'Wolf', file: null, previewUrl: 'blob:wolf', imageScale: 1, imagePosition: { x: 0, y: 0 }, isSelected: true, isOptimizing: false, look: { ring: 'atlas:oak' } };
+const wolf: TokenPreview = { id: 'wolf', name: 'Wolf', file: new File(['wolf'], 'Wolf.png'), previewUrl: 'blob:wolf', imageScale: 1, imagePosition: { x: 0, y: 0 }, isSelected: true, isOptimizing: false, look: { ring: 'atlas:oak' } };
 
-it('gives a card handles once its art comes over the ring, and the arc they set back after Inside', async () => {
+it('brings out a card\'s handles by its own button, shows the token without them once they are set, and keeps the arc through Inside', async () => {
   const { app } = createInMemoryApp();
   let card = wolf;
   let ask = (_change: PanelChange): void => undefined;
@@ -45,18 +45,45 @@ it('gives a card handles once its art comes over the ring, and the arc they set 
   }
   render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TooltipProvider><Card /></TooltipProvider></AtlasUIContext.Provider>);
   await React.act(async () => { await Promise.resolve(); });
-  expect(screen.queryByRole('slider', { name: 'Turn the part over the ring' })).toBeNull();
+  const handles = (): number => screen.queryAllByRole('slider', { name: /the part over the ring/ }).length;
+  const ghost = (): Element | null => document.querySelector('.atlas-token-card--arc');
+  const press = (name: string): void => { fireEvent.click(screen.getByRole('button', { name })); };
+  // Chosen in the sidebar, the art comes over the ring and the token shows as it will be
   React.act(() => ask({ over: true }));
   expect(card.look?.over).toEqual({ at: 0, width: 180 });
+  expect(handles()).toBe(0);
+  press('Choose where the art comes over the ring');
+  expect(handles()).toBe(3);
+  expect(ghost()).not.toBeNull();
   fireEvent.keyDown(handle('Turn the part over the ring'), { key: 'ArrowRight' });
   fireEvent.keyDown(handle('End of the part over the ring'), { key: 'ArrowRight' });
   const set = { at: 7.5, width: 185 };
   expect(card.look?.over).toEqual(set);
+  press('Done');
+  expect(handles()).toBe(0);
+  expect(ghost()).toBeNull();
+  expect(card.look?.over).toEqual(set);
+
+  // Inside puts the handles away for good; the card's button lets the art out again where it was
+  press('Choose where the art comes over the ring');
   React.act(() => ask({ over: false }));
   expect(card.look).toEqual({ ring: 'atlas:oak' });
-  expect(screen.queryByRole('slider', { name: 'Turn the part over the ring' })).toBeNull();
+  expect(handles()).toBe(0);
   React.act(() => ask({ over: true }));
+  expect(handles()).toBe(0);
+  React.act(() => ask({ over: false }));
+  press('Choose where the art comes over the ring');
   expect(card.look?.over).toEqual(set);
+  expect(handles()).toBe(3);
+  fireEvent.keyDown(handle('Turn the part over the ring'), { key: 'Escape' });
+  expect(handles()).toBe(0);
+
+  // Without a ring there is nothing to come over: the button stays and says why
+  React.act(() => ask({ ring: null }));
+  const button = screen.getByRole('button', { name: 'No ring selected' });
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(button);
+  expect(handles()).toBe(0);
 });
 
 it('chooses the arc in the panel where no card shows the token: one change on Save, none on Cancel', () => {
