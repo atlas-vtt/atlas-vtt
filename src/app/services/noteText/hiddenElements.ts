@@ -1,6 +1,6 @@
 import { openLinkAt } from './brackets';
 import type { Findings } from './findings';
-import { TAG, tagEnd, WEB_LINK } from './surroundings';
+import { TAG, tagEnd, WEB_LINK } from './tags';
 
 /** Elements whose content no page shows, or shows only where it cannot show the element. */
 const UNSHOWN = /^(?:script|style|template|iframe|object|svg|math|title|head|textarea|select|datalist|audio|video|canvas|map|noscript|noembed|noframes|xmp)$/i;

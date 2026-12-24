@@ -1,5 +1,5 @@
 import { addressAt, namesFile } from './addresses';
-import { WEB_LINK } from './surroundings';
+import { WEB_LINK } from './tags';
 
 /** What goes on over a line break within a paragraph, past the quote marks of its next line. */
 const ON = '[ \\t]*(?:\\n[ \\t>]*)?';

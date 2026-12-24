@@ -41,7 +41,7 @@ describe('what of a note players read', () => {
   });
 
   it('leaves blocks in a text that is no note, and takes comments and what HTML hides out of it', () => {
-    expect(withoutComments('Heavy. %%SECRET%%<b hidden>SECRET</b>\n```statblock\nhp: 9\n```', 'Bow')).toBe('Heavy. \n```statblock\nhp: 9\n```');
+    expect(withoutComments('Heavy. %%SECRET%%\n```statblock\nhp: 9\n```\n\nOld.<b hidden>SECRET</b>', 'Bow')).toBe('Heavy. \n```statblock\nhp: 9\n```\n\nOld.');
   });
 
   it('ends a note where it is in doubt what is hidden, a part that comes after it holds nothing, and tells the console once where, without its words', () => {

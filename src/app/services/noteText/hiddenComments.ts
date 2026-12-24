@@ -1,107 +1,109 @@
+import { CommentPlaces } from './commentPlaces';
+import type { Fences } from './fences';
 import type { Findings } from './findings';
-import { columnWithin, isBlank, type NoteLine } from './noteLines';
+import type { NoteLine } from './noteLines';
 
 /** A mark that begins a comment, or ends one (`%%`). */
 interface Mark {
   readonly at: number;
   readonly end: number;
   readonly opens: '%%' | '<!--';
-  /** The index of its line. */
-  readonly line: number;
 }
+
+type Comment = readonly [from: number, to: number];
 
 const MARK = /%{2,}|<!--/g;
-/** What begins a block of its own, before which a paragraph ends. */
-const BEGINS_BLOCK = /^(?:#{1,6}(?:\s|$)|(?:-{3,}|={3,}|\*{3,}|_{3,})\s*$|\||%%|<|\[\^|`{3}|~{3})/;
-const TAGS = /<(\/?)(?!(?:br|hr|img|input|https?|mailto)\b)[a-z]/gi;
-/** Whether some words end an element that does not begin in them. */
-function endsElement(words: string): boolean {
-  let open = 0;
-  return [...words.matchAll(TAGS)].some(([, end]) => (open += end === '/' ? -1 : 1) < 0);
-}
-/** An address of the web that goes on to where the text ends: it takes in every mark up to the next blank. */
-const IN_ADDRESS = /(?:https?:\/\/|www\.)[^ \t\n]*$/i;
-const FOOTNOTE = /^\[\^[^\]\s]+\]:/;
+/** What goes on past blank lines without a fence: formulas, and HTML that ends with a tag or a mark of its own. */
+const GOES_ON = /\$\$|<(?:pre|script|style|textarea)\b|<\?|<!(?!--)/i;
 const LETTER = /^[\p{L}\p{N}]/u;
-const DIGIT = /\d/;
+const DIGIT = /\d$/;
 
-function marksOf(text: string, start: number, lines: readonly NoteLine[]): Mark[] {
-  let line = 0;
-  return [...text.slice(start).matchAll(MARK)].map(({ 0: mark, index }) => {
-    const at = start + index;
-    while ((lines[line]?.to ?? Infinity) < at) line += 1;
-    return { at, end: at + mark.length, opens: mark === '<!--' ? mark : '%%', line };
-  });
-}
+const marksOf = (text: string, start: number): Mark[] => [...text.slice(start).matchAll(MARK)].map(({ 0: mark, index }) => ({ at: start + index, end: start + index + mark.length, opens: mark === '<!--' ? mark : '%%' }));
 
-/** The comments of a note, read one after the other. */
+/**
+ * The comments of a note where each of its marks is one of a pair in a shape that is allowed by name; null otherwise.
+ * 1. Both marks on one line of a paragraph or a list item, all of it plain words (`CommentPlaces`).
+ * 2. A line at the left edge that begins with a mark, down to a line there that is the end mark and nothing else, or,
+ *    for `<!--`, to the end of the line that holds `-->`.
+ */
 class CommentReader {
-  constructor(private readonly text: string, private readonly lines: readonly NoteLine[], private readonly notInWords: Uint8Array) {}
+  private readonly comments: Comment[] = [];
+  private next = 0;
 
-  /** Where the comment `mark` begins ends; null where that is in doubt. `next`: the mark after it. */
-  endOf(mark: Mark, next: Mark | undefined): number | null {
-    // Within a comment an address is none, so only the mark that begins one can be part of it
-    if (!this.isPlain(mark.at, mark.end) || IN_ADDRESS.test(this.text.slice(this.lines[mark.line]?.from ?? 0, mark.at))) return null;
-    if (mark.opens === '%%') return next?.opens === '%%' && this.isPlain(next.at, next.end) && this.isMeant(mark, next) && this.isPair(mark, next.at, next.line) ? next.end : null;
-    const close = this.text.indexOf('-->', mark.end);
+  constructor(private readonly text: string, private readonly lines: readonly NoteLine[], private readonly marks: readonly Mark[], private readonly places: CommentPlaces) {}
+
+  read(): readonly Comment[] | null {
+    for (let index = 0; index < this.lines.length && this.next < this.marks.length; index += 1) {
+      const line = this.lines[index];
+      const place = this.places.read(index);
+      if (line === undefined || !this.isMarked(line)) continue;
+      const last = place.begins ? this.block(index, line) : null;
+      if (last !== null) {
+        index = last;
+        this.places.endBlock();
+      } else if (!place.within || !this.isLineRead(line)) return null;
+    }
+    return this.next < this.marks.length ? null : this.comments;
+  }
+
+  private isMarked(line: NoteLine): boolean {
+    const mark = this.marks[this.next];
+    return mark !== undefined && mark.at <= line.to;
+  }
+
+  /** Where the mark at `next` is closed: the next mark, for a comment of HTML the first `-->` before any other. */
+  private closeOf(mark: Mark): Comment | null {
+    const next = this.marks[this.next + 1];
+    if (mark.opens === '%%') return mark.end - mark.at === 2 && next?.opens === '%%' && next.end - next.at === 2 ? [next.at, next.end] : null;
+    const at = this.text.indexOf('-->', mark.end);
     // A browser takes `<!-->` for a whole comment
-    if (close < 0 || /^-?>/.test(this.text.slice(mark.end, mark.end + 2)) || (next !== undefined && next.at < close) || !this.isPlain(close, close + 3)) return null;
-    let line = mark.line;
-    while ((this.lines[line]?.to ?? Infinity) < close) line += 1;
-    // What follows the comment on its last line may be HTML still
-    if (next !== undefined && next.line === line) return null;
-    return this.isPair(mark, close, line) ? close + 3 : null;
+    return at < 0 || /^-?>/.test(this.text.slice(mark.end, mark.end + 2)) || (next !== undefined && next.at < at) ? null : [at, at + 3];
   }
 
-  /** Whether two marks look like the two of one comment: `50%%` is a number with a mark too many, `%%this` begins a comment and ends none, and nobody writes an empty one, or one that ends an element it does not begin. */
-  private isMeant(mark: Mark, next: Mark): boolean {
+  private take(mark: Mark, end: number): void {
+    this.comments.push([mark.at, end]);
+    this.next += mark.opens === '%%' ? 2 : 1;
+  }
+
+  /** Reads the comment that begins the line `index` and ends lines after it; its last line, or null for none. */
+  private block(index: number, line: NoteLine): number | null {
+    const mark = this.marks[this.next];
+    const close = mark === undefined ? null : this.closeOf(mark);
+    if (mark?.at !== line.from || close === null || close[0] <= line.to) return null;
+    let last = index + 1;
+    while ((this.lines[last]?.to ?? Infinity) < close[0]) last += 1;
+    const end = this.lines[last];
+    if (end === undefined || this.places.isFenced(last) || this.text.slice(close[1], end.to).trim() !== '' || (mark.opens === '%%' && close[0] !== end.from)) return null;
+    this.take(mark, close[1]);
+    return last;
+  }
+
+  /** Reads the comments of a line, each whole within it; false where one is not. */
+  private isLineRead(line: NoteLine): boolean {
+    for (let mark = this.marks[this.next]; mark !== undefined && mark.at <= line.to; mark = this.marks[this.next]) {
+      const close = this.closeOf(mark);
+      if (close === null || close[1] > line.to || !this.isMeant(mark, close)) return false;
+      this.take(mark, close[1]);
+    }
+    return true;
+  }
+
+  /** Whether two marks look like the two of one comment: `50%%` is a number with a mark too many, `%%this` begins a comment and ends none, and nobody writes an empty one. */
+  private isMeant(mark: Mark, [from, to]: Comment): boolean {
     const { text } = this;
-    const words = text.slice(mark.end, next.at);
-    return !DIGIT.test(text.charAt(mark.at - 1)) && !LETTER.test(text.slice(next.end, next.end + 2)) && words.trim() !== '' && !endsElement(words);
-  }
-
-  /** Whether every reader takes the mark from `at` to `end` for one: it stands in plain words, whole and not escaped. */
-  isPlain(at: number, end: number): boolean {
-    return this.notInWords[at] === 0 && this.notInWords[end - 1] === 0 && this.text[at - 1] !== '\\' && (this.text[at] !== '%' || end - at === 2);
-  }
-
-  /** Whether a line belongs to a footnote (`[^1]: …`), where a block of code or a blank line in a comment ends the comment. */
-  private isInFootnote(at: number): boolean {
-    const begins = this.lines.slice(0, at + 1).findLastIndex(isBlank) + 1;
-    return this.lines.slice(begins, at + 1).some((line) => FOOTNOTE.test(this.text.slice(line.at, line.to)));
-  }
-
-  /** Whether every reader takes the marks at `mark` and at `close`, on line `last`, for one comment's. */
-  private isPair(mark: Mark, close: number, last: number): boolean {
-    const { text, lines } = this;
-    const [open, end] = [lines[mark.line], lines[last]];
-    if (open === undefined || end === undefined || (open.nested && open !== end)) return false;
-    if (open === end) return true;
-    if (this.isInFootnote(mark.line)) return false;
-    const between = lines.slice(mark.line + 1, last + 1);
-    const alone = close === end.at;
-    const endsLine = text.slice(close + (mark.opens === '%%' ? 2 : 3), end.to).trim() === '';
-    if (mark.at !== open.at) return !between.some((line) => isBlank(line) || line.item || line.nested || line.quotes !== open.quotes || BEGINS_BLOCK.test(text.slice(line.at, line.to)));
-    // A comment that begins a line goes on to its end mark, past blank lines, as long as its quote or list item does
-    if (between.some((line) => columnWithin(text, open, line) === null) || (alone && (columnWithin(text, open, end) ?? 0) > open.column + 3)) return false;
-    return endsLine || (!alone && !between.some(isBlank));
+    if (mark.opens === '<!--') return true;
+    return !DIGIT.test(text.slice(Math.max(0, mark.at - 1), mark.at)) && !LETTER.test(text.slice(to, to + 2)) && text.slice(mark.end, from).trim() !== '';
   }
 }
 
-/** Hides the comments the GM wrote for themselves (`%% %%`, `<!-- -->`), up to the first whose beginning or end is in doubt. */
-export function hideComments(text: string, start: number, lines: readonly NoteLine[], notInWords: () => Uint8Array, findings: Findings): void {
-  const marks = marksOf(text, start, lines);
-  if (marks.length === 0) return;
-  const reader = new CommentReader(text, lines, notInWords());
-  const percents = marks.filter(({ opens }) => opens === '%%');
-  // One mark too many, or one that may be none, and nobody tells which two belong together
-  if (percents.length % 2 === 1 || !percents.every(({ at, end }) => reader.isPlain(at, end))) findings.inDoubt(percents[0]?.at ?? start, 'a comment mark (%% or <!--)');
-  for (let index = 0; index < marks.length; index += 1) {
-    const mark = marks[index];
-    if (mark === undefined || mark.at >= findings.doubtFrom) return;
-    const end = reader.endOf(mark, marks[index + 1]);
-    if (end === null) return findings.inDoubt(mark.at, 'a comment mark (%% or <!--)');
-    findings.hideComment(mark.at, end);
-    if (mark.opens === '%%') index += 1;
-  }
+/** Hides the comments the GM wrote for themselves (`%% %%`, `<!-- -->`). Where one mark is in no shape that counts, the note is in doubt from its first. */
+export function hideComments(text: string, start: number, lines: readonly NoteLine[], fences: Fences, findings: Findings): void {
+  const marks = marksOf(text, start);
+  const [first, last] = [marks[0], marks.at(-1)];
+  if (first === undefined || last === undefined) return;
+  const places = new CommentPlaces(text, lines, fences);
+  const isOpen = fences.torn < last.end || lines.some((line, index) => line.from < last.at && !places.isFenced(index) && GOES_ON.test(text.slice(line.from, line.to)));
+  const comments = isOpen ? null : new CommentReader(text, lines, marks, places).read();
+  if (comments === null) return findings.inDoubt(first.at, 'a comment mark (%% or <!--)');
+  for (const [from, to] of comments) findings.hideComment(from, to);
 }
