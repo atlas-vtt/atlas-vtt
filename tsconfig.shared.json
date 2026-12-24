@@ -214,7 +214,7 @@
     "src/app/pixi/annotations/PlacingPreview.ts",
     "src/app/pixi/annotations/cellMarks.ts",
     "src/app/pixi/measure/pointerTrack.ts",
-    "src/app/pixi/rotateHandleLook.ts",
+    "src/app/pixi/MapButton.ts",
     "src/app/pixi/fog/FogCursorPreview.ts",
     "src/app/packages/components/toolbar/drawStyle.ts",
     "src/app/packages/components/toolbar/drawToolChoices.ts",
