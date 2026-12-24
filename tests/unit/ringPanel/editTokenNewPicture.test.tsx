@@ -7,6 +7,7 @@ import { discardCreatorDrafts } from '../../../src/app/packages/components/asset
 import type { EditTokenInput } from '../../../src/app/packages/components/asset-manager/token-creator/types';
 import { AtlasUIContext } from '../../../src/app/react/root/AtlasUIContext';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
+import { RingLibrary } from '../../../src/app/services/rings/RingLibrary';
 import { stubLayout } from '../../mocks/jsdomLayout';
 
 const fake = vi.hoisted(() => ({ save: vi.fn() }));
@@ -72,6 +73,30 @@ it('leaves Enter typed in the search for rings alone, and lets Escape end the se
   expect(onClose).not.toHaveBeenCalled();
   fireEvent.keyDown(search, { key: 'Escape' });
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it('saves nothing over an opening being adjusted, whose keys are its own', async () => {
+  const { app } = createInMemoryApp({ files: {
+    'atlas-vtt/rings/ring_brass.json': JSON.stringify({ format: 1, id: 'ring_brass', name: 'Brass', picture: 'ring_brass.webp', opening: { x: 0, y: 0, radius: 0.7 }, span: 1.2, colouring: 'recolour' }),
+    'atlas-vtt/rings/ring_brass.webp': 'b',
+  } });
+  app.workspace = { trigger: vi.fn() };
+  const library = RingLibrary.forApp(app);
+  await library.load();
+  const onClose = vi.fn();
+  render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={onClose} editToken={ORC} /></AtlasUIContext.Provider>);
+  fireEvent.contextMenu(screen.getByRole('radio', { name: 'Brass' }));
+  act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Adjust opening…' })); });
+  const size = screen.getByRole('slider', { name: 'Size of the opening' });
+  expect(document.activeElement).toBe(size);
+  fireEvent.keyDown(size, { key: 'ArrowRight' });
+  fireEvent.keyDown(size, { key: 'Enter', ctrlKey: true });
+  await act(async () => { await Promise.resolve(); });
+  expect(fake.save).not.toHaveBeenCalled();
+  fireEvent.keyDown(size, { key: 'Escape' });
+  expect(screen.getByRole('radiogroup', { name: 'Rings' })).toBeTruthy();
+  expect(onClose).not.toHaveBeenCalled();
+  library.destroy();
 });
 
 it('keeps the window open while a question a ring asked is answered', async () => {

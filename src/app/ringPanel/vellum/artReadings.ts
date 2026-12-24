@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { readArtSurface, type ArtSurface, type SurfaceMasks } from '../../imageProcessing/imageProcessing';
 import { KeptJobs } from './keptJobs';
 import { letGoOfUrl } from './shownUrls';
@@ -34,8 +34,28 @@ const KEPT = 400;
 
 const readings = new KeptJobs<ArtReading>(KEPT, (reading) => { if (reading.cutOutUrl) letGoOfUrl(reading.cutOutUrl); });
 
+/** Files loaded at a time: a panel open for hundreds of cards asks for all of them at once, and a video is held whole while its still is taken. */
+const LOADS_AT_ONCE = 6;
+let loading = 0;
+const waiting: (() => void)[] = [];
+
+/** Loads `source` when its turn comes, and not at all where nobody wants it by then. */
+async function loadInTurn(source: ArtSource, signal: AbortSignal): Promise<ArtStill> {
+  // A load that ends hands its place to the next one waiting.
+  if (loading >= LOADS_AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve));
+  else loading++;
+  try {
+    signal.throwIfAborted();
+    return await source.load();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else loading--;
+  }
+}
+
 async function read(source: ArtSource, signal: AbortSignal): Promise<ArtReading> {
-  const { still, moving } = await source.load();
+  const { still, moving } = await loadInTurn(source, signal);
   signal.throwIfAborted();
   const { surface, copy, masks } = await readArtSurface(still, ART_SIDE, { background: true, signal });
   return { surface, moving, art: copy, masks, cutOutUrl: surface === 'paper' ? URL.createObjectURL(copy) : null };
@@ -59,18 +79,34 @@ export const forgetArtReadings = (): void => readings.clear();
 export function useArtReadings(sources: readonly (ArtSource | null)[]): readonly (ArtReading | null | undefined)[] {
   const keys = sources.map((source) => source?.key ?? '').join('\n');
   const [, setDone] = useState(0);
+  /** What is being read for this asker, by key: a list that changes in one place stops and starts only that. */
+  const asked = useRef(new Map<string, AbortController>());
   useEffect(() => {
-    const wanted = new AbortController();
+    const wantedKeys = new Set(sources.flatMap((source) => source?.key ?? []));
+    for (const [key, wanted] of asked.current) {
+      if (wantedKeys.has(key)) continue;
+      asked.current.delete(key);
+      wanted.abort();
+    }
     for (const source of sources) {
-      if (!source || readingOf(source.key) !== undefined) continue;
-      readArt(source, wanted.signal).then(() => { if (!wanted.signal.aborted) setDone((done) => done + 1); }, (error: unknown) => {
+      if (!source || asked.current.has(source.key) || readingOf(source.key) !== undefined) continue;
+      const wanted = new AbortController();
+      asked.current.set(source.key, wanted);
+      const finished = (): void => {
         if (wanted.signal.aborted) return;
-        console.warn('[Vellum] Could not read what the art shows through:', source.key, error);
+        asked.current.delete(source.key);
         setDone((done) => done + 1);
+      };
+      readArt(source, wanted.signal).then(finished, (error: unknown) => {
+        if (!wanted.signal.aborted) console.warn('[Vellum] Could not read what the art shows through:', source.key, error);
+        finished();
       });
     }
-    return () => wanted.abort();
     // `keys` stands for the sources: they are made anew at every render.
   }, [keys]);
+  useEffect(() => () => {
+    for (const wanted of asked.current.values()) wanted.abort();
+    asked.current.clear();
+  }, []);
   return sources.map((source) => (source ? readingOf(source.key) : null));
 }

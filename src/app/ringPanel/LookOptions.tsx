@@ -31,6 +31,9 @@ function ColourPick({ value, label, active, onPick, fill, disabled }: ColourPick
     element.addEventListener('change', changed);
     return () => element.removeEventListener('change', changed);
   }, []);
+  // Its own colour, not React's: a controlled input would tell every step of the picker. It follows the token it is shown for.
+  const shown = /^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff';
+  useEffect(() => { if (input.current) input.current.value = shown; }, [shown]);
   // Not `disabled`: a disabled input takes no focus and shows no tooltip, and the tooltip says why it cannot be chosen.
   const refuse = (event: React.SyntheticEvent): void => { if (off) event.preventDefault(); };
   return (
@@ -41,7 +44,7 @@ function ColourPick({ value, label, active, onPick, fill, disabled }: ColourPick
           type="color"
           aria-label={label}
           aria-disabled={off}
-          defaultValue={/^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'}
+          defaultValue={shown}
           onClick={refuse}
           onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') refuse(event); }}
         />

@@ -54,6 +54,10 @@ it('stages statblocks beside uploads and applies ring and tag edits to the same 
   fireEvent.click(ring('Iron'));
   expect(screen.getByRole('button', { name: 'Ring of Goblin: Iron' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Ring of Wolf: No ring' })).toBeTruthy();
+  // Wolf's button turns to Wolf's ring, not to the one that had focus for Goblin, also where a search hides it.
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search rings' }), { target: { value: 'iron' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Ring of Wolf: No ring' }));
+  expect(document.activeElement).toBe(ring('No ring'));
   // A colour for the mixed selection changes the colour alone: each card keeps its ring.
   fireEvent.click(screen.getByRole('button', { name: 'All' }));
   expect(screen.getAllByRole('radio', { checked: true }).filter((tile) => tile.closest('.atlas-ring-tiles'))).toHaveLength(0);

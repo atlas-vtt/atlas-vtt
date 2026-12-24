@@ -25,9 +25,9 @@ const round = (value: number): number => Math.round(value * 1000) / 1000;
 export function AdjustOpening({ ring, art, onDone }: AdjustOpeningProps): React.JSX.Element {
   const [opening, setOpening] = useState<RingOpening>(ring.ring.opening);
   const stage = useRef<HTMLDivElement>(null);
-  const root = useRef<HTMLDivElement>(null);
+  const handle = useRef<HTMLSpanElement>(null);
   // It takes the place of the tile it was asked for, and with it the keys.
-  useEffect(() => root.current?.focus({ preventScroll: true }), []);
+  useEffect(() => handle.current?.focus({ preventScroll: true }), []);
   const aspect = ring.ring.aspect ?? 1;
   const picture = portraitPictureUrl(ring.shown.picture);
   const cx = 50 + opening.x * 50;
@@ -63,7 +63,6 @@ export function AdjustOpening({ ring, art, onDone }: AdjustOpeningProps): React.
 
   return (
     <div
-      ref={root}
       className="atlas-adjust-opening"
       tabIndex={-1}
       onKeyDown={(event) => {
@@ -84,6 +83,7 @@ export function AdjustOpening({ ring, art, onDone }: AdjustOpeningProps): React.
         {picture && <img className="atlas-adjust-opening__ring" src={picture} alt="" draggable={false} />}
         <div className="atlas-adjust-opening__circle" style={circle} onPointerDown={(event) => drag(event, 'move')}>
           <span
+            ref={handle}
             className="atlas-adjust-opening__handle"
             role="slider"
             aria-label={t('ringPanel.openingSize')}

@@ -32,6 +32,10 @@
   flex-shrink: 0;
 }
 
+.atlas-token-creator__section--off :is(.atlas-token-creator__section-title, .atlas-token-creator__label-row) {
+  color: var(--text-faint);
+}
+
 .atlas-token-creator__section-title {
   @include atlas-flex-row($gap: $spacing-s);
   justify-content: space-between;

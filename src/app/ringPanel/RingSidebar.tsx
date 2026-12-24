@@ -16,8 +16,8 @@ import { vellumShowsBehind } from './vellum/vellumShows';
 /** Tiles in a row: a third of the sidebar each, so a ring's work shows. */
 const COLUMNS = 3;
 /**
- * How many of the selected cards the sidebar has read for the vellum they show. It stands open all the time, so an
- * import of thousands would be read whole; past this the panel says nothing of a background it has not read.
+ * How many of the selected cards the sidebar has read for the vellum they show, and only once they are converted. It
+ * stands open all the time, so an import of thousands would be read whole; of the rest it says nothing.
  */
 const READ_AT_MOST = 200;
 
@@ -41,20 +41,23 @@ interface RingSidebarProps {
   onChange: (change: PanelChange) => void;
 }
 
-const SelectionPanel = memo(function SelectionPanel({ app, previews, first, focus, onChange }: Omit<RingSidebarProps, 'isEditing' | 'inert'>): React.JSX.Element {
+const SelectionPanel = memo(function SelectionPanel({ app, previews, first, focus, onChange, count }: Omit<RingSidebarProps, 'isEditing' | 'inert'> & { count: string | null }): React.JSX.Element {
   const host = useContext(CreatorRingContext);
   const figure = useCardFigure(app, previews[0] ?? first ?? NO_CARD);
   const defaults = useCardRingDefaults(app);
   const wholeArt = previews.every((preview) => preview.file !== null || keepsStoredArt(preview, defaults));
+  const read = useMemo(() => previews.filter((preview) => !preview.isOptimizing).slice(0, READ_AT_MOST), [previews]);
   const vellumArt = useMemo((): VellumArt => ({
-    tokens: previews.slice(0, READ_AT_MOST).map((preview) => ({ source: cardSource(app, preview, defaults), shown: (size) => cardShownLook(preview, defaults, size) })),
+    tokens: read.map((preview) => ({ source: preview.refused === undefined ? cardSource(app, preview, defaults) : null, shown: (size) => cardShownLook(preview, defaults, size) })),
     cutsPaper: true,
-  }), [app, previews, defaults]);
+    partial: read.length < previews.length,
+  }), [app, read, previews, defaults]);
   const readings = useArtReadings(vellumArt.tokens.map((token) => token.source));
+  const readingOfCard = new Map(read.map((preview, index) => [preview.id, readings[index]]));
   // Vellum that comes by itself is what the card shows where it shows, so the panel marks it then and only then.
-  const values = previews.map((preview, index) => {
+  const values = previews.map((preview) => {
     const ring = cardRing(preview, defaults);
-    const reading = readings[index];
+    const reading = readingOfCard.get(preview.id);
     const auto = cardVellumChoice(preview, ring)?.auto === true && !!reading
       && vellumShowsBehind(reading.masks, cardShownLook(preview, defaults, reading.masks.size), { auto: true, cut: false });
     return previewPanelValue(preview, auto, ring);
@@ -71,6 +74,12 @@ const SelectionPanel = memo(function SelectionPanel({ app, previews, first, focu
       onWholeArtNeeded={host.chooseArt}
       holdPictures
       columns={COLUMNS}
+      title={(
+        <div className="atlas-token-creator__rings-title">
+          <h3>{t('ringPanel.rings')}</h3>
+          {count !== null && <span className="atlas-token-creator__count">{count}</span>}
+        </div>
+      )}
       focus={focus}
     />
   );
@@ -85,13 +94,12 @@ export function RingSidebar({ app, previews, first, isEditing, inert, focus, onC
   const latest = useRef(onChange);
   latest.current = onChange;
   const change = useCallback((asked: PanelChange): void => latest.current(asked), []);
+  const count = isEditing ? null : previews.length === 0 ? t('ringPanel.noneSelected') : t('creator.selected', { count: previews.length });
+  // One value: the ring to focus is the new selection's, so the request for it comes with the selection.
+  const shown = useDeferredValue(useMemo(() => ({ previews, first, focus, count }), [previews, first, focus, count]));
   return (
     <div className="atlas-token-creator__rings" role="group" aria-label={t('ringPanel.rings')} inert={inert}>
-      <div className="atlas-token-creator__rings-title">
-        <h3>{t('ringPanel.rings')}</h3>
-        {!isEditing && <span className="atlas-token-creator__count">{previews.length === 0 ? t('ringPanel.noneSelected') : t('creator.selected', { count: previews.length })}</span>}
-      </div>
-      <SelectionPanel app={app} previews={useDeferredValue(previews)} first={useDeferredValue(first)} focus={focus} onChange={change} />
+      <SelectionPanel {...shown} app={app} onChange={change} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { TokenSizeSelect } from './TokenSizeSelect';
 import React, { useId, useState } from 'react';
 import { Check, FolderOpen, Minus, MoveHorizontal, Plus, ScrollText, Trash2, Upload, X } from 'lucide-react';
+import { cn } from '../../../../../utils/cn';
 import { Button } from '../../primitives/button';
 import { Slider } from '../../primitives/slider';
 import { LabelTooltip } from '../../primitives/tooltip';
@@ -139,42 +140,46 @@ export function TokenCreatorRail(props: TokenCreatorRailProps): React.JSX.Elemen
 
       <TagPicker {...(!props.settling && { hint: t('creator.tagsApply', { count: selectedCount }) })} available={availableTags} selected={selectedTags} onToggle={onToggleTag} onCreate={props.onCreateTag} disabled={props.tagsDisabled} />
 
-      {mode === 'token' && selectedCount > 0 && (
-        <section className="atlas-token-creator__section">
-          <div className="atlas-token-creator__section-title">
-            <span>{t('creator.batch')} <span className="atlas-token-creator__count">{t('creator.selected', { count: selectedCount })}</span></span>
-          </div>
-          <div className="atlas-token-creator__label-row">
-            <span id={zoomLabelId}>{t('creator.zoom')}</span>
-            <span>{Math.round(batchScale * 100)}%</span>
-          </div>
-          <div className="atlas-token-creator__slider-row">
-            <LabelTooltip label={t('creator.zoomOutSelected')}>
-              <Button variant="ghost" size="icon" className="atlas-collection-header-btn" onClick={() => applyBatchScale(batchScale - ZOOM_STEP)} disabled={batchScale <= ZOOM_MIN}>
-                <Minus />
-              </Button>
-            </LabelTooltip>
-            <Slider
-              value={[batchScale]}
-              min={ZOOM_MIN}
-              max={ZOOM_MAX}
-              step={0.01}
-              onValueChange={(v) => applyBatchScale(v[0] ?? batchScale)}
-              aria-labelledby={zoomLabelId}
-            />
-            <LabelTooltip label={t('creator.zoomInSelected')}>
-              <Button variant="ghost" size="icon" className="atlas-collection-header-btn" onClick={() => applyBatchScale(batchScale + ZOOM_STEP)} disabled={batchScale >= ZOOM_MAX}>
-                <Plus />
-              </Button>
-            </LabelTooltip>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => previews.previews.filter(p => p.isSelected).forEach(p => previews.update(p.id, cropReset(p, previews.framed(p))))}>
-            <MoveHorizontal />
-            <span>{t('creator.resetCrop')}</span>
-          </Button>
-          <div className="atlas-token-creator__label-row"><span>{t('creator.size')}</span></div>
-          <TokenSizeSelect className="atlas-setting-dropdown" value={batchSize} onChange={applyBatchSize} />
-        </section>
+      {/* It stays without a selection, greyed out, so nothing in the rail comes and goes with it. */}
+      {mode === 'token' && count > 0 && (
+        <LabelTooltip label={t('ringPanel.selectTokenFirst')} describe suppressed={selectedCount > 0}>
+          <section className={cn('atlas-token-creator__section', selectedCount === 0 && 'atlas-token-creator__section--off')} aria-disabled={selectedCount === 0 || undefined}>
+            <div className="atlas-token-creator__section-title">
+              <span>{t('creator.batch')} <span className="atlas-token-creator__count">{t('creator.selected', { count: selectedCount })}</span></span>
+            </div>
+            <div className="atlas-token-creator__label-row">
+              <span id={zoomLabelId}>{t('creator.zoom')}</span>
+              <span>{Math.round(batchScale * 100)}%</span>
+            </div>
+            <div className="atlas-token-creator__slider-row">
+              <LabelTooltip label={t('creator.zoomOutSelected')}>
+                <Button variant="ghost" size="icon" className="atlas-collection-header-btn" onClick={() => applyBatchScale(batchScale - ZOOM_STEP)} disabled={selectedCount === 0 || batchScale <= ZOOM_MIN}>
+                  <Minus />
+                </Button>
+              </LabelTooltip>
+              <Slider
+                value={[batchScale]}
+                min={ZOOM_MIN}
+                max={ZOOM_MAX}
+                step={0.01}
+                disabled={selectedCount === 0}
+                onValueChange={(v) => applyBatchScale(v[0] ?? batchScale)}
+                aria-labelledby={zoomLabelId}
+              />
+              <LabelTooltip label={t('creator.zoomInSelected')}>
+                <Button variant="ghost" size="icon" className="atlas-collection-header-btn" onClick={() => applyBatchScale(batchScale + ZOOM_STEP)} disabled={selectedCount === 0 || batchScale >= ZOOM_MAX}>
+                  <Plus />
+                </Button>
+              </LabelTooltip>
+            </div>
+            <Button variant="outline" size="sm" disabled={selectedCount === 0} onClick={() => previews.previews.filter(p => p.isSelected).forEach(p => previews.update(p.id, cropReset(p, previews.framed(p))))}>
+              <MoveHorizontal />
+              <span>{t('creator.resetCrop')}</span>
+            </Button>
+            <div className="atlas-token-creator__label-row"><span>{t('creator.size')}</span></div>
+            <TokenSizeSelect className="atlas-setting-dropdown" value={batchSize} disabled={selectedCount === 0} onChange={applyBatchSize} />
+          </section>
+        </LabelTooltip>
       )}
       </>}
     </div>

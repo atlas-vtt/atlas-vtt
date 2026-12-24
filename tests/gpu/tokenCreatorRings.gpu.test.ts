@@ -18,7 +18,7 @@ const button = (scope: string, name: string): HTMLElement => [...document.queryS
 const ring = (name: string): HTMLElement => one(`.atlas-ring-tile__choose[aria-label="${name}"]`);
 const at = ({ left, top, width, height }: DOMRect): number[] => [left, top, width, height].map(Math.round);
 /** The creator's parts and the sidebar's, by where they stand. */
-const layout = (): number[][] => ['.atlas-token-creator__rail', '.atlas-token-creator__previews', '.atlas-token-creator__rings', '.atlas-ring-panel__search', '.atlas-ring-tiles', '.atlas-ring-panel__options', '.atlas-ring-tile'].map((part) => at(box(part)));
+const layout = (): number[][] => ['.atlas-token-creator__rail', '.atlas-token-creator__previews', '.atlas-token-creator__rings', '.atlas-ring-panel__search', '.atlas-ring-tiles', '.atlas-ring-panel__options', '.atlas-ring-tile', '.atlas-token-creator__rail > :last-child'].map((part) => at(box(part)));
 
 describe('the ring sidebar of Create tokens', () => {
   it('stands at the window\'s end, search above the rings and the options at its foot, with larger rings than the panel over the map', async () => {

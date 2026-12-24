@@ -15,6 +15,8 @@ export interface VellumArtToken {
 export interface VellumArt {
   readonly tokens: readonly VellumArtToken[];
   readonly cutsPaper: boolean;
+  /** There are more tokens than these, whose art is not read (yet): what these cannot show, another may. */
+  readonly partial?: boolean;
 }
 
 /**
@@ -22,6 +24,7 @@ export interface VellumArt {
  * one can, or may. Art that cannot be read shows none.
  */
 export function noVellumOf(readings: readonly (ArtReading | null | undefined)[], art: VellumArt | undefined): string | null {
+  if (art?.partial) return null;
   if (!art || art.tokens.length === 0) return t('ringPanel.noVellum.opaque');
   if (readings.some((reading) => reading === undefined)) return null;
   const shows = art.tokens.some((token, index) => {
