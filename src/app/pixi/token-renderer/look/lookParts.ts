@@ -1,4 +1,6 @@
 import { Graphics, Mesh, Sprite, type Container, type MeshGeometry, type Shader, type Texture } from 'pixi.js';
+import type { OverArc } from '../../../tokenLooks/overArc';
+import { arcGeometry } from './clipGeometry';
 import type { LookBox } from '../../../tokenLooks/lookLayout';
 import { destroyTree } from '../../utils/destroyTree';
 
@@ -51,6 +53,12 @@ export function meshPart(texture: Texture, geometry: MeshGeometry, label: string
   const mesh = new Mesh({ geometry, texture, label, eventMode: 'none' });
   if (tint !== undefined) mesh.tint = tint;
   return { view: mesh, x: 0, y: 0 };
+}
+
+/** What the slice `arc` holds of a picture laid over `box`; null where that is nothing. */
+export function slicePart(texture: Texture, arc: OverArc, box: LookBox, label: string): DrawnPart | null {
+  const geometry = arcGeometry(arc, box);
+  return geometry && meshPart(texture, geometry, label);
 }
 
 /**
