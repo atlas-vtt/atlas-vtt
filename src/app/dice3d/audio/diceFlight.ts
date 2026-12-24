@@ -53,8 +53,8 @@ export function rollStart(seconds = 1.75): number {
     const breathStart = Math.max(now, end - BREATH_SECONDS / slow);
     const span = end - breathStart;
     play({
-      urls: POOLS.spin, rate: slow, when: breathStart, gain: 0.5 * jitter(0.16),
-      highpass: 85, lowpass: 3000 * jitter(0.3), attack: span,
+      urls: POOLS.spin, rate: slow, when: breathStart, gain: 0.375 * jitter(0.16),
+      highpass: 85, lowpass: 4500 * jitter(0.3), attack: span,
       // The recording swells of its own accord towards its last flick.
       offset: BREATH_SECONDS - span * slow,
     });

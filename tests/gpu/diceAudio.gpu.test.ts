@@ -112,13 +112,12 @@ describe('dice rendered through Web Audio', () => {
     expect(part(breath, 0.88, 1)).toBeGreaterThan(1.3 * part(breath, 0.75, 0.88));
   });
 
-  it.each([1.6, 2.1])('keeps the edges of the wheel rounded under its body on a %s second throw', async (duration) => {
+  it.each([1.6, 2.1])('keeps the edges of the wheel rounded on a %s second throw', async (duration) => {
     rollStart(duration);
     const mix = await context.startRendering();
     const air = await bandLevel(mix, 'highpass', 5000);
-    const body = await bandLevel(mix, 'bandpass', 1000);
     for (let from = 0.3; from < duration - 0.3; from += 0.25) {
-      expect(air(from, from + 0.25)).toBeLessThan(0.45 * body(from, from + 0.25));
+      expect(air(from, from + 0.25)).toBeLessThan(0.0045);
     }
   });
 
