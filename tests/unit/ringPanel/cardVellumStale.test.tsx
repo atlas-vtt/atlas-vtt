@@ -22,6 +22,9 @@ vi.mock('../../../src/app/imageProcessing/imageProcessing', async (importOrigina
 let made = 0;
 URL.createObjectURL = vi.fn(() => `blob:vellum-${++made}`);
 URL.revokeObjectURL = vi.fn();
+// jsdom decodes no pictures: each is ready at once, but for the test that holds one back.
+const decode = vi.fn(() => Promise.resolve());
+HTMLImageElement.prototype.decode = decode;
 
 afterEach(() => {
   cleanup();
@@ -113,4 +116,23 @@ it('shows none after None until the next colour is painted, not the vellum from 
   rerender(<Probe scale={1} vellum="#c4a064" />);
   await settle();
   expect(shown()).toBe('none');
+});
+
+it('switches to a new vellum only once its picture is decoded', async () => {
+  const { rerender } = render(<Probe scale={1} />);
+  await settle(20);
+  await act(async () => jobs.waiting[0]!.done(new Blob(['own colour'])));
+  await settle();
+  const before = shown();
+  let decoded = (): void => undefined;
+  decode.mockImplementationOnce(() => new Promise<void>((resolve) => { decoded = resolve; }));
+  rerender(<Probe scale={1} vellum="#c4a064" />);
+  await settle();
+  await act(async () => jobs.waiting[1]!.done(new Blob(['ochre'])));
+  await settle();
+  expect(shown()).toBe(before);
+  await act(async () => decoded());
+  await settle();
+  expect(shown()).not.toBe(before);
+  expect(shown()).toMatch(/^blob:/);
 });

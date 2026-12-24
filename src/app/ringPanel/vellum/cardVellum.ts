@@ -26,11 +26,20 @@ const painted = new KeptJobs<string | null>(KEPT, (url) => { if (url) letGoOfUrl
 /** Every quick vellum let go and every one being painted stopped: Atlas unloads. */
 export const forgetQuickVellums = (): void => painted.clear();
 
+/** An address for `picture` once it is decoded: a background that names a picture still to be decoded shows bare art meanwhile. */
+async function drawable(picture: Blob): Promise<string> {
+  const url = URL.createObjectURL(picture);
+  const image = new Image();
+  image.src = url;
+  await image.decode().catch(() => undefined);
+  return url;
+}
+
 /** The quick vellum of `order` at the address a portrait loads it from, painted once per `key` while a card wants it. */
 function quickVellum(key: string, order: VellumOrder, auto: boolean, wanted: AbortSignal): Promise<string | null> {
   return painted.run(key, async (signal) => {
     const picture = await vellumPicture(order, QUICK_VELLUM, signal);
-    return picture && vellumShows(picture.clear, auto) ? URL.createObjectURL(picture.picture) : null;
+    return picture && vellumShows(picture.clear, auto) ? drawable(picture.picture) : null;
   }, wanted);
 }
 
