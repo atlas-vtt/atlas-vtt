@@ -209,6 +209,19 @@ describe('a ring that moves', () => {
     expect(isYellow(middle())).toBe(true);
   });
 
+  it('keeps the still of a ring whose video lost its transparency, as Safari plays it', async () => {
+    const probe = CanvasRenderingContext2D.prototype.getImageData;
+    vi.spyOn(CanvasRenderingContext2D.prototype, 'getImageData').mockImplementation(function (this: CanvasRenderingContext2D, ...args: Parameters<typeof probe>) {
+      const read = probe.apply(this, args);
+      if (this.canvas.width === 16) for (let i = 3; i < read.data.length; i += 4) read.data[i] = 255;
+      return read;
+    } as typeof probe);
+    await place('a', movingRing(WEBM));
+    expect(await until(() => isYellow(middle()))).toBe(true);
+    await wait(900);
+    expect(isYellow(middle())).toBe(true);
+  });
+
   it('goes on with the new file where the ring\'s is replaced', async () => {
     await place('a', movingRing(GIF));
     expect(await until(() => isRed(middle()))).toBe(true);

@@ -1,6 +1,7 @@
-import { Texture } from 'pixi.js';
+import { Texture, VideoSource } from 'pixi.js';
 import { lookSource } from '../../../tokenLooks/lookSource';
 import type { PictureRef } from '../../../tokenLooks/shownLook';
+import { isOpaqueFrame } from '../../../utils/opaqueFrame';
 import type { ArtHold } from '../art/artHold';
 
 /** One drawing's hold on a moving picture of a look: a ring's animation, an effect's. */
@@ -27,6 +28,16 @@ interface VaultArt {
   evict(imagePath: string): void;
 }
 
+/** `texture` once it can lie over a token: a video only when a frame of it was presented, and none that lost its transparency. */
+async function overToken(texture: Texture): Promise<Texture | null> {
+  if (texture === Texture.EMPTY) return null;
+  const { source } = texture;
+  if (!(source instanceof VideoSource)) return texture;
+  const video = source.resource;
+  await new Promise<void>((resolve) => { video.requestVideoFrameCallback(() => resolve()); });
+  return isOpaqueFrame(video) ? null : texture;
+}
+
 /**
  * Plays rings and effects as `cache` plays the token art of its view: one player a file, only while a token that shows
  * it is in view, within the same number that play at once. A file no look shows any more is closed at once.
@@ -37,7 +48,7 @@ export function vaultMovingPictures(cache: VaultArt): MovingPictures {
       if (picture.kind !== 'vault' || lookSource.pictureUrl(picture) === null) return null;
       const hold = cache.hold(picture.path, () => Texture.EMPTY);
       return {
-        texture: hold.texture.then((texture) => (texture === Texture.EMPTY ? null : texture)),
+        texture: hold.texture.then(overToken),
         setSeen: (seen) => hold.setSeen(seen),
         onReplaced: (listener) => hold.onReplaced(listener),
         release: () => {

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { isOpaqueFrame } from '../../../utils/opaqueFrame';
 import { drawInGreys } from '../../../utils/greys';
 import { followVideo } from './sharedVideo';
 
@@ -20,7 +21,9 @@ export function MovingPicture({ video, colour, onShown }: MovingPictureProps): R
     const element = canvas.current;
     const context = element?.getContext('2d');
     if (!element || !context) return undefined;
+    let opaque: boolean | null = null;
     const paint = (source: HTMLVideoElement): void => {
+      if (opaque ??= isOpaqueFrame(source)) return;
       const width = Math.round(element.clientWidth * window.devicePixelRatio);
       const height = Math.round(element.clientHeight * window.devicePixelRatio);
       if (width === 0 || height === 0) return;
