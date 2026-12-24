@@ -8,7 +8,8 @@ import { DiceStage } from '../../src/app/react/components/dice3d/DiceStage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { playDiceReveal } from '../../src/app/audio/diceRevealSound';
 import { audio, prime, setDiceVolume } from '../../src/app/dice3d/audio/diceSamples';
-import { bank, bounce, disposeDiceSounds, rattle, resultSound, reveal, rollEnd, rollStart } from '../../src/app/dice3d/audio/diceSounds';
+import { bank, bounce, disposeDiceSounds, rattle, resultSound, reveal, rollEnd, rollStart, trackRoll } from '../../src/app/dice3d/audio/diceSounds';
+import { makeDie } from '../../src/app/dice3d/dieMotion';
 import { seededRandom } from '../../src/app/dice3d/atlasCell';
 import { resetAudioUnlock } from '../../src/app/sound/engine/audioUnlock';
 
@@ -26,13 +27,14 @@ function rms(data: Float32Array, from: number, to: number): number {
   return Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
 }
 
-async function bandLevel(mix: AudioBuffer, type: BiquadFilterType, hz: number): Promise<(from: number, to: number) => number> {
+async function bandLevel(mix: AudioBuffer, type: BiquadFilterType, hz: number, q = 1): Promise<(from: number, to: number) => number> {
   const render = new OfflineAudioContext(2, mix.length, RATE);
   const source = render.createBufferSource();
   source.buffer = mix;
   const filter = render.createBiquadFilter();
   filter.type = type;
   filter.frequency.value = hz;
+  filter.Q.value = q;
   source.connect(filter).connect(render.destination);
   source.start();
   const data = (await render.startRendering()).getChannelData(0);
@@ -100,6 +102,31 @@ describe('dice rendered through Web Audio', () => {
       expect(turn).toBeGreaterThan(0.22 * sweep(from, from + 0.15));
     }
     expect(wheel(duration + 0.12, duration + 0.25)).toBeLessThan(0.0001);
+  });
+
+  it('follows a fast spin on the left into a slower turn on the right', async () => {
+    const roll = rollStart(3.2);
+    const anim = makeDie(seededRandom(42));
+    anim.phase = 'throw';
+    anim.p = [-anim.tour.wallX, 0, 0];
+    anim.w = [0, 36, 0];
+    trackRoll(roll, [{ anim }], 2);
+    const crossing = context.suspend(1);
+    const rendered = context.startRendering();
+    await crossing;
+    anim.p = [anim.tour.wallX, 0, 0];
+    anim.w = [0, 0, 19];
+    trackRoll(roll, [{ anim }], 1);
+    await OfflineAudioContext.prototype.resume.call(context);
+    const mix = await rendered;
+    const fast = await bandLevel(mix, 'bandpass', 1380, 8);
+    const slow = await bandLevel(mix, 'bandpass', 850, 8);
+    expect(fast(0.65, 0.96)).toBeGreaterThan(slow(0.65, 0.96));
+    expect(slow(1.2, 1.5)).toBeGreaterThan(fast(1.2, 1.5));
+    const left = mix.getChannelData(0);
+    const right = mix.getChannelData(1);
+    expect(rms(left, 0.65, 0.96)).toBeGreaterThan(rms(right, 0.65, 0.96));
+    expect(rms(right, 1.2, 1.5)).toBeGreaterThan(rms(left, 1.2, 1.5));
   });
 
   it('keeps the launch restrained once the compressor has warmed up', async () => {

@@ -138,6 +138,8 @@ export class GhostTrail {
       const x = anim.p[0] - anim.v[0] * back;
       const z = anim.p[2] - anim.v[2] * back;
       ghost.position.set(Math.abs(x) > wallX ? fold(x, wallX) : x, anim.p[1] - anim.v[1] * back, Math.abs(z) > wallZ ? fold(z, wallZ) : z);
+      ghost.position.x += body.position.x - anim.p[0];
+      ghost.position.z += body.position.z - anim.p[2];
       // The ghosts swell a touch: the smear turns soft instead of looking
       // like stacked prints.
       ghost.scale.setScalar(anim.radius * (1 + (g + 1) * 0.002 * blur));

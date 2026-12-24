@@ -1,6 +1,9 @@
 import { POOLS, audio, jitter, voice, whenReady, type Voice } from './diceSamples';
+import type { DieAnim } from '../dieMotion';
+import { LANDED_AT } from '../dieTour';
 
 let serial = 0;
+let wheel: { clock: BaseAudioContext; rate: AudioParam; pan: AudioParam; until: number; pitch: number } | null = null;
 const stops: Array<() => void> = [];
 
 function play(layer: Voice): void {
@@ -71,27 +74,54 @@ export function rollStart(seconds = 1.75): number {
         pan: (Math.random() - 0.5) * 0.38,
       });
     }
-    // Crossfade the launch clicks into a dry wheel, then give the last edges
-    // room to slow down. On quick rolls the two already meet.
-    const wheelStart = Math.max(now, start + 0.34);
-    const until = end - 0.14;
+    const wheelStart = Math.max(now, start + Math.min(0.31, seconds * 0.3));
+    const until = end - Math.min(0.14, seconds * 0.15);
     const span = until - wheelStart;
-    if (span > 0.3) {
+    if (span > 0.18) {
+      const pitch = jitter(0.055);
       play({
-        urls: POOLS.wheel, rate, when: wheelStart,
+        urls: POOLS.wheel, rate: pitch, when: wheelStart, offset: Math.random() * 0.24,
         gain: 0.105 * Math.min(1, span / 0.58),
         attack: Math.min(0.24, span * 0.4),
-        loop: { until, release: Math.min(0.34, span * 0.6) },
+        loop: {
+          until, release: Math.min(0.34, span * 0.6),
+          follow: (rate, pan) => { wheel = { clock: c, rate, pan, until, pitch }; },
+        },
       });
     }
   });
   return roll;
 }
 
+/** One wheel follows the moving dice. A nearly settled die contributes
+ * little to the position of a hand still tumbling across the tray. */
+export function trackRoll(roll: number, dice: readonly { anim: DieAnim }[], speed: number): void {
+  if (roll !== serial || !wheel) return;
+  const now = wheel.clock.currentTime;
+  if (now >= wheel.until) return;
+  let weight = 0;
+  let energy = 0;
+  let position = 0;
+  for (const { anim } of dice) {
+    if (anim.phase !== 'throw' || anim.delay > 0 || anim.t >= anim.tour.duration * LANDED_AT) continue;
+    const omega = Math.hypot(...anim.w) * speed;
+    weight += omega;
+    energy += omega * omega;
+    position += omega * anim.p[0] / anim.tour.wallX;
+  }
+  const spin = weight ? energy / weight : 0;
+  const pan = weight ? Math.max(-1, Math.min(1, position / weight)) : 0;
+  // Smooth the tiny jolts at each bevel. Keep the final few measured
+  // radians from dragging the resonant tone into the bass.
+  wheel.rate.setTargetAtTime(wheel.pitch * Math.min(1.32, 0.61 + spin * 0.0095), now, 0.045);
+  wheel.pan.setTargetAtTime(pan * 0.38, now, 0.025);
+}
+
 /** An older panel can settle or leave while the next throw is still in the air. */
 export function rollEnd(roll?: number): void {
   if (roll !== undefined && roll !== serial) return;
   serial++;
+  wheel = null;
   for (const stop of stops) stop();
   stops.length = 0;
 }

@@ -45,9 +45,12 @@ describe('dice in flight', () => {
     expect(spin.when! + (1.68 - spin.offset!) / spin.rate).toBeCloseTo(42 + duration);
   });
 
-  it('crossfades one wheel through a staggered throw and leaves quick throws alone', () => {
+  it('crossfades a shorter wheel on fast throws and sustains it across a staggered throw', () => {
     rollStart(0.75);
-    expect(voices.some((layer) => layer.loop)).toBe(false);
+    const quick = voices.find((layer) => layer.loop)!;
+    expect(quick.when! + quick.attack!).toBeLessThan(0.4);
+    expect(quick.loop!.until).toBeLessThan(0.7);
+    voices.length = 0;
     rollStart(3.2);
     const loops = voices.filter((layer) => layer.loop);
     expect(loops).toHaveLength(1);

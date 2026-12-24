@@ -30,9 +30,6 @@ export const STAGE_FOV = CAMERA.fov;
  * camera sees as the edge is the wall.
  */
 export const VIEW_HALF_WIDTH = 2.72;
-/** A finger's breadth of air, so no body runs over the torn paper edge. */
-const WALL_MARGIN = 0.12;
-
 /** How hard a wall hit nudges the camera, and how fast that dies down. */
 const SHAKE_PER_HIT = 0.021;
 const SHAKE_DECAY = 23;
@@ -109,7 +106,7 @@ export class StageCamera {
 
     this.aim(this.reachValue, this.focus);
     const [x, z] = this.visible(this.focus);
-    this.half = [Math.max(0.4, x - WALL_MARGIN), Math.max(0.4, z - WALL_MARGIN)];
+    this.half = [Math.max(0.4, x), Math.max(0.4, z)];
   }
 
   /** A brief deflection along the contact normal and a smaller return. */

@@ -11,7 +11,7 @@ import { loadDiceArtwork } from '../../../dice3d/dieArtwork';
 import { stagePixelRatio, type DiceRenderer, type StageDie } from '../../../dice3d/DiceRenderer';
 import { borrowStage, returnStage } from '../../../dice3d/stagePool';
 import { getDomHost } from '../../../host/dom';
-import { bank, bounce, burst, rattle, reveal, rollEnd, rollStart } from '../../../dice3d/audio/diceSounds';
+import { bank, bounce, burst, rattle, reveal, rollEnd, rollStart, trackRoll } from '../../../dice3d/audio/diceSounds';
 import type { DiceCrit } from '../../../tools/diceCrit';
 import type { ThrowStyle } from '../../../dice3d/diceDisplay';
 
@@ -157,6 +157,7 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
       }
     }
 
+    if (!muted) trackRoll(flightRef.current, diceRef.current, speed);
     const allResting = diceRef.current.every((die) => die.anim.phase === 'rest');
     if ((pendingLandings.current === 0 || allResting) && !settledRef.current) {
       settledRef.current = true;

@@ -2,7 +2,7 @@ import type { DiceCrit } from '../../tools/diceCrit';
 import { POOLS, audio, disposeDiceSamples, jitter, voice, whenReady } from './diceSamples';
 import { rollEnd } from './diceFlight';
 
-export { rollEnd, rollStart } from './diceFlight';
+export { rollEnd, rollStart, trackRoll } from './diceFlight';
 
 let lastWall = -1;
 let nextWall = 0;
@@ -14,6 +14,7 @@ const finishes = [
   ...POOLS.plate.map((url) => ({ url, gain: 0.45 })),
   ...POOLS.metal.map((url) => ({ url, gain: 0.34 })),
 ];
+const INTERVALS = [-5, -2, 0, 3, 5];
 let lastFinish = -1;
 
 export function disposeDiceSounds(): void {
@@ -104,14 +105,19 @@ export function resultSound(crit: DiceCrit, when: number, cardVolume?: number): 
     const pick = Math.floor(Math.random() * count);
     lastFinish = lastFinish >= 0 && pick >= lastFinish ? pick + 1 : pick;
     const finish = finishes[lastFinish]!;
+    // Keep the six timbres. A lower note opens out more gently, while a
+    // bright one speaks quickly and leaves room for the next throw.
+    const interval = INTERVALS[Math.floor(Math.random() * INTERVALS.length)]!;
+    const rate = 2 ** (interval / 12) * jitter(0.036);
+    const colour = interval / 5;
     voice({
       urls: [finish.url],
-      rate: 0.73 + Math.random() * 0.52,
-      gain: finish.gain * jitter(0.16),
-      lowpass: 3300 * jitter(0.6),
-      decay: 0.58 * jitter(0.32),
+      rate,
+      gain: finish.gain * (1 - 0.085 * colour) * jitter(0.15),
+      lowpass: (3300 + 630 * colour) * jitter(0.28),
+      decay: (0.57 - 0.09 * colour) * jitter(0.16),
       // Metal and plate recordings have 22 ms of lead-in at their original pitch.
-      offset: 0.012,
+      offset: 0.022 - 0.01 * rate,
       attack: 0.003,
       when,
       cardVolume,
