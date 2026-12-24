@@ -316,6 +316,7 @@
 >dan rules 6e446b7566fd3b31
 >dan marks live:marks eec994112a2f3ce8
 >dan mine a573ac81e3df66d1
+>dan draw-mine ccad625c42b904df
 # Shared vision off
 >ana tokens#1 4dabd30267ae9658
 >ana mine 8bbb8282730d7c28

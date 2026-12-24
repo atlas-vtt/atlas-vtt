@@ -100,9 +100,8 @@ describe('a combatant\'s card whose next art is being read', () => {
     await table.show(fight({ imagePath: NEXT }));
     expect(table.card()?.art).not.toBeNull();
     owner = 'ben';
-    await table.show(fight({ imagePath: NEXT, x: 200 }));
-    table.sightChanged();
-    await table.show(fight({ imagePath: NEXT, ringColor: '#0000ff' }));
+    table.share.ownersChanged();
+    await table.advance(1000);
     expect(table.card()?.art).toBeNull();
   });
 });

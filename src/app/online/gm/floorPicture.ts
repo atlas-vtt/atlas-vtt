@@ -129,6 +129,8 @@ export function openPicture(store: SceneStore, ports: FloorPicturePorts, floor: 
       case 'owners':
         tokens.update();
         mine?.update();
+        // A card keeps the last art of its token for one owner alone.
+        layers.update();
         return;
       case 'asks':
         mine?.feed.update();

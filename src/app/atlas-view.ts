@@ -570,6 +570,7 @@ export class AtlasView extends FileView {
     if (this.currentMapFilePath === oldPath) {
       this.currentMapFilePath = newPath;
       this.file = this.app.vault.getFileByPath(newPath);
+      refreshLeafTitle(this.leaf);
     }
   }
 
