@@ -1,7 +1,7 @@
 /**
  * `books.json` in a campaign's folder: what the players of the campaign wrote into the books of
  * their characters. `{ format, campaignId, books: { <library token id>: { items, notes, pins,
- * purse, slots, equipped } }, beside: { <the same>: { notes, pins, taken } } }`, with `beside` for
+ * purse, slots, equipped } }, beside: { <the same>: { items, notes, pins, taken } } }`, with `beside` for
  * what an Atlas before 0.25 does not know of a book (`besideBook.ts`). A book is its character's, so whoever plays that character next
  * finds it again, and it follows the library token, not its artwork. What a player writes
  * themselves (notes and pins) lies in a book of their own, `player:<player id>`, which no library

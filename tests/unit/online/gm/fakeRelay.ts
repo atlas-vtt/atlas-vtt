@@ -1,5 +1,5 @@
 import {
-  ALL_PLAYERS, FINAL_CLOSE_CODES, PROTOCOL_VERSION, type CampaignSeat, type ConnectionStats, type GmMessage, type PlayerInfo, type YourCodeMessage,
+  ALL_PLAYERS, MAX_GM_FRAME, FINAL_CLOSE_CODES, PROTOCOL_VERSION, type CampaignSeat, type ConnectionStats, type GmMessage, type PlayerInfo, type YourCodeMessage,
 } from '../../../../src/app/online/protocol/index.ts';
 import { messageParts } from '../../../../src/app/online/gm/assetServe.ts';
 import type { CreatedTable } from '../../../../src/app/online/gm/createdTable.ts';
@@ -251,6 +251,8 @@ export class RelayOutbox implements TableOutbox {
 
   /** A frame reaches the relay. */
   private hear(text: string): void {
+    // The relay cuts a GM off for it.
+    if (text.length > MAX_GM_FRAME) throw new Error(`a frame of ${text.length} characters`);
     const heard = JSON.parse(text) as Frame;
     if (heard.t === 'sends') for (const entry of heard.sends) this.hand(entry);
     else if (heard.t === 'send') this.hand(heard);
