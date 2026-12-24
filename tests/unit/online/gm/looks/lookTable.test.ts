@@ -71,7 +71,7 @@ describe('the looks players are sent', () => {
     const refused = new LookTable(randomId, pictures({ [RING_PATH]: null }));
     expect(refused.nameOf(looked({ ring: OWN.id }))).toBeUndefined();
     const name = refused.nameOf(looked({ ring: OWN.id, over: 'top' }));
-    expect(refused.tableOf([{ look: name }]).table.looks?.[name ?? '']).toEqual({ ring: IRON_RING_ID, over: 'top' });
+    expect(refused.tableOf([{ look: name }]).table.looks?.[name ?? '']).toEqual({ ring: IRON_RING_ID, over: { at: 0, width: 180 } });
   });
 
   it('tells only the looks of the tokens given, and no table where they wear none', () => {
@@ -94,7 +94,7 @@ describe('the looks players are sent', () => {
       // Each list names the look worn as before, the whole of it there.
       expect(table.nameOf(worn)).toBe(name);
       const { table: sent } = table.tableOf([{ look: table.nameOf(worn) }]);
-      expect(sent.looks?.[name ?? '']?.over).toBe('top');
+      expect(sent.looks?.[name ?? '']?.over).toEqual({ at: 0, width: 180 });
       expect(sent.rings?.[sent.looks?.[name ?? '']?.ring ?? '']?.picture).toEqual(ref('a'));
     }
   });

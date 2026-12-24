@@ -32,6 +32,20 @@ export const CLEAR_FOR_AUTO_VELLUM = 0.05;
 export const vellumWaits = (background: LookBackground | null | undefined): boolean =>
   vellumOf(background) !== null && background !== null && background !== undefined && 'picture' in background && background.picture === VELLUM_TO_MAKE;
 
+/**
+ * Vellum in four fixed hues, beside the art's own: quiet and warm, none dark. Only their hue counts (`vellumHue`) and
+ * their saturation, how far the vellum leans toward it (`vellumTint`); the vellum keeps its own lightness and softness.
+ */
+export const VELLUM_HUES: readonly { readonly id: 'plum' | 'sage' | 'ochre' | 'slate'; readonly colour: string }[] = [
+  { id: 'plum', colour: '#8c7a9e' },
+  { id: 'sage', colour: '#93a07c' },
+  { id: 'ochre', colour: '#c4a064' },
+  { id: 'slate', colour: '#8696a6' },
+];
+
+/** Whether a vellum's colour is one of the four hues; any other is a colour the GM picked, which the vellum then has, dark or light. */
+export const isVellumHue = (colour: string): boolean => VELLUM_HUES.some((hue) => hue.colour === colour.toLowerCase());
+
 /** Below this chroma (HSV saturation times value) a colour has no hue worth following: its vellum keeps its own warm tone. */
 const GREY = 0.06;
 
@@ -55,7 +69,7 @@ const LEAST_TINT = 0.35;
 
 /**
  * How far toward its hue the vellum of `colour` moves, as a share of how far the art's own does: a quiet colour gives
- * quiet vellum, nearer the vellum's own warm tone. Only the hue and this share count, never the colour's lightness.
+ * quiet vellum, nearer the vellum's own warm tone. For the four hues; a picked colour is the vellum's own.
  */
 export function vellumTint(colour: string): number {
   const value = Number.parseInt(colour.slice(1), 16);
@@ -63,6 +77,15 @@ export function vellumTint(colour: string): number {
   const max = Math.max(...channels);
   const saturation = max === 0 ? 0 : (max - Math.min(...channels)) / max;
   return Math.min(1, Math.max(LEAST_TINT, saturation / FULL_TINT_SATURATION));
+}
+
+/** What a vellum's `colour` asks of its painting: a hue to lean toward and how far, or a colour (channels in [0, 1]) to have. */
+export type VellumDye = { readonly hue: number | null; readonly tint: number } | { readonly rgb: readonly [number, number, number] };
+
+export function vellumDye(colour: string): VellumDye {
+  if (isVellumHue(colour)) return { hue: vellumHue(colour), tint: vellumTint(colour) };
+  const value = Number.parseInt(colour.slice(1), 16);
+  return { rgb: [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255] };
 }
 
 /** Whether vellum that comes by itself goes with `ring`: with any that brings no background of its own, and never without one. */

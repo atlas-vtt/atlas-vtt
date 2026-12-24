@@ -3,7 +3,7 @@ import { imageDimensions } from '../../imageProcessing/imageDimensions';
 import { renderVellumImage } from '../../imageProcessing/imageProcessing';
 import { storedArtExtension } from '../../services/assetImageFiles';
 import { writeLookPicture } from '../../services/storedArt';
-import { vellumHue, vellumTint } from '../../tokenLooks/lookVellum';
+import { vellumDye } from '../../tokenLooks/lookVellum';
 import { TINT } from '../../imageProcessing/vellum';
 import type { LookBackground, Vellum } from '../../tokenLooks/lookTypes';
 import type { ShownLook } from '../../tokenLooks/shownLook';
@@ -47,11 +47,11 @@ export async function vellumPicture(order: VellumOrder, size: Size, signal?: Abo
   const dimensions = await imageDimensions(art);
   const frame = vellumFrame(order.shown, dimensions ?? { width: 1, height: 1 });
   if (!frame) return null;
-  const hue = order.vellum === true ? undefined : vellumHue(order.vellum);
-  const tint = order.vellum === true ? undefined : vellumTint(order.vellum) * TINT;
+  const dye = order.vellum === true ? null : vellumDye(order.vellum);
+  const colour = dye === null ? {} : 'rgb' in dye ? { rgb: dye.rgb } : { hue: dye.hue, tint: dye.tint * TINT };
   const { image, clear } = await renderVellumImage(art, {
     placement: frame.placement, aspect: frame.aspect, minSize: size.minSize, maxSize: size.maxSize,
-    vellum: { kind: 'vellum', seed: order.seed, ...(hue !== undefined && { hue }), ...(tint !== undefined && { tint }), ...(order.moving && { shadow: false }) },
+    vellum: { kind: 'vellum', seed: order.seed, ...colour, ...(order.moving && { shadow: false }) },
   }, size.quality, { ...(signal && { signal }), background: behind });
   return { picture: image, clear: clear ?? 0 };
 }

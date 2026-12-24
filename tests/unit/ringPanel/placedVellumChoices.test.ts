@@ -90,7 +90,7 @@ describe('quick changes of mind on a map, the newest winning', () => {
 
   it.each([
     ['a new colour', { colour: '#e93147' }, { ringColor: '#e93147' }],
-    ['Over the top', { over: true }, { look: { over: 'top' } }],
+    ['Over the ring', { over: true }, { look: { over: { at: 0, width: 180 } } }],
   ] as const)('%s after a ring put on: the ring with its vellum and the change, in one undo step', async (_name, change, kept) => {
     const store = orcs(1, ringless);
     changePlacedLooks(app, store, ['p0'], { ring: 'atlas:iron' });

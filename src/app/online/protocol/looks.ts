@@ -59,8 +59,11 @@ export interface SharedLookArt {
   readonly y: number;
 }
 
-/** What of the art rises over the ring: its part above the token's centre, or what a painted mask over the art keeps. */
-export type SharedLookOver = 'top' | { readonly mask: AssetRef };
+/**
+ * What of the art rises over the ring: a slice around the token's centre, open toward `at` (degrees clockwise from the
+ * art's top) and `width` degrees wide, or what a painted mask over the art keeps. `top` is the upper half, as sent before slices.
+ */
+export type SharedLookOver = 'top' | { readonly at: number; readonly width: number } | { readonly mask: AssetRef };
 
 export interface SharedLookEffect {
   readonly picture: AssetRef;
@@ -161,6 +164,7 @@ function parseArt(value: unknown): SharedLookArt | null {
 
 function parseOver(value: unknown): SharedLookOver | null {
   if (value === 'top') return 'top';
+  if (isRecord(value) && isIn(value.at, 0, 360) && isIn(value.width, 1, 360)) return { at: value.at, width: value.width };
   const mask = isRecord(value) ? parseStill(value.mask) : null;
   return mask === null ? null : { mask };
 }

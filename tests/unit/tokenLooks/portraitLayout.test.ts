@@ -80,7 +80,14 @@ describe('a portrait of a token', () => {
     expect(drawing.style['--atlas-look-over-image']).toBe(drawing.style['--atlas-look-art-image']);
     expect(drawing.style['--atlas-look-art-fit']).toBe('contain');
     // Only what of the art lies above the token's centre rises over the ring: 1.5 high, its centre 0.1 above the token's
-    expect(drawing.style['--atlas-look-over-cut']).toBe(`inset(0 0 ${Math.round(((0.75 - 0.1) / 1.5) * 1000000) / 10000}% 0)`);
+    const cut = drawing.style['--atlas-look-over-cut']!;
+    const points = cut.slice('polygon('.length, -1).split(', ').map((pair) => pair.split(' ').map(Number.parseFloat));
+    const centre = ((0.75 + 0.1) / 1.5) * 100;
+    expect(points[0]).toEqual([50, Math.round(centre * 10000) / 10000]);
+    for (const [, y] of points) expect(y).toBeLessThanOrEqual(centre + 0.01);
+    // It reaches past both upper corners
+    expect(Math.min(...points.map(([x]) => x!))).toBeLessThan(0);
+    expect(Math.max(...points.map(([x]) => x!))).toBeGreaterThan(100);
     // The art is 1.5 wide, the opening less: it reaches past the clip, which cuts it
     expect(Number.parseFloat(drawing.style['--atlas-look-art-x']!)).toBeLessThan(0);
   });

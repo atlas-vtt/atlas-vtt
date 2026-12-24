@@ -86,7 +86,7 @@ export async function libraryLookSettled(app: App, id: string): Promise<void> {
  * Changes a library token's look as a panel without a save asks, each choice over the one asked for before even while
  * that is still being written or its vellum made, its writes in their order (`write`). A chosen vellum shows once it is
  * made, a ring at once and its vellum after it. A vellum is taken only while the panel still asks for it: a newer choice
- * of ring or background drops it, and then no file is written; a new colour or Over the top keeps it.
+ * of ring or background drops it, and then no file is written; a new colour or Over the ring keeps it.
  */
 export async function changeLibraryLook(app: App, token: LibraryVellumToken & { readonly id: string }, change: PanelChange, write: (look: LibraryLookWrite) => Promise<void>): Promise<void> {
   let tokens = asked.get(app);

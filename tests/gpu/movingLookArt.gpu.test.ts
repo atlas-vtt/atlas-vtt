@@ -80,7 +80,7 @@ const topFifth = (): string => picture(64, 64, (context) => {
   context.fillRect(0, 0, 64, 12);
 });
 
-const SHIELDED = (): ShownLook => look({ ring: ownRing('frame.png', { span: 1.5, shape: { kind: 'vault', path: 'shield.png' } }), over: { kind: 'top' } });
+const SHIELDED = (): ShownLook => look({ ring: ownRing('frame.png', { span: 1.5, shape: { kind: 'vault', path: 'shield.png' } }), over: { kind: 'arc', arc: { at: 0, width: 180 } } });
 const MASKED = (): ShownLook => look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'mask', mask: { kind: 'vault', path: 'mask.png' } } });
 
 function install(tokens: Record<string, ShownLook>): void {
@@ -175,7 +175,7 @@ describe('art that moves', () => {
   });
 
   it('keeps moving in a disc, over the top, as it always did', async () => {
-    install({ d: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'top' } }) });
+    install({ d: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'arc', arc: { at: 0, width: 180 } } }) });
     const art = movingArt(RED);
     const group = await token('d', art.texture);
     await wait(() => expect(shows(at(group)(0, 0), RED)).toBe(true));
@@ -208,7 +208,7 @@ async function measure(stage: Container, frame: (index: number) => void): Promis
 describe('16 tokens of moving art', () => {
   it('cost about as much per frame cut as they are drawn as in their discs, and less than composed anew each frame', async () => {
     const shapes = Object.fromEntries(Array.from({ length: TOKENS }, (_, i) => [`s${i}`, i % 2 ? SHIELDED() : MASKED()]));
-    const discs = Object.fromEntries(Array.from({ length: TOKENS }, (_, i) => [`d${i}`, look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'top' } })]));
+    const discs = Object.fromEntries(Array.from({ length: TOKENS }, (_, i) => [`d${i}`, look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'arc', arc: { at: 0, width: 180 } } })]));
     install({ ...shapes, ...discs });
     // At the size token videos play at on a large token
     const arts = Array.from({ length: TOKENS }, () => movingArt(RED, ART_SIDE));

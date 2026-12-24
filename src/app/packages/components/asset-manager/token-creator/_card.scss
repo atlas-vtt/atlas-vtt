@@ -87,8 +87,28 @@
 // Within the well, so it wins over the portrait's own place in the flow.
 .atlas-token-card__art .atlas-token-card__look {
   position: absolute;
-  inset: 6%;
+  inset: var(--atlas-card-inset, 6%);
+  transition: inset $transition-normal $transition-ease-out;
   pointer-events: none;
+}
+
+// A token whose art comes over its ring stands smaller in the well (`OVER_VIEW`), so what comes out has room to be seen.
+.atlas-token-card--over {
+  --atlas-card-inset: 21%;
+}
+
+// Its art over the ring: the handles lie around the token's square, and show on a card that is selected or pointed at.
+.atlas-token-card__over {
+  position: absolute;
+  inset: var(--atlas-card-inset, 6%);
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity $transition-fast $transition-ease;
+
+  :is(.atlas-token-card.atlas-selected, .atlas-token-card:hover, .atlas-token-card:focus-within) & {
+    opacity: 1;
+  }
 }
 
 // ── Overlaid controls ───────────────────────────────────────────────────────

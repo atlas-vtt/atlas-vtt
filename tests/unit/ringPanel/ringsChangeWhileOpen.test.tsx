@@ -137,6 +137,6 @@ it('offers an edited token\'s art over the ring only while its card still draws 
   }
   render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><Card /></AtlasUIContext.Provider>);
   fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-  fireEvent.click(screen.getByRole('radio', { name: 'Over the top' }));
-  expect(screen.getByRole('radio', { name: 'Over the top' }).getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(screen.getByRole('radio', { name: 'Over the ring' }));
+  expect(screen.getByRole('radio', { name: 'Over the ring' }).getAttribute('aria-checked')).toBe('false');
 });

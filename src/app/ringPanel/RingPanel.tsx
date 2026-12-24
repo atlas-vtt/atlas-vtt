@@ -6,7 +6,9 @@ import type { LibraryRing } from '../services/rings/RingLibrary';
 import { RingLibrary } from '../services/rings/RingLibrary';
 import type { PortraitLook } from '../tokenLooks/portraitLayout';
 import { t } from '../i18n';
+import { TOP_ARC } from '../tokenLooks/overArc';
 import { AdjustOpening } from './AdjustOpening';
+import { AdjustOver } from './AdjustOver';
 import { ArtRow, BackgroundRow, ColourRow } from './LookOptions';
 import { ringMenuEntries } from './ringMenu';
 import { ringMatches, shared, shownRingId, type PanelChange, type PanelPart, type PanelValue } from './ringPanelModel';
@@ -33,12 +35,14 @@ export interface RingPanelProps {
   part?: PanelPart;
   /** The whole picture of the art is there, so it can rise over the ring. */
   wholeArt?: boolean;
-  /** Called where "Over the top" needs the picture chosen again. */
+  /** Called where "Over the ring" needs the picture chosen again. */
   onWholeArtNeeded?: (() => void) | undefined;
   /** The host saves later: a picture from the computer is held until then (`heldPictures.ts`), not stored at once. */
   holdPictures?: boolean;
   /** The art of each token the panel is open for, read for what it shows vellum through; none offers no vellum. */
   vellumArt?: VellumArt;
+  /** Where the art comes over the ring is chosen on the tokens' cards, not in the panel. */
+  arcOnCards?: boolean;
   /** Tiles in a row. */
   columns?: number;
   /** Goes up to focus the chosen tile. A panel that opens focuses it at once, so keys reach the panel and not what opened it; 0 leaves focus alone. */
@@ -56,13 +60,13 @@ const keyOf = (id: string | null): string => id ?? NO_RING_KEY;
  */
 export type { VellumArt };
 
-export function RingPanel({ app, values, look, art, onChange, part = 'all', wholeArt = true, onWholeArtNeeded, holdPictures = false, vellumArt, columns = 4, focus = 1, title }: RingPanelProps): React.JSX.Element {
+export function RingPanel({ app, values, look, art, onChange, part = 'all', wholeArt = true, onWholeArtNeeded, holdPictures = false, vellumArt, arcOnCards = false, columns = 4, focus = 1, title }: RingPanelProps): React.JSX.Element {
   const rings = useRingLibrary(app);
   const defaultRing = useDefaultRing(app);
   const [query, setQuery] = useState('');
   const [menu, setMenu] = useState<OpenTileMenu | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [adjusting, setAdjusting] = useState<LibraryRing | null>(null);
+  const [adjusting, setAdjusting] = useState<LibraryRing | 'over' | null>(null);
   const [asked, setAsked] = useState(0);
   // A search that hides the ring to focus gives way to it.
   const [lastFocus, setLastFocus] = useState(focus);
@@ -108,6 +112,12 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', whol
     setRenaming(null);
   };
 
+  /** Back among the rings, where the keys were. */
+  const adjusted = (): void => {
+    setAdjusting(null);
+    setAsked((request) => request + 1);
+  };
+
   const panelClass = `atlas-ring-panel${importer.dragging ? ' atlas-ring-panel--dropping' : ''}`;
   const dropHint = importer.dragging && <div className="atlas-ring-panel__drop">{t('ringPanel.drop')}</div>;
 
@@ -115,13 +125,18 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', whol
     return (
       <div className={panelClass} {...importer.dropHandlers}>
         {title}
-        <AdjustOpening ring={adjusting} art={art} onDone={(change) => {
-          // The vellums of the library tokens wearing it were laid out for the old opening.
-          if (change && changeRing(adjusting.ring.id, change)) runInBackground(remakeOpeningVellums(app, adjusting.ring.id), 'Making vellums anew for a ring\'s opening');
-          setAdjusting(null);
-          // Back among the rings, where the keys were.
-          setAsked((request) => request + 1);
-        }} />
+        {adjusting === 'over' ? (
+          <AdjustOver look={look} art={art} arc={look.shown.over?.kind === 'arc' ? look.shown.over.arc : TOP_ARC} onDone={(arc) => {
+            if (arc) onChange({ arc });
+            adjusted();
+          }} />
+        ) : (
+          <AdjustOpening ring={adjusting} art={art} onDone={(change) => {
+            // The vellums of the library tokens wearing it were laid out for the old opening.
+            if (change && changeRing(adjusting.ring.id, change)) runInBackground(remakeOpeningVellums(app, adjusting.ring.id), 'Making vellums anew for a ring\'s opening');
+            adjusted();
+          }} />
+        )}
         {dropHint}
       </div>
     );
@@ -192,7 +207,7 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', whol
               setMenu({ at: { x: box.left, y: box.bottom }, tile: anchor, entries: backgroundPictureEntries(app, (picture) => onChange({ background: { picture } }), holdPictures) });
             }}
           />
-          <ArtRow value={shared(values, 'over')} onChange={onChange} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} off={noRing} />
+          <ArtRow value={shared(values, 'over')} onChange={onChange} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} off={noRing} onAdjust={arcOnCards ? undefined : () => setAdjusting('over')} />
         </div>
       )}
       {dropHint}

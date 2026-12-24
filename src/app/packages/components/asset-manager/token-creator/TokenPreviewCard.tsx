@@ -2,6 +2,9 @@ import { TokenSizeSelect } from './TokenSizeSelect';
 import { CardFigure } from '../../../../ringPanel/CardFigure';
 import { PreviewRing, useCardRingDefaults, useOptionalApp } from '../../../../ringPanel/PreviewRing';
 import { cardFramed } from '../../../../ringPanel/cardFrame';
+import { previewLookPatch } from '../../../../ringPanel/creatorLook';
+import { OverArcHandles } from '../../../../ringPanel/OverArcHandles';
+import { arcOf } from '../../../../tokenLooks/overArc';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { cn } from '../../../../../utils/cn';
@@ -29,6 +32,8 @@ interface TokenPreviewCardProps {
   onShowRing: (id: string) => void;
 }
 
+/** How much smaller a token whose art comes over its ring stands in its well (`--over` in `_card.scss`), so a drag moves the art as far as the hand. */
+const OVER_VIEW = 0.58 / 0.88;
 const WHEEL_ZOOM_SENSITIVITY = 0.0025;
 const ENTER_STAGGER_CAP = 12;
 
@@ -124,6 +129,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
     return () => artElement.removeEventListener('wheel', handleWheel);
   }, [artElement, isCropEditable]);
 
+  const over = framed && app && aspect ? arcOf(preview.look?.over) : null;
   const setScale = (scale: number): void => onChange({ imageScale: clampZoom(scale) });
   const initialCrop = cropReset(preview, framed);
   const resetCrop = (): void => onChange(initialCrop);
@@ -133,7 +139,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
     e.stopPropagation();
     const target = e.currentTarget;
     const startPosition = preview.imagePosition;
-    const size = target.getBoundingClientRect().width || 1;
+    const size = (target.getBoundingClientRect().width || 1) * (over ? OVER_VIEW : 1);
     target.setPointerCapture(e.pointerId);
     target.classList.add('atlas-dragging');
 
@@ -185,6 +191,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       {preview.isOptimizing && <Skeleton className="atlas-token-card__pending" live />}
       {preview.refused !== undefined && <p className="atlas-token-card__refused" role="alert">{preview.refused}</p>}
       {drawsLook && aspect && !preview.isOptimizing && preview.refused === undefined && <CardFigure app={app} preview={preview} size={aspect} />}
+      {over && <div className="atlas-token-card__over"><OverArcHandles arc={over} onChange={(arc) => onChange(previewLookPatch(preview, { arc }))} /></div>}
 
       <LabelTooltip label={t('creator.select', { name: preview.name })}>
         <button
@@ -214,7 +221,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
 
   return (
     <div
-      className={cn('atlas-token-card', `atlas-token-card--${mode}`, preview.isSelected && 'atlas-selected', !framed && 'atlas-token-card--unframed', entrance === null && 'atlas-token-card--settled')}
+      className={cn('atlas-token-card', `atlas-token-card--${mode}`, preview.isSelected && 'atlas-selected', !framed && 'atlas-token-card--unframed', over && 'atlas-token-card--over', entrance === null && 'atlas-token-card--settled')}
       style={{ '--atlas-enter-index': Math.min(entrance ?? 0, ENTER_STAGGER_CAP) } as React.CSSProperties}
     >
       {isCropEditable ? <LabelTooltip label={t('creator.cropHint')}>{art}</LabelTooltip> : art}
