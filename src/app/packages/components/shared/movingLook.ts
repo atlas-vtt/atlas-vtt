@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { getDomHost } from '../../../host/dom';
 import type { PortraitLook } from '../../../tokenLooks/portraitLayout';
 import type { PictureRef } from '../../../tokenLooks/shownLook';
-import { extensionOf, takesExtension } from '../../../utils/assetFormats';
 import { prefersReducedMotion } from '../../../utils/motion';
 
 /** A look whose rings and effects move where they can: animated images in the stills' place, videos by address, which no stylesheet paints. */
@@ -14,7 +13,8 @@ export interface MovingLook {
   readonly effectVideos: readonly (string | null)[];
 }
 
-const isVideo = (picture: PictureRef): boolean => picture.kind === 'vault' && takesExtension('token-video', extensionOf(picture.path));
+/** WebM is the one video a ring or an effect may be. */
+const isVideo = (picture: PictureRef): boolean => picture.kind === 'vault' && /\.webm$/i.test(picture.path);
 
 /** Of `urls`, those whose pictures are decoded: a background that names one before that shows nothing meanwhile. */
 function useDecoded(urls: readonly string[]): ReadonlySet<string> {

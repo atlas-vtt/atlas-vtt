@@ -1,3 +1,4 @@
+import { headerOf } from '../../imageProcessing/imageDimensions';
 import type { App } from 'obsidian';
 import { isAnimatedImageFile } from '../../imageProcessing/animatedImages';
 import { videoPosterBlob } from '../../pixi/mosaicCanvas/video/videoPoster';
@@ -33,6 +34,15 @@ async function bytes(blob: Blob): Promise<ArrayBuffer> {
   return blob.arrayBuffer();
 }
 
+/**
+ * The extension of a picture, read from its bytes, or `named` where they tell none: the store players' pictures come
+ * from takes no file whose bytes are of another kind than its name says.
+ */
+const kindOf = (data: ArrayBuffer, named: string): string => {
+  const format = headerOf(new DataView(data))?.format;
+  return format === 'jpeg' ? 'jpg' : format ?? named;
+};
+
 /** A ring from one picture: a still as it is, a moving one kept as `animation` with its first frame made the still. */
 async function pictureRing(file: File, measure: Measure): Promise<{ ring: NewRing; files: Record<string, ArrayBuffer> }> {
   const kind = extension(file.name);
@@ -43,8 +53,9 @@ async function pictureRing(file: File, measure: Measure): Promise<{ ring: NewRin
   const picture = video ? await videoPosterBlob(file, 'video/webm').catch(() => { throw new Refused('notPicture'); }) : file;
   const { found, still } = await measure({ picture, still: moving && !video });
   if (!found) throw new Refused('noOpening');
-  const stillName = moving ? 'still.webp' : `ring.${kind}`;
-  const files: Record<string, ArrayBuffer> = { [stillName]: await bytes(moving ? still ?? picture : file) };
+  const stillBytes = await bytes(moving ? still ?? picture : file);
+  const stillName = moving ? `still.${kindOf(stillBytes, 'webp')}` : `ring.${kindOf(stillBytes, kind)}`;
+  const files: Record<string, ArrayBuffer> = { [stillName]: stillBytes };
   if (moving) files[`animation.${kind}`] = await bytes(file);
   if (found.shape) files['shape.png'] = await bytes(found.shape);
   const ring: NewRing = {
