@@ -73,8 +73,8 @@ describe('players editing their characters\' resources at a running table', () =
     const { online, pages, tab, from } = await openTable(new BookShelf(), PLAYERS);
     writable(tab);
     expect(character(pages.heard(), ANA)?.resources).toEqual([
-      { key: 'hp', name: 'Hit Points', colour: '#cc3333', direction: 'drains', current: 7, max: 12, editable: true, maxEditable: true },
-      { key: 'doom', name: 'Doom Track', colour: '#333333', direction: 'fills', current: DOOM, max: 99999, editable: true, maxEditable: true },
+      { key: 'hp', name: 'Hit Points', colour: '#cc3333', direction: 'drains', current: 7, max: 12, editable: true, maxEditable: true, slot: 0 },
+      { key: 'doom', name: 'Doom Track', colour: '#333333', direction: 'fills', current: DOOM, max: 99999, editable: true, maxEditable: true, slot: 1 },
     ]);
 
     let since = pages.mark();

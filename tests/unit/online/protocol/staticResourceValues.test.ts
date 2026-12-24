@@ -17,4 +17,9 @@ describe('static resource values sent to players', () => {
     expect(parseBookCharacter(character([resource('static', 0)]))?.resources).toHaveLength(1);
     expect(parseBookCharacter(character([resource('fills', 0)]))).toBeUndefined();
   });
+
+  it('reads the socket a resource has on the token, and leaves out one that is none', () => {
+    const slots = [4, undefined, 6, -1, 1.5, '1'].map((slot) => parseBookCharacter(character([{ ...resource('drains', 9), slot }]))?.resources[0]?.slot);
+    expect(slots).toEqual([4, undefined, undefined, undefined, undefined, undefined]);
+  });
 });

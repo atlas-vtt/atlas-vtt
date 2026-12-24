@@ -73,6 +73,21 @@ describe('resource wheels on a token', () => {
     } finally { ui.destroy(); }
   });
 
+  it('leaves the bars and wheels to another layer, their places still to be read, and draws them again after it', () => {
+    const { ui } = tokenUI();
+    try {
+      ui.update(hero, 62, { showTokenNameplates: false });
+      const slots = ui.getResourceSlots();
+      const anchors = ui.getContainer().children.slice(1, 3);
+      ui.setResourcesDrawnElsewhere(true);
+      ui.update({ ...hero, resources: { ...hero.resources, hp: { current: 1, max: 10 } } }, 62, { showTokenNameplates: false });
+      expect(anchors.map(({ renderable }) => renderable)).toEqual([false, false]);
+      expect(ui.getResourceSlots()).toEqual(slots);
+      ui.setResourcesDrawnElsewhere(false);
+      expect(anchors.map(({ renderable }) => renderable)).toEqual([true, true]);
+    } finally { ui.destroy(); }
+  });
+
   it('shows a wheel for a token without bars', () => {
     const { ui } = tokenUI();
     try {
