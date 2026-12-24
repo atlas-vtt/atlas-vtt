@@ -68,8 +68,9 @@ export function audio(): AudioContext | null {
     output.ratio.value = 16;
     output.attack.value = 0.001;
     output.release.value = 0.14;
-    master.connect(output).connect(ctx.destination);
+    output.connect(ctx.destination);
     room = new DiceRoom(ctx, output);
+    master.connect(room.direct);
     masterSend = ctx.createGain();
     masterSend.gain.value = masterLevel();
     masterSend.connect(room.input);
@@ -169,7 +170,7 @@ export function voice({
   const c = ctx;
   const url = urls[Math.floor(Math.random() * urls.length)];
   const buffer = url && decoded.get(url);
-  if (!c || !master || !output || !buffer || offset >= buffer.duration) return null;
+  if (!c || !master || !masterSend || !room || !buffer || offset >= buffer.duration) return null;
 
   const at = when ?? c.currentTime;
   const source = c.createBufferSource();
@@ -211,8 +212,8 @@ export function voice({
     }
     tail = tail.connect(panner);
   }
-  tail.connect(cardVolume === undefined ? master : output);
-  if (share > 0 && room && masterSend) {
+  tail.connect(cardVolume === undefined ? master : room.direct);
+  if (share > 0) {
     const send = c.createGain();
     send.gain.value = share;
     tail.connect(send).connect(cardVolume === undefined ? masterSend : room.input);

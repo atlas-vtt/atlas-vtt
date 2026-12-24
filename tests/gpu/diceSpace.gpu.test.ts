@@ -70,15 +70,27 @@ describe('dice in the space of the soundboard', () => {
     expect(cathedral(3, 3.4)).toBeGreaterThan(1e-4);
   });
 
+  it('answers a landing audibly in a small room too, before its echo is gone', async () => {
+    const dry = await throwIn(null);
+    const landing = dry(LANDS_AT, LANDS_AT + 0.1);
+    for (const room of ['room', 'hall'] as const) {
+      const inside = await throwIn({ room, wet: HALF });
+      expect(inside(LANDS_AT + 0.2, LANDS_AT + 0.3)).toBeGreaterThan(landing / 14);
+      expect(inside(LANDS_AT + 0.2, LANDS_AT + 0.3)).toBeGreaterThan(dry(LANDS_AT + 0.2, LANDS_AT + 0.3) * 4);
+    }
+  });
+
   it.each(['room', 'hall', 'cave', 'cathedral'] as const)('keeps the die in front of a %s at any knob', async (room) => {
     const dry = await throwIn(null);
     for (const wet of [HALF, FULL]) {
       const inside = await throwIn({ room, wet });
       const landing = dry(LANDS_AT, LANDS_AT + 0.15);
-      expect(inside(LANDS_AT, LANDS_AT + 0.15)).toBeLessThan(landing * 1.2);
+      // The space moves the die away and never makes it louder, not over the whole ring either.
+      expect(inside(LANDS_AT, LANDS_AT + 0.15)).toBeLessThan(landing);
+      expect(inside(LANDS_AT, 4)).toBeLessThan(dry(LANDS_AT, 4) * 1.03);
+      expect(inside(LANDS_AT, LANDS_AT + 0.15)).toBeGreaterThan(landing * 0.6);
       expect(inside(LANDS_AT + 1, LANDS_AT + 1.2)).toBeLessThan(landing / 12);
-      // The clicks stay clicks: what spins hardly reaches the room.
-      expect(inside(0.5, 1.5)).toBeLessThan(dry(0.5, 1.5) * 1.12);
+      expect(inside(0.5, 1.5)).toBeLessThan(dry(0.5, 1.5));
     }
   });
 
