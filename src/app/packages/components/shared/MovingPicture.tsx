@@ -23,7 +23,8 @@ export function MovingPicture({ video, colour, onShown }: MovingPictureProps): R
     if (!element || !context) return undefined;
     let opaque: boolean | null = null;
     const paint = (source: HTMLVideoElement): void => {
-      if (opaque ??= isOpaqueFrame(source)) return;
+      opaque ??= isOpaqueFrame(source);
+      if (opaque) return;
       const width = Math.round(element.clientWidth * window.devicePixelRatio);
       const height = Math.round(element.clientHeight * window.devicePixelRatio);
       if (width === 0 || height === 0) return;
