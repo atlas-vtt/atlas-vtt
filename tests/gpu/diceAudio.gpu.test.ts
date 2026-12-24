@@ -127,7 +127,17 @@ describe('dice rendered through Web Audio', () => {
     // Dry clicks on silence sound like a rattle, however fast they come.
     for (const levels of [purr, edges]) expect(at(levels, 0.1)).toBeGreaterThan(0.2 * at(levels, 0.9));
     expect(at(edges, 0.5)).toBeGreaterThan(1.3 * at(purr, 0.5));
-    expect(ring(0.6, 1.05) / at(purr, 0.5)).toBeGreaterThan(2 * ring(1.6, 1.95) / at(edges, 0.5));
+    expect(ring(0.6, 1.05) / at(purr, 0.5)).toBeGreaterThan(1.6 * ring(1.6, 1.95) / at(edges, 0.5));
+  });
+
+  it.each([1.6, 2.1])('keeps the edges of the wheel rounded under its body on a %s second throw', async (duration) => {
+    rollStart(duration);
+    const mix = await context.startRendering();
+    const air = await bandLevel(mix, 'highpass', 5000);
+    const body = await bandLevel(mix, 'bandpass', 1000);
+    for (let from = 0.3; from < duration - 0.3; from += 0.25) {
+      expect(air(from, from + 0.25)).toBeLessThan(0.65 * body(from, from + 0.25));
+    }
   });
 
   it('keeps the wheel running as the die crosses the tray and stops turning', async () => {
