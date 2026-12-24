@@ -10,7 +10,7 @@ import type { PictureRef, ShownLook } from '../tokenLooks/shownLook';
 import { t } from '../i18n';
 import { cardArt } from './cardArt';
 import { previewPanelValue } from './creatorLook';
-import { MIXED, shownRingId, type PanelChange, type RingPanelEntry, type Shared } from './ringPanelModel';
+import { MIXED, shownRingId, type PanelChange, type Shared } from './ringPanelModel';
 import { RingButton } from './RingButton';
 import { RingPanel } from './RingPanel';
 import { RingPopover } from './RingPopover';
@@ -21,11 +21,10 @@ import { useArtReadings } from './vellum/artReadings';
 import type { VellumArt } from './vellum/vellumArt';
 import { vellumShowsBehind } from './vellum/vellumShows';
 import { cardShownLook, cardSource, keepsStoredArt } from './cardShown';
-import { cardFramed, ringDefaultsOf, type RingDefaults } from './cardFrame';
+import { cardFramed, cardRing, ringDefaultsOf, type RingDefaults } from './cardFrame';
 
-/** What the creator lends its cards' panels: plugins' entries for the cards a panel is open for, and the way to choose an edited token's picture again. */
+/** What the creator lends its cards' panels: the way to choose an edited token's picture again, and the ring defaults. */
 export interface CreatorRingHost {
-  readonly entriesFor?: (previews: readonly TokenPreview[]) => readonly RingPanelEntry[];
   readonly chooseArt?: (() => void) | undefined;
   /** The default ring and the rings, followed once for all the creator's cards (`useRingDefaults`). */
   readonly ringDefaults?: RingDefaults;
@@ -85,7 +84,7 @@ export function useCardFigure(app: App, preview: TokenPreview, known?: { width: 
     return { look: lookWithArt(shown, cardArt(previewUrl, imageScale, imagePosition, size, framed), previewUrl), art: previewUrl };
   }, [shown, stored, size, previewUrl, imageScale, imagePosition, framed]);
   const source = useMemo(() => (figure.art ? cardSource(app, preview, defaults) : null), [app, figure.art, preview.file, preview.storedArt, preview.artPath, stored]);
-  const choice = cardVellumChoice(preview, framed);
+  const choice = cardVellumChoice(preview, cardRing(preview, defaults));
   return useCardVellum(figure, useMemo(() => choice, [choice?.vellum, choice?.auto]), preview.name, source);
 }
 
@@ -112,11 +111,11 @@ function PreviewRingPanel({ app, previews, anchor, onChange, onClose }: Pick<Pre
   const readings = useArtReadings(vellumArt.tokens.map((token) => token.source));
   // Vellum that comes by itself is what the card shows where it shows, so the panel marks it then and only then.
   const values = previews.map((preview, index) => {
-    const framed = cardFramed(preview, defaults);
+    const ring = cardRing(preview, defaults);
     const reading = readings[index];
-    const auto = cardVellumChoice(preview, framed)?.auto === true && !!reading
+    const auto = cardVellumChoice(preview, ring)?.auto === true && !!reading
       && vellumShowsBehind(reading.masks, cardShownLook(preview, defaults, reading.masks.size), { auto: true, cut: false });
-    return previewPanelValue(preview, auto, framed);
+    return previewPanelValue(preview, auto, ring);
   });
   return (
     <RingPopover anchor={anchor} onClose={onClose} label={t('ringPanel.title')}>
@@ -127,7 +126,6 @@ function PreviewRingPanel({ app, previews, anchor, onChange, onClose }: Pick<Pre
         look={figure.look}
         art={figure.art}
         onChange={onChange}
-        {...(host.entriesFor && { entries: host.entriesFor(previews) })}
         wholeArt={wholeArt}
         onWholeArtNeeded={host.chooseArt}
         holdPictures

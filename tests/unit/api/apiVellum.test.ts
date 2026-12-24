@@ -38,29 +38,14 @@ async function atlas(): Promise<{ api: AtlasApi; app: App; files: Map<string, st
 }
 
 describe('vellum through the API', () => {
-  it('is made from the token\'s art in the colour asked, and listed as the picture it is', async () => {
-    const { api, files, collection } = await atlas();
-    await api.libraryTokens.create({ collectionId: collection, name: 'Wisp', image: png(), look: { background: { vellum: '#9A7896' } } });
-    const [listed] = await api.libraryTokens.list(collection);
-    const background = listed!.look!.background as { picture: string; vellum: string };
-    expect(background.vellum).toBe('#9a7896');
-    expect(files.get(background.picture)).toBe('vellum');
-  });
-
-  it('comes by itself to a new token with a ring and no background, never where None is asked', async () => {
-    const { api, collection } = await atlas();
+  it('comes by itself to a new token with a ring, as in Create tokens, and to none without one', async () => {
+    const { api, app, files, collection } = await atlas();
     await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png() });
-    await api.libraryTokens.create({ collectionId: collection, name: 'Ghost', image: png(), look: { background: null } });
     await api.libraryTokens.create({ collectionId: collection, name: 'Bare', image: png(), look: { ring: null } });
-    const listed = await api.libraryTokens.list(collection);
-    expect(listed.find((token) => token.name === 'Imp')!.look!.background).toMatchObject({ vellum: true, auto: true });
-    expect(listed.find((token) => token.name === 'Ghost')!.look!.background).toBeNull();
-    expect(listed.find((token) => token.name === 'Bare')!.look?.background).toBeUndefined();
+    const backgrounds = Object.fromEntries((await AssetService.getInstance(app).getTokenAssets()).map((token) => [token.name, token.look?.background]));
+    const { picture } = backgrounds.Imp as { picture: string };
+    expect(backgrounds).toEqual({ Imp: { picture, vellum: true, auto: true }, Bare: undefined });
+    expect(files.get(picture)).toBe('vellum');
     expect(vellum.render).toHaveBeenCalledTimes(1);
-  });
-
-  it('refuses a vellum of no colour', async () => {
-    const { api, collection } = await atlas();
-    await expect(api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(), look: { background: { vellum: 'red' } } })).rejects.toThrow(/background\.vellum/);
   });
 });

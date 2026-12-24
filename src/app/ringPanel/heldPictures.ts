@@ -3,23 +3,17 @@ import { portraitPictureUrl } from '../tokenLooks/portraitLook';
 import type { PictureRef } from '../tokenLooks/shownLook';
 import type { TokenLook } from '../tokenLooks/lookTypes';
 
-interface Held {
-  readonly file: File;
-  /** Put on a card by a plugin (`TokenEdit.set`): stored as it is, and let go with its card. */
-  readonly byPlugin: boolean;
-}
-
 /**
- * Pictures of looks whose host saves later (the creator, Edit token): chosen from the computer in a ring panel, or put on
- * a card by a plugin. Held in memory under an address of their own, which a look names in place of a vault path until
- * its token is saved. A token that is never saved leaves no file.
+ * Pictures of looks whose host saves later (the creator, Edit token): chosen from the computer in a ring panel, or a vellum
+ * made there. Held in memory under an address of their own, which a look names in place of a vault path until its token
+ * is saved. A token that is never saved leaves no file.
  */
-const held = new Map<string, Held>();
+const held = new Map<string, File>();
 
 /** Holds `file` until a save stores it; returns the address a look names it by meanwhile. */
-export function holdPicture(file: File, byPlugin = false): string {
+export function holdPicture(file: File): string {
   const address = URL.createObjectURL(file);
-  held.set(address, { file, byPlugin });
+  held.set(address, file);
   return address;
 }
 
@@ -33,29 +27,22 @@ export const panelPictureUrl = (picture: PictureRef): string | null =>
 /** Whether `look` names a picture not stored yet. */
 export const holdsPictures = (look: TokenLook | undefined): boolean => lookPictures(look).some(isHeld);
 
-/** How a save stores held pictures, each returning its vault path. */
-export interface HeldPictureStorage {
-  /** One chosen in a ring panel, converted as a background. */
-  background(file: File): Promise<string>;
-  /** One a plugin made for the token `name`, as it is. */
-  asItIs(file: File, name: string): Promise<string>;
-}
-
 /** Stores the held pictures of the looks one save writes, each once however many looks name it (a background set on a selection of cards). */
 export class HeldPictureStore {
   private readonly stored = new Map<string, Promise<string>>();
 
-  constructor(private readonly storage: HeldPictureStorage) {}
+  /** `store` writes one, converted as a background, and returns its vault path. */
+  constructor(private readonly store: (file: File) => Promise<string>) {}
 
-  /** The look of the token `name` with every held picture stored and named by its vault path; `look` itself where it names none. */
-  async look<T extends TokenLook | undefined>(look: T, name: string): Promise<T> {
+  /** `look` with every held picture stored and named by its vault path; `look` itself where it names none. */
+  async look<T extends TokenLook | undefined>(look: T): Promise<T> {
     const paths = new Map<string, string>();
     for (const address of lookPictures(look)) {
       const picture = held.get(address);
       if (!picture) continue;
       let path = this.stored.get(address);
       if (!path) {
-        path = picture.byPlugin ? this.storage.asItIs(picture.file, name) : this.storage.background(picture.file);
+        path = this.store(picture);
         this.stored.set(address, path);
         // A failed store is tried again by the next look that names it.
         path.catch(() => this.stored.delete(address));
@@ -84,7 +71,7 @@ export function releaseHeld(): void {
   dropHeld([...held.keys()].filter((address) => !kept.has(address)));
 }
 
-/** Lets go of the held pictures at `addresses`: those of cards no creator took. */
+/** Lets go of the held pictures at `addresses`: a vellum nothing took. */
 export function dropHeld(addresses: Iterable<string>): void {
   for (const address of addresses) if (held.delete(address)) URL.revokeObjectURL(address);
 }

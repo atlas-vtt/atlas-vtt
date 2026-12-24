@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Vellum } from '../../tokenLooks/lookTypes';
-import { isAutoVellum, vellumOf } from '../../tokenLooks/lookVellum';
+import { isAutoVellum, takesAutoVellum, vellumOf } from '../../tokenLooks/lookVellum';
 import type { TokenPreview } from '../../packages/components/asset-manager/token-creator/types';
 import type { PortraitLook } from '../../tokenLooks/portraitLayout';
-import type { PictureRef, ShownLook } from '../../tokenLooks/shownLook';
+import type { PictureRef, ShownLook, ShownRing } from '../../tokenLooks/shownLook';
 import { useArtReadings, type ArtReading, type ArtSource } from './artReadings';
 import { KeptJobs } from './keptJobs';
 import { QUICK_VELLUM, vellumPicture, type VellumOrder } from './makeVellum';
@@ -103,18 +103,18 @@ export interface CardVellumChoice {
 }
 
 /**
- * The vellum of a card that shows a ring or none (`framed`): the one its look names, the one that came by itself only
- * while it wears a ring, and with nothing chosen (`background` absent) vellum by itself where a ring is on a new card
- * or was put on the edited token, never on one only opened. `null` (None) shows none.
+ * The vellum of a card that shows `ring`: the one its look names, the one that came by itself only while the ring takes it
+ * (`takesAutoVellum`), and with nothing chosen (`background` absent) vellum by itself where a ring is on a new card or
+ * was put on the edited token, never on one only opened. `null` (None) shows none.
  */
-export function cardVellumChoice(card: Pick<TokenPreview, 'look' | 'hadRing'>, framed: boolean): CardVellumChoice | null {
+export function cardVellumChoice(card: Pick<TokenPreview, 'look' | 'hadVellumRing'>, ring: Pick<ShownRing, 'background'> | null): CardVellumChoice | null {
   const background = card.look?.background;
   const vellum = vellumOf(background);
   if (vellum !== null) {
     const auto = isAutoVellum(background);
-    return auto && !framed ? null : { vellum, auto };
+    return auto && !takesAutoVellum(ring) ? null : { vellum, auto };
   }
-  return background === undefined && framed && card.hadRing !== true ? { vellum: true, auto: true } : null;
+  return background === undefined && takesAutoVellum(ring) && card.hadVellumRing !== true ? { vellum: true, auto: true } : null;
 }
 
 const withoutBackground = (look: PortraitLook): PortraitLook => ({ ...look, shown: { ...look.shown, background: null } });

@@ -13,7 +13,7 @@
 - **Your own rings:** Import one ring picture or a whole folder. Atlas finds the opening, and shields and winged frames work too. Rings that move (GIF, animated WebP or see-through WebM) play on the map, in the ring panel and for your players. Name your rings, tag and search them. Shared collections bring their rings along.
 - **Art past the square:** Rings and art may reach up to three times a token's size, while moves, clicks and sight stay on the token's square. Let the art rise over its ring.
 - **Vellum behind tokens:** See-through art that wears a ring gets vellum in its own colour with a soft shadow, for one token or forty at once, as Atlas's bestiary tokens have it. Pick another hue, your own colour, a picture or None in the ring panel. Art on white paper is cut out of its paper when you choose vellum.
-- **Rings from plugins:** Other plugins can add rings to the panel, open from it and change a token's look.
+- **Rings from plugins:** Other plugins can add rings to the ring panel, still or moving, and rows to a token's right-click menu.
 
 ## Atlas Online
 
@@ -38,7 +38,7 @@
 
 ## Improved
 
-- Dice spin faster in the air and tumble all the way over, even on throws that used to wobble in place. Dice follow through in the direction of their last bounce and settle in different ways. Some stop smoothly, some click into place, and others roll up onto an edge, balance there for a moment and fall gently back onto the same face. A softer click starts the roll. The whir of the spinning dice stays clear over the rising sweep, even on longer throws. You hear a wooden knock at the tray edge. Sparks fade around the number as a changing note sounds on impact. Less bass and a shorter echo leave room for the next roll. Critical successes still ring out.
+- Dice spin faster in the air and tumble all the way over, even on throws that used to wobble in place. Dice follow through in the direction of their last bounce and settle in different ways. Some stop smoothly, some click into place, and others roll up onto an edge, balance there for a moment and fall gently back onto the same face. A softer click starts the roll. Soft clicks gather speed around a clear, ringing whir that carries through longer throws. You hear a wooden knock at the tray edge. Sparks fade around the number as a changing note sounds on impact. Less bass and a shorter echo leave room for the next roll. Critical successes still ring out.
 - **Ring Color:** It works on every ring and has "Custom…" for any colour.
 - **Initiative portraits:** Cards show a token's art without its ring, and art without a ring is no longer cut off.
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.

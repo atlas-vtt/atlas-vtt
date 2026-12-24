@@ -6,6 +6,7 @@ import { SettingsService } from '../services/SettingsService';
 import { IRON_RING_ID, shownBuiltInRing } from '../tokenLooks/builtInRings';
 import type { LookHolder } from '../tokenLooks/lookTypes';
 import { resolveShownLook, type RingOf } from '../tokenLooks/resolveLook';
+import type { ShownRing } from '../tokenLooks/shownLook';
 
 /** What decides the ring of a token in the making: the default ring (null for none), and the rings there are. */
 export interface RingDefaults {
@@ -28,8 +29,12 @@ export function ringDefaultsOf(app: App | null | undefined): RingDefaults {
  * The card's frame, its crop, the art's place in the ring and the switch a new token is saved with all follow it.
  */
 export function cardFramed(card: LookHolder, defaults: RingDefaults): boolean {
-  return resolveShownLook(card, null, defaults.defaultRing, defaults.ringOf).ring !== null;
+  return cardRing(card, defaults) !== null;
 }
+
+/** The ring a card shows; null for none. */
+export const cardRing = (card: LookHolder, defaults: RingDefaults): ShownRing | null =>
+  resolveShownLook(card, null, defaults.defaultRing, defaults.ringOf).ring;
 
 const NO_RINGS: readonly LibraryRing[] = [];
 const unsubscribed = (): (() => void) => () => undefined;

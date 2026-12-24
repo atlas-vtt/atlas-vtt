@@ -8,7 +8,7 @@ import { LOOK_SCALE, type RingOpening } from '../tokenLooks/lookTypes';
 import type { PictureRef } from '../tokenLooks/shownLook';
 import { isRecord, isStringArray } from '../utils/guards';
 import { apiError } from './apiError';
-import { checkStills, pictureBytes, readPicture, type PictureSource } from './apiPictures';
+import { pictureBytes, readPicture, type PictureSource } from './apiPictures';
 import { RING_TEXT_LIMITS, type RingSummary } from './apiRingTypes';
 import { stillRunning, type Running } from './apiRunning';
 
@@ -114,7 +114,6 @@ function readRingInput(app: App, call: string, value: unknown, change: boolean):
 
 /** The files a ring's pictures are written as, by field. */
 async function pictureFiles(app: App, read: ReadRing): Promise<Partial<Record<RingPictureField, { name: string; data: ArrayBuffer } | null>>> {
-  await checkStills(Object.values(read.pictures).flatMap((source) => source ?? []));
   const files: Partial<Record<RingPictureField, { name: string; data: ArrayBuffer } | null>> = {};
   for (const [field, source] of Object.entries(read.pictures) as [RingPictureField, PictureSource | null][]) {
     if (source === null) {

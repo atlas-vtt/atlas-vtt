@@ -175,6 +175,21 @@ describe('a ring\'s pictures', () => {
     await expect(api.rings.update(moving.id, { picture: apng() })).rejects.toThrow('picture is a moving picture');
   });
 
+  it('are held to the same size handed in or in the vault', async () => {
+    const { api, app, files } = await atlas();
+    const large = new Uint8Array(PICTURE_LIMITS.still + 1);
+    large.set(new Uint8Array(png()));
+    await app.vault.createBinary('Art/large.png', large.buffer);
+    const opening = { x: 0, y: 0, radius: 0.6 };
+    for (const picture of [large.buffer, { path: 'Art/large.png' }]) await expect(api.rings.add({ name: 'Large', picture, opening })).rejects.toThrow(`more than ${PICTURE_LIMITS.still}`);
+    // A still in the place of the animation is held to a still's size, and a file replaced after the call to its new bytes.
+    for (const animation of [large.buffer, { path: 'Art/large.png' }]) await expect(api.rings.add({ name: 'Large', picture: png(), animation, opening })).rejects.toThrow(`more than ${PICTURE_LIMITS.still}`);
+    await app.vault.createBinary('Art/grows.png', png());
+    vi.spyOn(app.vault, 'readBinary').mockResolvedValueOnce(large.buffer);
+    await expect(api.rings.add({ name: 'Grows', picture: { path: 'Art/grows.png' }, opening })).rejects.toThrow(`more than ${PICTURE_LIMITS.still}`);
+    expect(ringFiles(files)).toEqual([]);
+  });
+
   it('take an opening anywhere within the picture, a tall one\'s too', async () => {
     const { api } = await atlas();
     const tall = await api.rings.add({ name: 'Tall', picture: png(4, 8), opening: { x: 0, y: 1.2, radius: 0.7 } });

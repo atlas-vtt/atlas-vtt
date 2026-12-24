@@ -16,7 +16,7 @@ import { askKey, liveAsk, vellumAsked, type ArtLoads, type LiveVellumToken } fro
 import { makeVellum, vaultKeeper, type MadeVellum, type VellumAsk } from './vellumJob';
 
 /** The token after `changes`, with a background still to be made back to what it was: a look never keeps one. */
-export function withBackground(token: TokenEntity, changes: TokenUpdates, background: TokenLook['background'] | undefined): TokenUpdates {
+function withBackground(token: TokenEntity, changes: TokenUpdates, background: TokenLook['background'] | undefined): TokenUpdates {
   if (background !== undefined) return { ...changes, look: { ...(changes.look ?? token.look), background } };
   const look = changes.look;
   if (!look || !vellumWaits(look.background)) return changes;
@@ -30,7 +30,7 @@ export function withBackground(token: TokenEntity, changes: TokenUpdates, backgr
 const artName = (path: string): string => path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
 
 /** A placed token as a vellum is made for it before and after `changes`. */
-export function placedVellumToken(app: App, token: TokenEntity, changes: TokenUpdates): LiveVellumToken {
+function placedVellumToken(app: App, token: TokenEntity, changes: TokenUpdates): LiveVellumToken {
   const library = placedLibraryToken(app, token);
   const { defaultRing, ringOf } = ringDefaultsOf(app);
   const draft = withUpdates(token, changes);

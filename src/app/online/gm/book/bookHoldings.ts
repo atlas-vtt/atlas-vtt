@@ -1,6 +1,6 @@
-import { MAX_BOOK_ITEMS, settledEquipped, withoutItem, type BookItem, type Equipped } from '../../protocol/index.ts';
+import { roomIn as roomBeside, settledEquipped, withoutItem, type Equipped } from '../../protocol/index.ts';
 import { randomHex } from '../../../utils/randomHex';
-import type { StoredBook } from './bookStore.ts';
+import type { StoredBook, StoredItem } from './bookStore.ts';
 
 /*
  * The one way items come into a book and leave it, whoever moves them: a gift, a move between two
@@ -12,7 +12,7 @@ import type { StoredBook } from './bookStore.ts';
 export const newItemId = (): string => randomHex(12);
 
 /** How many items more a book takes. */
-export const roomIn = (book: Pick<StoredBook, 'items'>): number => Math.max(0, MAX_BOOK_ITEMS - book.items.length);
+export const roomIn = (book: Pick<StoredBook, 'items'>): number => roomBeside(book.items);
 
 /**
  * A book with `items` at its end, or null where it has no room for all of them. An item whose id the
@@ -21,11 +21,11 @@ export const roomIn = (book: Pick<StoredBook, 'items'>): number => Math.max(0, M
  * again where its slot is still shown and free. Whatever is handed in, the book then holds no id twice,
  * and no slot or worn item twice (`settledEquipped`): what the book has worn already stays as it is.
  */
-export function withItems(book: StoredBook, items: readonly BookItem[], worn: readonly Equipped[] = []): StoredBook | null {
+export function withItems(book: StoredBook, items: readonly StoredItem[], worn: readonly Equipped[] = []): StoredBook | null {
   if (items.length > roomIn(book)) return null;
   const ids = new Set(book.items.map(({ id }) => id));
   const idNow = new Map<string, string>();
-  const added = items.map((item): BookItem => {
+  const added = items.map((item): StoredItem => {
     const id = ids.has(item.id) ? newItemId() : item.id;
     ids.add(id);
     idNow.set(item.id, id);

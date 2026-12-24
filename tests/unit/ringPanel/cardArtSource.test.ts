@@ -30,7 +30,7 @@ describe('the art a card is read from', () => {
     files.set('atlas-vtt/assets/imp.webp', 'picture');
     files.set('atlas-vtt/assets/look-Imp_1798066987642_aaaaaa.webp', 'whole art');
     const edited: TokenPreview = {
-      id: 'imp', name: 'Imp', tags: [], showRing: true, storedRing: true, hadRing: true, file: null, previewUrl: 'app://imp.webp', artPath: 'atlas-vtt/assets/imp.webp',
+      id: 'imp', name: 'Imp', tags: [], showRing: true, storedRing: true, hadVellumRing: true, file: null, previewUrl: 'app://imp.webp', artPath: 'atlas-vtt/assets/imp.webp',
       storedArt: { art: { picture: 'atlas-vtt/assets/look-Imp_1798066987642_aaaaaa.webp', scale: 1, x: 0, y: 0 }, url: 'app://whole.webp' },
       ...cropReset({ file: null, storedRing: true }, true), isSelected: true, isOptimizing: false,
     };

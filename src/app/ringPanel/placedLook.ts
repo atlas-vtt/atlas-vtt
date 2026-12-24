@@ -5,7 +5,7 @@ import { lookLibraryOf } from '../tokenLooks/resolveLook';
 import type { ShownBackground, ShownLook } from '../tokenLooks/shownLook';
 import type { TokenUpdates } from '../types/viewState';
 import { lookWith, ringSwitch, type PanelChange, type PanelValue } from './ringPanelModel';
-import { vellumOf } from '../tokenLooks/lookVellum';
+import { isAutoVellum, takesAutoVellum, vellumOf } from '../tokenLooks/lookVellum';
 
 /** A placed token's own changes: its look, its live colour (Ring Color) and the switch older versions read. */
 export interface PlacedLook {
@@ -26,8 +26,8 @@ function storedBackground(background: ShownBackground | null): LookBackground | 
  * (`shown`), so a tile is marked for the ring it wears however it came by it.
  */
 export function placedPanelValue(shown: ShownLook, stored?: LookBackground | null): PanelValue {
-  // A vellum tells the panel what was chosen, which what it shows no longer says; one that came by itself shows only with a ring.
-  const background = vellumOf(stored) !== null && shown.background !== null ? stored : storedBackground(shown.background);
+  // A vellum tells the panel what was chosen, which what it shows no longer says; one that came by itself shows only with a ring that takes it.
+  const background = vellumOf(stored) !== null && shown.background !== null && (!isAutoVellum(stored) || takesAutoVellum(shown.ring)) ? stored : storedBackground(shown.background);
   return { ring: shown.ring?.id ?? null, colour: shown.colour, background, over: shown.over !== null };
 }
 

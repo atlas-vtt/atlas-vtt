@@ -27,7 +27,7 @@ export interface PreviewImage {
   file: File;
   /** A card's id: an image with the id of a card there gives that card new art in place. */
   id?: string;
-  /** Its ring and appearance, as a plugin gave it (`tokenEditor.create`). */
+  /** The look the card it replaces has (`id`). */
   look?: TokenLook | undefined;
   tags?: string[];
   showRing?: boolean;
@@ -55,8 +55,8 @@ export interface TokenPreview {
   storedRing?: boolean;
   /** The edited token's picture in the vault, which its card shows where it keeps no whole art. */
   artPath?: string;
-  /** Whether the edited token wore a ring as it was opened: vellum comes by itself only with a ring put on, never to a token only opened. */
-  hadRing?: boolean;
+  /** Whether the edited token, as it was opened, wore a ring vellum comes by itself with (`takesAutoVellum`): it comes only with one put on, never to a token only opened. */
+  hadVellumRing?: boolean;
   /** Default footprint saved on the asset; undefined keeps 1×1. */
   size?: number | undefined;
   id: string;

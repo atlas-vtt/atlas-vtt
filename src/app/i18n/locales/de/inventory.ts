@@ -22,6 +22,8 @@ export const inventory: Translation = {
   'inventory.write': '„{name}“ selbst schreiben',
   'inventory.full': 'In dieses Inventar passt nichts mehr.',
   'inventory.noText': 'Keine Beschreibung.',
+  'inventory.addedBy': 'Hinzugefügt von {names}',
+  'inventory.addedByPlayer': 'Von einem Spieler hinzugefügt',
   'inventory.actions': '{item}: Aktionen',
   'inventory.moveTo': 'Zu {name} verschieben',
   'inventory.remove': 'Entfernen',

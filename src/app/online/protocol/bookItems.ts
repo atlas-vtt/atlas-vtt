@@ -16,7 +16,7 @@ export const BOOK_ID_PATTERN = /^[0-9a-f]{24}$/;
 export const ITEM_TONES = ['common', 'uncommon', 'rare', 'epic', 'legendary'] as const;
 export type ItemTone = (typeof ITEM_TONES)[number];
 
-/** An item the GM handed over, as text only. `at` is the GM's clock when it was given. */
+/** An item the GM handed over or a player added, as text only. `at` is the GM's clock when it was given. */
 export interface BookItem {
   readonly id: string;
   readonly name: string;
@@ -82,6 +82,9 @@ export function parseBookItem(value: unknown): BookItem | null {
   return { id: value.id, name, type, rarity, tone, price, description, properties, at: value.at };
 }
 
+/** How many items more an inventory takes that holds `items`. */
+export const roomIn = (items: readonly unknown[]): number => Math.max(0, MAX_BOOK_ITEMS - items.length);
+
 function parsePurseRow(value: unknown): PurseRow | null {
   if (!isRecord(value) || typeof value.amount !== 'number' || !Number.isInteger(value.amount) || value.amount < 0 || value.amount > MAX_TOKEN_VALUE) return null;
   const name = bookLine(value.name, MAX_COIN_NAME);
@@ -93,9 +96,9 @@ export function parsePurse(value: unknown): PurseRow[] | null {
 }
 
 /** Copies of one item that read alike, by their ids: an inventory holds every copy as an item of its own. */
-export interface ItemStack {
+export interface ItemStack<T extends BookItem = BookItem> {
   /** The copy the stack is shown by, the first of them. */
-  readonly item: BookItem;
+  readonly item: T;
   readonly ids: readonly string[];
 }
 
@@ -107,8 +110,8 @@ const reading = ({ name, type, rarity, tone, price, description, properties }: B
  * (one that is worn) is never counted with another; those of `moving` (under way to the other
  * inventory) are counted together, apart from the copies that stay.
  */
-export function itemStacks(items: readonly BookItem[], apart: ReadonlySet<string> = new Set(), moving: ReadonlySet<string> = new Set()): ItemStack[] {
-  const stacks = new Map<string, { item: BookItem; ids: string[] }>();
+export function itemStacks<T extends BookItem>(items: readonly T[], apart: ReadonlySet<string> = new Set(), moving: ReadonlySet<string> = new Set()): ItemStack<T>[] {
+  const stacks = new Map<string, { item: T; ids: string[] }>();
   for (const item of items) {
     const key = apart.has(item.id) ? item.id : `${moving.has(item.id) ? 'moving' : ''}${reading(item)}`;
     const stack = stacks.get(key);
