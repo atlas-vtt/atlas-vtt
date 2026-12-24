@@ -91,10 +91,54 @@ describe('per-token nameplate preference', () => {
       ui.update({ ...hero, id: 'hero', showNameplate: true }, 70);
       expect((ui as unknown as { nameText: Text }).nameText.text).toBe('Hero');
       ui.startNameEdit();
-      expect(document.activeElement?.classList.contains('atlas-offscreen-input')).toBe(true);
+      const input = document.activeElement as HTMLInputElement;
+      expect(input.classList.contains('atlas-offscreen-input')).toBe(true);
     } finally {
       ui.destroy();
     }
+  });
+});
+
+describe('writing a name on the map', () => {
+  /** An opted-in hero on the map, its name being written, and the keys pressed in it. */
+  function writing(): { name: () => string | undefined; type: (text: string) => void; press: (key: string) => void; open: () => number; destroy: () => void } {
+    stubJsdomGraphics();
+    const { store } = createMapStore('maps/rename.atlasmap');
+    const id = store.getState().addTokens([{ ...hero, showNameplate: true } as never])[0]!;
+    const token = store.getState().objects.tokens[id]!;
+    const ui = new TokenUIRenderer(store);
+    ui.update(token as never, 70);
+    ui.startNameEdit();
+    const input = document.querySelector<HTMLInputElement>('.atlas-offscreen-input')!;
+    return {
+      name: () => store.getState().objects.tokens[id]?.name,
+      type: (text) => { input.value = text; input.dispatchEvent(new Event('input')); },
+      press: (key) => { input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); },
+      open: () => document.querySelectorAll('.atlas-offscreen-input').length,
+      destroy: () => ui.destroy(),
+    };
+  }
+
+  it('saves on Enter and takes its input away', () => {
+    const { name, type, press, open, destroy } = writing();
+    type(' Mira ');
+    press('Enter');
+    expect(name()).toBe('Mira');
+    expect(open()).toBe(0);
+    destroy();
+  });
+
+  it('leaves the name on Escape, and when its token goes', () => {
+    const escaped = writing();
+    escaped.type('Mira');
+    escaped.press('Escape');
+    expect(escaped.name()).toBe('Hero');
+    escaped.destroy();
+    const gone = writing();
+    gone.type('Mira');
+    gone.destroy();
+    expect(gone.name()).toBe('Hero');
+    expect(gone.open()).toBe(0);
   });
 });
 

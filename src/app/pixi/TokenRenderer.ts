@@ -242,6 +242,7 @@ export class TokenRenderer {
     this.uiManager.setTokenSpriteProvider((tokenId: string) => this.tokenSprites[tokenId] || null);
     this.uiManager.onSelectionUIChange = () => this.handlesShown();
     this.uiManager.onUIExtentChange = (tokenId) => this.boxes.resized(tokenId);
+    this.uiManager.tokensTouching = (box) => this.boxes.touching(box);
 
     this.places = new TokenPlaces({
       getTicker: () => this.pixiApp?.ticker ?? null,
@@ -463,8 +464,7 @@ export class TokenRenderer {
       const selectedIds = this.store.getState().selectedIds;
       const isPlayerView = this.store.getState().isPlayerView;
 
-      if (!isPlayerView && selectedIds.length > 0) {
-        // Show resize handles for all selected tokens
+      if (!isPlayerView && selectedIds.length === 1) {
         this.uiManager.getResizeUI()?.showHandles(selectedIds, this.getTokenSprites());
       }
       this.handlesShown();
@@ -476,8 +476,7 @@ export class TokenRenderer {
       const selectedIds = this.store.getState().selectedIds;
       const isPlayerView = this.store.getState().isPlayerView;
 
-      if (!isPlayerView && selectedIds.length > 0) {
-        // Show rotation handles for all selected tokens
+      if (!isPlayerView && selectedIds.length === 1) {
         this.uiManager.getRotationUI()?.showHandles(selectedIds, this.getTokenSprites());
       }
       this.handlesShown();
@@ -707,6 +706,7 @@ export class TokenRenderer {
     this.downedTokenOverlay.refresh(group);
     this.overlays.refresh(group);
     this.boxes.drawn(group.tokenId);
+    this.uiManager.tokensChanged();
     if (this.pixiApp) requestRender(this.pixiApp);
   }
 
@@ -790,6 +790,7 @@ export class TokenRenderer {
   /** Takes along what stands with a token beside its sprite and UI as it is drawn at a new place: what the players see of it, and the selection frame. */
   private followToken(tokenId: string): void {
     this.boxes.moved(tokenId);
+    this.uiManager.tokensChanged();
     this.refreshDisplayedToken(tokenId);
     if (this.store.getState().selectedIds.includes(tokenId)) this.selectionOverlayUpdater();
   }

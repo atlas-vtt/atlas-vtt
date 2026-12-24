@@ -7,12 +7,14 @@ import { createViewAtlasStore } from '../../src/app/storeFactory';
 import { getHistoryStore } from '../../src/app/stores/history';
 import type { Character } from '../../src/app/types';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
+import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
-afterEach(() => { vi.restoreAllMocks(); });
+let restoreGraphics: (() => void) | undefined;
+afterEach(() => { restoreGraphics?.(); vi.restoreAllMocks(); });
 
 describe('resizing sub-cell tokens with handles', () => {
   it.each([['right', -35], ['left', 35]] as const)('shrinks from either %s handle into a quarter-cell and commits one undo step', (handle, delta) => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    restoreGraphics = stubJsdomGraphics();
     const { app } = createInMemoryApp({ files: {} });
     const store = createViewAtlasStore(app, 'small-token-resize');
     const token: Character = { id: 't', kind: 'character', name: 'Scout', imagePath: 'scout.png', x: 35, y: 35, size: 1 };

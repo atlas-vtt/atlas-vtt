@@ -6,18 +6,21 @@
 
 import type { Point } from '../../grid/hexGeometry';
 import {
-  NAMEPLATE_HEIGHT, NAMEPLATE_TEXT, SELECTED_TOKEN_UI_SCREEN_SCALE, restingTokenUIScale, selectedTokenUIScale, tokenTextResolution,
+  SELECTED_TOKEN_UI_SCREEN_SCALE, restingTokenUIScale, selectedTokenUIScale, tokenTextResolution,
 } from '../token-renderer/tokenSizing';
 import { CANVAS_INK } from './canvasInk';
 
 /** The radius of the dots marking a measurement's points, in screen pixels; a label keeps clear of them. */
 export const MEASURE_DOT = 4;
 
-/** The label's look in UI units: the nameplate's height and padding, and as much map between it and the line. */
+/** The label's look in UI units: its padding is as much map as lies between it and the line. */
 export const LABEL_LOOK = {
-  height: NAMEPLATE_HEIGHT,
-  padding: NAMEPLATE_TEXT.padding,
-  gap: NAMEPLATE_TEXT.padding,
+  height: 14,
+  /** The text's scale from the size it is painted at (`NAMEPLATE_TEXT.fontSize`). */
+  textScale: 1 / 3,
+  alpha: 0.85,
+  padding: 6,
+  gap: 6,
   /** The pill's rim, as thick as the nameplate's border. */
   border: 0.5,
 } as const;

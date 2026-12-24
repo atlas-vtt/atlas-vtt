@@ -1,7 +1,7 @@
 import { getDomHost } from '../../host/dom';
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import type { Point } from '../../types/visionTypes';
-import { NAMEPLATE_TEXT } from '../token-renderer/tokenSizing';
+import { LABEL_LOOK } from '../utils/measureLabelLayout';
 import { destroyTree } from '../utils/destroyTree';
 import { createLucideIconTexture } from '../utils/lucideIconTexture';
 import { drawLabelPill, labelColors, type MeasureLabel } from '../utils/measureLabel';
@@ -144,7 +144,7 @@ export class MeasurePin {
     this.texture.then(
       (texture) => {
         if (this.view.destroyed) return;
-        this.glyph = this.view.addChild(new Sprite({ texture, anchor: 0.5, tint: labelColors().text, alpha: NAMEPLATE_TEXT.alpha }));
+        this.glyph = this.view.addChild(new Sprite({ texture, anchor: 0.5, tint: labelColors().text, alpha: LABEL_LOOK.alpha }));
         this.glyph.setSize(PIN_LOOK.glyph);
         this.applyMotion();
       },

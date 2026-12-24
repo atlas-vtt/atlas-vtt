@@ -3,8 +3,9 @@ import { Viewport } from 'pixi-viewport';
 import type { ViewAtlasState } from '../storeFactory';
 import type { StoreApi } from 'zustand';
 import { getTokenRingCenterRadius } from './token-renderer/tokenRingMetrics';
-import { computeTokenPixelSize, computeTokenStrokeWidth, resizedTokenSize, tokenUIScale } from './token-renderer/tokenSizing';
+import { computeTokenPixelSize, computeTokenStrokeWidth, resizedTokenSize, tokenDiameterInCells, tokenHandlePlace } from './token-renderer/tokenSizing';
 import { createTokenHandle } from './token-renderer/tokenHandle';
+import { HeightChip } from './token-renderer/HeightChip';
 import type { MapButton } from './MapButton';
 import { findTokenGroup } from './token-renderer/findTokenGroup';
 import { destroyTree } from './utils/destroyTree';
@@ -18,6 +19,10 @@ export class TokenResizeUI {
   private store: StoreApi<ViewAtlasState>;
   private resizeHandles: Map<string, { left: MapButton; right: MapButton }> = new Map();
   
+  private readonly readout = new HeightChip();
+  /** Where a token's handles are drawn: above every token, in a container that stands where the token does; in its own group until told. */
+  public hostOf: (tokenId: string, group: Container) => Container = (_, group) => group;
+
   // Resize state
   private isResizing: boolean = false;
   private isHiddenDuringRotation: boolean = false;
@@ -71,11 +76,12 @@ export class TokenResizeUI {
       if (!token) continue;
       
       // Get the token container if provided
-      const tokenContainer = tokenContainers?.[tokenId];
-      if (!tokenContainer) {
+      const group = tokenContainers?.[tokenId];
+      if (!group) {
         console.warn(`[TokenResizeUI] No token container found for ${tokenId}`);
         continue;
       }
+      const tokenContainer = this.hostOf(tokenId, group);
       
       // Create left and right handles and add them to the token container
       const leftHandle = this.createResizeHandle('left');
@@ -103,6 +109,7 @@ export class TokenResizeUI {
    * Hide all resize handles
    */
   public hideAllHandles(): void {
+    this.readout.view.removeFromParent();
     for (const [, handles] of this.resizeHandles) {
       if (handles.left.parent) {
         handles.left.parent.removeChild(handles.left);
@@ -133,28 +140,42 @@ export class TokenResizeUI {
       // Calculate token ring center radius (must match SpriteFactory.createTokenRing)
       const gridStrokeWidth = computeTokenStrokeWidth(gridSize);
       const spriteSize = computeTokenPixelSize(gridSize, currentSize);
-      // Handles keep their proportions to the token, including while it is being resized
-      handles.left.scale.set(tokenUIScale(spriteSize));
-      handles.right.scale.set(tokenUIScale(spriteSize));
       const ringScale = this.store.getState().tokenSettings?.tokenRingSize ?? 1;
       const ringTokenSize = spriteSize * ringScale;
       const ringCenterRadius = getTokenRingCenterRadius(ringTokenSize, gridStrokeWidth, ringScale);
       
       // Handles sit on the ring's left and right, independent of the token's rotation,
       // matching the horizontal drag that resizes the token.
-      handles.left.position.set(-ringCenterRadius, 0);
-      handles.right.position.set(ringCenterRadius, 0);
+      const { scale, radius } = tokenHandlePlace(spriteSize, ringCenterRadius, this.viewport.scale.x);
+      handles.left.scale.set(scale);
+      handles.right.scale.set(scale);
+      handles.left.position.set(-radius, 0);
+      handles.right.position.set(radius, 0);
+      this.showReadout(handles.left.parent, tempSize, ringCenterRadius);
     }
   }
   
+  /** What the drag has made of the token, in cells, under it; nothing without a drag. */
+  private showReadout(token: Container | null, size: number | undefined, ringRadius: number): void {
+    const cells = size === undefined ? 0 : tokenDiameterInCells(size);
+    const side = { 0.5: '\u00bd', 0.75: '\u00be' }[cells] ?? String(cells);
+    this.readout.write(token && cells > 0 ? `${side} \u00d7 ${side}` : '');
+    this.readout.view.visible = token !== null && cells > 0;
+    if (!token || cells === 0) return;
+    token.addChild(this.readout.view);
+    this.readout.view.zIndex = 1000;
+    this.readout.placeUnder(ringRadius, 1 / this.viewport.scale.x, 0);
+  }
+
   private createResizeHandle(direction: 'left' | 'right'): MapButton {
     // It stays forward while it resizes its token, wherever the pointer goes
-    const handle = createTokenHandle(direction === 'left' ? 'chevronLeft' : 'chevronRight', 'ew-resize', () => this.isResizing);
+    const handle = createTokenHandle('resize', 'ew-resize', () => this.isResizing);
 
     // Add resize interaction
     handle.on('pointerdown', (e) => {
       e.stopPropagation();
       this.startResize(e, direction);
+      handle.setHeld(true);
     });
     
     return handle;
@@ -326,8 +347,10 @@ export class TokenResizeUI {
     for (const handles of this.resizeHandles.values()) {
       handles.left.cursor = 'ew-resize';
       handles.right.cursor = 'ew-resize';
-      handles.left.setEmphasised(false);
-      handles.right.setEmphasised(false);
+      for (const handle of [handles.left, handles.right]) {
+        handle.setEmphasised(false);
+        handle.setHeld(false);
+      }
     }
     
     // Remove event listeners
@@ -383,6 +406,7 @@ export class TokenResizeUI {
    */
   public destroy(): void {
     this.hideAllHandles();
+    this.readout.destroy();
     
     // Remove event listeners
     window.removeEventListener(TOKENS_RESIZE_UPDATE, this.onResizeUpdate);

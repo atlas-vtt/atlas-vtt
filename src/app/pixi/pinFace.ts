@@ -47,7 +47,7 @@ export function drawPinFace(pin: NotePin, iconTexture: (icon: PinIconId) => Text
   const badgeRadius = pinSize.badgeRadius;
 
   const badge = new Graphics();
-  drawRaisedDisc(badge, badgeRadius, false, 1);
+  drawRaisedDisc(badge, badgeRadius, 'rest', 1);
   view.addChild(badge);
 
   // The glyph and marks, which a dot hides

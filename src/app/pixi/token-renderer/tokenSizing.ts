@@ -81,31 +81,62 @@ export function tokenUIScale(spriteSize: number): number {
   return spriteSize / TOKEN_UI_REFERENCE_SIZE;
 }
 
-/** Diameter of a resize or rotate handle before `tokenUIScale`; what sits beside the token must clear it. */
+/** Diameter of a resize or rotate handle in its own units; `tokenHandlePlace` says how large it is drawn. */
 export const RESIZE_HANDLE_SIZE = 16;
-/** How far from its middle a mouse takes a handle: a little past its disc. */
-export const RESIZE_HANDLE_REACH = 10;
+/** How far from its middle a mouse takes a handle: past its disc, to 24 screen pixels across and more. */
+export const RESIZE_HANDLE_REACH = 11;
+/** A handle's diameter on screen, in pixels: never too small to take, never a plate over the art. */
+const HANDLE_ON_SCREEN = { least: 18, most: 26 } as const;
+
+/** From the middle of a ring of the usual size in to its token's edge, in UI units. */
+const RING_INSET = 2;
+
+/** A token's size on screen, in pixels, from which on its handles leave its art, and by which they have left it. */
+const SMALL_TOKEN = { from: 60, to: 50 } as const;
+
+/** How large a handle of a token `spriteSize` wide is drawn at viewport `zoom`, and how far from the token's middle it stands. */
+export interface TokenHandlePlace {
+  scale: number;
+  radius: number;
+}
+
+/**
+ * A handle grows with its token between two sizes on screen, its middle on the token's edge, or on its
+ * ring where that is set larger: there it lies on the ring and not on a neighbour in the next cell.
+ */
+export function tokenHandlePlace(spriteSize: number, ringRadius: number, zoom: number): TokenHandlePlace {
+  const own = tokenUIScale(spriteSize);
+  const onScreen = (pixels: number): number => pixels / RESIZE_HANDLE_SIZE / zoom;
+  const scale = Math.min(Math.max(own, onScreen(HANDLE_ON_SCREEN.least)), onScreen(HANDLE_ON_SCREEN.most));
+  const half = (RESIZE_HANDLE_SIZE / 2) * scale;
+  const outward = Math.max(spriteSize / 2, ringRadius - RING_INSET * own);
+  // On a small token it stands wholly outside; in between it is on its way there
+  const small = Math.min(1, Math.max(0, (SMALL_TOKEN.from - spriteSize * zoom) / (SMALL_TOKEN.from - SMALL_TOKEN.to)));
+  const outside = spriteSize / 2 + half + 2 / zoom;
+  return { scale, radius: outward + Math.max(0, outside - outward) * small };
+}
 
 /** The label of a resize or rotate handle in its token's group, by which the selection highlight finds it. */
 export const TOKEN_HANDLE_LABEL = 'tokenHandle';
 
 /** Height of the nameplate, which lies on the token's bottom edge, in UI units. */
-export const NAMEPLATE_HEIGHT = 14;
+export const NAMEPLATE_HEIGHT = 16;
+/** How far it reaches up over the token's art. */
+export const NAMEPLATE_COVER = 8;
 
 /** The face of text on the map's own UI: the one Obsidian's default theme writes its interface in. */
 export const CANVAS_FONT = '-apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, Inter, Arial, sans-serif';
 
 /**
- * How a nameplate writes, in UI units: drawn at `fontSize` and scaled by `textScale` (8 units
- * tall), `padding` from the badge's ends. What should read as one family with it (a measurement's
- * distance) takes the same.
+ * How a nameplate writes, in UI units: drawn at `fontSize` and scaled by `textScale` (11 units
+ * tall), `padding` from the badge's ends. 
  */
 export const NAMEPLATE_TEXT = {
   fontFamily: CANVAS_FONT,
   fontSize: 24,
   fontWeight: '600',
-  textScale: 0.333,
-  alpha: 0.85,
+  textScale: 11 / 24,
+  alpha: 0.9,
   padding: 6,
 } as const;
 
@@ -134,6 +165,14 @@ export function restingTokenUIScale(gridSize: number): number {
 /** Screen pixels per UI unit of a selected token's bars, whatever the zoom or token size. */
 export const SELECTED_TOKEN_UI_SCREEN_SCALE = 2.25;
 
+/** Screen pixels per UI unit of a hovered token's bars, where the map shows them smaller: their numbers can be read. */
+const READING_TOKEN_UI_SCREEN_SCALE = 1.9;
+
+/** World scale of a hovered token's bars at viewport `zoom`. */
+export function readingTokenUIScale(restingScale: number, zoom: number): number {
+  return Math.max(restingScale, READING_TOKEN_UI_SCREEN_SCALE / zoom);
+}
+
 /**
  * World scale of a selected token's bars at viewport `zoom`: a constant size on screen,
  * like map pins, so they are easy to read and click at any zoom, but never smaller than
@@ -143,10 +182,18 @@ export function selectedTokenUIScale(restingScale: number, zoom: number): number
   return Math.max(restingScale, SELECTED_TOKEN_UI_SCREEN_SCALE / zoom);
 }
 
+/** On a token this small on screen, in pixels, the selected UI is a size smaller: it must not dwarf what it belongs to. */
+const SMALL_ON_SCREEN = { token: 44, scale: 1.95 } as const;
+
+/** World scale of the HUD of the selected token, `spriteSize` wide, at viewport `zoom`. */
+export function selectedHudScale(restingScale: number, spriteSize: number, zoom: number): number {
+  return spriteSize * zoom < SMALL_ON_SCREEN.token ? Math.max(restingScale, SMALL_ON_SCREEN.scale / zoom) : selectedTokenUIScale(restingScale, zoom);
+}
+
 /**
  * Resolution of a selected token's text while it has its constant size on screen: painted at twice
  * the pixels it is shown with, so that its first mipmap is the text at just that size.
  */
 export function selectedTextResolution(pixelRatio: number): number {
-  return 2 * SELECTED_TOKEN_UI_SCREEN_SCALE * pixelRatio * NAMEPLATE_TEXT.textScale;
+  return 2 * SELECTED_TOKEN_UI_SCREEN_SCALE * pixelRatio / 3;
 }

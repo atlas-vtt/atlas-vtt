@@ -16,13 +16,13 @@ export const SELECTION_LOOK = {
   /** The corner of a highlight around something without corners of its own (a drawing), at the accent's middle. */
   frameRadius: 6,
   /** Room between the highlights and the frame around a selection of two or more. */
-  groupGap: 6,
+  groupGap: 8,
   /** The group frame's line. */
   groupStroke: 1,
   /** The group frame's corner, at its line's middle. */
   groupRadius: 12,
   /** Room left between a highlight and a handle standing on it. */
-  handleClearance: 1,
+  handleClearance: 2,
   /** A highlight lands on what was selected from this much larger. */
   appearFrom: 1.06,
 } as const;

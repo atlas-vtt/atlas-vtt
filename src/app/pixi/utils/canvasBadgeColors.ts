@@ -23,7 +23,9 @@ const FALLBACK = {
 } as const;
 
 /** How far a face under the pointer moves towards the ink: `--background-modifier-hover`, a little stronger over a map. */
-const HOVER_WASH = 0.1;
+const HOVER_WASH = 0.24;
+/** And how far while it is pressed or held. */
+const PRESS_WASH = 0.3;
 
 export function isDarkTheme(): boolean {
   return typeof document !== 'undefined' && getDomHost().activeDocument().body.classList.contains('theme-dark');
@@ -34,7 +36,10 @@ interface Palette {
   readonly badge: Readonly<CanvasBadgeColors>;
   readonly surface: CanvasSurfaceColors;
   readonly emphasised: CanvasSurfaceColors;
-  readonly well: number;
+  readonly pressed: CanvasSurfaceColors;
+  readonly held: CanvasSurfaceColors;
+  readonly groove: number;
+  readonly restingGroove: number;
 }
 
 /** The palette as last worked out, and the body's class and style it was read under: a map of tokens asks for it thousands of times. */
@@ -55,11 +60,15 @@ function readPalette(): Palette {
   const background = themeColorNumber('--background-primary', named.background);
   const stroke = themeColorNumber('--text-normal', named.stroke);
   const ink = themeColorNumber('--mono-100', named.mono);
+  const accent = typeof document === 'undefined' ? background : cssColorToHexNumber(getObsidianAccentColor());
   return {
     badge: { background, stroke },
     surface: { face: background, border: mixColor(background, ink, borderOpacity.default) },
     emphasised: { face: mixColor(background, ink, HOVER_WASH), border: mixColor(background, ink, borderOpacity.strong) },
-    well: dark ? mixColor(background, 0x000000, 0.45) : mixColor(stroke, 0x000000, 0.35),
+    pressed: { face: mixColor(background, ink, PRESS_WASH), border: mixColor(background, ink, 0.45) },
+    held: { face: accent, border: mixColor(accent, ink, borderOpacity.strong) },
+    groove: mixColor(background, ink, dark ? 0.12 : 0.23),
+    restingGroove: mixColor(background, ink, dark ? 0.2 : 0.23),
   };
 }
 
@@ -68,14 +77,18 @@ export function canvasBadgeColors(): Readonly<CanvasBadgeColors> {
   return palette().badge;
 }
 
-/** The colours of `atlas-elevated-surface`: its face and its hairline; under the pointer both a step nearer the ink. */
-export function canvasSurfaceColors(emphasised = false): CanvasSurfaceColors {
-  return emphasised ? palette().emphasised : palette().surface;
+/** How a raised part answers the pointer. */
+export type SurfaceState = 'rest' | 'over' | 'pressed' | 'held';
+
+/** The colours of `atlas-elevated-surface`: its face and its hairline; under the pointer and under a press both step nearer the ink, and what is held and dragged is lit in the theme's accent, as a toolbar's tool in hand. */
+export function canvasSurfaceColors(state: SurfaceState = 'rest'): CanvasSurfaceColors {
+  const { surface, emphasised, pressed, held } = palette();
+  return { rest: surface, over: emphasised, pressed, held }[state];
 }
 
-/** The dark a gauge's fill lies in: dark in every theme, since resource colours and their white numbers are read against it. */
-export function canvasWellColor(): number {
-  return palette().well;
+/** The empty part of a gauge: a step from the theme's face towards its ink, a larger one for a bar over the map (`overMap`), which may lie on a token's dark rim. A fill too near it in lightness gets a mark at its end (`gaugeEndMark`). */
+export function canvasGrooveColor(overMap = false): number {
+  return overMap ? palette().restingGroove : palette().groove;
 }
 
 /** The body's classes that say which theme and Atlas look is on. */

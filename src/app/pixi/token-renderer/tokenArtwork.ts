@@ -129,3 +129,9 @@ export function fitTokenArtwork(container: TokenGroupContainer): void {
   const size = container.tokenSize;
   if (Number.isFinite(size) && size > 0) syncTokenArtwork(container, size);
 }
+
+/** The art the token holds, uncut; null for a token without a sprite. */
+export function tokenArtTexture(container: Container | null): Texture | null {
+  const sprite = container?.getChildByLabel('tokenSprite');
+  return sprite instanceof Sprite && !sprite.texture.destroyed ? sprite.texture : null;
+}

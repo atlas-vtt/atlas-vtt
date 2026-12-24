@@ -489,7 +489,9 @@ describe('TokenRenderer Integration Tests', () => {
       await waitForTokens('climber');
 
       await vi.waitFor(() => expect(framedWithSprite.at(-1)).toBe(true));
-      expect(handles().some((handle) => handle.parent === tokenGroup('climber'))).toBe(true);
+      // They stand above every token, in a layer that lies where the climber does
+      const host = handles().find(({ visible }) => visible)?.parent;
+      expect(host?.position).toMatchObject({ x: tokenGroup('climber').x, y: tokenGroup('climber').y });
     });
   });
 

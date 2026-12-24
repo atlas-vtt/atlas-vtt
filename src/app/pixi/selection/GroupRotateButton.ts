@@ -55,7 +55,7 @@ export class GroupRotateButton {
   /** Above the frame's top middle, which need not lie straight above the pivot the arm turns about. */
   private readonly mount = new Container();
   private readonly stem = new Graphics();
-  private readonly handle = new MapButton('rotate', LOOK.radius, 1);
+  private readonly handle = new MapButton('rotate', LOOK.radius, { hairline: 1 });
   /** The angle while turning, as a measurement shows its distance; made when first shown, since its text reads the theme. */
   private label: MeasureLabel | null = null;
   private readonly fade = new ValueTransition(1, MOTION_NORMAL_MS, (value) => { this.layer.alpha = value; });

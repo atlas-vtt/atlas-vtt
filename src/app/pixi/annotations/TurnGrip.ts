@@ -13,7 +13,7 @@ export class TurnGrip {
   private drawn = '';
 
   constructor(radius: number) {
-    this.button = new MapButton('rotate', radius, 1);
+    this.button = new MapButton('rotate', radius, { hairline: 1 });
     this.view.addChild(this.button);
   }
 

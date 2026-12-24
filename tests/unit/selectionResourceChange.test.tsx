@@ -114,6 +114,7 @@ describe('one change for the resource of every selected token', () => {
     input.value = '8';
     enter();
     expect(input.hasAttribute('aria-invalid')).toBe(true);
+    expect(document.querySelector('.atlas-token-value-editor__hint')?.textContent).toBe('Start with − or +');
     expect([hpOf(store, a!), hpOf(store, b!)]).toEqual([30, 12]);
 
     input.value = '-9/2-4';

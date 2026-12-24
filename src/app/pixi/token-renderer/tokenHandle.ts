@@ -10,9 +10,6 @@ export function createTokenHandle(glyph: MapButtonGlyph, cursor: string, held: (
   handle.cursor = cursor;
   // Close to its disc for a mouse, so the handle never blocks its token; a finger reaches further where the token is not nearer
   handle.hitArea = new HandleHitArea(handle, RESIZE_HANDLE_REACH, TOKEN_HANDLE_LABEL);
-  handle.on('pointerover', () => handle.setEmphasised(true));
-  handle.on('pointerout', () => {
-    if (!held()) handle.setEmphasised(false);
-  });
+  handle.followPointer(held);
   return handle;
 }

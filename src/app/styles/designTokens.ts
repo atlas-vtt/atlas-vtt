@@ -197,6 +197,21 @@ export function mixColor(from: number, to: number, share: number): number {
   return (channel(16) << 16) | (channel(8) << 8) | channel(0);
 }
 
+/** Relative luminance of a colour, as WCAG counts it. */
+export function luminance(color: number): number {
+  const channel = (shift: number): number => {
+    const value = ((color >> shift) & 0xff) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0);
+}
+
+/** WCAG's contrast of two colours, 1 to 21. */
+export function contrastRatio(a: number, b: number): number {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (light + 0.05) / (dark + 0.05);
+}
+
 /**
  * Get 3D ring colors from a base color
  * Returns highlight, shadow, and specular colors for beveled effect

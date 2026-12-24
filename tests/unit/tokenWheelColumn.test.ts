@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Container, Rectangle } from 'pixi.js';
+import { Text, type Container } from 'pixi.js';
 import { TokenUIRenderer } from '../../src/app/pixi/TokenUIRenderer';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import type { Character } from '../../src/app/types';
@@ -11,13 +11,11 @@ import { AMMO, HP, STR } from '../mocks/resourceFixtures';
 const DEFINITIONS = [HP, STR, AMMO];
 const hero: Character = { id: 'hero', kind: 'character', name: 'Gargoyle', showNameplate: true, imagePath: 'hero.png', x: 0, y: 0,
   resources: { hp: { current: 7, max: 10 }, str: { current: 14, max: 14 }, ammo: { current: 4, max: 6 } } };
-/** How far the bars' + buttons reach from the token's centre, in UI units: half a bar, a gap and a button. */
-const BUTTONS_REACH = 32 + 2 + 10;
 
 let restoreGraphics: () => void;
 beforeEach(() => {
   restoreGraphics = stubJsdomGraphics();
-  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'setInterval', 'clearInterval'] });
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 });
 afterEach(() => { restoreGraphics(); vi.useRealTimers(); document.body.replaceChildren(); });
 
@@ -39,27 +37,27 @@ const innerEdge = (ui: TokenUIRenderer): number => {
   return beside(ui).position.x + slot.left * beside(ui).scale.x;
 };
 
+/** Where the panel ends on the right, in world units from the token's centre. */
+const panelEdge = (ui: TokenUIRenderer): number => (ui.getPanel()!.box.width / 2) * beside(ui).scale.x;
+
 describe('the wheel column beside a token', () => {
-  it('gives the bar buttons\' room back as the UI shrinks after deselection, without a jump', () => {
+  it('glides back to the token as the panel closes after deselection, without a jump', () => {
     const zoom = 0.5;
     const ui = tokenUI(zoom);
     try {
       ui.update(hero, 62);
       ui.setSelectionState(true);
-      ui.setBarButtonsShown(true);
       vi.advanceTimersByTime(1000);
-      expect(innerEdge(ui)).toBeGreaterThan(BUTTONS_REACH * beside(ui).scale.x);
+      expect(innerEdge(ui)).toBeGreaterThan(panelEdge(ui));
 
-      // As the app deselects: the controls go, then the UI eases back to rest. The buttons' room
-      // eases with it: nothing moves before the next frame, then the column glides in.
+      // Nothing moves before the next frame, then the column glides in
       const selected = innerEdge(ui);
-      ui.setBarButtonsShown(false);
       ui.setSelectionState(false);
       expect(innerEdge(ui)).toBe(selected);
       let previous = selected;
       for (let frame = 0; frame < 40; frame++) {
         vi.advanceTimersByTime(16);
-        expect(innerEdge(ui)).toBeLessThanOrEqual(previous);
+        expect(innerEdge(ui)).toBeLessThan(previous + 0.01);
         previous = innerEdge(ui);
       }
       // At rest, just past the resize button again
@@ -70,35 +68,35 @@ describe('the wheel column beside a token', () => {
     } finally { ui.destroy(); }
   });
 
-  it('makes room for the bar buttons only while this token\'s controls show them', () => {
+  it('is not there for one of several selected tokens, which keep their resting size', () => {
     const ui = tokenUI(0.5);
     try {
       ui.update(hero, 62);
-      // One of several selected tokens: it grows, but its controls show no buttons
-      ui.setSelectionState(true);
+      const resting = beside(ui).scale.x;
+      ui.setSelectionState(true, false);
       vi.advanceTimersByTime(1000);
-      const withoutButtons = innerEdge(ui);
-      expect(withoutButtons).toBeLessThan(BUTTONS_REACH * beside(ui).scale.x);
-      ui.setBarButtonsShown(true);
-      expect(innerEdge(ui)).toBeGreaterThan(BUTTONS_REACH * beside(ui).scale.x);
+      expect(ui.getResourceSlots().map(({ kind }) => kind)).toEqual(['bar', 'bar']);
+      expect(beside(ui).scale.x).toBe(resting);
+      expect(ui.getPanel()).toBeNull();
     } finally { ui.destroy(); }
   });
 
-  it('moves the wheels out while a longer name is typed into the nameplate', () => {
+  it('stands still while a longer name is typed: the name grows smaller, not the panel wider', () => {
     const ui = tokenUI(1);
     try {
       ui.update(hero, 62);
       ui.setSelectionState(true);
       vi.advanceTimersByTime(1000);
       const before = innerEdge(ui);
+      const written = ui.getContainer().children[0]!.children.find((child): child is Text => child instanceof Text)!;
+      const usual = written.scale.x;
       ui.startNameEdit();
       const input = document.querySelector<HTMLInputElement>('.atlas-offscreen-input')!;
       input.value = 'Ancient Red Dragon of the Northern Wastes';
       input.dispatchEvent(new Event('input'));
-      const below = ui.getContainer().children[0] as Container;
-      const plateRight = (below.children[0]!.hitArea as Rectangle).right * below.scale.x;
-      expect(plateRight).toBeGreaterThan(before);
-      expect(innerEdge(ui)).toBeGreaterThan(plateRight);
+      expect(written.text).toContain('Northern Wastes');
+      expect(written.scale.x).toBeLessThan(usual);
+      expect(innerEdge(ui)).toBe(before);
     } finally { ui.destroy(); }
   });
 });

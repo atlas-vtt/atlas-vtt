@@ -3,7 +3,9 @@ import type { ResourceSlot } from './token-renderer/resources/ResourceStack';
 import type { BarReach } from './token-renderer/resources/stepperLayout';
 import { canvasBadgeColors } from './utils/canvasBadgeColors';
 import { uiCorner } from './utils/squareCorners';
-import { UI_HAIRLINE } from './utils/uiParts';
+
+/** The corner of a lit row of the panel, in UI units. */
+const ROW_CORNER = 2.5;
 
 /**
  * Clickable overlay on a token resource (bar or wheel) that lights up on hover and while its editor is open.
@@ -16,7 +18,8 @@ export class ResourceBarHitArea extends Graphics {
   private hovered = false;
   private active = false;
 
-  constructor(private readonly accent: number) {
+  /** `ring`: a line in this colour round it while lit, for a bar over the map that a press on another token's changes too. */
+  constructor(private readonly accent: number, private readonly ring: number | null = null) {
     super();
     this.eventMode = 'static';
     this.cursor = 'pointer';
@@ -60,15 +63,16 @@ export class ResourceBarHitArea extends Graphics {
 
   private redraw(): void {
     if (this.destroyed || !this.slot) return;
-    const { left, top, width, height } = this.slot;
-    const radius = uiCorner(height / 2);
+    const { left, top, width, height, kind } = this.slot;
+    // A row of the panel, or a wheel
+    const radius = uiCorner(kind === 'bar' ? ROW_CORNER : height / 2);
+    const lit = this.hovered && !this.active;
     this.clear();
-    this.roundRect(left, top, width, height, radius)
-      .fill({ color: 0xffffff, alpha: this.hovered && !this.active ? 0.1 : 0 });
-    if (!this.hovered && !this.active) return;
-    // On the gauge's own hairline: lit in the ink while hovered, in the resource's colour while its editor is open
-    const inset = UI_HAIRLINE / 2;
-    this.roundRect(left + inset, top + inset, width - UI_HAIRLINE, height - UI_HAIRLINE, Math.max(0, radius - inset))
-      .stroke({ width: this.active ? 1 : UI_HAIRLINE, color: this.active ? this.accent : canvasBadgeColors().stroke, alpha: this.active ? 1 : 0.7 });
+    // A row is lit a little past its gauge, so its light holds it; the one being typed keeps the light in its own colour
+    const [aside, over] = kind === 'bar' ? [1.6, 0.5] : [0, 0];
+    this.roundRect(left - aside, top - over, width + 2 * aside, height + 2 * over, radius)
+      .fill(this.ring === null && this.active ? { color: this.accent, alpha: 0.22 } : { color: canvasBadgeColors().stroke, alpha: !lit || this.ring !== null ? 0 : kind === 'bar' ? 0.1 : 0.14 });
+    // A line alone: a wash over a bar on the map would change what its colour says
+    if (this.ring !== null && (lit || this.active)) this.roundRect(left - 1, top - 0.3, width + 2, height + 0.6, uiCorner(height / 2)).stroke({ width: 1.4, color: this.ring });
   }
 }

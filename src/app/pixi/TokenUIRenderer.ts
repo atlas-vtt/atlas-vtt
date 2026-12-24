@@ -1,13 +1,14 @@
 import { ResourceBarHitArea } from './ResourceBarHitArea';
 import { colorNumber } from './token-renderer/resources/gaugeLook';
 import type { AtlasSettings } from '../services/SettingsService';
-import { Container, Graphics, Rectangle, Text, type Ticker } from 'pixi.js';
+import { Container, Graphics, Text, type Texture, type Ticker } from 'pixi.js';
 import type { Character, BaseToken } from '../types';
 import type { ViewAtlasState } from '../storeFactory';
 import type { StoreApi } from 'zustand';
+import { barDimensions } from '../styles/designTokens';
 import { TokenConditionsUI, type TokenConditionsLayout } from './token-renderer/TokenConditionsUI';
 import { HeightChip } from './token-renderer/HeightChip';
-import { CONDITION_BADGE_RADIUS } from './token-renderer/ConditionBadge';
+import { CONDITION_BADGE_REACH } from './token-renderer/ConditionBadge';
 import { heightChipText, tokenHeight } from '../measure/tokenHeight';
 import type { MeasurementSettings } from '../grid/measurementFormat';
 import { isNameplateVisible, nameplateShownToPlayers } from './token-renderer/nameplateVisibility';
@@ -16,22 +17,69 @@ import { nameplateStyle } from './token-renderer/nameplateStyle';
 import type { ConditionDefinition } from '../types/collectionSettingsTypes';
 import type { TokenGestureEventDetail } from '../types/atlasWindowEvents';
 import { ResourceStack, type ResourceSlot } from './token-renderer/resources/ResourceStack';
-import { ResourceWheels } from './token-renderer/resources/ResourceWheels';
+import { ResourceWheels, STEPPER_WINGS } from './token-renderer/resources/ResourceWheels';
 import { wheelAnchor } from './token-renderer/resources/wheelAnchor';
 import type { ResourceDefsProvider, ResourceViewer, VisibleResource } from '../resources/resourceTypes';
-import { isDefeated, isSpent } from '../resources/resourceValues';
 import { shapeOf, visibleResources } from '../resources/visibleResources';
 import { destroyTree } from './utils/destroyTree';
-import { canvasBadgeColors, watchCanvasTheme } from './utils/canvasBadgeColors';
-import { computeTokenStrokeWidth, NAMEPLATE_HEIGHT, NAMEPLATE_TEXT, RESIZE_HANDLE_SIZE, restingTokenUIScale, selectedTextResolution, selectedTokenUIScale, TOKEN_TEXT_RESOLUTION, tokenTextResolution, tokenUIScale } from './token-renderer/tokenSizing';
+import { canvasBadgeColors, canvasBadgeTheme, watchCanvasTheme } from './utils/canvasBadgeColors';
+import { computeTokenStrokeWidth, NAMEPLATE_COVER, NAMEPLATE_HEIGHT, NAMEPLATE_TEXT, readingTokenUIScale, RESIZE_HANDLE_SIZE, restingTokenUIScale, selectedHudScale, selectedTextResolution, TOKEN_TEXT_RESOLUTION, tokenHandlePlace, tokenTextResolution, tokenUIScale } from './token-renderer/tokenSizing';
 import { getTokenRingCenterRadius } from './token-renderer/tokenRingMetrics';
 import { ValueTransition } from './utils/ValueTransition';
-import { MOTION_SLOW_MS, prefersReducedMotion } from '../utils/motion';
+import { MOTION_NORMAL_MS, MOTION_SLOW_MS, prefersReducedMotion } from '../utils/motion';
 import { t } from '../i18n';
-import { actsOnPress } from './input/pressTargets';
 import { squareCorners, uiCorner } from './utils/squareCorners';
-import { drawFlat, drawRaised, type PartBox } from './utils/uiParts';
+import { drawRaised, type PartBox } from './utils/uiParts';
+import { deviceProfile } from '../platform/deviceProfile';
+import { SELECTION_LOOK } from './selection/selectionGeometry';
+import { fitText } from './token-renderer/hud/fitText';
+import { NameEditor } from './token-renderer/hud/NameEditor';
+import { bandAbove, crossing, type Band } from './token-renderer/hud/aboveHead';
+import { HudPanel } from './token-renderer/hud/HudPanel';
+import { ValueDelta } from './token-renderer/hud/ValueDelta';
+import { aboveHeight, hudLayout, type HudLayout } from './token-renderer/hud/hudLayout';
+import { LARGE_NAME, LARGE_WHEEL_NUMBER, PANEL, PANEL_NAME_SCALE, panelHalfWidth, panelNameWidth } from './token-renderer/hud/panelSize';
+import { WHEEL_COLUMN, WHEELS_HEIGHT } from './token-renderer/resources/wheelGeometry';
+import { HintChip } from './token-renderer/hud/HintChip';
+import { panelStandsAway, type PanelNeighbour } from './token-renderer/hud/panelPlace';
+import { OwnerPortrait, PORTRAIT_ROOM } from './token-renderer/hud/OwnerPortrait';
+import type { Box } from '../vision/polygonBounds';
+import type { Point } from '../types/visionTypes';
 import { TOKEN_RESIZE_ENDED, TOKEN_RESIZE_STARTED, TOKEN_TURN_ENDED, TOKEN_TURN_STARTED } from './tokenTurnEvents';
+
+/** How long the pointer rests on a token before its panel opens: sweeping over the map opens none. */
+const HOVER_DWELL_MS = 120;
+/** The widest nameplate's text at rest, in UI units: about two cells. */
+const RESTING_NAME_WIDTH = 118;
+/** A resting bar stays inside a medium token's cell, and grows with a larger one as this share of it, up to a limit, in UI units. */
+const RESTING_BAR = { share: 0.78, least: 57, most: 112 } as const;
+/**
+ * A resting name is never written smaller than this on screen, in pixels, and is as wide as two cells or
+ * this many, as its neighbours leave room (`setNameRoom`). On a token smaller than this it waits for the pointer.
+ */
+const NAME_ON_SCREEN = { size: 10, width: 96, token: 24 } as const;
+/** Where nobody sees to its room, a name keeps its token's scale, down to this size on screen. */
+const LEAST_NAME_ON_SCREEN = 5;
+/** Fewer letters than this say nothing: such a name waits for the pointer too. */
+const LEAST_NAME_LETTERS = 3;
+
+/** What the selection's highlight takes outside a token's ring, and the map left showing between it and the panel, in screen pixels. */
+const RING_ROOM = SELECTION_LOOK.gap + SELECTION_LOOK.stroke + 2 * SELECTION_LOOK.keyline + 5;
+/** From a token's handles and badges to a panel above or beside it, in screen pixels. */
+const HANDLE_GAP = 12;
+/** A panel this far from its token's edge, in screen pixels, has others in between. */
+const AWAY_FROM = 40;
+
+/** Height of the field round the name on the panel, in UI units: the caret stands in it with room above and below. */
+const FIELD_HEIGHT = 8.2;
+/** The corner of a field on the panel, in UI units. */
+const FIELD_CORNER = 3.5;
+/** And its quiet well, a share of the ink. */
+const FIELD_WELL = 0.07;
+
+/** How far the frame round several selected tokens stands from their bars, in screen pixels, and the chip under it. */
+const SELECTION_FRAME = 8;
+const GROUP_HINT_GAP = SELECTION_FRAME + 8;
 
 /** Above the bars, whose views stand at 10. */
 const RESOURCE_MARK_Z_INDEX = 11;
@@ -42,6 +90,28 @@ const RESOURCE_MARK_Z_INDEX = 11;
  * raised by more places than a map holds tokens.
  */
 const SELECTED_RAISE = 1_000_000;
+
+/** Where the bars and the wheels of each side hang from, in world units from the token's middle, and the scale of the wheels' anchors. */
+export interface HudAnchors {
+  readonly below: Point;
+  readonly right: Point;
+  readonly left: Point;
+  readonly wheelScale: number;
+  /** How far the selected token's panel is there, 0 to 1: closed while the token is held or dragged. */
+  readonly open: number;
+}
+
+/** The room a token's panel takes with its wheels, in world units (`panelPlace`). */
+export interface PanelRoom {
+  readonly radius: number;
+  readonly clearance: number;
+  readonly reachUp: number;
+  readonly reachSide: number;
+  readonly halfWidth: number;
+  readonly height: number;
+  readonly header: number;
+  readonly wings: number;
+}
 
 export class TokenUIRenderer {
   private container: Container;
@@ -54,13 +124,45 @@ export class TokenUIRenderer {
   private belowToken: Container;
   /** Eases the UI between its resting scale (0) and a selected token's on-screen size (1). */
   private emphasis: ValueTransition;
-  /**
-   * Room the wheels leave beside the bars for their +/- buttons: 1 from the moment this token's
-   * controls show them, easing to 0 with the shrinking UI once they go.
-   */
-  private barButtonRoom: ValueTransition;
-  /** How far the +/- buttons stand out beyond the bars' ends, in UI units (`barButtonSpan`); a mouse's while unset. */
-  private barButtonSpan: number | undefined;
+  /** Opens the panel of a hovered token as a small card to read, 0 to 1. */
+  private reading: ValueTransition;
+  private dwell: number | null = null;
+  /** The panel under the name and bars of a hovered or selected token. */
+  private readonly panel = new HudPanel();
+  /** Where the parts below the token stand now. */
+  private layout: HudLayout = { nameY: 0, barTops: [], panel: null, bottom: 0 };
+  /** Where the panel stands from its usual place under the token, in world units: where it was, where it goes, and how far it is. */
+  private shift = { from: { x: 0, y: 0 }, to: { x: 0, y: 0 } };
+  private readonly shiftMove = new ValueTransition(1, MOTION_NORMAL_MS, () => this.layoutUIScale());
+  /** Finds the place for a panel that opens, among the tokens around; without it a panel opens under its token. */
+  public placePanel: ((room: PanelRoom) => Point) | null = null;
+  /** Hears that this token's panel closed. */
+  public onPanelClosed: (() => void) | null = null;
+  private panelOpen = false;
+  /** The panel opened away from its token, others in between: it carries the token's portrait. */
+  private standsAway = false;
+  private readonly portrait = new OwnerPortrait();
+  /** The token's own art, for that portrait. */
+  public artProvider: () => Texture | null = () => null;
+  /** Another token stands right below: the resting bars lie on this one's own lower edge, without the name. 0 to 1. */
+  private roomAbove = false;
+  private readonly tuck = new ValueTransition(0, MOTION_NORMAL_MS, () => this.layoutUIScale());
+  /** What hangs below the token gives way to another token's open panel. 1 to 0. */
+  private readonly presence = new ValueTransition(1, MOTION_NORMAL_MS, () => this.layoutUIScale());
+  /** Says what a press on a bar of several selected tokens changes. */
+  private hint: HintChip | null = null;
+  /** What the hit points last lost or won, over the art. */
+  private readonly delta: ValueDelta;
+  /** How far up over the token's middle its handle, badges and height reach, in world units. */
+  private crown = 0;
+  /** The hit points as last shown, by which a change is told; the token they are of besides. */
+  private lastVital: { token: string; key: string; current: number; max: number } | null = null;
+  /** The name as the token has it; what is written may be cut to its room. */
+  private fullName = '';
+  /** How wide the resting nameplate may be between the token's neighbours, in world units; null where nobody sees to it. */
+  private nameRoom: number | null = null;
+  /** The resting name finds no room for more than a letter or two. */
+  private nameCrowded = false;
   /** The resources of the bar slots, one view per resource. */
   private resources: ResourceStack;
   /** Anchor of the right wheels' column (`wheelAnchor`), scaled like `belowToken`; holds the wheels of the right side. */
@@ -68,7 +170,7 @@ export class TokenUIRenderer {
   /** The mirror of `besideToken` on the token's left; holds the wheels of the left side. */
   private leftOfToken: Container;
   /** The resources of the wheel slots, shown on hover and selection; in the players' view at rest. */
-  private wheels = new ResourceWheels();
+  private wheels: ResourceWheels;
   /** The GM's canvas shows the players' view (session view, the peek): resources as players see them. */
   private playersView = false;
   /**
@@ -80,24 +182,24 @@ export class TokenUIRenderer {
   private wheelsAtRest = false;
   /** Half the width of the nameplate shown, in UI units; 0 without one. The wheels stand clear of it. */
   private nameplateHalfWidth = 0;
-  private difficultyBadge: Container;
-  private defeatedOverlay: Graphics;
   private stopThemeWatch: (() => void) | null = null;
-  private editThemeObserver: MutationObserver | null = null;
   private currentToken: (BaseToken & Partial<Character>) | null = null;
   private currentTokenSize: number = 0;
   private isHovered: boolean = false;
   private isSelected: boolean = false;
+  /** It is the whole selection: only such a token gets its panel and controls. */
+  private isSelectedAlone = false;
   private pilePlace = 0;
   /** The pointer is down on this token (a press or drag), which keeps its UI at rest. */
   private isHeld = false;
   /** Hovered without Cmd/Ctrl, which is reserved for the statblock preview. */
   private isPlainHover = false;
-  private fadeAnimation: number | null = null;
+  private revealAlpha = 0;
+  private readonly reveal = new ValueTransition(0, MOTION_NORMAL_MS, (alpha) => this.setRevealAlpha(alpha));
   private store: StoreApi<ViewAtlasState> | undefined;
   private lastUpdateData: string = ''; // Cache for checking if update is needed
-  private isHiddenDuringResize: boolean = false;
-  private isHiddenDuringRotation: boolean = false;
+  /** Gestures (resize, turn) this token is in, during which its UI steps aside. */
+  private gestures = 0;
   /** The zoom changed while nothing this UI shows followed it (`refreshScale`). */
   private zoomMissed = false;
 
@@ -105,13 +207,8 @@ export class TokenUIRenderer {
   private nameBadge: Graphics;
   private nameText: Text;
   
-  // Inline editing state
-  private isEditingName: boolean = false;
-  private editInput: HTMLInputElement | null = null;
-  private removeEditInputListeners: (() => void) | null = null;
-  private originalName: string = '';
-  private editCursor: Graphics;
-  private cursorBlinkInterval: number | null = null;
+  /** Writes the name in place. */
+  private readonly nameEditor: NameEditor;
 
   /** Condition badges on the token's ring and the card naming them on hover. */
   private conditionUI = new TokenConditionsUI();
@@ -144,57 +241,40 @@ export class TokenUIRenderer {
     this.container = new Container();
     this.belowToken = new Container();
     this.belowToken.sortableChildren = true;
+    this.wheels = new ResourceWheels(ticker);
     this.besideToken = new Container();
     this.besideToken.addChild(this.wheels.right);
     this.leftOfToken = new Container();
     this.leftOfToken.addChild(this.wheels.left);
+    this.delta = new ValueDelta(ticker, () => 1 / (this.zoomProvider?.() ?? 1), () => this.crown);
     // Conditions come last, so the hover card lies above this token's own bars and wheels
-    this.container.addChild(this.belowToken, this.besideToken, this.leftOfToken, this.heightChip.view, this.conditionUI.container);
+    this.container.addChild(this.belowToken, this.besideToken, this.leftOfToken, this.heightChip.view, this.delta.view, this.conditionUI.container);
     this.emphasis = new ValueTransition(0, MOTION_SLOW_MS, () => this.layoutUIScale());
-    this.barButtonRoom = new ValueTransition(0, MOTION_SLOW_MS, () => this.layoutUIScale());
+    this.reading = new ValueTransition(0, MOTION_NORMAL_MS, () => this.layoutUIScale());
     
     this.resources = new ResourceStack(ticker);
     this.resources.view.zIndex = 10; // Above the nameplate, below the defeated overlay
 
-    // Create difficulty badge
-    this.difficultyBadge = new Container();
-    this.difficultyBadge.zIndex = 5; // Not used anymore but keeping for compatibility
-    // Event mode not set - let events propagate naturally
-    
-    // Create defeated overlay
-    this.defeatedOverlay = new Graphics();
-    this.defeatedOverlay.zIndex = 30; // Defeated overlay on top of everything
-    // Event mode not set - let events propagate naturally
-    
     // Create name badge elements
     this.nameBadge = new Graphics();
     this.nameBadge.zIndex = 1; // Name badge at very bottom
-    this.nameBadge.eventMode = 'static'; // Make it interactive
-    this.nameBadge.cursor = 'text'; // Show text cursor on hover
     
     this.nameText = new Text({ text: '', style: nameplateStyle(0xffffff), autoGenerateMipmaps: true });
     this.nameText.scale.set(NAMEPLATE_TEXT.textScale);
     this.nameText.resolution = TOKEN_TEXT_RESOLUTION;
     this.nameText.zIndex = 2; // Name text above name badge background
     
-    // Add click handler to name badge
-    actsOnPress(this.nameBadge).on('pointerdown', (e) => {
-      e.stopPropagation(); // Prevent token dragging
-      this.startNameEdit();
-    });
-    
-    // Create edit cursor (initially hidden)
-    this.editCursor = new Graphics();
-    this.editCursor.zIndex = 3; // Above name text
-    this.editCursor.visible = false;
-    
     // Add all elements below the token in the correct order (no sorting needed)
-    this.belowToken.addChild(this.nameBadge); // z: 1 - name badge at bottom
+    this.belowToken.addChild(this.panel.view); // z: 0 - the panel under all of it
+    this.belowToken.addChild(this.nameBadge); // z: 1 - name badge
     this.belowToken.addChild(this.nameText); // z: 2 - name text
-    this.belowToken.addChild(this.editCursor); // z: 3 - edit cursor
+    this.portrait.view.zIndex = 3;
+    this.belowToken.addChild(this.portrait.view);
+    this.nameEditor = new NameEditor({
+      doc, text: this.nameText, parent: this.belowToken, done: (name) => this.nameWritten(name),
+      laidOut: (accent) => { this.drawNameplate(accent); this.layoutUIScale(); },
+    });
     this.belowToken.addChild(this.resources.view); // z: 10
-    this.belowToken.addChild(this.difficultyBadge); // z: 20
-    this.belowToken.addChild(this.defeatedOverlay); // z: 30 - on top
     
     // Initially visible
     this.container.visible = true;
@@ -209,91 +289,35 @@ export class TokenUIRenderer {
 
   private setupGestureListeners(): void {
     // Listen for token resize events to hide/show UI elements
-    window.addEventListener(TOKEN_RESIZE_STARTED, this.onResizeStarted);
-    window.addEventListener(TOKEN_RESIZE_ENDED, this.onResizeEnded);
+    window.addEventListener(TOKEN_RESIZE_STARTED, this.onGestureStarted);
+    window.addEventListener(TOKEN_RESIZE_ENDED, this.onGestureEnded);
     
     // Listen for token rotation events to hide/show UI elements
-    window.addEventListener(TOKEN_TURN_STARTED, this.onRotationStarted);
-    window.addEventListener(TOKEN_TURN_ENDED, this.onRotationEnded);
+    window.addEventListener(TOKEN_TURN_STARTED, this.onGestureStarted);
+    window.addEventListener(TOKEN_TURN_ENDED, this.onGestureEnded);
   }
   
-  /**
-   * Handle resize started events - hide UI elements except resize handles
-   */
-  private onResizeStarted = (e: CustomEvent<TokenGestureEventDetail>): void => {
-    const resizingTokenIds = e.detail.tokenIds;
-    
-    // Only hide UI if this token is being resized
-    if (this.currentToken && resizingTokenIds.includes(this.currentToken.id)) {
-      this.isHiddenDuringResize = true;
-      
-      // Hide resources and status badges during resize
-      this.resources.view.visible = false;
-      this.setWheelsVisible(false);
-      this.nameBadge.visible = false;
-      this.nameText.visible = false;
-      this.conditionUI.setHidden(true);
-      this.updateHeightChipVisibility();
-    }
+  /** The token is resized or turned: all of its UI but its handles steps aside. */
+  private readonly onGestureStarted = (e: CustomEvent<TokenGestureEventDetail>): void => {
+    if (!this.currentToken || !e.detail.tokenIds.includes(this.currentToken.id)) return;
+    this.gestures++;
+    this.resources.view.visible = false;
+    this.panel.view.renderable = false;
+    this.setWheelsVisible(false);
+    this.nameBadge.visible = false;
+    this.nameText.visible = false;
+    this.conditionUI.setHidden(true);
+    this.updateHeightChipVisibility();
   };
 
-  /**
-   * Handle resize ended events - show UI elements again
-   */
-  private onResizeEnded = (e: CustomEvent<TokenGestureEventDetail>): void => {
-    const resizedTokenIds = e.detail.tokenIds;
-    
-    // Only restore UI if this token was being resized
-    if (this.currentToken && resizedTokenIds.includes(this.currentToken.id)) {
-      this.isHiddenDuringResize = false;
-      
-      // Force a re-render to show UI elements with correct visibility
-      if (this.currentTokenSize > 0) {
-        this.lastUpdateData = ''; // Clear cache to force update
-        this.update(this.currentToken, this.currentTokenSize);
-      }
-    }
+  private readonly onGestureEnded = (e: CustomEvent<TokenGestureEventDetail>): void => {
+    if (!this.currentToken || !e.detail.tokenIds.includes(this.currentToken.id)) return;
+    this.gestures = Math.max(0, this.gestures - 1);
+    if (this.currentTokenSize <= 0) return;
+    this.lastUpdateData = ''; // What stepped aside shows again
+    this.update(this.currentToken, this.currentTokenSize);
   };
-  
-  /**
-   * Handle rotation started events - hide UI elements except rotation handles
-   */
-  private onRotationStarted = (e: CustomEvent<TokenGestureEventDetail>): void => {
-    const rotatingTokenIds = e.detail.tokenIds;
-    
-    // Only hide UI if this token is being rotated
-    if (this.currentToken && rotatingTokenIds.includes(this.currentToken.id)) {
-      this.isHiddenDuringRotation = true;
-      
-      // Hide resources and status badges during rotation
-      this.resources.view.visible = false;
-      this.setWheelsVisible(false);
-      this.defeatedOverlay.visible = false;
-      this.nameBadge.visible = false;
-      this.nameText.visible = false;
-      this.conditionUI.setHidden(true);
-      this.updateHeightChipVisibility();
-    }
-  };
-  
-  /**
-   * Handle rotation ended events - show UI elements again
-   */
-  private onRotationEnded = (e: CustomEvent<TokenGestureEventDetail>): void => {
-    const rotatedTokenIds = e.detail.tokenIds;
-    
-    // Only restore UI if this token was being rotated
-    if (this.currentToken && rotatedTokenIds.includes(this.currentToken.id)) {
-      this.isHiddenDuringRotation = false;
-      
-      // Force a re-render to show UI elements with correct visibility
-      if (this.currentTokenSize > 0) {
-        this.lastUpdateData = ''; // Clear cache to force update
-        this.update(this.currentToken, this.currentTokenSize);
-      }
-    }
-  };
-  
+
   /** The UI takes the light or dark theme's colours (`canvasBadgeColors`): a switch redraws it. */
   private setupThemeObserver(): void {
     this.stopThemeWatch?.();
@@ -331,10 +355,9 @@ export class TokenUIRenderer {
     const conditionsKey = `${token.conditions?.join(',') ?? ''}${JSON.stringify(token.conditionValues ?? {})}`;
     // The map's rules are asked only for a token that stands off the floor
     const heightText = tokenHeight(token) !== 0 && this.measurementProvider ? heightChipText(token, this.measurementProvider()) : '';
-    const defeated = isDefeated(token, definitions);
     // The ring's size setting moves the resize buttons, and with them the wheels
     const ringScale = tokenSettings?.tokenRingSize ?? 1;
-    const updateKey = `${resourcesKey}_${forPlayers}_${defeated}_${spriteWidth}_${ringScale}_${this.isHovered}_${this.isSelected}_${token.name || ''}_${showNameplate}_${token.statblockName || ''}_${conditionsKey}_${heightText}_${squareCorners()}`;
+    const updateKey = `${resourcesKey}_${forPlayers}_${spriteWidth}_${ringScale}_${token.name || ''}_${showNameplate}_${token.statblockName || ''}_${conditionsKey}_${heightText}_${squareCorners()}`;
 
     // Skip update if nothing has changed
     if (this.lastUpdateData === updateKey) {
@@ -344,8 +367,6 @@ export class TokenUIRenderer {
     this.lastUpdateData = updateKey;
 
     // Clear previous graphics
-    this.difficultyBadge.removeChildren();
-    this.defeatedOverlay.clear();
     this.nameBadge.clear();
     this.nameText.text = '';
     this.nameplateHalfWidth = 0;
@@ -361,19 +382,18 @@ export class TokenUIRenderer {
     this.currentTokenSize = spriteWidth;
 
     // Anchor the UI on the token's edges; everything below is laid out from there in UI units
-    this.belowToken.position.set(0, spriteWidth / 2);
     this.refreshConditions();
-    this.conditionUI.setHidden(this.isHiddenDuringResize || this.isHiddenDuringRotation);
+    this.conditionUI.setHidden(this.gestures > 0);
     this.heightChip.write(heightText);
     this.heightText = heightText;
     this.updateHeightChipVisibility();
 
     // Before the early return: the controls lay out from the stack's slots, which must empty with it
-    const baseGap = 2; // Gap between token and first bar
-    this.resources.update(bars, baseGap, this.canAnimateValues());
-    this.wheels.update(wheels);
+    this.resources.update(bars, this.canAnimateValues());
+    this.wheels.update(wheels, this.canAnimateValues());
     this.wheelsAtRest = forPlayers;
-    this.setRevealAlpha(this.resources.getTextAlpha());
+    this.tellVitalChange(token.id, shown, !forPlayers && this.canAnimateValues());
+    this.setRevealAlpha(this.revealAlpha);
 
     this.hasContent = hasResources || showNameplate || hasConditions || heightText !== '';
     this.container.visible = this.hasContent && !this.hiddenWithToken;
@@ -382,50 +402,17 @@ export class TokenUIRenderer {
       return;
     }
 
-    // A defeated token's first defeating bar is darkened
-    const defeatedSlot = defeated ? this.defeatedSlot(shown) : undefined;
-    if (defeatedSlot) {
-      drawFlat(this.defeatedOverlay, { x: defeatedSlot.left, y: defeatedSlot.top, width: defeatedSlot.width, height: defeatedSlot.height }, 0x000000, { alpha: 0.4 });
-    }
-
     // Name badge - only show if showNameplate is true AND there's a meaningful name
     const displayName = tokenDisplayName(token);
 
-    // Only show nameplate if enabled AND we have a name to display
-    if (showNameplate && displayName) {
-      const style = nameplateStyle(canvasBadgeColors().stroke);
-      if (this.nameText.style !== style) this.nameText.style = style;
-      this.nameText.text = displayName;
-      // In PIXI v8, text updates automatically when setting the text property
-      const textBounds = this.nameText.getLocalBounds();
-      
-      this.nameText.alpha = NAMEPLATE_TEXT.alpha;
-      
-      // Badge dimensions - use fixed sizes  
-      const scaledTextScale = NAMEPLATE_TEXT.textScale;
-      const scaledWidth = textBounds.width * scaledTextScale;
-      const padding = NAMEPLATE_TEXT.padding;
-      const badgeWidth = Math.max(scaledWidth + padding * 2, 40); // Fixed min width
-      const badgeHeight = NAMEPLATE_HEIGHT;
-      this.nameplateHalfWidth = badgeWidth / 2;
-      
-      // Position the name badge so its bottom edge aligns with the token's bottom edge
-      const nameY = -badgeHeight / 2;
-      
-      this.drawNameplate({ x: -badgeWidth / 2, y: nameY - badgeHeight / 2, width: badgeWidth, height: badgeHeight });
-      
-      // Position text in center of badge
-      this.nameText.anchor.set(0.5, 0.5);
-      this.nameText.position.set(0, nameY);
-      this.nameText.scale.set(NAMEPLATE_TEXT.textScale);
-    }
+    this.fullName = showNameplate ? displayName ?? '' : '';
+    if (this.fullName) this.writeName();
     
     // Hide unused elements (but respect resize and rotation hidden state)
-    const isHidden = this.isHiddenDuringResize || this.isHiddenDuringRotation;
+    const isHidden = this.gestures > 0;
     this.resources.view.visible = bars.length > 0 && !isHidden;
     this.setWheelsVisible(!isHidden);
-    this.difficultyBadge.visible = false; // Never show difficulty badge
-    this.defeatedOverlay.visible = defeatedSlot !== undefined && !isHidden;
+    this.panel.view.renderable = !isHidden;
     const hasDisplayName = showNameplate && !!displayName;
     this.nameBadge.visible = hasDisplayName && !isHidden; // Only show if enabled, has name, and not hidden
     this.nameText.visible = hasDisplayName && !isHidden; // Only show if enabled, has name, and not hidden
@@ -433,48 +420,290 @@ export class TokenUIRenderer {
     this.layoutUIScale();
   }
   
-  /** Draws the nameplate over `plate`, where it is pressed: its shadow lies on the token and takes no press from it. */
-  private drawNameplate(plate: PartBox): void {
-    this.nameBadge.clear();
-    drawRaised(this.nameBadge, plate);
-    this.nameBadge.hitArea = new Rectangle(plate.x, plate.y, plate.width, plate.height);
+  /** Lets a change of the hit points rise off the token; a new maximum or another token is none. */
+  private tellVitalChange(token: string, shown: readonly VisibleResource[], tell: boolean): void {
+    const vital = shown.find(({ definition }) => definition.defeatedWhenSpent === true && definition.direction !== 'static');
+    const last = this.lastVital;
+    this.lastVital = vital ? { token, key: vital.definition.key, ...vital.value } : null;
+    if (!vital || !tell || last?.token !== token || last.key !== vital.definition.key || last.max !== vital.value.max) return;
+    const amount = vital.value.current - last.current;
+    this.delta.add(amount, vital.definition.direction === 'drains' ? amount < 0 : amount > 0);
   }
 
-  /** The bar of the first shown resource whose spending defeated the token. */
-  private defeatedSlot(shown: readonly VisibleResource[]): ResourceSlot | undefined {
-    const key = shown.find(({ definition, value, slot }) => definition.defeatedWhenSpent && shapeOf(slot) === 'bar'
-      && isSpent(definition, value))?.definition.key;
-    return key === undefined ? undefined : this.resources.layout().find((slot) => slot.key === key);
+  /**
+   * Draws the nameplate about its own middle: a pill round the name at rest, and on the panel nothing
+   * but, while the name is written, a field in `accent`.
+   */
+  private drawNameplate(accent: number | null = null): void {
+    const onPanel = this.opensPanel();
+    const width = Math.max(this.nameText.getLocalBounds().width * NAMEPLATE_TEXT.textScale + NAMEPLATE_TEXT.padding * 2, 40);
+    const height = onPanel ? FIELD_HEIGHT : NAMEPLATE_HEIGHT;
+    const nameWidth = this.nameWidth();
+    this.nameplateHalfWidth = onPanel ? 0 : width / 2;
+    const plate: PartBox = { x: -(onPanel ? nameWidth : width) / 2, y: -height / 2, width: onPanel ? nameWidth : width, height };
+    this.nameBadge.clear();
+    if (!onPanel) drawRaised(this.nameBadge, plate);
+    if (accent !== null) {
+      this.nameBadge.roundRect(plate.x, plate.y, plate.width, plate.height, uiCorner(onPanel ? FIELD_CORNER : plate.height / 2))
+        .fill({ color: canvasBadgeColors().stroke, alpha: onPanel ? FIELD_WELL : 0 }).stroke({ width: 0.5, color: accent });
+    }
+  }
+
+  /** Writes the name as it fits where it stands: on the panel, or on the nameplate at the token's edge. */
+  private writeName(): void {
+    const style = nameplateStyle(canvasBadgeColors().stroke);
+    if (this.nameText.style !== style) this.nameText.style = style;
+    if (!this.nameEditor.writing) {
+      const text = fitText(this.fullName, style, this.opensPanel() ? this.nameWidth() / PANEL_NAME_SCALE : this.restingNameRoom());
+      if (!this.opensPanel()) this.nameCrowded = text !== this.fullName && text.length <= LEAST_NAME_LETTERS;
+      this.nameText.text = text;
+    }
+    this.nameText.alpha = NAMEPLATE_TEXT.alpha;
+    this.nameText.anchor.set(0.5, 0.5);
+    this.drawNameplate();
+  }
+
+  /** The room for the resting name, in the pixels of its style. */
+  private restingNameRoom(): number {
+    const resting = this.restingScale();
+    const usual = Math.max(RESTING_NAME_WIDTH * resting, this.currentTokenSize);
+    const room = this.nameRoom === null ? usual : Math.min(this.nameRoom, Math.max(usual, NAME_ON_SCREEN.width / (this.zoomProvider?.() ?? 1)));
+    const growth = this.nameGrowth(resting);
+    return (room / resting / growth - 2 * NAMEPLATE_TEXT.padding) / NAMEPLATE_TEXT.textScale;
+  }
+
+  /** How much larger than the rest of the UI, drawn at `scale`, a resting name is written to stay readable on screen. */
+  private nameGrowth(scale: number): number {
+    const zoom = this.zoomProvider?.();
+    if (this.nameRoom === null || !zoom) return 1;
+    return Math.max(1, NAME_ON_SCREEN.size / (NAMEPLATE_TEXT.fontSize * NAMEPLATE_TEXT.textScale * scale * zoom));
+  }
+
+  /** The room the token's neighbours leave its name, in world units (`HudRoom`). */
+  public setNameRoom(room: number): void {
+    if (this.nameRoom !== null && Math.abs(this.nameRoom - room) < 0.5) return;
+    this.nameRoom = room;
+    if (!this.fullName || this.nameEditor.writing) return;
+    this.writeName();
+    this.layoutUIScale();
+  }
+
+  /** Where the name and bars of a token with another right below may stand instead (`bandAbove`); null for a token without, or whose height stands there. */
+  public bandAboveHead(): Band | null {
+    if (!this.container.visible || this.heightText || (!this.fullName && this.resources.keys.length === 0)) return null;
+    const scale = this.restingScale();
+    const height = aboveHeight(this.resources.keys.length, this.restingNameShows() ? this.nameGrowth(scale) : 0) * scale;
+    return bandAbove(this.ringReach(), this.currentToken?.conditions?.length ? tokenUIScale(this.currentTokenSize) : 0, height, 1 / (this.zoomProvider?.() ?? 1));
+  }
+
+  /** Where the resting nameplate lies above and below, in world units from the token's middle; null without one. */
+  public nameBand(): Band | null {
+    if (!this.fullName || !this.container.visible) return null;
+    const scale = this.restingScale();
+    const height = NAMEPLATE_HEIGHT * this.nameGrowth(scale) * scale;
+    const above = this.tuck.targetValue === 1 ? this.raisedBand() : undefined;
+    if (above !== undefined) return above && { minY: above.minY, maxY: above.minY + height };
+    const minY = this.currentTokenSize / 2 - NAMEPLATE_COVER * scale;
+    return { minY, maxY: minY + height };
+  }
+
+  private raisedBand(): Band | null {
+    return this.roomAbove ? this.bandAboveHead() : null;
+  }
+
+  private restingScale(): number {
+    return restingTokenUIScale(this.store?.getState().grid?.size ?? 70);
+  }
+
+  /** The room for the name on the panel: all of it but its corners. */
+  private nameWidth(): number {
+    return panelNameWidth(this.isSelectedAlone ? 1 : 0) - (this.standsAway && this.opensPanel() ? PORTRAIT_ROOM : 0);
+  }
+
+  /** The panel shows, or is on its way: this token is selected alone or read under the pointer, and has bars to put on it. */
+  private opensPanel(): boolean {
+    return this.resources.keys.length > 0 && (this.emphasis.targetValue === 1 || this.reading.targetValue === 1);
   }
 
   /** Where each shown resource sits: bars in units of the bottom-edge anchor, wheels in units of their side's anchor. */
   public getResourceSlots(): readonly ResourceSlot[] {
+    const { barTops } = this.isSelectedAlone ? this.layoutAt(1, 1, this.selectedScale()) : this.layout;
+    const width = this.isSelectedAlone ? PANEL.barWidth : this.restingBarWidth();
+    const height = this.isSelectedAlone ? PANEL.row : barDimensions.token.height;
     return [
-      ...(this.resources.view.visible ? this.resources.layout() : []),
-      ...(this.besideToken.visible ? this.wheels.layout() : []),
+      ...(this.resources.view.visible ? this.resources.keys.map((key, i): ResourceSlot => ({ key, kind: 'bar', top: barTops[i] ?? 0, left: -width / 2, width, height })) : []),
+      ...(this.besideToken.visible && !this.inGroup() ? this.wheels.layout() : []),
     ];
   }
 
+  /** Whether the token is one of several selected: its HUD keeps its resting size, without wheels, so neighbours' never lie on one another. */
+  private inGroup(): boolean {
+    return this.isSelected && !this.isSelectedAlone;
+  }
+
+  /** The panel of the selected token and where the name lies on it, in UI units below the token's bottom edge; null while it has none. */
+  public getPanel(): { box: PartBox; name: PartBox | null } | null {
+    if (!this.isSelectedAlone) return null;
+    const { panel, nameY } = this.layoutAt(1, 1, this.selectedScale());
+    if (!panel) return null;
+    return { box: panel, name: this.fullName ? { x: -this.nameWidth() / 2, y: nameY - PANEL.nameRow / 2, width: this.nameWidth(), height: PANEL.nameRow } : null };
+  }
+
+  /** `header`: the panel has a row for a name, or for the portrait of the token it stands away from. */
+  private layoutAt(panel: number, buttons: number, scale: number, tuck = this.tuck.value, header = this.fullName !== '' || this.standsAway): HudLayout {
+    const ring = this.ringReach() - this.currentTokenSize / 2 + RING_ROOM / (this.zoomProvider?.() ?? 1);
+    const above = this.roomAbove && crossing(tuck * (1 - panel)).over ? this.raisedBand() : null;
+    return hudLayout({
+      above: above && (above.maxY - this.currentTokenSize / 2) / scale,
+      clearance: Math.max(PANEL.clearance, ring / scale),
+      bars: this.resources.keys.length, named: header, restingName: this.restingNameShows() ? this.nameGrowth(scale) : 0,
+      panel, buttons, scale, restingScale: this.restingScale(), finger: deviceProfile().pointer === 'coarse', tuck: this.roomAbove ? 0 : tuck,
+    });
+  }
+
+  /** The width of a resting bar, in UI units. */
+  private restingBarWidth(): number {
+    const own = (this.currentTokenSize / this.restingScale()) * RESTING_BAR.share;
+    return Math.min(RESTING_BAR.most, Math.max(RESTING_BAR.least, own));
+  }
+
+  /** The name and bars that hang below the resting token, in world units from its middle; null for a token without. */
+  public restingBox(): Box | null {
+    return this.stackBox(this.tuck.targetValue);
+  }
+
+  /** `restingBox` as it is with nobody right below. */
+  public untuckedBox(): Box | null {
+    return this.stackBox(0);
+  }
+
+  private stackBox(tuck: number): Box | null {
+    if (!this.container.visible || (this.resources.keys.length === 0 && !this.fullName)) return null;
+    const scale = this.restingScale();
+    const above = tuck === 1 ? this.raisedBand() : null;
+    const { bottom } = this.layoutAt(0, 0, scale, tuck);
+    if (bottom <= 0 && !above) return null;
+    const half = (Math.max(this.resources.keys.length > 0 ? this.restingBarWidth() : 0, 2 * this.nameplateHalfWidth * this.nameGrowth(scale)) / 2) * scale;
+    const edge = this.currentTokenSize / 2;
+    return { minX: -half, maxX: half, ...(above ?? { minY: edge, maxY: edge + bottom * scale }) };
+  }
+
+  /** Another token stands right below this one, or no longer does. */
+  public setTucked(tucked: boolean): void {
+    this.ease(this.tuck, tucked ? 1 : 0);
+  }
+
+  /** While another stands right below, there is room for this one's name and bars over its head. */
+  public setRoomAbove(free: boolean): void {
+    if (this.roomAbove === free) return;
+    this.roomAbove = free;
+    this.layoutUIScale();
+  }
+
+  /** What hangs below this token gives way to another's panel over it, or comes back. */
+  public setAside(aside: boolean): void {
+    this.ease(this.presence, aside ? 0 : 1);
+  }
+
+  private ease(transition: ValueTransition, target: number): void {
+    if (transition.targetValue === target) return;
+    if (prefersReducedMotion(this.doc.body)) transition.jumpTo(target);
+    else transition.animateTo(target);
+  }
+
+  /** Opens the panel where it has room, once as it opens; told that it closed, whoever gave way comes back. */
+  private housePanel(): void {
+    const open = this.opensPanel();
+    if (!open) {
+      if (this.panelOpen) this.onPanelClosed?.();
+      this.panelOpen = false;
+      return;
+    }
+    const room = this.panelRoom();
+    const to = this.placePanel?.(room) ?? { x: 0, y: 0 };
+    const at = this.shiftNow();
+    if (!this.panelOpen) this.shift = { from: to, to };
+    else if (to.x !== this.shift.to.x || to.y !== this.shift.to.y) {
+      this.shift = { from: at, to };
+      this.shiftMove.jumpTo(0);
+      this.ease(this.shiftMove, 1);
+    }
+    this.panelOpen = true;
+    const { radius, clearance, halfWidth, height } = room;
+    const top = radius + clearance + to.y;
+    this.standsAway = panelStandsAway({ minX: to.x - halfWidth, maxX: to.x + halfWidth, minY: top, maxY: top + height }, radius + AWAY_FROM / (this.zoomProvider?.() ?? 1));
+  }
+
+  /** Measured as the selected token's, for a hovered one too: a click on it then moves nothing. */
+  private panelRoom(): PanelRoom {
+    const scale = this.selectedScale();
+    const zoom = this.zoomProvider?.() ?? 1;
+    const { panel } = this.layoutAt(1, 1, scale, 0, this.fullName !== '');
+    const ringRadius = this.ringRadius();
+    const handle = tokenHandlePlace(this.currentTokenSize, ringRadius, zoom);
+    const radius = this.currentTokenSize / 2;
+    const reach = handle.radius + (RESIZE_HANDLE_SIZE / 2) * handle.scale - radius;
+    const badges = (this.currentToken?.conditions?.length ?? 0) > 0 ? ringRadius + CONDITION_BADGE_REACH * tokenUIScale(this.currentTokenSize) - radius : 0;
+    const clear = HANDLE_GAP / zoom;
+    return {
+      radius, clearance: (panel?.y ?? 0) * scale, reachUp: Math.max(reach, badges) + clear + (this.heightText ? HeightChip.room / zoom : 0), reachSide: reach + clear,
+      halfWidth: ((panel?.width ?? 0) / 2 + (this.wheels.layout().length > 0 ? WHEEL_COLUMN * this.wheelGrowth(panel) : 0)) * scale, height: (panel?.height ?? 0) * scale, header: this.fullName ? 0 : (PANEL.nameRow + PANEL.nameGap) * scale,
+      wings: this.wheels.layout().length > 0 && deviceProfile().pointer !== 'coarse' ? STEPPER_WINGS * scale : 0,
+    };
+  }
+
+  /** How much larger than on a mouse's panel the wheels stand beside `panel`. */
+  private wheelGrowth(panel: PartBox | null): number {
+    return panel ? Math.max(1, panel.height / WHEELS_HEIGHT) : 1;
+  }
+
+  private shiftNow(): Point {
+    const { from, to } = this.shift;
+    const share = this.shiftMove.value;
+    return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
+  }
+
+  /** Where the bars and the wheels of each side hang from, in world units from the token's middle: its controls hang from there too. */
+  public getAnchors(): HudAnchors {
+    const at = ({ position: { x, y } }: Container): Point => ({ x, y });
+    return { below: at(this.belowToken), right: at(this.besideToken), left: at(this.leftOfToken), wheelScale: this.besideToken.scale.x, open: this.emphasis.value };
+  }
+
+  /** This token as something another's panel should not cover. */
+  public asNeighbour(x: number, y: number): PanelNeighbour {
+    const below = this.restingBox();
+    return { x, y, radius: this.currentTokenSize / 2, below: below && { minX: x + below.minX, maxX: x + below.maxX, minY: y + below.minY, maxY: y + below.maxY } };
+  }
+
   /**
-   * How far this token's bars reach below it while it is selected, in world units; the frame
-   * around a selection of two or more encloses them. The wheels stand outside the frame. Taken at
-   * the selected size itself, not at the size the UI is still growing from, so the frame drawn
-   * when the selection changes fits.
+   * How far this token's bars reach below it while it is selected, in world units, its panel
+   * included; the frame around a selection of two or more encloses them. The wheels stand outside
+   * the frame. Taken at the size the UI is growing to, so the frame drawn when the selection changes fits.
    */
   public getBarsReach(): number {
-    return (this.resources.view.visible ? this.barsBottom() : 0) * this.selectedScale();
+    if (!this.resources.view.visible || this.resources.keys.length === 0) return 0;
+    const [share, scale] = this.settledSize();
+    // A panel that opened elsewhere than under the token is no part of what hangs below it
+    if (share === 1 && (this.shift.to.x !== 0 || this.shift.to.y !== 0)) return 0;
+    return Math.max(0, this.layoutAt(share, share, scale).bottom * scale);
+  }
+
+  /** How far its name and bars reach up over it at rest, where another token stands right below, in world units. */
+  public barsRise(): number {
+    const above = this.tuck.targetValue === 1 ? this.raisedBand() : null;
+    return above ? -above.minY - this.currentTokenSize / 2 : 0;
   }
 
   /** How far this token's bars reach to either side of its centre while it is selected, in world units; 0 without bars. */
   public getBarsHalfWidth(): number {
-    if (!this.resources.view.visible) return 0;
-    const half = Math.max(0, ...this.resources.layout().map((slot) => Math.max(Math.abs(slot.left), Math.abs(slot.left + slot.width))));
-    return half * this.selectedScale();
+    if (!this.resources.view.visible || this.resources.keys.length === 0) return 0;
+    const [share, scale] = this.settledSize();
+    return (share === 1 ? panelHalfWidth(deviceProfile().pointer === 'coarse', 1) : this.restingBarWidth() / 2) * scale;
   }
 
-  /** Where the lowest bar ends below the token's bottom edge, in UI units; 0 without bars. */
-  private barsBottom(): number {
-    return Math.max(0, ...this.resources.layout().map((slot) => slot.top + slot.height));
+  /** The panel's share and the scale the selected token's UI settles at: its panel's alone, at rest in a group. */
+  private settledSize(): [share: number, scale: number] {
+    return this.inGroup() ? [0, this.restingScale()] : [1, this.selectedScale()];
   }
 
   /**
@@ -491,7 +720,7 @@ export class TokenUIRenderer {
     if (this.resourceMark?.key !== slot.key) {
       if (this.resourceMark) destroyTree(this.resourceMark.area);
       const color = this.resourceDefsProvider().find((definition) => definition.key === slot.key)?.color;
-      const area = new ResourceBarHitArea(color ? colorNumber(color) : 0xffffff);
+      const area = new ResourceBarHitArea(color ? colorNumber(color) : 0xffffff, canvasBadgeTheme().accent);
       area.eventMode = 'none';
       area.zIndex = RESOURCE_MARK_Z_INDEX;
       this.resourceMark = { key: slot.key, area };
@@ -503,12 +732,34 @@ export class TokenUIRenderer {
     area.setActive(active);
   }
 
+  /** Says `text` under this token's bars (what a press on them changes), or nothing. */
+  public sayUnderBars(said: { text: string; color: string } | null): void {
+    if (said === null) {
+      this.hint?.write('');
+      return;
+    }
+    if (!this.hint) {
+      this.hint = new HintChip();
+      this.hint.view.zIndex = RESOURCE_MARK_Z_INDEX;
+      this.belowToken.addChild(this.hint.view);
+    }
+    this.hint.write(said.text, colorNumber(said.color));
+    // Clear of the frame round the selection, too
+    this.hint.place(0, this.layout.bottom, 1 / ((this.zoomProvider?.() ?? 1) * this.belowToken.scale.x), GROUP_HINT_GAP);
+  }
+
   /**
    * Leaves this token's bars and wheels undrawn while another layer draws them in its own places (an online
    * player's selected token, with its +/- buttons); their slots and anchors stay to be read.
    */
   public setResourcesDrawnElsewhere(elsewhere: boolean): void {
-    for (const part of [this.resources.view, this.defeatedOverlay, this.besideToken, this.leftOfToken]) part.renderable = !elsewhere;
+    for (const part of [this.resources.view, this.panel.view, this.besideToken, this.leftOfToken]) part.renderable = !elsewhere;
+  }
+
+  /** The middle of the bars' lower end on the screen, past the frame round a selection. */
+  public stackFoot(): Point {
+    const { x, y } = this.belowToken.toGlobal({ x: 0, y: this.layout.bottom });
+    return { x, y: y + SELECTION_FRAME + 2 };
   }
 
   /** The key of the resource drawn at `point` on the screen, or null. */
@@ -519,11 +770,6 @@ export class TokenUIRenderer {
       if (x >= slot.left && x <= slot.left + slot.width && y >= slot.top && y <= slot.top + slot.height) return slot.key;
     }
     return null;
-  }
-
-  /** Where the right wheels' column hangs from, in world units from the token's centre; the left one is its mirror. */
-  public getWheelAnchor(): { x: number; y: number } {
-    return { x: this.besideToken.position.x, y: this.besideToken.position.y };
   }
 
   private canAnimateValues(): boolean {
@@ -543,18 +789,34 @@ export class TokenUIRenderer {
    * Re-applies the UI scale after the viewport zoomed. A resting UI keeps its scale at every zoom:
    * only its height chip and conditions card follow the zoom, and they are placed once they show.
    */
-  public refreshScale(): void {
+  public refreshScale(settled = false): void {
+    if (settled && this.panelOpen) this.housePanel();
     if (this.currentTokenSize <= 0) return;
-    this.zoomMissed = !this.followsZoom();
-    if (this.zoomMissed) return;
     const { ringRadius, cardScale } = this.conditionsLayout();
-    this.conditionUI.setCardScale(ringRadius, cardScale);
+    this.conditionUI.setScreenScale(ringRadius, cardScale);
+    // A name that keeps a size on screen has another room, and may come or go, once the view rests
+    if (settled && this.nameRoom !== null && this.fullName && !this.nameEditor.writing) this.writeName();
+    this.showReadableName();
+    this.zoomMissed = !this.followsZoom();
+    if (this.zoomMissed) {
+      this.followRestingName(settled);
+      return;
+    }
     this.layoutUIScale();
+  }
+
+  /** Keeps a resting name readable as the map zooms out: only what hangs below the token has another place, which others hear of once the view rests. */
+  private followRestingName(settled: boolean): void {
+    const scale = this.restingScale();
+    const growth = this.nameGrowth(scale);
+    if (growth === this.nameBadge.scale.x && !settled) return;
+    if (growth !== 1 || this.nameBadge.scale.x !== 1) this.placeBelow(0, 0, scale);
+    if (settled) this.onExtentChange?.();
   }
 
   /** Whether something this UI shows follows the zoom: a selected token's size, the height chip, the conditions card. */
   private followsZoom(): boolean {
-    return this.emphasis.value > 0 || this.emphasis.targetValue > 0 || this.heightChip.view.visible || this.conditionUI.cardShown;
+    return this.emphasis.value > 0 || this.emphasis.targetValue > 0 || this.reading.value > 0 || this.heightChip.view.visible || this.conditionUI.cardShown;
   }
 
   /**
@@ -581,6 +843,12 @@ export class TokenUIRenderer {
     const badgeScale = tokenUIScale(this.currentTokenSize);
     const zoom = this.zoomProvider?.();
     return { ringRadius: this.ringRadius(), badgeScale, cardScale: zoom ? 1 / zoom : badgeScale };
+  }
+
+  /** How far the token's ring reaches from its middle, in world units. */
+  private ringReach(): number {
+    const { grid, tokenSettings } = this.store?.getState() ?? {};
+    return this.ringRadius() + (computeTokenStrokeWidth(grid?.size ?? 70) * (tokenSettings?.tokenRingSize ?? 1)) / 2;
   }
 
   /** Radius of the middle of the token's ring, in world units. */
@@ -615,24 +883,44 @@ export class TokenUIRenderer {
 
   /** The chip steps aside while its token is resized, turned, pressed or dragged, as the conditions card does. */
   private updateHeightChipVisibility(): void {
-    this.heightChip.view.visible = this.heightText !== '' && !this.isHiddenDuringResize && !this.isHiddenDuringRotation && !this.isHeld;
+    this.heightChip.view.visible = this.heightText !== '' && this.gestures === 0 && !this.isHeld;
     this.shownChanged();
   }
 
-  /** Eases the UI to a selected token's on-screen size, or back to rest while unselected or held. */
+  /**
+   * Eases the UI to a selected token's size on screen, to the card a token under the resting pointer
+   * is read on, or back to rest while it is neither, is held, or is one of several selected.
+   */
   private updateEmphasis(): void {
-    const target = this.isSelected && !this.isHeld ? 1 : 0;
-    if (target === this.emphasis.targetValue) return;
-    if (prefersReducedMotion(this.doc.body)) this.emphasis.jumpTo(target);
-    else this.emphasis.animateTo(target);
+    const selected = this.isSelectedAlone && !this.isHeld ? 1 : 0;
+    const read = this.isPlainHover && !this.isSelected && !this.isHeld && !this.playersView ? 1 : 0;
+    if (this.dwell !== null) window.clearTimeout(this.dwell);
+    this.dwell = null;
+    if (read === 1 && this.reading.targetValue === 0) {
+      this.dwell = window.setTimeout(() => {
+        this.dwell = null;
+        this.moveTo(this.reading, 1);
+      }, HOVER_DWELL_MS);
+    } else if (read === 0) this.moveTo(this.reading, 0);
+    this.moveTo(this.emphasis, selected);
+  }
+
+  private moveTo(transition: ValueTransition, target: number): void {
+    if (target === transition.targetValue) return;
+    if (prefersReducedMotion(this.doc.body)) transition.jumpTo(target);
+    else transition.animateTo(target);
+    this.housePanel();
+    // The name has another room there
+    if (this.fullName && !this.nameEditor.writing) this.writeName();
+    this.updateRevealed();
     this.shownChanged();
   }
 
   /** The scale of a selected token's UI: its constant size on screen, never below the resting size. */
   private selectedScale(): number {
-    const resting = restingTokenUIScale(this.store?.getState().grid?.size ?? 70);
+    const resting = this.restingScale();
     const zoom = this.zoomProvider?.();
-    return zoom ? selectedTokenUIScale(resting, zoom) : resting;
+    return zoom ? selectedHudScale(resting, this.currentTokenSize, zoom) : resting;
   }
 
   /**
@@ -645,38 +933,107 @@ export class TokenUIRenderer {
     const gridSize = state?.grid?.size ?? 70;
     const ringScale = state?.tokenSettings?.tokenRingSize ?? 1;
     const resting = restingTokenUIScale(gridSize);
-    const scale = resting + (this.selectedScale() - resting) * this.emphasis.value;
+    const zoom = this.zoomProvider?.() ?? 1;
+    const selected = this.emphasis.value;
+    const read = resting + (readingTokenUIScale(resting, zoom) - resting) * this.reading.value;
+    const scale = read + (this.selectedScale() - read) * selected;
+    const open = Math.max(selected, this.reading.value);
+    this.placeBelow(open, selected, scale);
+    const shift = this.shiftNow();
+    this.belowToken.position.set(shift.x * open, this.currentTokenSize / 2 + shift.y * open);
+    this.belowToken.alpha = Math.max(this.presence.value, open);
     this.belowToken.scale.set(scale);
-    this.besideToken.scale.set(scale);
-    this.leftOfToken.scale.set(scale);
+    // Beside a finger's taller panel the wheels are larger too, their edges still level with its own
+    const grown = 1 + (this.wheelGrowth(this.layout.panel) - 1) * selected;
+    const wheelScale = scale * grown;
+    this.wheels.setNumberShare(Math.min(1, LARGE_WHEEL_NUMBER / grown));
+    this.besideToken.scale.set(wheelScale);
+    this.leftOfToken.scale.set(wheelScale);
     const anchor = wheelAnchor({
       spriteSize: this.currentTokenSize,
       gridSize,
       ringScale,
       uiScale: scale,
-      barsBottom: this.barsBottom(),
-      barButtons: this.barButtonRoom.value,
-      barButtonSpan: this.barButtonSpan,
-      nameplateHalfWidth: this.nameplateHalfWidth,
+      barsBottom: this.resources.keys.length > 0 ? this.layout.bottom : 0,
+      nameplateHalfWidth: this.nameplateHalfWidth * this.nameGrowth(scale),
+      panel: this.layout.panel && { top: this.layout.panel.y, bottom: this.layout.bottom, halfWidth: this.layout.panel.width / 2, share: Math.max(selected, this.reading.value) },
     });
-    this.besideToken.position.set(anchor.x, anchor.y);
-    this.leftOfToken.position.set(-anchor.x, anchor.y);
+    this.besideToken.position.set(anchor.x + shift.x * open, anchor.y + shift.y * open);
+    this.leftOfToken.position.set(-anchor.x + shift.x * open, anchor.y + shift.y * open);
     // The chip keeps one size on screen, like the condition card. At rest it stands over the ring's
     // outer edge, above its badges where the token has conditions (they fan out up to the top), and
     // rises over the rotate button while the token is selected; both grow with the token
     const tokenScale = tokenUIScale(this.currentTokenSize);
     const restingReach = (this.currentToken?.conditions?.length ?? 0) > 0
-      ? (CONDITION_BADGE_RADIUS + 1) * tokenScale
+      ? CONDITION_BADGE_REACH * tokenScale
       : (computeTokenStrokeWidth(gridSize) * ringScale) / 2;
-    const handleReach = (RESIZE_HANDLE_SIZE / 2) * tokenScale;
+    const ringRadius = this.ringRadius();
+    const handle = tokenHandlePlace(this.currentTokenSize, ringRadius, zoom);
+    const handleReach = handle.radius - ringRadius + (RESIZE_HANDLE_SIZE / 2) * handle.scale;
     const reach = restingReach + this.emphasis.value * Math.max(0, handleReach - restingReach);
-    const zoom = this.zoomProvider?.();
-    this.heightChip.place(this.ringRadius(), zoom ? 1 / zoom : 1, reach);
+    this.heightChip.place(ringRadius, 1 / zoom, reach);
+    // What rises from the token starts over all of it, a panel above it included
+    const above = open > 0 && this.layout.panel && Math.abs(shift.x) < (this.layout.panel.width / 2) * scale ? -(this.currentTokenSize / 2 + shift.y + this.layout.panel.y * scale) : 0;
+    this.crown = Math.max(above, this.barsRise() * (1 - open) + this.currentTokenSize / 2, ringRadius + reach + (this.heightText ? HeightChip.room / zoom : 0));
     // Asked of the selection, not of the growing scale: the text is rasterised once, not at every step
-    const constantSize = this.emphasis.targetValue === 1 && this.selectedScale() > resting;
+    const constantSize = (this.emphasis.targetValue === 1 || this.reading.targetValue === 1) && this.selectedScale() > resting;
     this.setTextResolution(constantSize ? selectedTextResolution(this.doc.defaultView?.devicePixelRatio || 1) : tokenTextResolution(resting));
     this.onScaleChange?.(scale);
     this.onExtentChange?.();
+  }
+
+  /** Puts the token's portrait before the name of a panel that stands away from it, the two centred together. */
+  private showPortrait({ panel, nameY }: HudLayout, open: number): void {
+    const art = panel && open > 0 && this.standsAway ? this.artProvider() : null;
+    this.nameText.position.x = art && this.fullName ? (PORTRAIT_ROOM / 2) * open : 0;
+    if (!art || !panel) {
+      this.portrait.hide();
+      return;
+    }
+    const half = (this.nameText.getLocalBounds().width * this.nameText.scale.x) / 2;
+    this.portrait.show(art, nameY, this.fullName ? this.nameText.position.x - half : null);
+    this.portrait.view.alpha = open;
+  }
+
+  /** Puts the panel, the name and the bars where the HUD has them, `panel` and `buttons` of the way there. */
+  private placeBelow(panel: number, buttons: number, scale: number): void {
+    const layout = this.layout = this.layoutAt(panel, buttons, scale);
+    this.panel.show(layout.panel, panel);
+    const large = deviceProfile().pointer === 'coarse' ? buttons : 0;
+    const away = this.tuck.value * (1 - (layout.panel ? panel : 0));
+    const { over, alpha } = this.roomAbove ? crossing(away) : { over: false, alpha: 1 };
+    this.resources.view.alpha = alpha;
+    this.resources.place(layout.barTops, over ? 0 : panel, this.restingBarWidth(), over ? 1 : this.roomAbove ? 0 : this.tuck.value, large);
+    const onPanel = layout.panel ? panel : 0;
+    const panelName = PANEL_NAME_SCALE * (1 + (LARGE_NAME - 1) * large);
+    const growth = this.nameGrowth(scale);
+    const textScale = NAMEPLATE_TEXT.textScale * growth + (panelName - NAMEPLATE_TEXT.textScale * growth) * onPanel;
+    this.nameBadge.scale.set(growth + (1 - growth) * onPanel);
+    // A name being written shows whole, as small as its field needs
+    const room = this.nameEditor.writing && onPanel > 0 ? Math.min(1, this.nameWidth() / (this.nameText.getLocalBounds().width * textScale + 4)) : 1;
+    this.nameText.scale.set(textScale * room);
+    this.showPortrait(layout, onPanel);
+    for (const part of [this.nameBadge, this.nameText]) part.position.y = layout.nameY;
+    this.nameBadge.alpha = this.roomAbove ? alpha : 1 - away;
+    this.nameText.alpha = NAMEPLATE_TEXT.alpha * this.nameBadge.alpha;
+    this.showReadableName();
+  }
+
+  /** Whether the resting name is there to be read: large enough, and with room for more than a letter or two. */
+  private restingNameShows(): boolean {
+    if (!this.fullName) return false;
+    const zoom = this.zoomProvider?.();
+    if (zoom === undefined) return true;
+    if (this.nameRoom !== null) return !this.nameCrowded && this.currentTokenSize * zoom >= NAME_ON_SCREEN.token;
+    return NAMEPLATE_TEXT.fontSize * NAMEPLATE_TEXT.textScale * this.restingScale() * zoom >= LEAST_NAME_ON_SCREEN;
+  }
+
+  /** A resting name that cannot be read is only in the way: it waits for the pointer. */
+  private showReadableName(): void {
+    const readable = this.nameEditor.writing || this.opensPanel() || this.emphasis.targetValue === 1 || this.reading.targetValue === 1 || this.restingNameShows();
+    if (this.nameText.renderable === readable) return;
+    this.nameText.renderable = readable;
+    this.nameBadge.renderable = readable;
   }
 
   /** Re-rasterises the nameplate and bar numbers only when their resolution changes. */
@@ -692,8 +1049,8 @@ export class TokenUIRenderer {
   
   public setHoverState(hovered: boolean, modifierKeyDown = false): void {
     this.isHovered = hovered;
-    this.updateTextVisibility();
     this.isPlainHover = hovered && !modifierKeyDown;
+    this.updateEmphasis();
     this.updateConditionCard();
   }
 
@@ -722,13 +1079,15 @@ export class TokenUIRenderer {
     this.container.zIndex = this.pilePlace + (this.isSelected ? SELECTED_RAISE : 0);
   }
 
-  public setSelectionState(selected: boolean): void {
-    if (this.isSelected === selected) return;
+  /** `alone`: the token is all that is selected, and gets its panel and controls. */
+  public setSelectionState(selected: boolean, alone = selected): void {
+    if (this.isSelected === selected && this.isSelectedAlone === alone) return;
     this.isSelected = selected;
+    this.isSelectedAlone = alone;
     this.restack();
     this.updateEmphasis();
     this.updateConditionCard();
-    this.updateTextVisibility();
+    this.updateRevealed();
   }
   
   /**
@@ -743,97 +1102,48 @@ export class TokenUIRenderer {
     this.update(this.currentToken, this.currentTokenSize);
   }
 
-  /**
-   * Whether this token's controls show the bars' +/- buttons. The wheels make room at once, so
-   * they never cover a button, and give it back as the UI shrinks.
-   */
-  public setBarButtonsShown(shown: boolean, span?: number): void {
-    // The span is kept while the room is given back, so the wheels close in from where they stood
-    if (shown) this.barButtonSpan = span;
-    if (shown || prefersReducedMotion(this.doc.body)) this.barButtonRoom.jumpTo(shown ? 1 : 0);
-    else this.barButtonRoom.animateTo(0);
-  }
-
   /** Shows or hides the wheels of both sides, e.g. during a resize. */
   private setWheelsVisible(visible: boolean): void {
     this.besideToken.visible = visible;
     this.leftOfToken.visible = visible;
   }
 
-  /** Bar numbers, wheels and the height chip show on hover and selection; wheels and chip at rest always. */
+  /** Wheels and the height chip show on the panel's token; in the players' view at rest always. */
   private setRevealAlpha(alpha: number): void {
-    this.resources.setTextAlpha(alpha);
+    this.revealAlpha = alpha;
     const wheelAlpha = this.wheelsAtRest ? 1 : alpha;
     this.wheels.setAlpha(wheelAlpha);
-    this.heightChip.view.alpha = wheelAlpha;
+    this.heightChip.view.alpha = Math.max(wheelAlpha, this.isSelected ? 1 : 0);
   }
 
-  private updateTextVisibility(): void {
-    const shouldShowText = this.isHovered || this.isSelected;
-    const targetAlpha = shouldShowText ? 1 : 0;
-    
-    // Cancel any existing animation
-    if (this.fadeAnimation !== null) {
-      window.cancelAnimationFrame(this.fadeAnimation);
-      this.fadeAnimation = null;
-    }
-    
-    // Animate the text alpha
-    const animate = (): void => {
-      const currentAlpha = this.resources.getTextAlpha();
-      const diff = targetAlpha - currentAlpha;
-      
-      // If we're close enough, just set the final value
-      if (Math.abs(diff) < 0.05) {
-        this.setRevealAlpha(targetAlpha);
-        this.fadeAnimation = null;
-        return;
-      }
-      
-      // Smooth animation with easing
-      const step = diff * 0.15; // Adjust this value to control animation speed
-      this.setRevealAlpha(currentAlpha + step);
-      
-      // Continue animation
-      this.fadeAnimation = window.requestAnimationFrame(animate);
-    };
-    
-    animate();
-  }
-  
-  
-  private setupTokenRing(): void {
-    // Token ring setup functionality would go here
-    // This method is not currently implemented
+  /** Fades what a token shows only while its panel is open. */
+  private updateRevealed(): void {
+    const target = this.emphasis.targetValue === 1 || this.reading.targetValue === 1 ? 1 : 0;
+    if (target === this.reveal.targetValue) return;
+    if (prefersReducedMotion(this.doc.body)) this.reveal.jumpTo(target);
+    else this.reveal.animateTo(target);
   }
   
   destroy(): void {
     // End any active editing
-    this.endNameEdit();
+    this.nameEditor.destroy();
+    this.portrait.destroy();
     this.emphasis.cancel();
-    this.barButtonRoom.cancel();
+    for (const motion of [this.reading, this.reveal, this.shiftMove, this.tuck, this.presence]) motion.cancel();
+    this.hint?.destroy();
+    if (this.dwell !== null) window.clearTimeout(this.dwell);
     this.resources.destroy();
     this.wheels.destroy();
-    
-    // Cancel any pending animation
-    if (this.fadeAnimation !== null) {
-      window.cancelAnimationFrame(this.fadeAnimation);
-      this.fadeAnimation = null;
-    }
+    this.delta.destroy();
     
     // Clean up theme observers
     this.stopThemeWatch?.();
     this.stopThemeWatch = null;
-    if (this.editThemeObserver) {
-      this.editThemeObserver.disconnect();
-      this.editThemeObserver = null;
-    }
-    
     // Clean up window listeners
-    window.removeEventListener(TOKEN_RESIZE_STARTED, this.onResizeStarted);
-    window.removeEventListener(TOKEN_RESIZE_ENDED, this.onResizeEnded);
-    window.removeEventListener(TOKEN_TURN_STARTED, this.onRotationStarted);
-    window.removeEventListener(TOKEN_TURN_ENDED, this.onRotationEnded);
+    window.removeEventListener(TOKEN_RESIZE_STARTED, this.onGestureStarted);
+    window.removeEventListener(TOKEN_RESIZE_ENDED, this.onGestureEnded);
+    window.removeEventListener(TOKEN_TURN_STARTED, this.onGestureStarted);
+    window.removeEventListener(TOKEN_TURN_ENDED, this.onGestureEnded);
     
     this.conditionUI.destroy();
 
@@ -845,306 +1155,24 @@ export class TokenUIRenderer {
     destroyTree(this.container);
   }
   
-  /**
-   * Start inline editing of the token name
-   */
+  /** Lets the GM write the token's name where it stands, while its nameplate shows. */
   public startNameEdit(): void {
-    if (this.isEditingName || !this.currentToken || !this.store) return;
-    
-    // Only allow editing if nameplate is visible
-    const mapShowsNameplates = this.store.getState().tokenSettings?.showNameplates ?? false;
-    if (!isNameplateVisible(this.currentToken, mapShowsNameplates)) return;
-    
-    this.isEditingName = true;
-    this.originalName = this.currentToken.name || '';
-    
-    // Keep the PIXI text visible
+    if (this.nameEditor.writing || !this.currentToken || !this.store) return;
+    if (!isNameplateVisible(this.currentToken, this.store.getState().tokenSettings?.showNameplates ?? false)) return;
+    const name = this.currentToken.name || '';
+    // Whole, where it was cut to its room
+    this.nameText.text = name || t('token.clickToName');
     this.nameText.visible = true;
-    
-    // Create a hidden HTML input to capture keyboard events
-    const input = this.doc.body.createEl('input');
-    input.type = 'text';
-    input.value = this.originalName || '';
-    input.className = 'atlas-offscreen-input';
-    input.setAttribute('tabindex', '-1');
-    
-    // Add the hidden input to capture keyboard events
-    this.editInput = input;
-    
-    // Focus the hidden input to capture keyboard events
-    input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
-    
-    // Monitor for theme changes during editing
-    if (typeof MutationObserver !== 'undefined') {
-      if (this.editThemeObserver) {
-        this.editThemeObserver.disconnect();
-      }
-
-      this.editThemeObserver = new MutationObserver((mutations) => {
-        mutations.forEach((mutation) => {
-          if (mutation.type === 'attributes' && 
-              (mutation.attributeName === 'class' || mutation.attributeName === 'style')) {
-            // Theme or CSS variables might have changed, update colors
-            window.setTimeout(updateNameBadgeAndCursor, 0);
-          }
-        });
-      });
-      
-      // Observe changes to document root and body for theme changes
-      this.editThemeObserver.observe(this.doc.documentElement, {
-        attributes: true,
-        attributeFilter: ['class', 'style']
-      });
-      this.editThemeObserver.observe(this.doc.body, {
-        attributes: true,
-        attributeFilter: ['class', 'style']
-      });
-    }
-    
-    // Function to get Obsidian's accent color
-    const getAccentColor = (): number => {
-      const accentColor = getComputedStyle(this.doc.documentElement).getPropertyValue('--accent-h');
-      const accentS = getComputedStyle(this.doc.documentElement).getPropertyValue('--accent-s');
-      const accentL = getComputedStyle(this.doc.documentElement).getPropertyValue('--accent-l');
-      
-      let hexColor = 0x6366f1; // Default purple if CSS vars not available
-      if (accentColor && accentS && accentL) {
-        // Create HSL color string and convert to hex
-        const hsl = `hsl(${accentColor}, ${accentS}, ${accentL})`;
-        const tempDiv = this.doc.body.createDiv();
-        tempDiv.style.color = hsl;
-        const computedColor = getComputedStyle(tempDiv).color;
-        tempDiv.remove();
-        
-        // Parse rgb() to hex
-        const rgbMatch = computedColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
-        if (rgbMatch && rgbMatch[1] && rgbMatch[2] && rgbMatch[3]) {
-          const r = parseInt(rgbMatch[1]);
-          const g = parseInt(rgbMatch[2]);
-          const b = parseInt(rgbMatch[3]);
-          hexColor = (r << 16) | (g << 8) | b;
-        }
-      }
-      return hexColor;
-    };
-    
-    // Function to update both badge size and cursor position
-    const updateNameBadgeAndCursor = (): void => {
-      // Get current text bounds
-      const textBounds = this.nameText.getLocalBounds();
-      
-      // Badge dimensions (same as normal badge) - use fixed sizes
-      const scaledTextScale = NAMEPLATE_TEXT.textScale;
-      const scaledTextWidth = textBounds.width * scaledTextScale;
-      const padding = NAMEPLATE_TEXT.padding;
-      const badgeWidth = Math.max(scaledTextWidth + padding * 2, 40); // Fixed min width
-      const badgeHeight = NAMEPLATE_HEIGHT;
-      // A longer name pushes the wheels out, and their controls with them
-      this.nameplateHalfWidth = badgeWidth / 2;
-      this.layoutUIScale();
-      
-      // Get current name badge position
-      const nameY = this.nameText.position.y;
-      
-      const plate: PartBox = { x: -badgeWidth / 2, y: nameY - badgeHeight / 2, width: badgeWidth, height: badgeHeight };
-      this.drawNameplate(plate);
-      // The accent's ring says the name is being written
-      if (this.isEditingName) this.nameBadge.roundRect(plate.x, plate.y, plate.width, plate.height, uiCorner(plate.height / 2)).stroke({ width: 1, color: getAccentColor() });
-      
-      // Update cursor position based on actual cursor position in the input
-      const textHeight = textBounds.height * scaledTextScale;
-      
-      // Calculate cursor position based on text cursor position
-      const cursorPosition = this.editInput ? this.editInput.selectionStart || 0 : 0;
-      const textBeforeCursor = this.nameText.text.substring(0, cursorPosition);
-      
-      // Create temporary text to measure width up to cursor
-      const tempText = new Text({
-        text: textBeforeCursor,
-        style: this.nameText.style
-      });
-      // Use the scaledTextScale already defined above
-      const textWidthToCursor = tempText.getLocalBounds().width * scaledTextScale;
-      
-      // Calculate cursor position
-      const cursorX = this.nameText.x - (textBounds.width * scaledTextScale) / 2 + textWidthToCursor;
-      const cursorY = this.nameText.y;
-      
-      // Clean up temporary text
-      tempText.destroy();
-      
-      // Get cursor color using the accent color function
-      const cursorColor = getAccentColor();
-      
-      // Draw cursor as rounded rectangle for proper rounded corners
-      this.editCursor.clear();
-      const cursorHeight = Math.max(textHeight, 12); // Fixed minimum cursor height
-      const cursorWidth = 1.5; // Fixed width
-      
-      // Draw a rounded rectangle for the cursor
-      this.editCursor.roundRect(
-        cursorX - cursorWidth/2, 
-        cursorY - cursorHeight/2, 
-        cursorWidth, 
-        cursorHeight, 
-        cursorWidth/2 // Radius = half width for fully rounded ends
-      ).fill({ color: cursorColor, alpha: 1 });
-      
-    };
-    
-    // Show and position cursor
-    this.editCursor.visible = true;
-    this.editCursor.alpha = 1; // Ensure it starts visible
-    updateNameBadgeAndCursor();
-    
-    // Start blinking cursor
-    let cursorVisible = true;
-    this.cursorBlinkInterval = window.setInterval(() => {
-      cursorVisible = !cursorVisible;
-      this.editCursor.alpha = cursorVisible ? 1 : 0;
-    }, 500);
-    
-    // Event handlers will be defined and attached later
-    
-    // Handle saving
-    const saveEdit = (): void => {
-      if (!this.isEditingName || !this.editInput || !this.currentToken || !this.store) return;
-      
-      const newName = this.editInput.value.trim();
-      
-      // Only update if name changed
-      if (newName !== this.originalName) {
-        this.store.getState().updateToken(this.currentToken.id, { name: newName === '' ? undefined : newName });
-        
-        // Force a re-render of this UI by clearing the cache
-        this.lastUpdateData = '';
-        
-        // Update our local reference
-        if (this.currentToken) {
-          this.currentToken = { ...this.currentToken, name: newName };
-        }
-      }
-      
-      this.endNameEdit();
-      
-      // Force update to show the new name
-      if (this.currentToken && this.currentTokenSize > 0) {
-        this.update(this.currentToken, this.currentTokenSize);
-      }
-    };
-    
-    // Handle canceling
-    const cancelEdit = (): void => {
-      this.endNameEdit();
-    };
-    
-    // Event handlers - be more careful about event handling
-    const keydownHandler = (e: KeyboardEvent): void => {
-      // Only handle events if we're actually editing
-      if (!this.isEditingName) return;
-      
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        saveEdit();
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        cancelEdit();
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') {
-        // Allow arrow keys and home/end for navigation - update cursor position after the event
-        window.setTimeout(() => {
-          updateNameBadgeAndCursor();
-        }, 0);
-      }
-    };
-    
-    const blurHandler = (): void => {
-      // Small delay to handle click events
-      window.setTimeout(() => {
-        if (this.isEditingName) {
-          saveEdit();
-        }
-      }, 100);
-    };
-    
-    const clickHandler = (): void => {
-      updateNameBadgeAndCursor();
-    };
-    
-    const keyupHandler = (e: KeyboardEvent): void => {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') {
-        updateNameBadgeAndCursor();
-      }
-    };
-    
-    const inputHandler = (): void => {
-      const displayText = input.value || t('token.clickToName');
-      this.nameText.text = displayText;
-      // Set text opacity based on whether it's a placeholder (same as normal)
-      this.nameText.alpha = input.value ? 0.6 : 0.3;
-      // Update both badge size and cursor position after text change
-      updateNameBadgeAndCursor();
-    };
-    
-    input.addEventListener('keydown', keydownHandler);
-    input.addEventListener('blur', blurHandler);
-    input.addEventListener('click', clickHandler);
-    input.addEventListener('keyup', keyupHandler);
-    input.addEventListener('input', inputHandler);
-    
-    // Store handlers for cleanup
-    this.removeEditInputListeners = (): void => {
-      input.removeEventListener('keydown', keydownHandler);
-      input.removeEventListener('blur', blurHandler);
-      input.removeEventListener('click', clickHandler);
-      input.removeEventListener('keyup', keyupHandler);
-      input.removeEventListener('input', inputHandler);
-    };
+    this.nameEditor.start(name);
   }
-  
-  /**
-   * End inline editing of the token name
-   */
-  private endNameEdit(): void {
-    if (!this.isEditingName) return;
-    
-    this.isEditingName = false;
-    
-    // Hide cursor
-    this.editCursor.visible = false;
-    
-    // Stop cursor blinking
-    if (this.cursorBlinkInterval !== null) {
-      window.clearInterval(this.cursorBlinkInterval);
-      this.cursorBlinkInterval = null;
+
+  private nameWritten(name: string | null): void {
+    if (!this.currentToken) return;
+    if (name !== null) {
+      this.store?.getState().updateToken(this.currentToken.id, { name: name === '' ? undefined : name });
+      this.currentToken = { ...this.currentToken, name };
     }
-    
-    // Remove input element with proper cleanup
-    if (this.editInput) {
-      this.removeEditInputListeners?.();
-      this.removeEditInputListeners = null;
-      
-      // Remove from DOM
-      this.editInput.remove();
-      this.editInput = null;
-    }
-    
-    // Stop editing observer only; keep base theme observer active
-    if (this.editThemeObserver) {
-      this.editThemeObserver.disconnect();
-      this.editThemeObserver = null;
-    }
-    
-    // Redraw the name badge without glow effect
-    if (this.currentToken && this.currentTokenSize > 0) {
-      // Force update to remove glow effect
-      this.lastUpdateData = '';
-      this.update(this.currentToken, this.currentTokenSize);
-    }
-    
-    // Name text is already visible, no need to show it again
+    this.lastUpdateData = '';
+    if (this.currentTokenSize > 0) this.update(this.currentToken, this.currentTokenSize);
   }
 }

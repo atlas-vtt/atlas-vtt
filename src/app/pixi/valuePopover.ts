@@ -1,3 +1,4 @@
+import { setIcon } from 'obsidian';
 import { portalHost } from '../host/portalHost';
 import { visibleViewport } from '../host/visibleViewport';
 /**
@@ -110,4 +111,23 @@ export function createValueField(root: HTMLElement, label: string, initial: stri
   });
   input.value = initial;
   return input;
+}
+
+/**
+ * The line under the popover's fields: `usual` what they take, or, once `refuse` is called, `refused`
+ * after a warning sign, until something is typed again, which takes the marks off `fields` too.
+ */
+export function createHintLine(root: HTMLElement, fields: readonly HTMLInputElement[], usual: string, refused: string): { refuse: () => void } {
+  const line = root.createSpan({ cls: 'atlas-token-value-editor__hint', text: usual, attr: { role: 'status' } });
+  root.addEventListener('input', () => {
+    for (const field of fields) field.removeAttribute('aria-invalid');
+    line.setText(usual);
+  });
+  return {
+    refuse: () => {
+      line.empty();
+      setIcon(line.createSpan({ cls: 'atlas-token-value-editor__alert' }), 'circle-alert');
+      line.appendText(refused);
+    },
+  };
 }
