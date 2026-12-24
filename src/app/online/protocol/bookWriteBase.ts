@@ -11,6 +11,16 @@ import { sheetBase, type SheetRaw } from './sheetValues.ts';
  */
 export const writeBase = (who: string | null, held: SheetRaw): string => sheetBase([who, held]);
 
+/**
+ * From this GM level on a write whose `on` names its character alone (`characterBase`) is made for that character
+ * whatever the thing reads by now, and for no other; and a write without a number is held against its `on` too.
+ * A GM below it takes the first for one made on something else, and leaves the second unread.
+ */
+export const CHARACTER_BASE_GM_LEVEL = 21;
+
+/** What names the character a write is for, and nothing of what the thing it changes read. */
+export const characterBase = (who: string | null): string => writeBase(who, null);
+
 const noteText = ({ title, body, quest }: BookNote): SheetRaw => ({ title, body, quest: quest ?? null });
 const pinText = ({ map, x, y, kind, title, body }: BookPin): SheetRaw => ({ map: map ?? null, x, y, kind, title, body });
 

@@ -22,7 +22,7 @@ export type TakenOutcome = WriteOutcome | 'later';
 export interface WriteStamp {
   readonly by: string;
   readonly n: number;
-  /** `writeBase` of what the page held; without it the write is made whatever the GM's Atlas holds. */
+  /** `writeBase` of what the page held, or its character alone (`characterBase`); without it the write is made whatever the GM's Atlas holds and whoever is played. */
   readonly on?: string;
 }
 
@@ -47,9 +47,13 @@ export const isWriter = (value: unknown): value is string => typeof value === 's
 
 /** The stamp a page gave a write, or null for one that has none. */
 export function writeStamp(body: Readonly<Record<string, unknown>>): WriteStamp | null {
-  const { by, n, on } = body;
-  return isWriter(by) && isNumber(n) ? { by, n, ...(typeof on === 'string' && BASE.test(on) && { on }) } : null;
+  const { by, n } = body;
+  const on = madeOn(body);
+  return isWriter(by) && isNumber(n) ? { by, n, ...(on !== undefined && { on }) } : null;
 }
+
+/** What a write says it was made on (`WriteStamp.on`), with a number or without one. */
+export const madeOn = ({ on }: Readonly<Record<string, unknown>>): string | undefined => (typeof on === 'string' && BASE.test(on) ? on : undefined);
 
 /** The last write of the device `by`; undefined for none. */
 export const lastWriteOf = (taken: TakenWrites, by: string): LastWrite | undefined => taken.find(([writer]) => writer === by);
