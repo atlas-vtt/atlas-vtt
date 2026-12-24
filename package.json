@@ -102,7 +102,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "fast-check": "4.10.3",
     "jsdom": "^26.1.0",
-    "obsidian": "^1.14.4",
+    "obsidian": "^1.16.0",
     "playwright": "^1.65.1",
     "postcss": "^8.5.33",
     "postcss-nesting": "^14.0.3",
