@@ -1,6 +1,8 @@
 import { dataUrlToArrayBuffer } from '../../audio/dataUrl';
+import type { HeardSpace } from '../../sound/engine/heardSpace';
 import { resumeOnGesture } from '../../sound/engine/audioUnlock';
 import { followOutputDevice, forgetOutputFollower } from '../../sound/engine/outputDevice';
+import { DiceRoom } from './diceRoom';
 import cast from '../../sounds/dice-sfx/cast.mp3?inline';
 import wheel1 from '../../sounds/dice-sfx/wheel-1.mp3?inline';
 import wheel2 from '../../sounds/dice-sfx/wheel-2.mp3?inline';
@@ -39,6 +41,10 @@ let volume = 1;
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let output: DynamicsCompressorNode | null = null;
+/** Follows the dice volume as `master` does, on the way to the room. */
+let masterSend: GainNode | null = null;
+let room: DiceRoom | null = null;
+let space: HeardSpace | null = null;
 let primed: Promise<void> | null = null;
 let ready = false;
 const decoded = new Map<string, AudioBuffer>();
@@ -62,7 +68,13 @@ export function audio(): AudioContext | null {
     output.ratio.value = 16;
     output.attack.value = 0.001;
     output.release.value = 0.14;
-    master.connect(output).connect(ctx.destination);
+    output.connect(ctx.destination);
+    room = new DiceRoom(ctx, output);
+    master.connect(room.direct);
+    masterSend = ctx.createGain();
+    masterSend.gain.value = masterLevel();
+    masterSend.connect(room.input);
+    room.follow(space);
   }
   if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
   return ctx;
@@ -74,7 +86,19 @@ export function masterLevel(): number {
 
 export function setDiceVolume(next: number): void {
   volume = Math.min(1, Math.max(0, next));
-  if (ctx && master) master.gain.setValueAtTime(masterLevel(), ctx.currentTime);
+  if (!ctx) return;
+  master?.gain.setValueAtTime(masterLevel(), ctx.currentTime);
+  masterSend?.gain.setValueAtTime(masterLevel(), ctx.currentTime);
+}
+
+/** The space the soundboard plays in, told again and again while it plays; null for none. */
+export function setDiceSpace(next: HeardSpace | null): void {
+  space = next;
+  room?.follow(space);
+}
+
+export function rollInSpace(): void {
+  room?.rollAgain();
 }
 
 export function prime(c: AudioContext): Promise<void> {
@@ -97,6 +121,8 @@ export function disposeDiceSamples(): void {
   ctx = null;
   master = null;
   output = null;
+  masterSend = null;
+  room = null;
   primed = null;
   ready = false;
   decoded.clear();
@@ -120,6 +146,8 @@ export interface Voice {
   urls: string[];
   rate: number;
   gain: number;
+  /** How much of it the soundboard's space carries, 0 to 1. What spins on for long blurs there, a single hit opens it. */
+  space: number;
   when?: number;
   pan?: number;
   lowpass?: number;
@@ -136,13 +164,13 @@ export interface Voice {
 }
 
 export function voice({
-  urls, rate, gain, when, pan = 0, lowpass, highpass, decay, fade, follow, offset = 0,
+  urls, rate, gain, space: share, when, pan = 0, lowpass, highpass, decay, fade, follow, offset = 0,
   attack = offset > 0 ? 0.012 : 0, cardVolume,
 }: Voice): (() => void) | null {
   const c = ctx;
   const url = urls[Math.floor(Math.random() * urls.length)];
   const buffer = url && decoded.get(url);
-  if (!c || !master || !output || !buffer || offset >= buffer.duration) return null;
+  if (!c || !master || !masterSend || !room || !buffer || offset >= buffer.duration) return null;
 
   const at = when ?? c.currentTime;
   const source = c.createBufferSource();
@@ -184,7 +212,12 @@ export function voice({
     }
     tail = tail.connect(panner);
   }
-  tail.connect(cardVolume === undefined ? master : output);
+  tail.connect(cardVolume === undefined ? master : room.direct);
+  if (share > 0) {
+    const send = c.createGain();
+    send.gain.value = share;
+    tail.connect(send).connect(cardVolume === undefined ? masterSend : room.input);
+  }
   source.start(at, offset);
   if (fade) source.stop(fade.to);
   else if (decay !== undefined) source.stop(at + decay + 0.01);

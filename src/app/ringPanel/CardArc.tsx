@@ -5,7 +5,7 @@ import { Button } from '../packages/components/primitives/button';
 import { LabelTooltip } from '../packages/components/primitives/tooltip';
 import type { OverArc } from '../tokenLooks/overArc';
 import { t } from '../i18n';
-import { keepsStoredArt } from './cardShown';
+import { hasWholeArt } from './cardShown';
 import { OverArcHandles } from './OverArcHandles';
 import { CreatorRingContext, useCardRingDefaults, useOptionalApp } from './PreviewRing';
 import type { PanelChange } from './ringPanelModel';
@@ -34,7 +34,7 @@ export function CardArc({ preview, arc, framed, open, onOpen, onChange }: CardAr
     if (open) return onOpen(false);
     if (!arc) {
       // An edited token whose whole picture was not kept has nothing to show past its ring: it is asked for again.
-      if (preview.file === null && !keepsStoredArt(preview, defaults)) return chooseArt?.();
+      if (!hasWholeArt(preview, defaults)) return chooseArt?.();
       onChange({ over: true });
     }
     onOpen(true);

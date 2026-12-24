@@ -11,6 +11,7 @@ const { clock, voices, waiting } = vi.hoisted(() => ({
 vi.mock('../../../src/app/dice3d/audio/diceSamples', () => ({
   POOLS: { cast: ['cast'], wheel: ['wheel'], spin: ['spin'] },
   audio: () => clock,
+  rollInSpace: vi.fn(),
   jitter: () => 1,
   whenReady: (play: () => void) => clock.ready ? play() : waiting.push(play),
   voice: (layer: Voice) => {

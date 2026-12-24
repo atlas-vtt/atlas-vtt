@@ -1,6 +1,7 @@
 import { DEFAULT_ROOM, type SoundRoom, type TableSound } from '../soundTypes';
 import type { SoundContext } from './audioNodes';
 import { desiredSound, layerKeyOfVoice, voiceWithoutStart, type DesiredVoice } from './desiredSound';
+import { heardSpace, type HeardSpace } from './heardSpace';
 import { MixerGraph, type LocalLevels } from './mixerGraph';
 import { PlayerMeters, type MeterPoint } from './playerMeters';
 import { SoundClockMap } from './soundClockMap';
@@ -43,6 +44,7 @@ export class SoundPlayer {
   private levels: LocalLevels | undefined;
   /** The room last followed, which a state taken away leaves ringing out. */
   private room: SoundRoom = { id: DEFAULT_ROOM, fade: { at: 0, ms: 0 } };
+  private heard: HeardSpace | null = null;
   /** Null but while someone looks at meters, so a player nobody looks at costs nothing for them. */
   private meters: PlayerMeters | null = null;
 
@@ -59,9 +61,15 @@ export class SoundPlayer {
     this.tick();
   }
 
+  /** The space the listener heard the table in at the last tick. */
+  get space(): HeardSpace | null {
+    return this.heard;
+  }
+
   tick(): void {
     const map = new SoundClockMap(this.context.currentTime, this.options.tableNow(), this.context.sampleRate);
     const wanted = new Set<string>();
+    this.heard = null;
     if (this.state) {
       const desired = desiredSound(this.state, map.tableMs);
       this.graph.followSilence(desired.silence, map);
@@ -69,6 +77,7 @@ export class SoundPlayer {
       // Silent for good: nothing plays, and coming back lands where it would have been anyway.
       const silent = desired.silence.silenced && fadeOver && desired.silence.gain < SILENT_GAIN;
       this.room = desired.room;
+      this.heard = heardSpace(desired, this.levels);
       this.graph.followRoom(desired.room, desired.sending && !silent, map);
       if (!silent) {
         for (const voiceWanted of desired.voices) wanted.add(voiceWanted.id);
