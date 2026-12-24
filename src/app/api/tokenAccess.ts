@@ -36,8 +36,7 @@ function handleOf(token: TokenEntity): TokenHandle {
 }
 
 function handlesOf(store: ViewAtlasStore | null): readonly TokenHandle[] {
-  if (!store) return [];
-  return Object.values(shownTokens(store)).map(handleOf);
+  return Object.freeze(store ? Object.values(shownTokens(store)).map(handleOf) : []);
 }
 
 /** A row another plugin added to a token's menu (`AtlasApi.tokens.addMenuItem`), ready to draw and run. */

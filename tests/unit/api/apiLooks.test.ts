@@ -84,6 +84,15 @@ describe('the ring and colour of a library token', () => {
     expect(files.has('atlas-vtt/assets/look-back.webp') && files.has('atlas-vtt/assets/look-fire.webp')).toBe(true);
   });
 
+  it('are listed as no ring for a token turned off before looks, also once it has a colour', async () => {
+    const { api, app, collection } = await atlas();
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Old', image: png(), look: { ring: null } });
+    await AssetService.getInstance(app).updateAsset(made.id, { look: undefined, showRing: false });
+    expect((await api.libraryTokens.list(collection))[0]!.look).toEqual({ ring: null });
+    await api.libraryTokens.update(made.id, { look: { colour: '#102030' } });
+    expect((await api.libraryTokens.list(collection))[0]!.look).toEqual({ ring: null, colour: '#102030' });
+  });
+
   it('refuse a look that is none and every field but the two, writing no token', async () => {
     const { api, collection } = await atlas();
     const refused = [{ ring: 'ring_nowhere' }, { ring: 7 }, { colour: 'red' }, { background: { vellum: true } }, { effects: [] }, { over: 'top' }, 'atlas:oak', null];

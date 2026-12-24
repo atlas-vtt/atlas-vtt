@@ -7,7 +7,7 @@ import { PICTURE_LIMITS } from './apiLookTypes';
 
 /** A picture another plugin handed in, checked and its bytes copied: new bytes, or a file of the vault. */
 export type PictureSource =
-  | { readonly kind: 'bytes'; readonly data: ArrayBuffer; readonly extension: string; readonly mime: string }
+  | { readonly kind: 'bytes'; readonly data: ArrayBuffer; readonly extension: string }
   | {
     readonly kind: 'path';
     readonly path: string;
@@ -20,15 +20,15 @@ export type PictureKind = 'still' | 'any';
 
 const ASCII = (bytes: Uint8Array, from: number, text: string): boolean => [...text].every((char, index) => bytes[from + index] === char.charCodeAt(0));
 
-/** The kind of picture `data` holds, read from its first bytes; null for none the API takes. */
-function formatOf(data: ArrayBuffer): { extension: string; mime: string } | null {
+/** The file extension of the picture `data` holds, read from its first bytes; null for none the API takes. */
+function extensionOf(data: ArrayBuffer): string | null {
   const bytes = new Uint8Array(data, 0, Math.min(16, data.byteLength));
-  if (bytes[0] === 0x89 && ASCII(bytes, 1, 'PNG')) return { extension: 'png', mime: 'image/png' };
-  if (bytes[0] === 0xff && bytes[1] === 0xd8) return { extension: 'jpg', mime: 'image/jpeg' };
-  if (ASCII(bytes, 0, 'GIF8')) return { extension: 'gif', mime: 'image/gif' };
-  if (ASCII(bytes, 0, 'RIFF') && ASCII(bytes, 8, 'WEBP')) return { extension: 'webp', mime: 'image/webp' };
-  if (ASCII(bytes, 4, 'ftypavi')) return { extension: 'avif', mime: 'image/avif' };
-  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return { extension: 'webm', mime: 'video/webm' };
+  if (bytes[0] === 0x89 && ASCII(bytes, 1, 'PNG')) return 'png';
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return 'jpg';
+  if (ASCII(bytes, 0, 'GIF8')) return 'gif';
+  if (ASCII(bytes, 0, 'RIFF') && ASCII(bytes, 8, 'WEBP')) return 'webp';
+  if (ASCII(bytes, 4, 'ftypavi')) return 'avif';
+  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return 'webm';
   return null;
 }
 
@@ -47,13 +47,13 @@ export const isMovingExtension = (extension: string): boolean => extension === '
 export function readPicture(app: App, call: string, field: string, value: unknown, kind: PictureKind): PictureSource {
   const moves = (): never => { throw apiError(call, `${field} is a moving picture; it takes a still one.`); };
   if (isArrayBuffer(value)) {
-    const format = formatOf(value);
-    if (!format) throw apiError(call, `${field} is no PNG, JPEG, WebP, AVIF, GIF or WebM.`);
-    const moving = isMovingExtension(format.extension) || isAnimatedImage(value);
+    const extension = extensionOf(value);
+    if (!extension) throw apiError(call, `${field} is no PNG, JPEG, WebP, AVIF, GIF or WebM.`);
+    const moving = isMovingExtension(extension) || isAnimatedImage(value);
     if (moving && kind === 'still') moves();
     const limit = moving ? PICTURE_LIMITS.moving : PICTURE_LIMITS.still;
     if (value.byteLength > limit) throw apiError(call, `${field} has ${value.byteLength} bytes, more than ${limit}.`);
-    return { kind: 'bytes', data: value.slice(0), ...format };
+    return { kind: 'bytes', data: value.slice(0), extension };
   }
   const path: unknown = isRecord(value) ? value.path : undefined;
   const safe = typeof path === 'string' ? safeRelative(normalizePath(path)) : null;
@@ -61,6 +61,8 @@ export function readPicture(app: App, call: string, field: string, value: unknow
   const extension = file?.extension.toLowerCase() ?? '';
   if (!(file instanceof TFile) || !VAULT_PICTURES.has(extension)) throw apiError(call, `${field} is no picture's bytes and names no picture of the vault.`);
   if (kind === 'still' && isMovingExtension(extension)) moves();
+  const limit = kind === 'still' ? PICTURE_LIMITS.still : PICTURE_LIMITS.moving;
+  if (file.stat.size > limit) throw apiError(call, `${field} has ${file.stat.size} bytes, more than ${limit}.`);
   const checkStill = kind === 'still' && MAYBE_MOVING.has(extension)
     ? async (): Promise<void> => { if (isAnimatedImage(await app.vault.readBinary(file))) moves(); }
     : undefined;

@@ -1,5 +1,6 @@
 import { normalizePath, type App } from 'obsidian';
 import { convertTokenArt } from '../packages/components/asset-manager/token-creator/tokenImages';
+import { AssetRegistrationUncertainError } from '../services/assetRegistrationRecovery';
 import { AssetService, type TokenAsset } from '../services/AssetService';
 import { saveConvertedToken, updateConvertedToken, type TokenRecordChange } from '../services/convertedToken';
 import { isRecord } from '../utils/guards';
@@ -10,9 +11,9 @@ import { apiError } from './apiError';
 import { assetsChanged, NO_COLLECTION, nonEmpty, readArt, readTags, registeredTags, requireCollection } from './apiLibraryShared';
 import { checkLookRing, lookSummary, lookWithInput, readLookInput } from './apiLooks';
 import type { LookInput } from './apiLookTypes';
+import { changeTokenLook } from './apiTokenLook';
 import { apiLookWithVellum, WrittenVellums } from './apiVellum';
 import { ringSwitch } from '../ringPanel/ringPanelModel';
-import { setLibraryTokenLook } from '../services/tokenRingSync';
 import { trashReplacedLookPictures } from '../services/tokenLooks/replacedLookPictures';
 
 const CREATE = 'libraryTokens.create';
@@ -84,7 +85,7 @@ export async function listTokens(app: App, running: Running, collectionId: unkno
   // A token's tag is its name or, as the asset manager gives it, its id: listed by name.
   const names = new Map((await stillRunning(running, assets.getCollectionTags(id, 'tokens'))).map((tag) => [tag.id, tag.name]));
   return Object.freeze(tokens.map((token) => {
-    const look = lookSummary(token.look);
+    const look = lookSummary(token);
     return Object.freeze({
       id: token.id, name: token.name, imagePath: token.imagePath, tags: Object.freeze(token.tags.map((tag) => names.get(tag) ?? tag)),
       ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }), ...(look && { look }),
@@ -118,7 +119,8 @@ export async function createToken(app: App, running: Running, value: unknown): P
     assetsChanged(app);
     return Object.freeze({ id: asset.id, imagePath: asset.imagePath });
   } catch (error) {
-    await vellums.discard();
+    // What may have been registered is never taken back.
+    if (!(error instanceof AssetRegistrationUncertainError)) await vellums.discard();
     throw error;
   }
 }
@@ -160,23 +162,15 @@ export async function updateToken(app: App, running: Running, id: unknown, value
       if (token?.type !== 'token') return null;
       const tags = change.tags && await stillRunning(running, registeredTags(assets, token.collection, 'tokens', change.tags));
       const changed = await updateConvertedToken(app, assets, token, { ...change.record, ...(tags && { tags }) }, converted);
-      const before = { look: changed.look, showRing: changed.showRing !== false };
-      const given = change.look === undefined ? changed.look : lookWithInput(changed.look, change.look);
-      // A token that goes back to Atlas's default ring wears it, whatever its switch said for the ring it had.
-      const switched = change.look === null ? true : changed.showRing;
-      const showRing = change.look === undefined ? before.showRing : ringSwitch(given, switched);
-      const look = await stillRunning(running, apiLookWithVellum(app, { name: changed.name, before, look: given, showRing, picture: changed.imagePath, artChanged: converted !== null }, vellums, running));
-      if (change.look === undefined && look === changed.look) return { changed, look };
-      // Through the ring sync, which keeps the switch older versions read true on the token and its placed copies.
-      await setLibraryTokenLook(app, changed, look, ringSwitch(look, switched));
-      return { changed, look };
+      const { before, look } = await changeTokenLook(app, running, changed, change.look, converted !== null, vellums);
+      return { changed, before, look };
     }));
     if (!updated) {
       await vellums.discard();
       return null;
     }
     // Read against the library as the change left it, once the lock is let go.
-    await trashReplacedLookPictures(app, assets, updated.changed, updated.look);
+    await trashReplacedLookPictures(app, assets, updated.before, updated.look);
     assetsChanged(app);
     return Object.freeze({ id: updated.changed.id, imagePath: updated.changed.imagePath });
   } catch (error) {

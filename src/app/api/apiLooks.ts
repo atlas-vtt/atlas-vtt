@@ -1,6 +1,6 @@
 import type { App } from 'obsidian';
 import { RingLibrary } from '../services/rings/RingLibrary';
-import type { TokenLook } from '../tokenLooks/lookTypes';
+import type { LookHolder, TokenLook } from '../tokenLooks/lookTypes';
 import { isRecord } from '../utils/guards';
 import { isHexColor } from '../utils/hexColor';
 import { apiError } from './apiError';
@@ -47,8 +47,12 @@ export function lookWithInput(before: TokenLook | undefined, read: LookInput | n
   return Object.keys(next).length > 0 ? next : undefined;
 }
 
-/** What plugins read of a stored look: its ring and colour, frozen; undefined where it has neither. */
-export function lookSummary(look: TokenLook | undefined): LookSummary | undefined {
-  if (look?.ring === undefined && look?.colour === undefined) return undefined;
-  return Object.freeze({ ...(look.ring !== undefined && { ring: look.ring }), ...(look.colour !== undefined && { colour: look.colour }) });
+/**
+ * What plugins read of a library token's look: its ring and colour, frozen; undefined where it has neither. A token
+ * whose ring was switched off before tokens had looks names no ring, and wears none all the same.
+ */
+export function lookSummary(token: LookHolder): LookSummary | undefined {
+  const { colour, ring = token.showRing === false ? null : undefined } = token.look ?? {};
+  if (ring === undefined && colour === undefined) return undefined;
+  return Object.freeze({ ...(ring !== undefined && { ring }), ...(colour !== undefined && { colour }) });
 }

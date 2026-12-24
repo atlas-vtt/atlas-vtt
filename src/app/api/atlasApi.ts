@@ -17,7 +17,7 @@ import { setTokenColour } from './apiTokenColour';
 import { measureRingPicture } from '../ringPanel/import/ringMeasurer';
 import type { Measure } from '../ringPanel/import/importRings';
 import { RingLibrary } from '../services/rings/RingLibrary';
-import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenMenuItem, TokenOverlay } from './apiTypes';
+import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, PlaceOptions, TokenHandle, TokenMenuItem, TokenMove, TokenOverlay } from './apiTypes';
 import { AtlasUnloaded, type Running } from './apiRunning';
 import { API_VERSION } from './apiVersion';
 import { rollPieces } from '../tools/textRolls';
@@ -127,21 +127,21 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
     apiVersion: API_VERSION,
     atlasVersion,
     appearance: freeze({
-      addSetting: (mount: SettingMount): Remove => (typeof mount === 'function' ? appearanceSettings.add(mount) : nothing),
+      addSetting: whileRunning(running, (): Remove => nothing, (_app, mount: SettingMount) => (typeof mount === 'function' ? appearanceSettings.add(mount) : nothing)),
     }),
     tokens: freeze({
-      addOverlay: (overlay: TokenOverlay): Remove => {
+      addOverlay: whileRunning(running, (): Remove => nothing, (_app, overlay: TokenOverlay) => {
         const read = readOverlay(overlay);
         return read ? tokenOverlays.add(read) : nothing;
-      },
-      addMenuItem: (item: TokenMenuItem): Remove => {
+      }),
+      addMenuItem: whileRunning(running, (): Remove => nothing, (_app, item: TokenMenuItem) => {
         const read = readMenuItem(item);
         return read ? tokenMenuItems.add(read) : nothing;
-      },
-      list: tokenAccess.list,
-      cellSize: tokenAccess.cellSize,
-      onChange: tokenAccess.onChange,
-      place: tokenAccess.place,
+      }),
+      list: whileRunning(running, (): readonly TokenHandle[] => freeze([]), () => tokenAccess.list()),
+      cellSize: whileRunning(running, () => null, () => tokenAccess.cellSize()),
+      onChange: whileRunning(running, (): Remove => nothing, (_app, listener: () => void) => tokenAccess.onChange(listener)),
+      place: whileRunning(running, () => undefined, (_app, moves: readonly TokenMove[], options?: PlaceOptions) => tokenAccess.place(moves, options)),
       setColour: whileRunning(running, () => undefined, setTokenColour),
     }),
     rings: freeze({

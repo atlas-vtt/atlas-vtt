@@ -141,4 +141,58 @@ describe('a vellum a plugin\'s call makes anew', () => {
     await expect(call).rejects.toThrow();
     expect(vellumFiles(files)).toEqual([]);
   });
+
+  it('keeps the vellum the GM chose where the new one cannot be painted', async () => {
+    const { api, app, files, collection } = await atlas();
+    const wide = await api.rings.add({ name: 'Wide', picture: png(4), opening: { x: 0, y: 0, radius: 0.5 }, span: 1.4 });
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(1), look: { ring: wide.id } });
+    const { picture } = await backgroundOf(app, 'Imp');
+    await AssetService.getInstance(app).updateAsset(made.id, { look: { ring: wide.id, background: { picture, vellum: '#9a7896' } } });
+    vellum.render.mockRejectedValueOnce(new Error('no worker'));
+    await api.libraryTokens.update(made.id, { look: null });
+    expect((await AssetService.getInstance(app).getAssetById(made.id) as { look?: unknown }).look).toEqual({ background: { picture, vellum: '#9a7896' } });
+    expect(files.has(picture)).toBe(true);
+  });
+
+  it('is laid over what the GM changed on the token while it was painted', async () => {
+    const { api, app, files, collection } = await atlas();
+    const assets = AssetService.getInstance(app);
+    const wide = await api.rings.add({ name: 'Wide', picture: png(4), opening: { x: 0, y: 0, radius: 0.5 }, span: 1.4 });
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(1), look: { ring: wide.id } });
+    vellum.hold = true;
+    const call = api.libraryTokens.update(made.id, { look: { ring: 'atlas:oak' } });
+    await vi.waitFor(() => expect(vellum.paints).toHaveLength(1));
+    await assets.updateAsset(made.id, { look: { ring: wide.id, background: { colour: '#102030' }, over: 'top' } });
+    vellum.paints[0]!();
+    await call;
+    expect((await assets.getAssetById(made.id) as { look?: unknown }).look).toEqual({ ring: 'atlas:oak', background: { colour: '#102030' }, over: 'top' });
+    expect(vellumFiles(files).every((path) => files.get(path) !== 'vellum 2')).toBe(true);
+  });
+
+  it('stays where Atlas unloads once the token it was made anew for is saved', async () => {
+    const { api, app, files, collection, unload } = await atlas();
+    const assets = AssetService.getInstance(app);
+    const wide = await api.rings.add({ name: 'Wide', picture: png(4), opening: { x: 0, y: 0, radius: 0.5 }, span: 1.4 });
+    const made = await api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(1), look: { ring: wide.id } });
+    const update = assets.updateAsset.bind(assets);
+    vi.spyOn(assets, 'updateAsset').mockImplementation(async (id, changes) => {
+      await update(id, changes);
+      if ('look' in changes) unload();
+    });
+    await expect(api.libraryTokens.update(made.id, { look: { ring: 'atlas:oak' } })).rejects.toThrow('unloaded');
+    expect(files.has((await backgroundOf(app, 'Imp')).picture)).toBe(true);
+  });
+
+  it('stays where Atlas unloads once the token it was made for is saved', async () => {
+    const { api, app, files, collection, unload } = await atlas();
+    const assets = AssetService.getInstance(app);
+    const add = assets.addTokenAsset.bind(assets);
+    vi.spyOn(assets, 'addTokenAsset').mockImplementation(async (token) => {
+      const added = await add(token);
+      unload();
+      return added;
+    });
+    await expect(api.libraryTokens.create({ collectionId: collection, name: 'Imp', image: png(1) })).rejects.toThrow('unloaded');
+    expect(files.has((await backgroundOf(app, 'Imp')).picture)).toBe(true);
+  });
 });
