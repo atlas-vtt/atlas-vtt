@@ -5,8 +5,8 @@
  * hidden token is not carried: it is a mark of the map with an audience of its own, and players see it burn.
  */
 
-import { readEmission } from '../lighting/lightingObjects';
 import { isAura } from '../measure/keptMeasures';
+import { measureLightKey } from '../measure/measureLights';
 import type { KeptMeasure } from '../measure/measureTypes';
 import type { TokenEntity } from '../types';
 
@@ -40,14 +40,17 @@ export function playersLightMeasures(measures: readonly KeptMeasure[], tokens: T
   return measures.some(hidden) ? measures.filter((measure) => !hidden(measure)) : measures;
 }
 
-const shining = new WeakMap<Tokens, { readonly measures: readonly KeptMeasure[]; readonly shine: boolean }>();
-
-/** Whether a hidden token lights (or darkens) the level: a view that shows its light shows more than players get. */
-export function hiddenTokensShine(tokens: Tokens, measures: readonly KeptMeasure[]): boolean {
-  const known = shining.get(tokens);
-  if (known?.measures === measures) return known.shine;
-  const shine = Object.values(tokens).some((token) => carries(token) && readEmission(token.light) !== null)
-    || measures.some((measure) => measure.light !== undefined && isAura(measure) && isHidden(tokens[measure.follows]));
-  shining.set(tokens, { measures, shine });
-  return shine;
+/**
+ * Whether a drawn picture counts a light (or darkness) players know nothing of: one that a token hidden now carries or
+ * an aura around it gives, or one of a token or aura that is gone, which may have been hidden. `keys` names the picture's
+ * lights (`ActiveLight.key`), which may be drawn from a scene a moment older than `tokens` and `measures`.
+ */
+export function countsUnknownLight(keys: readonly string[], tokens: Tokens, measures: readonly KeptMeasure[]): boolean {
+  const unknown = (tokenId: string): boolean => tokens[tokenId] === undefined || isHidden(tokens[tokenId]);
+  return keys.some((key) => {
+    if (key.startsWith('token:')) return unknown(key.slice('token:'.length));
+    if (!key.startsWith('measure:')) return false;
+    const measure = measures.find(({ id }) => measureLightKey(id) === key);
+    return measure === undefined || (isAura(measure) && unknown(measure.follows));
+  });
 }

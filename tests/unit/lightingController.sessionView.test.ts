@@ -42,7 +42,7 @@ vi.mock('../../src/app/pixi/lighting/createSceneLighting', () => ({
       isEnabled: () => deps.store.getState().lighting.enabled,
       currentSight: () => lighting.sight as Sight,
       sightIsCurrent: () => lighting.sightIsCurrent,
-      lightReaches: () => [],
+      lightReaches: () => [], lightKeys: () => [],
       ambientLight: () => ({ ambient: 1 }),
       refreshBounds: () => lighting.refreshBounds(),
       resetExplored: vi.fn(),

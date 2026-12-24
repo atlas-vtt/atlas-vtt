@@ -43,7 +43,7 @@ function sourceOf(floor: Floor): SightSource {
   const model = (): ReturnType<SceneModelBuilder['update']>['model'] => builder.update(floor.state as never, MAP, () => resolveMeasurementSettings(undefined, null), () => GENERIC_SIGHT_RULES).model;
   const tokens = (): Record<string, TokenEntity> => floor.state.objects.tokens;
   return canvasSightSource({
-    lighting: () => ({ renderer: { isEnabled: () => floor.state.lighting.enabled, sightIsCurrent: () => floor.current, currentSight: () => model().sight, ambientLight: () => model().ambient, lightReaches: () => model().reaches } }),
+    lighting: () => ({ renderer: { isEnabled: () => floor.state.lighting.enabled, sightIsCurrent: () => floor.current, currentSight: () => model().sight, ambientLight: () => model().ambient, lightReaches: () => model().reaches, lightKeys: () => model().lights.map(({ key }) => key) } }),
     tokens: () => ({
       playerFramePerception: (lit) => framePerception(lit, { tokens: tokens(), place: () => undefined, fog: floor.fog, roof: floor.roof ?? null, policy: PLAYER_SIGHT_POLICY }),
       getTokenSprites: tokens,

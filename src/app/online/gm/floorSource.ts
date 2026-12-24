@@ -131,17 +131,17 @@ export function cpuFloorSource(sight: PictureBasis, party: PictureSources): Floo
   return { ...NO_CANVAS, tokenSource: () => party.tokenSource(), mapLayers: () => party.mapLayers(), basis: () => sight };
 }
 
-/** What `playersCanvasSource` reads: the GM's canvas as the floor's source, and whether hidden tokens light the floor. */
+/** What `playersCanvasSource` reads: the GM's canvas as the floor's source, and whether it counts a light players know nothing of. */
 export interface PlayersCanvasPorts {
   canvas(): FloorSource;
-  shines(): boolean;
+  countsUnknown(lightKeys: readonly string[]): boolean;
   tab(): GmTab;
 }
 
 /**
  * The GM's canvas as the source of a lit floor. The canvas counts the light of hidden tokens, by which players would be told of
- * what stands in it: while one shines (`shines`), and after it until the canvas has built its light anew, the light is
- * `light`'s, which has none of theirs. The tokens, fog and roof stay the canvas's.
+ * what stands in it: as long as one is among the lights it has drawn, the light is `light`'s, which has none of theirs. The
+ * tokens, fog and roof stay the canvas's.
  */
 export function playersCanvasSource(ports: PlayersCanvasPorts, light: PictureBasis, party: EyesSight): (read: FloorSource) => FloorSource {
   const basis = (): PictureBasis => {
@@ -156,19 +156,11 @@ export function playersCanvasSource(ports: PlayersCanvasPorts, light: PictureBas
     };
   };
   const picture = eyesPicture(party, basis, () => ports.tab());
-  /** The canvas's lights that may count a hidden token's: those it had when none shone any more, `any` until then; null for none. */
-  let suspect: PartyLighting['reaches'] | 'any' | null = null;
   return (read) => {
-    if (ports.shines()) suspect = 'any';
-    else if (suspect !== null) {
-      const told = read.basis()?.light();
-      const reaches = told?.lit === true ? told.lighting?.reaches : undefined;
-      // No lights at all count nobody's.
-      if (reaches?.length === 0) suspect = null;
-      else if (suspect === 'any') suspect = reaches ?? 'any';
-      else if (reaches !== undefined && reaches !== suspect) suspect = null;
-    }
-    return suspect === null ? read : { ...read, tokenSource: () => picture.tokenSource(), mapLayers: () => picture.mapLayers(), basis };
+    const told = read.basis()?.light();
+    const lighting = told?.lit === true ? told.lighting : null;
+    if (lighting === null || !ports.countsUnknown(lighting.lightKeys)) return read;
+    return { ...read, tokenSource: () => picture.tokenSource(), mapLayers: () => picture.mapLayers(), basis };
   };
 }
 

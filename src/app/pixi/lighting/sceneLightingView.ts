@@ -36,6 +36,8 @@ export interface SceneLightingView {
    */
   sightIsCurrent(): boolean;
   lightReaches(): LightReach[];
+  /** What each of `lightReaches` is the reach of, in their order (`ActiveLight.key`). */
+  lightKeys(): readonly string[];
   /** The ambient light the CPU checks tokens against. */
   ambientLight(): AmbientLight;
   refreshBounds(): void;

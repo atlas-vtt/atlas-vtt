@@ -5,6 +5,8 @@ import type { WallSegment } from '../../../../src/app/types/wallTypes';
 import { describe, expect, it } from 'vitest';
 import { sha256Hex } from '../../../../src/app/online/gm/assetServe.ts';
 import { INPUT_INTERVAL_MS } from '../../../../src/app/online/gm/InputShare.ts';
+import { pictureBasisOf } from '../../../../src/app/online/gm/atlasMapLayers.ts';
+import { fakeAtlasTab } from './fakeAtlasTab.ts';
 import { GENERIC_SOURCE, gmPerception } from './gmLighting.ts';
 import { roundPlace } from '../../../../src/app/online/gm/scenePicture.ts';
 import { sceneState, sequenced, shareHarness, token, tokenLists, type Sent } from './shareHarness.ts';
@@ -113,6 +115,8 @@ describe('what players are sent of fog and lighting', () => {
         for (const entry of generated) placesOf.set(entry.id, [...(placesOf.get(entry.id) ?? []), next.objects.tokens[entry.id]?.x ?? 0]);
         const sees = gmPerception(next, GENERIC_SOURCE, MAP);
         table.perception = sees;
+        // The GM's canvas with the lights it has drawn, hidden tokens' among them
+        table.basis = pictureBasisOf(fakeAtlasTab({ state: () => next, source: GENERIC_SOURCE, bounds: MAP }).renderer);
         await table.set(next);
         await table.advance(INPUT_INTERVAL_MS);
         const listed = tokenLists(table.sent).at(-1)?.tokens.map((entry) => entry.name) ?? [];

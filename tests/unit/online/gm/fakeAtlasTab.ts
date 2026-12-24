@@ -97,14 +97,20 @@ export type FakeRulesView = Pick<MapView, 'app' | 'serviceManager'>;
  * `PixiRendererOrchestrator` composes it; and the view's rules.
  */
 export function fakeAtlasTab(options: FakeTabOptions): { readonly renderer: MapCanvas; readonly view: FakeRulesView } {
-  const model = (): ReturnType<typeof gmModel>['model'] => gmModel(options.state(), options.source, options.bounds).model;
+  let built: { readonly of: readonly unknown[]; readonly model: ReturnType<typeof gmModel>['model'] } | null = null;
+  // As the real one, it works a scene out once and answers from that
+  const model = (): ReturnType<typeof gmModel>['model'] => {
+    const of = [options.state(), options.source.rules(), options.bounds];
+    if (built === null || of.some((part, index) => part !== built?.of[index])) built = { of, model: gmModel(options.state(), options.source, options.bounds).model };
+    return built.model;
+  };
   const lighting: MapLighting = {
     renderer: {
       isEnabled: () => options.state().lighting.enabled,
       sightIsCurrent: () => options.drawn?.() ?? true,
       currentSight: () => model().sight,
       ambientLight: () => model().ambient,
-      lightReaches: () => model().reaches,
+      lightReaches: () => model().reaches, lightKeys: () => model().lights.map(({ key }) => key),
     },
     sightAids: { rules: () => options.source.rules(), measurement: () => options.source.measurement() },
   };
