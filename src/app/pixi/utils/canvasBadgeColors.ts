@@ -25,32 +25,57 @@ const FALLBACK = {
 /** How far a face under the pointer moves towards the ink: `--background-modifier-hover`, a little stronger over a map. */
 const HOVER_WASH = 0.1;
 
-const fallback = (): (typeof FALLBACK)[keyof typeof FALLBACK] => FALLBACK[isDarkTheme() ? 'dark' : 'light'];
-
 export function isDarkTheme(): boolean {
   return typeof document !== 'undefined' && getDomHost().activeDocument().body.classList.contains('theme-dark');
 }
 
+/** Every colour of the map's UI under one state of the theme. */
+interface Palette {
+  readonly badge: Readonly<CanvasBadgeColors>;
+  readonly surface: CanvasSurfaceColors;
+  readonly emphasised: CanvasSurfaceColors;
+  readonly well: number;
+}
+
+/** The palette as last worked out, and the body's class and style it was read under: a map of tokens asks for it thousands of times. */
+let known: { readonly classes: string; readonly style: string | null; readonly palette: Palette } | null = null;
+
+function palette(): Palette {
+  if (typeof document === 'undefined') return readPalette();
+  const { body } = getDomHost().activeDocument();
+  const classes = body.className;
+  const style = body.getAttribute('style');
+  if (known?.classes !== classes || known.style !== style) known = { classes, style, palette: readPalette() };
+  return known.palette;
+}
+
+function readPalette(): Palette {
+  const dark = isDarkTheme();
+  const named = FALLBACK[dark ? 'dark' : 'light'];
+  const background = themeColorNumber('--background-primary', named.background);
+  const stroke = themeColorNumber('--text-normal', named.stroke);
+  const ink = themeColorNumber('--mono-100', named.mono);
+  return {
+    badge: { background, stroke },
+    surface: { face: background, border: mixColor(background, ink, borderOpacity.default) },
+    emphasised: { face: mixColor(background, ink, HOVER_WASH), border: mixColor(background, ink, borderOpacity.strong) },
+    well: dark ? mixColor(background, 0x000000, 0.45) : mixColor(stroke, 0x000000, 0.35),
+  };
+}
+
 /** Colours of the map's own UI (token UI, pins, labels, handles), as the theme or Atlas look names them for panels. */
-export function canvasBadgeColors(): CanvasBadgeColors {
-  const { background, stroke } = fallback();
-  return { background: themeColorNumber('--background-primary', background), stroke: themeColorNumber('--text-normal', stroke) };
+export function canvasBadgeColors(): Readonly<CanvasBadgeColors> {
+  return palette().badge;
 }
 
 /** The colours of `atlas-elevated-surface`: its face and its hairline; under the pointer both a step nearer the ink. */
 export function canvasSurfaceColors(emphasised = false): CanvasSurfaceColors {
-  const { background } = canvasBadgeColors();
-  const ink = themeColorNumber('--mono-100', fallback().mono);
-  return {
-    face: emphasised ? mixColor(background, ink, HOVER_WASH) : background,
-    border: mixColor(background, ink, emphasised ? borderOpacity.strong : borderOpacity.default),
-  };
+  return emphasised ? palette().emphasised : palette().surface;
 }
 
 /** The dark a gauge's fill lies in: dark in every theme, since resource colours and their white numbers are read against it. */
 export function canvasWellColor(): number {
-  const { background, stroke } = canvasBadgeColors();
-  return isDarkTheme() ? mixColor(background, 0x000000, 0.45) : mixColor(stroke, 0x000000, 0.35);
+  return palette().well;
 }
 
 /** The body's classes that say which theme and Atlas look is on. */
@@ -67,6 +92,7 @@ const watches = new Set<() => void>();
 
 /** Has everything drawn in the theme's colours look at them again: Obsidian's CSS changed (`registerAccentColorSync`). */
 export function canvasThemeChanged(): void {
+  known = null;
   for (const look of [...watches]) look();
 }
 

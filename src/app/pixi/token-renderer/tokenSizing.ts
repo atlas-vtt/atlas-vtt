@@ -92,11 +92,8 @@ export const TOKEN_HANDLE_LABEL = 'tokenHandle';
 /** Height of the nameplate, which lies on the token's bottom edge, in UI units. */
 export const NAMEPLATE_HEIGHT = 14;
 
-/**
- * The face of text on the map's own UI: the one Obsidian writes its interface in, which is the
- * system's and, where the system names none (Linux), the Inter Obsidian brings.
- */
-export const CANVAS_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif';
+/** The face of text on the map's own UI: the one Obsidian's default theme writes its interface in. */
+export const CANVAS_FONT = '-apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, Inter, Arial, sans-serif';
 
 /**
  * How a nameplate writes, in UI units: drawn at `fontSize` and scaled by `textScale` (8 units
