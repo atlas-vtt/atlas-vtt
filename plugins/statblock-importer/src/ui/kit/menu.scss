@@ -1,0 +1,111 @@
+@use '../../../styles/kit/tokens' as *;
+@use '../../../styles/kit/mixins' as *;
+
+// Atlas-styled dropdown / context menu (`Menu.tsx`): matches Atlas VTT's `.atlas-ctx-menu`
+// surface, concentric row corners, check marks, and fade-out motion under `.asi-importer`.
+$ctx-row-height: var(--atlas-ctx-row-height, 28px);
+$ctx-inset: $surface-inset;
+
+.asi-importer {
+  .asi-ctx-menu {
+    @include atlas-elevated-surface;
+    @include atlas-panel-radius($surface-radius);
+    box-shadow: $shadow-md;
+    display: flex;
+    flex-direction: column;
+    padding: $ctx-inset;
+    gap: var(--size-2-1);
+    box-sizing: border-box;
+    min-width: min(180px, var(--radix-dropdown-menu-content-available-width, 180px));
+    max-width: min(280px, var(--radix-dropdown-menu-content-available-width, 280px));
+    max-height: var(--radix-dropdown-menu-content-available-height, none);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 100000;
+    transition: opacity $transition-fast $transition-ease-out;
+
+    &[data-state='closed'] {
+      opacity: 0;
+      pointer-events: none;
+      animation: asi-ctx-menu-leave $transition-fast linear;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+
+      &[data-state='closed'] {
+        animation: none;
+      }
+    }
+  }
+
+  .asi-ctx-separator {
+    height: $border-width-s;
+    margin: $spacing-xs 0;
+    background: var(--background-modifier-border);
+  }
+
+  .asi-ctx-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-xs;
+    min-height: $ctx-row-height;
+    padding: 0 $spacing-m;
+    @include atlas-panel-inset-radius($ctx-inset);
+    background: transparent;
+    color: var(--text-normal);
+    font-size: $font-ui-small;
+    cursor: pointer;
+    white-space: nowrap;
+    width: 100%;
+    text-align: left;
+    box-sizing: border-box;
+    border: none;
+    outline: none;
+
+    &[data-highlighted] {
+      background: var(--background-modifier-hover);
+    }
+
+    &:active {
+      background: var(--background-modifier-active-hover);
+    }
+
+    &[data-disabled] {
+      opacity: 0.4;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+  }
+
+  .asi-ctx-item__label {
+    @include atlas-truncate;
+  }
+
+  .asi-ctx-item__check {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: $icon-xs;
+    height: $icon-xs;
+    margin-left: auto;
+    flex-shrink: 0;
+    color: var(--text-muted);
+
+    svg {
+      width: $icon-xs;
+      height: $icon-xs;
+    }
+
+    &[data-state='unchecked'] {
+      visibility: hidden;
+    }
+  }
+}
+
+@keyframes asi-ctx-menu-leave {
+  to {
+    --asi-ctx-menu-leaving: 1;
+  }
+}

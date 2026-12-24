@@ -13,7 +13,7 @@ export const TABLE_LIMITS = {
   cellCharacters: 2000,
   /** Tables rolled inside a result, one in another. */
   depth: 8,
-  /** Results one roll may give, nested ones included. */
+  /** Results one roll may give, and results one of them may give, itself and its nested ones included. */
   results: 50,
 } as const;
 

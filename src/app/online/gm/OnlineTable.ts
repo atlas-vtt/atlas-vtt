@@ -152,7 +152,7 @@ export class OnlineTable {
     this.found = new FoundShare(this.log, {
       app, send: (body, to) => this.connection.send(body, to), now: () => timers.now(), nameOf: (player) => ownership.nameOf(player),
       layers: () => this.bound()?.share.layers ?? null, stored,
-      sign: (alias) => this.books.share.signOf(alias),
+      sign: (alias, player) => this.books.share.signOf(alias, player),
       found: () => this.books.share.update(),
     });
     this.books = tableBook({

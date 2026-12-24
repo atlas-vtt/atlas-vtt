@@ -145,7 +145,8 @@ describe('bundled font notices', () => {
   });
 
   it('lists every font file the repository holds, and no other', () => {
-    const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
+    // A companion plugin in `plugins/` ships its own notices (its THIRD_PARTY_NOTICES.md).
+    const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '.', ':!plugins/'], {
       cwd: root,
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,

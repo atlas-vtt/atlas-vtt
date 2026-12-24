@@ -17,11 +17,11 @@ export interface CapsuleMenuInput {
   add?: readonly MenuAddEntry[] | undefined;
   /** The template as JSON in the note's column, and back to the note. */
   json?: { open: boolean; toggle: () => void } | undefined;
-  /** The template's recovery buttons where the card stands, and back to the card; unset while read-only. */
+  /** The template's recovery buttons where the card stands, and back to the card. */
   rests?: { open: boolean; toggle: () => void } | undefined;
   /** Which dice its statblocks roll a bare bonus with (`TemplateDiceDialog`). */
   diceRolls?: (() => void) | undefined;
-  /** Copies a note's text in as the text new statblocks start with ("Start from a note…"); unset while read-only. */
+  /** Copies a note's text in as the text new statblocks start with ("Start from a note…"). */
   startFromNote?: (() => void) | undefined;
   /** Share in the Armarium and Export…; unset where the template has no file of the vault's own to share. */
   share?: readonly ContextMenuEntry[] | undefined;

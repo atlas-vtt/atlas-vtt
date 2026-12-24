@@ -8,7 +8,7 @@ import { getDataFilePath } from '../../src/app/utils/dataFileMigration';
 import { TokenUIRenderer } from '../../src/app/pixi/TokenUIRenderer';
 import { TokenStatblockLinkService } from '../../src/app/services/TokenStatblockLinkService';
 import { isNameplateVisible, nameShownToPlayers } from '../../src/app/pixi/token-renderer/nameplateVisibility';
-import { buildStatblockLinkUpdates, STATBLOCK_UNLINK_UPDATES } from '../../src/app/pixi/token-renderer/statblockFrontmatter';
+import { buildStatblockLinkUpdates, statblockUnlinkUpdates } from '../../src/app/pixi/token-renderer/statblockFrontmatter';
 import { HP_RESOURCE } from '../../src/app/resources/resourceDefinitions';
 
 afterEach(() => vi.restoreAllMocks());
@@ -37,7 +37,7 @@ describe('per-token nameplate preference', () => {
     const shown = store.getState().addTokens([{ ...hero, showNameplate: true } as never])[0]!;
     const hidden = store.getState().addTokens([{ ...hero, showNameplate: false } as never])[0]!;
 
-    store.getState().updateToken(shown, STATBLOCK_UNLINK_UPDATES);
+    store.getState().updateToken(shown, statblockUnlinkUpdates(hero, undefined, null));
     store.getState().updateToken(hidden, buildStatblockLinkUpdates({ fields: { name: 'Goblin', hp: 7 } }, 'Hero', [HP_RESOURCE], undefined));
 
     expect(store.getState().objects.tokens[shown]?.showNameplate).toBe(true);

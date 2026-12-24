@@ -206,4 +206,14 @@ describe('map shortcuts after note previews opened at the same time', () => {
 
     expectActive(otherMap, true);
   });
+
+  it('does not run map hotkeys when a pinned PDF page preview is focused', () => {
+    const measure = vi.fn();
+    renderHook(() => useMapHotkeys({ measure }, FIRST_VIEW));
+    const preview = mapLeaf.view.containerEl.createDiv({ cls: 'atlas-page-preview-window' });
+    preview.setAttribute('tabindex', '-1');
+    preview.focus();
+    preview.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', bubbles: true }));
+    expect(measure).not.toHaveBeenCalled();
+  });
 });

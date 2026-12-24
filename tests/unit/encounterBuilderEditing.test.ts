@@ -3,6 +3,8 @@ import { updateEncounter, type EncounterTokenDraft } from '../../src/app/encount
 import type { AssetService, EncounterAsset } from '../../src/app/services/AssetService';
 import type { TokenAsset } from '../../src/app/packages/components/asset-manager/types';
 import { encounterDrafts, picksFromEncounter, withCount } from '../../src/app/packages/components/asset-manager/encounter-builder/encounterPicks';
+import { generateEncounterThumbnail } from '../../src/app/encounters/encounterThumbnail';
+import { createInMemoryApp } from '../mocks/inMemoryVault';
 
 vi.mock('../../src/app/encounters/encounterThumbnail', () => ({ generateEncounterThumbnail: vi.fn(async () => null) }));
 
@@ -62,5 +64,27 @@ describe('editing a saved encounter', () => {
       thumbnailUrl: 'old.png',
       data: { tokens, difficulty: 'hard', formation: { gridType: 'square', pitch: 70 }, description: 'Encounter with 1 token' },
     });
+  });
+
+  it('keeps its old thumbnail while a copy still shows it, and trashes it once nothing does', async () => {
+    const oldThumb = 'atlas-vtt/assets/encounter-thumbnails/encounter-1.png';
+    const encounter = (id: string, collection: string): EncounterAsset => ({
+      id, name: id, type: 'encounter', collection, tags: [], createdAt: 1, modifiedAt: 1, tokens: saved,
+      thumbnailUrl: `app://other-device/home/gm/Vault/${oldThumb}?1`, data: { tokens: saved },
+    });
+    const edit = async (assets: EncounterAsset[]): Promise<boolean> => {
+      const { app, files } = createInMemoryApp({ files: { [oldThumb]: 'png' } });
+      vi.mocked(generateEncounterThumbnail).mockResolvedValueOnce('data:image/png;base64,AAAA');
+      const assetService = {
+        getAssetById: vi.fn(async (id: string) => assets.find((asset) => asset.id === id) ?? null),
+        getAssets: vi.fn(async () => assets),
+        updateAsset: vi.fn(async () => undefined),
+      } as unknown as AssetService;
+      expect(await updateEncounter(app, assetService, 'copy', [ref('goblin')], 'Copy')).toBe(true);
+      return files.has(oldThumb);
+    };
+
+    expect(await edit([encounter('original', 'c'), encounter('copy', 'd')]), 'the original still names the file').toBe(true);
+    expect(await edit([encounter('copy', 'd')])).toBe(false);
   });
 });

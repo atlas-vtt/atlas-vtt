@@ -8,6 +8,7 @@ vi.mock('../../src/app/services/TokenStatblockLinkService', () => ({ TokenStatbl
 vi.mock('../../src/app/plugin/cleanupMissingAssets', () => ({ cleanupMissingAssets: vi.fn() }));
 
 import { registerCommands, type CommandDependencies } from '../../src/app/plugin/registerCommands';
+import { setGmScreenHost, type GmScreenHost } from '../../src/app/online/gmScreen/gmScreenSlot';
 
 describe('Obsidian panel toggle commands', () => {
   it('keeps supported commands available without retired features', () => {
@@ -125,5 +126,33 @@ describe('Forget explored areas command', () => {
     expect(emit).toHaveBeenCalledWith('lighting-reset-explored');
     activeView = null;
     expect(command!.checkCallback!(true)).toBe(false);
+  });
+});
+describe('the command that opens Sidekick', () => {
+  it('is offered on a map while online play is loaded, and opens that map\'s DM screen', () => {
+    const state = { isDMScreenOpen: false, setDMScreenOpen: (open: boolean): void => { state.isDMScreenOpen = open; } };
+    let activeView: unknown = { getStore: () => ({ getState: () => state }) };
+    const commands: Command[] = [];
+    const plugin = {
+      app: { workspace: { getActiveViewOfType: () => activeView } },
+      addCommand: (command: Command) => commands.push(command),
+      addRibbonIcon: vi.fn(),
+    } as unknown as Plugin;
+    registerCommands(plugin, {} as CommandDependencies);
+    const command = commands.find((entry) => entry.id === 'open-sidekick');
+
+    expect(command?.name).toBe('Open Sidekick');
+    expect(command!.checkCallback!(true)).toBe(false);
+    setGmScreenHost({} as GmScreenHost);
+    try {
+      expect(command!.checkCallback!(true)).toBe(true);
+      expect(state.isDMScreenOpen).toBe(false);
+      command!.checkCallback!(false);
+      expect(state.isDMScreenOpen).toBe(true);
+      activeView = null;
+      expect(command!.checkCallback!(true)).toBe(false);
+    } finally {
+      setGmScreenHost(null);
+    }
   });
 });

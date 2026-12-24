@@ -5,15 +5,20 @@ import type { AssetService } from '../../../../services/AssetService';
 import type { ProgressCount } from '../../primitives/useLingeringTask';
 import { useFrameProgress } from '../../primitives/useFrameProgress';
 import { saveTokenPreviews } from './saveTokenPreviews';
+import { hasUnsettledPreviews, keepCreatorSave, keepUnsettledPreviews } from './creatorDraft';
+import { useSettledDraft } from './useSettledDraft';
 import type { SavedToken } from './tokenStatblocks';
 import type { useTokenPreviews } from './useTokenPreviews';
 import type { useStatblockRow } from './useStatblockRow';
 import type { CreatorMode, EditTokenInput } from './types';
 import { t } from '../../../../i18n';
+import { REFRESH_ASSETS } from '../../../../services/assetEvents';
 
 interface CreatorSaveOptions {
   app: App | null;
   assetService: AssetService | null;
+  /** The asset service could not start. */
+  libraryFailed: boolean;
   mode: CreatorMode;
   collection: string;
   editToken: EditTokenInput | null;
@@ -29,38 +34,51 @@ interface CreatorSaveOptions {
 export interface CreatorSave {
   isSubmitting: boolean;
   saveError: string;
-  /** A registration that may have half happened: saving again could register the tokens twice. */
+  /** The last save stored fewer previews than it was given, so its step did not finish. */
+  saveFailed: boolean;
+  /** Previews whose registration is in doubt: saving again could register them twice. */
   saveBlocked: boolean;
+  /** Which previews of the draft it opened with are still to be saved is not known yet: a save before may store some. */
+  settling: boolean;
   /** Saving's progress, at most once a frame; null while nothing is saving. */
   saving: ProgressCount | null;
   submit: () => Promise<void>;
-  /** Forgets the state of an earlier save, as a creator opening again does. */
+  /** Forgets the state of an earlier save, as a creator opening again does; previews in doubt stay so. */
   clear: () => void;
+  /** Previews the GM removed, which no longer hold saving back. */
+  forget: (ids: readonly string[]) => void;
 }
 
 /** Saving the creator's previews: one at a time, with progress, and what is left after a failure staying in place. */
-export function useCreatorSave({ app, assetService, mode, collection, editToken, playerCharacters, previews, statblockRow, signal, allowed, onSaved }: CreatorSaveOptions): CreatorSave {
+export function useCreatorSave({ app, assetService, libraryFailed, mode, collection, editToken, playerCharacters, previews, statblockRow, signal, allowed, onSaved }: CreatorSaveOptions): CreatorSave {
   const [saveError, setSaveError] = useState('');
-  const [saveBlocked, setSaveBlocked] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Saving reports every preview; the footer shows it at most once a frame
   const { progress, report, clear: clearProgress } = useFrameProgress();
+  // Creating opens with the draft a closed creator left, which the saves before may have stored some of.
+  const draft = useSettledDraft(mode, !editToken, { app, assetService, failed: libraryFailed }, previews.removeMany);
+  const { settle } = draft;
 
   const submit = useCallback(async (): Promise<void> => {
-    if (!allowed || isSubmitting || saveBlocked || !assetService || !app || previews.previews.length === 0) return;
+    if (!allowed || isSubmitting || draft.phase !== 'settled' || !assetService || !app || previews.previews.length === 0) return;
     const total = previews.previews.length;
     setIsSubmitting(true);
     setSaveError('');
+    setSaveFailed(false);
     const savedTokens: SavedToken[] = [];
+    // Counted as batches register: a save that cannot tell whether it registered its last batch throws instead of counting.
+    let registered = 0;
     try {
-      const saved = await saveTokenPreviews({
+      const run = saveTokenPreviews({
         app,
         assetService,
         mode,
         previews: previews.previews,
         collection,
         tags: [],
-        onSaved: previews.removeMany,
+        onSaved: (ids) => { registered += ids.length; previews.removeMany(ids); },
+        onUnsettled: (unsettled) => keepUnsettledPreviews(mode, unsettled),
         signal,
         editToken,
         playerCharacters,
@@ -68,27 +86,49 @@ export function useCreatorSave({ app, assetService, mode, collection, editToken,
         onProgress: report,
         onTokensSaved: (tokens) => savedTokens.push(...tokens),
       });
-      if (saved > 0) app.workspace.trigger('atlas-vtt:refresh-assets');
-      if (saved === total) onSaved();
-      else if (saved > 0) setSaveError(t('creator.savedSome', { saved, total }));
+      // A creator open through a save in doubt ends as one opened after it does: the previews the library holds count as saved.
+      const saved = await (editToken ? run : keepCreatorSave(mode, run)).catch(async (error: unknown) => {
+        if (!(error instanceof AssetRegistrationUncertainError)) throw error;
+        return registered + await settle();
+      });
+      if (saved > 0) app.workspace.trigger(REFRESH_ASSETS);
+      // A save its creator's close stopped closes nothing: the creator open by now is another one.
+      if (signal.aborted) return;
+      if (saved === total) {
+        onSaved();
+      } else {
+        setSaveFailed(true);
+        // While a draft is in doubt the footer says so; "the others stay here" is not true of it once it settles or goes.
+        if (saved > 0 && !hasUnsettledPreviews(mode)) setSaveError(t('creator.savedSome', { saved, total }));
+      }
     } catch (error) {
+      setSaveFailed(true);
       setSaveError(error instanceof Error ? error.message : t('creator.savePreviewsFailed'));
-      if (error instanceof AssetRegistrationUncertainError) setSaveBlocked(true);
     } finally {
       // Tokens registered before a failure get their statblocks too.
       statblockRow.createFor(savedTokens);
       setIsSubmitting(false);
       clearProgress();
     }
-  }, [allowed, isSubmitting, saveBlocked, app, assetService, collection, editToken, mode, playerCharacters, onSaved, previews, signal, report, clearProgress, statblockRow]);
+  }, [allowed, isSubmitting, draft.phase, settle, app, assetService, collection, editToken, mode, playerCharacters, onSaved, previews, signal, report, clearProgress, statblockRow]);
 
   const clear = useCallback((): void => {
     setIsSubmitting(false);
     clearProgress();
     setSaveError('');
-    setSaveBlocked(false);
+    setSaveFailed(false);
   }, [clearProgress]);
 
   const saving = isSubmitting ? progress ?? { done: 0, total: previews.previews.length } : null;
-  return { isSubmitting, saveError, saveBlocked, saving, submit, clear };
+  return {
+    isSubmitting,
+    saveError: draft.phase === 'unknown' ? t('recovery.uncertain') : saveError,
+    saveFailed,
+    saveBlocked: draft.phase !== 'settled',
+    settling: draft.phase === 'waiting' || draft.phase === 'checking',
+    saving,
+    submit,
+    clear,
+    forget: draft.forget,
+  };
 }

@@ -1,4 +1,4 @@
-import React, { forwardRef, useId, useState } from 'react';
+import { forwardRef, useId, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Button } from '../../../packages/components/primitives/button';
 import type { StatblockTemplate, TemplateField } from '../../model/templateTypes';

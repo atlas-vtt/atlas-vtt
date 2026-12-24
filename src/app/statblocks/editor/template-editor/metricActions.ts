@@ -25,7 +25,7 @@ export function metricNumberName(template: StatblockTemplate, blockId: string, i
 /** One more number at the Metric's end (up to six), not named yet: its label is named on the card. */
 export function addNumber(session: EditorSession, blockId: string): EditOutcome {
   const template = session.getSnapshot().template;
-  if (metricBlock(template, blockId) && !canAddMetricNumber(template, blockId) && !session.getSnapshot().readOnly) {
+  if (metricBlock(template, blockId) && !canAddMetricNumber(template, blockId)) {
     return { announce: `${METRIC_FULL}.` };
   }
   return editTile(session, blockId, (now) => addMetricNumber(now, blockId), { announce: t('templateEditor.numberAdded') });

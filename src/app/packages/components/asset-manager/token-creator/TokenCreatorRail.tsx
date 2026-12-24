@@ -22,6 +22,8 @@ interface TokenCreatorRailProps {
   source: CreatorSource;
   onSourceChange: (source: CreatorSource) => void;
   sourceDisabled: boolean;
+  /** Which previews are still to be saved is not known yet: the rail counts none of them. */
+  settling: boolean;
   isEditing: boolean;
   isDragging: boolean;
   previews: TokenPreviewsApi;
@@ -49,12 +51,12 @@ export function TokenCreatorRail(props: TokenCreatorRailProps): React.JSX.Elemen
   const [pickFiles, setPickFiles] = useState(false);
   const zoomLabelId = useId();
 
-  const count = previews.previews.length;
+  const count = props.settling ? 0 : previews.previews.length;
   // Another source than images shows its list in the main pane and only a hint here, in place of the drop zone.
   const sourceHint = isEditing ? null
     : props.source === 'statblocks' && mode === 'token' ? t('creator.statblocksHint')
     : props.source === 'vault' ? t('vaultImages.hint') : null;
-  const selectedCount = previews.selectedIds.length;
+  const selectedCount = props.settling ? 0 : previews.selectedIds.length;
 
   const applyBatchScale = (scale: number): void => {
     const next = clampZoom(scale);
@@ -138,7 +140,7 @@ export function TokenCreatorRail(props: TokenCreatorRailProps): React.JSX.Elemen
 
       {props.statblocks?.offered && <StatblockRoleSelect row={props.statblocks} />}
 
-      <TagPicker hint={t('creator.tagsApply', { count: selectedCount })} available={availableTags} selected={selectedTags} onToggle={onToggleTag} onCreate={props.onCreateTag} disabled={props.tagsDisabled} />
+      <TagPicker {...(!props.settling && { hint: t('creator.tagsApply', { count: selectedCount }) })} available={availableTags} selected={selectedTags} onToggle={onToggleTag} onCreate={props.onCreateTag} disabled={props.tagsDisabled} />
 
       {mode === 'token' && selectedCount > 0 && (
         <section className="atlas-token-creator__section">

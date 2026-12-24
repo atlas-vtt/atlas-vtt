@@ -1,4 +1,5 @@
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
+import type { MapAsset, TokenAsset } from '../../../../services/AssetService';
 import type { CreatorMode, TokenPreview } from './types';
 
 /**
@@ -20,6 +21,20 @@ export interface CreatorDraft {
   conversions: ReadonlyMap<string, KeptConversion>;
 }
 
+/** A preview whose save may or may not have registered it, with the art that save stored for it. */
+export interface UnsettledPreview {
+  id: string;
+  art: string;
+  /** The record that save tried to register. */
+  record?: TokenAsset | MapAsset;
+}
+
+/**
+ * Where an unsettled preview stands: a record names its art and is on disk (`stored`), neither memory nor disk holds
+ * a record of its art (`unregistered`), or the two disagree or cannot be read (`unknown`).
+ */
+export type DraftStanding = 'stored' | 'unregistered' | 'unknown';
+
 /** The creator's own choices: the collection picked in it (for the collection it was opened in) and the statblock role. */
 export interface CreatorSettings {
   collection?: { openedFor: string; chosen: string };
@@ -30,6 +45,11 @@ export interface CreatorSettings {
 // Only saving it or Discard clears it.
 const drafts = new Map<CreatorMode, CreatorDraft>();
 const settings = new Map<CreatorMode, CreatorSettings>();
+// A save goes on for a moment after its creator closed, and a creator may open with the draft before it ends.
+const takers = new Map<CreatorMode, (ids: readonly string[]) => void>();
+const saves = new Map<CreatorMode, Promise<void>>();
+// Previews of a save that could not tell whether it registered them, until a creator opening asks the library.
+const unsettled = new Map<CreatorMode, readonly UnsettledPreview[]>();
 
 function revokePreviews(previews: readonly TokenPreview[]): void {
   for (const preview of previews) if (preview.previewUrl.startsWith('blob:')) URL.revokeObjectURL(preview.previewUrl);
@@ -46,9 +66,86 @@ export function keepCreatorDraft(mode: CreatorMode, draft: CreatorDraft): void {
   else drafts.set(mode, draft);
 }
 
-/** Forgets the draft without revoking its images: a creator that opened with it holds them now. */
-export function forgetCreatorDraft(mode: CreatorMode): void {
+/**
+ * Forgets the draft without revoking its images: the creator that opened with it holds them now, and
+ * `removeSaved` takes out those the closed creator's save stores later, until the returned release.
+ * Those it stored between that creator's render with `opened` and this take have left the draft already.
+ */
+export function takeCreatorDraft(mode: CreatorMode, opened: CreatorDraft, removeSaved: (ids: readonly string[]) => void): () => void {
+  const kept = new Set(drafts.get(mode)?.previews.map(p => p.id));
+  const saved = opened.previews.filter(p => !kept.has(p.id)).map(p => p.id);
   drafts.delete(mode);
+  takers.set(mode, removeSaved);
+  if (saved.length > 0) removeSaved(saved);
+  return () => { if (takers.get(mode) === removeSaved) takers.delete(mode); };
+}
+
+/** Previews a closed creator's save stored: they leave the creator that opened with its draft since, or else the draft. */
+export function dropSavedPreviews(mode: CreatorMode, ids: readonly string[]): void {
+  const taker = takers.get(mode);
+  if (taker) return taker(ids);
+  const draft = drafts.get(mode);
+  if (!draft) return;
+  const saved = new Set(ids);
+  revokePreviews(draft.previews.filter(p => saved.has(p.id)));
+  keepCreatorDraft(mode, {
+    ...draft,
+    previews: draft.previews.filter(p => !saved.has(p.id)),
+    conversions: new Map([...draft.conversions].filter(([id]) => !saved.has(id))),
+  });
+}
+
+/** Runs a creator's save, which a creator of this kind that opens before it ends waits for: it may store previews of the draft. */
+export function keepCreatorSave<T>(mode: CreatorMode, save: Promise<T>): Promise<T> {
+  const settled = save.then(() => undefined, () => undefined);
+  saves.set(mode, settled);
+  void settled.then(() => { if (saves.get(mode) === settled) saves.delete(mode); });
+  return save;
+}
+
+/** The save a creator of this kind runs, if one does; it settles once that save ended, whatever its outcome. */
+export function runningCreatorSave(mode: CreatorMode): Promise<void> | undefined {
+  return saves.get(mode);
+}
+
+/** Previews a save may or may not have registered: saving them again could register them twice. */
+export function keepUnsettledPreviews(mode: CreatorMode, previews: readonly UnsettledPreview[]): void {
+  unsettled.set(mode, [...(unsettled.get(mode) ?? []), ...previews]);
+}
+
+export function hasUnsettledPreviews(mode: CreatorMode): boolean {
+  return unsettled.has(mode);
+}
+
+function keepUnsettledOnly(mode: CreatorMode, left: readonly UnsettledPreview[]): void {
+  if (left.length > 0) unsettled.set(mode, left);
+  else unsettled.delete(mode);
+}
+
+/** Previews the GM took out of the creator: Create can no longer register them twice. */
+export function forgetUnsettledPreviews(mode: CreatorMode, ids: readonly string[]): void {
+  const removed = new Set(ids);
+  keepUnsettledOnly(mode, (unsettled.get(mode) ?? []).filter(preview => !removed.has(preview.id)));
+}
+
+/**
+ * Settles the unsettled previews by where each stands (`standingsOf`): the stored ones leave by `removeSaved`, as a
+ * closed creator's saved previews do, those no record names are previews like any other, and the others stay
+ * unsettled for the next creator that asks. So does a preview kept while this asks. Returns how many were stored.
+ */
+export async function settleCreatorDraft(
+  mode: CreatorMode,
+  standingsOf: (waiting: readonly UnsettledPreview[]) => Promise<ReadonlyMap<UnsettledPreview, DraftStanding>>,
+  removeSaved: (ids: readonly string[]) => void,
+): Promise<number> {
+  const waiting = unsettled.get(mode);
+  if (!waiting) return 0;
+  const standings = await standingsOf(waiting);
+  const known = new Set(waiting.filter(preview => standings.get(preview) === 'stored' || standings.get(preview) === 'unregistered'));
+  keepUnsettledOnly(mode, (unsettled.get(mode) ?? []).filter(preview => !known.has(preview)));
+  const stored = waiting.filter(preview => standings.get(preview) === 'stored').map(preview => preview.id);
+  if (stored.length > 0) removeSaved(stored);
+  return stored.length;
 }
 
 export function creatorSettings(mode: CreatorMode): CreatorSettings {
@@ -71,10 +168,12 @@ export function discardCreatorDraft(mode: CreatorMode): void {
   if (draft) revokePreviews(draft.previews);
   drafts.delete(mode);
   settings.delete(mode);
+  unsettled.delete(mode);
 }
 
 /** Every creator's draft, as when Atlas unloads. */
 export function discardCreatorDrafts(): void {
   for (const mode of [...drafts.keys()]) discardCreatorDraft(mode);
   settings.clear();
+  unsettled.clear();
 }

@@ -1,8 +1,5 @@
 import { useEffect, useRef } from 'react';
 
-/** How long a result stands, as a 3D panel (large or as a row) or as a card, before it leaves on its own. */
-export const ROLL_LINGER_MS = 10000;
-
 /**
  * Calls `onEnd` once `ms` have passed while not `paused`: a result's own timer (never an
  * animation callback). A pause keeps the time left and the timer goes on from there; a new `ms`

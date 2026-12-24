@@ -22,6 +22,7 @@ import { countOf, withCount } from './encounterPicks';
 import { useEncounterDraft } from './useEncounterDraft';
 import { encounterMetrics } from './encounterMetrics';
 import { useEncounterRoster } from './useEncounterRoster';
+import { REFRESH_ASSETS } from '../../../../services/assetEvents';
 
 const SKELETONS = ['a', 'b', 'c', 'd'];
 
@@ -74,7 +75,7 @@ export function EncounterBuilder({ app, assetService, collectionId, editEncounte
 
   const save = async (): Promise<void> => {
     if (!(await draft.save())) return;
-    app.workspace.trigger('atlas-vtt:refresh-assets');
+    app.workspace.trigger(REFRESH_ASSETS);
     onSaved();
     onClose();
   };

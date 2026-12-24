@@ -19,7 +19,6 @@ import { fieldByKey } from './fieldKeys';
 import { findBlock } from './treeQueries';
 import {
   HEADER_PART_IDS,
-  TEMPLATE_VERSION,
   type FieldKey,
   type FieldMeaning,
   type HeaderPartId,
@@ -223,11 +222,9 @@ export function withHeaderSettings(template: StatblockTemplate, header: Template
 /**
  * The template with a field for every part of its header: one it lacks is
  * added, in memory like a migration, and written with the next real edit. A
- * template that has them all comes back as the same object; one of a newer
- * format is read-only and is left as it is.
+ * template that has them all comes back as the same object.
  */
 export function withHeaderFields(template: StatblockTemplate): StatblockTemplate {
-  if (template.version > TEMPLATE_VERSION) return template;
   const missing = HEADER_PART_IDS
     .filter((id) => !fieldByKey(template.fields, headerKey(template.fields, id)))
     .map((id) => HEADER_PARTS[id].field);

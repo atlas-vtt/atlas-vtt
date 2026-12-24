@@ -9,4 +9,7 @@ export const picker: Translation = {
   'picker.search.notes': '搜索笔记',
   'picker.searchPlaceholder.bases': '搜索 Base…',
   'picker.searchPlaceholder.notes': '搜索笔记…',
+  'picker.none.books': '没有匹配「{query}」的书籍',
+  'picker.search.books': '搜索书籍',
+  'picker.searchPlaceholder.books': '搜索书籍…',
 };

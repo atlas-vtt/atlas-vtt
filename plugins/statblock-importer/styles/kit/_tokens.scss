@@ -1,0 +1,194 @@
+// The design tokens the importer and its kit use: spacing, radii, type, borders, layers, motion, sizes.
+
+$spacing-xs: 4px;
+$spacing-s:  8px;
+$spacing-m:  12px;
+$spacing-l:  16px;
+$spacing-xl: 24px;
+$spacing-2xl: 32px;
+$border-width-s: 1px;
+$border-width-m: 1.5px;
+$border-width-l: 2px;
+$border-opacity-subtle: 10%;
+$border-opacity-default: 18%;
+$border-opacity-strong: 30%;
+// The edge of a text field: the quiet tint of every border, a step stronger under the pointer; in use, the accent
+// softened, with a faint ring.
+$field-edge: color-mix(in oklch, var(--mono-100) $border-opacity-default, transparent);
+$field-edge-hover: color-mix(in oklch, var(--mono-100) $border-opacity-strong, transparent);
+$field-edge-focus: color-mix(in oklch, var(--interactive-accent) 60%, transparent);
+$field-focus-ring: 0 0 0 2px color-mix(in oklch, var(--interactive-accent) 12%, transparent);
+
+// Subtle shadow for cards and containers
+$shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.1);
+// A chosen row of a list (the active result of a search, the entry a reader is at): a neutral tint deeper than the
+// pointer's, the same under every theme, whose own chosen rows may take its accent.
+$row-chosen: color-mix(in oklch, var(--mono-100) 12%, transparent);
+
+// A segmented control's chosen option: lifted from the track by its fill, a soft shadow and a hairline in the quiet tint.
+$segmented-chosen-shadow: inset 0 0 0 $border-width-s color-mix(in oklch, var(--mono-100) $border-opacity-subtle, transparent), $shadow-sm;
+
+// Medium shadow for dropdowns and popovers (Obsidian's menu shadow)
+$shadow-md: var(--shadow-s);
+
+// Elevated shadow for modals and floating panels (Obsidian's modal shadow)
+$shadow-elevated: var(--shadow-l);
+
+// Obsidian's fixed UI type ramp. Use these instead of rem/px font sizes so the
+// plugin scales with the user's interface font settings.
+$font-ui-smaller: var(--font-ui-smaller); // 12px – captions, counts, shortcuts
+$font-ui-small:   var(--font-ui-small);   // 13px – labels, body UI text
+$font-ui-medium:  var(--font-ui-medium);  // 15px – section titles
+$font-ui-large:   var(--font-ui-large);   // 20px – modal titles
+$font-weight-normal:   var(--font-normal);
+$font-weight-medium:   var(--font-medium);
+$font-weight-semibold: var(--font-semibold);
+$z-sticky: 200;
+$z-modal: 400;
+$z-popover: 500;
+$transition-fast: 100ms;
+$transition-normal: 200ms;
+$transition-slow: 300ms;
+$transition-ease: cubic-bezier(0.4, 0, 0.2, 1);           // hover / colour changes
+$transition-ease-out: cubic-bezier(0.23, 1, 0.32, 1);     // entering elements, press release
+$transition-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); // on-screen movement
+$transition-press: 160ms;                                  // button press feedback
+$icon-xs: 12px;
+$icon-s:  16px;
+$icon-m:  20px;
+$icon-l:  24px;
+$icon-xl: 32px;
+
+// Atlas's corners, the same under every theme: a mark, a control, a surface and the pill. A surface's radius is not
+// chosen: it is a control's radius plus the inset its corner controls stand at plus the border, so a control in a
+// surface's corner runs concentric with it at its own radius, on all four of its corners alike. What stands the inset
+// inside a control (a switch's thumb, a segmented control's options) takes the control-inset radius the same way.
+$radius-s: 4px;
+$radius-m: 10px;
+$radius-full: 9999px;
+// How far a surface's corner controls stand inside its border, and the gap between them.
+$surface-inset: $spacing-xs;
+$surface-radius: $radius-m + $surface-inset + $border-width-m;
+$control-inset-radius: $radius-m - $surface-inset;
+
+// What is pressed takes Atlas's sizes, which a coarse pointer raises through custom properties Atlas sets on <body>.
+$button-height-s: var(--atlas-button-height-s, 24px);
+$button-height-l: var(--atlas-button-height-l, 40px);
+$input-height-m: var(--atlas-input-height-m, 36px);
+$input-height-l: 44px;
+$toggle-height-m: var(--atlas-toggle-m-height, 40px);
+// The smallest target of any pointer: WCAG 2.2, 2.5.8.
+$target-min: 24px;
+
+// Close button: the "×" of every panel. One size, and one gap to the panel's
+// border above and beside it, whatever the panel's size or radius.
+$close-button-size: var(--atlas-close-button-size, var(--input-height));
+$close-button-gap: $surface-inset;
+
+// A book panel's one inset, as Atlas's asset manager has one for its header, its sidebar rail and the controls in its
+// corners: the top row, the reader's bar, what stands in either side panel and the window buttons stand this far inside
+// the panel's border, and the two rows of controls this far apart. A control in the panel's corner is then no longer
+// concentric with its 14 px inner corner, which would leave it 2 px: it keeps a control's radius, as Atlas's own do
+// further in than `$surface-inset`.
+$panel-inset: $spacing-m;
+
+// A sidebar rail, as Atlas's asset manager lays out its own (`.atlas-asset-manager-sidebar-content`): its content inset
+// from the rail's edges, and the space between its sections.
+$sidebar-padding: $panel-inset;
+$sidebar-section-gap: $spacing-l;
+
+/// The layout Obsidian and its themes vary, fixed on every root of the importer as Atlas fixes it on its own:
+/// Obsidian changes corners, radii and control sizes for macOS (`body.mod-macos`) and a theme may change any of
+/// them, so without it the importer's controls and Obsidian's inside it would not match Atlas's. Colours stay the theme's.
+@mixin atlas-host-layout {
+  // Obsidian's scales
+  --radius-s: #{$radius-s};
+  --radius-m: #{$radius-m};
+  --radius-l: #{$surface-radius};
+  --radius-xl: #{$surface-radius};
+  --size-2-1: 2px;
+  --size-2-2: 4px;
+  --size-2-3: 6px;
+  --size-4-1: 4px;
+  --size-4-2: 8px;
+  --size-4-3: 12px;
+  --size-4-4: 16px;
+  --size-4-5: 20px;
+  --size-4-6: 24px;
+  --size-4-8: 32px;
+  --size-4-9: 36px;
+  --size-4-10: 40px;
+  --size-4-12: 48px;
+  --size-4-16: 64px;
+  --size-4-18: 72px;
+  --icon-xs: 14px;
+  --icon-s: 16px;
+  --icon-m: 16px;
+  --icon-l: 18px;
+  --icon-xl: 32px;
+  // Atlas' control height: fields, small buttons, menu and select rows, tabs. A coarse pointer raises it.
+  --input-height: var(--atlas-control-height, 30px);
+
+  // The shapes and sizes `body.mod-macos` changes, at Obsidian's default for every other platform.
+  // Its colours are left alone: a theme sets those, and its own values win on macOS too.
+  --corner-shape: round;
+  // Atlas' controls are flat; Obsidian bevels buttons and inputs everywhere but on macOS.
+  --input-shadow: none;
+  --input-shadow-hover: none;
+  // Except the corners of controls: inside Atlas whatever Obsidian draws as a control (an input, a
+  // button, an icon button) takes Atlas' control radius, never Obsidian's 5 px or 4 px.
+  --clickable-icon-radius: var(--radius-m);
+  --input-radius: var(--radius-m);
+  --input-icon-inset: var(--size-4-1);
+  --modal-radius: var(--radius-l);
+  --search-input-radius: var(--input-radius);
+  --search-input-corner-shape: var(--input-corner-shape);
+  --slider-thumb-border-width: 0.5px;
+  --slider-thumb-width: 18px;
+  --slider-thumb-opacity-active: 1;
+  --slider-thumb-height-active: var(--slider-thumb-height);
+  --slider-thumb-width-active: var(--slider-thumb-width);
+  --slider-thumb-y-active: var(--slider-thumb-y);
+  --tab-radius: var(--radius-s);
+  --toggle-width: 40px;
+  --toggle-radius: 18px;
+  --toggle-thumb-radius: 18px;
+  --toggle-thumb-height: 18px;
+  --toggle-thumb-width: 18px;
+  --toggle-thumb-opacity-active: 1;
+  --toggle-s-width: 34px;
+  --toggle-s-thumb-height: 15px;
+  --toggle-s-thumb-width: 15px;
+
+  // Obsidian resolves these from the ones above where it declares them, on <body>, and inherits the
+  // result, so inside Atlas they must be declared again to follow Atlas' values (Obsidian 1.15).
+  --bases-cards-corner-shape: var(--corner-shape);
+  --bases-cards-radius: var(--radius-m);
+  --bases-embed-border-radius: var(--radius-s);
+  --bases-kanban-card-corner-shape: var(--corner-shape);
+  --bases-kanban-card-radius: var(--radius-m);
+  --bases-kanban-column-radius: var(--radius-m);
+  --bases-table-container-border-radius: var(--radius-s);
+  --button-corner-shape: var(--corner-shape);
+  --button-radius: var(--input-radius);
+  --callout-radius: var(--radius-s);
+  --checkbox-radius: var(--radius-s);
+  --code-radius: var(--radius-s);
+  --embed-action-radius: var(--clickable-icon-radius);
+  --embed-actions-corner-shape: var(--corner-shape);
+  --embed-actions-radius: calc(var(--embed-action-radius) + var(--embed-actions-padding));
+  --footnote-radius: var(--radius-s);
+  --input-corner-shape: var(--corner-shape);
+  --menu-corner-shape: var(--corner-shape);
+  --menu-radius: var(--radius-m);
+  --mermaid-radius: var(--radius-s);
+  --metadata-property-corner-shape: var(--corner-shape);
+  --metadata-property-corner-shape-focus: var(--corner-shape);
+  --metadata-property-corner-shape-hover: var(--corner-shape);
+  --notice-corner-shape: var(--corner-shape);
+  --notice-radius: var(--radius-m);
+  --scrollbar-radius: var(--radius-l);
+  --setting-items-radius: var(--radius-l);
+  --tooltip-corner-shape: var(--corner-shape);
+  --tooltip-radius: var(--radius-l);
+}

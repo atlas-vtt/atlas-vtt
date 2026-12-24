@@ -97,7 +97,7 @@ class Adoption {
     const id = this.metadata.assets[ownId] ? recoveredId(type, path) : ownId;
     const base: BaseAsset = { ...baseOf(payload, id, collection, stringOr(payload.name, prettifyIdentifier(ownId)), this.now), filePath: path };
     if (type === 'encounter' || type === 'player') {
-      const tokens = parseGroupTokenRefs(payload.tokens);
+      const tokens = parseGroupTokenRefs(payload.tokens, path);
       this.add({ ...base, type, tokens, data: { ...payload, tokens } }, path);
     } else {
       this.add({ ...base, type, data: payload }, path);

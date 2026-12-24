@@ -29,9 +29,9 @@ function listener<E>(listeners: DraggableSyntheticListeners, name: 'onPointerDow
  * 150 blocks need no 150 registrations and the card's renderer stays free of
  * dnd-kit. The pointer never drags from here.
  */
-export function useCanvasKeyDrag(stageRef: { readonly current: HTMLElement | null }, enabled: boolean): { onKeyDown: Handler<KeyboardEvent> } {
+export function useCanvasKeyDrag(stageRef: { readonly current: HTMLElement | null }): { onKeyDown: Handler<KeyboardEvent> } {
   const [data] = useState<DragData>(() => ({ source: null }));
-  const { listeners, setNodeRef, setActivatorNodeRef } = useDraggable({ id: 'atlas-te-canvas-block', data, disabled: !enabled });
+  const { listeners, setNodeRef, setActivatorNodeRef } = useDraggable({ id: 'atlas-te-canvas-block', data });
   return {
     onKeyDown: (event) => {
       const target = event.target as Element;
@@ -54,9 +54,9 @@ export function useCanvasKeyDrag(stageRef: { readonly current: HTMLElement | nul
  * threshold drags the block it stands beside; a press that does not is a
  * click, which opens the block's menu.
  */
-export function useBlockHandleDrag(stage: HTMLElement | null, enabled: boolean): (blockId: string, event: PointerEvent) => void {
+export function useBlockHandleDrag(stage: HTMLElement | null): (blockId: string, event: PointerEvent) => void {
   const [data] = useState<DragData>(() => ({ source: null }));
-  const { listeners, setNodeRef, setActivatorNodeRef } = useDraggable({ id: 'atlas-te-block-handle', data, disabled: !enabled });
+  const { listeners, setNodeRef, setActivatorNodeRef } = useDraggable({ id: 'atlas-te-block-handle', data });
   return (blockId, event) => {
     const frame = stage ? blockFrame(stage, blockId) : null;
     const button = event.currentTarget as HTMLElement | null;

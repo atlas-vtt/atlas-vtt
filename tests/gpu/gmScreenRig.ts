@@ -111,7 +111,7 @@ export function control(leaf: HTMLElement, session: GmScreenSession, account: Ac
   const header = leaf.querySelector<HTMLElement>('.atlas-dm-screen-header')!;
   const host = header.appendChild(document.createElement('div'));
   host.style.display = 'contents';
-  render(createElement(GmScreenControl), { container: host });
+  render(createElement(GmScreenControl, { viewStore: {} }), { container: host });
 }
 
 /** A screenshot once every entrance has run. */

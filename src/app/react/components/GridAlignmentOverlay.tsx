@@ -178,6 +178,8 @@ export function GridAlignmentOverlay({ onClose }: GridAlignmentOverlayProps): Re
     if (level) {
       // The scene's grid stays; the level's image is fitted to it, and what stands on that level follows
       if (!applyLevelAlignment(store, level, result, view?.renderer?.getMapImage?.()?.imageSize)) return;
+      // The grid shown is still the one measured on the image drawn on its own; the scene's grid did not change, so nothing else redraws it.
+      view?.renderer?.cancelGridAlignment?.();
       controllerRef.current?.destroy();
       controllerRef.current = null;
       onClose();

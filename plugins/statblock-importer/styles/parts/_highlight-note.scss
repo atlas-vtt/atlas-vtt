@@ -1,0 +1,307 @@
+// A highlight's note in its popover and under its row in the side panel, and the sign on the page that it carries one.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+@use 'reader' as reader;
+
+/// The note's width: room for a line of prose, inside the narrowest panel.
+$note-width: 320px;
+/// Past this height the note scrolls under Atlas's scrollbar.
+$note-height: 260px;
+
+@mixin highlight-note {
+  .asi-importer {
+    // Part of the popover's own surface: no box of its own inside it, adopting the user's Obsidian Markdown editor
+    // settings (`--font-text`, `--font-text-size`, `--line-height-normal`, theme colors) consistently whether focused
+    // or unfocused.
+    .asi-reader-note {
+      --file-margins: 0px;
+      box-sizing: border-box;
+      width: min(#{$note-width}, 70vw);
+      max-height: $note-height;
+      overflow-y: auto;
+      color: var(--text-normal);
+      font-family: var(--font-text);
+      font-size: var(--font-text-size);
+      line-height: var(--line-height-normal);
+      white-space: normal;
+      user-select: text;
+      cursor: text;
+
+      &:focus,
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
+    }
+
+    // Obsidian's editor brings its own page chrome (heights, page padding, gutters): strip only that framing so it lies
+    // flush inside the popover while leaving the user's editor font, size, line height, and theme colors intact.
+    .asi-reader-note .asi-reader-note__editor {
+      .markdown-source-view,
+      .markdown-source-view.mod-cm6,
+      .cm-editor,
+      .cm-scroller,
+      .cm-sizer {
+        height: auto;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        border: none;
+        background: none;
+        box-shadow: none;
+        outline: none;
+      }
+
+      .markdown-source-view.mod-cm6 .cm-scroller {
+        padding: 0;
+      }
+
+      .cm-content {
+        min-height: 1lh;
+        padding: 0;
+      }
+
+      .cm-line {
+        padding-inline: 0;
+      }
+
+      .cm-sizer {
+        max-width: none;
+      }
+
+      .cm-gutters {
+        display: none;
+      }
+
+      .cm-editor.cm-focused,
+      .cm-content:focus,
+      .cm-content:focus-visible {
+        border: none;
+        outline: none;
+        box-shadow: none;
+      }
+    }
+
+    // The field written in where Obsidian's editor is not to be had: same typography and compact height as the editor.
+    .asi-reader-note .asi-reader-note__field {
+      &,
+      &:hover,
+      &:focus,
+      &:focus-visible {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 1lh;
+        margin: 0;
+        padding: 0;
+        border: none;
+        background: none;
+        box-shadow: none;
+        outline: none;
+        resize: none;
+        color: var(--text-normal);
+        font: inherit;
+        line-height: inherit;
+        field-sizing: content;
+      }
+    }
+
+    // A note newly opened empty gets room to type; an existing short note stays compact without blank lines under it.
+    .asi-reader-note[data-fresh] {
+      .asi-reader-note__field,
+      .asi-reader-note__editor .cm-scroller,
+      .asi-reader-note__editor .cm-content {
+        min-height: 3lh;
+      }
+    }
+
+    // Constant-size sticky-note badge perched on the outer top-right corner of a noted highlight: stays crisp and
+    // legible on headings and fine body text alike, outside the SVG multiply/screen blend layer.
+    .asi-reader-note-badge {
+      position: absolute;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      width: 18px;
+      height: 18px;
+      min-height: 0;
+      padding: 0;
+      border: none;
+      border-radius: 5px;
+      transform: translate(-35%, -35%);
+      box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+      cursor: pointer;
+      transition: transform $transition-fast $transition-ease-out, box-shadow $transition-fast $transition-ease;
+
+      svg {
+        width: 11px;
+        height: 11px;
+        stroke-width: 2.25;
+      }
+
+      @each $name, $colour in reader.$highlights {
+        &[data-color='#{$name}'] {
+          background: color-mix(in oklch, #{$colour} 72%, white);
+          color: color-mix(in oklch, #{$colour} 36%, black);
+          box-shadow:
+            0 1px 3px rgb(0 0 0 / 0.18),
+            inset 0 0 0 1px color-mix(in oklch, color-mix(in oklch, #{$colour} 40%, black) 28%, transparent);
+        }
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          transform: translate(-35%, -35%) scale(1.12);
+          box-shadow: 0 2px 6px rgb(0 0 0 / 0.24);
+        }
+      }
+
+      &:active {
+        transform: translate(-35%, -35%) scale(0.96);
+      }
+
+      &[data-open] {
+        transform: translate(-35%, -35%) scale(1.06);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--interactive-accent);
+        outline-offset: 1px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+
+        &:hover,
+        &:active,
+        &[data-open] {
+          transform: translate(-35%, -35%);
+        }
+      }
+    }
+
+    // Never catch drags while the user is selecting text across the page.
+    .asi-reader-page[data-selecting] .asi-reader-note-badge {
+      pointer-events: none;
+    }
+
+    .asi-reader-page[data-tone='dark'] .asi-reader-note-badge {
+      @each $name, $colour in reader.$highlights {
+        &[data-color='#{$name}'] {
+          background: color-mix(in oklch, #{$colour} 36%, #1f1f1f);
+          color: color-mix(in oklch, #{$colour} 86%, white);
+          box-shadow:
+            0 1px 4px rgb(0 0 0 / 0.45),
+            inset 0 0 0 1px color-mix(in oklch, #{$colour} 55%, transparent);
+        }
+      }
+    }
+
+    // In the side panel's list, a highlight's row holds its note under its name, on the same ground: the note takes a
+    // line of its own, and a press on it tints the whole row as one on the name does.
+    .asi-reader-side__highlight {
+      flex-wrap: wrap;
+      @include atlas-row-pressed-by('.asi-reader-side__note > .asi-reader-side__note-go');
+
+      // However long the name, the rename button stays beside it rather than wrapping under it.
+      > .asi-reader-side__row {
+        flex-basis: 0;
+      }
+    }
+
+    // Where the highlight's text begins, past its swatch.
+    .asi-reader-side__note {
+      display: flex;
+      flex: 0 0 100%;
+      flex-direction: column;
+      align-items: flex-start;
+      box-sizing: border-box;
+      min-width: 0;
+      padding: 0 $spacing-s $spacing-xs calc(#{$spacing-s * 2} + #{reader.$swatch});
+    }
+
+    .asi-reader-side__note-go {
+      &,
+      &:hover,
+      &:focus,
+      &:focus-visible,
+      &:active {
+        display: block;
+        width: 100%;
+        height: auto;
+        padding: 0;
+        border: none;
+        background: transparent;
+        @include atlas-row-body;
+        box-shadow: none;
+        outline: none;
+        color: var(--text-muted);
+        font-size: $font-ui-smaller;
+        line-height: 1.4;
+        text-align: start;
+        white-space: normal;
+      }
+    }
+
+    .asi-reader-side__note-text {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+
+      &[data-open] {
+        display: block;
+      }
+
+      .asi-side-match {
+        color: var(--text-normal);
+      }
+    }
+
+    .asi-reader-side__note-more {
+      &,
+      &:hover,
+      &:focus,
+      &:focus-visible,
+      &:active {
+        height: auto;
+        margin-top: $spacing-xs * 0.5;
+        padding: 0;
+        border: none;
+        background: none;
+        box-shadow: none;
+        outline: none;
+        color: var(--text-faint);
+        font-size: $font-ui-smaller;
+        font-weight: $font-weight-medium;
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          color: var(--text-normal);
+        }
+      }
+    }
+
+    // The notice's way to take back what it tells of.
+    .asi-notice__undo {
+      &,
+      &:hover {
+        margin-inline-start: $spacing-xs;
+        padding: 0;
+        border: none;
+        background: none;
+        box-shadow: none;
+        color: var(--text-normal);
+        font: inherit;
+        font-weight: $font-weight-semibold;
+        text-decoration: underline;
+        cursor: pointer;
+      }
+    }
+  }
+}

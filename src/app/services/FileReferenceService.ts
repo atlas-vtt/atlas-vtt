@@ -14,6 +14,7 @@ import { workSlices } from '../utils/workSlices';
 import { mayNameMoves } from './movedPathNeedles';
 import { followMapMemories } from '../campaigns/exploredFolders';
 import { isScenePath } from '../utils/sceneFiles';
+import { REFRESH_ASSETS } from './assetEvents';
 
 /**
  * Propagates file path changes (renames/moves) across all storage layers:
@@ -65,7 +66,7 @@ export class FileReferenceService {
     const assetService = AssetService.getInstance(this.app);
     await assetService.initialize();
     if (await assetService.followCollectionFolderRename(oldPath, newPath)) {
-      this.app.workspace.trigger('atlas-vtt:refresh-assets');
+      this.app.workspace.trigger(REFRESH_ASSETS);
     }
   }
 

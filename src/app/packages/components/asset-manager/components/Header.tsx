@@ -1,13 +1,12 @@
 import React, { useRef } from 'react';
 import {
-  Plus, ChevronLeft, ChevronRight, FolderPlus, PanelLeft,
-  Map as MapIcon, Swords, Castle,
+  Plus, ChevronLeft, FolderPlus, PanelLeft,
+  Map as MapIcon, Swords, Castle, BookPlus,
 } from 'lucide-react';
 import { Button } from '../../primitives/button';
 import { LabelTooltip } from '../../primitives/tooltip';
 import type { App } from 'obsidian';
 import type { Tab } from '../types';
-import type { SelectionState } from '../hooks/useSelectionHandlers';
 import { HeaderMenu, type HeaderMenuHandle } from './HeaderMenu';
 import { modShortcut } from '../utils/modShortcut';
 import { HeaderSearch } from './HeaderSearch';
@@ -15,6 +14,7 @@ import type { FilterSearch } from '../hooks/useFilterSearch';
 import { useHeaderCompaction } from '../hooks/useHeaderCompaction';
 import { TabSwitcher } from './TabSwitcher';
 import { ArmariumActions } from './ArmariumActions';
+import { StepButton } from './LocationBar';
 import { CollectionGlyph } from './collectionGlyph';
 import { TokenIcon } from '../../../../react/components/TokenIcon';
 import { tabHasFolders } from '../utils/tabKinds';
@@ -30,27 +30,24 @@ export interface HeaderProps {
   query: FilterSearch;
   activeTab: Tab;
   onTabChange: (tab: Tab) => void;
-  assetCounts: Record<Tab, number> | null;
-  /** The collection could not be loaded: the tabs show no count and wait for none. */
-  countsFailed?: boolean;
   onCreateTokens?: () => void;
   onCreateMap?: () => void;
   /** Opens the dungeon generator in a tab of its own. */
   onGenerateDungeon?: () => void;
   onCreateEncounter?: () => void;
+  /** Has the book provider ask for a PDF and shows the Books tab; the menu offers it only while a provider is registered. */
+  onImportBook?: (() => void) | null;
   onCreateCollection?: () => void;
   onCreateFolder: () => void;
   /** Opens the Create menu from the manager's Cmd/Ctrl+N (`useAssetManagerShortcuts`). */
   createMenu?: React.Ref<HeaderMenuHandle>;
   sidebarToggleLabel: string;
   onToggleSidebar: () => void;
-  sel: Pick<
-    SelectionState,
-    'navigationHistory' | 'handleNavigateBack' | 'handleNavigateForward'
-  >;
   /**
-   * Set while the Armarium is shown: no tab is current, Back leads to the library, and the store's actions stand
-   * where the search and Create do, which belong to the library.
+   * Set while the Armarium is shown: no tab is current, and the store's actions stand where the search and Create do,
+   * which belong to the library. Its Back to the library leads them: the folders' Back and Forward stand in the
+   * library's location row, which the store has none of, and a Back on the left would move the tabs under the
+   * pointer that just chose the store.
    */
   armarium?: { onBack: () => void; onReload: () => void; page: string; onShare: (what: ShareWhat) => void } | undefined;
   /** Shows the Armarium: the last place of the tab strip, current while `armarium` is set. */
@@ -60,7 +57,7 @@ export interface HeaderProps {
 }
 
 /**
- * One-row toolbar: navigation on the left, asset type (and the Armarium) in the
+ * One-row toolbar: the sidebar toggle on the left, asset type (and the Armarium) in the
  * centre, search and create on the right. When its controls do not fit, the
  * tabs and the search fold into a menu and a button (`useHeaderCompaction`),
  * so they never overlap.
@@ -72,23 +69,20 @@ export function Header({
   query,
   activeTab,
   onTabChange,
-  assetCounts,
-  countsFailed = false,
   onCreateTokens,
   onCreateMap,
   onGenerateDungeon,
   onCreateEncounter,
+  onImportBook,
   onCreateCollection,
   onCreateFolder,
   createMenu,
   sidebarToggleLabel,
   onToggleSidebar,
-  sel,
   armarium,
   onShowArmarium,
   pick,
 }: HeaderProps): React.JSX.Element {
-  const backLabel = armarium ? t('armarium.backToLibrary') : t('common.back');
   const toolbarRef = useRef<HTMLDivElement>(null);
   useHeaderCompaction(toolbarRef);
 
@@ -102,31 +96,8 @@ export function Header({
               size="icon"
               className="atlas-am-icon-btn atlas-sidebar-toggle-btn"
               onClick={onToggleSidebar}
-              aria-label={sidebarToggleLabel}
             >
               <PanelLeft />
-            </Button>
-          </LabelTooltip>
-          <LabelTooltip label={backLabel}>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="atlas-am-icon-btn"
-              onClick={armarium ? armarium.onBack : sel.handleNavigateBack}
-              disabled={armarium === undefined && !sel.navigationHistory.canGoBack()}
-            >
-              <ChevronLeft />
-            </Button>
-          </LabelTooltip>
-          <LabelTooltip label={t('am.header.forward')}>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="atlas-am-icon-btn"
-              onClick={sel.handleNavigateForward}
-              disabled={armarium !== undefined || !sel.navigationHistory.canGoForward()}
-            >
-              <ChevronRight />
             </Button>
           </LabelTooltip>
         </div>
@@ -134,11 +105,12 @@ export function Header({
         <div className="atlas-am-toolbar-center">
           {pick
             ? <h2 className="atlas-am-pick-title">{pick.title}</h2>
-            : <TabSwitcher activeTab={armarium ? null : activeTab} onTabChange={onTabChange} assetCounts={assetCounts} countsFailed={countsFailed} onShowArmarium={onShowArmarium} />}
+            : <TabSwitcher activeTab={armarium ? null : activeTab} onTabChange={onTabChange} onShowArmarium={onShowArmarium} />}
         </div>
 
         {armarium ? (
           <div className="atlas-am-toolbar-right atlas-am-toolbar-right--armarium">
+            <StepButton label={t('armarium.backToLibrary')} icon={ChevronLeft} onClick={armarium.onBack} />
             <ArmariumActions onReload={armarium.onReload} page={armarium.page} onShare={armarium.onShare} />
           </div>
         ) : (
@@ -162,7 +134,8 @@ export function Header({
                 { key: 'map', label: t('am.header.addMap'), icon: <MapIcon />, onSelect: onCreateMap },
                 { key: 'dungeon', label: t('am.header.generateDungeon'), icon: <Castle />, onSelect: onGenerateDungeon },
                 { key: 'encounter', label: t('am.header.createEncounter'), icon: <Swords />, onSelect: onCreateEncounter },
-                { key: 'folder', label: t('am.header.newFolder'), icon: <FolderPlus />, disabled: !tabHasFolders(activeTab), onSelect: onCreateFolder },
+                ...(onImportBook ? [{ key: 'book', label: t('am.header.importBook'), icon: <BookPlus />, onSelect: onImportBook }] : []),
+                { key: 'folder', label: t('am.header.newFolder'), icon: <FolderPlus />, disabled: !tabHasFolders(activeTab) || (activeTab === 'books' && !onImportBook), onSelect: onCreateFolder },
                 { key: 'collection', label: t('am.header.createCollection'), icon: <CollectionGlyph />, separated: true, onSelect: onCreateCollection },
               ]}
             />}

@@ -22,6 +22,7 @@ interface CreateSceneModalProps {
   // Optional prefill when invoked from double-clicking a map
   backgroundPath?: string | null;
   defaultName?: string;
+  defaultTags?: readonly string[] | undefined;
 }
 
 export default function CreateSceneModal({
@@ -31,40 +32,32 @@ export default function CreateSceneModal({
   assetService,
   onSceneCreated,
   backgroundPath,
-  defaultName
+  defaultName,
+  defaultTags,
 }: CreateSceneModalProps): React.JSX.Element | null {
-  const [sceneName, setSceneName] = useState('');
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  const [sceneName, setSceneName] = useState(() => (isOpen ? (defaultName ?? '') : ''));
   const [isCreating, setIsCreating] = useState(false);
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [selectedTags, setSelectedTags] = useState<string[]>(() => (isOpen && defaultTags ? Array.from(new Set(defaultTags)) : []));
   const { tags, createTag, isCreatingTag } = useAssetTags(assetService, isOpen, selectedCollection, 'maps');
   const inputRef = useRef<HTMLInputElement>(null);
   const nameId = useId();
   const { app } = useAtlasUI();
-  const [hasSetDefaultName, setHasSetDefaultName] = useState(false);
+
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    setSceneName(isOpen ? (defaultName ?? '') : '');
+    setSelectedTags(isOpen && defaultTags ? Array.from(new Set(defaultTags)) : []);
+  }
 
   useEffect(() => {
-    if (isOpen && inputRef.current) {
-      // Prefill from defaults if provided (only once per modal open)
-      if (defaultName && !hasSetDefaultName) {
-        setSceneName(defaultName);
-        setHasSetDefaultName(true);
-        // Select all text only when first setting the default name
-        window.setTimeout(() => {
-          inputRef.current?.select();
-        }, 0);
-      }
-      inputRef.current.focus();
+    if (!isOpen || !inputRef.current) return;
+    inputRef.current.focus();
+    if (defaultName) {
+      const timer = window.setTimeout(() => { inputRef.current?.select(); }, 0);
+      return () => { window.clearTimeout(timer); };
     }
-  }, [isOpen, defaultName, hasSetDefaultName]);
-  
-  // Reset the flag when modal closes
-  useEffect(() => {
-    if (!isOpen) {
-      setHasSetDefaultName(false);
-      setSceneName(''); // Clear the name when closing
-      setSelectedTags([]);
-    }
-  }, [isOpen]);
+  }, [isOpen, defaultName]);
 
   // Handle Escape key globally
   useEffect(() => {

@@ -78,4 +78,5 @@ export const settings: Translation = {
   'settings.updates.update': 'Mettre à jour',
   'settings.updates.viewChangelog': 'Voir le journal des modifications',
   'settings.updates.whatsNew': 'Nouveautés',
+  'settings.optionalTabs.heading': 'Onglets facultatifs',
 };

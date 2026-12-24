@@ -18,7 +18,7 @@ import { readTemplateBody, templateBodyFile } from '../library/templateBodyNotes
 import { TEMPLATE_EXTENSION, indexTemplateFiles, readTemplateFile, templateName } from '../library/templateFiles';
 import { findCode, stripCode } from '../model/fsCodeKeys';
 import type { LibraryTemplate } from '../model/resolvedTypes';
-import { isBuiltInTemplateId, type TemplateId } from '../model/templateTypes';
+import { TEMPLATE_VERSION, isBuiltInTemplateId, type TemplateId } from '../model/templateTypes';
 import { cachedTemplateId } from '../notes/statblockSource';
 import { withoutProvenance } from '../../services/itemBundle/itemProvenance';
 
@@ -90,7 +90,7 @@ export async function cleanTemplate(path: string, text: string, body: string | n
   const json = hasCode ? stripCode(own) : own;
   if (!isRecord(json)) return null;
   const result = parseTemplate(json);
-  if (!result.template || (result.status !== 'ok' && result.status !== 'newer')) return null;
+  if (!result.template || result.status !== 'ok') return null;
   const name = templateName(path);
   return {
     path,
@@ -100,8 +100,18 @@ export async function cleanTemplate(path: string, text: string, body: string | n
     json,
     body: bodyText(body),
     fingerprint: await templateFingerprint(json, bodyText(body)),
-    entry: { template: withHeader(migrateTemplate(result.template)), name, status: result.status, builtIn: false, path },
+    entry: { template: withHeader(migrateTemplate(result.template)), name, builtIn: false, path },
   };
+}
+
+/**
+ * A vault template as every export and share packs it (`cleanTemplate`), numbered `TEMPLATE_VERSION`
+ * whatever its file says, so a number raised by hand never travels on.
+ */
+export async function outgoingTemplate(path: string, text: string, body: string | null): Promise<PackedTemplate | null> {
+  const packed = await cleanTemplate(path, text, body);
+  if (!packed || packed.json.version === TEMPLATE_VERSION) return packed;
+  return cleanTemplate(path, `${JSON.stringify({ ...packed.json, version: TEMPLATE_VERSION }, null, 2)}\n`, body);
 }
 
 /**
@@ -111,7 +121,7 @@ export async function cleanTemplate(path: string, text: string, body: string | n
  */
 export async function packTemplateFile(path: string, content: ArrayBuffer, body: string | null = null): Promise<{ text: string; installed: InstalledTemplate } | null> {
   const text = new TextDecoder().decode(content);
-  const packed = await cleanTemplate(path, text, body);
+  const packed = await outgoingTemplate(path, text, body);
   const own = parseJson(text);
   if (!packed || !isRecord(own)) return null;
   const installed = { localId: packed.id, target: path, source: packed.fingerprint, installed: await templateFingerprint(own, packed.body) };

@@ -1,13 +1,13 @@
 import { type App } from 'obsidian';
 import type { AssetService } from '../../../../services/AssetService';
 import type { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
-import { writeAssetImage } from '../../../../services/assetImageFiles';
+import { replaceStoredArt, type StoredArt } from '../../../../services/storedArt';
 import { transferAssets } from '../../../../services/assetTransfer/assetTransfer';
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
 import { prebuildMosaicCanvasAt } from '../../../../pixi/mosaicCanvas/prebuildMosaicCanvas';
 import { cropReset } from './cropMath';
 import { prepareSaveImage, type SaveImageContext } from './prepareSaveImages';
-import { overwriteStoredImage, storedImageFile } from './storedTokenImage';
+import { storedImageFile } from './storedTokenImage';
 import type { EditTokenInput, TokenPreview } from './types';
 import { t } from '../../../../i18n';
 import { showNotice } from '../../../../ui/notice';
@@ -39,8 +39,16 @@ function cropsStoredImage(preview: TokenPreview, editToken: EditTokenInput): boo
  */
 export async function saveEditedPreview(save: EditedPreviewSave): Promise<number> {
   const { app, assetService, thumbnails, editToken, preview, tags, collectionId, mode } = save;
-  let imagePath = editToken.imagePath ?? editToken.imageUrl;
-  let thumbnailPath: string | undefined;
+  /** Names the edit in the asset's record, with the art that replaced its own; returns the thumbnail it named before. */
+  const record = async (replaced?: StoredArt): Promise<string | undefined> => {
+    const before = await assetService.getAssetById(editToken.id);
+    await assetService.updateAsset(editToken.id, {
+      name: preview.name, imagePath: replaced?.imagePath ?? editToken.imagePath ?? editToken.imageUrl,
+      showRing: preview.showRing !== false, size: preview.size, tags: preview.tags ?? tags,
+      ...(replaced && { thumbnailPath: replaced.thumbnailPath }),
+    });
+    return before?.type === 'token' || before?.type === 'map' ? before.thumbnailPath : undefined;
+  };
   const source = preview.file ?? (cropsStoredImage(preview, editToken) ? await storedImageFile(app, editToken) : null);
   if (source) {
     let prepared: ProcessedImage;
@@ -51,19 +59,14 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<number
       showNotice(t(`creator.${mode}.optimizeFailed`, { name: preview.name }));
       return 0;
     }
-    const data = await prepared.image.arrayBuffer();
-    imagePath = await overwriteStoredImage(app, editToken.imagePath, data, source.name) ?? await writeAssetImage(app, preview.name, data, source.name);
-    thumbnailPath = await thumbnails.tryThumbnailForImage(imagePath, prepared.thumbnail);
-    if (mode === 'map') prebuildMosaicCanvasAt(app, imagePath);
+    const art = { storedPath: editToken.imagePath, name: preview.name, bytes: await prepared.image.arrayBuffer(), keptName: source.name, thumbnail: prepared.thumbnail };
+    await replaceStoredArt(app, thumbnails, art, async (replaced) => {
+      if (mode === 'map') prebuildMosaicCanvasAt(app, replaced.imagePath);
+      return record(replaced);
+    });
+  } else {
+    await record();
   }
-  const before = await assetService.getAssetById(editToken.id);
-  const previousThumbnail = before?.type === 'token' || before?.type === 'map' ? before.thumbnailPath : undefined;
-  await assetService.updateAsset(editToken.id, {
-    name: preview.name, imagePath, showRing: preview.showRing !== false, size: preview.size, tags: preview.tags ?? tags,
-    ...(source && { thumbnailPath }),
-  });
-  // A new image path (an upload, or stored art renamed to its new format) gets a thumbnail of its own
-  if (source && previousThumbnail && previousThumbnail !== thumbnailPath) await thumbnails.tryDiscard(previousThumbnail);
   const stored = await assetService.getAssetById(editToken.id);
   if (stored && stored.collection !== collectionId) {
     await transferAssets(app, assetService, { assetIds: [editToken.id], targetCollectionId: collectionId, mode: 'move' });

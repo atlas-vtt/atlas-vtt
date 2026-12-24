@@ -6,6 +6,7 @@ import type { PartyMember } from '../types/collectionSettingsTypes';
 import type { InitiativeEntry } from '../types/initiativeTypes';
 import { mapParty } from './mapParty';
 import { partyEntryChanges } from './party';
+import { COLLECTION_SETTINGS_CHANGED } from '../services/assetEvents';
 
 /** The party of the collection the view's map belongs to; follows edits to the collection's settings. */
 export function useMapParty(): PartyMember[] {
@@ -16,7 +17,7 @@ export function useMapParty(): PartyMember[] {
   const [settingsSaves, setSettingsSaves] = useState(0);
   useEffect(() => {
     if (!app) return;
-    const ref = app.workspace.on('atlas-vtt:collection-settings-changed', () => setSettingsSaves((value) => value + 1));
+    const ref = app.workspace.on(COLLECTION_SETTINGS_CHANGED, () => setSettingsSaves((value) => value + 1));
     return () => app.workspace.offref(ref);
   }, [app]);
 

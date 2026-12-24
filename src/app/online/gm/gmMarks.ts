@@ -1,7 +1,7 @@
 import { CursorOverlay, CursorTap, MarkOverlay, PointerTap, type MeasureRules, type OverlayHost, type RemoteDrag } from '../marks/index.ts';
 import { LIVE_INTERVAL_MS, type SharedCursor, type SharedStroke } from '../protocol/index.ts';
 import type { Viewport } from 'pixi-viewport';
-import { placeUnderTokens } from '../../pixi/measure/MeasureLayer';
+import { placeUnderTokens } from '../../pixi/utils/placeUnderTokens';
 import type { HeldPlayout } from '../../pixi/token-renderer/TokenPlaces';
 import type { App } from 'obsidian';
 import { FogCoverageCache } from '../../fog/FogCoverageCache';

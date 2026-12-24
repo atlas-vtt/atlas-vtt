@@ -1,15 +1,17 @@
 import type { SoundKind } from '../sound/soundTypes';
 import { tagKey } from './soundTags';
 
-/** What the library shows: a root, narrowed to the tracks with all of these tags. */
+/** What the library shows: a root, narrowed to the tracks with all of these tags, or to those no tag is on. */
 export interface LibraryPlace {
   kind: SoundKind;
   tags: readonly string[];
+  /** Only the tracks without a tag, their own or a folder's. Never with `tags`: no track is both. */
+  untagged: boolean;
 }
 
 /** It is the library's, not a page's, so every page of it shows the same. */
 export class OpenPlace {
-  private place: LibraryPlace = { kind: 'music', tags: [] };
+  private place: LibraryPlace = { kind: 'music', tags: [], untagged: false };
   private readonly listeners = new Set<() => void>();
 
   get current(): LibraryPlace {
@@ -21,7 +23,16 @@ export class OpenPlace {
    * place was shown already, since a search typed since may hide it now.
    */
   show(kind: SoundKind, tags: readonly string[] = []): void {
-    this.place = { kind, tags };
+    this.set({ kind, tags, untagged: false });
+  }
+
+  /** Shows the tracks of `kind` no tag is on: what was brought in and not sorted yet. Told as `show` is. */
+  showUntagged(kind: SoundKind): void {
+    this.set({ kind, tags: [], untagged: true });
+  }
+
+  private set(place: LibraryPlace): void {
+    this.place = place;
     for (const listener of this.listeners) listener();
   }
 

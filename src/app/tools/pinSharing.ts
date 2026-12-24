@@ -6,6 +6,6 @@ import { linksReadableNote } from './pinNoteLink';
  * mark the dungeon generator gives its room pins): one that links a note players may read. Players
  * see it only where their picture shows the map.
  */
-export function shownToPlayers(pin: Pick<NotePin, 'readable' | 'notePath'>): boolean {
+export function shownToPlayers(pin: Pick<NotePin, 'readable' | 'notePath' | 'link'>): boolean {
   return pin.readable === true && linksReadableNote(pin);
 }

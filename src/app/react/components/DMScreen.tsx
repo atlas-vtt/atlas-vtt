@@ -9,7 +9,7 @@ import { SettingsService } from '../../services/SettingsService';
 import type { DMScreenPage } from '../../types/viewUIState';
 import { isShortcutScopeActive } from '../../utils/activeLeafGuard';
 import { useAtlasUI } from '../root/AtlasUIContext';
-import { useAtlasStore } from '../ViewStoreContext';
+import { useAtlasStore, useViewStoreHook } from '../ViewStoreContext';
 import { DMNotePane } from './dm-screen/DMNotePane';
 import { DMStatblocksPane } from './dm-screen/DMStatblocksPane';
 import { arrowDirection, isControlTarget, screenTakesKey } from './dm-screen/screenKeys';
@@ -17,6 +17,8 @@ import { SoundPane } from './dm-screen/sound/SoundPane';
 import { useDMScreenStatblocks } from './dm-screen/useDMScreenStatblocks';
 import { useFightStatblocks } from './dm-screen/useFightStatblocks';
 import { useNoteFocus } from './dm-screen/useNoteFocus';
+import { isBookPath } from './dm-screen/linkedBooks';
+import { isTextEntryTarget } from '../../keyboard/textEntry';
 import { handledByAnotherControl } from '../../keyboard/tooltipEscape';
 import { sideOf, usePageTurn } from './dm-screen/usePageTurn';
 import type { TokenEntity } from '../../types';
@@ -65,6 +67,7 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
   const isMapLoading = useAtlasStore((state) => state.isMapLoading);
   const page = useAtlasStore((state) => state.dmScreenPage);
   const setPage = useAtlasStore((state) => state.setDMScreenPage);
+  const viewStore = useViewStoreHook();
   const { app, view } = useAtlasUI();
   const coarse = useCoarsePointer();
   const { statblocks, loading } = useDMScreenStatblocks(isOpen, app, { viewId: view?.viewId, mapPath, mapLoaded, isMapLoading, tokens });
@@ -72,7 +75,14 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
   const [contentReady, setContentReady] = useState(false);
   const [closing, setClosing] = useState(false);
   const screenRef = useRef<HTMLDivElement>(null);
-  const [isNoteFocused, setIsNoteFocused] = useNoteFocus(isOpen, screenRef);
+  const holdsBook = useAtlasStore((state) => isBookPath(state.dmNotePath));
+  // A book holds its keys as a note does, but the screen's own key closes the screen from it, unless from a field of the book.
+  const leavesPane = useCallback((e: KeyboardEvent): boolean => (
+    holdsBook && e.type === 'keydown' && !isTextEntryTarget(e.target) && matchesMapHotkey(e, 'dashboard', SettingsService.forApp(app))
+  ), [holdsBook, app]);
+  const [isNoteFocused, setIsNoteFocused] = useNoteFocus(isOpen, screenRef, leavesPane);
+  /** What runs once the screen has closed (a book opening in its own panel). */
+  const afterClose = useRef<(() => void) | null>(null);
   // Mounted on first open, and kept: what it shows lives in the sound's owner anyway.
   const soundOpened = usePageOpened(page === 'sound', isOpen);
   // The note beside the statblocks (an editor, or the picker that reads every note) waits until its page shows.
@@ -93,8 +103,14 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
     window.setTimeout(() => {
       setClosing(false);
       onClose();
+      afterClose.current?.();
+      afterClose.current = null;
     }, 200); // matches CSS animation duration
   }, [closing, onClose]);
+  const closeThen = useCallback((then: () => void): void => {
+    afterClose.current = then;
+    handleClose();
+  }, [handleClose]);
 
   // Reveal the DM screen once statblocks finish loading (prevents layout shift)
   useEffect(() => {
@@ -113,7 +129,7 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
     if (!isOpen) return undefined;
     const handleKeyDown = (e: KeyboardEvent): void => {
       // A focused note keeps its keys (they stop at the note's own section).
-      if (isNoteFocused) return;
+      if (isNoteFocused && !leavesPane(e)) return;
       if (!isShortcutScopeActive(screenRef.current, view?.viewId)) return;
       if (document.querySelector('.atlas-onboarding-overlay, .atlas-hotkey-help, .modal-container')) return;
       const target = e.target as Element | null;
@@ -135,7 +151,7 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleClose, isNoteFocused, app, view]);
+  }, [isOpen, handleClose, isNoteFocused, leavesPane, app, view]);
 
   // The Sound page's key closes the screen from that page and turns to it from the other. It is heard before
   // the page's controls, which keep keys of their own (the library keeps all but Tab and Escape), so a button
@@ -186,7 +202,7 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
 
       <div className={`atlas-dm-screen atlas-dm-screen--pages ${closing ? 'is-closing' : contentReady ? 'is-visible' : ''}`}>
         <div className="atlas-dm-screen-header">
-          <GmScreenControl />
+          <GmScreenControl viewStore={viewStore} />
           <kbd className="atlas-dm-screen-key" aria-hidden="true"><ArrowLeft /></kbd>
           <SegmentedControl className="atlas-dm-screen-pages" value={page} options={PAGES} onChange={setPage} ariaLabel={t('audio.screen.pages')} roving />
           <kbd className="atlas-dm-screen-key" aria-hidden="true"><ArrowRight /></kbd>
@@ -197,7 +213,7 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
           {/* Stays mounted while hidden: the note's editor needs its own cleanup, and statblocks are not loaded twice. */}
           <div className="atlas-dm-screen-content atlas-dm-page" {...pageProps('statblocks')}>
             <DMStatblocksPane app={app} shown={shown} scopeSwitch={scopeSwitch} loading={loading} onClose={handleClose} />
-            <DMNotePane app={app} shown={statblocksOpened} onNoteFocus={() => setIsNoteFocused(true)} />
+            <DMNotePane app={app} shown={statblocksOpened} onNoteFocus={() => setIsNoteFocused(true)} onCloseThen={closeThen} />
           </div>
           {soundOpened && (
             <div className="atlas-dm-sound-page atlas-dm-page" {...pageProps('sound')}>

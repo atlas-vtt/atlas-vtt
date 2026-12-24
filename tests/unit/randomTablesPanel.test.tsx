@@ -2,7 +2,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { App } from 'obsidian';
+import { TFile, type App } from 'obsidian';
 import { MotionGlobalConfig } from 'framer-motion';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { fakeQueries } from '../mocks/fakeLootQueries';
@@ -30,6 +30,8 @@ interface Mounted {
   app: App;
   store: ViewAtlasStore;
   collectionId: string;
+  files: Map<string, string>;
+  emit: (event: string, ...args: unknown[]) => void;
 }
 
 type Handler = (...args: unknown[]) => void;
@@ -48,7 +50,7 @@ function liveWorkspaceEvents(app: App): void {
 }
 
 async function mount(randomTables: RandomTableSource[], lootBases: string[] = []): Promise<Mounted> {
-  const { app } = createInMemoryApp({
+  const { app, files, emit } = createInMemoryApp({
     files: { 'Adventures/Brew.md': BREW_NOTE, 'Gear.md': GEAR_NOTE, 'Loot/Items.base': 'views:\n  - type: table\n    name: Weapons\n' },
   });
   liveWorkspaceEvents(app);
@@ -65,7 +67,7 @@ async function mount(randomTables: RandomTableSource[], lootBases: string[] = []
       <ViewStoreProvider store={store}><ContextMenuProvider><RandomTables /></ContextMenuProvider></ViewStoreProvider>
     </AtlasUIContext.Provider>,
   );
-  return { app, store, collectionId };
+  return { app, store, collectionId, files, emit };
 }
 
 const RUMOURS: RandomTableSource = { path: 'Adventures/Brew.md', table: '🗣️ Rumours in the Taproom', index: 1, kind: 'text', hiddenColumns: ['True?'] };
@@ -274,6 +276,24 @@ describe('the Random tables window', () => {
     const roll = await screen.findByRole('button', { name: 'Roll Gone' });
     expect((roll as HTMLButtonElement).disabled).toBe(true);
     expect(document.querySelector('.atlas-tables-chip--problem')?.textContent).toBe('The note is gone');
+  });
+
+  it('updates stored table indices and keeps selection when a note has a table inserted above existing ones', async () => {
+    const encounters: RandomTableSource = { path: 'Adventures/Brew.md', table: '🎲 Random Tunnel Encounters', index: 0, kind: 'text', label: 'Tunnel' };
+    const { app, store, collectionId, files, emit } = await mount([encounters, RUMOURS]);
+    const sidebar = await screen.findByRole('complementary');
+    fireEvent.click(within(sidebar).getByRole('button', { name: /Rumours in the Taproom/ }));
+    expect(store.getState().lootRoller.selected).toBe('Adventures/Brew.md#1');
+
+    const weather = '## Weather\n\n| d4 | Sky |\n| --- | --- |\n| 1-4 | Clear |\n\n';
+    files.set('Adventures/Brew.md', `${weather}${BREW_NOTE}`);
+    emit('modify', new TFile('Adventures/Brew.md'));
+
+    await waitFor(() => expect(AssetService.getInstance(app).getCollectionSettings(collectionId).randomTables).toEqual([
+      { ...encounters, index: 1 },
+      { ...RUMOURS, index: 2 },
+    ]));
+    expect(store.getState().lootRoller.selected).toBe('Adventures/Brew.md#2');
   });
 });
 

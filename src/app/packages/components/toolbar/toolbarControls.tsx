@@ -1,4 +1,3 @@
-import React from "react"
 import { Command, Dices, ImageIcon, Volume2 } from "lucide-react"
 import { CoinIcon } from "../../../react/components/CoinIcon"
 import { DiceDropdownMenu } from "../../../react/components/dice/DiceDropdownMenu"

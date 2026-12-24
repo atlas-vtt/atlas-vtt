@@ -19,6 +19,7 @@ export const view: Translation = {
   'view.playerTitle': 'Экран игроков: {name}',
   'view.playerDefault': 'Экран игроков',
   'view.noGraphics': 'Atlas нужно аппаратное ускорение графики, чтобы рисовать карты. Включите аппаратное ускорение в общих настройках Obsidian или проверьте драйверы видеокарты.',
+  'view.noGraphicsHelp': 'Решение проблем с графикой',
   'view.zoom': 'Масштаб',
   'view.zoomIn': 'Приблизить',
   'view.zoomOut': 'Отдалить',

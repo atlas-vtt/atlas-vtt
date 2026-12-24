@@ -5,7 +5,7 @@ import { ImageOff } from 'lucide-react';
 import { TokenPortrait } from '../../shared/TokenPortrait';
 import { LabelTooltip } from '../../primitives/tooltip';
 import type { StatblockImportCandidate, StatblockImportStatus } from '../../../../services/statblockImportCandidates';
-import { t } from '../../../../i18n';
+import { formatList, t } from '../../../../i18n';
 import { artSrc } from '../../../../services/artStills';
 
 /** A row's height until measured: the 48px portrait, its padding and the border between rows. */
@@ -54,7 +54,17 @@ export function StatblockList({ app, rows, selected, queued, disabled, scrollEle
         const row = rows[index]!;
         const url = thumbnail(app, row);
         const isQueued = queued.has(row.path);
-        const status = <span className={`atlas-statblock-import__status atlas-statblock-import__status--${row.status}`}>{isQueued ? t('sbImport.added') : statusLabels[row.status]}</span>;
+        const hasOtherCollections = row.status === 'ready' && Boolean(row.otherCollections?.length);
+        const statusText = isQueued
+          ? t('sbImport.added')
+          : hasOtherCollections
+            ? t('sbImport.inCollection', { collections: formatList(row.otherCollections!) })
+            : statusLabels[row.status];
+        const statusClass = hasOtherCollections && !isQueued
+          ? 'atlas-statblock-import__status'
+          : `atlas-statblock-import__status atlas-statblock-import__status--${row.status}`;
+        const status = <span className={statusClass}>{statusText}</span>;
+        const showTooltip = row.status !== 'ready' || (hasOtherCollections && !isQueued);
         return (
           <div
             key={row.path}
@@ -66,7 +76,7 @@ export function StatblockList({ app, rows, selected, queued, disabled, scrollEle
             <input type="checkbox" aria-label={`Select ${row.name}`} checked={selected.has(row.path)} disabled={disabled || row.status !== 'ready' || isQueued} onChange={() => onToggle(row.path)} />
             <span className="atlas-statblock-import__portrait">{url ? <TokenPortrait src={url} alt="" showRing={false} reveal /> : <ImageOff size={20} />}</span>
             <span className="atlas-statblock-import__identity"><strong>{row.name}</strong><span>{row.path}</span></span>
-            {row.status === 'ready' ? status : <LabelTooltip label={row.detail} describe>{status}</LabelTooltip>}
+            {showTooltip ? <LabelTooltip label={row.detail} describe>{status}</LabelTooltip> : status}
           </div>
         );
       })}

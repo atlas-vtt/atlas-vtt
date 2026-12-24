@@ -1,6 +1,6 @@
 import type { DataAdapter } from 'obsidian';
 import type { AssetMetadata } from './AssetService';
-import { isAssetMetadata, isLegacyAssetMetadata, type LegacyAssetMetadata } from './assetMetadataGuards';
+import { isAssetMetadata, isLegacyAssetMetadata, withGroupTokenRefs, type LegacyAssetMetadata } from './assetMetadataGuards';
 
 /** What the asset index file on disk holds. */
 export type StoredMetadata =
@@ -33,7 +33,7 @@ export async function readStoredMetadata(adapter: DataAdapter, paths: readonly s
     if (attempt > 0) await wait(options.retryDelayMs);
     try {
       const parsed: unknown = JSON.parse(await adapter.read(path));
-      if (isAssetMetadata(parsed)) return { kind: 'current', metadata: parsed };
+      if (isAssetMetadata(parsed)) return { kind: 'current', metadata: withGroupTokenRefs(parsed, path) };
       if (isLegacyAssetMetadata(parsed)) return { kind: 'legacy', metadata: parsed };
       error = new Error('The file does not hold an asset index');
     } catch (readError) {
@@ -43,10 +43,13 @@ export async function readStoredMetadata(adapter: DataAdapter, paths: readonly s
   return { kind: 'unreadable', path, error };
 }
 
-/** Copies an unreadable index next to itself, so rebuilding the index never destroys it. Returns the copy's path. */
-export async function preserveUnreadableMetadata(adapter: DataAdapter, path: string, now = new Date()): Promise<string> {
+/**
+ * Copies an unreadable index next to itself, so rebuilding the index never destroys it; a temporary file a write left
+ * (`.json.tmp`) is copied under its file's name. Returns the copy's path.
+ */
+export async function preserveUnreadableMetadata(adapter: Pick<DataAdapter, 'copy'>, path: string, now = new Date()): Promise<string> {
   const stamp = now.toISOString().replace(/[:.]/g, '-');
-  const copyPath = path.replace(/\.json$/, `.unreadable-${stamp}.json`);
+  const copyPath = `${path.replace(/\.json(?:\.tmp)?$/, '')}.unreadable-${stamp}.json`;
   await adapter.copy(path, copyPath);
   return copyPath;
 }

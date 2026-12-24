@@ -17,7 +17,7 @@ import { DownloadsButton } from './DownloadsButton';
 import { MusicPacksButton, StarterPackButton } from './PackOffers';
 import { useContextMenu } from '../../../../root/ContextMenuContext';
 import { useDownloadManager } from './useDownloads';
-import { AmbienceGlyph, MusicGlyph, TagGlyph } from './libraryGlyphs';
+import { AmbienceGlyph, MusicGlyph, TagGlyph, UntaggedGlyph } from './libraryGlyphs';
 import { rootMenu } from './rootMenu';
 import type { RootShelf } from './rowModel';
 import { tagRowMenu } from './tagMenus';
@@ -33,8 +33,11 @@ interface RailProps {
   kind: SoundKind | null;
   /** The keys of the tags selected in it. */
   selected: ReadonlySet<string>;
+  /** Whether it is narrowed to its tracks without a tag instead. */
+  untagged: boolean;
   onRoot: (kind: SoundKind) => void;
   onTag: (kind: SoundKind, tag: string) => void;
+  onUntagged: (kind: SoundKind) => void;
   /** The starter music's panel, which stands at the music root's row once the offer that opened it has left. */
   packs: MusicPacksControl;
 }
@@ -131,6 +134,20 @@ const RailTag = memo(function RailTag({ actions, kind, name, count, selected, on
   );
 });
 
+/**
+ * The tracks of a root no tag is on, first under its name: a press narrows the list to them, so what was just brought
+ * in is found and sorted. It is no tag: it has no menu and takes no drop, and is there only while such a track is.
+ */
+function RailUntagged({ count, selected, onPress }: { count: number; selected: boolean; onPress: () => void }): React.JSX.Element {
+  return (
+    <button type="button" className={cn('atlas-sound-lib__untagged', selected && 'atlas-sound-lib__untagged--selected')} aria-pressed={selected} onClick={onPress}>
+      <UntaggedGlyph />
+      <span>{t('audio.library.untagged')}</span>
+      <small>{count}</small>
+    </button>
+  );
+}
+
 /** Tags mounted at once: more than a rail shows; the rest follow in a transition (`useStagedList`). */
 const FIRST_TAGS = 40;
 
@@ -162,7 +179,7 @@ function RailTagsWaiting({ library, kind, found }: { library: SoundLibrary; kind
   );
 }
 
-function RailRoot({ library, actions, shelves, kind, selected, shown, onRoot, onTag, packs }: Omit<RailProps, 'kind' | 'director'> & { kind: SoundKind; shown: boolean }): React.JSX.Element {
+function RailRoot({ library, actions, shelves, kind, selected, untagged, shown, onRoot, onTag, onUntagged, packs }: Omit<RailProps, 'kind' | 'director'> & { kind: SoundKind; shown: boolean }): React.JSX.Element {
   const root = library.rootOf(kind);
   const menu = useContextMenu();
   const downloads = useDownloadManager();
@@ -173,7 +190,8 @@ function RailRoot({ library, actions, shelves, kind, selected, shown, onRoot, on
   const drop = useDropTarget(mayCarryAudio, (transfer) => {
     if (transfer.files.length > 0) actions.importInto([...transfer.files], kind);
   });
-  const whole = shown && selected.size === 0;
+  const onlyUntagged = shown && untagged;
+  const whole = shown && selected.size === 0 && !untagged;
   const tags = useStagedList(shelves[kind].tags, FIRST_TAGS);
   const problem = problemOf(root, library);
 
@@ -205,6 +223,7 @@ function RailRoot({ library, actions, shelves, kind, selected, shown, onRoot, on
       {!linked && (
         <button type="button" className="atlas-sound-lib__link" onClick={(event) => actions.link(kind, event.currentTarget.ownerDocument.defaultView ?? window)}>{t('audio.library.linkFolder')}</button>
       )}
+      {shelves[kind].untagged > 0 && <RailUntagged count={shelves[kind].untagged} selected={onlyUntagged} onPress={() => onUntagged(kind)} />}
       {tags.map((tag) => (
         <RailTag key={tag.key} actions={actions} kind={kind} name={tag.name} count={tag.count} selected={shown && selected.has(tag.key)} onTag={onTag} />
       ))}

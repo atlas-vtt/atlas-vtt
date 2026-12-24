@@ -78,4 +78,5 @@ export const settings: Translation = {
   'settings.updates.upToDate': 'Atlas 已是最新版本',
   'settings.updates.update': '更新',
   'settings.updates.whatsNew': '新功能',
+  'settings.optionalTabs.heading': '可选标签页',
 };

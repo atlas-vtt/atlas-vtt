@@ -1,4 +1,3 @@
-import React from 'react';
 import { Store } from 'lucide-react';
 import { t } from '../../../i18n';
 import type { CommandOption } from './types';

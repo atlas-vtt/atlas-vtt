@@ -253,7 +253,7 @@ describe('a player changing their own character\'s statblock at a running table'
     expect(notes.text(PATH)).toBe(broken);
     expect(kinds(pages.of(ANA).since(since))).toEqual(['book', 'book-statblock']);
 
-    for (const options of [{ status: 'missing' as const }, { status: 'newer' as const }, { kind: 'fs-frontmatter' as const }]) {
+    for (const options of [{ status: 'missing' as const }, { kind: 'fs-frontmatter' as const }]) {
       notes.put(PATH, TEMPLATE, NOTE, options);
       // The second refusal of the step before is answered with one more book, once its time has come.
       await advance(REFUSAL_BOOK_MS * 2);

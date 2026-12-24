@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AssetManager from '../../src/app/packages/components/asset-manager/AssetManager';
 import { TooltipProvider } from '../../src/app/packages/components/primitives/tooltip';
@@ -62,6 +62,10 @@ describe('the asset manager opened to choose a level\'s map', () => {
     render(<AssetManager isOpen onClose={() => {}} pick={{ title: 'Choose a map for the new level', onPick: () => {} }} />);
     expect(screen.getByRole('heading', { name: 'Choose a map for the new level' })).toBeTruthy();
     expect(screen.getByRole('list', { name: 'maps' })).toBeTruthy();
+    const location = document.querySelector<HTMLElement>('.atlas-asset-manager-location')!;
+    expect(within(location).getAllByRole('button').slice(0, 2)).toEqual([
+      within(location).getByRole('button', { name: 'Back' }), within(location).getByRole('button', { name: 'Forward' }),
+    ]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Characters' }));
     expect(screen.getByRole('list', { name: 'maps' })).toBeTruthy();

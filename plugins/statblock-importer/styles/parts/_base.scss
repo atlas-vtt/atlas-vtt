@@ -1,0 +1,188 @@
+// Shared pieces of the importer: its scope, text, fields, chips, buttons and bars.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin base {
+  .asi-importer {
+    @include atlas-host-layout;
+    // Obsidian's `aria-label` tooltips stay off in the importer: names are for screen readers,
+    // tooltips come from LabelTooltip only (CLAUDE.md "No native tooltips").
+    --no-tooltip: true;
+    color: var(--text-normal);
+    font-family: var(--font-interface);
+  }
+
+  // The scroll shadow (`atlas-scroll-shadow`) is always dark, lighter on the light theme's pale surfaces.
+  .asi-importer:where(.theme-dark *) {
+    --atlas-scroll-shadow: rgb(0 0 0 / 0.45);
+  }
+
+  .asi-importer:where(.theme-light *) {
+    --atlas-scroll-shadow: rgb(0 0 0 / 0.14);
+  }
+
+  // Mirror Atlas's host-ink adjustments for standalone importer views, dialogs and notices outside `.atlas-vtt-plugin`:
+  // Obsidian's default faint ink (2.3:1 light, 3.0:1 dark) and light red (4.2:1 on white, 3.6:1 on Atlas parchment) fall
+  // under WCAG 1.4.3 (4.5:1).
+  .asi-importer:where(.theme-dark:not(.atlas-look) *) {
+    --text-faint: color-mix(in srgb, var(--color-base-50), var(--color-base-70) 61%);
+  }
+
+  .asi-importer:where(.theme-light:not(.atlas-look) *) {
+    --text-faint: color-mix(in srgb, var(--color-base-50), var(--color-base-70) 80%);
+    --text-error: color-mix(in srgb, var(--color-red), black 15%);
+    --text-accent: color-mix(in oklch, var(--color-accent) 96%, black);
+  }
+
+  @include atlas-button-press;
+
+  // Atlas's Button, as Atlas draws it, for the importer's own buttons outside Atlas's scope: inside
+  // it (the host Atlas lays over its view, and what Atlas mounts into the importer) Atlas's own `.btn`
+  // rules, the same, draw them.
+  .asi-importer {
+    @include atlas-button-styles(':where(:not(.atlas-vtt-plugin *))');
+
+    // CloseButton's look, inside Atlas's scope too: Atlas draws no `asi-` class. Atlas's
+    // `close-button.scss` is written to sit inside Atlas's scope block.
+    .asi-close-btn.btn {
+      @include atlas-close-button;
+    }
+  }
+
+  .asi-importer.asi-view {
+    padding: 0;
+    overflow: hidden;
+    container-type: inline-size;
+    container-name: asi-view;
+  }
+
+  .asi-importer {
+    .asi-muted {
+      color: var(--text-muted);
+    }
+
+    .asi-help {
+      @include atlas-help-text;
+      font-size: $font-ui-smaller;
+    }
+
+    .asi-error {
+      margin: 0;
+      color: var(--text-error);
+      font-size: $font-ui-small;
+    }
+
+    .asi-visually-hidden {
+      @include atlas-visually-hidden;
+    }
+
+    .asi-hidden-input {
+      display: none;
+    }
+
+    .asi-section-title {
+      margin: 0;
+      font-size: $font-ui-medium;
+      font-weight: $font-weight-semibold;
+    }
+
+    .asi-field {
+      @include atlas-flex-col($spacing-xs);
+      min-width: 0;
+    }
+
+    .asi-field-label {
+      @include atlas-field-label;
+    }
+
+    .asi-input {
+      @include atlas-text-input;
+    }
+
+    .asi-chip {
+      @include atlas-flex-row($spacing-xs);
+      flex: none;
+      height: 22px;
+      padding: 0 $spacing-s;
+      border-radius: $radius-full;
+      background: color-mix(in oklch, var(--text-normal) 7%, transparent);
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+
+      svg {
+        width: $icon-xs;
+        height: $icon-xs;
+      }
+
+      &--ready {
+        background: color-mix(in oklch, var(--color-green) 14%, transparent);
+        color: var(--text-normal);
+
+        svg { color: var(--color-green); }
+      }
+
+      &--check {
+        background: color-mix(in oklch, var(--color-yellow) 18%, transparent);
+        color: var(--text-normal);
+
+        svg { color: var(--color-orange); }
+      }
+
+      &--needs-you {
+        background: color-mix(in oklch, var(--color-red) 14%, transparent);
+        color: var(--text-normal);
+
+        svg { color: var(--color-red); }
+      }
+    }
+
+    .asi-icon-button {
+      @include atlas-control-icon-button;
+    }
+
+    .asi-bar {
+      @include atlas-flex-row($spacing-m);
+      flex-wrap: wrap;
+      padding: $spacing-m;
+      border-radius: $radius-m;
+      font-size: $font-ui-small;
+
+      &--warning {
+        margin: $spacing-s $spacing-l 0;
+        background: color-mix(in oklch, var(--color-yellow) 14%, transparent);
+      }
+
+      &--info {
+        background: color-mix(in oklch, var(--interactive-accent) 10%, transparent);
+      }
+    }
+
+    .asi-ownership {
+      display: flex;
+      align-items: flex-start;
+      gap: $spacing-s;
+      font-size: $font-ui-small;
+
+      input {
+        flex: none;
+        margin: 2px 0 0;
+      }
+
+      label {
+        @include atlas-flex-col(2px);
+        cursor: pointer;
+      }
+    }
+
+    .asi-notes {
+      @include atlas-flex-col($spacing-xs);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { levelsOrFirst, withLevelAdded, withLevelChanged, withLevelDeleted, with
 import { firstLevelId, viewedLevelId } from '../../../levels/sceneLevels';
 import type { ViewAtlasStore } from '../../../storeFactory';
 import { getHistoryStore, runUntracked } from '../../../stores/history';
+import { FLOOR_POSITIONING_TOOL } from '../../../stores/viewSurfaces';
 import type { LevelElevation, SceneLevel } from '../../../types/sceneLevelTypes';
 import { chooseAction } from '../../../ui/confirmDialog';
 import { showNotice, showNoticeWithAction } from '../../../ui/notice';
@@ -60,13 +61,17 @@ export function addLevel(store: ViewAtlasStore, background: string | null): void
 /** How long the offer to line a new floor up stays. */
 const POSITION_OFFER_MS = 10_000;
 
-/** Shows level `id` and lets the GM place it by hand over another floor (Position floor); the command palette steps aside. */
+/**
+ * Shows level `id` and lets the GM place it by hand over another floor (Position floor); the command
+ * palette steps aside, and so does the tool that was armed.
+ */
 export function startFloorPositioning(store: ViewAtlasStore, id: string): void {
   const state = store.getState();
   if ((state.levels?.length ?? 0) < 2) return;
   state.setViewedLevel(id);
   state.setCommandPaletteOpen(false);
   state.setGridAlignmentOpen(false);
+  state.setActiveTool(FLOOR_POSITIONING_TOOL);
   state.setFloorPositioning(true);
 }
 

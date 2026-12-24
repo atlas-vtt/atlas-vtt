@@ -23,4 +23,5 @@ export const view = {
   'view.playerTitle': 'Player View: {name}',
   'view.playerDefault': 'Player View',
   'view.noGraphics': 'Atlas needs graphics acceleration to draw maps. Turn on hardware acceleration in Obsidian\'s general settings, or check your graphics drivers.',
+  'view.noGraphicsHelp': 'Graphics troubleshooting',
 } as const satisfies Record<string, Message>;

@@ -3,7 +3,7 @@ import type { Tab } from '../types';
 import { getTabDisplayName } from '../types';
 import { Skeleton, SkeletonGroup, skeletonTextWidth } from '../../primitives/Skeleton';
 import { ENCOUNTER_PREVIEW_COUNT, encounterPreviewStyle } from '../utils/encounterPreviewLayout';
-import { useGridMetrics } from './useGridMetrics';
+import { cardMinWidth, useGridMetrics } from './useGridMetrics';
 import { assetTypeOfTab } from '../utils/tabKinds';
 
 export interface ContentSkeletonProps {
@@ -44,7 +44,8 @@ function ArtSkeleton({ tab }: { tab: Tab }): React.JSX.Element {
 export function ContentSkeleton({ tab, folderCount, assetCount }: ContentSkeletonProps): React.JSX.Element {
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
-  const { columns, gap, cardWidth } = useGridMetrics(gridRef);
+  const assetType = assetTypeOfTab(tab);
+  const { columns, gap, cardWidth } = useGridMetrics(gridRef, cardMinWidth(assetType));
   // One row to begin with: its card is measured, and the rows that fill the pane follow before the first paint.
   const [rows, setRows] = useState(1);
 
@@ -77,15 +78,18 @@ export function ContentSkeleton({ tab, folderCount, assetCount }: ContentSkeleto
         )}
         <section className="atlas-content-section">
           <SectionHeaderSkeleton width={88} />
-          <div ref={gridRef} className="atlas-asset-skeleton-grid">
+          <div ref={gridRef} className="atlas-asset-skeleton-grid" data-type={assetType}>
             {Array.from({ length: cards }, (_, index) => (
-              <div key={index} className="atlas-asset-card" data-type={assetTypeOfTab(tab)}>
+              <div key={index} className="atlas-asset-card" data-type={assetType}>
                 <div className="atlas-asset-card-thumb"><ArtSkeleton tab={tab} /></div>
-                <span className="atlas-asset-card-caption">
-                  <span className="atlas-asset-card-name"><Skeleton shape="text" width={skeletonTextWidth(index, 80)} /></span>
-                  {/* A scene card's status line, empty, so the cards take their placeholders' height. */}
-                  {tab === 'scenes' && <span className="atlas-asset-scene-marks" />}
-                </span>
+                {/* A book's card is its cover alone. */}
+                {assetType !== 'books' && (
+                  <span className="atlas-asset-card-caption">
+                    <span className="atlas-asset-card-name"><Skeleton shape="text" width={skeletonTextWidth(index, 80)} /></span>
+                    {/* A scene card's status line, empty, so the cards take their placeholders' height. */}
+                    {tab === 'scenes' && <span className="atlas-asset-scene-marks" />}
+                  </span>
+                )}
               </div>
             ))}
           </div>

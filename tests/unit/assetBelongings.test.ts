@@ -31,11 +31,18 @@ describe('the files that are part of an asset', () => {
     ['a scene whose map is not found: its record alone', cave, {}, [
       { path: `${C}/scenes/scn.json`, role: 'asset-file', shared: false },
     ]],
-    ['an encounter with its thumbnail found, which copies may share', ambush, { encounterThumbnail: 'atlas-vtt/assets/encounter-thumbnails/ambush.png' }, [
+    ['an encounter: its record and the thumbnail its URL names, which copies may share', ambush, {}, [
       { path: `${C}/encounters/enc.json`, role: 'asset-file', shared: false },
       { path: 'atlas-vtt/assets/encounter-thumbnails/ambush.png', role: 'thumbnail', shared: true },
     ]],
-    ['an encounter without', ambush, {}, [{ path: `${C}/encounters/enc.json`, role: 'asset-file', shared: false }]],
+    ['an encounter saved on another device: the thumbnail of that name here', { ...ambush, thumbnailUrl: 'capacitor://localhost/_capacitor_file_/storage/Vault/atlas-vtt/assets/encounter-thumbnails/ambush.png?1792500000000' }, {}, [
+      { path: `${C}/encounters/enc.json`, role: 'asset-file', shared: false },
+      { path: 'atlas-vtt/assets/encounter-thumbnails/ambush.png', role: 'thumbnail', shared: true },
+    ]],
+    ['an encounter whose thumbnail lies elsewhere: its record alone', { ...ambush, thumbnailUrl: 'app://x/Art/ambush.png' }, {}, [
+      { path: `${C}/encounters/enc.json`, role: 'asset-file', shared: false },
+    ]],
+    ['an encounter without', { ...ambush, thumbnailUrl: undefined }, {}, [{ path: `${C}/encounters/enc.json`, role: 'asset-file', shared: false }]],
     ['a statblock record', { ...base, id: 'stb', name: 'Ogre', type: 'statblock' }, {}, [{ path: `${C}/statblocks/stb.json`, role: 'asset-file', shared: false }]],
     ['a character record', { ...base, id: 'chr', name: 'Hero', type: 'character' }, {}, [{ path: `${C}/characters/chr.json`, role: 'asset-file', shared: false }]],
     ['a token without art or thumbnail: nothing', { ...base, id: 't0', name: 'Blank', type: 'token', imagePath: '' }, {}, []],

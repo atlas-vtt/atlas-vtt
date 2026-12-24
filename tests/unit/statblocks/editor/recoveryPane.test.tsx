@@ -42,7 +42,6 @@ vi.mock('../../../../src/app/services/AssetService', async (importOriginal) => {
   };
   return { ...actual, AssetService: { getInstance: () => assets } };
 });
-vi.mock('../../../../src/app/react/hooks/useExperimentalFeature', () => ({ useExperimentalFeature: () => true }));
 vi.mock('../../../../src/app/recovery/takeRest', () => ({ takeRest }));
 vi.mock('../../../../src/app/recovery/characterRest', async () => {
   const { character } = await import('../../recovery/restFixtures');
@@ -63,7 +62,7 @@ afterEach(() => {
 });
 
 async function pane(values: Record<string, unknown>): Promise<PaneHarness> {
-  vi.spyOn(TemplateLibrary.prototype, 'get').mockReturnValue({ template: { ...TEMPLATE, recovery: [...BUTTONS] }, name: 'PC', status: 'ok', builtIn: false, path: 'Templates/PC.atlastemplate' });
+  vi.spyOn(TemplateLibrary.prototype, 'get').mockReturnValue({ template: { ...TEMPLATE, recovery: [...BUTTONS] }, name: 'PC', builtIn: false, path: 'Templates/PC.atlastemplate' });
   const harness = await renderPane({ frontmatter: { statblock: true, 'atlas-template': TEMPLATE.id, name: 'Mira', ...values } });
   apps.push(harness.app);
   return harness;

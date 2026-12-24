@@ -8,7 +8,7 @@ import { tidyRows } from '../../model/templateGrid';
 import type { TreeEdit, TreeRefusal } from '../../model/treeEdit';
 import type { StatblockTemplate, TemplateLayout } from '../../model/templateTypes';
 import type { BlockSelection } from './selection';
-import type { EditorSession, SessionSnapshot } from './sessionTypes';
+import type { EditorSession } from './sessionTypes';
 import { t } from '../../../i18n';
 
 /** What an editor action leaves behind: the selection, and what to say about it. */
@@ -22,12 +22,6 @@ export interface EditOutcome {
 }
 
 export const NOTHING: EditOutcome = {};
-
-/** Why a template cannot be changed (one from a newer Atlas), in the words the editor says it; null for an editable one. */
-export function readOnlyMessage(snapshot: Pick<SessionSnapshot, 'readOnly'>): string | null {
-  if (!snapshot.readOnly) return null;
-  return t('templateEditor.updateToEdit');
-}
 
 /** Why a part of the header stays where it is. */
 export const HEADER_MESSAGE = t('templateEditor.headerStays');
@@ -47,7 +41,7 @@ export function refusalMessage(reason: TreeRefusal): string | null {
 
 /**
  * Applies `edit` to the session's template and returns what it computed, or
- * null where the session took no edit (a read-only template). `edit` returns
+ * null where the session took no edit (it was closed). `edit` returns
  * the next template and its own result; the same template makes no step.
  */
 export function applyEdit<T>(
@@ -65,7 +59,7 @@ export function applyEdit<T>(
 /**
  * Applies a pure edit of one tile that keeps it selected (a number or column
  * added, moved or taken out): `said` where it changed the template, nothing
- * where it changed nothing, and why where the session took no edit.
+ * where it changed nothing, or where the session took no edit.
  */
 export function editTile(
   session: EditorSession, blockId: string, edit: (template: StatblockTemplate) => StatblockTemplate, said: EditOutcome,
@@ -74,7 +68,6 @@ export function editTile(
     const next = edit(template);
     return { template: next, result: next !== template };
   });
-  if (changed === null) return { announce: readOnlyMessage(session.getSnapshot()) ?? undefined };
   return changed ? { select: [blockId], ...said } : NOTHING;
 }
 
@@ -112,11 +105,11 @@ export function chainTree(
   return { ok: true, layout: current, focus };
 }
 
-/** The outcome of a tree edit the session refused or took: read-only, refusal, or success. */
+/** The outcome of a tree edit the session refused or took: none, refusal, or success. */
 export function outcomeOf(
-  edit: TreeEdit | null, snapshot: SessionSnapshot, success: (edit: Extract<TreeEdit, { ok: true }>) => EditOutcome,
+  edit: TreeEdit | null, success: (edit: Extract<TreeEdit, { ok: true }>) => EditOutcome,
 ): EditOutcome {
-  if (edit === null) return { announce: readOnlyMessage(snapshot) ?? undefined };
+  if (edit === null) return NOTHING;
   if (!edit.ok) return { announce: refusalMessage(edit.reason) ?? undefined };
   return success(edit);
 }

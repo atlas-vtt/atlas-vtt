@@ -9,7 +9,6 @@ import '../../panel-frame/folded-chips.scss';
 
 export interface HiddenValueChipsProps {
   template: StatblockTemplate;
-  editable: boolean;
   /** A chip was chosen: the part (by its block id) goes back on the card. */
   onShow: (blockId: string) => void;
 }
@@ -20,7 +19,7 @@ export interface HiddenValueChipsProps {
  * the template names them; a click puts the part back on the card. Nothing
  * when the template hides none.
  */
-export function HiddenValueChips({ template, editable, onShow }: HiddenValueChipsProps): React.JSX.Element | null {
+export function HiddenValueChips({ template, onShow }: HiddenValueChipsProps): React.JSX.Element | null {
   const hidden = hiddenHeaderParts(template);
   if (hidden.length === 0) return null;
   return (
@@ -32,7 +31,6 @@ export function HiddenValueChips({ template, editable, onShow }: HiddenValueChip
             variant="ghost"
             size="sm"
             className="atlas-sb-folded__chip"
-            disabled={!editable}
             onClick={() => onShow(part.block.id)}
           >
             <EyeOff aria-hidden="true" />

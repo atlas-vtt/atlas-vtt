@@ -4,6 +4,7 @@ import { Texture, type EventSystem, type FederatedPointerEvent } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import { EventEmitter } from '../../src/app/utils/typedEmitter';
 import { PinRenderer } from '../../src/app/pixi/PinRenderer';
+import { viewAudience } from '../helpers/viewAudience';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
@@ -30,7 +31,7 @@ function setup(): Harness {
   const store = createViewAtlasStore(app, 'pin-test-view');
   store.getState().setPersistenceEnabled(false);
   store.getState().setMapPath('maps/pin-test.atlasmap');
-  const renderer = new PinRenderer(viewport, new EventEmitter(), store);
+  const renderer = new PinRenderer(viewport, new EventEmitter(), store, viewAudience(store).audience);
   harness = { renderer, viewport, store };
   return harness;
 }

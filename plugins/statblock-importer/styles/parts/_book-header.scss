@@ -1,0 +1,47 @@
+// A book's top row, the first of the two rows of controls above its pages.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin book-header {
+  .asi-importer {
+    // The top row moves a floating panel (`data-atlas-panel-drag`); its controls take their own presses. The tools at
+    // its start, the book's name on the panel's middle while the two outer columns can be as wide as each other, else
+    // between the tools and the window buttons, cut at its end; the end column is the window buttons' room, which they
+    // lie over, with the row's gap before them. The padding is the same at both ends, so the row's middle is the
+    // panel's. Its controls stand the panel's inset from its top edge, as from its sides and as the window buttons
+    // beside them; the row below stands that far under them by its own padding, so the two rows are one block.
+    .asi-scan > .asi-header.asi-book-header {
+      display: grid;
+      grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(calc(var(--atlas-overlay-close-room, 0px) - #{$panel-inset} + #{$spacing-m}), 1fr);
+      min-height: 0;
+      padding: $panel-inset $panel-inset 0;
+      cursor: default;
+
+      &:has(> .asi-book-header__end) {
+        grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+      }
+
+      > .asi-scan__file {
+        text-align: center;
+      }
+    }
+
+    .asi-book-header__start {
+      @include atlas-flex-row($spacing-m);
+      justify-self: start;
+    }
+
+    // Stands beside the panel's window buttons at the same gap they keep between themselves; collapses cleanly when a
+    // docked tool panel claims the window buttons' corner (`--atlas-overlay-close-room: 0px`).
+    .asi-book-header__end {
+      @include atlas-flex-row($spacing-xs);
+      box-sizing: border-box;
+      justify-self: end;
+      padding-inline-end: max(0px, calc(var(--atlas-overlay-close-room, 0px) - #{$panel-inset} + #{$spacing-xs}));
+    }
+
+    .asi-book-header__help.btn {
+      @include atlas-close-button($panel-inset);
+    }
+  }
+}

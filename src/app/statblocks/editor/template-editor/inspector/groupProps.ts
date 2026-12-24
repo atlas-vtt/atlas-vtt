@@ -6,8 +6,6 @@ export interface GroupProps {
   block: TemplateBlock;
   template: StatblockTemplate;
   session: EditorSession;
-  /** A built-in, or a template of a newer Atlas: every control shows, disabled. */
-  readOnly: boolean;
   /** The container the block stands in; null at the top level. */
   parent: TemplateBlock | null;
 }

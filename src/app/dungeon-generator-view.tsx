@@ -1,6 +1,5 @@
 import { ItemView, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
 import { createRoot, type Root } from 'react-dom/client';
-import React from 'react';
 import { openCreatedScene } from './import/openCreatedScene';
 import { t } from './i18n';
 import { DungeonGeneratorPage } from './packages/components/dungeon-generator/DungeonGeneratorPage';

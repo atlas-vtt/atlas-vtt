@@ -26,7 +26,7 @@ export interface TableChatRoll {
 export type TableChatResult = { readonly ok: true } | { readonly ok: false; readonly reason: ChatRefusal | 'unavailable' | 'no-table' };
 
 /**
- * The table's log for other plugins, while online play is on: post as the GM (also to prompt players
+ * The table's log for other plugins, where online play runs: post as the GM (also to prompt players
  * for rolls), roll, read who is at the table and hear every entry. Listeners stay across tables.
  */
 export class TableChat {

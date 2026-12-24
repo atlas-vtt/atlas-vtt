@@ -81,12 +81,54 @@ it('deletes a collection whose files already left the disk, as after a git check
   expect(errors).not.toHaveBeenCalled();
 });
 
-it('keeps a collection whose folder could not be trashed', async () => {
-  const service = await setup();
+/** Trashing `path` fails from now on, as for a file or folder another program holds open; the rest goes as before. */
+function failTrashOf(service: AssetService & { vault: InMemoryApp }, path: string): void {
   const { app } = service.vault;
-  app.fileManager.trashFile = vi.fn(async () => { throw new Error('EACCES: permission denied'); });
-  await expect(service.deleteCollection('Winter Camp')).rejects.toThrow('EACCES');
+  const trash = app.fileManager.trashFile.bind(app.fileManager);
+  app.fileManager.trashFile = vi.fn(async (file) => {
+    if (file.path === path) throw new Error('EACCES: permission denied');
+    await trash(file);
+  });
+}
+
+it('deletes a collection whose folder could not be trashed, and leaves the folder', async () => {
+  const service = await setup();
+  const goblin = await service.addTokenAsset({ name: 'Goblin', imagePath: 'goblin.webp', collection: 'Winter Camp', tags: [] });
+  failTrashOf(service, 'atlas-vtt/collections/Winter Camp');
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+  await service.deleteCollection('Winter Camp');
+
+  expect(await service.getCollection('Winter Camp')).toBeNull();
+  expect(await service.getAssetById(goblin.id)).toBeNull();
+  expect(service.vault.files.has('atlas-vtt/collections/Winter Camp/collection.json')).toBe(false);
+  expect(service.vault.folders.has('atlas-vtt/collections/Winter Camp')).toBe(true);
+});
+
+it('deletes no collection the index does not know: nothing is saved, and a folder of that name stays', async () => {
+  const service = await setup();
+  await service.vault.app.vault.create('atlas-vtt/collections/Stray/notes.md', 'Kept');
+  const write = vi.spyOn(service.vault.app.vault.adapter, 'write');
+  write.mockClear();
+
+  expect(await service.deleteAssets([], { collections: ['Stray'] })).toBeNull();
+
+  expect(write.mock.calls.map(([path]) => path).filter((path) => path.startsWith(METADATA_PATH))).toEqual([]);
+  expect(service.vault.files.get('atlas-vtt/collections/Stray/notes.md')).toBe('Kept');
+});
+
+it('keeps a collection whose own file could not be trashed', async () => {
+  const service = await setup();
+  const goblin = await service.addTokenAsset({ name: 'Goblin', imagePath: 'goblin.webp', collection: 'Winter Camp', tags: [] });
+  failTrashOf(service, 'atlas-vtt/collections/Winter Camp/collection.json');
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+  await expect(service.deleteCollection('Winter Camp')).rejects.toThrow('Winter Camp/collection.json');
+
   expect(await service.getCollection('Winter Camp')).not.toBeNull();
+  expect(await service.getAssetById(goblin.id)).toMatchObject({ collection: 'Winter Camp' });
+  expect(service.vault.files.has('atlas-vtt/collections/Winter Camp/collection.json')).toBe(true);
+  expect(service.vault.files.has('goblin.webp')).toBe(true);
 });
 
 it('never lets two collections share a name or a folder', async () => {

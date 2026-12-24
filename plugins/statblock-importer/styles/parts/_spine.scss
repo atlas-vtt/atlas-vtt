@@ -1,0 +1,100 @@
+// The spine of two pages lying open: they meet there, and each page's paper curves down into the binding, darkening
+// its inner edge alike on both sides. A page's own shadow falls on what lies under the book beyond its outer edges only:
+// across the spine it would fall on the other page, on whichever side was drawn last, and change sides with a turn.
+@use '../kit/tokens' as *;
+
+/// The share of a page's width its curve into the binding darkens: a few millimetres of a printed page, inside its
+/// margin, so no text beside the spine darkens.
+$gutter-share: 0.04;
+
+/// Beyond any page's shadow: the cut keeps all of it but on the spine's side, where it is cut at the edge.
+$beyond: -160px;
+
+/// The binding's darkening from the spine outward over the gutter's width: black over the paper, so it multiplies the
+/// paper's own tone, tinted paper darkening in its own colour. At the spine the paper keeps 84 % of its light, as a
+/// printed spread shows it; a shadow's darkness would read as a gap between two pages.
+@function gutter($away) {
+  @return linear-gradient(to $away, rgb(0 0 0 / 16%), rgb(0 0 0 / 9%) 18%, rgb(0 0 0 / 4%) 42%, rgb(0 0 0 / 1%) 72%, transparent);
+}
+
+@mixin gutter-on($spine) {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  #{$spine}: 0;
+  width: $gutter-share * 100%;
+  background: gutter(if($spine == 'left', right, left));
+  pointer-events: none;
+}
+
+@mixin spine {
+  .asi-importer {
+    --asi-page-shadow: #{$shadow-md};
+
+    // A page's shadow is a layer of its own, so its spine's side can be cut off: a page's popovers stand past its
+    // edges, which a cut of the page itself would cut too.
+    .asi-book-page::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: var(--asi-page-shadow);
+      pointer-events: none;
+    }
+
+    // A page still under a turning leaf where it lands has no popovers: it is cut itself.
+    .asi-page-turn__page {
+      box-shadow: var(--asi-page-shadow);
+    }
+
+    .asi-book-slot[data-side='left'] > .asi-book-page::before,
+    .asi-page-turn__page[data-side='left'] {
+      clip-path: inset($beyond 0 $beyond $beyond);
+    }
+
+    .asi-book-slot[data-side='right'] > .asi-book-page::before,
+    .asi-page-turn__page[data-side='right'] {
+      clip-path: inset($beyond $beyond $beyond 0);
+    }
+
+    // Every page of two lying open takes its gutter on the spine's side: in its slot, still under a leaf, as plain paper
+    // before its picture comes, and on the turning leaf's faces by the hinge (`leafTurn.ts`).
+    .asi-book-slot[data-side='left'] > .asi-book-page::after,
+    .asi-page-turn__page[data-side='left']::after,
+    .asi-page-turn__sheet[data-side='left']::after {
+      @include gutter-on('right');
+    }
+
+    .asi-book-slot[data-side='right'] > .asi-book-page::after,
+    .asi-page-turn__page[data-side='right']::after,
+    .asi-page-turn__sheet[data-side='right']::after {
+      @include gutter-on('left');
+    }
+
+    // The shadow of a leaf standing over the spine on the pages either side of it (`leafFrames.ts`, `spineFrames`).
+    .asi-page-turn__spine {
+      position: absolute;
+      opacity: 0;
+      background: linear-gradient(to right, transparent, rgb(0 0 0 / 5%) 25%, rgb(0 0 0 / 20%) 50%, rgb(0 0 0 / 5%) 75%, transparent);
+      pointer-events: none;
+    }
+
+    // A face's own box is the strip it lies on: the page's width it carries sets the gutter's.
+    .asi-page-turn__gutter {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: calc(var(--asi-page-width) * #{$gutter-share});
+      background: gutter(right);
+      pointer-events: none;
+    }
+
+    .asi-page-turn__face[data-hinge='right'] > .asi-page-turn__gutter {
+      right: 0;
+      left: auto;
+      background: gutter(left);
+    }
+  }
+}

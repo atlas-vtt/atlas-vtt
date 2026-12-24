@@ -14,25 +14,28 @@ export async function hosted(session: GmScreenSession): Promise<void> {
   setGmScreenHost({ session, account: account.control });
 }
 
-/** The control over a session the rig runs, rendered into `container` (the body of the test's document unless told). */
-export async function shown(container?: HTMLElement): Promise<Rig> {
+/**
+ * The control over a session the rig runs, rendered into `container` (the body of the test's document unless told),
+ * on the DM screen of the map view whose store is `viewStore`.
+ */
+export async function shown(container?: HTMLElement, viewStore: object = {}): Promise<Rig> {
   const rig = sessionRig();
   await hosted(rig.session);
-  render(<GmScreenControl />, container === undefined ? undefined : { container });
+  render(<GmScreenControl viewStore={viewStore} />, container === undefined ? undefined : { container });
   return rig;
 }
 
 export const panel = (): HTMLElement => screen.getByRole('dialog', { name: 'Sidekick' });
 
-/** Opens the panel and starts Sidekick from it, the relay welcoming Atlas. */
-export async function startedFromPanel(rig: Rig): Promise<void> {
+/** Opens the panel and starts Sidekick from it, the relay welcoming Atlas unless told not to (`welcomed`). */
+export async function startedFromPanel(rig: Rig, welcomed = true): Promise<void> {
   fireEvent.click(screen.getByRole('button', { name: 'Start Sidekick' }));
   fireEvent.click(within(panel()).getByRole('button', { name: 'Start Sidekick' }));
   await act(async () => {
     await Promise.resolve();
     await rig.settle();
   });
-  act(() => rig.socket().welcome());
+  if (welcomed) act(() => rig.socket().welcome());
 }
 
 /** A device asks to join, and the prompt stands long enough to take an answer. */

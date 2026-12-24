@@ -31,7 +31,7 @@ setUpToolbarTestDom();
 
 describe('the keyboard shortcuts button in the toolbar editor', () => {
   it('hides with Delete, keeps ? working, and comes back from the tray', () => {
-    const harness = renderToolbar({ sideBars: { online: false } });
+    const harness = renderToolbar({ sideBars: true });
     startEditing(harness);
     const help = handle(harness.container, 'help');
     act(() => { help.focus(); });
@@ -47,7 +47,7 @@ describe('the keyboard shortcuts button in the toolbar editor', () => {
   });
 
   it('is the last of the bar\'s handles for the arrow keys', () => {
-    const harness = renderToolbar({ sideBars: { online: false } });
+    const harness = renderToolbar({ sideBars: true });
     startEditing(harness);
     const palette = handle(harness.container, 'palette');
     act(() => { palette.focus(); });
@@ -57,15 +57,8 @@ describe('the keyboard shortcuts button in the toolbar editor', () => {
 });
 
 describe('online play\'s button in the toolbar editor', () => {
-  it('has no place and no tray slot while online play is off', () => {
-    const harness = renderToolbar({ sideBars: { online: false }, stored: { hidden: ['online'] } });
-    startEditing(harness);
-    expect(harness.container.querySelector('.atlas-side-bar[data-side-bar="online"]')).toBeNull();
-    expect(harness.container.querySelector('[data-tray-item="online"]')).toBeNull();
-  });
-
   it('hides from its menu with the room the row kept for it, and shows again', async () => {
-    const harness = renderToolbar({ sideBars: { online: true } });
+    const harness = renderToolbar({ sideBars: true });
     expect(harness.container.querySelector('.atlas-online-place')).not.toBeNull();
     expect(harness.container.querySelector('.atlas-bottom-toolbar-row__start > .atlas-online-room')).not.toBeNull();
     startEditing(harness);

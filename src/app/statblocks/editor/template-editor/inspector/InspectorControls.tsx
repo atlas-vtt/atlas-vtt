@@ -36,7 +36,7 @@ export interface TextSettingProps {
   value: string;
   session: EditorSession;
   onText: (text: string) => void;
-  disabled: boolean;
+  disabled?: boolean | undefined;
   mode?: 'live' | 'commit' | undefined;
   multiline?: boolean | undefined;
   wide?: boolean | undefined;
@@ -51,7 +51,7 @@ export interface TextSettingProps {
 
 /** A text the template holds; typing it is one undo step. */
 export function TextSetting(props: TextSettingProps): React.JSX.Element {
-  const { label, value, session, onText, disabled, mode, multiline = false, wide = multiline, placeholder, code = false, check, focusKey } = props;
+  const { label, value, session, onText, disabled = false, mode, multiline = false, wide = multiline, placeholder, code = false, check, focusKey } = props;
   const text = useGestureText({ value, session, onText, mode, multiline });
   const problem = check?.(text.value) ?? null;
   const problemId = useId();
@@ -84,14 +84,13 @@ export interface ChoiceSettingProps<T extends string> {
   value: T;
   options: readonly SegmentedOption<T>[];
   onChange: (value: T) => void;
-  disabled: boolean;
 }
 
 /** A few choices side by side. */
-export function ChoiceSetting<T extends string>({ label, value, options, onChange, disabled }: ChoiceSettingProps<T>): React.JSX.Element {
+export function ChoiceSetting<T extends string>({ label, value, options, onChange }: ChoiceSettingProps<T>): React.JSX.Element {
   return (
     <Setting label={label}>
-      {() => <SegmentedControl value={value} options={options} onChange={onChange} ariaLabel={label} disabled={disabled} className="atlas-segmented--fit" />}
+      {() => <SegmentedControl value={value} options={options} onChange={onChange} ariaLabel={label} className="atlas-segmented--fit" />}
     </Setting>
   );
 }
@@ -101,14 +100,13 @@ export interface SelectSettingProps<T extends string> {
   value: T;
   options: SelectOption<T>[];
   onChange: (value: T) => void;
-  disabled: boolean;
 }
 
 /** More choices than fit side by side. */
-export function SelectSetting<T extends string>({ label, value, options, onChange, disabled }: SelectSettingProps<T>): React.JSX.Element {
+export function SelectSetting<T extends string>({ label, value, options, onChange }: SelectSettingProps<T>): React.JSX.Element {
   return (
     <Setting label={label}>
-      {(labelId) => <Select value={value} options={options} onChange={onChange} labelledBy={labelId} disabled={disabled} />}
+      {(labelId) => <Select value={value} options={options} onChange={onChange} labelledBy={labelId} />}
     </Setting>
   );
 }
@@ -117,11 +115,11 @@ export interface SwitchSettingProps {
   label: string;
   value: boolean;
   onChange: (value: boolean) => void;
-  disabled: boolean;
+  disabled?: boolean | undefined;
 }
 
 /** On or off. */
-export function SwitchSetting({ label, value, onChange, disabled }: SwitchSettingProps): React.JSX.Element {
+export function SwitchSetting({ label, value, onChange, disabled = false }: SwitchSettingProps): React.JSX.Element {
   return (
     <Setting label={label}>
       {(labelId) => (

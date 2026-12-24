@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blockDisplay } from '../../../../src/app/statblocks/render/blockDisplay';
-import { foldedBlocks, foldedIds } from '../../../../src/app/statblocks/render/foldRule';
+import { foldedBlocks, foldedIds, refoldable } from '../../../../src/app/statblocks/render/foldRule';
 import { sheetState } from '../../../../src/app/statblocks/render/sheetState';
 import { findBlock } from '../../../../src/app/statblocks/model/treeQueries';
 import { FIVE_E_2014_MONSTER } from '../../../../src/app/statblocks/presets/fiveE2014';
@@ -103,5 +103,25 @@ describe('blocks that fold while empty', () => {
     const folded = foldedIds(foldedBlocks(FOLDING, {}));
     expect(blockDisplay(fage, sheetState({ template: FOLDING, record: {}, mode: 'editing', folded }))).toBeNull();
     expect(blockDisplay(fage, sheetState({ template: FOLDING, record: { fage_stats: [[12, 3]] }, mode: 'view' }))).not.toBeNull();
+  });
+});
+
+/** An unfolded section can go back into its chip while nothing in it has a value. */
+describe('refoldable', () => {
+  it('lists the unfolded blocks that would fold again, and none that holds a value', () => {
+    expect(refoldable(FIVE_E, {}, new Set(['e4spell0']))).toEqual([{ blockId: 'e4spell0', heading: 'Spellcasting' }]);
+    expect(refoldable(FIVE_E, { spells: ['Cantrips: light'] }, new Set(['e4spell0']))).toEqual([]);
+  });
+
+  it('never lists the main list of actions, which never folds', () => {
+    const actions = FIVE_E.layout.blocks.find((block) => block.type === 'entries' && block.addLabel)!.id;
+    expect(refoldable(FIVE_E, {}, new Set([actions]))).toEqual([]);
+  });
+
+  it('lists an empty Section unfolded on the card, though a block inside it is unfolded too', () => {
+    const section = withBlocks(FIVE_E, [{ id: 'sect0000', type: 'section', heading: 'Lair', blocks: [
+      { id: 'lore0000', type: 'text', field: 'lair_lore', heading: 'Lore' },
+    ] }]);
+    expect(refoldable(section, {}, new Set(['sect0000', 'lore0000'])).map((block) => block.heading)).toEqual(['Lair', 'Lore']);
   });
 });

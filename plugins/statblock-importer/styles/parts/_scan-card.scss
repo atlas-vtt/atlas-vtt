@@ -1,0 +1,15 @@
+// The host of Atlas's sheet in the strip.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+@mixin scan-card {
+  .asi-importer {
+    // Atlas's sheet fills the card's width and never sets it: the strip keeps its width.
+    .asi-book-sheet {
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: auto;
+      contain: inline-size;
+    }
+  }
+}

@@ -15,17 +15,16 @@ function isRollableBlock(block: TemplateBlock): block is RollableBlock {
 interface RollSettingProps {
   block: TemplateBlock;
   session: EditorSession;
-  readOnly: boolean;
 }
 
 /**
  * "Roll as a bonus": every whole number the tile shows becomes a roll link, `2` rolling `+2` with the
  * game's own dice. One step; off removes the key, so a template that never used it keeps its file.
  */
-export function RollSetting({ block, session, readOnly }: RollSettingProps): React.JSX.Element | null {
+export function RollSetting({ block, session }: RollSettingProps): React.JSX.Element | null {
   if (!isRollableBlock(block)) return null;
   return (
-    <SwitchSetting label={t('statblock.rollAsBonus')} value={block.rollable === true} disabled={readOnly}
+    <SwitchSetting label={t('statblock.rollAsBonus')} value={block.rollable === true}
       onChange={(on) => editBlock(session, block.id, block.type, { rollable: on ? true : undefined })} />
   );
 }

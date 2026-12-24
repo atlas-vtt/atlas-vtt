@@ -135,10 +135,6 @@ vi.mock('../../src/app/packages/components/primitives/DropdownSliderRow', () => 
   DropdownSliderRow: () => null,
 }));
 
-vi.mock('../../src/app/packages/components/primitives/DropdownModeSelector', () => ({
-  DropdownModeSelector: () => null,
-}));
-
 vi.mock('../../src/app/packages/components/primitives/Toggle', () => ({
   Toggle: () => null,
 }));

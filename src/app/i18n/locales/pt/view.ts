@@ -23,4 +23,5 @@ export const view: Translation = {
   'view.playerTitle': 'Visão dos jogadores: {name}',
   'view.playerDefault': 'Visão dos jogadores',
   'view.noGraphics': 'O Atlas precisa de aceleração gráfica para desenhar mapas. Ative a aceleração de hardware nas configurações gerais do Obsidian ou verifique seus drivers de vídeo.',
+  'view.noGraphicsHelp': 'Solução de problemas gráficos',
 };

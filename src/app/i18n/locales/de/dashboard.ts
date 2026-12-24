@@ -28,4 +28,9 @@ export const dashboard: Translation = {
   'dashboard.failed': 'Die Übersicht konnte nicht geladen werden. Sieh in der Konsole nach Fehlern.',
   'dashboard.openFailed': 'Fehler beim Öffnen der Szene',
   'dashboard.addMapFirst': 'Füge zuerst ein Kartenbild hinzu und erstelle dann eine Szene daraus.',
+  'dashboard.linkKind': 'Notiz oder Buch verknüpfen',
+  'dashboard.notes': 'Notizen',
+  'dashboard.books': 'Bücher',
+  'dashboard.bookNeedsReader': 'Schalte deinen Buchleser ein, um dieses Buch hier zu lesen.',
+  'dashboard.bookNotInLibrary': 'Dieses PDF ist keins deiner Bücher.',
 };

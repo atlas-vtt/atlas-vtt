@@ -41,7 +41,7 @@ export interface EntryPartRowProps {
   extra: EntryExtraShape;
   index: number;
   session: EditorSession;
-  disabled: boolean;
+  disabled?: boolean | undefined;
   /** Changes the part as the template holds it now, one undo step. */
   onEdit: (edit: (current: EntryExtraShape) => EntryExtraShape) => void;
   onRemove: () => void;
@@ -52,7 +52,7 @@ export interface EntryPartRowProps {
  * of a list ("Main action", "Reaction", "Passive") has its options under it,
  * typed as one line, and whether an ability may pick several of them.
  */
-export function EntryPartRow({ extra, index, session, disabled, onEdit, onRemove }: EntryPartRowProps): React.JSX.Element {
+export function EntryPartRow({ extra, index, session, disabled = false, onEdit, onRemove }: EntryPartRowProps): React.JSX.Element {
   const labelId = useId();
   const typeId = useId();
   const positionId = useId();

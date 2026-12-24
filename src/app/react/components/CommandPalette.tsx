@@ -55,6 +55,7 @@ import { WidgetSettingsPanel } from './command-palette/WidgetSettingsPanel';
 import { PlayerViewSettingsPanel } from './command-palette/PlayerViewSettingsPanel';
 import { searchOptions } from './command-palette/paletteSearch';
 import { DiceSettingsPanel } from './command-palette/DiceSettingsPanel';
+import { EXPERIMENTAL_SWITCHES } from '../../experimental/experimentalFeatures';
 import { ExperimentalFeaturesPanel } from './command-palette/ExperimentalFeaturesPanel';
 import { AppearancePanel } from './command-palette/AppearancePanel';
 import { GraphicsPanel } from './command-palette/GraphicsPanel';
@@ -78,6 +79,8 @@ import { SettingsService } from '../../services/SettingsService';
 import { useDicePreviewWarmUp } from '../hooks/useDicePreviews';
 import { docsCommand } from './command-palette/docsCommand';
 import { armariumCommand } from './command-palette/armariumCommand';
+import { sidekickCommand } from './command-palette/sidekickCommand';
+import { openSidekick, sidekickAvailable } from '../../online/gmScreen/openSidekick';
 import { isSettingsPanelId, type CommandOption, type SettingsPanelId } from './command-palette/types';
 import { t, tPointer } from '../../i18n';
 import { showNotice } from '../../ui/notice';
@@ -587,12 +590,12 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
         },
       ],
     },
-    {
+    ...(EXPERIMENTAL_SWITCHES.length > 0 ? [{
       id: "experimental-features",
       icon: <FlaskConical />,
       label: t('settings.experimental.heading'),
       keywords: ["beta", "feature", "dynamic lighting", "walls", "lights", "vision"],
-      section: "settings",
+      section: "settings" as const,
       hasSubmenu: true,
       submenu: [
         {
@@ -603,10 +606,11 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
           hasSubmenu: false,
         },
       ],
-    },
+    }] : []),
     ...(onCustomizeToolbar ? [customizeToolbarCommand(() => onCustomizeToolbar(choosingByKeyboard.current), onClose)] : []),
     docsCommand(() => store.getState().setDocsOpen(true), onClose),
     armariumCommand(() => store.getState().openArmarium(), onClose),
+    ...(sidekickAvailable() ? [sidekickCommand(() => openSidekick(store), onClose)] : []),
   ];
 
   // Derive rows from current state so open-menu toggles stay in sync.

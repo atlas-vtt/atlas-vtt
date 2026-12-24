@@ -20,7 +20,7 @@ function packed(fingerprint: string, id = MARSH, name = 'Marsh creature'): Packe
   const json = { format: 'atlas-statblock-template', version: 1, id, fields: [], layout: { maxColumns: 2, blocks: [] } };
   return {
     path: `${LIBRARY}/${name}.atlastemplate`, name, id, json, fingerprint, text: `${JSON.stringify(json)}\n`,
-    entry: { template: { ...MARSH_CREATURE, id }, name, status: 'ok', builtIn: false, path: `${LIBRARY}/${name}.atlastemplate` },
+    entry: { template: { ...MARSH_CREATURE, id }, name, builtIn: false, path: `${LIBRARY}/${name}.atlastemplate` },
   };
 }
 

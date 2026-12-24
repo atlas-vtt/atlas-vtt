@@ -79,13 +79,6 @@ describe('entering the toolbar editor', () => {
     expect(handle(harness.container, 'move').tabIndex).toBe(0);
     expect(handle(harness.container, 'fog').tabIndex).toBe(-1);
   });
-
-  it('closes the dice tray', () => {
-    const harness = renderToolbar();
-    act(() => { harness.store.getState().setDiceTrayOpen(true); });
-    startEditing(harness);
-    expect(harness.store.getState().isDiceTrayOpen).toBe(false);
-  });
 });
 
 describe('the tray', () => {

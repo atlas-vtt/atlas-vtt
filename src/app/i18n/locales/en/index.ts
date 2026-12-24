@@ -121,7 +121,6 @@ import { migration } from './migration';
 import { wall } from './wall';
 import { sceneLight } from './sceneLight';
 import { graphics } from './graphics';
-import { experimental } from './experimental';
 import { vision } from './vision';
 import { videoMap } from './videoMap';
 import { uvttFloors } from './uvttFloors';
@@ -228,6 +227,7 @@ export const en = {
   'index.unreadable': 'Atlas VTT could not read its asset index ({path}) and left it untouched. Restart Obsidian to try again.',
   'index.rebuilding': 'Atlas VTT could not read its asset index and is rebuilding it from your collection files. The unreadable file was kept as {path}.',
   'index.folderMoved': 'The Atlas folder was moved to "{path}". Atlas finds its library only in "{folder}" at the top of the vault: move the folder back there and your maps, scenes and tokens are back.',
+  'index.filesUnsaved': 'Atlas could not update {path} in your vault and will try again. Until then, your other devices do not get this change.',
   ...link,
   ...mapPreview,
   ...names,
@@ -253,7 +253,6 @@ export const en = {
   ...wall,
   ...sceneLight,
   ...graphics,
-  ...experimental,
   ...vision,
   ...videoMap,
   ...uvttFloors,

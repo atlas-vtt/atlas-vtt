@@ -5,6 +5,7 @@ import { TemplateSession } from '../../../../src/app/statblocks/library/Template
 import { TemplateLibrary } from '../../../../src/app/statblocks/library/TemplateLibrary';
 import { updateBlock } from '../../../../src/app/statblocks/model/treeOps';
 import { MARSH_CREATURE } from '../../../fixtures/statblockTemplateFixtures';
+import { RAISED_CHARACTER_ID, REFILLS, SPELL_SLOTS, raisedCharacterText } from '../../../fixtures/raisedCharacterTemplate';
 import {
   closeSessionVault, described, heading, insertDivider, openSession, sessionVault, type SessionVault,
 } from './sessionVault';
@@ -190,20 +191,33 @@ describe('TemplateSession: sharing, built-ins and templates never saved', () => 
     expect(first.getSnapshot().template.description).toBe(MARSH_CREATURE.description);
   });
 
-  it('edits a built-in like any template but never writes it; a template of a newer Atlas stays read-only', async () => {
+  it('edits and saves a template numbered higher at this Atlas\' format, keeping a key it does not read', async () => {
+    vault.writeExternally(MARSH_PATH, marshText({ version: 2, initiative: 'dex' }));
+    await vault.settled();
+    const session = await open();
+    session.apply(described('Changed'));
+    expect(session.getSnapshot()).toMatchObject({ dirty: true, canUndo: true });
+    expect(await session.save()).toEqual({ ok: true });
+    expect(JSON.parse(vault.files.get(MARSH_PATH)!)).toMatchObject({ version: 1, description: 'Changed', initiative: 'dex' });
+  });
+
+  it('edits and saves the 5E Character numbered 2 at this Atlas\' format, with what an older Atlas left in it', async () => {
+    const path = 'atlas-vtt/statblock-templates/5E Character.atlastemplate';
+    vault.writeExternally(path, raisedCharacterText());
+    await vault.settled();
+    const session = await open(RAISED_CHARACTER_ID);
+    session.apply(described('Changed'));
+    expect(await session.save()).toEqual({ ok: true });
+    expect(JSON.parse(vault.files.get(path)!)).toMatchObject({ version: 1, description: 'Changed', refills: REFILLS, fields: expect.arrayContaining([SPELL_SLOTS]) });
+  });
+
+  it('edits a built-in like any template but never writes it', async () => {
     const builtIn = await open('builtin:generic-creature');
-    expect(builtIn.getSnapshot()).toMatchObject({ readOnly: false, builtIn: true, path: null, dirty: false });
+    expect(builtIn.getSnapshot()).toMatchObject({ builtIn: true, path: null, dirty: false });
     builtIn.apply(described('Changed'));
     expect(builtIn.getSnapshot()).toMatchObject({ dirty: true, canUndo: true });
     expect(await builtIn.save()).toEqual({ ok: false, problem: 'Save it as a new template.' });
     expect(processCalls() + createCalls()).toBe(0);
-
-    vault.writeExternally(MARSH_PATH, marshText({ version: 2 }));
-    await vault.settled();
-    const newer = await open();
-    expect(newer.getSnapshot()).toMatchObject({ readOnly: true, readOnlyReason: 'newer' });
-    newer.apply(described('Changed'));
-    expect(newer.getSnapshot().template.description).toBe(MARSH_CREATURE.description);
     expect(TemplateSession.open(vault.app, 'unknown-abc123')).toBeNull();
   });
 

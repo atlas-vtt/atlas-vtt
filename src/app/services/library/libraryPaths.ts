@@ -1,7 +1,7 @@
 import { ATLAS_VTT_DIR, COLLECTIONS_DIR, collectionFolderPath, collectionIdOfPath } from '../assetPaths';
-import { recordFilePath } from '../vault-sync/assetFiles';
+import { recordFileIn, recordFilePath } from '../vault-sync/assetFiles';
 
-export { recordFilePath };
+export { recordFileIn, recordFilePath };
 
 /**
  * Library-wide facts every device shares: the default collection, the vault's publisher id.

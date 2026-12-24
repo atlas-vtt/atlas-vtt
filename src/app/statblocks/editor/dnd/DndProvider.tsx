@@ -39,7 +39,6 @@ export interface TemplateDragAndDropProps {
   rootRef: { readonly current: HTMLElement | null };
   stageRef: { readonly current: HTMLElement | null };
   session: EditorSession;
-  readOnly: boolean;
   /** What the card previews with, for the copy of a block under the pointer. */
   record: FieldRecord;
   app?: App | undefined;
@@ -98,7 +97,7 @@ export function TemplateDragAndDrop(props: TemplateDragAndDropProps): React.JSX.
   const onDragStart = useCallback(({ active, activatorEvent }: DragStartEvent): void => {
     // A finger rests before it drags, and may rest on: its long press, due a little later, opens no menu on what it holds.
     pressBecameDrag();
-    const { session, readOnly, announce } = latest.current;
+    const { session, announce } = latest.current;
     const stage = stageRef.current;
     const picked = sourceOf(active.data.current);
     const template = session.getSnapshot().template;
@@ -107,7 +106,7 @@ export function TemplateDragAndDrop(props: TemplateDragAndDropProps): React.JSX.
     const keyboard = isKeyboard(activatorEvent);
     const name = sourceName(template, picked, (block) => blockName(block, template.fields));
     const drag = new CanvasDrag({
-      stage, readOnly, template: () => latest.current.session.getSnapshot().template,
+      stage, template: () => latest.current.session.getSnapshot().template,
       onTarget: (target, next) => {
         setView(next);
         rootRef.current?.toggleAttribute('data-drop-refused', target?.kind === 'refused');

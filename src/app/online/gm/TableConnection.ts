@@ -311,6 +311,8 @@ export class TableConnection {
     else if (frame.t === 'access') this.events.access(frame.closesAt);
     else if (frame.t === 'time') this.events.time?.(frame.t1, frame.t2);
     else if (frame.t === 'player-joined') {
+      // A page that takes a seat from another gets nothing queued for that one: the relay says it joined, not that the other left, and it may be an older page.
+      this.queue.drop((to) => to === frame.id);
       this.players.add(frame.id);
       this.events.joined({ id: frame.id, name: frame.name });
     } else if (frame.t === 'player-left') {

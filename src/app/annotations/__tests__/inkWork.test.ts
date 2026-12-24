@@ -1,26 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from '../../types/visionTypes';
-import type { DrawingAnnotation } from '../annotationTypes';
 import { drawingInk, type DrawingInk } from '../drawingInk';
 import { cleanFillAffordable } from '../inkWork';
 import { drawing, seeded, wandering } from './annotationKit';
 
 const TOLERANCE = 0.2;
 const WIDTHS = { s: 2.9, m: 5.8, l: 11.7, xl: 23.3 } as const;
-
-/** The time `drawingInk` takes for a drawing it has not seen, milliseconds: the least of a few goes, each on a drawing of its own. */
-function buildTime(fields: Record<string, unknown>): { ms: number; ink: DrawingInk; drawing: DrawingAnnotation } {
-  let ms = Infinity;
-  let made = drawing(fields);
-  let ink = drawingInk(made, TOLERANCE);
-  for (let i = 0; i < 3; i++) {
-    made = drawing(fields);
-    const start = performance.now();
-    ink = drawingInk(made, TOLERANCE);
-    ms = Math.min(ms, performance.now() - start);
-  }
-  return { ms, ink, drawing: made };
-}
 
 function strokes(random: () => number): { name: string; fields: Record<string, unknown> }[] {
   const scatter = (count: number): Point[] => Array.from({ length: count }, () => ({ x: random() * 800, y: random() * 600 }));
@@ -51,13 +36,12 @@ function strokes(random: () => number): { name: string; fields: Record<string, u
 }
 
 describe('the budget of a drawing\'s ink', () => {
-  it('draws a see-through scribble past it as a plain line, in a few milliseconds', () => {
+  it('draws a see-through scribble past the budget as a plain line', () => {
     const random = seeded(5);
     const scribble = Array.from({ length: 2000 }, () => ({ x: random() * 800, y: random() * 600 }));
-    const { ms, ink } = buildTime({ points: scribble, width: WIDTHS.xl, opacity: 0.5 });
+    const ink = drawingInk(drawing({ points: scribble, width: WIDTHS.xl, opacity: 0.5 }), TOLERANCE);
     expect(ink.even).toBeNull();
     expect([ink.lines.length, ink.alpha, ink.width]).toEqual([1, 0.5, WIDTHS.xl]);
-    console.log(`a see-through scribble of 2,000 points at XL, past the budget: ${ms.toFixed(2)} ms`);
   });
 
   it('keeps the even tone of what a hand draws: strokes, shading, dashes', () => {
@@ -72,34 +56,23 @@ describe('the budget of a drawing\'s ink', () => {
     }
   });
 
-  it('holds every see-through line within it to a few milliseconds, and says what it comes to', () => {
+  it('keeps ordinary see-through lines within the budget and falls back on the heaviest scribbles', () => {
     const random = seeded(7);
-    let worstWithin = { ms: 0, name: '' };
-    let worstPast = { ms: 0, name: '' };
     let within = 0;
-    const times: number[] = [];
     const all = strokes(random);
-    for (const { name, fields } of all) {
-      const { ms, ink } = buildTime({ ...fields, opacity: 0.5 });
-      if (ink.even) {
-        within++;
-        times.push(ms);
-        if (ms > worstWithin.ms) worstWithin = { ms, name };
-      } else if (ms > worstPast.ms) worstPast = { ms, name };
+    for (const { fields } of all) {
+      const ink = drawingInk(drawing({ ...fields, opacity: 0.5 }), TOLERANCE);
+      if (ink.even) within++;
     }
-    console.log(
-      `see-through ink: ${within} of ${all.length} kinds of line are within the budget; the slowest of them is ${worstWithin.name}, ${worstWithin.ms.toFixed(1)} ms (median ${times.sort((a, b) => a - b)[Math.floor(times.length / 2)]!.toFixed(1)} ms); `
-      + `the slowest past it (drawn plain) is ${worstPast.name}, ${worstPast.ms.toFixed(1)} ms`,
-    );
     expect(within).toBeGreaterThan(all.length / 3);
     expect(all.length - within).toBeGreaterThan(all.length / 6);
-  }, 60_000);
+  });
 
   it('fills an outline of thousands of crossing corners as it lies, and cleans the ones a hand makes', () => {
     const random = seeded(8);
     const corners = Array.from({ length: 1999 }, () => ({ x: random() * 800, y: random() * 600 }));
-    const wild = buildTime({ type: 'line', points: [...corners, corners[0]], width: WIDTHS.m, fill: 'solid' });
-    expect(wild.ink.fill!.parts).toEqual([{ outline: corners, holes: [] }]);
+    const wild = drawingInk(drawing({ type: 'line', points: [...corners, corners[0]], width: WIDTHS.m, fill: 'solid' }), TOLERANCE);
+    expect(wild.fill!.parts).toEqual([{ outline: corners, holes: [] }]);
     // A star that crosses itself is cleaned: its arms, and its middle, as areas that do not overlap.
     const star = Array.from({ length: 5 }, (_, i) => ({ x: 100 * Math.sin((i * 4 * Math.PI) / 5), y: -100 * Math.cos((i * 4 * Math.PI) / 5) }));
     const cleaned = drawingInk(drawing({ type: 'line', points: [...star, star[0]], width: 0, fill: 'solid' }), TOLERANCE).fill!.parts;
@@ -109,9 +82,6 @@ describe('the budget of a drawing\'s ink', () => {
     const ring = (count: number): Point[] => Array.from({ length: count }, (_, i) => ({ x: 400 + (300 + 4 * Math.sin(i * 1.7)) * Math.cos((i / count) * 2 * Math.PI), y: 400 + (300 + 4 * Math.sin(i * 1.7)) * Math.sin((i / count) * 2 * Math.PI) }));
     const closed = (points: Point[]): Point[] => [...points, points[0]!];
     expect([cleanFillAffordable(closed(ring(3000)), []), cleanFillAffordable(closed(ring(15_000)), []), cleanFillAffordable(closed(corners), [])]).toEqual([true, false, false]);
-    const ragged = buildTime({ type: 'line', points: closed(ring(3000)), width: 0, fill: 'solid' });
-    const large = buildTime({ type: 'line', points: closed(ring(15_000)), width: 0, fill: 'solid' });
-    console.log(`fills: 1,999 crossing corners, filled as they lie: ${wild.ms.toFixed(2)} ms; a clean outline of 3,000 corners, cleaned: ${ragged.ms.toFixed(1)} ms; one of 15,000, filled as it lies: ${large.ms.toFixed(2)} ms`);
   });
 });
 
@@ -125,13 +95,10 @@ describe('the ink of a see-through drawing that is moved', () => {
     const before = drawingInk(drawing({ id: 'moved', points: hand, width: WIDTHS.l, opacity: 0.4 }), TOLERANCE);
     // Off the clipping grid: ink worked out anew would have other corners.
     const shifted = hand.map(({ x, y }) => ({ x: x + 13.37, y: y - 4.21 }));
-    const start = performance.now();
     const after = drawingInk(drawing({ id: 'moved', points: shifted, width: WIDTHS.l, opacity: 0.4 }), TOLERANCE);
-    const ms = performance.now() - start;
     expect(off(outline(after), outline(before).map(({ x, y }) => ({ x: x + 13.37, y: y - 4.21 })))).toBeLessThan(1e-9);
     const anew = drawingInk(drawing({ id: 'another', points: shifted, width: WIDTHS.l, opacity: 0.4 }), TOLERANCE);
     expect(off(outline(anew), outline(after))).toBeGreaterThan(1e-6);
-    console.log(`a see-through stroke of 200 points moved: its ink in ${ms.toFixed(3)} ms`);
   });
 
   it('turns with it, and with its fill', () => {

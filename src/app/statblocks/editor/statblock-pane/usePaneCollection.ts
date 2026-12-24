@@ -4,6 +4,7 @@ import { useSystemPresets } from '../../../react/hooks/useSystemPresets';
 import type { StatblockRole } from '../../model/roleTypes';
 import { GENERIC_STATBLOCK_ROLES } from '../../roles/collectionStatblockRoles';
 import { collectionRoles, resolveCollectionContext, type CollectionContext } from '../collectionContext';
+import { COLLECTION_SETTINGS_CHANGED } from '../../../services/assetEvents';
 
 export interface PaneCollection {
   /** Null until the asset index has been read. */
@@ -22,7 +23,7 @@ export function usePaneCollection(app: App, notePath: string, requested: string 
   const { presets } = useSystemPresets(app);
 
   useEffect(() => {
-    const ref = app.workspace.on('atlas-vtt:collection-settings-changed', refresh);
+    const ref = app.workspace.on(COLLECTION_SETTINGS_CHANGED, refresh);
     return () => app.workspace.offref(ref);
   }, [app]);
 

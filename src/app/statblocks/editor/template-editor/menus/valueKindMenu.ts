@@ -18,7 +18,6 @@ export interface ValueKindContext {
   session: EditorSession;
   block: TemplateBlock;
   field: TemplateField;
-  editable: boolean;
   /** Opens the tile's Options, focusing the input named `focusKey`. */
   openOptions: (focusKey?: string) => void;
 }
@@ -27,19 +26,19 @@ function item(id: string, label: string, run: () => void, extra: Partial<Extract
   return { kind: 'item', id, label, run, ...extra };
 }
 
-export function valueKindMenu({ session, block, field, editable, openOptions }: ValueKindContext): SurfaceAction[] {
+export function valueKindMenu({ session, block, field, openOptions }: ValueKindContext): SurfaceAction[] {
   const kind = valueKindOf(block, field);
   const edit = (changes: FieldChanges): void => session.apply((template) => updateField(template, field.key, changes));
   const kinds = VALUE_KINDS.map((entry) => item(`kind-${entry.kind}`, entry.label, () => {
     session.apply((template) => withValueKind(template, block.id, entry.kind));
     if (entry.kind === 'choice' && !field.options?.length) openOptions(CHOICES_FOCUS_KEY);
-  }, { checked: kind === entry.kind, disabled: !editable }));
+  }, { checked: kind === entry.kind }));
   if (kind !== 'choice') return kinds;
   return [
     ...kinds,
     SEPARATOR,
-    item('pick-several', t('templateEditor.pickSeveral'), () => edit({ several: field.several ? undefined : true }), { checked: field.several === true, disabled: !editable }),
-    item('each-with-number', t('templateEditor.eachWithNumber'), () => edit({ numbered: field.numbered ? undefined : true }), { checked: field.numbered === true, disabled: !editable }),
+    item('pick-several', t('templateEditor.pickSeveral'), () => edit({ several: field.several ? undefined : true }), { checked: field.several === true }),
+    item('each-with-number', t('templateEditor.eachWithNumber'), () => edit({ numbered: field.numbered ? undefined : true }), { checked: field.numbered === true }),
     SEPARATOR,
     item('edit-choices', t('templateEditor.choicesMenu'), () => openOptions(CHOICES_FOCUS_KEY), { icon: 'list' }),
   ];

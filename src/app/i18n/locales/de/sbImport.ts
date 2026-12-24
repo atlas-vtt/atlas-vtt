@@ -17,6 +17,7 @@ export const sbImport: Translation = {
   'sbImport.selectShown': 'Alle gezeigten auswählen',
   'sbImport.list': 'Statblöcke',
   'sbImport.added': 'Zum Import hinzugefügt',
+  'sbImport.inCollection': 'In {collections}',
   'sbImport.noMatch': 'Keine Statblöcke passen zu deiner Suche.',
   'sbImport.noneFound': 'Keine Statblock-Notizen gefunden. Aktiviere das Auslesen des Frontmatters in Fantasy Statblocks oder füge einer Notiz einen statblock-Codeblock hinzu.',
   'sbImport.noneFoundInVault': 'In deinem Tresor wurden keine Statblock-Notizen gefunden.',

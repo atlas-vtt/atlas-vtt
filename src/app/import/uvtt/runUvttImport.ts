@@ -6,6 +6,7 @@ import { importUvttFile, importUvttSource, type UvttImportDeps, type UvttImportR
 import { showNotice } from '../../ui/notice';
 import { t } from '../../i18n';
 import type { UvttSource } from './uvttSource';
+import { REFRESH_ASSETS } from '../../services/assetEvents';
 
 /** A refusal stays long enough to read its reason. */
 export const PROBLEM_NOTICE_MS = 12_000;
@@ -43,7 +44,7 @@ async function runEach<T>(app: App, items: readonly T[], nameOf: (item: T) => st
       showNotice(t('uvtt.couldNot', { file: nameOf(item), problem: result.problem }), PROBLEM_NOTICE_MS);
     }
   }
-  if (imported.length > 0) app.workspace.trigger('atlas-vtt:refresh-assets');
+  if (imported.length > 0) app.workspace.trigger(REFRESH_ASSETS);
   return imported;
 }
 

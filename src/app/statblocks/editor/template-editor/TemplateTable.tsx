@@ -38,7 +38,7 @@ export function TemplateTable({ block, shown, look }: { block: ScoresBlock; show
   useEffect(() => {
     if (request?.blockId === block.id) setActive(first.current);
   }, [request, block.id]);
-  if (!editor || editor.snapshot.readOnly) return <EditableTable block={block} shown={shown} look={look} host={null} />;
+  if (!editor) return <EditableTable block={block} shown={shown} look={look} host={null} />;
   // A Table being placed has no field until it is named: drawn with its handles and add bars as once named, inert meanwhile.
   if (tableParts(editor.snapshot.template, block.id) === undefined) return <EditableTable block={block} shown={shown} look={look} host={inertHost(shown)} />;
   const { session } = editor;

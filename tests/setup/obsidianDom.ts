@@ -82,7 +82,10 @@ const helpers: Record<string, (this: HTMLElement, ...args: never[]) => unknown> 
   },
   addClass(this: HTMLElement, ...classes: string[]) {
     this.classList.add(...classes);
+  },  addClasses(this: HTMLElement, classes: string[]) {
+    this.classList.add(...classes);
   },
+
   removeClass(this: HTMLElement, ...classes: string[]) {
     this.classList.remove(...classes);
   },

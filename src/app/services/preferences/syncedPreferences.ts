@@ -21,7 +21,7 @@ const flag = (key: BooleanKey, fallback: boolean): PreferenceRow<boolean> =>
   whole('synced', key, (stored) => (typeof stored === 'boolean' ? stored : fallback));
 
 /** A list of ids as stored (collection uids, offer ids); anything else reads as none. Stored only while it holds one. */
-const idList = (key: 'hiddenStarterOffers' | 'hiddenSoundOffers'): PreferenceRow<readonly string[]> =>
+const idList = (key: 'hiddenStarterOffers' | 'hiddenSoundOffers' | 'hiddenTabs'): PreferenceRow<readonly string[]> =>
   whole('synced', key, (stored) => (Array.isArray(stored) ? [...new Set(stored.filter((id): id is string => typeof id === 'string' && id !== ''))] : []), {
     encode: (ids) => ((ids as readonly string[]).length > 0 ? ids : undefined),
   });
@@ -78,6 +78,8 @@ export const SYNCED_PREFERENCES = {
   hiddenStarterOffers: idList('hiddenStarterOffers'),
   /** Ids of the Sound page's download offers the GM dismissed; the root's ⋯ menu still offers them. */
   hiddenSoundOffers: idList('hiddenSoundOffers'),
+  /** The asset manager tabs of optional modules the GM hid; hiding one uninstalls nothing. */
+  hiddenTabs: idList('hiddenTabs'),
   laserPointer: fields('synced', 'laserPointer', (stored) => resolveLaserPointerSettings(isRecord(stored) ? stored : undefined)),
   /** How rolls show: a result card, or 3D dice at double or normal speed. */
   diceDisplay: whole('synced', 'diceDisplay', (stored): DiceDisplay => (isDiceDisplay(stored) ? stored : 'full')),

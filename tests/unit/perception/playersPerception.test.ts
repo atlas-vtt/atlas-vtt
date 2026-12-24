@@ -26,8 +26,8 @@ const WALLS: Record<string, WallSegment> = {
 };
 const token = (id: string, x: number, y: number, more: Partial<TokenEntity> = {}): TokenEntity => ({ id, kind: 'token', imagePath: `${id}.png`, size: 1, x, y, ...more } as TokenEntity);
 const TOKENS: Record<string, TokenEntity> = {
-  ana: token('ana', 200, 300, { kind: 'character', vision: { enabled: true, senses: [{ id: 'tremorsense', range: 30 }] } }),
-  bo: token('bo', 200, 500, { kind: 'character', vision: { enabled: true } }),
+  ana: token('ana', 200, 300, { kind: 'character', side: 'players', vision: { enabled: true, senses: [{ id: 'tremorsense', range: 30 }] } }),
+  bo: token('bo', 200, 500, { kind: 'character', side: 'players', vision: { enabled: true } }),
   ghost: token('ghost', 260, 300, { isHidden: true }),
   goblin: token('goblin', 560, 300),
   rat: token('rat', 800, 100),

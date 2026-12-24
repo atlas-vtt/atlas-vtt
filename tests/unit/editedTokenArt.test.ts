@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImageSource, Ticker, VideoSource, type Application, type Texture } from 'pixi.js';
 import { TFile, type App } from 'obsidian';
 import { TextureCache } from '../../src/app/pixi/token-renderer/TextureCache';
-import { overwriteStoredImage } from '../../src/app/packages/components/asset-manager/token-creator/storedTokenImage';
+import { overwriteStoredImage } from '../../src/app/services/storedArt';
 import type { OpenedVideo } from '../../src/app/pixi/video/videoElement';
 import { animatedImageBytes } from '../fixtures/animatedImageFixtures';
 import { createInMemoryApp } from '../mocks/inMemoryVault';

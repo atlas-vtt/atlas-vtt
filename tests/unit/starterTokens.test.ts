@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { AssetService } from '../../src/app/services/AssetService';
+import { AssetRegistrationUncertainError } from '../../src/app/services/assetRegistrationRecovery';
 import { SettingsService } from '../../src/app/services/SettingsService';
 import { addStarterTokens, STARTER_TOKENS } from '../../src/app/services/starterTokens';
-import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
+import { createInMemoryApp, interceptWrites, type InMemoryApp } from '../mocks/inMemoryVault';
 
 beforeEach(() => AssetService.resetInstance());
 
@@ -83,4 +84,42 @@ it('adds none in a vault whose earlier version added them, by the flag it kept i
 
   expect(await assets.getAssets(undefined, 'token')).toEqual([]);
   expect(await assets.starterTokensAdded()).toBe(true);
+});
+
+/** Refuses every save of the index that holds a starter token; where `readable` is false the index cannot be read back either, so the save cannot be checked. */
+function refuseStarterSaves(vault: InMemoryApp, readable: boolean): void {
+  let refused = false;
+  interceptWrites(vault.app.vault.adapter, 'write', (path, content) => {
+    if (!path.includes('assets-metadata.json') || !String(content).includes('token-starter-')) return;
+    refused = true;
+    throw new Error('Disk full');
+  });
+  const read = vi.spyOn(vault.app.vault.adapter, 'read');
+  const readForReal = read.getMockImplementation()!;
+  read.mockImplementation(async (path) => {
+    if (refused && !readable) throw new Error('Storage unavailable');
+    return readForReal(path);
+  });
+}
+
+const storedArt = (vault: InMemoryApp): string[] => [...vault.files.keys()].filter((path) => path.startsWith('atlas-vtt/assets/'));
+
+it('takes a starter token\'s image back when its record cannot be saved', async () => {
+  const { vault, assets, settings } = await setup();
+  refuseStarterSaves(vault, true);
+
+  await expect(addStarterTokens(vault.app, assets, settings)).rejects.toThrow('Disk full');
+
+  expect(vault.app.vault.createBinary).toHaveBeenCalled();
+  expect(storedArt(vault)).toEqual([]);
+  expect(await assets.getAssets(undefined, 'token')).toEqual([]);
+});
+
+it('keeps a starter token\'s image when the save of its record may have committed', async () => {
+  const { vault, assets, settings } = await setup();
+  refuseStarterSaves(vault, false);
+
+  await expect(addStarterTokens(vault.app, assets, settings)).rejects.toBeInstanceOf(AssetRegistrationUncertainError);
+
+  expect(storedArt(vault)).toHaveLength(1);
 });

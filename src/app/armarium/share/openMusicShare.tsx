@@ -1,4 +1,3 @@
-import React from 'react';
 import type { App } from 'obsidian';
 import { t } from '../../i18n';
 import type { MusicKind } from '../../services/itemBundle/itemBundleFormat';

@@ -23,7 +23,6 @@ interface TrackedSettingProps {
   field: TemplateField;
   template: StatblockTemplate;
   session: EditorSession;
-  readOnly: boolean;
   /** Names the settings after the number, where a tile holds several (a Metric). */
   named?: boolean;
   /** The Track the number shows as: it stays tracked, and counts as its field does. */
@@ -36,7 +35,7 @@ interface TrackedSettingProps {
  * restore it, and its player steps it on their sheet. One step each. A number shown as a track is always
  * tracked (Show as Number first), and its Track counts as its field does.
  */
-export function TrackedSetting({ field, template, session, readOnly, named = false, track }: TrackedSettingProps): React.JSX.Element {
+export function TrackedSetting({ field, template, session, named = false, track }: TrackedSettingProps): React.JSX.Element {
   // A Track tile that tracks its number by itself (an older template) counts as the Track says
   const tracks = field.tracks ?? (track && { counts: track.counts });
   const name = field.label.trim() || field.key;
@@ -57,7 +56,6 @@ export function TrackedSetting({ field, template, session, readOnly, named = fal
         label={named ? t('templateEditor.tracked.named', { name }) : t('templateEditor.tracked.label')}
         value={tracks?.counts ?? 'off'}
         options={track ? TRACKING.filter((option) => option.value !== 'off') : [...TRACKING]}
-        disabled={readOnly}
         onChange={(counts) => set(counts === 'off' ? undefined : { ...tracks, counts })}
       />
       {tracks && (
@@ -65,7 +63,6 @@ export function TrackedSetting({ field, template, session, readOnly, named = fal
           label={named ? t('templateEditor.tracked.maxNamed', { name }) : t('templateEditor.tracked.max')}
           value={tracks.max ?? OWN}
           options={[{ value: OWN, label: t('templateEditor.tracked.thisValue') }, ...others.map((other) => ({ value: other.key, label: other.label.trim() || other.key }))]}
-          disabled={readOnly}
           onChange={(max) => set(max === OWN ? { counts: tracks.counts } : { ...tracks, max })}
         />
       )}
@@ -77,14 +74,13 @@ interface MetricTrackedSettingsProps {
   block: MetricBlock;
   template: StatblockTemplate;
   session: EditorSession;
-  readOnly: boolean;
 }
 
 /**
  * A Metric's numbers, each tracked or not on its own, and each shown as a number or as a track, which takes it out
  * of the Metric into a tile of its own (`withMetricNumberLook`).
  */
-export function MetricTrackedSettings({ block, template, session, readOnly }: MetricTrackedSettingsProps): React.JSX.Element {
+export function MetricTrackedSettings({ block, template, session }: MetricTrackedSettingsProps): React.JSX.Element {
   const numbers = block.fields.flatMap((key) => template.fields.filter((field) => field.key === key && field.type === 'number'));
   const named = numbers.length > 1;
   return (
@@ -95,10 +91,9 @@ export function MetricTrackedSettings({ block, template, session, readOnly }: Me
             label={named ? t('templateEditor.showAsNamed', { name: field.label.trim() || field.key }) : t('templateEditor.showAs')}
             value="number"
             options={[...NUMBER_LOOKS]}
-            disabled={readOnly}
             onChange={(look) => { if (look !== 'number') session.apply((now) => withMetricNumberLook(now, block.id, field.key, look)); }}
           />
-          <TrackedSetting field={field} template={template} session={session} readOnly={readOnly} named={named} />
+          <TrackedSetting field={field} template={template} session={session} named={named} />
         </React.Fragment>
       ))}
     </>

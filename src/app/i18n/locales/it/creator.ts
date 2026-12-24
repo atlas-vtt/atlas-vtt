@@ -27,6 +27,7 @@ export const creator = {
   "creator.map.edit": "Modifica mappa",
   "creator.map.name": "Nome della mappa",
   "creator.map.none": "Ancora nessuna mappa",
+  "creator.map.loading": "Caricamento delle mappe",
   "creator.map.noneToCreate": "Nessuna mappa da creare",
   "creator.map.optimizeFailed": "Impossibile ottimizzare {name}. La mappa non può essere aggiornata.",
   "creator.map.ready": {
@@ -66,6 +67,7 @@ export const creator = {
   "creator.token.edit": "Modifica token",
   "creator.token.name": "Nome del token",
   "creator.token.none": "Ancora nessun token",
+  "creator.token.loading": "Caricamento dei token",
   "creator.token.noneToCreate": "Nessun token da creare",
   "creator.token.optimizeFailed": "Impossibile ottimizzare {name}. Il token non può essere aggiornato.",
   "creator.token.ready": {

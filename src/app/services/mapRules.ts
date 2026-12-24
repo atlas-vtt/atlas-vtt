@@ -6,6 +6,7 @@ import { PlayedRules } from '../campaigns/playedRules';
 import { rulesForMap, type CollectionLookup, type MapRules, type RulesLookup, type RulesSource } from '../gameSystems/mapRules';
 import { AssetService } from './AssetService';
 import { SystemPresetFiles } from './systemPresets/SystemPresetFiles';
+import { COLLECTION_SETTINGS_CHANGED } from './assetEvents';
 
 const lookups = new WeakMap<App, RulesLookup>();
 
@@ -51,7 +52,7 @@ export function onMapRulesChange(
 ): () => void {
   let live = true;
   const changed = (): void => { if (live) listener(); };
-  const settingsRef = app.workspace.on('atlas-vtt:collection-settings-changed', (collectionId) => {
+  const settingsRef = app.workspace.on(COLLECTION_SETTINGS_CHANGED, (collectionId) => {
     if (lookup.playedSystem()) return;
     if (mapPath === 'any') return changed();
     const path = mapPath();

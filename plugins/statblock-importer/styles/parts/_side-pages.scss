@@ -1,0 +1,110 @@
+// The side panel's pages: a thumbnail of each on a plate as wide as the list, its number in a badge at its corner. The
+// rows are placed by `SidePages.tsx`, which sizes each plate from its page's shape and `$thumb-inset`.
+@use '../kit/tokens' as *;
+@use '../kit/mixins' as *;
+
+/// The room around a thumbnail on its plate (`PLATE_INSET` in `SidePages.tsx`).
+$thumb-inset: $surface-inset;
+/// The badge lies on the page's print, light or dark, so it carries its own ground: the same in every theme.
+$thumb-number-ground: rgb(0 0 0 / 0.72);
+$thumb-number-ink: #fff;
+
+@mixin side-pages {
+  .asi-importer {
+    .asi-reader-side__thumb-item {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      box-sizing: border-box;
+    }
+
+    // A plate as a row of the other lists is: no ground until pointed at, the neutral ground of a chosen row while its
+    // page is in view.
+    .asi-reader-side__row.asi-reader-side__thumb {
+      display: block;
+      height: 100%;
+      min-height: 0;
+      padding: $thumb-inset;
+    }
+
+    .asi-reader-side__thumb[aria-current='true'] {
+      &,
+      &:hover {
+        background: color-mix(in oklch, var(--interactive-accent) 22%, transparent);
+        box-shadow: inset 0 0 0 $border-width-l var(--interactive-accent);
+      }
+
+      .asi-reader-side__thumb-page {
+        box-shadow: 0 0 0 $border-width-s color-mix(in oklch, var(--interactive-accent) 40%, transparent);
+      }
+
+      .asi-reader-side__thumb-number {
+        background: var(--interactive-accent);
+        color: var(--text-on-accent);
+        font-weight: $font-weight-semibold;
+      }
+    }
+
+    // Its corners run concentric with the plate's.
+    .asi-reader-side__thumb-page {
+      position: relative;
+      display: block;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      border-radius: $control-inset-radius;
+      box-shadow: 0 0 0 $border-width-s color-mix(in oklch, var(--mono-100) $border-opacity-subtle, transparent);
+      // A page has no ground of its own while it is being drawn.
+      isolation: isolate;
+    }
+
+    .asi-reader-side__thumb-canvas {
+      position: absolute;
+      inset: 0;
+      display: block;
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+    }
+
+    .asi-reader-side__thumb-marks {
+      mix-blend-mode: multiply;
+
+      .asi-reader-found {
+        fill: rgb(255 184 0 / 0.72);
+      }
+    }
+
+    .asi-reader-side__thumb-page[data-tone='dark'] .asi-reader-side__thumb-marks {
+      mix-blend-mode: screen;
+
+      .asi-reader-found {
+        fill: rgb(255 196 46 / 0.55);
+      }
+    }
+
+    .asi-reader-side__thumb-skeleton {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+    }
+
+    .asi-reader-side__thumb-number {
+      position: absolute;
+      right: $spacing-xs;
+      bottom: $spacing-xs;
+      padding: 1px $spacing-xs + 2px;
+      border-radius: $radius-s;
+      background: $thumb-number-ground;
+      color: $thumb-number-ink;
+      font-size: $font-ui-smaller;
+      line-height: 1.4;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+  }
+}

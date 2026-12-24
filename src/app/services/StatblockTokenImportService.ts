@@ -1,15 +1,15 @@
 import { withStatblockImportLock } from './statblockImportLock';
 import { TFile, normalizePath, type App } from 'obsidian';
 import { AssetService, type TokenAsset } from './AssetService';
-import { AssetThumbnailService } from './AssetThumbnailService';
 import { AssetRegistrationUncertainError } from './assetRegistrationRecovery';
 import { t } from '../i18n';
 import { requireResolvedBestiary, statblockImportCandidate, statblockLookup, type StatblockImportCandidate, type StatblockLookup } from './statblockImportCandidates';
-import { discardAssetFiles, writeAssetImage } from './assetImageFiles';
+import { saveConvertedToken } from './convertedToken';
 import { vaultImageFile } from '../packages/components/asset-manager/token-creator/vaultImageFile';
 import type { ProcessedImage } from '../imageProcessing/imageProcessing';
 import { convertTokenArt } from '../packages/components/asset-manager/token-creator/tokenImages';
 import { workSlices } from '../utils/workSlices';
+import { REFRESH_ASSETS } from './assetEvents';
 
 export interface StatblockImportItem {
   path: string;
@@ -44,10 +44,14 @@ export interface StatblockImportOptions {
 export class StatblockTokenImportService {
   constructor(private readonly app: App, private readonly assets = AssetService.getInstance(app)) {}
 
-  /** Every note that defines a statblock, with its import status; `onProgress` counts the notes checked. */
-  async scan(signal?: AbortSignal, onProgress?: (done: number, total: number) => void): Promise<StatblockImportCandidate[]> {
+  /** Every note that defines a statblock, with its import status for `collection`; `onProgress` counts the notes checked. */
+  async scan(signal?: AbortSignal, onProgress?: (done: number, total: number) => void, collection?: string): Promise<StatblockImportCandidate[]> {
     const bestiary = requireResolvedBestiary();
-    const lookup = statblockLookup(await this.assets.getTokenAssets(), bestiary);
+    const [tokens, collections] = await Promise.all([this.assets.getTokenAssets(), this.assets.getCollections()]);
+    const destination = collection !== undefined
+      ? (collections.find((entry) => entry.id.toLowerCase() === collection.toLowerCase()) ?? collections.find((entry) => entry.name === collection))?.id ?? collection
+      : undefined;
+    const lookup = statblockLookup(tokens, bestiary, { ...(destination !== undefined && { collection: destination }), collections });
     const candidates: StatblockImportCandidate[] = [];
     const files = this.app.vault.getMarkdownFiles();
     const pause = workSlices();
@@ -84,8 +88,9 @@ export class StatblockTokenImportService {
     options.signal?.addEventListener('abort', stopConversion, { once: true });
     try {
       const bestiary = requireResolvedBestiary();
-      if (!(await this.assets.getCollections()).some(c => c.id === collection)) throw new Error('The destination collection no longer exists. Choose another collection.');
-      const lookup = statblockLookup(await this.assets.getTokenAssets(), bestiary);
+      const collections = await this.assets.getCollections();
+      if (!collections.some(c => c.id === collection)) throw new Error('The destination collection no longer exists. Choose another collection.');
+      const lookup = statblockLookup(await this.assets.getTokenAssets(), bestiary, { collection, collections });
       const planned: PlannedImport[] = [];
       for (const path of new Set(paths.map(path => normalizePath(path)))) {
         planned.push(await this.plan(path, lookup, options.ringByPath?.[path] ?? false, conversion.signal));
@@ -102,7 +107,7 @@ export class StatblockTokenImportService {
     } finally {
       options.signal?.removeEventListener('abort', stopConversion);
       conversion.abort();
-      if (result.items.some(item => item.status === 'created')) this.app.workspace.trigger('atlas-vtt:refresh-assets');
+      if (result.items.some(item => item.status === 'created')) this.app.workspace.trigger(REFRESH_ASSETS);
     }
   }
 
@@ -128,21 +133,13 @@ export class StatblockTokenImportService {
 
   private async register(entry: ConvertingImport, collection: string): Promise<StatblockImportItem> {
     const { path, name, showRing, size } = entry;
-    let imagePath: string | undefined;
-    let thumbnailPath: string | undefined;
     try {
-      const { image, thumbnail } = await entry.converted;
-      imagePath = await writeAssetImage(this.app, name, await image.arrayBuffer());
-      thumbnailPath = await AssetThumbnailService.getInstance(this.app, this.assets).tryThumbnailForImage(imagePath, thumbnail);
-      const asset = await this.assets.addTokenAsset({
-        name, imagePath, statblockPath: path, showRing, tags: [], collection, ...(thumbnailPath && { thumbnailPath }),
-        ...(size !== undefined && { size }),
-      });
+      const asset = await saveConvertedToken(this.app, this.assets, {
+        name, statblockPath: path, showRing, tags: [], collection, ...(size !== undefined && { size }),
+      }, await entry.converted);
       return { path, name, status: 'created', message: t('sbToken.created'), asset };
     } catch (error) {
-      // An unconfirmed write may have committed. Never delete the image in this case.
       if (error instanceof AssetRegistrationUncertainError) return { path, name, status: 'failed', message: error.message, uncertain: true };
-      await discardAssetFiles(this.app, [imagePath, thumbnailPath]);
       return { path, name, status: 'failed', message: error instanceof Error ? error.message : t('sbToken.failed') };
     }
   }

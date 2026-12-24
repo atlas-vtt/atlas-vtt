@@ -14,8 +14,6 @@ export const rooms: Translation = {
   'rooms.bucketRadius': 'Rayon du seau',
   'rooms.bucketSensitivity': 'Sensibilité des bords',
   'rooms.stabilize': 'Stabilisation',
-  'rooms.experimental.label': 'Seau de salles',
-  'rooms.experimental.hint': 'Le Seau du mode salles de l\'outil d\'éclairage : cliquez ou faites glisser sur une carte peinte et le sol est trouvé jusqu\'aux murs qu\'elle dessine, puis creusé. Désactivé, le seau est masqué.',
   'rooms.bucketFoundNothing': 'Le seau n\'a trouvé aucun sol ici. Essayez un autre endroit ou une autre sensibilité',
   'rooms.carveTip': 'Creuser une salle dans la roche. Maintenez Alt pour combler',
   'rooms.fillTip': 'Combler avec de la roche. Maintenez Alt pour creuser',

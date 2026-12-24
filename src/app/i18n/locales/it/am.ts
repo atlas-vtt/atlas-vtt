@@ -62,6 +62,7 @@ export const am = {
   "am.menu.newFolder": "Crea cartella…",
   "am.menu.newName": "Inserisci il nuovo nome",
   "am.menu.refresh": "Aggiorna",
+  "am.menu.renameBook": "Rinomina libro…",
   "am.menu.renameEncounter": "Rinomina incontro…",
   "am.menu.renameMap": "Rinomina mappa…",
   "am.menu.renameScene": "Rinomina scena…",
@@ -85,6 +86,10 @@ export const am = {
   "am.menu.tags": "Etichette…",
   "am.menu.unlinkStatblock": "Scollega statblock",
   "am.deleteFailed": "Impossibile eliminare la risorsa \"{name}\": {error}",
+  "am.deleteManyFailed": {
+    "one": "Impossibile eliminare {count} elemento: {error}",
+    "other": "Impossibile eliminare {count} elementi: {error}"
+  },
   "am.spawnedPartial": "Posizionati {count} token su {expected} da \"{name}\" (alcuni avevano immagini mancanti)",
   "am.spawned": {
     "one": "Posizionato {count} token da \"{name}\"",
@@ -98,7 +103,10 @@ export const am = {
   "am.tag.saveFailed": "Impossibile salvare le etichette",
   "am.collection.renameFailed": "Impossibile rinominare la collezione",
   "am.collection.defaultUndeletable": "La collezione predefinita non può essere eliminata",
-  "am.collection.deleteFailed": "Impossibile eliminare la collezione",
+  "am.collection.deleteFailed": {
+    "one": "Impossibile eliminare la collezione",
+    "other": "Impossibile eliminare le collezioni"
+  },
   "am.manage.tagExists": "L’etichetta esiste già",
   "am.manage.collectionExists": "La collezione esiste già",
   "am.manage.deleteCollection": "Eliminare la collezione \"{name}\"?",
@@ -107,6 +115,10 @@ export const am = {
     "other": "Eliminare {count} collezioni?"
   },
   "am.manage.toTrash": "Tutte le scene, le mappe, i token e gli incontri contenuti verranno spostati nel cestino.",
+  "am.manage.deletesBooks": { one: "{count} libro viene eliminato, insieme a ciò che ne è stato letto.", other: "{count} libri vengono eliminati, insieme a ciò che ne è stato letto." },
+  "am.manage.deletesBooksPdfsStay": { one: "{count} libro viene eliminato, insieme a ciò che ne è stato letto. Il suo PDF resta nel vault.", other: "{count} libri vengono eliminati, insieme a ciò che ne è stato letto. I loro PDF restano nel vault." },
+  "am.manage.deletesBooksPdfsTrashed": { one: "{count} libro viene eliminato, insieme a ciò che ne è stato letto. Il suo PDF è nella cartella della collezione e verrà spostato nel cestino con essa.", other: "{count} libri vengono eliminati, insieme a ciò che ne è stato letto. I loro PDF sono nella cartella della collezione e verranno spostati nel cestino con essa." },
+  "am.manage.deletesBooksSomePdfsTrashed": "{count} libri vengono eliminati, insieme a ciò che ne è stato letto. I loro PDF nella cartella della collezione verranno spostati nel cestino con essa, gli altri restano nel vault.",
   "am.manage.title": "Gestisci etichette e collezioni",
   "am.manage.searchTags": "Cerca o crea etichette…",
   "am.manage.searchCollections": "Cerca o crea collezioni…",
@@ -161,6 +173,7 @@ export const am = {
   "am.tab.encounters": "Incontri",
   "am.tab.tokens": "Token",
   "am.tab.party": "Giocatori",
+  "am.tab.books": "Libri",
   "am.card.select": "Seleziona {name}",
   "am.pick.choose": "Scegli",
 
@@ -226,9 +239,14 @@ export const am = {
     "one": "Presente su {count} mappa: {names}. Quei token verranno rimossi dalla mappa.",
     "other": "Presente su {count} mappe: {names}. Quei token verranno rimossi dalle mappe."
   },
+  "am.impact.notes": {
+    "one": "La nota dello statblock {names} non mostrerà più l’immagine eliminata.",
+    "other": "Le note degli statblock {names} non mostreranno più l’immagine eliminata."
+  },
   "am.impact.more": "{names} e altri {count}",
-  "am.manage.mapTags": "Etichette delle mappe",
-  "am.manage.characterTags": "Etichette dei token",
+  "am.manage.mapTags": "Mappe",
+  "am.manage.characterTags": "Token",
+  "am.manage.bookTags": "Libri",
   "am.manage.collections": "Collezioni"
 ,
   "am.bestiary.hide": "Nascondi per questa collezione",
@@ -244,6 +262,7 @@ export const am = {
   "am.folder.moveIntoItself": "Non spostati: {names}. Una cartella non può essere spostata in se stessa.",
   "am.menu.editEncounter": "Modifica incontro…",
   "am.menu.openScene": "Apri scena",
+  "am.menu.openBook": "Apri libro",
   "am.menu.openSceneOf": "Apri scena \"{name}\"",
   "am.menu.createScenes": { one: "Crea {count} scena", other: "Crea {count} scene" },
   "am.menu.addTokensToInitiative": { one: "Aggiungi {count} token all’iniziativa", other: "Aggiungi {count} token all’iniziativa" },
@@ -262,6 +281,7 @@ export const am = {
   "am.header.selectAll": "Seleziona tutto",
   "am.header.generateDungeon": "Crea dungeon…",
   "am.header.createEncounter": "Crea incontro…",
+  "am.header.importBook": "Importa libro PDF…",
   "am.tour.libraryTitle": "La tua libreria",
   "am.tour.libraryBody": "Token, mappe, scene e incontri hanno ciascuno una scheda. Trascina le immagini su questa finestra per importarle.",
   "am.tour.libraryBody.touch": "Token, mappe, scene e incontri hanno ciascuno una scheda. Crea importa le immagini da questo dispositivo.",
@@ -278,6 +298,8 @@ export const am = {
   "am.card.statblockMissing": "Nota dello statblock non trovata: fai clic per collegarne un’altra",
   "am.card.animated": "Mappa animata",
   "am.card.mapKind": "Mappa",
+  "am.card.newBook": "Nuovo",
+  "am.card.addingBook": "Aggiunta in corso",
   "am.card.processing": "Elaborazione",
   "am.card.processingProgress": "Elaborazione · {percent}%",
   "am.card.more": "Altre azioni",
@@ -294,6 +316,8 @@ export const am = {
   "am.selection.spawn.touch": "1 selezionato · tocca due volte per posizionare sulla mappa",
   "am.selection.openScene": "1 selezionata · Invio per aprire la scena",
   "am.selection.openScene.touch": "1 selezionata · tocca due volte per aprire la scena",
+  "am.selection.openBook": "1 selezionato · Invio per aprire il libro",
+  "am.selection.openBook.touch": "1 selezionato · tocca due volte per aprire il libro",
   "am.selection.openMapScene": "1 selezionata · Invio per aprire la sua scena",
   "am.selection.openMapScene.touch": "1 selezionata · tocca due volte per aprire la sua scena",
   "am.loadFailed.title": "Impossibile caricare {collection}",
@@ -319,4 +343,13 @@ export const am = {
   "am.delete.more": "e altri {count}",
   "am.delete.tokenArt": { one: "Anche il file dell’immagine del token verrà eliminato.", other: "Anche i file delle immagini dei {count} token verranno eliminati." },
   "am.delete.sceneMaps": { one: "Anche il file della mappa e le istantanee della scena verranno eliminati.", other: "Anche i file delle mappe e le istantanee delle {count} scene verranno eliminati." },
+  "am.book.delete": { one: "Elimina libro…", other: "Elimina {count} libri…" },
+  "am.book.deleteTitleMany": { one: "Eliminare {count} libro?", other: "Eliminare {count} libri?" },
+  "am.book.deleteKeeps": { one: "Le tue evidenziazioni, note e segnalibri al suo interno se ne vanno con esso. Statblock e token creati da esso restano.", other: "Le tue evidenziazioni, note e segnalibri al loro interno se ne vanno con essi. Statblock e token creati da essi restano." },
+  "am.book.trashPdfs": { one: "Sposta anche il PDF nel cestino", other: "Sposta anche i loro PDF nel cestino" },
+  "am.book.trashPdfsWithOwn": { one: "Sposta anche i loro PDF nel cestino, compreso quello che si trova altrove nel tuo vault", other: "Sposta anche i loro PDF nel cestino, compresi i {count} che si trovano altrove nel tuo vault" },
+  "am.module.books.name": "Atlas VTT - Books",
+  "am.module.books.description": "I tuoi PDF di ruolo accanto alla mappa: trova ogni pagina, tira i loro dadi.",
+  "am.module.get": "Ottieni",
+  "am.module.turnOn": "Attiva",
 } satisfies Translation;

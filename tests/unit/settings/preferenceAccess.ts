@@ -133,8 +133,8 @@ export const PREFERENCE_ACCESS = {
   },
   experimental: {
     store: 'synced', keys: ['experimental'],
-    read: ({ settings }) => settings.get('experimental').onlinePlay === true,
-    write: value<boolean>(({ settings }, on) => settings.set('experimental', { onlinePlay: on })),
+    read: ({ settings }) => settings.get('experimental').roomBucket === true,
+    write: value<boolean>(({ settings }, on) => settings.set('experimental', { roomBucket: on })),
   },
   toolbar: {
     store: 'synced', keys: ['toolbar'],

@@ -17,17 +17,15 @@ const HIDING: StatblockTemplate = { ...template([{ id: 'stat-ac1', type: 'stat',
 describe('the chips of the header parts a template hides', () => {
   it('name each hidden part as the template does, and put it back on the card with a click', () => {
     const onShow = vi.fn();
-    render(<HiddenValueChips template={HIDING} editable onShow={onShow} />);
+    render(<HiddenValueChips template={HIDING} onShow={onShow} />);
     const chips = screen.getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual(['Challenge', 'Description']);
     fireEvent.click(chips[0]!);
     expect(onShow).toHaveBeenCalledWith('header-level');
   });
 
-  it('take no click in a template that cannot be changed, and are none where nothing is hidden', () => {
-    render(<HiddenValueChips template={HIDING} editable={false} onShow={vi.fn()} />);
-    expect(screen.getAllByRole('button').every((chip) => (chip as HTMLButtonElement).disabled)).toBe(true);
-    const { container } = render(<HiddenValueChips template={template([], FIELDS)} editable onShow={vi.fn()} />);
+  it('are none where nothing is hidden', () => {
+    const { container } = render(<HiddenValueChips template={template([], FIELDS)} onShow={vi.fn()} />);
     expect(container.childElementCount).toBe(0);
   });
 });

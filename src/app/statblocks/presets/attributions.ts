@@ -15,6 +15,8 @@ export const LICENSED_BUILT_INS: readonly BuiltInTemplateId[] = [
   'builtin:cairn-creature',
   'builtin:draw-steel-monster',
   'builtin:fate-npc',
+  'builtin:pf2e-creature',
+  'builtin:pf2e-hazard',
 ];
 
 const MODIFICATION = 'Atlas VTT arranged the stat block structure as an editable template.';
@@ -78,4 +80,24 @@ export const FATE_SOURCE: TemplateSource = {
   licenceUrl: 'https://creativecommons.org/licenses/by/3.0/',
   sourceUrl: 'https://www.faterpg.com/',
   modification: MODIFICATION,
+};
+
+/**
+ * The notice the ORC License (III. Required Notice) asks for, whole: the ORC
+ * Notice as the licence words it, the Licensed Material the templates' structure
+ * comes from (the books' credits as Paizo's store gives them), how to credit
+ * Atlas VTT, and Atlas VTT's Reserved Material.
+ */
+export const PATHFINDER_2E_NOTICE = 'ORC Notice: This product is licensed under the ORC License located at the Library of Congress at TX 9-307-067 and available online at various locations. All warranties are disclaimed as set forth therein. Attribution: This product is based on the following Licensed Material: Pathfinder Monster Core © 2024 Paizo Inc., by Logan Bonner, Jason Bulmahn, Stephen Radney-MacFarland, and Mark Seifter. Pathfinder GM Core © 2023 Paizo Inc., by Logan Bonner and Mark Seifter. If you use our Licensed Material in your own published works, please credit us as follows: Atlas VTT © 2025-2026 Fabian Urbanek. Reserved Material: the name and logo of Atlas VTT. Expressly Designated Licensed Material: none.';
+
+/** The ORC License grants no trademark, so the descriptive use of Pathfinder carries this line. */
+export const PATHFINDER_2E_SOURCE: TemplateSource = {
+  system: 'Pathfinder 2e',
+  label: 'Pathfinder 2e Remaster · ORC License',
+  licences: ['ORC'],
+  attribution: PATHFINDER_2E_NOTICE,
+  licenceUrl: 'https://paizo.com/orclicense',
+  sourceUrl: 'https://store.paizo.com/pathfinder/',
+  modification: MODIFICATION,
+  trademarkNotice: 'Pathfinder is a trademark of Paizo Inc. Atlas VTT is not published, endorsed, or specifically approved by Paizo Inc.',
 };

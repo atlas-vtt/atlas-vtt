@@ -19,6 +19,8 @@ interface InputModalProps {
   label?: string | undefined;
   /** The confirm button's words, where "Confirm" says less than the action. */
   confirmLabel?: string | undefined;
+  /** An empty value is an answer too: a name cleared to fall back to another (the placeholder says which). */
+  allowEmpty?: boolean | undefined;
 }
 
 const InputModal: React.FC<InputModalProps> = ({
@@ -30,7 +32,8 @@ const InputModal: React.FC<InputModalProps> = ({
   onConfirm,
   validation,
   label,
-  confirmLabel
+  confirmLabel,
+  allowEmpty = false,
 }) => {
   const [value, setValue] = useState(defaultValue);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +82,7 @@ const InputModal: React.FC<InputModalProps> = ({
   const handleConfirm = (): void => {
     const trimmedValue = value.trim();
     
-    if (!trimmedValue) {
+    if (!trimmedValue && !allowEmpty) {
       setError(t('common.valueEmpty'));
       return;
     }
@@ -143,7 +146,7 @@ const InputModal: React.FC<InputModalProps> = ({
 
             <div className="atlas-modal-footer">
               <Button variant="outline" size="sm" onClick={handleCancel}>{t('common.cancel')}</Button>
-              <Button variant="default" size="sm" disabled={value.trim() === ''} onClick={handleConfirm}>{confirmLabel ?? t('common.confirm')}</Button>
+              <Button variant="default" size="sm" disabled={!allowEmpty && value.trim() === ''} onClick={handleConfirm}>{confirmLabel ?? t('common.confirm')}</Button>
             </div>
           </motion.div>
         </motion.div>

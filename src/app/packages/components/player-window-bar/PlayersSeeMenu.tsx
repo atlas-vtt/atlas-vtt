@@ -76,7 +76,7 @@ function PlayModes({ stack }: { stack: boolean }): React.ReactElement {
  * button. Its columns follow the palette's: what the player window and online players see alike (the
  * widgets, the initiative list, dice rolls, and what the tokens show, each resource on whose tokens), then
  * what belongs to one of them: while the player window is open its own settings (4K, how the initiative
- * list is laid out on the TV), and while online play is switched on how online players play and online
+ * list is laid out on the TV), and where online play runs how online players play and online
  * play's own switches. Columns stack where the view is narrow.
  */
 export function PlayersSeeMenu({ open, onToggle, settings, windowOpen }: PlayersSeeMenuProps): React.ReactElement {

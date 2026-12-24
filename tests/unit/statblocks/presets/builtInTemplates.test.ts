@@ -29,12 +29,14 @@ const SHIPPED = [
   ['builtin:cairn-creature', 'Cairn'],
   ['builtin:draw-steel-monster', 'Draw Steel'],
   ['builtin:fate-npc', 'Fate NPC'],
+  ['builtin:pf2e-creature', 'Pathfinder 2e creature'],
+  ['builtin:pf2e-hazard', 'Pathfinder 2e hazard'],
 ];
 
 const each = BUILT_IN_TEMPLATES.map((builtIn) => [builtIn.id, builtIn] as const);
 
 describe('the built-in templates', () => {
-  it('are the twelve of v1, under their fixed ids and names', () => {
+  it('are the shipped ones, under their fixed ids and names', () => {
     expect(BUILT_IN_TEMPLATES.map((builtIn) => [builtIn.id, builtIn.name])).toEqual(SHIPPED);
   });
 

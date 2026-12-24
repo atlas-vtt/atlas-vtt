@@ -203,6 +203,7 @@ export function createInMemoryApp(seed: InMemoryVaultSeed = {}): InMemoryApp {
     rename: vi.fn(moveFile),
     createFolder: vi.fn(async (path: string) => {
       assertFree(path);
+      addParentFolders(path);
       folders.add(path);
     }),
     create: vi.fn(async (path: string, content: string) => {

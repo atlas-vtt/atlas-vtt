@@ -5,6 +5,7 @@
 
 import { removedMessage } from '../statblock-pane/announcements';
 import { createBlock, type AuthorableBlockType } from '../../model/blockCatalogue';
+import { fieldsOfTheirOwn, type CopiedFields } from '../../model/copiedFields';
 import { addField } from '../../model/fieldOps';
 import { fieldKeysOf } from '../../model/fieldKeys';
 import { blockIdSource, type BlockIdSource } from '../../model/templateIds';
@@ -18,14 +19,15 @@ import { gridInsertTarget } from '../../model/templateGrid';
 import { blockName } from './blockNames';
 import { labelTargetIn } from './labelTargets';
 import { focusAfterDelete, inSiblingOrder, type BlockSelection } from './selection';
-import { applyEdit, applyTree, chainTree, outcomeOf, readOnlyMessage, refusalMessage, type EditOutcome } from './sessionEdit';
+import { applyEdit, applyTree, chainTree, NOTHING, outcomeOf, refusalMessage, type EditOutcome } from './sessionEdit';
 import type { EditorSession } from './sessionTypes';
 import { t } from '../../../i18n';
 
-/** What an insert puts in: its blocks, top to bottom, and the fields they bring. */
+/** What an insert puts in: its blocks, top to bottom, the fields they bring and those fields' player settings. */
 export interface InsertParts {
   blocks: TemplateBlock[];
   fields: TemplateField[];
+  players?: CopiedFields['players'];
 }
 
 type InsertResult = { inserted: string } | { refused: TreeRefusal | null };
@@ -52,8 +54,10 @@ function idSource(template: StatblockTemplate): BlockIdSource {
   return blockIdSource(collectBlockIds(template.layout.blocks));
 }
 
-function withFields(template: StatblockTemplate, fields: readonly TemplateField[]): StatblockTemplate {
-  return fields.reduce((current, field) => addField(current, field), template);
+function withFields(template: StatblockTemplate, parts: Pick<InsertParts, 'fields' | 'players'>): StatblockTemplate {
+  const added = parts.fields.reduce((current, field) => addField(current, field), template);
+  const players = parts.players ?? {};
+  return Object.keys(players).length > 0 ? { ...added, players: { ...added.players, ...players } } : added;
 }
 
 /**
@@ -72,10 +76,10 @@ export function insertParts(
     const edit = chainTree(template.layout, parts.blocks.map((block, offset) => (layout: TemplateLayout) =>
       insertBlock(layout, block, { parentId: target.parentId, index: target.index + offset })));
     if (!edit.ok) return { template, result: { refused: edit.reason } };
-    return { template: { ...withFields(template, parts.fields), layout: edit.layout }, result: { inserted: first.id } };
+    return { template: { ...withFields(template, parts), layout: edit.layout }, result: { inserted: first.id } };
   });
   const snapshot = session.getSnapshot();
-  if (result === null) return { announce: readOnlyMessage(snapshot) ?? undefined };
+  if (result === null) return NOTHING;
   if ('refused' in result) return { announce: result.refused ? refusalMessage(result.refused) ?? undefined : undefined };
   const inserted = findBlock(snapshot.template.layout.blocks, result.inserted);
   const said = name ?? (inserted ? blockName(inserted.block, snapshot.template.fields) : t('templateEditor.aBlock'));
@@ -115,27 +119,30 @@ export function insertCatalogueBlock(session: EditorSession, type: AuthorableBlo
   return outcome;
 }
 
-/** Pastes copied blocks after the selection, with new ids and the fields the template lacks. */
+/** Pastes copied blocks after the selection, with new ids, the fields the template lacks and fields of their own. */
 export function pasteClip(session: EditorSession, clip: BlockClip, after: string | null): InsertOutcome {
   return insertParts(session, { after }, (template, nextId) => pastedBlocks(clip, template, nextId));
 }
 
-/** Mod+D: a copy of each selected block right after it; the copies are selected. The header's parts are never copied. */
+/**
+ * Mod+D: a copy of each selected block right after it, bound to fields of its own; the copies are selected. The
+ * header's parts are never copied.
+ */
 export function duplicateSelection(session: EditorSession, selection: BlockSelection): EditOutcome {
   if (selection.some(isHeaderBlockId)) return { announce: refusalMessage('header') ?? undefined };
   const copies: string[] = [];
-  const edit = applyTree(session, (layout) => {
-    const nextId = blockIdSource(collectBlockIds(layout.blocks));
+  const edit = applyEdit(session, (template) => {
+    const nextId = idSource(template);
+    const own = fieldsOfTheirOwn(template, template);
     copies.length = 0;
-    const ordered = inSiblingOrder(layout, selection).reverse();
-    return chainTree(layout, ordered.map((id) => (current: TemplateLayout) => {
-      const done = duplicateBlock(current, id, nextId);
-      if (done.ok && done.focus) copies.unshift(done.focus);
+    const tree = chainTree(template.layout, inSiblingOrder(template.layout, selection).map((id) => (current: TemplateLayout) => {
+      const done = duplicateBlock(current, id, nextId, own.adopt);
+      if (done.ok && done.focus) copies.push(done.focus);
       return done;
     }));
+    return { template: tree.ok ? { ...withFields(template, own.added()), layout: tree.layout } : template, result: tree };
   });
-  const snapshot = session.getSnapshot();
-  return outcomeOf(edit, snapshot, () => ({ select: [...copies], announce: copies.length > 1 ? t('templateEditor.duplicatedBlocks', { count: copies.length }) : t('templateEditor.duplicated') }));
+  return outcomeOf(edit, () => ({ select: [...copies], announce: copies.length > 1 ? t('templateEditor.duplicatedBlocks', { count: copies.length }) : t('templateEditor.duplicated') }));
 }
 
 /** Delete: the selected tiles go (never a part of the header), focus moves to the next one, else the one before. */
@@ -152,7 +159,7 @@ export function deleteSelection(session: EditorSession, selection: BlockSelectio
     after.focus = focusAfterDelete(template, doomed);
     return chainTree(layout, doomed.map((id) => (current: TemplateLayout) => removeBlock(current, id)));
   });
-  return outcomeOf(edit, session.getSnapshot(), () => {
+  return outcomeOf(edit, () => {
     const what = names.length === 1 ? names[0] ?? t('templateEditor.theBlock') : t('templateEditor.blocks', { count: names.length });
     return { select: after.focus ? [after.focus] : [], announce: removedMessage(what), deleted: what };
   });
@@ -168,7 +175,7 @@ export function toggleHeaderPartHidden(session: EditorSession, blockId: string):
     const next = setHeaderPartHidden(template, part.id, hide);
     return { template: next, result: next !== template };
   });
-  if (changed === null) return { announce: readOnlyMessage(session.getSnapshot()) ?? undefined };
+  if (changed === null) return NOTHING;
   return {
     select: hide ? [] : [blockId],
     announce: hide ? t('templateEditor.partHidden', { name: part.label }) : t('templateEditor.partShown', { name: part.label }),

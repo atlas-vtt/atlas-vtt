@@ -7,6 +7,7 @@ import { pictureView } from '../pixi/mosaicCanvas/levelOfDetail';
 import type { PixelRect } from '../pixi/mosaicCanvas/pyramid';
 import type { SceneFrame } from '../pixi/lighting/engine/types';
 import { trashHiddenPath } from '../utils/hiddenVaultFiles';
+import { SCENE_THUMBNAIL_UPDATED } from './assetEvents';
 
 /** The bytes of a base64 data URL, such as the JPEG `renderThumbnail` returns. */
 export function dataUrlToBytes(dataUrl: string): ArrayBuffer | null {
@@ -162,7 +163,7 @@ export class MapThumbnailService {
       if (!await adapter.exists(folder)) await adapter.mkdir(folder);
       await this.app.vault.createBinary(thumbnailPath, bytes);
     }
-    this.app.workspace.trigger('atlas-vtt:scene-thumbnail-updated', mapPath);
+    this.app.workspace.trigger(SCENE_THUMBNAIL_UPDATED, mapPath);
   }
 
   /** Moves a deleted scene's thumbnail to the trash, so a later scene of the same name does not show it. */

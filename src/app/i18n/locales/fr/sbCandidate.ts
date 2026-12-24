@@ -1,7 +1,8 @@
 import type { Translation } from '../../types';
 
 export const sbCandidate: Translation = {
-  'sbCandidate.imported': 'Un jeton Atlas est déjà lié à cette note.',
+  'sbCandidate.imported': 'Un jeton de cette collection est déjà lié à cette note.',
+  'sbCandidate.inOtherCollection': 'Déjà dans {collections}. Vous pouvez aussi l\'importer dans cette collection.',
   'sbCandidate.unresolved': 'Impossible de résoudre la fiche. Vérifiez son nom ou sa référence de note.',
   'sbCandidate.noImage': 'Ajoutez une image à cette fiche pour créer un jeton.',
   'sbCandidate.remote': 'Enregistrez l\'image dans votre coffre et liez-la depuis la fiche.',

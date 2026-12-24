@@ -2,8 +2,10 @@ import type { Asset, AssetMetadata } from '../AssetService';
 import type { LibraryChanges, PayloadReading, RecordReading } from './libraryReader';
 import { recordFilePath } from './libraryPaths';
 import { isPayloadUnread } from './recordFile';
+import { withTokenRefsIn } from '../assetMetadataGuards';
 import { assetKey, copyKey, duplicateKey, idOfKey, type FileStamp, type LibraryState } from './libraryState';
-import { copyId, placedRecord, resolveHolders } from './recordHolders';
+import { asCopy, copyId, resolveHolders } from './recordHolders';
+import { placedWithCopiedSiblings } from './copiedFolders';
 import { mergeCollectionFiles, mergeLibraryFacts } from './mergeCollections';
 import { sameJson, stamp, type LibraryMergeResult, type MergeContext } from './mergeShared';
 
@@ -53,22 +55,28 @@ function mergeRecords(context: MergeContext, readings: readonly RecordReading[])
   const upserted = new Set<string>();
   const byId = new Map<string, RecordReading[]>();
   for (const reading of readings) byId.set(reading.record.id, [...(byId.get(reading.record.id) ?? []), reading]);
+  const resolved = [...byId].map(([id, holders]) => ({ id, ...resolveHolders(holders) }));
+  // Taken in once it has stood long enough: until then it may be another device's move arriving in halves.
+  const settled = new Set(resolved.flatMap(({ copies }) => copies).filter((reading) => context.settledCopy(reading.path)));
+  const placed = placedWithCopiedSiblings(resolved, settled, context.metadata.assets);
 
-  for (const [id, holders] of byId) {
-    const { winner, duplicates, copies } = resolveHolders(holders);
+  for (const { id, winner, duplicates } of resolved) {
     for (const reading of duplicates) {
       result.duplicates.push(reading.path);
       stamp(state, reading, duplicateKey(id));
     }
-    takeIn(context, placedRecord(winner), winner, upserted);
+    const record = placed(winner);
+    if (record) takeIn(context, record, winner, upserted);
+  }
+  for (const { id, copies } of resolved) {
     for (const reading of copies) {
-      // Taken in once it has stood long enough: until then it may be another device's move arriving in halves.
-      if (!context.settledCopy(reading.path)) continue;
+      const record = settled.has(reading) ? placed(reading) : null;
+      if (!record) continue;
       const copied = copyId(id, reading.path);
       stamp(state, reading, copyKey(copied));
       // Written as a record of its own already, its old file is what the copy left behind; the writer clears it.
       if (hasOwnFile(state, copied)) continue;
-      upsert(context, { ...placedRecord(reading), id: copied }, upserted);
+      upsert(context, asCopy(record, copied, reading.path), upserted);
     }
   }
   return upserted;
@@ -128,10 +136,11 @@ function mergePayloads(context: MergeContext, readings: readonly PayloadReading[
     if (!asset) continue;
     stamp(state, reading, assetKey(asset.id));
     if (!migrated && !isPayloadUnread(asset)) continue;
-    if (sameJson('data' in asset ? asset.data : undefined, reading.payload)) continue;
-    const updated: Record<string, unknown> = { ...asset, data: reading.payload };
+    const payload = asset.type === 'encounter' || asset.type === 'player' ? withTokenRefsIn(reading.payload, reading.path) : reading.payload;
+    if (sameJson('data' in asset ? asset.data : undefined, payload)) continue;
+    const updated: Record<string, unknown> = { ...asset, data: payload };
     for (const key of MIRRORED_FIELDS[asset.type] ?? []) {
-      if (key in reading.payload) updated[key] = reading.payload[key];
+      if (key in payload) updated[key] = payload[key];
     }
     Object.assign(asset, updated);
     result.changed = true;

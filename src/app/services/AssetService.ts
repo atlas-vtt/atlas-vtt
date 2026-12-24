@@ -1,8 +1,9 @@
 import { parseResourceDefinitions } from '../resources/resourceDefinitions';
-import { wasTokenRegistrationSaved } from './assetRegistrationRecovery';
+import { isCheckableBatch, wasRegistrationSaved } from './assetRegistrationRecovery';
 import { SettingsService } from './SettingsService';
 import { App, TFile, TFolder } from 'obsidian';
 import { ensureAdapterFolder, renameFolderInVault } from '../plugin/vaultFolders';
+import { wholeFileAt, writeWhole } from '../plugin/wholeFiles';
 import type { TokenStateSnapshot } from '../types';
 import type { CellCoord, EncounterFormation } from '../encounters/encounterFormation';
 import { getDataFilePath } from '../utils/dataFileMigration';
@@ -14,11 +15,13 @@ import { collectionFolderName, collectionFolderPath, collectionIdOfFolder, colle
 import { planFolderNameFixes } from './collectionFolderNames';
 import { migrateInstallRecords } from './collectionBundle/installRecord';
 import { createCollectionRecord, derivedCollectionRecord, defaultCollectionIdOf, forgetCollection, INITIAL_COLLECTION_ID, moveCollectionRecord, numberedCollectionName, prettifyIdentifier } from './collectionRecords';
-import { assetFilePath, groupTokenRefs } from './vault-sync/assetFiles';
+import { assetFilePath } from './vault-sync/assetFiles';
 import { nothingReconciled, reconcileIndex, type VaultReconciliation } from './vault-sync/reconcileIndex';
 import { listVault, readVault } from './vault-sync/vaultListing';
 import type { CollectionSettings } from '../types/collectionSettingsTypes';
-import { isLegacyTokenRecord, type LegacyAssetMetadata } from './assetMetadataGuards';
+import { isAssetMetadata, isLegacyTokenRecord, type LegacyAssetMetadata } from './assetMetadataGuards';
+import { wholeMembers } from './indexSalvage';
+import { isRecord } from '../utils/guards';
 import { groupLegacyTags, hasAssetTag, tagGroupOf, tagKey, type TagGroup } from './tagGroups';
 import { t } from '../i18n';
 import { trashVaultItem } from '../utils/trashVaultItem';
@@ -26,10 +29,14 @@ import { LibrarySync } from './library/LibrarySync';
 import type { LibraryMergeResult } from './library/mergeLibraryChanges';
 import { LEGACY_INDEX_FILE, LIBRARY_FILE, recordFilePath } from './library/libraryPaths';
 import { isKnownAssetType, isPayloadUnread, serializeRecord } from './library/recordFile';
-import { assetKey, emptyLibraryState, libraryClock, parseLibraryState } from './library/libraryState';
+import { assetKey, emptyLibraryState, libraryClock, parseLibraryState, type LibraryState } from './library/libraryState';
 import { indexText, snapshotIndex } from './library/indexSnapshot';
+import type { SaveKind } from './library/libraryWriter';
+import { CacheWriteError } from './library/saveFailures';
 import { showNotice } from '../ui/notice';
 import { workSlices } from '../utils/workSlices';
+import type { DeleteOptions, DoneDelete } from './assetDelete';
+import { COLLECTION_SETTINGS_CHANGED } from './assetEvents';
 
 export interface BaseAsset {
   id: string;
@@ -168,7 +175,6 @@ export type AssetUpdates = AssetUpdatesOf<Asset>;
 
 export type GroupAsset = EncounterAsset | PlayerAsset;
 
-export { groupTokenRefs };
 export { ATLAS_VTT_DIR, COLLECTIONS_DIR, GLOBAL_ASSETS_DIR };
 export type { VaultReconciliation };
 
@@ -240,7 +246,7 @@ export interface AssetTransferCommit {
  * `collection.json`, `library.json`; see `library/`). Hidden on purpose: every
  * device builds its own from the files, so sync tools must not carry it.
  */
-const ASSETS_METADATA_PATH = getDataFilePath(`${ATLAS_VTT_DIR}/assets-metadata.json`);
+const ASSETS_METADATA_PATH = getDataFilePath(LEGACY_INDEX_FILE);
 const LEGACY_ASSETS_METADATA_PATH = LEGACY_INDEX_FILE;
 /** A sync tool may be rewriting the index; a few more reads ride that out. */
 const METADATA_READ_OPTIONS = { retries: 3, retryDelayMs: 200 };
@@ -393,7 +399,8 @@ export class AssetService {
    */
   private async readStoredMetadata(): Promise<StoredMetadata> {
     const legacyApplies = !(await this.app.vault.adapter.exists(LIBRARY_FILE));
-    const paths = legacyApplies ? [ASSETS_METADATA_PATH, LEGACY_ASSETS_METADATA_PATH] : [ASSETS_METADATA_PATH];
+    const current = (await wholeFileAt(this.app.vault.adapter, ASSETS_METADATA_PATH)) ?? ASSETS_METADATA_PATH;
+    const paths = legacyApplies ? [current, LEGACY_ASSETS_METADATA_PATH] : [current];
     return readStoredMetadata(this.app.vault.adapter, paths, METADATA_READ_OPTIONS);
   }
 
@@ -445,7 +452,7 @@ export class AssetService {
     }
     if (!this.metadata || this.automaticDepth > 0) return;
     this.library.markDerived(this.metadata, before);
-    if (changed || this.saveCount !== savesBefore || this.library.awaitsFirstWrite) await this.saveMetadata();
+    if (changed || this.saveCount !== savesBefore || this.library.owesWrite) await this.saveMetadata().catch((error: unknown) => this.library.failedByItself(error));
   }
 
   /**
@@ -463,7 +470,24 @@ export class AssetService {
       throw error;
     }
     showNotice(t('index.rebuilding', { path: copyPath }), 0);
-    this.metadata = await this.createDefaultMetadata();
+    this.metadata = (await this.salvagedMetadata(stored.path)) ?? await this.createDefaultMetadata();
+  }
+
+  /**
+   * What still parses of an unreadable index (`wholeMembers`: a cut one is whole up to the cut), to start from. What
+   * the index alone held (adopted records, edits its files lack) stays; its bookkeeping, at the end, went with the cut.
+   */
+  private async salvagedMetadata(path: string): Promise<AssetMetadata | null> {
+    try {
+      const { collections, assets, defaultCollectionId } = wholeMembers(await this.app.vault.adapter.read(path));
+      const salvaged: unknown = { ...(await this.createDefaultMetadata()), ...(isRecord(collections) && { collections }), assets: assets ?? {}, ...(typeof defaultCollectionId === 'string' && { defaultCollectionId }) };
+      if (!isAssetMetadata(salvaged)) return null;
+      const metadata = this.withoutBookkeeping(salvaged);
+      this.library.forgetStamps();
+      return metadata;
+    } catch {
+      return null;
+    }
   }
 
   private async createDefaultMetadata(): Promise<AssetMetadata> {
@@ -552,29 +576,24 @@ export class AssetService {
 
   /**
    * Saves the index: the library files that changed first, then the cache, so
-   * the cache never holds a record its file lacks. Saves reach the disk in the
+   * the cache never holds a record its file lacks (`LibraryWriter.write`). Saves reach the disk in the
    * order they were made, each with the index as it is when its turn comes, so
    * a save waiting behind a read of the files never writes what the read replaced.
    */
-  private saveMetadata(): Promise<void> {
+  private saveMetadata(kind: SaveKind = 'save'): Promise<void> {
     if (!this.metadata) return Promise.resolve();
     const persistFiles = this.automaticDepth === 0;
     this.saveCount++;
     return this.writes.run(async () => {
       if (!this.metadata) return;
       const snapshot = snapshotIndex(this.metadata);
-      let failure: Error | null = null;
-      try {
-        if (persistFiles) await this.library.persist(snapshot);
-      } catch (error) {
-        failure = error instanceof Error ? error : new Error(String(error));
-      }
       // The cache follows even when a library file failed, so this device keeps what the files will get on the next save.
       // It lies in the library's folder: while that is away, writing it would put a folder in the way of its return.
-      if (!this.libraryAway || this.app.vault.getFolderByPath(COLLECTIONS_DIR)) {
-        await this.writeMetadataFile(indexText(snapshot, LIBRARY_STATE_KEY, JSON.stringify(this.library.bookkeeping)));
-      }
-      if (failure) throw failure;
+      const writeCache = async (bookkeeping: LibraryState): Promise<void> => {
+        if (this.libraryAway && !this.app.vault.getFolderByPath(COLLECTIONS_DIR)) return;
+        await this.writeMetadataFile(indexText(snapshot, LIBRARY_STATE_KEY, JSON.stringify(bookkeeping))).catch((error: unknown) => { throw new CacheWriteError(error); });
+      };
+      await (persistFiles ? this.library.persist(snapshot, writeCache, kind) : writeCache(this.library.bookkeeping));
     });
   }
 
@@ -583,18 +602,29 @@ export class AssetService {
    * library files it already wrote with it, so a failed import or transfer
    * leaves nothing behind.
    */
-  private async rollBackTo(previous: AssetMetadata): Promise<void> {
+  private async rollBackTo(previous: AssetMetadata, failure: unknown): Promise<void> {
     this.metadata = previous;
     try {
-      await this.saveMetadata();
+      await this.saveMetadata('undo');
     } catch (error) {
-      console.error('[AssetService] Could not put the library files back after a failed save:', error);
+      // A cache the failed save could not write either is still the one before it: that save's error says so.
+      if (!(failure instanceof CacheWriteError && error instanceof CacheWriteError)) console.error('[AssetService] Could not put the library files back after a failed save:', error);
+    }
+  }
+
+  /** Saves the index; a save that fails puts `previous` back (`rollBackTo`) and throws. */
+  private async orRollBack(previous: AssetMetadata): Promise<void> {
+    try {
+      await this.saveMetadata('undoable');
+    } catch (error) {
+      await this.rollBackTo(previous, error);
+      throw error;
     }
   }
 
   private async writeMetadataFile(content: string): Promise<void> {
     await this.ensureDirectoryViaAdapter(ASSETS_METADATA_PATH.substring(0, ASSETS_METADATA_PATH.lastIndexOf('/')));
-    await this.app.vault.adapter.write(ASSETS_METADATA_PATH, content);
+    await writeWhole(this.app.vault.adapter, ASSETS_METADATA_PATH, content);
   }
 
   /**
@@ -648,15 +678,13 @@ export class AssetService {
           return tokenRef;
         }
 
-        const unchanged =
-          tokenRef.name === token.name &&
-          tokenRef.imagePath === token.imagePath &&
-          tokenRef.statblockPath === token.statblockPath;
-        if (unchanged) {
+        // A placement saved from the map keeps the name it had there.
+        const name = 'state' in tokenRef ? tokenRef.name : token.name;
+        if (tokenRef.name === name && tokenRef.imagePath === token.imagePath && tokenRef.statblockPath === token.statblockPath) {
           return tokenRef;
         }
 
-        const updatedRef: GroupTokenRef = { ...tokenRef, name: token.name, imagePath: token.imagePath };
+        const updatedRef: GroupTokenRef = { ...tokenRef, name, imagePath: token.imagePath };
         if (token.statblockPath !== undefined) {
           updatedRef.statblockPath = token.statblockPath;
         } else {
@@ -669,32 +697,6 @@ export class AssetService {
 
       return changed ? next : null;
     });
-  }
-
-  private removeTokenReferencesFromGroups(tokenId: string): boolean {
-    return this.rewriteGroupTokenRefs((tokens) => {
-      const next = tokens.filter((tokenRef) => tokenRef?.id !== tokenId);
-      return next.length !== tokens.length ? next : null;
-    });
-  }
-
-  private listGroups(): GroupAsset[] {
-    return Object.values(this.metadata!.assets)
-      .filter((asset): asset is GroupAsset => asset.type === 'encounter' || asset.type === 'player');
-  }
-
-  /** Encounters that contain any of the given token assets. */
-  async getGroupsUsingTokens(tokenIds: readonly string[]): Promise<GroupAsset[]> {
-    await this.ensureLoaded();
-    const ids = new Set(tokenIds);
-    return this.listGroups().filter((group) => groupTokenRefs(group).some((ref) => ids.has(ref.id)));
-  }
-
-  /** Deletes the given encounters if their token list is now empty. */
-  private async deleteEmptiedGroups(groups: GroupAsset[]): Promise<void> {
-    for (const group of groups) {
-      if (groupTokenRefs(group).length === 0) await this.removeAsset(group.id);
-    }
   }
 
   // Collection management
@@ -965,28 +967,7 @@ export class AssetService {
   }
 
   async deleteCollection(collectionId: string): Promise<void> {
-    if (!this.metadata || collectionId === defaultCollectionIdOf(this.metadata)) {
-      return; // The default collection stays
-    }
-
-    // Delete all assets in the collection
-    const assetsToDelete = Object.values(this.metadata.assets)
-      .filter(asset => asset.collection === collectionId);
-    
-    for (const asset of assetsToDelete) {
-      await this.deleteAsset(asset.id);
-    }
-
-    // Delete collection folder
-    const collectionPath = `${COLLECTIONS_DIR}/${collectionId}`;
-    const folder = this.app.vault.getAbstractFileByPath(collectionPath);
-    if (folder instanceof TFolder) {
-      await trashVaultItem(this.app, folder);
-    }
-
-    // Remove from metadata
-    delete this.metadata.collections[collectionId];
-    await this.saveMetadata();
+    await this.deleteAssets([], { collections: [collectionId] });
   }
 
   // Generic asset management
@@ -1037,16 +1018,15 @@ export class AssetService {
     }
 
     for (const newAsset of newAssets) this.metadata!.assets[newAsset.id] = newAsset;
+    const saveWritesRecordFiles = this.automaticDepth === 0;
     try {
-      await this.saveMetadata();
+      await this.saveMetadata(isCheckableBatch(newAssets) ? 'undoable' : 'save');
     } catch (error) {
-      // One write holds every asset, so one token tells whether all were saved
-      const token = newAssets.find((asset): asset is TokenAsset => asset.type === 'token');
-      if (!token || newAssets.some((asset) => asset.type !== 'token')) throw error;
-      if (!await wasTokenRegistrationSaved(this.app, token)) {
+      if (!isCheckableBatch(newAssets)) throw error;
+      if ((saveWritesRecordFiles && !this.library.wroteRecordsOf(newAssets)) || !await wasRegistrationSaved(this.app, newAssets)) {
         const previous = structuredClone(this.metadata!);
         for (const newAsset of newAssets) delete previous.assets[newAsset.id];
-        await this.rollBackTo(previous);
+        await this.rollBackTo(previous, error);
         throw error;
       }
     }
@@ -1124,27 +1104,36 @@ export class AssetService {
    * meets a half-deleted asset: a scene whose record file is gone while its map is still there
    * would be taken in again as a scene of its own.
    */
-  deleteAsset(id: string): Promise<void> {
-    return this.runExclusive(() => this.removeAsset(id));
+  async deleteAsset(id: string): Promise<void> {
+    await this.deleteAssets([id]);
   }
 
-  private async removeAsset(id: string): Promise<void> {
+  /**
+   * Deletes several assets, and the collections `collections` with all they hold but the default one, as one
+   * delete (`deleteWhatGoes`): one save takes them, group references and emptied encounters out of the index.
+   * Says what went and which collections' folders it could not trash, null when nothing went.
+   */
+  deleteAssets(ids: readonly string[], options: DeleteOptions = {}): Promise<DoneDelete | null> {
+    return this.runExclusive(() => this.removeAssets(ids, options));
+  }
+
+  private async removeAssets(ids: readonly string[], { collections = [], beforeTrash }: DeleteOptions): Promise<DoneDelete | null> {
     await this.ensureLoaded();
-
-    const asset = this.metadata!.assets[id];
-    if (!asset) return;
-
+    const metadata = this.metadata!;
+    const deleted = [...new Set(collections)].filter((id) => metadata.collections[id] && id !== defaultCollectionIdOf(metadata));
+    const index = Object.values(metadata.assets);
+    const held = index.filter((asset) => deleted.includes(asset.collection)).map((asset) => asset.id);
     // Loaded when needed: the reference collector reaches into statblocks and scenes, which import this service.
-    const { trashAssetBelongings } = await import('./trashAssetBelongings');
-    await trashAssetBelongings(this.app, this, asset, Object.values(this.metadata!.assets));
-
-    const emptiedGroups = asset.type === 'token' ? await this.getGroupsUsingTokens([asset.id]) : [];
-    if (asset.type === 'token') this.removeTokenReferencesFromGroups(asset.id);
-
-    delete this.metadata!.assets[id];
-    await this.saveMetadata();
-
-    await this.deleteEmptiedGroups(emptiedGroups);
+    const { deleteWhatGoes } = await import('./assetDelete');
+    return deleteWhatGoes(this.app, this, index, { ids: [...ids, ...held], collections: deleted, beforeTrash, save: async (goes) => {
+      const previous = structuredClone(this.metadata!);
+      // Worked out before the first change: nothing may throw while the index is half changed.
+      const left = goes.encounters.map(goes.left);
+      for (const encounter of left) this.metadata!.assets[encounter.id] = encounter;
+      for (const asset of goes.records) delete this.metadata!.assets[asset.id];
+      for (const id of deleted) delete this.metadata!.collections[id];
+      await this.orRollBack(previous);
+    } });
   }
 
   private async trashFileIfPresent(path: string | undefined): Promise<void> {
@@ -1326,12 +1315,7 @@ export class AssetService {
     };
     const next: AssetMetadata = { ...current, collections: { ...current.collections, [collectionId]: recorded }, assets };
     this.metadata = next;
-    try {
-      await this.saveMetadata();
-    } catch (error) {
-      await this.rollBackTo(current);
-      throw error;
-    }
+    await this.orRollBack(current);
     if (upsert.some((asset) => asset.type === 'token')) SettingsService.forApp(this.app)?.markTokenImported();
     return recorded;
   }
@@ -1350,17 +1334,14 @@ export class AssetService {
     for (const tag of tags) collectionTags[tagKey(tag.group, tag.id)] ??= tag;
     const assets = { ...current.assets };
     for (const record of records) assets[record.id] = record;
+    // The collection's file is written only when one of its tags is new: a sync tool sees no change otherwise.
+    const tagsAdded = Object.keys(collectionTags).length > Object.keys(collection.tags).length;
     this.metadata = {
       ...current,
-      collections: { ...current.collections, [collectionId]: { ...collection, tags: collectionTags, modifiedAt: Date.now() } },
+      collections: tagsAdded ? { ...current.collections, [collectionId]: { ...collection, tags: collectionTags, modifiedAt: Date.now() } } : current.collections,
       assets,
     };
-    try {
-      await this.saveMetadata();
-    } catch (error) {
-      await this.rollBackTo(current);
-      throw error;
-    }
+    await this.orRollBack(current);
   }
 
   // Backward compatibility methods
@@ -1465,7 +1446,7 @@ export class AssetService {
   private async readLibraryFiles(): Promise<LibraryMergeResult> {
     // Inside the write queue, so no save writes a file while it is read.
     const merged = await this.writes.run(() => this.library.read(this.metadata!));
-    for (const id of merged.changedCollections) this.app.workspace.trigger('atlas-vtt:collection-settings-changed', id);
+    for (const id of merged.changedCollections) this.app.workspace.trigger(COLLECTION_SETTINGS_CHANGED, id);
     if (merged.retryAt !== null) this.checkAgainAt(merged.retryAt);
     return merged;
   }
@@ -1605,7 +1586,7 @@ export class AssetService {
     collection.settings = { ...collection.settings, ...settings };
     collection.modifiedAt = Date.now();
     // Open maps apply the change at once; the write to disk follows
-    this.app.workspace.trigger('atlas-vtt:collection-settings-changed', collectionId);
+    this.app.workspace.trigger(COLLECTION_SETTINGS_CHANGED, collectionId);
     await this.saveMetadata();
   }
 

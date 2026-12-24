@@ -6,6 +6,7 @@ import { scenePlacedTokens } from '../../../campaigns/scenePlacedTokens';
 import { isElementShown } from '../../../platform/elementShown';
 import { AssetService } from '../../../services/AssetService';
 import { whenResourceUrl } from './libraryPictures';
+import { REFRESH_ASSETS } from '../../../services/assetEvents';
 
 /** A player character's face, with its art as a resource URL. */
 export interface PartyFace extends PartyMember {
@@ -92,7 +93,7 @@ export function useCampaignParties(app: App, campaigns: readonly Campaign[], roo
     stale = true;
     loadIfShown();
     const workspaceRefs = [
-      app.workspace.on('atlas-vtt:refresh-assets', reloadLater),
+      app.workspace.on(REFRESH_ASSETS, reloadLater),
       // A dashboard in a tab behind others is hidden; it catches up once it is shown.
       app.workspace.on('active-leaf-change', loadIfShown),
       app.workspace.on('layout-change', loadIfShown),

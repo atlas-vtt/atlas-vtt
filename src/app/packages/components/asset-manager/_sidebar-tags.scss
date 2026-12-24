@@ -16,7 +16,7 @@
 .atlas-tags-header {
   @include atlas-flex-row($gap: $spacing-s);
   justify-content: space-between;
-  height: 24px;
+  height: $tags-header-height;
 }
 
 .atlas-tags-heading {

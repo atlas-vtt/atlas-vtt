@@ -32,10 +32,10 @@ export interface LightingPointerTargets {
  */
 export function lightingPointerLayers({ lights, editor, modes, doors, wallMenu, wallMenuAt, doorMenu }: LightingPointerTargets): LightingLayers {
   const lightLayer: MapLayers['lights'] = {
-    // With the lighting tool, a wall handle is grabbed before the marker beneath it, and Shift draws past lights.
+    // With the lighting tool, a wall handle is grabbed before the marker beneath it. Shift adds a light to the selection, as with every tool, except while a chain of walls is under way, where it draws past lights.
     pointerDown: (x, y, e) => {
       if (modes.active && editor.shown) return false;
-      return lights.pointerDown({ x, y }, e, editor.handleAt({ x, y }) || (editor.shown && e.shiftKey && !e.ctrlKey && !e.metaKey));
+      return lights.pointerDown({ x, y }, e, editor.handleAt({ x, y }) || (editor.shown && editor.drawingChain && e.shiftKey && !e.ctrlKey && !e.metaKey));
     },
     cursorAt: (x, y) => (modes.active && editor.shown ? null : lights.cursorAt({ x, y }, editor.handleAt({ x, y }))),
     leave: () => {
