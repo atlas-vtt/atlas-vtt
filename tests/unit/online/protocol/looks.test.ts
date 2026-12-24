@@ -57,6 +57,12 @@ describe('the looks a token list carries', () => {
     expect(Object.keys(read(tokens({ looks })).looks ?? {})).toHaveLength(MAX_LOOKS);
   });
 
+  it('reads whether the GM keeps telling the last look, with a table and without, and nothing else for it', () => {
+    expect(read(tokens({ keeps: true })).keeps).toBe(true);
+    expect(read(tokens({ keeps: true, looks: { '0123456789ab': { ring: 'atlas:oak' } } }))).toMatchObject({ keeps: true, looks: { '0123456789ab': { ring: 'atlas:oak' } } });
+    for (const keeps of [undefined, false, 1, 'true']) expect('keeps' in read(tokens({ keeps }))).toBe(false);
+  });
+
   it('reads a list from a GM that sends no looks as it always did, with no table', () => {
     const message = read({ t: 'tokens', scene: 'scene-1', cell: 70, snap: null, tokens: [token('1')] });
     expect('looks' in message || 'rings' in message || 'look' in (message.tokens[0] ?? {})).toBe(false);

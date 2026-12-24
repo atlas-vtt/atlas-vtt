@@ -210,6 +210,30 @@ describe('what players on an open floor are told of the one below', () => {
     expect(seen(party.pages.of(BEN))).toEqual(['1100,700']);
   });
 
+  it('tells a token down there in its last look while the next is read, and without one at once where it has none', async () => {
+    const rig = lookRig();
+    try {
+      for (const [id, picture] of [['ring-rat', 'Rat tails.webp'], ['ring-dweller', 'Dweller claws.webp']] as const) rig.rings.set(id, ownRing(id, picture));
+      const base = gallery();
+      const wearing = (ring: string | null): SceneState => ({ ...base, objects: { ...base.objects, tokens: { ...base.objects.tokens, rat: { ...base.objects.tokens.rat!, look: { ring } } } } });
+      const table = await started(wearing('ring-rat'));
+      const ana = table.pages.of(ANA);
+      const rings = (): (string | null)[] => ana.inbox.flatMap((body) => (body.t === 'below-sight' && body.floors[0]?.seen[0] !== undefined ? [body.looks?.[body.floors[0].seen[0].look ?? '']?.ring ?? null].map((name) => (name === null ? null : body.rings?.[name]?.picture.hash ?? null)) : []));
+      const [rat, dweller] = [await sha256Hex(RAT_RING), await sha256Hex(IMAGES.get(`${RINGS}/Dweller claws.webp`)!)];
+      const before = rings().length;
+      expect(rings().at(-1)).toBe(rat);
+      await table.set(wearing('ring-dweller'));
+      for (let i = 0; i < 4; i++) await table.advance(100);
+      expect([...new Set(rings().slice(before))]).toEqual([dweller]);
+      await table.set(wearing(null));
+      await table.advance(100);
+      expect(rings().at(-1)).toBeNull();
+      expect(last(ana, 'below-sight')?.keeps).toBe(true);
+    } finally {
+      rig.uninstall();
+    }
+  });
+
   it('carries the colour of a token down there without a ring beside its look, where the look dyes something', async () => {
     const rig = lookRig();
     try {
