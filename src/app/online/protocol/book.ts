@@ -20,7 +20,7 @@ import { TOKEN_ID_PATTERN } from './tokens.ts';
 
 export * from './bookAbilities.ts';
 export * from './bookCharacter.ts';
-export { BOOK_ID_PATTERN, isInventoryFull, ITEM_TONES, itemSize, itemStacks, MAX_BOOK_ITEMS, MAX_COIN_NAME, MAX_INVENTORY_TEXT, MAX_ITEM_PROPERTIES, MAX_ITEM_TEXT, MAX_ITEM_VALUE, MAX_PURSE_ROWS, parseBookItem, parsePurse, roomFor, type BookItem, type ItemStack, type ItemTone, type PurseRow } from './bookItems.ts';
+export { BOOK_ID_PATTERN, ITEM_TONES, itemStacks, MAX_BOOK_ITEMS, MAX_COIN_NAME, MAX_ITEM_PROPERTIES, MAX_ITEM_TEXT, MAX_ITEM_VALUE, MAX_PURSE_ROWS, parseBookItem, parsePurse, roomIn, type BookItem, type ItemStack, type ItemTone, type PurseRow } from './bookItems.ts';
 export * from './bookLevels.ts';
 export * from './bookMap.ts';
 export * from './bookNewItem.ts';

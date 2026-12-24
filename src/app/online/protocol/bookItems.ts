@@ -5,8 +5,6 @@ import { MAX_TOKEN_VALUE } from './tokenUI.ts';
 /** The most items one inventory holds, a character's or the party's, and the most kinds of coin in a purse. */
 export const MAX_BOOK_ITEMS = 200;
 export const MAX_PURSE_ROWS = 6;
-/** The most characters the items of one inventory take as a page reads them (`roomFor`), as far as players fill it; the GM may put more into it. */
-export const MAX_INVENTORY_TEXT = 200 * 1024;
 /** The longest texts of an item, in characters. */
 export const MAX_ITEM_TEXT = 4000;
 export const MAX_ITEM_PROPERTIES = 16;
@@ -84,27 +82,8 @@ export function parseBookItem(value: unknown): BookItem | null {
   return { id: value.id, name, type, rarity, tone, price, description, properties, at: value.at };
 }
 
-/** What an item takes of an inventory's room: what its players read of it, and the same for each for its id, its time and what names its fields. */
-export const itemSize = (item: BookItem): number => reading(item).length + 128;
-
-/**
- * How many of `coming`, the first first, have room beside the items `held` when a player adds or moves them: by their
- * number, and by what they say. Both sides ask it over the items as the player's page has them, so they always agree.
- */
-export function roomFor(held: readonly BookItem[], coming: readonly BookItem[]): number {
-  const most = Math.min(Math.max(0, MAX_BOOK_ITEMS - held.length), coming.length);
-  let taken = held.reduce((sum, item) => sum + itemSize(item), 0);
-  for (const [count, item] of coming.slice(0, most).entries()) {
-    taken += itemSize(item);
-    if (taken > MAX_INVENTORY_TEXT) return count;
-  }
-  return most;
-}
-
-const SMALLEST: BookItem = { id: '', name: '-', type: null, rarity: null, tone: null, price: null, description: null, properties: [], at: 0 };
-
-/** Whether an inventory has room for nothing more a player adds. */
-export const isInventoryFull = (items: readonly BookItem[]): boolean => roomFor(items, [SMALLEST]) === 0;
+/** How many items more an inventory takes that holds `items`. */
+export const roomIn = (items: readonly unknown[]): number => Math.max(0, MAX_BOOK_ITEMS - items.length);
 
 function parsePurseRow(value: unknown): PurseRow | null {
   if (!isRecord(value) || typeof value.amount !== 'number' || !Number.isInteger(value.amount) || value.amount < 0 || value.amount > MAX_TOKEN_VALUE) return null;

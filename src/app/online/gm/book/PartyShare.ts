@@ -1,5 +1,5 @@
 import { samePurse, type GmMessage, type ItemAddMessage, type PartyInventory, type PartyMove, type PartyRefusal, type PurseRow } from '../../protocol/index.ts';
-import { itemForPlayers, itemsForPlayers } from './bookItem.ts';
+import { itemForPlayers } from './bookItem.ts';
 import type { BookShelf } from './BookShelf.ts';
 import type { BookChange } from './campaignBookSource.ts';
 import type { StoredBook } from './bookStore.ts';
@@ -118,7 +118,7 @@ export class PartyShare {
   sendBag(player: string, key: string): void {
     if (!this.readers.has(player)) return this.ports.sendBook(player);
     const { items, purse, slots, equipped } = this.shelf.of(key);
-    this.ports.send({ t: 'book-bag', bag: { items: itemsForPlayers(items), purse, slots, equipped } }, player);
+    this.ports.send({ t: 'book-bag', bag: { items: items.map(itemForPlayers), purse, slots, equipped } }, player);
   }
 
   /** Tells a player why what they asked for was not done, or that only `moved` of its copies went, of an item they added `of` so many; `item`: the first copy it named. */
@@ -129,7 +129,7 @@ export class PartyShare {
   /** The party's inventory as it is now, and as text, which tells whether a player has it already. */
   private kept(): { readonly party: PartyInventory; readonly text: string } {
     const { items: kept, purse } = this.shelf.of(PARTY_BOOK);
-    const items = itemsForPlayers(kept);
+    const items = kept.map(itemForPlayers);
     return { party: { items, purse }, text: JSON.stringify([items, purse]) };
   }
 

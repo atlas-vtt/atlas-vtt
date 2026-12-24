@@ -1,4 +1,4 @@
-import { MAX_BOOK_ITEMS, settledEquipped, withoutItem, type Equipped } from '../../protocol/index.ts';
+import { roomIn as roomBeside, settledEquipped, withoutItem, type Equipped } from '../../protocol/index.ts';
 import { randomHex } from '../../../utils/randomHex';
 import type { StoredBook, StoredItem } from './bookStore.ts';
 
@@ -12,7 +12,7 @@ import type { StoredBook, StoredItem } from './bookStore.ts';
 export const newItemId = (): string => randomHex(12);
 
 /** How many items more a book takes. */
-export const roomIn = (book: Pick<StoredBook, 'items'>): number => Math.max(0, MAX_BOOK_ITEMS - book.items.length);
+export const roomIn = (book: Pick<StoredBook, 'items'>): number => roomBeside(book.items);
 
 /**
  * A book with `items` at its end, or null where it has no room for all of them. An item whose id the

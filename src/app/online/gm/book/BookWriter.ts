@@ -94,7 +94,8 @@ export class BookWriter {
   private addItems(from: string, key: string, message: ItemAddMessage, done: (outcome: WriteOutcome) => void): void {
     const before = this.at.shelf.of(key);
     const outcome = withPlayerItems(before, message, from, this.ports.atlas.clock());
-    if (outcome === null) return done('refused');
+    // Filled since the page last heard of it, which looks at the bag again: the item waits there for room.
+    if (outcome === null) return done('both');
     this.at.shelf.keep(key, outcome.book);
     done('taken');
     // It was there already, and some of its copies may be gone since.
