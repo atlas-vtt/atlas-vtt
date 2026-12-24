@@ -36,6 +36,7 @@ export interface TextSettingProps {
   value: string;
   session: EditorSession;
   onText: (text: string) => void;
+  disabled?: boolean | undefined;
   mode?: 'live' | 'commit' | undefined;
   multiline?: boolean | undefined;
   wide?: boolean | undefined;
@@ -50,12 +51,13 @@ export interface TextSettingProps {
 
 /** A text the template holds; typing it is one undo step. */
 export function TextSetting(props: TextSettingProps): React.JSX.Element {
-  const { label, value, session, onText, mode, multiline = false, wide = multiline, placeholder, code = false, check, focusKey } = props;
+  const { label, value, session, onText, disabled = false, mode, multiline = false, wide = multiline, placeholder, code = false, check, focusKey } = props;
   const text = useGestureText({ value, session, onText, mode, multiline });
   const problem = check?.(text.value) ?? null;
   const problemId = useId();
   const shared = {
     ...text,
+    disabled,
     placeholder,
     spellCheck: false,
     className: cn('atlas-te-input', code && 'atlas-te-input--code'),
@@ -113,18 +115,21 @@ export interface SwitchSettingProps {
   label: string;
   value: boolean;
   onChange: (value: boolean) => void;
+  disabled?: boolean | undefined;
 }
 
 /** On or off. */
-export function SwitchSetting({ label, value, onChange }: SwitchSettingProps): React.JSX.Element {
+export function SwitchSetting({ label, value, onChange, disabled = false }: SwitchSettingProps): React.JSX.Element {
   return (
     <Setting label={label}>
       {(labelId) => (
         <ToggleSwitch
           value={value}
           labelledBy={labelId}
+          aria-disabled={disabled || undefined}
+          tabIndex={disabled ? -1 : 0}
           className="atlas-te-switch"
-          onChange={() => onChange(!value)}
+          onChange={() => { if (!disabled) onChange(!value); }}
         />
       )}
     </Setting>
