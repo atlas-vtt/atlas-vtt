@@ -2,6 +2,7 @@ import { Container, Texture } from 'pixi.js';
 import type { TokenEntity } from '../../../types';
 import type { TokenPerception } from '../../../vision/tokenPerception';
 import { HIDDEN_TOKEN_ALPHA } from '../../playerSafeFrame';
+import type { MovingPictures } from '../../token-renderer/look/movingPictures';
 import { TokenLookDrawing } from '../../token-renderer/look/TokenLookDrawing';
 import { lookSource } from '../../../tokenLooks/lookSource';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../token-renderer/tokenSizing';
@@ -10,6 +11,8 @@ import { destroyTree } from '../../utils/destroyTree';
 /** The view's token art, shared by every token that shows it, on the map and below: each holds what it shows (`TextureCache`). */
 export interface TokenArt {
   hold(imagePath: string): BelowArtHold;
+  /** Plays the moving rings and effects of looks; without it their stills show. */
+  readonly movingPictures?: MovingPictures;
 }
 
 /** A token's hold on its art (`ArtHold`): unseen, its moving art asks for no frames. */
@@ -113,6 +116,9 @@ export class BelowTokens {
   private add(token: TokenEntity): Shown {
     const group = new Container({ label: 'token-below' });
     const drawing = new TokenLookDrawing(() => this.onArt());
+    // As the token's art below: the frame its ring is at, asking for none.
+    if (this.art.movingPictures) drawing.motion.play(this.art.movingPictures);
+    drawing.motion.setSeen(false);
     group.addChild(drawing.behind, drawing.front);
     this.view.addChild(group);
     const shown: Shown = { token, group, drawing, art: Texture.EMPTY, hold: null, path: '', next: null };

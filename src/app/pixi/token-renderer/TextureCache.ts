@@ -12,6 +12,7 @@ import { claim, letGo, type Holder } from './art/artHolder';
 import { MAX_TOKEN_TEXTURE_SIZE, type LoadedArt } from './art/loadedArt';
 import { drawPlaceholderArt } from './art/placeholderArt';
 import { loadUrlArt, URL_PREFIXES } from './art/urlArt';
+import { vaultMovingPictures, type MovingPictures } from './look/movingPictures';
 import { loadVaultImage } from './art/vaultImageArt';
 import { loadVideoStill, TokenVideos } from './art/vaultVideoArt';
 import { AnimatedImage, decodesAnimatedImages } from './art/animatedImage';
@@ -60,6 +61,8 @@ export class TextureCache {
   /** The view's clock that moving art shows its frames on. */
   private frames: ArtFrameClock | null = null;
   private readonly idleArtOnGpu: boolean;
+  /** Plays what moves of the looks in this view beside its token art. */
+  readonly movingPictures: MovingPictures = vaultMovingPictures(this);
 
   constructor(private readonly obsApp: ObsidianApp, options: TextureCacheOptions = {}) {
     const { budgets } = deviceProfile();
@@ -84,7 +87,8 @@ export class TextureCache {
     this.videos.setMode(mode);
   }
 
-  hold(imagePath: string): ArtHold {
+  /** A hold on the art of `imagePath`; where it cannot be shown, it gives what `missing` gives, the placeholder by default. */
+  hold(imagePath: string, missing: () => Texture = () => this.getPlaceholder()): ArtHold {
     if (!imagePath) return this.placeholderHold();
     const key = normalizeImagePath(imagePath);
     const holder: Holder = { seen: true, art: null, frames: null, replaced: null };
@@ -97,7 +101,7 @@ export class TextureCache {
       const art = this.art.get(key) ?? loaded;
       if (art && this.holders.get(key)?.has(holder)) claim(holder, art);
       this.followHolds(key);
-      return art?.texture ?? this.getPlaceholder();
+      return art?.texture ?? missing();
     });
     return {
       texture,
@@ -131,11 +135,15 @@ export class TextureCache {
   evictUnused(keepImagePaths: Iterable<string>): void {
     const keep = new Set<string>();
     for (const path of keepImagePaths) if (path) keep.add(normalizeImagePath(path));
-    for (const [key, art] of Array.from(this.art)) {
-      if (keep.has(key) || this.holders.has(key)) continue;
-      this.art.delete(key);
-      art.destroy();
-    }
+    for (const key of Array.from(this.art.keys())) if (!keep.has(key)) this.evict(key);
+  }
+
+  /** Destroys the art of `imagePath` unless it is held. */
+  evict(imagePath: string): void {
+    const key = normalizeImagePath(imagePath);
+    if (this.holders.has(key)) return;
+    this.art.get(key)?.destroy();
+    this.art.delete(key);
   }
 
   destroyAll(): void {

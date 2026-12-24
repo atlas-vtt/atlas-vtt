@@ -11,5 +11,5 @@ import { useCardFigure } from './PreviewRing';
 export function CardFigure({ app, preview, size }: { app: App; preview: TokenPreview; size: { width: number; height: number } }): React.JSX.Element | null {
   const { look, art } = useCardFigure(app, preview, size);
   if (!art) return null;
-  return <TokenPortrait className="atlas-token-card__look" src={art} look={look} alt="" fit="token" ghost />;
+  return <TokenPortrait className="atlas-token-card__look" src={art} look={look} alt="" fit="token" ghost moving />;
 }

@@ -41,6 +41,10 @@ export interface PortraitDrawing {
 
 /** An effect a portrait draws as a layer of its own, behind the token or in front of all of it. */
 export interface PortraitEffect {
+  /** Its place among the look's effects. */
+  readonly index: number;
+  /** Dyes it in the token's colour; null for its own. */
+  readonly tint: string | null;
   readonly behind: boolean;
   readonly style: Readonly<Record<string, string>>;
 }
@@ -197,7 +201,7 @@ export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | 
       // Its still: a moving one may be a video, which no stylesheet can paint.
       const url = effect ? pictureUrl(effect.picture) : null;
       const tint = effect?.tinted && shown.colour !== null ? { '--atlas-look-effect-tint': shown.colour } : {};
-      if (effect && url !== null) effects.push({ behind: effect.at === 'behind', style: { '--atlas-look-effect': inset(part.box, view), '--atlas-look-effect-image': cssUrl(url), ...tint } });
+      if (effect && url !== null) effects.push({ index: part.index, tint: effect.tinted ? shown.colour : null, behind: effect.at === 'behind', style: { '--atlas-look-effect': inset(part.box, view), '--atlas-look-effect-image': cssUrl(url), ...tint } });
     }
   }
   // Layers of their own stack below and above the token's parts only within the portrait.

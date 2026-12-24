@@ -233,6 +233,7 @@ export class TokenRenderer {
 
     // The view's token art, which the levels below it show too
     this.textureCache = textureCache ?? new TextureCache(this.obsApp);
+    this.spriteFactory.movingPictures = this.textureCache.movingPictures;
 
     // Initialize UI manager
     this.uiManager = new UIManager(this.viewport, this.store, this.viewId, isPlayerView);

@@ -12,6 +12,9 @@ export interface DrawnPart {
 /** The token's ring, as drawn, under the name the rest of the token renderer has always found it by. */
 export const RING_PART_LABEL = 'tokenRing';
 export const ART_PART_LABEL = 'tokenArt';
+/** The labels the look's two layers go by: what lies under the glass, and what over it. Both grey with a downed token. */
+export const LOOK_BEHIND_LABEL = 'tokenLookBehind';
+export const LOOK_FRONT_LABEL = 'tokenLookFront';
 
 /** Turns `part` with the token about its centre: a part beside the centre goes round it. */
 export function turnPart(part: DrawnPart, rotation: number): void {
