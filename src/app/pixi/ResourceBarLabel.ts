@@ -6,6 +6,7 @@ import type { ResourceValue } from './tokenValueEditor';
 /** Horizontal distance from the bar centre to the near edge of each number, in bar pixels. */
 export const RESOURCE_NUMBER_GAP = 1.7;
 
+const WHITE = 0xffffff;
 const styles = new Map<number, TextStyle>();
 
 /**
@@ -23,31 +24,32 @@ export function resourceNumberStyle(fill: number): TextStyle {
   return style;
 }
 
-/** Held against any colour a bar may have: white on a dark edge, or dark on a light one where the empty part of a bar is pale. */
-const BAR_INK = { dark: { fill: 0xffffff, edge: 0x101012, alpha: 0.55 }, light: { fill: 0x17171a, edge: 0xffffff, alpha: 0.6 } } as const;
-const barStyles = new Map<'dark' | 'light', TextStyle>();
+/** What holds white numbers against a bar's colour: a dark edge on a dark theme, whose colours glow, and a breath of shadow on the deeper ones of a light theme. */
+const EDGE = { color: 0x101012, alpha: 0.55 } as const;
+const BREATH = { color: 0x101012, alpha: 0.5, blur: 2.5, distance: 0 } as const;
+type NumberHold = 'edge' | 'breath' | 'none';
+const barStyles = new Map<string, TextStyle>();
 
-/** How a bar writes its numbers, which lie across the end of its fill; shared as `resourceNumberStyle`'s are. */
-export function barNumberStyle(): TextStyle {
-  const theme = isDarkTheme() ? 'dark' : 'light';
-  let style = barStyles.get(theme);
+/** How a bar writes its numbers in `fill`; shared as `resourceNumberStyle`'s are. */
+function barNumberStyle(fill: number, hold: NumberHold): TextStyle {
+  const key = `${fill}|${hold}`;
+  let style = barStyles.get(key);
   if (!style) {
-    const { fill, edge, alpha } = BAR_INK[theme];
     style = new TextStyle({
-      fontFamily: CANVAS_FONT, fontSize: 19, fill, fontWeight: '700',
-      stroke: { color: edge, alpha, width: 2.5, join: 'round' },
+      fontFamily: CANVAS_FONT, fontSize: 19, fill, fontWeight: '700', padding: 6,
       // Without a distance: PIXI counts one into the text's size, which moves the number off its middle
-      dropShadow: { color: edge, alpha, blur: 3, distance: 0 },
-      padding: 6,
+      ...(hold === 'breath' && { dropShadow: BREATH }),
+      ...(hold === 'edge' && { stroke: { ...EDGE, width: 2.5, join: 'round' }, dropShadow: { ...EDGE, blur: 3, distance: 0 } }),
     });
-    barStyles.set(theme, style);
+    barStyles.set(key, style);
   }
   return style;
 }
 /** The numbers are drawn large and scaled down, so they stay crisp when zoomed in. */
 export const RESOURCE_NUMBER_SCALE = 0.333;
-/** The maximum steps back behind the number that changes. */
+/** The maximum steps back behind the number that changes; less so in white on a fill, where it would pale into it. */
 const MAXIMUM_ALPHA = 0.86;
+const MAXIMUM_ON_FILL = 0.95;
 
 /** How much larger a number stands for a moment as it changes. */
 export const NUMBER_BEAT = 0.22;
@@ -71,14 +73,14 @@ export class ResourceBarLabel extends Container {
   private separator: Text;
   private maximumText: Text;
 
-  constructor() {
+  /** `onFill`: the copy of the numbers that is seen on the bar's fill alone (`BarNumbers`). */
+  constructor(private readonly onFill = false) {
     super();
     this.currentText = this.createNumber('resource-current', 1, -RESOURCE_NUMBER_GAP);
     this.separator = this.createNumber('resource-separator', 0.5, 0);
     this.separator.text = '/';
     this.maximumText = this.createNumber('resource-max', 0, RESOURCE_NUMBER_GAP);
-    this.separator.alpha = MAXIMUM_ALPHA;
-    this.maximumText.alpha = MAXIMUM_ALPHA;
+    this.separator.alpha = this.maximumText.alpha = onFill ? MAXIMUM_ON_FILL : MAXIMUM_ALPHA;
   }
 
   setValue(value: ResourceValue): void {
@@ -99,7 +101,7 @@ export class ResourceBarLabel extends Container {
   }
 
   private layout(fixed: boolean): void {
-    const style = barNumberStyle();
+    const style = isDarkTheme() ? barNumberStyle(WHITE, 'edge') : this.onFill ? barNumberStyle(WHITE, 'breath') : barNumberStyle(canvasBadgeColors().stroke, 'none');
     for (const text of [this.currentText, this.separator, this.maximumText]) if (text.style !== style) text.style = style;
     this.separator.visible = !fixed;
     this.maximumText.visible = !fixed;

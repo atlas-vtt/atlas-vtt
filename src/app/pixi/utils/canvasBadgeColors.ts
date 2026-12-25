@@ -67,8 +67,8 @@ function readPalette(): Palette {
     emphasised: { face: mixColor(background, ink, HOVER_WASH), border: mixColor(background, ink, borderOpacity.strong) },
     pressed: { face: mixColor(background, ink, PRESS_WASH), border: mixColor(background, ink, 0.45) },
     held: { face: accent, border: mixColor(accent, ink, borderOpacity.strong) },
-    groove: mixColor(background, ink, dark ? 0.12 : 0.23),
-    restingGroove: mixColor(background, ink, dark ? 0.2 : 0.23),
+    groove: mixColor(background, ink, dark ? 0.12 : 0.15),
+    restingGroove: mixColor(background, ink, dark ? 0.2 : 0.18),
   };
 }
 

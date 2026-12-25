@@ -1,14 +1,14 @@
 import { Container, Graphics, type Ticker } from 'pixi.js';
 import { barDimensions } from '../../../styles/designTokens';
 import type { VisibleResource } from '../../../resources/resourceTypes';
-import { ResourceBarLabel } from '../../ResourceBarLabel';
 import { canvasGrooveColor, canvasSurfaceColors } from '../../utils/canvasBadgeColors';
 import { destroyTree } from '../../utils/destroyTree';
 import { squareCorners } from '../../utils/squareCorners';
 import { drawFlat, drawRaised, type PartBox } from '../../utils/uiParts';
 import { PANEL } from '../hud/panelSize';
+import { BarNumbers } from './BarNumbers';
 import { GaugeFill } from './GaugeFill';
-import { gaugeColor, gaugeEndMark, gaugeLostColor, gaugeShellInk, GAUGE_LOOK } from './gaugeLook';
+import { carriesWhite, gaugeColor, gaugeEndMark, gaugeLostColor, gaugeShellInk, GAUGE_LOOK } from './gaugeLook';
 import { showsPoints } from './wheelGeometry';
 
 const { width: WIDTH, height: HEIGHT } = barDimensions.token;
@@ -51,12 +51,15 @@ export class ResourceBarView {
   private readonly track = new Graphics();
   private readonly fill: GaugeFill;
   private readonly divisions = new Graphics();
-  private readonly label = new ResourceBarLabel();
+  private readonly label = new BarNumbers();
   private rest = restingRim(WIDTH, 0);
   private well = wellOf(this.rest);
   private panel = 0;
   private large = 0;
   private points = 1;
+  /** 0 to 1: how much of the bar is filled. */
+  private share = 0;
+  private color = 0;
   /** What the still parts were last drawn for. */
   private drawn = '';
 
@@ -66,7 +69,7 @@ export class ResourceBarView {
       drawFlat(g, { x, y: y + (height * (1 - thickness)) / 2, width, height: height * thickness }, color, { alpha, from: from * width, to: to * width });
     }, (g, from, to, color, alpha) => this.drawShells(g, from, to, this.panel > 0.5 ? color : gaugeShellInk(color), alpha), ticker, (beat) => this.label.setBeat(beat));
     this.fill.markWidth = REST_MARK / this.well.width;
-    this.label.alpha = 0;
+    this.placeLabel();
     this.view.addChild(this.rim, this.track, this.fill.view, this.divisions, this.label);
   }
 
@@ -76,9 +79,11 @@ export class ResourceBarView {
     const fixed = definition.direction === 'static';
     const points = !fixed && showsPoints(value.max);
     this.points = points ? value.max : 1;
-    const color = gaugeColor(definition, value);
+    const color = this.color = gaugeColor(definition, value);
+    this.share = fixed ? 1 : value.max > 0 ? Math.max(0, Math.min(1, value.current / value.max)) : 0;
     this.drawStill();
-    this.fill.set({ share: fixed ? 1 : value.current / value.max, color, lost: gaugeLostColor(definition), points, endMark: points ? null : gaugeEndMark(color) }, animate);
+    this.placeLabel();
+    this.fill.set({ share: this.share, color, lost: gaugeLostColor(definition), points, endMark: points ? null : gaugeEndMark(color) }, animate);
     if (fixed) this.label.setFixed(value.max);
     else this.label.setValue(value);
   }
@@ -98,9 +103,7 @@ export class ResourceBarView {
     this.rim.alpha = 1 - panel;
     this.fill.markWidth = mix(REST_MARK, PANEL_MARK, panel) / this.well.width;
     this.fill.numbered = panel;
-    this.label.position.y = this.well.y + this.well.height / 2;
-    this.label.scale.set(mix(1, LARGE_LABEL, large));
-    this.label.alpha = panel;
+    this.placeLabel();
     this.drawStill();
     this.fill.repaint();
   }
@@ -112,6 +115,10 @@ export class ResourceBarView {
   destroy(): void {
     this.fill.destroy();
     destroyTree(this.view);
+  }
+
+  private placeLabel(): void {
+    this.label.place(this.well, mix(1, LARGE_LABEL, this.large), this.panel, this.share, carriesWhite(this.color));
   }
 
   private drawStill(): void {

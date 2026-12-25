@@ -24,18 +24,53 @@ export function colorNumber(color: string): number {
 /** How far the fill of a gauge that defeated its token steps back into the groove. */
 const DEFEATED = 0.55;
 
+const WHITE = 0xffffff;
+/**
+ * How far from white a fill is at least on a light theme, to stand out of a pale groove: a deep one so far
+ * that it carries white numbers, a `bright` one (yellow, amber, lime), which that would turn to mud, less.
+ */
+const DEPTH = { bright: 2.45, deep: 3 } as const;
+const BRIGHT = 2.2;
+/** Between the two depths. */
+const CARRIES_WHITE = 2.8;
+const deepened = new Map<number, number>();
+
+/**
+ * `color` as a light theme's gauges show it. The colours are chosen to glow on a dark track; on a pale one
+ * they glare. Each is dimmed until it is deep enough (`DEPTH`), its weaker channels more than its strongest: yellow
+ * turns to gold and green to a fuller green, and neither to mud as with black mixed in.
+ */
+export function gaugeTone(color: number): number {
+  if (isDarkTheme()) return color;
+  let tone = deepened.get(color);
+  if (tone === undefined) {
+    tone = color;
+    const depth = contrastRatio(color, WHITE) < BRIGHT ? DEPTH.bright : DEPTH.deep;
+    for (let step = 1; contrastRatio(tone, WHITE) < depth; step++) {
+      const dimmed = (shift: number): number => Math.round(255 * (((color >> shift) & 0xff) / 255) ** (1 + 0.05 * step) * (1 - 0.012 * step)) << shift;
+      tone = dimmed(16) | dimmed(8) | dimmed(0);
+    }
+    deepened.set(color, tone);
+  }
+  return tone;
+}
+
+/** Whether numbers on a light theme's fill in `tone` are white; on a bright one they stay in the theme's ink. */
+export const carriesWhite = (tone: number): boolean => contrastRatio(tone, WHITE) >= CARRIES_WHITE;
+
 /** What a gauge is filled with: the resource's colour, its warnings, and a dimmed one once it has defeated its token. */
 export function gaugeColor(definition: ResourceDefinition, value: ResourceValue): number {
-  const color = colorNumber(resourceColor(definition, value));
+  const color = gaugeTone(colorNumber(resourceColor(definition, value)));
   return definition.defeatedWhenSpent && isSpent(definition, value) ? mixColor(color, canvasGrooveColor(), DEFEATED) : color;
 }
 
-/** Below this contrast a fill's end is told from the groove by a mark, not by its colour alone. */
-const TOLD_APART = 2.2;
+/** Below this contrast a fill's end is told from the groove by a mark, not by its colour alone; less will do on a light theme, whose fills are deepened (`gaugeTone`). */
+const TOLD_APART = { dark: 2.2, light: 1.5 } as const;
+const toldApart = (color: number): boolean => contrastRatio(color, canvasGrooveColor()) >= TOLD_APART[isDarkTheme() ? 'dark' : 'light'];
 
 /** The colour of the mark at the end of a fill in `color`, or null where the fill stands out by itself. */
 export function gaugeEndMark(color: number): number | null {
-  if (contrastRatio(color, canvasGrooveColor()) >= TOLD_APART) return null;
+  if (toldApart(color)) return null;
   return contrastRatio(color, 0x171717) >= contrastRatio(color, 0xffffff) ? 0x171717 : 0xffffff;
 }
 
@@ -54,5 +89,5 @@ export function gaugeShellInk(color: number): number {
 
 /** The ring round a value without a gauge, in its colour, kept from the pale of an empty groove on a light theme. */
 export function gaugeKeyColor(color: number): number {
-  return contrastRatio(color, canvasGrooveColor()) >= TOLD_APART ? color : mixColor(color, 0x000000, 0.3);
+  return toldApart(color) ? color : mixColor(color, 0x000000, 0.3);
 }

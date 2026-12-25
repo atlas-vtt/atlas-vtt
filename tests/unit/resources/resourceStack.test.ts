@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Container, Text } from 'pixi.js';
 import { stubJsdomGraphics } from '../../mocks/jsdomGraphics';
-import { ResourceBarLabel } from '../../../src/app/pixi/ResourceBarLabel';
 import { ResourceStack } from '../../../src/app/pixi/token-renderer/resources/ResourceStack';
 import { HP_RESOURCE } from '../../../src/app/resources/resourceDefinitions';
 import { ARMOR } from '../../mocks/resourceFixtures';
@@ -47,7 +46,7 @@ describe('ResourceStack', () => {
   it('shows the numbers on the panel only: a bar over the map is told by its length', () => {
     const stack = new ResourceStack(null);
     stack.update([{ definition: HP_RESOURCE, value: { current: 3, max: 8 }, slot: 0 }], false);
-    const label = (): Container => (stack.view.children[0] as Container).children.find((child) => child instanceof ResourceBarLabel) as Container;
+    const label = (): Container => (stack.view.children[0] as Container).children.find((child) => child.label === 'barNumbers') as Container;
     stack.place([2], 0, 64);
     expect(label().alpha).toBe(0);
     stack.place([10], 1, 64);

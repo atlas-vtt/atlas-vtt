@@ -77,7 +77,7 @@ describe('resource fill geometry', () => {
     try {
       ui.update(hero, 70);
       ui.update({ ...hero, resources: { ...hero.resources, stress: { current: 1, max: 100 } } }, 70);
-      const labels = barViews(ui).flatMap((bar) => bar.children.find((part) => part instanceof ResourceBarLabel)!.children).filter((c): c is Text => c instanceof Text && c.label === 'resource-max').map(c => c.text);
+      const labels = barViews(ui).flatMap((bar) => (bar.children.find((part) => part.label === 'barNumbers')!.children[0] as ResourceBarLabel).children).filter((c): c is Text => c instanceof Text && c.label === 'resource-max').map(c => c.text);
       expect(labels).toContain('100');
     } finally { ui.destroy(); }
   });

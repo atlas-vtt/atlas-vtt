@@ -7,7 +7,7 @@ import { canvasBadgeColors } from '../../utils/canvasBadgeColors';
 import { destroyTree } from '../../utils/destroyTree';
 import { HandleHitArea } from '../../utils/handleHitArea';
 import { drawRaised, UI_HAIRLINE, type PartBox } from '../../utils/uiParts';
-import { colorNumber } from '../resources/gaugeLook';
+import { colorNumber, gaugeTone } from '../resources/gaugeLook';
 import type { ResourceSlot } from '../resources/ResourceStack';
 import { fingerBarReach, stepperCapsule, stepperLayout, underWheel, type StepperLayout } from '../resources/stepperLayout';
 import { HintChip } from './HintChip';
@@ -285,7 +285,7 @@ export class GaugeControls {
     if (!slot || !gauge || !hit.parent) return;
     // A bar has its numbers in it; an arrow marks what fills up as it is used
     const range = slot.kind === 'bar' ? '' : `  ${gauge.value.current} / ${gauge.value.max}`;
-    this.hint.write(`${gauge.name}${range}${gauge.direction === 'fills' ? ' \u2191' : ''}`, colorNumber(gauge.color));
+    this.hint.write(`${gauge.name}${range}${gauge.direction === 'fills' ? ' \u2191' : ''}`, gaugeTone(colorNumber(gauge.color)));
     hit.parent.addChild(this.hint.view);
     const panel = this.host.panel();
     const { x, y } = slot.kind === 'bar' && panel ? { x: slot.left + slot.width / 2, y: panel.box.y + panel.box.height } : underWheel(slot, slots);

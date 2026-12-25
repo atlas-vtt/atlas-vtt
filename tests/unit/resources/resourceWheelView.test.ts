@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Graphics, Text } from 'pixi.js';
 import { stubJsdomGraphics } from '../../mocks/jsdomGraphics';
 import { ResourceWheelView } from '../../../src/app/pixi/token-renderer/resources/ResourceWheelView';
-import { gaugeKeyColor } from '../../../src/app/pixi/token-renderer/resources/gaugeLook';
+import { gaugeKeyColor, gaugeTone } from '../../../src/app/pixi/token-renderer/resources/gaugeLook';
 import { resourceNumberStyle } from '../../../src/app/pixi/ResourceBarLabel';
 import { canvasBadgeColors, canvasGrooveColor } from '../../../src/app/pixi/utils/canvasBadgeColors';
 import type { ResourceDefinition } from '../../../src/app/resources/resourceTypes';
 import { AMMO, ARMOR } from '../../mocks/resourceFixtures';
 
-const colorOf = ({ color }: ResourceDefinition): number => Number.parseInt(color.slice(1), 16);
+/** A page without a theme is a light one, where a resource's colour is deepened. */
+const colorOf = ({ color }: ResourceDefinition): number => gaugeTone(Number.parseInt(color.slice(1), 16));
 /** The colours a wheel is drawn in, one per fill and stroke that shows. */
 function colors(wheel: ResourceWheelView): number[] {
   return wheel.view.children.filter((child): child is Graphics => child instanceof Graphics && child.visible)

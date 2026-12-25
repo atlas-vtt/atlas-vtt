@@ -1,4 +1,5 @@
 import { CanvasSource, Texture } from 'pixi.js';
+import { luminance } from '../../styles/designTokens';
 import { hexColorOf } from './colorUtils';
 import { textureCanvas } from './textureCanvas';
 
@@ -11,8 +12,9 @@ import { textureCanvas } from './textureCanvas';
 
 /** Pixels a shape's height is painted with: more than any zoom shows it with on a dense screen, bar the closest. */
 const PAINTED_HEIGHT = 192;
-/** The soft shadow under a raised shape, as shares of its height: `$shadow-elevated`, small. */
-const SHADOW = { blur: 0.3, drop: 0.07, alpha: 0.4 } as const;
+/** The soft shadow under a raised shape, as shares of its height: `$shadow-elevated`, small. Under a pale face it is lighter, or it reads as a dirty rim. */
+const SHADOW = { blur: 0.3, drop: 0.07, alpha: 0.4, underPale: 0.3 } as const;
+const PALE = 0.5;
 /** Clear space around a shape, as a share of its height: the shadow's reach, or an edge's own softness. */
 const RAISED_MARGIN = SHADOW.blur + SHADOW.drop;
 const FLAT_MARGIN = 0.05;
@@ -83,7 +85,7 @@ function paintCapsule(round: boolean, paint: RaisedPaint | null): UIPart | null 
   };
   if (paint) {
     context.save();
-    context.shadowColor = `rgba(0, 0, 0, ${SHADOW.alpha})`;
+    context.shadowColor = `rgba(0, 0, 0, ${luminance(paint.face) > PALE ? SHADOW.underPale : SHADOW.alpha})`;
     context.shadowBlur = height * SHADOW.blur;
     context.shadowOffsetY = height * SHADOW.drop;
     context.fillStyle = hexColorOf(paint.border);
