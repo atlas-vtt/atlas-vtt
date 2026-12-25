@@ -14,11 +14,6 @@ export const GAUGE_LOOK = {
   rim: UI_HAIRLINE + 0.6,
   /** Width of the gap between two points. */
   division: 0.75,
-  /** The dot in the middle of an empty point: what is spent is counted as easily as what is left. */
-  dot: 0.45,
-  dotAlpha: 0.6,
-  /** The least width of a point that holds a dot. */
-  dotRoom: 3,
 } as const;
 
 /** `#rrggbb` as the number PIXI takes. */

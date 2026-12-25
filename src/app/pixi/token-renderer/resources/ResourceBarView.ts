@@ -2,7 +2,7 @@ import { Container, Graphics, type Ticker } from 'pixi.js';
 import { barDimensions } from '../../../styles/designTokens';
 import type { VisibleResource } from '../../../resources/resourceTypes';
 import { ResourceBarLabel } from '../../ResourceBarLabel';
-import { canvasBadgeColors, canvasGrooveColor, canvasSurfaceColors } from '../../utils/canvasBadgeColors';
+import { canvasGrooveColor, canvasSurfaceColors } from '../../utils/canvasBadgeColors';
 import { destroyTree } from '../../utils/destroyTree';
 import { squareCorners } from '../../utils/squareCorners';
 import { drawFlat, drawRaised, type PartBox } from '../../utils/uiParts';
@@ -57,8 +57,6 @@ export class ResourceBarView {
   private panel = 0;
   private large = 0;
   private points = 1;
-  /** How many of the points are empty. */
-  private spent = 0;
   /** What the still parts were last drawn for. */
   private drawn = '';
 
@@ -79,7 +77,6 @@ export class ResourceBarView {
     const points = !fixed && showsPoints(value.max);
     this.points = points ? value.max : 1;
     const color = gaugeColor(definition, value);
-    this.spent = fixed ? 0 : this.points - (points ? value.current : this.points);
     this.drawStill();
     this.fill.set({ share: fixed ? 1 : value.current / value.max, color, lost: gaugeLostColor(definition), points, endMark: points ? null : gaugeEndMark(color) }, animate);
     if (fixed) this.label.setFixed(value.max);
@@ -120,7 +117,7 @@ export class ResourceBarView {
   private drawStill(): void {
     const { face, border } = canvasSurfaceColors();
     const groove = canvasGrooveColor(this.panel < 0.5);
-    const key = `${this.panel}|${this.large}|${this.rest.width}|${this.rest.height}|${this.points}|${this.spent}|${squareCorners()}|${face}|${border}|${groove}`;
+    const key = `${this.panel}|${this.large}|${this.rest.width}|${this.rest.height}|${this.points}|${squareCorners()}|${face}|${border}|${groove}`;
     if (key === this.drawn) return;
     this.drawn = key;
     const { well } = this;
@@ -133,12 +130,6 @@ export class ResourceBarView {
     const notch = well.height * mix(0.5, NOTCH, this.panel);
     for (let i = 1; i < this.points; i++) {
       for (const y of [well.y, well.y + well.height - notch]) this.divisions.rect(well.x + step * i - GAUGE_LOOK.division / 2, y, GAUGE_LOOK.division, notch).fill(face);
-    }
-    // The dots give way to the numbers
-    if (this.points < 2 || step < GAUGE_LOOK.dotRoom || this.panel === 1) return;
-    const ink = canvasBadgeColors().stroke;
-    for (let i = this.points - this.spent; i < this.points; i++) {
-      this.divisions.circle(well.x + step * (i + 0.5), well.y + well.height / 2, GAUGE_LOOK.dot).fill({ color: ink, alpha: GAUGE_LOOK.dotAlpha * (1 - this.panel) });
     }
   }
 

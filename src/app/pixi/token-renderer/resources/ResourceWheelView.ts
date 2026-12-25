@@ -2,7 +2,7 @@ import { Container, Graphics, type Text, type Ticker } from 'pixi.js';
 import type { VisibleResource } from '../../../resources/resourceTypes';
 import { createResourceNumber, inkNumber, NUMBER_BEAT, RESOURCE_NUMBER_SCALE } from '../../ResourceBarLabel';
 import { batched } from '../../utils/batchedGraphics';
-import { canvasBadgeColors, canvasGrooveColor, canvasSurfaceColors } from '../../utils/canvasBadgeColors';
+import { canvasGrooveColor, canvasSurfaceColors } from '../../utils/canvasBadgeColors';
 import { destroyTree } from '../../utils/destroyTree';
 import { drawRaisedDisc, drawRing } from '../../utils/uiParts';
 import { GaugeFill } from './GaugeFill';
@@ -61,7 +61,7 @@ export class ResourceWheelView {
     this.fill.view.visible = !fixed;
     const gauge: WheelGauge = (fixed ? null : wheelGauge(value)) ?? { share: 0, end: 0, ticks: [] };
     this.points = gauge.ticks.length;
-    this.drawDivisions(gauge.ticks, this.points - (this.points > 0 ? value.current : 0));
+    this.drawDivisions(gauge.ticks);
     this.fill.set({ share: gauge.share, color, lost: gaugeLostColor(definition), points: this.points > 0, endMark: this.points > 0 ? null : gaugeEndMark(color) }, animate);
   }
 
@@ -100,11 +100,10 @@ export class ResourceWheelView {
     drawRing(g, WELL_RADIUS - RING_WIDTH + 0.8, 0.6, color, WHEEL_START + from * TURN, to - from, alpha);
   }
 
-  /** The gaps between the points, at `angles`, and a dot in each of the last `spent`. */
-  private drawDivisions(angles: readonly number[], spent: number): void {
+  /** The gaps between the points, at `angles`. */
+  private drawDivisions(angles: readonly number[]): void {
     const color = canvasSurfaceColors().face;
-    const ink = canvasBadgeColors().stroke;
-    const key = `${angles.length}|${spent}|${color}|${ink}`;
+    const key = `${angles.length}|${color}`;
     if (key === this.drawnDivisions) return;
     this.drawnDivisions = key;
     this.divisions.clear();
@@ -114,11 +113,6 @@ export class ResourceWheelView {
         .moveTo(cos * (WELL_RADIUS - RING_WIDTH - 0.1), sin * (WELL_RADIUS - RING_WIDTH - 0.1))
         .lineTo(cos * (WELL_RADIUS + 0.1), sin * (WELL_RADIUS + 0.1))
         .stroke({ width: GAUGE_LOOK.division, color, cap: 'butt' });
-    }
-    const middle = WELL_RADIUS - RING_WIDTH / 2;
-    for (let i = angles.length - spent; i < angles.length; i++) {
-      const angle = WHEEL_START + ((i + 0.5) / angles.length) * TURN;
-      this.divisions.circle(Math.cos(angle) * middle, Math.sin(angle) * middle, GAUGE_LOOK.dot).fill({ color: ink, alpha: GAUGE_LOOK.dotAlpha });
     }
   }
 }
