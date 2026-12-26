@@ -8,6 +8,9 @@ import type { TokenGroupContainer } from '../../../src/app/pixi/token-renderer/t
 import { computeTokenPixelSize } from '../../../src/app/pixi/token-renderer/tokenSizing';
 import type { LayerVisibility } from '../../../src/app/pixi/playerSafeFrame';
 import { createViewAtlasStore } from '../../../src/app/storeFactory';
+import type { ResourceDefinition } from '../../../src/app/resources/resourceTypes';
+import { resolveMeasurementSettings } from '../../../src/app/grid/measurementFormat';
+import { playersHudReach } from '../../../src/app/pixi/token-renderer/hud/playersHudReach';
 import type { Character } from '../../../src/app/types';
 import type { Box } from '../../../src/app/vision/polygonBounds';
 import { captureWithLayerVisibility } from '../../helpers/layerCapture';
@@ -109,6 +112,49 @@ describe(`the HUDs of ${TOKENS} resting tokens, the numbers of their bars faded 
     expect(playersFrame(away).length).toBe(0);
     for (const group of groups.values()) group.renderable = true;
     expect(playersFrame(away).length).toBe(inView);
+  });
+
+  it('are never measured for the players\' frame, zoomed or not', () => {
+    for (const group of groups.values()) group.renderable = false;
+    playersFrame();
+    const measured = vi.spyOn(Container.prototype, 'getLocalBounds');
+    for (const scale of [1, 1.1, 1.2]) {
+      ui.playerUIFor(scale);
+      playersFrame({ minX: 0, minY: 0, maxX: 300, maxY: 300 });
+    }
+    expect(measured).not.toHaveBeenCalled();
+  });
+
+  it('show in a players\' frame they reach into as they are now, whatever changed while they were out of view', () => {
+    for (const group of groups.values()) group.renderable = false;
+    const beside = { minX: SIZE / 2 + 2, minY: -SIZE / 2, maxX: SIZE / 2 + 20, maxY: SIZE / 2 };
+    const wheel = (visibleToPlayers: boolean) => (): ResourceDefinition[] => [{ ...HP, slot: 2, visibleToPlayers }];
+    ui.resourceDefsProvider = wheel(false);
+    const without = playersFrame(beside).length;
+    playersFrame(beside);
+    ui.resourceDefsProvider = wheel(true);
+    expect(playersFrame(beside).length).toBeGreaterThan(without);
+    ui.resourceDefsProvider = wheel(false);
+    expect(playersFrame(beside).length).toBe(without);
+  });
+});
+
+describe('how far a players\' HUD is taken to reach', () => {
+  it.each([20, 70, 200].flatMap((cell) => [0.75, 1, 2, 4].flatMap((size) => [0.1, 1, 4].flatMap((zoom) => [0.5, 1, 2].map((ringScale) => ({ cell, size, zoom, ringScale }))))))('takes in all of it: $cell px cells, size $size, zoom $zoom, ring $ringScale', ({ cell, size, zoom, ringScale }) => {
+    const tokenSize = computeTokenPixelSize(cell, size);
+    const keys = Array.from({ length: 6 }, (_, slot) => `r${slot}`);
+    const token = { ...(store.getState().objects.tokens.t0 as Character), name: 'A goblin with a name longer than any token', size, elevation: -99_999, conditions: ['a', 'b', 'c', 'd'], resources: Object.fromEntries(keys.map((key) => [key, { current: 999, max: 999 }])) };
+    ui.resourceDefsProvider = () => keys.map((key, slot) => ({ ...HP, key, slot, visibleToPlayers: true }));
+    ui.conditionDefsProvider = () => token.conditions.map((id) => ({ id, name: id, color: '#aa3333' }));
+    ui.measurementProvider = () => ({ ...resolveMeasurementSettings(undefined, store.getState().grid) });
+    Object.assign(groups.get('t0')!, { tokenSize });
+    store.setState((state) => ({ grid: { ...state.grid!, size: cell }, tokenSettings: { ...state.tokenSettings, tokenRingSize: ringScale }, objects: { ...state.objects, tokens: { ...state.objects.tokens, t0: token } } }));
+    ui.playerUIFor(zoom);
+    const layer = ui.getPlayerViewLayers({ showTokenNameplates: true }).find(({ visible, layer: shown }) => visible && shown !== ui.getUIContainer())!.layer;
+    const { minX, minY, maxX, maxY } = layer.children[0]!.getLocalBounds();
+    const reach = Math.max(-minX, -minY, maxX, maxY);
+    expect(reach).toBeGreaterThan(tokenSize / 2);
+    expect(reach).toBeLessThan(playersHudReach({ tokenSize, cell, ringScale, zoom }));
   });
 });
 

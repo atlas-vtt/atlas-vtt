@@ -2,6 +2,7 @@ import { bookText, MAX_FLAVOR, type LogSpeaker, type SharedRoll } from '../../pr
 import { textForPlayers } from '../../../services/noteText/noteText';
 import { cutLine } from '../shownText.ts';
 import { loggedUnnamed, rollForAll, withheldFromSome, type GmLogEntry } from './logEntries.ts';
+import { FORMULA_LIMITS, parseFormula } from '../../../tools/parseFormula';
 import { unnamedRoll, withoutLabels } from '../../../tools/unnamedRoll';
 
 /** What a name that is nothing but a comment is called. */
@@ -79,9 +80,17 @@ function cleaned(entry: GmLogEntry): GmLogEntry {
   }
 }
 
-/** A quote of a roll (`quotedText`), whole or cut, without its labels and the spaces around its signs: one formula with dice, and its total. */
-const QUOTED_ROLL = /^[^\s.,[\]]*d(?:\d|%|f)[^\s.,[\]]*(?: ?= ?-?\d*)?…?$/i;
-const quotesRoll = (preview: string): boolean => QUOTED_ROLL.test(withoutLabels(preview).replace(/\s*([-+*/()])\s*/g, '$1'));
+/**
+ * Whether a quote is a roll's (`quotedText`): without its labels a formula with dice, told by the dice's own grammar,
+ * before its total or, where it was cut, up to its last whole term.
+ */
+function quotesRoll(preview: string): boolean {
+  const plain = withoutLabels(preview);
+  // Where a cut parted a parenthesis, the terms alone still tell
+  const formula = preview.endsWith('…') ? plain.replace(/[()]/g, '').replace(/[-+*/][^-+*/]*$/, '') : plain.replace(/ = -?\d+$/, '');
+  const parsed = parseFormula(formula, FORMULA_LIMITS.completed);
+  return parsed.ok && parsed.terms.some((term) => term.kind === 'dice');
+}
 
 /** What an answer quotes of `answered`, or of an entry that has left the log: of a roll some player is not told the names of, or may not have been, none of them. */
 function quoteShown(preview: string, answered: GmLogEntry | undefined): string {
