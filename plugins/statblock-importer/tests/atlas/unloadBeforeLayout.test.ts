@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
-import '../../../../tests/setup/obsidianDom';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from 'obsidian';
 
 vi.mock('../../src/worker/inlinedWasm', () => ({ mupdfWasmBytes: () => new Uint8Array() }));
 vi.mock('../../src/scan/ocr/inlinedOcrPayload', () => ({ inlinedOcrPayload: async () => null }));
+// Obsidian's own, which Books' start uses.
+HTMLElement.prototype.toggleClass ??= function (this: HTMLElement, classes: string | string[], value: boolean): void {
+  for (const name of [classes].flat()) this.classList.toggle(name, value);
+};
+vi.stubGlobal('activeDocument', document);
 const { default: AtlasBooks } = await import('../../main');
 
 describe('Books unloaded before the layout is ready', () => {
@@ -14,7 +18,7 @@ describe('Books unloaded before the layout is ready', () => {
     const signInCalls: unknown[] = [];
 
     const app = new App();
-    app.vault = {
+    Reflect.set(app, 'vault', {
       configDir: '.obsidian',
       adapter: { exists: async () => false, read: async () => '', write: async () => undefined, list: async () => ({ files: [], folders: [] }) },
       on: () => ({}),
@@ -22,8 +26,8 @@ describe('Books unloaded before the layout is ready', () => {
       getAbstractFileByPath: () => null,
       getFileByPath: () => null,
       getFiles: () => [],
-    };
-    app.workspace = {
+    });
+    Reflect.set(app, 'workspace', {
       rootSplit: { win: window },
       onLayoutReady: (cb: () => void) => { readyCbs.push(cb); },
       on: (name: string, cb: (...args: unknown[]) => void) => {
@@ -38,8 +42,8 @@ describe('Books unloaded before the layout is ready', () => {
       getActiveViewOfType: () => null,
       getLeavesOfType: () => [],
       containerEl: document.createElement('div'),
-    };
-    app.metadataCache = { on: () => ({}), getFirstLinkpathDest: () => null };
+    });
+    Reflect.set(app, 'metadataCache', { on: () => ({}), getFirstLinkpathDest: () => null });
     Reflect.set(app, 'plugins', {
       plugins: {
         'atlas-vtt': {
