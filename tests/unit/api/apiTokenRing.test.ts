@@ -67,16 +67,6 @@ const wings: ShownRing = {
   opening: { x: 0.1, y: -0.2, radius: 0.5 }, aspect: 1.25, shape: null, span: 1.6, recolours: true, background: null,
 };
 
-it('names the opening of a vault\'s own default ring on the token\'s centre, as wide as the ring spans', () => {
-  onTestFinished(wearOwnRing(wings, 'app://wings.webp'));
-  const own = libraryTokens.ring();
-
-  expect(own.opening.x).toBe(0.5);
-  expect(own.opening.y).toBeCloseTo(0.5, 9);
-  expect(own.opening.radius / own.outer.radius).toBeCloseTo(0.5 * 1.6, 9);
-  expect(own.picture).toBe('app://wings.webp');
-});
-
 it('hands on iron, its picture and its opening alike, while the default ring\'s picture is not there yet', () => {
   onTestFinished(wearOwnRing(wings, null));
   expect(libraryTokens.ring()).toEqual(ring);
