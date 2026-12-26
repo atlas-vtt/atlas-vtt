@@ -2,6 +2,7 @@ import { GM_AUTHOR, isRecord, MAX_LOG_ENTRIES, MAX_PLAYERS, parseLogEntry, PLAYE
 import type { TokenEntity } from '../../../types';
 import type { PinFind } from '../pins/FoundPins.ts';
 import type { DiceRollResult } from '../../../types/diceTypes';
+import { unnamedRoll } from '../../../tools/unnamedRoll';
 
 /** The longest token name and artwork path the GM's log keeps with a roll. */
 const MAX_FACE_TEXT = 1000;
@@ -52,9 +53,20 @@ export type GmLogEntry = LogEntry & {
 /** The line of a readable pin's note a player found, as the GM keeps it. */
 export type FoundLogEntry = Extract<GmLogEntry, { readonly kind: 'found' }>;
 
-/** A roll as a player who does not see its token is told it: without what it was rolled for, unless its roller wrote that for the table (a toolbar roll's name). */
-export function unnamedRoll(roll: SharedRoll): SharedRoll {
-  return roll.source === undefined || roll.source.type === 'toolbar' ? roll : { ...roll, source: { type: roll.source.type } };
+/** A roll of the log, as the GM keeps it. */
+export type RollLogEntry = Extract<GmLogEntry, { readonly kind: 'roll' }>;
+
+/**
+ * Whether a roll was logged as players were told it, its statblock's ability left out and no token named, as
+ * an older Atlas logged a roll of a creature no player saw, the labels of its statblock kept: `unnamedRoll` holds for those too.
+ */
+export function loggedUnnamed(entry: RollLogEntry): boolean {
+  return entry.token === null && entry.roll.source?.type === 'statblock' && entry.roll.source.abilityName === undefined;
+}
+
+/** A roll of the log as every player may be told it: without what its statblock named where some player is not told that. */
+export function rollForAll(entry: RollLogEntry): SharedRoll {
+  return entry.namedFor !== undefined || loggedUnnamed(entry) ? unnamedRoll(entry.roll) : entry.roll;
 }
 
 /** The token the GM's log names for an entry, when it holds one. */
