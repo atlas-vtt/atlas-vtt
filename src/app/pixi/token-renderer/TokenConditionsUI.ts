@@ -21,15 +21,13 @@ export interface TokenConditionsLayout {
  */
 export class TokenConditionsUI {
   readonly container = new Container({ eventMode: 'none', interactiveChildren: false });
-  private readonly ring: ConditionBadgeRing;
+  private ring = new ConditionBadgeRing();
   private card = new ConditionHoverPanel();
   private conditions: ActiveCondition[] = [];
   private isHovered = false;
   private badgeScale = 1;
 
-  /** `grown`: called once new badges have grown to their size. */
-  constructor(grown: () => void) {
-    this.ring = new ConditionBadgeRing(grown);
+  constructor() {
     this.container.addChild(this.ring.container, this.card.container);
   }
 

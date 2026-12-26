@@ -186,7 +186,7 @@ export class TokenUIRenderer implements HudInRoom {
   private readonly nameEditor: NameEditor;
 
   /** Condition badges on the token's ring and the card naming them on hover. */
-  private conditionUI = new TokenConditionsUI(() => this.onExtentChange?.());
+  private conditionUI = new TokenConditionsUI();
   public conditionDefsProvider: (() => ConditionDefinition[]) | null = null;
   /** How far off the floor the token stands, over the top of its ring; nothing on the floor. */
   private heightChip = new HeightChip();
@@ -785,7 +785,6 @@ export class TokenUIRenderer implements HudInRoom {
   public refreshConditions(): void {
     if (!this.currentToken || this.currentTokenSize <= 0) return;
     this.conditionUI.update(this.currentToken, this.conditionDefsProvider?.() ?? [], this.conditionsLayout());
-    this.onExtentChange?.();
   }
 
   /**
