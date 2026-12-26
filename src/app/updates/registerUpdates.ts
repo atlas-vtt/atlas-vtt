@@ -7,7 +7,7 @@ import { ATLAS_ACKNOWLEDGED_KEY, ATLAS_ANNOUNCED_KEY, COMPANIONS_ACKNOWLEDGED_KE
 import type { UpdatePart } from './parts/updateParts';
 import { openCommunityPlugins, openPluginPage, openUpdate } from './pluginPages';
 import { obsidianFetch, readPublishedVersion } from './publishedVersion';
-import { announcePatch, announceUpdates, type NoticePart } from './updateNotice';
+import { announcePatch, announceUpdates, type NoticePart, type StandingNotice } from './updateNotice';
 import { UpdatesService } from './UpdatesService';
 import { UpdatesStore, watchedParts } from './updatesStore';
 import { UpdateWatch } from './UpdateWatch';
@@ -51,6 +51,7 @@ export function registerUpdates(plugin: Plugin, settings: SettingsService, optio
     else openPluginPage(id);
   };
   let service: UpdatesService | undefined;
+  let updateNotice: StandingNotice | null = null;
   const watch = new UpdateWatch({
     parts: () => watchedParts(installed, companions),
     readPublished: (part) => readPublishedVersion(obsidianFetch, part.repository, part.id, requireApiVersion),
@@ -60,13 +61,18 @@ export function registerUpdates(plugin: Plugin, settings: SettingsService, optio
     announce: (found, acted) => {
       const [first] = found;
       if (!first) return;
-      announceUpdates(found.map((each) => noticePart(each.id, each.version)), {
+      updateNotice?.hide();
+      updateNotice = announceUpdates(found.map((each) => noticePart(each.id, each.version)), {
         install: () => install(first.id, found.length > 1),
         whatsNew: () => service?.open(first.id),
       }, acted);
     },
   });
   const store = new UpdatesStore({ installed, bundle, companions, acknowledged, settings, watch });
+  // Obsidian installed what the notice still offers: Atlas itself reloads then, a companion only signs in anew.
+  store.subscribe(() => {
+    if (updateNotice && watch.available().length === 0) updateNotice.hide();
+  });
   const noticePart = (id: string, version: string): NoticePart => {
     const part = store.getSnapshot().parts.find((each) => each.id === id);
     return { name: part?.name ?? id, version, icon: part?.icon ?? null };
@@ -89,14 +95,16 @@ export function registerUpdates(plugin: Plugin, settings: SettingsService, optio
         modal.open();
       } catch (error) {
         console.error('[Atlas] Could not open the updates window', error);
+        return null;
       }
       return { close: () => modal.close() };
     },
-    announcePatch: (parts, whatsNew, acted) => announcePatch(parts.map((part) => ({ name: part.name, version: part.installed, icon: part.icon })), whatsNew, acted),
+    announcePatch: (parts, whatsNew, closed) => announcePatch(parts.map((part) => ({ name: part.name, version: part.installed, icon: part.icon })), whatsNew, closed),
   });
   const running = service;
   plugin.register(() => {
     running.destroy();
+    updateNotice?.hide();
     store.dispose();
   });
   app.workspace.onLayoutReady(() => {

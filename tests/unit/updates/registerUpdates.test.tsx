@@ -63,3 +63,14 @@ it('closes the window without recording when Atlas unloads, and opens none after
   updates.service.open();
   expect(opened).toHaveLength(1);
 });
+
+it('can open the window again after it failed to open once', () => {
+  const { updates } = atlas();
+  const failure = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.mocked(UpdatesModal.prototype.open).mockImplementationOnce(() => { throw new Error('no modal'); });
+  updates.service.open();
+  expect(failure).toHaveBeenCalledOnce();
+  expect(updates.service.isOpen()).toBe(false);
+  act(() => { updates.service.open(); });
+  expect(opened).toHaveLength(1);
+});

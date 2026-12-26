@@ -18,8 +18,13 @@ interface NoticeButton {
   readonly filled?: boolean;
 }
 
-/** One card: icon, title, text, buttons and a close button; every press tells `acted` first, once. */
-function showCard(icon: string | null, title: string | null, text: string, buttons: readonly NoticeButton[], acted: () => void): void {
+/** A notice that stands until it is pressed, or taken away. */
+export interface StandingNotice {
+  hide(): void;
+}
+
+/** One card: icon, title, text, buttons and a close button. A press takes it away and runs once. */
+function showCard(icon: string | null, title: string | null, text: string, buttons: readonly NoticeButton[], closed: () => void): StandingNotice {
   const message = createFragment();
   const card = message.createDiv({ cls: 'atlas-vtt-plugin atlas-update-notice' });
   const picture = card.createEl('img', { cls: 'atlas-update-notice__icon', attr: { alt: '' } });
@@ -34,38 +39,44 @@ function showCard(icon: string | null, title: string | null, text: string, butto
   const notice = showNotice(message, 0);
   let done = false;
   const press = (run: () => void) => () => {
-    if (!done) acted();
+    // It can still be pressed while it leaves.
+    if (done) return;
     done = true;
     notice.hide();
     run();
   };
-  close.addEventListener('click', press(() => undefined));
+  close.addEventListener('click', press(closed));
   for (const button of buttons) {
     const element = createAtlasButton(actions, { text: button.text, size: 'sm', ...(button.filled ? {} : { variant: 'outline' as const }) });
     element.addEventListener('click', press(button.run));
   }
+  return notice;
 }
 
 const named = (parts: readonly NoticePart[]): string => formatList(parts.map((part) => part.name));
 
-/** Says that newer releases are out, with Install with Obsidian and What's new; it stays until it is pressed. */
-export function announceUpdates(parts: readonly NoticePart[], actions: { install: () => void; whatsNew: () => void }, acted: () => void): void {
+/** Says that newer releases are out, with Install with Obsidian and What's new; every press tells `acted` first. */
+export function announceUpdates(parts: readonly NoticePart[], actions: { install: () => void; whatsNew: () => void }, acted: () => void): StandingNotice | null {
   const [only] = parts;
-  if (!only) return;
+  if (!only) return null;
   const several = parts.length > 1;
-  showCard(several ? null : only.icon, several ? t('changelog.notice.titleSeveral') : t('changelog.notice.title'),
+  const after = (run: () => void) => () => {
+    acted();
+    run();
+  };
+  return showCard(several ? null : only.icon, several ? t('changelog.notice.titleSeveral') : t('changelog.notice.title'),
     several ? t('changelog.notice.several', { names: named(parts) }) : t('changelog.notice.one', { name: only.name, version: only.version }),
-    [{ text: t('changelog.install'), run: actions.install, filled: true }, { text: t('changelog.whatsNew'), run: actions.whatsNew }], acted);
+    [{ text: t('changelog.install'), run: after(actions.install), filled: true }, { text: t('changelog.whatsNew'), run: after(actions.whatsNew) }], acted);
 }
 
-/** Says that parts went up by a patch only, in place of the window, with What's new. */
-export function announcePatch(parts: readonly NoticePart[], whatsNew: () => void, acted: () => void): void {
+/** Says that parts went up by a patch only, in place of the window: What's new opens it, `closed` hears the close button. */
+export function announcePatch(parts: readonly NoticePart[], whatsNew: () => void, closed: () => void): StandingNotice | null {
   const [only] = parts;
-  if (!only) return;
+  if (!only) return null;
   const text = parts.length > 1
     ? t('changelog.patch.several', { names: formatList(parts.map((part) => `${part.name} ${part.version}`)) })
     : t('changelog.patch.one', { name: only.name, version: only.version });
-  showCard(parts.length > 1 ? null : only.icon, null, text, [{ text: t('changelog.whatsNew'), run: whatsNew }], acted);
+  return showCard(parts.length > 1 ? null : only.icon, null, text, [{ text: t('changelog.whatsNew'), run: whatsNew }], closed);
 }
 
 /** Says that this device runs another Atlas than its manifest names; it stays until it is clicked. */

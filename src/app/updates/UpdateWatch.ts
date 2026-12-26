@@ -23,7 +23,7 @@ export interface UpdateWatchDeps {
   online: () => boolean;
   /** Per part, the newest version the GM acted on in a notice; one at or above a release silences it. */
   announced: { get(id: string): string | null; raise(id: string, version: string): void };
-  /** Shows one notice for a look; `acted` is called once the GM uses it (Install, What's new, close). */
+  /** Shows one notice, in place of one still standing; `acted` is called once the GM uses it (Install, What's new, close). */
   announce: (found: readonly FoundUpdate[], acted: () => void) => void;
   now?: () => number;
 }
@@ -87,19 +87,23 @@ export class UpdateWatch {
   private async look(): Promise<void> {
     const parts = this.deps.parts();
     const answers = await Promise.all(parts.map(async (part) => [part, await this.deps.readPublished(part).catch(() => null)] as const));
-    const fresh: FoundUpdate[] = [];
     for (const [part, published] of answers) {
       // A failed look keeps what an earlier one found; the next one tries again.
-      if (published === null) continue;
-      this.found.set(part.id, published);
-      const announced = this.deps.announced.get(part.id);
-      if (isNewerRelease(published, part.installed) && this.shown.get(part.id) !== published
-        && (announced === null || isNewerRelease(published, announced))) fresh.push({ id: part.id, version: published });
+      if (published !== null) this.found.set(part.id, published);
     }
-    if (fresh.length === 0) return;
-    for (const update of fresh) this.shown.set(update.id, update.version);
-    this.deps.announce(fresh, () => {
-      for (const update of fresh) this.deps.announced.raise(update.id, update.version);
+    // Every update nobody acted on yet, so the notice that replaces a standing one says what that one said too.
+    const open = this.available().filter(({ id, version }) => {
+      const announced = this.deps.announced.get(id);
+      return announced === null || isNewerRelease(version, announced);
+    });
+    let fresh = false;
+    for (const { id, version } of open) {
+      if (this.shown.get(id) !== version) fresh = true;
+      this.shown.set(id, version);
+    }
+    if (!fresh) return;
+    this.deps.announce(open, () => {
+      for (const { id, version } of open) this.deps.announced.raise(id, version);
     });
   }
 

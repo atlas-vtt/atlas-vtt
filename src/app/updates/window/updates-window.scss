@@ -24,7 +24,8 @@ $link-height: 32px;
     width: min(700px, #{atlas-view-width(92)});
   }
 
-  > .modal-header {
+  // The part's own title row stands in its place; the class outweighs the shared look of Atlas's native modals.
+  &.atlas-native-modal > .modal-header {
     display: none;
   }
 
@@ -83,6 +84,7 @@ $link-height: 32px;
 
   .atlas-updates__entry {
     @include atlas-flex-row($spacing-s);
+    justify-content: flex-start;
     width: 100%;
     height: auto;
     padding: $spacing-s;
@@ -206,7 +208,7 @@ $link-height: 32px;
 
   .atlas-updates__body {
     @include atlas-sidebar-dialog-body($stack-below, $container);
-    padding: 0 $spacing-l $spacing-l;
+    padding: $spacing-s $spacing-l $spacing-l;
   }
 
   .atlas-updates__action {

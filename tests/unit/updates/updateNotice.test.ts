@@ -31,7 +31,13 @@ describe('the update notice', () => {
     expect([whatsNew.mock.calls.length, acted.mock.calls.length]).toEqual([1, 1]);
   });
 
-  it('says a patch is installed, and closing counts as acting on it', () => {
+  it('says a patch is installed; What’s new and closing each tell their own', () => {
+    const [whatsNew, closed] = [vi.fn(), vi.fn()];
+    announcePatch([{ name: 'Atlas VTT', version: '0.25.1', icon: null }], whatsNew, closed);
+    button('What’s new').click();
+    button('Close').click();
+    expect([whatsNew.mock.calls.length, closed.mock.calls.length]).toEqual([1, 0]);
+    document.body.replaceChildren();
     const acted = vi.fn();
     announcePatch([{ name: 'Atlas VTT', version: '0.25.1', icon: null }], vi.fn(), acted);
     expect(document.querySelector('.atlas-update-notice__title')).toBeNull();

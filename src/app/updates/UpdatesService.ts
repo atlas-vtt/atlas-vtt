@@ -3,6 +3,7 @@ import { crossesFeatureRelease, isReleaseVersion } from '../changelog/version';
 import type { CompanionRegistry } from './companions/CompanionRegistry';
 import type { PartRecord } from './partRecords';
 import { ATLAS_ID, type UpdatePart } from './parts/updateParts';
+import type { StandingNotice } from './updateNotice';
 import type { UpdatesStore } from './updatesStore';
 
 /** A round of Obsidian's updates loads one part after another: the window waits this long after the last. */
@@ -13,8 +14,8 @@ export interface UpdatesWindowHandle {
   close(): void;
 }
 
-/** Opens the window on `initialId` (or its first part); `onClose` hears that it closed, `unloading` when Atlas went. */
-export type OpenUpdatesWindow = (initialId: string | null, onClose: () => void) => UpdatesWindowHandle;
+/** Opens the window on `initialId` (or its first part); `onClose` hears that it closed. Null where it could not open. */
+export type OpenUpdatesWindow = (initialId: string | null, onClose: () => void) => UpdatesWindowHandle | null;
 
 export interface UpdatesServiceOptions {
   readonly store: UpdatesStore;
@@ -26,17 +27,19 @@ export interface UpdatesServiceOptions {
   /** A release build whose bundled notes are of the installed version: only then does Atlas announce itself. */
   readonly announcesAtlas: boolean;
   readonly openWindow: OpenUpdatesWindow;
-  /** The small notice after patch-only updates; `acted` hears its use. */
-  readonly announcePatch: (parts: readonly UpdatePart[], whatsNew: () => void, acted: () => void) => void;
+  /** The small notice after patch-only updates; `closed` hears its close button. */
+  readonly announcePatch: (parts: readonly UpdatePart[], whatsNew: () => void, closed: () => void) => StandingNotice | null;
 }
 
 /**
  * Owns when the updates window opens: after an update of any part, once, when a round of updates has settled; never
- * during the welcome, outside the main window, or after Atlas unloaded. Closing the window, or acting on the patch
- * notice, records what was shown; Atlas unloading closes it without recording, since Atlas may be next in the round.
+ * during the welcome, outside the main window, or after Atlas unloaded. Closing the window, or the patch notice
+ * in its place, records what was shown; Atlas unloading closes it without recording, since Atlas may be next in the round.
  */
 export class UpdatesService {
   private window: UpdatesWindowHandle | undefined;
+  /** The patch notice while it stands: one at a time, gone when the window opens or Atlas unloads. */
+  private patchNotice: StandingNotice | null = null;
   private destroyed = false;
   /** Set once the welcome is done: nothing opens on its own before. */
   private started = false;
@@ -67,12 +70,13 @@ export class UpdatesService {
       return;
     }
     this.cancelPendingOpen();
+    this.hidePatchNotice();
     const handle = this.options.openWindow(id, () => {
-      if (this.window !== handle) return;
+      if (!this.window || this.window !== handle) return;
       this.window = undefined;
       if (!this.destroyed) this.record(this.options.store.getSnapshot().parts);
     });
-    this.window = handle;
+    this.window = handle ?? undefined;
   }
 
   isOpen(): boolean {
@@ -84,6 +88,7 @@ export class UpdatesService {
     this.stopCompanions();
     window.clearTimeout(this.quiet);
     this.cancelPendingOpen();
+    this.hidePatchNotice();
     const open = this.window;
     this.window = undefined;
     open?.close();
@@ -122,8 +127,10 @@ export class UpdatesService {
       this.record(updated);
       return;
     }
+    this.hidePatchNotice();
     if (patchOnly) {
-      this.options.announcePatch(updated, () => this.open(updated[0]!.id), () => this.record(updated));
+      // What's new leaves the recording to the window, which shows the parts as updated until it closes.
+      this.patchNotice = this.options.announcePatch(updated, () => this.open(updated[0]!.id), () => this.record(updated));
       return;
     }
     if (!this.isMainWindowActive()) {
@@ -139,6 +146,11 @@ export class UpdatesService {
       if (part.id !== ATLAS_ID || this.options.announcesAtlas) this.options.acknowledged.raise(part.id, part.installed);
     }
     this.options.store.refresh();
+  }
+
+  private hidePatchNotice(): void {
+    this.patchNotice?.hide();
+    this.patchNotice = null;
   }
 
   private isMainWindowActive(): boolean {

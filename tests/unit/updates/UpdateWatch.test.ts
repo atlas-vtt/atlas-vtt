@@ -42,6 +42,16 @@ describe('UpdateWatch', () => {
     expect(watch.lastChecked()).toBe(1000);
   });
 
+  it('names an update still waiting in the notice for one found later, and not one the GM acted on', async () => {
+    const { announce, check } = watchWith([{ 'atlas-vtt': '0.9.0' }, { 'atlas-vtt': '0.9.0', 'atlas-books': '0.1.4' }, { 'atlas-vtt': '0.9.0', 'atlas-books': '0.1.5' }], {}, device(), [ATLAS, BOOKS]);
+    await check();
+    await check();
+    expect(announce.mock.calls[1]![0].map(({ id }) => id)).toEqual(['atlas-vtt', 'atlas-books']);
+    announce.mock.calls[1]![1]();
+    await check();
+    expect(announce.mock.calls[2]![0]).toEqual([{ id: 'atlas-books', version: '0.1.5' }]);
+  });
+
   it('announces again for the next release', async () => {
     const { announce, check } = watchWith([{ 'atlas-vtt': '0.9.0' }, { 'atlas-vtt': '0.9.1' }]);
     await check();

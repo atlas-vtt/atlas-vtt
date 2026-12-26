@@ -25,7 +25,7 @@ function harness(options: { atlas?: string; acknowledged?: Record<string, unknow
   const watch = new UpdateWatch({ parts: () => watchedParts(installed, companions), readPublished: async () => null, enabled: () => true, online: () => true, announced: { get: () => null, raise: () => undefined }, announce: () => undefined });
   const store = new UpdatesStore({ installed, bundle: BUNDLE, companions, watch, acknowledged, settings: settings as never });
   const windows: Array<{ initialId: string | null; close: () => void; parts: () => readonly UpdatePart[] }> = [];
-  const patches: Array<{ parts: readonly UpdatePart[]; whatsNew: () => void; acted: () => void }> = [];
+  const patches: Array<{ parts: readonly UpdatePart[]; whatsNew: () => void; closed: () => void; standing: boolean }> = [];
   const service = new UpdatesService({
     store, companions, acknowledged, settings: settings as never, installed,
     existingInstallation: options.existing ?? true,
@@ -36,7 +36,11 @@ function harness(options: { atlas?: string; acknowledged?: Record<string, unknow
       windows.push(handle);
       return { close: onClose };
     },
-    announcePatch: (parts, whatsNew, acted) => { patches.push({ parts, whatsNew, acted }); },
+    announcePatch: (parts, whatsNew, closed) => {
+      const notice = { parts, whatsNew, closed, standing: true };
+      patches.push(notice);
+      return { hide: () => { notice.standing = false; } };
+    },
   });
   /** Installs a companion in Obsidian, as its manifest says, and lets it sign in as it loads. */
   const load = (id: string, version: string, signIn: Partial<CompanionSignIn> = {}) => {
@@ -156,10 +160,33 @@ describe('patches and the settings that silence', () => {
     vi.advanceTimersByTime(QUIET_MS);
     expect(windows).toHaveLength(0);
     expect(patches[0]!.parts.map((part) => `${part.name} ${part.installed}`)).toEqual(['Atlas VTT 0.25.1']);
-    patches[0]!.whatsNew();
-    expect(windows[0]!.initialId).toBe('atlas-vtt');
-    patches[0]!.acted();
+    patches[0]!.closed();
     expect(storage.get(ATLAS_ACKNOWLEDGED_KEY)).toBe('0.25.1');
+  });
+
+  it("shows the part as updated in the window What's new opens, and records it when that closes", () => {
+    const { service, windows, patches, load, storage } = harness({ acknowledged: { [ATLAS_ACKNOWLEDGED_KEY]: '0.25.0', [COMPANIONS_ACKNOWLEDGED_KEY]: { 'atlas-books': '0.1.2' } } });
+    load('atlas-books', '0.1.4');
+    service.start();
+    vi.advanceTimersByTime(QUIET_MS);
+    patches[0]!.whatsNew();
+    expect(windows[0]!.initialId).toBe('atlas-books');
+    expect(windows[0]!.parts().find((part) => part.id === 'atlas-books')).toMatchObject({ status: 'updated', acknowledged: '0.1.2' });
+    expect(patches[0]!.standing).toBe(false);
+    windows[0]!.close();
+    expect(companionsRecord(storage)).toEqual({ 'atlas-books': '0.1.4' });
+  });
+
+  it('keeps one patch notice: a later sign-in replaces it, and Atlas unloading takes it away', () => {
+    const { service, patches, load } = harness({ acknowledged: { [ATLAS_ACKNOWLEDGED_KEY]: '0.25.0', [COMPANIONS_ACKNOWLEDGED_KEY]: { 'atlas-books': '0.1.2', 'weather-fx': '1.0.0' } } });
+    load('atlas-books', '0.1.4');
+    service.start();
+    vi.advanceTimersByTime(QUIET_MS);
+    load('weather-fx', '1.0.1');
+    vi.advanceTimersByTime(QUIET_MS);
+    expect(patches.map((notice) => [notice.parts.length, notice.standing])).toEqual([[1, false], [2, true]]);
+    service.destroy();
+    expect(patches[1]!.standing).toBe(false);
   });
 
   it('opens the window where one part of the round brought features', () => {
