@@ -32,6 +32,9 @@ export function usePlaceAtTile(ref: RefObject<HTMLDivElement | null>, anchor: HT
     const press = (event: Event): void => {
       const target = event.target as Node | null;
       if (target && (ref.current?.contains(target) || opener.contains(target))) return;
+      // A picker or another Obsidian modal opened from the popover stands outside it; its presses keep the popover open.
+      const element = target as Element | null;
+      if (element && typeof element.closest === 'function' && element.closest('.modal-container')) return;
       onClose();
     };
     measure();

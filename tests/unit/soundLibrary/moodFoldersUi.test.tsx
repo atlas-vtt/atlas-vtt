@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SoundPane } from '../../../src/app/react/components/dm-screen/sound/SoundPane';
 import { MoodFolderStore } from '../../../src/app/soundLibrary/MoodFolderStore';
 import { MoodStore } from '../../../src/app/soundLibrary/MoodStore';
+import { pickVaultPicture } from '../../../src/app/ui/vaultPicturePicker';
 import { libraryRig, type LibraryRig } from '../../helpers/libraryRig';
 
 vi.mock('../../../src/app/ui/notice', () => ({ showNotice: vi.fn(() => ({ setMessage: vi.fn(), hide: vi.fn() })) }));
+vi.mock('../../../src/app/ui/vaultPicturePicker', () => ({ pickVaultPicture: vi.fn() }));
 
 let rig: LibraryRig;
 let host: HTMLElement;
@@ -43,6 +45,7 @@ afterEach(() => {
   rig.unmount();
   cleanup();
   host.remove();
+  for (const modal of document.body.querySelectorAll('.modal-container')) modal.remove();
   Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight');
   Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
   vi.restoreAllMocks();
@@ -127,5 +130,31 @@ describe('mood folders as a shelf of tiles', () => {
     await waitFor(() => expect(MoodFolderStore.forApp(rig.app).lookOf('battle')).toEqual({ cover: 'https://example.test/folder.png' }));
     fireEvent.click(back());
     await waitFor(() => expect(card('Battle').querySelector<HTMLImageElement>('.atlas-sound-folder-card__cover')?.src).toBe('https://example.test/folder.png'));
+  });
+
+  it('applies a picture picked from the vault without closing the editor', async () => {
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    openFolder('Battle');
+    await waitFor(() => expect(tiles()).toEqual(['Goblin Ambush', 'Skirmish']));
+    fireEvent.click(host.querySelector<HTMLButtonElement>('.atlas-sound-moods__folder-edit')!);
+    const input = await waitFor(() => {
+      const found = document.body.querySelector<HTMLInputElement>('.atlas-sound-popover input[aria-label="Picture"]');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    const modal = document.createElement('div');
+    modal.className = 'modal-container';
+    const choice = document.createElement('button');
+    modal.append(choice);
+    document.body.append(modal);
+    let choose: ((path: string) => void) | null = null;
+    vi.mocked(pickVaultPicture).mockImplementation((_app, _texts, onChoose) => { choose = onChoose; });
+    const fromVault = [...document.body.querySelectorAll<HTMLButtonElement>('.atlas-sound-popover button')].find((button) => button.textContent?.startsWith('From the vault'))!;
+    fireEvent.click(fromVault);
+    fireEvent.pointerDown(choice);
+    expect(document.body.querySelector('.atlas-sound-popover')).toBeTruthy();
+    act(() => { choose?.('https://example.test/from-vault.png'); });
+    expect(input.value).toBe('https://example.test/from-vault.png');
+    await waitFor(() => expect(document.body.querySelector<HTMLImageElement>('.atlas-sound-folder-edit__preview img')?.src).toBe('https://example.test/from-vault.png'));
   });
 });
