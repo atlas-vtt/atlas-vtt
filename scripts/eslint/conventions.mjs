@@ -333,8 +333,6 @@ export const CONVENTIONS = [
       'src/app/snapshots/SceneSnapshotService.ts',
       'src/app/snapshots/snapshotStorage.ts',
       'src/app/services/recordFiles/RecordFiles.ts',
-      // The folder look file (`atlas-vtt/mood-folders.json`) lies in Atlas' own folder; only its store writes it.
-      'src/app/soundLibrary/MoodFolderStore.ts',
       'src/app/services/library/libraryWriter.ts',
       'src/app/services/collectionBundle/installRecord.ts',
       'src/app/statblocks/library/templateWriter.ts',

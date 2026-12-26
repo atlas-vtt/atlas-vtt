@@ -1,5 +1,6 @@
-import type { App, EventRef, TAbstractFile } from 'obsidian';
+import type { App } from 'obsidian';
 import { ATLAS_VTT_DIR } from '../services/assetPaths';
+import { RecordFiles, type RecordLayout, type StoredRecord } from '../services/recordFiles/RecordFiles';
 import { runInBackground } from '../utils/backgroundTask';
 import {
   MOOD_FOLDERS_FILE,
@@ -12,11 +13,41 @@ import {
 } from './moodFolderMeta';
 
 const NO_LOOKS: MoodFolderLooks = {};
+const FOLDERS_ID = 'folders';
+
+interface StoredMoodFolders extends StoredRecord {
+  readonly folders: MoodFolderLooks;
+}
+
+function withLook(folders: MoodFolderLooks, key: string, look: MoodFolderLook): MoodFolderLooks {
+  const next: Record<string, MoodFolderLook> = { ...folders };
+  if (Object.keys(look).length === 0) delete next[key];
+  else next[key] = look;
+  return next;
+}
+
+const MOOD_FOLDER_LAYOUT: RecordLayout<StoredMoodFolders> = {
+  root: ATLAS_VTT_DIR,
+  kind: 'mood folder look',
+  isRecordPath: (path) => path === MOOD_FOLDERS_FILE,
+  // Even a broken file answers a record, so its next save replaces it rather than being refused.
+  read: (text) => ({ id: FOLDERS_ID, folders: readMoodFolderLooks(text) }),
+  text: (record) => moodFoldersFileText(record.folders),
+  namedPath: (path) => path,
+  recordPathIn: (path) => path,
+  freeNamedPath: () => MOOD_FOLDERS_FILE,
+  isNamedAfter: () => true,
+};
+
+class MoodFolderFiles extends RecordFiles<StoredMoodFolders> {
+  constructor(app: App) {
+    super(app, MOOD_FOLDER_LAYOUT);
+  }
+}
 
 /**
  * The GM's folder pictures and crests, once for the whole vault in `atlas-vtt/mood-folders.json`:
- * read when first asked for, kept current as the file changes on any device. One per app, released
- * when the plugin unloads.
+ * kept current as the file changes on any device. One per app, released when the plugin unloads.
  */
 export class MoodFolderStore {
   private static readonly instances = new WeakMap<App, MoodFolderStore>();
@@ -35,42 +66,42 @@ export class MoodFolderStore {
     MoodFolderStore.instances.delete(app);
   }
 
+  private readonly files: MoodFolderFiles;
+  private entries: readonly StoredMoodFolders[] | null = null;
   private looks: MoodFolderLooks = NO_LOOKS;
-  private loaded = false;
   private started = false;
-  private loading: Promise<void> | null = null;
-  private lastText = '';
-  private writes: Promise<void> = Promise.resolve();
+  private queued: Promise<void> = Promise.resolve();
   private readonly listeners = new Set<() => void>();
-  private readonly refs: EventRef[] = [];
 
-  private constructor(private readonly app: App) {
-    this.refs.push(
-      app.vault.on('create', (file) => this.external(file)),
-      app.vault.on('modify', (file) => this.external(file)),
-      app.vault.on('delete', (file) => this.external(file, true)),
-    );
+  private constructor(app: App) {
+    this.files = new MoodFolderFiles(app);
+    this.files.onChange(() => this.changed());
   }
 
   private start(): void {
     if (this.started) return;
     this.started = true;
-    runInBackground(this.whenLoaded(), 'Reading the mood folders');
+    runInBackground(this.files.load(), 'Reading the mood folders');
   }
 
   whenLoaded(): Promise<void> {
     this.started = true;
-    return (this.loading ??= this.read());
+    return this.files.load();
   }
 
   isLoaded(): boolean {
     this.start();
-    return this.loaded;
+    return this.files.isLoaded();
   }
 
   /** Every folder look, by `folderKey`; the same object while nothing changed. */
   all(): MoodFolderLooks {
     this.start();
+    const entries = this.files.entries();
+    if (entries !== this.entries) {
+      this.entries = entries;
+      this.looks = entries[0]?.folders ?? NO_LOOKS;
+    }
     return this.looks;
   }
 
@@ -82,19 +113,23 @@ export class MoodFolderStore {
   saveLook(key: string, look: MoodFolderLook): void {
     this.start();
     const cleaned = readMoodFolderLook(look);
-    const next: Record<string, MoodFolderLook> = { ...this.looks };
-    if (Object.keys(cleaned).length === 0) delete next[key];
-    else next[key] = cleaned;
-    this.looks = next;
-    this.changed();
-    const text = moodFoldersFileText(this.looks);
-    this.lastText = text;
-    this.enqueueWrite(text);
+    this.queued = this.queued.then(async () => {
+      await this.files.load();
+      const change = (stored: StoredMoodFolders): StoredMoodFolders => ({
+        ...stored,
+        folders: withLook(stored.folders, key, cleaned),
+      });
+      const entry = this.files.entries()[0];
+      if (entry) this.files.update(FOLDERS_ID, change);
+      else this.files.create(change({ id: FOLDERS_ID, folders: NO_LOOKS }), FOLDERS_ID);
+    }).catch((error: unknown) => {
+      console.error('[Atlas] Writing the mood folders failed:', error);
+    });
   }
 
   /** Settles once everything saved so far is on disk. */
   flush(): Promise<void> {
-    return this.writes;
+    return this.queued.then(() => this.files.flush());
   }
 
   onChange(listener: () => void): () => void {
@@ -102,63 +137,12 @@ export class MoodFolderStore {
     return () => { this.listeners.delete(listener); };
   }
 
-  private async read(): Promise<void> {
-    try {
-      const { adapter } = this.app.vault;
-      if (await adapter.exists(MOOD_FOLDERS_FILE)) {
-        const text = await adapter.read(MOOD_FOLDERS_FILE);
-        this.lastText = text;
-        this.looks = readMoodFolderLooks(text);
-      } else {
-        this.looks = NO_LOOKS;
-      }
-    } catch (error) {
-      console.error('[Atlas] Reading the mood folders failed:', error);
-    }
-    this.loaded = true;
-    this.changed();
-  }
-
-  private external(file: TAbstractFile, deleted = false): void {
-    if (file.path !== MOOD_FOLDERS_FILE) return;
-    if (deleted) {
-      this.lastText = '';
-      this.looks = NO_LOOKS;
-      this.changed();
-      return;
-    }
-    void this.readExternal();
-  }
-
-  private async readExternal(): Promise<void> {
-    try {
-      const text = await this.app.vault.adapter.read(MOOD_FOLDERS_FILE);
-      if (text === this.lastText) return;
-      this.lastText = text;
-      this.looks = readMoodFolderLooks(text);
-      this.changed();
-    } catch (error) {
-      console.error('[Atlas] Reading the mood folders failed:', error);
-    }
-  }
-
-  private enqueueWrite(text: string): void {
-    this.writes = this.writes.then(async () => {
-      if (!this.app.vault.getAbstractFileByPath(ATLAS_VTT_DIR)) await this.app.vault.createFolder(ATLAS_VTT_DIR);
-      const file = this.app.vault.getFileByPath(MOOD_FOLDERS_FILE);
-      if (file) await this.app.vault.process(file, () => text);
-      else await this.app.vault.create(MOOD_FOLDERS_FILE, text);
-    }).catch((error: unknown) => {
-      console.error('[Atlas] Writing the mood folders failed:', error);
-    });
-  }
-
   private changed(): void {
     for (const listener of [...this.listeners]) listener();
   }
 
   private destroy(): void {
-    for (const ref of this.refs.splice(0)) this.app.vault.offref(ref);
+    this.files.destroy();
     this.listeners.clear();
   }
 }
