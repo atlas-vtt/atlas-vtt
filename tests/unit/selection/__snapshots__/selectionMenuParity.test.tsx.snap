@@ -837,10 +837,6 @@ exports[`the desktop menus of what is selected > a token alone 1`] = `
     "submenu": "Create statblock",
   },
   {
-    "icon": "circle-dot",
-    "item": "Ring",
-  },
-  {
     "follows": false,
     "icon": "circle",
     "rows": [
@@ -1059,10 +1055,6 @@ exports[`the desktop menus of what is selected > a token of a selection of token
   {
     "icon": "eye",
     "item": "Preview",
-  },
-  {
-    "icon": "circle-dot",
-    "item": "Ring",
   },
   {
     "follows": false,
@@ -1318,10 +1310,6 @@ exports[`the desktop menus of what is selected > a token of a selection of token
       },
     ],
     "submenu": "Create statblock",
-  },
-  {
-    "icon": "circle-dot",
-    "item": "Ring",
   },
   {
     "follows": false,
@@ -1583,10 +1571,6 @@ exports[`the desktop menus of what is selected > a token outside the selection 1
     "submenu": "Create statblock",
   },
   {
-    "icon": "circle-dot",
-    "item": "Ring",
-  },
-  {
     "follows": false,
     "icon": "circle",
     "rows": [
@@ -1838,10 +1822,6 @@ exports[`the desktop menus of what is selected > a token without values of its o
     "submenu": "Create statblock",
   },
   {
-    "icon": "circle-dot",
-    "item": "Ring",
-  },
-  {
     "follows": false,
     "icon": "circle",
     "rows": [
@@ -2078,10 +2058,6 @@ exports[`the desktop menus of what is selected > a token without values of its o
   {
     "icon": "eye",
     "item": "Preview",
-  },
-  {
-    "icon": "circle-dot",
-    "item": "Ring",
   },
   {
     "follows": false,

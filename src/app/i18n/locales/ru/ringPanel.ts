@@ -5,7 +5,6 @@ export const ringPanel: Translation = {
   'ringPanel.ringOf': 'Кольцо: {name}',
   'ringPanel.mixed': 'Разные',
   'ringPanel.noneSelected': 'Ничего не выбрано',
-  'ringPanel.open': 'Кольцо',
   'ringPanel.defaultRing': 'Кольцо по умолчанию',
   'ringPanel.search': 'Поиск колец',
   'ringPanel.import': 'Импорт',

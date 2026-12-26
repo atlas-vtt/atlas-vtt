@@ -36,7 +36,7 @@ import type { ConditionDefinition } from '../types/collectionSettingsTypes';
 import { runInBackground } from '../utils/backgroundTask';
 import { actionOf, PRIMARY_ORDER, WHOLE_SELECTION, type SelectionAction } from './selectionActions';
 import { deleteWholeSelection, groupOf } from './wholeSelection';
-import { ringActions } from '../ringPanel/ringActions';
+import { ringColourAction } from '../ringPanel/ringColourAction';
 
 /** What the actions of a token need of the view it stands in. */
 export interface TokenActionHost {
@@ -57,8 +57,6 @@ export interface TokenActionHost {
   paste(): void;
   /** Opens the token's statblock preview at a point of the window, as a held Mod over the token does. */
   preview(character: Character, at: { x: number; y: number }): void;
-  /** Opens the ring panel for these tokens beside a point of the window. */
-  ringPanel(tokenIds: readonly string[], at: { x: number; y: number }): void;
 }
 
 /** The selected tokens when `tokenId` is one of them, otherwise that token alone. */
@@ -245,8 +243,7 @@ export function tokenActions(host: TokenActionHost, token: TokenEntity, at: { x:
     if (create) add(actionOf('create-statblock', create));
   }
 
-  // The ring panel and the ring colour, for the selection
-  for (const action of ringActions(host, token, targets, at)) add(action);
+  add(ringColourAction(host, token, targets));
 
   // One change of a resource for every selected token that holds it (an area's damage), the GM's
   const resources = host.resources();

@@ -41,7 +41,6 @@ import { deviceProfile } from '../../platform/deviceProfile';
 import type { SelectionAction } from '../../selection/selectionActions';
 import { selectionMenu } from '../../selection/selectionMenu';
 import { tokenActions, type TokenActionHost } from '../../selection/tokenActionList';
-import { openMapRingPanel } from '../../ringPanel/MapRingPanel';
 import { picksMore } from '../../annotations/selectMore';
 import { pasteAtViewCentre } from '../../selection/wholeSelection';
 import { toolSwitch } from '../../types/toolSwitches';
@@ -631,7 +630,6 @@ export class InteractionController {
         screenX: at.x,
         screenY: at.y,
       }),
-      ringPanel: (ids, at) => openMapRingPanel(this.obsApp, this.store, ids, at),
     };
   }
 

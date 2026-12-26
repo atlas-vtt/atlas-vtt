@@ -5,7 +5,6 @@ export const ringPanel: Translation = {
   'ringPanel.ringOf': '{name} 的环',
   'ringPanel.mixed': '混合',
   'ringPanel.noneSelected': '未选择',
-  'ringPanel.open': '环',
   'ringPanel.defaultRing': '默认环',
   'ringPanel.search': '搜索环',
   'ringPanel.import': '导入',

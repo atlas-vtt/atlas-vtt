@@ -5,7 +5,6 @@ export const ringPanel: Translation = {
   "ringPanel.ringOf": "Anello di {name}",
   "ringPanel.mixed": "Misto",
   "ringPanel.noneSelected": "Nessuna selezione",
-  "ringPanel.open": "Anello",
   "ringPanel.defaultRing": "Anello predefinito",
   "ringPanel.search": "Cerca anelli",
   "ringPanel.import": "Importa",

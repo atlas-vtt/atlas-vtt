@@ -5,7 +5,9 @@ import type { TokenEntity } from '../types';
 import { t } from '../i18n';
 import { pickColour } from './pickColour';
 import { lookSource } from '../tokenLooks/lookSource';
-import { changePlacedLooks } from './vellum/placedVellum';
+import { levelObjects } from '../levels/levelObjects';
+import { mapTokens } from '../tokens/offMap';
+import { placedChange, placedLibraryToken } from './placedLook';
 
 /** The ring colours a placed token's menu offers; any other comes from Custom. */
 export const RING_COLORS = (): { name: string; value: string | null }[] => [
@@ -24,12 +26,18 @@ export const RING_COLORS = (): { name: string; value: string | null }[] => [
 ];
 
 /**
- * A placed token's ring in its menu and the selection's bar: Ring opens the ring panel (the GM's), and
- * Ring Color stays one click, with Custom for any colour. Each choice changes the selection the token
- * belongs to in one undo step, the way the panel does; the colour the token shows is ticked.
+ * Ring Color in a placed token's menu and the selection's bar, with Custom for any colour. A choice changes the
+ * selection the token belongs to in one undo step; the colour the token shows is ticked. The rest of its ring is
+ * chosen in Edit token, which keeps the menu short.
  */
-export function ringActions(host: TokenActionHost, token: TokenEntity, targets: readonly string[], at: { x: number; y: number }): SelectionAction[] {
-  const colour = (value: string | undefined): void => changePlacedLooks(host.app, host.store, targets, { colour: value ?? null });
+export function ringColourAction({ app, store }: TokenActionHost, token: TokenEntity, targets: readonly string[]): SelectionAction {
+  const colour = (value: string | null): void => {
+    const tokens = mapTokens(levelObjects(store.getState()));
+    store.getState().updateTokens(targets.flatMap((id) => {
+      const target = tokens[id];
+      return target ? [{ id, changes: placedChange(target, { colour: value }, placedLibraryToken(app, target)?.look) }] : [];
+    }));
+  };
   const shown = lookSource.shownLook(token).colour;
   const presets = RING_COLORS();
   const custom = shown !== null && !presets.some((preset) => preset.value === shown);
@@ -38,12 +46,9 @@ export function ringActions(host: TokenActionHost, token: TokenEntity, targets: 
       type: 'item',
       label: preset.name,
       checked: preset.value === shown,
-      onClick: () => colour(preset.value ?? undefined),
+      onClick: () => colour(preset.value),
     })),
     { type: 'item', label: t('token.customColour'), checked: custom, onClick: () => pickColour(activeDocument, shown ?? undefined, colour) },
   ];
-  return [
-    ...(host.isPlayerView ? [] : [{ kind: 'run' as const, id: 'ring-panel', enabled: true, label: t('ringPanel.open'), icon: 'circle-dot', run: () => host.ringPanel(targets, at) }]),
-    { kind: 'choices', id: 'ring', enabled: true, label: t('token.ringColor'), icon: 'circle', choices },
-  ];
+  return { kind: 'choices', id: 'ring', enabled: true, label: t('token.ringColor'), icon: 'circle', choices };
 }

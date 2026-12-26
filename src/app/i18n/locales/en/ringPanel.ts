@@ -5,7 +5,6 @@ export const ringPanel = {
   'ringPanel.ringOf': 'Ring of {name}',
   'ringPanel.mixed': 'Mixed',
   'ringPanel.noneSelected': 'None selected',
-  'ringPanel.open': 'Ring',
   'ringPanel.defaultRing': 'Default ring',
   'ringPanel.search': 'Search rings',
   'ringPanel.import': 'Import',

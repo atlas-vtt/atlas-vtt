@@ -26,8 +26,6 @@ afterEach(() => {
   Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
 });
 
-const at = { x: 10, y: 10, doc: document };
-
 /** The ring panel of Appearance hangs in the page's body, outside the settings it was opened from. */
 describe('the ring panel opened from Appearance', () => {
   it('keeps the settings open while it is used; a press on the map still closes them', () => {
@@ -38,7 +36,7 @@ describe('the ring panel opened from Appearance', () => {
         <div ref={toolbar} />
         <div data-testid="map" />
         <CommandPalette isOpen onClose={onClose} toolbarRef={toolbar} />
-        <RingPopover anchor={at} label="Default ring" onClose={() => undefined}><button>Import</button></RingPopover>
+        <RingPopover anchor={document.body} label="Default ring" onClose={() => undefined}><button>Import</button></RingPopover>
       </ViewStoreProvider>,
     );
     fireEvent.pointerDown(screen.getByText('Import'));
@@ -59,7 +57,7 @@ describe('the ring panel opened from Appearance', () => {
       return (
         <div ref={page}>
           <button>Next</button>
-          <RingPopover anchor={at} label="Default ring" onClose={closePanel}><button>Iron</button><button>Oak</button></RingPopover>
+          <RingPopover anchor={document.body} label="Default ring" onClose={closePanel}><button>Iron</button><button>Oak</button></RingPopover>
         </div>
       );
     }

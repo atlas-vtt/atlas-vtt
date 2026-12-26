@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FederatedPointerEvent } from 'pixi.js';
 import type { Viewport } from 'pixi-viewport';
 import type { App } from 'obsidian';
@@ -12,8 +11,6 @@ import { getHistoryStore } from '../../../src/app/stores/history';
 import type { ContextMenuEntry } from '../../../src/app/react/components/context-menu/AtlasContextMenu';
 import type { Token } from '../../../src/app/types';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
-import { RingLibrary } from '../../../src/app/services/rings/RingLibrary';
-import { releasePortalHosts } from '../../../src/app/host/portalHost';
 
 const opened = vi.hoisted(() => ({ entries: [] as ContextMenuEntry[] }));
 vi.mock('../../../src/app/react/root/ContextMenuContext', () => ({
@@ -21,16 +18,11 @@ vi.mock('../../../src/app/react/root/ContextMenuContext', () => ({
   closeContextMenuGlobal: () => {},
 }));
 
-afterEach(() => {
-  cleanup();
-  releasePortalHosts();
-});
-
 const token = (id: string, fields: Partial<Token> = {}): Token => ({ id, kind: 'token', imagePath: `${id}.png`, x: 0, y: 0, ...fields });
 
 function setup(selectedIds: string[], fields: Record<string, Partial<Token>> = {}) {
   const { app } = createInMemoryApp();
-  const store = createViewAtlasStore(app, `ring-panel-${Math.random()}`);
+  const store = createViewAtlasStore(app, `ring-colour-${Math.random()}`);
   const tokens = Object.fromEntries(['a', 'b', 'c'].map((id) => [id, token(id, fields[id])]));
   store.setState({ persistenceEnabled: false, activeTool: 'select', selectedIds, objects: { ...store.getState().objects, tokens } });
   const controller = new InteractionController({} as Viewport, store, {} as GridSystem, {} as EventEmitter, app as unknown as App);
@@ -39,37 +31,30 @@ function setup(selectedIds: string[], fields: Record<string, Partial<Token>> = {
   );
   const steps = (): number => getHistoryStore(store)!.getState().pastStates.length;
   const own = (id: string): Token => store.getState().objects.tokens[id] as Token;
-  return { app, store, rightClick, steps, own };
+  return { rightClick, steps, own };
 }
 
-function choose(label: string): void {
-  const item = opened.entries.find((entry) => entry.type === 'item' && entry.label === label);
-  if (item?.type !== 'item') throw new Error(`no "${label}" item`);
-  act(() => { void item.onClick(); });
+/** A choice of the open menu's Ring Color. */
+function colour(label: string): Extract<ContextMenuEntry, { type: 'item' }> {
+  const ring = opened.entries.find((entry) => entry.type === 'submenu' && entry.label === 'Ring Color');
+  if (ring?.type !== 'submenu') throw new Error('no Ring Color');
+  const item = (ring.children as ContextMenuEntry[]).find((entry) => entry.type === 'item' && entry.label === label);
+  if (item?.type !== 'item') throw new Error(`no ${label}`);
+  return item;
 }
 
-describe('the ring panel of tokens on the map', () => {
-  it('opens from Ring for the selection the right-clicked token is in, and changes all of it in one undo step', () => {
-    const { rightClick, steps, own } = setup(['a', 'b']);
-    rightClick('b');
-    choose('Ring');
-    const rings = screen.getByRole('radiogroup', { name: 'Rings' });
-    const before = steps();
-    act(() => { fireEvent.click(within(rings).getByRole('radio', { name: 'Oak' })); });
-    expect(steps()).toBe(before + 1);
-    expect([own('a').look, own('b').look, own('c').look]).toEqual([{ ring: 'atlas:oak' }, { ring: 'atlas:oak' }, undefined]);
-    // The switch older versions read stays true to the look
-    act(() => { fireEvent.click(within(rings).getByRole('radio', { name: 'No ring' })); });
-    expect([own('a').showRing, own('b').showRing]).toEqual([false, false]);
-    expect(within(rings).getByRole('radio', { name: 'No ring' }).getAttribute('aria-checked')).toBe('true');
+describe('a token\'s ring in its menu on the map', () => {
+  it('is its colour alone: the rest is Edit token\'s', () => {
+    const { rightClick } = setup(['a']);
+    rightClick('a');
+    expect(opened.entries.flatMap((entry) => ('label' in entry && /ring/i.test(String(entry.label)) ? [entry.label] : []))).toEqual(['Ring Color']);
   });
 
-  it('opens for the token alone where it is outside the selection, and its colour is the token\'s Ring Color', () => {
+  it('colours the token alone where it is outside the selection', () => {
     const { rightClick, own, steps } = setup(['a', 'b']);
     rightClick('c');
-    choose('Ring');
     const before = steps();
-    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Blue' })); });
+    void colour('Blue').onClick();
     expect(steps()).toBe(before + 1);
     expect([own('a').ringColor, own('c').ringColor]).toEqual([undefined, '#086ddd']);
     expect(own('c').look).toBeUndefined();
@@ -78,10 +63,7 @@ describe('the ring panel of tokens on the map', () => {
   it('gives Ring Color a Custom colour from the system picker, for the selection in one undo step', () => {
     const { rightClick, own, steps } = setup(['a', 'b'], { a: { ringColor: '#123456' } });
     rightClick('a');
-    const ring = opened.entries.find((entry) => entry.type === 'submenu' && entry.label === 'Ring Color');
-    if (ring?.type !== 'submenu') throw new Error('no Ring Color');
-    const custom = (ring.children as ContextMenuEntry[]).find((entry) => entry.type === 'item' && entry.label === 'Custom');
-    if (custom?.type !== 'item') throw new Error('no Custom');
+    const custom = colour('Custom');
     // Its own colour is no preset, so Custom is ticked
     expect(custom.checked).toBe(true);
     const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
@@ -95,16 +77,5 @@ describe('the ring panel of tokens on the map', () => {
     expect([own('a').ringColor, own('b').ringColor, own('c').ringColor]).toEqual(['#2a9d8f', '#2a9d8f', undefined]);
     expect(document.querySelector('input[type="color"]')).toBeNull();
     click.mockRestore();
-  });
-
-  it('lists the vault\'s own rings beside the built-in ones', async () => {
-    const { app, rightClick } = setup(['a']);
-    const library = RingLibrary.forApp(app);
-    await library.load();
-    await library.add({ name: 'Embers', picture: 'ring.png', opening: { x: 0, y: 0, radius: 0.7 }, span: 1.2, colouring: 'recolour' }, { 'ring.png': new ArrayBuffer(4) });
-    rightClick('a');
-    choose('Ring');
-    expect(within(screen.getByRole('radiogroup', { name: 'Rings' })).getByRole('radio', { name: 'Embers' })).toBeTruthy();
-    library.destroy();
   });
 });

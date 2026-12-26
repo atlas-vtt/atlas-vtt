@@ -5,7 +5,6 @@ export const ringPanel: Translation = {
   'ringPanel.ringOf': 'Anneau de {name}',
   'ringPanel.mixed': 'Mixte',
   'ringPanel.noneSelected': 'Aucune sélection',
-  'ringPanel.open': 'Anneau',
   'ringPanel.defaultRing': 'Anneau par défaut',
   'ringPanel.search': 'Chercher un anneau',
   'ringPanel.import': 'Importer',

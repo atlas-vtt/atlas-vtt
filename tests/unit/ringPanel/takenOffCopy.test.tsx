@@ -2,7 +2,6 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openEditTokenModal } from '../../../src/app/pixi/token-renderer/EditTokenModal';
-import { openMapRingPanel } from '../../../src/app/ringPanel/MapRingPanel';
 import { previewLookPatch } from '../../../src/app/ringPanel/creatorLook';
 import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
 import { ownRing } from '../../helpers/lookFixtures';
@@ -52,8 +51,6 @@ beforeEach(async () => {
 afterEach(() => {
   const cancel = screen.queryByRole('button', { name: 'Cancel' });
   if (cancel) act(() => { cancel.click(); });
-  // A map's ring panel closes on a press outside it; left open, it follows the next test's looks.
-  act(() => { fireEvent.pointerDown(document.body); });
   cleanup();
   releasePortalHosts();
   document.body.replaceChildren();
@@ -71,63 +68,10 @@ function placed(fields: Partial<Token> = {}): { store: ViewAtlasStore; own: () =
 const press = (name: string): void => act(() => { fireEvent.click(screen.getByRole('button', { name })); });
 /** A control of the open ring panel. */
 const inPanel = (role: 'button' | 'radio', name: string): void => act(() => { fireEvent.click(within(document.querySelector<HTMLElement>('.atlas-ring-panel')!).getByRole(role, { name })); });
-const openPanel = (store: ViewAtlasStore): void => act(() => { openMapRingPanel(app, store, ['t'], { x: 10, y: 10 }); });
 
-describe('a copy on the map takes off what its library token sets', () => {
-  it('shows the library token\'s look until something is changed on it', () => {
-    const { shown } = placed();
-    expect(shown()).toMatchObject({ ring: { id: 'atlas:oak' }, colour: '#e93147', background: { kind: 'gradient' }, over: { kind: 'arc', arc: { at: 0, width: 180 } } });
-  });
-
-  it('keeps the background off, though its library token and its ring would bring one', () => {
-    const { store, own, shown } = placed();
-    openPanel(store);
-    inPanel('button', 'None');
-    expect(own().look).toEqual({ background: null });
-    expect(shown().background).toBeNull();
-  });
-
-  it('keeps the colour off, though its library token has one', () => {
-    const { store, own, shown } = placed({ ringColor: '#086ddd' });
-    openPanel(store);
-    inPanel('button', 'Default');
-    expect(own().ringColor).toBeUndefined();
-    expect(shown().colour).toBeNull();
-    // A colour of its own again replaces the stored none
-    inPanel('button', 'Green');
-    expect(own()).toMatchObject({ ringColor: '#08b94e' });
-    expect(own().look?.colour).toBeUndefined();
-    expect(shown().colour).toBe('#08b94e');
-  });
-
-  it('keeps its art inside the ring, though its library token\'s rises over it', () => {
-    const { store, own, shown } = placed();
-    openPanel(store);
-    inPanel('radio', 'Inside');
-    expect(own().look).toEqual({ over: null });
-    expect(shown().over).toBeNull();
-    expect(shown().ring?.id).toBe('atlas:oak');
-  });
-
-  it('wears no ring, though its library token wears one', () => {
-    const { store, own, shown } = placed();
-    openPanel(store);
-    inPanel('radio', 'No ring');
-    expect(own()).toMatchObject({ look: { ring: null }, showRing: false });
-    expect(shown().ring).toBeNull();
-  });
-
-  it('stores nothing where the panel was opened and closed without a click', () => {
-    const { store, own, steps } = placed({ look: { ring: 'atlas:wood' }, ringColor: '#086ddd' });
-    const before = own();
-    const stepsBefore = steps();
-    openPanel(store);
-    expect(screen.getByRole('radiogroup', { name: 'Rings' })).toBeTruthy();
-    act(() => { fireEvent.pointerDown(document.body); });
-    expect(screen.queryByRole('radiogroup', { name: 'Rings' })).toBeNull();
-    expect(own()).toBe(before);
-    expect(steps()).toBe(stepsBefore);
-  });
+it('shows a copy on the map in its library token\'s look until something is changed on it', () => {
+  const { shown } = placed();
+  expect(shown()).toMatchObject({ ring: { id: 'atlas:oak' }, colour: '#e93147', background: { kind: 'gradient' }, over: { kind: 'arc', arc: { at: 0, width: 180 } } });
 });
 
 describe('a copy\'s Edit token dialog', () => {
@@ -147,6 +91,15 @@ describe('a copy\'s Edit token dialog', () => {
     save();
     expect(own().look).toEqual({ background: null, colour: '#ffffff', over: null });
     expect(shown()).toMatchObject({ ring: { id: 'atlas:oak' }, colour: null, background: null, over: null });
+  });
+
+  it('wears no ring, though its library token wears one', () => {
+    const { own, shown } = open({});
+    press('Ring: Oak');
+    inPanel('radio', 'No ring');
+    save();
+    expect(own()).toMatchObject({ look: { ring: null }, showRing: false });
+    expect(shown().ring).toBeNull();
   });
 
   it('brings every field the library token sets back with "Library token\'s look"', () => {

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import React from 'react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openEditTokenModal } from '../../../src/app/pixi/token-renderer/EditTokenModal';
-import { openMapRingPanel } from '../../../src/app/ringPanel/MapRingPanel';
+import { RingPopover } from '../../../src/app/ringPanel/RingPopover';
 import { canRunMapHotkeys } from '../../../src/app/keyboard/mapHotkeys';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../../src/app/storeFactory';
 import type { Token } from '../../../src/app/types';
@@ -12,6 +13,7 @@ afterEach(() => {
   const cancel = screen.queryByRole('button', { name: 'Cancel' });
   if (cancel) act(() => { cancel.click(); });
   act(() => { fireEvent.pointerDown(document.body); });
+  cleanup();
   document.body.replaceChildren();
 });
 
@@ -58,8 +60,7 @@ describe('keys pressed in the ring panel of Edit token belong to the panel', () 
   });
 });
 
-it('runs no map shortcut (Delete among them) while the map\'s ring panel is open', () => {
-  const { app, store } = placed();
+it('runs no map shortcut (Delete among them) while a ring panel is open', () => {
   // The map's view is the active leaf, so its shortcuts run where nothing else takes the key.
   const leaf = document.body.createDiv({ cls: 'workspace-leaf mod-active' });
   leaf.createDiv({ cls: 'atlas-react-ui-container' });
@@ -68,8 +69,8 @@ it('runs no map shortcut (Delete among them) while the map\'s ring panel is open
     target.dispatchEvent(event);
     return event;
   };
-  act(() => { openMapRingPanel(app, store, ['t'], { x: 10, y: 10 }); });
-  expect(canRunMapHotkeys(press(within(rings()).getByRole('radio', { name: 'Iron' })))).toBe(false);
-  act(() => { fireEvent.pointerDown(document.body); });
+  const panel = render(<RingPopover anchor={leaf} label="Ring" onClose={() => undefined}><button>Iron</button></RingPopover>);
+  expect(canRunMapHotkeys(press(screen.getByText('Iron')))).toBe(false);
+  panel.unmount();
   expect(canRunMapHotkeys(press(leaf))).toBe(true);
 });
