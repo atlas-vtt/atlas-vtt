@@ -57,20 +57,21 @@ describe('the numbers across a bar', () => {
     .map((label) => label.children.filter((part): part is Text => part instanceof Text))
     .map((texts) => ({ text: texts.map(({ text }) => text).join(''), ink: texts[0]!.style.fill }));
   /** Where the white set ends. */
+  const GREEN = 0x16a34a;
   const edge = (numbers: BarNumbers): number => numbers.children.find((child): child is Graphics => child instanceof Graphics)!.getLocalBounds().maxX;
 
   it('are white on the fill and dark on the empty part of a light theme, parted where the fill ends', () => {
     theme('light');
     const numbers = new BarNumbers();
     numbers.setValue({ current: 3, max: 6 });
-    numbers.place(WELL, 1, 1, 0.75, true);
+    numbers.place(WELL, 1, 1, 0.75, GREEN);
     const [dark, white] = sets(numbers);
     expect([dark!.text, white!.text]).toEqual(['3/6', '3/6']);
     expect(white!.ink).toBe(0xffffff);
     expect(dark!.ink).not.toBe(0xffffff);
     expect(edge(numbers)).toBeCloseTo(14);
     numbers.setValue({ current: 6, max: 6 });
-    numbers.place(WELL, 1, 1, 1, true);
+    numbers.place(WELL, 1, 1, 1, GREEN);
     expect(sets(numbers).map(({ text }) => text)).toEqual(['6/6', '6/6']);
     expect(edge(numbers)).toBeCloseTo(28);
   });
@@ -79,7 +80,7 @@ describe('the numbers across a bar', () => {
     theme('light');
     const numbers = new BarNumbers();
     numbers.setValue({ current: 3, max: 6 });
-    numbers.place(WELL, 1, 1, 0.5, true);
+    numbers.place(WELL, 1, 1, 0.5, GREEN);
     expect(edge(numbers)).toBeLessThan(-1);
     expect(edge(numbers)).toBeGreaterThan(-RESOURCE_NUMBER_GAP);
   });
@@ -88,10 +89,10 @@ describe('the numbers across a bar', () => {
     theme('light');
     const numbers = new BarNumbers();
     numbers.setValue({ current: 3, max: 6 });
-    numbers.place(WELL, 1, 1, 0.5, true);
+    numbers.place(WELL, 1, 1, 0.5, GREEN);
     theme('dark');
     numbers.setValue({ current: 3, max: 6 });
-    numbers.place(WELL, 1, 1, 0.5, true);
+    numbers.place(WELL, 1, 1, 0.5, GREEN);
     expect(sets(numbers)).toEqual([{ text: '3/6', ink: 0xffffff }]);
   });
 
@@ -99,7 +100,7 @@ describe('the numbers across a bar', () => {
     theme('light');
     const numbers = new BarNumbers();
     numbers.setValue({ current: 20, max: 38 });
-    numbers.place(WELL, 1, 1, 0.53, false);
+    numbers.place(WELL, 1, 1, 0.53, null);
     expect(sets(numbers)).toEqual([{ text: '20/38', ink: canvasBadgeColors().stroke }]);
   });
 
@@ -107,7 +108,7 @@ describe('the numbers across a bar', () => {
     theme('light');
     const numbers = new BarNumbers();
     numbers.setValue({ current: 3, max: 6 });
-    numbers.place(WELL, 1, 0, 0.5, true);
+    numbers.place(WELL, 1, 0, 0.5, GREEN);
     expect(numbers.children).toHaveLength(1);
   });
 });

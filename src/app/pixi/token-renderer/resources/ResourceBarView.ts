@@ -22,8 +22,8 @@ export const THIN_BAR_HEIGHT = 5.1;
 const restingRim = (width: number, thin: boolean): PartBox => ({ x: -width / 2, y: thin ? 0 : (HEIGHT - RESTING_BAR_HEIGHT) / 2, width, height: thin ? THIN_BAR_HEIGHT : RESTING_BAR_HEIGHT });
 /** The gauge inside its rim. */
 const wellOf = ({ x, y, width, height }: PartBox): PartBox => ({ x: x + GAUGE_LOOK.rim, y: y + GAUGE_LOOK.rim, width: width - 2 * GAUGE_LOOK.rim, height: height - 2 * GAUGE_LOOK.rim });
-/** The bar on a panel, which has no rim, for the panel is its surface; `large` of the way to a finger's. */
-function panelWell(large: number): PartBox {
+/** The same bar on a panel, larger; `large` of the way to a finger's. */
+function panelRim(large: number): PartBox {
   const height = mix(PANEL.row, PANEL.largeBar, large);
   return { x: -PANEL.barWidth / 2, y: (PANEL.row - height) / 2, width: PANEL.barWidth, height };
 }
@@ -34,12 +34,10 @@ const PANEL_MARK = 0.8;
 const LARGE_LABEL = 1.18;
 /** How strongly a point just spent glows on there. */
 const EMBERS = 0.55;
-/** On the panel points are parted by notches at its edges, this share of its height each: a line through the middle would cross the numbers. */
-const NOTCH = 0.24;
 
 /**
  * One resource as a bar: a slim pill over the map at rest, and on the panel of a hovered or selected token
- * a larger one with "x / y" in it. A whole maximum of a few points is divided into them, spent ones too.
+ * the same one, larger, with "x / y" in it. A whole maximum of a few points is divided into them, spent ones too.
  * A `thin` one stays over the map.
  */
 export class ResourceBarView {
@@ -51,6 +49,8 @@ export class ResourceBarView {
   private readonly label = new BarNumbers();
   private rest: PartBox;
   private well: PartBox;
+  /** The bar as it stands now, rim included. */
+  private outline: PartBox;
   private panel = 0;
   private large = 0;
   private points = 1;
@@ -62,6 +62,7 @@ export class ResourceBarView {
 
   constructor(ticker: Ticker | null, private readonly thin = false) {
     this.rest = restingRim(WIDTH, thin);
+    this.outline = this.rest;
     this.well = wellOf(this.rest);
     this.fill = new GaugeFill((g, from, to, color, alpha, thickness = 1) => {
       const { x, y, width, height } = this.well;
@@ -94,11 +95,10 @@ export class ResourceBarView {
     this.panel = panel;
     this.large = large;
     this.rest = rim;
-    const rest = wellOf(rim);
-    const open = panelWell(large);
-    const between = (key: keyof PartBox): number => mix(rest[key], open[key], panel);
-    this.well = { x: between('x'), y: between('y'), width: between('width'), height: between('height') };
-    this.rim.alpha = 1 - panel;
+    const open = panelRim(large);
+    const between = (key: keyof PartBox): number => mix(rim[key], open[key], panel);
+    this.outline = { x: between('x'), y: between('y'), width: between('width'), height: between('height') };
+    this.well = wellOf(this.outline);
     this.fill.markWidth = mix(REST_MARK, PANEL_MARK, panel) / this.well.width;
     this.fill.numbered = panel;
     this.placeLabel();
@@ -116,26 +116,23 @@ export class ResourceBarView {
   }
 
   private placeLabel(): void {
-    this.label.place(this.well, mix(1, LARGE_LABEL, this.large), this.panel, this.share, carriesWhite(this.color));
+    this.label.place(this.well, mix(1, LARGE_LABEL, this.large), this.panel, this.share, carriesWhite(this.color) ? this.color : null);
   }
 
   private drawStill(): void {
     const { face, border } = canvasSurfaceColors();
-    const groove = canvasGrooveColor(this.panel < 0.5);
+    const groove = canvasGrooveColor(true);
     const key = `${this.panel}|${this.large}|${this.rest.width}|${this.rest.height}|${this.points}|${squareCorners()}|${face}|${border}|${groove}`;
     if (key === this.drawn) return;
     this.drawn = key;
     const { well } = this;
     this.rim.clear();
-    drawRaised(this.rim, this.rest);
+    drawRaised(this.rim, this.outline);
     this.track.clear();
     drawFlat(this.track, well, groove);
     this.divisions.clear();
     const step = well.width / this.points;
-    const notch = well.height * mix(0.5, NOTCH, this.panel);
-    for (let i = 1; i < this.points; i++) {
-      for (const y of [well.y, well.y + well.height - notch]) this.divisions.rect(well.x + step * i - GAUGE_LOOK.division / 2, y, GAUGE_LOOK.division, notch).fill(face);
-    }
+    for (let i = 1; i < this.points; i++) this.divisions.rect(well.x + step * i - GAUGE_LOOK.division / 2, well.y, GAUGE_LOOK.division, well.height).fill(face);
   }
 
   /** The points between two shares, just spent: empty shells, or on the panel, under the numbers, what glows on of them. */

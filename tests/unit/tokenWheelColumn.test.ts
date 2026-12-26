@@ -82,7 +82,7 @@ describe('the wheel column beside a token', () => {
     } finally { ui.destroy(); }
   });
 
-  it('stands still while a longer name is typed: past its room the name grows smaller, not its plate wider', () => {
+  it('stands still while a longer name is typed: past its room the name moves on, and its plate grows no wider', () => {
     const ui = tokenUI(1);
     try {
       ui.update(hero, 62);
@@ -95,8 +95,8 @@ describe('the wheel column beside a token', () => {
       const input = document.querySelector<HTMLInputElement>('.atlas-offscreen-input')!;
       input.value = 'Ancient Red Dragon of the Northern Wastes and of the Frozen Sea, Terror of a Hundred Towns and Their Mothers';
       input.dispatchEvent(new Event('input'));
-      expect(written.text).toContain('Mothers');
-      expect(written.scale.x).toBeLessThan(usual);
+      expect(written.text.endsWith(input.value.at(-1)!)).toBe(true);
+      expect(written.scale.x).toBeCloseTo(usual);
       expect(innerEdge(ui)).toBe(before);
     } finally { ui.destroy(); }
   });

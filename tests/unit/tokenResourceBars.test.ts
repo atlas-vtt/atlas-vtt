@@ -99,11 +99,11 @@ describe('resource fill geometry', () => {
   it('divides a bar into its points only where they are few enough to count', () => {
     stubJsdomGraphics();
     const ui = tokenUI();
-    /** The gaps between points, each drawn from both edges of the bar. */
+    /** The lines between points. */
     const marks = (): number[] => barViews(ui).map((bar) => (bar.children[3] as Graphics).context.instructions.length);
     try {
       ui.update({ ...hero, resources: { hp: { current: 3, max: 50 }, stress: { current: 1, max: 6 } } }, 70);
-      expect(marks()).toEqual([0, 2 * 5]);
+      expect(marks()).toEqual([0, 5]);
       ui.update({ ...hero, resources: { hp: { current: 1, max: 1 }, stress: { current: 1, max: 9 } } }, 70);
       expect(marks()).toEqual([0, 0]);
     } finally { ui.destroy(); }

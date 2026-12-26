@@ -1,6 +1,7 @@
 import { CanvasTextMetrics, Graphics, type Container, type Text } from 'pixi.js';
 import { t } from '../../../i18n';
 import { canvasBadgeTheme, watchCanvasTheme } from '../../utils/canvasBadgeColors';
+import { writtenPart } from './fitText';
 
 /** The caret: its width in UI units, its height as a share of the line's. */
 const CARET = { width: 0.75, share: 0.86, blinkMs: 500, zIndex: 3 } as const;
@@ -14,6 +15,8 @@ export interface NameEditorHost {
   /** What the name is written in, and the container it lies in. */
   readonly text: Text;
   readonly parent: Container;
+  /** The room for the letters, in the pixels of their style. */
+  room(): number;
   /** The text was written anew: draws the field around it in `accent`, and lays the name out as it fits. */
   laidOut(accent: number): void;
   /** Writing ended: with the new name, or null where it was left as it was. */
@@ -28,6 +31,8 @@ export class NameEditor {
   private readonly caret = new Graphics({ zIndex: CARET.zIndex, visible: false });
   private input: HTMLInputElement | null = null;
   private stop: (() => void) | null = null;
+  /** The first letter seen of a name longer than its field. */
+  private from = 0;
 
   constructor(private readonly host: NameEditorHost) {
     host.parent.addChild(this.caret);
@@ -42,10 +47,11 @@ export class NameEditor {
     const { doc } = this.host;
     const input = doc.body.createEl('input', { cls: 'atlas-offscreen-input', type: 'text', value: name, attr: { tabindex: '-1' } });
     this.input = input;
+    this.from = 0;
     input.focus();
     input.setSelectionRange(name.length, name.length);
 
-    const place = (): void => this.placeCaret();
+    const place = (): void => this.write();
     /** The caret moves with the key's default action, which comes after its listeners. */
     const placeSoon = (): void => { window.setTimeout(place, 0); };
     const save = (): void => this.finish(input.value.trim() === name ? null : input.value.trim());
@@ -59,11 +65,7 @@ export class NameEditor {
       } else placeSoon();
     });
     input.addEventListener('blur', () => { window.setTimeout(() => { if (this.input === input) save(); }, BLUR_MS); });
-    input.addEventListener('input', () => {
-      this.host.text.text = input.value || t('token.clickToName');
-      this.host.text.alpha = input.value ? INK.name : INK.placeholder;
-      place();
-    });
+    input.addEventListener('input', place);
     const stopTheme = watchCanvasTheme(doc.body, place);
     const blink = window.setInterval(() => { this.caret.alpha = 1 - this.caret.alpha; }, CARET.blinkMs);
     this.stop = () => {
@@ -99,15 +101,23 @@ export class NameEditor {
     if (!this.caret.destroyed) this.caret.visible = false;
   }
 
-  private placeCaret(): void {
+  /** Writes what the field has room for, and the caret in it. */
+  private write(): void {
     const { input } = this;
     if (!input) return;
     const { accent } = canvasBadgeTheme();
-    this.host.laidOut(accent);
     const { text } = this.host;
+    const widthOf = (part: string): number => CanvasTextMetrics.measureText(part, text.style).width;
+    const caret = input.selectionEnd ?? input.value.length;
+    const { from, to } = writtenPart(input.value, caret, this.from, this.host.room(), widthOf);
+    this.from = from;
+    text.text = input.value.slice(from, to) || t('token.clickToName');
+    this.host.laidOut(accent);
+    // Laying it out gives it a resting name's ink
+    text.alpha = input.value ? INK.name : INK.placeholder;
     const { width, height } = text.getLocalBounds();
     const [across, tall] = [width * text.scale.x, height * text.scale.y * CARET.share];
-    const before = CanvasTextMetrics.measureText(input.value.slice(0, input.selectionStart ?? 0), text.style).width * text.scale.x;
+    const before = input.value ? widthOf(input.value.slice(from, caret)) * text.scale.x : 0;
     this.caret.clear().roundRect(text.x - across / 2 + before - CARET.width / 2, text.y - tall / 2, CARET.width, tall, CARET.width / 2).fill(accent);
     this.caret.alpha = 1;
   }

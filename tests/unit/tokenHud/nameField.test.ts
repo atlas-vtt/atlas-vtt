@@ -61,7 +61,7 @@ describe('the field of the name on a token\'s panel', () => {
     fits();
   });
 
-  it('keeps its box as the name is written, and follows another name', () => {
+  it('keeps its box as the name is written, and for another name: a selected token\'s panel is as wide for every one', () => {
     select();
     const before = box(highlight().getLocalBounds());
     ui.startNameEdit();
@@ -72,7 +72,7 @@ describe('the field of the name on a token\'s panel', () => {
     input.value = 'Al';
     input.dispatchEvent(new Event('input'));
     fits();
-    expect(box(highlight().getLocalBounds())[2]).toBeLessThan(before[2]!);
+    expect(box(highlight().getLocalBounds())).toEqual(before);
   });
 
   it('is lit under the pointer, but not over the field being written in', () => {

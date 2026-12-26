@@ -27,7 +27,6 @@ import { computeTokenStrokeWidth, NAMEPLATE_HEIGHT, NAMEPLATE_TEXT, RESIZE_HANDL
 import { getTokenRingCenterRadius } from './token-renderer/tokenRingMetrics';
 import { ValueTransition } from './utils/ValueTransition';
 import { MOTION_NORMAL_MS, prefersReducedMotion } from '../utils/motion';
-import { t } from '../i18n';
 import { squareCorners, uiCorner } from './utils/squareCorners';
 import { drawRaised, type PartBox } from './utils/uiParts';
 import { fitText } from './token-renderer/hud/fitText';
@@ -49,10 +48,12 @@ import { TOKEN_RESIZE_ENDED, TOKEN_RESIZE_STARTED, TOKEN_TURN_ENDED, TOKEN_TURN_
 const HOVER_DWELL_MS = 120;
 /** What is left free of a token's cells beside its nameplate, in UI units: names of tokens side by side never meet. */
 const NAME_MARGIN = 2;
-/** And how wide the plate of a token that is read may be at least, in the same units: a longer name is written smaller to show whole. */
+/** And how wide the plate of a token that is read without a panel may be at least, in the same units: a longer name is written smaller to show whole. */
 const READ_NAME_WIDTH = 112;
 /** A resting name that misses its room by no more than this is written that much smaller: three dots would take as much as the letters they stand for. */
 const NEARLY_FITS = 1.14;
+/** One that is read is written up to this much smaller to show whole; one that does not even then is cut, in letters that much smaller only: tiny ones are not worth it for a name that ends in dots. */
+const READ_SQUEEZE = { whole: 2.4, cut: 1.4 } as const;
 /** A resting bar stays inside a medium token's cell, and grows with a larger one as this share of it, up to a limit, in UI units. */
 const RESTING_BAR = { share: 0.78, least: 57, most: 112 } as const;
 /**
@@ -239,7 +240,7 @@ export class TokenUIRenderer implements HudInRoom {
     this.belowToken.addChild(this.nameBadge, this.nameField); // z: 1 - name badge
     this.belowToken.addChild(this.nameText); // z: 2 - name text
     this.nameEditor = new NameEditor({
-      doc, text: this.nameText, parent: this.belowToken, done: (name) => this.nameWritten(name),
+      doc, text: this.nameText, parent: this.belowToken, room: () => this.nameTextRoom(), done: (name) => this.nameWritten(name),
       laidOut: (accent) => { this.drawNameplate(accent); this.layoutUIScale(); },
     });
     this.belowToken.addChild(this.resources.view); // z: 10
@@ -424,8 +425,9 @@ export class TokenUIRenderer implements HudInRoom {
     if (!this.nameEditor.writing) {
       const room = this.nameTextRoom();
       const readable = Math.max(1, ((this.nameOnScreen() ?? NAME_ON_SCREEN.panel) * this.nameGrowth(1)) / NAME_ON_SCREEN.panel);
-      const squeezed = fitText(this.fullName, style, room * (this.isRead() ? readable : NEARLY_FITS));
-      this.nameText.text = this.isRead() || squeezed === this.fullName ? squeezed : fitText(this.fullName, style, room);
+      const [whole, cut] = this.isRead() ? [Math.min(readable, READ_SQUEEZE.whole), Math.min(readable, READ_SQUEEZE.cut)] : [NEARLY_FITS, 1];
+      const squeezed = fitText(this.fullName, style, room * whole);
+      this.nameText.text = squeezed === this.fullName ? squeezed : fitText(this.fullName, style, room * cut);
     }
     this.nameText.alpha = NAMEPLATE_TEXT.alpha;
     this.nameText.anchor.set(0.5, 0.5);
@@ -443,10 +445,10 @@ export class TokenUIRenderer implements HudInRoom {
     return Math.max(cell, this.currentTokenSize + 2 * computeTokenStrokeWidth(cell)) / this.restingScale() - NAME_MARGIN;
   }
 
-  /** The room for the letters, in the pixels of their style: more on a token that is read, up to a selected token's whole panel. */
+  /** The room for the letters, in the pixels of their style: more on a token that is read, up to the width of a selected token's panel. */
   private nameTextRoom(): number {
     let plate = this.wholeName ? Infinity : this.cellRoom();
-    if (this.isRead()) plate = Math.max(READ_NAME_WIDTH, 2 * (panelHalfWidth(false, 1) - PANEL.sidePadding) / this.nameSize(this.selectedScale(), 1));
+    if (this.isRead()) plate = Math.max(this.resources.keys.length > 0 ? plate : READ_NAME_WIDTH, 2 * (panelHalfWidth(false, 1) - PANEL.sidePadding) / this.nameSize(this.selectedScale(), 1));
     return (plate - 2 * NAMEPLATE_TEXT.padding) / NAMEPLATE_TEXT.textScale;
   }
 
@@ -1072,8 +1074,6 @@ export class TokenUIRenderer implements HudInRoom {
     if (this.nameEditor.writing || !this.currentToken || !this.store) return;
     if (!isNameplateVisible(this.currentToken, this.store.getState().tokenSettings?.showNameplates ?? false)) return;
     const name = this.currentToken.name || '';
-    // Whole, where it was cut to its room
-    this.nameText.text = name || t('token.clickToName');
     this.nameText.visible = true;
     this.nameEditor.start(name);
   }

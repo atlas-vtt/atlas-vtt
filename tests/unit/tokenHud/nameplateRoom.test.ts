@@ -49,6 +49,40 @@ describe('a token\'s nameplate', () => {
     }
   });
 
+  it('makes no panel wider than a selected token\'s, and cuts a title that would be unreadably small there', () => {
+    const TITLE = 'Game Master\'s Guide to the Western Reaches V1-1, page 169';
+    ui.setSelectionState(true);
+    vi.advanceTimersByTime(1000);
+    for (zoom of [0.6, 1, 2, 4]) {
+      show('Mira');
+      ui.refreshScale();
+      const usual = ui.getPanel()!.box.width;
+      show(TITLE);
+      ui.refreshScale();
+      expect(ui.getPanel()!.box.width).toBeCloseTo(usual);
+      expect(parts().text).toMatch(/^Game Master's Guide.*…$/);
+    }
+  });
+
+  it('is written with letters that keep their size, the one just typed always seen', () => {
+    zoom = 2;
+    const letters = (): number => parts().scale.x;
+    show('Mira');
+    ui.setSelectionState(true);
+    vi.advanceTimersByTime(1000);
+    const usual = letters();
+    ui.startNameEdit();
+    const input = document.querySelector<HTMLInputElement>('.atlas-offscreen-input')!;
+    for (const letter of 'nda of the Western Reaches and Beyond') {
+      input.value += letter;
+      input.dispatchEvent(new Event('input'));
+      expect(parts().text.endsWith(letter)).toBe(true);
+      expect(letters()).toBeCloseTo(usual);
+    }
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(parts().text).toMatch(/^Miranda/);
+  });
+
   it('cuts a long name, but writes one that misses by a letter or two a little smaller', () => {
     show('Mira');
     const usual = parts().scale.x;

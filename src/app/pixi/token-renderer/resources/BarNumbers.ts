@@ -57,11 +57,12 @@ export class BarNumbers extends Container {
     for (const label of this.labels()) label.setResolution(resolution);
   }
 
-  /** Stands in the middle of `well`, `scale` large and `alpha` strong, on a fill that takes `share` of it and `carriesWhite` numbers or not. */
-  place(well: PartBox, scale: number, alpha: number, share: number, carriesWhite: boolean): void {
+  /** Stands in the middle of `well`, `scale` large and `alpha` strong, on a fill that takes `share` of it; `deep` is its colour where that carries white numbers, else null. */
+  place(well: PartBox, scale: number, alpha: number, share: number, deep: number | null): void {
     this.position.y = well.y + well.height / 2;
     this.alpha = alpha;
-    this.splitAt(isDarkTheme() || alpha === 0 || !carriesWhite ? null : well.x + well.width * share);
+    this.splitAt(isDarkTheme() || alpha === 0 || deep === null ? null : well.x + well.width * share);
+    if (deep !== null) this.onFill?.label.setGround(deep);
     for (const label of this.labels()) label.scale.set(scale);
   }
 
