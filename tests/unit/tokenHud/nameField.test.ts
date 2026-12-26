@@ -32,9 +32,7 @@ beforeEach(() => {
   controls.panelProvider = () => ui.getPanel();
   controls.onNamePress = () => ui.startNameEdit();
   ui.onScaleChange = (scale) => controls.setScaleFor('hero', scale);
-  // Its neighbours leave the resting name little room
   ui.update(hero, 62);
-  ui.setNameRoom(60, 60);
 });
 afterEach(() => { controls.destroy(); ui.destroy(); restoreGraphics(); vi.useRealTimers(); document.body.replaceChildren(); });
 
@@ -53,7 +51,7 @@ const select = (): void => {
 };
 
 describe('the field of the name on a token\'s panel', () => {
-  it('lies where the panel has it on a token whose name was cut at rest, at once and after it was left and pressed again', () => {
+  it('lies where the panel has it at once and after it was left and pressed again', () => {
     select();
     fits();
     controls.hide();

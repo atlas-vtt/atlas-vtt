@@ -5,7 +5,7 @@ import { NAMEPLATE_COVER, NAMEPLATE_HEIGHT } from '../../../src/app/pixi/token-r
 import { barDimensions } from '../../../src/app/styles/designTokens';
 
 const { height: BAR, gap: GAP } = barDimensions.token;
-const at = (more: Partial<HudInput> = {}): HudInput => ({ bars: 2, name: 0, nameHalf: 0, restingName: true, panel: 0, buttons: 0, scale: 1, restingScale: 1, finger: false, ...more });
+const at = (more: Partial<HudInput> = {}): HudInput => ({ bars: 2, name: 0, nameHalf: 0, panel: 0, buttons: 0, scale: 1, restingScale: 1, finger: false, ...more });
 
 describe('the parts below a token', () => {
   it('hang from its edge at rest, bar under bar, below the nameplate where there is one', () => {
@@ -17,11 +17,10 @@ describe('the parts below a token', () => {
     expect(named.barTops[0]).toBeGreaterThan(bare.barTops[0]!);
   });
 
-  it('make room for a name that is written larger to be read from far, and none for one that does not show', () => {
+  it('make room for a name that is written larger to be read from far', () => {
     const named = hudLayout(at({ name: 1 }));
     const larger = hudLayout(at({ name: 2 }));
     expect(larger.barTops[0]! - named.barTops[0]!).toBeCloseTo(NAMEPLATE_HEIGHT);
-    expect(hudLayout(at({ name: 1, restingName: false })).barTops).toEqual(hudLayout(at()).barTops);
   });
 
   /** The upper edge of the first bar as it is seen, and the name's middle and foot, on the map: a resting bar is slimmer than its place. */
@@ -71,11 +70,6 @@ describe('the parts below a token', () => {
       if (field!.height > PANEL.corner) expect(field!.corner).toBeCloseTo(PANEL.corner - above);
       expect(field!.width).toBeGreaterThanOrEqual(2 * nameHalf - 1e-9);
     }
-  });
-
-  it('come to one place on the open panel whether or not the name shows at rest', () => {
-    const open = { name: 1, panel: 1, buttons: 1, scale: 2.25 };
-    expect(hudLayout(at({ ...open, restingName: false }))).toEqual(hudLayout(at(open)));
   });
 
   it('are on their way in between, without a jump: a lower bar only goes down for the larger one over it', () => {

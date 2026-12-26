@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Point, type Container } from 'pixi.js';
+import { Point, Text, type Container } from 'pixi.js';
 import { TokenUIRenderer } from '../../../src/app/pixi/TokenUIRenderer';
 import { createViewAtlasStore } from '../../../src/app/storeFactory';
 import type { Character } from '../../../src/app/types';
@@ -28,6 +28,7 @@ afterEach(() => { ui.destroy(); restoreGraphics(); vi.useRealTimers(); });
 
 const arcs = (): Container => ui.getContainer().getChildByLabel('resourceArcs')!;
 const bars = (): Container => ui.getContainer().children[0]!.children.find((child) => child.zIndex === 10)!;
+const name = (): Text => ui.getContainer().children[0]!.children.find((child): child is Text => child instanceof Text)!;
 const settle = (): void => { vi.advanceTimersByTime(1000); };
 /** How much of the arcs and of the bars shows. */
 const shown = (): [number, number] => [arcs().visible ? arcs().alpha : 0, bars().alpha];
@@ -42,11 +43,11 @@ describe('the bars of a token with another right below it', () => {
     expect(onRing + below).toBeCloseTo(1);
     settle();
     expect(shown()).toEqual([1, 0]);
-    expect(ui.nameBand(false)).toBeNull();
+    expect(name().alpha).toBe(0);
     ui.setCrowded(false);
     settle();
     expect(shown()).toEqual([0, 1]);
-    expect(ui.nameBand(false)).not.toBeNull();
+    expect(name().alpha).toBeGreaterThan(0.5);
   });
 
   it('are on the panel once the pointer rests on it, and on the ring again after', () => {
