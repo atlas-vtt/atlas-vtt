@@ -40,6 +40,7 @@
 
 ## Improved
 
+- **One window for updates:** What changed and what is waiting, for Atlas and add-ons such as Books, in one window after an update or from Settings → Updates. **Install with Obsidian** opens the update in Obsidian, and an add-on that needs a newer Atlas says so. A patch brings a small notice instead of the window.
 - **Bars and buttons on tokens:** Select a token and its name, bars and buttons stand on one small panel in the look of your theme, each number inside its bar, with the round gauges beside it. It stays right under its token as you zoom, and rest the pointer on a token to read it the same way. Press the name to change it. Bars of up to eight points show each of them.
 - **See every hit:** A bar shows what was just lost before it closes up, healing runs in as a light, and "−7" rises from the token, for you alone. Blows in a row add up.
 - **Names on the map:** They stay readable when you zoom out and end where the next token begins, or hide where there is no room. Where another token stands right below, name and bars move over the token's head.
