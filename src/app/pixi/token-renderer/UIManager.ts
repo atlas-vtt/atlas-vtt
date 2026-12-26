@@ -134,7 +134,7 @@ export class UIManager {
     }
     
     this.room = new HudRoom({
-      viewport, ui: (tokenId) => this.tokenUIs[tokenId], all: () => Object.keys(this.tokenUIs), touching: (box) => this.tokensTouching(box),
+      ui: (tokenId) => this.tokenUIs[tokenId], all: () => Object.keys(this.tokenUIs), touching: (box) => this.tokensTouching(box),
       position: (tokenId) => {
         const sprite = this.getTokenSprite(tokenId);
         return sprite?.visible ? sprite.position : null;
@@ -165,22 +165,14 @@ export class UIManager {
     );
 
     // A selected token's bars keep their size on screen, so they follow the zoom like map pins
-    const follow = (settled: boolean): void => {
-      for (const ui of Object.values(this.tokenUIs)) ui.refreshScale(settled);
+    const onZoom = (): void => {
+      for (const ui of Object.values(this.tokenUIs)) ui.refreshScale();
       // Handles keep to a size on screen
       this.tokenResizeUI?.updateHandlePositions();
       this.tokenRotationUI?.updateHandlePositions();
-      if (settled) this.room.changed();
     };
-    const onZoom = (): void => follow(false);
-    // The room for resting names is measured once the view rests
-    const onZoomed = (): void => follow(true);
     this.viewport.on('zoomed', onZoom);
-    this.viewport.on('zoomed-end', onZoomed);
-    this.unsubscribeViewport = (): void => {
-      this.viewport.off('zoomed', onZoom);
-      this.viewport.off('zoomed-end', onZoomed);
-    };
+    this.unsubscribeViewport = (): void => { this.viewport.off('zoomed', onZoom); };
   }
 
   createTokenUI(tokenId: string, container: TokenGroupContainer, token: TokenEntity): TokenUIRenderer | null {

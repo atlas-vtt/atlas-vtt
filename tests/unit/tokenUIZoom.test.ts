@@ -82,61 +82,50 @@ describe('a resting name on the map', () => {
   /** How tall the name's letters are on screen, by its font's size. */
   const onScreen = (ui: TokenUIRenderer, zoom: number): number => NAMEPLATE_TEXT.fontSize * nameOf(ui).scale.x * ui.getUIScale() * zoom;
 
-  it('keeps a size that can be read as the map is zoomed out, and waits for the pointer on a token that is a speck', () => {
+  it('keeps one size on the map at every zoom, and waits for the pointer once it is too small to read', () => {
     let zoom = 1;
     const { ui } = tokenUI(() => zoom);
-    ui.update(goblin(), SPRITE);
-    ui.setNameRoom(500, 500);
+    ui.update(goblin({ name: 'Brother Tam of the Lantern Bearers' }), SPRITE);
     const usual = onScreen(ui, 1);
-    for (zoom of [0.9, 0.6, 0.4]) {
-      ui.refreshScale(true);
-      expect(onScreen(ui, zoom)).toBeGreaterThanOrEqual(10 - 1e-6);
-      expect(onScreen(ui, zoom)).toBeLessThanOrEqual(usual + 1e-6);
+    const written = nameOf(ui).text;
+    const bars = ui.getResourceSlots();
+    for (zoom of [3, 0.8, 0.7]) {
+      ui.refreshScale();
+      expect(onScreen(ui, zoom)).toBeCloseTo(usual * zoom);
+      expect(nameOf(ui).text).toBe(written);
       expect(nameOf(ui).renderable).toBe(true);
     }
-    zoom = 0.3;
-    ui.refreshScale(true);
+    zoom = 0.4;
+    ui.refreshScale();
+    expect(nameOf(ui).renderable).toBe(false);
+    // The bars stay where they are without it
+    expect(ui.getResourceSlots()).toEqual(bars);
+  });
+
+  it('comes up as the map is zoomed in on a token that was made on one zoomed out', () => {
+    let zoom = 0.4;
+    const { ui } = tokenUI(() => zoom);
+    ui.update(goblin(), SPRITE);
     expect(nameOf(ui).renderable).toBe(false);
     zoom = 1;
-    ui.refreshScale(true);
-    expect(onScreen(ui, 1)).toBeCloseTo(usual);
+    ui.refreshScale();
     expect(nameOf(ui).renderable).toBe(true);
+    expect(nameOf(ui).alpha).toBeGreaterThan(0.5);
   });
 
-  it('is cut to the room its neighbours leave, and gone where that is no more than a letter or two', () => {
-    const { ui } = tokenUI(() => 1);
-    ui.update(goblin({ name: 'Brother Tam of the Lantern' }), SPRITE);
-    ui.setNameRoom(66, 66);
-    expect(nameOf(ui).text).toMatch(/^Br.*…$/);
-    const cut = nameOf(ui).text;
-    ui.setNameRoom(20, 20);
-    expect(nameOf(ui).renderable).toBe(false);
-    ui.setNameRoom(66, 66);
-    expect(nameOf(ui).text).toBe(cut);
-    expect(nameOf(ui).renderable).toBe(true);
-  });
-});
-
-describe('a resting name between neighbours as the map zooms', () => {
-  it('is never cut anew: it shows as it was written, or not at all where it no longer fits', () => {
-    let zoom = 1;
+  it('can be read on its panel on a map zoomed out, and is cut at the same letter there', () => {
+    let zoom = 0.4;
     const { ui } = tokenUI(() => zoom);
-    const name = ui.getContainer().children[0]!.children.find((child): child is Text => child instanceof Text)!;
-    ui.update(goblin({ name: 'Brother Tam of the Lantern' }), SPRITE);
-    ui.setNameRoom(66, 66);
-    const written = name.text;
-    const shown: boolean[] = [];
-    for (zoom of [0.9, 0.7, 0.5, 0.7, 0.9, 1, 2]) {
-      ui.refreshScale();
-      ui.refreshScale(true);
-      ui.setNameRoom(66, 66);
-      expect(name.text).toBe(written);
-      shown.push(name.renderable);
-    }
-    expect(shown[2]).toBe(false);
-    // The same zoom shows the same, whichever way it was come to
-    expect(shown.slice(3, 5)).toEqual([shown[1], shown[0]]);
-    expect(shown.at(-1)).toBe(true);
+    ui.update(goblin({ name: 'Brother Tam of the Lantern Bearers of the North' }), SPRITE);
+    const written = nameOf(ui).text;
+    ui.setSelectionState(true);
+    ui.refreshScale();
+    expect(nameOf(ui).renderable).toBe(true);
+    expect(onScreen(ui, zoom)).toBeCloseTo(9);
+    expect(nameOf(ui).text).toBe(written);
+    zoom = 1;
+    ui.refreshScale();
+    expect(onScreen(ui, zoom)).toBeCloseTo(9);
   });
 });
 

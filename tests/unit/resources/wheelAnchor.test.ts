@@ -49,7 +49,7 @@ function input(bars: number, uiScale: number, overrides: Partial<WheelAnchorInpu
 
 /** The selected token's panel under two bars, `share` of the way there. */
 function panelAt(share: number): NonNullable<WheelAnchorInput['panel']> {
-  const { panel } = hudLayout({ bars: 2, name: 1, nameHalf: 10, restingName: true, panel: 1, buttons: 1, scale: 2.25, restingScale: 1, finger: false });
+  const { panel } = hudLayout({ bars: 2, name: 1, nameHalf: 10, panel: 1, buttons: 1, scale: 2.25, restingScale: 1, finger: false });
   return { top: panel!.y, bottom: panel!.y + panel!.height, halfWidth: panel!.width / 2, share };
 }
 

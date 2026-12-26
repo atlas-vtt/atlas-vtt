@@ -24,7 +24,7 @@ import type { ResourceDefsProvider, ResourceViewer, VisibleResource } from '../r
 import { shapeOf, visibleResources } from '../resources/visibleResources';
 import { destroyTree } from './utils/destroyTree';
 import { canvasBadgeColors, canvasBadgeTheme, watchCanvasTheme } from './utils/canvasBadgeColors';
-import { computeTokenStrokeWidth, NAMEPLATE_COVER, NAMEPLATE_HEIGHT, NAMEPLATE_TEXT, RESIZE_HANDLE_SIZE, restingTokenUIScale, selectedTextResolution, selectedTokenUIScale, TOKEN_TEXT_RESOLUTION, tokenHandlePlace, tokenTextResolution, tokenUIScale } from './token-renderer/tokenSizing';
+import { computeTokenStrokeWidth, NAMEPLATE_HEIGHT, NAMEPLATE_TEXT, RESIZE_HANDLE_SIZE, restingTokenUIScale, selectedTextResolution, selectedTokenUIScale, TOKEN_TEXT_RESOLUTION, tokenHandlePlace, tokenTextResolution, tokenUIScale } from './token-renderer/tokenSizing';
 import { getTokenRingCenterRadius } from './token-renderer/tokenRingMetrics';
 import { ValueTransition } from './utils/ValueTransition';
 import { MOTION_NORMAL_MS, prefersReducedMotion } from '../utils/motion';
@@ -35,7 +35,7 @@ import { fitText } from './token-renderer/hud/fitText';
 import { NameEditor } from './token-renderer/hud/NameEditor';
 import { drawNameField } from './token-renderer/hud/nameField';
 import { HudPanel } from './token-renderer/hud/HudPanel';
-import type { Band, HudAnchors, HudInRoom, HudNeighbour, SelectedPanel } from './token-renderer/hud/hudParts';
+import type { HudAnchors, HudInRoom, HudNeighbour, SelectedPanel } from './token-renderer/hud/hudParts';
 import { ValueDelta } from './token-renderer/hud/ValueDelta';
 import { hudLayout, type HudLayout } from './token-renderer/hud/hudLayout';
 import { LARGE_WHEEL_NUMBER, PANEL } from './token-renderer/hud/panelSize';
@@ -48,21 +48,15 @@ import { TOKEN_RESIZE_ENDED, TOKEN_RESIZE_STARTED, TOKEN_TURN_ENDED, TOKEN_TURN_
 
 /** How long the pointer rests on a token before its panel opens: sweeping over the map opens none. */
 const HOVER_DWELL_MS = 120;
-/** The widest nameplate at rest, in UI units, about two cells, and on an open panel. */
-const RESTING_NAME_WIDTH = 118;
-const OPEN_NAME_WIDTH = 140;
+/** The widest nameplate, in UI units, a little less than two cells: a longer name is cut, at the same letter at rest and on the panel, wherever the token stands. */
+const NAME_WIDTH = 132;
 /** A resting bar stays inside a medium token's cell, and grows with a larger one as this share of it, up to a limit, in UI units. */
 const RESTING_BAR = { share: 0.78, least: 57, most: 112 } as const;
 /**
- * A resting name is never written smaller than this on screen, in pixels, and is as wide as two cells or
- * this many, as its neighbours leave room (`setNameRoom`). On a token smaller than this it waits for the pointer.
+ * The size on screen, in pixels, under which a name cannot be read: a resting one, which keeps one size on
+ * the map, waits for the pointer then, and on an open panel it is never written smaller than this.
  */
-const NAME_ON_SCREEN = { size: 10, token: 24 } as const;
-/** Where nobody sees to its room, a name keeps its token's scale, down to this size on screen. */
-const LEAST_NAME_ON_SCREEN = 5;
-/** Fewer letters than this say nothing: such a name waits for the pointer too. */
-const LEAST_NAME_LETTERS = 3;
-
+const NAME_ON_SCREEN = { resting: 5.5, panel: 9 } as const;
 /** From a token's handles and badges to a panel above or beside it, in screen pixels. */
 const HANDLE_GAP = 12;
 
@@ -123,14 +117,6 @@ export class TokenUIRenderer implements HudInRoom {
   private lastVital: { token: string; key: string; current: number; max: number } | null = null;
   /** The name as the token has it; what is written may be cut to its room. */
   private fullName = '';
-  /** How wide the resting nameplate may be between the token's neighbours, in world units; null where nobody sees to it. */
-  private nameRoom: number | null = null;
-  /** And for one written as large as this zoom asks for. */
-  private nameRoomNow = Infinity;
-  /** The name as large as it is written fits in there. Told once the view rests: 300 names coming and going within a scroll cost it 6 ms a frame. */
-  private nameFits = true;
-  /** The resting name finds no room for more than a letter or two. */
-  private nameCrowded = false;
   /** The resources of the bar slots, one view per resource. */
   private resources: ResourceStack;
   /** Anchor of the right wheels' column (`wheelAnchor`), scaled like `belowToken`; holds the wheels of the right side. */
@@ -150,8 +136,6 @@ export class TokenUIRenderer implements HudInRoom {
   private wheelsAtRest = false;
   /** Half the width of the nameplate shown, in UI units; 0 without one. The wheels stand clear of it. */
   private nameplateHalfWidth = 0;
-  /** The same of the resting one, also while a panel is open. */
-  private restingNameHalf = 0;
   private stopThemeWatch: (() => void) | null = null;
   private currentToken: (BaseToken & Partial<Character>) | null = null;
   private currentTokenSize: number = 0;
@@ -419,20 +403,17 @@ export class TokenUIRenderer implements HudInRoom {
   private drawNameplate(accent: number | null = null): void {
     const width = Math.max(this.nameText.getLocalBounds().width * NAMEPLATE_TEXT.textScale * this.writtenFit() + NAMEPLATE_TEXT.padding * 2, 40);
     this.nameplateHalfWidth = width / 2;
-    if (!this.opensPanel()) this.restingNameHalf = width / 2;
     this.nameBadge.clear();
     drawRaised(this.nameBadge, { x: -width / 2, y: -NAMEPLATE_HEIGHT / 2, width, height: NAMEPLATE_HEIGHT });
     if (accent !== null) this.nameBadge.roundRect(-width / 2, -NAMEPLATE_HEIGHT / 2, width, NAMEPLATE_HEIGHT, uiCorner(NAMEPLATE_HEIGHT / 2)).stroke({ width: 1, color: accent });
   }
 
-  /** Writes the name as it fits: between the token's neighbours at rest, and over them while its panel is open. */
+  /** Writes the name as it fits on its plate, which is the same whoever stands beside the token. */
   private writeName(): void {
     const style = nameplateStyle(canvasBadgeColors().stroke);
     if (this.nameText.style !== style) this.nameText.style = style;
     if (!this.nameEditor.writing) {
-      const text = fitText(this.fullName, style, this.nameTextRoom());
-      if (!this.opensPanel()) this.nameCrowded = text !== this.fullName && text.length <= LEAST_NAME_LETTERS;
-      this.nameText.text = text;
+      this.nameText.text = fitText(this.fullName, style, this.nameTextRoom());
     }
     this.nameText.alpha = NAMEPLATE_TEXT.alpha;
     this.nameText.anchor.set(0.5, 0.5);
@@ -443,9 +424,8 @@ export class TokenUIRenderer implements HudInRoom {
   private nameTextRoom(): number {
     if (this.wholeName) return Infinity;
     const resting = this.restingScale();
-    const open = this.opensPanel();
-    const usual = Math.max((open ? OPEN_NAME_WIDTH : RESTING_NAME_WIDTH) * resting, this.currentTokenSize);
-    return (Math.min(open ? Infinity : this.nameRoom ?? Infinity, usual) / resting - 2 * NAMEPLATE_TEXT.padding) / NAMEPLATE_TEXT.textScale;
+    const plate = Math.max(NAME_WIDTH * resting, this.currentTokenSize);
+    return (plate / resting - 2 * NAMEPLATE_TEXT.padding) / NAMEPLATE_TEXT.textScale;
   }
 
   /** A name being written shows whole: past its room it grows smaller, not its plate wider. */
@@ -453,45 +433,21 @@ export class TokenUIRenderer implements HudInRoom {
     return this.nameEditor.writing ? Math.min(1, this.nameTextRoom() / this.nameText.getLocalBounds().width) : 1;
   }
 
-  /** How much larger than its usual size, the resting UI's, a name is written to stay readable on screen, open or not. */
-  private nameGrowth(): number {
+  /** The height of a resting name's letters on screen, in pixels; null without a view. */
+  private nameOnScreen(): number | null {
     const zoom = this.zoomProvider?.();
-    if (!zoom) return 1;
-    const growth = Math.max(1, NAME_ON_SCREEN.size / (NAMEPLATE_TEXT.fontSize * NAMEPLATE_TEXT.textScale * this.restingScale() * zoom));
-    // Where nobody sees to its room it keeps its token's scale at rest
-    return this.nameRoom === null ? 1 + (growth - 1) * this.opening.value : growth;
+    return zoom ? NAMEPLATE_TEXT.fontSize * NAMEPLATE_TEXT.textScale * this.restingScale() * zoom : null;
   }
 
-  /** How large the nameplate is drawn within a UI of `scale`: it keeps its own size while the bars grow under it. */
-  private nameSize(scale: number): number {
-    return this.nameGrowth() * this.restingScale() / scale;
+  /** How much larger than at rest the name is written, `open` of the way to the panel: only there, on a map zoomed out. */
+  private nameGrowth(open: number): number {
+    const onScreen = this.nameOnScreen();
+    return onScreen === null ? 1 : 1 + open * Math.max(0, NAME_ON_SCREEN.panel / onScreen - 1);
   }
 
-  /** The room the token's neighbours leave its name, in world units (`HudInRoom`). */
-  public setNameRoom(usual: number, now: number): void {
-    this.nameRoomNow = now;
-    const cutAnew = this.nameRoom === null || Math.abs(this.nameRoom - usual) >= 0.5;
-    if (cutAnew) this.nameRoom = usual;
-    if (cutAnew && this.fullName && !this.nameEditor.writing) this.writeName();
-    if (this.fitName() || cutAnew) this.layoutUIScale();
-  }
-
-  /** Works out whether the name fits on this zoom; whether that is another answer than before. */
-  private fitName(): boolean {
-    const growth = this.nameGrowth();
-    const fits = growth === 1 || 2 * this.restingNameHalf * growth * this.restingScale() <= this.nameRoomNow;
-    const changed = fits !== this.nameFits;
-    this.nameFits = fits;
-    return changed;
-  }
-
-  /** Where the resting nameplate lies above and below, in world units from the token's middle; null without one. */
-  public nameBand(asWritten: boolean): Band | null {
-    if (!this.fullName || !this.container.visible || this.onRing()) return null;
-    const scale = this.restingScale();
-    const height = NAMEPLATE_HEIGHT * (asWritten ? this.nameGrowth() : 1) * scale;
-    const minY = this.currentTokenSize / 2 - NAMEPLATE_COVER * scale;
-    return { minY, maxY: minY + height };
+  /** How large the nameplate is drawn within a UI of `scale`, `open` of the way to the panel: it keeps its own size while the bars grow under it. */
+  private nameSize(scale: number, open: number): number {
+    return this.nameGrowth(open) * this.restingScale() / scale;
   }
 
   /** The resting bars lie along the ring, or are on their way there. */
@@ -533,7 +489,7 @@ export class TokenUIRenderer implements HudInRoom {
 
   private layoutAt(panel: number, buttons: number, scale: number): HudLayout {
     return hudLayout({
-      bars: this.resources.keys.length, name: this.fullName ? this.nameGrowth() : 0, nameHalf: this.nameplateHalfWidth * this.nameSize(scale), restingName: this.restingNameShows(),
+      bars: this.resources.keys.length, name: this.fullName ? this.nameGrowth(panel) : 0, nameHalf: this.nameplateHalfWidth * this.nameSize(scale, panel),
       panel, buttons, scale, restingScale: this.restingScale(), finger: this.finger(),
     });
   }
@@ -549,14 +505,14 @@ export class TokenUIRenderer implements HudInRoom {
     const bars = this.resources.keys.length;
     if (!this.container.visible || (bars === 0 && !this.fullName)) return null;
     const scale = this.restingScale();
-    const half = (Math.max(bars > 0 ? this.restingBarWidth() : 0, 2 * this.restingNameHalf) / 2) * scale;
+    const half = (Math.max(bars > 0 ? this.restingBarWidth() : 0, 2 * this.nameplateHalfWidth) / 2) * scale;
     const band = this.bandBelow(scale);
     return band && { minX: -half, maxX: half, ...band };
   }
 
-  private bandBelow(scale: number): Band | null {
+  private bandBelow(scale: number): Pick<Box, 'minY' | 'maxY'> | null {
     const { bottom } = hudLayout({
-      bars: this.resources.keys.length, name: this.fullName ? 1 : 0, nameHalf: 0, restingName: true, panel: 0, buttons: 0,
+      bars: this.resources.keys.length, name: this.fullName ? 1 : 0, nameHalf: 0, panel: 0, buttons: 0,
       scale, restingScale: scale, finger: false,
     });
     const edge = this.currentTokenSize / 2;
@@ -577,7 +533,6 @@ export class TokenUIRenderer implements HudInRoom {
     if (this.resources.keys.length === 0) this.over = false;
     if (this.opensPanel() === this.panelOpen) return;
     this.housePanel();
-    if (this.hasContent && this.fullName && !this.nameEditor.writing) this.writeName();
   }
 
   /** Has the panel take its side of the token, once as it opens. */
@@ -734,26 +689,13 @@ export class TokenUIRenderer implements HudInRoom {
    * Re-applies the UI scale after the viewport zoomed. A resting UI keeps its scale at every zoom:
    * only its height chip and conditions card follow the zoom, and they are placed once they show.
    */
-  public refreshScale(settled = false): void {
+  public refreshScale(): void {
     if (this.currentTokenSize <= 0) return;
     const { ringRadius, cardScale } = this.conditionsLayout();
     this.conditionUI.setScreenScale(ringRadius, cardScale);
-    this.showReadableName();
     this.zoomMissed = !this.followsZoom();
-    if (this.zoomMissed) {
-      this.followRestingName(settled);
-      return;
-    }
-    this.layoutUIScale();
-  }
-
-  /** Keeps a resting name readable as the map zooms out: only what hangs below the token has another place, which others hear of once the view rests. */
-  private followRestingName(settled: boolean): void {
-    const scale = this.restingScale();
-    const growth = this.nameGrowth();
-    if (growth === this.nameBadge.scale.x && !settled) return;
-    if (growth !== 1 || this.nameBadge.scale.x !== 1) this.placeBelow(0, 0, scale);
-    if (settled) this.onExtentChange?.();
+    if (!this.zoomMissed) this.layoutUIScale();
+    else if (this.nameReadable() !== this.nameText.renderable) this.placeBelow(0, 0, this.restingScale());
   }
 
   /** Whether something this UI shows follows the zoom: a selected token's size, the height chip, the conditions card. */
@@ -858,8 +800,6 @@ export class TokenUIRenderer implements HudInRoom {
     if (prefersReducedMotion(this.doc.body)) transition.jumpTo(target);
     else transition.animateTo(target);
     this.housePanel();
-    // The name has another room there
-    if (this.fullName && !this.nameEditor.writing) this.writeName();
     this.updateRevealed();
     this.shownChanged();
   }
@@ -901,7 +841,7 @@ export class TokenUIRenderer implements HudInRoom {
       ringScale,
       uiScale: scale,
       barsBottom: this.resources.keys.length > 0 ? this.layout.bottom : 0,
-      nameplateHalfWidth: this.nameplateHalfWidth * this.nameSize(scale),
+      nameplateHalfWidth: this.nameplateHalfWidth * this.nameSize(scale, open),
       panel: this.layout.panel && { top: this.layout.panel.y, bottom: this.layout.bottom, halfWidth: this.layout.panel.width / 2, share: open },
     });
     this.besideToken.position.set(anchor.x, anchor.y + rise);
@@ -942,7 +882,7 @@ export class TokenUIRenderer implements HudInRoom {
     this.arcs.show(this.resources.view.visible ? onRing : 0, resting, this.ringReach() / resting, this.restingBarWidth());
     this.resources.view.alpha = 1 - onRing;
     this.resources.place(layout.barTops, panel, this.restingBarWidth(), large);
-    const nameSize = this.nameSize(scale);
+    const nameSize = this.nameSize(scale, panel);
     this.nameBadge.scale.set(nameSize);
     this.nameText.scale.set(NAMEPLATE_TEXT.textScale * nameSize * this.writtenFit());
     for (const part of [this.nameBadge, this.nameText]) part.position.y = layout.nameY;
@@ -952,24 +892,17 @@ export class TokenUIRenderer implements HudInRoom {
     this.nameBadge.alpha = shown * Math.min(1, 2 * (1 - onPanel));
     this.nameField.visible = this.nameEditor.writing && onPanel > 0;
     if (this.nameField.visible && layout.field) drawNameField(this.nameField, layout.field, canvasBadgeTheme().accent);
-    this.showReadableName();
+    this.nameText.renderable = this.nameBadge.renderable = this.nameReadable();
   }
 
-  /** Whether the resting name is there to be read: large enough, and with room for more than a letter or two. */
+  /** Whether the resting name can be read. */
   private restingNameShows(): boolean {
-    if (!this.fullName) return false;
-    const zoom = this.zoomProvider?.();
-    if (zoom === undefined) return true;
-    if (this.nameRoom !== null) return !this.nameCrowded && this.nameFits && this.currentTokenSize * zoom >= NAME_ON_SCREEN.token;
-    return NAMEPLATE_TEXT.fontSize * NAMEPLATE_TEXT.textScale * this.restingScale() * zoom >= LEAST_NAME_ON_SCREEN;
+    return this.fullName !== '' && (this.nameOnScreen() ?? Infinity) >= NAME_ON_SCREEN.resting;
   }
 
-  /** A resting name that cannot be read is only in the way: it waits for the pointer. */
-  private showReadableName(): void {
-    const readable = this.nameEditor.writing || this.opening.targetValue === 1 || this.restingNameShows();
-    if (this.nameText.renderable === readable) return;
-    this.nameText.renderable = readable;
-    this.nameBadge.renderable = readable;
+  /** Whether the name is there to be read. A resting one that cannot be is only in the way: it waits for the pointer. */
+  private nameReadable(): boolean {
+    return this.nameEditor.writing || this.opening.targetValue === 1 || this.restingNameShows();
   }
 
   /** Re-rasterises the numbers of the bars and wheels only when their resolution changes. */

@@ -120,22 +120,22 @@ export function tokenHandlePlace(spriteSize: number, ringRadius: number, zoom: n
 export const TOKEN_HANDLE_LABEL = 'tokenHandle';
 
 /** Height of the nameplate, which lies on the token's bottom edge, in UI units. */
-export const NAMEPLATE_HEIGHT = 16;
+export const NAMEPLATE_HEIGHT = 14;
 /** How far it reaches up over the token's art. */
-export const NAMEPLATE_COVER = 8;
+export const NAMEPLATE_COVER = 7;
 
 /** The face of text on the map's own UI: the one Obsidian's default theme writes its interface in. */
 export const CANVAS_FONT = '-apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, Inter, Arial, sans-serif';
 
 /**
- * How a nameplate writes, in UI units: drawn at `fontSize` and scaled by `textScale` (11 units
+ * How a nameplate writes, in UI units: drawn at `fontSize` and scaled by `textScale` (9 units
  * tall), `padding` from the badge's ends. 
  */
 export const NAMEPLATE_TEXT = {
   fontFamily: CANVAS_FONT,
   fontSize: 24,
   fontWeight: '600',
-  textScale: 11 / 24,
+  textScale: 9 / 24,
   alpha: 0.9,
   padding: 6,
 } as const;
