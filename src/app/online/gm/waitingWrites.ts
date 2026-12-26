@@ -1,5 +1,5 @@
 import { isHistoryTransactionOpen, onHistoryTransactionClosed, type HistoryHost } from '../../stores/history';
-import { queueOfOpenStep } from '../../stores/history/openStep';
+import { afterOpenStep, queueOfOpenStep } from '../../stores/history/openStep';
 import type { Timers } from '../../utils/workerTimers';
 import { WRITE_WAIT_MS } from '../protocol/index.ts';
 
@@ -41,10 +41,24 @@ export class WaitingWrites {
   private readonly queue: Waiting[] = [];
   private timer: number | undefined;
   private stopHearing: (() => void) | null = null;
+  /** Where the GM's own writes wait (`afterOpenStep`). */
+  private readonly own = this.lane();
+  private readonly leave: () => void;
 
   constructor(private readonly store: HistoryHost, private readonly timers: Timers) {
-    const own = this.lane();
-    queueOfOpenStep(store, (write) => own.take({ from: '', write, patient: true }));
+    this.leave = queueOfOpenStep(store, (write) => this.own.take({ from: '', write, patient: true }));
+  }
+
+  /**
+   * Ends the queue, whose timers run nothing any more: players' writes that wait are dropped, and the GM's own wait for
+   * the open step without it, in their order, so that a rest never hangs on a table that is over.
+   */
+  stop(): void {
+    this.leave();
+    const own = this.queue.filter((waiting) => waiting.lane === this.own);
+    this.queue.splice(0);
+    this.rest();
+    for (const { asked } of own) afterOpenStep(this.store, () => asked.write());
   }
 
   lane(): WriteLane {

@@ -193,6 +193,7 @@ export function bindScene(ports: SceneBindingPorts, tab: AtlasTab, presented: Pr
     stop: () => {
       resources.stop();
       share.stop();
+      waits.stop();
       store.dispose();
       marks.dispose();
       rasters.dispose();
