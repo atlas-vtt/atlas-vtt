@@ -53,7 +53,24 @@ describe('the parts below a token', () => {
   it('have a panel as wide as its bars and buttons need, or a long name', () => {
     const wide = (nameHalf: number, name = 1): number => hudLayout(at({ name, nameHalf, panel: 1 })).panel!.width;
     expect(wide(20)).toBe(wide(0));
-    expect(wide(60)).toBe(120);
+    expect(wide(60)).toBeGreaterThan(120);
+    expect(wide(70) - wide(60)).toBeCloseTo(20);
+  });
+
+  it.each([[1, 2.25], [2.4, 1], [0.5, 4.5], [5, 1]])('have a field for the name with the same room on every side, its corners about the panel\'s own middles, at %s times', (zoom, scale) => {
+    for (const nameHalf of [9, 80]) {
+      const { panel, field, barTops, nameY } = hudLayout(at({ name: Math.max(1, 0.9 / zoom), nameHalf, panel: 1, buttons: 1, scale }));
+      const above = field!.y - panel!.y;
+      expect(above).toBeGreaterThan(1);
+      expect(field!.x - panel!.x).toBeCloseTo(above);
+      expect(panel!.width - field!.width).toBeCloseTo(2 * above);
+      expect(barTops[0]! - (field!.y + field!.height)).toBeCloseTo(above);
+      expect(field!.y + field!.height / 2).toBeCloseTo(nameY);
+      // Both of a side's corners fit, the upper one concentric wherever the row is tall enough for it
+      expect(field!.corner + field!.footCorner).toBeLessThanOrEqual(field!.height + 1e-9);
+      if (field!.height > PANEL.corner) expect(field!.corner).toBeCloseTo(PANEL.corner - above);
+      expect(field!.width).toBeGreaterThanOrEqual(2 * nameHalf - 1e-9);
+    }
   });
 
   it('come to one place on the open panel whether or not the name shows at rest', () => {

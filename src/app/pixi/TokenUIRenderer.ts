@@ -33,8 +33,9 @@ import { squareCorners, uiCorner } from './utils/squareCorners';
 import { drawRaised, type PartBox } from './utils/uiParts';
 import { fitText } from './token-renderer/hud/fitText';
 import { NameEditor } from './token-renderer/hud/NameEditor';
+import { drawNameField } from './token-renderer/hud/nameField';
 import { HudPanel } from './token-renderer/hud/HudPanel';
-import type { Band, HudAnchors, HudInRoom, HudNeighbour } from './token-renderer/hud/hudParts';
+import type { Band, HudAnchors, HudInRoom, HudNeighbour, SelectedPanel } from './token-renderer/hud/hudParts';
 import { ValueDelta } from './token-renderer/hud/ValueDelta';
 import { hudLayout, type HudLayout } from './token-renderer/hud/hudLayout';
 import { LARGE_WHEEL_NUMBER, PANEL } from './token-renderer/hud/panelSize';
@@ -50,8 +51,6 @@ const HOVER_DWELL_MS = 120;
 /** The widest nameplate at rest, in UI units, about two cells, and on an open panel. */
 const RESTING_NAME_WIDTH = 118;
 const OPEN_NAME_WIDTH = 140;
-/** The field round a name being written on the panel: how far it stands in from the nameplate's place, in UI units, and its quiet well, a share of the ink. */
-const FIELD = { inset: 1, well: 0.07 } as const;
 /** A resting bar stays inside a medium token's cell, and grows with a larger one as this share of it, up to a limit, in UI units. */
 const RESTING_BAR = { share: 0.78, least: 57, most: 112 } as const;
 /**
@@ -101,7 +100,7 @@ export class TokenUIRenderer implements HudInRoom {
   /** The panel under the name and bars of a hovered or selected token. */
   private readonly panel = new HudPanel();
   /** Where the parts below the token stand now. */
-  private layout: HudLayout = { nameY: 0, barTops: [], panel: null, bottom: 0 };
+  private layout: HudLayout = { nameY: 0, barTops: [], panel: null, field: null, bottom: 0 };
   /**
    * Asked as the panel opens, with how far it reaches from its token's middle: whether it stands over the
    * token instead of under it (`panelSide`). Without it a panel always hangs under its token.
@@ -177,6 +176,8 @@ export class TokenUIRenderer implements HudInRoom {
 
   // Name badge elements
   private nameBadge: Graphics;
+  /** The field on the panel while the name is written there. */
+  private readonly nameField = new Graphics({ zIndex: 1, visible: false });
   private nameText: Text;
   
   /** Writes the name in place. */
@@ -242,7 +243,7 @@ export class TokenUIRenderer implements HudInRoom {
     
     // Add all elements below the token in the correct order (no sorting needed)
     this.belowToken.addChild(this.panel.view); // z: 0 - the panel under all of it
-    this.belowToken.addChild(this.nameBadge); // z: 1 - name badge
+    this.belowToken.addChild(this.nameBadge, this.nameField); // z: 1 - name badge
     this.belowToken.addChild(this.nameText); // z: 2 - name text
     this.nameEditor = new NameEditor({
       doc, text: this.nameText, parent: this.belowToken, done: (name) => this.nameWritten(name),
@@ -413,19 +414,15 @@ export class TokenUIRenderer implements HudInRoom {
 
   /**
    * Draws the nameplate about its own middle: a pill round the name, whose face is the panel's once that is
-   * open, and while the name is written, a field in `accent`.
+   * open, and edged in `accent` while the name is written on it.
    */
   private drawNameplate(accent: number | null = null): void {
     const width = Math.max(this.nameText.getLocalBounds().width * NAMEPLATE_TEXT.textScale * this.writtenFit() + NAMEPLATE_TEXT.padding * 2, 40);
     this.nameplateHalfWidth = width / 2;
     if (!this.opensPanel()) this.restingNameHalf = width / 2;
     this.nameBadge.clear();
-    if (accent === null) drawRaised(this.nameBadge, { x: -width / 2, y: -NAMEPLATE_HEIGHT / 2, width, height: NAMEPLATE_HEIGHT });
-    else {
-      const height = NAMEPLATE_HEIGHT - 2 * FIELD.inset;
-      this.nameBadge.roundRect(FIELD.inset - width / 2, -height / 2, width - 2 * FIELD.inset, height, uiCorner(height / 2))
-        .fill({ color: canvasBadgeColors().stroke, alpha: FIELD.well }).stroke({ width: 1, color: accent });
-    }
+    drawRaised(this.nameBadge, { x: -width / 2, y: -NAMEPLATE_HEIGHT / 2, width, height: NAMEPLATE_HEIGHT });
+    if (accent !== null) this.nameBadge.roundRect(-width / 2, -NAMEPLATE_HEIGHT / 2, width, NAMEPLATE_HEIGHT, uiCorner(NAMEPLATE_HEIGHT / 2)).stroke({ width: 1, color: accent });
   }
 
   /** Writes the name as it fits: between the token's neighbours at rest, and over them while its panel is open. */
@@ -527,14 +524,11 @@ export class TokenUIRenderer implements HudInRoom {
     return this.isSelected && !this.isSelectedAlone;
   }
 
-  /** The panel of the selected token and its nameplate, in UI units below the token's bottom edge; null while it has none. */
-  public getPanel(): { box: PartBox; name: PartBox | null } | null {
+  /** The panel of the selected token and where its name is written on it, in UI units below the token's bottom edge; null while it has none. */
+  public getPanel(): SelectedPanel | null {
     if (!this.isSelectedAlone) return null;
-    const { panel, nameY } = this.layoutAt(1, 1, this.selectedScale());
-    if (!panel) return null;
-    const size = this.nameSize(this.selectedScale());
-    const [half, height] = [this.nameplateHalfWidth * size, NAMEPLATE_HEIGHT * size];
-    return { box: panel, name: this.fullName ? { x: -half, y: nameY - height / 2, width: 2 * half, height } : null };
+    const { panel, field } = this.layoutAt(1, 1, this.selectedScale());
+    return panel && { box: panel, name: field, writing: this.nameEditor.writing };
   }
 
   private layoutAt(panel: number, buttons: number, scale: number): HudLayout {
@@ -954,8 +948,10 @@ export class TokenUIRenderer implements HudInRoom {
     for (const part of [this.nameBadge, this.nameText]) part.position.y = layout.nameY;
     const shown = this.restingNameShows() ? 1 - onRing : onPanel;
     this.nameText.alpha = NAMEPLATE_TEXT.alpha * shown;
-    // The plate goes once the panel is there to take its place; a field being written in stays
-    this.nameBadge.alpha = this.nameEditor.writing ? shown : shown * Math.min(1, 2 * (1 - onPanel));
+    // The plate goes once the panel is there to take its place
+    this.nameBadge.alpha = shown * Math.min(1, 2 * (1 - onPanel));
+    this.nameField.visible = this.nameEditor.writing && onPanel > 0;
+    if (this.nameField.visible && layout.field) drawNameField(this.nameField, layout.field, canvasBadgeTheme().accent);
     this.showReadableName();
   }
 

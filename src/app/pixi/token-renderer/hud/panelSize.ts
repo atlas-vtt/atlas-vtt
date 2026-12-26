@@ -13,8 +13,10 @@ export const FINGER_STEPPER_SIZE = 20;
  */
 export const PANEL = {
   paddingTop: 3,
-  /** Over the nameplate, which has room of its own round the name. */
-  overName: 1,
+  /** The least round the field the name is written in. */
+  aroundName: 1.2,
+  /** And its least corner. */
+  leastCorner: 1.2,
   paddingBottom: 3,
   /** Beside the bars where no buttons stand, and beside the buttons. */
   sidePadding: 3,

@@ -1,6 +1,7 @@
 import { barDimensions } from '../../../styles/designTokens';
 import { NAMEPLATE_COVER, NAMEPLATE_HEIGHT } from '../tokenSizing';
 import type { PartBox } from '../../utils/uiParts';
+import type { NameField } from './nameField';
 import { PANEL, panelHalfWidth, panelRowHeight } from './panelSize';
 
 /**
@@ -19,7 +20,7 @@ export interface HudInput {
   bars: number;
   /** How much larger than its usual size the nameplate is drawn, to be read from far; 0 for a token without a name. */
   name: number;
-  /** Half the nameplate's width as it is drawn, in UI units: a panel is never narrower. */
+  /** Half the nameplate's width as it is drawn, in UI units: a panel has room for it. */
   nameHalf: number;
   /** The name shows at rest, too. */
   restingName: boolean;
@@ -41,6 +42,8 @@ export interface HudLayout {
   barTops: number[];
   /** The panel, where there is one to be: it needs a bar. */
   panel: PartBox | null;
+  /** Where the name is written on it; null without a panel or a name. */
+  field: NameField | null;
   /** Where the lowest part ends. */
   bottom: number;
 }
@@ -54,7 +57,7 @@ export function hudLayout({ bars, name, nameHalf, restingName, panel, buttons, s
   const plate = NAMEPLATE_HEIGHT * name * still;
   const plateBottom = name > 0 ? plate - NAMEPLATE_COVER * still : 0;
   const nameY = plateBottom - plate / 2;
-  if (bars === 0) return { nameY, barTops: [], panel: null, bottom: restingName ? plateBottom : 0 };
+  if (bars === 0) return { nameY, barTops: [], panel: null, field: null, bottom: restingName ? plateBottom : 0 };
 
   // The upper edge of the first bar as it is seen, which the panel's keeps
   const inset = (height - RESTING_BAR_HEIGHT) / 2;
@@ -64,13 +67,23 @@ export function hudLayout({ bars, name, nameHalf, restingName, panel, buttons, s
   const row = mix(PANEL.row, panelRowHeight(finger), buttons);
   const barTops = Array.from({ length: bars }, (_, i) =>
     mix(firstRest + i * (height + gap) * still, firstRow + i * (row + PANEL.rowGap) + (row - PANEL.row) / 2, panel));
-  const top = name > 0 ? plateBottom - plate - PANEL.overName : firstRow - PANEL.paddingTop;
+  // The name's field stands as far from the panel's edge as from the first bar, the name in its middle
+  const around = Math.max(firstRow - plateBottom, PANEL.aroundName);
+  const fieldFoot = firstRow - around;
+  const fieldTop = 2 * nameY - fieldFoot;
+  const top = name > 0 ? fieldTop - around : firstRow - PANEL.paddingTop;
   const panelBottom = firstRow + bars * row + (bars - 1) * PANEL.rowGap + PANEL.paddingBottom;
-  const half = Math.max(panelHalfWidth(finger, buttons), name > 0 ? nameHalf : 0);
+  const half = Math.max(panelHalfWidth(finger, buttons), name > 0 ? nameHalf + around : 0);
+  const fieldHeight = fieldFoot - fieldTop;
+  const corner = Math.min(PANEL.corner - around, fieldHeight - PANEL.leastCorner);
   return {
     nameY,
     barTops,
     panel: { x: -half, y: top, width: 2 * half, height: panelBottom - top },
+    field: name > 0 ? {
+      x: around - half, y: fieldTop, width: 2 * (half - around), height: fieldHeight,
+      corner, footCorner: Math.min(corner, Math.max(PANEL.leastCorner, fieldHeight - corner)),
+    } : null,
     bottom: mix(firstRest + (bars - 1) * (height + gap) * still + height, panelBottom, panel),
   };
 }
