@@ -7,7 +7,7 @@ import { Button } from '../../../../packages/components/primitives/button';
 import { useDialogEscape } from '../../../../packages/components/primitives/useDialogEscape';
 import { pickFiles } from '../../../../ringPanel/pickFiles';
 import { moodCrestPath, moodIcon, moodTone } from '../../../../soundLibrary/moodLook';
-import { moodFolderCoverSrc, storeMoodFolderCover, type MoodFolderLook } from '../../../../soundLibrary/moodFolderMeta';
+import { moodFolderCoverSrc, normalizeMoodFolderCover, storeMoodFolderCover, type MoodFolderLook } from '../../../../soundLibrary/moodFolderMeta';
 import type { Mood } from '../../../../sound/soundTypes';
 import { WIDGET_ICON_VIEW_BOX } from '../../../../types/widgetIcons';
 import { showNotice } from '../../../../ui/notice';
@@ -43,7 +43,7 @@ export function MoodFolderEditPopover({ app, folderName, look, anchor, onClose, 
   const tone = moodTone(iconLook);
 
   const save = (): void => {
-    const picture = cover.trim();
+    const picture = normalizeMoodFolderCover(app, cover);
     onSave({
       ...(art.icon !== undefined && { icon: art.icon }),
       ...(art.tone !== undefined && { tone: art.tone }),
