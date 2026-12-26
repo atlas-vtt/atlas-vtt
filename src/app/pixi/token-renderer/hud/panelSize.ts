@@ -8,14 +8,15 @@ import { barDimensions } from '../../../styles/designTokens';
 export const FINGER_STEPPER_SIZE = 20;
 
 /**
- * The panel under a token that is hovered or selected: its name, then a row per bar, whose numbers are in it. In UI units.
+ * The panel of a token that is hovered or selected: its name, then a row per bar, whose numbers are in it. In UI units.
  * The selected token's has a - and a + at the ends of each row.
- * With a name and two bars it is as tall as the two wheels of a side (`wheelGeometry`), which share its edges.
  */
 export const PANEL = {
-  /** The least from the token's edge to the panel. */
-  clearance: 6.5,
   paddingTop: 3,
+  /** The least round the field the name is written in. */
+  aroundName: 1.2,
+  /** And its least corner. */
+  leastCorner: 1.2,
   paddingBottom: 3,
   /** Beside the bars where no buttons stand, and beside the buttons. */
   sidePadding: 3,
@@ -23,8 +24,6 @@ export const PANEL = {
   barWidth: 56,
   /** Between a bar and the button at its end. */
   buttonGap: 2,
-  nameRow: 8,
-  nameGap: 1.6,
   /** A bar's height, and a finger's, whose row is taller still for the buttons. */
   row: 10,
   largeBar: 14,
@@ -42,11 +41,6 @@ export function panelHalfWidth(finger: boolean, buttons: number): number {
   const withButtons = PANEL.buttonGap + panelButtonSize(finger) + PANEL.buttonPadding;
   return PANEL.barWidth / 2 + PANEL.sidePadding + (withButtons - PANEL.sidePadding) * buttons;
 }
-/** The room for a name on the panel, nearly all of its width: `buttons` of the way from none to having its buttons. */
-export const panelNameWidth = (buttons: number): number => 2 * panelHalfWidth(false, buttons) - 2 * PANEL.corner;
 
-/** A name on the panel, 12 pixels on screen: in UI units per pixel of its style. */
-export const PANEL_NAME_SCALE = 0.222;
-/** And as much larger on a finger's panel; a number in the wheels beside it is as much larger than on a mouse's. */
-export const LARGE_NAME = 1.17;
+/** How much larger than on a mouse's panel a number is written in the wheels beside a finger's. */
 export const LARGE_WHEEL_NUMBER = 1.1;

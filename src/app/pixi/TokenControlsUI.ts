@@ -10,10 +10,10 @@ import type { ResourceBarHitArea } from './ResourceBarHitArea';
 import { destroyTree } from './utils/destroyTree';
 import type { ResourceSlot } from './token-renderer/resources/ResourceStack';
 import { GaugeControls } from './token-renderer/hud/GaugeControls';
-import type { HudAnchors } from './token-renderer/hud/hudParts';
+import type { HudAnchors, SelectedPanel } from './token-renderer/hud/hudParts';
+import { drawNameField } from './token-renderer/hud/nameField';
 import { canvasBadgeColors } from './utils/canvasBadgeColors';
-import { uiCorner } from './utils/squareCorners';
-import type { PartBox } from './utils/uiParts';
+import { squareCorners } from './utils/squareCorners';
 import { deviceProfile } from '../platform/deviceProfile';
 import type { ResourceDefsProvider } from '../resources/resourceTypes';
 import { resourceUpdate, withCurrent } from '../resources/resourceValues';
@@ -32,6 +32,13 @@ interface EditedResource {
 
 /** Token UI layer: above every token (zIndex 0), so a neighbour never covers a selected token's controls. */
 export const TOKEN_UI_Z_INDEX = 100;
+
+/** What of a panel its controls are laid out and drawn for. */
+function panelKey(panel: SelectedPanel | null): string {
+  const { box, name, writing } = panel ?? {};
+  const numbers = [box?.x, box?.y, box?.height, name?.y, name?.height].map((n) => n?.toFixed(2) ?? '');
+  return [...numbers, writing, squareCorners(), canvasBadgeColors().stroke].join('|');
+}
 
 export class TokenControlsUI {
   private container: Container;
@@ -52,7 +59,7 @@ export class TokenControlsUI {
   /** Where a token's bars and its wheels hang from, from its `TokenUIRenderer`: its controls hang from there too. */
   public anchorsProvider: (tokenId: string) => HudAnchors | null = () => null;
   /** The panel a token's bars lie on, from its `TokenUIRenderer`: a press on it is not one on the map under it. */
-  public panelProvider: (tokenId: string) => { box: PartBox; name: PartBox | null } | null = () => null;
+  public panelProvider: (tokenId: string) => SelectedPanel | null = () => null;
   /** Whether the buttons are a finger's: larger, and laid out to fit (`stepperLayout`). Follows the device's pointer. */
   public fingerButtons: () => boolean = () => deviceProfile().pointer === 'coarse';
   private readonly stopPointerWatch: () => void;
@@ -84,6 +91,9 @@ export class TokenControlsUI {
   });
   /** The name on the panel, which a press writes anew. */
   private readonly nameField = actsOnPress(new Graphics({ label: 'hudName', eventMode: 'static', cursor: 'text', alpha: 0 }));
+  private nameHovered = false;
+  /** The panel the controls were last laid out on. */
+  private laidOutOn = '';
   /** Starts writing the name of a token on its panel. */
   public onNamePress: (tokenId: string) => void = () => undefined;
 
@@ -99,13 +109,11 @@ export class TokenControlsUI {
     this.container.zIndex = TOKEN_UI_Z_INDEX;
     this.container.addChild(this.gauges.below, this.gauges.beside, this.gauges.leftOf);
     this.gauges.below.addChild(this.nameField);
-    this.nameField.on('pointerover', () => { this.nameField.alpha = 1; });
-    this.nameField.on('pointerout', () => { this.nameField.alpha = 0; });
+    this.nameField.on('pointerover', () => this.lightName(true));
+    this.nameField.on('pointerout', () => this.lightName(false));
     this.nameField.on('pointerdown', (e) => {
       e.preventDefault(); // Keep the canvas's default focus from stealing the name's
       e.stopPropagation();
-      // The field being written in has a well of its own
-      this.nameField.alpha = 0;
       if (this.currentTokenId) this.onNamePress(this.currentTokenId);
     });
 
@@ -194,6 +202,8 @@ export class TokenControlsUI {
   public hide(): void {
     this.currentTokenId = null;
     this.container.visible = false;
+    // Hidden under the pointer, it never hears it leave
+    this.lightName(false);
     this.editor?.close();
     this.gauges.hide();
     this.edited.clear();
@@ -217,6 +227,8 @@ export class TokenControlsUI {
   public setScaleFor(tokenId: string, uiScale: number): void {
     if (tokenId !== this.currentTokenId) return;
     this.setScale(uiScale);
+    // A name written anew, or shown whole where it was cut, may have made the panel another
+    if (panelKey(this.panelProvider(tokenId)) !== this.laidOutOn) this.layOutButtons();
     this.followEditor?.();
   }
 
@@ -249,12 +261,18 @@ export class TokenControlsUI {
     const token = tokenId ? mapTokens(levelObjects(this.store.getState()))[tokenId] as Character | undefined : undefined;
     if (!tokenId || !token) return;
     const panel = this.panelProvider(tokenId);
+    this.laidOutOn = panelKey(panel);
     this.nameField.visible = Boolean(panel?.name);
-    if (panel?.name) {
-      const { x, y, width, height } = panel.name;
-      this.nameField.clear().roundRect(x, y, width, height, uiCorner(height / 2)).fill({ color: canvasBadgeColors().stroke, alpha: 0.09 });
-    }
+    if (panel?.name) drawNameField(this.nameField, panel.name);
+    this.lightName(this.nameHovered);
     this.updateButtons(token);
+  }
+
+  /** Lights the name under the pointer; while it is written its field shows by itself (`TokenUIRenderer`). */
+  private lightName(hovered: boolean): void {
+    this.nameHovered = hovered;
+    const writing = this.currentTokenId !== null && this.panelProvider(this.currentTokenId)?.writing === true;
+    this.nameField.alpha = hovered && !writing ? 1 : 0;
   }
 
   /** Binds the controls of every resource `token` shows. */

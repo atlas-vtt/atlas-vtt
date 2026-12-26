@@ -169,7 +169,10 @@ export class GaugeFill {
     for (const spring of [this.front, this.heat]) spring.step(seconds);
     if (points) this.embers.step(seconds);
     else if (this.hold === 0) this.lost.step(seconds);
-    if (!this.beat.settled) this.onBeat?.(this.beat.step(seconds));
+    if (!this.beat.settled) {
+      const beat = this.beat.step(seconds);
+      this.onBeat?.(beat);
+    }
     const gone = points ? this.embers.settled : this.hold === 0 && this.lost.settled;
     if (gone) this.lost.jumpTo(0);
     if (gone && [this.front, this.heat, this.beat].every(({ settled }) => settled)) {

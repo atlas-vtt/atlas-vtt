@@ -51,8 +51,7 @@ function tokenTarget(id: string, group: Partial<TokenGroupContainer> & Container
   const { x, y } = group.position;
   const bars = sources.bars(id);
   const halfWidth = Math.max(tokenSize / 2, bars.halfWidth);
-  const rise = bars.rise ?? 0;
-  const extent = bars.reach > 0 || rise > 0 ? { x: x - halfWidth, y: y - tokenSize / 2 - rise, width: 2 * halfWidth, height: tokenSize + rise + bars.reach } : undefined;
+  const extent = bars.reach > 0 ? { x: x - halfWidth, y: y - tokenSize / 2, width: 2 * halfWidth, height: tokenSize + bars.reach } : undefined;
   return { id, x, y, outline, extent, handles: bars.handles };
 }
 

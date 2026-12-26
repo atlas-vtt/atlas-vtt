@@ -210,6 +210,16 @@ describe('a resource gauge that changes', () => {
     expect(paint).toHaveBeenLastCalledWith(fill.view, 0, 1, GREEN, 1);
   });
 
+  it('comes to rest without a number beside it to beat, too', () => {
+    const { ticker, advance } = manualTicker();
+    const still = ticker.count;
+    const fill = new GaugeFill(() => undefined, () => undefined, ticker);
+    for (const share of [0.8, 0.3, 0.6]) fill.set(bar(share), true);
+    expect(ticker.count).toBe(still + 1);
+    for (let i = 0; i < 180; i++) advance(16);
+    expect(ticker.count).toBe(still);
+  });
+
   it('stops stepping once it is gone', () => {
     const { fill, stepping } = gauge();
     fill.set(bar(1), true);

@@ -152,7 +152,7 @@ describe('the desktop menus of what is selected', () => {
     const rows = rightClick('crate') as { item?: string; icon?: string }[];
     remove();
     const at = rows.findIndex((row) => row.item === 'Frame this token');
-    expect(rows[at]).toEqual({ item: 'Frame this token', icon: 'frame' });
+    expect(rows[at]).toEqual({ item: 'Frame this token', icon: 'frame', leading: true });
     // Everything else is as it was, and Delete stays last.
     expect(rows.filter((_, index) => index !== at)).toEqual(before);
     expect(JSON.stringify(rows.at(-1))).toContain('Delete');

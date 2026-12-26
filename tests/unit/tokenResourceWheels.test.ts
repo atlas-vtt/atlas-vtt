@@ -202,18 +202,20 @@ describe('resource wheels on a token', () => {
     } finally { ui.destroy(); }
   });
 
-  it('keeps the wheels where they are however long the name is: the panel cuts it to its room', () => {
+  it('keeps the wheels at the panel\'s sides however long the name on it is, which is cut to about its width', () => {
     const { ui } = tokenUI({ zoom: 1 });
     try {
       ui.update({ ...hero, name: 'Orc', showNameplate: true }, 62);
       ui.setSelectionState(true);
       settle();
       const short = beside(ui).position.x;
-      ui.update({ ...hero, name: 'Ancient Red Dragon of the Northern Wastes', showNameplate: true }, 62);
+      ui.update({ ...hero, name: 'Ancient Red Dragon of the Northern Wastes and of the Frozen Sea', showNameplate: true }, 62);
       expect(beside(ui).position.x).toBe(short);
       expect(leftOf(ui).position.x).toBeCloseTo(-short);
       const written = ui.getContainer().children[0]!.children.find((child): child is Text => child instanceof Text)!;
       expect(written.text).toMatch(/^Ancient.*\u2026$/);
+      const { box, name } = ui.getPanel()!;
+      expect(name!.width).toBeLessThanOrEqual(box.width);
     } finally { ui.destroy(); }
   });
 

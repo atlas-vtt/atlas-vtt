@@ -468,7 +468,7 @@ export class UIManager {
       ? [...(this.tokenRotationUI?.getHandles() ?? []), ...(this.tokenResizeUI?.getHandles() ?? [])].filter(({ visible, parent }) => visible && parent !== null)
         .map(({ x, y, scale }) => ({ x, y, radius: (RESIZE_HANDLE_SIZE / 2) * scale.x }))
       : [];
-    return { halfWidth: ui?.getBarsHalfWidth() ?? 0, reach: ui?.getBarsReach() ?? 0, rise: ui?.barsRise() ?? 0, handles };
+    return { halfWidth: ui?.getBarsHalfWidth() ?? 0, reach: ui?.getBarsReach() ?? 0, handles };
   }
 
   private updateAllTokenSettings(): void {
