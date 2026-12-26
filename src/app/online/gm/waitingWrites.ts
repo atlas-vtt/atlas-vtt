@@ -88,13 +88,18 @@ export class WaitingWrites {
   }
 
   private flush(): void {
-    while (!isHistoryTransactionOpen(this.store)) {
-      const next = this.queue.shift();
-      if (next === undefined) break;
-      if (this.timers.now() > next.until) next.asked.missed?.();
-      else next.asked.write();
+    try {
+      while (!isHistoryTransactionOpen(this.store)) {
+        const next = this.queue.shift();
+        if (next === undefined) break;
+        if (this.timers.now() > next.until) next.asked.missed?.();
+        else next.asked.write();
+      }
+    } finally {
+      // A write that failed holds up none behind it
+      if (this.queue.length > 0 && !isHistoryTransactionOpen(this.store)) this.schedule();
+      this.rest();
     }
-    this.rest();
   }
 
   /** Nothing waits any more: neither does the clock run nor is the history heard. */
