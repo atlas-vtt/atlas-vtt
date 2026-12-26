@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setPlayerTokenSource } from '../../../../src/app/characters/playerTokens';
 import type { ObservedStore, SceneState } from '../../../../src/app/online/gm/atlasView.ts';
 import type { MapCanvas } from '../../../../src/app/online/gm/mapView.ts';
 import { SceneSignal, type SceneChange, type SceneSources } from '../../../../src/app/online/gm/sceneSignal.ts';
@@ -62,6 +63,7 @@ function setup(): {
 }
 
 afterEach(() => {
+  setPlayerTokenSource(null);
   vi.restoreAllMocks();
 });
 
@@ -98,6 +100,19 @@ describe('online scene sources', () => {
     await Promise.resolve();
     expect(told).toEqual(['atlas']);
     uninstall();
+    stop();
+  });
+
+  it('signals an atlas change when whose tokens are the players\' changes, which decides their side', async () => {
+    const { told, listen } = setup();
+    let tell: () => void = () => undefined;
+    setPlayerTokenSource({ isPlayers: () => true, isCharacter: () => true, subscribe: (listener) => { tell = listener; return () => undefined; } });
+    const stop = listen();
+    await Promise.resolve();
+    told.length = 0;
+    tell();
+    await Promise.resolve();
+    expect(told).toEqual(['atlas']);
     stop();
   });
 

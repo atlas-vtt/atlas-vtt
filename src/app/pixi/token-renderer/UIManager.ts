@@ -27,6 +27,7 @@ import { viewportDocument } from '../utils/viewportDocument';
 import { RESIZE_HANDLE_SIZE, restingTokenUIScale } from './tokenSizing';
 import { levelObjects } from '../../levels/levelObjects';
 import { mapTokens } from '../../tokens/offMap';
+import type { Box } from '../../vision/polygonBounds';
 
 const isFinger = (): boolean => deviceProfile().pointer === 'coarse';
 
@@ -427,8 +428,8 @@ export class UIManager {
     return (): void => undefined;
   }
 
-  /** The tokens' HUDs for the players' frame, as they may read them and of the tokens they see. */
-  getPlayerViewLayers(players: NonNullable<PlayersMayRead>, isSeen: (tokenId: string) => boolean = () => true): LayerVisibility[] {
+  /** The tokens' HUDs for the players' frame of `frame` in the world (all of it for null), as they may read them and of the tokens they see. */
+  getPlayerViewLayers(players: NonNullable<PlayersMayRead>, isSeen: (tokenId: string) => boolean = () => true, frame: Box | null = null): LayerVisibility[] {
     const huds = this.playerHuds ??= this.makePlayerHuds();
     const tokens = mapTokens(levelObjects(this.store.getState()));
     for (const tokenId of this.huds.ids) {
@@ -436,9 +437,15 @@ export class UIManager {
       const sprite = this.getTokenSprite(tokenId);
       if (!token || token.kind !== 'character' || !sprite) continue;
       huds.show(tokenId, sprite.visible && !token.isHidden && isSeen(tokenId));
-      // A token the view's culler leaves out is in no picture: its players' HUD is brought up to date once it comes into view.
-      if (sprite.renderable || !huds.of(tokenId)) huds.draw(token, sprite.tokenSize || 70, players);
+      const size = sprite.tokenSize || 70;
+      const drawn = sprite.renderable || huds.drawnFrom(tokenId) !== token;
+      if (drawn) huds.draw(token, size, players);
       huds.place(tokenId, sprite.position.x, sprite.position.y);
+      // The view's culler measures a token by the GM's HUD; the players' may reach farther (wheels at rest, bars the GM hides), so one it leaves out shows where it reaches into the frame, drawn anew first
+      const shown = sprite.renderable || frame === null || huds.reaches(tokenId, frame);
+      if (shown && !drawn) huds.draw(token, size, players);
+      const container = huds.of(tokenId)?.getContainer();
+      if (container) container.renderable = shown;
     }
     const dmControls: Container[] = [
       ...(this.tokenControlsUI ? [this.tokenControlsUI.getContainer()] : []),

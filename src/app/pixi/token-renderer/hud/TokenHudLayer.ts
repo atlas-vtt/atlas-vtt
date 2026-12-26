@@ -7,6 +7,8 @@ import type { BaseToken, Character } from '../../../types';
 import type { ConditionDefinition } from '../../../types/collectionSettingsTypes';
 import { TokenUIRenderer } from '../../TokenUIRenderer';
 import { destroyTree } from '../../utils/destroyTree';
+import { boxesMeet } from '../../utils/shownView';
+import type { Box } from '../../../vision/polygonBounds';
 import { HudRoom } from './HudRoom';
 import type { PanelReach } from './panelSide';
 
@@ -40,6 +42,10 @@ interface Hud {
   readonly ui: TokenUIRenderer;
   x: number;
   y: number;
+  /** The token it was last drawn from. */
+  from: BaseToken | null;
+  /** The box around its place it takes as last drawn; null until measured again. */
+  extent: Box | null;
 }
 
 /**
@@ -78,9 +84,29 @@ export class TokenHudLayer {
 
   /** Draws the HUD of `token`, whose art is `size` world units wide, as `players` may read it, or whole. */
   draw(token: BaseToken & Partial<Character>, size: number, players: PlayersMayRead): TokenUIRenderer {
-    const { ui } = this.huds.get(token.id) ?? this.make(token.id);
-    if (players ? ui.update(token, size, players) : ui.update(token, size)) this.room.changed();
-    return ui;
+    const hud = this.huds.get(token.id) ?? this.make(token.id);
+    hud.from = token;
+    if (!(players ? hud.ui.update(token, size, players) : hud.ui.update(token, size))) return hud.ui;
+    hud.extent = null;
+    this.room.changed();
+    return hud.ui;
+  }
+
+  /** The token a HUD was last drawn from; undefined for one without. */
+  drawnFrom(tokenId: string): BaseToken | null | undefined {
+    return this.huds.get(tokenId)?.from;
+  }
+
+  /** Whether a token's HUD, as last drawn and where it was last placed, takes any of `box` of the world. */
+  reaches(tokenId: string, box: Box): boolean {
+    const hud = this.huds.get(tokenId);
+    if (!hud) return false;
+    if (!hud.extent) {
+      const { minX, minY, maxX, maxY } = hud.ui.getContainer().getLocalBounds();
+      hud.extent = { minX, minY, maxX, maxY };
+    }
+    const { minX, minY, maxX, maxY } = hud.extent;
+    return boxesMeet(box, { minX: hud.x + minX, minY: hud.y + minY, maxX: hud.x + maxX, maxY: hud.y + maxY });
   }
 
   /** A token is drawn at a place on the map. */
@@ -122,7 +148,10 @@ export class TokenHudLayer {
 
   /** The map is drawn at another size. */
   zoomed(): void {
-    for (const { ui } of this.huds.values()) ui.refreshScale();
+    for (const hud of this.huds.values()) {
+      hud.ui.refreshScale();
+      hud.extent = null;
+    }
   }
 
   /** The tokens changed in a way that says who stands below whom. */
@@ -156,7 +185,7 @@ export class TokenHudLayer {
   private make(tokenId: string): Hud {
     const { view } = this;
     const ui = new TokenUIRenderer(view.store, view.ticker, view.doc);
-    const hud: Hud = { ui, x: 0, y: 0 };
+    const hud: Hud = { ui, x: 0, y: 0, from: null, extent: null };
     ui.resourceDefsProvider = () => view.resources(tokenId);
     ui.conditionDefsProvider = () => view.conditions(tokenId);
     ui.measurementProvider = () => view.measurement();

@@ -11,6 +11,7 @@ import { followMapCorners, sharedMapTheme } from './mapTheme.ts';
 import type { Follow, SceneSources } from './sceneSignal.ts';
 import { COLLECTION_SETTINGS_CHANGED, REFRESH_ASSETS } from '../../services/assetEvents';
 import { lookSource } from '../../tokenLooks/lookSource';
+import { subscribePlayerTokens } from '../../characters/playerTokens';
 
 /** `follow` heard only where `read` gives another text than at its last change: Atlas tells of every setting, players' pictures read a few. */
 function whenRead(read: () => string, follow: Follow): Follow {
@@ -48,7 +49,7 @@ function onAssetIndexReady(app: App): Follow {
  * Atlas's settings for the players' view (the table's controls the signal reads itself), the map's rules
  * (measurement, senses, conditions, resources, dice, movement), the looks tokens wear, the characters' statblocks (their dice
  * sets), the creature index (speeds read from statblocks), the asset index (which statblock a library
- * token links) and the theme (`accent` and `mapTheme`, which only read it). A new input is one more entry here.
+ * token links), whose tokens are the players' and the theme (`accent` and `mapTheme`, which only read it). A new input is one more entry here.
  */
 export function sceneSources(app: App, store: ObservedStore, renderer: MapCanvas, accent: () => string | null): SceneSources {
   return {
@@ -68,6 +69,8 @@ export function sceneSources(app: App, store: ObservedStore, renderer: MapCanvas
       onWorkspace(app, REFRESH_ASSETS),
       // The rings and looks tokens wear: their library tokens', the ring library's, the default ring.
       (listener) => lookSource.onChange(() => listener()),
+      // Whose tokens are the players' (the library's player characters, what a campaign's players were given), which decides their side.
+      subscribePlayerTokens,
       (listener) => {
         const ref = app.workspace.on('css-change', listener);
         return () => app.workspace.offref(ref);

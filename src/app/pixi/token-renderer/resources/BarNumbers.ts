@@ -59,9 +59,12 @@ export class BarNumbers extends Container {
 
   /** Stands in the middle of `well`, `scale` large and `alpha` strong, on a fill that takes `share` of it; `deep` is its colour where that carries white numbers, else null. */
   place(well: PartBox, scale: number, alpha: number, share: number, deep: number | null): void {
-    this.position.y = well.y + well.height / 2;
     this.alpha = alpha;
-    this.splitAt(isDarkTheme() || alpha === 0 || deep === null ? null : well.x + well.width * share);
+    // PIXI draws a part of no alpha like any other, on a map of tokens hundreds of times; the next place that shows it places all of it
+    this.renderable = alpha > 0;
+    if (alpha === 0) return;
+    this.position.y = well.y + well.height / 2;
+    this.splitAt(isDarkTheme() || deep === null ? null : well.x + well.width * share);
     if (deep !== null) this.onFill?.label.setGround(deep);
     for (const label of this.labels()) label.scale.set(scale);
   }

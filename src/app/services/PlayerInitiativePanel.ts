@@ -18,6 +18,7 @@ import { playerCardKey } from './playerInitiativeCard';
 import { PlayerInitiativeStage } from './playerInitiativeStage';
 import { cardArtOf, type CardArt } from '../initiative/art/cardArt';
 import { lookSource } from '../tokenLooks/lookSource';
+import { subscribePlayerTokens } from '../characters/playerTokens';
 
 /** What of the GM's layout the list is drawn by: drawn anew when it changes. */
 const layoutKey = ({ fromTurn, edges, facesPlayers }: InitiativeLayout): string => [fromTurn, facesPlayers, ...edges].join();
@@ -59,6 +60,7 @@ export class PlayerInitiativePanel extends PlayerSceneOverlay<InitiativeScene> {
   private readonly stopTheme: () => void;
   private readonly stopRules: () => void;
   private readonly stopLooks: () => void;
+  private readonly stopPlayerTokens: () => void;
   /** The theme's ivy was lent to the lists' container; read again with each scene presented and when the theme changes. */
   private ivyLent = false;
   /** How the lists come, go and move (`PlayerInitiativeStage`), as on the online player page. */
@@ -91,6 +93,8 @@ export class PlayerInitiativePanel extends PlayerSceneOverlay<InitiativeScene> {
     this.stopRules = onMapRulesChange(app, 'any', () => this.reselect());
     // The cards show the tokens' bare art, which their looks name
     this.stopLooks = lookSource.onChange(() => this.reselect());
+    // Whose tokens are the players' decides their side, and with it whose hit points players see
+    this.stopPlayerTokens = subscribePlayerTokens(() => this.reselect());
   }
 
   /** Draws anew, the lists gliding from where they stood (`PlayerInitiativeStage.glide`). */
@@ -105,6 +109,7 @@ export class PlayerInitiativePanel extends PlayerSceneOverlay<InitiativeScene> {
     this.stopTheme();
     this.stopRules();
     this.stopLooks();
+    this.stopPlayerTokens();
     super.destroy();
   }
 
