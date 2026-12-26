@@ -58,7 +58,7 @@ $link-height: 32px;
   }
 
   .atlas-updates__heading {
-    margin: $spacing-xs $spacing-s 0;
+    margin: $spacing-s $spacing-s 0;
     font-size: $font-ui-medium;
     font-weight: $font-weight-semibold;
     color: var(--text-normal);
@@ -186,8 +186,8 @@ $link-height: 32px;
   .atlas-updates__header {
     @include atlas-sidebar-dialog-header($stack-below, $container);
     justify-content: flex-start;
-    // Clear of Obsidian's close button, which stands in the window's corner.
-    padding-inline-end: calc(#{$close-button-size} + #{$close-button-gap} + #{$spacing-s});
+    // The icon stands as far from the top as from the side; the end is clear of Obsidian's close button in the corner.
+    padding: $spacing-l calc(#{$close-button-size} + #{$close-button-gap} + #{$spacing-s}) $spacing-s $spacing-l;
   }
 
   .atlas-updates__title {

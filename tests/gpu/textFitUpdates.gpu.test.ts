@@ -50,6 +50,7 @@ async function openWindow(initialId: string | null, solo: boolean): Promise<Elem
   const actions: UpdatesActions = { checkAgain: () => undefined, install: () => undefined, updateAtlas: () => undefined, setShowAfterUpdates: () => undefined, close: () => undefined };
   render(h('div', { className: 'modal-container' },
     h('div', { className: 'modal atlas-vtt-plugin atlas-native-modal atlas-updates-modal', style: { position: 'relative' } },
+      h('div', { className: 'modal-close-button' }), h('div', { className: 'modal-header' }, h('div', { className: 'modal-title' })),
       h('div', { className: 'modal-content' }, h(UpdatesWindow, { store, fetched, actions, initialId })))));
   await act(async () => { await settle(); });
   // Earlier versions open, so their link and notes are measured too.
@@ -77,7 +78,8 @@ const STATES: ReadonlyArray<{ name: string; id: string | null; solo: boolean }> 
 
 describe('the updates window fits every language', () => {
   const style = document.createElement('style');
-  style.textContent = THEME + css;
+  // Obsidian centres what stands in a button.
+  style.textContent = `button { display: inline-flex; align-items: center; justify-content: center; }${THEME}${css}`;
 
   beforeAll(() => { MotionGlobalConfig.skipAnimations = true; });
   afterAll(() => {
@@ -92,6 +94,18 @@ describe('the updates window fits every language', () => {
     cleanup();
     companions.clear();
     style.remove();
+  });
+
+  it("fills Obsidian's modal from edge to edge, with every entry at the sidebar's start", async () => {
+    await page.viewport(1440, 900);
+    const root = await openWindow('atlas-vtt', false);
+    const box = (selector: string): DOMRect => root.querySelector(selector)!.getBoundingClientRect();
+    const frame = root.getBoundingClientRect();
+    expect(box('.atlas-updates__side').top - frame.top).toBeLessThan(3);
+    expect(frame.bottom - box('.atlas-updates__footer').bottom).toBeLessThan(3);
+    const starts = [...root.querySelectorAll('.atlas-updates__entry')].map((entry) => entry.firstElementChild!.getBoundingClientRect().left - entry.getBoundingClientRect().left);
+    expect(starts).toHaveLength(4);
+    for (const start of starts) expect(start).toBeLessThan(12);
   });
 
   for (const language of LANGUAGES) {
