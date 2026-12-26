@@ -2,7 +2,7 @@ import type { AccountApi } from '../account/AccountControl.ts';
 import type { AccountView } from '../account/accountView.ts';
 import type { AccountInfo } from '../account/relayAccount.ts';
 import { signInActions, signInPrompt, SIGN_IN_TO_HOST, type SignInActions, type SignInPrompt } from '../account/signInPrompt.ts';
-import { openUpdate } from '../../../updates/updateNotice';
+import { openUpdate } from '../../../updates/pluginPages';
 import { OUTDATED_TEXT } from '../gmLevel.ts';
 import { tableEndText, type LostTable } from '../tableEnd.ts';
 import { renderCampaignPicker, type CampaignPick, type CampaignPickerActions } from './campaignPicker.ts';

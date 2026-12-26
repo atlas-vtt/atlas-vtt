@@ -19,5 +19,5 @@ export const command: Translation = {
   'command.toggleDiceLog': 'Tischprotokoll ein-/ausblenden',
   'command.toggleInitiativeTracker': 'Initiativeleiste ein-/ausblenden',
   'command.toggleLootRoller': 'Zufallstabellen ein-/ausblenden',
-  'command.viewChangelog': 'Änderungsprotokoll anzeigen',
+  'command.viewChangelog': 'Updates ansehen',
 };

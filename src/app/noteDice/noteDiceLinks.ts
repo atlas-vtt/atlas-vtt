@@ -5,8 +5,8 @@ import { writtenSide } from '../tools/writtenAdvantage';
 /** Atlas' statblocks, which link and roll their own dice with what they know of the creature. */
 export const STATBLOCK_SURFACES = '.atlas-statblock, .atlas-statblock-fence, .atlas-sb-markdown';
 
-/** Where a note's text holds no rolls: links, controls, code, what is being edited, statblocks, Atlas' release notes. */
-const SKIPPED = `a, button, input, textarea, select, pre, code, svg, [contenteditable], .atlas-changelog-markdown, ${STATBLOCK_SURFACES}`;
+/** Where a note's text holds no rolls: links, controls, code, what is being edited, statblocks. */
+const SKIPPED = `a, button, input, textarea, select, pre, code, svg, [contenteditable], ${STATBLOCK_SURFACES}`;
 
 /** The inline syntax of Obsidian's Dice Roller plugin, which Fantasy Statblocks writes too: `dice: 2d6+3`. */
 const DICE_PREFIX = /^[ \t]*dice:[ \t]?/i;

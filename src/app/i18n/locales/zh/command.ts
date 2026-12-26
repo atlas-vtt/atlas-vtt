@@ -16,7 +16,7 @@ export const command: Translation = {
   'command.toggleDiceLog': '开关桌面记录',
   'command.toggleInitiativeTracker': '开关先攻追踪',
   'command.toggleLootRoller': '开关随机表',
-  'command.viewChangelog': '查看更新日志',
+  'command.viewChangelog': '查看更新',
   'command.newStatblockTemplate': '新建数据卡模板',
   'command.generateDungeon': '生成地下城',
   'command.giveNoteAsAbility': '将此笔记作为能力给予角色',

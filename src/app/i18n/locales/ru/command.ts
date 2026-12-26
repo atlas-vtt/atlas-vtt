@@ -15,7 +15,7 @@ export const command: Translation = {
   'command.toggleDiceLog': 'Показать/скрыть журнал стола',
   'command.toggleInitiativeTracker': 'Показать/скрыть трекер инициативы',
   'command.toggleLootRoller': 'Показать/скрыть случайные таблицы',
-  'command.viewChangelog': 'Открыть список изменений',
+  'command.viewChangelog': 'Открыть обновления',
   'command.openPlayerWindow': 'Открыть окно игроков',
   'command.generateDungeon': 'Сгенерировать подземелье',
   'command.giveNoteAsAbility': 'Дать эту заметку персонажу как способность',

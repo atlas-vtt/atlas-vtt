@@ -1,7 +1,7 @@
 import type { Translation } from '../../types';
 
 export const command = {
-  'command.newStatblockTemplate': 'Nuovo modello di statblock',
+  "command.newStatblockTemplate": "Nuovo modello di statblock",
   "command.cleanUpMissingAssets": "Rimuovi riferimenti alle risorse mancanti nella mappa attuale",
   "command.createTokenFromStatblock": "Crea token dall’immagine di uno statblock",
   "command.dismissImageFromPlayerView": "Nascondi immagine nella vista giocatori",
@@ -15,9 +15,9 @@ export const command = {
   "command.toggleDiceLog": "Mostra/nascondi registro del tavolo",
   "command.toggleInitiativeTracker": "Mostra/nascondi indicatore di iniziativa",
   "command.toggleLootRoller": "Mostra/nascondi tabelle casuali",
-  "command.viewChangelog": "Mostra note di versione",
+  "command.viewChangelog": "Mostra aggiornamenti",
   "command.openAtlas": "Apri Atlas VTT",
   "command.generateDungeon": "Genera dungeon",
-  'command.giveNoteAsAbility': 'Assegna questa nota a un personaggio come capacità',
+  "command.giveNoteAsAbility": "Assegna questa nota a un personaggio come capacità",
   "command.openSceneBrowser": "Apri gestione risorse",
 } satisfies Translation;

@@ -19,5 +19,5 @@ export const command: Translation = {
   'command.toggleDiceLog': 'Mostrar/ocultar el registro de la mesa',
   'command.toggleInitiativeTracker': 'Mostrar/ocultar registro de iniciativa',
   'command.toggleLootRoller': 'Mostrar/ocultar tablas aleatorias',
-  'command.viewChangelog': 'Ver registro de cambios',
+  'command.viewChangelog': 'Ver actualizaciones',
 };

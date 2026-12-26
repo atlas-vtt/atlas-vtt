@@ -1,5 +1,5 @@
 import React from 'react';
-import { parseBlocks, type Block, type Inline } from './noteMarkdown';
+import { parseBlocks, type Block, type Inline } from './markdownBlocks';
 
 function InlineParts({ parts }: { parts: readonly Inline[] }): React.JSX.Element {
   return <>{parts.map((part, index) => {
@@ -24,7 +24,7 @@ function Blocks({ blocks }: { blocks: readonly Block[] }): React.JSX.Element {
   })}</>;
 }
 
-/** Release notes of any part, Atlas's included, as Atlas's own small renderer reads them (`noteMarkdown.ts`). */
+/** Release notes of any part, Atlas's included, as Atlas's own small renderer reads them (`markdownBlocks.ts`). */
 export function NoteMarkdown({ markdown }: { markdown: string }): React.JSX.Element {
   const blocks = React.useMemo(() => parseBlocks(markdown), [markdown]);
   return <div className="atlas-note-markdown"><Blocks blocks={blocks} /></div>;

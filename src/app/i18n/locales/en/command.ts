@@ -19,5 +19,5 @@ export const command = {
   'command.toggleDiceLog': 'Toggle table log',
   'command.toggleInitiativeTracker': 'Toggle initiative tracker',
   'command.toggleLootRoller': 'Toggle random tables',
-  'command.viewChangelog': 'View changelog',
+  'command.viewChangelog': 'View updates',
 } as const satisfies Record<string, Message>;

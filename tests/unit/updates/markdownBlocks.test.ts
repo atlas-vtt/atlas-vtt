@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBlocks, parseInline, safeHref } from '../../../src/app/updates/notes/noteMarkdown';
+import { parseBlocks, parseInline, safeHref } from '../../../src/app/updates/notes/markdownBlocks';
 import bundle from '../../../src/app/changelog/recentReleases.json';
 
 const text = (value: string) => ({ kind: 'text', text: value });
