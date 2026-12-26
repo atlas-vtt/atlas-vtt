@@ -35,6 +35,6 @@ export interface HudInRoom {
   asNeighbour(x: number, y: number): HudNeighbour;
   /** Its name and bars as they hang below it with nobody there; null for a token without. */
   stackBox(): Box | null;
-  /** Another token stands where they would hang, or no longer does: the bars lie along the ring meanwhile. */
+  /** Another token stands where they would hang, or no longer does: the bars stand thin at the foot of its own cell meanwhile. */
   setCrowded(crowded: boolean): void;
 }
