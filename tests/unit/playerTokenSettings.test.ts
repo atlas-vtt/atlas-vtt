@@ -14,6 +14,10 @@ vi.mock('../../src/app/pixi/TokenUIRenderer', async () => {
     setPlayersView = vi.fn();
     setPilePlace = vi.fn();
     setHoverState = vi.fn();
+    setHiddenWithToken = vi.fn();
+    setUnder = vi.fn();
+    stackBox = (): null => null;
+    artRadius = (): number => 31;
     destroy = vi.fn();
     getContainer() { return this.container; }
   } };
@@ -56,7 +60,7 @@ it('does not forward the GM\'s map token hover to the player token UI', () => {
   const layers = manager.getPlayerViewLayers({ showTokenNameplates: true });
   const player = (layers.find(entry => entry.visible)!.layer as Container).children[0]!;
   const gm = manager.getTokenUIs().hero as unknown as { setHoverState: ReturnType<typeof vi.fn> };
-  const playerUI = Object.values((manager as unknown as { playerTokenUIs: Record<string, { getContainer(): Container; setHoverState: ReturnType<typeof vi.fn> }> }).playerTokenUIs)[0]!;
+  const playerUI = (manager as unknown as { playerHuds: { of(id: string): { getContainer(): Container; setHoverState: ReturnType<typeof vi.fn> } } }).playerHuds.of('hero');
   expect(playerUI.getContainer()).toBe(player);
   expect(gm.setHoverState).toHaveBeenCalledWith(true, false);
   expect(playerUI.setHoverState).not.toHaveBeenCalled();

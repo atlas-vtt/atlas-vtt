@@ -7,6 +7,7 @@ import { atlasPlayerSettings, followAtlasSettings } from './atlasLighting.ts';
 import type { ObservedStore } from './atlasView.ts';
 import type { MapCanvas } from './mapView.ts';
 import { gatedStatblocks } from './book/statblockGate.ts';
+import { followMapCorners, sharedMapTheme } from './mapTheme.ts';
 import type { Follow, SceneSources } from './sceneSignal.ts';
 import { COLLECTION_SETTINGS_CHANGED, REFRESH_ASSETS } from '../../services/assetEvents';
 import { lookSource } from '../../tokenLooks/lookSource';
@@ -47,7 +48,7 @@ function onAssetIndexReady(app: App): Follow {
  * Atlas's settings for the players' view (the table's controls the signal reads itself), the map's rules
  * (measurement, senses, conditions, resources, dice, movement), the looks tokens wear, the characters' statblocks (their dice
  * sets), the creature index (speeds read from statblocks), the asset index (which statblock a library
- * token links) and the theme (`accent`, which only reads it). A new input is one more entry here.
+ * token links) and the theme (`accent` and `mapTheme`, which only read it). A new input is one more entry here.
  */
 export function sceneSources(app: App, store: ObservedStore, renderer: MapCanvas, accent: () => string | null): SceneSources {
   return {
@@ -55,6 +56,7 @@ export function sceneSources(app: App, store: ObservedStore, renderer: MapCanvas
     sight: (listener) => renderer.getCanvasAudience().onSightChange(listener),
     settings: { read: () => atlasPlayerSettings(app), follow: whenRead(() => JSON.stringify(atlasPlayerSettings(app)), (listener) => followAtlasSettings(app, listener)) },
     accent,
+    mapTheme: sharedMapTheme,
     atlas: [
       // The map's rules change where `onMapRulesChange` hears them, any collection's, including once the asset index loads.
       onWorkspace(app, COLLECTION_SETTINGS_CHANGED),
@@ -70,6 +72,7 @@ export function sceneSources(app: App, store: ObservedStore, renderer: MapCanvas
         const ref = app.workspace.on('css-change', listener);
         return () => app.workspace.offref(ref);
       },
+      followMapCorners,
     ],
   };
 }

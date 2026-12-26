@@ -10,6 +10,7 @@ import { parseLive } from './live.ts';
 import { parseAnnotations } from './annotations.ts';
 import { parseDoors, parseGrid, parsePins, parseSensed } from './mapLayers.ts';
 import { MAX_SCENE_ID } from './moves.ts';
+import { parseMapTheme } from './mapTheme.ts';
 import { parseWeather } from './weather.ts';
 import { parseWidgetBar } from './widgets.ts';
 
@@ -64,6 +65,10 @@ export function parseSceneInput(value: Record<string, unknown>, scene: string): 
     }
     case 'weather':
       return { t: 'weather', scene, weather: parseWeather(value.weather) };
+    case 'map-theme': {
+      const theme = parseMapTheme(value.theme);
+      return theme === null ? null : { t: 'map-theme', scene, theme };
+    }
     case 'grid': {
       const grid = parseGrid(value.grid);
       return grid === undefined ? null : { t: 'grid', scene, grid };

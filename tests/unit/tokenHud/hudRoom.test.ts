@@ -10,15 +10,10 @@ const STACK = { minX: -28, maxX: 28, minY: RADIUS, maxY: RADIUS + 36 };
 /** Tokens at `places`, each noting what the room tells its UI. */
 function table(places: Record<string, [number, number]>): { room: HudRoom; crowded: Set<string> } {
   const crowded = new Set<string>();
-  const uis = new Map(Object.keys(places).map((id) => [id, {
-    asNeighbour: (x: number, y: number) => ({ x, y, radius: RADIUS, below: { minX: x + STACK.minX, maxX: x + STACK.maxX, minY: y + STACK.minY, maxY: y + STACK.maxY } }),
-    stackBox: () => STACK, setCrowded: (on: boolean) => { if (on) crowded.add(id); else crowded.delete(id); },
-  } as unknown as HudInRoom]));
-  const at = (id: string): { x: number; y: number } => ({ x: places[id]![0], y: places[id]![1] });
-  const room = new HudRoom({
-    ui: (id) => uis.get(id), position: at, all: () => Object.keys(places),
-    touching: (box) => Object.keys(places).filter((id) => at(id).x + 40 > box.minX && at(id).x - 40 < box.maxX && at(id).y + 70 > box.minY && at(id).y - 40 < box.maxY),
-  });
+  const uis = new Map(Object.keys(places).map((id): [string, HudInRoom] => [id, {
+    artRadius: () => RADIUS, stackBox: () => STACK, setUnder: () => undefined, setCrowded: (on: boolean) => { if (on) crowded.add(id); else crowded.delete(id); },
+  }]));
+  const room = new HudRoom(() => Object.entries(places).map(([id, [x, y]]) => ({ ui: uis.get(id)!, x, y, place: 0 })));
   return { room, crowded };
 }
 
@@ -45,6 +40,17 @@ describe('the room the tokens\' HUDs share', () => {
     room.changed();
     vi.advanceTimersByTime(200);
     expect([...crowded]).toEqual(['top']);
+  });
+
+  it('asks few tokens about each, also beside one that is huge', () => {
+    let asked = 0;
+    const tokens = Array.from({ length: 901 }, (_, i) => ({
+      ui: { artRadius: () => { asked++; return i === 900 ? 600 : RADIUS; }, stackBox: () => STACK, setCrowded: () => undefined, setUnder: () => undefined }, x: 70 * (i % 30), y: 70 * Math.floor(i / 30), place: i,
+    }));
+    new HudRoom(() => tokens).changed();
+    vi.advanceTimersByTime(200);
+    expect(asked).toBeGreaterThan(900);
+    expect(asked).toBeLessThan(900 * 120);
   });
 
   it('works nothing out once its view is gone', () => {

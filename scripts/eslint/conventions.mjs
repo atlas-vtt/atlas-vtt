@@ -234,6 +234,16 @@ export const CONVENTIONS = [
     ],
   },
   {
+    name: 'token-hud-layer',
+    selectors: ["NewExpression[callee.name='TokenUIRenderer']", "NewExpression[callee.name='HudRoom']"],
+    message: "Show tokens' names, bars and conditions with a TokenHudLayer (src/app/pixi/token-renderer/hud/TokenHudLayer.ts): tell it which tokens the view has and where, and it draws them.",
+    why: "The GM's map, the player window and the online players' page looked different as long as each drew the HUDs by itself; through the one layer they cannot.",
+    owners: ['src/app/pixi/token-renderer/hud/TokenHudLayer.ts'],
+    ignores: [TEST_HELPERS],
+    bad: ["import { TokenUIRenderer } from './TokenUIRenderer';\nexport const hud = new TokenUIRenderer();"],
+    good: ["import { TokenHudLayer, type TokenHudView } from './token-renderer/hud/TokenHudLayer';\nimport { Container } from 'pixi.js';\nexport const huds = (view: TokenHudView): TokenHudLayer => new TokenHudLayer(new Container(), view);"],
+  },
+  {
     name: 'players-hidden-tokens',
     // The literal and pattern selectors catch `token['isHidden']`, `({ isHidden }) =>` and `const { isHidden } = token`.
     selectors: ["MemberExpression[property.name='isHidden']", "MemberExpression[property.value='isHidden']", "ObjectPattern > Property[key.name='isHidden']", "ObjectPattern > Property[key.value='isHidden']"],

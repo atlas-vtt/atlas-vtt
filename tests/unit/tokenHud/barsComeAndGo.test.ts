@@ -38,7 +38,6 @@ function table(first: Character, x = 300, y = 380): { manager: UIManager; show: 
   }));
   viewport.addChild(Object.assign(new Container(), { label: 'tokenContainer' })).addChild(...groups.values());
   manager.setTokenSpriteProvider((id) => groups.get(id) ?? null);
-  manager.tokensTouching = () => [...groups.keys()];
   for (const token of Object.values(tokens)) manager.createTokenUI(token.id, groups.get(token.id)!, token);
   const show = (token: Character): void => {
     store.setState({ objects: { ...store.getState().objects, tokens: { ...store.getState().objects.tokens, [token.id]: token } } });

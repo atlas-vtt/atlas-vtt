@@ -99,24 +99,28 @@ describe('per-token nameplate preference', () => {
   });
 });
 
-it('cuts a long name to about two cells, and writes it whole where the view asks for that', () => {
+it('cuts a long name to its cell, and writes it whole for a player who points at the token, without a panel', () => {
   stubJsdomGraphics();
   vi.spyOn(CanvasTextMetrics, 'measureText').mockImplementation((text = '') => ({ width: 12 * text.length }) as never);
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as MediaQueryList);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const { store } = createMapStore('maps/long.atlasmap');
   const ui = new TokenUIRenderer(store);
+  ui.zoomProvider = () => 2;
   const written = (): string => (ui as unknown as { nameText: Text }).nameText.text;
   const token = { ...hero, id: 'hero', name: 'Bartholomew of the Silver Marches', showNameplate: true };
   try {
-    ui.update(token, 62);
+    ui.update(token, 62, { showTokenNameplates: true });
     expect(written()).toMatch(/^Bartholomew.*…$/u);
-    ui.wholeName = true;
-    ui.update(token, 62);
+    ui.setHoverState(true);
+    vi.advanceTimersByTime(500);
     expect(written()).toBe(token.name);
-    ui.wholeName = false;
-    ui.update(token, 62);
+    expect(ui.getAnchors().open).toBe(0);
+    ui.setHoverState(false);
     expect(written()).toMatch(/…$/u);
   } finally {
     ui.destroy();
+    vi.useRealTimers();
   }
 });
 

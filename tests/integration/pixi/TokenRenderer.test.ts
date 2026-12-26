@@ -1436,8 +1436,8 @@ describe('TokenRenderer Integration Tests', () => {
             expect(layers).toContainEqual({ layer: tokenGroup('token-1'), visible: false });
             expect(layers).not.toContainEqual({ layer: tokenGroup('token-2'), visible: false });
             expect(outlines().children).toHaveLength(1);
-            const playerUi = (tokenRenderer as unknown as { uiManager: { playerTokenUIs: Record<string, { getContainer(): Container }> } }).uiManager.playerTokenUIs;
-            expect(playerUi['token-1']!.getContainer().renderable).toBe(false);
+            const { playerHuds } = (tokenRenderer as unknown as { uiManager: { playerHuds: { of(id: string): { getContainer(): Container } | undefined } } }).uiManager;
+            expect(playerHuds.of('token-1')!.getContainer().visible).toBe(false);
           });
 
           it('should keep the outline of a sensed token the pointer holds for the players\' frame: the canvas shows the token under the pointer', async () => {

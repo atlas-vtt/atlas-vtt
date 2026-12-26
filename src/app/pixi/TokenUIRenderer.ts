@@ -33,7 +33,7 @@ import { fitText } from './token-renderer/hud/fitText';
 import { NameEditor } from './token-renderer/hud/NameEditor';
 import { drawNameField } from './token-renderer/hud/nameField';
 import { HudPanel } from './token-renderer/hud/HudPanel';
-import type { HudAnchors, HudInRoom, HudNeighbour, SelectedPanel } from './token-renderer/hud/hudParts';
+import type { HudAnchors, HudInRoom, SelectedPanel } from './token-renderer/hud/hudParts';
 import { ValueDelta } from './token-renderer/hud/ValueDelta';
 import { hudLayout, type HudLayout } from './token-renderer/hud/hudLayout';
 import { LARGE_WHEEL_NUMBER, PANEL, panelHalfWidth } from './token-renderer/hud/panelSize';
@@ -98,6 +98,8 @@ export class TokenUIRenderer implements HudInRoom {
   private readonly opening = new ValueTransition(0, MOTION_NORMAL_MS, () => this.layoutUIScale());
   /** What the selected token's panel has besides, its - and + (0 to 1). */
   private readonly controls = new ValueTransition(0, MOTION_NORMAL_MS, () => this.layoutUIScale());
+  /** Players point at a token to read its name whole and what it suffers from: no panel opens, which would tell its numbers. 0 to 1. */
+  private readonly pointed = new ValueTransition(0, MOTION_NORMAL_MS, () => this.layoutUIScale());
   private dwell: number | null = null;
   /** The panel under the name and bars of a hovered or selected token. */
   private readonly panel = new HudPanel();
@@ -113,6 +115,8 @@ export class TokenUIRenderer implements HudInRoom {
   private panelOpen = false;
   /** Another token stands right below: at rest the bars stand thin in this one's own cell, without the name. 0 to 1. */
   private readonly crowded = new ValueTransition(0, MOTION_NORMAL_MS, () => this.layoutUIScale());
+  /** Another token lies on top of this one, and names the two: 0 to 1. */
+  private readonly under = new ValueTransition(0, MOTION_NORMAL_MS, () => this.layoutUIScale());
   /** Where on the map it stood when that was last told. */
   private crowdedAt = 0;
   /** The bars there. */
@@ -137,6 +141,10 @@ export class TokenUIRenderer implements HudInRoom {
   private wheels: ResourceWheels;
   /** The GM's canvas shows the players' view (session view, the peek): resources as players see them. */
   private playersView = false;
+  /** What players may read of it, where it was last drawn for them; undefined for the GM. */
+  private playerSettings: Pick<AtlasSettings['localPlayerView'], 'showTokenNameplates'> | undefined;
+  /** It was last drawn as players may read it. */
+  private forPlayers = false;
   /**
    * Whether players see names while this canvas is their picture for good (Table mode): the player
    * view's Show nameplates. Undefined in session view and a peek, where the GM looks at their view.
@@ -184,13 +192,11 @@ export class TokenUIRenderer implements HudInRoom {
   private heightChip = new HeightChip();
   private heightText = '';
   /** What the map measures in, for the height chip's distance; without it no height is shown. */
-  public measurementProvider: (() => MeasurementSettings) | null = null;
+  public measurementProvider: (() => MeasurementSettings | null) | null = null;
   /** The resources of the map's collection, in the order they show. */
   public resourceDefsProvider: ResourceDefsProvider = () => [];
   /** Whether the panel is a finger's: its rows as tall as one needs. The view says so (by the device, or by what chose the token). */
   public finger: () => boolean = () => false;
-  /** The resting name is written whole, however long, as for a token under the mouse whose name lies above its neighbours'. Read on `update`. */
-  public wholeName = false;
   /** Zoom of the view rendering this UI, for screen-sized parts (selected UI, condition card, height chip). */
   public zoomProvider: (() => number) | null = null;
   /** Receives every new UI scale, so the +/- controls can match the bars. */
@@ -283,29 +289,25 @@ export class TokenUIRenderer implements HudInRoom {
   private readonly onGestureEnded = (e: CustomEvent<TokenGestureEventDetail>): void => {
     if (!this.currentToken || !e.detail.tokenIds.includes(this.currentToken.id)) return;
     this.gestures = Math.max(0, this.gestures - 1);
-    if (this.currentTokenSize <= 0) return;
-    this.lastUpdateData = ''; // What stepped aside shows again
-    this.update(this.currentToken, this.currentTokenSize);
+    // What stepped aside shows again
+    this.redraw();
   };
 
   /** The UI takes the light or dark theme's colours (`canvasBadgeColors`): a switch redraws it. */
   private setupThemeObserver(): void {
     this.stopThemeWatch?.();
-    this.stopThemeWatch = watchCanvasTheme(this.doc.body, () => {
-      if (!this.currentToken || this.currentTokenSize <= 0) return;
-      this.lastUpdateData = '';
-      this.update(this.currentToken, this.currentTokenSize);
-    });
+    this.stopThemeWatch = watchCanvasTheme(this.doc.body, () => this.redraw());
   }
   
   
   /**
    * Redraws the UI for `token`, whose sprite is `spriteWidth` world pixels wide. With
-   * `playerSettings` it is the players' copy of the UI, drawn for the player window.
+   * `playerSettings` it is the players' copy of the UI, drawn for the player window. Says whether anything of it was another than before.
    */
-  public update(token: BaseToken & Partial<Character>, spriteWidth: number, playerSettings?: Pick<AtlasSettings['localPlayerView'], 'showTokenNameplates'>): void {
+  public update(token: BaseToken & Partial<Character>, spriteWidth: number, playerSettings?: Pick<AtlasSettings['localPlayerView'], 'showTokenNameplates'>): boolean {
     const tokenSettings = this.store?.getState().tokenSettings;
-    const forPlayers = playerSettings !== undefined || this.playersView;
+    this.playerSettings = playerSettings;
+    const forPlayers = this.forPlayers = playerSettings !== undefined || this.playersView;
     // Players see the resources their definitions allow, whatever the DM hides on this map.
     const viewer: ResourceViewer = forPlayers ? 'player' : 'dm';
     const definitions = this.resourceDefsProvider();
@@ -324,15 +326,14 @@ export class TokenUIRenderer implements HudInRoom {
     const showNameplate = playersSeeNames === undefined ? isNameplateVisible(token, mapShowsNameplates) : nameplateShownToPlayers(token, mapShowsNameplates, playersSeeNames);
     const conditionsKey = `${token.conditions?.join(',') ?? ''}${JSON.stringify(token.conditionValues ?? {})}`;
     // The map's rules are asked only for a token that stands off the floor
-    const heightText = tokenHeight(token) !== 0 && this.measurementProvider ? heightChipText(token, this.measurementProvider()) : '';
+    const measurement = tokenHeight(token) === 0 ? null : this.measurementProvider?.();
+    const heightText = measurement ? heightChipText(token, measurement) : '';
     // The ring's size setting moves the resize buttons, and with them the wheels
     const ringScale = tokenSettings?.tokenRingSize ?? 1;
-    const updateKey = `${resourcesKey}_${forPlayers}_${spriteWidth}_${ringScale}_${token.name || ''}_${showNameplate}_${token.statblockName || ''}_${conditionsKey}_${heightText}_${squareCorners()}_${this.wholeName}`;
+    const updateKey = `${resourcesKey}_${forPlayers}_${spriteWidth}_${ringScale}_${token.name || ''}_${showNameplate}_${token.statblockName || ''}_${conditionsKey}_${heightText}_${squareCorners()}`;
 
     // Skip update if nothing has changed
-    if (this.lastUpdateData === updateKey) {
-      return;
-    }
+    if (this.lastUpdateData === updateKey) return false;
 
     this.lastUpdateData = updateKey;
 
@@ -374,7 +375,7 @@ export class TokenUIRenderer implements HudInRoom {
     if (!this.hasContent) {
       this.followBars();
       this.layoutUIScale();
-      return;
+      return true;
     }
 
     // Name badge - only show if showNameplate is true AND there's a meaningful name
@@ -394,8 +395,15 @@ export class TokenUIRenderer implements HudInRoom {
     this.followBars();
     // The wheels stand clear of the bars and nameplate just drawn
     this.layoutUIScale();
+    return true;
   }
   
+  /** Draws the token again, for whom it was last drawn. */
+  private redraw(): void {
+    this.lastUpdateData = '';
+    if (this.currentToken && this.currentTokenSize > 0) this.update(this.currentToken, this.currentTokenSize, this.playerSettings);
+  }
+
   /** Lets a change of the hit points rise off the token; a new maximum or another token is none. */
   private tellVitalChange(token: string, shown: readonly VisibleResource[], tell: boolean): void {
     const vital = shown.find(({ definition }) => definition.defeatedWhenSpent === true && definition.direction !== 'static');
@@ -447,14 +455,19 @@ export class TokenUIRenderer implements HudInRoom {
 
   /** The room for the letters, in the pixels of their style: more on a token that is read, up to the width of a selected token's panel. */
   private nameTextRoom(): number {
-    let plate = this.wholeName ? Infinity : this.cellRoom();
-    if (this.isRead()) plate = Math.max(this.resources.keys.length > 0 ? plate : READ_NAME_WIDTH, 2 * (panelHalfWidth(false, 1) - PANEL.sidePadding) / this.nameSize(this.selectedScale(), 1));
+    let plate = this.cellRoom();
+    if (this.isRead()) plate = Math.max(this.opensPanel() ? plate : READ_NAME_WIDTH, 2 * (panelHalfWidth(false, 1) - PANEL.sidePadding) / this.nameSize(this.selectedScale(), 1));
     return (plate - 2 * NAMEPLATE_TEXT.padding) / NAMEPLATE_TEXT.textScale;
   }
 
   /** The token is hovered or selected alone, or about to be: its name shows whole. */
   private isRead(): boolean {
-    return this.opening.targetValue === 1;
+    return this.opening.targetValue === 1 || this.pointed.targetValue === 1;
+  }
+
+  /** How far the name of a token whose panel is there to `panel` is on its way to being read, 0 to 1. */
+  private readShare(panel: number): number {
+    return Math.max(panel, this.pointed.value);
   }
 
   /** How much smaller a name longer than its room is written to show whole. */
@@ -486,7 +499,7 @@ export class TokenUIRenderer implements HudInRoom {
 
   /** A press goes to them, not to the bars of a panel. */
   private takesThinBars(): boolean {
-    return this.showsThinBars() && !this.isSelectedAlone && !this.opensPanel();
+    return this.showsThinBars() && !this.isSelectedAlone && !this.isRead();
   }
 
   /** Where they stand, in the units of the bottom-edge anchor at rest. */
@@ -530,7 +543,7 @@ export class TokenUIRenderer implements HudInRoom {
 
   private layoutAt(panel: number, buttons: number, scale: number): HudLayout {
     return hudLayout({
-      bars: this.resources.keys.length, name: this.fullName ? this.nameGrowth(panel) : 0, nameHalf: this.nameplateHalfWidth * this.nameSize(scale, panel),
+      bars: this.resources.keys.length, name: this.fullName ? this.nameGrowth(this.readShare(panel)) : 0, nameHalf: this.nameplateHalfWidth * this.nameSize(scale, this.readShare(panel)),
       panel, buttons, scale, restingScale: this.restingScale(), finger: this.finger(),
     });
   }
@@ -569,6 +582,14 @@ export class TokenUIRenderer implements HudInRoom {
       else this.crowded.animateTo(target);
     }
     this.restack();
+  }
+
+  /** Another token lies on top of this one, or no longer does. */
+  public setUnder(under: boolean): void {
+    const target = under ? 1 : 0;
+    if (this.under.targetValue === target) return;
+    if (prefersReducedMotion(this.doc.body)) this.under.jumpTo(target);
+    else this.under.animateTo(target);
   }
 
   /** The bars of a token that is selected or read came or went: its panel opens or closes with them. */
@@ -618,10 +639,9 @@ export class TokenUIRenderer implements HudInRoom {
     return { below: at(this.belowToken), right: at(this.besideToken), left: at(this.leftOfToken), wheelScale: this.besideToken.scale.x, open: Math.min(this.opening.value, this.controls.value) };
   }
 
-  /** This token as something in the way of another's name and bars. */
-  public asNeighbour(x: number, y: number): HudNeighbour {
-    const below = this.showsThinBars() ? null : this.stackBox();
-    return { x, y, radius: this.currentTokenSize / 2, below: below && { minX: x + below.minX, maxX: x + below.maxX, minY: y + below.minY, maxY: y + below.maxY } };
+  /** How far the token's art reaches from its middle, in world units. */
+  public artRadius(): number {
+    return this.currentTokenSize / 2;
   }
 
   /**
@@ -743,12 +763,12 @@ export class TokenUIRenderer implements HudInRoom {
     this.zoomMissed = !this.followsZoom();
     if (this.isRead()) this.writeNameAnew();
     else if (!this.zoomMissed) this.layoutUIScale();
-    else if (this.nameReadable() !== this.nameText.renderable) this.placeBelow(0, 0, this.restingScale());
+    else if (this.nameDrawn(0) !== this.nameText.renderable) this.placeBelow(0, 0, this.restingScale());
   }
 
   /** Whether something this UI shows follows the zoom: a selected token's size, the height chip, the conditions card. */
   private followsZoom(): boolean {
-    return this.opening.value > 0 || this.opening.targetValue > 0 || this.heightChip.view.visible || this.conditionUI.cardShown;
+    return this.opening.value > 0 || this.isRead() || this.pointed.value > 0 || this.heightChip.view.visible || this.conditionUI.cardShown;
   }
 
   /**
@@ -820,20 +840,26 @@ export class TokenUIRenderer implements HudInRoom {
 
   /**
    * Opens the panel of a token that is selected alone or that the pointer rests on, and closes it once the
-   * token is neither, is dragged, or is one of several selected.
+   * token is neither, is dragged, or is one of several selected. Players only read the name of one they point at.
    */
   private updateOpening(): void {
     if (this.dwell !== null) window.clearTimeout(this.dwell);
     this.dwell = null;
     if (this.isHeld && !this.isDragged) return;
     const selected = this.isSelectedAlone && !this.isDragged;
-    const read = this.isPlainHover && !this.isSelected && !this.isDragged && !this.playersView;
-    if (read && this.opening.targetValue === 0) {
+    const hovered = this.isPlainHover && !this.isSelected && !this.isDragged;
+    const panel = selected || (hovered && !this.forPlayers) ? 1 : 0;
+    const name = hovered && this.forPlayers ? 1 : 0;
+    const reading = this.forPlayers ? this.pointed : this.opening;
+    const rests = hovered && reading.targetValue === 0;
+    if (rests) {
       this.dwell = window.setTimeout(() => {
         this.dwell = null;
-        this.moveTo(this.opening, 1);
+        this.moveTo(reading, 1);
       }, HOVER_DWELL_MS);
-    } else this.moveTo(this.opening, selected || read ? 1 : 0);
+    }
+    if (!rests || reading !== this.opening) this.moveTo(this.opening, panel);
+    if (!rests || reading !== this.pointed) this.moveTo(this.pointed, name);
     this.moveTo(this.controls, selected ? 1 : 0);
   }
 
@@ -842,7 +868,7 @@ export class TokenUIRenderer implements HudInRoom {
     if (prefersReducedMotion(this.doc.body)) transition.jumpTo(target);
     else transition.animateTo(target);
     this.housePanel();
-    if (transition === this.opening) {
+    if (transition === this.opening || transition === this.pointed) {
       this.restack();
       // It has another room now
       this.writeNameAnew();
@@ -888,7 +914,7 @@ export class TokenUIRenderer implements HudInRoom {
       ringScale,
       uiScale: scale,
       barsBottom: this.resources.keys.length > 0 ? this.layout.bottom : 0,
-      nameplateHalfWidth: this.nameplateHalfWidth * this.nameSize(scale, open),
+      nameplateHalfWidth: this.nameplateHalfWidth * this.nameSize(scale, this.readShare(open)),
       panel: this.layout.panel && { top: this.layout.panel.y, bottom: this.layout.bottom, halfWidth: this.layout.panel.width / 2, share: open },
     });
     this.besideToken.position.set(anchor.x, anchor.y + rise);
@@ -920,23 +946,26 @@ export class TokenUIRenderer implements HudInRoom {
     const large = this.finger() ? buttons : 0;
     const onPanel = layout.panel ? panel : 0;
     // From their place below into the token's cell and back they never travel: the ones go out as the others come up
-    const thin = this.crowded.value * (1 - onPanel);
+    const read = this.readShare(onPanel);
+    const thin = this.crowded.value * (1 - read);
     this.thinBars.view.position.y = this.currentTokenSize / 2;
     this.thinBars.view.scale.set(this.restingScale());
     this.thinBars.show(this.resources.view.visible ? thin : 0, this.thinSlots());
     this.resources.view.alpha = 1 - thin;
+    // What has gone out is not drawn: PIXI draws a part of no alpha like any other, on a map of tokens hundreds of times
+    this.resources.view.renderable = thin < 1;
     this.resources.place(layout.barTops, panel, this.restingBarWidth(), large);
-    const nameSize = this.nameSize(scale, panel);
+    const nameSize = this.nameSize(scale, this.readShare(panel));
     this.nameBadge.scale.set(nameSize);
     this.nameText.scale.set(NAMEPLATE_TEXT.textScale * nameSize * this.nameFit());
     for (const part of [this.nameBadge, this.nameText]) part.position.y = layout.nameY;
-    const shown = this.restingNameShows() ? 1 - thin : onPanel;
+    const shown = this.nameShare(onPanel);
     this.nameText.alpha = NAMEPLATE_TEXT.alpha * shown;
     // The plate goes once the panel is there to take its place
     this.nameBadge.alpha = shown * Math.min(1, 2 * (1 - onPanel));
     this.nameField.visible = this.nameEditor.writing && onPanel > 0;
     if (this.nameField.visible && layout.field) drawNameField(this.nameField, layout.field, canvasBadgeTheme().accent);
-    this.nameText.renderable = this.nameBadge.renderable = this.nameReadable();
+    this.nameText.renderable = this.nameBadge.renderable = this.nameDrawn(onPanel);
   }
 
   /** Whether the resting name can be read. */
@@ -944,9 +973,20 @@ export class TokenUIRenderer implements HudInRoom {
     return this.fullName !== '' && (this.nameOnScreen() ?? Infinity) >= NAME_ON_SCREEN.resting;
   }
 
+  /** How much of the name shows, 0 to 1, the panel `onPanel` of the way there: at rest none where another token stands right below, or on top. */
+  private nameShare(onPanel: number): number {
+    const read = this.readShare(onPanel);
+    return this.restingNameShows() ? 1 - Math.max(this.crowded.value, this.under.value) * (1 - read) : read;
+  }
+
+  /** Whether the name is drawn: one that can be read, and has not gone out or is on its way back. */
+  private nameDrawn(onPanel: number): boolean {
+    return this.nameReadable() && (this.nameShare(onPanel) > 0 || this.nameEditor.writing || this.isRead());
+  }
+
   /** Whether the name is there to be read. A resting one that cannot be is only in the way: it waits for the pointer. */
   private nameReadable(): boolean {
-    return this.nameEditor.writing || this.opening.targetValue === 1 || this.restingNameShows();
+    return this.nameEditor.writing || this.isRead() || this.restingNameShows();
   }
 
   /** Re-rasterises the numbers of the bars and wheels only when their resolution changes. */
@@ -1013,8 +1053,8 @@ export class TokenUIRenderer implements HudInRoom {
     if (this.playersView === on) return;
     this.playersView = on;
     if (!this.currentToken || this.currentTokenSize <= 0) return;
-    this.lastUpdateData = '';
-    this.update(this.currentToken, this.currentTokenSize);
+    this.redraw();
+    this.updateOpening();
   }
 
   /** Shows or hides the wheels of both sides, e.g. during a resize. */
@@ -1042,7 +1082,7 @@ export class TokenUIRenderer implements HudInRoom {
   destroy(): void {
     // End any active editing
     this.nameEditor.destroy();
-    for (const motion of [this.opening, this.controls, this.reveal, this.crowded]) motion.cancel();
+    for (const motion of [this.opening, this.pointed, this.controls, this.reveal, this.crowded, this.under]) motion.cancel();
     this.hint?.destroy();
     if (this.dwell !== null) window.clearTimeout(this.dwell);
     this.resources.destroy();
@@ -1084,7 +1124,6 @@ export class TokenUIRenderer implements HudInRoom {
       this.store?.getState().updateToken(this.currentToken.id, { name: name === '' ? undefined : name });
       this.currentToken = { ...this.currentToken, name };
     }
-    this.lastUpdateData = '';
-    if (this.currentTokenSize > 0) this.update(this.currentToken, this.currentTokenSize);
+    this.redraw();
   }
 }

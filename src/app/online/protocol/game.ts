@@ -15,6 +15,7 @@ import type { SharedInitiative } from './initiative.ts';
 import type { SharedLightingScene, SharedSight } from './lighting.ts';
 import type { SharedLiquid } from './liquids.ts';
 import type { SharedWeather } from './weather.ts';
+import type { SharedMapTheme } from './mapTheme.ts';
 import type { LiveMessage } from './live.ts';
 import type { LogMessage, PlayerLogMessage } from './log.ts';
 import { isPlayerLogType, parseLogMessage, parsePlayerLog } from './logParse.ts';
@@ -111,6 +112,8 @@ export type GmMessage =
   | { readonly t: 'liquids'; readonly scene: string; readonly liquids: readonly SharedLiquid[] }
   /** The weather over scene `scene`, null for none. Added later: an older page shows none. */
   | { readonly t: 'weather'; readonly scene: string; readonly weather: SharedWeather | null }
+  /** What the map's own UI is drawn in, as on the GM's map. Added later: without it a page draws it in its own colours. */
+  | { readonly t: 'map-theme'; readonly scene: string; readonly theme: SharedMapTheme }
   /** The grid as the players' picture draws it in scene `scene`; null when it shows none. */
   | { readonly t: 'grid'; readonly scene: string; readonly grid: SharedGrid | null }
   /** The badges of the doors the players see now (a lit scene only). */

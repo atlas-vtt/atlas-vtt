@@ -22,19 +22,14 @@ export interface HudAnchors {
   readonly open: number;
 }
 
-/** A token as something in the way of another's name and bars: its art, and what hangs below it at rest (null for nothing). In world units. */
-export interface HudNeighbour {
-  readonly x: number;
-  readonly y: number;
-  readonly radius: number;
-  readonly below: Box | null;
-}
-
 /** What the tokens' HUDs tell and hear of each other while they share a room (`HudRoom`). */
 export interface HudInRoom {
-  asNeighbour(x: number, y: number): HudNeighbour;
+  /** How far its art reaches from its middle, in world units. */
+  artRadius(): number;
   /** Its name and bars as they hang below it with nobody there; null for a token without. */
   stackBox(): Box | null;
   /** Another token stands where they would hang, or no longer does: the bars stand thin at the foot of its own cell meanwhile. `y` is where it stands on the map. */
   setCrowded(crowded: boolean, y: number): void;
+  /** Another token lies on top of it, or no longer does: the one on top names the two. */
+  setUnder(under: boolean): void;
 }

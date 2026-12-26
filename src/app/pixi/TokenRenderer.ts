@@ -115,7 +115,7 @@ export class TokenRenderer {
   /** Tokens players walked into a wall with: their drawings lean and spring back. */
   private readonly bumps: TokenBump;
   /** Where each token is drawn with its UI: what a pointer finds, what the view's culler draws, who hears a token come into view. */
-  public readonly boxes = new TokenBoxes({ sprite: (id) => this.tokenSprites[id] ?? null, ui: (id) => this.uiManager.getTokenUIs()[id]?.getContainer() ?? null });
+  public readonly boxes = new TokenBoxes({ sprite: (id) => this.tokenSprites[id] ?? null, ui: (id) => this.uiManager.getTokenUI(id)?.getContainer() ?? null });
   private readonly artDrawn = artFollowsView(this.boxes, (id) => this.tokenSprites[id] ?? null);
   /** The token the handles last stood on: they show on a token while it is selected alone. */
   private handled: string | null = null;
@@ -242,7 +242,6 @@ export class TokenRenderer {
     this.uiManager.setTokenSpriteProvider((tokenId: string) => this.tokenSprites[tokenId] || null);
     this.uiManager.onSelectionUIChange = () => this.handlesShown();
     this.uiManager.onUIExtentChange = (tokenId) => this.boxes.resized(tokenId);
-    this.uiManager.tokensTouching = (box) => this.boxes.touching(box);
 
     this.places = new TokenPlaces({
       getTicker: () => this.pixiApp?.ticker ?? null,

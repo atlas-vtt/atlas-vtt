@@ -29,8 +29,8 @@ import type { NotePin } from '../../types';
 export interface MapLayerSharePorts extends FeedPorts {
   /** What the shared tab's renderer tells of grid, doors, sensed tokens and collection, or null while it has none. */
   mapLayers(): MapLayerSource | null;
-  /** Atlas as of its last change: its settings say what players are shown of the initiative list and the widgets. */
-  atlas(): Pick<AtlasInputs, 'settings'>;
+  /** Atlas as of its last change: its settings say what players are shown of the initiative list and the widgets, its theme what the map's own UI is drawn in. */
+  atlas(): Pick<AtlasInputs, 'settings' | 'mapTheme'>;
   readImage(path: string): Promise<VaultImage | null>;
   /** How players are handed assets the store keeps for them. */
   stored?: AssetStoring | undefined;
@@ -170,7 +170,8 @@ export class MapLayerShare {
     const state: LayerState = this.store.getState();
     const source = this.ports.mapLayers();
     if (source === null || !playable(state)) return;
-    const { settings } = this.ports.atlas();
+    const { settings, mapTheme } = this.ports.atlas();
+    if (mapTheme) out.send({ t: 'map-theme', scene: scene.id, theme: mapTheme });
     out.send({ t: 'grid', scene: scene.id, grid: sharedGrid(source.grid()) });
     this.publishLiquids(scene.id, levelObjects(state).liquids, out);
     this.publishWeather(scene.id, state.weather, out);

@@ -1,6 +1,8 @@
 import { getDomHost } from '../../host/dom';
 import { borderOpacity, mixColor } from '../../styles/designTokens';
+import { keepCanvasTheme, toldCanvasTheme, type CanvasTheme } from './canvasTheme';
 import { cssColorToHexNumber, getObsidianAccentColor, themeColorNumber } from './colorUtils';
+import { squareCorners } from './squareCorners';
 
 /** The theme's colours for the map's own UI, those of Atlas' panels and toolbars. */
 export interface CanvasBadgeColors {
@@ -28,6 +30,8 @@ const HOVER_WASH = 0.24;
 const PRESS_WASH = 0.3;
 
 export function isDarkTheme(): boolean {
+  const told = toldCanvasTheme();
+  if (told) return told.dark;
   return typeof document !== 'undefined' && getDomHost().activeDocument().body.classList.contains('theme-dark');
 }
 
@@ -54,13 +58,27 @@ function palette(): Palette {
   return known.palette;
 }
 
-function readPalette(): Palette {
+/** The theme the map's UI is drawn in now: the one this page was told, else its own. */
+export function canvasTheme(): CanvasTheme {
+  const told = toldCanvasTheme();
+  if (told) return told;
   const dark = isDarkTheme();
   const named = FALLBACK[dark ? 'dark' : 'light'];
-  const background = themeColorNumber('--background-primary', named.background);
-  const stroke = themeColorNumber('--text-normal', named.stroke);
-  const ink = themeColorNumber('--mono-100', named.mono);
-  const accent = typeof document === 'undefined' ? background : cssColorToHexNumber(getObsidianAccentColor());
+  const face = themeColorNumber('--background-primary', named.background);
+  return {
+    dark, square: squareCorners(), face, ink: themeColorNumber('--text-normal', named.stroke), mono: themeColorNumber('--mono-100', named.mono),
+    accent: typeof document === 'undefined' ? face : cssColorToHexNumber(getObsidianAccentColor()),
+  };
+}
+
+/** Has this page draw its map's UI in `theme`, another's, or with null in its own; what is drawn changes with it. */
+export function tellCanvasTheme(theme: CanvasTheme | null): void {
+  keepCanvasTheme(theme);
+  canvasThemeChanged();
+}
+
+function readPalette(): Palette {
+  const { dark, face: background, ink: stroke, mono: ink, accent } = canvasTheme();
   return {
     badge: { background, stroke },
     surface: { face: background, border: mixColor(background, ink, borderOpacity.default) },
@@ -98,7 +116,7 @@ function themeClasses(body: HTMLElement): string {
 
 const themeStamp = (): string => {
   const { background, stroke } = canvasBadgeColors();
-  return `${isDarkTheme()}|${background}|${stroke}|${canvasSurfaceColors().border}`;
+  return `${isDarkTheme()}|${background}|${stroke}|${canvasSurfaceColors().border}|${toldCanvasTheme()?.square}`;
 };
 
 const watches = new Set<() => void>();
@@ -143,5 +161,5 @@ export interface CanvasBadgeTheme extends CanvasBadgeColors {
 }
 
 export function canvasBadgeTheme(): CanvasBadgeTheme {
-  return { ...canvasBadgeColors(), accent: cssColorToHexNumber(getObsidianAccentColor()) };
+  return { ...canvasBadgeColors(), accent: toldCanvasTheme()?.accent ?? cssColorToHexNumber(getObsidianAccentColor()) };
 }

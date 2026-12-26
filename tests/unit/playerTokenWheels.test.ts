@@ -37,7 +37,7 @@ it('draws the wheels players see in their frame, inside the token\'s own UI', ()
   const { manager, players } = playersFrame(true);
   try {
     const tokenUI = players.children[0] as Container;
-    expect(tokenUI.renderable).toBe(true);
+    expect(tokenUI.visible).toBe(true);
     // The anchor beside the token holds the wheels of its right side, at rest
     const rightWheels = (tokenUI.children[1] as Container).children[0] as Container;
     expect(rightWheels.visible).toBe(true);
@@ -48,6 +48,6 @@ it('draws the wheels players see in their frame, inside the token\'s own UI', ()
 it('leaves the wheels out with a token the players do not see', () => {
   const { manager, players } = playersFrame(false);
   try {
-    expect((players.children[0] as Container).renderable).toBe(false);
+    expect((players.children[0] as Container).visible).toBe(false);
   } finally { manager.destroyAll(); }
 });
