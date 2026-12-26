@@ -5,7 +5,8 @@ import { CONDITION_BADGE_REACH, createConditionBadge } from '../../src/app/pixi/
 import { ConditionBadgeRing, type ActiveCondition } from '../../src/app/pixi/token-renderer/ConditionBadgeRing';
 import { resolveActiveConditions } from '../../src/app/utils/activeConditions';
 import { getTokenRingCenterRadius } from '../../src/app/pixi/token-renderer/tokenRingMetrics';
-import { computeTokenPixelSize, computeTokenStrokeWidth, RESIZE_HANDLE_SIZE, tokenHandlePlace } from '../../src/app/pixi/token-renderer/tokenSizing';
+import { computeTokenPixelSize, computeTokenStrokeWidth, RESIZE_HANDLE_SIZE, tokenHandlePlace, tokenUIScale } from '../../src/app/pixi/token-renderer/tokenSizing';
+import * as glyphTexture from '../../src/app/pixi/token-renderer/conditionGlyphTexture';
 import { conditionGlyph, isLightBadgeColor } from '../../src/app/utils/conditionGlyph';
 import type { ConditionDefinition } from '../../src/app/types/collectionSettingsTypes';
 import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
@@ -75,35 +76,63 @@ describe('resolveActiveConditions', () => {
 });
 
 describe('ConditionBadgeRing', () => {
-  it('keeps three badges of a medium token clear of each other and of the handles at the top and the left, on the ring', () => {
-    restoreGraphics = stubJsdomGraphics();
+  /** The badges of `count` conditions on a token `size` cells wide, from the token's middle, in stacking order. */
+  function placesOf(count: number, size = 1): { x: number; y: number }[] {
     const ring = new ConditionBadgeRing();
-    try {
-      ring.update(conditions(3), ringRadius(1), 1, false);
-      expect(ring.container.children).toHaveLength(3);
-      const { radius, scale } = tokenHandlePlace(computeTokenPixelSize(70, 1), ringRadius(1), 1);
-      const handles = [{ x: 0, y: -radius }, { x: -radius, y: 0 }];
-      const places = ring.container.children.map(({ position: { x, y } }) => ({ x, y }));
-      const apart = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
-      places.forEach((place, index) => {
-        expect(place.x).toBeLessThan(0);
-        expect(apart(place, { x: 0, y: 0 })).toBeGreaterThanOrEqual(ringRadius(1));
-        for (const handle of handles) expect(apart(place, handle)).toBeGreaterThan(CONDITION_BADGE_REACH + (RESIZE_HANDLE_SIZE / 2) * scale);
-        for (const other of places.slice(index + 1)) expect(apart(place, other)).toBeGreaterThan(2 * CONDITION_BADGE_REACH);
-      });
-    } finally {
-      ring.destroy();
+    ring.update(conditions(count), ringRadius(size), tokenUIScale(computeTokenPixelSize(70, size)), false);
+    const places = ring.container.children.map(({ position: { x, y } }) => ({ x, y }));
+    ring.destroy();
+    return places;
+  }
+  const apart = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+  it('keeps every badge clear of the handles at the top and the left, on any token at any zoom', () => {
+    restoreGraphics = stubJsdomGraphics();
+    for (const size of [0.75, 1, 1.5, 3]) {
+      const pixels = computeTokenPixelSize(70, size);
+      const reach = CONDITION_BADGE_REACH * tokenUIScale(pixels);
+      for (const place of [1, 2, 3].flatMap((count) => placesOf(count, size))) {
+        for (let zoom = 0.2; zoom < 5; zoom += 0.05) {
+          const { radius, scale } = tokenHandlePlace(pixels, ringRadius(size), zoom);
+          for (const handle of [{ x: 0, y: -radius }, { x: -radius, y: 0 }]) expect(apart(place, handle)).toBeGreaterThan(reach + (RESIZE_HANDLE_SIZE / 2) * scale - 0.5);
+        }
+      }
     }
   });
 
-  it('counts the conditions that do not fit in the last slot', () => {
+  it('keeps them in the upper left of the token\'s own cell, each showing more than half of itself', () => {
+    restoreGraphics = stubJsdomGraphics();
+    for (const count of [1, 2, 3]) {
+      const places = placesOf(count);
+      expect(places).toHaveLength(count);
+      for (const { x, y } of places) {
+        expect(Math.min(x, y) - CONDITION_BADGE_REACH).toBeGreaterThan(-35.5);
+        expect(Math.max(x, y)).toBeLessThan(-CONDITION_BADGE_REACH);
+      }
+      places.slice(1).forEach((place, i) => expect(apart(place, places[i]!)).toBeGreaterThan(1.2 * CONDITION_BADGE_REACH));
+    }
+  });
+
+  it('shows three badges at most, on a token of any size: from the fourth condition on the last one counts the rest', () => {
+    restoreGraphics = stubJsdomGraphics();
+    const glyphs = vi.spyOn(glyphTexture, 'getConditionGlyphTexture');
+    for (const size of [1, 2]) {
+      expect(placesOf(3, size)).toHaveLength(3);
+      glyphs.mockClear();
+      expect(placesOf(5, size)).toHaveLength(3);
+      expect(glyphs.mock.calls.map(([glyph]) => glyph.kind === 'text' ? glyph.text : glyph.icon)).toEqual(['star', 'star', '+3']);
+    }
+  });
+
+  it('lays each badge over the one before it, also one that was there first', () => {
     restoreGraphics = stubJsdomGraphics();
     const ring = new ConditionBadgeRing();
     try {
-      ring.update(conditions(5), ringRadius(1), 1, false);
-      expect(ring.container.children).toHaveLength(3);
-      ring.update(conditions(5), ringRadius(2), 1, false);
-      expect(ring.container.children).toHaveLength(5);
+      const [first, second] = conditions(2);
+      ring.update([second!], ringRadius(1), 1, false);
+      const stayed = ring.container.children[0];
+      ring.update([first!, second!], ringRadius(1), 1, false);
+      expect(ring.container.children[1]).toBe(stayed);
     } finally {
       ring.destroy();
     }

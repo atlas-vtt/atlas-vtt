@@ -103,10 +103,4 @@ describe('the place of the thin bars', () => {
     expect(hp!.top).toBeLessThan(stress!.top);
     expect(thinBarSlots(['hp'], 62, 4)[0]!.top).toBe(stress!.top);
   });
-
-  it('is clear of a condition badge at the lower left of the token, on every size of it', () => {
-    // The lowest badge stands 38 degrees below the horizontal at most, and is 13 degrees wide to either side of its middle
-    const angle = Math.asin(0.62) + 0.02 + (13 * Math.PI) / 180;
-    for (const size of [31, 62, 124, 248]) expect(thinBarSlots(['hp'], size, 4)[0]!.left).toBeGreaterThan(-Math.cos(angle) * (size / 2 + 2));
-  });
 });

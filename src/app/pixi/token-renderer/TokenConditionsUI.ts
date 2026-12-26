@@ -9,14 +9,14 @@ import { ConditionHoverPanel } from './ConditionHoverPanel';
 export interface TokenConditionsLayout {
   /** Radius of the token's ring band, in world units from the token centre. */
   ringRadius: number;
-  /** World units per UI unit for the badges on the ring. */
+  /** World units per UI unit for the badges. */
   badgeScale: number;
   /** World units per screen pixel for the hover card. */
   cardScale: number;
 }
 
 /**
- * A token's conditions: badges on its ring and, while the token is hovered, a card
+ * A token's conditions: badges at its upper left and, while the token is hovered, a card
  * beside it that names them. Lives in the token's UI container, centred on the token.
  */
 export class TokenConditionsUI {

@@ -11,11 +11,11 @@ export interface ConditionBadgeSpec {
   value?: number;
 }
 
-/** Radius of a badge on the token's ring, in UI units (a medium token is 62 wide). */
-export const CONDITION_BADGE_RADIUS = 6.75;
+/** Radius of a badge at a token's upper left, in UI units (a medium token is 62 wide): the least at which a condition's number reads at 100 %. */
+export const CONDITION_BADGE_RADIUS = 6;
 /** The badge reaches `radius + RIM_WIDTH`, its dark keyline included. */
 const RIM_WIDTH = 1;
-/** How far a badge on the ring reaches from its centre, in UI units; the instance number is as large. */
+/** How far such a badge reaches from its centre, in UI units; the instance number is as large. */
 export const CONDITION_BADGE_REACH = CONDITION_BADGE_RADIUS + RIM_WIDTH;
 const WHITE = 0xffffff;
 /** Glyph edge length as a share of the disc's diameter: icons fill less than letters, whose ink is narrower. */
@@ -30,7 +30,7 @@ const PIP_DIGIT_LABEL = 'pipDigit';
 const PIP_DOT_LABEL = 'pipDot';
 /** A pip's digit is drawn in a square of at least this many screen pixels, its own height about three quarters of it. */
 const LEAST_DIGIT = 7.4;
-/** The pip in its badge, by which the ring turns it outward, away from the token's art. */
+/** The pip in its badge, by which the stack turns it outward, away from the token's art. */
 export const VALUE_PIP_LABEL = 'valuePip';
 /** How far out from the badge's middle the pip stands. */
 export const VALUE_PIP_REACH = CONDITION_BADGE_RADIUS * 1.12;

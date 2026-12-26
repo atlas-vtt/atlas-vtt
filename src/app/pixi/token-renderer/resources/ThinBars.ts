@@ -7,7 +7,7 @@ import { THIN_BAR_HEIGHT } from './ResourceBarView';
 const PITCH = 4.2;
 /** Left free under the lowest, so that it does not touch what stands in the cell below. */
 const INSET = 0.3;
-/** How much of its token a bar takes, a condition badge at the token's lower left beside it, and the longest there is, in UI units. */
+/** How much of its token a bar takes, so that it ends about where a round token does, and the longest there is, in UI units. */
 const WIDTH = { share: 0.62, most: 112 } as const;
 /** A press beside a bar this thin still counts. */
 export const THIN_BAR_SLACK = 1.5;

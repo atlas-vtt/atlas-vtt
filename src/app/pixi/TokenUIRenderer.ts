@@ -8,7 +8,6 @@ import type { StoreApi } from 'zustand';
 import { barDimensions } from '../styles/designTokens';
 import { TokenConditionsUI, type TokenConditionsLayout } from './token-renderer/TokenConditionsUI';
 import { HeightChip } from './token-renderer/HeightChip';
-import { CONDITION_BADGE_REACH } from './token-renderer/ConditionBadge';
 import { heightChipText, tokenHeight } from '../measure/tokenHeight';
 import type { MeasurementSettings } from '../grid/measurementFormat';
 import { isNameplateVisible, nameplateShownToPlayers } from './token-renderer/nameplateVisibility';
@@ -586,13 +585,11 @@ export class TokenUIRenderer implements HudInRoom {
     return { down: this.currentTokenSize / 2 + (panel.y + panel.height) * scale, up: this.reachOver() + panel.height * scale };
   }
 
-  /** From the token's middle up past all that stands over it (its rotate handle, badges, height), in world units. */
+  /** From the token's middle up past all that stands over it (its rotate handle, height), in world units. */
   private reachOver(): number {
     const zoom = this.zoomProvider?.() ?? 1;
-    const ringRadius = this.ringRadius();
-    const handle = tokenHandlePlace(this.currentTokenSize, ringRadius, zoom);
-    const badges = (this.currentToken?.conditions?.length ?? 0) > 0 ? ringRadius + CONDITION_BADGE_REACH * tokenUIScale(this.currentTokenSize) : 0;
-    return Math.max(handle.radius + (RESIZE_HANDLE_SIZE / 2) * handle.scale, badges) + (HANDLE_GAP + (this.heightText ? HeightChip.room : 0)) / zoom;
+    const handle = tokenHandlePlace(this.currentTokenSize, this.ringRadius(), zoom);
+    return handle.radius + (RESIZE_HANDLE_SIZE / 2) * handle.scale + (HANDLE_GAP + (this.heightText ? HeightChip.room : 0)) / zoom;
   }
 
   /** How far the panel stands from its place under the token, in world units: 0, or up to its place over it. */
@@ -762,7 +759,7 @@ export class TokenUIRenderer implements HudInRoom {
   }
 
   /**
-   * Condition badges sit on the token's ring and grow with the token, like its resize and rotate
+   * Condition badges sit at the token's upper left and grow with the token, like its resize and rotate
    * buttons, whatever the selection; the hover card keeps a constant screen size, like a tooltip.
    */
   private conditionsLayout(): TokenConditionsLayout {
@@ -888,13 +885,9 @@ export class TokenUIRenderer implements HudInRoom {
     this.besideToken.position.set(anchor.x, anchor.y + rise);
     this.leftOfToken.position.set(-anchor.x, anchor.y + rise);
     // The chip keeps one size on screen, like the condition card. At rest it stands over the ring's
-    // outer edge, above its badges where the token has conditions (they fan out up to the top), and
-    // rises to where it clears the rotate button as the panel opens, so that it stands still as the
-    // token is selected; both grow with the token
-    const tokenScale = tokenUIScale(this.currentTokenSize);
-    const restingReach = (this.currentToken?.conditions?.length ?? 0) > 0
-      ? CONDITION_BADGE_REACH * tokenScale
-      : (computeTokenStrokeWidth(gridSize) * ringScale) / 2;
+    // outer edge, and rises to where it clears the rotate button as the panel opens, so that it stands
+    // still as the token is selected; both grow with the token
+    const restingReach = (computeTokenStrokeWidth(gridSize) * ringScale) / 2;
     const ringRadius = this.ringRadius();
     const handle = tokenHandlePlace(this.currentTokenSize, ringRadius, zoom);
     const handleReach = handle.radius - ringRadius + (RESIZE_HANDLE_SIZE / 2) * handle.scale;
