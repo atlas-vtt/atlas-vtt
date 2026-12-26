@@ -40,8 +40,7 @@
 
 ## Improved
 
-- **One window for updates:** What changed and what is waiting, for Atlas and add-ons such as Books, in one window after an update or from Settings → Updates. **Install with Obsidian** opens the update in Obsidian, and an add-on that needs a newer Atlas says so. A patch brings a small notice instead of the window.
-- **Bars and buttons on tokens:** Select a token and its name, bars and buttons stand on one small panel in the look of your theme, each number inside its bar, with the round gauges beside it. It stays with its token as you zoom, and rest the pointer on a token to read it the same way: the name and bars stay where they are, and the panel opens around them. Where another token stands right below, the bars lie thin along the token's own ring, so every face stays free. Names have one size on the map, and only a long one is cut, whoever stands beside it. Press the name to change it. Bars of up to eight points show each of them.
+- **Bars and buttons on tokens:** Select a token and its name, bars and buttons stand on one small panel in the look of your theme, each number inside its bar, with the round gauges beside it. It stays with its token as you zoom, and rest the pointer on a token to read it the same way: the name and bars stay where they are, and the panel opens around them. Where another token stands right below, the bars lie thin along the token's own ring, so every face stays free. A name takes no more than its token's own space, so names side by side never overlap, and a longer one shows whole under the pointer. Press the name to change it. Bars of up to eight points show each of them.
 - **See every hit:** A bar shows what was just lost before it closes up, healing runs in as a light, and "−7" rises from the token, for you alone. Blows in a row add up.
 - **Names on the map:** They stay readable when you zoom out and end where the next token begins, or hide where there is no room. Where another token stands right below, name and bars move over the token's head.
 - **Change hit points of several tokens:** Point at a bar and it lights up on every selected token, with a note that says what a press changes.
@@ -57,6 +56,7 @@
 - **Ask to open:** It appears after a press on the door's badge and no longer covers tokens.
 - **Resource visibility:** "Own" shows a resource to each player on their own tokens only.
 - **Statblock templates:** "Players' page" chooses where players find a tile, and a tile they miss because of a hidden value says so.
+- **One window for updates:** What changed and what is waiting, for Atlas and add-ons such as Books, in one window after an update or from Settings → Updates. **Install with Obsidian** opens the update in Obsidian, and an add-on that needs a newer Atlas says so. A patch brings a small notice instead of the window.
 
 ## Fixed
 

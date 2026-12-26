@@ -93,9 +93,9 @@ describe('the wheel column beside a token', () => {
       const usual = written.scale.x;
       ui.startNameEdit();
       const input = document.querySelector<HTMLInputElement>('.atlas-offscreen-input')!;
-      input.value = 'Ancient Red Dragon of the Northern Wastes and of the Frozen Sea';
+      input.value = 'Ancient Red Dragon of the Northern Wastes and of the Frozen Sea, Terror of a Hundred Towns and Their Mothers';
       input.dispatchEvent(new Event('input'));
-      expect(written.text).toContain('Frozen Sea');
+      expect(written.text).toContain('Mothers');
       expect(written.scale.x).toBeLessThan(usual);
       expect(innerEdge(ui)).toBe(before);
     } finally { ui.destroy(); }
