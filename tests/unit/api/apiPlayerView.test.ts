@@ -63,6 +63,15 @@ describe('playerView.showImage', () => {
     expect(handoutShown()).toBe(false);
   });
 
+  it('shows the bytes as they were at the call, whatever the plugin does with its buffer after', async () => {
+    const { api, app, handouts } = setup();
+    const buffer = png(40, 30);
+    const showing = api.playerView.showImage(buffer, 'Letter');
+    new Uint8Array(buffer).fill(0);
+    await expect(showing).resolves.toBe(true);
+    expect(new Uint8Array(await app.vault.adapter.readBinary(handouts()[0]!))).toEqual(new Uint8Array(png(40, 30)));
+  });
+
   it('replaces the file of the picture shown before', async () => {
     const { api, app, handouts } = setup();
     await api.playerView.showImage(png(40, 30), 'First');
