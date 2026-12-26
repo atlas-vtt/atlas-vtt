@@ -2,12 +2,14 @@ import type { CollectionSummary, CreatedMap, CreatedToken, GameSystemSummary, Li
 import type { SheetHandle, StatblockSheetProps, TemplateSummary } from './apiSheetTypes';
 import type { BookProvider, BookSummary, BookUpsert } from './apiBookTypes';
 import type { RingsApi } from './apiRingTypes';
+import type { CompanionsApi } from './apiCompanionTypes';
 
 export type * from './apiLibraryTypes';
 export type * from './apiLookTypes';
 export type * from './apiRingTypes';
 export type * from './apiSheetTypes';
 export type * from './apiBookTypes';
+export type * from './apiCompanionTypes';
 
 export interface ApiVersion {
   readonly major: number;
@@ -125,8 +127,12 @@ export interface DiceRollOptions {
 
 /** What Atlas VTT offers other plugins: `app.plugins.plugins['atlas-vtt'].api`. */
 export interface AtlasApi {
+  /** Stays 0.3 for the companions that take one exact version; `currentApi` says what the API offers. */
   readonly apiVersion: ApiVersion;
+  readonly currentApi: ApiVersion;
   readonly atlasVersion: string;
+  /** Since API 0.4. */
+  readonly companions: CompanionsApi;
   readonly appearance: {
     /** Adds a row to Appearance settings, beside the accent colour. */
     readonly addSetting: (mount: SettingMount) => Remove;

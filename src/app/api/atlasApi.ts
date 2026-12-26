@@ -17,9 +17,11 @@ import { setTokenColour } from './apiTokenColour';
 import { measureRingPicture } from '../ringPanel/import/ringMeasurer';
 import type { Measure } from '../ringPanel/import/importRings';
 import { RingLibrary } from '../services/rings/RingLibrary';
-import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, PlaceOptions, TokenHandle, TokenMenuItem, TokenMove, TokenOverlay } from './apiTypes';
+import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, CompanionSignIn, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, PlaceOptions, TokenHandle, TokenMenuItem, TokenMove, TokenOverlay } from './apiTypes';
 import { AtlasUnloaded, type Running } from './apiRunning';
-import { API_VERSION } from './apiVersion';
+import { API_VERSION, CURRENT_API } from './apiVersion';
+import { signInCompanion } from './apiCompanions';
+import { companions } from '../updates/companions/CompanionRegistry';
 import { rollPieces } from '../tools/textRolls';
 import { appearanceSettings, tokenMenuItems, tokenOverlays } from './extensionPoints';
 import { INERT_SHEET, releaseStatblockSheets, showStatblockSheet } from './statblockSheet';
@@ -125,7 +127,11 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
   const tokenAccess = createTokenAccess(app);
   return freeze({
     apiVersion: API_VERSION,
+    currentApi: CURRENT_API,
     atlasVersion,
+    companions: freeze({
+      signIn: whileRunning(running, (): Remove => nothing, (running, companion: CompanionSignIn) => signInCompanion(running, companion)),
+    }),
     appearance: freeze({
       addSetting: whileRunning(running, (): Remove => nothing, (_app, mount: SettingMount) => (typeof mount === 'function' ? appearanceSettings.add(mount) : nothing)),
     }),
@@ -218,6 +224,7 @@ export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }
     appearanceSettings.clear();
     tokenOverlays.clear();
     tokenMenuItems.clear();
+    companions.clear();
     for (const stop of [...ringWatches]) stop();
     bookProvider.clear();
     BookStore.release(app);
