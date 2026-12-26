@@ -163,8 +163,8 @@ export class FloorPictures {
     if (removals.length > 0) this.memories?.removed(removals);
   }
 
-  /** The players of the floor whose picture shows `tokenId` now: every player while all see the party's, which shows it. */
-  seers(mapPath: string, tokenId: string): string[] {
+  /** The players of the floor whose picture shows `tokenId` now: null for everyone at the table (`FloorRoutes.seers`). */
+  seers(mapPath: string, tokenId: string): string[] | null {
     return this.ports.routes.seers((key) => this.looks.get(key)?.sources.tokenSource()?.playerRollTokens(mapPath, [tokenId]).has(tokenId) === true);
   }
 

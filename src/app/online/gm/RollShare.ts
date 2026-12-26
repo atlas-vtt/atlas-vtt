@@ -108,7 +108,8 @@ export class RollShare {
     const roll = sharedRoll(prepared.result);
     const players = this.ports.players();
     const seeing = token === null || named?.to == null ? players : players.filter((player) => named.to?.includes(player));
-    const everyone = seeing.length === players.length;
+    // Nobody here is not everyone: who joins later may not see the token
+    const everyone = named?.to == null || token === null || (players.length > 0 && seeing.length === players.length);
     if (everyone || seeing.length === 0) {
       const told = everyone ? { roll, token } : { roll: unnamedRoll(roll), token: null };
       this.ports.send({ t: 'roll', who, result: told.roll, token: told.token });

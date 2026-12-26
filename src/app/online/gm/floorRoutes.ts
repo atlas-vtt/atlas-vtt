@@ -65,9 +65,12 @@ export class FloorRoutes {
     return [...this.players].flatMap(([player, eyes]) => (eyes === key ? [player] : []));
   }
 
-  /** The players of the floor whose picture shows a token, as `sees` tells it of a picture's eyes: every player while all share the party's, which shows it. */
-  seers(sees: (key: string) => boolean): string[] {
-    if (this.sharedByAll()) return this.playersOn();
+  /**
+   * The players of the floor whose picture shows a token, as `sees` tells it of a picture's eyes: every player while all
+   * share the party's, which shows it, and null where that is everyone at the table, who joins later too.
+   */
+  seers(sees: (key: string) => boolean): string[] | null {
+    if (this.sharedByAll()) return this.scene.allOn(this.floor) ? null : this.playersOn();
     return [...this.pictures].flatMap((key) => (key !== PARTY && sees(key) ? this.members(key) : []));
   }
 

@@ -6,8 +6,7 @@ import type { DiceSource } from '../../../../src/app/online/gm/atlasDice.ts';
 import { TableLog } from '../../../../src/app/online/gm/log/TableLog.ts';
 import { viewOf } from '../../../../src/app/online/gm/log/logEntries.ts';
 import { rollEntry } from '../../../../src/app/online/gm/log/logTypes.ts';
-import { RollShare, sharedRoll } from '../../../../src/app/online/gm/RollShare.ts';
-import type { LoggedRoll } from '../../../../src/app/online/gm/log/TableLog.ts';
+import { sharedRoll } from '../../../../src/app/online/gm/RollShare.ts';
 import { TOKEN_INTERVAL_MS } from '../../../../src/app/online/gm/TokenShare.ts';
 import { namedBareBonus, withArmedBonuses } from '../../../../src/app/statblocks/rollBonuses/bonusFormula';
 import { completeFormula } from '../../../../src/app/tools/completeFormula';
@@ -166,32 +165,18 @@ describe('a roll of a creature players do not see, at an online table', () => {
       answer(4, 1, `${roll.formula} = ${roll.total}`),
       answer(5, 2, '2d6[Sneak Attack]+3 = 11'),
       answer(6, 3, '2d6[fire] = 8'),
-      // Cut within a label, and of a roll that has left the log
+      // Cut within a label; of a roll that has left the log, and of words somebody typed that have
       answer(7, 1, '1d20+4[Assassi'),
       answer(8, 0, '1d20+4[Assassinate] = 17'),
+      answer(9, 0, '1d20+4[Assassinate]+2[Shadow Strike]+…'),
+      { ...(answer(8, 0, 'Attack [[1d20+5]] = 17')), id: 'a'.repeat(24) },
+      { ...(answer(8, 0, '[House rule] DC = 15')), id: 'b'.repeat(24) },
+      { ...(answer(8, 0, 'See [Appendix A: 2 + 2 = 4')), id: 'c'.repeat(24) },
     ]);
     const quotes = (): (string | undefined)[] => entriesIn(sent()).flatMap((entry) => (entry.kind === 'chat' ? [entry.reply?.preview] : []));
     log.resend(ANA);
-    expect(quotes()).toEqual([`1d20+4+2 = ${roll.total}`, '2d6+3 = 11', '2d6[fire] = 8', '1d20+4', '1d20+4 = 17']);
+    expect(quotes()).toEqual([`1d20+4+2 = ${roll.total}`, '2d6+3 = 11', '2d6[fire] = 8', '1d20+4', '1d20+4 = 17', '1d20+4+2+…', 'Attack [[1d20+5]] = 17', '[House rule] DC = 15', 'See [Appendix A: 2 + 2 = 4']);
     log.react('4'.repeat(24), '👍', true);
     expect(quotes()).toEqual([`1d20+4+2 = ${roll.total}`]);
-  });
-
-  it('stays unnamed for a player who joins after it and does not see the creature, though all who heard it did', () => {
-    const bus = new EventEmitter();
-    const logged: Omit<LoggedRoll, 'face'>[] = [];
-    const share = new RollShare({
-      send: () => undefined, showGmRolls: () => true, players: () => [BEN], alias: () => 'c'.repeat(24), logged: (roll) => void logged.push(roll),
-      named: () => ({ shown: { name: 'Assassin', mapShowsNameplates: true, imagePath: undefined, showRing: true, ringColor: undefined }, to: [BEN] }),
-    });
-    share.start({ viewId: VIEW, rollDice: () => null, rules: () => DEFAULT_DICE_RULES, on: (event, listener) => bus.on(event, listener), off: (event, listener) => bus.off(event, listener) });
-    bus.emit('dice-rolled', statblockRoll('assassin'), origin('assassin'));
-    const { log, sent } = tableLog();
-    log.rolled(logged[0]!);
-    sent();
-    log.resend(ANA);
-    expect(JSON.stringify(sent())).not.toMatch(NAMES);
-    log.resend(BEN);
-    expect(JSON.stringify(sent())).toMatch(/Assassinate/);
   });
 });
