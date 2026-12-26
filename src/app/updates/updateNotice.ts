@@ -22,7 +22,10 @@ interface NoticeButton {
 function showCard(icon: string | null, title: string | null, text: string, buttons: readonly NoticeButton[], acted: () => void): void {
   const message = createFragment();
   const card = message.createDiv({ cls: 'atlas-vtt-plugin atlas-update-notice' });
-  card.createEl('img', { cls: 'atlas-update-notice__icon', attr: { src: icon ?? atlasIconUrl, alt: '' } });
+  const picture = card.createEl('img', { cls: 'atlas-update-notice__icon', attr: { alt: '' } });
+  // Not in a `??`: the bundler would paste the imported data URL again there.
+  if (icon === null) picture.src = atlasIconUrl;
+  else picture.src = icon;
   const body = card.createDiv({ cls: 'atlas-update-notice__body' });
   if (title) body.createDiv({ cls: 'atlas-update-notice__title', text: title });
   body.createDiv({ cls: 'atlas-update-notice__text', text });
