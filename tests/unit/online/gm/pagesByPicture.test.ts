@@ -339,6 +339,10 @@ describe('who is told a token', () => {
     const logged = t.harness.logged.at(-1);
     expect(logged?.namedFor).toEqual(namedFor);
     expect(logged?.roll.source).toMatchObject({ type: 'statblock', abilityName: 'Bite' });
+    // Told to every page connected, one nobody is seated behind yet too
+    const told = t.harness.sent.flatMap(({ body }) => (body.t === 'roll' ? [body] : [])).at(-1);
+    expect(told?.token != null).toBe(namedFor?.length !== 0);
+    expect(told?.result.source?.abilityName).toBe(namedFor?.length === 0 ? undefined : 'Bite');
   });
 
   it.each([

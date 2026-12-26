@@ -24,6 +24,8 @@ const TOKENS: TokenEntity[] = [
   { ...token('hero', { x: 1 }), kind: 'character', name: 'Hero' },
   { ...token('assassin', { x: 2, isHidden: true }), kind: 'character', name: 'Assassin' },
 ];
+/** What people type into the chat, with brackets of their own. */
+const TYPED = ['Attack [[1d20+5]] = 17', '[House rule] DC = 15', 'Door [locked] is solid.', '- [x] kill orc', '100 [gp]', 'I roll 1d20 [Perception'];
 const NAMES = /Assassinate|Sneak|Proficiency|Assassin/;
 
 /**
@@ -169,13 +171,12 @@ describe('a roll of a creature players do not see, at an online table', () => {
       answer(7, 1, '1d20+4[Assassi'),
       answer(8, 0, '1d20+4[Assassinate] = 17'),
       answer(9, 0, '1d20+4[Assassinate]+2[Shadow Strike]+…'),
-      { ...(answer(8, 0, 'Attack [[1d20+5]] = 17')), id: 'a'.repeat(24) },
-      { ...(answer(8, 0, '[House rule] DC = 15')), id: 'b'.repeat(24) },
-      { ...(answer(8, 0, 'See [Appendix A: 2 + 2 = 4')), id: 'c'.repeat(24) },
+      { ...answer(9, 0, '(2d6[Sneak Attack] + 3) * 2 = -4'), id: '90'.repeat(12) },
+      ...TYPED.map((text, index) => ({ ...answer(8, 0, text), id: (index + 10).toString(16).repeat(24) })),
     ]);
     const quotes = (): (string | undefined)[] => entriesIn(sent()).flatMap((entry) => (entry.kind === 'chat' ? [entry.reply?.preview] : []));
     log.resend(ANA);
-    expect(quotes()).toEqual([`1d20+4+2 = ${roll.total}`, '2d6+3 = 11', '2d6[fire] = 8', '1d20+4', '1d20+4 = 17', '1d20+4+2+…', 'Attack [[1d20+5]] = 17', '[House rule] DC = 15', 'See [Appendix A: 2 + 2 = 4']);
+    expect(quotes()).toEqual([`1d20+4+2 = ${roll.total}`, '2d6+3 = 11', '2d6[fire] = 8', '1d20+4', '1d20+4 = 17', '1d20+4+2+…', '(2d6 + 3) * 2 = -4', ...TYPED]);
     log.react('4'.repeat(24), '👍', true);
     expect(quotes()).toEqual([`1d20+4+2 = ${roll.total}`]);
   });

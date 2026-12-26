@@ -79,13 +79,14 @@ function cleaned(entry: GmLogEntry): GmLogEntry {
   }
 }
 
-/** A quote of a roll (`quotedText`) without its labels, whole or cut: dice, numbers and signs, no words. */
-const QUOTED_ROLL = /^[\d(+\-d][\d\s+\-*/().,%!<>=dfkhlrocsxi…]*$/i;
+/** A quote of a roll (`quotedText`), whole or cut, without its labels and the spaces around its signs: one formula with dice, and its total. */
+const QUOTED_ROLL = /^[^\s.,[\]]*d(?:\d|%|f)[^\s.,[\]]*(?: ?= ?-?\d*)?…?$/i;
+const quotesRoll = (preview: string): boolean => QUOTED_ROLL.test(withoutLabels(preview).replace(/\s*([-+*/()])\s*/g, '$1'));
 
 /** What an answer quotes of `answered`, or of an entry that has left the log: of a roll some player is not told the names of, or may not have been, none of them. */
 function quoteShown(preview: string, answered: GmLogEntry | undefined): string {
   if (answered?.kind === 'chat') return preview;
-  const named = answered === undefined ? QUOTED_ROLL.test(withoutLabels(preview)) : answered.kind === 'roll' && withheldFromSome(answered);
+  const named = answered === undefined ? quotesRoll(preview) : answered.kind === 'roll' && withheldFromSome(answered);
   return line(named ? withoutLabels(preview) : preview) ?? '';
 }
 
