@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CanvasTextMetrics, Text } from 'pixi.js';
+import { computeTokenPixelSize, NAMEPLATE_TEXT } from '../../../src/app/pixi/token-renderer/tokenSizing';
+import { TokenUIRenderer } from '../../../src/app/pixi/TokenUIRenderer';
+import { createViewAtlasStore } from '../../../src/app/storeFactory';
+import type { Character } from '../../../src/app/types';
+import { createInMemoryApp } from '../../mocks/inMemoryVault';
+import { stubJsdomGraphics } from '../../mocks/jsdomGraphics';
+import { HP } from '../../mocks/resourceFixtures';
+
+const CELL = 70;
+/** What a letter of the name's style takes, in its own pixels. */
+const LETTER = 13;
+let restoreGraphics: () => void;
+let ui: TokenUIRenderer;
+let zoom: number;
+beforeEach(() => {
+  restoreGraphics = stubJsdomGraphics();
+  vi.spyOn(CanvasTextMetrics, 'measureText').mockImplementation((text = '') => ({ width: LETTER * text.length }) as never);
+  vi.spyOn(Text.prototype, 'getLocalBounds').mockImplementation(function (this: Text) { return { width: LETTER * this.text.length, height: 24 } as never; });
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as MediaQueryList);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  zoom = 2.4;
+  const store = createViewAtlasStore(createInMemoryApp({ files: {} }).app, `room-${Math.random()}`);
+  store.setState({ persistenceEnabled: false, grid: { ...store.getState().grid, size: CELL } });
+  ui = new TokenUIRenderer(store);
+  ui.resourceDefsProvider = () => [HP];
+  ui.zoomProvider = () => zoom;
+});
+afterEach(() => { ui.destroy(); restoreGraphics(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+const show = (name: string, size = 1, bars = true): void => ui.update({ id: 'hero', kind: 'character', name, showNameplate: true, imagePath: '', x: 0, y: 0,
+  ...(bars && { resources: { hp: { current: 7, max: 10 } } }) } as Character, computeTokenPixelSize(CELL, size));
+const parts = (): Text => ui.getContainer().children[0]!.children.find((child): child is Text => child instanceof Text)!;
+const LONG = 'Cairn - Illustrated Bestiary Gorilla';
+
+describe('a token\'s nameplate', () => {
+  it('stays within the token\'s own cells at every zoom, so that two side by side never meet', () => {
+    for (const name of [LONG, 'Bog Salamander', 'Werebear A2 Unarmed 01', 'Mira']) {
+      for (const [size, cells] of [[1, 1], [1.5, 2], [2, 3]] as const) {
+        for (zoom of [0.7, 1, 2.4, 5]) {
+          show(name, size);
+          ui.refreshScale();
+          const letters = parts().text.length * LETTER * parts().scale.x * ui.getUIScale();
+          expect(letters + 2 * NAMEPLATE_TEXT.padding).toBeLessThan(cells * CELL);
+        }
+      }
+    }
+  });
+
+  it('cuts a long name, but writes one that misses by a letter or two a little smaller', () => {
+    show('Mira');
+    const usual = parts().scale.x;
+    show('Bog Salamander');
+    expect(parts().text).toBe('Bog Salamander');
+    expect(parts().scale.x).toBeLessThanOrEqual(usual);
+    expect(parts().scale.x).toBeGreaterThan(usual * 0.87);
+    show(LONG);
+    expect(parts().text).toMatch(/^Cairn.*…$/);
+    expect(parts().scale.x).toBeCloseTo(usual);
+  });
+
+  it.each([['with bars', true], ['without any', false]])('shows a long name whole under the pointer, over its neighbours\', and cut again after, on a token %s', (_, bars) => {
+    show(LONG, 1, bars);
+    const [cut, place] = [parts().text, ui.getContainer().zIndex];
+    ui.setHoverState(true);
+    vi.advanceTimersByTime(1000);
+    expect(parts().text).toBe(LONG);
+    expect(ui.getContainer().zIndex).toBeGreaterThan(place + 10_000);
+    ui.setHoverState(false);
+    vi.advanceTimersByTime(1000);
+    expect(parts().text).toBe(cut);
+    expect(ui.getContainer().zIndex).toBe(place);
+  });
+});

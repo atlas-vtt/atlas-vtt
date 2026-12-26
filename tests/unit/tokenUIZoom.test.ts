@@ -113,19 +113,19 @@ describe('a resting name on the map', () => {
     expect(nameOf(ui).alpha).toBeGreaterThan(0.5);
   });
 
-  it('can be read on its panel on a map zoomed out, and is cut at the same letter there', () => {
+  it('can be read on its panel on a map zoomed out, and whole there', () => {
     let zoom = 0.4;
     const { ui } = tokenUI(() => zoom);
     ui.update(goblin({ name: 'Brother Tam of the Lantern Bearers of the North' }), SPRITE);
-    const written = nameOf(ui).text;
+    const cut = nameOf(ui).text;
     ui.setSelectionState(true);
     ui.refreshScale();
     expect(nameOf(ui).renderable).toBe(true);
-    expect(onScreen(ui, zoom)).toBeCloseTo(9);
-    expect(nameOf(ui).text).toBe(written);
+    expect(onScreen(ui, zoom)).toBeCloseTo(8);
+    expect(nameOf(ui).text.length).toBeGreaterThan(cut.length);
     zoom = 1;
     ui.refreshScale();
-    expect(onScreen(ui, zoom)).toBeCloseTo(9);
+    expect(onScreen(ui, zoom)).toBeCloseTo(8);
   });
 });
 

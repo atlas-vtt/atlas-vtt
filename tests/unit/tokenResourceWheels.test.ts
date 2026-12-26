@@ -209,7 +209,7 @@ describe('resource wheels on a token', () => {
       ui.setSelectionState(true);
       settle();
       const short = beside(ui).position.x;
-      ui.update({ ...hero, name: 'Ancient Red Dragon of the Northern Wastes and of the Frozen Sea', showNameplate: true }, 62);
+      ui.update({ ...hero, name: 'Ancient Red Dragon of the Northern Wastes and of the Frozen Sea, Terror of a Hundred Towns and Their Mothers', showNameplate: true }, 62);
       expect(beside(ui).position.x).toBe(short);
       expect(leftOf(ui).position.x).toBeCloseTo(-short);
       const written = ui.getContainer().children[0]!.children.find((child): child is Text => child instanceof Text)!;

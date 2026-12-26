@@ -128,16 +128,16 @@ export const NAMEPLATE_COVER = 7;
 export const CANVAS_FONT = '-apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, Inter, Arial, sans-serif';
 
 /**
- * How a nameplate writes, in UI units: drawn at `fontSize` and scaled by `textScale` (9 units
+ * How a nameplate writes, in UI units: drawn at `fontSize` and scaled by `textScale` (8 units
  * tall), `padding` from the badge's ends. 
  */
 export const NAMEPLATE_TEXT = {
   fontFamily: CANVAS_FONT,
   fontSize: 24,
   fontWeight: '600',
-  textScale: 9 / 24,
+  textScale: 8 / 24,
   alpha: 0.9,
-  padding: 6,
+  padding: 4,
 } as const;
 
 /**
