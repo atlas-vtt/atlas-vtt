@@ -436,8 +436,9 @@ export class UIManager {
       const sprite = this.getTokenSprite(tokenId);
       if (!token || token.kind !== 'character' || !sprite) continue;
       huds.show(tokenId, sprite.visible && !token.isHidden && isSeen(tokenId));
-      // A token the view's culler leaves out is in no picture: its players' HUD is brought up to date once it comes into view.
-      if (sprite.renderable || !huds.of(tokenId)) huds.draw(token, sprite.tokenSize || 70, players);
+      // A token the view's culler leaves out is in no picture: its players' HUD is not drawn, and brought up to date once it comes into view.
+      const ui = (sprite.renderable ? undefined : huds.of(tokenId)) ?? huds.draw(token, sprite.tokenSize || 70, players);
+      ui.getContainer().renderable = sprite.renderable;
       huds.place(tokenId, sprite.position.x, sprite.position.y);
     }
     const dmControls: Container[] = [
