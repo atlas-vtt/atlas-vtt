@@ -12,14 +12,12 @@ const BAND = { minY: RADIUS - 8, maxY: RADIUS + 8 };
 const WIDE = { left: -900, right: 900, top: -700, bottom: 700 };
 
 /** Tokens at `places`, each noting what the room tells its UI. */
-function table(places: Record<string, [number, number]>, zoom = 1): { room: HudRoom; tucked: Set<string>; names: Map<string, number>; above: Set<string> } {
-  const tucked = new Set<string>();
+function table(places: Record<string, [number, number]>, zoom = 1): { room: HudRoom; crowded: Set<string>; names: Map<string, number> } {
+  const crowded = new Set<string>();
   const names = new Map<string, number>();
-  const above = new Set<string>();
-  const mark = (set: Set<string>, id: string) => (on: boolean): void => { if (on) set.add(id); else set.delete(id); };
   const uis = new Map(Object.keys(places).map((id) => [id, {
     asNeighbour: (x: number, y: number) => ({ x, y, radius: RADIUS, below: { minX: x + STACK.minX, maxX: x + STACK.maxX, minY: y + STACK.minY, maxY: y + STACK.maxY } }),
-    untuckedBox: () => STACK, nameBand: () => (!tucked.has(id) ? BAND : above.has(id) ? { minY: -RADIUS - 24, maxY: -RADIUS - 5 } : null), setTucked: mark(tucked, id), bandAboveHead: () => ({ minY: -RADIUS - 24, maxY: -RADIUS - 5 }), setRoomAbove: mark(above, id), setNameRoom: (usual: number) => { names.set(id, usual); },
+    stackBox: () => STACK, nameBand: () => (crowded.has(id) ? null : BAND), setCrowded: (on: boolean) => { if (on) crowded.add(id); else crowded.delete(id); }, setNameRoom: (usual: number) => { names.set(id, usual); },
   } as unknown as HudInRoom]));
   const at = (id: string): { x: number; y: number } => ({ x: places[id]![0], y: places[id]![1] });
   const room = new HudRoom({
@@ -27,29 +25,32 @@ function table(places: Record<string, [number, number]>, zoom = 1): { room: HudR
     ui: (id) => uis.get(id), position: at, all: () => Object.keys(places),
     touching: (box) => Object.keys(places).filter((id) => at(id).x + 40 > box.minX && at(id).x - 40 < box.maxX && at(id).y + 70 > box.minY && at(id).y - 40 < box.maxY),
   });
-  return { room, tucked, names, above };
+  return { room, crowded, names };
 }
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe('the room the tokens\' HUDs share', () => {
-  it('tucks the bars of a token with another right below it in, once the tokens have settled', () => {
-    const { room, tucked } = table({ upper: [0, 0], lower: [0, 70], alone: [400, 0] });
+  it('has the bars of a token with another right below it leave that place, once the tokens have settled', () => {
+    const { room, crowded } = table({ upper: [0, 0], lower: [0, 70], alone: [400, 0] });
     room.changed();
     vi.advanceTimersByTime(50);
-    expect(tucked.size).toBe(0);
+    expect(crowded.size).toBe(0);
     vi.advanceTimersByTime(200);
-    expect([...tucked]).toEqual(['upper']);
+    expect([...crowded]).toEqual(['upper']);
   });
 
-  it('puts the name and bars of such a token over its head where nobody stands, and leaves them on its own art where someone does', () => {
-    const { room, above, tucked } = table({ top: [0, 0], middle: [0, 70], bottom: [0, 140] });
+  it('does so for each of a column but the last, whoever stands above it, and gives the place back once it is free', () => {
+    const places: Record<string, [number, number]> = { top: [0, 0], middle: [0, 70], bottom: [0, 140] };
+    const { room, crowded } = table(places);
     room.changed();
     vi.advanceTimersByTime(200);
-    expect([...tucked]).toEqual(['top', 'middle']);
-    expect(above.has('top')).toBe(true);
-    expect(above.has('middle')).toBe(false);
+    expect([...crowded]).toEqual(['top', 'middle']);
+    places.bottom = [400, 140];
+    room.changed();
+    vi.advanceTimersByTime(200);
+    expect([...crowded]).toEqual(['top']);
   });
 
   it('leaves neighbours\' names no more than what lies between them, and one that stands alone all it wants', () => {
@@ -63,21 +64,21 @@ describe('the room the tokens\' HUDs share', () => {
 
   it('decides the same at every zoom: who gives way, and how a name is cut', () => {
     const at = (zoom: number): unknown => {
-      const { room, tucked, above, names } = table({ one: [0, 0], two: [70, 0], under: [0, 70], alone: [500, 300] }, zoom);
+      const { room, crowded, names } = table({ one: [0, 0], two: [70, 0], under: [0, 70], alone: [500, 300] }, zoom);
       room.changed();
       vi.advanceTimersByTime(200);
-      return [[...tucked], [...above], names.get('one'), names.get('two')];
+      return [[...crowded], names.get('one'), names.get('two')];
     };
     expect(at(0.4)).toEqual(at(1));
     expect(at(3)).toEqual(at(1));
   });
 
   it('works nothing out once its view is gone', () => {
-    const { room, tucked } = table({ upper: [0, 0], lower: [0, 70] });
+    const { room, crowded } = table({ upper: [0, 0], lower: [0, 70] });
     room.changed();
     room.destroy();
     vi.advanceTimersByTime(500);
-    expect(tucked.size).toBe(0);
+    expect(crowded.size).toBe(0);
   });
 });
 

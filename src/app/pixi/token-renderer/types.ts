@@ -22,8 +22,6 @@ export interface TokenGroupContainer extends Container {
 export interface BarsSpan {
   readonly halfWidth: number;
   readonly reach: number;
-  /** How far name and bars reach up over it, where another token stands right below. */
-  readonly rise?: number;
   /** The handles on its ring, by their middles from its own: the selection's ring passes behind them. */
   readonly handles: readonly { readonly x: number; readonly y: number; readonly radius: number }[];
 }

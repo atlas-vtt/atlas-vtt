@@ -1,8 +1,7 @@
 import type { Viewport } from 'pixi-viewport';
 import type { Point } from '../../../types/visionTypes';
 import type { Box } from '../../../vision/polygonBounds';
-import type { Band } from './aboveHead';
-import type { HudInRoom } from './hudParts';
+import type { Band, HudInRoom } from './hudParts';
 
 /** The tokens settle this long before who stands below whom is worked out anew. */
 const SETTLE_MS = 140;
@@ -36,8 +35,7 @@ export function nameRoomBeside(at: Point, band: Band, radius: number, otherName:
 
 /**
  * The room the tokens' HUDs share at rest. A token's bars never lie on the face of a token right below:
- * they go over its own head with its name, or, where that is taken, tuck in on its own art, and a name
- * ends where a neighbour begins.
+ * they go to its own ring, without the name, and a name ends where a neighbour begins.
  */
 export class HudRoom {
   private timer: number | null = null;
@@ -59,8 +57,7 @@ export class HudRoom {
 
   private settle(): void {
     // Each step reads what the one before settled for every token
-    this.tuckIn();
-    for (const id of this.deps.all()) this.raise(id);
+    this.makeRoomBelow();
     for (const id of this.deps.all()) this.makeRoomForName(id);
   }
 
@@ -93,41 +90,21 @@ export class HudRoom {
     return Math.max(0, room);
   }
 
-  private tuckIn(): void {
+  private makeRoomBelow(): void {
     for (const id of this.deps.all()) {
       const ui = this.deps.ui(id);
       const at = this.deps.position(id);
-      const stack = ui?.untuckedBox();
+      const stack = ui?.stackBox();
       if (!ui || !at || !stack) continue;
       const box: Box = { minX: at.x + stack.minX, minY: at.y + stack.minY, maxX: at.x + stack.maxX, maxY: at.y + stack.maxY };
       const size = (box.maxX - box.minX) * (box.maxY - box.minY);
-      const tucked = size > 0 && this.deps.touching(box).some((other) => {
+      const crowded = size > 0 && this.deps.touching(box).some((other) => {
         const place = other === id ? null : this.deps.position(other);
         const radius = this.deps.ui(other)?.asNeighbour(0, 0).radius ?? 0;
         if (!place || place.y <= at.y) return false;
         return overlap(box, { minX: place.x - radius, minY: place.y - radius, maxX: place.x + radius, maxY: place.y + radius }) > size * IN_THE_WAY;
       });
-      ui.setTucked(tucked);
+      ui.setCrowded(crowded);
     }
-  }
-
-  /** A token's name and bars may stand over its head where nobody's art, name or bars are. */
-  private raise(id: string): void {
-    const ui = this.deps.ui(id);
-    const at = this.deps.position(id);
-    const band = ui?.bandAboveHead();
-    if (!ui || !at || !band) {
-      ui?.setRoomAbove(false);
-      return;
-    }
-    const half = ui.asNeighbour(0, 0).radius;
-    const plate: Box = { minX: -half, maxX: half, ...band };
-    ui.setRoomAbove(!this.deps.touching({ minX: at.x - half, maxX: at.x + half, minY: at.y + band.minY, maxY: at.y + band.maxY }).some((other) => {
-      const place = other === id ? null : this.deps.position(other);
-      const taken = place && this.deps.ui(other)?.asNeighbour(place.x - at.x, place.y - at.y);
-      if (!taken) return false;
-      const { x, y, radius, below } = taken;
-      return overlap(plate, { minX: x - radius, maxX: x + radius, minY: y - radius, maxY: y + radius }) > 0 || (below !== null && overlap(plate, below) > 0);
-    }));
   }
 }

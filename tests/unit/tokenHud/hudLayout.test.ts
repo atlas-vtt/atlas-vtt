@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { aboveHeight, hudLayout, RESTING_BAR_HEIGHT, type HudInput } from '../../../src/app/pixi/token-renderer/hud/hudLayout';
+import { hudLayout, RESTING_BAR_HEIGHT, type HudInput } from '../../../src/app/pixi/token-renderer/hud/hudLayout';
 import { FINGER_STEPPER_SIZE, PANEL } from '../../../src/app/pixi/token-renderer/hud/panelSize';
 import { NAMEPLATE_COVER, NAMEPLATE_HEIGHT } from '../../../src/app/pixi/token-renderer/tokenSizing';
 import { barDimensions } from '../../../src/app/styles/designTokens';
 
 const { height: BAR, gap: GAP } = barDimensions.token;
-const at = (more: Partial<HudInput> = {}): HudInput => ({ bars: 2, name: 0, nameHalf: 0, restingName: true, panel: 0, buttons: 0, scale: 1, restingScale: 1, finger: false, above: null, tuck: 0, ...more });
+const at = (more: Partial<HudInput> = {}): HudInput => ({ bars: 2, name: 0, nameHalf: 0, restingName: true, panel: 0, buttons: 0, scale: 1, restingScale: 1, finger: false, ...more });
 
 describe('the parts below a token', () => {
   it('hang from its edge at rest, bar under bar, below the nameplate where there is one', () => {
@@ -72,28 +72,6 @@ describe('the parts below a token', () => {
     const { barTops, panel } = hudLayout(at({ panel: 1, buttons: 1, finger: true }));
     expect(barTops[1]! - barTops[0]!).toBeGreaterThanOrEqual(FINGER_STEPPER_SIZE);
     expect(panel!.height).toBeGreaterThan(hudLayout(at({ panel: 1, buttons: 1 })).panel!.height);
-  });
-
-  it('lie on the token\'s own lower edge while another stands right below', () => {
-    const { barTops, bottom } = hudLayout(at({ tuck: 1 }));
-    expect(barTops[0]).toBeLessThan(0);
-    expect(bottom).toBeLessThanOrEqual(1);
-    // An open panel does not care who stands below
-    expect(hudLayout(at({ tuck: 1, panel: 1, buttons: 1 }))).toEqual(hudLayout(at({ panel: 1, buttons: 1 })));
-  });
-
-  it('stand over the head instead where that is free, name over bars, the art and the ring left clear', () => {
-    const foot = -70;
-    const { nameY, barTops, bottom } = hudLayout(at({ name: 1, above: foot }));
-    const seen = barTops.map((top) => ({ top: top + (BAR - 6.5) / 2, bottom: top + (BAR + 6.5) / 2 }));
-    expect(seen[1]!.bottom).toBeCloseTo(foot);
-    expect(seen[1]!.top - seen[0]!.bottom).toBeCloseTo(1.5);
-    expect(seen[0]!.top - (nameY + NAMEPLATE_HEIGHT / 2)).toBeCloseTo(3);
-    expect(nameY - NAMEPLATE_HEIGHT / 2).toBeCloseTo(foot - aboveHeight(2, 1));
-    // Nothing of them hangs below the token
-    expect(bottom).toBe(0);
-    // They stay there until they went out, however far the panel is
-    expect(hudLayout(at({ name: 1, above: foot, panel: 0.4 })).barTops).toEqual(barTops);
   });
 
   it('have no panel without a bar, and cover no more of the token however large the name grows', () => {

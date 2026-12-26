@@ -1,6 +1,11 @@
 import type { Point } from '../../../types/visionTypes';
 import type { Box } from '../../../vision/polygonBounds';
-import type { Band } from './aboveHead';
+
+/** A stretch above and below a token's middle, in world units. */
+export interface Band {
+  readonly minY: number;
+  readonly maxY: number;
+}
 
 /** Where the bars and the wheels of each side hang from, in world units from the token's middle, and the scale of the wheels' anchors. */
 export interface HudAnchors {
@@ -27,12 +32,12 @@ export interface HudNeighbour {
  */
 export interface HudInRoom {
   asNeighbour(x: number, y: number): HudNeighbour;
-  untuckedBox(): Box | null;
-  bandAboveHead(): Band | null;
+  /** Its name and bars as they hang below it with nobody there; null for a token without. */
+  stackBox(): Box | null;
   /** `asWritten`: at the size it has on this zoom. */
   nameBand(asWritten: boolean): Band | null;
-  setTucked(tucked: boolean): void;
-  setRoomAbove(free: boolean): void;
+  /** Another token stands where they would hang, or no longer does: the bars lie along the ring meanwhile. */
+  setCrowded(crowded: boolean): void;
   /** `usual` is the room for a name at its usual size, `now` for one as large as it is written on this zoom. */
   setNameRoom(usual: number, now: number): void;
 }

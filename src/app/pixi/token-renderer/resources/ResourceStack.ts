@@ -42,9 +42,9 @@ export class ResourceStack {
     for (const resource of resources) this.barFor(resource.definition.key).update(resource, animate);
   }
 
-  /** Puts the bars' top edges at `tops`, `panel` of the way (0 to 1) from bars over the map, `restWidth` wide and `slim` of the way to slimmer ones on the token's own art, to those on the panel, `large` of the way to a finger's. */
-  place(tops: readonly number[], panel: number, restWidth: number, slim: number, large: number): void {
-    this.shown.forEach((key, i) => this.views.get(key)?.place(tops[i] ?? 0, panel, restWidth, slim, large));
+  /** Puts the bars' top edges at `tops`, `panel` of the way (0 to 1) from bars over the map, `restWidth` wide, to those on the panel, `large` of the way to a finger's. */
+  place(tops: readonly number[], panel: number, restWidth: number, large: number): void {
+    this.shown.forEach((key, i) => this.views.get(key)?.place(tops[i] ?? 0, panel, restWidth, large));
   }
 
   /** Rasterisation resolution of the texts, also of views created later. */

@@ -17,6 +17,7 @@ import { nameplateStyle } from './token-renderer/nameplateStyle';
 import type { ConditionDefinition } from '../types/collectionSettingsTypes';
 import type { TokenGestureEventDetail } from '../types/atlasWindowEvents';
 import { ResourceStack, type ResourceSlot } from './token-renderer/resources/ResourceStack';
+import { ResourceArcs } from './token-renderer/resources/ResourceArcs';
 import { ResourceWheels } from './token-renderer/resources/ResourceWheels';
 import { wheelAnchor } from './token-renderer/resources/wheelAnchor';
 import type { ResourceDefsProvider, ResourceViewer, VisibleResource } from '../resources/resourceTypes';
@@ -32,11 +33,10 @@ import { squareCorners, uiCorner } from './utils/squareCorners';
 import { drawRaised, type PartBox } from './utils/uiParts';
 import { fitText } from './token-renderer/hud/fitText';
 import { NameEditor } from './token-renderer/hud/NameEditor';
-import { bandAbove, crossing, type Band } from './token-renderer/hud/aboveHead';
 import { HudPanel } from './token-renderer/hud/HudPanel';
-import type { HudAnchors, HudInRoom, HudNeighbour } from './token-renderer/hud/hudParts';
+import type { Band, HudAnchors, HudInRoom, HudNeighbour } from './token-renderer/hud/hudParts';
 import { ValueDelta } from './token-renderer/hud/ValueDelta';
-import { aboveHeight, hudLayout, type HudLayout } from './token-renderer/hud/hudLayout';
+import { hudLayout, type HudLayout } from './token-renderer/hud/hudLayout';
 import { LARGE_WHEEL_NUMBER, PANEL } from './token-renderer/hud/panelSize';
 import { WHEELS_HEIGHT } from './token-renderer/resources/wheelGeometry';
 import { HintChip } from './token-renderer/hud/HintChip';
@@ -110,9 +110,10 @@ export class TokenUIRenderer implements HudInRoom {
   /** It does, until it closes: a panel changes its side neither with the zoom nor with what moves around it. */
   private over = false;
   private panelOpen = false;
-  /** Another token stands right below: the resting bars lie on this one's own lower edge, without the name. 0 to 1. */
-  private roomAbove = false;
-  private readonly tuck = new ValueTransition(0, MOTION_NORMAL_MS, () => this.layoutUIScale());
+  /** Another token stands right below: at rest the bars lie along this one's ring, without the name. 0 to 1. */
+  private readonly crowded = new ValueTransition(0, MOTION_NORMAL_MS, () => this.layoutUIScale());
+  /** The bars there. */
+  private readonly arcs: ResourceArcs;
   /** Says what a press on a bar of several selected tokens changes. */
   private hint: HintChip | null = null;
   /** What the hit points last lost or won, over the art. */
@@ -226,6 +227,8 @@ export class TokenUIRenderer implements HudInRoom {
     this.container.addChild(this.belowToken, this.besideToken, this.leftOfToken, this.heightChip.view, this.delta.view, this.conditionUI.container);
     
     this.resources = new ResourceStack(ticker);
+    this.arcs = new ResourceArcs(ticker);
+    this.container.addChildAt(this.arcs.view, this.container.getChildIndex(this.heightChip.view));
     this.resources.view.zIndex = 10; // Above the nameplate, below the defeated overlay
 
     // Create name badge elements
@@ -273,6 +276,7 @@ export class TokenUIRenderer implements HudInRoom {
     if (!this.currentToken || !e.detail.tokenIds.includes(this.currentToken.id)) return;
     this.gestures++;
     this.resources.view.visible = false;
+    this.arcs.view.visible = false;
     this.panel.view.renderable = false;
     this.setWheelsVisible(false);
     this.nameBadge.visible = false;
@@ -364,6 +368,7 @@ export class TokenUIRenderer implements HudInRoom {
 
     // Before the early return: the controls lay out from the stack's slots, which must empty with it
     this.resources.update(bars, this.canAnimateValues());
+    this.arcs.update(bars, this.canAnimateValues());
     this.wheels.update(wheels, this.canAnimateValues());
     this.wheelsAtRest = forPlayers;
     this.tellVitalChange(token.id, shown, !forPlayers && this.canAnimateValues());
@@ -483,32 +488,18 @@ export class TokenUIRenderer implements HudInRoom {
     return changed;
   }
 
-  /** Where the name and bars of a token with another right below may stand instead (`bandAbove`); null for a token without, or whose height stands there. */
-  public bandAboveHead(): Band | null {
-    return this.bandOver(1, 1);
-  }
-
-  /** That place for a name `growth` times its usual size (0 for none), `pixel` world units to one of the screen. */
-  private bandOver(growth: number, pixel: number): Band | null {
-    if (!this.container.visible || this.heightText || (!this.fullName && this.resources.keys.length === 0)) return null;
-    const height = aboveHeight(this.resources.keys.length, this.fullName ? growth : 0) * this.restingScale();
-    return bandAbove(this.ringReach(), this.currentToken?.conditions?.length ? tokenUIScale(this.currentTokenSize) : 0, height, pixel);
-  }
-
   /** Where the resting nameplate lies above and below, in world units from the token's middle; null without one. */
   public nameBand(asWritten: boolean): Band | null {
-    if (!this.fullName || !this.container.visible) return null;
+    if (!this.fullName || !this.container.visible || this.onRing()) return null;
     const scale = this.restingScale();
     const height = NAMEPLATE_HEIGHT * (asWritten ? this.nameGrowth() : 1) * scale;
-    const above = this.tuck.targetValue === 1 ? asWritten ? this.raisedBand() : this.roomAbove ? this.bandAboveHead() : null : undefined;
-    if (above !== undefined) return above && { minY: above.minY, maxY: above.minY + height };
     const minY = this.currentTokenSize / 2 - NAMEPLATE_COVER * scale;
     return { minY, maxY: minY + height };
   }
 
-  /** Where the name and bars stand over the head now; null while they do not. */
-  private raisedBand(): Band | null {
-    return this.roomAbove ? this.bandOver(this.restingNameShows() ? this.nameGrowth() : 0, 1 / (this.zoomProvider?.() ?? 1)) : null;
+  /** The resting bars lie along the ring, or are on their way there. */
+  private onRing(): boolean {
+    return this.crowded.targetValue === 1;
   }
 
   private restingScale(): number {
@@ -546,12 +537,10 @@ export class TokenUIRenderer implements HudInRoom {
     return { box: panel, name: this.fullName ? { x: -half, y: nameY - height / 2, width: 2 * half, height } : null };
   }
 
-  private layoutAt(panel: number, buttons: number, scale: number, tuck = this.tuck.value): HudLayout {
-    const above = this.roomAbove && crossing(tuck * (1 - panel)).over ? this.raisedBand() : null;
+  private layoutAt(panel: number, buttons: number, scale: number): HudLayout {
     return hudLayout({
-      above: above && (above.maxY - this.currentTokenSize / 2) / scale,
       bars: this.resources.keys.length, name: this.fullName ? this.nameGrowth() : 0, nameHalf: this.nameplateHalfWidth * this.nameSize(scale), restingName: this.restingNameShows(),
-      panel, buttons, scale, restingScale: this.restingScale(), finger: this.finger(), tuck: this.roomAbove ? 0 : tuck,
+      panel, buttons, scale, restingScale: this.restingScale(), finger: this.finger(),
     });
   }
 
@@ -561,46 +550,31 @@ export class TokenUIRenderer implements HudInRoom {
     return Math.min(RESTING_BAR.most, Math.max(RESTING_BAR.least, own));
   }
 
-  /** The name and bars that hang below the resting token with nobody right below, in world units from its middle; null for a token without. */
-  public untuckedBox(): Box | null {
-    return this.stackBox(false);
-  }
-
-  /** The resting name and bars, over the head where they are `raised`, the name at its usual size. */
-  private stackBox(raised: boolean): Box | null {
+  /** The name and bars that hang below the resting token with nobody right below, the name at its usual size, in world units from the token's middle; null for a token without. */
+  public stackBox(): Box | null {
     const bars = this.resources.keys.length;
     if (!this.container.visible || (bars === 0 && !this.fullName)) return null;
     const scale = this.restingScale();
     const half = (Math.max(bars > 0 ? this.restingBarWidth() : 0, 2 * this.restingNameHalf) / 2) * scale;
-    const band = raised ? this.bandAboveHead() : this.bandBelow(scale);
+    const band = this.bandBelow(scale);
     return band && { minX: -half, maxX: half, ...band };
   }
 
   private bandBelow(scale: number): Band | null {
     const { bottom } = hudLayout({
       bars: this.resources.keys.length, name: this.fullName ? 1 : 0, nameHalf: 0, restingName: true, panel: 0, buttons: 0,
-      scale, restingScale: scale, finger: false, tuck: 0, above: null,
+      scale, restingScale: scale, finger: false,
     });
     const edge = this.currentTokenSize / 2;
     return bottom > 0 ? { minY: edge, maxY: edge + bottom * scale } : null;
   }
 
   /** Another token stands right below this one, or no longer does. */
-  public setTucked(tucked: boolean): void {
-    this.ease(this.tuck, tucked ? 1 : 0);
-  }
-
-  /** While another stands right below, there is room for this one's name and bars over its head. */
-  public setRoomAbove(free: boolean): void {
-    if (this.roomAbove === free) return;
-    this.roomAbove = free;
-    this.layoutUIScale();
-  }
-
-  private ease(transition: ValueTransition, target: number): void {
-    if (transition.targetValue === target) return;
-    if (prefersReducedMotion(this.doc.body)) transition.jumpTo(target);
-    else transition.animateTo(target);
+  public setCrowded(crowded: boolean): void {
+    const target = crowded ? 1 : 0;
+    if (this.crowded.targetValue === target) return;
+    if (prefersReducedMotion(this.doc.body)) this.crowded.jumpTo(target);
+    else this.crowded.animateTo(target);
   }
 
   /** The bars of a token that is selected or read came or went: its panel opens or closes with them. */
@@ -622,7 +596,7 @@ export class TokenUIRenderer implements HudInRoom {
   /** Measured as the selected token's, for a hovered one too: a click on it then moves nothing. */
   private panelReach(): PanelReach {
     const scale = this.selectedScale();
-    const { panel } = this.layoutAt(1, 1, scale, 0);
+    const { panel } = this.layoutAt(1, 1, scale);
     if (!panel) return { down: 0, up: 0 };
     return { down: this.currentTokenSize / 2 + (panel.y + panel.height) * scale, up: this.reachOver() + panel.height * scale };
   }
@@ -655,7 +629,7 @@ export class TokenUIRenderer implements HudInRoom {
 
   /** This token as something in the way of another's name and bars. */
   public asNeighbour(x: number, y: number): HudNeighbour {
-    const below = this.tuck.targetValue === 0 ? this.stackBox(false) : this.roomAbove ? this.stackBox(true) : null;
+    const below = this.onRing() ? null : this.stackBox();
     return { x, y, radius: this.currentTokenSize / 2, below: below && { minX: x + below.minX, maxX: x + below.maxX, minY: y + below.minY, maxY: y + below.maxY } };
   }
 
@@ -667,15 +641,9 @@ export class TokenUIRenderer implements HudInRoom {
   public getBarsReach(): number {
     if (!this.resources.view.visible || this.resources.keys.length === 0) return 0;
     const [share, scale] = this.settledSize();
-    // A panel over the token is no part of what hangs below it
-    if (share === 1 && this.over) return 0;
+    // A panel over the token is no part of what hangs below it, nor are bars along its ring
+    if (share === 1 ? this.over : this.onRing()) return 0;
     return Math.max(0, this.layoutAt(share, share, scale).bottom * scale);
-  }
-
-  /** How far its name and bars reach up over it at rest, where another token stands right below, in world units. */
-  public barsRise(): number {
-    const above = this.tuck.targetValue === 1 ? this.raisedBand() : null;
-    return above ? -above.minY - this.currentTokenSize / 2 : 0;
   }
 
   /** How far this token's bars reach to either side of its centre while it is selected, in world units; 0 without bars. */
@@ -696,7 +664,8 @@ export class TokenUIRenderer implements HudInRoom {
    * GM's UI: players' pictures draw renderers of their own.
    */
   public markResource(key: string | null, active: boolean): void {
-    const slot = key === null ? undefined : this.getResourceSlots().find((candidate) => candidate.key === key);
+    this.arcs.light(this.onRing() ? key : null, canvasBadgeTheme().accent);
+    const slot = key === null || this.onRing() ? undefined : this.getResourceSlots().find((candidate) => candidate.key === key);
     if (!slot) {
       this.resourceMark?.area.hide();
       return;
@@ -729,17 +698,23 @@ export class TokenUIRenderer implements HudInRoom {
     }
     this.hint.write(said.text, colorNumber(said.color));
     // Clear of the frame round the selection, too
-    this.hint.place(0, this.layout.bottom, 1 / ((this.zoomProvider?.() ?? 1) * this.belowToken.scale.x), GROUP_HINT_GAP);
+    this.hint.place(0, this.restingFoot(), 1 / ((this.zoomProvider?.() ?? 1) * this.belowToken.scale.x), GROUP_HINT_GAP);
+  }
+
+  /** Where the bars of a token in a selection end below it, in UI units: those along its ring with the ring. */
+  private restingFoot(): number {
+    return this.onRing() ? (this.ringReach() - this.currentTokenSize / 2) / this.restingScale() : this.layout.bottom;
   }
 
   /** The middle of the bars' lower end on the screen, past the frame round a selection. */
   public stackFoot(): Point {
-    const { x, y } = this.belowToken.toGlobal({ x: 0, y: this.layout.bottom });
+    const { x, y } = this.belowToken.toGlobal({ x: 0, y: this.restingFoot() });
     return { x, y: y + SELECTION_FRAME + 2 };
   }
 
   /** The key of the resource drawn at `point` on the screen, or null. */
   public resourceAt(point: { x: number; y: number }): string | null {
+    if (this.onRing() && !this.opensPanel()) return this.resources.view.visible ? this.arcs.at(this.arcs.view.toLocal(point)) : null;
     const anchors = { bar: this.belowToken, wheel: this.besideToken, 'wheel-left': this.leftOfToken };
     for (const slot of this.getResourceSlots()) {
       const { x, y } = anchors[slot.kind].toLocal(point);
@@ -952,7 +927,7 @@ export class TokenUIRenderer implements HudInRoom {
     this.heightChip.place(ringRadius, 1 / zoom, reach);
     // What rises from the token starts over all of it, a panel above it included
     const above = open > 0 && this.layout.panel ? -(this.currentTokenSize / 2 + rise + this.layout.panel.y * scale) : 0;
-    this.crown = Math.max(above, this.barsRise() * (1 - open) + this.currentTokenSize / 2, ringRadius + reach + (this.heightText ? HeightChip.room / zoom : 0));
+    this.crown = Math.max(above, ringRadius + reach + (this.heightText ? HeightChip.room / zoom : 0));
     // Asked of the selection, not of the growing scale: the text is rasterised once, not at every step
     const constantSize = this.opening.targetValue === 1 && this.selectedScale() > resting;
     if (this.nameText.resolution !== tokenTextResolution(resting)) this.nameText.resolution = tokenTextResolution(resting);
@@ -966,16 +941,18 @@ export class TokenUIRenderer implements HudInRoom {
     const layout = this.layout = this.layoutAt(panel, buttons, scale);
     this.panel.show(layout.panel, panel);
     const large = this.finger() ? buttons : 0;
-    const away = this.tuck.value * (1 - (layout.panel ? panel : 0));
-    const { over, alpha } = this.roomAbove ? crossing(away) : { over: false, alpha: 1 };
-    this.resources.view.alpha = alpha;
-    this.resources.place(layout.barTops, over ? 0 : panel, this.restingBarWidth(), over ? 1 : this.roomAbove ? 0 : this.tuck.value, large);
     const onPanel = layout.panel ? panel : 0;
+    // From the ring to their place below and back they never travel: the ones go out as the others come up
+    const onRing = this.crowded.value * (1 - onPanel);
+    const resting = this.restingScale();
+    this.arcs.show(this.resources.view.visible ? onRing : 0, resting, this.ringReach() / resting, this.restingBarWidth());
+    this.resources.view.alpha = 1 - onRing;
+    this.resources.place(layout.barTops, panel, this.restingBarWidth(), large);
     const nameSize = this.nameSize(scale);
     this.nameBadge.scale.set(nameSize);
     this.nameText.scale.set(NAMEPLATE_TEXT.textScale * nameSize * this.writtenFit());
     for (const part of [this.nameBadge, this.nameText]) part.position.y = layout.nameY;
-    const shown = this.restingNameShows() ? this.roomAbove ? alpha : 1 - away : onPanel;
+    const shown = this.restingNameShows() ? 1 - onRing : onPanel;
     this.nameText.alpha = NAMEPLATE_TEXT.alpha * shown;
     // The plate goes once the panel is there to take its place; a field being written in stays
     this.nameBadge.alpha = this.nameEditor.writing ? shown : shown * Math.min(1, 2 * (1 - onPanel));
@@ -1089,10 +1066,11 @@ export class TokenUIRenderer implements HudInRoom {
   destroy(): void {
     // End any active editing
     this.nameEditor.destroy();
-    for (const motion of [this.opening, this.controls, this.reveal, this.tuck]) motion.cancel();
+    for (const motion of [this.opening, this.controls, this.reveal, this.crowded]) motion.cancel();
     this.hint?.destroy();
     if (this.dwell !== null) window.clearTimeout(this.dwell);
     this.resources.destroy();
+    this.arcs.destroy();
     this.wheels.destroy();
     this.delta.destroy();
     

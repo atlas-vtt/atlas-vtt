@@ -5,21 +5,18 @@ import { canvasGrooveColor, canvasSurfaceColors } from '../../utils/canvasBadgeC
 import { destroyTree } from '../../utils/destroyTree';
 import { squareCorners } from '../../utils/squareCorners';
 import { drawFlat, drawRaised, type PartBox } from '../../utils/uiParts';
-import { RESTING_BAR_HEIGHT, SLIM_BAR } from '../hud/hudLayout';
+import { RESTING_BAR_HEIGHT } from '../hud/hudLayout';
 import { PANEL } from '../hud/panelSize';
 import { BarNumbers } from './BarNumbers';
 import { GaugeFill } from './GaugeFill';
-import { carriesWhite, gaugeColor, gaugeEndMark, gaugeLostColor, gaugeShellInk, GAUGE_LOOK } from './gaugeLook';
-import { showsPoints } from './wheelGeometry';
+import { barReading } from './barReading';
+import { carriesWhite, gaugeShellInk, GAUGE_LOOK } from './gaugeLook';
 
 const { width: WIDTH, height: HEIGHT } = barDimensions.token;
 const mix = (a: number, b: number, share: number): number => a + (b - a) * share;
 
-/** A bar at rest, a mark and not a control, so slimmer than its place: its rim over the map, `slim` of the way (0 to 1) to the slimmer one. */
-function restingRim(width: number, slim: number): PartBox {
-  const height = mix(RESTING_BAR_HEIGHT, SLIM_BAR, slim);
-  return { x: -width / 2, y: (HEIGHT - height) / 2, width, height };
-}
+/** A bar at rest, a mark and not a control, so slimmer than its place: its rim over the map. */
+const restingRim = (width: number): PartBox => ({ x: -width / 2, y: (HEIGHT - RESTING_BAR_HEIGHT) / 2, width, height: RESTING_BAR_HEIGHT });
 /** The gauge inside its rim. */
 const wellOf = ({ x, y, width, height }: PartBox): PartBox => ({ x: x + GAUGE_LOOK.rim, y: y + GAUGE_LOOK.rim, width: width - 2 * GAUGE_LOOK.rim, height: height - 2 * GAUGE_LOOK.rim });
 /** The bar on a panel, which has no rim, for the panel is its surface; `large` of the way to a finger's. */
@@ -48,7 +45,7 @@ export class ResourceBarView {
   private readonly fill: GaugeFill;
   private readonly divisions = new Graphics();
   private readonly label = new BarNumbers();
-  private rest = restingRim(WIDTH, 0);
+  private rest = restingRim(WIDTH);
   private well = wellOf(this.rest);
   private panel = 0;
   private large = 0;
@@ -70,25 +67,24 @@ export class ResourceBarView {
   }
 
   /** Shows `resource`; `animate` moves the gauge there from what it shows. */
-  update({ definition, value }: VisibleResource, animate: boolean): void {
-    // A static value fills its bar: there is no share of it to show
-    const fixed = definition.direction === 'static';
-    const points = !fixed && showsPoints(value.max);
-    this.points = points ? value.max : 1;
-    const color = this.color = gaugeColor(definition, value);
-    this.share = fixed ? 1 : value.max > 0 ? Math.max(0, Math.min(1, value.current / value.max)) : 0;
+  update(resource: VisibleResource, animate: boolean): void {
+    const { definition, value } = resource;
+    const reading = barReading(resource);
+    this.points = reading.points ? value.max : 1;
+    this.color = reading.color;
+    this.share = reading.share;
     this.drawStill();
     this.placeLabel();
-    this.fill.set({ share: this.share, color, lost: gaugeLostColor(definition), points, endMark: points ? null : gaugeEndMark(color) }, animate);
-    if (fixed) this.label.setFixed(value.max);
+    this.fill.set(reading, animate);
+    if (definition.direction === 'static') this.label.setFixed(value.max);
     else this.label.setValue(value);
   }
 
-  /** Puts the bar's top edge at `top`, `panel` of the way (0 to 1) from a bar over the map, `restWidth` wide and `slim` of the way to the slimmer one, to that on the panel, `large` of the way to a finger's. */
-  place(top: number, panel: number, restWidth: number, slim: number, large: number): void {
+  /** Puts the bar's top edge at `top`, `panel` of the way (0 to 1) from a bar over the map, `restWidth` wide, to that on the panel, `large` of the way to a finger's. */
+  place(top: number, panel: number, restWidth: number, large: number): void {
     this.view.position.y = top;
-    const rim = restingRim(restWidth, slim);
-    if (panel === this.panel && large === this.large && rim.width === this.rest.width && rim.height === this.rest.height) return;
+    const rim = restingRim(restWidth);
+    if (panel === this.panel && large === this.large && rim.width === this.rest.width) return;
     this.panel = panel;
     this.large = large;
     this.rest = rim;
