@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { wheelAnchor, type WheelAnchorInput } from '../../../src/app/pixi/token-renderer/resources/wheelAnchor';
 import { wheelSlot } from '../../../src/app/pixi/token-renderer/resources/wheelGeometry';
-import { PANEL } from '../../../src/app/pixi/token-renderer/hud/panelSize';
 import { hudLayout } from '../../../src/app/pixi/token-renderer/hud/hudLayout';
 import { getTokenRingCenterRadius } from '../../../src/app/pixi/token-renderer/tokenRingMetrics';
 import { computeTokenPixelSize, NAMEPLATE_HEIGHT, RESIZE_HANDLE_SIZE, selectedTokenUIScale, tokenUIScale } from '../../../src/app/pixi/token-renderer/tokenSizing';
@@ -50,7 +49,7 @@ function input(bars: number, uiScale: number, overrides: Partial<WheelAnchorInpu
 
 /** The selected token's panel under two bars, `share` of the way there. */
 function panelAt(share: number): NonNullable<WheelAnchorInput['panel']> {
-  const { panel } = hudLayout({ bars: 2, named: true, restingName: 1, panel: 1, buttons: 1, scale: 2.25, restingScale: 1, finger: false, clearance: PANEL.clearance, above: null, tuck: 0 });
+  const { panel } = hudLayout({ bars: 2, name: 1, nameHalf: 10, restingName: true, panel: 1, buttons: 1, scale: 2.25, restingScale: 1, finger: false, above: null, tuck: 0 });
   return { top: panel!.y, bottom: panel!.y + panel!.height, halfWidth: panel!.width / 2, share };
 }
 

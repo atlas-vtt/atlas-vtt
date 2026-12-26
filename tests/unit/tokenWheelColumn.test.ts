@@ -82,7 +82,7 @@ describe('the wheel column beside a token', () => {
     } finally { ui.destroy(); }
   });
 
-  it('stands still while a longer name is typed: the name grows smaller, not the panel wider', () => {
+  it('stands still while a longer name is typed: past its room the name grows smaller, not its plate wider', () => {
     const ui = tokenUI(1);
     try {
       ui.update(hero, 62);
@@ -93,11 +93,42 @@ describe('the wheel column beside a token', () => {
       const usual = written.scale.x;
       ui.startNameEdit();
       const input = document.querySelector<HTMLInputElement>('.atlas-offscreen-input')!;
-      input.value = 'Ancient Red Dragon of the Northern Wastes';
+      input.value = 'Ancient Red Dragon of the Northern Wastes and of the Frozen Sea';
       input.dispatchEvent(new Event('input'));
-      expect(written.text).toContain('Northern Wastes');
+      expect(written.text).toContain('Frozen Sea');
       expect(written.scale.x).toBeLessThan(usual);
       expect(innerEdge(ui)).toBe(before);
+    } finally { ui.destroy(); }
+  });
+});
+
+describe('a token the pointer comes to rest on', () => {
+  /** The name's middle and size and the first bar's upper edge, in world units from the token's centre. */
+  const places = (ui: TokenUIRenderer): number[] => {
+    const below = ui.getContainer().children[0]!;
+    const name = below.children.find((child): child is Text => child instanceof Text)!;
+    const bars = below.children.find((child) => child.zIndex === 10)!;
+    const open = (below.scale.x - 1) / (2.25 - 1);
+    // A resting bar is seen three quarters of a unit into its place, the panel's fills it
+    const inset = 0.75 * (1 - open);
+    return [below.y + name.y * below.scale.x, name.scale.x * below.scale.x, below.y + (bars.children[0]!.y + inset) * below.scale.x];
+  };
+
+  it('keeps its name and the place its bars begin at while the panel opens, and once it is clicked', () => {
+    const ui = tokenUI(1);
+    try {
+      ui.update(hero, 62);
+      const rest = places(ui);
+      const stays = (): void => places(ui).forEach((place, i) => expect(place).toBeCloseTo(rest[i]!));
+      ui.setHoverState(true);
+      for (let frame = 0; frame < 60; frame++) {
+        vi.advanceTimersByTime(16);
+        stays();
+      }
+      expect(ui.getUIScale()).toBeCloseTo(2.25);
+      ui.setSelectionState(true);
+      vi.advanceTimersByTime(1000);
+      stays();
     } finally { ui.destroy(); }
   });
 });

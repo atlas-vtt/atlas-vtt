@@ -5,6 +5,7 @@ import { canvasGrooveColor, canvasSurfaceColors } from '../../utils/canvasBadgeC
 import { destroyTree } from '../../utils/destroyTree';
 import { squareCorners } from '../../utils/squareCorners';
 import { drawFlat, drawRaised, type PartBox } from '../../utils/uiParts';
+import { RESTING_BAR_HEIGHT, SLIM_BAR } from '../hud/hudLayout';
 import { PANEL } from '../hud/panelSize';
 import { BarNumbers } from './BarNumbers';
 import { GaugeFill } from './GaugeFill';
@@ -14,14 +15,9 @@ import { showsPoints } from './wheelGeometry';
 const { width: WIDTH, height: HEIGHT } = barDimensions.token;
 const mix = (a: number, b: number, share: number): number => a + (b - a) * share;
 
-/** A resting bar is slimmer than its place: it is a mark there, not a control. */
-const REST_HEIGHT = 8.5;
-/** And slimmer still where it lies on its token's art, because another token stands right below. */
-const SLIM_HEIGHT = 6.5;
-
-/** A bar at rest: its rim over the map, `slim` of the way (0 to 1) to the slimmer one. */
+/** A bar at rest, a mark and not a control, so slimmer than its place: its rim over the map, `slim` of the way (0 to 1) to the slimmer one. */
 function restingRim(width: number, slim: number): PartBox {
-  const height = REST_HEIGHT + (SLIM_HEIGHT - REST_HEIGHT) * slim;
+  const height = mix(RESTING_BAR_HEIGHT, SLIM_BAR, slim);
   return { x: -width / 2, y: (HEIGHT - height) / 2, width, height };
 }
 /** The gauge inside its rim. */
