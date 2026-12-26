@@ -146,7 +146,7 @@ describe('how far a players\' HUD is taken to reach', () => {
     const token = { ...(store.getState().objects.tokens.t0 as Character), name: 'A goblin with a name longer than any token', size, elevation, conditions: ['a', 'b', 'c', 'd'], resources: Object.fromEntries(keys.map((key) => [key, { current: 999, max: 999 }])) };
     ui.resourceDefsProvider = () => keys.map((key, slot) => ({ ...HP, key, slot, visibleToPlayers: true }));
     ui.conditionDefsProvider = () => token.conditions.map((id) => ({ id, name: id, color: '#aa3333' }));
-    ui.measurementProvider = () => ({ ...resolveMeasurementSettings(undefined, store.getState().grid), unitName: 'Extreme Distance (Beyond Weapon Range)' });
+    ui.measurementProvider = () => ({ ...resolveMeasurementSettings(undefined, store.getState().grid), rangeBands: [{ name: 'Extreme distance, far beyond the range of any weapon or spell', maxSquares: 1 }] });
     Object.assign(groups.get('t0')!, { tokenSize });
     store.setState((state) => ({ grid: { ...state.grid!, size: cell }, tokenSettings: { ...state.tokenSettings, tokenRingSize: ringScale }, objects: { ...state.objects, tokens: { ...state.objects.tokens, t0: token } } }));
     ui.playerUIFor(zoom);
