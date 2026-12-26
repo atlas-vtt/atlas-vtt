@@ -10,6 +10,7 @@ import { SettingsService, type PluginDataStore } from '../../src/app/services/Se
 import { DownloadManager } from '../../src/app/downloads/DownloadManager';
 import type { SoundKind } from '../../src/app/sound/soundTypes';
 import { SoundDirector } from '../../src/app/soundDirector/SoundDirector';
+import { MoodFolderStore } from '../../src/app/soundLibrary/MoodFolderStore';
 import { MoodStore } from '../../src/app/soundLibrary/MoodStore';
 import { SoundLibrary } from '../../src/app/soundLibrary/SoundLibrary';
 import { SoundRecordStore } from '../../src/app/soundLibrary/SoundRecordStore';
@@ -117,6 +118,7 @@ export async function libraryRig(options: LibraryRigOptions = {}): Promise<Libra
       SoundLibrary.release(app);
       DownloadManager.release(app);
       SoundDirector.release(app);
+      MoodFolderStore.release(app);
       MoodStore.release(app);
       SoundRecordStore.release(app);
     },

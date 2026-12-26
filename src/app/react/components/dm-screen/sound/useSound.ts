@@ -3,6 +3,8 @@ import type { App } from 'obsidian';
 import type { Mood } from '../../../../sound/soundTypes';
 import type { SoundDirector } from '../../../../soundDirector/SoundDirector';
 import type { SoundSnapshot } from '../../../../soundDirector/soundSnapshot';
+import { MoodFolderStore } from '../../../../soundLibrary/MoodFolderStore';
+import type { MoodFolderLooks } from '../../../../soundLibrary/moodFolderMeta';
 import { MoodStore } from '../../../../soundLibrary/MoodStore';
 import type { StoredSound } from '../../../../soundLibrary/soundRecords';
 import { SoundRecordStore } from '../../../../soundLibrary/SoundRecordStore';
@@ -23,6 +25,11 @@ export function useStoreValue<T>(store: { onChange(listener: () => void): () => 
 export function useMoods(app: App): readonly Mood[] {
   const store = MoodStore.forApp(app);
   return useStoreValue(store, () => store.moods());
+}
+
+export function useMoodFolderLooks(app: App): MoodFolderLooks {
+  const store = MoodFolderStore.forApp(app);
+  return useStoreValue(store, () => store.all());
 }
 
 export function useStoredSounds(app: App): readonly StoredSound[] {

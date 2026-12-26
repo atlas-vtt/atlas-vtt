@@ -31,6 +31,108 @@
   line-height: 1.2;
 }
 
+.atlas-sound-moods__folder-open {
+  display: flex;
+  align-items: center;
+  gap: $spacing-s;
+  margin-bottom: $card-inset;
+  padding-inline: $spacing-m;
+}
+
+.atlas-sound-moods__back {
+  @include bare-button;
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  flex-shrink: 0;
+  color: var(--atlas-sound-muted);
+  font-size: $font-ui-smaller;
+  cursor: pointer;
+
+  svg {
+    width: $icon-xs;
+    height: $icon-xs;
+  }
+
+  &:hover {
+    color: var(--text-normal);
+  }
+}
+
+.atlas-sound-moods__open-name {
+  @include atlas-truncate;
+  min-width: 0;
+  color: var(--text-normal);
+  font-size: $font-ui-small;
+  font-weight: $font-weight-semibold;
+}
+
+.atlas-sound-moods__folder-count {
+  flex-shrink: 0;
+  color: var(--atlas-sound-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-sound-moods__folder-edit {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+// A folder's tile: a mood's tile with a cover picture behind its crest.
+.atlas-sound-folder-card__cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  opacity: 0.5;
+  filter: saturate(0.85);
+  mask-image: linear-gradient(to right, transparent 35%, #000 100%);
+  transition: opacity $transition-normal $press-ease, transform $transition-slow $press-ease;
+}
+
+.atlas-sound-folder-card:hover .atlas-sound-folder-card__cover {
+  opacity: 0.65;
+  transform: scale(1.03);
+}
+
+.atlas-sound-folder-card__open {
+  width: 14px;
+  height: 14px;
+  margin-inline-start: auto;
+  color: var(--atlas-sound-muted);
+}
+
+.atlas-sound-folder-edit__preview {
+  @include hairline-tile;
+  --atlas-sound-tone: var(--atlas-sound-tone-light);
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 112px;
+  padding: $spacing-m;
+  overflow: hidden;
+  background: var(--background-primary-alt);
+
+  .theme-dark & {
+    --atlas-sound-tone: var(--atlas-sound-tone-dark);
+  }
+}
+
+.atlas-sound-folder-edit__name {
+  @include atlas-truncate;
+  position: relative;
+  color: var(--mono-100);
+  font: 400 #{$font-ui-large}/1.12 var(--h3-font, inherit);
+}
+
+.atlas-sound-folder-edit__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+}
+
 .atlas-sound-moods__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
@@ -43,6 +145,7 @@
 // Room for one column only: it keeps a tile's width rather than stretch into a bar, its heading with it.
 @container atlas-sound-moods (max-width: #{2 * 190px + $card-inset - 1px}) {
   .atlas-sound-moods__head,
+  .atlas-sound-moods__folder-open,
   .atlas-sound-moods__grid {
     max-width: $sound-mood-tile-max;
   }

@@ -1,6 +1,7 @@
 import { setIcon, type Plugin } from 'obsidian';
 import { t } from '../i18n';
 import { showSoundView } from '../sound-view';
+import { MoodFolderStore } from '../soundLibrary/MoodFolderStore';
 import { MoodStore } from '../soundLibrary/MoodStore';
 import { SoundLibrary } from '../soundLibrary/SoundLibrary';
 import { SoundRecordStore } from '../soundLibrary/SoundRecordStore';
@@ -148,6 +149,7 @@ function registerSoundStatusBar(plugin: Plugin, director: SoundDirector): () => 
 export function registerSoundDirector(plugin: Plugin): SoundDirector {
   const director = SoundDirector.forApp(plugin.app);
   const library = (): SoundLibrary => SoundLibrary.forApp(plugin.app);
+  plugin.register(() => MoodFolderStore.release(plugin.app));
   // Linked folders are prepared as they come, once the workspace is up, so a start is not held by a folder's walk.
   plugin.app.workspace.onLayoutReady(() => {
     runInBackground(removeSoundCache(plugin.app), 'Removing the old sound copy cache');

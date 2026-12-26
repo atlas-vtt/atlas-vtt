@@ -4,6 +4,7 @@ import { getPinIconDefinition, PIN_TONES } from '../../../src/app/types/pinIcons
 import { DEFAULT_MOOD_ICON, moodIcon, moodTone } from '../../../src/app/soundLibrary/moodLook';
 import { faderDb } from '../../../src/app/react/components/dm-screen/sound/faderScale';
 import { DEFAULT_FADE_SECONDS, isNewerMood, MOOD_FORMAT, MOOD_LIMITS, moodFileText, moodOf, readStoredMood } from '../../../src/app/soundLibrary/moodFile';
+import { MOOD_FOLDER_MAX } from '../../../src/app/soundLibrary/moodFolders';
 
 const read = (value: unknown): ReturnType<typeof moodOf> => {
   const stored = readStoredMood(JSON.stringify(value));
@@ -38,6 +39,12 @@ describe('reading a mood file', () => {
     ['no order', { ...VALID, order: undefined }],
   ])('takes a record with %s for no mood', (_label, value) => {
     expect(read(value)).toBeNull();
+  });
+
+  it('reads a folder it can hold, trimmed and cut, and none from anything else', () => {
+    expect(read({ ...VALID, folder: '  Tavern  ' })?.folder).toBe('Tavern');
+    expect(read({ ...VALID, folder: 'x'.repeat(MOOD_FOLDER_MAX + 20) })?.folder).toHaveLength(MOOD_FOLDER_MAX);
+    for (const folder of ['   ', 7, null, {}, ['a']]) expect(read({ ...VALID, folder })).not.toHaveProperty('folder');
   });
 
   it('reads an icon and a tone it knows, and passes over any other, leaving the file as it is', () => {
