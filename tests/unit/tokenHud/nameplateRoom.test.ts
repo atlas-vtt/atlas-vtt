@@ -107,4 +107,27 @@ describe('a token\'s nameplate', () => {
     expect(parts().text).toBe(cut);
     expect(ui.getContainer().zIndex).toBe(place);
   });
+
+  const nameSeen = (): boolean => parts().renderable && parts().alpha > 0;
+  const crowdedBy = (cause: string): void => {
+    if (cause === 'a token right below') ui.setCrowded(true, 0);
+    if (cause === 'a token on top') ui.setUnder(true);
+    if (cause === 'a map zoomed out') { zoom = 0.5; ui.refreshScale(); }
+  };
+  describe.each([['with bars', true], ['without any', false]])('on a token %s', (_, bars) => {
+    it.each(['a token right below', 'a token on top', 'a map zoomed out'])('hides at rest beside %s and shows under the pointer and while selected', (cause) => {
+      show('Mira', 1, bars);
+      crowdedBy(cause);
+      expect(nameSeen()).toBe(false);
+      ui.setHoverState(true);
+      vi.advanceTimersByTime(1000);
+      expect(nameSeen()).toBe(true);
+      ui.setHoverState(false);
+      vi.advanceTimersByTime(1000);
+      expect(nameSeen()).toBe(false);
+      ui.setSelectionState(true);
+      vi.advanceTimersByTime(1000);
+      expect(nameSeen()).toBe(true);
+    });
+  });
 });

@@ -959,13 +959,13 @@ export class TokenUIRenderer implements HudInRoom {
     this.nameBadge.scale.set(nameSize);
     this.nameText.scale.set(NAMEPLATE_TEXT.textScale * nameSize * this.nameFit());
     for (const part of [this.nameBadge, this.nameText]) part.position.y = layout.nameY;
-    const shown = this.nameShare(onPanel);
+    const shown = this.nameShare(panel);
     this.nameText.alpha = NAMEPLATE_TEXT.alpha * shown;
     // The plate goes once the panel is there to take its place
     this.nameBadge.alpha = shown * Math.min(1, 2 * (1 - onPanel));
     this.nameField.visible = this.nameEditor.writing && onPanel > 0;
     if (this.nameField.visible && layout.field) drawNameField(this.nameField, layout.field, canvasBadgeTheme().accent);
-    this.nameText.renderable = this.nameBadge.renderable = this.nameDrawn(onPanel);
+    this.nameText.renderable = this.nameBadge.renderable = this.nameDrawn(panel);
   }
 
   /** Whether the resting name can be read. */
@@ -973,15 +973,15 @@ export class TokenUIRenderer implements HudInRoom {
     return this.fullName !== '' && (this.nameOnScreen() ?? Infinity) >= NAME_ON_SCREEN.resting;
   }
 
-  /** How much of the name shows, 0 to 1, the panel `onPanel` of the way there: at rest none where another token stands right below, or on top. */
-  private nameShare(onPanel: number): number {
-    const read = this.readShare(onPanel);
+  /** How much of the name shows, 0 to 1, the token `open` of the way to being read, with a panel or without one: at rest none where another token stands right below, or on top. */
+  private nameShare(open: number): number {
+    const read = this.readShare(open);
     return this.restingNameShows() ? 1 - Math.max(this.crowded.value, this.under.value) * (1 - read) : read;
   }
 
   /** Whether the name is drawn: one that can be read, and has not gone out or is on its way back. */
-  private nameDrawn(onPanel: number): boolean {
-    return this.nameReadable() && (this.nameShare(onPanel) > 0 || this.nameEditor.writing || this.isRead());
+  private nameDrawn(open: number): boolean {
+    return this.nameReadable() && (this.nameShare(open) > 0 || this.nameEditor.writing || this.isRead());
   }
 
   /** Whether the name is there to be read. A resting one that cannot be is only in the way: it waits for the pointer. */
