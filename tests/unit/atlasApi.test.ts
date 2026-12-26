@@ -102,6 +102,10 @@ function atlasPlugin(): { plugin: Plugin & { api?: AtlasApi | undefined }; trigg
   };
 }
 
+it('announces itself under the names plugins in users\' vaults listen for', () => {
+  expect([API_READY_EVENT, API_UNLOAD_EVENT]).toEqual(['atlas-vtt:api-ready', 'atlas-vtt:api-unload']);
+});
+
 it('announces the API once the layout is ready, while Atlas runs', () => {
   const atlas = atlasPlugin();
   registerAtlasApi(atlas.plugin, { openAssetManager: () => undefined, openStartPage: () => Promise.resolve(null) });
