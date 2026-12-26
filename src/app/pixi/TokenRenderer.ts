@@ -103,7 +103,7 @@ export class TokenRenderer {
   private readonly overlays = new TokenOverlays(() => this.redrawOverlays());
   private readonly stopFollowingLooks: () => void;
   private readonly stopFollowingOverlays = tokenOverlays.subscribe(() => this.redrawOverlays());
-  /** Square corners (Appearance settings) switched: the bars and badges every token draws take the new corners. */
+  /** Stops drawing the bars anew for the theme's square corners and for whose tokens are the players'. */
   private readonly stopRedrawingResources: Array<() => void>;
   private readonly downedTokenOverlay = new DownedTokenOverlay(
     () => {
@@ -206,12 +206,6 @@ export class TokenRenderer {
     });
     this.obsApp = obsApp;
     this.viewport = viewport;
-    // Bars are drawn anew for the theme's corners, and for who the players' tokens are: their side decides what players see on them
-    const redrawResources = (): void => {
-      this.uiManager.refreshResources();
-      if (this.pixiApp) requestRender(this.pixiApp);
-    };
-    this.stopRedrawingResources = [watchSquareCorners(viewportDocument(viewport).body, redrawResources), subscribePlayerTokens(redrawResources)];
     this.gridSystem = gridSystem;
     this.selectionOverlayUpdater = selectionOverlayUpdater;
     this.store = store;
@@ -245,6 +239,12 @@ export class TokenRenderer {
     this.uiManager.setTokenSpriteProvider((tokenId: string) => this.tokenSprites[tokenId] || null);
     this.uiManager.onSelectionUIChange = () => this.handlesShown();
     this.uiManager.onUIExtentChange = (tokenId) => this.boxes.resized(tokenId);
+    // Bars are drawn anew for the theme's corners; whose tokens are the players' decides what players see of them, which the GM's map shows only in the players' view, while the player window mirrors at any render
+    const redrawResources = (onGmMap: () => boolean) => (): void => {
+      if (onGmMap()) this.uiManager.refreshResources();
+      if (this.pixiApp) requestRender(this.pixiApp);
+    };
+    this.stopRedrawingResources = [watchSquareCorners(viewportDocument(viewport).body, redrawResources(() => true)), subscribePlayerTokens(redrawResources(() => this.audience.showsPlayers()))];
 
     this.places = new TokenPlaces({
       getTicker: () => this.pixiApp?.ticker ?? null,
@@ -1024,6 +1024,8 @@ export class TokenRenderer {
         // Update token UI with any state changes
         this.uiManager.updateTokenUI(token.id, token);
         this.boxes.drawn(token.id);
+        // What players see of it may change while the GM's map draws the same (its side, a bar hidden on this map), and the player window mirrors at a render
+        if (this.pixiApp) requestRender(this.pixiApp);
         
         continue;
       }
@@ -1268,6 +1270,7 @@ export class TokenRenderer {
 
   public destroy(): void {
     this.isDestroyed = true;
+    for (const stop of this.stopRedrawingResources) stop();
     this.stopDrawingForAudience();
     this.spriteFactory.setTokenRingTextureReadyCallback(undefined);
     this.stopFollowingLooks();
@@ -1344,7 +1347,6 @@ export class TokenRenderer {
     this.hiddenTokenIcon.destroy();
     this.downedTokenOverlay.destroy();
     this.stopFollowingOverlays();
-    for (const stop of this.stopRedrawingResources) stop();
     
     // Clear all references
     this.tokenSprites = {};
