@@ -1,6 +1,7 @@
 import { Plugin } from 'obsidian';
 import './styles/importer.scss';
 import { AtlasWatch } from './src/atlas/atlas';
+import { AtlasSignIn, booksSignIn } from './src/atlas/companionSignIn';
 import { BookLibrary } from './src/library/BookLibrary';
 import { titleOf } from './src/library/libraryModel';
 import { bookProvider } from './src/atlas/bookProvider';
@@ -153,8 +154,13 @@ export default class AtlasBooks extends Plugin {
       },
       onForget: books.onForget,
     });
+    // Atlas's updates window shows Books beside Atlas: its notes, a newer release, or that it needs a newer Atlas.
+    const signIn = new AtlasSignIn(this.app, booksSignIn(this.manifest.id));
+    this.register(() => signIn.stop());
     this.app.workspace.onLayoutReady(() => {
+      if (this.unloaded) return;
       atlas.start();
+      signIn.start();
       void books.load().then(async () => {
         if (books.getSnapshot().books.length > 0) this.workers.warm();
         await settingsRead;

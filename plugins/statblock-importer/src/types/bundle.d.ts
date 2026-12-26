@@ -22,3 +22,9 @@ declare module '*.css?raw' {
   const css: string;
   export default css;
 }
+
+declare module '*.md?raw' {
+  /** The file's text, as written. */
+  const text: string;
+  export default text;
+}
