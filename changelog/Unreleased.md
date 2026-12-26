@@ -59,7 +59,7 @@
 - **Ask to open:** It appears after a press on the door's badge and no longer covers tokens.
 - **Resource visibility:** "Own" shows a resource to each player on their own tokens only.
 - **Statblock templates:** "Players' page" chooses where players find a tile, and a tile they miss because of a hidden value says so.
-- **One window for updates:** What changed and what is waiting, for Atlas and add-ons such as Books, in one window after an update or from Settings → Updates. **Install with Obsidian** opens the update in Obsidian, and an add-on that needs a newer Atlas says so. A patch brings a small notice instead of the window.
+- **One window for updates:** What changed and what is waiting, for Atlas and add-ons such as Books, in one window after an update or from Settings → Updates. **Install with Obsidian** opens the update in Obsidian, and an add-on that needs a newer Atlas says so. A badge marks Atlas's own add-ons, and one from the community names its author. A patch brings a small notice instead of the window.
 
 ## Fixed
 

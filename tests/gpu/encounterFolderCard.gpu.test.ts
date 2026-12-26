@@ -16,7 +16,7 @@ function encounter(name: string, faces: number, quantity?: string): EncounterAss
   return {
     id: name, name, type: 'encounters', tags: [], modifiedAt: 0,
     tokens: Array.from({ length: faces }, () => ref),
-    tokenPreviews: Array.from({ length: faces }, () => ({ url: FACE, showRing: true })),
+    tokenPreviews: Array.from({ length: faces }, () => ({ url: FACE, token: { imagePath: 'art/token.webp' } })),
   };
 }
 

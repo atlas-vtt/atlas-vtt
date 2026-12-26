@@ -8,7 +8,7 @@ const API = { major: 0, minor: 4 };
 const note = (version: string) => ({ version, markdown: `- ${version}` });
 
 function companion(id: string, name: string, installed: string, needsApi = { major: 0, minor: 3 }): Companion {
-  return { id, name, author: null, repository: `atlas-vtt/${id}`, installed, needsApi, icon: null, notes: [note(installed), note('0.0.1')] };
+  return { id, name, maker: { official: true }, repository: `atlas-vtt/${id}`, installed, needsApi, icon: null, notes: [note(installed), note('0.0.1')] };
 }
 
 function input(overrides: Partial<PartsInput> = {}): PartsInput {

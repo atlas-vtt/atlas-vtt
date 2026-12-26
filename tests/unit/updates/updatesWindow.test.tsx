@@ -64,7 +64,7 @@ describe('the updates window', () => {
     expect(actions.close).toHaveBeenCalledOnce();
   });
 
-  it('groups the parts as the sidebar does, and names a community author', async () => {
+  it('groups the parts as the sidebar does, and tells official add-ons from the community\'s', async () => {
     const { view, load, look } = await openWindow({ published: { 'weather-fx': '1.4.0' }, acknowledged: { [ATLAS_ACKNOWLEDGED_KEY]: '0.24.0', [COMPANIONS_ACKNOWLEDGED_KEY]: { 'atlas-books': '0.1.3', 'weather-fx': '1.3.0', fog: '1.0.0' } } });
     load('atlas-books', 'Atlas VTT - Books', '0.1.4');
     load('weather-fx', 'Example Weather', '1.3.0');
@@ -83,7 +83,11 @@ describe('the updates window', () => {
 
     fireEvent.click(entry('Fog'));
     expect(screen.getByText('Fog needs a newer Atlas.')).toBeTruthy();
-    expect(screen.getByText('Needs a newer Atlas · by Rain Maker')).toBeTruthy();
+    expect(screen.getByText('Needs a newer Atlas · Community add-on by Rain Maker')).toBeTruthy();
+    fireEvent.click(entry('Books'));
+    expect(screen.getByText('0.1.3 → 0.1.4 · Official add-on')).toBeTruthy();
+    const marked = [...sidebar().querySelectorAll('.atlas-updates__entry')].filter((each) => within(each as HTMLElement).queryByRole('img', { name: 'Official add-on' }));
+    expect(marked.map((each) => each.querySelector('.atlas-updates__entry-name')!.textContent)).toEqual(['Books']);
   });
 
   it('reads the notes of a waiting release only once its entry is chosen, and again after a failure', async () => {

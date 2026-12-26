@@ -1,7 +1,7 @@
 import type { App } from 'obsidian';
 import { compareVersions, isReleaseVersion } from '../changelog/version';
 import type { ReleaseNote } from '../changelog/types';
-import { companions, type Companion } from '../updates/companions/CompanionRegistry';
+import { companions, type Companion, type CompanionMaker } from '../updates/companions/CompanionRegistry';
 import { installedManifest } from '../updates/companions/installedManifest';
 import { officialCompanion } from '../updates/companions/officialCompanions';
 import type { ApiVersion, CompanionSignIn, Remove } from './apiTypes';
@@ -84,10 +84,11 @@ export function signInCompanion(app: App, value: unknown): Remove {
   const manifest = signIn && installedManifest(app, signIn.id);
   if (!signIn || !manifest) return nothing;
   const official = officialCompanion(signIn.id);
+  const maker: CompanionMaker = official ? { official: true } : { official: false, author: manifest.author || null };
   const companion: Companion = freeze({
     id: signIn.id,
     name: official?.name ?? manifest.name,
-    author: official ? null : manifest.author || null,
+    maker,
     repository: official?.repository ?? signIn.repository,
     installed: manifest.version,
     needsApi: signIn.needsApi,

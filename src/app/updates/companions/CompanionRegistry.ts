@@ -1,12 +1,14 @@
 import type { ApiVersion, Remove } from '../../api/apiTypes';
 import type { ReleaseNote } from '../../changelog/types';
 
+/** Who stands behind a companion: Atlas's makers (`officialCompanion`), or a community author, as far as its manifest names one. */
+export type CompanionMaker = { readonly official: true } | { readonly official: false; readonly author: string | null };
+
 /** A companion that signed in, as the updates window shows it. */
 export interface Companion {
   readonly id: string;
   readonly name: string;
-  /** From its manifest; null for an official companion, which needs no byline. */
-  readonly author: string | null;
+  readonly maker: CompanionMaker;
   /** `owner/name` on GitHub. */
   readonly repository: string;
   /** Its manifest's version when it signed in. */

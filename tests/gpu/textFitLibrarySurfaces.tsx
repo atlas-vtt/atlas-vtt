@@ -77,7 +77,7 @@ function assetsOf(tab: Tab): AnyAsset[] {
     const base = { id: `${tab}-${index}`, name, thumbnailUrl: PIXEL, folderId: null, modifiedAt: 0 };
     if (tab === 'maps') return { ...base, type: 'maps', imageUrl: PIXEL, mapFilePath: 'map.webp' };
     if (tab === 'scenes') return { ...base, type: 'scenes' };
-    if (tab === 'encounters') return { ...base, type: 'encounters', tokens: [], tokenPreviews: [{ url: PIXEL }, { url: PIXEL }, { url: PIXEL }] };
+    if (tab === 'encounters') return { ...base, type: 'encounters', tokens: [], tokenPreviews: Array.from({ length: 3 }, () => ({ url: PIXEL, token: { imagePath: 'art/token.webp' } })) };
     return { ...base, type: 'tokens', imageUrl: PIXEL };
   });
 }

@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { BadgeCheck } from 'lucide-react';
 import { t } from '../../i18n';
+import { LabelTooltip } from '../../packages/components/primitives/tooltip';
 import { partGroups, type UpdatePart } from '../parts/updateParts';
 import { checkedText, groupHeading, versionLine } from './partText';
 import { PartIcon } from './PartIcon';
@@ -22,6 +24,14 @@ function useMinute(): number {
   return now;
 }
 
+/** Tells an add-on of Atlas's makers from the community's, whatever either calls itself; the part's page says it in words. */
+function OfficialBadge(): React.JSX.Element {
+  const label = t('changelog.official');
+  return <LabelTooltip label={label}>
+    <span className="atlas-updates__official" role="img" aria-label={label}><BadgeCheck aria-hidden="true" /></span>
+  </LabelTooltip>;
+}
+
 /** Every part by group, and at its foot when the last look was, with Check again. */
 export function UpdatesSidebar({ snapshot, selected, onSelect, onCheckAgain }: Props): React.JSX.Element {
   const now = useMinute();
@@ -34,7 +44,10 @@ export function UpdatesSidebar({ snapshot, selected, onSelect, onCheckAgain }: P
           aria-current={part.id === selected} onClick={() => onSelect(part)}>
           <PartIcon part={part} />
           <span className="atlas-updates__entry-text">
-            <span className="atlas-updates__entry-name">{part.name}</span>
+            <span className="atlas-updates__entry-title">
+              <span className="atlas-updates__entry-name">{part.name}</span>
+              {part.maker?.official && <OfficialBadge />}
+            </span>
             <span className="atlas-updates__entry-version">{versionLine(part)}</span>
           </span>
         </button>)}

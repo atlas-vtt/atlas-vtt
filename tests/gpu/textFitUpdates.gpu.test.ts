@@ -27,7 +27,7 @@ const h = React.createElement;
 const settle = (ms = 300): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 function companion(id: string, name: string, installed: string, extra: Partial<Companion> = {}): Companion {
-  return { id, name, author: null, repository: `atlas-vtt/${id}`, installed, needsApi: { major: 0, minor: 3 }, icon: null, notes: [{ version: installed, markdown: '- Choose how pages pair up in the two-page layout, so maps printed across facing pages line up.' }], ...extra };
+  return { id, name, maker: { official: true }, repository: `atlas-vtt/${id}`, installed, needsApi: { major: 0, minor: 3 }, icon: null, notes: [{ version: installed, markdown: '- Choose how pages pair up in the two-page layout, so maps printed across facing pages line up.' }], ...extra };
 }
 
 const CHANGELOG = '# Changelog\n\n## 1.4.0\n\n### New\n\n- **Fog banks:** They drift with the wind and thin out in the sun.\n\n## 1.3.0\n\n- Installed.';
@@ -37,8 +37,8 @@ async function openWindow(initialId: string | null, solo: boolean): Promise<Elem
   const installed = bundle.version;
   if (!solo) {
     companions.signIn(companion('atlas-books', 'Books', '0.1.4'));
-    companions.signIn(companion('weather-fx', 'Example Weather with a long name', '1.3.0', { author: 'A community author' }));
-    companions.signIn(companion('fog', 'Fog', '1.0.0', { needsApi: { major: 0, minor: 9 }, author: 'Someone' }));
+    companions.signIn(companion('weather-fx', 'Example Weather with a long name', '1.3.0', { maker: { official: false, author: 'A community author' } }));
+    companions.signIn(companion('fog', 'Fog', '1.0.0', { needsApi: { major: 0, minor: 9 }, maker: { official: false, author: 'Someone' } }));
   }
   const storage = new Map<string, unknown>([[ATLAS_ACKNOWLEDGED_KEY, '0.23.0'], [COMPANIONS_ACKNOWLEDGED_KEY, { 'atlas-books': '0.1.3', 'weather-fx': '1.3.0', fog: '1.0.0' }]]);
   const acknowledged = new PartRecord({ load: (key) => storage.get(key), save: (key, value) => { storage.set(key, value); } }, ATLAS_ACKNOWLEDGED_KEY, COMPANIONS_ACKNOWLEDGED_KEY);

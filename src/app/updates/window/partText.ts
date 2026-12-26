@@ -20,6 +20,13 @@ export function versionLine(part: UpdatePart): string {
   return part.installed;
 }
 
+/** Who made an add-on: Atlas's makers or the community; null for Atlas itself. */
+export function makerText({ maker }: Pick<UpdatePart, 'maker'>): string | null {
+  if (!maker) return null;
+  if (maker.official) return t('changelog.official');
+  return maker.author ? t('changelog.communityBy', { author: maker.author }) : t('changelog.community');
+}
+
 /** When the last look was, in words. */
 export function checkedText(checking: boolean, checkedAt: number | null, now: number): string {
   if (checking) return t('changelog.checking');

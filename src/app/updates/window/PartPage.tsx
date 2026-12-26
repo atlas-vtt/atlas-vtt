@@ -5,7 +5,7 @@ import type { FetchedState } from '../notes/fetchedNotes';
 import type { UpdatePart } from '../parts/updateParts';
 import { PartIcon } from './PartIcon';
 import { PartNotes } from './PartNotes';
-import { versionLine } from './partText';
+import { makerText, versionLine } from './partText';
 
 interface Props {
   part: UpdatePart;
@@ -34,7 +34,8 @@ function ActionBar({ part, onInstall, onUpdateAtlas }: Omit<Props, 'solo' | 'fet
 
 /** The chosen part: its name and versions, what to do about it, and its notes. */
 export function PartPage({ part, solo, fetched, onInstall, onUpdateAtlas }: Props): React.JSX.Element {
-  const meta = part.author ? `${versionLine(part)} · ${t('changelog.by', { author: part.author })}` : versionLine(part);
+  const maker = makerText(part);
+  const meta = maker ? `${versionLine(part)} · ${maker}` : versionLine(part);
   return <>
     <header className="atlas-updates__header">
       <PartIcon part={part} large />

@@ -19,7 +19,7 @@ it('shows Books in Atlas\'s updates window with Atlas\'s name for it, its versio
   const signIn = new AtlasSignIn(app, booksSignIn('atlas-books'));
   signIn.start();
   expect(companions.list()).toEqual([expect.objectContaining({
-    id: 'atlas-books', name: 'Books', author: null, repository: 'atlas-vtt/atlas-books', installed: '0.1.4', needsApi: { major: 0, minor: 3 },
+    id: 'atlas-books', name: 'Books', maker: { official: true }, repository: 'atlas-vtt/atlas-books', installed: '0.1.4', needsApi: { major: 0, minor: 3 },
   })]);
   const [books] = companions.list();
   expect(books!.icon).toMatch(/^data:image\/svg\+xml,/);

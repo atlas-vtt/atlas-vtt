@@ -32,7 +32,7 @@ describe('companions.signIn', () => {
     const api = createAtlasApi(appWith(), () => appWith(), '0.25.0');
     api.companions.signIn(books);
     expect(companions.list()).toEqual([{
-      id: 'atlas-books', name: 'Books', author: null, repository: 'atlas-vtt/atlas-books', installed: '0.1.4',
+      id: 'atlas-books', name: 'Books', maker: { official: true }, repository: 'atlas-vtt/atlas-books', installed: '0.1.4',
       needsApi: { major: 0, minor: 4 }, icon: books.icon,
       notes: [{ version: '0.1.4', date: '2026-12-23', markdown: '- Dark pages.' }, { version: '0.1.3', markdown: '- Older.' }],
     }]);
@@ -43,7 +43,13 @@ describe('companions.signIn', () => {
   it('names the author of a community companion and keeps its repository', () => {
     const app = appWith();
     createAtlasApi(app, () => app, '0.25.0').companions.signIn({ id: 'weather-fx', repository: 'rain/weather-fx', needsApi: { major: 0, minor: 4 }, notes: [] });
-    expect(companions.list()[0]).toMatchObject({ name: 'Example Weather', author: 'Rain Maker', repository: 'rain/weather-fx', icon: null });
+    expect(companions.list()[0]).toMatchObject({ name: 'Example Weather', maker: { official: false, author: 'Rain Maker' }, repository: 'rain/weather-fx', icon: null });
+  });
+
+  it('never takes a companion for an official one because its manifest names no author', () => {
+    const app = appWith({ 'weather-fx': { ...MANIFESTS['weather-fx'], author: '' } });
+    createAtlasApi(app, () => app, '0.25.0').companions.signIn({ id: 'weather-fx', repository: 'atlas-vtt/atlas-books', needsApi: { major: 0, minor: 4 }, notes: [] });
+    expect(companions.list()[0]?.maker).toEqual({ official: false, author: null });
   });
 
   it('replaces a second sign-in of the same id, and the first one\'s Remove then does nothing', () => {

@@ -121,6 +121,23 @@ $link-height: 32px;
     font-weight: $font-weight-semibold;
   }
 
+  .atlas-updates__entry-title {
+    @include atlas-flex-row($spacing-xs);
+    justify-content: flex-start;
+    min-width: 0;
+  }
+
+  .atlas-updates__official {
+    display: inline-flex;
+    flex: none;
+    color: var(--text-muted);
+
+    svg {
+      width: $icon-xs;
+      height: $icon-xs;
+    }
+  }
+
   .atlas-updates__entry-version {
     @include atlas-truncate;
     color: var(--text-muted);
