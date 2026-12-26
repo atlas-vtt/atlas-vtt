@@ -46,7 +46,7 @@ export class UpdatesService {
 
   constructor(private readonly options: UpdatesServiceOptions) {
     // A fresh vault starts from what it has, as does a companion seen for the first time on this device.
-    if (!options.existingInstallation && options.acknowledged.get(ATLAS_ID) === null) options.acknowledged.raise(ATLAS_ID, options.installed);
+    if (options.announcesAtlas && !options.existingInstallation && options.acknowledged.get(ATLAS_ID) === null) options.acknowledged.raise(ATLAS_ID, options.installed);
     this.stopCompanions = options.companions.subscribe(this.onCompanions);
     this.recordFirstSight();
   }
