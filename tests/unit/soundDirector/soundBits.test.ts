@@ -10,7 +10,7 @@ import type { Mood, SoundRecord } from '@/app/sound/soundTypes';
 import { loadLastMix, loadOutput, saveLastMix, saveOutput } from '@/app/soundDirector/deviceFacts';
 import { moodProblems } from '@/app/soundDirector/moodReadiness';
 import { watchFights, type FightState } from '@/app/soundDirector/fightWatch';
-import { orderForMove } from '@/app/soundLibrary/moodOrdering';
+import { orderForMove, orderForStep } from '@/app/soundLibrary/moodOrdering';
 import type { App } from 'obsidian';
 
 function storage(): Pick<App, 'loadLocalStorage' | 'saveLocalStorage'> {
@@ -37,6 +37,15 @@ describe('moving a mood', () => {
   it('asks nothing of a mood that is not there or stands alone', () => {
     expect(orderForMove(moods, 'gone', 1)).toBeNull();
     expect(orderForMove([mood('a', 1)], 'a', 0)).toBeNull();
+  });
+
+  it('steps a mood among the moods of its own folder and stops at its ends', () => {
+    const folded = [mood('a', 1, { folder: 'Battle' }), mood('b', 2), mood('c', 3, { folder: 'Battle' }), mood('d', 4, { folder: 'Tavern' })];
+    expect(orderForStep(folded, 'c', -1)).toBe(0);
+    expect(orderForStep(folded, 'a', 1)).toBe(4);
+    expect(orderForStep(folded, 'c', 1)).toBeNull();
+    expect(orderForStep(folded, 'b', -1)).toBeNull();
+    expect(orderForStep(moods, 'a', 1)).toBe(2.5);
   });
 });
 

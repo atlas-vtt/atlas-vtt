@@ -1,10 +1,11 @@
-import React, { useCallback, useDeferredValue, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { formatList, t } from '../../../../i18n';
 import InputModal from '../../../../packages/components/primitives/InputModal';
 import type { Mood } from '../../../../sound/soundTypes';
 import { SoundDirector } from '../../../../soundDirector/SoundDirector';
+import { groupMoodsByFolder } from '../../../../soundLibrary/moodFolders';
 import { MoodStore } from '../../../../soundLibrary/MoodStore';
-import { orderForMove } from '../../../../soundLibrary/moodOrdering';
+import { moodAfter, orderForStep } from '../../../../soundLibrary/moodOrdering';
 import { mayCarryAudio } from '../../../../soundLibrary/soundFiles';
 import { soundRecordOf } from '../../../../soundLibrary/soundRecords';
 import { runLibraryImport } from '../../../../soundLibrary/runLibraryImport';
@@ -26,6 +27,8 @@ import { MeterBoardContext } from './VerticalFader';
 interface SoundPaneProps {
   active: boolean;
 }
+
+const NO_MOODS: readonly Mood[] = [];
 
 /**
  * False for the page's first frame, true from the next: the library (its virtual list measures itself, the
@@ -55,6 +58,7 @@ export function SoundPane({ active }: SoundPaneProps): React.JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null);
   const [board] = useState(() => new MeterBoard());
   const [namingMood, setNamingMood] = useState(false);
+  const [openFolder, setOpenFolder] = useState<string | null>(null);
   const [railSlot, setRailSlot] = useState<HTMLDivElement | null>(null);
   // The library's search narrows the moods too: one field finds tracks on the left and moods on the right.
   const [query, setQuery] = useState('');
@@ -64,13 +68,24 @@ export function SoundPane({ active }: SoundPaneProps): React.JSX.Element {
   const moodsRead = useStoreValue(moodStore, () => moodStore.isLoaded());
   const showMoodsSkeleton = useLoadingReveal(!moodsRead);
 
-  const moveMood = useCallback((mood: Mood, index: number): void => {
-    const order = orderForMove(moods, mood.id, index);
-    if (order !== null) MoodStore.forApp(app).saveMood({ ...mood, order });
+  const moveMood = useCallback((mood: Mood, step: -1 | 1): boolean => {
+    const order = orderForStep(moods, mood.id, step);
+    return order !== null && MoodStore.forApp(app).saveMood({ ...mood, order });
   }, [app, moods]);
   const nameNewMood = useCallback(() => setNamingMood(true), []);
+  const groups = useMemo(() => groupMoodsByFolder(moods), [moods]);
+  const activeFolder = openFolder === null || !groups.folded ? null
+    : openFolder === '' ? (groups.loose.length > 0 ? groups.loose : null)
+    : (groups.folders.find((folder) => folder.key === openFolder)?.moods ?? null);
+  const keyMoods = !groups.folded ? moods : activeFolder ?? NO_MOODS;
+  const shownFolder = groups.folded && activeFolder !== null ? openFolder : null;
+  const nextMood = useCallback((): void => {
+    if (keyMoods.length === 0) return;
+    const next = moodAfter(keyMoods, director.snapshot().mix.mood?.id ?? null);
+    if (next) director.press(next);
+  }, [director, keyMoods]);
 
-  useSoundKeys({ active, rootRef, viewId: view?.viewId, director, moods, moveMood });
+  useSoundKeys({ active, rootRef, viewId: view?.viewId, director, moods: keyMoods, moveMood, nextMood });
   const libraryShown = useSecondFrame(rootRef);
   useMeterLoop(board, director, rootRef, active && sounding);
 
@@ -101,7 +116,7 @@ export function SoundPane({ active }: SoundPaneProps): React.JSX.Element {
         <div className="atlas-sound-stage">
           {libraryShown ? <LibraryView query={query} onQuery={setQuery} railSlot={railSlot} /> : <div className="atlas-sound-lib" aria-busy="true" />}
           <div className="atlas-sound-moods">
-            {moods.length > 0 && <MoodGrid app={app} director={director} moods={moods} search={searching} moveMood={moveMood} onNewMood={nameNewMood} />}
+            {moods.length > 0 && <MoodGrid app={app} director={director} moods={moods} search={searching} openFolder={shownFolder} onOpenFolder={setOpenFolder} onNewMood={nameNewMood} />}
             {!moodsRead && showMoodsSkeleton && <MoodsSkeleton />}
             {moods.length === 0 && moodsRead && (
               <div className="atlas-sound-no-moods">
