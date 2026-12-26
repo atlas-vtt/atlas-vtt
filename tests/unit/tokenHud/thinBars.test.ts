@@ -38,7 +38,7 @@ const shown = (): [number, number] => [thin().visible ? thin().alpha : 0, bars()
 describe('the bars of a token with another right below it', () => {
   it('turn thin and back, the ones out as the others come up, and take the name along', () => {
     expect(shown()).toEqual([0, 1]);
-    ui.setCrowded(true);
+    ui.setCrowded(true, 0);
     vi.advanceTimersByTime(60);
     const [inCell, below] = shown();
     expect(inCell).toBeGreaterThan(0);
@@ -46,14 +46,14 @@ describe('the bars of a token with another right below it', () => {
     settle();
     expect(shown()).toEqual([1, 0]);
     expect(name().alpha).toBe(0);
-    ui.setCrowded(false);
+    ui.setCrowded(false, 0);
     settle();
     expect(shown()).toEqual([0, 1]);
     expect(name().alpha).toBeGreaterThan(0.5);
   });
 
   it('are on the panel once the pointer rests on it, and thin again after', () => {
-    ui.setCrowded(true);
+    ui.setCrowded(true, 0);
     settle();
     ui.setHoverState(true);
     settle();
@@ -64,7 +64,7 @@ describe('the bars of a token with another right below it', () => {
   });
 
   it('are found under the pointer in a selection of several, the nearer one where they touch, and reach nowhere below the token', () => {
-    ui.setCrowded(true);
+    ui.setCrowded(true, 0);
     ui.setSelectionState(true, false);
     settle();
     expect(ui.getBarsReach()).toBe(0);
@@ -74,7 +74,7 @@ describe('the bars of a token with another right below it', () => {
   });
 
   it('stand where they do whatever ring the token wears, or none', () => {
-    ui.setCrowded(true);
+    ui.setCrowded(true, 0);
     settle();
     const places = (token: Partial<Character>, ringSize: number): unknown => {
       store.setState({ tokenSettings: { ...store.getState().tokenSettings, tokenRingSize: ringSize } });
@@ -87,8 +87,28 @@ describe('the bars of a token with another right below it', () => {
     expect(places({ look: { ring: 'atlas:oak' } }, 1.5)).toEqual(usual);
   });
 
+  it('lie over the conditions of the token below, however the two are piled, and under a token that is read', () => {
+    const below = new TokenUIRenderer(store);
+    below.setPilePlace(7);
+    ui.setPilePlace(3);
+    const order = (): number => ui.getContainer().zIndex - below.getContainer().zIndex;
+    expect(order()).toBeLessThan(0);
+    ui.setCrowded(true, 100);
+    expect(order()).toBeGreaterThan(0);
+    // The one below has another below it as well
+    below.setCrowded(true, 170);
+    expect(order()).toBeGreaterThan(0);
+    below.setSelectionState(true);
+    expect(order()).toBeLessThan(0);
+    below.setSelectionState(false);
+    ui.setCrowded(false, 100);
+    below.setCrowded(false, 170);
+    expect(order()).toBeLessThan(0);
+    below.destroy();
+  });
+
   it('step aside while the token is resized or turned', () => {
-    ui.setCrowded(true);
+    ui.setCrowded(true, 0);
     settle();
     window.dispatchEvent(new CustomEvent('atlas-token-resize-started', { detail: { tokenIds: ['hero'] } }));
     expect(thin().visible).toBe(false);

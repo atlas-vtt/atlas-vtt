@@ -124,7 +124,7 @@ describe('the height chip of a token', () => {
     made.update(flier(), SPRITE);
     expect(chip().scale.x).toBeCloseTo(resting);
     // The pill's lower edge lies above the rotate button, which stands on the top of the ring.
-    const button = tokenHandlePlace(SPRITE, RING, 1);
+    const button = tokenHandlePlace(SPRITE, RING, 1, 0);
     expect(lowerEdge(chip())).toBeCloseTo(-(button.radius + (RESIZE_HANDLE_SIZE / 2) * button.scale + GAP));
     made.setSelectionState(false);
     expect(lowerEdge(chip())).toBeCloseTo(-(RING + BAND + GAP));

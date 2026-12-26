@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { isLightBadgeColor, type ConditionGlyph } from '../../utils/conditionGlyph';
 import { getConditionGlyphTexture } from './conditionGlyphTexture';
+import { CONDITION_BADGE_RADIUS, CONDITION_BADGE_RIM } from './conditionArc';
 import { BADGE_KEYLINE, GRAPHITE, drawFlatDisc } from './flatBadge';
 
 export interface ConditionBadgeSpec {
@@ -11,12 +12,6 @@ export interface ConditionBadgeSpec {
   value?: number;
 }
 
-/** Radius of a badge at a token's upper left, in UI units (a medium token is 62 wide): the least at which a condition's number reads at 100 %. */
-export const CONDITION_BADGE_RADIUS = 6;
-/** The badge reaches `radius + RIM_WIDTH`, its dark keyline included. */
-const RIM_WIDTH = 1;
-/** How far such a badge reaches from its centre, in UI units; the instance number is as large. */
-export const CONDITION_BADGE_REACH = CONDITION_BADGE_RADIUS + RIM_WIDTH;
 const WHITE = 0xffffff;
 /** Glyph edge length as a share of the disc's diameter: icons fill less than letters, whose ink is narrower. */
 const ICON_SHARE = 0.54;
@@ -30,7 +25,7 @@ const PIP_DIGIT_LABEL = 'pipDigit';
 const PIP_DOT_LABEL = 'pipDot';
 /** A pip's digit is drawn in a square of at least this many screen pixels, its own height about three quarters of it. */
 const LEAST_DIGIT = 7.4;
-/** The pip in its badge, by which the stack turns it outward, away from the token's art. */
+/** The pip in its badge, by which the badges on a token have it on the side that stays free. */
 export const VALUE_PIP_LABEL = 'valuePip';
 /** How far out from the badge's middle the pip stands. */
 export const VALUE_PIP_REACH = CONDITION_BADGE_RADIUS * 1.12;
@@ -44,11 +39,11 @@ export const VALUE_PIP_REACH = CONDITION_BADGE_RADIUS * 1.12;
 export function createConditionBadge(spec: ConditionBadgeSpec, radius: number = CONDITION_BADGE_RADIUS): Container {
   const badge = new Container({ eventMode: 'none', interactiveChildren: false });
   const light = isLightBadgeColor(spec.color);
-  badge.addChild(drawFlatDisc(spec.color, radius + RIM_WIDTH, light, true));
+  badge.addChild(drawFlatDisc(spec.color, radius + CONDITION_BADGE_RIM, light, true));
 
   const texture = getConditionGlyphTexture(spec.glyph);
   if (texture) {
-    const disc = radius + RIM_WIDTH - BADGE_KEYLINE;
+    const disc = radius + CONDITION_BADGE_RIM - BADGE_KEYLINE;
     const size = disc * 2 * (spec.glyph.kind === 'icon' ? ICON_SHARE : TEXT_SHARE);
     badge.addChild(glyphSprite(texture, size, light ? DARK_GLYPH_COLOR : WHITE));
   }

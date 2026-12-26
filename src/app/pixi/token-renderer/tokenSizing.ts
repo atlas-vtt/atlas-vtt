@@ -9,6 +9,7 @@
  */
 
 import type { Box } from '../../vision/polygonBounds';
+import { clearOfConditions } from './conditionArc';
 
 const REFERENCE_CELL_SIZE = 70;
 const REFERENCE_STROKE_WIDTH = 4;
@@ -102,9 +103,10 @@ export interface TokenHandlePlace {
 
 /**
  * A handle grows with its token between two sizes on screen, its middle on the token's edge, or on its
- * ring where that is set larger: there it lies on the ring and not on a neighbour in the next cell.
+ * ring where that is set larger: there it lies on the ring and not on a neighbour in the next cell. On a
+ * token with `conditions` it stands as much further out as their badges, on the ring beside it, need.
  */
-export function tokenHandlePlace(spriteSize: number, ringRadius: number, zoom: number): TokenHandlePlace {
+export function tokenHandlePlace(spriteSize: number, ringRadius: number, zoom: number, conditions: number): TokenHandlePlace {
   const own = tokenUIScale(spriteSize);
   const onScreen = (pixels: number): number => pixels / RESIZE_HANDLE_SIZE / zoom;
   const scale = Math.min(Math.max(own * HANDLE_ON_SCREEN.share, onScreen(HANDLE_ON_SCREEN.least)), onScreen(HANDLE_ON_SCREEN.most));
@@ -113,7 +115,7 @@ export function tokenHandlePlace(spriteSize: number, ringRadius: number, zoom: n
   // On a small token it stands wholly outside; in between it is on its way there
   const small = Math.min(1, Math.max(0, (SMALL_TOKEN.from - spriteSize * zoom) / (SMALL_TOKEN.from - SMALL_TOKEN.to)));
   const outside = spriteSize / 2 + half + 2 / zoom;
-  return { scale, radius: outward + Math.max(0, outside - outward) * small };
+  return { scale, radius: Math.max(outward + Math.max(0, outside - outward) * small, clearOfConditions(conditions, ringRadius, own, half)) };
 }
 
 /** The label of a resize or rotate handle in its token's group, by which the selection highlight finds it. */

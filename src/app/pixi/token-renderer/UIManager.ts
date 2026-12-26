@@ -232,6 +232,15 @@ export class UIManager {
     // A selected token's buttons come and go with its bars and wheels
     const { selectedIds } = this.store.getState();
     if (had !== gauges() && selectedIds.length === 1 && selectedIds[0] === tokenId) this.updateSelectionUI(selectedIds);
+    if (tokenId === this.handleToken) this.followConditions();
+  }
+
+  /** The handles make room for the conditions of the token they are on, which may have come or gone. */
+  private followConditions(): void {
+    const turn = this.tokenRotationUI?.getHandles()[0];
+    const stood = turn?.y;
+    this.updateHandlePositions();
+    if (turn?.y !== stood) this.onSelectionUIChange?.();
   }
 
   updateSelectionUI(selectedTokenIds: string[]): void {

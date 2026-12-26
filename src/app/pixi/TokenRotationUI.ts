@@ -159,7 +159,7 @@ export class TokenRotationUI {
       const tempRotation = this.temporaryRotations[tokenId];
       const dragDelta = tempRotation === undefined ? 0 : tempRotation - (this.initialRotations[tokenId] ?? 0);
       const angleRad = (dragDelta - 90) * Math.PI / 180;
-      const { scale, radius: distance } = tokenHandlePlace(spriteSize, ringCenterRadius, this.viewport.scale.x);
+      const { scale, radius: distance } = tokenHandlePlace(spriteSize, ringCenterRadius, this.viewport.scale.x, token.conditions?.length ?? 0);
       handle.scale.set(scale);
       
       // Since handle is a child of token container, use relative position (0,0 is token center)

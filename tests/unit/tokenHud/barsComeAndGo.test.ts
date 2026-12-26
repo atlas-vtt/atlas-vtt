@@ -36,6 +36,7 @@ function table(first: Character, x = 300, y = 380): { manager: UIManager; show: 
     group.position.set(token.x, token.y);
     return [token.id, group as unknown as TokenGroupContainer];
   }));
+  viewport.addChild(Object.assign(new Container(), { label: 'tokenContainer' })).addChild(...groups.values());
   manager.setTokenSpriteProvider((id) => groups.get(id) ?? null);
   manager.tokensTouching = () => [...groups.keys()];
   for (const token of Object.values(tokens)) manager.createTokenUI(token.id, groups.get(token.id)!, token);
@@ -146,6 +147,25 @@ describe('the panel of a selected token whose bars come or go', () => {
     expect(buttons(manager)).not.toBe(full);
     show(holding(...then));
     expect(buttons(manager)).toBe(full);
+    done();
+  });
+});
+
+describe('the handles of a selected token', () => {
+  it('make room for the conditions it gets, all alike, tell of it once, and come back as they go', () => {
+    const { manager, show, done } = table(hero('hero', 300, 300));
+    const told = vi.fn();
+    manager.onSelectionUIChange = told;
+    const reach = (): number[] => [...manager.getRotationUI()!.getHandles(), ...manager.getResizeUI()!.getHandles()].map(({ x, y }) => Math.round(Math.hypot(x, y) * 100) / 100);
+    const usual = reach();
+    show({ ...hero('hero', 300, 300), conditions: ['a', 'b', 'c'] });
+    expect(new Set(reach()).size).toBe(1);
+    expect(reach()[0]).toBeGreaterThan(usual[0]! + 5);
+    expect(told).toHaveBeenCalledOnce();
+    show({ ...hero('hero', 300, 300), resources: { hp: { current: 4, max: 20 } }, conditions: ['a', 'b', 'c'] });
+    expect(told).toHaveBeenCalledOnce();
+    show(hero('hero', 300, 300));
+    expect(reach()).toEqual(usual);
     done();
   });
 });

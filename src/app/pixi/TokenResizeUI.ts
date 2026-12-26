@@ -146,7 +146,7 @@ export class TokenResizeUI {
       
       // Handles sit on the ring's left and right, independent of the token's rotation,
       // matching the horizontal drag that resizes the token.
-      const { scale, radius } = tokenHandlePlace(spriteSize, ringCenterRadius, this.viewport.scale.x);
+      const { scale, radius } = tokenHandlePlace(spriteSize, ringCenterRadius, this.viewport.scale.x, token.conditions?.length ?? 0);
       handles.left.scale.set(scale);
       handles.right.scale.set(scale);
       handles.left.position.set(-radius, 0);

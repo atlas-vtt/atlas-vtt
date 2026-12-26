@@ -1,5 +1,5 @@
 import { barDimensions } from '../../../styles/designTokens';
-import { CONDITION_BADGE_RADIUS } from '../ConditionBadge';
+import { CONDITION_BADGE_REACH } from '../conditionArc';
 import { getTokenRingCenterRadius } from '../tokenRingMetrics';
 import { computeTokenStrokeWidth, RESIZE_HANDLE_SIZE, tokenUIScale } from '../tokenSizing';
 
@@ -31,7 +31,7 @@ export interface WheelAnchorInput {
  */
 export function wheelAnchor({ spriteSize, gridSize, ringScale, uiScale, barsBottom, nameplateHalfWidth, panel }: WheelAnchorInput): { x: number; y: number } {
   const ringRadius = getTokenRingCenterRadius(spriteSize * ringScale, computeTokenStrokeWidth(gridSize), ringScale);
-  const onRing = ringRadius + Math.max(RESIZE_HANDLE_SIZE / 2, CONDITION_BADGE_RADIUS + 1) * tokenUIScale(spriteSize);
+  const onRing = ringRadius + Math.max(RESIZE_HANDLE_SIZE / 2, CONDITION_BADGE_REACH) * tokenUIScale(spriteSize);
   const bars = barsBottom > 0 ? barDimensions.token.width / 2 : 0;
   const rest = {
     x: Math.max(onRing, Math.max(bars, nameplateHalfWidth) * uiScale),

@@ -55,7 +55,7 @@ export class HudRoom {
         if (!place || place.y <= at.y) return false;
         return overlap(box, { minX: place.x - radius, minY: place.y - radius, maxX: place.x + radius, maxY: place.y + radius }) > size * IN_THE_WAY;
       });
-      ui.setCrowded(crowded);
+      ui.setCrowded(crowded, at.y);
     }
   }
 }

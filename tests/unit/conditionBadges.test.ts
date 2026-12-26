@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Sprite } from 'pixi.js';
-import { CONDITION_BADGE_REACH, createConditionBadge } from '../../src/app/pixi/token-renderer/ConditionBadge';
+import { CONDITION_BADGE_REACH } from '../../src/app/pixi/token-renderer/conditionArc';
+import { createConditionBadge } from '../../src/app/pixi/token-renderer/ConditionBadge';
 import { ConditionBadgeRing, type ActiveCondition } from '../../src/app/pixi/token-renderer/ConditionBadgeRing';
 import { resolveActiveConditions } from '../../src/app/utils/activeConditions';
 import { getTokenRingCenterRadius } from '../../src/app/pixi/token-renderer/tokenRingMetrics';
@@ -86,30 +87,42 @@ describe('ConditionBadgeRing', () => {
   }
   const apart = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
 
-  it('keeps every badge clear of the handles at the top and the left, on any token at any zoom', () => {
+  it('has the handles stand clear of every badge, on any token at any zoom, and no further out than without conditions where there is room', () => {
     restoreGraphics = stubJsdomGraphics();
     for (const size of [0.75, 1, 1.5, 3]) {
       const pixels = computeTokenPixelSize(70, size);
       const reach = CONDITION_BADGE_REACH * tokenUIScale(pixels);
-      for (const place of [1, 2, 3].flatMap((count) => placesOf(count, size))) {
+      for (const count of [0, 1, 2, 3, 5]) {
+        const places = placesOf(count, size);
         for (let zoom = 0.2; zoom < 5; zoom += 0.05) {
-          const { radius, scale } = tokenHandlePlace(pixels, ringRadius(size), zoom);
-          for (const handle of [{ x: 0, y: -radius }, { x: -radius, y: 0 }]) expect(apart(place, handle)).toBeGreaterThan(reach + (RESIZE_HANDLE_SIZE / 2) * scale - 0.5);
+          const { radius, scale } = tokenHandlePlace(pixels, ringRadius(size), zoom, count);
+          const bare = tokenHandlePlace(pixels, ringRadius(size), zoom, 0).radius;
+          const gap = Math.min(Infinity, ...places.flatMap((place) => [{ x: 0, y: -radius }, { x: -radius, y: 0 }].map((handle) => apart(place, handle)))) - reach - (RESIZE_HANDLE_SIZE / 2) * scale;
+          expect(gap).toBeGreaterThan(0);
+          expect(radius).toBeGreaterThanOrEqual(bare);
+          if (radius > bare) expect(gap).toBeLessThan(tokenUIScale(pixels));
         }
       }
     }
   });
 
-  it('keeps them in the upper left of the token\'s own cell, each showing more than half of itself', () => {
+  it('lays them on the ring, about the middle of the upper left quarter, seen to go round it and one a little over the other', () => {
     restoreGraphics = stubJsdomGraphics();
-    for (const count of [1, 2, 3]) {
-      const places = placesOf(count);
-      expect(places).toHaveLength(count);
-      for (const { x, y } of places) {
-        expect(Math.min(x, y) - CONDITION_BADGE_REACH).toBeGreaterThan(-35.5);
-        expect(Math.max(x, y)).toBeLessThan(-CONDITION_BADGE_REACH);
+    for (const size of [1, 1.5, 3]) {
+      const reach = CONDITION_BADGE_REACH * tokenUIScale(computeTokenPixelSize(70, size));
+      for (const count of [1, 2, 3]) {
+        const places = placesOf(count, size);
+        const angles = places.map(({ x, y }) => Math.atan2(y, x));
+        expect(places).toHaveLength(count);
+        expect(angles.reduce((sum, angle) => sum + angle, 0) / count).toBeCloseTo(-0.75 * Math.PI);
+        for (const place of places) expect(apart(place, { x: 0, y: 0 })).toBeCloseTo(ringRadius(size));
+        places.slice(1).forEach((place, i) => {
+          // Fewer than twenty degrees from one to the next read as a straight row
+          expect(((angles[i]! - angles[i + 1]!) * 180) / Math.PI).toBeGreaterThan(20);
+          expect(apart(place, places[i]!)).toBeGreaterThan(1.5 * reach);
+          expect(apart(place, places[i]!)).toBeLessThan(2 * reach);
+        });
       }
-      places.slice(1).forEach((place, i) => expect(apart(place, places[i]!)).toBeGreaterThan(1.2 * CONDITION_BADGE_REACH));
     }
   });
 

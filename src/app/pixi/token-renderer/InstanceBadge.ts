@@ -1,6 +1,6 @@
 import { Container, Text, TextStyle } from 'pixi.js';
 import { destroyTree } from '../utils/destroyTree';
-import { CONDITION_BADGE_REACH } from './ConditionBadge';
+import { CONDITION_BADGE_REACH } from './conditionArc';
 import { GLYPH_FONT_FAMILY } from './conditionGlyphTexture';
 import { BADGE_KEYLINE, GRAPHITE, drawFlatDisc } from './flatBadge';
 import { getTokenRingCenterRadius } from './tokenRingMetrics';

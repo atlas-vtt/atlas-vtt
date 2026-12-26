@@ -16,7 +16,7 @@ export interface TokenConditionsLayout {
 }
 
 /**
- * A token's conditions: badges at its upper left and, while the token is hovered, a card
+ * A token's conditions: badges on its ring and, while the token is hovered, a card
  * beside it that names them. Lives in the token's UI container, centred on the token.
  */
 export class TokenConditionsUI {

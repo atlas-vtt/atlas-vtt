@@ -78,6 +78,8 @@ const RESOURCE_MARK_Z_INDEX = 11;
 const SELECTED_RAISE = 2_000_000;
 /** One that is hovered lies between them: what is read of it lies over its neighbours' names. */
 const READ_RAISE = 1_000_000;
+/** The thin bars of a token with another right below lie over that one's conditions, which reach up to them: of such tokens the upper one's UI is above. */
+const CROWDED_RAISE = 500_000;
 
 export class TokenUIRenderer implements HudInRoom {
   private container: Container;
@@ -110,6 +112,8 @@ export class TokenUIRenderer implements HudInRoom {
   private panelOpen = false;
   /** Another token stands right below: at rest the bars stand thin in this one's own cell, without the name. 0 to 1. */
   private readonly crowded = new ValueTransition(0, MOTION_NORMAL_MS, () => this.layoutUIScale());
+  /** Where on the map it stood when that was last told. */
+  private crowdedAt = 0;
   /** The bars there. */
   private readonly thinBars: ThinBars;
   /** Says what a press on a bar of several selected tokens changes. */
@@ -555,11 +559,14 @@ export class TokenUIRenderer implements HudInRoom {
   }
 
   /** Another token stands right below this one, or no longer does. */
-  public setCrowded(crowded: boolean): void {
+  public setCrowded(crowded: boolean, y: number): void {
     const target = crowded ? 1 : 0;
-    if (this.crowded.targetValue === target) return;
-    if (prefersReducedMotion(this.doc.body)) this.crowded.jumpTo(target);
-    else this.crowded.animateTo(target);
+    this.crowdedAt = y;
+    if (this.crowded.targetValue !== target) {
+      if (prefersReducedMotion(this.doc.body)) this.crowded.jumpTo(target);
+      else this.crowded.animateTo(target);
+    }
+    this.restack();
   }
 
   /** The bars of a token that is selected or read came or went: its panel opens or closes with them. */
@@ -588,7 +595,7 @@ export class TokenUIRenderer implements HudInRoom {
   /** From the token's middle up past all that stands over it (its rotate handle, height), in world units. */
   private reachOver(): number {
     const zoom = this.zoomProvider?.() ?? 1;
-    const handle = tokenHandlePlace(this.currentTokenSize, this.ringRadius(), zoom);
+    const handle = tokenHandlePlace(this.currentTokenSize, this.ringRadius(), zoom, this.currentToken?.conditions?.length ?? 0);
     return handle.radius + (RESIZE_HANDLE_SIZE / 2) * handle.scale + (HANDLE_GAP + (this.heightText ? HeightChip.room : 0)) / zoom;
   }
 
@@ -759,7 +766,7 @@ export class TokenUIRenderer implements HudInRoom {
   }
 
   /**
-   * Condition badges sit at the token's upper left and grow with the token, like its resize and rotate
+   * Condition badges sit on the token's ring and grow with the token, like its resize and rotate
    * buttons, whatever the selection; the hover card keeps a constant screen size, like a tooltip.
    */
   private conditionsLayout(): TokenConditionsLayout {
@@ -889,7 +896,7 @@ export class TokenUIRenderer implements HudInRoom {
     // still as the token is selected; both grow with the token
     const restingReach = (computeTokenStrokeWidth(gridSize) * ringScale) / 2;
     const ringRadius = this.ringRadius();
-    const handle = tokenHandlePlace(this.currentTokenSize, ringRadius, zoom);
+    const handle = tokenHandlePlace(this.currentTokenSize, ringRadius, zoom, this.currentToken?.conditions?.length ?? 0);
     const handleReach = handle.radius - ringRadius + (RESIZE_HANDLE_SIZE / 2) * handle.scale;
     const reach = restingReach + open * Math.max(0, handleReach - restingReach);
     this.heightChip.place(ringRadius, 1 / zoom, reach);
@@ -979,7 +986,10 @@ export class TokenUIRenderer implements HudInRoom {
   }
 
   private restack(): void {
-    this.container.zIndex = this.pilePlace + (this.isSelected ? SELECTED_RAISE : this.isRead() ? READ_RAISE : 0);
+    const lifted = this.isSelected ? SELECTED_RAISE : this.isRead() ? READ_RAISE : 0;
+    // Among those of one height on the map the pile's order holds
+    if (lifted === 0 && this.showsThinBars()) this.container.zIndex = CROWDED_RAISE - this.crowdedAt + this.pilePlace / SELECTED_RAISE;
+    else this.container.zIndex = this.pilePlace + lifted;
   }
 
   /** `alone`: the token is all that is selected, and gets its panel and controls. */
