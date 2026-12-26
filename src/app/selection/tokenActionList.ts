@@ -263,7 +263,7 @@ export function tokenActions(host: TokenActionHost, token: TokenEntity, at: { x:
   }
 
   // What other plugins added (`AtlasApi.tokens.addMenuItem`), the GM's
-  if (!isPlayerView) for (const row of companionMenuRows(() => mapTokens(levelObjects(store.getState())), token, targets)) add({ kind: 'run', enabled: true, ...row });
+  if (!isPlayerView) for (const row of companionMenuRows(() => mapTokens(levelObjects(store.getState())), token, targets)) add({ kind: 'run', enabled: true, iconInMenu: true, ...row });
 
   // What ends a token, side by side: Kill where one of them has a resource that defeats it when spent
   if (characters.some((one) => isKillable(one, resources))) {
