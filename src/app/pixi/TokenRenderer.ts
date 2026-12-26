@@ -61,6 +61,7 @@ import { HiddenTokenIcon } from './token-renderer/HiddenTokenIcon';
 import { TokenOverlays } from './token-renderer/TokenOverlays';
 import { tokenOverlays } from '../api/extensionPoints';
 import { watchSquareCorners } from './utils/squareCorners';
+import { subscribePlayerTokens } from '../characters/playerTokens';
 import { viewportDocument } from './utils/viewportDocument';
 import { DownedTokenOverlay } from './token-renderer/DownedTokenOverlay';
 import { isTokenDowned } from './token-renderer/isTokenDowned';
@@ -103,7 +104,7 @@ export class TokenRenderer {
   private readonly stopFollowingLooks: () => void;
   private readonly stopFollowingOverlays = tokenOverlays.subscribe(() => this.redrawOverlays());
   /** Square corners (Appearance settings) switched: the bars and badges every token draws take the new corners. */
-  private readonly stopWatchingCorners: () => void;
+  private readonly stopRedrawingResources: Array<() => void>;
   private readonly downedTokenOverlay = new DownedTokenOverlay(
     () => {
       if (this.pixiApp) requestRender(this.pixiApp);
@@ -205,10 +206,12 @@ export class TokenRenderer {
     });
     this.obsApp = obsApp;
     this.viewport = viewport;
-    this.stopWatchingCorners = watchSquareCorners(viewportDocument(viewport).body, () => {
+    // Bars are drawn anew for the theme's corners, and for who the players' tokens are: their side decides what players see on them
+    const redrawResources = (): void => {
       this.uiManager.refreshResources();
       if (this.pixiApp) requestRender(this.pixiApp);
-    });
+    };
+    this.stopRedrawingResources = [watchSquareCorners(viewportDocument(viewport).body, redrawResources), subscribePlayerTokens(redrawResources)];
     this.gridSystem = gridSystem;
     this.selectionOverlayUpdater = selectionOverlayUpdater;
     this.store = store;
@@ -1168,16 +1171,9 @@ export class TokenRenderer {
    * Used by syncTokens for incremental updates optimization.
    */
   private hasTokenChanged(token: TokenEntity, prevToken: TokenEntity): boolean {
-    // Position changes
     if (token.x !== prevToken.x || token.y !== prevToken.y) return true;
-
-    // Rotation changes
     if (token.rotation !== prevToken.rotation) return true;
-
-    // Layer/z-index changes
     if (token.layer !== prevToken.layer) return true;
-
-    // Size changes
     if (token.size !== prevToken.size) return true;
 
     // What the look is drawn from
@@ -1202,8 +1198,9 @@ export class TokenRenderer {
     if (character?.name !== prevCharacter?.name) return true;
     if (token.resources !== prevToken.resources && JSON.stringify(token.resources) !== JSON.stringify(prevToken.resources)) return true;
     if (character?.statblockPath !== prevCharacter?.statblockPath) return true;
+    // Its side, which decides the resources players see on it (`sideOf`)
+    if (token.side !== prevToken.side || token.vision?.enabled !== prevToken.vision?.enabled) return true;
 
-    // Texture source changes
     if (token.imagePath !== prevToken.imagePath) return true;
 
     return false;
@@ -1347,7 +1344,7 @@ export class TokenRenderer {
     this.hiddenTokenIcon.destroy();
     this.downedTokenOverlay.destroy();
     this.stopFollowingOverlays();
-    this.stopWatchingCorners();
+    for (const stop of this.stopRedrawingResources) stop();
     
     // Clear all references
     this.tokenSprites = {};
