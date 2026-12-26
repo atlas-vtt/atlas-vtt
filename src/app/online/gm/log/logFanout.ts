@@ -10,22 +10,22 @@ import { entriesWithin, isOpen, sharedEntry, viewOf, type FoundLogEntry, type Gm
 type Send = (body: GmMessage, to?: string) => void;
 type Log = readonly GmLogEntry[];
 
-/** What an entry of `list` is, by its id. */
-function kindsIn(list: Log): (id: string) => LogEntry['kind'] | undefined {
-  let kinds: Map<string, LogEntry['kind']> | null = null;
-  return (id) => (kinds ??= new Map(list.map((entry) => [entry.id, entry.kind]))).get(id);
+/** The entries of `list` by their id. */
+function entriesOf(list: Log): (id: string) => GmLogEntry | undefined {
+  let byId: Map<string, GmLogEntry> | null = null;
+  return (id) => (byId ??= new Map(list.map((entry) => [entry.id, entry]))).get(id);
 }
 
 /** An entry of `list` added or changed, to each player as they may see it: once to all where everyone sees it alike. */
 export function publishEntry(send: Send, players: Iterable<string>, list: Log, entry: GmLogEntry): void {
-  const shown = entryForPlayers(entry, kindsIn(list));
+  const shown = entryForPlayers(entry, entriesOf(list));
   if (isOpen(shown)) return send({ t: 'log-entry', entry: sharedEntry(shown) });
   for (const player of players) sendView(send, player, shown);
 }
 
 /** One entry of `list` to one player, as they may see it; false where they may not. */
 export function sendEntry(send: Send, to: string, list: Log, entry: GmLogEntry): boolean {
-  return sendView(send, to, entryForPlayers(entry, kindsIn(list)));
+  return sendView(send, to, entryForPlayers(entry, entriesOf(list)));
 }
 
 function sendView(send: Send, to: string, shown: GmLogEntry): boolean {
@@ -54,8 +54,8 @@ function snapshotFor(shown: Log, player: string | null, bytes: number): LogEntry
 
 /** The log to one player or to all: alike where every entry is open, else each as they may see it. */
 export function sendLog(send: Send, players: Iterable<string>, list: Log, bytes: number, to?: string): void {
-  const kindOf = kindsIn(list);
-  const shown = list.map((entry) => entryForPlayers(entry, kindOf));
+  const entryOf = entriesOf(list);
+  const shown = list.map((entry) => entryForPlayers(entry, entryOf));
   if (to !== undefined) return send({ t: 'log', entries: snapshotFor(shown, to, bytes) }, to);
   if (shown.every(isOpen)) return send({ t: 'log', entries: snapshotFor(shown, null, bytes) });
   for (const player of players) send({ t: 'log', entries: snapshotFor(shown, player, bytes) }, player);

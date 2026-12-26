@@ -112,8 +112,9 @@ export class RollShare {
     if (everyone || seeing.length === 0) {
       const told = everyone ? { roll, token } : { roll: unnamedRoll(roll), token: null };
       this.ports.send({ t: 'roll', who, result: told.roll, token: told.token });
-      // What no player was told of a statblock's roll stays in the GM's log, which tells it to no player (`viewOf`)
-      const kept = told.token === null && result.source?.type === 'statblock' ? { roll: sharedRoll(result), token, namedFor: [] } : told;
+      // What players were not told of a statblock's roll stays in the GM's log, which tells it to none of them (`viewOf`);
+      // one named to all who are here now is not to who joins later and does not see its token
+      const kept = told.token === null && result.source?.type === 'statblock' ? { roll: sharedRoll(result), token, namedFor: [] } : { ...told, ...(told.token !== null && named?.to != null && { namedFor: named.to }) };
       this.ports.logged?.({ who, ...kept, shared: true, ...notes }, result.source);
       return;
     }

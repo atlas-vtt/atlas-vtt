@@ -6,7 +6,8 @@ import type { DiceSource } from '../../../../src/app/online/gm/atlasDice.ts';
 import { TableLog } from '../../../../src/app/online/gm/log/TableLog.ts';
 import { viewOf } from '../../../../src/app/online/gm/log/logEntries.ts';
 import { rollEntry } from '../../../../src/app/online/gm/log/logTypes.ts';
-import { sharedRoll } from '../../../../src/app/online/gm/RollShare.ts';
+import { RollShare, sharedRoll } from '../../../../src/app/online/gm/RollShare.ts';
+import type { LoggedRoll } from '../../../../src/app/online/gm/log/TableLog.ts';
 import { TOKEN_INTERVAL_MS } from '../../../../src/app/online/gm/TokenShare.ts';
 import { namedBareBonus, withArmedBonuses } from '../../../../src/app/statblocks/rollBonuses/bonusFormula';
 import { completeFormula } from '../../../../src/app/tools/completeFormula';
@@ -18,6 +19,7 @@ import { sceneState, shareHarness, token, tokenLists, type ShareHarness } from '
 
 const VIEW = 'view-1';
 const ANA = 'a'.repeat(20);
+const BEN = 'b'.repeat(20);
 const ART = new Map([['maps/cave.webp', new Uint8Array([1])]]);
 const TOKENS: TokenEntity[] = [
   { ...token('hero', { x: 1 }), kind: 'character', name: 'Hero' },
@@ -53,6 +55,16 @@ async function table(): Promise<ShareHarness & { readonly bus: EventEmitter }> {
 
 const origin = (tokenId: string): DiceRollOrigin => ({ viewId: VIEW, mapPath: sceneState().mapPath ?? '', tokenId });
 const rollsSent = (sent: ShareHarness['sent']): SharedRoll[] => sent.flatMap(({ body }) => (body.t === 'roll' ? [body.result] : []));
+
+/** A table's log as an Atlas kept it, and what it sends since. */
+function savedLog(entries: readonly unknown[]): { readonly log: TableLog; sent(): GmMessage[] } {
+  const sent: GmMessage[] = [];
+  const log = new TableLog({
+    send: (body) => void sent.push(body), clock: () => 0, now: () => 0, randomId: () => '9'.repeat(24),
+    nameOf: () => 'Ana', setTimer: () => 1, clearTimer: () => undefined, changed: () => undefined,
+  }, { entries, present: [ANA] });
+  return { log, sent: () => sent.splice(0) };
+}
 
 /** The GM's table log, which Ana has joined, taking what the share logs. */
 function tableLog(): { readonly log: TableLog; sent(): GmMessage[] } {
@@ -109,9 +121,8 @@ describe('a roll of a creature players do not see, at an online table', () => {
   });
 
   it('names it only to the players whose picture shows the creature', () => {
-    const ben = 'b'.repeat(20);
-    const entry = rollEntry({ id: '0'.repeat(24), at: 1, who: 'gm', name: 'GM' }, { who: 'gm', roll: sharedRoll(statblockRoll('assassin')), token: 'c'.repeat(24), namedFor: [ben], shared: true });
-    expect(JSON.stringify(viewOf(entry, ben))).toMatch(/Assassinate/);
+    const entry = rollEntry({ id: '0'.repeat(24), at: 1, who: 'gm', name: 'GM' }, { who: 'gm', roll: sharedRoll(statblockRoll('assassin')), token: 'c'.repeat(24), namedFor: [BEN], shared: true });
+    expect(JSON.stringify(viewOf(entry, BEN))).toMatch(/Assassinate/);
     const ana = viewOf(entry, ANA);
     expect(JSON.stringify(ana)).not.toMatch(NAMES);
     expect(ana).toMatchObject({ token: null, roll: { modifiers: 6 } });
@@ -122,15 +133,12 @@ describe('a roll of a creature players do not see, at an online table', () => {
     const { source: _source, player: _player, ...rest } = roll;
     // As 0.24.0 logged it: the ability left out, the labels of its bonus kept.
     const saved = { id: '0'.repeat(24), at: 1, who: 'gm', name: 'GM', kind: 'roll', token: null, face: { name: 'Assassin', image: null }, roll: { ...rest, source: { type: 'statblock' } } };
-    const sent: GmMessage[] = [];
-    const log = new TableLog({
-      send: (body) => void sent.push(body), clock: () => 0, now: () => 0, randomId: () => '1'.repeat(24),
-      nameOf: () => 'Ana', setTimer: () => 1, clearTimer: () => undefined, changed: () => undefined,
-    }, { entries: [saved], present: [] });
+    const { log, sent } = savedLog([saved]);
     log.resend(ANA);
-    expect(entriesIn(sent)).toHaveLength(1);
-    expect(entriesIn(sent)[0]).toMatchObject({ kind: 'roll', roll: { total: roll.total, modifiers: 6 } });
-    expect(JSON.stringify(sent)).not.toMatch(NAMES);
+    const told = sent();
+    expect(entriesIn(told)).toHaveLength(1);
+    expect(entriesIn(told)[0]).toMatchObject({ kind: 'roll', roll: { total: roll.total, modifiers: 6 } });
+    expect(JSON.stringify(told)).not.toMatch(NAMES);
     expect(log.entries()[0]).toMatchObject({ roll: { formula: '1d20+4[Assassinate]+2[Proficiency]' } });
   });
 
@@ -145,5 +153,45 @@ describe('a roll of a creature players do not see, at an online table', () => {
     const reply = entriesIn(sent()).find((entry) => entry.kind === 'chat');
     expect(reply).toMatchObject({ reply: { id: quoted } });
     expect(JSON.stringify(reply)).not.toMatch(NAMES);
+  });
+
+  it('is quoted without its names in the answers an older Atlas kept, and what players may read is quoted as it was', () => {
+    const stamp = (id: number): object => ({ id: String(id).repeat(24), at: id, who: 'gm', name: 'GM' });
+    const roll = { ...sharedRoll(statblockRoll('assassin')), source: { type: 'statblock' } };
+    const answer = (id: number, to: number, preview: string): object => ({ ...stamp(id), kind: 'chat', text: 'Ouch.', reply: { id: String(to).repeat(24), who: 'gm', name: 'GM', preview } });
+    const { log, sent } = savedLog([
+      { ...stamp(1), kind: 'roll', token: null, roll },
+      { ...stamp(2), kind: 'roll', token: 'c'.repeat(24), namedFor: [BEN], roll: sharedRoll(statblockRoll('assassin', '2d6[Sneak Attack]+3')) },
+      { ...stamp(3), kind: 'roll', token: 'd'.repeat(24), roll: sharedRoll(statblockRoll('hero', '2d6[fire]')) },
+      answer(4, 1, `${roll.formula} = ${roll.total}`),
+      answer(5, 2, '2d6[Sneak Attack]+3 = 11'),
+      answer(6, 3, '2d6[fire] = 8'),
+      // Cut within a label, and of a roll that has left the log
+      answer(7, 1, '1d20+4[Assassi'),
+      answer(8, 0, '1d20+4[Assassinate] = 17'),
+    ]);
+    const quotes = (): (string | undefined)[] => entriesIn(sent()).flatMap((entry) => (entry.kind === 'chat' ? [entry.reply?.preview] : []));
+    log.resend(ANA);
+    expect(quotes()).toEqual([`1d20+4+2 = ${roll.total}`, '2d6+3 = 11', '2d6[fire] = 8', '1d20+4', '1d20+4 = 17']);
+    log.react('4'.repeat(24), '👍', true);
+    expect(quotes()).toEqual([`1d20+4+2 = ${roll.total}`]);
+  });
+
+  it('stays unnamed for a player who joins after it and does not see the creature, though all who heard it did', () => {
+    const bus = new EventEmitter();
+    const logged: Omit<LoggedRoll, 'face'>[] = [];
+    const share = new RollShare({
+      send: () => undefined, showGmRolls: () => true, players: () => [BEN], alias: () => 'c'.repeat(24), logged: (roll) => void logged.push(roll),
+      named: () => ({ shown: { name: 'Assassin', mapShowsNameplates: true, imagePath: undefined, showRing: true, ringColor: undefined }, to: [BEN] }),
+    });
+    share.start({ viewId: VIEW, rollDice: () => null, rules: () => DEFAULT_DICE_RULES, on: (event, listener) => bus.on(event, listener), off: (event, listener) => bus.off(event, listener) });
+    bus.emit('dice-rolled', statblockRoll('assassin'), origin('assassin'));
+    const { log, sent } = tableLog();
+    log.rolled(logged[0]!);
+    sent();
+    log.resend(ANA);
+    expect(JSON.stringify(sent())).not.toMatch(NAMES);
+    log.resend(BEN);
+    expect(JSON.stringify(sent())).toMatch(/Assassinate/);
   });
 });

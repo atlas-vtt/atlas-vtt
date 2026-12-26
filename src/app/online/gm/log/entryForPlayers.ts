@@ -1,8 +1,8 @@
-import { bookText, MAX_FLAVOR, type LogEntry, type LogSpeaker, type SharedRoll } from '../../protocol/index.ts';
+import { bookText, MAX_FLAVOR, type LogSpeaker, type SharedRoll } from '../../protocol/index.ts';
 import { textForPlayers } from '../../../services/noteText/noteText';
 import { cutLine } from '../shownText.ts';
-import { loggedUnnamed, type GmLogEntry } from './logEntries.ts';
-import { unnamedRoll } from '../../../tools/unnamedRoll';
+import { loggedUnnamed, rollForAll, withheldFromSome, type GmLogEntry } from './logEntries.ts';
+import { unnamedRoll, withoutLabels } from '../../../tools/unnamedRoll';
 
 /** What a name that is nothing but a comment is called. */
 const UNNAMED = 'Unnamed';
@@ -45,7 +45,7 @@ function cleaned(entry: GmLogEntry): GmLogEntry {
       return { ...entry, ...spokenBy(entry.speaker) };
     case 'roll': {
       const { flavor, request, ...rest } = entry;
-      const label = request === undefined ? '' : line(request.label) ?? cutLine(entry.roll.formula, MAX_FLAVOR) ?? UNNAMED;
+      const label = request === undefined ? '' : line(request.label) ?? cutLine(rollForAll(entry).formula, MAX_FLAVOR) ?? UNNAMED;
       return { ...rest, roll: rollShown(loggedUnnamed(entry) ? unnamedRoll(entry.roll) : entry.roll), ...optional('flavor', flavor), ...spokenBy(entry.speaker), ...(request !== undefined && { request: { ...request, label } }) };
     }
     case 'loot': {
@@ -79,18 +79,28 @@ function cleaned(entry: GmLogEntry): GmLogEntry {
   }
 }
 
+/** How a quote of a roll ends (`quotedText`). */
+const QUOTED_ROLL = / = -?\d+$/;
+
+/** What an answer quotes of `answered`, or of an entry that has left the log: of a roll some player is not told the names of, or may not have been, none of them. */
+function quoteShown(preview: string, answered: GmLogEntry | undefined): string {
+  if (answered?.kind === 'chat') return preview;
+  const named = answered === undefined ? QUOTED_ROLL.test(preview) : answered.kind === 'roll' && withheldFromSome(answered);
+  return line(named ? withoutLabels(preview) : preview) ?? '';
+}
+
 /** Each entry cleaned once: a changed entry is another object. */
 const kept = new WeakMap<GmLogEntry, GmLogEntry>();
 
 /**
  * An entry of the log without the GM's comments in whatever of it was taken from a statblock, an item or a note. What
  * was put into the log since holds none; a log kept by an older Atlas does, and is sent again to whoever joins. What
- * someone typed into the chat is as they typed it, and so is a quote of it: `kindOf` tells what an answer quotes, and
+ * someone typed into the chat is as they typed it, and so is a quote of it: `entryOf` tells what an answer quotes, and
  * where that has left the log and nobody knows, its quote is cleaned.
  */
-export function entryForPlayers(entry: GmLogEntry, kindOf: (id: string) => LogEntry['kind'] | undefined): GmLogEntry {
+export function entryForPlayers(entry: GmLogEntry, entryOf: (id: string) => GmLogEntry | undefined): GmLogEntry {
   let shown = kept.get(entry);
   if (shown === undefined) kept.set(entry, (shown = cleaned(entry)));
-  if (shown.kind !== 'chat' || shown.reply === undefined || kindOf(shown.reply.id) === 'chat') return shown;
-  return { ...shown, reply: { ...shown.reply, preview: line(shown.reply.preview) ?? '' } };
+  if (shown.kind !== 'chat' || shown.reply === undefined) return shown;
+  return { ...shown, reply: { ...shown.reply, preview: quoteShown(shown.reply.preview, entryOf(shown.reply.id)) } };
 }

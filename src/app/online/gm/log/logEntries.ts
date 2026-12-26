@@ -64,9 +64,12 @@ export function loggedUnnamed(entry: RollLogEntry): boolean {
   return entry.token === null && entry.roll.source?.type === 'statblock' && entry.roll.source.abilityName === undefined;
 }
 
+/** Whether some player is told a roll of the log without what its statblock named, or was. */
+export const withheldFromSome = (entry: RollLogEntry): boolean => entry.namedFor !== undefined || loggedUnnamed(entry);
+
 /** A roll of the log as every player may be told it: without what its statblock named where some player is not told that. */
 export function rollForAll(entry: RollLogEntry): SharedRoll {
-  return entry.namedFor !== undefined || loggedUnnamed(entry) ? unnamedRoll(entry.roll) : entry.roll;
+  return withheldFromSome(entry) ? unnamedRoll(entry.roll) : entry.roll;
 }
 
 /** The token the GM's log names for an entry, when it holds one. */

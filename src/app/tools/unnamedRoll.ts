@@ -6,6 +6,11 @@ interface NamedRoll {
   readonly source?: { readonly type: 'toolbar' | 'statblock'; readonly abilityName?: string } | undefined;
 }
 
+/** A formula, or a line that quotes one and may be cut within a label, without the labels in it. */
+export function withoutLabels(formula: string): string {
+  return formula.replace(/\[[^\]]*(?:\]|$)/g, '');
+}
+
 /**
  * A roll as players are told it where they may not know what it was rolled for: without its ability
  * and without every label its statblock gave it (a bare bonus named after the ability, a value armed
@@ -18,7 +23,7 @@ export function unnamedRoll<Roll extends NamedRoll>(roll: Roll): Roll {
   if (source === undefined || source.type === 'toolbar') return roll;
   const { namedModifiers: _named, ...rest } = roll;
   const unnamed: NamedRoll = {
-    formula: roll.formula.replace(/\[[^\]]*\]/g, ''),
+    formula: withoutLabels(roll.formula),
     rolls: roll.rolls.map(({ label: _label, ...die }) => die),
     source: { type: source.type },
   };
