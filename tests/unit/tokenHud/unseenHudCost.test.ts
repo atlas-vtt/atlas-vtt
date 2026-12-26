@@ -9,6 +9,7 @@ import { computeTokenPixelSize } from '../../../src/app/pixi/token-renderer/toke
 import type { LayerVisibility } from '../../../src/app/pixi/playerSafeFrame';
 import { createViewAtlasStore } from '../../../src/app/storeFactory';
 import type { Character } from '../../../src/app/types';
+import type { Box } from '../../../src/app/vision/polygonBounds';
 import { captureWithLayerVisibility } from '../../helpers/layerCapture';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
 import { stubJsdomGraphics } from '../../mocks/jsdomGraphics';
@@ -46,9 +47,9 @@ function seen(part: Container): boolean {
 }
 const numbers = (parts: Container[]): Container[] => parts.filter((part) => part instanceof Text && part.parent?.parent instanceof BarNumbers);
 
-/** What a players' frame draws of the HUDs, its layers shown as the player window's capture shows them. */
-function playersFrame(): Container[] {
-  const layers: LayerVisibility[] = ui.getPlayerViewLayers({ showTokenNameplates: true });
+/** What a players' frame of `frame` in the world (all of it without) draws of the HUDs, its layers shown as the player window's capture shows them. */
+function playersFrame(frame: Box | null = null): Container[] {
+  const layers: LayerVisibility[] = ui.getPlayerViewLayers({ showTokenNameplates: true }, () => true, frame);
   const layer = layers.find(({ visible, layer: shown }) => visible && shown !== ui.getUIContainer())!.layer;
   let drawn: Container[] = [];
   captureWithLayerVisibility(layers, () => undefined, () => { drawn = drawnIn(layer); });
@@ -102,11 +103,12 @@ describe(`the HUDs of ${TOKENS} resting tokens, the numbers of their bars faded 
   });
 
   it('draw nothing in the players\' frame of the tokens out of view, and all of it again once they come back', () => {
-    const inView = playersFrame().length;
+    const away = { minX: -5000, minY: -5000, maxX: -4000, maxY: -4000 };
+    const inView = playersFrame(away).length;
     for (const group of groups.values()) group.renderable = false;
-    expect(playersFrame().length).toBe(0);
+    expect(playersFrame(away).length).toBe(0);
     for (const group of groups.values()) group.renderable = true;
-    expect(playersFrame().length).toBe(inView);
+    expect(playersFrame(away).length).toBe(inView);
   });
 });
 

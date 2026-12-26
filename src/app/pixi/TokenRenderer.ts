@@ -1438,16 +1438,17 @@ export class TokenRenderer {
 
   /**
    * Player overlays prepared for the next mirrored frame; `perception` leaves out what the players do not see, outlines
-   * what they only sense and takes the GM's instance numbers of what they see for their initiative list, none while the lighting has no sight for the scene.
+   * what they only sense and takes the GM's instance numbers of what they see for their initiative list, none while the lighting has no sight for the scene;
+   * `frame` is the world the frame shows, all of it for null.
    */
-  public getPlayerViewLayers(settings: AtlasSettings['localPlayerView'], perception?: TokenPerception): LayerVisibility[] {
+  public getPlayerViewLayers(settings: AtlasSettings['localPlayerView'], perception?: TokenPerception, frame: Box | null = null): LayerVisibility[] {
     perception = this.playerFramePerception(perception);
     const isSeen = seenTokens(perception);
     const state = this.store.getState();
     this.playerBadges.pass(this.playerSight.sightIsCurrent() ? seenByPlayers(mapTokens(levelObjects(state)), perception) : NOTHING_SEEN);
     // Players learn of the turn only where their initiative list shows it
     const turnShown = settings.showInitiative && state.initiativeTrackerOpen;
-    return [...this.playerSight.frameLayers(perception), ...this.uiManager.getPlayerViewLayers(settings, isSeen), ...this.dragRuler.getPlayerViewLayers(isSeen), ...this.exit.playerViewLayers(),
+    return [...this.playerSight.frameLayers(perception), ...this.uiManager.getPlayerViewLayers(settings, isSeen, frame), ...this.dragRuler.getPlayerViewLayers(isSeen), ...this.exit.playerViewLayers(),
       ...this.turnMarkers.playerLayers(seenByPlayers(mapTokens(levelObjects(state)), perception), turnShown), ...this.hiddenTurnLayers()];
   }
 
