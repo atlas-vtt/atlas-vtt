@@ -1,7 +1,8 @@
 import { bookText, MAX_FLAVOR, type LogEntry, type LogSpeaker, type SharedRoll } from '../../protocol/index.ts';
 import { textForPlayers } from '../../../services/noteText/noteText';
 import { cutLine } from '../shownText.ts';
-import type { GmLogEntry } from './logEntries.ts';
+import { loggedUnnamed, type GmLogEntry } from './logEntries.ts';
+import { unnamedRoll } from '../../../tools/unnamedRoll';
 
 /** What a name that is nothing but a comment is called. */
 const UNNAMED = 'Unnamed';
@@ -45,7 +46,7 @@ function cleaned(entry: GmLogEntry): GmLogEntry {
     case 'roll': {
       const { flavor, request, ...rest } = entry;
       const label = request === undefined ? '' : line(request.label) ?? cutLine(entry.roll.formula, MAX_FLAVOR) ?? UNNAMED;
-      return { ...rest, roll: rollShown(entry.roll), ...optional('flavor', flavor), ...spokenBy(entry.speaker), ...(request !== undefined && { request: { ...request, label } }) };
+      return { ...rest, roll: rollShown(loggedUnnamed(entry) ? unnamedRoll(entry.roll) : entry.roll), ...optional('flavor', flavor), ...spokenBy(entry.speaker), ...(request !== undefined && { request: { ...request, label } }) };
     }
     case 'loot': {
       const { name, rarity, type, price, description, properties } = entry.item;
