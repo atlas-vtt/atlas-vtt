@@ -80,16 +80,20 @@ function cleaned(entry: GmLogEntry): GmLogEntry {
   }
 }
 
+const isDiceFormula = (text: string): boolean => {
+  const parsed = parseFormula(text, FORMULA_LIMITS.completed);
+  return parsed.ok && parsed.terms.some((term) => term.kind === 'dice');
+};
+
 /**
- * Whether a quote is a roll's (`quotedText`): without its labels a formula with dice, told by the dice's own grammar,
- * before its total or, where it was cut, up to its last whole term.
+ * Whether a quote is a roll's (`quotedText`), as the dice's own grammar tells it: a formula with dice before its total,
+ * or, where the quote was cut, a formula up to the first label, which stands right behind a term.
  */
 function quotesRoll(preview: string): boolean {
-  const plain = withoutLabels(preview);
-  // Where a cut parted a parenthesis, the terms alone still tell
-  const formula = preview.endsWith('…') ? plain.replace(/[()]/g, '').replace(/[-+*/][^-+*/]*$/, '') : plain.replace(/ = -?\d+$/, '');
-  const parsed = parseFormula(formula, FORMULA_LIMITS.completed);
-  return parsed.ok && parsed.terms.some((term) => term.kind === 'dice');
+  if (!preview.endsWith('…')) return isDiceFormula(preview.replace(/ = -?\d+$/, ''));
+  const before = /^[^[]*\S(?=\[)/.exec(preview)?.[0] ?? '';
+  const open = before.split('(').length - before.split(')').length;
+  return isDiceFormula(before + ')'.repeat(Math.max(0, open)));
 }
 
 /** What an answer quotes of `answered`, or of an entry that has left the log: of a roll some player is not told the names of, or may not have been, none of them. */

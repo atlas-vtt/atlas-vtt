@@ -29,6 +29,7 @@ import { levelObjects } from '../../levels/levelObjects';
 import { mapTokens } from '../../tokens/offMap';
 import type { Box } from '../../vision/polygonBounds';
 import { boxesMeet } from '../utils/shownView';
+import { tokenHeight } from '../../measure/tokenHeight';
 import { playersHudReach } from './hud/playersHudReach';
 
 const isFinger = (): boolean => deviceProfile().pointer === 'coarse';
@@ -444,7 +445,7 @@ export class UIManager {
       huds.show(tokenId, sprite.visible && !token.isHidden && isSeen(tokenId));
       const size = sprite.tokenSize || 70;
       const { x, y } = sprite.position;
-      const reach = playersHudReach({ tokenSize: size, cell, ringScale, zoom: this.playerFrameZoom });
+      const reach = playersHudReach({ tokenSize: size, cell, ringScale, zoom: this.playerFrameZoom, raised: tokenHeight(token) !== 0 });
       // The view's culler measures a token by the GM's HUD; the players' may reach farther (wheels at rest, bars the GM hides). One out of the frame is not drawn, and brought up to date once it may show
       const shown = sprite.renderable || frame === null || boxesMeet(frame, { minX: x - reach, minY: y - reach, maxX: x + reach, maxY: y + reach });
       const ui = (shown ? undefined : huds.of(tokenId)) ?? huds.draw(token, size, players);

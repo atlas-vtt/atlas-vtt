@@ -140,13 +140,13 @@ describe(`the HUDs of ${TOKENS} resting tokens, the numbers of their bars faded 
 });
 
 describe('how far a players\' HUD is taken to reach', () => {
-  it.each([20, 70, 200].flatMap((cell) => [0.75, 1, 2, 4].flatMap((size) => [0.1, 1, 4].flatMap((zoom) => [0.5, 1, 2].map((ringScale) => ({ cell, size, zoom, ringScale }))))))('takes in all of it: $cell px cells, size $size, zoom $zoom, ring $ringScale', ({ cell, size, zoom, ringScale }) => {
+  it.each([20, 70, 200].flatMap((cell) => [0.75, 1, 2, 4].flatMap((size) => [0.1, 1, 4].flatMap((zoom) => [0.5, 1, 2].flatMap((ringScale) => [0, -99_999].map((elevation) => ({ cell, size, zoom, ringScale, elevation })))))))('takes in all of it: $cell px cells, size $size, zoom $zoom, ring $ringScale, height $elevation', ({ cell, size, zoom, ringScale, elevation }) => {
     const tokenSize = computeTokenPixelSize(cell, size);
     const keys = Array.from({ length: 6 }, (_, slot) => `r${slot}`);
-    const token = { ...(store.getState().objects.tokens.t0 as Character), name: 'A goblin with a name longer than any token', size, elevation: -99_999, conditions: ['a', 'b', 'c', 'd'], resources: Object.fromEntries(keys.map((key) => [key, { current: 999, max: 999 }])) };
+    const token = { ...(store.getState().objects.tokens.t0 as Character), name: 'A goblin with a name longer than any token', size, elevation, conditions: ['a', 'b', 'c', 'd'], resources: Object.fromEntries(keys.map((key) => [key, { current: 999, max: 999 }])) };
     ui.resourceDefsProvider = () => keys.map((key, slot) => ({ ...HP, key, slot, visibleToPlayers: true }));
     ui.conditionDefsProvider = () => token.conditions.map((id) => ({ id, name: id, color: '#aa3333' }));
-    ui.measurementProvider = () => ({ ...resolveMeasurementSettings(undefined, store.getState().grid) });
+    ui.measurementProvider = () => ({ ...resolveMeasurementSettings(undefined, store.getState().grid), unitName: 'Extreme Distance (Beyond Weapon Range)' });
     Object.assign(groups.get('t0')!, { tokenSize });
     store.setState((state) => ({ grid: { ...state.grid!, size: cell }, tokenSettings: { ...state.tokenSettings, tokenRingSize: ringScale }, objects: { ...state.objects, tokens: { ...state.objects.tokens, t0: token } } }));
     ui.playerUIFor(zoom);
@@ -154,7 +154,7 @@ describe('how far a players\' HUD is taken to reach', () => {
     const { minX, minY, maxX, maxY } = layer.children[0]!.getLocalBounds();
     const reach = Math.max(-minX, -minY, maxX, maxY);
     expect(reach).toBeGreaterThan(tokenSize / 2);
-    expect(reach).toBeLessThan(playersHudReach({ tokenSize, cell, ringScale, zoom }));
+    expect(reach).toBeLessThan(playersHudReach({ tokenSize, cell, ringScale, zoom, raised: elevation !== 0 }));
   });
 });
 

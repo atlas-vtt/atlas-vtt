@@ -26,7 +26,8 @@ const TOKENS: TokenEntity[] = [
 ];
 /** What people type into the chat, with brackets of their own. */
 const TYPED = ['Attack [[1d20+5]] = 17', '[House rule] DC = 15', 'Door [locked] is solid.', '- [x] kill orc', '100 [gp]', 'I roll 1d20 [Perception',
-  'Sword [magic] (1d8)', 'Room [locked] - D2', 'PDF[draft]', 'Bloodfang[boss]', 'Meet at the old mill [bring rope] and wait there until dusk, then…'];
+  'Sword [magic] (1d8)', 'Room [locked] - D2', 'PDF[draft]', 'Bloodfang[boss]', 'Meet at the old mill [bring rope] and wait there until dusk, then…',
+  '1d20 - [House rule] critical fumbles drop your weapon unless you spend a hero point before your next turn starts and…', 'd20 - [House rule] wait…', '[House rule] 1d20 = 15', '1d20 [Perception] = 15'];
 const NAMES = /Assassinate|Sneak|Proficiency|Assassin/;
 
 /**
@@ -177,11 +178,14 @@ describe('a roll of a creature players do not see, at an online table', () => {
       { ...answer(9, 0, '1d20 + 4[Assassinate] + 2[Proficiency] …'), id: '91'.repeat(12) },
       { ...answer(9, 0, '1d12+1d10+4[Assassinate]+2[Shadow Str…'), id: '92'.repeat(12) },
       { ...answer(9, 0, '(2d6[Sneak Attack]+3)*2+(1d8[Poison]…'), id: '93'.repeat(12) },
+      { ...answer(9, 0, '1d4+1d4-20[Assassinate]-20[Sneak Attack]-2[Hex] = -…'), id: '94'.repeat(12) },
+      { ...answer(9, 0, '1d4+1d4+(-4[Assassinate])+4[Night Veil]…'), id: '95'.repeat(12) },
+      { ...answer(9, 0, '1d4+4[Hex]+(-2[Night…'), id: '96'.repeat(12) },
       ...TYPED.map((text, index) => ({ ...answer(8, 0, text), id: (index + 160).toString(16).repeat(12) })),
     ]);
     const quotes = (): (string | undefined)[] => entriesIn(sent()).flatMap((entry) => (entry.kind === 'chat' ? [entry.reply?.preview] : []));
     log.resend(ANA);
-    expect(quotes()).toEqual([`1d20+4+2 = ${roll.total}`, '2d6+3 = 11', '2d6[fire] = 8', '1d20+4', '1d20+4 = 17', '1d20+4+2+…', '(2d6 + 3) * 2 = -4', '1d20 + 4 + 2 …', '1d12+1d10+4+2', '(2d6+3)*2+(1d8…', ...TYPED]);
+    expect(quotes()).toEqual([`1d20+4+2 = ${roll.total}`, '2d6+3 = 11', '2d6[fire] = 8', '1d20+4', '1d20+4 = 17', '1d20+4+2+…', '(2d6 + 3) * 2 = -4', '1d20 + 4 + 2 …', '1d12+1d10+4+2', '(2d6+3)*2+(1d8…', '1d4+1d4-20-20-2 = -…', '1d4+1d4+(-4)+4…', '1d4+4+(-2', ...TYPED]);
     log.react('4'.repeat(24), '👍', true);
     expect(quotes()).toEqual([`1d20+4+2 = ${roll.total}`]);
   });
