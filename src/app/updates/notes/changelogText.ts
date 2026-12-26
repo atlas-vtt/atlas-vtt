@@ -9,8 +9,8 @@ const RELEASE = /^##[ \t]+\[?v?(\d+\.\d+\.\d+)\]?(?:[ \t]+[—–-][ \t]+(\S.*))
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function release(version: string, rest: string | undefined, body: string[]): ReleaseNote {
-  const lines = [...body];
-  while (lines.length > 0 && lines[0]!.trim() === '') lines.shift();
+  const start = body.findIndex((line) => line.trim() !== '');
+  const lines = start < 0 ? [] : body.slice(start);
   let date = rest !== undefined && DATE.test(rest.trim()) ? rest.trim() : undefined;
   if (date === undefined && lines.length > 0 && DATE.test(lines[0]!.trim())) date = lines.shift()!.trim();
   const title = rest !== undefined && rest.trim() !== '' && rest.trim() !== date ? rest.trim() : undefined;

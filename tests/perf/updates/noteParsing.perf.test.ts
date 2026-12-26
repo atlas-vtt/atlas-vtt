@@ -39,6 +39,7 @@ describe('reading release notes of any shape', () => {
   it.each([
     ['spaces before a last mark', `## 1.0.0 - a${' '.repeat(MEGABYTE)}!`],
     ['spaces after the version', `## 1.0.0${' '.repeat(MEGABYTE)}!`],
+    ['blank lines before the notes', `## 1.0.0${'\n'.repeat(MEGABYTE - 20)}- a`],
     ['many releases', '## 1.0.0\n- a\n'.repeat(70_000)],
   ])('a changelog of a megabyte: %s', (_name, text) => {
     expect(took(() => parseChangelog(text))).toBeLessThan(150);

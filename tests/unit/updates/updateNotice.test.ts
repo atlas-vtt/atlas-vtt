@@ -31,6 +31,15 @@ describe('the update notice', () => {
     expect([whatsNew.mock.calls.length, acted.mock.calls.length]).toEqual([1, 1]);
   });
 
+  it('runs nothing once it was taken away, while it still leaves the page', () => {
+    const [install, acted] = [vi.fn(), vi.fn()];
+    const notice = announceUpdates([{ name: 'Books', version: '0.2.0', icon: null }], { install, whatsNew: vi.fn() }, acted);
+    const pressed = button('Install with Obsidian');
+    notice!.hide();
+    pressed.click();
+    expect([install.mock.calls.length, acted.mock.calls.length]).toEqual([0, 0]);
+  });
+
   it('says a patch is installed; What’s new and closing each tell their own', () => {
     const [whatsNew, closed] = [vi.fn(), vi.fn()];
     announcePatch([{ name: 'Atlas VTT', version: '0.25.1', icon: null }], whatsNew, closed);

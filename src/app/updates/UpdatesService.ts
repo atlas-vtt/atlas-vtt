@@ -139,7 +139,9 @@ export class UpdatesService {
       this.waitForMainWindow({ mode: 'automatic' });
       return;
     }
-    this.open((updated.find((part) => part.status === 'updated') ?? updated[0]!).id);
+    // What does not work yet comes before what is new.
+    const first = updated.find((part) => part.status === 'needsAtlas') ?? updated.find((part) => part.status === 'updated') ?? updated[0]!;
+    this.open(first.id);
   }
 
   /** Records each part at its installed version; Atlas only where its bundled notes are of that version. */

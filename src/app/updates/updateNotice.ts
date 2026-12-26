@@ -37,9 +37,9 @@ function showCard(icon: string | null, title: string | null, text: string, butto
   const actions = body.createDiv({ cls: 'atlas-update-notice__actions' });
   const close = createAtlasButton(card, { variant: 'ghost', size: 'icon', icon: 'x', cls: ['atlas-close-btn', 'atlas-update-notice__close'], attr: { 'aria-label': t('common.close') } });
   const notice = showNotice(message, 0);
+  // Set with the first press or once it is taken away: while it leaves, a focused button could still be pressed.
   let done = false;
   const press = (run: () => void) => () => {
-    // It can still be pressed while it leaves.
     if (done) return;
     done = true;
     notice.hide();
@@ -50,7 +50,12 @@ function showCard(icon: string | null, title: string | null, text: string, butto
     const element = createAtlasButton(actions, { text: button.text, size: 'sm', ...(button.filled ? {} : { variant: 'outline' as const }) });
     element.addEventListener('click', press(button.run));
   }
-  return notice;
+  return {
+    hide: () => {
+      done = true;
+      notice.hide();
+    },
+  };
 }
 
 const named = (parts: readonly NoticePart[]): string => formatList(parts.map((part) => part.name));

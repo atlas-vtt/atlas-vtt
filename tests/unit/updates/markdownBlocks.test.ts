@@ -61,6 +61,11 @@ describe('release notes Markdown', () => {
     }
   });
 
+  it('keeps the marks of code that look like a quote, and drops those of a quoted block of code', () => {
+    expect(parseBlocks('```\n> run\n>>> 1 + 1\n```\n> after')).toEqual([{ kind: 'code', text: '> run\n>>> 1 + 1' }, { kind: 'paragraph', children: [text('after')] }]);
+    expect(parseBlocks('> ```\n> run\n> ```')).toEqual([{ kind: 'code', text: 'run' }]);
+  });
+
   it('reads a quoted list as a list, and an empty bullet as an empty item', () => {
     expect(parseBlocks('> - One\n> - Two\n\n> > 1. Three')).toEqual([
       { kind: 'list', items: [[{ kind: 'paragraph', children: [text('One')] }], [{ kind: 'paragraph', children: [text('Two')] }], [{ kind: 'paragraph', children: [text('Three')] }]] },

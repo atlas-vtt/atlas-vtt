@@ -214,6 +214,31 @@ describe('updates as Obsidian loads, reloads and unloads the parts', () => {
     expect(openedModals).toHaveLength(1);
   });
 
+  it('opens on the companion that needs a newer Atlas where others went up too', async () => {
+    vi.useFakeTimers();
+    const env = makeAtlasEnv({ storage: { [ATLAS_ACKNOWLEDGED_KEY]: '0.24.0', [COMPANIONS_ACKNOWLEDGED_KEY]: { 'atlas-books': '0.1.4' } } });
+    env.signIn('atlas-books', '0.1.5', { needsApi: { major: 0, minor: 5 } });
+    env.updates.service.start();
+    await act(async () => { vi.advanceTimersByTime(QUIET_MS); });
+    expect(openedModals[0]!.contentEl.querySelector('.atlas-updates__title h3')!.textContent).toBe('Books');
+  });
+
+  it('names in its notice only what still waits once one of two updates is installed', async () => {
+    vi.spyOn(obsidian, 'requestUrl').mockImplementation((async ({ url }: { url: string }) => ({
+      status: 200, text: JSON.stringify(url.includes('atlas-books') ? { id: 'atlas-books', version: '0.1.4' } : { id: 'atlas-vtt', version: '0.26.0' }),
+    })) as never);
+    const env = makeAtlasEnv({ storage: { [ATLAS_ACKNOWLEDGED_KEY]: '0.25.0', [COMPANIONS_ACKNOWLEDGED_KEY]: { 'atlas-books': '0.1.3' } } });
+    const texts = (): (string | null)[] => [...document.querySelectorAll(`${STANDING} .atlas-update-notice__text`)].map((el) => el.textContent);
+    const signOut = env.signIn('atlas-books', '0.1.3');
+    await env.updates.watch.check();
+    expect(texts()).toEqual(['Updates for Atlas VTT and Books are ready to install.']);
+    signOut();
+    env.signIn('atlas-books', '0.1.4');
+    expect(texts()).toEqual(['Atlas VTT 0.26.0 is ready to install.']);
+    env.unload();
+    expect(texts()).toEqual([]);
+  });
+
   it('announces an update even where a newer release is already known', async () => {
     vi.useFakeTimers();
     vi.spyOn(obsidian, 'requestUrl').mockImplementation(async ({ url }) => {

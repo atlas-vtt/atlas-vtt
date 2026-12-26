@@ -56,9 +56,21 @@ function readList(lines: readonly string[], start: number, depth: number): { blo
   return { block: { kind: 'list', items: items.map((item) => itemBlocks(item.lines, depth)) }, next: i };
 }
 
+/** The lines without the marks of a quote, so what it quotes (a list too) reads as anything else; code keeps its own. */
+function unquoted(lines: readonly string[]): string[] {
+  let fence: string | null = null;
+  return lines.map((line) => {
+    if (fence !== null) {
+      if (line.trimStart().startsWith(fence)) fence = null;
+      return line;
+    }
+    fence = FENCE.exec(line)?.[1] ?? null;
+    return fence === null ? line.replace(QUOTE, '') : line;
+  });
+}
+
 export function parseBlocks(markdown: string, depth = 0): Block[] {
-  // A quote's marks go first, so what it quotes (a list too) reads as anything else.
-  const lines = markdown.replace(/\t/g, '  ').split(/\r?\n/).map((line) => line.replace(QUOTE, ''));
+  const lines = unquoted(markdown.replace(/\t/g, '  ').split(/\r?\n/));
   const blocks: Block[] = [];
   let paragraph: string[] = [];
   const endParagraph = (): void => {
