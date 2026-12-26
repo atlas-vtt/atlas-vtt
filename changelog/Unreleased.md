@@ -64,6 +64,8 @@
 ## Fixed
 
 - **Hidden creatures:** Their turn no longer shows in the initiative players see, and a creature lit only by a hidden token stays hidden from players.
+- **Rolls of hidden creatures:** A roll from the statblock of a creature your players do not see no longer tells them what it was for, on the player window, online or in the table's log, also for a player who joins later.
+- **Bars for one side:** Bars you show only to the party or only to foes come and go at once when a token changes sides or goes to a player, on the player window, in the initiative list and online.
 - **Your comments:** A `%%comment%%` you write into a statblock, a name, an item, a quest or a note stays yours. A text with links or formatting ends for players at its first comment, so put comments last.
 - **Joining:** Nobody gets in before the GM's Atlas has set the join code, and a player whose page was still open comes back as themselves.
 - **Campaign and collection rules:** Conditions, hit points and other resources keep their numbers when a campaign plays by other rules than the collection, and when you change which statblock field a resource reads or which way it counts.
