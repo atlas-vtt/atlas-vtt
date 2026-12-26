@@ -97,8 +97,8 @@ export interface TokenRing {
   readonly opening: PictureCircle;
   readonly outer: PictureCircle;
   /**
-   * The ring's own picture, as a URL a page can draw: laid over the square around `outer` it is the ring Atlas draws on
-   * the map, in the colour of a token that has no ring colour of its own.
+   * The ring's own picture, as a URL a page can draw: centred on `outer` and as wide, at its own proportions, it is the
+   * ring Atlas draws on the map, in the colour of a token that has no ring colour of its own.
    */
   readonly picture: string;
 }

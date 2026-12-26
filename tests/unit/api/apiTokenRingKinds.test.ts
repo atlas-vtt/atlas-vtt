@@ -119,6 +119,13 @@ describe.each(KINDS)('libraryTokens.ring() with the default ring $kind', ({ ring
     expect(shown.left).toBeCloseTo((left - token.ring.x) / token.ring.width, 9);
     expect(shown.top).toBeCloseTo((top - (token.ring.y + token.ring.height / 2 - token.ring.width / 2)) / token.ring.width, 9);
     expect(shown.side).toBeCloseTo(((framed[2] - framed[0]) * perPage) / token.ring.width, 9);
+    // The square stands around the middle of the opening, and all of it is art the token shows.
+    const [right, bottom] = world(framed[2], framed[3]);
+    const middle = { x: token.ring.x + (token.ring.width * (1 + drawn!.opening.x)) / 2, y: token.ring.y + token.ring.height / 2 + (token.ring.width * drawn!.opening.y) / 2 };
+    expect((left + right) / 2).toBeCloseTo(middle.x, 9);
+    expect((top + bottom) / 2).toBeCloseTo(middle.y, 9);
+    expect(left).toBeGreaterThan(token.art.x - 1e-9);
+    expect(right).toBeLessThan(token.art.x + token.art.width + 1e-9);
   });
 });
 
@@ -140,6 +147,8 @@ const BY_HAND: readonly { readonly kind: string; readonly ring: ShownRing; reado
   { kind: 'opening past the picture\'s edge', ring: own({ opening: { x: 0.6, y: 0, radius: 0.5 } }), opening: { x: 0.5, y: 0.5, radius: 0.4 }, outer: { x: -0.1, y: 0.5, radius: 1 } },
   // r = 0.75 * 1.04 = 0.78 for the shape, the picture 1.95: the opening 0.55 / 1.95, the outer edge's centre 0.05 / 1.95 above.
   { kind: 'shaped opening', ring: SHAPED, opening: { x: 0.5, y: 0.5, radius: 0.282051 }, outer: { x: 0.5, y: 0.474359, radius: 0.512821 } },
+  // The shape's art, a picture of 1.95, ends with the ring's picture: 0.4 of the opening's 0.5 shows, the outer edge's centre 0.6 / 1.95 left.
+  { kind: 'shaped opening past the picture\'s edge', ring: own({ shape: 'shape.webp', opening: { x: 0.6, y: 0, radius: 0.5, reach: 0.75 } }), opening: { x: 0.5, y: 0.5, radius: 0.205128 }, outer: { x: 0.192308, y: 0.5, radius: 0.512821 } },
   // Drawn without its shape: r = 0.572, the picture 1.43.
   { kind: 'shaped, shape not there yet', ring: SHAPED, loads: shapeMissing, opening: { x: 0.5, y: 0.5, radius: 0.384615 }, outer: { x: 0.5, y: 0.465035, radius: 0.699301 } },
 ];
@@ -159,6 +168,7 @@ describe('libraryTokens.ring() answers for a made token, which has no look of it
 
   it('answers iron where the art of a token without choices shows nothing in the opening', () => {
     expect(answerWearing(EDGE_CENTRED)).toEqual(ironAnswer());
+    expect(answerWearing(own({ shape: 'shape.webp', opening: { x: 1, y: 0, radius: 0.5, reach: 0.75 } }))).toEqual(ironAnswer());
   });
 
   it('takes nothing of a library token without art that has a look of its own', () => {
