@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setPlayerTokenSource } from '../../src/app/characters/playerTokens';
+import { withPlayerAudience } from '../../src/app/resources/playerAudienceFields';
+import { HP_RESOURCE } from '../../src/app/resources/resourceDefinitions';
+import { AssetService } from '../../src/app/services/AssetService';
 import { PlayerInitiativePanel } from '../../src/app/services/PlayerInitiativePanel';
 import type { SettingsService } from '../../src/app/services/SettingsService';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
@@ -180,5 +184,37 @@ describe('the players\' list laid out anew', () => {
       expect(enter.timing.delay).toBeGreaterThan(80);
     }
     panel.destroy();
+  });
+});
+
+describe('a combatant\'s hit points shown to the party alone', () => {
+  let panel: PlayerInitiativePanel | undefined;
+  afterEach(() => {
+    panel?.destroy();
+    setPlayerTokenSource(null);
+    vi.restoreAllMocks();
+    document.body.empty();
+  });
+
+  it('come and go in the list as its token is given to a player and taken back', () => {
+    const owned = new Set<string>();
+    let tell = (): void => undefined;
+    setPlayerTokenSource({ isPlayers: ({ id }) => id !== undefined && owned.has(id), isCharacter: () => false, subscribe: (listener) => { tell = listener; return () => undefined; } });
+    const settings = { resources: [withPlayerAudience({ ...HP_RESOURCE }, 'party')] };
+    vi.spyOn(AssetService, 'getInstance').mockReturnValue({ getCollectionForMap: () => 'dungeon', getCollectionSettings: () => settings, initialize: () => Promise.resolve() } as unknown as AssetService);
+    const made = setup();
+    panel = made.panel;
+    const { store } = made;
+    store.setState((state) => ({ mapPath: 'atlas-vtt/collections/dungeon/Cave.atlasmap', objects: { ...state.objects, tokens: { hero: { id: 'hero', kind: 'character', name: 'Hero', x: 0, y: 0, imagePath: 'art/hero.webp', resources: { hp: { current: 4, max: 10 } } } as TokenEntity } } }));
+    store.getState().addToInitiative({ tokenId: 'hero', name: 'Hero', initiative: 5, initiativeModifier: 0, imagePath: 'art/hero.webp', isNPC: false });
+    store.getState().startCombat();
+    const wounds = (): number => document.querySelectorAll('.atlas-initiative-wound').length;
+    expect(wounds()).toBe(0);
+    owned.add('hero');
+    tell();
+    expect(wounds()).toBe(1);
+    owned.delete('hero');
+    tell();
+    expect(wounds()).toBe(0);
   });
 });
