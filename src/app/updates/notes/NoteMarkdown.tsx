@@ -1,5 +1,6 @@
 import React from 'react';
-import { parseBlocks, type Block, type Inline } from './markdownBlocks';
+import { parseBlocks, type Block } from './markdownBlocks';
+import type { Inline } from './markdownInline';
 
 function InlineParts({ parts }: { parts: readonly Inline[] }): React.JSX.Element {
   return <>{parts.map((part, index) => {

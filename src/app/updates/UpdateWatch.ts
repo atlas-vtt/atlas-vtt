@@ -36,6 +36,7 @@ export interface UpdateWatchDeps {
 export class UpdateWatch {
   private readonly found = new Map<string, string>();
   private running: Promise<void> | null = null;
+  private disposed = false;
   private checkedAt: number | null = null;
   private readonly listeners = new Set<() => void>();
   /** Per part, the release this run of Atlas has shown a notice for: the hourly look never shows a second one. */
@@ -73,6 +74,7 @@ export class UpdateWatch {
 
   /** Looks once; `force` (Check now) looks while switched off or offline too. One look at a time. */
   check(options: { force?: boolean } = {}): Promise<void> {
+    if (this.disposed) return Promise.resolve();
     if (this.running) return this.running;
     if (!options.force && (!this.deps.enabled() || !this.deps.online())) return Promise.resolve();
     this.running = this.look().finally(() => {
@@ -84,9 +86,16 @@ export class UpdateWatch {
     return this.running;
   }
 
+  /** Atlas unloaded: an answer still on its way announces nothing. */
+  dispose(): void {
+    this.disposed = true;
+    this.listeners.clear();
+  }
+
   private async look(): Promise<void> {
     const parts = this.deps.parts();
     const answers = await Promise.all(parts.map(async (part) => [part, await this.deps.readPublished(part).catch(() => null)] as const));
+    if (this.disposed) return;
     for (const [part, published] of answers) {
       // A failed look keeps what an earlier one found; the next one tries again.
       if (published !== null) this.found.set(part.id, published);

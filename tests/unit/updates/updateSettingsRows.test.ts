@@ -47,11 +47,12 @@ describe('updates status row', () => {
     expect(row.opened).toEqual(['atlas-vtt']);
   });
 
-  it('stops listening when the settings close', () => {
+  it('stops listening when the settings close', async () => {
     const row = renderStatus();
+    row.published['atlas-vtt'] = '0.26.0';
     row.cleanup();
-    const before = row.name();
-    row.store.refresh();
-    expect(row.name()).toBe(before);
+    row.click();
+    await vi.waitFor(() => expect(row.store.getSnapshot().parts[0]!.status).toBe('waiting'));
+    expect(row.name()).toBe('Everything is up to date');
   });
 });

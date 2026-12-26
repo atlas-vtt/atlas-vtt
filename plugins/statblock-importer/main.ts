@@ -158,6 +158,7 @@ export default class AtlasBooks extends Plugin {
     const signIn = new AtlasSignIn(this.app, booksSignIn(this.manifest.id));
     this.register(() => signIn.stop());
     this.app.workspace.onLayoutReady(() => {
+      if (this.unloaded) return;
       atlas.start();
       signIn.start();
       void books.load().then(async () => {

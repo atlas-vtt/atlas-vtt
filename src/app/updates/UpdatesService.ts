@@ -2,6 +2,7 @@ import type { SettingsService } from '../services/SettingsService';
 import { crossesFeatureRelease, isReleaseVersion } from '../changelog/version';
 import type { CompanionRegistry } from './companions/CompanionRegistry';
 import type { PartRecord } from './partRecords';
+import { wentUp } from './parts/partStatus';
 import { ATLAS_ID, type UpdatePart } from './parts/updateParts';
 import type { StandingNotice } from './updateNotice';
 import type { UpdatesStore } from './updatesStore';
@@ -74,7 +75,7 @@ export class UpdatesService {
     const handle = this.options.openWindow(id, () => {
       if (!this.window || this.window !== handle) return;
       this.window = undefined;
-      if (!this.destroyed) this.record(this.options.store.getSnapshot().parts);
+      this.record(this.options.store.getSnapshot().parts);
     });
     this.window = handle ?? undefined;
   }
@@ -119,10 +120,11 @@ export class UpdatesService {
   /** What went up since this device last recorded it, by the rules of the settings. */
   private showUpdates(): void {
     if (this.destroyed || this.window) return;
-    const updated = this.options.store.getSnapshot().parts.filter((part) => part.status === 'updated' && (part.id !== ATLAS_ID || this.options.announcesAtlas));
+    const updated = this.options.store.getSnapshot().parts.filter((part) => wentUp(part) && (part.id !== ATLAS_ID || this.options.announcesAtlas));
     if (updated.length === 0) return;
     const { settings } = this.options;
-    const patchOnly = updated.every((part) => part.acknowledged !== null && !crossesFeatureRelease(part.acknowledged, part.installed));
+    // A patch that needs a newer Atlas is no small matter: the window says what to do.
+    const patchOnly = updated.every((part) => part.status !== 'needsAtlas' && part.acknowledged !== null && !crossesFeatureRelease(part.acknowledged, part.installed));
     if (!settings.get('showChangelogOnUpdate') || (patchOnly && settings.get('changelogMajorUpdatesOnly'))) {
       this.record(updated);
       return;
@@ -137,11 +139,12 @@ export class UpdatesService {
       this.waitForMainWindow({ mode: 'automatic' });
       return;
     }
-    this.open();
+    this.open((updated.find((part) => part.status === 'updated') ?? updated[0]!).id);
   }
 
   /** Records each part at its installed version; Atlas only where its bundled notes are of that version. */
   private record(parts: readonly UpdatePart[]): void {
+    if (this.destroyed) return;
     for (const part of parts) {
       if (part.id !== ATLAS_ID || this.options.announcesAtlas) this.options.acknowledged.raise(part.id, part.installed);
     }

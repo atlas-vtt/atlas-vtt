@@ -102,12 +102,16 @@ export function registerUpdates(plugin: Plugin, settings: SettingsService, optio
     announcePatch: (parts, whatsNew, closed) => announcePatch(parts.map((part) => ({ name: part.name, version: part.installed, icon: part.icon })), whatsNew, closed),
   });
   const running = service;
+  let unloaded = false;
   plugin.register(() => {
+    unloaded = true;
     running.destroy();
+    watch.dispose();
     updateNotice?.hide();
     store.dispose();
   });
   app.workspace.onLayoutReady(() => {
+    if (unloaded) return;
     const first = window.setTimeout(() => void watch.check(), FIRST_CHECK_MS);
     plugin.register(() => window.clearTimeout(first));
     plugin.registerInterval(window.setInterval(() => void watch.check(), CHECK_EVERY_MS));

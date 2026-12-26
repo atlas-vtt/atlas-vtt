@@ -27,7 +27,8 @@ interface Props {
 export function UpdatesWindow({ store, fetched, actions, initialId }: Props): React.JSX.Element | null {
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   useSyncExternalStore(fetched.subscribe, fetched.revision);
-  const [chosen, setChosen] = useState(initialId);
+  // Held from the first: a look that finds something moves the list, never the page being read.
+  const [chosen, setChosen] = useState(() => initialId ?? snapshot.parts[0]?.id ?? null);
   const [selections, setSelections] = useState(0);
   const part = snapshot.parts.find((each) => each.id === chosen) ?? snapshot.parts[0];
   const waiting = part?.status === 'waiting' && part.published ? { repository: part.repository, installed: part.installed, published: part.published } : null;

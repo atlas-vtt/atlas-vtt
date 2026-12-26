@@ -5,7 +5,7 @@ const MAX_TEXT = 1024 * 1024;
 const MAX_NOTE = 20_000;
 const MAX_RELEASES = 200;
 // `## 0.24.0 — Title` (Atlas), `## 0.1.4` (Books, Yassify), `## [1.2.0] - 2026-01-02` (Keep a Changelog).
-const RELEASE = /^##[ \t]+\[?v?(\d+\.\d+\.\d+)\]?(?:[ \t]+[—–-][ \t]+(.*?))?[ \t]*$/;
+const RELEASE = /^##[ \t]+\[?v?(\d+\.\d+\.\d+)\]?(?:[ \t]+[—–-][ \t]+(\S.*))?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function release(version: string, rest: string | undefined, body: string[]): ReleaseNote {
@@ -26,7 +26,8 @@ function release(version: string, rest: string | undefined, body: string[]): Rel
 export function parseChangelog(text: string): ReleaseNote[] {
   const notes: ReleaseNote[] = [];
   let open: { version: string; rest: string | undefined; body: string[] } | null = null;
-  for (const line of text.slice(0, MAX_TEXT).split(/\r?\n/)) {
+  for (const written of text.slice(0, MAX_TEXT).split(/\r?\n/)) {
+    const line = written.trimEnd();
     const heading = RELEASE.exec(line);
     if (heading || /^#{1,2}[ \t]/.test(line)) {
       if (open) notes.push(release(open.version, open.rest, open.body));

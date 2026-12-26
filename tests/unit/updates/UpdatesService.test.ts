@@ -209,6 +209,13 @@ describe('patches and the settings that silence', () => {
     expect(storage.get(ATLAS_ACKNOWLEDGED_KEY)).toBe(recorded);
   });
 
+  it('records nothing of Atlas in a fresh vault whose build does not announce it', () => {
+    const { service, storage } = harness({ existing: false, acknowledged: {}, announcesAtlas: false });
+    service.start();
+    vi.advanceTimersByTime(QUIET_MS);
+    expect(storage.has(ATLAS_ACKNOWLEDGED_KEY)).toBe(false);
+  });
+
   it('opens for an existing vault that never recorded a version, showing only the installed release as new', () => {
     const { service, windows } = harness({ acknowledged: {} });
     service.start();

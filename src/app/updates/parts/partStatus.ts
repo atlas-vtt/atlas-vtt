@@ -21,10 +21,16 @@ export function needsNewerApi(needs: ApiVersion, offered: ApiVersion): boolean {
   return needs.major !== offered.major ? needs.major > offered.major : needs.minor > offered.minor;
 }
 
-/** A beta build is never `updated`: it neither announces nor is recorded, so the release it precedes still is. */
+/**
+ * Whether the part went up since this device last acknowledged it, whatever else its status says. A beta build never
+ * did: it neither announces nor is recorded, so the release it precedes still is.
+ */
+export function wentUp({ installed, acknowledged }: Pick<PartFacts, 'installed' | 'acknowledged'>): boolean {
+  return isReleaseVersion(installed) && (acknowledged === null || compareVersions(installed, acknowledged) > 0);
+}
+
 export function partStatus(facts: PartFacts, offered: ApiVersion): PartStatus {
   if (facts.needsApi && needsNewerApi(facts.needsApi, offered)) return 'needsAtlas';
   if (facts.published !== null && isNewerRelease(facts.published, facts.installed)) return 'waiting';
-  if (isReleaseVersion(facts.installed) && (facts.acknowledged === null || compareVersions(facts.installed, facts.acknowledged) > 0)) return 'updated';
-  return 'current';
+  return wentUp(facts) ? 'updated' : 'current';
 }
