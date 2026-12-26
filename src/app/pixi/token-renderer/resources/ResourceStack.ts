@@ -25,7 +25,8 @@ export class ResourceStack {
   private shown: string[] = [];
   private resolution: number | undefined;
 
-  constructor(private readonly ticker: Ticker | null) {}
+  /** `thin`: see `ResourceBarView`. */
+  constructor(private readonly ticker: Ticker | null, private readonly thin = false) {}
 
   get keys(): readonly string[] {
     return this.shown;
@@ -62,7 +63,7 @@ export class ResourceStack {
   private barFor(key: string): ResourceBarView {
     const existing = this.views.get(key);
     if (existing) return existing;
-    const view = new ResourceBarView(this.ticker);
+    const view = new ResourceBarView(this.ticker, this.thin);
     if (this.resolution !== undefined) view.setResolution(this.resolution);
     this.views.set(key, view);
     this.view.addChild(view.view);

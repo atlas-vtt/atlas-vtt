@@ -15,8 +15,11 @@ import { carriesWhite, gaugeShellInk, GAUGE_LOOK } from './gaugeLook';
 const { width: WIDTH, height: HEIGHT } = barDimensions.token;
 const mix = (a: number, b: number, share: number): number => a + (b - a) * share;
 
+/** A bar where another token stands right below, rim included, in UI units: its place is no taller than it is. */
+export const THIN_BAR_HEIGHT = 5.1;
+
 /** A bar at rest, a mark and not a control, so slimmer than its place: its rim over the map. */
-const restingRim = (width: number): PartBox => ({ x: -width / 2, y: (HEIGHT - RESTING_BAR_HEIGHT) / 2, width, height: RESTING_BAR_HEIGHT });
+const restingRim = (width: number, thin: boolean): PartBox => ({ x: -width / 2, y: thin ? 0 : (HEIGHT - RESTING_BAR_HEIGHT) / 2, width, height: thin ? THIN_BAR_HEIGHT : RESTING_BAR_HEIGHT });
 /** The gauge inside its rim. */
 const wellOf = ({ x, y, width, height }: PartBox): PartBox => ({ x: x + GAUGE_LOOK.rim, y: y + GAUGE_LOOK.rim, width: width - 2 * GAUGE_LOOK.rim, height: height - 2 * GAUGE_LOOK.rim });
 /** The bar on a panel, which has no rim, for the panel is its surface; `large` of the way to a finger's. */
@@ -37,6 +40,7 @@ const NOTCH = 0.24;
 /**
  * One resource as a bar: a slim pill over the map at rest, and on the panel of a hovered or selected token
  * a larger one with "x / y" in it. A whole maximum of a few points is divided into them, spent ones too.
+ * A `thin` one stays over the map.
  */
 export class ResourceBarView {
   readonly view = new Container();
@@ -45,8 +49,8 @@ export class ResourceBarView {
   private readonly fill: GaugeFill;
   private readonly divisions = new Graphics();
   private readonly label = new BarNumbers();
-  private rest = restingRim(WIDTH);
-  private well = wellOf(this.rest);
+  private rest: PartBox;
+  private well: PartBox;
   private panel = 0;
   private large = 0;
   private points = 1;
@@ -56,7 +60,9 @@ export class ResourceBarView {
   /** What the still parts were last drawn for. */
   private drawn = '';
 
-  constructor(ticker: Ticker | null) {
+  constructor(ticker: Ticker | null, private readonly thin = false) {
+    this.rest = restingRim(WIDTH, thin);
+    this.well = wellOf(this.rest);
     this.fill = new GaugeFill((g, from, to, color, alpha, thickness = 1) => {
       const { x, y, width, height } = this.well;
       drawFlat(g, { x, y: y + (height * (1 - thickness)) / 2, width, height: height * thickness }, color, { alpha, from: from * width, to: to * width });
@@ -83,7 +89,7 @@ export class ResourceBarView {
   /** Puts the bar's top edge at `top`, `panel` of the way (0 to 1) from a bar over the map, `restWidth` wide, to that on the panel, `large` of the way to a finger's. */
   place(top: number, panel: number, restWidth: number, large: number): void {
     this.view.position.y = top;
-    const rim = restingRim(restWidth);
+    const rim = restingRim(restWidth, this.thin);
     if (panel === this.panel && large === this.large && rim.width === this.rest.width) return;
     this.panel = panel;
     this.large = large;

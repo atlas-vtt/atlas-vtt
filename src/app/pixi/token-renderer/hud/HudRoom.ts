@@ -21,7 +21,7 @@ const overlap = (a: Box, b: Box): number =>
 
 /**
  * The room the tokens' HUDs share at rest. A token's bars never lie on the face of a token right below:
- * they go to its own ring, without the name. Nothing else of a token's HUD depends on who stands near it.
+ * they stay in its own cell, thin, without the name. Nothing else of a token's HUD depends on who stands near it.
  */
 export class HudRoom {
   private timer: number | null = null;
