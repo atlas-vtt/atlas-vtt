@@ -425,6 +425,7 @@ export function getFrontMatterInfo(content: string): { exists: boolean; frontmat
 
 export class Modal {
   app: unknown;
+  containerEl: HTMLElement = document.createElement('div');
   contentEl: HTMLElement;
   modalEl: HTMLElement;
   titleEl: HTMLElement;

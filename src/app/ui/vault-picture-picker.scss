@@ -1,0 +1,7 @@
+@use '../../../styles/tokens' as *;
+
+// Obsidian's own picker, which stands at Obsidian's layer for modals: far under Atlas's dialogs. It opens from the
+// ring panel, whose popover and menus stand over every dialog, so it stands with those menus, later in the page.
+.modal-container.atlas-vault-picture-picker {
+  z-index: $z-atlas-modal + 2;
+}

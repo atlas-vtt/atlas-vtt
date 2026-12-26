@@ -115,6 +115,22 @@ it('Escape dismisses the layout menu before closing the importer over an active 
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 });
 
+it('leaves every key to the picker of a vault picture over it, and has them again once that is gone', () => {
+  const { app } = createInMemoryApp();
+  const onClose = vi.fn();
+  render(<>
+    <div className="workspace-leaf mod-active"><div className="atlas-react-ui-container" /></div>
+    <div className="modal-container atlas-vault-picture-picker"><input aria-label="Picker" /></div>
+    <AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}>
+      <TokenCreator isOpen onClose={onClose} />
+    </AtlasUIContext.Provider>
+  </>);
+  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Picker' }), { key: 'Escape' });
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
 it('makes maps of vault images through the same preview cards as uploads', async () => {
   const { app } = createInMemoryApp({ files: { 'Maps/Cave.jpg': 'map', 'atlas-vtt/assets/cave.webp': 'own' } });
   app.workspace = { trigger: vi.fn() };
