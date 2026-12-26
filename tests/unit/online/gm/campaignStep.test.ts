@@ -4,14 +4,14 @@ import type { CampaignChoice, CampaignChoices } from '../../../../src/app/online
 import { renderMenu, type MenuActions } from '../../../../src/app/online/gm/dock/ConnectionMenu.ts';
 import { CampaignStep } from '../../../../src/app/online/gm/dock/campaignStep.ts';
 import { menuModel, type OnlineSnapshot, type SceneFacts } from '../../../../src/app/online/gm/dock/panelModel.ts';
-import type { TableRules } from '../../../../src/app/online/gm/tableRules.ts';
+import type { RulesOwner } from '../../../../src/app/online/gm/tableRules.ts';
 
 const SCENE: SceneFacts = { isShared: true, tokens: {}, selected: [] };
 const CAN_HOST = { kind: 'can-host', account: { id: 'acc_mara', handle: 'mara', name: 'Mara' }, access: { plan: 'beta', maxPlayers: 12, endsAt: null } } as const;
 const choice = (id: string): CampaignChoice => ({ id, name: id, activity: '', players: 0, art: null, hue: 1 });
 
 /** The start menu over campaigns kept in memory, drawn as the control draws it. */
-function startMenu(names: readonly string[], rules: TableRules | null = null): { layer: HTMLElement; started: string[]; pressStart(): void; type(name: string): void; owner(): string | undefined; field(): HTMLInputElement | null } {
+function startMenu(names: readonly string[], rules: RulesOwner | null = null): { layer: HTMLElement; started: string[]; pressStart(): void; type(name: string): void; owner(): string | undefined; field(): HTMLInputElement | null } {
   let list = names.map(choice);
   let shown = rules;
   const started: string[] = [];
@@ -25,7 +25,7 @@ function startMenu(names: readonly string[], rules: TableRules | null = null): {
     },
     rules: () => shown,
     useRules: (_id, owner) => {
-      shown = shown && { ...shown, owner };
+      shown = owner;
       redraw();
     },
     onChange: () => () => undefined,
@@ -76,12 +76,10 @@ describe('Start in a vault without campaigns', () => {
 
 describe('the rules a table plays by', () => {
   it('are shown before the start where the campaign\'s differ from the map\'s collection, and changed with one press', () => {
-    const menu = startMenu(['strahd'], { owner: 'campaign', campaign: 'Cairn', collection: 'D&D 5e' });
+    const menu = startMenu(['strahd'], 'campaign');
     expect(menu.owner()).toBe('rules-campaign');
-    expect(menu.layer.querySelector('.atlas-online-rules__note')?.textContent).toBe('Every map plays by the campaign\'s rules: Cairn. What tokens hold from the collection\'s rules (D&D 5e) is hidden, not lost.');
     menu.layer.querySelector<HTMLButtonElement>('[data-focus-key="rules-collection"]')?.click();
     expect(menu.owner()).toBe('rules-collection');
-    expect(menu.layer.querySelector('.atlas-online-rules__note')?.textContent).toBe('Every map plays by its collection\'s rules, here D&D 5e.');
     menu.layer.querySelector('[data-focus-key="rules-collection"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(menu.owner()).toBe('rules-campaign');
   });

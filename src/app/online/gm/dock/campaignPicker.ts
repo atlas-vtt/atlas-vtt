@@ -2,7 +2,7 @@ import { setIcon } from 'obsidian';
 import { scrollWithin } from '../../../utils/scrollWithin';
 import { WIDGET_ICON_PATHS, WIDGET_ICON_VIEW_BOX } from '../../../types/widgetIcons';
 import type { CampaignChoice } from '../campaignChoices.ts';
-import type { TableRules } from '../tableRules.ts';
+import type { RulesOwner } from '../tableRules.ts';
 import { renderNewCampaign, type NewCampaignActions } from './newCampaign.ts';
 import { renderRulesChoice, type RulesChoiceActions } from './rulesChoice.ts';
 import { t } from '../../../i18n';
@@ -16,7 +16,7 @@ export interface CampaignPick {
   /** What the GM typed into the search; only campaigns whose name holds it show. */
   readonly query: string;
   /** Whose rules the table's maps play by; absent or null where the campaign's and this map's are the same. */
-  readonly rules?: TableRules | null;
+  readonly rules?: RulesOwner | null;
   /** In a vault without campaigns: the name typed for the first one, and what is wrong with it once Start was pressed. */
   readonly name?: string;
   readonly nameError?: string | null;

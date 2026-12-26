@@ -10,7 +10,7 @@ import { gateRowsOf, type GateRows } from './gateRows.ts';
 import type { OnlineControl } from '../OnlineControl.ts';
 import { closingText, type LostTable } from '../tableEnd.ts';
 import type { CampaignPick } from './campaignPicker.ts';
-import type { TableRules } from '../tableRules.ts';
+import type { RulesOwner } from '../tableRules.ts';
 import { t } from '../../../i18n';
 import { hiddenFromPlayers } from '../../../perception/framePerception';
 import type { LookSubject } from '../../../tokenLooks/lookSource';
@@ -302,7 +302,7 @@ export interface SceneFacts {
 
 export type MenuModel =
   | { readonly kind: 'start'; readonly account: AccountView; readonly starting: boolean; readonly lost: LostTable | null; readonly outdated: boolean; readonly campaigns: CampaignPick }
-  | { readonly kind: 'waiting'; readonly title: string; readonly link: string | null; readonly status: { readonly text: string; readonly tone: Tone }; readonly isShared: boolean; readonly gate: GateRows | null; readonly qr: boolean; readonly imageShown: boolean; readonly closing: string | null; readonly updateAfter: boolean; readonly rules: TableRules | null };
+  | { readonly kind: 'waiting'; readonly title: string; readonly link: string | null; readonly status: { readonly text: string; readonly tone: Tone }; readonly isShared: boolean; readonly gate: GateRows | null; readonly qr: boolean; readonly imageShown: boolean; readonly closing: string | null; readonly updateAfter: boolean; readonly rules: RulesOwner | null };
 
 /** No campaigns read yet. */
 export const NO_CAMPAIGNS: CampaignPick = { list: null, chosen: null, query: '' };

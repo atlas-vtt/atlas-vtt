@@ -5,6 +5,7 @@ import css from '../../styles/main.scss?inline';
 import type { CampaignChoice } from '../../src/app/online/gm/campaignChoices';
 import { campaignPick } from '../../src/app/online/gm/dock/campaignPicker';
 import { renderMenu, type MenuActions } from '../../src/app/online/gm/dock/ConnectionMenu';
+import type { RulesOwner } from '../../src/app/online/gm/tableRules';
 import { menuModel, type OnlineSnapshot } from '../../src/app/online/gm/dock/panelModel';
 import { DASHBOARD_THEME as THEME } from './dashboardTheme';
 import { paintedMap } from './dashboardHarness';
@@ -34,7 +35,7 @@ const MANY: CampaignChoice[] = [...CHOICES, ...['Tomb of Annihilation', 'Curse o
   id: `m${index}`, name, activity: `Played ${index + 2}w ago`, players: index, art: index % 2 === 0 ? paintedMap(60 * index, 320, 200) : null, hue: 60 * index, playing: false,
 }))];
 
-function mount(theme: 'dark' | 'light', list: readonly CampaignChoice[], picked: string | null = null, query = ''): HTMLElement {
+function mount(theme: 'dark' | 'light', list: readonly CampaignChoice[], picked: string | null = null, query = '', rules: RulesOwner | null = null): HTMLElement {
   document.body.className = `theme-${theme}`;
   const plugin = document.body.createDiv({ cls: 'atlas-vtt-plugin' });
   plugin.style.cssText = 'position: absolute; inset: 0; padding: 40px; background: var(--background-primary);';
@@ -43,7 +44,7 @@ function mount(theme: 'dark' | 'light', list: readonly CampaignChoice[], picked:
   const surface = dock.createDiv({ cls: 'atlas-online-surface' });
   surface.style.cssText = 'position: static; width: 300px;';
   const layer = surface.createDiv({ cls: 'atlas-online-layer', attr: { id: 'surface' } });
-  renderMenu(layer, menuModel(SNAPSHOT, { isShared: true, tokens: {}, selected: [] }, { kind: 'can-host', account: MARA, access: { plan: 'beta', maxPlayers: 12, endsAt: null } }, false, campaignPick(list, picked, query)), actions());
+  renderMenu(layer, menuModel(SNAPSHOT, { isShared: true, tokens: {}, selected: [] }, { kind: 'can-host', account: MARA, access: { plan: 'beta', maxPlayers: 12, endsAt: null } }, false, { ...campaignPick(list, picked, query), rules }), actions());
   return surface;
 }
 
@@ -109,5 +110,16 @@ describe('the start menu\'s campaign step', () => {
     expect(surface.querySelector<HTMLInputElement>('[data-focus-key="campaign-name"]')!.getBoundingClientRect().height).toBeGreaterThan(20);
     expect(surface.querySelector<HTMLButtonElement>('[data-focus-key="start"]')?.disabled).toBe(false);
     await page.screenshot({ path: '__screenshots__/atlas-online-campaign-picker-empty.png', element: surface });
+  });
+
+  it('asks whose rules apply in one row, on the text edge of the headings', async () => {
+    const surface = mount('dark', CHOICES, 'b', '', 'campaign');
+    const rect = (selector: string): DOMRect => surface.querySelector(selector)!.getBoundingClientRect();
+    const words = document.createRange();
+    words.selectNodeContents(surface.querySelector('.atlas-online-campaigns__label')!);
+    expect(rect('.atlas-online-rules__label').left).toBeCloseTo(words.getBoundingClientRect().left, 0);
+    expect(rect('.atlas-online-rules__label').right).toBeLessThan(rect('.atlas-online-rules .atlas-segmented').left);
+    expect(rect('.atlas-online-rules').height).toBeLessThan(rect('.atlas-online-campaign').height);
+    await page.screenshot({ path: '__screenshots__/atlas-online-campaign-picker-rules.png', element: surface });
   });
 });

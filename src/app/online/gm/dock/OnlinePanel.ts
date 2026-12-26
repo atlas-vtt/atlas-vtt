@@ -12,7 +12,7 @@ import { renderPlayerList, type ListActions } from './playerList.ts';
 import { addPlayerRow, confirmPrompt, forgetGonePlayerPrompt, linkEntries, namePrompt, openPrompt, renderPlayerPrompt, type AddPlayerActions, type LinkActions } from './prompts.ts';
 import { renderRulesChoice, type RulesChoiceActions } from './rulesChoice.ts';
 import { renderSelectionBar, selectionBarOf, type SelectionActions, type SelectionBar } from './selectionBar.ts';
-import type { TableRules } from '../tableRules.ts';
+import type { RulesOwner } from '../tableRules.ts';
 import { t } from '../../../i18n';
 
 /** The panel's width; it never grows wider than the row it hangs from. */
@@ -37,7 +37,7 @@ export interface PanelView {
   /** The relay let this Atlas in although it needs a newer one. */
   readonly updateAfter: boolean;
   /** Whose rules the maps play by, where the campaign's and this map's differ. */
-  readonly rules: TableRules | null;
+  readonly rules: RulesOwner | null;
   readonly groups: readonly PlayerGroup[];
   readonly players: readonly OnlinePlayer[];
   readonly bar: SelectionBar | null;
