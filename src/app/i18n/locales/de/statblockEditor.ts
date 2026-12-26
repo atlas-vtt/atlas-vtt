@@ -26,7 +26,7 @@ export const statblockEditor: Translation = {
   'statblockEditor.copyIntoStatblock': 'In einen neuen Statblock kopieren',
   'statblockEditor.copyNoSwitch': 'Die Kopie ist angelegt, aber dieser Statblock konnte nicht zu ihr wechseln.',
   'statblockEditor.createFailed': 'Der Statblock konnte nicht erstellt werden.',
-  'statblockEditor.createdNotLinked': 'Der Statblock wurde erstellt, aber das Token konnte nicht mit ihm verknüpft werden. Nutze Statblock verknüpfen im Menü des Tokens.',
+  'statblockEditor.createdNotLinked': 'Der Statblock wurde erstellt, aber das Token konnte nicht mit ihm verknüpft werden. Nutze Statblock verknüpfen auf der Karte des Tokens im Asset-Manager.',
   'statblockEditor.createStatblock': 'Statblock erstellen',
   'statblockEditor.creating': 'Wird erstellt…',
   'statblockEditor.deleteMenu': 'Löschen',

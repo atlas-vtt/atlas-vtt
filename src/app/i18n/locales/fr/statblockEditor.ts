@@ -26,7 +26,7 @@ export const statblockEditor: Translation = {
   'statblockEditor.copyIntoStatblock': 'Copier dans une nouvelle fiche',
   'statblockEditor.copyNoSwitch': 'La copie existe, mais cette fiche n\'a pas pu basculer vers elle.',
   'statblockEditor.createFailed': 'Impossible de créer la fiche.',
-  'statblockEditor.createdNotLinked': 'La fiche a été créée, mais le jeton n\'a pas pu y être lié. Utilisez Lier une fiche dans le menu du jeton.',
+  'statblockEditor.createdNotLinked': 'La fiche a été créée, mais le jeton n\'a pas pu y être lié. Utilisez Lier une fiche sur la carte du jeton dans le gestionnaire de ressources.',
   'statblockEditor.createStatblock': 'Créer une fiche',
   'statblockEditor.creating': 'Création…',
   'statblockEditor.deleteMenu': 'Supprimer',

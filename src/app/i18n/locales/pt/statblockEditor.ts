@@ -26,7 +26,7 @@ export const statblockEditor: Translation = {
   'statblockEditor.copyIntoStatblock': 'Copiar para uma nova ficha',
   'statblockEditor.copyNoSwitch': 'A cópia foi criada, mas esta ficha não conseguiu passar para ela.',
   'statblockEditor.createFailed': 'Não foi possível criar a ficha.',
-  'statblockEditor.createdNotLinked': 'A ficha foi criada, mas não foi possível vincular o token a ela. Use Vincular ficha no menu do token.',
+  'statblockEditor.createdNotLinked': 'A ficha foi criada, mas não foi possível vincular o token a ela. Use Vincular ficha no cartão do token no gerenciador de assets.',
   'statblockEditor.createStatblock': 'Criar ficha',
   'statblockEditor.creating': 'Criando…',
   'statblockEditor.deleteMenu': 'Excluir',

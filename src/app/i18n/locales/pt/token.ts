@@ -17,7 +17,6 @@ export const token: Translation = {
   'token.makePlayerCharacter': 'Tornar personagem de jogador',
   'token.noLongerPlayerCharacter': 'Deixar de ser personagem de jogador',
   'token.playerCharacterFailed': 'Não foi possível alterar se este token é um personagem de jogador.',
-  'token.linkFailed': 'Não foi possível vincular a ficha',
   'token.ringColor': 'Cor do anel',
   'token.customColour': 'Personalizada',
   'token.height': 'Altura',

@@ -21,19 +21,14 @@ import { tokenSizeSubmenu } from '../react/components/context-menu/tokenSizeMenu
 import type { ResourceDefinition } from '../resources/resourceTypes';
 import { isKillable } from '../resources/resourceValues';
 import { visibleResources } from '../resources/visibleResources';
-import { AssetService } from '../services/AssetService';
 import { mapLightPresets } from '../services/mapCollectionRules';
 import { mapMeasurementSettings } from '../services/mapMeasurementSettings';
 import { rulesLookup } from '../services/mapRules';
-import { StatblockDialogService } from '../services/StatblockDialogService';
-import { TokenStatblockLinkService } from '../services/TokenStatblockLinkService';
-import { createStatblockEntry, newStatblockOption, type TokenCreationContext } from '../statblocks/editor/create/entryPoints';
 import type { ViewAtlasState } from '../storeFactory';
 import { initiativeEntryForToken } from '../stores/initiativeEntries';
 import { mapTokens } from '../tokens/offMap';
 import type { Character, TokenEntity } from '../types';
 import type { ConditionDefinition } from '../types/collectionSettingsTypes';
-import { runInBackground } from '../utils/backgroundTask';
 import { actionOf, PRIMARY_ORDER, WHOLE_SELECTION, type SelectionAction } from './selectionActions';
 import { deleteWholeSelection, groupOf } from './wholeSelection';
 import { ringColourAction } from '../ringPanel/ringColourAction';
@@ -89,46 +84,13 @@ function toggleInitiative({ store }: TokenActionHost, tokenIds: readonly string[
   }
 }
 
-/** A statblock made for the token: named after it, linked to it on this map too, in the map's collection. */
-function creationContext({ app, store }: TokenActionHost, token: TokenEntity, name: string): TokenCreationContext {
-  const mapPath = store.getState().mapPath;
-  return {
-    collectionId: mapPath ? AssetService.getInstance(app).getCollectionForMap(mapPath) : null,
-    from: 'map',
-    token: { imagePath: token.imagePath, name },
-    onLinked: (statblockPath) => store.getState().updateToken(token.id, { statblockPath }),
-  };
-}
-
-function linkStatblock(host: TokenActionHost, token: TokenEntity, character: Character | undefined): void {
-  const { app, store } = host;
-  if (!app || !token.imagePath) return;
-  const dialogService = new StatblockDialogService(app);
-  const linkService = TokenStatblockLinkService.getInstance(app);
-  dialogService.showStatblockDialog(
-    null,
-    (statblockPath: string | null) => {
-      if (!statblockPath) return;
-      runInBackground(
-        linkService.linkTokenToStatblock(token.imagePath, statblockPath).then(() => {
-          store.getState().updateToken(token.id, { statblockPath });
-        }),
-        `Linking statblock ${statblockPath}`,
-        t('token.linkFailed'),
-      );
-    },
-    character?.name || t('initiative.token'),
-    { imagePath: token.imagePath, showRing: token.showRing },
-    newStatblockOption(app, creationContext(host, token, character?.name || 'Token')),
-  );
-}
-
 /**
  * What can be done with `token` and the selection it belongs to, in the menu's order. The token
  * decides what a row shows as current (its size, its ring, whether it is hidden); a row acts on
  * every selected token when the token is one of them, otherwise on it alone, in one undo step.
  * Duplicate, Copy and Delete act on everything selected with it, drawings and texts too. `at` is
- * where the menu opens, which a popover it leads to hangs from.
+ * where the menu opens, which a popover it leads to hangs from. A statblock is linked and made in
+ * the asset manager alone: it is the library token's, and so every copy's, never one placed token's.
  */
 export function tokenActions(host: TokenActionHost, token: TokenEntity, at: { x: number; y: number }): SelectionAction[] {
   const { store, app, isPlayerView } = host;
@@ -234,13 +196,6 @@ export function tokenActions(host: TokenActionHost, token: TokenEntity, at: { x:
   // The statblock a held Mod shows over the token, for a hand that holds no key
   if (character?.statblockPath?.trim()) {
     add({ kind: 'run', id: 'preview', enabled: true, label: t('preview.show'), icon: 'eye', run: () => host.preview(character, at) });
-  }
-
-  // A token without a statblock can be given one here. Editing and unlinking one are the asset manager's.
-  if (!character?.statblockPath) {
-    add({ kind: 'run', id: 'link-statblock', enabled: true, label: t('am.menu.linkStatblock'), icon: 'link', run: () => linkStatblock(host, token, character) });
-    const create = token.imagePath ? createStatblockEntry(app, creationContext(host, token, character?.name || 'Token')) : null;
-    if (create) add(actionOf('create-statblock', create));
   }
 
   add(ringColourAction(host, token, targets));

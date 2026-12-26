@@ -185,7 +185,7 @@ export const statblockEditor = {
   "statblockEditor.changedInNoteFrom": "Modificato nella nota: {from} → {to}",
   "statblockEditor.copyNoSwitch": "La copia è stata creata, ma questo statblock non è riuscito a passare a essa.",
   "statblockEditor.createFailed": "Impossibile creare lo statblock.",
-  "statblockEditor.createdNotLinked": "Lo statblock è stato creato, ma non è stato possibile collegarvi il token. Usa Collega statblock nel menu del token.",
+  "statblockEditor.createdNotLinked": "Lo statblock è stato creato, ma non è stato possibile collegarvi il token. Usa Collega statblock sulla scheda del token in Gestione risorse.",
   "statblockEditor.derivedFrom": "Ricavato da {list}",
   "statblockEditor.done": "Fatto",
   "statblockEditor.drag.besideLeft": "Accanto a {name}, alla sua sinistra.",

@@ -17,7 +17,6 @@ export const token: Translation = {
   'token.makePlayerCharacter': 'Zum Spielercharakter machen',
   'token.noLongerPlayerCharacter': 'Kein Spielercharakter mehr',
   'token.playerCharacterFailed': 'Es konnte nicht geändert werden, ob dieses Token ein Spielercharakter ist.',
-  'token.linkFailed': 'Der Statblock konnte nicht verknüpft werden',
   'token.ringColor': 'Ringfarbe',
   'token.customColour': 'Eigene',
   'token.height': 'Höhe',

@@ -820,23 +820,6 @@ exports[`the desktop menus of what is selected > a token alone 1`] = `
     "item": "Add to Initiative",
   },
   {
-    "icon": "link",
-    "item": "Link statblock",
-  },
-  {
-    "follows": false,
-    "icon": "file-plus",
-    "rows": [
-      {
-        "item": "Creature",
-      },
-      {
-        "item": "NPC",
-      },
-    ],
-    "submenu": "Create statblock",
-  },
-  {
     "follows": false,
     "icon": "circle",
     "rows": [
@@ -1295,23 +1278,6 @@ exports[`the desktop menus of what is selected > a token of a selection of token
     "item": "Add to Initiative",
   },
   {
-    "icon": "link",
-    "item": "Link statblock",
-  },
-  {
-    "follows": false,
-    "icon": "file-plus",
-    "rows": [
-      {
-        "item": "Creature",
-      },
-      {
-        "item": "NPC",
-      },
-    ],
-    "submenu": "Create statblock",
-  },
-  {
     "follows": false,
     "icon": "circle",
     "rows": [
@@ -1554,23 +1520,6 @@ exports[`the desktop menus of what is selected > a token outside the selection 1
     "item": "Add to Initiative",
   },
   {
-    "icon": "link",
-    "item": "Link statblock",
-  },
-  {
-    "follows": false,
-    "icon": "file-plus",
-    "rows": [
-      {
-        "item": "Creature",
-      },
-      {
-        "item": "NPC",
-      },
-    ],
-    "submenu": "Create statblock",
-  },
-  {
     "follows": false,
     "icon": "circle",
     "rows": [
@@ -1803,23 +1752,6 @@ exports[`the desktop menus of what is selected > a token without values of its o
   {
     "icon": "swords",
     "item": "Add to Initiative",
-  },
-  {
-    "icon": "link",
-    "item": "Link statblock",
-  },
-  {
-    "follows": false,
-    "icon": "file-plus",
-    "rows": [
-      {
-        "item": "Creature",
-      },
-      {
-        "item": "NPC",
-      },
-    ],
-    "submenu": "Create statblock",
   },
   {
     "follows": false,

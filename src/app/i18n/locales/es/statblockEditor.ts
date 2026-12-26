@@ -26,7 +26,7 @@ export const statblockEditor: Translation = {
   'statblockEditor.copyIntoStatblock': 'Copiar en un bloque de estadísticas nuevo',
   'statblockEditor.copyNoSwitch': 'La copia está creada, pero este bloque de estadísticas no pudo cambiar a ella.',
   'statblockEditor.createFailed': 'No se pudo crear el bloque de estadísticas.',
-  'statblockEditor.createdNotLinked': 'Se creó el bloque de estadísticas, pero no se pudo vincular el token a él. Usa Vincular bloque de estadísticas en el menú del token.',
+  'statblockEditor.createdNotLinked': 'Se creó el bloque de estadísticas, pero no se pudo vincular el token a él. Usa Vincular bloque de estadísticas en la tarjeta del token en el gestor de recursos.',
   'statblockEditor.createStatblock': 'Crear bloque de estadísticas',
   'statblockEditor.creating': 'Creando…',
   'statblockEditor.deleteMenu': 'Eliminar',

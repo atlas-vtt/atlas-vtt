@@ -41,8 +41,6 @@ export type StatblockCreation = CreationStart & {
   /** The token the statblock is for: its art goes into the note, and the token is linked to it. */
   tokenImagePath?: string | undefined;
   from: StatblockEditorEntry;
-  /** Called once the token is linked, with the new note's path. */
-  onLinked?: ((notePath: string) => void) | undefined;
   /** Values the statblock starts with (Copy into a new statblock). */
   values?: NewStatblockNote['values'];
 };
@@ -104,8 +102,7 @@ export async function createStatblock(app: App, creation: StatblockCreation): Pr
     return null;
   }
   const notePath = created.file.path;
-  if (created.linked) creation.onLinked?.(notePath);
-  else if (creation.tokenImagePath !== undefined) showNotice(t('statblockEditor.createdNotLinked'));
+  if (!created.linked && creation.tokenImagePath !== undefined) showNotice(t('statblockEditor.createdNotLinked'));
   await openStatblockEditor(app, { notePath, collectionId, from: creation.from, focusFirstEmpty: true });
   return notePath;
 }

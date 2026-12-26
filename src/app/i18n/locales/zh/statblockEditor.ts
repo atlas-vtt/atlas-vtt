@@ -26,7 +26,7 @@ export const statblockEditor: Translation = {
   'statblockEditor.copyIntoStatblock': '复制为新数据卡',
   'statblockEditor.copyNoSwitch': '副本已经创建，但这张数据卡无法切换到它。',
   'statblockEditor.createFailed': '无法创建数据卡。',
-  'statblockEditor.createdNotLinked': '数据卡已创建，但无法把指示物关联到它。请使用指示物菜单中的「关联数据卡」。',
+  'statblockEditor.createdNotLinked': '数据卡已创建，但无法把指示物关联到它。请在素材库中该指示物的卡片上使用「关联数据卡」。',
   'statblockEditor.createStatblock': '创建数据卡',
   'statblockEditor.creating': '正在创建…',
   'statblockEditor.deleteMenu': '删除',

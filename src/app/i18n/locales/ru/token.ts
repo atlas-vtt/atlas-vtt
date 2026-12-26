@@ -17,7 +17,6 @@ export const token: Translation = {
   'token.makePlayerCharacter': 'Сделать персонажем игрока',
   'token.noLongerPlayerCharacter': 'Больше не персонаж игрока',
   'token.playerCharacterFailed': 'Не удалось изменить, является ли этот токен персонажем игрока.',
-  'token.linkFailed': 'Не удалось привязать статблок',
   'token.ringColor': 'Цвет кольца',
   'token.customColour': 'Свой',
   'token.reset': 'Сбросить',

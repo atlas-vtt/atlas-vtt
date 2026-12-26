@@ -14,7 +14,6 @@ export const token: Translation = {
   'token.hide': '隐藏',
   'token.saveEncounter': '存为遭遇',
   'token.addInitiative': '加入先攻',
-  'token.linkFailed': '无法关联数据卡',
   'token.ringColor': '环颜色',
   'token.customColour': '自定义',
   'token.reset': '重置',
