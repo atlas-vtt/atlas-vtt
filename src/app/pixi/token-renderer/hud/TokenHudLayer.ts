@@ -44,7 +44,7 @@ interface Hud {
   y: number;
   /** The token it was last drawn from. */
   from: BaseToken | null;
-  /** The box around its place it takes as last drawn; null until measured again. */
+  /** The box around its place it takes; null once it changed, until measured again. */
   extent: Box | null;
 }
 
@@ -86,9 +86,7 @@ export class TokenHudLayer {
   draw(token: BaseToken & Partial<Character>, size: number, players: PlayersMayRead): TokenUIRenderer {
     const hud = this.huds.get(token.id) ?? this.make(token.id);
     hud.from = token;
-    if (!(players ? hud.ui.update(token, size, players) : hud.ui.update(token, size))) return hud.ui;
-    hud.extent = null;
-    this.room.changed();
+    if (players ? hud.ui.update(token, size, players) : hud.ui.update(token, size)) this.room.changed();
     return hud.ui;
   }
 
@@ -97,7 +95,7 @@ export class TokenHudLayer {
     return this.huds.get(tokenId)?.from;
   }
 
-  /** Whether a token's HUD, as last drawn and where it was last placed, takes any of `box` of the world. */
+  /** Whether a token's HUD, as it is and where it was last placed, takes any of `box` of the world. */
   reaches(tokenId: string, box: Box): boolean {
     const hud = this.huds.get(tokenId);
     if (!hud) return false;
@@ -148,10 +146,7 @@ export class TokenHudLayer {
 
   /** The map is drawn at another size. */
   zoomed(): void {
-    for (const hud of this.huds.values()) {
-      hud.ui.refreshScale();
-      hud.extent = null;
-    }
+    for (const { ui } of this.huds.values()) ui.refreshScale();
   }
 
   /** The tokens changed in a way that says who stands below whom. */
@@ -194,6 +189,11 @@ export class TokenHudLayer {
     ui.standsOver = (reach) => view.standsOver(hud.y, reach);
     ui.setPilePlace(this.piled.get(tokenId) ?? 0);
     view.made?.(tokenId, ui);
+    const told = ui.onExtentChange;
+    ui.onExtentChange = () => {
+      hud.extent = null;
+      told?.();
+    };
     this.huds.set(tokenId, hud);
     this.container.addChild(ui.getContainer());
     ui.setHiddenWithToken(this.unseen.has(tokenId));

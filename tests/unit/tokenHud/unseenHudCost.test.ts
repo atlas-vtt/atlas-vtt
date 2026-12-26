@@ -6,6 +6,7 @@ import { BarNumbers } from '../../../src/app/pixi/token-renderer/resources/BarNu
 import { UIManager } from '../../../src/app/pixi/token-renderer/UIManager';
 import type { TokenGroupContainer } from '../../../src/app/pixi/token-renderer/types';
 import { computeTokenPixelSize } from '../../../src/app/pixi/token-renderer/tokenSizing';
+import { TOKEN_TURN_ENDED, TOKEN_TURN_STARTED } from '../../../src/app/pixi/tokenTurnEvents';
 import type { LayerVisibility } from '../../../src/app/pixi/playerSafeFrame';
 import { createViewAtlasStore } from '../../../src/app/storeFactory';
 import type { Character } from '../../../src/app/types';
@@ -18,6 +19,7 @@ import { HP } from '../../mocks/resourceFixtures';
 const TOKENS = 200;
 const CELL = 70;
 const SIZE = computeTokenPixelSize(CELL, 1);
+const AWAY = { minX: -5000, minY: -5000, maxX: -4000, maxY: -4000 };
 
 let restoreGraphics: () => void;
 let stage: Container;
@@ -103,12 +105,60 @@ describe(`the HUDs of ${TOKENS} resting tokens, the numbers of their bars faded 
   });
 
   it('draw nothing in the players\' frame of the tokens out of view, and all of it again once they come back', () => {
-    const away = { minX: -5000, minY: -5000, maxX: -4000, maxY: -4000 };
-    const inView = playersFrame(away).length;
+    const inView = playersFrame(AWAY).length;
     for (const group of groups.values()) group.renderable = false;
-    expect(playersFrame(away).length).toBe(0);
+    expect(playersFrame(AWAY).length).toBe(0);
     for (const group of groups.values()) group.renderable = true;
-    expect(playersFrame(away).length).toBe(inView);
+    expect(playersFrame(AWAY).length).toBe(inView);
+  });
+
+  it('are not measured again while the players\' frame zooms over them', () => {
+    for (const group of groups.values()) group.renderable = false;
+    ui.playerUIFor(1);
+    playersFrame(AWAY);
+    const measured = vi.spyOn(Container.prototype, 'getLocalBounds');
+    for (const scale of [1.1, 1.2, 1.3]) {
+      ui.playerUIFor(scale);
+      playersFrame(AWAY);
+    }
+    expect(measured).not.toHaveBeenCalled();
+  });
+});
+
+describe('the players\' HUD of a token out of view that reaches into their frame', () => {
+  /** A frame that ends on t0's HP bar, under the token. */
+  const ON_THE_BAR = { minX: -SIZE, minY: SIZE / 2 + 2, maxX: SIZE, maxY: SIZE };
+  const partsOfT0 = (frame: Box): number => playersFrame(frame).length;
+  beforeEach(() => {
+    for (const group of groups.values()) group.renderable = false;
+  });
+
+  it('shows again after the token was turned and the frame drawn meanwhile', () => {
+    const shown = partsOfT0(ON_THE_BAR);
+    expect(shown).toBeGreaterThan(0);
+    const turn = (type: string): boolean => window.dispatchEvent(new CustomEvent(type, { detail: { tokenIds: ['t0'] } }));
+    turn(TOKEN_TURN_STARTED);
+    const token = store.getState().objects.tokens.t0 as Character;
+    store.getState().updateTokens([{ id: 't0', changes: { resources: { hp: { current: 5, max: 10 } } } }]);
+    expect(partsOfT0(ON_THE_BAR)).toBe(0);
+    turn(TOKEN_TURN_ENDED);
+    store.getState().updateTokens([{ id: 't0', changes: { rotation: token.rotation ?? 90 } }]);
+    expect(partsOfT0(ON_THE_BAR)).toBe(shown);
+  });
+
+  it('shows where a new condition\'s badge reaches once it has grown to its size', () => {
+    vi.mocked(window.matchMedia).mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as MediaQueryList);
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] });
+    try {
+      const besideTheBadge = { minX: -100, minY: -100, maxX: -32, maxY: 0 };
+      expect(partsOfT0(besideTheBadge)).toBe(0);
+      ui.conditionDefsProvider = () => [{ id: 'prone', name: 'Prone', color: '#aa3333' }];
+      store.getState().updateTokens([{ id: 't0', changes: { conditions: ['prone'] } }]);
+      // It starts at half its size
+      expect(partsOfT0(besideTheBadge)).toBe(0);
+      vi.advanceTimersByTime(1000);
+      expect(partsOfT0(besideTheBadge)).toBeGreaterThan(0);
+    } finally { vi.useRealTimers(); }
   });
 });
 

@@ -34,6 +34,9 @@ export class ConditionBadgeRing {
   private hasRendered = false;
   private pixels = 1;
 
+  /** `grown`: called once new badges have grown to their size. */
+  constructor(private readonly grown: () => void = () => undefined) {}
+
   /**
    * Shows `conditions` on a ring `ringRadius` world units from the token centre, with
    * badges `scale` world units per UI unit. New badges animate in when `animate`.
@@ -81,7 +84,10 @@ export class ConditionBadgeRing {
     if (animate) {
       this.entering.add(view);
       this.entrance.jumpTo(0);
-      this.entrance.animateTo(1, () => this.entering.clear());
+      this.entrance.animateTo(1, () => {
+        this.entering.clear();
+        this.grown();
+      });
     }
     return view;
   }
