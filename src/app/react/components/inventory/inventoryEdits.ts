@@ -1,6 +1,6 @@
 import type { App } from 'obsidian';
 import { editInventory, inventoryAt, moveBetweenInventories, type InventoryPlace } from '../../../campaigns/inventory/campaignInventories';
-import { editedPurse, mayEquip, withEquipped, type PurseRow } from '../../../online/protocol/index';
+import { editedPurse, itemStacks, mayEquip, withEquipped, type PurseRow } from '../../../online/protocol/index';
 import { newItemId, roomIn, withItems, withoutItems } from '../../../online/gm/book/bookHoldings';
 import type { StoredBook, StoredItem } from '../../../online/gm/book/bookStore';
 import { showNotice, showNoticeWithAction } from '../../../ui/notice';
@@ -26,15 +26,25 @@ export function changeQuantity(app: App, place: InventoryPlace, stack: HeldStack
   });
 }
 
-/** The copies of a stack its book holds now, those nobody wears first: a player may have worn, moved or used some since the GM saw them. */
+/**
+ * The copies of a stack its book still holds, those carried last: a player may have worn, moved or used some since
+ * the GM saw them.
+ */
 function liveCopies(book: StoredBook, { ids }: HeldStack): string[] {
-  const isWorn = (id: string): boolean => book.equipped.some(({ item }) => item === id);
-  return ids.filter((id) => book.items.some((item) => item.id === id)).sort((a, b) => Number(isWorn(a)) - Number(isWorn(b)));
+  const isCarried = (id: string): boolean => !book.equipped.some(({ item }) => item === id);
+  return ids.filter((id) => book.items.some((item) => item.id === id)).sort((a, b) => Number(isCarried(a)) - Number(isCarried(b)));
+}
+
+/** A copy that can be worn: one that is carried and reads as the stack does, else one of the stack's own. */
+function wearable(book: StoredBook, stack: HeldStack): string | undefined {
+  const worn = new Set(book.equipped.map(({ item }) => item));
+  const [alike] = itemStacks([stack.item, ...book.items.filter(({ id }) => !worn.has(id))]);
+  return alike?.ids[1] ?? liveCopies(book, stack)[0];
 }
 
 /** Puts a copy into a slot, whose own goes back among what is carried, or takes it off (null); answers which copy. */
 export function equipStack(app: App, place: InventoryPlace, stack: HeldStack, slot: string | null): string | null {
-  const [item] = liveCopies(inventoryAt(app, place), stack);
+  const item = slot === null ? stack.ids[0] : wearable(inventoryAt(app, place), stack);
   if (item === undefined) return null;
   return editInventory(app, place, (book) => (mayEquip(book, item, slot) ? { ...book, equipped: withEquipped(book.equipped, item, slot) } : null)) ? item : null;
 }
@@ -59,8 +69,9 @@ export function removeStack(app: App, place: InventoryPlace, stack: HeldStack): 
 
 /** Moves `count` copies of a stack to another inventory of the campaign, as far as there are as many and room for them, and says so. */
 export function moveStack(app: App, from: InventoryPlace, to: InventoryPlace, stack: HeldStack, name: string, count: number): void {
-  const ids = liveCopies(inventoryAt(app, from), stack).slice(0, count);
-  showNotice(givenText(stack.item.name, name, moveBetweenInventories(app, from, to, ids), count));
+  // From the end: a stack's line goes by its first copy, and stays as it is while that stays.
+  const ids = liveCopies(inventoryAt(app, from), stack).slice(-count);
+  showNotice(givenText(stack.item.name, name, moveBetweenInventories(app, from, to, ids), ids.length || count));
 }
 
 /** Changes a purse as its fields were changed: from what they showed to what they say (`editedPurse`). */
