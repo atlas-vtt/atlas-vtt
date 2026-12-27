@@ -8,7 +8,7 @@ import { portalHost } from '../../../host/portalHost';
 interface EntriesMenuProps {
   /** Tooltip and accessible name of the button; none for a button that says its name itself. */
   label?: string;
-  /** What the menu offers; a function is asked once the menu opens. */
+  /** What the menu offers; a function is asked as the menu opens, and its answer stands until it closes. */
   entries: ContextMenuEntry[] | (() => ContextMenuEntry[]);
   align?: 'start' | 'end';
   /** The button that opens it. */
@@ -16,7 +16,9 @@ interface EntriesMenuProps {
 }
 
 function Entries({ entries, onClose }: { readonly entries: EntriesMenuProps['entries']; readonly onClose: () => void }): React.ReactElement {
-  return <>{renderEntries(typeof entries === 'function' ? entries() : entries, onClose)}</>;
+  // Held while the menu is open: a row that came or went would put another under the pointer or the focus.
+  const [asked] = useState(() => (typeof entries === 'function' ? entries() : null));
+  return <>{renderEntries(asked ?? (typeof entries === 'function' ? entries() : entries), onClose)}</>;
 }
 
 /** An Atlas menu below the button it is given. */

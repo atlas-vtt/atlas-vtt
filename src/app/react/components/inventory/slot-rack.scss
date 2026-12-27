@@ -10,6 +10,13 @@
     margin-inline: calc(var(--atlas-inventory-outset) * -1);
   }
 
+  // Beside the items: one under the other, each with the room its name needs.
+  @container atlas-inventory (min-width: 900px) {
+    .atlas-slot-rack {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   .atlas-slot-rack__slot {
     @include atlas-rarity-ink;
     @include atlas-flex-row($spacing-m);
@@ -44,7 +51,7 @@
 
   .atlas-slot-rack__glyph {
     --atlas-glyph-size: 32px;
-    opacity: 0.55;
+    opacity: 0.7;
   }
 
   .atlas-slot-rack__text {

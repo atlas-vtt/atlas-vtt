@@ -414,8 +414,8 @@
   }
 
 
-  // Narrow: the picture's colour alone tells the rarity, and the value stands under the name.
-  .atlas-inventory-item__price {
+  // Narrow: rarity and value stand under the name.
+  .atlas-inventory-item__folded {
     display: none;
   }
 
@@ -424,8 +424,8 @@
       display: none;
     }
 
-    .atlas-inventory-item__price {
-      display: inline-block;
+    .atlas-inventory-item__folded {
+      display: inline;
     }
   }
 }

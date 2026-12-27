@@ -7,7 +7,7 @@ import { CAMPAIGNS_FOLDER } from '../../src/app/campaigns/campaignPaths';
 import { editInventory, inventoryAt } from '../../src/app/campaigns/inventory/campaignInventories';
 import { CampaignBooks } from '../../src/app/campaigns/players/CampaignBooks';
 import { CampaignPlayers } from '../../src/app/campaigns/players/CampaignPlayers';
-import { MAX_BOOK_ITEMS, type BookItem } from '../../src/app/online/protocol/index';
+import { DEFAULT_SLOTS, MAX_BOOK_ITEMS, type BookItem } from '../../src/app/online/protocol/index';
 import { InventoryPanel } from '../../src/app/react/components/inventory/InventoryPanel';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
@@ -161,14 +161,45 @@ describe('an inventory as the GM keeps it', () => {
     expect(screen.getAllByRole('menuitem').map(({ textContent }) => textContent)).toEqual(['Wooden shield', 'Ration', 'Rope']);
   });
 
+  /** The items the list shows, in its order. */
+  const listed = (): (string | null)[] => screen.getAllByRole('row').slice(1).map((line) => line.querySelector('[aria-expanded][aria-label]')?.getAttribute('aria-label') ?? null);
+
+  const press = (key: string): void => void fireEvent.keyDown(document.activeElement!, { key });
+
+  it('equips what was chosen, whatever a player adds while the menu is open', () => {
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Head' }), { key: 'Enter' });
+    const ration = screen.getByRole('menuitem', { name: /Ration/ });
+    act(() => ration.focus());
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, item(9, 'Lamp')] })));
+    press('Enter');
+    expect(worn()).toContainEqual({ slot: 'head', item: id(2) });
+  });
+
+  it('keeps the keyboard on an item that is put on and taken off', () => {
+    choose('Equip Rope', 'Head');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Take off Rope' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Take off Rope' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Equip Rope' }));
+  });
+
+  it('offers no slots where the player hid all of them', () => {
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, equipped: [], slots: { hidden: [...DEFAULT_SLOTS], own: [] } })));
+    expect(screen.getByRole('button', { name: 'Equip Rope' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('shows everything again once a kind is the only one left', () => {
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, item(9, 'Lamp', { type: 'Gear' })] })));
+    fireEvent.click(screen.getByRole('button', { name: 'Weapon 1' }));
+    expect(listed()).toEqual(['Axe']);
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: book.items.filter(({ name }) => name !== 'Lamp') })));
+    expect(listed()).toEqual(['Axe', 'Ration', 'Rope']);
+  });
+
   it('moves one of a stack, and leaves the rest', () => {
     choose('Move Ration to Party', 'One');
     expect(held().filter((name) => name === 'Ration')).toHaveLength(1);
     expect(inventoryAt(vault.app, PARTY).items.map(({ name }) => name)).toEqual(['Ration']);
   });
-
-  /** The items the list shows, in its order. */
-  const listed = (): (string | null)[] => screen.getAllByRole('row').slice(1).map((line) => line.querySelector('[aria-expanded][aria-label]')?.getAttribute('aria-label') ?? null);
 
   it('finds items by what they say, and shows those of one kind', () => {
     act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, item(9, 'Lamp', { type: 'Gear' })] })));

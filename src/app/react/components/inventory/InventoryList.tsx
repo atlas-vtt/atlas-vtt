@@ -17,9 +17,7 @@ interface InventoryListProps extends ItemRowActions {
 }
 
 /** The kinds of items there are, each a filter with its picture; a kind the search finds nothing of stays, and says 0. */
-function KindFilter({ rows, found, chosen, onChoose }: { readonly rows: readonly InventoryRow[]; readonly found: readonly InventoryRow[]; readonly chosen: string | null; readonly onChoose: (kind: string | null) => void }): React.JSX.Element | null {
-  const kinds = kindsOf(rows, found);
-  if (kinds.length < 2) return null;
+function KindFilter({ kinds, all, chosen, onChoose }: { readonly kinds: ReturnType<typeof kindsOf>; readonly all: number; readonly chosen: string | null; readonly onChoose: (kind: string | null) => void }): React.JSX.Element {
   const chip = (kind: string | null, label: string, count: number): React.JSX.Element => (
     <button key={label} type="button" className="atlas-inventory-kinds__kind" aria-pressed={kind === chosen} onClick={() => onChoose(kind)}>
       {kind !== null && <ItemGlyph name={kindGlyph(kind)} />}
@@ -29,7 +27,7 @@ function KindFilter({ rows, found, chosen, onChoose }: { readonly rows: readonly
   );
   return (
     <div className="atlas-inventory-kinds" role="group" aria-label={t('inventory.filter')}>
-      {chip(null, t('inventory.all'), found.length)}
+      {chip(null, t('inventory.all'), all)}
       {kinds.map(({ kind, count }) => chip(kind, kind, count))}
     </div>
   );
@@ -40,9 +38,11 @@ export function InventoryList({ rows, headingId, add, ...actions }: InventoryLis
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [order, setOrder] = useState<RowOrder>('name');
-  // A kind whose last item went holds nothing back any more.
-  const kind = rows.some(({ stack }) => stack.item.type === picked) ? picked : null;
   const found = useMemo(() => foundRows(rows, query), [rows, query]);
+  const kinds = useMemo(() => kindsOf(rows, found), [rows, found]);
+  const choosable = kinds.length > 1;
+  // A kind whose last item went holds nothing back any more, nor does one while there is no choice to lift it with.
+  const kind = choosable && kinds.some((one) => one.kind === picked) ? picked : null;
   const shown = useMemo(() => orderedRows(kind === null ? found : found.filter(({ stack }) => stack.item.type === kind), order), [found, kind, order]);
   const ranked = rows.some(({ stack }) => stack.item.rarity !== null);
   const showAll = (): void => {
@@ -67,7 +67,7 @@ export function InventoryList({ rows, headingId, add, ...actions }: InventoryLis
         </label>
         {add(showAll)}
       </div>
-      <KindFilter rows={rows} found={found} chosen={kind} onChoose={setPicked} />
+      {choosable && <KindFilter kinds={kinds} all={found.length} chosen={kind} onChoose={setPicked} />}
       {shown.length === 0 ? (
         <p className="atlas-inventory__empty">{rows.length === 0 ? t('inventory.empty') : t('inventory.nothingFound')}</p>
       ) : (

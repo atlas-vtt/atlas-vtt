@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Backpack, Trash2, Users } from 'lucide-react';
 import { Button } from '../../../packages/components/primitives/button';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
@@ -38,12 +38,23 @@ export interface ItemRowActions {
 /** The mark before an item: filled while it is worn, when a press takes it off; empty, it opens the slots. */
 function WornMark({ row: { stack, slot }, wear, disabled }: { readonly row: InventoryRow; readonly wear: NonNullable<ItemRowActions['wear']>; readonly disabled: boolean }): React.JSX.Element {
   const { name } = stack.item;
+  const button = useRef<HTMLButtonElement>(null);
+  const used = useRef(false);
+  // The mark for what is worn is another button than the one that opens the slots: it takes over the focus.
+  useEffect(() => {
+    if (used.current) button.current?.focus();
+    used.current = false;
+  }, [slot]);
+  const equip = (to: string | null): void => {
+    used.current = true;
+    wear.onEquip(stack, to);
+  };
   const mark = (onClick?: () => void): React.JSX.Element => (
-    <button type="button" className="atlas-inventory-item__mark" aria-pressed={slot !== null} disabled={disabled} {...(onClick && { onClick })} />
+    <button ref={button} type="button" className="atlas-inventory-item__mark" aria-pressed={slot !== null} disabled={disabled || wear.slots.length === 0} {...(onClick && { onClick })} />
   );
-  if (slot !== null) return <LabelTooltip label={t('inventory.takeOff', { item: name })}>{mark(() => wear.onEquip(stack, null))}</LabelTooltip>;
+  if (slot !== null) return <LabelTooltip label={t('inventory.takeOff', { item: name })}>{mark(() => equip(null))}</LabelTooltip>;
   const slots = (): ContextMenuEntry[] => wear.slots.map(({ id, name: label, item }) => ({
-    type: 'item', label, ...(item !== null && { detail: item.name }), onClick: () => wear.onEquip(stack, id),
+    type: 'item', label, ...(item !== null && { detail: item.name }), onClick: () => equip(id),
   }));
   return <EntriesMenu label={t('inventory.equip', { item: name })} align="start" entries={slots}>{mark()}</EntriesMenu>;
 }
@@ -91,17 +102,18 @@ export const ItemRow = React.memo(function ItemRow({ row, ranked, disabled, adde
   const { item, ids } = stack;
   const added = open ? addedBy(stack) : null;
   const about = [slot, item.type, weightOf(item)].filter((text) => text !== null);
+  const folded = [item.rarity, item.price].filter((text) => text !== null);
   return (
     <tbody className="atlas-inventory-item" data-open={open || undefined} data-worn={slot !== null || undefined} data-rarity={toneOf(item) ?? undefined}>
       <tr>
         {wear !== undefined && <td className="atlas-inventory-item__worn"><WornMark row={row} wear={wear} disabled={disabled} /></td>}
         <td className="atlas-inventory-item__picture"><ItemGlyph name={itemGlyph(item)} /></td>
         <td className="atlas-inventory-item__main">
-          <button type="button" className="atlas-inventory-item__open" aria-label={item.name} aria-expanded={open} aria-controls={textId} onClick={() => setOpen((shown) => !shown)}>
+          <button type="button" className="atlas-inventory-item__open" aria-label={item.name} aria-describedby={`${textId}-about`} aria-expanded={open} aria-controls={textId} onClick={() => setOpen((shown) => !shown)}>
             <span className="atlas-inventory-item__name">{item.name}</span>
-            <span className="atlas-inventory-item__about">
+            <span id={`${textId}-about`} className="atlas-inventory-item__about">
               {about.map((text, index) => <React.Fragment key={index}>{index > 0 && ' · '}<LootInlineText text={text} /></React.Fragment>)}
-              {item.price !== null && <span className="atlas-inventory-item__price">{about.length > 0 && ' · '}<LootInlineText text={item.price} /></span>}
+              {folded.map((text, index) => <span key={`folded-${index}`} className="atlas-inventory-item__folded">{about.length + index > 0 && ' · '}<LootInlineText text={text} /></span>)}
             </span>
           </button>
         </td>
