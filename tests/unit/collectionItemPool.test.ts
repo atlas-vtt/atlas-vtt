@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
-import { CollectionItemPool, POOL_GRACE_MS } from '../../src/app/loot/CollectionItemPool';
+import { holdCollectionItems, POOL_GRACE_MS, readCollectionItems, releaseCollectionItemPool } from '../../src/app/loot/CollectionItemPool';
 import type { LootQuerySnapshot } from '../../src/app/loot/lootItem';
 import { fakeQueries as queries } from '../mocks/fakeLootQueries';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
@@ -36,20 +36,20 @@ afterEach(() => {
 describe('CollectionItemPool', () => {
   it('shares one combined query across two panels and only pauses when every list is closed', async () => {
     const { app } = createInMemoryApp({ files: { [BASE_PATH]: BASE_YAML } });
-    const pool = CollectionItemPool.forApp(app);
 
-    const releaseWarm = pool.hold([BASE_PATH], [], false);
+    const releaseWarm = holdCollectionItems(app, [BASE_PATH], [], false);
     await vi.waitFor(() => expect(queries.started).toHaveLength(1));
     expect(queries.started[0]?.active).toBe(false);
 
     queries.started[0]!.listener.onSnapshot(snap('Sword', '10'));
-    expect(pool.read([BASE_PATH], []).loaded).toBe(true);
-    expect(pool.read([BASE_PATH], []).baseItems.get(BASE_PATH)?.map((item) => item.name)).toEqual(['Sword']);
+    const [bases, , loaded] = readCollectionItems(app, [BASE_PATH], []);
+    expect(loaded).toBe(true);
+    expect(bases.flatMap((base) => base.views.flatMap((view) => view.items.map((item) => item.name)))).toEqual(['Sword']);
 
     const notifyA = vi.fn();
     const notifyB = vi.fn();
-    const releaseA = pool.hold([BASE_PATH], [], true, notifyA);
-    const releaseB = pool.hold([BASE_PATH], [], true, notifyB);
+    const releaseA = holdCollectionItems(app, [BASE_PATH], [], true, notifyA);
+    const releaseB = holdCollectionItems(app, [BASE_PATH], [], true, notifyB);
     expect(queries.started).toHaveLength(1);
     expect(queries.started[0]?.active).toBe(true);
 
@@ -63,15 +63,14 @@ describe('CollectionItemPool', () => {
     expect(queries.started[0]?.stopped).toBe(false);
 
     releaseWarm();
-    CollectionItemPool.release(app);
+    releaseCollectionItemPool(app);
   });
 
   it('keeps queries alive during the grace window and releases them after it expires or on plugin unload', async () => {
     vi.useFakeTimers();
     const { app } = createInMemoryApp({ files: { [BASE_PATH]: BASE_YAML } });
-    const pool = CollectionItemPool.forApp(app);
 
-    const release = pool.hold([BASE_PATH], [], true);
+    const release = holdCollectionItems(app, [BASE_PATH], [], true);
     await vi.waitFor(() => expect(queries.started).toHaveLength(1));
     release();
 
@@ -82,9 +81,9 @@ describe('CollectionItemPool', () => {
     expect(queries.started[0]?.stopped).toBe(true);
 
     // Plugin unload stops active queries immediately without waiting for the grace window.
-    const releaseAgain = pool.hold([BASE_PATH], [], true);
+    const releaseAgain = holdCollectionItems(app, [BASE_PATH], [], true);
     await vi.waitFor(() => expect(queries.started).toHaveLength(2));
-    CollectionItemPool.release(app);
+    releaseCollectionItemPool(app);
     expect(queries.started[1]?.stopped).toBe(true);
     releaseAgain();
   });
@@ -92,27 +91,26 @@ describe('CollectionItemPool', () => {
   it('reloads a base edited while closed, both after debounce and immediately if opened before debounce expires', async () => {
     vi.useFakeTimers();
     const { app, files, emit } = createInMemoryApp({ files: { [BASE_PATH]: BASE_YAML } });
-    const pool = CollectionItemPool.forApp(app);
 
-    const releaseWarm = pool.hold([BASE_PATH], [], false);
+    const releaseWarm = holdCollectionItems(app, [BASE_PATH], [], false);
     await vi.waitFor(() => expect(queries.started).toHaveLength(1));
     queries.started[0]!.listener.onSnapshot(snap('Sword', '10'));
 
     // Edit the base file while the list is closed, then open immediately before the 300 ms debounce fires.
     files.set(BASE_PATH, 'views:\n  - name: Potions\n');
     emit('modify', new TFile(BASE_PATH));
-    expect(pool.read([BASE_PATH], []).loaded).toBe(false);
+    expect(readCollectionItems(app, [BASE_PATH], [])[2]).toBe(false);
 
     const notify = vi.fn();
-    const releaseOpen = pool.hold([BASE_PATH], [], true, notify);
+    const releaseOpen = holdCollectionItems(app, [BASE_PATH], [], true, notify);
     await vi.waitFor(() => expect(queries.started).toHaveLength(2));
     expect(queries.started[0]?.stopped).toBe(true);
     queries.started[1]!.listener.onSnapshot(snap('Elixir', '25'));
-    expect(pool.read([BASE_PATH], []).baseItems.get(BASE_PATH)?.map((item) => item.name)).toEqual(['Elixir']);
+    expect(readCollectionItems(app, [BASE_PATH], [])[0].flatMap((base) => base.views.flatMap((view) => view.items.map((item) => item.name)))).toEqual(['Elixir']);
     expect(notify).toHaveBeenCalled();
 
     releaseOpen();
     releaseWarm();
-    CollectionItemPool.release(app);
+    releaseCollectionItemPool(app);
   });
 });

@@ -1,6 +1,6 @@
 import { TFile, type App } from 'obsidian';
-import { baseViewNames, combinedViewsQueryConfig, lootQueryConfig } from './lootBaseQuery';
-import { toLootItems, type LootItem } from './lootItem';
+import { baseViewNames, combinedViewsPlan, lootQueryConfig, type CombinedViewSpec } from './lootBaseQuery';
+import { roleProperties, toLootItems, type LootItem, type LootQuerySnapshot } from './lootItem';
 import { LootBaseQuery, lootBasesAvailable } from './lootQueryView';
 import { parseNoteYaml } from '../services/noteYaml';
 
@@ -62,14 +62,22 @@ export function isLootBaseUnreadable(base: LootBase): boolean {
   return base.unreadable === true || base.views.some((view) => view.status === 'unreadable');
 }
 
-function sameItem(a: LootItem, b: LootItem): boolean {
-  return a.id === b.id && a.name === b.name && a.price === b.price && a.rarity === b.rarity && a.type === b.type && a.description === b.description
-    && a.source.length === b.source.length && a.source.every((part, index) => part === b.source[index])
-    && a.properties.length === b.properties.length && a.properties.every((prop, index) => prop.label === b.properties[index]?.label && prop.value === b.properties[index]?.value);
+function sameItems(a: readonly LootItem[], b: readonly LootItem[]): boolean {
+  return a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
 }
 
-function sameItems(a: readonly LootItem[], b: readonly LootItem[]): boolean {
-  return a.length === b.length && a.every((item, index) => sameItem(item, b[index]!));
+/** Rebuilds one view's snapshot from a combined scan, keeping only that view's rows, columns and roles. */
+function viewSnapshotOf(snapshot: LootQuerySnapshot, [, order, formulaId]: CombinedViewSpec): LootQuerySnapshot {
+  const rows = formulaId ? snapshot.entries.filter((entry) => entry.values[formulaId] === '1') : snapshot.entries;
+  const present = new Set(rows.flatMap((entry) => Object.keys(entry.values)));
+  const roles = Object.values(roleProperties([...order, ...(snapshot.allProperties ?? [...present]).filter((id) => present.has(id))]));
+  const allowed = new Set([...order, ...roles]);
+  const entries = rows.map(({ path, name, values }) => ({
+    path,
+    name,
+    values: Object.fromEntries(Object.entries(values).filter(([id]) => allowed.has(id))),
+  }));
+  return { entries, order: [...order], displayNames: snapshot.displayNames };
 }
 
 /** The parsed base file, or null when it is no valid YAML. */
@@ -112,14 +120,15 @@ export class LootBaseReader {
   async load(): Promise<void> {
     this.stop();
     const run = this.run;
-    const file = this.app.vault.getAbstractFileByPath(this.path);
+    const { app, path, options } = this;
+    const file = app.vault.getAbstractFileByPath(path);
     if (!(file instanceof TFile)) {
-      this.publish({ path: this.path, name: this.base.name, views: [], missing: true });
+      this.publish({ path, name: this.base.name, views: [], missing: true });
       return;
     }
     let base: unknown;
     try {
-      base = parseNoteYaml(await this.app.vault.cachedRead(file));
+      base = parseNoteYaml(await app.vault.cachedRead(file));
     } catch (error) {
       if (run === this.run) this.failed(file.basename, error);
       return;
@@ -128,67 +137,100 @@ export class LootBaseReader {
 
     const names = baseViewNames(base);
     const status: LootViewStatus = lootBasesAvailable() ? 'loading' : 'unavailable';
-    const combined = status === 'loading' && this.options?.combined ? combinedViewsQueryConfig(base) : null;
-    const specs = status === 'unavailable'
-      ? []
-      : combined
-        ? [{ name: names[0]!, config: combined }]
-        : names.flatMap((name) => {
-          const config = lootQueryConfig(base, name);
-          return config ? [{ name, config }] : [];
-        });
-    const viewNames = combined ? [names[0]!] : names;
     this.publish({
-      path: this.path,
+      path,
       name: file.basename,
-      views: viewNames.map((name) => ({ id: lootViewId(this.path, name), name, items: [], status })),
+      views: names.map((name) => ({ id: lootViewId(path, name), name, items: [], status })),
       missing: false,
     });
     if (status === 'unavailable') return;
 
-    const update = (name: string, change: Partial<LootBaseView>): void => {
-      if (run !== this.run) return;
-      this.publish({
-        ...this.base,
-        views: this.base.views.map((view) => (view.name === name ? { ...view, ...change } : view)),
+    const runStarts = (tasks: readonly (() => Promise<void>)[]): Promise<void> => {
+      if (options?.enqueue) {
+        for (const task of tasks) options.enqueue(task);
+        return Promise.resolve();
+      }
+      return Promise.all(tasks.map((task) => task())).then(() => undefined);
+    };
+
+    const runPerView = async (): Promise<void> => {
+      const update = (name: string, change: Partial<LootBaseView>): void => {
+        if (run !== this.run) return;
+        this.publish({ ...this.base, views: this.base.views.map((view) => (view.name === name ? { ...view, ...change } : view)) });
+      };
+      // A view that cannot be read stops loading: the base's other views are rolled on without it
+      const unreadable = (name: string, error: unknown): void => {
+        // Obsidian runs the query again for every change in the vault: said once, until the view reads
+        if (run !== this.run || this.base.views.find((view) => view.name === name)?.status === 'unreadable') return;
+        console.warn(`[Atlas] Could not read the view ${name} of ${path}:`, error);
+        update(name, { items: [], status: 'unreadable' });
+      };
+      const started = names.flatMap((name) => {
+        const config = lootQueryConfig(base, name);
+        if (!config) return [];
+        const query = new LootBaseQuery(app, config, path, {
+          onSnapshot: (snapshot) => {
+            let items: LootItem[];
+            try {
+              items = toLootItems(snapshot, [file.basename, name]);
+            } catch (error) {
+              unreadable(name, error);
+              return;
+            }
+            const current = this.base.views.find((view) => view.name === name);
+            // Obsidian also runs the query again for vault changes that leave the view as it was.
+            if (current?.status === 'ready' && sameItems(current.items, items)) return;
+            update(name, { items, status: 'ready' });
+          },
+          onUnavailable: () => update(name, { status: 'unavailable' }),
+          onUnreadable: (error) => unreadable(name, error),
+        });
+        query.setActive(this.active);
+        return [{ name, query }];
       });
+      this.queries = started.map(({ query }) => query);
+      await runStarts(started.map(({ name, query }) => () => (run === this.run ? query.start().catch((error: unknown) => unreadable(name, error)) : Promise.resolve())));
     };
-    // A view that cannot be read stops loading: the base's other views are rolled on without it
-    const unreadable = (name: string, error: unknown): void => {
-      // Obsidian runs the query again for every change in the vault: said once, until the view reads
-      if (run !== this.run || this.base.views.find((view) => view.name === name)?.status === 'unreadable') return;
-      console.warn(`[Atlas] Could not read the view ${name} of ${this.path}:`, error);
-      update(name, { items: [], status: 'unreadable' });
-    };
-    const started = specs.map(({ name, config }) => {
-      const query = new LootBaseQuery(this.app, config, this.path, {
+
+    const plan = options?.combined ? combinedViewsPlan(base) : null;
+    if (plan) {
+      const [config, specs] = plan;
+      let fellBack = false;
+      const fallback = (): void => {
+        if (fellBack || run !== this.run) return;
+        fellBack = true;
+        for (const query of this.queries) query.stop();
+        this.queries = [];
+        void runPerView();
+      };
+      const query = new LootBaseQuery(app, config, path, {
         onSnapshot: (snapshot) => {
-          let items: LootItem[];
+          if (run !== this.run) return;
+          let views: LootBaseView[];
           try {
-            items = toLootItems(snapshot, [file.basename, name]);
-          } catch (error) {
-            unreadable(name, error);
+            views = specs.map((spec) => ({
+              id: lootViewId(path, spec[0]),
+              name: spec[0],
+              items: toLootItems(viewSnapshotOf(snapshot, spec), [file.basename, spec[0]]),
+              status: 'ready',
+            }));
+          } catch {
+            fallback();
             return;
           }
-          const current = this.base.views.find((view) => view.name === name);
-          // Obsidian also runs the query again for vault changes that leave the view as it was.
-          if (current?.status === 'ready' && sameItems(current.items, items)) return;
-          update(name, { items, status: 'ready' });
+          if (this.base.views.every((view, i) => view.status === 'ready' && sameItems(view.items, views[i]!.items))) return;
+          this.publish({ ...this.base, views });
         },
-        onUnavailable: () => update(name, { status: 'unavailable' }),
-        onUnreadable: (error) => unreadable(name, error),
-      });
+        onUnavailable: fallback,
+        onUnreadable: fallback,
+      }, true);
       query.setActive(this.active);
-      return { name, query };
-    });
-    this.queries = started.map(({ query }) => query);
-    if (this.options?.enqueue) {
-      for (const { name, query } of started) {
-        this.options.enqueue(() => (run === this.run ? query.start().catch((error: unknown) => unreadable(name, error)) : Promise.resolve()));
-      }
-    } else {
-      await Promise.all(started.map(({ name, query }) => query.start().catch((error: unknown) => unreadable(name, error))));
+      this.queries = [query];
+      await runStarts([() => (run === this.run ? query.start().catch(fallback) : Promise.resolve())]);
+      return;
     }
+
+    await runPerView();
   }
 
   stop(): void {

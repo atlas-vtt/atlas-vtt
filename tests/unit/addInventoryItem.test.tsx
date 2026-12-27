@@ -3,7 +3,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
-import { CollectionItemPool } from '../../src/app/loot/CollectionItemPool';
+import { releaseCollectionItemPool } from '../../src/app/loot/CollectionItemPool';
 import type { LootDraw } from '../../src/app/loot/lootRoller';
 import { AddItem } from '../../src/app/react/components/inventory/AddItem';
 import { foundItems } from '../../src/app/react/components/inventory/useCollectionItems';
@@ -139,7 +139,7 @@ describe('adding an item to an inventory', () => {
     await screen.findByRole('option', { name: /Waterskin/ });
     expect(names()).toEqual(['Waterskin']);
 
-    CollectionItemPool.release(app);
+    releaseCollectionItemPool(app);
   });
 });
 

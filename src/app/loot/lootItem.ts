@@ -17,6 +17,8 @@ export interface LootQuerySnapshot {
   order: string[];
   /** Property id → the name the base shows for it. */
   displayNames: Record<string, string>;
+  /** Present on combined queries so per-view splitting resolves role properties in Obsidian's property order. */
+  allProperties?: string[];
 }
 
 /** An item that can be rolled: an item note of a base view. */
@@ -49,6 +51,11 @@ const HIDDEN = /^(source|page|book|tags|aliases|cssclasses)$/i;
 /** `note.price` → `price`; file and formula properties keep their prefix out of the way too. */
 function propertyKey(id: string): string {
   return id.slice(id.indexOf('.') + 1);
+}
+
+/** Whether `id` matches any loot role (price, rarity, type, description). */
+export function isRoleProperty(id: string): boolean {
+  return !id.startsWith('file.') && Object.values(ROLE_PATTERNS).some((pattern) => pattern.test(propertyKey(id)));
 }
 
 /** The property filling each role: the first of the view's properties whose name fits. */

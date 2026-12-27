@@ -36,7 +36,7 @@ export function lootBasesAvailable(): boolean {
 export class LootBaseQuery {
   private readonly record: FakeQuery;
 
-  constructor(_app: unknown, config: { views: { name: string }[] } & Record<string, unknown>, _sourcePath: string, listener: LootQueryListener) {
+  constructor(_app: unknown, config: { views: { name: string }[] } & Record<string, unknown>, _sourcePath: string, listener: LootQueryListener, _allRoles?: boolean) {
     this.record = { viewName: config.views[0]?.name ?? '', config, listener, stopped: false, active: true };
   }
 

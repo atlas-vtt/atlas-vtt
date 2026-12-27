@@ -38,7 +38,7 @@ import { releaseOverlayBodyClass } from './src/app/packages/components/asset-man
 import { ImageDisplayService } from './src/app/services/ImageDisplayService';
 import { PlayerLootDisplay } from './src/app/services/PlayerLootDisplay';
 import { LootHistoryStore } from './src/app/loot/LootHistoryStore';
-import { CollectionItemPool } from './src/app/loot/CollectionItemPool';
+import { releaseCollectionItemPool } from './src/app/loot/CollectionItemPool';
 import { PlayerWindowService } from './src/app/services/PlayerWindowService';
 import { presentedSceneOf, type PresentedSceneSource } from './src/app/services/presentedScene';
 import { AssetService } from './src/app/services/AssetService';
@@ -394,7 +394,7 @@ export default class AtlasVTTPlugin extends Plugin {
     this.imageDisplayService?.destroy();
     PlayerLootDisplay.get().dispose();
     LootHistoryStore.release(this.app);
-    CollectionItemPool.release(this.app);
+    releaseCollectionItemPool(this.app);
     PlayerWindowService.getInstance()?.destroy(false);
     this.globalAssetManager?.close();
     // The asset manager only starts to close here; its overlay's class must not outlive the plugin.

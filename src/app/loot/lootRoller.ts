@@ -41,11 +41,8 @@ export const rarityKey = (option: RarityOption): string => option.name.toLowerCa
 
 /** A price as players read it: plain numbers get thousands separators and the currency. */
 export function formatPrice(price: string, currency: string | undefined): string {
-  const trimmed = price.trim();
-  if (!/^\d+(\.\d+)?$/.test(trimmed)) return price;
-  const amount = !trimmed.includes('.') && trimmed.length <= 15
-    ? String(Number(trimmed)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-    : Number(trimmed).toLocaleString('en-US');
+  if (!/^\d+(\.\d+)?$/.test(price.trim())) return price;
+  const amount = Number(price).toLocaleString('en-US');
   return currency?.trim() ? `${amount} ${currency.trim()}` : amount;
 }
 

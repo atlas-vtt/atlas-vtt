@@ -58,21 +58,76 @@ export function wholeBaseQueryConfig(base: unknown): Record<string, unknown> | n
   return isRecord(base) && hasCondition(base.filters) ? queryConfig(base, { name: LOOT_QUERY_VIEW }) : null;
 }
 
+export type CombinedViewSpec = readonly [name: string, order: readonly string[], formulaId: string | null];
+
+export type CombinedViewsPlan = readonly [config: Record<string, unknown>, views: readonly CombinedViewSpec[]];
+
+const FILTER_JOIN: Record<string, string> = { and: ' && ', or: ' || ', not: ' || ' };
+
+/** Compiles an Obsidian Bases filter tree (`and`, `or`, `not`, or expression string) into one boolean expression, or null for unsupported shapes. */
+function filterToExpr(filter: unknown): string | null {
+  if (!hasCondition(filter)) return null;
+  if (typeof filter === 'string') return `(${filter.trim()})`;
+  if (!isRecord(filter)) return null;
+  const keys = Object.keys(filter);
+  const op = keys.length === 1 ? keys[0]! : '';
+  const join = FILTER_JOIN[op];
+  const raw = filter[op];
+  const list = join ? (Array.isArray(raw) ? raw : op === 'not' ? [raw] : null) : null;
+  if (!list) return null;
+  const parts = list.filter(hasCondition).map(filterToExpr);
+  if (parts.length === 0 || parts.some((part) => part === null)) return null;
+  // Obsidian Bases' `not` excludes rows matching any listed condition: !(a || b).
+  return op === 'not' ? `(!(${parts.join(join)}))` : `(${parts.join(join)})`;
+}
+
 /**
- * One base config that reads every item any view of `base` shows, without sort or grouping:
- * if any view has no filter of its own, the base's own filters hold all of them; otherwise
- * the views' filters are ORed. Null when the base has no views, or when a view limits its rows.
+ * One base config that reads every view of `base` in a single scan without sort or grouping,
+ * adding one synthetic formula per filtered view so each view's exact rows and columns can be
+ * reconstructed. Null when the base has no views, a view limits its rows, or a filter shape cannot be compiled.
  */
-export function combinedViewsQueryConfig(base: unknown): Record<string, unknown> | null {
+export function combinedViewsPlan(base: unknown): CombinedViewsPlan | null {
   if (!isRecord(base)) return null;
   const views = viewsOf(base);
   if (views.length === 0 || views.some((view) => typeof view.limit === 'number')) return null;
-  const order = [...new Set(views.flatMap((view) => (Array.isArray(view.order) ? view.order.filter((id): id is string => typeof id === 'string') : [])))];
-  const allFiltered = views.every((view) => hasCondition(view.filters));
-  const filters = allFiltered ? (views.length === 1 ? views[0]!.filters : { or: views.map((view) => view.filters) }) : undefined;
-  return queryConfig(base, {
-    name: LOOT_QUERY_VIEW,
-    ...(order.length > 0 && { order }),
-    ...(filters !== undefined && { filters }),
-  });
+
+  const existing = isRecord(base.formulas) ? base.formulas : null;
+  const existingKeys = existing ? Object.keys(existing) : [];
+  let prefix = '__atlas_v';
+  while (existingKeys.some((key) => key.startsWith(prefix))) prefix += '_';
+
+  const formulas: Record<string, unknown> = { ...existing };
+  const specs: CombinedViewSpec[] = [];
+  const rawOrders: string[] = [];
+  let added = false;
+
+  for (let i = 0; i < views.length; i++) {
+    const view = views[i]!;
+    const raw = Array.isArray(view.order) ? view.order.filter((id): id is string => typeof id === 'string') : [];
+    const ids = raw.length > 0 ? raw : ['file.name'];
+    rawOrders.push(...ids);
+    let formulaId: string | null = null;
+    if (views.length > 1 && hasCondition(view.filters)) {
+      const expr = filterToExpr(view.filters);
+      if (expr === null) return null;
+      const key = `${prefix}${i}`;
+      formulas[key] = `if(${expr}, "1", "")`;
+      formulaId = `formula.${key}`;
+      rawOrders.push(formulaId);
+      added = true;
+    }
+    specs.push([view.name, ids.map((id) => (/^(file|note|formula)\./.test(id) ? id : `note.${id}`)), formulaId]);
+  }
+
+  const filters = views.every((view) => hasCondition(view.filters))
+    ? (views.length === 1 ? views[0]!.filters : { or: views.map((view) => view.filters) })
+    : undefined;
+  return [
+    queryConfig(added ? { ...base, formulas } : base, {
+      name: LOOT_QUERY_VIEW,
+      order: [...new Set(rawOrders)],
+      ...(filters !== undefined && { filters }),
+    }),
+    specs,
+  ];
 }
