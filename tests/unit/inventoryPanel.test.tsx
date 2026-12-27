@@ -19,6 +19,11 @@ const ITEMS = [item(1, 'Axe', { type: 'Weapon', description: 'Hums at night.' })
 
 let vault: ReturnType<typeof createInMemoryApp>;
 const held = (): string[] => inventoryAt(vault.app, PLACE).items.map(({ name }) => name);
+/** Opens the menu of a button and chooses from it. */
+const choose = (button: string, choice: string | RegExp): void => {
+  fireEvent.keyDown(screen.getByRole('button', { name: button }), { key: 'Enter' });
+  fireEvent.click(screen.getByRole('menuitem', { name: choice }));
+};
 const row = (name: string): HTMLElement => screen.getByRole('button', { name }).closest('tr')!;
 
 describe('an inventory as the GM keeps it', () => {
@@ -49,7 +54,8 @@ describe('an inventory as the GM keeps it', () => {
   });
 
   it('shows what is worn by slot, copies counted together, and an item\'s text once its row is pressed', () => {
-    expect(within(screen.getByRole('table', { name: 'Worn' })).getByText('Main hand')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Worn' })).getByRole('button', { name: 'Axe Main hand' })).toBeTruthy();
+    expect(within(row('Axe')).getByText('Main hand · Weapon')).toBeTruthy();
     expect((within(row('Ration')).getByRole('textbox') as HTMLInputElement).value).toBe('2');
     expect(within(row('Rope')).getByText('10 lb.')).toBeTruthy();
     expect(screen.queryByText('Hums at night.')).toBeNull();
@@ -126,10 +132,70 @@ describe('an inventory as the GM keeps it', () => {
     expect(held().filter((name) => name === 'Ration')).toHaveLength(4);
   });
 
-  /** Takes the axe out through its menu, and answers the link that brings it back. */
+  const worn = (): unknown => inventoryAt(vault.app, PLACE).equipped;
+
+  it('puts an item into a slot, from the slot or from the item, and takes it off again', () => {
+    choose('Head', /Rope/);
+    expect(worn()).toEqual([{ slot: 'main-hand', item: id(1) }, { slot: 'head', item: id(4) }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Take off Rope' }));
+    expect(worn()).toEqual([{ slot: 'main-hand', item: id(1) }]);
+    // What lay in the slot is carried again.
+    choose('Equip Rope', /Main hand/);
+    expect(worn()).toEqual([{ slot: 'main-hand', item: id(4) }]);
+    choose('Rope Main hand', 'Take off Rope');
+    expect(worn()).toEqual([]);
+  });
+
+  it('wears one of several copies, and goes on counting the others', () => {
+    choose('Belt', /Ration/);
+    expect(screen.getAllByRole('button', { name: 'Ration' })).toHaveLength(2);
+    expect((screen.getByRole('textbox', { name: 'Quantity of Ration' }) as HTMLInputElement).value).toBe('1');
+  });
+
+  it('offers a slot what looks made for it first', () => {
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Off hand' }), { key: 'Enter' });
+    expect(screen.getAllByRole('menuitem').map(({ textContent }) => textContent)).toEqual(['Ration', 'Rope']);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, item(9, 'Wooden shield')] })));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Off hand' }), { key: 'Enter' });
+    expect(screen.getAllByRole('menuitem').map(({ textContent }) => textContent)).toEqual(['Wooden shield', 'Ration', 'Rope']);
+  });
+
+  it('moves one of a stack, and leaves the rest', () => {
+    choose('Move Ration to Party', 'One');
+    expect(held().filter((name) => name === 'Ration')).toHaveLength(1);
+    expect(inventoryAt(vault.app, PARTY).items.map(({ name }) => name)).toEqual(['Ration']);
+  });
+
+  /** The items the list shows, in its order. */
+  const listed = (): (string | null)[] => screen.getAllByRole('row').slice(1).map((line) => line.querySelector('[aria-expanded][aria-label]')?.getAttribute('aria-label') ?? null);
+
+  it('finds items by what they say, and shows those of one kind', () => {
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, item(9, 'Lamp', { type: 'Gear' })] })));
+    expect(listed()).toEqual(['Axe', 'Lamp', 'Ration', 'Rope']);
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'NIGHT' } });
+    expect(listed()).toEqual(['Axe']);
+    expect(screen.getByRole('button', { name: 'Gear 0' })).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'nowhere' } });
+    expect(screen.getByText('Nothing found.')).toBeTruthy();
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gear 1' }));
+    expect(listed()).toEqual(['Lamp']);
+    // The last of the kind goes, and with it what held the others back.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Lamp' }));
+    expect(listed()).toEqual(['Axe', 'Ration', 'Rope']);
+  });
+
+  it('orders by rarity, the rarest first and what has none last', () => {
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, item(9, 'Dust', { rarity: 'Common' }), item(10, 'Star', { rarity: 'Legendary' })] })));
+    fireEvent.click(screen.getByRole('button', { name: 'Rarity' }));
+    expect(listed()).toEqual(['Star', 'Dust', 'Axe', 'Ration', 'Rope']);
+  });
+
+  /** Takes the axe out, and answers the link that brings it back. */
   const removeAxe = (): HTMLElement => {
-    fireEvent.keyDown(within(row('Axe')).getByRole('button', { name: 'Axe: actions' }), { key: 'Enter' });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Axe' }));
     expect(held()).not.toContain('Axe');
     return screen.getByText('Undo');
   };
@@ -159,8 +225,7 @@ describe('an inventory as the GM keeps it', () => {
 
   it('moves as many of a stack as the other inventory has room for, and says how many had none', () => {
     act(() => void editInventory(vault.app, PARTY, (book) => ({ ...book, items: Array.from({ length: MAX_BOOK_ITEMS - 1 }, (_, index) => item(100 + index, 'Stone')) })));
-    fireEvent.keyDown(within(row('Ration')).getByRole('button', { name: 'Ration: actions' }), { key: 'Enter' });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to Party' }));
+    choose('Move Ration to Party', 'All 2');
     expect(held().filter((name) => name === 'Ration')).toHaveLength(1);
     expect(inventoryAt(vault.app, PARTY).items).toHaveLength(MAX_BOOK_ITEMS);
     expect(screen.getByText('Ration given to Party. There was no room for 1 more.')).toBeTruthy();
@@ -209,15 +274,11 @@ describe('an inventory as the GM keeps it', () => {
       const marks = (place: typeof PLACE): unknown[] => inventoryAt(vault.app, place).items.filter(({ name }) => name === 'Letter').map(({ by }) => by);
       fireEvent.click(within(row('Letter')).getByRole('button', { name: 'One Letter more' }));
       expect(marks(PLACE)).toEqual([ANA, undefined]);
-      const menu = (choice: string): void => {
-        fireEvent.keyDown(within(row('Letter')).getByRole('button', { name: 'Letter: actions' }), { key: 'Enter' });
-        fireEvent.click(screen.getByRole('menuitem', { name: choice }));
-      };
-      menu('Remove');
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Letter' }));
       expect(marks(PLACE)).toEqual([]);
       fireEvent.click(screen.getByText('Undo'));
       expect(marks(PLACE)).toEqual([ANA, undefined]);
-      menu('Move to Party');
+      choose('Move Letter to Party', 'All 2');
       expect([marks(PLACE), marks(PARTY)]).toEqual([[], [ANA, undefined]]);
     });
   });
@@ -236,12 +297,14 @@ describe('an inventory as the GM keeps it', () => {
     expect(screen.getAllByRole('option')[0]?.getAttribute('aria-selected')).toBe('true');
   });
 
-  it('adds an item written by hand with what the GM says of it', async () => {
+  it('adds an item written by hand with what the GM says of it, and shows it whatever was searched for', async () => {
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'axe' } });
     fireEvent.focus(screen.getByRole('combobox'));
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Torn letter' } });
     fireEvent.click(await screen.findByRole('option', { name: /Torn letter/ }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Value' }), { target: { value: '1 silver' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(inventoryAt(vault.app, PLACE).items.at(-1)).toMatchObject({ name: 'Torn letter', price: '1 silver', type: null });
+    expect(screen.getByRole('button', { name: 'Torn letter' })).toBeTruthy();
   });
 });

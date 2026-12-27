@@ -1,0 +1,51 @@
+import React, { useState } from 'react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { renderEntries, type ContextMenuEntry } from '../../../react/components/context-menu/AtlasContextMenu';
+import { LabelTooltip } from '../primitives/tooltip';
+import { useExclusiveDropdown } from '../primitives/useExclusiveDropdown';
+import { portalHost } from '../../../host/portalHost';
+
+interface EntriesMenuProps {
+  /** Tooltip and accessible name of the button; none for a button that says its name itself. */
+  label?: string;
+  /** What the menu offers; a function is asked once the menu opens. */
+  entries: ContextMenuEntry[] | (() => ContextMenuEntry[]);
+  align?: 'start' | 'end';
+  /** The button that opens it. */
+  children: React.ReactElement;
+}
+
+function Entries({ entries, onClose }: { readonly entries: EntriesMenuProps['entries']; readonly onClose: () => void }): React.ReactElement {
+  return <>{renderEntries(typeof entries === 'function' ? entries() : entries, onClose)}</>;
+}
+
+/** An Atlas menu below the button it is given. */
+export function EntriesMenu({ label, entries, align = 'end', children }: EntriesMenuProps): React.ReactElement {
+  const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
+  const { isOpen, setIsOpen, onCloseAutoFocus } = useExclusiveDropdown();
+  const button = <DropdownMenu.Trigger ref={setTrigger} asChild>{children}</DropdownMenu.Trigger>;
+
+  return (
+    <DropdownMenu.Root open={isOpen} onOpenChange={setIsOpen} modal={false}>
+      {label === undefined ? button : <LabelTooltip label={label}>{button}</LabelTooltip>}
+      <DropdownMenu.Portal container={trigger?.closest<HTMLElement>('[role="dialog"], .modal') ?? portalHost(trigger?.ownerDocument)}>
+        <DropdownMenu.Content
+          className="atlas-ctx-menu atlas-ctx-menu--dropdown"
+          side="bottom"
+          align={align}
+          sideOffset={4}
+          collisionPadding={8}
+          onCloseAutoFocus={(event) => {
+            onCloseAutoFocus(event);
+            // An entry that moved focus on (an input it opened) keeps it; the trigger takes it back only from nowhere.
+            const focused = trigger?.ownerDocument.activeElement;
+            if (focused && focused !== focused.ownerDocument.body && focused !== trigger && !focused.closest('[role="menu"]')) event.preventDefault();
+          }}
+          onEscapeKeyDown={(event) => event.stopPropagation()}
+        >
+          <Entries entries={entries} onClose={() => setIsOpen(false)} />
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}

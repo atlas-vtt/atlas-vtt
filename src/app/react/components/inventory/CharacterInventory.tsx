@@ -45,7 +45,9 @@ function CharacterInventory({ app, notePath, rowEnd }: CharacterNoteTabProps): R
   const selectId = useId();
   const owner = owners.find((candidate) => keyOf(candidate) === chosen) ?? owners[0];
   const place: InventoryPlace = { campaignId: owner?.campaignId ?? '', key: whose === 'party' ? PARTY_BOOK : owner?.characterId ?? '' };
-  const others = useCampaignInventories(app, place.campaignId).filter((other) => other.place.key !== place.key);
+  // From the party things go to this character first, then to the others.
+  const isOwn = ({ place: { key } }: OtherInventory): boolean => key === owner?.characterId;
+  const others = useCampaignInventories(app, place.campaignId).filter((other) => other.place.key !== place.key).sort((a, b) => Number(isOwn(b)) - Number(isOwn(a)));
   if (owner === undefined) return null;
   const several = new Set(owners.map(({ campaignId }) => campaignId)).size > 1;
   const choice = (
@@ -61,7 +63,7 @@ function CharacterInventory({ app, notePath, rowEnd }: CharacterNoteTabProps): R
       )}
       <SegmentedControl
         value={whose} onChange={setWhose} ariaLabel={t('inventory.whose')} className="atlas-inventory-whose__choice"
-        options={[{ value: 'own', label: owner.characterName }, { value: 'party', label: t('inventory.party') }]}
+        options={[{ value: 'own', label: t('inventory.player') }, { value: 'party', label: t('inventory.party') }]}
       />
     </div>
   );

@@ -1,6 +1,6 @@
 import type { App } from 'obsidian';
 import { editInventory, inventoryAt, moveBetweenInventories, type InventoryPlace } from '../../../campaigns/inventory/campaignInventories';
-import { editedPurse, type PurseRow } from '../../../online/protocol/index';
+import { editedPurse, mayEquip, withEquipped, type PurseRow } from '../../../online/protocol/index';
 import { newItemId, roomIn, withItems, withoutItems } from '../../../online/gm/book/bookHoldings';
 import type { StoredBook, StoredItem } from '../../../online/gm/book/bookStore';
 import { showNotice, showNoticeWithAction } from '../../../ui/notice';
@@ -24,6 +24,11 @@ export function changeQuantity(app: App, place: InventoryPlace, stack: HeldStack
     const { by: _by, ...item } = stack.item;
     return withItems(book, Array.from({ length: Math.min(change, roomIn(book)) }, (): StoredItem => ({ ...item, id: newItemId(), at: now })));
   });
+}
+
+/** Puts an item into a slot, whose own goes back among what is carried, or takes it off (null). */
+export function equipItem(app: App, place: InventoryPlace, item: string, slot: string | null): void {
+  editInventory(app, place, (book) => (mayEquip(book, item, slot) ? { ...book, equipped: withEquipped(book.equipped, item, slot) } : null));
 }
 
 /** Takes a stack out of an inventory, and offers to bring it back; offered again where there was no room for it. */
