@@ -106,6 +106,10 @@ const EXPECTED: Record<PreferenceName, Expected> = {
     empty: 'atlas:iron', malformed: { stored: { tokenRing: 42 }, reads: 'atlas:iron' },
     change: 'ring_1766400000000_fire', reads: 'ring_1766400000000_fire', stores: { tokenRing: 'ring_1766400000000_fire' }, again: { saves: false, notifies: 0 },
   },
+  recentRings: {
+    empty: [], malformed: { stored: { recentRings: ['atlas:oak', 7, '', null, 'atlas:oak'] }, reads: ['atlas:oak', null] },
+    change: ['atlas:oak', null], reads: ['atlas:oak', null], stores: { recentRings: ['atlas:oak', null] }, again: { saves: false, notifies: 0 },
+  },
   initiativeCompact: boolean('initiativeCompact', false),
   initiativeLayout: {
     empty: { fromTurn: true, dock: 'right', edges: ['right'], facesPlayers: false },

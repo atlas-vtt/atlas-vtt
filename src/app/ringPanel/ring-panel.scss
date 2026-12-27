@@ -458,12 +458,6 @@ $tile-figure: 62px;
   height: var(--input-height);
 }
 
-.atlas-default-ring {
-  flex: none;
-  width: 220px;
-  max-width: 100%;
-}
-
 // No token to wear one: the rings stay to look at, search and manage.
 .atlas-ring-tiles--off .atlas-ring-tile__figure,
 .atlas-ring-tiles--off .atlas-ring-tile__name {
