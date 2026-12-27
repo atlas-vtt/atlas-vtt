@@ -1,3 +1,4 @@
+import { foldText } from '../../../utils/foldText';
 import type { CommandOption } from './types';
 
 /** How well one query word matches one word of an option, best first; 0 is no match. */
@@ -11,10 +12,7 @@ const KEYWORD_WEIGHT = 0.6;
 const LEADS_LABEL = 6;
 const IN_LABEL = 3;
 
-/** Lower case, accents dropped, so "Héros" is found by "heros". */
-const normalise = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-
-const wordsOf = (text: string): string[] => normalise(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const wordsOf = (text: string): string[] => foldText(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /** Edits between two words, a swap of neighbours counting as one (optimal string alignment). */
 function editDistance(a: string, b: string): number {

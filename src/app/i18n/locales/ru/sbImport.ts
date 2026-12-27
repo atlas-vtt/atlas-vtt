@@ -19,7 +19,6 @@ export const sbImport: Translation = {
   'sbImport.added': 'Добавлен в импорт',
   'sbImport.inCollection': 'В {collections}',
   'sbImport.noMatch': 'Статблоков по запросу нет.',
-  'sbImport.noneFound': 'Заметок со статблоками не найдено. Включите разбор frontmatter в Fantasy Statblocks или добавьте в заметку блок statblock.',
   'sbImport.scanAgain': 'Сканировать снова',
   'sbImport.back': 'Назад к карточкам',
   'sbImport.loadingImages': 'Загрузка изображений…',

@@ -3,9 +3,6 @@ import type { Translation } from '../../types';
 export const measure = {
   "measure.shape.line": "Linea",
   "measure.popover": "Misurazione",
-  "measure.shape.ruler": "Righello",
-  "measure.shape.circle": "Cerchio",
-  "measure.shape.cone": "Cono",
   "measure.shape.square": "Quadrato",
   "measure.stopsAtWalls": "Si ferma ai muri",
   "measure.followsToken": "Segue il token",

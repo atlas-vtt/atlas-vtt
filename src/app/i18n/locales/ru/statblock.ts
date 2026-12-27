@@ -15,8 +15,6 @@ export const statblock: Translation = {
   'statblock.pipDamage': '{label}, урон: {n} из {max}',
   'statblock.pluginMissing': 'Установите и включите плагин Fantasy Statblocks, чтобы видеть статблоки.',
   'statblock.spellcasting': 'Использование заклинаний',
-  'statblock.traitDescription': 'описание черты',
-  'statblock.traitName': 'название черты',
   'statblock.valueN': 'значение {n}',
   'statblock.deletedUndo': 'Удалено: {what}. Нажмите {keys}, чтобы отменить.',
   'statblock.removedUndo': 'Убрано: {what}. Нажмите {keys}, чтобы отменить.',

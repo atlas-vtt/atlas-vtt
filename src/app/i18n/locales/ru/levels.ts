@@ -12,7 +12,6 @@ export const levels: Translation = {
   'levels.name': 'Название: {name}',
   'levels.bottom': 'Низ: {name}',
   'levels.top': 'Верх: {name}',
-  'levels.elevation': 'Высота',
   'levels.moveUp': 'Поднять {name} выше',
   'levels.moveDown': 'Опустить {name} ниже',
   'levels.changeImage': 'Сменить изображение карты: {name}',
@@ -57,7 +56,6 @@ export const levels: Translation = {
   'levels.stairsGoUp': 'Вверх на {name}',
   'levels.stairsGoDown': 'Вниз на {name}',
   'levels.stairsStay': 'Остаться на {name}',
-  'levels.stairsFollowed': '{token}: переход по лестнице на {name}',
   'levels.stairsTook': {
     one: '{count} токен перешёл по лестнице на {name}',
     few: '{count} токена перешли по лестнице на {name}',
@@ -71,7 +69,6 @@ export const levels: Translation = {
   'levels.roofChoose': 'Выбрать',
   'levels.roofReplace': 'Заменить',
   'levels.roofRemove': 'Убрать крышу: {name}',
-  'levels.roofHint': 'Рисуется поверх токенов. Там, где под крышей стоит отряд, она становится прозрачной.',
   'levels.pickRoof': 'Выберите крышу для уровня',
   'levels.roofs': 'Крыши',
   'levels.roofsHide': 'Скрыть крыши у себя; игроки свои по-прежнему видят',

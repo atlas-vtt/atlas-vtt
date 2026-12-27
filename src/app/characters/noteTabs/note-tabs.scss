@@ -64,6 +64,8 @@ $bar-height: var(--atlas-note-tabs-bar, calc(var(--input-height) + #{$spacing-s 
 
   // Only the view scrolls here. A scroller of the panel's own would have nothing to scroll and still keep the wheel.
   .atlas-note-tabs__panel {
+    // A search that finds little leaves its field where it is: a shorter page would let the view fall back.
+    min-height: atlas-view-height(75);
     overflow: visible;
   }
 }

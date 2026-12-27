@@ -28,4 +28,10 @@ describe('what a player shares with their GM', () => {
   it('names the quest a note is on', () => {
     expect(sharedIn({ notes: [note('n', 1, { title: '', quest: 'q1', shared: 'gm' })], pins: [] }, (id) => (id === 'q1' ? 'The crown' : undefined), OTHERS)[0]).toMatchObject({ title: '', quest: 'The crown' });
   });
+
+  it('says which folder a note lies in and where it stands in the player\'s own order, one never moved after the others', () => {
+    const book = { notes: [note('loose', 1, { shared: 'gm' }), note('second', 2, { shared: 'gm', place: 1, folder: 'People' }), note('first', 3, { shared: 'gm', place: 0 })], pins: [] };
+    const found = sharedIn(book, () => undefined, OTHERS);
+    expect([...found].sort((a, b) => (a.place ?? 0) - (b.place ?? 0)).map(({ id, folder }) => [id, folder])).toEqual([['first', undefined], ['second', 'People'], ['loose', undefined]]);
+  });
 });

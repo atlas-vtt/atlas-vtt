@@ -40,7 +40,6 @@ export const dungeon: Translation = {
   'dungeon.theme.cavern': 'Höhle',
   'dungeon.theme.forest': 'Wald',
   'dungeon.theme.refused.beside': 'Nicht verfügbar mit {tag}',
-  'dungeon.tags': 'Tags',
   'dungeon.view.more': 'Kartenoptionen',
   'dungeon.view.grid': 'Raster',
   'dungeon.view.grid.off': 'Aus',

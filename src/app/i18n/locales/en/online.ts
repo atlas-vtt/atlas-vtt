@@ -163,7 +163,6 @@ export const online = {
   'online.server.unreachable': 'The server could not be reached.',
   'online.share': 'Show this map to players',
   'online.showCode': 'Show code',
-  'online.signIn': 'Sign in',
   'online.signOut': 'Sign out',
   'online.start.openMap': 'Open an Atlas map tab first.',
   'online.start.otherLink': 'The server could not open this campaign\'s link. Try again later.',

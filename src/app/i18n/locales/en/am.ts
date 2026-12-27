@@ -10,7 +10,6 @@ export const am = {
   'am.folder.exists': 'A folder named "{name}" already exists in this location',
   'am.folder.moveTo': 'Move contents to "{name}"',
   'am.folder.moveToRoot': 'Move contents to the top level',
-  'am.folder.nameEmpty': 'Folder name cannot be empty',
   'am.folder.newName': 'Enter new folder name',
   'am.folder.newSubfolder': 'Create subfolder',
   'am.folder.renameTitle': 'Rename folder "{name}"',

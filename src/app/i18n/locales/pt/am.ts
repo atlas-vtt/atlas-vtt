@@ -10,7 +10,6 @@ export const am: Translation = {
   'am.folder.exists': 'Já existe uma pasta chamada "{name}" neste local',
   'am.folder.moveTo': 'Mover conteúdo para "{name}"',
   'am.folder.moveToRoot': 'Mover conteúdo para a raiz',
-  'am.folder.nameEmpty': 'O nome da pasta não pode ficar vazio',
   'am.folder.newName': 'Digite o novo nome da pasta',
   'am.folder.newSubfolder': 'Criar subpasta',
   'am.folder.renameTitle': 'Renomear pasta "{name}"',

@@ -2,7 +2,6 @@ import type { Message } from '../../types';
 
 /** The bar below the scene tabs while the player window is open: TrueScale and the table TV's quick actions. */
 export const playerBar = {
-  'playerBar.bar': 'Player window',
   'playerBar.fullScreen': 'Full screen on the TV',
   'playerBar.fullScreenHint': 'Fills your second screen with the player window',
   'playerBar.leaveFullScreen': 'Leave full screen',

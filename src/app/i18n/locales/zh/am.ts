@@ -10,7 +10,6 @@ export const am: Translation = {
   'am.folder.exists': '此位置已有名为「{name}」的文件夹',
   'am.folder.moveTo': '把内容移到「{name}」',
   'am.folder.moveToRoot': '把内容移到顶层',
-  'am.folder.nameEmpty': '文件夹名不能为空',
   'am.folder.newName': '输入新的文件夹名',
   'am.folder.newSubfolder': '创建子文件夹',
   'am.folder.renameTitle': '重命名文件夹「{name}」',

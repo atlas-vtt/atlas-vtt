@@ -7,7 +7,7 @@ interface Player {
   readonly name: string;
 }
 
-/** A note or pin a player shares with their GM, as text the player wrote: never read as Markdown, HTML or a link. */
+/** A note or pin a player shares with their GM. The body is the player's own words: `noteText` alone reads what is marked in it. */
 export interface SharedText {
   readonly id: string;
   /** Empty for one without a title. */
@@ -21,6 +21,10 @@ export interface SharedText {
   readonly pin?: PinKind;
   /** The quest a note is on. */
   readonly quest?: string;
+  /** The folder the player filed a note in. */
+  readonly folder?: string;
+  /** Where a note stands in the player's own order. */
+  readonly place?: number;
 }
 
 /** Who else reads what is shared so: a player who is none of `others` any more reads nothing. */
@@ -33,10 +37,12 @@ const readersOf = (shared: WritingShare, others: readonly Player[]): SharedText[
  * campaign's other players.
  */
 export function sharedIn(book: Pick<StoredBook, 'notes' | 'pins'>, questTitle: (id: string) => string | undefined, others: readonly Player[]): SharedText[] {
-  const notes = book.notes.flatMap(({ id, title, body, at, shared, quest }): SharedText[] => {
+  // One the player never moved stands after those they did, as on their page.
+  const inOrder = [...book.notes].sort((a, b) => (a.place ?? Infinity) - (b.place ?? Infinity) || 0);
+  const notes = inOrder.flatMap(({ id, title, body, at, shared, quest, folder }, place): SharedText[] => {
     if (shared === undefined || !readsShare(shared, GM_AUTHOR)) return [];
     const on = quest === undefined ? undefined : questTitle(quest);
-    return [{ id, title, body, at, readers: readersOf(shared, others), ...(on !== undefined && { quest: on }) }];
+    return [{ id, title, body, at, place, readers: readersOf(shared, others), ...(on !== undefined && { quest: on }), ...(folder !== undefined && { folder }) }];
   });
   const pins = book.pins.flatMap(({ id, title, body, kind, shared }): SharedText[] => (shared === undefined || !readsShare(shared, GM_AUTHOR) ? [] : [{ id, title, body, pin: kind, readers: readersOf(shared, others) }]));
   return [...notes.sort((a, b) => (b.at ?? 0) - (a.at ?? 0)), ...pins];

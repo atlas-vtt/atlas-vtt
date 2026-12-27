@@ -19,7 +19,6 @@ export const sbImport: Translation = {
   'sbImport.added': '已加入导入',
   'sbImport.inCollection': '在 {collections} 中',
   'sbImport.noMatch': '没有符合搜索的数据卡。',
-  'sbImport.noneFound': '没有找到数据卡笔记。请在 Fantasy Statblocks 中启用 frontmatter 解析，或在笔记里加入 statblock 代码块。',
   'sbImport.scanAgain': '重新扫描',
   'sbImport.back': '返回预览',
   'sbImport.loadingImages': '正在加载图片…',

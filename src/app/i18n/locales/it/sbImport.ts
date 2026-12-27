@@ -19,7 +19,6 @@ export const sbImport = {
   "sbImport.added": "Aggiunto all’importazione",
   "sbImport.inCollection": "In {collections}",
   "sbImport.noMatch": "Nessuno statblock corrisponde alla ricerca.",
-  "sbImport.noneFound": "Nessuna nota con statblock trovata. Attiva l’analisi del frontmatter in Fantasy Statblocks oppure aggiungi un blocco di codice statblock a una nota.",
   "sbImport.noneFoundInVault": "Nessuna nota con statblock trovata nel vault.",
   "sbImport.scanAgain": "Cerca di nuovo",
   "sbImport.back": "Torna alle anteprime",

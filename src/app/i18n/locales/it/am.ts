@@ -28,7 +28,6 @@ export const am = {
   "am.folder.exists": "Esiste già una cartella chiamata \"{name}\" in questa posizione",
   "am.folder.moveTo": "Sposta contenuti in \"{name}\"",
   "am.folder.moveToRoot": "Sposta contenuti al livello principale",
-  "am.folder.nameEmpty": "Il nome della cartella non può essere vuoto",
   "am.folder.newName": "Inserisci il nuovo nome della cartella",
   "am.folder.newSubfolder": "Crea sottocartella",
   "am.folder.renameTitle": "Rinomina cartella \"{name}\"",

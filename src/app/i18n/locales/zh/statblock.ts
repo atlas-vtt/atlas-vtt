@@ -14,8 +14,6 @@ export const statblock: Translation = {
   'statblock.pipDamage': '{label}伤害 {n} / {max}',
   'statblock.pluginMissing': '请安装并启用 Fantasy Statblocks 插件以预览数据卡。',
   'statblock.spellcasting': '施法',
-  'statblock.traitDescription': '特质描述',
-  'statblock.traitName': '特质名称',
   'statblock.valueN': '数值 {n}',
   'statblock.addToNextRoll': '把 {name} 加到下次掷骰',
   'statblock.addsToRolls': '加到下次掷骰',

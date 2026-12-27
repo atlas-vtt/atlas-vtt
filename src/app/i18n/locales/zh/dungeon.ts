@@ -40,7 +40,6 @@ export const dungeon: Translation = {
   'dungeon.theme.cavern': '洞窟',
   'dungeon.theme.forest': '森林',
   'dungeon.theme.refused.beside': '与{tag}不可同时使用',
-  'dungeon.tags': '标签',
   'dungeon.view.more': '地图选项',
   'dungeon.view.grid': '网格',
   'dungeon.view.grid.off': '关闭',

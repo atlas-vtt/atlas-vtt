@@ -10,7 +10,6 @@ export const am: Translation = {
   'am.folder.exists': 'Un dossier nommé « {name} » existe déjà à cet emplacement',
   'am.folder.moveTo': 'Déplacer le contenu vers « {name} »',
   'am.folder.moveToRoot': 'Déplacer le contenu à la racine',
-  'am.folder.nameEmpty': 'Le nom du dossier ne peut pas être vide',
   'am.folder.newName': 'Saisissez le nouveau nom du dossier',
   'am.folder.newSubfolder': 'Créer un sous-dossier',
   'am.folder.renameTitle': 'Renommer le dossier « {name} »',

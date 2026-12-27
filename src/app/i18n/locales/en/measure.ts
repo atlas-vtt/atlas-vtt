@@ -2,9 +2,6 @@ import type { Message } from '../../types';
 
 export const measure = {
   'measure.popover': 'Measurement',
-  'measure.shape.ruler': 'Ruler',
-  'measure.shape.circle': 'Circle',
-  'measure.shape.cone': 'Cone',
   'measure.shape.square': 'Square',
   'measure.shape.line': 'Line',
   'measure.stopsAtWalls': 'Stops at walls',

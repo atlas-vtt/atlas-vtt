@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownWideNarrow, Search } from 'lucide-react';
+import { ArrowDownWideNarrow } from 'lucide-react';
 import { TooltipProvider } from '../../../packages/components/primitives/tooltip';
 import { t } from '../../../i18n';
+import { ItemGlyph } from './ItemGlyph';
+import { kindGlyph } from './itemGlyphs';
 import { EVERYTHING, KindStrip } from './KindStrip';
+import { SearchField } from './SearchField';
 import { SectionHeading } from './SectionHeading';
 import { ItemRow, type ItemRowActions } from './ItemRow';
 import { foundRows, kindsOf, orderedRows, type HeldStack, type InventoryRow, type RowOrder } from './inventoryRows';
@@ -14,6 +17,8 @@ interface InventoryListProps extends ItemRowActions {
   /** The way to add an item, beside the search; an item added calls `showAll`, or a filter could hide it. */
   readonly add: (showAll: () => void) => React.ReactNode;
 }
+
+const itemKindGlyph = (kind: string): React.JSX.Element => <ItemGlyph name={kindGlyph(kind)} />;
 
 /** What an inventory holds, worn or carried: searched, by kind, and in the order its headings give. */
 export function InventoryList({ rows, headingId, add, wear, ...actions }: InventoryListProps): React.JSX.Element {
@@ -58,13 +63,10 @@ export function InventoryList({ rows, headingId, add, wear, ...actions }: Invent
     <TooltipProvider delayDuration={400}>
       <SectionHeading id={headingId}>{t('inventory.items')}</SectionHeading>
       <div className="atlas-inventory-tools">
-        <label className="atlas-inventory-search">
-          <Search aria-hidden="true" />
-          <input type="search" value={query} placeholder={t('inventory.search')} aria-label={t('inventory.search')} spellCheck={false} disabled={rows.length === 0} onChange={(event) => setQuery(event.currentTarget.value)} />
-        </label>
+        <SearchField value={query} onChange={setQuery} label={t('inventory.search')} disabled={rows.length === 0} />
         {add(showAll)}
       </div>
-      {choosable && <KindStrip kinds={kinds} all={found.length} chosen={picked} onChoose={setPicked} />}
+      {choosable && <KindStrip kinds={kinds} all={found.length} chosen={picked} onChoose={setPicked} label={t('inventory.filter')} more={t('inventory.moreKinds')} glyph={itemKindGlyph} />}
       {shown.length === 0 ? (
         <p className="atlas-inventory__empty">{rows.length === 0 ? t('inventory.empty') : t('inventory.nothingFound')}</p>
       ) : (

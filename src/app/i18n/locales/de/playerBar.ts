@@ -1,7 +1,6 @@
 import type { Translation } from '../../types';
 
 export const playerBar: Translation = {
-  'playerBar.bar': 'Spielerfenster',
   'playerBar.fullScreen': 'Vollbild auf dem Fernseher',
   'playerBar.fullScreenHint': 'Füllt deinen zweiten Bildschirm mit dem Spielerfenster',
   'playerBar.leaveFullScreen': 'Vollbild beenden',
