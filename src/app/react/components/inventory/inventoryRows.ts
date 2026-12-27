@@ -52,10 +52,22 @@ export function orderedRows(rows: readonly InventoryRow[], order: RowOrder): Inv
   return [...rows].sort((a, b) => (order === 'rarity' ? step(b) - step(a) : 0) || a.stack.item.name.localeCompare(b.stack.item.name));
 }
 
-/** The kinds of the rows, each once and by name, with how many of `found` are of it. */
-export function kindsOf(rows: readonly InventoryRow[], found: readonly InventoryRow[]): { readonly kind: string; readonly count: number }[] {
+/** A kind of item, how many there are of it, and of each rarity among them. */
+export interface ItemKind {
+  readonly kind: string;
+  readonly count: number;
+  readonly rarities: readonly { readonly rarity: string; readonly count: number }[];
+}
+
+/** The kinds of the rows, each once and by name, with how many of `found` are of it; its rarities, the most first. */
+export function kindsOf(rows: readonly InventoryRow[], found: readonly InventoryRow[]): ItemKind[] {
   const kinds = [...new Set(rows.flatMap(({ stack: { item } }) => item.type ?? []))].sort((a, b) => a.localeCompare(b));
-  return kinds.map((kind) => ({ kind, count: found.filter(({ stack }) => stack.item.type === kind).length }));
+  return kinds.map((kind) => {
+    const inside = found.filter(({ stack }) => stack.item.type === kind);
+    const counts = new Map<string, number>();
+    for (const { stack: { item: { rarity } } } of inside) if (rarity !== null) counts.set(rarity, (counts.get(rarity) ?? 0) + 1);
+    return { kind, count: inside.length, rarities: [...counts].sort((a, b) => b[1] - a[1]).map(([rarity, count]) => ({ rarity, count })) };
+  });
 }
 
 /** The names systems give what an item weighs. */

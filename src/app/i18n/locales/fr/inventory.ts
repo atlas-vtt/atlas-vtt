@@ -10,6 +10,8 @@ export const inventory: Translation = {
   'inventory.all': 'Tout',
   'inventory.search': 'Chercher dans l’inventaire',
   'inventory.filter': 'Filtrer l’inventaire',
+  'inventory.moreKinds': 'Plus de types',
+  'inventory.removeCut': 'Retirer le filtre {label}',
   'inventory.nothingFound': 'Rien trouvé.',
   'inventory.equip': 'Équiper {item}',
   'inventory.takeOff': 'Déséquiper {item}',

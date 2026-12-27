@@ -10,6 +10,8 @@ export const inventory: Translation = {
   'inventory.all': '全部',
   'inventory.search': '搜索背包',
   'inventory.filter': '筛选背包',
+  'inventory.moreKinds': '更多种类',
+  'inventory.removeCut': '取消筛选“{label}”',
   'inventory.nothingFound': '没有找到。',
   'inventory.equip': '装备{item}',
   'inventory.takeOff': '卸下{item}',
