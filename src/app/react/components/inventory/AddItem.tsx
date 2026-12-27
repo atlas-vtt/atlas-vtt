@@ -159,7 +159,7 @@ export function AddItem({ app, collections, room, onAdd }: AddItemProps): React.
         }}
       />
       {/* The keys that choose an item and add it do so from the number too. */}
-      <div className="atlas-inventory-add__quantity" onFocus={() => setOpen(true)} onKeyDown={(event) => event.target instanceof HTMLInputElement && keys.current?.(event)}>{quantity}</div>
+      <div className="atlas-inventory-add__quantity" onFocus={() => setOpen(true)} onKeyDown={(event) => (event.target as HTMLElement).matches('input') && keys.current?.(event)}>{quantity}</div>
       {open && (
         <FoundItems
           app={app} collections={collections} query={query} listId={listId} keys={keys}
