@@ -8,6 +8,7 @@ import { createStore } from 'zustand/vanilla';
 import { subscribeWithSelector } from 'zustand/middleware';
 import { createTabMetaStore } from '../../src/app/stores/tabMetaStore';
 import { playerWindowStore, resetPlayerWindowStore } from '../../src/app/stores/playerWindowStore';
+import { tableControlsStore } from '../../src/app/stores/tableControlsStore';
 import { SettingsService } from '../../src/app/services/SettingsService';
 import type { PlayerFrameSource } from '../../src/app/services/PlayerFrameMirror';
 import { RenderScheduler } from '../../src/app/pixi/RenderScheduler';
@@ -51,6 +52,7 @@ vi.mock('../../src/app/services/PlayerWindowService', async () => {
     attachToView = serviceMock.attachToView;
     freezeCamera = serviceMock.freezeCamera;
     getWindow = serviceMock.getWindow;
+    isTrueScale = (): boolean => false;
     ownsView = () => false;
     holdCurrentFrame = serviceMock.holdCurrentFrame;
     releaseHeldFrame = serviceMock.releaseHeldFrame;
@@ -331,12 +333,16 @@ describe('PlayerWindowPresenter', () => {
       isClosed: false,
     };
     const app = deviceApp([{ view }]);
+    serviceMock.freezeCamera.mockImplementationOnce(() => playerWindowStore.setState({ isFrozen: true }));
 
     await restorePlayerWindow(app, player as LocalPlayerView);
 
     expect(serviceMock.openLeaf).not.toHaveBeenCalled();
     expect(serviceMock.attachToView).toHaveBeenCalledWith(player, frameSourceFor(view.atlasStore), { tabId: tavern, filePath: 'maps/tavern.md' });
     expect(serviceMock.freezeCamera).toHaveBeenCalledWith({ centerX: 10, centerY: 20, scale: 2 });
+    // The pause that froze it is back too, so players may not move their tokens
+    expect(tableControlsStore.getState().paused).toBe(true);
+    tableControlsStore.setState({ paused: false });
     expect(view.tabMetaStore.getState().activeTabId).toBe(dungeon);
     // A window saved before the presented scene was kept on its own brings its scene along
     expect(presentedSceneOf(app).get()).toEqual({ tabId: tavern, filePath: 'maps/tavern.md' });

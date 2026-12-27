@@ -3,7 +3,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 export interface PlayerWindowState {
   isOpen: boolean;
   isFrozen: boolean;
-  /** Whether the window stands still because play is paused; a freeze of the GM's own outlasts the pause. */
+  /** Whether the window stands still because the player view is paused, not on a frame the GM pinned it to. */
   frozenByPause: boolean;
   /**
    * Scene tab whose map the open player window shows, or null while it is closed. The scene

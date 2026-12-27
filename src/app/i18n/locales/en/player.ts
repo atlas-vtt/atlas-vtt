@@ -1,10 +1,8 @@
 import type { Message } from '../../types';
 
 export const player = {
-  'player.frozen': 'Play paused',
-  'player.unfrozen': 'Play goes on',
-  'player.windowFrozen': 'Player window frozen',
-  'player.windowFollows': 'The player window follows you again',
+  'player.frozen': 'Player view paused',
+  'player.unfrozen': 'Player view playing again',
   'player.nothingToFreeze': 'Players are not shown this scene yet',
   'player.notOpen': 'Player window is not open',
   'player.isMain': 'Error: Player window is the main window',

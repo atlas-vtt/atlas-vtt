@@ -10,24 +10,31 @@ export function setTableCurtain(down: boolean): void {
   PlayerWindowService.getInstance()?.setCurtain(down);
 }
 
-/** Whether play is paused for everyone at the table (`setTablePaused`). */
-export function isTablePaused(): boolean {
-  return tableControlsStore.getState().paused;
-}
-
-/** The open player window whose camera the freeze and the pause hold; none while TrueScale pins it on its frame. */
-function freezableWindow(): PlayerWindowService | null {
+/** The open player window whose camera a pause holds; none while TrueScale pins it on its frame. */
+function pausableWindow(): PlayerWindowService | null {
   const service = PlayerWindowService.getInstance();
   return service?.isWindowOpen() && !service.isTrueScale() ? service : null;
 }
 
+/** Whether the player window stands still other than on TrueScale's frame. */
+function windowStandsStill(): boolean {
+  return playerWindowStore.getState().isFrozen && pausableWindow() !== null;
+}
+
 /**
- * Pauses play or lets it go on: players may not move their tokens, online or on the player window, and
- * the player window's camera stands still meanwhile (TrueScale holds it on its frame anyway). A window
- * the GM froze stays frozen when play goes on (`setWindowFrozen`).
+ * Whether the player view is paused for everyone at the table (`setTablePaused`). A window pinned some other
+ * way counts too, such as by TrueScale before it was switched off: the pause's button is what lets it go.
+ */
+export function isTablePaused(): boolean {
+  return tableControlsStore.getState().paused || windowStandsStill();
+}
+
+/**
+ * Pauses the player view or lets it go on: the player window's camera stands still (TrueScale holds it on
+ * its frame anyway) and players may not move their tokens, online or on the player window.
  */
 export function setTablePaused(paused: boolean): void {
-  const window = freezableWindow();
+  const window = pausableWindow();
   if (paused && window && !window.isFrozen()) {
     window.freezeCamera();
     playerWindowStore.setState({ frozenByPause: window.isFrozen() });
@@ -37,8 +44,8 @@ export function setTablePaused(paused: boolean): void {
       return;
     }
   }
-  // TrueScale may have been switched on since: the pause's own hold goes all the same
-  if (!paused && playerWindowStore.getState().frozenByPause) PlayerWindowService.getInstance()?.unfreezeCamera();
+  // TrueScale may have been switched on since: the pause's own hold goes all the same, a pin of TrueScale's stays
+  if (!paused && (window || playerWindowStore.getState().frozenByPause)) PlayerWindowService.getInstance()?.unfreezeCamera();
   tableControlsStore.setState({ paused });
   showNotice(t(paused ? 'player.frozen' : 'player.unfrozen'));
 }
@@ -47,32 +54,11 @@ export function toggleTablePause(): void {
   setTablePaused(!isTablePaused());
 }
 
-/** Whether the GM froze the player window: its camera stands still by their own word, not only for a pause. */
-export function isWindowFrozen(): boolean {
-  const { isFrozen, frozenByPause } = playerWindowStore.getState();
-  return isFrozen && !frozenByPause;
-}
-
-/**
- * Freezes the player window on the part of the map it shows, or lets it follow the GM again. Play goes
- * on: tokens still move in its picture, and online players and phone remotes still move theirs. While
- * play is paused the window stands still either way, and this says whether it does afterwards.
- */
-export function setWindowFrozen(frozen: boolean): void {
-  const window = freezableWindow();
-  if (!window || frozen === isWindowFrozen()) return;
-  if (window.isFrozen() && isTablePaused()) {
-    playerWindowStore.setState({ frozenByPause: !frozen });
-    return;
-  }
-  if (frozen) window.freezeCamera();
-  else window.unfreezeCamera();
-  if (frozen && !window.isFrozen()) showNotice(t('player.nothingToFreeze'));
-  else showNotice(t(frozen ? 'player.windowFrozen' : 'player.windowFollows'));
-}
-
-export function toggleWindowFreeze(): void {
-  setWindowFrozen(!isWindowFrozen());
+/** A window Obsidian brings back on a frozen camera was paused before the reload: players may not move their tokens yet either. */
+export function restoreTablePause(): void {
+  if (!windowStandsStill()) return;
+  playerWindowStore.setState({ frozenByPause: true });
+  tableControlsStore.setState({ paused: true });
 }
 
 /** The GM chose the play mode for the table to come, or a saved table brought its own back: the player window no longer chooses it. */
