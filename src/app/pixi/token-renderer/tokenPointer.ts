@@ -1,9 +1,10 @@
-import type { FederatedPointerEvent } from 'pixi.js';
+import { Container, type FederatedPointerEvent } from 'pixi.js';
 import type { Viewport } from 'pixi-viewport';
 import type { ViewAtlasStore } from '../../storeFactory';
 import { isModHeld } from '../../keyboard/modKey';
 import { levelObjects } from '../../levels/levelObjects';
 import { mapTokens } from '../../tokens/offMap';
+import { TOKEN_UI_Z_INDEX } from '../TokenControlsUI';
 import type { TokenPointer } from '../pointer/mapLayers';
 import type { InteractionController } from './InteractionController';
 import type { UIManager } from './UIManager';
@@ -31,8 +32,15 @@ export function tokenPointer({ store, viewport, hitTest, interaction, ui }: Toke
     ui.setHoverState(shown ? tokenId : null, shown && event ? isModHeld(event) : false);
   };
 
+  const covered = ({ target }: FederatedPointerEvent): boolean => {
+    let part = target instanceof Container ? target : null;
+    while (part && part.parent !== viewport) part = part.parent;
+    return part !== null && part.zIndex >= TOKEN_UI_Z_INDEX;
+  };
+
   return {
     hitTest,
+    covered,
     press: (tokenId, event) => interaction.handleViewportTokenPointerDown(tokenId, event),
     offersMenu: () => !interaction.isPlayerView,
     hover: (tokenId, event) => hover(tokenId, event, true),

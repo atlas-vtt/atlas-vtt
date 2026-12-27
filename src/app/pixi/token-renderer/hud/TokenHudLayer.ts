@@ -6,6 +6,7 @@ import type { ViewAtlasState } from '../../../storeFactory';
 import type { BaseToken, Character } from '../../../types';
 import type { ConditionDefinition } from '../../../types/collectionSettingsTypes';
 import { TokenUIRenderer } from '../../TokenUIRenderer';
+import { MAP_LAYER_Z } from '../../mapLayerOrder';
 import { destroyTree } from '../../utils/destroyTree';
 import { HudRoom } from './HudRoom';
 import type { PanelReach } from './panelSide';
@@ -56,6 +57,11 @@ export class TokenHudLayer {
   private pointed: { readonly tokenId: string; readonly withModifier: boolean } | null = null;
   /** The tokens the viewer does not see, also before they have a HUD. */
   private readonly unseen = new Set<string>();
+  /**
+   * Where the HUD of a token being read lies while the pointer is on it: a view with buttons of its own over its
+   * tokens puts this above them. In a view that does not, it stays with the others.
+   */
+  readonly front = new Container({ label: 'readTokenHud', isRenderGroup: true, sortableChildren: true, zIndex: MAP_LAYER_Z.readTokenHud, eventMode: 'none', interactiveChildren: false });
 
   constructor(readonly container: Container, private readonly view: TokenHudView) {
     container.sortableChildren = true;
@@ -151,6 +157,7 @@ export class TokenHudLayer {
     this.room.destroy();
     this.container.removeFromParent();
     destroyTree(this.container);
+    destroyTree(this.front);
   }
 
   private make(tokenId: string): Hud {
@@ -163,6 +170,11 @@ export class TokenHudLayer {
     ui.zoomProvider = () => view.zoom();
     ui.finger = () => view.finger();
     ui.standsOver = (reach) => view.standsOver(hud.y, reach);
+    ui.onRead = (above) => {
+      const container = ui.getContainer();
+      // One the view has lent to a layer of its own is that layer's to place
+      if (this.front.parent && (container.parent === this.container || container.parent === this.front)) (above ? this.front : this.container).addChild(container);
+    };
     ui.setPilePlace(this.piled.get(tokenId) ?? 0);
     view.made?.(tokenId, ui);
     this.huds.set(tokenId, hud);

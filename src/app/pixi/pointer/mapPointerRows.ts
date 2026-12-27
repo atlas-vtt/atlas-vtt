@@ -168,7 +168,7 @@ export const MAP_POINTER_ROWS: readonly PointerRow[] = [
         tokens.preview(above === 'pins' ? null : tokens.hitTest(at.x, at.y), at.event);
         return null;
       }
-      const tokenId = above ? null : tokens.hitTest(at.x, at.y);
+      const tokenId = above || tokens.covered(at.event) ? null : tokens.hitTest(at.x, at.y);
       const bar = above ? null : tokens.barAt(at.x, at.y);
       tokens.hover(tokenId, at.event);
       tokens.hoverBar(bar);

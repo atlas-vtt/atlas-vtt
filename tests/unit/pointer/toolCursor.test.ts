@@ -57,6 +57,7 @@ function mapWith(initial: Tool): Map {
   pointer.attach('pins', { hitTest: (x, y) => (near(PIN, x, y) ? 'pin-1' : null), press: () => undefined, hover: () => undefined });
   pointer.attach('tokens', {
     hitTest: (x, y) => (near(TOKEN, x, y) ? 'token-1' : null),
+    covered: () => false,
     press: () => null,
     offersMenu: () => true,
     hover: () => undefined,

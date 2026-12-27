@@ -146,6 +146,8 @@ export class UIManager {
       this.tokenRotationUI.setResizeUI(this.tokenResizeUI);
     }
     
+    this.viewport.addChild(this.huds.front);
+
     // Set up subscriptions
     this.setupSubscriptions();
   }
@@ -416,6 +418,7 @@ export class UIManager {
   getGmViewLayers(): LayerVisibility[] {
     return [
       { layer: this.uiContainer, visible: true },
+      { layer: this.huds.front, visible: true },
       ...(this.playerHuds ? [{ layer: this.playerHuds.container, visible: false }] : []),
       ...this.huds.entries().map(([, ui]) => ({ layer: ui.getContainer(), visible: ui.showsContent })),
     ];
@@ -458,6 +461,7 @@ export class UIManager {
     ];
     return [
       { layer: this.uiContainer, visible: false },
+      { layer: this.huds.front, visible: false },
       { layer: huds.container, visible: true },
       ...dmControls.map(layer => ({ layer, visible: false })),
     ];

@@ -207,6 +207,12 @@ export class TokenUIRenderer implements HudInRoom {
    * measures this one again.
    */
   public onExtentChange: (() => void) | null = null;
+  /**
+   * A token that is hovered and not selected is read above all the map's other UI, the selected token's buttons
+   * included (`true`), until its panel has gone again or it is selected itself (`false`).
+   */
+  public onRead: ((above: boolean) => void) | null = null;
+  private readAbove = false;
   
 
   /** Bar value changes animate on `ticker`, in step with the frames it renders; `doc` is the document of the canvas it is drawn on. */
@@ -868,7 +874,7 @@ export class TokenUIRenderer implements HudInRoom {
   private moveTo(transition: ValueTransition, target: number): void {
     if (target === transition.targetValue) return;
     if (prefersReducedMotion(this.doc.body)) transition.jumpTo(target);
-    else transition.animateTo(target);
+    else transition.animateTo(target, () => this.restack());
     this.housePanel();
     if (transition === this.opening || transition === this.pointed) {
       this.restack();
@@ -1046,6 +1052,11 @@ export class TokenUIRenderer implements HudInRoom {
     // Among those of one height on the map the pile's order holds
     if (lifted === 0 && this.showsThinBars()) this.container.zIndex = CROWDED_RAISE - this.crowdedAt + this.pilePlace / SELECTED_RAISE;
     else this.container.zIndex = this.pilePlace + lifted;
+    const shows = this.isRead() || (this.readAbove && Math.max(this.opening.value, this.pointed.value) > 0);
+    const above = !this.isSelected && shows;
+    if (above === this.readAbove) return;
+    this.readAbove = above;
+    this.onRead?.(above);
   }
 
   /** `alone`: the token is all that is selected, and gets its panel and controls. */

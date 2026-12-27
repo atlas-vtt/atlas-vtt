@@ -45,6 +45,7 @@ export function mapPointerDriver(world: PointerWorld): PointerDriver & { destroy
   pointer.attach('groupFrame', { contains: f.groupFrame });
   pointer.attach('tokens', {
     hitTest: f.tokens.hitTest,
+    covered: () => false,
     press: f.tokens.press,
     offersMenu: () => !world.current.playerView,
     hover: (id) => {
