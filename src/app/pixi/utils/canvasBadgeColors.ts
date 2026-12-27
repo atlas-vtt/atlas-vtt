@@ -41,7 +41,6 @@ interface Palette {
   readonly surface: CanvasSurfaceColors;
   readonly emphasised: CanvasSurfaceColors;
   readonly pressed: CanvasSurfaceColors;
-  readonly held: CanvasSurfaceColors;
   readonly groove: number;
   readonly restingGroove: number;
 }
@@ -78,13 +77,12 @@ export function tellCanvasTheme(theme: CanvasTheme | null): void {
 }
 
 function readPalette(): Palette {
-  const { dark, face: background, ink: stroke, mono: ink, accent } = canvasTheme();
+  const { dark, face: background, ink: stroke, mono: ink } = canvasTheme();
   return {
     badge: { background, stroke },
     surface: { face: background, border: mixColor(background, ink, borderOpacity.default) },
     emphasised: { face: mixColor(background, ink, HOVER_WASH), border: mixColor(background, ink, borderOpacity.strong) },
     pressed: { face: mixColor(background, ink, PRESS_WASH), border: mixColor(background, ink, 0.45) },
-    held: { face: accent, border: mixColor(accent, ink, borderOpacity.strong) },
     groove: mixColor(background, ink, dark ? 0.12 : 0.15),
     restingGroove: mixColor(background, ink, dark ? 0.2 : 0.18),
   };
@@ -96,12 +94,12 @@ export function canvasBadgeColors(): Readonly<CanvasBadgeColors> {
 }
 
 /** How a raised part answers the pointer. */
-export type SurfaceState = 'rest' | 'over' | 'pressed' | 'held';
+export type SurfaceState = 'rest' | 'over' | 'pressed';
 
-/** The colours of `atlas-elevated-surface`: its face and its hairline; under the pointer and under a press both step nearer the ink, and what is held and dragged is lit in the theme's accent, as a toolbar's tool in hand. */
+/** The colours of `atlas-elevated-surface`: its face and its hairline; under the pointer, and pressed or held, both step nearer the ink, never into the accent. */
 export function canvasSurfaceColors(state: SurfaceState = 'rest'): CanvasSurfaceColors {
-  const { surface, emphasised, pressed, held } = palette();
-  return { rest: surface, over: emphasised, pressed, held }[state];
+  const { surface, emphasised, pressed } = palette();
+  return { rest: surface, over: emphasised, pressed }[state];
 }
 
 /** The empty part of a gauge: a step from the theme's face towards its ink, a larger one for a bar over the map (`overMap`), which may lie on a token's dark rim. A fill too near it in lightness gets a mark at its end (`gaugeEndMark`). */

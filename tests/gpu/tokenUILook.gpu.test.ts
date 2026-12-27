@@ -94,4 +94,24 @@ describe('the look of a token\'s bars and buttons', () => {
     expect(at(0, 0)[0]).toBeLessThan(quiet);
     expect(near(at(24, 0), NOTHING)).toBe(true);
   });
+
+  it.each([['theme-dark', '#1e1e1e', '#dadada', '#ffffff'], ['theme-light', '#ffffff', '#222222', '#000000']])('gives a button that is held the grey of a pressed - or + on a panel, whatever the accent (%s)', async (theme, face, ink, mono) => {
+    document.body.className = theme;
+    document.body.setAttribute('style', `--interactive-accent: #ff0000; --background-primary: ${face}; --text-normal: ${ink}; --mono-100: ${mono}`);
+    const { world, at } = await stage();
+    const beside = (button: MapButton): Pixel => {
+      world.removeChildren();
+      world.addChild(new MapButton('plus', 20), button);
+      // Off the signs, whose strokes lie on the axes
+      return at(5, 5);
+    };
+    const pressed = new MapButton('minus', 10, { onPanel: true });
+    pressed.setPressed(true);
+    const held = new MapButton('minus', 10);
+    const rest = beside(held);
+    held.setHeld(true);
+    const lit = beside(held);
+    expect(near(lit, beside(pressed))).toBe(true);
+    expect(near(lit, rest)).toBe(false);
+  });
 });

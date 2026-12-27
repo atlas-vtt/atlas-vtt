@@ -159,7 +159,8 @@ export class GroupRotateButton {
   /** Paints the disc and glyph again in the current theme. */
   paint(): void {
     this.paintedInk = canvasBadgeColors().stroke;
-    this.handle.setEmphasised(this.hovered || this.held);
+    this.handle.setEmphasised(this.hovered);
+    this.handle.setHeld(this.held);
     this.handle.paint();
     this.handle.scale.set(this.held ? 0.94 : 1);
     if (this.label) this.label.view.visible = false;

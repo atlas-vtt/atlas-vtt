@@ -1,6 +1,5 @@
 import { CanvasSource, Container, Graphics, Sprite, Texture } from 'pixi.js';
-import { contrastRatio } from '../styles/designTokens';
-import { canvasBadgeColors, canvasSurfaceColors } from './utils/canvasBadgeColors';
+import { canvasBadgeColors } from './utils/canvasBadgeColors';
 import { textureCanvas } from './utils/textureCanvas';
 import { discBox, drawFlat, drawRaisedDisc, UI_HAIRLINE } from './utils/uiParts';
 
@@ -25,9 +24,6 @@ const REST_ALPHA = 0.88;
 const PANEL_WELL = { rest: 0.11, over: 0.25, pressed: 0.36, share: 0.9 } as const;
 /** A pressed button gives way under the pointer. */
 const PRESSED_SCALE = 0.88;
-
-/** White on a colour that carries it, near-black on a pale one. */
-const inkOn = (color: number): number => (contrastRatio(color, 0xffffff) >= 2.6 ? 0xffffff : 0x171717);
 
 const glyphTextures = new Map<MapButtonGlyph, Texture>();
 
@@ -88,7 +84,7 @@ export class MapButton extends Container {
     this.paint();
   }
 
-  /** Keeps it lit in the accent, at its size, while what it was pressed for goes on: a drag. */
+  /** Keeps the colour of a pressed button, at its size, while what it was pressed for goes on: a drag. */
   setHeld(held: boolean): void {
     if (this.held === held) return;
     this.held = held;
@@ -115,11 +111,11 @@ export class MapButton extends Container {
     if (this.destroyed) return;
     const forward = this.emphasised || this.pressed || this.held;
     this.disc.clear();
-    if (!this.look.onPanel) drawRaisedDisc(this.disc, this.radius, this.held ? 'held' : this.pressed ? 'pressed' : this.emphasised ? 'over' : 'rest', this.look.hairline ?? UI_HAIRLINE);
+    if (!this.look.onPanel) drawRaisedDisc(this.disc, this.radius, this.held || this.pressed ? 'pressed' : this.emphasised ? 'over' : 'rest', this.look.hairline ?? UI_HAIRLINE);
     else drawFlat(this.disc, discBox(this.radius * PANEL_WELL.share), canvasBadgeColors().stroke, { disc: true, alpha: PANEL_WELL[this.pressed ? 'pressed' : this.emphasised ? 'over' : 'rest'] });
     this.glyph.texture = glyphTexture(this.shape) ?? Texture.EMPTY;
     this.glyph.setSize(2 * this.radius * GLYPH_SHARE);
-    this.glyph.tint = this.held && !this.look.onPanel ? inkOn(canvasSurfaceColors('held').face) : canvasBadgeColors().stroke;
+    this.glyph.tint = canvasBadgeColors().stroke;
     this.glyph.alpha = forward ? 1 : REST_ALPHA;
     for (const part of [this.disc, this.glyph]) if (this.pressed) part.scale.set(part.scale.x * PRESSED_SCALE, part.scale.y * PRESSED_SCALE);
     if (!this.pressed) this.disc.scale.set(1);
