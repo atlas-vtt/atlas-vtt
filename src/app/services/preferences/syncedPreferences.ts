@@ -103,6 +103,10 @@ export const SYNCED_PREFERENCES = {
    * lacks is kept (sync may bring its ring later); until then tokens wear iron.
    */
   tokenRing: whole('synced', 'tokenRing', (stored): string | null => (stored === null || (typeof stored === 'string' && stored !== '') ? stored : IRON_RING_ID)),
+  /** The default rings chosen last, the last of them first (null: no ring). Rings the library lacks are kept, as in `tokenRing`. */
+  recentRings: whole('synced', 'recentRings', (stored): readonly (string | null)[] => (
+    Array.isArray(stored) ? [...new Set(stored.filter((id): id is string | null => id === null || (typeof id === 'string' && id !== '')))] : []
+  )),
   /** The GM's tracker is a compact list without portraits. */
   initiativeCompact: flag('initiativeCompact', false),
   experimental,

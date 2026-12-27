@@ -71,14 +71,14 @@ describe('the default ring in Appearance', () => {
   it('names the ring as it is renamed, and the one tokens show once it is deleted', async () => {
     settings.set('tokenRing', 'ring_brass');
     render(<TokenRingRow app={app} />);
-    expect(screen.getByRole('button', { name: 'Default ring: Brass' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Brass', checked: true })).toBeTruthy();
     await act(async () => {
       library.update('ring_brass', { name: 'Gold' });
       await library.flush();
     });
-    expect(screen.getByRole('button', { name: 'Default ring: Gold' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Gold', checked: true })).toBeTruthy();
     await remove();
-    expect(screen.getByRole('button', { name: 'Default ring: Iron' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Iron', checked: true })).toBeTruthy();
   });
 });
 

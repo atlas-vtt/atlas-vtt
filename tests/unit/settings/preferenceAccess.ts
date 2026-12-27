@@ -121,6 +121,11 @@ export const PREFERENCE_ACCESS = {
     read: ({ settings }) => settings.get('tokenRing'),
     write: value<string | null>(({ settings }, ring) => settings.set('tokenRing', ring)),
   },
+  recentRings: {
+    store: 'synced', keys: ['recentRings'],
+    read: ({ settings }) => settings.get('recentRings'),
+    write: value<(string | null)[]>(({ settings }, rings) => settings.set('recentRings', rings)),
+  },
   initiativeCompact: {
     store: 'synced', keys: ['initiativeCompact'],
     read: ({ settings }) => settings.get('initiativeCompact'),

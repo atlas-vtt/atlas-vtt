@@ -44,6 +44,7 @@ const SETTINGS_FILE_KEYS = [
   'laserPointer',
   'localPlayerView',
   'onboarding',
+  'recentRings',
   'showChangelogOnUpdate',
   'sound',
   'soundRoots',
