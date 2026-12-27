@@ -1,7 +1,6 @@
 ## New
 
 - **Move tokens on the player window:** Players move the party's tokens right on the shared screen, by touch or mouse, several at once. Switch on "Players may move tokens" under Table settings. Walls hold, and you can undo every move.
-- **Freeze the player window:** It stays on its part of the map while you look elsewhere and play goes on. Pausing play is a button of its own.
 - **Movement limit:** "Limit how far players move" keeps a player's token within its speed on its turn in a fight. It is off until you switch it on, and never limits you.
 - **Followers:** Right-click a token and choose whom it follows. It comes along behind, never through walls and never up stairs.
 - **Inventory beside a character's note:** A tab shows what a character wears, carries and has in the purse, with or without a table running. Every slot and item has its picture. Put items on and take them off, search, filter by kind, and give things to players who are not there.
@@ -65,6 +64,7 @@
 
 ## Fixed
 
+- **Dice in a window out of sight:** The sound of a roll's result comes as the dice land, no longer seconds late when Atlas or a player's page is on another workspace, behind other windows or slow to draw.
 - **Hidden creatures:** Their turn no longer shows in the initiative players see, and a creature lit only by a hidden token stays hidden from players.
 - **Rolls of hidden creatures:** A roll from the statblock of a creature your players do not see no longer tells them what it was for, on the player window, online or in the table's log, also for a player who joins later.
 - **Bars for one side:** Bars you show only to the party or only to foes come and go at once when a token changes sides or goes to a player, on the player window, in the initiative list and online.

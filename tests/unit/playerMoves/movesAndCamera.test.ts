@@ -4,7 +4,7 @@ import type { MapView } from '../../../src/app/online/gm/mapView';
 import { playerMoveScene } from '../../../src/app/playerMoves/moveScene';
 import { SCENE_DIP_MS } from '../../../src/app/services/playerSceneFade';
 import { PlayerWindowService } from '../../../src/app/services/PlayerWindowService';
-import { setTableCurtain, setWindowFrozen } from '../../../src/app/services/tableControls';
+import { setTableCurtain } from '../../../src/app/services/tableControls';
 import { runUntracked } from '../../../src/app/stores/history';
 import { tableControlsStore } from '../../../src/app/stores/tableControlsStore';
 import { installPointerEvents } from '../../helpers/pointerEvents';
@@ -42,7 +42,7 @@ function frozenOnTheOgre(): MovingRig {
   rig.view.look({ centerX: 105, centerY: 105, scale: 1 });
   rig.service.presentCanvas(rig.view, 'scene-a', 'scene-a.atlasmap');
   rig.frame(0);
-  setWindowFrozen(true);
+  rig.service.freezeCamera();
   rig.view.look({ centerX: 900, centerY: 900, scale: 1 });
   rig.frame(20);
   const doc = rig.service.getWindow()!.document;
@@ -77,10 +77,10 @@ describe('a token carried on the player window when what players see goes', () =
   });
 
   const goes: readonly [string, (rig: MovingRig) => void][] = [
-    ['follows the GM again through a dip', () => setWindowFrozen(false)],
+    ['follows the GM again through a dip', (rig) => rig.service.unfreezeCamera()],
     ['follows the GM again at once', (rig) => {
       rig.settings.set('tableTv', { viewGlideMs: 0 });
-      setWindowFrozen(false);
+      rig.service.unfreezeCamera();
     }],
     ['is framed elsewhere at once', (rig) => {
       rig.settings.set('tableTv', { viewGlideMs: 0 });
@@ -108,7 +108,7 @@ describe('a token carried on the player window when what players see goes', () =
   it('is found by no press until the dip has shown the GM\'s view', () => {
     const rig = frozenOnTheOgre();
     rig.view.look({ centerX: 200, centerY: 105, scale: 1 });
-    setWindowFrozen(false);
+    rig.service.unfreezeCamera();
     const drag = (): void => {
       rig.point('pointerdown', 105, 105, [200, 105]);
       rig.point('pointermove', 245, 175, [200, 105]);

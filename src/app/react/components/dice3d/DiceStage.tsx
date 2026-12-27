@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { dieGeometry, faceIndexForValue, lyingHeight, REST_YAW, restingQuaternion } from '../../../dice3d/dieGeometry';
-import { LANDED_AT, makeDie, restImmediately, stepDie } from '../../../dice3d/dieMotion';
+import { LANDED_AT, makeDie, restImmediately, stepDie, type DieImpact } from '../../../dice3d/dieMotion';
+import { runThrow } from '../../../dice3d/throwClock';
 import { beginThrow, burstOf } from '../../../dice3d/throwChain';
 import type { Rng } from '../../../dice3d/dieTour';
 import { GLEAM, landingLight } from '../../../dice3d/throwLight';
@@ -76,8 +77,10 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
   const diceRef = useRef<StageDie[]>([]);
   /** Each die's own randomness while it flies (its jolts), drawn from the seed like the rest of the throw. */
   const stepRandoms = useRef<Rng[]>([]);
-  const frameRef = useRef<number | null>(null);
-  const lastRef = useRef(0);
+  /** Stops the running throw; null while none runs. */
+  const stopRef = useRef<(() => void) | null>(null);
+  /** What each die struck since the last frame drawn: sparks fly in frames, and the dice may take several steps between two. */
+  const struck = useRef<(DieImpact | undefined)[]>([]);
   const settledRef = useRef(false);
   // A stage may only stop its own flight. Zero belongs to no throw.
   const flightRef = useRef(0);
@@ -122,6 +125,8 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
   const paint = useCallback((): void => {
     const renderer = rendererRef.current;
     if (!renderer) return;
+    diceRef.current.forEach((die, i) => { die.anim.impact = struck.current[i] ?? die.anim.impact; });
+    struck.current = [];
     const resting = diceRef.current.filter((die) => die.anim.phase === 'rest');
     const lying = resting.length === diceRef.current.length && resting.length > 0;
     const rested = lying ? Math.min(...resting.map((die) => die.anim.restFor)) : 0;
@@ -131,7 +136,7 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
     renderer.render(diceRef.current, emphasis, crit, dim);
   }, [crit, speed, reduced]);
 
-  /** One frame on. Returns whether anything is left to do. */
+  /** One step on. Returns whether anything is left to do. */
   const advance = useCallback((dt: number): boolean => {
     for (const [i, die] of diceRef.current.entries()) {
       const wasResting = die.anim.phase === 'rest';
@@ -141,6 +146,7 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
         flightRef.current = rollStart(die.anim.tour.duration * LANDED_AT / speed);
       }
       const hit = die.anim.impact;
+      if (hit && struck.current[i]?.kind !== 'settle') struck.current[i] = hit;
       if (hit?.kind === 'settle') pendingLandings.current--;
       if (hit && !wasResting && !muted) {
         const pan = Math.max(-1, Math.min(1, hit.at[0] / die.anim.stage[0]));
@@ -173,20 +179,8 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
   const start = useCallback((): void => {
     const holder = holderRef.current;
     const win = holder ? getDomHost().ownerWindow(holder) : undefined;
-    if (!win || frameRef.current !== null) return;
-    lastRef.current = win.performance.now();
-    const tick = (now: number): void => {
-      const previous = lastRef.current;
-      // A missed frame must not permanently move the reveal behind the
-      // sweep. Limit catch-up after a suspended window to avoid a burst.
-      const elapsed = Math.max(0, now - previous);
-      const step = Math.min(40, elapsed);
-      lastRef.current = now - Math.min(80, elapsed - step);
-      const more = advance(step / 1000);
-      paint();
-      frameRef.current = more ? win.requestAnimationFrame(tick) : null;
-    };
-    frameRef.current = win.requestAnimationFrame(tick);
+    if (!win || stopRef.current !== null) return;
+    stopRef.current = runThrow(win, advance, paint, () => { stopRef.current = null; });
   }, [advance, paint]);
 
   useImperativeHandle(ref, () => ({
@@ -247,7 +241,7 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
   useEffect(() => {
     let alive = true;
     void loadDiceArtwork().then(() => {
-      if (alive && frameRef.current === null) paint();
+      if (alive && stopRef.current === null) paint();
     });
     return (): void => {
       alive = false;
@@ -282,10 +276,8 @@ export function DiceStage({ scene, crit, onSettled, muted, style, frame, seed, l
   }, [scene, reduced, muted, speed, maxWallHits, seed, start, paint, crit]);
 
   useEffect(() => (): void => {
-    const holder = holderRef.current;
-    const win = holder ? getDomHost().ownerWindow(holder) : undefined;
-    if (frameRef.current !== null) win?.cancelAnimationFrame(frameRef.current);
-    frameRef.current = null;
+    stopRef.current?.();
+    stopRef.current = null;
     if (!muted) rollEnd(flightRef.current);
   }, [muted]);
 
