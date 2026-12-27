@@ -11,7 +11,7 @@ import './inventory-popover.scss';
 import './add-item.scss';
 import { itemGlyph } from './itemGlyphs';
 import { ItemGlyph } from './ItemGlyph';
-import { foundItems, useCollectionItems } from './useCollectionItems';
+import { foundItems, useCollectionItems, usePrewarmCollectionItems } from './useCollectionItems';
 
 interface AddItemProps {
   readonly app: App;
@@ -107,6 +107,7 @@ export function AddItem({ app, collections, room, onAdd }: AddItemProps): React.
   const field = useRef<HTMLInputElement>(null);
   const keys = useRef<((event: React.KeyboardEvent) => void) | null>(null);
   const listId = useId();
+  usePrewarmCollectionItems(app, collections);
   const [count, setCount] = useState(1);
   // The next item is one again: what was asked for this one is not meant for it.
   const add = (draw: LootDraw): void => {

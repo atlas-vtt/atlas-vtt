@@ -3,8 +3,10 @@ import type { LootQueryListener } from '../../src/app/loot/lootQueryView';
 /** A query the reader started: the view it runs, and whether it was stopped. */
 export interface FakeQuery {
   viewName: string;
+  config: Record<string, unknown>;
   listener: LootQueryListener;
   stopped: boolean;
+  active: boolean;
 }
 
 /**
@@ -34,8 +36,12 @@ export function lootBasesAvailable(): boolean {
 export class LootBaseQuery {
   private readonly record: FakeQuery;
 
-  constructor(_app: unknown, config: { views: { name: string }[] }, _sourcePath: string, listener: LootQueryListener) {
-    this.record = { viewName: config.views[0]?.name ?? '', listener, stopped: false };
+  constructor(_app: unknown, config: { views: { name: string }[] } & Record<string, unknown>, _sourcePath: string, listener: LootQueryListener, _allRoles?: boolean) {
+    this.record = { viewName: config.views[0]?.name ?? '', config, listener, stopped: false, active: true };
+  }
+
+  setActive(active: boolean): void {
+    this.record.active = active;
   }
 
   start(): Promise<void> {

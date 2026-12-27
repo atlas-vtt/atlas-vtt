@@ -11,7 +11,7 @@ import {
   type QueryController,
 } from 'obsidian';
 import { LOOT_QUERY_VIEW } from './lootBaseQuery';
-import { roleProperties, type LootQueryEntry, type LootQuerySnapshot } from './lootItem';
+import { isRoleProperty, roleProperties, type LootQueryEntry, type LootQuerySnapshot } from './lootItem';
 import { t } from '../i18n';
 import { isRecord } from '../utils/guards';
 
@@ -27,8 +27,12 @@ export interface LootQueryListener {
 interface QueryRoute {
   onSnapshot: LootQueryListener['onSnapshot'];
   onUnreadable: LootQueryListener['onUnreadable'];
-  /** Called when Obsidian creates the view for the query. */
-  onAttach: () => void;
+  /** Called when Obsidian creates the view for the query, with a callback that flushes a deferred update. */
+  onAttach: (flush: () => void) => void;
+  /** False while the query is kept warm with no open consumer: updates only mark it dirty until resumed. */
+  isActive: () => boolean;
+  /** True for combined queries so every role-matching property is read for per-view reconstruction. */
+  allRoles: boolean;
 }
 
 const HOST_ATTRIBUTE = 'data-atlas-loot-query';
@@ -102,12 +106,15 @@ function tryRegister(): boolean {
     class LootQueryView extends BasesView {
       type = LOOT_QUERY_VIEW;
       private readonly route: QueryRoute | undefined;
+      private ran = false;
+      private dirty = false;
 
       constructor(controller: QueryController, containerEl: HTMLElement) {
         super(controller);
-        this.route = routeOf(containerEl);
-        this.route?.onAttach();
-        if (!this.route) {
+        const route = routeOf(containerEl);
+        this.route = route;
+        route?.onAttach(() => { if (this.dirty) this.emit(); });
+        if (!route) {
           containerEl.createDiv({
             cls: 'atlas-loot-query-note',
             text: t('loot.query.note'),
@@ -117,25 +124,40 @@ function tryRegister(): boolean {
 
       onDataUpdated(): void {
         if (!this.route) return;
+        if (this.ran && !this.route.isActive()) {
+          this.dirty = true;
+          return;
+        }
+        this.emit();
+      }
+
+      private emit(): void {
+        const route = this.route;
+        if (!route) return;
+        this.dirty = false;
         let snapshot: LootQuerySnapshot;
         try {
           snapshot = this.snapshot();
         } catch (error) {
           // One row never fails the view (`rowOf`); what fails here is the view itself
-          this.route.onUnreadable(error);
+          route.onUnreadable(error);
           return;
         }
-        this.route.onSnapshot(snapshot);
+        this.ran = true;
+        route.onSnapshot(snapshot);
       }
 
       private snapshot(): LootQuerySnapshot {
         const order = this.config.getOrder();
+        const allRoles = this.route?.allRoles === true;
         // The view's columns, and the properties the roller reads by name wherever the view shows them.
-        const roles = Object.values(roleProperties([...order, ...this.allProperties]));
+        const roles = allRoles
+          ? this.allProperties.filter(isRoleProperty)
+          : Object.values(roleProperties([...order, ...this.allProperties]));
         const read = [...new Set([...order, ...roles])];
         const entries = this.data.data.flatMap((entry) => this.rowOf(entry, read) ?? []);
         const displayNames = Object.fromEntries(read.map((id) => [id, this.config.getDisplayName(id)]));
-        return { entries, order, displayNames };
+        return allRoles ? { entries, order, displayNames, allProperties: this.allProperties } : { entries, order, displayNames };
       }
 
       /** A row with the properties `read` as text; a value that cannot be read is left out, never the row. */
@@ -170,6 +192,8 @@ export class LootBaseQuery {
   private host: HTMLElement | null = null;
   private component: Component | null = null;
   private attached = false;
+  private active = true;
+  private flush: (() => void) | null = null;
   private graceTimer: number | null = null;
 
   /**
@@ -181,11 +205,28 @@ export class LootBaseQuery {
     private readonly config: Record<string, unknown>,
     private readonly sourcePath: string,
     private readonly listener: LootQueryListener,
+    private readonly allRoles = false,
   ) {}
+
+  /** Pauses snapshot extraction while idle; resuming flushes any update Obsidian reported in the meantime. */
+  setActive(active: boolean): void {
+    this.active = active;
+    if (active) this.flush?.();
+  }
 
   async start(): Promise<void> {
     this.stop();
-    routes.set(this.id, { onSnapshot: this.listener.onSnapshot, onUnreadable: this.listener.onUnreadable, onAttach: () => { this.attached = true; } });
+    const { listener } = this;
+    routes.set(this.id, {
+      onSnapshot: listener.onSnapshot,
+      onUnreadable: listener.onUnreadable,
+      onAttach: (flush) => {
+        this.attached = true;
+        this.flush = flush;
+      },
+      isActive: () => this.active,
+      allRoles: this.allRoles,
+    });
     // In the main window, which holds the workspace: a popout may close while the query still runs.
     const host = this.app.workspace.containerEl.doc.body.createDiv({
       cls: 'atlas-loot-query-host',
@@ -199,7 +240,7 @@ export class LootBaseQuery {
     if (this.attached || this.host !== host) return;
     this.graceTimer = window.setTimeout(() => {
       this.graceTimer = null;
-      if (!this.attached) this.listener.onUnavailable();
+      if (!this.attached) listener.onUnavailable();
     }, LOOT_VIEW_GRACE_MS);
   }
 
@@ -207,6 +248,7 @@ export class LootBaseQuery {
     if (this.graceTimer !== null) window.clearTimeout(this.graceTimer);
     this.graceTimer = null;
     this.attached = false;
+    this.flush = null;
     routes.delete(this.id);
     this.component?.unload();
     this.component = null;
