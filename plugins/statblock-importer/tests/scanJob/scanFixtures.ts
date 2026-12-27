@@ -300,7 +300,7 @@ export function tokenLibrary(named: readonly (Pick<CollectionSummary, 'id' | 'na
       removed.push(ids);
       for (const id of ids) held.delete(id);
     },
-    ring,
+    ring: () => ring,
   };
 }
 

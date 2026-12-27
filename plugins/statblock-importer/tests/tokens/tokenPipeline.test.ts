@@ -63,7 +63,7 @@ function makeLibrary(handlers: Partial<Pick<TokenLibrary, 'create' | 'update'>> 
     create: handlers.create ?? ((token) => Promise.resolve({ id: `tok-${nextId++}`, imagePath: `${token.name}.webp` })),
     update: handlers.update ?? ((id) => Promise.resolve({ id, imagePath: `${id}.webp` })),
     remove: () => Promise.resolve(),
-    ring: null,
+    ring: () => null,
   };
 }
 

@@ -1,4 +1,4 @@
-import type { TokenLibrary } from '../../atlas/atlasLibrary';
+import { holdingRing, type TokenLibrary } from '../../atlas/atlasLibrary';
 import { bytesFingerprint, textFingerprint } from '../fingerprint';
 import { currentFingerprint, ensureFolder, pacer, type NoteVault, type WriteOptions } from '../noteWriter';
 import { pathIn } from '../noteNames';
@@ -102,7 +102,8 @@ async function ensurePicture(input: BookSaveInput, picture: PlannedPicture, befo
 }
 
 export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
-  const { vault, draft, tokens } = input;
+  const { vault, draft } = input;
+  const tokens = input.tokens && holdingRing(input.tokens);
   const saved = new Map(draft.saved.map((file) => [fileKey(file.of), file]));
   const library = new Map(draft.library.map((token) => [fileKey(token.of), token]));
   const failed: { path: string; reason: string }[] = [];
