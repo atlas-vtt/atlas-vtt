@@ -87,7 +87,7 @@ describe('a copy\'s Edit token dialog', () => {
     press('Ring: Oak');
     inPanel('button', 'None');
     inPanel('button', 'Default');
-    inPanel('radio', 'Inside');
+    inPanel('radio', 'Cropped');
     save();
     expect(own().look).toEqual({ background: null, colour: '#ffffff', over: null });
     expect(shown()).toMatchObject({ ring: { id: 'atlas:oak' }, colour: null, background: null, over: null });
