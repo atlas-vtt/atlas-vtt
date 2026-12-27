@@ -59,8 +59,8 @@ export interface GaugeControlsHost {
   nameOf(key: string): GaugeName | null;
   /** A - or + was pressed. */
   stepped(step: GaugeStep, event: FederatedPointerEvent): void;
-  /** A gauge itself was pressed. */
-  pressed(slot: ResourceSlot, hit: ResourceBarHitArea, event: FederatedPointerEvent): void;
+  /** A gauge itself was pressed; null where that does nothing, and the gauge then promises nothing to the pointer. */
+  readonly pressed: ((slot: ResourceSlot, hit: ResourceBarHitArea, event: FederatedPointerEvent) => void) | null;
   /** The panel was pressed where no control is. */
   grounded(event: FederatedPointerEvent): void;
   /** Whether the panel and its gauges take the pointer at a point on the screen; without it they do everywhere, whatever lies under them. */
@@ -241,7 +241,9 @@ export class GaugeControls {
     // A bar is half as tall as a finger needs: its overlay takes its whole row
     hit.layout(slot, finger && slot.kind === 'bar' ? fingerBarReach(slot) : null);
     if (this.host.covers) hit.hitArea = this.reachOf(hit, hit.hitArea ?? new Rectangle(slot.left, slot.top, slot.width, slot.height));
-    this.onPress(hit, (e) => this.host.pressed(slot, hit, e));
+    const { pressed } = this.host;
+    hit.cursor = pressed ? 'pointer' : 'default';
+    this.onPress(hit, (e) => (pressed ? pressed(slot, hit, e) : this.host.grounded(e)));
   }
 
   /** `relaid`: it is about to be laid out anew under the same pointer, whose light it keeps. */

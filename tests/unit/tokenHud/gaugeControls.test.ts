@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Container } from 'pixi.js';
 import { GaugeControls, type GaugeControlsHost, type GaugeStep } from '../../../src/app/pixi/token-renderer/hud/GaugeControls';
+import { ResourceBarHitArea } from '../../../src/app/pixi/ResourceBarHitArea';
 import type { ResourceSlot } from '../../../src/app/pixi/token-renderer/resources/ResourceStack';
 import { wheelSlot } from '../../../src/app/pixi/token-renderer/resources/wheelGeometry';
 import { stubJsdomGraphics } from '../../mocks/jsdomGraphics';
@@ -33,6 +34,18 @@ describe('the controls of a token\'s gauges, whoever works them', () => {
     const { stepped } = made();
     for (const { button } of controls.steps()) button.emit('pointerdown', {} as never);
     expect(stepped.map(({ resource, by }) => [resource, by])).toEqual([['hp', -1], ['hp', 1], ['hope', -1], ['hope', 1]]);
+  });
+
+  it('show a hand over a gauge only where a press on it does something; elsewhere it is the panel\'s', () => {
+    const { pressed } = made();
+    const gauge = (): Container => controls.below.children.find((child) => child instanceof ResourceBarHitArea)!;
+    gauge().emit('pointerdown', {} as never);
+    expect([gauge().cursor, pressed]).toEqual(['pointer', ['hp']]);
+    controls.destroy();
+    const grounded = vi.fn();
+    made({ pressed: null, grounded });
+    gauge().emit('pointerdown', {} as never);
+    expect([gauge().cursor, grounded.mock.calls.length]).toEqual(['default', 1]);
   });
 
   it('are only those of the gauges asked for, and a wheel\'s not under a finger, which cannot point at it', () => {
