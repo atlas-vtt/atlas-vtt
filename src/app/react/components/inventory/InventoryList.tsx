@@ -41,8 +41,9 @@ export function InventoryList({ rows, headingId, add, wear, ...actions }: Invent
   const found = useMemo(() => foundRows(rows, query), [rows, query]);
   const kinds = useMemo(() => kindsOf(rows, found), [rows, found]);
   const choosable = kinds.length > 1;
-  // A kind whose last item went holds nothing back any more, nor does one while there is no choice to lift it with.
+  // A kind whose last item went holds nothing back any more, nor does one while there is no choice to lift it with; nor do they later.
   const kind = choosable && kinds.some((one) => one.kind === picked) ? picked : null;
+  if (picked !== kind) setPicked(kind);
   const shown = useMemo(() => orderedRows(kind === null ? found : found.filter(({ stack }) => stack.item.type === kind), order), [found, kind, order]);
   const ranked = rows.some(({ stack }) => stack.item.rarity !== null);
   const table = useRef<HTMLTableElement>(null);

@@ -203,6 +203,23 @@ describe('an inventory as the GM keeps it', () => {
     expect(worn()).toEqual([{ slot: 'head', item: id(9) }]);
   });
 
+  it('leaves another slot as it is where the player changed one of two rings alike for the other', () => {
+    const rings = [item(20, 'Ring'), item(21, 'Ring')];
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: rings, equipped: [{ slot: 'ring-1', item: id(20) }] })));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Ring II' }), { key: 'Enter' });
+    const ring = screen.getByRole('menuitem', { name: 'Ring' });
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, equipped: [{ slot: 'ring-1', item: id(21) }] })));
+    fireEvent.click(ring);
+    expect(worn()).toEqual([{ slot: 'ring-1', item: id(21) }, { slot: 'ring-2', item: id(20) }]);
+  });
+
+  it('leaves a stack open when one of it goes', () => {
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, item(9, 'Ration')] })));
+    fireEvent.click(screen.getByRole('button', { name: 'Ration' }));
+    choose('Move Ration to Party', 'One');
+    expect(screen.getByRole('button', { name: 'Ration' }).getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('offers no slots where the player hid all of them', () => {
     act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, equipped: [], slots: { hidden: [...DEFAULT_SLOTS], own: [] } })));
     expect(screen.getByRole('button', { name: 'Equip Rope' }).hasAttribute('disabled')).toBe(true);
@@ -214,6 +231,9 @@ describe('an inventory as the GM keeps it', () => {
     expect(listed()).toEqual(['Axe']);
     act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: book.items.filter(({ name }) => name !== 'Lamp') })));
     expect(listed()).toEqual(['Axe', 'Ration', 'Rope']);
+    // Nor is it chosen again once there is another kind.
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: [...book.items, item(9, 'Lamp', { type: 'Gear' })] })));
+    expect(listed()).toEqual(['Axe', 'Lamp', 'Ration', 'Rope']);
   });
 
   it('moves one of a stack, and leaves the rest', () => {
