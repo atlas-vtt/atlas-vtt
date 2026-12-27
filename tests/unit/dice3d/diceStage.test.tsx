@@ -4,10 +4,13 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as sounds from '../../../src/app/dice3d/audio/diceSounds';
 import { throwStyle } from '../../../src/app/dice3d/diceDisplay';
+import type { StageDie } from '../../../src/app/dice3d/DiceRenderer';
 import { DiceStage } from '../../../src/app/react/components/dice3d/DiceStage';
 
+/** What the next stage draws with; none, unless a test sets it. */
+const drawing = vi.hoisted(() => ({ renderer: null as unknown }));
 vi.mock('../../../src/app/dice3d/stagePool', () => ({
-  borrowStage: () => ({ canvas: document.createElement('canvas'), renderer: null }),
+  borrowStage: () => ({ canvas: document.createElement('canvas'), renderer: drawing.renderer }),
   returnStage: () => undefined,
 }));
 
@@ -15,6 +18,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.useRealTimers();
+  drawing.renderer = null;
 });
 
 it.each(['full', 'fast'] as const)('shows the total on the same frame as the last landing in %s mode', (mode) => {
@@ -73,4 +77,15 @@ it.each([
   expect(reveal).toHaveLength(1);
   expect(Math.abs(reveal[0]! - spin)).toBeLessThanOrEqual(60);
   expect(total).toEqual(reveal);
+});
+
+it.each([16, 100, 300])('draws the sparks of the landing once with a frame every %i ms', (everyMs) => {
+  const landings = new Set<unknown>();
+  const render = vi.fn((dice: readonly StageDie[]) => {
+    for (const { anim } of dice) if (anim.impact?.kind === 'settle') landings.add(anim.impact);
+  });
+  drawing.renderer = { stage: () => undefined, setPlan: () => undefined, setView: () => undefined, isStill: () => false, render };
+  throwWithFrames(everyMs);
+  expect(render).toHaveBeenCalled();
+  expect(landings.size).toBe(1);
 });
