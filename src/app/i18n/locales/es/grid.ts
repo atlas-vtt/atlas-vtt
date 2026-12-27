@@ -30,6 +30,8 @@ export const grid: Translation = {
   'grid.unitOfCampaign': 'Para todos los mapas mientras se juega la campaña',
   'grid.unitOfCollection': 'Para todas las escenas de la colección',
   'grid.unitOfScene': 'Para esta escena',
+  'grid.rulerSquares': 'Cuadrados',
+  'grid.needsDistance': 'Primero elige “{value}” en “{setting}”',
   'grid.type.hexFlat': 'Hexagonal (plana)',
   'grid.type.hexPointy': 'Hexagonal (en punta)',
   'grid.type.square': 'Cuadrada',

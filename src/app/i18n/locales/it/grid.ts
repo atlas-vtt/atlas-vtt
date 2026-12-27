@@ -7,6 +7,8 @@ export const grid = {
   'grid.unitOfCampaign': 'Per ogni mappa durante la sessione della campagna',
   'grid.unitOfCollection': 'Per ogni scena della collezione',
   'grid.unitOfScene': 'Per questa scena',
+  'grid.rulerSquares': 'Quadrati',
+  'grid.needsDistance': 'Scegli prima “{value}” per “{setting}”',
   "grid.hexNumbers": "Numeri delle celle",
   "grid.line.dashed": "Tratteggiata",
   "grid.line.dotted": "Punteggiata",

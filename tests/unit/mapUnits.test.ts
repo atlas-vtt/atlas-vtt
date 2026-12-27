@@ -50,6 +50,11 @@ describe('who keeps a map\'s unit', () => {
     expect(unitHolder(rules.unknown)).toBeNull();
   });
 
+  it('never writes a scene\'s own choice of distances into its collection, which goes on naming range bands', () => {
+    const banded: GridState = { ...GRID, measurementType: 'abstract', measurementModeOverride: 'metric' };
+    expect(unitChange({ ...rules.collection, settings: { conditions: [] } }, banded, 'meters')).toMatchObject({ kind: 'rules', gridDefaults: { measurementMode: 'abstract' } });
+  });
+
   it('changes only the unit of the rules\' measurement', () => {
     expect(unitChange(rules.campaign, GRID, 'meters')).toEqual({
       kind: 'rules', source: rules.campaign.source, gridDefaults: { ...DEFAULT_GRID_DEFAULTS, unitDistance: 1.5, unitType: 'meters' },

@@ -5,6 +5,7 @@ import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
 import { ObsidianMenuDropdown } from '../ObsidianMenuDropdown';
 import { SettingRow, SettingSliderRow, SettingToggleRow } from './SettingRows';
 import { MapUnitRow } from './MapUnitRow';
+import { SceneRulerRow } from './SceneRulerRow';
 import { SceneUnitDistanceRow } from './SceneUnitDistanceRow';
 import { SceneUnitNameRow } from './SceneUnitNameRow';
 import type { AtlasView } from '../../../atlas-view';
@@ -156,6 +157,8 @@ export function GridSettingsPanel({
           }}
         />
       </SettingRow>
+
+      <SceneRulerRow view={view} />
 
       <MapUnitRow view={view} />
 

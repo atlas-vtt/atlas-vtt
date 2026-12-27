@@ -74,6 +74,23 @@ $panel-column-min: 360px;
   justify-content: flex-end;
 }
 
+// What the row sets means nothing right now: it keeps its place, and the control's room, which
+// opens the tooltip that says why, takes the pointer in place of the disabled control.
+.atlas-setting-row--off {
+  .atlas-setting-row-info,
+  .atlas-setting-row-control > * {
+    opacity: 0.5;
+  }
+
+  .atlas-setting-row-control {
+    cursor: not-allowed;
+
+    > * {
+      pointer-events: none;
+    }
+  }
+}
+
 // Dropdown trigger rendered by ObsidianMenuDropdown, styled as a form control
 .atlas-setting-dropdown.text-icon-button {
   @include atlas-flex-row($spacing-xs);

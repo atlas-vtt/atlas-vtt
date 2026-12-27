@@ -120,6 +120,10 @@ describe('a speed written as a range band', () => {
     expect(speeds('fly far')).toEqual([['fly', 65]]);
   });
 
+  it('is still read on a scene that measures in distances under rules in bands', () => {
+    expect(statblockSpeeds({ speed: 'double near' }, undefined, { ...BANDS, mode: 'metric', ruleMode: 'abstract' })).toEqual([{ name: null, speed: 60 }]);
+  });
+
   it('is read only where the collection measures in bands, and only as a whole word', () => {
     expect(speeds('near', FEET)).toEqual([]);
     expect(speeds('nearly none')).toEqual([]);

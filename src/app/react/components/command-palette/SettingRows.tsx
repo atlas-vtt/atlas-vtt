@@ -1,6 +1,8 @@
 import React from 'react';
+import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
 import { Slider } from '../../../packages/components/primitives/slider';
 import { ToggleSwitch } from '../../../packages/components/primitives/Toggle';
+import { cn } from '../../../../utils/cn';
 
 interface SettingRowProps {
   label: string;
@@ -9,13 +11,16 @@ interface SettingRowProps {
   hint?: string | undefined;
   /** What the hint says in the row's other state: its room is kept, so the row has one size in both. */
   otherHint?: string | undefined;
+  /** Why the control, disabled by the caller, sets nothing right now: greys the row out in place and says so in a tooltip. */
+  disabledReason?: string | undefined;
   children: React.ReactNode;
 }
 
 /** One settings row: name and optional hint on the left, control on the right. */
-export function SettingRow({ label, labelId, hint, otherHint, children }: SettingRowProps): React.ReactElement {
+export function SettingRow({ label, labelId, hint, otherHint, disabledReason, children }: SettingRowProps): React.ReactElement {
+  const control = <div className="atlas-setting-row-control">{children}</div>;
   return (
-    <div className="atlas-setting-row">
+    <div className={cn('atlas-setting-row', disabledReason !== undefined && 'atlas-setting-row--off')}>
       <div className="atlas-setting-row-info">
         <span id={labelId} className="atlas-setting-label">{label}</span>
         {hint && otherHint ? (
@@ -25,7 +30,7 @@ export function SettingRow({ label, labelId, hint, otherHint, children }: Settin
           </span>
         ) : hint && <span className="atlas-setting-hint">{hint}</span>}
       </div>
-      <div className="atlas-setting-row-control">{children}</div>
+      {disabledReason === undefined ? control : <LabelTooltip label={disabledReason} side="bottom" describe>{control}</LabelTooltip>}
     </div>
   );
 }
