@@ -48,7 +48,7 @@
   .atlas-inventory-card__text {
     @include atlas-flex-col($spacing-m);
     min-height: 0;
-    padding: $spacing-l;
+    padding: 0 $spacing-l $spacing-l;
     overflow: hidden auto;
     overscroll-behavior: contain;
     overflow-wrap: anywhere;
@@ -57,6 +57,7 @@
   .atlas-inventory-card__head {
     --atlas-glyph-size: 36px;
     @include atlas-flex-row($spacing-m);
+    padding: $spacing-l $spacing-l $spacing-m;
 
     .atlas-item-glyph {
       color: var(--atlas-loot-ink);
@@ -83,10 +84,14 @@
     }
   }
 
+  // In the card's corner, whatever the name's lines: as far from the top as from the side, its corners concentric with
+  // the card's.
   .atlas-inventory-card__rarity {
-    flex: none;
+    align-self: flex-start;
+    max-width: 50%;
+    margin: (-$spacing-s) (-$spacing-s) 0 0;
     padding: 2px $spacing-s;
-    border-radius: $radius-full;
+    border-radius: $control-inset-radius;
     background: color-mix(in oklch, var(--atlas-loot-tone) 16%, transparent);
     font-size: $font-ui-smaller;
     font-weight: $font-weight-medium;

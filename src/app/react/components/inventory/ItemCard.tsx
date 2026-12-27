@@ -50,15 +50,15 @@ export function ItemCard({ item, added, anchor, takesFocus, onClose }: ItemCardP
       // The page goes on from the item, not from the end of the document, where the card stands.
       onKeyDown={(event) => event.key === 'Tab' && leave()}
     >
+      <header className="atlas-inventory-card__head">
+        <ItemGlyph name={itemGlyph(item)} />
+        <div className="atlas-inventory-card__title">
+          <h3>{item.name}</h3>
+          {item.type !== null && <p><LootInlineText text={item.type} /></p>}
+        </div>
+        {item.rarity !== null && <span className="atlas-inventory-card__rarity"><LootInlineText text={item.rarity} /></span>}
+      </header>
       <div ref={text} className="atlas-inventory-card__text">
-        <header className="atlas-inventory-card__head">
-          <ItemGlyph name={itemGlyph(item)} />
-          <div className="atlas-inventory-card__title">
-            <h3>{item.name}</h3>
-            {item.type !== null && <p><LootInlineText text={item.type} /></p>}
-          </div>
-          {item.rarity !== null && <span className="atlas-inventory-card__rarity"><LootInlineText text={item.rarity} /></span>}
-        </header>
         {item.description !== null && <p className="atlas-inventory-card__description"><LootInlineText text={item.description} /></p>}
         {lines.length > 0 && (
           <dl className="atlas-inventory-card__lines">
