@@ -11,7 +11,7 @@ import './inventory-popover.scss';
 import './add-item.scss';
 import { itemGlyph } from './itemGlyphs';
 import { ItemGlyph } from './ItemGlyph';
-import { foundItems, useCollectionItems, usePrewarmCollectionItems } from './useCollectionItems';
+import { foundItems, useCollectionItems, useItemSources, type ItemSources } from './useCollectionItems';
 
 interface AddItemProps {
   readonly app: App;
@@ -23,7 +23,8 @@ interface AddItemProps {
   readonly onAdd: (draw: LootDraw, count: number) => void;
 }
 
-interface FoundItemsProps extends Pick<AddItemProps, 'app' | 'collections'> {
+interface FoundItemsProps extends Pick<AddItemProps, 'app'> {
+  readonly sources: ItemSources;
   readonly onAdd: (draw: LootDraw) => void;
   readonly query: string;
   readonly listId: string;
@@ -36,8 +37,8 @@ interface FoundItemsProps extends Pick<AddItemProps, 'app' | 'collections'> {
  * way to write one by hand. The tables are read once it opens: running every loot base costs too much for a
  * tab that only shows.
  */
-function FoundItems({ app, collections, query, listId, onAdd, onWrite, keys }: FoundItemsProps): React.JSX.Element {
-  const { items, loaded } = useCollectionItems(app, collections);
+function FoundItems({ app, sources, query, listId, onAdd, onWrite, keys }: FoundItemsProps): React.JSX.Element {
+  const { items, loaded } = useCollectionItems(app, sources);
   const found = useMemo(() => foundItems(items, query), [items, query]);
   const typed = query.trim() !== '';
   // Without words nothing is chosen yet, so Enter in an empty field adds nothing.
@@ -107,7 +108,7 @@ export function AddItem({ app, collections, room, onAdd }: AddItemProps): React.
   const field = useRef<HTMLInputElement>(null);
   const keys = useRef<((event: React.KeyboardEvent) => void) | null>(null);
   const listId = useId();
-  usePrewarmCollectionItems(app, collections);
+  const sources = useItemSources(app, collections);
   const [count, setCount] = useState(1);
   // The next item is one again: what was asked for this one is not meant for it.
   const add = (draw: LootDraw): void => {
@@ -163,7 +164,7 @@ export function AddItem({ app, collections, room, onAdd }: AddItemProps): React.
       <div className="atlas-inventory-add__quantity" onFocus={() => setOpen(true)} onKeyDown={(event) => (event.target as HTMLElement).matches('input') && keys.current?.(event)}>{quantity}</div>
       {open && (
         <FoundItems
-          app={app} collections={collections} query={query} listId={listId} keys={keys}
+          app={app} sources={sources} query={query} listId={listId} keys={keys}
           onAdd={(draw) => {
             add(draw);
             // Kept in the field and selected: the next item is typed over it, the same one added again with Enter.

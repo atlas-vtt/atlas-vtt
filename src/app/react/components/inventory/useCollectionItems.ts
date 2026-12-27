@@ -1,16 +1,17 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import type { App } from 'obsidian';
 import { collectionItemRarities } from '../../../gameSystems/itemRarities';
 import { getLocale } from '../../../i18n';
-import { CollectionItemPool, tableSourceKey, type ItemPlaces } from '../../../loot/CollectionItemPool';
+import { CollectionItemPool, tableSourceKey, type ItemPlaces, type PooledItems } from '../../../loot/CollectionItemPool';
 import type { LootItem } from '../../../loot/lootItem';
 import { toDraw, type LootDraw } from '../../../loot/lootRoller';
 import { nameLink } from '../../../randomTables/linkedItems';
 import { readRandomTables } from '../../../randomTables/tableSettings';
 import { AssetService } from '../../../services/AssetService';
 import { COLLECTION_SETTINGS_CHANGED } from '../../../services/assetEvents';
-import { systemPresetsOf } from '../../../services/mapCollectionRules';
 import type { RandomTableSource, RarityOption } from '../../../types/randomTableTypes';
+import type { SystemPreset } from '../../../types/systemPresetTypes';
+import { useSystemPresets } from '../../hooks/useSystemPresets';
 
 /** The most items a search offers. */
 const MAX_FOUND = 40;
@@ -24,14 +25,13 @@ interface DrawStyle {
 }
 
 /** Where the items of some collections come from, each place with the style of the collection that names it first. */
-interface ItemSources {
+export interface ItemSources {
   readonly bases: ReadonlyMap<string, DrawStyle>;
   readonly tables: ReadonlyMap<RandomTableSource, DrawStyle>;
   readonly places: ItemPlaces;
 }
 
-function sourcesOf(app: App, collections: readonly string[]): ItemSources {
-  const presets = systemPresetsOf(app);
+function sourcesOf(app: App, collections: readonly string[], presets: readonly SystemPreset[]): ItemSources {
   const bases = new Map<string, DrawStyle>();
   const tables = new Map<RandomTableSource, DrawStyle>();
   for (const id of collections) {
@@ -43,18 +43,20 @@ function sourcesOf(app: App, collections: readonly string[]): ItemSources {
   return { bases, tables, places: { bases: [...bases.keys()], tables: [...tables.keys()] } };
 }
 
-function useItemSources(app: App, collections: readonly string[]): ItemSources {
-  const [sources, setSources] = useState(() => sourcesOf(app, collections));
+/**
+ * Where the collections' items come from, following their settings and the presets. The items are read before a list
+ * asks for them: once the tab that could open one is drawn and nothing else is to do.
+ */
+export function useItemSources(app: App, collections: readonly string[]): ItemSources {
+  const { presets } = useSystemPresets(app);
+  const [sources, setSources] = useState(() => sourcesOf(app, collections, presets));
   useEffect(() => {
-    const ref = app.workspace.on(COLLECTION_SETTINGS_CHANGED, () => setSources(sourcesOf(app, collections)));
+    const update = (): void => setSources(sourcesOf(app, collections, presets));
+    update();
+    const ref = app.workspace.on(COLLECTION_SETTINGS_CHANGED, update);
     return () => app.workspace.offref(ref);
-  }, [app, collections]);
-  return sources;
-}
-
-/** Has the collections' items read before a list asks for them: once the tab that could open one is drawn and nothing else is to do. */
-export function usePrewarmCollectionItems(app: App, collections: readonly string[]): void {
-  const { places } = useItemSources(app, collections);
+  }, [app, collections, presets]);
+  const { places } = sources;
   useEffect(() => {
     if (places.bases.length === 0 && places.tables.length === 0) return undefined;
     let idle = 0;
@@ -71,6 +73,7 @@ export function usePrewarmCollectionItems(app: App, collections: readonly string
       release?.();
     };
   }, [app, places]);
+  return sources;
 }
 
 export interface CollectionItems {
@@ -79,43 +82,59 @@ export interface CollectionItems {
   readonly loaded: boolean;
 }
 
+/** The items `pooled` gives with the sources' styles, by name. */
+function drawItems(sources: ItemSources, pooled: PooledItems): LootDraw[] {
+  // The rows of a table are all of its note: an item is told by its name too.
+  const found = new Map<string, LootDraw>();
+  const add = (item: LootItem, { currency, rarities }: DrawStyle): void => {
+    const key = `${item.id}\n${item.name}`;
+    if (item.name !== '' && !found.has(key)) found.set(key, toDraw(item, currency, rarities));
+  };
+  for (const base of pooled.bases) {
+    const style = sources.bases.get(base.path);
+    if (style !== undefined) for (const view of base.views) for (const item of view.items) add(item, style);
+  }
+  for (const [source, style] of sources.tables) {
+    const { table, items: rows } = pooled.tables.get(tableSourceKey(source)) ?? {};
+    rows?.forEach((item, index) => {
+      // A row whose link names no item note rolls on another table, and is no item itself.
+      if (item.id !== source.path || nameLink(table?.rows[index]?.cells[0] ?? '') === null) add(item, style);
+    });
+  }
+  // One collator for all: `localeCompare` makes its own for every pair.
+  const { compare } = new Intl.Collator(getLocale());
+  return [...found.values()].sort((a, b) => compare(a.name, b.name));
+}
+
+interface Drawn extends CollectionItems {
+  readonly pooled: PooledItems;
+}
+
+/** What was drawn for some sources last: a list that opens again on the same bases and tables has its items at once. */
+const lastDrawn = new WeakMap<ItemSources, Drawn>();
+
+function drawnOf(sources: ItemSources, pooled: PooledItems): Drawn {
+  const last = lastDrawn.get(sources);
+  const isSame = last !== undefined && last.loaded === pooled.loaded && last.pooled.tables === pooled.tables
+    && last.pooled.bases.length === pooled.bases.length && last.pooled.bases.every((base, index) => base === pooled.bases[index]);
+  if (isSame) return last;
+  const drawn = { pooled, items: drawItems(sources, pooled), loaded: pooled.loaded };
+  lastDrawn.set(sources, drawn);
+  return drawn;
+}
+
 /** The items the collections' Random tables hold, in loot bases and in Items tables, as the loot roller hands them out, by name. */
-export function useCollectionItems(app: App, collections: readonly string[]): CollectionItems {
-  const sources = useItemSources(app, collections);
+export function useCollectionItems(app: App, sources: ItemSources): CollectionItems {
   const pool = CollectionItemPool.forApp(app);
-  const [pooled, setPooled] = useState(() => pool.read(sources.places));
-  // Before the list is drawn: what changed while none was open is read out as it is held, and shows at once.
+  const [drawn, setDrawn] = useState(() => drawnOf(sources, pool.read(sources.places)));
+  // Before the list is shown: what changed while none was open is read out as it is held, and shows at once.
   useLayoutEffect(() => {
-    const read = (): void => setPooled(pool.read(sources.places));
+    const read = (): void => setDrawn(drawnOf(sources, pool.read(sources.places)));
     const release = pool.hold(sources.places, read);
     read();
     return release;
   }, [pool, sources]);
-
-  const items = useMemo(() => {
-    // The rows of a table are all of its note: an item is told by its name too.
-    const found = new Map<string, LootDraw>();
-    const add = (item: LootItem, { currency, rarities }: DrawStyle): void => {
-      const key = `${item.id}\n${item.name}`;
-      if (item.name !== '' && !found.has(key)) found.set(key, toDraw(item, currency, rarities));
-    };
-    for (const base of pooled.bases) {
-      const style = sources.bases.get(base.path);
-      if (style !== undefined) for (const view of base.views) for (const item of view.items) add(item, style);
-    }
-    for (const [source, style] of sources.tables) {
-      const { table, items: rows } = pooled.tables.get(tableSourceKey(source)) ?? {};
-      rows?.forEach((item, index) => {
-        // A row whose link names no item note rolls on another table, and is no item itself.
-        if (item.id !== source.path || nameLink(table?.rows[index]?.cells[0] ?? '') === null) add(item, style);
-      });
-    }
-    // One collator for all: `localeCompare` makes its own for every pair.
-    const { compare } = new Intl.Collator(getLocale());
-    return [...found.values()].sort((a, b) => compare(a.name, b.name));
-  }, [sources, pooled]);
-
-  return { items, loaded: pooled.loaded };
+  return drawn;
 }
 
 /** An item with what is searched of it, in small letters: its name, and that with its kind. */
