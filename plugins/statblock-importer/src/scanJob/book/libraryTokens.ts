@@ -77,7 +77,8 @@ export function madeWithRing(planned: PlannedToken, ring: TokenRing | null): Tok
 
 /** A square of a page drawn grown so that its circle is the ring's opening, where Atlas names its ring; other art as it is. */
 export function ringedArt(tokens: TokenLibrary, art: TokenArt): TokenArt {
-  return tokens.ring && art.kind === 'crop' ? { kind: 'crop', crop: { page: art.crop.page, rect: ringCrop(art.crop.rect, tokens.ring) } } : art;
+  const ring = tokens.ring();
+  return ring && art.kind === 'crop' ? { kind: 'crop', crop: { page: art.crop.page, rect: ringCrop(art.crop.rect, ring) } } : art;
 }
 
 /** Draws art as a picture: a square of the book's pages (`picture`), or a picture of the vault (`vaultPicture`). */
@@ -118,7 +119,7 @@ export function classifyPlannedToken(
   now: LibraryNow | null,
   tag: string | null = null,
 ): PlannedTokenWork {
-  const targetMade = madeWithRing(planned, tokens.ring);
+  const targetMade = madeWithRing(planned, tokens.ring());
   const owned = tied && !tied.chosen ? tied : undefined;
   const before = owned && (now === null || now.has(owned.tokenId)) ? owned : undefined;
   if (!before) return { kind: 'create', planned, targetMade };

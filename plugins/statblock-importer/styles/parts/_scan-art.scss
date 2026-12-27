@@ -34,9 +34,14 @@ $token-art: 80px;
       height: 100%;
     }
 
+    // Atlas's ring picture is centred on the ring's outer edge and as wide, at its own proportions
+    // (`--asi-token-ring-shape`, its height over its width): a tall one reaches beyond the token above and below.
     .asi-book-token-art__ring {
       position: absolute;
-      inset: 0;
+      top: calc((1 - var(--asi-token-ring-shape, 1)) * 50%);
+      left: 0;
+      width: 100%;
+      height: calc(var(--asi-token-ring-shape, 1) * 100%);
       background: var(--asi-token-ring) center / 100% 100% no-repeat;
       pointer-events: none;
     }

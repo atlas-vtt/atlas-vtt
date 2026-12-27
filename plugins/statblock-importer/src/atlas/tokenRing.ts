@@ -13,7 +13,7 @@ export interface PictureCircle {
 export interface TokenRing {
   readonly opening: PictureCircle;
   readonly outer: PictureCircle;
-  /** The ring's own picture as a URL, laid over the square around `outer`; absent where Atlas hands none. */
+  /** The ring's own picture as a URL, centred on `outer` and as wide, at its own proportions; absent where Atlas hands none. */
   readonly picture?: string;
 }
 
@@ -24,7 +24,7 @@ function circleOf(value: unknown): PictureCircle | null {
   return finite(x) && finite(y) && finite(radius) && radius > 0 ? { x, y, radius } : null;
 }
 
-/** `libraryTokens.ring()` of Atlas's API, asked once since it names a constant of Atlas's drawing; `null` where Atlas has none or answers no ring. */
+/** `libraryTokens.ring()` of Atlas's API as it answers now; `null` where Atlas has none or answers no ring. */
 export function ringOf(tokens: unknown): TokenRing | null {
   const ring = isRecord(tokens) ? tokens.ring : undefined;
   if (typeof ring !== 'function') return null;
@@ -37,4 +37,25 @@ export function ringOf(tokens: unknown): TokenRing | null {
   } catch {
     return null;
   }
+}
+
+const sameCircle = (a: PictureCircle, b: PictureCircle): boolean => a.x === b.x && a.y === b.y && a.radius === b.radius;
+
+function sameRing(a: TokenRing | null, b: TokenRing | null): boolean {
+  if (a === null || b === null) return a === b;
+  return sameCircle(a.opening, b.opening) && sameCircle(a.outer, b.outer) && a.picture === b.picture;
+}
+
+/**
+ * Reads `libraryTokens.ring()` at each call, since the user can change Atlas's default ring at any time and Atlas tells
+ * nobody. Atlas makes a new answer at each call; an answer equal to the last is handed back as the last object, so a
+ * render or a style that depends on the ring stays as it is.
+ */
+export function ringReader(tokens: unknown): () => TokenRing | null {
+  let last: TokenRing | null = null;
+  return () => {
+    const now = ringOf(tokens);
+    if (!sameRing(now, last)) last = now;
+    return last;
+  };
 }
