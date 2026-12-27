@@ -2,8 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownWideNarrow, Search } from 'lucide-react';
 import { TooltipProvider } from '../../../packages/components/primitives/tooltip';
 import { t } from '../../../i18n';
-import { ItemGlyph } from './ItemGlyph';
-import { kindGlyph } from './itemGlyphs';
+import { EVERYTHING, KindStrip } from './KindStrip';
 import { SectionHeading } from './SectionHeading';
 import { ItemRow, type ItemRowActions } from './ItemRow';
 import { foundRows, kindsOf, orderedRows, type HeldStack, type InventoryRow, type RowOrder } from './inventoryRows';
@@ -16,35 +15,20 @@ interface InventoryListProps extends ItemRowActions {
   readonly add: (showAll: () => void) => React.ReactNode;
 }
 
-/** The kinds of items there are, each a filter with its picture; a kind the search finds nothing of stays, and says 0. */
-function KindFilter({ kinds, all, chosen, onChoose }: { readonly kinds: ReturnType<typeof kindsOf>; readonly all: number; readonly chosen: string | null; readonly onChoose: (kind: string | null) => void }): React.JSX.Element {
-  const chip = (kind: string | null, label: string, count: number): React.JSX.Element => (
-    <button key={label} type="button" className="atlas-inventory-kinds__kind" aria-pressed={kind === chosen} onClick={() => onChoose(kind)}>
-      {kind !== null && <ItemGlyph name={kindGlyph(kind)} />}
-      {label}
-      <span className="atlas-inventory-kinds__count">{count}</span>
-    </button>
-  );
-  return (
-    <div className="atlas-inventory-kinds" role="group" aria-label={t('inventory.filter')}>
-      {chip(null, t('inventory.all'), all)}
-      {kinds.map(({ kind, count }) => chip(kind, kind, count))}
-    </div>
-  );
-}
-
 /** What an inventory holds, worn or carried: searched, by kind, and in the order its headings give. */
 export function InventoryList({ rows, headingId, add, wear, ...actions }: InventoryListProps): React.JSX.Element {
   const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState(EVERYTHING);
   const [order, setOrder] = useState<RowOrder>('name');
   const found = useMemo(() => foundRows(rows, query), [rows, query]);
   const kinds = useMemo(() => kindsOf(rows, found), [rows, found]);
   const choosable = kinds.length > 1;
-  // A kind whose last item went holds nothing back any more, nor does one while there is no choice to lift it with; nor do they later.
-  const kind = choosable && kinds.some((one) => one.kind === picked) ? picked : null;
-  if (picked !== kind) setPicked(kind);
-  const shown = useMemo(() => orderedRows(kind === null ? found : found.filter(({ stack }) => stack.item.type === kind), order), [found, kind, order]);
+  // A kind whose last item went holds nothing back any more, nor does one while there is no choice to lift it with, nor a
+  // rarity nothing found has; and none of them does later.
+  const kept = choosable ? kinds.find((one) => one.kind === picked.kind) : undefined;
+  if (picked.kind !== null && kept === undefined) setPicked(EVERYTHING);
+  else if (picked.rarity !== null && !kept?.rarities.some(({ rarity }) => rarity === picked.rarity)) setPicked({ ...picked, rarity: null });
+  const shown = useMemo(() => orderedRows(found.filter(({ stack: { item } }) => (picked.kind === null || item.type === picked.kind) && (picked.rarity === null || item.rarity === picked.rarity)), order), [found, picked, order]);
   const ranked = rows.some(({ stack }) => stack.item.rarity !== null);
   const table = useRef<HTMLTableElement>(null);
   /** The item just put on or taken off: its line may be another now, whose mark takes over the focus the old one lost. */
@@ -60,7 +44,7 @@ export function InventoryList({ rows, headingId, add, wear, ...actions }: Invent
   }, [wear]);
   const showAll = (): void => {
     setQuery('');
-    setPicked(null);
+    setPicked(EVERYTHING);
   };
   const heading = (by: RowOrder, className: string): React.JSX.Element => (
     <th scope="col" className={className} aria-sort={order === by ? (by === 'name' ? 'ascending' : 'descending') : undefined}>
@@ -80,7 +64,7 @@ export function InventoryList({ rows, headingId, add, wear, ...actions }: Invent
         </label>
         {add(showAll)}
       </div>
-      {choosable && <KindFilter kinds={kinds} all={found.length} chosen={kind} onChoose={setPicked} />}
+      {choosable && <KindStrip kinds={kinds} all={found.length} chosen={picked} onChoose={setPicked} />}
       {shown.length === 0 ? (
         <p className="atlas-inventory__empty">{rows.length === 0 ? t('inventory.empty') : t('inventory.nothingFound')}</p>
       ) : (

@@ -11,6 +11,11 @@ describe('where the mood popover stands', () => {
     expect(place).toEqual({ left: 330, top: 180 + POPOVER_GAP, side: 'below', caret: 170, maxHeight: null });
   });
 
+  it('starts at its tile\'s left edge where it is told to, and still ends inside the window', () => {
+    expect(placeUnderTile({ left: 400, top: 100, width: 600, height: 80 }, size, view, true, true).left).toBe(400);
+    expect(placeUnderTile({ left: 1000, top: 100, width: 150, height: 80 }, size, view, true, true).left).toBe(view.width - POPOVER_MARGIN - size.width);
+  });
+
   it('stands above a tile near the window\'s foot, where there is more room', () => {
     const place = placeUnderTile({ left: 400, top: 600, width: 200, height: 80 }, size, view);
     expect(place.side).toBe('above');

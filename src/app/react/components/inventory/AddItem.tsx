@@ -6,19 +6,26 @@ import type { LootDraw } from '../../../loot/lootRoller';
 import { revealInList } from '../../../utils/scrollWithin';
 import { t } from '../../../i18n';
 import { NewItemForm } from './NewItemForm';
+import { QuantityField } from './QuantityField';
+import './inventory-popover.scss';
 import './add-item.scss';
 import { itemGlyph } from './itemGlyphs';
 import { ItemGlyph } from './ItemGlyph';
-import { foundItems, useCollectionItems } from './useCollectionItems';
+import { foundItems, useCollectionItems, useItemSources, type ItemSources } from './useCollectionItems';
 
 interface AddItemProps {
   readonly app: App;
   /** The collections whose tables hold the items to choose from. */
   readonly collections: readonly string[];
-  readonly onAdd: (draw: LootDraw) => void;
+  /** How many items more the inventory takes. */
+  readonly room: number;
+  /** Adds that many copies of an item. */
+  readonly onAdd: (draw: LootDraw, count: number) => void;
 }
 
-interface FoundItemsProps extends AddItemProps {
+interface FoundItemsProps extends Pick<AddItemProps, 'app'> {
+  readonly sources: ItemSources;
+  readonly onAdd: (draw: LootDraw) => void;
   readonly query: string;
   readonly listId: string;
   readonly onWrite: () => void;
@@ -30,8 +37,8 @@ interface FoundItemsProps extends AddItemProps {
  * way to write one by hand. The tables are read once it opens: running every loot base costs too much for a
  * tab that only shows.
  */
-function FoundItems({ app, collections, query, listId, onAdd, onWrite, keys }: FoundItemsProps): React.JSX.Element {
-  const { items, loaded } = useCollectionItems(app, collections);
+function FoundItems({ app, sources, query, listId, onAdd, onWrite, keys }: FoundItemsProps): React.JSX.Element {
+  const { items, loaded } = useCollectionItems(app, sources);
   const found = useMemo(() => foundItems(items, query), [items, query]);
   const typed = query.trim() !== '';
   // Without words nothing is chosen yet, so Enter in an empty field adds nothing.
@@ -63,7 +70,7 @@ function FoundItems({ app, collections, query, listId, onAdd, onWrite, keys }: F
   };
   const row = (index: number, content: React.ReactNode, key: string, item?: LootDraw): React.JSX.Element => (
     <button
-      key={key} type="button" role="option" tabIndex={-1} aria-selected={index === active} className={`atlas-inventory-add__option${index === active ? ' atlas-focused' : ''}`}
+      key={key} type="button" role="option" tabIndex={-1} aria-selected={index === active} className={`atlas-inventory-option${index === active ? ' atlas-focused' : ''}`}
       data-rarity={item && (item.tone ?? rarityTone(item.rarity))}
       onMouseMove={() => setActive(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(index)}
     >
@@ -72,7 +79,7 @@ function FoundItems({ app, collections, query, listId, onAdd, onWrite, keys }: F
   );
   const says = !loaded ? t('preview.loading') : items.length === 0 ? t('inventory.noTables') : null;
   return (
-    <div ref={list} id={listId} role="listbox" className="atlas-inventory-add__list">
+    <div ref={list} id={listId} role="listbox" className="atlas-inventory-popover">
       {found.map((item, index) => row(index, (
         <>
           <ItemGlyph name={itemGlyph({ name: item.name, type: item.type ?? null })} />
@@ -94,13 +101,21 @@ function FoundItems({ app, collections, query, listId, onAdd, onWrite, keys }: F
 const detailOf = (item: LootDraw): string => [item.type, item.rarity].filter(Boolean).join(' · ');
 
 /** Adds items: from the tables of the collections, found by words, or written by hand. */
-export function AddItem({ app, collections, onAdd }: AddItemProps): React.JSX.Element {
+export function AddItem({ app, collections, room, onAdd }: AddItemProps): React.JSX.Element {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [writing, setWriting] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const keys = useRef<((event: React.KeyboardEvent) => void) | null>(null);
   const listId = useId();
+  const sources = useItemSources(app, collections);
+  const [count, setCount] = useState(1);
+  // The next item is one again: what was asked for this one is not meant for it.
+  const add = (draw: LootDraw): void => {
+    onAdd(draw, count);
+    setCount(1);
+  };
+  const quantity = <QuantityField name={query.trim() || t('inventory.items')} value={count} max={Math.max(1, room)} disabled={false} live onChange={(change) => setCount(count + change)} />;
 
   if (writing !== null) {
     const done = (): void => {
@@ -110,9 +125,10 @@ export function AddItem({ app, collections, onAdd }: AddItemProps): React.JSX.El
     return (
       <NewItemForm
         name={writing}
+        quantity={quantity}
         onCancel={done}
         onAdd={(draw) => {
-          onAdd(draw);
+          add(draw);
           done();
         }}
       />
@@ -144,12 +160,15 @@ export function AddItem({ app, collections, onAdd }: AddItemProps): React.JSX.El
           } else keys.current?.(event);
         }}
       />
+      {/* The keys that choose an item and add it do so from the number too. */}
+      <div className="atlas-inventory-add__quantity" onFocus={() => setOpen(true)} onKeyDown={(event) => (event.target as HTMLElement).matches('input') && keys.current?.(event)}>{quantity}</div>
       {open && (
         <FoundItems
-          app={app} collections={collections} query={query} listId={listId} keys={keys}
+          app={app} sources={sources} query={query} listId={listId} keys={keys}
           onAdd={(draw) => {
-            onAdd(draw);
+            add(draw);
             // Kept in the field and selected: the next item is typed over it, the same one added again with Enter.
+            field.current?.focus();
             field.current?.select();
           }}
           onWrite={() => setWriting(query.trim())}

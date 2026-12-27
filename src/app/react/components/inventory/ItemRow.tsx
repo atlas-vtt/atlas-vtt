@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useCallback, useId, useState } from 'react';
 import { Backpack, Trash2, Users } from 'lucide-react';
 import { Button } from '../../../packages/components/primitives/button';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
@@ -8,7 +8,7 @@ import { t } from '../../../i18n';
 import { LootInlineText } from '../loot/LootInlineText';
 import { itemGlyph } from './itemGlyphs';
 import { ItemGlyph } from './ItemGlyph';
-import { ItemText } from './ItemText';
+import { ItemCard } from './ItemCard';
 import { QuantityField } from './QuantityField';
 import { toneOf, weightOf, type HeldStack, type InventoryRow, type WornSlot } from './inventoryRows';
 
@@ -84,24 +84,40 @@ interface ItemRowProps extends ItemRowActions {
   readonly ranked: boolean;
 }
 
-/** One line for one item, or for its copies: its name opens what it says below it. Kept while the list is searched, which would else draw 200 anew with every letter. */
+/** What a press on a line meets: one of its controls, the item itself, or something over the page, whose events React brings here too. */
+function pressedOn({ target, currentTarget }: React.MouseEvent): 'item' | 'control' | 'above' {
+  const element = target as Element;
+  if (!currentTarget.contains(element)) return 'above';
+  return element.closest('button:not(.atlas-inventory-item__open), input') === null ? 'item' : 'control';
+}
+
+/** One line for one item, or for its copies: pressed anywhere but on its controls, it opens the item's card. Kept while the list is searched, which would else draw 200 anew with every letter. */
 export const ItemRow = React.memo(function ItemRow({ row, ranked, disabled, addedBy, most, onQuantity, wear, destinations, onRemove }: ItemRowProps): React.JSX.Element {
-  const [open, setOpen] = useState(false);
-  const textId = useId();
+  /** The name the open card hangs from, and whether a key opened it. */
+  const [open, setOpen] = useState<{ readonly anchor: HTMLElement; readonly byKey: boolean } | null>(null);
+  const close = useCallback(() => setOpen(null), []);
+  const aboutId = useId();
   const { stack, slot } = row;
   const { item, ids } = stack;
-  const added = open ? addedBy(stack) : null;
   const about = [slot, item.type, weightOf(item)].filter((text) => text !== null);
   const folded = [item.rarity, item.price].filter((text) => text !== null);
   return (
-    <tbody className="atlas-inventory-item" data-item={ids[0]} data-open={open || undefined} data-worn={slot !== null || undefined} data-rarity={toneOf(item) ?? undefined}>
-      <tr>
+    <tbody className="atlas-inventory-item" data-item={ids[0]} data-worn={slot !== null || undefined} data-rarity={toneOf(item) ?? undefined}>
+      <tr
+        data-open={open === null ? undefined : ''}
+        onPointerDown={(event) => pressedOn(event) === 'control' && close()}
+        onClick={(event) => {
+          if (pressedOn(event) !== 'item') return;
+          const anchor = event.currentTarget.querySelector<HTMLElement>('.atlas-inventory-item__open');
+          setOpen(open === null && anchor !== null ? { anchor, byKey: event.detail === 0 } : null);
+        }}
+      >
         {wear !== undefined && <td className="atlas-inventory-item__worn"><WornMark row={row} wear={wear} disabled={disabled} /></td>}
         <td className="atlas-inventory-item__picture"><ItemGlyph name={itemGlyph(item)} /></td>
         <td className="atlas-inventory-item__main">
-          <button type="button" className="atlas-inventory-item__open" aria-label={item.name} aria-describedby={`${textId}-about`} aria-expanded={open} aria-controls={textId} onClick={() => setOpen((shown) => !shown)}>
+          <button type="button" className="atlas-inventory-item__open" aria-label={item.name} aria-describedby={aboutId} aria-haspopup="dialog" aria-expanded={open !== null}>
             <span className="atlas-inventory-item__name">{item.name}</span>
-            <span id={`${textId}-about`} className="atlas-inventory-item__about">
+            <span id={aboutId} className="atlas-inventory-item__about">
               {about.map((text, index) => <React.Fragment key={index}>{index > 0 && ' · '}<LootInlineText text={text} /></React.Fragment>)}
               {folded.map((text, index) => <span key={`folded-${index}`} className="atlas-inventory-item__folded">{about.length + index > 0 && ' · '}<LootInlineText text={text} /></span>)}
             </span>
@@ -121,17 +137,9 @@ export const ItemRow = React.memo(function ItemRow({ row, ranked, disabled, adde
               </LabelTooltip>
             </span>
           )}
+          {open !== null && <ItemCard item={item} added={addedBy(stack)} anchor={open.anchor} takesFocus={open.byKey} onClose={close} />}
         </td>
       </tr>
-      {open && (
-        <tr id={textId} className="atlas-inventory-item__text">
-          <td colSpan={wear === undefined ? 1 : 2} />
-          <td colSpan={ranked ? 5 : 4}>
-            <ItemText item={item} />
-            {added !== null && <p className="atlas-inventory-text__added">{added}</p>}
-          </td>
-        </tr>
-      )}
     </tbody>
   );
 });

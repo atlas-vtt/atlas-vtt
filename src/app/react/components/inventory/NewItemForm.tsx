@@ -7,6 +7,8 @@ import { t } from '../../../i18n';
 
 interface NewItemFormProps {
   readonly name: string;
+  /** The field for how many. */
+  readonly quantity: React.ReactNode;
   readonly onAdd: (draw: LootDraw) => void;
   readonly onCancel: () => void;
 }
@@ -15,7 +17,7 @@ const LINES = ['name', 'kind', 'rarity', 'value'] as const;
 type Line = (typeof LINES)[number];
 
 /** An item written by hand: its name, and what of the rest the GM cares to say. */
-export function NewItemForm({ name, onAdd, onCancel }: NewItemFormProps): React.JSX.Element {
+export function NewItemForm({ name, quantity, onAdd, onCancel }: NewItemFormProps): React.JSX.Element {
   const [lines, setLines] = useState<Record<Line, string>>({ name, kind: '', rarity: '', value: '' });
   const [text, setText] = useState('');
   const id = useId();
@@ -54,6 +56,7 @@ export function NewItemForm({ name, onAdd, onCancel }: NewItemFormProps): React.
         <textarea id={`${id}-text`} rows={3} value={text} maxLength={MAX_ITEM_TEXT} onChange={(event) => setText(event.target.value)} />
       </label>
       <div className="atlas-inventory-new__actions">
+        {quantity}
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>{t('common.cancel')}</Button>
         <Button type="submit" size="sm" disabled={!named}>{t('inventory.addNew')}</Button>
       </div>
