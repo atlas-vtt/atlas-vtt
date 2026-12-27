@@ -57,3 +57,22 @@ function hasCondition(filter: unknown): boolean {
 export function wholeBaseQueryConfig(base: unknown): Record<string, unknown> | null {
   return isRecord(base) && hasCondition(base.filters) ? queryConfig(base, { name: LOOT_QUERY_VIEW }) : null;
 }
+
+/**
+ * One base config that reads every item any view of `base` shows, without sort or grouping:
+ * if any view has no filter of its own, the base's own filters hold all of them; otherwise
+ * the views' filters are ORed. Null when the base has no views, or when a view limits its rows.
+ */
+export function combinedViewsQueryConfig(base: unknown): Record<string, unknown> | null {
+  if (!isRecord(base)) return null;
+  const views = viewsOf(base);
+  if (views.length === 0 || views.some((view) => typeof view.limit === 'number')) return null;
+  const order = [...new Set(views.flatMap((view) => (Array.isArray(view.order) ? view.order.filter((id): id is string => typeof id === 'string') : [])))];
+  const allFiltered = views.every((view) => hasCondition(view.filters));
+  const filters = allFiltered ? (views.length === 1 ? views[0]!.filters : { or: views.map((view) => view.filters) }) : undefined;
+  return queryConfig(base, {
+    name: LOOT_QUERY_VIEW,
+    ...(order.length > 0 && { order }),
+    ...(filters !== undefined && { filters }),
+  });
+}

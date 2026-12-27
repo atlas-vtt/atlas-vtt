@@ -257,4 +257,38 @@ describe('LootBaseQuery', () => {
     vi.advanceTimersByTime(LOOT_VIEW_GRACE_MS);
     expect(events.onUnavailable).not.toHaveBeenCalled();
   });
+
+  it('defers snapshot extraction while paused after the first read and flushes synchronously on resume', async () => {
+    const views = basesOn();
+    const events = listener();
+    const query = new LootBaseQuery(appWithWorkspace(), CONFIG, 'Items.base', events);
+    query.setActive(false);
+    await query.start();
+    const view = views[0];
+    if (!view) throw new Error('no view');
+
+    view.config = { getOrder: () => ['file.name', 'note.price'], getDisplayName: (id) => id };
+    view.allProperties = ['note.price'];
+    view.data = { data: [entry('Items/Plate.md', { 'note.price': '300' })] };
+
+    // First update always runs so a pre-warmed query populates its initial items.
+    view.onDataUpdated();
+    expect(events.onSnapshot).toHaveBeenCalledTimes(1);
+
+    // Later updates while paused skip snapshot extraction until resumed.
+    const getValue = vi.fn(() => ({ toString: () => '450' }));
+    view.data = { data: [{ file: { path: 'Items/Plate.md', basename: 'Plate' }, getValue }] };
+    view.onDataUpdated();
+    expect(events.onSnapshot).toHaveBeenCalledTimes(1);
+    expect(getValue).not.toHaveBeenCalled();
+
+    // Resuming flushes the deferred update synchronously, and a second resume does nothing.
+    query.setActive(true);
+    expect(events.onSnapshot).toHaveBeenCalledTimes(2);
+    expect(events.onSnapshot).toHaveBeenLastCalledWith(expect.objectContaining({
+      entries: [{ path: 'Items/Plate.md', name: 'Plate', values: { 'file.name': '450', 'note.price': '450' } }],
+    }));
+    query.setActive(true);
+    expect(events.onSnapshot).toHaveBeenCalledTimes(2);
+  });
 });

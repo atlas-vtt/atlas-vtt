@@ -1,8 +1,15 @@
 import { TFile, type App } from 'obsidian';
-import { baseViewNames, lootQueryConfig } from './lootBaseQuery';
+import { baseViewNames, combinedViewsQueryConfig, lootQueryConfig } from './lootBaseQuery';
 import { toLootItems, type LootItem } from './lootItem';
 import { LootBaseQuery, lootBasesAvailable } from './lootQueryView';
 import { parseNoteYaml } from '../services/noteYaml';
+
+export interface LootBaseReaderOptions {
+  /** Read every view's items through one combined query when no view limits its rows. */
+  readonly combined?: boolean;
+  /** Runs each query's start; callers use this to yield between starts across several bases. */
+  readonly enqueue?: (start: () => Promise<void>) => void;
+}
 
 /**
  * Where a view's items stand: `loading` until Obsidian first ran its query,
@@ -55,8 +62,14 @@ export function isLootBaseUnreadable(base: LootBase): boolean {
   return base.unreadable === true || base.views.some((view) => view.status === 'unreadable');
 }
 
+function sameItem(a: LootItem, b: LootItem): boolean {
+  return a.id === b.id && a.name === b.name && a.price === b.price && a.rarity === b.rarity && a.type === b.type && a.description === b.description
+    && a.source.length === b.source.length && a.source.every((part, index) => part === b.source[index])
+    && a.properties.length === b.properties.length && a.properties.every((prop, index) => prop.label === b.properties[index]?.label && prop.value === b.properties[index]?.value);
+}
+
 function sameItems(a: readonly LootItem[], b: readonly LootItem[]): boolean {
-  return a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
+  return a.length === b.length && a.every((item, index) => sameItem(item, b[index]!));
 }
 
 /** The parsed base file, or null when it is no valid YAML. */
@@ -77,6 +90,7 @@ export function readBase(text: string, path: string): unknown {
  */
 export class LootBaseReader {
   private queries: LootBaseQuery[] = [];
+  private active = true;
   private run = 0;
   private base: LootBase;
 
@@ -84,8 +98,15 @@ export class LootBaseReader {
     private readonly app: App,
     private readonly path: string,
     private readonly onChange: (base: LootBase) => void,
+    private readonly options?: LootBaseReaderOptions,
   ) {
     this.base = { path, name: path, views: [], missing: false };
+  }
+
+  /** Pauses snapshot extraction while idle; resuming flushes any deferred update synchronously. */
+  setActive(active: boolean): void {
+    this.active = active;
+    for (const query of this.queries) query.setActive(active);
   }
 
   async load(): Promise<void> {
@@ -107,10 +128,20 @@ export class LootBaseReader {
 
     const names = baseViewNames(base);
     const status: LootViewStatus = lootBasesAvailable() ? 'loading' : 'unavailable';
+    const combined = status === 'loading' && this.options?.combined ? combinedViewsQueryConfig(base) : null;
+    const specs = status === 'unavailable'
+      ? []
+      : combined
+        ? [{ name: names[0]!, config: combined }]
+        : names.flatMap((name) => {
+          const config = lootQueryConfig(base, name);
+          return config ? [{ name, config }] : [];
+        });
+    const viewNames = combined ? [names[0]!] : names;
     this.publish({
       path: this.path,
       name: file.basename,
-      views: names.map((name) => ({ id: lootViewId(this.path, name), name, items: [], status })),
+      views: viewNames.map((name) => ({ id: lootViewId(this.path, name), name, items: [], status })),
       missing: false,
     });
     if (status === 'unavailable') return;
@@ -129,9 +160,7 @@ export class LootBaseReader {
       console.warn(`[Atlas] Could not read the view ${name} of ${this.path}:`, error);
       update(name, { items: [], status: 'unreadable' });
     };
-    const started = names.flatMap((name) => {
-      const config = lootQueryConfig(base, name);
-      if (!config) return [];
+    const started = specs.map(({ name, config }) => {
       const query = new LootBaseQuery(this.app, config, this.path, {
         onSnapshot: (snapshot) => {
           let items: LootItem[];
@@ -149,10 +178,17 @@ export class LootBaseReader {
         onUnavailable: () => update(name, { status: 'unavailable' }),
         onUnreadable: (error) => unreadable(name, error),
       });
-      return [{ name, query }];
+      query.setActive(this.active);
+      return { name, query };
     });
     this.queries = started.map(({ query }) => query);
-    await Promise.all(started.map(({ name, query }) => query.start().catch((error: unknown) => unreadable(name, error))));
+    if (this.options?.enqueue) {
+      for (const { name, query } of started) {
+        this.options.enqueue(() => (run === this.run ? query.start().catch((error: unknown) => unreadable(name, error)) : Promise.resolve()));
+      }
+    } else {
+      await Promise.all(started.map(({ name, query }) => query.start().catch((error: unknown) => unreadable(name, error))));
+    }
   }
 
   stop(): void {

@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TFile } from 'obsidian';
+import { CollectionItemPool } from '../../src/app/loot/CollectionItemPool';
 import type { LootDraw } from '../../src/app/loot/lootRoller';
 import { AddItem } from '../../src/app/react/components/inventory/AddItem';
 import { foundItems } from '../../src/app/react/components/inventory/useCollectionItems';
 import { AssetService } from '../../src/app/services/AssetService';
+import { COLLECTION_SETTINGS_CHANGED } from '../../src/app/services/assetEvents';
 import type { CollectionSettings } from '../../src/app/types/collectionSettingsTypes';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
@@ -97,6 +100,47 @@ describe('adding an item to an inventory', () => {
     fireEvent.keyDown(field(), { key: 'Escape' });
     expect(screen.queryByRole('listbox')).toBeNull();
   });
+
+  it('keeps items warm across close and reopen, and reflects table note and settings edits made while closed', async () => {
+    const { app, files, emit } = createInMemoryApp({ files: { 'Tables.md': NOTE, 'Desert.md': '| Item |\n| --- |\n| Waterskin |\n' } });
+    const handlers = new Set<() => void>();
+    app.workspace.on = ((name: string, fn: () => void) => {
+      if (name === COLLECTION_SETTINGS_CHANGED) handlers.add(fn);
+      return fn;
+    }) as typeof app.workspace.on;
+    app.workspace.offref = ((ref: unknown) => handlers.delete(ref as () => void)) as typeof app.workspace.offref;
+    const settings: Record<string, CollectionSettings> = { ...SETTINGS };
+    vi.spyOn(AssetService.getInstance(app), 'getCollectionSettings').mockImplementation((id) => settings[id] ?? {});
+
+    render(<AddItem app={app} collections={['Marsh']} onAdd={added} />);
+    fireEvent.focus(field());
+    await screen.findByRole('option', { name: /Ruby/ });
+
+    // Close and reopen: items are already there synchronously without a loading state.
+    fireEvent.blur(field());
+    expect(screen.queryByRole('listbox')).toBeNull();
+    fireEvent.focus(field());
+    expect(names()).toEqual(['Agate', 'Gemcutter\'s loupe', 'Ruby']);
+    expect(screen.queryByText('Loading…')).toBeNull();
+
+    // Edit the table note while closed, then reopen.
+    fireEvent.blur(field());
+    files.set('Tables.md', NOTE.replace('Ruby', 'Sapphire'));
+    emit('modify', new TFile('Tables.md'));
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fireEvent.focus(field());
+    await waitFor(() => expect(names()).toEqual(['Agate', 'Gemcutter\'s loupe', 'Sapphire']));
+
+    // Change collection settings while closed, then reopen.
+    fireEvent.blur(field());
+    settings.Marsh = { randomTables: [{ path: 'Desert.md', index: 0, kind: 'items' }] };
+    for (const handler of handlers) handler();
+    fireEvent.focus(field());
+    await screen.findByRole('option', { name: /Waterskin/ });
+    expect(names()).toEqual(['Waterskin']);
+
+    CollectionItemPool.release(app);
+  });
 });
 
 describe('the items words find', () => {
@@ -110,5 +154,13 @@ describe('the items words find', () => {
     expect(found('gem')).toEqual(['Gemcutter\'s loupe', 'Ruby']);
     expect(found('anvil')).toEqual([]);
     expect(found(' ')).toHaveLength(4);
+  });
+
+  it('caps results at 40 and preserves prefix before substring before kind ordering', () => {
+    const many = Array.from({ length: 60 }, (_, index) => draw(`Item ${index}`, 'Ring'));
+    many.push(draw('Ring of Mind', 'Artifact'), draw('Silver Ring', 'Jewelry'));
+    const ranked = foundItems(many, 'ring').map(({ name }) => name);
+    expect(ranked).toHaveLength(40);
+    expect(ranked.slice(0, 3)).toEqual(['Ring of Mind', 'Silver Ring', 'Item 0']);
   });
 });

@@ -27,8 +27,10 @@ export interface LootQueryListener {
 interface QueryRoute {
   onSnapshot: LootQueryListener['onSnapshot'];
   onUnreadable: LootQueryListener['onUnreadable'];
-  /** Called when Obsidian creates the view for the query. */
-  onAttach: () => void;
+  /** Called when Obsidian creates the view for the query, with a callback that flushes a deferred update. */
+  onAttach: (flush: () => void) => void;
+  /** False while the query is kept warm with no open consumer: updates only mark it dirty until resumed. */
+  isActive: () => boolean;
 }
 
 const HOST_ATTRIBUTE = 'data-atlas-loot-query';
@@ -102,11 +104,15 @@ function tryRegister(): boolean {
     class LootQueryView extends BasesView {
       type = LOOT_QUERY_VIEW;
       private readonly route: QueryRoute | undefined;
+      private hasSnapshot = false;
+      private dirty = false;
 
       constructor(controller: QueryController, containerEl: HTMLElement) {
         super(controller);
         this.route = routeOf(containerEl);
-        this.route?.onAttach();
+        this.route?.onAttach(() => {
+          if (this.dirty) this.emit();
+        });
         if (!this.route) {
           containerEl.createDiv({
             cls: 'atlas-loot-query-note',
@@ -117,6 +123,16 @@ function tryRegister(): boolean {
 
       onDataUpdated(): void {
         if (!this.route) return;
+        if (this.hasSnapshot && !this.route.isActive()) {
+          this.dirty = true;
+          return;
+        }
+        this.emit();
+      }
+
+      private emit(): void {
+        if (!this.route) return;
+        this.dirty = false;
         let snapshot: LootQuerySnapshot;
         try {
           snapshot = this.snapshot();
@@ -125,6 +141,7 @@ function tryRegister(): boolean {
           this.route.onUnreadable(error);
           return;
         }
+        this.hasSnapshot = true;
         this.route.onSnapshot(snapshot);
       }
 
@@ -170,6 +187,8 @@ export class LootBaseQuery {
   private host: HTMLElement | null = null;
   private component: Component | null = null;
   private attached = false;
+  private active = true;
+  private flushDirty: (() => void) | null = null;
   private graceTimer: number | null = null;
 
   /**
@@ -183,9 +202,23 @@ export class LootBaseQuery {
     private readonly listener: LootQueryListener,
   ) {}
 
+  /** Pauses snapshot extraction while idle; resuming flushes any update Obsidian reported in the meantime. */
+  setActive(active: boolean): void {
+    this.active = active;
+    if (active) this.flushDirty?.();
+  }
+
   async start(): Promise<void> {
     this.stop();
-    routes.set(this.id, { onSnapshot: this.listener.onSnapshot, onUnreadable: this.listener.onUnreadable, onAttach: () => { this.attached = true; } });
+    routes.set(this.id, {
+      onSnapshot: this.listener.onSnapshot,
+      onUnreadable: this.listener.onUnreadable,
+      onAttach: (flush) => {
+        this.attached = true;
+        this.flushDirty = flush;
+      },
+      isActive: () => this.active,
+    });
     // In the main window, which holds the workspace: a popout may close while the query still runs.
     const host = this.app.workspace.containerEl.doc.body.createDiv({
       cls: 'atlas-loot-query-host',
@@ -207,6 +240,7 @@ export class LootBaseQuery {
     if (this.graceTimer !== null) window.clearTimeout(this.graceTimer);
     this.graceTimer = null;
     this.attached = false;
+    this.flushDirty = null;
     routes.delete(this.id);
     this.component?.unload();
     this.component = null;

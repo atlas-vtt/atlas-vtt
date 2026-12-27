@@ -9,7 +9,7 @@ import { NewItemForm } from './NewItemForm';
 import './add-item.scss';
 import { itemGlyph } from './itemGlyphs';
 import { ItemGlyph } from './ItemGlyph';
-import { foundItems, useCollectionItems } from './useCollectionItems';
+import { foundItems, useCollectionItems, usePrewarmCollectionItems } from './useCollectionItems';
 
 interface AddItemProps {
   readonly app: App;
@@ -101,6 +101,7 @@ export function AddItem({ app, collections, onAdd }: AddItemProps): React.JSX.El
   const field = useRef<HTMLInputElement>(null);
   const keys = useRef<((event: React.KeyboardEvent) => void) | null>(null);
   const listId = useId();
+  usePrewarmCollectionItems(app, collections);
 
   if (writing !== null) {
     const done = (): void => {

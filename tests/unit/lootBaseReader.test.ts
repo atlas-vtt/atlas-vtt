@@ -256,4 +256,64 @@ describe('LootBaseReader', () => {
     first[0]?.listener.onSnapshot(SNAPSHOT);
     expect(latest()?.views.map((view) => view.name)).toEqual(['Rings']);
   });
+
+  it('combines all views into one query without sort or grouping when combined is set', async () => {
+    const yaml = `filters:
+  and:
+    - file.inFolder("Items")
+views:
+  - type: table
+    name: All
+    order: [file.name, price]
+    sort: [{ property: price, direction: ASC }]
+  - type: table
+    name: Weapons
+    filters:
+      and:
+        - type == "weapon"
+    order: [file.name, damage]
+`;
+    let latest: LootBase | undefined;
+    const combined = new LootBaseReader(appWith({ 'Loot/Items.base': yaml }), 'Loot/Items.base', (base) => { latest = base; }, { combined: true });
+    combined.setActive(false);
+    await combined.load();
+
+    expect(queries.started).toHaveLength(1);
+    expect(queries.started[0]?.active).toBe(false);
+    expect(queries.started[0]?.config).toEqual({
+      filters: { and: ['file.inFolder("Items")'] },
+      views: [{ name: 'atlas-loot', type: 'atlas-loot', order: ['file.name', 'price', 'damage'] }],
+    });
+    combined.setActive(true);
+    expect(queries.started[0]?.active).toBe(true);
+    queries.started[0]?.listener.onSnapshot(SNAPSHOT);
+    expect(latest?.views).toHaveLength(1);
+    expect(latest?.views[0]?.items[0]?.name).toBe('Plate');
+  });
+
+  it('ORs view filters in combined mode when every view filters, and falls back when a view sets a limit', async () => {
+    const filteredYaml = `views:
+  - name: Swords
+    filters:
+      and: [type == "sword"]
+  - name: Potions
+    filters: type == "potion"
+`;
+    const filtered = new LootBaseReader(appWith({ 'Loot/Shops.base': filteredYaml }), 'Loot/Shops.base', () => undefined, { combined: true });
+    await filtered.load();
+    expect(queries.started).toHaveLength(1);
+    expect(queries.started[0]?.config.views).toEqual([
+      { name: 'atlas-loot', type: 'atlas-loot', filters: { or: [{ and: ['type == "sword"'] }, 'type == "potion"'] } },
+    ]);
+
+    queries.reset();
+    const limitedYaml = `views:
+  - name: Top
+    limit: 5
+  - name: Rest
+`;
+    const limited = new LootBaseReader(appWith({ 'Loot/Limited.base': limitedYaml }), 'Loot/Limited.base', () => undefined, { combined: true });
+    await limited.load();
+    expect(queries.started).toHaveLength(2);
+  });
 });
