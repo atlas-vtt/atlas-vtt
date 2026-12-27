@@ -2,7 +2,6 @@ import type { Translation } from '../../types';
 
 export const ringPanel: Translation = {
   'ringPanel.title': '环',
-  'ringPanel.ringOf': '{name} 的环',
   'ringPanel.mixed': '混合',
   'ringPanel.noneSelected': '未选择',
   'ringPanel.defaultRing': '默认环',

@@ -7,7 +7,7 @@ import type { OverArc } from '../tokenLooks/overArc';
 import { t } from '../i18n';
 import { hasWholeArt } from './cardShown';
 import { OverArcHandles } from './OverArcHandles';
-import { CreatorRingContext, useCardRingDefaults, useOptionalApp } from './PreviewRing';
+import { CreatorRingContext, useCardRingDefaults, useOptionalApp } from './creatorCards';
 import type { PanelChange } from './ringPanelModel';
 
 interface CardArcProps {

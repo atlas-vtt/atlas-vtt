@@ -2,7 +2,6 @@ import type { Message } from '../../types';
 
 export const ringPanel = {
   'ringPanel.title': 'Ring',
-  'ringPanel.ringOf': 'Ring of {name}',
   'ringPanel.mixed': 'Mixed',
   'ringPanel.noneSelected': 'None selected',
   'ringPanel.defaultRing': 'Default ring',

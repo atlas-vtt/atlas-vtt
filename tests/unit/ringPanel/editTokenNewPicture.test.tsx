@@ -46,11 +46,11 @@ function editOrc() {
 
 it('keeps the token\'s ring, colour and background, and its card, when Edit token gets a new picture', async () => {
   const { container } = editOrc();
-  expect(screen.getByRole('button', { name: 'Ring of Orc: Oak' })).toBeTruthy();
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Oak' }).getAttribute('aria-checked')).toBe('true'));
   const replacement = new File(['art'], 'Replacement.png', { type: 'image/png' });
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [replacement] } });
   await waitFor(() => expect(container.querySelector('.atlas-token-card__pending')).toBeNull());
-  expect(screen.getByRole('button', { name: 'Ring of Orc: Oak' })).toBeTruthy();
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Oak' }).getAttribute('aria-checked')).toBe('true'));
   fireEvent.click(screen.getByRole('button', { name: /Update/ }));
   await waitFor(() => expect(fake.save).toHaveBeenCalled());
   // The old whole art goes: the new picture is the art now.

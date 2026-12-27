@@ -29,8 +29,8 @@ interface RingTilesProps {
   /** The tile whose name is being renamed in place, and what ends that. */
   renaming: string | null;
   onRenamed: (name: string | null) => void;
-  /** Goes up to focus the chosen tile; 0 leaves focus alone. */
-  focusChosen: number;
+  /** Whether the chosen tile takes focus as the panel opens. */
+  takesFocus: boolean;
   /** Goes up to focus the tile focus was last on (else the chosen one, or the first): the search field passed focus down. */
   focusRequest: number;
 }
@@ -69,7 +69,7 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
  * tile; the arrow keys, Home and End move among them and Enter or Space chooses. Tiles out of
  * sight are skipped by layout and paint (`content-visibility`), so hundreds scroll smoothly.
  */
-export function RingTiles({ tiles, columns, off, chosen, defaultKey, look, art, onChoose, onMenu, renaming, onRenamed, focusChosen, focusRequest }: RingTilesProps): React.JSX.Element {
+export function RingTiles({ tiles, columns, off, chosen, defaultKey, look, art, onChoose, onMenu, renaming, onRenamed, takesFocus, focusRequest }: RingTilesProps): React.JSX.Element {
   const grid = useRef<HTMLDivElement>(null);
   const keys = tiles.map(tileKey);
   const [focused, setFocused] = useState<string | null>(null);
@@ -85,10 +85,8 @@ export function RingTiles({ tiles, columns, off, chosen, defaultKey, look, art, 
     // Only a new request moves focus; a change of the list while the field is focused does not.
   }, [focusRequest]);
   useEffect(() => {
-    // The one that had focus last may be another token's.
-    const target = chosen !== null && keys.includes(chosen) ? chosen : stop;
-    if (focusChosen > 0 && target !== null) focusTile(target);
-  }, [focusChosen]);
+    if (takesFocus && stop !== null) focusTile(stop);
+  }, []);
 
   const onKeyDown = (event: React.KeyboardEvent, index: number): void => {
     const steps: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns };

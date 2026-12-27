@@ -29,7 +29,6 @@ export interface TokenPreviewsApi {
   removeSelected: () => void;
   selectAll: () => void;
   deselectAll: () => void;
-  selectOnly: (id: string) => void;
   toggleSelected: (id: string) => void;
   update: (id: string, patch: TokenPreviewPatch) => void;
   updateSelected: (patch: TokenPreviewPatch) => void;
@@ -287,7 +286,6 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
     removeSelected,
     selectAll: () => selectWhere(() => true),
     deselectAll: () => selectWhere(() => false),
-    selectOnly: (id) => selectWhere((p) => p.id === id),
     toggleSelected,
     update: patchPreview,
     updateSelected,

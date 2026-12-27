@@ -45,8 +45,8 @@ export interface RingPanelProps {
   arcOnCards?: boolean;
   /** Tiles in a row. */
   columns?: number;
-  /** Goes up to focus the chosen tile. A panel that opens focuses it at once, so keys reach the panel and not what opened it; 0 leaves focus alone. */
-  focus?: number;
+  /** A panel that opens focuses its chosen tile at once, so keys reach the panel and not what opened it; one that stands there all the time leaves focus alone. */
+  takesFocus?: boolean;
   /** Stands over the search, a part of the panel: what is dropped on it is dropped on the panel. */
   title?: React.ReactNode;
 }
@@ -60,7 +60,7 @@ const keyOf = (id: string | null): string => id ?? NO_RING_KEY;
  */
 export type { VellumArt };
 
-export function RingPanel({ app, values, look, art, onChange, part = 'all', wholeArt = true, onWholeArtNeeded, holdPictures = false, vellumArt, arcOnCards = false, columns = 4, focus = 1, title }: RingPanelProps): React.JSX.Element {
+export function RingPanel({ app, values, look, art, onChange, part = 'all', wholeArt = true, onWholeArtNeeded, holdPictures = false, vellumArt, arcOnCards = false, columns = 4, takesFocus = true, title }: RingPanelProps): React.JSX.Element {
   const rings = useRingLibrary(app);
   const defaultRing = useDefaultRing(app);
   const [query, setQuery] = useState('');
@@ -68,12 +68,6 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', whol
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState<LibraryRing | 'over' | null>(null);
   const [asked, setAsked] = useState(0);
-  // A search that hides the ring to focus gives way to it.
-  const [lastFocus, setLastFocus] = useState(focus);
-  if (focus !== lastFocus) {
-    setLastFocus(focus);
-    setQuery('');
-  }
   const importer = useRingImport(app);
   const readings = useArtReadings(part === 'all' ? vellumArt?.tokens.map((token) => token.source) ?? [] : []);
 
@@ -190,7 +184,7 @@ export function RingPanel({ app, values, look, art, onChange, part = 'all', whol
         onMenu={openMenu}
         renaming={renaming}
         onRenamed={renamed}
-        focusChosen={focus}
+        takesFocus={takesFocus}
         focusRequest={asked}
       />
       {tiles.length === 0 && <p className="atlas-ring-panel__empty">{t('ringPanel.noMatch')}</p>}

@@ -1,11 +1,11 @@
 import { TokenSizeSelect } from './TokenSizeSelect';
 import { CardFigure } from '../../../../ringPanel/CardFigure';
-import { PreviewRing, useCardRingDefaults, useOptionalApp } from '../../../../ringPanel/PreviewRing';
+import { useCardRingDefaults, useOptionalApp } from '../../../../ringPanel/creatorCards';
 import { cardFramed } from '../../../../ringPanel/cardFrame';
 import { previewLookPatch } from '../../../../ringPanel/creatorLook';
 import { CardArc } from '../../../../ringPanel/CardArc';
 import { arcOf } from '../../../../tokenLooks/overArc';
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Check, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { cn } from '../../../../../utils/cn';
 import { Button } from '../../primitives/button';
@@ -28,8 +28,6 @@ interface TokenPreviewCardProps {
   onChange: (id: string, patch: TokenPreviewPatch) => void;
   onToggleSelected: (id: string) => void;
   onRemove: (id: string) => void;
-  /** Turns the ring sidebar to this card alone. */
-  onShowRing: (id: string) => void;
 }
 
 /** How much smaller a token whose art comes over its ring stands in its well (`--over` in `_card.scss`), so a drag moves the art as far as the hand. */
@@ -88,7 +86,7 @@ function ScaledDownBadge({ scaledDown }: { scaledDown: ScaleDown }): React.JSX.E
  * import changes a few cards at a time, and rendering every card for each
  * change made thousands of previews crawl.
  */
-export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, mode, enterIndex = 0, onChange: onChangePreview, onToggleSelected, onRemove, onShowRing }: TokenPreviewCardProps): React.JSX.Element {
+export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, mode, enterIndex = 0, onChange: onChangePreview, onToggleSelected, onRemove }: TokenPreviewCardProps): React.JSX.Element {
   const onChange = (patch: TokenPreviewPatch): void => onChangePreview(preview.id, patch);
   // Decided once, at mount: switching it later would cut the enter animation short
   const [entrance] = useState(enterIndex);
@@ -176,9 +174,6 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
   const imageStyle: React.CSSProperties = preview.previewUrl && !drawsLook ? { backgroundImage: `url(${preview.previewUrl})`, ...placement } : {};
 
   const zoomPercent = Math.round(preview.imageScale * 100);
-  // The ring button is made again only where what it shows changed, not at every step of a drag.
-  const { id, look, showRing, name } = preview;
-  const ringButton = useMemo(() => app && <PreviewRing app={app} preview={{ look, showRing, name }} onClick={() => onShowRing(id)} />, [app, id, look, showRing, name, onShowRing]);
 
   const art = (
     <div
@@ -248,10 +243,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       />
 
       {preview.tags && preview.tags.length > 0 && <div className="atlas-token-card__tags">{preview.tags.join(' · ')}</div>}
-      {mode === 'token' && <>
-        {ringButton}
-        <TokenSizeSelect className="atlas-setting-dropdown" value={preview.size} onChange={size => onChange({ size })} />
-      </>}
+      {mode === 'token' && <TokenSizeSelect className="atlas-setting-dropdown" value={preview.size} onChange={size => onChange({ size })} />}
       {isCropEditable && (
         <div className="atlas-token-card__zoom">
           <LabelTooltip label={t('creator.zoomOut')}>

@@ -41,7 +41,7 @@ it('brings out a card\'s handles by its own button, shows the token without them
     card = preview;
     const change = (patch: TokenPreviewPatch): void => setPreview((now) => ({ ...now, ...patch }));
     ask = (asked) => change(previewLookPatch(card, asked));
-    return <TokenPreviewCard preview={preview} mode="token" onChange={(_id, patch) => change(patch)} onToggleSelected={() => undefined} onRemove={() => undefined} onShowRing={() => undefined} />;
+    return <TokenPreviewCard preview={preview} mode="token" onChange={(_id, patch) => change(patch)} onToggleSelected={() => undefined} onRemove={() => undefined} />;
   }
   render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TooltipProvider><Card /></TooltipProvider></AtlasUIContext.Provider>);
   await React.act(async () => { await Promise.resolve(); });

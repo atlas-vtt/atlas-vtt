@@ -2,7 +2,6 @@ import type { Translation } from '../../types';
 
 export const ringPanel: Translation = {
   'ringPanel.title': 'Anel',
-  'ringPanel.ringOf': 'Anel de {name}',
   'ringPanel.mixed': 'Misto',
   'ringPanel.noneSelected': 'Nada selecionado',
   'ringPanel.defaultRing': 'Anel padrão',

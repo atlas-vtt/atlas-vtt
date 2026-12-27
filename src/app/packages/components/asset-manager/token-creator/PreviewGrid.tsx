@@ -21,8 +21,6 @@ interface PreviewGridProps {
   onChange: (id: string, patch: TokenPreviewPatch) => void;
   onToggleSelected: (id: string) => void;
   onRemove: (id: string) => void;
-  /** Turns the ring sidebar to one card. */
-  onShowRing: (id: string) => void;
 }
 
 /**
@@ -31,7 +29,7 @@ interface PreviewGridProps {
  * scroll as one of a few. Cards of newly added previews animate in; cards
  * scrolled into view show as they are.
  */
-export function PreviewGrid({ previews, mode, scrollElement, onChange, onToggleSelected, onRemove, onShowRing }: PreviewGridProps): React.JSX.Element {
+export function PreviewGrid({ previews, mode, scrollElement, onChange, onToggleSelected, onRemove }: PreviewGridProps): React.JSX.Element {
   const gridRef = useRef<HTMLDivElement>(null);
   const { columns, gap } = useGridMetrics(gridRef, CARD_MIN_WIDTH);
   const virtualizer = useVirtualizer({
@@ -87,7 +85,6 @@ export function PreviewGrid({ previews, mode, scrollElement, onChange, onToggleS
               onChange={onChange}
               onToggleSelected={onToggleSelected}
               onRemove={onRemove}
-              onShowRing={onShowRing}
             />
           ))}
         </div>
@@ -103,7 +100,6 @@ function CardSkeleton({ mode, index }: { mode: CreatorMode; index: number }): Re
       <div className="atlas-token-card__art"><Skeleton className="atlas-token-card__pending" /></div>
       <div className="atlas-token-card__field-skeleton"><Skeleton shape="text" width={skeletonTextWidth(index, 60)} /></div>
       {mode === 'token' && <>
-        <Skeleton className="atlas-token-card__ring-skeleton" />
         <Skeleton className="atlas-token-card__field-skeleton" />
         <div className="atlas-token-card__zoom">
           <Skeleton className="atlas-token-card__zoom-skeleton" />

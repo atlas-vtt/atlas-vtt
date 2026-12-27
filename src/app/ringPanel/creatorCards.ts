@@ -1,17 +1,12 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { App } from 'obsidian';
 import { AtlasUIContext } from '../react/root/AtlasUIContext';
-import { RingLibrary } from '../services/rings/RingLibrary';
 import type { TokenPreview } from '../packages/components/asset-manager/token-creator/types';
 import type { LookArt } from '../tokenLooks/lookTypes';
 import type { PortraitLook } from '../tokenLooks/portraitLayout';
 import { panelPictureUrl } from './heldPictures';
 import type { PictureRef, ShownLook } from '../tokenLooks/shownLook';
-import { t } from '../i18n';
 import { cardArt } from './cardArt';
-import { panelValueOf, shownRingId } from './ringPanelModel';
-import { RingButton } from './RingButton';
-import { useDefaultRing, useRingLibrary } from './useRingLibrary';
 import { useShownLook } from './useShownLook';
 import { cardVellumChoice, useCardVellum, type CardLook } from './vellum/cardVellum';
 import { cardSource, keepsStoredArt } from './cardShown';
@@ -80,22 +75,6 @@ export function useCardFigure(app: App, preview: TokenPreview, known?: { width: 
   const source = useMemo(() => (figure.art ? cardSource(app, preview, defaults) : null), [app, figure.art, preview.file, preview.storedArt, preview.artPath, stored]);
   const choice = cardVellumChoice(preview, cardRing(preview, defaults));
   return useCardVellum(figure, useMemo(() => choice, [choice?.vellum, choice?.auto]), preview.name, source);
-}
-
-interface PreviewRingProps {
-  app: App;
-  preview: { readonly name: string; readonly look: TokenPreview['look']; readonly showRing: boolean | undefined };
-  /** Turns the creator's ring sidebar to this card alone. */
-  onClick: () => void;
-}
-
-/** A card's ring: its picture, name and colour as a button that turns the ring sidebar (`RingSidebar`) to this card. */
-export function PreviewRing({ app, preview, onClick }: PreviewRingProps): React.JSX.Element {
-  const rings = useRingLibrary(app);
-  const value = panelValueOf(preview.look, preview.showRing);
-  const id = shownRingId(value, useDefaultRing(app).id);
-  const ring = id ? RingLibrary.forApp(app).get(id) ?? rings[0] ?? null : null;
-  return <RingButton ring={ring} colour={value.colour} label={t('ringPanel.ringOf', { name: preview.name })} onClick={onClick} />;
 }
 
 /** The app the creator's rings come from: the view's, where the creator stands in one. */
