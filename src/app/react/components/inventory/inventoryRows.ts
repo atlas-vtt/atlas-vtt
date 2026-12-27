@@ -1,31 +1,61 @@
-import { itemStacks, shownSlots, type BookItem, type DefaultSlot, type ItemStack } from '../../../online/protocol/index';
+import { ITEM_TONES, itemStacks, shownSlots, type BookItem, type DefaultSlot, type ItemStack, type ItemTone } from '../../../online/protocol/index';
 import type { StoredBook, StoredItem } from '../../../online/gm/book/bookStore';
+import { rarityTone } from '../../../loot/lootRarity';
 import { formatList, t } from '../../../i18n';
 
 /** Copies of an item as the GM keeps them. */
 export type HeldStack = ItemStack<StoredItem>;
 
-/** An item in its slot. */
-export interface WornRow {
-  readonly slot: string;
-  readonly item: StoredItem;
+/** A slot of the character's, and what is worn in it. */
+export interface WornSlot {
+  readonly id: string;
+  readonly name: string;
+  readonly item: StoredItem | null;
+}
+
+/** A row of the list: what is worn in a slot, or copies of an item carried. */
+export interface InventoryRow {
+  readonly stack: HeldStack;
+  /** The name of the slot it is worn in; null for what is carried. */
+  readonly slot: string | null;
 }
 
 const slotName = (slot: { readonly id: string; readonly name: string; readonly own: boolean }): string => (slot.own ? slot.name : t(`inventory.slot.${slot.id as DefaultSlot}`));
 
-/** What is worn, in the order the player's slots stand. */
-export function wornRows(book: StoredBook): WornRow[] {
-  return shownSlots(book.slots).flatMap((slot) => {
-    const worn = book.equipped.find((entry) => entry.slot === slot.id)?.item;
-    const item = book.items.find(({ id }) => id === worn);
-    return item === undefined ? [] : [{ slot: slotName(slot), item }];
-  });
+/** The slots in the order the player's page has them, with what is worn. */
+export function wornSlots(book: StoredBook): WornSlot[] {
+  const items = new Map(book.items.map((item) => [item.id, item]));
+  const worn = new Map(book.equipped.map(({ slot, item }) => [slot, items.get(item) ?? null]));
+  return shownSlots(book.slots).map((slot) => ({ id: slot.id, name: slotName(slot), item: worn.get(slot.id) ?? null }));
 }
 
-/** What is carried and not worn, copies counted together, by name. */
-export function carriedStacks(book: StoredBook): HeldStack[] {
-  const worn = new Set(book.equipped.map(({ item }) => item));
-  return itemStacks(book.items.filter(({ id }) => !worn.has(id))).sort((a, b) => a.item.name.localeCompare(b.item.name));
+/** Everything an inventory holds, copies counted together; what is worn stands apart from its copies. */
+export function inventoryRows(book: StoredBook): InventoryRow[] {
+  const worn = new Map(wornSlots(book).flatMap(({ name, item }) => (item === null ? [] : [[item.id, name] as const])));
+  return itemStacks(book.items, new Set(worn.keys())).map((stack) => ({ stack, slot: worn.get(stack.item.id) ?? null }));
+}
+
+/** The colour an item's rarity is told by; null where it has none, or one outside the ladder. */
+export const toneOf = ({ tone, rarity }: BookItem): ItemTone | null => tone ?? rarityTone(rarity ?? undefined) ?? null;
+
+export type RowOrder = 'name' | 'rarity';
+
+/** The rows whose item says `query`, in its name, its kind or its text. */
+export function foundRows(rows: readonly InventoryRow[], query: string): InventoryRow[] {
+  const wanted = query.trim().toLowerCase();
+  return rows.filter(({ stack: { item } }) => wanted === '' || [item.name, item.type, item.description].some((text) => text?.toLowerCase().includes(wanted)));
+}
+
+/** Rows by name, or the rarest first. */
+export function orderedRows(rows: readonly InventoryRow[], order: RowOrder): InventoryRow[] {
+  const step = ({ stack: { item } }: InventoryRow): number => ITEM_TONES.indexOf(toneOf(item) ?? 'common') + (item.rarity === null ? -1 : 0);
+  return [...rows].sort((a, b) => (order === 'rarity' ? step(b) - step(a) : 0) || a.stack.item.name.localeCompare(b.stack.item.name));
+}
+
+/** The kinds of the rows, each once and by name, with how many of `found` are of it. */
+export function kindsOf(rows: readonly InventoryRow[], found: readonly InventoryRow[]): { readonly kind: string; readonly count: number }[] {
+  const kinds = [...new Set(rows.flatMap(({ stack: { item } }) => item.type ?? []))].sort((a, b) => a.localeCompare(b));
+  return kinds.map((kind) => ({ kind, count: found.filter(({ stack }) => stack.item.type === kind).length }));
 }
 
 /** The names systems give what an item weighs. */

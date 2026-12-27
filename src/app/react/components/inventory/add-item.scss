@@ -1,0 +1,105 @@
+// Adding an item: words find it among the vault's, or it is written by hand.
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+
+.atlas-vtt-plugin {
+  .atlas-inventory-add {
+    position: relative;
+  }
+
+  .atlas-inventory-add__icon {
+    position: absolute;
+    // Over the field, whose ground a look may frost.
+    z-index: 1;
+    inset-block-start: calc((var(--input-height) - #{$icon-s}) / 2);
+    inset-inline-start: $spacing-s;
+    width: $icon-s;
+    height: $icon-s;
+    color: var(--text-faint);
+    pointer-events: none;
+  }
+
+  input.atlas-inventory-add__field {
+    @include atlas-text-input;
+    padding-inline-start: $spacing-s + $icon-s + $spacing-s;
+
+    @include atlas-coarse-pointer {
+      height: $touch-target;
+    }
+  }
+
+  .atlas-inventory-add__list {
+    @include atlas-select-popover;
+    gap: 2px;
+    padding: $surface-inset;
+    overflow-y: auto;
+  }
+
+  button.atlas-inventory-add__option {
+    @include atlas-select-option;
+    flex: none;
+    justify-content: flex-start;
+
+    &.atlas-focused {
+      background-color: var(--background-modifier-hover) !important;
+    }
+
+    @include atlas-coarse-pointer {
+      height: $touch-target;
+    }
+
+    svg {
+      flex: none;
+      width: $icon-xs;
+      height: $icon-xs;
+      color: var(--text-muted);
+    }
+  }
+
+  .atlas-inventory-add__name {
+    @include atlas-truncate;
+  }
+
+  .atlas-inventory-add__detail {
+    @include atlas-truncate;
+    flex: 1 1 0;
+    color: var(--text-faint);
+    font-size: $font-ui-smaller;
+    text-align: end;
+  }
+
+  // ── An item written by hand ──
+  .atlas-inventory-new {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: $spacing-m;
+    grid-column: 1 / -1;
+    padding: $spacing-m;
+    border-radius: $radius-m;
+    background: var(--background-secondary);
+  }
+
+  .atlas-inventory-new__line {
+    @include atlas-flex-col($spacing-xs);
+    min-width: 0;
+    color: var(--text-muted);
+    font-size: $font-ui-smaller;
+
+    input {
+      @include atlas-text-input;
+    }
+
+    textarea {
+      @include atlas-text-area;
+    }
+  }
+
+  :is(.atlas-inventory-new__line--name, .atlas-inventory-new__line--text, .atlas-inventory-new__actions) {
+    grid-column: 1 / -1;
+  }
+
+  .atlas-inventory-new__actions {
+    @include atlas-flex-row($spacing-s);
+    justify-content: flex-end;
+  }
+}

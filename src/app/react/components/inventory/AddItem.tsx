@@ -5,6 +5,7 @@ import type { LootDraw } from '../../../loot/lootRoller';
 import { revealInList } from '../../../utils/scrollWithin';
 import { t } from '../../../i18n';
 import { NewItemForm } from './NewItemForm';
+import './add-item.scss';
 import { foundItems, useVaultItems } from './useVaultItems';
 
 interface AddItemProps {

@@ -1,6 +1,6 @@
 import type { App } from 'obsidian';
 import { editInventory, inventoryAt, moveBetweenInventories, type InventoryPlace } from '../../../campaigns/inventory/campaignInventories';
-import { editedPurse, type PurseRow } from '../../../online/protocol/index';
+import { editedPurse, mayEquip, withEquipped, type PurseRow } from '../../../online/protocol/index';
 import { newItemId, roomIn, withItems, withoutItems } from '../../../online/gm/book/bookHoldings';
 import type { StoredBook, StoredItem } from '../../../online/gm/book/bookStore';
 import { showNotice, showNoticeWithAction } from '../../../ui/notice';
@@ -26,6 +26,19 @@ export function changeQuantity(app: App, place: InventoryPlace, stack: HeldStack
   });
 }
 
+/** The copies of a stack its book holds now, those nobody wears first: a player may have worn, moved or used some since the GM saw them. */
+function liveCopies(book: StoredBook, { ids }: HeldStack): string[] {
+  const isWorn = (id: string): boolean => book.equipped.some(({ item }) => item === id);
+  return ids.filter((id) => book.items.some((item) => item.id === id)).sort((a, b) => Number(isWorn(a)) - Number(isWorn(b)));
+}
+
+/** Puts a copy into a slot, whose own goes back among what is carried, or takes it off (null); answers which copy. */
+export function equipStack(app: App, place: InventoryPlace, stack: HeldStack, slot: string | null): string | null {
+  const [item] = liveCopies(inventoryAt(app, place), stack);
+  if (item === undefined) return null;
+  return editInventory(app, place, (book) => (mayEquip(book, item, slot) ? { ...book, equipped: withEquipped(book.equipped, item, slot) } : null)) ? item : null;
+}
+
 /** Takes a stack out of an inventory, and offers to bring it back; offered again where there was no room for it. */
 export function removeStack(app: App, place: InventoryPlace, stack: HeldStack): void {
   const before = inventoryAt(app, place);
@@ -44,9 +57,10 @@ export function removeStack(app: App, place: InventoryPlace, stack: HeldStack): 
   offerBack();
 }
 
-/** Moves a stack to another inventory of the campaign, as many copies as it has room for, and says so. */
-export function moveStack(app: App, from: InventoryPlace, to: InventoryPlace, stack: HeldStack, name: string): void {
-  showNotice(givenText(stack.item.name, name, moveBetweenInventories(app, from, to, stack.ids), stack.ids.length));
+/** Moves `count` copies of a stack to another inventory of the campaign, as far as there are as many and room for them, and says so. */
+export function moveStack(app: App, from: InventoryPlace, to: InventoryPlace, stack: HeldStack, name: string, count: number): void {
+  const ids = liveCopies(inventoryAt(app, from), stack).slice(0, count);
+  showNotice(givenText(stack.item.name, name, moveBetweenInventories(app, from, to, ids), count));
 }
 
 /** Changes a purse as its fields were changed: from what they showed to what they say (`editedPurse`). */

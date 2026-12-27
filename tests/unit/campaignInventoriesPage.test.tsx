@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CampaignFiles } from '../../src/app/campaigns/CampaignFiles';
 import { CAMPAIGNS_FOLDER } from '../../src/app/campaigns/campaignPaths';
@@ -8,6 +8,7 @@ import { addToInventory } from '../../src/app/campaigns/inventory/campaignInvent
 import { CampaignBooks } from '../../src/app/campaigns/players/CampaignBooks';
 import { CampaignPlayers } from '../../src/app/campaigns/players/CampaignPlayers';
 import { PARTY_BOOK } from '../../src/app/online/gm/book/partyMoves';
+import { INVENTORY_NOTE_TAB } from '../../src/app/react/components/inventory/CharacterInventory';
 import { CampaignInventories } from '../../src/app/react/components/dashboard/CampaignInventories';
 import { AssetService, type TokenAsset } from '../../src/app/services/AssetService';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
@@ -23,7 +24,7 @@ async function open(players: Record<string, object>): Promise<void> {
       [`${CAMPAIGNS_FOLDER}/Thaw/players.json`]: file({ format: 1, campaignId: 'c1', players }),
     },
   });
-  vi.spyOn(AssetService.getInstance(vault.app), 'loadedTokenAssets').mockReturnValue([{ id: 'mira', name: 'Mira', type: 'token', imagePath: 'mira.webp', collection: 'Default', createdAt: 1, modifiedAt: 1 } as TokenAsset]);
+  vi.spyOn(AssetService.getInstance(vault.app), 'loadedTokenAssets').mockReturnValue([{ id: 'mira', name: 'Mira', type: 'token', statblockPath: 'Mira.md', imagePath: 'mira.webp', collection: 'Default', createdAt: 1, modifiedAt: 1 } as TokenAsset]);
   await CampaignFiles.open(vault.app).load();
   await CampaignPlayers.open(vault.app).whenLoaded();
   await CampaignBooks.open(vault.app).whenLoaded();
@@ -60,5 +61,21 @@ describe('the inventories on a campaign\'s page', () => {
     expect(screen.getByRole('combobox', { name: 'Whose inventory' }).textContent).toContain('Party');
     page.rerender(<CampaignInventories app={vault.app} campaignId="none" />);
     expect(page.container.childElementCount).toBe(0);
+  });
+
+  it('stand beside a character\'s note as the player\'s and the party\'s, whatever the character is called', async () => {
+    await open({ anaanaanaanaanaanaan: player(['mira']) });
+    addToInventory(vault.app, { campaignId: 'c1', key: PARTY_BOOK }, { id: 'draw', notePath: '', name: 'Banner', source: [], properties: [] });
+    const rowEnd = document.body.appendChild(document.createElement('div'));
+    render(<INVENTORY_NOTE_TAB.Panel app={vault.app} notePath="Mira.md" rowEnd={rowEnd} />);
+    expect(screen.getAllByRole('radio').map(({ textContent }) => textContent)).toEqual(['Player', 'Party']);
+    expect(screen.getByRole('region', { name: 'Worn' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Party' }));
+    // The party wears nothing, and what it has goes to the character of this note.
+    expect(screen.queryByRole('region', { name: 'Worn' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Move Banner to Mira' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Player' }));
+    expect(screen.getByRole('button', { name: 'Banner' })).toBeTruthy();
+    rowEnd.remove();
   });
 });

@@ -1,0 +1,19 @@
+// The pictures of items and slots: one sheet of eleven by three, worn as a mask, so a picture takes the colour of the
+// text around it in every theme.
+:is(.atlas-vtt-plugin, .atlas-ctx-menu) .atlas-item-glyph {
+  // Named once: each mention would lay the whole sheet into the stylesheet again.
+  --atlas-glyph-sheet: url('../../../assets/inventory/item-glyphs.webp');
+  --atlas-glyph-place: calc(var(--atlas-glyph-x) * -1 * var(--atlas-glyph-size, 28px)) calc(var(--atlas-glyph-y) * -1 * var(--atlas-glyph-size, 28px)) / calc(11 * var(--atlas-glyph-size, 28px)) calc(3 * var(--atlas-glyph-size, 28px)) no-repeat;
+  display: inline-block;
+  flex: none;
+  width: var(--atlas-glyph-size, 28px);
+  height: var(--atlas-glyph-size, 28px);
+  background-color: currentcolor;
+  -webkit-mask: var(--atlas-glyph-sheet) var(--atlas-glyph-place);
+  mask: var(--atlas-glyph-sheet) var(--atlas-glyph-place);
+}
+
+// Beside a menu's label.
+.atlas-ctx-menu .atlas-item-glyph {
+  --atlas-glyph-size: 20px;
+}
