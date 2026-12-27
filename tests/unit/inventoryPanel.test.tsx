@@ -375,7 +375,9 @@ describe('an inventory as the GM keeps it', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Torn letter' } });
     fireEvent.click(await screen.findByRole('option', { name: /Torn letter/ }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Value' }), { target: { value: '1 silver' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Quantity of Torn letter' }), { target: { value: '3' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(held().filter((name) => name === 'Torn letter')).toHaveLength(3);
     expect(inventoryAt(vault.app, PLACE).items.at(-1)).toMatchObject({ name: 'Torn letter', price: '1 silver', type: null });
     expect(screen.getByRole('button', { name: 'Torn letter' })).toBeTruthy();
   });

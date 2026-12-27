@@ -21,47 +21,41 @@
 
   input.atlas-inventory-add__field {
     @include atlas-text-input;
-    padding-inline-start: $spacing-s + $icon-s + $spacing-s;
+    padding-inline: ($spacing-s + $icon-s + $spacing-s) 96px;
+    text-overflow: ellipsis;
 
     @include atlas-coarse-pointer {
       height: $touch-target;
     }
   }
 
-  .atlas-inventory-add__list {
-    @include atlas-select-popover;
-    gap: 2px;
-    padding: $surface-inset;
-    overflow-y: auto;
-  }
-
-  button.atlas-inventory-add__option {
-    --atlas-glyph-size: 20px;
-    @include atlas-rarity-ink;
-    @include atlas-select-option;
-    flex: none;
-    justify-content: flex-start;
-
-    &.atlas-focused {
-      background-color: var(--background-modifier-hover) !important;
-    }
+  // How many are added, at the field's end.
+  .atlas-inventory-add__quantity {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 0;
+    inset-inline-end: $spacing-xs;
+    display: flex;
+    align-items: center;
+    height: var(--input-height);
 
     @include atlas-coarse-pointer {
       height: $touch-target;
     }
+  }
 
-    svg {
-      flex: none;
-      // As wide as the pictures of the items above it.
-      margin-inline: calc((var(--atlas-glyph-size) - #{$icon-xs}) / 2);
-      width: $icon-xs;
-      height: $icon-xs;
-      color: var(--text-muted);
+  :is(.atlas-inventory-add__quantity, .atlas-inventory-new__actions) .atlas-inventory-quantity__step {
+    opacity: 1;
+
+    // It keeps its place at one.
+    &:disabled {
+      visibility: visible;
+      opacity: 0.4;
     }
   }
 
-  .atlas-inventory-add__option .atlas-item-glyph {
-    color: var(--atlas-loot-ink);
+  .atlas-inventory-new__actions .atlas-inventory-quantity {
+    margin-inline-end: auto;
   }
 
   .atlas-inventory-add__says {

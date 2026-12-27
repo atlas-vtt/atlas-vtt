@@ -1,0 +1,41 @@
+// The lists that open in an inventory, for adding an item and for the kinds, and their rows.
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+
+.atlas-vtt-plugin {
+  .atlas-inventory-popover {
+    @include atlas-select-popover;
+    gap: 2px;
+    padding: $surface-inset;
+    overflow-y: auto;
+  }
+
+  button.atlas-inventory-option {
+    --atlas-glyph-size: 20px;
+    @include atlas-rarity-ink;
+    @include atlas-select-option;
+    flex: none;
+    justify-content: flex-start;
+
+    &:is(.atlas-focused, [aria-checked='true']) {
+      background-color: var(--background-modifier-hover) !important;
+    }
+
+    @include atlas-coarse-pointer {
+      height: $touch-target;
+    }
+
+    svg {
+      flex: none;
+      // As wide as the pictures of the items above it.
+      margin-inline: calc((var(--atlas-glyph-size) - #{$icon-xs}) / 2);
+      width: $icon-xs;
+      height: $icon-xs;
+      color: var(--text-muted);
+    }
+  }
+
+  .atlas-inventory-option .atlas-item-glyph {
+    color: var(--atlas-loot-ink);
+  }
+}

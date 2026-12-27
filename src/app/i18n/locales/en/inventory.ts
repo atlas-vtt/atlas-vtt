@@ -10,6 +10,8 @@ export const inventory = {
   'inventory.all': 'All',
   'inventory.search': 'Search the inventory',
   'inventory.filter': 'Filter the inventory',
+  'inventory.moreKinds': 'More kinds',
+  'inventory.removeCut': 'Remove the filter {label}',
   'inventory.nothingFound': 'Nothing found.',
   'inventory.equip': 'Equip {item}',
   'inventory.takeOff': 'Take off {item}',

@@ -1,4 +1,4 @@
-// An inventory's items: the search, the kinds, the headings that order, and a line for each item.
+// An inventory's items: the search, the headings that order, and a line for each item.
 @use '../../../../../styles/tokens' as *;
 @use '../../../../../styles/mixins' as *;
 
@@ -31,54 +31,6 @@
       @include atlas-text-input;
       padding-inline-start: $spacing-s + $icon-xs + $spacing-s;
     }
-  }
-
-  // ── The kinds ──
-  .atlas-inventory-kinds {
-    display: flex;
-    flex-wrap: wrap;
-    gap: $spacing-xs;
-    margin-block-end: $spacing-m;
-  }
-
-  .atlas-inventory-kinds__kind {
-    --atlas-glyph-size: 20px;
-    display: flex;
-    align-items: center;
-    gap: $spacing-xs + 2px;
-    height: $button-height-m;
-    padding: 0 $spacing-m 0 $spacing-s;
-    border: none;
-    border-radius: $radius-m;
-    background: none;
-    box-shadow: none;
-    color: var(--text-muted);
-    font-size: $font-ui-small;
-    font-weight: $font-weight-normal;
-    cursor: pointer;
-
-    &:first-child {
-      padding-inline: $spacing-m;
-    }
-
-    @include atlas-coarse-pointer {
-      height: $touch-target;
-    }
-
-    @include atlas-hover {
-      color: var(--text-normal);
-      background: var(--background-modifier-hover);
-    }
-
-    &[aria-pressed='true'] {
-      background: color-mix(in oklch, var(--mono-100) 12%, transparent);
-      color: var(--text-normal);
-    }
-  }
-
-  .atlas-inventory-kinds__count {
-    color: var(--text-faint);
-    font-variant-numeric: tabular-nums;
   }
 
   // ── The list ──

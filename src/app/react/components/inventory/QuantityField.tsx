@@ -8,15 +8,22 @@ interface QuantityFieldProps {
   readonly value: number;
   readonly max: number;
   readonly disabled: boolean;
+  /** Told of every number as it is typed, not once the field is left. */
+  readonly live?: boolean;
   /** How many more there are to be, or fewer below 0. */
   readonly onChange: (change: number) => void;
 }
 
 /** How many of an item there are: a number to type over, with − and + beside it while its row is in hand. */
-export function QuantityField({ name, value, max, disabled, onChange }: QuantityFieldProps): React.JSX.Element {
+export function QuantityField({ name, value, max, disabled, live = false, onChange }: QuantityFieldProps): React.JSX.Element {
   /** What is being typed, over the number the field showed; null while it shows the number there is. */
   const [edit, setEdit] = useState<{ readonly shown: number; readonly text: string } | null>(null);
 
+  const type = (text: string): void => {
+    const next = live ? Math.max(1, Math.min(parseAmount(text) ?? value, max)) : value;
+    setEdit({ shown: live ? next : edit?.shown ?? value, text });
+    if (next !== value) onChange(next - value);
+  };
   const keep = (): void => {
     setEdit(null);
     const typed = edit === null || edit.text.trim() === '' ? null : parseAmount(edit.text);
@@ -40,7 +47,7 @@ export function QuantityField({ name, value, max, disabled, onChange }: Quantity
         maxLength={5}
         disabled={disabled}
         onFocus={(event) => event.currentTarget.select()}
-        onChange={(event) => setEdit({ shown: edit?.shown ?? value, text: event.currentTarget.value })}
+        onChange={(event) => type(event.currentTarget.value)}
         onBlur={keep}
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur();
