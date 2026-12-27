@@ -243,7 +243,8 @@
     @include atlas-icon-button('s');
     @include atlas-coarse-hit;
     color: var(--text-faint);
-    opacity: 0.6;
+    // Its place is kept, so nothing moves as it comes.
+    opacity: 0;
 
     svg {
       width: $icon-s;
@@ -254,12 +255,17 @@
       opacity: 1;
     }
 
+    @include atlas-hover-reveal {
+      opacity: 1;
+    }
+
     @include atlas-hover {
       color: var(--text-normal);
     }
   }
 
-  .atlas-inventory-item > tr:is(:hover, :focus-within) :is(.atlas-inventory-item__action, .atlas-inventory-quantity__step) {
+  // Under the pointer or the keyboard; a press alone, which leaves the focus behind, does not keep them.
+  .atlas-inventory-item > tr:is(:hover, :has(:focus-visible)) :is(.atlas-inventory-item__action, .atlas-inventory-quantity__step) {
     opacity: 1;
   }
 
