@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sharedIn } from '../../../src/app/campaigns/playerNotes/sharedWithGm';
+import { sharedIn } from '../../../src/app/campaigns/playerNotes/sharedTexts';
 import type { BookNote, BookPin } from '../../../src/app/online/protocol/index';
 
 const note = (id: string, at: number, more: Partial<BookNote> = {}): BookNote => ({ id, title: id, body: 'Text', at, ...more });
