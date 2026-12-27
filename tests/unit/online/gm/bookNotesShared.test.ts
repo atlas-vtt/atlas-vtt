@@ -69,7 +69,7 @@ describe('notes and pins shared with everyone', () => {
     table.from(ANA, note(1, 'The ford', 'Deep in spring'));
     table.from(ANA, pin(2));
     // Nothing is shared yet, which each page is told once, so what it knew of an earlier table goes.
-    expect(shared(BEN)).toEqual({ t: 'book-shared', notes: [], pins: [] });
+    expect(shared(BEN)).toEqual({ t: 'book-shared', notes: [], pins: [], players: [{ id: ANA, name: 'Ana' }] });
     table.from(ANA, share('note', 1, 'all'));
     table.from(ANA, share('pin', 2, 'all'));
     expect(shared(BEN)?.notes).toMatchObject([{ id: id(1), by: 'Ana', who: ANA, title: 'The ford', body: 'Deep in spring' }]);

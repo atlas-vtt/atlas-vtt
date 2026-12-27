@@ -1,4 +1,4 @@
-import { MAX_SHARED_WRITINGS, type GmMessage, type OthersNote, type OthersPin } from '../../protocol/index.ts';
+import { MAX_SHARED_WRITINGS, readsShare, type GmMessage, type OthersNote, type OtherPlayer, type OthersPin, type WritingShare } from '../../protocol/index.ts';
 import type { BookShelf } from './BookShelf.ts';
 import { writingsIn } from './playerWritings.ts';
 
@@ -15,18 +15,26 @@ export interface SharedWritingsPorts {
   mapsOf(player: string): ReadonlySet<string | undefined> | undefined;
 }
 
-interface Shared {
-  readonly notes: readonly OthersNote[];
-  readonly pins: readonly OthersPin[];
+/** A note or pin as its readers are sent it, beside who they are, which goes to none of them. */
+interface Held<T> {
+  readonly share: WritingShare;
+  readonly entry: T;
 }
 
-const newestFirst = (a: OthersNote, b: OthersNote): number => b.at - a.at;
+interface Shared {
+  readonly notes: readonly Held<OthersNote>[];
+  readonly pins: readonly Held<OthersPin>[];
+}
+
+const newestFirst = (a: Held<OthersNote>, b: Held<OthersNote>): number => b.entry.at - a.entry.at;
 
 /**
- * What the players share with everyone (`book-share`), as each of the others is sent it: the notes and
- * pins whose own player said so and no other, with the name of whose they are, also while that player is
- * away. What is shared with the GM alone stays in Obsidian. A pin on a map the reader's book does not
- * hold, the world map itself as any other, is left out, so nobody learns of a map from a pin.
+ * What the players share with others (`book-share`), as each of the others is sent it: the notes and pins
+ * whose own player shared them with that reader, by name or with everyone, with the name of whose they are,
+ * also while that player is away; never whom else they are shared with. What is shared with the GM alone
+ * stays in Obsidian. A pin on a map the reader's book does not hold, the world map itself as any other, is
+ * left out, so nobody learns of a map from a pin. Each page is told the campaign's other players too, whom
+ * its player may share with.
  */
 export class SharedWritings {
   /** The players whose page reads it, with what each was last sent. */
@@ -74,22 +82,24 @@ export class SharedWritings {
       const maps = this.ports.mapsOf(player);
       // They are told once their maps are made.
       if (maps === undefined) continue;
-      const notes = this.shared.notes.filter((note) => note.who !== player).slice(0, MAX_SHARED_WRITINGS);
-      const pins = this.shared.pins.filter((pin) => pin.who !== player && maps.has(pin.map)).slice(0, MAX_SHARED_WRITINGS);
-      const reading = JSON.stringify([notes, pins]);
+      const reads = ({ share, entry }: Held<OthersNote | OthersPin>): boolean => entry.who !== player && readsShare(share, player);
+      const notes = this.shared.notes.filter(reads).map(({ entry }) => entry).slice(0, MAX_SHARED_WRITINGS);
+      const pins = this.shared.pins.filter((held) => reads(held) && maps.has(held.entry.map)).map(({ entry }) => entry).slice(0, MAX_SHARED_WRITINGS);
+      const others: OtherPlayer[] = players.flatMap(({ id, name }) => (id === player ? [] : [{ id, name }]));
+      const reading = JSON.stringify([notes, pins, others]);
       if (reading === sent) continue;
       this.readers.set(player, reading);
-      this.ports.send({ t: 'book-shared', notes, pins }, player);
+      this.ports.send({ t: 'book-shared', notes, pins, players: others }, player);
     }
   }
 
   private read(players: readonly { readonly id: string; readonly name: string }[]): Shared {
     const written = players.map(({ id, name }) => ({ author: { who: id, by: name }, ...writingsIn(this.ports.booksOf(id).map((key) => this.shelf.of(key))) }));
     return {
-      notes: written.flatMap(({ author, notes }) => notes.filter((note) => note.shared === 'all').map(({ id, title, body, at, quest }) => ({
-        ...author, id, title: title === '' && quest !== undefined ? this.ports.questTitle(quest) ?? '' : title, body, at,
-      }))).sort(newestFirst),
-      pins: written.flatMap(({ author, pins }) => pins.filter((pin) => pin.shared === 'all').map(({ shared: _shared, ...pin }) => ({ ...pin, ...author }))),
+      notes: written.flatMap(({ author, notes }) => notes.flatMap(({ id, title, body, at, quest, shared }) => (shared === undefined ? [] : [{
+        share: shared, entry: { ...author, id, title: title === '' && quest !== undefined ? this.ports.questTitle(quest) ?? '' : title, body, at },
+      }]))).sort(newestFirst),
+      pins: written.flatMap(({ author, pins }) => pins.flatMap(({ shared, ...pin }) => (shared === undefined ? [] : [{ share: shared, entry: { ...pin, ...author } }]))),
     };
   }
 }

@@ -6,6 +6,7 @@ export const playerNotes: Translation = {
   'playerNotes.untitled': '无标题',
   'playerNotes.everyone': '所有人',
   'playerNotes.you': '只有你',
+  'playerNotes.youAmong': '你',
   'playerNotes.whose': '谁的笔记',
   'playerNotes.pin': '标记：{kind}',
   'playerNotes.pin.treasure': '宝藏',

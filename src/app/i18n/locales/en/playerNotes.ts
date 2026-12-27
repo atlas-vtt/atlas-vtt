@@ -6,6 +6,7 @@ export const playerNotes = {
   'playerNotes.untitled': 'Untitled',
   'playerNotes.everyone': 'Everyone',
   'playerNotes.you': 'Only you',
+  'playerNotes.youAmong': 'You',
   'playerNotes.whose': 'Whose notes',
   'playerNotes.pin': 'Pin: {kind}',
   'playerNotes.pin.treasure': 'Treasure',

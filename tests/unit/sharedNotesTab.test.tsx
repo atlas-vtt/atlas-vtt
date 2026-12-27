@@ -18,6 +18,10 @@ vi.mock('../../src/app/campaigns/inventory/inventoryOwners', () => ({
   ownersOfNote: (_app: unknown, path: string) => (path === 'Mira.md' ? [{ campaignId: 'c', campaignName: 'Cairn', characterId: 'lib-mira', characterName: 'Mira', playerId: 'p1', playerName: 'Ana' }] : []),
 }));
 
+vi.mock('../../src/app/campaigns/players/CampaignPlayers', () => ({
+  CampaignPlayers: { forApp: () => ({ of: () => ({ players: [{ id: 'p1', name: 'Ana' }, { id: 'benbenbenbenbenbenbe', name: 'Ben' }, { id: 'cycycycycycycycycycy', name: 'Cy' }] }) }) },
+}));
+
 const app = {} as App;
 const id = (n: number): string => n.toString(16).padStart(24, '0');
 const show = (): void => void render(<SHARED_NOTES_TAB.Panel app={app} notePath="Mira.md" rowEnd={null} />);
@@ -59,5 +63,15 @@ describe('the tab with what a player shares', () => {
     act(() => listeners.forEach((listener) => listener()));
     expect(screen.getByRole('heading', { name: 'Bad bridge' })).toBeTruthy();
     expect(screen.getByText('Pin: Danger · Everyone')).toBeTruthy();
+  });
+
+  it('holds what is shared with the GM and other players, naming them, and never what is shared with players alone', () => {
+    const shared = (n: number, title: string, readers: readonly string[]): StoredBook['notes'][number] => ({ id: id(n), title, body: '', at: 10 - n, shared: readers });
+    books.set('player:p1', { ...EMPTY_BOOK, notes: [shared(1, 'For Ben and me', ['gm', 'benbenbenbenbenbenbe']), shared(2, 'For Cy alone', ['cycycycycycycycycycy']), shared(3, 'For all three', ['benbenbenbenbenbenbe', 'cycycycycycycycycycy', 'gm'])] });
+    show();
+    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['For Ben and me', 'For all three']);
+    expect(document.body.textContent).not.toContain('For Cy alone');
+    expect(document.querySelectorAll('.atlas-shared-notes__meta')[0]?.textContent).toMatch(/^You and Ben · /);
+    expect(document.querySelectorAll('.atlas-shared-notes__meta')[1]?.textContent).toMatch(/^You, Ben, and Cy · /);
   });
 });

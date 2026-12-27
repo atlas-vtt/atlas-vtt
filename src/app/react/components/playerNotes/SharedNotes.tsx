@@ -5,7 +5,7 @@ import { onInventoryChange, onOwnersChange } from '../../../campaigns/inventory/
 import { ownersOfNote, type InventoryOwner } from '../../../campaigns/inventory/inventoryOwners';
 import { sharedWithGm, type SharedText } from '../../../campaigns/playerNotes/sharedWithGm';
 import type { CharacterNoteTab, CharacterNoteTabProps } from '../../../characters/noteTabs/characterNoteTabs';
-import { getLocale, t } from '../../../i18n';
+import { formatList, getLocale, t } from '../../../i18n';
 import { plainPost } from '../../../online/tableLog/postText';
 import { Select } from '../../../packages/components/primitives/Select';
 import './shared-notes.scss';
@@ -36,7 +36,9 @@ function metaOf(entry: SharedText): string {
   const date = entry.at === undefined ? [] : [new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }).format(entry.at)];
   const kind = entry.pin === undefined ? [] : [t('playerNotes.pin', { kind: t(`playerNotes.pin.${entry.pin}`) })];
   const quest = entry.quest === undefined || entry.title === '' ? [] : [entry.quest];
-  return [...kind, ...quest, t(entry.shared === 'all' ? 'playerNotes.everyone' : 'playerNotes.you'), ...date].join(' · ');
+  const { readers } = entry;
+  const who = readers === 'all' ? t('playerNotes.everyone') : readers.length === 0 ? t('playerNotes.you') : formatList([t('playerNotes.youAmong'), ...readers]);
+  return [...kind, ...quest, who, ...date].join(' · ');
 }
 
 /** The notes and pins one player shares, to read. A player's words are shown as plain lines: a link, an embed or HTML in them does nothing in this vault. */

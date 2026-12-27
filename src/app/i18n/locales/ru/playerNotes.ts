@@ -6,6 +6,7 @@ export const playerNotes: Translation = {
   'playerNotes.untitled': 'Без названия',
   'playerNotes.everyone': 'Все',
   'playerNotes.you': 'Только вы',
+  'playerNotes.youAmong': 'Вы',
   'playerNotes.whose': 'Чьи заметки',
   'playerNotes.pin': 'Метка: {kind}',
   'playerNotes.pin.treasure': 'Сокровище',
