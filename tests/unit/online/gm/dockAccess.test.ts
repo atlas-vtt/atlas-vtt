@@ -55,7 +55,7 @@ describe('the online menu before a table runs', () => {
 
   it('says for each reason why the account may not host, and opens the account page, with no field for a key', () => {
     const sentences: Record<string, string> = {
-      'no-access': 'You need Atlas Online or an invite key to host.',
+      'no-access': 'Online play is in closed beta, so hosting needs Atlas Online or an invite key for now. Free hosting comes with the open beta.',
       'access-ended': 'Your access to online play has ended. See your account page.',
       'access-revoked': 'Your access to online play was withdrawn. See your account page.',
       'account-restricted': 'Your account is restricted and cannot host online tables. See your account page.',

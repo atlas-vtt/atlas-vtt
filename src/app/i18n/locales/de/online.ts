@@ -4,7 +4,7 @@ export const online: Translation = {
   'online.access.ended': 'Dein Zugang zum Online-Spiel ist beendet. Sieh auf deiner Kontoseite nach.',
   'online.access.noHosting': 'Dieses Konto darf gerade keine Online-Tische leiten.',
   'online.access.noHostingSee': '{reason} Sieh auf deiner Kontoseite nach.',
-  'online.access.none': 'Zum Leiten brauchst du Atlas Online oder einen Einladungsschlüssel.',
+  'online.access.none': 'Online-Spiel ist in der geschlossenen Beta, deshalb brauchst du zum Leiten vorerst Atlas Online oder einen Einladungsschlüssel. Kostenlos leiten kannst du ab der offenen Beta.',
   'online.access.restricted': 'Dein Konto ist eingeschränkt und kann keine Online-Tische leiten. Sieh auf deiner Kontoseite nach.',
   'online.access.revoked': 'Dein Zugang zum Online-Spiel wurde entzogen. Sieh auf deiner Kontoseite nach.',
   'online.access.terms': 'Akzeptiere auf deiner Kontoseite die aktuellen Nutzungsbedingungen, um Online-Tische zu leiten.',

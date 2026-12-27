@@ -4,7 +4,7 @@ export const online: Translation = {
   'online.access.ended': 'Seu acesso ao jogo online terminou. Veja a página da sua conta.',
   'online.access.noHosting': 'Esta conta não pode hospedar mesas online agora.',
   'online.access.noHostingSee': '{reason} Veja a página da sua conta.',
-  'online.access.none': 'Para hospedar, você precisa do Atlas Online ou de uma chave de convite.',
+  'online.access.none': 'O jogo online está em beta fechado, então por enquanto você precisa do Atlas Online ou de uma chave de convite para hospedar. Hospedar de graça será possível a partir do beta aberto.',
   'online.access.restricted': 'Sua conta está restrita e não pode hospedar mesas online. Veja a página da sua conta.',
   'online.access.revoked': 'Seu acesso ao jogo online foi retirado. Veja a página da sua conta.',
   'online.access.terms': 'Aceite os Termos atuais na página da sua conta para hospedar mesas online.',
