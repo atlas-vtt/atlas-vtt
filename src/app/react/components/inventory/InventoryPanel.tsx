@@ -15,24 +15,26 @@ import { addedText, inventoryRows, orderedRows, wornSlots, type HeldStack } from
 import { useInventory } from './useInventory';
 import './inventory.scss';
 
-/** Another inventory of the campaign something can be moved to. */
-export interface OtherInventory {
+/** An inventory of a campaign. */
+export interface CampaignInventory {
   readonly place: InventoryPlace;
   readonly name: string;
+  /** The collections whose tables its items are added from: its character's, or those of all the party's characters. */
+  readonly collections: readonly string[];
 }
 
 interface InventoryPanelProps {
   readonly app: App;
-  readonly place: InventoryPlace;
+  readonly inventory: CampaignInventory;
   /** Where an item of this inventory can go instead, the likeliest first. */
-  readonly others: readonly OtherInventory[];
+  readonly others: readonly CampaignInventory[];
 }
 
 /**
  * One inventory as the GM keeps it, as the players' page has it: the purse, the character's slots (the
  * party has none), and every item. Everything is changed where it stands, with a table running or without.
  */
-export function InventoryPanel({ app, place, others }: InventoryPanelProps): React.JSX.Element {
+export function InventoryPanel({ app, inventory: { place, collections }, others }: InventoryPanelProps): React.JSX.Element {
   const book = useInventory(app, place);
   const id = useId();
   const disabled = !canEditInventories(app, place.campaignId);
@@ -68,6 +70,7 @@ export function InventoryPanel({ app, place, others }: InventoryPanelProps): Rea
             add={(showAll) => !disabled && (
               <AddItem
                 app={app}
+                collections={collections}
                 onAdd={(draw) => {
                   if (addToInventory(app, place, draw) === 0) showNotice(t('inventory.full'));
                   else showAll();

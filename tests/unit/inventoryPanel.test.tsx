@@ -41,7 +41,7 @@ describe('an inventory as the GM keeps it', () => {
     });
     await CampaignFiles.open(vault.app).load();
     await CampaignBooks.open(vault.app).whenLoaded();
-    render(<InventoryPanel app={vault.app} place={PLACE} others={[{ place: PARTY, name: 'Party' }]} />);
+    render(<InventoryPanel app={vault.app} inventory={{ place: PLACE, name: 'Mira', collections: [] }} others={[{ place: PARTY, name: 'Party', collections: [] }]} />);
   });
 
   afterEach(() => {

@@ -1,14 +1,14 @@
 import React, { useCallback, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type { App } from 'obsidian';
-import { onOwnersChange, type InventoryPlace } from '../../../campaigns/inventory/campaignInventories';
+import { onOwnersChange } from '../../../campaigns/inventory/campaignInventories';
 import { campaignsWithPlayers, ownersOfNote, type InventoryOwner } from '../../../campaigns/inventory/inventoryOwners';
 import type { CharacterNoteTab, CharacterNoteTabProps } from '../../../characters/noteTabs/characterNoteTabs';
 import { PARTY_BOOK } from '../../../online/gm/book/partyMoves';
 import { SegmentedControl } from '../../../packages/components/primitives/SegmentedControl';
 import { Select } from '../../../packages/components/primitives/Select';
 import { t } from '../../../i18n';
-import { InventoryPanel, type OtherInventory } from './InventoryPanel';
+import { InventoryPanel, type CampaignInventory } from './InventoryPanel';
 
 const keyOf = (owner: InventoryOwner): string => `${owner.campaignId}/${owner.characterId}`;
 
@@ -26,11 +26,11 @@ function useOwners<T>(app: App, read: () => T): T {
 }
 
 /** Every inventory of a campaign: the party's, then its players' characters'; none in a campaign without players. */
-export function useCampaignInventories(app: App, campaignId: string): OtherInventory[] {
+export function useCampaignInventories(app: App, campaignId: string): CampaignInventory[] {
   const campaign = useOwners(app, () => campaignsWithPlayers(app).find(({ id }) => id === campaignId) ?? null);
   return useMemo(() => campaign === null ? [] : [
-    { place: { campaignId, key: PARTY_BOOK }, name: t('inventory.party') },
-    ...campaign.owners.map((owner) => ({ place: { campaignId, key: owner.characterId }, name: owner.characterName })),
+    { place: { campaignId, key: PARTY_BOOK }, name: t('inventory.party'), collections: [...new Set(campaign.owners.map(({ collection }) => collection))] },
+    ...campaign.owners.map((owner) => ({ place: { campaignId, key: owner.characterId }, name: owner.characterName, collections: [owner.collection] })),
   ], [campaign, campaignId]);
 }
 
@@ -44,11 +44,12 @@ function CharacterInventory({ app, notePath, rowEnd }: CharacterNoteTabProps): R
   const [whose, setWhose] = useState<'own' | 'party'>('own');
   const selectId = useId();
   const owner = owners.find((candidate) => keyOf(candidate) === chosen) ?? owners[0];
-  const place: InventoryPlace = { campaignId: owner?.campaignId ?? '', key: whose === 'party' ? PARTY_BOOK : owner?.characterId ?? '' };
   // From the party things go to this character first, then to the others.
-  const isOwn = ({ place: { key } }: OtherInventory): boolean => key === owner?.characterId;
-  const others = useCampaignInventories(app, place.campaignId).filter((other) => other.place.key !== place.key).sort((a, b) => Number(isOwn(b)) - Number(isOwn(a)));
-  if (owner === undefined) return null;
+  const isOwn = ({ place: { key } }: CampaignInventory): boolean => key === owner?.characterId;
+  const inventories = useCampaignInventories(app, owner?.campaignId ?? '');
+  const inventory = whose === 'party' ? inventories[0] : inventories.find(isOwn);
+  const others = inventories.filter((other) => other !== inventory).sort((a, b) => Number(isOwn(b)) - Number(isOwn(a)));
+  if (owner === undefined || inventory === undefined) return null;
   const several = new Set(owners.map(({ campaignId }) => campaignId)).size > 1;
   const choice = (
     <div className="atlas-inventory-whose">
@@ -70,7 +71,7 @@ function CharacterInventory({ app, notePath, rowEnd }: CharacterNoteTabProps): R
   return (
     <>
       {rowEnd !== null && createPortal(choice, rowEnd)}
-      <InventoryPanel key={`${place.campaignId}/${place.key}`} app={app} place={place} others={others} />
+      <InventoryPanel key={`${owner.campaignId}/${inventory.place.key}`} app={app} inventory={inventory} others={others} />
     </>
   );
 }
