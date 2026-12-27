@@ -70,11 +70,6 @@
       background: var(--background-modifier-hover);
     }
 
-    &[aria-expanded='true'] {
-      color: var(--text-normal);
-      background: var(--background-modifier-hover);
-    }
-
     &[aria-pressed='true'] {
       background: color-mix(in oklch, var(--mono-100) 12%, transparent);
       color: var(--text-normal);
@@ -87,40 +82,21 @@
   }
 
   .atlas-inventory-kinds__list {
-    @include atlas-select-popover;
     $width: 200px;
     top: calc(#{$button-height-m} + #{$spacing-xs});
     // Below its chip, but never over the row's end.
     left: min(var(--atlas-kinds-left), 100% - #{$width});
     right: auto;
     min-width: $width;
-    gap: 2px;
-    padding: $surface-inset;
-    overflow-y: auto;
+    white-space: nowrap;
 
     @include atlas-coarse-pointer {
       top: calc(#{$touch-target} + #{$spacing-xs});
     }
-  }
 
-  button.atlas-inventory-kinds__entry {
-    --atlas-glyph-size: 20px;
-    @include atlas-select-option;
-    flex: none;
-    justify-content: flex-start;
-    white-space: nowrap;
-
-    &[aria-checked='true'] {
-      background-color: color-mix(in oklch, var(--mono-100) 12%, transparent) !important;
-    }
-
-    > .atlas-inventory-kinds__count {
+    .atlas-inventory-kinds__count {
       margin-inline-start: auto;
       padding-inline-start: $spacing-m;
-    }
-
-    @include atlas-coarse-pointer {
-      height: $touch-target;
     }
   }
 

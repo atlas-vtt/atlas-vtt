@@ -7,6 +7,7 @@ import { revealInList } from '../../../utils/scrollWithin';
 import { t } from '../../../i18n';
 import { NewItemForm } from './NewItemForm';
 import { QuantityField } from './QuantityField';
+import './inventory-popover.scss';
 import './add-item.scss';
 import { itemGlyph } from './itemGlyphs';
 import { ItemGlyph } from './ItemGlyph';
@@ -68,7 +69,7 @@ function FoundItems({ app, collections, query, listId, onAdd, onWrite, keys }: F
   };
   const row = (index: number, content: React.ReactNode, key: string, item?: LootDraw): React.JSX.Element => (
     <button
-      key={key} type="button" role="option" tabIndex={-1} aria-selected={index === active} className={`atlas-inventory-add__option${index === active ? ' atlas-focused' : ''}`}
+      key={key} type="button" role="option" tabIndex={-1} aria-selected={index === active} className={`atlas-inventory-option${index === active ? ' atlas-focused' : ''}`}
       data-rarity={item && (item.tone ?? rarityTone(item.rarity))}
       onMouseMove={() => setActive(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(index)}
     >
@@ -77,7 +78,7 @@ function FoundItems({ app, collections, query, listId, onAdd, onWrite, keys }: F
   );
   const says = !loaded ? t('preview.loading') : items.length === 0 ? t('inventory.noTables') : null;
   return (
-    <div ref={list} id={listId} role="listbox" className="atlas-inventory-add__list">
+    <div ref={list} id={listId} role="listbox" className="atlas-inventory-popover">
       {found.map((item, index) => row(index, (
         <>
           <ItemGlyph name={itemGlyph({ name: item.name, type: item.type ?? null })} />

@@ -7,6 +7,7 @@ import { ItemGlyph } from './ItemGlyph';
 import { kindGlyph } from './itemGlyphs';
 import type { ItemKind } from './inventoryRows';
 import { useStripFit } from './useStripFit';
+import './inventory-popover.scss';
 import './kind-strip.scss';
 
 /** What an inventory is narrowed to: a kind of item, and a rarity within it. */
@@ -47,8 +48,7 @@ export function KindStrip({ kinds, all, chosen, onChoose }: KindStripProps): Rea
   const held = useRef(false);
   /** The chip whose list is open, and where that stands. */
   const [open, setOpen] = useState<{ readonly id: string; readonly left: number } | null>(null);
-  const options = [{ id: ALL, text: `${t('inventory.all')} ${all}` }, ...kinds.map(({ kind, count }) => ({ id: idOf(kind), text: `${kind} ${count}` }))];
-  const visible = useStripFit(row, chips, options, coarse);
+  const visible = useStripFit(row, chips, [ALL, ...kinds.map(({ kind }) => idOf(kind))], MORE, JSON.stringify([all, kinds.map(({ kind, count }) => [kind, count]), chosen.kind]), coarse);
   useMoreToScroll(row);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const hidden = kinds.slice(visible - 1);
@@ -99,7 +99,7 @@ export function KindStrip({ kinds, all, chosen, onChoose }: KindStripProps): Rea
     </button>
   );
   const entry = (choice: KindChoice, label: string, count: number, glyph?: React.ReactNode): React.JSX.Element => (
-    <button key={label} type="button" role="menuitemradio" aria-checked={choice.kind === chosen.kind && choice.rarity === chosen.rarity} className="atlas-inventory-kinds__entry" onClick={() => choose(choice)}>
+    <button key={label} type="button" role="menuitemradio" aria-checked={choice.kind === chosen.kind && choice.rarity === chosen.rarity} className="atlas-inventory-option" onClick={() => choose(choice)}>
       {glyph}
       {label}
       <span className="atlas-inventory-kinds__count">{count}</span>
@@ -134,7 +134,7 @@ export function KindStrip({ kinds, all, chosen, onChoose }: KindStripProps): Rea
         {hidden.length > 0 && chip(MORE, true, isHidden, () => (open?.id === MORE ? setOpen(null) : show(MORE)), <><MoreHorizontal aria-hidden="true" />{isHidden && chosen.kind}</>)}
       </div>
       {open !== null && (open.id === MORE || opened !== undefined) && (
-        <div role="menu" aria-label={opened?.kind ?? t('inventory.moreKinds')} className="atlas-inventory-kinds__list" style={{ '--atlas-kinds-left': `${open.left}px` } as React.CSSProperties} onPointerEnter={() => window.clearTimeout(timer.current)}>
+        <div role="menu" aria-label={opened?.kind ?? t('inventory.moreKinds')} className="atlas-inventory-popover atlas-inventory-kinds__list" style={{ '--atlas-kinds-left': `${open.left}px` } as React.CSSProperties} onPointerEnter={() => window.clearTimeout(timer.current)}>
           {opened !== undefined
             ? opened.rarities.map(({ rarity, count }) => entry({ kind: opened.kind, rarity }, rarity, count))
             : hidden.map(({ kind, count }) => entry({ kind, rarity: null }, kind, count, <ItemGlyph name={kindGlyph(kind)} />))}

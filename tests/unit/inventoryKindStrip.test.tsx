@@ -14,10 +14,10 @@ let room = 1000;
 let observers: (() => void)[] = [];
 let chosen: KindChoice;
 
-function Strip(): React.JSX.Element {
+function Strip({ kinds = KINDS }: { kinds?: typeof KINDS }): React.JSX.Element {
   const [choice, setChoice] = useState(EVERYTHING);
   chosen = choice;
-  return <KindStrip kinds={KINDS} all={10} chosen={choice} onChoose={setChoice} />;
+  return <KindStrip kinds={kinds} all={10} chosen={choice} onChoose={setChoice} />;
 }
 const shown = (): (string | null)[] => within(screen.getByRole('group')).getAllByRole('button').map((chip) => chip.textContent);
 const chip = (name: string): HTMLElement => screen.getByRole('button', { name });
@@ -33,8 +33,8 @@ describe('the row of kinds over an inventory', () => {
       unobserve(): void {}
       disconnect(): void {}
     });
-    // Every chip is 100 wide while it shows.
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function width(this: HTMLElement) { return this.hidden ? 0 : 100; });
+    // Every chip is 100 wide while it shows, the one for the rest 48, or 148 with a name.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function width(this: HTMLElement) { return this.hidden ? 0 : this.hasAttribute('aria-label') ? (this.textContent === '' ? 48 : 148) : 100; });
     vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => room);
   });
   afterEach(() => {
@@ -61,7 +61,8 @@ describe('the row of kinds over an inventory', () => {
     fireEvent.click(chip('More kinds'));
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Weapon 4' }));
     expect(chosen).toEqual({ kind: 'Weapon', rarity: null });
-    expect(chip('More kinds').textContent).toBe('Weapon');
+    // With a name it takes more room, and one kind more goes behind it.
+    expect(shown()).toEqual(['All10', 'Armour2', 'Weapon']);
     expect(chip('More kinds').getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByRole('menu')).toBeNull();
   });
@@ -99,6 +100,15 @@ describe('the row of kinds over an inventory', () => {
     expect(screen.getByRole('menu', { name: 'Armour' })).toBeTruthy();
     fireEvent.keyDown(chip('Armour 2'), { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('reckons with a kind that came while it did not fit', () => {
+    room = 380;
+    const strip = render(<Strip />);
+    strip.rerender(<Strip kinds={[...KINDS, { kind: 'Wine', count: 1, rarities: [] }]} />);
+    room = 560;
+    act(() => observers.forEach((resized) => resized()));
+    expect(shown()).toEqual(['All10', 'Armour2', 'Gear3', 'Scroll1', '']);
   });
 
   it('shows more again where the room grows', () => {

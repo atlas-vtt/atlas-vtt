@@ -58,42 +58,6 @@
     margin-inline-end: auto;
   }
 
-  .atlas-inventory-add__list {
-    @include atlas-select-popover;
-    gap: 2px;
-    padding: $surface-inset;
-    overflow-y: auto;
-  }
-
-  button.atlas-inventory-add__option {
-    --atlas-glyph-size: 20px;
-    @include atlas-rarity-ink;
-    @include atlas-select-option;
-    flex: none;
-    justify-content: flex-start;
-
-    &.atlas-focused {
-      background-color: var(--background-modifier-hover) !important;
-    }
-
-    @include atlas-coarse-pointer {
-      height: $touch-target;
-    }
-
-    svg {
-      flex: none;
-      // As wide as the pictures of the items above it.
-      margin-inline: calc((var(--atlas-glyph-size) - #{$icon-xs}) / 2);
-      width: $icon-xs;
-      height: $icon-xs;
-      color: var(--text-muted);
-    }
-  }
-
-  .atlas-inventory-add__option .atlas-item-glyph {
-    color: var(--atlas-loot-ink);
-  }
-
   .atlas-inventory-add__says {
     margin: 0;
     padding: $spacing-xs $spacing-s;
