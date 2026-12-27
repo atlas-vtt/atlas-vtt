@@ -94,8 +94,9 @@
   }
 
   .atlas-inventory-item {
-    > tr:first-child {
+    > tr {
       height: 52px;
+      cursor: pointer;
 
       > td:first-child {
         border-start-start-radius: $radius-m;
@@ -273,51 +274,6 @@
     @include atlas-hover {
       color: var(--text-error);
       background: color-mix(in oklch, var(--text-error) 12%, transparent);
-    }
-  }
-
-  // ── What an item says ──
-  .atlas-inventory-item__text > td {
-    padding-block: 0 $spacing-l;
-    color: var(--text-muted);
-  }
-
-  .atlas-inventory-text__none {
-    margin: 0;
-    color: var(--text-faint);
-  }
-
-  .atlas-inventory-text__description {
-    max-width: 68ch;
-    margin: 0;
-    line-height: 1.5;
-    white-space: pre-line;
-  }
-
-  .atlas-inventory-text__added {
-    margin: $spacing-xs 0 0;
-    font-size: $font-ui-smaller;
-    color: var(--text-muted);
-  }
-
-  .atlas-inventory-text__properties {
-    display: flex;
-    flex-wrap: wrap;
-    gap: $spacing-xs $spacing-l;
-    margin: $spacing-xs 0 0;
-
-    > div {
-      display: flex;
-      gap: $spacing-xs;
-    }
-
-    dt {
-      color: var(--text-faint);
-    }
-
-    dd {
-      margin: 0;
-      color: var(--text-normal);
     }
   }
 
