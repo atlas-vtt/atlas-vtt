@@ -3,14 +3,12 @@ import { MoreHorizontal, X } from 'lucide-react';
 import { useCoarsePointer } from '../../../platform/useCoarsePointer';
 import { t } from '../../../i18n';
 import { useMoreToScroll } from '../dm-screen/sound/useMoreToScroll';
-import { ItemGlyph } from './ItemGlyph';
-import { kindGlyph } from './itemGlyphs';
 import type { ItemKind } from './inventoryRows';
 import { useStripFit } from './useStripFit';
 import './inventory-popover.scss';
 import './kind-strip.scss';
 
-/** What an inventory is narrowed to: a kind of item, and a rarity within it. */
+/** What a list is narrowed to: a kind of item, and a rarity within it; among notes, a folder. */
 export interface KindChoice {
   readonly kind: string | null;
   readonly rarity: string | null;
@@ -32,14 +30,18 @@ interface KindStripProps {
   readonly all: number;
   readonly chosen: KindChoice;
   readonly onChoose: (choice: KindChoice) => void;
+  /** What the row is, and what stands behind its "…". */
+  readonly label: string;
+  readonly more: string;
+  readonly glyph: (kind: string) => React.ReactNode;
 }
 
 /**
- * The kinds of items there are, as on the players' page: one row that never wraps. What does not fit stands behind
- * "…"; under a finger the row scrolls sideways instead. A kind the pointer rests on, or a finger holds, offers its
- * rarities. A kind the search finds nothing of stays, and says 0.
+ * The kinds of items or folders of notes there are, as on the players' page: one row that never wraps. What does
+ * not fit stands behind "…"; under a finger the row scrolls sideways instead. A kind the pointer rests on, or a finger
+ * holds, offers its rarities. A kind the search finds nothing of stays, and says 0.
  */
-export function KindStrip({ kinds, all, chosen, onChoose }: KindStripProps): React.JSX.Element {
+export function KindStrip({ kinds, all, chosen, onChoose, label, more, glyph }: KindStripProps): React.JSX.Element {
   const coarse = useCoarsePointer();
   const row = useRef<HTMLDivElement>(null);
   const chips = useRef(new Map<string, HTMLElement>());
@@ -77,7 +79,7 @@ export function KindStrip({ kinds, all, chosen, onChoose }: KindStripProps): Rea
     <button
       key={id} ref={(element) => void (element === null ? chips.current.delete(id) : chips.current.set(id, element))}
       type="button" className="atlas-inventory-kinds__kind" aria-pressed={isChosen} hidden={!isShown}
-      {...(opens && { 'aria-haspopup': 'menu', 'aria-expanded': open?.id === id })} {...(id === MORE && { 'aria-label': t('inventory.moreKinds') })}
+      {...(opens && { 'aria-haspopup': 'menu', 'aria-expanded': open?.id === id })} {...(id === MORE && { 'aria-label': more })}
       // A row that came under a resting pointer opens nothing.
       onPointerMove={(event) => {
         if (coarse || pointed.current === id || (event.movementX === 0 && event.movementY === 0)) return;
@@ -122,11 +124,11 @@ export function KindStrip({ kinds, all, chosen, onChoose }: KindStripProps): Rea
         }
       }}
     >
-      <div ref={row} role="group" aria-label={t('inventory.filter')} className="atlas-inventory-kinds__row" data-scrolls={coarse || undefined}>
+      <div ref={row} role="group" aria-label={label} className="atlas-inventory-kinds__row" data-scrolls={coarse || undefined}>
         {chip(ALL, false, chosen.kind === null, () => choose(EVERYTHING), <>{t('inventory.all')}<span className="atlas-inventory-kinds__count">{all}</span></>)}
         {kinds.map(({ kind, count, rarities }, index) => chip(idOf(kind), rarities.length > 0, kind === chosen.kind, () => choose({ kind, rarity: null }), (
           <>
-            <ItemGlyph name={kindGlyph(kind)} />
+            {glyph(kind)}
             {kind}
             <span className="atlas-inventory-kinds__count">{count}</span>
           </>
@@ -134,10 +136,10 @@ export function KindStrip({ kinds, all, chosen, onChoose }: KindStripProps): Rea
         {hidden.length > 0 && chip(MORE, true, isHidden, () => (open?.id === MORE ? setOpen(null) : show(MORE)), <><MoreHorizontal aria-hidden="true" />{isHidden && chosen.kind}</>)}
       </div>
       {open !== null && (open.id === MORE || opened !== undefined) && (
-        <div role="menu" aria-label={opened?.kind ?? t('inventory.moreKinds')} className="atlas-inventory-popover atlas-inventory-kinds__list" style={{ '--atlas-kinds-left': `${open.left}px` } as React.CSSProperties} onPointerEnter={() => window.clearTimeout(timer.current)}>
+        <div role="menu" aria-label={opened?.kind ?? more} className="atlas-inventory-popover atlas-inventory-kinds__list" style={{ '--atlas-kinds-left': `${open.left}px` } as React.CSSProperties} onPointerEnter={() => window.clearTimeout(timer.current)}>
           {opened !== undefined
             ? opened.rarities.map(({ rarity, count }) => entry({ kind: opened.kind, rarity }, rarity, count))
-            : hidden.map(({ kind, count }) => entry({ kind, rarity: null }, kind, count, <ItemGlyph name={kindGlyph(kind)} />))}
+            : hidden.map(({ kind, count }) => entry({ kind, rarity: null }, kind, count, glyph(kind)))}
         </div>
       )}
       {chosen.rarity !== null && (

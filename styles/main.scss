@@ -111,7 +111,6 @@ body.theme-light {
   @import '../src/app/react/components/grid-settings.scss';
   @import '../src/app/react/components/grid-alignment.scss';
   @import '../src/app/react/components/widget-bar.scss';
-  @import '../src/app/react/components/icon-selector.scss';
   @import '../src/app/packages/components/asset-manager/asset-manager.scss';
   @import '../src/app/packages/components/asset-manager/token-creator/token-creator.scss';
   @import '../src/app/packages/components/asset-manager/encounter-builder/encounter-builder.scss';
@@ -140,7 +139,6 @@ body.theme-light {
   @import '../src/app/react/components/dice/dice-preset-editor.scss';
   @import '../src/app/react/components/dice/dice-toast.scss';
   @import '../src/app/react/components/dice3d/dice-roll.scss';
-  @import '../src/app/react/components/character-select-mode.scss';
   @import '../src/app/packages/token.scss';
     @import '../src/app/react/components/view-actions-menu.scss';
     @import '../src/app/react/components/zoom-cluster.scss';

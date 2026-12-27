@@ -17,7 +17,7 @@ let chosen: KindChoice;
 function Strip({ kinds = KINDS }: { kinds?: typeof KINDS }): React.JSX.Element {
   const [choice, setChoice] = useState(EVERYTHING);
   chosen = choice;
-  return <KindStrip kinds={kinds} all={10} chosen={choice} onChoose={setChoice} />;
+  return <KindStrip kinds={kinds} all={10} chosen={choice} onChoose={setChoice} label="Kinds" more="More kinds" glyph={() => null} />;
 }
 const shown = (): (string | null)[] => within(screen.getByRole('group')).getAllByRole('button').map((chip) => chip.textContent);
 const chip = (name: string): HTMLElement => screen.getByRole('button', { name });

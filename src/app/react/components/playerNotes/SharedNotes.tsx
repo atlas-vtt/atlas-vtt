@@ -4,12 +4,11 @@ import type { App } from 'obsidian';
 import { onInventoryChange, onOwnersChange } from '../../../campaigns/inventory/campaignInventories';
 import { ownersOfNote, type InventoryOwner } from '../../../campaigns/inventory/inventoryOwners';
 import { CampaignPlayers } from '../../../campaigns/players/CampaignPlayers';
-import type { SharedText } from '../../../campaigns/playerNotes/sharedTexts';
 import { sharedWithGm } from '../../../campaigns/playerNotes/sharedWithGm';
 import type { CharacterNoteTab, CharacterNoteTabProps } from '../../../characters/noteTabs/characterNoteTabs';
-import { formatList, getLocale, t } from '../../../i18n';
-import { plainPost } from '../../../online/tableLog/postText';
+import { t } from '../../../i18n';
 import { Select } from '../../../packages/components/primitives/Select';
+import { SharedNotesList } from './SharedNotesList';
 import './shared-notes.scss';
 
 /** What `read` answers, the same object while it reads the same. */
@@ -24,25 +23,6 @@ function useRead<T>(subscribe: (listener: () => void) => () => void, read: () =>
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-const nameOf = (entry: SharedText): string => {
-  if (entry.title !== '') return entry.title;
-  return entry.quest ?? (entry.pin === undefined ? t('playerNotes.untitled') : t(`playerNotes.pin.${entry.pin}`));
-};
-
-/** A link of the player's names their own notes and quests: its words are all it is here. */
-const WIKI_LINK = /\[\[([^[\]|\n]+)(?:\|([^[\]\n]+))?\]\]/g;
-const plainWords = (body: string): string => plainPost(body).replace(WIKI_LINK, (_link, name: string, shown?: string) => shown ?? name);
-
-/** Under a shared text's title: what it is, who else reads it, and when it was written. */
-function metaOf(entry: SharedText): string {
-  const date = entry.at === undefined ? [] : [new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }).format(entry.at)];
-  const kind = entry.pin === undefined ? [] : [t('playerNotes.pin', { kind: t(`playerNotes.pin.${entry.pin}`) })];
-  const quest = entry.quest === undefined || entry.title === '' ? [] : [entry.quest];
-  const { readers } = entry;
-  const who = readers === 'all' ? t('playerNotes.everyone') : readers.length === 0 ? t('playerNotes.you') : formatList([t('playerNotes.youAmong'), ...readers]);
-  return [...kind, ...quest, who, ...date].join(' · ');
-}
-
 /** Calls `listener` whenever what a player shares may read otherwise: their books, or the names of the others who read it. */
 function onSharedChange(app: App, campaignId: string, listener: () => void): () => void {
   const stops = [onInventoryChange(app, campaignId, listener), CampaignPlayers.forApp(app)?.onChange(listener)];
@@ -51,22 +31,12 @@ function onSharedChange(app: App, campaignId: string, listener: () => void): () 
   };
 }
 
-/** The notes and pins one player shares, to read. A player's words are shown as plain lines: a link, an embed or HTML in them does nothing in this vault. */
+/** The notes and pins one player shares, to read. */
 function OwnersNotes({ app, owner }: { readonly app: App; readonly owner: InventoryOwner }): React.JSX.Element {
   const subscribe = useCallback((listener: () => void) => onSharedChange(app, owner.campaignId, listener), [app, owner.campaignId]);
   const shared = useRead(subscribe, () => sharedWithGm(app, owner));
   if (shared.length === 0) return <p className="atlas-shared-notes__none">{t('playerNotes.none', { name: owner.playerName })}</p>;
-  return (
-    <div className="atlas-shared-notes">
-      {shared.map((entry) => (
-        <article key={`${entry.pin === undefined ? 'note' : 'pin'}:${entry.id}`} className="atlas-shared-notes__note">
-          <h3 className="atlas-shared-notes__title">{nameOf(entry)}</h3>
-          <p className="atlas-shared-notes__meta">{metaOf(entry)}</p>
-          {entry.body !== '' && <div className="atlas-shared-notes__text">{plainWords(entry.body)}</div>}
-        </article>
-      ))}
-    </div>
-  );
+  return <SharedNotesList shared={shared} />;
 }
 
 const keyOf = (owner: InventoryOwner): string => `${owner.campaignId}/${owner.playerId}`;

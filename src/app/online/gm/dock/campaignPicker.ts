@@ -1,4 +1,5 @@
 import { setIcon } from 'obsidian';
+import { foldText } from '../../../utils/foldText';
 import { scrollWithin } from '../../../utils/scrollWithin';
 import { WIDGET_ICON_PATHS, WIDGET_ICON_VIEW_BOX } from '../../../types/widgetIcons';
 import type { CampaignChoice } from '../campaignChoices.ts';
@@ -40,11 +41,10 @@ export function campaignPick(list: readonly CampaignChoice[] | null, picked: str
 }
 
 /** Text compared without case or accents, so "eldritch" finds "Éldritch". */
-const folded = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
 
 /** Whether a campaign called `name` shows for `query`: its name holds the query. */
 export function matchesQuery(name: string, query: string): boolean {
-  return folded(name).includes(folded(query.trim()));
+  return foldText(name).includes(foldText(query.trim()));
 }
 
 function playersText(count: number): string {
