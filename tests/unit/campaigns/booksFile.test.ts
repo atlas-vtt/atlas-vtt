@@ -79,6 +79,16 @@ describe('books.json', () => {
     expect(without.beside).toEqual({ 'player:ana': { taken: FILED.taken }, 'player:ben': { taken: ben.taken } });
   });
 
+  it('keeps every currency of a purse, those past the most an older Atlas reads beside the book', () => {
+    const purse = Array.from({ length: 9 }, (_, index) => ({ name: `Favour ${index}`, amount: index }));
+    const written = withBook(emptyBooks('c1'), 'mira', { ...EMPTY_BOOK, purse });
+    expect(written).toMatchObject({ books: { mira: { purse: purse.slice(0, 6) } }, beside: { mira: { purse: purse.slice(6) } } });
+    expect(bookIn(written, 'mira')?.purse).toEqual(purse);
+    // An older Atlas spends of what it knows and leaves the rest where it is.
+    const spent = { ...written, books: { mira: { ...EMPTY_BOOK, purse: [{ name: 'Favour 1', amount: 0 }] } } };
+    expect(bookIn(spent, 'mira')?.purse).toEqual([{ name: 'Favour 1', amount: 0 }, ...purse.slice(6)]);
+  });
+
   it('keeps a share with players by name beside the book through writing and reading the file, in its one form', () => {
     const named: StoredBook = { ...FILED, notes: [{ ...FILED.notes[0]!, shared: ['benbenbenbenbenbenbe', 'gm'] }], pins: [{ ...FILED.pins[0]!, shared: ['cycycycycycycycycycy'] }] };
     const written = withBook(emptyBooks('c1'), 'player:ana', named);

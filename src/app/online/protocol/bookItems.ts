@@ -2,9 +2,14 @@ import { bookLine, bookText, MAX_BOOK_TITLE, utf8Length } from './bookText.ts';
 import { isRecord } from './shape.ts';
 import { MAX_TOKEN_VALUE } from './tokenUI.ts';
 
-/** The most items one inventory holds, a character's or the party's, and the most kinds of coin in a purse. */
+/** The most items one inventory holds, a character's or the party's. */
 export const MAX_BOOK_ITEMS = 200;
-export const MAX_PURSE_ROWS = 6;
+/** The most currencies in a purse. An edit names a purse twice (`book-purse`), and a player's frame must hold both. */
+export const MAX_PURSE_ROWS = 20;
+/** The most currencies an Atlas below `PURSE_ROWS_GM_LEVEL` reads: a longer purse is no purse to it. */
+export const OLD_MAX_PURSE_ROWS = 6;
+/** The least GM level that reads a purse of `MAX_PURSE_ROWS`. */
+export const PURSE_ROWS_GM_LEVEL = 21;
 /**
  * What players may fill an inventory with, in bytes of UTF-8: after every change the party's goes to all of
  * them whole, so its size is what a coin costs the GM's line.

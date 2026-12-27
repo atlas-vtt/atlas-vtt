@@ -25,7 +25,7 @@ const isNamed = ({ name }: Draft): boolean => name.trim() !== '';
 const purseOf = (drafts: readonly Draft[]): PurseRow[] | null => parsePurse(drafts.filter(isNamed).map(({ name, amount }) => ({ name, amount: parseAmount(amount) ?? Number.NaN })));
 
 /** The metals coins are struck in, as their names begin in the languages Atlas speaks: such a coin has its colour. */
-const METALS = [['gold', /^(gold|or\b|oro|ouro|зол|金)/i], ['silver', /^(silver|silber|argent|plata|prata|сереб|银)/i], ['copper', /^(copper|kupfer|cuivre|cobre|rame|мед|铜)/i]] as const;
+const METALS = [['platinum', /^(platin|платин|铂|白金)/i], ['gold', /^(gold|or\b|oro|ouro|зол|金)/i], ['silver', /^(silver|silber|argent|plata|prata|сереб|银)/i], ['copper', /^(copper|kupfer|cuivre|cobre|rame|мед|铜)/i]] as const;
 const metalOf = (name: string): string | undefined => METALS.find(([, word]) => word.test(name.trim()))?.[0];
 
 interface InventoryPurseProps {

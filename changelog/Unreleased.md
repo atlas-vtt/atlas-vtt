@@ -35,6 +35,7 @@
 - **More under More:** A plain font, a small top bar, a compact initiative list and a volume for others' dice.
 - **Draw in any colour,** and place stamps where your GM lets you draw.
 - **Party inventory:** Take and give items and coins with a press or a drag, whole stacks at once.
+- **A purse of coins:** Players add platinum, gold, silver and copper as coins, or any currency by its name, up to twenty.
 - **Start without a campaign:** Press Start, name the campaign, and the table opens.
 
 ## Improved
