@@ -182,6 +182,27 @@ describe('an inventory as the GM keeps it', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Equip Rope' }));
   });
 
+  it('keeps the keyboard on the copies an item taken off joins', () => {
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, equipped: [{ slot: 'head', item: id(3) }] })));
+    fireEvent.click(screen.getByRole('button', { name: 'Take off Ration' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Equip Ration' }));
+  });
+
+  it('puts on, and moves, a copy that is still carried where the player wore or used one while the menu was open', () => {
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Belt' }), { key: 'Enter' });
+    const ration = screen.getByRole('menuitem', { name: /Ration/ });
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, equipped: [{ slot: 'head', item: id(2) }] })));
+    fireEvent.click(ration);
+    expect(worn()).toEqual([{ slot: 'head', item: id(2) }, { slot: 'belt', item: id(3) }]);
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, equipped: [], items: [...book.items, item(9, 'Ration'), item(10, 'Ration')] })));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Move Ration to Party' }), { key: 'Enter' });
+    const one = screen.getByRole('menuitem', { name: 'One' });
+    act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, items: book.items.filter((held) => held.id !== id(10)), equipped: [{ slot: 'head', item: id(9) }] })));
+    fireEvent.click(one);
+    expect(held().filter((name) => name === 'Ration')).toHaveLength(2);
+    expect(worn()).toEqual([{ slot: 'head', item: id(9) }]);
+  });
+
   it('offers no slots where the player hid all of them', () => {
     act(() => void editInventory(vault.app, PLACE, (book) => ({ ...book, equipped: [], slots: { hidden: [...DEFAULT_SLOTS], own: [] } })));
     expect(screen.getByRole('button', { name: 'Equip Rope' }).hasAttribute('disabled')).toBe(true);

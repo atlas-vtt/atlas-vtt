@@ -17,6 +17,8 @@
 
     svg {
       position: absolute;
+      // Over the field, whose ground a look may frost.
+      z-index: 1;
       inset-block-start: calc((100% - #{$icon-xs}) / 2);
       inset-inline-start: $spacing-s;
       width: $icon-xs;
@@ -129,12 +131,13 @@
       color: var(--text-normal);
     }
 
-    [aria-sort] > & {
-      color: var(--text-normal);
+  }
 
-      svg {
-        opacity: 1;
-      }
+  [aria-sort] > .atlas-inventory-list__order {
+    color: var(--text-normal);
+
+    svg {
+      opacity: 1;
     }
   }
 
@@ -188,12 +191,12 @@
       content: '';
     }
 
-    &:is([data-state='open'], [aria-pressed='true'])::after {
+    &:is([aria-expanded='true'], [data-worn])::after {
       border-color: var(--text-normal);
       background: radial-gradient(circle, var(--text-normal) 0 3.5px, transparent 4px);
     }
 
-    @include atlas-hover('&:not([aria-pressed="true"]):hover::after') {
+    @include atlas-hover('&:not([data-worn]):hover::after') {
       border-color: var(--text-muted);
       background: radial-gradient(circle, var(--text-muted) 0 2.5px, transparent 3px);
     }
@@ -241,8 +244,9 @@
 
   // What is worn carries its name on a plate, as on the players' page.
   .atlas-inventory-item[data-worn] .atlas-inventory-item__name {
-    margin: 0 0 1px (-$spacing-xs);
-    padding: 0 $spacing-xs;
+    margin: 0 0 3px -6px;
+    padding: 2px 6px;
+    line-height: 1.25;
     border-radius: $radius-s;
     background: var(--text-normal);
     color: var(--background-primary);
@@ -294,7 +298,6 @@
       height: $icon-s;
     }
 
-    .atlas-inventory-item > tr:is(:hover, :focus-within) &,
     &[aria-expanded='true'] {
       opacity: 1;
     }
@@ -302,6 +305,10 @@
     @include atlas-hover {
       color: var(--text-normal);
     }
+  }
+
+  .atlas-inventory-item > tr:is(:hover, :focus-within) :is(.atlas-inventory-item__action, .atlas-inventory-quantity__step) {
+    opacity: 1;
   }
 
   .atlas-inventory-item__action--remove.btn {
@@ -385,10 +392,6 @@
       visibility: hidden;
     }
 
-    .atlas-inventory-item > tr:is(:hover, :focus-within) & {
-      opacity: 1;
-    }
-
     @include atlas-hover-reveal {
       opacity: 1;
     }
@@ -417,6 +420,7 @@
   // Narrow: rarity and value stand under the name.
   .atlas-inventory-item__folded {
     display: none;
+    white-space: nowrap;
   }
 
   @container atlas-inventory (max-width: 520px) {

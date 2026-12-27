@@ -39,6 +39,13 @@
     }
   }
 
+  // On a light ground the metals are darker, or they fade into it.
+  @at-root body.theme-light .atlas-vtt-plugin .atlas-inventory-coin {
+    &[data-metal='gold'] { --atlas-coin: #9e7018; }
+    &[data-metal='silver'] { --atlas-coin: #646e78; }
+    &[data-metal='copper'] { --atlas-coin: #964e24; }
+  }
+
   .atlas-inventory-coin__sign {
     flex: none;
     width: 22px;
@@ -74,8 +81,8 @@
   // It stands on the tile's corner, so nothing in the tile makes room for it.
   .atlas-inventory-coin__remove {
     position: absolute;
-    inset-block-start: -$spacing-s;
-    inset-inline-end: -$spacing-s;
+    inset-block-start: -6px;
+    inset-inline-end: -6px;
     display: grid;
     place-items: center;
     width: $icon-m;
@@ -96,13 +103,13 @@
 
     @include atlas-coarse-hit($positioned: true);
 
-    .atlas-inventory-coin:is(:hover, :focus-within) & {
-      opacity: 1;
-    }
-
     @include atlas-hover-reveal {
       opacity: 1;
     }
+  }
+
+  .atlas-inventory-coin:is(:hover, :focus-within) .atlas-inventory-coin__remove {
+    opacity: 1;
   }
 
   .atlas-inventory-purse__add.btn {

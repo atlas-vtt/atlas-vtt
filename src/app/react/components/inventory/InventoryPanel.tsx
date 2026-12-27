@@ -10,7 +10,7 @@ import { InventoryList } from './InventoryList';
 import { InventoryPurse } from './InventoryPurse';
 import { SectionHeading } from './SectionHeading';
 import { SlotRack } from './SlotRack';
-import { changePurse, changeQuantity, equipItem, moveStack, mostOf, removeStack } from './inventoryEdits';
+import { changePurse, changeQuantity, equipStack, moveStack, mostOf, removeStack } from './inventoryEdits';
 import { addedText, inventoryRows, orderedRows, wornSlots, type HeldStack } from './inventoryRows';
 import { useInventory } from './useInventory';
 import './inventory.scss';
@@ -38,7 +38,7 @@ export function InventoryPanel({ app, place, others }: InventoryPanelProps): Rea
   const disabled = !canEditInventories(app, place.campaignId);
   const rows = inventoryRows(book);
   const slots = place.key === PARTY_BOOK ? null : wornSlots(book);
-  const onEquip = (item: string, slot: string | null): void => equipItem(app, place, item, slot);
+  const onEquip = (stack: HeldStack, slot: string | null): string | null => equipStack(app, place, stack, slot);
 
   return (
     <div className="atlas-inventory">
@@ -50,7 +50,7 @@ export function InventoryPanel({ app, place, others }: InventoryPanelProps): Rea
           {slots !== null && (
             <section aria-labelledby={`${id}-worn`}>
               <SectionHeading id={`${id}-worn`}>{t('inventory.worn')}</SectionHeading>
-              <SlotRack slots={slots} carried={orderedRows(rows, 'name').flatMap(({ stack, slot }) => (slot === null ? [stack] : []))} disabled={disabled} onEquip={(item, slot) => onEquip(item.id, slot)} />
+              <SlotRack slots={slots} carried={orderedRows(rows, 'name').flatMap(({ stack, slot }) => (slot === null ? [stack] : []))} disabled={disabled} onEquip={onEquip} />
             </section>
           )}
         </div>
@@ -62,8 +62,8 @@ export function InventoryPanel({ app, place, others }: InventoryPanelProps): Rea
             addedBy={(stack) => addedText(book, stack, CampaignPlayers.forApp(app)?.of(place.campaignId).players ?? [])}
             most={(stack) => mostOf(book, stack)}
             onQuantity={(stack, change) => changeQuantity(app, place, stack, change)}
-            wear={slots === null ? undefined : { slots, onEquip: ({ item }: HeldStack, slot) => onEquip(item.id, slot) }}
-            destinations={others.map((other) => ({ name: other.name, party: other.place.key === PARTY_BOOK, onMove: (stack) => moveStack(app, place, other.place, stack, other.name) }))}
+            wear={slots === null ? undefined : { slots, onEquip }}
+            destinations={others.map((other) => ({ name: other.name, party: other.place.key === PARTY_BOOK, onMove: (stack, count) => moveStack(app, place, other.place, stack, other.name, count) }))}
             onRemove={(stack) => removeStack(app, place, stack)}
             add={(showAll) => !disabled && (
               <AddItem

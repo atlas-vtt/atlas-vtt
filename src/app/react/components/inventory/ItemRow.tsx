@@ -1,9 +1,9 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useId, useState } from 'react';
 import { Backpack, Trash2, Users } from 'lucide-react';
 import { Button } from '../../../packages/components/primitives/button';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
 import { EntriesMenu } from '../../../packages/components/shared/EntriesMenu';
-import type { ContextMenuEntry } from '../context-menu/AtlasContextMenu';
+import { MenuIcon, type ContextMenuEntry } from '../context-menu/AtlasContextMenu';
 import { t } from '../../../i18n';
 import { LootInlineText } from '../loot/LootInlineText';
 import { itemGlyph } from './itemGlyphs';
@@ -17,7 +17,8 @@ export interface Destination {
   readonly name: string;
   /** The party's, which everyone shares. */
   readonly party: boolean;
-  readonly onMove: (stack: HeldStack) => void;
+  /** Moves that many copies. */
+  readonly onMove: (stack: HeldStack, count: number) => void;
 }
 
 export interface ItemRowActions {
@@ -28,8 +29,8 @@ export interface ItemRowActions {
   readonly most: (stack: HeldStack) => number;
   /** How many copies more, or fewer below 0. */
   readonly onQuantity: (stack: HeldStack, change: number) => void;
-  /** The character's slots and what puts an item into one or takes it off (null); none for the party, which wears nothing. */
-  readonly wear?: { readonly slots: readonly WornSlot[]; readonly onEquip: (stack: HeldStack, slot: string | null) => void } | undefined;
+  /** The character's slots and what puts a copy into one or takes it off (null), answering which; none for the party, which wears nothing. */
+  readonly wear?: { readonly slots: readonly WornSlot[]; readonly onEquip: (stack: HeldStack, slot: string | null) => string | null } | undefined;
   /** Where an item can go instead. */
   readonly destinations: readonly Destination[];
   readonly onRemove: (stack: HeldStack) => void;
@@ -38,23 +39,12 @@ export interface ItemRowActions {
 /** The mark before an item: filled while it is worn, when a press takes it off; empty, it opens the slots. */
 function WornMark({ row: { stack, slot }, wear, disabled }: { readonly row: InventoryRow; readonly wear: NonNullable<ItemRowActions['wear']>; readonly disabled: boolean }): React.JSX.Element {
   const { name } = stack.item;
-  const button = useRef<HTMLButtonElement>(null);
-  const used = useRef(false);
-  // The mark for what is worn is another button than the one that opens the slots: it takes over the focus.
-  useEffect(() => {
-    if (used.current) button.current?.focus();
-    used.current = false;
-  }, [slot]);
-  const equip = (to: string | null): void => {
-    used.current = true;
-    wear.onEquip(stack, to);
-  };
   const mark = (onClick?: () => void): React.JSX.Element => (
-    <button ref={button} type="button" className="atlas-inventory-item__mark" aria-pressed={slot !== null} disabled={disabled || wear.slots.length === 0} {...(onClick && { onClick })} />
+    <button type="button" className="atlas-inventory-item__mark" data-worn={slot === null ? undefined : ''} disabled={disabled || wear.slots.length === 0} {...(onClick && { onClick })} />
   );
-  if (slot !== null) return <LabelTooltip label={t('inventory.takeOff', { item: name })}>{mark(() => equip(null))}</LabelTooltip>;
+  if (slot !== null) return <LabelTooltip label={t('inventory.takeOff', { item: name })}>{mark(() => wear.onEquip(stack, null))}</LabelTooltip>;
   const slots = (): ContextMenuEntry[] => wear.slots.map(({ id, name: label, item }) => ({
-    type: 'item', label, ...(item !== null && { detail: item.name }), onClick: () => equip(id),
+    type: 'item', label, ...(item !== null && { detail: item.name }), onClick: () => wear.onEquip(stack, id),
   }));
   return <EntriesMenu label={t('inventory.equip', { item: name })} align="start" entries={slots}>{mark()}</EntriesMenu>;
 }
@@ -63,8 +53,8 @@ const signOf = ({ party }: Destination): string => (party ? 'users' : 'backpack'
 
 /** One copy or all of a stack; a single thing just goes. */
 const copiesOf = (stack: HeldStack, { onMove }: Destination): ContextMenuEntry[] => [
-  { type: 'item', label: t('inventory.moveOne'), onClick: () => onMove({ ...stack, ids: stack.ids.slice(-1) }) },
-  { type: 'item', label: t('inventory.moveAll', { count: stack.ids.length }), onClick: () => onMove(stack) },
+  { type: 'item', label: t('inventory.moveOne'), onClick: () => onMove(stack, 1) },
+  { type: 'item', label: t('inventory.moveAll', { count: stack.ids.length }), onClick: () => onMove(stack, stack.ids.length) },
 ];
 
 /** Hands an item to another inventory: at the press where there is one place it can go and one of it, else through a menu. */
@@ -79,11 +69,11 @@ function MoveButton({ stack, destinations }: { readonly stack: HeldStack; readon
   if (others.length === 0) {
     const label = t('inventory.moveItemTo', { item: stack.item.name, name: first.name });
     return single
-      ? <LabelTooltip label={label}>{button(() => first.onMove(stack))}</LabelTooltip>
+      ? <LabelTooltip label={label}>{button(() => first.onMove(stack, 1))}</LabelTooltip>
       : <EntriesMenu label={label} entries={() => copiesOf(stack, first)}>{button()}</EntriesMenu>;
   }
   const entries = (): ContextMenuEntry[] => destinations.map((to) => (single
-    ? { type: 'item', label: to.name, icon: signOf(to), onClick: () => to.onMove(stack) }
+    ? { type: 'item', label: to.name, leading: <MenuIcon name={signOf(to)} />, onClick: () => to.onMove(stack, 1) }
     : { type: 'submenu', label: to.name, icon: signOf(to), children: copiesOf(stack, to) }));
   return <EntriesMenu label={t('inventory.moveItem', { item: stack.item.name })} entries={entries}>{button()}</EntriesMenu>;
 }
@@ -104,7 +94,7 @@ export const ItemRow = React.memo(function ItemRow({ row, ranked, disabled, adde
   const about = [slot, item.type, weightOf(item)].filter((text) => text !== null);
   const folded = [item.rarity, item.price].filter((text) => text !== null);
   return (
-    <tbody className="atlas-inventory-item" data-open={open || undefined} data-worn={slot !== null || undefined} data-rarity={toneOf(item) ?? undefined}>
+    <tbody className="atlas-inventory-item" data-item={ids[0]} data-open={open || undefined} data-worn={slot !== null || undefined} data-rarity={toneOf(item) ?? undefined}>
       <tr>
         {wear !== undefined && <td className="atlas-inventory-item__worn"><WornMark row={row} wear={wear} disabled={disabled} /></td>}
         <td className="atlas-inventory-item__picture"><ItemGlyph name={itemGlyph(item)} /></td>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownWideNarrow, Search } from 'lucide-react';
 import { TooltipProvider } from '../../../packages/components/primitives/tooltip';
 import { t } from '../../../i18n';
@@ -6,7 +6,7 @@ import { ItemGlyph } from './ItemGlyph';
 import { kindGlyph } from './itemGlyphs';
 import { SectionHeading } from './SectionHeading';
 import { ItemRow, type ItemRowActions } from './ItemRow';
-import { foundRows, kindsOf, orderedRows, type InventoryRow, type RowOrder } from './inventoryRows';
+import { foundRows, kindsOf, orderedRows, type HeldStack, type InventoryRow, type RowOrder } from './inventoryRows';
 import './item-list.scss';
 
 interface InventoryListProps extends ItemRowActions {
@@ -34,7 +34,7 @@ function KindFilter({ kinds, all, chosen, onChoose }: { readonly kinds: ReturnTy
 }
 
 /** What an inventory holds, worn or carried: searched, by kind, and in the order its headings give. */
-export function InventoryList({ rows, headingId, add, ...actions }: InventoryListProps): React.JSX.Element {
+export function InventoryList({ rows, headingId, add, wear, ...actions }: InventoryListProps): React.JSX.Element {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [order, setOrder] = useState<RowOrder>('name');
@@ -45,6 +45,18 @@ export function InventoryList({ rows, headingId, add, ...actions }: InventoryLis
   const kind = choosable && kinds.some((one) => one.kind === picked) ? picked : null;
   const shown = useMemo(() => orderedRows(kind === null ? found : found.filter(({ stack }) => stack.item.type === kind), order), [found, kind, order]);
   const ranked = rows.some(({ stack }) => stack.item.rarity !== null);
+  const table = useRef<HTMLTableElement>(null);
+  /** The item just put on or taken off: its line may be another now, whose mark takes over the focus the old one lost. */
+  const moved = useRef<string | null>(null);
+  useEffect(() => {
+    const row = moved.current === null ? undefined : rows.find(({ stack }) => stack.ids.includes(moved.current ?? ''));
+    moved.current = null;
+    if (row !== undefined) table.current?.querySelector<HTMLElement>(`[data-item="${row.stack.ids[0]}"] .atlas-inventory-item__mark`)?.focus();
+  }, [rows]);
+  const wearing = useMemo(() => wear && {
+    slots: wear.slots,
+    onEquip: (stack: HeldStack, slot: string | null): string | null => (moved.current = wear.onEquip(stack, slot)),
+  }, [wear]);
   const showAll = (): void => {
     setQuery('');
     setPicked(null);
@@ -71,10 +83,10 @@ export function InventoryList({ rows, headingId, add, ...actions }: InventoryLis
       {shown.length === 0 ? (
         <p className="atlas-inventory__empty">{rows.length === 0 ? t('inventory.empty') : t('inventory.nothingFound')}</p>
       ) : (
-        <table className="atlas-inventory-list" aria-labelledby={headingId}>
+        <table ref={table} className="atlas-inventory-list" aria-labelledby={headingId}>
           <thead>
             <tr>
-              <td colSpan={actions.wear === undefined ? 1 : 2} />
+              <td colSpan={wear === undefined ? 1 : 2} />
               {heading('name', 'atlas-inventory-item__main')}
               <th scope="col" className="atlas-inventory-item__quantity">{t('inventory.quantity')}</th>
               {ranked && heading('rarity', 'atlas-inventory-item__rarity')}
@@ -82,7 +94,7 @@ export function InventoryList({ rows, headingId, add, ...actions }: InventoryLis
               <td />
             </tr>
           </thead>
-          {shown.map((row) => <ItemRow key={row.stack.ids[0]} row={row} ranked={ranked} {...actions} />)}
+          {shown.map((row) => <ItemRow key={row.stack.ids[0]} row={row} ranked={ranked} wear={wearing} {...actions} />)}
         </table>
       )}
     </TooltipProvider>

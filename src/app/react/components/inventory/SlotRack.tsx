@@ -1,7 +1,6 @@
 import React from 'react';
 import { EntriesMenu } from '../../../packages/components/shared/EntriesMenu';
 import { MENU_SEPARATOR, type ContextMenuEntry } from '../context-menu/AtlasContextMenu';
-import type { StoredItem } from '../../../online/gm/book/bookStore';
 import { t } from '../../../i18n';
 import { ItemGlyph } from './ItemGlyph';
 import { itemGlyph, slotGlyph, suitsSlot } from './itemGlyphs';
@@ -13,17 +12,20 @@ interface SlotRackProps {
   /** What is carried and could be worn. */
   readonly carried: readonly HeldStack[];
   readonly disabled: boolean;
-  /** Puts an item into a slot, or takes it off (null). */
-  readonly onEquip: (item: StoredItem, slot: string | null) => void;
+  /** Puts a copy into a slot, or takes it off (null). */
+  readonly onEquip: (stack: HeldStack, slot: string | null) => void;
 }
 
 /** What a slot's menu offers: taking off what is worn, then what looks made for the slot, then the rest; any item goes into any slot. */
 function slotEntries({ id, item: worn }: WornSlot, carried: readonly HeldStack[], onEquip: SlotRackProps['onEquip']): ContextMenuEntry[] {
-  const entry = ({ item }: HeldStack): ContextMenuEntry => ({
-    type: 'item', label: item.name, leading: <ItemGlyph name={itemGlyph(item)} />, ...(item.type !== null && { detail: item.type }), onClick: () => onEquip(item, id),
-  });
+  const entry = (stack: HeldStack): ContextMenuEntry => {
+    const { item } = stack;
+    return {
+      type: 'item', label: item.name, leading: <ItemGlyph name={itemGlyph(item)} />, ...(item.type !== null && { detail: item.type }), onClick: () => onEquip(stack, id),
+    };
+  };
   const groups: ContextMenuEntry[][] = [
-    worn === null ? [] : [{ type: 'item', label: t('inventory.takeOff', { item: worn.name }), onClick: () => onEquip(worn, null) }],
+    worn === null ? [] : [{ type: 'item', label: t('inventory.takeOff', { item: worn.name }), onClick: () => onEquip({ item: worn, ids: [worn.id] }, null) }],
     carried.filter(({ item }) => suitsSlot(item, id)).map(entry),
     carried.filter(({ item }) => !suitsSlot(item, id)).map(entry),
   ];
