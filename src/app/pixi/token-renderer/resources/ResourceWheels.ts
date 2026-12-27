@@ -14,7 +14,7 @@ export const WHEEL_STEPPER = { gap: 3.2, size: 9.35 } as const;
  * selection.
  */
 export class ResourceWheels {
-  readonly right = new Container({ eventMode: 'none', interactiveChildren: false });
+  readonly right = new Container({ label: 'wheelsRight', eventMode: 'none', interactiveChildren: false });
   readonly left = new Container({ eventMode: 'none', interactiveChildren: false });
   private readonly views = new Map<string, ResourceWheelView>();
   private slots: ResourceSlot[] = [];

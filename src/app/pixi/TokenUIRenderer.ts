@@ -860,7 +860,9 @@ export class TokenUIRenderer implements HudInRoom {
     }
     if (!rests || reading !== this.opening) this.moveTo(this.opening, panel);
     if (!rests || reading !== this.pointed) this.moveTo(this.pointed, name);
-    this.moveTo(this.controls, selected ? 1 : 0);
+    // A panel that opens with its buttons is as wide as they need from the start, and the wheels beside it stand still
+    if (selected && this.opening.value === 0) this.controls.jumpTo(1);
+    else this.moveTo(this.controls, selected ? 1 : 0);
   }
 
   private moveTo(transition: ValueTransition, target: number): void {
@@ -886,8 +888,7 @@ export class TokenUIRenderer implements HudInRoom {
 
   /**
    * Scales the anchors between `restingTokenUIScale` and `selectedTokenUIScale` as far as the
-   * panel is open, and moves the wheels' columns clear of what grew. The panel's size follows
-   * the zoom, so it is recomputed on every call.
+   * panel is open. The panel's size follows the zoom, so it is recomputed on every call.
    */
   private layoutUIScale(): void {
     const state = this.store?.getState();
@@ -902,23 +903,7 @@ export class TokenUIRenderer implements HudInRoom {
     const rise = this.panelRise(this.layout.panel, scale) * open;
     this.belowToken.position.y = this.currentTokenSize / 2 + rise;
     this.belowToken.scale.set(scale);
-    // Beside a finger's taller panel the wheels are larger too, their edges still level with its own
-    const grown = 1 + (this.wheelGrowth(this.layout.panel) - 1) * controls;
-    const wheelScale = scale * grown;
-    this.wheels.setNumberShare(Math.min(1, LARGE_WHEEL_NUMBER / grown));
-    this.besideToken.scale.set(wheelScale);
-    this.leftOfToken.scale.set(wheelScale);
-    const anchor = wheelAnchor({
-      spriteSize: this.currentTokenSize,
-      gridSize,
-      ringScale,
-      uiScale: scale,
-      barsBottom: this.resources.keys.length > 0 ? this.layout.bottom : 0,
-      nameplateHalfWidth: this.nameplateHalfWidth * this.nameSize(scale, this.readShare(open)),
-      panel: this.layout.panel && { top: this.layout.panel.y, bottom: this.layout.bottom, halfWidth: this.layout.panel.width / 2, share: open },
-    });
-    this.besideToken.position.set(anchor.x, anchor.y + rise);
-    this.leftOfToken.position.set(-anchor.x, anchor.y + rise);
+    this.placeWheels(gridSize, ringScale);
     // The chip keeps one size on screen, like the condition card. At rest it stands over the ring's
     // outer edge, and rises to where it clears the rotate button as the panel opens, so that it stands
     // still as the token is selected; both grow with the token
@@ -937,6 +922,35 @@ export class TokenUIRenderer implements HudInRoom {
     this.setTextResolution(constantSize ? selectedTextResolution(this.doc.defaultView?.devicePixelRatio || 1) : tokenTextResolution(resting));
     this.onScaleChange?.(scale);
     this.onExtentChange?.();
+  }
+
+  /**
+   * Puts the wheels beside the panel. Those that stand at rest go there from beside the token as it opens.
+   * The others show with a panel only: they come up in their place beside it, and go out where they stand.
+   * An open panel takes them along as it widens for its buttons.
+   */
+  private placeWheels(gridSize: number, ringScale: number): void {
+    if (!this.wheelsAtRest && this.opening.targetValue === 0) return;
+    const [open, controls] = this.wheelsAtRest ? [this.opening.value, this.controls.value] : [1, this.controls.value];
+    const resting = this.restingScale();
+    const scale = resting + (this.selectedScale() - resting) * open;
+    const { panel, bottom } = this.layoutAt(open, controls, scale);
+    // Beside a finger's taller panel the wheels are larger too, their edges still level with its own
+    const grown = 1 + (this.wheelGrowth(panel) - 1) * controls;
+    this.wheels.setNumberShare(Math.min(1, LARGE_WHEEL_NUMBER / grown));
+    const anchor = wheelAnchor({
+      spriteSize: this.currentTokenSize,
+      gridSize,
+      ringScale,
+      uiScale: scale,
+      barsBottom: this.resources.keys.length > 0 ? bottom : 0,
+      nameplateHalfWidth: this.nameplateHalfWidth * this.nameSize(scale, this.readShare(open)),
+      panel: panel && { top: panel.y, bottom, halfWidth: panel.width / 2, share: open },
+    });
+    const y = anchor.y + this.panelRise(panel, scale) * open;
+    this.besideToken.position.set(anchor.x, y);
+    this.leftOfToken.position.set(-anchor.x, y);
+    for (const side of [this.besideToken, this.leftOfToken]) side.scale.set(scale * grown);
   }
 
   /** Puts the panel, the name and the bars where the HUD has them, `panel` and `buttons` of the way there. */

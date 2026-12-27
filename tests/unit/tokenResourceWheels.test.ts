@@ -9,6 +9,7 @@ import { TokenUIRenderer } from '../../src/app/pixi/TokenUIRenderer';
 import { getTokenRingCenterRadius } from '../../src/app/pixi/token-renderer/tokenRingMetrics';
 import { computeTokenPixelSize, RESIZE_HANDLE_SIZE, tokenUIScale } from '../../src/app/pixi/token-renderer/tokenSizing';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
+import type { ResourceDefinition } from '../../src/app/resources/resourceTypes';
 import type { Character } from '../../src/app/types';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
@@ -60,6 +61,8 @@ const veteran: Character = { ...hero, resources: { ...hero.resources, mana: { cu
 const leftOf = (ui: TokenUIRenderer): Container => ui.getContainer().children[2] as Container;
 const leftSlots = (ui: TokenUIRenderer): ReturnType<TokenUIRenderer['getResourceSlots']> => ui.getResourceSlots().filter((slot) => slot.kind === 'wheel-left');
 const wheelSlots = (ui: TokenUIRenderer): ReturnType<TokenUIRenderer['getResourceSlots']> => ui.getResourceSlots().filter((slot) => slot.kind === 'wheel');
+/** The same resources, all of them shown to the players: their wheels stand beside the token at rest. */
+const seen = (definitions: readonly ResourceDefinition[]): ResourceDefinition[] => definitions.map((definition) => ({ ...definition, visibleToPlayers: true }));
 
 describe('resource wheels on a token', () => {
   it('shows two bars at rest and the wheels only while hovered or selected', () => {
@@ -92,11 +95,12 @@ describe('resource wheels on a token', () => {
     } finally { ui.destroy(); }
   });
 
-  it.each([1, 1.5, 2.5])('keeps the wheels clear of the resize button on any token size (%s)', (size) => {
+  it.each([1, 1.5, 2.5])('keeps the wheels players see at rest clear of the resize button on any token size (%s)', (size) => {
     const { ui } = tokenUI();
+    ui.resourceDefsProvider = () => seen([HP, STR, AMMO, LUCK]);
     try {
       const sprite = computeTokenPixelSize(70, size);
-      ui.update({ ...hero, size }, sprite);
+      ui.update({ ...hero, size }, sprite, { showTokenNameplates: false });
       const handleReach = getTokenRingCenterRadius(sprite, 4, 1) + (RESIZE_HANDLE_SIZE / 2) * tokenUIScale(sprite);
       const wheelLeft = beside(ui).position.x + wheelSlots(ui)[0]!.left * beside(ui).scale.x;
       expect(wheelLeft).toBeGreaterThan(handleReach);
@@ -219,13 +223,14 @@ describe('resource wheels on a token', () => {
     } finally { ui.destroy(); }
   });
 
-  it('moves the wheels with the ring when its size setting changes', () => {
+  it('moves the wheels players see at rest with the ring when its size setting changes', () => {
     const { ui, store } = tokenUI();
+    ui.resourceDefsProvider = () => seen([HP, STR, AMMO, LUCK]);
     try {
-      ui.update(hero, 62);
+      ui.update(hero, 62, { showTokenNameplates: false });
       const before = beside(ui).position.x;
       store.setState({ tokenSettings: { ...store.getState().tokenSettings, tokenRingSize: 1.5 } });
-      ui.update(hero, 62);
+      ui.update(hero, 62, { showTokenNameplates: false });
       expect(beside(ui).position.x).toBeGreaterThan(before);
     } finally { ui.destroy(); }
   });
@@ -281,12 +286,12 @@ describe('resource wheels on a token', () => {
     } finally { ui.destroy(); }
   });
 
-  it.each([1, 1.5, 2.5])('keeps the left wheels clear of the left resize button on any token size (%s)', (size) => {
+  it.each([1, 1.5, 2.5])('keeps the left wheels players see at rest clear of the left resize button on any token size (%s)', (size) => {
     const { ui } = tokenUI();
-    ui.resourceDefsProvider = () => SIX;
+    ui.resourceDefsProvider = () => seen(SIX);
     try {
       const sprite = computeTokenPixelSize(70, size);
-      ui.update({ ...veteran, size }, sprite);
+      ui.update({ ...veteran, size }, sprite, { showTokenNameplates: false });
       const handleReach = getTokenRingCenterRadius(sprite, 4, 1) + (RESIZE_HANDLE_SIZE / 2) * tokenUIScale(sprite);
       const slot = leftSlots(ui)[0]!;
       const wheelRight = leftOf(ui).position.x + (slot.left + slot.width) * leftOf(ui).scale.x;

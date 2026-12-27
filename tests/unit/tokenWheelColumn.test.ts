@@ -41,11 +41,16 @@ const innerEdge = (ui: TokenUIRenderer): number => {
 const panelEdge = (ui: TokenUIRenderer): number => (ui.getPanel()!.box.width / 2) * beside(ui).scale.x;
 
 describe('the wheel column beside a token', () => {
-  it('glides back to the token as the panel closes after deselection, without a jump', () => {
+  it('glides back to the token in the players\' view, where it shows at rest, as the panel closes after deselection', () => {
     const zoom = 0.5;
     const ui = tokenUI(zoom);
+    const atRest = tokenUI(zoom);
     try {
-      ui.update(hero, 62);
+      for (const each of [ui, atRest]) {
+        each.resourceDefsProvider = () => DEFINITIONS.map((definition) => ({ ...definition, visibleToPlayers: true }));
+        each.setPlayersView(true);
+        each.update(hero, 62);
+      }
       ui.setSelectionState(true);
       vi.advanceTimersByTime(1000);
       expect(innerEdge(ui)).toBeGreaterThan(panelEdge(ui));
@@ -62,11 +67,8 @@ describe('the wheel column beside a token', () => {
         previous = innerEdge(ui);
       }
       // At rest, just past the resize button again
-      const atRest = tokenUI(zoom);
-      atRest.update(hero, 62);
       expect(previous).toBeCloseTo(innerEdge(atRest));
-      atRest.destroy();
-    } finally { ui.destroy(); }
+    } finally { ui.destroy(); atRest.destroy(); }
   });
 
   it('is not there for one of several selected tokens, which keep their resting size', () => {
