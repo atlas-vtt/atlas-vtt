@@ -61,6 +61,11 @@ $bar-height: var(--atlas-note-tabs-bar, calc(var(--input-height) + #{$spacing-s 
     flex: 0 0 auto;
     width: auto;
   }
+
+  // Only the view scrolls here. A scroller of the panel's own would have nothing to scroll and still keep the wheel.
+  .atlas-note-tabs__panel {
+    overflow: visible;
+  }
 }
 
 .workspace-leaf-content.atlas-note-tabbed--away.atlas-sb-note--stacked > .view-content > :is(.markdown-source-view, .markdown-reading-view) {
