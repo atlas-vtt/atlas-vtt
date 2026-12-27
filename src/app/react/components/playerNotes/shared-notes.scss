@@ -11,6 +11,7 @@ $glimpse-lines: 6;
   .atlas-shared-notes {
     @include atlas-flex-col($spacing-m);
     font-size: $font-ui-small;
+    outline: none;
 
     .atlas-inventory-kinds {
       margin: 0;
@@ -26,7 +27,7 @@ $glimpse-lines: 6;
     }
 
     .atlas-select {
-      flex: 0 1 180px;
+      flex: 0 1 210px;
     }
   }
 
@@ -73,6 +74,24 @@ $glimpse-lines: 6;
     line-height: 1.3;
     overflow-wrap: anywhere;
     color: var(--text-normal);
+
+    &[data-none] {
+      font-style: italic;
+      color: var(--text-faint);
+    }
+  }
+
+  .atlas-shared-note__glimpse > em,
+  .atlas-shared-note-sheet__text > div > em {
+    color: var(--text-faint);
+  }
+
+  // What a search found, as the players' page marks it.
+  .atlas-shared-note mark {
+    background: var(--text-highlight-bg);
+    color: var(--text-normal);
+    text-decoration: underline 2px;
+    text-underline-offset: 2px;
   }
 
   .atlas-shared-note__glimpse {
@@ -162,24 +181,26 @@ $glimpse-lines: 6;
       font-size: 0.9em;
     }
 
-    mark {
-      background: var(--text-highlight-bg);
-      color: inherit;
-    }
   }
 
-  .atlas-shared-note-sheet__text .atlas-note-lines__line {
+  .atlas-shared-note-sheet__text .atlas-note-lines__line[data-kind='heading'] {
+    margin-block-end: 0.25em;
+    font-size: 1.15em;
+
     &[data-rank='1'] {
-      font-size: 1.4em;
+      font-size: 1.5em;
     }
 
     &[data-rank='2'] {
-      font-size: 1.2em;
+      font-size: 1.3em;
     }
   }
 
   .atlas-note-lines__mark {
     flex: none;
+    // As wide as a task's box, so the words of a list's items stand on one line.
+    min-width: 1em;
+    text-align: center;
     color: var(--text-faint);
 
     svg {
@@ -201,5 +222,9 @@ $glimpse-lines: 6;
     text-decoration: underline;
     white-space: normal;
     cursor: pointer;
+  }
+
+  .atlas-shared-notes-whose {
+    min-width: 160px;
   }
 }

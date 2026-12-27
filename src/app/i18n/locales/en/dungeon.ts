@@ -43,7 +43,6 @@ export const dungeon = {
   'dungeon.theme.cavern': 'Cavern',
   'dungeon.theme.forest': 'Forest',
   'dungeon.theme.refused.beside': 'Not available with {tag}',
-  'dungeon.tags': 'Tags',
 
   'dungeon.view.more': 'Map options',
   'dungeon.view.grid': 'Grid',

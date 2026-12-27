@@ -17,8 +17,6 @@ export const statblock = {
   "statblock.players": "Giocatori",
   "statblock.pluginMissing": "Installa e attiva il plugin Fantasy Statblocks per visualizzare le anteprime degli statblock.",
   "statblock.spellcasting": "Incantesimi",
-  "statblock.traitDescription": "descrizione del tratto",
-  "statblock.traitName": "nome del tratto",
   "statblock.valueN": "valore {n}",
   "statblock.addToNextRoll": "Aggiungi {name} al prossimo tiro",
   "statblock.addsToRolls": "Aggiungi al prossimo tiro",

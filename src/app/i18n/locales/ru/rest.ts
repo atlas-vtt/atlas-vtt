@@ -3,7 +3,6 @@ import type { Translation } from '../../types';
 /** A player character's recovery actions beside its statblock, and what taking one says. */
 export const rest: Translation = {
   'rest.buttons': 'Отдых и восстановление: {name}',
-  'rest.spendTitle': '{name}: сколько потратить',
   'rest.spendEach': 'по {each}',
   'rest.spendFewer': 'На один {label} меньше',
   'rest.spendMore': 'На один {label} больше',

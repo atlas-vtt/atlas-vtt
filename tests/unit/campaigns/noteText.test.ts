@@ -23,8 +23,15 @@ describe('a player\'s note as lines', () => {
     expect(pieces('[here](Party/The%20Mill.md) [there](https://example.com)')).toEqual([{ text: 'here', link: 'Party/The Mill' }, { text: ' ' }, { text: 'there', link: 'https://example.com' }]);
   });
 
+  it('reads a line made of open marks at once: 60 such notes froze the window for seconds', () => {
+    const body = '*a*'.repeat(150) + '***a '.repeat(310);
+    const start = performance.now();
+    for (let note = 0; note < 60; note += 1) noteLines(body);
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+
   it('leaves tags out and keeps the words around them and a code fence as written', () => {
-    expect(wordsOf(noteLines('<b onclick="x()">Bold</b> <img src=x>claim\n```js\napp.vault\n```'))).toBe('Bold claim\n```js\napp.vault\n```');
+    expect(wordsOf(noteLines('<b onclick="x()">Bold</b> <u>claim</u> of <DM>\n```js\napp.vault\n```'))).toBe('Bold claim of <DM>\n```js\napp.vault\n```');
   });
 });
 

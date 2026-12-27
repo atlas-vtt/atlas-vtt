@@ -10,7 +10,6 @@ export const am: Translation = {
   'am.folder.exists': 'Здесь уже есть папка «{name}»',
   'am.folder.moveTo': 'Переместить содержимое в «{name}»',
   'am.folder.moveToRoot': 'Переместить содержимое на верхний уровень',
-  'am.folder.nameEmpty': 'Название папки не может быть пустым',
   'am.folder.newName': 'Новое название папки',
   'am.folder.newSubfolder': 'Создать подпапку',
   'am.folder.renameTitle': 'Переименовать папку «{name}»',

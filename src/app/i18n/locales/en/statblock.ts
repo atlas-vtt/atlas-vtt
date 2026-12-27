@@ -38,8 +38,6 @@ export const statblock = {
   'statblock.pluginMissing': 'Install and enable the Fantasy Statblocks plugin to preview statblocks.',
   'statblock.rollAsBonus': 'Roll as a bonus',
   'statblock.spellcasting': 'Spellcasting',
-  'statblock.traitDescription': 'trait description',
-  'statblock.traitName': 'trait name',
   'statblock.valueN': 'value {n}',
   'statblock.deletedUndo': 'Deleted {what}. Press {keys} to undo.',
   'statblock.give.done': '{ability} given to {name}',

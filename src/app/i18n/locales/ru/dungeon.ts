@@ -42,7 +42,6 @@ export const dungeon: Translation = {
   'dungeon.theme.mansion': 'Особняк с привидениями',
   'dungeon.theme.cavern': 'Пещера',
   'dungeon.theme.refused.beside': 'Недоступно вместе с «{tag}»',
-  'dungeon.tags': 'Теги',
 
   'dungeon.view.more': 'Настройки карты',
   'dungeon.view.grid': 'Сетка',

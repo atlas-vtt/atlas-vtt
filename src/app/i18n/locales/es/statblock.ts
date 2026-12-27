@@ -38,8 +38,6 @@ export const statblock: Translation = {
   'statblock.pluginMissing': 'Instala y activa el plugin Fantasy Statblocks para previsualizar bloques de estadísticas.',
   'statblock.rollAsBonus': 'Tirar como bonificador',
   'statblock.spellcasting': 'Lanzamiento de conjuros',
-  'statblock.traitDescription': 'descripción del rasgo',
-  'statblock.traitName': 'nombre del rasgo',
   'statblock.valueN': 'valor {n}',
   'statblock.deletedUndo': 'Se eliminó {what}. Pulsa {keys} para deshacer.',
   'statblock.give.done': '{ability}: dada a {name}',

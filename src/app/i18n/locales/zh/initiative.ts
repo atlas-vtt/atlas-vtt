@@ -41,7 +41,6 @@ export const initiative: Translation = {
   'initiative.clearBody': '这会移除所有参战者并结束战斗。',
   'initiative.clearTitle': '清空先攻？',
   'initiative.conditions': '状态',
-  'initiative.defeated': '已击败',
   'initiative.delay': '延后回合',
   'initiative.delayed': '已延后',
   'initiative.editNumber': '先攻 {value}，点击输入',
@@ -99,9 +98,7 @@ export const initiative: Translation = {
   'initiative.rules.turnOrder': '回合顺序',
   'initiative.rules.sides': '阵营',
   'initiative.rules.turnOrderHint': '每个参战者都有一个数值（掷出或输入），从高到低依次行动。',
-  'initiative.rules.sidesHint': '玩家和对手作为两个阵营轮流行动，阵营内顺序不限。不需要掷骰。',
   'initiative.rules.appliesHint': '它适用于合集的所有场景；正在进行的战斗保持开始时的方式。',
   'initiative.rules.rollError': '请输入一组骰子，例如 1d20 或 1d10。',
-  'initiative.rules.actsFirst': '先行动',
   'initiative.rules.sidesOfTokens': '开启视野的指示物属于玩家一方；其他指示物可从追踪里它的卡片移动阵营。',
 };

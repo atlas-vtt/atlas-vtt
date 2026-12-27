@@ -9,7 +9,6 @@ export const dungeon = {
   "dungeon.name": "Nome",
   "dungeon.collection": "Collezione",
   "dungeon.theme.forest": "Foresta",
-  "dungeon.tags": "Etichette",
   "dungeon.view.grid.off": "Disattivati",
   "dungeon.view.grid.dotted": "Punteggiata",
   "dungeon.view.grid.dashed": "Tratteggiata",

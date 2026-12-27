@@ -26,6 +26,12 @@ export interface NoteLine {
 
 type Style = Pick<NotePiece, 'strong' | 'em' | 'strike'>;
 
+interface Emphasis {
+  readonly pattern: RegExp;
+  readonly marks: number;
+  readonly style: Style;
+}
+
 interface Whole {
   readonly from: number;
   readonly to: number;
@@ -33,11 +39,11 @@ interface Whole {
   readonly piece: NotePiece | null;
 }
 
-/** What emphasis neither opens nor closes in: code, `[[links]]`, Markdown links and HTML tags. */
-const WHOLE = /(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)|!?\[\[([^[\]|\n]+)(?:\|([^[\]\n]*))?\]\]|(?<!!)\[([^[\]\n]+)\]\(([^()\n]+)\)|<\/?[a-z][^<>\n]*>/gi;
+/** What emphasis neither opens nor closes in: code, `[[links]]`, Markdown links and the HTML tags a text is styled with. */
+const WHOLE = /(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)|!?\[\[([^[\]|\n]+)(?:\|([^[\]\n]*))?\]\]|(?<!!)\[([^[\]\n]+)\]\(([^()\n]+)\)|<\/?(?:a|abbr|b|big|br|center|cite|del|div|em|font|hr|i|ins|kbd|mark|p|q|s|samp|small|span|strike|strong|sub|sup|u|var|wbr)(?:\s[^<>]*)?\/?>/gi;
 
 /** Emphasis as Obsidian reads it within a line; an underscore only between words, never inside one. */
-const EMPHASIS: readonly { readonly pattern: RegExp; readonly marks: number; readonly style: Style }[] = [
+const EMPHASIS: readonly Emphasis[] = [
   { pattern: /(\*\*\*|___)(?!\s)(.+?)(?<!\s)\1/, marks: 3, style: { strong: true, em: true } },
   { pattern: /(\*\*|__)(?!\s)(.+?)(?<!\s)\1/, marks: 2, style: { strong: true } },
   { pattern: /~~(?!\s)(.+?)(?<!\s)~~/, marks: 2, style: { strike: true } },
@@ -53,6 +59,17 @@ function wholesOf(line: string): Whole[] {
     if (words === undefined || address === undefined) return whole(null);
     return whole({ text: words, link: linkAddressTarget(address) ?? address });
   });
+}
+
+interface Find {
+  readonly rule: Emphasis;
+  readonly at: number;
+  readonly end: number;
+}
+
+function nextOf(rule: Emphasis, text: string, from: number, to: number): Find[] {
+  const found = rule.pattern.exec(text.slice(from, to));
+  return found === null ? [] : [{ rule, at: from + found.index, end: from + found.index + found[0].length }];
 }
 
 /** A line as pieces. Emphasis nests, and is read with every whole masked: `**[[Mill]]**` is a bold link, and a star in code opens nothing. */
@@ -71,16 +88,19 @@ function piecesOf(line: string): NotePiece[] {
     if (to > at) pieces.push({ text: line.slice(at, to), ...style });
   };
   const read = (from: number, to: number, style: Style): void => {
-    const span = masked.slice(from, to);
-    // The earliest, and at one place the strongest.
-    const [first] = EMPHASIS.flatMap(({ pattern, ...rule }) => {
-      const found = pattern.exec(span);
-      return found === null ? [] : [{ ...rule, at: from + found.index, end: from + found.index + found[0].length }];
-    }).sort((a, b) => a.at - b.at);
-    if (first === undefined) return plain(from, to, style);
-    plain(from, first.at, style);
-    read(first.at + first.marks, first.end - first.marks, { ...style, ...first.style });
-    read(first.end, to, style);
+    // Each form's next find is kept until it is passed, and one that finds none is not asked again: looked for anew
+    // after every find, a line made of open marks took seconds.
+    let ahead = EMPHASIS.flatMap((rule) => nextOf(rule, masked, from, to));
+    let at = from;
+    while (ahead.length > 0) {
+      // The earliest, and at one place the strongest.
+      const first = ahead.reduce((best, one) => (one.at < best.at ? one : best));
+      plain(at, first.at, style);
+      read(first.at + first.rule.marks, first.end - first.rule.marks, { ...style, ...first.rule.style });
+      at = first.end;
+      ahead = ahead.flatMap((one) => (one.at < at ? nextOf(one.rule, masked, at, to) : one));
+    }
+    plain(at, to, style);
   };
   read(0, line.length, {});
   return pieces;
@@ -101,8 +121,8 @@ const indentOf = (line: string): number => (/^\s*/.exec(line)?.[0] ?? '').replac
 
 /**
  * A player's note as the lines it shows, read as their page reads it: headings, lists, tasks, emphasis, code and
- * links; everything else stays the text it is. A tag is left out. Plain data, never markup: a player's words do
- * nothing in the GM's vault.
+ * links; everything else stays the text it is. A tag that styles is left out. Plain data, never markup: a player's
+ * words do nothing in the GM's vault.
  */
 export function noteLines(body: string): NoteLine[] {
   const lines: NoteLine[] = [];

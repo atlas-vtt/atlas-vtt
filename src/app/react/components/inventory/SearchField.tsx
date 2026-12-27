@@ -1,5 +1,6 @@
 import React from 'react';
 import { Search } from 'lucide-react';
+import './item-list.scss';
 
 interface SearchFieldProps {
   readonly value: string;

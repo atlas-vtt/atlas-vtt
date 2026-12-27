@@ -8,6 +8,7 @@ export const playerNotes: Translation = {
   'playerNotes.you': 'Только вы',
   'playerNotes.youAmong': 'Вы',
   'playerNotes.whose': 'Чьи заметки',
+  'playerNotes.blank': 'Пока ничего не написано.',
   'playerNotes.search': 'Искать в заметках',
   'playerNotes.sort': 'Порядок',
   'playerNotes.sort.own': 'Порядок игрока',

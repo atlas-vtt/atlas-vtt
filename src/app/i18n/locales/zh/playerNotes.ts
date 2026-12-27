@@ -8,6 +8,7 @@ export const playerNotes: Translation = {
   'playerNotes.you': '只有你',
   'playerNotes.youAmong': '你',
   'playerNotes.whose': '谁的笔记',
+  'playerNotes.blank': '还什么都没写。',
   'playerNotes.search': '搜索笔记',
   'playerNotes.sort': '排序',
   'playerNotes.sort.own': '玩家的顺序',

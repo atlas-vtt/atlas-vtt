@@ -1,4 +1,4 @@
-import React, { useCallback, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Folder } from 'lucide-react';
 import { noteLines, wordsOf } from '../../../campaigns/playerNotes/noteText';
 import type { SharedText } from '../../../campaigns/playerNotes/sharedTexts';
@@ -12,15 +12,10 @@ import { nameOf, SharedNoteCard, type SharedNote } from './SharedNoteCard';
 import { SharedNoteDialog } from './SharedNoteDialog';
 
 type NoteOrder = 'changed' | 'name' | 'own';
-const ORDERS: readonly { readonly value: NoteOrder; readonly label: string }[] = [
-  { value: 'changed', label: t('playerNotes.sort.changed') },
-  { value: 'name', label: t('inventory.name') },
-  { value: 'own', label: t('playerNotes.sort.own') },
-];
 const IN_ORDER: Readonly<Record<NoteOrder, (a: SharedNote, b: SharedNote) => number>> = {
   changed: (a, b) => (b.at ?? 0) - (a.at ?? 0),
-  // One without a title stands after the named ones.
-  name: (a, b) => Number(a.title === '') - Number(b.title === '') || a.name.localeCompare(b.name, undefined, { numeric: true }),
+  // One without a name stands after the named ones.
+  name: (a, b) => Number(a.nameless) - Number(b.nameless) || a.name.localeCompare(b.name, undefined, { numeric: true }),
   own: (a, b) => (a.place ?? 0) - (b.place ?? 0),
 };
 /** The order chosen last, for every note's tab until Obsidian closes: the tab is made anew each time it is opened. */
@@ -29,6 +24,8 @@ let lastOrder: NoteOrder = 'changed';
 interface Opened {
   readonly key: string;
   readonly open: boolean;
+  /** Which opening of a card this is; a link followed from a note stays within it. */
+  readonly opening: number;
   /** The card it was opened from, which has the focus again afterwards. */
   readonly card: HTMLElement;
 }
@@ -40,7 +37,7 @@ export function SharedNotesList({ shared }: { readonly shared: readonly SharedTe
   const [picked, setPicked] = useState(EVERYTHING);
   const [order, setOrder] = useState(lastOrder);
   const [opened, setOpened] = useState<Opened | null>(null);
-  const notes = useMemo(() => shared.map((entry): SharedNote => ({ ...entry, key: `${entry.pin === undefined ? 'note' : 'pin'}:${entry.id}`, name: nameOf(entry), lines: noteLines(entry.body) })), [shared]);
+  const notes = useMemo(() => shared.map((entry): SharedNote => ({ ...entry, key: `${entry.pin === undefined ? 'note' : 'pin'}:${entry.id}`, name: nameOf(entry), nameless: entry.title === '' && entry.quest === undefined && entry.pin === undefined, lines: noteLines(entry.body) })), [shared]);
   const found = useMemo(() => {
     const sought = foldText(query.trim());
     return notes.filter(({ name, quest = '', folder = '', lines }) => foldText([name, quest, folder, wordsOf(lines)].join('\n')).includes(sought));
@@ -53,11 +50,18 @@ export function SharedNotesList({ shared }: { readonly shared: readonly SharedTe
   const written = shown.filter(({ pin }) => pin === undefined);
   const pins = shown.filter(({ pin }) => pin !== undefined);
 
-  const open = useCallback(({ key }: SharedNote, card: HTMLElement): void => setOpened({ key, card, open: true }), []);
-  const close = useCallback((): void => {
-    setOpened((was) => was && { ...was, open: false });
-    opened?.card.focus({ preventScroll: true });
-  }, [opened]);
+  const open = useCallback(({ key }: SharedNote, card: HTMLElement): void => setOpened((was) => ({ key, card, open: true, opening: (was?.opening ?? 0) + 1 })), []);
+  const close = useCallback((): void => setOpened((was) => was && { ...was, open: false }), []);
+  const current = opened?.open ? notes.find(({ key }) => key === opened.key) : undefined;
+  // One its player shares no more is closed for good, not until they share it again.
+  if (opened?.open && current === undefined) close();
+  const root = useRef<HTMLDivElement>(null);
+  const isOpen = current !== undefined;
+  const card = opened?.card;
+  useEffect(() => {
+    // The card may be gone: its note went out of the search or the folder while it was open.
+    if (!isOpen && card) (card.isConnected ? card : root.current)?.focus({ preventScroll: true });
+  }, [isOpen, card]);
   /** A link opens the note it names where the player shares that too; nothing of the vault. */
   const follow = (link: string): (() => void) | undefined => {
     const name = foldText((link.split('#')[0] ?? '').trim());
@@ -66,16 +70,19 @@ export function SharedNotesList({ shared }: { readonly shared: readonly SharedTe
   };
   const cards = (some: readonly SharedNote[]): React.JSX.Element => (
     <ul className="atlas-shared-notes__cards">
-      {some.map((note) => <li key={note.key}><SharedNoteCard note={note} query={query} onOpen={open} /></li>)}
+      {some.map((note) => <li key={note.key}><SharedNoteCard note={note} query={query} filed={picked.kind === null} onOpen={open} /></li>)}
     </ul>
   );
 
   return (
-    <div className="atlas-shared-notes">
+    <div ref={root} tabIndex={-1} className="atlas-shared-notes">
       <div className="atlas-shared-notes__bar">
         <SearchField value={query} onChange={setQuery} label={t('playerNotes.search')} />
         <span id={`${id}-order`} hidden>{t('playerNotes.sort')}</span>
-        <Select labelledBy={`${id}-order`} value={order} options={[...ORDERS]} onChange={(next) => setOrder(lastOrder = next)} />
+        <Select
+          labelledBy={`${id}-order`} value={order} onChange={(next) => setOrder(lastOrder = next)}
+          options={[{ value: 'changed', label: t('playerNotes.sort.changed') }, { value: 'name', label: t('inventory.name') }, { value: 'own', label: t('playerNotes.sort.own') }]}
+        />
       </div>
       {folders.length > 0 && <KindStrip kinds={folders} all={found.length} chosen={picked} onChoose={setPicked} label={t('playerNotes.folders')} more={t('playerNotes.folders')} glyph={() => <Folder aria-hidden="true" />} />}
       {shown.length === 0 && <p className="atlas-shared-notes__none">{t('inventory.nothingFound')}</p>}
@@ -86,7 +93,7 @@ export function SharedNotesList({ shared }: { readonly shared: readonly SharedTe
           {cards(pins)}
         </section>
       )}
-      {opened && <SharedNoteDialog note={opened.open ? notes.find(({ key }) => key === opened.key) : undefined} doc={opened.card.ownerDocument} follow={follow} onClose={close} />}
+      {opened && <SharedNoteDialog note={current} opening={opened.opening} doc={opened.card.ownerDocument} follow={follow} onClose={close} />}
     </div>
   );
 }

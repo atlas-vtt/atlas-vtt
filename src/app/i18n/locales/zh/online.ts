@@ -162,7 +162,6 @@ export const online: Translation = {
   'online.server.unreachable': '无法连接服务器。',
   'online.share': '把这张地图展示给玩家',
   'online.showCode': '显示验证码',
-  'online.signIn': '登录',
   'online.signOut': '退出登录',
   'online.start.openMap': '请先打开一个 Atlas 地图标签页。',
   'online.start.otherLink': '服务器无法打开这个战役的链接。请稍后再试。',

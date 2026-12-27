@@ -124,6 +124,8 @@ describe('the tab with what a player shares', () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: /People/, pressed: false }));
     expect(cards()).toEqual(['Durn']);
+    // Within a folder no card names it.
+    expect(byline('Durn')).toEqual(['Only you']);
     books.set('player:p1', { ...EMPTY_BOOK, notes: [written(1, 'Durn', ''), written(2, 'The ford', '')] });
     act(() => listeners.forEach((listener) => listener()));
     expect(cards()).toEqual(['The ford', 'Durn']);
@@ -163,7 +165,42 @@ describe('the tab with what a player shares', () => {
     show();
     fireEvent.click(card('Debts'));
     books.set('player:p1', { ...EMPTY_BOOK, notes: [written(2, 'The ford', '')] });
+    const before = books.get('player:p1') ?? EMPTY_BOOK;
     act(() => listeners.forEach((listener) => listener()));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(document.querySelector('.atlas-shared-notes'));
+    // Shared once more it waits to be opened.
+    books.set('player:p1', { ...before, notes: [...before.notes, written(1, 'Debts', 'Twelve silver')] });
+    act(() => listeners.forEach((listener) => listener()));
+    expect(cards()).toContain('Debts');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('lets go of the keys as soon as it fades away, and a card pressed again meanwhile opens it anew', () => {
+    MotionGlobalConfig.skipAnimations = false;
+    try {
+      books.set('player:p1', { ...EMPTY_BOOK, notes: [written(1, 'Debts', 'Twelve silver')] });
+      show();
+      fireEvent.click(card('Debts'));
+      const leaving = screen.getByRole('dialog');
+      expect(document.activeElement).toBe(leaving);
+      fireEvent.keyDown(leaving, { key: 'Escape' });
+      const heard = vi.fn();
+      document.body.addEventListener('keydown', heard);
+      fireEvent.keyDown(card('Debts'), { key: 'Escape' });
+      document.body.removeEventListener('keydown', heard);
+      expect(heard).toHaveBeenCalledOnce();
+      fireEvent.click(card('Debts'));
+      expect(document.activeElement).not.toBe(leaving);
+      expect(document.activeElement?.getAttribute('role')).toBe('dialog');
+    } finally {
+      MotionGlobalConfig.skipAnimations = true;
+    }
+  });
+
+  it('says of a note without a name or text that it has none', () => {
+    books.set('player:p1', { ...EMPTY_BOOK, notes: [written(1, '', '')] });
+    show();
+    expect(card('Untitled').textContent).toContain('Nothing written yet.');
   });
 });

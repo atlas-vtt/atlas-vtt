@@ -12,8 +12,6 @@ const KEYWORD_WEIGHT = 0.6;
 const LEADS_LABEL = 6;
 const IN_LABEL = 3;
 
-/** Lower case, accents dropped, so "Héros" is found by "heros". */
-
 const wordsOf = (text: string): string[] => foldText(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /** Edits between two words, a swap of neighbours counting as one (optimal string alignment). */

@@ -2,7 +2,6 @@ import type { Translation } from '../../types';
 
 export const rest: Translation = {
   'rest.buttons': 'Récupération de {name}',
-  'rest.spendTitle': '{name} : combien dépenser',
   'rest.spendEach': '{each} chacun',
   'rest.spendFewer': 'Dépenser un {label} de moins',
   'rest.spendMore': 'Dépenser un {label} de plus',

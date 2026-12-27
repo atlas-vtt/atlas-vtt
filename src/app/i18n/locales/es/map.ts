@@ -11,7 +11,6 @@ export const map: Translation = {
   'map.restoring': 'Restaurando datos del mapa…',
   'map.loadingTokens': 'Cargando tokens y chinchetas…',
   'map.alignGrid': 'Alinear la cuadrícula',
-  'map.detectingGrid': 'Detectando cuadrícula…',
   'map.loadingNTokens': { one: 'Cargando {count} token…', other: 'Cargando {count} tokens…' },
   'map.finalizing': 'Terminando…',
   'map.noGridFound': 'No se encontró ninguna cuadrícula en este mapa, así que no se muestra ninguna.',

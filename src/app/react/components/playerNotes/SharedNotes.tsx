@@ -44,17 +44,19 @@ const keyOf = (owner: InventoryOwner): string => `${owner.campaignId}/${owner.pl
 /** What the player of this character shares with their GM. A character several players or campaigns have shows one of them at a time. */
 function CharacterSharedNotes({ app, notePath, rowEnd }: CharacterNoteTabProps): React.JSX.Element | null {
   const subscribe = useCallback((listener: () => void) => onOwnersChange(app, listener), [app]);
-  const owners = useRead(subscribe, () => ownersOfNote(app, notePath));
+  // Once for each player and campaign: one with two tokens of this note shares the same with both.
+  const owners = useRead(subscribe, () => [...new Map(ownersOfNote(app, notePath).map((owner) => [keyOf(owner), owner])).values()]);
   const [chosen, setChosen] = useState<string | null>(null);
   const labelId = useId();
   const owner = owners.find((candidate) => keyOf(candidate) === chosen) ?? owners[0];
   if (owner === undefined) return null;
+  const several = new Set(owners.map(({ campaignId }) => campaignId)).size > 1;
   return (
     <>
       {owners.length > 1 && rowEnd !== null && createPortal(
         <div className="atlas-shared-notes-whose">
           <span id={labelId} hidden>{t('playerNotes.whose')}</span>
-          <Select labelledBy={labelId} value={keyOf(owner)} onChange={setChosen} options={owners.map((candidate) => ({ value: keyOf(candidate), label: candidate.playerName, detail: candidate.campaignName }))} />
+          <Select labelledBy={labelId} value={keyOf(owner)} onChange={setChosen} options={owners.map((candidate) => ({ value: keyOf(candidate), label: several ? candidate.campaignName : candidate.playerName, detail: several ? candidate.playerName : candidate.campaignName }))} />
         </div>,
         rowEnd,
       )}

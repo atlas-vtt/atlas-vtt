@@ -8,6 +8,7 @@ export const playerNotes = {
   'playerNotes.you': 'Only you',
   'playerNotes.youAmong': 'You',
   'playerNotes.whose': 'Whose notes',
+  'playerNotes.blank': 'Nothing written yet.',
   'playerNotes.search': 'Search notes',
   'playerNotes.sort': 'Order',
   'playerNotes.sort.own': 'Player’s order',

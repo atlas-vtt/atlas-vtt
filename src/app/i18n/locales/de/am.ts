@@ -10,7 +10,6 @@ export const am: Translation = {
   'am.folder.exists': 'An dieser Stelle gibt es bereits einen Ordner namens „{name}“',
   'am.folder.moveTo': 'Inhalt nach „{name}“ verschieben',
   'am.folder.moveToRoot': 'Inhalt auf die oberste Ebene verschieben',
-  'am.folder.nameEmpty': 'Der Ordnername darf nicht leer sein',
   'am.folder.newName': 'Neuen Ordnernamen eingeben',
   'am.folder.newSubfolder': 'Unterordner erstellen',
   'am.folder.renameTitle': 'Ordner „{name}“ umbenennen',

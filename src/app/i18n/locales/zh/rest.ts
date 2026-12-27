@@ -2,7 +2,6 @@ import type { Translation } from '../../types';
 
 export const rest: Translation = {
   'rest.buttons': '{name}的恢复',
-  'rest.spendTitle': '{name}：要花费多少',
   'rest.spendEach': '每个 {each}',
   'rest.spendFewer': '少花一个{label}',
   'rest.spendMore': '多花一个{label}',

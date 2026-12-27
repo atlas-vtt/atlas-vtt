@@ -162,7 +162,6 @@ export const online: Translation = {
   'online.server.unreachable': 'Não foi possível alcançar o servidor.',
   'online.share': 'Mostrar este mapa aos jogadores',
   'online.showCode': 'Mostrar código',
-  'online.signIn': 'Entrar',
   'online.signOut': 'Sair',
   'online.start.openMap': 'Abra uma aba de mapa do Atlas primeiro.',
   'online.start.otherLink': 'O servidor não conseguiu abrir o link desta campanha. Tente de novo mais tarde.',

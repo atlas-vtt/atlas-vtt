@@ -86,7 +86,6 @@ export const online = {
   "online.rules.campaign": "Campagna",
   "online.rules.collection": "Collezione",
   "online.share": "Mostra questa mappa ai giocatori",
-  "online.signIn": "Accedi",
   "online.signOut": "Esci dall’account",
   "online.status.connecting": "Connessione…",
   "online.status.notStarted": "Non avviato",

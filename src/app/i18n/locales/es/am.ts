@@ -10,7 +10,6 @@ export const am: Translation = {
   'am.folder.exists': 'Ya existe una carpeta llamada "{name}" en esta ubicación',
   'am.folder.moveTo': 'Mover contenido a "{name}"',
   'am.folder.moveToRoot': 'Mover contenido al nivel superior',
-  'am.folder.nameEmpty': 'El nombre de la carpeta no puede estar vacío',
   'am.folder.newName': 'Escribe el nuevo nombre de la carpeta',
   'am.folder.newSubfolder': 'Crear subcarpeta',
   'am.folder.renameTitle': 'Renombrar carpeta "{name}"',

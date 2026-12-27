@@ -11,7 +11,6 @@ export const map: Translation = {
   'map.restoring': 'Restaurando dados do mapa…',
   'map.loadingTokens': 'Carregando tokens e alfinetes…',
   'map.alignGrid': 'Alinhar a grade',
-  'map.detectingGrid': 'Detectando grade…',
   'map.loadingNTokens': { one: 'Carregando {count} token…', other: 'Carregando {count} tokens…' },
   'map.finalizing': 'Finalizando…',
   'map.noGridFound': 'Nenhuma grade foi encontrada neste mapa, então nenhuma é mostrada.',

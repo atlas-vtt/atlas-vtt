@@ -40,8 +40,6 @@ export function campaignPick(list: readonly CampaignChoice[] | null, picked: str
   return { list, chosen, query };
 }
 
-/** Text compared without case or accents, so "eldritch" finds "Éldritch". */
-
 /** Whether a campaign called `name` shows for `query`: its name holds the query. */
 export function matchesQuery(name: string, query: string): boolean {
   return foldText(name).includes(foldText(query.trim()));
