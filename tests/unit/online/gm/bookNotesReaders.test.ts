@@ -22,6 +22,7 @@ vi.mock('../../../../src/app/online/gm/atlasLighting.ts', async (original) => ({
 
 const PLAYERS = [{ id: ANA, name: 'Ana' }, { id: BEN, name: 'Ben' }, { id: CAL, name: 'Cal' }];
 const GONE = 'gonegonegonegonegone';
+const DEE = 'deedeedeedeedeedeede';
 const PHONE = '0a1b2c3d';
 const PARTS = { t: 'book-parts', tiles: true, fog: true, bag: true, shared: true };
 const id = (count: number): string => count.toString(16).padStart(24, '0');
@@ -91,9 +92,12 @@ describe('a note or pin shared with players by name', () => {
     expect(titles(CAL)).toEqual([]);
   });
 
-  it('tells each page the campaign\'s other players, never its own player and never a code', () => {
+  it('tells each page the campaign\'s other players, never its own player and never a code, and tells it anew of one who joins', async () => {
     expect(shared(ANA)?.players).toEqual([{ id: BEN, name: 'Ben' }, { id: CAL, name: 'Cal' }]);
     expect(shared(CAL)?.players).toEqual([{ id: ANA, name: 'Ana' }, { id: BEN, name: 'Ben' }]);
     expect(Object.keys(table.pages.of(ANA).all('book-shared').at(-1)?.players?.[0] ?? {})).toEqual(['id', 'name']);
+    table.relay.outbox.join({ id: DEE, name: 'Dee' });
+    await advance(2_000);
+    expect(shared(ANA)?.players?.map(({ name }) => name)).toEqual(['Ben', 'Cal', 'Dee']);
   });
 });
