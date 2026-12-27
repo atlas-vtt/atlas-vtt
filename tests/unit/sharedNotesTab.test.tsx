@@ -18,8 +18,11 @@ vi.mock('../../src/app/campaigns/inventory/inventoryOwners', () => ({
   ownersOfNote: (_app: unknown, path: string) => (path === 'Mira.md' ? [{ campaignId: 'c', campaignName: 'Cairn', characterId: 'lib-mira', characterName: 'Mira', playerId: 'p1', playerName: 'Ana' }] : []),
 }));
 
+const ROSTER = [{ id: 'p1', name: 'Ana' }, { id: 'benbenbenbenbenbenbe', name: 'Ben' }, { id: 'cycycycycycycycycycy', name: 'Cy' }];
+let roster = ROSTER;
+const rosterListeners = new Set<() => void>();
 vi.mock('../../src/app/campaigns/players/CampaignPlayers', () => ({
-  CampaignPlayers: { forApp: () => ({ of: () => ({ players: [{ id: 'p1', name: 'Ana' }, { id: 'benbenbenbenbenbenbe', name: 'Ben' }, { id: 'cycycycycycycycycycy', name: 'Cy' }] }) }) },
+  CampaignPlayers: { forApp: () => ({ of: () => ({ players: roster }), onChange: (listener: () => void) => (rosterListeners.add(listener), () => rosterListeners.delete(listener)) }) },
 }));
 
 const app = {} as App;
@@ -29,6 +32,7 @@ const show = (): void => void render(<SHARED_NOTES_TAB.Panel app={app} notePath=
 afterEach(() => {
   cleanup();
   books.clear();
+  roster = ROSTER;
 });
 
 describe('the tab with what a player shares', () => {
@@ -73,5 +77,18 @@ describe('the tab with what a player shares', () => {
     expect(document.body.textContent).not.toContain('For Cy alone');
     expect(document.querySelectorAll('.atlas-shared-notes__meta')[0]?.textContent).toMatch(/^You and Ben · /);
     expect(document.querySelectorAll('.atlas-shared-notes__meta')[1]?.textContent).toMatch(/^You, Ben, and Cy · /);
+  });
+
+  it('follows a reader renamed or taken out of the campaign while it is open', () => {
+    books.set('player:p1', { ...EMPTY_BOOK, notes: [{ id: id(1), title: 'For Ben and me', body: '', at: 1, shared: ['benbenbenbenbenbenbe', 'gm'] }] });
+    show();
+    const meta = (): string | null | undefined => document.querySelector('.atlas-shared-notes__meta')?.textContent;
+    expect(meta()).toMatch(/^You and Ben · /);
+    roster = ROSTER.map((player) => (player.name === 'Ben' ? { ...player, name: 'Benjamin' } : player));
+    act(() => rosterListeners.forEach((listener) => listener()));
+    expect(meta()).toMatch(/^You and Benjamin · /);
+    roster = ROSTER.filter(({ name }) => name !== 'Ben');
+    act(() => rosterListeners.forEach((listener) => listener()));
+    expect(meta()).toMatch(/^Only you · /);
   });
 });

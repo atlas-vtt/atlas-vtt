@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { App } from 'obsidian';
 import { onInventoryChange, onOwnersChange } from '../../../campaigns/inventory/campaignInventories';
 import { ownersOfNote, type InventoryOwner } from '../../../campaigns/inventory/inventoryOwners';
+import { CampaignPlayers } from '../../../campaigns/players/CampaignPlayers';
 import type { SharedText } from '../../../campaigns/playerNotes/sharedTexts';
 import { sharedWithGm } from '../../../campaigns/playerNotes/sharedWithGm';
 import type { CharacterNoteTab, CharacterNoteTabProps } from '../../../characters/noteTabs/characterNoteTabs';
@@ -42,9 +43,17 @@ function metaOf(entry: SharedText): string {
   return [...kind, ...quest, who, ...date].join(' · ');
 }
 
+/** Calls `listener` whenever what a player shares may read otherwise: their books, or the names of the others who read it. */
+function onSharedChange(app: App, campaignId: string, listener: () => void): () => void {
+  const stops = [onInventoryChange(app, campaignId, listener), CampaignPlayers.forApp(app)?.onChange(listener)];
+  return () => {
+    for (const stop of stops) stop?.();
+  };
+}
+
 /** The notes and pins one player shares, to read. A player's words are shown as plain lines: a link, an embed or HTML in them does nothing in this vault. */
 function OwnersNotes({ app, owner }: { readonly app: App; readonly owner: InventoryOwner }): React.JSX.Element {
-  const subscribe = useCallback((listener: () => void) => onInventoryChange(app, owner.campaignId, listener), [app, owner.campaignId]);
+  const subscribe = useCallback((listener: () => void) => onSharedChange(app, owner.campaignId, listener), [app, owner.campaignId]);
   const shared = useRead(subscribe, () => sharedWithGm(app, owner));
   if (shared.length === 0) return <p className="atlas-shared-notes__none">{t('playerNotes.none', { name: owner.playerName })}</p>;
   return (
