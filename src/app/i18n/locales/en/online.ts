@@ -5,7 +5,7 @@ export const online = {
   'online.access.ended': 'Your access to online play has ended. See your account page.',
   'online.access.noHosting': 'This account may not host online tables now.',
   'online.access.noHostingSee': '{reason} See your account page.',
-  'online.access.none': 'You need Atlas Online or an invite key to host.',
+  'online.access.none': 'Online play is in closed beta, so hosting needs Atlas Online or an invite key for now. Free hosting comes with the open beta.',
   'online.access.restricted': 'Your account is restricted and cannot host online tables. See your account page.',
   'online.access.revoked': 'Your access to online play was withdrawn. See your account page.',
   'online.access.terms': 'Accept the current Terms on your account page to host online tables.',

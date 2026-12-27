@@ -3,7 +3,7 @@ import type { Translation } from '../../types';
 export const online = {
   "online.access.ended": "Il tuo accesso al gioco online è terminato. Consulta la pagina del tuo account.",
   "online.access.noHosting": "Questo account al momento non può ospitare tavoli online.",
-  "online.access.none": "Per ospitare ti serve Atlas Online o un codice di invito.",
+  "online.access.none": "Il gioco online è in beta chiusa, quindi per ora per ospitare ti serve Atlas Online o un codice di invito. Potrai ospitare gratis dalla beta aperta.",
   "online.access.restricted": "Il tuo account ha delle restrizioni e non può ospitare tavoli online. Consulta la pagina del tuo account.",
   "online.access.revoked": "Il tuo accesso al gioco online è stato revocato. Consulta la pagina del tuo account.",
   "online.access.terms": "Accetta i Termini attuali nella pagina del tuo account per ospitare tavoli online.",

@@ -4,7 +4,7 @@ export const online: Translation = {
   'online.access.ended': '你的在线游戏权限已结束。请查看你的账户页面。',
   'online.access.noHosting': '此账户目前不能主持在线游戏桌。',
   'online.access.noHostingSee': '{reason}请查看你的账户页面。',
-  'online.access.none': '主持需要 Atlas Online 或邀请码。',
+  'online.access.none': '在线游戏处于封闭测试阶段，目前主持需要 Atlas Online 或邀请码。公开测试开始后即可免费主持。',
   'online.access.restricted': '你的账户受到限制，不能主持在线游戏桌。请查看你的账户页面。',
   'online.access.revoked': '你的在线游戏权限已被撤回。请查看你的账户页面。',
   'online.access.terms': '请在账户页面接受最新的服务条款，才能主持在线游戏桌。',
