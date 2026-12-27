@@ -2,6 +2,7 @@ import React, { useId } from 'react';
 import type { App } from 'obsidian';
 import { addToInventory, canEditInventories, type InventoryPlace } from '../../../campaigns/inventory/campaignInventories';
 import { CampaignPlayers } from '../../../campaigns/players/CampaignPlayers';
+import { roomIn } from '../../../online/gm/book/bookHoldings';
 import { PARTY_BOOK } from '../../../online/gm/book/partyMoves';
 import { showNotice } from '../../../ui/notice';
 import { t } from '../../../i18n';
@@ -71,8 +72,9 @@ export function InventoryPanel({ app, inventory: { place, collections }, others 
               <AddItem
                 app={app}
                 collections={collections}
-                onAdd={(draw) => {
-                  if (addToInventory(app, place, draw) === 0) showNotice(t('inventory.full'));
+                room={roomIn(book)}
+                onAdd={(draw, count) => {
+                  if (addToInventory(app, place, draw, count) === 0) showNotice(t('inventory.full'));
                   else showAll();
                 }}
               />

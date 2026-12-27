@@ -21,11 +21,41 @@
 
   input.atlas-inventory-add__field {
     @include atlas-text-input;
-    padding-inline-start: $spacing-s + $icon-s + $spacing-s;
+    padding-inline: ($spacing-s + $icon-s + $spacing-s) 96px;
+    text-overflow: ellipsis;
 
     @include atlas-coarse-pointer {
       height: $touch-target;
     }
+  }
+
+  // How many are added, at the field's end.
+  .atlas-inventory-add__quantity {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 0;
+    inset-inline-end: $spacing-xs;
+    display: flex;
+    align-items: center;
+    height: var(--input-height);
+
+    @include atlas-coarse-pointer {
+      height: $touch-target;
+    }
+  }
+
+  :is(.atlas-inventory-add__quantity, .atlas-inventory-new__actions) .atlas-inventory-quantity__step {
+    opacity: 1;
+
+    // It keeps its place at one.
+    &:disabled {
+      visibility: visible;
+      opacity: 0.4;
+    }
+  }
+
+  .atlas-inventory-new__actions .atlas-inventory-quantity {
+    margin-inline-end: auto;
   }
 
   .atlas-inventory-add__list {

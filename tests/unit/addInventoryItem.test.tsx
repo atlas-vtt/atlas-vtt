@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LootDraw } from '../../src/app/loot/lootRoller';
 import { AddItem } from '../../src/app/react/components/inventory/AddItem';
@@ -30,7 +30,7 @@ const SETTINGS: Record<string, CollectionSettings> = {
   Empty: {},
 };
 
-const added = vi.fn<(draw: LootDraw) => void>();
+const added = vi.fn<(draw: LootDraw, count: number) => void>();
 const names = (): (string | null | undefined)[] => screen.getAllByRole('option').map((option) => option.querySelector('.atlas-inventory-add__name')?.textContent);
 const field = (): HTMLElement => screen.getByRole('combobox');
 const type = (value: string): void => void fireEvent.change(field(), { target: { value } });
@@ -38,7 +38,7 @@ const type = (value: string): void => void fireEvent.change(field(), { target: {
 function open(...collections: string[]): void {
   const { app } = createInMemoryApp({ files: { 'Tables.md': NOTE, 'Desert.md': '| Item |\n| --- |\n| Waterskin |\n' } });
   vi.spyOn(AssetService.getInstance(app), 'getCollectionSettings').mockImplementation((id) => SETTINGS[id] ?? {});
-  render(<AddItem app={app} collections={collections} onAdd={added} />);
+  render(<AddItem app={app} collections={collections} room={50} onAdd={added} />);
   fireEvent.focus(field());
 }
 
@@ -64,7 +64,38 @@ describe('adding an item to an inventory', () => {
     type('rub');
     expect(names()).toEqual(['Ruby', 'Write “rub” by hand']);
     fireEvent.keyDown(field(), { key: 'Enter' });
-    expect(added).toHaveBeenCalledWith(expect.objectContaining({ name: 'Ruby', type: 'Gem', rarity: 'Rare', tone: 'rare', price: '50 gold' }));
+    expect(added).toHaveBeenCalledWith(expect.objectContaining({ name: 'Ruby', type: 'Gem', rarity: 'Rare', tone: 'rare', price: '50 gold' }), 1);
+  });
+
+  it('adds as many as were asked for, typed or stepped, and one of the next', async () => {
+    open('Marsh');
+    await screen.findByRole('option', { name: /Ruby/ });
+    type('rub');
+    const many = (): HTMLInputElement => screen.getByRole('textbox', { name: /Quantity/ });
+    // Chosen with the pointer while the number is still being typed.
+    act(() => many().focus());
+    fireEvent.change(many(), { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('option', { name: /Ruby/ }));
+    expect(added).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Ruby' }), 12);
+    expect(many().value).toBe('1');
+    expect(document.activeElement).toBe(field());
+    fireEvent.click(screen.getByRole('button', { name: /more/ }));
+    act(() => many().focus());
+    fireEvent.keyDown(many(), { key: 'Enter' });
+    expect(added).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Ruby' }), 2);
+  });
+
+  it('asks for no more than there is room for, and for one where the number is none', async () => {
+    open('Marsh');
+    await screen.findByRole('option', { name: /Ruby/ });
+    const many = screen.getByRole('textbox', { name: /Quantity/ }) as HTMLInputElement;
+    act(() => many.focus());
+    fireEvent.change(many, { target: { value: '500' } });
+    fireEvent.click(screen.getByRole('option', { name: /Ruby/ }));
+    expect(added).toHaveBeenLastCalledWith(expect.anything(), 50);
+    fireEvent.change(many, { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('option', { name: /Agate/ }));
+    expect(added).toHaveBeenLastCalledWith(expect.anything(), 1);
   });
 
   it('goes to the last item from the field with the arrow up, and to the first with the arrow down', async () => {
