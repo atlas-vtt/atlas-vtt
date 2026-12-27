@@ -26,7 +26,7 @@ const CHOICES: CampaignChoice[] = [
 ];
 
 const actions = (): MenuActions => ({
-  start: vi.fn(), choose: vi.fn(), search: vi.fn(), typeName: vi.fn(), useRules: vi.fn(), signIn: vi.fn(), cancelSignIn: vi.fn(), reopenSignIn: vi.fn(), signOut: vi.fn(), retry: vi.fn(), openAccountPage: vi.fn(), update: vi.fn(),
+  start: vi.fn(), choose: vi.fn(), search: vi.fn(), typeName: vi.fn(), useRules: vi.fn(), signIn: vi.fn(), cancelSignIn: vi.fn(), reopenSignIn: vi.fn(), signOut: vi.fn(), retry: vi.fn(), openAccountPage: vi.fn(), openPlans: vi.fn(), update: vi.fn(),
   newCode: vi.fn(), setRequireCode: vi.fn(), setAskToJoin: vi.fn(), hideImage: vi.fn(), addPlayer: vi.fn(), newLink: vi.fn(),
   stop: vi.fn(), share: vi.fn(), copy: () => Promise.resolve(true), toggleQr: vi.fn(),
 });
@@ -40,9 +40,9 @@ function mount(theme: 'dark' | 'light', list: readonly CampaignChoice[], picked:
   const plugin = document.body.createDiv({ cls: 'atlas-vtt-plugin' });
   plugin.style.cssText = 'position: absolute; inset: 0; padding: 40px; background: var(--background-primary);';
   const dock = plugin.createDiv({ cls: 'atlas-online-dock' });
-  dock.style.cssText = 'position: relative; width: 300px; height: auto; border: none; box-shadow: none; background: none;';
+  dock.style.cssText = 'position: relative; width: 340px; height: auto; border: none; box-shadow: none; background: none;';
   const surface = dock.createDiv({ cls: 'atlas-online-surface' });
-  surface.style.cssText = 'position: static; width: 300px;';
+  surface.style.cssText = 'position: static; width: 340px;';
   const layer = surface.createDiv({ cls: 'atlas-online-layer', attr: { id: 'surface' } });
   renderMenu(layer, menuModel(SNAPSHOT, { isShared: true, tokens: {}, selected: [] }, { kind: 'can-host', account: MARA, access: { plan: 'beta', maxPlayers: 12, endsAt: null } }, false, { ...campaignPick(list, picked, query), rules }), actions());
   return surface;
@@ -76,11 +76,13 @@ describe('the start menu\'s campaign step', () => {
     });
   }
 
-  it('keeps its size for two campaigns or eight, and scrolls the list past five', async () => {
-    const few = mount('dark', CHOICES.slice(0, 2)).getBoundingClientRect().height;
+  it('is as tall as its campaigns, without a search while they all show, and scrolls the list past five', async () => {
+    const few = mount('dark', CHOICES.slice(0, 2));
+    const last = few.querySelector('.atlas-online-campaign:last-child')!.getBoundingClientRect();
+    expect(few.querySelector('.atlas-online-campaigns__list')!.getBoundingClientRect().bottom).toBeCloseTo(last.bottom, 0);
+    expect(few.querySelector('.atlas-online-campaigns__search')).toBeNull();
     document.body.empty();
     const surface = mount('dark', MANY);
-    expect(surface.getBoundingClientRect().height).toBe(few);
     const list = surface.querySelector<HTMLElement>('.atlas-online-campaigns__list')!;
     const rows = [...list.querySelectorAll<HTMLElement>('.atlas-online-campaign')];
     // Five rows fill the list exactly; the sixth starts below its edge.
@@ -89,6 +91,17 @@ describe('the start menu\'s campaign step', () => {
     const search = surface.querySelector<HTMLElement>('.atlas-online-campaigns__search')!.getBoundingClientRect();
     expect(search.width).toBeCloseTo(list.getBoundingClientRect().width, 0);
     await page.screenshot({ path: '__screenshots__/atlas-online-campaign-picker-many.png', element: surface });
+  });
+
+  it('scrolls the list in a view too short for the menu, with Start still inside it', async () => {
+    const surface = mount('dark', MANY);
+    const layer = surface.querySelector<HTMLElement>('.atlas-online-layer')!;
+    layer.style.setProperty('--atlas-online-layer-max', '260px');
+    expect(layer.getBoundingClientRect().height).toBeCloseTo(260, 0);
+    expect(surface.querySelector('[data-focus-key="start"]')!.getBoundingClientRect().bottom).toBeLessThanOrEqual(layer.getBoundingClientRect().bottom);
+    const list = surface.querySelector<HTMLElement>('.atlas-online-campaigns__list')!;
+    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+    expect(list.getBoundingClientRect().bottom).toBeLessThan(surface.querySelector('[data-focus-key="start"]')!.getBoundingClientRect().top);
   });
 
   it('shows what the search finds, or says it found none, at the same size', async () => {

@@ -2,8 +2,9 @@ import type { WorkspaceLeaf } from 'obsidian';
 import { handledByAnotherControl } from '../../../keyboard/tooltipEscape';
 import { selectedTokenIds, type ObservedStore } from '../atlasView.ts';
 import { sceneStoreOf } from '../mapViewOf.ts';
-import { accountActions, MENU_WIDTH, renderMenu, type MenuActions } from './ConnectionMenu.ts';
+import { accountActions, renderMenu, type MenuActions } from './ConnectionMenu.ts';
 import { CampaignStep } from './campaignStep.ts';
+import { FIRST_CONTROL } from './controls.ts';
 import { DockButton } from './dockButton.ts';
 import type { DockDeps } from './dockDeps.ts';
 import { copyText, detached, inOwnPlace, isInsideControl, isPlaced, place, roomAbove, rowOf, BAR_GAP } from './dockDom.ts';
@@ -191,7 +192,7 @@ export class Dock {
     if (before !== 'closed' && next.surface === 'closed' && this.root.contains(this.root.doc.activeElement)) this.button.button.focus({ preventScroll: true });
     if (byKeyboard && before === 'closed' && this.layer !== null) {
       // The chosen campaign takes focus first, as a radio group's checked radio does.
-      const first = this.layer.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ?? this.layer.querySelector<HTMLElement>('button:not([disabled]), input');
+      const first = this.layer.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ?? this.layer.querySelector<HTMLElement>(FIRST_CONTROL);
       first?.focus({ preventScroll: true });
     }
   }
@@ -218,7 +219,7 @@ export class Dock {
     this.knocks.update(cards, () => api.gate.moved());
     this.tooltip.setText(tooltipOf(snapshot));
     this.tooltip.setEnabled(surface === 'closed' && cards.length === 0);
-    const width = Math.min(surface === 'panel' ? PANEL_WIDTH : MENU_WIDTH, rowOf(this.container)?.clientWidth ?? Infinity);
+    const width = Math.min(PANEL_WIDTH, rowOf(this.container)?.clientWidth ?? Infinity);
     // Before the surface is drawn, whose button says whether the card is open: a table that stopped has closed it.
     this.qr.update(surface === 'closed' ? null : qrTableOf(snapshot), width);
     if (surface === 'closed') return this.closeSurface();

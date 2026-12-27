@@ -327,7 +327,7 @@ describe('the online table', () => {
     seen.created = { status: 403, json: { error: 'no-access' } };
     expect(await online.start(tab.leaf, 'c1')).toBeNull();
     expect(account.refresh).toHaveBeenCalledWith(true);
-    expect(seen.notices.at(-1)).toBe('Online play is in early access. Redeem an invite key on your account page.');
+    expect(seen.notices.at(-1)).toBe('You need Atlas Online or an invite key to host.');
 
     seen.created = { status: 201, json: { code: 'b'.repeat(26), secret: 'n'.repeat(43), maxPlayers: 2 } };
     await online.start(tab.leaf, 'c1');

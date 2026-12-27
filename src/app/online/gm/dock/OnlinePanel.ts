@@ -15,7 +15,7 @@ import { renderSelectionBar, selectionBarOf, type SelectionActions, type Selecti
 import type { RulesOwner } from '../tableRules.ts';
 import { t } from '../../../i18n';
 
-/** The panel's width; it never grows wider than the row it hangs from. */
+/** The width of the menu and the panel, so the surface keeps it when the first player joins; it never grows wider than the row it hangs from. */
 export const PANEL_WIDTH = 340;
 
 /** What the panel shows. */

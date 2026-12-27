@@ -13,6 +13,8 @@ export const ATLAS_CHANGELOG_URL = 'https://atlas-vtt.dev/changelog';
 export const ATLAS_STREAM_DECK_URL = 'https://atlas-vtt.dev/stream-deck';
 /** Online play: what it is and how to join the closed beta. */
 export const ATLAS_ONLINE_URL = 'https://atlas-vtt.dev/online';
+/** The plans of Atlas Online and their prices, where a GM buys one. */
+export const ATLAS_PRICING_URL = 'https://atlas-vtt.dev/pricing';
 
 /** One guide of the documentation, by its path under it, such as `guides/dice`. */
 export function atlasGuideUrl(path: string): string {

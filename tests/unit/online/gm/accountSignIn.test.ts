@@ -276,7 +276,7 @@ describe('the account in words', () => {
   });
 
   it('has one sentence for each reason an account may not host, each naming the account page', () => {
-    expect(accessText('no-access')).toBe('Online play is in early access. Redeem an invite key on your account page.');
+    expect(accessText('no-access')).toBe('You need Atlas Online or an invite key to host.');
     expect(accessText('access-ended')).toBe('Your access to online play has ended. See your account page.');
     expect(accessText('access-revoked')).toBe('Your access to online play was withdrawn. See your account page.');
     expect(accessText('account-restricted')).toBe('Your account is restricted and cannot host online tables. See your account page.');

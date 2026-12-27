@@ -1,6 +1,6 @@
 // The campaign a table starts on, in the start menu: one row per campaign with its world map, its
 // name, when it was played and its players. Rows share the panel's rhythm (`_online.scss`); the
-// chosen one is ringed in the accent and ticked, as every chosen control in Atlas is.
+// chosen one is filled and ticked, and the accent stays with Start.
 @use '../../../../../styles/tokens' as *;
 @use '../../../../../styles/mixins' as *;
 @use 'online' as *;
@@ -9,7 +9,6 @@ $campaign-art-width: 64px;
 $campaign-art-height: 40px;
 $campaign-row: calc(#{$campaign-art-height} + 2 * #{$online-inset});
 $campaign-gap: 2px;
-$campaigns-shown: 5;
 $search-clear-size: 20px;
 // How far the clear button stands inside the field, on three sides.
 $search-clear-inset: calc((#{$online-control} - #{$search-clear-size}) / 2);
@@ -20,6 +19,15 @@ $search-clear-inset: calc((#{$online-control} - #{$search-clear-size}) / 2);
     flex-direction: column;
     gap: $spacing-xs;
     min-height: 0;
+
+    > * {
+      flex: none;
+    }
+  }
+
+  // In a short view the list gives way and scrolls, so Start stays inside the menu.
+  .atlas-online-layer > .atlas-online-campaigns {
+    flex: 0 1 auto;
   }
 
   .atlas-online-campaigns__label {
@@ -156,12 +164,13 @@ $search-clear-inset: calc((#{$online-control} - #{$search-clear-size}) / 2);
     }
   }
 
-  // Room for five campaigns whatever the vault holds, so the menu keeps its size; more scroll inside
-  // the list, never the menu.
-  .atlas-online-campaigns__box {
+  // As tall as the vault's campaigns, up to as many as the picker shows at once; more scroll inside the
+  // list, never the menu.
+  .atlas-online-campaigns > .atlas-online-campaigns__box {
     position: relative;
-    flex: none;
-    height: calc(#{$campaigns-shown} * #{$campaign-row} + #{$campaigns-shown - 1} * #{$campaign-gap});
+    flex: 0 1 auto;
+    min-height: $campaign-row;
+    height: calc(var(--atlas-online-campaigns-shown) * (#{$campaign-row} + #{$campaign-gap}) - #{$campaign-gap});
   }
 
   .atlas-online-campaigns__list {
@@ -220,12 +229,12 @@ $search-clear-inset: calc((#{$online-control} - #{$search-clear-size}) / 2);
 
     &.is-chosen,
     &.is-chosen:hover {
-      background: color-mix(in oklch, var(--interactive-accent) 10%, transparent);
-      box-shadow: inset 0 0 0 $border-width-m var(--interactive-accent);
+      background: var(--background-modifier-hover);
+      box-shadow: inset 0 0 0 $border-width-s var(--background-modifier-border);
     }
 
     &.is-chosen:focus-visible {
-      box-shadow: inset 0 0 0 $border-width-m var(--interactive-accent), $online-focus-ring;
+      box-shadow: $online-focus-ring;
     }
 
     &:disabled {
