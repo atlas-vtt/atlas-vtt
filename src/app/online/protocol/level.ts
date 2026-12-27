@@ -42,6 +42,7 @@
  *     - players add items to their character's inventory and to the party's (`ITEM_ADD_GM_LEVEL`: `book-item-add`, `book-party-add`).
  *     - a player steps a resource by a number that is added to what it holds then (`BookResourceStep`), and a sheet's resource names the bar or wheel of the token that shows it (`SheetResource.slot`), so it is stepped on the map (`RESOURCE_STEP_GM_LEVEL`).
  *     - an edit names the character it is for whatever the thing it changes reads by now, also one that is sent without a number (`CHARACTER_BASE_GM_LEVEL`: `characterBase`).
+ *     - a note or pin is shared with the GM and players by name (`WRITING_READERS_GM_LEVEL`: a list in `book-share`), each reader is sent only what is shared with them, and a page is told the campaign's other players (`book-shared` with `players`).
  */
 export const GM_LEVEL = 21;
 

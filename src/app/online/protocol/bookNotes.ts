@@ -2,7 +2,9 @@ import { isBookId, isBookTime } from './bookItems.ts';
 import { parseBookPin, type BookPin } from './bookMap.ts';
 import { bookLine, bookText, MAX_BOOK_TITLE } from './bookText.ts';
 import { isRecord } from './shape.ts';
-import { isWritingShare, type WritingShare } from './writingShare.ts';
+import { PLAYER_ID_PATTERN, playerName } from './identity.ts';
+import { MAX_CAMPAIGN_PLAYERS } from './seat.ts';
+import { parseWritingShare, type WritingShare } from './writingShare.ts';
 
 /** What a player's book holds at most. */
 export const MAX_BOOK_NOTES = 60;
@@ -54,7 +56,7 @@ export interface WritingAuthor {
 /** What tells what one player shares from everything of the others: an id is its author's alone. */
 export const othersKey = ({ who, id }: WritingAuthor & { readonly id: string }): string => `${who}:${id}`;
 
-/** Another player's note, shared with everyone. `at` as the author's book has it. */
+/** Another player's note, shared with the reader. `at` as the author's book has it. */
 export interface OthersNote extends WritingAuthor {
   readonly id: string;
   readonly title: string;
@@ -62,14 +64,25 @@ export interface OthersNote extends WritingAuthor {
   readonly at: number;
 }
 
-/** Another player's pin on the world map, shared with everyone; only on a map the reader's book holds. */
+/** Another player's pin on the world map, shared with the reader; only on a map the reader's book holds. */
 export type OthersPin = Omit<BookPin, 'shared'> & WritingAuthor;
 
-/** Sent to a page that reads it (`book-parts` with `shared`): what the other players share with everyone, whole, whenever it changed. */
+/** Another player of the campaign, whom a note or pin may be shared with. */
+export interface OtherPlayer {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * Sent to a page that reads it (`book-parts` with `shared`): what the other players share with its player, whole,
+ * whenever it changed, and nothing of whom else they share it with. From `WRITING_READERS_GM_LEVEL` on with the
+ * campaign's other players, there or not (`players`); a GM before it names none.
+ */
 export interface BookSharedMessage {
   readonly t: 'book-shared';
   readonly notes: readonly OthersNote[];
   readonly pins: readonly OthersPin[];
+  readonly players?: readonly OtherPlayer[];
 }
 
 const FILING: readonly unknown[] = ['book-note-file', 'book-note-order', 'book-share'];
@@ -91,7 +104,8 @@ export function parseBookNote(value: unknown): BookNote | null {
   const draft = parseBookNoteDraft(value);
   if (draft === null || !isRecord(value) || !isBookTime(value.at)) return null;
   const folder = value.folder === undefined ? null : bookLine(value.folder, MAX_NOTE_FOLDER);
-  return { ...draft, at: value.at, ...(folder !== null && { folder }), ...(isPlace(value.place) && { place: value.place }), ...(isWritingShare(value.shared) && { shared: value.shared }) };
+  const shared = parseWritingShare(value.shared);
+  return { ...draft, at: value.at, ...(folder !== null && { folder }), ...(isPlace(value.place) && { place: value.place }), ...(shared != null && { shared }) };
 }
 
 /** What a player filed, put in order or shared as the GM reads it, or null for anything malformed. */
@@ -107,8 +121,9 @@ export function parseFiling(value: Record<string, unknown>): FilingMessage | nul
     return folder === null && value.folder !== null ? null : { t: 'book-note-file', id: value.id, folder };
   }
   const { kind } = value;
-  if (value.t !== 'book-share' || (kind !== 'note' && kind !== 'pin') || (value.with !== null && !isWritingShare(value.with))) return null;
-  return { t: 'book-share', kind, id: value.id, with: value.with };
+  const share = parseWritingShare(value.with);
+  if (value.t !== 'book-share' || (kind !== 'note' && kind !== 'pin') || share === undefined) return null;
+  return { t: 'book-share', kind, id: value.id, with: share };
 }
 
 function authorOf(value: unknown): WritingAuthor | null {
@@ -139,9 +154,21 @@ function readable<T extends WritingAuthor & { readonly id: string }>(value: unkn
   return [...read.values()];
 }
 
+/** The players a GM names, each once, one that does not read left out; undefined where it names none. */
+function parsePlayers(value: unknown): OtherPlayer[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const players = new Map<string, OtherPlayer>();
+  for (const entry of value.slice(0, MAX_CAMPAIGN_PLAYERS)) {
+    const name = isRecord(entry) ? playerName(entry.name) : null;
+    if (name !== null && isRecord(entry) && typeof entry.id === 'string' && PLAYER_ID_PATTERN.test(entry.id) && !players.has(entry.id)) players.set(entry.id, { id: entry.id, name });
+  }
+  return [...players.values()];
+}
+
 /** What the others share as the page reads it, or null for anything malformed. */
 export function parseBookShared(value: Record<string, unknown>): BookSharedMessage | null {
   const notes = readable(value.notes, parseOthersNote);
   const pins = readable(value.pins, parseOthersPin);
-  return value.t !== 'book-shared' || notes === null || pins === null ? null : { t: 'book-shared', notes, pins };
+  const players = parsePlayers(value.players);
+  return value.t !== 'book-shared' || notes === null || pins === null ? null : { t: 'book-shared', notes, pins, ...(players !== undefined && { players }) };
 }

@@ -3,7 +3,7 @@ import { bookLine, bookText } from './bookText.ts';
 import { MAX_QUEST_IMAGES, parseQuestImage, type QuestImage } from './questText.ts';
 import { isRecord } from './shape.ts';
 import { MAX_TOKEN_VALUE } from './tokenUI.ts';
-import { isWritingShare, type WritingShare } from './writingShare.ts';
+import { parseWritingShare, type WritingShare } from './writingShare.ts';
 
 /** What a book holds of the world map at most: the player's own pins, the quests the GM gave, a quest's rewards. */
 export const MAX_BOOK_PINS = 120;
@@ -98,7 +98,8 @@ export function parseBookPin(value: unknown): BookPin | null {
   const title = bookLine(value.title, MAX_MAP_TITLE, true);
   const body = bookText(value.body, MAX_PIN_BODY);
   if (kind === null || title === null || body === null || (value.map !== undefined && (typeof value.map !== 'string' || !ID.test(value.map)))) return null;
-  return { id: value.id, ...(value.map !== undefined && { map: value.map }), x: value.x, y: value.y, kind, title, body, ...(isWritingShare(value.shared) && { shared: value.shared }) };
+  const shared = parseWritingShare(value.shared);
+  return { id: value.id, ...(value.map !== undefined && { map: value.map }), x: value.x, y: value.y, kind, title, body, ...(shared != null && { shared }) };
 }
 
 function parsePlace(value: unknown): MapPlace | null | undefined {
