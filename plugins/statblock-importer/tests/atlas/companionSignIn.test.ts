@@ -66,8 +66,9 @@ describe('Books signs in to Atlas\'s updates window', () => {
   it('hands in its own CHANGELOG.md, newest first, and its icon as a picture that needs no network', () => {
     const notes = booksSignIn('atlas-books').notes;
     expect(notes).toEqual(changelogNotes(readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8')));
-    expect(notes[0]!.version).toBe('0.1.4');
-    expect(notes[0]!.markdown.startsWith('- Dark pages:')).toBe(true);
+    const { version } = JSON.parse(readFileSync(new URL('../../manifest.json', import.meta.url), 'utf8')) as { version: string };
+    expect(notes[0]!.version, 'the notes of the version being released').toBe(version);
+    expect(notes[0]!.markdown.startsWith('- ')).toBe(true);
     expect(notes.at(-1)!.version).toBe('0.1.0');
     expect(BOOKS_ICON.startsWith('data:image/svg+xml,')).toBe(true);
     expect(decodeURIComponent(BOOKS_ICON)).not.toMatch(/href|url\((?!#)/i);
