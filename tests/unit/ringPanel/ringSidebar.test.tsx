@@ -28,7 +28,7 @@ const card = (id: string, fields: Partial<TokenPreview>): TokenPreview => ({
 });
 
 function Sidebar({ app, previews, first = previews[0], onChange = () => undefined }: { app: App; previews: readonly TokenPreview[]; first?: TokenPreview | undefined; onChange?: (change: PanelChange) => void }): React.JSX.Element {
-  return <TooltipProvider><RingSidebar app={app} previews={previews} first={first} isEditing={false} inert={false} focus={0} onChange={onChange} /></TooltipProvider>;
+  return <TooltipProvider><RingSidebar app={app} previews={previews} first={first} isEditing={false} inert={false} onChange={onChange} /></TooltipProvider>;
 }
 
 /** The sidebar with `previews` selected, and what it asked to change. */

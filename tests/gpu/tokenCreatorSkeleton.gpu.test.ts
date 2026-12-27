@@ -47,7 +47,7 @@ function Previews({ mode }: { mode: CreatorMode }): React.JSX.Element {
   const [{ app }] = useState(() => createInMemoryApp());
   return React.createElement(AtlasUIContext.Provider, { value: { app, view: null, pixiApp: null, renderer: null } },
     React.createElement('div', { ref: setPane, className: 'atlas-token-creator__previews' },
-      React.createElement(PreviewGrid, { previews: [wolf], mode, scrollElement: pane, onChange: noop, onToggleSelected: noop, onRemove: noop, onShowRing: noop })));
+      React.createElement(PreviewGrid, { previews: [wolf], mode, scrollElement: pane, onChange: noop, onToggleSelected: noop, onRemove: noop })));
 }
 
 /** The rows of placeholders in the pane, by the top of each, and whether they fill its content: reach its foot, and none starts below it. */
@@ -121,9 +121,9 @@ describe('the token creator while its previews are not known yet', () => {
     await expect.poll(() => boxOf(host, '.atlas-token-creator__grid-skeleton .atlas-token-card__zoom-skeleton')).not.toBeNull();
     await nextFrame();
     const zoom = boxOf(host, '.atlas-token-creator__grid-skeleton .atlas-token-card__zoom-skeleton')!;
-    const ring = boxOf(host, '.atlas-token-creator__grid-skeleton .atlas-token-card__ring-skeleton')!;
+    const field = boxOf(host, '.atlas-token-creator__grid-skeleton :has(+ .atlas-token-card__zoom)')!;
 
-    expect(Math.abs(ring.width - zoom.width), `zoom bar ${zoom.width} against ${ring.width}`).toBeLessThanOrEqual(SLACK);
+    expect(Math.abs(field.width - zoom.width), `zoom bar ${zoom.width} against ${field.width}`).toBeLessThanOrEqual(SLACK);
     expect(host.querySelector('.atlas-token-creator__grid-skeleton button:not([aria-hidden="true"])')).toBeNull();
   });
 

@@ -6,7 +6,7 @@ import { motion } from 'framer-motion';
 import { Upload } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
 import { useAtlasUI } from '../../../react/root/AtlasUIContext';
-import { CreatorRingContext } from '../../../ringPanel/PreviewRing';
+import { CreatorRingContext } from '../../../ringPanel/creatorCards';
 import { RingSidebar } from '../../../ringPanel/RingSidebar';
 import { useRingDefaults } from '../../../ringPanel/cardFrame';
 import { useCreatorPictures } from './token-creator/useCreatorPictures';
@@ -151,11 +151,6 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   useStoredArt(app, previews, ringDefaults);
   const ringHost = useMemo(() => ({ chooseArt, ringDefaults }), [chooseArt, ringDefaults]);
   const { isDragging } = drop;
-  const [ringFocus, setRingFocus] = useState(0);
-  const { selectOnly } = previews;
-  const selectOnlyRef = useRef(selectOnly);
-  selectOnlyRef.current = selectOnly;
-  const showRingOf = useCallback((id: string): void => { selectOnlyRef.current(id); setRingFocus(asked => asked + 1); }, []);
 
   const canSubmit = previews.previews.length > 0 && !isSubmitting && !save.saveBlocked && !isCreatingTag && assetService !== null;
   useCreatorKeys(windowRef, isOpen, isSubmitting, onClose, save.submit);
@@ -230,7 +225,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
           <StatblockImportContent app={app} collection={collection} queuedPaths={queuedPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
         ) : usingVault ? (
           <VaultImageContent app={app} mode={mode} queuedPaths={queuedVaultPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
-        ) : <CreatorRingContext.Provider value={ringHost}><CreatorPreviewPane mode={mode} previews={shown} inert={isSubmitting} settling={save.settling} onShowRing={showRingOf} /></CreatorRingContext.Provider>}
+        ) : <CreatorRingContext.Provider value={ringHost}><CreatorPreviewPane mode={mode} previews={shown} inert={isSubmitting} settling={save.settling} /></CreatorRingContext.Provider>}
 
         {mode === 'token' && app && (
           <CreatorRingContext.Provider value={ringHost}>
@@ -240,7 +235,6 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
               first={save.settling ? undefined : previews.previews[0]}
               isEditing={!creating}
               inert={isSubmitting}
-              focus={ringFocus}
               onChange={previews.changeSelectedLooks}
             />
           </CreatorRingContext.Provider>

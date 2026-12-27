@@ -118,8 +118,8 @@ it('offers an edited token\'s art over the ring only while its card still draws 
     const change = (patch: TokenPreviewPatch): void => setPreview((current) => ({ ...current, ...patch }));
     return (
       <>
-        <TokenPreviewCard preview={preview} mode="token" onChange={(_id, patch) => change(patch)} onToggleSelected={() => undefined} onRemove={() => undefined} onShowRing={() => undefined} />
-        <RingSidebar app={app} previews={[preview]} first={preview} isEditing inert={false} focus={0} onChange={(asked) => change(previewLookPatch(preview, asked))} />
+        <TokenPreviewCard preview={preview} mode="token" onChange={(_id, patch) => change(patch)} onToggleSelected={() => undefined} onRemove={() => undefined} />
+        <RingSidebar app={app} previews={[preview]} first={preview} isEditing inert={false} onChange={(asked) => change(previewLookPatch(preview, asked))} />
       </>
     );
   }

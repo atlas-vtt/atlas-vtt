@@ -49,7 +49,7 @@ describe('the ring sidebar of Create tokens', () => {
     await press(button('.atlas-token-creator__row', 'None'));
     expect(one('.atlas-ring-tiles').getAttribute('aria-disabled')).toBe('true');
     expect(layout()).toEqual(before);
-    await press(one('.atlas-token-card .atlas-ring-button'));
+    await press(one('.atlas-token-card__check'));
     expect(one('.atlas-ring-tiles').getAttribute('aria-disabled')).toBeNull();
     expect(layout()).toEqual(before);
   });

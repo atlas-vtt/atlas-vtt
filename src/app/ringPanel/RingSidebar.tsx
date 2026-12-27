@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import { cardRing } from './cardFrame';
 import { cardShownLook, cardSource, hasWholeArt } from './cardShown';
 import { previewPanelValue } from './creatorLook';
-import { CreatorRingContext, useCardFigure, useCardRingDefaults } from './PreviewRing';
+import { CreatorRingContext, useCardFigure, useCardRingDefaults } from './creatorCards';
 import { RingPanel } from './RingPanel';
 import type { PanelChange } from './ringPanelModel';
 import { useArtReadings } from './vellum/artReadings';
@@ -36,12 +36,10 @@ interface RingSidebarProps {
   isEditing: boolean;
   /** Saving: it stays in view and takes no input. */
   inert: boolean;
-  /** Goes up to focus the chosen ring; 0 leaves focus alone. */
-  focus: number;
   onChange: (change: PanelChange) => void;
 }
 
-const SelectionPanel = memo(function SelectionPanel({ app, previews, first, focus, onChange, count }: Omit<RingSidebarProps, 'isEditing' | 'inert'> & { count: string | null }): React.JSX.Element {
+const SelectionPanel = memo(function SelectionPanel({ app, previews, first, onChange, count }: Omit<RingSidebarProps, 'isEditing' | 'inert'> & { count: string | null }): React.JSX.Element {
   const host = useContext(CreatorRingContext);
   const figure = useCardFigure(app, previews[0] ?? first ?? NO_CARD);
   const defaults = useCardRingDefaults(app);
@@ -81,7 +79,7 @@ const SelectionPanel = memo(function SelectionPanel({ app, previews, first, focu
           {count !== null && <span className="atlas-token-creator__count">{count}</span>}
         </div>
       )}
-      focus={focus}
+      takesFocus={false}
     />
   );
 });
@@ -91,13 +89,12 @@ const SelectionPanel = memo(function SelectionPanel({ app, previews, first, focu
  * background and art below. It stands there whatever is selected, so nothing moves; without a selection it is greyed out.
  * The cards' drag and zoom come first: the panel follows them as it finds time (`useDeferredValue`).
  */
-export function RingSidebar({ app, previews, first, isEditing, inert, focus, onChange }: RingSidebarProps): React.JSX.Element {
+export function RingSidebar({ app, previews, first, isEditing, inert, onChange }: RingSidebarProps): React.JSX.Element {
   const latest = useRef(onChange);
   latest.current = onChange;
   const change = useCallback((asked: PanelChange): void => latest.current(asked), []);
   const count = isEditing ? null : previews.length === 0 ? t('ringPanel.noneSelected') : t('creator.selected', { count: previews.length });
-  // One value: the ring to focus is the new selection's, so the request for it comes with the selection.
-  const shown = useDeferredValue(useMemo(() => ({ previews, first, focus, count }), [previews, first, focus, count]));
+  const shown = useDeferredValue(useMemo(() => ({ previews, first, count }), [previews, first, count]));
   return (
     <div className="atlas-token-creator__rings" role="group" aria-label={t('ringPanel.rings')} inert={inert}>
       <SelectionPanel {...shown} app={app} onChange={change} />

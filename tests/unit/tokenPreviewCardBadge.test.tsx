@@ -24,7 +24,7 @@ const converted: TokenPreview = {
 const scaledDown = { from: { width: 16000, height: 12000 }, to: { width: 8192, height: 6144 } };
 
 function badgeOf(preview: TokenPreview, mode: CreatorMode): string | null | undefined {
-  const { container } = render(<TokenPreviewCard preview={preview} mode={mode} onChange={() => undefined} onToggleSelected={() => undefined} onRemove={() => undefined} onShowRing={() => undefined} />);
+  const { container } = render(<TokenPreviewCard preview={preview} mode={mode} onChange={() => undefined} onToggleSelected={() => undefined} onRemove={() => undefined} />);
   return container.querySelector('.atlas-token-card__badge')?.textContent;
 }
 
