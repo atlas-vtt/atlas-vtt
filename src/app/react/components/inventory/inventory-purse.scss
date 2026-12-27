@@ -28,6 +28,7 @@
       border-color: $field-edge-hover;
     }
 
+    &[data-metal='platinum'] { --atlas-coin: #b9d0dc; }
     &[data-metal='gold'] { --atlas-coin: #d6a545; }
     &[data-metal='silver'] { --atlas-coin: #a9b1ba; }
     &[data-metal='copper'] { --atlas-coin: #c27a4c; }
@@ -41,6 +42,7 @@
 
   // On a light ground the metals are darker, or they fade into it.
   @at-root body.theme-light .atlas-vtt-plugin .atlas-inventory-coin {
+    &[data-metal='platinum'] { --atlas-coin: #4c7488; }
     &[data-metal='gold'] { --atlas-coin: #9e7018; }
     &[data-metal='silver'] { --atlas-coin: #646e78; }
     &[data-metal='copper'] { --atlas-coin: #964e24; }

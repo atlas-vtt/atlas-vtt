@@ -1,11 +1,11 @@
 import type { StoredBook, StoredItem } from '../../online/gm/book/bookStore';
-import type { BookNote, BookPin, TakenWrites } from '../../online/protocol/index';
+import { MAX_PURSE_ROWS, OLD_MAX_PURSE_ROWS, parsePurse, type BookNote, type BookPin, type PurseRow, type TakenWrites } from '../../online/protocol/index';
 import { isRecord } from '../../utils/guards';
 
 /**
  * What a book holds since Atlas 0.25, kept in the books file under a key of its own beside the
- * books: where notes are filed, what is shared, which items players wrote, and the last writes of the player's devices. An
- * Atlas before 0.25 writes a book it changes without whatever it does not know in it, and leaves
+ * books: where notes are filed, what is shared, which items players wrote, the currencies of a purse
+ * past the most an older Atlas reads, and the last writes of the player's devices. An Atlas before 0.25 writes a book it changes without whatever it does not know in it, and leaves
  * every other key of the file as it is. So a table that is hosted once on an older device costs no
  * player their folders, and no write that comes again is done a second time.
  */
@@ -13,6 +13,7 @@ export interface BesideBook {
   readonly items?: Readonly<Record<string, Pick<StoredItem, 'by'>>>;
   readonly notes?: Readonly<Record<string, Pick<BookNote, 'folder' | 'place' | 'shared'>>>;
   readonly pins?: Readonly<Record<string, Pick<BookPin, 'shared'>>>;
+  readonly purse?: readonly PurseRow[];
   readonly taken?: TakenWrites;
 }
 
@@ -27,13 +28,15 @@ export function splitBook({ taken, ...book }: StoredBook): { readonly book: Stor
   const items = setById(book.items.map(({ id, by }) => [id, { by }]));
   const notes = setById(book.notes.map(({ id, folder, place, shared }) => [id, { folder, place, shared }]));
   const pins = setById(book.pins.map(({ id, shared }) => [id, { shared }]));
-  const beside = { ...(items && { items }), ...(notes && { notes }), ...(pins && { pins }), ...(taken !== undefined && taken.length > 0 && { taken }) };
+  const purse = book.purse.slice(OLD_MAX_PURSE_ROWS);
+  const beside = { ...(items && { items }), ...(notes && { notes }), ...(pins && { pins }), ...(purse.length > 0 && { purse }), ...(taken !== undefined && taken.length > 0 && { taken }) };
   return {
     book: {
       ...book,
       items: book.items.map(({ by: _by, ...item }) => item),
       notes: book.notes.map(({ folder: _folder, place: _place, shared: _shared, ...note }) => note),
       pins: book.pins.map(({ shared: _shared, ...pin }) => pin),
+      purse: book.purse.slice(0, OLD_MAX_PURSE_ROWS),
     },
     beside: Object.keys(beside).length > 0 ? beside as BesideBook : undefined,
   };
@@ -43,9 +46,15 @@ export function splitBook({ taken, ...book }: StoredBook): { readonly book: Stor
 const withValues = (list: unknown, beside: unknown): unknown =>
   (Array.isArray(list) && isRecord(beside) ? list.map((entry: unknown) => (isRecord(entry) && typeof entry.id === 'string' && Object.hasOwn(beside, entry.id) ? { ...(beside[entry.id] as object), ...entry } : entry)) : list);
 
+/** The purse as stored with the currencies that stand beside it after its own. */
+const withCurrencies = (purse: unknown, beside: unknown): unknown => {
+  const more = parsePurse(beside);
+  return more === null ? purse : [...(parsePurse(purse) ?? []), ...more].slice(0, MAX_PURSE_ROWS);
+};
+
 /** The two parts as stored, as one book for `readStoredBook`. What stands beside a note that is gone is passed over, and what stands in the book itself counts. */
 export function joinBook(book: unknown, beside: unknown): unknown {
   if (!isRecord(beside)) return book;
   const held = isRecord(book) ? book : {};
-  return { ...(beside.taken !== undefined && { taken: beside.taken }), ...held, items: withValues(held.items, beside.items), notes: withValues(held.notes, beside.notes), pins: withValues(held.pins, beside.pins) };
+  return { ...(beside.taken !== undefined && { taken: beside.taken }), ...held, items: withValues(held.items, beside.items), notes: withValues(held.notes, beside.notes), pins: withValues(held.pins, beside.pins), purse: withCurrencies(held.purse, beside.purse) };
 }
