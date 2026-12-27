@@ -238,9 +238,9 @@ describe('player camera freeze', () => {
       vi.mocked(Notice).mockClear();
       toggleTablePause();
       expect(session.camera).toMatchObject({ centerX: 300, centerY: 200, width: 400, height: 300 });
-      expect(vi.mocked(Notice).mock.calls).toEqual([['Play paused']]);
+      expect(vi.mocked(Notice).mock.calls).toEqual([['Player view paused']]);
       toggleTablePause();
-      expect(vi.mocked(Notice).mock.calls.at(-1)).toEqual(['Play goes on']);
+      expect(vi.mocked(Notice).mock.calls.at(-1)).toEqual(['Player view playing again']);
     });
 
   });

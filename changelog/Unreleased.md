@@ -1,7 +1,6 @@
 ## New
 
 - **Move tokens on the player window:** Players move the party's tokens right on the shared screen, by touch or mouse, several at once. Switch on "Players may move tokens" under Table settings. Walls hold, and you can undo every move.
-- **Freeze the player window:** It stays on its part of the map while you look elsewhere and play goes on. Pausing play is a button of its own.
 - **Movement limit:** "Limit how far players move" keeps a player's token within its speed on its turn in a fight. It is off until you switch it on, and never limits you.
 - **Followers:** Right-click a token and choose whom it follows. It comes along behind, never through walls and never up stairs.
 - **Inventory beside a character's note:** A tab shows what a character wears, carries and has in the purse, with or without a table running. Add, change or move items, and give things to players who are not there.

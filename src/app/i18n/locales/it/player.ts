@@ -1,10 +1,8 @@
 import type { Translation } from '../../types';
 
 export const player = {
-  "player.frozen": "Partita in pausa",
-  "player.unfrozen": "La partita riprende",
-  "player.windowFrozen": "Finestra giocatori bloccata",
-  "player.windowFollows": "La finestra giocatori torna a seguirti",
+  "player.frozen": "Vista giocatori in pausa",
+  "player.unfrozen": "Riproduzione della vista giocatori ripresa",
   "player.nothingToFreeze": "Questa scena non è ancora mostrata ai giocatori",
   "player.notOpen": "La finestra giocatori non è aperta",
   "player.isMain": "Errore: la finestra giocatori è la finestra principale",

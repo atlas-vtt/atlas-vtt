@@ -18,6 +18,7 @@ import { showNotice } from '../ui/notice';
 import { hasLevels, levelById, resolveLevel, viewedLevelId } from '../levels/sceneLevels';
 import { levelLabel } from '../react/components/levels/levelEditing';
 import { presentedLevelSource, showsPresentedLevel } from './presentedLevel';
+import { restoreTablePause } from './tableControls';
 import { presentedTabIn, standingOf, trackPresentedScene, type TrackedSources } from './presentedSceneTracker';
 import { runInBackground } from '../utils/backgroundTask';
 import { isDesktopApp } from '../platform/desktopOnly';
@@ -189,10 +190,12 @@ async function attachPlayerWindow(app: App, player: LocalPlayerView): Promise<vo
     viewport.moveCenter(session.camera.centerX, session.camera.centerY);
   }
   // Freeze before attaching so the first mirrored frame already uses the saved camera.
-  if (sameScene && session.frozen) service.freezeCamera(session.camera ?? source.getCamera?.());
+  const comesBackFrozen = sameScene && session.frozen;
+  if (comesBackFrozen) service.freezeCamera(session.camera ?? source.getCamera?.());
   // Saved for another scene, the camera and the freeze say nothing about this one
   if (!sameScene) player.updateSession({ camera: null, frozen: false });
   service.attachToView(player, source, { tabId: sourceTab.id, filePath: sourceTab.filePath, ...(level ? { levelId: level } : {}) });
+  if (comesBackFrozen) restoreTablePause();
   watchPresentedTab(app, sourceView, service);
   if (previousTabId && previousTabId !== sourceTab.id) await sourceView.switchToTab(previousTabId);
 }

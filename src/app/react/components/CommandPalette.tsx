@@ -75,7 +75,7 @@ import { docsCommand } from './command-palette/docsCommand';
 import { armariumCommand } from './command-palette/armariumCommand';
 import { sidekickCommand } from './command-palette/sidekickCommand';
 import { openSidekick, sidekickAvailable } from '../../online/gmScreen/openSidekick';
-import { useStandStillCommands } from './command-palette/standStillCommands';
+import { usePauseCommand } from './command-palette/pauseCommand';
 import { isSettingsPanelId, type CommandOption, type SettingsPanelId } from './command-palette/types';
 import { t, tPointer } from '../../i18n';
 
@@ -127,7 +127,7 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
   const ui = useAtlasUI();
   const { app, view } = ui;
   useDicePreviewWarmUp(app ?? undefined, isOpen);
-  const standStillCommands = useStandStillCommands();
+  const pauseCommand = usePauseCommand();
   const isPlayerMode = view?.isInPlayerMode?.() ?? false;
   const setPlayerMode = (mode: boolean): void => view?.setPlayerMode?.(mode);
 
@@ -398,7 +398,7 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
       isActive: isPlayerMode,
     },
     // The player window needs a second window: desktop only
-    ...desktopOnly<CommandOption>(...standStillCommands, {
+    ...desktopOnly<CommandOption>(pauseCommand, {
       id: "open-player-window",
       icon: <AppWindow />,
       label: t('palette.openPlayerWindow'),

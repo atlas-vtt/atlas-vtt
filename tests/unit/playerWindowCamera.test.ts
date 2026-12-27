@@ -245,7 +245,7 @@ describe('true scale', () => {
     expect(isTablePaused()).toBe(true);
     toggleTablePause();
     expect(isTablePaused()).toBe(false);
-    expect(notices()).toEqual(['Play paused', 'Play goes on']);
+    expect(notices()).toEqual(['Player view paused', 'Player view playing again']);
 
     rig.service.framePlayersOn('scene-a', 300, 400);
     expect(rig.service.isFrozen()).toBe(true);
@@ -263,7 +263,7 @@ describe('the GM\'s pause without true scale', () => {
     expect(isTablePaused()).toBe(true);
     toggleTablePause();
     expect(rig.service.isFrozen()).toBe(false);
-    expect(notices()).toEqual(['Play paused', 'Play goes on']);
+    expect(notices()).toEqual(['Player view paused', 'Player view playing again']);
   });
 
   it('refuses where players were shown nothing of the presented scene yet', () => {

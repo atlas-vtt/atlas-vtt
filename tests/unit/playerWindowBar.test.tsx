@@ -75,36 +75,25 @@ describe('the player window bar', () => {
   it('pauses the player view and plays it again, with TrueScale off', () => {
     render(<PlayerWindowBar view={null} />);
     context.service.freezeCamera.mockImplementation(() => context.service.isFrozen.mockReturnValue(true))
-    fireEvent.click(screen.getByRole('button', { name: 'Pause play' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pause the player view' }));
     expect(context.service.freezeCamera).toHaveBeenCalledOnce();
     act(() => playerWindowStore.setState({ isFrozen: true }));
-    fireEvent.click(screen.getByRole('button', { name: 'Go on playing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play: the player view follows you again' }));
     expect(context.service.unfreezeCamera).toHaveBeenCalledOnce();
-  });
-
-  it('freezes the player window apart from the pause, says so in a word, and lets it follow again', () => {
-    render(<PlayerWindowBar view={null} />);
-    expect(screen.queryByText('Frozen')).toBeNull();
-    context.service.freezeCamera.mockImplementation(() => context.service.isFrozen.mockReturnValue(true));
-    fireEvent.click(screen.getByRole('button', { name: 'Freeze the player window' }));
-    expect(context.service.freezeCamera).toHaveBeenCalledOnce();
-    act(() => playerWindowStore.setState({ isFrozen: true }));
-    expect(screen.getByText('Frozen')).toBeTruthy();
-    expect(tableControlsStore.getState().paused).toBe(false);
-    expect(screen.getByRole('button', { name: 'Pause play' }).className).not.toContain('is-active');
-    fireEvent.click(screen.getByRole('button', { name: 'Let the player window follow you again' }));
-    expect(context.service.unfreezeCamera).toHaveBeenCalledOnce();
-    context.service.isFrozen.mockReturnValue(false);
   });
 
   it('offers the pause under TrueScale only where it stops something', () => {
     context.service.isTrueScale.mockReturnValue(true);
     const { unmount } = render(<PlayerWindowBar view={null} />);
-    expect(screen.getByRole('button', { name: 'Pause play' }).getAttribute('aria-disabled')).toBe('true');
+    const pause = screen.getByRole('button', { name: 'With TrueScale on, pin the players on the frame on your map' });
+    expect(pause.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(pause);
+    expect(context.service.freezeCamera).not.toHaveBeenCalled();
+    expect(tableControlsStore.getState().paused).toBe(false);
     unmount();
     (context.settings as SettingsService).set('localPlayerView', { playersMoveTokens: true });
     render(<PlayerWindowBar view={null} />);
-    fireEvent.click(screen.getByRole('button', { name: /Pause play/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Pause the player view/ }));
     expect(tableControlsStore.getState().paused).toBe(true);
   });
 
@@ -118,15 +107,6 @@ describe('the player window bar', () => {
     expect(screen.getAllByRole('switch', { name: 'Players move only on their turn' })).toHaveLength(1);
   });
 
-  it('keeps the freeze button but disables it while TrueScale is on', () => {
-    context.service.isTrueScale.mockReturnValue(true);
-    render(<PlayerWindowBar view={null} />);
-    const freeze = screen.getByRole('button', { name: 'With TrueScale on, pin the players on the frame on your map' });
-    expect(freeze.getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(freeze);
-    expect(context.service.freezeCamera).not.toHaveBeenCalled();
-  });
-
   it('shows the table\'s controls while an online table runs, without the player window', () => {
     playerWindowStore.setState({ isOpen: false });
     context.service.isWindowOpen.mockReturnValue(false);
@@ -135,10 +115,10 @@ describe('the player window bar', () => {
     expect(screen.queryByRole('button', { name: 'TrueScale' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Hide the map' }));
     expect(tableControlsStore.getState().curtain).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: /Pause play/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Pause the player view/ }));
     expect(tableControlsStore.getState().paused).toBe(true);
     expect(context.service.freezeCamera).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /Go on playing/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Play: the player view follows you again/ }));
     expect(tableControlsStore.getState().paused).toBe(false);
   });
 
