@@ -26,7 +26,7 @@ export function CampaignInventories({ app, campaignId }: { app: App; campaignId:
         )}
       </div>
       <div className="dashboard-panel campaign-inventories__panel">
-        <InventoryPanel key={shown.place.key} app={app} place={shown.place} others={inventories.filter((other) => other !== shown)} />
+        <InventoryPanel key={shown.place.key} app={app} inventory={shown} others={inventories.filter((other) => other !== shown)} />
       </div>
     </section>
   );

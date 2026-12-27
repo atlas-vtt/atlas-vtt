@@ -12,6 +12,8 @@ export interface InventoryOwner {
   /** The character's library token, which names its book. */
   readonly characterId: string;
   readonly characterName: string;
+  /** The collection its library token is in, whose rules and tables are the character's. */
+  readonly collection: string;
   readonly playerId: string;
   readonly playerName: string;
 }
@@ -31,7 +33,7 @@ export function campaignsWithPlayers(app: App): CampaignOwners[] {
   const files = CampaignFiles.forApp(app);
   const players = CampaignPlayers.forApp(app);
   if (files === undefined || players === undefined) return [];
-  const names = new Map(AssetService.getInstance(app).loadedTokenAssets().map((token): [string, string] => [token.id, token.name]));
+  const tokens = new Map(AssetService.getInstance(app).loadedTokenAssets().map((token) => [token.id, token]));
   const playing = CampaignPlay.forApp(app).playing();
   return new CampaignService(files).list()
     .sort((a, b) => Number(b.id === playing) - Number(a.id === playing))
@@ -39,8 +41,8 @@ export function campaignsWithPlayers(app: App): CampaignOwners[] {
       const roster = players.of(id).players;
       if (roster.length === 0) return [];
       const owners = roster.flatMap((player) => player.characters.flatMap((characterId): InventoryOwner[] => {
-        const characterName = names.get(characterId);
-        return characterName === undefined ? [] : [{ campaignId: id, campaignName: name, characterId, characterName, playerId: player.id, playerName: player.name }];
+        const token = tokens.get(characterId);
+        return token === undefined ? [] : [{ campaignId: id, campaignName: name, characterId, characterName: token.name, collection: token.collection, playerId: player.id, playerName: player.name }];
       }));
       return [{ id, name, owners }];
     });

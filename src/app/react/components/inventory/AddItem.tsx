@@ -1,29 +1,47 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { App } from 'obsidian';
 import { PenLine, Plus } from 'lucide-react';
+import { rarityTone } from '../../../loot/lootRarity';
 import type { LootDraw } from '../../../loot/lootRoller';
 import { revealInList } from '../../../utils/scrollWithin';
 import { t } from '../../../i18n';
 import { NewItemForm } from './NewItemForm';
 import './add-item.scss';
-import { foundItems, useVaultItems } from './useVaultItems';
+import { itemGlyph } from './itemGlyphs';
+import { ItemGlyph } from './ItemGlyph';
+import { foundItems, useCollectionItems } from './useCollectionItems';
 
 interface AddItemProps {
   readonly app: App;
+  /** The collections whose tables hold the items to choose from. */
+  readonly collections: readonly string[];
   readonly onAdd: (draw: LootDraw) => void;
 }
 
-const detailOf = (item: LootDraw): string => [item.type, item.rarity].filter(Boolean).join(' · ');
+interface FoundItemsProps extends AddItemProps {
+  readonly query: string;
+  readonly listId: string;
+  readonly onWrite: () => void;
+  readonly keys: React.RefObject<((event: React.KeyboardEvent) => void) | null>;
+}
 
-/** The list under the field: the vault's items the words find, then the way to write one by hand. */
-function FoundItems({ items, query, listId, onAdd, onWrite, keys }: { readonly items: readonly LootDraw[]; readonly query: string; readonly listId: string; readonly onAdd: (draw: LootDraw) => void; readonly onWrite: () => void; readonly keys: React.RefObject<((event: React.KeyboardEvent) => void) | null> }): React.JSX.Element {
+/**
+ * The list under the field: the tables' items the words find, all of them while there are no words, then the
+ * way to write one by hand. The tables are read once it opens: running every loot base costs too much for a
+ * tab that only shows.
+ */
+function FoundItems({ app, collections, query, listId, onAdd, onWrite, keys }: FoundItemsProps): React.JSX.Element {
+  const { items, loaded } = useCollectionItems(app, collections);
   const found = useMemo(() => foundItems(items, query), [items, query]);
-  const [active, setActive] = useState(0);
+  const typed = query.trim() !== '';
+  // Without words nothing is chosen yet, so Enter in an empty field adds nothing.
+  const first = typed ? 0 : -1;
+  const [active, setActive] = useState(first);
   const [searched, setSearched] = useState(query);
   // Other words start at the first find again, in the list that stands there: one built anew for each letter would open anew with each.
   if (searched !== query) {
     setSearched(query);
-    setActive(0);
+    setActive(first);
   }
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -32,56 +50,57 @@ function FoundItems({ items, query, listId, onAdd, onWrite, keys }: { readonly i
   }, [active, query]);
   const choose = (index: number): void => {
     const item = found[index];
-    if (item === undefined) onWrite();
-    else onAdd(item);
+    if (item !== undefined) onAdd(item);
+    else if (typed) onWrite();
   };
   keys.current = (event) => {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (step === 0 && event.key !== 'Enter') return;
     event.preventDefault();
+    const count = found.length + Number(typed);
     if (step === 0) choose(active);
-    else setActive((index) => (index + step + found.length + 1) % (found.length + 1));
+    else if (count > 0) setActive((index) => (Math.max(index, step < 0 ? 0 : -1) + step + count) % count);
   };
-  const row = (index: number, content: React.ReactNode, key: string): React.JSX.Element => (
+  const row = (index: number, content: React.ReactNode, key: string, item?: LootDraw): React.JSX.Element => (
     <button
       key={key} type="button" role="option" tabIndex={-1} aria-selected={index === active} className={`atlas-inventory-add__option${index === active ? ' atlas-focused' : ''}`}
+      data-rarity={item && (item.tone ?? rarityTone(item.rarity))}
       onMouseMove={() => setActive(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(index)}
     >
       {content}
     </button>
   );
+  const says = !loaded ? t('preview.loading') : items.length === 0 ? t('inventory.noTables') : null;
   return (
     <div ref={list} id={listId} role="listbox" className="atlas-inventory-add__list">
       {found.map((item, index) => row(index, (
         <>
+          <ItemGlyph name={itemGlyph({ name: item.name, type: item.type ?? null })} />
           <span className="atlas-inventory-add__name">{item.name}</span>
           <span className="atlas-inventory-add__detail">{detailOf(item)}</span>
         </>
-      ), item.notePath))}
-      {row(found.length, (
+      ), `${item.notePath}\n${item.name}`, item))}
+      {typed && row(found.length, (
         <>
           <PenLine aria-hidden="true" />
           <span className="atlas-inventory-add__name">{t('inventory.write', { name: query.trim() })}</span>
         </>
       ), 'write')}
+      {says !== null && <p className="atlas-inventory-add__says">{says}</p>}
     </div>
   );
 }
 
-/** The vault's items, read once the field is in use: running every loot base costs too much for a tab that only shows. */
-function VaultItems({ app, children }: { readonly app: App; readonly children: (items: readonly LootDraw[]) => React.JSX.Element }): React.JSX.Element {
-  return children(useVaultItems(app));
-}
+const detailOf = (item: LootDraw): string => [item.type, item.rarity].filter(Boolean).join(' · ');
 
-/** Adds items: words find them among the vault's loot bases, and what is not there is written by hand. */
-export function AddItem({ app, onAdd }: AddItemProps): React.JSX.Element {
+/** Adds items: from the tables of the collections, found by words, or written by hand. */
+export function AddItem({ app, collections, onAdd }: AddItemProps): React.JSX.Element {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [writing, setWriting] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const keys = useRef<((event: React.KeyboardEvent) => void) | null>(null);
   const listId = useId();
-  const searching = open && query.trim() !== '';
 
   if (writing !== null) {
     const done = (): void => {
@@ -109,33 +128,32 @@ export function AddItem({ app, onAdd }: AddItemProps): React.JSX.Element {
       <Plus aria-hidden="true" className="atlas-inventory-add__icon" />
       <input
         ref={field} type="text" role="combobox" className="atlas-inventory-add__field" aria-label={t('inventory.add')} placeholder={t('inventory.add')} value={query}
-        aria-expanded={searching} aria-controls={listId} aria-autocomplete="list" spellCheck={false}
+        aria-expanded={open} aria-controls={listId} aria-autocomplete="list" spellCheck={false}
         onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
         onChange={(event) => {
           setQuery(event.currentTarget.value);
           setOpen(true);
         }}
         onKeyDown={(event) => {
-          if (event.key === 'Escape' && searching) {
+          if (!open) return;
+          if (event.key === 'Escape') {
             event.stopPropagation();
-            setQuery('');
-          } else if (searching) keys.current?.(event);
+            if (query === '') setOpen(false);
+            else setQuery('');
+          } else keys.current?.(event);
         }}
       />
       {open && (
-        <VaultItems app={app}>
-          {(items) => (searching ? (
-            <FoundItems
-              items={items} query={query} listId={listId} keys={keys}
-              onAdd={(draw) => {
-                onAdd(draw);
-                // Kept in the field and selected: the next item is typed over it, the same one added again with Enter.
-                field.current?.select();
-              }}
-              onWrite={() => setWriting(query.trim())}
-            />
-          ) : <></>)}
-        </VaultItems>
+        <FoundItems
+          app={app} collections={collections} query={query} listId={listId} keys={keys}
+          onAdd={(draw) => {
+            onAdd(draw);
+            // Kept in the field and selected: the next item is typed over it, the same one added again with Enter.
+            field.current?.select();
+          }}
+          onWrite={() => setWriting(query.trim())}
+        />
       )}
     </div>
   );

@@ -3,7 +3,7 @@
 - **Move tokens on the player window:** Players move the party's tokens right on the shared screen, by touch or mouse, several at once. Switch on "Players may move tokens" under Table settings. Walls hold, and you can undo every move.
 - **Movement limit:** "Limit how far players move" keeps a player's token within its speed on its turn in a fight. It is off until you switch it on, and never limits you.
 - **Followers:** Right-click a token and choose whom it follows. It comes along behind, never through walls and never up stairs.
-- **Inventory beside a character's note:** A tab shows what a character wears, carries and has in the purse, with or without a table running. Every slot and item has its picture. Put items on and take them off, search, filter by kind, and give things to players who are not there.
+- **Inventory beside a character's note:** A tab shows what a character wears, carries and has in the purse, with or without a table running. Every slot and item has its picture. Add items from your collection's tables, put them on and take them off, search, filter by kind, and give things to players who are not there.
 - **Party inventory:** The party shares an inventory. You find it beside each character's and on the campaign's page.
 - **Extra turns:** Right-click a card in the tracker and pick "Add Another Turn" for a creature that acts several times a round.
 - **Abilities with uses:** Switch uses on for a list in the template editor. They are spent on the line and come back with a rest.
