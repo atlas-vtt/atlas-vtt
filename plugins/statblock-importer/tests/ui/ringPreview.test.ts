@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import React from 'react';
+import React, { act, useReducer } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Atlas } from '../../src/atlas/atlas';
-import type { TokenRing } from '../../src/atlas/tokenRing';
+import { ringReader, type TokenRing } from '../../src/atlas/tokenRing';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
 import { draftReducer } from '../../src/scanJob/book/draftReducer';
 import { CropPreview, TokenBox } from '../../src/ui/scan/book/PageOverlays';
@@ -48,6 +48,23 @@ describe('a square framed on a page', () => {
     expect(view.host.querySelector('.asi-book-ring')).toBeNull();
     view.unmount();
     view = renderInBook(React.createElement(TokenBox, { token, page: PAGE }), draft, null);
+    expect(view.host.querySelector('.asi-book-ring')).toBeNull();
+  });
+
+  it('shows the ring Atlas answers at its next render, the user having changed Atlas\'s ring meanwhile', () => {
+    let now: TokenRing | null = RING;
+    let bump: () => void = () => undefined;
+    function Square(): React.JSX.Element {
+      const [, rendered] = useReducer((count: number) => count + 1, 0);
+      bump = rendered;
+      return React.createElement(TokenBox, { token, page: PAGE });
+    }
+    view = renderInBook(React.createElement(Square), draft, atlasWith({ tokens: { ...tokenLibrary(), ring: ringReader({ ring: () => structuredClone(now) }) } }));
+    now = { opening: { x: 0.5, y: 0.5, radius: 0.4 }, outer: { x: 0.5, y: 0.5, radius: 0.5 } };
+    act(() => bump());
+    expect(circles(view.host)).toEqual([{ x: 0.5, y: 0.5, radius: 0.625 }, { x: 0.5, y: 0.5, radius: 0.5 }]);
+    now = null;
+    act(() => bump());
     expect(view.host.querySelector('.asi-book-ring')).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import React from 'react';
 import type { PictureCircle } from '../../../atlas/tokenRing';
 import { ringAroundSquare } from '../../../scanJob/book/ringCrop';
-import { useAtlas } from '../../panel/PanelContext';
+import { useTokenRing } from './useTokenRing';
 
 /** A circle as an SVG path, in a square whose side is 1. */
 function circlePath({ x, y, radius }: PictureCircle): string {
@@ -15,7 +15,7 @@ const FRAMED: PictureCircle = { x: 0.5, y: 0.5, radius: 0.5 };
  * square hides, so the circle shows what the token will. Drawn as a vector, so it stays sharp at every zoom.
  */
 export function RingPreview(): React.JSX.Element | null {
-  const ring = useAtlas()?.tokens?.ring ?? null;
+  const ring = useTokenRing();
   if (!ring) return null;
   return (
     <svg className="asi-book-ring" viewBox="0 0 1 1" aria-hidden="true">

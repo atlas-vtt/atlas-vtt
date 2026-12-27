@@ -6,7 +6,7 @@
 
 import { callOf, isRecord, isString, listOf } from './apiShape';
 import { rolesOf, type StatblockRole } from './gameSystems';
-import { ringOf, type TokenRing } from './tokenRing';
+import { ringReader, type TokenRing } from './tokenRing';
 
 export interface TemplateSummary {
   readonly id: string;
@@ -133,8 +133,26 @@ export interface TokenLibrary {
    */
   update(id: string, change: TokenChange): Promise<CreatedToken | null>;
   remove(ids: readonly string[]): Promise<void>;
-  /** Where a token's ring lies over its picture; `null` where Atlas does not say, and a picture is the square as framed. */
-  readonly ring: TokenRing | null;
+  /**
+   * Where a token's ring lies over its picture now: the user may change it at any time. `null` where Atlas does not say,
+   * and a picture is the square as framed.
+   */
+  ring(): TokenRing | null;
+}
+
+/** `tokens` with its ring read once, now: a save that crops for a ring records that ring, whatever the user changes meanwhile. */
+export function holdingRing(tokens: TokenLibrary): TokenLibrary {
+  const ring = tokens.ring();
+  return {
+    collections: () => tokens.collections(),
+    defaultCollection: () => tokens.defaultCollection(),
+    newCollection: () => tokens.newCollection(),
+    list: (collectionId) => tokens.list(collectionId),
+    create: (token) => tokens.create(token),
+    update: (id, change) => tokens.update(id, change),
+    remove: (ids) => tokens.remove(ids),
+    ring: () => ring,
+  };
 }
 
 /** Atlas's collections as it lists them now; none where it could not list them. */
@@ -236,7 +254,7 @@ export function tokenLibraryOf(api: Record<string, unknown>): TokenLibrary | nul
     remove: async (ids) => {
       await remove(ids);
     },
-    ring: ringOf(api.libraryTokens),
+    ring: ringReader(api.libraryTokens),
   };
 }
 
