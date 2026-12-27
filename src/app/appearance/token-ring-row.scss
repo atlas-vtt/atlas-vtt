@@ -1,17 +1,13 @@
 @use '../../../styles/tokens' as *;
 
-// The token rings under the dice (TokenRingRow.tsx), one line, centred, on the dice's own grid (_dice-look.scss): ten
-// rings and the button for more are as wide as the eleven dice. A ring lies on the panel as the dice do, lit from the
-// upper left, and is as large as a die's body.
-$ring-slot: 72px;
-$ring-gap: $spacing-xs;
-$ring-columns: 11;
-$ring-size: 84%;
-
+// The token rings under the dice (TokenRingRow.tsx), one line from the left, each under a die (`--atlas-line-columns`,
+// appearance-choices.scss): ten rings and the button for more are as many as the dice. A ring lies on the panel as the
+// dice do, lit from the upper left. It leaves the room its outline takes in its slot, so the first ring stands under the
+// edge of the look cards' pictures and over that of the colour swatches.
 .atlas-ring-row {
-  display: flex;
-  justify-content: center;
-  gap: $ring-gap;
+  display: grid;
+  grid-template-columns: var(--atlas-line-columns);
+  justify-content: space-between;
 }
 
 // Only a name for the group: its rings stand in the row beside the button.
@@ -22,7 +18,6 @@ $ring-size: 84%;
 .atlas-ring-row__slot {
   position: relative;
   display: grid;
-  flex: 0 0 min(#{$ring-slot}, calc((100% - #{($ring-columns - 1)} * #{$ring-gap}) / #{$ring-columns}));
   place-items: center;
   aspect-ratio: 1;
 
@@ -34,8 +29,8 @@ $ring-size: 84%;
 
 .atlas-vtt-plugin button.atlas-ring-row__option {
   display: block;
-  width: $ring-size;
-  height: $ring-size;
+  width: calc(100% - #{4 * $border-width-l});
+  height: calc(100% - #{4 * $border-width-l});
   margin: 0;
   padding: 0;
   border: none;

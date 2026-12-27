@@ -37,24 +37,27 @@ async function show(width: number, top: number): Promise<SettingsService> {
   const settings = new SettingsService(app);
   const host = document.body.createDiv({ cls: 'atlas-vtt-plugin' });
   host.style.cssText = `position: fixed; left: 100px; top: ${top - 72}px; width: ${width}px`;
-  render(h(TooltipProvider, null,
+  render(h(TooltipProvider, null, h('div', { className: 'atlas-appearance-choices' },
     h('div', { className: 'atlas-appearance-dice' }, h(DiceColourStrip, { value: 'light', previews: null, onChange: () => undefined })),
-    h(TokenRingRow, { app })), { container: host });
+    h(TokenRingRow, { app }))), { container: host });
   await settled();
   return settings;
 }
 
-it.each([900, 420])('stands on the dice\'s grid in a panel %i px wide, on one line and with every ring round', async (width) => {
+it.each([900, 420])('stands from the left, each ring under a die, in a panel %i px wide whose dice go from edge to edge', async (width) => {
   await show(width, 300);
-  const [die, slots] = [box('.atlas-dice-colour-strip__option'), all('.atlas-ring-row__slot').map((slot) => slot.getBoundingClientRect())];
-  for (const slot of slots) {
-    expect(slot.width).toBeCloseTo(die.width, 0);
+  const [dice, slots] = ['.atlas-dice-colour-strip__option', '.atlas-ring-row__slot'].map((part) => all(part).map((one) => one.getBoundingClientRect())) as [DOMRect[], DOMRect[]];
+  expect(dice[0]!.left).toBeCloseTo(100, 0);
+  expect(dice.at(-1)!.right).toBeCloseTo(100 + width, 0);
+  slots.forEach((slot, index) => {
+    expect(slot.left).toBeCloseTo(dice[index]!.left, 0);
+    expect(slot.width).toBeCloseTo(dice[index]!.width, 0);
     expect(slot.top).toBe(slots[0]!.top);
-  }
+  });
   // As many rings as there are dice but one, whose place the button takes.
   expect(all('.atlas-dice-colour-strip__option')).toHaveLength(RINGS_IN_ROW + 1);
   const ring = box('.atlas-ring-row .atlas-token-ring');
-  expect(ring.width).toBeGreaterThan(die.width * 0.75);
+  expect(ring.width).toBeGreaterThan(dice[0]!.width * 0.75);
   expect(ring.height).toBeCloseTo(ring.width, 0);
 });
 

@@ -143,13 +143,11 @@
 // The look page: its words over the appearance choices, laid out as Appearance settings lay them out. The page is a
 // size container, so the look cards can take the height the rest leaves: what stands around the pictures is
 // $look-around tall (heading and its line, the gaps, the cards' names and notes, the row of switches, the accent's and
-// the ivy's swatches side by side; measured at 1440 x 900) and the dice and rings, two lines of eleven slots each a
-// line's width allows, up to 72px. The cards are as wide as pictures of the rest are at their 480 : 300 ratio, three in
-// a row. In a lower window the dice and rings get smaller first, then the cards, all centred, instead of a scrolling
-// page. A taller translation scrolls the page.
+// the ivy's swatches side by side; measured at 1440 x 900) and the dice and rings, two lines of $look-slot each. The
+// cards are as wide as pictures of the rest are at their 480 : 300 ratio, three in a row. In a lower window the dice and
+// rings get smaller first, then the cards, instead of a scrolling page. A taller translation scrolls the page.
 $look-around: 366px;
-$look-line: 96cqh;
-$look-slots: min(144px, calc((#{$look-line} - #{10 * $spacing-xs}) * 2 / 11));
+$look-slot: min(72px, calc(8.7cqh - 3.6px));
 $look-cards-min: 420px;
 
 .atlas-welcome[data-page='look'] .atlas-welcome__page {
@@ -161,18 +159,14 @@ $look-cards-min: 420px;
 
   .atlas-welcome-text__body { max-width: 46em; }
 
-  .atlas-look-cards {
-    width: 100%;
-    max-width: max(#{$look-cards-min}, calc((100cqh - #{$look-around} - #{$look-slots}) * #{3 * 480 / 300} + #{2 * $spacing-m + 4 * $border-width-l}));
-    margin-inline: auto;
-  }
-
+  // The dice and rings end where the cards do.
+  .atlas-look-cards,
   .atlas-appearance-dice,
   .atlas-ring-row {
-    width: 100%;
-    max-width: $look-line;
-    margin-inline: auto;
+    max-width: max(#{$look-cards-min}, calc((100cqh - #{$look-around} - 2 * #{$look-slot}) * #{3 * 480 / 300} + #{2 * $spacing-m + 4 * $border-width-l}));
   }
+
+  .atlas-appearance-choices { --atlas-line-slot: #{$look-slot}; }
 }
 
 .atlas-welcome-text {
