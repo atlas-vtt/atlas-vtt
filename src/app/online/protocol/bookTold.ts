@@ -17,7 +17,10 @@ const TOLD: readonly unknown[] = ['book', 'book-sheet', 'book-item', 'book-statb
 /** Whether a message of this type carries it. */
 export const isToldType = (t: unknown): boolean => TOLD.includes(t);
 
-export const isAt = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+/** The highest number a book is told by: far above any clock in milliseconds, and far below the largest whole number, so a count may go on from any it was told. */
+export const MAX_AT = 10 ** 15;
+
+export const isAt = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= MAX_AT;
 
 /** A message as read, with the number `value` was sent with where it is one that carries it. */
 export function withAt<M extends { readonly t: string }>(message: M, value: Readonly<Record<string, unknown>>): Told<M> {
