@@ -12,6 +12,9 @@ import type { TokenEntity } from '../../../../src/app/types';
 import type { ViewState } from '../../../../src/app/types/viewState';
 import { createInMemoryApp } from '../../../mocks/inMemoryVault';
 import type { InitiativeRules } from '../../../../src/app/types/initiativeRulesTypes';
+import type { WorkspaceLeaf } from 'obsidian';
+import { PresentedStore } from '../../../../src/app/online/gm/presentedStore.ts';
+import { FakeTabs } from './fakeTable.ts';
 import { fakeLayers } from './fakeAtlasTab.ts';
 import { boundOwnership } from './fakeSeats.ts';
 import { GENERIC_SOURCE } from './gmLighting.ts';
@@ -20,11 +23,15 @@ import { sceneState, shareHarness, token, type ShareHarness } from './shareHarne
 
 const { DiceTool } = (await import(/* @vite-ignore */ DICE_TOOL)) as { DiceTool: DiceToolClass };
 const ANA = 'a'.repeat(20);
+const CAVE = 'Scenes/Cave.atlasmap';
+const HALL = 'Scenes/Hall.atlasmap';
 
 interface Table extends ShareHarness, RealDice {
   readonly store: ViewAtlasStore;
   /** Ana rolls for her hero. */
   roll(changes: Partial<PlayerRoll>): Promise<void>;
+  /** The GM opens another scene in the shared view, where a lich waits for its number; returns the way back to the presented scene as it was saved. */
+  leave(): () => void;
   /** Each combatant: its number (a dash for none) and whose roll it is. */
   tracker(): string[];
 }
@@ -41,7 +48,8 @@ async function table(): Promise<Table> {
   const owners = boundOwnership([{ id: ANA, name: 'Ana' }]);
   owners.welcome([{ id: ANA, name: 'Ana' }]);
   owners.give(['hero'], {}, ANA);
-  const real = store as unknown as ObservedStore;
+  const tabs = new FakeTabs(CAVE);
+  const real = new PresentedStore(store as unknown as ObservedStore, { leaf: {} as WorkspaceLeaf, tabs, tabId: tabs.getState().activeTabId ?? '', filePath: CAVE, name: 'Cave' }, () => undefined);
   const share = shareHarness(real.getState() as SceneState, new Map([['maps/cave.webp', new Uint8Array([1])]]), owners, real);
   const atlas = realDice(DiceTool, { defaultRoll: '1d20', crit: 'natural' }, () => 9.5 / 20);
   share.dice = atlas.dice;
@@ -60,6 +68,16 @@ async function table(): Promise<Table> {
       share.share.receive(ANA, { t: 'roll', scene: mine?.scene ?? '', formula: '+2', token: mine?.tokens[0] ?? null, ...changes });
       await share.settle();
     },
+    leave: () => {
+      const { mapPath, objects, initiative } = store.getState();
+      const lich = token('lich', { x: 105 });
+      tabs.activate(HALL);
+      store.setState({ mapPath: HALL, objects: { ...objects, tokens: { lich } }, initiative: { ...initiative, entries: [{ ...initiativeEntryForToken(lich), id: 'lich-turn' }] } } as Partial<ViewState>);
+      return () => {
+        tabs.activate(CAVE);
+        store.setState({ mapPath, objects, initiative } as Partial<ViewState>);
+      };
+    },
     tracker: () => store.getState().initiative.entries.map((entry) => `${entry.tokenId} ${entry.awaitingInitiative ? '-' : entry.initiative}${entry.rolledBy ? ` ${entry.rolledBy}` : ''}`),
   });
 }
@@ -75,6 +93,40 @@ describe('a player\'s initiative roll and the tracker', () => {
     expect(gm.tracker()).toEqual(['hero 12 Ana', 'ogre -']);
     // What it added breaks ties, as a roll of the GM's does
     expect(gm.store.getState().initiative.entries[0]).toMatchObject({ rolledModifier: 2 });
+  });
+
+  it('waits for its scene where the GM works on another meanwhile, counts once and writes nothing into that one', async () => {
+    const gm = await table();
+    const cave = gm.store.getState();
+    gm.store.getState().askForInitiative(cave.initiative.entries.filter(({ tokenId }) => tokenId === 'hero').map(({ id }) => id));
+    await gm.advance(TOKEN_INTERVAL_MS);
+    const ask = gm.pages.of(ANA).last('mine')?.asks?.[0];
+    const back = gm.leave();
+    expect(gm.tracker()).toEqual(['lich -']);
+    gm.share.receive(ANA, { t: 'roll-answer', scene: gm.pages.of(ANA).last('mine')?.scene ?? '', ask: ask?.id ?? '' });
+    await gm.roll({ flavor: 'Initiative', formula: '+9' });
+    await gm.advance(2000);
+    expect(gm.rolled.map(({ formula }) => formula)).toEqual(['1d20', '1d20+9']);
+    expect(gm.tracker()).toEqual(['lich -']);
+    // Answered, it is asked no more though the tracker does not have it yet
+    expect(gm.pages.of(ANA).last('mine')?.asks).toBeUndefined();
+    back();
+    await gm.advance(100);
+    expect(gm.tracker()).toEqual(['hero 10 Ana', 'ogre -']);
+  });
+
+  it('is not lost where its dice land after the GM went to another scene', async () => {
+    const gm = await table();
+    const landings: (() => void)[] = [];
+    gm.dice!.on('dice-rolled', (result) => void landings.push(holdRoll(result.id)));
+    await gm.roll({ flavor: 'Initiative' });
+    const back = gm.leave();
+    landings.pop()?.();
+    await gm.advance(100);
+    expect(gm.tracker()).toEqual(['lich -']);
+    back();
+    await gm.advance(100);
+    expect(gm.tracker()).toEqual(['hero 12 Ana', 'ogre -']);
   });
 
   it('counts once: rolling again changes nothing, and the GM\'s own number stands and is the GM\'s', async () => {
