@@ -1,3 +1,4 @@
+import { isAssetId } from './asset.ts';
 import { parseGmMessage, type GmMessage } from './game.ts';
 import { PLAYER_ID_PATTERN, playerName } from './identity.ts';
 import { readLevel } from './level.ts';
@@ -6,7 +7,11 @@ import type { FoundEntry } from './log.ts';
 import { SECRET_PATTERN } from './relay.ts';
 import { isRecord } from './shape.ts';
 
-/** How long a saved book is kept after it was last saved. The files it names (maps, images, long texts) are kept as long as any the GM shares, and no longer for being in a book. */
+/**
+ * How long a saved book is kept after it was last used: saved by the GM's Atlas, or opened by its player.
+ * The files it names (maps, images, long texts) are kept as any the GM shares, for the days of the GM's
+ * plan after they were last used: shared by the GM, or shown on a player's page (`UsedAssetsRequest`).
+ */
 export const SAVED_BOOK_DAYS = 180;
 /** The largest saved book, as the UTF-8 bytes of its JSON; linked notes that do not fit are left out. */
 export const MAX_SAVED_BOOK_BYTES = 1_500_000;
@@ -39,7 +44,20 @@ export interface SaveBookRequest {
 /** The body of `POST /api/tables/<code>/book`: a key the player's browser holds, or the player's own code. `have`: the `savedAt` it holds already. */
 export type ReadBookRequest = ({ readonly key: string } | { readonly code: string }) & { readonly have?: number };
 
-/** The answer to it: whose book it is, when it was last saved (the relay's clock), and the book, or null where `have` is that time. `key`: a key that reads this book from now on, for a browser that gave the code. */
+/** The most assets one `UsedAssetsRequest` names. */
+export const MAX_USED_ASSETS = 100;
+
+/**
+ * The body of `POST /api/tables/<code>/book/used`: the assets of their saved book a player's page showed
+ * while no GM was there, from the host or from the browser's own store, so their time begins anew. Ids the
+ * book of this key does not name are passed over. Answered 204, whatever became of them.
+ */
+export interface UsedAssetsRequest {
+  readonly key: string;
+  readonly ids: readonly string[];
+}
+
+/** The answer to a `ReadBookRequest`: whose book it is, when it was last saved (the relay's clock), and the book, or null where `have` is that time. `key`: a key that reads this book from now on, for a browser that gave the code. */
 export interface ReadBookAnswer {
   readonly player: string;
   readonly name: string;
@@ -66,4 +84,14 @@ export function parseReadBookAnswer(value: unknown): ReadBookAnswer | null {
   const book = value.book === null ? null : parseSavedBook(value.book);
   if (name === null || typeof value.savedAt !== 'number' || !Number.isFinite(value.savedAt) || (book === null && value.book !== null)) return null;
   return { player: value.player, name, savedAt: value.savedAt, ...(typeof value.key === 'string' && SECRET_PATTERN.test(value.key) && { key: value.key }), book };
+}
+
+/** Every asset id a value names, wherever it stands in it (`AssetRef.id` beside its `hash`). */
+export function assetIdsOf(value: unknown, ids: Set<string> = new Set()): Set<string> {
+  if (Array.isArray(value)) for (const entry of value) assetIdsOf(entry, ids);
+  else if (isRecord(value)) {
+    if (isAssetId(value.id) && typeof value.hash === 'string') ids.add(value.id);
+    for (const entry of Object.values(value)) assetIdsOf(entry, ids);
+  }
+  return ids;
 }
