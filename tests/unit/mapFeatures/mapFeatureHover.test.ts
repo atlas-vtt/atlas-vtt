@@ -53,6 +53,18 @@ afterEach(() => {
 });
 
 describe('the GM\'s hover label', () => {
+  it('cancels a waiting label without mutating its hidden attribute on every sight change', () => {
+    hover.hover({ x: 50, y: 50 }, null, still);
+    const observer = new MutationObserver(() => {});
+    observer.observe(label()!, { attributeFilter: ['hidden'] });
+    hover.leave();
+    hover.leave();
+    vi.advanceTimersByTime(300);
+    expect(observer.takeRecords()).toHaveLength(0);
+    observer.disconnect();
+    expect(shownText()).toBeNull();
+  });
+
   it('names a feature and its traits after a short hover, beside the pointer, and leaves with the pointer', () => {
     hover.hover({ x: 50, y: 50 }, null, still);
     expect(shownText()).toBeNull();
