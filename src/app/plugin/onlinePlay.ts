@@ -16,6 +16,7 @@ import { onlineDataFile } from '../online/gm/onlineData.ts';
 import type { AtlasSettingSection } from '../settings/settingSections';
 import { campaignQuestGate } from './campaignQuestGate';
 import { campaignWorldMapGate } from './campaignWorldMapGate';
+import { showCampaignMapOnCurtain } from './curtainCampaignMap';
 import { characterRestGate } from './characterRestGate';
 import { characterStatblockGate } from './characterStatblockGate';
 import { vaultNoteLinks } from './vaultNoteLinks';
@@ -40,6 +41,7 @@ export function registerOnlinePlay(plugin: Plugin, account: AtlasAccount): Onlin
     return { settingsSections: () => [], chat: () => null };
   }
   setWorldMapGate(campaignWorldMapGate(plugin.app));
+  plugin.register(showCampaignMapOnCurtain(plugin.app));
   setQuestGate(campaignQuestGate(plugin.app));
   setStatblockGate(characterStatblockGate(plugin.app));
   setRestGate(characterRestGate(plugin.app));

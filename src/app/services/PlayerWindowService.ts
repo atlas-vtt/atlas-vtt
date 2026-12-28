@@ -85,7 +85,7 @@ export class PlayerWindowService {
   private mirrorLoopId = 0;
   /** The set-up screen on the TV and the followers of the players' camera. */
   private readonly glass = new PlayerGlass();
-  /** Whether the curtain is down: players see black until it is lifted, whatever is presented meanwhile. */
+  /** Whether the curtain is down: players see none of the scene until it is lifted, whatever is presented meanwhile. */
   private curtained = false;
   /** Until when the curtain's sheet is on its way down. */
   private curtainFallingUntil = 0;
@@ -254,7 +254,7 @@ export class PlayerWindowService {
   }
 
   /**
-   * Lowers the curtain, so players see black and nothing is rendered for them, or lifts it. It
+   * Lowers the curtain, so players see none of the scene and nothing is rendered for them, or lifts it. It
    * stays down across presents and levels, and in the window's session: a restored window comes
    * back with the curtain down.
    */

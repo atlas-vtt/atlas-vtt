@@ -1,0 +1,116 @@
+import { TFile, type App } from 'obsidian';
+import { readFogEdge, type FogEdge } from '../fog/fogEdge';
+import { FOG_PICTURE_SIDE, shownFogLook, type FogLook } from '../fog/fogLook';
+import { imageToWorld, imageWorldRect, type ImageSize, type MapStretch } from '../grid/mapStretch';
+import { getDomHost } from '../host/dom';
+import { gatedWorldMap, type WorldMapLevel } from '../online/gm/book/worldMapGate.ts';
+import { replayable, type PartlyCovered } from '../online/gm/book/worldMapVeil.ts';
+import { decodeImage, imageMimeType, type DecodedImage } from '../pixi/decodedImage';
+import { fogArtRect } from '../pixi/fog/FogArt';
+import { FogCanvasCompositor } from '../pixi/fog/FogCanvasCompositor';
+import { MosaicCanvasService } from '../pixi/mosaicCanvas/MosaicCanvasService';
+
+/** A map with fog alone over part of it, or with nothing over it: what this picture can show as the table does. */
+type DrawableMap = WorldMapLevel & { readonly veil?: PartlyCovered };
+
+/**
+ * Whether the map can be drawn as players see it. Fog over all of it leaves nothing to show, and a lit
+ * scene shows by its light and by what each player explored, which only its own renderer draws: drawn
+ * without them it would tell players of places they have not seen.
+ */
+function isDrawable(level: WorldMapLevel): level is DrawableMap {
+  const { veil } = level;
+  return veil === undefined || (veil.fog !== null && veil.memory === undefined && veil.light === undefined);
+}
+
+function fileAt(app: App, path: string): TFile | null {
+  const file = app.vault.getAbstractFileByPath(path);
+  return file instanceof TFile ? file : null;
+}
+
+/** Lays the map image on its world, turned and stretched as its scene draws it, on a canvas at `scale` of the world. */
+function drawImage(context: CanvasRenderingContext2D, image: ImageBitmap, size: ImageSize, stretch: MapStretch, scale: number): void {
+  const origin = imageToWorld({ x: 0, y: 0 }, size, stretch);
+  const right = imageToWorld({ x: size.width, y: 0 }, size, stretch);
+  const down = imageToWorld({ x: 0, y: size.height }, size, stretch);
+  context.save();
+  context.setTransform(
+    ((right.x - origin.x) / size.width) * scale, ((right.y - origin.y) / size.width) * scale,
+    ((down.x - origin.x) / size.height) * scale, ((down.y - origin.y) / size.height) * scale,
+    origin.x * scale, origin.y * scale,
+  );
+  context.drawImage(image, 0, 0, size.width, size.height);
+  context.restore();
+}
+
+/** The picture the scene's fog shows; null for plain fog, and where the picture is gone or broken. */
+async function fogPicture(app: App, look: FogLook): Promise<{ image: DecodedImage; look: FogLook & { kind: 'picture' } } | null> {
+  const shown = shownFogLook(look, (path) => fileAt(app, path) !== null);
+  const file = shown.kind === 'picture' ? fileAt(app, shown.path) : null;
+  if (shown.kind !== 'picture' || file === null) return null;
+  try {
+    return { image: await decodeImage(await app.vault.readBinary(file), imageMimeType(file.extension), FOG_PICTURE_SIDE), look: shown };
+  } catch {
+    return null;
+  }
+}
+
+/** Covers `context`, a canvas that shows all of `world`, with the map's fog in its look. */
+async function drawFog(app: App, context: CanvasRenderingContext2D, veil: PartlyCovered, edge: FogEdge, world: ImageSize): Promise<void> {
+  const { width, height } = context.canvas;
+  const bounds = { x: 0, y: 0, ...world };
+  const fog = new FogCanvasCompositor(bounds, undefined, undefined, undefined, { side: Math.max(width, height), pixels: Infinity });
+  try {
+    fog.setEdgeWidth(edge.width, () => bounds);
+    // Fog that cannot be drawn covers the whole canvas
+    fog.composite(replayable(veil.fog));
+    const picture = await fogPicture(app, veil.look);
+    const canvas = fog.getCanvas();
+    const fogContext = canvas.getContext('2d');
+    const pattern = picture && fogContext?.createPattern(picture.image, 'repeat');
+    if (picture && fogContext && pattern) {
+      const [x, y, artWidth, artHeight] = fogArtRect(picture.look.fit, bounds, picture.image);
+      const scale = fog.getScale();
+      pattern.setTransform(new DOMMatrix([(artWidth / picture.image.width) * scale, 0, 0, (artHeight / picture.image.height) * scale, x * scale, y * scale]));
+      fogContext.globalCompositeOperation = 'source-atop';
+      fogContext.fillStyle = pattern;
+      fogContext.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    if (picture && picture.image instanceof ImageBitmap) picture.image.close();
+    context.drawImage(canvas, 0, 0, width, height);
+  } finally {
+    fog.destroy();
+  }
+}
+
+/**
+ * The world map of the campaign being played, the first of several, as players may see it: its image
+ * with its fog over it, `maxSide` pixels at most along its longer side. Null while no campaign is
+ * played, and where it has no world map or none that can be drawn that way (`isDrawable`).
+ */
+export async function campaignMapPicture(app: App, maxSide: number): Promise<HTMLCanvasElement | null> {
+  const tree = await gatedWorldMap();
+  if (tree === null || tree === 'no-image') return null;
+  const first = tree.worlds?.[0] ?? tree.root;
+  const level = tree.levels.find(({ key }) => key === first);
+  const file = level && fileAt(app, level.image);
+  if (!level || !file || !isDrawable(level)) return null;
+
+  const service = MosaicCanvasService.forApp(app);
+  const opened = await service.open(file);
+  try {
+    const size = { width: opened.pyramid.width, height: opened.pyramid.height };
+    const world = imageWorldRect(size, level.stretch);
+    const scale = Math.min(1, maxSide / Math.max(world.width, world.height));
+    const canvas = getDomHost().createCanvas(undefined, { width: Math.max(1, Math.round(world.width * scale)), height: Math.max(1, Math.round(world.height * scale)) });
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    const image = await service.overview(opened.handle, maxSide);
+    drawImage(context, image, size, level.stretch, scale);
+    image.close();
+    if (level.veil) await drawFog(app, context, level.veil, tree.fogEdge ?? readFogEdge(undefined), world);
+    return canvas;
+  } finally {
+    service.close(opened.handle);
+  }
+}

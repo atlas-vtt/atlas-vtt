@@ -1,0 +1,99 @@
+import '../setup/obsidianDom';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { setWorldMapGate, type WorldMapAnswer, type WorldMapLevel } from '../../src/app/online/gm/book/worldMapGate';
+import { coveredWhole, floorFog, veilOf, type VeiledScene } from '../../src/app/online/gm/book/worldMapVeil';
+import { tesseraDatabaseName } from '../../src/app/pixi/mosaicCanvas/indexedDbTesseraBackend';
+import { TesseraDecoderClient } from '../../src/app/pixi/mosaicCanvas/TesseraDecoderClient';
+import { NO_STRETCH } from '../../src/app/grid/mapStretch';
+import { campaignMapPicture } from '../../src/app/services/campaignMapPicture';
+import { fogRectangle } from '../helpers/fogOperations';
+import { createInMemoryApp } from '../mocks/inMemoryVault';
+
+/** The campaign's map as the player window's curtain shows it: read by the real tessera worker, under the fog players see. */
+
+const WORLD = 'atlas-vtt/assets/World.png';
+const COAST = 'atlas-vtt/assets/Coast.png';
+const FOG_ART = 'atlas-vtt/assets/Parchment.png';
+const SIZE = { width: 800, height: 400 };
+
+async function painted(left: string, right: string): Promise<ArrayBuffer> {
+  const canvas = new OffscreenCanvas(SIZE.width, SIZE.height);
+  const context = canvas.getContext('2d')!;
+  context.fillStyle = left;
+  context.fillRect(0, 0, SIZE.width / 2, SIZE.height);
+  context.fillStyle = right;
+  context.fillRect(SIZE.width / 2, 0, SIZE.width / 2, SIZE.height);
+  return (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer();
+}
+
+const { app } = createInMemoryApp({ files: { [WORLD]: 'world', [COAST]: 'coast', [FOG_ART]: 'fog' } });
+(app as unknown as { appId: string }).appId = `campaign-map-${Date.now()}`;
+const bytes: Record<string, Promise<ArrayBuffer>> = {
+  [WORLD]: painted('#ff0000', '#00ff00'), [COAST]: painted('#0000ff', '#0000ff'), [FOG_ART]: painted('#ffff00', '#ffff00'),
+};
+app.vault.readBinary = async (file): Promise<ArrayBuffer> => (await bytes[file.path]!).slice(0);
+
+afterEach(() => setWorldMapGate(null));
+afterAll(() => {
+  TesseraDecoderClient.release(app);
+  indexedDB.deleteDatabase(tesseraDatabaseName(app.appId));
+});
+
+const level = (changes: Partial<WorldMapLevel> = {}): WorldMapLevel => ({ key: 'world', title: 'World', image: WORLD, stretch: NO_STRETCH, entrances: [], ...changes });
+const played = (answer: WorldMapAnswer): void => setWorldMapGate({ worldMap: async () => answer, onChange: () => () => undefined });
+const tree = (...levels: WorldMapLevel[]): WorldMapAnswer => ({ root: 'world', levels, fogEdge: { style: 'soft', width: 0 } });
+
+/** Fog over the left quarter of the map's world, `state` more of the scene file. */
+function fogged(state: Record<string, unknown> = {}, sight?: 'all'): WorldMapLevel['veil'] {
+  const scene: VeiledScene = { state: { objects: { fog: { paint: fogRectangle({ width: SIZE.width / 4, height: SIZE.height }) } }, ...state }, levels: undefined };
+  return veilOf(scene, null, floorFog(scene, null), {}, sight);
+}
+
+const at = (canvas: HTMLCanvasElement | null, x: number, y = 0.5): number[] => {
+  const { data } = canvas!.getContext('2d')!.getImageData(Math.floor(canvas!.width * x), Math.floor(canvas!.height * y), 1, 1);
+  return [...data].slice(0, 3);
+};
+const [RED, GREEN, BLUE, YELLOW, BLACK] = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [0, 0, 0]];
+
+describe('the campaign map on the curtain', () => {
+  it('is the whole map, no larger than asked', async () => {
+    played(tree(level()));
+    const picture = await campaignMapPicture(app, 400);
+    expect([picture!.width, picture!.height]).toEqual([400, 200]);
+    expect([at(picture, 0.25), at(picture, 0.75)]).toEqual([RED, GREEN]);
+  });
+
+  it('is the first of several in the GM\'s order', async () => {
+    played({ root: 'world', worlds: ['coast', 'world'], levels: [level(), level({ key: 'coast', image: COAST })] });
+    expect(at(await campaignMapPicture(app, 400), 0.75)).toEqual(BLUE);
+  });
+
+  it('lies as its scene stretches it, with the fog of its world over it', async () => {
+    played(tree(level({ stretch: { x: 1.5, y: 1 }, veil: fogged() })));
+    const picture = await campaignMapPicture(app, 600);
+    expect([picture!.width, picture!.height]).toEqual([600, 200]);
+    // The fog ends at 200 of the world's 1200, where the image's half lies at 600
+    expect([0.02, 0.15, 0.2, 0.48, 0.52].map((x) => at(picture, x))).toEqual([BLACK, BLACK, RED, RED, GREEN]);
+  });
+
+  it('shows the picture the GM gave the fog, and never the map under it', async () => {
+    played(tree(level({ veil: fogged({ fogLook: { picture: FOG_ART, fit: 'stretch' } }) })));
+    const picture = await campaignMapPicture(app, 800);
+    expect([0.05, 0.2, 0.3, 0.75].map((x) => at(picture, x))).toEqual([YELLOW, YELLOW, RED, GREEN]);
+  });
+
+  it('keeps the fog black where its picture is gone', async () => {
+    played(tree(level({ veil: fogged({ fogLook: { picture: 'Gone.png', fit: 'stretch' } }) })));
+    expect(at(await campaignMapPicture(app, 800), 0.1)).toEqual(BLACK);
+  });
+
+  it('is none without a campaign, without a map to show, and where players may not see it as it is drawn', async () => {
+    const veil = fogged()!;
+    const lit = { lighting: { enabled: true, ambient: 0.2 } };
+    const answers: WorldMapAnswer[] = [null, 'no-image', tree(level({ image: 'Gone.png' })), tree(level({ veil: coveredWhole(veil) })), tree(level({ veil: fogged(lit, 'all') }))];
+    for (const answer of answers) {
+      played(answer);
+      expect(await campaignMapPicture(app, 400)).toBeNull();
+    }
+  });
+});

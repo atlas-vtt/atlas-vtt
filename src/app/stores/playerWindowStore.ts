@@ -15,8 +15,8 @@ export interface PlayerWindowState {
   /** Whether a display other than the main Obsidian window's exists, for the TV; read while the player window is open, false while it is closed. */
   secondDisplay: boolean;
   /**
-   * Whether the curtain is down: the player window shows black (`PlayerWindowService.setCurtain`).
-   * A fact of the window for now; online play could read it to black out its players too.
+   * Whether the curtain is down: the player window shows black (`PlayerWindowService.setCurtain`), or
+   * the played campaign's world map (`curtainCampaignMap.ts`).
    */
   curtain: boolean;
   /** Whether the player window shows an image handed out to players (`ImageDisplayService`). */
