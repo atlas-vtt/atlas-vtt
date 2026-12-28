@@ -14,6 +14,16 @@ describe('onlyPlacesDiffer', () => {
     expect(onlyPlacesDiffer(before, { a: { ...a, x: 70, y: 140 }, b })).toBe(true);
   });
 
+  it('shares a move across cards without hiding changes against a different snapshot', () => {
+    const start = Object.freeze({ a, b });
+    const moved = Object.freeze({ a: { ...a, x: 70 }, b });
+    const wounded = Object.freeze({ a: { ...a, conditions: ['wounded'] }, b });
+    expect(onlyPlacesDiffer(start, moved)).toBe(true);
+    expect(onlyPlacesDiffer(start, moved)).toBe(true);
+    expect(onlyPlacesDiffer(start, wounded)).toBe(false);
+    expect(onlyPlacesDiffer(wounded, moved)).toBe(false);
+  });
+
   it('sees every other change', () => {
     expect(onlyPlacesDiffer(before, { a: { ...a, x: 70, imagePath: 'other.png' }, b })).toBe(false);
     expect(onlyPlacesDiffer(before, { a: { ...a, conditions: ['prone'] }, b })).toBe(false);

@@ -7,8 +7,14 @@ type Tokens = Record<string, TokenEntity>;
 
 const NO_TOKENS: Tokens = {};
 
+// The tracker and each of its cards compare the same pair of Immer snapshots.
+// Neither the start of a drag nor a step along it should keep the other alive.
+const moves = new WeakMap<Tokens, WeakSet<Tokens>>();
+
 /** Whether `next` holds the tokens of `previous` and differs from it in nothing but where they stand (`x`, `y`). */
 export function onlyPlacesDiffer(previous: Readonly<Tokens>, next: Readonly<Tokens>): boolean {
+  const known = moves.get(previous);
+  if (known?.has(next)) return true;
   const ids = Object.keys(next);
   if (ids.length !== Object.keys(previous).length) return false;
   for (const id of ids) {
@@ -25,6 +31,10 @@ export function onlyPlacesDiffer(previous: Readonly<Tokens>, next: Readonly<Toke
       const [keyBefore, valueBefore] = was[i]!;
       if (key !== keyBefore || (value !== valueBefore && key !== 'x' && key !== 'y')) return false;
     }
+  }
+  if (Object.isFrozen(previous) && Object.isFrozen(next)) {
+    if (known) known.add(next);
+    else moves.set(previous, new WeakSet([next]));
   }
   return true;
 }
