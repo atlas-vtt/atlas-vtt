@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useAtlasStore, useViewStoreHook } from '../react/ViewStoreContext';
+import { useTokensIgnoringPlaces } from '../react/hooks/useTokensIgnoringPlaces';
 import type { TokenEntity } from '../types';
 import type { InitiativeEntry } from '../types/initiativeTypes';
 import { entryToken } from './party';
@@ -54,11 +55,9 @@ export function useInitiativeTokenSync(tokens: Record<string, TokenEntity>, entr
   }, [tokens, entries, updateInitiativeEntry]);
 }
 
-const NO_TOKENS: Record<string, TokenEntity> = {};
-
 /** Keeps the entries in step with their tokens, drawn or not: the tracker itself reads tokens only while it is drawn. */
 export function InitiativeTokenSync(): null {
-  const tokens = useAtlasStore((s) => s.objects?.tokens) ?? NO_TOKENS;
+  const tokens = useTokensIgnoringPlaces();
   const entries = useAtlasStore((s) => s.initiative.entries);
   useInitiativeTokenSync(tokens, entries);
   return null;

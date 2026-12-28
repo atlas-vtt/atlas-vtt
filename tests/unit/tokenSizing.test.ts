@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { computeTokenPixelSize, resizedTokenSize, tokenDiameterInCells, tokenSizeFromCreatureSize } from '../../src/app/pixi/token-renderer/tokenSizing';
+import { getTokenRingOuterDiameter } from '../../src/app/pixi/token-renderer/tokenRingMetrics';
+import { computeTokenPixelSize, computeTokenStrokeWidth, resizedTokenSize, tokenDiameterInCells, tokenSizeFromCreatureSize } from '../../src/app/pixi/token-renderer/tokenSizing';
 import { TOKEN_SIZE_OPTIONS } from '../../src/app/pixi/token-renderer/tokenSizeOptions';
 
 describe('token size options', () => {
@@ -19,10 +20,11 @@ describe('token size options', () => {
     expect(tokenSizeFromCreatureSize(undefined)).toBeUndefined();
   });
 
-  it.each([35, 70, 140])('renders Small and Tiny at 75%% and 50%% of Medium on a %s px grid', (gridSize) => {
-    const medium = computeTokenPixelSize(gridSize, 1);
-    expect(computeTokenPixelSize(gridSize, 0.875)).toBe(medium * 0.75);
-    expect(computeTokenPixelSize(gridSize, 0.75)).toBe(medium * 0.5);
+  it.each([35, 70, 140])('fills its cells to their edge with its ring, at every size, on a %s px grid', (gridSize) => {
+    for (const { size } of [...TOKEN_SIZE_OPTIONS, { size: 5 }]) {
+      const ring = getTokenRingOuterDiameter(computeTokenPixelSize(gridSize, size), computeTokenStrokeWidth(gridSize));
+      expect(ring).toBe(gridSize * tokenDiameterInCells(size));
+    }
   });
 
   it('lets handles shrink through Small to Tiny, grow back, and retain the existing upper limit', () => {

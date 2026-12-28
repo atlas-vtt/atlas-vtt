@@ -1,8 +1,8 @@
 /**
  * Shared token sizing derived from the grid cell size.
  *
- * A size-1 token fills one cell minus a stroke inset on each side, where its ring is
- * drawn (unframed art covers the inset instead). On hex grids
+ * A token fills its cells minus one stroke inset on each side, whatever its size, where its
+ * ring is drawn (unframed art covers the inset instead). On hex grids
  * the cell size is the flat-to-flat distance, so the same formula fits the
  * hex's inscribed circle. The stored multiplier n gives a diameter of (2n - 1)
  * cells; Small uses a smaller image in one cell, Tiny fits a quarter-cell.
@@ -53,8 +53,7 @@ export function tokenSizeFromStatblock(fields: Readonly<Record<string, unknown>>
 
 /** Token sprite diameter in pixels for a token covering `sizeInCells` cells. */
 export function computeTokenPixelSize(gridSize: number, sizeInCells: number): number {
-  const strokeWidth = computeTokenStrokeWidth(gridSize);
-  return (gridSize - 2 * strokeWidth) * tokenDiameterInCells(sizeInCells);
+  return gridSize * tokenDiameterInCells(sizeInCells) - 2 * computeTokenStrokeWidth(gridSize);
 }
 
 /** Where a token's art lies, in world pixels: the box around its disc, and the disc's radius. */

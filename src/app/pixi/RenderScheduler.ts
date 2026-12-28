@@ -17,6 +17,8 @@ export const BEFORE_RENDER_ORDER = {
   playerFrame: 0,
   /** The levels below the view seen through its openings, drawn for the GM's own render (`LevelsBelow`). */
   levelsBelow: 1,
+  /** Soft weather (`mist`, `clouds`) cached offscreen before the canvas renders (`SoftWeatherCache`). */
+  weather: 2,
 } as const;
 
 interface Hook {

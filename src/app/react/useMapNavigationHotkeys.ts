@@ -22,7 +22,7 @@ function stepLevel(store: ViewAtlasStore, step: 1 | -1): void {
 export function useMapNavigationHotkeys(view: AtlasView | null, store: ViewAtlasStore, settings: SettingsService | undefined): void {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
-      if (!canRunMapHotkeys(e, view?.viewId)) return;
+      if (e.repeat || !canRunMapHotkeys(e, view?.viewId)) return;
 
       if (!store.getState().isPlayerView && (matchesMapHotkey(e, 'levelUp', settings) || matchesMapHotkey(e, 'levelDown', settings))) {
         e.preventDefault();

@@ -1270,6 +1270,7 @@ export class TokenRenderer {
   }
 
   public destroy(): void {
+    this.interactionController.showLastMove();
     this.isDestroyed = true;
     for (const stop of this.stopRedrawingResources) stop();
     this.stopDrawingForAudience();
@@ -1281,7 +1282,6 @@ export class TokenRenderer {
     // Unsubscribe from store
     this._unsubscribeFromStore?.();
     this._unsubscribeFromViewport?.();
-    
     // Clean up sync service
     this.syncService.destroyAll();
     

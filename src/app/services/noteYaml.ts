@@ -8,7 +8,7 @@
  */
 
 import { parseYaml } from 'obsidian';
-import { Parser, parseDocument, type CST, type Document, type DocumentOptions, type ParseOptions } from 'yaml';
+import { LineCounter, Parser, YAMLParseError, isScalar, parseDocument, visit, type CST, type Document, type DocumentOptions, type ParseOptions } from 'yaml';
 
 /**
  * The `yaml` library's node guards, node classes and types, for code that edits a note's
@@ -24,13 +24,11 @@ export const NOTE_YAML_LIMITS = {
    * every spell and feature passes 32 thousand.
    */
   characters: 128 * 1024,
-  /**
-   * Keys of one text, counted by what may end or part them (`marksOfKeys`). The parser compares every
-   * key of a map with the ones before it, so its cost grows with their square. The longest sheets hold
-   * about 3 thousand such marks, commas and colons of their prose among them.
-   */
-  keys: 6 * 1024,
-  /** Aliases of the anchors of one text. Statblocks use neither. */
+  /** Up to this length a text costs little whatever it holds; a longer one is read by `readLong`. */
+  short: 32 * 1024,
+  /** Keys of a longer text's one map; of several, as many as cost the same to compare. A sheet's largest has some hundred. */
+  keys: 4 * 1024,
+  /** Aliases of the anchors of one short text; a longer one may have none. Statblocks use neither. */
   aliases: 16,
 } as const;
 
@@ -99,35 +97,69 @@ export function aliasesOfAnchors(text: string): number {
   return aliases.filter((name) => anchors.has(name)).length;
 }
 
-/** At least as many as the keys of a text: each takes a `:`, a `?` before it, or, in a flow map, a comma. */
-function marksOfKeys(text: string): number {
-  let marks = 0;
-  for (let index = 0; index < text.length; index++) {
-    const character = text.charAt(index);
-    if (character === ':' || character === ',' || character === '?') marks += 1;
-  }
-  return marks;
+/** Whether a text's length and aliases are within `NOTE_YAML_LIMITS`; `readLong` tells the rest. */
+function withinNoteYamlLimits(text: string): boolean {
+  const aliases = text.length > NOTE_YAML_LIMITS.short ? 0 : NOTE_YAML_LIMITS.aliases;
+  return text.length <= NOTE_YAML_LIMITS.characters && aliasesOfAnchors(text) <= aliases;
 }
 
-/** Whether a text is within `NOTE_YAML_LIMITS`: what Atlas reads as YAML. */
-export function withinNoteYamlLimits(text: string): boolean {
-  return text.length <= NOTE_YAML_LIMITS.characters && marksOfKeys(text) <= NOTE_YAML_LIMITS.keys
-    && aliasesOfAnchors(text) <= NOTE_YAML_LIMITS.aliases;
+/**
+ * The document of a long text, at a cost that grows with its length; null for one that is more than
+ * plain YAML: another version of it, a tag beyond its own core, a list or map as a key, or more keys
+ * than `NOTE_YAML_LIMITS.keys` allows. Those are what a parser spends seconds on, and no statblock has them. By itself it also
+ * compares every key of a map with the ones before it and reads the line of every error again. Both
+ * are switched off here: a key held twice is found in one pass, and only the first error, the one
+ * that is told, gets its line.
+ */
+function readLong(text: string, options?: ParseOptions & DocumentOptions): Document.Parsed | null {
+  // The parser takes a line for a directive also behind a byte order mark.
+  if (/^\uFEFF*%YAML/m.test(text) || options?.version === '1.1') return null;
+  const lineCounter = new LineCounter();
+  const doc = parseDocument(text, { ...options, resolveKnownTags: false, uniqueKeys: false, prettyErrors: false, lineCounter });
+  // A text with errors is refused for them: its tags and maps need no look.
+  if (doc.errors.length === 0) {
+    if (doc.warnings.length > 0) return null;
+    let compared = 0;
+    let plainKeys = true;
+    visit(doc, {
+      Map(_key, map) {
+        compared += map.items.length ** 2;
+        plainKeys &&= map.items.every(({ key }) => isScalar(key));
+        const seen = new Set<unknown>();
+        const twice = map.items.find(({ key }) => isScalar(key) && (seen.has(key.value) || !seen.add(key.value)))?.key;
+        if (isScalar(twice)) doc.errors.push(new YAMLParseError([twice.range?.[0] ?? 0, twice.range?.[1] ?? 0], 'DUPLICATE_KEY', 'Map keys must be unique'));
+        return twice ? visit.BREAK : undefined;
+      },
+    });
+    if (!plainKeys || compared > NOTE_YAML_LIMITS.keys ** 2) return null;
+  }
+  const [first] = doc.errors;
+  if (first) first.linePos = [lineCounter.linePos(first.pos[0])];
+  return doc;
 }
 
 /**
  * Parses YAML that a note, a base or a bundle holds: the one way such text reaches the parser.
  * A text beyond `NOTE_YAML_LIMITS` is refused as a text that is no YAML is: this throws, and the
- * caller does what it does for any text it cannot parse.
+ * caller does what it does for any text it cannot parse. Obsidian's parser takes no options, so a
+ * long text reaches it only once it is known to be plain YAML without errors.
  */
 export function parseNoteYaml(text: string): unknown {
-  if (!withinNoteYamlLimits(text)) throw new Error('The text is beyond what Atlas reads as YAML.');
+  const checked = text.length > NOTE_YAML_LIMITS.short ? parseNoteYamlDocument(text) : undefined;
+  if (checked === null || !withinNoteYamlLimits(text)) throw new Error('The text is beyond what Atlas reads as YAML.');
+  if (checked?.errors[0]) throw checked.errors[0];
   return parseYaml(text);
 }
 
-/** The document a text parses to, its nodes, source tokens and errors; null for a text beyond `NOTE_YAML_LIMITS`. */
+/** The document a text parses to, its nodes, source tokens and errors; null for a text beyond what Atlas reads as YAML, or nested too deep to read. */
 export function parseNoteYamlDocument(text: string, options?: ParseOptions & DocumentOptions): Document.Parsed | null {
-  return withinNoteYamlLimits(text) ? parseDocument(text, options) : null;
+  if (!withinNoteYamlLimits(text)) return null;
+  try {
+    return text.length > NOTE_YAML_LIMITS.short ? readLong(text, options) : parseDocument(text, options);
+  } catch {
+    // Lists in lists in lists, thousands deep: the parser ran out of stack.
+    return null;
+  }
 }
 
 /** The text's top-level source tokens. Reading tokens follows no alias, so it needs no limits. */

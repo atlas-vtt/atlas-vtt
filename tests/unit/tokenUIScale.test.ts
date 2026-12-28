@@ -31,7 +31,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 describe('token UI scale', () => {
   it('keeps a medium token on a 70px grid at the design size and grows linearly with the token', () => {
     expect(tokenUIScale(medium)).toBe(1);
-    expect(tokenUIScale(gargantuan)).toBe(4);
+    expect(tokenUIScale(4 * medium)).toBe(4);
   });
 
   /** Screen size of 64 units of a selected token's UI: SELECTED_TOKEN_UI_SCREEN_SCALE × 64. */

@@ -115,7 +115,7 @@ export class Roof {
 
   /** Follows `scene`; returns whether anything changed (a render is asked for then). Nothing is worked out while it is as before. */
   update(scene: RoofScene): boolean {
-    if (this.destroyed) return false;
+    if (this.destroyed || (scene.foreground === null && this.wanted === null)) return false;
     const inputs = inputsOf(scene, this.read);
     if (inputs.length === this.inputs.length && inputs.every((input, i) => sameInput(input, this.inputs[i]))) return false;
     this.inputs = inputs;
@@ -189,6 +189,9 @@ export class Roof {
     this.gmFaded = NO_FADED;
     this.layer.setPieces(null, null);
     if (!foreground) {
+      // The next roof may belong to another scene. Release the old pieces and sight now.
+      this.inputs = [];
+      this.followLight(null);
       void this.image.load(null, gridSize);
       return;
     }
