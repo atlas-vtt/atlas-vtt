@@ -74,6 +74,7 @@
 
 ## Fixed
 
+- **Large tokens fill their squares:** The ring of a 2×2, 3×3 or 4×4 token reaches the edge of its squares, as a 1×1 token's does, and four tiny tokens fit in one square.
 - **Walls while you peek:** Hold H while you drag a token and it stops at walls, as in the players' view.
 - **Token size in the asset manager:** Horns, ears and other details can peek past the ring without shrinking the token or moving it off centre.
 - **Dice in a window out of sight:** The sound of a roll's result comes as the dice land, no longer seconds late when Atlas or a player's page is on another workspace, behind other windows or slow to draw.

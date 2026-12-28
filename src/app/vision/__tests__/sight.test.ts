@@ -306,9 +306,9 @@ describe('vision cones', () => {
 
   it('takes its own space from the token\'s size', () => {
     const viewer = (size?: number): TokenEntity => ({ ...token('v', 0, 0, { enabled: true, angle: 90 }), ...(size !== undefined && { size }) });
-    // A medium token on a 70 px grid is 62 px across, a large one twice that.
+    // A medium token on a 70 px grid is 62 px across within its ring, a large one 132.
     expect(sightSources({ v: viewer() }, scale, bounds)[0]!.cone!.apex).toBe(31);
-    expect(sightSources({ v: viewer(1.5) }, scale, bounds)[0]!.cone!.apex).toBe(62);
+    expect(sightSources({ v: viewer(1.5) }, scale, bounds)[0]!.cone!.apex).toBe(66);
     const cache = new SightCache();
     const walls = [wall];
     const first = sightPolygon(computeSight(sightSources({ v: viewer() }, scale, bounds), walls, cache));
