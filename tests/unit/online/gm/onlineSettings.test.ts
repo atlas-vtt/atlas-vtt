@@ -34,8 +34,8 @@ describe('online play\'s settings data', () => {
   it('keeps the saved books still to be deleted, and none it cannot read', () => {
     const code = 'a'.repeat(26);
     const player = 'b'.repeat(20);
-    const read = readSettings({ bookDeletes: [{ code, at: 5 }, { code, player, at: 6 }, { code: 'short', at: 7 }, { code, player: 'Ana', at: 8 }, { code, at: 'soon' }, 'x'] });
-    expect(read.bookDeletes).toEqual([{ code, at: 5 }, { code, player, at: 6 }]);
+    const read = readSettings({ bookDeletes: [{ code, account: 'one' }, { code, player, account: 'one' }, { code }, { code: 'short', account: 'one' }, { code, player: 'Ana' }, { code, account: 7 }, 'x'] });
+    expect(read.bookDeletes).toEqual([{ code, account: 'one' }, { code, player, account: 'one' }, { code }]);
     expect(readSettings({ bookDeletes: 'all' }).bookDeletes).toEqual([]);
   });
 });
