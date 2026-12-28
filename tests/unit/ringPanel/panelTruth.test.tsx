@@ -24,7 +24,7 @@ describe('what the background row tells', () => {
     const tokens = [value(goblin), value(orc)];
     expect(shared(tokens, 'background')).not.toBe(MIXED);
     row(shared(tokens, 'background'));
-    expect(screen.getByRole('button', { name: 'Sage vellum' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Sage' }).getAttribute('aria-pressed')).toBe('true');
     // Vellum by itself and vellum chosen in the art's colour are the same choice; a vellum and none are not.
     expect(shared([value(auto), value({ picture: 'atlas:vellum', vellum: true })], 'background')).not.toBe(MIXED);
     expect(shared([value(goblin), value(null)], 'background')).toBe(MIXED);
@@ -39,12 +39,12 @@ describe('what the background row tells', () => {
     expect(previewPanelValue({ look: chosen, showRing: false }, false, null).background).toEqual(goblin);
     row(previewPanelValue({ look, showRing: false }, false, null).background);
     expect(screen.getByRole('button', { name: 'None' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Vellum in the art\'s colour' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Automatic' }).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('greys the colour of one\'s own with the other vellums where none can show, and says why where it is pointed at', () => {
     const onChange = row(undefined, 'The art fills the opening: nothing behind it shows');
-    const own = screen.getByLabelText('Vellum in your colour', { selector: 'input' });
+    const own = screen.getByLabelText('Custom colour', { selector: 'input' });
     expect(document.getElementById(own.getAttribute('aria-describedby') ?? '')?.textContent).toBe('The art fills the opening: nothing behind it shows');
     expect(own.closest('.atlas-swatch')!.className).toContain('atlas-look-swatch--off');
     // Still reachable by keyboard, so its tooltip tells why; it chooses nothing.

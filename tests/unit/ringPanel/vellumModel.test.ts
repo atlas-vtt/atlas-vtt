@@ -86,15 +86,15 @@ describe('the panel\'s vellum', () => {
     expect(noVellumOf([undefined], art(true))).toBeNull();
     expect(noVellumOf([read('see-through')], art(false))).toBeNull();
     expect(noVellumOf([read('paper')], art(true))).toBeNull();
-    expect(noVellumOf([read('paper')], art(false))).toBe('Only see-through art shows vellum here');
+    expect(noVellumOf([read('paper')], art(false))).toBe('Only see-through art shows a background here');
     expect(noVellumOf([read('opaque')], art(true))).toBe('The art fills the opening: nothing behind it shows');
     expect(noVellumOf([read('opaque'), read('see-through')], art(true, 2))).toBeNull();
-    expect(noVellumOf([], undefined)).toBe('Only see-through art shows vellum here');
+    expect(noVellumOf([], undefined)).toBe('Only see-through art shows a background here');
   });
 
   it('is refused for art that cannot be read, once it turns out so', () => {
     const art = { tokens: [{ source: { key: 'https://example.com/goblin.png', load: () => Promise.reject(new Error('not in the vault')) }, shown: () => shown({ ring: IRON_RING_ID }) }], cutsPaper: false };
-    expect(noVellumOf([null], art)).toBe('Only see-through art shows vellum here');
+    expect(noVellumOf([null], art)).toBe('Only see-through art shows a background here');
   });
 });
 

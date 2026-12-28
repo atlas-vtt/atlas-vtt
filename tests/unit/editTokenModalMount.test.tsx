@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GENERIC_LIGHT_PRESETS } from '../../src/app/gameSystems/lightPresets/generic';
 import { GENERIC_SENSES } from '../../src/app/gameSystems/senses/generic';
@@ -237,7 +237,7 @@ describe('openEditTokenModal: the carried light', () => {
   it('leaves Enter on the colour cell to the colour picker', () => {
     const { saved } = open({ light: emissionOf(torch) });
     fireEvent.click(screen.getByRole('button', { name: 'Arcane blue' }));
-    fireEvent.keyDown(screen.getByLabelText('Custom colour'), { key: 'Enter' });
+    fireEvent.keyDown(within(screen.getByRole('group', { name: 'Colour' })).getByLabelText('Custom colour'), { key: 'Enter' });
     expect(screen.getByText('Edit token')).toBeTruthy();
     expect(saved().light).toEqual(emissionOf(torch));
   });
