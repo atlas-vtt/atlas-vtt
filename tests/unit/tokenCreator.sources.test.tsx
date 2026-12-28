@@ -35,7 +35,7 @@ it('stages statblocks beside uploads and applies ring and tag edits to the same 
   const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} /></AtlasUIContext.Provider>);
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['art'], 'Wolf.png', { type: 'image/png' })] } });
   await screen.findByDisplayValue('Wolf');
-  fireEvent.click(screen.getByRole('button', { name: 'Choose statblock notes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Statblock notes' }));
   await screen.findByLabelText('System / layout');
   expect(fake.scan).toHaveBeenCalledWith(expect.any(AbortSignal), expect.any(Function), 'default');
   fireEvent.click(screen.getByRole('button', { name: 'Add 1 to import' }));
@@ -56,7 +56,8 @@ it('stages statblocks beside uploads and applies ring and tag edits to the same 
   expect(screen.getAllByRole('radio', { checked: true }).filter((tile) => tile.closest('.atlas-ring-tiles'))).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Blue' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Select Wolf' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Enemy' }));
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Add tags' }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Enemy' }));
   fireEvent.click(screen.getByRole('button', { name: /Create.*↵/ }));
   await waitFor(() => expect(fake.save).toHaveBeenCalled());
   const queued = fake.save.mock.lastCall![0].previews;
@@ -66,6 +67,32 @@ it('stages statblocks beside uploads and applies ring and tag edits to the same 
   ]);
 });
 
+it('shows the size and zoom the selected cards have, says where they differ, and gives all of them a change', async () => {
+  const { app } = createInMemoryApp();
+  app.workspace = { trigger: vi.fn(), onLayoutReady: vi.fn() };
+  const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} /></AtlasUIContext.Provider>);
+  const rail = container.querySelector<HTMLElement>('.atlas-token-creator__rail')!;
+  const shown = (): (string | null | undefined)[] => ['.atlas-setting-dropdown', '.atlas-token-creator__value'].map((part) => rail.querySelector(part)?.textContent);
+  const group = [...rail.querySelectorAll('.atlas-token-creator__group')].at(-1)!;
+  // Nothing to change yet: the controls stand there greyed out.
+  expect(group.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: ['Wolf', 'Bear'].map((name) => new File(['art'], `${name}.png`, { type: 'image/png' })) } });
+  await screen.findByDisplayValue('Bear');
+  await waitFor(() => expect(container.querySelectorAll('.atlas-token-card__busy')).toHaveLength(0));
+  expect(group.getAttribute('aria-disabled')).toBeNull();
+  expect(shown()).toEqual(['Medium (1×1)', '100%']);
+  fireEvent.click(container.querySelectorAll('.atlas-token-card__zoom-btn')[1]!);
+  await waitFor(() => expect(shown()).toEqual(['Medium (1×1)', 'Mixed']));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Bear' }));
+  const one = shown()[1];
+  expect(one).not.toBe('100%');
+  expect(one).not.toBe('Mixed');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Bear' }));
+  fireEvent.click([...rail.querySelectorAll('.atlas-token-creator__slider-row .btn')].at(-1)!);
+  await waitFor(() => expect(shown()[1]).toMatch(/%$/));
+  expect(new Set([...container.querySelectorAll('.atlas-token-card__zoom-value')].map((value) => value.textContent))).toEqual(new Set([shown()[1]]));
+});
+
 it('preserves edited tags and ring choice when replacing a token image', async () => {
   const { app } = createInMemoryApp();
   app.workspace = { trigger: vi.fn() };
@@ -73,7 +100,7 @@ it('preserves edited tags and ring choice when replacing a token image', async (
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [new File(['art'], 'Replacement.png', { type: 'image/png' })] } });
   await waitFor(() => expect(container.querySelector('.atlas-token-card__pending')).toBeNull());
   await waitFor(() => expect(screen.getByRole('radio', { name: 'No ring' }).getAttribute('aria-checked')).toBe('true'));
-  expect(screen.getByRole('button', { name: 'Enemy' }).getAttribute('aria-pressed')).toBe('true');
+  expect([...container.querySelectorAll('.atlas-token-creator__chip')].map((chip) => chip.textContent)).toEqual(['Enemy']);
 });
 
 it.each([
@@ -129,13 +156,13 @@ it('makes maps of vault images through the same preview cards as uploads', async
   app.workspace = { trigger: vi.fn() };
   const { container } = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen mode="map" onClose={vi.fn()} /></AtlasUIContext.Provider>);
   expect(screen.queryByRole('button', { name: 'Fantasy Statblocks' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Choose from vault' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Vault images' }));
   expect(screen.queryByRole('checkbox', { name: 'Select cave' })).toBeNull();
   fireEvent.click(screen.getByRole('checkbox', { name: 'Select Cave' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add 1 to import' }));
   await screen.findByDisplayValue('Cave');
   expect(container.querySelectorAll('.atlas-token-card')).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Choose from vault' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Vault images' }));
   expect((screen.getByRole('checkbox', { name: 'Select Cave' }) as HTMLInputElement).disabled).toBe(true);
 });
 

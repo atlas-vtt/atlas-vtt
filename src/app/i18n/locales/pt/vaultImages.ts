@@ -1,8 +1,6 @@
 import type { Translation } from '../../types';
 
 export const vaultImages: Translation = {
-  'vaultImages.source': 'Escolher do cofre',
-  'vaultImages.hint': 'Adicione imagens que já estão no seu cofre aos mesmos cartões de prévia das imagens enviadas. Seus arquivos ficam onde estão.',
   'vaultImages.intro.token': 'Escolha imagens do seu cofre para criar tokens. Recorte, aplique anel e dê nome a elas nos cartões de prévia.',
   'vaultImages.intro.map': 'Escolha imagens do seu cofre para criar mapas. Dê nome a elas nos cartões de prévia.',
   'vaultImages.list': 'Imagens do cofre',

@@ -16,6 +16,8 @@ import { dialogOverlayMotion, useDialogWindowVariants } from '../primitives/dial
 import { useFocusTrap } from '../primitives/useFocusTrap';
 import { TokenCreatorFooter } from './token-creator/TokenCreatorFooter';
 import { TokenCreatorRail } from './token-creator/TokenCreatorRail';
+import { SelectionBar } from './token-creator/SelectionBar';
+import { creatorFormats } from './token-creator/creatorFormats';
 import { CreatorPreviewPane } from './token-creator/CreatorPreviewPane';
 import { useAssetCatalog } from './token-creator/useAssetCatalog';
 import { useAssetTags } from './token-creator/useAssetTags';
@@ -175,6 +177,9 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   const count = previews.previews.length;
   // While the draft settles, which previews Discard would drop is not known yet.
   const discards = creating && count > 0 && !save.settling;
+  // What the sidebars change: nothing while the cards are out of view or not known yet.
+  const chosen = save.settling || choosingImages ? NONE : selectedPreviews;
+  const formats = creatorFormats(mode, Boolean(onImportMaps) && creating);
   const title = editToken ? t(`creator.${mode}.edit`) : t(`creator.${mode}.create`);
 
   return (
@@ -194,13 +199,12 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
           source={source}
           onSourceChange={next => { if (next !== 'images') setImportController(new AbortController()); setSource(next); }}
           sourceDisabled={importRunning || isSubmitting || save.settling}
-          settling={save.settling}
           mode={mode}
           isEditing={Boolean(editToken)}
-          isDragging={isDragging}
           previews={shown}
+          chosen={chosen}
           onFiles={handleFiles}
-          acceptsMapFiles={Boolean(onImportMaps)}
+          formats={formats}
           collection={collection}
           collections={collections}
           onCollectionChange={setCollection}
@@ -214,24 +218,23 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
 
         {/* Not a <header>: inside a dialog it would be a second banner beside the asset manager's. */}
         <div className="atlas-token-creator__header">
-          <h2>
-            <span id={titleId}>{title}</span>
-            {!choosingImages && !save.settling && count > 0 && <span className="atlas-token-creator__subtitle">{t(`creator.${mode}.count`, { count })}</span>}
-          </h2>
+          <h2 id={titleId}>{title}</h2>
           <CloseButton onClick={() => { if (!isSubmitting) onClose(); }} />
         </div>
+
+        {creating && !choosingImages && (count > 0 || save.settling) && <SelectionBar previews={shown} settling={save.settling} inert={isSubmitting} />}
 
         {usingStatblocks ? (
           <StatblockImportContent app={app} collection={collection} queuedPaths={queuedPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
         ) : usingVault ? (
           <VaultImageContent app={app} mode={mode} queuedPaths={queuedVaultPaths} onAdd={addChosen} onClose={closeChooser} controller={importController} onRunningChange={setImportRunning} />
-        ) : <CreatorRingContext.Provider value={ringHost}><CreatorPreviewPane mode={mode} previews={shown} inert={isSubmitting} settling={save.settling} /></CreatorRingContext.Provider>}
+        ) : <CreatorRingContext.Provider value={ringHost}><CreatorPreviewPane mode={mode} previews={shown} formats={formats.label} inert={isSubmitting} settling={save.settling} /></CreatorRingContext.Provider>}
 
         {mode === 'token' && app && (
           <CreatorRingContext.Provider value={ringHost}>
             <RingSidebar
               app={app}
-              previews={save.settling || choosingImages ? NONE : selectedPreviews}
+              previews={chosen}
               first={save.settling ? undefined : previews.previews[0]}
               isEditing={!creating}
               inert={isSubmitting}
