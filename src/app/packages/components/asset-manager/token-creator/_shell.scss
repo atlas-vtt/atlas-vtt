@@ -117,8 +117,15 @@ $creator-stack-below: 600px;
     margin-left: auto;
   }
 
+  // As far from the button's end as from its top and bottom, its corner the button's less that gap.
   .atlas-token-creator__kbd {
-    margin-left: $spacing-xs;
+    $gap: $radius-m - $radius-s;
+
+    display: inline-flex;
+    align-items: center;
+    gap: $border-width-m;
+    height: calc(100% - #{2 * $gap});
+    margin-right: $gap - $spacing-m;
     padding: 0 $spacing-xs;
     border-radius: $radius-s;
     // A key cap drawn by its outline: a fill lightened the light accent under it to 3:1, the key in full text-on-accent
@@ -128,7 +135,7 @@ $creator-stack-below: 600px;
     font-family: var(--font-interface);
     font-size: $font-ui-smaller;
     font-weight: $font-weight-normal;
-    line-height: 1.4;
+    line-height: 1;
     color: var(--text-on-accent);
   }
 }

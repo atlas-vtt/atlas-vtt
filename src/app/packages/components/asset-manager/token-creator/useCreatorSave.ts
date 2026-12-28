@@ -2,8 +2,8 @@ import { useCallback, useState } from 'react';
 import type { App } from 'obsidian';
 import { AssetRegistrationUncertainError } from '../../../../services/assetRegistrationRecovery';
 import type { AssetService } from '../../../../services/AssetService';
-import type { ProgressCount } from '../../primitives/useLingeringTask';
-import { useFrameProgress } from '../../primitives/useFrameProgress';
+import type { FrameProgress } from '../../primitives/frameProgress';
+import { useProgressSource } from '../../primitives/useFrameProgress';
 import { saveTokenPreviews } from './saveTokenPreviews';
 import { hasUnsettledPreviews, keepCreatorSave, keepUnsettledPreviews } from './creatorDraft';
 import { useSettledDraft } from './useSettledDraft';
@@ -40,8 +40,8 @@ export interface CreatorSave {
   saveBlocked: boolean;
   /** Which previews of the draft it opened with are still to be saved is not known yet: a save before may store some. */
   settling: boolean;
-  /** Saving's progress, at most once a frame; null while nothing is saving. */
-  saving: ProgressCount | null;
+  /** Saving's progress, for the footer alone to read: the creator's cards and rings do not render at its steps. */
+  progress: FrameProgress;
   submit: () => Promise<void>;
   /** Forgets the state of an earlier save, as a creator opening again does; previews in doubt stay so. */
   clear: () => void;
@@ -54,8 +54,8 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
   const [saveError, setSaveError] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // Saving reports every preview; the footer shows it at most once a frame
-  const { progress, report, clear: clearProgress } = useFrameProgress();
+  const progress = useProgressSource();
+  const { report, clear: clearProgress } = progress;
   // Creating opens with the draft a closed creator left, which the saves before may have stored some of.
   const draft = useSettledDraft(mode, !editToken, { app, assetService, failed: libraryFailed }, previews.removeMany);
   const { settle } = draft;
@@ -123,14 +123,13 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
     setSaveFailed(false);
   }, [clearProgress]);
 
-  const saving = isSubmitting ? progress ?? { done: 0, total: previews.previews.length } : null;
   return {
     isSubmitting,
     saveError: draft.phase === 'unknown' ? t('recovery.uncertain') : saveError,
     saveFailed,
     saveBlocked: draft.phase !== 'settled',
     settling: draft.phase === 'waiting' || draft.phase === 'checking',
-    saving,
+    progress,
     submit,
     clear,
     forget: draft.forget,

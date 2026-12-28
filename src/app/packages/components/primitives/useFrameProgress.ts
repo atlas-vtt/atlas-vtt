@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { FrameProgress, useProgressOf } from './frameProgress';
 import type { ProgressCount } from './useLingeringTask';
 
 export interface FrameProgressApi {
@@ -8,29 +9,15 @@ export interface FrameProgressApi {
   clear: () => void;
 }
 
+/** A `FrameProgress` that lives as long as the component, for the component that shows its steps to read. */
+export function useProgressSource(): FrameProgress {
+  const [source] = useState(() => new FrameProgress());
+  useEffect(() => source.cancelFrame, [source]);
+  return source;
+}
+
 /** Progress that may be reported far more often than the screen refreshes, rendered at most once a frame. */
 export function useFrameProgress(): FrameProgressApi {
-  const [progress, setProgress] = useState<ProgressCount | null>(null);
-  const latest = useRef<ProgressCount | null>(null);
-  const frame = useRef<number | null>(null);
-
-  const cancelFrame = useCallback((): void => {
-    if (frame.current !== null) window.cancelAnimationFrame(frame.current);
-    frame.current = null;
-  }, []);
-  const report = useCallback((done: number, total: number): void => {
-    latest.current = { done, total };
-    frame.current ??= window.requestAnimationFrame(() => {
-      frame.current = null;
-      setProgress(latest.current);
-    });
-  }, []);
-  const clear = useCallback((): void => {
-    cancelFrame();
-    latest.current = null;
-    setProgress(null);
-  }, [cancelFrame]);
-
-  useEffect(() => cancelFrame, [cancelFrame]);
-  return { progress, report, clear };
+  const source = useProgressSource();
+  return { progress: useProgressOf(source), report: source.report, clear: source.clear };
 }

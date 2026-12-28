@@ -55,7 +55,9 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
   private latestPreviews = new Map<string, TokenPreview>();
   private latestDefaults: RingDefaults | null = null;
   private running = 0;
-  private paused = false;
+  private converting = false;
+  /** A save runs: it makes what is missing itself, and nothing is to be made beside it. */
+  private saving = false;
   private disposed = false;
   private bytes = 0;
   /** Room kept for cards that started and hold nothing yet. */
@@ -70,13 +72,14 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
 
   get totalBytes(): number { return this.bytes; }
   get preparedCount(): number { return this.entries.size; }
-  pause(): void { this.paused = true; }
-  resume(): void { if (!this.disposed) { this.paused = false; this.pump(); } }
+  private get paused(): boolean { return this.converting || this.saving; }
+  pause(): void { this.saving = true; }
+  resume(): void { this.saving = false; this.pump(); }
 
   /** Reconciles cached and scheduled work against the creator's current previews and ring defaults. */
-  sync(previews: readonly TokenPreview[], paused: boolean, defaults: RingDefaults): void {
+  sync(previews: readonly TokenPreview[], converting: boolean, defaults: RingDefaults): void {
     if (this.disposed) return;
-    this.paused = paused;
+    this.converting = converting;
     this.latestDefaults = defaults;
     const live = new Map(previews.map((preview) => [preview.id, preview]));
     this.latestPreviews = live;
@@ -94,7 +97,7 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
       if (entry) {
         this.dropStale(entry, preview, preview.file, framed, cutPaper, choice, ring);
         if (entry.lastSignature !== signature) { entry.lastSignature = signature; this.schedule(preview.id, entry, this.limits.editRestMs ?? PREP_EDIT_REST_MS); }
-        else if (!paused && this.needsWork(entry, preview, preview.file, framed, cutPaper, choice, ring)) this.enqueue(preview.id);
+        else if (!this.paused && this.needsWork(entry, preview, preview.file, framed, cutPaper, choice, ring)) this.enqueue(preview.id);
         continue;
       }
       if (this.entries.size >= maxCards) continue;
@@ -102,7 +105,7 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
       this.entries.set(preview.id, created);
       this.schedule(preview.id, created, this.limits.initialDelayMs ?? PREP_INITIAL_DELAY_MS);
     }
-    if (!paused) this.pump();
+    this.pump();
   }
 
   takeForSave(preview: TokenPreview, framed: boolean, cutPaper: boolean, defaults: RingDefaults, signal?: AbortSignal): PreparedSaveCard {
