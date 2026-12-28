@@ -36,10 +36,10 @@ export class ToldCount {
 
   /**
    * The relay was told `at` of `player`, by this Atlas or another, maybe one whose clock was ahead: what is told from now on
-   * goes above it. True where this count gave nothing above it, so their page may hold an older book than one it names.
+   * goes above it. True only if the relay knows a newer number. Our own last number leaves the book and its reading unchanged.
    */
   above(player: string, at: number): boolean {
-    if (at < (this.last.get(player)?.at ?? 0)) return false;
+    if (at <= (this.last.get(player)?.at ?? 0)) return false;
     this.last.set(player, { at, reading: null });
     return true;
   }

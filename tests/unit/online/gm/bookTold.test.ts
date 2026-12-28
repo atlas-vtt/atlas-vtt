@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { EMPTY_BOOK } from '../../../../src/app/online/gm/book/bookStore.ts';
+import { SAVE_EVERY_MS } from '../../../../src/app/online/gm/savedBooks/SavedBooks.ts';
 import { requests } from '../../../mocks/obsidian';
 import { BEN_WRITES, BEN_ID, HEROES } from './waitingHarness.ts';
 import { WaitingRelay } from './waitingRelay.ts';
@@ -66,6 +67,39 @@ describe('how new what a page is told of its player\'s book is', () => {
       const whole = page.all('book').at(-1);
       expect(whole?.at).toBeGreaterThan(at);
       expect(whole?.book.purse).toEqual([{ name: 'Gold', amount: 25 }]);
+    } finally {
+      table.online.stop();
+      table.online.stop();
+    }
+  });
+
+  it('sends and saves no book again when consecutive collects report this table’s own numbers', async () => {
+    const relay = new WaitingRelay();
+    const saved: string[] = [];
+    requests.answer = async (request) => {
+      const player = PLAYERS.find(({ id }) => request.url.endsWith(`/books/${id}`));
+      if (request.method === 'PUT' && player && typeof request.body === 'string') {
+        const { at } = JSON.parse(request.body) as { at: number };
+        relay.put(player.id, []);
+        relay.players.get(player.id)!.at = at;
+        saved.push(player.id);
+      }
+      return relay.answer(request) ?? { status: 204, json: null };
+    };
+    const table = await openTable(new BookShelf(keptBooks()), PLAYERS);
+    try {
+      await advance(SAVE_EVERY_MS);
+      expect(new Set(saved)).toEqual(new Set([ANA, BEN]));
+      const sent = (): number[] => PLAYERS.map(({ id }) => table.pages.of(id).all('book').length);
+      const before = sent();
+      saved.length = 0;
+      const asks = relay.asked.length;
+      for (let i = 0; i < 2; i++) {
+        table.relay.outbox.waitingEdits();
+        await advance(SAVE_EVERY_MS);
+      }
+      expect(relay.asked.slice(asks)).toEqual(['collect', 'collect']);
+      expect({ sent: sent(), saved }).toEqual({ sent: before, saved: [] });
     } finally {
       table.online.stop();
       table.online.stop();
