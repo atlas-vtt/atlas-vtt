@@ -1,4 +1,3 @@
-import { isAssetId } from './asset.ts';
 import { parseGmMessage, type GmMessage } from './game.ts';
 import { PLAYER_ID_PATTERN, playerName } from './identity.ts';
 import { readLevel } from './level.ts';
@@ -7,12 +6,10 @@ import type { FoundEntry } from './log.ts';
 import { SECRET_PATTERN } from './relay.ts';
 import { isRecord } from './shape.ts';
 
-/** How long a saved book, and every asset it names, is kept after it was last saved. */
+/** How long a saved book is kept after it was last saved. The files it names (maps, images, long texts) are kept as long as any the GM shares, and no longer for being in a book. */
 export const SAVED_BOOK_DAYS = 180;
 /** The largest saved book, as the UTF-8 bytes of its JSON; linked notes that do not fit are left out. */
 export const MAX_SAVED_BOOK_BYTES = 1_500_000;
-/** The most assets one saved book names. */
-export const MAX_SAVED_ASSETS = 4_000;
 /** The most linked notes one saved book holds. */
 export const MAX_SAVED_NOTES = 1_000;
 
@@ -34,9 +31,8 @@ export interface SavedBook {
   readonly found: readonly FoundEntry[];
 }
 
-/** The body of `PUT /api/tables/<code>/books/<player>`: `assets`, every asset the book names (`assetIdsOf`), is kept as long as the book. */
+/** The body of `PUT /api/tables/<code>/books/<player>`. */
 export interface SaveBookRequest {
-  readonly assets: readonly string[];
   readonly book: SavedBook;
 }
 
@@ -70,14 +66,4 @@ export function parseReadBookAnswer(value: unknown): ReadBookAnswer | null {
   const book = value.book === null ? null : parseSavedBook(value.book);
   if (name === null || typeof value.savedAt !== 'number' || !Number.isFinite(value.savedAt) || (book === null && value.book !== null)) return null;
   return { player: value.player, name, savedAt: value.savedAt, ...(typeof value.key === 'string' && SECRET_PATTERN.test(value.key) && { key: value.key }), book };
-}
-
-/** Every asset id a value names, wherever it stands in it (`AssetRef.id` beside its `hash`). */
-export function assetIdsOf(value: unknown, ids: Set<string> = new Set()): Set<string> {
-  if (Array.isArray(value)) for (const entry of value) assetIdsOf(entry, ids);
-  else if (isRecord(value)) {
-    if (isAssetId(value.id) && typeof value.hash === 'string') ids.add(value.id);
-    for (const entry of Object.values(value)) assetIdsOf(entry, ids);
-  }
-  return ids;
 }
