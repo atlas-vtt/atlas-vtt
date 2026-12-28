@@ -270,6 +270,7 @@ export class TokenRenderer {
     // Set up interaction controller callbacks
     this.interactionController.setTokenSpriteProvider((tokenId: string) => this.tokenSprites[tokenId] || null);
     this.interactionController.setTokenPlaces(this.places);
+    this.interactionController.setAudience(this.audience);
     this.interactionController.setHandlePositionUpdater(() => 
       this.uiManager.updateHandlePositions()
     );
@@ -1572,7 +1573,7 @@ export class TokenRenderer {
     this.interactionController.setArtFloors(provider);
   }
 
-  /** The map's size in world pixels: in session view it sets how wide walls stop a dragged token. */
+  /** The map's size in world pixels: it sets how wide walls stop a dragged token. */
   public setMapSize(read: () => { width: number; height: number } | null): void {
     this.interactionController.setMapSize(read);
   }

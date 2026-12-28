@@ -13,6 +13,7 @@ import { openEditTokenModal } from './EditTokenModal';
 import { openContextMenuGlobal, closeContextMenuGlobal } from '../../react/root/ContextMenuContext';
 import type { TokenGroupContainer } from './types';
 import type { TokenPlaces } from './TokenPlaces';
+import type { CanvasAudience } from '../audience/CanvasAudience';
 import type { TokenEntity } from '../../types';
 import type { ViewAtlasState } from '../../storeFactory';
 import type { StoreApi } from 'zustand';
@@ -69,7 +70,7 @@ interface DragState {
   turnsOnDrag?: boolean;
   /** The token the pointer grabbed; the drag ruler measures its path. */
   rulerTokenId?: string;
-  /** The walls the dragged tokens stop at (session view only), fixed when the drag starts. */
+  /** The walls the dragged tokens stop at, from the first move the canvas shows the players' picture until the drop (`dragWalls`). */
   walls?: SessionDragWalls | null;
   /** Where each dragged token stands now: under the pointer, or before the wall that stopped it. */
   current?: Record<string, { x: number; y: number }>;
@@ -110,6 +111,8 @@ export class InteractionController {
   private artFloors: (() => ArtFloors | undefined) | undefined;
   /** The map's size in world pixels, which sets how wide walls stop a dragged token. */
   private mapSize: () => MapSize | null = () => null;
+  /** Whom the canvas is drawn for, which decides whether walls stop a drag; a controller without it moves tokens anywhere. */
+  private audience?: Pick<CanvasAudience, 'showsPlayers'>;
   private onTokensHeldChange?: (tokenIds: string[], moving: boolean) => void;
   private onTokensLiftedChange?: (tokenIds: string[]) => void;
   private updateHandlePositions?: () => void;
@@ -368,8 +371,9 @@ export class InteractionController {
     }
 
     // Positions come from the pointer, not the sprites: an Alt-drag copy may still be loading its sprite.
-    // In session view each token follows the pointer only up to the first wall in its way.
-    const { walls, current = {} } = this.dragState;
+    // While the canvas shows the players' picture each token follows the pointer only up to the first wall in its way.
+    const walls = this.dragWalls();
+    const { current = {} } = this.dragState;
     const state = this.store.getState();
     const updates = this.dragState.dragIds.flatMap((id) => {
       const initPos = this.dragState.initialPositions[id];
@@ -415,9 +419,13 @@ export class InteractionController {
     // Held are the tokens that move: the copies of an Alt-drag, before anything has moved.
     this.reportHeld(this.dragState.dragIds, true);
     this.startDragRuler(this.dragState.dragIds[grabbedIndex]);
-    this.dragState.walls = sessionDragWalls(this.store.getState(), this.mapSize());
     this.followers.begin(this.store.getState(), this.mapSize(), this.dragState.dragIds);
     this.dragState.current = {};
+  }
+
+  /** The walls this drag stops at: once they hold they hold until the drop, so a peek key let go before the pointer sends no token through one. */
+  private dragWalls(): SessionDragWalls | null {
+    return (this.dragState.walls ??= sessionDragWalls(this.store.getState(), this.mapSize(), this.audience?.showsPlayers() ?? false));
   }
 
   /** A Shift-drag past the threshold: the held tokens turn to look at the pointer, where they stand. */
@@ -538,7 +546,8 @@ export class InteractionController {
       const state = this.store.getState();
       const snapToGrid = (state.grid?.snapToGrid ?? true) && toolSwitch(state, 'selectSnap');
       const tokens = mapTokens(levelObjects(state));
-      const { walls, current = {} } = this.dragState;
+      const walls = this.dragWalls();
+      const { current = {} } = this.dragState;
       
       for (const id of this.dragState.dragIds) {
         const initPos = this.dragState.initialPositions[id];
@@ -548,7 +557,7 @@ export class InteractionController {
         const newY = initPos.y + dy;
         const size = tokens[id]?.size || 1;
         
-        // In session view the token comes to rest before walls and snaps only to a place it reaches
+        // With walls the token comes to rest before them and snaps only to a place it reaches
         // (back where it was taken from when it reaches none); otherwise it snaps to the grid if enabled.
         const finalPos = walls
           ? walls.drop(state, { id, size, ...(current[id] ?? initPos) }, { x: newX, y: newY }) ?? initPos
@@ -670,6 +679,10 @@ export class InteractionController {
   /** The map's size in world pixels (`sessionDragWalls`). */
   setMapSize(read: () => MapSize | null): void {
     this.mapSize = read;
+  }
+
+  setAudience(audience: Pick<CanvasAudience, 'showsPlayers'>): void {
+    this.audience = audience;
   }
 
   setHandlePositionUpdater(updater: () => void): void {

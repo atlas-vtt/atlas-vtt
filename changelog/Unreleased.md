@@ -73,6 +73,7 @@
 
 ## Fixed
 
+- **Walls while you peek:** Hold H while you drag a token and it stops at walls, as in the players' view.
 - **Token size in the asset manager:** Horns, ears and other details can peek past the ring without shrinking the token or moving it off centre.
 - **Dice in a window out of sight:** The sound of a roll's result comes as the dice land, no longer seconds late when Atlas or a player's page is on another workspace, behind other windows or slow to draw.
 - **Hidden creatures:** Their turn no longer shows in the initiative players see, and a creature lit only by a hidden token stays hidden from players.
