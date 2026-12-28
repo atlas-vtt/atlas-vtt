@@ -56,6 +56,12 @@ export class AccountControl {
     return this.ports.account.token();
   }
 
+  /** The signed-in account's id; null while signed out or not known yet. */
+  id(): string | null {
+    const state = this.ports.account.state();
+    return state.kind === 'signed-in' && typeof state.who === 'object' ? state.who.id : null;
+  }
+
   /** Asks the relay what the account may host, unless it was asked moments ago (`force` asks anyway). */
   refresh(force = false): Promise<void> {
     const token = this.token();
