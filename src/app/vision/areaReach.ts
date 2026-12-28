@@ -42,17 +42,22 @@ const twoWays = new WeakMap<readonly WallSegment[], readonly WallSegment[]>();
  * rule does the same. The same list for the same walls, so the sweep's grid of them is kept.
  */
 export function twoWayWalls(walls: readonly WallSegment[]): readonly WallSegment[] {
-  if (!walls.some((wall) => wall.direction)) return walls;
   let list = twoWays.get(walls);
   if (!list) {
-    list = walls.map((wall) => {
-      if (!wall.direction) return wall;
-      const { direction: _direction, ...rest } = wall;
-      return rest;
-    });
-    twoWays.set(walls, list);
+    list = walls.some((wall) => wall.direction) ? walls.map(bothWays) : walls;
+    // Frozen where the walls are, so that its grid holds for good too (`WallGrid.fixed`).
+    if (Object.isFrozen(walls)) Object.freeze(list);
+    // Walls that may still be written are asked again: one may be given a direction.
+    if (list !== walls || Object.isFrozen(walls)) twoWays.set(walls, list);
   }
   return list;
+}
+
+/** `wall` without its direction; frozen where it was. */
+function bothWays(wall: WallSegment): WallSegment {
+  if (!wall.direction) return wall;
+  const { direction: _direction, ...rest } = wall;
+  return Object.isFrozen(wall) ? Object.freeze(rest) : rest;
 }
 
 /**
