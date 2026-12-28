@@ -66,6 +66,7 @@ describe('the players\' books saved on the table server while a table runs', () 
   let table: OpenTable;
   let shelf: BookShelf;
   let vault: FakeNotes;
+  let statblocks: StatblockNotes;
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'Date'] });
@@ -83,7 +84,8 @@ describe('the players\' books saved on the table server while a table runs', () 
     workspace.presented = null;
     vault = new FakeNotes({ [PATH]: NOTE, 'Party/Fireball.md': 'Boom. See [[Burning]].', 'Party/Burning.md': 'It burns. Also [[Orlok]].', 'GM/Orlok.md': PLOT });
     setNoteLinkGate(vaultNoteLinks(vault.app, { now: () => ['Party'], onChange: () => () => undefined }));
-    new StatblockNotes().install().put(PATH, TEMPLATE, NOTE);
+    statblocks = new StatblockNotes().install();
+    statblocks.put(PATH, TEMPLATE, NOTE);
     setQuestGate({ quests: () => Promise.resolve([]), asset: () => undefined, links: () => [], onChange: () => () => undefined });
     shelf = new BookShelf();
     shelf.keep(ANA_OWN, { ...EMPTY_BOOK, notes: [ANA_NOTE], pins: [ANA_PIN] });
@@ -163,6 +165,16 @@ describe('the players\' books saved on the table server while a table runs', () 
     expect(text(savedOf(ANA))).toContain('It burns.');
     expect(table.online.table).toBeNull();
     await advance(SAVE_END_MS);
+  });
+
+  it('saves a statblock changed a moment before the table ends, also of a player who is gone', async () => {
+    await advance(31_000);
+    table.relay.outbox.leave(ANA);
+    await advance(61_000);
+    statblocks.edit(PATH, NOTE.replace('a wand of sparks', 'a wand of frost'));
+    await advance(500);
+    table.online.stop();
+    expect(text(savedOf(ANA))).toContain('a wand of frost');
   });
 
   it('stops saving at a server from before saved books, without a word', async () => {

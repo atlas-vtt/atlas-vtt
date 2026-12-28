@@ -204,7 +204,7 @@ export class BookShare {
    * Reads the scene again for the players of `scope` and sends them what changed: everyone on the
    * poll and whenever the world map, the quests or who plays what may have changed, only the players
    * of a note or an edit when only that changed. The name the map shows a character by is in every
-   * other player's statblock (the allies a rest may be taken for), so a pass that changes one looks at everyone.
+   * other player's statblock (the allies a rest may be taken for), so a pass that changes one looks at everyone. Where books are saved, a statblock of a player who is away is read here too: a table that ends saves only what is read.
    */
   private pass(scope: PassScope): void {
     const players = this.ports.players();
@@ -227,6 +227,7 @@ export class BookShare {
     this.statblocks.retain(this.characters.statblockPaths());
     for (const player of [...this.sent.keys()]) if (!online.has(player)) this.sent.delete(player);
     for (const player of online) if (reach === 'all' || renamed || reach.has(player)) this.sync(player);
+    if (this.ports.savesBooks === true) for (const { id } of players) if (!online.has(id)) this.statblocks.of(this.characters.of(id));
     this.recipients.tell();
     this.shared.tell();
   }
