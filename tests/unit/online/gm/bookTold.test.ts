@@ -152,6 +152,19 @@ describe('how new what a page is told of its player\'s book is', () => {
       await expectNextBag();
     });
 
+    it('saves no book of a player whose changes wait to be settled as the table ends', async () => {
+      const saved: string[] = [];
+      requests.answer = async (request) => {
+        if (request.method === 'PUT' && request.url.endsWith(`/books/${BEN}`)) saved.push(BEN);
+        return request.url.endsWith('/settle') ? { status: 503, json: null } : relay.answer(request) ?? { status: 204, json: null };
+      };
+      table.relay.outbox.waitingEdits();
+      await advance(500);
+      table.online.stop();
+      await advance(SAVE_EVERY_MS);
+      expect(saved).toEqual([]);
+    });
+
     it('keeps Ben held when only Ana fits in the next collect', async () => {
       relay = new WaitingRelay();
       relay.put(ANA, [{ id: 1, edit: { t: 'book-note', note: { id: '1'.repeat(24), title: 'Ana', body: '' }, by: '12345678', n: 1 } }]);
@@ -182,27 +195,31 @@ describe('how new what a page is told of its player\'s book is', () => {
       await expectNextBag();
     });
 
-    it('lets a returning player have their book while the previous connection still awaits settlement', async () => {
+    it('tells a player who comes back nothing of their book while what they changed waits to be settled, and saves it not, then the whole book', async () => {
       let release = (): void => undefined;
       const held = new Promise<void>((resolve) => { release = resolve; });
+      const saved: string[] = [];
       requests.answer = async (request) => {
         const answer = relay.answer(request);
+        if (request.method === 'PUT' && request.url.endsWith(`/books/${BEN}`)) saved.push(BEN);
         if (request.url.endsWith('/settle')) await held;
         return answer ?? { status: 204, json: null };
       };
+      const before = table.pages.mark();
       try {
         table.relay.outbox.waitingEdits();
         await advance(500);
-        expect(relay.settledOf(BEN)).toEqual({ [BEN_ID.coins ?? 0]: 'taken' });
         table.relay.outbox.leave(BEN);
         table.relay.outbox.join({ id: BEN, name: 'Ben' });
         table.from(BEN, { t: 'book-parts', bag: true });
-        await advance(500);
-        await expectNextBag();
+        await advance(SAVE_EVERY_MS);
+        expect([table.pages.of(BEN).since(before, 'book', 'book-bag'), saved], 'the book with the coins in it gets out by no door').toEqual([[], []]);
       } finally {
         release();
-        await advance(100);
+        await advance(500);
       }
+      expect(relay.settledOf(BEN)).toEqual({ [BEN_ID.coins ?? 0]: 'taken' });
+      await expectNextBag();
     });
   });
 

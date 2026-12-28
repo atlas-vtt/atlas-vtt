@@ -57,10 +57,13 @@ export class WaitingEdits {
     this.ports.whenReady(() => void this.round());
   }
 
-  /** Nothing more is collected, made or told for this table: it is stopped, or the server keeps nothing for it (one from before it, or a table that is over there). */
+  /**
+   * Nothing more is collected, made or told for this table: it is stopped, or the server keeps nothing for it (one from
+   * before it, or a table that is over there). A player whose writes wait to be settled stays held, so their book with
+   * those in it is neither sent nor saved as the table ends: the server hands the writes out again at the next.
+   */
   stop(): void {
     this.state = 'over';
-    for (const player of this.unsettled) this.release(player);
     if (this.timer !== null) this.ports.clearTimer(this.timer);
     this.timer = null;
   }

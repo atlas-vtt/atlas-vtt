@@ -22,7 +22,17 @@ export class BookHold {
     return this.holds.has(to);
   }
 
-  /** They left the table, or are no player any more: what they get next begins with their whole book. */
+  /** Whether their writes are made, or wait to be settled: their book holds what the server may still hand out, so it neither goes nor is saved. */
+  isMaking(player: string): boolean {
+    return this.holds.get(player) === 'making';
+  }
+
+  /** They left the table: what they get next begins with their whole book, but none goes while their writes are made or wait to be settled, also to a page of theirs that joins anew. */
+  left(player: string): void {
+    if (!this.isMaking(player)) this.end(player);
+  }
+
+  /** They are no player any more, or nothing more is made: what they get next begins with their whole book. */
   end(player: string): void {
     this.holds.delete(player);
   }

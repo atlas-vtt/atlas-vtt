@@ -221,7 +221,8 @@ export function tableBook(ports: TableBookPorts): TableBook {
   const saved = saving === undefined || reads === undefined || routes === undefined || table === undefined ? null : new SavedBooks({
     ...timed,
     players: () => ownership.list().map(({ id }) => id),
-    build: builtBook,
+    // One whose writes wait to be settled is not saved: the server may hand them out again, and a page would lay them over it twice.
+    build: (player) => (holds.isMaking(player) ? undefined : builtBook(player)),
     notes: (sent, span) => links.reachable(sent, MAX_SAVED_NOTES, (place) => reads.read(place, span)),
     noteChanges: () => reads.changes,
     save: (player, book) => routes.save(saving.code, player, { table, ...atIn(book), book }),
@@ -246,7 +247,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
       links.resend(to);
     },
     playerLeft: (player) => {
-      holds.end(player);
+      holds.left(player);
       withBook.delete(player);
       share.playerLeft(player);
       links.playerLeft(player);
