@@ -60,6 +60,16 @@ describe('a portrait of a token', () => {
     expect(drawPortrait(look({ look: { ring: 'ring_sun' } }, { ring_sun: own() }), 'art.webp', 'close').classes).toEqual([]);
   });
 
+  it('fits a custom ring on an asset card even when masked art reaches beyond it', () => {
+    const token = look({
+      look: { ring: 'ring_sun', art: { picture: 'art.webp', scale: 2, x: 0, y: 0 }, over: { mask: 'horns.webp' } },
+    }, { ring_sun: own() });
+    const card = drawPortrait(token, 'art.webp', 'card');
+    expect(card.style['--atlas-look-ring']).toBeUndefined();
+    expect(card.style['--atlas-look-over']).toBe('-30% -30% -30% -30%');
+    expect(card.style['--atlas-look-over-mask']).toBe('url("app://vault/horns.webp")');
+  });
+
   it('cuts its art and what lies behind it by the ring\'s shape where the opening is no circle', () => {
     const shield = own({ shape: { kind: 'vault', path: 'atlas-vtt/rings/shield-shape.webp' } });
     const drawing = drawPortrait(look({ look: { ring: 'ring_sun', background: { colour: '#112233' } } }, { ring_sun: shield }), 'art.webp');

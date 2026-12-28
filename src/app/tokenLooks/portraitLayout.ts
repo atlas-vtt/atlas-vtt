@@ -10,11 +10,11 @@ export interface PortraitLook {
 }
 
 /**
- * How a portrait frames its token: the whole silhouette inside its box, wings included; closer, for portraits too
- * small to read a face beside its wings: no more than `CLOSE_SPAN` token diameters around its centre, cut round there;
- * or the token's own square, what reaches past it overflowing the box, as a card's well shows it.
+ * A silhouette fits everything. An asset card fits the same parts except the art over the ring, which can use
+ * the card's padding. Close portraits cut off wings past `CLOSE_SPAN` token diameters. The token editor shows
+ * the token's own square with everything past it overflowing.
  */
-export type PortraitFit = 'silhouette' | 'close' | 'token';
+export type PortraitFit = 'silhouette' | 'card' | 'close' | 'token';
 
 /** The most a close portrait shows: the band of a ring of up to 1.5 token diameters, its wings cut off. */
 const CLOSE_SPAN = 1.5;
@@ -118,7 +118,8 @@ function shownBox(part: LaidPart): LookBox | null {
  */
 function windowOf(parts: readonly LaidPart[], fit: PortraitFit): { view: LookBox; cut: boolean } {
   if (fit === 'token') return { view: TOKEN, cut: false };
-  const bounds = around([TOKEN, ...parts.flatMap((part) => shownBox(part) ?? [])]);
+  const fitted = fit === 'card' ? parts.filter((part) => part.part !== 'over') : parts;
+  const bounds = around([TOKEN, ...fitted.flatMap((part) => shownBox(part) ?? [])]);
   if (fit === 'close') {
     const reach = 2 * Math.max(-bounds.x, -bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
     const side = Math.min(reach, CLOSE_SPAN);

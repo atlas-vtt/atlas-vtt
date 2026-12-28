@@ -71,6 +71,7 @@
 
 ## Fixed
 
+- **Token size in the asset manager:** Horns, ears and other details can peek past the ring without shrinking the token or moving it off centre.
 - **Dice in a window out of sight:** The sound of a roll's result comes as the dice land, no longer seconds late when Atlas or a player's page is on another workspace, behind other windows or slow to draw.
 - **Hidden creatures:** Their turn no longer shows in the initiative players see, and a creature lit only by a hidden token stays hidden from players.
 - **Rolls of hidden creatures:** A roll from the statblock of a creature your players do not see no longer tells them what it was for, on the player window, online or in the table's log, also for a player who joins later.
