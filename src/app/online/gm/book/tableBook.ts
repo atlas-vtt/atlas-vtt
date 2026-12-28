@@ -226,7 +226,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     noteChanges: () => reads.changes,
     save: (player, book) => routes.save(saving.code, player, { table, ...atIn(book), book }),
   });
-  const waiting = saving === undefined || routes === undefined || table === undefined ? null : tableWaiting(share, { timers: timed, shelf: ports.shelf, routes: new WaitingRoutes(routes, saving.code), told, hold, table, players: () => ownership.list() });
+  const waiting = saving === undefined || routes === undefined || table === undefined ? null : tableWaiting(share, { app, tokenWrites: () => ports.tokenWrites(), scene: () => ports.scene(), timers: timed, shelf: ports.shelf, routes: new WaitingRoutes(routes, saving.code), told, hold, table, players: () => ownership.list() });
   let stops: (() => void)[] = [];
   return {
     share,

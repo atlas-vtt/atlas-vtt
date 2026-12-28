@@ -1,17 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CampaignPlay } from '../../../../src/app/campaigns/campaignPlay';
+import { PartySync } from '../../../../src/app/campaigns/partyValues/PartySync';
 import { CampaignBooks } from '../../../../src/app/campaigns/players/CampaignBooks';
+import { bookIn } from '../../../../src/app/campaigns/players/booksFile';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { campaignBookSource } from '../../../../src/app/online/gm/book/campaignBookSource.ts';
 import { ownBookOf } from '../../../../src/app/online/gm/book/playerWritings.ts';
 import { setQuestGate } from '../../../../src/app/online/gm/book/questGate.ts';
+import { gatedStatblocks, setStatblockGate } from '../../../../src/app/online/gm/book/statblockGate.ts';
 import { WAITING_AGAIN_MS } from '../../../../src/app/online/gm/book/waiting/WaitingEdits.ts';
 import { lastWriteOf } from '../../../../src/app/online/protocol/index.ts';
-import { CAMPAIGN, CAMPAIGN_FOLDER, partyDevice, type PartyDevice } from '../../../helpers/partyDevice';
+import { CAMPAIGN, CAMPAIGN_FOLDER, CHARACTERS_PATH, partyDevice, type PartyDevice } from '../../../helpers/partyDevice';
 import { requests } from '../../../mocks/obsidian';
 import { BEN, MIRA, openTable, writable, type OpenTable } from './bookTableHarness.ts';
-import { workspace } from './fakeTable.ts';
+import { app, workspace } from './fakeTable.ts';
 import { advanceSettled as advance } from './settled.ts';
-import { BEN_DEVICE, BEN_ID, BEN_WRITES, filedAtStart, HEROES, MIRA_BOOK, OWNERS, PLAYERS } from './waitingHarness.ts';
+import { StatblockNotes } from './statblockNotes.ts';
+import { BEN_DEVICE, BEN_ID, BEN_WRITES, filedAtStart, HEROES, MIRA_BOOK, MIRA_PATH, NOTE, OWNERS, PLAYERS, TEMPLATE } from './waitingHarness.ts';
 import { WaitingRelay } from './waitingRelay.ts';
 
 vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
@@ -56,6 +61,8 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     table?.online.stop();
     table = undefined;
     CampaignBooks.release(device.vault.app);
+    PartySync.release(app);
+    CampaignPlay.forApp(app).stop();
     device.release();
   }
 
@@ -63,17 +70,139 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     close();
     requests.answer = null;
     setQuestGate(null);
+    setStatblockGate(null);
     workspace.assets = null;
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  async function open(): Promise<OpenTable> {
-    table = await openTable(new BookShelf(campaignBookSource(books, CAMPAIGN)), PLAYERS.slice(0, 1), OWNERS, PLAYERS, HEROES);
+  async function open(heroes: Parameters<typeof openTable>[4] = HEROES): Promise<OpenTable> {
+    table = await openTable(new BookShelf(campaignBookSource(books, CAMPAIGN)), PLAYERS.slice(0, 1), OWNERS, PLAYERS, heroes);
     writable(table.tab);
     return table;
   }
+
+  async function away(statblockPath?: string): Promise<OpenTable> {
+    CampaignPlay.forApp(app).play(CAMPAIGN);
+    PartySync.register(app, device.sync);
+    const opened = await open({ mira: { assetId: 'pc-bram', imagePath: 'tokens/bram.png', ...(statblockPath && { statblockPath }) } });
+    const scene = opened.tab.store.getState();
+    const tokens = { ...scene.objects.tokens };
+    delete tokens[MIRA];
+    opened.tab.store.set({ ...scene, objects: { ...scene.objects, tokens } });
+    await advance(1_000);
+    return opened;
+  }
+
+  async function receipt(): Promise<unknown> {
+    const file = await books.onDisk(CAMPAIGN);
+    return file ? bookIn(file, ownBookOf(BEN))?.taken ?? [] : [];
+  }
+
+  function step(opened: OpenTable): void {
+    relay.put(BEN, [{ id: 1, edit: { t: 'book-resource', key: 'hp', add: -1, by: BEN_DEVICE, n: 1 } }]);
+    opened.relay.outbox.waitingEdits();
+  }
+
+  it('waits for the open editor of a changed note without saving the scene', async () => {
+    const notes = new StatblockNotes().install();
+    notes.put(MIRA_PATH, TEMPLATE, NOTE);
+    const opened = await open();
+    const scene = vi.fn();
+    Object.assign(opened.tab.store, { flushStorage: scene });
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const save = vi.spyOn(gatedStatblocks, 'save').mockReturnValue(held);
+    relay.put(BEN, BEN_WRITES.filter(({ id }) => id === BEN_ID.word || id === BEN_ID.value));
+    opened.relay.outbox.waitingEdits();
+    await advance(1_000);
+    expect(notes.text(MIRA_PATH)).toContain('Sly');
+    expect(notes.text(MIRA_PATH)).toContain('40 ft.');
+    expect(relay.settledOf(BEN)).toEqual({});
+    release();
+    await advance(100);
+    expect(save.mock.calls).toEqual([[MIRA_PATH]]);
+    expect(scene).not.toHaveBeenCalled();
+    expect(relay.settledOf(BEN)).toEqual({ [BEN_ID.word ?? 0]: 'taken', [BEN_ID.value ?? 0]: 'taken' });
+  });
+
+  it('waits for the character file before telling the relay', async () => {
+    const opened = await away();
+    const { vault } = device.vault.app;
+    const create = vi.mocked(vault.create).getMockImplementation()!;
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    vi.mocked(vault.create).mockImplementation(async (path, text, options) => {
+      if (path === CHARACTERS_PATH) await held;
+      return create(path, text, options);
+    });
+    step(opened);
+    await advance(3_000);
+    expect(device.sync.value(CAMPAIGN, 'pc-bram', 'hp')?.current).toBe(3);
+    expect(device.vault.files.has(CHARACTERS_PATH)).toBe(false);
+    expect(relay.settledOf(BEN)).toEqual({});
+    release();
+    await advance(100);
+    expect(JSON.parse(device.vault.files.get(CHARACTERS_PATH)!)).toMatchObject({ characters: { 'pc-bram': { resources: { hp: { current: 3 } } } } });
+    expect(await receipt()).toEqual([[BEN_DEVICE, 1, 'taken']]);
+    expect(relay.settledOf(BEN)).toEqual({ 1: 'taken' });
+  });
+
+  it('retries a failed character save without taking a second step', async () => {
+    const opened = await away();
+    device.sync.setValue(CAMPAIGN, 'pc-bram', 'hp', { current: 4, max: 12 });
+    await device.sync.flush();
+    vi.mocked(device.vault.app.vault.process).mockRejectedValueOnce(new Error('disk full'));
+    step(opened);
+    await advance(1_000);
+    expect(relay.settledOf(BEN)).toEqual({});
+    expect(await receipt()).toEqual([]);
+    await advance(WAITING_AGAIN_MS);
+    expect(JSON.parse(device.vault.files.get(CHARACTERS_PATH)!)).toMatchObject({ characters: { 'pc-bram': { resources: { hp: { current: 3 } } } } });
+    expect(relay.settledOf(BEN)).toEqual({ 1: 'taken' });
+  });
+
+  it('keeps a failed second value waiting while another edit of the batch takes time', async () => {
+    const notes = new StatblockNotes().install();
+    notes.put(MIRA_PATH, TEMPLATE, NOTE);
+    const opened = await away(MIRA_PATH);
+    const release = notes.hold();
+    vi.mocked(device.vault.app.vault.process).mockRejectedValueOnce(new Error('disk full'));
+    relay.put(BEN, [
+      { id: 1, edit: { t: 'book-resource', key: 'hp', add: -1, by: BEN_DEVICE, n: 1 } },
+      { id: 2, edit: { t: 'book-resource', key: 'hp', add: -1, by: BEN_DEVICE, n: 2 } },
+      { id: 3, edit: { t: 'book-list', op: 'add', key: 'tags', item: 'Sly', by: BEN_DEVICE, n: 3 } },
+    ]);
+    opened.relay.outbox.waitingEdits();
+    await advance(1_000);
+    expect(device.sync.value(CAMPAIGN, 'pc-bram', 'hp')?.current).toBe(2);
+    release();
+    await advance(100);
+    expect(notes.text(MIRA_PATH)).toContain('Sly');
+    expect(relay.settledOf(BEN)).toEqual({});
+    await advance(WAITING_AGAIN_MS);
+    expect(JSON.parse(device.vault.files.get(CHARACTERS_PATH)!)).toMatchObject({ characters: { 'pc-bram': { resources: { hp: { current: 2 } } } } });
+    expect(relay.settledOf(BEN)).toEqual({ 1: 'taken', 2: 'taken', 3: 'taken' });
+  });
+
+  it('saves the shared scene once for thirty steps and waits for it before settling', async () => {
+    const opened = await open({ mira: { assetId: MIRA_BOOK, resources: { hp: { current: 40, max: 50 } } } });
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const save = vi.fn(() => held);
+    Object.assign(opened.tab.store, { flushStorage: save });
+    const steps = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, edit: { t: 'book-resource', key: 'hp', add: -1, by: BEN_DEVICE, n: i + 1 } }));
+    relay.put(BEN, steps);
+    opened.relay.outbox.waitingEdits();
+    await advance(1_000);
+    expect(opened.tab.store.getState().objects.tokens[MIRA]?.resources?.hp?.current).toBe(10);
+    expect(relay.settledOf(BEN)).toEqual({});
+    release();
+    await advance(100);
+    expect(save.mock.calls).toEqual([[]]);
+    expect(relay.settledOf(BEN)).toEqual(Object.fromEntries(steps.map(({ id }) => [id, 'taken'])));
+  });
 
   it('takes coins for a token kept in memory at a table with no campaign source', async () => {
     const shelf = new BookShelf();
