@@ -1,4 +1,4 @@
-import { lastWriteOf, withWrite, writeStamp, type GmMessage, type TakenOutcome, type WriteStamp } from '../../protocol/index.ts';
+import { isPartyMoveType, lastWriteOf, withWrite, writeStamp, type GmMessage, type TakenOutcome, type WriteStamp } from '../../protocol/index.ts';
 import type { BookShelf } from './BookShelf.ts';
 import { ownBookOf } from './playerWritings.ts';
 
@@ -68,6 +68,8 @@ export class PlayerWrites {
    * theirs over the socket would be, and `done` hears what became of it, never their page. One the same device has under way is made later.
    */
   waiting(from: string, body: Body, done: (outcome: TakenOutcome) => void): void {
+    if (isPartyMoveType(body.t) || body.t === 'book-party-add' || body.t === 'book-rest') return done('refused');
+    if (!this.shelf.keeps(ownBookOf(from))) return done('later');
     this.write(from, body, (outcome) => {
       done(outcome);
       if (outcome === 'refused' || outcome === 'both') this.ports.owe(from);

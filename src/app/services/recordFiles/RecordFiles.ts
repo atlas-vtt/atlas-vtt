@@ -95,21 +95,24 @@ export class RecordFiles<Stored extends StoredRecord> {
   /**
    * Writes a new record at `path`, a record file the layout names after nothing (one that lives in
    * another record's folder). Should a file already stand there once it is written (another
-   * device's, delivered meanwhile), `change` is applied to what it holds instead.
+   * device's, delivered meanwhile), `change` is applied to what it holds instead. `report` hears whether
+   * the file took the record (returning the same object from `change` declines the edit).
    */
-  createAt(path: string, record: Stored, change: (stored: Stored) => Stored): void {
+  createAt(path: string, record: Stored, change: (stored: Stored) => Stored, report?: (saved: boolean) => void): void {
     if (!this.layout.isRecordPath(path)) throw new Error(`Not a ${this.layout.kind} file: ${path}`);
     this.bump(path);
     this.files.set(path, { text: this.layout.text(record), record });
     this.changed();
-    this.enqueueEdit(record.id, () => this.writeAt(path, change));
+    this.enqueueEdit(record.id, () => this.writeAt(path, record.id, change), report);
   }
 
   /** Changes the record; on disk the change is applied to what the file holds then. */
-  update(id: string, change: (stored: Stored) => Stored): void {
+  update(id: string, change: (stored: Stored) => Stored, report?: (saved: boolean) => void): void {
     const path = this.pathOf(id);
     const record = path ? this.files.get(path)?.record : null;
     if (!path || !record) throw new Error(`No ${this.layout.kind} file holds ${id}`);
+    // A campaign file's first save may have failed, leaving only the copy in memory.
+    if (report) return this.createAt(path, change(record), change, report);
     const next = change(record);
     this.bump(path);
     this.files.set(path, { text: this.layout.text(next), record: next });
@@ -177,15 +180,17 @@ export class RecordFiles<Stored extends StoredRecord> {
     });
   }
 
-  private enqueueEdit(id: string, write: () => Promise<void>): void {
+  private enqueueEdit(id: string, write: () => Promise<boolean>, report?: (saved: boolean) => void): void {
     this.unwritten.set(id, (this.unwritten.get(id) ?? 0) + 1);
     this.enqueue(async () => {
+      let saved = false;
       try {
-        await write();
+        saved = await write();
       } finally {
         const left = (this.unwritten.get(id) ?? 1) - 1;
         if (left > 0) this.unwritten.set(id, left);
         else this.unwritten.delete(id);
+        report?.(saved);
       }
     });
   }
@@ -205,13 +210,13 @@ export class RecordFiles<Stored extends StoredRecord> {
     await vault.create(path, entry.text);
   }
 
-  private async writeAt(path: string, change: (stored: Stored) => Stored): Promise<void> {
+  private async writeAt(path: string, id: string, change: (stored: Stored) => Stored): Promise<boolean> {
     const entry = this.files.get(path);
-    const id = entry?.record?.id;
-    if (!entry || id === undefined) return;
+    if (entry?.record?.id !== id) return false;
     if (this.app.vault.getFileByPath(path)) return this.writeChange(id, change);
     await this.ensureFolder(parentOf(path));
     await this.app.vault.create(path, entry.text);
+    return true;
   }
 
   private async ensureFolder(folder: string): Promise<void> {
@@ -220,15 +225,18 @@ export class RecordFiles<Stored extends StoredRecord> {
     await this.app.vault.createFolder(folder).catch(() => undefined);
   }
 
-  private async writeChange(id: string, change: (stored: Stored) => Stored): Promise<void> {
+  private async writeChange(id: string, change: (stored: Stored) => Stored): Promise<boolean> {
     const path = this.pathOf(id);
     const file = path ? this.app.vault.getFileByPath(path) : null;
-    if (!path || !file) return;
+    if (!path || !file) return false;
+    let applied = false;
     let written = '';
     await this.app.vault.process(file, (text) => {
       const onDisk = this.layout.read(text);
       // A file that no longer holds the record is left as it is.
-      written = onDisk?.id === id ? this.layout.text(change(onDisk)) : text;
+      const next = onDisk?.id === id ? change(onDisk) : null;
+      applied = next !== null && next !== onDisk;
+      written = next === null ? text : this.layout.text(next);
       return written;
     });
     // An edit taken in meanwhile is written after this one; memory holds it already.
@@ -238,6 +246,7 @@ export class RecordFiles<Stored extends StoredRecord> {
       this.changed();
     }
     await this.followName(id, path);
+    return applied;
   }
 
   /** A renamed record's file or folder takes the new name. */

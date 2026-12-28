@@ -5,6 +5,7 @@ import { REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts
 import { BookShelf, type BookSource } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { characterSign } from '../../../../src/app/online/gm/book/bookSheet.ts';
 import type { StoredBook } from '../../../../src/app/online/gm/book/bookStore.ts';
+import { PARTY_BOOK } from '../../../../src/app/online/gm/book/partyMoves.ts';
 import { ownBookOf } from '../../../../src/app/online/gm/book/playerWritings.ts';
 import { setQuestGate } from '../../../../src/app/online/gm/book/questGate.ts';
 import { setStatblockGate } from '../../../../src/app/online/gm/book/statblockGate.ts';
@@ -120,6 +121,23 @@ describe('what players changed in their saved books while no table was open, as 
     // Ana hears of the note Ben shared with everyone, as from a page at the table, and of nothing else of his
     expect(JSON.stringify(opened.pages.of(ANA).all('book-shared'))).toContain('Goblins under the wheel');
     expect(answered(opened, ANA)).toEqual([]);
+  });
+
+  it('refuses party moves and additions that waited for an absent player and still takes their own edits', async () => {
+    const item = '1'.repeat(24);
+    const moves = [
+      { t: 'book-party-coins', coin: 'Gold', amount: 5 },
+      { t: 'book-party-add', id: item, count: 1, item: { name: 'Rope', type: null, price: null, description: null } },
+      { t: 'book-party-take', items: [item], count: 1 },
+      { t: 'book-party-give', items: [item], count: 1 },
+    ];
+    relay.put(BEN, moves.map((move, i) => ({ id: i + 1, edit: { ...move, by: BEN_DEVICE, n: i + 1 } })));
+    relay.put(BEN, [{ id: 5, edit: anaNote(5, BEN_DEVICE) }]);
+    await open();
+    expect(disk.get(MIRA_BOOK)?.purse).toEqual([{ name: 'Gold', amount: 10 }]);
+    expect(disk.get(PARTY_BOOK)).toBeUndefined();
+    expect(relay.settledOf(BEN)).toEqual({ 1: 'refused', 2: 'refused', 3: 'refused', 4: 'refused', 5: 'taken' });
+    expect(notesOf(disk.get(ownBookOf(BEN)))).toEqual(['Note 5']);
   });
 
   it('writes nothing over what the GM changed since, and answers both', async () => {

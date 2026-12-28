@@ -1,3 +1,8 @@
+import { PartySync } from '../../../../campaigns/partyValues/PartySync';
+import type { ResourceWrites } from '../resourceWrites.ts';
+import { gatedStatblocks } from '../statblockGate.ts';
+import { isStatblockEdit } from '../statblockShare.ts';
+import type { TableBookPorts } from '../tableBook.ts';
 import type { Timers } from '../../companionTimers.ts';
 import type { WaitingRoutes } from '../../savedBooks/waitingRoutes.ts';
 import type { BookShare } from '../BookShare.ts';
@@ -5,7 +10,7 @@ import type { BookShelf } from '../BookShelf.ts';
 import type { ToldCount } from '../toldCount.ts';
 import { WaitingEdits } from './WaitingEdits.ts';
 
-export interface TableWaitingPorts {
+export interface TableWaitingPorts extends Pick<TableBookPorts, 'app' | 'tokenWrites' | 'scene'> {
   readonly timers: Timers;
   readonly shelf: BookShelf;
   readonly routes: WaitingRoutes;
@@ -33,16 +38,44 @@ function showAway(share: BookShare, player: string): void {
 export function tableWaiting(share: BookShare, ports: TableWaitingPorts): WaitingEdits {
   const { timers, routes, table, told } = ports;
   const known = (player: string): { readonly online: boolean } | undefined => ports.players().find(({ id }) => id === player);
+  const notes = new Set<string>();
+  const scenes = new Set<ResourceWrites>();
+  let values: PartySync | undefined;
   return new WaitingEdits({
     now: () => timers.now(), setTimer: (run, ms) => timers.setTimer(run, ms), clearTimer: (timer) => timers.clearTimer(timer),
     isPlayer: (player) => known(player) !== undefined,
     whenReady: (run) => share.writes.whenReady(run),
     write: (player, edit, done) => {
       if (known(player)?.online !== true) showAway(share, player);
-      share.writes.waiting(player, edit, done);
+      const character = share.characters.of(player);
+      const resource = edit.t === 'book-resource';
+      const note = resource ? edit.max !== undefined : typeof edit.t === 'string' && isStatblockEdit({ t: edit.t });
+      const scene = resource && character && ports.scene()?.tokens[character.tokenId] ? ports.tokenWrites() : null;
+      share.writes.waiting(player, edit, (outcome) => {
+        if (outcome === 'taken' && character) {
+          if (resource) {
+            // Start before the book's timer. A long batch can outlast the character file's own timer too.
+            values ??= PartySync.forApp(ports.app);
+            values?.startSave();
+            if (scene) scenes.add(scene);
+          }
+          if (note && character.statblockPath) notes.add(character.statblockPath);
+        }
+        done(outcome);
+      });
     },
     at: (player) => told.next(player), above: (player, at) => told.above(player, at), sendAnew: (player) => share.sendAnew(player), hold: (player, held) => ports.hold(player, held),
-    written: () => ports.shelf.written(),
+    written: async () => {
+      await Promise.all([
+        values?.written(),
+        ...[...scenes].map((scene) => scene.written()),
+        ...[...notes].map((path) => gatedStatblocks.save?.(path)),
+      ]);
+      values = undefined;
+      scenes.clear();
+      notes.clear();
+      await ports.shelf.written();
+    },
     collect: () => routes.collect({ table }),
     settle: (player, at, settled) => routes.settle({ table, player, at, settled }),
   });
