@@ -1,13 +1,11 @@
-import { produce } from 'immer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseGmMessage, writeBase, type BookCharacter } from '../../../../src/app/online/protocol/index.ts';
 import { PartySync } from '../../../../src/app/campaigns/partyValues/PartySync';
 import type { PartyValue } from '../../../../src/app/campaigns/partyValues/partyKeys';
-import type { SceneState } from '../../../../src/app/online/gm/atlasView.ts';
 import { BOOK_BURST } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { app, workspace, type FakeTab } from './fakeTable.ts';
-import { ANA, BEN, BRANNOCH, BRANNOCH_ART, cave, DOOM, MIRA, openTable } from './bookTableHarness.ts';
+import { ANA, BEN, BRANNOCH, BRANNOCH_ART, cave, DOOM, MIRA, openTable, writable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 import type { Heard } from './playerPages.ts';
 
@@ -29,11 +27,6 @@ vi.mock('../../../../src/app/online/gm/atlasLighting.ts', async (original) => ({
 
 const PLAYERS = [{ id: ANA, name: 'Ana' }, { id: BEN, name: 'Ben' }];
 const CAMPAIGN = 'campaign-of-the-cave';
-
-/** Atlas's store writes the scene as Atlas's own middleware would, so the GM's state follows a player's edit. */
-function writable(tab: FakeTab): void {
-  Object.assign(tab.store, { setState: (recipe: (draft: SceneState) => void) => tab.store.set(produce(tab.store.getState(), recipe)) });
-}
 
 /** The character a player's page holds after what it was sent since `from`: the last book's, with the sheets that followed. */
 function character(heard: Heard, player: string): BookCharacter | null | undefined {

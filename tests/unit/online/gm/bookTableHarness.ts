@@ -1,3 +1,4 @@
+import { produce } from 'immer';
 import type { PlayerInfo } from '../../../../src/app/online/protocol/index.ts';
 import type { ResourceDefinition } from '../../../../src/app/resources/resourceTypes';
 import type { TokenEntity } from '../../../../src/app/types';
@@ -99,6 +100,11 @@ export function cave(changes: { readonly brannoch?: Partial<TokenEntity>; readon
     [MIRA]: { ...hero(MIRA, 'Mira', MIRA_ART, 4, MIRA_DOOM), ...changes.mira } as TokenEntity,
   };
   return sceneState({ mapPath: MAP, background: 'maps/cave.png', objects: { ...sceneState().objects, tokens } });
+}
+
+/** Atlas's store writes the scene as Atlas's own middleware would, so the GM's state follows a player's edit. */
+export function writable(tab: FakeTab): void {
+  Object.assign(tab.store, { setState: (recipe: (draft: SceneState) => void) => tab.store.set(produce(tab.store.getState(), recipe)) });
 }
 
 /** The vault of the tests: the cave's map, the two heroes' artwork and the campaign's world map. */

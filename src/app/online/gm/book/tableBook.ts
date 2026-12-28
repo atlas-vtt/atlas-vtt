@@ -87,7 +87,7 @@ export interface TableBook {
   collectWaiting(): void;
   /** The players of a character (a library token's id): the campaign's player it was given to, and whoever plays it at the table now. */
   playersOf(characterId: string): string[];
-  /** The table is stopped and runs on until this settles, while every player's book that changed is saved (`SavedBooks.end`); null where none changed. */
+  /** The table is stopped and runs on until this settles, while every player's book that changed is saved (`SavedBooks.end`); null where none changed. Nothing more that waited on the server is made. */
   saveAll(): Promise<void> | null;
   /** Obsidian goes: what of the books needs no wait is sent (`SavedBooks.close`). */
   close(): void;
@@ -245,7 +245,10 @@ export function tableBook(ports: TableBookPorts): TableBook {
       const owner = ownership.ownerOfCharacter(characterId);
       return [...new Set([...(owner === undefined ? [] : [owner]), ...share.playersOf(characterId)])];
     },
-    saveAll: () => saved?.end() ?? null,
+    saveAll: () => {
+      waiting?.stop();
+      return saved?.end() ?? null;
+    },
     close: () => {
       waiting?.stop();
       saved?.close();
