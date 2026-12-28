@@ -55,11 +55,15 @@ it('brings out a card\'s handles by its own button, shows the token without them
   press('Set overflow area');
   expect(handles()).toBe(3);
   expect(ghost()).not.toBeNull();
+  // One button brings them out and puts them away: it keeps its name and its picture, and says that it is on
+  const pressed = screen.getByRole('button', { name: 'Set overflow area' });
+  expect(pressed.getAttribute('aria-pressed')).toBe('true');
+  expect(pressed.querySelector('.lucide-orbit')).not.toBeNull();
   fireEvent.keyDown(handle('Turn the part over the ring'), { key: 'ArrowRight' });
   fireEvent.keyDown(handle('End of the part over the ring'), { key: 'ArrowRight' });
   const set = { at: 7.5, width: 185 };
   expect(card.look?.over).toEqual(set);
-  press('Done');
+  press('Set overflow area');
   expect(handles()).toBe(0);
   expect(ghost()).toBeNull();
   expect(card.look?.over).toEqual(set);

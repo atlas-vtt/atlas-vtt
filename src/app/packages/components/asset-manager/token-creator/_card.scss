@@ -258,9 +258,11 @@
     opacity: 1;
   }
 
+  // White as the handles that are out with it (`over-arc.scss`): the accent on a card says that it is selected.
   &.btn[aria-pressed='true'] {
-    background: var(--interactive-accent);
-    color: var(--text-on-accent);
+    background: white;
+    box-shadow: 0 0 0 1.5px rgb(0 0 0 / 65%);
+    color: rgb(0 0 0 / 85%);
   }
 }
 
