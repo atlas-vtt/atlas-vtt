@@ -29,6 +29,12 @@ $wide-rings: 1340px;
   }
 }
 
+// Many tokens at once: room for five cards side by side between the sidebars, on a screen 1920 px wide.
+.atlas-token-creator__window.atlas-token-creator__window--many {
+  max-width: 1840px;
+  max-height: 1120px;
+}
+
 .atlas-token-creator__rings {
   @include atlas-sidebar-dialog-side;
   @include atlas-flex-col($gap: 0);

@@ -54,6 +54,18 @@ describe('the ring sidebar of Create tokens', () => {
     expect(layout()).toEqual(before);
   });
 
+  it('fits five cards side by side on a screen 1920 px wide, and nothing past the window where it is narrower', async () => {
+    const columns = (): string => getComputedStyle(one('.atlas-token-creator__grid')).getPropertyValue('--atlas-grid-columns');
+    await page.viewport(1920, 1050);
+    await openCreator('token');
+    expect(columns()).toBe('5');
+    await page.viewport(1280, 720);
+    await expect.poll(columns).toBe('2');
+    const [shell, rings] = ['.atlas-token-creator__window', '.atlas-token-creator__rings'].map(box) as [DOMRect, DOMRect];
+    expect(shell.bottom).toBeLessThanOrEqual(720);
+    expect(rings.right).toBeLessThanOrEqual(shell.right + 1);
+  });
+
   it.each([[820, 1100], [480, 800]])('leaves nothing out of reach in a window of %i × %i', async (width, height) => {
     await page.viewport(width, height);
     await openCreator('token');
