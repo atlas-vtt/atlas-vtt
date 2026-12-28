@@ -7,16 +7,19 @@ import { StockPackError } from './verifiedFetch';
 
 export interface BestiaryFrame {
   scale: number;
-  over: OverArc;
+  over?: OverArc;
   vellum: Vellum;
 }
 
 export function readBestiaryFrame(scale: unknown, entry: Record<string, unknown>): BestiaryFrame {
   const { at, width, vellum } = entry;
   if (typeof scale !== 'number' || !(scale >= LOOK_SCALE.min && scale <= LOOK_SCALE.max)
-    || typeof at !== 'number' || !Number.isFinite(at) || typeof width !== 'number' || !Number.isFinite(width)
     || (vellum !== true && !isHexColor(vellum))) {
     throw new StockPackError('The manifest gives a token an invalid frame.');
+  }
+  if (at === undefined && width === undefined) return { scale, vellum };
+  if (typeof at !== 'number' || !Number.isFinite(at) || typeof width !== 'number' || !Number.isFinite(width) || width <= 0) {
+    throw new StockPackError('The manifest gives a token an invalid overflow area.');
   }
   return { scale, over: overArc(at, width), vellum };
 }
@@ -46,7 +49,7 @@ export async function writeBestiaryArt<R>(
     look: {
       art: { picture: whole.imagePath, scale: frame.scale, x: 0, y: 0 },
       background: { picture: back.imagePath, vellum: frame.vellum },
-      over: frame.over,
+      ...(frame.over && { over: frame.over }),
     },
   };
 }
