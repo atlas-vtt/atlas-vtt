@@ -76,6 +76,8 @@ const HOLD_LINKS: ReadonlySet<GmMessage['t']> = new Set(['book', 'book-item', 'b
 /** A running table's books, and what they hang on while it runs. */
 export interface TableBook {
   readonly share: BookShare;
+  /** How new what each player was told of their book is. */
+  readonly told: ToldCount;
   /** A player's message: true when it was the books', a link they open or something they post. */
   receive(from: string, body: unknown): boolean;
   /** The books and the links again, to one player or to all. */
@@ -223,6 +225,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
   let stops: (() => void)[] = [];
   return {
     share,
+    told,
     receive: (from, body) => {
       if (links.receive(from, body) || posts.receive(from, body)) return true;
       // Their page takes an item away and copies one by itself, so no book follows that would say so
