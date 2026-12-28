@@ -269,7 +269,7 @@ it('installs the crop, editable whole art and vellum separately, keeping statblo
   for (const [name, width, vellum] of [['Wolf', 100, true], ['Dragon', 135, true], ['Cleric', undefined, '#2e2a27']] as const) {
     const key = `${name.toLowerCase()}.zip`;
     served.set(key, bytes);
-    tokens.push({ ...await described(key, bytes), name, tags: [], ...(width && { at: 15, width, scale: 1.95, x: 0.02, y: -0.07 }), vellum });
+    tokens.push({ ...await described(key, bytes), name, tags: [], ...(width && { at: 15, width, erasures: [[420, 10, -4000]], scale: 1.95, x: 0.02, y: -0.07 }), vellum });
   }
   const credits = await described('credits.md', served.get('credits.md')!);
   const json = bytesOf(JSON.stringify({ format: 3, scale: 1.44, credits, tokens }));
@@ -281,7 +281,7 @@ it('installs the crop, editable whole art and vellum separately, keeping statblo
   const added = await assets.getAssets(collection, 'token');
   expect(added.find((token) => token.name === 'Wolf')).toEqual(wolf);
   const dragon = added.find((token) => token.name === 'Dragon')!;
-  expect(dragon.look).toMatchObject({ art: { scale: 1.95, x: 0.02, y: -0.07 }, background: { vellum: true }, over: { at: 15, width: 135 } });
+  expect(dragon.look).toMatchObject({ art: { scale: 1.95, x: 0.02, y: -0.07 }, background: { vellum: true }, over: { at: 15, width: 135, erasures: [[420, 10, -4000]] } });
   const cleric = added.find((token) => token.name === 'Cleric')!;
   expect(cleric.look).toMatchObject({ art: { scale: 1.44, x: 0, y: 0 }, background: { vellum: '#2e2a27' } });
   expect(cleric.look).not.toHaveProperty('over');

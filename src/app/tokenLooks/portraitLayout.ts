@@ -1,3 +1,4 @@
+import { erasureMask } from './erasureMask';
 import { IRON_RING_ID } from './builtInRings';
 import { boxOf, layOutLook, type LaidPart, type LookBox, type LookClip } from './lookLayout';
 import { arcShades, isFullTurn, SOFT_END, type ArcCut } from './overArc';
@@ -81,12 +82,13 @@ function inset(box: LookBox, frame: LookBox): string {
   return [top, right, bottom, left].map(percent).join(' ');
 }
 
-/** The cut of a slice (`ArcCut`) as two masks of what lies in `box`, both of which must let the art through. */
+/** The cut of a slice (`ArcCut`) as masks of what lies in `box`, both of which must let the art through. */
 function arcMask({ arc, none, full }: ArcCut, box: LookBox): string {
   const centre = `${percent(-box.x / box.width)} ${percent(-box.y / box.height)}`;
   const degrees = (value: number): string => `${number(value)}deg`;
   const ends = isFullTurn(arc) ? 'linear-gradient(black, black)' : `conic-gradient(from ${degrees(arc.at - arc.width / 2)} at ${centre}, transparent, black ${degrees(SOFT_END)} ${degrees(arc.width - SOFT_END)}, transparent ${degrees(arc.width)})`;
-  return `${ends}, radial-gradient(${percent(full / box.width)} ${percent(full / box.height)} at ${centre}, transparent ${percent(none / full)}, black)`;
+  const erase = arc.erasures?.length ? `, ${cssUrl(erasureMask(arc.erasures))}` : '';
+  return `${ends}, radial-gradient(${percent(full / box.width)} ${percent(full / box.height)} at ${centre}, transparent ${percent(none / full)}, black)${erase}`;
 }
 
 function around(boxes: readonly LookBox[]): LookBox {

@@ -1,3 +1,4 @@
+import { isErasures, type Erasures } from './erasures.ts';
 import { parseAsset, parseVideoAsset, type AssetRef } from './asset.ts';
 import { isRecord } from './shape.ts';
 
@@ -63,7 +64,7 @@ export interface SharedLookArt {
  * What of the art rises over the ring: a slice around the token's centre, open toward `at` (degrees clockwise from the
  * art's top) and `width` degrees wide, or what a painted mask over the art keeps. `top` is the upper half, as sent before slices.
  */
-export type SharedLookOver = 'top' | { readonly at: number; readonly width: number } | { readonly mask: AssetRef };
+export type SharedLookOver = 'top' | { readonly at: number; readonly width: number; readonly erasures?: Erasures } | { readonly mask: AssetRef };
 
 export interface SharedLookEffect {
   readonly picture: AssetRef;
@@ -164,7 +165,11 @@ function parseArt(value: unknown): SharedLookArt | null {
 
 function parseOver(value: unknown): SharedLookOver | null {
   if (value === 'top') return 'top';
-  if (isRecord(value) && isIn(value.at, 0, 360) && isIn(value.width, 1, 360)) return { at: value.at, width: value.width };
+  if (isRecord(value) && isIn(value.at, 0, 360) && isIn(value.width, 1, 360)) {
+    const { at, width, erasures } = value;
+    if (erasures === undefined) return { at, width };
+    return isErasures(erasures) ? { at, width, erasures } : null;
+  }
   const mask = isRecord(value) ? parseStill(value.mask) : null;
   return mask === null ? null : { mask };
 }

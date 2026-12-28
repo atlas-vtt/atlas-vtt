@@ -1,3 +1,4 @@
+import type { Erasures } from '../online/protocol/erasures';
 import type { LookBox } from './lookLayout';
 import type { LookOver } from './lookTypes';
 
@@ -9,6 +10,7 @@ import type { LookOver } from './lookTypes';
 export interface OverArc {
   readonly at: number;
   readonly width: number;
+  readonly erasures?: Erasures;
 }
 
 /** What art over the ring starts as: its upper half. */
@@ -33,7 +35,7 @@ export const overArc = (at: number, width: number): OverArc => ({ at: round(turn
 export function arcOf(over: LookOver | null | undefined): OverArc | null {
   if (over === undefined || over === null) return null;
   if (over === 'top') return TOP_ARC;
-  return 'mask' in over ? null : overArc(over.at, over.width);
+  return 'mask' in over ? null : { ...overArc(over.at, over.width), ...(over.erasures?.length && { erasures: over.erasures }) };
 }
 
 /** x, y pairs around the token's centre. */

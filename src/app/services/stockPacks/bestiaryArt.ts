@@ -1,3 +1,4 @@
+import { isErasures } from '../../online/protocol/erasures';
 import type { TokenLook, Vellum } from '../../tokenLooks/lookTypes';
 import { LOOK_SCALE } from '../../tokenLooks/lookTypes';
 import { overArc, type OverArc } from '../../tokenLooks/overArc';
@@ -14,18 +15,19 @@ export interface BestiaryFrame {
 }
 
 export function readBestiaryFrame(defaultScale: unknown, entry: Record<string, unknown>): BestiaryFrame {
-  const { scale = defaultScale, x = 0, y = 0, at, width, vellum } = entry;
+  const { scale = defaultScale, x = 0, y = 0, at, width, erasures, vellum } = entry;
   if (typeof scale !== 'number' || !(scale >= LOOK_SCALE.min && scale <= LOOK_SCALE.max)
     || typeof x !== 'number' || !(Math.abs(x) <= LOOK_SCALE.max)
     || typeof y !== 'number' || !(Math.abs(y) <= LOOK_SCALE.max)
     || (vellum !== true && !isHexColor(vellum))) {
     throw new StockPackError('The manifest gives a token an invalid frame.');
   }
-  if (at === undefined && width === undefined) return { scale, x, y, vellum };
-  if (typeof at !== 'number' || !Number.isFinite(at) || typeof width !== 'number' || !Number.isFinite(width) || width <= 0) {
+  if (at === undefined && width === undefined && erasures === undefined) return { scale, x, y, vellum };
+  if (typeof at !== 'number' || !Number.isFinite(at) || typeof width !== 'number' || !Number.isFinite(width) || width <= 0
+    || (erasures !== undefined && !isErasures(erasures))) {
     throw new StockPackError('The manifest gives a token an invalid overflow area.');
   }
-  return { scale, x, y, over: overArc(at, width), vellum };
+  return { scale, x, y, over: { ...overArc(at, width), ...(erasures && { erasures }) }, vellum };
 }
 
 /**
