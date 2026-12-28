@@ -9,7 +9,7 @@ vi.mock('obsidian', async (importOriginal) => {
 });
 
 import { TFile, parseYaml, type App } from 'obsidian';
-import { NOTE_YAML_LIMITS, aliasesOfAnchors, parseNoteYaml } from '../../src/app/services/noteYaml';
+import { NOTE_YAML_LIMITS, aliasesOfAnchors, parseNoteYaml, parseNoteYamlDocument } from '../../src/app/services/noteYaml';
 import { parseStatblockFence, statblockSourceFromText } from '../../src/app/statblocks/notes/statblockSource';
 import { statblockTokenAppearance } from '../../src/app/plugin/statblockTokenAppearance';
 import { readBase } from '../../src/app/loot/LootBaseReader';
@@ -40,15 +40,42 @@ describe('the limits on a note\'s YAML', () => {
     expect(refused(upTo(NOTE_YAML_LIMITS.characters + 1))).toBe(true);
   });
 
-  it('parses a text up to the key limit and refuses one key more, however the keys are written', () => {
-    const keys = (count: number, write: (index: number) => string): string => Array.from({ length: count }, (_, index) => write(index)).join('');
-    const { keys: most } = NOTE_YAML_LIMITS;
-    for (const write of [(index: number) => `k${index}:\n`, (index: number) => `? k${index}\n`]) {
-      expect(Object.keys(parseNoteYaml(keys(most, write)) as object)).toHaveLength(most);
-      expect(refused(keys(most + 1, write))).toBe(true);
+  /** Entries until the text is longer than the parser may read as it is. */
+  const long = (write: (index: number) => string): string => {
+    let text = '';
+    for (let index = 0; text.length <= NOTE_YAML_LIMITS.short; index++) text += write(index);
+    return text;
+  };
+
+  it('reads a long text as the parser does, and its document too', () => {
+    const text = `spells:\n${long((index) => `  - {name: Spell ${index}, desc: "It burns, *badly*: 8d6"}\n`)}`;
+    const asParsed = parseYaml(text);
+    expect(parseNoteYaml(text)).toEqual(asParsed);
+    expect(parseNoteYamlDocument(text)?.toJS()).toEqual(asParsed);
+  });
+
+  it('refuses a long text that is no YAML without handing it to the parser, whose cost for one has no bound', () => {
+    // The parser makes a key of each of these entries, or an error, before it says so.
+    for (const write of [(index: number): string => `k${index}[]\n`, (): string => '[]\n', (index: number): string => `k${index}[]`]) {
+      expect(refused(`{\n${long(write)}}`)).toBe(true);
     }
-    // A flow map takes keys with nothing but commas between them.
-    expect(refused(`{${keys(most + 1, (index) => `k${index},`)}}`)).toBe(true);
+  });
+
+  it('names the line of the first error of a long text, and of a key held twice', () => {
+    const entries = long((index) => `k${index}: v\n`);
+    const lines = entries.split('\n').length;
+    expect(parseNoteYamlDocument(`${entries}list: [1\nlast: 2\n`)?.errors[0]?.linePos?.[0].line).toBeGreaterThanOrEqual(lines);
+    const twice = parseNoteYamlDocument(`${entries}map:\n  a: 1\n  b: 2\n  a: 3\n`);
+    expect(twice?.errors[0]).toMatchObject({ code: 'DUPLICATE_KEY', linePos: [{ line: lines + 3, col: 3 }] });
+    expect(refused(`${entries}k0: again\n`)).toBe(true);
+  });
+
+  it('takes a long text up to the key limit of one map and refuses one key more', () => {
+    const map = (keys: number): string => Array.from({ length: keys }, (_, index) => `key${index}: ${'v'.repeat(5)}\n`).join('');
+    expect(map(NOTE_YAML_LIMITS.keys).length).toBeGreaterThan(NOTE_YAML_LIMITS.short);
+    expect(Object.keys(parseNoteYaml(map(NOTE_YAML_LIMITS.keys)) as object)).toHaveLength(NOTE_YAML_LIMITS.keys);
+    expect(refused(map(NOTE_YAML_LIMITS.keys + 1))).toBe(true);
+    expect(parseNoteYamlDocument(map(NOTE_YAML_LIMITS.keys + 1))).toBeNull();
   });
 
   it('parses a text with an anchor up to the alias limit and refuses one alias more', () => {

@@ -93,6 +93,14 @@ describe('a move in a note near the limit', () => {
   });
 });
 
+describe('properties nested thousands deep', () => {
+  it('are refused as too long rather than thrown on', () => {
+    for (const indicator of ['- ', '? ']) {
+      expect(frontmatterProblem(`---\n${indicator.repeat(NOTE_YAML_LIMITS.characters / 2 - 10)}\n---\n`)).not.toBeNull();
+    }
+  });
+});
+
 describe('smallestChange', () => {
   it('replaces only what differs, so a caret elsewhere stays', () => {
     expect(smallestChange('hp: 14\nac: 12', 'hp: 15\nac: 12')).toEqual({ from: 5, to: 6, insert: '5' });
