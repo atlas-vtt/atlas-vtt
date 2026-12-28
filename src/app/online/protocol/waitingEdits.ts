@@ -71,13 +71,17 @@ export interface WaitingAnswer {
  * The body of `POST /api/tables/<code>/waiting/save`: the queue in the place of the one at `rev`, and only
  * of that one (else 409 with the `WaitingAnswer` of now, its queue in it). `writes`: all that the GM's
  * Atlas was not handed yet, in their order, each with a number above `lastId`; they take the place of those
- * kept so far. What was handed stays beside them. `settled` begins anew: this queue was made over it.
+ * kept so far. What was handed stays beside them. `settled` begins anew: this queue was made over it. `at`:
+ * the `at` (`Told`) of the newest book the queue was worked on or added to over, which the relay keeps as it
+ * keeps that of saved books and settlings: a GM's Atlas that told it and was gone before it saved a book may
+ * have a clock that is behind it.
  */
 export interface SaveWaitingRequest {
   readonly key: string;
   readonly rev: number;
   readonly queue: unknown;
   readonly writes: readonly WaitingWrite[];
+  readonly at?: number;
 }
 
 /** The answer to a `SaveWaitingRequest` that was taken. */
@@ -99,8 +103,8 @@ export interface CollectedPlayer {
 /**
  * The answer to a `CollectWaitingRequest`. `more`: other players' writes did not fit and are to be collected
  * once these are settled. `at`: by player with a saved book, the highest `at` (`Told`) the relay was told with
- * their saved books and settlings, left out for none: a GM's Atlas whose clock was behind the one that said it
- * goes on above it, so no book it sends looks older than one before.
+ * their saved books, settlings and saves of their queue, left out for none: a GM's Atlas whose clock was behind
+ * the one that said it goes on above it, so no book it sends looks older than one before.
  */
 export interface CollectedWaiting {
   readonly players: readonly CollectedPlayer[];
@@ -168,7 +172,7 @@ export function parseReadWaiting(value: unknown): ReadWaitingRequest | null {
 export function parseSaveWaiting(value: unknown): SaveWaitingRequest | null {
   if (!isRecord(value) || !isKey(value.key) || !isCount(value.rev) || !('queue' in value)) return null;
   const writes = writesOf(value.writes);
-  return writes === null ? null : { key: value.key, rev: value.rev, queue: value.queue, writes };
+  return writes === null ? null : { key: value.key, rev: value.rev, queue: value.queue, writes, ...(isAt(value.at) && { at: value.at }) };
 }
 
 export function parseCollectWaiting(value: unknown): CollectWaitingRequest | null {
