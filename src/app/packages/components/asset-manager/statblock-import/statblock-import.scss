@@ -53,6 +53,8 @@
     input { flex-shrink: 0; }
   }
   &__portrait {
+    position: relative;
+    overflow: hidden;
     width: 48px;
     height: 48px;
     flex: 0 0 48px;
@@ -63,13 +65,20 @@
     color: var(--text-faint);
     .atlas-token-portrait { width: 100%; height: 100%; }
   }
+  &__portrait-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
   &__identity {
     flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
     gap: $spacing-xs;
-    span { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: $font-ui-smaller; }
+    strong, span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    span { color: var(--text-muted); font-size: $font-ui-smaller; }
   }
   // Placeholder rows while the vault is scanned: laid out like the rows, in the flow.
   &__pending-row {

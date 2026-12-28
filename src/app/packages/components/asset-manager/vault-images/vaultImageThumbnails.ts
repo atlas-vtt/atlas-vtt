@@ -18,7 +18,7 @@ export class VaultImageThumbnails {
   constructor(private readonly app: App) {}
 
   /** The thumbnail's URL, or null when the image cannot be read. */
-  load(file: TFile): Promise<string | null> {
+  load(file: TFile, _signal?: AbortSignal): Promise<string | null> {
     const key = `${file.path}|${file.stat.mtime}`;
     let thumbnail = this.made.get(key);
     if (!thumbnail) {

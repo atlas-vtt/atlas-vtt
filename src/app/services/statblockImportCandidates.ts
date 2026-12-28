@@ -3,10 +3,14 @@ import { getFantasyStatblocksApi, type FantasyStatblocksCreature } from './Fanta
 import { statblockDisplayName } from '../creatures/statblockRating';
 import { boundedList } from '../creatures/statblockValues';
 import type { CollectionMetadata, TokenAsset } from './AssetService';
-import type { BestiaryLookup } from '../creatures/linkedCreature';
+import { frontmatterCreature, type BestiaryLookup } from '../creatures/linkedCreature';
 import { tokenSizeFromStatblock } from '../pixi/token-renderer/tokenSizing';
-import { statblockSourceOf } from '../statblocks/notes/statblockSource';
-import { readStatblock } from '../statblocks/resolve/readStatblock';
+import { cachedFrontmatter, frontmatterSource, statblockSourceOf } from '../statblocks/notes/statblockSource';
+import { libraryLoaded, readStatblock } from '../statblocks/resolve/readStatblock';
+import { TemplateLibrary } from '../statblocks/library/TemplateLibrary';
+import type { LibraryTemplate } from '../statblocks/model/resolvedTypes';
+import { isBuiltInTemplateId, type TemplateId } from '../statblocks/model/templateTypes';
+import { NO_MEANINGS, meaningsOf, withFormerKeysAliased } from '../statblocks/resolve/fieldMeanings';
 import { STATBLOCK_IMAGE_KEYS, type StatblockImageKey } from './statblockImageKeys';
 import { formatList, t } from '../i18n';
 import { isVaultImage } from '../utils/vaultImage';
@@ -134,30 +138,101 @@ export function statblockLookup(
   };
 }
 
+/** The template a native statblock was resolved with, so a cached scan detects template edits. */
+export interface NativeTemplateRead {
+  id: TemplateId;
+  template: LibraryTemplate | null;
+}
+
+/** Note-level fields read from a statblock note, independent of library tokens, destination collection, and vault images. */
+export interface ParsedStatblockNote {
+  path: string;
+  name: string;
+  layoutName: string;
+  resolved: boolean;
+  imageRef?: string;
+  size?: number;
+}
+
+/** Result of reading one note: `parsed` is null when the note defines no statblock. */
+export interface NoteStatblockRead {
+  parsed: ParsedStatblockNote | null;
+  templateRead?: NativeTemplateRead;
+  /** True when Fantasy Statblocks' bestiary or layouts took part in reading this note. */
+  usesFantasy: boolean;
+}
+
 /**
- * The import row of a note, read by the resolver: its layout column names the template or
- * Fantasy Statblocks layout it renders with. Identity is always the note path; a matching
- * basename is not proof of a statblock.
+ * Reads a single note's statblock fields without touching library tokens or checking whether
+ * the referenced artwork exists. Native notes skip formula evaluation (`withReferencesFilled`)
+ * because import candidates only read the raw fields, template meanings, and template name.
  */
-export async function statblockImportCandidate(app: App, file: TFile, lookup: StatblockLookup): Promise<StatblockImportCandidate | null> {
+export async function parseStatblockNote(app: App, file: TFile, lookup: StatblockLookup): Promise<NoteStatblockRead> {
   const path = normalizePath(file.path);
-  if (!lookup.creatures.has(path) && !(await statblockSourceOf(app, file))) return null;
+  const frontmatter = file.extension === 'md' ? cachedFrontmatter(app, file) : undefined;
+  const fmSource = file.extension === 'md' ? frontmatterSource(frontmatter) : null;
+  if (fmSource?.kind === 'atlas') {
+    const library = TemplateLibrary.forApp(app);
+    let found = library.get(fmSource.templateId);
+    if (!found && !isBuiltInTemplateId(fmSource.templateId) && library.isLoading()) {
+      await libraryLoaded(library);
+      found = library.get(fmSource.templateId);
+    }
+    const fields = frontmatterCreature(found ? withFormerKeysAliased(frontmatter ?? {}, found.template.fields) : (frontmatter ?? {}), path);
+    const meanings = found ? meaningsOf(found.template.fields) : NO_MEANINGS;
+    const name = statblockDisplayName(fields, meanings) || file.basename;
+    const layoutName = found?.name ?? t('sbImport.unspecified');
+    const imageRef = statblockImageField(fields)?.reference;
+    const size = tokenSizeFromStatblock(fields, meanings);
+    return {
+      parsed: {
+        path,
+        name,
+        layoutName,
+        resolved: true,
+        ...(imageRef !== undefined && { imageRef }),
+        ...(size !== undefined && { size }),
+      },
+      templateRead: { id: fmSource.templateId, template: found },
+      usesFantasy: false,
+    };
+  }
+  if (!fmSource && !lookup.creatures.has(path) && !(await statblockSourceOf(app, file))) {
+    return { parsed: null, usesFantasy: false };
+  }
   const statblock = await readStatblock(app, path, lookup.bestiary);
   const name = (statblock && statblockDisplayName(statblock.fields, statblock.meanings)) || file.basename;
-  const row = { path, name, layoutName: statblock?.lookName ?? t('sbImport.unspecified') };
+  const layoutName = statblock?.lookName ?? t('sbImport.unspecified');
+  if (!statblock) return { parsed: { path, name, layoutName, resolved: false }, usesFantasy: true };
+  const imageRef = statblockImageField(statblock.fields)?.reference;
+  const size = tokenSizeFromStatblock(statblock.fields, statblock.meanings);
+  return {
+    parsed: {
+      path,
+      name,
+      layoutName,
+      resolved: true,
+      ...(imageRef !== undefined && { imageRef }),
+      ...(size !== undefined && { size }),
+    },
+    usesFantasy: true,
+  };
+}
+
+/** Derives a row's current import status, linked collections, and artwork path from live tokens and vault files. */
+export function candidateFromParsed(app: App, parsed: ParsedStatblockNote, lookup: StatblockLookup): StatblockImportCandidate {
+  const { path, name, layoutName, resolved, imageRef, size } = parsed;
+  const row = { path, name, layoutName };
   const linked = lookup.tokens.get(path) ?? [];
   const existing = lookup.collection !== undefined
     ? linked.find((token) => sameCollection(token.collection, lookup.collection!))
     : linked[0];
   if (existing) return { ...row, status: 'imported', detail: t('sbCandidate.imported'), imagePath: existing.imagePath, showRing: existing.showRing !== false };
-  if (!statblock) return { ...row, status: 'conflict', detail: t('sbCandidate.unresolved') };
-  const { fields, meanings } = statblock;
-  const image = statblockImageField(fields)?.reference;
-  if (!image) return { ...row, status: 'missing-image', detail: t('sbCandidate.noImage') };
-  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(image)) return { ...row, status: 'remote-image', detail: t('sbCandidate.remote') };
-  const imageFile = localTokenArt(app, image, path);
+  if (!resolved) return { ...row, status: 'conflict', detail: t('sbCandidate.unresolved') };
+  if (!imageRef) return { ...row, status: 'missing-image', detail: t('sbCandidate.noImage') };
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(imageRef)) return { ...row, status: 'remote-image', detail: t('sbCandidate.remote') };
+  const imageFile = localTokenArt(app, imageRef, path);
   if (!imageFile) return { ...row, status: 'missing-image', detail: t('sbCandidate.missingImage') };
-  const size = tokenSizeFromStatblock(fields, meanings);
   const otherCollections = lookup.collection !== undefined ? collectionNamesOf(linked, lookup.collectionNames) : [];
   const detail = otherCollections.length > 0
     ? t('sbCandidate.inOtherCollection', { collections: formatList(otherCollections) })
@@ -170,4 +245,14 @@ export async function statblockImportCandidate(app: App, file: TFile, lookup: St
     ...(size !== undefined && { size }),
     ...(otherCollections.length > 0 && { otherCollections }),
   };
+}
+
+/**
+ * The import row of a note, read by the resolver: its layout column names the template or
+ * Fantasy Statblocks layout it renders with. Identity is always the note path; a matching
+ * basename is not proof of a statblock.
+ */
+export async function statblockImportCandidate(app: App, file: TFile, lookup: StatblockLookup): Promise<StatblockImportCandidate | null> {
+  const { parsed } = await parseStatblockNote(app, file, lookup);
+  return parsed ? candidateFromParsed(app, parsed, lookup) : null;
 }
