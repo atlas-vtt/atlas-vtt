@@ -26,7 +26,7 @@ const BUILT_IN: readonly BuiltIn[] = [
   { id: SLIM_IRON_RING_ID, name: 'appearance.tokenRingIronSlim', picture: slimIronRingUrl, opening: { x: 0, y: 0, radius: 0.82 } },
   { id: 'atlas:wood', name: 'appearance.tokenRingWalnut', picture: woodRingUrl, opening: { x: 0, y: -0.048, radius: 0.715 } },
   { id: 'atlas:wood-slim', name: 'appearance.tokenRingWalnutSlim', picture: slimWoodRingUrl, opening: { x: 0, y: -0.026, radius: 0.825 } },
-  { id: 'atlas:oak', name: 'appearance.tokenRingOak', picture: oakRingUrl, opening: { x: 0, y: 0, radius: 0.795 } },
+  { id: 'atlas:oak', name: 'appearance.tokenRingOak', picture: oakRingUrl, opening: { x: 0, y: 0, radius: 0.82 } },
 ];
 
 const byId = new Map(BUILT_IN.map((ring) => [ring.id, ring]));
