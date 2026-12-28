@@ -26,6 +26,8 @@ export interface TileJob {
   readonly rect: Rect;
   readonly oneWay: CapsuleField | null;
   readonly tile: RenderTexture;
+  readonly width: number;
+  readonly height: number;
   /** A moving light's tile (`EngineLight.moving`): traced with `MOVING_TILE_RAYS`, built at once. */
   readonly moving: boolean;
   /** How far from `at` the light reaches (world px): texels beyond stay dark without a trace. */
@@ -152,21 +154,20 @@ export class TileTracer {
     return job.tile;
   }
 
-  /** A tile to build with `step` of a light reaching `reach`, a moving light's (`moving`) to build whole; draws nothing yet. */
-  begin(at: readonly [number, number], flame: number, rect: Rect, oneWay: CapsuleField | null, { moving = false, reach = Infinity }: { moving?: boolean; reach?: number } = {}): TileJob {
+  begin(at: readonly [number, number], flame: number, rect: Rect, oneWay: CapsuleField | null, { moving = false, reach = Infinity, reuse = null }: { moving?: boolean; reach?: number; reuse?: RenderTexture | null } = {}): TileJob {
     const { texel } = this.field;
-    const tile = createTarget(rect[2] / texel, rect[3] / texel, 'r8unorm', 'nearest');
-    return { at, flame, rect, oneWay, tile, moving, reach, raw: null, phase: 'trace', row: 0 };
+    const width = Math.max(1, Math.ceil(rect[2] / texel)), height = Math.max(1, Math.ceil(rect[3] / texel));
+    const s = reuse?.source;
+    const tile = reuse && s && s.pixelWidth >= width && s.pixelHeight >= height ? reuse : createTarget(Math.max(width, s?.pixelWidth ?? 0), Math.max(height, s?.pixelHeight ?? 0), 'r8unorm', 'nearest');
+    return { at, flame, rect, oneWay, tile, width, height, moving, reach, raw: null, phase: 'trace', row: 0 };
   }
 
-  /**
-   * An area light's tile to build with `step`, around `at` (its middle); draws nothing yet. Its
-   * `area.distance` is the field of its outline, which the light map reads too.
-   */
+  /** An area light's tile to build with `step`, around `at` (its middle); draws nothing yet. */
   beginArea(at: readonly [number, number], shape: AreaLightShape, rect: Rect, oneWay: CapsuleField | null): TileJob {
     const { texel } = this.field;
-    const tile = createTarget(rect[2] / texel, rect[3] / texel, 'r8unorm', 'nearest');
-    const distance = createTarget(rect[2] / texel, rect[3] / texel, 'r16float', 'nearest');
+    const width = Math.max(1, Math.ceil(rect[2] / texel)), height = Math.max(1, Math.ceil(rect[3] / texel));
+    const tile = createTarget(width, height, 'r8unorm', 'nearest');
+    const distance = createTarget(width, height, 'r16float', 'nearest');
     const corners = new Float32Array(AREA_CORNER_VECTORS * 4);
     const count = Math.min(shape.corners.length, AREA_CORNER_VECTORS * 2);
     for (let i = 0; i < count; i++) {
@@ -174,7 +175,7 @@ export class TileTracer {
       corners[2 * i + 1] = shape.corners[i]!.y;
     }
     const area: AreaJob = { corners, count, bright: shape.bright, dim: shape.dim, reach: shape.reach, blur: shape.blur, distance };
-    return { at, flame: 0, rect, oneWay, tile, area, moving: false, reach: Infinity, raw: null, phase: 'distance', row: 0 };
+    return { at, flame: 0, rect, oneWay, tile, width, height, area, moving: false, reach: Infinity, raw: null, phase: 'distance', row: 0 };
   }
 
   /**
@@ -190,7 +191,7 @@ export class TileTracer {
       this.noOneWayBuilt = true;
     }
     const { texel } = this.field;
-    const { pixelWidth: width, pixelHeight: height } = job.tile.source;
+    const { width, height } = job;
     // A moving light's raw target is its own, as it may be built between the bands of another tile.
     if (!job.raw) {
       if (!job.moving) this.turn = 1 - this.turn;
@@ -212,14 +213,15 @@ export class TileTracer {
     this.bindOneWay(job.oneWay ?? this.noOneWay);
     this.smoothShader.resources.uRaw = raw.source;
     if (job.area) this.setArea(job.area);
-    const rows = Math.max(1, Math.floor(this.bandTexels / width));
+    // Moving tiles trace MOVING_TILE_RAYS (4) rays: a 4× wider band avoids splitting a normal torch into 6 draws and 5 flushes.
+    const band = job.moving ? 4 * this.bandTexels : this.bandTexels;
+    const rows = Math.max(1, Math.floor(band / width));
     let spent = 0;
     while (job.phase !== 'done' && (spent === 0 || spent < texels)) {
       const { target, mesh, next } = this.pass(job, raw, width, height);
       const last = Math.min(job.row + rows, height);
       this.setExtent(target, width, height);
       u.uBand.set([job.row / height, last / height]);
-      // The raw bands write every texel the smoothing reads, and the distance bands every texel the trace reads, so neither target needs a clear.
       renderInto(this.renderer, mesh, target, job.phase === 'smooth' && job.row === 0 ? [0, 0, 0, 0] : undefined);
       spent += (last - job.row) * width;
       job.row = last;
@@ -227,12 +229,11 @@ export class TileTracer {
         job.phase = next;
         job.row = 0;
       }
-      // Each band goes to the driver on its own, so Windows times each draw on its own.
-      if (job.phase !== 'done' && spent < texels) glOf(this.renderer)?.flush();
+      // Static tiles flush per band so Windows TDR times each draw alone; moving tiles are quick (4 rays) and flush with the frame.
+      if (!job.moving && job.phase !== 'done' && spent < texels) glOf(this.renderer)?.flush();
     }
     u.uBand.set([0, 1]);
-    // The raw target is replaced or released and the caller destroys `oneWay`: a destroyed
-    // texture must not stay bound.
+    // The raw target is replaced or released and the caller destroys `oneWay`: never leave destroyed textures bound.
     this.smoothShader.resources.uRaw = this.placeholder.source;
     this.areaShader.resources.uDistance = this.placeholder.source;
     this.blurShader.resources.uSource = this.placeholder.source;
@@ -240,11 +241,7 @@ export class TileTracer {
     return spent;
   }
 
-  /**
-   * What the job's current phase draws, into which target, and the phase after it. An area
-   * light's distance field is drawn first and traced through, then blurred for the light map,
-   * across into the scratch target and back down into itself.
-   */
+  /** What the job's current phase draws, into which target, and the phase after it. */
   private pass(job: TileJob, raw: RenderTexture, width: number, height: number): { target: RenderTexture; mesh: Mesh<Geometry, Shader>; next: TileJob['phase'] } {
     const { area } = job;
     switch (job.phase) {

@@ -1,6 +1,6 @@
 import type { Renderer, RenderTexture } from 'pixi.js';
 import type { WallSegment } from '../../../types/wallTypes';
-import { LIGHT_REACH, wallRadius } from '../../../lighting/lightingConstants';
+import { FIELD_MAX, LIGHT_REACH, wallRadius } from '../../../lighting/lightingConstants';
 import { placeLight, type SegmentsNear } from '../../../lighting/lightPlacement';
 import { lightSegmentsNear } from '../../../lighting/lightSegmentsNear';
 import { areaBounds } from '../../../lighting/lightArea';
@@ -19,6 +19,8 @@ export interface Tile {
   flame: number;
   rect: Rect;
   texture: RenderTexture;
+  /** Active texels [width, height] inside a grow-only `texture`. */
+  texels?: readonly [number, number];
   /** An area light's: the signed distance to its outline on the tile's texel grid, which its falloff counts from. */
   distance?: RenderTexture;
   /** Traced while its light moved, with few rays: traced in full once the light rests. */
@@ -127,7 +129,8 @@ export class TileCache {
       }
       this.cancel(entry);
       if (near === null) near = lightSegmentsNear(walls);
-      const build = this.begin(light, blocking, walls, near);
+      const reuse = light.moving && entry.tile && !entry.tile.distance ? entry.tile.texture : null;
+      const build = this.begin(light, blocking, walls, near, reuse);
       entry.build = build;
       if (build) started = true;
       if (build?.job.moving) {
@@ -178,14 +181,14 @@ export class TileCache {
     this.movingOneWay = null;
   }
 
-  private begin(light: EngineLight, blocking: BlockingWalls, walls: readonly WallSegment[], near: SegmentsNear | undefined): Build | null {
+  private begin(light: EngineLight, blocking: BlockingWalls, walls: readonly WallSegment[], near: SegmentsNear | undefined, reuse: RenderTexture | null): Build | null {
     if (light.surface) return this.beginArea(light, light.surface, blocking, walls);
     const { texel } = this.field;
     const placed = placeLight(light.x, light.y, light.flame, near ? [] : solidSegments(blocking), texel, near);
     if (!placed) return null;
     const rect = this.tileRect(placed.x, placed.y, light.dim * LIGHT_REACH);
     if (!rect) return null;
-    const blockingOneWay = blocking.oneWay.filter((wall) => blocksFrom(wall, placed, 'light'));
+    const blockingOneWay = blocking.oneWay.filter((wall) => wallOverlapsRect(wall, rect, FIELD_MAX) && blocksFrom(wall, placed, 'light'));
     let oneWay: CapsuleField | null = null;
     if (blockingOneWay.length > 0) {
       if (light.moving) {
@@ -195,8 +198,7 @@ export class TileCache {
       oneWay.build(blockingOneWay.map(segOf));
     }
     const limited = blocking.limited.length > 0;
-    // What limited walls stop is taken out on the field's own texels.
-    const job = this.tracer.begin([placed.x, placed.y], placed.flame, rect, oneWay, { moving: !!light.moving, reach: light.dim * LIGHT_REACH });
+    const job = this.tracer.begin([placed.x, placed.y], placed.flame, rect, oneWay, { moving: !!light.moving, reach: light.dim * LIGHT_REACH, reuse: limited ? null : reuse });
     return { light, job, placed, walls, limited };
   }
 
@@ -224,10 +226,10 @@ export class TileCache {
   private finish(entry: Entry, build: Build): void {
     const { job, placed, light } = build;
     ownOneWay(job, this.movingOneWay);
-    // The rule counts from where the light is, wherever a wall it stands in made the engine place it.
     const texture = build.limited ? this.limited.apply(job.tile, job.rect, { x: light.x, y: light.y }, build.walls) : job.tile;
-    destroyTile(entry.tile);
-    entry.tile = { x: placed.x, y: placed.y, flame: placed.flame, rect: job.rect, texture, ...(job.moving && { moving: true as const }), ...(job.area && { distance: job.area.distance }) };
+    if (entry.tile && entry.tile.texture !== texture) destroyTile(entry.tile);
+    else entry.tile?.distance?.destroy(true);
+    entry.tile = { x: placed.x, y: placed.y, flame: placed.flame, rect: job.rect, texture, texels: [job.width, job.height], ...(job.moving && { moving: true as const }), ...(job.area && { distance: job.area.distance }) };
     entry.light = light;
     entry.build = null;
   }
@@ -235,7 +237,7 @@ export class TileCache {
   private cancel(entry: Entry): void {
     if (!entry.build) return;
     ownOneWay(entry.build.job, this.movingOneWay);
-    entry.build.job.tile.destroy(true);
+    if (entry.build.job.tile !== entry.tile?.texture) entry.build.job.tile.destroy(true);
     entry.build.job.area?.distance.destroy(true);
     entry.build = null;
   }
@@ -284,6 +286,10 @@ function destroyTile(tile: Tile | null): void {
 /** Whether two lights trace the same tile: an area light's by its area, its reach and its bright range, which weigh its rays. */
 function sameShape(a: EngineLight, b: EngineLight): boolean {
   return a.x === b.x && a.y === b.y && a.dim === b.dim && a.flame === b.flame && a.surface === b.surface && (!a.surface || a.bright === b.bright);
+}
+
+function wallOverlapsRect({ p1, p2 }: WallSegment, [x, y, w, h]: Rect, pad: number): boolean {
+  return Math.max(p1.x, p2.x) >= x - pad && Math.min(p1.x, p2.x) <= x + w + pad && Math.max(p1.y, p2.y) >= y - pad && Math.min(p1.y, p2.y) <= y + h + pad;
 }
 
 function touches(rect: Rect | null, changed: readonly Rect[] | 'all'): boolean {
