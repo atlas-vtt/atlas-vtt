@@ -217,8 +217,8 @@ export function tableBook(ports: TableBookPorts): TableBook {
     share,
     receive: (from, body) => {
       if (links.receive(from, body) || posts.receive(from, body)) return true;
-      // Their page takes an item away by itself, so no book follows that would say so
-      if (isRecord(body) && body.t === 'book-item-delete') links.changed();
+      // Their page takes an item away and copies one by itself, so no book follows that would say so
+      if (isRecord(body) && (body.t === 'book-item-delete' || body.t === 'book-item-add')) links.changed();
       return share.receive(from, body);
     },
     resend: (to) => {

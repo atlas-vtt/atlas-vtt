@@ -36,4 +36,4 @@ export function withItems(book: StoredBook, items: readonly StoredItem[], worn: 
 }
 
 /** A book without the items of `ids`, each out of the slot it lay in; one it does not hold is passed over. */
-export const withoutItems = (book: StoredBook, ids: readonly string[]): StoredBook => ids.reduce((left, id) => withoutItem(left, id) ?? left, book);
+export const withoutItems = (book: StoredBook, ids: readonly string[]): StoredBook => withoutItem(book, ...ids) ?? book;

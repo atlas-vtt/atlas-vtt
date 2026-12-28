@@ -164,6 +164,44 @@ describe('the items players add at a running table', () => {
     expect(names(shelf.of(BRANNOCH_BOOK))).toEqual(['Rope', 'Rope']);
   });
 
+  it('are as many more of what the GM gave as the player says, each as the GM\'s Atlas holds it, and marked as theirs', async () => {
+    const blade = given(50, 'Moon Blade', { rarity: 'Rare', tone: 'rare', description: 'Glows near [[Smoke]]. %% cursed %%', properties: [{ label: 'Damage', value: '1d8' }] });
+    shelf.keep(BRANNOCH_BOOK, withItems(EMPTY_BOOK, [blade, given(51, 'Rope')], [{ slot: 'main-hand', item: blade.id }])!);
+    const more = stamped({ ...add('book-item-add', 1, { name: 'Moon Blade' }, 2), of: blade.id }, 1);
+    table.from(ANA, more);
+    table.from(ANA, { ...more, n: 2 });
+    await advance(400);
+    const { items, equipped } = shelf.of(BRANNOCH_BOOK);
+    const copies = [0x1000, 0x1001].map((copy) => ({ ...blade, id: copy.toString(16).padStart(24, '0'), by: ANA }));
+    expect(items).toEqual([blade, given(51, 'Rope'), ...copies]);
+    expect(equipped).toEqual([{ slot: 'main-hand', item: blade.id }]);
+    // The copies' links open as the first one's do, and nothing the GM wrote for themselves went out
+    expect(new Set(itemLinks(ANA)?.map(({ target }) => target))).toEqual(new Set(['Smoke']));
+    expect(traffic(table.pages.of(ANA).all())).not.toContain('cursed');
+  });
+
+  it('are none of an item that is gone or another\'s, and the player is sent the bag as it is', async () => {
+    shelf.keep(BRANNOCH_BOOK, withItems(EMPTY_BOOK, [given(51, 'Rope')])!);
+    shelf.keep(MIRA_BOOK, withItems(EMPTY_BOOK, [given(60, 'Wand')])!);
+    const since = table.pages.mark();
+    [given(50, 'Moon Blade'), given(60, 'Wand')].forEach((gone, at) => table.from(ANA, stamped({ ...add('book-item-add', at + 1, { name: gone.name }, 2), of: gone.id }, at + 1)));
+    await advance(REFUSAL_BOOK_MS);
+    expect(names(shelf.of(BRANNOCH_BOOK))).toEqual(['Rope']);
+    expect(said(table.pages.of(ANA).since(since)).filter((body) => (body as { t: string }).t === 'book-taken')).toMatchObject([{ outcome: 'both' }, { outcome: 'both' }]);
+    expect(said(table.pages.of(ANA).since(since)).findLast((body) => (body as { t: string }).t === 'book')).toMatchObject({ book: { items: [{ name: 'Rope' }] } });
+  });
+
+  it('go again many at once, each out of its slot, whatever of them is gone already', async () => {
+    const arrows = Array.from({ length: 5 }, (_, count) => given(count + 100, 'Arrow'));
+    shelf.keep(BRANNOCH_BOOK, withItems(EMPTY_BOOK, arrows, [{ slot: 'ammunition', item: arrows[1]!.id }])!);
+    table.from(ANA, stamped({ t: 'book-item-delete', id: arrows[4]!.id }, 1));
+    const since = table.pages.mark();
+    table.from(ANA, stamped({ t: 'book-item-delete', id: arrows[4]!.id, more: [arrows[3]!.id, arrows[1]!.id] }, 2));
+    await advance(400);
+    expect(shelf.of(BRANNOCH_BOOK)).toMatchObject({ items: [{ id: arrows[0]!.id }, { id: arrows[2]!.id }], equipped: [] });
+    expect(said(table.pages.of(ANA).since(since))).toMatchObject([{ t: 'book-taken', outcome: 'taken' }]);
+  });
+
   it('reach their players whole, however much more than one frame carries an inventory holds', async () => {
     const heavy = Array.from({ length: MAX_BOOK_ITEMS }, (_, count) => given(count + 100, 'Spell Scroll', { description: `${count} ${'x'.repeat(3990)}` }));
     expect(JSON.stringify(heavy).length).toBeGreaterThan(MAX_GM_FRAME);

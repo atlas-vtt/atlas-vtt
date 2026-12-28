@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  copyIds, GM_LEVEL, isPlayerBookType, ITEM_ADD_GM_LEVEL, itemsAdded, MAX_BOOK_ITEMS, MAX_BOOK_TITLE, MAX_FIELD_TEXT, parseBookItem, parseNewItem, parsePlayerBookMessage, plainItemText, roomFor, roomIn, type BookItem,
+  copyIds, GM_LEVEL, isPlayerBookType, ITEM_ADD_GM_LEVEL, itemsAdded, itemsTaken, MAX_BOOK_ITEMS, MAX_BOOK_TITLE, MAX_FIELD_TEXT, MAX_ITEMS_TAKEN, fitsPlayerFrame, type PlayerBookMessage, parseBookItem, parseNewItem, parsePlayerBookMessage, plainItemText, roomFor, roomIn, type BookItem,
 } from '../../../../src/app/online/protocol/index.ts';
 import { itemForPlayers } from '../../../../src/app/online/gm/book/bookItem.ts';
 import { noteLinkTargets } from '../../../../src/app/services/noteLinkTargets';
@@ -43,9 +43,35 @@ describe('an item a player adds', () => {
   it('has an id of its own for each copy, the same on both sides, each one an item the page reads', () => {
     expect(copyIds('f'.repeat(24), 3)).toEqual(['f'.repeat(24), `${'f'.repeat(21)}000`, `${'f'.repeat(21)}001`]);
     expect(new Set(copyIds(ID, MAX_BOOK_ITEMS)).size).toBe(MAX_BOOK_ITEMS);
-    const copies = itemsAdded({ t: 'book-item-add', id: ID, count: 3, item: { name: 'Rope', type: 'Gear', price: '1 gp', description: 'Frayed.' } }, 5);
+    const copies = itemsAdded({ t: 'book-item-add', id: ID, count: 3, item: { name: 'Rope', type: 'Gear', price: '1 gp', description: 'Frayed.' } }, 5, []);
     expect(copies.map(parseBookItem)).toEqual(copies);
     expect(copies[0]).toEqual({ id: ID, name: 'Rope', type: 'Gear', rarity: null, tone: null, price: '1 gp', description: 'Frayed.', properties: [], at: 5 });
+  });
+
+  it('reads as the item it is a copy of, stands beside it by time, and is none where that one is gone', () => {
+    const blade: BookItem = { ...item(7), name: 'Moon Blade', rarity: 'Rare', tone: 'rare', price: '500 gp', description: 'Glows.', properties: [{ label: 'Damage', value: '1d8' }], at: 3 };
+    const read = parsePlayerBookMessage({ t: 'book-item-add', id: ID, count: 2, item: { name: 'Moon Blade' }, of: blade.id });
+    if (read?.t !== 'book-item-add') throw new Error('not read');
+    expect(read.of).toBe(blade.id);
+    expect(itemsAdded(read, 9, [item(1), blade])).toEqual(copyIds(ID, 2).map((copy) => ({ ...blade, id: copy })));
+    expect(itemsAdded(read, 9, [item(1)])).toEqual([]);
+    for (const of of ['../x', 7, null]) expect(parsePlayerBookMessage({ t: 'book-item-add', id: ID, count: 1, item: { name: 'Rope' }, of }), String(of)).toBeNull();
+  });
+});
+
+describe('the items a player takes out at once', () => {
+  const some = (count: number): string[] => Array.from({ length: count }, (_, at) => item(at + 1).id);
+
+  it('are the one named and those with it, as many as one frame carries', () => {
+    const message: PlayerBookMessage = { t: 'book-item-delete', id: ID, more: some(MAX_ITEMS_TAKEN - 1) };
+    expect(parsePlayerBookMessage({ ...message })).toEqual(message);
+    expect(fitsPlayerFrame({ ...message, by: '0a1b2c3d', n: 9_999_999, on: '1234567~0' } as PlayerBookMessage)).toBe(true);
+    expect(itemsTaken(message)).toHaveLength(MAX_ITEMS_TAKEN);
+    expect(parsePlayerBookMessage({ t: 'book-item-delete', id: ID })).toEqual({ t: 'book-item-delete', id: ID });
+  });
+
+  it.each<[string, unknown]>([['too many', some(MAX_ITEMS_TAKEN)], ['none beside it', []], ['one twice', [item(1).id, item(1).id]], ['the first again', [ID]], ['what is no id', ['../x']], ['no list', item(1).id]])('are not read with %s', (_, more) => {
+    expect(parsePlayerBookMessage({ t: 'book-item-delete', id: ID, more })).toBeNull();
   });
 });
 

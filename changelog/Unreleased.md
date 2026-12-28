@@ -26,6 +26,7 @@
 - **Hit points with a press:** Players change their own hit points and other resources with − and + on the sheet and, where players see the resource, on their own token: rest the pointer on it or tap it, and it opens the same panel the GM has. Every press counts, also while the GM changes the same value. `-7` or `+7` in a number counts from where it is, and a number such as your proficiency can be added to the next roll.
 - **Add items yourself:** Players add items to their own inventory and to the party's; a name is enough. Their own inventory takes them between sessions as well. In an opened item GMs read who added it.
 - **Abilities your way:** Sort them and move them to another tab.
+- **Item amounts:** Players change how many of an item they carry with − and + or a typed number, and remove a whole stack at once.
 - **Share an item or ability:** The button beside its name puts it in the table log, for everyone or only for the GM and the players picked.
 - **Rests for the whole party:** The GM calls a rest and each player is taken to their choices for it. Rests can read hit dice such as `d8` from the sheet.
 - **Players roll initiative:** "Ask players to roll" in the tracker's menu gives each a button. "Show initiative numbers" lets them read the numbers.

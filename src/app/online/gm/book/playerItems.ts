@@ -14,12 +14,12 @@ export interface PlayerAdded {
 
 /**
  * A book with the copies of an item the player `by` wrote, as many as there is room for, or null where
- * there is room for none. One that comes again, its answer lost, finds itself there and adds nothing.
+ * there is room for none, or the item they are copies of is gone. One that comes again, its answer lost, finds itself there and adds nothing.
  */
 export function withPlayerItems(book: StoredBook, message: ItemAddMessage, by: string, at: number): PlayerAdded | null {
   const known = new Set(copyIds(message.id, message.count));
   if (book.items.some(({ id }) => known.has(id))) return { book, added: message.count };
-  const copies = itemsAdded(message, at).map((item): StoredItem => ({ ...item, by }));
+  const copies = itemsAdded(message, at, book.items).map((item): StoredItem => ({ ...item, by }));
   const added = roomForPlayer(book, copies);
   const filled = added === 0 ? null : withItems(book, copies.slice(0, added));
   return filled === null ? null : { book: filled, added };
