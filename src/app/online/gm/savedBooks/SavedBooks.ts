@@ -36,6 +36,8 @@ interface Kept {
   noted: number;
   /** The changes looks saw, counted, and how many of them the server holds; `since`: when the first it does not hold was seen. */
   seen: number;
+  /** Of those seen, how many the last save began after. */
+  tried: number;
   saved: number;
   since: number;
   /** When it was last sent to be saved, and the text the server took last. */
@@ -93,8 +95,8 @@ export class SavedBooks {
   }
 
   /**
-   * The table is stopped and runs on, whole, until this settles: every book that changed is saved of what
-   * it holds now, with the notes read within `SAVE_READ_MS` (those not read by then left out), once the
+   * The table is stopped and runs on, whole, until this settles: every book that changed, before or until
+   * then, is saved of what it holds, with the notes read within `SAVE_READ_MS` (those not read by then left out), once the
    * answer to a save under way came within that time. Settles once each was answered, or `SAVE_END_MS`
    * after, and nothing is sent after; null where no book changed.
    */
@@ -105,8 +107,14 @@ export class SavedBooks {
     this.phase = 'ending';
     const until = this.ports.now() + SAVE_READ_MS;
     const limit = { open: (): boolean => this.ports.now() < until, closed: this.after(SAVE_READ_MS) };
-    const saves = Promise.allSettled(due.map((player) => this.save(player, limit)));
-    return Promise.race([saves, this.after(SAVE_END_MS)]).then(() => this.stop());
+    return Promise.race([this.rounds(due, limit), this.after(SAVE_END_MS)]).then(() => this.stop());
+  }
+
+  /** Saves the books of `due`, then those players changed meanwhile, since the table still takes what they write, until none is left or `limit` is over. */
+  private async rounds(due: readonly string[], limit: Pick<ReadSpan, 'open' | 'closed'>): Promise<void> {
+    for (let players = due; players.length > 0; players = limit.open() ? this.due().filter((player) => this.kept(player).seen > this.kept(player).tried) : []) {
+      await Promise.allSettled(players.map((player) => this.save(player, limit)));
+    }
   }
 
   /**
@@ -158,7 +166,8 @@ export class SavedBooks {
     const current = (): boolean => kept.newest === mine;
     const span: ReadSpan = { open: () => current() && (limit?.open() ?? true), ...(limit?.closed && { closed: limit.closed }), missed: 0 };
     try {
-      const seen = kept.seen;
+      const { seen } = kept;
+      kept.tried = seen;
       const built = this.ports.build(player);
       if (built === undefined) return;
       const notes = await this.ports.notes(built.links, span);
@@ -189,7 +198,7 @@ export class SavedBooks {
   private kept(player: string): Kept {
     let kept = this.books.get(player);
     if (kept === undefined) {
-      kept = { noted: -1, seen: 0, saved: 0, since: 0, sentAt: -Infinity, newest: null, answer: null };
+      kept = { noted: -1, seen: 0, tried: 0, saved: 0, since: 0, sentAt: -Infinity, newest: null, answer: null };
       this.books.set(player, kept);
     }
     return kept;

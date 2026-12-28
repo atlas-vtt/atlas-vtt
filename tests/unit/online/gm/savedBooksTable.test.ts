@@ -78,6 +78,7 @@ describe('the players\' books saved on the table server while a table runs', () 
   /** The campaign the table plays: the folders it opens to its players close as it is played no longer. */
   let campaigns: ReturnType<typeof playedCampaigns>;
   const ended = (): boolean => table.relay.outbox.told.some(({ t }) => t === 'end');
+  const changeBen = (): void => shelf.keep(BEN_OWN, { ...EMPTY_BOOK, notes: [{ ...BEN_NOTE, body: 'Mira sold the dagger.' }] });
   const changeAna = (body = 'Paid back.'): void => shelf.keep(ANA_OWN, { ...EMPTY_BOOK, notes: [{ ...ANA_NOTE, body }] });
 
   beforeEach(async () => {
@@ -238,6 +239,25 @@ describe('the players\' books saved on the table server while a table runs', () 
       expect(table.online.table).toBeNull();
       expect(table.relay.outbox.told.at(-1)?.t).toBe('end');
       expect(campaigns.playing()).toBeNull();
+    });
+
+    it('saves what players change while it is stopping too: a note taken back then is in no saved book', async () => {
+      const share = (how: 'all' | null): void => table.from(ANA, { t: 'book-share', kind: 'note', id: ANA_NOTE.id, with: how });
+      share('all');
+      await advance(31_000);
+      expect(text(savedOf(BEN))).toContain('The innkeeper owes me ten crowns.');
+      // Ana's save waits for a note, so the table is still stopping as she takes hers back.
+      const release = vault.hang('Party/Burning.md');
+      changeBen();
+      vault.put('Party/Burning.md', 'It burns brighter.');
+      table.online.stop();
+      await advance(150);
+      share(null);
+      release();
+      await advance(SAVE_END_MS);
+      expect(text(savedOf(BEN))).toContain('Mira sold the dagger.');
+      expect(text(savedOf(BEN))).not.toContain('The innkeeper owes me ten crowns.');
+      expect(ended()).toBe(true);
     });
 
     it('ends at once where nothing changed since the last save', async () => {
