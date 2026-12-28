@@ -40,6 +40,17 @@ describe('the limits on a note\'s YAML', () => {
     expect(refused(upTo(NOTE_YAML_LIMITS.characters + 1))).toBe(true);
   });
 
+  it('parses a text up to the key limit and refuses one key more, however the keys are written', () => {
+    const keys = (count: number, write: (index: number) => string): string => Array.from({ length: count }, (_, index) => write(index)).join('');
+    const { keys: most } = NOTE_YAML_LIMITS;
+    for (const write of [(index: number) => `k${index}:\n`, (index: number) => `? k${index}\n`]) {
+      expect(Object.keys(parseNoteYaml(keys(most, write)) as object)).toHaveLength(most);
+      expect(refused(keys(most + 1, write))).toBe(true);
+    }
+    // A flow map takes keys with nothing but commas between them.
+    expect(refused(`{${keys(most + 1, (index) => `k${index},`)}}`)).toBe(true);
+  });
+
   it('parses a text with an anchor up to the alias limit and refuses one alias more', () => {
     const within = parseNoteYaml(aliased(NOTE_YAML_LIMITS.aliases)) as Record<string, unknown>;
     expect(within.k0).toEqual([1, 2]);

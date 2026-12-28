@@ -180,7 +180,11 @@ export function usePaneEditor(options: PaneEditorOptions): PaneEditor {
       const now = read(field);
       void write(field, fieldPatches(field.key, now, conflict.mine), { base: now.value, mine: conflict.mine });
     },
-    keepNotes: (field) => setConflict(field.key, null),
+    keepNotes: (field) => {
+      // The pane's own line gives the same reason: it goes with the answer.
+      if (latest.current.conflicts.get(field.key)?.problem) latest.current.options.onWriteProblem(null);
+      setConflict(field.key, null);
+    },
     setPending: (commit) => { pendingCommit.current = commit; },
     releasePending: (commit) => {
       if (pendingCommit.current === commit) pendingCommit.current = null;

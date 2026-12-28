@@ -108,6 +108,7 @@ export function convertFenceText(text: string, conversion: FenceConversion, opti
   const rule = options.conflicts ?? 'refuse';
   const { patches, conflicts } = conversionPatches(frontmatterModel(without) ?? {}, conversion, rule);
   const result = applyFrontmatterPatches(without, patches);
+  if (result.tooLong) return { problem: t('statblockEditor.fm.tooLong') };
   if (result.conflicts.length > 0) {
     const keys = result.conflicts.flatMap((patch) => (patch.op === 'set' ? [String(patch.path[0])] : []));
     const refusal = { problem: t('statblockEditor.fs.otherValues', { keys: keyList(keys) }) };

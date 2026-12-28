@@ -70,6 +70,29 @@ describe('a long character sheet', () => {
   });
 });
 
+describe('a move in a note near the limit', () => {
+  const TOO_LONG = 'The note\'s properties are too long, or repeat too much through YAML aliases, for Atlas to read.';
+  /** A note whose properties take `characters`, its two lists written in flow style, so a move writes them again. */
+  const note = (characters: number, entry: string): string => {
+    const lists = `a: [{n: ${entry}}]\nb: [{n: z}]\n`;
+    return `---\n${lists}lore: ${'x'.repeat(characters - lists.length - 'lore: \n'.length)}\n---\nBody\n`;
+  };
+  const move = (entry: string, renamed: Record<string, string> = {}): NotePatch => ({ op: 'move', list: 'a', item: { n: entry }, after: { n: 'z' }, to: 'b', renamed });
+
+  it('goes in where the note fits afterwards, though the entry would not fit twice', () => {
+    const entry = 'y'.repeat(500);
+    const { text, results } = applyWrites(note(NOTE_YAML_LIMITS.characters - 100, entry), [{ patches: [move(entry)] }]);
+    expect(results[0]).toMatchObject({ conflicts: [], problem: null });
+    expect(frontmatterOfText(text)).toMatchObject({ a: [], b: [{ n: 'z' }, { n: entry }] });
+  });
+
+  it('says the properties would be too long where a longer key name passes the limit', () => {
+    const patch = move('y', { n: 'name'.repeat(50) });
+    const before = note(NOTE_YAML_LIMITS.characters - 20, 'y');
+    expect(applyWrites(before, [{ patches: [patch] }])).toEqual({ text: before, results: [{ applied: [], conflicts: [patch], problem: TOO_LONG }] });
+  });
+});
+
 describe('smallestChange', () => {
   it('replaces only what differs, so a caret elsewhere stays', () => {
     expect(smallestChange('hp: 14\nac: 12', 'hp: 15\nac: 12')).toEqual({ from: 5, to: 6, insert: '5' });
