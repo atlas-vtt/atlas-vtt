@@ -11,7 +11,7 @@ import { isRecord } from './shape.ts';
  * collects the writes once its table runs, whether the player is there or not, makes them as it makes a
  * page's, and says what became of each. From this level on it does.
  */
-export const WAITING_EDITS_GM_LEVEL = 21;
+export const WAITING_EDITS_GM_LEVEL = 22;
 
 /** The largest queue and its writes together, as the UTF-8 bytes of their JSON. */
 export const MAX_WAITING_BYTES = 1_000_000;
