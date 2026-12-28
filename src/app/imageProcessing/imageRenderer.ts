@@ -8,7 +8,7 @@ import { drawBackdrop } from './frameBackdrop';
 import { frameArt } from './frameArt';
 import { readSurface, renderVellum } from './vellumRender';
 import { fitSize, frameImageRect, frameSize, scaleDown, type Size } from './imageLayout';
-import { imageHeader, type ImageFormat } from './imageDimensions';
+import { headerOf, imageHeader, type ImageFormat } from './imageDimensions';
 
 const KEPT_FORMATS: ReadonlySet<ImageFormat> = new Set(['png', 'jpeg', 'webp']);
 
@@ -22,33 +22,43 @@ const KEPT_FORMATS: ReadonlySet<ImageFormat> = new Set(['png', 'jpeg', 'webp']);
 export class SourceDecodeError extends Error {}
 
 type Drawable = ImageBitmap | OffscreenCanvas;
+type RenderSource = Drawable | VideoFrame;
 
-/**
- * A JPEG decoded at `size` by DCT scaling, which reads only what that size
- * needs; null where WebCodecs is missing, so the caller decodes it whole.
- */
-async function decodeScaledJpeg(source: Blob, size: Size): Promise<ImageBitmap | null> {
+function isVideoFrame(source: RenderSource): source is VideoFrame {
+  return 'displayWidth' in source;
+}
+
+function sourceSize(source: RenderSource): Size {
+  return isVideoFrame(source) ? { width: source.displayWidth, height: source.displayHeight } : { width: source.width, height: source.height };
+}
+
+/** Decodes on this worker's thread via WebCodecs `ImageDecoder` (JPEG 1/8 DCT scaling, and contention-free PNG/WebP fits). */
+async function decodeWithImageDecoder(source: Blob | ArrayBuffer, type: string, desired?: Size): Promise<VideoFrame | null> {
   if (typeof ImageDecoder === 'undefined') return null;
-  const decoder = new ImageDecoder({ data: source.stream(), type: 'image/jpeg', desiredWidth: size.width, desiredHeight: size.height });
+  const data = source instanceof ArrayBuffer ? source : await source.arrayBuffer();
+  const decoder = new ImageDecoder({ data, type, ...(desired && { desiredWidth: desired.width, desiredHeight: desired.height }) });
   try {
-    const { image } = await decoder.decode();
-    try {
-      return await createImageBitmap(image);
-    } finally {
-      image.close();
-    }
+    return (await decoder.decode()).image;
   } finally {
     decoder.close();
   }
 }
 
-async function decode(job: ImageJob): Promise<ImageBitmap> {
-  const { source, scaledDecode } = job;
+async function decode(job: ImageJob): Promise<ImageBitmap | VideoFrame> {
+  const { source, scaledDecode, format, layout } = job;
   if (source instanceof ImageBitmap) return source;
   // The main thread refuses such a source before it gets here; a decoder asked anyway would end the process.
   if (scaledDecode && !decodable(scaledDecode.source)) throw new Error('The image is too large to decode.');
   try {
-    return (scaledDecode && await decodeScaledJpeg(source, scaledDecode.decoded)) ?? await createImageBitmap(source);
+    const mime = scaledDecode ? 'image/jpeg' : layout.kind === 'fit' && (format === 'png' || format === 'webp') ? `image/${format}` : null;
+    if (mime) {
+      const frame = await decodeWithImageDecoder(source, mime, scaledDecode?.decoded).catch(() => null);
+      if (frame) {
+        if (layout.kind === 'fit') return frame;
+        try { return await createImageBitmap(frame); } finally { frame.close(); }
+      }
+    }
+    return await createImageBitmap(source instanceof Blob ? source : new Blob([source]));
   } catch (error) {
     throw new SourceDecodeError(error instanceof Error ? error.message : 'Could not decode the image.');
   }
@@ -69,8 +79,9 @@ function context(canvas: OffscreenCanvas): OffscreenCanvasRenderingContext2D {
 }
 
 /** `source` at half its size: drawn on a canvas, or resized without one where a canvas that large draws nothing. */
-async function halved(source: Drawable): Promise<Drawable> {
-  const half = { width: Math.round(source.width / 2), height: Math.round(source.height / 2) };
+async function halved(source: RenderSource): Promise<Drawable> {
+  const { width, height } = sourceSize(source);
+  const half = { width: Math.round(width / 2), height: Math.round(height / 2) };
   const canvas = drawingCanvas(half);
   if (!canvas) return createImageBitmap(source, { resizeWidth: half.width, resizeHeight: half.height, resizeQuality: 'high' });
   context(canvas).drawImage(source, 0, 0, half.width, half.height);
@@ -82,9 +93,9 @@ async function halved(source: Drawable): Promise<Drawable> {
  * reduces it at most fourfold. A single draw over a larger reduction samples
  * too few source pixels and aliases.
  */
-async function reduced(source: Drawable, size: Size): Promise<Drawable> {
-  let current = source;
-  while (Math.min(current.width / size.width, current.height / size.height) >= 4) {
+async function reduced<T extends RenderSource>(source: T, size: Size): Promise<T | Drawable> {
+  let current: T | Drawable = source;
+  for (let currentSize = sourceSize(current); Math.min(currentSize.width / size.width, currentSize.height / size.height) >= 4; currentSize = sourceSize(current)) {
     const half = await halved(current);
     freeIntermediate(current, source);
     current = half;
@@ -93,14 +104,14 @@ async function reduced(source: Drawable, size: Size): Promise<Drawable> {
 }
 
 /** Releases a halving step's pixels now instead of at garbage collection; for maps they are tens of megabytes. */
-function freeIntermediate(drawable: Drawable, source: Drawable): void {
+function freeIntermediate(drawable: RenderSource, source: RenderSource): void {
   if (drawable === source) return;
   if (drawable instanceof OffscreenCanvas) releaseCanvas(drawable);
   else drawable.close();
 }
 
 /** `source` drawn at `size`, or at the largest fit of it this realm's canvases draw at (`canvasLimit.ts`). */
-async function renderFit(source: Drawable, size: Size): Promise<OffscreenCanvas> {
+async function renderFit(source: RenderSource, size: Size): Promise<OffscreenCanvas> {
   const canvas = fittingCanvas(size);
   const scaled = await reduced(source, canvas);
   context(canvas).drawImage(scaled, 0, 0, canvas.width, canvas.height);
@@ -136,11 +147,11 @@ async function renderFrame(bitmap: ImageBitmap, layout: Extract<ImageLayout, { k
   return { canvas, outcome: { keyedOut: paper !== null, paper, placement, subject } };
 }
 
-function scaledCopy(source: Drawable, spec: ThumbnailSpec): Promise<OffscreenCanvas> {
-  return renderFit(source, fitSize(source, { kind: 'fit', maxWidth: spec.size, maxHeight: spec.size }));
+function scaledCopy(source: RenderSource, spec: ThumbnailSpec): Promise<OffscreenCanvas> {
+  return renderFit(source, fitSize(sourceSize(source), { kind: 'fit', maxWidth: spec.size, maxHeight: spec.size }));
 }
 
-async function renderCopy(source: Drawable, spec: ThumbnailSpec | undefined): Promise<Blob | null> {
+async function renderCopy(source: RenderSource, spec: ThumbnailSpec | undefined): Promise<Blob | null> {
   return spec ? encodeImage(await scaledCopy(source, spec), spec.quality) : null;
 }
 
@@ -148,7 +159,7 @@ async function renderCopy(source: Drawable, spec: ThumbnailSpec | undefined): Pr
  * The thumbnail and preview of `output`. A preview at least as large as the
  * thumbnail is its source, so a large map is reduced once rather than twice.
  */
-async function renderCopies(output: Drawable, job: ImageJob): Promise<Pick<ImageJobResult, 'thumbnail' | 'preview'>> {
+async function renderCopies(output: RenderSource, job: ImageJob): Promise<Pick<ImageJobResult, 'thumbnail' | 'preview'>> {
   const previewCanvas = job.preview ? await scaledCopy(output, job.preview) : null;
   const preview = previewCanvas && job.preview ? await encodeImage(previewCanvas, job.preview.quality) : null;
   const thumbnailSource = previewCanvas && job.thumbnail && Math.max(previewCanvas.width, previewCanvas.height) >= job.thumbnail.size
@@ -162,9 +173,9 @@ async function renderCopies(output: Drawable, job: ImageJob): Promise<Pick<Image
  * players notice. Only formats every Atlas view shows are kept; others (GIF, BMP) are encoded,
  * and so is everything but a WebP where the job's result is a derived file (`webpOnly`).
  */
-async function keepsSource(job: ImageJob, source: Blob, bitmap: ImageBitmap): Promise<boolean> {
-  if (!fitsAsItIs(bitmap, job.layout)) return false;
-  const format = (await imageHeader(source))?.format;
+async function keepsSource(job: ImageJob, source: Blob | ArrayBuffer, decoded: Size): Promise<boolean> {
+  if (!fitsAsItIs(decoded, job.layout)) return false;
+  const format = job.format ?? (source instanceof ArrayBuffer ? headerOf(new DataView(source))?.format : (await imageHeader(source))?.format);
   return job.webpOnly ? format === 'webp' : format !== undefined && KEPT_FORMATS.has(format);
 }
 
@@ -174,17 +185,18 @@ async function keepsSource(job: ImageJob, source: Blob, bitmap: ImageBitmap): Pr
  * swapped sides is a turned image. The bitmap has the scaled size, or the
  * full one where `ImageDecoder` is missing and the JPEG was decoded whole.
  */
-function shownSource(bitmap: ImageBitmap, scaledDecode: ImageJob['scaledDecode']): Size {
-  if (!scaledDecode) return bitmap;
+function shownSource(decodedSize: Size, scaledDecode: ImageJob['scaledDecode']): Size {
+  if (!scaledDecode) return decodedSize;
   const { source, decoded } = scaledDecode;
-  const swaps = (size: Size): boolean => bitmap.width === size.height && bitmap.height === size.width;
-  const turned = bitmap.width !== bitmap.height && (swaps(decoded) || swaps(source));
+  const swaps = (size: Size): boolean => decodedSize.width === size.height && decodedSize.height === size.width;
+  const turned = decodedSize.width !== decodedSize.height && (swaps(decoded) || swaps(source));
   return turned ? { width: source.height, height: source.width } : source;
 }
 
 /** A fit is sized from the natural source, so a JPEG decoded at a smaller scale comes out as a whole decode would. */
-async function render(bitmap: ImageBitmap, source: Size, layout: Exclude<ImageLayout, { kind: 'surface' }>): Promise<RenderedFrame> {
+async function render(bitmap: ImageBitmap | VideoFrame, source: Size, layout: Exclude<ImageLayout, { kind: 'surface' }>): Promise<RenderedFrame> {
   if (layout.kind === 'fit') return { canvas: await renderFit(bitmap, fitSize(source, layout)) };
+  if (!(bitmap instanceof ImageBitmap)) throw new Error('Frame and vellum jobs require an ImageBitmap.');
   if (layout.kind === 'vellum') return renderVellum(bitmap, layout, reduced);
   return renderFrame(bitmap, layout);
 }
@@ -211,10 +223,10 @@ async function encodeAsItIs(bitmap: ImageBitmap, job: ImageJob): Promise<ImageJo
   return { image: await encodeImage(canvas, job.quality), sourcePreview, ...copies };
 }
 
-function fitsAsItIs(bitmap: ImageBitmap, layout: ImageLayout): boolean {
+function fitsAsItIs(size: Size, layout: ImageLayout): boolean {
   if (layout.kind !== 'fit') return false;
-  const fitted = fitSize(bitmap, layout);
-  return fitted.width === bitmap.width && fitted.height === bitmap.height;
+  const fitted = fitSize(size, layout);
+  return fitted.width === size.width && fitted.height === size.height;
 }
 
 /**
@@ -224,10 +236,10 @@ function fitsAsItIs(bitmap: ImageBitmap, layout: ImageLayout): boolean {
  * every pixel such a fit needs, and encoded like any scaled picture.
  */
 async function renderBandJob(job: ImageJob, band: { format: string }): Promise<ImageJobResult> {
-  if (!(job.source instanceof Blob) || job.layout.kind !== 'fit') throw new Error('A band job needs the image bytes and a fit.');
+  if (job.source instanceof ImageBitmap || job.layout.kind !== 'fit') throw new Error('A band job needs the image bytes and a fit.');
   const decoder = bandDecoderFor(band.format);
   if (!decoder) throw new Error(`No band decoder reads ${band.format}.`);
-  const bytes = new Uint8Array(await job.source.arrayBuffer());
+  const bytes = new Uint8Array(job.source instanceof ArrayBuffer ? job.source : await job.source.arrayBuffer());
   const natural = decoder.inspect(bytes);
   const { width, height } = reducedSize(natural, 8);
   const pixels = new Uint8ClampedArray(width * height * 4);
@@ -237,7 +249,10 @@ async function renderBandJob(job: ImageJob, band: { format: string }): Promise<I
     const sourcePreview = await renderCopy(reduced, job.sourcePreview);
     const target = fitSize(natural, job.layout);
     const kept = target.width === natural.width && target.height === natural.height;
-    if (kept && !job.webpOnly) return { image: job.source, sourcePreview, ...await renderCopies(reduced, job) };
+    if (kept && !job.webpOnly) {
+      const keptBlob = job.source instanceof Blob ? job.source : new Blob([job.source], { type: `image/${band.format}` });
+      return { image: keptBlob, sourcePreview, ...await renderCopies(reduced, job) };
+    }
     if (target.width > width || target.height > height) throw new Error(`A fit of ${target.width} × ${target.height} needs more than an eighth of the image.`);
     const canvas = await renderFit(reduced, target);
     return { image: await encodeImage(canvas, job.quality), sourcePreview, ...await renderCopies(canvas, job), scaledDown: scaleDown(job.layout, natural, canvas) };
@@ -251,18 +266,27 @@ export async function renderImageJob(job: ImageJob): Promise<ImageJobResult> {
   if (job.band) return renderBandJob(job, job.band);
   const bitmap = await decode(job);
   try {
-    if (job.source instanceof ImageBitmap && fitsAsItIs(bitmap, job.layout)) return await encodeAsItIs(bitmap, job);
-    const source = shownSource(bitmap, job.scaledDecode);
+    const decoded = sourceSize(bitmap);
+    if (job.source instanceof ImageBitmap && bitmap instanceof ImageBitmap && fitsAsItIs(decoded, job.layout)) return await encodeAsItIs(bitmap, job);
+    const source = shownSource(decoded, job.scaledDecode);
     const sourcePreview = await renderCopy(bitmap, job.sourcePreview);
-    if (job.source instanceof Blob && !job.scaledDecode && await keepsSource(job, job.source, bitmap)) {
-      return { image: job.source, sourcePreview, ...await renderCopies(bitmap, job) };
+    if (!(job.source instanceof ImageBitmap) && !job.scaledDecode && await keepsSource(job, job.source, decoded)) {
+      const keptBlob = job.source instanceof Blob ? job.source : new Blob([job.source], { type: `image/${job.format ?? 'webp'}` });
+      return { image: keptBlob, sourcePreview, ...await renderCopies(bitmap, job) };
     }
-    if (job.layout.kind === 'surface') return await renderSurface(bitmap, job.layout, job.quality);
+    if (job.layout.kind === 'surface') {
+      if (!(bitmap instanceof ImageBitmap)) throw new Error('Surface jobs require an ImageBitmap.');
+      return await renderSurface(bitmap, job.layout, job.quality);
+    }
     const { canvas, outcome, clear } = await render(bitmap, source, job.layout);
     const scaledDown = scaleDown(job.layout, source, canvas);
     // The output no longer needs the decoded source; free it before the slow encode.
     bitmap.close();
-    return { image: await encodeImage(canvas, job.quality), sourcePreview, ...await renderCopies(canvas, job), scaledDown, ...(outcome && { frame: outcome }), ...(clear !== undefined && { clear }) };
+    try {
+      return { image: await encodeImage(canvas, job.quality), sourcePreview, ...await renderCopies(canvas, job), scaledDown, ...(outcome && { frame: outcome }), ...(clear !== undefined && { clear }) };
+    } finally {
+      releaseCanvas(canvas);
+    }
   } finally {
     bitmap.close();
   }

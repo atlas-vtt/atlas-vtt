@@ -1,4 +1,5 @@
 import type { AlphaMask } from './openingClear';
+import type { ImageFormat } from './imageDimensions';
 import type { Rgb } from './oklab';
 
 /**
@@ -92,8 +93,10 @@ export interface ThumbnailSpec {
 }
 
 export interface ImageJob {
-  /** Encoded image bytes, or a bitmap the main thread decoded for formats workers cannot read (SVG). */
-  source: Blob | ImageBitmap;
+  /** Encoded image bytes (Blob or transferred ArrayBuffer), or a bitmap the main thread decoded for formats workers cannot read (SVG). */
+  source: Blob | ArrayBuffer | ImageBitmap;
+  /** Format read from the source's header on the main thread, sparing the worker a second header parse. */
+  format?: ImageFormat | undefined;
   layout: ImageLayout;
   /** WebP quality, 0–1. */
   quality: number;

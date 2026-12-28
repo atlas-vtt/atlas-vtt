@@ -4,10 +4,11 @@ import { BAND_FORMATS, BAND_MAX_PIXELS, bandDecodable, DECODED_MAX_PIXELS, DECOD
 import type { BandUnsupportedReason } from './band/bandTypes';
 import { unsupportedMessage } from './band/unsupportedMessage';
 import type { ArtSurface, FrameBackdrop, FramePlacement, ImageJob, ImageJobResult, ImageLayout, ScaleDown, SurfaceMasks, ThumbnailSpec } from './imageJob';
-import { imageHeader, type ImageHeader } from './imageDimensions';
+import { headerOf, imageHeader, type ImageHeader } from './imageDimensions';
 import { withDecodedImage } from './imageElement';
 import { fitSize, vectorRasterSize, type Size } from './imageLayout';
 import { BandRefusedError, ImageDecodeError, ImageWorkerPool, type ImageJobOptions } from './ImageWorkerPool';
+import { notifyImageProcessingDisposed } from './imageProcessingDispose';
 import ImageWorker from './imageWorker?worker&inline';
 import { DESKTOP_BUDGETS, imageWorkerCount } from '../platform/deviceBudgets';
 import { deviceProfile } from '../platform/deviceProfile';
@@ -106,9 +107,7 @@ function workerPool(): ImageWorkerPool {
 
 /** Stops the workers; called when the plugin unloads. */
 export function disposeImageProcessing(): void {
-  disposed = true;
-  pool?.dispose();
-  pool = null;
+  disposed = true; pool?.dispose(); pool = null; notifyImageProcessingDisposed();
 }
 
 interface Raster {
@@ -205,8 +204,8 @@ function scaledDecodeOf(header: ImageHeader | null, layout: ImageLayout): ImageJ
   return decoded ? { source, decoded } : undefined;
 }
 
-async function process(source: Blob, job: Omit<ImageJob, 'source'>, options: ProcessOptions): Promise<ImageJobResult> {
-  const header = await imageHeader(source);
+async function process(source: Blob | ArrayBuffer, job: Omit<ImageJob, 'source'>, options: ProcessOptions): Promise<ImageJobResult> {
+  const header = source instanceof ArrayBuffer ? headerOf(new DataView(source)) : await imageHeader(source);
   const band = bandJobOf(header, job.layout);
   if (header && !decodable(header) && !band) throw new ImageTooLargeError(header, header.format);
   const scaledDecode = band ? undefined : scaledDecodeOf(header, job.layout);
@@ -214,20 +213,22 @@ async function process(source: Blob, job: Omit<ImageJob, 'source'>, options: Pro
   const { imageSourceBytes } = deviceProfile().budgets;
   const decoded = decodedSize(header, scaledDecode);
   if (header && decoded && !holdsDecoded(decoded, imageSourceBytes)) throw new ImageTooLargeError(header, header.format, sourcePixelsWithin(imageSourceBytes));
-  // A band decode holds the file's bytes, an eighth of the image and the decoder's rows: far less than a decode.
-  const cost = band ? source.size + (jobCost({ width: Math.ceil(header!.width / 8), height: Math.ceil(header!.height / 8) }) ?? 0) : decoded && (jobCost(decoded) ?? 0) + keyCost(job.layout, decoded);
-  const run: ImageJobOptions = { signal: options.signal, background: options.background ?? false, cost: cost ?? undefined };
-  const withCopies = { ...job, thumbnail: options.thumbnail, preview: options.preview, sourcePreview: options.sourcePreview, webpOnly: options.webpOnly, band };
-  // One pool for both attempts: after unload it refuses the fallback and frees its bitmap
+  const sourceBytes = source instanceof ArrayBuffer ? source.byteLength : source.size;
+  const cost = band ? sourceBytes + (jobCost({ width: Math.ceil(header!.width / 8), height: Math.ceil(header!.height / 8) }) ?? 0) : decoded && (jobCost(decoded) ?? 0) + keyCost(job.layout, decoded);
+  // Transfer a raw ArrayBuffer only for worker-decodable formats; SVG stays a Blob for main-thread fallback.
+  const transferable = source instanceof ArrayBuffer && header !== null;
+  const jobSource: Blob | ArrayBuffer = transferable ? source : source instanceof ArrayBuffer ? new Blob([source]) : source;
+  const run: ImageJobOptions = { signal: options.signal, background: options.background ?? false, cost: cost ?? undefined, ...(transferable && { transfer: [source] }) };
+  const withCopies = { ...job, format: header?.format, thumbnail: options.thumbnail, preview: options.preview, sourcePreview: options.sourcePreview, webpOnly: options.webpOnly, band };
   const workers = workerPool();
   try {
-    return await workers.run({ ...withCopies, source, scaledDecode }, run);
+    return await workers.run({ ...withCopies, source: jobSource, scaledDecode }, run);
   } catch (error) {
     if (error instanceof BandRefusedError && header && isUnsupportedReason(error.reason)) throw new ImageUnsupportedError(header, error.reason);
-    if (!(error instanceof ImageDecodeError)) throw error;
+    if (!(error instanceof ImageDecodeError) || !(jobSource instanceof Blob)) throw error;
     return afterEarlierRasters(async () => {
       options.signal?.throwIfAborted();
-      const { bitmap, scaledDown } = await rasterize(source, job.layout);
+      const { bitmap, scaledDown } = await rasterize(jobSource, job.layout);
       const result = await workers.run({ ...withCopies, source: bitmap }, { ...run, cost: (jobCost(bitmap) ?? 0) + keyCost(job.layout, bitmap), transfer: [bitmap] });
       return scaledDown && !result.scaledDown ? { ...result, scaledDown } : result;
     });
@@ -235,7 +236,7 @@ async function process(source: Blob, job: Omit<ImageJob, 'source'>, options: Pro
 }
 
 /** `source` scaled down to fit the preset and encoded (`imageEncoder.ts`); a PNG, JPEG or WebP that fits is kept as it is (see `webpOnly`). */
-export function optimizeImage(source: Blob, preset: ImagePreset, options: ProcessOptions = {}): Promise<ImageJobResult> {
+export function optimizeImage(source: Blob | ArrayBuffer, preset: ImagePreset, options: ProcessOptions = {}): Promise<ImageJobResult> {
   const { maxWidth, maxHeight, maxPixels, quality } = preset;
   return process(source, { layout: { kind: 'fit', maxWidth, maxHeight, maxPixels }, quality }, options);
 }
@@ -290,7 +291,7 @@ export async function readArtSurface(source: Blob, maxSize: number, options: Pic
 }
 
 /** `source` with its longer side at most `spec.size` pixels, as the bytes of a derived file: WebP, or PNG where the platform encodes no WebP. */
-export async function renderThumbnail(source: Blob, spec: ThumbnailSpec, options: Pick<ProcessOptions, 'signal' | 'background'> = {}): Promise<ArrayBuffer> {
+export async function renderThumbnail(source: Blob | ArrayBuffer, spec: ThumbnailSpec, options: Pick<ProcessOptions, 'signal' | 'background'> = {}): Promise<ArrayBuffer> {
   const { image } = await optimizeImage(source, { maxWidth: spec.size, maxHeight: spec.size, quality: spec.quality }, { ...options, webpOnly: true });
   return image.arrayBuffer();
 }
