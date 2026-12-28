@@ -120,10 +120,10 @@ describe('vellum in Edit token on a map', () => {
     expect(addresses.filter(isHeld)).toEqual([]);
   });
 
-  it.each([['None', null], ['Sage vellum', { vellum: '#93a07c' }]] as const)('%s after a vellum: that one is saved, and the first is never held', async (second, expected) => {
+  it.each([['None', null], ['Sage', { vellum: '#93a07c' }]] as const)('%s after a vellum: that one is saved, and the first is never held', async (second, expected) => {
     const { saved } = open({ look: { ring: 'atlas:iron' } });
     openPanel();
-    await press('Plum vellum');
+    await press('Plum');
     await press(second);
     for (let index = 0; index < work.paints.length || index < 1; index += 1) await finish(index);
     await save();
@@ -142,7 +142,7 @@ describe('vellum in Edit token on a map', () => {
     document.body.replaceChildren();
     const second = open(own);
     openPanel();
-    await press('Sage vellum');
+    await press('Sage');
     await waitFor(() => expect(work.paints).toHaveLength(1));
     cancel();
     await act(async () => { work.paints[0]!(); for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setTimeout(resolve, 0)); });
@@ -153,7 +153,7 @@ describe('vellum in Edit token on a map', () => {
   it('a token that has vellum, given another vellum: the new one is saved and stored', async () => {
     const { saved, files } = open({ look: { ring: 'atlas:iron', background: { picture: STORED, vellum: true, auto: true } } });
     openPanel();
-    await press('Sage vellum');
+    await press('Sage');
     await finish(0);
     await save();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(), { timeout: 5000 });

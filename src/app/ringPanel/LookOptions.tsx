@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { ImagePlus, Orbit, Sparkles } from 'lucide-react';
 import { Button } from '../packages/components/primitives/button';
 import { SegmentedControl } from '../packages/components/primitives/SegmentedControl';
@@ -91,9 +91,10 @@ function vellumFill(vellum: Vellum): string {
 }
 
 function Row({ label, wide = false, off = false, children }: { label: string; wide?: boolean; off?: boolean; children: React.ReactNode }): React.JSX.Element {
+  const labelId = useId();
   return (
-    <div className={`atlas-ring-panel__option${wide ? ' atlas-ring-panel__option--wide' : ''}${off ? ' atlas-ring-panel__option--off' : ''}`}>
-      <span className="atlas-ring-panel__option-label">{label}</span>
+    <div role="group" aria-labelledby={labelId} className={`atlas-ring-panel__option${wide ? ' atlas-ring-panel__option--wide' : ''}${off ? ' atlas-ring-panel__option--off' : ''}`}>
+      <span id={labelId} className="atlas-ring-panel__option-label">{label}</span>
       <div className="atlas-ring-panel__option-control">{children}</div>
     </div>
   );
@@ -156,7 +157,7 @@ export function BackgroundRow({ value, onChange, onPicture, noVellum: artTakesNo
       ))}
       <ColourPick
         value={own ?? '#a08060'}
-        label={t('ringPanel.vellumColour')}
+        label={t('ringPanel.customColour')}
         active={own !== null}
         {...(own !== null && { fill: vellumFill(own) })}
         disabled={noVellum}
