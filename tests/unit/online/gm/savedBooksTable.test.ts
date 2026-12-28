@@ -261,6 +261,30 @@ describe('the players\' books saved on the table server while a table runs', () 
       expect(ended()).toBe(true);
     });
 
+    it('saves a note taken back while the save that still holds it is answered, across the end of the time for reading', async () => {
+      const share = (how: 'all' | null): void => table.from(ANA, { t: 'book-share', kind: 'note', id: ANA_NOTE.id, with: how });
+      await advance(31_000);
+      const release = vault.hang('Party/Burning.md');
+      vault.put('Party/Burning.md', 'It burns brighter.');
+      changeAna();
+      table.online.stop();
+      await advance(2_650);
+      const answers: (() => void)[] = [];
+      held = answers;
+      table.from(ANA, { t: 'book-share', kind: 'note', id: ANA_NOTE.id, with: 'all' });
+      await advance(150);
+      expect(text(savedOf(BEN)), 'the save under way holds it').toContain('Paid back.');
+      share(null);
+      await advance(100);
+      release();
+      await advance(350);
+      held = null;
+      for (const reply of answers) reply();
+      await advance(SAVE_END_MS);
+      expect(text(savedOf(BEN))).not.toContain('Paid back.');
+      expect(ended()).toBe(true);
+    });
+
     it('saves a change made after the time for reading notes, of what was read by then', async () => {
       await advance(31_000);
       // The server answers Ana's save late, so the table is still stopping.

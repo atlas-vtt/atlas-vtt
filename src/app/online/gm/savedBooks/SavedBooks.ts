@@ -1,5 +1,5 @@
 import type { NoteLinks, SavedBook } from '../../protocol/index.ts';
-import { withinSpan, type ReadSpan } from '../book/linkedNoteReads.ts';
+import type { ReadSpan } from '../book/linkedNoteReads.ts';
 import type { LinkedNoteMessage } from '../book/NoteLinks.ts';
 import { every, type Timers } from '../companionTimers.ts';
 import type { BookAnswer } from './bookRoutes.ts';
@@ -98,8 +98,8 @@ export class SavedBooks {
 
   /**
    * The table is stopped and runs on, whole, until this settles: every book that changed, before or until
-   * then, is saved of what it holds, with the notes read within `SAVE_READ_MS` (those not read by then left out), once the
-   * answer to a save under way came within that time. Settles once each was answered, or `SAVE_END_MS`
+   * then, is saved of what it holds, with the notes read within `SAVE_READ_MS` (those not read by then left out), a
+   * player's saves one after the other. Settles once each was answered, or `SAVE_END_MS`
    * after, and nothing is sent after; null where no book changed.
    */
   end(): Promise<void> | null {
@@ -183,7 +183,8 @@ export class SavedBooks {
       const built = this.ports.build(player);
       if (built === undefined) return;
       const notes = await this.ports.notes(built.links, span);
-      if (kept.answer !== null && (await withinSpan(kept.answer, span)) === undefined) return;
+      // One at a time a player, however long the answer takes: once the table's end is over this save is no longer the newest, and sends nothing.
+      if (kept.answer !== null) await kept.answer;
       const saved = current() && !(whole && span.missed > 0) ? savedBookOf(built, notes) : null;
       if (saved === null) return;
       if (saved.text !== kept.text) {

@@ -18,7 +18,7 @@ export interface ReadSpan {
 }
 
 /** What `waited` settles to, or undefined where `span` closes first. */
-export function withinSpan<T>(waited: Promise<T>, span: ReadSpan): Promise<T | undefined> {
+function withinSpan<T>(waited: Promise<T>, span: ReadSpan): Promise<T | undefined> {
   return span.closed === undefined ? waited : Promise.race([waited, span.closed.then(() => undefined)]);
 }
 
