@@ -1,6 +1,7 @@
 import { showsMap } from '../gameSystems/senseRules';
 import type { Point } from '../types/visionTypes';
 import type { WallSegment } from '../types/wallTypes';
+import { neverChange } from './frozenWalls';
 import { lightLevelAt } from './lightLevels';
 import { perceive } from './perception';
 import type { AmbientLight, LightReach, Sight } from './sight';
@@ -16,7 +17,7 @@ const doorLists = new WeakMap<readonly WallSegment[], readonly WallSegment[]>();
 
 /** The doors of a wall list (`wallList`), the same array while the list stays: a pointer move asks for badges among thousands of walls. */
 export function doorsOf(walls: readonly WallSegment[]): readonly WallSegment[] {
-  let doors = doorLists.get(walls);
+  let doors = neverChange(walls) ? doorLists.get(walls) : undefined;
   if (!doors) {
     doors = walls.filter(isDoor);
     doorLists.set(walls, doors);

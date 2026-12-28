@@ -1,5 +1,6 @@
 import type { WallSegment } from '../types/wallTypes';
 import { distinctEnds } from './distinctEnds';
+import { neverChange } from './frozenWalls';
 import type { WallBVH } from './wallBvh';
 import { wallKinds } from './wallReach';
 
@@ -154,7 +155,7 @@ export function buildWallGrid(walls: readonly WallSegment[], margin = GRID_MARGI
   for (let i = 0; i < walls.length; i++) rowsOf(i, (row, first, last) => { for (let c = first; c <= last; c++) items[fill[row * frame.cols + c]!++] = i; });
   const { ends, count } = distinctEnds(coords);
   const n = walls.length;
-  const fixed = Object.isFrozen(walls) && walls.every((wall) => Object.isFrozen(wall) && Object.isFrozen(wall.p1) && Object.isFrozen(wall.p2));
+  const fixed = neverChange(walls);
   return {
     walls, kept: fixed ? walls : [...walls], fixed, kinds: fixed ? wallKinds(walls) : null, coords, ends, endCount: count, ...frame, starts, items,
     scratch: {

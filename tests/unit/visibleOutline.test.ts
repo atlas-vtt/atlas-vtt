@@ -44,6 +44,20 @@ function errors({ origin, radius, walls, channel }: { origin: Point; radius: num
   return { past, short };
 }
 
+/** `walls` as the store holds them: frozen, down to their ends. */
+function frozen(walls: readonly WallSegment[]): readonly WallSegment[] {
+  return Object.freeze(walls.map((w) => Object.freeze({ ...w, p1: Object.freeze({ ...w.p1 }), p2: Object.freeze({ ...w.p2 }) })));
+}
+
+describe('computeVisibility on the walls of a store', () => {
+  it.each([
+    ['whose nearest point lies on the radius', { x: 340, y: 305 }, 35, wall('w', 300, 300, 310, 324)],
+    ['that blocks from one side, asked from its line', { x: 303, y: 336 }, 1000, wall('w', 300, 300, 301, 312, { direction: 'left' })],
+  ] as const)('answers for a frozen wall %s to the last bit as for one that may be written', (_, origin, radius, w) => {
+    expect(computeVisibility(origin, radius, frozen([w]), undefined, 'light')).toEqual(computeVisibility(origin, radius, [w], undefined, 'light'));
+  });
+});
+
 describe('visibleOutline', () => {
   const families: [string, (seed: number) => VisibilityTrial][] = [['rooms', roomsTrial], ['chains', (seed) => chainsTrial(seed)], ['corridors', corridorsTrial], ['kinds of walls', wallKindsTrial]];
   it.each(families)('sees as far as the first wall and no farther: %s', (_, trial) => {
@@ -74,6 +88,14 @@ describe('visibleOutline', () => {
       expect(past).toBeLessThan(0.01);
       expect(short).toBeLessThan(0.01);
     }
+  });
+
+  it('is not fooled by a wall whose line all but passes through the viewer', () => {
+    const blocked = visibleOutline({ x: 500, y: 500 }, 200, [wall('far', 650, 200, 650, 700), wall('near', 250, 500 + 1e-11, 750, 500)], undefined, 'sight');
+    expect(pointInPolygon({ x: 600, y: 502 }, blocked)).toBe(false);
+    const cone = { facing: Math.PI, angle: Math.PI / 2, apex: 35 };
+    const open = visibleOutline({ x: 1000.00001, y: 350 }, 500, [wall('up', 1000, 950, 1000, 350), wall('across', 850, 150, 250, 550)], cone, 'sight');
+    expect(pointInPolygon({ x: 800, y: 328 }, open)).toBe(true);
   });
 
   it.each([90, 120, 180, 270])('keeps what lies behind a wall out of a cone of %s degrees whose sides or middle point at the seam', (degrees) => {

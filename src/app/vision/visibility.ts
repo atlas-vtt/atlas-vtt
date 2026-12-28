@@ -54,7 +54,7 @@ export function computeVisibility(origin: Point, radius: number, walls: readonly
  * reflection does (`shadowEdges`), needs `computeVisibility`.
  */
 export function visibleOutline(origin: Point, radius: number, walls: readonly WallSegment[], cone?: VisionCone, channel?: WallChannel): Polygon {
-  const polygon = outlineSweep(origin, radius, walls, channel) ?? sweep(origin, radius, walls, channel).polygon;
+  const polygon = outlineSweep(origin, radius, walls, channel) ?? culledSweep(origin, radius, walls, channel) ?? sweep(origin, radius, walls, channel).polygon;
   return cone && cone.angle < 2 * Math.PI ? clipToCone(origin, polygon, cone) : polygon;
 }
 

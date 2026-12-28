@@ -1,3 +1,4 @@
+import { neverChange } from './frozenWalls';
 import { lightSegmentsNear } from '../lighting/lightSegmentsNear';
 import { distToSeg, segOf, splitBlocking, solidSegments, type Seg } from '../lighting/segments';
 import type { Point } from '../types/visionTypes';
@@ -40,16 +41,14 @@ const twoWays = new WeakMap<readonly WallSegment[], readonly WallSegment[]>();
 /**
  * `walls` with every one-way wall blocking both ways. An area light shines from both sides of a
  * one-way wall that crosses it, so its tile treats such a wall as a wall (`TileCache`), and the
- * rule does the same. The same list for the same walls, so the sweep's grid of them is kept.
+ * rule does the same. The same list for walls that never change, so the sweep's grid of them is kept.
  */
 export function twoWayWalls(walls: readonly WallSegment[]): readonly WallSegment[] {
+  if (!neverChange(walls)) return walls.some((wall) => wall.direction) ? walls.map(bothWays) : walls;
   let list = twoWays.get(walls);
   if (!list) {
-    list = walls.some((wall) => wall.direction) ? walls.map(bothWays) : walls;
-    // Frozen where the walls are, so that its grid holds for good too (`WallGrid.fixed`).
-    if (Object.isFrozen(walls)) Object.freeze(list);
-    // Walls that may still be written are asked again: one may be given a direction.
-    if (list !== walls || Object.isFrozen(walls)) twoWays.set(walls, list);
+    list = walls.some((wall) => wall.direction) ? Object.freeze(walls.map(bothWays)) : walls;
+    twoWays.set(walls, list);
   }
   return list;
 }

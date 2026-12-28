@@ -41,12 +41,8 @@ export function kindBlocksFrom(
   const need = channel === 'sight' ? WALL_SIGHT : channel === 'light' ? WALL_LIGHT : WALL_ANY;
   if ((flags & need) === 0) return false;
   if ((flags & WALL_ONE_WAY) === 0) return true;
-  const at = i * 4;
-  const x1 = coords[at]!, y1 = coords[at + 1]!, x2 = coords[at + 2]!, y2 = coords[at + 3]!;
-  const dx = x2 - x1, dy = y2 - y1;
-  if (dx * dx + dy * dy < 1e-20) return false;
-  const vx = origin.x - 0.5 * (x1 + x2), vy = origin.y - 0.5 * (y1 + y2);
-  return (flags & WALL_LEFT) !== 0 ? (-dy * vx + dx * vy) > 0 : (dy * vx - dx * vy) > 0;
+  const p1 = { x: coords[i * 4]!, y: coords[i * 4 + 1]! }, p2 = { x: coords[i * 4 + 2]!, y: coords[i * 4 + 3]! };
+  return isOnBlockingSide(origin, p1, p2, (flags & WALL_LEFT) !== 0 ? 'left' : 'right');
 }
 
 /**

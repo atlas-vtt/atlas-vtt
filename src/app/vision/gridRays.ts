@@ -78,13 +78,13 @@ export function rayQuery(grid: WallGrid, origin: Point, radius: number, channel?
   return query;
 }
 
-/** `distSqToSegment` for wall `i` reading packed `coords`. */
+/** `distSqToSegment` for wall `i` of `coords`, to the last bit. */
 function distSqToWall(coords: Float64Array, i: number, { x, y }: Point): number {
   const at = i * 4;
   const ax = coords[at]!, ay = coords[at + 1]!, dx = coords[at + 2]! - ax, dy = coords[at + 3]! - ay;
   const lengthSq = dx * dx + dy * dy;
   const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / lengthSq));
-  return (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2;
+  return (x - (ax + t * dx)) ** 2 + (y - (ay + t * dy)) ** 2;
 }
 
 /** The bearing from the origin of wall end `slot` (2 × wall, + 1 for p2), worked out once per call for each distinct end. */

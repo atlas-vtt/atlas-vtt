@@ -1,4 +1,5 @@
 import type { WallSegment } from '../types/wallTypes';
+import { neverChange } from '../vision/frozenWalls';
 import { forCellRows, wallGridOf } from '../vision/wallGrid';
 import type { SegmentsNear } from './lightPlacement';
 import { blocksNothing, concerns, type Seg } from './segments';
@@ -7,7 +8,7 @@ import { blocksNothing, concerns, type Seg } from './segments';
 const lightMasks = new WeakMap<readonly WallSegment[], Uint8Array>();
 
 function lightMask(walls: readonly WallSegment[]): Uint8Array {
-  let mask = lightMasks.get(walls);
+  let mask = neverChange(walls) ? lightMasks.get(walls) : undefined;
   if (!mask) {
     mask = Uint8Array.from(walls, (wall) => (blocksNothing(wall) || !concerns(wall, 'light') ? 0 : wall.limited ? 2 : 1));
     lightMasks.set(walls, mask);

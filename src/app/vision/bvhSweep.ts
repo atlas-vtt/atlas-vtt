@@ -168,9 +168,19 @@ export function bvhVisibilitySweep(grid: WallGrid, origin: Point, radius: number
       }
     }
   }
-  if (query.limited) return null;
+  if (query.limited || query.edgeOn.some((i) => almostThrough(coords, i, ox, oy))) return null;
   if (totalSpan / TWO_PI > MAX_SWEEP_ACTIVE || seamCount > MAX_SWEEP_SEAM) return walkedOutline(query);
   return sweepCandidates(query, { ordWalls, ordFrom, ordCount, seamWalls, seamCount, endAng, endDist, endCount });
+}
+
+/**
+ * Whether the line of wall `i` passes the origin within a ten-thousandth of a pixel. Where a ray
+ * meets such a wall is lost in rounding, and only the full sweep's many rays tell of it.
+ */
+function almostThrough(coords: Float64Array, i: number, ox: number, oy: number): boolean {
+  const x = coords[i * 4]!, y = coords[i * 4 + 1]!, ex = coords[i * 4 + 2]! - x, ey = coords[i * 4 + 3]! - y;
+  const cross = (x - ox) * ey - (y - oy) * ex;
+  return cross * cross < 1e-8 * (ex * ex + ey * ey);
 }
 
 /** Pushes occlusion event(s) for a solid non-edge-on wall, splitting a long wall near the origin at its closest point for early pruning. */
