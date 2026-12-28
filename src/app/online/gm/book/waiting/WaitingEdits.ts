@@ -66,6 +66,7 @@ export class WaitingEdits {
 
   /** The server keeps nothing for this table (one from before it, or a table that is over there): nothing more is collected, and nothing is held. */
   private end(): void {
+    if (this.state === 'over') return;
     this.stop();
     this.ports.released();
   }
