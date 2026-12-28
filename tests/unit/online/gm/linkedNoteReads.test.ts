@@ -96,6 +96,18 @@ describe('the notes saved books hold', () => {
     expect(reads.changes).toBe(1);
   });
 
+  it('are read where not read since they changed only while the save asks for them; what was read counts at once', async () => {
+    const { links, reads, of } = readers();
+    const walk = (goOn?: () => boolean): Promise<{ note: { title: string } | null }[]> => links.reachable(links.linksFor(sheetLinking('N500')), MAX_SAVED_NOTES, (place) => reads.read(place, goOn)) as never;
+    expect(await walk(() => false)).toEqual([]);
+    expect(of.reads).toEqual([]);
+    await walk();
+    expect((await walk(() => false)).map(({ note }) => note?.title)).toEqual(['N500']);
+    of.changed();
+    expect(await walk(() => false)).toEqual([]);
+    expect(of.reads).toEqual(['N500.md']);
+  });
+
   it('are at most as many as a saved book holds', async () => {
     const { links, reads } = readers();
     expect(await links.reachable(links.linksFor(sheetLinking('N0')), 10, (place) => reads.read(place))).toHaveLength(10);

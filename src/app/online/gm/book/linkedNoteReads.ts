@@ -42,11 +42,12 @@ export class LinkedNoteReads {
     this.readings = new Map();
   }
 
-  /** The note at `place` as players read it now; null where it is gone or not one they may read. */
-  read(place: NotePlace): Promise<LinkedReading | null> {
+  /** The note at `place` as players read it now; null where it is gone or not one they may read, and where it was not read since it changed and `goOn` no longer holds. */
+  read(place: NotePlace, goOn: () => boolean = () => true): Promise<LinkedReading | null> {
     const key = `${place.path}\n${place.heading ?? ''}`;
     let reading = this.readings.get(key);
     if (reading === undefined) {
+      if (!goOn()) return Promise.resolve(null);
       reading = this.after(place);
       this.readings.set(key, reading);
     }

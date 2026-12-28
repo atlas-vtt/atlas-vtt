@@ -201,10 +201,12 @@ export function tableBook(ports: TableBookPorts): TableBook {
     ...timed,
     players: () => ownership.list().map(({ id }) => id),
     build: builtBook,
-    notes: (sent) => links.reachable(sent, MAX_SAVED_NOTES, (place) => reads.read(place)),
+    notes: (sent, goOn) => links.reachable(sent, MAX_SAVED_NOTES, (place) => reads.read(place, goOn)),
     noteChanges: () => reads.changes,
     save: (player, body) => routes.save(saving.code, player, body),
   });
+  /** The saves of the end, which read what the notes are up to the last. */
+  let ending: Promise<void> | null = null;
   let stops: (() => void)[] = [];
   return {
     share,
@@ -231,7 +233,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
       const owner = ownership.ownerOfCharacter(characterId);
       return [...new Set([...(owner === undefined ? [] : [owner]), ...share.playersOf(characterId)])];
     },
-    saveAll: () => saved?.saveAll() ?? null,
+    saveAll: () => (ending = saved?.saveAll() ?? null),
     linksChanged: () => links.changed(),
     refreshAssets: () => {
       storedQuests.clear();
@@ -247,7 +249,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
         () => setLootRecipientSource(null),
         () => share.stop(),
         () => links.stop(),
-        () => reads?.stop(),
+        () => void Promise.resolve(ending).then(() => reads?.stop()),
         () => saved?.stop(),
       ];
       share.start();

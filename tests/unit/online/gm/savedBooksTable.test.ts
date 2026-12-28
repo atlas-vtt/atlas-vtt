@@ -159,12 +159,29 @@ describe('the players\' books saved on the table server while a table runs', () 
     const first = saves.length;
     shelf.keep(ANA_OWN, { ...EMPTY_BOOK, notes: [{ ...ANA_NOTE, body: 'Paid back.' }] });
     table.online.stop();
+    expect(table.online.table).toBeNull();
+    await advance(100);
     expect(saves.slice(first).map(({ url }) => url.split('/').at(-1))).toEqual([ANA]);
     expect(text(savedOf(ANA))).toContain('Paid back.');
-    // The notes are those the book held, where its links still lead
     expect(text(savedOf(ANA))).toContain('It burns.');
-    expect(table.online.table).toBeNull();
     await advance(SAVE_END_MS);
+  });
+
+  it('reads the notes of a short session as the table ends', async () => {
+    table.online.stop();
+    await advance(SAVE_END_MS);
+    expect(text(savedOf(ANA))).toContain('Boom. See');
+    expect(text(savedOf(ANA))).toContain('It burns.');
+  });
+
+  it('reads anew as the table ends the notes that changed, and leaves out one no link leads to any more', async () => {
+    await advance(31_000);
+    vault.put('Party/Fireball.md', 'Boom. Nothing more.');
+    await advance(100);
+    table.online.stop();
+    await advance(SAVE_END_MS);
+    expect(text(savedOf(ANA))).toContain('Boom. Nothing more.');
+    expect(text(savedOf(ANA))).not.toContain('It burns.');
   });
 
   it('saves a statblock changed a moment before the table ends, also of a player who is gone', async () => {
@@ -174,6 +191,7 @@ describe('the players\' books saved on the table server while a table runs', () 
     statblocks.edit(PATH, NOTE.replace('a wand of sparks', 'a wand of frost'));
     await advance(500);
     table.online.stop();
+    await advance(100);
     expect(text(savedOf(ANA))).toContain('a wand of frost');
   });
 
@@ -200,7 +218,7 @@ describe('the players\' books saved on the table server while a table runs', () 
   it('deletes the saved book of a player removed from the campaign, and saves theirs no more', async () => {
     let kept: readonly BookDelete[] = [];
     const timers = { now: () => Date.now(), setTimer: (run: () => void, ms: number) => globalThis.setTimeout(run, ms) as unknown as number, clearTimer: (timer: number) => globalThis.clearTimeout(timer) };
-    const stop = keepBookDeletes({ token: () => 'tok', signedOutByServer: () => undefined }, { read: () => kept, write: (next) => void (kept = next) }, undefined, timers);
+    const stop = keepBookDeletes({ token: () => 'tok', id: () => 'one', signedOutByServer: () => undefined }, { read: () => kept, write: (next) => void (kept = next) }, undefined, timers);
     await advance(31_000);
     const first = saves.length;
     table.online.removeFromCampaign(BEN);
