@@ -60,6 +60,7 @@
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
 - **Remote:** It shows your character's hit points, its ruler turns corners, and a table that starts with phones as remotes tells you so.
 - **Scrollbars:** They show while you scroll and when the pointer is at their edge, no longer each time it crosses a list.
+- **Edit token:** The window now opens at the same size as Create tokens.
 - **Create tokens and Create maps:** No more badge that says how much smaller a file got.
 - **Menus and buttons:** Their names no longer end in "…", in all of Atlas and on the players' page.
 - **Shorter token menu:** On the map it no longer links or creates statblocks. Right-click the token's card in the asset manager instead; every copy on your maps follows.

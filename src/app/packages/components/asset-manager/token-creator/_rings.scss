@@ -16,7 +16,8 @@ $one-column: 600px;
 $wide-rings: 1340px;
 
 .atlas-token-creator__window.atlas-token-creator__window--rings {
-  max-width: 1480px;
+  max-width: 1840px;
+  max-height: 1120px;
   grid-template-columns: 300px minmax(0, 1fr) $rings-width;
   grid-template-areas:
     'side header rings'
@@ -27,12 +28,6 @@ $wide-rings: 1340px;
   > .atlas-token-creator__header .atlas-close-btn.btn {
     @include atlas-close-corner;
   }
-}
-
-// Many tokens at once: room for five cards side by side between the sidebars, on a screen 1920 px wide.
-.atlas-token-creator__window.atlas-token-creator__window--many {
-  max-width: 1840px;
-  max-height: 1120px;
 }
 
 .atlas-token-creator__rings {
