@@ -161,7 +161,8 @@ describe('SoftWeatherCache', () => {
           return renderer.extract.pixels({ target: playerFrame }).pixels;
         };
         cached.beforeRender();
-        expect(drawn(cached.world)).toEqual(drawn(uncached.world));
+        const [got, live] = [drawn(cached.world), drawn(uncached.world)];
+        expect(got.reduce((most, value, i) => Math.max(most, Math.abs(value - live[i]!)), 0)).toBe(0);
       } finally {
         playerFrame.destroy(true);
       }
