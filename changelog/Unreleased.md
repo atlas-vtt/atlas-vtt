@@ -45,6 +45,7 @@
 
 ## Improved
 
+- The 155 downloadable starter tokens have editable vellum backgrounds. Horns, wings and weapons peek over the ring. You can change the colour and overflow area in Edit token.
 - **Distances for one scene:** In a game of range bands, like Daggerheart or Shadowdark, set "Ruler shows" to Distance in Grid Settings, and that scene measures in miles or feet of its own. The other scenes keep their bands.
 - **Bars and buttons on tokens:** Select a token and its name, bars and buttons stand on one small panel in the look of your theme, each number inside its bar, with the round gauges beside it. The bars look the same there as on the map, only larger. It stays with its token as you zoom, and rest the pointer on a token to read it the same way: the name and bars stay where they are, and the panel opens around them. Where another token stands right below, the bars turn thin and stay on the token's own space, whatever ring it wears, so every face stays free. A name takes no more than its token's own space, so names side by side never overlap, and a longer one shows whole under the pointer. Press the name to change it; one longer than its field moves along as you type. Bars of up to eight points show each of them.
 - **See every hit:** A bar shows what was just lost before it closes up, healing runs in as a light, and "−7" rises from the token. Players see it too, in the player window and online, on every token whose hit points you show them. Blows in a row add up.
