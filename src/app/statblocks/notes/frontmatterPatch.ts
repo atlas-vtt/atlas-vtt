@@ -95,7 +95,7 @@ function writePlan(ctx: SpliceContext, plan: WritablePlan): FrontmatterDoc | Ref
     if (doc) return doc;
     if (candidate !== null && !withinNoteYamlLimits(candidate)) refusal = 'too-long';
   }
-  return refusal;
+  return plan.kind === 'move' ? moveWritten(ctx, plan) : refusal;
 }
 
 /** Candidate texts for a plan, from the edit that touches least to the one that touches most. */
@@ -119,7 +119,7 @@ function attemptsFor(ctx: SpliceContext, plan: WritablePlan): Attempt[] {
     case 'remove':
       return [edit(() => removeEntry(ctx, [plan.list, plan.index])), ...coarser(ctx, [plan.list], plan.model)];
     case 'move':
-      return [() => moveItemLines(ctx, plan), () => moveWritten(ctx, plan)];
+      return [() => moveItemLines(ctx, plan)];
     case 'rename':
       return renameAttempts(ctx, plan);
   }
@@ -169,17 +169,20 @@ function renameAttempts(ctx: SpliceContext, plan: Extract<WritablePlan, { kind: 
   ];
 }
 
-/** A move with its lists written again from their values, where the item's lines cannot be moved as they stand. */
-function moveWritten(ctx: SpliceContext, plan: Extract<WritablePlan, { kind: 'move' }>): string | null {
+/**
+ * A move with its lists written again from their values, where the item's lines cannot be moved as
+ * they stand. The item leaves its list first: held twice, it could pass the limits on the way.
+ */
+function moveWritten(ctx: SpliceContext, plan: Extract<WritablePlan, { kind: 'move' }>): FrontmatterDoc | Refusal {
   let { doc } = ctx;
-  for (const key of new Set([plan.into, plan.list])) {
+  for (const key of new Set([plan.list, plan.into])) {
     const value = valueAt(plan.model, [key]);
-    if (value === undefined) return null;
+    if (value === undefined) return 'conflict';
     const next = writePlan({ ...ctx, doc }, { kind: 'set', path: [key], value, model: { ...doc.model, [key]: value } });
-    if (isRefusal(next)) return null;
+    if (isRefusal(next)) return next;
     doc = next;
   }
-  return doc.text;
+  return doc;
 }
 
 /** The candidate's document if it reads as `model` and leaves the closing `---` where it is. */

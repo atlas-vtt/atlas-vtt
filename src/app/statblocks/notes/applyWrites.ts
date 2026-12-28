@@ -29,7 +29,7 @@ export interface WriteResult {
   problem: string | null;
 }
 
-/** The text after every request, and what each request did; a request with a problem changes nothing. */
+/** The text after every request, and what each request did; one with a problem changes nothing but what its result says was applied. */
 export function applyWrites(text: string, requests: readonly WriteRequest[]): { text: string; results: WriteResult[] } {
   let current = text;
   const results = requests.map((request): WriteResult => {

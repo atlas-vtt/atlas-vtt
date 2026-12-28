@@ -32,11 +32,11 @@ export function WriteProblemBar({ problem }: { problem: string }): React.JSX.Ele
   return <PaneBar text={t('statblockEditor.saveFailedWhy', { problem })} />;
 }
 
-/** Properties Atlas cannot read, and why: it never writes into them (§7.2). */
-export function UnreadableState({ problem }: { problem: string | null }): React.JSX.Element {
+/** Properties Atlas cannot read, and why: it never writes into them (§7.2). While the panel hides them, the way to them. */
+export function UnreadableState({ problem, onShowProperties }: { problem: string | null; onShowProperties?: (() => void) | undefined }): React.JSX.Element {
   return (
     <div className="atlas-sb-pane-state">
-      <PaneBar text={problem ?? t('statblockEditor.propertiesUnreadable')} />
+      <PaneBar text={problem ?? t('statblockEditor.propertiesUnreadable')} action={t('statblockEditor.showProperties')} onAction={onShowProperties} />
     </div>
   );
 }
