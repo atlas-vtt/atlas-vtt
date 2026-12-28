@@ -202,7 +202,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
   // The files only the notes of saved books show go up after everything the running table needs.
   const reads = saving && new LinkedNoteReads({ ...timed, gate: gatedNoteLinks, stored: ports.stored && storedLast(ports.stored) });
   const routes = saving && new BookRoutes(obsidianHttp, saving.origin, saving.account);
-  // The relay takes a book only for the running table this names.
+  // The relay takes a book only for the running table this names. Worked out at once: a save that waited for Web Crypto would hold up a table's end.
   const table = saving && new Sha256().update(new TextEncoder().encode(saving.secret)).hex();
   const saved = saving === undefined || reads === undefined || routes === undefined || table === undefined ? null : new SavedBooks({
     ...timed,
