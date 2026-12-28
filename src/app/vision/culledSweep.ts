@@ -3,7 +3,7 @@ import type { WallChannel, WallSegment } from '../types/wallTypes';
 import { endAngleOf, firstHit, rayQuery, type RayQuery, type RayStop } from './gridRays';
 import { endHints, isEndHidden, type EndHints } from './hiddenEnds';
 import { BOUNDARY_RAYS, RAY_OFFSET, boundaryAngle, rayPlan, type RayPlan } from './rayPlan';
-import { awayFromSeam, clearOfEdgeOn, oneWallGap } from './straightRuns';
+import { awayFromSeam, clearOfEdgeOn, oneWallGap, reachOver, tieSet } from './straightRuns';
 import { placeableNumber, sweepableRadius, wallGridOf } from './wallGrid';
 
 /** The plan's rays: each value's direction, how far its ray reaches and the wall it stops on (−1 at the radius, or not cast). */
@@ -13,30 +13,49 @@ interface Rays {
   dy: Float64Array;
   reach: Float64Array;
   wall: Int32Array;
-  /** 1 where the corner lies along the wall its neighbours stop on, so the outline is the same without it. */
+  /** 1 where the corner lies along the wall its neighbours stop on, so the area is the same without it. */
   along: Uint8Array;
 }
 
 /**
- * The area the full sweep finds (`computeVisibility` without a cone), with a corner only where
- * its outline may turn. Walls certainly hidden behind others are left out before their ends are
- * looked at (`rayQuery`); rays go towards boundary angles and the wall ends the origin
- * can see, and wherever two neighbouring rays stop on different walls with nothing said about
- * what lies between them (`refined`). Null where the full sweep must run
- * itself: with a limited wall in reach, or an origin or walls that cannot be placed on a grid
- * (`placeableNumber`), or a radius no walk can end at.
+ * The full sweep's polygon (`computeVisibility` without a cone) to the last bit, casting rays
+ * only where they are needed: towards boundary angles and wall ends the origin can see, and
+ * wherever a run of hidden corners does not lie between two rays on one wall, away from the
+ * ±π seam and from walls seen edge-on. The corners of hidden ends in such a run are written
+ * from that wall. Null where the full sweep must run itself: with a limited wall in reach, or an
+ * origin or walls that cannot be placed on a grid (`placeableNumber`), or a radius no walk can end at.
  */
 export function culledSweep(origin: Point, radius: number, walls: readonly WallSegment[], channel?: WallChannel): Point[] | null {
+  const query = queryOf(origin, radius, walls, channel, false);
+  return query && everyCorner(query, settled(query));
+}
+
+/**
+ * The area of the full sweep with a corner only where its outline may turn. Walls certainly
+ * hidden behind others are left out before their ends are looked at (`rayQuery`), the corners
+ * along a wall are not written, and where two neighbouring rays stop on different walls the gap
+ * between them is looked into (`refined`). In a cave of thousands of walls that is some hundred
+ * corners for tens of thousands. Null where `culledSweep` is.
+ */
+export function outlineSweep(origin: Point, radius: number, walls: readonly WallSegment[], channel?: WallChannel): Point[] | null {
+  const query = queryOf(origin, radius, walls, channel, true);
+  return query && turningCorners(query, settled(query));
+}
+
+function queryOf(origin: Point, radius: number, walls: readonly WallSegment[], channel: WallChannel | undefined, inViewOnly: boolean): RayQuery | null {
   if (!placeableNumber(origin.x) || !placeableNumber(origin.y) || !sweepableRadius(radius)) return null;
   const grid = wallGridOf(walls);
   if (!grid) return null;
-  const query = rayQuery(grid, origin, radius, channel);
-  if (query.limited) return null;
-  const boundary = Array.from({ length: BOUNDARY_RAYS }, (_, i) => firstHit(query, boundaryAngle(i), radius));
-  const plan = planRays(query, endHints(Int32Array.from(boundary, (hit) => hit.wall)));
-  const rays = castRays(query, plan, boundary);
+  const query = rayQuery(grid, origin, radius, channel, inViewOnly);
+  return query.limited ? null : query;
+}
+
+/** Every ray of the sweep of `query`: cast, or told from the wall its neighbours stop on. */
+function settled(query: RayQuery): Rays {
+  const boundary = Array.from({ length: BOUNDARY_RAYS }, (_, i) => firstHit(query, boundaryAngle(i), query.radius));
+  const rays = castRays(query, planRays(query, endHints(Int32Array.from(boundary, (hit) => hit.wall))), boundary);
   settleRuns(query, rays);
-  return corners(query, rays);
+  return rays;
 }
 
 /** The sweep's angles: the boundary rays, and three at every end in reach, cast or not by whether the end is hidden. */
@@ -97,7 +116,7 @@ function settleRuns(query: RayQuery, rays: Rays): void {
  * the two halves are settled alike.
  */
 function settle(query: RayQuery, rays: Rays, left: number, right: number): void {
-  const { radius } = query;
+  const { origin, radius } = query;
   const { plan: { values, length }, dx, dy, reach, wall, along } = rays;
   const runs: number[] = [left, right];
   while (runs.length > 0) {
@@ -107,6 +126,10 @@ function settle(query: RayQuery, rays: Rays, left: number, right: number): void 
     const a = { t: reach[l]!, wall: wall[l]! }, b = { t: reach[r]!, wall: wall[r]! };
     if (oneWallGap(query, a, b) && awayFromSeam(values[l]!, values[r]!, r < l) && clearOfEdgeOn(query, values[l]!, values[r]!)) {
       for (let i = (l + 1) % length; i !== r; i = (i + 1) % length) along[i] = 1;
+      if (query.inViewOnly) continue;
+      const from = { x: origin.x + dx[l]! * a.t, y: origin.y + dy[l]! * a.t }, to = { x: origin.x + dx[r]! * b.t, y: origin.y + dy[r]! * b.t };
+      const ties = tieSet(query, from, to, a.wall >= 0 ? a.wall : b.wall);
+      for (let i = (l + 1) % length; i !== r; i = (i + 1) % length) reach[i] = reachOver(query, ties, values[i]!, dx[i], dy[i]);
       continue;
     }
     const middle = (l + 1 + Math.floor((inner - 1) / 2)) % length;
@@ -117,13 +140,23 @@ function settle(query: RayQuery, rays: Rays, left: number, right: number): void 
   }
 }
 
+/** The polygon: each value's corner, written as often as the full sweep writes it. */
+function everyCorner({ origin }: RayQuery, { plan, dx, dy, reach }: Rays): Point[] {
+  const polygon: Point[] = [];
+  for (let i = 0; i < plan.length; i++) {
+    const x = origin.x + dx[i]! * reach[i]!, y = origin.y + dy[i]! * reach[i]!;
+    for (let n = 0; n < plan.counts[i]!; n++) polygon.push({ x, y });
+  }
+  return polygon;
+}
+
 /** Rays nearer each other than this (radians) say all there is to say about what lies between them. */
 const CLOSE = 2.5 * RAY_OFFSET;
 /** Most halvings between two rays: a 64th of the turn comes down to `CLOSE` in twelve. */
 const MAX_HALVINGS = 12;
 
-/** The polygon: a corner for each value whose ray may turn the outline, and those between two rays where walls cross out of sight of any end. */
-function corners(query: RayQuery, { plan, dx, dy, reach, wall, along }: Rays): Point[] {
+/** The outline: a corner for each value whose ray may turn it, and those between two rays where walls cross out of sight of any end. */
+function turningCorners(query: RayQuery, { plan, dx, dy, reach, wall, along }: Rays): Point[] {
   const { origin } = query;
   const polygon: Point[] = [];
   let last = -1;

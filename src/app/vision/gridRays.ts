@@ -19,6 +19,8 @@ export interface RayQuery {
   call: number;
   /** How many of `scratch.reach` are the walls in reach. */
   reachCount: number;
+  /** The walls hidden behind others are left out of reach. */
+  inViewOnly: boolean;
   /** A limited wall is in reach: such a sweep is not culled. */
   limited: boolean;
   /** The walls in reach seen edge-on (`wallSeenEdgeOn`). */
@@ -37,13 +39,14 @@ function nextMark(value: number): number {
 
 /**
  * The walls of `grid` that block `channel` from `origin` within `radius`, with the angles each
- * covers: the same walls and spans the full sweep works with (`wallsInReach`, `angularSpans`).
+ * covers: the same walls and spans the full sweep works with (`wallsInReach`, `angularSpans`);
+ * with `inViewOnly`, without walls hidden behind others.
  */
-export function rayQuery(grid: WallGrid, origin: Point, radius: number, channel?: WallChannel): RayQuery {
+export function rayQuery(grid: WallGrid, origin: Point, radius: number, channel?: WallChannel, inViewOnly = false): RayQuery {
   const { scratch, walls, kinds, coords } = grid;
   scratch.call = nextMark(scratch.call);
   if (scratch.call === 1) { scratch.inReach.fill(0); scratch.endCall.fill(0); }
-  const query: RayQuery = { grid, origin, radius, call: scratch.call, reachCount: 0, limited: false, edgeOn: [] };
+  const query: RayQuery = { grid, origin, radius, call: scratch.call, reachCount: 0, inViewOnly, limited: false, edgeOn: [] };
   const radiusSq = radius * radius;
   const { minX, minY, cell, cols, rows } = grid;
   const maxX = minX + cols * cell, maxY = minY + rows * cell;
@@ -75,13 +78,13 @@ export function rayQuery(grid: WallGrid, origin: Point, radius: number, channel?
 }
 
 /**
- * Leaves the walls certainly hidden behind others out of reach (`withoutHiddenWalls`), and works
- * out the angles the rest cover. No ray gets as far as a wall left out, so none stops elsewhere.
+ * Works out the angles the walls in reach cover, with `inViewOnly` after leaving out those
+ * certainly hidden behind others (`withoutHiddenWalls`). No ray gets as far as a wall left out, so none stops elsewhere.
  */
 function lookAtWalls(query: RayQuery): void {
   const { scratch, coords } = query.grid;
   const found = query.reachCount;
-  query.reachCount = withoutHiddenWalls(query.origin, coords, scratch.reach, found);
+  if (query.inViewOnly) query.reachCount = withoutHiddenWalls(query.origin, coords, scratch.reach, found);
   if (query.reachCount < found) {
     // A mark of its own for the walls that stay, so the walks pass over the others.
     query.call = scratch.call = nextMark(scratch.call);

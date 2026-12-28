@@ -6,7 +6,7 @@ import { limitedCrossings, limitedHit, secondCrossing, type LimitedHit } from '.
 import { clipToCone, type VisionCone } from './visionCone';
 import { angularSpans, SPAN_SLACK, spanCovers, type AngularSpan } from './angularSpans';
 import { blocksInReach } from './wallReach';
-import { culledSweep } from './culledSweep';
+import { culledSweep, outlineSweep } from './culledSweep';
 
 export { blocksFrom } from './wallReach';
 
@@ -38,6 +38,16 @@ export function wallsInReach(walls: readonly WallSegment[], origin: Point, radiu
  */
 export function computeVisibility(origin: Point, radius: number, walls: readonly WallSegment[], cone?: VisionCone, channel?: WallChannel): Polygon {
   const polygon = culledSweep(origin, radius, walls, channel) ?? sweep(origin, radius, walls, channel).polygon;
+  return cone && cone.angle < 2 * Math.PI ? clipToCone(origin, polygon, cone) : polygon;
+}
+
+/**
+ * The area of `computeVisibility` with a corner only where its outline turns: for what asks for the
+ * area alone (what tokens see). What reads the corners along the walls too, as a light's
+ * reflection does (`shadowEdges`), needs `computeVisibility`.
+ */
+export function visibleOutline(origin: Point, radius: number, walls: readonly WallSegment[], cone?: VisionCone, channel?: WallChannel): Polygon {
+  const polygon = outlineSweep(origin, radius, walls, channel) ?? sweep(origin, radius, walls, channel).polygon;
   return cone && cone.angle < 2 * Math.PI ? clipToCone(origin, polygon, cone) : polygon;
 }
 
