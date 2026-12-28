@@ -78,6 +78,9 @@ function picture(path: string, disc: boolean): string {
 }
 vi.mock('../../src/app/packages/components/asset-manager/vault-images/vaultImageThumbnails', () => ({
   VaultImageThumbnails: class {
+    peek = (): undefined => undefined;
+    hold = () => (): void => undefined;
+    reprioritize = (): void => undefined;
     load(file: TFile): Promise<string> { return Promise.resolve(picture(file.path, false)); }
     dispose(): void {}
   },

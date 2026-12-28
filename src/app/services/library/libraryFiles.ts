@@ -1,10 +1,11 @@
-import type { Asset, CollectionMetadata } from '../AssetService';
+import type { Asset, AssetMetadata, CollectionMetadata } from '../AssetService';
 import { collectionFilePath, LIBRARY_FILE, recordFilePath } from './libraryPaths';
 import { serializeCollection, serializeLibrary, type LibraryFacts } from './collectionFile';
 import { isPayloadUnread, serializeRecord } from './recordFile';
 import { assetKey, collectionIdentity, collectionKey, LIBRARY_KEY } from './libraryState';
 import { derivedCollectionRecord, INITIAL_COLLECTION_ID } from '../collectionRecords';
 import { hashText } from '../../utils/hashing';
+import { workSlices } from '../../utils/workSlices';
 import type { IndexSnapshot } from './indexSnapshot';
 
 /** One file the library consists of, with the content the index says it holds. */
@@ -106,6 +107,38 @@ function filesOf(texts: ReadonlyMap<string, string>, known: ReadonlyMap<string, 
 export class LibraryFileMemo {
   private records: ReadonlyMap<string, Remembered> = new Map();
   private collections: ReadonlyMap<string, Remembered> = new Map();
+  private warming = false;
+
+  /** Pre-populates the memo in short slices after load so the first save hashes only what changed. */
+  async warm(metadata: AssetMetadata): Promise<void> {
+    if (this.warming || this.records.size > 0) return;
+    this.warming = true;
+    try {
+      const pace = workSlices();
+      const records = new Map<string, Remembered>();
+      for (const [id, asset] of Object.entries(metadata.assets)) {
+        if (this.records.size > 0) return;
+        const json: string | undefined = JSON.stringify(asset);
+        if (json !== undefined) records.set(id, { json, file: recordFile(json) });
+        const pause = pace();
+        if (pause) await pause;
+      }
+      const collections = new Map<string, Remembered>();
+      for (const [id, col] of Object.entries(metadata.collections)) {
+        if (this.records.size > 0) return;
+        const json: string | undefined = JSON.stringify(col);
+        if (json !== undefined) collections.set(id, { json, file: collectionFile(json) });
+        const pause = pace();
+        if (pause) await pause;
+      }
+      if (this.records.size === 0) {
+        this.records = records;
+        this.collections = collections;
+      }
+    } finally {
+      this.warming = false;
+    }
+  }
 
   /** Every file the library consists of: a record file per asset, `collection.json` per collection, `library.json`. */
   files(snapshot: IndexSnapshot): DesiredFile[] {

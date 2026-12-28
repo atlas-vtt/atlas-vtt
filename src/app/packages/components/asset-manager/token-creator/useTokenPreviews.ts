@@ -13,6 +13,8 @@ import type { App } from 'obsidian';
 import { previewLookPatch } from '../../../../ringPanel/creatorLook';
 import { cardRing, ringDefaultsOf } from '../../../../ringPanel/cardFrame';
 import { creatorDraft, dropSavedPreviews, keepCreatorDraft, takeCreatorDraft, type KeptConversion, type PreviewConversionKind } from './creatorDraft';
+import type { PreparedSaveLookup } from './preparedSave';
+import { useSavePreparation } from './useSavePreparation';
 
 export interface TokenPreviewsApi {
   previews: TokenPreview[];
@@ -38,6 +40,8 @@ export interface TokenPreviewsApi {
   framed: (card: Pick<TokenPreview, 'look' | 'showRing'>) => boolean;
   /** The background conversion of this preview once it settles, if it produced `kind`. */
   waitForOptimized: (id: string, kind: PreviewConversionKind) => Promise<ProcessedImage | undefined>;
+  /** Background-prepared save artifacts (whole art, settled crops, stored vellum) ready to reuse on Create. */
+  preparedSave?: PreparedSaveLookup | undefined;
   /** How far the conversion of the images added last is, or null when none runs. */
   optimization: ProgressCount | null;
 }
@@ -246,19 +250,13 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
   }, [restored, mode, startConversions, removeMany]);
 
   const remove = useCallback((id: string): void => removeMany([id]), [removeMany]);
-
-  const removeSelected = useCallback((): void => {
-    removeMany(previewsRef.current.filter((p) => p.isSelected).map((p) => p.id));
-  }, [removeMany]);
-
+  const removeSelected = useCallback((): void => removeMany(previewsRef.current.filter((p) => p.isSelected).map((p) => p.id)), [removeMany]);
   const selectWhere = useCallback((wanted: (preview: TokenPreview) => boolean): void => {
     changePreviews((prev) => prev.map((p) => (p.isSelected === wanted(p) ? p : { ...p, isSelected: !p.isSelected })));
   }, [changePreviews]);
-
   const toggleSelected = useCallback((id: string): void => {
     changePreviews((prev) => prev.map((p) => (p.id === id ? { ...p, isSelected: !p.isSelected } : p)));
   }, [changePreviews]);
-
   const updateSelected = useCallback((patch: TokenPreviewPatch): void => {
     changePreviews((prev) => prev.map((p) => (p.isSelected ? updatedPreview(p, patch, framed) : p)));
   }, [changePreviews, framed]);
@@ -267,6 +265,8 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
     const pending = pendingRef.current.get(id);
     return pending?.kind === kind ? pending.result : undefined;
   }, []);
+  const optimizedKindOf = useCallback((id: string): PreviewConversionKind | undefined => pendingRef.current.get(id)?.kind, []);
+  const preparedSave = useSavePreparation(app, mode, keepsDraft, previews, optimization !== null, waitForOptimized, optimizedKindOf);
 
   const selectedIds = useMemo(() => previews.filter((p) => p.isSelected).map((p) => p.id), [previews]);
 
@@ -292,6 +292,7 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
     changeSelectedLooks: (change) => changePreviews((prev) => prev.map((p) => (p.isSelected ? updatedPreview(p, previewLookPatch(p, change), framed) : p))),
     framed,
     waitForOptimized,
+    preparedSave,
     optimization,
   };
 }
