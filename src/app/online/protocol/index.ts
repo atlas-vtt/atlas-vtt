@@ -54,6 +54,7 @@ export * from './redact.ts';
 export * from './relay.ts';
 export * from './rules.ts';
 export * from './savedBook.ts';
+export * from './waitingEdits.ts';
 export * from './seat.ts';
 export { isRecord } from './shape.ts';
 export * from './sound.ts';
