@@ -7,7 +7,7 @@ import { StockPackError, type PackedFile } from '../../src/app/services/stockPac
 import { sha256 } from '../../src/app/utils/hashing';
 import { createInMemoryApp, interceptWrites, type InMemoryApp } from '../mocks/inMemoryVault';
 
-const HOST = 'https://assets.atlas-vtt.dev/starter/bestiary-2/';
+const HOST = 'https://assets.atlas-vtt.dev/starter/bestiary-3/';
 
 beforeEach(() => AssetService.resetInstance());
 
