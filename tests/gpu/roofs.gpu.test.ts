@@ -74,6 +74,20 @@ describe('a level\'s roof', () => {
     expect(shown.roofs!.covers({ x: 125, y: 125 })).toBe(false);
   });
 
+  it('lets the players see through a removed roof until it is put back', async () => {
+    const shown = await open();
+    const frame = (): Promise<Uint8ClampedArray> => shown.settledPlayerFrame(SCALE, 0, 0);
+    const roofed = await withRoof(shown, true, frame);
+    const barn = { x: 375, y: 375 };
+    expect(shown.roofs!.covers(barn)).toBe(true);
+    const bare = await withRoof(shown, false, frame);
+    expect(shown.roofs!.covers(barn)).toBe(false);
+    expect(at(bare, barn.x, barn.y)).not.toEqual(at(roofed, barn.x, barn.y));
+    const restored = await withRoof(shown, true, frame);
+    expect(shown.roofs!.covers(barn)).toBe(true);
+    expect(at(restored, barn.x, barn.y)).toEqual(at(roofed, barn.x, barn.y));
+  });
+
   it('is translucent in the GM\'s view, faded under the selected token, and gone while the GM hides roofs', async () => {
     const shown = await open();
     const gm = (): Promise<Uint8ClampedArray> => Promise.resolve(shown.gmCanvas(SCALE, 0, 0));

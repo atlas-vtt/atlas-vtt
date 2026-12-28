@@ -52,7 +52,7 @@ export class ViewRoofs {
   /** Visible means the players' picture: flipped by the player frame's capture, held in session view. */
   readonly modeLayer: HideableLayer;
   private readonly roof: Roof;
-  private readonly sightTokens = new SightTokens();
+  private sightTokens = new SightTokens();
   private readonly cleanups: Array<() => void> = [];
   /** A picture of the scene holds the roof on its own camera. */
   private held = false;
@@ -136,6 +136,7 @@ export class ViewRoofs {
     if (seen.every((value, i) => value === this.seen[i])) return;
     const scene = this.scene();
     this.hasForeground = scene.foreground !== null;
+    if (!this.hasForeground) this.sightTokens = new SightTokens();
     this.seen = this.hasForeground ? seen : [];
     if (this.roof.update(scene)) this.deps.onChange?.();
   }
