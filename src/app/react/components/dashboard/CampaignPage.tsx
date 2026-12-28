@@ -67,10 +67,11 @@ export function CampaignPage({ app, campaign, campaigns, service, worldMaps, pre
       destructive: true,
     });
     if (!confirmed) return;
-    // The players' books saved at its table go with it.
-    forgetSavedBooks(CampaignPlayers.forApp(app)?.of(campaign.id).link ?? null);
+    const link = CampaignPlayers.forApp(app)?.of(campaign.id).link ?? null;
     service.delete(campaign.id);
     if (isPlaying) onStop();
+    // The players' books saved at its table go with it, once the table took no more.
+    forgetSavedBooks(link);
   };
 
   return (

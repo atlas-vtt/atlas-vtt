@@ -237,11 +237,12 @@ export class OnlineControl {
     const seats = await this.campaigns.open(campaignId).catch(() => null);
     const old = seats?.link() ?? null;
     if (seats === null || !renewLink(seats)) return void showNotice(seats === null ? CAMPAIGNS_LOADING_TEXT : linkRefusal(seats));
-    // The players' books saved at the old link go with it.
-    forgetSavedBooks(old);
-    if (this.current === null) return;
+    const running = this.current !== null;
     // The campaign stays played across the restart, unless no table runs after it.
-    this.end(false);
+    if (running) this.end(false);
+    // The players' books saved at the old link go with it, once its table took no more.
+    forgetSavedBooks(old);
+    if (!running) return;
     let restarted: OnlineTable | null = null;
     try {
       restarted = await this.startFor(leaf, campaignId);

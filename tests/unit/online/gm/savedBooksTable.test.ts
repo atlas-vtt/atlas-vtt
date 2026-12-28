@@ -21,6 +21,8 @@ import { StatblockNotes, templateOf } from './statblockNotes.ts';
 const saves: { url: string; body: unknown }[] = [];
 /** What the table server was asked to delete. */
 const deleted: string[] = [];
+/** What the relay had been told when each deletion was asked for. */
+const toldAtDelete: string[][] = [];
 let answer = 204;
 
 vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
@@ -73,10 +75,14 @@ describe('the players\' books saved on the table server while a table runs', () 
     vi.stubGlobal('window', globalThis);
     saves.length = 0;
     deleted.length = 0;
+    toldAtDelete.length = 0;
     answer = 204;
     requests.answer = (request) => {
       if (!request.url.includes('/books')) return Promise.resolve({ status: 503, json: null });
-      if (request.method === 'DELETE') return Promise.resolve({ status: 204, json: void deleted.push(request.url) });
+      if (request.method === 'DELETE') {
+        toldAtDelete.push(table.relay.outbox.told.map((told) => (told.t === 'players' ? `players ${told.players.map(({ id }) => id).join(' ')}` : told.t)));
+        return Promise.resolve({ status: 204, json: void deleted.push(request.url) });
+      }
       saves.push({ url: request.url, body: typeof request.body === 'string' ? JSON.parse(request.body) : null });
       return Promise.resolve({ status: answer, json: null });
     };
@@ -224,6 +230,8 @@ describe('the players\' books saved on the table server while a table runs', () 
     table.online.removeFromCampaign(BEN);
     await advance(100);
     expect(deleted).toEqual([`https://play.atlas-vtt.dev/api/tables/${'a'.repeat(26)}/books/${BEN}`]);
+    // The relay forgot them first, so no save on its way brings the book back
+    expect(toldAtDelete[0]?.slice(-2)).toEqual([`players ${ANA}`, 'kick']);
     expect(kept).toEqual([]);
     shelf.keep(BEN_OWN, { ...EMPTY_BOOK, notes: [{ ...BEN_NOTE, body: 'After.' }] });
     await advance(120_000);
