@@ -41,7 +41,6 @@ export function registerOnlinePlay(plugin: Plugin, account: AtlasAccount): Onlin
     return { settingsSections: () => [], chat: () => null };
   }
   setWorldMapGate(campaignWorldMapGate(plugin.app));
-  plugin.register(showCampaignMapOnCurtain(plugin.app));
   setQuestGate(campaignQuestGate(plugin.app));
   setStatblockGate(characterStatblockGate(plugin.app));
   setRestGate(characterRestGate(plugin.app));
@@ -54,6 +53,8 @@ export function registerOnlinePlay(plugin: Plugin, account: AtlasAccount): Onlin
     setRestGate(null);
     setNoteLinkGate(null);
   });
+  // Registered after the gate cleanup so LIFO unload stops following before `setWorldMapGate(null)` notifies
+  plugin.register(showCampaignMapOnCurtain(plugin.app));
   const feature = plugin.addChild(new OnlineFeature(plugin, onlineDataFile(plugin.app), account));
   // A token's own menu gives it to a player while a table runs.
   setTokenOwners(() => feature.online.tokenOwners());

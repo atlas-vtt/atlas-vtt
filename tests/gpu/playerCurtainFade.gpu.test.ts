@@ -111,6 +111,17 @@ describe("the curtain's fade", () => {
     expect(pictures()).toEqual([]);
   });
 
+  it('takes a picture away from where its fade is, never brighter first', async () => {
+    showPlayerCurtain(doc, true);
+    const shown = picture('#ff0000');
+    showCurtainPicture(doc, shown);
+    await wait(80);
+    showCurtainPicture(doc, null);
+    expect(Number(frame.contentWindow!.getComputedStyle(shown).opacity)).toBeLessThan(0.6);
+    await wait(CURTAIN_DOWN_MS + 150);
+    expect(pictures()).toEqual([]);
+  });
+
   it('keeps its picture when the curtain falls again before it was lifted', async () => {
     showPlayerCurtain(doc, true);
     showCurtainPicture(doc, picture('#ff0000'));
