@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { startTransition, useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import type { App as ObsidianApp } from 'obsidian';
+import { TFile, type App as ObsidianApp } from 'obsidian';
 import type { AnyAsset, CollectionOption, Folder, Tag, Tab } from '../types';
 import { tabs } from '../types';
 import { AssetService } from '../../../../services/AssetService';
@@ -96,6 +96,7 @@ export function useAssetData(
   const [initAttempt, setInitAttempt] = useState(0);
   const latestLoad = useRef(0);
   const latestTagsLoad = useRef(0);
+  const formattedCache = useRef(new Map<string, { source: TabServiceAsset; name: string; tags: readonly string[]; filePath: string | undefined; modifiedAt: number; folderBase: string | null; imagePath: string; imageMtime: number; thumbPath: string | undefined; thumbMtime: number; thumbPending: boolean; asset: AnyAsset }>());
   const [tagsByGroup, setTagsByGroup] = useState<TagsByGroup>(NO_TAGS);
   const [tagsCollection, setTagsCollection] = useState<string | null>(null);
   const availableTags = tagsByGroup[tagGroupOfTab(activeTab)];
@@ -138,7 +139,23 @@ export function useAssetData(
       const tabAssets: TabServiceAsset[] = activeTab === 'books' ? [] : byTab[activeTab];
       const thumbnailOf = thumbnails ? (asset: ThumbnailAsset): ThumbnailState => thumbnails.stateOf(asset) : undefined;
       const folderBase = tabHasFolders(activeTab) ? tabBase : null;
-      const formatted = tabAssets.map((a) => formatServiceAsset(a, folderBase, app, previewSources, thumbnailOf));
+      const cache = formattedCache.current;
+      const mtimeOf = (path: string | undefined): number => { const f = path ? app.vault.getAbstractFileByPath(path) : null; return f instanceof TFile ? f.stat.mtime : -1; };
+      const formatted = tabAssets.map((a) => {
+        if (a.type === 'token' || a.type === 'map') {
+          const imagePath = a.type === 'token' ? a.imagePath : a.mapFilePath;
+          const imageMtime = mtimeOf(imagePath);
+          const thumb: ThumbnailState = thumbnailOf?.(a) ?? (a.thumbnailPath !== undefined ? { path: a.thumbnailPath, pending: false } : { pending: false });
+          const thumbMtime = mtimeOf(thumb.path);
+          const cached = cache.get(a.id);
+          if (cached && cached.source === a && cached.name === a.name && cached.tags === a.tags && cached.filePath === a.filePath && cached.modifiedAt === a.modifiedAt && cached.folderBase === folderBase && cached.imagePath === imagePath && cached.imageMtime === imageMtime && cached.thumbPath === thumb.path && cached.thumbMtime === thumbMtime && cached.thumbPending === thumb.pending && cached.asset.thumbnailUrl !== '') return cached.asset;
+          const built = formatServiceAsset(a, folderBase, app, previewSources, () => thumb);
+          cache.set(a.id, { source: a, name: a.name, tags: a.tags, filePath: a.filePath, modifiedAt: a.modifiedAt, folderBase, imagePath, imageMtime, thumbPath: thumb.path, thumbMtime, thumbPending: thumb.pending, asset: built });
+          return built;
+        }
+        return formatServiceAsset(a, folderBase, app, previewSources, thumbnailOf);
+      });
+      if (cache.size > tabAssets.length * 2 + 200) cache.clear();
       const partyFolders = activeTab === 'tokens' ? byTab.party.flatMap((pc) => assetFolderId(pc, tabBase) ?? []) : [];
       // Counts cover every tab so the tab bar never reflows when switching
       const loaded: Record<Tab, number> = {
@@ -211,7 +228,8 @@ export function useAssetData(
     if (!assetService) return;
     const loaded = await assetService.getCollections();
     const defaultId = assetService.getDefaultCollectionId();
-    setCollections(loaded.map(({ id, uid, name }) => ({ id, uid, name, ...(id === defaultId && { isDefault: true }) })));
+    const next = loaded.map(({ id, uid, name }) => ({ id, uid, name, ...(id === defaultId && { isDefault: true }) }));
+    setCollections((prev) => (prev.length === next.length && prev.every((c, i) => c.id === next[i]!.id && c.uid === next[i]!.uid && c.name === next[i]!.name && c.isDefault === next[i]!.isDefault) ? prev : next));
   }, [assetService]);
 
   // ── Initialize service ────────────────────────────────────────
@@ -248,12 +266,24 @@ export function useAssetData(
   const latestLoads = useRef({ loadAssetsForActiveTab, reloadGlobalTags });
   useEffect(() => { latestLoads.current = { loadAssetsForActiveTab, reloadGlobalTags }; }, [loadAssetsForActiveTab, reloadGlobalTags]);
 
-  const refreshFromDisk = useCallback(async (): Promise<void> => {
+  const refreshingRef = useRef(false);
+  const refreshQueuedRef = useRef<null | boolean>(null);
+  const refreshFromDisk = useCallback(async (fromDisk = true): Promise<void> => {
     if (!assetService) return;
-    await assetService.refreshMetadata();
-    await reloadCollections();
-    await latestLoads.current.loadAssetsForActiveTab();
-    await latestLoads.current.reloadGlobalTags();
+    if (refreshingRef.current) { refreshQueuedRef.current = (refreshQueuedRef.current ?? false) || fromDisk; return; }
+    refreshingRef.current = true;
+    let nextFromDisk: boolean | null = fromDisk;
+    try {
+      while (nextFromDisk !== null) {
+        const readDisk = nextFromDisk;
+        refreshQueuedRef.current = null;
+        if (readDisk) await assetService.refreshMetadata();
+        await reloadCollections();
+        await latestLoads.current.loadAssetsForActiveTab();
+        await latestLoads.current.reloadGlobalTags();
+        nextFromDisk = refreshQueuedRef.current;
+      }
+    } finally { refreshingRef.current = false; }
   }, [assetService, reloadCollections]);
 
   // Once the window has opened: run in the commit that mounts it, reading the library held its first frame up by 10
@@ -266,7 +296,7 @@ export function useAssetData(
 
   useEffect(() => {
     if (!app) return;
-    const refreshRef = app.workspace.on(REFRESH_ASSETS, () => runInBackground(refreshFromDisk(), 'Refreshing asset metadata'));
+    const refreshRef = app.workspace.on(REFRESH_ASSETS, (detail?: { inMemory?: boolean }) => runInBackground(refreshFromDisk(!detail?.inMemory), 'Refreshing asset metadata'));
     return () => { app.workspace.offref(refreshRef); };
   }, [app, refreshFromDisk]);
 

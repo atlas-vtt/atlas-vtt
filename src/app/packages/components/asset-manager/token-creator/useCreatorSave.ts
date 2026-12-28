@@ -69,6 +69,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
     const savedTokens: SavedToken[] = [];
     // Counted as batches register: a save that cannot tell whether it registered its last batch throws instead of counting.
     let registered = 0;
+    previews.preparedSave?.pause();
     try {
       const run = saveTokenPreviews({
         app,
@@ -83,6 +84,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
         editToken,
         playerCharacters,
         waitForOptimized: previews.waitForOptimized,
+        preparedSave: previews.preparedSave,
         onProgress: report,
         onTokensSaved: (tokens) => savedTokens.push(...tokens),
       });
@@ -91,7 +93,8 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
         if (!(error instanceof AssetRegistrationUncertainError)) throw error;
         return registered + await settle();
       });
-      if (saved > 0) app.workspace.trigger(REFRESH_ASSETS);
+      // `saveTokenPreviews` already triggers REFRESH_ASSETS when it registers new assets; trigger here for edits or newly settled drafts.
+      if (saved > registered) app.workspace.trigger(REFRESH_ASSETS);
       // A save its creator's close stopped closes nothing: the creator open by now is another one.
       if (signal.aborted) return;
       if (saved === total) {
@@ -107,6 +110,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
     } finally {
       // Tokens registered before a failure get their statblocks too.
       statblockRow.createFor(savedTokens);
+      previews.preparedSave?.resume();
       setIsSubmitting(false);
       clearProgress();
     }

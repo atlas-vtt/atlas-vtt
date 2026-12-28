@@ -23,6 +23,9 @@ function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
 }
 
+/** Conversions kept per upload: enough for default, edited and cut-out crops without growing with every drag. */
+const MAX_SHARED_PER_FILE = 4;
+
 /**
  * The conversion `key` of `file`, started by the first caller and shared with
  * later ones. Cancelling it only drops it for callers that cancelled too:
@@ -39,6 +42,7 @@ function shared(file: File, key: string, signal: AbortSignal | undefined, run: (
     const started = run(signal);
     started.catch(() => { if (entries.get(key) === started) entries.delete(key); });
     entries.set(key, started);
+    while (entries.size > MAX_SHARED_PER_FILE) entries.delete(entries.keys().next().value!);
     conversion = started;
   }
   return conversion.catch((error: unknown) => {
@@ -81,12 +85,12 @@ function convertKept(file: File, mode: CreatorMode, kept: KeptArt, signal?: Abor
 }
 
 /** What the preview shows inside the circle or unframed square, with transparency and a thumbnail. */
-export function cropTokenImage(file: File, scale: number, position: ImagePosition, signal?: AbortSignal, background = false, framed = true, cutOut = false): Promise<ProcessedImage> {
+export function cropTokenImage(file: File, scale: number, position: ImagePosition, signal?: AbortSignal, background = false, framed = true, cutOut = false, withSourcePreview = background): Promise<ProcessedImage> {
   const { maxWidth, quality } = IMAGE_PRESETS.token;
-  return shared(file, `crop:${scale}:${position.x}:${position.y}:${background}:${framed}:${cutOut}`, signal, (shareSignal) =>
+  return shared(file, `crop:${scale}:${position.x}:${position.y}:${withSourcePreview}:${framed}:${cutOut}`, signal, (shareSignal) =>
     renderFramedImage(file, tokenCropPlacement(scale, position, framed), {
       minSize: MIN_TOKEN_SIZE, maxSize: maxWidth, quality, thumbnail: THUMBNAIL_SPEC, signal: shareSignal, background,
-      ...(background && { sourcePreview: TOKEN_CARD_PREVIEW }), ...(cutOut && { keyPaper: true }),
+      ...(withSourcePreview && { sourcePreview: TOKEN_CARD_PREVIEW }), ...(cutOut && { keyPaper: true }),
     }));
 }
 
