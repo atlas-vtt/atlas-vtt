@@ -133,7 +133,7 @@ export function RingTiles({ tiles, columns, off, chosen, defaultKey, look, art, 
                 {/* Without art, "No ring" would be empty: it shows the crossed circle of the ring button. */}
                 {ring === null && art === null
                   ? <span className="atlas-ring-button__none" aria-hidden />
-                  : <TokenPortrait src={art} look={{ ...look, shown: { ...look.shown, ring: ring?.shown ?? null } }} alt="" moving />}
+                  : <TokenPortrait src={art} look={{ ...look, shown: { ...look.shown, ring: ring?.shown ?? null } }} alt="" fit="ring" moving />}
               </span>
               <span className="atlas-ring-tile__name" hidden={renamingThis}>{name}</span>
               {key === defaultKey && <span className="atlas-ring-tile__default" role="img" aria-label={t('ringPanel.usedForNew')} />}
