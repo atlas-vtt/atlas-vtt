@@ -22,7 +22,7 @@ export interface InitiativeAsksPorts {
   /** What the combatant rolls by those rules; null while its statblock is read for the first time. */
   formulaOf(entry: WaitingTurn): string | null;
   /** The tracker's writes while the GM works on another scene. */
-  readonly held: Pick<HeldInitiative, 'has' | 'write' | 'leftInTheAir'>;
+  readonly held: Pick<HeldInitiative, 'has' | 'write'>;
 }
 
 export interface PlayerInitiativePorts {
@@ -73,10 +73,13 @@ export function standingAsks(ports: InitiativeAsksPorts): StandingAsk[] {
  * combatant that has a number keeps it: rolling again until it is high changes nothing, and the GM
  * may still type another. Between the throw and the landing the roll stands on the combatant as its ask,
  * so whatever ends that ask (a reset, the fight's end, a typed number, another scene) ends the roll's
- * claim too. While the GM works on another scene of the view, throw and landing wait for this one (`HeldInitiative`).
+ * claim too. A roll made while the GM works on another scene of the view waits for this one (`HeldInitiative`), and one in the air as the GM leaves lands at once (`landNow`).
  * Only a token's own player reaches it: the caller checks who owns it.
  */
 export class PlayerInitiative {
+  /** What lands each roll whose dice are in the air. */
+  private readonly inTheAir = new Set<() => void>();
+
   constructor(private readonly asks: InitiativeAsksPorts, private readonly ports: PlayerInitiativePorts) {}
 
   /** The ask `id` while it stands. */
@@ -123,13 +126,17 @@ export class PlayerInitiative {
     if (ask === null) return;
     const by = this.ports.nameOf(from);
     const roll: InitiativeRoll = { total, modifier: modifiers, ...(by !== null && { by }) };
-    this.ports.landed(id, () => this.asks.held.write(entryId, () => {
-      const now = waiting(this.asks);
-      const stands = now.some(({ asked }) => asked?.id === ask);
-      // The scene was loaded anew meanwhile: its combatant waits as before the throw, which is made good
-      const again = !stands && this.asks.held.leftInTheAir(ask) && now.some((entry) => entry.id === entryId && !entry.asked?.thrown);
-      const claim = again ? this.asks.tab().throwPlayersInitiative?.(entryId) ?? ask : ask;
-      this.asks.tab().landPlayersInitiative?.(claim, stands || again ? roll : null);
-    }));
+    const land = (): void => {
+      if (!this.inTheAir.delete(land)) return;
+      const stands = waiting(this.asks).some(({ asked }) => asked?.id === ask);
+      this.asks.tab().landPlayersInitiative?.(ask, stands ? roll : null);
+    };
+    this.inTheAir.add(land);
+    this.ports.landed(id, land);
+  }
+
+  /** The GM leaves the scene, whose store still holds it: dice in the air count now, for its file keeps none of them. */
+  landNow(): void {
+    for (const land of [...this.inTheAir]) land();
   }
 }

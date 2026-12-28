@@ -50,6 +50,7 @@ export class SceneDice {
   private readonly parts: SceneDiceParts;
   /** The initiative the GM asks players for. */
   readonly asks: InitiativeAsks;
+  private readonly playersNumbers: PlayerInitiative;
   /** Where the shared map's rules are looked up, as last read: the view's, whatever scene it shows. */
   private collections: CollectionLookup | null = null;
 
@@ -67,13 +68,13 @@ export class SceneDice {
       logged: (roll, source) => ports.logRoll?.({ ...roll, ...rollFaceOf(source, store.getState().objects.tokens) }),
     });
     this.asks = new InitiativeAsks(store, { mapLayers: () => ports.tab().mapLayers(), atlas: () => ports.atlas(), readStatblock: ports.initiativeStatblock, changed: () => parts.asksChanged(), setTimer: (run, ms) => ports.setTimer(run, ms) });
-    const initiative = new PlayerInitiative(this.asks, {
+    this.playersNumbers = new PlayerInitiative(this.asks, {
       nameOf: (player) => ports.nameOf?.(player) ?? null,
       statblocks: gatedStatblocks,
       landed: whenRollLanded,
     });
     this.rolls = new PlayerRolls({
-      initiative,
+      initiative: this.playersNumbers,
       context: (from) => ({
         scene: parts.listedScene(from),
         mapPath: store.getState().mapPath,
@@ -106,9 +107,10 @@ export class SceneDice {
     this.asks.stop();
   }
 
-  /** The scene changed, or the GM is back on it. */
+  /** The scene changed, the GM leaves it (`state` is held then, told while the store still takes writes) or is back on it. */
   sceneChanged(state: SceneState): void {
-    this.asks.held.sceneChanged(state);
+    if (state.held === true) this.playersNumbers.landNow();
+    else this.asks.held.sceneChanged();
   }
 
   /** Reads the speakers' artwork again: its reference may go out another way now (without a stored id). */

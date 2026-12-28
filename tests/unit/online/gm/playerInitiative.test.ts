@@ -31,8 +31,10 @@ interface Table extends ShareHarness, RealDice {
   readonly store: ViewAtlasStore;
   /** Ana rolls for her hero. */
   roll(changes: Partial<PlayerRoll>): Promise<void>;
-  /** The GM opens another scene in the shared view, where a lich waits for its number; returns the way back to the presented scene as it was saved. */
+  /** The GM opens another scene in the shared view, where a lich waits for its number under the hero's turn id, as in a copy of the scene; returns the way back to the presented scene as it was saved. */
   leave(): () => void;
+  /** The GM shows players that other scene. */
+  presentOther(): void;
   /** Each combatant: its number (a dash for none) and whose roll it is. */
   tracker(): string[];
 }
@@ -49,6 +51,7 @@ async function table(): Promise<Table> {
   const owners = boundOwnership([{ id: ANA, name: 'Ana' }]);
   owners.welcome([{ id: ANA, name: 'Ana' }]);
   owners.give(['hero'], {}, ANA);
+  const heroTurn = store.getState().initiative.entries.find(({ tokenId }) => tokenId === 'hero')!.id;
   const tabs = new FakeTabs(CAVE);
   const real = new PresentedStore(store as unknown as ObservedStore, { leaf: {} as WorkspaceLeaf, tabs, tabId: tabs.getState().activeTabId ?? '', filePath: CAVE, name: 'Cave' }, () => undefined);
   const share = shareHarness(real.getState() as SceneState, new Map([['maps/cave.webp', new Uint8Array([1])]]), owners, real);
@@ -69,11 +72,13 @@ async function table(): Promise<Table> {
       share.share.receive(ANA, { t: 'roll', scene: mine?.scene ?? '', formula: '+2', token: mine?.tokens[0] ?? null, ...changes });
       await share.settle();
     },
+    presentOther: () => real.present({ leaf: {} as WorkspaceLeaf, tabs, tabId: tabs.getState().activeTabId ?? '', filePath: HALL, name: 'Hall' }),
     leave: () => {
+      // Atlas switches the tab first, then saves the scene and loads the other
+      tabs.activate(HALL);
       const { mapPath, objects, initiative } = store.getState();
       const lich = token('lich', { x: 105 });
-      tabs.activate(HALL);
-      store.setState({ mapPath: HALL, objects: { ...objects, tokens: { lich } }, initiative: { ...initiative, entries: [{ ...initiativeEntryForToken(lich), id: 'lich-turn' }] } } as Partial<ViewState>);
+      store.setState({ mapPath: HALL, objects: { ...objects, tokens: { lich } }, initiative: { ...initiative, entries: [{ ...initiativeEntryForToken(lich), id: heroTurn }] } } as Partial<ViewState>);
       return () => {
         tabs.activate(CAVE);
         // As its file keeps it, which holds no dice in the air
@@ -129,6 +134,38 @@ describe('a player\'s initiative roll and the tracker', () => {
     back();
     await gm.advance(100);
     landings.pop()?.();
+    expect(gm.tracker()).toEqual(['hero 12 Ana', 'ogre -']);
+  });
+
+  it.each([['called off', '-'], ['typed over', '4']])('stays %s where the GM did that back on the scene, before the dice land', async (how, left) => {
+    const gm = await table();
+    const landings: (() => void)[] = [];
+    gm.dice!.on('dice-rolled', (result) => void landings.push(holdRoll(result.id)));
+    await gm.roll({ flavor: 'Initiative' });
+    gm.leave()();
+    await gm.advance(100);
+    const hero = gm.store.getState().initiative.entries.find(({ tokenId }) => tokenId === 'hero')!;
+    if (how === 'called off') gm.store.getState().resetInitiativeNumbers();
+    else gm.store.getState().updateInitiativeEntry(hero.id, { initiative: 4 });
+    landings.pop()?.();
+    await gm.advance(100);
+    expect(gm.tracker()).toContain(`hero ${left}`);
+  });
+
+  it('counts once where the player rolls again as the GM is back, and is written into no copy of the scene the GM shows players instead', async () => {
+    const gm = await table();
+    const landings: (() => void)[] = [];
+    gm.dice!.on('dice-rolled', (result) => void landings.push(holdRoll(result.id)));
+    await gm.roll({ flavor: 'Initiative' });
+    const back = gm.leave();
+    gm.presentOther();
+    landings[0]?.();
+    await gm.advance(100);
+    expect(gm.tracker()).toEqual(['lich -']);
+    back();
+    await gm.roll({ flavor: 'Initiative', formula: '+9' });
+    landings.forEach((land) => land());
+    await gm.advance(100);
     expect(gm.tracker()).toEqual(['hero 12 Ana', 'ogre -']);
   });
 
