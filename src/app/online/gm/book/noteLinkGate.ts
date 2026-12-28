@@ -24,8 +24,6 @@ export interface NoteLinkGate {
   read(place: NotePlace, stored: AssetStoring | undefined): Promise<LinkedReading | null>;
   /** Calls `listener` whenever a link may lead elsewhere or the folders the GM opened changed; returns what stops it. */
   onChange(listener: () => void): () => void;
-  /** This gate with the folders the GM opens now, whatever is opened or closed after: a table that ends saves its books once its campaign is played no longer. */
-  held?(): NoteLinkGate;
 }
 
 let gate: NoteLinkGate | null = null;
@@ -59,5 +57,4 @@ export const gatedNoteLinks: NoteLinkGate = {
       stopGate = null;
     };
   },
-  held: () => gate?.held?.() ?? gatedNoteLinks,
 };

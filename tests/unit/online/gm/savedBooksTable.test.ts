@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requests } from '../../../mocks/obsidian';
 import { parseSavedBook, type SavedBook } from '../../../../src/app/online/protocol/index.ts';
@@ -7,23 +8,27 @@ import { EMPTY_BOOK } from '../../../../src/app/online/gm/book/bookStore.ts';
 import { setNoteLinkGate } from '../../../../src/app/online/gm/book/noteLinkGate.ts';
 import { setQuestGate } from '../../../../src/app/online/gm/book/questGate.ts';
 import { setStatblockGate } from '../../../../src/app/online/gm/book/statblockGate.ts';
-import { SAVE_END_MS } from '../../../../src/app/online/gm/savedBooks/SavedBooks.ts';
+import { stopCompanionTimers } from '../../../../src/app/online/gm/companionTimers.ts';
+import { SAVE_END_MS, SAVE_READ_MS } from '../../../../src/app/online/gm/savedBooks/SavedBooks.ts';
 import { keepBookDeletes, type BookDelete } from '../../../../src/app/online/gm/savedBooks/bookDeletes.ts';
 import { vaultNoteLinks } from '../../../../src/app/plugin/vaultNoteLinks';
 import type { StatblockTemplate, TemplateBlock, TemplateField } from '../../../../src/app/statblocks/model/templateTypes';
 import { FakeNotes } from './fakeNotes.ts';
+import { playedCampaigns } from './fakeSeats.ts';
 import { workspace } from './fakeTable.ts';
-import { ANA, ANA_OWN, BEN, BEN_OWN, cave, openTable, type OpenTable } from './bookTableHarness.ts';
+import { ANA, ANA_OWN, BEN, BEN_OWN, BRANNOCH, MIRA, SAVED, cave, openTable, type OpenTable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 import { StatblockNotes, templateOf } from './statblockNotes.ts';
 
-/** What the table server was asked to keep: each saved book by the URL it was put to. */
-const saves: { url: string; body: unknown }[] = [];
+/** What the table server was asked to keep: each saved book by the URL it was put to, and how the table and its campaign stood then. */
+const saves: { url: string; body: unknown; ended: boolean; playing: string | null }[] = [];
 /** What the table server was asked to delete. */
 const deleted: string[] = [];
 /** What the relay had been told when each deletion was asked for. */
 const toldAtDelete: string[][] = [];
 let answer = 204;
+/** Where set, the server answers a save only once the test lets it: each answer waiting, in order. */
+let held: (() => void)[] | null = null;
 
 vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
   GmMarks: class {
@@ -63,21 +68,17 @@ function savedOf(player: string): SavedBook | null {
 }
 
 const text = (book: SavedBook | null): string => JSON.stringify(book);
+const savedTo = (from = 0): (string | undefined)[] => saves.slice(from).map(({ url }) => url.split('/').at(-1));
 
 describe('the players\' books saved on the table server while a table runs', () => {
   let table: OpenTable;
   let shelf: BookShelf;
   let vault: FakeNotes;
   let statblocks: StatblockNotes;
-  /** The folders the played campaign opens to its players, and who hears of another list. */
-  let folders: readonly string[];
-  let foldersChanged: () => void;
-  /** The GM stops the table: its campaign is played no longer from the same moment on, and opens no folder. */
-  const stopTable = (): void => {
-    table.online.stop();
-    folders = [];
-    foldersChanged();
-  };
+  /** The campaign the table plays: the folders it opens to its players close as it is played no longer. */
+  let campaigns: ReturnType<typeof playedCampaigns>;
+  const ended = (): boolean => table.relay.outbox.told.some(({ t }) => t === 'end');
+  const changeAna = (body = 'Paid back.'): void => shelf.keep(ANA_OWN, { ...EMPTY_BOOK, notes: [{ ...ANA_NOTE, body }] });
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'Date'] });
@@ -86,20 +87,24 @@ describe('the players\' books saved on the table server while a table runs', () 
     deleted.length = 0;
     toldAtDelete.length = 0;
     answer = 204;
-    requests.answer = (request) => {
-      if (!request.url.includes('/books')) return Promise.resolve({ status: 503, json: null });
+    held = null;
+    requests.answer = async (request) => {
+      if (!request.url.includes('/books')) return { status: 503, json: null };
       if (request.method === 'DELETE') {
         toldAtDelete.push(table.relay.outbox.told.map((told) => (told.t === 'players' ? `players ${told.players.map(({ id }) => id).join(' ')}` : told.t)));
-        return Promise.resolve({ status: 204, json: void deleted.push(request.url) });
+        return { status: 204, json: void deleted.push(request.url) };
       }
-      saves.push({ url: request.url, body: typeof request.body === 'string' ? JSON.parse(request.body) : null });
-      return Promise.resolve({ status: answer, json: null });
+      saves.push({ url: request.url, body: typeof request.body === 'string' ? JSON.parse(request.body) : null, ended: ended(), playing: campaigns.playing() });
+      const waiting = held;
+      if (waiting !== null) await new Promise<void>((resolve) => waiting.push(resolve));
+      return { status: answer, json: null };
     };
     workspace.leaves = [];
     workspace.presented = null;
     vault = new FakeNotes({ [PATH]: NOTE, 'Party/Fireball.md': 'Boom. See [[Burning]].', 'Party/Burning.md': 'It burns. Also [[Orlok]].', 'GM/Orlok.md': PLOT });
-    folders = ['Party'];
-    setNoteLinkGate(vaultNoteLinks(vault.app, { now: () => folders, onChange: (listener) => ((foldersChanged = listener), () => undefined) }));
+    const owners = { [BRANNOCH]: ANA, [MIRA]: BEN };
+    campaigns = playedCampaigns(PLAYERS, { owners, playerTokens: {} });
+    setNoteLinkGate(vaultNoteLinks(vault.app, { now: () => (campaigns.playing() === 'c1' ? ['Party'] : []), onChange: (listener) => campaigns.onChange(listener) }));
     statblocks = new StatblockNotes().install();
     statblocks.put(PATH, TEMPLATE, NOTE);
     setQuestGate({ quests: () => Promise.resolve([]), asset: () => undefined, links: () => [], onChange: () => () => undefined });
@@ -107,12 +112,14 @@ describe('the players\' books saved on the table server while a table runs', () 
     shelf.keep(ANA_OWN, { ...EMPTY_BOOK, notes: [ANA_NOTE], pins: [ANA_PIN] });
     shelf.keep(BEN_OWN, { ...EMPTY_BOOK, notes: [BEN_NOTE] });
     // Ana is at the table; Ben, who plays Mira, is not.
-    table = await openTable(shelf, [PLAYERS[0]!], undefined, PLAYERS);
+    table = await openTable(shelf, [PLAYERS[0]!], owners, PLAYERS, {}, undefined, campaigns);
     table.tab.store.set(cave({ brannoch: { statblockPath: PATH } }));
     await advance(REFUSAL_BOOK_MS);
   });
 
   afterEach(() => {
+    // Twice: a table still saving its books ends at once
+    table.online.stop();
     table.online.stop();
     requests.answer = null;
     setNoteLinkGate(null);
@@ -142,6 +149,12 @@ describe('the players\' books saved on the table server while a table runs', () 
     for (const book of [ana, ben]) expect(text(book)).not.toContain(PLOT);
   });
 
+  it('names in each save the table that saves it, by the hash of its host secret', async () => {
+    await advance(31_000);
+    const hash = createHash('sha256').update(SAVED.secret).digest('hex');
+    expect(saves.map(({ body }) => (body as { table?: unknown }).table)).toEqual([hash, hash]);
+  });
+
   it('holds the links a page is told and the notes they open by the same ids', async () => {
     await advance(31_000);
     const ana = savedOf(ANA);
@@ -161,7 +174,7 @@ describe('the players\' books saved on the table server while a table runs', () 
     expect(saves.length).toBe(first);
     shelf.keep(BEN_OWN, { ...EMPTY_BOOK, notes: [{ ...BEN_NOTE, body: 'Mira sold the dagger.' }] });
     await advance(30_000);
-    expect(saves.slice(first).map(({ url }) => url.split('/').at(-1))).toEqual([BEN]);
+    expect(savedTo(first)).toEqual([BEN]);
     expect(text(savedOf(BEN))).toContain('Mira sold the dagger.');
     shelf.keep(BEN_OWN, { ...EMPTY_BOOK, notes: [{ ...BEN_NOTE, body: 'Mira bought it back.' }] });
     await advance(40_000);
@@ -170,76 +183,8 @@ describe('the players\' books saved on the table server while a table runs', () 
     expect(text(savedOf(BEN))).toContain('Mira bought it back.');
   });
 
-  it('saves what changed as the table ends, and ends it all the same where the server does not answer', async () => {
-    await advance(31_000);
-    const first = saves.length;
-    shelf.keep(ANA_OWN, { ...EMPTY_BOOK, notes: [{ ...ANA_NOTE, body: 'Paid back.' }] });
-    table.online.stop();
-    expect(table.online.table).toBeNull();
-    await advance(100);
-    expect(saves.slice(first).map(({ url }) => url.split('/').at(-1))).toEqual([ANA]);
-    expect(text(savedOf(ANA))).toContain('Paid back.');
-    expect(text(savedOf(ANA))).toContain('It burns.');
-    await advance(SAVE_END_MS);
-  });
-
-  it('reads the notes of a short session as the table ends', async () => {
-    table.online.stop();
-    await advance(SAVE_END_MS);
-    expect(text(savedOf(ANA))).toContain('Boom. See');
-    expect(text(savedOf(ANA))).toContain('It burns.');
-  });
-
-  it('reads anew as the table ends the notes that changed, and leaves out one no link leads to any more', async () => {
-    await advance(31_000);
-    vault.put('Party/Fireball.md', 'Boom. Nothing more.');
-    await advance(100);
-    table.online.stop();
-    await advance(SAVE_END_MS);
-    expect(text(savedOf(ANA))).toContain('Boom. Nothing more.');
-    expect(text(savedOf(ANA))).not.toContain('It burns.');
-  });
-
-  it('saves a statblock changed a moment before the table ends, also of a player who is gone', async () => {
-    await advance(31_000);
-    table.relay.outbox.leave(ANA);
-    await advance(61_000);
-    statblocks.edit(PATH, NOTE.replace('a wand of sparks', 'a wand of frost'));
-    await advance(500);
-    table.online.stop();
-    await advance(100);
-    expect(text(savedOf(ANA))).toContain('a wand of frost');
-  });
-
-  it('keeps every linked note in the save as the table ends, though its campaign is played no longer by then', async () => {
-    await advance(31_000);
-    shelf.keep(ANA_OWN, { ...EMPTY_BOOK, notes: [{ ...ANA_NOTE, body: 'Paid back.' }] });
-    stopTable();
-    await advance(SAVE_END_MS);
-    expect(text(savedOf(ANA))).toContain('Paid back.');
-    expect(text(savedOf(ANA))).toContain('Boom. See');
-    expect(text(savedOf(ANA))).toContain('It burns.');
-  });
-
-  it('keeps the links and the last change in the save as the table ends while another save is under way', async () => {
-    let answerFirst = (): void => undefined;
-    const real = requests.answer!;
-    requests.answer = async (request) => {
-      if (request.url.endsWith(ANA)) await new Promise<void>((resolve) => (answerFirst = resolve));
-      return real(request);
-    };
-    await advance(31_000);
-    requests.answer = real;
-    shelf.keep(ANA_OWN, { ...EMPTY_BOOK, notes: [{ ...ANA_NOTE, body: 'Paid back.' }] });
-    stopTable();
-    answerFirst();
-    await advance(SAVE_END_MS);
-    expect(text(savedOf(ANA))).toContain('Paid back.');
-    expect(text(savedOf(ANA))).toContain('It burns.');
-  });
-
-  it('stops saving at a server from before saved books, without a word', async () => {
-    answer = 404;
+  it.each([404, 409])('stops saving for this table where the server answers %i, without a word', async (status) => {
+    answer = status;
     await advance(31_000);
     const tried = saves.length;
     expect(tried).toBeGreaterThan(0);
@@ -251,17 +196,17 @@ describe('the players\' books saved on the table server while a table runs', () 
   it('saves a player who leaves at once', async () => {
     await advance(31_000);
     const first = saves.length;
-    shelf.keep(ANA_OWN, { ...EMPTY_BOOK, notes: [{ ...ANA_NOTE, body: 'Gone for the night.' }] });
+    changeAna('Gone for the night.');
     table.relay.outbox.leave(ANA);
     await advance(100);
-    expect(saves.slice(first).map(({ url }) => url.split('/').at(-1))).toEqual([ANA]);
+    expect(savedTo(first)).toEqual([ANA]);
     expect(text(savedOf(ANA))).toContain('Gone for the night.');
   });
 
   it('deletes the saved book of a player removed from the campaign, and saves theirs no more', async () => {
     let kept: readonly BookDelete[] = [];
     const timers = { now: () => Date.now(), setTimer: (run: () => void, ms: number) => globalThis.setTimeout(run, ms) as unknown as number, clearTimer: (timer: number) => globalThis.clearTimeout(timer) };
-    const stop = keepBookDeletes({ token: () => 'tok', id: () => 'one', signedOutByServer: () => undefined }, { read: () => kept, write: (next) => void (kept = next) }, undefined, timers);
+    const stop = keepBookDeletes({ token: () => 'tok', signedOutByServer: () => undefined }, { read: () => kept, write: (next) => void (kept = next) }, undefined, timers);
     await advance(31_000);
     const first = saves.length;
     table.online.removeFromCampaign(BEN);
@@ -274,5 +219,167 @@ describe('the players\' books saved on the table server while a table runs', () 
     await advance(120_000);
     expect(saves.slice(first).filter(({ url }) => url.endsWith(BEN))).toEqual([]);
     stop();
+  });
+
+  describe('as the GM stops the table', () => {
+    it('saves what changed while the table still runs whole, notes read anew among it, and only then ends it, its campaign last', async () => {
+      await advance(31_000);
+      const first = saves.length;
+      changeAna();
+      vault.put('Party/Burning.md', 'It burns brighter.');
+      table.online.stop();
+      expect(table.online.status()).toBe('stopping');
+      expect(ended()).toBe(false);
+      await advance(SAVE_END_MS);
+      expect(savedTo(first)).toEqual([ANA]);
+      expect(saves.slice(first).map(({ ended: over, playing }) => ({ over, playing }))).toEqual([{ over: false, playing: 'c1' }]);
+      expect(text(savedOf(ANA))).toContain('Paid back.');
+      expect(text(savedOf(ANA))).toContain('It burns brighter.');
+      expect(table.online.table).toBeNull();
+      expect(table.relay.outbox.told.at(-1)?.t).toBe('end');
+      expect(campaigns.playing()).toBeNull();
+    });
+
+    it('ends at once where nothing changed since the last save', async () => {
+      await advance(31_000);
+      const first = saves.length;
+      table.online.stop();
+      expect(table.online.table).toBeNull();
+      expect(ended()).toBe(true);
+      expect(campaigns.playing()).toBeNull();
+      await advance(SAVE_END_MS);
+      expect(saves.length).toBe(first);
+    });
+
+    it('reads the notes of a short session before it ends', async () => {
+      table.online.stop();
+      await advance(SAVE_END_MS);
+      expect(text(savedOf(ANA))).toContain('Boom. See');
+      expect(text(savedOf(ANA))).toContain('It burns.');
+      expect(ended()).toBe(true);
+    });
+
+    it('leaves out at the deadline a note whose read hangs, sends what was read, and nothing of it later', async () => {
+      const release = vault.hang('Party/Burning.md');
+      changeAna();
+      table.online.stop();
+      await advance(SAVE_READ_MS);
+      expect(text(savedOf(ANA))).toContain('Paid back.');
+      expect(text(savedOf(ANA))).toContain('Boom. See');
+      expect(text(savedOf(ANA))).not.toContain('It burns');
+      await advance(SAVE_END_MS);
+      expect(ended()).toBe(true);
+      const sent = saves.length;
+      release();
+      await advance(60_000);
+      expect(saves.length).toBe(sent);
+    });
+
+    it('waits for a save whose answer hangs only until the deadline, and sends nothing later', async () => {
+      held = [];
+      await advance(31_000);
+      expect(savedTo().sort()).toEqual([ANA, BEN]);
+      changeAna();
+      table.online.stop();
+      await advance(SAVE_END_MS);
+      expect(table.online.table).toBeNull();
+      expect(ended()).toBe(true);
+      const sent = saves.length;
+      for (const late of held.splice(0)) late();
+      await advance(60_000);
+      expect(saves.length).toBe(sent);
+      expect(saves.every(({ ended: over }) => !over)).toBe(true);
+    });
+
+    it('sends the last change once a save under way was answered in time', async () => {
+      held = [];
+      await advance(31_000);
+      changeAna();
+      table.online.stop();
+      for (const answered of held.splice(0)) answered();
+      held = null;
+      await advance(SAVE_END_MS);
+      expect(text(savedOf(ANA))).toContain('Paid back.');
+      expect(text(savedOf(ANA))).toContain('It burns.');
+    });
+
+    it('ends at the deadline where reads and answers come late, its campaign with it, and sends nothing after', async () => {
+      held = [];
+      const release = vault.hang('Party/Fireball.md');
+      shelf.keep(BEN_OWN, { ...EMPTY_BOOK, notes: [{ ...BEN_NOTE, body: 'Mira sold the dagger.' }] });
+      table.online.stop();
+      await advance(SAVE_END_MS - 1);
+      expect(table.online.status()).toBe('stopping');
+      expect(campaigns.playing()).toBe('c1');
+      await advance(1);
+      expect(table.online.table).toBeNull();
+      expect(ended()).toBe(true);
+      expect(campaigns.playing()).toBeNull();
+      const sent = saves.length;
+      release();
+      for (const late of held.splice(0)) late();
+      await advance(60_000);
+      expect(saves.length).toBe(sent);
+    });
+
+    it.each([
+      ['it is stopped again', (): unknown => table.online.stop()],
+      ['its campaign is played no longer', (): unknown => campaigns.stop()],
+      ['Obsidian closes', (): unknown => table.online.close()],
+      ['another table is started', (): unknown => table.online.start(table.tab.leaf, 'c1')],
+    ])('ends at once where %s meanwhile, and sends nothing more', async (_what, meanwhile) => {
+      const release = vault.hang('Party/Fireball.md');
+      changeAna();
+      table.online.stop();
+      expect(table.online.status()).toBe('stopping');
+      void meanwhile();
+      expect(table.online.table).toBeNull();
+      expect(ended()).toBe(true);
+      expect(campaigns.playing()).toBeNull();
+      const sent = saves.length;
+      release();
+      await advance(SAVE_END_MS + 60_000);
+      expect(saves.length).toBe(sent);
+    });
+
+    it('saves a statblock changed a moment before, also of a player who is gone', async () => {
+      await advance(31_000);
+      table.relay.outbox.leave(ANA);
+      await advance(61_000);
+      statblocks.edit(PATH, NOTE.replace('a wand of sparks', 'a wand of frost'));
+      await advance(500);
+      table.online.stop();
+      await advance(SAVE_END_MS);
+      expect(text(savedOf(ANA))).toContain('a wand of frost');
+    });
+  });
+
+  describe('as Obsidian closes', () => {
+    it('sends at once, with no timer left, a book that changed and needs no read, whole, and leaves the table to be taken up again', async () => {
+      await advance(31_000);
+      const first = saves.length;
+      changeAna();
+      table.online.close();
+      stopCompanionTimers();
+      await advance(0);
+      expect(savedTo(first)).toEqual([ANA]);
+      expect(text(savedOf(ANA))).toContain('Paid back.');
+      expect(text(savedOf(ANA))).toContain('It burns.');
+      expect(ended()).toBe(false);
+      expect(campaigns.playing()).toBe('c1');
+    });
+
+    it('reads no note: a book that would need one stays as last saved', async () => {
+      await advance(31_000);
+      const first = saves.length;
+      changeAna();
+      vault.put('Party/Fireball.md', 'Boom. Nothing more.');
+      shelf.keep(BEN_OWN, { ...EMPTY_BOOK, notes: [{ ...BEN_NOTE, body: 'Mira sold the dagger.' }] });
+      table.online.close();
+      stopCompanionTimers();
+      await advance(10_000);
+      expect(savedTo(first)).toEqual([BEN]);
+      expect(text(savedOf(ANA))).toContain('Boom. See');
+    });
   });
 });

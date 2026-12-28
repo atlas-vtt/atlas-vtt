@@ -172,6 +172,7 @@ export const online: Translation = {
   'online.status.reconnecting': '正在重新连接…',
   'online.status.refused': '服务器关闭了游戏桌',
   'online.status.starting': '正在开启…',
+  'online.status.stopping': '正在停止…',
   'online.status.waiting': '在线，等待玩家',
   'online.stop': '停止游戏桌',
   'online.stopAsk': '为所有人停止？',

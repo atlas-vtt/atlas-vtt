@@ -166,6 +166,7 @@ export const online: Translation = {
   'online.status.reconnecting': 'Переподключение…',
   'online.status.refused': 'Сервер закрыл стол',
   'online.status.starting': 'Запуск…',
+  'online.status.stopping': 'Остановка…',
   'online.status.waiting': 'Онлайн, ждём игроков',
   'online.stop': 'Остановить стол',
   'online.stopAsk': 'Остановить для всех?',

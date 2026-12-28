@@ -1,4 +1,5 @@
-import type { NoteLinks, SaveBookRequest } from '../../protocol/index.ts';
+import type { NoteLinks, SavedBook } from '../../protocol/index.ts';
+import { withinSpan, type ReadSpan } from '../book/linkedNoteReads.ts';
 import type { LinkedNoteMessage } from '../book/NoteLinks.ts';
 import { every, type Timers } from '../companionTimers.ts';
 import type { BookAnswer } from './bookRoutes.ts';
@@ -10,10 +11,9 @@ export const SAVE_LOOK_MS = 10_000;
 export const SAVE_GATHER_MS = 20_000;
 /** The least time between two saves of one player's book. */
 export const SAVE_EVERY_MS = 60_000;
-/** How long the end of a table waits for its books to be saved. */
+/** How long a table the GM stops runs on for its players' books to be saved, at most: then it ends, whatever is not answered. */
 export const SAVE_END_MS = 5_000;
-
-/** How long the end of a table reads the notes not read since they changed; the rest of `SAVE_END_MS` is the sending's. */
+/** How much of `SAVE_END_MS` notes are read, and an older save's answer waited for; the rest is the sending's. */
 export const SAVE_READ_MS = 3_000;
 
 export interface SavedBooksPorts extends Timers {
@@ -21,11 +21,12 @@ export interface SavedBooksPorts extends Timers {
   players(): readonly string[];
   /** What of a player's book is known at once; undefined while some of it is read. */
   build(player: string): BuiltBook | undefined;
-  /** The notes a book's links lead to (`NoteLinks.reachable`); a note not read already is read only while `goOn` holds, and left out after. */
-  notes(links: NoteLinks, goOn: () => boolean): Promise<readonly LinkedNoteMessage[]>;
+  /** The notes a book's links lead to (`NoteLinks.reachable`), each read within `span`. */
+  notes(links: NoteLinks, span: ReadSpan): Promise<readonly LinkedNoteMessage[]>;
   /** The changes of the notes links lead to, counted: a book is read anew where it was read before the last. */
   noteChanges(): number;
-  save(player: string, body: SaveBookRequest): Promise<BookAnswer>;
+  /** Sends a player's book to be saved for the running table. */
+  save(player: string, book: SavedBook): Promise<BookAnswer>;
 }
 
 /** What is known of one player's saved book. */
@@ -40,64 +41,99 @@ interface Kept {
   /** When it was last sent to be saved, and the text the server took last. */
   sentAt: number;
   text?: string;
-  /** The save under way, which a new one waits for: one at a time. */
-  run: Promise<void> | null;
+  /** The newest save begun, which alone may send; null while none is under way. */
+  newest: object | null;
+  /** The answer the last book sent waits for: the next is sent only once it came, so none lands before one sent earlier. */
+  answer: Promise<BookAnswer> | null;
 }
+
+/** A span that reads no note and waits for none: what is not read already is left out. */
+const NO_READS = { open: (): boolean => false, closed: Promise.resolve() };
 
 /**
  * Every player's book saved on the table server while the table runs, so they can read it with no table
  * open: a book that changed is saved within 30 s, at most once a minute, and nothing goes where nothing
- * changed against what the server took last. A player who leaves has theirs saved at once, and as the table
- * ends every book that changed is saved of what is known then. A player's saves go one at a time, each
- * settling the changes it was begun after; stopping, or a player leaving the campaign, ends one before it
- * sends. A save that fails is tried again with the next; a server that never takes one (an older one) ends
- * saving for this table without a word.
+ * changed against what the server took last. A player who leaves has theirs saved at once. As the GM
+ * stops the table, which runs on until then, every book that changed is saved (`end`); as Obsidian goes,
+ * only what needs no wait (`close`). A player's saves go one at a time: a newer one makes an older one
+ * still reading send nothing, and is sent only once the server answered the one before. A save that fails
+ * is tried again with the next; a server that never takes one (an older one, or a table that is over
+ * there) ends saving for this table without a word.
  */
 export class SavedBooks {
   private readonly books = new Map<string, Kept>();
   private stopLook: (() => void) | null = null;
-  /** Counts the stops: a save begun before the last ends before it sends, unless it is one of the end's. */
-  private stops = 0;
-  /** The server took none and never will: nothing more is sent. */
-  private refused = false;
+  /** Following changes while the table runs, saving the last ones as it is stopped, or nothing more. */
+  private phase: 'on' | 'ending' | 'over' = 'on';
 
   constructor(private readonly ports: SavedBooksPorts) {}
 
   start(): void {
-    this.stopLook ??= every(this.ports, SAVE_LOOK_MS, () => this.look());
+    if (this.phase === 'on') this.stopLook ??= every(this.ports, SAVE_LOOK_MS, () => this.look());
   }
 
+  /** Nothing more is begun or sent: a save under way ends before it sends. */
   stop(): void {
     this.stopLook?.();
     this.stopLook = null;
-    this.stops += 1;
+    if (this.phase === 'over') return;
+    this.phase = 'over';
+    for (const kept of this.books.values()) kept.newest = null;
   }
 
   /** A player left the table: their book is saved at once, where it changed. */
   playerLeft(player: string): void {
-    void this.save(player);
+    if (this.phase === 'on') void this.save(player);
+  }
+
+  /** A player was removed from the campaign: what is under way of their book sends nothing, and it is saved no more. */
+  playerRemoved(player: string): void {
+    const kept = this.books.get(player);
+    if (kept !== undefined) kept.newest = null;
   }
 
   /**
-   * Saves every book that changed, of what is known now, after the save under way of its player. Notes not
-   * read since they changed are read for `SAVE_READ_MS`, and those still not read then are left out: resolves
-   * once the server answered each, or after `SAVE_END_MS`; null where no book is saved.
+   * The table is stopped and runs on, whole, until this settles: every book that changed is saved of what
+   * it holds now, with the notes read within `SAVE_READ_MS` (those not read by then left out), once the
+   * answer to a save under way came within that time. Settles once each was answered, or `SAVE_END_MS`
+   * after, and nothing is sent after; null where no book changed.
    */
-  saveAll(): Promise<void> | null {
-    this.stops += 1;
+  end(): Promise<void> | null {
+    const due = this.phase === 'on' ? this.due() : [];
+    this.stop();
+    if (due.length === 0) return null;
+    this.phase = 'ending';
     const until = this.ports.now() + SAVE_READ_MS;
-    const goOn = (): boolean => this.ports.now() < until;
-    const runs = this.ports.players().filter((player) => this.saving(player)).map((player) => this.save(player, goOn));
-    if (runs.length === 0) return null;
-    return Promise.race([Promise.all(runs).then(() => undefined), new Promise<void>((resolve) => this.ports.setTimer(resolve, SAVE_END_MS))]);
+    const limit = { open: (): boolean => this.ports.now() < until, closed: this.after(SAVE_READ_MS) };
+    const saves = Promise.allSettled(due.map((player) => this.save(player, limit)));
+    return Promise.race([saves, this.after(SAVE_END_MS)]).then(() => this.stop());
+  }
+
+  /**
+   * Obsidian goes, and nothing can be waited for: a book that changed is sent whole where it needs no note
+   * read and no answer of its player is awaited; every other stays as last saved. Nothing more is begun.
+   */
+  close(): void {
+    const due = this.phase === 'on' ? this.due() : [];
+    this.stop();
+    for (const player of due) if (this.kept(player).answer === null) void this.save(player, NO_READS, true);
   }
 
   private look(): void {
     const now = this.ports.now();
+    for (const player of this.due()) {
+      const kept = this.kept(player);
+      if (kept.newest === null && now - kept.since >= SAVE_GATHER_MS && now - kept.sentAt >= SAVE_EVERY_MS) void this.save(player);
+    }
+  }
+
+  /** Counts every change of a book since the last look, and gives the players whose books hold one the server does not, or are saved now. */
+  private due(): string[] {
+    const now = this.ports.now();
     const changes = this.ports.noteChanges();
-    for (const player of this.ports.players()) {
+    return this.ports.players().filter((player) => {
       const built = this.ports.build(player);
-      if (built === undefined) continue;
+      if (built === undefined) return false;
       const kept = this.kept(player);
       const looked = JSON.stringify(built);
       if (looked !== kept.looked || changes !== kept.noted) {
@@ -106,58 +142,54 @@ export class SavedBooks {
         if (kept.seen === kept.saved) kept.since = now;
         kept.seen += 1;
       }
-      if (kept.seen > kept.saved && kept.run === null && now - kept.since >= SAVE_GATHER_MS && now - kept.sentAt >= SAVE_EVERY_MS) void this.save(player);
-    }
+      return kept.seen > kept.saved || kept.newest !== null;
+    });
   }
 
   /**
-   * Saves a player's book once the save under way is done, with the notes its links lead to. `final` for one
-   * of the end's, which reads notes while it holds and sends once the table stopped, the campaign with it.
+   * Saves a player's book as it is now, with the notes its links lead to, read while this is the newest save
+   * of the player and within `limit`; `whole`: only where none was left out. It settles the changes seen
+   * before it began.
    */
-  private save(player: string, final?: () => boolean): Promise<void> {
+  private async save(player: string, limit?: Pick<ReadSpan, 'open' | 'closed'>, whole = false): Promise<void> {
     const kept = this.kept(player);
-    const before = kept.run;
-    const stops = this.stops;
-    const goOn = final ?? ((): boolean => stops === this.stops && this.saving(player));
-    const sends = (): boolean => (final === undefined ? goOn() : !this.refused);
-    // The end's saves are of the books as they are now, also behind a save under way: the table and its campaign stop next.
-    const last = final && this.ports.build(player);
-    const go = async (): Promise<void> => {
+    const mine = {};
+    kept.newest = mine;
+    const current = (): boolean => kept.newest === mine;
+    const span: ReadSpan = { open: () => current() && (limit?.open() ?? true), ...(limit?.closed && { closed: limit.closed }), missed: 0 };
+    try {
       const seen = kept.seen;
-      const built = final === undefined && sends() ? this.ports.build(player) : last;
+      const built = this.ports.build(player);
       if (built === undefined) return;
-      const notes = await this.ports.notes(built.links, goOn);
-      const saved = sends() ? savedBookOf(built, notes) : null;
+      const notes = await this.ports.notes(built.links, span);
+      if (kept.answer !== null && (await withinSpan(kept.answer, span)) === undefined) return;
+      const saved = current() && !(whole && span.missed > 0) ? savedBookOf(built, notes) : null;
       if (saved === null) return;
       if (saved.text !== kept.text) {
         kept.sentAt = this.ports.now();
-        const answer = await this.ports.save(player, { book: saved.book });
-        if (answer === 'never') {
-          this.refused = true;
-          this.stop();
-        }
-        if (answer !== 'taken') return;
+        const answer = this.ports.save(player, saved.book);
+        kept.answer = answer;
+        const got = await answer;
+        if (kept.answer === answer) kept.answer = null;
+        if (got === 'never') this.stop();
+        if (got !== 'taken') return;
         kept.text = saved.text;
       }
       kept.saved = Math.max(kept.saved, seen);
-    };
-    const run = before === null ? go() : before.then(go);
-    kept.run = run;
-    void run.finally(() => {
-      if (kept.run === run) kept.run = null;
-    });
-    return run;
+    } finally {
+      if (kept.newest === mine) kept.newest = null;
+    }
   }
 
-  /** Whether a player's book is saved: they are a player of the campaign, and the server takes books. */
-  private saving(player: string): boolean {
-    return !this.refused && this.ports.players().includes(player);
+  /** Settles `ms` from now. */
+  private after(ms: number): Promise<void> {
+    return new Promise((resolve) => this.ports.setTimer(resolve, ms));
   }
 
   private kept(player: string): Kept {
     let kept = this.books.get(player);
     if (kept === undefined) {
-      kept = { noted: -1, seen: 0, saved: 0, since: 0, sentAt: -Infinity, run: null };
+      kept = { noted: -1, seen: 0, saved: 0, since: 0, sentAt: -Infinity, newest: null, answer: null };
       this.books.set(player, kept);
     }
     return kept;

@@ -76,9 +76,5 @@ export function vaultNoteLinks(app: App, folders: OpenFolders): NoteLinkGate {
         stopFolders();
       };
     },
-    held: () => {
-      const open = [...folders.now()];
-      return vaultNoteLinks(app, { now: () => open, onChange: () => () => undefined });
-    },
   };
 }

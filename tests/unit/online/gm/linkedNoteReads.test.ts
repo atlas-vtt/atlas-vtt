@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_SAVED_NOTES } from '../../../../src/app/online/protocol/index.ts';
-import { LinkedNoteReads } from '../../../../src/app/online/gm/book/linkedNoteReads.ts';
+import { LinkedNoteReads, type ReadSpan } from '../../../../src/app/online/gm/book/linkedNoteReads.ts';
 import type { LinkedReading, NoteLinkGate, NotePlace } from '../../../../src/app/online/gm/book/noteLinkGate.ts';
 import { NoteLinks, type OwnSources } from '../../../../src/app/online/gm/book/NoteLinks.ts';
 import { ASSET_RANKS, ASSET_USES, storedLast, type AssetStoring, type AssetUse } from '../../../../src/app/online/gm/assets/assetUses.ts';
@@ -60,11 +60,14 @@ function readers(): { links: NoteLinks; reads: LinkedNoteReads; of: ReturnType<t
 
 const sheetLinking = (target: string): OwnSources => ({ sheet: [{ source: '', targets: [[target, target]] }], items: [], found: [] });
 
+/** A save's span: open while `open` says so, closed once `closed` settles. */
+const spanOf = (open: () => boolean = () => true, closed?: Promise<void>): ReadSpan => ({ open, ...(closed && { closed }), missed: 0 });
+
 describe('the notes saved books hold', () => {
   it('are read once for every player, however many of them a vault of a thousand linked notes leads to', async () => {
     const { links, reads, of } = readers();
-    const ana = await links.reachable(links.linksFor(sheetLinking('N0')), MAX_SAVED_NOTES, (place) => reads.read(place));
-    const ben = await links.reachable(links.linksFor(sheetLinking('N1')), MAX_SAVED_NOTES, (place) => reads.read(place));
+    const ana = await links.reachable(links.linksFor(sheetLinking('N0')), MAX_SAVED_NOTES, (place) => reads.read(place, spanOf()));
+    const ben = await links.reachable(links.linksFor(sheetLinking('N1')), MAX_SAVED_NOTES, (place) => reads.read(place, spanOf()));
     expect(ana).toHaveLength(NOTES);
     expect(ben.length).toBeLessThan(NOTES);
     expect(of.reads).toHaveLength(NOTES);
@@ -76,7 +79,7 @@ describe('the notes saved books hold', () => {
 
   it('never hold up the main thread for long: reads stop for a moment after every few milliseconds of them', async () => {
     const { links, reads, of } = readers();
-    await links.reachable(links.linksFor(sheetLinking('N0')), MAX_SAVED_NOTES, (place) => reads.read(place));
+    await links.reachable(links.linksFor(sheetLinking('N0')), MAX_SAVED_NOTES, (place) => reads.read(place, spanOf()));
     const stretches = [0, ...of.breaks, of.clock.now].slice(1).map((at, n, all) => at - (n === 0 ? 0 : all[n - 1]!));
     expect(of.breaks.length).toBeGreaterThan(NOTES / 20);
     expect(Math.max(...stretches)).toBeLessThanOrEqual(10 * READ_MS);
@@ -84,7 +87,7 @@ describe('the notes saved books hold', () => {
 
   it('are read again once the gate says a link may lead elsewhere, and counted as changed', async () => {
     const { links, reads, of } = readers();
-    const walk = (): Promise<unknown> => links.reachable(links.linksFor(sheetLinking('N500')), MAX_SAVED_NOTES, (place) => reads.read(place));
+    const walk = (): Promise<unknown> => links.reachable(links.linksFor(sheetLinking('N500')), MAX_SAVED_NOTES, (place) => reads.read(place, spanOf()));
     await walk();
     expect(of.reads).toEqual(['N500.md']);
     await walk();
@@ -96,21 +99,35 @@ describe('the notes saved books hold', () => {
     expect(reads.changes).toBe(1);
   });
 
-  it('are read where not read since they changed only while the save asks for them; what was read counts at once', async () => {
+  it('are read where not read since they changed only while the save\'s span is open, each left out counted; what was read counts at once', async () => {
     const { links, reads, of } = readers();
-    const walk = (goOn?: () => boolean): Promise<{ note: { title: string } | null }[]> => links.reachable(links.linksFor(sheetLinking('N500')), MAX_SAVED_NOTES, (place) => reads.read(place, goOn)) as never;
-    expect(await walk(() => false)).toEqual([]);
+    const walk = (span: ReadSpan): Promise<{ note: { title: string } | null }[]> => links.reachable(links.linksFor(sheetLinking('N500')), MAX_SAVED_NOTES, (place) => reads.read(place, span)) as never;
+    const shut = spanOf(() => false);
+    expect(await walk(shut)).toEqual([]);
+    expect(shut.missed).toBe(1);
     expect(of.reads).toEqual([]);
-    await walk();
-    expect((await walk(() => false)).map(({ note }) => note?.title)).toEqual(['N500']);
+    await walk(spanOf());
+    expect((await walk(spanOf(() => false, Promise.resolve()))).map(({ note }) => note?.title)).toEqual(['N500']);
     of.changed();
-    expect(await walk(() => false)).toEqual([]);
+    expect(await walk(spanOf(() => false))).toEqual([]);
     expect(of.reads).toEqual(['N500.md']);
+  });
+
+  it('give up a read that hangs once the save\'s span closes, and count it as left out', async () => {
+    let listener = (): void => undefined;
+    const gate: NoteLinkGate = { placeOf: () => null, read: () => new Promise(() => undefined), onChange: (next) => ((listener = next), () => void listener) };
+    const reads = new LinkedNoteReads({ now: () => 0, setTimer: () => 0, clearTimer: () => undefined, gate });
+    let close = (): void => undefined;
+    const span = spanOf(() => true, new Promise((resolve) => (close = resolve)));
+    const read = reads.read({ path: 'Hangs.md', heading: null }, span);
+    close();
+    expect(await read).toBeNull();
+    expect(span.missed).toBe(1);
   });
 
   it('are at most as many as a saved book holds', async () => {
     const { links, reads } = readers();
-    expect(await links.reachable(links.linksFor(sheetLinking('N0')), 10, (place) => reads.read(place))).toHaveLength(10);
+    expect(await links.reachable(links.linksFor(sheetLinking('N0')), 10, (place) => reads.read(place, spanOf()))).toHaveLength(10);
   });
 
   it('have their files go up after everything the running table needs', async () => {

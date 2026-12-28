@@ -172,6 +172,7 @@ export const online: Translation = {
   'online.status.reconnecting': 'Reconnexion…',
   'online.status.refused': 'Le serveur a fermé la table',
   'online.status.starting': 'Lancement…',
+  'online.status.stopping': 'Arrêt…',
   'online.status.waiting': 'En ligne, en attente des joueurs',
   'online.stop': 'Arrêter la table',
   'online.stopAsk': 'Arrêter pour tout le monde ?',

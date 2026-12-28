@@ -59,11 +59,6 @@ export function socketUrl(origin: string, code: string): string {
   return `${origin.replace(/^http/, 'ws')}/api/tables/${code}/socket`;
 }
 
-/** Asks the relay to end the table, on a socket that is open, or nothing. */
-function sendEnd(socket: WebSocket): void {
-  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ v: PROTOCOL_VERSION, t: 'end' }));
-}
-
 /**
  * The GM's socket to the table: hello with the host secret, reconnect with backoff, paced sends.
  * Game messages go out only to players who are connected, so a table nobody plays at hears nothing
@@ -242,28 +237,15 @@ export class TableConnection {
     this.queue.push(JSON.stringify({ v: PROTOCOL_VERSION, t: admit ? 'admit' : 'decline', id }));
   }
 
-  /**
-   * Ends the table on the relay and stops at once. Where `after` is given, the relay hears it once that settled: the
-   * socket is let go of without a word of its own and closed only then.
-   */
-  end(after?: Promise<unknown>): void {
-    const socket = this.socket;
-    if (after === undefined || socket?.readyState !== WebSocket.OPEN) {
-      this.askEnd();
-      return this.stop();
-    }
-    // Not this one's any more, so stopping leaves it open
-    this.socket = null;
+  /** Ends the table on the relay and closes the socket for good. */
+  end(): void {
+    this.askEnd();
     this.stop();
-    void after.then(() => {
-      sendEnd(socket);
-      socket.close(1000, 'stopped');
-    });
   }
 
   /** Asks the relay to end the table and keeps the socket, so the relay's final close says it ended; a frame lost with the socket is asked again on the next welcome. */
   askEnd(): void {
-    if (this.socket !== null) sendEnd(this.socket);
+    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ v: PROTOCOL_VERSION, t: 'end' }));
   }
 
   stop(): void {

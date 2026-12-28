@@ -173,6 +173,7 @@ export const online = {
   'online.status.reconnecting': 'Reconnecting…',
   'online.status.refused': 'The server closed the table',
   'online.status.starting': 'Starting…',
+  'online.status.stopping': 'Stopping…',
   'online.status.waiting': 'Online, waiting for players',
   'online.stop': 'Stop table',
   'online.stopAsk': 'Stop for everyone?',

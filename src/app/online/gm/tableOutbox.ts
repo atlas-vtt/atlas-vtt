@@ -10,8 +10,8 @@ export interface TableOutbox extends RosterLink {
   start(): void;
   /** Closes the link and stops, leaving the table on the relay. */
   stop(): void;
-  /** Ends the table on the relay and stops; where `after` is given, the relay hears the end once it settled. */
-  end(after?: Promise<unknown>): void;
+  /** Ends the table on the relay, then stops. */
+  end(): void;
   /** Asks the relay to end the table, staying connected until the relay closes the link. */
   askEnd(): void;
   /** Sends a game message to one player, or to all (`ALL_PLAYERS`, the default). */

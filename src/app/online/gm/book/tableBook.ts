@@ -27,6 +27,7 @@ import { statblockLinks } from './statblockShare.ts';
 import { foundIn } from './worldMapSigns.ts';
 import { storedLast } from '../assets/assetUses.ts';
 import { obsidianHttp } from '../../../account/obsidianHttp.ts';
+import { Sha256 } from '../../../utils/hashing';
 import { BookRoutes, type BookAccount } from '../savedBooks/bookRoutes.ts';
 import { SavedBooks } from '../savedBooks/SavedBooks.ts';
 import type { BuiltBook } from '../savedBooks/savedBookOf.ts';
@@ -62,8 +63,8 @@ export interface TableBookPorts {
   readonly found: Pick<FoundShare, 'foundPins' | 'links'> & Partial<Pick<FoundShare, 'foundOf'>>;
   /** The table's log, which players post abilities and items to. */
   readonly log: Pick<TableLog, 'posted'>;
-  /** Where every player's book is saved for the time no table is open: the table's code on the server at `origin`, and the account it is saved with; without it none is. */
-  readonly saving?: { readonly code: string; readonly origin: string; readonly account: BookAccount } | undefined;
+  /** Where every player's book is saved for the time no table is open: the table's code and host secret on the server at `origin`, and the account it is saved with; without it none is. */
+  readonly saving?: { readonly code: string; readonly secret: string; readonly origin: string; readonly account: BookAccount } | undefined;
 }
 
 /** The books' messages whose texts may hold links. */
@@ -78,10 +79,14 @@ export interface TableBook {
   resend(to?: string): void;
   /** A player left the table: their book is saved, where it changed. */
   playerLeft(player: string): void;
+  /** A player was removed from the campaign: their book is saved no more. */
+  playerRemoved(player: string): void;
   /** The players of a character (a library token's id): the campaign's player it was given to, and whoever plays it at the table now. */
   playersOf(characterId: string): string[];
-  /** Saves every player's book that changed, of what is known now (`SavedBooks.saveAll`): resolves once the server answered, 5 s at most; null where nothing was sent. */
+  /** The table is stopped and runs on until this settles, while every player's book that changed is saved (`SavedBooks.end`); null where none changed. */
   saveAll(): Promise<void> | null;
+  /** Obsidian goes: what of the books needs no wait is sent (`SavedBooks.close`). */
+  close(): void;
   /** Texts outside the books hold other links now (a note was found, or a found one written anew). */
   linksChanged(): void;
   /** References the books hand out may go another way now (the store refused ids): they are made again. */
@@ -197,16 +202,16 @@ export function tableBook(ports: TableBookPorts): TableBook {
   // The files only the notes of saved books show go up after everything the running table needs.
   const reads = saving && new LinkedNoteReads({ ...timed, gate: gatedNoteLinks, stored: ports.stored && storedLast(ports.stored) });
   const routes = saving && new BookRoutes(obsidianHttp, saving.origin, saving.account);
-  const saved = saving === undefined || reads === undefined || routes === undefined ? null : new SavedBooks({
+  // The relay takes a book only for the running table this names.
+  const table = saving && new Sha256().update(new TextEncoder().encode(saving.secret)).hex();
+  const saved = saving === undefined || reads === undefined || routes === undefined || table === undefined ? null : new SavedBooks({
     ...timed,
     players: () => ownership.list().map(({ id }) => id),
     build: builtBook,
-    notes: (sent, goOn) => links.reachable(sent, MAX_SAVED_NOTES, (place) => reads.read(place, goOn)),
+    notes: (sent, span) => links.reachable(sent, MAX_SAVED_NOTES, (place) => reads.read(place, span)),
     noteChanges: () => reads.changes,
-    save: (player, body) => routes.save(saving.code, player, body),
+    save: (player, book) => routes.save(saving.code, player, { table, book }),
   });
-  /** The end's saves: what was read of the notes counts as current until they are done. */
-  let ending: Promise<void> | null = null;
   let stops: (() => void)[] = [];
   return {
     share,
@@ -229,14 +234,13 @@ export function tableBook(ports: TableBookPorts): TableBook {
       links.playerLeft(player);
       saved?.playerLeft(player);
     },
+    playerRemoved: (player) => saved?.playerRemoved(player),
     playersOf: (characterId) => {
       const owner = ownership.ownerOfCharacter(characterId);
       return [...new Set([...(owner === undefined ? [] : [owner]), ...share.playersOf(characterId)])];
     },
-    saveAll: () => {
-      reads?.hold();
-      return (ending = saved?.saveAll() ?? null);
-    },
+    saveAll: () => saved?.end() ?? null,
+    close: () => saved?.close(),
     linksChanged: () => links.changed(),
     refreshAssets: () => {
       storedQuests.clear();
@@ -252,7 +256,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
         () => setLootRecipientSource(null),
         () => share.stop(),
         () => links.stop(),
-        () => void Promise.resolve(ending).then(() => reads?.stop()),
+        () => reads?.stop(),
         () => saved?.stop(),
       ];
       share.start();

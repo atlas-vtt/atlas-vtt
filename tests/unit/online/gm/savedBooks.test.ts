@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NoteLinks, SaveBookRequest, SavedMessage } from '../../../../src/app/online/protocol/index.ts';
+import type { NoteLinks, SavedBook, SavedMessage } from '../../../../src/app/online/protocol/index.ts';
+import { withinSpan, type ReadSpan } from '../../../../src/app/online/gm/book/linkedNoteReads.ts';
 import type { LinkedNoteMessage } from '../../../../src/app/online/gm/book/NoteLinks.ts';
 import type { BookAnswer } from '../../../../src/app/online/gm/savedBooks/bookRoutes.ts';
 import type { BuiltBook } from '../../../../src/app/online/gm/savedBooks/savedBookOf.ts';
@@ -7,6 +8,7 @@ import { SAVE_END_MS, SAVE_READ_MS, SavedBooks } from '../../../../src/app/onlin
 
 const ANA = 'anaanaanaanaanaanaan';
 const BEN = 'benbenbenbenbenbenbe';
+const NOTE = { t: 'linked-note', id: 'n'.repeat(24), note: { title: 'Note', body: 'A note.' } } as LinkedNoteMessage;
 
 /** A book of one word, which a test changes. */
 const bookOf = (word: string): BuiltBook => {
@@ -17,14 +19,15 @@ const bookOf = (word: string): BuiltBook => {
 describe('the players\' saved books, paced', () => {
   let words: Map<string, string>;
   let players: string[];
-  let sent: { player: string; body: SaveBookRequest }[];
+  let sent: { player: string; book: SavedBook }[];
   let answer: () => Promise<BookAnswer>;
   let noteReads: number;
   let noteChanges: number;
-  /** Where set, the notes are read once a test lets them be: it resolves every read under way. */
+  /** The one note every book links to: read already, or not, which a read then takes; where `held` is set, reads wait until a test lets them end. */
+  let noteRead: boolean;
   let held: (() => void)[] | null;
   /** What each read of notes was told to go on by. */
-  let goOns: (() => boolean)[];
+  let spans: ReadSpan[];
   let books: SavedBooks;
 
   beforeEach(() => {
@@ -35,23 +38,33 @@ describe('the players\' saved books, paced', () => {
     answer = () => Promise.resolve('taken');
     noteReads = 0;
     noteChanges = 0;
+    noteRead = false;
     held = null;
-    goOns = [];
+    spans = [];
     books = new SavedBooks({
       now: () => Date.now(),
       setTimer: (run, ms) => globalThis.setTimeout(run, ms) as unknown as number,
       clearTimer: (timer) => globalThis.clearTimeout(timer),
       players: () => players,
       build: (player) => (words.has(player) ? bookOf(words.get(player)!) : undefined),
-      notes: (_links, goOn) => {
-        goOns.push(goOn);
+      // As `LinkedNoteReads` reads: a note read already at once, another only while the span is open, and waited for until it closes.
+      notes: async (_links, span) => {
+        spans.push(span);
         noteReads += 1;
-        const waiting = held;
-        return waiting === null ? Promise.resolve<readonly LinkedNoteMessage[]>([]) : new Promise<readonly LinkedNoteMessage[]>((resolve) => waiting.push(() => resolve([])));
+        if (!noteRead) {
+          const waiting = held;
+          const read = waiting === null ? Promise.resolve(true) : new Promise<boolean>((resolve) => waiting.push(() => resolve(true)));
+          if (!span.open() || (await withinSpan(read, span)) === undefined) {
+            span.missed += 1;
+            return [];
+          }
+          noteRead = true;
+        }
+        return [NOTE];
       },
       noteChanges: () => noteChanges,
-      save: (player, body) => {
-        sent.push({ player, body });
+      save: (player, book) => {
+        sent.push({ player, book });
         return answer();
       },
     });
@@ -64,35 +77,40 @@ describe('the players\' saved books, paced', () => {
   });
 
   const savedTo = (): string[] => sent.map(({ player }) => player);
-  const wordSent = (at = -1): unknown => (sent.at(at)?.body.book.messages[0] as unknown as { book: { word: string } } | undefined)?.book.word;
-  const wordsOf = (player: string): unknown[] => sent.filter((save) => save.player === player).map(({ body }) => (body.book.messages[0] as unknown as { book: { word: string } }).book.word);
+  const wordOf = (book: SavedBook): unknown => (book.messages[0] as unknown as { book: { word: string } }).book.word;
+  const wordsOf = (player: string): unknown[] => sent.filter((save) => save.player === player).map(({ book }) => wordOf(book));
+  const notesIn = (book: SavedBook | undefined): number => book?.messages.filter(({ t }) => t === 'linked-note').length ?? -1;
   /** Lets every read of notes under way end. */
   const release = async (): Promise<void> => {
     for (const resolve of held?.splice(0) ?? []) resolve();
     await vi.advanceTimersByTimeAsync(0);
   };
 
-  it('never lets a save still reading notes land after the final one', async () => {
+  it('never lets a save still reading notes land after the last one', async () => {
     held = [];
     await vi.advanceTimersByTimeAsync(31_000);
     expect(sent).toEqual([]);
     words.set(ANA, 'two');
-    const saving = books.saveAll();
+    const ending = books.end();
     await release();
-    await release();
-    await saving;
+    await ending;
     expect(wordsOf(ANA)).toEqual(['two']);
   });
 
-  it('reads notes for the end of a table only for a while, then sends what it has', async () => {
+  it('reads notes as the table ends only for a while, then sends what it has', async () => {
     held = [];
-    const saving = books.saveAll();
-    expect(goOns.map((goOn) => goOn())).toEqual([true, true]);
+    const ending = books.end();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(spans.map((span) => span.open())).toEqual([true, true]);
     await vi.advanceTimersByTimeAsync(SAVE_READ_MS);
-    expect(goOns.map((goOn) => goOn())).toEqual([false, false]);
-    await release();
-    await saving;
+    expect(spans.map((span) => span.open())).toEqual([false, false]);
     expect(savedTo()).toEqual([ANA, BEN]);
+    expect(sent.map(({ book }) => notesIn(book))).toEqual([0, 0]);
+    await ending;
+    const sentBefore = sent.length;
+    await release();
+    await vi.advanceTimersByTimeAsync(SAVE_END_MS);
+    expect(sent).toHaveLength(sentBefore);
   });
 
   it('saves a change seen while a save was under way, though that save was taken', async () => {
@@ -113,6 +131,7 @@ describe('the players\' saved books, paced', () => {
     held = [];
     await vi.advanceTimersByTimeAsync(31_000);
     players = [ANA];
+    books.playerRemoved(BEN);
     await release();
     expect(savedTo()).toEqual([ANA]);
     words.set(ANA, 'two');
@@ -159,16 +178,14 @@ describe('the players\' saved books, paced', () => {
     expect(savedTo()).toEqual([ANA, BEN]);
     words.set(ANA, 'two');
     await vi.advanceTimersByTimeAsync(300_000);
-    expect(books.saveAll()).toBeNull();
+    expect(books.end()).toBeNull();
     expect(savedTo()).toEqual([ANA, BEN]);
   });
 
   it('ends a table after its saves were answered, or after five seconds where the server says nothing', async () => {
     let ended = false;
-    const hang = new Promise<BookAnswer>(() => undefined);
-    answer = () => hang;
-    const saving = books.saveAll();
-    void saving?.then(() => (ended = true));
+    answer = () => new Promise<BookAnswer>(() => undefined);
+    void books.end()?.then(() => (ended = true));
     await vi.advanceTimersByTimeAsync(0);
     expect(savedTo()).toEqual([ANA, BEN]);
     await vi.advanceTimersByTimeAsync(SAVE_END_MS - 1);
@@ -177,14 +194,68 @@ describe('the players\' saved books, paced', () => {
     expect(ended).toBe(true);
   });
 
-  it('sends as the table ends only the books that changed since they were last saved', async () => {
+  it('ends a table at once where no book changed since it was last saved', async () => {
     await vi.advanceTimersByTimeAsync(31_000);
     sent = [];
-    await books.saveAll();
+    expect(books.end()).toBeNull();
+    await vi.advanceTimersByTimeAsync(SAVE_END_MS);
     expect(sent).toEqual([]);
+  });
+
+  it('saves as the table ends only the books that changed since they were last saved', async () => {
+    await vi.advanceTimersByTimeAsync(31_000);
+    sent = [];
     words.set(BEN, 'two');
-    await books.saveAll();
+    await books.end();
     expect(savedTo()).toEqual([BEN]);
-    expect(wordSent()).toBe('two');
+    expect(wordOf(sent[0]!.book)).toBe('two');
+  });
+
+  it('as the table ends, waits for the answer to the save before only for a while, and sends nothing after', async () => {
+    const late: ((answer: BookAnswer) => void)[] = [];
+    answer = () => new Promise((resolve) => late.push(resolve));
+    words.delete(BEN);
+    await vi.advanceTimersByTimeAsync(31_000);
+    words.set(ANA, 'two');
+    const ending = books.end();
+    await vi.advanceTimersByTimeAsync(SAVE_END_MS);
+    await ending;
+    expect(wordsOf(ANA)).toEqual(['one']);
+    late[0]?.('taken');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(wordsOf(ANA)).toEqual(['one']);
+  });
+
+  it('as Obsidian goes, sends at once a book that needs no read, whole, and nothing after', async () => {
+    await vi.advanceTimersByTimeAsync(31_000);
+    words.set(ANA, 'two');
+    books.close();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(wordsOf(ANA)).toEqual(['one', 'two']);
+    expect(notesIn(sent.at(-1)?.book)).toBe(1);
+    words.set(BEN, 'two');
+    books.close();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(wordsOf(BEN)).toEqual(['one']);
+  });
+
+  it('as Obsidian goes, leaves as last saved a book whose notes would be read', async () => {
+    await vi.advanceTimersByTimeAsync(31_000);
+    noteRead = false;
+    noteChanges = 1;
+    words.set(ANA, 'two');
+    books.close();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(wordsOf(ANA)).toEqual(['one']);
+  });
+
+  it('as Obsidian goes, leaves as last saved a book whose last save is not answered', async () => {
+    const late: ((answer: BookAnswer) => void)[] = [];
+    answer = () => new Promise((resolve) => late.push(resolve));
+    await vi.advanceTimersByTimeAsync(31_000);
+    words.set(ANA, 'two');
+    books.close();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(wordsOf(ANA)).toEqual(['one']);
   });
 });

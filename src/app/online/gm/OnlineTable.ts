@@ -164,7 +164,7 @@ export class OnlineTable {
       cards: this.cards,
       cardsChanged: () => events.changed(),
       found: this.found, log: this.log,
-      saving: assets && { code: table.code, origin, account: assets },
+      saving: assets && { code: table.code, secret: table.secret, origin, account: assets },
     });
     this.offMap = tableOffMapRolls(app, { send: (body, to) => this.connection.send(body, to), now: () => timers.now(), books: () => this.books.share, log: this.log, ownership });
     this.covers = new CoveredPages({
@@ -246,7 +246,7 @@ export class OnlineTable {
     }, this.gate);
     // Each player hears only how far the assets they were sent references of have come.
     this.connection.onSent = (text, to) => this.assets?.sent(text, to);
-    this.roster = new TableRoster(seats, this.connection, { kick: (player) => this.kick(player), turnAway: (player) => this.connection.kick(player), joinCode: () => this.gate.settings.code, removed: (player) => void (runInBackground(memories.forget(player), 'Removing what a player explored'), forgetSavedBooks(table.code, player)) });
+    this.roster = new TableRoster(seats, this.connection, { kick: (player) => this.kick(player), turnAway: (player) => this.connection.kick(player), joinCode: () => this.gate.settings.code, removed: (player) => void (runInBackground(memories.forget(player), 'Removing what a player explored'), this.books.playerRemoved(player), forgetSavedBooks(table.code, player)) });
     this.stopOwnership = ownership.onChange(() => this.bound()?.share.ownersChanged());
   }
 
@@ -339,16 +339,20 @@ export class OnlineTable {
     this.sound?.refreshAssets();
   }
 
-  /** Ends the table on the server and stops sharing: the server hears it once the players' books that changed are saved (5 s at most), none where `save` is false. */
-  end(save = true): void {
-    const saving = save ? this.books.saveAll() : null;
-    this.stopWatch();
-    this.connection.end(saving ?? undefined);
+  /** The table is stopped and runs on, whole, until this settles, while its players' books that changed are saved (`SavedBooks.end`); null where none changed. */
+  saveBooks(): Promise<void> | null {
+    return this.books.saveAll();
   }
 
-  /** Closes the socket and stops sharing, leaving the table on the server: a reload comes back to it. The players' books are sent to be saved, and not waited for. */
+  /** Ends the table on the server and stops sharing. */
+  end(): void {
+    this.stopWatch();
+    this.connection.end();
+  }
+
+  /** Closes the socket and stops sharing, leaving the table on the server: a reload comes back to it. What of the players' books needs no wait is sent (`SavedBooks.close`). */
   close(): void {
-    void this.books.saveAll();
+    this.books.close();
     this.stopWatch();
     this.connection.stop();
   }

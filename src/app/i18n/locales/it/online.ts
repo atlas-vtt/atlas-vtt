@@ -92,6 +92,7 @@ export const online = {
   "online.status.reconnecting": "Riconnessione…",
   "online.status.refused": "Il server ha chiuso il tavolo",
   "online.status.starting": "Avvio…",
+  "online.status.stopping": "Arresto…",
   "online.status.waiting": "Online, in attesa dei giocatori",
   "online.stop": "Interrompi tavolo",
   "online.stopAsk": "Interrompere per tutti?",
