@@ -14,7 +14,7 @@ export interface WholeArt {
 /** The whole of an upload in a square, cut out of its paper: the art lies in it as large as it fits, in its middle. */
 const CUT_OUT_WHOLE = { centerX: 0.5, centerY: 0.5, width: 1, fit: 'contain' as const };
 
-/** Shared conversions per source blob and cut-out mode, so background prep and duplicate cards convert once. */
+/** Conversions under way, per upload and whether it is cut out: who asks meanwhile gets the same one. What is done is its caller's to keep. */
 const wholeConversions = new WeakMap<Blob, Map<boolean, Promise<WholeArt>>>();
 
 function isAbort(error: unknown): boolean {
@@ -35,7 +35,8 @@ export function convertWholeArt(file: Blob, signal?: AbortSignal, cutOut = false
   let conversion = entries.get(cutOut);
   if (!conversion) {
     const started = runConvertWholeArt(file, signal, cutOut, background);
-    started.catch(() => { if (entries.get(cutOut) === started) entries.delete(cutOut); });
+    const over = (): void => { if (entries.get(cutOut) === started) entries.delete(cutOut); };
+    started.then(over, over);
     entries.set(cutOut, started);
     conversion = started;
   }

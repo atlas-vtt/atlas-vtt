@@ -34,15 +34,6 @@ vi.mock('../../src/app/imageProcessing/imageProcessing', async (importOriginal) 
 const makeBlob = (bytes: number[]): Blob => new Blob([new Uint8Array(bytes)]);
 const defaultConverted = { image: makeBlob([1, 2, 3, 4]), thumbnail: makeBlob([5, 6, 7, 8]), preview: null, sourcePreview: null };
 
-function jpegBytes(): ArrayBuffer {
-  // Minimal valid JPEG SOI + SOF0 header (100x100) so `imageHeader` recognises it as JPEG.
-  return new Uint8Array([
-    0xff, 0xd8,
-    0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x64, 0x00, 0x64, 0x01, 0x01, 0x11, 0x00,
-    0xff, 0xd9,
-  ]).buffer;
-}
-
 function card(id: string, overrides: Partial<TokenPreview> = {}): TokenPreview {
   return {
     id,
@@ -279,29 +270,6 @@ describe('fast Create tokens save', () => {
     for (const path of referenced) expect(app.vault.getAbstractFileByPath(path)).toBeInstanceOf(TFile);
   });
 
-  it('skips rendering stored vellum for opaque JPEG art that covers the ring opening, but paints when zoomed out', async () => {
-    const { app, assetService } = setup();
-    const jpeg = new File([jpegBytes()], 'Photo.jpg', { type: 'image/jpeg' });
-    mocks.whole.mockResolvedValue({ bytes: jpegBytes(), width: 100, height: 100 });
-
-    const covered = card('Covered', { file: jpeg, imageScale: 1 });
-    await saveTokenPreviews({
-      app, assetService, mode: 'token', previews: [covered], collection: 'Default', tags: [],
-      waitForOptimized: async () => defaultConverted,
-    });
-    expect(mocks.vellum).not.toHaveBeenCalled();
-    expect((await assetService.getTokenAssets())[0]!.look?.background).toBeUndefined();
-
-    const zoomedOut = card('ZoomedOut', { file: jpeg, imageScale: 0.5 });
-    await saveTokenPreviews({
-      app, assetService, mode: 'token', previews: [zoomedOut], collection: 'Default', tags: [],
-      waitForOptimized: async () => defaultConverted,
-    });
-    expect(mocks.vellum).toHaveBeenCalledTimes(1);
-    const savedZoomed = (await assetService.getTokenAssets()).find((t: TokenAsset) => t.name === 'ZoomedOut');
-    expect(savedZoomed?.look?.background).toMatchObject({ vellum: true, auto: true });
-  });
-
   it('stores a background several cards share again for the next card after a write of it failed', async () => {
     URL.createObjectURL = vi.fn(() => 'blob:held-moss');
     const picture = holdPicture(new File([new Uint8Array([1])], 'moss.png', { type: 'image/png' }));
@@ -364,5 +332,25 @@ describe('fast Create tokens save', () => {
     expect(buffered).not.toHaveBeenCalled();
     expect(kept.totalBytes).toBeLessThan(1024 * 1024);
     kept.dispose();
+  });
+
+  it('starts no more preparation than its bytes allow, counted by the files before they are converted', async () => {
+    const { app } = setup();
+    let under = 0;
+    let most = 0;
+    mocks.whole.mockImplementation(async () => { most = Math.max(most, ++under); await new Promise((resolve) => setTimeout(resolve, 5)); under--; return { bytes: new ArrayBuffer(8 * 1024 * 1024), width: 200, height: 200 }; });
+    const prep = new CreatorSavePreparation(app, async () => defaultConverted, () => 'default-crop', { initialDelayMs: 0, editRestMs: 0 });
+    const cards = Array.from({ length: 8 }, (_, i) => {
+      const file = new File([new Uint8Array([1])], `Deep ${i}.png`, { type: 'image/png' });
+      Object.defineProperty(file, 'size', { value: 8 * 1024 * 1024 });
+      return card(`Deep ${i}`, { file });
+    });
+    prep.sync(cards, false, ringDefaultsOf(app));
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    expect(most).toBeLessThanOrEqual(2);
+    expect(prep.totalBytes).toBeLessThanOrEqual(32 * 1024 * 1024);
+    expect(mocks.whole.mock.calls.length).toBeGreaterThan(1);
+    prep.dispose();
+    expect(prep.totalBytes).toBe(0);
   });
 });

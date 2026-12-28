@@ -1,19 +1,13 @@
 import type { App, TFile } from 'obsidian';
 import type { ThumbnailCacheLimits } from './vaultImageThumbnailCache';
+import { thumbnailPixels } from './thumbnailPixels';
 import { VaultThumbnailStore } from './vaultThumbnailStore';
-
-/** Sharp in a card of the grid (~100–180px wide) at 1×, scaled up with display density to 384px at 2×. */
-const BASE_THUMBNAIL_SIZE = 192;
-const MAX_THUMBNAIL_SIZE = 384;
 
 export interface VaultThumbnailLoadOptions {
   /** Priority rank: 0 is in view, higher numbers are further into overscan. */
   rank?: number | undefined;
-}
-
-function thumbnailSize(): number {
-  const dpr = typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio) ? window.devicePixelRatio : 1;
-  return Math.min(MAX_THUMBNAIL_SIZE, Math.max(BASE_THUMBNAIL_SIZE, Math.ceil(BASE_THUMBNAIL_SIZE * dpr)));
+  /** Its longer side in pixels, as `thumbnailPixels` said when it was asked for. */
+  pixels?: number;
 }
 
 let storesByApp = new WeakMap<App, VaultThumbnailStore>();
@@ -47,17 +41,18 @@ export class VaultImageThumbnails {
   }
 
   /** Keeps `file`'s thumbnail while it is shown, whatever else the cache takes in; returns what lets go of it. */
-  hold(file: TFile): () => void { return this.store.hold(file, thumbnailSize()); }
+  hold(file: TFile, pixels = thumbnailPixels()): () => void { return this.store.hold(file, pixels); }
 
   /** The thumbnail made already; undefined where none is. */
-  peek(file: TFile): string | undefined { return this.store.peek(file, thumbnailSize()); }
+  peek(file: TFile, pixels = thumbnailPixels()): string | undefined { return this.store.peek(file, pixels); }
 
   /** The thumbnail's URL, or null when cancelled or when the image cannot be read. */
   load(file: TFile, signal?: AbortSignal, options?: VaultThumbnailLoadOptions): Promise<string | null> {
-    return this.store.load(file, thumbnailSize(), options?.rank ?? 0, signal ? [this.controller.signal, signal] : [this.controller.signal]);
+    return this.store.load(file, options?.pixels ?? thumbnailPixels(), options?.rank ?? 0, signal ? [this.controller.signal, signal] : [this.controller.signal]);
   }
 
-  reprioritize(file: TFile, rank: number): void { this.store.reprioritize(file, thumbnailSize(), rank); }
+  /** Brings one being waited for forward; never back, since another row may wait for the same one. */
+  reprioritize(file: TFile, rank: number, pixels = thumbnailPixels()): void { this.store.reprioritize(file, pixels, rank); }
 
   /** Cancels pending work started by this instance; completed thumbnails remain in the bounded cache. */
   dispose(): void { this.controller.abort(); }

@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TFile } from 'obsidian';
 import { useScrollMotion } from '../../src/app/packages/components/asset-manager/hooks/useScrollMotion';
+import { useVaultThumbnail } from '../../src/app/packages/components/asset-manager/vault-images/useVaultThumbnail';
 import { VaultImageGrid } from '../../src/app/packages/components/asset-manager/vault-images/VaultImageGrid';
 import { VaultImageThumbnails } from '../../src/app/packages/components/asset-manager/vault-images/vaultImageThumbnails';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
@@ -101,6 +102,27 @@ describe('thumbnails of vault images', () => {
     void thumbnails.load(file('next.png'));
     await turn();
     expect(reads.map(({ path }) => path)).toEqual(['large.png', 'next.png']);
+  });
+});
+
+describe('a row that shows a thumbnail', () => {
+  it('shows none that was given back once the window is zoomed, and the sharper one when it is made', async () => {
+    const { app, file } = vault(['a.png', 'b.png', 'c.png']);
+    app.vault.readBinary = vi.fn(async () => new ArrayBuffer(1));
+    const thumbnails = new VaultImageThumbnails(app, { maxEntries: 1, maxBytes: 1e6 });
+    const Row = ({ rank }: { rank: number }): React.JSX.Element => <img alt="" src={useVaultThumbnail(file('a.png'), thumbnails, { rank, paused: false }) ?? ''} />;
+    const { container, rerender } = render(<Row rank={1} />);
+    const src = (): string => container.querySelector('img')!.getAttribute('src') ?? '';
+    await waitFor(() => expect(src()).toMatch(/^blob:/));
+    const ratio = window.devicePixelRatio;
+    try {
+      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 });
+      rerender(<Row rank={0} />);
+      await waitFor(() => expect(src()).toBe('blob:2'));
+      await act(async () => { await thumbnails.load(file('b.png')); await thumbnails.load(file('c.png')); });
+      rerender(<Row rank={1} />);
+      expect(revoked).not.toContain(src());
+    } finally { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: ratio }); }
   });
 });
 

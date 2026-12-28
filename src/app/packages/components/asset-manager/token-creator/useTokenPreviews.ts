@@ -13,7 +13,7 @@ import type { App } from 'obsidian';
 import { previewLookPatch } from '../../../../ringPanel/creatorLook';
 import { cardRing, ringDefaultsOf } from '../../../../ringPanel/cardFrame';
 import { creatorDraft, dropSavedPreviews, keepCreatorDraft, takeCreatorDraft, type KeptConversion, type PreviewConversionKind } from './creatorDraft';
-import type { PreparedSaveLookup } from './savePreparation';
+import type { PreparedSaveLookup } from './preparedSave';
 import { useSavePreparation } from './useSavePreparation';
 
 export interface TokenPreviewsApi {

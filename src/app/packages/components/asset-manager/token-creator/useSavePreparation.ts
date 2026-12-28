@@ -3,7 +3,8 @@ import type { App } from 'obsidian';
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
 import { useRingDefaults } from '../../../../ringPanel/cardFrame';
 import type { PreviewConversionKind } from './creatorDraft';
-import { CreatorSavePreparation, type PreparedSaveLookup } from './savePreparation';
+import type { PreparedSaveLookup } from './preparedSave';
+import { CreatorSavePreparation } from './savePreparation';
 import type { CreatorMode, TokenPreview } from './types';
 
 /**

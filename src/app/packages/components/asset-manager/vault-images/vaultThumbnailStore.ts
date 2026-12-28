@@ -12,7 +12,6 @@ const ABORT_RUNNING_BYTES = 50 * 1024 * 1024;
 const LARGE_READ_BYTES = 8 * 1024 * 1024;
 
 interface Waiter {
-  rank: number;
   resolve: (url: string | null) => void;
   cleanup: () => void;
 }
@@ -95,7 +94,6 @@ export class VaultThumbnailStore {
       const currentTask = task;
       const onAbort = (): void => { this.cancelWaiter(currentTask, waiter); };
       const waiter: Waiter = {
-        rank,
         resolve,
         cleanup: () => { for (const signal of signals) signal.removeEventListener('abort', onAbort); },
       };
@@ -132,12 +130,7 @@ export class VaultThumbnailStore {
     if (!task.waiters.delete(waiter)) return;
     waiter.cleanup();
     waiter.resolve(null);
-    if (task.waiters.size > 0) {
-      let bestRank = Infinity;
-      for (const remaining of task.waiters) if (remaining.rank < bestRank) bestRank = remaining.rank;
-      task.rank = bestRank;
-      return;
-    }
+    if (task.waiters.size > 0) return;
     // Keep warm workers alive for small thumbnails already mid-decode: respawning a worker takes longer than finishing.
     if (task.stage === 'rendering' && task.file.stat.size < ABORT_RUNNING_BYTES) return;
     task.abort.abort();

@@ -57,26 +57,6 @@ export interface VellumSubject {
 }
 
 /**
- * Whether the art fills the ring's opening and cannot be seen through, so `renderVellum` would find nothing clear and its
- * vellum be thrown away. Only a JPEG says so by itself: a reading calls art opaque that has small holes.
- */
-async function isGuaranteedHiddenVellum(
-  shown: ReturnType<typeof resolveShownLook>,
-  art: Blob,
-  artSize: { readonly width: number; readonly height: number } | null,
-  sourceFile: Blob | null,
-  cutPaper: boolean,
-): Promise<boolean> {
-  if (cutPaper) return false;
-  if (sourceFile === null || (await imageHeader(sourceFile).catch(() => null))?.format !== 'jpeg') return false;
-  const dimensions = artSize ?? await imageDimensions(art);
-  if (!dimensions) return false;
-  const frame = vellumFrame(shown, dimensions);
-  if (!frame) return true;
-  return clearInOpening(null, dimensions, frame.placement, frame.aspect) === 0;
-}
-
-/**
  * Paints the stored vellum `plan` asks for without writing it to disk, returning null where none would show.
  * Runs in the image workers, at `behind` priority when preparing ahead of a save.
  */
@@ -84,19 +64,10 @@ export async function paintSavedVellum(
   defaults: RingDefaults,
   subject: VellumSubject,
   plan: CardVellumChoice | null,
-  options: {
-    signal?: AbortSignal;
-    behind?: boolean;
-    artSize?: { readonly width: number; readonly height: number };
-    sourceFile?: Blob | null;
-    cutPaper?: boolean;
-  } = {},
+  options: { signal?: AbortSignal; behind?: boolean } = {},
 ): Promise<PaintedSavedVellum | null> {
   if (!plan) return null;
   const shown = resolveShownLook({ look: subject.look, showRing: subject.showRing }, null, defaults.defaultRing, defaults.ringOf);
-  if (await isGuaranteedHiddenVellum(shown, subject.art.still, options.artSize ?? null, options.sourceFile ?? null, options.cutPaper ?? false)) {
-    return null;
-  }
   const order = { seed: subject.name, artKey: subject.name, art: () => Promise.resolve(subject.art.still), shown, vellum: plan.vellum, moving: subject.art.moving };
   const painted = await vellumPicture(order, STORED_VELLUM, options.signal, options.behind ?? false);
   if (!painted || !vellumShows(painted.clear, plan.auto)) return null;

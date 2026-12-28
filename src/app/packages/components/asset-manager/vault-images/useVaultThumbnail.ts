@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TFile } from 'obsidian';
+import { thumbnailPixels } from './thumbnailPixels';
 import type { VaultImageThumbnails } from './vaultImageThumbnails';
 
 interface VaultThumbnailRequest {
@@ -14,10 +15,11 @@ interface VaultThumbnailRequest {
  * already is there at once; one nobody waits for any more, since its row left the list, is not made.
  */
 export function useVaultThumbnail(file: TFile | null, thumbnails: VaultImageThumbnails, { rank, paused }: VaultThumbnailRequest): string | null | undefined {
-  const key = file ? `${file.path}|${file.stat.mtime}|${file.stat.size}` : '';
-  const cached = file ? thumbnails.peek(file) : null;
+  const pixels = thumbnailPixels();
+  const key = file ? `${file.path}|${file.stat.mtime}|${file.stat.size}|${pixels}` : '';
+  const cached = file ? thumbnails.peek(file, pixels) : null;
   // While this row stands the cache keeps its picture: the address of one given back shows nothing.
-  useEffect(() => (file ? thumbnails.hold(file) : undefined), [file, key, thumbnails]);
+  useEffect(() => (file ? thumbnails.hold(file, pixels) : undefined), [file, key, pixels, thumbnails]);
   const [loaded, setLoaded] = useState<{ key: string; url: string | null } | null>(null);
   const rankRef = useRef(rank);
   rankRef.current = rank;
@@ -27,15 +29,15 @@ export function useVaultThumbnail(file: TFile | null, thumbnails: VaultImageThum
   useEffect(() => {
     if (!file || !wanted) return undefined;
     const abort = new AbortController();
-    void thumbnails.load(file, abort.signal, { rank: rankRef.current }).then((made) => {
+    void thumbnails.load(file, abort.signal, { rank: rankRef.current, pixels }).then((made) => {
       if (!abort.signal.aborted) setLoaded({ key, url: made });
     });
     return () => abort.abort();
-  }, [file, key, thumbnails, wanted]);
+  }, [file, key, pixels, thumbnails, wanted]);
 
   useEffect(() => {
-    if (file && wanted) thumbnails.reprioritize(file, rank);
-  }, [file, thumbnails, rank, wanted]);
+    if (file && wanted) thumbnails.reprioritize(file, rank, pixels);
+  }, [file, thumbnails, rank, pixels, wanted]);
 
   return url;
 }

@@ -20,7 +20,7 @@ import { saveEditedPreview } from './saveEditedPreview';
 import { cardFramed, ringDefaultsOf } from '../../../../ringPanel/cardFrame';
 import type { EditTokenInput, TokenPreview } from './types';
 import type { UnsettledPreview } from './creatorDraft';
-import type { PreparedSaveLookup } from './savePreparation';
+import type { PreparedSaveLookup } from './preparedSave';
 import type { SavedToken } from './tokenStatblocks';
 import { prebuildMosaicCanvasAt } from '../../../../pixi/mosaicCanvas/prebuildMosaicCanvas';
 import { showNotice } from '../../../../ui/notice';
@@ -189,7 +189,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
             ? { still: new Blob([whole.bytes]), moving: false }
             : { still: thumbnail ?? image, moving: video !== null || await isAnimatedImageFile(image).catch(() => false) };
           return paintSavedVellum(defaults, { look: previewLook, showRing: isFramed, name: preview.name, art }, vellumPlan, {
-            signal: conversion.signal, ...(whole && { artSize: whole }), sourceFile: file, cutPaper: cutOut,
+            signal: conversion.signal,
           });
         })()).catch((error: unknown) => {
           if (!conversion.signal.aborted) console.warn(`[Vellum] ${preview.name} is saved without its vellum:`, error);

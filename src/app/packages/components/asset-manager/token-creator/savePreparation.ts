@@ -11,6 +11,7 @@ import type { ShownRing } from '../../../../tokenLooks/shownLook';
 import type { PreviewConversionKind } from './creatorDraft';
 import { keptArtOf } from './creatorKeptArt';
 import { isUntouchedCrop } from './prepareSaveImages';
+import type { PreparedSaveCard, PreparedSaveLookup } from './preparedSave';
 import { bufferProcessed, cardPrepSignature, cropSaveKey, needsCustomCrop, processedBytes, vellumSaveKey, wholeSaveKey, type PreparedCropBytes } from './savePreparationKeys';
 import { cropTokenImage, optimizeUpload } from './tokenImages';
 import type { TokenPreview } from './types';
@@ -19,25 +20,12 @@ import type { TokenPreview } from './types';
 export const MAX_PREP_CARDS = 64;
 export const MAX_PREP_BYTES = 32 * 1024 * 1024;
 export const PREP_CONCURRENCY = 8;
-/** What a part counts for while it is made and its size is not known: a converted picture of a token. */
+/** What a converted picture of a token counts for at least while it is made and its size is not known. */
 const RESERVED_BYTES = 256 * 1024;
+/** What a picture made of `file` may come to: small art is kept as the file it is. */
+const reservedFor = (file: File): number => Math.max(RESERVED_BYTES, file.size);
 export const PREP_INITIAL_DELAY_MS = 100;
 export const PREP_EDIT_REST_MS = 180;
-
-export type { PreparedCropBytes } from './savePreparationKeys';
-
-export interface PreparedSaveCard {
-  readonly crop?: Promise<PreparedCropBytes>;
-  readonly whole?: Promise<WholeArt | null>;
-  readonly vellum?: Promise<PaintedSavedVellum | null>;
-}
-
-/** Lookup handed to `saveTokenPreviews` so it reuses whatever background preparation finished for each card's current state. */
-export interface PreparedSaveLookup {
-  pause(): void;
-  resume(): void;
-  takeForSave(preview: TokenPreview, framed: boolean, cutPaper: boolean, defaults: RingDefaults, signal?: AbortSignal): PreparedSaveCard;
-}
 
 interface Slot<T> {
   readonly key: string;
@@ -70,6 +58,8 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
   private paused = false;
   private disposed = false;
   private bytes = 0;
+  /** Room kept for cards that started and hold nothing yet. */
+  private room = 0;
 
   constructor(
     private readonly app: App | null,
@@ -141,7 +131,6 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
     this.queue.length = 0;
     this.queued.clear();
     this.latestPreviews.clear();
-    this.bytes = 0;
   }
 
   private knownCutPaper(preview: TokenPreview, choice: CardVellumChoice | null, defaults: RingDefaults): boolean | null {
@@ -183,14 +172,22 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
   private pump(): void {
     const concurrency = this.limits.concurrency ?? PREP_CONCURRENCY;
     const maxBytes = this.limits.maxBytes ?? MAX_PREP_BYTES;
-    while (!this.disposed && !this.paused && this.running < concurrency && this.bytes < maxBytes && this.queue.length > 0) {
-      const id = this.queue.shift()!;
-      this.queued.delete(id);
+    while (!this.disposed && !this.paused && this.running < concurrency && this.queue.length > 0) {
+      const id = this.queue[0]!;
       const entry = this.entries.get(id);
       const preview = this.latestPreviews.get(id);
-      if (!entry || !preview?.file || !this.latestDefaults) continue;
+      // Its whole art and its crop; what is freed or turns out smaller lets the next one in.
+      const room = preview?.file ? 2 * reservedFor(preview.file) : 0;
+      if (room <= maxBytes && this.bytes + this.room + room > maxBytes) return;
+      this.queue.shift();
+      this.queued.delete(id);
+      // One that would fill it alone is made when Create is pressed.
+      if (!entry || !preview?.file || !this.latestDefaults || room > maxBytes) continue;
       this.running++;
-      void this.prepareCard(id, entry, preview, preview.file, this.latestDefaults).finally(() => { this.running--; this.pump(); });
+      this.room += room;
+      let waits = true;
+      const begun = (): void => { if (waits) this.room -= room; waits = false; };
+      void this.prepareCard(id, entry, preview, preview.file, this.latestDefaults, begun).finally(() => { begun(); this.running--; this.pump(); });
     }
   }
 
@@ -216,7 +213,7 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
     return slot.promise;
   }
 
-  private async prepareCard(id: string, entry: CardEntry, preview: TokenPreview, file: File, defaults: RingDefaults): Promise<void> {
+  private async prepareCard(id: string, entry: CardEntry, preview: TokenPreview, file: File, defaults: RingDefaults, begun: () => void): Promise<void> {
     const startSig = entry.lastSignature;
     const stillCurrent = (): boolean => !this.disposed && this.entries.get(id) === entry && entry.lastSignature === startSig;
     const framed = cardFramed(preview, defaults);
@@ -234,15 +231,15 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
     if (!stillCurrent()) return;
     const maxBytes = this.limits.maxBytes ?? MAX_PREP_BYTES;
 
+    begun();
     const wKey = wholeSaveKey(file, resolvedCut);
     const wholePromise = entry.whole?.key === wKey
       ? entry.whole.promise
-      : this.startSlot<WholeArt | null>(entry, 'whole', wKey, (w) => w?.bytes.byteLength ?? 0, (sig) => (kept ? Promise.resolve(null) : convertWholeArt(file, sig, resolvedCut, true)), null);
+      : this.startSlot<WholeArt | null>(entry, 'whole', wKey, (w) => w?.bytes.byteLength ?? 0, (sig) => (kept ? Promise.resolve(null) : convertWholeArt(file, sig, resolvedCut, true)), null, kept ? 0 : reservedFor(file));
 
     let cropPromise: Promise<PreparedCropBytes | undefined> = Promise.resolve(undefined);
     // Kept art is saved as the file it is: nothing of it is made ahead, and its bytes are not held twice.
-    const crop = framed ? RESERVED_BYTES : Math.max(RESERVED_BYTES, file.size);
-    if (!kept && this.bytes + crop <= maxBytes) {
+    if (!kept) {
       const cKey = cropSaveKey(file, preview, framed, resolvedCut);
       const custom = needsCustomCrop(preview, framed, resolvedCut, this.optimizedKindOf(preview.id));
       cropPromise = entry.crop?.key === cKey
@@ -257,15 +254,15 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
             ? await optimizeUpload(file, 'token', { signal: sig, thumbnail: true, background: true })
             : await cropTokenImage(file, preview.imageScale, preview.imagePosition, sig, true, framed, resolvedCut, false);
           return bufferProcessed(result);
-        }, undefined, crop);
+        }, undefined, reservedFor(file));
     }
 
     const vellumTask = wholePromise.then(async (whole) => {
       if (!stillCurrent() || this.paused || this.bytes >= maxBytes) return;
       const vKey = vellumSaveKey(file, preview, framed, resolvedCut, choice, ring);
       if (!vKey || !choice || entry.vellum?.key === vKey) return;
-      let artStill: { still: Blob; moving: boolean; size?: { width: number; height: number } } | null = null;
-      if (whole) artStill = { still: new Blob([whole.bytes]), moving: false, size: { width: whole.width, height: whole.height } };
+      let artStill: { still: Blob; moving: boolean } | null = null;
+      if (whole) artStill = { still: new Blob([whole.bytes]), moving: false };
       else if (kept) {
         const optimized = await this.optimizedOf(preview.id, 'whole');
         if (!optimized || !stillCurrent()) return;
@@ -276,7 +273,7 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
       const look = { ...preview.look, ...(lookArt && { art: lookArt }) };
       await this.startSlot<PaintedSavedVellum | null>(entry, 'vellum', vKey, (v) => v?.bytes.byteLength ?? 0, (sig) =>
         paintSavedVellum(defaults, { look: Object.keys(look).length > 0 ? look : undefined, showRing: framed, name: preview.name, art: artStill }, choice, {
-          signal: sig, behind: true, ...(artStill.size && { artSize: artStill.size }), sourceFile: file, cutPaper: resolvedCut,
+          signal: sig, behind: true,
         }), null);
     });
     await Promise.all([vellumTask, cropPromise.catch(() => undefined)]);

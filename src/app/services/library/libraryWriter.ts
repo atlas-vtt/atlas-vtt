@@ -104,11 +104,10 @@ export class LibraryWriter {
         failures.push(file.path);
       }
     };
-    const due = desired.filter((file) => this.due(file));
     // A file for a record that has none yet stands in no other's way; a record's move, or what is written over, keeps its turn.
     const isNew = (file: DesiredFile): boolean => !pathsByKey.has(file.key) && this.app.vault.getAbstractFileByPath(file.path) === null;
-    const added = new Set(due.filter(isNew));
-    for (const file of due) if (!added.has(file)) await write(file);
+    const added = new Set(desired.filter(isNew));
+    for (const file of desired) if (!added.has(file)) await write(file);
     await inPool([...added], WRITE_CONCURRENCY, write);
     return failures;
   }
@@ -192,6 +191,8 @@ export class LibraryWriter {
   }
 
   private async writeOne(desired: DesiredFile, previousPath: string | undefined): Promise<void> {
+    // Asked in its turn, not before the others are written: a sync tool may delete a record meanwhile.
+    if (!this.due(desired)) return;
     const { hash } = desired;
     let file = this.app.vault.getFileByPath(desired.path);
     if (!file && previousPath && previousPath !== desired.path) file = await this.moveFrom(previousPath, desired.path);
