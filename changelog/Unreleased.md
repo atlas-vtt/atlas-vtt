@@ -47,7 +47,6 @@
 
 ## Improved
 
-- **Faster dynamic lighting:** Dragging a token that sees or carries a light runs far more smoothly, above all on maps with thousands of walls and while you hold `H`.
 - **Hide the map:** While a campaign runs, the player window shows its world map instead of a black screen.
 - **Distances for one scene:** In a game of range bands, like Daggerheart or Shadowdark, set "Ruler shows" to Distance in Grid Settings, and that scene measures in miles or feet of its own. The other scenes keep their bands.
 - **Bars and buttons on tokens:** Select a token and its name, bars and buttons stand on one small panel in the look of your theme, each number inside its bar, with the round gauges beside it. The bars look the same there as on the map, only larger. It stays with its token as you zoom, and rest the pointer on a token to read it the same way: the name and bars stay where they are, and the panel opens around them. Where another token stands right below, the bars turn thin and stay on the token's own space, whatever ring it wears, so every face stays free. A name takes no more than its token's own space, so names side by side never overlap, and a longer one shows whole under the pointer. Press the name to change it; one longer than its field moves along as you type. Bars of up to eight points show each of them.

@@ -2,7 +2,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { Container, type Graphics } from 'pixi.js';
 import type { Viewport } from 'pixi-viewport';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CanvasLightingFallback } from '../../src/app/pixi/lighting/CanvasLightingFallback';
 import type { SightMaskShapes } from '../../src/app/pixi/lighting/SightMask';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../src/app/storeFactory';
@@ -18,6 +18,12 @@ import { conesOf, sightAsBefore } from '../helpers/sightAsBefore';
 import { sources as frozenSources } from '../helpers/sightPolicyFrozen';
 import { SightTokens } from '../../src/app/lighting/sightOnDrop';
 import { unitScaleOf } from '../../src/app/lighting/lightingUnits';
+
+// The rules are compared here, corner by corner, so sight is swept as the lights' reaches are; `visibleOutline.test.ts` holds the short outline to the same area.
+vi.mock('../../src/app/vision/visibility', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/app/vision/visibility')>();
+  return { ...actual, visibleOutline: actual.computeVisibility };
+});
 
 interface Fallback {
   modeLayer: { visible: boolean };
