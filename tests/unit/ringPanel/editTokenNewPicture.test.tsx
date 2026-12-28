@@ -67,9 +67,9 @@ it('leaves Enter typed in the search for rings alone, and lets Escape end the se
   await act(async () => { await Promise.resolve(); });
   expect(fake.save).not.toHaveBeenCalled();
   fireEvent.change(search, { target: { value: 'oak' } });
-  expect(screen.queryByRole('radio', { name: 'Iron' })).toBeNull();
+  expect(screen.queryByRole('radio', { name: 'Stone' })).toBeNull();
   fireEvent.keyDown(search, { key: 'Escape' });
-  expect(screen.getByRole('radio', { name: 'Iron' })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'Stone' })).toBeTruthy();
   expect(onClose).not.toHaveBeenCalled();
   fireEvent.keyDown(search, { key: 'Escape' });
   expect(onClose).toHaveBeenCalledTimes(1);

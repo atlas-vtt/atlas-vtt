@@ -16,7 +16,8 @@ $one-column: 600px;
 $wide-rings: 1340px;
 
 .atlas-token-creator__window.atlas-token-creator__window--rings {
-  max-width: 1480px;
+  max-width: 1840px;
+  max-height: 1120px;
   grid-template-columns: 300px minmax(0, 1fr) $rings-width;
   grid-template-areas:
     'side header rings'
@@ -125,10 +126,11 @@ $wide-rings: 1340px;
   .atlas-token-creator__window.atlas-token-creator__window--rings {
     max-height: none;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: max-content 580px minmax(420px, 1fr) max-content;
+    grid-template-rows: max-content 580px max-content minmax(420px, 1fr) max-content;
     grid-template-areas:
       'header header'
       'side rings'
+      'top top'
       'body body'
       'footer footer';
     overflow-y: auto;
@@ -149,6 +151,11 @@ $wide-rings: 1340px;
       bottom: 0;
     }
 
+    // Under the sidebars here, not under the title.
+    > .atlas-token-creator__selection {
+      padding-top: $spacing-m;
+    }
+
     > .atlas-token-creator__header .atlas-close-btn.btn {
       position: static;
     }
@@ -163,16 +170,18 @@ $wide-rings: 1340px;
 @container atlas-creator (max-width: #{$one-column}) {
   .atlas-token-creator__window.atlas-token-creator__window--rings {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: max-content max-content 420px 580px max-content;
+    grid-template-rows: max-content max-content max-content 420px 580px max-content;
     grid-template-areas:
       'header'
       'side'
+      'top'
       'body'
       'rings'
       'footer';
 
     > .atlas-token-creator__header { grid-area: header; }
     > .atlas-token-creator__rail { grid-area: side; }
+    > .atlas-token-creator__selection { grid-area: top; }
     > .atlas-token-creator__previews { grid-area: body; }
     > .atlas-token-creator__footer { grid-area: footer; }
   }

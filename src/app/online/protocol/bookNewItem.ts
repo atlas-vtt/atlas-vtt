@@ -7,6 +7,9 @@ import { MAX_FIELD_TEXT } from './sheetValues.ts';
 /** From this GM level on a player adds items to their character's inventory and to the party's. A GM below it leaves the messages unread. */
 export const ITEM_ADD_GM_LEVEL = 21;
 
+/** From this GM level on a player has more or fewer copies of an item at once: copies of one they carry (`of`), and several taken out together (`more`). */
+export const ITEM_AMOUNT_GM_LEVEL = 21;
+
 /** An item as a player writes it. Its rarity and its properties are the GM's to give. */
 export interface NewBookItem {
   readonly name: string;
@@ -19,13 +22,29 @@ export interface NewBookItem {
  * A player adds `count` copies of an item to their character's inventory (`book-item-add`) or to the
  * party's (`book-party-add`), as many as there is room for. The page makes `id`, and both sides count
  * the copies' ids up from it (`copyIds`): one that comes again finds its id there and adds nothing.
+ * With `of`, in the character's inventory alone, they are copies of an item it holds, as the GM gave it: they read as
+ * that one does, and `item` only says what it is called. Where that one is gone none is made.
  */
 export interface ItemAddMessage {
   readonly t: 'book-item-add' | 'book-party-add';
   readonly id: string;
   readonly item: NewBookItem;
   readonly count: number;
+  readonly of?: string;
 }
+
+/** A player takes an item out of their character's inventory, and the items of `more` with it. */
+export interface ItemDeleteMessage {
+  readonly t: 'book-item-delete';
+  readonly id: string;
+  readonly more?: readonly string[];
+}
+
+/** How many items one message takes out: as many as fit a player's frame. */
+export const MAX_ITEMS_TAKEN = 100;
+
+/** The items a player takes out. */
+export const itemsTaken = ({ id, more = [] }: ItemDeleteMessage): readonly string[] => [id, ...more];
 
 export const isItemAddType = (t: unknown): t is ItemAddMessage['t'] => t === 'book-item-add' || t === 'book-party-add';
 export const isItemAdd = (message: { readonly t: string }): message is ItemAddMessage => isItemAddType(message.t);
@@ -75,11 +94,25 @@ export function parseNewItem(value: unknown): NewBookItem | null {
 
 /** An item a player adds as the GM reads it, cleaned; null for anything malformed, and for one of more bytes than a page sends (the relay counts the letters of a frame alone). */
 export function parseItemAdd(value: Record<string, unknown>): ItemAddMessage | null {
-  const { t, id, count } = value;
+  const { t, id, count, of } = value;
   const item = parseNewItem(value.item);
-  if (!isItemAddType(t) || !isBookId(id) || item === null || typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > MAX_BOOK_ITEMS || utf8Length(JSON.stringify(item)) > MAX_PLAYER_FRAME) return null;
-  return { t, id, item, count };
+  if (!isItemAddType(t) || !isBookId(id) || (of !== undefined && (t !== 'book-item-add' || !isBookId(of))) || item === null || typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > MAX_BOOK_ITEMS || utf8Length(JSON.stringify(item)) > MAX_PLAYER_FRAME) return null;
+  return { t, id, item, count, ...(of !== undefined && { of }) };
 }
 
-/** The copies a player's add comes to, handed over `at`. */
-export const itemsAdded = ({ id, item, count }: ItemAddMessage, at: number): BookItem[] => copyIds(id, count).map((copy) => ({ id: copy, ...item, rarity: null, tone: null, properties: [], at }));
+/** What a player takes out as the GM reads it; null for anything malformed, an item named twice and more than one message takes out. */
+export function parseItemDelete({ id, more }: Record<string, unknown>): ItemDeleteMessage | null {
+  if (!isBookId(id)) return null;
+  if (more === undefined) return { t: 'book-item-delete', id };
+  if (!Array.isArray(more) || more.length === 0 || more.length >= MAX_ITEMS_TAKEN || !more.every(isBookId) || new Set([id, ...more]).size !== more.length + 1) return null;
+  return { t: 'book-item-delete', id, more };
+}
+
+/**
+ * The copies a player's add comes to in an inventory that holds `held`, handed over `at`. Those of an item it holds
+ * were handed over as that one was, so they stand where it stands in a list by time; none where it is not there.
+ */
+export function itemsAdded<T extends BookItem>({ id, item, count, of }: ItemAddMessage, at: number, held: readonly T[]): (T | BookItem)[] {
+  const like: T | BookItem | undefined = of === undefined ? { id, ...item, rarity: null, tone: null, properties: [], at } : held.find((each) => each.id === of);
+  return like === undefined ? [] : copyIds(id, count).map((copy) => ({ ...like, id: copy }));
+}

@@ -70,6 +70,16 @@
   clip-path: circle(50%);
 }
 
+// A ring's tile: art that reaches past it fades out over the room left beside the ring (`RING_ROOM`), which stays whole.
+.atlas-token-portrait--faded {
+  $ends: transparent, black 13%, black 87%, transparent;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(to right, $ends), linear-gradient($ends);
+  mask: linear-gradient(to right, $ends), linear-gradient($ends);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+
 // Layers of their own: the whole art faint behind a card's token, and a look's effects behind it or in front of all of
 // it. Stacked within the portrait, so a layer behind never sinks under what the portrait stands on.
 .atlas-token-portrait--layered {

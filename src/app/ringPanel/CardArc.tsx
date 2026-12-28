@@ -1,17 +1,19 @@
 import React, { useContext } from 'react';
-import { Check, Orbit } from 'lucide-react';
+import { Orbit } from 'lucide-react';
 import type { TokenPreview } from '../packages/components/asset-manager/token-creator/types';
 import { Button } from '../packages/components/primitives/button';
 import { LabelTooltip } from '../packages/components/primitives/tooltip';
 import type { OverArc } from '../tokenLooks/overArc';
 import { t } from '../i18n';
-import { hasWholeArt } from './cardShown';
-import { OverArcHandles } from './OverArcHandles';
+import type { Size } from '../imageProcessing/imageJob';
+import { cardShownLook, hasWholeArt } from './cardShown';
+import { OverflowEditor } from './OverflowEditor';
 import { CreatorRingContext, useCardRingDefaults, useOptionalApp } from './creatorCards';
 import type { PanelChange } from './ringPanelModel';
 
 interface CardArcProps {
   preview: TokenPreview;
+  size: Size;
   /** Where the card's art comes over its ring; null while it stays inside. */
   arc: OverArc | null;
   framed: boolean;
@@ -25,10 +27,10 @@ interface CardArcProps {
  * A card's own choice of where its art comes over the ring: a button on its art that brings out the handles, letting the
  * art over the ring where it was inside, and puts them away again.
  */
-export function CardArc({ preview, arc, framed, open, onOpen, onChange }: CardArcProps): React.JSX.Element {
+export function CardArc({ preview, size, arc, framed, open, onOpen, onChange }: CardArcProps): React.JSX.Element {
   const { chooseArt } = useContext(CreatorRingContext);
   const defaults = useCardRingDefaults(useOptionalApp());
-  const label = !framed ? t('ringPanel.noRingSelected') : open ? t('common.done') : t('ringPanel.arcAdjust');
+  const label = !framed ? t('ringPanel.noRingSelected') : t('ringPanel.arcAdjust');
   const press = (): void => {
     if (!framed) return;
     if (open) return onOpen(false);
@@ -41,7 +43,7 @@ export function CardArc({ preview, arc, framed, open, onOpen, onChange }: CardAr
   };
   return (
     <>
-      {open && arc && <div className="atlas-token-card__over"><OverArcHandles arc={arc} onChange={(next) => onChange({ arc: next })} /></div>}
+      {open && arc && <div className="atlas-token-card__over"><OverflowEditor art={cardShownLook(preview, defaults, size).art} arc={arc} onChange={(next) => onChange({ arc: next })} /></div>}
       <LabelTooltip label={label}>
         <Button
           variant="ghost"
@@ -52,7 +54,7 @@ export function CardArc({ preview, arc, framed, open, onOpen, onChange }: CardAr
           onClick={(event) => { event.stopPropagation(); press(); }}
           onDoubleClick={(event) => event.stopPropagation()}
         >
-          {open ? <Check /> : <Orbit />}
+          <Orbit />
         </Button>
       </LabelTooltip>
     </>

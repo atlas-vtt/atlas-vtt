@@ -15,7 +15,8 @@ export function useCreatorKeys(windowRef: RefObject<HTMLElement | null>, isOpen:
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent): void => {
-      if (!isShortcutScopeActive(windowRef.current)) return;
+      // With the overlay round the window, in which the tags' menu stands.
+      if (!isShortcutScopeActive(windowRef.current?.parentElement ?? null)) return;
       if (e.targetNode?.instanceOf(Element) && e.targetNode.closest(OVER_CREATOR)) return;
       // Let an open menu consume Escape before the importer handles it.
       if (e.key === 'Escape' && windowRef.current?.querySelector('[aria-haspopup="menu"][aria-expanded="true"]')) return;

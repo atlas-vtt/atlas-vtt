@@ -63,7 +63,7 @@ it('marks the ring a placed token shows in its Edit token dialog once the one it
   fireEvent.click(screen.getByRole('button', { name: 'Ring: Brass' }));
   expect(tile('Brass').getAttribute('aria-checked')).toBe('true');
   await remove();
-  expect(tile('Iron').getAttribute('aria-checked')).toBe('true');
+  expect(tile('Stone').getAttribute('aria-checked')).toBe('true');
   act(() => { screen.getByRole('button', { name: 'Cancel' }).click(); });
 });
 
@@ -78,7 +78,7 @@ describe('the default ring in Appearance', () => {
     });
     expect(screen.getByRole('radio', { name: 'Gold', checked: true })).toBeTruthy();
     await remove();
-    expect(screen.getByRole('radio', { name: 'Iron', checked: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Stone', checked: true })).toBeTruthy();
   });
 });
 

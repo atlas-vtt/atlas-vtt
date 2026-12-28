@@ -119,6 +119,22 @@ describe('the statblock pane over a native note', () => {
     expect(document.activeElement).toBe(blockOf(result.container, 'header-hp'));
   });
 
+  it('says why the note could not take an edit, and never that the note changed', async () => {
+    const { result, writer } = await pane();
+    writer.answer = (patches) => ({ applied: [], conflicts: [...patches], backend: 'editor', problem: 'Too long.' });
+    fireEvent.click(blockOf(result.container, 'header-hp'));
+    const input = screen.getByRole('textbox', { name: 'Hit Points' });
+    fireEvent.change(input, { target: { value: '20' } });
+    await act(async () => { fireEvent.keyDown(input, { key: 'Enter' }); });
+    const chip = screen.getByRole('group', { name: 'Hit Points conflict' });
+    expect(chip.textContent).toContain('Couldn\'t save: Too long.');
+    expect(chip.textContent).not.toContain('Changed in the note');
+    expect(within(chip).queryByRole('button', { name: 'Keep mine' })).toBeNull();
+    // Answered, the reason goes everywhere it was said.
+    fireEvent.click(within(chip).getByRole('button', { name: 'Use the note\'s' }));
+    expect(screen.queryByText(/Couldn't save/)).toBeNull();
+  });
+
   it('drops a conflict for the note\'s value without writing', async () => {
     const { result, writer } = await pane();
     writer.answer = (patches) => ({ applied: [], conflicts: [...patches], backend: 'editor', problem: null });

@@ -113,7 +113,7 @@ function layoutRow(
 export function adoptionChoices(app: App, notePath: string, record: FrontmatterRecord, collectionId: string | null, doc: Document): StatblockChoice[] {
   const adopt = async (templateId: TemplateId): Promise<void> => {
     const outcome = await NoteFieldWriter.forApp(app).write(notePath, [templateKeyPatch(record, templateId)]);
-    const problem = outcome.conflicts.length ? 'the note\'s template changed meanwhile.' : outcome.problem;
+    const problem = outcome.problem ?? (outcome.conflicts.length ? 'the note\'s template changed meanwhile.' : null);
     if (problem) {
       showNotice(t('statblockEditor.changeFailedWhy', { problem }));
       return;

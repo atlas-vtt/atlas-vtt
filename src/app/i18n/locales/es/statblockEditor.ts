@@ -225,7 +225,6 @@ export const statblockEditor: Translation = {
   'statblockEditor.panelWidth': 'Ancho del bloque de estadísticas',
   'statblockEditor.pickedUpIn': 'Se tomó {name}, {n} de {count} en {list}.',
   'statblockEditor.propertiesUnreadable': 'No se pueden leer las propiedades de la nota',
-  'statblockEditor.propertiesUnreadableLine': 'No se pueden leer las propiedades de la nota (línea {line})',
   'statblockEditor.readLicence': 'Leer la licencia',
   'statblockEditor.readingTemplates': 'Leyendo plantillas…',
   'statblockEditor.redidIn': 'Rehecho en {name}.',

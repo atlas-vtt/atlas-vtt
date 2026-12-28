@@ -27,6 +27,7 @@ import { registerHostedDialogRelease } from './src/app/statblocks/editor/hostedD
 import { editInStatblockPane } from './src/app/statblocks/editor/create/entryPoints';
 import { registerStatblockFileMenu } from './src/app/statblocks/editor/create/statblockCommands';
 import { registerStatblockInitiativeMenu } from './src/app/initiative/statblockCombatant';
+import { clearVaultImageThumbnails } from './src/app/packages/components/asset-manager/vault-images/vaultImageThumbnails';
 import { disposeImageProcessing } from './src/app/imageProcessing/imageProcessing';
 import { disposeRingPanel } from './src/app/ringPanel/vellum/disposeVellum';
 import { disposeSpectralEngine } from './src/app/pixi/spectralEngine/spectralEngineService';
@@ -76,6 +77,7 @@ import { HeaderAutocompleteSuggest } from './src/app/plugin/HeaderAutocompleteSu
 import { registerAtlasLinks } from './src/app/links/registerAtlasLinks';
 import { openDashboard, registerCommands } from './src/app/plugin/registerCommands';
 import { startFirstRun } from './src/app/plugin/firstRun';
+import { storeNewVaultDefaults } from './src/app/plugin/newVaultDefaults';
 import { registerArmarium } from './src/app/plugin/armarium';
 import { registerCharacterInventories } from './src/app/plugin/characterInventories';
 import { CampaignFiles } from './src/app/campaigns/CampaignFiles';
@@ -281,6 +283,7 @@ export default class AtlasVTTPlugin extends Plugin {
 
     await storageReady;
     await this.settingsService.initialize();
+    await storeNewVaultDefaults(this.settingsService, await existingInstallation);
     if (this.unloaded) return;
     registerPieceLookSync(this, this.settingsService);
     const looks = LookService.forApp(this.app, this.settingsService);
@@ -407,6 +410,7 @@ export default class AtlasVTTPlugin extends Plugin {
     ScenePrebuildClient.release(this.app);
     DungeonWorkerClient.release(this.app);
     MosaicCanvasService.release(this.app);
+    clearVaultImageThumbnails();
     disposeImageProcessing();
     disposeRingPanel();
     disposeSpectralEngine();

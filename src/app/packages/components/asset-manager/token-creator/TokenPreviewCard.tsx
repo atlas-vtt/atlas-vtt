@@ -120,6 +120,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
     if (!artElement || !isCropEditable) return;
     const handleWheel = (e: WheelEvent): void => {
       e.preventDefault();
+      if (artElement.querySelector('.atlas-eraser')) return;
       const next = previewRef.current.imageScale * Math.exp(-e.deltaY * WHEEL_ZOOM_SENSITIVITY);
       onChangeRef.current({ imageScale: clampZoom(next) });
     };
@@ -190,7 +191,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
       {preview.isOptimizing && <Skeleton className="atlas-token-card__pending" live />}
       {preview.refused !== undefined && <p className="atlas-token-card__refused" role="alert">{preview.refused}</p>}
       {drawsLook && aspect && !preview.isOptimizing && preview.refused === undefined && <CardFigure app={app} preview={preview} size={aspect} />}
-      {drawsLook && aspect && <CardArc preview={preview} arc={over} framed={framed} open={arcOpen} onOpen={setArcOpen} onChange={(change) => onChange(previewLookPatch(preview, change))} />}
+      {drawsLook && aspect && <CardArc size={aspect} preview={preview} arc={over} framed={framed} open={arcOpen} onOpen={setArcOpen} onChange={(change) => onChange(previewLookPatch(preview, change))} />}
 
       <LabelTooltip label={t('creator.select', { name: preview.name })}>
         <button

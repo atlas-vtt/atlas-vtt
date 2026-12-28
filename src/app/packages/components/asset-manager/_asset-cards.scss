@@ -107,6 +107,13 @@
 
   > .atlas-token-portrait {
     inset: 0;
+
+    // Let art use the padding and the gap above, sharing the side gaps with neighbours. Keep the caption clear.
+    &.atlas-token-portrait--over {
+      overflow: clip;
+      overflow-clip-margin: $spacing-l;
+      clip-path: inset(-$spacing-l (-$spacing-m) (-$spacing-s));
+    }
   }
 
   .atlas-asset-placeholder-icon {

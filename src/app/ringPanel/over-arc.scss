@@ -20,7 +20,7 @@ $dot: 13px;
   overflow: visible;
   filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 80%));
 
-  path {
+  :is(path, circle) {
     fill: none;
     stroke: white;
     stroke-width: 2px;
@@ -96,5 +96,76 @@ $dot: 13px;
     position: absolute;
     inset: 0;
     width: 100%;
+  }
+}
+
+// Both editors inset the token by 21% of the well, or 21/58 of the token.
+$gutter: 36.2%;
+
+.atlas-eraser {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.atlas-eraser__surface {
+  position: absolute;
+  inset: -$gutter;
+  cursor: none;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.atlas-eraser__brush {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 1px solid white;
+  box-shadow: 0 0 0 1px black;
+}
+
+.atlas-token-card__art:has(.atlas-eraser) .atlas-token-portrait__ghost,
+.atlas-adjust-over__token:has(.atlas-eraser) .atlas-token-portrait__ghost {
+  visibility: hidden;
+}
+
+.atlas-eraser__limit {
+  position: absolute;
+  bottom: 100%;
+  width: 100%;
+  padding: $spacing-s;
+  color: var(--text-normal);
+  background: var(--background-primary);
+  border-radius: $radius-m;
+  font-size: var(--font-ui-small);
+}
+
+.atlas-eraser-tools {
+  position: absolute;
+  max-width: calc(172% - 48px);
+  left: calc($spacing-s - $gutter);
+  bottom: calc($spacing-s - $gutter);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  background: var(--background-primary);
+  border-radius: $radius-m;
+
+  .btn {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+  }
+
+  [aria-pressed='true'] {
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+  }
+
+  .slider-root {
+    width: 72px;
+    margin-inline: $spacing-s;
   }
 }

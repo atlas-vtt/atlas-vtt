@@ -3,7 +3,7 @@ import { act, cleanup } from '@testing-library/react';
 import { page } from 'vitest/browser';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import css from '../../styles/main.scss?inline';
-import { openCreator } from './textFitLibrarySurfaces';
+import { openCreator, openEditToken } from './textFitLibrarySurfaces';
 
 beforeAll(() => { document.head.appendChild(document.createElement('style')).textContent = css; });
 afterEach(cleanup);
@@ -18,7 +18,19 @@ const button = (scope: string, name: string): HTMLElement => [...document.queryS
 const ring = (name: string): HTMLElement => one(`.atlas-ring-tile__choose[aria-label="${name}"]`);
 const at = ({ left, top, width, height }: DOMRect): number[] => [left, top, width, height].map(Math.round);
 /** The creator's parts and the sidebar's, by where they stand. */
-const layout = (): number[][] => ['.atlas-token-creator__rail', '.atlas-token-creator__previews', '.atlas-token-creator__rings', '.atlas-ring-panel__search', '.atlas-ring-tiles', '.atlas-ring-panel__options', '.atlas-ring-tile', '.atlas-token-creator__rail > :last-child'].map((part) => at(box(part)));
+const layout = (): number[][] => ['.atlas-token-creator__rail', '.atlas-token-creator__previews', '.atlas-token-creator__rings', '.atlas-ring-panel__search', '.atlas-ring-tiles', '.atlas-ring-panel__options', '.atlas-ring-tile', '.atlas-token-creator__selection', '.atlas-token-creator__rail > :last-child'].map((part) => at(box(part)));
+
+describe('the token window', () => {
+  it.each([[2200, 1300], [1920, 1080], [1280, 720], [480, 800]])('gives Edit token the same room as Create tokens at %i × %i', async (width, height) => {
+    await page.viewport(width, height);
+    const creator = await openCreator('token');
+    const bounds = at(creator.getBoundingClientRect());
+    cleanup();
+
+    await openEditToken([]);
+    expect(at(box('.atlas-token-creator__window'))).toEqual(bounds);
+  });
+});
 
 describe('the ring sidebar of Create tokens', () => {
   it('stands at the window\'s end, search above the rings and the options at its foot, with larger rings than the panel over the map', async () => {
@@ -46,12 +58,24 @@ describe('the ring sidebar of Create tokens', () => {
     expect(layout()).toEqual(before);
     await press(ring('No ring'));
     expect(layout()).toEqual(before);
-    await press(button('.atlas-token-creator__row', 'None'));
+    await press(button('.atlas-token-creator__selection', 'None'));
     expect(one('.atlas-ring-tiles').getAttribute('aria-disabled')).toBe('true');
     expect(layout()).toEqual(before);
     await press(one('.atlas-token-card__check'));
     expect(one('.atlas-ring-tiles').getAttribute('aria-disabled')).toBeNull();
     expect(layout()).toEqual(before);
+  });
+
+  it('fits five cards side by side on a screen 1920 px wide, and nothing past the window where it is narrower', async () => {
+    const columns = (): string => getComputedStyle(one('.atlas-token-creator__grid')).getPropertyValue('--atlas-grid-columns');
+    await page.viewport(1920, 1050);
+    await openCreator('token');
+    expect(columns()).toBe('5');
+    await page.viewport(1280, 720);
+    await expect.poll(columns).toBe('2');
+    const [shell, rings] = ['.atlas-token-creator__window', '.atlas-token-creator__rings'].map(box) as [DOMRect, DOMRect];
+    expect(shell.bottom).toBeLessThanOrEqual(720);
+    expect(rings.right).toBeLessThanOrEqual(shell.right + 1);
   });
 
   it.each([[820, 1100], [480, 800]])('leaves nothing out of reach in a window of %i × %i', async (width, height) => {

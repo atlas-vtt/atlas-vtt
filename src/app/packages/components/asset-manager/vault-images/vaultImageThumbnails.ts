@@ -1,48 +1,59 @@
 import type { App, TFile } from 'obsidian';
-import { imageMimeType } from '../../../../imageProcessing/imageDimensions';
-import { renderThumbnail } from '../../../../imageProcessing/imageProcessing';
+import type { ThumbnailCacheLimits } from './vaultImageThumbnailCache';
+import { thumbnailPixels } from './thumbnailPixels';
+import { VaultThumbnailStore } from './vaultThumbnailStore';
 
-/** Sharp in a card of the grid on high-density screens; cards are about 130 to 200px wide. */
-const THUMBNAIL = { size: 384, quality: 0.8 };
+export interface VaultThumbnailLoadOptions {
+  /** Priority rank: 0 is in view, higher numbers are further into overscan. */
+  rank?: number | undefined;
+  /** Its longer side in pixels, as `thumbnailPixels` said when it was asked for. */
+  pixels?: number;
+}
+
+let storesByApp = new WeakMap<App, VaultThumbnailStore>();
+const liveStores = new Set<VaultThumbnailStore>();
+
+function storeFor(app: App): VaultThumbnailStore {
+  let store = storesByApp.get(app);
+  if (!store) { store = new VaultThumbnailStore(app); storesByApp.set(app, store); liveStores.add(store); }
+  return store;
+}
+
+/** Gives every thumbnail back and stops what is being made; called when the plugin unloads. */
+export function clearVaultImageThumbnails(): void {
+  for (const store of liveStores) store.clear();
+  liveStores.clear();
+  storesByApp = new WeakMap();
+}
 
 /**
- * Small thumbnails of vault images, made in the image workers on demand. A
- * vault image may be a map of hundreds of megapixels, which an `<img>` would
- * decode whole for one card. `dispose` stops what is still being made and
- * gives every thumbnail back.
+ * Small thumbnails of vault images, made in the image workers on demand and kept
+ * in a bounded LRU cache across reopenings until plugin unload. Pending requests
+ * are prioritized (in-view first, largest files first) and cancelled when aborted
+ * if no other caller still waits for them.
  */
 export class VaultImageThumbnails {
   private readonly controller = new AbortController();
-  private readonly made = new Map<string, Promise<string | null>>();
+  private readonly store: VaultThumbnailStore;
 
-  constructor(private readonly app: App) {}
-
-  /** The thumbnail's URL, or null when the image cannot be read. */
-  load(file: TFile): Promise<string | null> {
-    const key = `${file.path}|${file.stat.mtime}`;
-    let thumbnail = this.made.get(key);
-    if (!thumbnail) {
-      thumbnail = this.make(file);
-      this.made.set(key, thumbnail);
-    }
-    return thumbnail;
+  constructor(app: App, limits?: ThumbnailCacheLimits) {
+    this.store = limits ? new VaultThumbnailStore(app, limits) : storeFor(app);
   }
 
-  dispose(): void {
-    this.controller.abort();
-    for (const thumbnail of this.made.values()) void thumbnail.then((url) => { if (url) URL.revokeObjectURL(url); });
-    this.made.clear();
+  /** Keeps `file`'s thumbnail while it is shown, whatever else the cache takes in; returns what lets go of it. */
+  hold(file: TFile, pixels = thumbnailPixels()): () => void { return this.store.hold(file, pixels); }
+
+  /** The thumbnail made already; undefined where none is. */
+  peek(file: TFile, pixels = thumbnailPixels()): string | undefined { return this.store.peek(file, pixels); }
+
+  /** The thumbnail's URL, or null when cancelled or when the image cannot be read. */
+  load(file: TFile, signal?: AbortSignal, options?: VaultThumbnailLoadOptions): Promise<string | null> {
+    return this.store.load(file, options?.pixels ?? thumbnailPixels(), options?.rank ?? 0, signal ? [this.controller.signal, signal] : [this.controller.signal]);
   }
 
-  private async make(file: TFile): Promise<string | null> {
-    const { signal } = this.controller;
-    try {
-      const bytes = await this.app.vault.readBinary(file);
-      if (signal.aborted) return null;
-      const thumbnail = await renderThumbnail(new Blob([bytes]), THUMBNAIL, { signal, background: true });
-      return signal.aborted ? null : URL.createObjectURL(new Blob([thumbnail], { type: imageMimeType(thumbnail) }));
-    } catch {
-      return null;
-    }
-  }
+  /** Brings one being waited for forward; never back, since another row may wait for the same one. */
+  reprioritize(file: TFile, rank: number, pixels = thumbnailPixels()): void { this.store.reprioritize(file, pixels, rank); }
+
+  /** Cancels pending work started by this instance; completed thumbnails remain in the bounded cache. */
+  dispose(): void { this.controller.abort(); }
 }

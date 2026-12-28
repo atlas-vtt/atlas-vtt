@@ -225,7 +225,6 @@ export const statblockEditor: Translation = {
   'statblockEditor.panelWidth': '数据卡宽度',
   'statblockEditor.pickedUpIn': '已拿起 {name}，{list} 中第 {n} 个，共 {count} 个。',
   'statblockEditor.propertiesUnreadable': '无法读取笔记的属性',
-  'statblockEditor.propertiesUnreadableLine': '无法读取笔记的属性（第 {line} 行）',
   'statblockEditor.readLicence': '阅读许可协议',
   'statblockEditor.readingTemplates': '正在读取模板…',
   'statblockEditor.redidIn': '已在 {name} 中重做。',

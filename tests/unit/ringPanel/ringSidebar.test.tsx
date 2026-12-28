@@ -51,7 +51,7 @@ it('stays without a selection, greyed out: it says to select a token first and c
   expect(asked).toEqual([]);
   expect(screen.queryByRole('menu')).toBeNull();
   expect(document.activeElement).toBe(document.body);
-  act(() => { screen.getByRole('radio', { name: 'Iron' }).focus(); });
+  act(() => { screen.getByRole('radio', { name: 'Stone' }).focus(); });
   expect((await screen.findByRole('tooltip')).textContent).toContain('Select a token first');
   cleanup();
   // With one selected the same clicks count

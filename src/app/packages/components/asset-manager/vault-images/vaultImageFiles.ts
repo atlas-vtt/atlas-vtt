@@ -13,5 +13,6 @@ export function vaultImages(app: App): TFile[] {
 /** The images whose path holds every word of `query`, in any case. */
 export function matchingVaultImages(files: readonly TFile[], query: string): TFile[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...files];
   return files.filter((file) => words.every((word) => file.path.toLowerCase().includes(word)));
 }

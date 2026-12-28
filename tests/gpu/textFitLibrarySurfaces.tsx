@@ -190,6 +190,22 @@ export async function openCreator(mode: 'token' | 'map'): Promise<Element> {
   return query('.atlas-token-creator__window');
 }
 
+/** The creator as it edits one saved token, whose whole art was kept. */
+export async function openEditToken(tags: string[]): Promise<void> {
+  const { app } = createInMemoryApp();
+  AssetService.resetInstance();
+  await AssetService.getInstance(app).initialize();
+  const url = URL.createObjectURL(await picture('Wolf.png'));
+  const token = { id: 'wolf', name: 'Wolf', imageUrl: url, imagePath: 'wolf.png', tags, showRing: true, wholeArtUrl: url, look: { ring: 'atlas:oak', art: { picture: 'wolf.png', scale: 1, x: 0, y: 0 } } };
+  render(
+    <AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}>
+      <TooltipProvider><div className="atlas-vtt-plugin"><TokenCreator isOpen mode="token" onClose={noop} editToken={token} /></div></TooltipProvider>
+    </AtlasUIContext.Provider>,
+  );
+  await expect.poll(() => document.querySelectorAll('.atlas-token-card__look').length).toBe(1);
+  await settle(400);
+}
+
 /** The token creator's ring sidebar. */
 export async function openCreatorRingPanel(): Promise<Element> {
   await openCreator('token');

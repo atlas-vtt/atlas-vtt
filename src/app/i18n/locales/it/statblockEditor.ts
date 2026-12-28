@@ -89,7 +89,6 @@ export const statblockEditor = {
   "statblockEditor.openNoteFailed": "Impossibile aprire la nota",
   "statblockEditor.panelWidth": "Larghezza dello statblock",
   "statblockEditor.propertiesUnreadable": "Impossibile leggere le proprietà della nota",
-  "statblockEditor.propertiesUnreadableLine": "Impossibile leggere le proprietà della nota (riga {line})",
   "statblockEditor.readLicence": "Leggi la licenza",
   "statblockEditor.readingTemplates": "Lettura dei modelli…",
   "statblockEditor.removeFromNote": "Rimuovi dalla nota",

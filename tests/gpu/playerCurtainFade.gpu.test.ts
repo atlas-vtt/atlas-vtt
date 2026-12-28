@@ -1,7 +1,7 @@
 import '../setup/obsidianDom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import css from '../../src/app/services/player-window.scss?inline';
-import { CURTAIN_DOWN_MS, showPlayerCurtain } from '../../src/app/services/playerCurtain';
+import { CURTAIN_DOWN_MS, showCurtainPicture, showPlayerCurtain } from '../../src/app/services/playerCurtain';
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -68,5 +68,68 @@ describe("the curtain's fade", () => {
     openWindow();
     showPlayerCurtain(doc, true);
     expect(opacity()).toBe(1);
+  });
+
+  /** A picture as the main window draws it, all of one colour. */
+  const picture = (colour: string): HTMLCanvasElement => {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [40, 20];
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = colour;
+    context.fillRect(0, 0, 40, 20);
+    return canvas;
+  };
+  const pictures = (): HTMLCanvasElement[] => [...doc.querySelectorAll<HTMLCanvasElement>('.atlas-player-curtain__picture')];
+  const colourOf = (canvas: HTMLCanvasElement): number[] => [...canvas.getContext('2d')!.getImageData(20, 10, 1, 1).data];
+
+  it('shows a picture of the main window over the whole window, and the next one in its place', async () => {
+    showPlayerCurtain(doc, true);
+    showCurtainPicture(doc, picture('#ff0000'));
+    await wait(CURTAIN_DOWN_MS + 150);
+    expect(pictures().map(colourOf)).toEqual([[255, 0, 0, 255]]);
+    const { width, height } = pictures()[0]!.getBoundingClientRect();
+    expect([width, height]).toEqual([frame.contentWindow!.innerWidth, frame.contentWindow!.innerHeight]);
+
+    showCurtainPicture(doc, picture('#0000ff'));
+    expect(pictures()).toHaveLength(2);
+    await wait(CURTAIN_DOWN_MS + 150);
+    expect(pictures().map(colourOf)).toEqual([[0, 0, 255, 255]]);
+  });
+
+  it('is black again without a picture, and for the next scene change once it was lifted', async () => {
+    showPlayerCurtain(doc, true);
+    showCurtainPicture(doc, picture('#ff0000'));
+    await wait(CURTAIN_DOWN_MS + 150);
+    showCurtainPicture(doc, null);
+    await wait(CURTAIN_DOWN_MS + 150);
+    expect(pictures()).toEqual([]);
+
+    showCurtainPicture(doc, picture('#ff0000'));
+    showPlayerCurtain(doc, false);
+    expect(pictures()).toHaveLength(1);
+    await wait(700);
+    expect(pictures()).toEqual([]);
+  });
+
+  it('takes a picture away from where its fade is, never brighter first', async () => {
+    showPlayerCurtain(doc, true);
+    const shown = picture('#ff0000');
+    showCurtainPicture(doc, shown);
+    await wait(80);
+    showCurtainPicture(doc, null);
+    expect(Number(frame.contentWindow!.getComputedStyle(shown).opacity)).toBeLessThan(0.6);
+    await wait(CURTAIN_DOWN_MS + 150);
+    expect(pictures()).toEqual([]);
+  });
+
+  it('keeps its picture when the curtain falls again before it was lifted', async () => {
+    showPlayerCurtain(doc, true);
+    showCurtainPicture(doc, picture('#ff0000'));
+    await wait(CURTAIN_DOWN_MS + 150);
+    showPlayerCurtain(doc, false);
+    await wait(100);
+    showPlayerCurtain(doc, true);
+    await wait(700);
+    expect(pictures()).toHaveLength(1);
   });
 });

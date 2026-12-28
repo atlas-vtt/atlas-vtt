@@ -63,8 +63,8 @@ body.atlas-player-window {
     }
   }
 
-  &[data-tv-rotation='90'] #atlas-player-canvas,
-  &[data-tv-rotation='270'] #atlas-player-canvas {
+  &[data-tv-rotation='90'] :is(#atlas-player-canvas, .atlas-player-curtain__picture),
+  &[data-tv-rotation='270'] :is(#atlas-player-canvas, .atlas-player-curtain__picture) {
     width: 100vh;
     height: 100vw;
   }
@@ -177,7 +177,7 @@ body.atlas-player-window {
     animation: atlas-player-move-note 1800ms ease-out both;
   }
 
-  // The curtain (PlayerWindowService.setCurtain): black over everything players see, the loot
+  // The curtain (PlayerWindowService.setCurtain): a sheet over everything players see, the loot
   // handout (z 10001) included, but under the image display (z 10003): an image the GM shows
   // reaches players with the curtain down. The canvas is blacked as well. The rule below says
   // where it rests; `showPlayerCurtain` fades it there.
@@ -200,6 +200,19 @@ body.atlas-player-window {
   &.atlas-player-window--curtain .atlas-player-curtain {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  // The campaign's map on the curtain: all of it, turned with the TV, on black that also covers the picture it replaces
+  .atlas-player-curtain__picture {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 100vw;
+    height: 100vh;
+    transform: translate(-50%, -50%) rotate(var(--atlas-tv-rotation, 0deg));
+    object-fit: contain;
+    background: #000;
+    pointer-events: none;
   }
 
   // Top left: the widgets hold the top right corner.
