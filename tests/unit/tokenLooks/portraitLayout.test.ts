@@ -60,6 +60,23 @@ describe('a portrait of a token', () => {
     expect(drawPortrait(look({ look: { ring: 'ring_sun' } }, { ring_sun: own() }), 'art.webp', 'close').classes).toEqual([]);
   });
 
+  it('keeps the ring of a tile in the middle, whichever way the art comes over it and however far', () => {
+    /** Where the ring's middle lies in the portrait, in percent, and how wide it is. */
+    const ringOf = (at: number, scale: number): number[] => {
+      const inset = drawPortrait(look({ look: { ring: 'ring_sun', over: { at, width: 90 }, art: { picture: 'wolf.webp', scale, x: 0.3, y: -0.2 } } }, { ring_sun: own() }), null, 'ring').style['--atlas-look-ring'] ?? '0% 0% 0% 0%';
+      const [top, right, bottom, left] = inset.split(' ').map(parseFloat) as [number, number, number, number];
+      return [(left + 100 - right) / 2, (top + 100 - bottom) / 2, 100 - left - right].map((value) => Math.round(value));
+    };
+    for (const at of [0, 90, 200, 315]) for (const scale of [1, 1.8, 3]) {
+      const [x, y, width] = ringOf(at, scale);
+      expect([x, y], `${at}°, ${scale}`).toEqual([50, 50]);
+      expect(width).toBeGreaterThanOrEqual(71);
+    }
+    const classesAt = (scale: number): readonly string[] => drawPortrait(look({ look: { ring: 'ring_sun', over: 'top', art: { picture: 'wolf.webp', scale, x: 0, y: 0 } } }, { ring_sun: own() }), null, 'ring').classes;
+    expect(classesAt(1.3)).not.toContain('atlas-token-portrait--faded');
+    expect(classesAt(3)).toContain('atlas-token-portrait--faded');
+  });
+
   it('fits a custom ring on an asset card even when masked art reaches beyond it', () => {
     const token = look({
       look: { ring: 'ring_sun', art: { picture: 'art.webp', scale: 2, x: 0, y: 0 }, over: { mask: 'horns.webp' } },

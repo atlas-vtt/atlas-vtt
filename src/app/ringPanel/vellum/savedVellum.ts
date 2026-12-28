@@ -1,7 +1,5 @@
 import type { App } from 'obsidian';
 import type { TokenPreview } from '../../packages/components/asset-manager/token-creator/types';
-import { imageDimensions, imageHeader } from '../../imageProcessing/imageDimensions';
-import { clearInOpening } from '../../imageProcessing/openingClear';
 import { vellumWaits } from '../../tokenLooks/lookVellum';
 import type { LookBackground, TokenLook, Vellum } from '../../tokenLooks/lookTypes';
 import { resolveShownLook } from '../../tokenLooks/resolveLook';
@@ -10,7 +8,6 @@ import { readArt, type ArtStill } from './artReadings';
 import { cardSource } from '../cardShown';
 import { cardVellumChoice, type CardVellumChoice } from './cardVellum';
 import { STORED_VELLUM, storeVellum, vellumPicture, type VellumWriter } from './makeVellum';
-import { vellumFrame } from './vellumFrame';
 import { vellumShows } from './vellumShows';
 
 /** The vellum a card's save makes: chosen or come by itself, and whether its art is cut out of its paper first. */
