@@ -92,6 +92,15 @@ describe('playerDoorSight', () => {
     expect([...playerDoorSight(view(true), { door })]).toEqual(['door']);
     expect([...playerDoorSight(view(false), { door })]).toEqual([]);
   });
+
+  it('uses the current door list and checks cover again even when the walls stay put', () => {
+    const walls = { door, wall };
+    const lighting = view(true);
+    expect([...playerDoorSight(lighting, walls)]).toEqual(['door']);
+    expect([...playerDoorSight(lighting, walls, undefined, () => true)]).toEqual([]);
+    expect([...playerDoorSight(lighting, { ...walls, door: { ...door, type: 'secret-door' } })]).toEqual([]);
+    expect([...playerDoorSight(lighting, walls)]).toEqual(['door']);
+  });
 });
 
 describe('door fog eligibility', () => {
