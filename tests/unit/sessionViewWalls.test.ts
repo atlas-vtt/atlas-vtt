@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Ticker } from 'pixi.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../src/app/storeFactory';
 import { InteractionController } from '../../src/app/pixi/token-renderer/InteractionController';
@@ -33,8 +34,15 @@ interface DragSteps {
   moveTo(at: Place): void;
 }
 
+/** A canvas ticker that runs and is between two frames for the whole drag. */
+function betweenFrames(): Ticker {
+  const ticker = new Ticker();
+  ticker.started = true;
+  return ticker;
+}
+
 /** Drags the token through `steps` and drops it at `to`, on a canvas whose audience is the view's own. */
-function drag(store: ViewAtlasStore, to: Place, steps: (drag: DragSteps) => void = ({ moveTo }) => moveTo(to)): void {
+function drag(store: ViewAtlasStore, to: Place, steps: (drag: DragSteps) => void = ({ moveTo }) => moveTo(to), ticker?: Ticker): void {
   const view = viewAudience(store);
   const handlers = new Map<string, (event: unknown) => void>();
   const viewport = {
@@ -42,7 +50,7 @@ function drag(store: ViewAtlasStore, to: Place, steps: (drag: DragSteps) => void
     off: (name: string) => handlers.delete(name),
     toWorld: (point: { x: number; y: number }) => point,
     plugins: { pause: vi.fn(), resume: vi.fn() },
-    options: { events: { domElement: document.body.createEl('canvas') } },
+    options: { events: { domElement: document.body.createEl('canvas') }, ...(ticker && { ticker }) },
   };
   const gridSystem = { snapTokenCenter: (x: number, y: number) => ({ x, y }) };
   const controller = new InteractionController(viewport as never, store, gridSystem as never, {} as never, createInMemoryApp().app, false);
@@ -105,6 +113,25 @@ describe('dragging a token across a wall', () => {
       moveTo({ x: 320, y: 100 });
     });
     expectBeforeWall(store);
+  });
+
+  it('stays before the wall when the peek key comes up before the frame that shows the move', () => {
+    const store = createStore(true);
+    drag(store, BEYOND, ({ peek, moveTo }) => {
+      peek(true);
+      moveTo(BEYOND);
+      peek(false);
+    }, betweenFrames());
+    expectBeforeWall(store);
+  });
+
+  it('follows every corner of the way within one frame, around the end of a wall', () => {
+    const store = createStore(false);
+    drag(store, BEYOND, ({ moveTo }) => {
+      moveTo({ x: 200, y: 800 });
+      moveTo(BEYOND);
+    }, betweenFrames());
+    expect(store.getState().objects.tokens.mover).toMatchObject(BEYOND);
   });
 
   it('passes the wall again in the drag after a peek', () => {

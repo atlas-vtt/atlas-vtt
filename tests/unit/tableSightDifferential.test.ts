@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { resolveMeasurementSettings } from '../../src/app/grid/measurementFormat';
 import { BUILT_IN_SENSES } from '../../src/app/gameSystems/senses';
 import { SceneModelBuilder, SceneSpots } from '../../src/app/vision/sceneModel';
@@ -15,6 +15,12 @@ import { SceneModelBuilder as OldBuilder, SceneSpots as OldSpots } from '../orac
 import { tokenPerception as oldPerception } from '../oracles/tableSightBaseline/playerLightingLayers';
 import { seenSpots as oldSpots } from '../oracles/tableSightBaseline/perception';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
+
+// The rules are compared here, corner by corner, so sight is swept as the lights' reaches are; `visibleOutline.test.ts` holds the short outline to the same area.
+vi.mock('../../src/app/vision/visibility', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/app/vision/visibility')>();
+  return { ...actual, visibleOutline: actual.computeVisibility };
+});
 
 const BOUNDS = { width: 1000, height: 600 };
 const measurement = (): ReturnType<typeof resolveMeasurementSettings> => resolveMeasurementSettings(undefined, null);

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Container, Text, Texture, type Application, type EventSystem, type Ticker } from 'pixi.js';
+import { Container, Text, Texture, Ticker, type Application, type EventSystem } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GridSystem } from '../../src/app/grid/GridSystem';
@@ -36,7 +36,8 @@ async function setup(): Promise<{ tokens: TokenRenderer; viewport: Viewport; rea
   vi.spyOn(Text.prototype, 'getLocalBounds').mockReturnValue({ width: 60, height: 16 } as ReturnType<Text['getLocalBounds']>);
   const { app } = createInMemoryApp({ files: {} });
   const events = { domElement: document.createElement('canvas') } as unknown as EventSystem;
-  const viewport = new Viewport({ screenWidth: 800, screenHeight: 600, worldWidth: 2000, worldHeight: 2000, events });
+  // On a ticker of its own that never runs, so a move is shown as it comes (`FrameMoves`).
+  const viewport = new Viewport({ screenWidth: 800, screenHeight: 600, worldWidth: 2000, worldHeight: 2000, events, ticker: new Ticker() });
   const store = createViewAtlasStore(app, `drag-ruler-frame-${Math.random()}`);
   store.setState({ persistenceEnabled: false, activeTool: 'select', mapPath: 'atlas-vtt/collections/default/maps/cave.atlasmap', grid: { ...store.getState().grid, size: GRID } });
   const bus = new EventEmitter();

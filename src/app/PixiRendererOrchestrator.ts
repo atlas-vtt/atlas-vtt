@@ -1069,7 +1069,7 @@ export class PixiRendererOrchestrator { // Renamed class
     this.unbindKeyboard?.();
 
     const handleKeyDown = (e: KeyboardEvent): void => {
-      if (!canRunMapHotkeys(e, this.viewId)) return;
+      if ((e.repeat && e.key !== 'Enter') || !canRunMapHotkeys(e, this.viewId)) return;
       const settings = SettingsService.forApp(this.obsApp);
       // Escape key
       if (matchesMapHotkey(e, 'cancel', settings)) {

@@ -3,6 +3,48 @@ import type { WallChannel, WallSegment } from '../types/wallTypes';
 import { blocksNothing, concerns } from '../lighting/segments';
 import { distSqToSegment, isOnBlockingSide } from './visionGeometry';
 
+/** Bit flags per wall stored on a fixed `WallGrid` so queries avoid reading wall objects. */
+export const WALL_SIGHT = 1;
+export const WALL_LIGHT = 2;
+export const WALL_ANY = 4;
+export const WALL_LIMITED = 8;
+export const WALL_LEFT = 16;
+export const WALL_RIGHT = 32;
+export const WALL_ONE_WAY = WALL_LEFT | WALL_RIGHT;
+
+/** Precomputes static blocking flags for every wall of an immutable wall array. */
+export function wallKinds(walls: readonly WallSegment[]): Uint8Array {
+  const kinds = new Uint8Array(walls.length);
+  for (let i = 0; i < walls.length; i++) {
+    const wall = walls[i]!;
+    if (blocksNothing(wall)) continue;
+    let flags = WALL_ANY;
+    if (concerns(wall, 'sight')) flags |= WALL_SIGHT;
+    if (concerns(wall, 'light')) flags |= WALL_LIGHT;
+    if (wall.limited) flags |= WALL_LIMITED;
+    if (wall.direction === 'left') flags |= WALL_LEFT;
+    else if (wall.direction === 'right') flags |= WALL_RIGHT;
+    kinds[i] = flags;
+  }
+  return kinds;
+}
+
+/** Whether precomputed wall `i` blocks `channel` from `origin`. */
+export function kindBlocksFrom(
+  kinds: Uint8Array,
+  coords: Float64Array,
+  i: number,
+  origin: Point,
+  channel?: WallChannel,
+): boolean {
+  const flags = kinds[i]!;
+  const need = channel === 'sight' ? WALL_SIGHT : channel === 'light' ? WALL_LIGHT : WALL_ANY;
+  if ((flags & need) === 0) return false;
+  if ((flags & WALL_ONE_WAY) === 0) return true;
+  const p1 = { x: coords[i * 4]!, y: coords[i * 4 + 1]! }, p2 = { x: coords[i * 4 + 2]!, y: coords[i * 4 + 3]! };
+  return isOnBlockingSide(origin, p1, p2, (flags & WALL_LEFT) !== 0 ? 'left' : 'right');
+}
+
 /**
  * Whether `wall` stops what comes from `origin`: open doors never do, one-way walls only from
  * one side, and a wall that blocks one thing only stops `channel` when that is its thing.

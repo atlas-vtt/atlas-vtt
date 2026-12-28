@@ -6,7 +6,7 @@ import type { MapBounds } from '../../../vision/visibility';
 import { destroyTree } from '../../utils/destroyTree';
 import type { CapsuleField } from './CapsuleField';
 import { ENGINE_SHADERS } from './engineShaders';
-import { createPlaceholder, createQuad, createShader, createTarget, destroyQuad, quadGeometry, renderInto, type Quad } from './gpu';
+import { createPlaceholder, createQuad, createShader, destroyQuad, quadGeometry, renderInto, targetOf, texelsOf, type Quad } from './gpu';
 import { REFLECTION_BLUR_TEXELS } from './reflectionShader';
 import type { EngineLight } from './types';
 
@@ -14,6 +14,8 @@ import type { EngineLight } from './types';
 export interface ReflectionTile {
   rect: Rect;
   texture: RenderTexture;
+  /** Active texels [width, height] inside a grow-only `texture`. */
+  texels?: readonly [number, number];
 }
 
 interface Entry {
@@ -27,7 +29,7 @@ interface Entry {
  * drawn anew only when its parts are other ones (the light moved or changed, or walls did, which
  * the rule traces again) or the wall field is another. Each tile is one draw of every part's
  * polygon as a fan, max-blended (`reflectionShader.ts`), over the bounds of those polygons alone,
- * so a light whose shadows are few and short keeps a small tile.
+ * reusing its target, blur scratch and fan buffers across moves so drags allocate nothing.
  */
 export class ReflectionTiles {
   private readonly entries = new Map<string, Entry>();
@@ -37,13 +39,27 @@ export class ReflectionTiles {
   // `max` blending applies only to a mesh below the render root, so the mesh is drawn from here.
   private readonly scene = new Container();
   private shader: { field: CapsuleField; shader: Shader } | null = null;
+  private readonly fanPos = new Buffer({ data: new Float32Array(0), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST, shrinkToFit: false });
+  private readonly fanInfo = new Buffer({ data: new Float32Array(0), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST, shrinkToFit: false });
+  private readonly fanIdx = new Buffer({ data: new Uint32Array(0), usage: BufferUsage.INDEX | BufferUsage.COPY_DST, shrinkToFit: false });
+  private readonly fanGeo = new Geometry({
+    attributes: {
+      aPosition: { buffer: this.fanPos, format: 'float32x2' },
+      aPart: { buffer: this.fanInfo, format: 'float32x4' },
+    },
+    indexBuffer: this.fanIdx,
+  });
+  private fanMesh: Mesh<Geometry, Shader> | null = null;
   private readonly blurUniforms = new UniformGroup({
     uReflectRect: { value: new Float32Array(4), type: 'vec4<f32>' },
     uStep: { value: new Float32Array([1, 0]), type: 'vec2<f32>' },
     uRadius: { value: 1, type: 'f32' },
     uTexel: { value: 1, type: 'f32' },
+    uExtent: { value: new Float32Array([1, 1]), type: 'vec2<f32>' },
+    uTexels: { value: new Float32Array(2), type: 'vec2<f32>' },
   });
   private blur: { field: CapsuleField; mesh: Mesh<Geometry, Shader> } | null = null;
+  private scratch: RenderTexture | null = null;
   private readonly quad: Quad = createQuad();
   private readonly quadGeometry: Geometry = quadGeometry(this.quad);
   /** Bound as the blur's source between draws, so the program never keeps a tile. */
@@ -70,9 +86,15 @@ export class ReflectionTiles {
     for (const [key, parts] of reflecting) {
       const entry = this.entries.get(key);
       if (entry && entry.parts === parts && entry.field === field) continue;
-      entry?.tile?.texture.destroy(true);
-      this.entries.set(key, { parts, field, tile: this.draw(parts, field) });
+      const reuse = entry?.tile?.texture ?? null;
+      const tile = this.draw(parts, field, reuse);
+      if (reuse && tile?.texture !== reuse) reuse.destroy(true);
+      this.entries.set(key, { parts, field, tile });
       changed = true;
+    }
+    if (this.entries.size === 0 && this.scratch) {
+      this.scratch.destroy(true);
+      this.scratch = null;
     }
     return changed;
   }
@@ -80,6 +102,10 @@ export class ReflectionTiles {
   destroy(): void {
     for (const entry of this.entries.values()) entry.tile?.texture.destroy(true);
     this.entries.clear();
+    this.scratch?.destroy(true);
+    this.scratch = null;
+    this.fanMesh?.destroy();
+    this.fanGeo.destroy(true);
     this.shader?.shader.destroy();
     this.blur?.mesh.shader?.destroy();
     this.blur?.mesh.destroy();
@@ -89,40 +115,55 @@ export class ReflectionTiles {
     this.placeholder.destroy(true);
   }
 
-  private draw(parts: readonly ReflectionPart[], field: CapsuleField): ReflectionTile | null {
+  private draw(parts: readonly ReflectionPart[], field: CapsuleField, reuse: RenderTexture | null): ReflectionTile | null {
     const rect = this.rectOf(parts);
     if (!rect) return null;
-    const texture = createTarget(rect[2] / this.texel, rect[3] / this.texel, 'r8unorm', 'nearest');
-    const covered: Rect = [rect[0], rect[1], texture.source.pixelWidth * this.texel, texture.source.pixelHeight * this.texel];
-    this.uniforms.uniforms.uReflectRect.set(covered);
-    const geometry = reflectionFans(parts);
-    const mesh = new Mesh({ geometry, shader: this.shaderFor(field) });
-    mesh.blendMode = 'max';
-    this.scene.addChild(mesh);
+    const [w, h] = texelsOf(rect, this.texel);
+    const texture = targetOf(w, h, reuse);
+    const active: Rect = [rect[0], rect[1], w * this.texel, h * this.texel];
+    const full: Rect = [rect[0], rect[1], texture.source.pixelWidth * this.texel, texture.source.pixelHeight * this.texel];
+    this.uniforms.uniforms.uReflectRect.set(full);
+    const { positions, info, indices } = fillReflectionFans(parts);
+    this.fanPos.data = positions;
+    this.fanInfo.data = info;
+    this.fanIdx.data = indices;
+    const shader = this.shaderFor(field);
+    if (!this.fanMesh) {
+      this.fanMesh = new Mesh({ geometry: this.fanGeo, shader });
+      this.fanMesh.blendMode = 'max';
+      this.scene.addChild(this.fanMesh);
+    } else if (this.fanMesh.shader !== shader) {
+      this.fanMesh.shader = shader;
+    }
     renderInto(this.renderer, this.scene, texture, [0, 0, 0, 0]);
-    this.scene.removeChild(mesh);
-    mesh.destroy();
-    geometry.destroy(true);
-    this.melt(texture, covered, field, Math.max(...parts.map((part) => part.reach)));
-    return { rect: covered, texture };
+    this.melt(texture, active, w, h, field, Math.max(...parts.map((part) => part.reach)));
+    return { rect: active, texture, texels: [w, h] };
   }
 
-  /** Blurs `texture` across, into a scratch target, and back down (`reflectionBlurFragment`). */
-  private melt(texture: RenderTexture, rect: Rect, field: CapsuleField, reach: number): void {
+  /** Blurs `texture` across, into a grow-only scratch target, and back down (`reflectionBlurFragment`). */
+  private melt(texture: RenderTexture, rect: Rect, w: number, h: number, field: CapsuleField, reach: number): void {
     const radius = Math.min(REFLECTION_BLUR_TEXELS, (REFLECTION.blur * reach) / this.texel);
     if (radius < 1) return;
-    const scratch = createTarget(texture.source.pixelWidth, texture.source.pixelHeight, 'r8unorm', 'nearest');
+    const scratch = this.scratchFor(w, h);
     const mesh = this.blurMesh(field);
     const u = this.blurUniforms.uniforms;
     u.uReflectRect.set(rect);
     u.uRadius = radius;
+    u.uTexels.set([w, h]);
     for (const [from, to, step] of [[texture, scratch, [1, 0]], [scratch, texture, [0, 1]]] as const) {
       u.uStep.set(step);
+      u.uExtent.set([w / to.source.pixelWidth, h / to.source.pixelHeight]);
       mesh.shader!.resources.uSource = from.source;
       renderInto(this.renderer, mesh, to);
     }
     mesh.shader!.resources.uSource = this.placeholder.source;
-    scratch.destroy(true);
+  }
+
+  private scratchFor(w: number, h: number): RenderTexture {
+    const target = targetOf(w, h, this.scratch);
+    if (target !== this.scratch) this.scratch?.destroy(true);
+    this.scratch = target;
+    return target;
   }
 
   private blurMesh(field: CapsuleField): Mesh<Geometry, Shader> {
@@ -162,8 +203,7 @@ export class ReflectionTiles {
   }
 }
 
-/** Every part's polygon as a triangle fan from its point, which each corner carries with the part's reach and strength (`aPart`, read by `reflectionVertex`). */
-export function reflectionFans(parts: readonly ReflectionPart[]): Geometry {
+function fillReflectionFans(parts: readonly ReflectionPart[]): { positions: Float32Array; info: Float32Array; indices: Uint32Array } {
   let corners = 0, triangles = 0;
   for (const part of parts) {
     corners += part.polygon.length + 1;
@@ -192,6 +232,12 @@ export function reflectionFans(parts: readonly ReflectionPart[]): Geometry {
     }
     base += n + 1;
   }
+  return { positions, info, indices };
+}
+
+/** Every part's polygon as a triangle fan from its point, which each corner carries with the part's reach and strength (`aPart`, read by `reflectionVertex`). */
+export function reflectionFans(parts: readonly ReflectionPart[]): Geometry {
+  const { positions, info, indices } = fillReflectionFans(parts);
   return new Geometry({
     attributes: {
       aPosition: { buffer: new Buffer({ data: positions, usage: BufferUsage.VERTEX }), format: 'float32x2' },

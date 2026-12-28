@@ -10,7 +10,7 @@ import { tokenVisionOn } from '../lighting/sceneLightingOptions';
 import { ambientLevel } from './lightLevels';
 import { GENERIC_SIGHT_RULES, tokenEffects, type SightRules } from './sightRules';
 import { resolveSenses, tokenSenses } from './tokenSenses';
-import { computeVisibility, type MapBounds, type Polygon } from './visibility';
+import { visibleOutline, type MapBounds, type Polygon } from './visibility';
 import { sameCone, tokenFacing, visionCone, type VisionCone } from './visionCone';
 import { computeTokenPixelSize } from '../pixi/token-renderer/tokenSizing';
 
@@ -230,7 +230,7 @@ function regionsOf(source: SightSource, walls: readonly WallSegment[], polygons 
   const { tokenId, origin, cone } = source;
   const polygonOf = (radius: number, eyes: boolean): Polygon => {
     const key = sightPolygonKey(radius, eyes);
-    const polygon = polygons.get(key) ?? computeVisibility(origin, radius, walls, eyes ? cone : undefined, 'sight');
+    const polygon = polygons.get(key) ?? visibleOutline(origin, radius, walls, eyes ? cone : undefined, 'sight');
     polygons.set(key, polygon);
     return polygon;
   };

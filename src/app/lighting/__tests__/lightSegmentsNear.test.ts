@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { WallSegment } from '../../types/wallTypes';
 import { placeLight } from '../lightPlacement';
 import { lightSegmentsNear } from '../lightSegmentsNear';
-import { solidSegments, splitBlocking } from '../segments';
+import { clearOfWalls } from '../../vision/areaReach';
+import { allSegments, distToSeg, solidSegments, splitBlocking } from '../segments';
 
 function rng(seed: number): () => number {
   return () => {
@@ -32,6 +33,19 @@ function wallsOf(random: () => number, count: number): WallSegment[] {
 }
 
 describe('lightSegmentsNear', () => {
+  it('checks reflection clearance against the same walls as a full scan, including limited walls', () => {
+    const random = rng(391);
+    const walls = wallsOf(random, 800);
+    const segments = allSegments(splitBlocking(walls, 'light'));
+    const points = walls.map(({ p1 }) => ({ x: p1.x + 3, y: p1.y }));
+    for (const clearance of [0.1, 3, 5]) {
+      const clear = clearOfWalls(points, walls, clearance);
+      for (const point of points) {
+        expect(clear(point)).toBe(segments.every((seg) => distToSeg(point.x, point.y, seg) >= clearance));
+      }
+    }
+  });
+
   it('places every light where asking every wall places it', () => {
     const random = rng(23);
     let cases = 0;

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Container, Point, Texture, type Application, type EventSystem, type FederatedPointerEvent, type Ticker } from 'pixi.js';
+import { Container, Point, Texture, Ticker, type Application, type EventSystem, type FederatedPointerEvent } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import { EventEmitter } from '../../../src/app/utils/typedEmitter';
 import { TokenRenderer } from '../../../src/app/pixi/token-renderer';
@@ -95,7 +95,8 @@ function scene(): { app: ReturnType<typeof createInMemoryApp>['app']; store: Ret
   const restoreGraphics = stubJsdomGraphics();
   const { app } = createInMemoryApp({ files: { [ART]: 'hero-bytes' } });
   const events = { domElement: document.createElement('canvas') } as unknown as EventSystem;
-  const viewport = new Viewport({ screenWidth: 800, screenHeight: 600, worldWidth: 2000, worldHeight: 2000, events });
+  // On a ticker of its own that never runs, so a move is taken as it comes (`FrameMoves`).
+  const viewport = new Viewport({ screenWidth: 800, screenHeight: 600, worldWidth: 2000, worldHeight: 2000, events, ticker: new Ticker() });
   const store = createViewAtlasStore(app, `token-places-${Math.random()}`);
   store.getState().setPersistenceEnabled(false);
   store.getState().setMapPath('maps/places.atlasmap');

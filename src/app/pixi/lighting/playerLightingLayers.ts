@@ -1,7 +1,7 @@
 import type { TokenEntity } from '../../types';
 import type { WallSegment } from '../../types/wallTypes';
 import type { FogCoverage } from '../../fog/fogCoverage';
-import { doorMiddle, doorsInSight, mapShownAt } from '../../vision/doorSight';
+import { doorMiddle, doorsInSight, doorsOf, mapShownAt } from '../../vision/doorSight';
 import type { Point } from '../../types/visionTypes';
 import { wallList } from '../../vision/wallList';
 import type { PerceptionOptions } from '../../vision/perception';
@@ -80,7 +80,7 @@ export function playerDoorSight(
   roofed?: (point: Point) => boolean,
 ): ReadonlySet<string> {
   if (!lighting.isEnabled() || fog === null) return NO_DOORS;
-  const list = wallList(walls);
+  const list = doorsOf(wallList(walls));
   const seen = doorsInSight(list, lighting.currentSight(), lighting.ambientLight(), lighting.lightReaches());
   for (const wall of list) {
     if (!seen.has(wall.id)) continue;

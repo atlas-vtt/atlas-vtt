@@ -16,6 +16,11 @@ export function distToSeg(x: number, y: number, [ax, ay, bx, by]: Seg): number {
   return Math.hypot(x - ax - dx * t, y - ay - dy * t);
 }
 
+/** Whether the box around `wall` comes within `margin` of `rect`. */
+export function wallNearRect({ p1, p2 }: WallSegment, [x, y, w, h]: Rect, margin: number): boolean {
+  return Math.max(p1.x, p2.x) >= x - margin && Math.min(p1.x, p2.x) <= x + w + margin && Math.max(p1.y, p2.y) >= y - margin && Math.min(p1.y, p2.y) <= y + h + margin;
+}
+
 /** Whether moving from p to q crosses segment s; leaving a segment one stands on does not count. */
 export function crosses(px: number, py: number, qx: number, qy: number, [ax, ay, bx, by]: Seg): boolean {
   const rx = qx - px, ry = qy - py, sx = bx - ax, sy = by - ay;

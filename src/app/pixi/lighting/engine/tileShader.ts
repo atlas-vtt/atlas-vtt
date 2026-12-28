@@ -52,7 +52,24 @@ out vec4 finalColor;
 ${TILE_CLEARANCE_GLSL}
 ${TRACE_GLSL}
 
-bool coneClear(vec2 p) {
+bool reachesFrom(vec2 p, vec2 t, float c0) {
+  vec2 d = t - p;
+  float len = length(d);
+  if (len < 1e-3) return true;
+  if (c0 < 0.02) return false;
+  if (len <= c0) return true;
+  vec2 dir = d / len;
+  float s = c0;
+  for (int i = 1; i < ${MAX_STEPS}; i++) {
+    float c = clearance(p + dir * s);
+    if (c < 0.02) return false;
+    if (len - s <= c) return true;
+    s += c;
+  }
+  return false;
+}
+
+bool coneClear(vec2 p, float c0) {
   vec2 d = uLight - p;
   float len = length(d);
   if (len < 1e-3) return true;
@@ -60,7 +77,7 @@ bool coneClear(vec2 p) {
   float grow = uFlame / len;
   float s = 0.0;
   for (int i = 0; i < ${MAX_STEPS}; i++) {
-    float c = clearance(p + dir * s);
+    float c = i == 0 ? c0 : clearance(p + dir * s);
     float w = grow * s;
     if (c - w < 0.05) return false;
     float step = (c - w) / (1.0 + grow);
@@ -74,25 +91,28 @@ void main() {
   vec2 p = uTileRect.xy + vUv * uTileRect.zw;
   float vis = 0.0;
   // The tile is a square around the light's reach: its corners beyond it get no light anyway.
-  if (distance(p, uLight) <= uReach && clearance(p) > 0.0) {
-    if (coneClear(p)) vis = 1.0;
-    // The rule counts light from the flame's middle: where that is hidden, the flame's edge
-    // lights nothing, so a shadow's penumbra lies inside the rule's reach, never past it.
-    else if (reaches(p, uLight)) {
-      vec2 dir = normalize(uLight - p + vec2(1e-6));
-      vec2 across = vec2(-dir.y, dir.x) * uFlame;
-      float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
-      int rays = int(uRays);
-      float hit = 0.0;
-      for (int k = 0; k < ${TILE_RAYS}; k++) {
-        if (k >= rays) break;
-        float lo = k > 0 ? uOffsets[k - 1] : -1.0;
-        float hi = k + 1 < rays ? uOffsets[k + 1] : 1.0;
-        float x = uOffsets[k] + jitter * (jitter < 0.0 ? uOffsets[k] - lo : hi - uOffsets[k]);
-        if (reaches(p, uLight + across * x)) hit += 1.0;
+  if (distance(p, uLight) <= uReach) {
+    float c0 = clearance(p);
+    if (c0 > 0.0) {
+      if (coneClear(p, c0)) vis = 1.0;
+      // The rule counts light from the flame's middle: where that is hidden, the flame's edge
+      // lights nothing, so a shadow's penumbra lies inside the rule's reach, never past it.
+      else if (reachesFrom(p, uLight, c0)) {
+        vec2 dir = normalize(uLight - p + vec2(1e-6));
+        vec2 across = vec2(-dir.y, dir.x) * uFlame;
+        float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+        int rays = int(uRays);
+        float hit = 0.0;
+        for (int k = 0; k < ${TILE_RAYS}; k++) {
+          if (k >= rays) break;
+          float lo = k > 0 ? uOffsets[k - 1] : -1.0;
+          float hi = k + 1 < rays ? uOffsets[k + 1] : 1.0;
+          float x = uOffsets[k] + jitter * (jitter < 0.0 ? uOffsets[k] - lo : hi - uOffsets[k]);
+          if (reachesFrom(p, uLight + across * x, c0)) hit += 1.0;
+        }
+        // Half the flame shows on the rule's shadow edge: the penumbra fades to nothing there.
+        vis = max(0.0, 2.0 * hit / float(rays) - 1.0);
       }
-      // Half the flame shows on the rule's shadow edge: the penumbra fades to nothing there.
-      vis = max(0.0, 2.0 * hit / float(rays) - 1.0);
     }
   }
   finalColor = vec4(vis, 0.0, 0.0, 1.0);

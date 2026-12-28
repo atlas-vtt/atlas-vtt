@@ -98,8 +98,10 @@ in vec2 vWorld;
 uniform vec4 uRect;
 uniform float uIsArea;
 uniform vec2 uTileOrigin;
+uniform vec2 uTileTexels;
 uniform float uHasReflection;
 uniform vec2 uReflectOrigin;
+uniform vec2 uReflectTexels;
 uniform float uReflectLevel;
 uniform float uReflectLift;
 uniform sampler2D uTile;
@@ -109,11 +111,11 @@ out vec4 finalColor;
 ${LIGHT_FALLOFF_GLSL}
 void main() {
   ivec2 texel = ivec2(floor((vWorld - uTileOrigin) / uTexel));
-  bool inTile = all(greaterThanEqual(texel, ivec2(0))) && all(lessThan(texel, textureSize(uTile, 0)));
+  bool inTile = all(greaterThanEqual(texel, ivec2(0))) && all(lessThan(texel, ivec2(uTileTexels)));
   float spill = 0.0;
   if (uHasReflection > 0.5) {
     ivec2 bounced = ivec2(floor((vWorld - uReflectOrigin) / uTexel));
-    if (all(greaterThanEqual(bounced, ivec2(0))) && all(lessThan(bounced, textureSize(uReflection, 0)))) spill = uIntensity * uReflectLevel * texelFetch(uReflection, bounced, 0).r;
+    if (all(greaterThanEqual(bounced, ivec2(0))) && all(lessThan(bounced, ivec2(uReflectTexels)))) spill = uIntensity * uReflectLevel * texelFetch(uReflection, bounced, 0).r;
   }
   if (!inTile && spill <= 0.0) discard;
   float direct = 0.0;
