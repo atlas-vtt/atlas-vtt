@@ -11,7 +11,6 @@ import { convertWholeArt, type WholeArt } from '../../../../ringPanel/wholeArt';
 import { cardArt } from '../../../../ringPanel/cardArt';
 import { takeBack } from '../../../../ringPanel/backgroundPicture';
 import { HeldBatchPictures } from './heldBatchPictures';
-import { cardSource } from '../../../../ringPanel/cardShown';
 import { cardVellumSave, paintSavedVellum, withoutLookBackground, writePaintedVellum, type PaintedSavedVellum } from '../../../../ringPanel/vellum/savedVellum';
 import { isAnimatedImageFile } from '../../../../imageProcessing/animatedImages';
 import type { LookArt, LookBackground, TokenLook } from '../../../../tokenLooks/lookTypes';

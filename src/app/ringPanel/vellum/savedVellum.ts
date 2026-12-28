@@ -6,7 +6,7 @@ import { vellumWaits } from '../../tokenLooks/lookVellum';
 import type { LookBackground, TokenLook, Vellum } from '../../tokenLooks/lookTypes';
 import { resolveShownLook } from '../../tokenLooks/resolveLook';
 import { cardRing, ringDefaultsOf, type RingDefaults } from '../cardFrame';
-import { readArt, readingOf, type ArtStill } from './artReadings';
+import { readArt, type ArtStill } from './artReadings';
 import { cardSource } from '../cardShown';
 import { cardVellumChoice, type CardVellumChoice } from './cardVellum';
 import { STORED_VELLUM, storeVellum, vellumPicture, type VellumWriter } from './makeVellum';
