@@ -273,6 +273,7 @@ export class AssetService {
   private readonly folderRenames = new Set<string>();
   private readonly reconciledListeners = new Set<(result: VaultReconciliation) => void>();
   private readonly indexListeners = new Set<() => void>();
+  private cachedTokenAssets: TokenAsset[] | null = null;
   private library: LibrarySync;
   /** Whether the folder the library lives in is out of the vault; see `followLibraryFolder`. */
   private libraryAway = false;
@@ -456,7 +457,7 @@ export class AssetService {
       this.automaticDepth--;
     }
     if (!this.metadata || this.automaticDepth > 0) return;
-    this.library.markDerived(this.metadata, before);
+    if (changed || this.saveCount !== savesBefore || !this.library.migrated) this.library.markDerived(this.metadata, before);
     if (changed || this.saveCount !== savesBefore || this.library.owesWrite) await this.saveMetadata().catch((error: unknown) => this.library.failedByItself(error));
   }
 
@@ -970,6 +971,7 @@ export class AssetService {
   }
 
   private indexChanged(): void {
+    this.cachedTokenAssets = null;
     for (const listener of [...this.indexListeners]) {
       try { listener(); } catch (error) { console.error('[AssetService] An index listener failed:', error); }
     }
@@ -977,11 +979,7 @@ export class AssetService {
 
   private notifyReconciled(result: VaultReconciliation): void {
     for (const listener of this.reconciledListeners) {
-      try {
-        listener(result);
-      } catch (error) {
-        console.error('[AssetService] A vault check listener failed:', error);
-      }
+      try { listener(result); } catch (error) { console.error('[AssetService] A vault check listener failed:', error); }
     }
   }
 
@@ -1390,8 +1388,8 @@ export class AssetService {
 
   /** Every library token, read from the index in memory; none before it was loaded. For menus that open at once. */
   loadedTokenAssets(): TokenAsset[] {
-    const assets = this.metadata ? Object.values(this.metadata.assets) : [];
-    return assets.filter((asset): asset is TokenAsset => asset.type === 'token');
+    if (!this.metadata) return [];
+    return (this.cachedTokenAssets ??= Object.values(this.metadata.assets).filter((asset): asset is TokenAsset => asset.type === 'token'));
   }
 
   /**
@@ -1465,6 +1463,7 @@ export class AssetService {
   private async readLibraryFiles(): Promise<LibraryMergeResult> {
     // Inside the write queue, so no save writes a file while it is read.
     const merged = await this.writes.run(() => this.library.read(this.metadata!));
+    if (merged.changed) this.cachedTokenAssets = null;
     for (const id of merged.changedCollections) this.app.workspace.trigger(COLLECTION_SETTINGS_CHANGED, id);
     if (merged.retryAt !== null) this.checkAgainAt(merged.retryAt);
     return merged;
