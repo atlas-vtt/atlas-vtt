@@ -6,6 +6,7 @@ import { showCurtainPicture } from '../services/playerCurtain';
 import { PlayerWindowService } from '../services/PlayerWindowService';
 import { playerWindowStore } from '../stores/playerWindowStore';
 import { runInBackground } from '../utils/backgroundTask';
+import { getLoadedAtlasView } from './atlasLeaves';
 
 /** The longest side the map is drawn at: a 4K screen's. */
 const MAX_SIDE = 3840;
@@ -19,22 +20,28 @@ const MAX_SIDE = 3840;
 export function showCampaignMapOnCurtain(app: App): () => void {
   const queue = new LatestRequestQueue();
   let stopFollowing: (() => void) | null = null;
+  let shown: HTMLCanvasElement | null = null;
 
   const draw = (): void => {
     runInBackground(queue.run(async (isSuperseded) => {
       const win = PlayerWindowService.getInstance()?.getWindow();
       if (!win) return;
       const side = Math.ceil(Math.max(win.innerWidth, win.innerHeight) * (win.devicePixelRatio || 1));
-      const picture = await campaignMapPicture(app, Math.min(side, MAX_SIDE)).catch((error: unknown) => {
+      // The map is read from its scene's file: fog painted a moment ago has to be in it
+      await getLoadedAtlasView(app)?.atlasStore.flushStorage();
+      const picture = await campaignMapPicture(app, Math.min(side, MAX_SIDE), shown).catch((error: unknown) => {
         console.error('[Atlas] The campaign map could not be shown on the player window:', error);
         return null;
       });
-      if (!isSuperseded() && !win.closed) showCurtainPicture(win.document, picture);
+      if (isSuperseded() || win.closed || picture === shown) return;
+      showCurtainPicture(win.document, picture);
+      shown = picture;
     }), 'Showing the campaign map on the player window');
   };
   const stop = (): void => {
     stopFollowing?.();
     stopFollowing = null;
+    shown = null;
     queue.cancel();
   };
   const follow = (): void => {

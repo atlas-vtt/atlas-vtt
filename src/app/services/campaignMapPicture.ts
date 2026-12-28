@@ -6,6 +6,7 @@ import { getDomHost } from '../host/dom';
 import { showsAnything } from '../online/gm/book/floorShows.ts';
 import { gatedWorldMap, type WorldMapLevel } from '../online/gm/book/worldMapGate.ts';
 import { replayable, type PartlyCovered } from '../online/gm/book/worldMapVeil.ts';
+import { vaultFileStamp } from '../online/gm/vaultImage.ts';
 import { decodeImage, imageMimeType, type DecodedImage } from '../pixi/decodedImage';
 import { fogArtRect } from '../pixi/fog/FogArt';
 import { FogCanvasCompositor } from '../pixi/fog/FogCanvasCompositor';
@@ -56,23 +57,27 @@ async function fogPicture(app: App, look: FogLook): Promise<{ image: DecodedImag
   }
 }
 
-/** Covers `context`, a canvas that shows all of `world`, with the map's fog in its look. */
-async function drawFog(app: App, context: CanvasRenderingContext2D, veil: PartlyCovered, edge: FogEdge, world: ImageSize): Promise<boolean> {
+/**
+ * Covers `context`, a canvas that shows all of `world`, with the map's fog in its look; false where it cannot.
+ * `offset` is where the image begins in the world: its rim is no edge of the fog, which would fade there and show it.
+ */
+async function drawFog(app: App, context: CanvasRenderingContext2D, veil: PartlyCovered, edge: FogEdge, world: ImageSize, offset = { x: 0, y: 0 }): Promise<boolean> {
   const { width, height } = context.canvas;
   const bounds = { x: 0, y: 0, ...world };
+  const map = { ...offset, width: world.width - offset.x, height: world.height - offset.y };
   const fog = new FogCanvasCompositor(bounds, undefined, undefined, undefined, { side: Math.max(width, height), pixels: Infinity });
   let picture: Awaited<ReturnType<typeof fogPicture>> = null;
   try {
     // A lost canvas can come back empty during an await. Draw and copy the mask in one turn.
     picture = await fogPicture(app, veil.look);
-    fog.setEdgeWidth(edge.width, () => bounds);
+    fog.setEdgeWidth(edge.width, () => map);
     if (!fog.composite(replayable(veil.fog))) return false;
     const canvas = fog.getCanvas();
     const fogContext = canvas.getContext('2d');
     if (!fogContext || fogContext.isContextLost()) return false;
     const pattern = picture && fogContext.createPattern(picture.image, 'repeat');
     if (picture && pattern) {
-      const [x, y, artWidth, artHeight] = fogArtRect(picture.look.fit, bounds, picture.image);
+      const [x, y, artWidth, artHeight] = fogArtRect(picture.look.fit, map, picture.image);
       const scale = fog.getScale();
       pattern.setTransform(new DOMMatrix([(artWidth / picture.image.width) * scale, 0, 0, (artHeight / picture.image.height) * scale, x * scale, y * scale]));
       fogContext.globalCompositeOperation = 'source-atop';
@@ -87,18 +92,26 @@ async function drawFog(app: App, context: CanvasRenderingContext2D, veil: Partly
   }
 }
 
+/** What each picture was drawn from. */
+const drawnFrom = new WeakMap<HTMLCanvasElement, string>();
+
 /**
  * The world map of the campaign being played, the first of several, as players may see it: its image
  * with its fog over it, `maxSide` pixels at most along its longer side. Null while no campaign is
  * played, and where it has no world map or none that can be drawn that way (`isDrawable`).
+ * `previous` itself while it would come out the same: most changes of a campaign leave its map alone.
  */
-export async function campaignMapPicture(app: App, maxSide: number): Promise<HTMLCanvasElement | null> {
+export async function campaignMapPicture(app: App, maxSide: number, previous: HTMLCanvasElement | null = null): Promise<HTMLCanvasElement | null> {
   const tree = await gatedWorldMap();
   if (tree === null || tree === 'no-image') return null;
   const first = tree.worlds?.[0] ?? tree.root;
   const level = tree.levels.find(({ key }) => key === first);
   const file = level && fileAt(app, level.image);
   if (!level || !file || !isDrawable(level)) return null;
+  const look = level.veil?.look;
+  const fogArt = look?.kind === 'picture' ? vaultFileStamp(app, look.path) : null;
+  const inputs = JSON.stringify([maxSide, vaultFileStamp(app, file.path), file.path, level.stretch, level.veil?.fog, look, fogArt, tree.fogEdge]);
+  if (previous && drawnFrom.get(previous) === inputs) return previous;
 
   const service = MosaicCanvasService.forApp(app);
   const opened = await service.open(file);
@@ -116,7 +129,8 @@ export async function campaignMapPicture(app: App, maxSide: number): Promise<HTM
     } finally {
       image.close();
     }
-    if (level.veil && !await drawFog(app, context, level.veil, tree.fogEdge ?? readFogEdge(undefined), world)) return null;
+    if (level.veil && !await drawFog(app, context, level.veil, tree.fogEdge ?? readFogEdge(undefined), world, level.stretch.offset)) return null;
+    drawnFrom.set(canvas, inputs);
     return canvas;
   } finally {
     service.close(opened.handle);

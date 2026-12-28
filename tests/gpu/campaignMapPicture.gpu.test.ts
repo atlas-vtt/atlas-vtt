@@ -101,6 +101,24 @@ describe('the campaign map on the curtain', () => {
     expect(await campaignMapPicture(app, 1000)).toBeNull();
   });
 
+  it('keeps fog that ends at the rim of a fitted image whole there, however soft its edge', async () => {
+    const stretch = { ...NO_STRETCH, offset: { x: 200, y: 100 } };
+    const veil = fogged({ objects: { fog: { paint: fogRectangle({ x: 200, y: 100, width: SIZE.width / 2, height: SIZE.height }) } } });
+    played({ root: 'world', levels: [level({ stretch, veil })], fogEdge: { style: 'soft', width: 60 } });
+    const picture = await campaignMapPicture(app, 1000);
+    expect([0.202, 0.3, 0.9].map((x) => at(picture, x, 0.6))).toEqual([BLACK, BLACK, GREEN]);
+  });
+
+  it('is the same picture while nothing it shows changed, and another once its fog did', async () => {
+    played(tree(level()));
+    const open = await campaignMapPicture(app, 800);
+    played(tree(level({ title: 'Renamed' })));
+    expect(await campaignMapPicture(app, 800, open)).toBe(open);
+    played(tree(level({ veil: fogged() })));
+    const covered = await campaignMapPicture(app, 800, open);
+    expect([at(open, 0.1), at(covered, 0.1)]).toEqual([RED, BLACK]);
+  });
+
   it('discards the picture if the fog canvas loses its pixels', async () => {
     played(tree(level({ veil: fogged() })));
     const composite = FogCanvasCompositor.prototype.composite;

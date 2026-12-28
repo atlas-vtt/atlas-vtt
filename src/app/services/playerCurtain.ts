@@ -4,7 +4,7 @@ import { EASE_CONTROL_POINTS, MOTION_NORMAL_MS, prefersReducedMotion } from '../
 
 /** Set on the player window's body while the curtain is down (`player-window.scss`). */
 export const PLAYER_CURTAIN_CLASS = 'atlas-player-window--curtain';
-/** The sheet, black without a picture, over everything in the player window, the image and loot handouts included. */
+/** The sheet, black without a picture, over everything in the player window but an image handed out. */
 const CURTAIN_CLASS = 'atlas-player-curtain';
 /** What the sheet shows instead of black (`showCurtainPicture`). */
 const PICTURE_CLASS = 'atlas-player-curtain__picture';

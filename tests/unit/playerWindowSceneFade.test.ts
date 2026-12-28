@@ -184,18 +184,23 @@ describe('letting frozen players follow the GM again', () => {
 });
 
 describe('a change of the presented scene', () => {
-  it('dips through black when the campaign map is still on the lifting curtain', () => {
+  it('dips through black when the campaign map is still on the lifting curtain', async () => {
     const { service, next, sheetDown, at } = openWindow();
     at(0);
     service.setCurtain(true);
     const doc = service.getWindow()!.document;
     const picture = doc.createElement('canvas');
+    // Fades that end at once: Motion hears of the end through `onfinish`
+    vi.spyOn(Element.prototype, 'animate').mockImplementation(() => ({
+      cancel: vi.fn(), pause: vi.fn(), play: vi.fn(), commitStyles: vi.fn(),
+      set onfinish(ended: (() => void) | null) { queueMicrotask(() => ended?.()); },
+    }) as unknown as Animation);
     showCurtainPicture(doc, picture);
     service.setCurtain(false);
     expect(picture.isConnected).toBe(true);
     service.presentCanvas(next, 'scene-b', 'scene-b.atlasmap');
+    await vi.waitFor(() => expect(picture.isConnected).toBe(false));
     expect(sheetDown()).toBe(true);
-    expect(picture.isConnected).toBe(false);
   });
 
   it('dips to black, keeps the old frame until it is, and lifts on the new scene', () => {

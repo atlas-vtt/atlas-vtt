@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { App } from 'obsidian';
+import { ATLAS_VIEW_TYPE } from '../../src/app/atlasViewType';
+import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { setWorldMapGate } from '../../src/app/online/gm/book/worldMapGate';
 import { showCampaignMapOnCurtain } from '../../src/app/plugin/curtainCampaignMap';
 import { campaignMapPicture } from '../../src/app/services/campaignMapPicture';
@@ -12,20 +13,29 @@ vi.mock('../../src/app/services/campaignMapPicture', () => ({ campaignMapPicture
 
 const drawn = vi.mocked(campaignMapPicture);
 const shown = (): HTMLCanvasElement | undefined => [...document.querySelectorAll<HTMLCanvasElement>('.atlas-player-curtain canvas')].at(-1);
-const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const settled = (): Promise<void> => wait(20);
 
 describe('the campaign map while the curtain is down', () => {
   let mapChanged: () => void = () => undefined;
   let stop: () => void = () => undefined;
+  const steps: string[] = [];
 
   beforeEach(() => {
     vi.spyOn(PlayerWindowService, 'getInstance').mockReturnValue({ getWindow: () => window } as unknown as PlayerWindowService);
     window.matchMedia = vi.fn().mockReturnValue({ matches: true });
     setWorldMapGate({ worldMap: async () => null, onChange: (listener) => { mapChanged = listener; return () => { mapChanged = () => undefined; }; } });
-    drawn.mockReset().mockImplementation(async () => document.createElement('canvas'));
+    steps.length = 0;
+    drawn.mockReset().mockImplementation(async () => {
+      steps.push('read');
+      return document.createElement('canvas');
+    });
     showPlayerCurtain(document, false);
     playerWindowStore.setState({ isOpen: true });
-    stop = showCampaignMapOnCurtain({} as App);
+    const { app } = createInMemoryApp();
+    const view = { getViewType: () => ATLAS_VIEW_TYPE, atlasStore: { flushStorage: async () => { await wait(1); steps.push('saved'); } } };
+    vi.mocked(app.workspace.getLeavesOfType).mockReturnValue([{ view } as never]);
+    stop = showCampaignMapOnCurtain(app);
   });
 
   afterEach(() => {
@@ -34,6 +44,25 @@ describe('the campaign map while the curtain is down', () => {
     resetPlayerWindowStore();
     document.body.replaceChildren();
     vi.restoreAllMocks();
+  });
+
+  it('is read once the open scene is saved, so fog painted a moment ago is on it', async () => {
+    playerWindowStore.setState({ curtain: true });
+    await vi.waitFor(() => expect(drawn).toHaveBeenCalled());
+    expect(steps).toEqual(['saved', 'read']);
+  });
+
+  it('stays as it is, without a fade, while the picture is the same', async () => {
+    playerWindowStore.setState({ curtain: true });
+    await vi.waitFor(() => expect(shown()).toBeDefined());
+    const picture = shown()!;
+    const added = vi.spyOn(Element.prototype, 'appendChild');
+    drawn.mockImplementation(async (_app, _side, previous) => previous ?? null);
+    mapChanged();
+    await vi.waitFor(() => expect(drawn).toHaveBeenCalledTimes(2));
+    await settled();
+    expect(shown()).toBe(picture);
+    expect(added).not.toHaveBeenCalled();
   });
 
   it('is drawn when the curtain falls, and not before', async () => {
