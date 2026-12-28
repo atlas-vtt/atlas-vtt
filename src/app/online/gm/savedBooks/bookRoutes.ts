@@ -1,10 +1,11 @@
-import { field, type Http } from '../../../account/http.ts';
+import { field, type Http, type HttpResponse } from '../../../account/http.ts';
 import type { SaveBookRequest } from '../../protocol/index.ts';
 
 /**
- * What became of a request about players' saved books: the server took it, it is to be tried again later
- * (not reached, busy, signed out, a player its roster does not name yet), or this server never takes it: one
- * from before saved books (404, 405), or a table it does not know for this account.
+ * What became of a saved book sent: the server took it, it is to be tried again later (not reached, busy,
+ * signed out, a player its roster does not name yet), or this table's books are never taken: a server from
+ * before saved books (404, 405), or one that takes no more of this table's (409: the table is over there,
+ * its books were deleted, or its code is another account's).
  */
 export type BookAnswer = 'taken' | 'later' | 'never';
 
@@ -16,34 +17,43 @@ export interface BookAccount {
   signedOutByServer(): void;
 }
 
-function answerOf(status: number, json: unknown): BookAnswer {
-  if (status >= 200 && status < 300) return 'taken';
-  return (status === 404 && field(json, 'error') !== 'unknown-player') || status === 405 ? 'never' : 'later';
+const isTaken = (status: number): boolean => status >= 200 && status < 300;
+
+function answerOf({ status, json }: HttpResponse): BookAnswer {
+  if (isTaken(status)) return 'taken';
+  return status === 409 || status === 405 || (status === 404 && field(json, 'error') !== 'unknown-player') ? 'never' : 'later';
 }
 
 /** The table server's routes for players' saved books, with the account's token in the `Authorization` header as `/api/tables` has it. */
 export class BookRoutes {
   constructor(private readonly http: Http, private readonly origin: string, private readonly account: BookAccount) {}
 
-  /** Saves a player's book at the table of `code`. */
-  save(code: string, player: string, { book }: SaveBookRequest): Promise<BookAnswer> {
-    return this.call('PUT', `/api/tables/${code}/books/${player}`, { book });
+  /** Saves a player's book at the table of `code`, for the running table the request names. */
+  async save(code: string, player: string, request: SaveBookRequest): Promise<BookAnswer> {
+    const answer = await this.call('PUT', `/api/tables/${code}/books/${player}`, { table: request.table, book: request.book });
+    return answer === null ? 'later' : answerOf(answer);
   }
 
-  /** Deletes a player's saved book at the table of `code`, or every book saved there. */
-  remove(code: string, player?: string): Promise<BookAnswer> {
-    return this.call('DELETE', `/api/tables/${code}/books${player === undefined ? '' : `/${player}`}`);
+  /**
+   * Deletes a player's saved book at the table of `code`, or every book saved there; true where nothing is
+   * left to ask: the server did it (also where nothing was), or keeps no books (404, 405). The server says
+   * whose a code is: one of another account's (409) waits for that account.
+   */
+  async remove(code: string, player?: string): Promise<boolean> {
+    const answer = await this.call('DELETE', `/api/tables/${code}/books${player === undefined ? '' : `/${player}`}`);
+    return answer !== null && (isTaken(answer.status) || answer.status === 404 || answer.status === 405);
   }
 
-  private async call(method: 'PUT' | 'DELETE', path: string, json?: Readonly<Record<string, unknown>>): Promise<BookAnswer> {
+  /** The server's answer; null where it was not asked (signed out) or not reached. */
+  private async call(method: 'PUT' | 'DELETE', path: string, json?: Readonly<Record<string, unknown>>): Promise<HttpResponse | null> {
     const token = this.account.token();
-    if (token === null) return 'later';
+    if (token === null) return null;
     try {
-      const { status, json: answer } = await this.http({ url: `${this.origin}${path}`, method, authorization: `Bearer ${token}`, ...(json !== undefined && { json }) });
-      if (status === 401) this.account.signedOutByServer();
-      return answerOf(status, answer);
+      const answer = await this.http({ url: `${this.origin}${path}`, method, authorization: `Bearer ${token}`, ...(json !== undefined && { json }) });
+      if (answer.status === 401) this.account.signedOutByServer();
+      return answer;
     } catch {
-      return 'later';
+      return null;
     }
   }
 }

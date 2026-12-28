@@ -397,7 +397,7 @@ describe('a new link', () => {
     let deletes: readonly BookDelete[] = [];
     const lastToldAtDelete: (string | undefined)[] = [];
     const stopDeletes = keepBookDeletes(
-      { token: () => 'tok', id: () => 'one', signedOutByServer: () => undefined },
+      { token: () => 'tok', signedOutByServer: () => undefined },
       { read: () => deletes, write: (next) => void (deletes = next) },
       () => Promise.resolve({ status: 204, json: void lastToldAtDelete.push(told().at(-1)?.t) }),
       { now: () => 0, setTimer: () => 0, clearTimer: () => undefined },

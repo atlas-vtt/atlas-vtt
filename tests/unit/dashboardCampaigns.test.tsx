@@ -311,7 +311,7 @@ describe('a played campaign', () => {
     let deletes: readonly BookDelete[] = [];
     const playedAtDelete: (string | null)[] = [];
     const stop = keepBookDeletes(
-      { token: () => 'tok', id: () => 'one', signedOutByServer: () => undefined },
+      { token: () => 'tok', signedOutByServer: () => undefined },
       { read: () => deletes, write: (next) => void (deletes = next) },
       () => Promise.resolve({ status: 204, json: void playedAtDelete.push(play.playing()) }),
       { now: () => 0, setTimer: () => 0, clearTimer: () => undefined },
