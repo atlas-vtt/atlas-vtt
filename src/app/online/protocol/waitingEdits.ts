@@ -1,4 +1,5 @@
 import { writeStamp, type WriteOutcome, type WriteStamp } from './bookTaken.ts';
+import { isAt } from './bookTold.ts';
 import { PLAYER_ID_PATTERN } from './identity.ts';
 import { SECRET_PATTERN } from './relay.ts';
 import { isRecord } from './shape.ts';
@@ -31,10 +32,14 @@ export interface WaitingWrite {
   readonly needs?: readonly number[];
 }
 
-/** What became of a write, for good. */
+/**
+ * What became of a write, for good. `at`: how new a book of the GM's is that holds it (`Told`), as the GM's Atlas said
+ * it with the settling.
+ */
 export interface SettledWrite {
   readonly id: number;
   readonly outcome: WriteOutcome;
+  readonly at: number;
 }
 
 /** The body of `POST /api/tables/<code>/waiting`: a key that reads the player's book. `have`: the `rev` the page holds. */
@@ -49,18 +54,16 @@ export interface ReadWaitingRequest {
  * not settled, by number: they stay as they are until it does. `settled`: what became of writes since the
  * queue was last saved. `queue`: the page's own, null where there is none; left out where `have` is `rev`.
  *
- * A page works on the queue only over a book of the GM's that holds all that was settled, else it would
- * have to guess it. `made`: the highest number the GM's Atlas settled, 0 for none: a whole book it sends
- * holds that where its own `made` is as high. `bookAt`: the `savedAt` from which a saved book does; null
- * while none such was saved.
+ * A page works on the queue only over a book of the GM's whose `at` (`Told`) is no lower than that of every
+ * settling, and of every book the queue was worked on or added to over, which the page keeps in its queue:
+ * else it would have to guess what Atlas made of a write, or hold an entry against a book older than the one
+ * it was made on.
  */
 export interface WaitingAnswer {
   readonly rev: number;
   readonly lastId: number;
   readonly handed: readonly number[];
   readonly settled: readonly SettledWrite[];
-  readonly made: number;
-  readonly bookAt: number | null;
   readonly queue?: unknown;
 }
 
@@ -95,20 +98,26 @@ export interface CollectedPlayer {
 
 /**
  * The answer to a `CollectWaitingRequest`. `more`: other players' writes did not fit and are to be collected
- * once these are settled. `made`: by player, the highest number settled so far (`WaitingAnswer.made`), left out
- * for none: whatever its books hold now, the GM's Atlas goes on from there.
+ * once these are settled. `at`: by player with a saved book, the highest `at` (`Told`) the relay was told with
+ * their saved books and settlings, left out for none: a GM's Atlas whose clock was behind the one that said it
+ * goes on above it, so no book it sends looks older than one before.
  */
 export interface CollectedWaiting {
   readonly players: readonly CollectedPlayer[];
-  readonly made: Readonly<Record<string, number>>;
+  readonly at: Readonly<Record<string, number>>;
   readonly more?: true;
 }
 
-/** The body of `POST /api/tables/<code>/waiting/settle`: what became of writes the GM's Atlas was handed, sent once what they changed is on its disk. */
+/**
+ * The body of `POST /api/tables/<code>/waiting/settle`: what became of writes the GM's Atlas was handed, sent once
+ * what they changed is on its disk. `at`: a number of the player's (`Told`) taken after that, which every book that
+ * holds them has at least.
+ */
 export interface SettleWaitingRequest {
   readonly table: string;
   readonly player: string;
-  readonly settled: readonly SettledWrite[];
+  readonly at: number;
+  readonly settled: readonly Pick<SettledWrite, 'id' | 'outcome'>[];
 }
 
 const OUTCOMES: readonly unknown[] = ['taken', 'refused', 'both'];
@@ -132,8 +141,13 @@ function waitingWrite(value: unknown): WaitingWrite | null {
   return stamp === null || needs === null ? null : { id, edit: { ...value.edit, ...stamp }, ...(needs.length > 0 && { needs }) };
 }
 
-function settledWrite(value: unknown): SettledWrite | null {
+function outcomeOf(value: unknown): Pick<SettledWrite, 'id' | 'outcome'> | null {
   return isRecord(value) && isWriteId(value.id) && OUTCOMES.includes(value.outcome) ? { id: value.id, outcome: value.outcome as WriteOutcome } : null;
+}
+
+function settledWrite(value: unknown): SettledWrite | null {
+  const outcome = outcomeOf(value);
+  return outcome !== null && isRecord(value) && isAt(value.at) ? { ...outcome, at: value.at } : null;
 }
 
 /** Writes with numbers that rise; null for anything else. */
@@ -162,9 +176,9 @@ export function parseCollectWaiting(value: unknown): CollectWaitingRequest | nul
 }
 
 export function parseSettleWaiting(value: unknown): SettleWaitingRequest | null {
-  if (!isRecord(value) || !isTable(value.table) || typeof value.player !== 'string' || !PLAYER_ID_PATTERN.test(value.player)) return null;
-  const settled = listOf(value.settled, settledWrite);
-  return settled === null ? null : { table: value.table, player: value.player, settled };
+  if (!isRecord(value) || !isTable(value.table) || typeof value.player !== 'string' || !PLAYER_ID_PATTERN.test(value.player) || !isAt(value.at)) return null;
+  const settled = listOf(value.settled, outcomeOf);
+  return settled === null ? null : { table: value.table, player: value.player, at: value.at, settled };
 }
 
 /** The relay's answer as the page reads it; null for anything malformed. The queue is the page's own to read. */
@@ -172,8 +186,8 @@ export function parseWaitingAnswer(value: unknown): WaitingAnswer | null {
   if (!isRecord(value) || !isCount(value.rev) || !isCount(value.lastId)) return null;
   const handed = listOf(value.handed, (id) => (isWriteId(id) ? id : null));
   const settled = listOf(value.settled, settledWrite, Infinity);
-  if (handed === null || settled === null || !rises(handed) || !isCount(value.made) || !(value.bookAt === null || isCount(value.bookAt))) return null;
-  return { rev: value.rev, lastId: value.lastId, handed, settled, made: value.made, bookAt: value.bookAt, ...('queue' in value && { queue: value.queue }) };
+  if (handed === null || settled === null || !rises(handed)) return null;
+  return { rev: value.rev, lastId: value.lastId, handed, settled, ...('queue' in value && { queue: value.queue }) };
 }
 
 /** What was collected as the GM's Atlas reads it: a player whose writes do not read is left out, and stays to be collected. */
@@ -183,6 +197,6 @@ export function parseCollectedWaiting(value: unknown): CollectedWaiting | null {
     const writes = isRecord(entry) && typeof entry.player === 'string' && PLAYER_ID_PATTERN.test(entry.player) ? writesOf(entry.writes) : null;
     return writes === null ? [] : [{ player: (entry as { player: string }).player, writes }];
   });
-  const made = Object.fromEntries(Object.entries(isRecord(value.made) ? value.made : {}).filter((entry): entry is [string, number] => PLAYER_ID_PATTERN.test(entry[0]) && isWriteId(entry[1])));
-  return { players, made, ...(value.more === true && { more: true as const }) };
+  const at = Object.fromEntries(Object.entries(isRecord(value.at) ? value.at : {}).filter((entry): entry is [string, number] => PLAYER_ID_PATTERN.test(entry[0]) && isAt(entry[1])));
+  return { players, at, ...(value.more === true && { more: true as const }) };
 }

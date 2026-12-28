@@ -14,14 +14,16 @@ export interface WaitingEditsPorts extends Timers {
   whenReady(run: () => void): void;
   /** Makes a write that waited for `player` as one of theirs; `done` hears what became of it. */
   write(player: string, edit: WaitingWrite['edit'], done: (outcome: TakenOutcome) => void): void;
-  /** The books hold what waited for `player` up to the write `made`: true where they did not before. */
-  settledTo(player: string, made: number): boolean;
-  /** The page of `player` is to have their whole book, which holds more of what waited than the last. */
+  /** A new number of how new `player`'s book is (`ToldCount.next`): every book of theirs sent or saved from now on holds what was made so far. */
+  at(player: string): number;
+  /** The server was told `at` of `player` before: what is told of their book from now on goes above it; true where it would not have (`ToldCount.above`). */
+  above(player: string, at: number): boolean;
+  /** The page of `player` is to have their whole book, which is newer than the last. */
   sendAnew(player: string): void;
   /** Settles once everything written is on disk. */
   written(): Promise<void>;
   collect(): Promise<CollectAnswer>;
-  settle(player: string, settled: readonly SettledWrite[]): Promise<BookAnswer>;
+  settle(player: string, at: number, settled: readonly Pick<SettledWrite, 'id' | 'outcome'>[]): Promise<BookAnswer>;
 }
 
 /**
@@ -69,7 +71,7 @@ export class WaitingEdits {
         else {
           more = answer.more === true;
           const isMaking = new Set(answer.players.map(({ player }) => player));
-          for (const [player, made] of Object.entries(answer.made)) if (this.ports.settledTo(player, made) && !isMaking.has(player)) this.ports.sendAnew(player);
+          for (const [player, at] of Object.entries(answer.at)) if (this.ports.above(player, at) && !isMaking.has(player)) this.ports.sendAnew(player);
           for (const { player, writes } of answer.players) {
             whole = (await this.make(player, writes)) && whole;
             if (this.goesOn(player)) this.ports.sendAnew(player);
@@ -86,7 +88,7 @@ export class WaitingEdits {
 
   /** Makes a player's writes in their order, and tells the server what became of them once that is on disk; true where it was told of every one. */
   private async make(player: string, writes: readonly WaitingWrite[]): Promise<boolean> {
-    const told: SettledWrite[] = [];
+    const told: Pick<SettledWrite, 'id' | 'outcome'>[] = [];
     const failed = new Set<number>();
     for (const { id, edit, needs = [] } of writes) {
       if (!this.goesOn(player)) return false;
@@ -100,7 +102,6 @@ export class WaitingEdits {
         if (told.length > 0) await this.settle(player, told);
         return false;
       }
-      this.ports.settledTo(player, id);
       if (outcome !== 'taken') failed.add(id);
       told.push({ id, outcome });
       // A crash after the next write would else leave this one taken.
@@ -109,10 +110,11 @@ export class WaitingEdits {
     return told.length === 0 || this.settle(player, told);
   }
 
-  private async settle(player: string, settled: readonly SettledWrite[]): Promise<boolean> {
+  /** Tells the server what became of writes once that is on disk, with a number every book that holds it has from then on. */
+  private async settle(player: string, settled: readonly Pick<SettledWrite, 'id' | 'outcome'>[]): Promise<boolean> {
     await this.ports.written();
     if (!this.goesOn(player)) return false;
-    const answer = await this.ports.settle(player, settled);
+    const answer = await this.ports.settle(player, this.ports.at(player), settled);
     if (answer === 'never') this.stop();
     return answer === 'taken';
   }

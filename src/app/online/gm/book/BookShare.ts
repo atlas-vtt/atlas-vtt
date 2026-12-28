@@ -350,10 +350,10 @@ export class BookShare {
     if (statblock) this.sendStatblock(player, drawn);
   }
 
-  /** The player's statblock, which their page holds until their next book. */
-  private sendStatblock(player: string, drawn: DrawnStatblock): void {
+  /** The player's statblock, which their page holds until their next book; `at`: that of the book it follows. */
+  private sendStatblock(player: string, drawn: DrawnStatblock, at?: number): void {
     this.statblocks.sent(player, this.characters.of(player), drawn);
-    this.ports.send(statblockMessage(drawn), player);
+    this.ports.send(statblockMessage(drawn, at), player);
   }
 
   /** A player's statblock edit was taken: they are sent their statblock again, also where it reads as before unless their page shows what it was sent (`asSent`). */
@@ -372,14 +372,14 @@ export class BookShare {
     this.owed.sent(player);
     this.ports.send(opened.book, player);
     // The page clears its statblock with every book and waits for the word on it: one follows, or that there is none.
-    if (opened.statblock !== null) this.sendStatblock(player, opened.statblock);
+    if (opened.statblock !== null) this.sendStatblock(player, opened.statblock, opened.book.at);
     else this.statblocks.sent(player, this.characters.of(player), null);
   }
 
   /** What opens `player`'s book on a page, of this world map and these quests. */
   private opening(player: string, worldMap: WorldMapFile | null, quests: readonly BookQuest[]): BookOpening {
     const character = this.characters.of(player);
-    return bookOpening({ character, kept: character === null ? EMPTY_BOOK : this.shelf.of(character.key), writings: this.writer.writingsOf(player, character), writingBooks: this.writingBooks.of(player, character), worldMap, quests, drawn: this.rests.withRest(character, this.statblocks.of(character)), taken: this.shelf.of(ownBookOf(player)).taken, made: this.writes.madeOf(player) });
+    return bookOpening({ character, kept: character === null ? EMPTY_BOOK : this.shelf.of(character.key), writings: this.writer.writingsOf(player, character), writingBooks: this.writingBooks.of(player, character), worldMap, quests, drawn: this.rests.withRest(character, this.statblocks.of(character)), taken: this.shelf.of(ownBookOf(player)).taken, at: (reading) => this.ports.bookAt(player, reading) });
   }
 
   /** Sends `player`, where they are at the table, their whole book as it is now. */

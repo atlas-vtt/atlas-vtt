@@ -14,6 +14,7 @@ import {
   parseBookAbilityMessage, parseBookFieldMessage, parseBookListMessage, parseBookRefillMessage, type BookAbilityMessage, type BookFieldMessage, type BookListMessage, type BookRefillMessage,
 } from './bookStatblockEdits.ts';
 import { parseBookTaken, parseTakenWrites, type BookTaken, type TakenWrites } from './bookTaken.ts';
+import { withAt, type Told } from './bookTold.ts';
 import { MAX_SCENE_ID } from './moves.ts';
 import { isRecord } from './shape.ts';
 import { TOKEN_ID_PATTERN } from './tokens.ts';
@@ -34,6 +35,7 @@ export * from './bookStatblock.ts';
 export * from './bookStatblockEdits.ts';
 export * from './bookStatblockFields.ts';
 export * from './bookTaken.ts';
+export * from './bookTold.ts';
 export * from './bookWriteBase.ts';
 export * from './writingShare.ts';
 export * from './questText.ts';
@@ -67,18 +69,19 @@ export interface PlayerBook {
  * Sent to one player: their book whole, the character alone once only it changed, an item just
  * handed over, their character's statblock, another part alone (`BookPartMessage`), the party's
  * inventory (`PartyMessage`), what others share (`BookSharedMessage`), or the GM's answer to a
- * numbered write (`BookTaken`) or their rest request.
+ * numbered write (`BookTaken`) or their rest request. Those that change what the page holds of the
+ * book say how new that is (`Told`).
  */
 export type BookMessage =
   /** `taken`: the last write of each of the player's devices, and what became of it. */
-  | { readonly t: 'book'; readonly book: PlayerBook; readonly taken?: TakenWrites; readonly made?: number }
-  | { readonly t: 'book-sheet'; readonly character: BookCharacter | null }
-  | { readonly t: 'book-item'; readonly item: BookItem }
-  | BookStatblockMessage
-  | BookPartMessage
-  | PartyMessage
+  | Told<{ readonly t: 'book'; readonly book: PlayerBook; readonly taken?: TakenWrites }>
+  | Told<{ readonly t: 'book-sheet'; readonly character: BookCharacter | null }>
+  | Told<{ readonly t: 'book-item'; readonly item: BookItem }>
+  | Told<BookStatblockMessage>
+  | Told<BookPartMessage>
+  | Told<PartyMessage>
   | BookSharedMessage
-  | BookTaken
+  | Told<BookTaken>
   | BookRestAnswer | BookRestCall;
 
 /**
@@ -137,11 +140,16 @@ export function parsePlayerBook(value: unknown): PlayerBook | null {
   return { character, worldMap, items, notes, pins, quests, purse, slots, equipped: settledEquipped(equipped, slots, items) };
 }
 
-/** A book message as the page reads it, or null for anything malformed. */
+/** A book message as the page reads it, with how new it is where it says that (`Told`), or null for anything malformed. */
 export function parseBookMessage(value: Record<string, unknown>): BookMessage | null {
+  const message = bookMessageOf(value);
+  return message === null ? null : withAt(message, value);
+}
+
+function bookMessageOf(value: Record<string, unknown>): BookMessage | null {
   if (value.t === 'book') {
     const book = parsePlayerBook(value.book);
-    return book === null ? null : { t: 'book', book, ...(value.taken !== undefined && { taken: parseTakenWrites(value.taken) }), ...(Number.isSafeInteger(value.made) && { made: value.made as number }) };
+    return book === null ? null : { t: 'book', book, ...(value.taken !== undefined && { taken: parseTakenWrites(value.taken) }) };
   }
   if (value.t === 'book-sheet') {
     const character = parseBookCharacter(value.character);

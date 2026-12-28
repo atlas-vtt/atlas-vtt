@@ -46,7 +46,7 @@
  *     - an ability or item is posted to the log for the players and the GM it names (`LOG_POST_READERS_GM_LEVEL`: `to` of `log-post` and of the `post` entry).
  *     - a purse holds up to 20 currencies instead of 6 (`PURSE_ROWS_GM_LEVEL`).
  *     - a note or pin is shared with the GM and players by name (`WRITING_READERS_GM_LEVEL`: a list in `book-share`), each reader is sent only what is shared with them, and a page is told the campaign's other players (`book-shared` with `players`).
- *     - what players change in their books while no table is open waits on the relay, and the GM's Atlas collects it there, also for players who are away (`WAITING_EDITS_GM_LEVEL`).
+ *     - what players change in their books while no table is open waits on the relay, and the GM's Atlas collects it there, also for players who are away (`WAITING_EDITS_GM_LEVEL`), and says how new what it tells a page of its player's book is (`Told`: `at`).
  */
 export const GM_LEVEL = 21;
 

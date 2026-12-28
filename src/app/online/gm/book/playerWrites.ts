@@ -32,8 +32,6 @@ export class PlayerWrites {
   private early: { readonly from: string; readonly body: Body }[] | null = [];
   /** What waits for the first pass. */
   private readonly whenRead: (() => void)[] = [];
-  /** By player, the highest number of a write that waited on the server and is settled (`WaitingAnswer.made`). */
-  private readonly made = new Map<string, number>();
   /** The number of the write under way of each device, as one into a character's note. */
   private readonly underWay = new Map<string, number>();
 
@@ -74,18 +72,6 @@ export class PlayerWrites {
       done(outcome);
       if (outcome === 'refused' || outcome === 'both') this.ports.owe(from);
     }, true, true);
-  }
-
-  /** The books hold what waited on the server for `player` up to the number `made`: true where that is more than before. */
-  settledTo(player: string, made: number): boolean {
-    if (made <= (this.madeOf(player) ?? 0)) return false;
-    this.made.set(player, made);
-    return true;
-  }
-
-  /** How far the books hold what waited on the server for `player` (`settledTo`); undefined where nothing ever did. */
-  madeOf(player: string): number | undefined {
-    return this.made.get(player);
   }
 
   private write(from: string, body: Body, told: (outcome: TakenOutcome) => void, mayWrite?: boolean, waited = false): void {

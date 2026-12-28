@@ -7,8 +7,8 @@ interface Kept {
   open: WaitingWrite[];
   handed: WaitingWrite[];
   settled: SettledWrite[];
-  /** The highest number settled. */
-  made: number;
+  /** The highest `at` it was told with a settling or a saved book. */
+  at: number;
 }
 
 /** A request to the relay as Obsidian makes it. */
@@ -51,7 +51,7 @@ export class WaitingRelay {
   /** The relay as it stands now, apart from this one. */
   copy(): WaitingRelay {
     const copy = new WaitingRelay();
-    for (const [player, { open, handed, settled, made }] of this.players) copy.players.set(player, { open: [...open], handed: [...handed], settled: [...settled], made });
+    for (const [player, { open, handed, settled, at }] of this.players) copy.players.set(player, { open: [...open], handed: [...handed], settled: [...settled], at });
     copy.perCollect = this.perCollect;
     return copy;
   }
@@ -61,7 +61,7 @@ export class WaitingRelay {
     const route = /\/waiting\/(collect|settle)$/.exec(request.url)?.[1];
     if (route === undefined || request.method !== 'POST') return null;
     if (this.status !== null) return { status: this.status, json: null };
-    const body = JSON.parse(typeof request.body === 'string' ? request.body : '{}') as { player?: string; settled?: SettledWrite[] };
+    const body = JSON.parse(typeof request.body === 'string' ? request.body : '{}') as { player?: string; at?: number; settled?: Pick<SettledWrite, 'id' | 'outcome'>[] };
     if (route === 'collect') {
       this.asked.push('collect');
       const answer = this.collect();
@@ -71,12 +71,13 @@ export class WaitingRelay {
     this.asked.push(`settle ${body.player} ${(body.settled ?? []).map(({ id, outcome }) => `${id}:${outcome}`).join(' ')}`);
     this.step('settle-before');
     const kept = this.kept(body.player ?? '');
+    const at = body.at ?? Number.NaN;
     for (const told of body.settled ?? []) {
-      const at = kept.handed.findIndex(({ id }) => id === told.id);
-      if (at < 0) continue;
-      kept.handed.splice(at, 1);
-      kept.settled.push(told);
-      kept.made = Math.max(kept.made, told.id);
+      const place = kept.handed.findIndex(({ id }) => id === told.id);
+      if (place < 0) continue;
+      kept.handed.splice(place, 1);
+      kept.settled.push({ ...told, at });
+      kept.at = Math.max(kept.at, at);
     }
     // One that needs a write not taken goes with it, handed or not.
     const failed = new Set(kept.settled.filter(({ outcome }) => outcome !== 'taken').map(({ id }) => id));
@@ -85,27 +86,27 @@ export class WaitingRelay {
         if (!(write.needs ?? []).some((need) => failed.has(need))) continue;
         failed.add(write.id);
         list.splice(list.indexOf(write), 1);
-        kept.settled.push({ id: write.id, outcome: 'both' });
+        kept.settled.push({ id: write.id, outcome: 'both', at });
       }
     }
     this.step('settle');
     return { status: 204, json: null };
   }
 
-  private collect(): { players: { player: string; writes: WaitingWrite[] }[]; made: Record<string, number>; more?: true } {
+  private collect(): { players: { player: string; writes: WaitingWrite[] }[]; at: Record<string, number>; more?: true } {
     const waiting = [...this.players].filter(([, { open, handed }]) => open.length + handed.length > 0);
     const named = waiting.slice(0, this.perCollect).map(([player, kept]) => {
       kept.handed.push(...kept.open.splice(0));
       return { player, writes: [...kept.handed] };
     });
-    const made = Object.fromEntries([...this.players].filter(([, kept]) => kept.made > 0).map(([player, kept]) => [player, kept.made]));
-    return { players: named, made, ...(waiting.length > named.length && { more: true as const }) };
+    const at = Object.fromEntries([...this.players].filter(([, kept]) => kept.at > 0).map(([player, kept]) => [player, kept.at]));
+    return { players: named, at, ...(waiting.length > named.length && { more: true as const }) };
   }
 
   private kept(player: string): Kept {
     let kept = this.players.get(player);
     if (kept === undefined) {
-      kept = { open: [], handed: [], settled: [], made: 0 };
+      kept = { open: [], handed: [], settled: [], at: 0 };
       this.players.set(player, kept);
     }
     return kept;

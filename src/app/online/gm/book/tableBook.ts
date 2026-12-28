@@ -32,7 +32,8 @@ import { BookRoutes, type BookAccount } from '../savedBooks/bookRoutes.ts';
 import { WaitingRoutes } from '../savedBooks/waitingRoutes.ts';
 import { tableWaiting } from './waiting/tableWaiting.ts';
 import { SavedBooks } from '../savedBooks/SavedBooks.ts';
-import { madeIn, type BuiltBook } from '../savedBooks/savedBookOf.ts';
+import { atIn, type BuiltBook } from '../savedBooks/savedBookOf.ts';
+import { ToldCount } from './toldCount.ts';
 import { gatedQuestAsset, gatedQuestLinks, gatedQuests, onQuestsChange } from './questGate.ts';
 import { gatedRests } from './restGate.ts';
 import { gatedStatblocks } from './statblockGate.ts';
@@ -145,12 +146,14 @@ export function tableBook(ports: TableBookPorts): TableBook {
     linkedText: (player, target) => links.sheetNote(player, target),
     posted: (player, card, to) => ports.log.posted(player, card, to),
   });
+  const told = new ToldCount(() => Date.now());
   const share: BookShare = new BookShare({
     send: (body, to) => {
-      ports.send(body, to);
+      ports.send(told.stamped(body, to), to);
       if (body.t === 'book') withBook.add(to);
       if (HOLD_LINKS.has(body.t)) links.changed();
     },
+    bookAt: (player, reading) => told.book(player, reading),
     statblockSent: () => links.changed(),
     ...timed,
     clock: () => Date.now(),
@@ -199,7 +202,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     if (opened === undefined) return undefined;
     const sheet = opened.statblock === null ? [] : statblockLinks(share.characters.of(player)?.statblockPath ?? null, opened.statblock);
     const sent = links.linksFor(sourcesOf(player, sheet));
-    const statblock = opened.statblock === null ? [] : [statblockMessage(opened.statblock)];
+    const statblock = opened.statblock === null ? [] : [statblockMessage(opened.statblock, opened.book.at)];
     return { messages: [opened.book, ...statblock, opened.party, opened.shared, { t: 'book-links', links: sent }], found: ports.found.foundOf?.(foundIn(opened.worldMap)) ?? [], links: sent };
   };
   const { saving } = ports;
@@ -214,9 +217,9 @@ export function tableBook(ports: TableBookPorts): TableBook {
     build: builtBook,
     notes: (sent, span) => links.reachable(sent, MAX_SAVED_NOTES, (place) => reads.read(place, span)),
     noteChanges: () => reads.changes,
-    save: (player, book) => routes.save(saving.code, player, { table, ...madeIn(book), book }),
+    save: (player, book) => routes.save(saving.code, player, { table, ...atIn(book), book }),
   });
-  const waiting = saving === undefined || routes === undefined || table === undefined ? null : tableWaiting(share, { timers: timed, shelf: ports.shelf, routes: new WaitingRoutes(routes, saving.code), table, players: () => ownership.list() });
+  const waiting = saving === undefined || routes === undefined || table === undefined ? null : tableWaiting(share, { timers: timed, shelf: ports.shelf, routes: new WaitingRoutes(routes, saving.code), told, table, players: () => ownership.list() });
   let stops: (() => void)[] = [];
   return {
     share,

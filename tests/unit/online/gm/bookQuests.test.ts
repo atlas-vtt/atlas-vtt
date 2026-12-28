@@ -148,7 +148,7 @@ describe('quests at a running table', () => {
 
     writeQuests([quest(1, { state: 'done' })]);
     await advance(100);
-    expect(part('book-quests')).toEqual({ t: 'book-quests', quests: [quest(1, { state: 'done' })] });
+    expect(part('book-quests')).toEqual({ t: 'book-quests', quests: [quest(1, { state: 'done' })], at: expect.any(Number) });
     workspace.files.set('maps/other world.png', png(640, 480));
     nameWorldMap('maps/other world.png');
     await advance(100);

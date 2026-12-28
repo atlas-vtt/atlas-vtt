@@ -160,19 +160,26 @@ describe('what players changed in their saved books while no table was open, as 
     expect(notesOf(source.read(ownBookOf(BEN)))).toEqual(['Note 103']);
   });
 
-  it('says in a book how much of what waited it holds, and sends it anew to a player at the table once it holds more', async () => {
+  it('tells the relay a number with a settling that every book holding it has, and sends a player at the table such a book once', async () => {
     relay.put(ANA, [{ id: 4, edit: anaNote(1) }, { id: 9, edit: anaNote(2) }]);
     const opened = await open();
+    const [at = 0, ...others] = new Set(relay.players.get(ANA)!.settled.map((settled) => settled.at));
+    expect(others).toEqual([]);
     const books = opened.pages.of(ANA).all('book');
-    expect(books.at(-1)).toMatchObject({ made: 9, book: { notes: [{ title: 'Note 1' }, { title: 'Note 2' }] } });
-    expect(books.filter(({ made }) => made === 9)).toHaveLength(1);
+    expect(books.at(-1)).toMatchObject({ book: { notes: [{ title: 'Note 1' }, { title: 'Note 2' }] } });
+    expect(books.filter((book) => (book.at ?? 0) > at)).toHaveLength(1);
+    expect(books.filter((book) => (book.at ?? 0) <= at).every(({ book }) => book.notes.length === 0)).toBe(true);
   });
 
-  it('goes on from what the relay says was settled before, whatever its own books say', async () => {
+  it('goes on above the number the relay was told before, from an Atlas whose clock was ahead', async () => {
+    const ahead = Date.now() + 3_600_000;
     relay.put(ANA, []);
-    relay.players.get(ANA)!.made = 40;
+    relay.players.get(ANA)!.at = ahead;
     const opened = await open();
-    expect(opened.pages.of(ANA).all('book').at(-1)).toMatchObject({ made: 40 });
+    expect(opened.pages.of(ANA).all('book').at(-1)?.at).toBeGreaterThan(ahead);
+    opened.from(ANA, anaNote(1));
+    await advance(1_000);
+    expect(opened.pages.of(ANA).all('book-taken').at(-1)?.at).toBeGreaterThan(ahead + 1);
   });
 
   it('collects again while the relay says there is more, a player at a time', async () => {

@@ -2,12 +2,15 @@ import type { Timers } from '../../companionTimers.ts';
 import type { WaitingRoutes } from '../../savedBooks/waitingRoutes.ts';
 import type { BookShare } from '../BookShare.ts';
 import type { BookShelf } from '../BookShelf.ts';
+import type { ToldCount } from '../toldCount.ts';
 import { WaitingEdits } from './WaitingEdits.ts';
 
 export interface TableWaitingPorts {
   readonly timers: Timers;
   readonly shelf: BookShelf;
   readonly routes: WaitingRoutes;
+  /** How new what each player was told of their book is. */
+  readonly told: ToldCount;
   /** The running table, as the server knows it (`CollectWaitingRequest.table`). */
   readonly table: string;
   /** The campaign's players, at the table or not. */
@@ -26,7 +29,7 @@ function showAway(share: BookShare, player: string): void {
 
 /** What waited on the server for the players of a running table, made through its books as their own writes. */
 export function tableWaiting(share: BookShare, ports: TableWaitingPorts): WaitingEdits {
-  const { timers, routes, table } = ports;
+  const { timers, routes, table, told } = ports;
   const known = (player: string): { readonly online: boolean } | undefined => ports.players().find(({ id }) => id === player);
   return new WaitingEdits({
     now: () => timers.now(), setTimer: (run, ms) => timers.setTimer(run, ms), clearTimer: (timer) => timers.clearTimer(timer),
@@ -36,9 +39,9 @@ export function tableWaiting(share: BookShare, ports: TableWaitingPorts): Waitin
       if (known(player)?.online !== true) showAway(share, player);
       share.writes.waiting(player, edit, done);
     },
-    settledTo: (player, made) => share.writes.settledTo(player, made), sendAnew: (player) => share.sendAnew(player),
+    at: (player) => told.next(player), above: (player, at) => told.above(player, at), sendAnew: (player) => share.sendAnew(player),
     written: () => ports.shelf.written(),
     collect: () => routes.collect({ table }),
-    settle: (player, settled) => routes.settle({ table, player, settled }),
+    settle: (player, at, settled) => routes.settle({ table, player, at, settled }),
   });
 }

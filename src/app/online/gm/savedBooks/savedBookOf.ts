@@ -15,10 +15,10 @@ export interface SavedText {
   readonly text: string;
 }
 
-/** What a saved book says it holds of what waited on the server (`SaveBookRequest.made`). */
-export function madeIn({ messages }: SavedBook): { readonly made?: number } {
+/** How new a saved book is, as its `book` message says it (`SaveBookRequest.at`). */
+export function atIn({ messages }: SavedBook): { readonly at?: number } {
   const [first] = messages;
-  return first?.t === 'book' && first.made !== undefined ? { made: first.made } : {};
+  return first?.t === 'book' && first.at !== undefined ? { at: first.at } : {};
 }
 
 const encoder = new TextEncoder();
