@@ -6,7 +6,7 @@ import { ObsidianMenuDropdown } from '../../shared/ObsidianMenuDropdown';
 import { Button } from '../../primitives/button';
 import { ProgressStatus } from '../../primitives/ProgressStatus';
 import { useFrameProgress } from '../../primitives/useFrameProgress';
-import { StatblockTokenImportService, clearStatblockScanCache } from '../../../../services/StatblockTokenImportService';
+import { StatblockTokenImportService } from '../../../../services/StatblockTokenImportService';
 import { statblockPreviewImages } from '../token-creator/statblockPreviewImages';
 import type { PreviewImage } from '../token-creator/types';
 import type { StatblockImportCandidate } from '../../../../services/statblockImportCandidates';
@@ -177,7 +177,7 @@ export function StatblockImportContent({ app, collection, queuedPaths, onAdd, on
       </div>
       <footer className="atlas-token-creator__footer atlas-statblock-import__footer">
         <ProgressStatus task={running ? { label: t('sbImport.loadingImagesStatus'), done: loadedImages?.done ?? 0, total: loadedImages?.total ?? selectedRows.length } : null}>
-          <Button variant="ghost" disabled={disabled} onClick={() => { clearStatblockScanCache(app); setScanVersion(v => v + 1); }}>{t('sbImport.scanAgain')}</Button>
+          <Button variant="ghost" disabled={disabled} onClick={() => setScanVersion(v => v + 1)}>{t('sbImport.scanAgain')}</Button>
         </ProgressStatus>
         <div className="atlas-token-creator__actions">
           <Button variant="outline" onClick={onClose}>{t('sbImport.back')}</Button>

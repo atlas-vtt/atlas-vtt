@@ -23,7 +23,8 @@ interface StatblockPortraitProps {
 /** The first frame of `file`, a video: null when it has none, undefined while it is taken. */
 function useVideoStill(app: App, file: TFile | null, paused: boolean): string | null | undefined {
   const key = file ? `${file.path}|${file.stat.mtime}` : '';
-  const known = file ? artSrc(app, file) : null;
+  // Asking starts taking it, so a row flung past does not ask.
+  const known = file && !paused ? artSrc(app, file) : null;
   const [taken, setTaken] = useState<{ key: string; url: string | null } | null>(null);
   const url = known ?? (taken?.key === key ? taken.url : undefined);
   const wanted = file !== null && url === undefined && !paused;

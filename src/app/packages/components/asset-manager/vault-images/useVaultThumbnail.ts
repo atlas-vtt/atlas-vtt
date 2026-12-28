@@ -16,6 +16,8 @@ interface VaultThumbnailRequest {
 export function useVaultThumbnail(file: TFile | null, thumbnails: VaultImageThumbnails, { rank, paused }: VaultThumbnailRequest): string | null | undefined {
   const key = file ? `${file.path}|${file.stat.mtime}|${file.stat.size}` : '';
   const cached = file ? thumbnails.peek(file) : null;
+  // While this row stands the cache keeps its picture: the address of one given back shows nothing.
+  useEffect(() => (file ? thumbnails.hold(file) : undefined), [file, key, thumbnails]);
   const [loaded, setLoaded] = useState<{ key: string; url: string | null } | null>(null);
   const rankRef = useRef(rank);
   rankRef.current = rank;

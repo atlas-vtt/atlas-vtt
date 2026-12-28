@@ -17,6 +17,8 @@ export function useScrollMotion(scrollElement: HTMLElement | null): { fastScroll
 
   useEffect(() => {
     if (!scrollElement) return;
+    // The window the list stands in, which may be a popout: another's frames stand still while it is out of sight.
+    const view = scrollElement.ownerDocument.defaultView ?? window;
     let lastTop = scrollElement.scrollTop;
     let lastTime = -1;
     let fastStreak = 0;
@@ -24,7 +26,7 @@ export function useScrollMotion(scrollElement: HTMLElement | null): { fastScroll
     let checkedTop = lastTop;
 
     const cancelWatch = (): void => {
-      if (frameId !== null) { window.cancelAnimationFrame(frameId); frameId = null; }
+      if (frameId !== null) { view.cancelAnimationFrame(frameId); frameId = null; }
     };
     const stopFast = (): void => {
       cancelWatch();
@@ -46,9 +48,9 @@ export function useScrollMotion(scrollElement: HTMLElement | null): { fastScroll
           return;
         }
         checkedTop = currentTop;
-        frameId = window.requestAnimationFrame(tick);
+        frameId = view.requestAnimationFrame(tick);
       };
-      frameId = window.requestAnimationFrame(tick);
+      frameId = view.requestAnimationFrame(tick);
     };
 
     const onScroll = (): void => {
@@ -85,8 +87,7 @@ export function useScrollMotion(scrollElement: HTMLElement | null): { fastScroll
     scrollElement.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       scrollElement.removeEventListener('scroll', onScroll);
-      cancelWatch();
-      fastRef.current = false;
+      stopFast();
     };
   }, [scrollElement]);
 

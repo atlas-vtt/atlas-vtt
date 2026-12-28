@@ -117,14 +117,22 @@ export function StatblockList({ app, rows, selected, queued, disabled, scrollEle
   const visibleFirst = Math.max(0, Math.floor(viewTop / rowHeight));
   const visibleLast = viewHeight > 0 ? Math.min(rows.length - 1, Math.ceil((viewTop + viewHeight) / rowHeight) - 1) : rows.length - 1;
 
-  // All rows share one layout; measure once from the first mounted row instead of per-row ResizeObservers.
+  // Every row is one line of the same parts, so one of them tells the height of all, again when the list's width or text size changes.
   const hasMounted = items.length > 0;
   useLayoutEffect(() => {
-    const first = listRef.current?.querySelector<HTMLElement>('.atlas-statblock-import__row');
-    const measured = first?.offsetHeight ?? 0;
-    if (!measured || measured === scrollElement?.clientHeight) return;
-    measuredRowHeight = measured;
-    setRowHeight((previous) => (previous === measured ? previous : measured));
+    const list = listRef.current;
+    if (!list || !hasMounted) return undefined;
+    const measure = (): void => {
+      const measured = list.querySelector<HTMLElement>('.atlas-statblock-import__row')?.offsetHeight ?? 0;
+      if (!measured || measured === scrollElement?.clientHeight) return;
+      measuredRowHeight = measured;
+      setRowHeight(measured);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    return () => observer.disconnect();
   }, [hasMounted, scrollElement]);
 
   return (

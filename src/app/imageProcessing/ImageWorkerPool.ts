@@ -20,8 +20,8 @@ export interface ImageJobOptions {
   cost?: number | undefined;
   /** Work nobody is waiting for yet, such as preview conversions; other jobs start first. */
   background?: boolean;
-  /** Objects moved to the worker instead of copied (main-thread bitmaps or raw encoded ArrayBuffers). */
-  transfer?: Transferable[];
+  /** Bitmaps moved to the worker instead of copied, such as a source decoded on the main thread. */
+  transfer?: ImageBitmap[];
 }
 
 export interface ImageWorkerPoolLimits {
@@ -37,7 +37,7 @@ interface PendingJob {
   job: ImageJob;
   cost: number;
   background: boolean;
-  transfer: Transferable[];
+  transfer: ImageBitmap[];
   signal: AbortSignal | undefined;
   settled: boolean;
   resolve: (result: ImageJobResult) => void;
@@ -56,14 +56,6 @@ const IDLE_TIMEOUT_MS = 30_000;
 /** A worker that has not answered after this long is stopped; even huge maps finish well within it. */
 const JOB_TIMEOUT_MS = 5 * 60_000;
 const STOPPED_MESSAGE = 'Image processing has stopped.';
-
-function closeTransferred(items: readonly Transferable[]): void {
-  for (const item of items) {
-    if (typeof item === 'object' && item !== null && 'close' in item && typeof (item as { close?: unknown }).close === 'function') {
-      (item as ImageBitmap).close();
-    }
-  }
-}
 
 function abortReason(signal: AbortSignal): Error {
   return signal.reason instanceof Error ? signal.reason : new DOMException('The image job was cancelled.', 'AbortError');
@@ -97,7 +89,7 @@ export class ImageWorkerPool {
   run(job: ImageJob, options: ImageJobOptions = {}): Promise<ImageJobResult> {
     const { signal } = options;
     if (this.disposed || signal?.aborted) {
-      closeTransferred(options.transfer ?? []);
+      for (const bitmap of options.transfer ?? []) bitmap.close();
       return Promise.reject(signal?.aborted ? abortReason(signal) : new Error(STOPPED_MESSAGE));
     }
     return new Promise<ImageJobResult>((resolve, reject) => {
@@ -240,9 +232,9 @@ export class ImageWorkerPool {
     this.stopWhenIdle();
   }
 
-  /** Fails a job that never reached a worker and frees any bitmaps it would have transferred. */
+  /** Fails a job that never reached a worker and frees the bitmaps it would have transferred. */
   private drop(pending: PendingJob, reason: unknown): void {
-    closeTransferred(pending.transfer);
+    for (const bitmap of pending.transfer) bitmap.close();
     this.fail(pending, reason);
   }
 

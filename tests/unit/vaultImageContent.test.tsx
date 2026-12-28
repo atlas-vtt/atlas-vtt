@@ -3,7 +3,6 @@ import React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TFile } from 'obsidian';
-import { notifyImageProcessingDisposed } from '../../src/app/imageProcessing/imageProcessingDispose';
 import { VaultImageContent } from '../../src/app/packages/components/asset-manager/vault-images/VaultImageContent';
 import { clearVaultImageThumbnails, VaultImageThumbnails } from '../../src/app/packages/components/asset-manager/vault-images/vaultImageThumbnails';
 import { VaultImageThumbnailCache } from '../../src/app/packages/components/asset-manager/vault-images/vaultImageThumbnailCache';
@@ -117,7 +116,7 @@ it('reuses thumbnails across reopenings, invalidates when modified, and frees th
   expect(thumbnail).toHaveBeenCalledTimes(2);
 
   // Plugin unload revokes every cached thumbnail URL.
-  notifyImageProcessingDisposed();
+  clearVaultImageThumbnails();
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:thumbnail-1');
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:thumbnail-2');
   expect(reopened.peek(modified)).toBeUndefined();

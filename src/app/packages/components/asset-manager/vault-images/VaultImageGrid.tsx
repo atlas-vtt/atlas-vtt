@@ -169,21 +169,21 @@ export function VaultImageGrid({ files, thumbnails, pick, disabled, scrollElemen
 
   return (
     <div ref={containerRef} className="atlas-vault-images__grid" aria-label={t('vaultImages.list')} style={{ height: virtualizer.getTotalSize() }}>
-      {rows.map(({ index, start, size }, slot) => {
+      {rows.map(({ index, start, size }) => {
         const rank = rowRank(start, size, viewTop, viewBottom, rowPitch, direction);
         return (
           <div
-            key={fastScrolling ? `fast-${slot}` : index}
+            key={index}
             data-index={index}
             className="atlas-vault-images__row"
             style={{ transform: `translateY(${start - virtualizer.options.scrollMargin}px)`, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
           >
-            {files.slice(index * columns, (index + 1) * columns).map((file, col) => {
+            {files.slice(index * columns, (index + 1) * columns).map((file) => {
               const isQueued = pick.kind === 'many' && pick.queued.has(file.path);
               const isSelected = pick.kind === 'one' ? pick.chosen === file.path : pick.selected.has(file.path) || isQueued;
               return (
                 <VaultImageCard
-                  key={fastScrolling ? col : file.path}
+                  key={file.path}
                   file={file}
                   thumbnails={thumbnails}
                   rank={rank}
