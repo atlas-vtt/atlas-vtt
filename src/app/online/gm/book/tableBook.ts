@@ -58,8 +58,8 @@ export interface TableBookPorts {
   readonly cards: ArmedCards;
   /** The rest requests' cards changed. */
   cardsChanged(): void;
-  /** The notes found at readable pins: who found each is told on the world map, and their links open. */
-  readonly found: Pick<FoundShare, 'foundPins' | 'links' | 'foundOf'>;
+  /** The notes found at readable pins: who found each is told on the world map, and their links open; a saved book holds those of its signs (`foundOf`). */
+  readonly found: Pick<FoundShare, 'foundPins' | 'links'> & Partial<Pick<FoundShare, 'foundOf'>>;
   /** The table's log, which players post abilities and items to. */
   readonly log: Pick<TableLog, 'posted'>;
   /** Where every player's book is saved for the time no table is open: the table's code on the server at `origin`, and the account it is saved with; without it none is. */
@@ -191,7 +191,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     const sheet = opened.statblock === null ? [] : statblockLinks(share.characters.of(player)?.statblockPath ?? null, opened.statblock);
     const sent = links.linksFor(sourcesOf(player, sheet));
     const statblock = opened.statblock === null ? [] : [statblockMessage(opened.statblock)];
-    return { messages: [opened.book, ...statblock, opened.party, opened.shared, { t: 'book-links', links: sent }], found: ports.found.foundOf(foundIn(opened.worldMap)), links: sent };
+    return { messages: [opened.book, ...statblock, opened.party, opened.shared, { t: 'book-links', links: sent }], found: ports.found.foundOf?.(foundIn(opened.worldMap)) ?? [], links: sent };
   };
   const { saving } = ports;
   // The files only the notes of saved books show go up after everything the running table needs.

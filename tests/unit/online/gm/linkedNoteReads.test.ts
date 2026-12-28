@@ -3,6 +3,7 @@ import { MAX_SAVED_NOTES } from '../../../../src/app/online/protocol/index.ts';
 import { LinkedNoteReads } from '../../../../src/app/online/gm/book/linkedNoteReads.ts';
 import type { LinkedReading, NoteLinkGate, NotePlace } from '../../../../src/app/online/gm/book/noteLinkGate.ts';
 import { NoteLinks, type OwnSources } from '../../../../src/app/online/gm/book/NoteLinks.ts';
+import { ASSET_RANKS, ASSET_USES, storedLast, type AssetStoring, type AssetUse } from '../../../../src/app/online/gm/assets/assetUses.ts';
 
 const NOTES = 1_000;
 /** How long the gate takes to read one note, on the test's clock. */
@@ -98,5 +99,20 @@ describe('the notes saved books hold', () => {
   it('are at most as many as a saved book holds', async () => {
     const { links, reads } = readers();
     expect(await links.reachable(links.linksFor(sheetLinking('N0')), 10, (place) => reads.read(place))).toHaveLength(10);
+  });
+
+  it('have their files go up after everything the running table needs', async () => {
+    const asked: AssetUse[] = [];
+    const stored: AssetStoring = {
+      refOf: (_bytes, _mime, use) => (asked.push(use), Promise.resolve(null)),
+      fileRef: (_path, _mime, use) => (asked.push(use), Promise.resolve(null)),
+      mapRef: () => Promise.resolve(null),
+      release: () => undefined,
+    };
+    const last = storedLast(stored);
+    await last.refOf(new Uint8Array(1), 'image/png', ASSET_USES.image);
+    await last.fileRef('a.png', 'image/png', ASSET_USES.text);
+    expect(asked.map(({ rank, kind }) => [rank, kind])).toEqual([[ASSET_RANKS.saved, 'image'], [ASSET_RANKS.saved, 'text']]);
+    expect(Math.max(...Object.values(ASSET_RANKS))).toBe(ASSET_RANKS.saved);
   });
 });
