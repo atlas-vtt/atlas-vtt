@@ -9,6 +9,8 @@ import type { ShownRing } from './shownLook';
 
 /** The ring of a token whose ring and the default are both missing: always there, never nothing. */
 export const IRON_RING_ID = 'atlas:iron';
+/** The default ring a new vault starts with (`storeNewVaultDefaults`). */
+export const SLIM_IRON_RING_ID = 'atlas:iron-slim';
 
 interface BuiltIn {
   readonly id: string;
@@ -21,7 +23,7 @@ interface BuiltIn {
 /** The rings that come with Atlas, in the order they are offered. Their ids are stored: in the settings and in looks. */
 const BUILT_IN: readonly BuiltIn[] = [
   { id: IRON_RING_ID, name: 'appearance.tokenRingIron', picture: ironRingUrl, opening: { x: 0, y: -0.048, radius: 0.715 } },
-  { id: 'atlas:iron-slim', name: 'appearance.tokenRingIronSlim', picture: slimIronRingUrl, opening: { x: 0, y: 0, radius: 0.794 } },
+  { id: SLIM_IRON_RING_ID, name: 'appearance.tokenRingIronSlim', picture: slimIronRingUrl, opening: { x: 0, y: 0, radius: 0.794 } },
   { id: 'atlas:wood', name: 'appearance.tokenRingWalnut', picture: woodRingUrl, opening: { x: 0, y: -0.048, radius: 0.715 } },
   { id: 'atlas:wood-slim', name: 'appearance.tokenRingWalnutSlim', picture: slimWoodRingUrl, opening: { x: 0, y: -0.026, radius: 0.825 } },
   { id: 'atlas:oak', name: 'appearance.tokenRingOak', picture: oakRingUrl, opening: { x: 0, y: 0, radius: 0.795 } },

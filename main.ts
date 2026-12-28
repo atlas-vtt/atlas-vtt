@@ -76,6 +76,7 @@ import { HeaderAutocompleteSuggest } from './src/app/plugin/HeaderAutocompleteSu
 import { registerAtlasLinks } from './src/app/links/registerAtlasLinks';
 import { openDashboard, registerCommands } from './src/app/plugin/registerCommands';
 import { startFirstRun } from './src/app/plugin/firstRun';
+import { storeNewVaultDefaults } from './src/app/plugin/newVaultDefaults';
 import { registerArmarium } from './src/app/plugin/armarium';
 import { registerCharacterInventories } from './src/app/plugin/characterInventories';
 import { CampaignFiles } from './src/app/campaigns/CampaignFiles';
@@ -281,6 +282,7 @@ export default class AtlasVTTPlugin extends Plugin {
 
     await storageReady;
     await this.settingsService.initialize();
+    await storeNewVaultDefaults(this.settingsService, await existingInstallation);
     if (this.unloaded) return;
     registerPieceLookSync(this, this.settingsService);
     const looks = LookService.forApp(this.app, this.settingsService);

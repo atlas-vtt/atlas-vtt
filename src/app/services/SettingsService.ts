@@ -101,6 +101,9 @@ export class SettingsService {
     return true;
   }
 
+  /** Whether the plugin's data was read and holds no settings yet. */
+  holdsNothing(): boolean { return !this.unread && Object.keys(this.stored).length === 0; }
+
   private async saveSettings(): Promise<void> {
     // Saving before the data was read would write the defaults over the user's settings.
     await this.initialize();
