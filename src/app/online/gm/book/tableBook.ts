@@ -155,8 +155,9 @@ export function tableBook(ports: TableBookPorts): TableBook {
   const hold = (player: string, held: boolean): void => void making[held ? 'add' : 'delete'](player);
   const share: BookShare = new BookShare({
     send: (body, to) => {
-      if (making.has(to) && isToldType(body.t) && body.t !== 'book-taken') return;
-      ports.send(told.stamped(body, to), to);
+      const held = making.has(to);
+      if (held && isToldType(body.t) && body.t !== 'book-taken') return;
+      ports.send(held ? body : told.stamped(body, to), to);
       if (body.t === 'book') withBook.add(to);
       if (HOLD_LINKS.has(body.t)) links.changed();
     },

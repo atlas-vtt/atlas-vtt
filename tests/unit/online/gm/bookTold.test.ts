@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { EMPTY_BOOK } from '../../../../src/app/online/gm/book/bookStore.ts';
+import { requests } from '../../../mocks/obsidian';
+import { BEN_WRITES, BEN_ID, HEROES } from './waitingHarness.ts';
+import { WaitingRelay } from './waitingRelay.ts';
 import { workspace } from './fakeTable.ts';
 import { ANA, BEN, keptBooks, MIRA_BOOK, openTable, type OpenTable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
@@ -34,9 +37,39 @@ describe('how new what a page is told of its player\'s book is', () => {
   });
 
   afterEach(() => {
+    requests.answer = null;
     workspace.assets = null;
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('answers the socket while a waiting edit settles without numbering the page past the missing bag', async () => {
+    const relay = new WaitingRelay();
+    requests.answer = async (request) => relay.answer(request) ?? { status: 204, json: null };
+    const table = await openTable(new BookShelf(keptBooks()), PLAYERS, undefined, PLAYERS, HEROES);
+    try {
+      table.from(BEN, { t: 'book-parts', bag: true });
+      await advance(1_000);
+      const page = table.pages.of(BEN);
+      const before = page.all('book').at(-1)?.at ?? 0;
+      relay.step = (step) => {
+        if (step === 'settle') table.from(BEN, { t: 'book-note', note: { id: '1'.repeat(24), title: 'From the table', body: '' }, by: '12345678', n: 1 });
+      };
+      relay.put(BEN, BEN_WRITES.filter(({ id }) => id === BEN_ID.coins));
+      table.relay.outbox.waitingEdits();
+      await advance(1_000);
+      const at = relay.players.get(BEN)?.settled[0]?.at ?? 0;
+      expect(at).toBeGreaterThan(before);
+      const answer = page.all('book-taken').at(-1);
+      expect(answer).toMatchObject({ outcome: 'taken', by: '12345678' });
+      expect(answer?.at).toBeUndefined();
+      const whole = page.all('book').at(-1);
+      expect(whole?.at).toBeGreaterThan(at);
+      expect(whole?.book.purse).toEqual([{ name: 'Gold', amount: 25 }]);
+    } finally {
+      table.online.stop();
+      table.online.stop();
+    }
   });
 
   it('rises with every part, stays for a book sent again unchanged, and goes on rising at the next table', async () => {
