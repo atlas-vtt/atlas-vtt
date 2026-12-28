@@ -12,6 +12,7 @@ const BOUNDARY_ANGLES = Float64Array.from({ length: BOUNDARY_RAYS }, (_, i) => b
 const BOUNDARY_COS = Float64Array.from({ length: BOUNDARY_RAYS }, (_, i) => Math.cos(boundaryAngle(i)));
 const BOUNDARY_SIN = Float64Array.from({ length: BOUNDARY_RAYS }, (_, i) => Math.sin(boundaryAngle(i)));
 
+/** Two numbers for each part of a list that waits to be sorted (`sortBy`). */
 const sortStack = new Int32Array(128);
 let actWalls = new Int32Array(512);
 let rays = rayBuffers(4096);
@@ -170,7 +171,10 @@ function sortBy(keys: Float64Array, vals: Int32Array | Float64Array, n: number):
         i++; j--;
       }
     }
+    // The smaller part is sorted next, so the parts waiting are never more than the times the list can be halved.
+    const leftFirst = j - lo < hi - i;
+    if (leftFirst && i < hi) { sortStack[sp++] = i; sortStack[sp++] = hi; }
     if (lo < j) { sortStack[sp++] = lo; sortStack[sp++] = j; }
-    if (i < hi) { sortStack[sp++] = i; sortStack[sp++] = hi; }
+    if (!leftFirst && i < hi) { sortStack[sp++] = i; sortStack[sp++] = hi; }
   }
 }

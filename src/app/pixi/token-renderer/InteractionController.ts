@@ -127,8 +127,8 @@ export class InteractionController {
   private selectionEditing: SelectionResourceEditing | null = null;
   /** Turns tokens on a Shift-drag, made with the first. */
   private turnDrag: TokenTurnDrag | null = null;
-  /** The pointer's moves of a drag, one per frame. */
-  private readonly moves = new FrameMoves<FederatedPointerEvent>(() => this.viewport.options?.ticker, (e) => this.takeMove(e));
+  /** Where the drag has the held tokens, shown once per frame. */
+  private readonly moves = new FrameMoves<{ id: string; x: number; y: number }[]>(() => this.viewport.options?.ticker, (updates) => this.publish(updates));
 
   constructor(
     viewport: Viewport,
@@ -352,13 +352,8 @@ export class InteractionController {
 
   private onPointerMove = (e: FederatedPointerEvent): void => {
     if (!this.dragState.isDragging) return;
-    const { x, y } = this.viewport.toWorld(e.global);
-    this.dragState.lastPointer = { x, y };
-    this.moves.add(e);
-  };
-
-  private takeMove(e: FederatedPointerEvent): void {
-    const worldPos = this.dragState.lastPointer ?? this.dragState.dragStartPointer;
+    const worldPos = this.viewport.toWorld(e.global);
+    this.dragState.lastPointer = { x: worldPos.x, y: worldPos.y };
     const dx = worldPos.x - this.dragState.dragStartPointer.x;
     const dy = worldPos.y - this.dragState.dragStartPointer.y;
     // A move this far is a drag; a finger wanders further than a mouse before it means one
@@ -389,23 +384,26 @@ export class InteractionController {
       return [{ id, x: at.x, y: at.y }];
     });
 
-    for (const { id, x, y } of updates) {
-      if (this.getTokenSprite?.(id)) this.places?.put(id, x, y);
-    }
-
     const rulerAt = this.dragState.rulerTokenId ? current[this.dragState.rulerTokenId] : undefined;
     if (rulerAt) this.dragRuler?.update(rulerAt);
 
-    // The store follows the sprites in every frame: a throttled one left sight and footprint trailing.
-    if (updates.length > 0) {
-      // Sight waits for the drop when the scene has sight on drop on (`SightTokens`). Persistence
-      // is debounced, and the open history transaction keeps these writes out of the undo stack.
-      this.store.getState().setTokenPositions(updates);
-    }
+    // Every move is followed (its walls, corners, ruler); sprites and store, which sight and light follow, once a frame.
+    if (updates.length > 0) this.moves.add(updates);
     if (!this.dragState.pendingUpdate && !this.dragState.animationFrameId) {
       this.dragState.pendingUpdate = true;
       this.dragState.animationFrameId = window.requestAnimationFrame(() => this.throttledUIUpdate());
     }
+  };
+
+  /**
+   * Shows held tokens where the drag has them now: sprites and store in one go, so sight and
+   * footprint never trail. Sight waits for the drop when the scene has sight on drop on
+   * (`SightTokens`). Persistence is debounced, and the open history transaction keeps these
+   * writes out of the undo stack.
+   */
+  private publish(updates: { id: string; x: number; y: number }[]): void {
+    for (const { id, x, y } of updates) if (this.getTokenSprite?.(id)) this.places?.put(id, x, y);
+    this.store.getState().setTokenPositions(updates);
   }
 
   /** A drag past the threshold: the held tokens follow the pointer, as one undo step closed in `endDrag`. */

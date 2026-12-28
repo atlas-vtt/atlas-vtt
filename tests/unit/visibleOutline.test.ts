@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from '../../src/app/types/visionTypes';
 import type { WallChannel, WallSegment } from '../../src/app/types/wallTypes';
-import { computeVisibility, visibleOutline, wallsInReach } from '../../src/app/vision/visibility';
+import { computeVisibility, pointInPolygon, visibleOutline, wallsInReach } from '../../src/app/vision/visibility';
 import { raySegmentIntersect } from '../../src/app/vision/visionGeometry';
 import { chainsTrial, corridorsTrial, roomsTrial, wallKindsTrial, type VisibilityTrial } from '../helpers/visibilityScenes';
 
@@ -74,6 +74,27 @@ describe('visibleOutline', () => {
       expect(past).toBeLessThan(0.01);
       expect(short).toBeLessThan(0.01);
     }
+  });
+
+  it.each([90, 120, 180, 270])('keeps what lies behind a wall out of a cone of %s degrees whose sides or middle point at the seam', (degrees) => {
+    for (const x of [420, 460, 500, 540]) {
+      for (const facing of [Math.PI, Math.PI - (degrees * Math.PI) / 360, (degrees * Math.PI) / 360 - Math.PI]) {
+        const origin = { x, y: 500 }, cone = { facing, angle: (degrees * Math.PI) / 180, apex: 35 };
+        const outline = visibleOutline(origin, 500, [wall('w', 350, 500, 350, 750)], cone, 'sight');
+        for (const y of [505, 520, 535, 560]) expect(pointInPolygon({ x: 150, y }, outline), `from ${x}, y ${y}`).toBe(false);
+      }
+    }
+  });
+
+  it.each([150, 200, 600])('sees through none of %s walls listed in the order that is worst to sort', (count) => {
+    const order = Array.from({ length: count }, (_, i) => i);
+    for (let i = count - 20; i >= 0; i -= 2) {
+      const j = Math.floor((i + count - 1) / 2);
+      [order[i + 1], order[j]] = [order[j]!, order[i + 1]!];
+    }
+    const at = (radius: number, angle: number): [number, number] => [1000 + radius * Math.cos(angle), 1000 + radius * Math.sin(angle)];
+    const walls = order.map((k) => wall(`s${k}`, ...at(450, -2.95 + (5.9 * k) / count), ...at(680, -2.95 + (5.9 * (k + 0.8)) / count)));
+    expect(errors({ origin: { x: 1000, y: 1000 }, radius: 1000, walls }, 4000).past).toBeLessThan(0.01);
   });
 
   it('writes a fraction of the corners the full sweep writes for the same area', () => {

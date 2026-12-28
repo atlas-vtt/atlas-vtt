@@ -64,6 +64,8 @@ export function outlineThrough(query: RayQuery, rays: SweptRays, stopAt: (angle:
 function alongWall(query: RayQuery, { angle, reach, wall, count }: SweptRays, i: number): boolean {
   const prev = i - 1, next = i + 1, { radius } = query;
   if (prev < 0 || next >= count || wall[i]! < 0 || wall[prev] !== wall[i] || wall[next] !== wall[i]) return false;
+  // By the seam a cone's sides may have the very bearing of these corners, and the cut between them needs both ends of the wall there.
+  if (Math.abs(angle[i]!) >= Math.PI - 2 * RAY_OFFSET) return false;
   return reach[i]! < radius && reach[prev]! < radius && reach[next]! < radius
     && angle[next]! - angle[prev]! < Math.PI / 2 && awayFromSeam(angle[prev]!, angle[next]!, false) && clearOfEdgeOn(query, angle[prev]!, angle[next]!);
 }

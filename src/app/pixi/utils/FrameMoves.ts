@@ -7,7 +7,8 @@ import { UPDATE_PRIORITY, type Ticker } from 'pixi.js';
  * A browser holds moves for the next frame by itself, but it lets go of the one it holds as soon as a
  * key event comes in, and a held key repeats (40 times a second on some desktops): with the peek
  * key held a drag worked out sight and light more than twice for every frame it showed. What is
- * drawn stands where it would without this: at the pointer's last move before the frame.
+ * drawn stands where it would without this: at the pointer's last move before the frame. Hand it
+ * what a move came to, never PIXI's event: that is used again for the next one.
  */
 export class FrameMoves<Move> {
   private pending: Move | null = null;
