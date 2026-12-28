@@ -221,6 +221,30 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     expect(books.of(CAMPAIGN, MIRA_BOOK)).toBeUndefined();
   });
 
+  it('holds the whole book and its parts through a failed save until the retry settles', async () => {
+    table = await openTable(new BookShelf(campaignBookSource(books, CAMPAIGN)), PLAYERS, OWNERS, PLAYERS, HEROES);
+    table.from(BEN, { t: 'book-parts', bag: true });
+    await advance(1_000);
+    const page = table.pages.of(BEN);
+    const before = table.pages.mark();
+    vi.mocked(device.vault.app.vault.create).mockRejectedValueOnce(new Error('disk full'));
+    relay.put(BEN, BEN_WRITES.filter(({ id }) => id === BEN_ID.coins));
+    table.relay.outbox.waitingEdits();
+    await advance(500);
+    expect(books.of(CAMPAIGN, MIRA_BOOK)?.purse[0]?.amount).toBe(25);
+    expect(relay.settledOf(BEN)).toEqual({});
+    expect(page.since(before, 'book', 'book-bag')).toEqual([]);
+    table.from(BEN, { t: 'book-note', note: { id: '1'.repeat(24), title: 'While waiting', body: '' }, by: '12345678', n: 1 });
+    await advance(100);
+    expect(page.last('book-taken')).toMatchObject({ outcome: 'taken', by: '12345678' });
+    expect(page.last('book-taken')?.at).toBeUndefined();
+    await advance(WAITING_AGAIN_MS);
+    expect(relay.settledOf(BEN)).toEqual({ [BEN_ID.coins ?? 0]: 'taken' });
+    expect(page.since(before, 'book')).toHaveLength(1);
+    expect(page.last('book')?.book.purse).toEqual([{ name: 'Gold', amount: 25 }]);
+    expect(page.last('book')?.book.notes).toMatchObject([{ title: 'While waiting' }]);
+  });
+
   it.each(['create', 'process'] as const)('retries a failed %s and remembers the coins once across a restart and a lost reply', async (method) => {
     const start = method === 'process' ? 10 : 0;
     if (method === 'process') {

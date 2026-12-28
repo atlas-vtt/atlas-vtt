@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { EMPTY_BOOK } from '../../../../src/app/online/gm/book/bookStore.ts';
+import { WAITING_AGAIN_MS } from '../../../../src/app/online/gm/book/waiting/WaitingEdits.ts';
 import { SAVE_EVERY_MS } from '../../../../src/app/online/gm/savedBooks/SavedBooks.ts';
 import { requests } from '../../../mocks/obsidian';
 import { BEN_WRITES, BEN_ID, HEROES } from './waitingHarness.ts';
@@ -126,6 +127,50 @@ describe('how new what a page is told of its player\'s book is', () => {
       } finally {
         release();
       }
+    });
+
+    it.each(['request lost', 'reply lost', 'table over'])('waits for the next collect after a failed settlement (%s)', async (failure) => {
+      const before = table.pages.mark();
+      let first = true;
+      requests.answer = async (request) => {
+        if (first && request.url.endsWith('/settle')) {
+          first = false;
+          if (failure === 'reply lost') relay.answer(request);
+          return { status: 503, json: null };
+        }
+        return relay.answer(request) ?? { status: 204, json: null };
+      };
+      table.relay.outbox.waitingEdits();
+      await advance(500);
+      expect(books.read(HEROES.mira.assetId)?.purse).toEqual([{ name: 'Gold', amount: 25 }]);
+      expect(relay.waits()).toBe(failure !== 'reply lost');
+      expect(table.pages.of(BEN).since(before, 'book', 'book-bag')).toEqual([]);
+      if (failure === 'table over') relay.status = 409;
+      await advance(WAITING_AGAIN_MS);
+      expect(relay.waits()).toBe(failure === 'table over');
+      expect(table.pages.of(BEN).since(before, 'book')).toHaveLength(1);
+      await expectNextBag();
+    });
+
+    it('keeps Ben held when only Ana fits in the next collect', async () => {
+      relay = new WaitingRelay();
+      relay.put(ANA, [{ id: 1, edit: { t: 'book-note', note: { id: '1'.repeat(24), title: 'Ana', body: '' }, by: '12345678', n: 1 } }]);
+      relay.put(BEN, BEN_WRITES.filter(({ id }) => id === BEN_ID.coins));
+      const before = table.pages.mark();
+      relay.step = (step) => { if (step === 'collect') relay.status = 503; };
+      table.relay.outbox.waitingEdits();
+      await advance(500);
+      relay.perCollect = 1;
+      relay.status = null;
+      relay.step = (step) => { if (step === 'settle') relay.status = 503; };
+      await advance(WAITING_AGAIN_MS);
+      expect(relay.settledOf(ANA)).toEqual({ 1: 'taken' });
+      expect(relay.settledOf(BEN)).toEqual({});
+      expect(table.pages.of(BEN).since(before, 'book', 'book-bag')).toEqual([]);
+      relay.status = null;
+      await advance(2 * WAITING_AGAIN_MS);
+      expect(relay.settledOf(BEN)).toEqual({ [BEN_ID.coins ?? 0]: 'taken' });
+      await expectNextBag();
     });
 
     it('sends the whole book and numbered parts when the relay refuses further settlements', async () => {

@@ -42,6 +42,8 @@ export class WaitingEdits {
   private again = false;
   private timer: number | null = null;
   private wait = WAITING_AGAIN_MS;
+  /** A failed save or an unanswered settlement keeps this player's book back across rounds. */
+  private readonly unsettled = new Set<string>();
 
   constructor(private readonly ports: WaitingEditsPorts) {}
 
@@ -58,6 +60,7 @@ export class WaitingEdits {
   /** Nothing more is collected, made or told for this table: it is stopped, or the server keeps nothing for it (one from before it, or a table that is over there). */
   stop(): void {
     this.state = 'over';
+    for (const player of this.unsettled) this.release(player);
     if (this.timer !== null) this.ports.clearTimer(this.timer);
     this.timer = null;
   }
@@ -68,12 +71,18 @@ export class WaitingEdits {
       for (let more = true; more && whole && this.state === 'busy';) {
         const answer = await this.ports.collect();
         if (this.state !== 'busy') return;
-        if (answer === 'never') return this.stop();
-        if (answer === 'later') whole = false;
+        if (answer === 'never') this.state = 'never';
+        else if (answer === 'later') whole = false;
         else {
           more = answer.more === true;
           const isMaking = new Set(answer.players.map(({ player }) => player));
-          for (const [player, at] of Object.entries(answer.at)) if (this.ports.above(player, at) && !isMaking.has(player)) this.ports.sendAnew(player);
+          for (const [player, at] of Object.entries(answer.at)) {
+            if (this.ports.above(player, at) && !isMaking.has(player) && !this.unsettled.has(player)) this.ports.sendAnew(player);
+          }
+          // If only the reply was lost, the player is missing from the next complete collect.
+          if (!more) {
+            for (const player of this.unsettled) if (!isMaking.has(player)) this.release(player);
+          }
           for (const { player, writes } of answer.players) whole = (await this.making(player, writes)) && whole;
         }
       }
@@ -81,6 +90,7 @@ export class WaitingEdits {
       console.error('[Atlas] Collecting what players changed between sessions failed:', error);
       whole = false;
     } finally {
+      if (this.state === 'never') for (const player of this.unsettled) this.release(player);
       if (this.state === 'busy') this.after(whole);
     }
   }
@@ -92,10 +102,15 @@ export class WaitingEdits {
     try {
       return await this.make(player, writes);
     } finally {
-      this.ports.hold(player, false);
-      // Even if the relay stopped taking settlements, the page still needs the changes held back.
-      if (this.state !== 'over' && this.ports.isPlayer(player)) this.ports.sendAnew(player);
+      if (!this.unsettled.has(player)) this.release(player);
     }
+  }
+
+  private release(player: string): void {
+    this.unsettled.delete(player);
+    this.ports.hold(player, false);
+    // Even if the relay stopped taking settlements, the page still needs the changes held back.
+    if (this.state !== 'over' && this.ports.isPlayer(player)) this.ports.sendAnew(player);
   }
 
   /** Makes a player's writes in their order, and tells the server what became of them once that is on disk; true where it was told of every one. */
@@ -124,9 +139,12 @@ export class WaitingEdits {
 
   /** Tells the server what became of writes once that is on disk, with a number every book that holds it has from then on. */
   private async settle(player: string, settled: readonly Pick<SettledWrite, 'id' | 'outcome'>[]): Promise<boolean> {
+    if (!this.goesOn(player)) return false;
+    this.unsettled.add(player);
     await this.ports.written();
     if (!this.goesOn(player)) return false;
     const answer = await this.ports.settle(player, this.ports.at(player), settled);
+    if (answer === 'taken') this.unsettled.delete(player);
     if (answer === 'never' && this.state === 'busy') this.state = 'never';
     return answer === 'taken';
   }
