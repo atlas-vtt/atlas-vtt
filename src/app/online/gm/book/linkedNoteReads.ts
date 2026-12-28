@@ -24,17 +24,28 @@ export class LinkedNoteReads {
   /** When the current stretch of reads began, and when the last read was done: a stretch goes on while one read follows another. */
   private stretch = -Infinity;
   private lastDone = -Infinity;
+  private gate: NoteLinkGate;
   private stopGate: (() => void) | null = null;
   /** The gate's changes counted: what was read before the last one may read otherwise now. */
   changes = 0;
 
-  constructor(private readonly ports: LinkedNoteReadsPorts) {}
+  constructor(private readonly ports: LinkedNoteReadsPorts) {
+    this.gate = ports.gate;
+  }
 
   start(): void {
-    this.stopGate ??= this.ports.gate.onChange(() => {
+    this.stopGate ??= this.gate.onChange(() => {
       this.readings = new Map();
       this.changes += 1;
     });
+  }
+
+  /** From here on the notes are read as the folders stand now (`NoteLinkGate.held`); what was read stays. */
+  hold(): void {
+    this.gate = this.gate.held?.() ?? this.gate;
+    this.stopGate?.();
+    this.stopGate = null;
+    this.start();
   }
 
   stop(): void {
@@ -58,7 +69,7 @@ export class LinkedNoteReads {
   private after(place: NotePlace): Promise<LinkedReading | null> {
     const turn = this.tail.then(async () => {
       await this.breathe();
-      const reading = await readLinked(this.ports.gate, place, this.ports.stored);
+      const reading = await readLinked(this.gate, place, this.ports.stored);
       this.lastDone = this.ports.now();
       return reading;
     });

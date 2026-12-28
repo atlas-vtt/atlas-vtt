@@ -120,10 +120,11 @@ export class SavedBooks {
     const stops = this.stops;
     const goOn = final ?? ((): boolean => stops === this.stops && this.saving(player));
     const sends = (): boolean => (final === undefined ? goOn() : !this.refused);
-    // Built at once where no save is under way: the end's saves read the books before the table stops.
+    // The end's saves are of the books as they are now, also behind a save under way: the table and its campaign stop next.
+    const last = final && this.ports.build(player);
     const go = async (): Promise<void> => {
       const seen = kept.seen;
-      const built = sends() ? this.ports.build(player) : undefined;
+      const built = final === undefined && sends() ? this.ports.build(player) : last;
       if (built === undefined) return;
       const notes = await this.ports.notes(built.links, goOn);
       const saved = sends() ? savedBookOf(built, notes) : null;

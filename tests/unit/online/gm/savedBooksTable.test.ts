@@ -69,6 +69,15 @@ describe('the players\' books saved on the table server while a table runs', () 
   let shelf: BookShelf;
   let vault: FakeNotes;
   let statblocks: StatblockNotes;
+  /** The folders the played campaign opens to its players, and who hears of another list. */
+  let folders: readonly string[];
+  let foldersChanged: () => void;
+  /** The GM stops the table: its campaign is played no longer from the same moment on, and opens no folder. */
+  const stopTable = (): void => {
+    table.online.stop();
+    folders = [];
+    foldersChanged();
+  };
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'Date'] });
@@ -89,7 +98,8 @@ describe('the players\' books saved on the table server while a table runs', () 
     workspace.leaves = [];
     workspace.presented = null;
     vault = new FakeNotes({ [PATH]: NOTE, 'Party/Fireball.md': 'Boom. See [[Burning]].', 'Party/Burning.md': 'It burns. Also [[Orlok]].', 'GM/Orlok.md': PLOT });
-    setNoteLinkGate(vaultNoteLinks(vault.app, { now: () => ['Party'], onChange: () => () => undefined }));
+    folders = ['Party'];
+    setNoteLinkGate(vaultNoteLinks(vault.app, { now: () => folders, onChange: (listener) => ((foldersChanged = listener), () => undefined) }));
     statblocks = new StatblockNotes().install();
     statblocks.put(PATH, TEMPLATE, NOTE);
     setQuestGate({ quests: () => Promise.resolve([]), asset: () => undefined, links: () => [], onChange: () => () => undefined });
@@ -199,6 +209,33 @@ describe('the players\' books saved on the table server while a table runs', () 
     table.online.stop();
     await advance(100);
     expect(text(savedOf(ANA))).toContain('a wand of frost');
+  });
+
+  it('keeps every linked note in the save as the table ends, though its campaign is played no longer by then', async () => {
+    await advance(31_000);
+    shelf.keep(ANA_OWN, { ...EMPTY_BOOK, notes: [{ ...ANA_NOTE, body: 'Paid back.' }] });
+    stopTable();
+    await advance(SAVE_END_MS);
+    expect(text(savedOf(ANA))).toContain('Paid back.');
+    expect(text(savedOf(ANA))).toContain('Boom. See');
+    expect(text(savedOf(ANA))).toContain('It burns.');
+  });
+
+  it('keeps the links and the last change in the save as the table ends while another save is under way', async () => {
+    let answerFirst = (): void => undefined;
+    const real = requests.answer!;
+    requests.answer = async (request) => {
+      if (request.url.endsWith(ANA)) await new Promise<void>((resolve) => (answerFirst = resolve));
+      return real(request);
+    };
+    await advance(31_000);
+    requests.answer = real;
+    shelf.keep(ANA_OWN, { ...EMPTY_BOOK, notes: [{ ...ANA_NOTE, body: 'Paid back.' }] });
+    stopTable();
+    answerFirst();
+    await advance(SAVE_END_MS);
+    expect(text(savedOf(ANA))).toContain('Paid back.');
+    expect(text(savedOf(ANA))).toContain('It burns.');
   });
 
   it('stops saving at a server from before saved books, without a word', async () => {

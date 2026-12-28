@@ -233,7 +233,10 @@ export function tableBook(ports: TableBookPorts): TableBook {
       const owner = ownership.ownerOfCharacter(characterId);
       return [...new Set([...(owner === undefined ? [] : [owner]), ...share.playersOf(characterId)])];
     },
-    saveAll: () => (ending = saved?.saveAll() ?? null),
+    saveAll: () => {
+      reads?.hold();
+      return (ending = saved?.saveAll() ?? null);
+    },
     linksChanged: () => links.changed(),
     refreshAssets: () => {
       storedQuests.clear();
