@@ -3,6 +3,7 @@ import { readFogEdge, type FogEdge } from '../fog/fogEdge';
 import { FOG_PICTURE_SIDE, shownFogLook, type FogLook } from '../fog/fogLook';
 import { imageToWorld, imageWorldRect, type ImageSize, type MapStretch } from '../grid/mapStretch';
 import { getDomHost } from '../host/dom';
+import { showsAnything } from '../online/gm/book/floorShows.ts';
 import { gatedWorldMap, type WorldMapLevel } from '../online/gm/book/worldMapGate.ts';
 import { replayable, type PartlyCovered } from '../online/gm/book/worldMapVeil.ts';
 import { decodeImage, imageMimeType, type DecodedImage } from '../pixi/decodedImage';
@@ -100,6 +101,7 @@ export async function campaignMapPicture(app: App, maxSide: number): Promise<HTM
   const opened = await service.open(file);
   try {
     const size = { width: opened.pyramid.width, height: opened.pyramid.height };
+    if (!showsAnything(level.veil, size, level.stretch, '')) return null;
     const world = imageWorldRect(size, level.stretch);
     const scale = Math.min(1, maxSide / Math.max(world.width, world.height));
     const canvas = getDomHost().createCanvas(undefined, { width: Math.max(1, Math.round(world.width * scale)), height: Math.max(1, Math.round(world.height * scale)) });

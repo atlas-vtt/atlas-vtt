@@ -87,6 +87,16 @@ describe('the campaign map on the curtain', () => {
     expect(at(await campaignMapPicture(app, 800), 0.1)).toEqual(BLACK);
   });
 
+  it('stays black when the entire fitted image is under fog, even with a soft edge and artwork', async () => {
+    const stretch = { ...NO_STRETCH, offset: { x: 200, y: 100 } };
+    const veil = fogged({
+      objects: { fog: { paint: fogRectangle({ x: 200, y: 100, ...SIZE }) } },
+      fogLook: { picture: FOG_ART, fit: 'stretch' },
+    });
+    played({ root: 'world', levels: [level({ stretch, veil })], fogEdge: { style: 'soft', width: 60 } });
+    expect(await campaignMapPicture(app, 1000)).toBeNull();
+  });
+
   it('is none without a campaign, without a map to show, and where players may not see it as it is drawn', async () => {
     const veil = fogged()!;
     const lit = { lighting: { enabled: true, ambient: 0.2 } };
