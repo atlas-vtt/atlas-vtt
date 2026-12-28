@@ -8,7 +8,7 @@ import type { RulesSharePorts } from './RulesShare.ts';
 import type { SeatSource } from './seatSource.ts';
 import type { TokenSharePorts } from './TokenShare.ts';
 import type { ModifierStatblock } from '../../initiative/modifierFields';
-import type { NotePin } from '../../types';
+import type { NotePin, TokenEntity } from '../../types';
 import type { DoorAskShown } from './doors/PlayerDoorAsks.ts';
 import type { AtlasInputs } from './sceneSignal.ts';
 import type { MemoryPorts } from './memory/memoryPorts.ts';
@@ -37,6 +37,8 @@ export interface SceneSharePorts extends Omit<TokenSharePorts, 'tokenSource' | '
   playerMemory?: MemoryPorts | undefined;
   /** Takes a roll of the shared tab into the table's log. */
   logRoll?(roll: LoggedRoll): void;
+  /** The character a player plays, as a token (`characterToken`): what a roll of theirs is made for while they have none in the scene. */
+  characterOf?(player: string): TokenEntity | null;
   /** The roll button of the log a player's roll answers, as they may roll it. */
   rollRequest?(from: string, answer: RollRequestAnswer): RollRequest | null;
   /** The log entry that tells who found a readable pin of a map, or null while nobody has. */

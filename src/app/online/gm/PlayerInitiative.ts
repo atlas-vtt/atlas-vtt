@@ -6,6 +6,7 @@ import type { InitiativeRoll } from '../../initiative/awaitingInitiative';
 import { namesInitiative, rollsInitiativeOf } from '../../initiative/initiativeRollName';
 import { labelsOf } from '../../initiative/modifierFields';
 import { waitingTurns, type WaitingTurn } from '../../initiative/playersAsks';
+import type { HeldInitiative } from './heldInitiative.ts';
 import type { StatblockGate } from './book/statblockGate.ts';
 
 /** What of the shared tab's store the tracker's numbers are read and written by. */
@@ -20,6 +21,8 @@ export interface InitiativeAsksPorts {
   taken(): boolean;
   /** What the combatant rolls by those rules; null while its statblock is read for the first time. */
   formulaOf(entry: WaitingTurn): string | null;
+  /** The tracker's writes while the GM works on another scene. */
+  readonly held: Pick<HeldInitiative, 'has' | 'write'>;
 }
 
 export interface PlayerInitiativePorts {
@@ -47,7 +50,8 @@ export interface StandingAsk {
 const isAsked = ({ asked }: WaitingTurn): boolean => asked !== undefined && !asked.thrown;
 
 function waiting(ports: InitiativeAsksPorts): WaitingTurn[] {
-  return ports.taken() ? waitingTurns(ports.tab(), ports.rules()) : [];
+  // A combatant whose number waits for its scene to be loaded again has its roll
+  return ports.taken() ? waitingTurns(ports.tab(), ports.rules()).filter(({ id }) => !ports.held.has(id)) : [];
 }
 
 /**
@@ -69,7 +73,8 @@ export function standingAsks(ports: InitiativeAsksPorts): StandingAsk[] {
  * combatant that has a number keeps it: rolling again until it is high changes nothing, and the GM
  * may still type another. Between the throw and the landing the roll stands on the combatant as its ask,
  * so whatever ends that ask (a reset, the fight's end, a typed number, another scene) ends the roll's
- * claim too. Only a token's own player reaches it: the caller checks who owns it.
+ * claim too. While the GM works on another scene of the view, throw and landing wait for this one (`HeldInitiative`).
+ * Only a token's own player reaches it: the caller checks who owns it.
  */
 export class PlayerInitiative {
   constructor(private readonly asks: InitiativeAsksPorts, private readonly ports: PlayerInitiativePorts) {}
@@ -109,14 +114,18 @@ export class PlayerInitiative {
     return rollsInitiativeOf(name, { meanings: statblock.meanings, labels: labelsOf(statblock.template?.fields ?? []) }, this.asks.rules());
   }
 
-  private take(from: string, entryId: string, { id, total, modifiers }: PlayersRoll): void {
+  private take(from: string, entryId: string, roll: PlayersRoll): void {
+    this.asks.held.write(entryId, () => this.fillIn(from, entryId, roll));
+  }
+
+  private fillIn(from: string, entryId: string, { id, total, modifiers }: PlayersRoll): void {
     const ask = this.asks.tab().throwPlayersInitiative?.(entryId) ?? null;
     if (ask === null) return;
     const by = this.ports.nameOf(from);
     const roll: InitiativeRoll = { total, modifier: modifiers, ...(by !== null && { by }) };
-    this.ports.landed(id, () => {
+    this.ports.landed(id, () => this.asks.held.write(entryId, () => {
       const stands = waiting(this.asks).some(({ asked }) => asked?.id === ask);
       this.asks.tab().landPlayersInitiative?.(ask, stands ? roll : null);
-    });
+    }));
   }
 }

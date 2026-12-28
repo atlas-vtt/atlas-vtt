@@ -1,5 +1,6 @@
 import type { AdvantageSide, DiceSet } from '../../types/diceSetTypes';
 import type { PlayerRoll, RollAnswer, SharedRoll } from '../protocol/index.ts';
+import type { CollectionLookup } from '../../gameSystems/mapRules';
 import type { DiceSource } from './atlasDice.ts';
 import type { SceneStore } from './atlasView.ts';
 import { rollFaceOf } from './log/logEntries.ts';
@@ -10,7 +11,7 @@ import { InitiativeAsks } from './initiativeAsks.ts';
 import { PlayerRolls } from './PlayerRolls.ts';
 import { gatedStatblocks } from './book/statblockGate.ts';
 import { whenRollLanded } from '../../dice3d/rollsInFlight';
-import { pinnedDesignedRoll, sceneDiceShelf } from './diceRowShare.ts';
+import { mapDiceShelf, pinnedDesignedRoll } from './diceRowShare.ts';
 import { quietRoll } from './quietRoll.ts';
 import { RollShare, type NamedToken, type RollNotes } from './RollShare.ts';
 import type { SceneSharePorts } from './sceneSharePorts.ts';
@@ -48,6 +49,8 @@ export class SceneDice {
   private readonly parts: SceneDiceParts;
   /** The initiative the GM asks players for. */
   readonly asks: InitiativeAsks;
+  /** Where the shared map's rules are looked up, as last read: the view's, whatever scene it shows. */
+  private collections: CollectionLookup | null = null;
 
   constructor(store: SceneStore, ports: SceneSharePorts, parts: SceneDiceParts) {
     this.store = store;
@@ -62,7 +65,7 @@ export class SceneDice {
       alias: (id) => parts.alias(id),
       logged: (roll, source) => ports.logRoll?.({ ...roll, ...rollFaceOf(source, store.getState().objects.tokens) }),
     });
-    this.asks = new InitiativeAsks(store, { mapLayers: () => ports.tab().mapLayers(), atlas: () => ports.atlas(), readStatblock: ports.initiativeStatblock, changed: () => parts.asksChanged() });
+    this.asks = new InitiativeAsks(store, { mapLayers: () => ports.tab().mapLayers(), atlas: () => ports.atlas(), readStatblock: ports.initiativeStatblock, changed: () => parts.asksChanged(), setTimer: (run, ms) => ports.setTimer(run, ms) });
     const initiative = new PlayerInitiative(this.asks, {
       nameOf: (player) => ports.nameOf?.(player) ?? null,
       statblocks: gatedStatblocks,
@@ -76,12 +79,13 @@ export class SceneDice {
         listedToken: (alias) => parts.listedToken(from, alias) ?? parts.besideToken(from, alias),
         ownerOf: ownerIn(seats, store),
         tokens: store.getState().objects.tokens,
+        character: this.hasToken(from) ? null : ports.characterOf?.(from) ?? null,
       }),
       dice: () => ports.tab().dice(),
       rollAs: (who, run, notes) => this.share.rollAs(who, run, notes),
       quietRoll: (formula, set, setAppearance, advantage) => this.quietRoll(formula, set, setAppearance, advantage),
       request: (from, answer) => ports.rollRequest?.(from, answer) ?? null,
-      pinnedRoll: (id) => pinnedDesignedRoll(sceneDiceShelf(ports.tab().mapLayers(), store), id),
+      pinnedRoll: (id) => pinnedDesignedRoll(mapDiceShelf(this.lookup(), store.getState().mapPath), id),
       logged: (roll) => ports.logRoll?.(roll),
       alias: (id) => parts.alias(id),
       send: (body, to) => ports.send(body, to),
@@ -93,11 +97,17 @@ export class SceneDice {
   start(): void {
     this.share.start(this.ports.tab().dice());
     this.asks.start();
+    this.lookup();
   }
 
   stop(): void {
     this.share.stop();
     this.asks.stop();
+  }
+
+  /** The scene changed, or the GM is back on it. */
+  sceneChanged(): void {
+    this.asks.held.sceneChanged();
   }
 
   /** Reads the speakers' artwork again: its reference may go out another way now (without a stored id). */
@@ -108,6 +118,16 @@ export class SceneDice {
   receive(from: string, message: PlayerRoll | RollAnswer): void {
     if (message.t === 'roll') this.rolls.receive(from, message);
     else this.rolls.answer(from, message);
+  }
+
+  private lookup(): CollectionLookup | null {
+    this.collections = this.ports.tab().mapLayers()?.rules() ?? this.collections;
+    return this.collections;
+  }
+
+  /** Whether a token of the scene is the player's. */
+  private hasToken(player: string): boolean {
+    return Object.entries(this.store.getState().objects.tokens).some(([id, token]) => this.ports.seats?.ownerOf(id, token) === player);
   }
 
   /** The token `who` may speak as in the log by `key`, or null (`LogSpeakers`). */

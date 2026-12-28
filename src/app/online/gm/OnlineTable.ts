@@ -196,7 +196,7 @@ export class OnlineTable {
         isLive: (binding) => this.watch.isLive(binding),
         randomId: () => randomHex(12),
         logRoll: (roll) => this.log.rolled(roll),
-        rollRequest: (from, answer) => this.log.requestOf(from, answer),
+        characterOf: (player) => this.books.share.characterOf(player), rollRequest: (from, answer) => this.log.requestOf(from, answer),
         foundPin: (map, pin) => this.found.entryOf(map, pin),
         pinsChanged: (map, pins) => this.found.followPins(map, pins),
         nameOf: (player) => ownership.nameOf(player),

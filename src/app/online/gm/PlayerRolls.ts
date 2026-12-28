@@ -52,6 +52,8 @@ export interface RollContext {
   listedToken(alias: string): string | undefined;
   ownerOf(tokenId: string): string | undefined;
   readonly tokens: Readonly<Record<string, TokenEntity>>;
+  /** The character of a player with no token in the scene, whose name the GM's log shows and whose dice their rolls take; players are told of no token. */
+  readonly character?: TokenEntity | null;
 }
 
 /** How a private roll is made besides its formula: the whisper a roll button stood in, the set, its dice's look and the side of advantage. */
@@ -111,7 +113,8 @@ type RollSource = NonNullable<DiceRollResult['source']>;
 function sourceOf(tokenId: string | null, token: TokenEntity | undefined, { flavor }: RollNotes): RollSource {
   return {
     type: 'toolbar',
-    ...(tokenId !== null && token !== undefined && { tokenId, tokenName: tokenLabel(token) }),
+    // The artwork goes along for a GM whose view shows a scene without the token
+    ...(token !== undefined && { ...(tokenId !== null && { tokenId }), tokenName: tokenLabel(token), ...(token.imagePath && { tokenImagePath: token.imagePath }) }),
     ...(flavor !== undefined && { abilityName: flavor }),
   };
 }
@@ -173,7 +176,7 @@ export class PlayerRolls {
     const verdict = checkRoll(from, plain, context);
     if (!verdict.ok) return this.refuse(verdict.reason, from);
     const { tokenId } = verdict;
-    const token = tokenId === null ? undefined : context.tokens[tokenId];
+    const token = tokenId === null ? context.character ?? undefined : context.tokens[tokenId];
     const notes: RollNotes = request !== undefined && asked !== undefined
       ? { flavor: request.label, request: { id: asked.id, label: request.label } }
       : plain.flavor === undefined ? {} : { flavor: plain.flavor };

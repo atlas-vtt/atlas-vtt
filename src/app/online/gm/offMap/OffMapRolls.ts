@@ -1,25 +1,21 @@
 import { NO_SCENE, parsePlayerMessage, type AdvantageSide, type GmMessage, type RollRequestAnswer, type SharedRoll } from '../../protocol/index.ts';
 import type { DiceSet } from '../../../types/diceSetTypes';
-import type { TokenEntity } from '../../../types';
 import type { DiceSource } from '../atlasDice.ts';
-import type { PlayedCharacter } from '../book/characters.ts';
 import { rollFaceOf } from '../log/logEntries.ts';
 import type { LoggedRoll, RollRequest, SpokenAs } from '../log/logTypes.ts';
 import { PlayerRolls } from '../PlayerRolls.ts';
 import { quietRoll } from '../quietRoll.ts';
 import { sharedRollDice } from '../rollAdvantage.ts';
 import { RollShare, type RollNotes } from '../RollShare.ts';
+import { characterToken, type RollingCharacter } from './characterToken.ts';
 import { offMapDice, OFF_MAP_VIEW } from './offMapDice.ts';
-
-/** The id a player's roll names their character by here, where no token of theirs lies on a map. */
-const OWN = 'own-character';
 
 export interface OffMapRollsPorts {
   send(body: GmMessage, to?: string): void;
   /** The players at the table now. */
   players(): readonly string[];
   /** The character a player plays, whose template may roll dice of its own and whose name the GM's log shows. */
-  character(player: string): Pick<PlayedCharacter, 'sheet' | 'imagePath' | 'statblockPath'> | null;
+  character(player: string): RollingCharacter | null;
   /** The played campaign's dice, else those of the players' collection. */
   rules(): DiceSet;
   setOf(statblockPath: string | undefined): DiceSet | undefined;
@@ -46,16 +42,15 @@ export class OffMapRolls {
     this.dice = offMapDice({ rules: () => ports.rules(), setOf: (path) => ports.setOf(path), rollId: () => ports.randomId() });
     this.share = new RollShare({
       send: (body, to) => ports.send(body, to), showGmRolls: () => true, named: () => null, players: () => ports.players(), alias: (id) => id,
-      logged: (roll, source) => ports.logged({ ...roll, ...rollFaceOf(source, this.tokensOf(roll.who)) }),
+      logged: (roll, source) => ports.logged({ ...roll, ...rollFaceOf(source, {}) }),
     });
     this.rolls = new PlayerRolls({
-      context: (from) => ({ scene: NO_SCENE, mapPath: OFF_MAP_VIEW, listedToken: () => OWN, ownerOf: () => from, tokens: this.tokensOf(from) }),
+      context: (from) => ({ scene: NO_SCENE, mapPath: OFF_MAP_VIEW, listedToken: () => undefined, ownerOf: () => undefined, tokens: {}, character: characterToken(ports.character(from)) }),
       dice: () => this.dice,
       rollAs: (who, run, notes) => this.share.rollAs(who, run, notes),
       quietRoll: (formula, set, setAppearance, advantage) => this.quietRoll(formula, set, setAppearance, advantage),
       request: (from, answer) => ports.request(from, answer),
       logged: (roll) => ports.logged(roll),
-      // Their character stands in for a token here and is none to a page: a roll that named it would not be read
       alias: () => null, send: (body, to) => ports.send(body, to), now: () => ports.now(),
     });
     this.share.start(this.dice);
@@ -65,7 +60,7 @@ export class OffMapRolls {
   receive(from: string, body: unknown): boolean {
     const message = parsePlayerMessage(body);
     if (message?.t !== 'roll') return false;
-    this.rolls.receive(from, { ...message, token: OWN });
+    this.rolls.receive(from, message);
     return true;
   }
 
@@ -102,12 +97,5 @@ export class OffMapRolls {
   /** Nobody speaks as a token where no map has one. */
   speaker(): Promise<SpokenAs | null> {
     return Promise.resolve(null);
-  }
-
-  /** A player's character as the token a roll is made for: what names it in the GM's log and which dice it rolls. */
-  private tokensOf(player: string): Readonly<Record<string, TokenEntity>> {
-    const character = this.ports.character(player);
-    if (character === null) return {};
-    return { [OWN]: { id: OWN, kind: 'character', name: character.sheet.name, imagePath: character.imagePath, x: 0, y: 0, ...(character.statblockPath !== null && { statblockPath: character.statblockPath }) } };
   }
 }
