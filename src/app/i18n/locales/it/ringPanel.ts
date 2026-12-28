@@ -52,7 +52,7 @@ export const ringPanel: Translation = {
   "ringPanel.arcStart": "Inizio della parte sopra l'anello",
   "ringPanel.arcTurn": "Ruota la parte sopra l'anello",
   "ringPanel.arcEnd": "Fine della parte sopra l'anello",
-  "ringPanel.arcAdjust": "Scegli dove l'immagine esce dall'anello",
+  "ringPanel.arcAdjust": "Imposta l'area sporgente",
   "ringPanel.artOverNeedsPicture": "Scegli di nuovo l'immagine perché sporga dall'anello.",
   "ringPanel.libraryLook": "Aspetto del token della libreria",
   "ringPanel.imported": { one: "{count} anello importato.", other: "{count} anelli importati." },

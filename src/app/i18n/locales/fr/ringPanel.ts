@@ -52,7 +52,7 @@ export const ringPanel: Translation = {
   'ringPanel.arcStart': 'Début de la partie sur l\'anneau',
   'ringPanel.arcTurn': 'Tourner la partie sur l\'anneau',
   'ringPanel.arcEnd': 'Fin de la partie sur l\'anneau',
-  'ringPanel.arcAdjust': 'Choisir où l\'illustration dépasse de l\'anneau',
+  'ringPanel.arcAdjust': 'Définir la zone débordante',
   'ringPanel.artOverNeedsPicture': 'Choisissez l\'image à nouveau pour qu\'elle dépasse de l\'anneau.',
   'ringPanel.libraryLook': 'Apparence du jeton de la bibliothèque',
   'ringPanel.imported': { one: '{count} anneau importé.', other: '{count} anneaux importés.' },

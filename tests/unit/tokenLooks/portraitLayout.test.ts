@@ -69,6 +69,12 @@ describe('a portrait of a token', () => {
     });
   });
 
+  it('cuts art that comes over the ring all the way round by the ring alone, with no ends to show', () => {
+    const maskAt = (width: number): string | undefined => drawPortrait(look({ look: { ring: 'ring_sun', over: { at: 90, width } } }, { ring_sun: own() }), 'art.webp').style['--atlas-look-over-mask'];
+    expect(maskAt(340)).toContain('conic-gradient');
+    expect(maskAt(360)).toMatch(/^linear-gradient\(black, black\), radial-gradient\(/);
+  });
+
   it('lays a background, a whole picture and the art over the ring as the map does', () => {
     const drawing = drawPortrait(look({
       look: { ring: 'ring_sun', background: { gradient: ['#000000', '#ffffff'] }, art: { picture: 'art/whole "1".webp', scale: 1.5, x: 0, y: -0.1 }, over: 'top' },

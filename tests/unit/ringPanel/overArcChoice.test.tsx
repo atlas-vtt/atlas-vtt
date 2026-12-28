@@ -52,7 +52,7 @@ it('brings out a card\'s handles by its own button, shows the token without them
   React.act(() => ask({ over: true }));
   expect(card.look?.over).toEqual({ at: 0, width: 180 });
   expect(handles()).toBe(0);
-  press('Choose where the art comes over the ring');
+  press('Set overflow area');
   expect(handles()).toBe(3);
   expect(ghost()).not.toBeNull();
   fireEvent.keyDown(handle('Turn the part over the ring'), { key: 'ArrowRight' });
@@ -65,14 +65,14 @@ it('brings out a card\'s handles by its own button, shows the token without them
   expect(card.look?.over).toEqual(set);
 
   // Inside puts the handles away for good; the card's button lets the art out again where it was
-  press('Choose where the art comes over the ring');
+  press('Set overflow area');
   React.act(() => ask({ over: false }));
   expect(card.look).toEqual({ ring: 'atlas:oak' });
   expect(handles()).toBe(0);
   React.act(() => ask({ over: true }));
   expect(handles()).toBe(0);
   React.act(() => ask({ over: false }));
-  press('Choose where the art comes over the ring');
+  press('Set overflow area');
   expect(card.look?.over).toEqual(set);
   expect(handles()).toBe(3);
   fireEvent.keyDown(handle('Turn the part over the ring'), { key: 'Escape' });
@@ -92,7 +92,7 @@ it('chooses the arc in the panel where no card shows the token: one change on Sa
   const stored = { ring: 'atlas:oak', over: { at: 90, width: 60 } };
   const look = { shown: resolveShownLook({ look: stored }, null, 'atlas:iron', shownBuiltInRing), pictureUrl: portraitPictureUrl };
   const { rerender } = render(<TooltipProvider><RingPanel app={app} values={[panelValueOf(stored, true)]} look={look} art="wolf.webp" onChange={(change) => asked.push(change)} /></TooltipProvider>);
-  const adjust = (): HTMLElement => screen.getByRole('button', { name: 'Choose where the art comes over the ring' });
+  const adjust = (): HTMLElement => screen.getByRole('button', { name: 'Set overflow area' });
   fireEvent.click(adjust());
   fireEvent.keyDown(handle('Turn the part over the ring'), { key: 'ArrowRight' });
   fireEvent.keyDown(handle('Turn the part over the ring'), { key: 'ArrowRight' });

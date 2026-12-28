@@ -52,7 +52,7 @@ export const ringPanel: Translation = {
   'ringPanel.arcStart': 'Начало части поверх кольца',
   'ringPanel.arcTurn': 'Повернуть часть поверх кольца',
   'ringPanel.arcEnd': 'Конец части поверх кольца',
-  'ringPanel.arcAdjust': 'Выбрать, где изображение выходит за кольцо',
+  'ringPanel.arcAdjust': 'Задать область выступа',
   'ringPanel.artOverNeedsPicture': 'Выберите изображение заново, чтобы оно выходило за кольцо.',
   'ringPanel.libraryLook': 'Вид токена из библиотеки',
   'ringPanel.imported': { one: 'Импортировано {count} кольцо.', few: 'Импортировано {count} кольца.', many: 'Импортировано {count} колец.', other: 'Импортировано {count} кольца.' },

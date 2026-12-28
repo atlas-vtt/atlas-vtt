@@ -52,7 +52,7 @@ export const ringPanel: Translation = {
   'ringPanel.arcStart': 'Inicio de la parte sobre el anillo',
   'ringPanel.arcTurn': 'Girar la parte sobre el anillo',
   'ringPanel.arcEnd': 'Fin de la parte sobre el anillo',
-  'ringPanel.arcAdjust': 'Elegir por dónde sobresale el arte del anillo',
+  'ringPanel.arcAdjust': 'Definir zona desbordada',
   'ringPanel.artOverNeedsPicture': 'Elige la imagen de nuevo para que sobresalga del anillo.',
   'ringPanel.libraryLook': 'Aspecto del token de la biblioteca',
   'ringPanel.imported': { one: '{count} anillo importado.', other: '{count} anillos importados.' },

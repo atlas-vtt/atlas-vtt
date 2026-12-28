@@ -13,17 +13,21 @@ export interface OverArc {
 
 /** What art over the ring starts as: its upper half. */
 export const TOP_ARC: OverArc = Object.freeze({ at: 0, width: 180 });
-/** The narrowest slice still shows something; at the widest its two ends stay apart, to be taken hold of. */
-export const ARC_WIDTH = { min: 20, max: 340 } as const;
-
 const FULL = 360;
+/**
+ * The narrowest slice still shows something; at the widest its two ends stay apart, to be taken hold of. Opened as far as
+ * `closes`, it is the `full` turn: no gap in between, which would only show as a notch.
+ */
+export const ARC_WIDTH = { min: 20, max: 340, closes: 350, full: FULL } as const;
+/** Whether the art comes over the ring all the way round: such a slice has no ends. */
+export const isFullTurn = ({ width }: OverArc): boolean => width >= FULL;
 /** `degrees` within one turn, from 0. */
 export const turned = (degrees: number): number => ((degrees % FULL) + FULL) % FULL;
 
 const round = (degrees: number): number => Math.round(degrees * 10) / 10;
 
 /** A slice as it may be stored: within a turn and the range of widths. */
-export const overArc = (at: number, width: number): OverArc => ({ at: round(turned(at)) % FULL, width: round(Math.min(ARC_WIDTH.max, Math.max(ARC_WIDTH.min, width))) });
+export const overArc = (at: number, width: number): OverArc => ({ at: round(turned(at)) % FULL, width: width >= ARC_WIDTH.closes ? FULL : round(Math.min(ARC_WIDTH.max, Math.max(ARC_WIDTH.min, width))) });
 
 /** The slice a look's art comes over the ring in; null for none, and for a painted mask. */
 export function arcOf(over: LookOver | null | undefined): OverArc | null {
@@ -105,9 +109,14 @@ export interface ArcShade {
   readonly pieces: readonly Polygon[];
 }
 
-/** The slice's segments around the centre, each with its shade (`SHADES` for whole): finer ones at its two soft ends. */
-function segments({ at, width }: OverArc): { from: number; to: number; shade: number }[] {
+/** The slice's segments around the centre, each with its shade (`SHADES` for whole): finer ones at its two soft ends, which a full turn has not. */
+function segments(arc: OverArc): { from: number; to: number; shade: number }[] {
+  const { at, width } = arc;
   const start = at - width / 2;
+  if (isFullTurn(arc)) {
+    const around = Math.ceil(FULL / STEP);
+    return Array.from({ length: around }, (_, i) => ({ from: start + (FULL * i) / around, to: start + (FULL * (i + 1)) / around, shade: SHADES }));
+  }
   const soft = SOFT_END / SHADES;
   const whole = width - 2 * SOFT_END;
   const steps = Math.ceil(whole / STEP);

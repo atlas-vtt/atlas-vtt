@@ -52,7 +52,7 @@ export const ringPanel = {
   'ringPanel.arcStart': 'Start of the part over the ring',
   'ringPanel.arcTurn': 'Turn the part over the ring',
   'ringPanel.arcEnd': 'End of the part over the ring',
-  'ringPanel.arcAdjust': 'Choose where the art comes over the ring',
+  'ringPanel.arcAdjust': 'Set overflow area',
   'ringPanel.artOverNeedsPicture': 'Choose the picture again to let it rise over the ring.',
   'ringPanel.libraryLook': 'Library token\'s look',
   'ringPanel.imported': { one: 'Imported {count} ring.', other: 'Imported {count} rings.' },

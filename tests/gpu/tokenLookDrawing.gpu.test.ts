@@ -193,6 +193,7 @@ describe('cuts that are no circle', () => {
     looks = installTestLooks({
       top: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'arc', arc: { at: 0, width: 180 } } }),
       slice: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'arc', arc: { at: 225, width: 80 } } }),
+      round: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'arc', arc: { at: 225, width: 360 } }, art: { picture: { kind: 'vault', path: 'tall.png' }, scale: 1.6, x: 0, y: 0 } }),
       masked: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'mask', mask: { kind: 'vault', path: 'mask.png' } }, art: { picture: { kind: 'vault', path: 'tall.png' }, scale: 1.6, x: 0, y: 0 } }),
     });
     looks.files.set('band.png', wingedRingPicture('#ffdc00', 0.3));
@@ -214,9 +215,17 @@ describe('cuts that are no circle', () => {
     expect(near(at(slice)(-corner, corner), BLUE)).toBe(true);
     for (const [x, y] of [[-corner, -corner], [corner, -corner], [corner, corner]] as const) expect(near(at(slice)(x, y), YELLOW)).toBe(true);
 
+    const green: Rgb = [32, 255, 64];
+    // All the way round it covers the whole band, without a line where the slice closes.
+    const round = await token('round');
+    await drawnWhen(() => expect(near(at(round)(0, 40), green)).toBe(true));
+    for (let degrees = 0; degrees < 360; degrees += 5) {
+      const [x, y] = [Math.sin((degrees * Math.PI) / 180) * 40, -Math.cos((degrees * Math.PI) / 180) * 40];
+      expect(near(at(round)(x, y), green), `${degrees}°`).toBe(true);
+    }
+
     const masked = await token('masked');
     await drawnWhen(() => expect(composedPictureCount()).toBeGreaterThan(0));
-    const green: Rgb = [32, 255, 64];
     const side = 1.6 * footprintRing;
     // The whole picture over the ring where the mask keeps it (its top), the band where it does not.
     await drawnWhen(() => expect(near(at(masked)(0, -side / 2 + 6), green)).toBe(true));

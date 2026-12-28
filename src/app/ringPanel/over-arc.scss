@@ -20,7 +20,7 @@ $dot: 13px;
   overflow: visible;
   filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 80%));
 
-  path {
+  :is(path, circle) {
     fill: none;
     stroke: white;
     stroke-width: 2px;

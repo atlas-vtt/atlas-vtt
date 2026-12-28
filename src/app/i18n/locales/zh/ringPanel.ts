@@ -52,7 +52,7 @@ export const ringPanel: Translation = {
   'ringPanel.arcStart': '越过环部分的起点',
   'ringPanel.arcTurn': '旋转越过环的部分',
   'ringPanel.arcEnd': '越过环部分的终点',
-  'ringPanel.arcAdjust': '选择图片从哪里越过环',
+  'ringPanel.arcAdjust': '设置溢出区域',
   'ringPanel.artOverNeedsPicture': '重新选择图片，才能让它越过环。',
   'ringPanel.libraryLook': '资源库指示物的外观',
   'ringPanel.imported': { other: '已导入 {count} 个环。' },

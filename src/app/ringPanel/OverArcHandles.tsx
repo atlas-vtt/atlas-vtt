@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { ARC_WIDTH, overArc, toward, turned, type OverArc } from '../tokenLooks/overArc';
+import { ARC_WIDTH, isFullTurn, overArc, toward, turned, type OverArc } from '../tokenLooks/overArc';
 import { t } from '../i18n';
 import './over-arc.scss';
 
@@ -19,8 +19,15 @@ const KEY_STEP = 5;
 export function movedArc({ at, width }: OverArc, handle: Handle, delta: number): OverArc {
   if (handle === 'turn') return overArc(at + delta, width);
   const sign = handle === 'end' ? 1 : -1;
-  const next = Math.min(ARC_WIDTH.max, Math.max(ARC_WIDTH.min, width + sign * delta));
+  const next = overArc(at, width + sign * delta).width;
   return overArc(at + (sign * (next - width)) / 2, next);
+}
+
+/** The arc after one press of a key: from the widest with ends on to the full turn and back, which a step alone falls short of. */
+export function steppedArc(arc: OverArc, handle: Handle, step: number): OverArc {
+  const wider = handle === 'end' ? step : -step;
+  const crosses = handle !== 'turn' && (isFullTurn(arc) ? wider < 0 : arc.width === ARC_WIDTH.max && wider > 0);
+  return movedArc(arc, handle, crosses ? Math.sign(step) * (ARC_WIDTH.full - ARC_WIDTH.max) : step);
 }
 
 /** The shortest way from one direction to another, in degrees. */
@@ -33,11 +40,14 @@ const point = (degrees: number): { x: number; y: number } => {
 
 /**
  * Where a token's art comes over its ring, as an arc around the ring to take hold of: a handle at each end widens it,
- * the one in its middle turns it. Lies over the token's own square (its parent's box).
+ * the one in its middle turns it. Drawn together, the ends close the arc all the way round. Lies over the token's own square (its parent's box).
  */
 export function OverArcHandles({ arc, onChange }: OverArcHandlesProps): React.JSX.Element {
   const root = useRef<HTMLDivElement>(null);
-  const ends: Record<Handle, number> = { start: arc.at - arc.width / 2, turn: arc.at, end: arc.at + arc.width / 2 };
+  const full = isFullTurn(arc);
+  // Of a full turn the ends meet: their handles stand beside each other there, each still to be taken back.
+  const half = Math.min(arc.width, ARC_WIDTH.max) / 2;
+  const ends: Record<Handle, number> = { start: arc.at - half, turn: arc.at, end: arc.at + half };
   const names: Record<Handle, string> = { start: t('ringPanel.arcStart'), turn: t('ringPanel.arcTurn'), end: t('ringPanel.arcEnd') };
   const [from, to] = [point(ends.start), point(ends.end)];
 
@@ -73,7 +83,7 @@ export function OverArcHandles({ arc, onChange }: OverArcHandlesProps): React.JS
   return (
     <div ref={root} className="atlas-over-arc">
       <svg className="atlas-over-arc__line" viewBox="-50 -50 100 100" aria-hidden>
-        <path d={`M ${from.x} ${from.y} A ${RADIUS * 100} ${RADIUS * 100} 0 ${arc.width > 180 ? 1 : 0} 1 ${to.x} ${to.y}`} />
+        {full ? <circle r={RADIUS * 100} /> : <path d={`M ${from.x} ${from.y} A ${RADIUS * 100} ${RADIUS * 100} 0 ${arc.width > 180 ? 1 : 0} 1 ${to.x} ${to.y}`} />}
       </svg>
       {(['start', 'turn', 'end'] as const).map((handle) => {
         const { x, y } = point(ends[handle]);
@@ -95,7 +105,7 @@ export function OverArcHandles({ arc, onChange }: OverArcHandlesProps): React.JS
               if (!step) return;
               event.preventDefault();
               event.stopPropagation();
-              onChange(movedArc(arc, handle, step));
+              onChange(steppedArc(arc, handle, step));
             }}
           />
         );
