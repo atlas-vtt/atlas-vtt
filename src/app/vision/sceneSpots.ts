@@ -34,6 +34,8 @@ interface SpotInputs {
 export class SceneSpots {
   private inputs: SpotInputs | null = null;
   private spots: SeenSpot[] = [];
+  /** Sight and light decide which footprints to show. Only a wall, position or radius changes their shape. */
+  private footprints = new WeakMap<TokenEntity, SeenSpot>();
 
   constructor(private readonly policy: SightPolicy = PLAYER_SIGHT_POLICY) {}
 
@@ -43,7 +45,8 @@ export class SceneSpots {
     this.inputs = inputs;
     if (last && (Object.keys(inputs) as (keyof SpotInputs)[]).every((key) => last[key] === inputs[key])) return this.spots;
     const { cellSize } = unitScaleOf(measurement(), state.grid);
-    const spots = seenSpots(sight, withZones(state.lighting, model.ambient.zones ?? []), model.reaches, inputs.tokens, cellSize, model.walls, perceptionOptions(inputs.rules, inputs.held, this.policy));
+    if (last?.model.walls !== model.walls) this.footprints = new WeakMap();
+    const spots = seenSpots(sight, withZones(state.lighting, model.ambient.zones ?? []), model.reaches, inputs.tokens, cellSize, model.walls, perceptionOptions(inputs.rules, inputs.held, this.policy), this.footprints);
     // The footprints are cut by the walls: with other walls they are other footprints at the same places.
     if (last?.model.walls !== model.walls || !sameSpots(spots, this.spots)) this.spots = spots;
     return this.spots;

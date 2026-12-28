@@ -157,6 +157,7 @@ export function seenSpots(
   cellSize: number,
   walls: readonly WallSegment[],
   { conditions = [], held = {}, policy = PLAYER_SIGHT_POLICY }: PerceptionOptions = {},
+  footprints?: WeakMap<TokenEntity, SeenSpot>,
 ): SeenSpot[] {
   if (sight.all) return [];
   const withMap: Sight = { all: false, regions: sight.regions.filter(({ sense }) => showsMap(sense)) };
@@ -175,7 +176,13 @@ export function seenSpots(
       if (perceive(at, sight, level, target) !== 'seen' || perceive(at, withMap, level, target) === 'seen') continue;
     }
     const radius = computeTokenPixelSize(cellSize, token.size || 1) / 2;
-    spots.push({ ...at, radius, polygon: computeVisibility(at, radius, walls, undefined, 'sight') });
+    const previous = footprints?.get(token);
+    if (previous && previous.x === at.x && previous.y === at.y && previous.radius === radius) spots.push(previous);
+    else {
+      const spot = { ...at, radius, polygon: computeVisibility(at, radius, walls, undefined, 'sight') };
+      footprints?.set(token, spot);
+      spots.push(spot);
+    }
   }
   return spots;
 }

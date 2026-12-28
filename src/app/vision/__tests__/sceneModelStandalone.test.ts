@@ -65,6 +65,40 @@ describe('the lighting scene model on its own', () => {
     expect(typeof document).toBe('undefined');
   });
 
+  it('traces both sight and light against a replaced wall, including after undo', () => {
+    const builder = new SceneModelBuilder();
+    const before = builder.update(state, BOUNDS, measurement).model;
+    const divider = { ...state.objects.walls.divider!, p1: { x: 150, y: 0 }, p2: { x: 150, y: 400 } };
+    const moved = { ...state, objects: { ...state.objects, walls: { divider } } };
+    const after = builder.update(moved, BOUNDS, measurement).model;
+    const east = (model: typeof before): (number | undefined)[] => [
+      model.sight.regions[0]!.polygon!, model.reaches[1]!.polygon,
+    ].map((polygon) => polygon.find(({ x, y }) => y === 200 && x > 100)?.x);
+    expect(east(before)).toEqual([300, 300]);
+    expect(east(after)).toEqual([150, 150]);
+    expect(east(builder.update(state, BOUNDS, measurement).model)).toEqual([300, 300]);
+  });
+
+  it('keeps only footprints whose place, size and walls stay, and still checks who is lit', () => {
+    const builder = new SceneModelBuilder();
+    const cache = new SceneSpots();
+    const { light, ...scout } = state.objects.tokens.scout!;
+    const friend = { ...scout, id: 'friend', x: 180 };
+    const dark = { ...state, objects: { ...state.objects, tokens: { scout, friend }, lights: {} } };
+    const spots = (input: SceneState): ReturnType<SceneSpots['update']> => cache.update(builder.update(input, BOUNDS, measurement).model, input, measurement);
+    const before = spots(dark);
+    const step = spots({ ...dark, objects: { ...dark.objects, tokens: { scout: { ...scout, x: 90 }, friend } } });
+    expect(step[0]).not.toBe(before[0]);
+    expect(step[1]).toBe(before[1]);
+    expect(step[1]?.x).toBe(180);
+    const larger = spots({ ...dark, grid: { ...state.grid!, size: 95 } });
+    expect(larger[1]!.radius).toBeGreaterThan(step[1]!.radius);
+    const close = { ...state.objects.walls.divider!, p1: { x: 181, y: 0 }, p2: { x: 181, y: 400 } };
+    const cut = spots({ ...dark, objects: { ...dark.objects, walls: { divider: close } } });
+    expect(Math.max(...cut[1]!.polygon.map(({ x }) => x))).toBeCloseTo(181);
+    expect(spots({ ...dark, objects: { ...dark.objects, tokens: { scout: { ...scout, light: light! }, friend } } })).toHaveLength(0);
+  });
+
   it('builds a light that moves as moving, and builds it whole once it rests', () => {
     let now = 0;
     const builder = new SceneModelBuilder({ clock: () => now });
