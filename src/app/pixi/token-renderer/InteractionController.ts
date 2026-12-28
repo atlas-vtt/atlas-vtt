@@ -385,9 +385,9 @@ export class InteractionController {
     });
 
     const rulerAt = this.dragState.rulerTokenId ? current[this.dragState.rulerTokenId] : undefined;
-    if (rulerAt) this.dragRuler?.update(rulerAt);
+    if (rulerAt) this.dragRuler?.follow(rulerAt);
 
-    // Every move is followed (its walls, corners, ruler); sprites and store, which sight and light follow, once a frame.
+    // Every move is followed (its walls, corners, followers); what anyone sees of it changes once a frame, all at once.
     if (updates.length > 0) this.moves.add(updates);
     if (!this.dragState.pendingUpdate && !this.dragState.animationFrameId) {
       this.dragState.pendingUpdate = true;
@@ -396,13 +396,14 @@ export class InteractionController {
   };
 
   /**
-   * Shows held tokens where the drag has them now: sprites and store in one go, so sight and
-   * footprint never trail. Sight waits for the drop when the scene has sight on drop on
+   * Shows held tokens where the drag has them now: sprites, ruler and store in one go, so nothing
+   * trails the token or tells players where it goes before it is there. Sight waits for the drop when the scene has sight on drop on
    * (`SightTokens`). Persistence is debounced, and the open history transaction keeps these
    * writes out of the undo stack.
    */
   private publish(updates: { id: string; x: number; y: number }[]): void {
     for (const { id, x, y } of updates) if (this.getTokenSprite?.(id)) this.places?.put(id, x, y);
+    this.dragRuler?.show();
     this.store.getState().setTokenPositions(updates);
   }
 
@@ -530,8 +531,7 @@ export class InteractionController {
       // Clean up event listeners
       this.cleanupDragListeners();
       
-      // Clean up animation frame
-      if (this.dragState.animationFrameId) {
+        if (this.dragState.animationFrameId) {
         window.cancelAnimationFrame(this.dragState.animationFrameId);
         delete this.dragState.animationFrameId;
       }
@@ -748,6 +748,9 @@ export class InteractionController {
     const canvas = this.viewport.options?.events?.domElement;
     openEditTokenModal(token, this.store, this.obsApp, this.resourceDefsProvider(), canvas?.ownerDocument);
   }
+
+  /** Shows the last move of a drag now, for a view about to go: its frame may never come. */
+  readonly showLastMove = (): void => this.moves.flush();
 
   destroyAll(): void {
     // A drag interrupted by teardown must not leave its transaction open (a turn closes its own)

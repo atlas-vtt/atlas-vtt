@@ -96,6 +96,10 @@ describe('visibleOutline', () => {
     const cone = { facing: Math.PI, angle: Math.PI / 2, apex: 35 };
     const open = visibleOutline({ x: 1000.00001, y: 350 }, 500, [wall('up', 1000, 950, 1000, 350), wall('across', 850, 150, 250, 550)], cone, 'sight');
     expect(pointInPolygon({ x: 800, y: 328 }, open)).toBe(true);
+    for (const beside of [0.001, 0.002, 0.004, 0.01]) {
+      const past = visibleOutline({ x: 400 + beside, y: 150 }, 500, [wall('a', 150, 450, 150, 0), wall('b', 400, 600, 400, 150)], cone, 'sight');
+      expect(pointInPolygon({ x: 200, y: 100 }, past), `${beside} px beside the wall's line`).toBe(true);
+    }
   });
 
   it.each([90, 120, 180, 270])('keeps what lies behind a wall out of a cone of %s degrees whose sides or middle point at the seam', (degrees) => {

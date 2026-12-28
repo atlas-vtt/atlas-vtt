@@ -20,7 +20,7 @@ export function doorsOf(walls: readonly WallSegment[]): readonly WallSegment[] {
   let doors = neverChange(walls) ? doorLists.get(walls) : undefined;
   if (!doors) {
     doors = walls.filter(isDoor);
-    doorLists.set(walls, doors);
+    if (neverChange(walls)) doorLists.set(walls, doors);
   }
   return doors;
 }

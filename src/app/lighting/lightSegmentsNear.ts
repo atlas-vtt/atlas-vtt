@@ -11,7 +11,7 @@ function lightMask(walls: readonly WallSegment[]): Uint8Array {
   let mask = neverChange(walls) ? lightMasks.get(walls) : undefined;
   if (!mask) {
     mask = Uint8Array.from(walls, (wall) => (blocksNothing(wall) || !concerns(wall, 'light') ? 0 : wall.limited ? 2 : 1));
-    lightMasks.set(walls, mask);
+    if (neverChange(walls)) lightMasks.set(walls, mask);
   }
   return mask;
 }

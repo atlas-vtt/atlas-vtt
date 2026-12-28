@@ -25,5 +25,13 @@ describe('what is kept of a list of walls', () => {
     expect(lights()).toBe(false);
     wall.type = 'door';
     expect(doorsOf(list)).toEqual([wall]);
+    // Frozen only now: nothing of what was asked before counts.
+    wall.type = 'solid';
+    doorsOf(list);
+    wall.type = 'door';
+    Object.freeze(wall.p1);
+    Object.freeze(wall.p2);
+    Object.freeze(wall);
+    expect(doorsOf(list)).toEqual([wall]);
   });
 });

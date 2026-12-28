@@ -151,6 +151,20 @@ describe('SoftWeatherCache', () => {
       } finally {
         offTarget.destroy(true);
       }
+
+      // So does a target of as many pixels as the canvas, drawn at another resolution: the player window's of a wider view.
+      const pixels = renderer.view.texture.source;
+      const playerFrame = RenderTexture.create({ width: pixels.pixelWidth, height: pixels.pixelHeight, resolution: 1, antialias: false });
+      try {
+        const drawn = (world: Container): Uint8ClampedArray => {
+          renderer.render({ container: world, target: playerFrame, clear: true, clearColor: [0, 0, 0, 0] });
+          return renderer.extract.pixels({ target: playerFrame }).pixels;
+        };
+        cached.beforeRender();
+        expect(drawn(cached.world)).toEqual(drawn(uncached.world));
+      } finally {
+        playerFrame.destroy(true);
+      }
     } finally {
       uncached.destroy();
       cached.destroy();

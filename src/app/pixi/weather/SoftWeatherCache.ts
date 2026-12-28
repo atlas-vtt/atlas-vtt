@@ -90,6 +90,8 @@ export class SoftWeatherCache {
     const root = renderer.renderTarget.rootRenderTarget;
     const useCache =
       this.valid
+      // Not the player window or another texture, which may have as many pixels of a wider view.
+      && root.colorTexture === renderer.view.texture.source
       && this.version === source.version
       && this.kind === source.kind
       && viewport.x === this.vx
@@ -165,6 +167,7 @@ export class SoftWeatherCache {
       this.invalidate();
       return;
     }
+    this.invalidate();
     const target = this.ensureTarget(cacheW, cacheH);
     const d = this.quadData;
     d[0] = minX; d[1] = minY;
