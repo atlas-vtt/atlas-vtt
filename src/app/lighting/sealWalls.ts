@@ -78,13 +78,12 @@ export function sealWalls(walls: readonly WallSegment[], tolerance: number): Wal
 
 const sealed = new WeakMap<readonly WallSegment[], Map<number, readonly WallSegment[]>>();
 
-/** `sealWalls` at the tolerance of a map's texel, the same array for as long as the input is unchanged. */
+/** `sealWalls` at the tolerance of a map's texel, the same array for as long as the input is unchanged; frozen like the store's walls (`WallGrid.fixed`). */
 export function sealedWalls(walls: readonly WallSegment[], texel: number): readonly WallSegment[] {
-  let byTexel = sealed.get(walls);
-  if (!byTexel) sealed.set(walls, (byTexel = new Map<number, readonly WallSegment[]>()));
+  const byTexel = sealed.get(walls) ?? new Map<number, readonly WallSegment[]>();
+  sealed.set(walls, byTexel);
   let result = byTexel.get(texel);
   if (!result) {
-    // Frozen like the store's walls: `WallGrid.fixed`.
     result = Object.freeze(sealWalls(walls, sealTolerance(texel)).map((wall, i) => (i < walls.length ? wall : Object.freeze({ ...wall, p1: Object.freeze({ ...wall.p1 }), p2: Object.freeze({ ...wall.p2 }) }))));
     byTexel.set(texel, result);
   }
