@@ -166,10 +166,14 @@ function signsOf(reached: Reached, on?: string): PlacedSign[] {
 /** The name a map shows under a pin, as a field to spread. */
 const nameOf = ({ shownName }: { readonly shownName?: string }): { name?: string } => (shownName === undefined ? {} : { name: shownName });
 
-/** A map's closed ways that lie on its image where players see it, as shares of it: those the GM closed, and those into maps players cannot be sent (`unsent`), whose pins the GM shows all the same. */
-function locksOf(reached: Reached, unsent: (key: string) => boolean): { locks?: MapLock[] } {
+/** A map's closed ways that lie on its image where players see it, as shares of it: those the GM closed, and those `open` holds no way for (their map cannot be sent, or is past what a book holds), whose pins the GM shows all the same; none into a map of `untold`. */
+function locksOf(reached: Reached, open: readonly MapPlace[], untold: ReadonlySet<string>): { locks?: MapLock[] } {
   const { level } = reached;
-  const locks = [...(level.locks ?? []), ...level.entrances.filter(({ to }) => to !== level.key && unsent(to))].flatMap((lock): MapLock[] => {
+  const closed = level.entrances.filter((entrance) => {
+    const place = entrance.to === level.key || untold.has(entrance.to) ? null : shareOf(entrance, reached);
+    return place !== null && !open.some(({ x, y }) => x === place.x && y === place.y);
+  });
+  const locks = [...(level.locks ?? []), ...closed].flatMap((lock): MapLock[] => {
     const place = shareOf(lock, reached);
     return place === null ? [] : [{ ...place, ...(lock.icon !== undefined && { icon: lock.icon }), ...(lock.label !== undefined && { label: lock.label }), ...nameOf(lock) }];
   }).slice(0, MAX_MAP_ENTRANCES);
@@ -246,15 +250,15 @@ export function worldMapOf(tree: WorldMapTree, ids: ReadonlyMap<string, string>,
     return reached.veil === undefined || art === undefined ? {} : { veil: bookVeilOf(reached.veil, look.fogEdge, art) };
   };
   // A page that draws no veils is told nothing of the veiled maps it is not handed
-  const veiled = new Set(look.veils === undefined ? tree.levels.flatMap(({ key, veil }) => (veil === undefined ? [] : [key])) : []);
-  const unsent = (key: string): boolean => !shown.has(key) && !veiled.has(key);
+  const untold = new Set(look.veils === undefined ? tree.levels.flatMap(({ key, veil }) => (veil === undefined ? [] : [key])) : []);
   const [root, ...nested] = levels;
   const rootId = root === undefined ? undefined : shown.get(root.level.key)?.id;
   if (root === undefined || rootId === undefined) return null;
   const paths = new Map([[root.image.image.hash, root.level.image]]);
   const maps: BookNestedMap[] = [];
   const room = new DrawingRoom();
-  const own = { ...locksOf(root, unsent), ...drawingsOf(root, room) };
+  const entrances = entrancesOf(root, shown);
+  const own = { ...locksOf(root, entrances, untold), ...drawingsOf(root, room) };
   const signs = signsOf(root);
   const questPlaces = new Map<string, PlacedQuest>();
   placeQuests(questPlaces, root);
@@ -263,11 +267,11 @@ export function worldMapOf(tree: WorldMapTree, ids: ReadonlyMap<string, string>,
     const named = shown.get(level.key);
     if (named === undefined) continue;
     paths.set(image.image.hash, level.image);
-    maps.push({ id: named.id, title: named.title, image: image.image, width: image.width, height: image.height, entrances: entrancesOf(reached, shown), ...locksOf(reached, unsent), ...drawingsOf(reached, room), ...veilOf(reached) });
+    const ways = entrancesOf(reached, shown);
+    maps.push({ id: named.id, title: named.title, image: image.image, width: image.width, height: image.height, entrances: ways, ...locksOf(reached, ways, untold), ...drawingsOf(reached, room), ...veilOf(reached) });
     signs.push(...signsOf(reached, named.id));
     placeQuests(questPlaces, reached, named.id);
   }
-  const entrances = entrancesOf(root, shown);
   const order = orderOf(tree, levels, shown);
   const map: BookWorldMap = {
     image: root.image.image, width: root.image.width, height: root.image.height, ...(maps.length > 0 && { id: rootId, entrances, maps }),

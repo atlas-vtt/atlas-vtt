@@ -5,6 +5,7 @@ import { CampaignPlay } from '../../../../src/app/campaigns/campaignPlay';
 import type { AssetStoring } from '../../../../src/app/online/gm/assets/assetUses.ts';
 import { sentOf } from '../../../../src/app/online/gm/book/sentBook.ts';
 import { WorldMaps } from '../../../../src/app/online/gm/book/worldMap.ts';
+import { worldMapOf } from '../../../../src/app/online/gm/book/worldMapLevels.ts';
 import { WorldMapForms } from '../../../../src/app/online/gm/book/worldMapForms.ts';
 import { WorldMapSigns } from '../../../../src/app/online/gm/book/worldMapSigns.ts';
 import type { MaskDecoder } from '../../../../src/app/online/gm/exploredMaskAlpha.ts';
@@ -87,6 +88,17 @@ describe('the maps of the book that are read and sent', () => {
     const covered = worldMaps(memory, recordingStore());
     const fogged = await settled(() => covered.get('tiles', 'ana'));
     expect(fogged?.map.locks).toMatchObject([{ icon: 'castle' }]);
+  });
+
+  it('shows every pin of a map with more ways than a book takes: those past them closed', async () => {
+    const memory = vaultWithEvents();
+    const { tree } = await worldMapTree(memory.app, 'world', 32);
+    const [world, town] = tree!.levels;
+    const ways = Array.from({ length: 34 }, (_, at) => ({ x: 10 * (at + 1), y: 10, to: `town-${at}` }));
+    const many = { root: 'world', levels: [{ ...world!, entrances: ways }, ...ways.map(({ to }) => ({ ...town!, key: to, entrances: [] }))] };
+    const image = { image: { hash: 'a'.repeat(64), size: 1, mime: 'image/png', id: 'a'.repeat(24) }, width: 1000, height: 50 };
+    const file = worldMapOf(many, new Map(many.levels.map(({ key }) => [key, key])), { image: () => image });
+    expect([file?.map.entrances?.length, file?.map.locks?.length]).toEqual([24, 10]);
   });
 
   it('reads and stores no image or memory of a map no page may be handed', async () => {

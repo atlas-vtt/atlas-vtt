@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { MapImages } from '../../../../src/app/online/gm/book/mapImages.ts';
+import { MAX_VIDEO_MAP_BYTES } from '../../../../src/app/pixi/mosaicCanvas/video/videoMapFiles';
 import { WORLD_MAP_PROBLEM_TEXT, WorldMaps, type FileStat } from '../../../../src/app/online/gm/book/worldMap.ts';
 import type { WorldMapTree } from '../../../../src/app/online/gm/book/worldMapGate.ts';
 import type { VaultImage } from '../../../../src/app/online/gm/TokenShare.ts';
@@ -56,11 +58,29 @@ describe('a world map whose image cannot be sent', () => {
     expect(problem).toBeNull();
   });
 
-  it('measures an animated map by the still players are sent, not by its video', async () => {
+  it('takes the still of an animated map once for all pages, one map after the other, while nobody waits for it', async () => {
     const still = png(1920, 1080);
-    const { map, problem } = await read('Maps/Falls.webm', { 'Maps/Falls.webm': { stat: stat(ASSET_CAPS.image + 1), image: { bytes: still, mime: 'image/png' } } });
-    expect(map).toMatchObject({ map: { width: 1920, height: 1080 } });
-    expect(problem).toBeNull();
+    const taking: { path: string; done: () => void }[] = [];
+    let heard = 0;
+    const images = new MapImages({
+      stat: (path) => stat(path.endsWith('Vast.webm') ? MAX_VIDEO_MAP_BYTES + 1 : ASSET_CAPS.image + 1),
+      readImage: (path) => new Promise((done) => void taking.push({ path, done: () => done({ bytes: still, mime: 'image/png' }) })),
+      read: () => void (heard += 1),
+      stored: fakeStoring(),
+    });
+    const ask = (): unknown[] => ['Maps/Falls.webm', 'Maps/Sea.webm'].flatMap((path) => [images.get(path, 'tiles'), images.get(path, 'whole')]);
+    expect(ask()).toEqual([null, null, null, null]);
+    expect(images.problemOf('Maps/Falls.webm')).toBeNull();
+    await vi.waitFor(() => expect(taking.map(({ path }) => path)).toEqual(['Maps/Falls.webm']));
+    taking[0]!.done();
+    await vi.waitFor(() => expect(taking.map(({ path }) => path)).toEqual(['Maps/Falls.webm', 'Maps/Sea.webm']));
+    taking[1]!.done();
+    await vi.waitFor(() => expect(heard).toBe(2));
+    // Measured by the still, not by a video heavier than the store keeps an image
+    expect(ask()).toMatchObject(Array.from({ length: 4 }, () => ({ width: 1920, height: 1080 })));
+    expect(taking).toHaveLength(2);
+    expect(images.get('Maps/Vast.webm')).toBeNull();
+    expect(images.problemOf('Maps/Vast.webm')).toBe('too-large');
   });
 
   it('sends an image larger than the store keeps one as its tile pyramid, where one is made', async () => {
