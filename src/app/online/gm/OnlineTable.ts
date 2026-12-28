@@ -40,6 +40,7 @@ import { CANVAS_MEMORY_IMAGES } from './memory/canvasMemoryImages.ts';
 import { VaultMemoryStore } from './memory/VaultMemoryStore.ts';
 import { keptMemoriesOf } from './memory/vaultMemoryFiles.ts';
 import { runInBackground } from '../../utils/backgroundTask';
+import { forgetSavedBooks } from './savedBooks/bookDeletes.ts';
 
 /** How often the presented tab is looked for, and the shared one checked. */
 const WATCH_MS = 1_000;
@@ -163,6 +164,7 @@ export class OnlineTable {
       cards: this.cards,
       cardsChanged: () => events.changed(),
       found: this.found, log: this.log,
+      saving: assets && { code: table.code, origin, account: assets },
     });
     this.offMap = tableOffMapRolls(app, { send: (body, to) => this.connection.send(body, to), now: () => timers.now(), books: () => this.books.share, log: this.log, ownership });
     this.covers = new CoveredPages({
@@ -244,7 +246,7 @@ export class OnlineTable {
     }, this.gate);
     // Each player hears only how far the assets they were sent references of have come.
     this.connection.onSent = (text, to) => this.assets?.sent(text, to);
-    this.roster = new TableRoster(seats, this.connection, { kick: (player) => this.kick(player), turnAway: (player) => this.connection.kick(player), joinCode: () => this.gate.settings.code, removed: (player) => runInBackground(memories.forget(player), 'Removing what a player explored') });
+    this.roster = new TableRoster(seats, this.connection, { kick: (player) => this.kick(player), turnAway: (player) => this.connection.kick(player), joinCode: () => this.gate.settings.code, removed: (player) => void (runInBackground(memories.forget(player), 'Removing what a player explored'), forgetSavedBooks(table.code, player)) });
     this.stopOwnership = ownership.onChange(() => this.bound()?.share.ownersChanged());
   }
 
@@ -314,7 +316,7 @@ export class OnlineTable {
     this.found.start();
     this.sound?.start();
     this.mode.start();
-    this.stopLoggingRests = logRests(this.log, (character) => this.playersOfCharacter(character), (path, button) => this.rests.heard(path, button));
+    this.stopLoggingRests = logRests(this.log, (character) => this.books.playersOf(character), (path, button) => this.rests.heard(path, button));
     this.check();
     this.stopWatchTimer = every(companionTimers(), WATCH_MS, () => this.check());
     // Atlas presenting another scene is followed at once; the timer catches everything else
@@ -337,22 +339,18 @@ export class OnlineTable {
     this.sound?.refreshAssets();
   }
 
-  /** Ends the table on the server and stops sharing. */
-  end(): void {
+  /** Ends the table on the server and stops sharing: the server hears it once the players' books that changed are saved (5 s at most), none where `save` is false. */
+  end(save = true): void {
+    const saving = save ? this.books.saveAll() : null;
     this.stopWatch();
-    this.connection.end();
+    this.connection.end(saving ?? undefined);
   }
 
-  /** Closes the socket and stops sharing, leaving the table on the server: a reload comes back to it. */
+  /** Closes the socket and stops sharing, leaving the table on the server: a reload comes back to it. The players' books are sent to be saved, and not waited for. */
   close(): void {
+    void this.books.saveAll();
     this.stopWatch();
     this.connection.stop();
-  }
-
-  /** The players of a character (a library token's id): the campaign's player it was given to, and whoever plays it at the table now. */
-  private playersOfCharacter(characterId: string): string[] {
-    const owner = this.ownership.ownerOfCharacter(characterId);
-    return [...new Set([...(owner === undefined ? [] : [owner]), ...this.books.share.playersOf(characterId)])];
   }
 
   private setStatus(status: TableStatus): void {

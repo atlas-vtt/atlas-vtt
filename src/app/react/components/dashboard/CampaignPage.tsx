@@ -19,6 +19,8 @@ import { MapArt } from './MapArt';
 import { PartyFaces } from './PartyFaces';
 import { CampaignPlayerFolders } from './CampaignPlayerFolders';
 import { onlinePlayAvailable } from '../../../account/tokenStore';
+import { CampaignPlayers } from '../../../campaigns/players/CampaignPlayers';
+import { forgetSavedBooks } from '../../../online/gm/savedBooks/bookDeletes.ts';
 import { CampaignQuests } from './quests/CampaignQuests';
 import { useWorldMapArtwork } from './useWorldMapArtwork';
 import type { PartyFace } from './useCampaignParties';
@@ -65,6 +67,8 @@ export function CampaignPage({ app, campaign, campaigns, service, worldMaps, pre
       destructive: true,
     });
     if (!confirmed) return;
+    // The players' books saved at its table go with it.
+    forgetSavedBooks(CampaignPlayers.forApp(app)?.of(campaign.id).link ?? null);
     service.delete(campaign.id);
     if (isPlaying) onStop();
   };

@@ -87,6 +87,8 @@ export class WorldMaps {
   private readonly built = new Map<string, Built>();
   /** The forms asked for since the last `settle`. */
   private asked = new Set<string>();
+  /** The reason last given by `newProblem`. */
+  private told: WorldMapProblem | null = null;
 
   constructor(ports: WorldMapPorts) {
     this.tree = new AskedAnswer(async () => named(await ports.source()), null, () => ports.read());
@@ -142,6 +144,14 @@ export class WorldMaps {
     if (asked === 'no-image') return asked;
     const root = asked?.tree.levels.find((level) => level.key === asked.tree.root);
     return root === undefined ? null : this.images.problemOf(root.image);
+  }
+
+  /** Why the world map cannot be sent, where that is another reason than `newProblem` last gave; else null: the GM is told each reason once in a row. */
+  newProblem(): WorldMapProblem | null {
+    const problem = this.problem();
+    const told = problem === this.told ? null : problem;
+    this.told = problem;
+    return told;
   }
 
   /** No page holds the maps as images any more: what was made only for such pages is let go of. */

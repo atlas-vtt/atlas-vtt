@@ -1,8 +1,8 @@
 import type { App } from 'obsidian';
-import { isRecord, parsePlayerMessage, type GmMessage, type PlayerPinFound, type PlayerSignFound } from '../../protocol/index.ts';
+import { isRecord, parsePlayerMessage, type FoundEntry, type GmMessage, type PlayerPinFound, type PlayerSignFound } from '../../protocol/index.ts';
 import { atlasPlayerSettings } from '../atlasLighting.ts';
 import type { FoundLogEntry, GmLogEntry } from '../log/logEntries.ts';
-import { sendEntry } from '../log/logFanout.ts';
+import { foundForPlayers, sendEntry } from '../log/logFanout.ts';
 import type { TableLog } from '../log/TableLog.ts';
 import { MoveRate } from '../moveCheck.ts';
 import type { SceneShare } from '../SceneShare.ts';
@@ -74,6 +74,11 @@ export class FoundShare {
   /** The links in the found notes a player holds, for `NoteLinks`: the log's, and those only they opened. */
   links(player: string): LinkSource[] {
     return this.texts.links([...this.log.entries().map(({ id }) => id), ...this.apart.readBy(player)]);
+  }
+
+  /** The notes of these finds (by entry id) as a player who opens their pins reads them. */
+  foundOf(ids: ReadonlySet<string>): FoundEntry[] {
+    return foundForPlayers(this.entries().filter((entry) => ids.has(entry.id)));
   }
 
   /** The found notes' references may go another way now: their notes are read again, and changed entries go out. */

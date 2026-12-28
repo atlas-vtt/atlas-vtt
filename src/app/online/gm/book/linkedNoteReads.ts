@@ -1,0 +1,81 @@
+import type { AssetStoring } from '../assets/assetUses.ts';
+import type { Timers } from '../companionTimers.ts';
+import type { LinkedReading, NoteLinkGate, NotePlace } from './noteLinkGate.ts';
+
+/** How long reads go on in one stretch before the main thread is let go of for a moment. */
+const STRETCH_MS = 8;
+
+export interface LinkedNoteReadsPorts extends Timers {
+  readonly gate: NoteLinkGate;
+  /** How the files the notes show are stored for players; without it they show none. */
+  readonly stored?: AssetStoring | undefined;
+}
+
+/**
+ * The notes links lead to as players read them (`NoteLinkGate.read`), read once for every player's saved
+ * book and kept until the gate says a link may lead elsewhere or a note reads otherwise. Reads go one after
+ * the other, and after every few milliseconds of them the main thread is let go of, so a vault of many
+ * linked notes never holds it up.
+ */
+export class LinkedNoteReads {
+  private readings = new Map<string, Promise<LinkedReading | null>>();
+  private tail: Promise<unknown> = Promise.resolve();
+  /** Reads asked for and not done. */
+  private waiting = 0;
+  /** When the current stretch of reads began; null while none goes on. */
+  private stretch: number | null = null;
+  private stopGate: (() => void) | null = null;
+  /** The gate's changes counted: what was read before the last one may read otherwise now. */
+  changes = 0;
+
+  constructor(private readonly ports: LinkedNoteReadsPorts) {}
+
+  start(): void {
+    this.stopGate ??= this.ports.gate.onChange(() => {
+      this.readings = new Map();
+      this.changes += 1;
+    });
+  }
+
+  stop(): void {
+    this.stopGate?.();
+    this.stopGate = null;
+    this.readings = new Map();
+  }
+
+  /** The note at `place` as players read it now; null where it is gone or not one they may read. */
+  read(place: NotePlace): Promise<LinkedReading | null> {
+    const key = `${place.path}\n${place.heading ?? ''}`;
+    let reading = this.readings.get(key);
+    if (reading === undefined) {
+      reading = this.after(place);
+      this.readings.set(key, reading);
+    }
+    return reading;
+  }
+
+  private after(place: NotePlace): Promise<LinkedReading | null> {
+    this.waiting += 1;
+    const turn = this.tail.then(async () => {
+      await this.breathe();
+      return this.ports.gate.read(place, this.ports.stored).catch((error: unknown): null => {
+        console.error('[Atlas] Reading a linked note failed:', error);
+        return null;
+      });
+    }).finally(() => {
+      this.waiting -= 1;
+      if (this.waiting === 0) this.stretch = null;
+    });
+    this.tail = turn;
+    return turn;
+  }
+
+  /** Lets go of the main thread for a moment once reads went on for a stretch. */
+  private async breathe(): Promise<void> {
+    const now = this.ports.now();
+    this.stretch ??= now;
+    if (now - this.stretch < STRETCH_MS) return;
+    await new Promise<void>((resolve) => this.ports.setTimer(resolve, 0));
+    this.stretch = this.ports.now();
+  }
+}

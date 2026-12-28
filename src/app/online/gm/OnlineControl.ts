@@ -23,6 +23,7 @@ import type { TableStatus } from './TableConnection.ts';
 import type { TokenOwners } from './tokenOwners.ts';
 import { relayOutbox, type OpenOutbox } from './tableOutbox.ts';
 import type { LostTable } from './tableEnd.ts';
+import { forgetSavedBooks } from './savedBooks/bookDeletes.ts';
 import { t } from '../../i18n';
 import type { TableAssets } from './assets/tableAssets.ts';
 import { playerWindowStore } from '../../stores/playerWindowStore';
@@ -149,9 +150,9 @@ export class OnlineControl {
     return this.run(saved, seats, this.logs.saved());
   }
 
-  /** Ends the running table for good: the link stops working, the saved table is forgotten and its campaign is played no longer. */
-  stop(): void {
-    this.end();
+  /** Ends the running table for good: the link stops working, the saved table is forgotten and its campaign is played no longer. Its players' books are saved first, unless `save` is false. */
+  stop(save = true): void {
+    this.end(save);
     this.campaigns.stop();
   }
 
@@ -234,10 +235,13 @@ export class OnlineControl {
     if (blocked !== null) return void showNotice(blocked);
     if (campaignId === null) return void showNotice(NO_CAMPAIGN_TEXT);
     const seats = await this.campaigns.open(campaignId).catch(() => null);
+    const old = seats?.link() ?? null;
     if (seats === null || !renewLink(seats)) return void showNotice(seats === null ? CAMPAIGNS_LOADING_TEXT : linkRefusal(seats));
+    // The players' books saved at the old link go with it.
+    forgetSavedBooks(old);
     if (this.current === null) return;
     // The campaign stays played across the restart, unless no table runs after it.
-    this.end();
+    this.end(false);
     let restarted: OnlineTable | null = null;
     try {
       restarted = await this.startFor(leaf, campaignId);
@@ -360,9 +364,9 @@ export class OnlineControl {
     }, this.shelf, savedLog, this.tableAssets());
     // The table's campaign is the one played while it runs: its rules, quests and world map are what players get.
     this.campaigns.play(saved.campaignId);
-    // A campaign deleted while its table runs is played no longer (`recordCampaignPlay`, the campaign page), and takes its table with it.
+    // A campaign deleted while its table runs is played no longer (`recordCampaignPlay`, the campaign page), and takes its table with it, and its players' saved books.
     this.unwatch = this.campaigns.onChange(() => {
-      if (this.current === table && this.campaigns.playing() !== saved.campaignId) this.stop();
+      if (this.current === table && this.campaigns.playing() !== saved.campaignId) this.stop(false);
     });
     this.current = table;
     table.start();
@@ -377,9 +381,9 @@ export class OnlineControl {
     return { token: () => this.account.token(), signedOutByServer: () => this.account.signedOutByServer(), salt: assets.salt, settled: () => assets.settled() };
   }
 
-  /** Ends the running table on the server and forgets the saved one; what is played stays as it is. */
-  private end(): void {
-    this.current?.end();
+  /** Ends the running table on the server, its players' books saved first unless `save` is false, and forgets the saved one; what is played stays as it is. */
+  private end(save = true): void {
+    this.current?.end(save);
     this.keep(null);
   }
 

@@ -1,5 +1,5 @@
 import { normalizePath, type App } from 'obsidian';
-import { isRecord, type GmMessage } from '../../protocol/index.ts';
+import { isRecord, MAX_SAVED_NOTES, type GmMessage } from '../../protocol/index.ts';
 import { setLootRecipientSource } from '../../../loot/lootRecipients';
 import type { ArmedCards } from '../armedCards.ts';
 import { companionTimers, type Timers } from '../companionTimers.ts';
@@ -20,7 +20,16 @@ import { writeCharacterValue } from './characterValues.ts';
 import type { ResourceWrites } from './resourceWrites.ts';
 import { LogPosts } from './LogPosts.ts';
 import { gatedNoteLinks } from './noteLinkGate.ts';
-import { linksAsWritten, NoteLinks } from './NoteLinks.ts';
+import { linksAsWritten, NoteLinks, type LinkSource, type OwnSources } from './NoteLinks.ts';
+import { LinkedNoteReads } from './linkedNoteReads.ts';
+import { statblockMessage } from './bookOpening.ts';
+import { statblockLinks } from './statblockShare.ts';
+import { foundIn } from './worldMapSigns.ts';
+import { storedLast } from '../assets/assetUses.ts';
+import { obsidianHttp } from '../../../account/obsidianHttp.ts';
+import { BookRoutes, type BookAccount } from '../savedBooks/bookRoutes.ts';
+import { SavedBooks } from '../savedBooks/SavedBooks.ts';
+import type { BuiltBook } from '../savedBooks/savedBookOf.ts';
 import { gatedQuestAsset, gatedQuestLinks, gatedQuests, onQuestsChange } from './questGate.ts';
 import { gatedRests } from './restGate.ts';
 import { gatedStatblocks } from './statblockGate.ts';
@@ -50,9 +59,11 @@ export interface TableBookPorts {
   /** The rest requests' cards changed. */
   cardsChanged(): void;
   /** The notes found at readable pins: who found each is told on the world map, and their links open. */
-  readonly found: Pick<FoundShare, 'foundPins' | 'links'>;
+  readonly found: Pick<FoundShare, 'foundPins' | 'links' | 'foundOf'>;
   /** The table's log, which players post abilities and items to. */
   readonly log: Pick<TableLog, 'posted'>;
+  /** Where every player's book is saved for the time no table is open: the table's code on the server at `origin`, and the account it is saved with; without it none is. */
+  readonly saving?: { readonly code: string; readonly origin: string; readonly account: BookAccount } | undefined;
 }
 
 /** The books' messages whose texts may hold links. */
@@ -65,7 +76,12 @@ export interface TableBook {
   receive(from: string, body: unknown): boolean;
   /** The books and the links again, to one player or to all. */
   resend(to?: string): void;
+  /** A player left the table: their book is saved, where it changed. */
   playerLeft(player: string): void;
+  /** The players of a character (a library token's id): the campaign's player it was given to, and whoever plays it at the table now. */
+  playersOf(characterId: string): string[];
+  /** Saves every player's book that changed, of what is known now (`SavedBooks.saveAll`): resolves once the server answered, 5 s at most; null where nothing was sent. */
+  saveAll(): Promise<void> | null;
   /** Texts outside the books hold other links now (a note was found, or a found one written anew). */
   linksChanged(): void;
   /** References the books hand out may go another way now (the store refused ids): they are made again. */
@@ -97,18 +113,20 @@ export function tableBook(ports: TableBookPorts): TableBook {
   const shownTo = (player: string): readonly StoredItem[] => [...itemsOf(player), ...ports.shelf.of(PARTY_BOOK).items];
   /** The players whose page was sent its book since it last reached the GM. */
   const withBook = new Set<string>();
+  /** The texts of a player's own whose links open notes, with the links of their sheet. */
+  const sourcesOf = (player: string, sheet: LinkSource[]): OwnSources => ({
+    sheet,
+    // An item's text stands in no note: its links are found as from the vault's root. What a player wrote opens nothing:
+    // its words hold no link (`plainItemText`), and none would be followed here if they did.
+    items: shownTo(player).filter(({ by }) => by === undefined).map(itemForPlayers).map((item) => ({ source: '', targets: linksAsWritten([item.description ?? '', item.price ?? '', ...item.properties.map((property) => property.value)].join('\n')) })),
+    found: ports.found.links(player),
+  });
   const links: NoteLinks = new NoteLinks({
     ...timed, gate: gatedNoteLinks, stored: ports.stored,
     send: (body, to) => ports.send(body, to),
     randomId: () => ports.randomId(),
     online: () => ownership.list().filter((player) => player.online).map((player) => player.id),
-    own: (player) => (!withBook.has(player) ? null : {
-      sheet: share.statblocks.linksOf(player),
-      // An item's text stands in no note: its links are found as from the vault's root. What a player wrote opens nothing:
-      // its words hold no link (`plainItemText`), and none would be followed here if they did.
-      items: shownTo(player).filter(({ by }) => by === undefined).map(itemForPlayers).map((item) => ({ source: '', targets: linksAsWritten([item.description ?? '', item.price ?? '', ...item.properties.map((property) => property.value)].join('\n')) })),
-      found: ports.found.links(player),
-    }),
+    own: (player) => (!withBook.has(player) ? null : sourcesOf(player, share.statblocks.linksOf(player))),
     shared: () => ({ quests: gatedQuestLinks() }),
   });
   const posts = new LogPosts({
@@ -164,7 +182,29 @@ export function tableBook(ports: TableBookPorts): TableBook {
     rests: gatedRests,
     cards: ports.cards,
     cardsChanged: () => ports.cardsChanged(),
+    savesBooks: ports.saving !== undefined,
   }, ports.shelf);
+  /** What of `player`'s book is known at once, as it is saved for the time no table is open. */
+  const builtBook = (player: string): BuiltBook | undefined => {
+    const opened = share.savedOpening(player);
+    if (opened === undefined) return undefined;
+    const sheet = opened.statblock === null ? [] : statblockLinks(share.characters.of(player)?.statblockPath ?? null, opened.statblock);
+    const sent = links.linksFor(sourcesOf(player, sheet));
+    const statblock = opened.statblock === null ? [] : [statblockMessage(opened.statblock)];
+    return { messages: [opened.book, ...statblock, opened.party, opened.shared, { t: 'book-links', links: sent }], found: ports.found.foundOf(foundIn(opened.worldMap)), links: sent };
+  };
+  const { saving } = ports;
+  // The files only the notes of saved books show go up after everything the running table needs.
+  const reads = saving && new LinkedNoteReads({ ...timed, gate: gatedNoteLinks, stored: ports.stored && storedLast(ports.stored) });
+  const routes = saving && new BookRoutes(obsidianHttp, saving.origin, saving.account);
+  const saved = saving === undefined || reads === undefined || routes === undefined ? null : new SavedBooks({
+    ...timed,
+    players: () => ownership.list().map(({ id }) => id),
+    build: builtBook,
+    notes: (sent) => links.reachable(sent, MAX_SAVED_NOTES, (place) => reads.read(place)),
+    noteChanges: () => reads.changes,
+    save: (player, body) => routes.save(saving.code, player, body),
+  });
   let stops: (() => void)[] = [];
   return {
     share,
@@ -185,7 +225,13 @@ export function tableBook(ports: TableBookPorts): TableBook {
       withBook.delete(player);
       share.playerLeft(player);
       links.playerLeft(player);
+      saved?.playerLeft(player);
     },
+    playersOf: (characterId) => {
+      const owner = ownership.ownerOfCharacter(characterId);
+      return [...new Set([...(owner === undefined ? [] : [owner]), ...share.playersOf(characterId)])];
+    },
+    saveAll: () => saved?.saveAll() ?? null,
     linksChanged: () => links.changed(),
     refreshAssets: () => {
       storedQuests.clear();
@@ -201,10 +247,14 @@ export function tableBook(ports: TableBookPorts): TableBook {
         () => setLootRecipientSource(null),
         () => share.stop(),
         () => links.stop(),
+        () => reads?.stop(),
+        () => saved?.stop(),
       ];
       share.start();
       setLootRecipientSource(share.recipients);
       links.start();
+      reads?.start();
+      saved?.start();
     },
     stop: () => {
       for (const stop of stops) stop();

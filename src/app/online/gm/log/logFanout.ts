@@ -1,4 +1,4 @@
-import type { GmMessage, LogEntry } from '../../protocol/index.ts';
+import type { FoundEntry, GmMessage, LogEntry } from '../../protocol/index.ts';
 import { entryForPlayers } from './entryForPlayers.ts';
 import { entriesWithin, isOpen, sharedEntry, viewOf, type FoundLogEntry, type GmLogEntry } from './logEntries.ts';
 
@@ -38,6 +38,14 @@ function sendView(send: Send, to: string, shown: GmLogEntry): boolean {
 export function sendQuiet(send: Send, to: string, entry: FoundLogEntry): void {
   const shared = sharedEntry(entryForPlayers(entry, () => undefined));
   if (shared.kind === 'found') send({ t: 'log-entry', entry: { ...shared, quiet: true } }, to);
+}
+
+/** Found notes as any player who opens their pins reads them: what a saved book holds of its world map's signs. */
+export function foundForPlayers(entries: readonly FoundLogEntry[]): FoundEntry[] {
+  return entries.flatMap((entry) => {
+    const shared = sharedEntry(entryForPlayers(entry, () => undefined));
+    return shared.kind === 'found' ? [shared] : [];
+  });
 }
 
 /** An entry removed, for the players who held it. */

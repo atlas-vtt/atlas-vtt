@@ -9,9 +9,9 @@ import { DESKTOP_BUDGETS } from '../../../platform/deviceBudgets';
  * stands on, the presented map's finer levels, those floors' finer levels, then the shared scene's
  * other floors (overview, finer), then the video, handouts and texts, then the sounds of the moods
  * near at hand, then the tracks a long list comes to later and those of a mood that was stopped, then
- * the scenes open beside it.
+ * the scenes open beside it, and last what only the players' saved books name (the notes their links lead to).
  */
-export const ASSET_RANKS = { soundStart: -1, map: 0, art: 1, sound: 1.5, floorMap: 2, mapLevels: 3, floorLevels: 4, restMap: 5, restLevels: 6, video: 7, extra: 8, soundAhead: 8.3, soundLater: 8.5, staged: 9 } as const;
+export const ASSET_RANKS = { soundStart: -1, map: 0, art: 1, sound: 1.5, floorMap: 2, mapLevels: 3, floorLevels: 4, restMap: 5, restLevels: 6, video: 7, extra: 8, soundAhead: 8.3, soundLater: 8.5, staged: 9, saved: 9.5 } as const;
 
 /**
  * What a state names, by when players hear it: what sounds now, the few tracks after it, and the rest,
@@ -84,6 +84,17 @@ export const ASSET_USES = {
   /** A sound of a mood nobody asked for yet, or of what plays until its place is known: after everything else. */
   stagedAudio: { kind: 'audio', rank: ASSET_RANKS.staged },
 } as const satisfies Record<string, AssetUse>;
+
+/** How the files only players' saved books name are stored: as `stored` stores them, after everything the running table needs. */
+export function storedLast(stored: AssetStoring): AssetStoring {
+  const last = (use: AssetUse): AssetUse => ({ ...use, rank: ASSET_RANKS.saved });
+  return {
+    refOf: (bytes, mime, use, path) => stored.refOf(bytes, mime, last(use), path),
+    fileRef: (path, mime, use) => stored.fileRef(path, mime, last(use)),
+    mapRef: (bytes, mime, path) => stored.mapRef(bytes, mime, path, 'staged'),
+    release: (ref) => stored.release(ref),
+  };
+}
 
 /** An asset named by its content before it is stored: its hash, size and type, without the id players fetch it by. */
 export type HashedRef = Pick<AssetRef, 'hash' | 'size' | 'mime'>;

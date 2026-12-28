@@ -10,10 +10,10 @@ const MARA = { id: 'acc_mara', handle: 'mara', name: 'Mara' };
 
 describe('online play\'s settings data', () => {
   it('reports no errors until the GM switches it on', () => {
-    expect(DEFAULT_SETTINGS).toEqual({ reportErrors: false, playMode: 'table' });
+    expect(DEFAULT_SETTINGS).toEqual({ reportErrors: false, playMode: 'table', bookDeletes: [] });
     expect(readSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(readSettings({ reportErrors: 'yes' })).toEqual(DEFAULT_SETTINGS);
-    expect(readSettings({ reportErrors: true })).toEqual({ reportErrors: true, playMode: 'table' });
+    expect(readSettings({ reportErrors: true })).toEqual({ reportErrors: true, playMode: 'table', bookDeletes: [] });
   });
 
   it('keeps phones as remotes across a reload, and reads any other play mode as each on their own map', () => {
@@ -22,13 +22,21 @@ describe('online play\'s settings data', () => {
   });
 
   it('reads nothing of the switch that once deleted the players\' copies on sign-out', () => {
-    expect(readSettings({ deleteCopiesOnSignOut: true, reportErrors: true })).toEqual({ reportErrors: true, playMode: 'table' });
+    expect(readSettings({ deleteCopiesOnSignOut: true, reportErrors: true })).toEqual({ reportErrors: true, playMode: 'table', bookDeletes: [] });
   });
 
   it('keeps nothing of a key that made tables without an account', () => {
     const read = readSettings({ createKey: 'owner-key', reportErrors: false });
     expect(read).toEqual(DEFAULT_SETTINGS);
-    expect(Object.keys(read)).toEqual(['reportErrors', 'playMode']);
+    expect(Object.keys(read)).toEqual(['reportErrors', 'playMode', 'bookDeletes']);
+  });
+
+  it('keeps the saved books still to be deleted, and none it cannot read', () => {
+    const code = 'a'.repeat(26);
+    const player = 'b'.repeat(20);
+    const read = readSettings({ bookDeletes: [{ code, at: 5 }, { code, player, at: 6 }, { code: 'short', at: 7 }, { code, player: 'Ana', at: 8 }, { code, at: 'soon' }, 'x'] });
+    expect(read.bookDeletes).toEqual([{ code, at: 5 }, { code, player, at: 6 }]);
+    expect(readSettings({ bookDeletes: 'all' }).bookDeletes).toEqual([]);
   });
 });
 

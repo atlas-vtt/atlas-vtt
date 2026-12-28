@@ -1,10 +1,13 @@
-import { ALL_PLAYERS, samePurse, type GmMessage, type ItemAddMessage, type PartyInventory, type PartyMove, type PartyRefusal, type PurseRow } from '../../protocol/index.ts';
+import { ALL_PLAYERS, samePurse, type GmMessage, type ItemAddMessage, type PartyMessage, type PartyMove, type PartyRefusal, type PurseRow } from '../../protocol/index.ts';
 import { itemForPlayers } from './bookItem.ts';
 import type { BookShelf } from './BookShelf.ts';
 import type { BookChange } from './campaignBookSource.ts';
 import type { StoredBook } from './bookStore.ts';
 import { afterPartyMove, PARTY_BOOK } from './partyMoves.ts';
 import { withPlayerItems } from './playerItems.ts';
+
+/** The party's inventory as a page is sent it. */
+type PartyBody = Extract<PartyMessage, { readonly t: 'book-party' }>;
 
 /** What the party's inventory asks of the table. */
 export interface PartySharePorts {
@@ -100,8 +103,7 @@ export class PartyShare {
 
   /** Something was put into the party's inventory through the table. */
   tellAll(): void {
-    const { party, text } = this.kept();
-    const body = { t: 'book-party', party } as const;
+    const { body, text } = this.kept();
     const behind = [...this.readers].flatMap(([player, had]) => (had === text ? [] : [player]));
     // It is everybody's, and goes up the GM's line once; a page that does not read it passes it over.
     const [only] = behind;
@@ -131,16 +133,21 @@ export class PartyShare {
     this.ports.send({ t: 'book-party-refused', reason, ...(item !== undefined && { item }), ...(moved > 0 && { moved }), ...(of > 0 && { of }) }, player);
   }
 
-  /** The party's inventory as it is now, and as text, which tells whether a player has it already. */
-  private kept(): { readonly party: PartyInventory; readonly text: string } {
-    const { items: kept, purse } = this.shelf.of(PARTY_BOOK);
-    const items = kept.map(itemForPlayers);
-    return { party: { items, purse }, text: JSON.stringify([items, purse]) };
+  /** The party's inventory as a page that reads it is sent it now. */
+  message(): PartyBody {
+    return this.kept().body;
   }
 
-  private tell(player: string, { party, text }: ReturnType<PartyShare['kept']>): void {
+  /** The party's inventory as it is sent now, and as text, which tells whether a player has it already. */
+  private kept(): { readonly body: PartyBody; readonly text: string } {
+    const { items: kept, purse } = this.shelf.of(PARTY_BOOK);
+    const items = kept.map(itemForPlayers);
+    return { body: { t: 'book-party', party: { items, purse } }, text: JSON.stringify([items, purse]) };
+  }
+
+  private tell(player: string, { body, text }: ReturnType<PartyShare['kept']>): void {
     if (this.readers.get(player) === text) return;
     this.readers.set(player, text);
-    this.ports.send({ t: 'book-party', party }, player);
+    this.ports.send(body, player);
   }
 }

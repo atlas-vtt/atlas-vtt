@@ -47,6 +47,7 @@ import { secretSaltStore } from './account/saltStore.ts';
 import { AssetSalt } from './assets/assetSalt.ts';
 import { AssetStoreClient } from './assets/storeClient.ts';
 import { RELAY_ORIGIN } from './servers.ts';
+import { keepBookDeletes } from './savedBooks/bookDeletes.ts';
 import type { HostAccount } from './tableStart.ts';
 import { tableControlsStore } from '../../stores/tableControlsStore';
 import { AtlasGmScreen } from '../gmScreen/AtlasGmScreen.ts';
@@ -173,6 +174,7 @@ export class OnlineFeature extends Component {
     if (!this.live) return;
     this.settings = readSettings(data);
     this.ready = true;
+    this.register(keepBookDeletes(this.account, { read: () => this.settings.bookDeletes, write: (deletes) => void ((this.settings.bookDeletes = deletes), this.saveSettings()) }));
     const record = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
     this.gmScreen = new AtlasGmScreen(this.app, readGmScreenRecord(record.gmScreen), this.host(), this.account, () => void this.saveSettings());
     const campaigns = this.campaigns();

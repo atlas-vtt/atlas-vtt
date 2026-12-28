@@ -11,6 +11,11 @@ export interface PageDraws {
   readonly fog: boolean;
 }
 
+/** The maps of a world map by what a pin says it lies on: the world map itself has no id (`undefined`), those it leads into have theirs. Empty for none, undefined while it is built. */
+export function mapIdsOf(file: WorldMapFile | null | undefined): ReadonlySet<string | undefined> | undefined {
+  return file === undefined ? undefined : new Set(file === null ? [] : [undefined, ...(file.map.maps ?? []).map(({ id }) => id)]);
+}
+
 /**
  * The world map as each page is handed it, as that page last said it draws the book's maps since it
  * reached the GM (`draws`; a page that said nothing gets the oldest form): a page that draws their
@@ -25,6 +30,8 @@ export class WorldMapForms {
   /** What each player is handed: built for the form their page last said, at the last `read` all were built. */
   private handed = new Map<string, WorldMapFile | null>();
   private readonly quests = new Map<string, QuestPlaces>();
+  /** What each player's saved book holds: the form the current page draws (tile pyramids with their veils), built at every `read` beside the pages' and never waited for. */
+  private saved = new Map<string, WorldMapFile | null>();
 
   constructor(private readonly maps: WorldMaps, private readonly signs: WorldMapSigns) {}
 
@@ -53,11 +60,13 @@ export class WorldMapForms {
   /**
    * Builds the world map in the form each page of the players `online` draws, and once every one is
    * built hands each player theirs with its signs (found as `found` says, ticked then where `ticks`): true then, false while a
-   * form is still being read, so a page gets what changed with its maps in one go. While no page
+   * form is still being read, so a page gets what changed with its maps in one go. The saved books of the players
+   * `everyone` are built beside them, in the form the current page draws, and wait for nothing. While no page
    * draws images, what was made only for such pages is let go of, and what no page holds any more.
    */
-  read(online: ReadonlySet<string>, found: ReadonlyMap<string, string>, ticks = true): boolean {
+  read(online: ReadonlySet<string>, found: ReadonlyMap<string, string>, ticks = true, everyone: Iterable<string> = []): boolean {
     const built = new Map<string, WorldMapFile | null | undefined>();
+    const forSaving = [...everyone].map((player) => [player, this.maps.get('tiles', player)] as const);
     // The tile form is built for no page too: the GM is told at once when the world map's image cannot be sent.
     let ready = this.maps.get('tiles') !== undefined;
     for (const player of online) {
@@ -68,6 +77,7 @@ export class WorldMapForms {
     }
     if ([...online].every((player) => this.said.get(player)?.tiles === true)) this.maps.releaseWhole();
     this.maps.settle();
+    this.saved = new Map(forSaving.flatMap(([player, file]) => (file === undefined ? [] : [[player, this.signs.of(file, found, ticks)]])));
     if (!ready) return false;
     this.handed = new Map([...built].map(([player, file]) => [player, this.signs.of(file ?? null, found, ticks)]));
     return true;
@@ -78,10 +88,19 @@ export class WorldMapForms {
     return this.handed.get(player);
   }
 
+  /** What `player`'s saved book holds of the world map: undefined until it is built. */
+  savedOf(player: string): WorldMapFile | null | undefined {
+    return this.saved.get(player);
+  }
+
+  /** The quests as `player`'s saved book holds them: each placed where a pin of its maps places it. */
+  savedQuestsOf(player: string, quests: readonly BookQuest[]): readonly BookQuest[] {
+    return new QuestPlaces().of(quests, this.saved.get(player)?.questPlaces);
+  }
+
   /** The maps `player` is handed, by what a pin says it lies on: the world map itself has no id (`undefined`), those it leads into have theirs. Empty for a player without a world map, undefined until it is built. */
   idsOf(player: string): ReadonlySet<string | undefined> | undefined {
-    const file = this.handed.get(player);
-    return file === undefined ? undefined : new Set(file === null ? [] : [undefined, ...(file.map.maps ?? []).map(({ id }) => id)]);
+    return mapIdsOf(this.handed.get(player));
   }
 
   /** The quests as `player` is sent them: each placed where a pin of the maps they are handed places it, else nowhere. */
