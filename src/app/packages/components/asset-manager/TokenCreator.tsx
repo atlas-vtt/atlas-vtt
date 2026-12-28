@@ -186,7 +186,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
     <motion.div {...dialogOverlayMotion} className="atlas-vtt-plugin atlas-vtt-root atlas-token-creator" data-token-creator="true" onClick={() => { if (!isSubmitting) onClose(); }}>
       <motion.div
         ref={windowRef}
-        className={cn('atlas-token-creator__window', mode === 'token' && 'atlas-token-creator__window--rings', mode === 'token' && creating && 'atlas-token-creator__window--many', isDragging && 'atlas-dragging')}
+        className={cn('atlas-token-creator__window', mode === 'token' && 'atlas-token-creator__window--rings', mode === 'token' && (creating ? 'atlas-token-creator__window--many' : 'atlas-token-creator__window--editing'), isDragging && 'atlas-dragging')}
         variants={windowVariants}
         tabIndex={-1}
         role="dialog"

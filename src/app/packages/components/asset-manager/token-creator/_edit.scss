@@ -1,0 +1,56 @@
+@use '../../../../../../styles/tokens' as *;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Token Creator – The one card of Edit token
+// ═══════════════════════════════════════════════════════════════════════════
+// Alone in its pane, the card makes the room that art over the ring needs by growing, so its token never gets smaller
+// for it, and while the handles are out it takes the whole pane: where the art comes over is chosen on a large token.
+
+// The card without its well: the name, the size and the zoom, with the gaps and the padding round them.
+$rows: calc(5 * #{$surface-inset} + 3 * var(--input-height));
+$tags-row: calc(1.5 * #{$font-ui-smaller} + #{$surface-inset});
+// How much larger the well is whose token, at 58 % of it, is as large as one at 88 % (`--atlas-card-inset`).
+$over-grown: calc(0.88 / 0.58);
+
+.atlas-token-creator__window--editing {
+  > .atlas-token-creator__previews {
+    // The card asks the height the pane has.
+    container: atlas-edited-token / size;
+  }
+
+  .atlas-token-creator__grid-row {
+    --atlas-edit-gaps: calc((var(--atlas-grid-columns, 1) - 1) * #{$spacing-l});
+    // As wide as a card of Create tokens
+    --atlas-edit-card: calc((100% - var(--atlas-edit-gaps)) / var(--atlas-grid-columns, 1));
+    --atlas-edit-rows: #{$rows};
+    // The widest that shows all of the card at once
+    --atlas-edit-whole: min(100%, 100cqb - var(--atlas-edit-rows) + 2 * #{$surface-inset});
+    display: block;
+  }
+
+  .atlas-token-creator__grid-row:has(.atlas-token-card__tags) {
+    --atlas-edit-rows: calc(#{$rows} + #{$tags-row});
+  }
+
+  .atlas-token-card {
+    width: var(--atlas-edit-card);
+    transition: background-color $transition-fast $transition-ease,
+                width $transition-normal $transition-ease-out;
+  }
+
+  .atlas-token-card--over {
+    --atlas-edit-over: calc((var(--atlas-edit-card) - 2 * #{$surface-inset}) * #{$over-grown} + 2 * #{$surface-inset});
+    width: max(var(--atlas-edit-card), min(var(--atlas-edit-over), var(--atlas-edit-whole)));
+  }
+
+  .atlas-token-card--arc {
+    width: max(var(--atlas-edit-card), var(--atlas-edit-whole));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .atlas-token-card,
+    .atlas-token-card__look {
+      transition: none;
+    }
+  }
+}
