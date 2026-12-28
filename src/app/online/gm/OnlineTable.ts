@@ -78,6 +78,8 @@ export class OnlineTable {
   readonly image: ImageShare;
   /** The players' books: each one's own pages besides the table, kept on this device's shelf. */
   private readonly books: TableBook;
+  /** The table is stopped and runs on, whole, until this settles, while its players' books that changed are saved (`SavedBooks.end`); null where none changed. */
+  readonly saveBooks = (): Promise<void> | null => this.books.saveAll();
   /** The readable pins players find, and the notes they found. */
   private readonly found: FoundShare;
   /** Dice while no scene is shared. */
@@ -337,11 +339,6 @@ export class OnlineTable {
   signedIn(): void {
     this.assets?.signedIn();
     this.sound?.refreshAssets();
-  }
-
-  /** The table is stopped and runs on, whole, until this settles, while its players' books that changed are saved (`SavedBooks.end`); null where none changed. */
-  saveBooks(): Promise<void> | null {
-    return this.books.saveAll();
   }
 
   /** Ends the table on the server and stops sharing. */
