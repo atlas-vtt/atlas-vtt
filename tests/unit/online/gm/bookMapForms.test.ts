@@ -6,7 +6,7 @@ import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { setQuestGate } from '../../../../src/app/online/gm/book/questGate.ts';
 import type { WorldMapTree } from '../../../../src/app/online/gm/book/worldMapGate.ts';
 import type { WorldMapVeil } from '../../../../src/app/online/gm/book/worldMapVeil.ts';
-import { png, workspace } from './fakeTable.ts';
+import { app, png, workspace } from './fakeTable.ts';
 import { ANA, BEN, MAP, nameWorldMapTree, openTable, traffic, WORLD_MAP, type OpenTable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 
@@ -93,6 +93,18 @@ describe('what each page is handed of a fogged world map', () => {
     await advance(200);
     return open;
   }
+
+  it('opens no animated map once the table has stopped, though its books were about to be read', async () => {
+    const table = await openTable(new BookShelf(), PLAYERS);
+    workspace.files.set('Maps/Falls.webm', png(70, 70));
+    const opened = vi.spyOn(app.vault, 'readBinary');
+    const animated = tree();
+    nameWorldMapTree({ ...animated, levels: animated.levels.map((level) => ({ ...level, image: 'Maps/Falls.webm' })) });
+    table.online.close();
+    await advance(3_000);
+    expect(opened.mock.calls.map(([file]) => (file as { path: string }).path).filter((path) => path.endsWith('.webm'))).toEqual([]);
+    opened.mockRestore();
+  });
 
   it('follows what the page said since it last reached the GM: an older page on the same seat after the GM came back gets no veil', async () => {
     const open = await table(600);

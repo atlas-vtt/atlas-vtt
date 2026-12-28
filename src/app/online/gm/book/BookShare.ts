@@ -99,7 +99,7 @@ export class BookShare {
   private readonly writingBooks: WritingBooks;
   private stopEdits: () => void = () => undefined;
   /** The passes over the books asked for, made once per burst. */
-  private readonly passes = new BookPasses((scope) => this.pass(scope));
+  private readonly passes = new BookPasses((scope) => this.whileRunning(() => this.pass(scope)));
   private stopPoll: (() => void) | null = null;
   /** What players write, taken once the quests a note may name and the characters are read. */
   private readonly writes: PlayerWrites;
@@ -110,7 +110,7 @@ export class BookShare {
     this.shelf = shelf;
     this.art = new ArtRefs((path) => ports.readImage(path), () => this.update(), ports.stored);
     const fogPicture = ports.readFogPicture === undefined ? {} : { readFogPicture: (path: string) => ports.readFogPicture!(path) };
-    this.maps = new WorldMaps({ stat: (path) => ports.stat(path), readImage: (path) => ports.readImage(path), stored: ports.stored, source: () => ports.worldMap(), read: () => this.whileRunning(() => this.update()), drawLights: ports.drawLights, ...fogPicture });
+    this.maps = new WorldMaps({ stat: (path) => ports.stat(path), readImage: (path) => ports.readImage(path), stored: ports.stored, source: () => ports.worldMap(), read: () => this.update(), drawLights: ports.drawLights, ...fogPicture });
     this.mapForms = new WorldMapForms(this.maps, new WorldMapSigns(() => ports.randomId()));
     this.owed = new OwedBooks(ports, (player) => this.sendBook(player));
     this.writes = new PlayerWrites({ send: (body, to) => ports.send(body, to), take: (player) => this.rate.take(player, ports.now()), write: (...write) => this.writer.write(...write), owe: (player) => this.whileRunning(() => this.owed.owe(player)) }, shelf);

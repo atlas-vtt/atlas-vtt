@@ -30,7 +30,7 @@ export class WorldMapForms {
   /** What each player is handed: built for the form their page last said, at the last `read` all were built. */
   private handed = new Map<string, WorldMapFile | null>();
   private readonly quests = new Map<string, QuestPlaces>();
-  /** What each player's saved book holds: the form the current page draws (tile pyramids with their veils), built at every `read` beside the pages' and never waited for; while a map of it is read, as it last was whole. */
+  /** What each player's saved book holds: the form the current page draws (tile pyramids with their veils), built at every `read` beside the pages' and never waited for: none while a map of it is read, an animated one's still too. */
   private saved = new Map<string, WorldMapFile | null>();
 
   constructor(private readonly maps: WorldMaps, private readonly signs: WorldMapSigns) {}
@@ -77,12 +77,9 @@ export class WorldMapForms {
     }
     if ([...online].every((player) => this.said.get(player)?.tiles === true)) this.maps.releaseWhole();
     this.maps.settle();
-    const before = this.saved;
+    // Never what it held before: the GM may have laid fog over it since
     const whole = !this.maps.takesStills;
-    this.saved = new Map(forSaving.flatMap(([player, file]) => {
-      const saved = file === undefined || !whole ? before.get(player) : this.signs.of(file, found, ticks);
-      return saved === undefined ? [] : [[player, saved] as const];
-    }));
+    this.saved = new Map(forSaving.flatMap(([player, file]) => (file === undefined || !whole ? [] : [[player, this.signs.of(file, found, ticks)]])));
     if (!ready) return false;
     this.handed = new Map([...built].map(([player, file]) => [player, this.signs.of(file ?? null, found, ticks)]));
     return true;

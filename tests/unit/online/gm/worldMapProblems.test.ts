@@ -121,7 +121,7 @@ describe('a world map whose image cannot be sent', () => {
     await vi.waitFor(() => expect(images.takesStills).toBe(false));
   });
 
-  it('keeps the maps of a saved book until an animated one has its still, while the pages are handed what there is', async () => {
+  it('builds no saved book until an animated map has its still, while the pages are handed what there is', async () => {
     const files: Record<string, FileStat> = { 'world.webm': stat(10) };
     const taking: (() => void)[] = [];
     const maps = new WorldMaps({
@@ -136,12 +136,11 @@ describe('a world map whose image cannot be sent', () => {
     await vi.waitFor(() => expect(taking).toHaveLength(1));
     taking[0]!();
     await vi.waitFor(() => { read(); expect(forms.savedOf('ben')?.map).toMatchObject({ width: 70 }); });
-    const saved = forms.savedOf('ben');
-    // The GM exports the map anew: the book saved meanwhile has the map as it was
+    // The GM exports the map anew: no book is saved without it, nor with the map as it was
     files['world.webm'] = { mtime: 2, size: 11 };
     read();
     expect(forms.of('ana')).toBeNull();
-    expect(forms.savedOf('ben')).toBe(saved);
+    expect(forms.savedOf('ben')).toBeUndefined();
   });
 
   it('sends an image larger than the store keeps one as its tile pyramid, where one is made', async () => {
