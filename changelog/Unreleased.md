@@ -18,7 +18,7 @@
 ## Atlas Online
 
 - **Every ring online:** Players see each token in its own ring, your own rings included, and ring colours change at once. A new ring, vellum or art comes in one step, without a plain ring in between.
-- **Your sheet between sessions:** Open your table's link when no table runs. Your character, notes, pins and inventory are there, and what you write goes to your GM when the next session starts. If you both changed the same thing, both notes are kept, coins add up, and for a value on your sheet you choose.
+- **Your sheet between sessions:** Open your table's link when no table runs. Your character, notes, pins and inventory are there. What you change shows on all your devices and reaches your GM when the next session starts, even if you miss it. If you both changed the same thing, both notes are kept, coins add up, and for a value on your sheet you choose.
 - **Your sheet on any device:** With no table open, players open their whole sheet with their code, maps and linked notes included. It is saved during each session and kept for 180 days.
 - **Notes to share, sort and file:** Share a note or pin with your GM, any of the other players or the whole table, drag notes into order and file them in folders. Everything you wrote so far stays yours alone. GMs find what is shared with them beside the character's note.
 - **The sheet over the map:** Players who open their sheet with `C` see it beside their notes or abilities where the window is wide enough, and switch between their characters by pressing their large portraits beside it.
