@@ -1,7 +1,9 @@
 import { BufferImageSource, Container, Graphics, Matrix, Mesh, MeshGeometry, RenderTexture, Sprite, Texture, type Renderer } from 'pixi.js';
 import type { TexelMask } from '../../levels/stackClip';
-import type { ExploredShapes } from '../../vision/exploredShapes';
-import { polygonBox } from '../../vision/polygonBounds';
+import { lightsForStamp, type ExploredShapes } from '../../vision/exploredShapes';
+import { litPolygons } from '../../vision/lightReach';
+import { boxesMeet, grownBox } from '../utils/shownView';
+import { polygonBox, reachBox } from '../../vision/polygonBounds';
 import type { Point } from '../../types/visionTypes';
 import type { Polygon } from '../../vision/visibility';
 import { destroyTree } from '../utils/destroyTree';
@@ -15,6 +17,36 @@ export interface TexelRegion {
   y: number;
   width: number;
   height: number;
+}
+
+/**
+ * Nothing outside the clip can paint a sample. Allow two memory texels for raster rounding
+ * and the eighth-pixel quantisation of reflection unions. Include the centre of every fan,
+ * even when a cone or a wall leaves it outside its polygon's bounds.
+ */
+export function clippedStamp(shapes: ExploredShapes, scale: number): ExploredShapes {
+  const sources = lightsForStamp(shapes);
+  if (!sources || !shapes.clip || !shapes.fans || shapes.within || shapes.ambient || shapes.except) return shapes;
+  const bounds = boundsOf(shapes.clip);
+  if (!bounds) return shapes;
+  for (const polygon of shapes.clip) {
+    const origin = shapes.fans.get(polygon);
+    if (!origin) return shapes;
+    bounds.minX = Math.min(bounds.minX, origin.x);
+    bounds.minY = Math.min(bounds.minY, origin.y);
+    bounds.maxX = Math.max(bounds.maxX, origin.x);
+    bounds.maxY = Math.max(bounds.maxY, origin.y);
+  }
+  const visible = grownBox(bounds, { world: 2 / scale });
+  const keep = sources.shining.filter((light) => {
+    if (light.parts || light.cone) return true;
+    const box = reachBox(light);
+    const { x, y } = light.origin;
+    if (x < box.minX || x > box.maxX || y < box.minY || y > box.maxY) return true;
+    return boxesMeet(box, visible);
+  });
+  if (keep.length === sources.shining.length) return shapes;
+  return { clip: shapes.clip, fans: shapes.fans, polygons: [...keep.flatMap(litPolygons), ...sources.inDarkness] };
 }
 
 /**
