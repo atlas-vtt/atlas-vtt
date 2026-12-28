@@ -241,7 +241,7 @@ describe('the players\' books saved on the table server while a table runs', () 
       expect(campaigns.playing()).toBeNull();
     });
 
-    it('saves what players change while it is stopping too: a note taken back then is in no saved book', async () => {
+    it.each([['is read a moment later', 0], ['hangs past the deadline', SAVE_END_MS]])('saves what players change while it is stopping too, a note taken back then is in no saved book, where the note another\'s save waits for %s', async (_, hangs) => {
       const share = (how: 'all' | null): void => table.from(ANA, { t: 'book-share', kind: 'note', id: ANA_NOTE.id, with: how });
       share('all');
       await advance(31_000);
@@ -253,10 +253,29 @@ describe('the players\' books saved on the table server while a table runs', () 
       table.online.stop();
       await advance(150);
       share(null);
+      await advance(hangs);
       release();
       await advance(SAVE_END_MS);
       expect(text(savedOf(BEN))).toContain('Mira sold the dagger.');
       expect(text(savedOf(BEN))).not.toContain('The innkeeper owes me ten crowns.');
+      expect(ended()).toBe(true);
+    });
+
+    it('saves a change made after the time for reading notes, of what was read by then', async () => {
+      await advance(31_000);
+      // The server answers Ana's save late, so the table is still stopping.
+      const answers: (() => void)[] = [];
+      held = answers;
+      changeAna();
+      table.online.stop();
+      await advance(SAVE_READ_MS + 200);
+      held = null;
+      changeBen();
+      await advance(300);
+      for (const reply of answers) reply();
+      await advance(SAVE_END_MS);
+      expect(text(savedOf(BEN))).toContain('Mira sold the dagger.');
+      expect(text(savedOf(ANA))).toContain('It burns.');
       expect(ended()).toBe(true);
     });
 

@@ -15,6 +15,8 @@ export const SAVE_EVERY_MS = 60_000;
 export const SAVE_END_MS = 5_000;
 /** How much of `SAVE_END_MS` notes are read, and an older save's answer waited for; the rest is the sending's. */
 export const SAVE_READ_MS = 3_000;
+/** How often the books are looked at for a change while a table is stopping. */
+const SETTLE_LOOK_MS = 100;
 
 export interface SavedBooksPorts extends Timers {
   /** The campaign's players, at the table or not. */
@@ -107,13 +109,23 @@ export class SavedBooks {
     this.phase = 'ending';
     const until = this.ports.now() + SAVE_READ_MS;
     const limit = { open: (): boolean => this.ports.now() < until, closed: this.after(SAVE_READ_MS) };
-    return Promise.race([this.rounds(due, limit), this.after(SAVE_END_MS)]).then(() => this.stop());
+    return Promise.race([this.settle(due, limit), this.after(SAVE_END_MS)]).then(() => this.stop());
   }
 
-  /** Saves the books of `due`, then those players changed meanwhile, since the table still takes what they write, until none is left or `limit` is over. */
-  private async rounds(due: readonly string[], limit: Pick<ReadSpan, 'open' | 'closed'>): Promise<void> {
-    for (let players = due; players.length > 0; players = limit.open() ? this.due().filter((player) => this.kept(player).seen > this.kept(player).tried) : []) {
-      await Promise.allSettled(players.map((player) => this.save(player, limit)));
+  /**
+   * Saves the books of `due`, and any that changes until the last of these saves is done, since the table still
+   * takes what players write: each by itself, so one that waits for a note or an answer holds up no other.
+   */
+  private async settle(due: readonly string[], limit: Pick<ReadSpan, 'open' | 'closed'>): Promise<void> {
+    const saves = new Set<Promise<void>>();
+    for (let players = due; ; players = this.due().filter((player) => this.kept(player).seen > this.kept(player).tried)) {
+      for (const player of players) {
+        const save: Promise<void> = this.save(player, limit).catch(() => undefined).then(() => void saves.delete(save));
+        saves.add(save);
+      }
+      if (saves.size === 0) return;
+      await Promise.race([...saves, this.after(SETTLE_LOOK_MS)]);
+      if (this.phase !== 'ending') return;
     }
   }
 
