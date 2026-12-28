@@ -3,7 +3,7 @@ import { selectionHarness, tokenSprite } from '../helpers/selectionManagerHarnes
 
 describe('a marquee and the size of tokens', () => {
   it('takes a large token by the edge of its art, far from its centre', () => {
-    // Three cells on a 70 px grid draw a disc 310 px across: its box runs from 145 to 455 around (300, 300).
+    // Five cells on a 70 px grid draw a disc 342 px across: its box runs from 129 to 471 around (300, 300).
     const { store, drag } = selectionHarness({ tokens: { dragon: tokenSprite(300, 300, true) }, tokenSizes: { dragon: 3 } });
     drag([420, 420], [500, 500]);
     expect(store.getState().selectedIds).toEqual(['dragon']);
@@ -11,7 +11,7 @@ describe('a marquee and the size of tokens', () => {
 
   it('leaves a large token whose art the marquee does not reach', () => {
     const { store, drag } = selectionHarness({ tokens: { dragon: tokenSprite(300, 300, true) }, tokenSizes: { dragon: 3 } });
-    drag([470, 470], [500, 500]);
+    drag([473, 473], [500, 500]);
     expect(store.getState().selectedIds).toEqual([]);
   });
 

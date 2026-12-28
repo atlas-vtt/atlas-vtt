@@ -95,8 +95,8 @@ describe('PlayerSightMarks', () => {
     const found = sightMarks({ m: token('m', 1), h: token('h', 2) }, () => 'unseen', 70);
     const scale = Object.fromEntries(found.map(({ tokenId, scale }) => [tokenId, scale]));
     expect(scale.m).toBeCloseTo(restingTokenUIScale(70));
-    // Size 2 is three cells across
-    expect(scale.h).toBeCloseTo(3 * scale.m!);
+    // Within their rings, a size 2 token is 202 px across and a medium one 62
+    expect(scale.h).toBeCloseTo((202 / 62) * scale.m!);
     const marks = setup();
     marks.sync(found);
     expect(badges(marks).map((badge) => badge.scale.x)).toEqual(found.map(({ scale }) => scale));

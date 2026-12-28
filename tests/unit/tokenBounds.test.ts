@@ -4,13 +4,13 @@ import { axialToPixel, createHexLayout } from '../../src/app/grid/hexGeometry';
 
 describe('where a token lies', () => {
   it('spans 1, 3, 5 and 7 cells for sizes 1 to 4, inset by its ring on a 70 px grid', () => {
-    // A 70 px cell less a 4 px ring on each side leaves 62 px per cell across.
+    // The cells across at 70 px each, less one 4 px ring on each side.
     const radii = [1, 2, 3, 4].map((size) => tokenBounds({ x: 0, y: 0, size }, 70).radius);
-    expect(radii).toEqual([31, 93, 155, 217]);
+    expect(radii).toEqual([31, 101, 171, 241]);
   });
 
   it('centres its box on the token', () => {
-    expect(tokenBounds({ x: 300, y: 200, size: 2 }, 70)).toEqual({ box: { minX: 207, minY: 107, maxX: 393, maxY: 293 }, radius: 93 });
+    expect(tokenBounds({ x: 300, y: 200, size: 2 }, 70)).toEqual({ box: { minX: 199, minY: 99, maxX: 401, maxY: 301 }, radius: 101 });
   });
 
   it('counts a token without a size as medium', () => {

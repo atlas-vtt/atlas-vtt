@@ -55,7 +55,8 @@ describe('players editing their characters\' resources at a running table', () =
     workspace.presented = null;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     PartySync.release(app);
     workspace.assets = null;
     vi.useRealTimers();

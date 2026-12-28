@@ -4,6 +4,7 @@ import { BOUNCE_GATHER_GLSL } from './cascadeShaders';
 import { GLSL_VERSION, SRGB_GLSL, TONEMAP_GLSL, TRACE_GLSL, fieldGlsl, traceGlsl } from './glsl';
 import { WALL_PUSH_GLSL, wallPushGlsl } from './wallPushGlsl';
 import { SHOWN_GLSL } from './compositeUpscaleShader';
+import { EXPLORED_POLYGONS_GLSL, EXPLORED_TRACED_GLSL } from './exploredGlsl';
 import { STACK_GLSL } from './stackGlsl';
 
 /** What only the traced picture reads: its wall fields, the traces through them, the faces of walls and the bounce. */
@@ -21,50 +22,6 @@ ${traceGlsl('sightReaches', 'sightClearance')}
 ${WALL_PUSH_GLSL}
 ${wallPushGlsl('uSightField', 'Sight')}
 ${BOUNCE_GATHER_GLSL}`;
-
-const EXPLORED_TRACED_GLSL = `
-// Explored memory is stamped with hard-edged polygons: blur it over a disc of two memory texels,
-// shrunk to the pixel's clearance from the walls that stop sight, so memory never smears across one. 12 Vogel taps,
-// Gaussian in distance. A read takes in the memory texels around it, a diagonal of one at most,
-// so no tap comes nearer than that to a wall. On a large map that is wider than a wall: there a
-// wall's face remembers the floor in front of it, and where walls leave no room for that (on a
-// wall's centre line, in the corner of a junction), the one memory texel the pixel lies in, or
-// nothing where a wall lies between the pixel and that texel's middle.
-float exploredAt(vec2 w) {
-  // The memory's scale is set by the map's longer side, whose texel count rounds least.
-  vec2 size = vec2(textureSize(uExplored, 0));
-  float texel = size.x >= size.y ? uMapSize.x / size.x : uMapSize.y / size.y;
-  float footprint = 1.4143 * texel;
-  if (footprint > uSightFieldParams.y) {
-    w = climbFromWallSight(w, footprint);
-    if (uSightFieldDistance(w) < footprint) {
-      // No room: the one memory texel the pixel lies in, if the way to its middle is clear. A texel
-      // whose middle lies behind a wall was recorded from there, and one whose middle can be
-      // reached lies whole on this side of every wall (a wall is as thick as the texel is wide).
-      vec2 cell = clamp(floor(w / uMapSize * size), vec2(0.0), size - 1.0);
-      return sightReaches(w, (cell + 0.5) / size * uMapSize) ? texelFetch(uExplored, ivec2(cell), 0).r : 0.0;
-    }
-  }
-  float r = min(2.0 * texel, min(sightClearance(w), uSightFieldDistance(w) - footprint));
-  float sum = textureLod(uExplored, clamp(w / uMapSize, 0.0, 1.0), 0.0).r;
-  if (r < 0.25 * texel) return sum;
-  float weights = 1.0;
-  for (int i = 0; i < 12; i++) {
-    float t = sqrt((float(i) + 0.5) / 12.0);
-    float a = float(i) * 2.39996323;
-    float k = exp(-2.0 * t * t);
-    sum += k * textureLod(uExplored, clamp((w + vec2(cos(a), sin(a)) * t * r) / uMapSize, 0.0, 1.0), 0.0).r;
-    weights += k;
-  }
-  return sum / weights;
-}`;
-
-// The polygon picture has no wall field: the memory is read as it was stamped, through one
-// bilinear read, which carries it at most a memory texel past the line a stamp ended on.
-const EXPLORED_POLYGONS_GLSL = `
-float exploredAt(vec2 w) {
-  return textureLod(uExplored, clamp(w / uMapSize, 0.0, 1.0), 0.0).r;
-}`;
 
 const TRACED_BOUNCE_GLSL = `
   // Without bounce (the lighting quality's choice) no probe is read or traced to.
@@ -323,12 +280,51 @@ vec3 litAsBright(vec3 albedo, vec4 lamps, vec3 bounce, vec3 ambient) {
 void main() {
   vec2 screen = vTextureCoord * uInputSize.xy + uAreaOrigin;
   vec2 world = (uScreenToWorld * vec3(screen, 1.0)).xy;
-  vec4 back = textureLod(uBackTexture, vTextureCoord, 0.0);
   int shownLevel = stackAt(world);
   // A hole in the viewed level: its map and grid were erased there, and what is left is its tokens.
   bool hole = uLevelIndex < 0.5 && shownLevel != 0;
   // A level below sees nothing of itself where the stack does not show it.
   float gate = uLevelIndex > 0.5 && shownLevel != int(uLevelIndex + 0.5) ? 0.0 : 1.0;
+  vec4 sight = sightHere() * gate;
+  // Senses: what is perceived without light is seen too.
+  float seen = max(uAllSeen * gate, max(sight.r, max(sight.g, sight.b)));
+  float dither = (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+  // Unseen pixels in the players' view show only memory: skip light map, bounce, wall faces, darkness and tonemapping.
+  if (uMode > 0.5 && seen <= 0.0 && !(uGrid > 0.5 && uAllSeen > 0.5)) {
+    float explored = uMemory > 0.5 ? exploredAt(world) : 0.0;
+    if (explored <= 0.0 && !hole && uGrid <= 0.5) {
+      vec3 shown = toSrgb(max(uUnexplored, 0.0));
+      finalColor = vec4(shown + dither, uShownOut > 0.0 ? shownEncoded(0.0) : 1.0);
+      return;
+    }
+    vec4 back = textureLod(uBackTexture, vTextureCoord, 0.0);
+    float grid = uGrid > 0.5 && !hole ? clamp(1.0 - back.a, 0.0, 1.0) : 0.0;
+    vec3 drawn = uGrid > 0.5 || hole ? back.rgb / max(back.a, 1.0 / 255.0) : back.rgb;
+    float grey = dot(toLinear(drawn), LUMA);
+    vec3 remembered = vec3(grey) * MEMORY_SHOWN * uExploredTint;
+    vec3 color = max(mix(uUnexplored, remembered, explored), 0.0);
+    float shownHere = explored * MEMORY_SHOWN;
+    vec3 shown = toSrgb(color);
+    if (grid > 0.0) {
+      vec3 ambientGiven = uAmbient;
+      if (uGrid > 1.5 && uHasZones > 0.5) {
+        vec4 zone = vec4(0.0);
+        vec4 zoneLifted = vec4(0.0);
+${traced ? TRACED_ZONE_READ_GLSL : POLYGON_ZONE_READ_GLSL}
+        ambientGiven = zone.rgb + uAmbient * (1.0 - zone.a);
+      }
+      vec3 ink = uGrid > 1.5 && dot(ambientGiven, LUMA) < GRID_DARK_AMBIENT ? vec3(1.0) : uGridColor;
+      shown = mix(shown, ink, grid * clamp(explored, 0.0, 1.0));
+    }
+    if (hole) {
+      vec3 under = belowAt(shownLevel, world, toSrgb(uUnexplored));
+      shown = mix(under, shown, clamp(back.a, 0.0, 1.0));
+      shownHere = min(shownHere, dot(shown, LUMA));
+    }
+    finalColor = vec4(shown + dither, uShownOut > 0.0 ? shownEncoded(shownHere) : 1.0);
+    return;
+  }
+  vec4 back = textureLod(uBackTexture, vTextureCoord, 0.0);
   // A marked grid erased the alpha beneath it, premultiplied: what is left of the scene there is its colour scaled by the alpha.
   float grid = uGrid > 0.5 && !hole ? clamp(1.0 - back.a, 0.0, 1.0) : 0.0;
   vec3 drawn = uGrid > 0.5 || hole ? back.rgb / max(back.a, 1.0 / 255.0) : back.rgb;
@@ -366,9 +362,6 @@ ${traced ? TRACED_FACES_GLSL : ''}
   }
   vec3 ambient = ambientGiven * lightLeft;
   bounce *= lightLeft;
-  vec4 sight = sightHere() * gate;
-  // Senses: what is perceived without light is seen too.
-  float seen = max(uAllSeen * gate, max(sight.r, max(sight.g, sight.b)));
   vec3 direct = lamps.rgb;
   vec3 light = ambient + (direct + bounce * uBounceGain) * uExposure;
   float level = dot(light, LUMA);
@@ -466,7 +459,6 @@ ${traced ? TRACED_FACES_GLSL : ''}
     shown = mix(under, shown, clamp(back.a, 0.0, 1.0));
     shownHere = min(shownHere, dot(shown, LUMA));
   }
-  float dither = (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
   finalColor = vec4(shown + dither, uShownOut > 0.0 ? shownEncoded(shownHere) : 1.0);
 }`;
 }

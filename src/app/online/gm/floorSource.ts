@@ -73,7 +73,7 @@ const NO_CANVAS = {
   showPlayerStrokes: () => undefined,
 } satisfies Omit<FloorSource, 'tokenSource' | 'mapLayers' | 'basis'>;
 
-/** The tab while the GM works on another scene of the view: nothing of it is read, and every floor reads as nothing. */
+/** The tab while the GM works on another scene of the view: nothing of it is read, and every floor reads as nothing. Dice are rolled all the same (`bindScene`). */
 export const HELD_TAB: GmTab = {
   ...NO_CANVAS,
   tokenSource: () => null,

@@ -9,6 +9,7 @@ import { frameTime } from '../utils/animationFrames';
 import { destroyTree } from '../utils/destroyTree';
 import { DriftTrack, loopTime, MapMotionClock, type MapPlayer } from '../utils/mapMotion';
 import { createGlowMask, glowsByItself, type GlowMask } from './weatherGlow';
+import { SoftWeatherCache, type SoftWeatherCacheHost, type SoftWeatherSource } from './SoftWeatherCache';
 import { weatherVelocities, windVector } from './weatherMotion';
 import { createWeatherShader, type WeatherDetail, type WeatherUniforms } from './weatherShader';
 
@@ -29,6 +30,8 @@ export interface WeatherLayerDeps {
   detail: () => WeatherDetail;
   /** The time of the display frame (ms); unset, the ticker's, which every animation of the map shares (`frameTime`). */
   now?: () => number;
+  /** Enables half-resolution offscreen caching for soft weather (`mist`, `clouds`). */
+  cache?: SoftWeatherCacheHost;
 }
 
 /** The map the weather lies over: where it is drawn, and a word when that changes. */
@@ -58,6 +61,8 @@ export class WeatherLayer implements MapPlayer {
     indexBuffer: new Buffer({ data: new Uint32Array([0, 1, 2, 0, 2, 3]), usage: BufferUsage.INDEX }),
   });
   private drawn: Drawn | null = null;
+  private cache: SoftWeatherCache | null = null;
+  private version = 0;
   private weather: SceneWeather | null = null;
   private cell = 0;
   private lighting: WeatherState['lighting'] | null = null;
@@ -76,6 +81,14 @@ export class WeatherLayer implements MapPlayer {
   constructor(private readonly deps: WeatherLayerDeps) {
     this.now = deps.now ?? ((): number => frameTime(deps.ticker));
     this.detail = deps.detail();
+    if (deps.drawable && deps.cache) {
+      this.cache = new SoftWeatherCache(deps.cache, () => this.cacheSource());
+      this.container.addChild(this.cache.sprite);
+      this.container.onRender = (renderer): void => {
+        const source = this.cacheSource();
+        if (source && this.drawn) this.cache?.apply(renderer, this.drawn.mesh, source);
+      };
+    }
     this.unsubscribe = deps.store.subscribe((state) => this.sync(state));
     this.sync(deps.store.getState());
   }
@@ -115,6 +128,8 @@ export class WeatherLayer implements MapPlayer {
     this.unsubscribe();
     this.stopGround();
     this.clear();
+    this.cache?.destroy();
+    this.cache = null;
     this.listen();
     this.geometry.destroy(true);
     this.container.filters = null;
@@ -167,6 +182,7 @@ export class WeatherLayer implements MapPlayer {
     uniforms.uDensity = weather.density;
     uniforms.uCell = this.cell;
     uniforms.uDetail = this.detail;
+    this.version++;
     this.showTime(this.clock.seconds);
     this.listen();
     this.deps.requestRender();
@@ -199,6 +215,7 @@ export class WeatherLayer implements MapPlayer {
     uniforms.uFlowA.set(velocities.slice(0, 4));
     uniforms.uFlowB.set(velocities.slice(4, 8));
     uniforms.uTime = loopTime(seconds);
+    this.version++;
   }
 
   /** Takes the mesh away; true when there was one. */
@@ -206,10 +223,24 @@ export class WeatherLayer implements MapPlayer {
     const drawn = this.drawn;
     if (!drawn) return false;
     this.drawn = null;
+    this.cache?.release();
     const shader = drawn.mesh.shader;
     drawn.mesh.destroy();
     shader?.destroy();
     return true;
+  }
+
+  private cacheSource(): SoftWeatherSource | null {
+    const shader = this.drawn?.mesh.shader;
+    if (!this.drawn || !shader || !this.rect) return null;
+    return {
+      kind: this.drawn.kind,
+      shader,
+      uniforms: this.drawn.uniforms,
+      rect: this.rect,
+      cell: this.cell,
+      version: this.version,
+    };
   }
 
   /** The ticker is asked while the weather is drawn, and at no other time. */
@@ -232,6 +263,7 @@ export class WeatherLayer implements MapPlayer {
     if (detail !== this.detail && this.drawn) {
       this.detail = detail;
       this.drawn.uniforms.uDetail = detail;
+      this.version++;
       this.deps.requestRender();
     }
     if (this.clock.mode !== 'play') return;

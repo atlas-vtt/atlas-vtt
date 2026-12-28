@@ -1,11 +1,10 @@
 import type { TokenEntity } from '../../types';
-import type { DiceSet } from '../../types/diceSetTypes';
 import type { RollOptions } from '../../tools/DiceTool';
 import { gatedStatblocks } from './book/statblockGate.ts';
 import type { DiceRollOrigin } from '../../types/diceRollOrigin';
 import type { DiceRollResult } from '../../types/diceTypes';
 import type { DiceRules } from '../../types/diceRulesTypes';
-import type { RollingDice } from '../../types/diceSetTypes';
+import type { DiceSet, RollingDice } from '../../types/diceSetTypes';
 import type { MapView } from './mapView.ts';
 
 /** What `dice-rolled` carries on an Atlas view's bus: the roll and, when known, the token it was made for. */
@@ -42,5 +41,17 @@ export function diceSourceOf(view: MapView): DiceSource | null {
     rules: () => tool.getDiceRules(),
     on: (event, listener) => bus.on(event, listener),
     off: (event, listener) => bus.off(event, listener),
+  };
+}
+
+/**
+ * The dice of a view that shows another scene than the one shared: its dice tool throws them on the GM's screen all the
+ * same, by `rules` (the shared map's), where it would roll by those of the scene the view holds.
+ */
+export function diceRolledBy(dice: DiceSource, rules: () => DiceSet): DiceSource {
+  return {
+    ...dice,
+    rules,
+    rollDice: (formula, source, origin, options) => dice.rollDice(formula, source, origin, { ...options, set: options?.set ?? rules() }),
   };
 }

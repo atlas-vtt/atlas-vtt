@@ -18,7 +18,7 @@ import { AssetService, type Asset } from './AssetService';
 import { mapRules } from './mapRules';
 import { linkedMapPath, sceneLinkTarget } from './sceneLinks';
 import { SettingsService } from './SettingsService';
-import { worldMapArtwork } from './worldMap';
+import { bookMapArtwork } from './worldMap';
 import { floorPins, linkedNote, shownPins } from './worldMapPins';
 import { NO_PLAYER_MEMORIES, WorldMapReads, type PlayerMemories, type SceneRead, type WorldMapRead } from './worldMapReads';
 import { readFogEdge } from '../fog/fogEdge';
@@ -153,7 +153,7 @@ class TreeReader {
     const { asset, floor } = map;
     const mapPath = asset.type === 'scene' ? asset.data?.mapPath : undefined;
     const scene = mapPath ? await this.scene(mapPath) : null;
-    const image = floor !== null ? floorImage(scene?.levels, floor) : mapPath && scene !== null ? await this.reads.artwork(this.app, mapPath, scene, asset.id, () => worldMapArtwork(this.app, asset)) : await worldMapArtwork(this.app, asset);
+    const image = floor !== null ? floorImage(scene?.levels, floor) : mapPath && scene !== null ? await this.reads.artwork(this.app, mapPath, scene, asset.id, () => bookMapArtwork(this.app, asset, scene.state.background)) : await bookMapArtwork(this.app, asset);
     if (image === null) return null;
     const key = keyOf(map);
     const title = asset.name;
@@ -197,7 +197,7 @@ class TreeReader {
  * back to the world map leads to it. A map without scene has no pins. A pin that opens its scene on a
  * floor above the first leads into that floor's map, a map of its own in the tree, as it opens on the
  * GM's map. Every image must be its map's artwork (a floor's: the map its scene file names for it),
- * wherever it lies in the vault: a map without one is left out with the maps only it leads to, and a
+ * wherever it lies in the vault, an animated map's its video: a map without one is left out with the maps only it leads to (its pin stays, a closed way: `worldMapOf`), and a
  * world map without one is none. A pin that links a quest note places the quest on its map
  * (`WorldMapLevel.quests`) once the note has its id; any other pin the GM made readable is a sign on
  * its map (`WorldMapLevel.signs`). A map whose players' view hides anything (fog, or darkness where

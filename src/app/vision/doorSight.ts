@@ -1,12 +1,29 @@
 import { showsMap } from '../gameSystems/senseRules';
 import type { Point } from '../types/visionTypes';
 import type { WallSegment } from '../types/wallTypes';
+import { neverChange } from './frozenWalls';
 import { lightLevelAt } from './lightLevels';
 import { perceive } from './perception';
 import type { AmbientLight, LightReach, Sight } from './sight';
 
 /** How far beside a door's centre line its floor is looked at, in world pixels: past the line itself, well within the doorway. */
 const BESIDE_DOOR = 4;
+
+export function isDoor(wall: WallSegment): boolean {
+  return wall.type === 'door' || wall.type === 'secret-door';
+}
+
+const doorLists = new WeakMap<readonly WallSegment[], readonly WallSegment[]>();
+
+/** The doors of a wall list (`wallList`), the same array while the list stays: a pointer move asks for badges among thousands of walls. */
+export function doorsOf(walls: readonly WallSegment[]): readonly WallSegment[] {
+  let doors = neverChange(walls) ? doorLists.get(walls) : undefined;
+  if (!doors) {
+    doors = walls.filter(isDoor);
+    if (neverChange(walls)) doorLists.set(walls, doors);
+  }
+  return doors;
+}
 
 export function doorMiddle(wall: Pick<WallSegment, 'p1' | 'p2'>): Point {
   return { x: (wall.p1.x + wall.p2.x) / 2, y: (wall.p1.y + wall.p2.y) / 2 };

@@ -5,14 +5,16 @@ import { parseChangelog } from '../../../src/app/updates/notes/changelogText';
 describe('parseChangelog', () => {
   it('reads Atlas\'s own CHANGELOG.md: title, date line and its sections', () => {
     const notes = parseChangelog(readFileSync('CHANGELOG.md', 'utf8'));
-    expect(notes[0]).toMatchObject({ version: '0.24.0', title: 'Atlas VTT - Books', date: '2026-12-21' });
-    expect(notes[0]!.markdown.startsWith('### New\n\n- **Books in Atlas:**')).toBe(true);
+    const books = notes.find((note) => note.version === '0.24.0');
+    expect(books).toMatchObject({ version: '0.24.0', title: 'Atlas VTT - Books', date: '2026-12-21' });
+    expect(books!.markdown.startsWith('### New\n\n- **Books in Atlas:**')).toBe(true);
     expect(notes.every((each) => /^\d+\.\d+\.\d+$/.test(each.version))).toBe(true);
   });
 
   it('reads the format of Books and Yassify, bullets under a bare version', () => {
     const notes = parseChangelog(readFileSync('plugins/statblock-importer/CHANGELOG.md', 'utf8'));
-    expect(notes.slice(0, 2)).toEqual([
+    const darkPages = notes.findIndex((note) => note.version === '0.1.4');
+    expect(notes.slice(darkPages, darkPages + 2)).toEqual([
       expect.objectContaining({ version: '0.1.4', markdown: expect.stringMatching(/^- Dark pages:/) }),
       expect.objectContaining({ version: '0.1.3' }),
     ]);

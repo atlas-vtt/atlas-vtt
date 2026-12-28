@@ -56,7 +56,8 @@ describe('pages whose book covers their map, at a running table', () => {
     workspace.presented = null;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     workspace.assets = null;
     vi.useRealTimers();
     vi.unstubAllGlobals();

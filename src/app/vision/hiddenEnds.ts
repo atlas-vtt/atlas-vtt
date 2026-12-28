@@ -17,8 +17,11 @@ export interface EndHints {
   last: Int32Array;
 }
 
+const sharedLast = new Int32Array(SECTORS);
+
 export function endHints(boundary: Int32Array): EndHints {
-  return { boundary, last: new Int32Array(SECTORS).fill(-1) };
+  sharedLast.fill(-1);
+  return { boundary, last: sharedLast };
 }
 
 /**
@@ -32,9 +35,12 @@ export function isEndHidden(query: RayQuery, x: number, y: number, angle: number
   if (!hints) return anyHitBefore(query, angle, limit);
   const dx = Math.cos(angle), dy = Math.sin(angle);
   const sector = Math.min(SECTORS - 1, Math.max(0, Math.floor((angle + Math.PI) / SECTOR)));
-  for (const wall of [hints.boundary[sector]!, hints.boundary[(sector + 1) % SECTORS]!, hints.last[sector]!]) {
-    if (wall >= 0 && stopsOn(query, wall, angle, dx, dy, limit)) return true;
-  }
+  const h0 = hints.boundary[sector]!;
+  if (h0 >= 0 && stopsOn(query, h0, angle, dx, dy, limit)) return true;
+  const h1 = hints.boundary[(sector + 1) % SECTORS]!;
+  if (h1 >= 0 && h1 !== h0 && stopsOn(query, h1, angle, dx, dy, limit)) return true;
+  const h2 = hints.last[sector]!;
+  if (h2 >= 0 && h2 !== h0 && h2 !== h1 && stopsOn(query, h2, angle, dx, dy, limit)) return true;
   const found = occluder(query, angle, limit, dx, dy);
   if (found >= 0) hints.last[sector] = found;
   return found >= 0;

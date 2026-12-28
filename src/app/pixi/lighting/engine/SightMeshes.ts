@@ -61,7 +61,7 @@ export class SightMeshes {
   /** The footprint radius the wedges of the kept meshes were worked out for. */
   private radius = 0;
   /** The footprints of tokens shown where no sense shows the map: drawn apart, since they follow a dragged token. */
-  private spots: SightMesh[] = [];
+  private readonly spots = new Map<Polygon, SightMesh>();
   /** Meshes whose areas are gone, ready to be filled again. */
   private spare: SightMesh[] = [];
 
@@ -89,6 +89,7 @@ export class SightMeshes {
       if (this.meshes.has(polygon)) continue;
       this.meshes.set(polygon, this.show(polygon, origin, sightWedges(origin, polygon, radius, apex).slice(0, MAX_WEDGES), channels, range, cone));
     }
+    this.trimSpare();
   }
 
   /**
@@ -97,8 +98,17 @@ export class SightMeshes {
    * sight, and a footprint is too small for one.
    */
   drawSpots(spots: readonly SeenSpot[]): void {
-    for (const spot of this.spots) this.release(spot);
-    this.spots = spots.filter((spot) => spot.polygon.length >= 3).map((spot) => this.show(spot.polygon, spot, [], SPOT_CHANNELS));
+    const next = new Set(spots.map((spot) => spot.polygon));
+    for (const [polygon, mesh] of this.spots) {
+      if (next.has(polygon)) continue;
+      this.release(mesh);
+      this.spots.delete(polygon);
+    }
+    for (const spot of spots) {
+      if (this.spots.has(spot.polygon) || spot.polygon.length < 3) continue;
+      this.spots.set(spot.polygon, this.show(spot.polygon, spot, [], SPOT_CHANNELS));
+    }
+    this.trimSpare();
   }
 
   /**
@@ -114,14 +124,18 @@ export class SightMeshes {
 
   private release(entry: SightMesh): void {
     this.view.removeChild(entry.mesh);
-    if (this.spare.length < SPARE_MESHES) this.spare.push(entry);
-    else dispose(entry);
+    this.spare.push(entry);
+  }
+
+  /** A group move can reuse more than the between-frame budget in this draw. */
+  private trimSpare(): void {
+    while (this.spare.length > SPARE_MESHES) dispose(this.spare.pop()!);
   }
 
   destroy(): void {
-    for (const entry of [...this.meshes.values(), ...this.spots, ...this.spare]) dispose(entry);
+    for (const entry of [...this.meshes.values(), ...this.spots.values(), ...this.spare]) dispose(entry);
     this.meshes.clear();
-    this.spots = [];
+    this.spots.clear();
     this.spare = [];
     destroyTree(this.view);
   }

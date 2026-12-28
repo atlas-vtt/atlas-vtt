@@ -23,6 +23,8 @@ export type DiceToolClass = new (bus: EventEmitter, rules: () => DiceRules | Rol
 export interface RealDice {
   /** The tab's dice as the companion sees them: Atlas's dice tool and the bus it announces rolls on. */
   readonly dice: DiceSource;
+  /** Announces a roll on the bus, as another part of Atlas does. */
+  readonly emit: (event: 'dice-rolled', result: DiceRollResult) => unknown;
   /** Every roll announced, in order. */
   readonly rolled: DiceRollResult[];
   /** The formula errors the tool reported (Atlas would show each as a notice on the GM's screen). */
@@ -38,7 +40,7 @@ export function realDice(DiceTool: DiceToolClass, rules: DiceRules | RollingDice
   const rolled: DiceRollResult[] = [];
   bus.on('dice-rolled', (result: DiceRollResult) => rolled.push(result));
   return {
-    rolled, errors,
+    rolled, errors, emit: (event, result) => bus.emit(event, result),
     dice: { viewId, rollDice: (formula, source, origin, options) => tool.rollDice(formula, source, origin, options), rules: () => tool.getDiceRules(), on: (event, listener) => bus.on(event, listener), off: (event, listener) => bus.off(event, listener) },
   };
 }

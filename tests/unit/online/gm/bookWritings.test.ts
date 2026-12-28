@@ -67,7 +67,8 @@ describe('what a player wrote on the world map, whichever scene the GM presents'
     workspace.presented = null;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     setQuestGate(null);
     workspace.assets = null;
     vi.useRealTimers();

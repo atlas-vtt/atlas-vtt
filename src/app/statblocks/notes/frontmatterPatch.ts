@@ -1,4 +1,4 @@
-import { withinNoteYamlLimits } from '../../services/noteYaml';
+import { parseNoteYamlDocument } from '../../services/noteYaml';
 import type { FieldValue } from '../model/templateTypes';
 import { cacheFrontmatter, frontmatterBounds, readersAgree, type FrontmatterBounds } from './frontmatterBounds';
 import { lookup, planPatch, type PatchPlan } from './frontmatterModel';
@@ -93,7 +93,7 @@ function writePlan(ctx: SpliceContext, plan: WritablePlan): FrontmatterDoc | Ref
     const candidate = attempt();
     const doc = candidate === null ? null : verified(candidate, plan.model);
     if (doc) return doc;
-    if (candidate !== null && !withinNoteYamlLimits(candidate)) refusal = 'too-long';
+    if (candidate !== null && parseNoteYamlDocument(candidate) === null) refusal = 'too-long';
   }
   return plan.kind === 'move' ? moveWritten(ctx, plan) : refusal;
 }

@@ -230,9 +230,9 @@ export class OnlineFeature extends Component {
       opened: (leaf) => logs.close(leaf),
     });
     this.docks = docks;
-    // The table's log, where Atlas's dice log opens on the tab players see.
+    // The table's log, where Atlas's dice log opens on the tab players see, else on the one the GM looks at.
     const logs = new LogMounts({
-      table: () => this.online.table,
+      table: () => this.online.table, front: () => activeAtlasLeaf(this.app),
       imageSrc: gmImageSrc(this.app),
       opened: (leaf) => docks.dockOf(leaf)?.makeWay(),
       openNote: (link, sourcePath) => runInBackground(openPinNote(this.app, link, true, sourcePath), `Opening ${link}`, 'Could not open the found note'),

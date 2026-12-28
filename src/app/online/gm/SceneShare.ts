@@ -200,7 +200,7 @@ export class SceneShare {
    */
   private changed(change: SceneChange): void {
     const open = [...this.floors.values()];
-    if (change === 'store') this.assign();
+    if (change === 'store') void (this.assign(), this.dice.sceneChanged(this.signal.inputs.state));
     const { state } = this.signal.inputs;
     const still = new Set(this.floors.values());
     for (const share of open) if (still.has(share)) share.changed(change, state);

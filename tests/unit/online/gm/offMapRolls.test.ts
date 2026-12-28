@@ -14,9 +14,10 @@ const D20 = BUILT_IN_DICE_SETS.find((set) => setRoll(set.dice) === '1d20' && set
 const ANA = 'anaanaanaanaanaanaan';
 const BEN = 'benbenbenbenbenbenbe';
 
-function table(): { rolls: OffMapRolls; sent: { to: string | undefined; body: GmMessage }[]; logged: LoggedRoll[]; log: TableLog } {
+function table(): { thrown: string[]; rolls: OffMapRolls; sent: { to: string | undefined; body: GmMessage }[]; logged: LoggedRoll[]; log: TableLog } {
   const sent: { to: string | undefined; body: GmMessage }[] = [];
   const logged: LoggedRoll[] = [];
+  const thrown: string[] = [];
   let id = 0;
   const log = { rolled: (roll: LoggedRoll) => logged.push(roll) > 0, requestOf: () => null } as unknown as TableLog;
   const rolls = new OffMapRolls({
@@ -25,9 +26,9 @@ function table(): { rolls: OffMapRolls; sent: { to: string | undefined; body: Gm
     character: (player) => (player === ANA ? { sheet: { name: 'Mira', art: null, ring: null, resources: [] }, imagePath: 'Tokens/mira.png', statblockPath: 'Mira.md' } : null),
     rules: () => D20,
     setOf: (path) => (path === 'Mira.md' ? POWER : undefined),
-    request: () => null, logged: (roll) => void logged.push(roll), now: () => id * 10_000, randomId: () => (id += 1).toString(16).padStart(24, '0'),
+    request: () => null, logged: (roll) => void logged.push(roll), thrown: ({ formula, source }) => void thrown.push(`${formula} ${source?.tokenName ?? '-'}`), now: () => id * 10_000, randomId: () => (id += 1).toString(16).padStart(24, '0'),
   });
-  return { rolls, sent, logged, log };
+  return { rolls, sent, logged, log, thrown };
 }
 const roll = (more: Record<string, unknown> = {}): Record<string, unknown> => ({ t: 'roll', scene: NO_SCENE, formula: '1d20+5', token: null, ...more });
 const bodies = (sent: { body: GmMessage }[], kind: string): GmMessage[] => sent.map(({ body }) => body).filter(({ t }) => t === kind);
@@ -68,6 +69,14 @@ describe('dice while no scene is shared', () => {
     expect(sent.map(({ to }) => to)).toEqual([ANA]);
     expect(parseGmMessage(JSON.parse(JSON.stringify(sent[0]?.body)))).toMatchObject({ t: 'roll', who: ANA, token: null, result: { formula: '1d20+5' } });
     expect(logged).toMatchObject([{ who: ANA, mode, token: null, face: { name: 'Mira' } }]);
+  });
+
+  it('are thrown on the GM\'s screen under the character\'s name where they are rolled in the open', () => {
+    const { rolls, thrown } = table();
+    rolls.receive(ANA, roll());
+    rolls.receive(ANA, roll({ mode: 'gm' }));
+    rolls.receive(BEN, roll());
+    expect(thrown).toEqual(['1d20+5 Mira', '1d20+5 -']);
   });
 
   it('are told to each player once, and again to one who comes back', () => {

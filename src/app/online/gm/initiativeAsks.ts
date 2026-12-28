@@ -8,17 +8,18 @@ import type { InitiativeRules } from '../../types/initiativeRulesTypes';
 import { MAX_NAME, type RollAsk } from '../protocol/index.ts';
 import type { MapLayerSource } from './atlasMapLayers.ts';
 import type { SceneStore } from './atlasView.ts';
+import { HeldInitiative, type HeldInitiativePorts } from './heldInitiative.ts';
 import { gatedStatblocks } from './book/statblockGate.ts';
 import { standingAsks, type InitiativeAsksPorts, type InitiativeTab } from './PlayerInitiative.ts';
 import type { AtlasInputs } from './sceneSignal.ts';
 
-export interface SceneAsksPorts {
+export interface SceneAsksPorts extends Pick<HeldInitiativePorts, 'setTimer'> {
   /** The shared tab's map with its rules, or null while it cannot be read. */
   mapLayers(): MapLayerSource | null;
   atlas(): Pick<AtlasInputs, 'settings'>;
   /** A statblock note as initiative reads it (`readModifierStatblock`); without it statblocks add nothing. */
   readStatblock?: ((path: string) => Promise<ModifierStatblock | null>) | undefined;
-  /** What the asks are told as changed, without a change of the scene or of Atlas: a statblock was read. */
+  /** What the asks are told as changed, without a change of the scene or of Atlas: a statblock was read, or one was answered while the GM works on another scene. */
   changed(): void;
 }
 
@@ -28,12 +29,14 @@ export interface SceneAsksPorts {
  * is told and again as they answer.
  */
 export class InitiativeAsks implements InitiativeAsksPorts {
+  readonly held: HeldInitiative;
   private readonly formulas: InitiativeFormulas;
   private last: InitiativeRules | null = null;
   private stopStatblocks: (() => void) | null = null;
 
   constructor(private readonly store: SceneStore, private readonly ports: SceneAsksPorts) {
     this.formulas = new InitiativeFormulas(async (path) => (await ports.readStatblock?.(path)) ?? null, () => ports.changed());
+    this.held = new HeldInitiative(store, ports);
   }
 
   start(): void {

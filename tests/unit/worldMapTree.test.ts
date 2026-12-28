@@ -30,6 +30,17 @@ describe('the maps a world map leads into', () => {
     expect(read?.scenePaths).toEqual([path('World'), path('Town'), path('House'), path('Bare')]);
   });
 
+  it('show an animated map by the video it plays, which players are sent a still of', async () => {
+    const memory = vaultWithEvents();
+    const video = `${ART}/town.webm`;
+    memory.files.set(video, '');
+    editScene(memory, 'Town', (scene) => { scene.state.background = video; });
+    const levels = (await worldMapTree(memory.app, 'world', 32)).tree?.levels ?? [];
+    expect(levels.map((level) => [level.key, level.image])).toEqual([['world', `${ART}/world.webp`], ['town', video], ['house', `${ART}/house.webp`]]);
+    // Its own pins lead on as any map's do
+    expect(levels[1]?.entrances.map(({ to }) => to)).toEqual(['house', 'world']);
+  });
+
   it('lead on only from the pins of a scene\'s first floor, whose map they stand on', async () => {
     const memory = vaultWithEvents();
     const town = JSON.parse(memory.files.get(path('Town'))!) as { version: number; state: { levels?: unknown; objects: { pins: Record<string, Record<string, unknown>> } } };

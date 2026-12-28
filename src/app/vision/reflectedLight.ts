@@ -1,11 +1,10 @@
 import { LIGHT_LEVELS, REFLECTION, lightFade } from '../lighting/lightingConstants';
-import { distToSeg, type Seg } from '../lighting/segments';
 import { unionShapes } from '../lighting/polygonClip';
 import { quantizeCoordinate } from '../lighting/quantizedPoint';
 import { Q_SCALE } from '../types/shapeTypes';
 import type { Point } from '../types/visionTypes';
 import type { WallSegment } from '../types/wallTypes';
-import { nearbySegments, twoWayWalls, type LightReachPart } from './areaReach';
+import { clearOfWalls, twoWayWalls, type LightReachPart } from './areaReach';
 import { inBox, polygonBox } from './polygonBounds';
 import { computeVisibility, pointInPolygon, type Polygon } from './visibility';
 import { insidePolygon } from './polygonIndex';
@@ -170,9 +169,9 @@ export function reflectionParts(reach: ReflectingReach, walls: readonly WallSegm
   const solid = twoWayWalls(walls);
   const found = samples(reach, sampling.spacing);
   if (found.length === 0) return [];
-  const near: Seg[] = nearbySegments(found.map((sample) => sample.point), solid, sampling.clearance);
+  const clear = clearOfWalls(found.map((sample) => sample.point), solid, sampling.clearance);
   const kept = found.filter(({ point, travelled }) => reflectionReach(reach, travelled, sampling) >= sampling.spacing
-    && near.every((seg) => distToSeg(point.x, point.y, seg) >= sampling.clearance));
+    && clear(point));
   return evenlyChosen(kept, MAX_REFLECTION_SAMPLES).map(({ point, travelled }) => {
     const radius = reflectionReach(reach, travelled, sampling);
     return { origin: point, reach: radius, strength: floorLight(reach, travelled), polygon: computeVisibility(point, radius, solid, undefined, 'light') };

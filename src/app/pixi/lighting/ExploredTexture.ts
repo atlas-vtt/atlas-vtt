@@ -3,7 +3,7 @@ import { getDomHost } from '../../host/dom';
 import type { ExploredShapes } from '../../vision/exploredShapes';
 import type { MapBounds } from '../../vision/visibility';
 import { destroyTree } from '../utils/destroyTree';
-import { StampScratch, stampRegion, tilesOf } from './StampScratch';
+import { StampScratch, clippedStamp, stampRegion, tilesOf } from './StampScratch';
 import type { TexelRegion } from './StampScratch';
 
 /** Longest side of the explored memory in texels; it is drawn dim and soft, so this is plenty. */
@@ -62,7 +62,8 @@ export class ExploredTexture {
   }
 
   /** Stamps `shapes` in; `level` (0..1) is what a fully covered texel then holds at least: 1 for the memory itself. */
-  add(shapes: ExploredShapes, level = 1): void {
+  add(source: ExploredShapes, level = 1): void {
+    const shapes = clippedStamp(source, this.scale);
     const region = stampRegion(shapes, this.scale, this.texture);
     if (!region) return;
     this.mergeSprite.alpha = level;

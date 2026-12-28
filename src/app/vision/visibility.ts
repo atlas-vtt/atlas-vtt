@@ -7,10 +7,14 @@ import { clipToCone, type VisionCone } from './visionCone';
 import { angularSpans, SPAN_SLACK, spanCovers, type AngularSpan } from './angularSpans';
 import { blocksInReach } from './wallReach';
 import { culledSweep } from './culledSweep';
+import { outlineSweep } from './outlineSweep';
 
 export { blocksFrom } from './wallReach';
 
 export type Polygon = Point[];
+
+/** Unclipped discs by source identity. A view owns these for one immutable wall list. */
+export type DiscCache = WeakMap<object, Point & { radius: number; channel: WallChannel | undefined; walls: readonly WallSegment[]; polygon: Polygon }>;
 
 export interface MapBounds {
   width: number;
@@ -36,8 +40,21 @@ export function wallsInReach(walls: readonly WallSegment[], origin: Point, radiu
  * only the other are no walls then. Without limited walls in reach the rays towards hidden
  * wall ends are not cast (`culledSweep`); the polygon is the same to the last bit.
  */
-export function computeVisibility(origin: Point, radius: number, walls: readonly WallSegment[], cone?: VisionCone, channel?: WallChannel): Polygon {
+export function computeVisibility(origin: Point, radius: number, walls: readonly WallSegment[], cone?: VisionCone, channel?: WallChannel, memo?: { discs: DiscCache; key: object }): Polygon {
+  const kept = cone ? undefined : memo?.discs.get(memo.key);
+  if (kept && kept.walls === walls && kept.channel === channel && kept.radius === radius && kept.x === origin.x && kept.y === origin.y) return kept.polygon;
   const polygon = culledSweep(origin, radius, walls, channel) ?? sweep(origin, radius, walls, channel).polygon;
+  if (!cone && memo) memo.discs.set(memo.key, { x: origin.x, y: origin.y, radius, walls, channel, polygon });
+  return cone && cone.angle < 2 * Math.PI ? clipToCone(origin, polygon, cone) : polygon;
+}
+
+/**
+ * The area of `computeVisibility` with a corner only where its outline turns: for what asks for the
+ * area alone (what tokens see). What reads the corners along the walls too, as a light's
+ * reflection does (`shadowEdges`), needs `computeVisibility`.
+ */
+export function visibleOutline(origin: Point, radius: number, walls: readonly WallSegment[], cone?: VisionCone, channel?: WallChannel): Polygon {
+  const polygon = outlineSweep(origin, radius, walls, channel) ?? culledSweep(origin, radius, walls, channel) ?? sweep(origin, radius, walls, channel).polygon;
   return cone && cone.angle < 2 * Math.PI ? clipToCone(origin, polygon, cone) : polygon;
 }
 

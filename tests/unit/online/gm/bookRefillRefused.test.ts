@@ -73,7 +73,8 @@ describe('a page of an earlier Atlas asking for a refill at a running table', ()
     notes.put(PATH, TEMPLATE, NOTE);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     setStatblockGate(null);
     workspace.assets = null;
     vi.useRealTimers();

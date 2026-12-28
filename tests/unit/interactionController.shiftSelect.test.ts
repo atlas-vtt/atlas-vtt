@@ -132,7 +132,7 @@ describe('InteractionController drag ruler', () => {
       b: { position: { x: 105, y: 35, set: vi.fn() } },
     };
     controller.setTokenSpriteProvider(id => (sprites[id] ?? null) as any);
-    const ruler = { begin: vi.fn(), update: vi.fn(), end: vi.fn() };
+    const ruler = { begin: vi.fn(), follow: vi.fn(), show: vi.fn(), end: vi.fn() };
     controller.setDragRuler(ruler as any);
     (viewport.toWorld as ReturnType<typeof vi.fn>).mockImplementation((point: { x: number; y: number }) => point);
 
@@ -142,7 +142,7 @@ describe('InteractionController drag ruler', () => {
     onMove({ global: { x: 245, y: 35 } });
 
     expect(ruler.begin).toHaveBeenCalledWith('b', { x: 105, y: 35 });
-    expect(ruler.update).toHaveBeenLastCalledWith({ x: 245, y: 35 });
+    expect(ruler.follow).toHaveBeenLastCalledWith({ x: 245, y: 35 });
 
     onUp({ global: { x: 245, y: 35 } });
     expect(ruler.end).toHaveBeenCalled();

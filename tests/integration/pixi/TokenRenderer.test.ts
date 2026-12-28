@@ -9,7 +9,7 @@ import {
   type Application,
   type EventSystem,
   type FederatedPointerEvent,
-  type Ticker,
+  Ticker,
 } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import { EventEmitter } from '../../../src/app/utils/typedEmitter';
@@ -179,7 +179,8 @@ describe('TokenRenderer Integration Tests', () => {
     emitVault = vault.emit;
     // The viewport only needs the event system's DOM element to bind wheel/pointer listeners.
     const events = { domElement: document.createElement('canvas') } as unknown as EventSystem;
-    viewport = new Viewport({ screenWidth: 800, screenHeight: 600, worldWidth: 2000, worldHeight: 2000, events });
+    // On a ticker of its own that never runs, so a move is shown as it comes (`FrameMoves`).
+    viewport = new Viewport({ screenWidth: 800, screenHeight: 600, worldWidth: 2000, worldHeight: 2000, events, ticker: new Ticker() });
     store = createViewAtlasStore(obsidianApp, 'test-view-id');
     // The map's pointer listens before every renderer, as the orchestrator builds it
     canvas = document.createElement('canvas');
