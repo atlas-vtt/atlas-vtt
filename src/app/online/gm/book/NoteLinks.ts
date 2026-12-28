@@ -43,7 +43,15 @@ export interface NoteLinksPorts extends Timers {
   shared(): Pick<LinkSources, 'quests'>;
 }
 
-const keyOf = (place: NotePlace): string => `${place.path}\n${place.heading ?? ''}`;
+/** A place in the vault as a key of a map. */
+export const keyOf = (place: NotePlace): string => `${place.path}\n${place.heading ?? ''}`;
+
+/** The note at `place` as players read it (`NoteLinkGate.read`); null where it is gone, not theirs to read, or its reading failed. */
+export const readLinked = (gate: NoteLinkGate, place: NotePlace, stored: AssetStoring | undefined): Promise<LinkedReading | null> =>
+  gate.read(place, stored).catch((error: unknown): null => {
+    console.error('[Atlas] Reading a linked note failed:', error);
+    return null;
+  });
 
 /**
  * The notes players open by the links in what the GM's Atlas sent them. Which notes those are is the
@@ -107,7 +115,7 @@ export class NoteLinks {
   /** The whole text of the note a link of a player's sheet opens for them, by its target there; null where it opens none. */
   async sheetNote(player: string, target: string): Promise<string | null> {
     const place = this.places.get(this.told.get(player)?.sheet?.find((link) => link.target === target)?.id ?? '');
-    return place === undefined ? null : (await this.read(place, undefined))?.text ?? null;
+    return place === undefined ? null : (await readLinked(this.ports.gate, place, undefined))?.text ?? null;
   }
 
   /** The links a page holds whose texts hold `own`, and what every player reads: what `book-links` tells it. */
@@ -191,20 +199,13 @@ export class NoteLinks {
     return id;
   }
 
-  private read(place: NotePlace, stored: AssetStoring | undefined): Promise<LinkedReading | null> {
-    return this.ports.gate.read(place, stored).catch((error: unknown): null => {
-      console.error('[Atlas] Reading a linked note failed:', error);
-      return null;
-    });
-  }
-
   private async open(player: string, id: string): Promise<void> {
     // What a change took away a moment ago opens no more.
     if (this.timer !== null) this.tell();
     // Not sent its book yet: the page asks again.
     if (!this.told.has(player)) return;
     const place = this.reaches(player, id) ? this.places.get(id) : undefined;
-    const reading = place === undefined ? null : await this.read(place, this.ports.stored);
+    const reading = place === undefined ? null : await readLinked(this.ports.gate, place, this.ports.stored);
     if (this.stopGate === null) return;
     if (reading === null) return this.ports.send({ t: 'linked-note', id, note: null }, player);
     const note = this.noteOf(id, reading);

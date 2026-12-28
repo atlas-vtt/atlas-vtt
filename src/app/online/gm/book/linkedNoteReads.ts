@@ -1,6 +1,7 @@
 import type { AssetStoring } from '../assets/assetUses.ts';
 import type { Timers } from '../companionTimers.ts';
 import type { LinkedReading, NoteLinkGate, NotePlace } from './noteLinkGate.ts';
+import { keyOf, readLinked } from './NoteLinks.ts';
 
 /** How long reads go on in one stretch before the main thread is let go of for a moment. */
 const STRETCH_MS = 8;
@@ -44,7 +45,7 @@ export class LinkedNoteReads {
 
   /** The note at `place` as players read it now; null where it is gone or not one they may read, and where it was not read since it changed and `goOn` no longer holds. */
   read(place: NotePlace, goOn: () => boolean = () => true): Promise<LinkedReading | null> {
-    const key = `${place.path}\n${place.heading ?? ''}`;
+    const key = keyOf(place);
     let reading = this.readings.get(key);
     if (reading === undefined) {
       if (!goOn()) return Promise.resolve(null);
@@ -57,10 +58,7 @@ export class LinkedNoteReads {
   private after(place: NotePlace): Promise<LinkedReading | null> {
     const turn = this.tail.then(async () => {
       await this.breathe();
-      const reading = await this.ports.gate.read(place, this.ports.stored).catch((error: unknown): null => {
-        console.error('[Atlas] Reading a linked note failed:', error);
-        return null;
-      });
+      const reading = await readLinked(this.ports.gate, place, this.ports.stored);
       this.lastDone = this.ports.now();
       return reading;
     });
