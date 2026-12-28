@@ -69,6 +69,7 @@ export class PlayerWrites {
    */
   waiting(from: string, body: Body, done: (outcome: TakenOutcome) => void): void {
     if (isPartyMoveType(body.t) || body.t === 'book-party-add' || body.t === 'book-rest') return done('refused');
+    if (!this.shelf.keeps(ownBookOf(from))) return done('later');
     this.write(from, body, (outcome) => {
       done(outcome);
       if (outcome === 'refused' || outcome === 'both') this.ports.owe(from);

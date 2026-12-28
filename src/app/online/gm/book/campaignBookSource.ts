@@ -30,6 +30,7 @@ export interface BookChange {
  * touched, so the books another device wrote stay, and what it wrote into one is told as the GM's edit.
  */
 export class CampaignBookSource implements FlushableBookSource {
+  private failed = false;
   private readonly pending = new Map<string, StoredBook>();
   private readonly listeners = new Set<(change: BookChange) => void>();
   private timer: { readonly on: Timers; readonly id: number } | null = null;
@@ -81,18 +82,22 @@ export class CampaignBookSource implements FlushableBookSource {
     this.timer = null;
     if (this.pending.size === 0) return;
     const waiting = [...this.pending];
-    // Forgotten only once the file has them: until then it reads as before, and `fileChanged` passes them over.
-    const written = this.books.change(this.campaignId, (stored) => waiting.reduce((file, [characterId, book]) => withBook(file, characterId, book), stored));
-    for (const [characterId, book] of waiting) if (this.pending.get(characterId) === book) this.pending.delete(characterId);
-    if (!written) console.error('[Atlas] The characters\' books could not be written to the campaign.');
+    // A later save includes everything still on its way, so it can also repair a failed one.
+    const saved = (ok: boolean): void => {
+      this.failed = !ok;
+      if (ok) for (const [key, book] of waiting) if (this.pending.get(key) === book) this.pending.delete(key);
+    };
+    const change = (stored: StoredBooks): StoredBooks => waiting.reduce((file, [key, book]) => withBook(file, key, book), stored);
+    if (!this.books.change(this.campaignId, change, saved)) saved(false);
   }
 
-  written(): Promise<void> {
+  async written(): Promise<void> {
     this.flush();
-    return this.books.flush();
+    await this.books.flush();
+    if (this.failed) throw new Error('The campaign books could not be saved.');
   }
 
-  private keeps(characterId: string): boolean {
+  keeps(characterId: string): boolean {
     return isBookKey(characterId) && this.books.canChange(this.campaignId);
   }
 
@@ -174,6 +179,10 @@ export class BoundBookSource implements FlushableBookSource {
 
   write(characterId: string, book: StoredBook): boolean {
     return this.bound?.write(characterId, book) ?? false;
+  }
+
+  keeps(characterId: string): boolean {
+    return this.bound !== null && (this.bound.keeps?.(characterId) ?? true);
   }
 
   flush(): void {
