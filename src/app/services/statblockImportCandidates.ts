@@ -3,14 +3,13 @@ import { getFantasyStatblocksApi, type FantasyStatblocksCreature } from './Fanta
 import { statblockDisplayName } from '../creatures/statblockRating';
 import { boundedList } from '../creatures/statblockValues';
 import type { CollectionMetadata, TokenAsset } from './AssetService';
-import { frontmatterCreature, type BestiaryLookup } from '../creatures/linkedCreature';
+import type { BestiaryLookup } from '../creatures/linkedCreature';
 import { tokenSizeFromStatblock } from '../pixi/token-renderer/tokenSizing';
-import { cachedFrontmatter, frontmatterSource, statblockSourceOf } from '../statblocks/notes/statblockSource';
-import { libraryLoaded, readStatblock } from '../statblocks/resolve/readStatblock';
+import { statblockSourceOf } from '../statblocks/notes/statblockSource';
+import { readStatblock } from '../statblocks/resolve/readStatblock';
 import { TemplateLibrary } from '../statblocks/library/TemplateLibrary';
 import type { LibraryTemplate } from '../statblocks/model/resolvedTypes';
-import { isBuiltInTemplateId, type TemplateId } from '../statblocks/model/templateTypes';
-import { NO_MEANINGS, meaningsOf, withFormerKeysAliased } from '../statblocks/resolve/fieldMeanings';
+import type { TemplateId } from '../statblocks/model/templateTypes';
 import { STATBLOCK_IMAGE_KEYS, type StatblockImageKey } from './statblockImageKeys';
 import { formatList, t } from '../i18n';
 import { isVaultImage } from '../utils/vaultImage';
@@ -162,60 +161,25 @@ export interface NoteStatblockRead {
   usesFantasy: boolean;
 }
 
-/**
- * Reads a single note's statblock fields without touching library tokens or checking whether
- * the referenced artwork exists. Native notes skip formula evaluation (`withReferencesFilled`)
- * because import candidates only read the raw fields, template meanings, and template name.
- */
+/** Reads a single note's statblock without touching library tokens or checking whether the referenced artwork exists. */
 export async function parseStatblockNote(app: App, file: TFile, lookup: StatblockLookup): Promise<NoteStatblockRead> {
   const path = normalizePath(file.path);
-  const frontmatter = file.extension === 'md' ? cachedFrontmatter(app, file) : undefined;
-  const fmSource = file.extension === 'md' ? frontmatterSource(frontmatter) : null;
-  if (fmSource?.kind === 'atlas') {
-    const library = TemplateLibrary.forApp(app);
-    let found = library.get(fmSource.templateId);
-    if (!found && !isBuiltInTemplateId(fmSource.templateId) && library.isLoading()) {
-      await libraryLoaded(library);
-      found = library.get(fmSource.templateId);
-    }
-    const fields = frontmatterCreature(found ? withFormerKeysAliased(frontmatter ?? {}, found.template.fields) : (frontmatter ?? {}), path);
-    const meanings = found ? meaningsOf(found.template.fields) : NO_MEANINGS;
-    const name = statblockDisplayName(fields, meanings) || file.basename;
-    const layoutName = found?.name ?? t('sbImport.unspecified');
-    const imageRef = statblockImageField(fields)?.reference;
-    const size = tokenSizeFromStatblock(fields, meanings);
-    return {
-      parsed: {
-        path,
-        name,
-        layoutName,
-        resolved: true,
-        ...(imageRef !== undefined && { imageRef }),
-        ...(size !== undefined && { size }),
-      },
-      templateRead: { id: fmSource.templateId, template: found },
-      usesFantasy: false,
-    };
-  }
-  if (!fmSource && !lookup.creatures.has(path) && !(await statblockSourceOf(app, file))) {
-    return { parsed: null, usesFantasy: false };
-  }
+  const source = await statblockSourceOf(app, file);
+  if (!source && !lookup.creatures.has(path)) return { parsed: null, usesFantasy: false };
   const statblock = await readStatblock(app, path, lookup.bestiary);
   const name = (statblock && statblockDisplayName(statblock.fields, statblock.meanings)) || file.basename;
-  const layoutName = statblock?.lookName ?? t('sbImport.unspecified');
-  if (!statblock) return { parsed: { path, name, layoutName, resolved: false }, usesFantasy: true };
-  const imageRef = statblockImageField(statblock.fields)?.reference;
-  const size = tokenSizeFromStatblock(statblock.fields, statblock.meanings);
+  const imageRef = statblock ? statblockImageField(statblock.fields)?.reference : undefined;
+  const size = statblock ? tokenSizeFromStatblock(statblock.fields, statblock.meanings) : undefined;
+  // The template as it is now: read after the statblock, which waits for the library to load.
+  const id = source?.kind === 'atlas' ? source.templateId : null;
   return {
     parsed: {
-      path,
-      name,
-      layoutName,
-      resolved: true,
+      path, name, layoutName: statblock?.lookName ?? t('sbImport.unspecified'), resolved: statblock !== null,
       ...(imageRef !== undefined && { imageRef }),
       ...(size !== undefined && { size }),
     },
-    usesFantasy: true,
+    ...(id !== null && { templateRead: { id, template: TemplateLibrary.forApp(app).get(id) } }),
+    usesFantasy: id === null,
   };
 }
 
