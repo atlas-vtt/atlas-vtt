@@ -73,13 +73,13 @@ describe('the limits on a note\'s YAML', () => {
   it('refuses a long text that is more than plain YAML, though the parser takes it', () => {
     const plain = long((index) => `k${index}: v\n`);
     expect(refused(plain)).toBe(false);
-    const extras = ['a: !!omap [x: 1]\n', 'a: !!set {x}\n', 'a: !mine x\n', 'a: &a [1]\nb: *a\n'];
+    const extras = ['? [a]\n: 1\n', 'a: {{b: 1}: 2}\n', 'a: !!omap [x: 1]\n', 'a: !!set {x}\n', 'a: !mine x\n', 'a: &a [1]\nb: *a\n'];
     for (const extra of extras) {
       expect(refused(extra)).toBe(false);
       expect(refused(plain + extra)).toBe(true);
       expect(parseNoteYamlDocument(plain + extra)).toBeNull();
     }
-    expect(refused(`%YAML 1.1\n---\n${plain}`)).toBe(true);
+    for (const mark of ['', '\uFEFF', '# first\n\uFEFF']) expect(refused(`${mark}%YAML 1.1\n---\n${plain}`)).toBe(true);
     // YAML's core tags say what a plain value is.
     expect(refused(`${plain}a: !!str 5\n`)).toBe(false);
   });

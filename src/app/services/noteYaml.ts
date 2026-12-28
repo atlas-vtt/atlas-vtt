@@ -105,30 +105,33 @@ function withinNoteYamlLimits(text: string): boolean {
 
 /**
  * The document of a long text, at a cost that grows with its length; null for one that is more than
- * plain YAML: a directive, a tag beyond YAML's own core, or more keys than `NOTE_YAML_LIMITS.keys`
- * allows. Those are what a parser spends seconds on, and no statblock has them. By itself it also
+ * plain YAML: another version of it, a tag beyond its own core, a list or map as a key, or more keys
+ * than `NOTE_YAML_LIMITS.keys` allows. Those are what a parser spends seconds on, and no statblock has them. By itself it also
  * compares every key of a map with the ones before it and reads the line of every error again. Both
  * are switched off here: a key held twice is found in one pass, and only the first error, the one
  * that is told, gets its line.
  */
 function readLong(text: string, options?: ParseOptions & DocumentOptions): Document.Parsed | null {
-  if (/^%/m.test(text) || options?.version === '1.1') return null;
+  // The parser takes a line for a directive also behind a byte order mark.
+  if (/^\uFEFF*%YAML/m.test(text) || options?.version === '1.1') return null;
   const lineCounter = new LineCounter();
   const doc = parseDocument(text, { ...options, resolveKnownTags: false, uniqueKeys: false, prettyErrors: false, lineCounter });
   // A text with errors is refused for them: its tags and maps need no look.
   if (doc.errors.length === 0) {
     if (doc.warnings.length > 0) return null;
     let compared = 0;
+    let plainKeys = true;
     visit(doc, {
       Map(_key, map) {
         compared += map.items.length ** 2;
+        plainKeys &&= map.items.every(({ key }) => isScalar(key));
         const seen = new Set<unknown>();
         const twice = map.items.find(({ key }) => isScalar(key) && (seen.has(key.value) || !seen.add(key.value)))?.key;
         if (isScalar(twice)) doc.errors.push(new YAMLParseError([twice.range?.[0] ?? 0, twice.range?.[1] ?? 0], 'DUPLICATE_KEY', 'Map keys must be unique'));
         return twice ? visit.BREAK : undefined;
       },
     });
-    if (compared > NOTE_YAML_LIMITS.keys ** 2) return null;
+    if (!plainKeys || compared > NOTE_YAML_LIMITS.keys ** 2) return null;
   }
   const [first] = doc.errors;
   if (first) first.linePos = [lineCounter.linePos(first.pos[0])];
