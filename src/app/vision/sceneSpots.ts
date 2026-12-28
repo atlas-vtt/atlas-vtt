@@ -13,6 +13,7 @@ import type { SceneModel, SceneState } from './sceneModel';
 import type { Sight } from './sight';
 import type { SightRules } from './sightRules';
 import { PLAYER_SIGHT_POLICY, type SightPolicy } from './tokenSightPolicy';
+import type { DiscCache } from './visibility';
 
 interface SpotInputs {
   sight: Sight;
@@ -35,7 +36,7 @@ export class SceneSpots {
   private inputs: SpotInputs | null = null;
   private spots: SeenSpot[] = [];
   /** Sight and light decide which footprints to show. Only a wall, position or radius changes their shape. */
-  private footprints = new WeakMap<TokenEntity, SeenSpot>();
+  private footprints: DiscCache = new WeakMap();
 
   constructor(private readonly policy: SightPolicy = PLAYER_SIGHT_POLICY) {}
 

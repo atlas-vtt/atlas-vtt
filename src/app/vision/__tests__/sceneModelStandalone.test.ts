@@ -88,8 +88,8 @@ describe('the lighting scene model on its own', () => {
     const spots = (input: SceneState): ReturnType<SceneSpots['update']> => cache.update(builder.update(input, BOUNDS, measurement).model, input, measurement);
     const before = spots(dark);
     const step = spots({ ...dark, objects: { ...dark.objects, tokens: { scout: { ...scout, x: 90 }, friend } } });
-    expect(step[0]).not.toBe(before[0]);
-    expect(step[1]).toBe(before[1]);
+    expect(step[0]!.polygon).not.toBe(before[0]!.polygon);
+    expect(step[1]!.polygon).toBe(before[1]!.polygon);
     expect(step[1]?.x).toBe(180);
     const larger = spots({ ...dark, grid: { ...state.grid!, size: 95 } });
     expect(larger[1]!.radius).toBeGreaterThan(step[1]!.radius);
