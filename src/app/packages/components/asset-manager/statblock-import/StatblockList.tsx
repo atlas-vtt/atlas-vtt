@@ -6,7 +6,7 @@ import type { StatblockImportCandidate, StatblockImportStatus } from '../../../.
 import type { VaultImageThumbnails } from '../vault-images/vaultImageThumbnails';
 import { formatList, t } from '../../../../i18n';
 import { StatblockPortrait } from './StatblockPortrait';
-import { useFastScroll } from './useFastScroll';
+import { useScrollMotion } from '../hooks/useScrollMotion';
 
 /** A row's height until measured: the 48px portrait, its padding and the border between rows. */
 const DEFAULT_ROW_HEIGHT = 73;
@@ -23,8 +23,8 @@ interface StatblockRowProps {
   row: StatblockImportCandidate;
   index: number;
   y: number;
-  inView: boolean;
-  scrollingFast: boolean;
+  rank: number;
+  paused: boolean;
   checked: boolean;
   isQueued: boolean;
   disabled: boolean;
@@ -33,7 +33,7 @@ interface StatblockRowProps {
 }
 
 const StatblockRow = memo(function StatblockRow({
-  app, row, index, y, inView, scrollingFast, checked, isQueued, disabled, thumbnails, onToggle,
+  app, row, index, y, rank, paused, checked, isQueued, disabled, thumbnails, onToggle,
 }: StatblockRowProps): React.JSX.Element {
   const hasOtherCollections = row.status === 'ready' && Boolean(row.otherCollections?.length);
   const statusText = isQueued
@@ -65,8 +65,8 @@ const StatblockRow = memo(function StatblockRow({
           app={app}
           imagePath={row.imagePath}
           imported={row.status === 'imported'}
-          inView={inView}
-          scrollingFast={scrollingFast}
+          rank={rank}
+          paused={paused}
           thumbnails={thumbnails}
         />
       </span>
@@ -97,7 +97,7 @@ interface StatblockListProps {
 export function StatblockList({ app, rows, selected, queued, disabled, scrollElement, thumbnails, onToggle }: StatblockListProps): React.JSX.Element {
   const listRef = useRef<HTMLDivElement>(null);
   const [rowHeight, setRowHeight] = useState(measuredRowHeight);
-  const scrollingFast = useFastScroll(scrollElement);
+  const { fastScrolling } = useScrollMotion(scrollElement);
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollElement,
@@ -139,8 +139,8 @@ export function StatblockList({ app, rows, selected, queued, disabled, scrollEle
               row={row}
               index={index}
               y={index * rowHeight}
-              inView={index >= visibleFirst && index <= visibleLast}
-              scrollingFast={scrollingFast}
+              rank={Math.max(0, visibleFirst - index, index - visibleLast)}
+              paused={fastScrolling}
               checked={selected.has(row.path)}
               isQueued={queued.has(row.path)}
               disabled={disabled}

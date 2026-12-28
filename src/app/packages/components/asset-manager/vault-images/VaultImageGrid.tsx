@@ -6,7 +6,8 @@ import { ImageOff } from 'lucide-react';
 import { RevealImage } from '../../primitives/RevealImage';
 import { Skeleton } from '../../primitives/Skeleton';
 import { useGridMetrics } from '../components/useGridMetrics';
-import { useScrollMotion } from './useScrollMotion';
+import { useScrollMotion } from '../hooks/useScrollMotion';
+import { useVaultThumbnail } from './useVaultThumbnail';
 import type { VaultImageThumbnails } from './vaultImageThumbnails';
 import { t } from '../../../../i18n';
 
@@ -18,39 +19,16 @@ const OVERSCAN_ROWS = 4;
 /** Last measured card chrome height below the square art, so reopen lays out rows without shifting. */
 let rememberedExtraHeight = CARD_EXTRA_HEIGHT;
 
-function fileVersionKey(file: TFile): string {
-  return `${file.path}|${file.stat.mtime}|${file.stat.size}`;
-}
-
-/** A card's thumbnail, showing cached art immediately and cancelling unmounted work. */
+/** A card's thumbnail; its well breathes while it is made. */
 const Thumbnail = memo(function Thumbnail({
   file, thumbnails, rank, paused,
 }: {
   file: TFile; thumbnails: VaultImageThumbnails; rank: number; paused: boolean;
 }): React.JSX.Element {
-  const key = fileVersionKey(file);
-  const cached = thumbnails.peek?.(file);
-  const [loaded, setLoaded] = useState<{ key: string; url: string | null | undefined }>({ key, url: cached });
-  const rankRef = useRef(rank);
-  rankRef.current = rank;
-  const resolved = cached !== undefined ? cached : loaded.key === key ? loaded.url : undefined;
-
-  useEffect(() => {
-    if (resolved !== undefined || paused) return;
-    const abort = new AbortController();
-    void thumbnails.load(file, abort.signal, { rank: rankRef.current }).then((made) => {
-      if (!abort.signal.aborted) setLoaded({ key, url: made });
-    });
-    return () => abort.abort();
-  }, [file, key, thumbnails, resolved, paused]);
-
-  useEffect(() => {
-    thumbnails.reprioritize?.(file, rank);
-  }, [file, thumbnails, rank]);
-
-  if (resolved === undefined) return <Skeleton className="atlas-asset-card-art-skeleton" live />;
-  return resolved
-    ? <RevealImage src={resolved} alt="" className="atlas-vault-images__thumbnail" />
+  const url = useVaultThumbnail(file, thumbnails, { rank, paused });
+  if (url === undefined) return <Skeleton className="atlas-asset-card-art-skeleton" live />;
+  return url
+    ? <RevealImage src={url} alt="" className="atlas-vault-images__thumbnail" />
     : <div className="atlas-asset-placeholder-icon"><ImageOff /></div>;
 });
 

@@ -39,6 +39,8 @@ vi.mock('../../../src/app/services/AssetThumbnailService', () => ({
 // The image workers have no Node build: vault images show without a thumbnail.
 vi.mock('../../../src/app/packages/components/asset-manager/vault-images/vaultImageThumbnails', () => ({
   VaultImageThumbnails: class {
+    peek = (): undefined => undefined;
+    reprioritize = (): void => undefined;
     load(): Promise<null> { return Promise.resolve(null); }
     dispose(): void {}
   },

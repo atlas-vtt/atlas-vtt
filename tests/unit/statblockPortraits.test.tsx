@@ -31,7 +31,7 @@ describe('statblock list portraits', () => {
     const load = vi.fn((file: TFile, signal?: AbortSignal) => new Promise<string | null>((resolve) => {
       pending.set(file.path, { signal, resolve });
     }));
-    const thumbnails = { load, dispose: vi.fn() } as unknown as VaultImageThumbnails;
+    const thumbnails = { load, peek: () => undefined, reprioritize: vi.fn(), dispose: vi.fn() } as unknown as VaultImageThumbnails;
     const rows: StatblockImportCandidate[] = [
       { path: 'Bestiary/Goblin.md', name: 'Goblin', status: 'ready', detail: 'Ready', imagePath: 'Art/goblin.png' },
       { path: 'Bestiary/Broken.md', name: 'Broken', status: 'ready', detail: 'Ready', imagePath: 'Art/broken.png' },
@@ -91,7 +91,7 @@ describe('statblock list portraits', () => {
     vi.spyOn(artStills, 'artSrc').mockReturnValue(null);
     const whenSpy = vi.spyOn(artStills, 'whenArtSrc').mockResolvedValue('blob:wisp-still');
     const load = vi.fn(async () => 'blob:unexpected');
-    const thumbnails = { load, dispose: vi.fn() } as unknown as VaultImageThumbnails;
+    const thumbnails = { load, peek: () => undefined, reprioritize: vi.fn(), dispose: vi.fn() } as unknown as VaultImageThumbnails;
     const scrollElement = createScrollHost();
     const view = render(
       <StatblockList
@@ -115,7 +115,7 @@ describe('statblock list portraits', () => {
   it('reloads a portrait when the image file mtime changes on disk', async () => {
     const { app } = createInMemoryApp({ files: { 'Art/dragon.png': 'v1' } });
     const load = vi.fn(async (file: TFile) => `blob:${file.path}@${file.stat.mtime}`);
-    const thumbnails = { load, dispose: vi.fn() } as unknown as VaultImageThumbnails;
+    const thumbnails = { load, peek: () => undefined, reprioritize: vi.fn(), dispose: vi.fn() } as unknown as VaultImageThumbnails;
     const scrollElement = createScrollHost();
     const row: StatblockImportCandidate = { path: 'Bestiary/Dragon.md', name: 'Dragon', status: 'ready', detail: 'Ready', imagePath: 'Art/dragon.png' };
     const view = render(
@@ -155,50 +155,30 @@ describe('statblock list portraits', () => {
     expect(disposeSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('pauses new portrait loads during sustained fast scrolling and resumes once scrolling settles', async () => {
-    vi.useFakeTimers();
-    try {
-      const files: Record<string, string> = {};
-      const rows: StatblockImportCandidate[] = Array.from({ length: 100 }, (_, i) => {
-        const img = `Art/pic-${i}.png`;
-        files[img] = 'png';
-        return { path: `Bestiary/${i}.md`, name: `Creature ${i}`, status: 'ready', detail: 'Ready', imagePath: img };
-      });
-      const { app } = createInMemoryApp({ files });
-      const load = vi.fn(async (file: TFile) => `blob:${file.path}`);
-      const thumbnails = { load, dispose: vi.fn() } as unknown as VaultImageThumbnails;
-      const scrollElement = createScrollHost();
-      render(
-        <StatblockList app={app} rows={rows} selected={new Set()} queued={new Set()} disabled={false} scrollElement={scrollElement} thumbnails={thumbnails} onToggle={vi.fn()} />,
-      );
-      await act(async () => { await vi.advanceTimersByTimeAsync(150); });
-      load.mockClear();
-
-      // Two consecutive fast scroll steps (> 3 px/ms) enter fast-scroll mode.
+  it('asks for no portrait of rows it is flung past, and for those it stops at', async () => {
+    const files: Record<string, string> = {};
+    const rows: StatblockImportCandidate[] = Array.from({ length: 200 }, (_, i) => {
+      const img = `Art/pic-${i}.png`;
+      files[img] = 'png';
+      return { path: `Bestiary/${i}.md`, name: `Creature ${i}`, status: 'ready', detail: 'Ready', imagePath: img };
+    });
+    const { app } = createInMemoryApp({ files });
+    const load = vi.fn(() => new Promise<string | null>(() => undefined));
+    const thumbnails = { load, peek: () => undefined, reprioritize: vi.fn(), dispose: vi.fn() } as unknown as VaultImageThumbnails;
+    const scrollElement = createScrollHost();
+    render(<StatblockList app={app} rows={rows} selected={new Set()} queued={new Set()} disabled={false} scrollElement={scrollElement} thumbnails={thumbnails} onToggle={vi.fn()} />);
+    await waitFor(() => expect(load).toHaveBeenCalled());
+    const asked = (): string[] => (load.mock.calls as unknown as [TFile][]).map(([file]) => file.path);
+    for (let top = 1000; top <= 8000; top += 1000) {
       await act(async () => {
-        vi.advanceTimersByTime(16);
-        scrollElement.scrollTop = 1000;
+        scrollElement.scrollTop = top;
         fireEvent.scroll(scrollElement);
-        vi.advanceTimersByTime(16);
-        scrollElement.scrollTop = 2000;
-        fireEvent.scroll(scrollElement);
+        await new Promise((resolve) => setTimeout(resolve, 12));
       });
-      load.mockClear();
-
-      // Another fast step while in fast-scroll mode triggers no new thumbnail loads.
-      await act(async () => {
-        vi.advanceTimersByTime(16);
-        scrollElement.scrollTop = 3000;
-        fireEvent.scroll(scrollElement);
-      });
-      expect(load).not.toHaveBeenCalled();
-
-      // After scrolling stops and settles, visible rows resume loading.
-      await act(async () => { await vi.advanceTimersByTimeAsync(60); });
-      expect(load).toHaveBeenCalled();
-      scrollElement.remove();
-    } finally {
-      vi.useRealTimers();
     }
+    await waitFor(() => expect(asked()).toContain('Art/pic-110.png'));
+    // Rows between the start and the stop, under the pointer for a moment each
+    expect(asked().filter((path) => ['Art/pic-60.png', 'Art/pic-70.png', 'Art/pic-80.png'].includes(path))).toEqual([]);
+    scrollElement.remove();
   });
 });
