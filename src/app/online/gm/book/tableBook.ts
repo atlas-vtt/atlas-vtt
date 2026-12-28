@@ -1,5 +1,5 @@
 import { normalizePath, type App } from 'obsidian';
-import { isRecord, MAX_SAVED_NOTES, type GmMessage } from '../../protocol/index.ts';
+import { isRecord, isToldType, MAX_SAVED_NOTES, type GmMessage } from '../../protocol/index.ts';
 import { setLootRecipientSource } from '../../../loot/lootRecipients';
 import type { ArmedCards } from '../armedCards.ts';
 import { companionTimers, type Timers } from '../companionTimers.ts';
@@ -78,6 +78,8 @@ export interface TableBook {
   readonly share: BookShare;
   /** How new what each player was told of their book is. */
   readonly told: ToldCount;
+  /** While a player's writes that waited on the server are made, their page is told nothing of their book but answers (`WaitingEditsPorts.hold`). */
+  hold(player: string, held: boolean): void;
   /** A player's message: true when it was the books', a link they open or something they post. */
   receive(from: string, body: unknown): boolean;
   /** The books and the links again, to one player or to all. */
@@ -149,8 +151,11 @@ export function tableBook(ports: TableBookPorts): TableBook {
     posted: (player, card, to) => ports.log.posted(player, card, to),
   });
   const told = new ToldCount(() => Date.now());
+  const making = new Set<string>();
+  const hold = (player: string, held: boolean): void => void making[held ? 'add' : 'delete'](player);
   const share: BookShare = new BookShare({
     send: (body, to) => {
+      if (making.has(to) && isToldType(body.t) && body.t !== 'book-taken') return;
       ports.send(told.stamped(body, to), to);
       if (body.t === 'book') withBook.add(to);
       if (HOLD_LINKS.has(body.t)) links.changed();
@@ -221,11 +226,12 @@ export function tableBook(ports: TableBookPorts): TableBook {
     noteChanges: () => reads.changes,
     save: (player, book) => routes.save(saving.code, player, { table, ...atIn(book), book }),
   });
-  const waiting = saving === undefined || routes === undefined || table === undefined ? null : tableWaiting(share, { timers: timed, shelf: ports.shelf, routes: new WaitingRoutes(routes, saving.code), told, table, players: () => ownership.list() });
+  const waiting = saving === undefined || routes === undefined || table === undefined ? null : tableWaiting(share, { timers: timed, shelf: ports.shelf, routes: new WaitingRoutes(routes, saving.code), told, hold, table, players: () => ownership.list() });
   let stops: (() => void)[] = [];
   return {
     share,
     told,
+    hold,
     receive: (from, body) => {
       if (links.receive(from, body) || posts.receive(from, body)) return true;
       // Their page takes an item away and copies one by itself, so no book follows that would say so

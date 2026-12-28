@@ -11,6 +11,8 @@ export interface TableWaitingPorts {
   readonly routes: WaitingRoutes;
   /** How new what each player was told of their book is. */
   readonly told: ToldCount;
+  /** While a player's writes are made, their page is told nothing of their book but answers (`WaitingEditsPorts.hold`). */
+  hold(player: string, held: boolean): void;
   /** The running table, as the server knows it (`CollectWaitingRequest.table`). */
   readonly table: string;
   /** The campaign's players, at the table or not. */
@@ -39,7 +41,7 @@ export function tableWaiting(share: BookShare, ports: TableWaitingPorts): Waitin
       if (known(player)?.online !== true) showAway(share, player);
       share.writes.waiting(player, edit, done);
     },
-    at: (player) => told.next(player), above: (player, at) => told.above(player, at), sendAnew: (player) => share.sendAnew(player),
+    at: (player) => told.next(player), above: (player, at) => told.above(player, at), sendAnew: (player) => share.sendAnew(player), hold: (player, held) => ports.hold(player, held),
     written: () => ports.shelf.written(),
     collect: () => routes.collect({ table }),
     settle: (player, at, settled) => routes.settle({ table, player, at, settled }),

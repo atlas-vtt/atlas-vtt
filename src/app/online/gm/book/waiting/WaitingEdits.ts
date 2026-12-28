@@ -20,6 +20,8 @@ export interface WaitingEditsPorts extends Timers {
   above(player: string, at: number): boolean;
   /** The page of `player` is to have their whole book, which is newer than the last. */
   sendAnew(player: string): void;
+  /** While `held`, the page of `player` is told nothing of their book but what became of its own writes: what it heard then would hold writes of the server's it cannot tell from those still to come. */
+  hold(player: string, held: boolean): void;
   /** Settles once everything written is on disk. */
   written(): Promise<void>;
   collect(): Promise<CollectAnswer>;
@@ -72,10 +74,7 @@ export class WaitingEdits {
           more = answer.more === true;
           const isMaking = new Set(answer.players.map(({ player }) => player));
           for (const [player, at] of Object.entries(answer.at)) if (this.ports.above(player, at) && !isMaking.has(player)) this.ports.sendAnew(player);
-          for (const { player, writes } of answer.players) {
-            whole = (await this.make(player, writes)) && whole;
-            if (this.goesOn(player)) this.ports.sendAnew(player);
-          }
+          for (const { player, writes } of answer.players) whole = (await this.making(player, writes)) && whole;
         }
       }
     } catch (error) {
@@ -83,6 +82,17 @@ export class WaitingEdits {
       whole = false;
     } finally {
       if (this.state === 'busy') this.after(whole);
+    }
+  }
+
+  /** Makes a player's writes (`make`), their page told nothing of their book meanwhile, and then their whole book. */
+  private async making(player: string, writes: readonly WaitingWrite[]): Promise<boolean> {
+    this.ports.hold(player, true);
+    try {
+      return await this.make(player, writes);
+    } finally {
+      this.ports.hold(player, false);
+      if (this.goesOn(player)) this.ports.sendAnew(player);
     }
   }
 
