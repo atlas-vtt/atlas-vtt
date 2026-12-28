@@ -40,6 +40,21 @@ describe('obsidianHttp', () => {
     ]);
   });
 
+  it('names no table\'s code and no player\'s id anywhere in the line: not in an error\'s text, not in the server\'s answer', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const code = 'abcdefghijklmnopqrstuvwxyz';
+    const player = 'anaanaanaanaanaanaa2';
+    const url = `https://play.atlas-vtt.dev/api/tables/${code}/books/${player}`;
+    vi.mocked(requestUrl).mockRejectedValue(new Error(`net::ERR_TIMED_OUT ${url} (30 s)`));
+    await expect(obsidianHttp({ url, method: 'PUT' })).rejects.toThrow('net::ERR_TIMED_OUT');
+    vi.mocked(requestUrl).mockResolvedValue({ status: 503, json: { error: `table ${code} has no ${player}` } } as never);
+    await obsidianHttp({ url, method: 'PUT' });
+    expect(warn.mock.calls).toEqual([
+      ['[Atlas] PUT https://play.atlas-vtt.dev/api/tables/…/books/… failed: net::ERR_TIMED_OUT https://play.atlas-vtt.dev/api/tables/…/books/… (30 s)'],
+      ['[Atlas] PUT https://play.atlas-vtt.dev/api/tables/…/books/… answered 503 (table … has no …)'],
+    ]);
+  });
+
   it('sends a part as bytes with its own headers, and the token only from `authorization`', async () => {
     vi.mocked(requestUrl).mockResolvedValue({ status: 204, json: null } as never);
     const bytes = new Uint8Array([1, 2, 3]).buffer;
