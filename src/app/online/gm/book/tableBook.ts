@@ -12,7 +12,6 @@ import type { Ownership } from '../ownership.ts';
 import type { VaultImage } from '../TokenShare.ts';
 import type { BookScene } from './bookScene.ts';
 import { BookShare } from './BookShare.ts';
-import type { AssetStoring } from '../assets/assetUses.ts';
 import type { StoredItem } from './bookStore.ts';
 import { PARTY_BOOK } from './partyMoves.ts';
 import { StoredQuests } from './storedQuests.ts';
@@ -25,7 +24,7 @@ import { LinkedNoteReads } from './linkedNoteReads.ts';
 import { statblockMessage } from './bookOpening.ts';
 import { statblockLinks } from './statblockShare.ts';
 import { foundIn } from './worldMapSigns.ts';
-import { storedLast } from '../assets/assetUses.ts';
+import { storedLast, type AssetStoring } from '../assets/assetUses.ts';
 import { obsidianHttp } from '../../../account/obsidianHttp.ts';
 import { Sha256 } from '../../../utils/hashing';
 import { BookRoutes, type BookAccount } from '../savedBooks/bookRoutes.ts';
@@ -76,10 +75,7 @@ const HOLD_LINKS: ReadonlySet<GmMessage['t']> = new Set(['book', 'book-item', 'b
 /** A running table's books, and what they hang on while it runs. */
 export interface TableBook {
   readonly share: BookShare;
-  /** How new what each player was told of their book is. */
   readonly told: ToldCount;
-  /** While a player's writes that waited on the server are made, their page is told nothing of their book but answers (`WaitingEditsPorts.hold`). */
-  hold(player: string, held: boolean): void;
   /** A player's message: true when it was the books', a link they open or something they post. */
   receive(from: string, body: unknown): boolean;
   /** The books and the links again, to one player or to all. */
@@ -115,7 +111,6 @@ export interface TableBook {
 export function tableBook(ports: TableBookPorts): TableBook {
   const { app, ownership } = ports;
   const timers = companionTimers();
-  // Each method by itself: the timers are a class, whose methods a spread leaves behind
   const timed: Timers = { now: () => timers.now(), setTimer: (run, ms) => timers.setTimer(run, ms), clearTimer: (timer) => timers.clearTimer(timer) };
   const storedQuests = new StoredQuests(ports.stored, gatedQuestAsset);
   /** The items in the book of the character a player plays now. */
@@ -151,11 +146,16 @@ export function tableBook(ports: TableBookPorts): TableBook {
     posted: (player, card, to) => ports.log.posted(player, card, to),
   });
   const told = new ToldCount(() => Date.now());
-  const making = new Set<string>();
-  const hold = (player: string, held: boolean): void => void making[held ? 'add' : 'delete'](player);
+  const holds = new Map<string, 'making' | 'book'>();
+  const hold = (player: string, making: boolean): void => {
+    if (making) holds.set(player, 'making');
+    else if (!ownership.onlinePlayers().includes(player)) holds.delete(player);
+    else if (holds.has(player)) holds.set(player, 'book');
+  };
   const share: BookShare = new BookShare({
     send: (body, to) => {
-      const held = making.has(to);
+      if (body.t === 'book' && holds.get(to) === 'book') holds.delete(to);
+      const held = holds.has(to);
       if (held && isToldType(body.t) && body.t !== 'book-taken') return;
       ports.send(held ? body : told.stamped(body, to), to);
       if (body.t === 'book') withBook.add(to);
@@ -232,7 +232,6 @@ export function tableBook(ports: TableBookPorts): TableBook {
   return {
     share,
     told,
-    hold,
     receive: (from, body) => {
       if (links.receive(from, body) || posts.receive(from, body)) return true;
       // Their page takes an item away and copies one by itself, so no book follows that would say so
@@ -247,12 +246,13 @@ export function tableBook(ports: TableBookPorts): TableBook {
       links.resend(to);
     },
     playerLeft: (player) => {
+      holds.delete(player);
       withBook.delete(player);
       share.playerLeft(player);
       links.playerLeft(player);
       saved?.playerLeft(player);
     },
-    playerRemoved: (player) => saved?.playerRemoved(player),
+    playerRemoved: (player) => void (holds.delete(player), saved?.playerRemoved(player)),
     collectWaiting: () => waiting?.ask(),
     playersOf: (characterId) => {
       const owner = ownership.ownerOfCharacter(characterId);

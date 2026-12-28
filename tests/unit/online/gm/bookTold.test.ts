@@ -6,7 +6,7 @@ import { requests } from '../../../mocks/obsidian';
 import { BEN_WRITES, BEN_ID, HEROES } from './waitingHarness.ts';
 import { WaitingRelay } from './waitingRelay.ts';
 import { workspace } from './fakeTable.ts';
-import { ANA, BEN, keptBooks, MIRA_BOOK, openTable, type OpenTable } from './bookTableHarness.ts';
+import { ANA, BEN, holdWorldMap, keptBooks, MIRA_BOOK, nameWorldMap, openTable, WORLD_MAP, type OpenTable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 
 vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
@@ -71,6 +71,94 @@ describe('how new what a page is told of its player\'s book is', () => {
       table.online.stop();
       table.online.stop();
     }
+  });
+
+  describe('while Ben waits for the book with his coins', () => {
+    let table: OpenTable;
+    let relay: WaitingRelay;
+    let books: ReturnType<typeof keptBooks>;
+
+    beforeEach(async () => {
+      relay = new WaitingRelay();
+      requests.answer = async (request) => relay.answer(request) ?? { status: 204, json: null };
+      books = keptBooks();
+      table = await openTable(new BookShelf(books), PLAYERS, undefined, PLAYERS, HEROES);
+      table.from(BEN, { t: 'book-parts', bag: true });
+      await advance(1_000);
+      relay.put(BEN, BEN_WRITES.filter(({ id }) => id === BEN_ID.coins));
+    });
+
+    afterEach(() => {
+      table.online.stop();
+      table.online.stop();
+    });
+
+    async function expectNextBag(): Promise<void> {
+      const page = table.pages.of(BEN);
+      const book = page.last('book');
+      expect(book?.book.purse).toEqual([{ name: 'Gold', amount: 25 }]);
+      books.put(HEROES.mira.assetId, { ...EMPTY_BOOK, purse: [{ name: 'Gold', amount: 26 }] });
+      await advance(100);
+      expect(page.last('book-bag')?.bag.purse).toEqual([{ name: 'Gold', amount: 26 }]);
+      expect(page.last('book-bag')?.at).toBeGreaterThan(book?.at ?? 0);
+    }
+
+    it('leaves a socket reply unnumbered after settling until the map and whole book arrive', async () => {
+      const release = holdWorldMap();
+      try {
+        const page = table.pages.of(BEN);
+        const before = table.pages.mark();
+        relay.step = (step) => { if (step === 'settle') nameWorldMap(WORLD_MAP); };
+        table.relay.outbox.waitingEdits();
+        await advance(500);
+        const at = relay.players.get(BEN)?.settled[0]?.at ?? 0;
+        expect(at).toBeGreaterThan(0);
+        table.from(BEN, { t: 'book-note', note: { id: '1'.repeat(24), title: 'After settling', body: '' }, by: '12345678', n: 1 });
+        await advance(100);
+        expect(page.since(before, 'book')).toEqual([]);
+        expect(page.last('book-taken')).toMatchObject({ outcome: 'taken', by: '12345678' });
+        expect(page.last('book-taken')?.at).toBeUndefined();
+        release();
+        await advance(1_000);
+        expect(page.last('book')?.at).toBeGreaterThan(at);
+        expect(page.last('book')?.book.notes).toMatchObject([{ title: 'After settling' }]);
+        await expectNextBag();
+      } finally {
+        release();
+      }
+    });
+
+    it('sends the whole book and numbered parts when the relay refuses further settlements', async () => {
+      relay.step = (step) => { if (step === 'collect') relay.status = 409; };
+      table.relay.outbox.waitingEdits();
+      await advance(1_000);
+      expect(books.read(HEROES.mira.assetId)?.purse).toEqual([{ name: 'Gold', amount: 25 }]);
+      expect(relay.settledOf(BEN)).toEqual({});
+      await expectNextBag();
+    });
+
+    it('lets a returning player have their book while the previous connection still awaits settlement', async () => {
+      let release = (): void => undefined;
+      const held = new Promise<void>((resolve) => { release = resolve; });
+      requests.answer = async (request) => {
+        const answer = relay.answer(request);
+        if (request.url.endsWith('/settle')) await held;
+        return answer ?? { status: 204, json: null };
+      };
+      try {
+        table.relay.outbox.waitingEdits();
+        await advance(500);
+        expect(relay.settledOf(BEN)).toEqual({ [BEN_ID.coins ?? 0]: 'taken' });
+        table.relay.outbox.leave(BEN);
+        table.relay.outbox.join({ id: BEN, name: 'Ben' });
+        table.from(BEN, { t: 'book-parts', bag: true });
+        await advance(500);
+        await expectNextBag();
+      } finally {
+        release();
+        await advance(100);
+      }
+    });
   });
 
   it('sends and saves no book again when consecutive collects report this table’s own numbers', async () => {

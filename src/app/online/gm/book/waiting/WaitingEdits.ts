@@ -37,7 +37,7 @@ export interface WaitingEditsPorts extends Timers {
  * server hands it again, and the book's memory answers what was made.
  */
 export class WaitingEdits {
-  private state: 'idle' | 'busy' | 'over' = 'idle';
+  private state: 'idle' | 'busy' | 'never' | 'over' = 'idle';
   /** The server spoke while a round ran: one more follows it. */
   private again = false;
   private timer: number | null = null;
@@ -87,12 +87,14 @@ export class WaitingEdits {
 
   /** Makes a player's writes (`make`), their page told nothing of their book meanwhile, and then their whole book. */
   private async making(player: string, writes: readonly WaitingWrite[]): Promise<boolean> {
+    if (!this.goesOn(player)) return false;
     this.ports.hold(player, true);
     try {
       return await this.make(player, writes);
     } finally {
       this.ports.hold(player, false);
-      if (this.goesOn(player)) this.ports.sendAnew(player);
+      // Even if the relay stopped taking settlements, the page still needs the changes held back.
+      if (this.state !== 'over' && this.ports.isPlayer(player)) this.ports.sendAnew(player);
     }
   }
 
@@ -125,7 +127,7 @@ export class WaitingEdits {
     await this.ports.written();
     if (!this.goesOn(player)) return false;
     const answer = await this.ports.settle(player, this.ports.at(player), settled);
-    if (answer === 'never') this.stop();
+    if (answer === 'never' && this.state === 'busy') this.state = 'never';
     return answer === 'taken';
   }
 
