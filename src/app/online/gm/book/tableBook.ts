@@ -32,7 +32,7 @@ import { BookRoutes, type BookAccount } from '../savedBooks/bookRoutes.ts';
 import { WaitingRoutes } from '../savedBooks/waitingRoutes.ts';
 import { tableWaiting } from './waiting/tableWaiting.ts';
 import { SavedBooks } from '../savedBooks/SavedBooks.ts';
-import type { BuiltBook } from '../savedBooks/savedBookOf.ts';
+import { madeIn, type BuiltBook } from '../savedBooks/savedBookOf.ts';
 import { gatedQuestAsset, gatedQuestLinks, gatedQuests, onQuestsChange } from './questGate.ts';
 import { gatedRests } from './restGate.ts';
 import { gatedStatblocks } from './statblockGate.ts';
@@ -214,7 +214,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     build: builtBook,
     notes: (sent, span) => links.reachable(sent, MAX_SAVED_NOTES, (place) => reads.read(place, span)),
     noteChanges: () => reads.changes,
-    save: (player, book) => routes.save(saving.code, player, { table, book }),
+    save: (player, book) => routes.save(saving.code, player, { table, ...madeIn(book), book }),
   });
   const waiting = saving === undefined || routes === undefined || table === undefined ? null : tableWaiting(share, { timers: timed, shelf: ports.shelf, routes: new WaitingRoutes(routes, saving.code), table, players: () => ownership.list() });
   let stops: (() => void)[] = [];

@@ -15,6 +15,12 @@ export interface SavedText {
   readonly text: string;
 }
 
+/** What a saved book says it holds of what waited on the server (`SaveBookRequest.made`). */
+export function madeIn({ messages }: SavedBook): { readonly made?: number } {
+  const [first] = messages;
+  return first?.t === 'book' && first.made !== undefined ? { made: first.made } : {};
+}
+
 const encoder = new TextEncoder();
 const bytesOf = (text: string): number => encoder.encode(text).byteLength;
 

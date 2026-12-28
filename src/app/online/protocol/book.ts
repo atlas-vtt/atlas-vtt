@@ -71,7 +71,7 @@ export interface PlayerBook {
  */
 export type BookMessage =
   /** `taken`: the last write of each of the player's devices, and what became of it. */
-  | { readonly t: 'book'; readonly book: PlayerBook; readonly taken?: TakenWrites }
+  | { readonly t: 'book'; readonly book: PlayerBook; readonly taken?: TakenWrites; readonly made?: number }
   | { readonly t: 'book-sheet'; readonly character: BookCharacter | null }
   | { readonly t: 'book-item'; readonly item: BookItem }
   | BookStatblockMessage
@@ -141,7 +141,7 @@ export function parsePlayerBook(value: unknown): PlayerBook | null {
 export function parseBookMessage(value: Record<string, unknown>): BookMessage | null {
   if (value.t === 'book') {
     const book = parsePlayerBook(value.book);
-    return book === null ? null : { t: 'book', book, ...(value.taken !== undefined && { taken: parseTakenWrites(value.taken) }) };
+    return book === null ? null : { t: 'book', book, ...(value.taken !== undefined && { taken: parseTakenWrites(value.taken) }), ...(Number.isSafeInteger(value.made) && { made: value.made as number }) };
   }
   if (value.t === 'book-sheet') {
     const character = parseBookCharacter(value.character);

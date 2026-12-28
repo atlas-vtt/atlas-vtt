@@ -150,6 +150,31 @@ describe('what players changed in their saved books while no table was open, as 
     expect(relay.settledOf(ANA)).toEqual({ 1: 'taken', 2: 'taken' });
   });
 
+  it('does not make a write that needs one that was not made, nor any that needs that', async () => {
+    notes.put(MIRA_PATH, TEMPLATE, NOTE.replace('speed: 30 ft.', 'speed: 35 ft.'));
+    const value = BEN_WRITES.find(({ id }) => id === BEN_ID.value)!;
+    const after = (id: number, needs: number[]): WaitingWrite => ({ id, edit: { ...anaNote(id, BEN_DEVICE), n: id }, ...(needs.length > 0 && { needs }) });
+    relay.put(BEN, [value, after(101, [value.id]), after(102, [101]), after(103, [])]);
+    await open();
+    expect(relay.settledOf(BEN)).toEqual({ [value.id]: 'both', 101: 'both', 102: 'both', 103: 'taken' });
+    expect(notesOf(source.read(ownBookOf(BEN)))).toEqual(['Note 103']);
+  });
+
+  it('says in a book how much of what waited it holds, and sends it anew to a player at the table once it holds more', async () => {
+    relay.put(ANA, [{ id: 4, edit: anaNote(1) }, { id: 9, edit: anaNote(2) }]);
+    const opened = await open();
+    const books = opened.pages.of(ANA).all('book');
+    expect(books.at(-1)).toMatchObject({ made: 9, book: { notes: [{ title: 'Note 1' }, { title: 'Note 2' }] } });
+    expect(books.filter(({ made }) => made === 9)).toHaveLength(1);
+  });
+
+  it('goes on from what the relay says was settled before, whatever its own books say', async () => {
+    relay.put(ANA, []);
+    relay.players.get(ANA)!.made = 40;
+    const opened = await open();
+    expect(opened.pages.of(ANA).all('book').at(-1)).toMatchObject({ made: 40 });
+  });
+
   it('collects again while the relay says there is more, a player at a time', async () => {
     relay.perCollect = 1;
     relay.put(ANA, [{ id: 1, edit: anaNote(1) }]);

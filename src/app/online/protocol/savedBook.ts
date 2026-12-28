@@ -39,10 +39,12 @@ export interface SavedBook {
 /**
  * The body of `PUT /api/tables/<code>/books/<player>`. `table`: the SHA-256 of the running table's host
  * secret, in lowercase hex. Only the table it names takes the book, while it runs: requests keep no order
- * with a table's end, so one still on its way then must not write over the next table's book.
+ * with a table's end, so one still on its way then must not write over the next table's book. `made`: as
+ * the `book` message in it says it, for the relay, which reads no more of the book.
  */
 export interface SaveBookRequest {
   readonly table: string;
+  readonly made?: number;
   readonly book: SavedBook;
 }
 

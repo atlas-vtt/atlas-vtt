@@ -137,10 +137,7 @@ export type RelayFrame =
   | { readonly v: 1; readonly t: 'access'; readonly closesAt: number | null }
   /** The table's answer to a time exchange: the client's `t1` and the table's clock (`t2`), which is one clock for everyone at the table. */
   | { readonly v: 1; readonly t: 'time'; readonly t1: number; readonly t2: number }
-  /**
-   * What waits for a player beside their saved book changed (`waitingEdits.ts`): to the GM, there is something
-   * to collect; to the player's own page, some of it was settled. A client that does not know it passes it over.
-   */
+  /** What waits beside a saved book (`waitingEdits.ts`) changed: to the GM, there is something to collect; to the player's own page, some was settled. */
   | { readonly v: 1; readonly t: 'waiting-edits' }
   /** A game message; `from` names the player on the GM's side, stamped by the relay. */
   | { readonly v: 1; readonly t: 'game'; readonly from?: string; readonly body: unknown };

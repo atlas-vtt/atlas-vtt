@@ -14,6 +14,10 @@ export interface WaitingEditsPorts extends Timers {
   whenReady(run: () => void): void;
   /** Makes a write that waited for `player` as one of theirs; `done` hears what became of it. */
   write(player: string, edit: WaitingWrite['edit'], done: (outcome: TakenOutcome) => void): void;
+  /** The books hold what waited for `player` up to the write `made`: true where they did not before. */
+  settledTo(player: string, made: number): boolean;
+  /** The page of `player` is to have their whole book, which holds more of what waited than the last. */
+  sendAnew(player: string): void;
   /** Settles once everything written is on disk. */
   written(): Promise<void>;
   collect(): Promise<CollectAnswer>;
@@ -64,7 +68,12 @@ export class WaitingEdits {
         if (answer === 'later') whole = false;
         else {
           more = answer.more === true;
-          for (const { player, writes } of answer.players) whole = (await this.make(player, writes)) && whole;
+          const isMaking = new Set(answer.players.map(({ player }) => player));
+          for (const [player, made] of Object.entries(answer.made)) if (this.ports.settledTo(player, made) && !isMaking.has(player)) this.ports.sendAnew(player);
+          for (const { player, writes } of answer.players) {
+            whole = (await this.make(player, writes)) && whole;
+            if (this.goesOn(player)) this.ports.sendAnew(player);
+          }
         }
       }
     } catch (error) {
@@ -78,13 +87,21 @@ export class WaitingEdits {
   /** Makes a player's writes in their order, and tells the server what became of them once that is on disk; true where it was told of every one. */
   private async make(player: string, writes: readonly WaitingWrite[]): Promise<boolean> {
     const told: SettledWrite[] = [];
-    for (const { id, edit } of writes) {
+    const failed = new Set<number>();
+    for (const { id, edit, needs = [] } of writes) {
       if (!this.goesOn(player)) return false;
+      // The server settles it with the one it needs.
+      if (needs.some((need) => failed.has(need))) {
+        failed.add(id);
+        continue;
+      }
       const outcome = await new Promise<TakenOutcome>((done) => this.ports.write(player, edit, done));
       if (outcome === 'later') {
         if (told.length > 0) await this.settle(player, told);
         return false;
       }
+      this.ports.settledTo(player, id);
+      if (outcome !== 'taken') failed.add(id);
       told.push({ id, outcome });
       // A crash after the next write would else leave this one taken.
       if (outcome !== 'taken' && !(await this.settle(player, told.splice(0)))) return false;

@@ -36,6 +36,7 @@ export function tableWaiting(share: BookShare, ports: TableWaitingPorts): Waitin
       if (known(player)?.online !== true) showAway(share, player);
       share.writes.waiting(player, edit, done);
     },
+    settledTo: (player, made) => share.writes.settledTo(player, made), sendAnew: (player) => share.sendAnew(player),
     written: () => ports.shelf.written(),
     collect: () => routes.collect({ table }),
     settle: (player, settled) => routes.settle({ table, player, settled }),

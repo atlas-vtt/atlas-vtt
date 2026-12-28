@@ -30,7 +30,7 @@ export class BookRoutes {
 
   /** Saves a player's book at the table of `code`, for the running table the request names. */
   async save(code: string, player: string, request: SaveBookRequest): Promise<BookAnswer> {
-    const answer = await this.call('PUT', `/api/tables/${code}/books/${player}`, { table: request.table, book: request.book });
+    const answer = await this.call('PUT', `/api/tables/${code}/books/${player}`, { ...request });
     return answer === null ? 'later' : answerOf(answer);
   }
 

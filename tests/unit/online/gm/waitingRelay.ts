@@ -7,6 +7,8 @@ interface Kept {
   open: WaitingWrite[];
   handed: WaitingWrite[];
   settled: SettledWrite[];
+  /** The highest number settled. */
+  made: number;
 }
 
 /** A request to the relay as Obsidian makes it. */
@@ -49,7 +51,7 @@ export class WaitingRelay {
   /** The relay as it stands now, apart from this one. */
   copy(): WaitingRelay {
     const copy = new WaitingRelay();
-    for (const [player, { open, handed, settled }] of this.players) copy.players.set(player, { open: [...open], handed: [...handed], settled: [...settled] });
+    for (const [player, { open, handed, settled, made }] of this.players) copy.players.set(player, { open: [...open], handed: [...handed], settled: [...settled], made });
     copy.perCollect = this.perCollect;
     return copy;
   }
@@ -74,24 +76,36 @@ export class WaitingRelay {
       if (at < 0) continue;
       kept.handed.splice(at, 1);
       kept.settled.push(told);
+      kept.made = Math.max(kept.made, told.id);
+    }
+    // One that needs a write not taken goes with it, handed or not.
+    const failed = new Set(kept.settled.filter(({ outcome }) => outcome !== 'taken').map(({ id }) => id));
+    for (const list of [kept.handed, kept.open]) {
+      for (const write of [...list]) {
+        if (!(write.needs ?? []).some((need) => failed.has(need))) continue;
+        failed.add(write.id);
+        list.splice(list.indexOf(write), 1);
+        kept.settled.push({ id: write.id, outcome: 'both' });
+      }
     }
     this.step('settle');
     return { status: 204, json: null };
   }
 
-  private collect(): { players: { player: string; writes: WaitingWrite[] }[]; more?: true } {
+  private collect(): { players: { player: string; writes: WaitingWrite[] }[]; made: Record<string, number>; more?: true } {
     const waiting = [...this.players].filter(([, { open, handed }]) => open.length + handed.length > 0);
     const named = waiting.slice(0, this.perCollect).map(([player, kept]) => {
       kept.handed.push(...kept.open.splice(0));
       return { player, writes: [...kept.handed] };
     });
-    return { players: named, ...(waiting.length > named.length && { more: true as const }) };
+    const made = Object.fromEntries([...this.players].filter(([, kept]) => kept.made > 0).map(([player, kept]) => [player, kept.made]));
+    return { players: named, made, ...(waiting.length > named.length && { more: true as const }) };
   }
 
   private kept(player: string): Kept {
     let kept = this.players.get(player);
     if (kept === undefined) {
-      kept = { open: [], handed: [], settled: [] };
+      kept = { open: [], handed: [], settled: [], made: 0 };
       this.players.set(player, kept);
     }
     return kept;

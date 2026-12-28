@@ -22,6 +22,8 @@ export interface OpeningParts {
   readonly drawn: DrawnStatblock | undefined;
   /** The last write of each of their devices, and what became of it. */
   readonly taken: StoredBook['taken'];
+  /** The highest number of a write that waited on the server and is settled in these books (`WaitingAnswer.made`). */
+  readonly made: number | undefined;
 }
 
 /** What opens a player's book on their page: the book, and the statblock that follows it. */
@@ -44,9 +46,9 @@ export interface SavedOpening extends BookOpening {
 export const statblockMessage = (drawn: DrawnStatblock): BookStatblockMessage => ({ t: 'book-statblock', statblock: drawn.statblock });
 
 /** The one place a player's book is put together, for the page that opens it and for the book saved for the time no table is open. */
-export function bookOpening({ character, kept, writings, writingBooks, worldMap, quests, drawn, taken }: OpeningParts): BookOpening {
+export function bookOpening({ character, kept, writings, writingBooks, worldMap, quests, drawn, taken, made }: OpeningParts): BookOpening {
   const sent = sentOf(character, writingBooks, worldMap, quests, drawn);
   const { items, purse, slots, equipped } = kept;
   const book: PlayerBook = { character: character?.sheet ?? null, worldMap: worldMap?.map ?? null, items: items.map(itemForPlayers), ...writings, quests: sent.quests, purse, slots, equipped };
-  return { sent, book: { t: 'book', book, ...(taken !== undefined && { taken }) }, statblock: character !== null && drawn !== undefined ? drawn : null };
+  return { sent, book: { t: 'book', book, ...(taken !== undefined && { taken }), ...(made !== undefined && { made }) }, statblock: character !== null && drawn !== undefined ? drawn : null };
 }
