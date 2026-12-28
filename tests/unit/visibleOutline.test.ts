@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import type { Point } from '../../src/app/types/visionTypes';
+import type { WallChannel, WallSegment } from '../../src/app/types/wallTypes';
+import { computeVisibility, visibleOutline, wallsInReach } from '../../src/app/vision/visibility';
+import { raySegmentIntersect } from '../../src/app/vision/visionGeometry';
+import { chainsTrial, corridorsTrial, roomsTrial, wallKindsTrial, type VisibilityTrial } from '../helpers/visibilityScenes';
+
+function wall(id: string, x1: number, y1: number, x2: number, y2: number, rest: Partial<WallSegment> = {}): WallSegment {
+  return { id, kind: 'wall', type: 'solid', p1: { x: x1, y: y1 }, p2: { x: x2, y: y2 }, ...rest };
+}
+
+/** Walls far to the east of everything, so that a scene has enough of them for the wide search. */
+const PAD = Array.from({ length: 100 }, (_, i) => wall(`pad-${i}`, 5000 + i * 3, 0, 5000 + i * 3, 2));
+
+/** How far `polygon`, seen from `origin`, reaches at `angle`. */
+function reachAt(origin: Point, polygon: readonly Point[], angle: number): number {
+  let reach = 0;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const t = raySegmentIntersect(origin, angle, polygon[j]!, polygon[i]!);
+    if (Number.isFinite(t)) reach = Math.max(reach, t);
+  }
+  return reach;
+}
+
+/** The first wall in the way at `angle`, asked of every wall. */
+function truth(origin: Point, radius: number, blocking: readonly WallSegment[], angle: number): number {
+  return blocking.reduce((nearest, { p1, p2 }) => Math.min(nearest, raySegmentIntersect(origin, angle, p1, p2)), radius);
+}
+
+/** The farthest the outline sees past the first wall in the way, over `rays` angles, and the most it lacks; angles within a hair of a wall's end aside, where the outline jumps. */
+function errors({ origin, radius, walls, channel }: { origin: Point; radius: number; walls: readonly WallSegment[]; channel?: WallChannel }, rays = 400): { past: number; short: number } {
+  const outline = visibleOutline(origin, radius, walls, undefined, channel);
+  const blocking = wallsInReach(walls, origin, radius, channel);
+  const ends = blocking.flatMap(({ p1, p2 }) => [p1, p2]).map((p) => Math.atan2(p.y - origin.y, p.x - origin.x)).sort((a, b) => a - b);
+  let past = 0, short = 0;
+  for (let i = 0; i < rays; i++) {
+    const angle = -Math.PI + ((i + 0.37) * 2 * Math.PI) / rays;
+    if (ends.some((end) => Math.abs(end - angle) < 5e-5)) continue;
+    const first = truth(origin, radius, blocking, angle), seen = reachAt(origin, outline, angle);
+    // Between two rays the edge of the radius is a chord: short of the circle, never past it.
+    past = Math.max(past, seen - first);
+    short = Math.max(short, Math.min(first, radius * Math.cos(Math.PI / 64)) - seen);
+  }
+  return { past, short };
+}
+
+describe('visibleOutline', () => {
+  const families: [string, (seed: number) => VisibilityTrial][] = [['rooms', roomsTrial], ['chains', (seed) => chainsTrial(seed)], ['corridors', corridorsTrial], ['kinds of walls', wallKindsTrial]];
+  it.each(families)('sees as far as the first wall and no farther: %s', (_, trial) => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { walls, calls } = trial(seed);
+      for (const { origin, radius, channel } of calls.slice(0, 6)) {
+        const { past, short } = errors({ origin, radius, walls, ...(channel && { channel }) });
+        expect(past, `seed ${seed}`).toBeLessThan(0.01);
+        expect(short, `seed ${seed}`).toBeLessThan(0.01);
+      }
+    }
+  });
+
+  it.each([0, 1e-12, 2e-11, 9e-11, 2e-10, 1e-8, 1e-6, 1e-3, 0.5])('sees nothing through the wall behind one it stands %s px from', (gap) => {
+    for (const rest of [{}, { blocks: 'light' }, { direction: 'left' }, { direction: 'right' }] as Partial<WallSegment>[]) {
+      const walls = [wall('near', -6, gap, 6, gap, rest), wall('back', -4000, 500, 4000, 500), ...PAD];
+      const outline = visibleOutline({ x: 0, y: 0 }, 3000, walls, undefined, 'sight');
+      expect(Math.max(...outline.map(({ y }) => y))).toBeLessThan(500.01);
+    }
+  });
+
+  it.each([0, 0.5, 1.5, Math.PI / 2])('follows walls that cross, or leave the radius, wherever they lie (turned by %s)', (turn) => {
+    const turned = (x: number, y: number): [number, number] => [x * Math.cos(turn) - y * Math.sin(turn), x * Math.sin(turn) + y * Math.cos(turn)];
+    const crossing = [wall('a', ...turned(-420, -200), ...turned(-300, 230)), wall('b', ...turned(-300, -200), ...turned(-420, 230))];
+    const leaving = [wall('c', ...turned(-400, 2), ...turned(-900, 40))];
+    for (const walls of [crossing, leaving]) {
+      const { past, short } = errors({ origin: { x: 0, y: 0 }, radius: 500, walls: [...walls, ...PAD] }, 2000);
+      expect(past).toBeLessThan(0.01);
+      expect(short).toBeLessThan(0.01);
+    }
+  });
+
+  it('writes a fraction of the corners the full sweep writes for the same area', () => {
+    const { walls, calls } = chainsTrial(1);
+    const { origin, radius } = calls[0]!;
+    const full = computeVisibility(origin, radius, walls), outline = visibleOutline(origin, radius, walls);
+    expect(outline.length).toBeLessThan(full.length / 4);
+  });
+});

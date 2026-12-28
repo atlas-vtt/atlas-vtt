@@ -71,12 +71,15 @@ describe('the lighting scene model on its own', () => {
     const divider = { ...state.objects.walls.divider!, p1: { x: 150, y: 0 }, p2: { x: 150, y: 400 } };
     const moved = { ...state, objects: { ...state.objects, walls: { divider } } };
     const after = builder.update(moved, BOUNDS, measurement).model;
-    const east = (model: typeof before): (number | undefined)[] => [
+    const east = (model: typeof before): number[] => [
       model.sight.regions[0]!.polygon!, model.reaches[1]!.polygon,
-    ].map((polygon) => polygon.find(({ x, y }) => y === 200 && x > 100)?.x);
-    expect(east(before)).toEqual([300, 300]);
-    expect(east(after)).toEqual([150, 150]);
-    expect(east(builder.update(state, BOUNDS, measurement).model)).toEqual([300, 300]);
+    ].map((polygon) => Math.max(...polygon.flatMap((a, i) => {
+      const b = polygon[(i + 1) % polygon.length]!;
+      return (a.y > 200) === (b.y > 200) ? [] : [a.x + ((200 - a.y) / (b.y - a.y)) * (b.x - a.x)];
+    })));
+    east(before).forEach((x) => expect(x).toBeCloseTo(300));
+    east(after).forEach((x) => expect(x).toBeCloseTo(150));
+    east(builder.update(state, BOUNDS, measurement).model).forEach((x) => expect(x).toBeCloseTo(300));
   });
 
   it('keeps only footprints whose place, size and walls stay, and still checks who is lit', () => {

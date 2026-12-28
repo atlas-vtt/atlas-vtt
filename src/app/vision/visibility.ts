@@ -6,7 +6,8 @@ import { limitedCrossings, limitedHit, secondCrossing, type LimitedHit } from '.
 import { clipToCone, type VisionCone } from './visionCone';
 import { angularSpans, SPAN_SLACK, spanCovers, type AngularSpan } from './angularSpans';
 import { blocksInReach } from './wallReach';
-import { culledSweep, outlineSweep } from './culledSweep';
+import { culledSweep } from './culledSweep';
+import { outlineSweep } from './outlineSweep';
 
 export { blocksFrom } from './wallReach';
 

@@ -84,15 +84,11 @@ export function sealedWalls(walls: readonly WallSegment[], texel: number): reado
   if (!byTexel) sealed.set(walls, (byTexel = new Map<number, readonly WallSegment[]>()));
   let result = byTexel.get(texel);
   if (!result) {
-    // Frozen with its bridges: over the store's frozen walls, what is worked out from it holds for good (`WallGrid.fixed`).
-    result = Object.freeze(sealWalls(walls, sealTolerance(texel)).map((wall, i) => (i < walls.length ? wall : frozenBridge(wall))));
+    // Frozen like the store's walls: `WallGrid.fixed`.
+    result = Object.freeze(sealWalls(walls, sealTolerance(texel)).map((wall, i) => (i < walls.length ? wall : Object.freeze({ ...wall, p1: Object.freeze({ ...wall.p1 }), p2: Object.freeze({ ...wall.p2 }) }))));
     byTexel.set(texel, result);
   }
   return result;
-}
-
-function frozenBridge(bridge: WallSegment): WallSegment {
-  return Object.freeze({ ...bridge, p1: Object.freeze({ ...bridge.p1 }), p2: Object.freeze({ ...bridge.p2 }) });
 }
 
 /**
@@ -132,7 +128,7 @@ function endBridges(walls: readonly WallSegment[], junctions: readonly Junction[
     // In the order of the places, whatever order the tree found them in: unrelated walls elsewhere change nothing here.
     const join = (b: Junction): void => {
       const key = Math.min(a.index, b.index) * junctions.length + Math.max(a.index, b.index);
-      if (bridges.has(key)) return;
+      if (bridges.has(key) || joinedBySolidWall(walls, a, b)) return;
       const pair = firstPair(a, b);
       if (pair) bridges.set(key, { a, b, pair });
     };
@@ -150,6 +146,11 @@ function endBridges(walls: readonly WallSegment[], junctions: readonly Junction[
 /** Whether a wall lets something past it: an open door, a wall that blocks one way only or one thing only, or a limited wall. */
 function partsNotAll(wall: WallSegment): boolean {
   return blocksNothing(wall) || !!wall.direction || wall.blocks !== undefined || !!wall.limited;
+}
+
+/** Whether a wall that stops everything runs from `a` to `b`: a bridge there would only double it. */
+function joinedBySolidWall(walls: readonly WallSegment[], a: Junction, b: Junction): boolean {
+  return a.ends.some(({ wall }) => !partsNotAll(walls[wall]!) && b.ends.some((end) => end.wall === wall));
 }
 
 /**

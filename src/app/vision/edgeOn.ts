@@ -1,7 +1,7 @@
 import type { Point } from '../types/visionTypes';
 import { covers } from './angularSpans';
 import type { RayQuery, RayStop } from './gridRays';
-import { rayHit } from './visionGeometry';
+import { rayHitOn } from './visionGeometry';
 
 /**
  * A wall whose line passes nearer the origin than this share of its far end's distance is seen
@@ -35,10 +35,10 @@ export function wallSeenEdgeOn(coords: Float64Array, i: number, origin: Point): 
  * wall stops never leaves, so these walls are tested for the ray itself, whatever the cells hold.
  */
 export function stopOnEdgeOn(query: RayQuery, angle: number, dx: number, dy: number, stop: RayStop): void {
-  const { scratch, walls } = query.grid;
+  const { scratch, coords } = query.grid;
   for (const i of query.edgeOn) {
     if (!covers(scratch.from[i]!, scratch.to[i]!, scratch.wraps[i] === 1, angle)) continue;
-    const t = rayHit(query.origin, dx, dy, walls[i]!.p1, walls[i]!.p2);
+    const t = rayHitOn(query.origin, dx, dy, coords, i);
     if (t < stop.t) {
       stop.t = t;
       stop.wall = i;

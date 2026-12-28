@@ -1,5 +1,6 @@
 import type { WallSegment } from '../types/wallTypes';
 import { distinctEnds } from './distinctEnds';
+import type { WallBVH } from './wallBvh';
 import { wallKinds } from './wallReach';
 
 /**
@@ -48,9 +49,9 @@ export interface WallGrid {
   /** The array, and its walls as they were when the grid was built. */
   walls: readonly WallSegment[];
   kept: readonly WallSegment[];
-  /** The array, its walls and their ends are frozen, as the store's are: nothing can write them, so the grid holds for them for good. */
+  /** The array, its walls and their ends are frozen: nothing can mutate them, so `unchanged` is never needed. */
   fixed: boolean;
-  /** Per wall, what it stops (`wallKinds`); null for walls that may still be written, which are asked themselves. */
+  /** Per wall: precomputed blocking bitflags (`wallKinds`), null when walls may still be mutated in place. */
   kinds: Uint8Array | null;
   /** Per wall: x1, y1, x2, y2. */
   coords: Float64Array;
@@ -65,6 +66,8 @@ export interface WallGrid {
   /** Per cell, where its walls begin in `items` (and, one further, end). */
   starts: Int32Array;
   items: Int32Array;
+  /** Lazily built AABB BVH for front-to-back occlusion pruning on wide queries. */
+  bvh?: WallBVH;
   scratch: GridScratch;
 }
 
@@ -213,9 +216,8 @@ export function withWallsHeld<T>(work: () => T): T {
 
 /**
  * The grid over `walls`, kept for the arrays used last: built again whenever a wall of the array
- * was replaced or moved since, so it never answers for walls that are no longer there. Frozen
- * walls are not looked at again: reading thousands of them at every step of a drag took
- * milliseconds. Null for walls that cannot be placed on a grid.
+ * was replaced or moved since, so it never answers for walls that are no longer there. Null for
+ * walls that cannot be placed on a grid.
  */
 export function wallGridOf(walls: readonly WallSegment[]): WallGrid | null {
   const at = grids.findIndex((grid) => grid.walls === walls);

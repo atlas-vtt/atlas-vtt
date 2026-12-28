@@ -52,15 +52,23 @@ export function rayHit(
   return t;
 }
 
-/** `rayHit` on wall `i` of `coords` (x1, y1, x2, y2 per wall): the same arithmetic, without reading the wall. */
-export function rayHitOn(origin: Point, dx: number, dy: number, coords: Float64Array, i: number): number {
-  const x = coords[i * 4]!, y = coords[i * 4 + 1]!;
-  const ex = coords[i * 4 + 2]! - x;
-  const ey = coords[i * 4 + 3]! - y;
+/** `rayHit` reading wall `i` from a packed `coords` array (`x1, y1, x2, y2`): identical arithmetic, no wall-object reads. */
+export function rayHitOn(
+  origin: Point, dx: number, dy: number,
+  coords: Float64Array, i: number,
+): number {
+  const at = i * 4;
+  const x1 = coords[at]!, y1 = coords[at + 1]!;
+  const ex = coords[at + 2]! - x1;
+  const ey = coords[at + 3]! - y1;
+
   const denom = dx * ey - dy * ex;
   if (Math.abs(denom) < EPSILON) return Infinity;
-  const t = ((x - origin.x) * ey - (y - origin.y) * ex) / denom;
-  const u = ((x - origin.x) * dy - (y - origin.y) * dx) / denom;
+
+  const rx = x1 - origin.x, ry = y1 - origin.y;
+  const t = (rx * ey - ry * ex) / denom;
+  const u = (rx * dy - ry * dx) / denom;
+
   if (t < EPSILON || u < -EPSILON || u > 1 + EPSILON) return Infinity;
   return t;
 }

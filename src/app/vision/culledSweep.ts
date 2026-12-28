@@ -1,8 +1,8 @@
 import type { Point } from '../types/visionTypes';
 import type { WallChannel, WallSegment } from '../types/wallTypes';
-import { endAngleOf, firstHit, rayQuery, type RayQuery, type RayStop } from './gridRays';
+import { endAngleOf, firstHit, rayQuery, type RayQuery } from './gridRays';
 import { endHints, isEndHidden, type EndHints } from './hiddenEnds';
-import { BOUNDARY_RAYS, RAY_OFFSET, boundaryAngle, rayPlan, type RayPlan } from './rayPlan';
+import { BOUNDARY_RAYS, boundaryAngle, rayPlan, type RayPlan } from './rayPlan';
 import { awayFromSeam, clearOfEdgeOn, oneWallGap, reachOver, tieSet } from './straightRuns';
 import { placeableNumber, sweepableRadius, wallGridOf } from './wallGrid';
 
@@ -18,8 +18,6 @@ interface Rays {
   dy: Float64Array;
   reach: Float64Array;
   wall: Int32Array;
-  /** 1 where the corner lies along the wall its neighbours stop on, so the area is the same without it. */
-  along: Uint8Array;
 }
 
 /**
@@ -31,27 +29,15 @@ interface Rays {
  * origin or walls that cannot be placed on a grid (`placeableNumber`), or a radius no walk can end at.
  */
 export function culledSweep(origin: Point, radius: number, walls: readonly WallSegment[], channel?: WallChannel): Point[] | null {
-  const query = queryOf(origin, radius, walls, channel, false);
+  const query = queryOf(origin, radius, walls, channel);
   return query && (emptyDisc(query) ?? everyCorner(query, settled(query)));
 }
 
-/**
- * The area of the full sweep with a corner only where its outline may turn. Walls certainly
- * hidden behind others are left out before their ends are looked at (`rayQuery`), the corners
- * along a wall are not written, and where two neighbouring rays stop on different walls the gap
- * between them is looked into (`refined`). In a cave of thousands of walls that is some hundred
- * corners for tens of thousands. Null where `culledSweep` is.
- */
-export function outlineSweep(origin: Point, radius: number, walls: readonly WallSegment[], channel?: WallChannel): Point[] | null {
-  const query = queryOf(origin, radius, walls, channel, true);
-  return query && (emptyDisc(query) ?? turningCorners(query, settled(query)));
-}
-
-function queryOf(origin: Point, radius: number, walls: readonly WallSegment[], channel: WallChannel | undefined, inViewOnly: boolean): RayQuery | null {
+function queryOf(origin: Point, radius: number, walls: readonly WallSegment[], channel?: WallChannel): RayQuery | null {
   if (!placeableNumber(origin.x) || !placeableNumber(origin.y) || !sweepableRadius(radius)) return null;
   const grid = wallGridOf(walls);
   if (!grid) return null;
-  const query = rayQuery(grid, origin, radius, channel, inViewOnly);
+  const query = rayQuery(grid, origin, radius, channel);
   return query.limited ? null : query;
 }
 
@@ -91,7 +77,7 @@ function planRays(query: RayQuery, hints: EndHints): RayPlan {
 /** Every cast value's ray, with the boundary rays already cast. */
 function castRays(query: RayQuery, plan: RayPlan, boundary: readonly { t: number; wall: number }[]): Rays {
   const { values, cast, length } = plan;
-  const rays: Rays = { plan, dx: new Float64Array(length), dy: new Float64Array(length), reach: new Float64Array(length), wall: new Int32Array(length).fill(-1), along: new Uint8Array(length) };
+  const rays: Rays = { plan, dx: new Float64Array(length), dy: new Float64Array(length), reach: new Float64Array(length), wall: new Int32Array(length).fill(-1) };
   let next = 0;
   for (let i = 0; i < length; i++) {
     const angle = values[i]!, dx = Math.cos(angle), dy = Math.sin(angle);
@@ -127,7 +113,7 @@ function settleRuns(query: RayQuery, rays: Rays): void {
  */
 function settle(query: RayQuery, rays: Rays, left: number, right: number): void {
   const { origin, radius } = query;
-  const { plan: { values, length }, dx, dy, reach, wall, along } = rays;
+  const { plan: { values, length }, dx, dy, reach, wall } = rays;
   const runs: number[] = [left, right];
   while (runs.length > 0) {
     const r = runs.pop()!, l = runs.pop()!;
@@ -135,8 +121,6 @@ function settle(query: RayQuery, rays: Rays, left: number, right: number): void 
     if (inner === 0) continue;
     const a = { t: reach[l]!, wall: wall[l]! }, b = { t: reach[r]!, wall: wall[r]! };
     if (oneWallGap(query, a, b) && awayFromSeam(values[l]!, values[r]!, r < l) && clearOfEdgeOn(query, values[l]!, values[r]!)) {
-      for (let i = (l + 1) % length; i !== r; i = (i + 1) % length) along[i] = 1;
-      if (query.inViewOnly) continue;
       const from = { x: origin.x + dx[l]! * a.t, y: origin.y + dy[l]! * a.t }, to = { x: origin.x + dx[r]! * b.t, y: origin.y + dy[r]! * b.t };
       const ties = tieSet(query, from, to, a.wall >= 0 ? a.wall : b.wall);
       for (let i = (l + 1) % length; i !== r; i = (i + 1) % length) reach[i] = reachOver(query, ties, values[i]!, dx[i], dy[i]);
@@ -158,38 +142,4 @@ function everyCorner({ origin }: RayQuery, { plan, dx, dy, reach }: Rays): Point
     for (let n = 0; n < plan.counts[i]!; n++) polygon.push({ x, y });
   }
   return polygon;
-}
-
-/** Rays nearer each other than this (radians) say all there is to say about what lies between them. */
-const CLOSE = 2.5 * RAY_OFFSET;
-/** Most halvings between two rays: a 64th of the turn comes down to `CLOSE` in twelve. */
-const MAX_HALVINGS = 12;
-
-/** The outline: a corner for each value whose ray may turn it, and those between two rays where walls cross out of sight of any end. */
-function turningCorners(query: RayQuery, { plan, dx, dy, reach, wall, along }: Rays): Point[] {
-  const { origin } = query;
-  const polygon: Point[] = [];
-  let last = -1;
-  for (let i = 0; i < plan.length; i++) {
-    if (along[i] === 1) continue;
-    if (last >= 0) refined(query, plan.values[last]!, { t: reach[last]!, wall: wall[last]! }, plan.values[i]!, { t: reach[i]!, wall: wall[i]! }, MAX_HALVINGS, polygon);
-    polygon.push({ x: origin.x + dx[i]! * reach[i]!, y: origin.y + dy[i]! * reach[i]! });
-    last = i;
-  }
-  return polygon;
-}
-
-/**
- * Corners between two neighbouring rays that stop on different walls although no end lies
- * between them (two walls that cross, or a wall that leaves the radius): the gap is halved until
- * its rays are `CLOSE` or stop on one wall, so the outline follows the walls instead of cutting across.
- */
-function refined(query: RayQuery, from: number, a: RayStop, to: number, b: RayStop, halvings: number, polygon: Point[]): void {
-  if (a.wall === b.wall || halvings === 0 || to - from <= CLOSE) return;
-  const { origin, radius } = query;
-  const angle = (from + to) / 2, dx = Math.cos(angle), dy = Math.sin(angle);
-  const hit = firstHit(query, angle, radius, dx, dy);
-  refined(query, from, a, angle, hit, halvings - 1, polygon);
-  polygon.push({ x: origin.x + dx * hit.t, y: origin.y + dy * hit.t });
-  refined(query, angle, hit, to, b, halvings - 1, polygon);
 }
