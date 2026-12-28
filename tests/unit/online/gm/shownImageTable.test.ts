@@ -31,7 +31,8 @@ describe('the running table\'s shown image', () => {
     workspace.presented = null;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });

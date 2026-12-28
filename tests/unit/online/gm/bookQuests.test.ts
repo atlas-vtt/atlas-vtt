@@ -84,7 +84,8 @@ describe('quests at a running table', () => {
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     setQuestGate(null);
     workspace.assets = null;
     vi.useRealTimers();

@@ -37,7 +37,8 @@ describe('an item kept in a book with the GM\'s comments in it', () => {
     workspace.presented = null;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     workspace.assets = null;
     vi.useRealTimers();
     vi.unstubAllGlobals();
