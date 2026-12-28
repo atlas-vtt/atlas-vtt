@@ -1,3 +1,4 @@
+import { withinNoteYamlLimits } from '../../services/noteYaml';
 import type { FieldValue } from '../model/templateTypes';
 import { cacheFrontmatter, frontmatterBounds, readersAgree, type FrontmatterBounds } from './frontmatterBounds';
 import { lookup, planPatch, type PatchPlan } from './frontmatterModel';
@@ -45,27 +46,35 @@ function patchedOrRefused(text: string, patches: readonly NotePatch[], refused: 
   const style = detectRenderStyle(doc);
   const applied: NotePatch[] = [];
   const conflicts: NotePatch[] = [];
+  let over: Pick<PatchResult, 'tooLong'> = {};
   for (const patch of patches) {
     const next = patched({ doc, eol: bounds.lineEnding, style }, patch);
-    if (next === 'conflict') conflicts.push(patch);
-    else {
+    if (isRefusal(next)) {
+      conflicts.push(patch);
+      if (next === 'too-long') over = { tooLong: true };
+    } else {
       applied.push(patch);
       doc = next;
     }
   }
-  if (doc.text === yaml) return { text, applied, conflicts };
+  if (doc.text === yaml) return { text, applied, conflicts, ...over };
 
   const written = withFrontmatter(text, bounds, doc.text);
-  return readsBack(written, text, bounds, doc) ? { text: written, applied, conflicts } : refused;
+  return readsBack(written, text, bounds, doc) ? { text: written, applied, conflicts, ...over } : refused;
 }
 
-/** The frontmatter with a patch in, the same where it changes nothing; a group whose every patch goes in, or 'conflict'. */
-function patched(ctx: SpliceContext, patch: NotePatch): FrontmatterDoc | 'conflict' {
+/** Why a patch did not go in: the note does not hold what it starts from (or cannot be edited so), or it would hold too much. */
+type Refusal = 'conflict' | 'too-long';
+
+const isRefusal = (result: FrontmatterDoc | Refusal): result is Refusal => typeof result === 'string';
+
+/** The frontmatter with a patch in, the same where it changes nothing; a group whose every patch goes in, or why not. */
+function patched(ctx: SpliceContext, patch: NotePatch): FrontmatterDoc | Refusal {
   if (patch.op === 'all') {
     let { doc } = ctx;
     for (const each of patch.patches) {
       const next = patched({ ...ctx, doc }, each);
-      if (next === 'conflict') return 'conflict';
+      if (isRefusal(next)) return next;
       doc = next;
     }
     return doc;
@@ -78,13 +87,15 @@ function patched(ctx: SpliceContext, patch: NotePatch): FrontmatterDoc | 'confli
 type WritablePlan = Exclude<PatchPlan, { kind: 'conflict' } | { kind: 'unchanged' }>;
 type Attempt = () => string | null;
 
-function writePlan(ctx: SpliceContext, plan: WritablePlan): FrontmatterDoc | 'conflict' {
+function writePlan(ctx: SpliceContext, plan: WritablePlan): FrontmatterDoc | Refusal {
+  let refusal: Refusal = 'conflict';
   for (const attempt of attemptsFor(ctx, plan)) {
     const candidate = attempt();
     const doc = candidate === null ? null : verified(candidate, plan.model);
     if (doc) return doc;
+    if (candidate !== null && !withinNoteYamlLimits(candidate)) refusal = 'too-long';
   }
-  return 'conflict';
+  return refusal;
 }
 
 /** Candidate texts for a plan, from the edit that touches least to the one that touches most. */
@@ -165,7 +176,7 @@ function moveWritten(ctx: SpliceContext, plan: Extract<WritablePlan, { kind: 'mo
     const value = valueAt(plan.model, [key]);
     if (value === undefined) return null;
     const next = writePlan({ ...ctx, doc }, { kind: 'set', path: [key], value, model: { ...doc.model, [key]: value } });
-    if (next === 'conflict') return null;
+    if (isRefusal(next)) return null;
     doc = next;
   }
   return doc.text;

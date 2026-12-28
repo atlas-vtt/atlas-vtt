@@ -19,8 +19,12 @@ export { Document, Scalar, isAlias, isCollection, isMap, isPair, isScalar, isSeq
 export type { CST, Node, Pair, ToStringOptions, YAMLMap, YAMLSeq } from 'yaml';
 
 export const NOTE_YAML_LIMITS = {
-  /** Characters of one text. A statblock's fence or frontmatter has a few thousand. */
-  characters: 32 * 1024,
+  /**
+   * Characters of one text. A creature has a few thousand; a spellcaster's sheet with the text of
+   * every spell and feature passes 32 thousand. The bound stays because the parser compares every
+   * key of a map with the ones before it, so a text of nothing but keys costs the square of its length.
+   */
+  characters: 128 * 1024,
   /** Aliases of the anchors of one text. Statblocks use neither. */
   aliases: 16,
 } as const;

@@ -133,7 +133,7 @@ export function usePaneEditor(options: PaneEditorOptions): PaneEditor {
     if (!patches.length || !current.writable) return;
     const own = edit ? { base: edit.base, mine: edit.mine } : null;
     const outcome = await sendOwnWrite(ownWrites.current, field.key, own, () => writeValues(patches));
-    if (outcome.conflicts.length) setConflict(field.key, { ...edit, canKeepMine: edit !== undefined });
+    if (outcome.conflicts.length) setConflict(field.key, { ...edit, canKeepMine: edit !== undefined && outcome.problem === null, problem: outcome.problem });
     else setConflict(field.key, null);
     current.onWriteProblem(outcome.problem);
   }, [writeValues, setConflict]);

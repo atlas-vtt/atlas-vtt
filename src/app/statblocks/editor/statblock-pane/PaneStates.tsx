@@ -32,12 +32,11 @@ export function WriteProblemBar({ problem }: { problem: string }): React.JSX.Ele
   return <PaneBar text={t('statblockEditor.saveFailedWhy', { problem })} />;
 }
 
-/** YAML Obsidian rejects: Atlas never writes into it (§7.2). The note beside shows where. */
-export function UnreadableState({ line }: { line: number | null }): React.JSX.Element {
-  const text = line === null ? t('statblockEditor.propertiesUnreadable') : t('statblockEditor.propertiesUnreadableLine', { line });
+/** Properties Atlas cannot read, and why: it never writes into them (§7.2). */
+export function UnreadableState({ problem }: { problem: string | null }): React.JSX.Element {
   return (
     <div className="atlas-sb-pane-state">
-      <PaneBar text={text} />
+      <PaneBar text={problem ?? t('statblockEditor.propertiesUnreadable')} />
     </div>
   );
 }

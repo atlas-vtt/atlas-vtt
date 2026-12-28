@@ -25,7 +25,7 @@ export type WriteRequest = { patches: readonly NotePatch[] } | { build: PatchBui
 export interface WriteResult {
   applied: readonly NotePatch[];
   conflicts: readonly NotePatch[];
-  /** Why nothing was written: the note's properties cannot be read, or the patches could not be made. */
+  /** Why something was not written: the note's properties cannot be read or would be too long, or the patches could not be made. */
   problem: string | null;
 }
 
@@ -45,7 +45,7 @@ export function applyWrites(text: string, requests: readonly WriteRequest[]): { 
     if ('problem' in built) return { applied: [], conflicts: [], problem: built.problem };
     const result = applyFrontmatterPatches(current, built.patches);
     current = result.text;
-    return { applied: result.applied, conflicts: result.conflicts, problem: null };
+    return { applied: result.applied, conflicts: result.conflicts, problem: result.tooLong ? t('statblockEditor.fm.tooLong') : null };
   });
   return { text: current, results };
 }

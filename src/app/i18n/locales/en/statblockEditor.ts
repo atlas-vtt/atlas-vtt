@@ -226,7 +226,6 @@ export const statblockEditor = {
   'statblockEditor.panelWidth': 'Statblock width',
   'statblockEditor.pickedUpIn': 'Picked up {name}, {n} of {count} in {list}.',
   'statblockEditor.propertiesUnreadable': 'The note\'s properties can\'t be read',
-  'statblockEditor.propertiesUnreadableLine': 'The note\'s properties can\'t be read (line {line})',
   'statblockEditor.readLicence': 'Read the licence',
   'statblockEditor.readingTemplates': 'Reading templates…',
   'statblockEditor.redidIn': 'Redid in {name}.',

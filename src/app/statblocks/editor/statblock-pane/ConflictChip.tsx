@@ -26,7 +26,8 @@ function valueOf(chip: HTMLElement | null): HTMLElement | null {
 /**
  * A commit the note refused because the value changed there meanwhile
  * (§8.6): "Changed in the note: 14 → 18", with Keep mine (written again over
- * the note's value) and Use the note's (the note's value stays).
+ * the note's value) and Use the note's (the note's value stays). One the
+ * note could not take for another reason says that reason instead.
  */
 export function ConflictChip({ field, conflict }: { field: TemplateField; conflict: FieldConflict }): React.JSX.Element {
   const pane = usePaneEdit();
@@ -36,7 +37,8 @@ export function ConflictChip({ field, conflict }: { field: TemplateField; confli
     valueOf(ref.current)?.focus({ preventScroll: true });
     choose(field);
   };
-  const text = conflict.canKeepMine ? t('statblockEditor.changedInNoteFrom', { from: shown(conflict.base), to: shown(now) }) : t('statblockEditor.changedInNote');
+  const changed = conflict.canKeepMine ? t('statblockEditor.changedInNoteFrom', { from: shown(conflict.base), to: shown(now) }) : t('statblockEditor.changedInNote');
+  const text = conflict.problem === null ? changed : t('statblockEditor.saveFailedWhy', { problem: conflict.problem });
 
   return (
     <span ref={ref} className="atlas-sb-pane-conflict" role="group" aria-label={`${field.label} conflict`}>

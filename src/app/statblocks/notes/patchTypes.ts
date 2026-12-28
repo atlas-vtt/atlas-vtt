@@ -45,4 +45,6 @@ export interface PatchResult {
   text: string;
   applied: NotePatch[];
   conflicts: NotePatch[];
+  /** Set where a conflict is none of the note's doing: with the patch in, the properties would pass `NOTE_YAML_LIMITS`. */
+  tooLong?: true;
 }

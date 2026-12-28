@@ -225,7 +225,6 @@ export const statblockEditor: Translation = {
   'statblockEditor.panelWidth': 'Largeur de la fiche',
   'statblockEditor.pickedUpIn': '{name} saisi, {n} sur {count} dans {list}.',
   'statblockEditor.propertiesUnreadable': 'Les propriétés de la note sont illisibles',
-  'statblockEditor.propertiesUnreadableLine': 'Les propriétés de la note sont illisibles (ligne {line})',
   'statblockEditor.readLicence': 'Lire la licence',
   'statblockEditor.readingTemplates': 'Lecture des modèles…',
   'statblockEditor.redidIn': 'Rétabli dans {name}.',
