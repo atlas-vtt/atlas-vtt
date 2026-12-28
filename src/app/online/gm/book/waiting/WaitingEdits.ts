@@ -18,8 +18,6 @@ export interface WaitingEditsPorts extends Timers {
   written(): Promise<void>;
   collect(): Promise<CollectAnswer>;
   settle(player: string, settled: readonly SettledWrite[]): Promise<BookAnswer>;
-  /** Writes over the socket are held no longer, but those of `held` players. */
-  released(): void;
 }
 
 /**
@@ -27,9 +25,8 @@ export interface WaitingEditsPorts extends Timers {
  * and made as theirs, also where they are not at the table. A player's writes are made one after the other, and the
  * server is told what became of them once that is on disk: one that was not made is told before the next is made,
  * since a book remembers only the last write of each device. A write that cannot be made yet ends that player's
- * turn, and all is collected again a moment later. One round at a time; while one runs, writes over the socket wait,
- * so none passes a write the same device made before it. What is stopped half way is told nothing: the server hands
- * it again, and the book's memory answers what was made.
+ * turn, and all is collected again a moment later. One round at a time. What is stopped half way is told nothing: the
+ * server hands it again, and the book's memory answers what was made.
  */
 export class WaitingEdits {
   private state: 'idle' | 'busy' | 'over' = 'idle';
@@ -37,8 +34,6 @@ export class WaitingEdits {
   private again = false;
   private timer: number | null = null;
   private wait = WAITING_AGAIN_MS;
-  /** Players with a write not made that is on disk and the server was not told of: nothing more of theirs is made until it is. */
-  private readonly untold = new Set<string>();
 
   constructor(private readonly ports: WaitingEditsPorts) {}
 
@@ -52,23 +47,11 @@ export class WaitingEdits {
     this.ports.whenReady(() => void this.round());
   }
 
-  /** Whether writes of `player` over the socket wait: what waited on the server is made first. */
-  held(player: string): boolean {
-    return this.state === 'busy' || (this.state === 'idle' && this.untold.has(player));
-  }
-
-  /** Nothing more is collected, made or told for this table. */
+  /** Nothing more is collected, made or told for this table: it is stopped, or the server keeps nothing for it (one from before it, or a table that is over there). */
   stop(): void {
     this.state = 'over';
     if (this.timer !== null) this.ports.clearTimer(this.timer);
     this.timer = null;
-  }
-
-  /** The server keeps nothing for this table (one from before it, or a table that is over there): nothing more is collected, and nothing is held. */
-  private end(): void {
-    if (this.state === 'over') return;
-    this.stop();
-    this.ports.released();
   }
 
   private async round(): Promise<void> {
@@ -77,12 +60,10 @@ export class WaitingEdits {
       for (let more = true; more && whole && this.state === 'busy';) {
         const answer = await this.ports.collect();
         if (this.state !== 'busy') return;
-        if (answer === 'never') return this.end();
+        if (answer === 'never') return this.stop();
         if (answer === 'later') whole = false;
         else {
           more = answer.more === true;
-          // Nothing of theirs is handed any more: nothing is left to tell.
-          if (!more) for (const player of [...this.untold]) if (!answer.players.some((handed) => handed.player === player)) this.untold.delete(player);
           for (const { player, writes } of answer.players) whole = (await this.make(player, writes)) && whole;
         }
       }
@@ -112,14 +93,11 @@ export class WaitingEdits {
   }
 
   private async settle(player: string, settled: readonly SettledWrite[]): Promise<boolean> {
-    if (settled.some(({ outcome }) => outcome !== 'taken')) this.untold.add(player);
     await this.ports.written();
     if (!this.goesOn(player)) return false;
     const answer = await this.ports.settle(player, settled);
-    if (answer === 'never') this.end();
-    if (answer !== 'taken') return false;
-    this.untold.delete(player);
-    return true;
+    if (answer === 'never') this.stop();
+    return answer === 'taken';
   }
 
   /** Whether the round goes on for `player`: the table runs, and they are still one of the campaign's players. */
@@ -137,6 +115,5 @@ export class WaitingEdits {
       this.timer = this.ports.setTimer(() => this.ask(), this.wait);
       this.wait = Math.min(this.wait * 2, WAITING_AGAIN_MAX_MS);
     }
-    if (this.state === 'idle') this.ports.released();
   }
 }

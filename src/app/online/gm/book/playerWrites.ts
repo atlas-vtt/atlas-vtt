@@ -20,16 +20,14 @@ export interface PlayerWritesPorts {
  * and whoever's write was not made is owed their whole book. The stamped writes of a device are made one
  * after the other, and the last with what became of it is kept in the player's own book, so it is on disk
  * with what it wrote: one that comes again is answered as it was, and not done twice. What waited on the
- * server for a player is made the same way (`waiting`), and their writes over the socket wait meanwhile (`holdWhile`).
+ * server for a player is made the same way (`waiting`): a page gives those writes another device's name than what it
+ * sends from the table, and sends nothing from there about a thing that still waits, so neither passes the other.
  */
 export class PlayerWrites {
-  /** The writes that came before the first pass (a page sends what waited as soon as it reaches the GM), and since then those of players held, in their order. */
-  private readonly early: { readonly from: string; readonly body: Body }[] = [];
-  private readied = false;
+  /** The writes that came before the first pass (a page sends what waited as soon as it reaches the GM); null from then on. */
+  private early: { readonly from: string; readonly body: Body }[] | null = [];
   /** What waits for the first pass. */
   private readonly whenRead: (() => void)[] = [];
-  /** Whose writes over the socket wait now. */
-  private held: (player: string) => boolean = () => false;
   /** The number of the write under way of each device, as one into a character's note. */
   private readonly underWay = new Map<string, number>();
 
@@ -38,36 +36,26 @@ export class PlayerWrites {
   receive(from: string, body: Body): void {
     const stamp = writeStamp(body);
     if (!this.ports.take(from)) return this.tell(from, stamp, stamp === null ? 'refused' : 'later');
-    if (this.readied && !this.held(from) && !this.early.some((write) => write.from === from)) this.write(from, body, (outcome) => this.tell(from, stamp, outcome));
+    if (this.early === null) this.write(from, body, (outcome) => this.tell(from, stamp, outcome));
     else this.early.push({ from, body });
   }
 
   /** Whether writes wait for the first pass. */
   waits(): boolean {
-    return !this.readied && this.early.length > 0;
+    return this.early !== null && this.early.length > 0;
   }
 
   /** Calls `run` once what writes are checked against is read. */
   whenReady(run: () => void): void {
-    if (this.readied) run();
+    if (this.early === null) run();
     else this.whenRead.push(run);
-  }
-
-  /** Writes over the socket of a player `held` names wait from now on, in their order, until a pass after it names them no longer. */
-  holdWhile(held: (player: string) => boolean): void {
-    this.held = held;
   }
 
   /** What they are checked against is read: they are written. Their players were there when they arrived and their page may have let go of them, so leaving since loses nothing. */
   ready(isKnown: (player: string) => boolean): void {
-    this.readied = true;
-    const waiting = new Set<string>();
-    for (const write of this.early.splice(0)) {
-      if (waiting.has(write.from) || this.held(write.from)) {
-        waiting.add(write.from);
-        this.early.push(write);
-      } else this.write(write.from, write.body, (outcome) => this.tell(write.from, writeStamp(write.body), outcome), isKnown(write.from));
-    }
+    const early = this.early ?? [];
+    this.early = null;
+    for (const { from, body } of early) this.write(from, body, (outcome) => this.tell(from, writeStamp(body), outcome), isKnown(from));
     for (const run of this.whenRead.splice(0)) run();
   }
 

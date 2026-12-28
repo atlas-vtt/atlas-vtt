@@ -24,11 +24,11 @@ function showAway(share: BookShare, player: string): void {
   if (character !== null && character.statblockPath !== null && drawn !== undefined) share.statblocks.sent(player, character, drawn);
 }
 
-/** What waited on the server for the players of a running table, made through its books as their own writes, while their writes over the socket wait for it. */
+/** What waited on the server for the players of a running table, made through its books as their own writes. */
 export function tableWaiting(share: BookShare, ports: TableWaitingPorts): WaitingEdits {
   const { timers, routes, table } = ports;
   const known = (player: string): { readonly online: boolean } | undefined => ports.players().find(({ id }) => id === player);
-  const waiting = new WaitingEdits({
+  return new WaitingEdits({
     now: () => timers.now(), setTimer: (run, ms) => timers.setTimer(run, ms), clearTimer: (timer) => timers.clearTimer(timer),
     isPlayer: (player) => known(player) !== undefined,
     whenReady: (run) => share.writes.whenReady(run),
@@ -39,8 +39,5 @@ export function tableWaiting(share: BookShare, ports: TableWaitingPorts): Waitin
     written: () => ports.shelf.written(),
     collect: () => routes.collect({ table }),
     settle: (player, settled) => routes.settle({ table, player, settled }),
-    released: () => share.update(),
   });
-  share.writes.holdWhile((player) => waiting.held(player));
-  return waiting;
 }

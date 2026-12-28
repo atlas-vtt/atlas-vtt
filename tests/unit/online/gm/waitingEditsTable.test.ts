@@ -138,16 +138,14 @@ describe('what players changed in their saved books while no table was open, as 
     expect(notes.text(MIRA_PATH)).toContain(`plot: ${PLOT}`);
   });
 
-  it('makes what waited before what the same player sends from the table, on the same device or another', async () => {
+  it('keeps nobody at the table waiting while it collects, and makes what waited as well', async () => {
     relay.put(ANA, [{ id: 1, edit: anaNote(1) }, { id: 2, edit: anaNote(2) }]);
     const opened = await open(true);
-    opened.from(ANA, anaNote(3));
-    opened.from(ANA, anaNote(1, 'c0c0c0c0'));
+    opened.from(ANA, anaNote(3, 'c0c0c0c0'));
     await advance(1_000);
-    expect(answered(opened, ANA)).toEqual([]);
+    expect(answered(opened, ANA)).toEqual([['c0c0c0c0', 3, 'taken']]);
     releaseCollect();
     await advance(1_000);
-    expect(answered(opened, ANA)).toEqual([[ANA_DEVICE, 3, 'taken'], ['c0c0c0c0', 1, 'taken']]);
     expect(notesOf(source.read(ownBookOf(ANA))).sort()).toEqual(['Note 1', 'Note 2', 'Note 3']);
     expect(relay.settledOf(ANA)).toEqual({ 1: 'taken', 2: 'taken' });
   });
@@ -174,7 +172,7 @@ describe('what players changed in their saved books while no table was open, as 
     expect(relay.settledOf(BEN)).toEqual({ 1: 'taken', 2: 'taken' });
   });
 
-  it.each([404, 405, 409])('ends without a word for this table where the relay answers %i, and holds nothing back', async (status) => {
+  it.each([404, 405, 409])('ends without a word for this table where the relay answers %i', async (status) => {
     relay.status = status;
     const opened = await open();
     expect(waitingAsks).toBe(1);
