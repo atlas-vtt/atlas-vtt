@@ -5,7 +5,7 @@ import { setQuestGate, type HandedQuest } from '../../../../src/app/online/gm/bo
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { EMPTY_BOOK } from '../../../../src/app/online/gm/book/bookStore.ts';
 import { ANA, ANA_OWN, BEN, BRANNOCH, keptBooks, MIRA, nameWorldMap, openTable, traffic, WORLD_MAP, type KeptBooks, type OpenTable } from './bookTableHarness.ts';
-import { workspace } from './fakeTable.ts';
+import { workspace, stopNow } from './fakeTable.ts';
 import { advanceSettled as advance } from './settled.ts';
 
 // The GM's marks draw with PIXI over Atlas's canvas, which a table of books has no use for.
@@ -57,7 +57,7 @@ beforeEach(async () => {
   await advance(500);
 });
 afterEach(() => {
-  table.online.stop();
+  stopNow(table.online);
   setQuestGate(null);
   workspace.assets = null;
   vi.useRealTimers();
@@ -126,7 +126,7 @@ describe('notes and pins shared with everyone', () => {
     older.from(ANA, share('note', 1, 'all'));
     await advance(1_000);
     expect(older.pages.of(BEN).all('book-shared')).toEqual([]);
-    older.online.stop();
+    stopNow(older.online);
   });
 });
 
@@ -218,7 +218,7 @@ describe('a stamped write', () => {
     table.from(ANA, { ...purse(50, 47), ...as(2) });
     expect(gold()).toBe(47);
     expect(answers(ANA)).toEqual([[1, 'taken'], [2, 'taken'], [2, 'taken']]);
-    table.online.stop();
+    stopNow(table.online);
     workspace.leaves = [];
     table = await openTable(new BookShelf(kept), PLAYERS, { [BRANNOCH]: ANA, [MIRA]: BEN }, PLAYERS, { brannoch: { assetId: 'lib-brannoch' }, mira: { assetId: 'lib-mira' } });
     await advance(500);

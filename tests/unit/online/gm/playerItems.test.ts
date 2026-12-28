@@ -8,7 +8,7 @@ import { EMPTY_BOOK, type StoredBook, type StoredItem } from '../../../../src/ap
 import { afterPartyMove, moveItems, PARTY_BOOK } from '../../../../src/app/online/gm/book/partyMoves.ts';
 import { setNoteLinkGate } from '../../../../src/app/online/gm/book/noteLinkGate.ts';
 import { withPlayerItems } from '../../../../src/app/online/gm/book/playerItems.ts';
-import { workspace } from './fakeTable.ts';
+import { workspace, stopNow } from './fakeTable.ts';
 import { ANA, BEN, BRANNOCH, BRANNOCH_BOOK, CAL, MIRA, MIRA_BOOK, openTable, traffic, type OpenTable } from './bookTableHarness.ts';
 import type { PageMessage } from './playerPages.ts';
 import { advanceSettled as advance } from './settled.ts';
@@ -59,7 +59,7 @@ describe('the items players add at a running table', () => {
   });
 
   afterEach(() => {
-    table.online.stop();
+    stopNow(table.online);
     setNoteLinkGate(null);
     workspace.assets = null;
     vi.useRealTimers();

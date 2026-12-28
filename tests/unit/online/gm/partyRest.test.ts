@@ -12,7 +12,7 @@ import type { PartyRestActions } from '../../../../src/app/online/gm/dock/partyR
 import { renderPartyRest } from '../../../../src/app/online/gm/dock/partyRestRow.ts';
 import * as notice from '../../../../src/app/ui/notice';
 import { checkRest, type RestOffer, type RestRequest } from '../../../../src/app/recovery/restOffer';
-import { workspace } from './fakeTable.ts';
+import { workspace, stopNow } from './fakeTable.ts';
 import { ANA, BEN, cave, openTable, type OpenTable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 import { StatblockNotes, templateOf } from './statblockNotes.ts';
@@ -86,7 +86,7 @@ describe('a rest for the party', () => {
   });
 
   afterEach(() => {
-    table.online.stop();
+    stopNow(table.online);
     setStatblockGate(null);
     setRestGate(null);
     vi.useRealTimers();
@@ -310,7 +310,7 @@ describe('a rest for the party', () => {
 
     it('takes none that waits once the table is over, and finishes the one it writes', async () => {
       await approveBoth();
-      table.online.stop();
+      stopNow(table.online);
       release();
       await advance(3_000);
       expect(rested()).toEqual(['pc-brannoch']);
@@ -323,7 +323,7 @@ describe('a rest for the party', () => {
       const { rests } = table.online.table!;
       expect(rests.party.view()?.waiting).toEqual(['Brannoch']);
       const told = vi.spyOn(notice, 'showNotice');
-      table.online.stop();
+      stopNow(table.online);
       expect(rests.party.view()).toBeNull();
       release();
       await Promise.all([long, short]);

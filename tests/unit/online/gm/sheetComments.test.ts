@@ -6,7 +6,7 @@ import { withCommentsKept } from '../../../../src/app/online/gm/book/playerAcces
 import { setStatblockGate } from '../../../../src/app/online/gm/book/statblockGate.ts';
 import { valueForPlayers } from '../../../../src/app/online/gm/book/valueForPlayers.ts';
 import type { StatblockTemplate, TemplateBlock, TemplateField } from '../../../../src/app/statblocks/model/templateTypes';
-import { workspace } from './fakeTable.ts';
+import { workspace, stopNow } from './fakeTable.ts';
 import { ANA, BEN, cave, openTable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 import { propertiesOf, StatblockNotes, templateOf } from './statblockNotes.ts';
@@ -145,7 +145,7 @@ describe('a comment of the GM\'s in a character\'s statblock at a running table'
     const opened = await openTable(new BookShelf(), PLAYERS);
     opened.tab.store.set(cave({ brannoch: { statblockPath: PATH } }));
     await advance(REFUSAL_BOOK_MS);
-    stop = () => opened.online.stop();
+    stop = () => stopNow(opened.online);
     return opened;
   }
 

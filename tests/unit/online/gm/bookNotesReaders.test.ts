@@ -2,7 +2,7 @@ import { parseGmMessage, shareOf, type BookSharedMessage, type WritingShare } fr
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { ANA, ANA_OWN, BEN, CAL, keptBooks, openTable, traffic, type KeptBooks, type OpenTable } from './bookTableHarness.ts';
-import { workspace } from './fakeTable.ts';
+import { workspace, stopNow } from './fakeTable.ts';
 import { advanceSettled as advance } from './settled.ts';
 
 // The GM's marks draw with PIXI over Atlas's canvas, which a table of books has no use for.
@@ -50,7 +50,7 @@ beforeEach(async () => {
   await advance(500);
 });
 afterEach(() => {
-  table.online.stop();
+  stopNow(table.online);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
