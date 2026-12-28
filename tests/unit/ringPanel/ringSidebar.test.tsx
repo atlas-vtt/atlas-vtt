@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import type { PanelChange } from '../../../src/app/ringPanel/ringPanelModel';
@@ -47,7 +47,7 @@ it('stays without a selection, greyed out: it says to select a token first and c
   const rings = screen.getByRole('radiogroup', { name: 'Rings' });
   expect(rings.getAttribute('aria-disabled')).toBe('true');
   for (const ring of screen.getAllByRole('radio')) fireEvent.click(ring);
-  for (const swatch of ['Default', 'Red', 'None', 'Plum vellum', 'Picture']) fireEvent.click(screen.getByRole('button', { name: swatch }));
+  for (const swatch of ['Default', 'Red', 'None', 'Plum', 'Picture']) fireEvent.click(screen.getByRole('button', { name: swatch }));
   expect(asked).toEqual([]);
   expect(screen.queryByRole('menu')).toBeNull();
   expect(document.activeElement).toBe(document.body);
@@ -69,7 +69,7 @@ it('offers vellum while cards it has not read are selected, as one of them may s
   const load = vi.fn(async () => { throw new Error('unreadable'); });
   const unreadable = (id: string): TokenPreview => card(id, { file: Object.assign(new File(['x'], `${id}.webm`, { type: 'video/webm' }), { arrayBuffer: load }) });
   const { rerender } = render(<Sidebar app={app} previews={[unreadable('a'), unreadable('b')]} />);
-  const plum = (): string | null => screen.getByRole('button', { name: 'Plum vellum' }).getAttribute('aria-disabled');
+  const plum = (): string | null => screen.getByRole('button', { name: 'Plum' }).getAttribute('aria-disabled');
   await vi.waitFor(() => expect(plum()).toBe('true'));
   rerender(<Sidebar app={app} previews={[unreadable('a'), unreadable('b'), card('c', { isOptimizing: true, previewUrl: '' })]} />);
   expect(plum()).toBe('false');
@@ -99,7 +99,7 @@ it('reads each card\'s art once and only a few at a time, however often the card
 it('shows a card\'s own custom colour in the colour picker after another card\'s', async () => {
   const { app } = createInMemoryApp();
   const { rerender } = render(<Sidebar app={app} previews={[card('Imp', { look: { colour: '#123456' } })]} />);
-  const picker = (): string => screen.getByLabelText<HTMLInputElement>('Custom colour').value;
+  const picker = (): string => within(screen.getByRole('group', { name: 'Colour' })).getByLabelText<HTMLInputElement>('Custom colour').value;
   expect(picker()).toBe('#123456');
   rerender(<Sidebar app={app} previews={[card('Orc', { look: { colour: '#654321' } })]} />);
   await vi.waitFor(() => expect(picker()).toBe('#654321'));
@@ -127,7 +127,7 @@ it('tells each card\'s background by that card\'s own art, also while another ca
   sidebar(app, previews);
   await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
   expect(screen.getByRole('button', { name: 'None' }).getAttribute('aria-pressed')).toBe('false');
-  expect(screen.getByRole('button', { name: 'Vellum in the art\'s colour' }).getAttribute('aria-pressed')).toBe('false');
+  expect(screen.getByRole('button', { name: 'Automatic' }).getAttribute('aria-pressed')).toBe('false');
 });
 
 it('marks the vellum that comes by itself once the cards\' art is read as showing it', async () => {
@@ -137,6 +137,6 @@ it('marks the vellum that comes by itself once the cards\' art is read as showin
   await library.load();
   sidebar(app, [card('Imp', {}), card('Wisp', {})]);
   await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-  expect(screen.getByRole('button', { name: 'Vellum in the art\'s colour' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Automatic' }).getAttribute('aria-pressed')).toBe('true');
   expect(screen.getByRole('button', { name: 'None' }).getAttribute('aria-pressed')).toBe('false');
 });

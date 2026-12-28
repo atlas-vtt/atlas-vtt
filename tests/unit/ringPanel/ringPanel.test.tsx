@@ -99,7 +99,7 @@ describe('the ring panel', () => {
     const reading: VellumArt = { tokens: [{ source: { key: 'art-being-read', load: () => new Promise(() => undefined) }, shown: () => look.shown }], cutsPaper: true };
     render(<Harness app={app} values={[value({ ring: 'ring_fire', colour: '#e93147' })]} vellumArt={reading} />);
     fireEvent.click(tile('Oak'));
-    fireEvent.click(screen.getByRole('button', { name: 'Sage vellum' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sage' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Overflow' }));
     fireEvent.click(tile('No ring'));
     expect(changes()).toEqual([{ ring: 'atlas:oak' }, { vellum: '#93a07c' }, { over: true }, { ring: null }]);
@@ -125,7 +125,7 @@ describe('the ring panel', () => {
     render(<Harness app={app} values={[value({ ring: null })]} onWholeArtNeeded={() => { throw new Error('asked for a picture without a ring'); }} wholeArt={false} />);
     expect(rows()).toEqual(['Colour', 'Background', 'Art']);
     expect(off([...colours(), ...art()])).toEqual([true, true, true, true, true]);
-    const custom = screen.getByLabelText('Custom colour');
+    const custom = within(screen.getByRole('group', { name: 'Colour' })).getByLabelText('Custom colour');
     fireEvent.change(custom, { target: { value: '#123456' } });
     for (const element of [...colours(), ...art()]) fireEvent.click(element);
     expect(changes()).toEqual([]);

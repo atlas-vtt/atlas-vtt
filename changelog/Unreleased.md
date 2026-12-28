@@ -39,6 +39,7 @@
 - **Draw in any colour,** and place stamps where your GM lets you draw.
 - **Party inventory:** Take and give items and coins with a press or a drag, whole stacks at once.
 - **A purse of coins:** Players add platinum, gold, silver and copper as coins, or any currency by its name, up to twenty.
+- **Your table's badge:** The page loads with the badge of the GM's plan. On a phone, press that badge to open your sheet and the map.
 - **Start without a campaign:** Press Start, name the campaign, and the table opens.
 
 ## Improved
