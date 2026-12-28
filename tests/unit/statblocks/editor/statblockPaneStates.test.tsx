@@ -60,9 +60,9 @@ describe('the statblock pane\'s edge states', () => {
     expect(editableBlocks(result.container)).toBe(0);
   });
 
-  it('never writes into properties Obsidian cannot read', async () => {
+  it('never writes into properties it cannot read, and says why', async () => {
     const { result } = await pane({ frontmatter: null, problem: { line: 3, message: 'Bad indentation' } });
-    expect(screen.getByText('The note\'s properties can\'t be read (line 3)')).toBeTruthy();
+    expect(screen.getByText('Bad indentation')).toBeTruthy();
     expect(editableBlocks(result.container)).toBe(0);
   });
 
