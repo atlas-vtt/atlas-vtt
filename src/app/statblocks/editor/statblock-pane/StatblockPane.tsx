@@ -86,7 +86,7 @@ export function StatblockPane(props: StatblockPaneProps): React.JSX.Element {
   const body = ((): React.ReactNode => {
     switch (note.kind) {
       case 'loading': return <StatblockSkeleton className="atlas-sb-pane-card" />;
-      case 'unreadable': return <UnreadableState line={note.snapshot.problem?.line ?? null} />;
+      case 'unreadable': return <UnreadableState problem={note.snapshot.problem?.message ?? null} />;
       case 'fantasy': case 'none': return <NotNativeState />;
       case 'atlas': case 'deleted': break;
     }

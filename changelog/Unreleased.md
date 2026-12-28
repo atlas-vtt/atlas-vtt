@@ -92,3 +92,4 @@
 - **Hidden graphics:** A browser that hides its graphics card says which protection to turn off, instead of showing no map.
 - **Sidekick's panel:** The library's column heads on the Sound page no longer show through it.
 - **Tab name:** Obsidian's tab names the scene you switch to in Atlas' own tabs.
+- **Large character sheets:** A sheet may hold four times as much text, so the full text of every spell fits. A sheet past that says it is too long, instead of "Changed in the note".

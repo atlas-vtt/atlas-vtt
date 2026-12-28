@@ -32,13 +32,15 @@ export interface EditTarget {
 /** Moves an entry of a list from one stored place to another; the list editor's takes the text being typed along. */
 export type ListMover = (from: number, to: number) => void;
 
-/** A commit the note refused because the value changed there since the edit began (§8.6). */
+/** A commit the note refused: the value changed there since the edit began (§8.6), or `problem` says why. */
 export interface FieldConflict {
   /** What the edit started from and what it wanted; both unset for list and entry changes. */
   base?: FieldValue | undefined;
   mine?: FieldValue | undefined;
   /** Whether "Keep mine" can write the edit again over what the note holds now. */
   canKeepMine: boolean;
+  /** Why the note could not take the edit, where its value did not change. */
+  problem: string | null;
 }
 
 /** What a value's input needs from the pane: the note's values, where to write, and how to move on. */

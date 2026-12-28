@@ -225,7 +225,6 @@ export const statblockEditor: Translation = {
   'statblockEditor.panelWidth': 'Breite des Statblocks',
   'statblockEditor.pickedUpIn': '{name} aufgenommen, {n} von {count} in {list}.',
   'statblockEditor.propertiesUnreadable': 'Die Eigenschaften der Notiz können nicht gelesen werden',
-  'statblockEditor.propertiesUnreadableLine': 'Die Eigenschaften der Notiz können nicht gelesen werden (Zeile {line})',
   'statblockEditor.readLicence': 'Lizenz lesen',
   'statblockEditor.readingTemplates': 'Vorlagen werden gelesen…',
   'statblockEditor.redidIn': 'In {name} wiederholt.',
