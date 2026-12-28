@@ -1,10 +1,11 @@
 import '../setup/obsidianDom';
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { setWorldMapGate, type WorldMapAnswer, type WorldMapLevel } from '../../src/app/online/gm/book/worldMapGate';
 import { coveredWhole, floorFog, veilOf, type VeiledScene } from '../../src/app/online/gm/book/worldMapVeil';
 import { tesseraDatabaseName } from '../../src/app/pixi/mosaicCanvas/indexedDbTesseraBackend';
 import { TesseraDecoderClient } from '../../src/app/pixi/mosaicCanvas/TesseraDecoderClient';
 import { NO_STRETCH } from '../../src/app/grid/mapStretch';
+import { FogCanvasCompositor } from '../../src/app/pixi/fog/FogCanvasCompositor';
 import { campaignMapPicture } from '../../src/app/services/campaignMapPicture';
 import { fogRectangle } from '../helpers/fogOperations';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
@@ -33,7 +34,10 @@ const bytes: Record<string, Promise<ArrayBuffer>> = {
 };
 app.vault.readBinary = async (file): Promise<ArrayBuffer> => (await bytes[file.path]!).slice(0);
 
-afterEach(() => setWorldMapGate(null));
+afterEach(() => {
+  vi.restoreAllMocks();
+  setWorldMapGate(null);
+});
 afterAll(() => {
   TesseraDecoderClient.release(app);
   indexedDB.deleteDatabase(tesseraDatabaseName(app.appId));
@@ -95,6 +99,19 @@ describe('the campaign map on the curtain', () => {
     });
     played({ root: 'world', levels: [level({ stretch, veil })], fogEdge: { style: 'soft', width: 60 } });
     expect(await campaignMapPicture(app, 1000)).toBeNull();
+  });
+
+  it('discards the picture if the fog canvas loses its pixels', async () => {
+    played(tree(level({ veil: fogged() })));
+    const composite = FogCanvasCompositor.prototype.composite;
+    vi.spyOn(FogCanvasCompositor.prototype, 'composite').mockImplementationOnce(function (this: FogCanvasCompositor, ops) {
+      const drawn = composite.call(this, ops);
+      const canvas = this.getCanvas();
+      canvas.width = canvas.width;
+      vi.spyOn(canvas.getContext('2d')!, 'isContextLost').mockReturnValue(true);
+      return drawn;
+    });
+    expect(await campaignMapPicture(app, 800)).toBeNull();
   });
 
   it('is none without a campaign, without a map to show, and where players may not see it as it is drawn', async () => {

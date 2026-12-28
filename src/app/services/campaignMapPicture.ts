@@ -57,19 +57,21 @@ async function fogPicture(app: App, look: FogLook): Promise<{ image: DecodedImag
 }
 
 /** Covers `context`, a canvas that shows all of `world`, with the map's fog in its look. */
-async function drawFog(app: App, context: CanvasRenderingContext2D, veil: PartlyCovered, edge: FogEdge, world: ImageSize): Promise<void> {
+async function drawFog(app: App, context: CanvasRenderingContext2D, veil: PartlyCovered, edge: FogEdge, world: ImageSize): Promise<boolean> {
   const { width, height } = context.canvas;
   const bounds = { x: 0, y: 0, ...world };
   const fog = new FogCanvasCompositor(bounds, undefined, undefined, undefined, { side: Math.max(width, height), pixels: Infinity });
+  let picture: Awaited<ReturnType<typeof fogPicture>> = null;
   try {
+    // A lost canvas can come back empty during an await. Draw and copy the mask in one turn.
+    picture = await fogPicture(app, veil.look);
     fog.setEdgeWidth(edge.width, () => bounds);
-    // Fog that cannot be drawn covers the whole canvas
-    fog.composite(replayable(veil.fog));
-    const picture = await fogPicture(app, veil.look);
+    if (!fog.composite(replayable(veil.fog))) return false;
     const canvas = fog.getCanvas();
     const fogContext = canvas.getContext('2d');
-    const pattern = picture && fogContext?.createPattern(picture.image, 'repeat');
-    if (picture && fogContext && pattern) {
+    if (!fogContext || fogContext.isContextLost()) return false;
+    const pattern = picture && fogContext.createPattern(picture.image, 'repeat');
+    if (picture && pattern) {
       const [x, y, artWidth, artHeight] = fogArtRect(picture.look.fit, bounds, picture.image);
       const scale = fog.getScale();
       pattern.setTransform(new DOMMatrix([(artWidth / picture.image.width) * scale, 0, 0, (artHeight / picture.image.height) * scale, x * scale, y * scale]));
@@ -77,9 +79,10 @@ async function drawFog(app: App, context: CanvasRenderingContext2D, veil: Partly
       fogContext.fillStyle = pattern;
       fogContext.fillRect(0, 0, canvas.width, canvas.height);
     }
-    if (picture && picture.image instanceof ImageBitmap) picture.image.close();
     context.drawImage(canvas, 0, 0, width, height);
+    return !fogContext.isContextLost();
   } finally {
+    if (picture?.image instanceof ImageBitmap) picture.image.close();
     fog.destroy();
   }
 }
@@ -110,7 +113,7 @@ export async function campaignMapPicture(app: App, maxSide: number): Promise<HTM
     const image = await service.overview(opened.handle, maxSide);
     drawImage(context, image, size, level.stretch, scale);
     image.close();
-    if (level.veil) await drawFog(app, context, level.veil, tree.fogEdge ?? readFogEdge(undefined), world);
+    if (level.veil && !await drawFog(app, context, level.veil, tree.fogEdge ?? readFogEdge(undefined), world)) return null;
     return canvas;
   } finally {
     service.close(opened.handle);
