@@ -92,7 +92,8 @@ describe('a player\'s own character\'s statblock at a running table', () => {
     notes.put(BRANNOCH_NOTE, TEMPLATE, note('Brannoch', '30 ft.'));
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     setStatblockGate(null);
     workspace.assets = null;
     vi.useRealTimers();

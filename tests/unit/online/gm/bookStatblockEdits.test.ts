@@ -72,7 +72,8 @@ describe('a player changing their own character\'s statblock at a running table'
     notes.put(PATH, TEMPLATE, NOTE);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     setStatblockGate(null);
     workspace.assets = null;
     vi.useRealTimers();

@@ -79,7 +79,8 @@ describe('a player keeping their abilities in order', () => {
     notes.put(PATH, TEMPLATE, NOTE);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     setStatblockGate(null);
     workspace.assets = null;
     vi.useRealTimers();

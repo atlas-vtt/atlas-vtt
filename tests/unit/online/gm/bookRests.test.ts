@@ -122,7 +122,8 @@ describe('rests a player asks the GM for at a running table', () => {
     setRestGate(rests);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     setStatblockGate(null);
     setRestGate(null);
     workspace.assets = null;

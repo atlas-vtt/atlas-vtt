@@ -79,7 +79,8 @@ describe('what each page is handed of a fogged world map', () => {
     setQuestGate({ quests: () => Promise.resolve([quest]), asset: () => undefined, onChange: () => () => undefined });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     setQuestGate(null);
     workspace.assets = null;
     vi.useRealTimers();

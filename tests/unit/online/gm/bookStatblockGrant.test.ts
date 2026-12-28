@@ -75,7 +75,8 @@ describe('the statblock of a token granted to a player', () => {
     notes = new StatblockNotes().install();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     setStatblockGate(null);
     setRestGate(null);
     workspace.assets = null;

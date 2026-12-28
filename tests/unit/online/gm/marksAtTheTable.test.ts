@@ -113,7 +113,8 @@ describe('marks on a creature one player sees, at a running table', () => {
     sharedVision(false);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     sharedVision(false);
     workspace.leaves = [];
     workspace.presented = null;

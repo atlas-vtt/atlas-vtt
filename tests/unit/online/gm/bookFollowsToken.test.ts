@@ -67,7 +67,8 @@ describe('a player\'s book follows the token they act with', () => {
     workspace.presented = null;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     setStatblockGate(null);
     PartySync.release(app);
     workspace.assets = null;

@@ -72,7 +72,8 @@ describe('each player\'s page at a running table', () => {
     present(tab);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     workspace.leaves = [];
     workspace.presented = null;
     vi.useRealTimers();
