@@ -79,11 +79,13 @@ describe('the maps of the book that are read and sent', () => {
   it('shows a pin into a map players cannot be sent as a closed way, and under fog not at all', async () => {
     const memory = vaultWithEvents();
     editScene(memory, 'Town', (scene) => { scene.state.background = null; });
-    const world = await settled(() => worldMaps(memory, recordingStore()).get('tiles', 'ana'));
+    const open = worldMaps(memory, recordingStore());
+    const world = await settled(() => open.get('tiles', 'ana'));
     expect(world?.map.entrances ?? []).toEqual([]);
     expect(world?.map.locks).toMatchObject([{ icon: 'castle' }, { icon: 'number', label: '3' }]);
     editScene(memory, 'World', (scene) => { scene.state.objects.fog['fog-1'] = rectangle(0, 0, 60, 60); });
-    const fogged = await settled(() => worldMaps(memory, recordingStore()).get('tiles', 'ana'));
+    const covered = worldMaps(memory, recordingStore());
+    const fogged = await settled(() => covered.get('tiles', 'ana'));
     expect(fogged?.map.locks).toMatchObject([{ icon: 'castle' }]);
   });
 

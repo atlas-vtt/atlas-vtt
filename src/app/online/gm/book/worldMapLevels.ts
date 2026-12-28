@@ -166,9 +166,10 @@ function signsOf(reached: Reached, on?: string): PlacedSign[] {
 /** The name a map shows under a pin, as a field to spread. */
 const nameOf = ({ shownName }: { readonly shownName?: string }): { name?: string } => (shownName === undefined ? {} : { name: shownName });
 
-/** A map's closed ways that lie on its image where players see it, as shares of it. */
-function locksOf(reached: Reached): { locks?: MapLock[] } {
-  const locks = (reached.level.locks ?? []).flatMap((lock): MapLock[] => {
+/** A map's closed ways that lie on its image where players see it, as shares of it: those the GM closed, and those into maps players cannot be sent (`unsent`), whose pins the GM shows all the same. */
+function locksOf(reached: Reached, unsent: (key: string) => boolean): { locks?: MapLock[] } {
+  const { level } = reached;
+  const locks = [...(level.locks ?? []), ...level.entrances.filter(({ to }) => to !== level.key && unsent(to))].flatMap((lock): MapLock[] => {
     const place = shareOf(lock, reached);
     return place === null ? [] : [{ ...place, ...(lock.icon !== undefined && { icon: lock.icon }), ...(lock.label !== undefined && { label: lock.label }), ...nameOf(lock) }];
   }).slice(0, MAX_MAP_ENTRANCES);
@@ -213,11 +214,11 @@ function entrancesOf(reached: Reached, shown: ReadonlyMap<string, { readonly id:
 /**
  * The world map one page is sent (`look`), with every map its GM's pins lead into that the page
  * reaches: each map once, by the id `ids` names for its asset, however many entrances lead to it,
- * so a pin back to a map the path already holds leads back. A map without an image is left out with
- * every entrance into it; null when the world map itself has none; undefined while an image or a
+ * so a pin back to a map the path already holds leads back. A map without an image, or past the
+ * most a book holds, is left out, and every entrance into it is a closed way; null when the world map itself has none; undefined while an image or a
  * veil's art is read. A map whose players' view hides anything goes with its veil to a page that
  * draws one, its entrances, signs and quests that the viewer's view hides left out; to any other page
- * it is left out like a map without an image. The campaign's other world maps and a scene's other floors
+ * it is left out with every entrance into it. The campaign's other world maps and a scene's other floors
  * are among its maps, and `BookMapOrder` says how they lie beside each other. Its readable pins come beside it, for `WorldMapSigns`,
  * and the places its quest pins give, for `QuestPlaces`.
  */
@@ -244,13 +245,16 @@ export function worldMapOf(tree: WorldMapTree, ids: ReadonlyMap<string, string>,
     const art = arts.get(reached);
     return reached.veil === undefined || art === undefined ? {} : { veil: bookVeilOf(reached.veil, look.fogEdge, art) };
   };
+  // A page that draws no veils is told nothing of the veiled maps it is not handed
+  const veiled = new Set(look.veils === undefined ? tree.levels.flatMap(({ key, veil }) => (veil === undefined ? [] : [key])) : []);
+  const unsent = (key: string): boolean => !shown.has(key) && !veiled.has(key);
   const [root, ...nested] = levels;
   const rootId = root === undefined ? undefined : shown.get(root.level.key)?.id;
   if (root === undefined || rootId === undefined) return null;
   const paths = new Map([[root.image.image.hash, root.level.image]]);
   const maps: BookNestedMap[] = [];
   const room = new DrawingRoom();
-  const own = { ...locksOf(root), ...drawingsOf(root, room) };
+  const own = { ...locksOf(root, unsent), ...drawingsOf(root, room) };
   const signs = signsOf(root);
   const questPlaces = new Map<string, PlacedQuest>();
   placeQuests(questPlaces, root);
@@ -259,7 +263,7 @@ export function worldMapOf(tree: WorldMapTree, ids: ReadonlyMap<string, string>,
     const named = shown.get(level.key);
     if (named === undefined) continue;
     paths.set(image.image.hash, level.image);
-    maps.push({ id: named.id, title: named.title, image: image.image, width: image.width, height: image.height, entrances: entrancesOf(reached, shown), ...locksOf(reached), ...drawingsOf(reached, room), ...veilOf(reached) });
+    maps.push({ id: named.id, title: named.title, image: image.image, width: image.width, height: image.height, entrances: entrancesOf(reached, shown), ...locksOf(reached, unsent), ...drawingsOf(reached, room), ...veilOf(reached) });
     signs.push(...signsOf(reached, named.id));
     placeQuests(questPlaces, reached, named.id);
   }

@@ -1,6 +1,7 @@
-import type { App } from 'obsidian';
+import { TFile, type App } from 'obsidian';
 import type { CampaignService } from '../campaigns/CampaignService';
 import { AssetService, type Asset } from './AssetService';
+import { isVideoMapPath } from '../pixi/mosaicCanvas/video/videoMapFiles';
 import { coverCandidates } from './collectionBundle/collectionCover';
 import { sceneThumbnailPath } from './assetBelongings';
 
@@ -12,6 +13,13 @@ export async function worldMapArtwork(app: App, asset: Asset): Promise<string | 
   const thumbnail = asset.type === 'scene' && asset.data?.mapPath ? sceneThumbnailPath(asset.data.mapPath) : null;
   const [candidate] = await coverCandidates(app, [asset]);
   return candidate === undefined || candidate.sourcePath === thumbnail ? null : candidate.sourcePath;
+}
+
+/** What players are shown of a map or scene in their Map section: its artwork, or the video of an animated map, of which they are sent a still. `background`: what the scene's file shows. */
+export async function bookMapArtwork(app: App, asset: Asset, background?: unknown): Promise<string | null> {
+  const shown = asset.type === 'map' ? asset.mapFilePath : background;
+  if (typeof shown === 'string' && isVideoMapPath(shown) && app.vault.getAbstractFileByPath(shown) instanceof TFile) return shown;
+  return worldMapArtwork(app, asset);
 }
 
 /**

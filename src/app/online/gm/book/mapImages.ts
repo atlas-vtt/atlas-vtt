@@ -66,8 +66,10 @@ export class MapImages {
   get(path: string, form: MapForm = 'tiles'): MapImage | null | undefined {
     const stat = this.ports.stat(path);
     if (stat === null) return this.none(path, form, 'missing');
+    // Of an animated map a still is sent, whatever its video weighs
+    const fileSize = isVideoMapPath(path) ? 0 : stat.size;
     // An image larger than the store keeps one goes only as a pyramid, which `load` tells once it read the file.
-    if (stat.size > ASSET_CAPS.image && form === 'whole') return null;
+    if (fileSize > ASSET_CAPS.image && form === 'whole') return null;
     const key = `${stat.mtime}\n${stat.size}`;
     let file = this.known.get(path);
     if (file?.key !== key) {
@@ -79,7 +81,7 @@ export class MapImages {
     if (last !== undefined) return typeof last === 'string' ? this.none(path, form, last) : this.found(path, form, last);
     const asked = file;
     asked.forms.set(form, 'reading');
-    void this.load(path, form, stat.size).then((image) => {
+    void this.load(path, form, fileSize).then((image) => {
       if (this.known.get(path) !== asked) return;
       asked.forms.set(form, image);
       this.ports.read();
