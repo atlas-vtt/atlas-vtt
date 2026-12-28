@@ -17,11 +17,13 @@ export function onlyPlacesDiffer(previous: Readonly<Tokens>, next: Readonly<Toke
   if (known?.has(next)) return true;
   const ids = Object.keys(next);
   if (ids.length !== Object.keys(previous).length) return false;
+  let immutable = Object.isFrozen(previous) && Object.isFrozen(next);
   for (const id of ids) {
     const before = previous[id];
     const after = next[id];
     if (before === after) continue;
     if (!before || !after) return false;
+    immutable &&= Object.isFrozen(before) && Object.isFrozen(after);
     // Immer keeps the order of a token's fields; fields in another order count as a change.
     const was: [string, unknown][] = Object.entries(before);
     const now: [string, unknown][] = Object.entries(after);
@@ -32,7 +34,7 @@ export function onlyPlacesDiffer(previous: Readonly<Tokens>, next: Readonly<Toke
       if (key !== keyBefore || (value !== valueBefore && key !== 'x' && key !== 'y')) return false;
     }
   }
-  if (Object.isFrozen(previous) && Object.isFrozen(next)) {
+  if (immutable) {
     if (known) known.add(next);
     else moves.set(previous, new WeakSet([next]));
   }
