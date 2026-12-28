@@ -3,13 +3,93 @@ import { TFile, normalizePath, type App } from 'obsidian';
 import { AssetService, type TokenAsset } from './AssetService';
 import { AssetRegistrationUncertainError } from './assetRegistrationRecovery';
 import { t } from '../i18n';
-import { requireResolvedBestiary, statblockImportCandidate, statblockLookup, type StatblockImportCandidate, type StatblockLookup } from './statblockImportCandidates';
+import {
+  allLayouts,
+  defaultLayout,
+  getFantasyStatblocksApi,
+  type FantasyStatblocksApi,
+  type FantasyStatblocksCreature,
+} from './FantasyStatblocksService';
+import {
+  candidateFromParsed,
+  parseStatblockNote,
+  requireResolvedBestiary,
+  statblockImportCandidate,
+  statblockLookup,
+  type NativeTemplateRead,
+  type ParsedStatblockNote,
+  type StatblockImportCandidate,
+  type StatblockLookup,
+} from './statblockImportCandidates';
+import { cachedFrontmatter, type FrontmatterRecord } from '../statblocks/notes/statblockSource';
+import { TemplateLibrary } from '../statblocks/library/TemplateLibrary';
+import type { StatblockLayout } from '../react/components/statblock/statblockTypes';
 import { saveConvertedToken } from './convertedToken';
 import { vaultImageFile } from '../packages/components/asset-manager/token-creator/vaultImageFile';
 import type { ProcessedImage } from '../imageProcessing/imageProcessing';
 import { convertTokenArt } from '../packages/components/asset-manager/token-creator/tokenImages';
 import { workSlices } from '../utils/workSlices';
 import { REFRESH_ASSETS } from './assetEvents';
+
+interface BestiarySnapshot {
+  api: FantasyStatblocksApi | null;
+  creatures: readonly FantasyStatblocksCreature[];
+  layouts: readonly StatblockLayout[] | null;
+  defaultLayout: StatblockLayout | null;
+}
+
+interface CachedNoteEntry {
+  mtime: number;
+  size: number;
+  frontmatter: FrontmatterRecord | undefined;
+  templateRead?: NativeTemplateRead;
+  bestiaryCreature?: FantasyStatblocksCreature;
+  usesFantasy: boolean;
+  parsed: ParsedStatblockNote | null;
+}
+
+interface AppScanCache {
+  bestiary: BestiarySnapshot | null;
+  /** Keyed by normalized markdown path; pruned to the vault's current markdown files after each completed scan. */
+  notes: Map<string, CachedNoteEntry>;
+}
+
+/** Notes checked concurrently during a scan so cold disk reads overlap without starving the main thread. */
+const SCAN_CONCURRENCY = 8;
+
+const scanCaches = new WeakMap<App, AppScanCache>();
+
+function scanCacheFor(app: App): AppScanCache {
+  let cache = scanCaches.get(app);
+  if (!cache) {
+    cache = { bestiary: null, notes: new Map() };
+    scanCaches.set(app, cache);
+  }
+  return cache;
+}
+
+/** Drops cached note parses for `app` so the next scan reads every markdown note from scratch. */
+export function clearStatblockScanCache(app: App): void {
+  scanCaches.delete(app);
+}
+
+function sameBestiarySnapshot(a: BestiarySnapshot | null, b: BestiarySnapshot): boolean {
+  if (!a || a.api !== b.api || a.defaultLayout !== b.defaultLayout) return false;
+  if (a.creatures.length !== b.creatures.length) return false;
+  for (let i = 0; i < a.creatures.length; i++) if (a.creatures[i] !== b.creatures[i]) return false;
+  if (a.layouts === b.layouts) return true;
+  if (!a.layouts || !b.layouts || a.layouts.length !== b.layouts.length) return false;
+  for (let i = 0; i < a.layouts.length; i++) if (a.layouts[i] !== b.layouts[i]) return false;
+  return true;
+}
+
+function cacheEntryValid(app: App, file: TFile, entry: CachedNoteEntry, bestiaryCreature: FantasyStatblocksCreature | undefined): boolean {
+  if (file.stat.mtime <= 0 || entry.mtime !== file.stat.mtime || entry.size !== file.stat.size) return false;
+  if (entry.frontmatter !== cachedFrontmatter(app, file)) return false;
+  if (entry.bestiaryCreature !== bestiaryCreature) return false;
+  if (entry.templateRead && TemplateLibrary.forApp(app).get(entry.templateRead.id) !== entry.templateRead.template) return false;
+  return true;
+}
 
 export interface StatblockImportItem {
   path: string;
@@ -53,21 +133,76 @@ export class StatblockTokenImportService {
       ? (collections.find((entry) => entry.id.toLowerCase() === collection.toLowerCase()) ?? collections.find((entry) => entry.name === collection))?.id ?? collection
       : undefined;
     const lookup = statblockLookup(tokens, bestiary, { ...(destination !== undefined && { collection: destination }), collections });
+    const cache = scanCacheFor(this.app);
+    const snapshot: BestiarySnapshot = {
+      api: getFantasyStatblocksApi(),
+      creatures: bestiary,
+      layouts: allLayouts(this.app),
+      defaultLayout: defaultLayout(this.app),
+    };
+    if (!sameBestiarySnapshot(cache.bestiary, snapshot)) {
+      for (const [cachedPath, entry] of cache.notes) {
+        if (entry.usesFantasy) cache.notes.delete(cachedPath);
+      }
+      cache.bestiary = snapshot;
+    }
     const candidates: StatblockImportCandidate[] = [];
     const files = this.app.vault.getMarkdownFiles();
-    const pause = workSlices();
-    for (const [index, file] of files.entries()) {
-      await pause();
-      if (signal?.aborted) break;
-      onProgress?.(index, files.length);
-      try {
-        const row = await statblockImportCandidate(this.app, file, lookup);
-        if (row) candidates.push(row);
-      } catch {
-        // Only report recognized notes; unrelated unreadable files are not import candidates.
-        if (lookup.creatures.has(file.path)) {
-          candidates.push({ path: file.path, name: file.basename, status: 'conflict', detail: t('sbToken.readFailed') });
+    const seen = new Set<string>();
+    const slice = workSlices();
+    let yielding: Promise<void> | null = null;
+    const pause = (): Promise<void> | undefined => {
+      if (yielding) return yielding;
+      const turn = slice();
+      if (!turn) return undefined;
+      yielding = turn.finally(() => { yielding = null; });
+      return yielding;
+    };
+    let nextIndex = 0;
+    let done = 0;
+    const scanWorker = async (): Promise<void> => {
+      for (;;) {
+        await pause();
+        if (signal?.aborted) return;
+        const index = nextIndex++;
+        if (index >= files.length) return;
+        const file = files[index]!;
+        const path = normalizePath(file.path);
+        seen.add(path);
+        const bestiaryCreature = lookup.creatures.get(path);
+        const cached = cache.notes.get(path);
+        if (cached && cacheEntryValid(this.app, file, cached, bestiaryCreature)) {
+          if (cached.parsed) candidates.push(candidateFromParsed(this.app, cached.parsed, lookup));
+          onProgress?.(++done, files.length);
+          continue;
         }
+        try {
+          const read = await parseStatblockNote(this.app, file, lookup);
+          if (file.stat.mtime > 0) {
+            cache.notes.set(path, {
+              mtime: file.stat.mtime,
+              size: file.stat.size,
+              frontmatter: cachedFrontmatter(this.app, file),
+              ...(read.templateRead && { templateRead: read.templateRead }),
+              ...(bestiaryCreature && { bestiaryCreature }),
+              usesFantasy: read.usesFantasy,
+              parsed: read.parsed,
+            });
+          }
+          if (read.parsed) candidates.push(candidateFromParsed(this.app, read.parsed, lookup));
+        } catch {
+          // Only report recognized notes; unrelated unreadable files are not import candidates.
+          if (lookup.creatures.has(path)) {
+            candidates.push({ path, name: file.basename, status: 'conflict', detail: t('sbToken.readFailed') });
+          }
+        }
+        onProgress?.(++done, files.length);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(SCAN_CONCURRENCY, files.length) }, scanWorker));
+    if (!signal?.aborted) {
+      for (const path of cache.notes.keys()) {
+        if (!seen.has(path)) cache.notes.delete(path);
       }
     }
     return candidates.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));

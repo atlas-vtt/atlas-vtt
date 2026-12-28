@@ -7,6 +7,9 @@ import type { BestiaryLookup } from '../creatures/linkedCreature';
 import { tokenSizeFromStatblock } from '../pixi/token-renderer/tokenSizing';
 import { statblockSourceOf } from '../statblocks/notes/statblockSource';
 import { readStatblock } from '../statblocks/resolve/readStatblock';
+import { TemplateLibrary } from '../statblocks/library/TemplateLibrary';
+import type { LibraryTemplate } from '../statblocks/model/resolvedTypes';
+import type { TemplateId } from '../statblocks/model/templateTypes';
 import { STATBLOCK_IMAGE_KEYS, type StatblockImageKey } from './statblockImageKeys';
 import { formatList, t } from '../i18n';
 import { isVaultImage } from '../utils/vaultImage';
@@ -134,30 +137,66 @@ export function statblockLookup(
   };
 }
 
-/**
- * The import row of a note, read by the resolver: its layout column names the template or
- * Fantasy Statblocks layout it renders with. Identity is always the note path; a matching
- * basename is not proof of a statblock.
- */
-export async function statblockImportCandidate(app: App, file: TFile, lookup: StatblockLookup): Promise<StatblockImportCandidate | null> {
+/** The template a native statblock was resolved with, so a cached scan detects template edits. */
+export interface NativeTemplateRead {
+  id: TemplateId;
+  template: LibraryTemplate | null;
+}
+
+/** Note-level fields read from a statblock note, independent of library tokens, destination collection, and vault images. */
+export interface ParsedStatblockNote {
+  path: string;
+  name: string;
+  layoutName: string;
+  resolved: boolean;
+  imageRef?: string;
+  size?: number;
+}
+
+/** Result of reading one note: `parsed` is null when the note defines no statblock. */
+export interface NoteStatblockRead {
+  parsed: ParsedStatblockNote | null;
+  templateRead?: NativeTemplateRead;
+  /** True when Fantasy Statblocks' bestiary or layouts took part in reading this note. */
+  usesFantasy: boolean;
+}
+
+/** Reads a single note's statblock without touching library tokens or checking whether the referenced artwork exists. */
+export async function parseStatblockNote(app: App, file: TFile, lookup: StatblockLookup): Promise<NoteStatblockRead> {
   const path = normalizePath(file.path);
-  if (!lookup.creatures.has(path) && !(await statblockSourceOf(app, file))) return null;
+  const source = await statblockSourceOf(app, file);
+  if (!source && !lookup.creatures.has(path)) return { parsed: null, usesFantasy: false };
   const statblock = await readStatblock(app, path, lookup.bestiary);
   const name = (statblock && statblockDisplayName(statblock.fields, statblock.meanings)) || file.basename;
-  const row = { path, name, layoutName: statblock?.lookName ?? t('sbImport.unspecified') };
+  const imageRef = statblock ? statblockImageField(statblock.fields)?.reference : undefined;
+  const size = statblock ? tokenSizeFromStatblock(statblock.fields, statblock.meanings) : undefined;
+  // The template as it is now: read after the statblock, which waits for the library to load.
+  const id = source?.kind === 'atlas' ? source.templateId : null;
+  return {
+    parsed: {
+      path, name, layoutName: statblock?.lookName ?? t('sbImport.unspecified'), resolved: statblock !== null,
+      ...(imageRef !== undefined && { imageRef }),
+      ...(size !== undefined && { size }),
+    },
+    ...(id !== null && { templateRead: { id, template: TemplateLibrary.forApp(app).get(id) } }),
+    usesFantasy: id === null,
+  };
+}
+
+/** Derives a row's current import status, linked collections, and artwork path from live tokens and vault files. */
+export function candidateFromParsed(app: App, parsed: ParsedStatblockNote, lookup: StatblockLookup): StatblockImportCandidate {
+  const { path, name, layoutName, resolved, imageRef, size } = parsed;
+  const row = { path, name, layoutName };
   const linked = lookup.tokens.get(path) ?? [];
   const existing = lookup.collection !== undefined
     ? linked.find((token) => sameCollection(token.collection, lookup.collection!))
     : linked[0];
   if (existing) return { ...row, status: 'imported', detail: t('sbCandidate.imported'), imagePath: existing.imagePath, showRing: existing.showRing !== false };
-  if (!statblock) return { ...row, status: 'conflict', detail: t('sbCandidate.unresolved') };
-  const { fields, meanings } = statblock;
-  const image = statblockImageField(fields)?.reference;
-  if (!image) return { ...row, status: 'missing-image', detail: t('sbCandidate.noImage') };
-  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(image)) return { ...row, status: 'remote-image', detail: t('sbCandidate.remote') };
-  const imageFile = localTokenArt(app, image, path);
+  if (!resolved) return { ...row, status: 'conflict', detail: t('sbCandidate.unresolved') };
+  if (!imageRef) return { ...row, status: 'missing-image', detail: t('sbCandidate.noImage') };
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(imageRef)) return { ...row, status: 'remote-image', detail: t('sbCandidate.remote') };
+  const imageFile = localTokenArt(app, imageRef, path);
   if (!imageFile) return { ...row, status: 'missing-image', detail: t('sbCandidate.missingImage') };
-  const size = tokenSizeFromStatblock(fields, meanings);
   const otherCollections = lookup.collection !== undefined ? collectionNamesOf(linked, lookup.collectionNames) : [];
   const detail = otherCollections.length > 0
     ? t('sbCandidate.inOtherCollection', { collections: formatList(otherCollections) })
@@ -170,4 +209,14 @@ export async function statblockImportCandidate(app: App, file: TFile, lookup: St
     ...(size !== undefined && { size }),
     ...(otherCollections.length > 0 && { otherCollections }),
   };
+}
+
+/**
+ * The import row of a note, read by the resolver: its layout column names the template or
+ * Fantasy Statblocks layout it renders with. Identity is always the note path; a matching
+ * basename is not proof of a statblock.
+ */
+export async function statblockImportCandidate(app: App, file: TFile, lookup: StatblockLookup): Promise<StatblockImportCandidate | null> {
+  const { parsed } = await parseStatblockNote(app, file, lookup);
+  return parsed ? candidateFromParsed(app, parsed, lookup) : null;
 }
