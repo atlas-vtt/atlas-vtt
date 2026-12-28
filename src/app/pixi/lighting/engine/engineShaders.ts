@@ -1,6 +1,5 @@
 import { defaultFilterVert } from 'pixi.js';
 import type { PictureChoice } from '../../../lighting/graphicsSettings';
-import { FULLSCREEN_VERTEX } from './glsl';
 import { capsuleFieldFragment, capsuleFieldVertex } from './capsuleFieldShader';
 import { cascadeFragment, cascadeVertex, emissionFragment, resolveFragment } from './cascadeShaders';
 import { compositeFragmentFor } from './compositeShader';
