@@ -19,6 +19,8 @@ import type { TokenPreview } from './types';
 export const MAX_PREP_CARDS = 64;
 export const MAX_PREP_BYTES = 32 * 1024 * 1024;
 export const PREP_CONCURRENCY = 8;
+/** What a part counts for while it is made and its size is not known: a converted picture of a token. */
+const RESERVED_BYTES = 256 * 1024;
 export const PREP_INITIAL_DELAY_MS = 100;
 export const PREP_EDIT_REST_MS = 180;
 
@@ -91,7 +93,6 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
     for (const id of [...this.entries.keys()]) if (!live.has(id)) this.removeEntry(id);
 
     const maxCards = this.limits.maxCards ?? MAX_PREP_CARDS;
-    let eligible = 0;
     for (const preview of previews) {
       const entry = this.entries.get(preview.id);
       if (preview.file === null || preview.isOptimizing || preview.refused !== undefined) { if (entry) this.removeEntry(preview.id); continue; }
@@ -104,10 +105,9 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
         this.dropStale(entry, preview, preview.file, framed, cutPaper, choice, ring);
         if (entry.lastSignature !== signature) { entry.lastSignature = signature; this.schedule(preview.id, entry, this.limits.editRestMs ?? PREP_EDIT_REST_MS); }
         else if (!paused && this.needsWork(entry, preview, preview.file, framed, cutPaper, choice, ring)) this.enqueue(preview.id);
-        eligible++;
         continue;
       }
-      if (eligible++ >= maxCards) continue;
+      if (this.entries.size >= maxCards) continue;
       const created: CardEntry = { crop: null, whole: null, vellum: null, lastSignature: signature, timer: null };
       this.entries.set(preview.id, created);
       this.schedule(preview.id, created, this.limits.initialDelayMs ?? PREP_INITIAL_DELAY_MS);
@@ -194,14 +194,14 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
     }
   }
 
-  private startSlot<T>(entry: CardEntry, field: 'crop' | 'whole' | 'vellum', key: string, sizeOf: (value: T) => number, run: (signal: AbortSignal) => Promise<T>, swallow: T | undefined): Promise<T> {
+  private startSlot<T>(entry: CardEntry, field: 'crop' | 'whole' | 'vellum', key: string, sizeOf: (value: T) => number, run: (signal: AbortSignal) => Promise<T>, swallow: T | undefined, reserved = RESERVED_BYTES): Promise<T> {
     this.clearSlot(entry, field);
     const controller = new AbortController();
     const slot: Slot<T> = {
-      key, controller, settled: false, bytes: 0,
+      key, controller, settled: false, bytes: reserved,
       promise: run(controller.signal).then((value) => {
         slot.settled = true;
-        if (entry[field] === slot) { slot.bytes = sizeOf(value); this.bytes += slot.bytes; }
+        if (entry[field] === slot) { this.bytes += sizeOf(value) - slot.bytes; slot.bytes = sizeOf(value); }
         return value;
       }, (error: unknown) => {
         slot.settled = true;
@@ -211,6 +211,7 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
       }),
     };
     slot.promise.catch(() => undefined);
+    this.bytes += reserved;
     (entry as Record<'crop' | 'whole' | 'vellum', Slot<unknown> | null>)[field] = slot;
     return slot.promise;
   }
@@ -239,14 +240,16 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
       : this.startSlot<WholeArt | null>(entry, 'whole', wKey, (w) => w?.bytes.byteLength ?? 0, (sig) => (kept ? Promise.resolve(null) : convertWholeArt(file, sig, resolvedCut, true)), null);
 
     let cropPromise: Promise<PreparedCropBytes | undefined> = Promise.resolve(undefined);
-    if (this.bytes < maxBytes) {
+    // Kept art is saved as the file it is: nothing of it is made ahead, and its bytes are not held twice.
+    const crop = framed ? RESERVED_BYTES : Math.max(RESERVED_BYTES, file.size);
+    if (!kept && this.bytes + crop <= maxBytes) {
       const cKey = cropSaveKey(file, preview, framed, resolvedCut);
-      const custom = !kept && needsCustomCrop(preview, framed, resolvedCut, this.optimizedKindOf(preview.id));
+      const custom = needsCustomCrop(preview, framed, resolvedCut, this.optimizedKindOf(preview.id));
       cropPromise = entry.crop?.key === cKey
         ? entry.crop.promise
         : this.startSlot<PreparedCropBytes>(entry, 'crop', cKey, (c) => processedBytes(c.processed), async (sig) => {
-          if (kept || !custom) {
-            const optimized = await this.optimizedOf(preview.id, kept || !framed ? 'whole' : 'default-crop');
+          if (!custom) {
+            const optimized = await this.optimizedOf(preview.id, framed ? 'default-crop' : 'whole');
             if (!optimized) throw new Error('No optimized preview');
             return bufferProcessed(optimized);
           }
@@ -254,14 +257,13 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
             ? await optimizeUpload(file, 'token', { signal: sig, thumbnail: true, background: true })
             : await cropTokenImage(file, preview.imageScale, preview.imagePosition, sig, true, framed, resolvedCut, false);
           return bufferProcessed(result);
-        }, undefined);
+        }, undefined, crop);
     }
 
     const vellumTask = wholePromise.then(async (whole) => {
       if (!stillCurrent() || this.paused || this.bytes >= maxBytes) return;
       const vKey = vellumSaveKey(file, preview, framed, resolvedCut, choice, ring);
       if (!vKey || !choice || entry.vellum?.key === vKey) return;
-      const sourceKey = this.app ? cardSource(this.app, preview, defaults)?.key ?? null : null;
       let artStill: { still: Blob; moving: boolean; size?: { width: number; height: number } } | null = null;
       if (whole) artStill = { still: new Blob([whole.bytes]), moving: false, size: { width: whole.width, height: whole.height } };
       else if (kept) {
@@ -274,7 +276,7 @@ export class CreatorSavePreparation implements PreparedSaveLookup {
       const look = { ...preview.look, ...(lookArt && { art: lookArt }) };
       await this.startSlot<PaintedSavedVellum | null>(entry, 'vellum', vKey, (v) => v?.bytes.byteLength ?? 0, (sig) =>
         paintSavedVellum(defaults, { look: Object.keys(look).length > 0 ? look : undefined, showRing: framed, name: preview.name, art: artStill }, choice, {
-          signal: sig, behind: true, ...(artStill.size && { artSize: artStill.size }), sourceKey, sourceFile: file, cutPaper: resolvedCut,
+          signal: sig, behind: true, ...(artStill.size && { artSize: artStill.size }), sourceFile: file, cutPaper: resolvedCut,
         }), null);
     });
     await Promise.all([vellumTask, cropPromise.catch(() => undefined)]);

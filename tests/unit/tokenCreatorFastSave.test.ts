@@ -6,6 +6,7 @@ import { saveTokenPreviews } from '../../src/app/packages/components/asset-manag
 import { CreatorSavePreparation } from '../../src/app/packages/components/asset-manager/token-creator/savePreparation';
 import type { TokenPreview } from '../../src/app/packages/components/asset-manager/token-creator/types';
 import { ringDefaultsOf } from '../../src/app/ringPanel/cardFrame';
+import { holdPicture } from '../../src/app/ringPanel/heldPictures';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
 const mocks = vi.hoisted(() => ({
@@ -23,6 +24,7 @@ vi.mock('../../src/app/packages/components/asset-manager/token-creator/tokenImag
 vi.mock('../../src/app/imageProcessing/imageProcessing', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../src/app/imageProcessing/imageProcessing')>(),
   renderVellumImage: mocks.vellum,
+  optimizeImage: async (source: Blob) => ({ image: source, thumbnail: null, preview: null, sourcePreview: null }),
   readArtSurface: async () => {
     const mask = { width: 1, height: 1, alpha: new Uint8Array([mocks.surface === 'see-through' ? 0 : 255]) };
     return { surface: mocks.surface, copy: new Blob(), masks: { size: { width: 1, height: 1 }, alpha: mask, cut: mocks.surface === 'paper' ? { ...mask, alpha: new Uint8Array([0]) } : null } };
@@ -298,5 +300,69 @@ describe('fast Create tokens save', () => {
     expect(mocks.vellum).toHaveBeenCalledTimes(1);
     const savedZoomed = (await assetService.getTokenAssets()).find((t: TokenAsset) => t.name === 'ZoomedOut');
     expect(savedZoomed?.look?.background).toMatchObject({ vellum: true, auto: true });
+  });
+
+  it('stores a background several cards share again for the next card after a write of it failed', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:held-moss');
+    const picture = holdPicture(new File([new Uint8Array([1])], 'moss.png', { type: 'image/png' }));
+    const { app, assetService } = setup();
+    const createBinary = app.vault.createBinary.bind(app.vault);
+    let refused = 0;
+    app.vault.createBinary = vi.fn(async (path: string, data: ArrayBuffer) => {
+      if (path.includes('moss') && refused++ === 0) throw new Error('Disk busy');
+      return createBinary(path, data);
+    });
+    const saved = await saveTokenPreviews({
+      app, assetService, mode: 'token', previews: Array.from({ length: 6 }, (_, i) => card(`Shared ${i}`, { look: { background: { picture } } })), collection: 'Default', tags: [],
+      waitForOptimized: async () => defaultConverted,
+    });
+    expect(saved).toBe(5);
+    const pictures = new Set((await assetService.getTokenAssets()).map(({ look }) => (look?.background as { picture: string }).picture));
+    expect(pictures.size).toBe(1);
+    expect(app.vault.getAbstractFileByPath([...pictures][0]!)).toBeInstanceOf(TFile);
+  });
+
+  it('reads one large upload at a time', async () => {
+    const { app, assetService } = setup();
+    let reading = 0;
+    let peak = 0;
+    const image = { ...makeBlob([1]), arrayBuffer: async () => { peak = Math.max(peak, ++reading); await new Promise((resolve) => setTimeout(resolve, 5)); reading--; return new Uint8Array([1]).buffer; } } as Blob;
+    const previews = Array.from({ length: 4 }, (_, i) => {
+      const file = new File([new Uint8Array([1])], `River ${i}.webm`, { type: 'video/webm' });
+      Object.defineProperty(file, 'size', { value: 200 * 1024 * 1024 });
+      return card(`River ${i}`, { file, showRing: false });
+    });
+    expect(await saveTokenPreviews({ app, assetService, mode: 'map', previews, collection: 'Default', tags: [], waitForOptimized: async () => ({ ...defaultConverted, image }) })).toBe(4);
+    expect(peak).toBe(1);
+  });
+
+  it('paints chosen vellum behind art that is read as opaque and has a small hole', async () => {
+    mocks.surface = 'opaque';
+    const { app, assetService } = setup();
+    await saveTokenPreviews({
+      app, assetService, mode: 'token', previews: [card('Holed', { look: { background: { picture: '', vellum: '#335577' } } as never })], collection: 'Default', tags: [],
+      waitForOptimized: async () => defaultConverted,
+    });
+    expect(mocks.vellum).toHaveBeenCalledTimes(1);
+  });
+
+  it('prepares no more cards than its limit when the first ones are still converting, and holds no bytes of art that is kept as it is', async () => {
+    const { app } = setup();
+    const defaults = ringDefaultsOf(app);
+    const prep = new CreatorSavePreparation(app, async () => defaultConverted, () => 'default-crop', { maxCards: 4, initialDelayMs: 0, editRestMs: 0 });
+    const cards = Array.from({ length: 10 }, (_, i) => card(`Late ${i}`, { isOptimizing: i < 3 }));
+    prep.sync(cards, false, defaults);
+    prep.sync(cards.map((each) => ({ ...each, isOptimizing: false })), false, defaults);
+    expect(prep.preparedCount).toBe(4);
+    prep.dispose();
+
+    const buffered = vi.fn(async () => new ArrayBuffer(8));
+    const video = new File([new Uint8Array([1])], 'Wisp.webm', { type: 'video/webm' });
+    const kept = new CreatorSavePreparation(app, async () => ({ ...defaultConverted, image: { size: 8 * 1024 * 1024, arrayBuffer: buffered } as unknown as Blob }), () => 'whole', { initialDelayMs: 0, editRestMs: 0 });
+    kept.sync([card('Wisp', { file: video, showRing: false })], false, defaults);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(buffered).not.toHaveBeenCalled();
+    expect(kept.totalBytes).toBeLessThan(1024 * 1024);
+    kept.dispose();
   });
 });

@@ -107,7 +107,10 @@ function workerPool(): ImageWorkerPool {
 
 /** Stops the workers; called when the plugin unloads. */
 export function disposeImageProcessing(): void {
-  disposed = true; pool?.dispose(); pool = null; notifyImageProcessingDisposed();
+  disposed = true;
+  pool?.dispose();
+  pool = null;
+  notifyImageProcessingDisposed();
 }
 
 interface Raster {

@@ -57,22 +57,18 @@ export interface VellumSubject {
 }
 
 /**
- * True only when the art is guaranteed to have no alpha transparency (an opaque/uncut-paper reading or a JPEG upload)
- * and covers 100% of the ring's opening, so `renderVellum` would always measure `clear === 0` and discard the result.
+ * Whether the art fills the ring's opening and cannot be seen through, so `renderVellum` would find nothing clear and its
+ * vellum be thrown away. Only a JPEG says so by itself: a reading calls art opaque that has small holes.
  */
 async function isGuaranteedHiddenVellum(
   shown: ReturnType<typeof resolveShownLook>,
   art: Blob,
   artSize: { readonly width: number; readonly height: number } | null,
-  sourceKey: string | null,
   sourceFile: Blob | null,
   cutPaper: boolean,
 ): Promise<boolean> {
   if (cutPaper) return false;
-  const reading = sourceKey ? readingOf(sourceKey) : undefined;
-  const opaqueReading = reading !== undefined && reading !== null && reading.surface !== 'see-through';
-  const opaque = opaqueReading || (sourceFile !== null && (await imageHeader(sourceFile).catch(() => null))?.format === 'jpeg');
-  if (!opaque) return false;
+  if (sourceFile === null || (await imageHeader(sourceFile).catch(() => null))?.format !== 'jpeg') return false;
   const dimensions = artSize ?? await imageDimensions(art);
   if (!dimensions) return false;
   const frame = vellumFrame(shown, dimensions);
@@ -92,14 +88,13 @@ export async function paintSavedVellum(
     signal?: AbortSignal;
     behind?: boolean;
     artSize?: { readonly width: number; readonly height: number };
-    sourceKey?: string | null;
     sourceFile?: Blob | null;
     cutPaper?: boolean;
   } = {},
 ): Promise<PaintedSavedVellum | null> {
   if (!plan) return null;
   const shown = resolveShownLook({ look: subject.look, showRing: subject.showRing }, null, defaults.defaultRing, defaults.ringOf);
-  if (await isGuaranteedHiddenVellum(shown, subject.art.still, options.artSize ?? null, options.sourceKey ?? null, options.sourceFile ?? null, options.cutPaper ?? false)) {
+  if (await isGuaranteedHiddenVellum(shown, subject.art.still, options.artSize ?? null, options.sourceFile ?? null, options.cutPaper ?? false)) {
     return null;
   }
   const order = { seed: subject.name, artKey: subject.name, art: () => Promise.resolve(subject.art.still), shown, vellum: plan.vellum, moving: subject.art.moving };

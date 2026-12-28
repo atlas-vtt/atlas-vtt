@@ -12,6 +12,8 @@ export class HeldBatchPictures<R> {
   private store: HeldPictureStore;
   private readonly usersByPath = new Map<string, Set<string>>();
   private readonly pathsByPreview = new Map<string, Set<string>>();
+  /** The last look resolved or given up: one at a time, so a picture that failed for one preview is stored again for the next. */
+  private last: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly app: App, private readonly batch: ArtBatch<R>) {
     this.store = this.makeStore();
@@ -27,7 +29,21 @@ export class HeldBatchPictures<R> {
     this.pathsByPreview.clear();
   }
 
-  async resolve(previewId: string, look: TokenLook | undefined): Promise<TokenLook | undefined> {
+  resolve(previewId: string, look: TokenLook | undefined): Promise<TokenLook | undefined> {
+    return this.inTurn(() => this.storeFor(previewId, look));
+  }
+
+  release(previewId: string): Promise<void> {
+    return this.inTurn(() => this.giveUp(previewId));
+  }
+
+  private inTurn<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.last.then(task, task);
+    this.last = run.catch(() => undefined);
+    return run;
+  }
+
+  private async storeFor(previewId: string, look: TokenLook | undefined): Promise<TokenLook | undefined> {
     const resolved = await this.store.look(look);
     const background = resolved?.background;
     const before = look?.background && 'picture' in look.background ? look.background.picture : undefined;
@@ -43,7 +59,7 @@ export class HeldBatchPictures<R> {
     return resolved;
   }
 
-  async release(previewId: string): Promise<void> {
+  private async giveUp(previewId: string): Promise<void> {
     const used = this.pathsByPreview.get(previewId);
     if (!used) return;
     this.pathsByPreview.delete(previewId);

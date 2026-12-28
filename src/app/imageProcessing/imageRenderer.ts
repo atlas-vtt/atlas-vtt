@@ -50,7 +50,8 @@ async function decode(job: ImageJob): Promise<ImageBitmap | VideoFrame> {
   // The main thread refuses such a source before it gets here; a decoder asked anyway would end the process.
   if (scaledDecode && !decodable(scaledDecode.source)) throw new Error('The image is too large to decode.');
   try {
-    const mime = scaledDecode ? 'image/jpeg' : layout.kind === 'fit' && (format === 'png' || format === 'webp') ? `image/${format}` : null;
+    // Only for a derived small copy (`webpOnly`), of which a list asks for many at once: what an import stores is decoded as every view decodes it.
+    const mime = scaledDecode ? 'image/jpeg' : job.webpOnly && layout.kind === 'fit' && (format === 'png' || format === 'webp') ? `image/${format}` : null;
     if (mime) {
       const frame = await decodeWithImageDecoder(source, mime, scaledDecode?.decoded).catch(() => null);
       if (frame) {

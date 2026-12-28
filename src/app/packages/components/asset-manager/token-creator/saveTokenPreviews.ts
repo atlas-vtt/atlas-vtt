@@ -25,11 +25,15 @@ import type { PreparedSaveLookup } from './savePreparation';
 import type { SavedToken } from './tokenStatblocks';
 import { prebuildMosaicCanvasAt } from '../../../../pixi/mosaicCanvas/prebuildMosaicCanvas';
 import { showNotice } from '../../../../ui/notice';
+import { ByteGate } from '../../../../utils/byteGate';
+import { inPool } from '../../../../utils/inPool';
 import { primaryPath } from '../../../../services/vault-sync/assetFiles';
 import { REFRESH_ASSETS } from '../../../../services/assetEvents';
 
 /** Previews converted, painted and written side by side within a batch: bounds memory and vault I/O. */
 const SAVE_CONCURRENCY = 6;
+/** Bytes of the uploads being saved at one time. */
+const SAVE_BYTES = 64 * 1024 * 1024;
 
 export interface SaveTokenPreviewsOptions extends SaveImageContext {
   app: App;
@@ -186,7 +190,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
             ? { still: new Blob([whole.bytes]), moving: false }
             : { still: thumbnail ?? image, moving: video !== null || await isAnimatedImageFile(image).catch(() => false) };
           return paintSavedVellum(defaults, { look: previewLook, showRing: isFramed, name: preview.name, art }, vellumPlan, {
-            signal: conversion.signal, ...(whole && { artSize: whole }), sourceKey: cardSource(app, preview, defaults)?.key ?? null, sourceFile: file, cutPaper: cutOut,
+            signal: conversion.signal, ...(whole && { artSize: whole }), sourceFile: file, cutPaper: cutOut,
           });
         })()).catch((error: unknown) => {
           if (!conversion.signal.aborted) console.warn(`[Vellum] ${preview.name} is saved without its vellum:`, error);
@@ -253,28 +257,21 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
     }
   };
 
+  const gate = new ByteGate(SAVE_BYTES);
   options.onProgress?.(done, total);
   try {
     for (let offset = 0; offset < saveable.length; offset += REGISTER_BATCH) {
       if (options.signal?.aborted) break;
       const chunk = saveable.slice(offset, offset + REGISTER_BATCH);
-      const results = new Array<WrittenPreview | null>(chunk.length).fill(null);
-      let next = 0;
-      const worker = async (): Promise<void> => {
-        while (!options.signal?.aborted) {
-          const index = next++;
-          if (index >= chunk.length) return;
-          results[index] = await prepareAndWrite(chunk[index]!);
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(SAVE_CONCURRENCY, chunk.length) }, worker));
+      // Uploads can be videos of hundreds of megabytes, whose bytes a write holds: those take turns.
+      const results = await inPool(chunk, SAVE_CONCURRENCY, (preview) => gate.hold(preview.file.size, () => (options.signal?.aborted ? Promise.resolve(null) : prepareAndWrite(preview))));
       for (const written of results) if (written) batch.add(written);
       await register();
     }
   } finally {
     options.signal?.removeEventListener('abort', stopConversion);
     conversion.abort();
-    if (saved) app.workspace.trigger(REFRESH_ASSETS, { inMemory: true });
+    if (saved) app.workspace.trigger(REFRESH_ASSETS);
   }
   return saved;
 }
