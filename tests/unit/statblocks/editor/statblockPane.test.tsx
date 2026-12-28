@@ -130,6 +130,9 @@ describe('the statblock pane over a native note', () => {
     expect(chip.textContent).toContain('Couldn\'t save: Too long.');
     expect(chip.textContent).not.toContain('Changed in the note');
     expect(within(chip).queryByRole('button', { name: 'Keep mine' })).toBeNull();
+    // Answered, the reason goes everywhere it was said.
+    fireEvent.click(within(chip).getByRole('button', { name: 'Use the note\'s' }));
+    expect(screen.queryByText(/Couldn't save/)).toBeNull();
   });
 
   it('drops a conflict for the note\'s value without writing', async () => {

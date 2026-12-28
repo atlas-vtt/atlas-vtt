@@ -61,9 +61,21 @@ describe('the statblock pane\'s edge states', () => {
   });
 
   it('never writes into properties it cannot read, and says why', async () => {
-    const { result } = await pane({ frontmatter: null, problem: { line: 3, message: 'Bad indentation' } });
+    const { result, actions } = await pane({ frontmatter: null, problem: { line: 3, message: 'Bad indentation' } });
     expect(screen.getByText('Bad indentation')).toBeTruthy();
     expect(editableBlocks(result.container)).toBe(0);
+    // The panel hides them, so it offers the way to mend them.
+    fireEvent.click(screen.getByRole('button', { name: 'Show Properties' }));
+    expect(actions.showProperties).toHaveBeenCalledTimes(1);
+  });
+
+  it('says why another template could not be written, not that the note\'s template changed', async () => {
+    const { writer } = await pane({ frontmatter: { ...NATIVE, 'atlas-template': 'marsh-creature-k7m2qa' } });
+    writer.answer = (patches) => ({ applied: [], conflicts: [...patches], backend: 'editor', problem: 'Too long.' });
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a template' }));
+    fireEvent.click(screen.getAllByRole('option', { name: /Creature/ })[0]!);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Apply' })); });
+    expect(screen.getByText('Couldn\'t save: Too long.')).toBeTruthy();
   });
 
   it('keeps what a deleted note held on screen, read-only', async () => {
