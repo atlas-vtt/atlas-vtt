@@ -12,12 +12,12 @@ import type { Rgb } from './diceLook';
 /**
  * How the stage lights a face lying up: a gain per channel (its warm key and
  * fill), and the light a face gets even where its colour is black (the room's
- * reflection on a matte face). Fitted to the faces and numerals of every
- * built-in colour as `tests/gpu/diceNumeralContrast.gpu.test.ts` measures them,
+ * reflection on a matte face). Fitted to 28 swatches drawn on a d20 with
+ * the stage and pixel sampler from `diceNumeralContrast.gpu.test.ts`,
  * to within 0.006 of luminance.
  */
-const STAGE_GAIN: Rgb = [1.98, 1.98 * 0.96, 1.98 * 0.94];
-const STAGE_AMBIENT = 0.032;
+const STAGE_GAIN: Rgb = [1.954, 1.777, 1.598];
+const STAGE_AMBIENT = 0.045;
 /** three.js' ACES filmic tone mapping: its matrices in rows, and its curve, at an exposure of 1. */
 const ACES_IN = [[0.59719, 0.35458, 0.04823], [0.076, 0.90834, 0.01566], [0.0284, 0.13383, 0.83777]] as const;
 const ACES_OUT = [[1.60475, -0.53108, -0.07367], [-0.10208, 1.10813, -0.00605], [-0.00327, -0.07276, 1.07602]] as const;

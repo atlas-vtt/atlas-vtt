@@ -9,6 +9,7 @@ import type { TokenEntity } from '../../types';
 import type { InitiativeEntry } from '../../types/initiativeTypes';
 import type { ListedSide } from '../../initiative/sides';
 import { initiativeCardMenu, type CardMenuMode } from './initiativeCardMenu';
+import { anotherTurnOf } from '../../stores/initiativeEntries';
 import { entryToken } from '../../initiative/party';
 import { useMapConditions } from '../hooks/useMapConditions';
 import { combatantConditionsMenu } from './context-menu/combatantConditionsMenu';
@@ -52,6 +53,7 @@ export function useInitiativeCardMenu(inputs: CardMenuInputs): (event: React.Mou
   const delayInitiativeTurn = useAtlasStore((s) => s.delayInitiativeTurn);
   const actNowInInitiative = useAtlasStore((s) => s.actNowInInitiative);
   const updateInitiativeEntry = useAtlasStore((s) => s.updateInitiativeEntry);
+  const addToInitiative = useAtlasStore((s) => s.addToInitiative);
   const conditionDefinitions = useMapConditions();
 
   return useCallback((event: React.MouseEvent, entry: InitiativeEntry, cardElement: HTMLElement): void => {
@@ -61,6 +63,7 @@ export function useInitiativeCardMenu(inputs: CardMenuInputs): (event: React.Mou
       moveToFront: () => moveToFront(entry.id),
       moveToBack: () => moveToBack(entry.id),
       edit: () => edit(entry, cardElement),
+      addTurn: () => { addToInitiative(anotherTurnOf(entry)); },
       updateToken: (changes) => { if (entry.tokenId !== undefined) updateTokens([{ id: entry.tokenId, changes }]); },
       setSitsOut: (sitsOut) => setInitiativeSitsOut(entry.id, sitsOut),
       swapCard: (withId) => swapInitiativeCards(entry.id, withId),
@@ -72,5 +75,5 @@ export function useInitiativeCardMenu(inputs: CardMenuInputs): (event: React.Mou
       setHiddenFromPlayers: (hidden) => updateInitiativeEntry(entry.id, { hiddenFromPlayers: hidden ? true : undefined }),
     }, conditionDefinitions.length > 0 ? combatantConditionsMenu(store, conditionDefinitions, entry.id) : null);
     openContextMenuGlobal(entries, { x: event.clientX, y: event.clientY });
-  }, [store, view, tokens, bySides, sides, cards, fightRuns, roll, edit, preview, swapInitiativeCards, moveToFront, moveToBack, updateTokens, setInitiativeSitsOut, delayInitiativeTurn, actNowInInitiative, updateInitiativeEntry, conditionDefinitions]);
+  }, [store, view, tokens, bySides, sides, cards, fightRuns, roll, edit, preview, swapInitiativeCards, moveToFront, moveToBack, updateTokens, setInitiativeSitsOut, delayInitiativeTurn, actNowInInitiative, updateInitiativeEntry, addToInitiative, conditionDefinitions]);
 }

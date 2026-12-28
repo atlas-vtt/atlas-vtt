@@ -1,9 +1,9 @@
 import type { App as ObsidianApp } from 'obsidian';
-import type { ResourceDefinition } from '../../../../resources/resourceTypes';
 import type { TokenVision, TokenVisionDefaults } from '../../../../types/lightingTypes';
 import type { TokenInput } from '../../../../types/viewState';
-import { mapResources } from '../../../../resources/collectionResources';
+import { playedResources, resourceRules, type ResourceRules } from '../../../../resources/collectionResources';
 import { hitPointResource, rollHitDice, withRolledHitPoints } from '../../../../resources/joiningHitPoints';
+import { followedToken } from '../../../../resources/rulesFollowing';
 import { mapVisionDefaults } from '../../../../gameSystems/visionDefaults';
 import { collectionInitiativeRules } from '../../../../gameSystems/initiativeRules';
 import { rulesForMap } from '../../../../gameSystems/mapRules';
@@ -11,11 +11,12 @@ import { systemPresetsOf } from '../../../../services/mapCollectionRules';
 import { rulesLookup } from '../../../../services/mapRules';
 import { placementVision } from '../../../../creatures/placementVision';
 import { isPlayerCharacter } from '../../../../characters/playerCharacters';
+import { ringSwitchOf } from '../../../../tokenLooks/resolveLook';
 import { t } from '../../../../i18n';
 import { loadStatblockOverrides, type StatblockOverrides } from './statblockLoader';
 import type { SpawnContext, SpawnTarget } from './spawnTarget';
 
-export interface TokenSpawnData extends Omit<StatblockOverrides, 'hitDice'> {
+export interface TokenSpawnData extends Omit<StatblockOverrides, 'hitDice' | 'statblock'> {
   x: number;
   y: number;
   imagePath: string;
@@ -56,7 +57,8 @@ export interface TokenSourceRef {
 
 /** What the scene tokens join decides about them: its collection's resources, vision defaults and initiative rules. */
 export interface SpawnRules {
-  definitions: readonly ResourceDefinition[];
+  /** A token starts with its collection's, also while a campaign with a system of its own is played, whose rules it follows once it is there. */
+  resources: ResourceRules;
   visionDefaults: TokenVisionDefaults | undefined;
   /** Rolls a joining creature's hit points (`InitiativeRules.rollHitPoints`) with this stream; null keeps the statblock's. */
   hitPointRoll: (() => number) | null;
@@ -77,7 +79,7 @@ export async function resolveTokenSource(ctx: SpawnContext, ref: TokenSourceRef)
     name: ref.name || t('initiative.token'),
     statblockPath: record?.statblockPath ?? ref.statblockPath ?? null,
     size: record?.size ?? ref.size,
-    showRing: record?.showRing ?? ref.showRing,
+    showRing: (record && ringSwitchOf(record)) ?? ref.showRing,
     playerCharacter: record !== null && isPlayerCharacter(record),
   };
 }
@@ -89,18 +91,20 @@ export function spawnRules(ctx: SpawnContext, target: SpawnTarget): SpawnRules {
   const { settings } = rulesForMap(lookup, mapPath);
   const rollsHitPoints = settings !== null && collectionInitiativeRules(settings, systemPresetsOf(ctx.app)).rollHitPoints === true;
   return {
-    definitions: mapResources(lookup, mapPath),
+    resources: resourceRules(lookup, mapPath),
     visionDefaults: ctx.assetService ? mapVisionDefaults(lookup, mapPath, systemPresetsOf(ctx.app)) : undefined,
     hitPointRoll: rollsHitPoints ? ctx.random : null,
   };
 }
 
-/** `data` with hit points rolled from `hitDice` where the rules roll them; a player character always keeps its own. */
-function withJoiningHitPoints<T extends TokenInput>(data: T, hitDice: string | undefined, rules: SpawnRules, playerCharacter: boolean): T {
-  const key = hitPointResource(rules.definitions)?.key;
+/** `data` with hit points rolled from the statblock's `hitDice` where the rules roll them, held by the reading that applies; a player character always keeps its own. */
+function withJoiningHitPoints<T extends TokenInput>(data: T, { hitDice, statblock }: StatblockOverrides, rules: SpawnRules, playerCharacter: boolean): T {
+  const key = hitPointResource(playedResources(rules.resources))?.key;
   if (!rules.hitPointRoll || playerCharacter || hitDice === undefined || key === undefined) return data;
   const hp = rollHitDice(hitDice, rules.hitPointRoll);
-  return hp === null ? data : { ...data, ...withRolledHitPoints(data, key, hp) };
+  if (hp === null) return data;
+  const joining = followedToken(data, rules.resources, statblock ?? null).token;
+  return { ...joining, ...withRolledHitPoints(joining, key, hp) };
 }
 
 /** A token built from its asset, read once however many copies of it join. */
@@ -129,18 +133,18 @@ export async function buildTokenData(
   if (size !== undefined) data.size = size;
   if (showRing !== undefined) data.showRing = showRing;
 
-  let hitDice: string | undefined;
+  let read: StatblockOverrides = {};
   if (statblockPath) {
     data.statblockPath = statblockPath;
-    const { hitDice: dice, ...overrides } = await loadStatblockOverrides(app, statblockPath, rules.definitions);
+    read = await loadStatblockOverrides(app, statblockPath, playedResources(rules.resources), rules.resources.collection);
+    const { hitDice: _dice, statblock: _statblock, ...overrides } = read;
     Object.assign(data, overrides);
-    hitDice = dice;
   }
 
   const vision = placementVision(rules.visionDefaults, Boolean(statblockPath), playerCharacter);
   if (vision) data.vision = vision;
 
-  return { data, joined: () => withJoiningHitPoints(structuredClone(data), hitDice, rules, playerCharacter) };
+  return { data, joined: () => withJoiningHitPoints(structuredClone(data), read, rules, playerCharacter) };
 }
 
 /**
@@ -152,8 +156,8 @@ export async function joiningSavedToken(ctx: SpawnContext, token: TokenInput, ru
   if (!rules.hitPointRoll || typeof statblockPath !== 'string' || statblockPath === '') return token;
   const record = ctx.assetService && token.assetId ? await ctx.assetService.getAssetById(token.assetId) : null;
   const playerCharacter = record?.type === 'token' && isPlayerCharacter(record);
-  const { hitDice } = await loadStatblockOverrides(ctx.app, statblockPath, rules.definitions);
-  return withJoiningHitPoints(token, hitDice, rules, playerCharacter);
+  const read = await loadStatblockOverrides(ctx.app, statblockPath, playedResources(rules.resources));
+  return withJoiningHitPoints(token, read, rules, playerCharacter);
 }
 
 export function imageExists(app: ObsidianApp, imagePath: string): boolean {

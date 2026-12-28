@@ -275,6 +275,6 @@ describe('the GM\'s pause without true scale', () => {
     toggleTablePause();
     expect(rig.service.isFrozen()).toBe(false);
     expect(isTablePaused()).toBe(false);
-    expect(notices()).toEqual(['Players are not shown this scene yet, so there is nothing to pause']);
+    expect(notices()).toEqual(['Players are not shown this scene yet']);
   });
 });

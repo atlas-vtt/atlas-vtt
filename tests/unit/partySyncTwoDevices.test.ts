@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { partyKey, readPartyKey, type PartyValues } from '../../src/app/campaigns/partyValues/partyKeys';
+import { readPartyKey, type PartyValues } from '../../src/app/campaigns/partyValues/partyKeys';
 import { partyValuesOf } from '../../src/app/campaigns/partyValues/charactersFile';
 import { getHistoryStore } from '../../src/app/stores/history';
 import type { ViewAtlasStore } from '../../src/app/storeFactory';
 import { FakeSync, seededRandom } from './library/fakeSync';
-import { CAMPAIGN, CHARACTERS_PATH, fileChanged, partyDevice, placed, settle, type PartyDevice } from '../helpers/partyDevice';
+import { CAMPAIGN, CHARACTERS_PATH, fileChanged, hpKey, partyDevice, placed, settle, type PartyDevice } from '../helpers/partyDevice';
 
 /**
  * Two devices play one campaign while a file sync carries its characters file between them,
@@ -100,7 +100,7 @@ async function runTrial(seed: number): Promise<void> {
     expect(campaignValues(store.getState().partyValues), `seed ${seed}: the store holds the file's values`).toEqual(onFile);
     const shown = tokenValues(store);
     for (const character of CHARACTERS) {
-      const value = onFile[partyKey(CAMPAIGN, character, 'hp')];
+      const value = onFile[hpKey(character)];
       expect(shown[character], `seed ${seed}: ${character}'s token shows the file's value`).toBe(value?.current);
     }
   }

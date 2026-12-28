@@ -12,6 +12,7 @@ import { claim, letGo, type Holder } from './art/artHolder';
 import { MAX_TOKEN_TEXTURE_SIZE, type LoadedArt } from './art/loadedArt';
 import { drawPlaceholderArt } from './art/placeholderArt';
 import { loadUrlArt, URL_PREFIXES } from './art/urlArt';
+import { vaultMovingPictures, type MovingPictures } from './look/movingPictures';
 import { loadVaultImage } from './art/vaultImageArt';
 import { loadVideoStill, TokenVideos } from './art/vaultVideoArt';
 import { AnimatedImage, decodesAnimatedImages } from './art/animatedImage';
@@ -60,6 +61,8 @@ export class TextureCache {
   /** The view's clock that moving art shows its frames on. */
   private frames: ArtFrameClock | null = null;
   private readonly idleArtOnGpu: boolean;
+  /** Plays what moves of the looks in this view beside its token art. */
+  readonly movingPictures: MovingPictures = vaultMovingPictures(this);
 
   constructor(private readonly obsApp: ObsidianApp, options: TextureCacheOptions = {}) {
     const { budgets } = deviceProfile();
@@ -84,10 +87,11 @@ export class TextureCache {
     this.videos.setMode(mode);
   }
 
-  hold(imagePath: string): ArtHold {
+  /** A hold on the art of `imagePath`; where it cannot be shown, it gives what `missing` gives, the placeholder by default. */
+  hold(imagePath: string, missing: () => Texture = () => this.getPlaceholder()): ArtHold {
     if (!imagePath) return this.placeholderHold();
     const key = normalizeImagePath(imagePath);
-    const holder: Holder = { seen: true, art: null, frames: null };
+    const holder: Holder = { seen: true, art: null, frames: null, replaced: null };
     // Held from the start, so art that finishes loading after an eviction pass is still held
     const holders = this.holders.get(key) ?? new Set<Holder>();
     holders.add(holder);
@@ -97,7 +101,7 @@ export class TextureCache {
       const art = this.art.get(key) ?? loaded;
       if (art && this.holders.get(key)?.has(holder)) claim(holder, art);
       this.followHolds(key);
-      return art?.texture ?? this.getPlaceholder();
+      return art?.texture ?? missing();
     });
     return {
       texture,
@@ -108,10 +112,14 @@ export class TextureCache {
         holder.seen = next;
         holder.frames?.setSeen(next);
       },
+      onReplaced: (listener) => {
+        holder.replaced = listener;
+      },
       release: () => {
         const held = this.holders.get(key);
         if (!held?.delete(holder)) return;
         if (held.size === 0) this.holders.delete(key);
+        holder.replaced = null;
         letGo(holder);
         this.followHolds(key);
       },
@@ -127,11 +135,15 @@ export class TextureCache {
   evictUnused(keepImagePaths: Iterable<string>): void {
     const keep = new Set<string>();
     for (const path of keepImagePaths) if (path) keep.add(normalizeImagePath(path));
-    for (const [key, art] of Array.from(this.art)) {
-      if (keep.has(key) || this.holders.has(key)) continue;
-      this.art.delete(key);
-      art.destroy();
-    }
+    for (const key of Array.from(this.art.keys())) if (!keep.has(key)) this.evict(key);
+  }
+
+  /** Destroys the art of `imagePath` unless it is held. */
+  evict(imagePath: string): void {
+    const key = normalizeImagePath(imagePath);
+    if (this.holders.has(key)) return;
+    this.art.get(key)?.destroy();
+    this.art.delete(key);
   }
 
   destroyAll(): void {
@@ -226,8 +238,8 @@ export class TextureCache {
   /**
    * Reads art of the vault whose file changed again, by the loader of the kind the file is now (a
    * still, an animated image, a video), into new art that every hold claims as it claimed the old:
-   * its frames, seen or not. `show` puts the new texture on every sprite with the old one before
-   * that is destroyed. Art still opening opens the changed file instead, and art that could not be
+   * its frames, seen or not. `show` puts the new texture on every sprite with the old one, and each
+   * hold hears of it (`ArtHold.onReplaced`), before that is destroyed. Art still opening opens the changed file instead, and art that could not be
    * opened is opened again for the holds that wait for it. Returns false for art no one holds or not
    * of the vault, art still opening, when a newer change to the same file overtook this one, or when
    * the file cannot be read (a half-written file keeps the art it had).
@@ -255,6 +267,7 @@ export class TextureCache {
     // Every hold lets go of the old frames before any claims the new, so the old and the new never play at once.
     for (const holder of this.holders.get(key) ?? []) letGo(holder);
     this.showLoaded(key, next, show);
+    for (const holder of this.holders.get(key) ?? []) holder.replaced?.(next.texture);
     previous.destroy();
     return true;
   }
@@ -269,7 +282,7 @@ export class TextureCache {
   }
 
   private placeholderHold(): ArtHold {
-    return { texture: Promise.resolve(this.getPlaceholder()), seen: true, setSeen: () => undefined, release: () => undefined };
+    return { texture: Promise.resolve(this.getPlaceholder()), seen: true, setSeen: () => undefined, onReplaced: () => undefined, release: () => undefined };
   }
 
   /** The disc of tokens without art, drawn once per renderer. */

@@ -1,5 +1,6 @@
 import type { FramePlacement } from '../../../../imageProcessing/imageProcessing';
 import { frameImageRect } from '../../../../imageProcessing/imageLayout';
+import type { LookArt } from '../../../../tokenLooks/lookTypes';
 import type { ImagePosition, TokenPreview, TokenPreviewPatch } from './types';
 
 /** Diameter of the circular token crop as a fraction of the well. Mirrors the 10% mask inset in _card.scss. */
@@ -11,13 +12,26 @@ export const TOKEN_CROP_FRACTION = 0.8;
  */
 export const STORED_IMAGE_SCALE = TOKEN_CROP_FRACTION;
 
+/** The token's outer edge in a creator card's well, as a fraction of the well: the ring at 88 % around the 80 % crop circle (`_card.scss`). */
+export const CARD_TOKEN_FRACTION = 0.88;
+
+type Crop = Required<Pick<TokenPreviewPatch, 'imageScale' | 'imagePosition'>>;
+
+/** The zoom and position at which a card shows whole art where a look has it: `cardArt` the other way round. */
+function cropOfArt(art: LookArt, size: ImageAspect, framed: boolean): Crop {
+  const scale = framed ? (art.scale * CARD_TOKEN_FRACTION) / Math.max(1, size.height / size.width) : art.scale;
+  return { imageScale: scale, imagePosition: { x: art.x * CARD_TOKEN_FRACTION, y: art.y * CARD_TOKEN_FRACTION } };
+}
+
 /**
  * Fresh uploads and art stored without a ring, both the whole artwork, fill the
- * well; a stored ringed image fits the crop circle. Ringless images fit the
- * whole well at their natural aspect ratio.
+ * well; a stored ringed image fits the crop circle while the card is framed
+ * (`cardFramed`). Ringless images fit the whole well at their natural aspect ratio.
+ * An edited token's whole art lies where the token has it.
  */
-export function cropReset(preview: Pick<TokenPreview, 'file' | 'showRing' | 'storedRing'>): Required<Pick<TokenPreviewPatch, 'imageScale' | 'imagePosition'>> {
-  const storedCrop = preview.showRing !== false && !preview.file && preview.storedRing !== false;
+export function cropReset(preview: Pick<TokenPreview, 'file' | 'storedRing' | 'storedArt'>, framed: boolean): Crop {
+  if (!preview.file && preview.storedArt?.size) return cropOfArt(preview.storedArt.art, preview.storedArt.size, framed);
+  const storedCrop = framed && !preview.file && preview.storedRing !== false;
   return { imageScale: storedCrop ? STORED_IMAGE_SCALE : 1, imagePosition: { x: 0, y: 0 } };
 }
 

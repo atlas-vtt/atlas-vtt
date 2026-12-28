@@ -76,11 +76,20 @@ $list-shade: scaled(44px);
   pointer-events: none;
 }
 
+// A players' list with numbers: a card's number passes right beside the round's ("Round 2" read as "Round 25"), so the
+// shade covers it from where the round's name begins
+@mixin round-over-numbers($towards) {
+  .atlas-player-initiative:has(.atlas-initiative-card__number) & {
+    background: linear-gradient(to $towards, transparent, rgb(0 0 0 / 0.21) 14%, rgb(0 0 0 / 0.66) 32%, rgb(0 0 0 / 0.96) 50%);
+  }
+}
+
 // The round at the list's foot. It takes no room: the list runs to the panel's border beneath it, and the round lies
 // over the cards that pass, on a shade rising from the bottom edge that reads it.
 .atlas-initiative-panel__round {
   @include initiative-round-name(scaled($font-ui-small));
   @include list-shade(bottom);
+  @include round-over-numbers(bottom);
   bottom: 0;
   display: flex;
   align-items: flex-end;
@@ -220,6 +229,16 @@ $list-shade: scaled(44px);
   color: var(--text-muted);
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+// This round's roll of a side, beside its name
+.atlas-initiative-side__roll {
+  min-width: scaled(16px);
+  padding-inline: $spacing-xs;
+  border-radius: $radius-s;
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
 }
 
 // The side whose turn it is: its name and its combatants take the accent
@@ -481,8 +500,8 @@ $tile-corner-radius: initiative-corner-radius($tile-border);
     @include initiative-art($tile-border);
   }
 
-  .atlas-initiative-card__art--framed {
-    @include initiative-art-framed;
+  .atlas-initiative-card__art--whole {
+    @include initiative-art-whole;
   }
 
   // Stands in for a token without art, in the middle of the card
@@ -515,6 +534,29 @@ $tile-corner-radius: initiative-corner-radius($tile-border);
   .atlas-initiative-card__hidden-badge {
     position: static;
     border-radius: $tile-corner-radius;
+  }
+
+  // Its number where the GM shows players the numbers: a plate in the free top right corner, concentric with the card's,
+  // as the GM's own card has it (`initiative-tracker.scss`)
+  .atlas-initiative-card__number {
+    position: absolute;
+    top: $surface-inset;
+    right: $surface-inset;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    min-width: scaled(24px);
+    height: scaled(24px);
+    padding-inline: $spacing-xs;
+    border: $border-width-s solid var(--background-modifier-border);
+    border-radius: $tile-corner-radius;
+    background: var(--background-primary);
+    color: var(--text-normal);
+    font-size: scaled(14px);
+    font-weight: $font-weight-semibold;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
   }
 
   // Its conditions where no token on the map shows them (`cardShowsConditions`, `--conditions`), fanned down its left edge: the stack
@@ -597,6 +639,7 @@ $tile-corner-radius: initiative-corner-radius($tile-border);
   // it, the shade and the corners are set for the side they end up on
   .atlas-initiative-panel__round {
     @include list-shade(left);
+    @include round-over-numbers(left);
     right: 0;
     left: auto;
     height: auto;

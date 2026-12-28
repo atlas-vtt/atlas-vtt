@@ -125,7 +125,6 @@ async function session(start: SceneState, players: readonly string[]): Promise<S
   const aura = { live: null, kept: [{ id: 'aura', kind: 'measure', shape: 'circle', points: [{ x: 900, y: 300 }, { x: 1000, y: 300 }], follows: 'goblin', aura: 10 }] } as unknown as Measurements;
   harness.marks = {
     measurements: { get: () => aura, subscribe: () => () => undefined }, laser: new FakeLaser(), laserLook: () => ({ color: '#ff0059', size: 16 }), footprints: () => [],
-    seen: () => (tokenId) => harness.perception?.(tokenId) === 'seen',
   };
   if (start.levels !== undefined) harness.presented = 'ground';
   harness.share.start();

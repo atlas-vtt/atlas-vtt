@@ -60,6 +60,18 @@ it('offers Players may draw off until the GM switches it on, and says what it do
   expect(screen.getByRole('switch', { name: 'Players may draw' }).getAttribute('aria-checked')).toBe('true');
 });
 
+it('ticks and logs opened pins until the GM switches either off', () => {
+  context.settings = new SettingsService({} as never);
+  const settings = context.settings as SettingsService;
+  render(<PlayerViewSettingsPanel />);
+  for (const [name, key] of [['Tick opened pins', 'tickFoundPins'], ['Log opened pins', 'logFoundPins']] as const) {
+    const toggle = screen.getByRole('switch', { name });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(toggle);
+    expect(settings.get('localPlayerView')[key]).toBe(false);
+  }
+});
+
 const audienceOf = (name: string): HTMLElement => screen.getByRole('radiogroup', { name: `Who players see ${name} on` });
 const chosen = (name: string): string | null | undefined =>
   within(audienceOf(name)).getAllByRole('radio').find((radio) => radio.getAttribute('aria-checked') === 'true')?.textContent;

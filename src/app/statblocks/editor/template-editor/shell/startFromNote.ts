@@ -1,5 +1,5 @@
 /**
- * "Start from a note…": the text of a note already in the vault becomes the
+ * "Start from a note": the text of a note already in the vault becomes the
  * text new statblocks of the template start with. It is copied, never
  * linked: the template's text stays its own, and the note stays the note.
  * Only what the note holds below its properties is taken, since every new

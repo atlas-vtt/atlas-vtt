@@ -17,7 +17,7 @@ import { destroyTree } from '../utils/destroyTree';
 import { drawMeasurePath, drawMeasurePoint } from '../utils/measureDrawing';
 import { MeasureInk, MeasureInkLayer } from '../utils/measureInk';
 import { MeasureLabel } from '../utils/measureLabel';
-import { watchDarkTheme } from '../utils/canvasBadgeColors';
+import { watchCanvasTheme } from '../utils/canvasBadgeColors';
 import { watchSquareCorners } from '../utils/squareCorners';
 import { viewportDocument } from '../utils/viewportDocument';
 
@@ -148,7 +148,7 @@ export class DragRulerView {
     this.own = new RulerInk(viewport, tokenLayer, 'drag-ruler-path');
     this.presence = new MeasurePresence((presence) => this.own.present(presence));
     const { body } = viewportDocument(viewport);
-    this.stopThemeWatch = watchDarkTheme(body, () => this.redraw());
+    this.stopThemeWatch = watchCanvasTheme(body, () => this.redraw());
     this.stopCornerWatch = watchSquareCorners(body, () => this.redraw());
     this.viewport.on('zoomed', this.onZoom);
     this.viewport.on('zoomed-end', this.onZoom);

@@ -1,7 +1,6 @@
 import type { Translation } from '../../types';
 
 export const playerBar: Translation = {
-  'playerBar.bar': 'Finestra giocatori',
   'playerBar.fullScreen': 'Schermo intero sul televisore',
   'playerBar.fullScreenHint': 'Riempie il secondo schermo con la finestra giocatori',
   'playerBar.leaveFullScreen': 'Esci dallo schermo intero',
@@ -16,10 +15,12 @@ export const playerBar: Translation = {
   'playerBar.freezeTrueScale': 'Con TrueScale attivo, blocca i giocatori sull’inquadratura della tua mappa',
   'playerBar.takeBack': 'Ritira il materiale',
   'playerBar.openHint': 'Mostra la scena presentata anche su uno schermo al tavolo',
-  'playerBar.freezeOnline': 'I giocatori online non possono muovere le pedine durante la pausa',
+  'playerBar.freezeOnline': 'I giocatori non possono muovere i loro token durante la pausa',
   'playerBar.playMode': 'Modalità di gioco',
   'playerBar.modeTable': 'Controllo pedine',
   'playerBar.modeRemote': 'Telecomando',
   'playerBar.modeTableHint': 'Ogni giocatore muove le sue pedine sulla propria mappa',
   'playerBar.modeRemoteHint': 'I telefoni fanno da telecomandi per lo schermo condiviso',
+  'playerBar.remoteStarted': 'I telefoni fanno da telecomandi perché la finestra giocatori è aperta.',
+  'playerBar.remoteToTable': 'Dai ai giocatori una mappa propria',
 };

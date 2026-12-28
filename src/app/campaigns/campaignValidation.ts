@@ -2,7 +2,9 @@ import { CAMPAIGN_FORMAT } from './campaignPaths';
 import { readCampaignSystem } from './campaignSystem';
 import type { Campaign, StoredCampaign } from './campaignTypes';
 import { readUsage } from './campaignUsage';
+import { readPlayerFolders } from './playerFolders';
 import { isAssetId, isTime } from './campaignValues';
+import { readWorldMaps } from './worldMaps';
 
 /** The longest name and description a campaign takes, in characters. */
 export const MAX_CAMPAIGN_NAME = 120;
@@ -27,6 +29,7 @@ export function parseCampaign(stored: StoredCampaign): Campaign | null {
   const description = textWithin(stored.description, MAX_CAMPAIGN_DESCRIPTION);
   const used = readUsage(stored.used);
   const system = readCampaignSystem(stored.system);
+  const playerFolders = readPlayerFolders(stored.playerFolders);
   return {
     id: stored.id,
     name,
@@ -34,10 +37,11 @@ export function parseCampaign(stored: StoredCampaign): Campaign | null {
     ...(description !== undefined && description !== '' && { description }),
     ...(isTime(stored.lastPlayed) && { lastPlayed: stored.lastPlayed }),
     ...(isTime(stored.playtime) && { playtime: stored.playtime }),
-    ...(isAssetId(stored.worldMap) && { worldMap: stored.worldMap }),
+    ...readWorldMaps(stored),
     ...(isAssetId(stored.lastScene) && { lastScene: stored.lastScene }),
     ...(used !== undefined && { used }),
-    ...(system !== undefined && { system }),
+    ...(system !== undefined && (stored.useCollectionRules === true ? { restingSystem: system } : { system })),
+    ...(playerFolders.length > 0 && { playerFolders }),
     ...(typeof stored.format === 'number' && stored.format > CAMPAIGN_FORMAT && { readOnly: true as const }),
   };
 }

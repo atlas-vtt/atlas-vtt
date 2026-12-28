@@ -1,0 +1,230 @@
+// What a player shares with their GM, beside their character's note: cards to leaf through and the note one opens,
+// as on the players' page, in the theme's own colours.
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+
+// One line of a card's glimpse, and how many it shows: whole lines, so its foot cuts none through its middle.
+$glimpse-line: 20px;
+$glimpse-lines: 6;
+
+.atlas-vtt-plugin {
+  .atlas-shared-notes {
+    @include atlas-flex-col($spacing-m);
+    font-size: $font-ui-small;
+    outline: none;
+
+    .atlas-inventory-kinds {
+      margin: 0;
+    }
+  }
+
+  .atlas-shared-notes__bar {
+    @include atlas-flex-row($spacing-s);
+
+    .atlas-inventory-search {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .atlas-select {
+      flex: 0 1 210px;
+    }
+  }
+
+  .atlas-shared-notes__none {
+    margin: 0;
+    color: var(--text-faint);
+  }
+
+  .atlas-shared-notes__cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+    gap: $spacing-m;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    > li {
+      margin: 0;
+    }
+  }
+
+  button.atlas-shared-note {
+    @include atlas-interactive-surface;
+    @include atlas-flex-col($spacing-s);
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+    height: 100%;
+    padding: $spacing-m;
+    border: $border-width-s solid var(--background-modifier-border);
+    box-shadow: none;
+    color: var(--text-muted);
+    font-size: inherit;
+    font-weight: $font-weight-normal;
+    text-align: start;
+    white-space: normal;
+    cursor: pointer;
+  }
+
+  .atlas-shared-note__title {
+    font-family: var(--h4-font, inherit);
+    font-size: $font-ui-medium;
+    font-weight: var(--h4-weight, #{$font-weight-semibold});
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    color: var(--text-normal);
+
+    &[data-none] {
+      font-style: italic;
+      color: var(--text-faint);
+    }
+  }
+
+  .atlas-shared-note__glimpse > em,
+  .atlas-shared-note-sheet__text > div > em {
+    color: var(--text-faint);
+  }
+
+  // What a search found, as the players' page marks it.
+  .atlas-shared-note mark {
+    background: var(--text-highlight-bg);
+    color: var(--text-normal);
+    text-decoration: underline 2px;
+    text-underline-offset: 2px;
+  }
+
+  .atlas-shared-note__glimpse {
+    height: $glimpse-line * $glimpse-lines;
+    overflow: hidden;
+    line-height: $glimpse-line;
+    mask-image: linear-gradient(#000 calc(100% - #{$glimpse-line}), transparent);
+
+    .atlas-note-lines__line[data-parted] {
+      margin-block-start: 0;
+    }
+  }
+
+  .atlas-shared-note__byline {
+    @include atlas-flex-row(0 $spacing-m);
+    flex-wrap: wrap;
+    margin-block-start: auto;
+    font-size: $font-ui-smaller;
+    line-height: 1.5;
+    color: var(--text-muted);
+
+    > span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    svg {
+      width: $icon-xs;
+      height: $icon-xs;
+      margin-inline-end: $spacing-xs;
+      vertical-align: -2px;
+    }
+  }
+
+  &.atlas-shared-note-overlay {
+    @include atlas-modal-overlay($z-atlas-modal);
+  }
+
+  .atlas-shared-note-sheet {
+    width: 640px;
+    outline: none;
+
+    h3 {
+      font-family: var(--h4-font, inherit);
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .atlas-shared-note-sheet__text {
+    @include atlas-flex-col($spacing-l);
+    min-height: 0;
+    padding: 0 $spacing-l $spacing-l;
+    overflow: hidden auto;
+    font-family: var(--font-text);
+    font-size: var(--font-text-size);
+    line-height: var(--line-height-normal);
+    user-select: text;
+
+    .atlas-shared-note__byline {
+      margin: 0;
+      font-family: var(--font-interface);
+    }
+  }
+
+  // ── The lines of a note, in a card and at full size ──
+  .atlas-note-lines__line {
+    display: flex;
+    gap: $spacing-s;
+    margin-inline-start: calc(var(--atlas-note-depth, 0) * 1.25em);
+    overflow-wrap: anywhere;
+
+    > :last-child {
+      min-width: 0;
+    }
+
+    &[data-parted] {
+      margin-block-start: 0.75em;
+    }
+
+    &[data-kind='heading'] {
+      font-family: var(--h4-font, inherit);
+      font-weight: var(--h4-weight, #{$font-weight-semibold});
+      color: var(--text-normal);
+    }
+
+    code {
+      font-size: 0.9em;
+    }
+
+  }
+
+  .atlas-shared-note-sheet__text .atlas-note-lines__line[data-kind='heading'] {
+    margin-block-end: 0.25em;
+    font-size: 1.15em;
+
+    &[data-rank='1'] {
+      font-size: 1.5em;
+    }
+
+    &[data-rank='2'] {
+      font-size: 1.3em;
+    }
+  }
+
+  .atlas-note-lines__mark {
+    flex: none;
+    // As wide as a task's box, so the words of a list's items stand on one line.
+    min-width: 1em;
+    text-align: center;
+    color: var(--text-faint);
+
+    svg {
+      width: 1em;
+      height: 1em;
+      vertical-align: -0.125em;
+    }
+  }
+
+  button.atlas-note-lines__link {
+    display: inline;
+    height: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+    color: var(--link-color);
+    font: inherit;
+    text-decoration: underline;
+    white-space: normal;
+    cursor: pointer;
+  }
+
+  .atlas-shared-notes-whose {
+    min-width: 160px;
+  }
+}

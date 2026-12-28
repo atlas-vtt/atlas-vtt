@@ -4,6 +4,7 @@ import type { RecoveryButton } from '../../../recovery/recoveryTypes';
 import { restOffers, type RestOffer } from '../../../recovery/restOffer';
 import type { RestChoices, RestRoller } from '../../../recovery/restTypes';
 import type { AllyRests, CounterWriter } from '../../../recovery/restWrites';
+import { inRestTurn } from '../../../recovery/restTurn';
 import { takeRest } from '../../../recovery/takeRest';
 import { rollStatblockDice, type OffMapRolls } from '../../../services/statblockRolls';
 import { showNotice } from '../../../ui/notice';
@@ -49,7 +50,7 @@ export interface PaneRestContext {
  * characters an action was taken for through `allies`, and says what the rest did in a notice.
  */
 export async function takePaneRest({ pane, recovery, offMap }: PaneRestContext, buttonId: string, choices: RestChoices, allies?: AllyRests): Promise<void> {
-  const taken = await takeRest(pane.app, restNow(pane, recovery), buttonId, choices, paneRoller(pane, recovery, offMap), paneCounterWriter(pane), allies);
+  const taken = await inRestTurn(pane.app, () => takeRest(pane.app, restNow(pane, recovery), buttonId, choices, paneRoller(pane, recovery, offMap), paneCounterWriter(pane), allies));
   if (!taken) return;
   const { text } = taken.summary;
   showNotice(taken.problem === null ? text : `${text}\n${t('rest.failed', { problem: taken.problem })}`);

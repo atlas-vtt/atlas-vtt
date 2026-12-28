@@ -4,13 +4,16 @@ import type { BookScene } from '../../../../src/app/online/gm/book/bookScene.ts'
 import type { PlayedCharacter } from '../../../../src/app/online/gm/book/characters.ts';
 import { checkResourceEdit, type ResourceEdit } from '../../../../src/app/online/gm/book/resourceEdit.ts';
 import { ResourceWrites, type TokenResourceEdit } from '../../../../src/app/online/gm/book/resourceWrites.ts';
+import { HP_RESOURCE } from '../../../../src/app/resources/resourceDefinitions';
 import type { ResourceDefinition } from '../../../../src/app/resources/resourceTypes';
 import { PartyReconciler } from '../../../../src/app/campaigns/partyValues/PartyReconciler';
 import { partyKey } from '../../../../src/app/campaigns/partyValues/partyKeys';
 import { holdTokens } from '../../../../src/app/lighting/sightOnDrop';
 import { beginHistoryTransaction, endHistoryTransaction, runUntracked } from '../../../../src/app/stores/history';
 import type { TokenEntity } from '../../../../src/app/types';
-import { ANA, BEN, STORE_FACTORY, table as realTable, type StoreFactory } from './realStore.ts';
+import { collectionOnly } from '../../../mocks/resourceFixtures';
+import { WaitingWrites } from '../../../../src/app/online/gm/waitingWrites.ts';
+import { ANA, BEN, REAL_TIMERS, STORE_FACTORY, table as realTable, type StoreFactory } from './realStore.ts';
 import { token } from './shareHarness.ts';
 
 const { createViewAtlasStore } = (await import(/* @vite-ignore */ STORE_FACTORY)) as { createViewAtlasStore: StoreFactory };
@@ -45,6 +48,12 @@ describe('a player\'s edit of a resource, checked', () => {
 
   it('goes to the token of the player\'s own character in the shared scene', () => {
     expect(check(ogre, cave, 'hp', 99)).toEqual({ kind: 'token', from: ANA, tokenId: 'ogre', key: 'hp', current: 99 });
+  });
+
+  it('takes a step where it takes a number, and refuses it where it refuses one', () => {
+    const stepped = (key: string, from = ANA): ResourceEdit | null => checkResourceEdit(from, ogre, cave, (tokenId) => OWNERS[tokenId], { t: 'book-resource', key, add: -2 });
+    expect(stepped('hp')).toEqual({ kind: 'token', from: ANA, tokenId: 'ogre', key: 'hp', add: -2 });
+    expect([stepped('ac'), stepped('doom'), stepped('mana'), stepped('hp', BEN)]).toEqual([null, null, null, null]);
   });
 
   it('is refused for a fixed resource, one the sheet does not offer, a token given away, and a player without a character', () => {
@@ -90,14 +99,12 @@ function writes(): ReturnType<typeof realTable> & { readonly resources: Resource
   const resources = new ResourceWrites(real.store, {
     definitions: () => DEFINITIONS,
     ownerOf: (tokenId) => OWNERS[tokenId],
-    now: () => Date.now(),
-    setTimer: (run, ms) => setTimeout(run, ms) as unknown as number,
-    clearTimer: (timer) => clearTimeout(timer),
+    writes: new WaitingWrites(real.store, REAL_TIMERS).lane(),
   });
-  resources.start();
   return { ...real, resources, answers: [] };
 }
 
+const step = (add: number): TokenResourceEdit => ({ kind: 'token', from: ANA, tokenId: 'ogre', key: 'hp', add });
 const edit = (current: number, key = 'hp', from = ANA, tokenId = 'ogre'): TokenResourceEdit => ({ kind: 'token', from, tokenId, key, current });
 
 describe('a player\'s edit on the real Atlas store', () => {
@@ -178,23 +185,51 @@ describe('a player\'s edit on the real Atlas store', () => {
     await tick();
 
     expect(store.getState().objects.tokens.ogre?.resources?.hp?.current).toBe(3);
-    expect(answers).toEqual([3]);
+    // Both are answered: a page waits for the word on each.
+    expect(answers).toEqual([3, 3]);
     expect(history.getState().pastStates).toHaveLength(2);
     history.getState().undo();
     expect(store.getState().objects.tokens.ogre?.resources?.hp?.current).toBe(7);
     expect(store.getState().objects.tokens.bear?.x).toBe(420);
   });
 
+  it('adds a step to what the token holds when it is written, beside the GM\'s change and Undo, within the range', () => {
+    const { store, history, resources, answers } = writes();
+    const hp = (): number | undefined => store.getState().objects.tokens.ogre?.resources?.hp?.current;
+    const take = (add: number): void => resources.write(step(add), (taken) => answers.push(taken));
+    take(-1);
+    store.getState().updateToken('ogre', { resources: { ...VALUES, hp: { current: 2, max: 12 } } });
+    take(-1);
+    expect(hp()).toBe(1);
+    history.getState().undo();
+    history.getState().undo();
+    expect(hp()).toBe(6);
+    take(-1);
+    take(-20);
+    take(30);
+    expect(answers).toEqual([6, 1, 5, 0, 12]);
+  });
+
+  it('writes each step that waited for the GM\'s drag, and the number between two of them', async () => {
+    const { store, resources, answers } = writes();
+    beginHistoryTransaction(store);
+    for (const each of [step(-1), step(-1), edit(4), edit(5), step(-2)]) resources.write(each, (taken) => answers.push(taken));
+    endHistoryTransaction(store);
+    await tick();
+    expect(store.getState().objects.tokens.ogre?.resources?.hp?.current).toBe(3);
+    expect(answers).toEqual([6, 5, 5, 5, 3]);
+  });
+
   it('refuses a waiting edit whose token the GM gave away meanwhile, and every edit still waiting when it stops', async () => {
     const { store, resources, answers } = writes();
-    holdTokens(store, ['bear']);
+    beginHistoryTransaction(store);
     resources.write(edit(5), (taken) => answers.push(taken));
     runUntracked(store, () => store.setState((draft) => void delete draft.objects.tokens.ogre));
-    holdTokens(store, []);
+    endHistoryTransaction(store);
     await tick();
     expect(answers).toEqual([null]);
 
-    holdTokens(store, ['bear']);
+    beginHistoryTransaction(store);
     resources.write(edit(5, 'hp', BEN, 'bear'), (taken) => answers.push(taken));
     resources.stop();
     expect(answers).toEqual([null, null]);
@@ -208,9 +243,9 @@ describe('a player\'s edit on the real Atlas store', () => {
       draft.objects.tokens.twin = token('twin', { assetId: 'lib-ogre', resources: { ...VALUES } });
     }));
     const reconciler = new PartyReconciler(store as never);
-    reconciler.setContext({ campaignId: 'campaign-1', characterOf: (held) => (held.assetId === 'lib-ogre' ? 'lib-ogre' : null) });
+    reconciler.setContext({ campaignId: 'campaign-1', characterOf: (held) => (held.assetId === 'lib-ogre' ? 'lib-ogre' : null), resourceRules: () => collectionOnly([HP_RESOURCE]), oneField: () => true });
     history.getState().clear();
-    const hp = (): unknown[] => [store.getState().objects.tokens.ogre?.resources?.hp?.current, store.getState().objects.tokens.twin?.resources?.hp?.current, (store.getState() as unknown as { partyValues: Record<string, { current: number }> }).partyValues[partyKey('campaign-1', 'lib-ogre', 'hp')]?.current];
+    const hp = (): unknown[] => [store.getState().objects.tokens.ogre?.resources?.hp?.current, store.getState().objects.tokens.twin?.resources?.hp?.current, (store.getState() as unknown as { partyValues: Record<string, { current: number }> }).partyValues[partyKey({ campaignId: 'campaign-1', characterId: 'lib-ogre', resourceKey: 'hp', reading: 'drains:hp' })]?.current];
 
     resources.write(edit(2), (taken) => answers.push(taken));
     expect(hp()).toEqual([2, 2, 2]);

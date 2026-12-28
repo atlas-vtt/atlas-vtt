@@ -12,6 +12,7 @@ import {
   tesseraKey,
   tesseraSourceRect,
   tesseraWorldRect,
+  windowOver,
   type Pyramid,
   type TesseraRef,
 } from '../../../src/app/pixi/mosaicCanvas/pyramid';
@@ -260,5 +261,22 @@ describe('tessera family', () => {
       expect(area).toBeCloseTo((right - left) * (bottom - top), 3);
       for (const child of children) expect(parentTessera(p, child)).toEqual(tessera);
     }
+  });
+});
+
+describe('windowOver', () => {
+  it('covers what was asked for exactly where the window is read at the map\'s own pixels', () => {
+    expect(windowOver(pyramidOf(4000, 4000), { x: 101, y: 203, width: 700, height: 500 }, 700)).toEqual({ rect: { x: 101, y: 203, width: 700, height: 500 }, covers: { x: 101, y: 203, width: 700, height: 500 } });
+  });
+
+  it('tells what the whole pixels of a coarser level cover beside it', () => {
+    const { covers } = windowOver(pyramidOf(4096, 4096), { x: 101, y: 203, width: 3001, height: 2001 }, 800);
+    // Four of the map's pixels to one
+    expect(covers).toEqual({ x: 100, y: 200, width: 3004, height: 2004 });
+  });
+
+  it('asks for pixels as the map was decoded, and answers in the map\'s own', () => {
+    const window = windowOver(pyramidOf(8000, 8000, 2), { x: 1000, y: 2000, width: 501, height: 400 }, 4096);
+    expect(window).toEqual({ rect: { x: 500, y: 1000, width: 251, height: 200 }, covers: { x: 1000, y: 2000, width: 502, height: 400 } });
   });
 });

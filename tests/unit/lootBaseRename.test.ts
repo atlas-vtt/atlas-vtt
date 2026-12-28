@@ -24,6 +24,18 @@ describe('moving a loot base in the vault', () => {
     expect(assets.getCollectionSettings(collectionId).lootBases).toEqual(['Reference/Gear.base', 'Loot/Rings.base']);
   });
 
+  it('keeps a base of ready abilities at its new place too', async () => {
+    const { app } = createInMemoryApp({ files: { 'Feats/Feats.base': 'views: []' } });
+    const assets = AssetService.getInstance(app);
+    await assets.initialize();
+    const collectionId = assets.getDefaultCollectionId();
+    await assets.updateCollectionSettings(collectionId, { abilityBases: ['Feats/Feats.base'], lootBases: ['Loot/Items.base'] });
+
+    await new FileReferenceService(app).handleFilesMoved([{ from: 'Feats/Feats.base', to: 'Rules/Feats.base' }]);
+
+    expect(assets.getCollectionSettings(collectionId)).toMatchObject({ abilityBases: ['Rules/Feats.base'], lootBases: ['Loot/Items.base'] });
+  });
+
   it('keeps the collections that roll on a table note pointed at its new place, every field kept', async () => {
     const { app } = createInMemoryApp({ files: { 'Adventures/Brew.md': '' } });
     const assets = AssetService.getInstance(app);

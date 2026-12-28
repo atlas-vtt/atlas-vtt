@@ -63,8 +63,8 @@ body.atlas-player-window {
     }
   }
 
-  &[data-tv-rotation='90'] #atlas-player-canvas,
-  &[data-tv-rotation='270'] #atlas-player-canvas {
+  &[data-tv-rotation='90'] :is(#atlas-player-canvas, .atlas-player-curtain__picture),
+  &[data-tv-rotation='270'] :is(#atlas-player-canvas, .atlas-player-curtain__picture) {
     width: 100vh;
     height: 100vw;
   }
@@ -137,7 +137,47 @@ body.atlas-player-window {
     display: none !important;
   }
 
-  // The curtain (PlayerWindowService.setCurtain): black over everything players see, the loot
+  // Players move tokens on it (PlayerTokenMoves): the picture takes presses, which a drag region never hands
+  // on, and fingers neither scroll nor zoom. The window is then moved by its title bar, which full screen drops.
+  &.atlas-player-window--moves {
+    &,
+    #atlas-player-canvas,
+    .atlas-player-overlays {
+      -webkit-app-region: no-drag;
+      touch-action: none;
+    }
+
+    &.atlas-player-window--full-screen #atlas-player-titlebar-container {
+      display: none;
+    }
+  }
+
+  &.atlas-player-window--over-token {
+    cursor: grab;
+  }
+
+  &.atlas-player-window--drags-token {
+    cursor: grabbing;
+  }
+
+  // Why the token under a finger does not move, above the finger, turned with the picture
+  .atlas-player-move-note {
+    position: absolute;
+    left: calc(50% + var(--atlas-player-move-note-x, 0px));
+    top: calc(50% + var(--atlas-player-move-note-y, 0px));
+    transform: translate(-50%, calc(-100% - 2.5rem));
+    padding: $spacing-s $spacing-m;
+    border-radius: $radius-m;
+    background: rgba(0, 0, 0, 0.75);
+    color: rgba(255, 255, 255, 0.95);
+    font-size: 1rem;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 2000;
+    animation: atlas-player-move-note 1800ms ease-out both;
+  }
+
+  // The curtain (PlayerWindowService.setCurtain): a sheet over everything players see, the loot
   // handout (z 10001) included, but under the image display (z 10003): an image the GM shows
   // reaches players with the curtain down. The canvas is blacked as well. The rule below says
   // where it rests; `showPlayerCurtain` fades it there.
@@ -160,6 +200,19 @@ body.atlas-player-window {
   &.atlas-player-window--curtain .atlas-player-curtain {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  // The campaign's map on the curtain: all of it, turned with the TV, on black that also covers the picture it replaces
+  .atlas-player-curtain__picture {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 100vw;
+    height: 100vh;
+    transform: translate(-50%, -50%) rotate(var(--atlas-tv-rotation, 0deg));
+    object-fit: contain;
+    background: #000;
+    pointer-events: none;
   }
 
   // Top left: the widgets hold the top right corner.
@@ -193,6 +246,18 @@ body.atlas-player-window {
   overflow: hidden;
   padding: 0;
   background: #1a1a1a;
+}
+
+@keyframes atlas-player-move-note {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  8%,
+  80% {
+    opacity: 1;
+  }
 }
 
 // The DM's result cards slide in from the right edge; the player's drop from the top.

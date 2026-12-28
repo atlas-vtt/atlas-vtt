@@ -29,7 +29,7 @@ export interface ChangeTemplateDialogProps {
 }
 
 /**
- * Change template… (§7.2): the library's templates on the left, the
+ * Change template (§7.2): the library's templates on the left, the
  * collection's roles first; on the right this statblock as it reads with the
  * chosen one, and the note's values that template does not show. Apply writes
  * only `atlas-template`; no value is touched.

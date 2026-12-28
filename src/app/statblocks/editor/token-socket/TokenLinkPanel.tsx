@@ -1,12 +1,12 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
 import type { App, TFile } from 'obsidian';
 import { CloseButton } from '../../../packages/components/primitives/CloseButton';
-import { DropdownToggleRow } from '../../../packages/components/primitives/DropdownToggleRow';
 import { SegmentedControl, type SegmentedOption } from '../../../packages/components/primitives/SegmentedControl';
 import { t } from '../../../i18n';
 import { NoteTokenRows, type PanelRun } from './NoteTokenRows';
+import { TokenRingChoice } from './TokenRingChoice';
 import { TokenArtChoices, type ArtSource } from './TokenArtChoices';
-import type { NoteArtSink, TokenArtSink } from './tokenArtSink';
+import type { TokenArtSink } from './tokenArtSink';
 import { useNoteTokens, type CardToken } from './useNoteTokens';
 
 export interface TokenLinkPanelProps {
@@ -26,25 +26,9 @@ const SOURCES: readonly SegmentedOption<ArtSource>[] = [
 /** The first choice of the open tab, which Down from the search reaches. */
 const FIRST_CHOICE = '.atlas-sb-token-choice[tabindex="0"], .atlas-vault-images__card';
 
-/** The Ring switch of the token the note's art is; kept when the art is no token's, so the row keeps its shape. */
-function RingSwitch({ sink, busy, run }: { sink: NoteArtSink; busy: boolean; run: PanelRun }): React.JSX.Element {
-  const { framed } = sink;
-  return (
-    <DropdownToggleRow
-      label={t('statblockEditor.token.ring')}
-      value={framed !== null && framed.showRing !== false}
-      onChange={() => {
-        if (framed) run('Setting the ring', () => sink.setRing(framed, framed.showRing === false));
-      }}
-      disabled={framed === null || busy}
-      disabledReason={framed ? undefined : sink.src ? 'This art belongs to no token' : 'Add token art first'}
-    />
-  );
-}
-
 /**
  * What the token socket opens: one search, and a tab of the collection's tokens or of the vault's
- * images to take as the art; beside a note also the tokens linked to it and the Ring switch
+ * images to take as the art; beside a note also the tokens linked to it and the ring of the token the art is
  * (`NoteTokenRows`). What a choice does is the sink's.
  */
 export function TokenLinkPanel({ app, sink, onClose, searchRef }: TokenLinkPanelProps): React.JSX.Element {
@@ -112,7 +96,7 @@ export function TokenLinkPanel({ app, sink, onClose, searchRef }: TokenLinkPanel
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={onSearchKeyDown}
           />
-          {note && <RingSwitch sink={note} busy={busy !== null} run={run} />}
+          {note && <TokenRingChoice app={app} sink={note} busy={busy !== null} />}
         </div>
         <SegmentedControl className="atlas-sb-token-panel__sources" value={source} options={SOURCES} onChange={setSource} ariaLabel={t('statblockEditor.token.chooseFrom')} />
         <TokenArtChoices

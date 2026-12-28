@@ -97,7 +97,7 @@ describe('a map card\'s menu', () => {
     await createScene(vault.app, assets, sceneOn('Cave', 'Cave'));
     await MapScenes.forApp(vault.app).read(assets, COLLECTION);
 
-    expect(labels(deps)).toEqual(['Open scene "Cave"', 'Create scene…']);
+    expect(labels(deps)).toEqual(['Open scene "Cave"', 'Create scene']);
     const [open] = sceneMenuEntries(mapCard('Cave'), [mapCard('Cave')], deps);
     if (open?.type === 'item') void open.onClick();
     await vi.waitFor(() => expect(openedPath(openFile)).toBe(`atlas-vtt/collections/${COLLECTION}/scenes/Cave.atlasmap`));
@@ -108,7 +108,7 @@ describe('a map card\'s menu', () => {
     await createScene(vault.app, assets, sceneOn('Tower', 'Tower'));
     await MapScenes.forApp(vault.app).read(assets, COLLECTION);
 
-    expect(labels(deps)).toEqual(['Create scene…']);
+    expect(labels(deps)).toEqual(['Create scene']);
   });
 });
 

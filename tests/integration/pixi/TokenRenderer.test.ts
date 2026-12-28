@@ -9,7 +9,7 @@ import {
   type Application,
   type EventSystem,
   type FederatedPointerEvent,
-  type Ticker,
+  Ticker,
 } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import { EventEmitter } from '../../../src/app/utils/typedEmitter';
@@ -29,6 +29,8 @@ import { TokenStatblockLinkService } from '../../../src/app/services/TokenStatbl
 import { AssetService } from '../../../src/app/services/AssetService';
 import { createViewAtlasStore } from '../../../src/app/storeFactory';
 import { computeTokenPixelSize } from '../../../src/app/pixi/token-renderer/tokenSizing';
+import { wearDefaultRing } from '../../helpers/defaultRing';
+import { loadTokenRingTexture } from '../../../src/app/pixi/token-renderer/tokenRingTexture';
 import { TextureCache } from '../../../src/app/pixi/token-renderer/TextureCache';
 import { getHistoryStore } from '../../../src/app/stores/history';
 import type { GridSystem } from '../../../src/app/grid/GridSystem';
@@ -177,7 +179,8 @@ describe('TokenRenderer Integration Tests', () => {
     emitVault = vault.emit;
     // The viewport only needs the event system's DOM element to bind wheel/pointer listeners.
     const events = { domElement: document.createElement('canvas') } as unknown as EventSystem;
-    viewport = new Viewport({ screenWidth: 800, screenHeight: 600, worldWidth: 2000, worldHeight: 2000, events });
+    // On a ticker of its own that never runs, so a move is shown as it comes (`FrameMoves`).
+    viewport = new Viewport({ screenWidth: 800, screenHeight: 600, worldWidth: 2000, worldHeight: 2000, events, ticker: new Ticker() });
     store = createViewAtlasStore(obsidianApp, 'test-view-id');
     // The map's pointer listens before every renderer, as the orchestrator builds it
     canvas = document.createElement('canvas');
@@ -227,6 +230,27 @@ describe('TokenRenderer Integration Tests', () => {
     await Promise.resolve();
     expect(reads).not.toHaveBeenCalled();
     reads.mockRestore();
+  });
+
+  it('draws every ring anew when the GM picks another default ring, until the map closes', async () => {
+    const wearing = [wearDefaultRing('atlas:iron')];
+    onTestFinished(() => { for (const restore of wearing.reverse()) restore(); });
+    store.getState().addTokens([token({ id: 'ringed' })]);
+    await vi.waitFor(() => expect(tokenRenderer.getTokenSprites().ringed).toBeInstanceOf(Container));
+    const ring = (): Container | null | undefined => tokenRenderer.getTokenSprites().ringed?.getChildByLabel('tokenRing', true);
+    const iron = ring();
+    expect(iron).toBeTruthy();
+
+    wearing.push(wearDefaultRing('atlas:wood'));
+    await vi.waitFor(() => expect(ring()).not.toBe(iron));
+    expect(iron?.destroyed).toBe(true);
+
+    const redraw = vi.spyOn(tokenRenderer, 'updateAllTokenSizes');
+    tokenRenderer.destroy();
+    wearing.push(wearDefaultRing('atlas:iron'), wearDefaultRing('atlas:wood'));
+    await loadTokenRingTexture();
+    await Promise.resolve();
+    expect(redraw).not.toHaveBeenCalled();
   });
 
   it('loads tokens already present when the renderer is constructed', async () => {
@@ -466,7 +490,9 @@ describe('TokenRenderer Integration Tests', () => {
       await waitForTokens('climber');
 
       await vi.waitFor(() => expect(framedWithSprite.at(-1)).toBe(true));
-      expect(handles().some((handle) => handle.parent === tokenGroup('climber'))).toBe(true);
+      // They stand above every token, in a layer that lies where the climber does
+      const host = handles().find(({ visible }) => visible)?.parent;
+      expect(host?.position).toMatchObject({ x: tokenGroup('climber').x, y: tokenGroup('climber').y });
     });
   });
 
@@ -474,13 +500,13 @@ describe('TokenRenderer Integration Tests', () => {
     it('should update ring color when token ringColor changes', async () => {
       store.getState().addTokens([token({ id: 'token-1', ringColor: '#ff0000' })]);
       await waitForTokens('token-1');
-      const ringBefore = tokenGroup('token-1').getChildByLabel('tokenRing');
+      const ringBefore = tokenGroup('token-1').getChildByLabel('tokenRing', true);
       expect(ringBefore).not.toBeNull();
 
       store.getState().updateToken('token-1', { ringColor: '#00ff00' });
 
       await vi.waitFor(() => {
-        const ringAfter = tokenGroup('token-1').getChildByLabel('tokenRing');
+        const ringAfter = tokenGroup('token-1').getChildByLabel('tokenRing', true);
         expect(ringAfter).not.toBeNull();
         expect(ringAfter).not.toBe(ringBefore);
       });
@@ -1411,8 +1437,8 @@ describe('TokenRenderer Integration Tests', () => {
             expect(layers).toContainEqual({ layer: tokenGroup('token-1'), visible: false });
             expect(layers).not.toContainEqual({ layer: tokenGroup('token-2'), visible: false });
             expect(outlines().children).toHaveLength(1);
-            const playerUi = (tokenRenderer as unknown as { uiManager: { playerTokenUIs: Record<string, { getContainer(): Container }> } }).uiManager.playerTokenUIs;
-            expect(playerUi['token-1']!.getContainer().renderable).toBe(false);
+            const { playerHuds } = (tokenRenderer as unknown as { uiManager: { playerHuds: { of(id: string): { getContainer(): Container } | undefined } } }).uiManager;
+            expect(playerHuds.of('token-1')!.getContainer().visible).toBe(false);
           });
 
           it('should keep the outline of a sensed token the pointer holds for the players\' frame: the canvas shows the token under the pointer', async () => {

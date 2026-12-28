@@ -3,6 +3,7 @@ import type { BundleFile } from './bundleFormat';
 import { noteName, noteTree, type NoteOrigin } from './noteTree';
 import { baseName } from '../../utils/pathUtils';
 import { t } from '../../i18n';
+import type { TokenLook } from '../../tokenLooks/lookTypes';
 
 export type ContentCategory = 'scenes' | 'maps' | 'tokens' | 'encounters' | 'statblocks' | 'templates' | 'notes' | 'attachments' | 'loot';
 
@@ -11,6 +12,7 @@ export interface TokenPreview {
   imagePath: string;
   thumbnailPath?: string | undefined;
   showRing: boolean;
+  look?: TokenLook | undefined;
   statblockPath?: string | undefined;
 }
 
@@ -68,7 +70,7 @@ export function groupContents(assets: readonly Asset[], files: readonly BundleFi
     if (!category) continue;
     const item: ContentItem = { key: assetKey(asset.id), name: asset.name };
     if (asset.type === 'token') {
-      item.token = { imagePath: asset.imagePath, thumbnailPath: asset.thumbnailPath, showRing: asset.showRing !== false, statblockPath: asset.statblockPath };
+      item.token = { imagePath: asset.imagePath, thumbnailPath: asset.thumbnailPath, showRing: asset.showRing !== false, look: asset.look, statblockPath: asset.statblockPath };
     }
     add(category, item);
   }

@@ -3,6 +3,11 @@ declare module '*.webp' {
   export default url;
 }
 
+declare module '*.avif' {
+  const url: string;
+  export default url;
+}
+
 declare module '*?inline' {
   const dataUrl: string;
   export default dataUrl;

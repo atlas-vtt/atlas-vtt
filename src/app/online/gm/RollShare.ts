@@ -1,9 +1,10 @@
+import { withOpenRoll } from '../../services/openRolls';
 import { MAX_ABILITY_NAME, type GmMessage, type SharedRoll } from '../protocol/index.ts';
 import { rollForPlayers, type ShownRollToken } from '../../services/playerRollSource';
 import type { DiceRollOrigin } from '../../types/diceRollOrigin';
 import type { DiceRollResult } from '../../types/diceTypes';
 import type { DiceSource } from './atlasDice.ts';
-import { unnamedRoll } from './log/logEntries.ts';
+import { unnamedRoll } from '../../tools/unnamedRoll';
 import type { LoggedRoll } from './log/TableLog.ts';
 
 /** A token a roll names, as the players' picture shows it, and to whom: everyone (null), or the players whose own picture shows it. */
@@ -89,7 +90,7 @@ export class RollShare {
     const previous = this.making;
     this.making = { who, notes, chosenPublic };
     try {
-      run();
+      withOpenRoll(who !== 'gm' || chosenPublic, run);
     } finally {
       this.making = previous;
     }
@@ -107,11 +108,15 @@ export class RollShare {
     const roll = sharedRoll(prepared.result);
     const players = this.ports.players();
     const seeing = token === null || named?.to == null ? players : players.filter((player) => named.to?.includes(player));
-    const everyone = seeing.length === players.length;
+    // Nobody here is not everyone: who joins later may not see the token
+    const everyone = named?.to == null || token === null || (players.length > 0 && seeing.length === players.length);
     if (everyone || seeing.length === 0) {
       const told = everyone ? { roll, token } : { roll: unnamedRoll(roll), token: null };
       this.ports.send({ t: 'roll', who, result: told.roll, token: told.token });
-      this.ports.logged?.({ who, ...told, shared: true, ...notes }, result.source);
+      // What players were not told of a statblock's roll stays in the GM's log, which tells it to none of them (`viewOf`);
+      // one named to all who are here now is not to who joins later and does not see its token
+      const kept = told.token === null && result.source?.type === 'statblock' ? { roll: sharedRoll(result), token, namedFor: [] } : { ...told, ...(told.token !== null && named?.to != null && { namedFor: named.to }) };
+      this.ports.logged?.({ who, ...kept, shared: true, ...notes }, result.source);
       return;
     }
     for (const player of players) this.ports.send(seeing.includes(player) ? { t: 'roll', who, result: roll, token } : { t: 'roll', who, result: unnamedRoll(roll), token: null }, player);

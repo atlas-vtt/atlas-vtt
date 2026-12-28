@@ -10,6 +10,8 @@ export interface SheetFrame {
   readonly look?: string;
   readonly size?: 'fit' | 'fill';
   readonly align?: 'start' | 'center' | 'spread';
+  /** Where the template puts a Section on the player's book, where that is not the sheet; an older page shows it on the sheet. */
+  readonly place?: 'abilities';
 }
 
 /**
@@ -47,6 +49,7 @@ export function parseSheetFrame(value: unknown): SheetFrame | null | undefined {
     ...(typeof value.look === 'string' && { look: value.look }),
     ...(value.size !== undefined && { size: value.size as 'fit' | 'fill' }),
     ...(value.align !== undefined && { align: value.align as 'start' | 'center' | 'spread' }),
+    ...(value.place === 'abilities' && { place: 'abilities' as const }),
   };
 }
 

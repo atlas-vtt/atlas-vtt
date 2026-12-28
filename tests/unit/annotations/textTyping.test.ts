@@ -18,10 +18,6 @@ import { CELL, drawScene, type DrawScene } from '../../helpers/drawScene';
 
 const openContextMenuGlobal = vi.hoisted(() => vi.fn<(entries: ContextMenuEntry[], at: { x: number; y: number }) => boolean>(() => true));
 vi.mock('../../../src/app/react/root/ContextMenuContext', () => ({ openContextMenuGlobal }));
-vi.mock('../../../src/app/pixi/rotateHandleLook', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/app/pixi/rotateHandleLook')>()),
-  rotateIconTexture: () => new Promise(() => undefined),
-}));
 
 // jsdom measures every letter 8 wide and every line 10 high (`stubJsdomGraphics`).
 const LETTER = 8;

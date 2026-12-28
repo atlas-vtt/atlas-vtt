@@ -46,13 +46,22 @@ describe('InitiativeCard portrait', () => {
     const card = renderCard({ ringColor: '#c0392b' });
 
     expect(card.querySelector<HTMLImageElement>('.atlas-initiative-card__art img')?.src).toBe('app://tokens/troll.webp');
-    expect(card.querySelector('.atlas-initiative-card__art--framed')).toBeNull();
+    expect(card.querySelector('.atlas-initiative-card__art--whole')).toBeNull();
   });
 
-  it('crops the art of a token without a ring closer, so the frame it brings falls outside the card', () => {
+  it('shows the art of a token without a ring whole, so nothing of the outline it brings is cut off', () => {
     const card = renderCard({ showRing: false });
 
-    expect(card.querySelector('.atlas-initiative-card__art--framed img')).not.toBeNull();
+    expect(card.querySelector('.atlas-initiative-card__art--whole img')).not.toBeNull();
+    expect(renderCard({ look: { ring: null } }).querySelector('.atlas-initiative-card__art--whole img')).not.toBeNull();
+  });
+
+  it('shows the bare art of a look that has a whole picture, filling the card, with no ring', () => {
+    const card = renderCard({ showRing: false, look: { ring: null, art: { picture: 'art/troll-whole.webp', scale: 1.4, x: 0, y: -0.1 } } });
+
+    expect(card.querySelector<HTMLImageElement>('.atlas-initiative-card__art img')?.src).toBe('app://art/troll-whole.webp');
+    expect(card.querySelector('.atlas-initiative-card__art--whole')).toBeNull();
+    expect(card.querySelector('.atlas-token-ring')).toBeNull();
   });
 
   it('pulses its turn in its token\'s ring colour, else the accent', () => {

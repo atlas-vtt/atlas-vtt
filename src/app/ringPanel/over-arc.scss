@@ -1,0 +1,171 @@
+@use '../../../styles/tokens' as *;
+@use '../../../styles/mixins' as *;
+
+// Where the art comes over the ring: an arc just outside it with three handles (`OverArcHandles.tsx`). White on a dark
+// edge, so it reads on any art; only the handles take the pointer, the art under the rest still drags and zooms.
+$dot: 13px;
+
+.atlas-over-arc {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.atlas-over-arc__line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 80%));
+
+  :is(path, circle) {
+    fill: none;
+    stroke: white;
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+  }
+}
+
+.atlas-over-arc__handle {
+  position: absolute;
+  width: $dot;
+  height: $dot;
+  border-radius: $radius-full;
+  background: white;
+  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 65%);
+  translate: -50% -50%;
+  cursor: grab;
+  outline: none;
+  pointer-events: auto;
+  touch-action: none;
+
+  // Easier to hit than it is large.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border-radius: inherit;
+
+    @include atlas-coarse-pointer {
+      inset: -14px;
+    }
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      scale: 1.15;
+    }
+  }
+
+  &:focus-visible {
+    scale: 1.15;
+  }
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+// The one that turns it all: filled, so it reads apart from the ends.
+.atlas-over-arc__handle--turn {
+  background: var(--interactive-accent);
+  box-shadow: 0 0 0 2px white, 0 0 0 3.5px rgb(0 0 0 / 65%);
+}
+
+// The panel's own stage, where no card shows the token (the map, a placed token's dialog).
+.atlas-adjust-over {
+  @include atlas-flex-col($spacing-s);
+}
+
+.atlas-adjust-over__stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  background: color-mix(in oklch, var(--mono-0) 14%, var(--background-primary));
+  border-radius: $radius-m - $surface-inset;
+  overflow: hidden;
+}
+
+.atlas-adjust-over__token {
+  position: absolute;
+  inset: 21%;
+
+  .atlas-token-portrait {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+  }
+}
+
+// Both editors inset the token by 21% of the well, or 21/58 of the token.
+$gutter: 36.2%;
+
+.atlas-eraser {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.atlas-eraser__surface {
+  position: absolute;
+  inset: -$gutter;
+  cursor: none;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.atlas-eraser__brush {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 1px solid white;
+  box-shadow: 0 0 0 1px black;
+}
+
+.atlas-token-card__art:has(.atlas-eraser) .atlas-token-portrait__ghost,
+.atlas-adjust-over__token:has(.atlas-eraser) .atlas-token-portrait__ghost {
+  visibility: hidden;
+}
+
+.atlas-eraser__limit {
+  position: absolute;
+  bottom: 100%;
+  width: 100%;
+  padding: $spacing-s;
+  color: var(--text-normal);
+  background: var(--background-primary);
+  border-radius: $radius-m;
+  font-size: var(--font-ui-small);
+}
+
+.atlas-eraser-tools {
+  position: absolute;
+  max-width: calc(172% - 48px);
+  left: calc($spacing-s - $gutter);
+  bottom: calc($spacing-s - $gutter);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  background: var(--background-primary);
+  border-radius: $radius-m;
+
+  .btn {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+  }
+
+  [aria-pressed='true'] {
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+  }
+
+  .slider-root {
+    width: 72px;
+    margin-inline: $spacing-s;
+  }
+}

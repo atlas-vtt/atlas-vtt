@@ -6,7 +6,8 @@
 
 import type { ResourceValue } from '../resources/resourceTypes';
 import type { FieldKey, FieldValue, TemplateField } from '../statblocks/model/templateTypes';
-import { shownCounterRows, type CounterRow } from '../statblocks/values/counterValues';
+import type { CounterRow } from '../statblocks/values/counterValues';
+import { counterRowsOf } from '../statblocks/values/entryCounters';
 import { spentRows } from './restCounters';
 import type { CharacterChanges, RestChange, RestChangeTarget, RestCharacter, RestMetric, RestRoll } from './restTypes';
 
@@ -73,9 +74,10 @@ export function metricChanges(character: Pick<RestCharacter, 'id' | 'name'>, tou
       resources.set(metric.key, next);
     },
     setCounters: (metric, next, rolls) => {
-      const before = shownCounterRows(metric.field, countersNow(metric)) ?? [];
-      const after = shownCounterRows(metric.field, next) ?? [];
-      const several = before.filter((row) => row.max > 0).length > 1;
+      const before = counterRowsOf(metric.field, countersNow(metric)) ?? [];
+      const after = counterRowsOf(metric.field, next) ?? [];
+      // An ability's uses go by its own name
+      const several = metric.field.type === 'counters' && before.filter((row) => row.max > 0).length > 1;
       after.forEach((row, index) => {
         const was = before[index];
         if (!was || left(was) === left(row)) return;

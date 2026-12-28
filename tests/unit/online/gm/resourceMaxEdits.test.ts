@@ -3,6 +3,7 @@ import { sheetOf } from '../../../../src/app/online/gm/book/bookSheet.ts';
 import type { BookScene } from '../../../../src/app/online/gm/book/bookScene.ts';
 import type { PlayedCharacter } from '../../../../src/app/online/gm/book/characters.ts';
 import { checkMaxFieldEdit } from '../../../../src/app/online/gm/book/fieldEdit.ts';
+import { withCommentsKept } from '../../../../src/app/online/gm/book/playerAccess.ts';
 import { placedSheetValues } from '../../../../src/app/online/gm/book/placedResources.ts';
 import { checkResourceEdit } from '../../../../src/app/online/gm/book/resourceEdit.ts';
 import { resourceMaxRoute } from '../../../../src/app/online/gm/book/resourceMax.ts';
@@ -17,7 +18,8 @@ import type { StatblockTemplate, TemplateField } from '../../../../src/app/statb
 import { applyFrontmatterPatches } from '../../../../src/app/statblocks/notes/frontmatterPatch';
 import { templateOf } from '../../statblocks/render/sheetTestKit';
 import { resolvedOf } from './statblockSheet/sheetKit';
-import { ANA, BEN, STORE_FACTORY, table as realTable, type StoreFactory } from './realStore.ts';
+import { WaitingWrites } from '../../../../src/app/online/gm/waitingWrites.ts';
+import { ANA, BEN, REAL_TIMERS, STORE_FACTORY, table as realTable, type StoreFactory } from './realStore.ts';
 import { token } from './shareHarness.ts';
 import { propertiesOf } from './statblockNotes.ts';
 
@@ -59,6 +61,14 @@ describe('which maximums a player may set', () => {
     expect(sheetFor(worked).resources.map(({ key, maxEditable }) => [key, maxEditable])).toEqual([['hp', false], ['armor', true], ['ki', false]]);
     const readOnly = resolvedOf({ ...TEMPLATE, players: { armor: 'read', hp: 'read' } }, NOTE);
     expect(sheetFor(readOnly).resources.map(({ key, maxEditable }) => [key, maxEditable])).toEqual([['hp', false], ['armor', false], ['ki', true]]);
+  });
+
+  it('the same ones where a value holds a comment of the GM\'s, so nothing tells that it does', () => {
+    for (const access of ['read', 'edit'] as const) {
+      const [plain, noted] = [30, '30 %%SECRET%%'].map((hp) => withCommentsKept(resolvedOf({ ...TEMPLATE, players: { hp: access } }, { ...NOTE, hp })));
+      expect(resourceMaxRoute(plain, HP, LINKED, PATH)).toEqual(access === 'read' ? null : { kind: 'note', field: 'hp' });
+      expect(resourceMaxRoute(noted, HP, LINKED, PATH)).toBeNull();
+    }
   });
 
   it('by hand only where no note field controls it: no note, or a maximum the GM set by hand already', () => {
@@ -157,9 +167,8 @@ describe('a maximum on the real Atlas store', () => {
     }));
     const resources = new ResourceWrites(real.store, {
       definitions: () => [HP], ownerOf: (tokenId) => (tokenId === 'ogre' ? ANA : BEN),
-      now: () => Date.now(), setTimer: (run, ms) => setTimeout(run, ms) as unknown as number, clearTimer: (timer) => clearTimeout(timer),
+      writes: new WaitingWrites(real.store, REAL_TIMERS).lane(),
     });
-    resources.start();
     return { ...real, resources, answers: [] };
   }
   const edit = (current: number, max: number, kind: 'hand' | 'note'): TokenResourceEdit => ({

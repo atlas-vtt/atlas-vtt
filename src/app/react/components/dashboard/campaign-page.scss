@@ -193,3 +193,30 @@ $hero-row-height: 40px;
     background: color-mix(in oklch, var(--background-modifier-error) 12%, transparent);
   }
 }
+
+// What the party and its characters own (`CampaignInventories`): the quests' panel, with the choice of whose at the heading's end.
+.campaign-inventories {
+  @include atlas-flex-col($spacing-s);
+}
+
+.campaign-inventories__heading {
+  @include atlas-flex-row($spacing-s);
+  justify-content: space-between;
+}
+
+.campaign-inventories__whose {
+  min-width: 180px;
+}
+
+.campaign-inventories__only {
+  color: var(--text-muted);
+  font-size: $font-ui-small;
+}
+
+.dashboard-panel.campaign-inventories__panel {
+  height: auto;
+  max-height: none;
+  // Its search opens over what follows the panel.
+  overflow: visible;
+  padding: $spacing-l;
+}

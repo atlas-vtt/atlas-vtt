@@ -1,7 +1,6 @@
 import type { Translation } from '../../types';
 
 export const playerBar: Translation = {
-  'playerBar.bar': 'Spielerfenster',
   'playerBar.fullScreen': 'Vollbild auf dem Fernseher',
   'playerBar.fullScreenHint': 'Füllt deinen zweiten Bildschirm mit dem Spielerfenster',
   'playerBar.leaveFullScreen': 'Vollbild beenden',
@@ -16,10 +15,12 @@ export const playerBar: Translation = {
   'playerBar.freezeTrueScale': 'Mit TrueScale die Spieler auf den Ausschnitt auf deiner Karte festsetzen',
   'playerBar.takeBack': 'Handout zurücknehmen',
   'playerBar.openHint': 'Die gezeigte Szene auch auf einem Bildschirm am Tisch zeigen',
-  'playerBar.freezeOnline': 'Online-Spieler können ihre Spielfiguren während der Pause nicht bewegen',
+  'playerBar.freezeOnline': 'Spieler können ihre Tokens während der Pause nicht bewegen',
   'playerBar.playMode': 'Spielmodus',
   'playerBar.modeTable': 'Token-Steuerung',
   'playerBar.modeRemote': 'Fernbedienung',
   'playerBar.modeTableHint': 'Jeder Spieler bewegt seine Tokens auf seiner eigenen Karte',
   'playerBar.modeRemoteHint': 'Handys sind Fernbedienungen für den gemeinsamen Bildschirm',
+  'playerBar.remoteStarted': 'Handys sind Fernbedienungen, weil das Spielerfenster offen ist.',
+  'playerBar.remoteToTable': 'Spielern eigene Karten geben',
 };

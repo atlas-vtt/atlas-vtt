@@ -30,6 +30,7 @@ export class EyesSight {
   tokens(basis: PictureBasis, grid: Pick<PlayerTokenSource, 'getGridOptions'>): PlayerTokenSource {
     return {
       playerRollTokens: (mapPath, tokenIds) => this.perceived.shown(basis, mapPath, tokenIds),
+      seenTokenIds: (mapPath) => this.perceived.shownIds(basis, mapPath),
       getGridOptions: () => grid.getGridOptions(),
     };
   }

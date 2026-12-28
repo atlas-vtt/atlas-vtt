@@ -1,16 +1,17 @@
-import { bookLine, MAX_BOOK_TITLE, MAX_SHEET_LIST, type BookStatblock, type SheetField, type SheetNode, type SheetRaw, type SheetValue } from '../../protocol/index.ts';
+import { bookLine, MAX_BOOK_TITLE, MAX_SHEET_LIST, type BookStatblock, type SheetRaw } from '../../protocol/index.ts';
 import type { ResolvedStatblock } from '../../../statblocks/model/resolvedTypes';
 import { withHeaderFields } from '../../../statblocks/model/templateHeader';
 import type { FieldValue, StatblockTemplate, TemplateField } from '../../../statblocks/model/templateTypes';
 import type { NotePatch } from '../../../statblocks/notes/patchTypes';
 import { referencesAgree, rollsWithReferences } from '../../../statblocks/values/diceValues';
-import { splitRef, type FieldRead, type KeyedField } from '../../../statblocks/values/fieldValues';
+import { splitRef, type FieldRead, type FieldRecord, type KeyedField } from '../../../statblocks/values/fieldValues';
 import { namesReference, type FieldLookup } from '../../../statblocks/values/references';
 import { fillReferences, namedReferences } from '../../../statblocks/values/fillReferences';
 import { fieldsNamedBy } from '../../../statblocks/values/referenceNames';
 import { keysRead, statblockLookup, tracedStatblockLookup } from '../../../statblocks/values/statblockLookup';
 import { playerAccess, shownRecord } from './playerAccess.ts';
 import type { WrittenValue } from './statblockSheets.ts';
+import { valueForPlayers } from './valueForPlayers.ts';
 
 /** What a player's statblock edit is checked against. */
 export interface EditInputs {
@@ -39,9 +40,6 @@ export function editableTemplate(inputs: EditInputs): StatblockTemplate | null {
 export function writtenValue(key: string, read: FieldRead, value: FieldValue | undefined): WrittenValue {
   return { key, cleared: read.key === key ? [] : [read.key], value };
 }
-
-/** A value that clears its field: its key is deleted, as the note pane does. */
-export const clears = (value: SheetRaw): boolean => value === null || value === '' || (Array.isArray(value) && value.length === 0);
 
 /** A line as a page writes it: already one clean line within a title's length. */
 export const isLine = (value: unknown): value is string => typeof value === 'string' && bookLine(value, MAX_BOOK_TITLE) === value;
@@ -79,7 +77,8 @@ function referencePaths(text: string): string[] {
 /** What a player's `@` references read, and whether one they wrote names only what they may see. */
 export function playerReferences(inputs: EditInputs, template: StatblockTemplate): PlayerReferences {
   const { fields } = withHeaderFields(template);
-  const record = inputs.resolved?.fields ?? {};
+  // Without the GM's comments, as the player reads it: a refusal would tell which field holds one
+  const record = valueForPlayers(inputs.resolved?.fields ?? {}, 'a statblock') as FieldRecord;
   const shown = shownRecord(record, template, fields);
   const visible = (field: TemplateField): boolean => playerAccess(template, field.key) !== 'hidden';
   const hidden = (path: string): boolean => fieldsNamedBy(fields, path.split('.')[0] ?? '').some((field) => !visible(field));
@@ -143,22 +142,3 @@ export const amongOptions = (value: SheetRaw, options: readonly string[] | undef
 /** A list of plain values, each a line or a number. */
 export const isPlainList = (value: SheetRaw): value is readonly (string | number)[] =>
   Array.isArray(value) && value.length <= MAX_SHEET_LIST && value.every((item: SheetRaw) => isLine(item) || typeof item === 'number');
-
-/** Every value of a sent statblock the player may change, wherever the sheet shows it. */
-export function sentFields(statblock: BookStatblock): SheetField[] {
-  const fields: SheetField[] = [];
-  const ofValue = (value: SheetValue | undefined): void => void (value?.field && fields.push(value.field));
-  const walk = (nodes: readonly SheetNode[]): void => {
-    for (const node of nodes) {
-      if (node.k === 'section' || node.k === 'row') walk(node.nodes);
-      else if (node.k === 'tabs') for (const tab of node.tabs) walk(tab.nodes);
-      else if (node.k === 'value') ofValue(node.value);
-      else if (node.k === 'metric') node.values.forEach(ofValue);
-      else if ((node.k === 'table' || node.k === 'track' || node.k === 'counters') && node.field !== null) fields.push(node.field);
-    }
-  };
-  Object.values(statblock.sigils).forEach(ofValue);
-  walk(statblock.blocks);
-  return fields;
-}
-

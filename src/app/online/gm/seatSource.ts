@@ -9,6 +9,8 @@ export interface SeatSource {
   onlinePlayers(): readonly string[];
   /** The owner of a token of the GM's scene, by its GM id and the token (`Ownership.ownerOf`). */
   ownerOf(tokenId: string, token: OwnedToken | undefined): string | undefined;
+  /** The group a player sees together with while Shared vision is off; without it every player sees alone. */
+  sightGroupOf?(player: string): number | undefined;
   /** What players may know of a token: a player token, or the GM's. */
   claimOf(mapPath: string, tokenId: string, token: TokenEntity): Claim;
 }

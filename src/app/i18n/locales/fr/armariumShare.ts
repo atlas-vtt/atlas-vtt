@@ -1,7 +1,7 @@
 import type { Translation } from '../../types';
 
 export const armariumShare: Translation = {
-  'armariumShare.shareCollection': 'Partager dans l\'Armarium…',
+  'armariumShare.shareCollection': 'Partager dans l\'Armarium',
   'armariumShare.shareSelected': 'Partager la collection sélectionnée dans l\'Armarium',
   'armariumShare.dialogLabel': 'Partager {name} dans l\'Armarium',
   'armariumShare.notReady': 'Atlas est encore en cours de démarrage. Réessayez dans un instant.',
@@ -85,8 +85,8 @@ export const armariumShare: Translation = {
   'armariumShare.leftDiscarded': 'Partage arrêté. L\'envoi a été supprimé de l\'Armarium.',
   'armariumShare.leftAfterChecks': 'Partage arrêté. L\'envoi sera supprimé de l\'Armarium une fois ses vérifications terminées.',
   'armariumShare.systemHint': 'Pas dans la liste ? Laissez « Aucun indiqué ».',
-  'armariumShare.shareItem': 'Partager dans l\'Armarium…',
-  'armariumShare.exportItem': 'Exporter…',
+  'armariumShare.shareItem': 'Partager dans l\'Armarium',
+  'armariumShare.exportItem': 'Exporter',
   'armariumShare.itemKind.statblock-template': 'Modèle de fiche',
   'armariumShare.itemKind.system-preset': 'Système de jeu',
   'armariumShare.itemKind.dice-set': 'Set de dés',
@@ -112,9 +112,9 @@ export const armariumShare: Translation = {
   'armariumShare.leaveBodyItem': 'L\'envoi est supprimé de l\'Armarium et rien n\'est publié. Pour le partager plus tard, recommencez.',
   'armariumShare.signInWhyItem': 'L\'Armarium partage vos créations sous votre compte Atlas. Leur annonce vous désigne comme créateur, et vous seul pouvez en publier de nouvelles versions.',
   'armariumShare.menu.items': 'Partager un modèle de fiche, un système de jeu ou un set de dés',
-  'armariumShare.menu.statblock-template': 'Modèle de fiche…',
-  'armariumShare.menu.system-preset': 'Système de jeu…',
-  'armariumShare.menu.dice-set': 'Set de dés…',
+  'armariumShare.menu.statblock-template': 'Modèle de fiche',
+  'armariumShare.menu.system-preset': 'Système de jeu',
+  'armariumShare.menu.dice-set': 'Set de dés',
   'armariumShare.pick.title.statblock-template': 'Partager un modèle de fiche',
   'armariumShare.pick.title.system-preset': 'Partager un système de jeu',
   'armariumShare.pick.title.dice-set': 'Partager un set de dés',

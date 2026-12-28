@@ -7,7 +7,7 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { cn } from '../../../../utils/cn';
 import { t, tPointer } from '../../../i18n';
 import fighterArt from '../../../assets/starter-tokens/fighter.webp?inline';
-import { TokenPortrait } from '../../../packages/components/shared/TokenPortrait';
+import { TokenLookPortrait } from '../../../packages/components/shared/TokenLookPortrait';
 import { EASE_OUT_CONTROL_POINTS } from '../../../utils/motion';
 import type { FieldSuggestion } from '../../../resources/resourceFieldSuggestions';
 import type { ResourceDefinition } from '../../../resources/resourceTypes';
@@ -117,7 +117,7 @@ export function ResourcesTab({ resources, onChange, fieldSuggestions }: Resource
         role="presentation" onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
         <div className="atlas-csm-token-rig" role="group" aria-label={t('resource.tab.sockets')}>
           {/* A token as the map draws it: the fighter of the starter tokens in Atlas' ring */}
-          <span className="atlas-csm-token-art" aria-hidden="true"><TokenPortrait src={fighterArt} alt="" /></span>
+          <span className="atlas-csm-token-art" aria-hidden="true"><TokenLookPortrait src={fighterArt} alt="" token={{ imagePath: '' }} /></span>
           <span className="atlas-csm-token-nameplate" aria-hidden="true">{t('resource.tab.nameplate')}</span>
           <span className="atlas-csm-token-caption atlas-csm-token-caption--bars" aria-hidden="true">{t('resource.tab.alwaysShown')}</span>
           <span className="atlas-csm-token-caption atlas-csm-token-caption--right" aria-hidden="true">{tPointer('resource.tab.onHover')}</span>

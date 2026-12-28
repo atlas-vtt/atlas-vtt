@@ -2,6 +2,7 @@ import type { Asset, MapAsset } from '../AssetService';
 import { collectionIdOfPath } from '../assetPaths';
 import { parseGroupTokenRefs, withTokenRefsIn } from '../assetMetadataGuards';
 import { isRecord, isStringArray } from '../../utils/guards';
+import { withReadLook } from '../../tokenLooks/readLook';
 
 /** The key under which a record file keeps the asset record, beside the payload older versions read. */
 export const RECORD_KEY = 'atlasRecord';
@@ -141,7 +142,8 @@ function assetFromEnvelope(envelope: Record<string, unknown>, payload: Record<st
     }
   }
   if (isGroup && !Array.isArray(record.tokens)) record.tokens = [];
-  return isAssetRecord(record) ? record : null;
+  if (!isAssetRecord(record)) return null;
+  return record.type === 'token' ? withReadLook(record) : record;
 }
 
 /** Reads a record file; null when it is no JSON object. */

@@ -46,6 +46,8 @@ export interface HistoryState {
   isTravelling: () => boolean;
   /** Whether a transaction is open: a gesture or a panel is writing what will be one step. */
   isInTransaction: () => boolean;
+  /** Calls `listener` whenever the outermost transaction has closed, with a step or without; returns what stops it. */
+  onTransactionClosed: (listener: () => void) => () => void;
 }
 
 /** The store a history belongs to, as the history sees it. */
@@ -83,6 +85,7 @@ export function createHistory(tracked: TrackedStore): History {
   let mark: HistorySnapshot | null = null;
   let openWrites = 0;
   let travelling = false;
+  const closedListeners = new Set<() => void>();
   const store = createStore<HistoryState>()(() => ({
     pastStates: [],
     futureStates: [],
@@ -107,6 +110,10 @@ export function createHistory(tracked: TrackedStore): History {
     untracked: (fn) => attribution.asSystem(fn),
     isTravelling: () => travelling,
     isInTransaction: () => depth > 0,
+    onTransactionClosed: (listener) => {
+      closedListeners.add(listener);
+      return () => { closedListeners.delete(listener); };
+    },
   }));
   const get = (): HistoryState => store.getState();
 
@@ -223,6 +230,11 @@ export function createHistory(tracked: TrackedStore): History {
   function closeTransaction(): void {
     foldNow();
     settle();
+    tellClosed();
+  }
+
+  function tellClosed(): void {
+    for (const listener of [...closedListeners]) listener();
   }
 
   function discardTransaction(): void {
@@ -243,10 +255,12 @@ export function createHistory(tracked: TrackedStore): History {
   // A transaction left open when the history is cleared (a map switch) must neither
   // swallow the next scene's edits nor record the previous scene as a step when it ends.
   function clear(): void {
+    const open = depth > 0;
     depth = 0;
     start = null;
     mark = openWrites > 0 ? tracked.read() : null;
     store.setState({ pastStates: [], futureStates: [] });
+    if (open) tellClosed();
   }
 
   return { store, record };

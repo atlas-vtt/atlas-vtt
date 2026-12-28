@@ -72,8 +72,8 @@ function playerWindow(app: App, hovered: HoveredElement): TablePlayerWindow {
     },
     close: () => PlayerWindowService.getInstance()?.destroy(),
     isOnline: () => tableControlsStore.getState().online,
-    // Without an online table the key shows the window's own freeze, as it always did
-    isPaused: () => (tableControlsStore.getState().online ? isTablePaused() : PlayerWindowService.getInstance()?.isFrozen() ?? false),
+    isPaused: isTablePaused,
+    movesTokens: () => SettingsService.forApp(app)?.get('localPlayerView').playersMoveTokens === true,
     isTrueScale: () => PlayerWindowService.getInstance()?.isTrueScale() ?? false,
     isCurtained: () => tableControlsStore.getState().curtain,
     handoutShown,

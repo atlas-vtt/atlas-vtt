@@ -103,7 +103,7 @@ export class BelowLevel {
     this.image = deps.image(this.camera);
     this.liquids = deps.liquids?.(this.changed) ?? null;
     this.tokens = new BelowTokens(deps.art, this.changed);
-    this.fog = new BelowFog(this.changed, deps.renderer, deps.fogCanvasBudget ?? NO_FOG_BUDGET);
+    this.fog = new BelowFog(this.changed, deps.renderer, deps.fogCanvasBudget ?? NO_FOG_BUDGET, deps.fogColour);
     this.memory = new ExploredMemory({
       renderer: deps.renderer,
       store: deps.store,
@@ -196,7 +196,8 @@ export class BelowLevel {
     this.engine.update({
       bounds, walls: model.walls, lights: model.lights, albedo: null, zones: model.zones,
       sight: gm, spots: gmSpots, ...(gm !== player && { playerSight: player, playerSpots: spots }),
-      sightRadius: (state.grid?.size ?? DEFAULT_CELL_SIZE) * 0.5, cellSize: state.grid?.size ?? DEFAULT_CELL_SIZE, ...sceneLook(state.lighting),
+      sightRadius: (state.grid?.size ?? DEFAULT_CELL_SIZE) * 0.5, cellSize: state.grid?.size ?? DEFAULT_CELL_SIZE,
+      ...sceneLook(this.deps.unexploredColour ? { ...state.lighting, unexploredColor: this.deps.unexploredColour() } : state.lighting),
     });
     return { lighting: state.lighting, zones: model.ambient.zones ?? NO_ZONES, bounds, sight: player, tokens: mapTokens(everyLevelObjects(state)) };
   }

@@ -7,10 +7,11 @@ import { fieldByKey } from '../../../statblocks/model/fieldKeys';
 import { shownHeaderParts, withHeaderFields } from '../../../statblocks/model/templateHeader';
 import type { FieldKey, FieldValue, StatblockTemplate, TemplateBlock } from '../../../statblocks/model/templateTypes';
 import { flattenReadingOrder } from '../../../statblocks/model/treeQueries';
-import { readField } from '../../../statblocks/values/fieldValues';
+import { readField, type FieldRecord } from '../../../statblocks/values/fieldValues';
 import { isWholeNumberText } from '../../../statblocks/values/numberText';
 import type { TrackedNumber } from '../../../statblocks/values/trackedNumbers';
 import { blockAccess, playerAccess } from './playerAccess.ts';
+import { valueForPlayers } from './valueForPlayers.ts';
 
 type TrackBlock = Extract<TemplateBlock, { type: 'track' }>;
 
@@ -81,7 +82,8 @@ export function resourceMaxRoute(resolved: ResolvedStatblock | null | undefined,
   if (template && track && playerAccess(template, track.field) !== 'edit') return null;
   if (holder?.overriddenMax?.includes(definition.key) === true) return BY_HAND;
   if (!resolved) return BY_HAND;
-  if (statblockResourceValue(shownFieldsOf(resolved), definition, resolved.meanings) !== null) return definitionFieldRoute(resolved, definition);
+  // As the player reads it: a comment of the GM's must not tell by the maximum that it is there
+  if (statblockResourceValue(valueForPlayers(shownFieldsOf(resolved), 'a statblock') as FieldRecord, definition, resolved.meanings) !== null) return definitionFieldRoute(resolved, definition);
   const held = holder?.resources?.[definition.key];
   if (template && track && !(held && holdsValue(definition, held)) && readField(resolved.fields, { key: track.field }).value !== undefined) return noteMaxRoute(resolved, track.field);
   return BY_HAND;

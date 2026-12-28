@@ -13,6 +13,10 @@ export const QUEST_PROPERTY = {
   status: 'status',
   experience: 'experience',
   rewards: 'rewards',
+  /** A number: quests that have one stand by it, before those without. Atlas writes it when the GM drags a quest. */
+  order: 'order',
+  /** A link to the quest this one is part of. */
+  parent: 'parent',
   /** Never changed once written: players' notes on a quest name it by this. */
   id: 'atlas-id',
 } as const;
@@ -45,6 +49,9 @@ export interface Quest {
   readonly status: QuestStatus;
   readonly experience?: number;
   readonly rewards: readonly string[];
+  readonly order?: number;
+  /** The quest it is part of as the note links it (`QuestIndex.parentOf` finds it). */
+  readonly parent?: string;
   /** When the note was made and last written (milliseconds since the epoch), as the vault says. */
   readonly created: number;
   readonly modified: number;

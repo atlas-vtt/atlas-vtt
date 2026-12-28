@@ -9,7 +9,7 @@ import { OnlineControl } from '../../../../src/app/online/gm/OnlineControl.ts';
 import { boundOwnership, fakeCampaigns } from './fakeSeats.ts';
 import { findPresentedTab, PRESENT_COMMAND, presentedStanding } from '../../../../src/app/online/gm/presentedScene.ts';
 import type { SavedTable } from '../../../../src/app/online/gm/savedTable.ts';
-import { app, atlasTab, FakeTabs, png, present, switchScene, workspace, storedAccount } from './fakeTable.ts';
+import { app, atlasTab, FakeTabs, png, present, switchScene, workspace, storedAccount, stopNow } from './fakeTable.ts';
 import { sceneState } from './shareHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 import { FakeRelay } from './fakeRelay.ts';
@@ -128,7 +128,7 @@ describe('the scene players see', () => {
     await advance(1_500);
     expect(mapHash(scenes(relay).at(-1))).not.toBe(mapHash(shown));
     expect(scenes(relay).at(-1)).not.toBeNull();
-    online.stop();
+    stopNow(online);
   });
 
   it('keeps a player\'s character theirs on the next scene the GM presents, as Foundry keeps an actor\'s tokens its owner\'s', async () => {
@@ -160,7 +160,7 @@ describe('the scene players see', () => {
     relay.outbox.from(ANA, { t: 'move', scene: hallScene, id: goblin, x: 640, y: 140 });
     await advance(500);
     expect(relay.pages.of(ANA).since(before, 'move-refused').map((body) => body.id)).toEqual([goblin]);
-    online.stop();
+    stopNow(online);
   });
 
   it('tells Atlas that players see its presented scene online while a table runs', async () => {
@@ -194,7 +194,7 @@ describe('the scene players see', () => {
     await advance(1_500);
     expect(scenes(relay).at(-1)).toBeNull();
     expect(seen.notices.some((text) => text.includes('Atlas presents no map'))).toBe(true);
-    online.stop();
+    stopNow(online);
   });
 
   it('moves to another view once that view shows the presented tab; until then players keep the scene they had', async () => {
@@ -215,7 +215,7 @@ describe('the scene players see', () => {
     await advance(1_500);
     expect(mapHash(scenes(relay).at(-1))).not.toBe(mapHash(shown));
     expect(online.table?.sharedTab).toBe(second.leaf);
-    online.stop();
+    stopNow(online);
   });
 });
 

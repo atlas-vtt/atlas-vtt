@@ -8,13 +8,15 @@ export interface PlaceAtTileOptions {
   opener?: HTMLElement;
   /** What scrolls within the popover: given one, the popover is cut to the room on its side and this takes the rest. */
   scroller?: RefObject<HTMLElement | null>;
+  /** The popover's left edge stands at its tile's, where it would else be centred on it. */
+  fromStart?: boolean;
 }
 
 /**
  * Keeps the popover at its tile while the page scrolls, the window changes size or the popover's own content does
  * (one standing above its anchor must grow upwards), and closes it on a press elsewhere.
  */
-export function usePlaceAtTile(ref: RefObject<HTMLDivElement | null>, anchor: HTMLElement, onClose: () => void, { opener = anchor, scroller }: PlaceAtTileOptions = {}): PopoverPlace | null {
+export function usePlaceAtTile(ref: RefObject<HTMLDivElement | null>, anchor: HTMLElement, onClose: () => void, { opener = anchor, scroller, fromStart = false }: PlaceAtTileOptions = {}): PopoverPlace | null {
   const [place, setPlace] = useState<PopoverPlace | null>(null);
   useLayoutEffect(() => {
     const doc = anchor.ownerDocument;
@@ -27,7 +29,7 @@ export function usePlaceAtTile(ref: RefObject<HTMLDivElement | null>, anchor: HT
       // A popover cut short is as tall as its content would make it, the part its scroller hides included.
       const inner = scroller?.current;
       const height = box.offsetHeight + (inner ? inner.scrollHeight - inner.clientHeight : 0);
-      setPlace(placeUnderTile(tile, { width: box.offsetWidth, height }, { width: seen.right, height: seen.bottom }, scroller !== undefined));
+      setPlace(placeUnderTile(tile, { width: box.offsetWidth, height }, { width: seen.right, height: seen.bottom }, scroller !== undefined, fromStart));
     };
     const press = (event: Event): void => {
       const target = event.target as Node | null;
@@ -45,6 +47,6 @@ export function usePlaceAtTile(ref: RefObject<HTMLDivElement | null>, anchor: HT
       doc.removeEventListener('scroll', measure, true);
       doc.removeEventListener('pointerdown', press, true);
     };
-  }, [anchor, onClose, opener, ref, scroller]);
+  }, [anchor, onClose, opener, ref, scroller, fromStart]);
   return place;
 }

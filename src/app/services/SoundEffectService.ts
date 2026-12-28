@@ -1,6 +1,6 @@
 import { EventEmitter } from '../utils/typedEmitter';
 import { Howl, Howler } from 'howler';
-import { disposeDiceRevealSound, playDiceReveal } from '../audio/diceRevealSound';
+import { playDiceReveal } from '../audio/diceRevealSound';
 import { followOutputDevice } from '../sound/engine/outputDevice';
 import { disposeDiceSounds } from '../dice3d/audio/diceSounds';
 import type { DiceCrit } from '../tools/diceCrit';
@@ -102,7 +102,6 @@ export class SoundEffectService extends EventEmitter {
         });
         this.sounds.clear();
         this.timerDingSound = null;
-        disposeDiceRevealSound();
         disposeDiceSounds();
         
         // Remove all listeners

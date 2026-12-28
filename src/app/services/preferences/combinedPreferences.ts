@@ -33,16 +33,17 @@ const diceLook: PreferenceRow<DiceLook, Partial<DiceLook>> = {
 const readTurnOptions = (stored: StoredEntries): InitiativeTurnOptions => ({
   banner: stored('initiativeBanner') !== false,
   movesOnTurn: stored('initiativeMovesOnTurn') === true,
+  playersRoll: stored('initiativePlayersRoll') !== false,
 });
 
-/** What a turn change does: the banner is on unless the file says `false`, moving only on one's turn off unless it says `true`. */
+/** What a turn change does: the banner is on unless the file says `false`, moving only on one's turn off unless it says `true`, players' rolls taken unless it says `false`. */
 const initiativeTurnOptions: PreferenceRow<InitiativeTurnOptions, Partial<InitiativeTurnOptions>> = {
   store: 'synced',
-  keys: ['initiativeBanner', 'initiativeMovesOnTurn'],
+  keys: ['initiativeBanner', 'initiativeMovesOnTurn', 'initiativePlayersRoll'],
   read: readTurnOptions,
   write: (change, stored) => {
     const next = { ...readTurnOptions(stored), ...change };
-    return { initiativeBanner: next.banner, initiativeMovesOnTurn: next.movesOnTurn };
+    return { initiativeBanner: next.banner, initiativeMovesOnTurn: next.movesOnTurn, initiativePlayersRoll: next.playersRoll };
   },
 };
 

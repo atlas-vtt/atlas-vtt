@@ -47,6 +47,8 @@ export interface ImportTargets {
   diceSets: readonly PlannedRecord[];
   /** Bundle dice set id → id here, for the collection's settings (its preset and templates were read with it). */
   diceSetIds: ReadonlyMap<string, string>;
+  /** Bundle ring id → id here, where they differ: what the bundle's looks wear in this vault (`planRingImport`). */
+  ringIds: ReadonlyMap<string, string>;
 }
 
 /** The library records a bundle carries by id, as planned against the vault. */
@@ -210,7 +212,7 @@ export async function planTargets(
     if (source !== target) rewrites.set(source, target);
   }
   const targets: ImportTargets = {
-    collectionId, paths, assetIds, rewrites, shared, skipped: [], templates, templateIds: templateIdMap(templates), presets, presetIds: recordIdMap(presets), diceSets, diceSetIds: recordIdMap(diceSets),
+    collectionId, paths, assetIds, rewrites, shared, skipped: [], templates, templateIds: templateIdMap(templates), presets, presetIds: recordIdMap(presets), diceSets, diceSetIds: recordIdMap(diceSets), ringIds: new Map(),
     targetOf: (bundlePath) => paths.get(bundlePath) ?? record?.files[bundlePath]?.target,
     localIdOf: (bundleId) => assetIds.get(bundleId) ?? record?.assets[bundleId]?.localId ?? bundleId,
   };
@@ -258,7 +260,7 @@ export async function gatherImportInputs(
     if (previousPath) moved.add(previousPath);
     const entry = zip.file(zipPathFor(file.vaultPath));
     const hash = sourceHashes.get(file.vaultPath);
-    const theirs = entry && hash !== undefined ? await hashHere(file, hash, () => entry.async('arraybuffer'), targets.templateIds) : hash ?? null;
+    const theirs = entry && hash !== undefined ? await hashHere(file, hash, () => entry.async('arraybuffer'), targets.templateIds, targets.ringIds) : hash ?? null;
     let theirsInstalled = theirs ?? undefined;
     if (theirs !== null && entry && mayRewrite(file, targets.rewrites, targets.templateIds)) {
       theirsInstalled = await sha256(comparedBytes(target, rewriteContent(file, payloadBytes(file.vaultPath, await entry.async('arraybuffer')), targets.rewrites, targets.templateIds)));
@@ -284,7 +286,8 @@ export async function gatherImportInputs(
     unitAssets.set(`asset:${asset.id}`, local ?? installed);
     items.push({
       key: `asset:${asset.id}`, kind: 'asset', unit: `asset:${asset.id}`,
-      theirs: await assetFingerprint(asset), base: record?.assets[asset.id] ?? null,
+      // Like a file, a record reads as wearing the rings its looks name by their ids here, so it follows one that came in as a copy.
+      theirs: await assetFingerprint(remapPaths(asset, targets.ringIds)), base: record?.assets[asset.id] ?? null,
       mine: local ? await assetFingerprint(local) : null, theirsInstalled: await assetFingerprint(installed),
     });
   }

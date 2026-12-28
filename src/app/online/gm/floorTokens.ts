@@ -1,5 +1,6 @@
-import type { ShownRollToken } from '../../services/playerRollSource';
+import { tokenFace, type ShownRollToken } from '../../services/playerRollSource';
 import { hasLevels, resolveLevel } from '../../levels/sceneLevels';
+import type { TokenEntity } from '../../types';
 import type { SceneStore } from './atlasView.ts';
 import type { FloorShare } from './FloorShare.ts';
 import { floorKey } from './playerFloors.ts';
@@ -47,8 +48,10 @@ export class FloorTokens {
       alias: (tokenId) => this.alias(tokenId),
       listedScene: (player) => this.deps.shareOf(player)?.tokens.listedScene ?? null,
       listedToken: (player, alias) => this.deps.shareOf(player)?.tokens.listedToken(alias),
+      besideToken: (player, alias) => this.deps.shareOf(player)?.tokens.besideToken(alias),
       listedAlias: (tokenId) => [...this.deps.floors.values()].map((share) => share.tokens.listedAlias(tokenId)).find((alias) => alias !== undefined),
       namedToken: (mapPath, tokenId) => this.namedToken(mapPath, tokenId),
+      asksChanged: () => this.deps.floors.forEach((share) => share.follow('asks')),
     };
   }
 
@@ -74,10 +77,16 @@ export class FloorTokens {
     const share = this.deps.floors.get(key);
     // Only a token of a list players were sent
     if (share === undefined || share.tokens.listedScene === null) return null;
-    const shown = share.shown(mapPath, [tokenId]).get(tokenId);
-    if (shown === undefined) return null;
     const owned = this.deps.ports.seats?.ownerOf(tokenId, token) !== undefined;
+    const shown = share.shown(mapPath, [tokenId]).get(tokenId) ?? (owned ? this.heldFace(mapPath, tokenId, token, share) : undefined);
+    if (shown === undefined) return null;
     return { shown, to: owned ? null : share.seers(mapPath, tokenId) };
+  }
+
+  /** A player's token while the GM works on another scene, whose frame shows nothing of this one: named as long as it is in the list players hold. */
+  private heldFace(mapPath: string, tokenId: string, token: TokenEntity, share: FloorShare): ShownRollToken | undefined {
+    const { held, mapPath: shared } = this.deps.store.getState();
+    return held === true && shared === mapPath && share.tokens.listedAlias(tokenId) !== undefined ? { ...tokenFace(token), mapShowsNameplates: false } : undefined;
   }
 
   /** The key of the floor a token stands on, or null for a token the scene does not have. */

@@ -1,12 +1,13 @@
 import {
   MAX_COORDINATE, MAX_PLAYER_DRAWING_POINTS, MAX_PLAYER_DRAWINGS, MAX_PLAYER_FILL_CORNERS, MAX_PLAYER_SEE_THROUGH_POINTS, MAX_PLAYER_STROKE_POINTS, MAX_PLAYER_TEXTS,
-  type DrawLook, type DrawMap, type DrawShapeMode, type DrawStylePick, type DrawTextLook,
+  type DrawLook, type DrawMap, type DrawShapeMode, type DrawStylePick, type DrawTextLook, type PlayerDrawStamp,
 } from '../protocol/index.ts';
 import { readDrawing } from '../../annotations/annotationList';
 import type { Transform } from '../../annotations/annotationTransform';
-import { DEFAULT_DRAW_TOOL, type Annotation, type DrawingAnnotation, type DrawToolChoices } from '../../annotations/annotationTypes';
-import { liveDrawing, type LiveDrawing, type MadeShape } from '../../annotations/madeDrawing';
+import { DEFAULT_DRAW_TOOL, type Annotation, type DrawingAnnotation, type DrawingInput, type DrawToolChoices } from '../../annotations/annotationTypes';
+import { liveDrawing, madeStamp, type LiveDrawing, type MadeShape } from '../../annotations/madeDrawing';
 import { thinned } from '../../annotations/penStroke';
+import { isStampIcon } from '../../pixi/mapIcons';
 import type { DrawStyle, StyleField } from '../../packages/components/toolbar/drawStyle';
 import { cornersOf, crossesItself, dashCount, seeThroughWeight } from './drawCost.ts';
 import { MoveRate, type MapSize } from './moveCheck.ts';
@@ -18,6 +19,9 @@ export const DRAW_MARGIN_CELLS = 2;
 /** The tallest a player's text is, in cells, however its handles scaled it; and the least, so none is too small to find again. */
 const MAX_TEXT_CELLS = 4;
 const MIN_TEXT_CELLS = 0.05;
+/** The widest a player's stamp is, in cells, however its handles scaled it, and the least: twice its largest size, and one still found again. */
+const MAX_STAMP_CELLS = 6;
+const MIN_STAMP_CELLS = 0.1;
 /** The widest a player's text wraps at, in cells, on a map whose size is not known. */
 const MAX_WRAP_CELLS = 100;
 
@@ -125,6 +129,16 @@ export function playerDrawing(mode: DrawShapeMode, points: readonly Point[], clo
   return drawing !== null && read !== null && costAllowed(read) && fillAllowed(read) ? drawing : null;
 }
 
+/** The stamp a player placed, as the GM's own tool makes one; null for a symbol Atlas's set does not have. */
+export function playerStamp({ x, y, icon, look }: PlayerDrawStamp, cell: number): DrawingInput | null {
+  return isStampIcon(icon) ? madeStamp({ x, y }, { ...drawChoices(look), icon }, cell) : null;
+}
+
+/** Whether a stamp `width` world pixels wide is of a size a player's may have. */
+export function stampWidthAllowed(width: number, cell: number): boolean {
+  return width >= MIN_STAMP_CELLS * cell && width <= MAX_STAMP_CELLS * cell;
+}
+
 /**
  * The drawing a player is making, as it is shown to the others while it grows. A pen's stroke is
  * its points as they came (whoever shows it draws it solid and fades it as one picture, so
@@ -202,7 +216,7 @@ export function transformOf([a, b, c, d, tx, ty, turn]: DrawMap): Transform {
 /** A pick of the bars as the tool's own style names it: the field and its value. */
 export type StyleChoice = { [Field in StyleField]: { readonly field: Field; readonly value: DrawStyle[Field] } }[StyleField];
 
-/** What a player's pick is in the tool's own words. Who sees a drawing, where it lies and a stamp's symbol are no picks a player has. */
+/** What a player's pick is in the tool's own words. Who sees a drawing and where it lies are no picks a player has. */
 export function styleChoice(pick: DrawStylePick): StyleChoice {
   if ('colour' in pick) return { field: 'color', value: pick.colour };
   if ('size' in pick) return { field: 'size', value: pick.size };
@@ -211,6 +225,7 @@ export function styleChoice(pick: DrawStylePick): StyleChoice {
   if ('ends' in pick) return { field: 'ends', value: pick.ends };
   if ('curved' in pick) return { field: 'curved', value: pick.curved };
   if ('fill' in pick) return { field: 'fill', value: pick.fill };
+  if ('icon' in pick) return { field: 'icon', value: pick.icon };
   if ('font' in pick) return { field: 'font', value: pick.font };
   return { field: 'look', value: pick.look };
 }

@@ -118,6 +118,19 @@ export interface BookRestMessage {
 }
 
 /**
+ * The GM calls a rest for the party, and this player's character asks its player something for it:
+ * the button `button` of their sheet, whose request is then taken without another word of the GM's. `call` null: the call waits for
+ * this player no longer.
+ */
+export type BookRestCall = { readonly t: 'book-rest-call'; readonly call: null } | { readonly t: 'book-rest-call'; readonly call: string; readonly button: string };
+
+/** A call as the page reads it, or null when it is malformed. */
+export function parseBookRestCall({ call, button }: Record<string, unknown>): BookRestCall | null {
+  if (call === null) return { t: 'book-rest-call', call };
+  return isRestId(call) && isRecoveryId(button) ? { t: 'book-rest-call', call, button } : null;
+}
+
+/**
  * The GM's answer to a rest request, to its player alone: the rest was taken (`done`), the GM said no
  * (`declined`), or the request did not fit what the sheet offers or came while another waited (`refused`).
  * A request the GM never answers (the player left, the table ended) gets none. An outcome a newer GM

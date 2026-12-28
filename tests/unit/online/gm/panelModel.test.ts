@@ -1,9 +1,10 @@
 import type { WorkspaceLeaf } from 'obsidian';
 import { describe, expect, it } from 'vitest';
 import {
-  badgeOf, closingOf, groupsOf, menuModel, NO_CAMPAIGNS, onlineApi, playerColour, seatsNoteOf, selectionBarOf, tooltipOf,
+  badgeOf, closingOf, groupsOf, menuModel, NO_CAMPAIGNS, onlineApi, playerColour, seatsNoteOf, tooltipOf,
   type ControlSource, type OnlineSnapshot, type SceneFacts,
 } from '../../../../src/app/online/gm/dock/panelModel.ts';
+import { selectionBarOf } from '../../../../src/app/online/gm/dock/selectionBar.ts';
 import { closingText, type LostTable } from '../../../../src/app/online/gm/tableEnd.ts';
 import { PLAYER_COLOURS } from '../../../../src/app/online/protocol/index.ts';
 
@@ -39,11 +40,12 @@ const scene = (over: Partial<SceneFacts> = {}): SceneFacts => ({
 });
 
 describe('the badge', () => {
-  it('shows nothing without a table, amber while connecting, green online, the count of players online, red when lost', () => {
+  it('shows nothing without a table, amber while connecting or stopping, green online, the count of players online, red when lost', () => {
     expect(badgeOf(snapshot({ status: 'idle' }), false)).toEqual({ kind: 'none' });
     expect(badgeOf(snapshot({ status: 'stopped' }), false)).toEqual({ kind: 'none' });
     expect(badgeOf(snapshot({ status: 'starting' }), false)).toEqual({ kind: 'dot', tone: 'amber', pulse: true });
     expect(badgeOf(snapshot({ status: 'reconnecting' }), false)).toEqual({ kind: 'dot', tone: 'amber', pulse: true });
+    expect(badgeOf(snapshot({ status: 'stopping' }), false)).toEqual({ kind: 'dot', tone: 'amber', pulse: true });
     expect(badgeOf(snapshot({ players: [BEN] }), false)).toEqual({ kind: 'dot', tone: 'green', pulse: false });
     expect(badgeOf(snapshot({ players: [ANA, BEN, CLEM] }), false)).toEqual({ kind: 'count', count: 2 });
     expect(badgeOf(snapshot({ status: 'refused' }), true)).toEqual({ kind: 'dot', tone: 'red', pulse: false });
@@ -89,15 +91,19 @@ describe('the menu', () => {
     expect(seatsNoteOf(snapshot({ status: 'reconnecting', seats: 1, players: [ANA] }))).toBeNull();
   });
 
+  it('keeps a table that saves its players\' books before it ends, saying so, where the GM can stop it at once', () => {
+    expect(menuModel(snapshot({ status: 'stopping' }), scene(), CAN_HOST)).toMatchObject({ kind: 'waiting', status: { text: 'Stopping…', tone: 'amber' } });
+  });
+
   it('shows the link, the status and the shared map while players are awaited', () => {
     expect(menuModel(snapshot({ status: 'connecting' }), scene({ isShared: false }), CAN_HOST)).toEqual({
-      kind: 'waiting', title: 'Online table', link: 'https://play.atlas-vtt.dev/#code', status: { text: 'Connecting…', tone: 'amber' }, isShared: false, gate: null, qr: false, imageShown: false, closing: null, updateAfter: false,
+      kind: 'waiting', title: 'Online table', link: 'https://play.atlas-vtt.dev/#code', status: { text: 'Connecting…', tone: 'amber' }, isShared: false, gate: null, qr: false, imageShown: false, closing: null, updateAfter: false, rules: null,
     });
     // The gates come along: the GM needs the code before the first player can join.
     // Who waits is not among it: a knock must not draw the menu anew under the GM's pointer.
     const gate = { code: '483912', requireCode: true, askToJoin: true, paused: false, pauseArmed: false };
     const waiting = [{ id: 'm'.repeat(20), name: 'Mira', answered: false, full: false, armed: false }];
-    expect(menuModel(snapshot({ gate: { ...gate, waiting } }), scene(), CAN_HOST)).toEqual({ kind: 'waiting', title: 'Online table', link: 'https://play.atlas-vtt.dev/#code', status: { text: 'Online, waiting for players', tone: 'green' }, isShared: true, gate, qr: false, imageShown: false, closing: null, updateAfter: false });
+    expect(menuModel(snapshot({ gate: { ...gate, waiting } }), scene(), CAN_HOST)).toEqual({ kind: 'waiting', title: 'Online table', link: 'https://play.atlas-vtt.dev/#code', status: { text: 'Online, waiting for players', tone: 'green' }, isShared: true, gate, qr: false, imageShown: false, closing: null, updateAfter: false, rules: null });
     // The QR card's state is part of the menu, whose button says whether it is open.
     expect(menuModel(snapshot(), scene(), CAN_HOST, true)).toMatchObject({ kind: 'waiting', qr: true });
     // An image shown before anyone joined has its line here too.
@@ -120,8 +126,9 @@ describe('the list', () => {
       ['Ana', 'wolf', []], ['Ben', 'ogre', []], ['clem', null, []], [null, null, ['bear']],
     ]);
     const bear = groups[3]?.tokens[0];
-    expect(bear).toMatchObject({ label: 'Bear', hidden: true, ringColor: '#ff0000', showRing: true, owner: null });
-    expect(groups[0]?.face).toMatchObject({ showRing: false, hidden: false, owner: { name: 'Ana', initial: 'A' } });
+    // Its portrait wears the look of the scene's token, found by its id
+    expect(bear).toMatchObject({ label: 'Bear', hidden: true, token: { id: 'bear', ringColor: '#ff0000' }, owner: null });
+    expect(groups[0]?.face).toMatchObject({ token: { id: 'wolf', showRing: false }, hidden: false, owner: { name: 'Ana', initial: 'A' } });
   });
 
   it('shows a player with several tokens by the first of them, in the scene\'s order, and lists the others', () => {
@@ -169,12 +176,13 @@ describe('the selection bar', () => {
 /** A table that shows players no image. */
 const NO_IMAGE = { isShown: false };
 const NO_RESTS = { cards: () => [], approve: () => undefined, decline: () => undefined };
+const NO_HANDS = { list: () => [], answered: () => undefined };
 const noCards = (): readonly string[] => [];
 const hideNothing = (): void => undefined;
 
 describe('the view of OnlineControl', () => {
-  function control(): ControlSource & { state: { status: 'connecting' | 'online' | 'stopped' | 'refused' | null; link: string | null; starting: boolean; lost: LostTable | null }; calls: unknown[][] } {
-    const state = { status: null as 'connecting' | 'online' | 'stopped' | 'refused' | null, link: null as string | null, starting: false, lost: null as LostTable | null };
+  function control(): ControlSource & { state: { status: 'connecting' | 'online' | 'stopping' | 'stopped' | 'refused' | null; link: string | null; starting: boolean; lost: LostTable | null }; calls: unknown[][] } {
+    const state = { status: null as 'connecting' | 'online' | 'stopping' | 'stopped' | 'refused' | null, link: null as string | null, starting: false, lost: null as LostTable | null };
     const calls: unknown[][] = [];
     return {
       state,
@@ -215,7 +223,7 @@ describe('the view of OnlineControl', () => {
     };
   }
 
-  it('reads starting, connecting, reconnecting after being online, and a lost table', () => {
+  it('reads starting, connecting, reconnecting after being online, stopping, and a lost table', () => {
     const source = control();
     const api = onlineApi(source, hideNothing);
     expect(api.snapshot().status).toBe('idle');
@@ -229,6 +237,9 @@ describe('the view of OnlineControl', () => {
     expect(api.snapshot().status).toBe('online');
     source.state.status = 'connecting';
     expect(api.snapshot().status).toBe('reconnecting');
+    source.state.status = 'stopping';
+    expect(api.snapshot().status).toBe('stopping');
+    source.state.status = 'connecting';
     source.state.link = 'two';
     expect(api.snapshot().status).toBe('connecting');
     expect(api.snapshot()).not.toHaveProperty('lost');
@@ -240,7 +251,7 @@ describe('the view of OnlineControl', () => {
   });
 
   it('reads when the running table closes for want of access, and nothing while it does not', () => {
-    const table = { sharedTab: null, sharedStore: null, presentedName: null, gate: fakeGate(), image: NO_IMAGE, rests: NO_RESTS, cardOrder: noCards, closesAt: null as number | null };
+    const table = { sharedTab: null, sharedStore: null, presentedName: null, gate: fakeGate(), image: NO_IMAGE, rests: NO_RESTS, hands: NO_HANDS, cardOrder: noCards, closesAt: null as number | null };
     const api = onlineApi({ ...control(), table }, hideNothing);
     expect(api.snapshot()).not.toHaveProperty('closesAt');
     table.closesAt = 1760000000000;
@@ -263,7 +274,7 @@ describe('the view of OnlineControl', () => {
   it('names the scene players see and its tokens from the table\'s shared store, and none while nothing is shared', () => {
     const tokens = { ogre: { imagePath: 'art/ogre.webp' } };
     const shared = { getState: () => ({ objects: { tokens } }) };
-    const table = { sharedTab: null, sharedStore: shared as typeof shared | null, presentedName: 'Kings Inn' as string | null, gate: fakeGate(), image: NO_IMAGE, rests: NO_RESTS, cardOrder: noCards, closesAt: null };
+    const table = { sharedTab: null, sharedStore: shared as typeof shared | null, presentedName: 'Kings Inn' as string | null, gate: fakeGate(), image: NO_IMAGE, rests: NO_RESTS, hands: NO_HANDS, cardOrder: noCards, closesAt: null };
     const source = { ...control(), table };
     const api = onlineApi(source, hideNothing);
     expect(api.snapshot()).toMatchObject({ sharedLeaf: null, sharedName: 'Kings Inn', sharedTokens: tokens });
@@ -287,7 +298,7 @@ describe('the view of OnlineControl', () => {
 
   it('reads the running table\'s gates and passes the GM\'s choices on; without a table there are none and nothing happens', () => {
     const gate = fakeGate();
-    const api = onlineApi({ ...control(), table: { sharedTab: null, sharedStore: null, presentedName: null, gate, image: NO_IMAGE, rests: NO_RESTS, cardOrder: noCards, closesAt: null } }, hideNothing);
+    const api = onlineApi({ ...control(), table: { sharedTab: null, sharedStore: null, presentedName: null, gate, image: NO_IMAGE, rests: NO_RESTS, hands: NO_HANDS, cardOrder: noCards, closesAt: null } }, hideNothing);
     expect(api.snapshot().gate).toEqual(gate.view());
     api.gate.newCode();
     api.gate.setRequireCode(false);
@@ -304,7 +315,7 @@ describe('the view of OnlineControl', () => {
   it('says that players are shown an image only while they are, and hides it by the way it is given', () => {
     const image = { isShown: false };
     let hidden = 0;
-    const api = onlineApi({ ...control(), table: { sharedTab: null, sharedStore: null, presentedName: null, gate: fakeGate(), image, rests: NO_RESTS, cardOrder: noCards, closesAt: null } }, () => void (hidden += 1));
+    const api = onlineApi({ ...control(), table: { sharedTab: null, sharedStore: null, presentedName: null, gate: fakeGate(), image, rests: NO_RESTS, hands: NO_HANDS, cardOrder: noCards, closesAt: null } }, () => void (hidden += 1));
     expect(api.snapshot()).not.toHaveProperty('imageShown');
     image.isShown = true;
     expect(api.snapshot().imageShown).toBe(true);

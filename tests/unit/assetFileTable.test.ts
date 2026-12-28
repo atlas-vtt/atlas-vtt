@@ -781,6 +781,92 @@ const ROWS: Row[] = [
       'background Art/my-map.png',
     ],
   },
+  // The pictures Atlas wrote for a look go with their token; one the GM picked from the vault stays, wherever it lies.
+  {
+    name: 'a token whose look names pictures', subject: 'Hag',
+    build: async (b) => {
+      await put(b, { [`${A}/hag.webp`]: 'HAG', [`${A}/look-hag_1798051913066_k2j4ab.webp`]: 'WHOLE', [`${A}/look-swamp_1798051913066_q8r3tw.webp`]: 'SWAMP', [`${S}/files/look-smoke_1798051913066_z5n1vb.webp`]: 'SMOKE', [`${A}/ember.webp`]: 'EMBER', 'Art/hag-mask.png': 'MASK' });
+      return b.assets.addTokenAsset({
+        name: 'Hag', imagePath: `${A}/hag.webp`, collection: 'source', tags: [],
+        look: { art: { picture: `${A}/look-hag_1798051913066_k2j4ab.webp`, scale: 1, x: 0, y: 0 }, over: { mask: 'Art/hag-mask.png' }, background: { picture: `${A}/look-swamp_1798051913066_q8r3tw.webp` }, effects: [{ picture: `${S}/files/look-smoke_1798051913066_z5n1vb.webp`, span: 2, at: 'behind' }, { picture: `${A}/ember.webp`, span: 1, at: 'front' }] },
+      });
+    },
+    delete: {
+      gone: [`${A}/hag.webp`, `${A}/look-hag_1798051913066_k2j4ab.webp`, `${A}/look-swamp_1798051913066_q8r3tw.webp`, `${S}/files/look-smoke_1798051913066_z5n1vb.webp`, `${S}/tokens/{Hag}.json`],
+      arrived: [],
+    },
+    move: {
+      gone: [`${S}/files/look-smoke_1798051913066_z5n1vb.webp`, `${S}/tokens/{Hag}.json`],
+      arrived: [`${T}/files/look-smoke_1798051913066_z5n1vb.webp`, `${T}/tokens/{Hag}.json`],
+    },
+    copy: {
+      gone: [],
+      arrived: ['Art/hag-mask-2.png', `${A}/ember-2.webp`, `${A}/hag-2.webp`, `${A}/look-hag_1798051913066_k2j4ab-2.webp`, `${A}/look-swamp_1798051913066_q8r3tw-2.webp`, `${T}/files/look-smoke_1798051913066_z5n1vb.webp`, `${T}/tokens/{Hag copy}.json`],
+    },
+    export: [
+      'token-image Art/hag-mask.png',
+      `token-image ${A}/ember.webp`,
+      `token-image ${A}/hag.webp`,
+      `token-image ${A}/look-hag_1798051913066_k2j4ab.webp`,
+      `token-image ${A}/look-swamp_1798051913066_q8r3tw.webp`,
+      `token-image ${S}/files/look-smoke_1798051913066_z5n1vb.webp`,
+    ],
+  },
+  {
+    name: 'a look picture another token shows', subject: 'Hag',
+    build: async (b) => {
+      await put(b, { [`${A}/hag.webp`]: 'HAG', [`${A}/crone.webp`]: 'CRONE', [`${A}/look-swamp_1798051913066_q8r3tw.webp`]: 'SWAMP' });
+      const look = { background: { picture: `${A}/look-swamp_1798051913066_q8r3tw.webp` } };
+      await b.assets.addTokenAsset({ name: 'Crone', imagePath: `${A}/crone.webp`, collection: 'source', tags: [], look });
+      return b.assets.addTokenAsset({ name: 'Hag', imagePath: `${A}/hag.webp`, collection: 'source', tags: [], look });
+    },
+    delete: {
+      gone: [`${A}/hag.webp`, `${S}/tokens/{Hag}.json`],
+      arrived: [],
+    },
+    move: {
+      gone: [`${S}/tokens/{Hag}.json`],
+      arrived: [`${T}/tokens/{Hag}.json`],
+    },
+    copy: {
+      gone: [],
+      arrived: [`${A}/hag-2.webp`, `${A}/look-swamp_1798051913066_q8r3tw-2.webp`, `${T}/tokens/{Hag copy}.json`],
+    },
+    export: [
+      `token-image ${A}/crone.webp`,
+      `token-image ${A}/hag.webp`,
+      `token-image ${A}/look-swamp_1798051913066_q8r3tw.webp`,
+    ],
+  },
+  {
+    name: 'a look picture a placed token shows on a scene', subject: 'Hag',
+    build: async (b) => {
+      await put(b, {
+        [`${A}/hag.webp`]: 'HAG', [`${A}/look-swamp_1798051913066_q8r3tw.webp`]: 'SWAMP',
+        [LAIR]: atlasmap({ objects: { tokens: { t1: { id: 't1', kind: 'character', x: 0, y: 0, imagePath: `${A}/other.webp`, look: { background: { picture: `${A}/look-swamp_1798051913066_q8r3tw.webp` } } } }, pins: {}, fog: {}, texts: {}, drawings: {}, walls: {}, lights: {} } }),
+      });
+      await scene(b, 'Lair', LAIR);
+      return b.assets.addTokenAsset({ name: 'Hag', imagePath: `${A}/hag.webp`, collection: 'source', tags: [], look: { background: { picture: `${A}/look-swamp_1798051913066_q8r3tw.webp` } } });
+    },
+    delete: {
+      gone: [`${A}/hag.webp`, `${S}/tokens/{Hag}.json`],
+      arrived: [],
+    },
+    move: {
+      gone: [`${S}/tokens/{Hag}.json`],
+      arrived: [`${T}/tokens/{Hag}.json`],
+    },
+    copy: {
+      gone: [],
+      arrived: [`${A}/hag-2.webp`, `${A}/look-swamp_1798051913066_q8r3tw-2.webp`, `${T}/tokens/{Hag copy}.json`],
+    },
+    export: [
+      `asset-file ${S}/scenes/{Lair}.json`,
+      `scene-map ${LAIR}`,
+      `token-image ${A}/hag.webp`,
+      `token-image ${A}/look-swamp_1798051913066_q8r3tw.webp`,
+    ],
+  },
 ];
 
 /** `path` with every known asset id written as `{Name}`. */

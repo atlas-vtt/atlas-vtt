@@ -24,6 +24,7 @@ import { asOneOf, asString, choices } from './valueReads';
 
 export const WHEN_EMPTY = ['hide', 'fallback', 'fold'] as const satisfies readonly NonNullable<BlockBase['whenEmpty']>[];
 export const SIZES = ['fit', 'fill'] as const satisfies readonly NonNullable<BlockBase['size']>[];
+export const PLAYER_PAGES = ['abilities'] as const satisfies readonly NonNullable<BlockBase['playerPage']>[];
 export const DISPLAYS = ['plain', 'signed'] as const satisfies readonly NonNullable<StatBlock['display']>[];
 export const COLLAPSIBLE = ['open', 'closed'] as const satisfies readonly NonNullable<SectionBlock['collapsible']>[];
 export const ALIGNS = ['start', 'center', 'spread'] as const satisfies readonly NonNullable<RowBlock['align']>[];

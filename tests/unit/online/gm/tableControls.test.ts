@@ -4,7 +4,8 @@ import type { SceneState } from '../../../../src/app/online/gm/atlasView.ts';
 import { OnlineControl } from '../../../../src/app/online/gm/OnlineControl.ts';
 import { boundOwnership, fakeCampaigns } from './fakeSeats.ts';
 import type { SavedTable } from '../../../../src/app/online/gm/savedTable.ts';
-import { app, atlasTab, png, present, switchScene, workspace, storedAccount } from './fakeTable.ts';
+import { app, atlasTab, png, present, switchScene, workspace, storedAccount, stopNow } from './fakeTable.ts';
+import { playerWindowStore } from '../../../../src/app/stores/playerWindowStore';
 import { tableControlsStore } from '../../../../src/app/stores/tableControlsStore';
 import { sceneState } from './shareHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
@@ -101,7 +102,7 @@ describe('the GM\'s controls over the online table', () => {
     relay.outbox.join({ id: BEN, name: 'Ben' });
     await advance(500);
     expect(modes(relay, BEN)).toEqual([{ t: 'table-mode', mode: 'remote', curtain: false, paused: false }]);
-    online.stop();
+    stopNow(online);
     expect(tableControlsStore.getState().online).toBe(false);
   });
 
@@ -131,7 +132,7 @@ describe('the GM\'s controls over the online table', () => {
     expect(modes(relay).at(-1)).toMatchObject({ curtain: false });
     expect(scenes(relay).at(-1)).not.toBeNull();
     expect(JSON.stringify(relay.outbox.told.slice(before))).toContain('560');
-    online.stop();
+    stopNow(online);
   });
 
   it('refuses players\' moves while play is paused, saying so, and takes them again once it goes on', async () => {
@@ -160,6 +161,19 @@ describe('the GM\'s controls over the online table', () => {
     relay.outbox.from(ANA, { t: 'move', scene, id: ogre.id, x: 420, y: 140 });
     await advance(500);
     expect(refusals()).toBe(before);
-    online.stop();
+    stopNow(online);
+  });
+
+  it('keeps play paused as the table ends while the player window is open, frozen by it or not', async () => {
+    const tab = atlasTab(cave());
+    workspace.leaves = [tab.leaf];
+    present(tab);
+    for (const isOpen of [true, false]) {
+      const { online } = await running();
+      playerWindowStore.setState({ isOpen, isFrozen: false });
+      tableControlsStore.setState({ paused: true });
+      stopNow(online);
+      expect(tableControlsStore.getState()).toMatchObject({ online: false, paused: isOpen });
+    }
   });
 });

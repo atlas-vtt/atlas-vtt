@@ -17,7 +17,7 @@ import { createAtlasStorage, ATLAS_VERSION } from './services/MapPersistence';
 import type { CameraState, GridState } from './types/gridTypes';
 import type { AtlasPersistStorage } from './services/MapPersistence';
 import { normalizeImagePath } from './utils/pathUtils';
-import { createInitiativeActions } from './stores/initiativeSlice';
+import { createInitiativeActions, type InitiativeSlice } from './stores/initiativeSlice';
 import type { FightBinding } from './stores/initiativeFightStart';
 import { followTokensInTracker } from './stores/combatantTokens';
 import { createSceneObjectsActions, type SceneObjectsSlice } from './stores/sceneObjectsSlice';
@@ -30,6 +30,7 @@ import { createLootRollerActions, type LootRollerSlice } from './stores/lootRoll
 import { newId } from './utils/ids';
 import { withHistory } from './stores/history';
 import { withSurfaces } from './stores/viewSurfaces';
+import { withSeenTurn } from './stores/seenTurn';
 import { withWidgetOff } from './utils/widgetActivation';
 import type { TimerState } from './utils/timerWidget';
 import { createMapObjectsActions, type MapObjectsSlice } from './stores/mapObjectsSlice';
@@ -39,7 +40,7 @@ import { rulesLookup } from './services/mapRules';
 import type { MapMove } from './grid/mapStretch';
 import { objectsMovedWithMap } from './grid/mapStretchObjects';
 import { computeNextInstanceNumber } from './stores/tokenInstanceNumbers';
-import { placeTokens, raiseTokens, type TokenPlace } from './stores/tokenStacking';
+import { placeFollowers, placeTokens, raiseTokens, type TokenPlace } from './stores/tokenStacking';
 import type { ArtFloors } from './levels/levelSurfaces';
 import type { DiceRollResult } from './types/diceTypes';
 import { isAtlasToolAvailable } from './tools/toolAvailability';
@@ -175,12 +176,9 @@ export interface ViewAtlasState extends ViewState, UIActions {
   setTokenPositions: (positions: Array<{id: string, x: number, y: number}>) => void;
   /** Puts `ids` above every other token in the map, preserving their relative order (`raiseTokens`). */
   raiseTokens: (ids: readonly string[]) => void;
-  /**
-   * The pointer lets go of the tokens it dragged: `placeTokens` puts them at `positions`, on top
-   * of every other token, and they are no longer held. One write, so sight works the drop out once.
-   */
-  /** Puts dragged tokens down (`placeTokens`); `art` is what the view draws of the levels' maps, through which a token falls. */
-  dropTokens: (positions: readonly TokenPlace[], art?: ArtFloors) => void;
+  /** The pointer lets go of the tokens it dragged: `placeTokens` puts them at `positions`, on top
+   * of every other token, and they are no longer held. One write, so sight works the drop out once. `art`: the levels' maps as drawn, through which a token falls; `behind`: where those that came along behind them go (`placeFollowers`). */
+  dropTokens: (positions: readonly TokenPlace[], art?: ArtFloors, behind?: readonly TokenPlace[]) => void;
   /** Deletes every selected token, drawing, text and pin in one undo step. */
   deleteSelected: () => void;
   setIsDragging: (dragging: boolean) => void;
@@ -250,6 +248,10 @@ export interface ViewAtlasState extends ViewState, UIActions {
   setInitiativeTrackerOpen: (open: boolean) => void;
   addToInitiative: (entry: Omit<InitiativeEntry, 'id' | 'order' | 'isActive'>) => string;
   removeFromInitiative: InitiativeTurnActions['removeFromInitiative'];
+  askForInitiative: InitiativeSlice['askForInitiative'];
+  endInitiativeAsks: InitiativeSlice['endInitiativeAsks'];
+  throwPlayersInitiative: InitiativeSlice['throwPlayersInitiative'];
+  landPlayersInitiative: InitiativeSlice['landPlayersInitiative'];
   updateInitiativeEntry: (id: string, updates: Partial<InitiativeEntry>) => void;
   rollAllInitiative: (roll?: string, fromStatblocks?: ReadonlyMap<string, number>) => void;
   rollEntryInitiative: (id: string, roll?: string, fromStatblock?: number | null) => void;
@@ -410,7 +412,7 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
   const fight: FightBinding = { rules: rulesLookup(app), random: diceRandom };
 
   const store = create<ViewAtlasState>()(
-    withSurfaces(withHistory(UNDO_DEPTHS)(
+    withSurfaces(withSeenTurn(fight.rules)(withHistory(UNDO_DEPTHS)(
       subscribeWithSelector(
         persist(
           immer<ViewAtlasState>((set, get) => ({
@@ -716,8 +718,9 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
             raiseTokens(draft.objects.tokens, ids);
           }),
 
-          dropTokens: (positions, art) => set((draft) => {
+          dropTokens: (positions, art, behind = []) => set((draft) => {
             const levelsBefore = new Map(positions.map(({ id }) => [id, draft.objects.tokens[id]?.level]));
+            if (behind.length > 0) placeFollowers(draft, behind);
             placeTokens(draft, positions, art);
             if (Object.keys(draft.heldTokens).length > 0) draft.heldTokens = {};
             // Tokens that went down or up stairs leave the selection, which stays on the level shown.
@@ -965,7 +968,7 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
         }
       )
     )
-  ))
+  )))
 );
 
   // Set the store reference after creation

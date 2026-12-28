@@ -6,12 +6,24 @@
  * found is skipped, with the reason. Pure.
  */
 
-import { shownCounterRows } from '../statblocks/values/counterValues';
+import { counterRowsOf, holdsCounters } from '../statblocks/values/entryCounters';
+import { restoresRow, type CounterRowFilter } from '../statblocks/values/counterRestore';
+import type { FieldValue, TemplateField } from '../statblocks/model/templateTypes';
 import { wholeNumber } from '../statblocks/values/references';
 import { fillFormula, type FormulaProblem } from './recoveryFormula';
 import type { RecoveryAction, RecoveryButton, RecoveryRule, RecoveryTarget } from './recoveryTypes';
 import { countersLeft } from './restCounters';
 import { alwaysRef, pickRef, type PlannedRule, type RestCharacter, type RestMetric, type RestPick, type RestPlan, type RestSkip, type RuleRef, type SkippedRule } from './restTypes';
+
+/** How many abilities a list's uses are named by; more go by the list's name. */
+const MAX_NAMED_ABILITIES = 3;
+
+/** What rows of limited uses are called: a Counters field by its label, a list's abilities by their own names. */
+function countersLabel(field: TemplateField, value: FieldValue | undefined, rows: CounterRowFilter): string {
+  if (field.type !== 'entries') return field.label;
+  const names = (counterRowsOf(field, value) ?? []).flatMap((row) => (row.used > 0 && row.name !== '' && restoresRow(rows, row) ? [row.name] : []));
+  return names.length > 0 && names.length <= MAX_NAMED_ABILITIES ? names.join(', ') : field.label;
+}
 
 /** The metric a target names on the character, or why it has none. */
 export function restMetric(target: RecoveryTarget, character: RestCharacter): RestMetric | RestSkip {
@@ -26,10 +38,10 @@ export function restMetric(target: RecoveryTarget, character: RestCharacter): Re
     }
     case 'counters': {
       const field = character.fields.get(target.field);
-      if (!field || field.type !== 'counters') return { kind: 'unknown-field', key: target.field };
+      if (!field || !holdsCounters(field)) return { kind: 'unknown-field', key: target.field };
       const value = character.fieldValue(target.field);
-      if (shownCounterRows(field, value) === null) return { kind: 'unreadable-counters', key: target.field };
-      return { kind: 'counters', key: target.field, label: field.label, field, rows: target.rows, value };
+      if (counterRowsOf(field, value) === null) return { kind: 'unreadable-counters', key: target.field };
+      return { kind: 'counters', key: target.field, label: countersLabel(field, value, target.rows), field, rows: target.rows, value };
     }
     case 'condition': {
       const definition = character.conditions.find((each) => each.id === target.id && each.valued === true);
@@ -117,9 +129,25 @@ export function pickedAction(button: RecoveryButton, pick: RestPick): RecoveryAc
   return choice?.actions.find((each) => each.id === pick.action) ?? null;
 }
 
-/** Every rule of the rest in the order it applies: the button's own, then each pick's action, for whom it is taken. */
+/**
+ * The uses abilities carry themselves come back with the button they name, without a rule for it: one
+ * for each list that has any spent, unless a rule of the button names the list. A button that gives
+ * back another one's counters (a long rest those of a short one) gives back that one's abilities too.
+ */
+function abilityUses(button: RecoveryButton, character: RestCharacter): RecoveryRule[] {
+  const named = button.rules.flatMap(({ target }) => (target.kind === 'counters' ? [target] : []));
+  const rows = [...new Set([button.id, ...named.flatMap((target) => (target.rows === 'all' ? [] : target.rows))])];
+  return [...character.fields.values()].flatMap((field): RecoveryRule[] => {
+    if (field.type !== 'entries' || !holdsCounters(field) || named.some((target) => target.field === field.key)) return [];
+    const spent = (counterRowsOf(field, character.fieldValue(field.key)) ?? []).some((row) => row.used > 0 && restoresRow(rows, row));
+    return spent ? [{ target: { kind: 'counters', field: field.key, rows }, does: 'full' }] : [];
+  });
+}
+
+/** Every rule of the rest in the order it applies: the button's own, those of abilities' uses, then each pick's action, for whom it is taken. */
 function ruleUnits(button: RecoveryButton, character: RestCharacter, picks: readonly RestPick[], allies: AllyLookup): RuleUnit[] {
   const units: RuleUnit[] = button.rules.map((rule, at) => ({ index: at, ref: alwaysRef(at), rule, actor: character, character, forId: null }));
+  for (const rule of abilityUses(button, character)) units.push({ index: units.length, ref: `uses:${units.length}`, rule, actor: character, character, forId: null });
   picks.forEach((pick, at) => {
     const action = pickedAction(button, pick);
     if (!action) return;

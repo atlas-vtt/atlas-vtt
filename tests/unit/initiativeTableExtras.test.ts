@@ -105,7 +105,7 @@ describe('turn colours', () => {
 describe('the players\' list', () => {
   const draw = (look: { pulse?: boolean; showNames?: boolean; turnFlash?: number; artViewBox?: (imagePath: string, apply: (viewBox: string) => void) => void }, entries: PlayerInitiativeEntry[]): HTMLElement => {
     document.body.empty();
-    const tokens = Object.fromEntries(['a', 'b', 'g'].map((id): [string, TokenEntity] => [id, { id, kind: 'token', x: 0, y: 0, imagePath: '', showRing: false }]));
+    const tokens = Object.fromEntries(['a', 'b', 'g'].map((id): [string, TokenEntity] => [id, { id, kind: 'token', x: 0, y: 0, imagePath: '', showRing: id === 'a' }]));
     const list = playersListOf({ entries, isActive: true, round: 1 }, tokens, { initiative: TURN_ORDER });
     renderPlayerInitiative(document.body, list, { showNames: false, portraitSrc: () => 'art.webp', ...look });
     return document.querySelector<HTMLElement>('.atlas-player-initiative')!;
@@ -130,6 +130,28 @@ describe('the players\' list', () => {
     const panel = draw({ artViewBox: (imagePath, apply) => { asked.push(imagePath); apply('inset(10.00% 20.00% 10.00% 20.00%)'); } }, [entry({ tokenId: 'a', imagePath: 'a.webp' })]);
     expect(asked).toEqual(['a.webp']);
     expect(panel.querySelector<HTMLElement>('.atlas-initiative-card__art img')?.style.getPropertyValue('--atlas-art-view-box')).toBe('inset(10.00% 20.00% 10.00% 20.00%)');
+  });
+
+  it('shows the art of a token without a ring whole, its own outline uncut, and the bare art the window names', () => {
+    const asked: string[] = [];
+    const artViewBox = (imagePath: string, apply: (viewBox: string) => void): void => { asked.push(imagePath); apply('inset(10.00% 20.00% 10.00% 20.00%)'); };
+    const panel = draw({ artViewBox }, [entry({ tokenId: 'b', imagePath: 'b.webp' })]);
+    expect(asked).toEqual([]);
+    expect(panel.querySelector('.atlas-initiative-card__art')?.classList.contains('atlas-initiative-card__art--whole')).toBe(true);
+
+    const sources: string[] = [];
+    document.body.empty();
+    const tokens = { b: { id: 'b', kind: 'token', x: 0, y: 0, imagePath: 'b.webp', showRing: false } as TokenEntity };
+    const list = playersListOf({ entries: [entry({ tokenId: 'b', imagePath: 'b.webp' })], isActive: true, round: 1 }, tokens, { initiative: TURN_ORDER });
+    renderPlayerInitiative(document.body, list, {
+      showNames: false,
+      portraitSrc: (path) => { sources.push(path); return path; },
+      artViewBox,
+      cardArt: (tokenId, imagePath) => ({ path: tokenId === 'b' ? 'whole/b.webp' : imagePath, fill: true }),
+    });
+    expect(sources).toEqual(['whole/b.webp']);
+    expect(asked).toEqual(['whole/b.webp']);
+    expect(document.querySelector('.atlas-initiative-card__art--whole')).toBeNull();
   });
 
   it('keeps the size between 1 and the largest', () => {

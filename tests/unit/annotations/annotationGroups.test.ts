@@ -8,11 +8,6 @@ import { drawScene, type DrawScene } from '../../helpers/drawScene';
 
 const openContextMenuGlobal = vi.hoisted(() => vi.fn<(entries: ContextMenuEntry[], at: { x: number; y: number }) => boolean>(() => true));
 vi.mock('../../../src/app/react/root/ContextMenuContext', () => ({ openContextMenuGlobal }));
-// jsdom draws no glyphs: the turn handle's never arrives
-vi.mock('../../../src/app/pixi/rotateHandleLook', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/app/pixi/rotateHandleLook')>()),
-  rotateIconTexture: () => new Promise(() => undefined),
-}));
 
 type Point = { x: number; y: number };
 const pt = (x: number, y: number): Point => ({ x, y });

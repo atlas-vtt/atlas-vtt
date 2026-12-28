@@ -72,6 +72,15 @@ describe('token spawning keeps asset defaults', () => {
     expect(spawned.map(t => t.showRing)).toEqual([false, false]);
   });
 
+  it('copies nothing of a library token\'s look but the ring switch older versions read, kept true to the look', async () => {
+    const { ctx, spawned } = setup({
+      goblin: { showRing: true, look: { ring: null, colour: '#aa0000' } },
+      knight: { showRing: false, look: { ring: 'atlas:oak', background: { colour: '#000000' } } },
+    });
+    await spawnSelectedTokens(ctx, [unframed, framed]);
+    expect(spawned.map((token) => [token.showRing, 'look' in token, 'ringColor' in token])).toEqual([[false, false, false], [true, false, false]]);
+  });
+
   it('spawns several copies of one asset in a single batch, each on its own spot', async () => {
     const { ctx, spawned, addTokens, setSelection } = setup();
     const ids = await spawnTokenAsset(ctx, unframed, 4);

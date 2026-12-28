@@ -57,7 +57,8 @@ describe('the maps the world map leads into', () => {
     workspace.presented = null;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     workspace.assets = null;
     vi.useRealTimers();
     vi.unstubAllGlobals();

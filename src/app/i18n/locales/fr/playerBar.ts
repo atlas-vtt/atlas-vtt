@@ -1,7 +1,6 @@
 import type { Translation } from '../../types';
 
 export const playerBar: Translation = {
-  'playerBar.bar': 'Fenêtre joueurs',
   'playerBar.fullScreen': 'Plein écran sur la TV',
   'playerBar.fullScreenHint': 'Remplit votre second écran avec la fenêtre joueurs',
   'playerBar.leaveFullScreen': 'Quitter le plein écran',
@@ -16,10 +15,12 @@ export const playerBar: Translation = {
   'playerBar.freezeTrueScale': 'Avec TrueScale actif, fixer les joueurs sur le cadre de votre carte',
   'playerBar.takeBack': 'Reprendre l\'aide de jeu',
   'playerBar.openHint': 'Afficher aussi la scène présentée sur un écran à la table',
-  'playerBar.freezeOnline': 'Les joueurs en ligne ne peuvent pas déplacer leurs pions pendant la pause',
+  'playerBar.freezeOnline': 'Les joueurs ne peuvent pas déplacer leurs jetons pendant la pause',
   'playerBar.playMode': 'Mode de jeu',
   'playerBar.modeTable': 'Contrôle des pions',
   'playerBar.modeRemote': 'Télécommande',
   'playerBar.modeTableHint': 'Chaque joueur déplace ses pions sur sa propre carte',
   'playerBar.modeRemoteHint': 'Les téléphones servent de télécommandes pour l’écran partagé',
+  'playerBar.remoteStarted': 'Les téléphones sont des télécommandes, car la fenêtre joueurs est ouverte.',
+  'playerBar.remoteToTable': 'Donner aux joueurs leur propre carte',
 };

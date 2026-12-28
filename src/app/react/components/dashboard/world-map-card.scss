@@ -229,3 +229,63 @@ $world-map-inset: $surface-inset;
 .world-map-card__choose:hover:not(:disabled) .world-map-card__choose-label {
   color: var(--text-normal);
 }
+
+// ── The campaign's further world maps ───────────────────────────────────────
+
+.world-map-more,
+.world-map-more__list {
+  @include atlas-flex-col(2px);
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.world-map-more__row {
+  @include atlas-flex-row(2px);
+  margin: 0;
+}
+
+.world-map-more__open,
+.world-map-more__add {
+  @include campaign-ghost-control;
+  justify-content: flex-start;
+  border: none;
+  box-shadow: none;
+  font-size: $font-ui-small;
+  font-weight: $font-weight-medium;
+}
+
+.world-map-more__open {
+  flex: 1;
+  flex-shrink: 1;
+  min-width: 0;
+  gap: $spacing-s;
+}
+
+.world-map-more__name {
+  @include atlas-truncate;
+  color: var(--text-normal);
+}
+
+.world-map-more__open:disabled .world-map-more__name {
+  color: var(--text-faint);
+}
+
+.world-map-more__key.btn {
+  @include campaign-ghost-control;
+  width: var(--input-height);
+  padding: 0;
+}
+
+// The add key's sign stands where the rows' pictures do.
+.world-map-more__add {
+  gap: $spacing-s;
+
+  svg {
+    box-sizing: content-box;
+    width: $icon-s;
+    height: $icon-s;
+    padding: calc((24px - #{$icon-s}) / 2);
+  }
+}

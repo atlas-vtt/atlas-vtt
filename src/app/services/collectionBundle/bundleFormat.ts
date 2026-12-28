@@ -4,6 +4,7 @@ import { isRecord } from '../../utils/guards';
 import { LEGACY_SNAPSHOTS_DIR } from '../../snapshots/snapshotPaths';
 import { STATBLOCK_IMAGE_KEYS, type StatblockImageKey } from '../statblockImageKeys';
 import { t } from '../../i18n';
+import type { BundleRing } from './bundleRings';
 
 /** Bumped when the zip layout or manifest shape changes: the newest format this version reads and writes. */
 export const BUNDLE_FORMAT = 9;
@@ -105,6 +106,8 @@ export interface CollectionBundleManifest {
   release?: BundleRelease;
   assets: Asset[];
   files: BundleFile[];
+  /** The rings of the vault's own its looks name (`bundleRings.ts`); absent where none, as in bundles of earlier versions. */
+  rings?: BundleRing[];
 }
 
 export const zipPathFor = (vaultPath: string): string => `${BUNDLE_FILES_DIR}/${vaultPath}`;

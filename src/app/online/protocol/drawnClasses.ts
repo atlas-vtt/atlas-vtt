@@ -13,7 +13,7 @@ export const STATBLOCK_STYLE_CLASSES: readonly string[] = [
   'atlas-sb-counter__count', 'atlas-sb-counter__name', 'atlas-sb-counter__pip', 'atlas-sb-counter__pip-button',
   'atlas-sb-counter__pips', 'atlas-sb-counter__step', 'atlas-sb-counter__stepper', 'atlas-sb-counters__body',
   'atlas-sb-counters__cells', 'atlas-sb-divider', 'atlas-sb-editable', 'atlas-sb-editor', 'atlas-sb-entries',
-  'atlas-sb-entries-intro', 'atlas-sb-entry-extra', 'atlas-sb-entry-extra-label', 'atlas-sb-gauge',
+  'atlas-sb-entries-intro', 'atlas-sb-entry-extra', 'atlas-sb-entry-extra-label', 'atlas-sb-entry-uses', 'atlas-sb-gauge',
   'atlas-sb-gauge-fill', 'atlas-sb-gauge-track', 'atlas-sb-gauge-value', 'atlas-sb-header', 'atlas-sb-header__dot',
   'atlas-sb-header__heading', 'atlas-sb-header__subtitle', 'atlas-sb-header__text', 'atlas-sb-heading',
   'atlas-sb-heading-row', 'atlas-sb-image', 'atlas-sb-image-button', 'atlas-sb-image-placeholder', 'atlas-sb-inline',

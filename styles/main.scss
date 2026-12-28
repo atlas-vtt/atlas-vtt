@@ -10,7 +10,7 @@
 @use './mixins' as *;
 @use '../src/app/onboarding/onboarding';
 @use '../src/app/keyboard/cheat-sheet';
-@use '../src/app/changelog/changelog';
+@use '../src/app/updates/window/updates-window';
 @use '../src/app/support/issue-report';
 @use '../src/app/support/tablet/tablet-diagnostics';
 @use '../src/app/online/gm/styles/dock';
@@ -111,7 +111,6 @@ body.theme-light {
   @import '../src/app/react/components/grid-settings.scss';
   @import '../src/app/react/components/grid-alignment.scss';
   @import '../src/app/react/components/widget-bar.scss';
-  @import '../src/app/react/components/icon-selector.scss';
   @import '../src/app/packages/components/asset-manager/asset-manager.scss';
   @import '../src/app/packages/components/asset-manager/token-creator/token-creator.scss';
   @import '../src/app/packages/components/asset-manager/encounter-builder/encounter-builder.scss';
@@ -140,7 +139,6 @@ body.theme-light {
   @import '../src/app/react/components/dice/dice-preset-editor.scss';
   @import '../src/app/react/components/dice/dice-toast.scss';
   @import '../src/app/react/components/dice3d/dice-roll.scss';
-  @import '../src/app/react/components/character-select-mode.scss';
   @import '../src/app/packages/token.scss';
     @import '../src/app/react/components/view-actions-menu.scss';
     @import '../src/app/react/components/zoom-cluster.scss';
@@ -176,6 +174,7 @@ body.theme-light {
   @import '../src/app/react/components/dashboard/campaigns.scss';
   @import '../src/app/react/components/dashboard/campaign-page.scss';
   @import '../src/app/react/components/dashboard/campaign-fields.scss';
+  @import '../src/app/react/components/dashboard/campaign-player-folders.scss';
   @import '../src/app/react/components/dashboard/world-map-card.scss';
   @import '../src/app/react/components/dashboard/world-map-picker.scss';
   @import '../src/app/react/components/dashboard/quests/quests.scss';
@@ -243,7 +242,11 @@ body.theme-light {
     position: fixed;
     transform: translateX(-50%);
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
+    // As wide as the token's panel it stands under
+    min-width: 189px;
     gap: $spacing-xs;
     padding: $spacing-xs;
     z-index: var(--layer-popover, 1000);
@@ -251,11 +254,48 @@ body.theme-light {
     color: var(--text-normal);
   }
 
+  // What the fields take, on a line of its own that never makes the popover wider.
+  .atlas-token-value-editor__hint {
+    width: 0;
+    min-width: 100%;
+    padding-block-end: 2px;
+    text-align: center;
+    text-wrap: balance;
+    font-size: $font-ui-smaller;
+    line-height: 14px;
+    color: color-mix(in oklch, var(--text-normal) 78%, transparent);
+
+    &:empty {
+      display: none;
+    }
+
+    &:has(.atlas-token-value-editor__alert) {
+      color: var(--text-normal);
+    }
+  }
+
+  .atlas-token-value-editor__alert {
+    display: inline-flex;
+    margin-inline-end: 4px;
+    vertical-align: -2px;
+    color: var(--text-error);
+
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+  }
+
   .atlas-token-value-editor__input {
     @include atlas-text-input;
     width: 56px;
     text-align: center;
     font-variant-numeric: tabular-nums;
+
+    &:focus {
+      border-color: var(--interactive-accent);
+      box-shadow: 0 0 0 0.5px var(--interactive-accent);
+    }
 
     &[aria-invalid] {
       border-color: var(--text-error);
@@ -268,15 +308,91 @@ body.theme-light {
     color: var(--text-muted);
   }
 
+  // What is typed, before its fields: the gauge itself may stand under a finger.
+  .atlas-token-value-editor__name {
+    padding-inline: $spacing-s $spacing-xs;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .atlas-token-value-editor__step {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    // The well of the panel's own - and +, inside a finger's reach
+    padding: 4px;
+    border-radius: 50%;
+    background: color-mix(in oklch, var(--text-normal) 11%, transparent) content-box;
+    box-shadow: none;
+    color: var(--text-normal);
+
+    svg {
+      width: 16px;
+      height: 16px;
+      stroke-width: 2px;
+    }
+
+    &:active {
+      background-color: color-mix(in oklch, var(--text-normal) 30%, transparent);
+
+      svg {
+        transform: scale(0.88);
+      }
+    }
+  }
+
   // The fields stand in the popover's corners; a label before them starts on the menus' text edge, $spacing-m inside its padding.
   .atlas-token-value-editor__label {
     padding-inline-start: $spacing-m;
     white-space: nowrap;
   }
 
+  // As wide as a finger's panel: the name takes a line of its own, as there
+  &.atlas-token-value-editor--finger {
+    gap: 6px;
+    width: 236px;
+    padding: 8px;
+
+    .atlas-token-value-editor__name {
+      flex-basis: 100%;
+      padding: 0;
+      text-align: center;
+    }
+
+    .atlas-token-value-editor__input {
+      width: 46px;
+      height: 44px;
+      padding-inline: 2px;
+    }
+  }
+
+  // One label and one field: they breathe
+  &.atlas-token-value-editor--selection {
+    gap: 6px 10px;
+    padding: 10px 12px;
+
+    // Its line comes only with a refusal: nothing grows wider for it
+    .atlas-token-value-editor__hint {
+      margin-inline-end: -10px;
+    }
+
+    .atlas-token-value-editor__label {
+      padding-inline-start: 0;
+    }
+  }
+
   // A change typed for a selection may be a sum (`-9/2`), wider than a value
   .atlas-token-value-editor__input--wide {
     width: 96px;
+
+    // The caret stands before the example, never in it, and what is typed starts where that did
+    text-align: start;
+
+    &::placeholder {
+      text-indent: 3px;
+      color: color-mix(in oklch, var(--text-normal) 72%, transparent);
+    }
   }
 
   // Scene tabs and widgets share one row so they can never overlap:

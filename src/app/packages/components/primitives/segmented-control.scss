@@ -9,9 +9,7 @@
   display: flex;
   gap: $surface-inset;
   padding: $surface-inset;
-  // A faint tint of the surface it lies on, so the chosen option stands out by itself and the track never outweighs
-  // the actions around it (owner, 2026-11-17: the border colour's fill was the loudest thing in the dice tray).
-  background: color-mix(in oklch, var(--mono-100) 6%, transparent);
+  background: $segmented-track;
   border-radius: var(--atlas-segmented-radius);
 }
 

@@ -7,6 +7,7 @@ import { importedSettings, settingsFromBundle } from './bundleSettings';
 import { fieldFingerprint } from './fingerprints';
 import type { ImportTargets } from './importInputs';
 import type { ImportAction, ImportPlan } from './importPlan';
+import type { PlannedRing } from './ringImport';
 import { COLLECTION_FIELDS, type CollectionField, type InstallRecord } from './installRecord';
 
 /** A bundle planned against the vault: what an import applies and records. */
@@ -18,6 +19,8 @@ export interface ImportContext {
   plan: ImportPlan;
   /** The vault's notes the import keeps that name a template whose bundle version came in as a copy. */
   reusedNotes: readonly ReusedNote[];
+  /** The rings the bundle carries, as planned against the vault's (`planRingImport`). */
+  rings: readonly PlannedRing[];
 }
 
 /** `file:<path>` → `<path>`, `asset:<id>` → `<id>`. */

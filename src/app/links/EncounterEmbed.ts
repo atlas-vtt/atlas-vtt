@@ -6,26 +6,23 @@ import { encounterOfFile } from './atlasLinkAssets';
 import { placeEncounterFile } from './openAtlasLink';
 import { formatServiceAsset, tokenPreviewSources } from '../packages/components/asset-manager/utils/assetFormatters';
 import type { EncounterTokenPreview } from '../packages/components/asset-manager/types';
-import { createTokenPortrait } from '../packages/components/shared/tokenPortraitElement';
+import { createFollowedTokenPortrait } from '../packages/components/shared/followedTokenPortrait';
 import { t } from '../i18n';
 
 const ENCOUNTER_ICON = 'swords';
 
-/** The encounter's tokens side by side, as many as its asset manager card shows, and how many more it holds. */
-function addTokenRow(artEl: HTMLElement, previews: readonly EncounterTokenPreview[], tokenCount: number): void {
+/**
+ * The encounter's tokens side by side, as many as its asset manager card shows, and how many more it holds; `follow`
+ * is handed what stops each portrait following its token's look.
+ */
+function addTokenRow(artEl: HTMLElement, previews: readonly EncounterTokenPreview[], tokenCount: number, follow: (stop: () => void) => void): void {
   if (previews.length === 0) {
     addArtIcon(artEl, ENCOUNTER_ICON);
     return;
   }
   const row = artEl.createDiv({ cls: 'atlas-link-embed__tokens' });
   for (const preview of previews) {
-    createTokenPortrait(row, {
-      src: preview.url,
-      alt: '',
-      showRing: preview.showRing ?? true,
-      ringColor: preview.ringColor,
-      cls: 'atlas-link-embed__token',
-    });
+    follow(createFollowedTokenPortrait(row, preview.token, { src: preview.url, alt: '', cls: 'atlas-link-embed__token' }).stop);
   }
   const overflow = tokenCount - previews.length;
   if (overflow > 0) row.createDiv({ cls: 'atlas-link-embed__overflow', text: `+${overflow}` });
@@ -52,7 +49,7 @@ export class EncounterEmbed extends AtlasLinkEmbed {
       meta: encounter
         ? `${tokenCountText(encounter.tokens)} · ${encounter.collection}`
         : t('atlasLinks.encounterMissing'),
-      art: (artEl) => addTokenRow(artEl, tokens?.tokenPreviews ?? [], tokenCount),
+      art: (artEl) => addTokenRow(artEl, tokens?.tokenPreviews ?? [], tokenCount, (stop) => this.register(stop)),
       action: {
         label: t('atlasLinks.placeOnMap'),
         icon: 'map-pin',

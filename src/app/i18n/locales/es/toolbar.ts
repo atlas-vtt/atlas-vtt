@@ -63,7 +63,7 @@ export const toolbar: Translation = {
   'toolbar.dragDistanceAlways': 'Siempre',
   'toolbar.dragDistanceCombat': 'En combate',
   'toolbar.dragDistanceNever': 'Nunca',
-  'toolbar.measureRules': 'Reglas de medición…',
+  'toolbar.measureRules': 'Reglas de medición',
   'toolbar.ranges': 'Alcances',
   'toolbar.rangesTip': 'Haz clic en un token o un lugar para ver sus alcances',
   'toolbar.rangesNoRules': 'Este sistema de juego no tiene alcances ni tramos de movimiento',

@@ -94,7 +94,6 @@ async function table(start: Scene, sharedVision: boolean, players: readonly stri
   const aura = { live: null, kept: [{ id: 'aura', kind: 'measure', shape: 'circle', points: [{ x: 900, y: 300 }, { x: 1000, y: 300 }], follows: 'goblin', aura: 10 }] } as unknown as Measurements;
   harness.marks = {
     measurements: { get: () => aura, subscribe: () => () => undefined }, laser: new FakeLaser(), laserLook: () => ({ color: '#ff0059', size: 16 }), footprints: () => [],
-    seen: () => (tokenId) => harness.perception?.(tokenId) === 'seen',
   };
   if (start.floors === 2) harness.presented = 'ground';
   harness.share.start();
@@ -324,6 +323,26 @@ describe('who is told a token', () => {
   ] as const)('a roll for the goblin on $floors floor(s), Shared vision $sharedVision, names it to $namedTo', async ({ floors, sharedVision, namedTo, messages }) => {
     const t = await table(goblinScene(floors), sharedVision);
     expect(goblinRoll(t)).toEqual({ namedTo, messages });
+  });
+
+  it.each([
+    { what: 'everyone here sees it, by their own eyes', start: { floors: 1 }, sharedVision: false, players: [BEN], namedFor: [BEN] },
+    { what: 'nobody is here, by their own eyes', start: { floors: 1 }, sharedVision: false, players: [], namedFor: [] },
+    { what: 'the party sees it, Shared vision on', start: { floors: 1 }, sharedVision: true, players: [BEN], namedFor: undefined },
+    { what: 'nobody is here, Shared vision on', start: { floors: 1 }, sharedVision: true, players: [], namedFor: undefined },
+    { what: 'the map is not lit', start: { floors: 1, lit: false }, sharedVision: false, players: [BEN], namedFor: undefined },
+    { what: 'nobody is here and the map is not lit', start: { floors: 1, lit: false }, sharedVision: false, players: [], namedFor: undefined },
+    { what: 'the others stand on another floor', start: { floors: 2 }, sharedVision: true, players: [BEN], namedFor: [BEN] },
+  ])('the log names a roll for the goblin to whoever joins later only where they see it: $what', async ({ start, sharedVision, players, namedFor }) => {
+    const t = await table(start as Scene, sharedVision, players);
+    goblinRoll(t);
+    const logged = t.harness.logged.at(-1);
+    expect(logged?.namedFor).toEqual(namedFor);
+    expect(logged?.roll.source).toMatchObject({ type: 'statblock', abilityName: 'Bite' });
+    // Told to every page connected, one nobody is seated behind yet too
+    const told = t.harness.sent.flatMap(({ body }) => (body.t === 'roll' ? [body] : [])).at(-1);
+    expect(told?.token != null).toBe(namedFor?.length !== 0);
+    expect(told?.result.source?.abilityName).toBe(namedFor?.length === 0 ? undefined : 'Bite');
   });
 
   it.each([

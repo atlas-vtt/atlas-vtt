@@ -20,6 +20,9 @@ import { systemPresetsOf } from '../mapCollectionRules';
 import { storeNamedWebps } from './webpNamedFiles';
 import { vaultFileSize } from '../../utils/hiddenVaultFiles';
 import { t } from '../../i18n';
+import { missingRings, packRings, travellingRings } from './ringExport';
+import type { LookCarry } from './carriedLooks';
+import type { TokenAsset } from '../AssetService';
 
 /**
  * The kinds of content Atlas has today, as the asset manager shows them. Older
@@ -39,6 +42,10 @@ export interface ExportPreview {
   missing: MissingReference[];
   /** Size in bytes of every file, by vault path. */
   fileSizes: ReadonlyMap<string, number>;
+  /** The rings of the vault's own the assets' looks name, with the assets that wear each; they travel in the manifest. */
+  rings: ReadonlyMap<string, readonly string[]>;
+  /** The vault's library tokens, whose looks placed tokens show; a scene carries the look of one that stays behind. */
+  libraryTokens: readonly TokenAsset[];
   /** The collection's cover, when it has one. */
   cover?: CurrentCover | undefined;
   /** Maps and scenes whose artwork can become the cover. */
@@ -93,8 +100,10 @@ export async function prepareCollectionExport(app: App, assets: AssetService, co
   const collection = await assets.getCollection(collectionId);
   if (!collection) throw new Error(`Collection ${collectionId} not found`);
   const collectionAssets = (await assets.getAssets(collectionId)).filter((asset) => EXPORTED_TYPES.has(asset.type));
-  const { files: referenced, missing } = await new CollectionReferenceCollector(app, assets)
-    .collect(collectionAssets, collection.settings.lootBases, tableNotePaths(collection.settings));
+  const libraryTokens = await assets.getAssets(undefined, 'token');
+  const { files: referenced, missing, rings } = await new CollectionReferenceCollector(app, assets, libraryTokens)
+    .collect(collectionAssets, [...collection.settings.lootBases ?? [], ...collection.settings.abilityBases ?? []], tableNotePaths(collection.settings));
+  missing.push(...await missingRings(app, rings, collectionAssets));
   const withTemplates = await withStatblockTemplates(app, withLinkedFiles(app, referenced), collection.settings);
   const files = await withDiceSetFiles(app, withSystemPresetFile(app, withTemplates, collection.settings), collection.settings);
   const fileSizes = new Map<string, number>();
@@ -108,6 +117,8 @@ export async function prepareCollectionExport(app: App, assets: AssetService, co
     files,
     missing,
     fileSizes,
+    rings,
+    libraryTokens,
     cover: currentCover(app, collection),
     coverCandidates: await coverCandidates(app, collectionAssets),
     publisher,
@@ -183,7 +194,9 @@ export async function exportCollectionBundle(
   const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
   const files: BundleFile[] = [];
-  const packer = await BundlePacker.open(app, selected.files, origin.names);
+  const travels = new Set(selected.assets.map((asset) => asset.id));
+  const carry: LookCarry = { tokens: preview.libraryTokens, travels: (id) => travels.has(id) };
+  const packer = await BundlePacker.open(app, selected.files, origin.names, carry);
   for (const [index, file] of selected.files.entries()) {
     reportFileStep(onProgress, 'bundle.step.adding', index, selected.files.length, 0, 0.6);
     const data = await packer.pack(file);
@@ -203,6 +216,8 @@ export async function exportCollectionBundle(
     files.push({ vaultPath: collection.coverPath, role: 'cover', sha256: await sha256(cover.data) });
     zip.file(zipPathFor(collection.coverPath), cover.data, { compression: 'STORE' });
   }
+  const rings = await packRings(app, travellingRings(preview.rings, (id) => travels.has(id)));
+  for (const [path, data] of rings.files) zip.file(path, data, { compression: STORED_EXTENSIONS.test(path) ? 'STORE' : 'DEFLATE' });
   const notes = choice.kind === 'share' ? undefined : choice.notes?.trim() || undefined;
   const manifest: CollectionBundleManifest = {
     format: bundleFormatFor(files),
@@ -211,6 +226,7 @@ export async function exportCollectionBundle(
     release: { kind: choice.kind === 'share' ? 'share' : 'release', ...(notes ? { notes } : {}) },
     assets: selected.assets.map((asset) => remapPaths(asset, origin.names)),
     files,
+    ...(rings.rings.length > 0 && { rings: rings.rings }),
   };
   zip.file(BUNDLE_MANIFEST, JSON.stringify(manifest, null, 2));
 

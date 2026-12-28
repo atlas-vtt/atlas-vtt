@@ -6,6 +6,7 @@
  * track it in the template. Pure.
  */
 
+import { holdsCounters } from '../../statblocks/values/entryCounters';
 import { flattenReadingOrder, fieldsShownBy } from '../../statblocks/model/treeQueries';
 import { shownHeaderParts } from '../../statblocks/model/templateHeader';
 import type { FieldKey, StatblockTemplate, TemplateBlock } from '../../statblocks/model/templateTypes';
@@ -56,6 +57,9 @@ function countersLabel(block: TemplateBlock & { type: 'counters' }, template: St
   return block.label ?? template.fields.find((field) => field.key === block.field)?.label ?? block.field;
 }
 
+/** Whether a list's abilities may carry uses of their own. */
+const holdsAbilityUses = (template: StatblockTemplate, key: FieldKey): boolean => template.fields.some((field) => field.key === key && holdsCounters(field));
+
 /** Whether a field holds a number: what a player might think of restoring. */
 function isNumberField(template: StatblockTemplate, key: FieldKey): boolean {
   return template.fields.some((field) => field.key === key && (field.type === 'number' || field.type === 'dice'));
@@ -77,6 +81,8 @@ export function sheetMetrics(template: StatblockTemplate, resources: readonly Re
     if (block.type === 'counters') {
       const target: CountersTarget = { kind: 'counters', field: block.field, rows: 'all' };
       metrics.push({ spotId: block.id, blockId: block.id, target, label: countersLabel(block, template) });
+    } else if (block.type === 'entries' && holdsAbilityUses(template, block.field)) {
+      metrics.push({ spotId: block.id, blockId: block.id, target: { kind: 'counters', field: block.field, rows: 'all' }, label: template.fields.find((field) => field.key === block.field)?.label ?? block.field });
     } else if (block.type === 'metric') {
       for (const key of block.fields.filter((each) => each !== '')) {
         offer(numberSpotId(block.id, key), block.id, key, isNumberField(template, key));
@@ -100,9 +106,9 @@ export function conditionMetrics(conditions: readonly ConditionDefinition[]): Co
     .map((condition) => ({ target: { kind: 'condition', id: condition.id }, label: condition.name.trim(), color: condition.color }));
 }
 
-/** The number fields of a template, which formulas name as `@key`. */
+/** The number and dice fields of a template, which formulas name as `@key` (a hit die's `d8` as in `1d@hd`). */
 export function numberFields(template: StatblockTemplate): Array<{ key: FieldKey; label: string }> {
   return template.fields
-    .filter((field) => field.type === 'number' || field.type === 'rating')
+    .filter((field) => field.type === 'number' || field.type === 'rating' || field.type === 'dice')
     .map((field) => ({ key: field.key, label: field.label }));
 }

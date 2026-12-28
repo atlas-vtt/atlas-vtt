@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import type { App } from 'obsidian';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { appearanceSettings } from '../../src/app/api/extensionPoints';
 import { SettingsService } from '../../src/app/services/SettingsService';
@@ -86,6 +86,42 @@ it('switches the look\'s transparency, which only Atlas\' looks have', () => {
   expect(glass().getAttribute('aria-checked')).toBe('false');
   act(() => { fireEvent.click(glass()); });
   expect(glass().getAttribute('aria-checked')).toBe('true');
+});
+
+it('chooses the default ring in the row, which puts the last chosen first, and any other in the panel its button opens', () => {
+  const created = app();
+  render(
+    <AtlasUIContext.Provider value={{ app: created, view: null, pixiApp: null, renderer: null }}>
+      <AppearancePanel />
+    </AtlasUIContext.Provider>,
+  );
+  const row = (): HTMLElement => screen.getByRole('radiogroup', { name: 'Default ring' });
+  const names = (): (string | null)[] => within(row()).getAllByRole('radio').map((ring) => ring.getAttribute('aria-label'));
+  const chosen = (): (string | null)[] => within(row()).getAllByRole('radio', { checked: true }).map((ring) => ring.getAttribute('aria-label'));
+  expect(names()).toEqual(['Stone', 'Slim stone', 'Walnut', 'Slim walnut', 'Oak']);
+  expect(chosen()).toEqual(['Stone']);
+
+  const oak = within(row()).getByRole('radio', { name: 'Oak' });
+  act(() => { oak.focus(); fireEvent.click(oak); });
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('atlas:oak');
+  expect(names()).toEqual(['Oak', 'Stone', 'Slim stone', 'Walnut', 'Slim walnut']);
+  expect(chosen()).toEqual(['Oak']);
+  // The keys go on from the ring just chosen, and only Enter or Space chooses.
+  expect(document.activeElement).toBe(oak);
+  fireEvent.keyDown(oak, { key: 'ArrowRight' });
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Stone');
+  expect(chosen()).toEqual(['Oak']);
+
+  act(() => { fireEvent.click(screen.getByRole('button', { name: 'More rings' })); });
+  const panel = screen.getByRole('radiogroup', { name: 'Rings' });
+  expect(within(panel).getByRole('radio', { name: 'Oak' }).getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Import' })).toBeTruthy();
+  // Only the rings: no colour, background or art for a default
+  expect(screen.queryByText('Background')).toBeNull();
+  act(() => { fireEvent.click(within(panel).getByRole('radio', { name: 'No ring' })); });
+  expect(SettingsService.forApp(created)?.get('tokenRing')).toBeNull();
+  expect(names()).toEqual(['No ring', 'Oak', 'Stone', 'Slim stone', 'Walnut', 'Slim walnut']);
+  expect(chosen()).toEqual(['No ring']);
 });
 
 it('switches square corners and the toolbar shown on hover from Appearance settings', () => {

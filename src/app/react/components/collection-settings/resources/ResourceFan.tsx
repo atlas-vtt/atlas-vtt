@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, Eye, EyeOff, Hash, Shield, Skull, Swords, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, Hash, Shield, Skull, Swords, Trash2, User } from 'lucide-react';
 import { t } from '../../../../i18n';
 import { PLAYER_AUDIENCES, playerAudience, withPlayerAudience, type PlayerAudience } from '../../../../resources/playerAudience';
 import type { ResourceDefinition, ResourceDirection } from '../../../../resources/resourceTypes';
@@ -25,6 +25,7 @@ const DIRECTIONS: ReadonlyArray<{ direction: ResourceDirection; label: string; i
 /** What the players' button shows for each audience it steps through. */
 const AUDIENCE_ICONS: Readonly<Record<PlayerAudience, React.ReactNode>> = {
   hidden: <EyeOff />,
+  own: <User />,
   party: <Shield />,
   opponents: <Swords />,
   everyone: <Eye />,
@@ -56,7 +57,7 @@ export function ResourceFan({ place, resource, onChange, onRemove }: ResourceFan
       onClick: () => onChange({ defeatedWhenSpent: !defeats }),
     },
     {
-      // Steps from hidden through the party's tokens and everyone else's to every token
+      // Steps from hidden through each player's own, the party's tokens and everyone else's to every token
       label: audienceHint(audience),
       icon: AUDIENCE_ICONS[audience], pressed: audience !== 'hidden',
       onClick: () => onChange((current) => withPlayerAudience(current, nextAudience)),

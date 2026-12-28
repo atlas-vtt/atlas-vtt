@@ -1,5 +1,5 @@
 /**
- * What "New statblock…" offers (spec §12.2, E1): the template open in the
+ * What "New statblock" offers (spec §12.2, E1): the template open in the
  * editor first, then the kinds of statblock the collection starts (its roles,
  * each with the template it starts from), then the vault's templates, the
  * one changed last first, then the built-ins. Pure.
@@ -18,7 +18,7 @@ export interface TemplateOffer {
   detail: string;
 }
 
-/** "New statblock…" in a dialog: what the statblock can start from, and what choosing one does. */
+/** "New statblock" in a dialog: what the statblock can start from, and what choosing one does. */
 export interface NewStatblockOption {
   choices: readonly TemplateOffer[];
   onChoose: (offer: TemplateOffer) => void;

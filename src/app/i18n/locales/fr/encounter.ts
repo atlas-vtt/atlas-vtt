@@ -4,7 +4,7 @@ export const encounter: Translation = {
   'encounter.saveTitle': 'Enregistrer comme rencontre',
   'encounter.createWith': { one: 'Créer une rencontre avec {count} jeton :', other: 'Créer une rencontre avec {count} jetons :' },
   'encounter.tokens': 'Jetons :',
-  'encounter.namePlaceholder': 'Saisissez le nom de la rencontre…',
+  'encounter.namePlaceholder': 'Saisissez le nom de la rencontre',
   'encounter.defaultName': 'Rencontre du {date}',
   'encounter.save': 'Enregistrer la rencontre',
   'encounter.noTokens': 'Aucun jeton à enregistrer comme rencontre',

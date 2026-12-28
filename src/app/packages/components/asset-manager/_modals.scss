@@ -124,7 +124,7 @@
   }
 }
 
-// The search left no row (Move or Copy to collection…): said in the list, in a row's place and height.
+// The search left no row (Move or Copy to collection): said in the list, in a row's place and height.
 .atlas-move-folder-empty {
   @include atlas-flex-row;
   height: var(--input-height);
@@ -156,6 +156,25 @@
 
 .atlas-create-scene-body {
   @include atlas-modal-body;
+
+  // The creators' tag field, spaced and named as the fields here, with a line kept for the tags chosen in it: the
+  // dialog is centred, so growing by one would move it.
+  .atlas-token-creator__field {
+    gap: $spacing-s;
+    padding-bottom: calc(#{$button-height-s} + #{$spacing-s});
+
+    &:has(.atlas-token-creator__chips) {
+      padding-bottom: 0;
+    }
+  }
+
+  .atlas-token-creator__label {
+    @include atlas-field-label;
+  }
+
+  .atlas-token-creator__chips {
+    margin-top: 0;
+  }
 }
 
 .atlas-create-scene-field {

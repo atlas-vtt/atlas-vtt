@@ -32,6 +32,8 @@ export interface FeedOut {
   send(body: GmMessage, key?: string): boolean;
   /** Whether a message of this kind went out since the scene was shared. */
   has(kind: GmMessage['t']): boolean;
+  /** The last message of these kinds counts no longer: it is not sent again, and the next goes out whatever it says. */
+  forget(...kinds: GmMessage['t'][]): void;
   /** Sends the next message of a sequenced kind: whole where it is the scene's first or the delta would not be smaller, else as a delta. */
   sequenced<K extends DeltaOf>(of: K, content: SequencedContent<K>): boolean;
   /** Sends `body` to one player unless the last message of its kind to them said the same. */
@@ -117,6 +119,9 @@ export class FeedOutbox {
     return {
       send: (body, key) => current() && this.send(body, key ?? JSON.stringify(body)),
       has: (kind) => this.kept.has(kind),
+      forget: (...kinds) => {
+        for (const kind of kinds) this.kept.delete(kind);
+      },
       sequenced: (of, content) => current() && this.lane(of).publish(scene, content),
       to: (player, body) => current() && this.sendTo(player, body),
       keepOnly: (players) => {

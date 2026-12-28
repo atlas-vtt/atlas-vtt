@@ -193,7 +193,7 @@ describe('Books tab vault folders', () => {
       handleCreateTag: vi.fn(),
       onClose: vi.fn(),
     } as never);
-    const moveEntry = entries.find((entry) => 'label' in entry && entry.label === 'Move to folder…');
+    const moveEntry = entries.find((entry) => 'label' in entry && entry.label === 'Move to folder');
     expect(moveEntry).toBeDefined();
     if (moveEntry && 'onClick' in moveEntry) moveEntry.onClick?.();
     expect(setIsMoveModalOpen).toHaveBeenCalledWith(true);

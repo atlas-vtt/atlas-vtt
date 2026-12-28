@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { withAbilityParts } from '../../../model/abilityParts';
+import { withAbilityCounters, withAbilityParts } from '../../../model/abilityParts';
 import { labelToKey } from '../../../model/fieldKeys';
 import type { EntryExtraShape, TemplateField } from '../../../model/templateTypes';
 import type { EditorSession } from '../sessionTypes';
 import { EntryPartRow } from './EntryPartRow';
-import { Setting } from './InspectorControls';
+import { Setting, SwitchSetting } from './InspectorControls';
 import { t } from '../../../../i18n';
 
 export interface EntryPartsProps {
@@ -13,8 +13,9 @@ export interface EntryPartsProps {
   session: EditorSession;
 }
 
+const USES_PART = 'Uses';
 /** Parts many statblocks give their abilities, offered with one click; any other is typed. */
-const PART_SUGGESTIONS: readonly string[] = ['Type', 'Range', 'Damage', 'Cost', 'Uses', 'Trigger', 'Requirement'];
+const PART_SUGGESTIONS: readonly string[] = ['Type', 'Range', 'Damage', 'Cost', USES_PART, 'Trigger', 'Requirement'];
 /** A suggested Type is the kind of ability, which the template names once and every ability picks. */
 const CHOICE_SUGGESTIONS: ReadonlySet<string> = new Set(['Type']);
 
@@ -41,7 +42,9 @@ export function EntryParts({ fields, session }: EntryPartsProps): React.JSX.Elem
     addPart(label);
   };
   const named = new Set(extras.map((extra) => extra.label.trim().toLowerCase()));
-  const suggestions = PART_SUGGESTIONS.filter((label) => !named.has(label.toLowerCase()));
+  const counted = fields[0]?.entry?.counters === true;
+  // Uses an ability keeps count of are no part to write in words as well
+  const suggestions = PART_SUGGESTIONS.filter((label) => !named.has(label.toLowerCase()) && !(counted && label === USES_PART));
   return (
     <Setting label={t('templateEditor.eachItemHas')} wide>
       {(labelId) => (
@@ -78,6 +81,7 @@ export function EntryParts({ fields, session }: EntryPartsProps): React.JSX.Elem
               ))}
             </div>
           )}
+          <SwitchSetting label={t('templateEditor.abilityUses')} value={counted} onChange={(on) => session.apply((template) => withAbilityCounters(template, keys, on))} />
         </div>
       )}
     </Setting>

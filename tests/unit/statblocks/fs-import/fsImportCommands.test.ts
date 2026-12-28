@@ -77,7 +77,7 @@ describe('importing a layout file (§6.2)', () => {
 
   it('picks a layout file from the file system with the command', async () => {
     const run = command();
-    expect(run.name).toBe('Import Fantasy Statblocks layout…');
+    expect(run.name).toBe('Import Fantasy Statblocks layout');
     const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
     run.callback?.();
     const input = document.querySelector<HTMLInputElement>('input[type=file]')!;

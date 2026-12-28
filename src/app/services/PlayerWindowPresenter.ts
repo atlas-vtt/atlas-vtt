@@ -18,10 +18,13 @@ import { showNotice } from '../ui/notice';
 import { hasLevels, levelById, resolveLevel, viewedLevelId } from '../levels/sceneLevels';
 import { levelLabel } from '../react/components/levels/levelEditing';
 import { presentedLevelSource, showsPresentedLevel } from './presentedLevel';
+import { restoreTablePause } from './tableControls';
 import { presentedTabIn, standingOf, trackPresentedScene, type TrackedSources } from './presentedSceneTracker';
 import { runInBackground } from '../utils/backgroundTask';
 import { isDesktopApp } from '../platform/desktopOnly';
 import { playerOverlaySources } from './playerOverlaySources';
+import { asMapView } from '../online/gm/mapViewOf';
+import { playerMoveScene } from '../playerMoves/moveScene';
 
 /** Unsubscribes the tab watcher of the view whose tab is currently presented. */
 let stopWatchingPresentedTab: (() => void) | null = null;
@@ -187,10 +190,12 @@ async function attachPlayerWindow(app: App, player: LocalPlayerView): Promise<vo
     viewport.moveCenter(session.camera.centerX, session.camera.centerY);
   }
   // Freeze before attaching so the first mirrored frame already uses the saved camera.
-  if (sameScene && session.frozen) service.freezeCamera(session.camera ?? source.getCamera?.());
+  const comesBackFrozen = sameScene && session.frozen;
+  if (comesBackFrozen) service.freezeCamera(session.camera ?? source.getCamera?.());
   // Saved for another scene, the camera and the freeze say nothing about this one
   if (!sameScene) player.updateSession({ camera: null, frozen: false });
   service.attachToView(player, source, { tabId: sourceTab.id, filePath: sourceTab.filePath, ...(level ? { levelId: level } : {}) });
+  if (comesBackFrozen) restoreTablePause();
   watchPresentedTab(app, sourceView, service);
   if (previousTabId && previousTabId !== sourceTab.id) await sourceView.switchToTab(previousTabId);
 }
@@ -337,9 +342,11 @@ export function frameSourceOf(view: AtlasView): PlayerFrameSource | null {
   if (!renderer || !app || !canvas?.instanceOf(HTMLCanvasElement)) return null;
   // The view's own ticker and the shared one its map image loads tesserae on
   const clocks = new TickerRelay([app.ticker, Ticker.shared]);
+  const moves = playerMoveScene(asMapView(view));
   return {
     store: view.atlasStore,
     ...playerOverlaySources(view, renderer),
+    ...(moves ? { moves } : {}),
     withPlayerSafeFrame: (copy, settings, frame) => renderer.withPlayerSafeFrame(copy, settings, frame),
     // Hex sizes are flat-to-flat, so true scale sizes a hex across its flats
     getGridSize: () => (view.atlasStore.getState().grid?.tableTvTrueScale === false ? undefined : renderer.getGridOptions()?.size),

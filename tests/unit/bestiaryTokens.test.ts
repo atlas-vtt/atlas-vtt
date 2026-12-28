@@ -254,3 +254,41 @@ describe('the bestiary tokens', () => {
     expect((await assets.getAssets(collection, 'token'))[0]?.statblockPath).toBe(`atlas-vtt/collections/${collection}/statblocks/Wolf-2.md`);
   });
 });
+
+it('installs the crop, editable whole art and vellum separately, keeping statblock links and existing tokens', async () => {
+  const { vault, assets } = await setup();
+  const collection = assets.getDefaultCollectionId();
+  const { served, manifest: flat } = await packOf(['Wolf']);
+  await installBestiaryTokens(vault.app, assets, collection, { fetch: serving(served), manifest: flat });
+  const [wolf] = await assets.getAssets(collection, 'token');
+  const { default: JSZip } = await import('jszip');
+  const zip = new JSZip();
+  for (const part of ['crop', 'art', 'vellum']) zip.file(`${part}.webp`, bytesOf(`RIFF____WEBPVP8 ${part}`));
+  const bytes = await zip.generateAsync({ type: 'arraybuffer' });
+  const tokens = [];
+  for (const [name, width, vellum] of [['Wolf', 100, true], ['Dragon', 135, true], ['Cleric', undefined, '#2e2a27']] as const) {
+    const key = `${name.toLowerCase()}.zip`;
+    served.set(key, bytes);
+    tokens.push({ ...await described(key, bytes), name, tags: [], ...(width && { at: 15, width, erasures: [[420, 10, -4000]], scale: 1.95, x: 0.02, y: -0.07 }), vellum });
+  }
+  const credits = await described('credits.md', served.get('credits.md')!);
+  const json = bytesOf(JSON.stringify({ format: 3, scale: 1.44, credits, tokens }));
+  served.set('manifest.json', json);
+  const manifest = await described('manifest.json', json);
+  const statblockManifest = await statblocksFor(served, { dragon: { name: 'Dragon', size: 'Large' } });
+  const options = { fetch: serving(served), manifest, statblocks: '5e' as const, statblockManifest };
+  expect(await installBestiaryTokens(vault.app, assets, collection, options)).toBe(2);
+  const added = await assets.getAssets(collection, 'token');
+  expect(added.find((token) => token.name === 'Wolf')).toEqual(wolf);
+  const dragon = added.find((token) => token.name === 'Dragon')!;
+  expect(dragon.look).toMatchObject({ art: { scale: 1.95, x: 0.02, y: -0.07 }, background: { vellum: true }, over: { at: 15, width: 135, erasures: [[420, 10, -4000]] } });
+  const cleric = added.find((token) => token.name === 'Cleric')!;
+  expect(cleric.look).toMatchObject({ art: { scale: 1.44, x: 0, y: 0 }, background: { vellum: '#2e2a27' } });
+  expect(cleric.look).not.toHaveProperty('over');
+  expect(vault.files.get(dragon.statblockPath!)).toContain(dragon.imagePath);
+  const back = dragon.look?.background;
+  const paths = [dragon.imagePath, dragon.look?.art?.picture, back && 'picture' in back ? back.picture : undefined];
+  const pictures = await Promise.all(paths.map(async (path) => vault.app.vault.adapter.readBinary(path!)));
+  expect(pictures.map((picture) => new TextDecoder().decode(picture))).toEqual(['RIFF____WEBPVP8 crop', 'RIFF____WEBPVP8 art', 'RIFF____WEBPVP8 vellum']);
+  expect(await installBestiaryTokens(vault.app, assets, collection, options)).toBe(0);
+});

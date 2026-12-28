@@ -61,7 +61,7 @@ describe('the token card\'s menu', () => {
     expect(cardMenu({ ...WARDEN, statblockPath: NATIVE }).labels).not.toContain('Create statblock');
 
     const { entries, onClose, labels } = cardMenu(WARDEN);
-    expect(labels.indexOf('Create statblock')).toBe(labels.indexOf('Link statblock…') + 1);
+    expect(labels.indexOf('Create statblock')).toBe(labels.indexOf('Link statblock') + 1);
     const create = entries.find((entry) => entry.type === 'submenu' && entry.label === 'Create statblock');
     if (create?.type !== 'submenu' || typeof create.children === 'function') throw new Error('expected the role menu');
     const first = create.children[0];
@@ -101,7 +101,7 @@ describe('the card\'s statblock button (D9)', () => {
   });
 });
 
-describe('the link dialog\'s New statblock…', () => {
+describe('the link dialog\'s New statblock', () => {
   const MONSTER: TemplateOffer = { templateId: 'builtin:generic-creature', roleId: 'monster', label: 'Monster', detail: 'Creature' };
   const NPC: TemplateOffer = { templateId: 'builtin:generic-npc', roleId: 'npc', label: 'NPC', detail: 'NPC' };
 
@@ -135,7 +135,7 @@ describe('the link dialog\'s New statblock…', () => {
 
   it('leaves Escape to its role menu while the menu is open', async () => {
     const { onClose, onChoose } = dialog([MONSTER, NPC]);
-    const trigger = screen.getByRole('button', { name: 'New statblock…' });
+    const trigger = screen.getByRole('button', { name: 'New statblock' });
     fireEvent.keyDown(trigger, { key: 'Enter' });
     const menu = await screen.findByRole('menu');
     await act(async () => { fireEvent.keyDown(menu, { key: 'Escape' }); });

@@ -1,4 +1,5 @@
 import { TokenCreatorModal } from '../packages/components/asset-manager/token-creator/TokenCreatorModal';
+import { registerGiveAbilityCommand } from '../characters/abilities/GiveAbilityModal';
 import { Plugin, TFile, type WorkspaceLeaf } from 'obsidian';
 import { AtlasView } from '../atlas-view';
 import { DASHBOARD_VIEW_TYPE } from '../dashboard-view';
@@ -7,13 +8,9 @@ import { t } from '../i18n';
 import type { GlobalAssetManagerService } from '../services/GlobalAssetManagerService';
 import type { ImageDisplayService } from '../services/ImageDisplayService';
 import { openPlayerWindow, presentActiveTab } from '../services/PlayerWindowPresenter';
-import { PlayerWindowService } from '../services/PlayerWindowService';
-import { setTableCurtain } from '../services/tableControls';
-import { tableControlsStore } from '../stores/tableControlsStore';
-import { fullScreenAvailable, isPlayerWindowFullScreen, refreshPlayerWindowDisplay, setPlayerWindowFullScreen } from '../services/playerWindowDisplay';
-import { playerWindowStore } from '../stores/playerWindowStore';
 import { hasBestiaryFrontmatter } from '../services/statblockNoteSource';
 import { TokenStatblockLinkService } from '../services/TokenStatblockLinkService';
+import { registerPlayerWindowCommands } from './playerWindowCommands';
 import { cleanupMissingAssets } from './cleanupMissingAssets';
 import { registerStatblockEditorCommands } from '../statblocks/editor/create/statblockCommands';
 import { openTemplateGallery } from '../statblocks/editor/gallery/openTemplateGallery';
@@ -89,30 +86,7 @@ function registerPlayerViewCommands(plugin: Plugin, imageDisplay: ImageDisplaySe
     callback: () => void openPlayerWindow(plugin.app),
   });
 
-  plugin.addCommand({
-    id: 'toggle-player-window-full-screen',
-    name: t('player.toggleFullScreen'),
-    checkCallback: (checking) => {
-      if (!fullScreenAvailable()) return false;
-      refreshPlayerWindowDisplay();
-      const fullScreen = isPlayerWindowFullScreen();
-      // Full screen on the GM's only display would cover Obsidian; leaving it is always offered
-      if (!fullScreen && !playerWindowStore.getState().secondDisplay) return false;
-      if (!checking) void setPlayerWindowFullScreen(!fullScreen);
-      return true;
-    },
-  });
-
-  plugin.addCommand({
-    id: 'toggle-player-window-curtain',
-    name: t('playerBar.toggleCurtain'),
-    checkCallback: (checking) => {
-      const { curtain, online } = tableControlsStore.getState();
-      if (!online && !PlayerWindowService.getInstance()?.isWindowOpen()) return false;
-      if (!checking) setTableCurtain(!curtain);
-      return true;
-    },
-  });
+  registerPlayerWindowCommands(plugin);
 
   plugin.addRibbonIcon('monitor', t('command.displayImageOnPlayerView'), () => {
     const file = workspace.getActiveFile();
@@ -290,4 +264,5 @@ export function registerCommands(plugin: Plugin, deps: CommandDependencies): voi
   if (isDesktopApp()) registerPlayerViewCommands(plugin, deps.imageDisplay);
   registerMapCommands(plugin, deps);
   registerStatblockCommands(plugin);
+  registerGiveAbilityCommand(plugin);
 }

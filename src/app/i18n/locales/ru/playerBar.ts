@@ -1,7 +1,6 @@
 import type { Translation } from '../../types';
 
 export const playerBar: Translation = {
-  'playerBar.bar': 'Окно игроков',
   'playerBar.fullScreen': 'Во весь экран на ТВ',
   'playerBar.fullScreenHint': 'Разворачивает окно игроков на весь второй экран',
   'playerBar.leaveFullScreen': 'Выйти из полноэкранного режима',
@@ -16,10 +15,12 @@ export const playerBar: Translation = {
   'playerBar.freezeTrueScale': 'С включённым TrueScale закрепить игроков на кадре на вашей карте',
   'playerBar.takeBack': 'Забрать раздаточный материал',
   'playerBar.openHint': 'Показывать представленную сцену и на экране за столом',
-  'playerBar.freezeOnline': 'Онлайн-игроки не могут двигать фишки во время паузы',
+  'playerBar.freezeOnline': 'Во время паузы игроки не могут двигать свои токены',
   'playerBar.playMode': 'Режим игры',
   'playerBar.modeTable': 'Управление фишками',
   'playerBar.modeRemote': 'Пульт',
   'playerBar.modeTableHint': 'Каждый игрок двигает свои фишки на своей карте',
   'playerBar.modeRemoteHint': 'Телефоны служат пультами для общего экрана',
+  'playerBar.remoteStarted': 'Телефоны работают как пульты, потому что открыто окно игроков.',
+  'playerBar.remoteToTable': 'Дать игрокам свои карты',
 };

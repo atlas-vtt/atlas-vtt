@@ -63,7 +63,7 @@ export const toolbar: Translation = {
   'toolbar.dragDistanceAlways': 'Всегда',
   'toolbar.dragDistanceCombat': 'В бою',
   'toolbar.dragDistanceNever': 'Никогда',
-  'toolbar.measureRules': 'Правила измерения…',
+  'toolbar.measureRules': 'Правила измерения',
   'toolbar.ranges': 'Дистанции',
   'toolbar.rangesTip': 'Щёлкните токен или место, чтобы увидеть его дистанции',
   'toolbar.rangesNoRules': 'В этой игровой системе нет дистанций и шагов перемещения',

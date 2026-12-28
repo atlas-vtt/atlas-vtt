@@ -32,10 +32,34 @@ export interface CounterWrite {
 /** Writes counters into the note; answers why it could not, or null. */
 export type CounterWriter = (writes: readonly CounterWrite[]) => Promise<string | null>;
 
-/** The note writer of the app, for the note `notePath`: every field in one write. */
+/** How long a rest waits for Obsidian to read again a note it wrote: it takes a few milliseconds. */
+const READ_AGAIN_MS = 1_000;
+
+/** Starts listening for Obsidian to have read the note at `path` again; what it returns waits for that, or lets it go. */
+function readAgain(app: App, path: string): { wait(): Promise<void>; stop(): void } {
+  let heard = (): void => undefined;
+  const read = new Promise<void>((resolve) => { heard = resolve; });
+  const ref = app.metadataCache.on('changed', (file) => { if (file.path === path) heard(); });
+  const stop = (): void => app.metadataCache.offref(ref);
+  return {
+    stop,
+    wait: () => new Promise<void>((resolve) => {
+      const timer = window.setTimeout(resolve, READ_AGAIN_MS);
+      void read.then(() => {
+        window.clearTimeout(timer);
+        resolve();
+      });
+    }).finally(stop),
+  };
+}
+
+/** The note writer of the app, for the note `notePath`: every field in one write, over once the note reads as written, since the next rest starts from what it reads. */
 export function noteCounterWriter(app: App, notePath: string): CounterWriter {
   return async (writes) => {
+    const again = readAgain(app, notePath);
     const outcome = await NoteFieldWriter.forApp(app).write(notePath, writes.flatMap((write) => write.patches));
+    if (outcome.backend === 'vault' && outcome.applied.length > 0) await again.wait();
+    else again.stop();
     return outcome.problem ?? (outcome.conflicts.length > 0 ? 'the note changed meanwhile.' : null);
   };
 }
@@ -68,7 +92,7 @@ function writeScene(app: App, parts: readonly CharacterWrite[]): void {
         sync?.setValue(place.campaignId, rest.asset.id, key, { ...sync.value(place.campaignId, rest.asset.id, key), ...value });
       } else if (place?.kind === 'token') {
         // Every token of the character on every open map, its forms' too: without a played campaign nothing else carries the value to them
-        for (const { store, tokenIds } of rest.holds) {
+        for (const { store, tokenIds } of rest.resourceHolds(key)) {
           for (const tokenId of tokenIds) {
             const token = store.getState().objects.tokens[tokenId];
             if (!token) continue;

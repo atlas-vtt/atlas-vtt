@@ -51,7 +51,7 @@ export interface MapTokens {
 
 /** The canvas's lighting (`LightingController`), there for a lit scene's view. */
 export interface MapLighting {
-  readonly renderer: Pick<SceneLightingView, 'isEnabled' | 'sightIsCurrent' | 'currentSight' | 'ambientLight' | 'lightReaches'>;
+  readonly renderer: Pick<SceneLightingView, 'artFloors' | 'isEnabled' | 'sightIsCurrent' | 'currentSight' | 'ambientLight' | 'lightReaches' | 'lightKeys'>;
   /** The rules and measurement the GM's lighting works the scene out by. */
   readonly sightAids: LightingSource;
 }
@@ -98,7 +98,7 @@ export interface MapServices {
   /** The view's tools, whose dice tool rolls the table's dice; given none, the table rolls none. */
   getToolController(): { getDiceTool(): Pick<DiceTool, 'rollDice' | 'getDiceRules'> } | null;
   /** The view's bus, on which every roll of the view is announced (`dice-rolled`). */
-  getEventBus(): Pick<EventEmitter, 'on' | 'off'>;
+  getEventBus(): Pick<EventEmitter, 'on' | 'off' | 'emit'>;
 }
 
 /** A map view's store, whose level switch the table calls to show the GM a door asked about. */

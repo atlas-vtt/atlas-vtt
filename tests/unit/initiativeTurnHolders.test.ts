@@ -57,7 +57,7 @@ describe('the turn banner', () => {
 
   it('names the turn by the name the map shows the GM, with the portrait and the round as a fight starts', () => {
     expect(turnBannerOf(null, order, tokens, { kind: 'gm' })).toEqual({
-      key: turnKey(currentTurn(order)!), round: 1, title: 'Grum', portrait: { imagePath: 'art/ogre.webp', showRing: true, ringColor: undefined },
+      key: turnKey(currentTurn(order)!), round: 1, title: 'Grum', portrait: { id: 'ogre', imagePath: 'art/ogre.webp' },
     });
     expect(turnBannerOf({ key: 'x', round: 1 }, order, tokens, { kind: 'gm' })?.round).toBeNull();
     expect(turnBannerOf({ key: 'x', round: 1 }, { ...order, round: 2 }, tokens, { kind: 'gm' })?.round).toBe(2);

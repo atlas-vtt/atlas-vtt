@@ -15,6 +15,7 @@ export interface TextureCanvas {
  * main memory and keeps them.
  */
 export function textureCanvas(width: number, height: number): TextureCanvas | null {
+  if (typeof document === 'undefined') return null;
   const canvas = getDomHost().createCanvas(undefined, { width, height });
   const context = canvas.getContext('2d', { willReadFrequently: true });
   return context ? { canvas, context } : null;

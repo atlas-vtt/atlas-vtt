@@ -6,12 +6,14 @@
  */
 
 import { movedInTurn, type TurnMoves } from '../measure/turnMoves';
-import type { InitiativeState } from '../types/initiativeTypes';
+import type { TokenEntity } from '../types';
+import { fightAround, type FightParts } from './playersFight';
 import { currentTurn, turnKey } from './turnHolders';
 
 /** What the count reads of a view's state. */
 export interface TurnMovesState {
-  readonly initiative: Pick<InitiativeState, 'isActive' | 'round' | 'entries' | 'sides'> | undefined;
+  readonly initiative: FightParts | undefined;
+  readonly objects: { readonly tokens: Readonly<Record<string, TokenEntity>> };
   readonly turnMoves?: TurnMoves | undefined;
   /** How many fights the view has started; unset reads as none. */
   readonly fightsStarted?: number | undefined;
@@ -22,9 +24,12 @@ export interface TurnMovesState {
  * or by sides the sides that act), with the number of the fight, since round 1 of the next fight
  * names the same combatants. It changes whenever the turn passes on, so every token starts a turn
  * at 0, its own turn included. Null outside a fight and while nobody holds the turn.
+ *
+ * A token players see counts by the turn they are shown (`fightAround`): its ruler, on every
+ * screen, would tell of a hidden combatant's turn by starting anew.
  */
-export function movementTurn(state: Pick<TurnMovesState, 'initiative' | 'fightsStarted'>): string | null {
-  const turn = currentTurn(state.initiative);
+export function movementTurn(state: Omit<TurnMovesState, 'turnMoves'>, tokenId: string): string | null {
+  const turn = currentTurn(fightAround(state, tokenId));
   return turn ? `${state.fightsStarted ?? 0}|${turnKey(turn)}` : null;
 }
 
@@ -33,5 +38,5 @@ export function movementTurn(state: Pick<TurnMovesState, 'initiative' | 'fightsS
  * added up for it since the turn began, less what undo took back. 0 outside a fight.
  */
 export function movedThisTurn(state: TurnMovesState, tokenId: string): number {
-  return movedInTurn(state.turnMoves, movementTurn(state), tokenId);
+  return movedInTurn(state.turnMoves, movementTurn(state, tokenId), tokenId);
 }

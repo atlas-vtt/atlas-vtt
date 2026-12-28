@@ -7,6 +7,7 @@
 import type { TokenEntity } from '../types';
 import type { InitiativeState } from '../types/initiativeTypes';
 import type { InitiativeRules } from '../types/initiativeRulesTypes';
+import { clearInitiative } from '../initiative/awaitingInitiative';
 import { clearSittingOut } from '../initiative/rounds';
 import { nextSideTurn, previousSideTurn } from '../initiative/turns';
 import { actNow, delayTurn, endDelays, firstTurn, nextOrderTurn, previousOrderTurn, removeCombatant } from '../initiative/turnOrder';
@@ -14,14 +15,18 @@ import { swapCards } from '../initiative/cardDeal';
 import { orderTurns, readFight, sideInputs, startFight, type FightBinding, type FightReading } from './initiativeFightStart';
 import { clearCombatantConditions, setCombatantCondition } from '../initiative/combatantConditions';
 
-/** No fight runs any more: no turn, round, sides or cards, nobody sitting out or delayed. */
+/** No fight runs any more: no turn, round, sides or cards, nobody sitting out or delayed, no player asked for a number or named as who rolled one. */
 function endFight(initiative: InitiativeState): void {
   initiative.isActive = false;
   initiative.round = 0;
   initiative.entries.forEach((entry) => { entry.isActive = false; });
   delete initiative.sides;
   delete initiative.cards;
-  for (const entry of initiative.entries) delete entry.card;
+  for (const entry of initiative.entries) {
+    delete entry.card;
+    delete entry.asked;
+    delete entry.rolledBy;
+  }
   clearSittingOut(initiative);
   endDelays(initiative);
 }
@@ -100,8 +105,7 @@ export function createInitiativeTurnActions(set: ImmerSet, get: () => TurnStoreS
         draft.initiative.entries.forEach((entry) => { entry.isActive = false; });
         clearSittingOut(draft.initiative);
         endDelays(draft.initiative);
-        if (startFight(draft, rules, reading)) return;
-        firstTurn(draft.initiative, reading.defeated);
+        if (!startFight(draft, rules, reading)) firstTurn(draft.initiative, reading.defeated);
       });
     },
 
@@ -111,12 +115,7 @@ export function createInitiativeTurnActions(set: ImmerSet, get: () => TurnStoreS
 
     resetInitiativeNumbers: () => set((draft) => {
       endFight(draft.initiative);
-      for (const entry of draft.initiative.entries) {
-        entry.initiative = 0;
-        entry.awaitingInitiative = true;
-        delete entry.rolledModifier;
-        delete entry.tieBreak;
-      }
+      draft.initiative.entries.forEach(clearInitiative);
       clearCombatantConditions(draft);
     }),
 
@@ -137,9 +136,7 @@ export function createInitiativeTurnActions(set: ImmerSet, get: () => TurnStoreS
       set((draft) => removeCombatant(draft.initiative, id, orderTurns(draft, reading)));
     },
 
-    actNowInInitiative: (id) => set((draft) => {
-      actNow(draft.initiative, id);
-    }),
+    actNowInInitiative: (id) => set((draft) => actNow(draft.initiative, id)),
 
     swapInitiativeCards: (id, withId) => set((draft) => {
       if (draft.initiative.cards) swapCards(draft.initiative, id, withId);

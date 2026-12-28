@@ -5,11 +5,12 @@ import { SceneOpenHistory } from './services/sceneOpenHistory';
 import { createViewAtlasStore, ViewAtlasStore } from './storeFactory';
 import { getHistoryStore, runUntracked, type HistoryState } from './stores/history';
 import { withoutExploredEdits } from './stores/exploredEditHistory';
-import { withoutTokens } from './stores/forgottenTokens';
+import { withoutTokens, withTokensChanged } from './stores/forgottenTokens';
 import { createTabMetaStore, type TabMetaStore } from './stores/tabMetaStore';
 import type { SceneTab } from './types/sceneTabTypes';
 import type AtlasVTTPlugin from '../../main';
 import { claimWorkspaceLeafFocus } from './utils/activeLeafGuard';
+import { refreshLeafTitle } from './utils/leafTitle';
 import { t } from './i18n';
 import { isScenePath } from './utils/sceneFiles';
 import { runInBackground } from './utils/backgroundTask';
@@ -488,6 +489,12 @@ export class AtlasView extends FileView {
     for (const [tabId, kept] of this.temporalCache) this.temporalCache.set(tabId, withoutTokens(kept, goes));
   }
 
+  /** Changes tokens in every history this view keeps as Atlas changed them outside the GM's steps (`withTokensChanged`). */
+  changeTokensInHistory(change: Parameters<typeof withTokensChanged>[1]): void {
+    getHistoryStore(this.store)?.setState((history) => withTokensChanged(history, change));
+    for (const [tabId, kept] of this.temporalCache) this.temporalCache.set(tabId, withTokensChanged(kept, change));
+  }
+
   /** Save the current viewport position/zoom for a tab. */
   private saveViewportState(tabId: string): void {
     const viewport = this._serviceManager.getRendererService().getViewport();
@@ -563,6 +570,7 @@ export class AtlasView extends FileView {
     if (this.currentMapFilePath === oldPath) {
       this.currentMapFilePath = newPath;
       this.file = this.app.vault.getFileByPath(newPath);
+      refreshLeafTitle(this.leaf);
     }
   }
 
@@ -690,7 +698,9 @@ export class AtlasView extends FileView {
     }
 
     const mapService = this._serviceManager.getMapService();
-    return (await mapService.loadMapFromFile(rendererService, file, camera ?? null, level)) !== null;
+    const loaded = (await mapService.loadMapFromFile(rendererService, file, camera ?? null, level)) !== null;
+    if (loaded) refreshLeafTitle(this.leaf);
+    return loaded;
   }
 
   /** Remembers the scene the GM opened, for the dashboard's "Continue your adventure". Never fails the load. */

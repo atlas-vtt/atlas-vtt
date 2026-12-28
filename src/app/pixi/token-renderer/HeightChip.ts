@@ -1,23 +1,26 @@
 import { Container, Graphics, Text } from 'pixi.js';
-import { canvasBadgeColors, isDarkTheme } from '../utils/canvasBadgeColors';
+import { canvasBadgeColors } from '../utils/canvasBadgeColors';
 import { destroyTree } from '../utils/destroyTree';
 import { NAMEPLATE_HEIGHT, NAMEPLATE_TEXT, TOKEN_TEXT_RESOLUTION } from './tokenSizing';
-import { uiCorner } from '../utils/squareCorners';
+import { drawRaised } from '../utils/uiParts';
 import { nameplateStyle } from './nameplateStyle';
 
 /** Screen pixels per UI unit: its text is as large as the condition card's (13 px). */
 const SCREEN_SIZE = 13 / (NAMEPLATE_TEXT.fontSize * NAMEPLATE_TEXT.textScale);
 /** Between the chip and what it stands clear of, in screen pixels. */
-const CLEAR_GAP = 4;
+const CLEAR_GAP = 7;
+/** Besides, under the ring: the selection's ring lies there. */
+const UNDER_GAP = 8;
 
 /**
  * A token's height on a pill in the nameplate's look ("↑ 30ft"), over the top of the token as the
- * nameplate and the bars are under its foot: just above its ring, clear of the badges that sit on
- * the ring there (conditions fan out up to the top, the instance number sits to its right). Laid
- * out in UI units like the nameplate, it keeps one size on screen at any zoom, like the condition
- * card. It is drawn again only when its text or the theme is another.
+ * nameplate and the bars are under its foot: just above its ring, between its conditions on the left
+ * and its instance number on the right. Laid out in UI units like the nameplate, it keeps one size on
+ * screen at any zoom, like the condition card. It is drawn again only when its text or the theme is another.
  */
 export class HeightChip {
+  /** The room it takes over what it stands clear of, in screen pixels. */
+  static readonly room = CLEAR_GAP + NAMEPLATE_HEIGHT * SCREEN_SIZE;
   readonly view = new Container({ label: 'heightChip', eventMode: 'none', interactiveChildren: false });
   private readonly pill = new Graphics();
   private readonly text = new Text({
@@ -25,6 +28,7 @@ export class HeightChip {
     anchor: 0.5,
     resolution: TOKEN_TEXT_RESOLUTION,
     style: nameplateStyle(0xffffff),
+    autoGenerateMipmaps: true,
   });
   /** The text and theme the pill was last drawn for. */
   private drawn = '';
@@ -38,23 +42,18 @@ export class HeightChip {
 
   /** Writes `text` on the chip; an empty one leaves nothing to show. */
   write(text: string): void {
-    const dark = isDarkTheme();
-    const key = `${dark}|${text}`;
+    const { background, stroke } = canvasBadgeColors();
+    const key = `${background}|${stroke}|${text}`;
     if (key === this.drawn) return;
     this.drawn = key;
     this.pill.clear();
     this.text.text = text;
     if (text === '') return;
-    const { background, stroke } = canvasBadgeColors();
     const style = nameplateStyle(stroke);
     if (this.text.style !== style) this.text.style = style;
     const height = NAMEPLATE_HEIGHT;
     const width = Math.max(height, this.text.getLocalBounds().width * NAMEPLATE_TEXT.textScale + NAMEPLATE_TEXT.padding * 2);
-    this.pill
-      .roundRect(-width / 2, -height / 2, width, height, uiCorner(height / 2))
-      .fill({ color: background })
-      .roundRect(-width / 2, -height / 2, width, height, uiCorner(height / 2))
-      .stroke({ width: 0.5, color: stroke, alpha: dark ? 0.4 : 0.3 });
+    drawRaised(this.pill, { x: -width / 2, y: -height / 2, width, height });
   }
 
   /**
@@ -66,6 +65,12 @@ export class HeightChip {
     const scale = SCREEN_SIZE * screenScale;
     this.view.scale.set(scale);
     this.view.position.set(0, -(ringRadius + reach + CLEAR_GAP * screenScale + (NAMEPLATE_HEIGHT / 2) * scale));
+  }
+
+  /** Stands it as far below the ring instead: what a handle is dragged to, clear of the handle itself. */
+  placeUnder(ringRadius: number, screenScale: number, reach: number): void {
+    this.place(ringRadius, screenScale, reach + UNDER_GAP * screenScale);
+    this.view.position.y *= -1;
   }
 
   destroy(): void {

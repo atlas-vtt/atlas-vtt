@@ -1,7 +1,7 @@
 import React, { memo } from 'react';
 import { ScrollText } from 'lucide-react';
 import type { ContentItem, TokenPreview } from '../../../../services/collectionBundle/bundleContents';
-import { TokenPortrait } from '../../shared/TokenPortrait';
+import { TokenLookPortrait } from '../../shared/TokenLookPortrait';
 import { Skeleton } from '../../primitives/Skeleton';
 import type { ContentMedia } from './contentMedia';
 import { Checkbox, type ItemState } from './contentSelection';
@@ -25,7 +25,7 @@ export const TokenCard = memo(function TokenCard({ item, state, media, onToggle 
     <>
       <span className="atlas-transfer-token__portrait">
         {image.url
-          ? <TokenPortrait src={image.url} alt="" showRing={token.showRing} reveal />
+          ? <TokenLookPortrait src={image.url} alt="" token={token} reveal />
           : <Skeleton shape="circle" className="atlas-transfer-token__placeholder" live={image.pending} />}
         {token.statblockPath && <span className="atlas-transfer-token__statblock" aria-hidden="true"><ScrollText /></span>}
       </span>

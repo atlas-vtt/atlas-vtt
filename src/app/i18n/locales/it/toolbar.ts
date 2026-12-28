@@ -85,7 +85,7 @@ export const toolbar = {
   "toolbar.dragDistanceAlways": "Sempre",
   "toolbar.dragDistanceCombat": "In combattimento",
   "toolbar.dragDistanceNever": "Mai",
-  "toolbar.measureRules": "Regole di misurazione…",
+  "toolbar.measureRules": "Regole di misurazione",
   "toolbar.ranges": "Gittate",
   "toolbar.rangesTip": "Fai clic su un token o su un punto per vederne le gittate",
   "toolbar.rangesNoRules": "Questo sistema di gioco non ha gittate né passi di movimento",

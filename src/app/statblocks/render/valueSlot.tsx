@@ -4,6 +4,7 @@ import type { CountersBlock, EntriesBlock, FieldKey, FieldValue, ScoresBlock, Te
 import type { ShownCounters } from './blocks/CountersView';
 import type { TableLook } from './blocks/ScoresView';
 import type { ShownTable } from './values/shownTable';
+import type { CounterRow } from '../values/counterValues';
 import { useSheet } from './sheetContext';
 import { blockMisfits } from './values/blockMisfits';
 import { MisfitChip } from './values/MisfitChip';
@@ -31,6 +32,8 @@ export interface ValueEditing {
    * columns changed as Obsidian changes a Markdown table's. Unset: the table as the card draws it.
    */
   table?(block: ScoresBlock, shown: ShownTable, look: TableLook): React.ReactNode;
+  /** What stands where the uses are drawn that the ability `key` names carries itself (`row`): pressable pips. Unset: the pips without buttons. */
+  entryUses?(block: EntriesBlock, key: string, row: CounterRow): React.ReactNode;
   /**
    * What starts a new ability at the end of a list that holds some ("Add ability"): a plus at the end of
    * the list's heading (`iconOnly`), or for a list without heading a line under it.

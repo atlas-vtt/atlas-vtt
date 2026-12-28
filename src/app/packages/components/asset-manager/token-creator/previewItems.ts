@@ -1,7 +1,9 @@
 import { t } from '../../../../i18n';
 import { assetNameFromFileName } from '../../../../services/assetImageFiles';
+import { takesAutoVellum } from '../../../../tokenLooks/lookVellum';
+import type { ShownRing } from '../../../../tokenLooks/shownLook';
 import { cropReset } from './cropMath';
-import type { EditTokenInput, TokenPreview } from './types';
+import type { EditTokenInput, TokenPreview, TokenPreviewPatch } from './types';
 
 export function revokeIfBlob(url: string): void {
   if (url.startsWith('blob:')) URL.revokeObjectURL(url);
@@ -15,27 +17,41 @@ export function previewFromFile(file: File): TokenPreview {
     file,
     previewUrl: '',
     name: baseName || t('creator.untitled'),
-    ...cropReset({ file }),
+    ...cropReset({ file }, true),
     isSelected: true,
     isOptimizing: true,
   };
 }
 
-export function previewFromEdit(token: EditTokenInput): TokenPreview {
+/** An edited token's card, `ringOf` giving the ring it shows as it is opened (null for none). */
+export function previewFromEdit(token: EditTokenInput, ringOf: (card: Pick<TokenPreview, 'look' | 'showRing'>) => ShownRing | null): TokenPreview {
   const showRing = token.showRing ?? true;
+  const ring = ringOf({ look: token.look, showRing });
   return {
     id: token.id,
     tags: token.tags,
     showRing,
+    ...(token.look !== undefined && { look: token.look }),
+    ...(token.look?.art && token.wholeArtUrl && { storedArt: { art: token.look.art, url: token.wholeArtUrl } }),
     storedRing: showRing,
+    hadVellumRing: takesAutoVellum(ring),
+    ...(token.imagePath && { artPath: token.imagePath }),
     ...(token.size !== undefined && { size: token.size }),
     file: null,
     previewUrl: token.imageUrl,
     name: token.name,
-    ...cropReset({ file: null, showRing, storedRing: showRing }),
+    ...cropReset({ file: null, storedRing: showRing }, ring !== null),
     isSelected: true,
     isOptimizing: false,
   };
+}
+
+/** A card that comes to show a ring, or stops showing one (`framed`, `cardFramed`), starts at that mode's default fit. */
+export function updatedPreview(preview: TokenPreview, patch: TokenPreviewPatch, framed: (card: TokenPreview) => boolean): TokenPreview {
+  const next = { ...preview, ...patch };
+  if (!('look' in patch) && !('showRing' in patch)) return next;
+  const nowFramed = framed(next);
+  return nowFramed !== framed(preview) ? { ...next, ...cropReset(next, nowFramed), ...patch } : next;
 }
 
 /** `previews` with the conversion results that had not reached the list yet; an image they replace is given back. */

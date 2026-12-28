@@ -115,9 +115,9 @@ export function insertItem(ctx: SpliceContext, listPath: FieldPath, index: numbe
   return { from: at, to: at, text: leadingBreak(ctx, at) + indentLines(ctx, lines, columnOf(text, first.start), false) + ctx.eol };
 }
 
-/** Writes another name in place of a top-level key; its value stays as it is. */
-export function renameTopLevelKey(ctx: SpliceContext, from: FieldKey, to: FieldKey): TextEdit | null {
-  const entry = entryAt(ctx.doc, [from]);
+/** Writes another name in place of a key; its value stays as it is. */
+export function renameKey(ctx: SpliceContext, path: FieldPath, to: FieldKey): TextEdit | null {
+  const entry = entryAt(ctx.doc, path);
   const range = entry?.key?.range;
   const keyText = renderKey(to);
   if (!range || entry.slot === null || keyText === null) return null;
@@ -166,7 +166,7 @@ function indentLines(ctx: SpliceContext, lines: readonly string[], column: numbe
   return lines.map((line, index) => (line === '' || (index === 0 && firstInPlace) ? line : pad + line)).join(ctx.eol);
 }
 
-function leadingBreak(ctx: SpliceContext, at: number): string {
+export function leadingBreak(ctx: SpliceContext, at: number): string {
   return at > 0 && ctx.doc.text.charAt(at - 1) !== '\n' ? ctx.eol : '';
 }
 
@@ -174,21 +174,21 @@ function endsLine(text: string, from: number, to: number): boolean {
   return to > from && text.charAt(to - 1) === '\n';
 }
 
-function lineStart(text: string, at: number): number {
+export function lineStart(text: string, at: number): number {
   return at === 0 ? 0 : text.lastIndexOf('\n', at - 1) + 1;
 }
 
 /** `at` if a line starts there, else the start of the next line (or the end of the text). */
-function lineEnd(text: string, at: number): number {
+export function lineEnd(text: string, at: number): number {
   if (at === 0 || text.charAt(at - 1) === '\n') return at;
   const next = text.indexOf('\n', at);
   return next === -1 ? text.length : next + 1;
 }
 
-function columnOf(text: string, at: number): number {
+export function columnOf(text: string, at: number): number {
   return at - lineStart(text, at);
 }
 
-function onlySpacesBefore(text: string, at: number): boolean {
+export function onlySpacesBefore(text: string, at: number): boolean {
   return /^[ \t]*$/.test(text.slice(lineStart(text, at), at));
 }

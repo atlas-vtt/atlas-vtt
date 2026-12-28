@@ -75,7 +75,7 @@ function PlayModes({ stack }: { stack: boolean }): React.ReactElement {
  * What players see, the switches of the command palette's player view settings in a menu below its
  * button. Its columns follow the palette's: what the player window and online players see alike (the
  * widgets, the initiative list, dice rolls, and what the tokens show, each resource on whose tokens), then
- * what belongs to one of them: while the player window is open its own settings (4K, how the initiative
+ * what belongs to one of them: while the player window is open its own settings (whether players move tokens on it, 4K, how the initiative
  * list is laid out on the TV), and where online play runs how online players play and online
  * play's own switches. Columns stack where the view is narrow.
  */
@@ -127,7 +127,10 @@ export function PlayersSeeMenu({ open, onToggle, settings, windowOpen }: Players
               <div className="atlas-players-see-menu__column">
                 {windowOpen && (
                   <Group heading={t("lpv.playerWindow")}>
-                    <div className="atlas-players-see-menu__part">{row(switches.view4k)}</div>
+                    <div className="atlas-players-see-menu__part">
+                      {switches.window.map(row)}
+                      {row(switches.view4k)}
+                    </div>
                     <div className="atlas-players-see-menu__part">
                       <span className="atlas-dropdown-label atlas-players-see-menu__label">{t("lpv.initiativePanel")}</span>
                       {switches.initiativeLayout.map(row)}

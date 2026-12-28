@@ -1,4 +1,4 @@
-import type { ContextMenuEntry } from '../react/components/context-menu/AtlasContextMenu';
+import { MenuIcon, type ContextMenuEntry } from '../react/components/context-menu/AtlasContextMenu';
 import { SideBySideRow } from './SideBySideRow';
 import type { RunAction, SelectionAction } from './selectionActions';
 
@@ -7,6 +7,7 @@ function item(action: RunAction): ContextMenuEntry {
     type: 'item',
     label: action.label,
     ...(action.icon !== undefined && { icon: action.icon }),
+    ...(action.iconInMenu && action.icon !== undefined && { leading: <MenuIcon name={action.icon} /> }),
     ...(action.checked !== undefined && { checked: action.checked }),
     ...(!action.enabled && { disabled: true }),
     ...(action.destructive && { destructive: true }),

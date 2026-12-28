@@ -31,6 +31,11 @@ export function listedByCards(initiative: Pick<InitiativeState, 'isActive' | 'ca
   return initiative.isActive ? initiative.cards !== undefined : rules.mode === 'cards';
 }
 
+/** Whether the turns follow the combatants' initiative numbers: a running fight in turn order, or rules that say so. */
+export function goesByNumbers(initiative: Pick<InitiativeState, 'isActive' | 'sides' | 'cards'>, rules: InitiativeRules): boolean {
+  return !listedBySides(initiative, rules) && !listedByCards(initiative, rules);
+}
+
 /**
  * The side a token fights on: the one the GM gave it where `known` holds it (the sides of the
  * fight or the rules; the built-in two by default), else the players' for a token that sees (the

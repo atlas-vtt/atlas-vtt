@@ -126,6 +126,32 @@ export function listFrameAt(play: MusicPlay, playFrame: number): number {
   return play.repeat === 'one' ? taken : taken + Math.max(0, playFrame);
 }
 
+/**
+ * A list's tracks in the order they are heard from a table time on, the one that sounds then first, each
+ * once: the rest of this pass, then the next one where the list goes round. A track held for good is alone.
+ */
+export function tracksFrom(play: MusicPlay, tableMs: number): SoundInfo[] {
+  const now = musicSpanAt(play, playFrameAt(play.startAt, tableMs));
+  if (now === null) return [];
+  if (now.endPlayFrame === null) return [now.sound];
+  const taken = play.listFrame ?? 0;
+  const pass = passAt(play, now.startPlayFrame + taken);
+  const at = pass === null ? -1 : passIndex(pass, now.startPlayFrame + taken);
+  if (pass === null || at < 0) return [now.sound];
+  const next = play.repeat === 'off' ? null : passAt(play, pass.startFrame + pass.frames);
+  return [...new Set([...pass.tracks.slice(at), ...(next?.tracks ?? [])])];
+}
+
+/** Which track of the pass begins at `listFrame`; -1 for none. */
+function passIndex(pass: ListPass, listFrame: number): number {
+  let start = pass.startFrame;
+  return pass.tracks.findIndex((track) => {
+    const begins = start === listFrame;
+    start += track.frames;
+    return begins;
+  });
+}
+
 function spanInPass(pass: ListPass, listFrame: number, taken: number): TimelineSpan | null {
   let start = pass.startFrame;
   for (const track of pass.tracks) {

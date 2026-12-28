@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { PlayerWindowService } from './PlayerWindowService';
 import { PlayerLootWindow } from '../react/components/loot/PlayerLootWindow';
 import { MOTION_EASE_OUT, MOTION_NORMAL_MS } from '../utils/motion';
+import { lootForPlayers } from '../loot/lootForPlayers';
 import type { LootDraw } from '../loot/lootRoller';
 import { tPlatform } from '../i18n';
 import { showNotice } from '../ui/notice';
@@ -118,7 +119,7 @@ export class PlayerLootDisplay {
       return;
     }
     this.mounted ??= this.mount(win);
-    this.mounted.root.render(createElement(PlayerLootWindow, { items: this.items, onClose: () => this.close() }));
+    this.mounted.root.render(createElement(PlayerLootWindow, { items: this.items.map(lootForPlayers), onClose: () => this.close() }));
   }
 
   private mount(win: Window): Mounted {

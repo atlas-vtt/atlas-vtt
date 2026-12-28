@@ -26,6 +26,9 @@ import { useEditInitiativePopup } from './useEditInitiativePopup';
 import { InitiativeCard } from './InitiativeCard';
 import { useInitiativeCardMenu } from './useInitiativeCardMenu';
 import { initiativeTrackerOptions } from './initiativeTrackerOptions';
+import { useStore } from 'zustand';
+import { tableControlsStore } from '../../stores/tableControlsStore';
+import { askable } from '../../initiative/playersAsks';
 import { DEFAULT_TURN_OPTIONS } from '../../initiative/turnOptions';
 import { clearCombatants } from '../../initiative/offMapCombatants';
 import { nextTokenlessEnemy } from '../../initiative/tokenlessEnemies';
@@ -199,6 +202,11 @@ export const InitiativeTracker: React.FC = () => {
 
   const handleContextMenu = useInitiativeCardMenu({ tokens, bySides, sides, cards: initiative.cards !== undefined, fightRuns: initiative.isActive, roll, edit: openEditPopup, preview: previewFromMenu });
 
+  // Players roll for numbers alone, at a running online table, unless the GM keeps their rolls out of the tracker
+  const online = useStore(tableControlsStore, (state) => state.online);
+  const turnOptions = settings?.get('initiativeTurnOptions') ?? DEFAULT_TURN_OPTIONS;
+  const asksPlayers = online && turnOptions.playersRoll && !bySides && !byCards;
+
   const openOptions = (event: React.MouseEvent<HTMLButtonElement>): void => {
     const button = event.currentTarget;
     const rect = button.getBoundingClientRect();
@@ -209,10 +217,12 @@ export const InitiativeTracker: React.FC = () => {
           label: party.length === 0 ? t('initiative.partySetUp') : missingParty.length > 0 ? t('initiative.partyAdd') : t('initiative.partyEdit'),
           onClick: () => (missingParty.length > 0 ? missingParty.forEach((entry) => addToInitiative(entry)) : setPartySettingsOpen(true)),
         },
-        banner: (settings?.get('initiativeTurnOptions') ?? DEFAULT_TURN_OPTIONS).banner },
+        askPlayers: asksPlayers ? { waiting: askable({ initiative, objects: { tokens } }, rules).length > 0 } : null,
+        banner: turnOptions.banner },
       {
         setCompact: (on) => settings?.set('initiativeCompact', on),
         setBanner: (banner) => settings?.set('initiativeTurnOptions', { banner }),
+        askPlayers: () => store.getState().askForInitiative(askable(store.getState(), rules).map(({ id }) => id)),
         clear: () => clearCombatants(store),
         resetNumbers: () => store.getState().resetInitiativeNumbers(),
         addEnemy: () => addToInitiative(nextTokenlessEnemy(store.getState().initiative.entries, app ? mapEnemyImage(app, store.getState().mapPath) : '')),
@@ -250,9 +260,9 @@ export const InitiativeTracker: React.FC = () => {
       bySides={bySides}
       hasTurn={entry.id === holder}
       byCards={byCards}
-      showName={compact}
       compact={compact}
       tooltipSide={inward}
+      awaitsPlayer={asksPlayers && entry.asked !== undefined}
       isEditingNumber={numberEditing.editingId === entry.id}
       onStartNumberEdit={numberEditing.start}
       onCommitNumber={numberEditing.commit}

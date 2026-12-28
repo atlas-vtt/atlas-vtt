@@ -14,6 +14,9 @@ vi.mock('../../src/app/gameSystems/mapRules', () => ({ rulesForMap: () => ({ set
 
 import { sharedInitiative } from '../../src/app/online/gm/initiativeInputs';
 import { parseInitiative } from '../../src/app/online/protocol/initiative';
+import { installLookSource } from '../../src/app/tokenLooks/lookSource';
+import { resolveShownLook } from '../../src/app/tokenLooks/resolveLook';
+import { shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 
 const token = (id: string, extra: Partial<TokenEntity> = {}): TokenEntity => ({ id, kind: 'character', name: id, x: 0, y: 0, imagePath: '', ...extra } as TokenEntity);
 const entry = (tokenId: string, order: number, extra: Partial<InitiativeEntry> = {}): InitiativeEntry => ({
@@ -88,5 +91,26 @@ describe('the online players\' list as the GM lays it out', () => {
     expect(read?.combatants[0]).not.toHaveProperty('nextRound');
     expect(read?.combatants[0]).not.toHaveProperty('conditions');
     expect(read?.combatants).toHaveLength(3);
+  });
+
+  it('shows each combatant\'s bare art, as the player window\'s cards do: a look\'s whole picture, else the entry\'s art', () => {
+    const asked: string[] = [];
+    const uninstall = installLookSource({
+      shownLook: (subject) => resolveShownLook(subject, null, 'atlas:iron', shownBuiltInRing), defaultRing: () => null, pictureUrl: () => null, onChange: () => () => undefined,
+    });
+    try {
+      const list = sharedInitiative({
+        state: {
+          initiativeTrackerOpen: true, mapPath: 'map.atlasmap', tokenSettings: MAP_NAMES,
+          initiative: { ...createDefaultInitiativeState(), isActive: true, round: 1, entries: [entry('ogre', 0, { isActive: true, imagePath: 'art/ogre.webp' }), entry('hero', 1, { imagePath: 'art/hero.webp' })] },
+          objects: { tokens: { ogre: token('ogre', { imagePath: 'art/ogre.webp', look: { ring: null, art: { picture: 'art/ogre whole.webp', scale: 1.5, x: 0, y: 0 } } }), hero: token('hero', { imagePath: 'art/hero.webp', look: { ring: null } }) } },
+        },
+        shown: true, showNames: true, rules: {} as RulesLookup, presets: [], art: (path) => (asked.push(path), null),
+      });
+      expect(asked).toEqual(['art/ogre whole.webp', 'art/hero.webp']);
+      expect(list?.combatants.map((combatant) => combatant.ring)).toEqual([null, null]);
+    } finally {
+      uninstall();
+    }
   });
 });

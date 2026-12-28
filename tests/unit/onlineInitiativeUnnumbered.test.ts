@@ -26,6 +26,7 @@ describe('online players and a combatant without a number yet', () => {
       objects: { tokens: { ogre: token('ogre'), rat: token('rat'), slime: token('slime') } },
     },
     shown: true,
+    showNumbers: true,
     showNames: false,
     rules: {} as RulesLookup,
     presets: [],

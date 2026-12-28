@@ -1,6 +1,7 @@
 import type { ShownRollToken } from '../../services/playerRollSource';
 import type { TokenEntity } from '../../types';
 import type { ViewState } from '../../types/viewState';
+import { textForPlayers } from '../../services/noteText/noteText';
 
 /** The view type of Atlas's map tabs; a test holds it to the vendor's `ATLAS_VIEW_TYPE`. */
 export const ATLAS_VIEW_TYPE = 'atlas-vtt';
@@ -25,6 +26,8 @@ export function playable(state: SceneLoad): boolean {
  */
 export interface PlayerTokenSource {
   playerRollTokens(mapPath: string, tokenIds?: readonly string[]): ReadonlyMap<string, ShownRollToken>;
+  /** The GM ids of the tokens the players' frame shows, when a caller needs only membership without roll-token faces. */
+  seenTokenIds?(mapPath: string): ReadonlySet<string>;
   getGridOptions(): { readonly size: number } | null;
 }
 
@@ -47,12 +50,13 @@ export function selectedTokenIds(state: SceneState & Partial<Pick<ViewState, 'se
   return (state.selectedIds ?? []).filter((id) => Object.hasOwn(state.objects.tokens, id));
 }
 
-/** What the GM calls a token: a character's name, else its artwork's file name. */
+/** What the GM calls a token, as players may read it: a character's name, else its artwork's file name. */
 export function tokenLabel(token: TokenEntity): string {
-  const name = token.kind === 'character' ? (token.name || token.statblockName) ?? '' : '';
-  if (name.trim() !== '') return name.trim();
+  const names = token.kind === 'character' ? [token.name, token.statblockName] : [];
+  const name = names.map((each) => textForPlayers(each ?? '', 'a token').trim()).find((each) => each !== '');
+  if (name !== undefined) return name;
   const file = token.imagePath.split('/').pop()?.replace(/\.[^.]+$/, '') ?? '';
-  return file === '' ? 'Unnamed token' : file;
+  return textForPlayers(file, 'a token') || 'Unnamed token';
 }
 
 /** An Atlas tab's store and the map path its player tokens are kept by. */

@@ -14,6 +14,7 @@ import type { MapStretch } from '../../grid/mapStretch';
 import { requestRender } from '../RenderScheduler';
 import type { TokenArt } from './levels/BelowTokens';
 import type { FogCover } from '../../vision/throughSight';
+import { BelowLayout } from './levels/belowLayout';
 import type { BelowMapImage } from './levels/BelowLevel';
 import type { BelowLevelsHost, BelowLiquids } from './levels/LevelsBelow';
 import { LiquidLayer, type LiquidLayerDeps } from '../liquids/LiquidLayer';
@@ -81,7 +82,7 @@ const CLEAR = { width: 1, height: 1, opaque: new Uint8Array(1) };
  * level without one holds no art; a missing or unreadable image shows the placeholder, whose
  * transparency is not known, which holds art everywhere.
  */
-async function readLevelArt(obsApp: App, background: string | null, gridSize: number | undefined): Promise<LevelArt> {
+export async function readLevelArt(obsApp: App, background: string | null, gridSize: number | undefined): Promise<LevelArt> {
   const source = mapImageSourceFor(obsApp, background, gridSize);
   if (source.kind === 'none') return { width: source.width, height: source.height, alpha: CLEAR };
   const placeholder = { width: MISSING_ASSET_SIZE, height: MISSING_ASSET_SIZE, alpha: null };
@@ -146,7 +147,7 @@ export function createBelowLevelsHost({ obsApp, app, viewport, store, viewedFog,
   return {
     ...createRoofHost(obsApp, app, viewport),
     art,
-    levelArt: (background, gridSize) => readLevelArt(obsApp, background, gridSize),
+    layOut: (changed) => new BelowLayout((background, gridSize) => readLevelArt(obsApp, background, gridSize), changed),
     createLiquids: (level, changed) => createLevelLiquids(app, store, level, changed),
     viewedFog,
     viewedRoof,

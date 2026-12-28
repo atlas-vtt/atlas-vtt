@@ -321,7 +321,7 @@ describe('StatblockRenderer', () => {
       <StatblockRenderer
         layout={layout}
         monster={{ name: 'Goblin' }}
-        portrait={{ src: 'app://token.png', ringColor: '#ff0000' }}
+        portrait={{ src: 'app://token.png', token: { imagePath: 'token.png', ringColor: '#ff0000' } }}
       />,
     );
 

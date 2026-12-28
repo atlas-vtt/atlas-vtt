@@ -78,13 +78,13 @@ export function sealWalls(walls: readonly WallSegment[], tolerance: number): Wal
 
 const sealed = new WeakMap<readonly WallSegment[], Map<number, readonly WallSegment[]>>();
 
-/** `sealWalls` at the tolerance of a map's texel, the same array for as long as the input is unchanged. */
+/** `sealWalls` at the tolerance of a map's texel, the same array for as long as the input is unchanged; frozen like the store's walls (`WallGrid.fixed`). */
 export function sealedWalls(walls: readonly WallSegment[], texel: number): readonly WallSegment[] {
-  let byTexel = sealed.get(walls);
-  if (!byTexel) sealed.set(walls, (byTexel = new Map<number, readonly WallSegment[]>()));
+  const byTexel = sealed.get(walls) ?? new Map<number, readonly WallSegment[]>();
+  sealed.set(walls, byTexel);
   let result = byTexel.get(texel);
   if (!result) {
-    result = sealWalls(walls, sealTolerance(texel));
+    result = Object.freeze(sealWalls(walls, sealTolerance(texel)).map((wall, i) => (i < walls.length ? wall : Object.freeze({ ...wall, p1: Object.freeze({ ...wall.p1 }), p2: Object.freeze({ ...wall.p2 }) }))));
     byTexel.set(texel, result);
   }
   return result;
@@ -127,7 +127,7 @@ function endBridges(walls: readonly WallSegment[], junctions: readonly Junction[
     // In the order of the places, whatever order the tree found them in: unrelated walls elsewhere change nothing here.
     const join = (b: Junction): void => {
       const key = Math.min(a.index, b.index) * junctions.length + Math.max(a.index, b.index);
-      if (bridges.has(key)) return;
+      if (bridges.has(key) || joinedBySolidWall(walls, a, b)) return;
       const pair = firstPair(a, b);
       if (pair) bridges.set(key, { a, b, pair });
     };
@@ -145,6 +145,11 @@ function endBridges(walls: readonly WallSegment[], junctions: readonly Junction[
 /** Whether a wall lets something past it: an open door, a wall that blocks one way only or one thing only, or a limited wall. */
 function partsNotAll(wall: WallSegment): boolean {
   return blocksNothing(wall) || !!wall.direction || wall.blocks !== undefined || !!wall.limited;
+}
+
+/** Whether a wall that stops everything runs from `a` to `b`: a bridge there would only double it. */
+function joinedBySolidWall(walls: readonly WallSegment[], a: Junction, b: Junction): boolean {
+  return a.ends.some(({ wall }) => !partsNotAll(walls[wall]!) && b.ends.some((end) => end.wall === wall));
 }
 
 /**

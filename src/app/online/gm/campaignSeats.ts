@@ -1,5 +1,6 @@
 import type { CampaignPlayers, PlayersBlock } from '../../campaigns/players/CampaignPlayers';
-import { newLinkCode, newPlayerCode, withCharacterOwner, withLink, withPlayer, type CampaignPlayer, type StoredPlayers } from '../../campaigns/players/playersFile';
+import { isWritable, newLinkCode, newPlayerCode, withCharacterOwner, withLink, withPlayer, type CampaignPlayer, type StoredPlayers } from '../../campaigns/players/playersFile';
+import { withSeenTogether } from '../../campaigns/players/sightGroups';
 import { withPlayerTokens, withTokenOwners, type TokenAssignments } from '../../campaigns/players/tokenAssignments';
 import { MAX_CAMPAIGN_PLAYERS, samePlayerName, type CampaignSeat, type PlayerInfo } from '../protocol/index.ts';
 import { showNotice } from '../../ui/notice';
@@ -82,6 +83,11 @@ export class TableSeats implements CampaignSeats {
   /** Gives the character to the player, or to nobody (null); tells the GM where the file cannot be written. */
   setOwner(characterId: string, playerId: string | null): void {
     this.write((stored) => withCharacterOwner(stored, characterId, playerId));
+  }
+
+  /** Lets `otherId` see together with `playerId` while Shared vision is off, or alone again; tells the GM where the file cannot be written. */
+  setSeesWith(playerId: string, otherId: string, together: boolean): void {
+    this.write((stored) => (isWritable(stored) ? withSeenTogether(stored, playerId, otherId, together) : stored));
   }
 
   /** The tokens the campaign assigns: owners of tokens placed from no library token, and the GM's player tokens per scene. */

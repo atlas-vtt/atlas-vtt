@@ -23,6 +23,8 @@ export interface RecordLayout<Stored extends StoredRecord> {
   freeNamedPath(name: unknown, isTaken: (path: string) => boolean): string;
   /** Whether a named path is named after `name`. */
   isNamedAfter(namedPath: string, name: unknown): boolean;
+  /** What a record's file is named after; its `name` where unset. */
+  nameOf?(record: Stored): unknown;
   /**
    * Where two files hold one id (a conflict copy, a copied folder): the one named after its record
    * holds it, before the lower path. Unset, the lower path alone decides.

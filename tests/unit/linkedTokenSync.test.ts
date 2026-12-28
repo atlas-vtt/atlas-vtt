@@ -48,6 +48,14 @@ describe('linked tokens following their statblock', () => {
     expect(steps()).toBe(0);
   });
 
+  it('lose what they hold by another reading once its field is empty, and nothing is left of it', () => {
+    const { store } = mapWith({ t1: { ...warden, otherReadings: { hp: { 'drains:vigour': { current: 3, max: 9 } } } } });
+
+    syncLinkedTokens(store, WARDEN, { fields: { name: 'Marsh Warden', hp: 14, vigour: null } }, [HP_RESOURCE], null);
+
+    expect((store.getState().objects.tokens.t1 as Character).otherReadings).toBeUndefined();
+  });
+
   it('leave tokens already in step alone', () => {
     const { store, steps } = mapWith({ t1: { ...warden, difficulty: 'CR 2' } });
     const before = store.getState().objects;

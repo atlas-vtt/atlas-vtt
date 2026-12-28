@@ -41,12 +41,12 @@ describe('online play\'s source', () => {
 
   const naming = (pattern: RegExp): string[] => files.filter((file) => pattern.test(readFileSync(file, 'utf8'))).map((file) => path.relative(ROOT, file)).sort();
 
-  it('reads the account token in one place, and sends it from three', () => {
+  it('reads the account token in one place, and sends it from four', () => {
     // The salt is read by the salt store alone; the token is the plugin's account's (below).
     expect(naming(/getSecret\(/)).toEqual(['gm/account/saltStore.ts']);
     expect(naming(/tokens\.get\(/)).toEqual([]);
-    // A bearer is written by the table request, the relay's account call (what it may host) and the asset store's client.
-    expect(naming(/Bearer \$\{/)).toEqual(['gm/account/relayAccount.ts', 'gm/assets/storeClient.ts', 'gm/createTable.ts']);
+    // A bearer is written by the table request, the relay's account call (what it may host), the asset store's client and the players' saved books.
+    expect(naming(/Bearer \$\{/)).toEqual(['gm/account/relayAccount.ts', 'gm/assets/storeClient.ts', 'gm/createTable.ts', 'gm/savedBooks/bookRoutes.ts']);
     // The diagnostics make requests of their own, and never with it.
     expect(naming(/requestUrl\(/)).toEqual(['gm/assets/storeClient.ts', 'gm/companionDiagnostics.ts']);
     expect(readFileSync(path.join(ROOT, 'gm/companionDiagnostics.ts'), 'utf8')).not.toMatch(/Authorization|Bearer|token\(|secretStorage/);

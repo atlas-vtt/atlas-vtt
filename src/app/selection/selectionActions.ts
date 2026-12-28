@@ -32,6 +32,8 @@ export interface RunAction extends Described {
   readonly checked?: boolean | undefined;
   /** Drawn in one row with the actions beside it that say the same (Kill and Delete). */
   readonly sideBySide?: boolean | undefined;
+  /** The menu draws `icon` too, which it does not for Atlas' own rows: a plugin's row, whose plugin asked for one. */
+  readonly iconInMenu?: boolean | undefined;
 }
 
 /** Something that opens choices: a submenu in the menu, a menu at its button in the bar. */

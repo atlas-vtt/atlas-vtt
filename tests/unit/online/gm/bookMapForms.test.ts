@@ -6,7 +6,7 @@ import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { setQuestGate } from '../../../../src/app/online/gm/book/questGate.ts';
 import type { WorldMapTree } from '../../../../src/app/online/gm/book/worldMapGate.ts';
 import type { WorldMapVeil } from '../../../../src/app/online/gm/book/worldMapVeil.ts';
-import { png, workspace } from './fakeTable.ts';
+import { app, png, workspace } from './fakeTable.ts';
 import { ANA, BEN, MAP, nameWorldMapTree, openTable, traffic, WORLD_MAP, type OpenTable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 
@@ -79,7 +79,8 @@ describe('what each page is handed of a fogged world map', () => {
     setQuestGate({ quests: () => Promise.resolve([quest]), asset: () => undefined, onChange: () => () => undefined });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     setQuestGate(null);
     workspace.assets = null;
     vi.useRealTimers();
@@ -93,6 +94,18 @@ describe('what each page is handed of a fogged world map', () => {
     await advance(200);
     return open;
   }
+
+  it('opens no animated map once the table has stopped, though its books were about to be read', async () => {
+    const table = await openTable(new BookShelf(), PLAYERS);
+    workspace.files.set('Maps/Falls.webm', png(70, 70));
+    const opened = vi.spyOn(app.vault, 'readBinary');
+    const animated = tree();
+    nameWorldMapTree({ ...animated, levels: animated.levels.map((level) => ({ ...level, image: 'Maps/Falls.webm' })) });
+    table.online.close();
+    await advance(3_000);
+    expect(opened.mock.calls.map(([file]) => (file as { path: string }).path).filter((path) => path.endsWith('.webm'))).toEqual([]);
+    opened.mockRestore();
+  });
 
   it('follows what the page said since it last reached the GM: an older page on the same seat after the GM came back gets no veil', async () => {
     const open = await table(600);
@@ -130,12 +143,28 @@ describe('what each page is handed of a fogged world map', () => {
       nameWorldMapTree(tree());
       await advance(1_000);
       const kinds = (open.pages.since(since)[ANA] ?? []).map((body) => (body as { t: string }).t);
-      expect(kinds.filter((kind) => kind.startsWith('book'))).toEqual(['book', 'book']);
+      expect(kinds.filter((kind) => kind.startsWith('book') && kind !== 'book-links')).toEqual(['book', 'book-statblock', 'book', 'book-statblock']);
       expect(shownMap(open, ANA)?.veil).toBeUndefined();
       nameWorldMapTree(tree(600));
       open.from(ANA, { t: 'book-parts', tiles: true, fog: true });
       await advance(1_000);
     }
+    open.online.stop();
+  });
+
+  it('tells a page that draws no veils of no pin another player shares on a veiled world map', async () => {
+    const open = await table(600);
+    for (const [player, fog] of [[ANA, false], [BEN, true]] as const) open.from(player, { t: 'book-parts', tiles: true, fog, shared: true });
+    await advance(200);
+    open.from(BEN, { t: 'book-pin', pin: { id: 'a'.repeat(24), x: 0.9, y: 0.5, kind: 'danger', title: 'SECRETMILL', body: '' } });
+    open.from(BEN, { t: 'book-share', kind: 'pin', id: 'a'.repeat(24), with: 'all' });
+    await advance(1_000);
+    expect(shownMap(open, ANA)).toBeNull();
+    expect(open.pages.of(ANA).all('book-shared').at(-1)).toMatchObject({ pins: [] });
+    expect(traffic(open.pages.of(ANA).all())).not.toContain('SECRETMILL');
+    open.from(ANA, { t: 'book-parts', tiles: true, fog: true, shared: true });
+    await advance(1_000);
+    expect(open.pages.of(ANA).all('book-shared').at(-1)).toMatchObject({ pins: [{ title: 'SECRETMILL' }] });
     open.online.stop();
   });
 

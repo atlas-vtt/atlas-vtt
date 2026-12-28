@@ -1,4 +1,5 @@
-import { MAX_BOOK_ITEMS, MAX_BOOK_NOTES, MAX_BOOK_PINS, settledEquipped } from '../../protocol/index.ts';
+import { MAX_BOOK_NOTES, MAX_BOOK_PINS } from '../../protocol/index.ts';
+import { roomIn, withItems } from './bookHoldings.ts';
 import { isEmptyBook, type BookData, type StoredBook } from './bookStore.ts';
 
 /** A library token as the migration reads it: which collection it is in and whose artwork it wears. */
@@ -24,20 +25,21 @@ function unite<T extends Entry>(a: readonly T[], b: readonly T[], max: number, l
 
 /**
  * Two books of one character as one. Notes, pins and items are united by id: of a note both hold,
- * the later `at` stays, of a pin or an item `a`'s. The purse, the slots and what is equipped are
- * `a`'s unless it has none, then `b`'s.
+ * the later `at` stays, of a pin or an item `a`'s. Of `b`'s items the newest come in, as many as there
+ * is room for beside `a`'s. The purse, the slots and what is equipped are `a`'s unless it has none,
+ * then `b`'s.
  */
 export function mergeBooks(a: StoredBook, b: StoredBook): StoredBook {
-  const items = unite(a.items, b.items, MAX_BOOK_ITEMS);
   const ownSlots = a.slots.hidden.length + a.slots.own.length > 0;
-  const slots = ownSlots ? a.slots : b.slots;
+  const own = new Set(a.items.map(({ id }) => id));
+  const others = b.items.filter(({ id }) => !own.has(id));
+  const empty: StoredBook = { ...a, slots: ownSlots ? a.slots : b.slots, equipped: [] };
+  const merged = withItems(empty, others.slice(Math.max(0, others.length - roomIn(a))), a.equipped.length > 0 ? a.equipped : b.equipped) ?? empty;
   return {
-    items,
+    ...merged,
     notes: unite(a.notes, b.notes, MAX_BOOK_NOTES, (kept, other) => (other.at > kept.at ? other : kept)),
     pins: unite(a.pins, b.pins, MAX_BOOK_PINS),
     purse: a.purse.length > 0 ? a.purse : b.purse,
-    slots,
-    equipped: settledEquipped(a.equipped.length > 0 ? a.equipped : b.equipped, slots, items),
   };
 }
 

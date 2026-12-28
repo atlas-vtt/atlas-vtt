@@ -75,18 +75,23 @@ describe('the remote\'s player window keys', () => {
     expect(isTableCommand({ type: 'playerWindow' })).toBe(true);
   });
 
-  it('freezes and lowers the curtain only in an open window, and not while TrueScale pins the camera', () => {
+  it('freezes and lowers the curtain only in an open window, and not while TrueScale pins the camera and no token moves', () => {
     const { table, player, window } = fakeTable();
     expect(runTableCommand(table, { type: 'freeze' })).toBeNull();
     expect(runTableCommand(table, { type: 'curtain' })).toBeNull();
     expect(remotePlayer(table)).toEqual({ open: true, presented: false, frozen: true, trueScale: false, hidden: true, handout: false });
     window.trueScale = true;
-    expect(runTableCommand(table, { type: 'freeze' })).toBe('true-scale');
+    // A pause under way shows as on the bar, and the key ends it
+    expect(remotePlayer(table).frozen).toBe(true);
+    expect(runTableCommand(table, { type: 'freeze' })).toBeNull();
     expect(remotePlayer(table).frozen).toBe(false);
+    expect(runTableCommand(table, { type: 'freeze' })).toBe('true-scale');
+    window.moves = true;
+    expect(runTableCommand(table, { type: 'freeze' })).toBeNull();
     window.open = false;
     expect(runTableCommand(table, { type: 'freeze' })).toBe('no-player-window');
     expect(runTableCommand(table, { type: 'curtain' })).toBe('no-player-window');
-    expect(player.toggleFreeze).toHaveBeenCalledOnce();
+    expect(player.toggleFreeze).toHaveBeenCalledTimes(3);
     expect(player.setCurtain).toHaveBeenCalledWith(true);
   });
 

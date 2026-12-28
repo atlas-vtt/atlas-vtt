@@ -3,7 +3,7 @@ import defaults0212 from '../../fixtures/settings/data-0.21.2-defaults.json';
 import filled0212 from '../../fixtures/settings/data-0.21.2-filled.json';
 import file0120 from '../../fixtures/settings/data-0.12.0.json';
 import newerFile from '../../fixtures/settings/data-newer.json';
-import type { PreferenceName } from './preferenceAccess';
+import type { PreferenceName } from '../../oracles/settingsServiceBaseline/preferenceAccess';
 
 /** A seeded generator (mulberry32): the same seed gives the same sequence on every run. */
 export function seeded(seed: number): () => number {
@@ -44,7 +44,7 @@ export const VALUES: Record<PreferenceName, readonly unknown[]> = {
   diceLook: [{ colour: 'dark' }, { font: 'scifi' }, { colour: 'light', font: 'medieval' }],
   initiativeCompact: [true, false],
   initiativeLayout: [{ dock: 'top' }, { edges: ['top', 'bottom'] }, { facesPlayers: true }, { dock: 'right' }, { edges: ['right'] }],
-  initiativeTurnOptions: [{ movesOnTurn: true }, { banner: false }, { banner: true, movesOnTurn: false }],
+  initiativeTurnOptions: [{ movesOnTurn: true }, { banner: false }, { banner: true, movesOnTurn: false }, { playersRoll: false }],
   experimental: [true, false],
   toolbar: [{ hidden: ['fog'] }, {}, { order: ['fog', 'move'] }],
   toolbarAutoHide: [true, false],
@@ -104,7 +104,7 @@ const key = (name: string, value: unknown): OtherDeviceChange => ({ key: name, c
 const OTHER_DEVICE: readonly OtherDeviceChange[] = [
   field('hotkeys', 'futureAction', 'F9'), field('hotkeys', 'futureAction', 'F10'), field('hotkeys', 'measure', 'k'),
   key('diceColour', 'dark'), key('diceFont', 'scifi'), key('diceVolume', 0.3), key('diceDisplay', 'card'),
-  key('initiativeBanner', false), key('initiativeMovesOnTurn', true), key('initiativeDock', 'top'), key('initiativeFacesPlayers', true),
+  key('initiativeBanner', false), key('initiativeMovesOnTurn', true), key('initiativePlayersRoll', false), key('initiativeDock', 'top'), key('initiativeFacesPlayers', true),
   field('sound', 'musicDb', -9), field('laserPointer', 'color', '#00a9ff'), field('fogEdge', 'style', 'soft'),
   field('localPlayerView', 'showToolbar', true), field('tableTv', 'futureField', 3), field('dungeonGenerator', 'fiveRoom', true),
   field('onboarding', 'tokenImported', true), field('experimental', 'statblockEditor', true), field('toolbar', 'order', ['fog', 'move']),

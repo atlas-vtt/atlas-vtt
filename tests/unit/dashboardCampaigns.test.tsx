@@ -5,6 +5,8 @@ import { MotionGlobalConfig } from 'framer-motion';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import { CampaignPlay } from '../../src/app/campaigns/campaignPlay';
+import { CampaignPlayers } from '../../src/app/campaigns/players/CampaignPlayers';
+import { keepBookDeletes, type BookDelete } from '../../src/app/online/gm/savedBooks/bookDeletes.ts';
 import type { StoredCampaign } from '../../src/app/campaigns/campaignTypes';
 import { AssetService } from '../../src/app/services/AssetService';
 import { SystemPresetFiles } from '../../src/app/services/systemPresets/SystemPresetFiles';
@@ -299,6 +301,26 @@ describe('a played campaign', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete campaign' }));
     await waitFor(() => expect(storage.current()).toHaveLength(0));
     expect(play.playing()).toBeNull();
+  });
+
+  it('deletes the players\' saved books of a deleted campaign once its play ended', async () => {
+    const { app } = await renderDashboard([{ id: 'a', name: 'Cairn', createdAt: 1 }]);
+    const play = CampaignPlay.forApp(app);
+    act(() => play.play('a'));
+    vi.spyOn(CampaignPlayers, 'forApp').mockReturnValue({ of: () => ({ link: 'abcdefghijklmnopqrstuvwxyz', players: [], writable: true }), onChange: () => () => undefined } as unknown as CampaignPlayers);
+    let deletes: readonly BookDelete[] = [];
+    const playedAtDelete: (string | null)[] = [];
+    const stop = keepBookDeletes(
+      { token: () => 'tok', signedOutByServer: () => undefined },
+      { read: () => deletes, write: (next) => void (deletes = next) },
+      () => Promise.resolve({ status: 204, json: void playedAtDelete.push(play.playing()) }),
+      { now: () => 0, setTimer: () => 0, clearTimer: () => undefined },
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Cairn/ }));
+    dialogs.confirmAction.mockResolvedValueOnce(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete campaign' }));
+    await waitFor(() => expect(playedAtDelete).toEqual([null]));
+    stop();
   });
 });
 

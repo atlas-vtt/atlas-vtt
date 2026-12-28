@@ -143,7 +143,7 @@ function answersOf(view: BareMapView, floor: string): Answers {
   const gm = gmTabOf({ leaf: { view: tabView } as unknown as WorkspaceLeaf, view: tabView as never, store: store as unknown as ObservedStore, renderer }, NO_MARKS);
   const state = (): SceneState => store.getState() as SceneState;
   const ports = floorPorts({ tab: () => gm } as unknown as SceneSharePorts, {
-    floor, state, map: () => MAP, cell: () => 70, aliases: new Map(), routes: {} as FloorRoutes, notice: () => undefined, describe: () => undefined,
+    floor, state, map: () => MAP, reach: () => null, cell: () => 70, aliases: new Map(), routes: {} as FloorRoutes, notice: () => undefined, describe: () => undefined,
   });
   const objects = levelObjects(state());
   const fog = fogCoverage(objects.fog);

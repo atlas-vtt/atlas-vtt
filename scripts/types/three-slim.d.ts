@@ -44,6 +44,7 @@ export declare class Vector3 {
   lerp(v: Vector3, alpha: number): this;
   normalize(): this;
   length(): number;
+  applyQuaternion(q: Quaternion): this;
   project(camera: Camera): this;
   unproject(camera: Camera): this;
 }
@@ -54,6 +55,7 @@ export declare class Quaternion {
   set(x: number, y: number, z: number, w: number): this;
   copy(q: Quaternion): this;
   clone(): Quaternion;
+  invert(): this;
   multiply(q: Quaternion): this;
   setFromAxisAngle(axis: Vector3, angle: number): this;
 }
@@ -199,12 +201,28 @@ export declare class Points<G extends BufferGeometry = BufferGeometry, M extends
 }
 
 export declare class Scene extends Object3D {
+  environmentIntensity: number;
   environment: Texture | null; background: Color | Texture | null;
   constructor();
 }
 
+export declare class Matrix4 {
+  multiplyMatrices(a: Matrix4, b: Matrix4): this;
+}
+
+export declare class Plane {
+  normal: Vector3;
+  distanceToPoint(point: Vector3): number;
+}
+
+export declare class Frustum {
+  planes: Plane[];
+  setFromProjectionMatrix(m: Matrix4): this;
+}
+
 export declare class Camera extends Object3D {
-  projectionMatrix: unknown; matrixWorldInverse: unknown;
+  matrixWorldInverse: Matrix4;
+  projectionMatrix: Matrix4;
   updateProjectionMatrix(): void;
 }
 

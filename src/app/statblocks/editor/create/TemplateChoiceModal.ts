@@ -3,7 +3,7 @@ import { findOffers, type TemplateOffer } from './templateOffers';
 import { t } from '../../../i18n';
 
 /**
- * "New statblock…" in the middle of the window, as Obsidian's command palette
+ * "New statblock" in the middle of the window, as Obsidian's command palette
  * stands (spec §12.2): the templates a statblock can start from, typed to
  * find one, the one in use first. Resolves once, with the choice or null.
  */

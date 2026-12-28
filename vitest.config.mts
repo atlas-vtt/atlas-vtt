@@ -31,6 +31,7 @@ const SLOW_TEST_FILES = [
   'tests/unit/historyParityFixtures.test.ts',
   'tests/unit/levels/artRaster.test.ts',
   'tests/unit/online/movement/wallCollision.test.ts',
+  'tests/unit/resourceReadingsRandomLong.test.ts',
   'tests/unit/measuredDistanceAcrossMap.test.ts',
   'tests/unit/statblocks/notes/frontmatterPatch.{property,corpus}.test.ts',
   'src/app/lighting/__tests__/sealWalls{Rays,Hostile,Crowded}.test.ts',

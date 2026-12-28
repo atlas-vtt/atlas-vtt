@@ -12,15 +12,15 @@ export interface TurnMovesSlice {
   countTurnMove: (tokenIds: readonly string[], distance: number) => void;
 }
 
-export type TurnMovesDraft = Partial<Pick<TurnMovesState, 'initiative' | 'fightsStarted'>> & { turnMoves?: Record<string, TurnMove> | undefined };
+export type TurnMovesDraft = Pick<TurnMovesState, 'objects'> & Partial<Pick<TurnMovesState, 'initiative' | 'fightsStarted'>> & { turnMoves?: Record<string, TurnMove> | undefined };
 
 type ImmerSet = (fn: (draft: TurnMovesDraft) => void) => void;
 
 /** `countTurnMove` inside a write already under way (an Immer draft), for writes that move tokens and count in one step. */
 export function countTurnMoveIn(draft: TurnMovesDraft, tokenIds: readonly string[], distance: number): void {
-  const turn = movementTurn({ initiative: draft.initiative, fightsStarted: draft.fightsStarted });
+  const { initiative, objects, fightsStarted } = draft;
   for (const id of tokenIds) {
-    const entry = turnMoveAfter(draft.turnMoves?.[id], turn, distance);
+    const entry = turnMoveAfter(draft.turnMoves?.[id], movementTurn({ initiative, objects, fightsStarted }, id), distance);
     if (entry) (draft.turnMoves ??= {})[id] = entry;
   }
 }

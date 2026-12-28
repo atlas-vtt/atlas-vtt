@@ -1,7 +1,6 @@
 import type { Translation } from '../../types';
 
 export const playerBar: Translation = {
-  'playerBar.bar': 'Ventana de jugadores',
   'playerBar.fullScreen': 'Pantalla completa en la TV',
   'playerBar.fullScreenHint': 'Llena tu segunda pantalla con la ventana de jugadores',
   'playerBar.leaveFullScreen': 'Salir de pantalla completa',
@@ -16,10 +15,12 @@ export const playerBar: Translation = {
   'playerBar.freezeTrueScale': 'Con TrueScale activado, fija a los jugadores en el encuadre de tu mapa',
   'playerBar.takeBack': 'Retirar el documento',
   'playerBar.openHint': 'Mostrar también la escena presentada en una pantalla de la mesa',
-  'playerBar.freezeOnline': 'Los jugadores en línea no pueden mover sus fichas mientras está en pausa',
+  'playerBar.freezeOnline': 'Los jugadores no pueden mover sus tokens durante la pausa',
   'playerBar.playMode': 'Modo de juego',
   'playerBar.modeTable': 'Control de fichas',
   'playerBar.modeRemote': 'Mando a distancia',
   'playerBar.modeTableHint': 'Cada jugador mueve sus fichas en su propio mapa',
   'playerBar.modeRemoteHint': 'Los móviles son mandos para la pantalla compartida',
+  'playerBar.remoteStarted': 'Los móviles son mandos porque la ventana de jugadores está abierta.',
+  'playerBar.remoteToTable': 'Dar a cada jugador su propio mapa',
 };

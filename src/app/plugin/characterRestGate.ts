@@ -12,6 +12,7 @@ import { checkRest, restOffers, type RestRequest } from '../recovery/restOffer';
 import { restPlan } from '../recovery/restPlan';
 import type { RestChoices, RestRoller } from '../recovery/restTypes';
 import type { AllyRests } from '../recovery/restWrites';
+import { inRestTurn } from '../recovery/restTurn';
 import { takeRest } from '../recovery/takeRest';
 import { diceSetOfCollection } from '../services/diceSets/collectionDiceSets';
 import { templateDiceSet } from '../statblocks/resolve/templateDiceSet';
@@ -97,7 +98,7 @@ export function characterRestGate(app: App): RestGate {
         rules: restRulesText(plan, fit.choices, rest.asset.id),
       };
     },
-    take: async (path, character, request, allies) => {
+    take: (path, character, request, allies) => inRestTurn(app, async () => {
       const rest = restOf(app, path, character);
       const fit = rest === null ? null : checked(app, rest, request, allies);
       if (rest === null || fit === null) return 'refused';
@@ -105,7 +106,7 @@ export function characterRestGate(app: App): RestGate {
       // The rest went through but its counters did not: the GM is told, as the note panel tells them.
       if (taken?.problem) showNotice(`${taken.summary.text}\n${t('rest.failed', { problem: taken.problem })}`);
       return taken === null ? 'refused' : 'done';
-    },
+    }),
     onRested: (listener) => onRested(app, listener),
   };
 }

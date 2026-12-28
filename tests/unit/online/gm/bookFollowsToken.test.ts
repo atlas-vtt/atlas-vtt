@@ -67,7 +67,8 @@ describe('a player\'s book follows the token they act with', () => {
     workspace.presented = null;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     setStatblockGate(null);
     PartySync.release(app);
     workspace.assets = null;
@@ -103,6 +104,27 @@ describe('a player\'s book follows the token they act with', () => {
     // Another reading of the scene keeps the choice.
     await advance(2_000);
     expect(bookOf(table, ANA)?.character?.name).toBe('Mira');
+    table.online.stop();
+  });
+
+  it('says which token of their list the sheet is of, chosen or not, also between two that look alike', async () => {
+    const table = await openTable(new BookShelf(), PLAYERS, { [BRANNOCH]: ANA, [MIRA]: ANA });
+    const [first, second] = [listed(table, BRANNOCH), listed(table, MIRA)];
+    expect(bookOf(table, ANA)?.character?.token).toBe(first.token);
+    // Two of one name: the choice is told apart all the same, and stays told while nothing else changes
+    table.tab.store.set(cave({ brannoch: { name: 'Wolf' }, mira: { name: 'Wolf' } }));
+    table.from(ANA, { t: 'book-token', ...second });
+    await advance(2_000);
+    expect(bookOf(table, ANA)?.character).toMatchObject({ name: 'Wolf', token: second.token });
+    // Hidden from the players it stays the character's, whose sheet says no more than that no token shows
+    table.tab.store.set(cave({ brannoch: { name: 'Wolf' }, mira: { name: 'Wolf', isHidden: true } }));
+    await advance(2_000);
+    expect(bookOf(table, ANA)?.character).toMatchObject({ name: 'Wolf', token: null });
+    table.tab.store.set(cave({ brannoch: { name: 'Wolf' }, mira: { name: 'Wolf' } }));
+    await advance(2_000);
+    expect(bookOf(table, ANA)?.character?.token).toBe(second.token);
+    // Nobody reads the GM's own id of a token
+    expect(traffic(table.pages.of(ANA).read)).not.toContain(MIRA);
     table.online.stop();
   });
 

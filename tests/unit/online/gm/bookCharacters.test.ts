@@ -233,18 +233,18 @@ describe('the scene as the books read it', () => {
   const source = fakeTokenSource(() => sceneState(), () => undefined, () => 70);
 
   it('names the scene\'s collection, none for a scene outside every collection', () => {
-    expect(bookSceneOf(sceneState({ mapPath: 'atlas-vtt/collections/Cairn/scenes/a.atlasmap' }), source, null, lookup, () => undefined)).toMatchObject({ collection: 'Cairn', resources: [] });
-    expect(bookSceneOf(sceneState({ mapPath: 'Scenes/Loose.atlasmap' }), source, null, lookup, () => undefined)).toMatchObject({ collection: '' });
-    expect(bookSceneOf(sceneState({ mapPath: 'Scenes/Loose.atlasmap' }), source, null, null, () => undefined)).toMatchObject({ collection: '' });
+    expect(bookSceneOf(sceneState({ mapPath: 'atlas-vtt/collections/Cairn/scenes/a.atlasmap' }), source, null, lookup, { listedToken: () => undefined })).toMatchObject({ collection: 'Cairn', resources: [] });
+    expect(bookSceneOf(sceneState({ mapPath: 'Scenes/Loose.atlasmap' }), source, null, lookup, { listedToken: () => undefined })).toMatchObject({ collection: '' });
+    expect(bookSceneOf(sceneState({ mapPath: 'Scenes/Loose.atlasmap' }), source, null, null, { listedToken: () => undefined })).toMatchObject({ collection: '' });
   });
 
   it('is none while the scene loads, has no renderer, or lies in a collection Atlas does not know yet', () => {
     const mapPath = 'atlas-vtt/collections/Cairn/scenes/a.atlasmap';
-    expect(bookSceneOf(sceneState({ mapPath, isMapLoading: true }), source, null, lookup, () => undefined)).toBeNull();
-    expect(bookSceneOf(sceneState({ mapPath, mapLoaded: false }), source, null, lookup, () => undefined)).toBeNull();
-    expect(bookSceneOf(sceneState({ mapPath }), null, null, lookup, () => undefined)).toBeNull();
-    expect(bookSceneOf(sceneState({ mapPath: 'atlas-vtt/collections/Unknown/scenes/a.atlasmap' }), source, null, lookup, () => undefined)).toBeNull();
-    expect(bookSceneOf(sceneState({ mapPath }), source, null, null, () => undefined)).toBeNull();
+    expect(bookSceneOf(sceneState({ mapPath, isMapLoading: true }), source, null, lookup, { listedToken: () => undefined })).toBeNull();
+    expect(bookSceneOf(sceneState({ mapPath, mapLoaded: false }), source, null, lookup, { listedToken: () => undefined })).toBeNull();
+    expect(bookSceneOf(sceneState({ mapPath }), null, null, lookup, { listedToken: () => undefined })).toBeNull();
+    expect(bookSceneOf(sceneState({ mapPath: 'atlas-vtt/collections/Unknown/scenes/a.atlasmap' }), source, null, lookup, { listedToken: () => undefined })).toBeNull();
+    expect(bookSceneOf(sceneState({ mapPath }), source, null, null, { listedToken: () => undefined })).toBeNull();
   });
 });
 
@@ -284,9 +284,9 @@ describe('a character\'s sheet', () => {
     expect(sheet).toEqual({
       name: 'Sir Brannoch', art, ring: null,
       resources: [
-        { key: 'hp', name: 'Hit Points', colour: '#cc3333', direction: 'drains', current: 3, max: 9, editable: true, maxEditable: false },
-        { key: 'doom', name: 'Doom', colour: '#111111', direction: 'fills', current: 5, max: 6, editable: true, maxEditable: false },
-        { key: 'ac', name: 'Armour', colour: '#0000ff', direction: 'static', current: 14, max: 14, editable: false, maxEditable: false },
+        { key: 'hp', name: 'Hit Points', colour: '#cc3333', direction: 'drains', current: 3, max: 9, editable: true, maxEditable: false, slot: 0 },
+        { key: 'doom', name: 'Doom', colour: '#111111', direction: 'fills', current: 5, max: 6, editable: true, maxEditable: false, slot: 1 },
+        { key: 'ac', name: 'Armour', colour: '#0000ff', direction: 'static', current: 14, max: 14, editable: false, maxEditable: false, slot: 3 },
       ],
     });
   });
@@ -297,8 +297,8 @@ describe('a character\'s sheet', () => {
     expect(definitions.every(({ visibleToPlayers }) => !visibleToPlayers)).toBe(true);
     const sheet = sheetOf(shown, { resources: { hp: { current: 4, max: 6 }, stress: { current: 1, max: 6 } } }, definitions, () => art);
     expect(sheet?.resources).toEqual([
-      { key: 'hp', name: 'HP', colour: '#22c55e', direction: 'drains', current: 4, max: 6, editable: true, maxEditable: false },
-      { key: 'stress', name: 'Stress', colour: '#a855f7', direction: 'fills', current: 1, max: 6, editable: true, maxEditable: false },
+      { key: 'hp', name: 'HP', colour: '#22c55e', direction: 'drains', current: 4, max: 6, editable: true, maxEditable: false, slot: 0 },
+      { key: 'stress', name: 'Stress', colour: '#a855f7', direction: 'fills', current: 1, max: 6, editable: true, maxEditable: false, slot: 1 },
     ]);
   });
 

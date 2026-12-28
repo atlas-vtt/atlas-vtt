@@ -113,7 +113,8 @@ describe('rests whose steps a player picks actions in, for themselves or another
     setRestGate(rests);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     setStatblockGate(null);
     setRestGate(null);
     workspace.assets = null;

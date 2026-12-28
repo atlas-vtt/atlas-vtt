@@ -2,44 +2,50 @@ import type { SettingsService } from '../services/SettingsService';
 import type { AtlasSettingRow } from '../settings/settingSections';
 import { t } from '../i18n';
 import { addSettingButton } from '../ui/atlasButton';
-import { openUpdate } from './updateNotice';
+import type { UpdatesService } from './UpdatesService';
+import type { UpdatesStore } from './updatesStore';
 import type { UpdateWatch } from './UpdateWatch';
 
-function statusName(watch: UpdateWatch): string {
-  const version = watch.available();
-  return version ? t('settings.updates.available', { version }) : t('settings.updates.upToDate');
+function waitingIds(store: UpdatesStore): string[] {
+  return store.getSnapshot().parts.filter((part) => part.status === 'waiting').map((part) => part.id);
 }
 
-function buttonText(available: boolean, checking: boolean): string {
-  if (available) return t('settings.updates.update');
+function statusName(store: UpdatesStore): string {
+  const count = waitingIds(store).length;
+  return count > 0 ? t('settings.updates.waiting', { count }) : t('settings.updates.allCurrent');
+}
+
+function buttonText(waiting: boolean, checking: boolean): string {
+  if (waiting) return t('settings.updates.viewUpdates');
   return checking ? t('settings.updates.checking') : t('settings.updates.checkNow');
 }
 
-/** Whether a newer Atlas is out, with Update or Check now, and the switch for the hourly look. */
-export function updateSettingsRows(settings: SettingsService, watch: UpdateWatch): AtlasSettingRow[] {
+/** Whether updates of Atlas or its add-ons wait, with View updates or Check now, and the switch for the hourly look. */
+export function updateSettingsRows(settings: SettingsService, store: UpdatesStore, watch: UpdateWatch, service: UpdatesService): AtlasSettingRow[] {
   return [
     {
-      name: statusName(watch),
-      aliases: ['update', 'new version', 'upgrade'],
+      name: statusName(store),
+      aliases: ['update', 'new version', 'upgrade', 'add-on'],
       render: setting => {
         const button = addSettingButton(setting, {
           onClick: () => {
-            if (watch.available()) openUpdate();
+            const [first] = waitingIds(store);
+            if (first) service.open(first);
             else void watch.check({ force: true });
           },
         });
         const show = (): void => {
-          setting.setName(statusName(watch));
-          const available = watch.available() !== null;
+          setting.setName(statusName(store));
+          const waiting = waitingIds(store).length > 0;
           const checking = watch.isChecking();
-          button.setText(buttonText(available, checking));
-          button.disabled = !available && checking;
+          button.setText(buttonText(waiting, checking));
+          button.disabled = !waiting && checking;
           // An update waiting is the row's call to action: Atlas' filled button.
-          button.toggleClass('btn--default', available);
-          button.toggleClass('btn--outline', !available);
+          button.toggleClass('btn--default', waiting);
+          button.toggleClass('btn--outline', !waiting);
         };
         show();
-        return watch.onChange(show);
+        return store.subscribe(show);
       },
     },
     {

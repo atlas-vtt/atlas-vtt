@@ -132,7 +132,7 @@ export const PREFERENCE_ACCESS = {
     write: value<object>(({ settings }, changes) => settings.setInitiativeLayout(changes)),
   },
   initiativeTurnOptions: {
-    store: 'synced', keys: ['initiativeBanner', 'initiativeMovesOnTurn'],
+    store: 'synced', keys: ['initiativeBanner', 'initiativeMovesOnTurn', 'initiativePlayersRoll'],
     read: ({ settings }) => settings.initiativeTurnOptions(),
     write: value<object>(({ settings }, changes) => settings.setInitiativeTurnOptions(changes)),
   },

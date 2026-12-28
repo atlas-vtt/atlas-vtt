@@ -1,5 +1,6 @@
 import { isRecord } from '../utils/guards';
 import type { AssetMetadata, EncounterTokenRef } from './AssetService';
+import { withReadLook } from '../tokenLooks/readLook';
 
 /** Pre-collections metadata: a flat token index without `assets` or `collections`. */
 export interface LegacyAssetMetadata {
@@ -78,6 +79,14 @@ export function withGroupTokenRefs(metadata: AssetMetadata, file: string): Asset
     const data = isRecord(asset.data) && 'tokens' in asset.data ? asset.data : null;
     if (data) data.tokens = own && JSON.stringify(data.tokens) === JSON.stringify(asset.tokens) ? own : parseGroupTokenRefs(data.tokens, source);
     asset.tokens = own ?? data?.tokens ?? [];
+  }
+  return metadata;
+}
+
+/** The index with every token's look read field by field (`withReadLook`), as a record file's is: a look the cache holds may be damaged or a newer Atlas's. */
+export function withReadLooks(metadata: AssetMetadata): AssetMetadata {
+  for (const [id, asset] of Object.entries(metadata.assets)) {
+    if (asset.type === 'token') metadata.assets[id] = withReadLook(asset);
   }
   return metadata;
 }

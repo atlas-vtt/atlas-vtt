@@ -1,13 +1,16 @@
 import type { FogOperation } from '../../../../src/app/types/fogTypes';
 import type { TokenEntity } from '../../../../src/app/types';
+import type { DiceRules } from '../../../../src/app/types/diceRulesTypes';
 import type { SceneLevel } from '../../../../src/app/types/sceneLevelTypes';
 import type { WallSegment } from '../../../../src/app/types/wallTypes';
 import type { SceneState } from '../../../../src/app/online/gm/atlasView.ts';
 import type { SavedTable } from '../../../../src/app/online/gm/savedTable.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DICE_RULES } from '../../../../src/app/gameSystems/diceRules';
+import { NO_SCENE } from '../../../../src/app/online/protocol/index.ts';
 import { OnlineControl } from '../../../../src/app/online/gm/OnlineControl.ts';
-import { fakeAtlasTab } from './fakeAtlasTab.ts';
+import type { ResourceDefinition } from '../../../../src/app/resources/resourceTypes';
+import { fakeAtlasTab, fakeTokens } from './fakeAtlasTab.ts';
 import { FakeRelay } from './fakeRelay.ts';
 import { boundOwnership, fakeCampaigns } from './fakeSeats.ts';
 import { app, atlasTab, png, present, storedAccount, switchScene, workspace, type FakeTab } from './fakeTable.ts';
@@ -22,8 +25,8 @@ import { GRID_SIZE, sceneState, token } from './shareHarness.ts';
  * store reads as that scene frozen (`PresentedStore`), and the binding reads nothing of the view (`HELD_TAB`),
  * whose renderer and dice belong to the scene the GM works on. A running table plays a scene of two floors
  * with a player on each; the GM opens another scene of two floors in the same view and changes what it
- * shows. No page hears any of it, no player's roll lands on the GM's dice, and once the GM is back every
- * page holds what it holds at a table where the GM never left.
+ * shows. No page hears any of it, players' dice roll all the while by the rules of the scene they see, and once the
+ * GM is back every page holds what it holds at a table where the GM never left.
  */
 
 vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
@@ -144,13 +147,13 @@ interface Table {
   readonly dice: RealDice;
 }
 
-/** A table on the Cave with Ana on the ground and Ben upstairs. The view's renderer draws whatever scene its store holds. */
-async function openCave(): Promise<Table> {
+/** `rules`: those the view's dice tool rolls by, which follow the scene it holds. A table on the Cave with Ana on the ground and Ben upstairs. The view's renderer draws whatever scene its store holds. */
+async function openCave(rules: DiceRules = DEFAULT_DICE_RULES): Promise<Table> {
   const tab = atlasTab(cave());
   tab.view.renderer = fakeAtlasTab({ state: () => tab.store.getState(), source: GENERIC_SOURCE, bounds: MAP, grid: () => ({ size: GRID_SIZE }) }).renderer;
-  const dice = realDice(DiceTool, DEFAULT_DICE_RULES, () => 0.5);
+  const dice = realDice(DiceTool, rules, () => 0.5);
   Object.assign(tab.view, { viewId: dice.dice.viewId });
-  Object.assign(tab.view.serviceManager, { getToolController: () => ({ getDiceTool: () => ({ rollDice: dice.dice.rollDice, getDiceRules: dice.dice.rules }) }), getEventBus: () => ({ on: dice.dice.on, off: dice.dice.off }) });
+  Object.assign(tab.view.serviceManager, { getToolController: () => ({ getDiceTool: () => ({ rollDice: dice.dice.rollDice, getDiceRules: dice.dice.rules }) }), getEventBus: () => ({ on: dice.dice.on, off: dice.dice.off, emit: dice.emit }) });
   workspace.leaves = [tab.leaf];
   present(tab);
   const relay = new FakeRelay();
@@ -207,7 +210,9 @@ describe('a scene held while the GM works on another tab', () => {
     for (const name of ['ana', 'goblin', 'ben', 'ogre']) workspace.files.set(`art/cave-${name}.webp`, png(4, 4));
     for (const name of ['lich', 'wight', 'ghoul', 'wraith']) workspace.files.set(`art/hall-${name}.webp`, png(5, 5));
   });
-  afterEach(() => {
+  afterEach(async () => {
+    // A stopped table still saves its players' books, by timers of the window
+    await advance(0);
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -228,27 +233,82 @@ describe('a scene held while the GM works on another tab', () => {
     expect(held.after).toEqual(stayed.after);
   });
 
-  it('rolls no player\'s dice on the GM\'s tab, which shows another scene, and rolls them again once the GM is back', async () => {
-    const { tab, relay, online, dice } = await openCave();
-    const scene = relay.pages.of(ANA).scene?.id;
-    if (scene === undefined) throw new Error('Ana was shown no scene');
-    const roll = (mode: 'public' | 'gm'): void => relay.outbox.from(ANA, { t: 'roll', scene, formula: '1d20 + 2', token: null, mode });
+  it('rolls players\' dice on the GM\'s screen all the while, by the rules of the scene they see and for the token they know', async () => {
+    // The Hall plays by two d12; the Cave, in no collection, by the d20.
+    const { tab, relay, online, dice } = await openCave({ defaultRoll: '2d12', crit: 'doubles' });
+    const page = relay.pages.of(ANA);
+    const scene = page.scene?.id ?? '';
+    const own = page.last('mine')?.tokens[0];
+    expect(own).toBeDefined();
     await workOnHall(tab);
     const away = relay.pages.mark();
-    roll('public');
-    roll('gm');
+    const roll = (more: object): void => relay.outbox.from(ANA, { t: 'roll', scene, token: own, formula: '+2', ...more });
+    roll({ flavor: 'Stealth' });
+    roll({ mode: 'gm' });
     await advance(1_000);
-    // Neither is thrown on the GM's screen, logged or rolled by the dice of the scene the view shows: both are refused.
-    expect(dice.rolled).toEqual([]);
-    expect(relay.pages.since(away)).toEqual({ [ANA]: [{ t: 'roll-refused', reason: 'unavailable' }, { t: 'roll-refused', reason: 'formula' }] });
+    expect(dice.rolled.map(({ formula, source }) => [formula, source?.tokenName, source?.abilityName])).toEqual([['1d20+2', 'Ana', 'Stealth']]);
+    const heard = relay.pages.since(away, 'roll', 'roll-refused');
+    // The open roll reaches everyone, naming her token as on any other day; the private one its roller alone
+    expect(heard[ANA]?.map((body) => (body.t === 'roll' ? [body.result.formula, body.token] : body))).toEqual([['1d20+2', own], ['1d20+2', own]]);
+    expect(heard[BEN]?.map((body) => (body.t === 'roll' ? [body.result.formula, body.who] : body))).toEqual([['1d20+2', ANA]]);
+    expect(JSON.stringify(relay.pages.since(away))).not.toMatch(HALL_TRACES);
+    online.stop();
+  });
 
-    switchScene(tab, cave());
-    await advance(2_000);
-    const back = relay.pages.mark();
-    roll('public');
+  it('leaves a player what they alone see of their token when they are told of it meanwhile', async () => {
+    const { tab, relay, online } = await openCave();
+    const hp = { key: 'hp', name: 'Hit points', field: 'hp', direction: 'drains', color: '#c03030', visibleToPlayers: false, visibleOnSide: 'own', slot: 0 } as unknown as ResourceDefinition;
+    Object.assign(tab.view.renderer!, { getTokenRenderer: () => fakeTokens({ collectionRules: () => ({ resources: () => (tab.store.getState().mapPath === CAVE ? [hp] : []), conditions: () => [] }) }) });
+    const hurt = cave();
+    Object.assign(hurt.objects.tokens['cave-ana']!, { resources: { hp: { current: 4, max: 9 } } });
+    tab.store.set(hurt);
+    online.give(['cave-ana'], BEN);
+    online.give(['cave-ana'], ANA);
     await advance(1_000);
-    expect(dice.rolled).toHaveLength(1);
-    expect(relay.pages.since(back, 'roll', 'roll-refused')[ANA]?.map(({ t }) => t)).toEqual(['roll']);
+    const page = relay.pages.of(ANA);
+    const bars = Object.values(page.last('mine')?.bars ?? {});
+    expect(bars.flat()).toMatchObject([{ current: 4, max: 9 }]);
+    switchScene(tab, hall());
+    await advance(1_000);
+    online.give(['cave-goblin'], ANA);
+    await advance(1_000);
+    expect(page.last('mine')?.tokens).toHaveLength(2);
+    expect(Object.values(page.last('mine')?.bars ?? {})).toEqual(bars);
+    online.stop();
+  });
+
+  it('rolls for a page that shows no scene, on the map in front of the GM and once for everyone, also while a scene is on its way to it', async () => {
+    const { relay, online, dice } = await openCave();
+    const roll = async (): Promise<unknown> => {
+      const mark = relay.pages.mark();
+      relay.outbox.from(ANA, { t: 'roll', scene: NO_SCENE, formula: '1d20+2', token: null });
+      await advance(1_000);
+      const heard = relay.pages.since(mark, 'roll', 'roll-refused');
+      return [ANA, BEN].map((player) => heard[player]?.map(({ t }) => t));
+    };
+    // The Cave is shared, and Ana's page does not have it yet
+    expect(await roll()).toEqual([['roll'], ['roll']]);
+    workspace.presented = null;
+    await advance(1_000);
+    expect(relay.pages.of(ANA).scene).toBeNull();
+    const before = dice.rolled.length;
+    expect(await roll()).toEqual([['roll'], ['roll']]);
+    expect(dice.rolled.slice(before).map(({ formula }) => formula)).toEqual(['1d20+2']);
+    online.stop();
+  });
+
+  it('rolls the roll buttons of the log all the while', async () => {
+    const { tab, relay, online, dice } = await openCave();
+    const scene = relay.pages.of(ANA).scene?.id ?? '';
+    await workOnHall(tab);
+    relay.outbox.from(BEN, { t: 'chat', text: '[[/r 2d6]]{Fire}' });
+    await advance(1_000);
+    const entry = relay.pages.of(ANA).all('log-entry').map((body) => body.entry).find(({ kind }) => kind === 'chat');
+    if (entry === undefined) throw new Error('the message was not logged');
+    relay.outbox.from(ANA, { t: 'roll', scene, formula: '2d6', token: null, request: { id: entry.id, index: 0 } });
+    await advance(1_000);
+    expect(relay.pages.of(ANA).all('roll-refused')).toEqual([]);
+    expect(dice.rolled.map(({ formula }) => formula)).toEqual(['2d6']);
     online.stop();
   });
 });

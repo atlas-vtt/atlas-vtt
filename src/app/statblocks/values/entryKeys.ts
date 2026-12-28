@@ -9,6 +9,7 @@
 
 import type { FieldValue } from '../model/templateTypes';
 import { isEmptyValue } from './emptyValue';
+import { isPlainRecord } from './fieldValueOf';
 
 /** A value written with its map keys in order, so equal values read the same whatever order YAML gave their keys. */
 function canonical(value: FieldValue | undefined): string {
@@ -29,11 +30,18 @@ function hash(text: string): string {
   return (h >>> 0).toString(36);
 }
 
+/** An item as its key names it: an ability spending one of its own uses (`entryCounters.ts`) stays the same ability. */
+function named(item: FieldValue): FieldValue {
+  if (!isPlainRecord(item) || !isPlainRecord(item.counter)) return item;
+  const { used: _used, ...counter } = item.counter;
+  return { ...item, counter };
+}
+
 /** One key per item, in the list's order: equal items are told apart by how many came before them. */
 export function entryItemKeys(list: readonly FieldValue[]): string[] {
   const seen = new Map<string, number>();
   return list.map((item) => {
-    const content = hash(canonical(item));
+    const content = hash(canonical(named(item)));
     const occurrence = seen.get(content) ?? 0;
     seen.set(content, occurrence + 1);
     return `${content}~${occurrence}`;

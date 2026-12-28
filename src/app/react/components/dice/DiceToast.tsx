@@ -2,9 +2,9 @@ import React, { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
 import type { DiceRollResult } from '../../../types/diceTypes';
-import { TokenPortrait } from '../../../packages/components/shared/TokenPortrait';
+import { TokenLookPortrait } from '../../../packages/components/shared/TokenLookPortrait';
 import { CloseButton } from '../../../packages/components/primitives/CloseButton';
-import type { RollAudience, RollSourcePresentation, UseDiceAvatar } from './diceSourcePresentation';
+import { avatarToken, type RollAudience, type RollSourcePresentation, type UseDiceAvatar } from './diceSourcePresentation';
 import { rollLine } from '../../../tools/diceLabels';
 import { listsDice, RolledDiceLine } from './RolledDiceLine';
 import { DiceDetails } from './DiceDetails';
@@ -74,12 +74,11 @@ export function DiceToast({ result, presentation, audience, phase, lingerMs = ro
       <div className="atlas-dice-toast__body">
         <div className="atlas-dice-toast__main">
           {hasSource && (avatar ? (
-            <TokenPortrait
+            <TokenLookPortrait
               className="atlas-dice-toast__avatar"
               src={avatar.src}
               alt={sourceTokenName}
-              showRing={avatar.showRing}
-              ringColor={avatar.ringColor}
+              token={avatarToken(avatar)}
             />
           ) : (
             <div className="atlas-dice-toast__avatar atlas-dice-toast__avatar--fallback">

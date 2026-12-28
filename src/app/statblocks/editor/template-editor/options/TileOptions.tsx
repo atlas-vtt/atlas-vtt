@@ -17,6 +17,8 @@ import { AbilitiesOptions } from './AbilitiesOptions';
 import { AddsToRollsSetting } from './AddsToRollsSetting';
 import { CountersOptions } from './CountersOptions';
 import { optionsKindOf } from './optionsKind';
+import { HiddenReadsNote } from './HiddenReadsNote';
+import { PlayerPageSetting } from './PlayerPageSetting';
 import { PlayersSetting } from './PlayersSetting';
 import { RollSetting } from './RollSetting';
 import { MetricTrackedSettings } from './TrackedSetting';
@@ -90,7 +92,7 @@ export function TileOptions({ layer, stage, blockId, revision, focusKey, onClose
   const variants = useAnchoredPopoverVariants();
   const { template } = snapshot;
   const block = findBlock(template.layout.blocks, blockId)?.block;
-  const kind = optionsKindOf(template, blockId);
+  const kind = optionsKindOf(template, blockId, playersRow);
 
   // Placed before paint, and again when its content, the editor or the card's scroll changes.
   useLayoutEffect(() => {
@@ -185,6 +187,8 @@ export function TileOptions({ layer, stage, blockId, revision, focusKey, onClose
           {kind === 'metric' && <AddsToRollsSetting {...props} />}
           {kind === 'line' && block.type === 'line' && <LineFields {...props} block={block} template={template} parent={null} />}
           {playersRow && kind !== 'line' && <PlayersSetting {...props} />}
+          {playersRow && kind !== 'line' && kind !== 'abilities' && <PlayerPageSetting {...props} />}
+          {playersRow && <HiddenReadsNote block={block} template={template} />}
         </section>
       </motion.div>
     </div>,

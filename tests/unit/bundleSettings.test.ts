@@ -89,11 +89,11 @@ describe('statblock roles moving between vaults', () => {
     expect(folderBelow('atlas-vtt/collections/Marsh/Hags', 'atlas-vtt/collections/Marsh', 'atlas-vtt/collections/Fen')).toBe('atlas-vtt/collections/Fen/Hags');
     expect(folderBelow('atlas-vtt/collections/Marsh', 'atlas-vtt/collections/Marsh', 'atlas-vtt/collections/Fen')).toBe('atlas-vtt/collections/Fen');
     expect(folderBelow('atlas-vtt/collections/Marshland/Hags', 'atlas-vtt/collections/Marsh', 'atlas-vtt/collections/Fen')).toBeUndefined();
-    const exported = exportedSettings({ conditions: [], statblockRoles: [hag], statblockRoleFolders: folders, lootBases: ['Loot.base'] }, BUILT_IN_SYSTEM_PRESETS, {
-      file: () => undefined,
+    const exported = exportedSettings({ conditions: [], statblockRoles: [hag], statblockRoleFolders: folders, lootBases: ['Loot.base'], abilityBases: ['Feats.base'] }, BUILT_IN_SYSTEM_PRESETS, {
+      file: (path) => (path === 'Feats.base' ? 'files/Feats.base' : undefined),
       folder: (folder) => folderBelow(folder, 'atlas-vtt/collections/Marsh', 'atlas-vtt/collections/Marsh'),
     });
-    expect(exported).toEqual({ conditions: [], statblockRoles: [hag], statblockRoleFolders: { hag: 'atlas-vtt/collections/Marsh/Hags' }, lootBases: [] });
+    expect(exported).toEqual({ conditions: [], statblockRoles: [hag], statblockRoleFolders: { hag: 'atlas-vtt/collections/Marsh/Hags' }, lootBases: [], abilityBases: ['files/Feats.base'] });
   });
 
   it('arrive in the importing collection\'s folder, starting from the templates\' ids there', () => {

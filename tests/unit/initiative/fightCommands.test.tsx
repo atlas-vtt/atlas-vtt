@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import type { ContextMenuEntry } from '../../../src/app/react/components/context-menu/AtlasContextMenu';
 import type { TokenEntity } from '../../../src/app/types';
@@ -27,6 +27,8 @@ import { createViewAtlasStore, type ViewAtlasStore } from '../../../src/app/stor
 import { sharedInitiative } from '../../../src/app/online/gm/initiativeInputs';
 import { playerInitiativeList } from '../../../src/app/services/playerInitiativeList';
 import { renderPlayerInitiative } from '../../../src/app/services/playerInitiativeView';
+import { setPlayerTokenSource } from '../../../src/app/characters/playerTokens';
+import { tableControlsStore } from '../../../src/app/stores/tableControlsStore';
 import { currentTurn } from '../../../src/app/initiative/turnHolders';
 
 /** A fight in turn order between `names`, in that order, on the GM's open tracker; the `defeated` have no hit points left. */
@@ -54,7 +56,6 @@ const heal = (store: ViewAtlasStore, name: string): void => store.getState().upd
 function fromCardMenu(name: string, label: string): void {
   fireEvent.contextMenu(document.querySelector(`.atlas-initiative-card[aria-label="${name}"]`)!);
   const item = opened.entries.find((entry) => entry.type === 'item' && entry.label === label);
-  if (item?.type !== 'item') throw new Error(`no "${label}" item`);
   act(() => { void item.onClick?.(); });
 }
 
@@ -67,7 +68,7 @@ describe('the GM running a fight from the tracker', () => {
 
   it('passes a defeated combatant by with Next and Previous turn', () => {
     const store = fight(createInMemoryApp().app, ['a', 'b', 'c'], ['b']);
-    act(() => store.getState().startCombat());
+    act(() => { store.getState().startCombat(); });
     fireEvent.click(screen.getByRole('button', { name: 'Next turn' }));
     expect(turn(store)).toEqual([1, 'c']);
     fireEvent.click(screen.getByRole('button', { name: 'Previous turn' }));
@@ -76,13 +77,13 @@ describe('the GM running a fight from the tracker', () => {
 
   it('passes a defeated combatant by when the combatant with the turn delays it, or is taken out from its card', () => {
     const delaying = fight(createInMemoryApp().app, ['a', 'b', 'c'], ['b']);
-    act(() => delaying.getState().startCombat());
+    act(() => { delaying.getState().startCombat(); });
     fromCardMenu('a', 'Delay Turn');
     expect(turn(delaying)).toEqual([1, 'c']);
 
     cleanup();
     const removing = fight(createInMemoryApp().app, ['a', 'b', 'c'], ['b']);
-    act(() => removing.getState().startCombat());
+    act(() => { removing.getState().startCombat(); });
     fromCardMenu('a', 'Remove from Initiative');
     expect(turn(removing)).toEqual([1, 'c']);
   });
@@ -115,8 +116,30 @@ describe('a combatant that delays while nobody else can act', () => {
 
   it('is where the turn goes on from once someone can act again', () => {
     const store = waiting();
-    act(() => heal(store, 'a'));
+    act(() => { heal(store, 'a'); });
     fireEvent.click(screen.getByRole('button', { name: 'Next turn' }));
     expect(turn(store)).toEqual([2, 'a']);
+  });
+});
+
+describe('asking the players from the tracker\'s menu', () => {
+  afterEach(() => {
+    act(() => tableControlsStore.setState({ online: false }));
+    setPlayerTokenSource(null);
+  });
+
+  it('asks those whose combatants wait for a number', () => {
+    setPlayerTokenSource({ isPlayers: ({ id }) => id !== 'ogre', subscribe: () => () => undefined });
+    tableControlsStore.setState({ online: true });
+    const store = fight(createInMemoryApp().app, ['hero', 'bard', 'ogre']);
+    act(() => {
+      for (const { id } of store.getState().initiative.entries) store.getState().updateInitiativeEntry(id, { awaitingInitiative: true });
+      store.getState().updateInitiativeEntry(store.getState().initiative.entries[1]!.id, { initiative: 9 });
+    });
+    fireEvent.click(document.querySelector('.atlas-initiative-tracker__btn[aria-haspopup="menu"]')!);
+    const item = opened.entries.find((entry) => entry.type === 'item' && entry.label === 'Ask players to roll');
+    if (item?.type !== 'item') throw new Error('not in the menu');
+    act(() => { void item.onClick?.(); });
+    expect(store.getState().initiative.entries.filter(({ asked }) => asked).map(({ tokenId }) => tokenId)).toEqual(['hero']);
   });
 });

@@ -273,7 +273,7 @@ describe('player initiative panel', () => {
     expect(doc.body.textContent).toContain('Round 4');
   });
 
-  it('fills each card with the token\'s art, cropped closer where the art brings its own frame (no ring on the map)', () => {
+  it('fills each card with the token\'s art, whole where the art brings its own outline (no ring on the map)', () => {
     const { store, doc } = setup();
     const art = (): Element | null => doc.querySelector('[aria-label="Initiative order"] .atlas-initiative-card__art');
     const withArt = (token: Partial<TokenEntity>): void => {
@@ -286,11 +286,11 @@ describe('player initiative panel', () => {
 
     withArt({ ringColor: '#c0392b' });
     expect(art()?.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
-    expect(art()?.classList.contains('atlas-initiative-card__art--framed')).toBe(false);
+    expect(art()?.classList.contains('atlas-initiative-card__art--whole')).toBe(false);
 
     // The list follows the token when the GM takes its ring away
     withArt({ showRing: false });
-    expect(art()?.classList.contains('atlas-initiative-card__art--framed')).toBe(true);
+    expect(art()?.classList.contains('atlas-initiative-card__art--whole')).toBe(true);
   });
 
   it('keeps the combatant whose turn it is at the top: the list is drawn anew on every change', () => {

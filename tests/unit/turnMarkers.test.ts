@@ -33,6 +33,7 @@ function setup(initiative: InitiativeState, tokens: Record<string, TokenEntity>,
   const markers = new TurnMarkers({
     parent: world,
     getState: () => state,
+    fight: ({ initiative: own }) => own,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

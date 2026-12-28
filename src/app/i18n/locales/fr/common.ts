@@ -25,7 +25,7 @@ export const common: Translation = {
   'common.done': 'Terminé',
   'common.continue': 'Continuer',
   'common.none': 'Aucun',
-  'common.select': 'Sélectionner…',
+  'common.select': 'Sélectionner',
   'common.confirm': 'Confirmer',
   'common.valueEmpty': 'La valeur ne peut pas être vide',
   'common.duplicate': 'Dupliquer',

@@ -206,6 +206,8 @@ export interface EntryShape {
   textKey?: string;
   /** Short labelled parts shown before the text ("Range", "Cost"). */
   extras?: EntryExtraShape[];
+  /** Every ability of the list may carry uses of its own, given back by a recovery button (`values/entryCounters.ts`). */
+  counters?: boolean;
 }
 
 /**
@@ -250,6 +252,8 @@ export interface BlockBase {
   fallback?: string;
   /** Exposed as `data-cls` for themes; FS `cls`. */
   className?: string;
+  /** Where an online player's book shows the block, where that is not the sheet: beside the abilities. Lists of abilities always stand there. */
+  playerPage?: 'abilities';
   /** Inside a Row: 'fit' sizes to content, 'fill' shares the free width. Default per block type. */
   size?: 'fit' | 'fill';
   /** Keys of an imported FS block that Atlas does not model; written back on export. Code-bearing keys among them are code. */

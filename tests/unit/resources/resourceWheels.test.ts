@@ -18,8 +18,8 @@ describe('ResourceWheels', () => {
   afterEach(() => restoreGraphics());
 
   it('stacks slot 3 above slot 4 in a column centred on their anchor, whatever its scale', () => {
-    const wheels = new ResourceWheels();
-    wheels.update([{ definition: AMMO, value: { current: 4, max: 6 }, slot: 2 }, { definition: LUCK, value: { current: 2, max: 5 }, slot: 3 }]);
+    const wheels = new ResourceWheels(null);
+    wheels.update([{ definition: AMMO, value: { current: 4, max: 6 }, slot: 2 }, { definition: LUCK, value: { current: 2, max: 5 }, slot: 3 }], false);
     const [upper, lower] = wheels.layout();
     expect([upper!.key, upper!.kind, lower!.key]).toEqual(['ammo', 'wheel', 'luck']);
     // `wheelAnchor` puts the anchor midway along the token and its bars; the column is centred there
@@ -31,11 +31,11 @@ describe('ResourceWheels', () => {
   });
 
   it('puts slots 5 and 6 on the token\'s other side, as a mirror of slots 3 and 4', () => {
-    const wheels = new ResourceWheels();
+    const wheels = new ResourceWheels(null);
     wheels.update([
       { definition: AMMO, value: { current: 4, max: 6 }, slot: 2 }, { definition: LUCK, value: { current: 2, max: 5 }, slot: 3 },
       { definition: MANA, value: { current: 3, max: 9 }, slot: 4 }, { definition: GRIT, value: { current: 1, max: 2 }, slot: 5 },
-    ]);
+    ], false);
     const [upperRight, lowerRight, upperLeft, lowerLeft] = wheels.layout();
     expect([upperRight!.kind, lowerRight!.kind, upperLeft!.kind, lowerLeft!.kind]).toEqual(['wheel', 'wheel', 'wheel-left', 'wheel-left']);
     // Each anchor has the token on its inner side: the left wheels lie as far left of theirs as the right ones right of theirs
@@ -45,27 +45,27 @@ describe('ResourceWheels', () => {
     expect(texts(wheels.left).map((text) => text.text)).toEqual(['3', '1']);
 
     // A resource moved to the other side by reordering takes its wheel along
-    wheels.update([{ definition: MANA, value: { current: 3, max: 9 }, slot: 2 }]);
+    wheels.update([{ definition: MANA, value: { current: 3, max: 9 }, slot: 2 }], false);
     expect(texts(wheels.right).map((text) => text.text)).toEqual(['3']);
     expect(texts(wheels.left)).toEqual([]);
     wheels.destroy();
   });
 
   it('keeps a lone slot-4 wheel in its own place', () => {
-    const pair = new ResourceWheels();
-    pair.update([{ definition: AMMO, value: { current: 4, max: 6 }, slot: 2 }, { definition: LUCK, value: { current: 2, max: 5 }, slot: 3 }]);
-    const wheels = new ResourceWheels();
-    wheels.update([{ definition: LUCK, value: { current: 2, max: 5 }, slot: 3 }]);
+    const pair = new ResourceWheels(null);
+    pair.update([{ definition: AMMO, value: { current: 4, max: 6 }, slot: 2 }, { definition: LUCK, value: { current: 2, max: 5 }, slot: 3 }], false);
+    const wheels = new ResourceWheels(null);
+    wheels.update([{ definition: LUCK, value: { current: 2, max: 5 }, slot: 3 }], false);
     expect(wheels.layout()).toEqual([pair.layout()[1]]);
-    wheels.update([]);
+    wheels.update([], false);
     expect(wheels.layout()).toEqual([]);
     wheels.destroy();
     pair.destroy();
   });
 
   it('shows the current value and stays hidden until revealed', () => {
-    const wheels = new ResourceWheels();
-    wheels.update([{ definition: AMMO, value: { current: 4, max: 6 }, slot: 2 }]);
+    const wheels = new ResourceWheels(null);
+    wheels.update([{ definition: AMMO, value: { current: 4, max: 6 }, slot: 2 }], false);
     expect(texts(wheels.right).map((text) => text.text)).toEqual(['4']);
     expect([wheels.right.visible, wheels.left.visible]).toEqual([false, false]);
     wheels.setAlpha(0.5);
@@ -74,10 +74,10 @@ describe('ResourceWheels', () => {
   });
 
   it('shrinks the number so long values stay inside the disc', () => {
-    const wheels = new ResourceWheels();
-    wheels.update([{ definition: AMMO, value: { current: 4, max: 6 }, slot: 2 }]);
+    const wheels = new ResourceWheels(null);
+    wheels.update([{ definition: AMMO, value: { current: 4, max: 6 }, slot: 2 }], false);
     const short = texts(wheels.right)[0]!.scale.x;
-    wheels.update([{ definition: AMMO, value: { current: 250, max: 250 }, slot: 2 }]);
+    wheels.update([{ definition: AMMO, value: { current: 12500, max: 12500 }, slot: 2 }], false);
     expect(texts(wheels.right)[0]!.scale.x).toBeLessThan(short);
     wheels.destroy();
   });

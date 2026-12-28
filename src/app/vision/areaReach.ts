@@ -1,3 +1,5 @@
+import { neverChange } from './frozenWalls';
+import { lightSegmentsNear } from '../lighting/lightSegmentsNear';
 import { distToSeg, segOf, splitBlocking, solidSegments, type Seg } from '../lighting/segments';
 import type { Point } from '../types/visionTypes';
 import type { WallSegment } from '../types/wallTypes';
@@ -39,20 +41,23 @@ const twoWays = new WeakMap<readonly WallSegment[], readonly WallSegment[]>();
 /**
  * `walls` with every one-way wall blocking both ways. An area light shines from both sides of a
  * one-way wall that crosses it, so its tile treats such a wall as a wall (`TileCache`), and the
- * rule does the same. The same list for the same walls, so the sweep's grid of them is kept.
+ * rule does the same. The same list for walls that never change, so the sweep's grid of them is kept.
  */
 export function twoWayWalls(walls: readonly WallSegment[]): readonly WallSegment[] {
-  if (!walls.some((wall) => wall.direction)) return walls;
+  if (!neverChange(walls)) return walls.some((wall) => wall.direction) ? walls.map(bothWays) : walls;
   let list = twoWays.get(walls);
   if (!list) {
-    list = walls.map((wall) => {
-      if (!wall.direction) return wall;
-      const { direction: _direction, ...rest } = wall;
-      return rest;
-    });
+    list = walls.some((wall) => wall.direction) ? Object.freeze(walls.map(bothWays)) : walls;
     twoWays.set(walls, list);
   }
   return list;
+}
+
+/** `wall` without its direction; frozen where it was. */
+function bothWays(wall: WallSegment): WallSegment {
+  if (!wall.direction) return wall;
+  const { direction: _direction, ...rest } = wall;
+  return Object.isFrozen(wall) ? Object.freeze(rest) : rest;
 }
 
 /**
@@ -72,10 +77,10 @@ export function areaSamples(area: readonly Point[], walls: readonly WallSegment[
   const corners = area.filter((_, i) => i % cornerStep === 0);
   const count = Math.min(MAX_AREA_SAMPLES - corners.length, Math.ceil(perimeter / Math.max(spacing, 1e-3)));
   const step = perimeter / count;
-  const near = nearbySegments(area, walls, clearance);
+  const clear = clearOfWalls(area, walls, clearance);
   const samples: Point[] = [];
   const keep = (point: Point): void => {
-    if (near.every((seg) => distToSeg(point.x, point.y, seg) >= clearance)) samples.push(point);
+    if (clear(point)) samples.push(point);
   };
   corners.forEach(keep);
   let edge = 0;
@@ -89,6 +94,13 @@ export function areaSamples(area: readonly Point[], walls: readonly WallSegment[
     keep({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
   }
   return samples;
+}
+
+/** Only walls near this sample can disqualify it. Unplaceable walls keep the full bounds scan. */
+export function clearOfWalls(points: readonly Point[], walls: readonly WallSegment[], clearance: number): (point: Point) => boolean {
+  const near = lightSegmentsNear(walls, 'all');
+  const fallback = near ? [] : nearbySegments(points, walls, clearance);
+  return ({ x, y }) => (near ? near(x, y, x, y, clearance) : fallback).every((seg) => distToSeg(x, y, seg) >= clearance);
 }
 
 /** The walls that block light within `margin` of the bounds of `points`, as segments. */

@@ -36,6 +36,7 @@ type PlannedImport = ConvertingImport | { item: StatblockImportItem };
 
 export interface StatblockImportOptions {
   signal?: AbortSignal;
+  /** Whether a note's token wears a ring; one not named shows its whole art without one. */
   ringByPath?: Readonly<Record<string, boolean>>;
   onProgress?: (completed: number, total: number) => void;
 }

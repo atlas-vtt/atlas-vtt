@@ -1,3 +1,4 @@
+import type { BookChange } from './campaignBookSource.ts';
 import { EMPTY_BOOK, isEmptyBook, type StoredBook } from './bookStore.ts';
 
 /** What names a character whose token was placed from no library token: its book lives in memory only. */
@@ -9,6 +10,10 @@ export interface BookSource {
   read(characterId: string): StoredBook | undefined;
   /** Keeps a character's book (an empty one takes it away). False when it cannot be kept, as when no campaign is played or its file is of a later format. */
   write(characterId: string, book: StoredBook): boolean;
+  /** Calls `listener` after every change of a book it keeps, whoever made it; returns the way to stop. A source without it is changed by its shelf alone. */
+  onChange?(listener: (change: BookChange) => void): () => void;
+  /** Writes every change that still waits; a source without it lets none wait. */
+  flush?(): void;
 }
 
 /**
@@ -33,6 +38,18 @@ export class BookShelf {
    */
   forgetKept(): void {
     for (const characterId of [...this.memory.keys()]) if (!characterId.startsWith(UNPLACED_PREFIX)) this.memory.delete(characterId);
+  }
+
+  /** Calls `listener` when the GM changed a kept book by hand, past the shelf; returns the way to stop. */
+  onGmEdit(listener: (change: BookChange) => void): () => void {
+    return this.source.onChange?.((change) => {
+      if (change.byGm) listener(change);
+    }) ?? ((): void => undefined);
+  }
+
+  /** Writes down now what the source would write a moment later. */
+  writeDown(): void {
+    this.source.flush?.();
   }
 
   /** Keeps a character's book as it is now. */

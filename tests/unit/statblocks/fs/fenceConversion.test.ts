@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { convertFenceText, type FenceConversion } from '../../../../src/app/statblocks/fs/fenceConversion';
+import { NOTE_YAML_LIMITS } from '../../../../src/app/services/noteYaml';
 import { holdsNothing, sameStatblockValue } from '../../../../src/app/statblocks/fs/fenceValueMatch';
 import { findStatblockFences } from '../../../../src/app/statblocks/fs/statblockFences';
 
@@ -148,5 +149,14 @@ describe('convertFenceText', () => {
     expect(convertFenceText(FENCE.replace('hp: 9', 'hp: 10'), conversion())).toEqual({ problem: 'Its statblock changed while it was being moved.' });
     expect(convertFenceText('No fence.\n', conversion())).toEqual({ problem: 'Its statblock is no longer in the note.' });
     expect(convertFenceText(`---\ntags: [marsh\n---\n${FENCE}`, conversion())).toEqual({ problem: expect.stringContaining('YAML error') });
+  });
+});
+
+describe('a fence too long for the note\'s properties', () => {
+  it('says so, and names no value the note would hold already', () => {
+    const lore = 'x'.repeat(NOTE_YAML_LIMITS.characters);
+    expect(convertFenceText(`${BEFORE}${FENCE}`, conversion({ values: { lore } }))).toEqual({
+      problem: 'The note\'s properties are too long, or repeat too much through YAML aliases, for Atlas to read.',
+    });
   });
 });

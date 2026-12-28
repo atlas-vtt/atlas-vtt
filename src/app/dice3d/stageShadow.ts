@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { DieAnim } from './dieMotion';
 import { FLOOR_Y } from './dieTour';
 
-const KEY_INTENSITY = 0.95;
+const KEY_INTENSITY = 3.64;
 
 /** Ink colour as a number: the canvas knows no CSS variables. */
 const INK = 0x16130f;
@@ -24,7 +24,7 @@ const INK = 0x16130f;
  * core is narrow and dark, high up it dissolves into a breath. That is what a
  * penumbra does, and it costs two numbers per frame.
  */
-const SHADOW_SHARP = { blur: 6.5, opacity: 0.3 };
+const SHADOW_SHARP = { blur: 3.8, opacity: 0.3 };
 const SHADOW_SOFT = { blur: 17, opacity: 0.14 };
 
 /**
@@ -146,7 +146,10 @@ export class StageShadow {
     scene: THREE.Scene,
     private readonly canvas: HTMLCanvasElement,
   ) {
-    this.key = new THREE.DirectionalLight(0xfff0da, KEY_INTENSITY);
+    // Keep the upward face bright while letting the side facets turn
+    // into shade. A strong room reflection flattens the cut edges.
+    scene.environmentIntensity = 0.43;
+    this.key = new THREE.DirectionalLight(0xfff5e8, KEY_INTENSITY);
     this.key.castShadow = true;
     const detail = shadowDetail();
     this.blur = detail.blur;
@@ -158,7 +161,7 @@ export class StageShadow {
     scene.add(this.key);
     this.fit(1, 0, 3.2, 3.2);
 
-    const fill = new THREE.DirectionalLight(0xd8c4a0, 0.62);
+    const fill = new THREE.DirectionalLight(0xc8d1e4, 0.32);
     fill.position.set(2.4, 1.2, 2.6);
     scene.add(fill);
 
@@ -203,7 +206,7 @@ export class StageShadow {
   }
 
   /**
-   * Sets light and shadow for the frame about to be drawn. `emphasis` (0 to 1)
+   * Sets light and shadow for the frame about to be drawn. `emphasis`
    * swells the light as the dice come to rest: the gleam of the result.
    *
    * **The shadow is drawn anew only when it changed.** Drawing and blurring
@@ -214,14 +217,14 @@ export class StageShadow {
    * ghosts of a smear follow the spin, and go only once the body lies.
    */
   update(dice: readonly { anim: DieAnim }[], emphasis: number, moved: boolean): void {
-    this.key.intensity = KEY_INTENSITY * (1 + 0.22 * emphasis);
+    this.key.intensity = KEY_INTENSITY * (1 + 0.18 * emphasis);
 
     // **Penumbra.** The highest body decides how soft the shadow is drawn: a
     // shadow has one softness, not two, and the flying die is the one being
     // watched.
     let height = 0;
     for (const { anim } of dice) height = Math.max(height, (anim.p[1] - anim.floor) / (anim.radius * 2.6));
-    const softness = Math.min(1, Math.max(0, height));
+    const softness = Math.sqrt(Math.min(1, Math.max(0, height)));
     this.key.shadow.radius = (SHADOW_SHARP.blur + (SHADOW_SOFT.blur - SHADOW_SHARP.blur) * softness) * this.blur;
     // Read on every frame: the stage is pooled and outlives a theme switch.
     const night = nightSheet(this.canvas);

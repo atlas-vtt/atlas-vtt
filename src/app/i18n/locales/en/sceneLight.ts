@@ -11,7 +11,7 @@ export const sceneLight = {
   'sceneLight.ambient': 'Ambient light',
   'sceneLight.ambientColour': 'Ambient colour',
   'sceneLight.forgetExplored': 'Forget explored areas',
-  'sceneLight.openSettings': 'Lighting settings…',
+  'sceneLight.openSettings': 'Lighting settings',
   'sceneLight.settings': 'Lighting settings',
   'sceneLight.settingsHint': 'Sight, explored areas and darkvision',
   'sceneLight.tokenVision': 'Token vision',

@@ -21,7 +21,7 @@ interface MoveNewFolderProps {
 }
 
 /**
- * The Move dialog's way to a first folder (decisions #28, #61): "New folder…" opens a name field in place, checked as
+ * The Move dialog's way to a first folder (decisions #28, #61): "New folder" opens a name field in place, checked as
  * it is typed. Create makes the folder, which becomes the target; Enter (or the dialog's Move) makes it and moves the
  * items there in one step. Escape is the dialog's: it closes the field.
  */

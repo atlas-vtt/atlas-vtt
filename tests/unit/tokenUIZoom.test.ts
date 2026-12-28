@@ -4,7 +4,7 @@ import { Text, type Container } from 'pixi.js';
 import { createStore } from 'zustand/vanilla';
 import type { MeasurementSettings } from '../../src/app/grid/measurementFormat';
 import { TokenUIRenderer } from '../../src/app/pixi/TokenUIRenderer';
-import { computeTokenPixelSize, restingTokenUIScale, selectedTokenUIScale } from '../../src/app/pixi/token-renderer/tokenSizing';
+import { computeTokenPixelSize, NAMEPLATE_TEXT, restingTokenUIScale, selectedTokenUIScale } from '../../src/app/pixi/token-renderer/tokenSizing';
 import type { Character } from '../../src/app/types';
 import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
@@ -74,6 +74,58 @@ describe('a token\'s UI on zoom', () => {
     ui.setHeld(false);
     expect(chip.visible).toBe(true);
     expect(chip.scale.x * zoom).toBeCloseTo(onScreen);
+  });
+});
+
+describe('a resting name on the map', () => {
+  const nameOf = (ui: TokenUIRenderer): Text => ui.getContainer().children[0]!.children.find((child): child is Text => child instanceof Text)!;
+  /** How tall the name's letters are on screen, by its font's size. */
+  const onScreen = (ui: TokenUIRenderer, zoom: number): number => NAMEPLATE_TEXT.fontSize * nameOf(ui).scale.x * ui.getUIScale() * zoom;
+
+  it('keeps one size on the map at every zoom, and waits for the pointer once it is too small to read', () => {
+    let zoom = 1;
+    const { ui } = tokenUI(() => zoom);
+    ui.update(goblin({ name: 'Brother Tam of the Lantern Bearers' }), SPRITE);
+    const usual = onScreen(ui, 1);
+    const written = nameOf(ui).text;
+    const bars = ui.getResourceSlots();
+    for (zoom of [3, 0.8, 0.7]) {
+      ui.refreshScale();
+      expect(onScreen(ui, zoom)).toBeCloseTo(usual * zoom);
+      expect(nameOf(ui).text).toBe(written);
+      expect(nameOf(ui).renderable).toBe(true);
+    }
+    zoom = 0.4;
+    ui.refreshScale();
+    expect(nameOf(ui).renderable).toBe(false);
+    // The bars stay where they are without it
+    expect(ui.getResourceSlots()).toEqual(bars);
+  });
+
+  it('comes up as the map is zoomed in on a token that was made on one zoomed out', () => {
+    let zoom = 0.4;
+    const { ui } = tokenUI(() => zoom);
+    ui.update(goblin(), SPRITE);
+    expect(nameOf(ui).renderable).toBe(false);
+    zoom = 1;
+    ui.refreshScale();
+    expect(nameOf(ui).renderable).toBe(true);
+    expect(nameOf(ui).alpha).toBeGreaterThan(0.5);
+  });
+
+  it('can be read on its panel on a map zoomed out, and whole there', () => {
+    let zoom = 0.4;
+    const { ui } = tokenUI(() => zoom);
+    ui.update(goblin({ name: 'Brother Tam of the Lantern Bearers of the North' }), SPRITE);
+    const cut = nameOf(ui).text;
+    ui.setSelectionState(true);
+    ui.refreshScale();
+    expect(nameOf(ui).renderable).toBe(true);
+    expect(onScreen(ui, zoom)).toBeCloseTo(8);
+    expect(nameOf(ui).text.length).toBeGreaterThan(cut.length);
+    zoom = 1;
+    ui.refreshScale();
+    expect(onScreen(ui, zoom)).toBeCloseTo(8);
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * The statblock editor's entry points (§7.3, §11, D9): the token menu, the
+ * The statblock editor's entry points (§7.3, §11, D9): the
  * asset card, the link dialog, the DM screen and the note fence ask here.
  */
 
@@ -31,8 +31,6 @@ export interface TokenCreationContext extends EntryContext {
   token: TokenForStatblock;
   /** Before the note is made, once a role or template is chosen: close what covers the workspace. */
   onStart?: (() => void) | undefined;
-  /** The token was linked to the new note. */
-  onLinked?: ((notePath: string) => void) | undefined;
 }
 
 /** Whether "Edit statblock" opens the note with its statblock beside it: a native statblock (D9). */
@@ -74,7 +72,7 @@ export function openStatblockNote(app: App, path: string, context: EntryContext)
 }
 
 /**
- * What a token's statblock can start from, as "New statblock…" lists it: the collection's roles, then the vault's
+ * What a token's statblock can start from, as "New statblock" lists it: the collection's roles, then the vault's
  * other templates. The built-ins no role starts from stay with the command: a menu holds no room for them.
  */
 function tokenOffers(app: App, collectionId: string | null): TemplateOffer[] {
@@ -90,16 +88,15 @@ function createForToken(app: App, context: TokenCreationContext, offer: Template
     name: context.token.name,
     tokenImagePath: context.token.imagePath,
     from: context.from,
-    onLinked: context.onLinked,
   }), `Creating a statblock for ${context.token.name}`);
 }
 
-/** "Create statblock" for a token without one (token menu, asset card). */
+/** "Create statblock" for a token without one (asset card). */
 export function createStatblockEntry(app: App, context: TokenCreationContext): ContextMenuEntry | null {
   return createStatblockMenuEntry(tokenOffers(app, context.collectionId), (offer) => createForToken(app, context, offer));
 }
 
-/** The link dialog's "New statblock…" for its token. */
+/** The link dialog's "New statblock" for its token. */
 export function newStatblockOption(app: App, context: TokenCreationContext): NewStatblockOption {
   return {
     choices: tokenOffers(app, context.collectionId),

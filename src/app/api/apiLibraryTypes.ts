@@ -1,3 +1,5 @@
+import type { LookInput, LookSummary } from './apiLookTypes';
+
 /** A kind of statblock a game system writes ("Creature", "Hazard"), and the template it starts from. */
 export interface StatblockRoleSummary {
   readonly id: string;
@@ -39,6 +41,8 @@ export interface NewToken {
    * empty one left out, one the collection has already in its spelling (case and spaces aside), and each once.
    */
   readonly tags?: readonly string[];
+  /** Its ring and colour, which its placed tokens follow; left out, Atlas's default ring. See-through art in a ring gets vellum behind it, as in Create tokens. */
+  readonly look?: LookInput;
 }
 
 /** What to change on a library token; a field left out stays. */
@@ -50,6 +54,11 @@ export interface TokenChange {
   readonly statblockPath?: string;
   /** Tags that replace the token's own, taken as `create` takes them; left out, the token keeps its tags. */
   readonly tags?: readonly string[];
+  /**
+   * Its ring and colour, as `LookInput` says; `null`: none of its own, so Atlas's default ring. Its placed tokens follow
+   * them on every map, but for what was changed on a placed token itself.
+   */
+  readonly look?: LookInput | null;
 }
 
 /** A library token made by `libraryTokens.create` or changed by `libraryTokens.update`. */
@@ -69,6 +78,8 @@ export interface LibraryTokenSummary {
   readonly statblockPath?: string;
   /** Its tags, by the names the asset manager shows. */
   readonly tags: readonly string[];
+  /** Its own ring and colour, where it has one: its placed tokens follow them. */
+  readonly look?: LookSummary;
 }
 
 /** A circle over a picture, in fractions of the picture's side from its top-left corner. */
@@ -86,8 +97,8 @@ export interface TokenRing {
   readonly opening: PictureCircle;
   readonly outer: PictureCircle;
   /**
-   * The ring's own picture, as a URL a page can draw: laid over the square around `outer` it is the ring Atlas draws on
-   * the map, in the colour of a token that has no ring colour of its own.
+   * The ring's own picture, as a URL a page can draw: centred on `outer` and as wide, at its own proportions, it is the
+   * ring Atlas draws on the map, in the colour of a token that has no ring colour of its own.
    */
   readonly picture: string;
 }

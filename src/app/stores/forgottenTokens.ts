@@ -71,3 +71,27 @@ export function withoutTokens({ pastStates, futureStates }: Timeline, goes: (tok
     .filter(({ before, after }) => Object.keys(before).some((branch) => !same(before[branch], after[branch], DEPTHS[branch] ?? 0)));
   return { pastStates: kept(pastStates), futureStates: kept(futureStates) };
 }
+
+/**
+ * A history in which every step holds the tokens as `change` changes them, on both sides: what Atlas
+ * changes on placed tokens outside the GM's steps (the look a deleted library token's placements keep,
+ * the ring switch older versions read) stays when the GM undoes a step taken before. `change` answers
+ * for each token as a step holds it, null where it changes nothing.
+ */
+export function withTokensChanged({ pastStates, futureStates }: Timeline, change: (token: TokenEntity) => Partial<TokenEntity> | null): Timeline {
+  const changeObjects = once((objects) => {
+    if (!isRecord(objects)) return objects;
+    const { tokens }: SceneObjectRecords = objects;
+    const changed = Object.entries(tokens ?? {}).flatMap(([id, token]) => {
+      const changes = change(token);
+      return changes ? [[id, { ...token, ...changes }] as const] : [];
+    });
+    return changed.length === 0 ? objects : { ...objects, tokens: { ...tokens, ...Object.fromEntries(changed) } };
+  });
+  const side = (snapshot: HistorySnapshot): HistorySnapshot => {
+    const objects = changeObjects(snapshot.objects);
+    return objects === snapshot.objects ? snapshot : { ...snapshot, objects };
+  };
+  const changed = (timeline: readonly HistoryStep[]): HistoryStep[] => timeline.map(({ before, after }) => ({ before: side(before), after: side(after) }));
+  return { pastStates: changed(pastStates), futureStates: changed(futureStates) };
+}

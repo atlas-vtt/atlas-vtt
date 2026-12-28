@@ -36,7 +36,10 @@ $_stacked-rows: (header: 1, top: 2, side: 2, body: 3, footer: 4);
 /// @param {Length} $side-track - the sidebar's column (`auto`: as wide as the sidebar makes itself)
 /// @param {Length} $main-track - the column beside it
 /// @param {String} $container  - the container name the parts' stacking asks
-@mixin atlas-sidebar-dialog($side: start, $side-track: auto, $main-track: minmax(0, 1fr), $container: atlas-sidebar-dialog) {
+/// @param {Bool}   $footer-spans - the actions run under the sidebar too, across the whole window. That breaks the rule
+///   above on purpose, for the updates window only, whose footer carries links to all of Atlas (Fabian, 2026-12-23):
+///   its footer takes `atlas-sidebar-dialog-footer($spans: true)`, on the sidebar's tint.
+@mixin atlas-sidebar-dialog($side: start, $side-track: auto, $main-track: minmax(0, 1fr), $container: atlas-sidebar-dialog, $footer-spans: false) {
   display: grid;
   // The `top` row is empty, and takes no height, while the window does not stack.
   grid-template-rows: auto auto minmax(0, 1fr) auto;
@@ -47,7 +50,14 @@ $_stacked-rows: (header: 1, top: 2, side: 2, body: 3, footer: 4);
     background-color: transparent;
   }
 
-  @if $side == start {
+  @if $side == start and $footer-spans {
+    grid-template-columns: $side-track $main-track;
+    grid-template-areas:
+      'side header'
+      'side top'
+      'side body'
+      'footer footer';
+  } @else if $side == start {
     grid-template-columns: $side-track $main-track;
     grid-template-areas:
       'side header'
@@ -114,11 +124,21 @@ $_stacked-rows: (header: 1, top: 2, side: 2, body: 3, footer: 4);
   @include _glass-ground;
 }
 
-/// The actions at the foot of the column beside the sidebar.
-@mixin atlas-sidebar-dialog-footer($stack-below: null, $container: atlas-sidebar-dialog) {
+/// The actions at the foot of the column beside the sidebar; with `$spans`, under the sidebar too, on its tint (see
+/// `$footer-spans` of `atlas-sidebar-dialog`).
+@mixin atlas-sidebar-dialog-footer($stack-below: null, $container: atlas-sidebar-dialog, $spans: false) {
   @include atlas-modal-footer;
   @include atlas-sidebar-dialog-area(footer, $stack-below, $container);
-  @include _glass-ground;
+
+  @if $spans {
+    background: var(--background-secondary);
+
+    #{$_glass} & {
+      background-color: color-mix(in oklch, var(--background-secondary) 75%, transparent);
+    }
+  } @else {
+    @include _glass-ground;
+  }
 }
 
 /// The close button where the sidebar stands at the window's end: in the window's corner over the sidebar, out of

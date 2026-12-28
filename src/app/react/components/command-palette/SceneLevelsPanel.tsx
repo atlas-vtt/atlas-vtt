@@ -9,6 +9,7 @@ import { addLevel, changeLevel, startFloorPositioning, changeLevelBackground, de
 import { pickMapImage, type MapImagePickOptions } from '../levels/mapImagePicker';
 import { replaceMapImage } from '../levels/replaceMapImage';
 import { SceneLevelRow } from './SceneLevelRow';
+import { usePlayersFloors } from './usePlayersFloors';
 import { presentLevelInsteadOf } from '../../../services/presentedLevel';
 import { t } from '../../../i18n';
 
@@ -28,6 +29,7 @@ export function SceneLevelsPanel(): React.ReactElement {
   // A scene without levels shows the one level it would be given; the edits that need it make it.
   const shown = useMemo(() => levelsOrFirst({ levels, background }, t('levels.firstName')), [levels, background]);
   const several = shown.length > 1;
+  const forPlayers = usePlayersFloors(app, shown);
   const hasLevels = !!levels?.length;
 
   return (
@@ -69,6 +71,10 @@ export function SceneLevelsPanel(): React.ReactElement {
                 below: shown.slice(0, index).reverse().map((entry) => ({ id: entry.id, name: levelLabel(shown, entry) })),
                 onSees: (seenId, seen) => setLevelSees(store, level.id, seenId, seen),
                 onOpenArt: (open) => setLevelOpenArt(store, level.id, open),
+                players: forPlayers === null || levelBackground({ levels, background }, id) === null ? undefined : {
+                  floor: forPlayers[index]!,
+                  onChange: (may) => changeLevel(store, level.id, { onPlayersMap: may }),
+                },
               } : undefined}
             />
           );

@@ -33,7 +33,7 @@ const OWN_CONTROLS = 'a, button, input, textarea, select, summary, [role="button
 export function CreatureCard({ app, token, count, onCountChange, tabbable, position, setSize }: CreatureCardProps): React.JSX.Element {
   const picked = count !== 0;
   // The statblock shows the creature as its token looks, with or without its ring, as the DM screen does.
-  const art = useMemo((): TokenVitals[] => [{ name: token.name, imagePath: token.imagePath, showRing: token.showRing }], [token.name, token.imagePath, token.showRing]);
+  const art = useMemo((): TokenVitals[] => [{ name: token.name, imagePath: token.imagePath, showRing: token.showRing, assetId: token.id }], [token.id, token.name, token.imagePath, token.showRing]);
 
   const addOne = (card: HTMLElement): void => {
     const more = stepQuantity(count, 1);

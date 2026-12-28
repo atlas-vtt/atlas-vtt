@@ -39,6 +39,9 @@ vi.mock('../../../src/app/services/AssetThumbnailService', () => ({
 // The image workers have no Node build: vault images show without a thumbnail.
 vi.mock('../../../src/app/packages/components/asset-manager/vault-images/vaultImageThumbnails', () => ({
   VaultImageThumbnails: class {
+    peek = (): undefined => undefined;
+    hold = () => (): void => undefined;
+    reprioritize = (): void => undefined;
     load(): Promise<null> { return Promise.resolve(null); }
     dispose(): void {}
   },
@@ -134,9 +137,9 @@ describe('statblocks.sheet', () => {
     expect(socket(host)?.getAttribute('aria-expanded')).toBe('true');
     expect(await within(dialog).findByRole('button', { name: 'Bog Hag' })).not.toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'Lich' })).toBeNull();
-    // Nothing of a note: no linked tokens, no Ring switch.
+    // Nothing of a note: no linked tokens, no ring button.
     expect(within(dialog).queryByRole('list')).toBeNull();
-    expect(within(dialog).queryByRole('switch', { name: 'Ring' })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: /^Ring:/ })).toBeNull();
     expect(within(dialog).getAllByRole('radio').map((tab) => tab.textContent)).toEqual(['Tokens', 'Vault images']);
   });
 

@@ -8,7 +8,7 @@ export const view: Translation = {
   'view.zoomIn': 'Vergrößern',
   'view.zoomOut': 'Verkleinern',
   'view.pathCopied': 'Dateipfad in die Zwischenablage kopiert',
-  'view.rename': 'Umbenennen…',
+  'view.rename': 'Umbenennen',
   'view.reveal': 'Im Datei-Explorer zeigen',
   'view.splitDown': 'Nach unten teilen',
   'view.splitRight': 'Nach rechts teilen',

@@ -1,6 +1,6 @@
 /**
  * Fantasy Statblocks' statblocks as Atlas offers to take them over (§6.4),
- * from the file menu and the command palette: "Edit with an Atlas template…"
+ * from the file menu and the command palette: "Edit with an Atlas template"
  * gives a frontmatter statblock an Atlas template (`atlas-template` alone;
  * `layout:` and every value stay), "Copy into a new statblock" copies a
  * ```statblock fence into a new native note, with the template of the
@@ -106,14 +106,14 @@ function layoutRow(
 }
 
 /**
- * What "Edit with an Atlas template…" offers: the template of the note's own
+ * What "Edit with an Atlas template" offers: the template of the note's own
  * layout (`layoutRow`), then the roles' templates and, without the plugin, a
  * template of the note's own shape.
  */
 export function adoptionChoices(app: App, notePath: string, record: FrontmatterRecord, collectionId: string | null, doc: Document): StatblockChoice[] {
   const adopt = async (templateId: TemplateId): Promise<void> => {
     const outcome = await NoteFieldWriter.forApp(app).write(notePath, [templateKeyPatch(record, templateId)]);
-    const problem = outcome.conflicts.length ? 'the note\'s template changed meanwhile.' : outcome.problem;
+    const problem = outcome.problem ?? (outcome.conflicts.length ? 'the note\'s template changed meanwhile.' : null);
     if (problem) {
       showNotice(t('statblockEditor.changeFailedWhy', { problem }));
       return;
@@ -162,7 +162,7 @@ export function offerChoices(choices: readonly StatblockChoice[], place: MenuPla
   menu.showAtPosition({ x: place.x, y: place.y }, place.doc);
 }
 
-/** "Edit with an Atlas template…" for a frontmatter statblock of Fantasy Statblocks. */
+/** "Edit with an Atlas template" for a frontmatter statblock of Fantasy Statblocks. */
 export async function offerFsAdoption(app: App, file: TFile, place: MenuPlace): Promise<void> {
   const record = cachedFrontmatter(app, file) ?? {};
   const [{ collectionId }] = await Promise.all([resolveCollectionContext(app, file.path, null), libraryLoaded(TemplateLibrary.forApp(app))]);

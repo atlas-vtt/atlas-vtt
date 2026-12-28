@@ -5,8 +5,12 @@ import { lightingPicture, tokensPicture } from '../../src/app/pixi/picture/viewP
 import { bareMapView } from '../helpers/bareMapView';
 import { picturesOf, playersFrame } from '../helpers/pictures';
 import { FRAME } from '../mocks/playerFrameSource';
+import { frameView } from '../../src/app/services/playerFrameDemand';
 
 const SETTINGS = { showTokenNameplates: true } as never;
+const { rect } = frameView(FRAME);
+/** The world the frame shows, which tells the tokens' HUDs that reach into it. */
+const FRAME_BOX = { minX: rect.x, minY: rect.y, maxX: rect.x + rect.width, maxY: rect.y + rect.height };
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -58,13 +62,13 @@ describe('a players\' frame and the lighting', () => {
   it('hides tokens by the frame\'s sight', () => {
     const { pictures, isSeen, getPlayerViewLayers } = harness();
     pictures.capture(playersFrame(FRAME, { settings: SETTINGS, sight: isSeen }), () => undefined);
-    expect(getPlayerViewLayers).toHaveBeenCalledWith(SETTINGS, isSeen);
+    expect(getPlayerViewLayers).toHaveBeenCalledWith(SETTINGS, isSeen, FRAME_BOX);
   });
 
   it('hides nothing by sight in a frame without one', () => {
     const { pictures, getPlayerViewLayers } = harness();
     pictures.capture(playersFrame(FRAME, { settings: SETTINGS }), () => undefined);
-    expect(getPlayerViewLayers).toHaveBeenCalledWith(SETTINGS, undefined);
+    expect(getPlayerViewLayers).toHaveBeenCalledWith(SETTINGS, undefined, FRAME_BOX);
   });
 });
 

@@ -18,6 +18,8 @@ describe('TokenRenderer ring updates', () => {
       spriteFactory: { createTokenRing },
       downedTokenOverlay: { refresh: vi.fn() },
       overlays: { refresh: vi.fn() },
+      boxes: { drawn: vi.fn() },
+      uiManager: { tokensChanged: vi.fn() },
       store: {
         getState: () => ({
           tokenSettings: {
@@ -34,7 +36,6 @@ describe('TokenRenderer ring updates', () => {
           },
         }),
       },
-      tokenRings: {} as Record<string, Graphics>,
     });
 
     (TokenRenderer.prototype as any).updateTokenRing.call(
@@ -46,7 +47,6 @@ describe('TokenRenderer ring updates', () => {
     );
 
     expect(createTokenRing).toHaveBeenCalledWith(tokenGroup, '#00ff99', 168);
-    expect(harness.tokenRings.tokenA).toBe(createdRing);
     expect(updateInstanceBadge).toHaveBeenCalledWith(tokenGroup, 2, 168, true);
   });
 

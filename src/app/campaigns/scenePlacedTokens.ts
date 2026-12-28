@@ -1,6 +1,7 @@
 import { TFile, type App } from 'obsidian';
 import type { PlacedFace } from './campaignParty';
 import { isRecord } from '../utils/guards';
+import { readTokenLook } from '../tokenLooks/readLook';
 
 /** The most tokens read from one scene file. */
 const MAX_TOKENS = 2000;
@@ -23,7 +24,9 @@ function readToken(value: unknown): PlacedFace[] {
   if (imagePath === undefined) return [];
   const assetId = text(value.assetId);
   const ringColor = typeof value.ringColor === 'string' && COLOUR.test(value.ringColor) ? value.ringColor : undefined;
-  return [{ imagePath, ...(assetId !== undefined && { assetId }), ...(ringColor !== undefined && { ringColor }) }];
+  const look = readTokenLook(value.look);
+  const showRing = typeof value.showRing === 'boolean' ? value.showRing : undefined;
+  return [{ imagePath, ...(assetId !== undefined && { assetId }), ...(ringColor !== undefined && { ringColor }), ...(look !== undefined && { look }), ...(showRing !== undefined && { showRing }) }];
 }
 
 /** The tokens a scene file places, as far as faces need them; none for a file that cannot be read. */

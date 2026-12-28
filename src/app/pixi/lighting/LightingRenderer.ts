@@ -145,6 +145,7 @@ export class LightingRenderer implements SceneLightingView {
   private readonly spots = new SceneSpots();
   private readonly gmSpots = new SceneSpots(GM_SIGHT_POLICY);
   private reaches: LightReach[] = [];
+  private keys: readonly string[] = [];
   private sight: Sight = SEES_ALL;
   /** The zones of the scene as the rules read them, and the ambient light made of them and the scene's lighting. */
   private zones: readonly AmbientZone[] = [];
@@ -202,6 +203,7 @@ export class LightingRenderer implements SceneLightingView {
       fadeMs: deps.roofFadeMs ?? (prefersReducedMotion(deps.app.canvas) ? 0 : MOTION_SLOW_MS),
       onReady: () => this.run(() => this.update(deps.store.getState())),
       guard: (work) => this.run(work),
+      ...(deps.paceStamps && { paceStamps: true }),
     }) : null;
     renderer.canvas.addEventListener('webglcontextlost', this.onContextLost);
     this.layer.zIndex = LIGHTING_Z_INDEX;
@@ -227,6 +229,7 @@ export class LightingRenderer implements SceneLightingView {
   currentSight(): Sight { return this.sight; }
   sightIsCurrent(): boolean { return !this.isEnabled() || this.lastScene !== null; }
   lightReaches(): LightReach[] { return this.reaches; }
+  lightKeys(): readonly string[] { return this.keys; }
   /** The scene's lighting as the rules read it: with its zones when it has any, the same object while both stay. */
   ambientLight(): AmbientLight {
     const { lighting } = this.deps.store.getState();
@@ -448,6 +451,7 @@ export class LightingRenderer implements SceneLightingView {
   /** A model built anew: its sight and reaches are the view's, and what the tokens now see is recorded. */
   private takeModel({ walls, lights, reaches, sight, gmSight = sight, explored, zones, ambient }: SceneModel, state: LightingState, bounds: MapBounds): SceneWithoutLook {
     this.reaches = reaches;
+    this.keys = lights.map(({ key }) => key);
     this.sight = sight;
     this.zones = ambient.zones ?? [];
     this.sightChanged = true;

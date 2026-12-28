@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockAccess, playerAccess } from '../../../../src/app/online/gm/book/playerAccess';
+import { blockAccess, hiddenReads, playerAccess, playersBlock } from '../../../../src/app/online/gm/book/playerAccess';
 import { renameFieldKey } from '../../../../src/app/statblocks/model/fieldOps';
 import type { StatblockTemplate, TemplateBlock, TemplateField } from '../../../../src/app/statblocks/model/templateTypes';
 import { MARSH_CREATURE } from '../../../fixtures/statblockTemplateFixtures';
@@ -58,24 +58,48 @@ describe('what a player may do with a field of their own statblock', () => {
 });
 
 describe('what a player may do with what a block shows', () => {
-  it('hides a block whose text reads a hidden field anywhere, but not for its condition', () => {
+  it('hides a block whose own text reads a hidden field, but not for its condition', () => {
     const set = template({ notes: 'hidden' });
     const reading: TemplateBlock[] = [
       { id: 'p1', type: 'stat', field: 'speed', look: 'run-in', pattern: '{speed} ({notes})' },
       { id: 'p2', type: 'title', field: 'name', level: 2, pattern: '{name}[ {notes}]' },
       { id: 'p3', type: 'line', fields: ['size'], pattern: '{size} {=notes * 2}' },
-      { id: 'p4', type: 'stat', field: 'speed', look: 'run-in', whenEmpty: 'fallback', fallback: '{notes}' },
-      { id: 'p5', type: 'stat', field: 'hp', look: 'run-in', rollFrom: 'notes' },
-      { id: 'p6', type: 'scores', field: 'stats', orientation: 'row', columns: [{ label: 'Mod', formula: 'value + notes' }] },
-      { id: 'p7', type: 'scores', field: 'stats', orientation: 'row', columns: [{ label: 'Save', field: 'notes' }] },
-      { id: 'p8', type: 'entries', field: 'actions', introField: 'notes' },
-      { id: 'p9', type: 'tags', field: 'languages', look: 'comma', whenEmpty: 'fallback', fallback: '{secret}' },
-      { id: 'pa', type: 'metric', fields: ['ac'], whenEmpty: 'fallback', fallback: '{notes}' },
-      { id: 'tabs0002', type: 'tabs', blocks: [{ id: 'tab00000', type: 'section', heading: 'A', blocks: [{ id: 'lst00000', type: 'entries', field: 'actions', introField: 'notes' }] }] },
     ];
     for (const block of reading) expect(blockAccess(set, block), block.id).toBe('hidden');
+    for (const block of reading) expect(hiddenReads(set, block), block.id).toEqual({ keys: ['notes'], whole: true });
     expect(blockAccess(set, { id: 'c1', type: 'stat', field: 'speed', look: 'run-in', showWhen: { field: 'notes', is: 'present' } })).toBe('edit');
     expect(blockAccess(template(), reading[0]!)).toBe('read');
+  });
+
+  it('shows a block without the parts that read a hidden field where it reads whole without them', () => {
+    const set = template({ notes: 'hidden' });
+    const mod = { label: 'Mod', formula: 'floor((value - 10) / 2)' };
+    const parts: [TemplateBlock, object][] = [
+      [{ id: 'p4', type: 'stat', field: 'speed', look: 'run-in', whenEmpty: 'fallback', fallback: '{notes}' }, { fallback: undefined, whenEmpty: undefined }],
+      [{ id: 'p5', type: 'stat', field: 'hp', look: 'run-in', rollFrom: 'notes' }, { rollFrom: undefined }],
+      [{ id: 'p6', type: 'scores', field: 'stats', orientation: 'row', columns: [mod, { label: 'Save', formula: 'value + notes' }] }, { columns: [mod] }],
+      [{ id: 'p7', type: 'scores', field: 'stats', orientation: 'row', columns: [{ label: 'Save', field: 'notes' }] }, { columns: [] }],
+      [{ id: 'p8', type: 'entries', field: 'actions', introField: 'notes' }, { introField: undefined }],
+      [{ id: 'pa', type: 'metric', fields: ['ac'], whenEmpty: 'fallback', fallback: '{notes}' }, { fallback: undefined, whenEmpty: undefined }],
+      [
+        { id: 'tabs0002', type: 'tabs', blocks: [{ id: 'tab00000', type: 'section', heading: 'A', blocks: [{ id: 'lst00000', type: 'entries', field: 'actions', introField: 'notes' }] }] },
+        { blocks: [{ id: 'tab00000', type: 'section', heading: 'A', blocks: [{ id: 'lst00000', type: 'entries', field: 'actions' }] }] },
+      ],
+    ];
+    for (const [block, left] of parts) {
+      expect(playersBlock(set, block), block.id).toEqual({ ...block, ...left });
+      expect(blockAccess(set, block), block.id).toBe('edit');
+      expect(hiddenReads(set, block), block.id).toEqual({ keys: ['notes'], whole: false });
+      expect(playersBlock(template(), block), block.id).toEqual(block);
+    }
+  });
+
+  it('has nothing to say of a block that reads nothing hidden, or that the GM hid itself', () => {
+    const set = template({ notes: 'hidden', speed: 'hidden', ac: 'hidden' });
+    expect(hiddenReads(set, { id: 'h1', type: 'text', field: 'notes' }).keys).toEqual([]);
+    expect(hiddenReads(set, { id: 'h2', type: 'stat', field: 'speed', look: 'run-in', pattern: '{speed} {notes}' }).keys).toEqual([]);
+    expect(hiddenReads(set, { id: 'h3', type: 'stat', field: 'hp', look: 'run-in' }).keys).toEqual([]);
+    expect(hiddenReads(set, { id: 'h4', type: 'metric', fields: ['ac', 'hp'] }).keys).toEqual([]);
   });
 
   it('lets a player change a Title, Line or Stat only where it shows one field\'s own value', () => {

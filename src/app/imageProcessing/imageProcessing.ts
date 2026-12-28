@@ -3,7 +3,7 @@ import { fittingCanvas, learnCanvasLimit } from './canvasLimit';
 import { BAND_FORMATS, BAND_MAX_PIXELS, bandDecodable, DECODED_MAX_PIXELS, DECODER_MAX_SIDE, decodable, holdsDecoded, scaledJpegDecodeSize, sourcePixelsWithin } from './decodeLimits';
 import type { BandUnsupportedReason } from './band/bandTypes';
 import { unsupportedMessage } from './band/unsupportedMessage';
-import type { FramePlacement, ImageJob, ImageJobResult, ImageLayout, ScaleDown, ThumbnailSpec } from './imageJob';
+import type { ArtSurface, FrameBackdrop, FramePlacement, ImageJob, ImageJobResult, ImageLayout, ScaleDown, SurfaceMasks, ThumbnailSpec } from './imageJob';
 import { imageHeader, type ImageHeader } from './imageDimensions';
 import { withDecodedImage } from './imageElement';
 import { fitSize, vectorRasterSize, type Size } from './imageLayout';
@@ -12,7 +12,7 @@ import ImageWorker from './imageWorker?worker&inline';
 import { DESKTOP_BUDGETS, imageWorkerCount } from '../platform/deviceBudgets';
 import { deviceProfile } from '../platform/deviceProfile';
 
-export type { FramePlacement, ThumbnailSpec, ImageJobResult as ProcessedImage } from './imageJob';
+export type { ArtSurface, FrameBackdrop, FramePlacement, SurfaceMasks, ThumbnailSpec, ImageJobResult as ProcessedImage } from './imageJob';
 
 /**
  * Image conversion for imports: decoding, scaling and encoding run in a
@@ -144,6 +144,17 @@ function jobCost(size: Size | null): number | undefined {
   return size ? size.width * size.height * 4 * 2 : undefined;
 }
 
+/**
+ * Bytes per source pixel a job that keys out paper or reads a cut-out holds besides: the cut-out copy and its
+ * pixels (4 + 4), and the key's distances, states, queue and coverage (1 + 1 + 4 + 4).
+ */
+const KEY_BYTES_PER_PIXEL = 18;
+
+function keyCost(layout: ImageLayout, size: Size): number {
+  const keys = layout.kind === 'surface' || (layout.kind !== 'fit' && (layout.keyPaper === true || (layout.kind === 'frame' && layout.holdSubject === true)));
+  return keys ? size.width * size.height * KEY_BYTES_PER_PIXEL : 0;
+}
+
 /** What the worker decodes of a source: a JPEG's smaller size only where `ImageDecoder` exists (not in WebKit), else all of it. */
 function decodedSize(header: ImageHeader | null, scaledDecode: ImageJob['scaledDecode']): Size | null {
   return scaledDecode && typeof ImageDecoder !== 'undefined' ? scaledDecode.decoded : header;
@@ -204,8 +215,8 @@ async function process(source: Blob, job: Omit<ImageJob, 'source'>, options: Pro
   const decoded = decodedSize(header, scaledDecode);
   if (header && decoded && !holdsDecoded(decoded, imageSourceBytes)) throw new ImageTooLargeError(header, header.format, sourcePixelsWithin(imageSourceBytes));
   // A band decode holds the file's bytes, an eighth of the image and the decoder's rows: far less than a decode.
-  const cost = band ? source.size + (jobCost({ width: Math.ceil(header!.width / 8), height: Math.ceil(header!.height / 8) }) ?? 0) : jobCost(decoded);
-  const run: ImageJobOptions = { signal: options.signal, background: options.background ?? false, cost };
+  const cost = band ? source.size + (jobCost({ width: Math.ceil(header!.width / 8), height: Math.ceil(header!.height / 8) }) ?? 0) : decoded && (jobCost(decoded) ?? 0) + keyCost(job.layout, decoded);
+  const run: ImageJobOptions = { signal: options.signal, background: options.background ?? false, cost: cost ?? undefined };
   const withCopies = { ...job, thumbnail: options.thumbnail, preview: options.preview, sourcePreview: options.sourcePreview, webpOnly: options.webpOnly, band };
   // One pool for both attempts: after unload it refuses the fallback and frees its bitmap
   const workers = workerPool();
@@ -217,7 +228,7 @@ async function process(source: Blob, job: Omit<ImageJob, 'source'>, options: Pro
     return afterEarlierRasters(async () => {
       options.signal?.throwIfAborted();
       const { bitmap, scaledDown } = await rasterize(source, job.layout);
-      const result = await workers.run({ ...withCopies, source: bitmap }, { ...run, cost: jobCost(bitmap), transfer: [bitmap] });
+      const result = await workers.run({ ...withCopies, source: bitmap }, { ...run, cost: (jobCost(bitmap) ?? 0) + keyCost(job.layout, bitmap), transfer: [bitmap] });
       return scaledDown && !result.scaledDown ? { ...result, scaledDown } : result;
     });
   }
@@ -251,12 +262,31 @@ export interface FrameOptions extends ProcessOptions {
   minSize: number;
   maxSize: number;
   quality: number;
+  /** Fills the frame behind the image, so the result is opaque. */
+  backdrop?: FrameBackdrop | undefined;
+  /** Cuts opaque art out of the plain paper around it first. */
+  keyPaper?: boolean | undefined;
+  /** Replaces a crop that would cut cut-out art by one that holds all of it. */
+  holdSubject?: boolean | undefined;
 }
 
-/** A square picture of `source` placed in a frame, encoded (`imageEncoder.ts`); areas it does not cover stay transparent. */
+/** A square picture of `source` placed in a frame, encoded (`imageEncoder.ts`); areas it does not cover stay transparent unless a backdrop fills them. */
 export function renderFramedImage(source: Blob, placement: FramePlacement, options: FrameOptions): Promise<ImageJobResult> {
-  const { minSize, maxSize, quality } = options;
-  return process(source, { layout: { kind: 'frame', placement, minSize, maxSize }, quality }, options);
+  const { minSize, maxSize, quality, backdrop, keyPaper, holdSubject } = options;
+  const layout: ImageLayout = { kind: 'frame', placement, minSize, maxSize, ...(backdrop && { backdrop }), ...(keyPaper && { keyPaper }), ...(holdSubject && { holdSubject }) };
+  return process(source, { layout, quality }, options);
+}
+
+/** The vellum behind `source` as a picture of its own (`vellumRender.ts`), without the art. */
+export function renderVellumImage(source: Blob, layout: Omit<Extract<ImageLayout, { kind: 'vellum' }>, 'kind'>, quality: number, options: Pick<ProcessOptions, 'signal' | 'background'> = {}): Promise<ImageJobResult> {
+  return process(source, { layout: { kind: 'vellum', ...layout }, quality }, options);
+}
+
+/** What `source` shows through, and a copy of it at most `maxSize` a side, cut out of its paper where it was on paper (`readSurface`). */
+export async function readArtSurface(source: Blob, maxSize: number, options: Pick<ProcessOptions, 'signal' | 'background'> = {}): Promise<{ surface: ArtSurface; copy: Blob; masks: SurfaceMasks }> {
+  const { image, surface, masks } = await process(source, { layout: { kind: 'surface', maxSize }, quality: IMAGE_PRESETS.token.quality }, options);
+  if (!masks) throw new Error('The image workers read no mask of the art.');
+  return { surface: surface ?? 'opaque', copy: image, masks };
 }
 
 /** `source` with its longer side at most `spec.size` pixels, as the bytes of a derived file: WebP, or PNG where the platform encodes no WebP. */

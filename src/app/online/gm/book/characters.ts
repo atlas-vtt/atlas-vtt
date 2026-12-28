@@ -3,6 +3,7 @@ import type { PlacedTokenSource } from '../../../characters/playerCharacters';
 import type { ResourceDefinition, ResourceValue } from '../../../resources/resourceTypes';
 import { tokenFace, type TokenFace } from '../../../services/playerRollSource';
 import type { TokenEntity } from '../../../types';
+import { LIBRARY_PREFIX, type LibraryCharacter } from '../offMap/libraryCharacter.ts';
 import type { BookScene } from './bookScene.ts';
 import { UNPLACED_PREFIX } from './BookShelf.ts';
 
@@ -37,11 +38,14 @@ export interface PlayedCharacter {
 
 /** Who owns the tokens and who is at the table, and how a token becomes a sheet. */
 export interface CharacterInputs {
-  ownerOf(tokenId: string): string | undefined;
+  /** Who a token is given to, in the shared scene or (`placed`: what it was placed from) in none. */
+  ownerOf(tokenId: string, placed?: PlacedTokenSource): string | undefined;
   /** Whether the table still knows the player. */
   isKnown(player: string): boolean;
-  /** The sheet of a token for its own player, with its statblock note, or null when none can be made of it. `face`: the token as the players' frame shows it, else as the scene holds it. */
-  sheet(face: TokenFace, token: TokenEntity, statblockPath: string | null): BookCharacter | null;
+  /** The sheet of a token for its own player, with its statblock note, or null when none can be made of it. `face`: the token as the players' frame shows it, else as the scene holds it; `definitions`: its resources where they are not the scene's. */
+  sheet(face: TokenFace, token: TokenEntity, statblockPath: string | null, definitions?: readonly ResourceDefinition[]): BookCharacter | null;
+  /** The characters the campaign gives a player, as their library tokens hold them (`libraryCharacter`), whether a scene has shown them or not. */
+  library?(player: string): readonly LibraryCharacter[];
   /** The statblock note the library token a placed token came from links, or null. */
   libraryStatblock(placed: PlacedTokenSource): string | null;
 }
@@ -66,8 +70,10 @@ export const characterKeyOf = (token: TokenEntity): string => token.assetId ?? `
  * theirs in the scene all the same. Such a token is read as the scene holds it, for its own player
  * alone; what others read of a character (`shownName`) is only what the frame showed them.
  * A character stays its player's for the table while the shared scene holds none of their tokens
- * (another scene), with the sheet it last had. It ends when its token is in the shared scene and
- * no longer theirs (the GM gave it to someone else or took it back), when the table no longer
+ * (another scene, or none is shared), with the look its token last had and its numbers as the GM's
+ * library has them by then (`fromLibrary`): a rest or an edit of the GM's reaches the sheet, scene or
+ * no scene. It ends when the GM gives it to
+ * someone else or takes it back, whatever scene is shown (`release`), when the table no longer
  * knows the player, or when they play another character.
  * A book is open to one player at a time: a token of a library token someone else plays is passed
  * over, so two players never read one book.
@@ -76,6 +82,8 @@ export class Characters {
   private readonly played = new Map<string, PlayedCharacter>();
   /** The name the players' frame last showed each character's token by, by the character's key. */
   private readonly shownAs = new Map<string, string>();
+  /** The resources each character's token last held in a shared scene, by the character's key. */
+  private readonly lastHeld = new Map<string, Readonly<Record<string, ResourceValue>>>();
   /** The token each player chose to play, by GM id, until they choose another. */
   private readonly chosen = new Map<string, string>();
 
@@ -88,6 +96,11 @@ export class Characters {
     if (this.chosen.get(player) === tokenId) return false;
     this.chosen.set(player, tokenId);
     return true;
+  }
+
+  /** Every player who plays a character now, with it. */
+  playedBy(): { player: string; character: PlayedCharacter }[] {
+    return [...this.played].map(([player, character]) => ({ player, character }));
   }
 
   /** Every character played now. */
@@ -129,16 +142,63 @@ export class Characters {
     this.played.set(player, { ...character, sheet: { ...character.sheet, resources }, drawnWith });
   }
 
+  /** Whoever the GM's list no longer gives their character, or who is no longer at the table, plays it no more. */
+  release(inputs: Pick<CharacterInputs, 'ownerOf' | 'isKnown'>): void {
+    for (const [player, { tokenId, placed }] of [...this.played]) if (!inputs.isKnown(player) || inputs.ownerOf(tokenId, placed) !== player) this.played.delete(player);
+    for (const player of [...this.chosen.keys()]) if (!inputs.isKnown(player)) this.chosen.delete(player);
+  }
+
+  /**
+   * Reads from the library who has no token in the shared scene (`tokens`; none without a scene). Each
+   * of `players` who plays nobody yet is given a character the campaign gave them, until a token of
+   * theirs is in a shared scene (`update`); one given so is read anew, and goes with the campaign's
+   * gift. A character read from a scene before keeps its token's look and takes the library's numbers.
+   */
+  fromLibrary(players: Iterable<string>, inputs: Pick<CharacterInputs, 'sheet' | 'library'>, tokens: BookScene['tokens'] = {}): void {
+    for (const player of players) {
+      const held = this.played.get(player);
+      if (held !== undefined && !held.tokenId.startsWith(LIBRARY_PREFIX)) {
+        if (tokens[held.tokenId] === undefined) this.played.set(player, this.withLibraryNumbers(held, inputs.library?.(player) ?? [], inputs));
+        continue;
+      }
+      this.played.delete(player);
+      for (const entry of inputs.library?.(player) ?? []) {
+        const { collection, definitions } = entry;
+        const key = characterKeyOf(entry.token);
+        const token = this.withLastHeld(key, entry);
+        const statblockPath = token.kind === 'character' ? token.statblockPath ?? null : null;
+        const sheet = this.playersOf(key).length > 0 ? null : inputs.sheet(tokenFace(token), token, statblockPath, definitions);
+        if (sheet === null) continue;
+        this.played.set(player, {
+          collection, key, imagePath: token.imagePath, tokenId: token.id, placed: placedOf(token), sheet, shownName: this.shownAs.get(key) ?? null, statblockPath,
+          drawnWith: { definitions, resources: token.resources },
+        });
+        break;
+      }
+    }
+  }
+
+  /** A character whose token no shared scene holds now, with its numbers as the library has them; as it was where the library has none of it. */
+  private withLibraryNumbers(held: PlayedCharacter, library: readonly LibraryCharacter[], inputs: Pick<CharacterInputs, 'sheet'>): PlayedCharacter {
+    const entry = library.find(({ token }) => characterKeyOf(token) === held.key);
+    if (entry === undefined) return held;
+    const token = this.withLastHeld(held.key, entry);
+    const sheet = inputs.sheet(tokenFace(token), token, held.statblockPath, entry.definitions);
+    return sheet === null ? held : { ...held, sheet: { ...held.sheet, resources: sheet.resources }, drawnWith: { definitions: entry.definitions, resources: token.resources } };
+  }
+
+  /** The library's token of a character; a number no campaign keeps is what its token last held in a shared scene, not where the statblock starts it. */
+  private withLastHeld(key: string, { token, starting }: LibraryCharacter): TokenEntity {
+    const last = Object.entries(this.lastHeld.get(key) ?? {}).filter(([resource]) => starting.has(resource) || token.resources?.[resource] === undefined);
+    return last.length === 0 ? token : { ...token, resources: { ...token.resources, ...Object.fromEntries(last) } };
+  }
+
   /**
    * Reads the shared scene: who plays which character now. With `only`, the characters of those
    * players alone are read again (nothing else in the scene changed for the others).
    */
   update(scene: BookScene, inputs: CharacterInputs, only?: ReadonlySet<string>): void {
-    for (const [player, character] of [...this.played]) {
-      const givenAway = Object.hasOwn(scene.tokens, character.tokenId) && inputs.ownerOf(character.tokenId) !== player;
-      if (givenAway || !inputs.isKnown(player)) this.played.delete(player);
-    }
-    for (const player of [...this.chosen.keys()]) if (!inputs.isKnown(player)) this.chosen.delete(player);
+    this.release(inputs);
     const holders = new Map([...this.played].map(([player, character]) => [character.key, player]));
     const owned = Object.keys(scene.tokens).filter((tokenId) => {
       const owner = inputs.ownerOf(tokenId);
@@ -184,6 +244,7 @@ export class Characters {
         if (before !== undefined) holders.delete(before.key);
         holders.set(key, owner);
         if (seen !== undefined) this.shownAs.set(key, sheet.name);
+        this.lastHeld.set(key, token.resources ?? {});
         const drawnWith = { definitions: scene.resources, resources: token.resources };
         this.played.set(owner, {
           collection: scene.collection, key, imagePath, tokenId, placed: placedOf(token), sheet, shownName: this.shownAs.get(key) ?? null, statblockPath, drawnWith,
@@ -192,4 +253,9 @@ export class Characters {
       }
     }
   }
+}
+
+/** Whether two lists of the names the characters are shown by, in the players' order, read the same. */
+export function sameNames(a: ReadonlyMap<string, string | null>, b: ReadonlyMap<string, string | null>): boolean {
+  return a.size === b.size && [...a].every(([player, name]) => b.get(player) === name);
 }

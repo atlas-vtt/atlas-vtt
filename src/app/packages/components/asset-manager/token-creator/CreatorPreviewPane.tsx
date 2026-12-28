@@ -9,6 +9,8 @@ import { t, tPointer } from '../../../../i18n';
 interface CreatorPreviewPaneProps {
   mode: CreatorMode;
   previews: ReturnType<typeof useTokenPreviews>;
+  /** The formats it takes, named where nothing is added yet. */
+  formats: string;
   /** Saving: the previews stay in view and take no input. */
   inert: boolean;
   /** Which previews are still to be saved is not known yet: none is shown until it is. */
@@ -16,7 +18,7 @@ interface CreatorPreviewPaneProps {
 }
 
 /** The creator's previews, or what to add while it holds none. */
-export function CreatorPreviewPane({ mode, previews, inert, settling }: CreatorPreviewPaneProps): React.JSX.Element {
+export function CreatorPreviewPane({ mode, previews, formats, inert, settling }: CreatorPreviewPaneProps): React.JSX.Element {
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const count = previews.previews.length;
   return (
@@ -26,6 +28,7 @@ export function CreatorPreviewPane({ mode, previews, inert, settling }: CreatorP
           <div className="atlas-token-creator__empty-icon"><ImageIcon /></div>
           <h3>{t(`creator.${mode}.none`)}</h3>
           <p>{tPointer('creator.emptyHint')}</p>
+          <p className="atlas-token-creator__formats">{formats}</p>
         </div>
       ) : (
         <PreviewGrid

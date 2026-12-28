@@ -296,7 +296,11 @@ export interface RequestUrlParam {
   body?: string;
 }
 
-export async function requestUrl(_params: RequestUrlParam): Promise<any> {
+/** What a test answers Obsidian's requests with; unset, every request fails as it does without a network. */
+export const requests: { answer: ((params: RequestUrlParam) => Promise<{ status: number; json: unknown }>) | null } = { answer: null };
+
+export async function requestUrl(params: RequestUrlParam): Promise<any> {
+  if (requests.answer !== null) return requests.answer(params);
   throw new Error('requestUrl not mocked in tests');
 }
 
@@ -425,6 +429,7 @@ export function getFrontMatterInfo(content: string): { exists: boolean; frontmat
 
 export class Modal {
   app: unknown;
+  containerEl: HTMLElement = document.createElement('div');
   contentEl: HTMLElement;
   modalEl: HTMLElement;
   titleEl: HTMLElement;
@@ -749,6 +754,7 @@ export class MenuItem {
   setIcon(icon: string | null): this { this.icon = icon; return this; }
   setChecked(checked: boolean | null): this { this.checked = checked; return this; }
   setSection(_section: string): this { return this; }
+  setIsLabel(_isLabel: boolean): this { return this; }
   onClick(handler: (event: MouseEvent | KeyboardEvent) => unknown): this { this.handler = handler; return this; }
 }
 

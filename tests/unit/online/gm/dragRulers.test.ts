@@ -177,18 +177,13 @@ describe('whose pointer holds a drag, as players get it', () => {
 describe('dragRulerPaths', () => {
   const state = scene([token('a', { x: 300, y: 40, size: 1.5 }), token('b', { x: 105, y: 105 })]);
 
-  it('measures a player\'s drag from the cell it was taken from to the one the token would land on', () => {
-    // A 2×2 token snaps to where cells meet.
-    expect(dragRulerPaths(state, null, new Map([['a', { x: 70, y: 70 }]]))).toEqual(new Map([['a', [{ x: 70, y: 70 }, { x: 280, y: 70 }]]]));
+  it('gives a player\'s drag as its way, corners and all, of tokens the scene has', () => {
+    const way = [{ x: 70, y: 70 }, { x: 280, y: 70 }, { x: 280, y: 210 }];
+    expect(dragRulerPaths(state, null, new Map([['a', way], ['gone', way]]))).toEqual(new Map([['a', way]]));
   });
 
   it('leaves out a drag that has not left its cell, and keeps the GM\'s own ruler as Atlas measures it', () => {
     const gm = { tokenId: 'a', points: [{ x: 0, y: 0 }, { x: 1, y: 2 }] };
-    expect(dragRulerPaths(state, gm, new Map([['b', { x: 100, y: 110 }]]))).toEqual(new Map([['a', gm.points]]));
-  });
-
-  it('does not snap where tokens do not', () => {
-    const free = { ...state, grid: { ...GRID, snapToGrid: false } };
-    expect(dragRulerPaths(free, null, new Map([['b', { x: 10, y: 20 }]]))).toEqual(new Map([['b', [{ x: 10, y: 20 }, { x: 105, y: 105 }]]]));
+    expect(dragRulerPaths(state, gm, new Map([['b', [{ x: 105, y: 105 }, { x: 105, y: 105 }]], ['a', [{ x: 5, y: 5 }, { x: 75, y: 5 }]]]))).toEqual(new Map([['a', gm.points]]));
   });
 });

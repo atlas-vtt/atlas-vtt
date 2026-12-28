@@ -4,7 +4,9 @@ import { ObsidianMenuDropdown } from '../ObsidianMenuDropdown';
 import { UNIT_OPTIONS } from '../collection-settings/GridMeasurementTab';
 import type { AtlasView } from '../../../atlas-view';
 import { GRID_UNIT_TYPES, unitHolder, type UnitHolder } from '../../../gameSystems/mapUnitChange';
+import { ruleModeOf } from '../../../grid/measurementFormat';
 import { setMapUnitType } from '../../../services/mapUnits';
+import { needsDistance } from './SceneRulerRow';
 import { useSceneMeasurement } from './useSceneMeasurement';
 import type { GridUnitType } from '../../../types/collectionSettingsTypes';
 import { runInBackground } from '../../../utils/backgroundTask';
@@ -28,16 +30,17 @@ export function MapUnitRow({ view }: { view: AtlasView | null }): React.ReactEle
   const scene = useSceneMeasurement(view);
   if (!view || !scene) return null;
   const { measurement } = scene;
-  // Range bands name distances; there is no unit to choose.
-  if (measurement.mode === 'abstract') return null;
   const holder = unitHolder(scene.rules);
-  if (holder === null) return null;
+  // Rules in range bands show their unit nowhere: a scene that measures names its own (`SceneUnitNameRow`).
+  if (holder === null || (holder !== 'grid' && ruleModeOf(measurement) === 'abstract')) return null;
+  const disabledReason = needsDistance(measurement);
   const store = view.atlasStore;
 
   return (
-    <SettingRow label={t('grid.unit')} hint={HINTS[holder]}>
+    <SettingRow label={t('grid.unit')} hint={HINTS[holder]} disabledReason={disabledReason}>
       <ObsidianMenuDropdown
         className="atlas-setting-dropdown"
+        disabled={disabledReason !== undefined}
         value={measurement.unitType}
         options={holder === 'grid' ? GRID_UNIT_OPTIONS : UNIT_OPTIONS}
         onChange={(value) => {

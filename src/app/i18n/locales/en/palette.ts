@@ -38,7 +38,7 @@ export const palette = {
   'palette.sceneLevels': 'Scene levels',
   'palette.positionFloor': 'Position floor',
   'palette.replaceMapImage': 'Replace map image',
-  'palette.searchPlaceholder': 'Search commands…',
+  'palette.searchPlaceholder': 'Search commands',
   'palette.openPlayerWindow': 'Open Player Window',
   'palette.sendMapToPlayerView': 'Send Current Map to Player View',
   'palette.showMapInPlayerWindow': 'Show Current Map in Local Player Window',

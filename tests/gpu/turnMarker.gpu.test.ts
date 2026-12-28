@@ -78,6 +78,7 @@ describe('the turn spotlight on a lit map', () => {
     const markers = new TurnMarkers({
       parent: world,
       getState: () => state,
+      fight: ({ initiative }) => initiative,
       subscribe: (listener) => {
         listeners.add(listener);
         return () => listeners.delete(listener);

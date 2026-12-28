@@ -24,8 +24,8 @@ export interface TokenMovement {
    * for a token that moves by a speed of its own, links no statblock, or whose statblock is unread.
    */
   choicesOf(token: SpeedToken): StatedSpeed[];
-  /** Has the statblocks of `tokens` read, so their speeds are known by the time they are dragged. Nothing where the rules name no step. */
-  prepare(tokens: Iterable<SpeedToken>): void;
+  /** Has the statblocks of `tokens` read, so their speeds are known by the time they are dragged. Nothing where no speed is asked for: the rules name no step and nothing `limited` how far they go. */
+  prepare(tokens: Iterable<SpeedToken>, limited?: boolean): void;
 }
 
 /** The statblock a token's speed is read from: none for a token with a speed of its own. */
@@ -51,8 +51,8 @@ export function tokenMovement(app: App, rules: () => MovementRules, settings: ()
       const creature = creatureOf(token);
       return creature ? speedChoices(statblockSpeeds(creature.fields, creature.meanings, settings())) : [];
     },
-    prepare: (tokens) => {
-      if (rules().steps.length === 0) return;
+    prepare: (tokens, limited = false) => {
+      if (rules().steps.length === 0 && !limited) return;
       const paths = [...tokens].flatMap((token) => speedStatblock(token) ?? []);
       if (paths.length > 0) CreatureIndex.forApp(app).request(paths);
     },

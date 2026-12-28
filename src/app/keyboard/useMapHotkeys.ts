@@ -26,9 +26,9 @@ export function useMapHotkeys(handlers: Partial<Record<Exclude<MapHotkeyId, Held
   const id = viewId ?? view?.viewId;
   useEffect(() => {
     const handle = (event: KeyboardEvent): void => {
-      if (!canRunMapHotkeys(event, id)) return;
       const action = mapHotkeyOfEvent(event, settings, hotkey => !!current.current[hotkey]);
-      if (!action) return;
+      // Checking the active view and its blocking overlays searches the document.
+      if (!action || !canRunMapHotkeys(event, id)) return;
       event.preventDefault();
       current.current[action.id]?.(event);
     };

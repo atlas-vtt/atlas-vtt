@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { waitFor } from '@testing-library/react';
-import { Text } from 'pixi.js';
+import { CanvasTextMetrics, Text } from 'pixi.js';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
 import { getDataFilePath } from '../../src/app/utils/dataFileMigration';
@@ -10,6 +10,7 @@ import { TokenStatblockLinkService } from '../../src/app/services/TokenStatblock
 import { isNameplateVisible, nameShownToPlayers } from '../../src/app/pixi/token-renderer/nameplateVisibility';
 import { buildStatblockLinkUpdates, statblockUnlinkUpdates } from '../../src/app/pixi/token-renderer/statblockFrontmatter';
 import { HP_RESOURCE } from '../../src/app/resources/resourceDefinitions';
+import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -81,9 +82,7 @@ describe('per-token nameplate preference', () => {
   });
 
   it('renders and renames an opted-in token while the map hides nameplates', () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn(),
-    } as never);
+    stubJsdomGraphics();
     vi.spyOn(Text.prototype, 'getLocalBounds').mockReturnValue({ width: 80, height: 20 } as never);
     const { store } = createMapStore('maps/render.atlasmap');
     store.getState().setTokenSettings({ ...store.getState().tokenSettings, showNameplates: false });
@@ -92,10 +91,79 @@ describe('per-token nameplate preference', () => {
       ui.update({ ...hero, id: 'hero', showNameplate: true }, 70);
       expect((ui as unknown as { nameText: Text }).nameText.text).toBe('Hero');
       ui.startNameEdit();
-      expect(document.activeElement?.classList.contains('atlas-offscreen-input')).toBe(true);
+      const input = document.activeElement as HTMLInputElement;
+      expect(input.classList.contains('atlas-offscreen-input')).toBe(true);
     } finally {
       ui.destroy();
     }
+  });
+});
+
+it('cuts a long name to its cell, and writes it whole for a player who points at the token, without a panel', () => {
+  stubJsdomGraphics();
+  vi.spyOn(CanvasTextMetrics, 'measureText').mockImplementation((text = '') => ({ width: 12 * text.length }) as never);
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as MediaQueryList);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const { store } = createMapStore('maps/long.atlasmap');
+  const ui = new TokenUIRenderer(store);
+  ui.zoomProvider = () => 2;
+  const written = (): string => (ui as unknown as { nameText: Text }).nameText.text;
+  const token = { ...hero, id: 'hero', name: 'Bartholomew of the Silver Marches', showNameplate: true };
+  try {
+    ui.update(token, 62, { showTokenNameplates: true });
+    expect(written()).toMatch(/^Bartholomew.*…$/u);
+    ui.setHoverState(true);
+    vi.advanceTimersByTime(500);
+    expect(written()).toBe(token.name);
+    expect(ui.getAnchors().open).toBe(0);
+    ui.setHoverState(false);
+    expect(written()).toMatch(/…$/u);
+  } finally {
+    ui.destroy();
+    vi.useRealTimers();
+  }
+});
+
+describe('writing a name on the map', () => {
+  /** An opted-in hero on the map, its name being written, and the keys pressed in it. */
+  function writing(): { name: () => string | undefined; type: (text: string) => void; press: (key: string) => void; open: () => number; destroy: () => void } {
+    stubJsdomGraphics();
+    const { store } = createMapStore('maps/rename.atlasmap');
+    const id = store.getState().addTokens([{ ...hero, showNameplate: true } as never])[0]!;
+    const token = store.getState().objects.tokens[id]!;
+    const ui = new TokenUIRenderer(store);
+    ui.update(token as never, 70);
+    ui.startNameEdit();
+    const input = document.querySelector<HTMLInputElement>('.atlas-offscreen-input')!;
+    return {
+      name: () => store.getState().objects.tokens[id]?.name,
+      type: (text) => { input.value = text; input.dispatchEvent(new Event('input')); },
+      press: (key) => { input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); },
+      open: () => document.querySelectorAll('.atlas-offscreen-input').length,
+      destroy: () => ui.destroy(),
+    };
+  }
+
+  it('saves on Enter and takes its input away', () => {
+    const { name, type, press, open, destroy } = writing();
+    type(' Mira ');
+    press('Enter');
+    expect(name()).toBe('Mira');
+    expect(open()).toBe(0);
+    destroy();
+  });
+
+  it('leaves the name on Escape, and when its token goes', () => {
+    const escaped = writing();
+    escaped.type('Mira');
+    escaped.press('Escape');
+    expect(escaped.name()).toBe('Hero');
+    escaped.destroy();
+    const gone = writing();
+    gone.type('Mira');
+    gone.destroy();
+    expect(gone.name()).toBe('Hero');
+    expect(gone.open()).toBe(0);
   });
 });
 

@@ -71,7 +71,7 @@ describe('Space command menu panel toggles', () => {
     const store = createPanelStore();
     const onClose = vi.fn();
     render(<ViewStoreProvider store={store}><CommandPalette isOpen onClose={onClose} /></ViewStoreProvider>);
-    const input = screen.getByPlaceholderText('Search commands…');
+    const input = screen.getByPlaceholderText('Search commands');
     fireEvent.change(input, { target: { value: 'table log' } });
     const command = screen.getByRole('button', { name: /Open table log/ });
 
@@ -103,13 +103,13 @@ describe('Space command menu panel toggles', () => {
   it('gives the search field the keys again when Escape leaves a page opened from a search', async () => {
     // In the map's leaf, as in Obsidian: the palette's keys work while it is the active leaf.
     render(<div className="workspace-leaf mod-active"><ViewStoreProvider store={createPanelStore()}><CommandPalette isOpen onClose={vi.fn()} /></ViewStoreProvider></div>);
-    const input = screen.getByPlaceholderText('Search commands…');
+    const input = screen.getByPlaceholderText('Search commands');
     input.focus();
     fireEvent.change(input, { target: { value: 'grid' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(screen.getByRole('heading', { name: 'Grid Settings' })).toBeTruthy();
     // The list has left, as it does once its fade is over: the field coming back is a new one.
-    await waitFor(() => expect(screen.queryByPlaceholderText('Search commands…')).toBeNull());
+    await waitFor(() => expect(screen.queryByPlaceholderText('Search commands')).toBeNull());
 
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     const field = await screen.findByRole('textbox');

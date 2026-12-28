@@ -20,12 +20,20 @@ import { RELAY_ORIGIN } from './servers.ts';
 import type { TableCampaigns } from './tableCampaigns.ts';
 import { createCampaignTable, NO_ACCOUNT, refused, startBlock, type HostAccount } from './tableStart.ts';
 import type { TableStatus } from './TableConnection.ts';
+import type { TokenOwners } from './tokenOwners.ts';
 import { relayOutbox, type OpenOutbox } from './tableOutbox.ts';
 import type { LostTable } from './tableEnd.ts';
+import { endingOf, isLost, type HowItEnds } from './tableEndings.ts';
+import { forgetSavedBooks } from './savedBooks/bookDeletes.ts';
 import { t } from '../../i18n';
 import type { TableAssets } from './assets/tableAssets.ts';
 import { playerWindowStore } from '../../stores/playerWindowStore';
 import { tableControlsStore } from '../../stores/tableControlsStore';
+
+/** What the control does with a table: none, one that runs, or one that runs on while its players' books are saved before it ends. */
+type Hosting = { readonly kind: 'none' } | { readonly kind: 'running' | 'stopping'; readonly table: OnlineTable };
+
+const NO_TABLE: Hosting = { kind: 'none' };
 
 /**
  * The GM's side of online play, free of any panel: start and stop a table of a campaign, which this
@@ -39,7 +47,7 @@ export class OnlineControl {
   readonly ownership: Ownership;
   /** Keeps the running table in the companion's data (null: none runs), so a reload comes back to it. */
   private readonly save: (table: SavedTable | null) => void;
-  private current: OnlineTable | null = null;
+  private hosting = NO_TABLE;
   private saved: SavedTable | null = null;
   private starting = false;
   /** Counts the times the control was closed, so a start or resume that waited across one runs no table. */
@@ -74,9 +82,13 @@ export class OnlineControl {
     return this.current;
   }
 
-  /** The table's status, or null while none runs. */
-  status(): TableStatus | null {
-    return this.current?.status ?? null;
+  private get current(): OnlineTable | null {
+    return this.hosting.kind === 'none' ? null : this.hosting.table;
+  }
+
+  /** The table's status: stopping while it runs on for its players' books; null while none runs. */
+  status(): TableStatus | 'stopping' | null {
+    return this.hosting.kind === 'stopping' ? 'stopping' : this.current?.status ?? null;
   }
 
   /** The join link of the running table, or null. */
@@ -148,20 +160,15 @@ export class OnlineControl {
     return this.run(saved, seats, this.logs.saved());
   }
 
-  /** Ends the running table for good: the link stops working, the saved table is forgotten and its campaign is played no longer. */
+  /** Ends the running table for good: the link stops working, the saved table is forgotten and its campaign is played no longer. Its players' books are saved first (`ENDINGS`). */
   stop(): void {
-    this.end();
-    this.campaigns.stop();
+    this.finish('stop');
   }
 
-  /** Closes the running table's connection for a reload, keeping it on the server and in the saved data. */
+  /** Closes the running table's connection for a reload, keeping it on the server and in the saved data (`ENDINGS`). */
   close(): void {
     this.closings += 1;
-    const table = this.current;
-    this.current = null;
-    table?.close();
-    this.unbind();
-    this.syncShown();
+    this.finish('close');
   }
 
   /** Shows the active scene of this Atlas tab on Atlas's player view, which players online see too. */
@@ -217,6 +224,11 @@ export class OnlineControl {
     this.current?.roster.remove(playerId);
   }
 
+  /** Lets a player see together with another while Shared vision is off, or alone again. */
+  setSeesWith(playerId: string, otherId: string, together: boolean): void {
+    this.current?.roster.seats.setSeesWith(playerId, otherId, together);
+  }
+
   /**
    * Gives the campaign a new link, so the old one stops working; a running table starts again on it.
    * Where it could not start again (no Atlas tab, signed out) nothing changes and the GM is told why.
@@ -228,10 +240,14 @@ export class OnlineControl {
     if (blocked !== null) return void showNotice(blocked);
     if (campaignId === null) return void showNotice(NO_CAMPAIGN_TEXT);
     const seats = await this.campaigns.open(campaignId).catch(() => null);
+    const old = seats?.link() ?? null;
     if (seats === null || !renewLink(seats)) return void showNotice(seats === null ? CAMPAIGNS_LOADING_TEXT : linkRefusal(seats));
-    if (this.current === null) return;
-    // The campaign stays played across the restart, unless no table runs after it.
-    this.end();
+    const running = this.hosting.kind === 'running';
+    // The campaign stays played across the restart, unless no table runs after it; a table stopping ends at once, and starts on no new link.
+    if (this.current !== null) this.finish(running ? 'link' : 'stop');
+    // The players' books saved at the old link go with it, once its table took no more.
+    forgetSavedBooks(old);
+    if (!running) return;
     let restarted: OnlineTable | null = null;
     try {
       restarted = await this.startFor(leaf, campaignId);
@@ -277,6 +293,16 @@ export class OnlineControl {
     giveTokens(this.ownership, this.sharedScene(), tokenIds, playerId);
   }
 
+  /** Who plays which token of any map tab, for the token's own menu; null while no table runs. */
+  tokenOwners(): TokenOwners | null {
+    if (this.current === null) return null;
+    return {
+      players: () => this.players(),
+      ownerOf: (store, tokenId) => this.ownership.ownerOf(tokenId, store.getState().objects.tokens[tokenId]),
+      give: (store, tokenIds, playerId) => giveTokens(this.ownership, workScene(store), tokenIds, playerId),
+    };
+  }
+
   private sharedScene(): WorkScene | null {
     return workScene(this.current?.sharedStore ?? activeStore(this.app));
   }
@@ -287,6 +313,7 @@ export class OnlineControl {
   }
 
   private async startFor(leaf: WorkspaceLeaf | null, campaignId: string | null): Promise<OnlineTable | null> {
+    if (this.hosting.kind === 'stopping') this.finish('stop');
     if (this.current !== null || this.starting) return this.current;
     const blocked = startBlock(leaf, campaignId, this.account);
     const token = this.account.token();
@@ -328,27 +355,17 @@ export class OnlineControl {
         if (this.current === table && this.saved !== null) this.keep({ ...this.saved, mapPath });
       },
       ended: (end) => {
-        if (this.current !== table) return;
-        this.current = null;
-        this.unbind();
-        this.syncShown();
-        // Whoever ends a table themselves decides what is played next (`stop`, `newLink`); a table the server closed, or another Obsidian took over, ends the play here.
-        if (end !== 'stopped') this.campaigns.stop();
-        // A table the server ended is gone; one the GM stopped was dropped by `stop`, one another Obsidian took over lives on there, and one that waits for an updated Atlas stays.
-        this.ended = end === 'stopped' || end === 'replaced' || end === 'outdated' ? null : end;
-        if (end === 'outdated') rememberMinLevel(this.app, GM_LEVEL + 1);
-        if (this.ended !== null) this.keep(null);
-        // The account page says why; the dock shows what the relay says of the account now.
-        if (end === 'no-access') void this.account.refresh(true);
+        // A table stops only in `finish`, which let go of it first.
+        if (this.current === table && end !== 'stopped') this.finish(end);
       },
     }, this.shelf, savedLog, this.tableAssets());
     // The table's campaign is the one played while it runs: its rules, quests and world map are what players get.
     this.campaigns.play(saved.campaignId);
-    // A campaign deleted while its table runs is played no longer (`recordCampaignPlay`, the campaign page), and takes its table with it.
+    // A campaign deleted while its table runs is played no longer (`recordCampaignPlay`, the campaign page), and takes its table with it, and its players' saved books.
     this.unwatch = this.campaigns.onChange(() => {
-      if (this.current === table && this.campaigns.playing() !== saved.campaignId) this.stop();
+      if (this.current === table && this.campaigns.playing() !== saved.campaignId) this.finish('gone');
     });
-    this.current = table;
+    this.hosting = { kind: 'running', table };
     table.start();
     this.changed();
     return table;
@@ -361,10 +378,33 @@ export class OnlineControl {
     return { token: () => this.account.token(), signedOutByServer: () => this.account.signedOutByServer(), salt: assets.salt, settled: () => assets.settled() };
   }
 
-  /** Ends the running table on the server and forgets the saved one; what is played stays as it is. */
-  private end(): void {
-    this.current?.end();
-    this.keep(null);
+  /** Ends the running table, or lets go of it as Obsidian goes, as `ENDINGS` says; one whose books are saved first runs on until they are. */
+  private finish(how: HowItEnds): void {
+    const { hosting } = this;
+    if (hosting.kind === 'none') return;
+    const { table } = hosting;
+    const ending = endingOf(how, hosting.kind === 'stopping');
+    const saving = ending.saveFirst ? table.saveBooks() : null;
+    if (saving !== null) {
+      const stopping: Hosting = { kind: 'stopping', table };
+      this.hosting = stopping;
+      void saving.then(() => this.hosting === stopping && this.finish('stop'));
+      this.changed();
+      return;
+    }
+    this.hosting = NO_TABLE;
+    if (ending.table === 'end') table.end();
+    else if (ending.table === 'close') table.close();
+    this.unbind();
+    this.syncShown();
+    if (ending.table === 'close') return;
+    this.ended = isLost(how) ? how : null;
+    if (ending.forget) this.keep(null);
+    if (ending.unplay) this.campaigns.stop();
+    if (how === 'outdated') rememberMinLevel(this.app, GM_LEVEL + 1);
+    // The account page says why; the dock shows what the relay says of the account now.
+    if (how === 'no-access') void this.account.refresh(true);
+    this.changed();
   }
 
   /** No table runs: nobody plays, and the books stay in memory. */
@@ -395,9 +435,10 @@ export class OnlineControl {
    */
   private syncShown(): void {
     const online = this.current !== null;
-    // The player window bar shows while a table runs; a pause of online players ends with their table
-    if (tableControlsStore.getState().online !== online) {
-      tableControlsStore.setState(online ? { online } : { online, paused: playerWindowStore.getState().isFrozen });
+    // The player window bar shows while a table runs; a pause ends with the table, unless the player window it also holds is open
+    const now = tableControlsStore.getState();
+    if (now.online !== online) {
+      tableControlsStore.setState(online ? { online } : { online, paused: now.paused && playerWindowStore.getState().isOpen });
     }
     if (this.current === null && this.shown !== null) {
       this.shown();

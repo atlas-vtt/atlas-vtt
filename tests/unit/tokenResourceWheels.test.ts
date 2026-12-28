@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import 'pixi.js/events';
-import { Container, EventBoundary, Rectangle, loadEnvironmentExtensions, updateRenderGroupTransforms } from 'pixi.js';
+import { Container, EventBoundary, FederatedPointerEvent, Rectangle, Text, loadEnvironmentExtensions, updateRenderGroupTransforms } from 'pixi.js';
 import type { Viewport } from 'pixi-viewport';
 import { ResourceBarHitArea } from '../../src/app/pixi/ResourceBarHitArea';
 import { TokenControlsUI } from '../../src/app/pixi/TokenControlsUI';
@@ -9,6 +9,7 @@ import { TokenUIRenderer } from '../../src/app/pixi/TokenUIRenderer';
 import { getTokenRingCenterRadius } from '../../src/app/pixi/token-renderer/tokenRingMetrics';
 import { computeTokenPixelSize, RESIZE_HANDLE_SIZE, tokenUIScale } from '../../src/app/pixi/token-renderer/tokenSizing';
 import { createViewAtlasStore } from '../../src/app/storeFactory';
+import type { ResourceDefinition } from '../../src/app/resources/resourceTypes';
 import type { Character } from '../../src/app/types';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
@@ -22,12 +23,19 @@ const hero: Character = { id: 'hero', kind: 'character', name: '', imagePath: 'h
 let restoreGraphics: () => void;
 beforeEach(() => {
   restoreGraphics = stubJsdomGraphics();
-  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] });
 });
 afterEach(() => { restoreGraphics(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
-/** Lets the reveal and emphasis animations, which run on animation frames, reach their end. */
+/** Lets the pointer rest and the panel open: the animations reach their end. */
 const settle = (): void => { vi.advanceTimersByTime(1000); };
+/** The panel a selected token has below it, in world units from the token's centre. */
+function panelOf(ui: TokenUIRenderer): { half: number; top: number; bottom: number } {
+  const { box } = ui.getPanel()!;
+  const below = ui.getContainer().children[0]!;
+  const [scale, y] = [below.scale.x, below.position.y];
+  return { half: (box.width / 2) * scale, top: y + box.y * scale, bottom: y + (box.y + box.height) * scale };
+}
 
 type Store = ReturnType<typeof createViewAtlasStore>;
 
@@ -53,6 +61,8 @@ const veteran: Character = { ...hero, resources: { ...hero.resources, mana: { cu
 const leftOf = (ui: TokenUIRenderer): Container => ui.getContainer().children[2] as Container;
 const leftSlots = (ui: TokenUIRenderer): ReturnType<TokenUIRenderer['getResourceSlots']> => ui.getResourceSlots().filter((slot) => slot.kind === 'wheel-left');
 const wheelSlots = (ui: TokenUIRenderer): ReturnType<TokenUIRenderer['getResourceSlots']> => ui.getResourceSlots().filter((slot) => slot.kind === 'wheel');
+/** The same resources, all of them shown to the players: their wheels stand beside the token at rest. */
+const seen = (definitions: readonly ResourceDefinition[]): ResourceDefinition[] => definitions.map((definition) => ({ ...definition, visibleToPlayers: true }));
 
 describe('resource wheels on a token', () => {
   it('shows two bars at rest and the wheels only while hovered or selected', () => {
@@ -85,11 +95,12 @@ describe('resource wheels on a token', () => {
     } finally { ui.destroy(); }
   });
 
-  it.each([1, 1.5, 2.5])('keeps the wheels clear of the resize button on any token size (%s)', (size) => {
+  it.each([1, 1.5, 2.5])('keeps the wheels players see at rest clear of the resize button on any token size (%s)', (size) => {
     const { ui } = tokenUI();
+    ui.resourceDefsProvider = () => seen([HP, STR, AMMO, LUCK]);
     try {
       const sprite = computeTokenPixelSize(70, size);
-      ui.update({ ...hero, size }, sprite);
+      ui.update({ ...hero, size }, sprite, { showTokenNameplates: false });
       const handleReach = getTokenRingCenterRadius(sprite, 4, 1) + (RESIZE_HANDLE_SIZE / 2) * tokenUIScale(sprite);
       const wheelLeft = beside(ui).position.x + wheelSlots(ui)[0]!.left * beside(ui).scale.x;
       expect(wheelLeft).toBeGreaterThan(handleReach);
@@ -178,50 +189,48 @@ describe('resource wheels on a token', () => {
     } finally { ui.destroy(); }
   });
 
-  it.each([2, 1, 0.5])('stands the wheels beside the bars, their buttons and the nameplate, centred on the token and its bars, at zoom %s', (zoom) => {
+  it.each([2, 1, 0.5])('stands the wheels at the panel\'s sides, centred on it, at zoom %s', (zoom) => {
     const { ui } = tokenUI({ zoom });
     try {
       ui.update({ ...hero, name: 'Gargoyle', showNameplate: true }, 62);
       ui.setSelectionState(true);
-      ui.setBarButtonsShown(true);
       settle();
       const scale = beside(ui).scale.x;
+      const { half, top, bottom } = panelOf(ui);
       const [upper, lower] = wheelSlots(ui);
       const inner = beside(ui).position.x + upper!.left * scale;
-      // Outside the bars' + buttons, which stand a gap past the bars' right end
-      expect(inner).toBeGreaterThan((32 + 2 + 10) * scale);
-      // As high as the token and its two bars, centred on them
-      const top = -62 / 2;
-      const bottom = 62 / 2 + ui.getBarsReach();
+      expect(inner).toBeGreaterThan(half);
+      expect(inner - half).toBeLessThan(4 * scale);
       const middle = beside(ui).position.y + ((upper!.top + lower!.top + lower!.height) / 2) * scale;
       expect(middle).toBeCloseTo((top + bottom) / 2);
     } finally { ui.destroy(); }
   });
 
-  it('moves the wheels clear of a long nameplate', () => {
+  it('keeps the wheels at the panel\'s sides however long the name on it is, which is cut to about its width', () => {
     const { ui } = tokenUI({ zoom: 1 });
     try {
-      ui.update({ ...hero, name: 'Ancient Red Dragon of the Northern Wastes', showNameplate: true }, 62);
+      ui.update({ ...hero, name: 'Orc', showNameplate: true }, 62);
       ui.setSelectionState(true);
       settle();
-      // The nameplate is the first thing drawn below the token
-      const below = ui.getContainer().children[0] as Container;
-      const plateRight = (below.children[0] as Container).getLocalBounds().maxX * below.scale.x;
-      expect(plateRight).toBeGreaterThan((32 + 2 + 10) * below.scale.x);
-      const slot = wheelSlots(ui)[0]!;
-      expect(beside(ui).position.x + slot.left * beside(ui).scale.x).toBeGreaterThan(plateRight);
-      const left = leftOf(ui);
-      expect(left.position.x).toBeCloseTo(-beside(ui).position.x);
+      const short = beside(ui).position.x;
+      ui.update({ ...hero, name: 'Ancient Red Dragon of the Northern Wastes and of the Frozen Sea, Terror of a Hundred Towns and Their Mothers', showNameplate: true }, 62);
+      expect(beside(ui).position.x).toBe(short);
+      expect(leftOf(ui).position.x).toBeCloseTo(-short);
+      const written = ui.getContainer().children[0]!.children.find((child): child is Text => child instanceof Text)!;
+      expect(written.text).toMatch(/^Ancient.*\u2026$/);
+      const { box, name } = ui.getPanel()!;
+      expect(name!.width).toBeLessThanOrEqual(box.width);
     } finally { ui.destroy(); }
   });
 
-  it('moves the wheels with the ring when its size setting changes', () => {
+  it('moves the wheels players see at rest with the ring when its size setting changes', () => {
     const { ui, store } = tokenUI();
+    ui.resourceDefsProvider = () => seen([HP, STR, AMMO, LUCK]);
     try {
-      ui.update(hero, 62);
+      ui.update(hero, 62, { showTokenNameplates: false });
       const before = beside(ui).position.x;
       store.setState({ tokenSettings: { ...store.getState().tokenSettings, tokenRingSize: 1.5 } });
-      ui.update(hero, 62);
+      ui.update(hero, 62, { showTokenNameplates: false });
       expect(beside(ui).position.x).toBeGreaterThan(before);
     } finally { ui.destroy(); }
   });
@@ -230,6 +239,12 @@ describe('resource wheels on a token', () => {
     const { ui } = tokenUI();
     try {
       ui.update(hero, 62);
+      const { box } = (ui.setSelectionState(true), ui.getPanel()!);
+      const reach = ui.getBarsReach();
+      expect(reach).toBeCloseTo((box.y + box.height) * tokenUIScale(62));
+      // One of several has no panel: its bars hang below it as at rest
+      ui.setSelectionState(true, false);
+      expect(ui.getBarsReach()).toBeLessThan(reach);
       expect(ui.getBarsReach()).toBeCloseTo(2 + 10 + 2 + 10);
       // A token with wheels only has nothing below it for the frame to enclose
       ui.update({ ...hero, resources: { ammo: { current: 4, max: 6 }, luck: { current: 2, max: 5 } } }, 62);
@@ -245,7 +260,7 @@ describe('resource wheels on a token', () => {
       const early = ui.getBarsReach();
       settle();
       expect(early).toBe(ui.getBarsReach());
-      expect(early).toBeCloseTo(24 * 2.25);
+      expect(early).toBeCloseTo(panelOf(ui).bottom - 62 / 2);
     } finally { ui.destroy(); }
   });
 
@@ -260,24 +275,23 @@ describe('resource wheels on a token', () => {
       expect(leftOf(ui).position.y).toBeCloseTo(beside(ui).position.y);
       expect((leftOf(ui).children[0] as Container).visible).toBe(false);
       ui.setSelectionState(true);
-      ui.setBarButtonsShown(true);
       settle();
       expect((leftOf(ui).children[0] as Container).visible).toBe(true);
       expect(leftOf(ui).scale.x).toBeCloseTo(beside(ui).scale.x);
-      // Outside the bars' - buttons at the selected size, like the right side outside their + buttons
+      // Outside the panel at the selected size, like the right side
       const scale = leftOf(ui).scale.x;
       for (const slot of leftSlots(ui)) {
-        expect(leftOf(ui).position.x + (slot.left + slot.width) * scale).toBeLessThan(-(32 + 2 + 10) * scale);
+        expect(leftOf(ui).position.x + (slot.left + slot.width) * scale).toBeLessThan(-panelOf(ui).half);
       }
     } finally { ui.destroy(); }
   });
 
-  it.each([1, 1.5, 2.5])('keeps the left wheels clear of the left resize button on any token size (%s)', (size) => {
+  it.each([1, 1.5, 2.5])('keeps the left wheels players see at rest clear of the left resize button on any token size (%s)', (size) => {
     const { ui } = tokenUI();
-    ui.resourceDefsProvider = () => SIX;
+    ui.resourceDefsProvider = () => seen(SIX);
     try {
       const sprite = computeTokenPixelSize(70, size);
-      ui.update({ ...veteran, size }, sprite);
+      ui.update({ ...veteran, size }, sprite, { showTokenNameplates: false });
       const handleReach = getTokenRingCenterRadius(sprite, 4, 1) + (RESIZE_HANDLE_SIZE / 2) * tokenUIScale(sprite);
       const slot = leftSlots(ui)[0]!;
       const wheelRight = leftOf(ui).position.x + (slot.left + slot.width) * leftOf(ui).scale.x;
@@ -298,9 +312,9 @@ describe('resource wheels on a token', () => {
     const controls = new TokenControlsUI(viewport, store);
     controls.resourceDefsProvider = () => SIX;
     controls.slotsProvider = () => ui.getResourceSlots();
-    controls.wheelAnchorProvider = () => ui.getWheelAnchor();
+    controls.anchorsProvider = () => ui.getAnchors();
+    controls.panelProvider = () => ui.getPanel();
     ui.onScaleChange = (scale) => controls.setScaleFor('hero', scale);
-    controls.onBarButtonsChange = (tokenId) => ui.setBarButtonsShown(tokenId === 'hero');
     try {
       ui.update(veteran, 62);
       controls.show('hero', 0, 0, 62, ui.getUIScale());
@@ -319,10 +333,14 @@ describe('resource wheels on a token', () => {
         const control = hit.parent!.toGlobal({ x: left + width / 2, y: top + height / 2 });
         const drawn = wheel.getGlobalPosition();
         expect([control.x, control.y].map(Math.round)).toEqual([drawn.x, drawn.y].map(Math.round));
-        // Minus and plus follow the click area among its anchor's children; both lie left of the wheel, away from the token
+        // Minus and plus follow the click area among its anchor's children; they come to the pointer, left of the wheel, away from the token
         const siblings = hit.parent!.children;
-        for (const button of [siblings[siblings.indexOf(hit) + 1]!, siblings[siblings.indexOf(hit) + 2]!]) {
-          expect(button.visible).toBe(true);
+        const [minus, plus] = [siblings[siblings.indexOf(hit) + 1]!, siblings[siblings.indexOf(hit) + 2]!];
+        expect([minus.alpha, plus.alpha]).toEqual([0, 0]);
+        hit.emit('pointerover', new FederatedPointerEvent(new EventBoundary(stage)));
+        settle();
+        for (const button of [minus, plus]) {
+          expect(button.alpha).toBe(1);
           expect(button.getGlobalPosition().x).toBeLessThan(drawn.x - (width / 2) * leftOf(ui).scale.x);
         }
       });
@@ -343,9 +361,9 @@ describe('resource wheels on a token', () => {
     const controls = new TokenControlsUI(viewport, store);
     controls.resourceDefsProvider = () => DEFINITIONS;
     controls.slotsProvider = () => ui.getResourceSlots();
-    controls.wheelAnchorProvider = () => ui.getWheelAnchor();
+    controls.anchorsProvider = () => ui.getAnchors();
+    controls.panelProvider = () => ui.getPanel();
     ui.onScaleChange = (scale) => controls.setScaleFor('hero', scale);
-    controls.onBarButtonsChange = (tokenId) => ui.setBarButtonsShown(tokenId === 'hero');
     try {
       ui.update(hero, 62);
       // As the app does: the controls are shown when the selection changes, before the UI has grown

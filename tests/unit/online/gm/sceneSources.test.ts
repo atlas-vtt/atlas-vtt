@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setPlayerTokenSource } from '../../../../src/app/characters/playerTokens';
 import type { ObservedStore, SceneState } from '../../../../src/app/online/gm/atlasView.ts';
 import type { MapCanvas } from '../../../../src/app/online/gm/mapView.ts';
 import { SceneSignal, type SceneChange, type SceneSources } from '../../../../src/app/online/gm/sceneSignal.ts';
 import { sceneSources } from '../../../../src/app/online/gm/sceneSources.ts';
 import { AssetService } from '../../../../src/app/services/AssetService';
 import { createInMemoryApp } from '../../../mocks/inMemoryVault';
+import { installLookSource } from '../../../../src/app/tokenLooks/lookSource';
+import { resolveShownLook } from '../../../../src/app/tokenLooks/resolveLook';
 import { sceneState } from './shareHarness.ts';
 
 function setup(): {
@@ -60,6 +63,7 @@ function setup(): {
 }
 
 afterEach(() => {
+  setPlayerTokenSource(null);
   vi.restoreAllMocks();
 });
 
@@ -80,6 +84,36 @@ describe('online scene sources', () => {
     for (const stop of stops) stop();
     await finishIndex();
     expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('signals an atlas change when the looks tokens wear change', async () => {
+    const { told, listen } = setup();
+    const stop = listen();
+    let tell: () => void = () => undefined;
+    const uninstall = installLookSource({
+      shownLook: (token) => resolveShownLook(token, null, null, () => null), defaultRing: () => null, pictureUrl: () => null,
+      onChange: (listener) => { tell = () => listener({ all: true, touches: () => true }); return () => undefined; },
+    });
+    await Promise.resolve();
+    told.length = 0;
+    tell();
+    await Promise.resolve();
+    expect(told).toEqual(['atlas']);
+    uninstall();
+    stop();
+  });
+
+  it('signals an atlas change when whose tokens are the players\' changes, which decides their side', async () => {
+    const { told, listen } = setup();
+    let tell: () => void = () => undefined;
+    setPlayerTokenSource({ isPlayers: () => true, isCharacter: () => true, subscribe: (listener) => { tell = listener; return () => undefined; } });
+    const stop = listen();
+    await Promise.resolve();
+    told.length = 0;
+    tell();
+    await Promise.resolve();
+    expect(told).toEqual(['atlas']);
+    stop();
   });
 
   it('ignores an asset index initialisation failure without signalling', async () => {

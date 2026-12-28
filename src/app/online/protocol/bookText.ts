@@ -1,4 +1,5 @@
 import type { PlayerBookMessage } from './book.ts';
+import { MAX_WRITE_NUMBER } from './bookTaken.ts';
 import { MAX_PLAYER_FRAME, PROTOCOL_VERSION, SHOWN, UNSEEN, UNSHOWN } from './relay.ts';
 
 /** The longest line of a book in characters: a title, a name, a label. */
@@ -26,7 +27,7 @@ export function bookText(value: unknown, max: number): string | null {
 }
 
 /** The bytes a text takes as UTF-8, a lone surrogate counted as the mark that replaces it. */
-function utf8Length(text: string): number {
+export function utf8Length(text: string): number {
   let bytes = 0;
   for (const character of text) {
     const code = character.codePointAt(0) ?? 0;
@@ -35,7 +36,7 @@ function utf8Length(text: string): number {
   return bytes;
 }
 
-/** Whether the relay takes a player's message: a long note in a script of many bytes a character may not fit one frame. */
+/** Whether the relay takes a player's message: a long note in a script of many bytes a character may not fit one frame. Room for the write's stamp is left. */
 export function fitsPlayerFrame(body: PlayerBookMessage): boolean {
-  return utf8Length(JSON.stringify({ v: PROTOCOL_VERSION, t: 'send', body })) <= MAX_PLAYER_FRAME;
+  return utf8Length(JSON.stringify({ v: PROTOCOL_VERSION, t: 'send', body: { ...body, by: 'ffffffff', n: MAX_WRITE_NUMBER, on: 'zzzzzzz~0' } })) <= MAX_PLAYER_FRAME;
 }

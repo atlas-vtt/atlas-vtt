@@ -89,7 +89,7 @@ function setup({ attach: attachNow = true } = {}): Harness {
   };
 }
 
-const NOTHING_TO_FREEZE = 'Players are not shown this scene yet, so there is nothing to pause';
+const NOTHING_TO_FREEZE = 'Players are not shown this scene yet';
 
 describe('player camera freeze', () => {
   it('keeps rendering the live scene through the camera players saw when frozen', () => {
@@ -146,7 +146,7 @@ describe('player camera freeze', () => {
     expect(shown(lastFrame())[2]).toBe(800);
   });
 
-  it('takes "Camera paused" away once a present ends a held frame', () => {
+  it('takes "Paused" away once a present ends a held frame', () => {
     const { service, source, doc } = setup();
     const indicator = (): string | undefined => doc.getElementById('atlas-player-freeze-indicator')?.style.display;
     expect(indicator()).toBe('none');

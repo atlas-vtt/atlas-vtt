@@ -4,7 +4,10 @@ import type { PinRenderer } from '../../src/app/pixi/PinRenderer';
 import { ViewCuller } from '../../src/app/pixi/viewCulling/ViewCuller';
 import { frameView } from '../../src/app/services/playerFrameDemand';
 import { PlayerWindowService } from '../../src/app/services/PlayerWindowService';
-import type { NotePin, TokenEntity } from '../../src/app/types';
+import { withPlayerAudience, type PlayerAudience } from '../../src/app/resources/playerAudienceFields';
+import { HP_RESOURCE } from '../../src/app/resources/resourceDefinitions';
+import type { ResourceDefinition } from '../../src/app/resources/resourceTypes';
+import type { Character, NotePin, TokenEntity } from '../../src/app/types';
 import type { PlayerFrame } from '../../src/app/types/playerFrame';
 import { differing, openCullingScene, type CullingScene } from '../helpers/cullingScene';
 
@@ -248,5 +251,31 @@ describe('a map view that draws only what its pictures may show', () => {
       s.frames(1);
     });
     expect(leaving).toBeGreaterThan(0);
+  });
+
+  it('shows the players\' HUD of a token it leaves out where that HUD alone reaches into the players\' frame, as it is now', async () => {
+    const s = await openCullingScene({ size: SIZE, tokens: 0, pins: 0, world: WORLD });
+    scenes.push(s);
+    const ui = (s.view.getTokenRenderer() as unknown as { uiManager: { resourceDefsProvider: () => ResourceDefinition[] } }).uiManager;
+    // A wheel, on the token's right: players see it at rest, the GM only on a hovered or selected token, so the culler measures the token without it.
+    const wheelFor = (audience: PlayerAudience) => (): ResourceDefinition[] => [withPlayerAudience({ ...HP_RESOURCE, slot: 2 }, audience)];
+    ui.resourceDefsProvider = wheelFor('everyone');
+    s.store.setState((state) => ({ tokenSettings: { ...state.tokenSettings, showNameplates: false } }));
+    const frame: PlayerFrame = { ...ELSEWHERE, scale: 1 };
+    const { x: left, y: top, height } = frameView(frame).rect;
+    s.store.getState().addTokens([{ id: 'edge', kind: 'character', imagePath: '', size: 1, x: left - 30, y: top + height / 2, resources: { hp: { current: 4, max: 10 } } } as Character]);
+    await expect.poll(() => {
+      s.frames(1);
+      return Boolean(s.view.getTokenRenderer()!.getTokenSprites().edge);
+    }).toBe(true);
+    look(s, 300, 300, 1);
+    expect(s.culledTokens()).toEqual(['edge']);
+    const wheelShown = playersPixels(s, frame);
+    expect(differing(wheelShown, s.withoutCulling(() => playersPixels(s, frame)))).toBe(0);
+    // The wheel is no longer for players: the frame shows it no more, though the token is still left out.
+    ui.resourceDefsProvider = wheelFor('hidden');
+    const wheelGone = playersPixels(s, frame);
+    expect(differing(wheelShown, wheelGone)).toBeGreaterThan(200);
+    expect(differing(wheelGone, s.withoutCulling(() => playersPixels(s, frame)))).toBe(0);
   });
 });

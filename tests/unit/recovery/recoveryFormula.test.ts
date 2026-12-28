@@ -14,6 +14,14 @@ function filled(formula: string): string {
 
 const problem = (result: FormulaFill): unknown => (result.ok ? null : result.problem);
 
+describe('spendFormula with hit dice from the sheet', () => {
+  it.each([['d8', '3d8+6'], ['1d10', '3d10+6']])('rolls three of %s as one roll', (hd, rolled) => {
+    const unit = fillFormula('@hd+@con', (path) => ({ hd, con: 2 } as Record<string, unknown>)[path]);
+    const three = unit.ok ? spendFormula(unit, 3) : unit;
+    expect(three.ok && three.formula).toBe(rolled);
+  });
+});
+
 describe('fillFormula', () => {
   it('puts numbers in parentheses, so negatives parse', () => {
     expect(filled('1d8+@con')).toBe('1d8+(-1)');
@@ -27,6 +35,28 @@ describe('fillFormula', () => {
     expect(filled('@leveld6+@con')).toBe('3d6+(-1)');
     expect(filled('@level dF')).toBe('3dF');
     expect(filled('@leveld%')).toBe('3d%');
+  });
+
+  it.each([
+    ['@hd', 'd8', 'd8'],
+    ['@hd+@con', '1d8', '1d8+(-1)'],
+    ['3@hd', 'd8', '3d8'],
+    ['3@hd', '1d8', '3d8'],
+    ['1d@hd+@con', 'd8', '1d8+(-1)'],
+    ['1d@hd', '5d10', '1d10'],
+    ['1d@hd', 8, '1d8'],
+    ['1D@hd', '8', '1D8'],
+    ['@level d@hd', 'd8', '3d8'],
+    ['2*@hd', '1d6+1', '2*(1d6+1)'],
+  ])('%s with hit dice "%s" rolls %s', (formula, hd, rolled) => {
+    const result = fillFormula(formula, (path) => (path === 'hd' ? hd : lookup(path)));
+    expect(result.ok && result.formula).toBe(rolled);
+  });
+
+  it.each([
+    ['3@hd', '2d8'], ['1d@hd', 'big'], ['@hd', 'a d8 each'], ['1d@hd', -8], ['@hd', '1d8, 1d10'],
+  ])('refuses %s with hit dice "%s", naming the field', (formula, hd) => {
+    expect(problem(fillFormula(formula, (path) => (path === 'hd' ? hd : lookup(path))))).toEqual({ kind: 'not-whole', field: 'hd' });
   });
 
   it('reads keys with dashes, as field keys may have them', () => {

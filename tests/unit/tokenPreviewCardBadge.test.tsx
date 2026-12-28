@@ -20,7 +20,6 @@ afterEach(() => {
 const converted: TokenPreview = {
   id: 'region', name: 'Region', showRing: false, file: null, previewUrl: 'region.webp',
   imageScale: 1, imagePosition: { x: 0, y: 0 }, isSelected: true, isOptimizing: false,
-  compressionRatio: 83,
 };
 const scaledDown = { from: { width: 16000, height: 12000 }, to: { width: 8192, height: 6144 } };
 
@@ -29,14 +28,11 @@ function badgeOf(preview: TokenPreview, mode: CreatorMode): string | null | unde
   return container.querySelector('.atlas-token-card__badge')?.textContent;
 }
 
-it('shows the size a map was scaled down to instead of the saved file size', () => {
+it('shows the size a map was scaled down to', () => {
   expect(badgeOf({ ...converted, scaledDown }, 'map')).toBe('8192 × 6144 px');
 });
 
-it('shows the saved file size on a map that kept its pixels', () => {
-  expect(badgeOf(converted, 'map')).toBe('−83%');
-});
-
-it('shows the saved file size on tokens, which always shrink to token size', () => {
-  expect(badgeOf({ ...converted, scaledDown }, 'token')).toBe('−83%');
+it('shows nothing on a map that kept its pixels, nor on tokens, which always shrink to token size', () => {
+  expect(badgeOf(converted, 'map')).toBeUndefined();
+  expect(badgeOf({ ...converted, scaledDown }, 'token')).toBeUndefined();
 });

@@ -6,23 +6,24 @@
 
 import type { FieldValue, TemplateField } from '../statblocks/model/templateTypes';
 import { restoresRow, type CounterRowFilter } from '../statblocks/values/counterRestore';
-import { isDrawnCounter, shownCounterRows, withCountersUsed, type CounterRow } from '../statblocks/values/counterValues';
+import { isDrawnCounter, type CounterRow } from '../statblocks/values/counterValues';
+import { counterRowsOf, withCounterRowsUsed } from '../statblocks/values/entryCounters';
 
-type CountersField = Pick<TemplateField, 'counterRows'>;
+type CountersField = TemplateField;
 
 const named = (rows: CounterRowFilter) => (row: CounterRow): boolean => isDrawnCounter(row) && restoresRow(rows, row);
 
 /** The uses left over the rows `rows` names; 0 where the value is no list of counters. */
 export function countersLeft(field: CountersField, value: FieldValue | undefined, rows: CounterRowFilter): number {
-  return (shownCounterRows(field, value) ?? []).filter(named(rows)).reduce((sum, row) => sum + row.max - row.used, 0);
+  return (counterRowsOf(field, value) ?? []).filter(named(rows)).reduce((sum, row) => sum + row.max - row.used, 0);
 }
 
 /** The value with each named row's uses set by `used` (given the row, answering its new count of used); null where nothing changes. */
 function withNamedRows(field: CountersField, value: FieldValue | undefined, rows: CounterRowFilter, used: (row: CounterRow) => number): FieldValue | null {
-  const shown = shownCounterRows(field, value);
+  const shown = counterRowsOf(field, value);
   if (!shown) return null;
   const counts = shown.map((row) => (named(rows)(row) ? Math.max(0, Math.min(row.max, used(row))) : row.used));
-  return counts.some((count, index) => count !== shown[index]!.used) ? withCountersUsed(field, value, counts) : null;
+  return counts.some((count, index) => count !== shown[index]!.used) ? withCounterRowsUsed(field, value, counts) : null;
 }
 
 /** Each named row given `uses` back. */

@@ -2,7 +2,7 @@ import type { Message } from '../../types';
 
 /** "Share in the Armarium": the dialog that uploads a collection and publishes it, all in Atlas. */
 export const armariumShare = {
-  'armariumShare.shareCollection': 'Share in the Armarium…',
+  'armariumShare.shareCollection': 'Share in the Armarium',
   'armariumShare.shareSelected': 'Share the selected collection in the Armarium',
   'armariumShare.dialogLabel': 'Share {name} in the Armarium',
   'armariumShare.notReady': 'Atlas is still starting. Try again in a moment.',
@@ -96,8 +96,8 @@ export const armariumShare = {
   'armariumShare.leftDiscarded': 'Sharing stopped. The upload was discarded from the Armarium.',
   'armariumShare.leftAfterChecks': 'Sharing stopped. The upload is discarded from the Armarium once its checks are done.',
 
-  'armariumShare.shareItem': 'Share in the Armarium…',
-  'armariumShare.exportItem': 'Export…',
+  'armariumShare.shareItem': 'Share in the Armarium',
+  'armariumShare.exportItem': 'Export',
   'armariumShare.itemKind.statblock-template': 'Statblock template',
   'armariumShare.itemKind.system-preset': 'Game system',
   'armariumShare.itemKind.dice-set': 'Dice set',
@@ -124,9 +124,9 @@ export const armariumShare = {
   'armariumShare.signInWhyItem': 'The Armarium shares what you make under your Atlas account. Its listing names you as the creator, and only you can publish new versions of it.',
 
   'armariumShare.menu.items': 'Share a statblock template, game system or dice set',
-  'armariumShare.menu.statblock-template': 'Statblock template…',
-  'armariumShare.menu.system-preset': 'Game system…',
-  'armariumShare.menu.dice-set': 'Dice set…',
+  'armariumShare.menu.statblock-template': 'Statblock template',
+  'armariumShare.menu.system-preset': 'Game system',
+  'armariumShare.menu.dice-set': 'Dice set',
   'armariumShare.pick.title.statblock-template': 'Share a statblock template',
   'armariumShare.pick.title.system-preset': 'Share a game system',
   'armariumShare.pick.title.dice-set': 'Share a dice set',

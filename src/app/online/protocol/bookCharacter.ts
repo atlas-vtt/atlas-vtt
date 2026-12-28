@@ -2,7 +2,8 @@ import { parseAsset, type AssetRef } from './asset.ts';
 import { bookLine, MAX_BOOK_TITLE } from './bookText.ts';
 import { isRecord } from './shape.ts';
 import { isPlainKey } from './sheetValues.ts';
-import { MAX_TOKEN_VALUE } from './tokenUI.ts';
+import { TOKEN_ID_PATTERN } from './tokens.ts';
+import { isBarSlot, MAX_TOKEN_VALUE } from './tokenUI.ts';
 
 /** What a sheet holds at most: the six resources a token shows, and the numbers its statblock tracks. */
 export const MAX_SHEET_RESOURCES = 32;
@@ -29,10 +30,23 @@ export interface SheetResource {
    * not say, or one below `RESOURCE_MAX_GM_LEVEL`.
    */
   readonly maxEditable: boolean;
+  /**
+   * The socket its bar or wheel has on the character's token (`SharedBar.slot`), by which a page finds the
+   * resource a bar on the map shows; none for a number the token shows no bar of, and from a GM below
+   * `RESOURCE_STEP_GM_LEVEL`.
+   */
+  readonly slot?: number;
 }
 
 /** The character a player plays: the token the GM linked to them, as little as a sheet needs. */
 export interface BookCharacter {
+  /**
+   * What tells this character from the player's others, the same at every table (`NOTES_GM_LEVEL`): what a
+   * page wrote on one character's sheet while the table was closed never goes to another's. It names nothing.
+   */
+  readonly who?: string;
+  /** The token of the shared scene the character is read from, as the player's token list names it; null while the players' picture shows none, left out by a GM that does not say. */
+  readonly token?: string | null;
   readonly name: string;
   /** The token's artwork, asked for by hash like the map. */
   readonly art: AssetRef | null;
@@ -46,16 +60,35 @@ export interface BookCharacter {
  * the resource's range. With `max` they set its maximum too (a whole number), and `current` is the
  * value kept within it; a GM below `RESOURCE_MAX_GM_LEVEL` reads the current value alone.
  */
-export interface BookResourceMessage {
+export interface BookResourceTotal {
   readonly t: 'book-resource';
   readonly key: string;
   readonly current: number;
   readonly max?: number;
+  readonly add?: undefined;
 }
+
+/**
+ * A player steps one of their character's resources: a whole number that is added to whatever the resource
+ * holds when the GM's Atlas writes it, within its range, so it counts beside the GM's own changes. A stamped
+ * one is made on its character alone (`WriteStamp.on`), not on the value. Needs `RESOURCE_STEP_GM_LEVEL`.
+ */
+export interface BookResourceStep {
+  readonly t: 'book-resource';
+  readonly key: string;
+  readonly add: number;
+  readonly current?: undefined;
+  readonly max?: undefined;
+}
+
+export type BookResourceMessage = BookResourceTotal | BookResourceStep;
 
 /** The GM level from which the GM's Atlas takes a resource's maximum (`book-resource` with `max`, `SheetResource.maxEditable`) and a Counters row's. */
 export const RESOURCE_MAX_GM_LEVEL = 7;
+/** The GM level from which a player steps a resource (`BookResourceStep`), and a sheet says which bar or wheel of the token shows it (`SheetResource.slot`). */
+export const RESOURCE_STEP_GM_LEVEL = 21;
 
+const WHO = /^[0-9a-z]{1,16}$/;
 const isValue = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_TOKEN_VALUE;
 
 /** A key a resource may be named by: a string of 1 to `MAX_RESOURCE_KEY` characters, none of them a control character. */
@@ -80,6 +113,7 @@ function parseResource(value: unknown): SheetResource | null {
   return {
     key, name, colour: value.colour, direction, current: value.current, max: value.max,
     editable: editable && key !== null && direction !== 'static', maxEditable: maxEditable && key !== null,
+    ...(isBarSlot(value.slot) && { slot: value.slot }),
   };
 }
 
@@ -98,12 +132,16 @@ export function parseBookCharacter(value: unknown): BookCharacter | null | undef
   const resources = parseResources(value.resources);
   const ringOk = value.ring === null || (typeof value.ring === 'string' && HEX_COLOUR.test(value.ring));
   if (name === null || resources === null || !ringOk || (art === null && value.art !== null)) return undefined;
-  return { name, art, ring: value.ring as string | null, resources };
+  const who = typeof value.who === 'string' && WHO.test(value.who) ? { who: value.who } : {};
+  const token = value.token === null || (typeof value.token === 'string' && TOKEN_ID_PATTERN.test(value.token)) ? { token: value.token } : {};
+  return { ...who, ...token, name, art, ring: value.ring as string | null, resources };
 }
 
 /** A player's edit of a resource as the GM reads it, or null when it is malformed. */
 export function parseBookResourceMessage(value: Record<string, unknown>): BookResourceMessage | null {
-  if (!isResourceKey(value.key) || !isValue(value.current)) return null;
+  if (!isResourceKey(value.key)) return null;
+  if (value.add !== undefined) return isValue(value.add) && Number.isInteger(value.add) && value.add !== 0 && value.current === undefined && value.max === undefined ? { t: 'book-resource', key: value.key, add: value.add } : null;
+  if (!isValue(value.current)) return null;
   if (value.max === undefined) return { t: 'book-resource', key: value.key, current: value.current };
   const max = value.max;
   return isValue(max) && Number.isInteger(max) && max >= 0 ? { t: 'book-resource', key: value.key, current: value.current, max } : null;

@@ -29,6 +29,8 @@ export interface PlayedSystem {
 export interface RulesLookup extends CollectionLookup {
   /** The played campaign's system; null while none is played or it has none. */
   playedSystem(): PlayedSystem | null;
+  /** The system the played campaign keeps while its maps play by their collections' rules; null for none. */
+  restingSystem?(): RulesSettings | null;
 }
 
 /**
@@ -53,7 +55,11 @@ export interface MapRules {
  */
 export function rulesForMap(lookup: RulesLookup, mapPath: string | null | undefined): MapRules {
   const played = lookup.playedSystem();
-  if (played) return { source: { kind: 'campaign', id: played.campaignId }, settings: played.settings };
+  return played ? { source: { kind: 'campaign', id: played.campaignId }, settings: played.settings } : collectionRulesForMap(lookup, mapPath);
+}
+
+/** The rules the map at `mapPath` has of its own, whatever is played: its collection's settings, else none. */
+export function collectionRulesForMap(lookup: CollectionLookup, mapPath: string | null | undefined): MapRules {
   const collectionId = mapPath ? lookup.getCollectionForMap(mapPath) : null;
   if (collectionId) return { source: { kind: 'collection', id: collectionId }, settings: lookup.getCollectionSettings(collectionId) };
   return { source: { kind: 'none', outsideCollections: !mapPath || !COLLECTION_FOLDER.test(mapPath) }, settings: null };

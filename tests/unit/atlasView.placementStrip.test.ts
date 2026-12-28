@@ -74,7 +74,7 @@ async function caveOpen() {
   const towerTab = tabMetaStore.getState().addTab(TOWER, 'Tower');
   tabMetaStore.getState().setActiveTab(caveTab);
   const view = Object.assign(Object.create(AtlasView.prototype) as AtlasView, {
-    app, store, tabMetaStore, sceneRequests: 0, file: new TFile(CAVE),
+    app, leaf: {}, store, tabMetaStore, sceneRequests: 0, file: new TFile(CAVE),
     temporalCache: new Map(), viewportCache: new Map(), rememberOpened: () => {},
     _serviceManager: { getMapService: () => mapService, getRendererService: () => rendererService, flushSceneThumbnail: vi.fn() },
   });

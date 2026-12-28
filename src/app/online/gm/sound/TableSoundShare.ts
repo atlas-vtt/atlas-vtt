@@ -8,9 +8,9 @@ import type { SoundSnapshot } from '../../../soundDirector/soundSnapshot';
 import { stopAll } from '../../../soundDirector/liveEdits';
 import type { AudienceLine, PlayersCopy, PlayersSounds, TableClock } from '../../../soundDirector/tableClock';
 import { EMPTY_TABLE_SOUND, isPlaying } from '../../../soundDirector/tableSound';
-import { ASSET_USES } from '../assets/assetUses.ts';
 import type { CopyState } from '../assets/uploadQueue.ts';
 import type { Timers } from '../companionTimers.ts';
+import { PlayRefs, type PlayRefsPorts } from './playRefs.ts';
 import { SoundAudience } from './soundAudience.ts';
 import { SoundOffers } from './soundOffers.ts';
 import { SoundRefs, type SoundRefsPorts } from './soundRefs.ts';
@@ -51,7 +51,7 @@ export interface ShareDirector {
   };
 }
 
-export interface SoundSharePorts extends Pick<SoundRefsPorts, 'copyRef' | 'segmentsRef' | 'segmentsTaken'> {
+export interface SoundSharePorts extends Pick<SoundRefsPorts, 'copyRef' | 'segmentsRef' | 'segmentsId' | 'segmentsTaken'>, Pick<PlayRefsPorts, 'playOrder'> {
   readonly director: ShareDirector;
   readonly timers: Timers;
   send(body: GmMessage, to?: string): void;
@@ -82,6 +82,7 @@ export interface SoundSharePorts extends Pick<SoundRefsPorts, 'copyRef' | 'segme
 export class TableSoundShare implements PlayersSounds {
   private readonly clock: TableClockSync;
   private readonly refs: SoundRefs;
+  private readonly playing: PlayRefs;
   private readonly offers: SoundOffers;
   private readonly pacer: Pacer;
   private readonly copiesPacer: Pacer;
@@ -107,8 +108,10 @@ export class TableSoundShare implements PlayersSounds {
       growing: (key) => director.shelf.growingOf(key),
       copyRef: (copy, read, use, handed) => ports.copyRef(copy, read, use, handed),
       segmentsRef: (key, codecVersion, segments, use, handed) => ports.segmentsRef(key, codecVersion, segments, use, handed),
+      segmentsId: (key, codecVersion) => ports.segmentsId(key, codecVersion),
       segmentsTaken: () => ports.segmentsTaken?.() ?? true,
     });
+    this.playing = new PlayRefs({ refs: this.refs, timers, table: () => this.table(), now: () => this.clock.now(), attached: () => this.attached, again: () => this.pacer.request(), playOrder: (order) => ports.playOrder(order) });
     this.offers = new SoundOffers({
       refs: this.refs,
       send: (body, to) => ports.send(body, to),
@@ -153,6 +156,7 @@ export class TableSoundShare implements PlayersSounds {
     this.detach(false);
     this.ports.director.players.use(null);
     this.clock.stop();
+    this.playing.stop();
     this.pacer.cancel();
     this.copiesPacer.cancel();
   }
@@ -302,15 +306,11 @@ export class TableSoundShare implements PlayersSounds {
   private flush(): void {
     if (!this.attached) return;
     const table = this.table();
-    // A sound only staged ahead has a reference players were never handed: offered again as handed, or its progress never reaches them.
-    const missing = keysOfState(table).filter((key) => this.refs.known(key) === undefined || (this.refs.known(key) !== null && !this.refs.handed(key)));
-    if (missing.length > 0) {
-      // The state goes as soon as what it names has a reference: it holds its own start, so a page joins it in its place.
-      void Promise.all(missing.map((key) => this.refs.ensure(key, ASSET_USES.audio, true))).then(() => this.pacer.request());
-      return;
-    }
+    // The state holds its own start, so a page joins it in its place however long what it names took.
+    if (!this.playing.ready()) return;
     this.clock.setPlaying(isPlaying(table, this.clock.now()));
     this.sendWire(table);
+    this.playing.told();
     this.copiesPacer.request();
   }
 

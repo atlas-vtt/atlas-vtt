@@ -191,8 +191,8 @@ describe('the asset manager\'s top left', () => {
       await new Promise((resolve) => setTimeout(resolve, 250));
       const menu = box('.atlas-collections .atlas-am-menu');
       const labels = Array.from(document.querySelectorAll('.atlas-collections .atlas-am-menu-item')).map((item) => item.textContent);
-      expect(labels).toEqual(['Collection settings…', 'Export collection…', 'Import collection…', 'Share in the Armarium…']);
-      expect(document.activeElement?.textContent).toBe('Collection settings…');
+      expect(labels).toEqual(['Collection settings', 'Export collection', 'Import collection', 'Share in the Armarium']);
+      expect(document.activeElement?.textContent).toBe('Collection settings');
       expect(menu.top).toBeGreaterThan(trigger.getBoundingClientRect().bottom);
       const sidebar = box('.atlas-asset-manager-sidebar');
       expect(menu.left).toBeGreaterThanOrEqual(sidebar.left);

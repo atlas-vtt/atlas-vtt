@@ -33,6 +33,9 @@ const app = {
     createFolder: vi.fn().mockResolvedValue(undefined),
     createBinary: vi.fn().mockResolvedValue({}),
     create: vi.fn(async (_path: string, _content: string) => ({})),
+    // The ring library the cards' ring buttons read follows the vault's events.
+    on: vi.fn(() => ({})),
+    offref: vi.fn(),
   },
   // The creator's Statblocks row lists the vault's templates, read once the layout is ready.
   workspace: { trigger: vi.fn(), onLayoutReady: vi.fn(), getLeaf: () => ({ openFile: vi.fn().mockResolvedValue(undefined) }) },
@@ -51,18 +54,21 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const chosen = (): string[] => [...document.querySelectorAll('.atlas-token-creator__chip')].map((chip) => chip.textContent);
+
 function mount(child: React.ReactNode) {
   render(<AtlasUIContext.Provider value={{ app } as any}>{child}</AtlasUIContext.Provider>);
 }
 
 async function selectAndCreateTags(group: 'tokens' | 'maps') {
-  fireEvent.click(await screen.findByRole('button', { name: 'Existing' }));
+  fireEvent.keyDown(await screen.findByRole('button', { name: 'Add tags' }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('option', { name: 'Existing' }));
   expect(service.getCollectionTags).toHaveBeenCalledWith('default', group);
-  expect(screen.queryByRole('button', { name: 'Deleted' })).toBeNull();
-  const input = screen.getByRole('textbox', { name: 'Search or create tags' });
+  expect(screen.queryByRole('option', { name: 'Deleted' })).toBeNull();
+  const input = screen.getByRole('combobox', { name: 'Search or create tags' });
   fireEvent.change(input, { target: { value: 'New tag' } });
   fireEvent.keyDown(input, { key: 'Enter' });
-  await waitFor(() => expect(screen.getByRole('button', { name: 'New tag' }).getAttribute('aria-pressed')).toBe('true'));
+  await waitFor(() => expect(chosen()).toEqual(['Existing', 'New tag']));
   expect(service.createTag).toHaveBeenCalledWith('default', group, 'New tag');
 }
 
@@ -88,7 +94,7 @@ it('prefills and persists map tags when creating a scene from a tagged map', asy
   mount(<CreateSceneModal isOpen onClose={() => {}} onSceneCreated={() => {}}
     selectedCollection="default" assetService={service as unknown as AssetService}
     backgroundPath="atlas-vtt/assets/cave.webp" defaultName="Cave" defaultTags={['Existing']} />);
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Existing' }).getAttribute('aria-pressed')).toBe('true'));
+  await waitFor(() => expect(chosen()).toEqual(['Existing']));
   fireEvent.click(screen.getByRole('button', { name: 'Create scene' }));
   await waitFor(() => expect(service.addAsset).toHaveBeenCalledWith(expect.objectContaining({
     type: 'scene',

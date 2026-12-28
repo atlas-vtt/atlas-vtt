@@ -43,7 +43,6 @@ export const dungeon = {
   'dungeon.theme.cavern': 'Cavern',
   'dungeon.theme.forest': 'Forest',
   'dungeon.theme.refused.beside': 'Not available with {tag}',
-  'dungeon.tags': 'Tags',
 
   'dungeon.view.more': 'Map options',
   'dungeon.view.grid': 'Grid',
@@ -89,7 +88,7 @@ export const dungeon = {
   'dungeon.problem.crowdedWalls': 'The walls of this dungeon end too close together for Atlas to join them.',
   'dungeon.export': 'Export',
   'dungeon.export.svg': 'Map as SVG',
-  'dungeon.export.map': 'Map as PNG…',
+  'dungeon.export.map': 'Map as PNG',
   'dungeon.export.json': 'JSON',
   'dungeon.export.saved': 'Saved {name} in {folder}.',
   'dungeon.export.failed': 'The export could not be saved.',

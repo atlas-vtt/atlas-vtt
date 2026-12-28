@@ -1,4 +1,5 @@
 import { isCount, parseAsset } from './asset.ts';
+import { parseBelow } from './below.ts';
 import { parseSeq } from './delta.ts';
 import { parseFog, parseFogEdge, parseFogLook } from './fog.ts';
 import type { GmMessage } from './game.ts';
@@ -9,6 +10,7 @@ import { parseLive } from './live.ts';
 import { parseAnnotations } from './annotations.ts';
 import { parseDoors, parseGrid, parsePins, parseSensed } from './mapLayers.ts';
 import { MAX_SCENE_ID } from './moves.ts';
+import { parseMapTheme } from './mapTheme.ts';
 import { parseWeather } from './weather.ts';
 import { parseWidgetBar } from './widgets.ts';
 
@@ -43,6 +45,10 @@ export function parseSceneInput(value: Record<string, unknown>, scene: string): 
       const seq = parseSeq(value.seq);
       return sight === null || seq === null ? null : { t: 'sight', scene, ...(seq !== undefined && { seq }), ...sight };
     }
+    case 'below':
+    case 'below-ground':
+    case 'below-sight':
+      return parseBelow(value, scene);
     case 'live':
       return parseLive(value, scene);
     case 'explored': {
@@ -59,6 +65,10 @@ export function parseSceneInput(value: Record<string, unknown>, scene: string): 
     }
     case 'weather':
       return { t: 'weather', scene, weather: parseWeather(value.weather) };
+    case 'map-theme': {
+      const theme = parseMapTheme(value.theme);
+      return theme === null ? null : { t: 'map-theme', scene, theme };
+    }
     case 'grid': {
       const grid = parseGrid(value.grid);
       return grid === undefined ? null : { t: 'grid', scene, grid };

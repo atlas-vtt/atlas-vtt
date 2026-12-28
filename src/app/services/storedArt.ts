@@ -1,12 +1,13 @@
 import { TFile, type App } from 'obsidian';
+import { ensureFolder } from '../plugin/vaultFolders';
 import { formatOf } from '../utils/assetFormats';
-import { storedArtExtension, uniqueStoredName } from './assetImageFiles';
+import { lookPictureName, storedArtExtension, uniqueStoredName } from './assetImageFiles';
 import { GLOBAL_ASSETS_DIR } from './assetPaths';
 import { AssetRegistrationUncertainError } from './assetRegistrationRecovery';
 import type { AssetThumbnailService } from './AssetThumbnailService';
 
 /** Records registered with one save of the asset index: 6,000 tokens saved one by one wrote about 20 GB. */
-const REGISTER_BATCH = 100;
+export const REGISTER_BATCH = 100;
 
 /** Where thumbnails of new art are stored; never throws. */
 export type ArtThumbnails = Pick<AssetThumbnailService, 'tryThumbnailForImage'>;
@@ -19,7 +20,9 @@ export interface NewArt {
   /** The name of the file whose bytes these are, where they were kept as they came. */
   keptName?: string;
   /** The thumbnail rendered along with the art, or null to render one from the stored art. Left out, none is made now and the background pass makes it. */
-  thumbnail?: Blob | null;
+  thumbnail?: Blob | ArrayBuffer | null;
+  /** A picture of a token's look (its whole art, a background), named as one (`lookPictureName`). */
+  forLook?: boolean;
 }
 
 /** Where art was stored, and its thumbnail where one was made. */
@@ -54,7 +57,29 @@ export class ArtBatch<R> {
 
   /** Writes `art` into Atlas' shared assets folder under a unique name, with its thumbnail where it asks for one. */
   async write(art: NewArt): Promise<StoredArt> {
-    const imagePath = await writeAssetFile(this.app, art.name, art.bytes, storedArtExtension(art.bytes, art.keptName));
+    const extension = storedArtExtension(art.bytes, art.keptName);
+    const fileName = art.forLook ? lookPictureName(art.name, extension) : uniqueStoredName(art.name, extension);
+    const plannedPath = `${GLOBAL_ASSETS_DIR}/${fileName}`;
+    if (art.thumbnail && this.thumbnails) {
+      const [imageResult, thumbResult] = await Promise.allSettled([
+        writeNamedAssetFile(this.app, fileName, art.bytes),
+        this.thumbnails.tryThumbnailForImage(plannedPath, art.thumbnail),
+      ]);
+      const thumbnailPath = thumbResult.status === 'fulfilled' ? thumbResult.value : undefined;
+      if (imageResult.status === 'rejected') {
+        if (thumbnailPath) {
+          const orphan = this.app.vault.getAbstractFileByPath(thumbnailPath);
+          if (orphan instanceof TFile) await this.app.fileManager.trashFile(orphan).catch(() => undefined);
+        }
+        throw imageResult.reason;
+      }
+      const imagePath = imageResult.value;
+      this.unsaved.push(imagePath);
+      if (!thumbnailPath) return { imagePath };
+      this.unsaved.push(thumbnailPath);
+      return { imagePath, thumbnailPath };
+    }
+    const imagePath = await writeNamedAssetFile(this.app, fileName, art.bytes);
     this.unsaved.push(imagePath);
     if (art.thumbnail === undefined || !this.thumbnails) return { imagePath };
     const thumbnailPath = await this.thumbnails.tryThumbnailForImage(imagePath, art.thumbnail);
@@ -66,6 +91,18 @@ export class ArtBatch<R> {
   /** A further file written for the records (a statblock note), taken back with their art. */
   hold(path: string): void {
     this.unsaved.push(path);
+  }
+
+  /** Stops tracking paths already taken back for a failed or cancelled item. */
+  release(paths: readonly string[]): void {
+    if (paths.length === 0) return;
+    const gone = new Set(paths);
+    let write = 0;
+    for (let read = 0; read < this.unsaved.length; read++) {
+      const path = this.unsaved[read]!;
+      if (!gone.has(path)) this.unsaved[write++] = path;
+    }
+    this.unsaved.length = write;
   }
 
   /** Adds a record for the art written since. */
@@ -104,11 +141,18 @@ export class ArtBatch<R> {
 }
 
 /** Writes `data` as it is into Atlas' shared assets folder under a unique name with `extension`, and returns its path. */
-async function writeAssetFile(app: App, name: string, data: ArrayBuffer, extension: string): Promise<string> {
-  if (!app.vault.getAbstractFileByPath(GLOBAL_ASSETS_DIR)) {
-    await app.vault.createFolder(GLOBAL_ASSETS_DIR);
-  }
-  const path = `${GLOBAL_ASSETS_DIR}/${uniqueStoredName(name, extension)}`;
+function writeAssetFile(app: App, name: string, data: ArrayBuffer, extension: string): Promise<string> {
+  return writeNamedAssetFile(app, uniqueStoredName(name, extension), data);
+}
+
+/** Writes a picture of a token's look as `writeAssetFile` writes art, named so a delete knows Atlas made it (`lookPictureName`). */
+export function writeLookPicture(app: App, name: string, data: ArrayBuffer, extension: string): Promise<string> {
+  return writeNamedAssetFile(app, lookPictureName(name, extension), data);
+}
+
+async function writeNamedAssetFile(app: App, fileName: string, data: ArrayBuffer): Promise<string> {
+  await ensureFolder(app, GLOBAL_ASSETS_DIR);
+  const path = `${GLOBAL_ASSETS_DIR}/${fileName}`;
   await app.vault.createBinary(path, data);
   return path;
 }

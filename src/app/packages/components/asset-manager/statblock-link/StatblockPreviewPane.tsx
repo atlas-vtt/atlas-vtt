@@ -10,6 +10,8 @@ export interface StatblockPreviewToken {
   name: string;
   imagePath?: string | undefined;
   showRing?: boolean | undefined;
+  /** The library token, whose look its portrait wears. */
+  assetId?: string | undefined;
 }
 
 interface StatblockPreviewPaneProps {
@@ -24,9 +26,9 @@ interface StatblockPreviewPaneProps {
  * once linked: the same card, with the token's portrait in place of the note's image.
  */
 export function StatblockPreviewPane({ app, path, token }: StatblockPreviewPaneProps): React.JSX.Element {
-  const { name, imagePath, showRing } = token;
+  const { name, imagePath, showRing, assetId } = token;
   // Art only: without hit points the statblock keeps its own values.
-  const tokens = useMemo((): TokenVitals[] => (imagePath ? [{ name, imagePath, showRing }] : []), [name, imagePath, showRing]);
+  const tokens = useMemo((): TokenVitals[] => (imagePath ? [{ name, imagePath, showRing, assetId }] : []), [name, imagePath, showRing, assetId]);
 
   return (
     <div className="atlas-statblock-link__preview">

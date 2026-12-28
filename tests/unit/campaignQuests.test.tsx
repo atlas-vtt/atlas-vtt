@@ -65,6 +65,33 @@ describe('the quests of a campaign\'s page', () => {
     expect(screen.queryByText('Elsewhere')).toBeNull();
   });
 
+  const shownTitles = (): string[] => [...document.querySelectorAll('.campaign-quest')].map((row) => `${'-'.repeat(Number(getComputedStyle(row).getPropertyValue('--campaign-quest-depth')))}${row.querySelector('.campaign-quest__title')?.textContent}`);
+
+  it('lists quests in the GM\'s order, each with those that are part of it under it, and one of a hidden or finished quest where it belongs', () => {
+    renderQuests({
+      'Q/Crown.md': note('kind: main\norder: 2'),
+      'Q/Bell.md': note('kind: main\norder: 1'),
+      'Q/Apple.md': note('kind: main'),
+      'Q/Mill.md': note('kind: side\nparent: "[[Crown]]"\norder: 2'),
+      'Q/Ferry.md': note('kind: side\nstatus: done\nparent: "[[Crown|the crown]]"\norder: 1'),
+      'Q/Lamp.md': note('parent: Mill'),
+      'Q/Old.md': note('kind: main\nstatus: done'),
+      'Q/Loose end.md': note('kind: main\nparent: "[[Old]]"'),
+    });
+    expect(shownTitles()).toEqual(['Bell', 'Crown', '-Ferry', '-Mill', '--Lamp', 'Apple', 'Loose end']);
+  });
+
+  it('puts a quest in another place with Alt and an arrow key, and writes the order into the notes of those beside it alone', async () => {
+    const { vault } = renderQuests({ 'Q/A.md': note('kind: main'), 'Q/B.md': note('kind: main'), 'Q/C.md': note('kind: main'), 'Q/Part.md': note('kind: main\nparent: "[[A]]"'), 'Q/Side.md': note('kind: side') });
+    fireEvent.keyDown(screen.getByText('C').closest('button')!, { key: 'ArrowUp', altKey: true });
+    // Shown at once, before the notes are written and read back.
+    expect(shownTitles()).toEqual(['A', '-Part', 'C', 'B', 'Side']);
+    await waitFor(() => expect(['A', 'C', 'B'].map((name) => /order: (\d)/.exec(vault.files.get(`Q/${name}.md`) ?? '')?.[1])).toEqual(['1', '2', '3']));
+    expect(vault.files.get('Q/Side.md')).not.toContain('order');
+    expect(vault.files.get('Q/Part.md')).not.toContain('order');
+    await waitFor(() => expect(shownTitles()).toEqual(['A', '-Part', 'C', 'B', 'Side']));
+  });
+
   it('says so when the campaign has no quests', () => {
     renderQuests({});
     expect(screen.getByText('No quests yet.')).toBeTruthy();
@@ -108,7 +135,7 @@ describe('the quests of a campaign\'s page', () => {
 
   it('places no quest on the world map itself: a pin on the world map scene does', async () => {
     renderQuests({ 'Q/Crown.md': note('kind: main\nplace: { x: 0.25, y: 0.5 }') });
-    expect(within(rowOf('Crown')).getAllByRole('button').map((button) => button.textContent)).toEqual(['Crown']);
+    expect(within(rowOf('Crown')).getAllByRole('button').filter((button) => button.getAttribute('aria-haspopup') !== 'menu').map((button) => button.textContent)).toEqual(['Crown']);
     await act(async () => {});
   });
 

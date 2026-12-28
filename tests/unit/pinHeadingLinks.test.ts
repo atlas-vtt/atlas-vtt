@@ -65,6 +65,19 @@ describe('what players read of a repeated heading', () => {
     expect(await readOwnSection(appWithNote(), 'Chapter#Inn', 'Other.md')).toBeNull();
   });
 
+  it('reads for an ability nothing from a mark on that may hide what follows it', async () => {
+    const note = (text: string): App => appWithNote(`# Rage\n${text}\n# Other\n`);
+    expect(await readOwnSection(note('Fury. %%SECRET%%'), '#Rage', NOTE.path)).toBe('Fury.');
+    expect(await readOwnSection(note('Fury `%%` %%SECRET%%'), '#Rage', NOTE.path)).not.toContain('SECRET');
+  });
+
+  it('gives no comment of the GM\'s in the title of a note', async () => {
+    const file = new TFile('Book/Inn %%SECRET%%.md');
+    const app = appWithNote('Warm.');
+    app.vault = { getAbstractFileByPath: (path: string) => (path === file.path ? file : null), cachedRead: async () => 'Warm.' };
+    expect(await readPinNote(app, file.path, 'map.atlasmap')).toMatchObject({ title: 'Inn', body: 'Warm.' });
+  });
+
   it('keeps a link of an older pin on the first of them', async () => {
     const reading = await readPinNote(appWithNote(), 'Book/Chapter.md#Overview', 'map.atlasmap');
     expect(reading?.body.trim()).toBe('Inn overview');

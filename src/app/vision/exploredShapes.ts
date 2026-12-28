@@ -82,7 +82,17 @@ export function exploredShapes(
   const shining = byLight.length > 0 ? lights.filter((light) => !light.darkness) : [];
   if (shining.length === 0 && inDarkness.length === 0) return null;
   // The light polygons count only inside a region that sees by light; a region that sees in darkness is seen whole.
-  return withPolygons({ clip: [...new Set([...byLight, ...inDarkness])], ...extras }, () => [...shining.flatMap(litPolygons), ...inDarkness]);
+  const shapes = withPolygons({ clip: [...new Set([...byLight, ...inDarkness])], ...extras }, () => [...shining.flatMap(litPolygons), ...inDarkness]);
+  if (shining.length > 1 && !extras.except) clippedLights.set(shapes, { shining, inDarkness });
+  return shapes;
+}
+
+/** Only a plain, clipped stamp can discard distant lights before resolving their reflection unions. */
+const clippedLights = new WeakMap<ExploredShapes, { shining: LightReach[]; inDarkness: Polygon[] }>();
+
+/** Keeps the complete polygons available to rules and other consumers of the original shapes. */
+export function lightsForStamp(shapes: ExploredShapes): { shining: readonly LightReach[]; inDarkness: readonly Polygon[] } | undefined {
+  return clippedLights.get(shapes);
 }
 
 /**

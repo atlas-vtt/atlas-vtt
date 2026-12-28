@@ -1,8 +1,9 @@
-import { playerInitiativeList, type ListRules, type PlayerInitiativeList, type PlayersInitiativeScene } from '../../src/app/services/playerInitiativeList';
+import { playerInitiativeList, type ListRules, type PlayerInitiativeEntry, type PlayerInitiativeList, type PlayersInitiativeScene } from '../../src/app/services/playerInitiativeList';
 import type { ResourceDefinition } from '../../src/app/resources/resourceTypes';
 import type { TokenEntity } from '../../src/app/types';
 import type { CollectionSettings, ConditionDefinition } from '../../src/app/types/collectionSettingsTypes';
 import type { InitiativeRules } from '../../src/app/types/initiativeRulesTypes';
+import type { InitiativeEntry } from '../../src/app/types/initiativeTypes';
 import type { SystemPreset } from '../../src/app/types/systemPresetTypes';
 
 /** The rules of a test's map: its resources, its conditions and its initiative rules. */
@@ -22,11 +23,15 @@ export function listRules(rules: TestRules = {}): ListRules {
   return { lookup: { getCollectionForMap: () => 'collection', getCollectionSettings: () => settings, playedSystem: () => null }, presets };
 }
 
+/** A test's fight: what its list reads of the entries, whose ids are their places unless given. */
+type TestFight = Omit<NonNullable<PlayersInitiativeScene['initiative']>, 'entries'> & { readonly entries: readonly (Partial<InitiativeEntry> & PlayerInitiativeEntry)[] };
+
 /** The players' list of `initiative` among `tokens`, on a map that plays by `rules` (`listRules`). */
 export function playersListOf(
-  initiative: NonNullable<PlayersInitiativeScene['initiative']>,
+  initiative: TestFight,
   tokens: Readonly<Record<string, TokenEntity>> = {},
   rules: TestRules = {},
 ): PlayerInitiativeList {
-  return playerInitiativeList({ initiative, mapPath: 'atlas-vtt/collections/collection/map.atlasmap', objects: { tokens } }, listRules(rules));
+  const entries = initiative.entries.map((entry, at) => ({ id: `entry-${at}`, ...entry }) as InitiativeEntry);
+  return playerInitiativeList({ initiative: { ...initiative, entries }, mapPath: 'atlas-vtt/collections/collection/map.atlasmap', objects: { tokens } }, listRules(rules));
 }

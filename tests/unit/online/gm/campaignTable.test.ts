@@ -7,6 +7,7 @@ import { floorMemoryFolder } from '../../../../src/app/campaigns/exploredFolders
 import { CampaignPlayers } from '../../../../src/app/campaigns/players/CampaignPlayers';
 import { CLOSE, GM_LEVEL, MAX_CAMPAIGN_PLAYERS } from '../../../../src/app/online/protocol/index.ts';
 import { OnlineControl } from '../../../../src/app/online/gm/OnlineControl.ts';
+import { keepBookDeletes, type BookDelete } from '../../../../src/app/online/gm/savedBooks/bookDeletes.ts';
 import { VaultMemoryStore } from '../../../../src/app/online/gm/memory/VaultMemoryStore.ts';
 import { Ownership } from '../../../../src/app/online/gm/ownership.ts';
 import type { SavedTable } from '../../../../src/app/online/gm/savedTable.ts';
@@ -391,9 +392,19 @@ describe('a new link', () => {
     }
   });
 
-  it('replaces the campaign\'s link and starts the running table again on it', async () => {
+  it('replaces the campaign\'s link and starts the running table again on it, the old table ended before its saved books are deleted', async () => {
     const { told, online, files } = await hosting();
+    let deletes: readonly BookDelete[] = [];
+    const lastToldAtDelete: (string | undefined)[] = [];
+    const stopDeletes = keepBookDeletes(
+      { token: () => 'tok', signedOutByServer: () => undefined },
+      { read: () => deletes, write: (next) => void (deletes = next) },
+      () => Promise.resolve({ status: 204, json: void lastToldAtDelete.push(told().at(-1)?.t) }),
+      { now: () => 0, setTimer: () => 0, clearTimer: () => undefined },
+    );
     await online.newLink();
+    stopDeletes();
+    expect(lastToldAtDelete).toEqual(['end']);
     const link = files.of('c1').link;
     expect(link).not.toBe(LINK);
     expect(told().at(-1)).toEqual({ t: 'end' });

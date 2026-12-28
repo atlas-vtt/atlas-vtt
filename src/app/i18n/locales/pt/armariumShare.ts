@@ -1,7 +1,7 @@
 import type { Translation } from '../../types';
 
 export const armariumShare: Translation = {
-  'armariumShare.shareCollection': 'Compartilhar no Armarium…',
+  'armariumShare.shareCollection': 'Compartilhar no Armarium',
   'armariumShare.shareSelected': 'Compartilhar a coleção selecionada no Armarium',
   'armariumShare.dialogLabel': 'Compartilhar {name} no Armarium',
   'armariumShare.notReady': 'O Atlas ainda está iniciando. Tente de novo em instantes.',
@@ -85,8 +85,8 @@ export const armariumShare: Translation = {
   'armariumShare.leaveConfirm': 'Parar de compartilhar',
   'armariumShare.leftDiscarded': 'Compartilhamento interrompido. O envio foi descartado do Armarium.',
   'armariumShare.leftAfterChecks': 'Compartilhamento interrompido. O envio será descartado do Armarium quando as verificações terminarem.',
-  'armariumShare.shareItem': 'Compartilhar no Armarium…',
-  'armariumShare.exportItem': 'Exportar…',
+  'armariumShare.shareItem': 'Compartilhar no Armarium',
+  'armariumShare.exportItem': 'Exportar',
   'armariumShare.itemKind.statblock-template': 'Modelo de ficha',
   'armariumShare.itemKind.system-preset': 'Sistema de jogo',
   'armariumShare.itemKind.dice-set': 'Conjunto de dados',
@@ -112,9 +112,9 @@ export const armariumShare: Translation = {
   'armariumShare.leaveBodyItem': 'O envio é descartado do Armarium e nada é publicado. Para compartilhar depois, comece de novo.',
   'armariumShare.signInWhyItem': 'O Armarium compartilha o que você cria pela sua conta Atlas. O anúncio indica você como criador, e só você pode publicar novas versões dele.',
   'armariumShare.menu.items': 'Compartilhar um modelo de ficha, sistema de jogo ou conjunto de dados',
-  'armariumShare.menu.statblock-template': 'Modelo de ficha…',
-  'armariumShare.menu.system-preset': 'Sistema de jogo…',
-  'armariumShare.menu.dice-set': 'Conjunto de dados…',
+  'armariumShare.menu.statblock-template': 'Modelo de ficha',
+  'armariumShare.menu.system-preset': 'Sistema de jogo',
+  'armariumShare.menu.dice-set': 'Conjunto de dados',
   'armariumShare.pick.title.statblock-template': 'Compartilhar um modelo de ficha',
   'armariumShare.pick.title.system-preset': 'Compartilhar um sistema de jogo',
   'armariumShare.pick.title.dice-set': 'Compartilhar um conjunto de dados',

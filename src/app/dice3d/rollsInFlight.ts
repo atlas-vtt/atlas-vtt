@@ -41,6 +41,16 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** Runs `run` once this roll's dice have landed: at once where no display throws them. */
+export function whenRollLanded(id: string, run: () => void): void {
+  if (!holds.has(id)) return run();
+  const stop = subscribe(() => {
+    if (holds.has(id)) return;
+    stop();
+    run();
+  });
+}
+
 /** Whether a log may show this roll's result: its dice have landed, or no display throws them. */
 export function useRollLanded(id: string): boolean {
   const landed = useCallback((): boolean => !holds.has(id), [id]);

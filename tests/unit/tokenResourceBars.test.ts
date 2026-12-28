@@ -11,7 +11,9 @@ import { createViewAtlasStore } from '../../src/app/storeFactory';
 import type { Character } from '../../src/app/types';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { barDimensions } from '../../src/app/styles/designTokens';
+import { GAUGE_LOOK } from '../../src/app/pixi/token-renderer/resources/gaugeLook';
 import { HP, STRESS, wireControls } from '../mocks/resourceFixtures';
+import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
 const DEFINITIONS = [HP, STRESS];
 
@@ -31,7 +33,7 @@ afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
 
 /** The UI drawn below the token, laid out from the token's bottom edge. */
 const belowToken = (ui: TokenUIRenderer): Container => ui.getContainer().children[0] as Container;
-/** One container per drawn bar: its track, its fill layer and its label. */
+/** One container per drawn bar: its rim, its groove, its fill, the marks of its points and its label. */
 const barViews = (ui: TokenUIRenderer): Container[] => (belowToken(ui).children.find((c) => c.zIndex === 10) as Container).children as Container[];
 const tokenUI = (): TokenUIRenderer => {
   const ui = new TokenUIRenderer(setup());
@@ -40,10 +42,8 @@ const tokenUI = (): TokenUIRenderer => {
 };
 
 describe('resources hidden on a map', () => {
-  const context = (): CanvasRenderingContext2D => ({ createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn() }) as unknown as CanvasRenderingContext2D;
-
   it('leaves no slots for controls once every bar is hidden', () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context());
+    stubJsdomGraphics();
     const store = setup();
     const ui = new TokenUIRenderer(store);
     ui.resourceDefsProvider = () => DEFINITIONS;
@@ -57,7 +57,7 @@ describe('resources hidden on a map', () => {
   });
 
   it('hides each resource on its own, as the two old switches did', () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context());
+    stubJsdomGraphics();
     const store = setup();
     const ui = new TokenUIRenderer(store);
     ui.resourceDefsProvider = () => DEFINITIONS;
@@ -72,37 +72,61 @@ describe('resources hidden on a map', () => {
 
 describe('resource fill geometry', () => {
   it('refreshes a bar when only its maximum changes', () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn(),
-    } as CanvasRenderingContext2D);
+    stubJsdomGraphics();
     const ui = tokenUI();
     try {
       ui.update(hero, 70);
       ui.update({ ...hero, resources: { ...hero.resources, stress: { current: 1, max: 100 } } }, 70);
-      const labels = barViews(ui).flatMap((bar) => bar.children[2]!.children).filter((c): c is Text => c instanceof Text && c.label === 'resource-max').map(c => c.text);
+      const labels = barViews(ui).flatMap((bar) => (bar.children.find((part) => part.label === 'barNumbers')!.children[0] as ResourceBarLabel).children).filter((c): c is Text => c instanceof Text && c.label === 'resource-max').map(c => c.text);
       expect(labels).toContain('100');
     } finally { ui.destroy(); }
   });
 
-  it.each([0, 1])('keeps the rounded leading edge at low values for resource %i', (index) => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn(),
-    } as CanvasRenderingContext2D);
+  it.each([0, 1])('fills resource %i no further than its share, however little that is', (index) => {
+    stubJsdomGraphics();
     const ui = tokenUI();
     try {
       ui.update(hero, 70);
-      // Each fill layer holds the loss/gain trail and then the fill itself
-      const fills = barViews(ui).map((bar) => (bar.children[1] as Container).children[1]);
-      const fill = fills[index] as Graphics;
-      const x = -32 + 0.375 + 1;
-      const y = 2 + index * 12 + 0.375 + 1;
-      const height = 10 - 0.75 - 2;
-      const width = (64 - 0.75 - 2) / 50;
-      expect(fill.containsPoint(new Point(x + width / 2, y + height / 2))).toBe(true);
-      // Low fills must follow the track's curved cap, not turn into a vertical strip.
-      expect(fill.containsPoint(new Point(x + width / 2, y + 1))).toBe(false);
-      expect(fill.containsPoint(new Point(x + width + 0.1, y + height / 2))).toBe(false);
+      const fill = barViews(ui)[index]!.children[2] as Graphics;
+      const { left, width, height } = ui.getResourceSlots()[index]!;
+      const { rim } = GAUGE_LOOK;
+      const share = (width - 2 * rim) / 50;
+      expect(fill.containsPoint(new Point(left + rim + share / 2, height / 2))).toBe(true);
+      expect(fill.containsPoint(new Point(left + rim + share + 0.1, height / 2))).toBe(false);
     } finally { ui.destroy(); }
+  });
+
+  it('divides a bar into its points only where they are few enough to count', () => {
+    stubJsdomGraphics();
+    const ui = tokenUI();
+    /** The lines between points. */
+    const marks = (): number[] => barViews(ui).map((bar) => (bar.children[3] as Graphics).context.instructions.length);
+    try {
+      ui.update({ ...hero, resources: { hp: { current: 3, max: 50 }, stress: { current: 1, max: 6 } } }, 70);
+      expect(marks()).toEqual([0, 5]);
+      ui.update({ ...hero, resources: { hp: { current: 1, max: 1 }, stress: { current: 1, max: 9 } } }, 70);
+      expect(marks()).toEqual([0, 0]);
+    } finally { ui.destroy(); }
+  });
+});
+
+describe('the numbers of a bar', () => {
+  it('stand in the middle of the bar itself while its token is selected, and not at all at rest', () => {
+    const restore = stubJsdomGraphics();
+    const ui = tokenUI();
+    const label = (): Container => barViews(ui)[0]!.children[4] as Container;
+    try {
+      ui.update(hero, 70);
+      expect(label().alpha).toBe(0);
+      vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+      ui.setSelectionState(true);
+      expect(label().alpha).toBe(1);
+      const [bar] = ui.getResourceSlots();
+      expect(barViews(ui)[0]!.position.y + label().position.y).toBeCloseTo(bar!.top + bar!.height / 2);
+    } finally {
+      ui.destroy();
+      restore();
+    }
   });
 });
 
@@ -149,7 +173,7 @@ describe('resource value popover editing', () => {
     return { store, controls, viewport, canvas, bars, click, inputs, key, token };
   }
 
-  it('shows the whole bar as a pointer target and highlights it on hover', () => {
+  it('shows the whole bar as a pointer target and highlights it on hover', async () => {
     const { bars, controls, viewport } = mount();
     try {
       const [hpBar] = bars;
@@ -157,12 +181,15 @@ describe('resource value popover editing', () => {
       expect(hpBar!.containsPoint(new Point(-30, 7))).toBe(true);
       expect(hpBar!.containsPoint(new Point(30, 7))).toBe(true);
       expect(hpBar!.containsPoint(new Point(0, 1))).toBe(false);
-      // Idle draws only the transparent target; hover adds a ring around the bar.
-      expect(hpBar!.context.instructions).toHaveLength(1);
+      // The target is there but not seen until the pointer lights it.
+      const lines = (): number => hpBar!.context.instructions.filter(({ action }) => action === 'stroke').length;
+      expect((hpBar!.context.instructions[0]!.data as { style: { alpha: number } }).style.alpha).toBe(0);
+      expect(lines()).toBe(0);
       hpBar!.emit('pointerover');
-      expect(hpBar!.context.instructions).toHaveLength(2);
+      expect(lines()).toBe(1);
       hpBar!.emit('pointerout');
-      expect(hpBar!.context.instructions).toHaveLength(1);
+      // It stays lit for the way to its buttons
+      await vi.waitFor(() => expect(lines()).toBe(0));
     } finally { controls.destroy(); viewport.destroy(); }
   });
 
@@ -224,8 +251,15 @@ describe('resource value popover editing', () => {
       key(current!, 'Enter');
       expect(document.querySelector('.atlas-token-value-editor')).not.toBeNull();
       expect(max!.hasAttribute('aria-invalid')).toBe(true);
+      const said = (): string | undefined => document.querySelector('.atlas-token-value-editor__hint')?.textContent ?? undefined;
+      expect(said()).toBe('A number like 30 or −7');
       expect(document.activeElement).toBe(max);
       expect(token().resources?.hp).toEqual({ current: 1, max: 50 });
+      // Typing on takes the refusal back
+      max!.value = '60';
+      max!.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(max!.hasAttribute('aria-invalid')).toBe(false);
+      expect(said()).toBe('Set 30 · Change −7 or +5');
     } finally { controls.destroy(); viewport.destroy(); }
   });
 
@@ -265,10 +299,8 @@ describe('resource value popover editing', () => {
 });
 
 describe('what lies at a point of the screen', () => {
-  const context = (): CanvasRenderingContext2D => ({ createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn(), fillStyle: '' } as unknown as CanvasRenderingContext2D);
-
   it('names the resource of the bar under it, and none beside the bars', () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context());
+    stubJsdomGraphics();
     const ui = tokenUI();
     try {
       ui.update(hero, 70);
@@ -284,7 +316,7 @@ describe('what lies at a point of the screen', () => {
   });
 
   it('lights the resource it is told to, on the bar itself, and takes the light away', () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context());
+    stubJsdomGraphics();
     const ui = tokenUI();
     try {
       ui.update(hero, 70);

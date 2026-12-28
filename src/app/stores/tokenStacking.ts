@@ -60,6 +60,20 @@ export interface PlacedTokensState {
 }
 
 /**
+ * Puts tokens that came along behind another at their places, on top of the others. They walk past
+ * stairs and openings: only a token put down by itself takes them (`placeTokens`), so each stays on
+ * its level. Changes `state` in place (a store draft).
+ */
+export function placeFollowers(state: PlacedTokensState, positions: readonly TokenPlace[]): void {
+  const { tokens } = state.objects;
+  for (const { id, x, y } of positions) {
+    const token = tokens[id];
+    if (token) Object.assign(token, { x, y });
+  }
+  raiseTokens(tokens, positions.map(({ id }) => id));
+}
+
+/**
  * Puts tokens down: each at its place (facing the way it is given, if it is), all of them on top of
  * every other token (`raiseTokens`). A token put down inside
  * stairs (`linkLandings`) that lead to one level goes to that level, at the same place, in the same

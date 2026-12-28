@@ -42,7 +42,7 @@ const imported = (name: string): UvttImported => ({
 
 const openFile = vi.fn(async (_file: TFile): Promise<void> => {});
 const app = {
-  vault: { getFileByPath: vi.fn((path: string): TFile | null => Object.assign(new TFile(), { path })), getAbstractFileByPath: vi.fn(() => null) },
+  vault: { getFileByPath: vi.fn((path: string): TFile | null => Object.assign(new TFile(), { path })), getAbstractFileByPath: vi.fn(() => null), on: vi.fn(() => ({})), offref: vi.fn() },
   // The token creator's Statblocks row lists the vault's templates, read once the layout is ready.
   workspace: { getLeaf: () => ({ openFile }), trigger: vi.fn(), onLayoutReady: vi.fn() },
 } as unknown as App;
@@ -344,14 +344,14 @@ describe('adding maps with the map creator', () => {
     mount(<TokenCreator isOpen onClose={() => {}} mode="map" selectedCollection="Dungeons" onImportMaps={vi.fn<ImportMaps>()} />);
 
     expect(picker().accept).toBe('image/*,.dd2vtt,.uvtt,.df2vtt,.webm,.mp4,.m4v');
-    expect(screen.getByText('PNG · JPG · WebP · Universal VTT · WebM · MP4')).toBeTruthy();
+    expect(document.querySelector('.atlas-token-creator__empty')!.textContent).toContain('PNG · JPG · WebP · Universal VTT · WebM · MP4');
   });
 
   it('offers images, animated GIFs and videos for tokens, and no map files', () => {
     mount(<TokenCreator isOpen onClose={() => {}} mode="token" selectedCollection="Dungeons" />);
 
     expect(picker().accept).toBe('image/*,.webm,.mp4,.m4v');
-    expect(screen.getByText('PNG · JPG · WebP · GIF · WebM · MP4')).toBeTruthy();
+    expect(document.querySelector('.atlas-token-creator__empty')!.textContent).toContain('PNG · JPG · WebP · GIF · WebM · MP4');
   });
 
   it('offers the same files when the image of a token is replaced through Edit token', () => {
@@ -379,14 +379,14 @@ describe('adding maps with the map creator', () => {
 
     pick([river]);
 
-    await waitFor(() => expect(screen.getByText('1 map')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('1 of 1 selected')).toBeTruthy());
     expect(onImportMaps).not.toHaveBeenCalled();
   });
 
   it('shows the videos it was opened with', async () => {
     mount(<TokenCreator isOpen onClose={() => {}} mode="map" selectedCollection="Dungeons" onImportMaps={vi.fn<ImportMaps>()} initialFiles={[river]} />);
 
-    await waitFor(() => expect(screen.getByText('1 map')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('1 of 1 selected')).toBeTruthy());
   });
 
   it('takes a video as a token, which plays as its art', async () => {
@@ -394,7 +394,7 @@ describe('adding maps with the map creator', () => {
 
     pick([river, cave]);
 
-    await waitFor(() => expect(screen.getByText('2 tokens')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('2 of 2 selected')).toBeTruthy());
   });
 
   it('keeps images as previews and stays open for them', async () => {
@@ -404,7 +404,7 @@ describe('adding maps with the map creator', () => {
     pick([cave, crypt]);
 
     expect(onImportMaps).toHaveBeenCalledWith([crypt], 'Dungeons', expect.any(Function));
-    await waitFor(() => expect(screen.getByText('1 map')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('1 of 1 selected')).toBeTruthy());
     expect(onImportMaps.mock.calls[0]![2]!()).toBe(true);
   });
 });

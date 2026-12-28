@@ -12,7 +12,6 @@ describe('token group handle hit-testing', () => {
   it('lets a static child handle receive the hit', async () => {
     const gridSystem = { getOptions: () => ({ size: 70, type: 'square' }) } as any;
     const factory = new SpriteFactory(gridSystem, false);
-    vi.spyOn(factory as any, 'getTokenRingTexture').mockReturnValue(Texture.EMPTY);
     vi.spyOn(factory as any, 'createGlassOverlay').mockImplementation(() => undefined);
 
     const token = { id: 't1', type: 'token', x: 0, y: 0, size: 1 } as any;

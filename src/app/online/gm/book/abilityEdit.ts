@@ -1,17 +1,22 @@
-import { MAX_ABILITIES, type AbilityInput, type BookAbilityMessage, type SheetRaw } from '../../protocol/index.ts';
+import { isBlankValue, MAX_ABILITIES, type AbilityInput, type BookAbilityMessage, type SheetRaw } from '../../protocol/index.ts';
 import { fieldPatches } from '../../../statblocks/editor/statblock-pane/valuePatches';
 import { fieldByKey } from '../../../statblocks/model/fieldKeys';
-import type { EntryExtraShape, EntryShape, FieldValue } from '../../../statblocks/model/templateTypes';
+import type { EntryExtraShape, EntryShape, FieldValue, StatblockTemplate } from '../../../statblocks/model/templateTypes';
 import { deepEqual, findItemIndex, isFieldMap } from '../../../statblocks/notes/listIdentity';
 import type { NotePatch } from '../../../statblocks/notes/patchTypes';
-import { keyedEntryItems } from '../../../statblocks/values/entryKeys';
 import { entryName, entryNameKey, entryTextKey, entryTextKeyOf } from '../../../statblocks/values/entryValues';
 import type { FieldRead } from '../../../statblocks/values/fieldValues';
-import { abilityLink, shownAbilityName } from './abilityLinks.ts';
+import { entryCounter, withEntryCounter } from '../../../statblocks/values/entryCounters';
+import { itemsOf, movedAbility, placeOf, usedAbility, type HeldList } from './abilityPlace.ts';
+import { abilityLink } from './abilityLinks.ts';
 import { playerAccess } from './playerAccess.ts';
+import { entryContent, keepsName } from './shownAbilities.ts';
 import {
-  amongOptions, clears, editableTemplate, inOptionOrder, isDice, isLine, isPlainList, playerReferences, referencesSafeIn, writtenValue, type CheckedEdit, type EditInputs, type PlayerReferences,
+  amongOptions, editableTemplate, inOptionOrder, isDice, isLine, isPlainList, playerReferences, referencesSafeIn, writtenValue, type CheckedEdit, type EditInputs, type PlayerReferences,
 } from './statblockChecks.ts';
+
+/** An edit of one ability in its list; its uses spent and its place are `abilityPlace.ts`'s. */
+type ListEdit = Exclude<BookAbilityMessage, { op: 'use' | 'move' }>;
 
 /** Whether a part's value fits the part as the template shapes it. */
 function fitsPart(shape: EntryExtraShape, value: SheetRaw, references: PlayerReferences): boolean {
@@ -31,35 +36,37 @@ function abilityParts(shape: EntryShape | undefined, parts: AbilityInput['parts'
   const kept: [string, FieldValue][] = [];
   for (const extra of extras) {
     const value = Object.hasOwn(parts, extra.key) ? parts[extra.key] : undefined;
-    if (value === undefined || clears(value)) continue;
+    if (value === undefined || isBlankValue(value)) continue;
     if (!fitsPart(extra, value, references)) return null;
     kept.push([extra.key, value as FieldValue]);
   }
   return kept;
 }
 
+/** An ability with the uses its player gave it, those spent kept; as it is where they gave none. */
+function withUses(item: FieldValue, shape: EntryShape | undefined, { counter }: AbilityInput): FieldValue {
+  if (counter === undefined || shape?.counters !== true) return item;
+  return withEntryCounter(item, counter === null ? null : { ...counter, used: entryCounter(item, shape)?.used ?? 0 });
+}
+
 /** A new ability exactly as the page predicts it: `{ [nameKey]: name, [textKey]: text, ...parts }`, empty values left out. */
 function newAbility(shape: EntryShape | undefined, entry: AbilityInput, parts: readonly [string, FieldValue][]): FieldValue {
-  return { [entryNameKey(shape)]: entry.name, ...Object.fromEntries(parts), ...(entry.text !== '' && { [entryTextKey(shape)]: entry.text }) };
+  return withUses({ [entryNameKey(shape)]: entry.name, ...Object.fromEntries(parts), ...(entry.text !== '' && { [entryTextKey(shape)]: entry.text }) }, shape, entry);
 }
 
 /**
- * Whether an edit leaves an ability's name as the note holds it: the name is a link, and the player
- * sent the words it shows them (`shownAbilityName`). A link too long for a line reaches their form
- * as those words alone, so saving the ability must not write them over the link.
+ * An ability with its name, text and parts replaced in place. What its player is not shown is kept: the
+ * keys the template does not show, a part no page takes, and the name where it comes back as they were
+ * given it (`keepsName`: a link longer than a line reaches their form as its words alone). One written as
+ * text alone becomes a new ability.
  */
-function keepsLinkedName(item: FieldValue, shape: EntryShape | undefined, sent: string): boolean {
-  const held = entryName(item, shape);
-  return held !== undefined && abilityLink(held) !== null && shownAbilityName(held) === sent;
-}
-
-/** An ability with its name, text and parts replaced in place; keys the template does not show are kept. One written as text alone becomes a new ability. */
-function editedAbility(item: FieldValue, shape: EntryShape | undefined, entry: AbilityInput, parts: readonly [string, FieldValue][]): FieldValue {
+function editedAbility(item: FieldValue, { field: { entry: shape }, naming }: HeldList, entry: AbilityInput, parts: readonly [string, FieldValue][]): FieldValue {
   if (!isFieldMap(item)) return newAbility(shape, entry, parts);
   const textKey = entryTextKeyOf(item, shape);
-  const name: [string, FieldValue][] = keepsLinkedName(item, shape, entry.name) ? [] : [[entryNameKey(shape), entry.name]];
+  const held = entryContent(item, shape, naming);
+  const name: [string, FieldValue][] = keepsName(held, entry.name) ? [] : [[entryNameKey(shape), entry.name]];
   const wanted = new Map<string, FieldValue | undefined>([...name, [textKey, entry.text === '' ? undefined : entry.text]]);
-  for (const extra of shape?.extras ?? []) wanted.set(extra.key, undefined);
+  for (const key of Object.keys(held.parts)) wanted.set(key, undefined);
   for (const [key, value] of parts) wanted.set(key, value);
   const edited: Record<string, FieldValue> = {};
   for (const [key, value] of Object.entries(item)) {
@@ -67,24 +74,25 @@ function editedAbility(item: FieldValue, shape: EntryShape | undefined, entry: A
     if (next !== undefined) edited[key] = next;
   }
   for (const [key, value] of wanted) if (value !== undefined && !Object.hasOwn(edited, key)) edited[key] = value;
-  return edited;
+  return withUses(edited, shape, entry);
 }
 
 /** The list as it is once the edit is in, and where it changed; null where the edit names an ability the list does not hold. */
-function editedList(items: readonly FieldValue[], read: FieldRead, shape: EntryShape | undefined, message: BookAbilityMessage, parts: readonly [string, FieldValue][]): { list: FieldValue[]; at: number } | null {
-  const keyed = keyedEntryItems(read.value);
-  const indexOf = (key: string): number | undefined => keyed.find((entry) => entry.key === key)?.index;
+function editedList(held: HeldList, items: readonly FieldValue[], message: ListEdit, parts: readonly [string, FieldValue][]): { list: FieldValue[]; at: number } | null {
   if (message.op === 'add') {
-    const after = message.after === null ? -1 : indexOf(message.after);
+    const after = message.after === null ? -1 : placeOf(held, message.after);
     if (after === undefined || items.length >= MAX_ABILITIES) return null;
     const at = after + 1;
-    return { list: [...items.slice(0, at), newAbility(shape, message.entry, parts), ...items.slice(at)], at };
+    return { list: [...items.slice(0, at), newAbility(held.field.entry, message.entry, parts), ...items.slice(at)], at };
   }
-  const at = indexOf(message.key);
+  const at = placeOf(held, message.key);
   const item = at === undefined ? undefined : items[at];
   if (at === undefined || item === undefined) return null;
   if (message.op === 'remove') return { list: items.filter((_, index) => index !== at), at };
-  return { list: items.map((held, index) => (index === at ? editedAbility(held, shape, message.entry, parts) : held)), at };
+  // A part the player is not shown (no page takes it) is not theirs to write over.
+  const { parts: shown } = entryContent(item, held.field.entry, held.naming);
+  if (isFieldMap(item) && parts.some(([key]) => Object.hasOwn(item, key) && !Object.hasOwn(shown, key))) return null;
+  return { list: items.map((each, index) => (index === at ? editedAbility(each, held, message.entry, parts) : each)), at };
 }
 
 /**
@@ -93,7 +101,7 @@ function editedList(items: readonly FieldValue[], read: FieldRead, shape: EntryS
  * find another item (an equal one before it), and where the note keeps the list as one entry or
  * under a key it had before a rename.
  */
-function listPatches(key: string, read: FieldRead, items: readonly FieldValue[], message: BookAbilityMessage, next: { list: FieldValue[]; at: number }): NotePatch[] {
+function listPatches(key: string, read: FieldRead, items: readonly FieldValue[], message: ListEdit, next: { list: FieldValue[]; at: number }): NotePatch[] {
   const whole = (): NotePatch[] => fieldPatches(key, read, next.list);
   if (!Array.isArray(read.value) || read.viaFormerKey) return whole();
   const { at, list } = next;
@@ -117,9 +125,26 @@ function listPatches(key: string, read: FieldRead, items: readonly FieldValue[],
  * (`readEntry`), so only the GM writes one. A player keeps the link an ability's name holds, and
  * may change everything else of it.
  */
-function writesLink(items: readonly FieldValue[], shape: EntryShape | undefined, message: BookAbilityMessage, at: number): boolean {
+function writesLink(items: readonly FieldValue[], shape: EntryShape | undefined, message: ListEdit, at: number): boolean {
   if (message.op === 'remove' || abilityLink(message.entry.name) === null) return false;
   return message.op === 'add' || entryName(items[at], shape) !== message.entry.name;
+}
+
+/** Whether an ability may carry the uses a player gave it: its list lets it, and a rest they come back after is one of the template's. */
+function fitsUses(template: StatblockTemplate, shape: EntryShape | undefined, { counter }: AbilityInput): boolean {
+  return counter === undefined || (shape?.counters === true && (counter === null || counter.reset === null || (template.recovery ?? []).some((button) => button.id === counter.reset)));
+}
+
+/** The lists a player's edit names, all theirs to change and in one component of the sheet they were last sent; null where one is not. */
+function heldLists(inputs: EditInputs, template: StatblockTemplate, keys: readonly string[]): HeldList[] | null {
+  const naming = inputs.sent?.abilities.find(({ access, spells, tabs }) => access === 'edit' && spells !== true && keys.every((key) => tabs.some((tab) => tab.list === key)));
+  if (naming === undefined) return null;
+  const lists = keys.flatMap((key): HeldList[] => {
+    const field = playerAccess(template, key) === 'edit' ? fieldByKey(template.fields, key) : undefined;
+    const read = field === undefined ? undefined : inputs.read(field);
+    return field?.type === 'entries' && read !== undefined ? [{ field, read, naming }] : [];
+  });
+  return lists.length === keys.length ? lists : null;
 }
 
 /**
@@ -133,18 +158,19 @@ function writesLink(items: readonly FieldValue[], shape: EntryShape | undefined,
  */
 export function checkAbilityEdit(inputs: EditInputs, message: BookAbilityMessage): CheckedEdit | null {
   const template = editableTemplate(inputs);
-  const offered = inputs.sent?.abilities.some((component) => component.access === 'edit' && component.spells !== true && component.tabs.some((tab) => tab.list === message.list));
-  if (template === null || offered !== true || playerAccess(template, message.list) !== 'edit') return null;
-  const field = fieldByKey(template.fields, message.list);
-  const read = field === undefined ? undefined : inputs.read(field);
-  if (field?.type !== 'entries' || read === undefined) return null;
+  if (template === null) return null;
+  const [held, to] = heldLists(inputs, template, message.op === 'move' ? [message.list, message.to] : [message.list]) ?? [];
+  if (held === undefined) return null;
+  if (message.op === 'move') return to === undefined ? null : movedAbility(held, to, message);
+  if (message.op === 'use') return usedAbility(held, message);
+  const { field, read } = held;
   const references = playerReferences(inputs, template);
   // An ability's name, text and parts may name the note's values only as the player was shown them
   if (message.op !== 'remove' && !referencesSafeIn(message.entry, references)) return null;
   const parts = message.op === 'remove' ? [] : abilityParts(field.entry, message.entry.parts, references);
-  if (parts === null) return null;
-  const items = Array.isArray(read.value) ? read.value : keyedEntryItems(read.value).map((entry) => entry.item);
-  const next = editedList(items, read, field.entry, message, parts);
+  if (parts === null || (message.op !== 'remove' && !fitsUses(template, field.entry, message.entry))) return null;
+  const items = itemsOf(held);
+  const next = editedList(held, items, message, parts);
   if (next === null || writesLink(items, field.entry, message, next.at)) return null;
   return {
     patches: listPatches(field.key, read, items, message, next),

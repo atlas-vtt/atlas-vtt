@@ -4,7 +4,8 @@ import { PlayerDrawings, type ToldIds } from '../../../../src/app/online/gm/play
 import { parsePlayerMessage, type DrawLook, type DrawTextLook, type GmMessage, type PlayerDrawMessage, type PlayerStroke } from '../../../../src/app/online/protocol/index.ts';
 import { getHistoryStore, runUntracked, type HistoryState } from '../../../../src/app/stores/history';
 import type { DrawingStroke, TextElement } from '../../../../src/app/types';
-import { ANA, BEN, SCENE, STORE_FACTORY } from './realStore.ts';
+import { WaitingWrites } from '../../../../src/app/online/gm/waitingWrites.ts';
+import { ANA, BEN, REAL_TIMERS, SCENE, STORE_FACTORY } from './realStore.ts';
 
 /** A table where players draw, for the tests of the GM's side of it: a real Atlas view store and `PlayerDrawings` on it. */
 
@@ -53,6 +54,7 @@ export function table(): Table {
   const harness: Table = {
     store, history, sent: [], changes: 0, allowed: true, seated: new Set([ANA, BEN]), now: 0, tick: 0,
     drawings: new PlayerDrawings(store, {
+      writes: new WaitingWrites(store, REAL_TIMERS).lane(),
       send: (body, to) => harness.sent.push({ body, to }),
       now: () => (harness.now += harness.tick),
       allowed: () => harness.allowed,

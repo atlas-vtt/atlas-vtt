@@ -17,6 +17,12 @@ export async function readVaultImage(app: App, path: string): Promise<VaultImage
   return { bytes: new Uint8Array(await app.vault.readBinary(file)), mime };
 }
 
+/** What tells the bytes of the vault's file at `path` from those it held before: its time and size, which a write changes; null where it is missing. */
+export function vaultFileStamp(app: App, path: string): string | null {
+  const file = app.vault.getFileByPath(normalizePath(path));
+  return file === null ? null : `${file.stat.mtime}:${file.stat.size}`;
+}
+
 async function videoStill(bytes: ArrayBuffer, mime: string): Promise<VaultImage | null> {
   try {
     const poster = await videoPosterBlob(bytes, mime);

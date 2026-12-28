@@ -5,7 +5,7 @@ import { AREA_CORNER_VECTORS } from './areaTileShader';
 import type { Rect } from '../../../lighting/segments';
 import { CapsuleField } from './CapsuleField';
 import { ENGINE_SHADERS } from './engineShaders';
-import { createPlaceholder, createQuad, createShader, createTarget, destroyQuad, glOf, quadGeometry, renderInto, type Quad } from './gpu';
+import { createPlaceholder, createQuad, createShader, createTarget, destroyQuad, glOf, quadGeometry, renderInto, targetOf, texelsOf, type Quad } from './gpu';
 
 export interface TileTracerOptions {
   /** Rays across the flame where a texel sees part of it, 1 to `TILE_RAYS` (`LightingQuality.tileRays`). */
@@ -26,6 +26,8 @@ export interface TileJob {
   readonly rect: Rect;
   readonly oneWay: CapsuleField | null;
   readonly tile: RenderTexture;
+  readonly width: number;
+  readonly height: number;
   /** A moving light's tile (`EngineLight.moving`): traced with `MOVING_TILE_RAYS`, built at once. */
   readonly moving: boolean;
   /** How far from `at` the light reaches (world px): texels beyond stay dark without a trace. */
@@ -117,9 +119,8 @@ export class TileTracer {
   private readonly noOneWay: CapsuleField;
   private noOneWayBuilt = false;
   /**
-   * The raw traces' targets, the first two used in turn so a trace never waits for the previous
-   * tile's smoothing to finish reading, the third a moving light's; freed by `release`, grown to
-   * the largest tile each held.
+   * The raw traces' targets, the first two used in turn so a trace never waits for the previous tile's
+   * smoothing to finish reading, the third a moving light's; freed by `release`, grown to the largest tile each held.
    */
   private readonly raws: (RenderTexture | null)[] = [null, null, null];
   private turn = 0;
@@ -152,11 +153,11 @@ export class TileTracer {
     return job.tile;
   }
 
-  /** A tile to build with `step` of a light reaching `reach`, a moving light's (`moving`) to build whole; draws nothing yet. */
-  begin(at: readonly [number, number], flame: number, rect: Rect, oneWay: CapsuleField | null, { moving = false, reach = Infinity }: { moving?: boolean; reach?: number } = {}): TileJob {
-    const { texel } = this.field;
-    const tile = createTarget(rect[2] / texel, rect[3] / texel, 'r8unorm', 'nearest');
-    return { at, flame, rect, oneWay, tile, moving, reach, raw: null, phase: 'trace', row: 0 };
+  /** A tile to build with `step` of a light reaching `reach`, a moving light's (`moving`) to build whole, into `reuse` where that is large enough; draws nothing yet. */
+  begin(at: readonly [number, number], flame: number, rect: Rect, oneWay: CapsuleField | null, { moving = false, reach = Infinity, reuse = null }: { moving?: boolean; reach?: number; reuse?: RenderTexture | null } = {}): TileJob {
+    const [width, height] = texelsOf(rect, this.field.texel);
+    const tile = targetOf(width, height, reuse);
+    return { at, flame, rect, oneWay, tile, width, height, moving, reach, raw: null, phase: 'trace', row: 0 };
   }
 
   /**
@@ -164,9 +165,9 @@ export class TileTracer {
    * `area.distance` is the field of its outline, which the light map reads too.
    */
   beginArea(at: readonly [number, number], shape: AreaLightShape, rect: Rect, oneWay: CapsuleField | null): TileJob {
-    const { texel } = this.field;
-    const tile = createTarget(rect[2] / texel, rect[3] / texel, 'r8unorm', 'nearest');
-    const distance = createTarget(rect[2] / texel, rect[3] / texel, 'r16float', 'nearest');
+    const [width, height] = texelsOf(rect, this.field.texel);
+    const tile = createTarget(width, height, 'r8unorm', 'nearest');
+    const distance = createTarget(width, height, 'r16float', 'nearest');
     const corners = new Float32Array(AREA_CORNER_VECTORS * 4);
     const count = Math.min(shape.corners.length, AREA_CORNER_VECTORS * 2);
     for (let i = 0; i < count; i++) {
@@ -174,7 +175,7 @@ export class TileTracer {
       corners[2 * i + 1] = shape.corners[i]!.y;
     }
     const area: AreaJob = { corners, count, bright: shape.bright, dim: shape.dim, reach: shape.reach, blur: shape.blur, distance };
-    return { at, flame: 0, rect, oneWay, tile, area, moving: false, reach: Infinity, raw: null, phase: 'distance', row: 0 };
+    return { at, flame: 0, rect, oneWay, tile, width, height, area, moving: false, reach: Infinity, raw: null, phase: 'distance', row: 0 };
   }
 
   /**
@@ -190,7 +191,7 @@ export class TileTracer {
       this.noOneWayBuilt = true;
     }
     const { texel } = this.field;
-    const { pixelWidth: width, pixelHeight: height } = job.tile.source;
+    const { width, height } = job;
     // A moving light's raw target is its own, as it may be built between the bands of another tile.
     if (!job.raw) {
       if (!job.moving) this.turn = 1 - this.turn;
@@ -212,7 +213,8 @@ export class TileTracer {
     this.bindOneWay(job.oneWay ?? this.noOneWay);
     this.smoothShader.resources.uRaw = raw.source;
     if (job.area) this.setArea(job.area);
-    const rows = Math.max(1, Math.floor(this.bandTexels / width));
+    // A moving light traces so few rays (`MOVING_TILE_RAYS`) that a band four times as wide costs no more.
+    const rows = Math.max(1, Math.floor(((job.moving ? 4 : 1) * this.bandTexels) / width));
     let spent = 0;
     while (job.phase !== 'done' && (spent === 0 || spent < texels)) {
       const { target, mesh, next } = this.pass(job, raw, width, height);
@@ -227,12 +229,11 @@ export class TileTracer {
         job.phase = next;
         job.row = 0;
       }
-      // Each band goes to the driver on its own, so Windows times each draw on its own.
-      if (job.phase !== 'done' && spent < texels) glOf(this.renderer)?.flush();
+      // Each band goes to the driver on its own, so Windows times each draw on its own; a moving light's few rays go with the frame.
+      if (!job.moving && job.phase !== 'done' && spent < texels) glOf(this.renderer)?.flush();
     }
     u.uBand.set([0, 1]);
-    // The raw target is replaced or released and the caller destroys `oneWay`: a destroyed
-    // texture must not stay bound.
+    // The raw target is replaced or released and the caller destroys `oneWay`: never leave destroyed textures bound.
     this.smoothShader.resources.uRaw = this.placeholder.source;
     this.areaShader.resources.uDistance = this.placeholder.source;
     this.blurShader.resources.uSource = this.placeholder.source;

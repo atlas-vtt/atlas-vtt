@@ -1,6 +1,6 @@
 import type { FieldKey, FieldValue } from '../model/templateTypes';
 import { deepEqual, findItemIndex, isFieldMap, matchingIndexes } from './listIdentity';
-import type { FieldPath, NotePatch } from './patchTypes';
+import type { FieldPath, MovePatch, SinglePatch } from './patchTypes';
 import type { FrontmatterModel } from './yamlDocument';
 
 /**
@@ -21,7 +21,7 @@ export type PatchPlan =
   | { kind: 'delete'; path: FieldPath; model: FrontmatterModel }
   | { kind: 'insert'; list: FieldKey; index: number; item: FieldValue; model: FrontmatterModel }
   | { kind: 'remove'; list: FieldKey; index: number; model: FrontmatterModel }
-  | { kind: 'move'; list: FieldKey; from: number; to: number; model: FrontmatterModel }
+  | { kind: 'move'; list: FieldKey; from: number; into: FieldKey; to: number; renamed: Readonly<Record<string, string>>; model: FrontmatterModel }
   | { kind: 'rename'; from: FieldKey; to: FieldKey; dropFrom: boolean; model: FrontmatterModel };
 
 /** What a path holds: a value, nothing (`absent`), or a value of the wrong kind on the way (`blocked`). */
@@ -30,13 +30,13 @@ export type Lookup = { kind: 'value'; value: FieldValue } | { kind: 'absent'; at
 const CONFLICT: PatchPlan = { kind: 'conflict' };
 const UNCHANGED: PatchPlan = { kind: 'unchanged' };
 
-export function planPatch(model: FrontmatterModel, patch: NotePatch): PatchPlan {
+export function planPatch(model: FrontmatterModel, patch: SinglePatch): PatchPlan {
   switch (patch.op) {
     case 'set': return planSet(model, patch.path, patch.base, patch.next);
     case 'delete': return planDelete(model, patch.path, patch.base);
     case 'insert': return planInsert(model, patch.list, patch.after, patch.item);
     case 'remove': return planRemove(model, patch.list, patch.item);
-    case 'move': return planMove(model, patch.list, patch.item, patch.after);
+    case 'move': return planMove(model, patch);
     case 'renameKey': return planRename(model, patch.from, patch.to);
   }
 }
@@ -96,19 +96,38 @@ function planRemove(model: FrontmatterModel, list: FieldKey, item: FieldValue): 
   return { kind: 'remove', list, index, model: withValue(model, [list], spliced(found.value, index, 1)) };
 }
 
-function planMove(model: FrontmatterModel, list: FieldKey, item: FieldValue, after: FieldValue | null): PatchPlan {
-  const found = topLevel(model, list);
-  if (found.kind !== 'value' || !Array.isArray(found.value)) return CONFLICT;
-  const items = found.value;
-  const from = findItemIndex(items, item);
-  const moved = items[from];
-  if (moved === undefined) return CONFLICT;
+function planMove(model: FrontmatterModel, { list, item, after, at, afterAt, to: into = list, renamed = {} }: MovePatch): PatchPlan {
+  const items = listAt(model, list);
+  const from = items === null ? -1 : findItemIndex(items, item, at);
+  const moved = items?.[from];
+  if (items === null || moved === undefined) return CONFLICT;
   const rest = spliced(items, from, 1);
-  const to = after === null ? 0 : findItemIndex(rest, after) + 1;
+  // Its neighbour is another item than itself, also where the two are equal
+  const others = into === list ? rest : listAt(model, into);
+  const near = afterAt === undefined ? undefined : into === list && afterAt > from ? afterAt - 1 : afterAt;
+  if (others === null) return CONFLICT;
+  const to = after === null ? 0 : findItemIndex(others, after, near) + 1;
   if (to === 0 && after !== null) return CONFLICT;
-  const reordered = spliced(rest, to, 0, moved);
-  if (deepEqual(reordered, items)) return UNCHANGED;
-  return { kind: 'move', list, from, to, model: withValue(model, [list], reordered) };
+  const arrived = isFieldMap(moved) ? withKeysRenamed(moved, renamed) : moved;
+  if (arrived === null) return CONFLICT;
+  const placed = spliced(others, to, 0, arrived);
+  if (into === list && deepEqual(placed, items)) return UNCHANGED;
+  const next = into === list ? model : withValue(model, [list], rest);
+  return { kind: 'move', list, from, into, to, renamed, model: withValue(next, [into], placed) };
+}
+
+/** A list's items; none where its key is absent or empty; null where it holds something else. */
+function listAt(model: FrontmatterModel, key: FieldKey): FieldValue[] | null {
+  const found = topLevel(model, key);
+  if (found.kind === 'absent' || (found.kind === 'value' && found.value === null)) return [];
+  return found.kind === 'value' && Array.isArray(found.value) ? found.value : null;
+}
+
+/** A map with keys renamed in place; null where a new name is taken. */
+function withKeysRenamed(map: Readonly<Record<string, FieldValue>>, renamed: Readonly<Record<string, string>>): FieldValue | null {
+  const nameOf = (key: string): string => (Object.hasOwn(renamed, key) ? renamed[key] ?? key : key);
+  const keys = Object.keys(map).map(nameOf);
+  return new Set(keys).size === keys.length ? Object.fromEntries(Object.entries(map).map(([key, value]) => [nameOf(key), value])) : null;
 }
 
 function planRename(model: FrontmatterModel, from: FieldKey, to: FieldKey): PatchPlan {

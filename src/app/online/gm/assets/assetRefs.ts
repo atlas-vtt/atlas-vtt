@@ -1,7 +1,7 @@
 import { ASSET_CAPS, AUDIO_MIME_TYPE, type AssetRef } from '../../protocol/index.ts';
 import type { LiveSegments } from '../sound/liveSegments.ts';
 import { TESSERA_SPEC } from '../../../pixi/mosaicCanvas/pyramid';
-import { ASSET_USES, pyramidRank, type AssetStoring, type AssetUse, type FloorMaps, type MapStanding } from './assetUses.ts';
+import { ASSET_USES, pyramidRank, type AssetStoring, type AssetUse, type FloorMaps, type MapStanding, type PlayOrder } from './assetUses.ts';
 import type { FileHashes, FileStat } from './fileHashes.ts';
 import { headerPyramid } from './pyramidPlan.ts';
 import type { PyramidPublishing } from './pyramidPublishing.ts';
@@ -27,6 +27,10 @@ export interface AssetRefsDeps {
   readonly pyramids?: Pick<PyramidPublishing, 'drawable' | 'make'> | undefined;
   /** Notes an asset; its id, or undefined where the store will not keep it. */
   register(asset: Registration): Promise<string | undefined>;
+  /** The id an asset of `key` has in the store; undefined where it can have none now. */
+  idOf(key: string): Promise<string | undefined>;
+  /** What plays, by id: it goes up in that order. */
+  playOrder?(order: PlayOrder): void;
   /** Players hold a reference no more. */
   release(ref: AssetRef): void;
   /** Whether the store takes no pyramids (a relay without them): maps then go as images. */
@@ -76,6 +80,15 @@ export class AssetRefs implements AssetStoring {
   async copyRef(copy: Pick<AssetRef, 'hash' | 'size' | 'mime'>, read: () => Promise<Uint8Array<ArrayBuffer> | null>, use: AssetUse, handed: boolean): Promise<AssetRef | null> {
     const id = await this.deps.register({ key: copy.hash, ...copy, use, source: { read }, handed });
     return id === undefined ? null : { ...copy, id };
+  }
+
+  /** The id a long sound's segments have, before anything of it is read or offered. */
+  async segmentsId(key: string, codecVersion: number): Promise<string | null> {
+    return (await this.deps.idOf(segmentsKey(key, codecVersion))) ?? null;
+  }
+
+  playOrder(order: PlayOrder): void {
+    this.deps.playOrder?.(order);
   }
 
   /**

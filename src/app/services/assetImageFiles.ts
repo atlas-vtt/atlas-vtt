@@ -1,6 +1,7 @@
 import { headerOf } from '../imageProcessing/imageDimensions';
 import type { DerivedFormat } from '../imageProcessing/imageEncoder';
 import { extensionOf, formatOf } from '../utils/assetFormats';
+import { ATLAS_VTT_DIR } from './assetPaths';
 
 /**
  * The file extension for an image Atlas stores, read from its bytes: what imports keep (PNG, JPEG, a
@@ -64,4 +65,20 @@ export function assetNameFromFileName(fileName: string): string {
 export function uniqueStoredName(name: string, extension: string): string {
   const safeName = name.replace(/[^a-zA-Z0-9]/g, '_');
   return `${safeName}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${extension}`;
+}
+
+/**
+ * The unique name of a picture Atlas writes for a token's look (its whole art, a background from the computer, a picture a
+ * plugin handed in as bytes). The dash after `look` is what no other stored name has (`uniqueStoredName` makes every other
+ * character of a name an underscore), so the name alone tells the picture from one the GM or a plugin picked from the
+ * vault, on every device, in a bundle and after a move. A file renamed by hand is the GM's from then on.
+ */
+export const lookPictureName = (name: string, extension: string): string => `look-${uniqueStoredName(name, extension)}`;
+
+/** `lookPictureName`, also as a copy or an import names it when the name is taken (`freePathIn`: `-2` before the extension). */
+const LOOK_PICTURE_NAME = /^look-\w*_\d{10,}_[a-z0-9]{1,8}(?:-\d+)?\.[a-z0-9]+$/i;
+
+/** Whether Atlas wrote the picture at `path` for a look, inside its own folder: the only pictures of a look it may trash. */
+export function madeForLook(path: string): boolean {
+  return path.startsWith(`${ATLAS_VTT_DIR}/`) && LOOK_PICTURE_NAME.test(path.slice(path.lastIndexOf('/') + 1));
 }

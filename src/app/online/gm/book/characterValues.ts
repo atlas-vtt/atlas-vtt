@@ -2,7 +2,7 @@ import type { App } from 'obsidian';
 import { CampaignPlay } from '../../../campaigns/campaignPlay';
 import { PartySync } from '../../../campaigns/partyValues/PartySync';
 import { withCurrent } from '../../../resources/resourceValues';
-import { withMaxValue, type ResourceEdit } from './resourceEdit.ts';
+import { currentAfter, withMaxValue, type ResourceEdit } from './resourceEdit.ts';
 
 /** An edit of the values the played campaign keeps of a character. */
 export type CharacterResourceEdit = Extract<ResourceEdit, { readonly kind: 'character' }>;
@@ -25,7 +25,7 @@ export function writeCharacterValue(app: App, edit: CharacterResourceEdit): { re
   const value = characterId === null ? undefined : sync.value(campaignId, characterId, edit.key) ?? edit.tracked;
   if (characterId === null || value === undefined) return null;
   const { max } = edit;
-  const next = max === undefined ? withCurrent(value, edit.current) : withMaxValue(value, edit.current, max.value, max.fixed);
+  const next = max === undefined ? withCurrent(value, currentAfter(value.current, edit)) : withMaxValue(value, currentAfter(value.current, edit), max.value, max.fixed);
   const wasByHand = 'maxByHand' in value && value.maxByHand === true;
   const byHand = wasByHand || max?.route.kind === 'hand';
   if (next.current === value.current && next.max === value.max && byHand === wasByHand) return next;

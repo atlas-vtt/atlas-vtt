@@ -3,7 +3,7 @@ import { ensureFolder, isPathTaken } from '../../plugin/vaultFolders';
 import { freeNamedPath, nameStem } from '../../services/recordFiles/recordNames';
 import { randomHex } from '../../utils/randomHex';
 import { campaignOf, QUEST_ID } from './questProperties';
-import { QUEST_PROPERTY, QUEST_TYPE, type QuestKind, type QuestStatus } from './questTypes';
+import { QUEST_PROPERTY, QUEST_TYPE, type Quest, type QuestKind, type QuestStatus } from './questTypes';
 
 /** The folder of a campaign's quests Atlas creates, inside the campaign's own folder. */
 export const QUESTS_FOLDER = 'quests';
@@ -24,9 +24,9 @@ async function changeFrontmatter(app: App, path: string, change: (frontmatter: F
 
 /**
  * Creates a quest note of the campaign `campaignId` in `folder`/quests, named after `title`, with
- * its properties set (an id among them), and returns it.
+ * its properties set (an id among them), and returns it. `parent`: the path of the quest it is part of.
  */
-export async function createQuestNote(app: App, folder: string, campaignId: string, title: string, kind: QuestKind): Promise<TFile> {
+export async function createQuestNote(app: App, folder: string, campaignId: string, title: string, kind: QuestKind, parent?: string): Promise<TFile> {
   const questsFolder = await ensureFolder(app, `${folder}/${QUESTS_FOLDER}`);
   const path = freeNamedPath(questsFolder.path, nameStem(title, FALLBACK_TITLE), '.md', (candidate) => isPathTaken(app, candidate));
   const file = await app.vault.create(path, '');
@@ -35,9 +35,30 @@ export async function createQuestNote(app: App, folder: string, campaignId: stri
     frontmatter[QUEST_PROPERTY.campaign] = campaignId;
     frontmatter[QUEST_PROPERTY.kind] = kind;
     frontmatter[QUEST_PROPERTY.status] = 'open';
+    if (parent !== undefined) frontmatter[QUEST_PROPERTY.parent] = linkTo(app, parent, file.path);
     frontmatter[QUEST_PROPERTY.id] = newQuestId();
   });
   return file;
+}
+
+/** A link to the note at `path` as Obsidian writes one in the note at `from`, which it keeps right when the note moves. */
+function linkTo(app: App, path: string, from: string): string | undefined {
+  const file = app.vault.getFileByPath(path);
+  return file === null ? undefined : `[[${app.metadataCache.fileToLinktext(file, from)}]]`;
+}
+
+/** Makes a quest part of the one at `parent`, or lets it stand by itself for null; its place was among others, so it goes. */
+export function setQuestParent(app: App, path: string, parent: string | null): Promise<boolean> {
+  return changeFrontmatter(app, path, (frontmatter) => {
+    delete frontmatter[QUEST_PROPERTY.order];
+    if (parent === null) delete frontmatter[QUEST_PROPERTY.parent];
+    else frontmatter[QUEST_PROPERTY.parent] = linkTo(app, parent, path);
+  });
+}
+
+/** Puts quests that stand side by side in this order: each note is given its number, those that have it are left alone. */
+export async function setQuestOrder(app: App, quests: readonly Pick<Quest, 'path' | 'order'>[]): Promise<void> {
+  await Promise.all(quests.flatMap(({ path, order }, at) => (order === at + 1 ? [] : [changeFrontmatter(app, path, (frontmatter) => { frontmatter[QUEST_PROPERTY.order] = at + 1; })])));
 }
 
 export function setQuestStatus(app: App, path: string, status: QuestStatus): Promise<boolean> {

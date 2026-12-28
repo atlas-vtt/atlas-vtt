@@ -3,18 +3,19 @@ import { movedThisTurn, type TurnMovesState } from '../../initiative/movedThisTu
 import type { MovementRules } from '../../measure/movementRules';
 import type { TokenEntity } from '../../types';
 import { hexColour } from './scenePicture.ts';
+import { moveLeft } from './playerTurnMoves.ts';
 import type { TurnShareState } from './turnShare.ts';
 
 /** What a token's move reads of a tab's store: its fight, and what its tokens moved in the running turn. */
-export type MoveShareState = Pick<TurnShareState, 'initiative'> & Partial<Pick<TurnMovesState, 'turnMoves' | 'fightsStarted'>>;
+export type MoveShareState = Pick<TurnShareState, 'initiative' | 'objects'> & Partial<Pick<TurnMovesState, 'turnMoves' | 'fightsStarted'>>;
 
 /** How the tab's tokens move, as its own drag ruler reads it (`TokenRenderer.tokenMovement`). */
 export interface TokenMoves {
   rules(): MovementRules;
   /** A token's speed in game units; null without one and while its statblock is unread. */
   speedOf(token: TokenEntity): number | null;
-  /** Has the statblocks of these tokens read, so their speeds are known. */
-  prepare(tokens: Iterable<TokenEntity>): void;
+  /** Has the statblocks of these tokens read, so their speeds are known; `limited` where the GM limits movement by them. */
+  prepare(tokens: Iterable<TokenEntity>, limited?: boolean): void;
 }
 
 /**
@@ -35,13 +36,17 @@ export function sharedMoveSteps(rules: MovementRules | undefined): SharedMoveSte
 
 /**
  * A token's speed and what it moved in the running turn, as the GM's drag ruler reads them
- * (`DragRuler.moveOf`); null where the map names no step or the token has no speed.
+ * (`DragRuler.moveOf`), and how much farther it may go where the GM limits that (`left`, `moveLeft`);
+ * null where the token has no speed, or the map names no step and nothing limits it.
  */
-export function sharedTokenMove(state: MoveShareState, moves: TokenMoves | null, token: TokenEntity): SharedTokenMove | null {
+export function sharedTokenMove(state: MoveShareState, moves: TokenMoves | null, token: TokenEntity, limited = false): SharedTokenMove | null {
   const rules = moves?.rules();
-  if (!moves || !rules || rules.steps.length === 0) return null;
+  const left = moveLeft(state, moves, limited, token);
+  if (!moves || !rules || (rules.steps.length === 0 && left === null)) return null;
   const speed = moves.speedOf(token);
   if (speed === null || !(speed > 0) || speed > MAX_MOVE_DISTANCE) return null;
-  const moved = rules.countPerTurn ? movedThisTurn({ initiative: state.initiative, turnMoves: state.turnMoves, fightsStarted: state.fightsStarted }, token.id) : 0;
-  return { speed, ...(moved > 0 && moved <= MAX_MOVE_DISTANCE && { moved }) };
+  // A limit counts the turn's moves whether or not the map does.
+  const counts = rules.countPerTurn || left !== null;
+  const moved = counts ? movedThisTurn({ ...state, initiative: state.initiative }, token.id) : 0;
+  return { speed, ...(moved > 0 && moved <= MAX_MOVE_DISTANCE && { moved }), ...(left !== null && left <= MAX_MOVE_DISTANCE && { left }) };
 }

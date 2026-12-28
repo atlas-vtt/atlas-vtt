@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { ChevronDown, RotateCw } from 'lucide-react';
 import { cn } from '../../../../utils/cn';
 import type { DiceRollResult } from '../../../types/diceTypes';
-import { TokenPortrait } from '../../../packages/components/shared/TokenPortrait';
+import { TokenLookPortrait } from '../../../packages/components/shared/TokenLookPortrait';
 import { useDiceAvatar } from '../dice/useDiceAvatar';
+import { avatarToken } from '../dice/diceSourcePresentation';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
 import { dieLabel, dieStates, droppedAny, rollLine } from '../../../tools/diceLabels';
 import { AdvantageTag, listsDice, RolledDiceLine } from '../dice/RolledDiceLine';
@@ -66,12 +67,11 @@ export function DiceRollEntry({ result, isNew, onRepeat }: DiceRollEntryProps): 
       {/* Chat-style avatar */}
       {hasSource && (
         avatar ? (
-          <TokenPortrait
+          <TokenLookPortrait
             className="dice-log-entry__avatar"
             src={avatar.src}
             alt={sourceTokenName}
-            showRing={avatar.showRing}
-            ringColor={avatar.ringColor}
+            token={avatarToken(avatar)}
           />
         ) : (
           <div className="dice-log-entry__avatar dice-log-entry__avatar--fallback">

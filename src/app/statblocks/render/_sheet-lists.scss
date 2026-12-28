@@ -68,6 +68,20 @@
     font-weight: $font-weight-semibold;
   }
 
+  // The uses an ability carries stand in its line, no higher than it: only their place to hit reaches past it.
+  .atlas-sb-entry-uses {
+    display: inline-flex;
+    height: 1lh;
+    align-items: center;
+    vertical-align: bottom;
+
+    .atlas-sb-counter__pips,
+    .atlas-sb-counter__stepper {
+      min-height: 0;
+      margin-inline: $spacing-xs;
+    }
+  }
+
   .atlas-sb-entry-extra + .atlas-sb-entry-extra {
     margin-left: $spacing-s;
   }

@@ -3,7 +3,7 @@ import { hiddenFromPlayers } from './framePerception';
 import { heldForSight } from '../lighting/sightOnDrop';
 import { playerDoorSight, playerPointSight } from '../pixi/lighting/playerLightingLayers';
 import type { SceneLightingView } from '../pixi/lighting/sceneLightingView';
-import { shownRollTokens, type RollSceneState } from '../pixi/playerRollTokens';
+import { shownRollTokenIds, shownRollTokens, type RollSceneState } from '../pixi/playerRollTokens';
 import type { ShownRollToken } from '../services/playerRollSource';
 import { mapTokens } from '../tokens/offMap';
 import type { FogCoverage } from '../fog/fogCoverage';
@@ -12,7 +12,7 @@ import type { ViewState } from '../types/viewState';
 import type { Point } from '../types/visionTypes';
 import type { WallSegment } from '../types/wallTypes';
 import { perceptionOptions } from '../vision/perception';
-import { selectSight } from '../vision/selectSight';
+import { sameSight, selectSight } from '../vision/selectSight';
 import type { AmbientLight, LightReach, Sight } from '../vision/sight';
 import type { SightRules } from '../vision/sightRules';
 import { PerceptionMemo, tokenPerception, type TokenPerception } from '../vision/tokenPerception';
@@ -23,6 +23,8 @@ export interface PartyLighting {
   readonly sight: Sight;
   readonly ambient: AmbientLight;
   readonly reaches: LightReach[];
+  /** What each of `reaches` is the reach of, in their order (`ActiveLight.key`). */
+  readonly lightKeys: readonly string[];
 }
 
 /**
@@ -60,6 +62,7 @@ export interface PerceivedFloor {
 }
 
 const NO_DOORS: ReadonlySet<string> = new Set();
+const NO_IDS: ReadonlySet<string> = new Set();
 const NO_TOKENS: ReadonlyMap<string, ShownRollToken> = new Map();
 const UNSEEN: TokenPerception = () => 'unseen';
 
@@ -97,6 +100,12 @@ export class PlayersPerception {
   shown(source: SightSource, mapPath: string, tokenIds?: readonly string[]): ReadonlyMap<string, ShownRollToken> {
     const drawn = source.drawn();
     return drawn === null ? NO_TOKENS : shownRollTokens(this.floor.state(), mapPath, drawn, () => this.tokens(source), tokenIds);
+  }
+
+  /** The ids of the tokens these eyes see of the floor showing `mapPath`, drawn by the source. */
+  shownIds(source: SightSource, mapPath: string): ReadonlySet<string> {
+    const drawn = source.drawn();
+    return drawn === null ? NO_IDS : shownRollTokenIds(this.floor.state(), mapPath, drawn, () => this.tokens(source));
   }
 
   /** The ids among `tokens` these eyes only sense, never a hidden one; null while the floor is unlit, its lighting cannot tell, or the source draws no token. */
@@ -139,16 +148,20 @@ export class PlayersPerception {
     return { isEnabled: () => true, currentSight: () => lighting.sight, ambientLight: () => lighting.ambient, lightReaches: () => lighting.reaches };
   }
 
-  /** These eyes' part of the party's sight, the same object while the party's is, so perception is kept from call to call. */
+  /** These eyes' part of the party's sight, the same object while its regions are the same, so perception is kept from call to call. */
   private sightOf(party: Sight): Sight {
-    if (this.cut?.from !== party) this.cut = { from: party, sight: selectSight(party, mapTokens(levelObjects(this.floor.state())), this.policy) };
+    if (this.cut?.from !== party) {
+      const next = selectSight(party, mapTokens(levelObjects(this.floor.state())), this.policy);
+      const sight = this.cut !== null && sameSight(next, this.cut.sight) ? this.cut.sight : next;
+      this.cut = { from: party, sight };
+    }
     return this.cut.sight;
   }
 }
 
 /** What the players' picture reads of a map view's canvas: its lighting view and its token renderer, each null while the canvas has none. */
 export interface CanvasSightPorts {
-  lighting(): { readonly renderer: Pick<SceneLightingView, 'isEnabled' | 'sightIsCurrent' | 'currentSight' | 'ambientLight' | 'lightReaches'> } | null;
+  lighting(): { readonly renderer: Pick<SceneLightingView, 'isEnabled' | 'sightIsCurrent' | 'currentSight' | 'ambientLight' | 'lightReaches' | 'lightKeys'> } | null;
   tokens(): {
     /** How the players' frame shows each token, given what the lighting perceives: under committed fog and the drawn roof. */
     playerFramePerception(lit?: TokenPerception): TokenPerception | undefined;
@@ -167,7 +180,7 @@ export function canvasSightSource(ports: CanvasSightPorts): SightSource {
       const lighting = ports.lighting()?.renderer;
       if (lighting === undefined || !lighting.isEnabled()) return UNLIT;
       if (!lighting.sightIsCurrent()) return CANNOT_TELL;
-      return { lit: true, lighting: { sight: lighting.currentSight(), ambient: lighting.ambientLight(), reaches: lighting.lightReaches() } };
+      return { lit: true, lighting: { sight: lighting.currentSight(), ambient: lighting.ambientLight(), reaches: lighting.lightReaches(), lightKeys: lighting.lightKeys() } };
     },
     frame: (lit) => {
       const tokens = ports.tokens();

@@ -31,7 +31,8 @@ describe('the running table\'s shown image', () => {
     workspace.presented = null;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -74,7 +75,8 @@ describe('the running table\'s shown image', () => {
     await advance(100);
     expect(images(relay.sent().slice(from))).toMatchObject([{ to: undefined, body: { shown: { id } } }]);
 
-    // Taken away: everyone hears it.
+    // Taken away: everyone hears it, once what the welcome brought is told.
+    await advance(1_000);
     from = relay.sent().length;
     expect(table.image.dismiss()).toBe(true);
     await advance(100);

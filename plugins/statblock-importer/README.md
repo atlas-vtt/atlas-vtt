@@ -35,7 +35,7 @@ Open any book from the **Books** tab to read it in a floating panel right over y
 
 ### Token creator
 
-Open **Token creator** in the book's bar, draw squares around monster or NPC portraits on any page, name them in the strip on the right and click **Import**. Every token lands in your chosen Atlas collection, framed in Atlas's token ring and automatically tagged with the book's name. **Undo import…** cleanly reverses the last batch if you change your mind.
+Open **Token creator** in the book's bar, draw squares around monster or NPC portraits on any page, name them in the strip on the right and click **Import**. Every token lands in your chosen Atlas collection, framed in Atlas's token ring and automatically tagged with the book's name. **Undo import** cleanly reverses the last batch if you change your mind.
 
 ![Drawing a token frame around a creature portrait and naming it in Token creator](.github/images/books-token-crop.gif)
 
@@ -61,7 +61,7 @@ Open **Map creator**, click an embedded map image or drag a box across a single 
 Organise your PDFs in Atlas collections with folders and tags, just like your scenes, maps and tokens:
 
 - **Drop a PDF** onto the **Books** tab (files from outside your vault are copied into `atlas-vtt/collections/<collection>/books/`).
-- **Open any vault PDF** by right-clicking it in Obsidian's file explorer (**Open as a book**) or running **Open a PDF as a book…** from the command palette (**From your computer…** opens a PDF without copying it into the vault).
+- **Open any vault PDF** by right-clicking it in Obsidian's file explorer (**Open as a book**) or running **Open a PDF as a book** from the command palette (**From your computer** opens a PDF without copying it into the vault).
 - **Watch folders** in **Settings → Atlas VTT - Books → Watched folders** so every PDF dropped into a vault folder is added automatically to the collection you choose.
 - **Search all books** right from the **Books** tab search bar or via the **Search all books** command.
 
@@ -84,7 +84,7 @@ Download `main.js`, `manifest.json` and `styles.css` from a [GitHub release](htt
 
 - **Zero network requests:** Everything runs locally inside `main.js`. No telemetry, no analytics, no accounts, no external code loading.
 - **Non-destructive:** Your PDFs are never modified. **Delete book…** removes the book from Atlas's library while keeping your tokens, maps and PDF (unless you tick **Also move the PDF to the trash**).
-- **Files outside the vault:** Only read when you pick a PDF with **From your computer…** or drop one onto the **Books** tab. Password-protected PDFs are not opened.
+- **Files outside the vault:** Only read when you pick a PDF with **From your computer** or drop one onto the **Books** tab. Password-protected PDFs are not opened.
 
 <details>
 <summary>Where files are stored</summary>

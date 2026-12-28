@@ -73,7 +73,7 @@ const NO_CANVAS = {
   showPlayerStrokes: () => undefined,
 } satisfies Omit<FloorSource, 'tokenSource' | 'mapLayers' | 'basis'>;
 
-/** The tab while the GM works on another scene of the view: nothing of it is read, and every floor reads as nothing. */
+/** The tab while the GM works on another scene of the view: nothing of it is read, and every floor reads as nothing. Dice are rolled all the same (`bindScene`). */
 export const HELD_TAB: GmTab = {
   ...NO_CANVAS,
   tokenSource: () => null,
@@ -129,6 +129,39 @@ export function eyesPicture(eyes: EyesSight, basis: () => PictureBasis, tab: () 
 /** A floor the GM's view does not show: the party's picture of it worked out on the CPU from `sight`, and no canvas of the GM's. */
 export function cpuFloorSource(sight: PictureBasis, party: PictureSources): FloorSource {
   return { ...NO_CANVAS, tokenSource: () => party.tokenSource(), mapLayers: () => party.mapLayers(), basis: () => sight };
+}
+
+/** What `playersCanvasSource` reads: the GM's canvas as the floor's source, and whether it counts a light players know nothing of. */
+export interface PlayersCanvasPorts {
+  canvas(): FloorSource;
+  countsUnknown(lightKeys: readonly string[]): boolean;
+  tab(): GmTab;
+}
+
+/**
+ * The GM's canvas as the source of a lit floor. The canvas counts the light of hidden tokens, by which players would be told of
+ * what stands in it: as long as one is among the lights it has drawn, the light is `light`'s, which has none of theirs. The
+ * tokens, fog and roof stay the canvas's.
+ */
+export function playersCanvasSource(ports: PlayersCanvasPorts, light: PictureBasis, party: EyesSight): (read: FloorSource) => FloorSource {
+  const basis = (): PictureBasis => {
+    const drawn = ports.canvas().basis();
+    if (drawn === null) return light;
+    return {
+      ...drawn,
+      light: () => {
+        const told = drawn.light();
+        return told.lit && told.lighting !== null ? light.light() : told;
+      },
+    };
+  };
+  const picture = eyesPicture(party, basis, () => ports.tab());
+  return (read) => {
+    const told = read.basis()?.light();
+    const lighting = told?.lit === true ? told.lighting : null;
+    if (lighting === null || !ports.countsUnknown(lighting.lightKeys)) return read;
+    return { ...read, tokenSource: () => picture.tokenSource(), mapLayers: () => picture.mapLayers(), basis };
+  };
 }
 
 /** What a floor's shares read by name: the floor's picture and canvas, and the tab's rules. */

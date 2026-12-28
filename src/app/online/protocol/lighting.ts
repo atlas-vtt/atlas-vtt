@@ -79,11 +79,16 @@ export interface SightToken {
   readonly effects?: readonly SharedEffect[];
 }
 
-/** The parts of a lit scene that change seldom: walls, zones, scale and senses. */
+/**
+ * The parts of a lit scene that change seldom: walls, zones, scale and senses. `stops` are the ends of
+ * what stops a token and nothing seen by, a window (GM level 20): told apart from `walls`, which an
+ * older page draws light and sight by, and without a word of what each is.
+ */
 export interface SharedLightingScene {
   readonly cellSize: number;
   readonly unitDistance: number;
   readonly walls: readonly SharedWall[];
+  readonly stops?: readonly SharedWall['p'][];
   readonly zones: readonly SharedZone[];
   readonly senses: readonly JsonRecord[];
 }
@@ -121,15 +126,21 @@ function listOf<T>(value: unknown, max: number, read: (entry: unknown) => T | nu
   return list;
 }
 
+function parseEnds(value: unknown): SharedWall['p'] | null {
+  if (!Array.isArray(value) || value.length !== 4 || !value.every(isCoordinate)) return null;
+  const [x1, y1, x2, y2] = value as [number, number, number, number];
+  return [x1, y1, x2, y2];
+}
+
 function parseWall(value: unknown): SharedWall | null {
-  if (!isRecord(value) || !Array.isArray(value.p) || value.p.length !== 4 || !value.p.every(isCoordinate)) return null;
-  const [x1, y1, x2, y2] = value.p as [number, number, number, number];
+  const p = isRecord(value) ? parseEnds(value.p) : null;
+  if (!isRecord(value) || p === null) return null;
   const { door, direction, blocks, limited } = value;
   if (door !== undefined && door !== 'open' && door !== 'closed') return null;
   if (direction !== undefined && direction !== 'left' && direction !== 'right') return null;
   if (blocks !== undefined && blocks !== 'sight' && blocks !== 'light') return null;
   if (limited !== undefined && limited !== true) return null;
-  return { p: [x1, y1, x2, y2], ...(door && { door }), ...(direction && { direction }), ...(blocks && { blocks }), ...(limited && { limited }) };
+  return { p, ...(door && { door }), ...(direction && { direction }), ...(blocks && { blocks }), ...(limited && { limited }) };
 }
 
 /** A zone, or null for a malformed one: an outline of fewer than three corners is no area, and Atlas reads none as a zone (`lightZoneList`). */
@@ -139,6 +150,9 @@ function parseZone(value: unknown): SharedZone | null {
   if (value.colour !== undefined && !isShortText(value.colour)) return null;
   return { polygon: value.polygon, ambient: value.ambient, ...(value.colour !== undefined && { colour: value.colour }) };
 }
+
+/** Walls as light and sight read them, or null where the list or one of them is malformed. */
+export const parseWalls = (value: unknown): SharedWall[] | null => listOf(value, MAX_WALLS, parseWall);
 
 /** A scene's light zones, or null where the list or one of them is malformed. */
 export const parseZones = (value: unknown): SharedZone[] | null => listOf(value, MAX_ZONES, parseZone);
@@ -201,11 +215,13 @@ function parseHeld(value: unknown): SharedSight['held'][number] | null {
 /** The fields of a `lighting` message, or null for anything malformed. */
 export function parseLightingScene(value: Record<string, unknown>): SharedLightingScene | null {
   if (!isFiniteIn(value.cellSize, Number.MIN_VALUE, MAX_TOKEN_SIZE) || !isFiniteIn(value.unitDistance, Number.MIN_VALUE, MAX_COORDINATE)) return null;
-  const walls = listOf(value.walls, MAX_WALLS, parseWall);
+  const walls = parseWalls(value.walls);
   const zones = parseZones(value.zones);
   const senses = listOf(value.senses, MAX_SENSES, (entry) => (isRecord(entry) ? entry : null));
   if (walls === null || zones === null || senses === null) return null;
-  return { cellSize: value.cellSize, unitDistance: value.unitDistance, walls, zones, senses };
+  // Stops that cannot be read are left out, never the scene's light: the GM still stops the token there.
+  const stops = value.stops === undefined ? null : listOf(value.stops, MAX_WALLS, parseEnds);
+  return { cellSize: value.cellSize, unitDistance: value.unitDistance, walls, ...(stops !== null && { stops }), zones, senses };
 }
 
 /** The fields of a `sight` message, or null for anything malformed. */

@@ -23,10 +23,10 @@ export interface ResourceDefinition {
   /** Players see it on every token. Read whose tokens they see it on with `playerAudience`. */
   visibleToPlayers: boolean;
   /**
-   * Players see it only on the tokens of this side (`sideOf`), stored only beside `visibleToPlayers: false`
+   * Players see it only on the tokens of this side (`sideOf`), or each player only on their `own`, stored only beside `visibleToPlayers: false`
    * so that an Atlas without it hides the resource. Set it with `withPlayerAudience`.
    */
-  visibleOnSide?: 'players' | 'opponents';
+  visibleOnSide?: 'players' | 'opponents' | 'own';
   /**
    * The socket it takes on a token, 0 to `MAX_RESOURCES - 1`: two bars, two wheels on the right, two on the left.
    * Without one it takes the first free socket in list order. Read sockets through `slottedResources`.
@@ -63,9 +63,30 @@ export interface VisibleResource {
   slot: number;
 }
 
+/** The reading of a number no rules track: one a statblock keeps, whose way of counting nobody has said. */
+export const UNTRACKED = 'untracked';
+
+/** How rules read a resource: which way it counts and the statblock field that gives its maximum, as `drains:hp` (`readingOf`). */
+export type Reading = `${ResourceDirection}:${string}` | typeof UNTRACKED;
+
+/** A value with whether its maximum was set by hand. */
+export interface HeldValue extends ResourceValue {
+  maxByHand?: true;
+}
+
+/** A resource's values, one for each reading (`otherReadings.ts`). */
+export type ReadingValues = { [reading in Reading]?: HeldValue };
+
 /** The part of a token that holds resources. */
 export interface ResourceHolder {
   resources?: Record<string, ResourceValue> | undefined;
   /** Keys whose maximum was set by hand and no longer follows the statblock. */
   overriddenMax?: string[] | undefined;
+  /** What it holds by the readings that do not apply now. */
+  otherReadings?: Record<string, ReadingValues> | undefined;
+  /**
+   * Where `resources` is not by the reading of the map's collection: that one as the token last heard of it, and the one
+   * it is by; `alike` where the two are names of one field on this creature's statblock. Never in a file.
+   */
+  shownReadings?: Record<string, { home: Reading; shown: Reading; alike?: true }> | undefined;
 }

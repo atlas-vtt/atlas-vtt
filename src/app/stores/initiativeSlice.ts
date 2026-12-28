@@ -15,7 +15,7 @@ import { sortCombatants } from '../initiative/sortCombatants';
 import { clearSittingOut } from '../initiative/rounds';
 import { createInitiativeTurnActions, type InitiativeTurnActions } from './initiativeTurnActions';
 import type { FightBinding } from './initiativeFightStart';
-import { setInitiative } from '../initiative/awaitingInitiative';
+import { applyInitiativeRoll, hasInitiative, setInitiative, type InitiativeRoll } from '../initiative/awaitingInitiative';
 import { newId } from '../utils/ids';
 
 /**
@@ -39,6 +39,20 @@ export interface InitiativeSlice extends InitiativeTurnActions {
    */
   rollAllInitiative: (roll?: string, fromStatblocks?: ReadonlyMap<string, number>) => void;
   rollEntryInitiative: (id: string, roll?: string, fromStatblock?: number | null) => void;
+  /** Asks the players of these combatants, by entry id, for their initiative. One that has a number, or its dice in the air, is not asked. */
+  askForInitiative: (ids: readonly string[]) => void;
+  /** Ends every ask, also those whose dice are in the air: they give no number any more. */
+  endInitiativeAsks: () => void;
+  /**
+   * A player's dice for the initiative of combatant `id` are in the air. Answers the ask they stand for;
+   * null where it has a number or other dice of it fly.
+   */
+  throwPlayersInitiative: (id: string) => string | null;
+  /**
+   * The dice thrown for the ask `askId` landed: `roll` becomes its combatant's number while that very ask
+   * stands. Without a roll the ask only ends.
+   */
+  landPlayersInitiative: (askId: string, roll: InitiativeRoll | null) => void;
   reorderInitiative: (fromIndex: number, toIndex: number) => void;
   moveToFront: (id: string) => void;
   moveToBack: (id: string) => void;
@@ -70,19 +84,6 @@ export function createInitialInitiativeState(): Pick<InitiativeSlice, 'initiativ
     initiative: createDefaultInitiativeState(),
     initiativeTrackerOpen: false,
   };
-}
-
-/** A combatant's roll: the total and the modifier it added. */
-interface RolledTotal {
-  total: number;
-  modifier: number;
-}
-
-/** Writes a roll onto its combatant; the modifier is kept for breaking ties only. */
-function applyRoll(entry: InitiativeEntry, { total, modifier }: RolledTotal): void {
-  setInitiative(entry, total);
-  entry.rolledModifier = modifier;
-  delete entry.tieBreak;
 }
 
 /** What a combatant rolls where the caller names no dice. */
@@ -127,8 +128,9 @@ export function createInitiativeActions(
       if (entry) {
         const initiativeChanged = updates.initiative !== undefined && updates.initiative !== entry.initiative;
         const modifierChanged = updates.initiativeModifier !== undefined && updates.initiativeModifier !== entry.initiativeModifier;
-        Object.assign(entry, updates);
-        if (updates.initiative !== undefined) setInitiative(entry, updates.initiative);
+        const { initiative, ...rest } = updates;
+        Object.assign(entry, rest);
+        if (initiative !== undefined) setInitiative(entry, initiative);
         // A number or modifier of its own replaces where Act Now placed it
         if (initiativeChanged || modifierChanged) delete entry.tieBreak;
 
@@ -141,14 +143,14 @@ export function createInitiativeActions(
       const rolls = new Map(get().initiative.entries
         // Players at the table roll themselves; the GM types their number in
         .filter(entry => entry.partyMemberId === undefined)
-        .map((entry): [string, RolledTotal] => {
+        .map((entry): [string, InitiativeRoll] => {
           const modifier = combatantModifier(ownModifier(entry), fromStatblocks?.get(entry.id));
           return [entry.id, { total: rollInitiativeDice(roll, random) + modifier, modifier }];
         }));
       set((draft) => {
         for (const entry of draft.initiative.entries) {
           const rolled = rolls.get(entry.id);
-          if (rolled) applyRoll(entry, rolled);
+          if (rolled) applyInitiativeRoll(entry, rolled);
         }
         sortCombatants(draft.initiative);
       });
@@ -161,10 +163,42 @@ export function createInitiativeActions(
       const rolled = { total: rollInitiativeDice(roll, random) + modifier, modifier };
       set((draft) => {
         const current = draft.initiative.entries.find(e => e.id === id);
-        if (current) applyRoll(current, rolled);
+        if (current) applyInitiativeRoll(current, rolled);
         sortCombatants(draft.initiative);
       });
     },
+
+    askForInitiative: (ids) => set((draft) => {
+      for (const entry of draft.initiative.entries) {
+        if (ids.includes(entry.id) && !hasInitiative(entry) && !entry.asked?.thrown) entry.asked = { id: newId('ask') };
+      }
+    }),
+
+    endInitiativeAsks: () => set((draft) => {
+      for (const entry of draft.initiative.entries) delete entry.asked;
+    }),
+
+    throwPlayersInitiative: (id) => {
+      const entry = get().initiative.entries.find((candidate) => candidate.id === id);
+      if (!entry || hasInitiative(entry) || entry.asked?.thrown) return null;
+      const asked = { id: newId('ask'), ...entry.asked, thrown: true as const };
+      set((draft) => {
+        const thrown = draft.initiative.entries.find((candidate) => candidate.id === id);
+        if (thrown) thrown.asked = asked;
+      });
+      return asked.id;
+    },
+
+    landPlayersInitiative: (askId, roll) => set((draft) => {
+      const entry = draft.initiative.entries.find(({ asked }) => asked?.id === askId);
+      if (!entry) return;
+      if (roll === null) {
+        delete entry.asked;
+        return;
+      }
+      applyInitiativeRoll(entry, roll);
+      sortCombatants(draft.initiative);
+    }),
 
     reorderInitiative: (fromIndex, toIndex) => set((draft) => {
       const { entries } = draft.initiative;

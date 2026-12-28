@@ -49,11 +49,8 @@ describe('the players\' list that starts at the turn', () => {
     expect(panel.querySelector('.atlas-initiative-round')).toBeNull();
   });
 
-  it('turns where the hidden combatant with the turn stands, without giving it away', () => {
-    expect(draw(fight, { fromTurn: true }, ['c']).words).toEqual(['d', '|Round 5|', 'a', 'b']);
-    // Nobody the players see acts after it this round: the list reads as the next round, in order
-    const last = [entry('a', 0), entry('b', 1), entry('c', 2, { isActive: true })];
-    expect(draw(last, { fromTurn: true }, ['c']).words).toEqual(['a', 'b']);
+  it('turns nowhere for a hidden combatant with the turn', () => {
+    expect(draw(fight, { fromTurn: true }, ['c']).words).toEqual(['a', 'b', 'd']);
   });
 
   it('runs as a row across the top or the bottom, scrolling sideways to the turn', () => {

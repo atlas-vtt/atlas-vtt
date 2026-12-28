@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Bounds, Graphics, Text, type FillInstruction } from 'pixi.js';
 import { contrast } from '../../src/app/pixi/lighting/lightMarker';
 import { MeasureLabel } from '../../src/app/pixi/utils/measureLabel';
-import { watchDarkTheme } from '../../src/app/pixi/utils/canvasBadgeColors';
+import { watchCanvasTheme } from '../../src/app/pixi/utils/canvasBadgeColors';
 import { forgetObsidianAccentColor } from '../../src/app/pixi/utils/colorUtils';
 
 /** WCAG AA for normal text. */
@@ -65,18 +65,18 @@ describe('measure label contrast', () => {
     }
   }
 
-  it('reads as the nameplate in the dark theme: white at its opacity on the dark badge grey, with a rim a little lighter', () => {
+  it('reads as the nameplate in the dark theme: white at its opacity on the theme\'s dark face, with a rim a little lighter', () => {
     setTheme(true);
     const { ink, pill, border } = drawnLabel();
-    expect(pill).toBe(0x2a2a2a);
-    expect(ink).toBe(over(0xffffff, 0.85, 0x2a2a2a));
+    expect(pill).toBe(0x1e1e1e);
+    expect(ink).toBe(over(0xffffff, 0.85, 0x1e1e1e));
     expect(border).toBeGreaterThan(pill);
   });
 
   it('redraws when the theme switches', async () => {
     setTheme(true);
     let redraws = 0;
-    const stop = watchDarkTheme(document.body, () => { redraws++; });
+    const stop = watchCanvasTheme(document.body, () => { redraws++; });
     setTheme(false);
     await Promise.resolve();
     document.body.classList.add('is-focused');

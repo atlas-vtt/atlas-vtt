@@ -33,7 +33,7 @@ export interface AssetCrudActions extends CollectionTransferActions {
   createScenePrefill: CreateScenePrefill | null;
   isCreateFolderModalOpen: boolean;
   isMoveModalOpen: boolean;
-  /** The Move or Copy to collection… dialog's errand while it is open (decision #41). */
+  /** The Move or Copy to collection dialog's errand while it is open (decision #41). */
   collectionPick: CollectionPick | null;
   setCollectionPick: (pick: CollectionPick | null) => void;
   moveTargetFolderId: string | null;

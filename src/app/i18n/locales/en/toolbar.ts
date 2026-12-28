@@ -63,7 +63,7 @@ export const toolbar = {
   'toolbar.dragDistanceAlways': 'Always',
   'toolbar.dragDistanceCombat': 'In combat',
   'toolbar.dragDistanceNever': 'Never',
-  'toolbar.measureRules': 'Measurement rules…',
+  'toolbar.measureRules': 'Measurement rules',
   'toolbar.ranges': 'Ranges',
   'toolbar.rangesTip': 'Click a token or a place to see its ranges',
   'toolbar.rangesNoRules': 'This game system has no ranges or movement steps',

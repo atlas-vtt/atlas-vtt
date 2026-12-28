@@ -2,8 +2,12 @@
 import React from 'react';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { DAGGERHEART } from '../../src/app/gameSystems/presets/daggerheart';
+import { rulesOfPreset } from '../../src/app/gameSystems/systemRules';
 import type { GridState } from '../../src/app/types/gridTypes';
+import type { SystemPreset } from '../../src/app/types/systemPresetTypes';
 import { fakeGridView, renderGridPanel } from '../helpers/gridSettingsPanel';
+import { DND5E, DUNGEON_MAP, playedCampaignWorld, releasePlayedCampaignWorlds } from '../mocks/playedCampaignWorld';
 
 afterEach(() => cleanup());
 
@@ -72,9 +76,10 @@ describe('GridSettingsPanel distance per cell', () => {
     expect(screen.getByText("Empty uses the grid's 5 ft")).toBeTruthy();
   });
 
-  it('is not offered where distances are range bands', () => {
+  it('stands greyed out where distances are range bands', () => {
     renderGridPanel(fakeGridView(baseGrid));
-    expect(screen.queryByRole('textbox', { name: /Distance per cell/ })).toBeNull();
+    expect(field().disabled).toBe(true);
+    expect(screen.getAllByText('Set “Ruler shows” to “Distance” first').length).toBeGreaterThan(0);
   });
 });
 
@@ -96,8 +101,54 @@ describe('GridSettingsPanel unit', () => {
     expect(screen.getByRole('textbox', { name: 'Distance per cell in m' })).toBeTruthy();
   });
 
-  it('is not offered where distances are range bands', () => {
+  it('stands greyed out where distances are range bands', () => {
     renderGridPanel(fakeGridView(baseGrid));
-    expect(screen.queryByText('For this scene')).toBeNull();
+    expect((unit() as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+// A region map in a game of range bands: the scene measures in distances, its collection does not.
+describe('GridSettingsPanel ruler', () => {
+  afterEach(() => releasePlayedCampaignWorlds());
+
+  const inCollection = (preset: SystemPreset, grid: GridState): ReturnType<typeof fakeGridView> =>
+    fakeGridView(grid, { app: playedCampaignWorld({ ...rulesOfPreset(preset), systemPresetId: preset.id }).app, mapPath: DUNGEON_MAP });
+  const choose = async (from: string, to: string): Promise<void> => {
+    fireEvent.keyDown(screen.getByRole('button', { name: `Ruler shows ${from}` }), { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: to }));
+  };
+  const distance = (): HTMLInputElement => screen.getByRole('textbox', { name: /Distance per cell/ });
+  const unitName = (): HTMLInputElement => screen.getByRole('textbox', { name: 'Unit name' });
+
+  it('switches one scene of a range band collection to distances and back, keeping what was typed', async () => {
+    const view = inCollection(DAGGERHEART, baseGrid);
+    renderGridPanel(view);
+    expect([distance().disabled, unitName().disabled]).toEqual([true, true]);
+
+    await choose('Range bands', 'Distance');
+    expect([distance().disabled, unitName().disabled]).toEqual([false, false]);
+    fireEvent.change(distance(), { target: { value: '6' } });
+    fireEvent.blur(distance());
+    expect(view.atlasStore.getState().grid).toEqual({ ...baseGrid, measurementModeOverride: 'metric', unitDistanceOverride: 6 });
+
+    await choose('Distance', 'Range bands');
+    expect(view.atlasStore.getState().grid).toEqual({ ...baseGrid, unitDistanceOverride: 6 });
+    expect([distance().disabled, distance().value]).toEqual([true, '6']);
+  });
+
+  it('never offers the unit there, which would change every scene of the collection', () => {
+    renderGridPanel(inCollection(DAGGERHEART, { ...baseGrid, measurementModeOverride: 'metric' }));
+    expect(screen.queryByText('For every scene of the collection')).toBeNull();
+  });
+
+  it('is not offered where the rules measure in distances', () => {
+    renderGridPanel(inCollection(DND5E, baseGrid));
+    expect(screen.queryByText('Ruler shows')).toBeNull();
+    expect(distance().disabled).toBe(false);
+  });
+
+  it('names squares, not bands, on a map without any', () => {
+    renderGridPanel(fakeGridView(baseGrid));
+    expect(screen.getByRole('button', { name: 'Ruler shows Squares' })).toBeTruthy();
   });
 });

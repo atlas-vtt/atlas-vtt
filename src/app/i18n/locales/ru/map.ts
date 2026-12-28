@@ -10,7 +10,6 @@ export const map: Translation = {
   'map.restoring': 'Восстановление данных карты…',
   'map.loadingTokens': 'Загрузка токенов и пинов…',
   'map.alignGrid': 'Выровнять сетку',
-  'map.detectingGrid': 'Поиск сетки…',
   'map.noGridFound': 'Сетка на этой карте не найдена, поэтому она не показана.',
   'map.loadingNTokens': { one: 'Загрузка {count} токена…', few: 'Загрузка {count} токенов…', many: 'Загрузка {count} токенов…', other: 'Загрузка {count} токена…' },
   'map.finalizing': 'Завершение…',

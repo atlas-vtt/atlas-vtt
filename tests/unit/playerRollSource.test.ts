@@ -93,13 +93,15 @@ describe('which tokens a players frame shows for rolls', () => {
       token('ringed', { ringColor: '#aa0000' }),
     ];
     const shown = shownRollTokens(scene(named), MAP, spritesOf(named), () => undefined);
-    expect(Object.fromEntries(shown)).toEqual({
+    expect(Object.fromEntries([...shown].map(([id, { token: _subject, ...face }]) => [id, face]))).toEqual({
       custom: { name: 'Grimfang', imagePath: 'tokens/custom.webp', showRing: true, ringColor: undefined, mapShowsNameplates: false },
       statblock: { name: 'Dire Wolf', imagePath: 'tokens/statblock.webp', showRing: true, ringColor: undefined, mapShowsNameplates: false },
       unread: { name: 'Unknown Creature', imagePath: 'tokens/unread.webp', showRing: true, ringColor: undefined, mapShowsNameplates: false },
       plain: { name: null, imagePath: undefined, showRing: false, ringColor: '#00ff00', mapShowsNameplates: false },
       ringed: { name: null, imagePath: 'tokens/ringed.webp', showRing: true, ringColor: '#aa0000', mapShowsNameplates: false },
     });
+    // The token its portrait's look is resolved from, beside the GM's map
+    expect(shown.get('ringed')?.token).toEqual({ id: 'ringed', imagePath: 'tokens/ringed.webp', ringColor: '#aa0000' });
     // The map's Show nameplates and a token's own go with it, for the roll to decide what players read
     const settings = scene(named, { tokenSettings: { showNameplates: true } });
     const own = [token('own', { showNameplate: true })];
@@ -187,6 +189,14 @@ describe('a roll as the player window shows it', () => {
     for (const canary of CANARIES.filter((c) => c !== 'Canary Ability')) expect(text).not.toContain(canary);
     expectNumbersKept(prepared.result, raw);
     expect(raw).toEqual(before);
+  });
+
+  it('hands the portrait the token whose look it wears, where the scene names one, and nothing else of it', () => {
+    const token = { id: 'canary-token-id', imagePath: 'tokens/wolf.webp', look: { ring: 'ring_sun' }, ringColor: '#aa0000' };
+    const avatar = rollForPlayers(rawRoll(), origin, sceneShowing({ ...wolf, token }), view).sourcePresentation?.avatar;
+    expect(avatar).toEqual({ src: 'app://vault/tokens/wolf.webp', showRing: true, ringColor: '#aa0000', token });
+    // A token read without one (a device's view of the table) gives none
+    expect(rollForPlayers(rawRoll(), origin, sceneShowing(wolf), view).sourcePresentation?.avatar).not.toHaveProperty('token');
   });
 
   it('leaves the name out while nameplates are off, keeping portrait and ability', () => {

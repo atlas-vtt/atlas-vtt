@@ -62,6 +62,19 @@ export class Feed implements FeedMember {
     return this.current;
   }
 
+  /** Whether `update()` would currently wait for the interval rather than build immediately. */
+  get paced(): boolean {
+    if (this.current === null) return false;
+    if (this.timer !== undefined) return true;
+    return (this.rules.paceSends === true ? this.sentAt : this.builtAt) + (this.rules.interval ?? 0) - this.ports.now() > 0;
+  }
+
+  /** Whether `soon()` would currently invoke its callback immediately rather than schedule a timer. */
+  get soonDue(): boolean {
+    if (this.current === null || this.timer !== undefined || this.soonTimer !== undefined) return false;
+    return this.builtAt + (this.rules.interval ?? 0) - this.ports.now() <= 0;
+  }
+
   /** The shared scene from now on, or none; another one forgets what was sent of the one before and starts. */
   setScene(scene: FeedScene | null): void {
     if (scene?.id === this.current?.id) return;

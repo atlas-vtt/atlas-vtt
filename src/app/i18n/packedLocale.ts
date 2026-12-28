@@ -120,7 +120,7 @@ export interface StoredLocales {
  * costs one character more instead of three. A slot that starts with the second mark names an earlier position
  * (`PackedLocale.values`); plural forms and missing texts stand in the map by position, their slot empty.
  */
-type StoredTable = readonly [marks: string, texts: string, others: Readonly<Record<number, Message | typeof MISSING>>, extra?: PackedLocale['extra']];
+type StoredTable = readonly [marks: string, texts: string, others: Readonly<Record<number, Message | typeof MISSING>>, words: string[], extra?: PackedLocale['extra']];
 
 /** Characters JSON and a template literal write as themselves, so a mark is one character in the bundle. */
 const MARKS = [...'~^|#@%&*+=<>!;'];
@@ -129,6 +129,28 @@ function freeMark(taken: ReadonlySet<string>): string {
   const mark = MARKS.find((candidate) => !taken.has(candidate));
   if (mark === undefined) throw new Error(`Every mark the packed languages may use (${MARKS.join(' ')}) stands in a text, so the language cannot be stored`);
   return mark;
+}
+
+const WORD_CODES = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+
+/** One dictionary per language keeps the other languages cold. A literal @ doubles, including in the slot marks. */
+function packWords(text: string): [string, string[]] {
+  const pattern = /\p{L}{4,}/gu;
+  const counts = new Map<string, number>();
+  for (const word of text.match(pattern) ?? []) counts.set(word, (counts.get(word) ?? 0) + 1);
+  const savings = (word: string): number => (word.length - 2) * (counts.get(word) ?? 0) - word.length - 3;
+  const words = [...counts.keys()].filter((word) => savings(word) > 0).sort((a, b) => savings(b) - savings(a)).slice(0, WORD_CODES.length);
+  const codes = new Map(words.map((word, index) => [word, '@' + WORD_CODES.charAt(index)]));
+  return [text.replaceAll('@', '@@').replace(pattern, (word) => codes.get(word) ?? word), words];
+}
+
+function unpackWords(text: string, words: readonly string[]): string {
+  return text.replace(/@([@a-zA-Z0-9])/g, (_, code: string) => {
+    if (code === '@') return '@';
+    const word = words[WORD_CODES.indexOf(code)];
+    if (word === undefined) throw new Error(`The packed language has no word for @${code}`);
+    return word;
+  });
 }
 
 function storeTable(table: PackedLocale): string {
@@ -142,14 +164,15 @@ function storeTable(table: PackedLocale): string {
     others[index] = value;
     return '';
   });
-  const stored: StoredTable = [separator + reference, slots.join(separator), others];
+  const [encoded, words] = packWords(slots.join(separator));
+  const stored: StoredTable = [separator + reference, encoded, others, words];
   return JSON.stringify(table.extra ? [...stored, table.extra] : stored);
 }
 
 /** Patches the split texts in place: a language is read once, cold, where a callback for each of its thousands of slots costs more. */
 function readTable(text: string): PackedLocale {
-  const [marks, texts, others, extra] = JSON.parse(text) as StoredTable;
-  const values: Array<Message | number> = texts.split(marks.charAt(0));
+  const [marks, texts, others, words, extra] = JSON.parse(text) as StoredTable;
+  const values: Array<Message | number> = unpackWords(texts, words).split(marks.charAt(0));
   const reference = marks.charCodeAt(1);
   for (let index = 0; index < values.length; index++) {
     const slot = values[index];

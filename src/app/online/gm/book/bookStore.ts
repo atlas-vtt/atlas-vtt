@@ -1,20 +1,28 @@
 import {
-  DEFAULT_BOOK_SLOTS, isRecord, MAX_BOOK_ITEMS, MAX_BOOK_NOTES, MAX_BOOK_PINS, mayEquip, parseBookItem, parseBookNoteDraft, parseBookPin, parseBookSlots, parseEquipped, parsePurse, settledEquipped, withEquipped, withoutItem,
-  type BookAbilityMessage, type BookFieldMessage, type BookItem, type BookListMessage, type BookNote, type BookPin, type BookRefillMessage, type BookResourceMessage, type BookSlots, type Equipped, type PlayerBookMessage, type PurseRow,
+  DEFAULT_BOOK_SLOTS, editedPurse, isRecord, itemsTaken, MAX_BOOK_ITEMS, MAX_BOOK_NOTES, MAX_BOOK_PINS, mayEquip, parseBookItem, parseBookNote, parseBookPin, parseBookSlots, parseEquipped, parsePurse, parseTakenWrites, PLAYER_ID_PATTERN, settledEquipped, withEquipped, withoutItem,
+  type BookAbilityMessage, type BookFieldMessage, type BookItem, type BookListMessage, type BookNote, type BookNoteDraft, type BookPin, type BookRefillMessage, type BookResourceMessage, type BookSlots, type Equipped, type ItemAddMessage, type PartyMove, type PlayerBookMessage, type PurseRow, type TakenWrites, type WritingShare,
 } from '../../protocol/index.ts';
+
+/** An item as the GM keeps it: what players read of it, and who of them wrote it. */
+export interface StoredItem extends BookItem {
+  /** The player who wrote it, by their id; unset for one of the GM's. It is for the GM alone (`itemForPlayers`), and its words name no links (`tableBook`). */
+  readonly by?: string;
+}
 
 /**
  * What the GM keeps of one character's book. Its sheet is read from the scene, the world map and the
  * quests from the campaign being played, each time; a player's notes on a quest name it by its id.
  */
 export interface StoredBook {
-  readonly items: readonly BookItem[];
+  readonly items: readonly StoredItem[];
   readonly notes: readonly BookNote[];
   readonly pins: readonly BookPin[];
   readonly purse: readonly PurseRow[];
   /** The player's slots and what lies in them: only items of this book, only in slots it shows. */
   readonly slots: BookSlots;
   readonly equipped: readonly Equipped[];
+  /** In a player's own book: the last write of each of their devices and what became of it, whichever book it went into (`PlayerWrites`). */
+  readonly taken?: TakenWrites;
 }
 
 /**
@@ -42,6 +50,27 @@ function put<T extends Entry>(list: readonly T[], entry: T, max: number): readon
   return list.length >= max ? null : [...list, entry];
 }
 
+/** The note with its text as the player wrote it now; where it is filed and whom it is shared with stay. */
+function withText(book: StoredBook, draft: BookNoteDraft, now: number): BookNote {
+  const { quest: _quest, ...held } = book.notes.find((note) => note.id === draft.id) ?? {};
+  return { ...held, ...draft, at: now };
+}
+
+/** The pin as the player wrote it now, shared as it was. */
+function withPin(book: StoredBook, pin: BookPin): BookPin {
+  const { shared: _sent, ...written } = pin;
+  const shared = book.pins.find((held) => held.id === pin.id)?.shared;
+  return { ...written, ...(shared !== undefined && { shared }) };
+}
+
+/** The entry shared with `share`, or with nobody. */
+function sharedWith<T extends { readonly shared?: WritingShare }>(entry: T, share: WritingShare | null): T {
+  const { shared: _was, ...rest } = entry;
+  return { ...rest, ...(share !== null && { shared: share }) } as T;
+}
+
+const changed = <T extends Entry>(list: readonly T[], id: string, change: (entry: T) => T): readonly T[] => list.map((entry) => (entry.id === id ? change(entry) : entry));
+
 const without = <T extends Entry>(list: readonly T[], id: string): readonly T[] => list.filter((entry) => entry.id !== id);
 
 /** A note may name a quest the book is sent, or the one it named already (the quest may be gone since). */
@@ -55,36 +84,48 @@ function unhandled(_message: never): null {
   return null;
 }
 
-/** What a player writes into the book itself; their resources and their statblock are written elsewhere. */
-export type ShelfMessage = Exclude<PlayerBookMessage, BookResourceMessage | BookFieldMessage | BookAbilityMessage | BookListMessage | BookRefillMessage>;
+/** What a player writes into the book itself; their resources, their statblock and the items they add (`playerItems.ts`) are written elsewhere. */
+export type ShelfMessage = Exclude<PlayerBookMessage, BookResourceMessage | BookFieldMessage | BookAbilityMessage | BookListMessage | BookRefillMessage | PartyMove | ItemAddMessage>;
 
 /**
  * A book after what its player wrote, as the protocol's parser cleaned it: a note or pin is put in
  * place of the one of its id or added (a note on a quest only on a quest in `quests`, the ids of
- * those the book is sent), a deletion of a note or pin takes one away (none is no error), an item is
- * taken out only where the book holds it (and leaves its slot), the purse is replaced whole. A note is stamped with `now`, the GM's clock. An item goes into a slot only where
- * the book holds it and shows the slot; slots are replaced whole, and an item whose slot went is back
+ * those the book is sent), a deletion of a note or pin takes one away (none is no error), as what is
+ * filed, ordered or shared is passed over where the book does not hold it, items are
+ * taken out as far as the book holds them (each leaves its slot), the purse is changed as the player
+ * changed it, or replaced whole by an older page's. A note is stamped with `now`, the GM's clock. An
+ * item goes into a slot only where the book holds it and shows the slot; slots are replaced whole, and an item whose slot went is back
  * in the bag. Null when the book takes no more, or not this, and for any message it does not know.
  */
 export function applyBookMessage(book: StoredBook, message: ShelfMessage, now: number, quests: ReadonlySet<string>): StoredBook | null {
   switch (message.t) {
     case 'book-item-delete':
-      return withoutItem(book, message.id);
+      return withoutItem(book, ...itemsTaken(message));
     case 'book-note': {
       if (!mayNameQuest(book, quests, message.note)) return null;
-      const notes = put(book.notes, { ...message.note, at: now }, MAX_BOOK_NOTES);
+      const notes = put(book.notes, withText(book, message.note, now), MAX_BOOK_NOTES);
       return notes === null ? null : { ...book, notes };
     }
     case 'book-note-delete':
       return { ...book, notes: without(book.notes, message.id) };
     case 'book-pin': {
-      const pins = put(book.pins, message.pin, MAX_BOOK_PINS);
+      const pins = put(book.pins, withPin(book, message.pin), MAX_BOOK_PINS);
       return pins === null ? null : { ...book, pins };
     }
     case 'book-pin-delete':
       return { ...book, pins: without(book.pins, message.id) };
-    case 'book-purse':
-      return { ...book, purse: message.purse };
+    case 'book-note-file':
+      return { ...book, notes: changed(book.notes, message.id, ({ folder: _was, ...note }) => ({ ...note, ...(message.folder !== null && { folder: message.folder }) })) };
+    case 'book-note-order': {
+      const places = new Map(message.ids.map((id, place) => [id, place]));
+      return { ...book, notes: book.notes.map((note) => (places.has(note.id) ? { ...note, place: places.get(note.id)! } : note)) };
+    }
+    case 'book-share':
+      return message.kind === 'note' ? { ...book, notes: changed(book.notes, message.id, (note) => sharedWith(note, message.with)) } : { ...book, pins: changed(book.pins, message.id, (pin) => sharedWith(pin, message.with)) };
+    case 'book-purse': {
+      const purse = message.from === undefined ? message.purse : editedPurse(book.purse, message.from, message.purse);
+      return purse === null ? null : { ...book, purse };
+    }
     case 'book-equip':
       return mayEquip(book, message.item, message.slot) ? { ...book, equipped: withEquipped(book.equipped, message.item, message.slot) } : null;
     case 'book-slots':
@@ -94,14 +135,8 @@ export function applyBookMessage(book: StoredBook, message: ShelfMessage, now: n
   }
 }
 
-/** A book with an item handed over: the newest last, the oldest dropped beyond `MAX_BOOK_ITEMS`. */
-export function withItem(book: StoredBook, item: BookItem): StoredBook {
-  const items = [...without(book.items, item.id), item].slice(-MAX_BOOK_ITEMS);
-  return { ...book, items, equipped: settledEquipped(book.equipped, book.slots, items) };
-}
-
 export function isEmptyBook(book: StoredBook): boolean {
-  return book.items.length + book.notes.length + book.pins.length + book.purse.length + book.slots.hidden.length + book.slots.own.length === 0;
+  return book.items.length + book.notes.length + book.pins.length + book.purse.length + book.slots.hidden.length + book.slots.own.length + (book.taken?.length ?? 0) === 0;
 }
 
 /** The entries of a stored list that are well-formed, each id once, the last `max` of them. */
@@ -114,25 +149,28 @@ function readList<T extends Entry>(value: unknown, max: number, parse: (entry: u
   return [...read.values()].slice(-max);
 }
 
-function readNote(value: unknown): BookNote | null {
-  const draft = parseBookNoteDraft(value);
-  const at: unknown = isRecord(value) ? value.at : undefined;
-  return draft === null || typeof at !== 'number' || !Number.isFinite(at) || at < 0 ? null : { ...draft, at };
+/** An item as stored, with who wrote it. */
+function readItem(value: unknown): StoredItem | null {
+  const item = parseBookItem(value);
+  const by = isRecord(value) ? value.by : undefined;
+  return item !== null && typeof by === 'string' && PLAYER_ID_PATTERN.test(by) ? { ...item, by } : item;
 }
 
 /** A stored book, each part read through the protocol's parsers; null for a value that is no book. */
 export function readStoredBook(value: unknown): StoredBook | null {
   if (!isRecord(value)) return null;
-  const items = readList(value.items, MAX_BOOK_ITEMS, parseBookItem);
+  const items = readList(value.items, MAX_BOOK_ITEMS, readItem);
   const slots = parseBookSlots(value.slots) ?? DEFAULT_BOOK_SLOTS;
+  const taken = parseTakenWrites(value.taken);
   return {
     items,
-    notes: readList(value.notes, MAX_BOOK_NOTES, readNote),
+    notes: readList(value.notes, MAX_BOOK_NOTES, parseBookNote),
     // Pins of the kinds an older Atlas offered are read as the kinds that took their place, so every pin is kept.
     pins: readList(value.pins, MAX_BOOK_PINS, parseBookPin),
     purse: parsePurse(value.purse) ?? [],
     slots,
     equipped: settledEquipped(parseEquipped(value.equipped) ?? [], slots, items),
+    ...(taken.length > 0 && { taken }),
   };
 }
 

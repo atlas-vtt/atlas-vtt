@@ -14,7 +14,7 @@ import { addBeforeRender, BEFORE_RENDER_ORDER } from '../../RenderScheduler';
 import { NO_BELOW, type BelowPictures as ShownPictures, type LightingMode } from '../engine/compositeFilter';
 import type { BelowShown, LightingEngine } from '../engine/LightingEngine';
 import type { LightingState, LightingStore } from '../LightingRenderer';
-import { BelowLayout, type LevelArtSource } from './belowLayout';
+import type { LevelLayout } from './belowLayout';
 import { BelowPerception } from './belowPerception';
 import { BelowLevel, type BelowLiquids, type BelowMapImage } from './BelowLevel';
 import { BelowSnapshots, type BelowPicture } from './BelowSnapshots';
@@ -47,8 +47,8 @@ export interface BelowLevelsHost extends RoofHost {
   createLiquids?(level: string, changed: () => void): BelowLiquids;
   /** The view's token art, which the tokens of the levels below show too: one decode, one upload, one eviction. */
   art: TokenArt;
-  /** A level's map as the level stack reads it: its size and its transparent parts (a video's poster's). */
-  levelArt: LevelArtSource;
+  /** How the view's level lies over the levels below it: from the levels' own maps (`BelowLayout`), or as whoever shares the scene tells it. `changed` lays the view anew. */
+  layOut(changed: () => void): LevelLayout;
   /** The committed fog of the level the view shows (null: unreadable, which hides all). */
   viewedFog(): FogCover;
   /** Whether the roof of the level the view shows covers a point in the players' picture; null without one. */
@@ -59,6 +59,10 @@ export interface BelowLevelsHost extends RoofHost {
   previewing(): boolean;
   /** How large a fog canvas may be on this device; unset, a level's size and the renderer's largest texture decide alone. */
   fogCanvasBudget?: FogCanvasBudget;
+  /** The colour fog below is drawn in where the view's own is not black (a player's page, whose fog is its table's ground). */
+  fogColour?: () => string | undefined;
+  /** The colour ground nobody saw down there takes, where it is not the view's own (a player's page, whose table is paper while it is dark down there). */
+  unexploredColour?: () => string;
 }
 
 export interface LevelsBelowDeps {
@@ -81,6 +85,8 @@ export interface LevelsBelowDeps {
   /** Something the stack depends on came in (a level's image or map): the view's lighting updates. */
   onReady: () => void;
   guard: (work: () => void) => void;
+  /** Pace explored-memory stamps on levels below for every change, not only while `heldTokens` is non-empty. */
+  paceStamps?: boolean;
 }
 
 /**
@@ -106,7 +112,7 @@ export class LevelsBelow {
   private readonly openings = new Container({ label: 'level-openings', eventMode: 'none' });
   /** Whether the levels drawn below were built for a lit scene. */
   private lit = true;
-  private readonly layout: BelowLayout;
+  private readonly layout: LevelLayout;
   private readonly snapshots: BelowSnapshots;
   /** Where the snapshots lie: over the drawn stack's box. */
   private grid: SnapshotGrid | null = null;
@@ -119,9 +125,11 @@ export class LevelsBelow {
   private eraserPlaced = false;
   /** When what the view sees through the openings was last recorded. */
   private recordedAt = -Infinity;
+  /** Sight through the openings waiting for the next pacing interval so nothing seen last is lost. */
+  private pendingRecord: { sight: Sight; state: LightingState } | null = null;
 
   constructor(private readonly deps: LevelsBelowDeps) {
-    this.layout = new BelowLayout(deps.host.levelArt, deps.onReady);
+    this.layout = deps.host.layOut(deps.onReady);
     this.unlit = new UnlitOpenings(deps.app.renderer);
     this.openings.addChild(this.stackTexture.eraser, this.unlit.view);
     this.snapshots = new BelowSnapshots(deps.app.renderer, () => this.show(NO_BELOW, 1));
@@ -149,9 +157,9 @@ export class LevelsBelow {
    */
   drop(state: LightingState): void {
     const keep = new Set(this.layout.shownBelow(state));
-    for (const [id, level] of [...this.levels]) {
-      if (!keep.has(id)) this.remove(id, level, true);
-    }
+    const gone = [...this.levels].filter(([id]) => !keep.has(id));
+    if (gone.length > 0 && this.pendingRecord !== null) this.recordThroughNow(this.pendingRecord.sight, this.pendingRecord.state);
+    for (const [id, level] of gone) this.remove(id, level, true);
   }
 
   /**
@@ -189,8 +197,11 @@ export class LevelsBelow {
     this.stack = this.drawnOf(stack);
     this.bind(this.shownStack());
     this.aim(snapshotGrid(this.stack));
-    if (this.stack && this.mayRecord(state)) {
-      for (const level of this.levels.values()) if (level.ready()) level.recordThrough(viewed.sight, this.stack, state);
+    if (this.stack) {
+      if (this.mayRecord(state)) this.recordThroughNow(viewed.sight, state);
+      else this.pendingRecord = { sight: viewed.sight, state };
+    } else {
+      this.pendingRecord = null;
     }
   }
 
@@ -201,20 +212,26 @@ export class LevelsBelow {
   private followLighting(lit: boolean): void {
     if (lit === this.lit) return;
     this.lit = lit;
+    this.pendingRecord = null;
     this.unlit.setLit(lit);
     for (const [id, level] of [...this.levels]) this.remove(id, level, true);
   }
 
   /**
    * Whether what the view sees through the openings is recorded now: always, except while the
-   * pointer drags tokens, then at most every `RECORD_WHILE_DRAGGING_MS` (a stamp costs about as much
-   * as the rest of a drag step); the drop records where they came to stand.
+   * pointer drags tokens (or `paceStamps` is enabled), then at most every `RECORD_WHILE_DRAGGING_MS`
+   * (a stamp costs about as much as the rest of a drag step); the drop or next frame records the rest.
    */
   private mayRecord(state: LightingState): boolean {
-    const now = performance.now();
-    if (Object.keys(state.heldTokens).length > 0 && now - this.recordedAt < RECORD_WHILE_DRAGGING_MS) return false;
-    this.recordedAt = now;
-    return true;
+    const paced = this.deps.paceStamps === true || Object.keys(state.heldTokens).length > 0;
+    return !paced || performance.now() - this.recordedAt >= RECORD_WHILE_DRAGGING_MS;
+  }
+
+  private recordThroughNow(sight: Sight, state: LightingState): void {
+    this.pendingRecord = null;
+    this.recordedAt = performance.now();
+    if (!this.stack) return;
+    for (const level of this.levels.values()) if (level.ready()) level.recordThrough(sight, this.stack, state);
   }
 
   /** How the players perceive the tokens of the levels below drawn, from the view above; everything else unseen. */
@@ -251,6 +268,10 @@ export class LevelsBelow {
   animate(now: number, view?: Box): void {
     if (!this.stack?.box) return;
     let changed = false;
+    if (this.pendingRecord !== null && performance.now() - this.recordedAt >= RECORD_WHILE_DRAGGING_MS) {
+      this.recordThroughNow(this.pendingRecord.sight, this.pendingRecord.state);
+      changed = true;
+    }
     for (const level of this.levels.values()) {
       if (level.animate(now, view) || level.stage.hasChanges()) changed = true;
     }
@@ -272,6 +293,8 @@ export class LevelsBelow {
    * otherwise (a restored context, a stop). The maps read are forgotten too: the next scene's may differ.
    */
   reset(flush: boolean): void {
+    if (flush && this.pendingRecord !== null && this.stack !== null) this.recordThroughNow(this.pendingRecord.sight, this.pendingRecord.state);
+    this.pendingRecord = null;
     this.stack = this.drawnOf(null);
     this.bind(null);
     this.grid = null;
@@ -368,6 +391,8 @@ export class LevelsBelow {
       ...(deps.host.createLiquids && { liquids: (changed: () => void) => deps.host.createLiquids!(id, changed) }),
       fadeMs: deps.fadeMs ?? 0,
       ...(deps.host.fogCanvasBudget && { fogCanvasBudget: deps.host.fogCanvasBudget }),
+      ...(deps.host.fogColour && { fogColour: deps.host.fogColour }),
+      ...(deps.host.unexploredColour && { unexploredColour: deps.host.unexploredColour }),
       requestRender: deps.requestRender,
       onReady: deps.onReady,
       guard: deps.guard,

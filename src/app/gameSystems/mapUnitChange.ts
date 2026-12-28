@@ -5,7 +5,7 @@
 
 import type { CollectionGridDefaults, GridUnitType } from '../types/collectionSettingsTypes';
 import type { GridState } from '../types/gridTypes';
-import { resolveMeasurementSettings } from '../grid/measurementFormat';
+import { resolveMeasurementSettings, ruleModeOf } from '../grid/measurementFormat';
 import type { MapRules, RulesSource } from './mapRules';
 
 /** Where a map's unit is kept: the rules it plays by (the played campaign's system, else its collection's), or its own grid. */
@@ -36,7 +36,7 @@ function rulesMeasurement(rules: MapRules, grid: GridState | null | undefined): 
   const own = rules.settings?.gridDefaults;
   if (own) return own;
   const read = resolveMeasurementSettings(undefined, grid);
-  return { unitType: read.unitType, unitDistance: read.ruleDistance, measurementMode: read.mode, abstractRangeBands: [...read.rangeBands], diagonalRule: read.diagonalRule };
+  return { unitType: read.unitType, unitDistance: read.ruleDistance, measurementMode: ruleModeOf(read) ?? read.mode, abstractRangeBands: [...read.rangeBands], diagonalRule: read.diagonalRule };
 }
 
 /**

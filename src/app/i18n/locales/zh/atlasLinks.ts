@@ -6,7 +6,7 @@ export const atlasLinks: Translation = {
   'atlasLinks.encounterMissing': '这个遭遇已不在素材库中。',
   'atlasLinks.fileMissing': '它的文件已不在库中。',
   'atlasLinks.insertCommand': '插入场景或遭遇的链接',
-  'atlasLinks.insertPlaceholder': '链接到场景或遭遇…',
+  'atlasLinks.insertPlaceholder': '链接到场景或遭遇',
   'atlasLinks.kindEncounter': '遭遇',
   'atlasLinks.kindScene': '场景',
   'atlasLinks.openFailed': '无法打开场景',

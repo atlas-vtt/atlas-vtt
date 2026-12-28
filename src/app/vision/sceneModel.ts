@@ -29,6 +29,7 @@ import type { EngineLight, EngineZone } from '../pixi/lighting/engine/types';
 import { LightReaches } from './lightReaches';
 import { LightMotion, NO_MOVING_LIGHTS } from './lightMotion';
 import { activeLights, engineLight } from './lightSources';
+import { playersLightMeasures, playersLightTokens } from './playersLights';
 import { everyLevelObjects, levelObjects } from '../levels/levelObjects';
 import { measureList } from '../measure/keptMeasures';
 import { measureLights, sameMeasureLights, type KeptLights, type MeasureLight } from '../measure/measureLights';
@@ -106,9 +107,10 @@ export class SceneModelBuilder {
    * existed. With a `clock` (ms), a light that moves is built as moving (`LightMotion`): marked
    * `moving`, so the engine traces its tile cheaply; once it rests, the next update builds it
    * whole (`restsAt`). Its reflection is there all along. `prebuildMinWork` is the work below which
-   * `prepare` leaves a scene to its build (`PREBUILD_MIN_WORK`).
+   * `prepare` leaves a scene to its build (`PREBUILD_MIN_WORK`). `hiddenLights: false` builds the
+   * scene without what hidden tokens carry (`playersLights`), for a picture that goes to players alone.
    */
-  constructor(private readonly options: { reflectedLight?: boolean; clock?: () => number; prebuildMinWork?: number } = {}) {
+  constructor(private readonly options: { reflectedLight?: boolean; hiddenLights?: boolean; clock?: () => number; prebuildMinWork?: number } = {}) {
     this.motion = options.clock ? new LightMotion() : null;
   }
 
@@ -134,7 +136,7 @@ export class SceneModelBuilder {
     const rest = this.restsAt();
     const rested = rest !== null && this.options.clock!() >= rest;
     // Asked only of other measurements: most of what changes on one (its colour, who sees it, its look) is no light.
-    const keptAnew = last && last.measures !== measures ? measureLights(keptLights(state, measurement()), tokens) : null;
+    const keptAnew = last && last.measures !== measures ? measureLights(this.keptLights(state, tokens, measurement()), tokens) : null;
     if (last && keptAnew && sameMeasureLights(keptAnew, last.kept)) last.measures = measures;
     if (last && !rested && sameReach && last.walls === walls && last.lights === lights && last.zones === zones && last.measures === measures && last.tokens === tokens && last.grid === grid && last.rules === rules && last.hasVision === hasVision) {
       const same = !sightOptionsChanged(last.lighting, lighting) && !awakeLightsChanged(lights, withZones(last.lighting, lightZoneList(zones)), withZones(lighting, lightZoneList(zones)));
@@ -143,7 +145,7 @@ export class SceneModelBuilder {
       if (same) return { model: last.model, rebuilt: false };
     }
     const settings = measurement();
-    const kept = keptLights(state, settings);
+    const kept = this.keptLights(state, tokens, settings);
     // Nothing writes a wall while the scene is built: each wall array is checked against its sweep grid once.
     const model = withWallsHeld(() => this.build(state, tokens, bounds, reach, settings, rules, hasVision, kept));
     this.built = { walls, lights, zones, measures, kept: measureLights(kept, tokens), tokens, grid, lighting, rules, hasVision, reach, model };
@@ -165,7 +167,7 @@ export class SceneModelBuilder {
   async prepare(state: SceneState, bounds: MapBounds, measurement: () => MeasurementSettings, sightRules: (() => SightRules) | undefined, reach: MapBounds, compute: (request: PrebuildRequest) => Promise<PrebuiltScene | null>): Promise<void> {
     const tokens = this.sightTokens.read(state);
     const settings = measurement();
-    const { scale, drawn, texel, shining, sampling, reflection } = this.lighting(state, tokens, bounds, settings, keptLights(state, settings));
+    const { scale, drawn, texel, shining, sampling, reflection } = this.lighting(state, tokens, bounds, settings, this.keptLights(state, tokens, settings));
     // Sealed here, where the build looks for them: the walls are the very array its caches are keyed by.
     const walls = sealedWalls(drawn, texel);
     // A scene switched back to finds what it traced kept with its walls: the build traces only what changed since.
@@ -182,13 +184,20 @@ export class SceneModelBuilder {
     this.sightCache.prime(walls, traced.sight);
   }
 
+  /** The kept areas of the level shown with what places their lights (`measureLights`). */
+  private keptLights(state: SceneState, tokens: Record<string, TokenEntity>, measurement: MeasurementSettings): KeptLights {
+    const measures = measureList(levelObjects(state).measures);
+    return { measures: this.options.hiddenLights === false ? playersLightMeasures(measures, tokens) : measures, scale: unitScaleOf(measurement, state.grid), coneAngle: measurement.coneAngle };
+  }
+
   /** What the lights of `state` are traced from: the walls as drawn and their texel, the ambient light, the lights that shine and how they are sampled. */
   private lighting(state: SceneState, tokens: Record<string, TokenEntity>, bounds: MapBounds, measurement: MeasurementSettings, kept: KeptLights): SceneLightingInputs {
     const scale = unitScaleOf(measurement, state.grid);
     const texel = worldTexel(bounds);
     const zoneList = lightZoneList(levelObjects(state).lightZones);
     const ambient = withZones(state.lighting, zoneList);
-    const shining = activeLights(levelObjects(state).lights, tokens, ambient, kept).map((light) => engineLight(light, scale));
+    const carriers = this.options.hiddenLights === false ? playersLightTokens(tokens) : tokens;
+    const shining = activeLights(levelObjects(state).lights, carriers, ambient, kept).map((light) => engineLight(light, scale));
     // An area light's outline, and the edges of every light's shadows its reflection comes from,
     // are traced a quarter cell apart, clear of the capsules the picture puts around walls.
     const sampling = { spacing: scale.cellSize * AREA_SAMPLE_SPACING, clearance: wallRadius(texel) };
@@ -236,11 +245,6 @@ interface SceneLightingInputs {
   shining: EngineLight[];
   sampling: AreaSampling;
   reflection: ReflectionSampling | null;
-}
-
-/** The kept areas of the level shown with what places their lights (`measureLights`). */
-function keptLights(state: SceneState, measurement: MeasurementSettings): KeptLights {
-  return { measures: measureList(levelObjects(state).measures), scale: unitScaleOf(measurement, state.grid), coneAngle: measurement.coneAngle };
 }
 
 /**

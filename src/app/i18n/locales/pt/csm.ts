@@ -1,9 +1,13 @@
 import type { Translation } from '../../types';
 
 export const csm: Translation = {
+  'csm.abilities.hint': 'Abra uma destas bases e dê qualquer uma das suas notas a um personagem como habilidade.',
+  'csm.abilities.removeBase': 'Remover base',
+  'csm.abilities.title': 'Habilidades para dar',
   'csm.close': 'Fechar configurações',
   'csm.playedCampaign': 'Enquanto {name} estiver em jogo, todo mapa usa o sistema de jogo dela.',
   'csm.playedCampaignEdit': 'Editar regras da campanha',
+  'csm.playedCampaignUseCollection': 'Usar as regras da coleção',
   'csm.conditions.add': 'Adicionar condição',
   'csm.conditions.chooseIcon': 'Escolher ícone',
   'csm.conditions.column': 'Condição',
@@ -165,6 +169,7 @@ export const csm: Translation = {
   'csm.widgets.initiativeDesc': 'Controle da ordem dos turnos em encontros de combate',
   'csm.widgets.timer': 'Cronômetro',
   'csm.widgets.timerDesc': 'Contagem regressiva para encontros com tempo ou pausas',
+  'csm.abilities.count': { one: '{count} habilidade', other: '{count} habilidades' },
   'csm.loot.views': { one: '{count} visualização', other: '{count} visualizações' },
   'csm.widgets.title': 'Widgets',
   'csm.widgets.newMapsInfo': 'Ativado em todo novo mapa desta coleção.',

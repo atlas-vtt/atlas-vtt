@@ -1,5 +1,8 @@
 import { bookLine } from './bookText.ts';
 import { MAX_FORMULA } from './dice.ts';
+import { isRecord } from './shape.ts';
+import { isFieldKey } from './sheetValues.ts';
+import { MAX_TOKEN_VALUE } from './tokenUI.ts';
 
 /** A roll a value offers: undefined for none, null when it is malformed. */
 export function parseRoll(value: unknown): string | null | undefined {
@@ -18,4 +21,20 @@ export function parseCellRolls(value: unknown, cells: readonly (readonly unknown
     rows.push(rolls as (string | null)[]);
   }
   return rows;
+}
+
+/**
+ * A value a player may add to their next roll, by an id that stays while its number changes. `number`
+ * is its number where its text only dresses it ("3 PB"); a list of pairs names none, each pair adds its own.
+ */
+export interface SheetAdds {
+  readonly id: string;
+  readonly number?: number;
+}
+
+/** What of a value adds to rolls; one this page cannot read is left out, never the value. */
+export function parseAdds(value: unknown): SheetAdds | undefined {
+  if (!isRecord(value) || !isFieldKey(value.id)) return undefined;
+  const { number } = value;
+  return { id: value.id, ...(typeof number === 'number' && Number.isInteger(number) && Math.abs(number) <= MAX_TOKEN_VALUE && { number }) };
 }

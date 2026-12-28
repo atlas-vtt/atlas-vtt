@@ -28,7 +28,7 @@ describe('a roll in the log whose token only some players see', () => {
   it('goes to each player as they may see it, never once to all', () => {
     const sent: { readonly body: GmMessage; readonly to: string | undefined }[] = [];
     expect(isOpen(BITE)).toBe(false);
-    publishEntry((body, to) => void sent.push({ body, to }), [ANA, BEN], BITE);
+    publishEntry((body, to) => void sent.push({ body, to }), [ANA, BEN], [BITE], BITE);
     expect(sent.map(({ body, to }) => [to, body.t === 'log-entry' && body.entry.kind === 'roll' ? body.entry.token : undefined])).toEqual([[ANA, null], [BEN, GOBLIN]]);
   });
 

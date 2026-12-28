@@ -4,7 +4,7 @@ import type { Point } from '../types/visionTypes';
 import type { AmbientLight, LightReach } from './sight';
 import { insidePolygon } from './polygonIndex';
 import { areaDistance } from './areaReach';
-import { inBox, reachBox } from './polygonBounds';
+import { inBox, reachBox, type Box } from './polygonBounds';
 import { reflectedAt } from './reflectedLight';
 
 /**
@@ -38,10 +38,34 @@ function ambientLevelAt(point: Point, light: AmbientLight): LightLevel {
  * point of its area in clear view (`areaDistance`). Where a light's reflection reaches
  * (`reflectedAt`) it is dim. A darkness source is no light.
  */
-function levelFromLights(point: Point, lights: readonly LightReach[], above = -Infinity): LightLevel {
+interface LightSet {
+  readonly boxes: readonly Box[];
+  readonly hasDarkness: boolean;
+}
+
+const lightSets = new WeakMap<readonly LightReach[], LightSet>();
+
+function lightSetOf(lights: readonly LightReach[]): LightSet {
+  let set = lightSets.get(lights);
+  if (!set) {
+    let hasDarkness = false;
+    const boxes = new Array<Box>(lights.length);
+    for (let i = 0; i < lights.length; i++) {
+      const light = lights[i]!;
+      if (light.darkness) hasDarkness = true;
+      boxes[i] = reachBox(light);
+    }
+    set = { boxes, hasDarkness };
+    lightSets.set(lights, set);
+  }
+  return set;
+}
+
+function levelFromLights(point: Point, lights: readonly LightReach[], above = -Infinity, boxes: readonly Box[] = lightSetOf(lights).boxes): LightLevel {
   let level: LightLevel = 'dark';
-  for (const light of lights) {
-    if (light.darkness || (light.priority ?? 0) <= above || !inBox(point, reachBox(light))) continue;
+  for (let i = 0; i < lights.length; i++) {
+    const light = lights[i]!;
+    if (light.darkness || (light.priority ?? 0) <= above || !inBox(point, boxes[i]!)) continue;
     const direct = directLevel(point, light);
     if (direct === 'bright') return 'bright';
     if (direct === 'dim' || (level === 'dark' && light.reflection?.length && reflectedAt(point, light.reflection))) level = 'dim';
@@ -67,7 +91,9 @@ function reachesRadius(distance: number, radius: number): boolean {
  * An area light's own area is lit whatever its dim radius.
  */
 function directLevel(point: Point, light: LightReach): LightLevel {
-  const distance = light.parts ? areaDistance(point, light, light.dim) : Math.hypot(point.x - light.origin.x, point.y - light.origin.y);
+  const dx = point.x - light.origin.x;
+  const dy = point.y - light.origin.y;
+  const distance = light.parts ? areaDistance(point, light, light.dim) : Math.sqrt(dx * dx + dy * dy);
   const beyond = distance > 0 ? reachesRadius(distance, light.dim) : distance > light.dim;
   if (beyond || (!light.parts && !insidePolygon(point, light.polygon))) return 'dark';
   return distance <= light.bright ? 'bright' : 'dim';
@@ -95,13 +121,16 @@ export function darknessAt(point: Point, lights: readonly Pick<LightReach, 'orig
  * point is `magical-dark`.
  */
 export function lightLevelAt(point: Point, ambient: AmbientLight, lights: readonly LightReach[]): LightLevel {
-  const darkness = darknessAt(point, lights);
-  if (darkness > -Infinity) {
-    const outshining = levelFromLights(point, lights, darkness);
-    return outshining === 'dark' ? 'magical-dark' : outshining;
+  const set = lightSetOf(lights);
+  if (set.hasDarkness) {
+    const darkness = darknessAt(point, lights);
+    if (darkness > -Infinity) {
+      const outshining = levelFromLights(point, lights, darkness, set.boxes);
+      return outshining === 'dark' ? 'magical-dark' : outshining;
+    }
   }
   const fromAmbient = ambientLevelAt(point, ambient);
   if (fromAmbient === 'bright') return 'bright';
-  const fromLights = levelFromLights(point, lights);
+  const fromLights = levelFromLights(point, lights, -Infinity, set.boxes);
   return fromLights === 'dark' ? fromAmbient : fromLights;
 }

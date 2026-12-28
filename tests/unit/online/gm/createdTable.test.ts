@@ -16,7 +16,7 @@ describe('the relay\'s answer to a table request', () => {
   it('is one sentence for each way the relay says no', () => {
     const answers: readonly (readonly [number, string, string])[] = [
       [401, 'signed-out', 'You were signed out. Running tables keep going.'],
-      [403, 'no-access', 'Online play is in early access. Redeem an invite key on your account page.'],
+      [403, 'no-access', 'Online play is in closed beta, so hosting needs Atlas Online or an invite key for now. Free hosting comes with the open beta.'],
       [403, 'access-ended', 'Your access to online play has ended. See your account page.'],
       [403, 'access-revoked', 'Your access to online play was withdrawn. See your account page.'],
       [403, 'account-restricted', 'Your account is restricted and cannot host online tables. See your account page.'],

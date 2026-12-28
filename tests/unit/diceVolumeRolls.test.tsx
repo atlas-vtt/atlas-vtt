@@ -15,7 +15,7 @@ const { stacks } = vi.hoisted(() => ({ stacks: [] as Array<{ rolls: readonly Sta
 
 vi.mock('../../src/app/dice3d/stagePool', () => ({ canShowDice: () => true, warmStages: vi.fn() }));
 vi.mock('../../src/app/dice3d/rollPresentation', () => ({ diceSceneToShow: () => ({ plan: [], faces: [] }) as unknown as DiceScene }));
-vi.mock('../../src/app/dice3d/audio/diceSamples', () => ({ setDiceVolume: vi.fn(), warmDiceSounds: vi.fn() }));
+vi.mock('../../src/app/dice3d/audio/diceSamples', { spy: true });
 vi.mock('../../src/app/react/components/dice3d/DiceRollStack', () => ({
   DiceRollStack: (props: { rolls: readonly StackedRoll[]; muted: boolean }): null => {
     stacks.push(props);

@@ -10,11 +10,15 @@ import type { InstalledRecord, InstalledTemplate } from './installRecord';
 import { comparedBytes } from './recordPayload';
 import { thumbnailAsNamedWebp, type NamedWebp } from './webpNamedFiles';
 import { stripProvenanceText } from '../itemBundle/itemProvenance';
+import { withCarriedLooks, type LookCarry } from './carriedLooks';
 
 const RECORD_KINDS: ReadonlyArray<{ kind: BundledRecordKind; key: 'presets' | 'diceSets' }> = [
   { kind: PRESET_RECORDS, key: 'presets' },
   { kind: DICE_SET_RECORDS, key: 'diceSets' },
 ];
+
+/** A scene's map and its snapshots, whose placed tokens may follow a library token that stays behind. */
+const SCENE_ROLES: ReadonlySet<BundleFile['role']> = new Set<BundleFile['role']>(['scene-map', 'scene-snapshot']);
 
 /** What the publisher's install record keeps of the files an export packs by id, each keyed by its id. */
 export interface PackedById {
@@ -42,15 +46,19 @@ export class BundlePacker {
     private readonly names: ReadonlyMap<string, string>,
     /** Templates whose note the export packs: only those count their note as part of them. */
     private readonly withBodies: ReadonlySet<string>,
+    private readonly carry: LookCarry | null,
   ) {}
 
-  /** A packer for `files`, once the record edits not yet on disk are written, so the export packs what the user sees. */
-  static async open(app: App, files: readonly BundleFile[], names: ReadonlyMap<string, string>): Promise<BundlePacker> {
+  /**
+   * A packer for `files`, once the record edits not yet on disk are written, so the export packs what the user sees.
+   * With `carry`, scenes take along the looks of library tokens that stay behind (`withCarriedLooks`).
+   */
+  static async open(app: App, files: readonly BundleFile[], names: ReadonlyMap<string, string>, carry: LookCarry | null = null): Promise<BundlePacker> {
     for (const { kind } of RECORD_KINDS) {
       if (files.some((file) => file.role === kind.role)) await flushRecordEdits(app, kind);
     }
     const withBodies = new Set(files.flatMap((file) => (file.role === TEMPLATE_BODY_ROLE ? file.linkedFrom ?? [] : [])));
-    return new BundlePacker(app, names, withBodies);
+    return new BundlePacker(app, names, withBodies, carry);
   }
 
   /** The bytes the bundle holds for `file`; null for a file that stays behind. */
@@ -71,7 +79,9 @@ export class BundlePacker {
       this.byId[record.key][installed.localId] = installed;
       return rewriteContent(file, comparedBytes(file.vaultPath, withoutProvenanceBytes(content)), this.names);
     }
-    return rewriteContent(file, comparedBytes(file.vaultPath, content), this.names);
+    const compared = comparedBytes(file.vaultPath, content);
+    const carried = this.carry && SCENE_ROLES.has(file.role) ? withCarriedLooks(compared, this.carry) : compared;
+    return rewriteContent(file, carried, this.names);
   }
 
   private async template(path: string, content: ArrayBuffer): Promise<ArrayBuffer | null> {

@@ -40,7 +40,7 @@ function usageText(usage: TemplateUsage): string | null {
 }
 
 /**
- * Delete… from the header's menu (§7.4): what uses the template, and the
+ * Delete from the header's menu (§7.4): what uses the template, and the
  * template they switch to; left as they are, they show with the auto
  * template. The file goes to the trash.
  */

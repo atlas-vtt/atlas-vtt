@@ -29,6 +29,7 @@
     background: var(--background-modifier-hover);
 
     .atlas-token-card__check,
+    .atlas-token-card__arc,
     .atlas-token-card__remove {
       opacity: 1;
     }
@@ -82,36 +83,40 @@
   cursor: default;
 }
 
-.atlas-token-card__mask {
-  display: none;
+// The token as its look draws it (`CardFigure`): its box is the ring's outer edge, 88 % of the well around the 80 % crop
+// circle, and what reaches past it (wings, art over the top, art zoomed past the square) shows up to the well's edge.
+// Within the well, so it wins over the portrait's own place in the flow.
+.atlas-token-card__art .atlas-token-card__look {
   position: absolute;
-  inset: 0;
+  inset: var(--atlas-card-inset, 6%);
+  transition: inset $transition-normal $transition-ease-out;
   pointer-events: none;
 }
 
-.atlas-token-card--token .atlas-token-card__mask {
-  display: block;
-  background: color-mix(in oklch, var(--mono-0) 64%, transparent);
-  -webkit-mask-image: radial-gradient(circle closest-side, transparent 0 79.5%, #000 80.5%);
-  mask-image: radial-gradient(circle closest-side, transparent 0 79.5%, #000 80.5%);
+// A token whose art comes over its ring stands smaller in the well (`OVER_VIEW`), so what comes out has room to be seen.
+.atlas-token-card--over {
+  --atlas-card-inset: 21%;
+}
 
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 10%;
-    border-radius: 50%;
-    box-shadow:
-      inset 0 0 0 1px color-mix(in oklch, var(--mono-100) 24%, transparent),
-      0 0 0 1px color-mix(in oklch, var(--mono-0) 40%, transparent);
-  }
+// Without its handles the token shows as it will be: nothing faint of what the ring cuts, but while a drag moves the art.
+.atlas-token-card--over:not(.atlas-token-card--arc) .atlas-token-card__image:not(.atlas-dragging) ~ .atlas-token-card__look .atlas-token-portrait__ghost {
+  opacity: 0;
+}
+
+// The handles that choose where the art comes over the ring lie around the token's square (`CardArc`).
+.atlas-token-card__over {
+  position: absolute;
+  inset: var(--atlas-card-inset, 6%);
+  z-index: 1;
+  pointer-events: none;
 }
 
 // ── Overlaid controls ───────────────────────────────────────────────────────
 
 .atlas-token-card__check,
+.atlas-token-card__arc,
 .atlas-token-card__remove {
   position: absolute;
-  top: $spacing-s;
   z-index: 2;
   opacity: 0;
   transition: opacity $transition-fast $transition-ease,
@@ -125,6 +130,7 @@
 }
 
 .atlas-token-card__check {
+  top: $spacing-s;
   left: $spacing-s;
   appearance: none;
   width: 22px;
@@ -195,6 +201,7 @@
   }
 }
 
+.atlas-token-card__arc,
 .atlas-token-card__remove {
   right: $spacing-s;
 
@@ -217,13 +224,45 @@
     height: $icon-xs;
   }
 
+  &:active {
+    transform: scale(0.9);
+  }
+}
+
+.atlas-token-card__remove {
+  top: $spacing-s;
+
   &:hover {
     background: var(--color-red);
     color: var(--text-on-accent);
   }
+}
 
-  &:active {
-    transform: scale(0.9);
+// In the corner below: brings out the handles and, while they are out, puts them away.
+.atlas-token-card__arc {
+  bottom: $spacing-s;
+
+  &:hover {
+    color: var(--mono-100);
+  }
+
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+
+    svg {
+      opacity: 0.4;
+    }
+  }
+
+  &[aria-pressed='true'] {
+    opacity: 1;
+  }
+
+  // White as the handles that are out with it (`over-arc.scss`): the accent on a card says that it is selected.
+  &.btn[aria-pressed='true'] {
+    background: white;
+    box-shadow: 0 0 0 1.5px rgb(0 0 0 / 65%);
+    color: rgb(0 0 0 / 85%);
   }
 }
 
@@ -256,7 +295,7 @@
   padding: 0 $spacing-s;
   line-height: $count-pill-height;
   // The hue is the tint and the ring; the number is the text colour, so it reads at AA on any art, in both themes.
-  --atlas-badge-hue: var(--color-green);
+  --atlas-badge-hue: var(--color-orange);
   border-radius: $radius-full;
   background: color-mix(in oklch, var(--atlas-badge-hue) 18%, var(--background-primary));
   box-shadow: inset 0 0 0 $border-width-s color-mix(in oklch, var(--atlas-badge-hue) 60%, transparent);
@@ -271,10 +310,6 @@
   }
 }
 
-.atlas-token-card__badge--scaled {
-  --atlas-badge-hue: var(--color-orange);
-}
-
 // ── Name + zoom ─────────────────────────────────────────────────────────────
 
 $zoom-button-size: 24px;
@@ -287,10 +322,6 @@ $zoom-button-size: 24px;
   height: var(--input-height);
   font-size: $font-ui-small;
   font-weight: $font-weight-medium;
-}
-
-.atlas-token-card__ring-skeleton {
-  height: $button-height-l;
 }
 
 .atlas-token-card__zoom-skeleton {
@@ -381,14 +412,6 @@ $zoom-button-size: 24px;
       opacity: 0;
     }
   }
-}
-
-.atlas-token-card__ring {
-  position: absolute;
-  inset: 6%;
-  width: 88%;
-  height: 88%;
-  pointer-events: none;
 }
 
 .atlas-token-card__tags {

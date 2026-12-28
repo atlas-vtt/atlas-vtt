@@ -126,9 +126,15 @@ describe('book messages to a player', () => {
       { ...BOOK, notes: Array.from({ length: MAX_BOOK_NOTES + 1 }, () => BOOK.notes[0]) },
       { ...BOOK, slots: { hidden: ['tail'], own: [] } },
       { ...BOOK, slots: null },
-      { ...BOOK, equipped: [{ slot: 'head', item: 'rope' }] },
+      { ...BOOK, equipped: null },
     ];
     for (const book of broken) expect(parseGmMessage({ t: 'book', book }), JSON.stringify(book).slice(0, 120)).toBeNull();
+  });
+
+  it('read a book whose worn entries are bad or say a thing twice without those entries, never no book', () => {
+    const worn = { slot: 'head', item: ITEM.id };
+    const equipped = [worn, { slot: 'neck', item: ITEM.id }, { slot: 'head', item: ID }, { slot: 'head', item: 'rope' }, { slot: 'tail', item: ITEM.id }, null];
+    expect(parseGmMessage({ t: 'book', book: { ...BOOK, equipped } })).toEqual({ t: 'book', book: { ...BOOK, equipped: [worn] } });
   });
 });
 

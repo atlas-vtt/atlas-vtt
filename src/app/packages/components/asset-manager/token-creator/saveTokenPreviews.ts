@@ -5,18 +5,34 @@ import { requireResolvedBestiary, statblockImportCandidate, statblockLookup, typ
 import { AssetService, type NewAsset } from '../../../../services/AssetService';
 import { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
 import { t } from '../../../../i18n';
-import { ArtBatch } from '../../../../services/storedArt';
-import { takesVideo } from './creatorKeptArt';
-import { prepareSaveImages, type SaveImageContext } from './prepareSaveImages';
+import { ArtBatch, REGISTER_BATCH } from '../../../../services/storedArt';
+import { keptArtOf, takesVideo } from './creatorKeptArt';
+import { convertWholeArt, type WholeArt } from '../../../../ringPanel/wholeArt';
+import { cardArt } from '../../../../ringPanel/cardArt';
+import { takeBack } from '../../../../ringPanel/backgroundPicture';
+import { HeldBatchPictures } from './heldBatchPictures';
+import { cardVellumSave, paintSavedVellum, withoutLookBackground, writePaintedVellum, type PaintedSavedVellum } from '../../../../ringPanel/vellum/savedVellum';
+import { isAnimatedImageFile } from '../../../../imageProcessing/animatedImages';
+import type { LookArt, LookBackground, TokenLook } from '../../../../tokenLooks/lookTypes';
+import { vellumWaits } from '../../../../tokenLooks/lookVellum';
+import { prepareSaveImage, type SaveImageContext } from './prepareSaveImages';
 import { saveEditedPreview } from './saveEditedPreview';
+import { cardFramed, ringDefaultsOf } from '../../../../ringPanel/cardFrame';
 import type { EditTokenInput, TokenPreview } from './types';
 import type { UnsettledPreview } from './creatorDraft';
-import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
+import type { PreparedSaveLookup } from './preparedSave';
 import type { SavedToken } from './tokenStatblocks';
 import { prebuildMosaicCanvasAt } from '../../../../pixi/mosaicCanvas/prebuildMosaicCanvas';
 import { showNotice } from '../../../../ui/notice';
+import { ByteGate } from '../../../../utils/byteGate';
+import { inPool } from '../../../../utils/inPool';
 import { primaryPath } from '../../../../services/vault-sync/assetFiles';
 import { REFRESH_ASSETS } from '../../../../services/assetEvents';
+
+/** Previews converted, painted and written side by side within a batch: bounds memory and vault I/O. */
+const SAVE_CONCURRENCY = 6;
+/** Bytes of the uploads being saved at one time. */
+const SAVE_BYTES = 64 * 1024 * 1024;
 
 export interface SaveTokenPreviewsOptions extends SaveImageContext {
   app: App;
@@ -27,6 +43,8 @@ export interface SaveTokenPreviewsOptions extends SaveImageContext {
   editToken?: EditTokenInput | null;
   /** New tokens become player characters; an edited token keeps what it is. */
   playerCharacters?: boolean;
+  /** Pre-computed artifacts (whole art, settled crops, stored vellum) ready to reuse when still current. */
+  preparedSave?: PreparedSaveLookup | undefined;
   /** Called with every batch of previews once their assets are registered. */
   onSaved?: (ids: string[]) => void;
   /** Called with the tokens of every batch once they are registered (the Statblocks row makes their notes). */
@@ -43,6 +61,12 @@ interface WrittenPreview {
   id: string;
   asset: NewAsset;
   art: string;
+}
+
+/** The look a new token is saved with: what the ring panel set, and its whole art where it was kept. */
+function newTokenLook(preview: TokenPreview, art: LookArt | null): TokenLook | undefined {
+  const look: TokenLook = { ...preview.look, ...(art && { art }) };
+  return Object.keys(look).length > 0 ? look : undefined;
 }
 
 /** Throws when a queued statblock note no longer resolves to an importable creature. */
@@ -71,13 +95,15 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const destination = destinations.find(c => c.id === collection) ?? destinations.find(c => c.name === collection);
   if (!destination) throw new Error('The destination collection no longer exists. Choose another collection.');
   const thumbnails = AssetThumbnailService.getInstance(app, assetService);
+  const defaults = ringDefaultsOf(app);
+  const framed = (preview: TokenPreview): boolean => mode === 'token' && cardFramed(preview, defaults);
   const hasStatblocks = previews.some(p => p.statblockPath);
   if (hasStatblocks) await assetService.refreshMetadata();
 
   if (editToken) {
     const preview = previews[0];
     if (!preview) return 0;
-    return saveEditedPreview({ ...options, thumbnails, editToken, preview, collectionId: destination.id });
+    return saveEditedPreview({ ...options, thumbnails, editToken, preview, collectionId: destination.id, framed: framed(preview) });
   }
 
   // Built once: every preview of this save links a different note, so the tokens it adds never change another's check.
@@ -87,16 +113,20 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const conversion = new AbortController();
   const stopConversion = (): void => conversion.abort();
   options.signal?.addEventListener('abort', stopConversion, { once: true });
-  const prepared = prepareSaveImages(previews, options, conversion.signal);
+
+  const saveable = previews.filter((preview): preview is TokenPreview & { file: File } => preview.file !== null);
+  const total = saveable.length;
   let saved = 0;
   let done = 0;
 
   const batch = new ArtBatch<WrittenPreview>(app, thumbnails);
+  const held = new HeldBatchPictures<WrittenPreview>(app, batch);
+
   const register = async (): Promise<void> => {
     const written = batch.pending;
     if (written.length === 0) return;
     try {
-      await batch.register((previews) => assetService.addAssets(previews.map(w => w.asset)));
+      await batch.register((items) => assetService.addAssets(items.map(w => w.asset)));
     } catch (error) {
       if (error instanceof AssetRegistrationUncertainError) {
         options.onUnsettled?.(written.map(({ id, art }) => {
@@ -106,6 +136,8 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
         throw error;
       }
       showNotice(t(`creator.${mode}.saveFailedCount`, { count: written.length, error: error instanceof Error ? error.message : t('creator.indexWriteFailed') }));
+      // The batch took back what it stored of them: a later chunk stores held pictures again.
+      held.reset();
       return;
     }
     saved += written.length;
@@ -116,46 +148,125 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
     options.onTokensSaved?.(written.flatMap(({ asset }) => (asset.type === 'token' ? [{ name: asset.name, imagePath: asset.imagePath, statblockPath: asset.statblockPath }] : [])));
   };
 
-  /** Writes a preview's files into the batch; a failure is reported and leaves nothing behind. */
-  const write = async (preview: TokenPreview, pending: Promise<ProcessedImage>): Promise<void> => {
-    const video = preview.file !== null && takesVideo(mode, preview.file.name) ? preview.file : null;
+  /** Converts, paints and writes one preview's files in parallel; a failure or abort leaves nothing behind for it. */
+  const prepareAndWrite = async (preview: TokenPreview & { file: File }): Promise<WrittenPreview | null> => {
+    const { file } = preview;
+    const video = takesVideo(mode, file.name) ? file : null;
+    const ownWritten: string[] = [];
+    const recordOwn = (stored: { imagePath: string; thumbnailPath?: string }): string => {
+      ownWritten.push(stored.imagePath, ...(stored.thumbnailPath ? [stored.thumbnailPath] : []));
+      return stored.imagePath;
+    };
+    const cleanup = async (): Promise<void> => {
+      await takeBack(app, ownWritten);
+      batch.release(ownWritten);
+      await held.release(preview.id);
+    };
     try {
       await checkStatblock(app, preview, lookup);
-      const { image, thumbnail } = await pending;
-      if (options.signal?.aborted) return;
-      const { imagePath, thumbnailPath } = await batch.write({
-        name: preview.name, bytes: await image.arrayBuffer(),
-        ...(video && { keptName: video.name }),
+      if (options.signal?.aborted) return null;
+      const isFramed = framed(preview);
+      const vellumPlan = mode === 'token' ? await cardVellumSave(app, preview, isFramed) : null;
+      const cutOut = vellumPlan?.cutPaper ?? false;
+      const pre = options.preparedSave?.takeForSave(preview, isFramed, cutOut, defaults, conversion.signal) ?? {};
+
+      const imagePromise = pre.crop
+        ? pre.crop
+        : prepareSaveImage(file, preview, isFramed, options, conversion.signal, cutOut).then((processed) => ({
+          processed, imageBytes: null as ArrayBuffer | null, thumbnailBytes: null as ArrayBuffer | null,
+        }));
+      const wholePromise: Promise<WholeArt | null> = mode === 'token'
+        ? (pre.whole ?? keptArtOf('token', file).then((kept) => (kept ? null : convertWholeArt(file, conversion.signal, cutOut)))).catch(() => null)
+        : Promise.resolve(null);
+      const [{ processed: { image, thumbnail }, imageBytes, thumbnailBytes }, whole] = await Promise.all([imagePromise, wholePromise]);
+      if (options.signal?.aborted) return null;
+
+      // Paint stored vellum (or reuse the pre-painted one) while art and whole art write to disk.
+      const vellumPaint: Promise<PaintedSavedVellum | null> = mode === 'token' && vellumPlan
+        ? (pre.vellum ?? (async () => {
+          const previewLook = newTokenLook(preview, whole ? cardArt('saving', preview.imageScale, preview.imagePosition, whole, isFramed) : null);
+          const art = whole
+            ? { still: new Blob([whole.bytes]), moving: false }
+            : { still: thumbnail ?? image, moving: video !== null || await isAnimatedImageFile(image).catch(() => false) };
+          return paintSavedVellum(defaults, { look: previewLook, showRing: isFramed, name: preview.name, art }, vellumPlan, {
+            signal: conversion.signal,
+          });
+        })()).catch((error: unknown) => {
+          if (!conversion.signal.aborted) console.warn(`[Vellum] ${preview.name} is saved without its vellum:`, error);
+          return null;
+        })
+        : Promise.resolve(null);
+
+      const artBytesPromise = imageBytes ? Promise.resolve(imageBytes) : image.arrayBuffer();
+      const thumbData = thumbnailBytes ?? thumbnail;
+      const artWrite = artBytesPromise.then((bytes) => batch.write({
+        name: preview.name, bytes, ...(video && { keptName: video.name }),
         // A video without one is left to the background pass: reading it again now would only wait.
-        ...((thumbnail || !video) && { thumbnail }),
-      });
+        ...((thumbData || !video) && { thumbnail: thumbData }),
+      })).then((stored) => { recordOwn(stored); return stored; });
+      const wholeWrite = whole ? batch.write({ name: preview.name, bytes: whole.bytes, forLook: true }).then((stored) => recordOwn(stored)) : Promise.resolve(null);
+      const vellumWrite: Promise<LookBackground | null> = vellumPaint.then((painted) => (
+        painted && !options.signal?.aborted
+          ? writePaintedVellum(preview.name, painted, async (name, bytes) => recordOwn(await batch.write({ name, bytes, forLook: true })))
+          : null
+      ));
+
+      // Settle every sibling write before cleanup so no write finishes after `takeBack`.
+      const [artResult, wholeResult, vellumResult] = await Promise.allSettled([artWrite, wholeWrite, vellumWrite]);
+      if (artResult.status === 'rejected') throw artResult.reason;
+      if (wholeResult.status === 'rejected') throw wholeResult.reason;
+      const vellumBackground = vellumResult.status === 'fulfilled' ? vellumResult.value : (console.warn(`[Vellum] ${preview.name} is saved without its vellum:`, vellumResult.reason), null);
+      if (options.signal?.aborted) {
+        await cleanup();
+        return null;
+      }
+
+      const { imagePath, thumbnailPath } = artResult.value;
+      const wholePath = wholeResult.value;
+      const chosenLook = mode === 'token'
+        ? await held.resolve(preview.id, newTokenLook(preview, whole && wholePath ? cardArt(wholePath, preview.imageScale, preview.imagePosition, whole, isFramed) : null))
+        : undefined;
+      if (options.signal?.aborted) {
+        await cleanup();
+        return null;
+      }
+      const look = mode === 'token'
+        ? (vellumPlan
+          ? (() => { const rest = withoutLookBackground(chosenLook); return vellumBackground ? { ...rest, background: vellumBackground } : rest; })()
+          : (vellumWaits(chosenLook?.background) ? withoutLookBackground(chosenLook) : chosenLook))
+        : undefined;
       const metadata = { collection: destination.id, tags: preview.tags ?? tags, ...(thumbnailPath && { thumbnailPath }) };
       const asset: NewAsset = mode === 'map'
         ? { type: 'map', name: preview.name, mapFilePath: imagePath, ...metadata }
         : {
-          type: 'token', showRing: preview.showRing !== false, name: preview.name, imagePath,
+          type: 'token', showRing: isFramed, name: preview.name, imagePath, ...(look && { look }),
           ...(preview.size !== undefined && { size: preview.size }),
           ...(preview.statblockPath ? { statblockPath: preview.statblockPath } : {}),
           ...(options.playerCharacters && { playerCharacter: true as const }), ...metadata,
         };
-      batch.add({ id: preview.id, asset, art: imagePath });
+      return { id: preview.id, asset, art: imagePath };
     } catch (error) {
-      showNotice(`${preview.name}: ${error instanceof Error ? error.message : t('creator.saveFailed')}`);
+      await cleanup();
+      if (!options.signal?.aborted) {
+        showNotice(`${preview.name}: ${error instanceof Error ? error.message : t('creator.saveFailed')}`);
+      }
+      return null;
     } finally {
-      if (!options.signal?.aborted) options.onProgress?.(++done, prepared.size);
+      if (!options.signal?.aborted) options.onProgress?.(++done, total);
     }
   };
 
-  options.onProgress?.(done, prepared.size);
+  const gate = new ByteGate(SAVE_BYTES);
+  options.onProgress?.(done, total);
   try {
-    for (const preview of previews) {
+    for (let offset = 0; offset < saveable.length; offset += REGISTER_BATCH) {
       if (options.signal?.aborted) break;
-      const pending = prepared.get(preview.id);
-      if (!pending) continue;
-      await write(preview, pending);
-      if (batch.full) await register();
+      const chunk = saveable.slice(offset, offset + REGISTER_BATCH);
+      // Uploads can be videos of hundreds of megabytes, whose bytes a write holds: those take turns.
+      const results = await inPool(chunk, SAVE_CONCURRENCY, (preview) => gate.hold(preview.file.size, () => (options.signal?.aborted ? Promise.resolve(null) : prepareAndWrite(preview))));
+      for (const written of results) if (written) batch.add(written);
+      await register();
     }
-    await register();
   } finally {
     options.signal?.removeEventListener('abort', stopConversion);
     conversion.abort();

@@ -52,6 +52,8 @@ function sheetCard(template: StatblockTemplate, panelWidth: number | undefined, 
 export interface DrawnStatblock {
   readonly statblock: BookStatblock | null;
   readonly texts: readonly SheetTextAsset[];
+  /** What the names of its abilities link (`SheetTexts.names`), which is never sent. */
+  readonly names?: ReadonlyMap<string, string>;
 }
 
 /** The template a native statblock is drawn with for its player, and whether they may change it; null for a statblock of Fantasy Statblocks or the auto template. */
@@ -145,11 +147,11 @@ export async function drawnStatblock(input: StatblockSheetInput, stored?: AssetS
   const linked = await linkedTexts(input);
   const first = new SheetTexts(new Map(), linked);
   const statblock = statblockSheet(input, first);
-  if (statblock === null || first.wanted.size === 0) return { statblock, texts: [] };
+  if (statblock === null || first.wanted.size === 0) return { statblock, texts: [], names: first.names };
   const assets = await first.hashed(stored);
   const drawn = statblockSheet(input, new SheetTexts(new Map([...assets].map(([text, asset]) => [text, asset.ref])), linked));
   const named = new Set(namedTexts(drawn));
-  return { statblock: drawn, texts: [...assets.values()].filter((asset) => named.has(asset.ref.hash)) };
+  return { statblock: drawn, texts: [...assets.values()].filter((asset) => named.has(asset.ref.hash)), names: first.names };
 }
 
 /** The hashes of the whole texts a drawn statblock names, wherever they stand in it. */

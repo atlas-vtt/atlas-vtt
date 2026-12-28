@@ -132,13 +132,13 @@ const NO_PATHS: PathMap = new Map();
 
 /**
  * Fingerprint of a bundle file as it reads in this vault: `hash` (the file's bytes), unless the
- * file is a note naming a template that comes in under another id (`templateIds`), which then
- * reads as naming that id. So a note follows its template into a copy though the bundle did
- * not change the note.
+ * file is a note naming a template that comes in under another id (`templateIds`), or JSON whose
+ * looks wear a ring that does (`ringIds`), which then reads as naming that id. So a note follows
+ * its template, and a look its ring, into a copy though the bundle did not change them.
  */
-export async function hashHere(file: BundleFile, hash: string, raw: () => Promise<ArrayBuffer>, templateIds: TemplateIdMap): Promise<string> {
-  if (!mayRewrite(file, NO_PATHS, templateIds)) return hash;
+export async function hashHere(file: BundleFile, hash: string, raw: () => Promise<ArrayBuffer>, templateIds: TemplateIdMap, ringIds: PathMap = NO_PATHS): Promise<string> {
+  if (!mayRewrite(file, ringIds, templateIds)) return hash;
   const content = await raw();
-  const here = rewriteContent(file, content, NO_PATHS, templateIds);
+  const here = rewriteContent(file, content, ringIds, templateIds);
   return here === content ? hash : sha256(here);
 }

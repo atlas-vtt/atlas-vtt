@@ -25,10 +25,11 @@ interface WorldMapPickerProps {
 
 const STEP: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 
-function Thumb({ choice }: { choice: WorldMapChoice }): React.JSX.Element {
+/** A map's small picture in a list; a map's glyph for one without, or one that is gone. */
+export function WorldMapThumb({ choice }: { choice: WorldMapChoice | undefined }): React.JSX.Element {
   return (
     <span className="world-map-thumb">
-      {choice.thumbnailUrl ? <img src={choice.thumbnailUrl} alt="" /> : <GameIcon path={PIN_ICON_PATHS.map} size={14} />}
+      {choice?.thumbnailUrl ? <img src={choice.thumbnailUrl} alt="" /> : <GameIcon path={PIN_ICON_PATHS.map} size={14} />}
     </span>
   );
 }
@@ -140,7 +141,7 @@ export function WorldMapPicker({ choices, value, onChange, labelledBy, disabled,
                 className="world-map-picker__option"
                 onClick={() => pick(choice.id)}
               >
-                <Thumb choice={choice} />
+                <WorldMapThumb choice={choice} />
                 <span className="world-map-picker__name">{choice.name}</span>
                 <span className="world-map-picker__kind">{t(choice.kind === 'scene' ? 'campaign.kindScene' : 'campaign.kindMap')}</span>
                 <Check aria-hidden="true" className="world-map-picker__check" />

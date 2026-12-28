@@ -4,13 +4,15 @@ import type { CampaignChoice } from '../../../../src/app/online/gm/campaignChoic
 import { campaignPick, matchesQuery, renderCampaignPicker, type CampaignPickerActions } from '../../../../src/app/online/gm/dock/campaignPicker.ts';
 import { tableTitle, type OnlineSnapshot } from '../../../../src/app/online/gm/dock/panelModel.ts';
 
-const choice = (id: string, over: Partial<CampaignChoice> = {}): CampaignChoice => ({ id, name: id.toUpperCase(), activity: 'Played 3d ago', players: 0, art: null, hue: 120, ownSystem: false, ...over });
+const choice = (id: string, over: Partial<CampaignChoice> = {}): CampaignChoice => ({ id, name: id.toUpperCase(), activity: 'Played 3d ago', players: 0, art: null, hue: 120, ...over });
 const STRAHD = choice('strahd', { name: 'Curse of Strahd', players: 4 });
 const CAVES = choice('caves', { name: 'Blue Mouth Caves', players: 1 });
 const LIST = [STRAHD, CAVES];
+/** Campaigns no search below finds: with them the list is long enough to have one. */
+const REST = ['one', 'two', 'three', 'four'].map((id) => choice(id));
 
 function actions(): CampaignPickerActions & { [K in keyof CampaignPickerActions]: ReturnType<typeof vi.fn> } {
-  return { choose: vi.fn(), search: vi.fn(), start: vi.fn(), openCampaigns: vi.fn() };
+  return { choose: vi.fn(), search: vi.fn(), start: vi.fn(), typeName: vi.fn(), useRules: vi.fn() };
 }
 
 /** The picker with the caves picked, unless a test picks another. */
@@ -48,14 +50,6 @@ describe('the campaign a table starts on', () => {
     expect(rows.map((row) => row.tabIndex)).toEqual([-1, 0]);
   });
 
-  it('says when the chosen campaign\'s own game system replaces the collections\' rules on the shared maps', () => {
-    const note = (layer: HTMLElement): string | undefined => layer.querySelector('.atlas-online-campaigns__system')?.textContent ?? undefined;
-    const own = [STRAHD, choice('caves', { name: 'Blue Mouth Caves', ownSystem: true })];
-    expect(note(picker(own, 'caves').layer)).toBe('Every map at this table plays by this campaign\'s game system, not its collection\'s.');
-    expect(note(picker(own, 'strahd').layer)).toBeUndefined();
-    expect(note(picker(LIST).layer)).toBeUndefined();
-  });
-
   it('shows the world map, or the campaign\'s own tint where it has none', () => {
     const { rows } = picker([choice('a', { art: 'app://map.webp' }), choice('b')]);
     expect(rows[0]?.querySelector('img')?.getAttribute('src')).toBe('app://map.webp');
@@ -85,13 +79,18 @@ describe('the campaign a table starts on', () => {
     expect(matchesQuery('Anything', '')).toBe(true);
   });
 
+  it('has a search only once the list scrolls', () => {
+    expect(picker([...LIST, ...REST.slice(0, 3)]).field).toBeNull();
+    expect(picker([...LIST, ...REST]).field?.type).toBe('search');
+  });
+
   it('shows only what the search finds, and the first found takes the place of a chosen one it hides', () => {
-    const { rows, field, does, layer } = picker(LIST);
+    const { rows, field, does, layer } = picker([...LIST, ...REST]);
     const none = layer.querySelector<HTMLElement>('.atlas-online-campaigns__none');
     expect(none?.hidden).toBe(true);
     type(field, 'curse');
     expect(does.search).toHaveBeenLastCalledWith('curse');
-    expect(rows.map((row) => row.hidden)).toEqual([false, true]);
+    expect(rows.map((row) => row.hidden)).toEqual([false, true, true, true, true, true]);
     expect(does.choose).toHaveBeenLastCalledWith('strahd');
     type(field, 'nothing');
     expect(rows.every((row) => row.hidden)).toBe(true);
@@ -99,14 +98,14 @@ describe('the campaign a table starts on', () => {
   });
 
   it('keeps the chosen campaign while the search finds it', () => {
-    const { rows, field, does } = picker([STRAHD, CAVES, choice('cavern', { name: 'Caverns Deep' })]);
+    const { rows, field, does } = picker([STRAHD, CAVES, choice('cavern', { name: 'Caverns Deep' }), ...REST]);
     type(field, 'cave');
-    expect(rows.map((row) => row.hidden)).toEqual([true, false, false]);
+    expect(rows.map((row) => row.hidden)).toEqual([true, false, false, true, true, true, true]);
     expect(does.choose).not.toHaveBeenCalled();
   });
 
   it('draws again with what was typed, and the arrow keys skip what it hides', () => {
-    const { rows, field, does } = picker([STRAHD, CAVES, choice('cavern', { name: 'Caverns Deep' })], 'cavern', 'cave');
+    const { rows, field, does } = picker([STRAHD, CAVES, choice('cavern', { name: 'Caverns Deep' }), ...REST], 'cavern', 'cave');
     expect(field?.value).toBe('cave');
     expect(rows[0]?.hidden).toBe(true);
     key(rows[2], 'Home');
@@ -116,7 +115,7 @@ describe('the campaign a table starts on', () => {
   });
 
   it('starts from the search with Enter while it finds something, and goes down into the list', () => {
-    const { rows, field, does } = picker(LIST);
+    const { rows, field, does } = picker([...LIST, ...REST]);
     key(field, 'ArrowDown');
     expect(document.activeElement).toBe(rows[1]);
     key(field, 'Enter');
@@ -127,7 +126,7 @@ describe('the campaign a table starts on', () => {
   });
 
   it('clears the search with its button', () => {
-    const { rows, field, does, layer } = picker(LIST, null, 'curse');
+    const { rows, field, does, layer } = picker([...LIST, ...REST], null, 'curse');
     const clear = layer.querySelector<HTMLButtonElement>('.atlas-online-campaigns__search-clear');
     expect(clear?.hidden).toBe(false);
     clear?.click();
@@ -137,11 +136,14 @@ describe('the campaign a table starts on', () => {
     expect(clear?.hidden).toBe(true);
   });
 
-  it('offers the dashboard to a vault without campaigns, and waits for them while they are read', () => {
+  it('takes the name of the first campaign in a vault without any, and waits for them while they are read', () => {
     const empty = picker([]);
     expect(empty.rows).toHaveLength(0);
-    empty.layer.querySelector<HTMLButtonElement>('.atlas-online-button')?.click();
-    expect(empty.does.openCampaigns).toHaveBeenCalledTimes(1);
+    type(empty.field, 'Saga');
+    expect(empty.does.typeName).toHaveBeenLastCalledWith('Saga');
+    key(empty.field, 'Enter');
+    expect(empty.does.start).toHaveBeenCalledTimes(1);
+    expect(empty.layer.querySelector('[role="alert"]')).toBeNull();
     expect(picker(null).layer.textContent).toContain('Reading your campaigns');
   });
 

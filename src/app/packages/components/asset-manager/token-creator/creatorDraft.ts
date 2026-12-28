@@ -1,6 +1,8 @@
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
 import type { MapAsset, TokenAsset } from '../../../../services/AssetService';
 import type { CreatorMode, TokenPreview } from './types';
+import { keepHeld, releaseHeld } from '../../../../ringPanel/heldPictures';
+import { picturesOfLooks } from '../../../../tokenLooks/lookPictures';
 
 /**
  * What a background conversion was started for: a framed token's default crop, or the whole image.
@@ -17,7 +19,6 @@ export interface KeptConversion {
 /** The images a creator held when it closed without saving them. */
 export interface CreatorDraft {
   previews: readonly TokenPreview[];
-  defaultRing: boolean;
   conversions: ReadonlyMap<string, KeptConversion>;
 }
 
@@ -50,6 +51,8 @@ const takers = new Map<CreatorMode, (ids: readonly string[]) => void>();
 const saves = new Map<CreatorMode, Promise<void>>();
 // Previews of a save that could not tell whether it registered them, until a creator opening asks the library.
 const unsettled = new Map<CreatorMode, readonly UnsettledPreview[]>();
+// The pictures its cards' looks hold (`holdPicture`) are a draft's until it goes.
+keepHeld(() => picturesOfLooks([...drafts.values()].flatMap((draft) => draft.previews)));
 
 function revokePreviews(previews: readonly TokenPreview[]): void {
   for (const preview of previews) if (preview.previewUrl.startsWith('blob:')) URL.revokeObjectURL(preview.previewUrl);
@@ -169,6 +172,7 @@ export function discardCreatorDraft(mode: CreatorMode): void {
   drafts.delete(mode);
   settings.delete(mode);
   unsettled.delete(mode);
+  releaseHeld();
 }
 
 /** Every creator's draft, as when Atlas unloads. */

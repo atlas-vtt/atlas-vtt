@@ -18,6 +18,16 @@ void main() {
   gl_Position = vec4((aPosition - uReflectRect.xy) / uReflectRect.zw * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
+/** Covers the corner \`uExtent\` (0..1) of a grow-only reflection target. */
+export const reflectionBlurVertex = `${GLSL_VERSION}
+in vec2 aPosition;
+uniform vec2 uExtent;
+out vec2 vUv;
+void main() {
+  vUv = aPosition;
+  gl_Position = vec4(aPosition * uExtent * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
 // The share of the reflection's light a texel gets from one point: its floor's strength next to
 // the point, fading as a light does (`FADE_GLSL`) over the last `REFLECTION.fade` of the part's
 // reach to nothing where the rule stops counting it. The fans are max-blended, so a texel takes
@@ -54,11 +64,12 @@ uniform vec4 uReflectRect;
 uniform vec2 uStep;
 uniform float uRadius;
 uniform float uTexel;
+uniform vec2 uTexels;
 ${fieldGlsl('uField')}
 out vec4 finalColor;
 void main() {
   ivec2 here = ivec2(gl_FragCoord.xy);
-  ivec2 last = textureSize(uSource, 0) - 1;
+  ivec2 last = ivec2(uTexels) - 1;
   vec2 w = uReflectRect.xy + (vec2(here) + 0.5) * uTexel;
   float reach = min(uRadius, max(uFieldClearance(w), 0.0) / uTexel);
   float sigma = max(uRadius * 0.5, 1.0);

@@ -9,6 +9,8 @@ import { trashSceneSnapshots } from '../snapshots/sceneSnapshotFolders';
 import { inPool } from '../utils/inPool';
 import { trashVaultItems } from '../utils/trashVaultItem';
 import { assetFilePath } from './vault-sync/assetFiles';
+import { madeForLook } from './assetImageFiles';
+import { lookPicturesInUse } from './tokenLooks/lookPicturesInUse';
 
 const RECORD_READ_CONCURRENCY = 8;
 
@@ -23,7 +25,8 @@ export interface Belongings {
  * The files a batch of deleted assets leaves behind (`belongingsOf`, `trashedOnDelete`), and for a
  * scene its snapshots and what players explored of its map in every campaign: map and scene
  * references are read once against the assets that stay. A shared file stays while an asset that
- * stays or a note still uses it. Read before the index lets the records go, since saving it
+ * stays or a note still uses it. Of a look's pictures only those Atlas wrote for it go (`madeForLook`), once nothing that stays
+ * shows them (`lookPicturesInUse`); one the GM or a plugin picked from the vault is theirs. Read before the index lets the records go, since saving it
  * trashes their files and an older record names its scene's map only in its JSON.
  */
 export async function belongingsOfDeleted(
@@ -50,10 +53,11 @@ export async function belongingsOfDeleted(
   const mapInUse = needsMapCheck ? await mapFilesInUse(app, assetService, remaining) : (): boolean => false;
   const needsEncounterCheck = entries.some(({ asset, belongings }) => asset.type === 'encounter' && belongings.some((file) => file.shared));
   const encounterThumbnailsInUse = needsEncounterCheck ? remainingEncounterThumbnails(remaining) : new Set<string>();
+  const lookInUse = await lookPicturesInUse(app, assetService, goes);
 
   const paths = new Set<string>();
   for (const { asset, belongings } of entries) {
-    const stillUsed = sharedFilePredicate(asset, mapInUse, encounterThumbnailsInUse);
+    const stillUsed = sharedFilePredicate(asset, mapInUse, encounterThumbnailsInUse, lookInUse);
     for (const path of trashedOnDelete(belongings, stillUsed, goes.keptArt)) paths.add(path);
   }
   return { paths, scenes: scenes.map((scene) => ({ scene, mapPath: sceneMapPaths.get(scene.id) })) };
@@ -86,9 +90,11 @@ function sharedFilePredicate(
   asset: Asset,
   mapInUse: (path: string) => boolean,
   encounterThumbnailsInUse: ReadonlySet<string>,
+  lookInUse: (path: string) => boolean,
 ): (path: string) => boolean {
   if (asset.type === 'map') return mapInUse;
   if (asset.type === 'encounter') return (path) => encounterThumbnailsInUse.has(path);
+  if (asset.type === 'token') return (path) => !madeForLook(path) || lookInUse(path);
   return () => false;
 }
 

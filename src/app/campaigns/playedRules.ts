@@ -4,7 +4,7 @@ import { canonicalJson } from '../utils/hashing';
 import type { CampaignStorage } from './CampaignFiles';
 import { CampaignPlay } from './campaignPlay';
 import type { CampaignSystem } from './campaignSystem';
-import type { StoredCampaign } from './campaignTypes';
+import type { Campaign, StoredCampaign } from './campaignTypes';
 import { parseCampaign } from './campaignValidation';
 import { onPlayedCampaignChange } from './playedCampaign';
 
@@ -38,7 +38,7 @@ export class PlayedRules {
   private readonly listeners = new Set<() => void>();
   private readonly stop: () => void;
   /** The played campaign's entry as last stored and its system as read from it: the same entry reads the same. */
-  private read: { entry: StoredCampaign; system: CampaignSystem | undefined } | null = null;
+  private read: { entry: StoredCampaign; campaign: Campaign | null } | null = null;
   /** What `played` gave when listeners were last told, as a comparable key. */
   private told: string;
 
@@ -54,11 +54,21 @@ export class PlayedRules {
 
   /** The played campaign's system, or null while none is played, it has none or it is gone. */
   played(): PlayedSystem | null {
+    const campaign = this.campaign();
+    return campaign?.system ? { campaignId: campaign.id, settings: campaign.system } : null;
+  }
+
+  /** The system the played campaign keeps while its maps play by their collections' rules, or null. */
+  resting(): CampaignSystem | null {
+    return this.campaign()?.restingSystem ?? null;
+  }
+
+  private campaign(): Campaign | null {
     const campaignId = this.play.playing();
     const entry = campaignId === null ? undefined : this.storage.entries().find((stored) => stored.id === campaignId);
-    if (campaignId === null || entry === undefined) return null;
-    if (this.read?.entry !== entry) this.read = { entry, system: parseCampaign(entry)?.system };
-    return this.read.system ? { campaignId, settings: this.read.system } : null;
+    if (entry === undefined) return null;
+    if (this.read?.entry !== entry) this.read = { entry, campaign: parseCampaign(entry) };
+    return this.read.campaign;
   }
 
   /** Calls `listener` whenever `played` gives another system; returns the function that stops it. */

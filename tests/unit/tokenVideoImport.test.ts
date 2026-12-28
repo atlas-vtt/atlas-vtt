@@ -18,7 +18,7 @@ it('saves a token\'s video whole, framed or not and however its card was cropped
   const video = new File(['video'], 'Wisp.webm', { type: 'video/webm' });
   for (const [showRing, moved] of [[true, false], [true, true], [false, true]] as const) {
     const asked: string[] = [];
-    expect(await prepareSaveImage(video, preview(video, showRing, moved), context(asked))).toBe(whole);
+    expect(await prepareSaveImage(video, preview(video, showRing, moved), showRing, context(asked))).toBe(whole);
     expect(asked).toEqual(['whole']);
   }
 });

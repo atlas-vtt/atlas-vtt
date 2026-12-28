@@ -7,6 +7,7 @@ import './player-audience-control.scss';
 /** Each audience's short name and the sentence its tooltip says. */
 const AUDIENCE_TEXT: Readonly<Record<PlayerAudience, { label: string; hint: string }>> = {
   hidden: { label: t('resource.audience.hidden'), hint: t('resource.audience.hiddenHint') },
+  own: { label: t('resource.audience.own'), hint: t('resource.audience.ownHint') },
   party: { label: t('resource.audience.party'), hint: t('resource.audience.partyHint') },
   opponents: { label: t('resource.audience.opponents'), hint: t('resource.audience.opponentsHint') },
   everyone: { label: t('resource.audience.everyone'), hint: t('resource.audience.everyoneHint') },
@@ -33,7 +34,7 @@ interface PlayerAudienceControlProps {
 }
 
 /**
- * Whose tokens players see one resource on: none, the party's, everyone else's or all, as one radio group.
+ * Whose tokens players see one resource on: none, each player's own, the party's, everyone else's or all, as one radio group.
  * A choice shows at once, while the collection is saved; the saved audience takes over once it arrives,
  * and a save that fails puts the control back on it.
  */

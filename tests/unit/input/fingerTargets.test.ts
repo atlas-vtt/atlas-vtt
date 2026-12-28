@@ -3,9 +3,10 @@ import '../../setup/obsidianDom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Container } from 'pixi.js';
 import { watchInput } from '../../../src/app/packages/components/primitives/lastInput';
-import { BAR_BUTTON_SIZE, type ResourceSlot } from '../../../src/app/pixi/token-renderer/resources/ResourceStack';
-import { barButtonSpan, FINGER_STEPPER_SIZE, stepperLayout, type StepperLayout } from '../../../src/app/pixi/token-renderer/resources/stepperLayout';
-import { wheelAnchor } from '../../../src/app/pixi/token-renderer/resources/wheelAnchor';
+import { hudLayout } from '../../../src/app/pixi/token-renderer/hud/hudLayout';
+import { FINGER_STEPPER_SIZE, PANEL } from '../../../src/app/pixi/token-renderer/hud/panelSize';
+import type { ResourceSlot } from '../../../src/app/pixi/token-renderer/resources/ResourceStack';
+import { stepperLayout, type StepperLayout } from '../../../src/app/pixi/token-renderer/resources/stepperLayout';
 import { wheelSlot } from '../../../src/app/pixi/token-renderer/resources/wheelGeometry';
 import { SELECTED_TOKEN_UI_SCREEN_SCALE } from '../../../src/app/pixi/token-renderer/tokenSizing';
 import { HandleHitArea } from '../../../src/app/pixi/utils/handleHitArea';
@@ -91,59 +92,56 @@ describe('a handle on a token\'s ring', () => {
 });
 
 describe('where the +/- buttons stand', () => {
-  const bar = (top: number): ResourceSlot => ({ key: 'bar', kind: 'bar', left: -32, top, width: 64, height: 10 });
+  /** Two bars and the panel they lie on, as `finger` or a mouse has them. */
+  function panelOf(finger: boolean): { slots: ResourceSlot[]; panel: Box } {
+    const { barTops, panel } = hudLayout({ bars: 2, named: false, restingName: 0, panel: 1, buttons: 1, scale: 1, restingScale: 1, finger, clearance: PANEL.clearance, above: null, tuck: 0 });
+    const { x, y, width, height } = panel!;
+    return {
+      slots: barTops.map((top, index) => ({ key: `bar-${index}`, kind: 'bar', left: -PANEL.barWidth / 2, top, width: PANEL.barWidth, height: PANEL.row })),
+      panel: { left: x, top: y, right: x + width, bottom: y + height },
+    };
+  }
   interface Box { left: number; top: number; right: number; bottom: number }
   const boxes = ({ size, minusX, minusY, plusX, plusY }: StepperLayout): Box[] =>
     [[minusX, minusY], [plusX, plusY]].map(([x, y]) => ({ left: x! - size / 2, top: y! - size / 2, right: x! + size / 2, bottom: y! + size / 2 }));
   const slotBox = (slot: ResourceSlot): Box => ({ left: slot.left, top: slot.top, right: slot.left + slot.width, bottom: slot.top + slot.height });
   const meet = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-  it('is beside the bar, level with it and a bar tall, for a mouse', () => {
-    const layout = stepperLayout(bar(2), 0, false);
-    expect(layout).toEqual({ size: BAR_BUTTON_SIZE, minusX: -39, minusY: 7, plusX: 39, plusY: 7 });
-    // The second bar's buttons stand level with it, whatever bars lie above
-    expect(stepperLayout(bar(14), 1, false).minusX).toBe(-39);
+  it.each([false, true])('is at both ends of its bar, level with it, on the panel and off each other (finger: %s)', (finger) => {
+    const { slots, panel } = panelOf(finger);
+    const all = slots.flatMap((slot) => {
+      const layout = stepperLayout(slot, finger);
+      expect(layout.minusX).toBe(-layout.plusX);
+      expect(layout.minusY).toBeCloseTo(slot.top + slot.height / 2);
+      expect(layout.plusY).toBe(layout.minusY);
+      return boxes(layout);
+    });
+    for (const box of all) {
+      for (const slot of slots) expect(meet(box, slotBox(slot))).toBe(false);
+      expect(box.left).toBeGreaterThan(panel.left);
+      expect(box.right).toBeLessThan(panel.right);
+      expect(box.top).toBeGreaterThan(panel.top);
+      expect(box.bottom).toBeLessThan(panel.bottom);
+    }
+    all.forEach((box, i) => all.forEach((other, j) => { if (i < j) expect(meet(box, other)).toBe(false); }));
   });
 
   it('is a finger\'s size for a finger: 45 px on screen at a selected token\'s least scale', () => {
     expect(FINGER_STEPPER_SIZE * SELECTED_TOKEN_UI_SCREEN_SCALE).toBeGreaterThanOrEqual(44);
-    expect(stepperLayout(bar(2), 0, true).size).toBe(FINGER_STEPPER_SIZE);
+    expect(stepperLayout(panelOf(true).slots[0]!, true).size).toBe(FINGER_STEPPER_SIZE);
   });
 
-  it('keeps a finger\'s buttons of two bars off the bars, off each other and below the bars\' top line', () => {
-    const slots = [bar(2), bar(14)];
-    const all = slots.flatMap((slot, column) => boxes(stepperLayout(slot, column, true)));
-    for (const box of all) {
-      for (const slot of slots) expect(meet(box, slotBox(slot))).toBe(false);
-      expect(box.top).toBeGreaterThanOrEqual(2);
+  it('has a mouse\'s + above its - on the outer side of either wheel, clear of it', () => {
+    for (const slot of [wheelSlot('right', 2), wheelSlot('left', 4)]) {
+      const layout = stepperLayout(slot, false);
+      const outward = slot.kind === 'wheel-left' ? -1 : 1;
+      expect(layout.plusX).toBe(layout.minusX);
+      expect(Math.sign(layout.plusX - (slot.left + slot.width / 2))).toBe(outward);
+      expect(layout.plusY).toBeLessThan(layout.minusY);
+      const [minus, plus] = boxes(layout) as [Box, Box];
+      expect(meet(minus, plus)).toBe(false);
+      for (const box of [minus, plus]) expect(meet(box, slotBox(slot))).toBe(false);
     }
-    all.forEach((box, i) => all.forEach((other, j) => { if (i < j) expect(meet(box, other)).toBe(false); }));
-    // Each hangs from its own bar's top line
-    expect(all[0]!.top).toBe(2);
-    expect(all[2]!.top).toBe(14);
-  });
-
-  it('keeps a finger\'s steppers of both wheels of a side off the wheels and off each other, - before +', () => {
-    for (const first of [2, 4]) {
-      const wheels = [wheelSlot('upper', first), wheelSlot('lower', first + 1)];
-      const layouts = wheels.map((slot) => stepperLayout(slot, 0, true));
-      const all = layouts.flatMap(boxes);
-      for (const box of all) for (const slot of wheels) expect(meet(box, slotBox(slot))).toBe(false);
-      all.forEach((box, i) => all.forEach((other, j) => { if (i < j) expect(meet(box, other)).toBe(false); }));
-      for (const layout of layouts) expect(layout.minusX).toBeLessThan(layout.plusX);
-    }
-  });
-
-  it('makes the wheels beside the token stand clear of a finger\'s buttons', () => {
-    const anchor = (span: number | undefined): number => wheelAnchor({
-      spriteSize: 70, gridSize: 70, ringScale: 1, uiScale: 2.25, barsBottom: 24, barButtons: 1, nameplateHalfWidth: 0, barButtonSpan: span,
-    }).x;
-    expect(barButtonSpan(2, false)).toBe(12);
-    expect(barButtonSpan(1, true)).toBe(22);
-    expect(barButtonSpan(2, true)).toBe(44);
-    // The outer button of two bars ends 32 + 44 units from the token's middle: the wheels' column starts there
-    expect(anchor(barButtonSpan(2, true))).toBeCloseTo((32 + 44) * 2.25, 5);
-    expect(anchor(undefined)).toBe(anchor(barButtonSpan(2, false)));
   });
 });
 

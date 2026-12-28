@@ -21,7 +21,7 @@ export function useAssetStatblockPreview({ app, container, assets, suspended }: 
     targetOf: (card) => {
       const asset = assets.find(({ id }) => id === card.dataset.assetId);
       if (asset?.type !== 'tokens' || !asset.statblockPath) return null;
-      const token = { name: asset.name, imagePath: asset.imagePath, showRing: asset.showRing };
+      const token = { name: asset.name, imagePath: asset.imagePath, showRing: asset.showRing, assetId: asset.id };
       return { key: asset.id, notePath: asset.statblockPath, token };
     },
   });

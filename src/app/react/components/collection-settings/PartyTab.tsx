@@ -8,7 +8,7 @@ import type { App } from 'obsidian';
 import { Bot, Plus, Trash2, User } from 'lucide-react';
 import { Button } from '../../../packages/components/primitives/button';
 import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
-import { TokenPortrait } from '../../../packages/components/shared/TokenPortrait';
+import { TokenLookPortrait } from '../../../packages/components/shared/TokenLookPortrait';
 import type { PartyMember } from '../../../types/collectionSettingsTypes';
 import { PartyImagePicker } from './PartyImagePicker';
 import { t } from '../../../i18n';
@@ -60,7 +60,7 @@ export function PartyTab({ app, party, onChange, enemyImagePath, onEnemyImageCha
                     onClick={() => setPicking(picking === member.id ? null : member.id)}
                   >
                     {member.imagePath
-                      ? <TokenPortrait src={portraitSrc(app, member.imagePath) ?? ''} alt="" showRing />
+                      ? <TokenLookPortrait src={portraitSrc(app, member.imagePath) ?? ''} alt="" token={{ imagePath: member.imagePath }} />
                       : <User />}
                   </button>
                 </LabelTooltip>
@@ -115,7 +115,7 @@ export function PartyTab({ app, party, onChange, enemyImagePath, onEnemyImageCha
               onClick={() => setPicking(picking === ENEMY ? null : ENEMY)}
             >
               {enemyImagePath
-                ? <TokenPortrait src={portraitSrc(app, enemyImagePath) ?? ''} alt="" showRing />
+                ? <TokenLookPortrait src={portraitSrc(app, enemyImagePath) ?? ''} alt="" token={{ imagePath: enemyImagePath }} />
                 : <Bot />}
             </button>
           </LabelTooltip>

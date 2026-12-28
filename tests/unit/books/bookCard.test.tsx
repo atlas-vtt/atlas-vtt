@@ -85,11 +85,11 @@ describe('renaming a book', () => {
     await upsert('Field Guide');
     const store = BookStore.forApp(vault.app);
     const card = (): BookAsset => bookCard(vault.app, store.get('a1')!, null);
-    /** Opens Rename… on the card's menu, as the asset manager does, and returns the dialog it asks for. */
+    /** Opens Rename on the card's menu, as the asset manager does, and returns the dialog it asks for. */
     const askToRename = (): InputModalState => {
       const setInputModalState = vi.fn();
       const deps = { app: vault.app, setInputModalState, transferTargets: [] } as unknown as AssetContextMenuDeps;
-      const entry = bookMenuEntries(card(), [card()], deps).find((each): each is Extract<ContextMenuEntry, { type: 'item' }> => each.type === 'item' && each.label === 'Rename book…');
+      const entry = bookMenuEntries(card(), [card()], deps).find((each): each is Extract<ContextMenuEntry, { type: 'item' }> => each.type === 'item' && each.label === 'Rename book');
       entry!.onClick?.();
       return setInputModalState.mock.calls[0]![0] as InputModalState;
     };

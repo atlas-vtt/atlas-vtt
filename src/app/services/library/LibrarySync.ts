@@ -112,6 +112,7 @@ export class LibrarySync {
     if (result.duplicates.length > 0) {
       console.warn('[Atlas library] These files hold a record another file already holds (copies a sync tool made on a conflict) and were left alone:', result.duplicates);
     }
+    if (Object.keys(metadata.assets).length > 50) void this.memo.warm(metadata);
     return result;
   }
 

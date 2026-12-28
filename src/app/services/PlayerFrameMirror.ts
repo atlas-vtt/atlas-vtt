@@ -5,6 +5,7 @@ import type { ViewAtlasState } from '../storeFactory';
 import type { AtlasSettings } from './SettingsService';
 import type { FramePiece, PlayerFrame, Screen } from '../types/playerFrame';
 import type { PlayerRollSources } from './playerRollSource';
+import type { PlayerMoveScene } from '../playerMoves/moveScene';
 import { PlayerFrameDemand, type DemandRegions } from './playerFrameDemand';
 import { drawTvSetup, tableTvPlayerFrame, type TableTv, type TvSetupScreen } from './tableTvFrame';
 import type { PlayerBadgeNumbers } from '../pixi/token-renderer/PlayerBadgeNumbers';
@@ -77,6 +78,8 @@ export interface PlayerFrameSource extends DemandRegions {
   release?(): void;
   /** Grid cell size in world units, for showing cells at a real-world size; undefined when the scene opts out. */
   getGridSize?(): number | undefined;
+  /** What moving the party's tokens on the player window reads and writes of the scene; without it none moves there. */
+  moves?: PlayerMoveScene;
 }
 
 /**

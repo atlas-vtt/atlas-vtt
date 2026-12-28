@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { collectionOnly } from '../mocks/resourceFixtures';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { StatblockTokenSync } from '../../src/app/plugin/StatblockTokenSync';
 import { AssetService, type TokenAsset } from '../../src/app/services/AssetService';
@@ -39,7 +40,7 @@ async function namesAfterLink(vault: CreatureVault, tokens: Record<string, Recor
   const links = TokenStatblockLinkService.getInstance(vault.app);
   const store = createViewAtlasStore(vault.app, 'link-test');
   store.setState({ mapPath: openMap, mapLoaded: true });
-  const sync = new StatblockTokenSync(vault.app, store, links, () => []);
+  const sync = new StatblockTokenSync(vault.app, store, links, () => collectionOnly([]));
   const ids = store.getState().addTokens(placed as never);
 
   await links.linkTokenToStatblock(image, note, { notice: false });

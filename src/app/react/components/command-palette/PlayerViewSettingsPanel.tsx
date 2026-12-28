@@ -74,6 +74,7 @@ export function PlayerViewSettingsPanel(): React.ReactElement {
           {hasPlayerWindow && (
             <>
               <h3 className="atlas-command-palette-panel-heading">{t('lpv.playerWindow')}</h3>
+              {switches.window.map(renderSwitch)}
               <SettingToggleRow
                 label={switches.view4k.label}
                 hint={t('lpv.view4kHint')}

@@ -7,7 +7,7 @@ import { OnlineControl } from '../../../../src/app/online/gm/OnlineControl.ts';
 import { boundOwnership, fakeCampaigns } from './fakeSeats.ts';
 import { readSavedTable, type SavedTable } from '../../../../src/app/online/gm/savedTable.ts';
 import { closingText } from '../../../../src/app/online/gm/tableEnd.ts';
-import { app, atlasTab, png, present, switchScene, workspace, storedAccount } from './fakeTable.ts';
+import { app, atlasTab, png, present, switchScene, workspace, storedAccount, stopNow } from './fakeTable.ts';
 import { fakeTokenSource } from './fakeTokenSource.ts';
 import { sceneState } from './shareHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
@@ -133,7 +133,8 @@ describe('the online table', () => {
     await advance(3_000);
     expect(seen.marks[0]?.disposed).toBe(true);
     expect(seen.marks[0]?.renderer()).toBeNull();
-    expect(sentSince(relay, before)).toEqual(['scene']);
+    // No scene, and the dice that roll without one
+    expect(sentSince(relay, before)).toEqual(['scene', 'table-dice']);
     expect(lastScene(relay)).toBeNull();
     // A player's move while Atlas is gone reaches no store and breaks nothing.
     relay.outbox.from(ANA, { t: 'move', scene: 'x', id: 'y', x: 1, y: 1 });
@@ -165,7 +166,7 @@ describe('the online table', () => {
     await advance(1_500);
     expect(lastScene(relay)).toMatchObject({ map: { mime: 'image/png' } });
     expect(seen.notices.filter((text) => text.includes('lighting'))).toEqual([]);
-    online.stop();
+    stopNow(online);
   });
 
   it('keeps the table in the plugin data through a reload of the companion, with the same link, players and owners', async () => {
@@ -222,7 +223,7 @@ describe('the online table', () => {
     expect(relay.pages.since(back, 'mine')[ANA]?.at(-1)?.tokens).toHaveLength(1);
 
     // Stopped by the GM: the table ends on the server and the saved table is forgotten.
-    again.stop();
+    stopNow(again);
     expect(resumed.told.at(-1)).toEqual({ t: 'end' });
     expect(saves.at(-1)).toBeNull();
   });
@@ -282,7 +283,7 @@ describe('the online table', () => {
     workspace.leaves = [tab.leaf];
     await online.start(tab.leaf, 'c1');
     expect(online.lost()).toBeNull();
-    online.stop();
+    stopNow(online);
   });
 
   it('knows when the relay closes a table whose account may no longer host, tells the GM once per time, and forgets it at the relay\'s word or a welcome', async () => {
@@ -326,7 +327,7 @@ describe('the online table', () => {
     seen.created = { status: 403, json: { error: 'no-access' } };
     expect(await online.start(tab.leaf, 'c1')).toBeNull();
     expect(account.refresh).toHaveBeenCalledWith(true);
-    expect(seen.notices.at(-1)).toBe('Online play is in early access. Redeem an invite key on your account page.');
+    expect(seen.notices.at(-1)).toBe('Online play is in closed beta, so hosting needs Atlas Online or an invite key for now. Free hosting comes with the open beta.');
 
     seen.created = { status: 201, json: { code: 'b'.repeat(26), secret: 'n'.repeat(43), maxPlayers: 2 } };
     await online.start(tab.leaf, 'c1');
@@ -334,7 +335,7 @@ describe('the online table', () => {
     expect(seen.requests.map((request) => request.headers?.Authorization)).toEqual(['Bearer account-token', 'Bearer account-token']);
     expect(online.seats()).toBe(2);
     expect(saves.at(-1)).toMatchObject({ maxPlayers: 2 });
-    online.stop();
+    stopNow(online);
     await advance(0);
 
     seen.created = { status: 401, json: { error: 'signed-out' } };
@@ -363,7 +364,7 @@ describe('the online table', () => {
     await online.start(tab.leaf, 'c1');
     expect(seen.requests[0]?.url).toBe('https://play.atlas-vtt.dev/api/tables');
     expect(online.link()).toBe(`https://play.atlas-vtt.dev/#${'b'.repeat(26)}`);
-    online.stop();
+    stopNow(online);
   });
 
   it('tells the relay its gates first on every welcome, keeps them with the table, and passes on who knocks and the GM\'s answer', async () => {

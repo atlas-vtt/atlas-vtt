@@ -45,7 +45,6 @@ function requests(timers: Timers, cards: ArmedCards, overrides: Partial<RestRequ
     take: () => Promise.resolve('done'),
     plays: () => true,
     answer: (_player, answer) => void answers.push(answer.outcome),
-    rested: () => undefined,
     changed: () => void (changes.count += 1),
     ...overrides,
   };
@@ -197,7 +196,6 @@ describe('a slow approval', () => {
     const order: string[] = [];
     const { rests, answers } = requests(timers, new ArmedCards(timers), {
       take: () => new Promise((resolve) => { finish = resolve; }),
-      rested: () => void order.push('statblock'),
       answer: (_player, answer) => void order.push(`${answer.request}: ${answer.outcome}`),
     });
     expect(rests.ask(ASKED)).toBe(true);
@@ -210,26 +208,9 @@ describe('a slow approval', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(rests.view()).toMatchObject([{ key: restKey(CHARACTER), answered: false }]);
-    // What the rest changed still goes out; the request the page let go gets no answer.
-    expect(order).toEqual(['statblock']);
+    // The request the page let go gets no answer.
+    expect(order).toEqual([]);
     expect(answers).toEqual([]);
-    rests.dispose();
-  });
-
-  it('sends the statblock before the answer that ends the wait', async () => {
-    const timers = clock();
-    const order: string[] = [];
-    const { rests } = requests(timers, new ArmedCards(timers), {
-      rested: () => void order.push('statblock'),
-      answer: (_player, answer) => void order.push(answer.outcome),
-    });
-    expect(rests.ask(ASKED)).toBe(true);
-    timers.advance(ARM_MS);
-    rests.approve(restKey(CHARACTER));
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(order).toEqual(['statblock', 'done']);
-    expect(rests.view()).toEqual([]);
     rests.dispose();
   });
 });

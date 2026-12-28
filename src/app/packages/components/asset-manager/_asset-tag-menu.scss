@@ -117,6 +117,18 @@
   }
 }
 
+// Hung from a field (`TagPicker`): as wide as it.
+.atlas-asset-tag-menu--field {
+  width: var(--radix-dropdown-menu-trigger-width);
+  max-width: none;
+
+  // A long name is read in full here; the chosen one under the field is cut.
+  .atlas-asset-tag-menu__name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 .atlas-asset-tag-menu__search {
   display: flex;
   align-items: center;

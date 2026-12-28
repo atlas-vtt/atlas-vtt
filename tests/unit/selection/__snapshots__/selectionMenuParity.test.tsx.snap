@@ -221,7 +221,7 @@ exports[`the desktop menus of what is selected > a pin 1`] = `
   },
   {
     "icon": "pencil",
-    "item": "Rename…",
+    "item": "Rename",
   },
   {
     "icon": "files",
@@ -265,7 +265,7 @@ exports[`the desktop menus of what is selected > a pin 2`] = `
   },
   {
     "icon": "pencil",
-    "item": "Rename…",
+    "item": "Rename",
   },
   {
     "icon": "files",
@@ -738,6 +738,28 @@ exports[`the desktop menus of what is selected > a token alone 1`] = `
     "submenu": "Aura",
   },
   {
+    "follows": false,
+    "icon": "footprints",
+    "rows": [
+      {
+        "checked": false,
+        "item": "ogre",
+      },
+      {
+        "checked": false,
+        "item": "crate",
+      },
+      {
+        "custom": "<div class="atlas-ctx-separator" role="separator"></div>",
+      },
+      {
+        "disabled": true,
+        "item": "Nobody",
+      },
+    ],
+    "submenu": "Follow",
+  },
+  {
     "icon": "eye-off",
     "item": "Hide",
   },
@@ -798,23 +820,6 @@ exports[`the desktop menus of what is selected > a token alone 1`] = `
     "item": "Add to Initiative",
   },
   {
-    "icon": "link",
-    "item": "Link statblock…",
-  },
-  {
-    "follows": false,
-    "icon": "file-plus",
-    "rows": [
-      {
-        "item": "Creature",
-      },
-      {
-        "item": "NPC",
-      },
-    ],
-    "submenu": "Create statblock",
-  },
-  {
     "follows": false,
     "icon": "circle",
     "rows": [
@@ -865,6 +870,10 @@ exports[`the desktop menus of what is selected > a token alone 1`] = `
       {
         "checked": false,
         "item": "White",
+      },
+      {
+        "checked": false,
+        "item": "Custom",
       },
     ],
     "submenu": "Ring Color",
@@ -1082,12 +1091,16 @@ exports[`the desktop menus of what is selected > a token of a selection of token
         "checked": false,
         "item": "White",
       },
+      {
+        "checked": false,
+        "item": "Custom",
+      },
     ],
     "submenu": "Ring Color",
   },
   {
     "icon": "heart-pulse",
-    "item": "Change HP of 2 tokens…",
+    "item": "Change HP of 2 tokens",
   },
   {
     "icon": "rotate-ccw",
@@ -1187,6 +1200,24 @@ exports[`the desktop menus of what is selected > a token of a selection of token
     "submenu": "Aura",
   },
   {
+    "follows": false,
+    "icon": "footprints",
+    "rows": [
+      {
+        "checked": false,
+        "item": "ogre",
+      },
+      {
+        "custom": "<div class="atlas-ctx-separator" role="separator"></div>",
+      },
+      {
+        "disabled": true,
+        "item": "Nobody",
+      },
+    ],
+    "submenu": "Follow",
+  },
+  {
     "icon": "eye-off",
     "item": "Hide",
   },
@@ -1247,23 +1278,6 @@ exports[`the desktop menus of what is selected > a token of a selection of token
     "item": "Add to Initiative",
   },
   {
-    "icon": "link",
-    "item": "Link statblock…",
-  },
-  {
-    "follows": false,
-    "icon": "file-plus",
-    "rows": [
-      {
-        "item": "Creature",
-      },
-      {
-        "item": "NPC",
-      },
-    ],
-    "submenu": "Create statblock",
-  },
-  {
     "follows": false,
     "icon": "circle",
     "rows": [
@@ -1315,12 +1329,16 @@ exports[`the desktop menus of what is selected > a token of a selection of token
         "checked": false,
         "item": "White",
       },
+      {
+        "checked": false,
+        "item": "Custom",
+      },
     ],
     "submenu": "Ring Color",
   },
   {
     "icon": "heart-pulse",
-    "item": "Change HP of 1 token…",
+    "item": "Change HP of 1 token",
   },
   {
     "icon": "rotate-ccw",
@@ -1420,6 +1438,28 @@ exports[`the desktop menus of what is selected > a token outside the selection 1
     "submenu": "Aura",
   },
   {
+    "follows": false,
+    "icon": "footprints",
+    "rows": [
+      {
+        "checked": false,
+        "item": "goblin",
+      },
+      {
+        "checked": false,
+        "item": "ogre",
+      },
+      {
+        "custom": "<div class="atlas-ctx-separator" role="separator"></div>",
+      },
+      {
+        "disabled": true,
+        "item": "Nobody",
+      },
+    ],
+    "submenu": "Follow",
+  },
+  {
     "icon": "eye-off",
     "item": "Hide",
   },
@@ -1480,23 +1520,6 @@ exports[`the desktop menus of what is selected > a token outside the selection 1
     "item": "Add to Initiative",
   },
   {
-    "icon": "link",
-    "item": "Link statblock…",
-  },
-  {
-    "follows": false,
-    "icon": "file-plus",
-    "rows": [
-      {
-        "item": "Creature",
-      },
-      {
-        "item": "NPC",
-      },
-    ],
-    "submenu": "Create statblock",
-  },
-  {
     "follows": false,
     "icon": "circle",
     "rows": [
@@ -1547,6 +1570,10 @@ exports[`the desktop menus of what is selected > a token outside the selection 1
       {
         "checked": false,
         "item": "White",
+      },
+      {
+        "checked": false,
+        "item": "Custom",
       },
     ],
     "submenu": "Ring Color",
@@ -1645,6 +1672,28 @@ exports[`the desktop menus of what is selected > a token without values of its o
     "submenu": "Aura",
   },
   {
+    "follows": false,
+    "icon": "footprints",
+    "rows": [
+      {
+        "checked": false,
+        "item": "goblin",
+      },
+      {
+        "checked": false,
+        "item": "ogre",
+      },
+      {
+        "custom": "<div class="atlas-ctx-separator" role="separator"></div>",
+      },
+      {
+        "disabled": true,
+        "item": "Nobody",
+      },
+    ],
+    "submenu": "Follow",
+  },
+  {
     "icon": "eye-off",
     "item": "Hide",
   },
@@ -1705,23 +1754,6 @@ exports[`the desktop menus of what is selected > a token without values of its o
     "item": "Add to Initiative",
   },
   {
-    "icon": "link",
-    "item": "Link statblock…",
-  },
-  {
-    "follows": false,
-    "icon": "file-plus",
-    "rows": [
-      {
-        "item": "Creature",
-      },
-      {
-        "item": "NPC",
-      },
-    ],
-    "submenu": "Create statblock",
-  },
-  {
     "follows": false,
     "icon": "circle",
     "rows": [
@@ -1772,6 +1804,10 @@ exports[`the desktop menus of what is selected > a token without values of its o
       {
         "checked": false,
         "item": "White",
+      },
+      {
+        "checked": false,
+        "item": "Custom",
       },
     ],
     "submenu": "Ring Color",
@@ -1868,6 +1904,28 @@ exports[`the desktop menus of what is selected > a token without values of its o
       },
     ],
     "submenu": "Aura",
+  },
+  {
+    "follows": false,
+    "icon": "footprints",
+    "rows": [
+      {
+        "checked": false,
+        "item": "goblin",
+      },
+      {
+        "checked": false,
+        "item": "crate",
+      },
+      {
+        "custom": "<div class="atlas-ctx-separator" role="separator"></div>",
+      },
+      {
+        "disabled": true,
+        "item": "Nobody",
+      },
+    ],
+    "submenu": "Follow",
   },
   {
     "icon": "eye",
@@ -1984,6 +2042,10 @@ exports[`the desktop menus of what is selected > a token without values of its o
       {
         "checked": false,
         "item": "White",
+      },
+      {
+        "checked": false,
+        "item": "Custom",
       },
     ],
     "submenu": "Ring Color",

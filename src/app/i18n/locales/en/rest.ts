@@ -3,7 +3,6 @@ import type { Message } from '../../types';
 /** A player character's recovery actions beside its statblock, and what taking one says. */
 export const rest = {
   'rest.buttons': 'Recovery of {name}',
-  'rest.spendTitle': '{name}: how many to spend',
   'rest.spendEach': '{each} each',
   'rest.spendFewer': 'Spend one {label} fewer',
   'rest.spendMore': 'Spend one {label} more',

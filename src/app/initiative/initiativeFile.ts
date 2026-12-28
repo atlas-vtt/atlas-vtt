@@ -18,6 +18,12 @@ function turnPlace(initiative: InitiativeState): number {
   return initiative.isActive && !initiative.sides ? initiative.entries.findIndex((entry) => entry.isActive) : -1;
 }
 
+/** Dice in the air land in no file: a scene opened again waits for no throw it never saw. */
+function withoutThrown(entries: InitiativeEntry[]): InitiativeEntry[] {
+  if (!entries.some(({ asked }) => asked?.thrown)) return entries;
+  return entries.map(({ asked, ...entry }) => (asked === undefined || asked.thrown ? entry : { ...entry, asked }));
+}
+
 /**
  * `initiative` as its file holds it: `currentIndex` stands after the entries, where every version
  * wrote it. A delayed combatant only keeps the turn's place, and every version wrote that place
@@ -27,7 +33,7 @@ export function initiativeToFile(initiative: InitiativeState): SavedInitiative {
   const { entries, ...rest } = initiative;
   const place = turnPlace(initiative);
   const written = entries[place]?.delayed ? entries.map((entry, at) => (at === place ? { ...entry, isActive: false } : entry)) : entries;
-  return { entries: written, currentIndex: place, ...rest };
+  return { entries: withoutThrown(written), currentIndex: place, ...rest };
 }
 
 /**

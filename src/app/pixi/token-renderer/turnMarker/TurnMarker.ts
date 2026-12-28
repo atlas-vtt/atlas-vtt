@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import type { LayerVisibility } from '../../playerSafeFrame';
 import { destroyTree } from '../../utils/destroyTree';
+import { footprintRingOf } from '../tokenArtwork';
 import type { TokenGroupContainer } from '../types';
 import { TURN_LOOK, flashAppearance, poolRadius, rimRadius, type FlashTiming } from './turnMarkerShape';
 
@@ -110,7 +111,8 @@ export class TurnMarker {
   /** The figure takes the token's shape: unframed art as drawn (turned and sized with it), else the disc out to the ring's edge. */
   private takeShape(sprite: TokenGroupContainer): void {
     const art = sprite.getChildByLabel('tokenSprite');
-    const unframed = sprite.tokenData?.showRing === false && art instanceof Sprite;
+    const ring = footprintRingOf(sprite);
+    const unframed = (ring === undefined ? sprite.tokenData?.showRing === false : ring === null) && art instanceof Sprite;
     const texture = unframed ? art.texture : this.textures.disc;
     const scale = unframed ? art.scale : { x: (2 * this.outerRadius) / (texture.width || 1), y: (2 * this.outerRadius) / (texture.height || 1) };
     assign(this.figure, 'texture', texture);

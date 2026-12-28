@@ -11,11 +11,6 @@ import { gridPivot } from '../../src/app/pixi/selection/groupTurn';
 import type { DrawingStroke, TokenEntity } from '../../src/app/types';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
-// jsdom draws no glyphs: the button's rotate glyph never arrives
-vi.mock('../../src/app/pixi/rotateHandleLook', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/app/pixi/rotateHandleLook')>()),
-  rotateIconTexture: () => new Promise(() => undefined),
-}));
 
 // jsdom cannot measure text: the angle is shown on a label that records what it was given
 vi.mock('../../src/app/pixi/utils/measureLabel', async () => {

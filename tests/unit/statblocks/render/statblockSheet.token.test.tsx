@@ -64,7 +64,7 @@ describe('StatblockSheet: art', () => {
   });
 
   it("shows the token's art in place of the statblock's, even where it has none", () => {
-    const token = { id: 't1', art: { src: 'app://local/tokens/hob-red.png', ringColor: '#ff0000' } };
+    const token = { id: 't1', art: { src: 'app://local/tokens/hob-red.png', token: { imagePath: 'tokens/hob-red.png', ringColor: '#ff0000' } } };
     const { container } = renderSheet(TEMPLATE, { ...VALUES, image: '' }, { token });
     expect(blockEl(container, 'image000')!.querySelector('img')?.getAttribute('src')).toBe('app://local/tokens/hob-red.png');
   });

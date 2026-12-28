@@ -7,42 +7,59 @@
 // Token Creator – Settings rail
 // ═══════════════════════════════════════════════════════════════════════════
 
+$group-title-height: 20px;
+
 .atlas-token-creator__rail {
   @include atlas-sidebar-dialog-side;
-  @include atlas-flex-col($gap: $spacing-l);
-  padding: $spacing-l;
-  overflow-y: auto;
+  @include atlas-flex-col($gap: $spacing-xl);
+  // The first group's title stands in line with the window's own, which is centred on the close button.
+  padding: calc(#{$close-button-gap} + (#{$close-button-size} - #{$group-title-height}) / 2) $spacing-l $spacing-l;
+  overflow: hidden auto;
 }
 
-.atlas-token-ring-toggle.btn {
+// One token: a single run of fields, without group titles.
+.atlas-token-creator__rail--edit {
+  gap: $spacing-m;
+}
+
+// ── Groups ──────────────────────────────────────────────────────────────────
+// Named by what they change: space sets them apart, their title says which cards.
+
+.atlas-token-creator__group {
+  @include atlas-flex-col($gap: $spacing-m);
   flex-shrink: 0;
+  min-width: 0;
 }
 
-// The image sources: actions, a verb each, read from their icon on (left-aligned like a menu's rows).
-.atlas-token-creator__source.btn {
-  justify-content: flex-start;
-  gap: $spacing-s;
-
-  svg {
-    flex-shrink: 0;
-    width: $icon-s;
-    height: $icon-s;
-    color: var(--text-muted);
-  }
-}
-
-.atlas-token-creator__section {
-  @include atlas-flex-col($gap: $spacing-s);
-  flex-shrink: 0;
-}
-
-.atlas-token-creator__section-title {
-  @include atlas-flex-row($gap: $spacing-s);
-  justify-content: space-between;
-  height: 24px;
+.atlas-token-creator__group-title {
   font-size: $font-ui-small;
-  font-weight: $font-weight-medium;
+  font-weight: $font-weight-semibold;
+  line-height: $group-title-height;
+  color: var(--text-normal);
+}
+
+.atlas-token-creator__group--off :is(.atlas-token-creator__group-title, .atlas-token-creator__label) {
+  color: var(--text-faint);
+}
+
+.atlas-token-creator__group--off .slider-range {
+  background-color: color-mix(in oklch, var(--text-faint) 50%, transparent);
+}
+
+.atlas-token-creator__field {
+  @include atlas-flex-col($gap: $spacing-xs);
+  min-width: 0;
+}
+
+.atlas-token-creator__label {
+  @include atlas-flex-row($gap: $spacing-s);
+  font-size: $font-ui-smaller;
+  line-height: 16px;
   color: var(--text-muted);
+}
+
+.atlas-token-creator__value {
+  font-variant-numeric: tabular-nums;
 }
 
 .atlas-token-creator__count {
@@ -53,113 +70,91 @@
   font-variant-numeric: tabular-nums;
 }
 
-// ── Drop zone ───────────────────────────────────────────────────────────────
+// ── Image sources ───────────────────────────────────────────────────────────
+// Rows like a menu's: their icons stand on the column's edge, their fill reaches past it.
 
-.atlas-token-creator__dropzone {
-  @include atlas-flex-col($gap: $spacing-xs);
-  align-items: center;
-  justify-content: center;
-  padding: $spacing-xl $spacing-l;
-  border: $border-width-m solid transparent;
+.atlas-token-creator__sources {
+  @include atlas-flex-col($gap: 0);
+  margin: (-$spacing-xs) (-$spacing-s) 0;
+}
+
+.atlas-token-creator__source {
+  appearance: none;
+  @include atlas-flex-row($gap: $spacing-s);
+  width: 100%;
+  min-height: var(--input-height);
+  height: auto;
+  padding: $spacing-xs $spacing-s;
+  border: none;
   border-radius: $radius-m;
-  background: var(--background-modifier-hover);
-  text-align: center;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-normal);
+  font-size: $font-ui-small;
+  font-weight: $font-weight-normal;
+  text-align: start;
+  white-space: normal;
   cursor: pointer;
-  outline: none;
-  transition: border-color $transition-fast $transition-ease,
-              background-color $transition-fast $transition-ease,
-              transform $transition-press $transition-ease-out;
 
-  &:hover {
-    background: var(--background-modifier-active-hover);
+  > span {
+    flex: 1;
+    min-width: 0;
   }
 
-  &:focus-visible {
-    box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+  > svg {
+    flex-shrink: 0;
+    width: $icon-s;
+    height: $icon-s;
+    color: var(--text-muted);
   }
 
-  &:active {
-    transform: scale(0.99);
+  > .atlas-token-creator__source-opens {
+    color: var(--text-faint);
   }
 
-  &.atlas-dragging {
-    border-color: color-mix(in oklch, var(--interactive-accent) 60%, transparent);
-    background: color-mix(in oklch, var(--interactive-accent) 8%, transparent);
-  }
-
-  .atlas-token-creator__dropzone-icon {
-    width: 40px;
-    height: 40px;
-    margin-bottom: $spacing-xs;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: color-mix(in oklch, var(--interactive-accent) 14%, transparent);
-    color: var(--text-accent);
-    transition: transform $transition-normal $transition-ease-out;
-
-    svg {
-      width: $icon-m;
-      height: $icon-m;
+  @media (hover: hover) {
+    &:hover {
+      background: var(--background-modifier-hover);
     }
   }
 
-  .atlas-token-creator__dropzone-title {
-    font-size: $font-ui-small;
-    font-weight: $font-weight-medium;
-    color: var(--text-normal);
-  }
-
-  .atlas-token-creator__dropzone-hint {
-    font-size: $font-ui-smaller;
-    @include am-hint-text;
-  }
-
-  .atlas-token-creator__dropzone-formats {
-    margin-top: $spacing-xs;
-    font-size: $font-ui-smaller;
-    letter-spacing: 0.02em;
-    @include am-hint-text;
-  }
-
-  input[type='file'] {
-    display: none;
+  // Its list stands in place of the previews.
+  &.atlas-open {
+    background: var(--background-modifier-hover);
   }
 }
 
-// ── Rows ────────────────────────────────────────────────────────────────────
+// ── Zoom ────────────────────────────────────────────────────────────────────
 
-.atlas-token-creator__row {
-  @include atlas-flex-row($gap: $spacing-s);
-
-  > .btn {
-    flex: 1;
-    min-width: 0;
-    padding: 0 $spacing-s;
-  }
-}
-
-.atlas-token-creator__danger.btn {
-  @include atlas-error-text;
-
-  &:hover:not(:disabled) {
-    background: color-mix(in oklch, var(--color-red) 12%, transparent);
-    border-color: color-mix(in oklch, var(--color-red) 30%, transparent);
-    @include atlas-error-text;
-  }
-}
-
-.atlas-token-creator__label-row {
-  @include atlas-flex-row($gap: $spacing-s);
-  justify-content: space-between;
-  font-size: $font-ui-smaller;
+.atlas-token-creator__reset.btn {
+  height: $button-height-s;
+  // Taller than its line of text, which keeps its height.
+  margin-block: -$spacing-xs;
+  margin-inline-start: auto;
+  padding: 0;
+  gap: $spacing-xs;
+  background: transparent;
   color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
+  font-size: $font-ui-smaller;
+  font-weight: $font-weight-normal;
+
+  svg {
+    width: $icon-xs;
+    height: $icon-xs;
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: transparent;
+      color: var(--text-normal);
+    }
+  }
 }
 
 .atlas-token-creator__slider-row {
-  @include atlas-flex-row($gap: $spacing-s);
+  @include atlas-flex-row($gap: $spacing-xs);
+  // The signs in the buttons stand on the column's edges, not the buttons.
+  margin-inline: -$spacing-xs;
 
   .slider-root {
     flex: 1;
@@ -169,104 +164,50 @@
 
 // ── Tags ────────────────────────────────────────────────────────────────────
 
-.atlas-token-creator__search {
-  @include atlas-flex-row($gap: $spacing-xs);
-  height: var(--input-height);
-  padding: 0 $spacing-xs 0 $spacing-s;
-  background: var(--background-modifier-form-field);
-  border: $border-width-s solid $am-control-border;
-  border-radius: $radius-m;
-
-  &:focus-within {
-    border-color: $am-control-border-focus;
-  }
-
-  // The clear button at the field's end.
-  .atlas-collection-header-btn.btn {
-    border-radius: $search-field-button-radius;
-  }
-
-  > svg {
-    width: $icon-xs;
-    height: $icon-xs;
-    color: var(--text-faint);
-    flex-shrink: 0;
-  }
-
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    padding: 0;
-    background: transparent !important;
-    border: none !important;
-    outline: none !important;
-    box-shadow: none !important;
-    color: var(--text-normal);
-    font-size: $font-ui-small;
-
-    &::placeholder {
-      color: var(--text-faint);
-    }
-  }
-}
-
 .atlas-token-creator__chips {
   display: flex;
   flex-wrap: wrap;
   gap: $spacing-xs;
+  margin-top: $spacing-xs;
 }
 
 .atlas-token-creator__chip {
   appearance: none;
-  border: none !important;
-  box-shadow: none !important;
-  outline: none;
   @include atlas-flex-row($gap: $spacing-xs);
-  height: 26px;
-  padding: 0 $spacing-s;
-  border-radius: $radius-full;
-  background: var(--background-primary) !important;
-  color: var(--text-muted);
+  max-width: 100%;
+  height: $button-height-s;
+  padding: 0 $spacing-xs 0 $spacing-s;
+  border: none;
+  border-radius: $radius-s;
+  box-shadow: none;
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
   font-size: $font-ui-smaller;
-  font-weight: $font-weight-medium;
+  font-weight: $font-weight-normal;
   cursor: pointer;
-  transition: background-color $transition-fast $transition-ease,
-              color $transition-fast $transition-ease,
-              transform $transition-press $transition-ease-out;
 
-  svg {
+  > span {
+    @include atlas-truncate;
+    min-width: 0;
+  }
+
+  > svg {
+    flex-shrink: 0;
     width: $icon-xs;
     height: $icon-xs;
-    flex-shrink: 0;
+    color: var(--text-faint);
   }
 
-  &:hover {
-    background: var(--background-modifier-hover) !important;
-    color: var(--text-normal);
+  @media (hover: hover) {
+    &:hover > svg {
+      color: var(--text-normal);
+    }
   }
-
-  &:active {
-    transform: scale(0.96);
-  }
-
-  &.atlas-selected {
-    background: color-mix(in oklch, var(--interactive-accent) 16%, transparent) !important;
-    @include atlas-accent-text;
-  }
-}
-
-.atlas-token-creator__empty-note {
-  margin: 0;
-  font-size: $font-ui-smaller;
-  line-height: var(--line-height-normal);
-  @include am-hint-text;
 }
 
 // The rail's selects take the window's field edge.
 .atlas-token-creator__rail :is(.atlas-select-trigger, .atlas-setting-dropdown.text-icon-button) {
   border-color: $am-control-border !important;
-
 
   &:hover {
     border-color: $am-control-border-hover !important;
@@ -274,5 +215,22 @@
 
   &.atlas-open {
     border-color: $am-control-border-focus !important;
+  }
+}
+
+// Fields of three kinds, one look: text from the same edge, chevrons in one line.
+.atlas-token-creator__rail {
+  .atlas-collection-selected > svg {
+    display: none;
+  }
+
+  .atlas-setting-dropdown.text-icon-button {
+    padding-inline-end: $spacing-s;
+
+    .text-button-icon svg {
+      width: $icon-s;
+      height: $icon-s;
+      color: var(--text-faint);
+    }
   }
 }

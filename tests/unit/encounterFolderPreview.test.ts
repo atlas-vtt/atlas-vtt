@@ -8,7 +8,7 @@ const FOLDER = 'atlas-vtt/collections/cairn/encounters/Wilds/Forest';
 const pin: NotePin = { id: 'p1', kind: 'pin', x: 0, y: 0, notePath: FOLDER };
 
 function encounter(name: string, tokens: EncounterAsset['tokens']): EncounterAsset {
-  return { id: name, name, type: 'encounters', tags: [], modifiedAt: 0, tokens, tokenPreviews: [{ url: 'app://wolf.webp' }] };
+  return { id: name, name, type: 'encounters', tags: [], modifiedAt: 0, tokens, tokenPreviews: [{ url: 'app://wolf.webp', token: { imagePath: 'wolf.webp' } }] };
 }
 
 function open(encounters: EncounterAsset[]): { roll: ReturnType<typeof vi.fn>; place: ReturnType<typeof vi.fn>; onClosed: ReturnType<typeof vi.fn> } {

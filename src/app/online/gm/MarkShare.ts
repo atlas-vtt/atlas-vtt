@@ -4,7 +4,6 @@ import type { FogCoverage } from '../../fog/fogCoverage';
 import type { SceneSource } from '../../host/sceneSource';
 import type { Measurements } from '../../pixi/measure/measurements';
 import { CursorShare, type CursorSharePorts } from './CursorShare.ts';
-import type { TokenSeen } from '../../vision/measureOrigin';
 import { GmMeasureAudiences, hasNone, measureEntry, type MarkAudience } from './gmMeasureAudiences.ts';
 import type { KeptBy, PlayersView, TokenAlias } from './gmMeasures.ts';
 import { MarksOut, type MarksFor, type MarksOutPorts } from './marksOut.ts';
@@ -15,8 +14,8 @@ import { PlayerStrokes } from './playerStrokes.ts';
 import { legacyMeasures, type CursorSource, type LaserSource } from '../marks/index.ts';
 import { Feed, type FeedPorts, type FeedScene } from './feed/Feed.ts';
 
-/** The GM's own marks on the shared tab: its renderer's measurements, its laser, and what players see of the tokens. */
-export interface GmMarkSource extends PlayersView {
+/** The GM's own marks on the shared tab: its renderer's measurements, its laser, and where the tokens stand. Who sees which token is each player's own picture's to say (`MarkSharePorts.audiences`). */
+export interface GmMarkSource extends Pick<PlayersView, 'footprints'> {
   /** The renderer's measurement records; null in an Atlas build without them, whose measurements players then do not see. */
   readonly measurements: SceneSource<Measurements> | null;
   readonly laser: LaserSource;
@@ -24,8 +23,6 @@ export interface GmMarkSource extends PlayersView {
   readonly cursor?: CursorSource;
   /** The GM's laser colour and size (Atlas's settings). */
   laserLook(): { readonly color: string; readonly size: number };
-  /** Calls `listener` whenever what the players see of the tokens may have changed; returns the function that stops it. */
-  onPlayersViewChange?(listener: () => void): () => void;
   /** The drawing the GM is making on the shared tab; without it players see a drawing once it is made. */
   readonly stroke?: UnderWaySource;
   /** The committed fog of the level shown, which a drawing under way is judged by as a finished one is; null while it cannot be read. */
@@ -35,7 +32,7 @@ export interface GmMarkSource extends PlayersView {
 /** Players' marks, for the GM to see over the map. */
 export type PlayerMarks = Pick<MarksMessage, 'lasers' | 'measures'>;
 
-export interface MarkSharePorts extends FeedPorts, Partial<Pick<CursorSharePorts, 'nameOf' | 'showPlayerCursors'>>, Pick<MarksOutPorts, 'playersOf'> {
+export interface MarkSharePorts extends FeedPorts, Partial<Pick<CursorSharePorts, 'nameOf' | 'showPlayerCursors'>>, MarksOutPorts {
   /**
    * Sends to all through the live lane, where there is one: before any game message that waits, and
    * a newer `marks` takes the place of one not sent yet, so nothing queues for a slow uplink. Without
@@ -45,10 +42,10 @@ export interface MarkSharePorts extends FeedPorts, Partial<Pick<CursorSharePorts
   /** The GM's measurements and laser on the shared tab, the same object while its renderer is the same; null while it has none, and without it players see none of the GM's marks. */
   gmMarks?(): GmMarkSource | null;
   /**
-   * The players told the GM's measurements alike, given the tokens the party sees (`seen`): each picture's,
-   * whose own lists a measurement or aura on a token is told by. Without it everyone is told them as the party sees.
+   * The players told the GM's measurements alike: those of each picture now, with the tokens that picture shows now,
+   * which alone say who is told of a mark on a token. Asked anew for every message, and never kept.
    */
-  audiences?(seen: TokenSeen): readonly MarkAudience[];
+  audiences(): readonly MarkAudience[];
   /** The GM's accent colour as `#rrggbb`, which the GM's measurements are drawn in; null while it cannot be read. */
   accent?(): string | null;
   /**
@@ -100,6 +97,7 @@ interface PlayerMeasureState {
 }
 
 type LaserEntry = MarksMessage['lasers'][number];
+type ToldMeasures = ReturnType<GmMeasureAudiences['told']>;
 
 /** A laser as `marks` and the GM's overlay take it: its look and pointer, with these trail points and the time they cover. */
 const laserEntry = (who: string, { color, size, at, on }: LaserState, pts: readonly number[], span: number | null): LaserEntry => ({ who, color, size, at, pts, on, ...(span !== null && { span }) });
@@ -139,6 +137,8 @@ export class MarkShare {
   private source: GmMarkSource | null = null;
   private stopSource: (() => void) | null = null;
   private readonly out: MarksOut;
+  /** What everyone was told alike last: every mark but the GM's measurements. Null while the scene was told none. */
+  private common: MarksMessage | null = null;
   /** Looks again when the first mark ends by time alone (`rearm`). */
   private wake: number | undefined;
 
@@ -146,7 +146,7 @@ export class MarkShare {
   constructor(private readonly ports: MarkSharePorts, private readonly map: () => MapSize | null) {
     this.out = new MarksOut(ports);
     // Another scene starts without marks.
-    this.feed = new Feed(ports, { interval: MARKS_INTERVAL_MS, channels: [this.out], build: () => this.send(), reset: (scene) => this.reset(scene), opened: () => this.update() });
+    this.feed = new Feed(ports, { interval: MARKS_INTERVAL_MS, channels: [{ resend: (to) => this.catchUp(to), reset: () => this.out.reset() }], build: () => this.send(), reset: (scene) => this.reset(scene), opened: () => this.update() });
     this.cursors = new CursorShare({
       now: () => ports.now(),
       shown: () => ports.cursorsShown?.() === true,
@@ -157,6 +157,7 @@ export class MarkShare {
   }
 
   private reset(scene: FeedScene | null): void {
+    this.common = null;
     this.lasers.clear();
     this.measures.clear();
     this.gm.reset();
@@ -229,7 +230,7 @@ export class MarkShare {
 
   /**
    * Looks again: the shared tab's renderer may be another, a player's laser may have gone silent, and
-   * what the players see of the GM's measurements may have changed without a measurement changing.
+   * what a player's picture shows of the tokens may have changed without a measurement changing.
    */
   update(): void {
     const source = this.scene === null ? null : (this.ports.gmMarks?.() ?? null);
@@ -251,14 +252,17 @@ export class MarkShare {
     this.rearm();
   }
 
-  /** What the players see of the tokens changed: the GM's measurements are told again by it. */
+  /** What a player's picture shows of the tokens may be another: who is told of the marks on them is asked again. */
   seenChanged(): void {
-    if (this.scene !== null) this.feed.update();
+    this.feed.update();
   }
 
-  /** The last marks to a player whose map shows again, also where there are none (so marks they held from before go). */
-  catchUp(to: string): void {
-    this.out.catchUp(to);
+  /**
+   * The marks as they stand, to a player who joins or whose map shows again, or to all, also where there are none
+   * now, so marks they held from before go. A player not placed yet hears nothing until they are.
+   */
+  catchUp(to?: string): void {
+    if (this.common !== null) this.out.resend(this.marksFor(this.common, this.gmMeasures(this.ports.now(), false)), to);
   }
 
   stop(): void {
@@ -279,7 +283,7 @@ export class MarkShare {
     const { measurements } = source;
     const measured = (): void => queueMicrotask(() => {
       if (this.source !== source || measurements === null) return;
-      this.gm.follow(measurements.get(), () => source.footprints(), this.audiences(source), this.ports.now());
+      this.gm.follow(measurements.get(), () => source.footprints(), this.ports.audiences(), this.ports.now());
       this.feed.update();
     });
     const request = (): void => this.feed.update();
@@ -289,7 +293,7 @@ export class MarkShare {
     };
     const stops = [
       measurements?.subscribe(measured) ?? (() => undefined), source.laser.subscribe(request), source.cursor?.subscribe(request) ?? (() => undefined),
-      source.onPlayersViewChange?.(request) ?? (() => undefined), source.stroke?.subscribe(drawn) ?? (() => undefined),
+      source.stroke?.subscribe(drawn) ?? (() => undefined),
     ];
     this.stopSource = () => stops.forEach((stop) => stop());
     measured();
@@ -324,12 +328,14 @@ export class MarkShare {
     const strokes = [...(stroke === undefined ? [] : [{ who: GM_MARKS, ...stroke }]), ...playerStrokes];
     const scene = this.scene;
     const lasers = [...this.gmLaser(), ...playerLasers.filter((laser) => laser.at !== null || laser.on || laser.pts.length > 0)];
-    const marks = this.gmMeasures(now).map(({ key, entries }): MarksFor => ({
-      key,
-      body: { t: 'marks', scene, lasers, measures: [...entries, ...playerMeasures], ...(cursors !== undefined && { cursors }), ...(strokes.length > 0 && { strokes }) },
-    }));
-    this.out.tell(marks, now);
+    this.common = { t: 'marks', scene, lasers, measures: playerMeasures, ...(cursors !== undefined && { cursors }), ...(strokes.length > 0 && { strokes }) };
+    this.out.tell(this.marksFor(this.common, this.gmMeasures(now, true)), now);
     this.rearm();
+  }
+
+  /** The marks of each audience: what everyone is told alike, with the GM's measurements as that audience is told them. */
+  private marksFor(common: MarksMessage, gm: ToldMeasures): MarksFor[] {
+    return gm.map(({ players, entries }) => ({ players, body: { ...common, measures: [...entries, ...common.measures] } }));
   }
 
   /**
@@ -372,17 +378,9 @@ export class MarkShare {
     return this.ports.accent?.() ?? DEFAULT_ACCENT;
   }
 
-  /** The GM's measurements as each audience is told them; one audience told none without the GM's marks. */
-  private gmMeasures(now: number): ReturnType<GmMeasureAudiences['told']> {
-    const source = this.source;
-    if (source === null) return [{ key: '', entries: [] }];
-    return this.gm.told(this.audiences(source), this.accent(), now, this.ports.tokenAlias, this.ports.keptBy);
-  }
-
-  /** Who is told the GM's measurements alike, by what each picture shows of the tokens `source` says the party sees. */
-  private audiences(source: GmMarkSource): readonly MarkAudience[] {
-    const seen = source.seen();
-    return this.ports.audiences?.(seen) ?? [{ key: '', seen }];
+  /** The GM's measurements as each audience is told them now, none without the GM's marks; `next`: with the time since they were last told. */
+  private gmMeasures(now: number, next: boolean): ToldMeasures {
+    return this.gm.told(this.ports.audiences(), this.accent(), now, next, this.ports.tokenAlias, this.ports.keptBy);
   }
 
   /** A player's measurements told in full, with the older words made from them for the pages that read no others; others as they came. */

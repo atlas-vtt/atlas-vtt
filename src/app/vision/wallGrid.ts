@@ -1,5 +1,8 @@
 import type { WallSegment } from '../types/wallTypes';
 import { distinctEnds } from './distinctEnds';
+import { neverChange } from './frozenWalls';
+import type { WallBVH } from './wallBvh';
+import { wallKinds } from './wallReach';
 
 /**
  * How near a wall must come to a cell to be listed in it: far more than any rounding of where
@@ -47,6 +50,10 @@ export interface WallGrid {
   /** The array, and its walls as they were when the grid was built. */
   walls: readonly WallSegment[];
   kept: readonly WallSegment[];
+  /** The array, its walls and their ends are frozen: nothing can mutate them, so `unchanged` is never needed. */
+  fixed: boolean;
+  /** Per wall: precomputed blocking bitflags (`wallKinds`), null when walls may still be mutated in place. */
+  kinds: Uint8Array | null;
   /** Per wall: x1, y1, x2, y2. */
   coords: Float64Array;
   /** Per wall end (2 × wall, + 1 for p2): its place among the distinct ends. */
@@ -60,6 +67,8 @@ export interface WallGrid {
   /** Per cell, where its walls begin in `items` (and, one further, end). */
   starts: Int32Array;
   items: Int32Array;
+  /** Lazily built AABB BVH for front-to-back occlusion pruning on wide queries. */
+  bvh?: WallBVH;
   scratch: GridScratch;
 }
 
@@ -146,8 +155,9 @@ export function buildWallGrid(walls: readonly WallSegment[], margin = GRID_MARGI
   for (let i = 0; i < walls.length; i++) rowsOf(i, (row, first, last) => { for (let c = first; c <= last; c++) items[fill[row * frame.cols + c]!++] = i; });
   const { ends, count } = distinctEnds(coords);
   const n = walls.length;
+  const fixed = neverChange(walls);
   return {
-    walls, kept: [...walls], coords, ends, endCount: count, ...frame, starts, items,
+    walls, kept: fixed ? walls : [...walls], fixed, kinds: fixed ? wallKinds(walls) : null, coords, ends, endCount: count, ...frame, starts, items,
     scratch: {
       seen: new Uint32Array(n), walk: 0, inReach: new Uint32Array(n), call: 0,
       from: new Float64Array(n), to: new Float64Array(n), wraps: new Uint8Array(n),
@@ -214,7 +224,7 @@ export function wallGridOf(walls: readonly WallSegment[]): WallGrid | null {
   const at = grids.findIndex((grid) => grid.walls === walls);
   if (at >= 0) {
     const [grid] = grids.splice(at, 1);
-    if (held?.has(walls) || unchanged(grid!, walls)) {
+    if (grid!.fixed || held?.has(walls) || unchanged(grid!, walls)) {
       held?.add(walls);
       grids.unshift(grid!);
       return grid!;

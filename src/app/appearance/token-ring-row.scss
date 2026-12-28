@@ -1,0 +1,103 @@
+@use '../../../styles/tokens' as *;
+
+// The token rings under the dice (TokenRingRow.tsx), one line from the left, each under a die (`--atlas-line-columns`,
+// appearance-choices.scss): ten rings and the button for more are as many as the dice. A ring lies on the panel as the
+// dice do, lit from the upper left. It leaves the room its outline takes in its slot, so the first ring stands under the
+// edge of the look cards' pictures and over that of the colour swatches.
+.atlas-ring-row {
+  display: grid;
+  grid-template-columns: var(--atlas-line-columns);
+  justify-content: space-between;
+}
+
+// Only a name for the group: its rings stand in the row beside the button.
+.atlas-ring-row__rings {
+  display: contents;
+}
+
+.atlas-ring-row__slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+
+  // The ring just chosen passes over the others on its way to the front.
+  &.atlas-active {
+    z-index: 1;
+  }
+}
+
+.atlas-vtt-plugin button.atlas-ring-row__option {
+  display: block;
+  width: calc(100% - #{4 * $border-width-l});
+  height: calc(100% - #{4 * $border-width-l});
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: $radius-full;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform $transition-fast $transition-ease;
+
+  .atlas-token-portrait {
+    width: 100%;
+    filter: drop-shadow(1px 2px 2px color-mix(in oklch, #{$shadow-color} 38%, transparent));
+    transition: filter $transition-fast $transition-ease;
+  }
+
+  @media (hover: hover) {
+    &:hover .atlas-token-portrait {
+      filter: brightness(1.15) drop-shadow(1px 2px 2px color-mix(in oklch, #{$shadow-color} 38%, transparent));
+    }
+  }
+
+  // Pressed in, as the dice are.
+  &:active {
+    transform: scale(0.94);
+  }
+
+  // The chosen ring's outline in the page's ink, as the chosen swatch's.
+  &[aria-checked='true'] {
+    outline: $border-width-l solid var(--text-normal);
+    outline-offset: $border-width-l;
+  }
+
+  // "No ring": the ring button's crossed circle, at the size of a ring.
+  .atlas-ring-button__none {
+    display: block;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border-width: 2px;
+
+    &::after {
+      top: calc(50% - 1px);
+      height: 2px;
+    }
+  }
+}
+
+.atlas-vtt-plugin button.atlas-ring-row__more {
+  display: grid;
+  place-items: center;
+  border: $border-width-s solid color-mix(in oklch, var(--mono-100) $border-opacity-default, transparent);
+  color: var(--text-muted);
+
+  svg {
+    width: $icon-l;
+    height: $icon-l;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--background-modifier-hover);
+      color: var(--text-normal);
+    }
+  }
+
+  &[aria-expanded='true'] {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+  }
+}

@@ -6,15 +6,15 @@ import { ArmedCards } from './armedCards.ts';
 import { ATLAS_VIEW_TYPE, type SceneStore } from './atlasView.ts';
 import type { BookRests } from './book/bookRests.ts';
 import type { BookShelf } from './book/BookShelf.ts';
-import { gatedRests } from './book/restGate.ts';
 import type { TableSeats } from './campaignSeats.ts';
 import { tableBook, type TableBook } from './book/tableBook.ts';
 import { companionTimers, every } from './companionTimers.ts';
 import type { CreatedTable } from './createdTable.ts';
+import { HandShare } from './HandShare.ts';
 import { ImageShare } from './image/ImageShare.ts';
 import { PAUSED_TEXT, TableGate, type GateSettings } from './joinGate.ts';
 import { gmRoll, type GmRollDraft, type GmRollRefusal } from './log/gmRolls.ts';
-import { restChangeOwners, restRecordOf } from './log/restEntry.ts';
+import { logRests } from './log/restLog.ts';
 import { TableLog } from './log/TableLog.ts';
 import type { Ownership } from './ownership.ts';
 import { presentedSceneOf } from '../../services/presentedScene';
@@ -33,13 +33,14 @@ import type { TableSoundShare } from './sound/TableSoundShare.ts';
 import { tableSoundShare } from './sound/tableSoundPorts.ts';
 import { tableControlsStore } from '../../stores/tableControlsStore';
 import { TableModeShare } from './tableModeShare.ts';
-
 export type { OnlineTableEvents };
+import { namesNoScene, tableOffMapRolls } from './offMap/tableOffMapRolls.ts';
 import { FoundShare } from './pins/FoundShare.ts';
 import { CANVAS_MEMORY_IMAGES } from './memory/canvasMemoryImages.ts';
 import { VaultMemoryStore } from './memory/VaultMemoryStore.ts';
 import { keptMemoriesOf } from './memory/vaultMemoryFiles.ts';
 import { runInBackground } from '../../utils/backgroundTask';
+import { forgetSavedBooks } from './savedBooks/bookDeletes.ts';
 
 /** How often the presented tab is looked for, and the shared one checked. */
 const WATCH_MS = 1_000;
@@ -68,6 +69,7 @@ export class OnlineTable {
   private readonly cards: ArmedCards;
   /** The table's gates: the join code, the two switches, and who waits for an answer. */
   readonly gate: TableGate;
+  readonly hands: HandShare;
   /** The players of the campaign the table runs on. */
   readonly roster: TableRoster;
   /** The table's log: chat, rolls, who came and went. */
@@ -76,8 +78,12 @@ export class OnlineTable {
   readonly image: ImageShare;
   /** The players' books: each one's own pages besides the table, kept on this device's shelf. */
   private readonly books: TableBook;
+  /** The table is stopped and runs on, whole, until this settles, while its players' books that changed are saved (`SavedBooks.end`); null where none changed. */
+  readonly saveBooks = (): Promise<void> | null => this.books.saveAll();
   /** The readable pins players find, and the notes they found. */
   private readonly found: FoundShare;
+  /** Dice while no scene is shared. */
+  private readonly offMap: ReturnType<typeof tableOffMapRolls>;
   /** The pages whose book covers their map, which the table's activity leaves out. */
   private readonly covers: CoveredPages;
   /** Keeps what players are shown in the asset store, while the account can; null where it cannot. */
@@ -109,6 +115,7 @@ export class OnlineTable {
       cards: this.cards,
     });
     const timers = companionTimers();
+    this.hands = new HandShare({ timers, cards: this.cards, send: (body, to) => this.connection.send(body, to), nameOf: (player) => ownership.nameOf(player), isHere: (player) => this.connection.connected.has(player), changed: () => events.changed() });
     this.assets = assets === undefined ? null : tablePublisher({
       app, origin, assets, timers,
       send: (body, to) => this.connection.send(body, to),
@@ -130,22 +137,16 @@ export class OnlineTable {
     const stored = this.assets?.storing;
     const memories = new VaultMemoryStore(app, seats.campaignId, (player) => seats.codeOf(player) !== null);
     this.log = new TableLog({
-      send: (body, to) => this.connection.send(body, to),
-      clock: () => Date.now(),
-      now: () => timers.now(),
-      randomId: () => randomHex(12),
+      send: (body, to) => this.connection.send(body, to), clock: () => Date.now(), now: () => timers.now(), randomId: () => randomHex(12),
       nameOf: (player) => ownership.nameOf(player),
       setTimer: (run, ms) => timers.setTimer(run, ms),
       clearTimer: (timer) => timers.clearTimer(timer),
-      changed: () => void (events.log(), this.bound()?.share.layers.update()),
+      changed: () => void (events.log(), this.bound()?.share.layers.update(), this.books.linksChanged()),
       speaker: (who, key) => this.bound()?.share.dice.speaker(who, key) ?? Promise.resolve(null),
-      rollInline: (formula) => this.bound()?.share.dice.quietRoll(formula) ?? null,
+      rollInline: (formula) => (this.bound()?.share.dice ?? this.offMap).quietRoll(formula),
     }, savedLog);
     this.image = new ImageShare({
-      send: (body, to) => this.connection.send(body, to),
-      now: () => timers.now(),
-      randomId: () => randomHex(12),
-      changed: () => events.changed(),
+      send: (body, to) => this.connection.send(body, to), now: () => timers.now(), randomId: () => randomHex(12), changed: () => events.changed(),
       logShown: (shown, path) => this.log.imageShown(shown, path),
       stored,
     });
@@ -153,7 +154,7 @@ export class OnlineTable {
       app, send: (body, to) => this.connection.send(body, to), now: () => timers.now(), nameOf: (player) => ownership.nameOf(player),
       layers: () => this.bound()?.share.layers ?? null, stored,
       sign: (alias, player) => this.books.share.signOf(alias, player),
-      found: () => this.books.share.update(),
+      found: () => this.books.share.update(), linksChanged: () => this.books.linksChanged(),
     });
     this.books = tableBook({
       app, shelf, ownership, randomId: () => randomHex(12),
@@ -164,13 +165,13 @@ export class OnlineTable {
       tokenWrites: () => this.bound()?.resources ?? null,
       cards: this.cards,
       cardsChanged: () => events.changed(),
-      foundPins: () => this.found.foundPins(),
+      found: this.found, log: this.log,
+      saving: assets && { code: table.code, secret: table.secret, origin, account: assets },
     });
+    this.offMap = tableOffMapRolls(app, { send: (body, to) => this.connection.send(body, to), now: () => timers.now(), books: () => this.books.share, log: this.log, ownership, sharesScene: () => this.bound() !== null });
     this.covers = new CoveredPages({
       // Each method by itself: the timers are a class, whose methods a spread leaves behind
-      now: () => timers.now(),
-      setTimer: (run, ms) => timers.setTimer(run, ms),
-      clearTimer: (timer) => timers.clearTimer(timer),
+      now: () => timers.now(), setTimer: (run, ms) => timers.setTimer(run, ms), clearTimer: (timer) => timers.clearTimer(timer),
       batches: () => this.connection.batches,
       connected: () => this.connection.connected,
       uncovered: (player) => this.bound()?.share.catchUpMarks(player),
@@ -188,14 +189,14 @@ export class OnlineTable {
         seats: ownership,
         send: (body, to) => this.connection.send(body, to),
         sendLive: (body, key, to) => this.connection.sendLive(body, key, to),
-        covers: this.covers,
+        hurry: () => this.connection.hurry(), covers: this.covers,
         readImage: (path) => readVaultImage(app, path),
         stored,
         memory: { store: memories, images: CANVAS_MEMORY_IMAGES, live: keptMemoriesOf(app) },
         isLive: (binding) => this.watch.isLive(binding),
         randomId: () => randomHex(12),
         logRoll: (roll) => this.log.rolled(roll),
-        rollRequest: (from, answer) => this.log.requestOf(from, answer),
+        characterOf: (player) => this.books.share.characterOf(player), rollRequest: (from, answer) => this.log.requestOf(from, answer),
         foundPin: (map, pin) => this.found.entryOf(map, pin),
         pinsChanged: (map, pins) => this.found.followPins(map, pins),
         nameOf: (player) => ownership.nameOf(player),
@@ -221,31 +222,33 @@ export class OnlineTable {
         this.sound?.welcome();
         this.resend();
         ownership.welcome(players);
+        if (this.bound() === null) this.offMap.tell(); // they are at the table only now
       },
       joined: (player) => {
         if (!this.roster.joined(player)) return;
-        // The log as it was, then the line that they joined, which everyone gets.
-        this.resend(player.id);
+        // What a page whose seat this one took had under way (a drag, a measurement, a book over the map) goes with it; the log as it was, then the line that they joined, which everyone gets.
+        void (this.covers.playerLeft(player.id), this.bound()?.share.playerLeft(player.id), this.resend(player.id));
         ownership.joined(player);
         this.log.joined(player);
       },
       left: (player) => {
         this.covers.playerLeft(player);
         this.bound()?.share.playerLeft(player);
-        this.books.share.playerLeft(player);
+        this.books.playerLeft(player);
         this.assets?.playerLeft(player);
         this.sound?.playerLeft(player);
+        this.hands.playerLeft(player);
         ownership.left(player);
         this.log.left(player);
       },
       // The log, the found pins and the books are the table's, so they hear players while no scene is shared too.
-      message: (from, body) => void (this.bound()?.share.heard(from, body), this.covers.receive(from, body) || this.log.receive(from, body) || this.sound?.receive(from, body) || this.found.receive(from, body) || this.books.share.receive(from, body) || this.bound()?.share.receive(from, body)),
+      message: (from, body) => void (this.bound()?.share.heard(from, body), this.covers.receive(from, body) || this.log.receive(from, body) || this.hands.receive(from, body) || this.sound?.receive(from, body) || this.found.receive(from, body) || this.books.receive(from, body) || (this.bound() === null || namesNoScene(body) ? this.offMap.receive(from, body) : this.bound()?.share.receive(from, body))),
       access: (closesAt) => this.setClosing(closesAt),
       time: (t1, t2) => this.sound?.heardTime(t1, t2),
     }, this.gate);
     // Each player hears only how far the assets they were sent references of have come.
     this.connection.onSent = (text, to) => this.assets?.sent(text, to);
-    this.roster = new TableRoster(seats, this.connection, { kick: (player) => this.kick(player), turnAway: (player) => this.connection.kick(player), joinCode: () => this.gate.settings.code, removed: (player) => runInBackground(memories.forget(player), 'Removing what a player explored') });
+    this.roster = new TableRoster(seats, this.connection, { kick: (player) => this.kick(player), turnAway: (player) => this.connection.kick(player), joinCode: () => this.gate.settings.code, removed: (player) => void (runInBackground(memories.forget(player), 'Removing what a player explored'), this.books.playerRemoved(player), forgetSavedBooks(table.code, player)) });
     this.stopOwnership = ownership.onChange(() => this.bound()?.share.ownersChanged());
   }
 
@@ -254,7 +257,7 @@ export class OnlineTable {
     return this.books.share.rests;
   }
 
-  /** The keys of the cards over the control, newcomers' and rest requests', in the order they came. */
+  /** The keys of the cards over the control, in the order they came. */
   cardOrder(): readonly string[] {
     return this.cards.keys();
   }
@@ -297,7 +300,7 @@ export class OnlineTable {
   /** A GM's roll from the log (its composer, a roll button, another plugin), on the shared scene's dice. */
   rollFromLog(draft: GmRollDraft): Promise<GmRollRefusal | null> {
     const binding = this.bound();
-    return gmRoll(draft, this.log, binding?.share.dice ?? null, binding?.store ?? null);
+    return gmRoll(draft, this.log, binding?.share.dice ?? this.offMap, binding?.store ?? null);
   }
 
   /** Removes a player: their key stops working, their browser leaves the table and their tokens are nobody's. */
@@ -305,6 +308,7 @@ export class OnlineTable {
     this.roster.kicked(player);
     this.connection.kick(player);
     this.ownership.remove(player);
+    this.hands.playerLeft(player);
   }
 
   start(): void {
@@ -314,12 +318,7 @@ export class OnlineTable {
     this.found.start();
     this.sound?.start();
     this.mode.start();
-    // Every rest that reaches a character of this table the GM's Atlas takes while it runs is logged: approved requests and the GM's own.
-    this.stopLoggingRests = gatedRests.onRested((rest) => {
-      const players = this.playersOfCharacter(rest.characterId);
-      const changePlayers = restChangeOwners(rest).map((id) => (id === rest.characterId ? [] : this.playersOfCharacter(id)));
-      if (players.length > 0 || changePlayers.some((list) => list.length > 0)) this.log.rested(restRecordOf(rest), players, changePlayers);
-    });
+    this.stopLoggingRests = logRests(this.log, (character) => this.books.playersOf(character), (path, button) => this.rests.heard(path, button));
     this.check();
     this.stopWatchTimer = every(companionTimers(), WATCH_MS, () => this.check());
     // Atlas presenting another scene is followed at once; the timer catches everything else
@@ -348,16 +347,11 @@ export class OnlineTable {
     this.connection.end();
   }
 
-  /** Closes the socket and stops sharing, leaving the table on the server: a reload comes back to it. */
+  /** Closes the socket and stops sharing, leaving the table on the server: a reload comes back to it. What of the players' books needs no wait is sent (`SavedBooks.close`). */
   close(): void {
+    this.books.close();
     this.stopWatch();
     this.connection.stop();
-  }
-
-  /** The players of a character (a library token's id): the campaign's player it was given to, and whoever plays it at the table now. */
-  private playersOfCharacter(characterId: string): string[] {
-    const owner = this.ownership.ownerOfCharacter(characterId);
-    return [...new Set([...(owner === undefined ? [] : [owner]), ...this.books.share.playersOf(characterId)])];
   }
 
   private setStatus(status: TableStatus): void {
@@ -378,6 +372,7 @@ export class OnlineTable {
     this.roster.dispose();
     this.gate.dispose();
     this.log.dispose();
+    this.hands.dispose();
     this.books.stop();
     this.cards.dispose();
     this.covers.reset();
@@ -400,6 +395,7 @@ export class OnlineTable {
   /** Follows what Atlas presents, and offers the scenes open beside it. */
   private check(): void {
     this.watch.check();
+    if (this.bound() === null) this.offMap.tell();
     this.openScenes?.check(this.app.workspace.getLeavesOfType(ATLAS_VIEW_TYPE), this.watch.mapPath);
   }
 
@@ -434,17 +430,20 @@ export class OnlineTable {
     // First, so a page shows the remote or the curtain before the scene comes, never the map for a moment
     this.mode.resend(to);
     const binding = this.bound();
-    if (binding === null) this.connection.send({ t: 'scene', scene: null }, to);
+    this.offMap.forget(to);
+    if (binding === null) this.withdraw(to);
     else binding.share.resend(to);
     this.log.resend(to);
+    this.hands.resend(to);
     this.image.resend(to);
-    this.books.share.resend(to);
+    this.books.resend(to);
     this.sound?.resend(to);
     this.assets?.resend(to);
   }
 
-  /** Players see no scene while the shared tab is gone, so nothing of what they saw lingers or moves. */
-  private withdraw(): void {
-    this.connection.send({ t: 'scene', scene: null });
+  /** One player or all see no scene while the shared tab is gone, so nothing of what they saw lingers or moves, and are told the dice they roll with then. */
+  private withdraw(to?: string): void {
+    this.connection.send({ t: 'scene', scene: null }, to);
+    this.offMap.tell(to);
   }
 }

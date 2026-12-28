@@ -1,6 +1,8 @@
 import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { FileView, type App, type Plugin } from 'obsidian';
+import { isAbilityBase } from '../characters/abilities/abilityBases';
+import { AbilityGiveButton } from '../react/components/abilities/AbilityGiveButton';
 import { LootGiveButton } from '../react/components/loot/LootGiveButton';
 import { AssetService } from '../services/AssetService';
 import { baseItemDraw, lootBaseCollection, type BaseColumns } from './baseItemDraw';
@@ -31,10 +33,15 @@ interface Mounted {
 
 function BaseGiveButton({ app, basePath, notePath, columns }: { app: App; basePath: string; notePath: string; columns: BaseColumns }): React.ReactElement | null {
   const draw = baseItemDraw(app, basePath, notePath, columns);
-  return draw ? <LootGiveButton draw={draw} className="atlas-base-give__button" /> : null;
+  return (
+    <>
+      {isAbilityBase(app, basePath) && <AbilityGiveButton app={app} notePath={notePath} className="atlas-base-give__button" />}
+      {draw && <LootGiveButton draw={draw} className="atlas-base-give__button" />}
+    </>
+  );
 }
 
-/** The give buttons in one open loot base; exported for its tests. */
+/** The give buttons in one open loot or ability base; exported for its tests. */
 export class BaseDecoration {
   private readonly mounted = new Map<HTMLElement, Mounted>();
   private readonly observer: MutationObserver;
@@ -100,9 +107,12 @@ export class BaseDecoration {
   }
 }
 
+const hasGiveButtons = (app: App, path: string): boolean => lootBaseCollection(app, path) !== null || isAbilityBase(app, path);
+
 /**
- * Puts a give button into the name cell of every item in an open loot base (a base a collection
- * rolls loot on), so the GM can hand any item to the players, not only rolled ones.
+ * Puts a give button into the name cell of every row of an open base a collection rolls loot on or
+ * keeps ready abilities in, so the GM can hand any item to the players, not only rolled ones, and
+ * any ability to a character.
  * ponytail: base tabs only; a base embedded in a note gets no buttons.
  */
 export function registerBaseGiveButtons(plugin: Plugin): void {
@@ -113,7 +123,7 @@ export function registerBaseGiveButtons(plugin: Plugin): void {
     const shown = new Set<HTMLElement>();
     for (const leaf of app.workspace.getLeavesOfType('bases')) {
       const { view } = leaf;
-      if (!(view instanceof FileView) || !view.file || lootBaseCollection(app, view.file.path) === null) continue;
+      if (!(view instanceof FileView) || !view.file || !hasGiveButtons(app, view.file.path)) continue;
       const el = view.containerEl;
       shown.add(el);
       const existing = decorations.get(el);
@@ -135,7 +145,7 @@ export function registerBaseGiveButtons(plugin: Plugin): void {
     for (const decoration of decorations.values()) decoration.refresh(file.path);
   }));
   app.workspace.onLayoutReady(sync);
-  // Which bases are loot bases is known once the asset index has loaded.
+  // Which bases those are is known once the asset index has loaded.
   AssetService.getInstance(app).initialize().then(sync, () => undefined);
   plugin.register(() => {
     for (const decoration of decorations.values()) decoration.destroy();

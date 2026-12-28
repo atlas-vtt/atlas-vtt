@@ -80,10 +80,6 @@ $compact-visible-lines: 12;
     }
   }
 
-  .atlas-initiative-card__backdrop--framed {
-    @include initiative-art-framed;
-  }
-
   // A line is long and low, so the life lost fills it from its start, as a bar does, its bright edge leading
   .atlas-initiative-wound {
     @include initiative-wound-from(left);

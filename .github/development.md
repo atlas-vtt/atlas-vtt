@@ -224,7 +224,9 @@ install and update through BRAT as described in [beta-testing.md](beta-testing.m
    `changelog/0.2.0.md`, leaving `Unreleased.md` empty, run
    `npm run changelog:generate` (it recreates an empty `Unreleased.md` if it
    was deleted) and commit.
-3. `npm version 0.2.0` (this also updates `versions.json`) and push the branch.
+3. `npm version 0.2.0` (this also updates `versions.json`). If the plugin API grew,
+   run `npx vitest run --project unit tests/unit/api/apiOnlyAdds.test.ts` once and
+   commit the record it writes: later versions are held to it. Push the branch.
 4. Open a pull request against `main`. CI verifies the stable version, and
    **Release Gate** fails until the release is published.
 5. Wait for Plugin CI on the push of the branch to pass, then run **Prepare

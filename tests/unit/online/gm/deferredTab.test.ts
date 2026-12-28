@@ -63,7 +63,8 @@ describe('an Atlas tab Obsidian has not loaded yet', () => {
     workspace.presented = null;
     workspace.files = new Map([['maps/cave.png', png(700, 700)], ['art/ana.webp', png(4, 4)]]);
   });
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });

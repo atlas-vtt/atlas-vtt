@@ -65,15 +65,15 @@ describe('numerals on a coloured die', () => {
 describe('the stage\'s view of a colour', () => {
   it('is the luminance the stage drew faces and numerals with', () => {
     // Painted colour and the median of its pixels on a d20's top face, as
-    // tests/gpu/diceNumeralContrast.gpu.test.ts measured them on 2026-11-25.
+    // tests/gpu/diceNumeralContrast.gpu.test.ts measured them on 2026-12-23.
     const drawn: [string, string][] = [
-      ['#1f1e21', '#443937'], ['#e2e8f0', '#edeeef'], ['#8a5cf5', '#d49bf1'], ['#c0392b', '#f97351'],
-      ['#d9822b', '#f5c46a'], ['#c9a227', '#edd775'], ['#6b8f3a', '#b6ca6d'], ['#2a9d8f', '#8ad4c0'],
-      ['#3b82c4', '#8bc0e0'], ['#d46a8a', '#f5b0bc'], ['#b91c1c', '#f95142'], ['#ea580c', '#ffa250'],
-      ['#ca8a04', '#efc95b'], ['#4d7c0f', '#93b942'], ['#0f766e', '#4cb39b'], ['#1d4ed8', '#6280ea'],
-      ['#4338ca', '#8660e5'], ['#7e22ce', '#cc4be6'], ['#be185d', '#fb5286'], ['#e7dcc3', '#efece4'],
-      ['#64748b', '#abb1ba'], ['#4d110b', '#782c29'], ['#062c27', '#264841'], ['#2d1b56', '#4a3583'],
-      ['#312503', '#504025'], ['#082064', '#243a96'], ['#510524', '#7e243d'], ['#292721', '#46433a'],
+      ['#1f1e21', '#4a3f3b'], ['#e2e8f0', '#ededec'], ['#8a5cf5', '#d39aef'], ['#c0392b', '#f87654'],
+      ['#d9822b', '#f5c36b'], ['#c9a227', '#ecd675'], ['#6b8f3a', '#b6c86d'], ['#2a9d8f', '#8ad2bd'],
+      ['#3b82c4', '#8cbedd'], ['#d46a8a', '#f5afb9'], ['#b91c1c', '#f85747'], ['#ea580c', '#ffa254'],
+      ['#ca8a04', '#efc75e'], ['#4d7c0f', '#94b747'], ['#0f766e', '#53b198'], ['#1d4ed8', '#6581e6'],
+      ['#4338ca', '#8763e1'], ['#7e22ce', '#cb50e3'], ['#be185d', '#f95885'], ['#e7dcc3', '#eeeae0'],
+      ['#64748b', '#abb0b7'], ['#4d110b', '#863631'], ['#062c27', '#334d40'], ['#2d1b56', '#5b3d73'],
+      ['#312503', '#61462d'], ['#082064', '#334187'], ['#510524', '#8c2f3e'], ['#292721', '#57483a'],
     ];
     const asShown = ([r, g, b]: Rgb): number => {
       const linear = [r, g, b].map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));

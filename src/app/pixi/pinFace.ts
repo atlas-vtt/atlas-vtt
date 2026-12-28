@@ -10,6 +10,7 @@ import { canvasBadgeColors, isDarkTheme } from './utils/canvasBadgeColors';
 import { createReadableMark, createRollMark } from './pinBadgeMarks';
 import { PinNameLabel } from './pinNameLabel';
 import { PIN_DOT_BELOW } from './pinSizing';
+import { drawRaisedDisc } from './utils/uiParts';
 
 /** A pin as drawn: its view, the name under it where it shows one (not in the view: `PinNameLayer` holds it), and how it turns into a dot and back. */
 export interface DrawnPin {
@@ -46,8 +47,7 @@ export function drawPinFace(pin: NotePin, iconTexture: (icon: PinIconId) => Text
   const badgeRadius = pinSize.badgeRadius;
 
   const badge = new Graphics();
-  badge.circle(0, 0, badgeRadius).fill({ color: colors.background, alpha: 0.95 });
-  badge.circle(0, 0, badgeRadius).stroke({ width: 0.5, color: colors.stroke, alpha: isDarkMode ? 0.4 : 0.3 });
+  drawRaisedDisc(badge, badgeRadius, 'rest', 1);
   view.addChild(badge);
 
   // The glyph and marks, which a dot hides

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { wheelAnchor, type WheelAnchorInput } from '../../../src/app/pixi/token-renderer/resources/wheelAnchor';
 import { wheelSlot } from '../../../src/app/pixi/token-renderer/resources/wheelGeometry';
-import { BAR_BUTTON_SIZE } from '../../../src/app/pixi/token-renderer/resources/ResourceStack';
+import { hudLayout } from '../../../src/app/pixi/token-renderer/hud/hudLayout';
 import { getTokenRingCenterRadius } from '../../../src/app/pixi/token-renderer/tokenRingMetrics';
 import { computeTokenPixelSize, NAMEPLATE_HEIGHT, RESIZE_HANDLE_SIZE, selectedTokenUIScale, tokenUIScale } from '../../../src/app/pixi/token-renderer/tokenSizing';
 import { barDimensions } from '../../../src/app/styles/designTokens';
@@ -13,21 +13,18 @@ const { width: BAR_WIDTH, height: BAR_HEIGHT, gap: BAR_GAP } = barDimensions.tok
 const overlaps = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 const square = (x: number, y: number, radius: number): Box => ({ left: x - radius, top: y - radius, right: x + radius, bottom: y + radius });
 
-/** Everything of a token's UI the wheels must not cover (the bars' buttons only while shown, room 1), in world units from its centre, laid out as the token UI draws it. */
+/** Everything of a token's UI the wheels must not cover in world units from its centre, laid out as the token UI draws it. */
 function obstacles(input: WheelAnchorInput, bars: number): Box[] {
-  const { spriteSize, uiScale: s, barButtons, nameplateHalfWidth } = input;
+  const { spriteSize, uiScale: s, nameplateHalfWidth, panel } = input;
   const bottom = spriteSize / 2;
   const ring = getTokenRingCenterRadius(spriteSize, 4, 1);
   const handle = (RESIZE_HANDLE_SIZE / 2) * tokenUIScale(spriteSize);
+  if (panel?.share === 1) return [{ left: -panel.halfWidth * s, right: panel.halfWidth * s, top: bottom + panel.top * s, bottom: bottom + panel.bottom * s }];
   const boxes = [square(ring, 0, handle), square(-ring, 0, handle), square(0, -ring, handle),
     { left: -nameplateHalfWidth * s, right: nameplateHalfWidth * s, top: bottom - NAMEPLATE_HEIGHT * s, bottom }];
   for (let bar = 0; bar < bars; bar++) {
     const top = bottom + (2 + bar * (BAR_HEIGHT + BAR_GAP)) * s;
     boxes.push({ left: (-BAR_WIDTH / 2) * s, right: (BAR_WIDTH / 2) * s, top, bottom: top + BAR_HEIGHT * s });
-    if (barButtons === 1) {
-      const buttonX = (BAR_WIDTH / 2 + BAR_GAP + BAR_BUTTON_SIZE / 2) * s;
-      for (const x of [buttonX, -buttonX]) boxes.push(square(x, top + (BAR_HEIGHT / 2) * s, (BAR_BUTTON_SIZE / 2) * s));
-    }
   }
   return boxes;
 }
@@ -47,7 +44,13 @@ const barsBottomOf = (bars: number): number => (bars === 0 ? 0 : 2 + bars * BAR_
 
 function input(bars: number, uiScale: number, overrides: Partial<WheelAnchorInput> = {}): WheelAnchorInput {
   return { spriteSize: computeTokenPixelSize(GRID, 1), gridSize: GRID, ringScale: 1, uiScale, barsBottom: barsBottomOf(bars),
-    barButtons: uiScale > 1 ? 1 : 0, nameplateHalfWidth: 20, ...overrides };
+    nameplateHalfWidth: 20, panel: null, ...overrides };
+}
+
+/** The selected token's panel under two bars, `share` of the way there. */
+function panelAt(share: number): NonNullable<WheelAnchorInput['panel']> {
+  const { panel } = hudLayout({ bars: 2, name: 1, nameHalf: 10, panel: 1, buttons: 1, scale: 2.25, restingScale: 1, finger: false });
+  return { top: panel!.y, bottom: panel!.y + panel!.height, halfWidth: panel!.width / 2, share };
 }
 
 describe('wheelAnchor', () => {
@@ -56,11 +59,9 @@ describe('wheelAnchor', () => {
 
   it.each(scales.flatMap((scale) => [0, 1, 2].map((bars) => [scale, bars])))('covers nothing of the token UI at scale %s with %s bars', (scale, bars) => {
     for (const nameplateHalfWidth of [0, 20, 48]) {
-      for (const barButtons of [0, 0.5, 1]) {
-        const layout = input(bars, scale, { nameplateHalfWidth, barButtons });
-        const covered = obstacles(layout, bars);
-        for (const wheel of wheels(layout)) expect(covered.some((box) => overlaps(wheel, box))).toBe(false);
-      }
+      const layout = input(bars, scale, { nameplateHalfWidth });
+      const covered = obstacles(layout, bars);
+      for (const wheel of wheels(layout)) expect(covered.some((box) => overlaps(wheel, box))).toBe(false);
     }
   });
 
@@ -91,12 +92,20 @@ describe('wheelAnchor', () => {
     expect(wheelAnchor(layout).x).toBeCloseTo(ring + RESIZE_HANDLE_SIZE / 2);
   });
 
-  it('moves out with the bars\' buttons as the token is selected and with a long nameplate', () => {
-    const scale = selectedTokenUIScale(1, 1);
-    const resting = wheelAnchor(input(2, scale, { barButtons: 0 })).x;
-    const selected = wheelAnchor(input(2, scale)).x;
-    expect(selected).toBeCloseTo(resting + (BAR_GAP + BAR_BUTTON_SIZE) * scale);
-    expect(wheelAnchor(input(2, scale, { nameplateHalfWidth: 80 })).x).toBeCloseTo(80 * scale);
+  it('moves out with a long nameplate', () => {
+    expect(wheelAnchor(input(2, 1, { nameplateHalfWidth: 80 })).x).toBeCloseTo(80);
+  });
+
+  it('stands at the open panel\'s sides, centred on it, and glides there', () => {
+    const at = (share: number): WheelAnchorInput => input(2, 2.25, { panel: panelAt(share) });
+    const open = at(1);
+    const covered = obstacles(open, 2);
+    const [upper, lower] = wheels(open);
+    for (const wheel of wheels(open)) expect(covered.some((box) => overlaps(wheel, box))).toBe(false);
+    expect((upper!.top + lower!.bottom) / 2).toBeCloseTo((covered[0]!.top + covered[0]!.bottom) / 2);
+    expect(wheelAnchor(at(0))).toEqual(wheelAnchor(input(2, 2.25)));
+    const half = wheelAnchor(at(0.5));
+    expect(half.y).toBeCloseTo((wheelAnchor(at(0)).y + wheelAnchor(open).y) / 2);
   });
 
   it('stays clear of the resize button on a large token, which scales with the token', () => {

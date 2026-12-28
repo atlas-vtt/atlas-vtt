@@ -1,7 +1,7 @@
 import type { Translation } from '../../types';
 
 export const armariumShare: Translation = {
-  'armariumShare.shareCollection': 'Compartir en el Armarium…',
+  'armariumShare.shareCollection': 'Compartir en el Armarium',
   'armariumShare.shareSelected': 'Compartir la colección seleccionada en el Armarium',
   'armariumShare.dialogLabel': 'Compartir {name} en el Armarium',
   'armariumShare.notReady': 'Atlas aún se está iniciando. Inténtalo de nuevo en un momento.',
@@ -85,8 +85,8 @@ export const armariumShare: Translation = {
   'armariumShare.leaveConfirm': 'Dejar de compartir',
   'armariumShare.leftDiscarded': 'Se dejó de compartir. La subida se descartó del Armarium.',
   'armariumShare.leftAfterChecks': 'Se dejó de compartir. La subida se descartará del Armarium cuando terminen sus comprobaciones.',
-  'armariumShare.shareItem': 'Compartir en el Armarium…',
-  'armariumShare.exportItem': 'Exportar…',
+  'armariumShare.shareItem': 'Compartir en el Armarium',
+  'armariumShare.exportItem': 'Exportar',
   'armariumShare.itemKind.statblock-template': 'Plantilla de bloque de estadísticas',
   'armariumShare.itemKind.system-preset': 'Sistema de juego',
   'armariumShare.itemKind.dice-set': 'Juego de dados',
@@ -112,9 +112,9 @@ export const armariumShare: Translation = {
   'armariumShare.leaveBodyItem': 'La subida se descarta del Armarium y no se publica nada. Para compartirlo más adelante, vuelve a empezar.',
   'armariumShare.signInWhyItem': 'El Armarium comparte lo que creas con tu cuenta de Atlas. Su ficha te nombra como creador y solo tú puedes publicar nuevas versiones.',
   'armariumShare.menu.items': 'Compartir una plantilla de bloque de estadísticas, un sistema de juego o un juego de dados',
-  'armariumShare.menu.statblock-template': 'Plantilla de bloque de estadísticas…',
-  'armariumShare.menu.system-preset': 'Sistema de juego…',
-  'armariumShare.menu.dice-set': 'Juego de dados…',
+  'armariumShare.menu.statblock-template': 'Plantilla de bloque de estadísticas',
+  'armariumShare.menu.system-preset': 'Sistema de juego',
+  'armariumShare.menu.dice-set': 'Juego de dados',
   'armariumShare.pick.title.statblock-template': 'Compartir una plantilla de bloque de estadísticas',
   'armariumShare.pick.title.system-preset': 'Compartir un sistema de juego',
   'armariumShare.pick.title.dice-set': 'Compartir un juego de dados',

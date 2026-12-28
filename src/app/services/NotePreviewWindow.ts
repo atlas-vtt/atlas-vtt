@@ -14,6 +14,7 @@ import { applyNoteScroll, readNoteViewState, toOpenViewState } from './noteViewS
 import { t } from '../i18n';
 import { findEditorHeading, findRenderedHeading, linkedHeading, openPinNote } from './noteHeadings';
 import { NoteSectionPreview } from './notePreviewSection';
+import { NoteTabViews } from '../characters/noteTabs/noteTabViews';
 import { headingTitle } from '../utils/pathUtils';
 import { alignHeading, holdHeadingInView } from './headingScroll';
 import { isModKey } from '../keyboard/modKey';
@@ -381,6 +382,7 @@ export class NotePreviewWindow {
   private positionMountedNote(): void {
     const saved = this.savedViewState;
     const mountedLeaf = this.leaf;
+    if (mountedLeaf?.view) NoteTabViews.forApp(this.app)?.follow(mountedLeaf.view);
     if (!mountedLeaf || (!saved && !this.headerToScrollTo)) return;
     window.requestAnimationFrame(() => {
       if (this.leaf !== mountedLeaf || !mountedLeaf.view) return;
@@ -715,6 +717,7 @@ export class NotePreviewWindow {
 
   private closeLeaf(leaf: WorkspaceLeaf | null, usesPopover: boolean): void {
     if (!leaf) return;
+    if (leaf.view) NoteTabViews.forApp(this.app)?.letGo(leaf.view);
     try {
       if (!usesPopover && leaf.view?.containerEl?.parentElement) leaf.view.containerEl.remove();
       leaf.detach();

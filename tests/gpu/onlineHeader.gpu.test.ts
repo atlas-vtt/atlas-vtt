@@ -13,7 +13,7 @@ vi.mock('events', async () => import('eventemitter3'));
 
 const SCENE = { isShared: true, tokens: {}, selected: [] };
 const GATE = { code: '123456', requireCode: true, askToJoin: false, paused: false, pausedAt: null, waiting: [] };
-const SNAPSHOT = { status: 'online', link: 'https://play.atlas-vtt.dev/#code', campaignId: null, sharedLeaf: null, sharedName: null, sharedTokens: {}, players: [], playerTokens: [], seats: null, gate: GATE, rests: [], cardOrder: [] } as unknown as OnlineSnapshot;
+const SNAPSHOT = { status: 'online', link: 'https://play.atlas-vtt.dev/#code', campaignId: null, sharedLeaf: null, sharedName: null, sharedTokens: {}, players: [], playerTokens: [], seats: null, gate: GATE, rests: [], hands: [], cardOrder: [] } as unknown as OnlineSnapshot;
 const FEEDBACK = { open: false, diagnostics: false, state: 'idle', errorReports: false } as const;
 const actions = (): MenuActions & PanelActions => new Proxy<Record<PropertyKey, unknown>>({ playerCode: () => '482193' }, { get: (own, key) => own[key] ?? vi.fn() }) as unknown as MenuActions & PanelActions;
 
@@ -74,5 +74,18 @@ describe('a running table\'s header', () => {
     expect(box.querySelector('.atlas-online-confirm')).not.toBeNull();
     expect(box.getBoundingClientRect().height).toBe(height);
     await page.screenshot({ path: '__screenshots__/atlas-online-stop-confirm.png', element: box });
+  });
+
+  it('gives the choice of rules one row, as tall as Copy invite link and on its text edge, in the panel', async () => {
+    const box = surface();
+    const campaigns = { list: [], chosen: 'saga', query: '', rules: 'campaign' } as const;
+    const view = panelView({ ...SNAPSHOT, players: [{ id: 'a'.repeat(20), name: 'Ana', online: true }] }, SCENE, FEEDBACK, false, campaigns);
+    renderPanel(box.createDiv({ cls: 'atlas-online-layer', attr: { id: 'panel' } }), view, actions());
+    const rect = (selector: string): DOMRect => box.querySelector(selector)!.getBoundingClientRect();
+    expect(rect('.atlas-online-rules').height).toBe(rect('.atlas-online-invite-row').height);
+    expect(rect('.atlas-online-rules__label').left).toBeCloseTo(rect('.atlas-online-secret__label').left, 0);
+    expect(rect('.atlas-online-rules .atlas-segmented').right).toBeCloseTo(rect('.atlas-online-invite__qr').right, 0);
+    expect(rect('.atlas-online-rules__label').right).toBeLessThan(rect('.atlas-online-rules .atlas-segmented').left);
+    await page.screenshot({ path: '__screenshots__/atlas-online-rules-row.png', element: box });
   });
 });

@@ -38,7 +38,7 @@ export const palette: Translation = {
   'palette.sceneLevels': 'Niveaux de la scène',
   'palette.positionFloor': 'Positionner le niveau',
   'palette.replaceMapImage': 'Remplacer l\'image de la carte',
-  'palette.searchPlaceholder': 'Rechercher des commandes…',
+  'palette.searchPlaceholder': 'Rechercher des commandes',
   'palette.openPlayerWindow': 'Ouvrir la fenêtre joueurs',
   'palette.sendMapToPlayerView': 'Envoyer la carte actuelle à la vue joueurs',
   'palette.showMapInPlayerWindow': 'Afficher la carte actuelle dans la fenêtre joueurs locale',

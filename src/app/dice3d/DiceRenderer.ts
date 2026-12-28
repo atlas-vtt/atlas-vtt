@@ -28,7 +28,8 @@ import { dieAssets } from './dieMesh';
 import type { FaceNumbers } from './dieArtwork';
 import type { DieRole } from './diceScene';
 import { DroppedDice } from './droppedDice';
-import type { DieAnim } from './dieMotion';
+import type { DieAnim, DieImpact } from './dieMotion';
+import { DieRim } from './dieRim';
 import { FLOOR_Y } from './dieTour';
 import { chainLengthFor, GhostTrail } from './ghostTrail';
 import { landingSparks, wallSparks, type Crit } from './impactSparks';
@@ -86,6 +87,7 @@ export interface PlannedBody {
 
 export class DiceRenderer {
   private readonly scene = new THREE.Scene();
+  private readonly rim = new DieRim();
   private readonly view = new StageCamera();
   private readonly shadow: StageShadow;
   /** Where the frames are shown; null where the document has no 2D canvas. */
@@ -96,8 +98,8 @@ export class DiceRenderer {
   private readonly trails: GhostTrail;
   private readonly sparks: Sparks;
   private readonly dropped = new DroppedDice();
-  /** Who has landed already: the landing fires only once. */
-  private landed: boolean[] = [];
+  /** Resize and artwork repaints can draw the same impact more than once. */
+  private shown: (DieImpact | null)[] = [];
   private lastTime: number | null = null;
   /** The canvas' size in CSS pixels and its pixel ratio. */
   private buffer = { width: 0, height: 0, dpr: 0 };
@@ -123,7 +125,7 @@ export class DiceRenderer {
     this.dropped.clear();
     for (const mesh of this.meshes) this.scene.remove(mesh);
     this.trails.clear();
-    this.landed = dice.map(() => false);
+    this.shown = dice.map(() => null);
     this.shadow.bodiesChanged();
 
     const chainLength = chainLengthFor(dice.length);
@@ -211,6 +213,13 @@ export class DiceRenderer {
     this.lastTime = now;
 
     let moved = false;
+    let strongest: DieImpact | null = null;
+    for (const [i, die] of dice.entries()) {
+      const hit = die.anim.impact;
+      if (hit?.kind === 'wall' && hit !== this.shown[i] && (!strongest || hit.strength > strongest.strength)) strongest = hit;
+    }
+    this.view.place(strongest, dt);
+    this.rim.fit(this.view.camera);
     for (let i = 0; i < this.meshes.length; i++) {
       const die = dice[i];
       const mesh = this.meshes[i]!;
@@ -224,15 +233,16 @@ export class DiceRenderer {
       mesh.visible = visible;
       if (!visible) continue;
       if (place(mesh, anim)) moved = true;
+      this.rim.place(mesh, anim, die.sides);
 
-      const hit = wallSparks(anim);
-      if (hit !== null) this.sparks.emit(hit);
-      if (anim.impact?.kind === 'settle' && !this.landed[i]) {
-        this.landed[i] = true;
-        this.sparks.emit(landingSparks(anim, die.burst ?? crit));
-      } else if (anim.phase === 'throw' && anim.t < 0.2) {
-        this.landed[i] = false;
+      const hit = anim.impact;
+      if (hit && hit !== this.shown[i]) {
+        if (hit.kind === 'wall') {
+          if (hit.preceding) this.sparks.emit(wallSparks(anim, hit.preceding, this.rim.point(mesh, die.sides, hit.preceding)));
+          this.sparks.emit(wallSparks(anim, hit, this.rim.point(mesh, die.sides, hit)));
+        } else if (hit.kind === 'settle') this.sparks.emit(landingSparks(anim, die.burst ?? crit));
       }
+      this.shown[i] = hit;
 
       this.trails.update(i, mesh, anim);
     }
@@ -240,7 +250,6 @@ export class DiceRenderer {
     this.shadow.update(dice, emphasis, moved);
     this.dropped.dim(dim);
 
-    this.placeCamera(dice, dt);
     this.sparks.step(dt);
 
     if (this.output) this.gpu.draw(this.scene, this.view.camera, this.viewport.width, this.viewport.height, this.output);
@@ -252,15 +261,6 @@ export class DiceRenderer {
    */
   isStill(): boolean {
     return !this.sparks.burning && !this.view.shaking;
-  }
-
-  /** Shakes the camera by the strongest wall hit of this frame. */
-  private placeCamera(dice: StageDie[], dt: number): void {
-    let bang = 0;
-    for (const die of dice) {
-      if (die.anim.impact?.kind === 'wall') bang = Math.max(bang, die.anim.impact.strength);
-    }
-    this.view.place(bang, dt);
   }
 
   /**

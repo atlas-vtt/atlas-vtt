@@ -1,24 +1,29 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
+import type { AccountApi } from '../../../../src/app/online/gm/account/AccountControl.ts';
 import type { AccountView } from '../../../../src/app/online/gm/account/accountView.ts';
 import { ACCESS_REFUSALS } from '../../../../src/app/online/gm/account/relayAccount.ts';
 import { renderClosingRow, renderUpdateRow } from '../../../../src/app/online/gm/dock/closingRow.ts';
-import { renderMenu, type MenuActions } from '../../../../src/app/online/gm/dock/ConnectionMenu.ts';
+import { accountActions, renderMenu, type MenuActions } from '../../../../src/app/online/gm/dock/ConnectionMenu.ts';
 import { panelView } from '../../../../src/app/online/gm/dock/OnlinePanel.ts';
+import type { MenuEntry } from '../../../../src/app/online/gm/dock/dockMenu.ts';
 import type { CampaignPick } from '../../../../src/app/online/gm/dock/campaignPicker.ts';
 import { menuModel, NO_CAMPAIGNS, type OnlineSnapshot, type SceneFacts } from '../../../../src/app/online/gm/dock/panelModel.ts';
 import { closingText, type LostTable } from '../../../../src/app/online/gm/tableEnd.ts';
+
+const openMenu = vi.hoisted(() => vi.fn<(entries: readonly MenuEntry[]) => void>());
+vi.mock('../../../../src/app/online/gm/dock/dockMenu.ts', () => ({ openMenuBelow: openMenu }));
 
 const MARA = { id: 'acc_mara', handle: 'mara', name: 'Mara' };
 const CAN_HOST: AccountView = { kind: 'can-host', account: MARA, access: { plan: 'beta', maxPlayers: 12, endsAt: null } };
 const SCENE: SceneFacts = { isShared: true, tokens: {}, selected: [] };
 const CLOSES_AT = Date.UTC(2026, 9, 12, 14, 30);
 
-const snapshot = (over: Partial<OnlineSnapshot> = {}): OnlineSnapshot => ({ status: 'idle', link: null, campaignId: null, sharedLeaf: null, sharedName: null, sharedTokens: {}, players: [], playerTokens: [], seats: null, gate: null, rests: [], cardOrder: [], ...over });
+const snapshot = (over: Partial<OnlineSnapshot> = {}): OnlineSnapshot => ({ status: 'idle', link: null, campaignId: null, sharedLeaf: null, sharedName: null, sharedTokens: {}, players: [], playerTokens: [], seats: null, gate: null, rests: [], hands: [], cardOrder: [], ...over });
 
 function actions(): MenuActions & { openAccountPage: ReturnType<typeof vi.fn<() => void>> } {
   return {
-    start: vi.fn(), choose: vi.fn(), search: vi.fn(), openCampaigns: vi.fn(), signIn: vi.fn(), cancelSignIn: vi.fn(), reopenSignIn: vi.fn(), signOut: vi.fn(), retry: vi.fn(), openAccountPage: vi.fn<() => void>(), update: vi.fn(),
+    start: vi.fn(), choose: vi.fn(), search: vi.fn(), typeName: vi.fn(), useRules: vi.fn(), signIn: vi.fn(), cancelSignIn: vi.fn(), reopenSignIn: vi.fn(), signOut: vi.fn(), retry: vi.fn(), openAccountPage: vi.fn<() => void>(), openPlans: vi.fn(), update: vi.fn(),
     newCode: vi.fn(), setRequireCode: vi.fn(), setAskToJoin: vi.fn(), hideImage: vi.fn(),
     stop: vi.fn(), share: vi.fn(), copy: () => Promise.resolve(true), toggleQr: vi.fn(),
   };
@@ -44,13 +49,13 @@ describe('the online menu before a table runs', () => {
     const shown = menu({}, { kind: 'signed-out', notice: null });
     expect(shown.lines).toEqual(['Online play', 'Players see this map in their browsers and move their own tokens.']);
     expect(shown.layer.querySelector('.atlas-online-handle')).toBeNull();
-    expect(shown.buttons).toEqual(['Sign in to host']);
+    expect(shown.buttons).toEqual(['Sign in to host', 'Get Atlas Online']);
     expect(shown.layer.querySelector('input, form')).toBeNull();
   });
 
   it('says for each reason why the account may not host, and opens the account page, with no field for a key', () => {
     const sentences: Record<string, string> = {
-      'no-access': 'Online play is in early access. Redeem an invite key on your account page.',
+      'no-access': 'Online play is in closed beta, so hosting needs Atlas Online or an invite key for now. Free hosting comes with the open beta.',
       'access-ended': 'Your access to online play has ended. See your account page.',
       'access-revoked': 'Your access to online play was withdrawn. See your account page.',
       'account-restricted': 'Your account is restricted and cannot host online tables. See your account page.',
@@ -60,7 +65,7 @@ describe('the online menu before a table runs', () => {
       const shown = menu({}, { kind: 'no-access', account: MARA, reason });
       expect(shown.lines, reason).toEqual(['Online play', sentences[reason]]);
       expect(shown.layer.querySelector('.atlas-online-title-row .atlas-online-handle')?.textContent, reason).toBe('@mara');
-      expect(shown.buttons, reason).toEqual(['Sign out', 'Open account page']);
+      expect(shown.buttons, reason).toEqual(['@mara', ...(['no-access', 'access-ended'].includes(reason) ? ['Get Atlas Online'] : []), 'Open account page']);
       expect(shown.layer.querySelector('input, form'), reason).toBeNull();
       shown.press('Open account page');
       expect(shown.does.openAccountPage).toHaveBeenCalledTimes(1);
@@ -70,13 +75,45 @@ describe('the online menu before a table runs', () => {
   });
 
   it('offers Start to an account the relay says may host, with its handle beside the title and no more words', () => {
-    const shown = menu({}, CAN_HOST, { list: [{ id: 'c1', name: 'Strahd', activity: 'Played 3d ago', players: 2, art: null, hue: 40, ownSystem: false }], chosen: 'c1', query: '' });
+    const shown = menu({}, CAN_HOST, { list: [{ id: 'c1', name: 'Strahd', activity: 'Played 3d ago', players: 2, art: null, hue: 40 }], chosen: 'c1', query: '' });
     expect(shown.lines).toEqual(['Online play']);
     expect(shown.layer.querySelector('.atlas-online-title-row .atlas-online-handle')?.textContent).toBe('@mara');
-    expect(shown.buttons).toEqual(['Sign out', 'Start online table']);
-    expect(shown.layer.querySelector('.atlas-online-actions > .atlas-online-button--ghost')?.textContent).toBe('Sign out');
+    expect(shown.buttons).toEqual(['@mara', 'Start online table']);
     shown.press('Start online table');
     expect(shown.does.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('leads to the plans a GM who is signed out, has none, or is on the free one, and nobody who has a larger one', () => {
+    const hosting = (plan: string, maxPlayers: number): AccountView => ({ kind: 'can-host', account: MARA, access: { plan, maxPlayers, endsAt: null } });
+    for (const account of [{ kind: 'signed-out', notice: null }, { kind: 'no-access', account: MARA, reason: 'no-access', sidekick: true }, { kind: 'no-access', account: MARA, reason: 'access-ended', sidekick: true }, hosting('free', 2)] as const) {
+      const shown = menu({}, account);
+      shown.press('Get Atlas Online');
+      expect(shown.does.openPlans, account.kind).toHaveBeenCalledTimes(1);
+      expect(shown.does.signIn).not.toHaveBeenCalled();
+      expect(shown.does.start).not.toHaveBeenCalled();
+    }
+    expect(menu({}, hosting('free', 2)).layer.querySelector('.atlas-online-plan__text')?.textContent).toBe('Free · up to 2 players');
+    for (const account of [hosting('beta', 12), hosting('legend', 12), hosting('mythos', 12), hosting('founder', 12), hosting('staff', 12), { kind: 'checking' }, { kind: 'unreachable' }, { kind: 'waiting', userCode: null }] as const) {
+      expect(menu({}, account).buttons, JSON.stringify(account)).not.toContain('Get Atlas Online');
+    }
+  });
+
+  it('opens the pricing page of the website, where a plan is bought', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    accountActions({} as AccountApi).openPlans();
+    expect(open).toHaveBeenCalledExactlyOnceWith('https://atlas-vtt.dev/pricing');
+    open.mockRestore();
+  });
+
+  it('keeps the account page and Sign out in the menu of the account beside the title', () => {
+    const shown = menu({}, CAN_HOST);
+    openMenu.mockClear();
+    shown.press('@mara');
+    const entries = openMenu.mock.calls[0]?.[0] ?? [];
+    expect(entries.map((entry) => entry.title)).toEqual(['Open account page', 'Sign out']);
+    for (const entry of entries) entry.run();
+    expect(shown.does.openAccountPage).toHaveBeenCalledTimes(1);
+    expect(shown.does.signOut).toHaveBeenCalledTimes(1);
   });
 
   it('says that the table is over because the account may not host, with the way to the account page in every state', () => {
@@ -93,14 +130,14 @@ describe('the online menu before a table runs', () => {
     // Once the relay named the reason, its sentence stands beside it, and the page is offered once.
     const named = menu({ status: 'refused', lost }, { kind: 'no-access', account: MARA, reason: 'access-ended' });
     expect(named.lines).toEqual(['Online play', sentence, 'Your access to online play has ended. See your account page.']);
-    expect(named.buttons).toEqual(['Sign out', 'Open account page']);
+    expect(named.buttons).toEqual(['@mara', 'Get Atlas Online', 'Open account page']);
     expect(named.layer.querySelector('[role="alert"]')?.textContent).toBe(sentence);
   });
 
   it('says that the table is over because the account started another, or because the server closed it', () => {
     const superseded = menu({ status: 'refused', lost: 'superseded' }, CAN_HOST);
     expect(superseded.lines[1]).toBe('The online table was closed. This account started another table.');
-    expect(superseded.buttons).toEqual(['Sign out', 'Start online table']);
+    expect(superseded.buttons).toEqual(['@mara', 'Start online table']);
     expect(menu({ status: 'refused', lost: 'refused' }, CAN_HOST).lines[1]).toBe('The server closed the online table.');
     // Nothing of it once another table starts, or without a lost table.
     expect(menu({ status: 'starting', lost: 'superseded' }, CAN_HOST).layer.querySelector('[role="alert"]')).toBeNull();

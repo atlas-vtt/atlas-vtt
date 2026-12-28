@@ -30,6 +30,8 @@ export const grid: Translation = {
   'grid.unitOfCampaign': 'Pour chaque carte tant que la campagne est jouée',
   'grid.unitOfCollection': 'Pour chaque scène de la collection',
   'grid.unitOfScene': 'Pour cette scène',
+  'grid.rulerSquares': 'Carrés',
+  'grid.needsDistance': 'Choisissez d\'abord « {value} » pour « {setting} »',
   'grid.type.hexFlat': 'Hexagones (plats)',
   'grid.type.hexPointy': 'Hexagones (pointus)',
   'grid.type.square': 'Carrés',

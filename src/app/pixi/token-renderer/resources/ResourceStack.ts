@@ -1,10 +1,6 @@
 import { Container, type Ticker } from 'pixi.js';
-import { barDimensions } from '../../../styles/designTokens';
 import type { VisibleResource } from '../../../resources/resourceTypes';
 import { ResourceBarView } from './ResourceBarView';
-
-/** Diameter of a bar's +/- button, in UI units: a bar's height. It stands `barDimensions.token.gap` beside the bar. */
-export const BAR_BUTTON_SIZE = 10;
 
 /** Where one resource sits on its token, in the units of its anchor; the click areas and +/- controls lay out from it. */
 export interface ResourceSlot {
@@ -20,49 +16,36 @@ export interface ResourceSlot {
 /**
  * A token's bars below it, stacked top to bottom. One view is kept per resource and
  * updated in place; a view is created or destroyed only when its resource appears
- * or disappears.
+ * or disappears. Where each stands is the HUD's to say (`place`).
  */
 export class ResourceStack {
   readonly view = new Container();
   private readonly views = new Map<string, ResourceBarView>();
-  private slots: ResourceSlot[] = [];
-  private textAlpha = 0;
+  /** The keys of the bars shown, top to bottom. */
+  private shown: string[] = [];
   private resolution: number | undefined;
 
-  constructor(private readonly ticker: Ticker | null) {}
+  /** `thin`: see `ResourceBarView`. */
+  constructor(private readonly ticker: Ticker | null, private readonly thin = false) {}
 
-  /** Shows `resources` as bars starting at `top`; returns the height they take, gaps included. */
-  update(resources: readonly VisibleResource[], top: number, animate: boolean): number {
-    const { width, gap } = barDimensions.token;
-    const shown = new Set(resources.map(({ definition }) => definition.key));
+  get keys(): readonly string[] {
+    return this.shown;
+  }
+
+  /** Shows `resources` as bars. */
+  update(resources: readonly VisibleResource[], animate: boolean): void {
+    this.shown = resources.map(({ definition }) => definition.key);
     for (const [key, view] of this.views) {
-      if (shown.has(key)) continue;
+      if (this.shown.includes(key)) continue;
       view.destroy();
       this.views.delete(key);
     }
-
-    this.slots = [];
-    let y = top;
-    for (const resource of resources) {
-      const height = this.barFor(resource.definition.key).update(resource, y, animate);
-      this.slots.push({ key: resource.definition.key, kind: 'bar', top: y, left: -width / 2, width, height });
-      y += height + gap;
-    }
-    return y - top;
+    for (const resource of resources) this.barFor(resource.definition.key).update(resource, animate);
   }
 
-  layout(): readonly ResourceSlot[] {
-    return this.slots;
-  }
-
-  /** Opacity of the bars' "x / y" numbers, which show on hover and selection. */
-  getTextAlpha(): number {
-    return this.textAlpha;
-  }
-
-  setTextAlpha(alpha: number): void {
-    this.textAlpha = alpha;
-    for (const view of this.views.values()) view.setTextAlpha(alpha);
+  /** Puts the bars' top edges at `tops`, `panel` of the way (0 to 1) from bars over the map, `restWidth` wide, to those on the panel, `large` of the way to a finger's. */
+  place(tops: readonly number[], panel: number, restWidth: number, large: number): void {
+    this.shown.forEach((key, i) => this.views.get(key)?.place(tops[i] ?? 0, panel, restWidth, large));
   }
 
   /** Rasterisation resolution of the texts, also of views created later. */
@@ -80,8 +63,7 @@ export class ResourceStack {
   private barFor(key: string): ResourceBarView {
     const existing = this.views.get(key);
     if (existing) return existing;
-    const view = new ResourceBarView(this.ticker);
-    view.setTextAlpha(this.textAlpha);
+    const view = new ResourceBarView(this.ticker, this.thin);
     if (this.resolution !== undefined) view.setResolution(this.resolution);
     this.views.set(key, view);
     this.view.addChild(view.view);

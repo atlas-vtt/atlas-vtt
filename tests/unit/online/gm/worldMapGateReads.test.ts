@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import { CampaignPlay } from '../../../../src/app/campaigns/campaignPlay';
 import type { WorldMapAnswer } from '../../../../src/app/online/gm/book/worldMapGate.ts';
+import { setPlayerTokenSource } from '../../../../src/app/characters/playerTokens';
 import { campaignWorldMapGate } from '../../../../src/app/plugin/campaignWorldMapGate';
 import { AssetService } from '../../../../src/app/services/AssetService';
 import { STALLED_JOB_MS } from '../../../../src/app/services/latestRequestQueue';
@@ -73,6 +74,17 @@ function remembering(answer: WorldMapAnswer): string[] {
   const memories = answer === null || answer === 'no-image' ? undefined : answer.levels[0]?.veil?.memory?.memories;
   return memories === undefined || 'party' in memories ? [] : [...memories.own.keys()].sort();
 }
+
+it('says the world map changed where whose a token is did', async () => {
+  const { gate } = await twoCampaigns();
+  const changed = vi.fn();
+  const stop = gate.onChange(changed);
+  setPlayerTokenSource({ isPlayers: () => true, subscribe: () => () => undefined });
+  expect(changed).toHaveBeenCalledTimes(1);
+  stop();
+  setPlayerTokenSource(null);
+  expect(changed).toHaveBeenCalledTimes(1);
+});
 
 describe('reads of the campaign\'s world map that overlap', () => {
   it('each read the memories of the campaign played when it was asked for', async () => {

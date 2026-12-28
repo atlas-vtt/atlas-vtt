@@ -1,8 +1,15 @@
 @use '../../../styles/tokens' as *;
 
-// The give button stands at the end of a loot base's name cell; the name makes room for it.
+// The give button stands at the end of a base's name cell; the name makes room for it.
 .atlas-base-give-cell .bases-table-cell {
   padding-inline-end: calc(#{$button-height-s} + #{$spacing-xs});
+}
+
+// Bases lets a long name run on to the cell's edge, over that room.
+.atlas-base-give-cell .bases-table-cell > .internal-link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .atlas-base-give {

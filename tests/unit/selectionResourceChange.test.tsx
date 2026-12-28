@@ -11,7 +11,7 @@ import { selectionResourceEntry, type OpenSelectionEditor } from '../../src/app/
 import { SelectionResourceEditing } from '../../src/app/pixi/selectionResourceEditor';
 import { ContextMenuProvider, openContextMenuGlobal, type ContextMenuEntry } from '../../src/app/react/root/ContextMenuContext';
 import type { TokenInput } from '../../src/app/types/viewState';
-import { ARMOR, HP, STRESS } from '../mocks/resourceFixtures';
+import { collectionOnly, ARMOR, HP, STRESS } from '../mocks/resourceFixtures';
 
 const DEFINITIONS = [HP, STRESS, ARMOR];
 
@@ -78,7 +78,7 @@ describe('one change for the resource of every selected token', () => {
     const [a, b] = store.getState().addTokens([creature(0, { hp: { current: 5, max: 5 } }), creature(70, { hp: { current: 5, max: 5 } })]);
     const open: OpenSelectionEditor = () => undefined;
     expect(selectionResourceEntry(store, [a!], DEFINITIONS, open)).toBeNull();
-    expect(selectionResourceEntry(store, [a!, b!], DEFINITIONS, open)).toMatchObject({ type: 'item', label: 'Change HP of 2 tokens…' });
+    expect(selectionResourceEntry(store, [a!, b!], DEFINITIONS, open)).toMatchObject({ type: 'item', label: 'Change HP of 2 tokens' });
     store.getState().updateToken(b!, { resources: { hp: { current: 5, max: 5 }, stress: { current: 0, max: 3 } } });
     const several = selectionResourceEntry(store, [a!, b!], DEFINITIONS, open);
     expect(several).toMatchObject({ type: 'submenu', label: 'Change values of 2 tokens' });
@@ -96,7 +96,7 @@ describe('one change for the resource of every selected token', () => {
     });
     render(<ContextMenuProvider><div /></ContextMenuProvider>);
     act(() => openContextMenuGlobal([entry!], { x: 10, y: 10 }));
-    const item = await screen.findByRole('menuitem', { name: 'Change HP of 2 tokens…' });
+    const item = await screen.findByRole('menuitem', { name: 'Change HP of 2 tokens' });
     act(() => { item.focus(); fireEvent.keyDown(item, { key: 'Enter' }); });
 
     // The field keeps focus once the menu has let it go, so the change is typed at once
@@ -114,6 +114,7 @@ describe('one change for the resource of every selected token', () => {
     input.value = '8';
     enter();
     expect(input.hasAttribute('aria-invalid')).toBe(true);
+    expect(document.querySelector('.atlas-token-value-editor__hint')?.textContent).toBe('Start with − or +');
     expect([hpOf(store, a!), hpOf(store, b!)]).toEqual([30, 12]);
 
     input.value = '-9/2-4';
@@ -145,7 +146,7 @@ describe('one change for the resource of every selected token', () => {
 
   it('changes a player character\'s other tokens and the campaign\'s value with it, in the same step', () => {
     const { store, history } = scene();
-    new PartyReconciler(store).setContext({ campaignId: 'c', characterOf: (token) => (token.assetId === 'pc' ? 'pc' : null) });
+    new PartyReconciler(store).setContext({ campaignId: 'c', characterOf: (token) => (token.assetId === 'pc' ? 'pc' : null), resourceRules: () => collectionOnly(DEFINITIONS) });
     const [ayla, aylaElsewhere, goblin] = store.getState().addTokens([
       creature(0, { hp: { current: 20, max: 20 } }, { assetId: 'pc' }),
       creature(70, { hp: { current: 20, max: 20 } }, { assetId: 'pc' }),

@@ -1,57 +1,75 @@
-import { Container, Graphics, Text } from 'pixi.js';
-import { resourceColor } from '../../../resources/resourceColors';
+import { Container, Graphics, type Text, type Ticker } from 'pixi.js';
 import type { VisibleResource } from '../../../resources/resourceTypes';
-import { RESOURCE_NUMBER_SCALE, RESOURCE_NUMBER_STYLE } from '../../ResourceBarLabel';
-import { destroyTree } from '../../utils/destroyTree';
-import { BAR_LOOK, colorNumber } from './ResourceBarView';
-import { WHEEL_SIZE, WHEEL_START, wheelGauge, type WheelGauge } from './wheelGeometry';
+import { createResourceNumber, inkNumber, NUMBER_BEAT, RESOURCE_NUMBER_SCALE } from '../../ResourceBarLabel';
 import { batched } from '../../utils/batchedGraphics';
+import { canvasGrooveColor, canvasSurfaceColors } from '../../utils/canvasBadgeColors';
+import { destroyTree } from '../../utils/destroyTree';
+import { drawRaisedDisc, drawRing } from '../../utils/uiParts';
+import { GaugeFill } from './GaugeFill';
+import { gaugeColor, gaugeEndMark, gaugeKeyColor, gaugeLostColor, gaugeShellInk, GAUGE_LOOK } from './gaugeLook';
+import { WHEEL_SIZE, WHEEL_START, wheelGauge, type WheelGauge } from './wheelGeometry';
 
+/** The ring gauge lies inside the rim, its well a groove round the number. */
+const WELL_RADIUS = WHEEL_SIZE / 2 - GAUGE_LOOK.rim;
 /** Width of the ring gauge, in UI units. */
-const RING_WIDTH = 3;
-/** The ring is set in from the border as a bar's fill is. */
-const RING_RADIUS = WHEEL_SIZE / 2 - BAR_LOOK.border / 2 - BAR_LOOK.fillInset - RING_WIDTH / 2;
-/** Width of the line between two segments, in UI units. */
-const TICK_WIDTH = 0.8;
-/**
- * PIXI builds a curve from a number of straight pieces that follows its radius in local
- * units, so a small circle scaled up on screen shows its corners. The wheel is drawn this
- * many times larger and scaled down again.
- */
-const DRAW_SCALE = 16;
-/** Characters that fit across the ring's hole at full size. */
-const FULL_SIZE_CHARACTERS = 2;
+const RING_WIDTH = 2.1;
+/** A value without a maximum has no gauge: a thin ring in its colour says whose it is. */
+const KEY_RING = { width: 1, inset: 0.6 } as const;
+/** Width the number may take in the ring's middle, and about what one digit of it takes, in UI units. */
+const NUMBER_ROOM = 11.8;
+const DIGIT_WIDTH = 3.5;
+const TURN = Math.PI * 2;
 
 /**
- * One resource as a wheel, in the bars' look: their border and dark track, a ring gauge
- * filled flat in the resource's colour, and the current value in its middle.
+ * One resource as a wheel in the gauges' look: a ring gauge filled flat in the resource's colour, and
+ * the current value in its middle, on the theme's own face.
  */
 export class ResourceWheelView {
   readonly view = new Container();
-  private readonly ring = batched(new Graphics());
-  private readonly text = new Text({ text: '', resolution: 3, style: RESOURCE_NUMBER_STYLE });
-  private drawn = '';
+  /** The rim, the well and the empty ring. */
+  private readonly base = batched(new Graphics());
+  private readonly fill: GaugeFill;
+  /** The lines between points. */
+  private readonly divisions = batched(new Graphics());
+  private readonly text: Text = createResourceNumber();
+  /** The number's scale at rest, which its beat starts from. */
+  private textScale = RESOURCE_NUMBER_SCALE;
+  private numberShare = 1;
+  private points = 0;
+  private drawnBase = '';
+  private drawnDivisions = '';
 
-  constructor() {
-    this.ring.scale.set(1 / DRAW_SCALE);
+  constructor(ticker: Ticker | null) {
+    this.fill = new GaugeFill((g, from, to, color, alpha, thickness = 1) => drawRing(g, WELL_RADIUS - (RING_WIDTH * (1 - thickness)) / 2, RING_WIDTH * thickness, color, WHEEL_START + from * TURN, to - from, alpha),
+      (g, from, to, color, alpha) => this.drawShells(g, from, to, gaugeShellInk(color), alpha), ticker, (beat) => this.text.scale.set(this.textScale * this.numberShare * (1 + NUMBER_BEAT * beat)));
+    batched(this.fill.view);
     this.text.anchor.set(0.5);
-    this.view.addChild(this.ring, this.text);
+    this.view.addChild(this.base, this.fill.view, this.divisions, this.text);
   }
 
-  /** Shows `resource` centred on (`x`, `y`). */
-  update({ definition, value }: VisibleResource, x: number, y: number): void {
+  /** Shows `resource` centred on (`x`, `y`); `animate` moves the gauge there from what it shows. */
+  update({ definition, value }: VisibleResource, x: number, y: number, animate: boolean): void {
     this.view.position.set(x, y);
     const fixed = definition.direction === 'static';
     const label = String(fixed ? value.max : value.current);
+    this.textScale = RESOURCE_NUMBER_SCALE * Math.min(1, NUMBER_ROOM / (DIGIT_WIDTH * label.length));
     if (this.text.text !== label) this.text.text = label;
-    this.text.scale.set(RESOURCE_NUMBER_SCALE * Math.min(1, FULL_SIZE_CHARACTERS / label.length));
+    inkNumber(this.text);
+    this.text.scale.set(this.textScale * this.numberShare);
+    const color = gaugeColor(definition, value);
+    this.drawBase(fixed ? color : null);
+    this.fill.view.visible = !fixed;
+    const gauge: WheelGauge = (fixed ? null : wheelGauge(value)) ?? { share: 0, end: 0, ticks: [] };
+    this.points = gauge.ticks.length;
+    this.drawDivisions(gauge.ticks);
+    this.fill.set({ share: gauge.share, color, lost: gaugeLostColor(definition), points: this.points > 0, endMark: this.points > 0 ? null : gaugeEndMark(color) }, animate);
+  }
 
-    const color = resourceColor(definition, value);
-    const key = `${color}|${value.current}|${value.max}|${definition.direction}`;
-    if (key === this.drawn) return;
-    this.drawn = key;
-    // A static value is a whole ring around its number: nothing of it is spent, and it has no points to divide
-    this.draw(colorNumber(color), fixed ? { share: 1, end: 0, ticks: [] } : wheelGauge(value));
+  /** Writes its number at `share` of its size: beside a finger's panel the wheel grows, its number less, so hit points stay the loudest. */
+  setNumberShare(share: number): void {
+    if (this.numberShare === share) return;
+    this.numberShare = share;
+    this.text.scale.set(this.textScale * share);
   }
 
   setResolution(resolution: number): void {
@@ -59,36 +77,42 @@ export class ResourceWheelView {
   }
 
   destroy(): void {
+    this.fill.destroy();
     destroyTree(this.view);
   }
 
-  private draw(color: number, gauge: WheelGauge | null): void {
-    const outer = (WHEEL_SIZE / 2) * DRAW_SCALE;
-    const border = BAR_LOOK.border * DRAW_SCALE;
-    const radius = RING_RADIUS * DRAW_SCALE;
-    const width = RING_WIDTH * DRAW_SCALE;
-    // Border and track as on a bar: the track covers the inner half of the border's stroke
-    this.ring.clear()
-      .circle(0, 0, outer).stroke({ width: border, color: BAR_LOOK.borderColor })
-      .circle(0, 0, outer - border / 2).fill({ color: BAR_LOOK.trackColor })
-      .circle(0, 0, radius).stroke({ width, color: BAR_LOOK.tickColor, alpha: BAR_LOOK.tickAlpha });
+  /** The rim and the empty ring, or only a thin ring in `key`'s colour for a value that has no maximum. */
+  private drawBase(key: number | null): void {
+    const { face, border } = canvasSurfaceColors();
+    const groove = canvasGrooveColor();
+    const drawn = `${key}|${face}|${border}|${groove}`;
+    if (drawn === this.drawnBase) return;
+    this.drawnBase = drawn;
+    this.base.clear();
+    drawRaisedDisc(this.base, WHEEL_SIZE / 2);
+    if (key === null) drawRing(this.base, WELL_RADIUS, RING_WIDTH, groove);
+    else drawRing(this.base, WELL_RADIUS - KEY_RING.inset, KEY_RING.width, gaugeKeyColor(key));
+  }
 
-    if (!gauge) return;
-    if (gauge.share >= 1) {
-      // A full ring is a circle: an arc that ends where it began leaves a seam
-      this.ring.circle(0, 0, radius).stroke({ width, color });
-    } else if (gauge.share > 0) {
-      this.ring
-        .moveTo(Math.cos(WHEEL_START) * radius, Math.sin(WHEEL_START) * radius)
-        .arc(0, 0, radius, WHEEL_START, gauge.end)
-        .stroke({ width, color, cap: 'butt' });
-    }
-    for (const angle of gauge.ticks) {
+  /** The empty shells of the points between two shares: what was just spent. */
+  private drawShells(g: Graphics, from: number, to: number, color: number, alpha: number): void {
+    drawRing(g, WELL_RADIUS - 0.2, 0.6, color, WHEEL_START + from * TURN, to - from, alpha);
+    drawRing(g, WELL_RADIUS - RING_WIDTH + 0.8, 0.6, color, WHEEL_START + from * TURN, to - from, alpha);
+  }
+
+  /** The gaps between the points, at `angles`. */
+  private drawDivisions(angles: readonly number[]): void {
+    const color = canvasSurfaceColors().face;
+    const key = `${angles.length}|${color}`;
+    if (key === this.drawnDivisions) return;
+    this.drawnDivisions = key;
+    this.divisions.clear();
+    for (const angle of angles) {
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-      this.ring
-        .moveTo(cos * (radius - width / 2), sin * (radius - width / 2))
-        .lineTo(cos * (radius + width / 2), sin * (radius + width / 2))
-        .stroke({ width: TICK_WIDTH * DRAW_SCALE, color: BAR_LOOK.trackColor, cap: 'butt' });
+      this.divisions
+        .moveTo(cos * (WELL_RADIUS - RING_WIDTH - 0.1), sin * (WELL_RADIUS - RING_WIDTH - 0.1))
+        .lineTo(cos * (WELL_RADIUS + 0.1), sin * (WELL_RADIUS + 0.1))
+        .stroke({ width: GAUGE_LOOK.division, color, cap: 'butt' });
     }
   }
 }

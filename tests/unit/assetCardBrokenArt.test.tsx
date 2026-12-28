@@ -23,6 +23,20 @@ function renderCard(asset: AnyAsset): AssetCardHandlers {
 const art = (): HTMLImageElement | null => document.querySelector('.atlas-asset-card-thumb img');
 const letter = (): string | null => document.querySelector('.atlas-asset-card-thumb .atlas-asset-placeholder-icon')?.textContent ?? null;
 
+describe('token card artwork', () => {
+  it.each([true, false])('keeps the ring full size with art over it, thumbnail pending %s', (thumbnailPending) => {
+    renderCard({
+      id: 'bear', name: 'Bear', type: 'tokens', imageUrl: 'bear.webp', thumbnailUrl: 'thumb.webp', thumbnailPending, modifiedAt: 0,
+      look: { art: { picture: 'whole.webp', scale: 1.5, x: 0, y: 0 }, over: 'top' },
+    });
+
+    const portrait = document.querySelector<HTMLElement>('.atlas-asset-card-thumb .atlas-token-portrait')!;
+    expect(portrait.querySelector('.atlas-token-ring')).not.toBeNull();
+    expect(portrait.style.getPropertyValue('--atlas-look-ring')).toBe('');
+    expect(portrait.style.getPropertyValue('--atlas-look-over')).toBe('-25% -25% -25% -25%');
+  });
+});
+
 describe('a card whose picture fails to load', () => {
   it('shows a token the letter placeholder in place of an empty ring, and waits for nothing', () => {
     const handlers = renderCard({ id: 'wolf', name: 'Wolf', type: 'tokens', imageUrl: 'app://local/wolf.webp', thumbnailUrl: 'app://local/thumbnails/wolf.webp', modifiedAt: 0 });

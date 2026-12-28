@@ -192,7 +192,7 @@ export function TemplateGallery({ app, doc, roles, systemTemplateIds, onUse, onC
           {candidates.length > 0 && <UseForField roles={candidates} value={roleOf(pick)} onChange={setUseFor} layer={layer} />}
           <Button type="button" variant="outline" size="sm" onClick={onClose}>{t('statblockEditor.cancel')}</Button>
           {moving && (
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={move}>{moveLabel(statblockCount(moving.statblocks))}…</Button>
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={move}>{moveLabel(statblockCount(moving.statblocks))}</Button>
           )}
           <Button type="button" variant="default" size="sm" disabled={!pick || busy} onClick={() => use()}>
             {busy ? t('statblockEditor.creating') : t('statblockEditor.useTemplate')}

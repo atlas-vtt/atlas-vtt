@@ -6,6 +6,7 @@ import type { Point } from '../../../types/visionTypes';
 import type { SceneState } from '../atlasView.ts';
 import { levelObjects } from '../../../levels/levelObjects';
 import { sentPinFace } from './sentPinFace.ts';
+import { sentPinName } from './sentPinName.ts';
 
 /** A readable pin players see now: the GM's pin, the place they see it at and the alias they know it by. */
 export interface ListedPin {
@@ -28,8 +29,8 @@ export const isReadablePin = (pin: NotePin): boolean => pin.readable === true &&
 /**
  * The readable pins of the shared scene, as players may know them: only where their picture shows
  * the map now (`PlayersPerception.places`), each under an alias of its own that stays while the scene
- * is shared. Nothing of a pin's note is sent: its place, its icon and the log
- * entry of whoever found it.
+ * is shared. Nothing of a pin's note is sent: its place, its icon, the name the GM's map shows under it
+ * and the log entry of whoever found it.
  */
 export class ReadablePins {
   private readonly aliases = new Map<string, string>();
@@ -53,11 +54,11 @@ export class ReadablePins {
       .map(({ pin, place }) => ({ pin, place, alias: this.alias(pin.id) }));
   }
 
-  /** The pins as players are sent them, each with the entry of the log that tells who found it. */
-  shared(listed: readonly ListedPin[], found: (pinId: string) => string | null): SharedPin[] {
-    return listed.map(({ pin, place, alias }) => {
-      return { id: alias, x: place.x, y: place.y, ...sentPinFace(pin), found: found(pin.id) };
-    });
+  /** The pins as players are sent them, each with the entry of the log that tells who found it, and a tick then where `ticks`. */
+  shared(listed: readonly ListedPin[], found: (pinId: string) => string | null, ticks = true): SharedPin[] {
+    return listed.map(({ pin, place, alias }) => (
+      { id: alias, x: place.x, y: place.y, ...sentPinFace(pin), ...sentPinName(pin), ...(!ticks && { unmarked: true as const }), found: found(pin.id) }
+    ));
   }
 
   private alias(pinId: string): string {

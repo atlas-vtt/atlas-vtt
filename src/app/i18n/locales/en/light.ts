@@ -2,7 +2,7 @@ import type { Message } from '../../types';
 
 export const light = {
   'light.previewFailed': 'Could not play the sound preview',
-  'light.configure': 'Configure light…',
+  'light.configure': 'Configure light',
   'light.delete': 'Delete light',
   'light.turnOn': 'Turn on',
   'light.turnOff': 'Turn off',
@@ -49,7 +49,7 @@ export const light = {
   'light.zone': 'Light zone',
   'light.zoneTime': 'Time of day in the zone',
   'light.zoneName': 'Name',
-  'light.zoneNamePlaceholder': 'Cave, lit hall…',
+  'light.zoneNamePlaceholder': 'Cave, lit hall',
   'light.zonesFull': { one: 'A map can have {count} light zone. Delete one to draw another.', other: 'A map can have {count} light zones. Delete one to draw another.' },
   'light.unavailable': 'Dynamic lighting could not run on this graphics device. Atlas shows line of sight without light and shadow.',
   'light.unavailableRetry': 'Dynamic lighting could not run on this graphics device. Atlas shows line of sight without light and shadow. Switch dynamic lighting off and on to try again.',

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Ticker } from 'pixi.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../src/app/storeFactory';
 import { DragRuler } from '../../src/app/pixi/token-renderer/DragRuler';
@@ -30,10 +31,11 @@ interface Table {
   moved: (tokenId: string) => number;
   steps: () => number;
   controller: InteractionController;
+  ruler: DragRuler;
 }
 
 /** The tokens a (0, 0) and b (0, 2) in a fight whose turn a holds, dragged through the real controller and ruler. */
-function table(rules: MovementRules, options: { shown?: boolean; fight?: boolean } = {}): Table {
+function table(rules: MovementRules, options: { shown?: boolean; fight?: boolean; ticker?: Ticker } = {}): Table {
   const store = createViewAtlasStore(createInMemoryApp().app, `drag-movement-${Math.random()}`);
   store.setState({ persistenceEnabled: false, activeTool: 'select', objects: { ...store.getState().objects, tokens: { a: token('a', 0, 0), b: token('b', 0, 2) } } });
   for (const id of ['a', 'b']) store.getState().addToInitiative({ tokenId: id, name: id, initiative: id === 'a' ? 20 : 10, initiativeModifier: 0, imagePath: '', isNPC: true });
@@ -46,7 +48,7 @@ function table(rules: MovementRules, options: { shown?: boolean; fight?: boolean
     off: (name: string) => handlers.delete(name),
     toWorld: (point: { x: number; y: number }) => point,
     plugins: { pause: vi.fn(), resume: vi.fn() },
-    options: { events: { domElement: document.body.createEl('canvas') } },
+    options: { events: { domElement: document.body.createEl('canvas') }, ...(options.ticker && { ticker: options.ticker }) },
   };
   const gridSystem = {
     getOptions: () => ({ type: 'square', size: CELL, offsetX: 0, offsetY: 0 }),
@@ -59,10 +61,11 @@ function table(rules: MovementRules, options: { shown?: boolean; fight?: boolean
   });
   const draw = vi.fn();
   const view = { draw, clear: vi.fn(), dissolve: vi.fn(), destroy: vi.fn(), layers: [] };
-  controller.setDragRuler(new DragRuler(
+  const ruler = new DragRuler(
     view as unknown as DragRulerView, gridSystem as never, store, () => FEET, () => true, () => options.shown ?? true,
     { rules: () => rules, speedOf: (dragged) => (typeof dragged.speed === 'number' ? dragged.speed : null) },
-  ));
+  );
+  controller.setDragRuler(ruler);
 
   let from = { x: 0, y: 0 };
   const press = (tokenId: string): void => {
@@ -73,7 +76,7 @@ function table(rules: MovementRules, options: { shown?: boolean; fight?: boolean
   const moveTo = (point: { x: number; y: number }): void => handlers.get('pointermove')?.({ global: point });
   const release = (point: { x: number; y: number }): void => handlers.get('pointerup')?.({ global: point });
   return {
-    store, draw, press, moveTo, release, controller,
+    store, draw, press, moveTo, release, controller, ruler,
     drag: (tokenId, cols, rows = 0) => {
       press(tokenId);
       const to = { x: from.x + cols * CELL, y: from.y + rows * CELL };
@@ -86,6 +89,58 @@ function table(rules: MovementRules, options: { shown?: boolean; fight?: boolean
 }
 
 const counting: MovementRules = { steps: [MOVE, DASH], countPerTurn: true };
+
+/** A canvas ticker that runs, and whose frames come only from `frame`. */
+function framesByHand(): { ticker: Ticker; frame: () => void } {
+  const ticker = new Ticker();
+  ticker.started = true;
+  let now = performance.now();
+  return { ticker, frame: () => ticker.update((now += 100)) };
+}
+
+const space = (): boolean => window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+
+describe('a drag between two frames', () => {
+  it('tells of no place the token is not drawn at yet: its ruler, which players get, waits for the frame', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1).stubGlobal('cancelAnimationFrame', () => undefined);
+    const { ticker, frame } = framesByHand();
+    const { store, press, moveTo, ruler } = table(counting, { ticker });
+    const at = (): { x: number; y: number } => { const { x, y } = store.getState().objects.tokens.a!; return { x, y }; };
+    press('a');
+    moveTo(center(1, 0));
+    expect([at(), ruler.path()]).toEqual([center(0, 0), null]);
+    frame();
+    expect([at(), ruler.path()?.points]).toEqual([center(1, 0), [center(0, 0), center(1, 0)]]);
+    moveTo(center(4, 0));
+    space();
+    moveTo(center(4, 2));
+    expect([at(), ruler.path()?.points]).toEqual([center(1, 0), [center(0, 0), center(1, 0)]]);
+    frame();
+    expect([at(), ruler.path()?.points]).toEqual([center(4, 2), [center(0, 0), center(4, 0), center(4, 2)]]);
+  });
+
+  it('measures every corner of a drag let go before its first frame, and undoes it in one step', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1).stubGlobal('cancelAnimationFrame', () => undefined);
+    const { press, moveTo, release, moved, steps } = table(counting, { ticker: framesByHand().ticker });
+    press('a');
+    moveTo(center(2, 0));
+    space();
+    moveTo(center(2, 2));
+    release(center(2, 2));
+    expect([moved('a'), steps()]).toEqual([20, 1]);
+  });
+
+  it('keeps the last move of a view that goes before the frame', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1).stubGlobal('cancelAnimationFrame', () => undefined);
+    const { store, press, moveTo, controller, steps } = table(counting, { ticker: framesByHand().ticker });
+    press('a');
+    moveTo(center(2, 2));
+    controller.showLastMove();
+    controller.destroyAll();
+    expect(store.getState().objects.tokens.a).toMatchObject(center(2, 2));
+    expect(steps()).toBe(1);
+  });
+});
 
 describe('what a dropped token moved in its turn', () => {
   afterEach(() => {
@@ -177,5 +232,44 @@ describe('what a dropped token moved in its turn', () => {
     idle.drag('a', 3);
     expect(idle.store.getState().turnMoves).toEqual({});
     expect(idle.steps()).toBe(1);
+  });
+});
+
+describe('a token that follows the one the GM drags', () => {
+  /** b walks behind a; stairs to an upper level lie in column 4 of row 0, where b ends when a goes to column 5. */
+  function followed(countPerTurn = true): Table {
+    const made = table({ steps: [MOVE, DASH], countPerTurn });
+    made.store.setState((draft) => {
+      draft.levels = [
+        { id: 'ground', name: 'Ground', elevation: { bottom: 0, top: 10 }, background: null },
+        { id: 'upper', name: 'Upper', elevation: { bottom: 10, top: 20 }, background: null },
+      ];
+      draft.objects.levelLinks = { stairs: { id: 'stairs', kind: 'level-link', levels: ['ground', 'upper'], polygon: [{ x: 280, y: 0 }, { x: 350, y: 0 }, { x: 350, y: 70 }, { x: 280, y: 70 }] } };
+      draft.objects.tokens.b!.follows = 'a';
+    });
+    getHistoryStore(made.store)!.getState().clear();
+    return made;
+  }
+
+  it('comes along in the drop\'s undo step, takes no stairs, and what it walks counts for its own turn', () => {
+    const made = followed();
+    made.drag('a', 5);
+    const { a, b } = made.store.getState().objects.tokens;
+    expect([b?.x, b?.y, b?.level]).toEqual([center(4, 0).x, center(4, 0).y, undefined]);
+    expect(b!.layer).toBeLessThan(a!.layer!);
+    expect([made.moved('a'), made.moved('b')]).toEqual([25, 30]);
+    expect(made.steps()).toBe(1);
+    getHistoryStore(made.store)!.getState().undo();
+    expect([made.store.getState().objects.tokens.b?.y, made.moved('b')]).toEqual([center(0, 2).y, 0]);
+    const uncounted = followed(false);
+    uncounted.drag('a', 5);
+    expect(uncounted.moved('b')).toBe(0);
+  });
+
+  it('stays on its level when its leader goes up the stairs', () => {
+    const made = followed();
+    made.drag('a', 4);
+    const { a, b } = made.store.getState().objects.tokens;
+    expect([a?.level, b?.level, b?.x]).toEqual(['upper', undefined, center(3, 0).x]);
   });
 });

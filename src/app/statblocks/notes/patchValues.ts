@@ -9,6 +9,14 @@ export interface PatchedValues {
   conflicts: NotePatch[];
 }
 
+/** The values with a patch in, the same where it changes nothing; null where it, or one of its group, does not apply. */
+function patchedValues(values: FrontmatterModel, patch: NotePatch): FrontmatterModel | null {
+  if (patch.op === 'all') return patch.patches.reduce<FrontmatterModel | null>((held, each) => (held === null ? null : patchedValues(held, each)), values);
+  const plan = planPatch(values, patch);
+  if (plan.kind === 'conflict') return null;
+  return plan.kind === 'unchanged' ? values : plan.model;
+}
+
 /**
  * Applies patches to values held in memory as `applyFrontmatterPatches` applies them to a note: a
  * patch whose goal already holds counts as applied, one whose base no longer holds is a conflict and
@@ -19,13 +27,12 @@ export function patchValues(values: FrontmatterModel, patches: readonly NotePatc
   const applied: NotePatch[] = [];
   const conflicts: NotePatch[] = [];
   for (const patch of patches) {
-    const plan = planPatch(current, patch);
-    if (plan.kind === 'conflict') {
-      conflicts.push(patch);
-      continue;
+    const next = patchedValues(current, patch);
+    if (next === null) conflicts.push(patch);
+    else {
+      applied.push(patch);
+      current = next;
     }
-    applied.push(patch);
-    if (plan.kind !== 'unchanged') current = plan.model;
   }
   return { values: current, applied, conflicts };
 }

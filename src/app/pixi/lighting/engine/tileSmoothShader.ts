@@ -40,9 +40,9 @@ float sum;
 float weights;
 
 void tap(ivec2 offset, float q, float weight) {
-  float w = q < reach2 ? weight : 0.0;
-  sum += w * texelFetch(uRaw, clamp(here + offset, ivec2(0), last), 0).r;
-  weights += w;
+  if (q >= reach2) return;
+  sum += weight * texelFetch(uRaw, clamp(here + offset, ivec2(0), last), 0).r;
+  weights += weight;
 }
 
 void main() {
@@ -52,6 +52,7 @@ void main() {
   float reach = c / uTexel;
   reach2 = reach * max(reach, 0.0);
   sum = texelFetch(uRaw, here, 0).r;
+  if (reach2 <= 1.0) { finalColor = vec4(sum, 0.0, 0.0, 1.0); return; }
   weights = 1.0;
 ${smoothTaps()}
   finalColor = vec4(sum / weights, 0.0, 0.0, 1.0);

@@ -3,6 +3,7 @@ import type { ResourceDefinition } from '../../../resources/resourceTypes';
 import type { ShownRollToken } from '../../../services/playerRollSource';
 import type { TokenEntity } from '../../../types';
 import { playable, type PlayerTokenSource, type SceneState } from '../atlasView.ts';
+import type { BookCharacter } from '../../protocol/index.ts';
 import type { TokenRules } from '../tokenUI.ts';
 import { NO_COLLECTION } from './bookStore.ts';
 
@@ -18,6 +19,14 @@ export interface BookScene {
   shown(tokenIds: readonly string[]): ReadonlyMap<string, ShownRollToken>;
   /** The GM id of a token by the id players know it by in the list of `scene` (the shared scene's id), while that list is the last they were sent. */
   listedToken(scene: string, alias: string): string | undefined;
+  /** The id players know a token of the scene by, the same on every floor. */
+  playersId?(tokenId: string): string;
+}
+
+/** What a sheet says of the token it is read from (`BookCharacter.token`): the id players know it by while their frame shows it, else none. */
+export function tokenForPlayers(scene: BookScene | null, tokenId: string): Pick<BookCharacter, 'token'> {
+  if (scene === null || scene.tokens[tokenId] === undefined || !scene.shown([tokenId]).has(tokenId)) return { token: null };
+  return scene.playersId === undefined ? {} : { token: scene.playersId(tokenId) };
 }
 
 /**
@@ -38,7 +47,7 @@ function collectionOf(collections: CollectionLookup | null, mapPath: string): st
  * as they were.
  */
 export function bookSceneOf(
-  state: SceneState, source: PlayerTokenSource | null, rules: TokenRules | null, collections: CollectionLookup | null, listedToken: BookScene['listedToken'],
+  state: SceneState, source: PlayerTokenSource | null, rules: TokenRules | null, collections: CollectionLookup | null, { listedToken, playersId }: Pick<BookScene, 'listedToken' | 'playersId'>,
 ): BookScene | null {
   const { mapPath } = state;
   if (!playable(state) || mapPath === null || source === null) return null;
@@ -51,5 +60,6 @@ export function bookSceneOf(
     resources: rules?.resources ?? [],
     shown: (tokenIds) => (tokenIds.length === 0 ? new Map() : source.playerRollTokens(mapPath, tokenIds)),
     listedToken,
+    ...(playersId !== undefined && { playersId }),
   };
 }

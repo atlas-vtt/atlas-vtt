@@ -7,10 +7,6 @@ import { drawScene, type DrawScene } from '../../helpers/drawScene';
 
 const openContextMenuGlobal = vi.hoisted(() => vi.fn<(entries: ContextMenuEntry[], at: { x: number; y: number }) => boolean>(() => true));
 vi.mock('../../../src/app/react/root/ContextMenuContext', () => ({ openContextMenuGlobal }));
-vi.mock('../../../src/app/pixi/rotateHandleLook', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/app/pixi/rotateHandleLook')>()),
-  rotateIconTexture: () => new Promise(() => undefined),
-}));
 // The device's pointer: the test's to change.
 const device = vi.hoisted(() => ({ coarse: false }));
 vi.mock('../../../src/app/platform/deviceProfile', async (original) => {

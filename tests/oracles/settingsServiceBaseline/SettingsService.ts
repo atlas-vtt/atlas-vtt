@@ -436,15 +436,17 @@ export class SettingsService {
     return {
       banner: this.settings.initiativeBanner !== false,
       movesOnTurn: this.settings.initiativeMovesOnTurn === true,
+      playersRoll: this.settings.initiativePlayersRoll !== false,
     };
   }
 
   setInitiativeTurnOptions(changes: Partial<InitiativeTurnOptions>): void {
     const next = { ...this.initiativeTurnOptions(), ...changes };
     const current = this.initiativeTurnOptions();
-    if (next.banner === current.banner && next.movesOnTurn === current.movesOnTurn) return;
+    if (next.banner === current.banner && next.movesOnTurn === current.movesOnTurn && next.playersRoll === current.playersRoll) return;
     this.settings.initiativeBanner = next.banner;
     this.settings.initiativeMovesOnTurn = next.movesOnTurn;
+    this.settings.initiativePlayersRoll = next.playersRoll;
     this.commit();
   }
 

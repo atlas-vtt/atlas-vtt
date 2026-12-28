@@ -5,10 +5,12 @@ import { CampaignPlay } from '../../src/app/campaigns/campaignPlay';
 import { CharacterFiles } from '../../src/app/campaigns/partyValues/CharacterFiles';
 import { partyKey } from '../../src/app/campaigns/partyValues/partyKeys';
 import { PartySync } from '../../src/app/campaigns/partyValues/PartySync';
+import type { ResourceRules } from '../../src/app/resources/collectionResources';
 import { resourceUpdate } from '../../src/app/resources/resourceValues';
 import type { TokenAsset } from '../../src/app/services/AssetService';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../src/app/storeFactory';
 import type { TokenInput } from '../../src/app/types/viewState';
+import { collectionOnly, HP } from '../mocks/resourceFixtures';
 import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
 
 /** A campaign and the folder it lives in, as the party tests use them. */
@@ -21,14 +23,14 @@ export const campaignFile = (extra: Record<string, unknown> = {}): string =>
 
 /** Library tokens: two player characters (Ayla with a second form) and a monster. */
 export const LIBRARY = [
-  { id: 'pc-ayla', type: 'token', name: 'Ayla', imagePath: 'tokens/ayla.png', playerCharacter: true, statblockPath: 'Party/Ayla.md', createdAt: 1 },
+  { id: 'pc-ayla', type: 'token', collection: 'dungeon', name: 'Ayla', imagePath: 'tokens/ayla.png', playerCharacter: true, statblockPath: 'Party/Ayla.md', createdAt: 1 },
   // Another form of Ayla: a player character linking her note, made later
-  { id: 'pc-ayla-bear', type: 'token', name: 'Ayla (bear)', imagePath: 'tokens/ayla-bear.png', playerCharacter: true, statblockPath: 'Party/Ayla.md', createdAt: 2 },
-  { id: 'pc-bram', type: 'token', name: 'Bram', imagePath: 'tokens/bram.png', playerCharacter: true },
-  { id: 'goblin', type: 'token', name: 'Goblin', imagePath: 'tokens/goblin.png' },
+  { id: 'pc-ayla-bear', type: 'token', collection: 'dungeon', name: 'Ayla (bear)', imagePath: 'tokens/ayla-bear.png', playerCharacter: true, statblockPath: 'Party/Ayla.md', createdAt: 2 },
+  { id: 'pc-bram', type: 'token', collection: 'dungeon', name: 'Bram', imagePath: 'tokens/bram.png', playerCharacter: true },
+  { id: 'goblin', type: 'token', collection: 'dungeon', name: 'Goblin', imagePath: 'tokens/goblin.png' },
 ] as unknown as TokenAsset[];
 
-export const hpKey = (character: string): string => partyKey(CAMPAIGN, character, 'hp');
+export const hpKey = (character: string): string => partyKey({ campaignId: CAMPAIGN, characterId: character, resourceKey: 'hp', reading: 'drains:hp' });
 
 /** A token placed from a library token with the given hit points. */
 export const placed = (assetId: string, hp: number, x = 0): TokenInput => ({
@@ -47,21 +49,21 @@ export interface PartyDevice {
   openView(): ViewAtlasStore;
   /** Sets a token's hit points as the GM's edit. */
   setHp(store: ViewAtlasStore, tokenId: string, hp: number): void;
-  /** Settles once the sync has read the files. */
+  /** Settles once the sync has read the files and the library. */
   ready: Promise<void>;
   release(): void;
 }
 
-/** A device: its vault with the campaign, the campaign played, and the sync over it. */
-export function partyDevice(files: Record<string, string> = { [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile() }, playing: string | null = CAMPAIGN): PartyDevice {
+/** A device: its vault with the campaign, the campaign played, and the sync over it, which starts once `library` settled. */
+export function partyDevice(files: Record<string, string> = { [`${CAMPAIGN_FOLDER}/campaign.json`]: campaignFile() }, playing: string | null = CAMPAIGN, resourceRules: (mapPath: string | null) => ResourceRules = () => collectionOnly([HP]), tokens: () => readonly TokenAsset[] = () => LIBRARY, library: Promise<void> = Promise.resolve(), oneField: (statblockPath: string) => Promise<boolean> = async () => true): PartyDevice {
   const vault = createInMemoryApp({ files });
   const { app } = vault;
   const campaigns = CampaignFiles.open(app);
   const characters = new CharacterFiles(app);
   const play = CampaignPlay.forApp(app);
   if (playing !== null) play.play(playing);
-  const ready = campaigns.load().then(() => characters.load());
-  const sync = new PartySync({ app, campaigns, play, characters, tokens: () => LIBRARY, ready });
+  const ready = campaigns.load().then(() => Promise.all([characters.load(), library])).then(() => undefined);
+  const sync = new PartySync({ app, campaigns, play, characters, tokens, resourceRules, characterRules: () => resourceRules(null), oneField, ready });
   const stores: ViewAtlasStore[] = [];
   return {
     vault, campaigns, characters, sync, play, stores, ready,

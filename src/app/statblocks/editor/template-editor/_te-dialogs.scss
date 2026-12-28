@@ -14,12 +14,12 @@
     }
   }
 
-  // Dice rolls…: room for a set's facts on one line beside its dice.
+  // Dice rolls: room for a set's facts on one line beside its dice.
   .atlas-te-dialog.atlas-te-dice {
     width: 480px;
   }
 
-  // Dice rolls…: what the choice is for, in one muted line over the sets.
+  // Dice rolls: what the choice is for, in one muted line over the sets.
   .atlas-te-dice__intro {
     @include atlas-flex-row($spacing-xs);
     margin: 0;

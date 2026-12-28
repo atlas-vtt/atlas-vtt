@@ -14,6 +14,8 @@ export const QUEST_LIMITS = {
 /** A quest's id: 96 random bits in hex, as players' notes on it name it. */
 export const QUEST_ID = /^[0-9a-f]{24}$/;
 
+/** The longest link read of a property, in characters. */
+const MAX_LINK = 1000;
 const WHOLE_NUMBER = /^\d{1,10}$/;
 /** A link written into the property (`[[Name]]`, `[[Name|Shown]]`) names what it links to. */
 const LINK = /^\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]$/;
@@ -55,6 +57,20 @@ function rewardsOf(value: unknown): string[] {
   return rewards;
 }
 
+/** A quest's place among others: any number, also one written as text. */
+function orderOf(value: unknown): number | undefined {
+  const number = typeof value === 'string' && value.trim() !== '' ? Number(value.trim()) : value;
+  return typeof number === 'number' && Number.isFinite(number) ? number : undefined;
+}
+
+/** What a note links in a property: a link's target, or a note's name written plainly; null for none. */
+function linkedIn(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > MAX_LINK) return null;
+  const text = value.trim();
+  const target = (LINK.exec(text)?.[1] ?? text).trim();
+  return target === '' ? null : target;
+}
+
 /** The note's file as the vault knows it. */
 export interface QuestFile {
   readonly path: string;
@@ -76,6 +92,8 @@ export function readQuest(file: QuestFile, frontmatter: unknown): Quest | null {
   const kind = word(field(frontmatter, QUEST_PROPERTY.kind));
   const status = word(field(frontmatter, QUEST_PROPERTY.status));
   const experience = experienceOf(field(frontmatter, QUEST_PROPERTY.experience));
+  const order = orderOf(field(frontmatter, QUEST_PROPERTY.order));
+  const parent = linkedIn(field(frontmatter, QUEST_PROPERTY.parent));
   return {
     path: file.path,
     title: file.basename,
@@ -85,6 +103,8 @@ export function readQuest(file: QuestFile, frontmatter: unknown): Quest | null {
     status: oneOf<QuestStatus>(QUEST_STATUSES, status) ? status : 'open',
     ...(experience !== undefined && { experience }),
     rewards: rewardsOf(field(frontmatter, QUEST_PROPERTY.rewards) ?? []),
+    ...(order !== undefined && { order }),
+    ...(parent !== null && { parent }),
     created: file.created,
     modified: file.modified,
   };
@@ -93,8 +113,9 @@ export function readQuest(file: QuestFile, frontmatter: unknown): Quest | null {
 /** A quest's kind: a quest that names none waits beside the main quests. */
 export const questKind = (quest: Pick<Quest, 'kind'>): QuestKind => quest.kind ?? 'side';
 
-/** Main quests, then side quests; each by title. */
+/** The quests the GM put in an order by it, then main quests, then side quests; each by title. */
 export function byQuestOrder(a: Quest, b: Quest): number {
   const rank = (quest: Quest): number => (questKind(quest) === 'main' ? 0 : 1);
-  return rank(a) - rank(b) || a.title.localeCompare(b.title) || a.path.localeCompare(b.path);
+  const place = (quest: Quest): number => quest.order ?? Number.MAX_VALUE;
+  return place(a) - place(b) || rank(a) - rank(b) || a.title.localeCompare(b.title) || a.path.localeCompare(b.path);
 }

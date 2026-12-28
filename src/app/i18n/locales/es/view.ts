@@ -8,7 +8,7 @@ export const view: Translation = {
   'view.zoomIn': 'Acercar',
   'view.zoomOut': 'Alejar',
   'view.pathCopied': 'Ruta del archivo copiada al portapapeles',
-  'view.rename': 'Renombrar…',
+  'view.rename': 'Renombrar',
   'view.reveal': 'Mostrar en el explorador de archivos',
   'view.splitDown': 'Dividir hacia abajo',
   'view.splitRight': 'Dividir a la derecha',

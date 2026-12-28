@@ -95,8 +95,8 @@ describe('sending players to a camera', () => {
 
   it('jumps without glide time, under the curtain, to the camera they are on, or where they were shown nothing', () => {
     const at = { camera: { ...SEEN, frozen: FRAME_B, glide: null }, frozen: 'pinned', persist: true, moved: true };
-    expect(step(SEEN, { type: 'moveTo', camera: FRAME_B }, { glideMs: 0 })).toEqual(at);
-    expect(step(SEEN, { type: 'moveTo', camera: FRAME_B }, { curtained: true })).toEqual(at);
+    expect(step(SEEN, { type: 'moveTo', camera: FRAME_B }, { glideMs: 0 })).toEqual({ ...at, jump: true });
+    expect(step(SEEN, { type: 'moveTo', camera: FRAME_B }, { curtained: true })).toEqual({ ...at, jump: true });
     expect(step({ ...SEEN, frozen: FRAME_B }, { type: 'moveTo', camera: FRAME_B })).toEqual(at);
     expect(step(FOLLOWING, { type: 'moveTo', camera: FRAME_B }, { live: false }).camera).toEqual({ ...FOLLOWING, frozen: FRAME_B });
   });

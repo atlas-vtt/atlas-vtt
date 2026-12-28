@@ -1,4 +1,5 @@
 import { getDomHost } from '../../host/dom';
+import { textureCanvas } from './textureCanvas';
 export function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   h = h % 360;
   s /= 100;
@@ -88,6 +89,31 @@ function themeColor(variable: string, fallback: string): string {
   const color = !raw ? fallback : known?.raw === raw ? known.color : resolveCssColor(raw);
   resolvedThemeColors.set(variable, { raw, color, body: read });
   return color;
+}
+
+/** `color` as a number, whatever CSS writes it in: a mix or `oklch()` is painted and read back. Null where no canvas can paint it. */
+function paintedColor(color: string): number | null {
+  if (/^(#|rgba?\()/.test(color)) return cssColorToHexNumber(color);
+  const drawn = textureCanvas(1, 1);
+  if (!drawn) return null;
+  drawn.context.fillStyle = color;
+  drawn.context.fillRect(0, 0, 1, 1);
+  const [r = 0, g = 0, b = 0] = drawn.context.getImageData(0, 0, 1, 1).data;
+  return (r << 16) | (g << 8) | b;
+}
+
+const colorNumbers = new Map<string, number | null>();
+
+/** The colour the theme's `variable` names, opaque and as a number; `fallback` where it names none. */
+export function themeColorNumber(variable: string, fallback: number): number {
+  const color = typeof window === 'undefined' ? '' : themeColor(variable, '');
+  if (color === '') return fallback;
+  let number = colorNumbers.get(color);
+  if (number === undefined) {
+    number = paintedColor(color);
+    colorNumbers.set(color, number);
+  }
+  return number ?? fallback;
 }
 
 /** Obsidian's accent colour. Drags and measurements ask for it on every pointer move (`themeColor`). */

@@ -6,14 +6,16 @@ import { t } from '../../../../i18n';
 const KIND_OPTIONS: SegmentedOption<QuestKind>[] = QUEST_KINDS.map((kind) => ({ value: kind, label: t(`quest.kind.${kind}`) }));
 
 interface NewQuestFieldProps {
+  /** The kind it starts as; a main quest unless it is part of a side quest. */
+  initialKind?: QuestKind;
   onCreate: (title: string, kind: QuestKind) => void;
   onCancel: () => void;
 }
 
 /** Names a new quest in place and says whether it is a main or a side quest: Enter creates it, Escape cancels. */
-export function NewQuestField({ onCreate, onCancel }: NewQuestFieldProps): React.JSX.Element {
+export function NewQuestField({ initialKind = 'main', onCreate, onCancel }: NewQuestFieldProps): React.JSX.Element {
   const [title, setTitle] = useState('');
-  const [kind, setKind] = useState<QuestKind>('main');
+  const [kind, setKind] = useState<QuestKind>(initialKind);
   const labelId = useId();
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {

@@ -1,7 +1,9 @@
 import { BufferImageSource, Container, Graphics, Matrix, Mesh, MeshGeometry, RenderTexture, Sprite, Texture, type Renderer } from 'pixi.js';
 import type { TexelMask } from '../../levels/stackClip';
-import type { ExploredShapes } from '../../vision/exploredShapes';
-import { polygonBox } from '../../vision/polygonBounds';
+import { lightsForStamp, type ExploredShapes } from '../../vision/exploredShapes';
+import { litPolygons } from '../../vision/lightReach';
+import { boxesMeet, grownBox } from '../utils/shownView';
+import { polygonBox, reachBox } from '../../vision/polygonBounds';
 import type { Point } from '../../types/visionTypes';
 import type { Polygon } from '../../vision/visibility';
 import { destroyTree } from '../utils/destroyTree';
@@ -15,6 +17,36 @@ export interface TexelRegion {
   y: number;
   width: number;
   height: number;
+}
+
+/**
+ * Nothing outside the clip can paint a sample. Allow two memory texels for raster rounding
+ * and the eighth-pixel quantisation of reflection unions. Include the centre of every fan,
+ * even when a cone or a wall leaves it outside its polygon's bounds.
+ */
+export function clippedStamp(shapes: ExploredShapes, scale: number): ExploredShapes {
+  const sources = lightsForStamp(shapes);
+  if (!sources || !shapes.clip || !shapes.fans || shapes.within || shapes.ambient || shapes.except) return shapes;
+  const bounds = boundsOf(shapes.clip);
+  if (!bounds) return shapes;
+  for (const polygon of shapes.clip) {
+    const origin = shapes.fans.get(polygon);
+    if (!origin) return shapes;
+    bounds.minX = Math.min(bounds.minX, origin.x);
+    bounds.minY = Math.min(bounds.minY, origin.y);
+    bounds.maxX = Math.max(bounds.maxX, origin.x);
+    bounds.maxY = Math.max(bounds.maxY, origin.y);
+  }
+  const visible = grownBox(bounds, { world: 2 / scale });
+  const keep = sources.shining.filter((light) => {
+    if (light.parts || light.cone) return true;
+    const box = reachBox(light);
+    const { x, y } = light.origin;
+    if (x < box.minX || x > box.maxX || y < box.minY || y > box.maxY) return true;
+    return boxesMeet(box, visible);
+  });
+  if (keep.length === sources.shining.length) return shapes;
+  return { clip: shapes.clip, fans: shapes.fans, polygons: [...keep.flatMap(litPolygons), ...sources.inDarkness] };
 }
 
 /**
@@ -192,15 +224,20 @@ function keepShapes(kept: Map<Polygon, Container>, parent: Container, polygons: 
  */
 function shapeOf(polygon: Polygon, from: Point | undefined): Container {
   if (!from) return fillPolygons(new Graphics(), [polygon]);
-  const positions = new Float32Array(2 * (polygon.length + 1));
+  const n = polygon.length;
+  const positions = new Float32Array(2 * (n + 1));
   positions[0] = from.x;
   positions[1] = from.y;
-  polygon.forEach((p, i) => {
+  const indices = new Uint32Array(3 * n);
+  for (let i = 0; i < n; i++) {
+    const p = polygon[i]!;
     positions[2 + 2 * i] = p.x;
     positions[3 + 2 * i] = p.y;
-  });
-  const indices = new Uint32Array(3 * polygon.length);
-  for (let i = 0; i < polygon.length; i++) indices.set([0, i + 1, ((i + 1) % polygon.length) + 1], 3 * i);
+    const base = 3 * i;
+    indices[base] = 0;
+    indices[base + 1] = i + 1;
+    indices[base + 2] = i + 1 < n ? i + 2 : 1;
+  }
   return new Mesh({ geometry: new MeshGeometry({ positions, uvs: new Float32Array(positions.length), indices }), texture: Texture.WHITE });
 }
 

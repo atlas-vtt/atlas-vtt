@@ -97,30 +97,33 @@ export function parseBookSlots(value: unknown): BookSlots | null {
   return { hidden, own };
 }
 
-/** What is equipped where, or null for anything malformed: each slot and each item once. */
+/** What is equipped where, or null for no list. An entry that is malformed is left out: one bad one costs its own item its slot, and no page the whole book. */
 export function parseEquipped(value: unknown): Equipped[] | null {
-  if (!Array.isArray(value) || value.length > DEFAULT_SLOTS.length + MAX_OWN_SLOTS) return null;
-  const equipped: Equipped[] = [];
-  for (const entry of value as unknown[]) {
-    if (!isRecord(entry) || !isSlotId(entry.slot) || !isHexId(entry.item)) return null;
-    equipped.push({ slot: entry.slot, item: entry.item });
-  }
-  const unique = new Set(equipped.map(({ slot }) => slot)).size === equipped.length && new Set(equipped.map(({ item }) => item)).size === equipped.length;
-  return unique ? equipped : null;
+  if (!Array.isArray(value)) return null;
+  return value.flatMap((entry: unknown): Equipped[] => (isRecord(entry) && isSlotId(entry.slot) && isHexId(entry.item) ? [{ slot: entry.slot, item: entry.item }] : []));
 }
 
-/** What is equipped, kept only where the slot is shown and the item is in the book: an item whose slot went is back in the bag. */
+/**
+ * What is equipped, kept only where the slot is shown and the item is in the book: an item whose slot
+ * went is back in the bag. A slot holds one item and an item lies in one slot, whatever is handed in:
+ * the first word about either stands.
+ */
 export function settledEquipped(equipped: readonly Equipped[], slots: BookSlots, items: readonly { readonly id: string }[]): readonly Equipped[] {
-  const shown = new Set(shownSlots(slots).map(({ id }) => id));
-  const held = new Set(items.map(({ id }) => id));
-  const kept = equipped.filter(({ slot, item }) => shown.has(slot) && held.has(item));
+  const free = new Set(shownSlots(slots).map(({ id }) => id));
+  const unworn = new Set(items.map(({ id }) => id));
+  const kept = equipped.filter(({ slot, item }) => {
+    if (!free.has(slot) || !unworn.has(item)) return false;
+    free.delete(slot);
+    return unworn.delete(item);
+  });
   return kept.length === equipped.length ? equipped : kept;
 }
 
-/** A book without the item of `id`, which leaves the slot it lay in; null where the book does not hold it. */
-export function withoutItem<B extends { readonly items: readonly { readonly id: string }[]; readonly equipped: readonly Equipped[] }>(book: B, id: string): B | null {
-  if (!book.items.some((item) => item.id === id)) return null;
-  return { ...book, items: book.items.filter((item) => item.id !== id), equipped: book.equipped.filter((entry) => entry.item !== id) };
+/** A book without the items of `ids`, each out of the slot it lay in; null where the book holds none of them. */
+export function withoutItem<B extends { readonly items: readonly { readonly id: string }[]; readonly equipped: readonly Equipped[] }>(book: B, ...ids: readonly string[]): B | null {
+  const gone = new Set(ids);
+  const items = book.items.filter((item) => !gone.has(item.id));
+  return items.length === book.items.length ? null : { ...book, items, equipped: book.equipped.filter((entry) => !gone.has(entry.item)) };
 }
 
 /**

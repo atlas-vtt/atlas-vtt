@@ -61,7 +61,7 @@ describe('TrueScale panel', () => {
   it('fits the card with the dial and stores the fit with Done', () => {
     settings.setTvScreenSetup(KEY, { pxPerMm: 3, rotation: 90 });
     renderPanel();
-    fireEvent.click(screen.getByRole('button', { name: 'Measure the screen again…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Measure the screen again' }));
     expect(lastScreen()).toEqual({ kind: 'fit', pxPerMm: 3 });
     fireEvent.click(screen.getByRole('button', { name: 'Larger' }));
     const larger = lastScreen();
@@ -79,7 +79,7 @@ describe('TrueScale panel', () => {
 
   it('turns the TV back and clears its screen on Cancel', () => {
     renderPanel();
-    fireEvent.click(screen.getByRole('button', { name: 'Measure the screen…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Measure the screen' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Right' }));
     expect(settings.get('tableTvDevice').screens[KEY]?.rotation).toBe(90);
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));

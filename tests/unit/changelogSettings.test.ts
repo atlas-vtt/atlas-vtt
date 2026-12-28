@@ -34,7 +34,7 @@ describe('changelog settings integration', () => {
       },
       onChange(callback: (value: boolean) => void) { changed = callback; return toggle; },
     };
-    const section = changelogSettingsSection(settings as any, { open: vi.fn() } as any, '0.1.6', { available: () => null, isChecking: () => false, onChange: () => () => undefined } as any);
+    const section = changelogSettingsSection(settings as any, { service: { open: vi.fn() }, watch: {}, store: { getSnapshot: () => ({ parts: [] }) } } as any, '0.1.6');
     const cleanup = section.rows[3]!.render({ addToggle: (callback: (value: typeof toggle) => void) => callback(toggle) } as any);
     settings.set('showChangelogOnUpdate', false);
     expect(toggleValue).toBe(false);

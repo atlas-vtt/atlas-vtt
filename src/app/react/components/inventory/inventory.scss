@@ -1,0 +1,86 @@
+// Inventory: what a character or the party owns, as the GM keeps it. In the order of the players' page (purse, worn,
+// items) and with its pictures, on the surface it stands on and in the theme's own colours.
+
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+
+.atlas-vtt-plugin {
+  .atlas-inventory-whose {
+    @include atlas-flex-row($spacing-m);
+    flex-wrap: wrap;
+  }
+
+  .atlas-inventory-whose__choice {
+    flex: 0 1 auto;
+    align-items: center;
+    height: var(--input-height);
+
+    // As tall as the note's tabs across the row (`atlas-tab-button`).
+    .atlas-segmented__option {
+      height: max(#{$target-min}, calc(var(--input-height) - #{2 * $surface-inset}));
+      min-height: 0;
+      padding: 0 $spacing-m;
+    }
+  }
+
+  .atlas-inventory-whose__campaign {
+    min-width: 180px;
+  }
+
+  .atlas-inventory {
+    // How far a row's wash and a slot's reach out of the text line.
+    --atlas-inventory-outset: #{$spacing-s};
+    container: atlas-inventory / inline-size;
+    font-size: $font-ui-small;
+  }
+
+  .atlas-inventory__page,
+  .atlas-inventory__side {
+    @include atlas-flex-col($spacing-2xl);
+    min-width: 0;
+  }
+
+  // Wide, the purse and the slots stand beside the items, as on the players' page.
+  @container atlas-inventory (min-width: 900px) {
+    .atlas-inventory__page {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 0 $spacing-2xl * 1.5;
+      align-items: start;
+    }
+  }
+
+  // A heading, a fine rule from it to the end of the line, and there what belongs to the section.
+  .atlas-inventory__heading {
+    @include atlas-flex-row($spacing-m);
+    min-height: var(--input-height);
+    margin-block-end: $spacing-s;
+
+    h3 {
+      margin: 0;
+      font-family: var(--h4-font, inherit);
+      font-size: calc(#{$font-ui-medium} * 1.15);
+      font-weight: var(--h4-weight, #{$font-weight-semibold});
+      letter-spacing: var(--h4-letter-spacing, normal);
+      line-height: 1.3;
+      color: var(--text-normal);
+    }
+
+    &::after {
+      order: 1;
+      flex: 1;
+      height: $border-width-s;
+      background: var(--background-modifier-border);
+      content: '';
+    }
+
+    > :not(h3) {
+      order: 2;
+    }
+  }
+
+  .atlas-inventory__empty {
+    margin: $spacing-m 0 0;
+    color: var(--text-faint);
+  }
+}

@@ -201,13 +201,15 @@ describe('the throw', () => {
     }
   });
 
-  it('loses spin while it whirls and bounces', () => {
+  it('carries most of its launch speed through the first half second before slowing to rest', () => {
     const rng = fixedRng(0.5, 0.2, 0.7, 0.35);
     const die = makeDie(rng);
     beginRoll(die, die.q, 0, rng);
     const start = vLength(die.w);
-    for (let i = 0; i < 90; i++) stepDie(die, 1 / 60, rng);
-    expect(vLength(die.w)).toBeLessThan(start);
+    for (let i = 0; i < 30; i++) stepDie(die, 1 / 60, rng);
+    expect(vLength(die.w)).toBeGreaterThan(start * 0.75);
+    for (let i = 0; i < 60; i++) stepDie(die, 1 / 60, rng);
+    expect(vLength(die.w)).toBeLessThan(start * 0.2);
   });
 
   it('hits the table and bounces back', () => {

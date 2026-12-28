@@ -1,7 +1,7 @@
 import { GM_AUTHOR, type RollEntry } from '../protocol/index.ts';
 import { ChevronDown, CornerDownRight, EyeOff } from 'lucide-react';
 import { memo, useId, useState, type ReactElement } from 'react';
-import { TokenPortrait } from '../../packages/components/shared/TokenPortrait';
+import { LogPortrait } from './LogPortrait.tsx';
 import { useRollLanded } from '../../dice3d/rollsInFlight';
 import { AuthorDisc } from './AuthorDisc.tsx';
 import { classes } from './classes.ts';
@@ -37,7 +37,7 @@ function rolledBy(roller: string, token: string | null): string {
 function RollAvatar({ entry, face, portrait }: Pick<RollRowProps, 'entry' | 'face' | 'portrait'>): ReactElement {
   const { speaker, who, name } = entry;
   if (speaker !== undefined) return <SpeakerFace name={speaker.name} portrait={portrait} who={who} ring={speaker.ring} size="roll" />;
-  if (face?.portrait) return <TokenPortrait className="atlas-online-log__roll-portrait" src={face.portrait.src} alt="" showRing={face.portrait.showRing} ringColor={face.portrait.ringColor} />;
+  if (face?.portrait) return <LogPortrait className="atlas-online-log__roll-portrait" portrait={face.portrait} />;
   return <AuthorDisc who={who} name={name} size="roll" />;
 }
 

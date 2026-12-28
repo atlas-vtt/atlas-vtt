@@ -33,4 +33,6 @@ export const grid: Translation = {
   'grid.unitOfCampaign': '用于战役进行时的每张地图',
   'grid.unitOfCollection': '用于合集的每个场景',
   'grid.unitOfScene': '用于此场景',
+  'grid.rulerSquares': '方格',
+  'grid.needsDistance': '请先将“{setting}”设为“{value}”',
 };

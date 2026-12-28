@@ -86,6 +86,24 @@ describe('what a player is never sent of their statblock', () => {
     expect(metric).toMatchObject({ k: 'metric', heading: null, values: [{ label: 'Shown' }] });
   });
 
+  it('shows a table without the row worked out from a hidden value, and an empty value without what stands in for it', () => {
+    const statblock = statblockSheet({ resolved: resolvedOf(TEMPLATE, { ...NOTE, empty: 'filled' }), definitions: [], resources: undefined })!;
+    const tables = statblock.blocks.filter((node) => node.k === 'table');
+    expect(tables.map((table) => [table.rows, table.worked])).toEqual([[[['10', '14']], []], [[['10', '14']], []]]);
+    expect(statblockTexts(statblock)).toContain('filled');
+    const empty = statblockSheet({ resolved: resolvedOf(TEMPLATE, NOTE), definitions: [], resources: undefined })!;
+    expect(JSON.stringify(empty)).not.toContain('From ');
+  });
+
+  it('says of a block that the template puts beside the abilities', () => {
+    const [first, ...rest] = TEMPLATE.layout.blocks;
+    const placed: StatblockTemplate = { ...TEMPLATE, layout: { ...TEMPLATE.layout, blocks: [{ ...first!, playerPage: 'abilities' }, ...rest] } };
+    const statblock = statblockSheet({ resolved: resolvedOf(placed, NOTE), definitions: [], resources: undefined })!;
+    expect(statblock.blocks[0]?.frame).toMatchObject({ block: 'stat', place: 'abilities' });
+    expect(statblock.blocks[1]?.frame).not.toHaveProperty('place');
+    expect(parseBookStatblock(statblock)).toEqual(statblock);
+  });
+
   it('leaves out a number of a Metric the player may not see, alone', () => {
     const template: StatblockTemplate = { ...TEMPLATE, players: { bonus: 'hidden' }, layout: { ...TEMPLATE.layout, blocks: [{ id: 'metr0001', type: 'metric', heading: 'Numbers', fields: ['bonus', 'shown', 'speed'] }] } };
     const statblock = statblockSheet({ resolved: resolvedOf(template, NOTE), definitions: [], resources: undefined })!;

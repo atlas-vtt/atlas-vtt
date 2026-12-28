@@ -18,6 +18,8 @@ export interface PlayerOverlay {
   releaseSource?(): void;
   /** Keep the presented scene while the DM browses other scene tabs. */
   hold(): void;
+  /** What players see goes black or jumps to another place: whatever they carry over it is put down. */
+  letGo?(): void;
   /** Draw again: something outside the store and the player settings changed what players see. */
   refresh?(): void;
   destroy(): void;

@@ -1,3 +1,6 @@
+import { inventory } from './inventory';
+import { noteTabs } from './noteTabs';
+import { playerNotes } from './playerNotes';
 import { align } from './align';
 import { atlasLinks } from './atlasLinks';
 import { am } from './am';
@@ -95,6 +98,7 @@ import { mapIcon } from './mapIcon';
 import { pinMenu } from './pinMenu';
 import { resource } from './resource';
 import { token } from './token';
+import { ringPanel } from './ringPanel';
 import { image } from './image';
 import { link } from './link';
 import { mapPreview } from './mapPreview';
@@ -168,6 +172,9 @@ export const en = {
   ...importReview,
   ...initiative,
   ...initRules,
+  ...inventory,
+  ...noteTabs,
+  ...playerNotes,
   ...loot,
   ...tables,
   ...templateEditor,
@@ -223,6 +230,7 @@ export const en = {
   ...pinMenu,
   ...resource,
   ...token,
+  ...ringPanel,
   ...image,
   'index.unreadable': 'Atlas VTT could not read its asset index ({path}) and left it untouched. Restart Obsidian to try again.',
   'index.rebuilding': 'Atlas VTT could not read its asset index and is rebuilding it from your collection files. The unreadable file was kept as {path}.',

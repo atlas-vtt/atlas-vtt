@@ -3,6 +3,8 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 export interface PlayerWindowState {
   isOpen: boolean;
   isFrozen: boolean;
+  /** Whether the window stands still because the player view is paused, not on a frame the GM pinned it to. */
+  frozenByPause: boolean;
   /**
    * Scene tab whose map the open player window shows, or null while it is closed. The scene
    * players are shown is the presented scene (`presentedScene.ts`), which needs no window.
@@ -13,8 +15,8 @@ export interface PlayerWindowState {
   /** Whether a display other than the main Obsidian window's exists, for the TV; read while the player window is open, false while it is closed. */
   secondDisplay: boolean;
   /**
-   * Whether the curtain is down: the player window shows black (`PlayerWindowService.setCurtain`).
-   * A fact of the window for now; online play could read it to black out its players too.
+   * Whether the curtain is down: the player window shows black (`PlayerWindowService.setCurtain`), or
+   * the played campaign's world map (`curtainCampaignMap.ts`).
    */
   curtain: boolean;
   /** Whether the player window shows an image handed out to players (`ImageDisplayService`). */
@@ -26,6 +28,7 @@ export type PlayerWindowStore = StoreApi<PlayerWindowState>;
 const INITIAL_STATE: PlayerWindowState = {
   isOpen: false,
   isFrozen: false,
+  frozenByPause: false,
   shownTabId: null,
   fullScreen: false,
   secondDisplay: false,

@@ -81,6 +81,12 @@ describe('the GM\'s dice row at an online table', () => {
     ]);
     expect(roll?.total).toBe(26);
     expect(roll?.diceSet?.name).toBe('Smite');
+    // The GM works on another scene, of whose view nothing is read: the row players see still rolls
+    const { layers } = gm;
+    gm.layers = null;
+    gm.share.receive(ANA, { t: 'roll', scene: gm.scene, formula: '', token: null, preset: 'smite' });
+    expect(gm.rolled.splice(1).map(({ formula }) => formula)).toEqual(['2d12+2']);
+    gm.layers = layers;
 
     // Neither a roll the GM did not pin nor a formula roll is rolled by its id (a formula roll goes as its formula).
     for (const preset of ['fireball', 'longsword', 'nothing']) {

@@ -87,15 +87,16 @@ function choiceEntries(store: ViewAtlasStore, choice: LinkChoice, take: (level: 
  * until the menu closes, so the drop and the pick are one undo step, and true is returned: the caller
  * must not close the step itself. Without `menuAt` (a pointer that was lost) those tokens stay.
  * `art` is what the view draws of the levels' maps: a token dropped where it shows a level below falls.
+ * `behind` are the places of tokens that came along behind them, which take no stairs.
  */
-export function dropTokensOnStairs(store: ViewAtlasStore, places: readonly TokenPlace[], menuAt: StairsMenuPlace | null, art?: ArtFloors): boolean {
+export function dropTokensOnStairs(store: ViewAtlasStore, places: readonly TokenPlace[], menuAt: StairsMenuPlace | null, art?: ArtFloors, behind: readonly TokenPlace[] = []): boolean {
   const state = store.getState();
   const selected = state.selectedIds;
   const choice = menuAt ? linkChoice(linkLandings(state, places)) : null;
   const before = levelsOf(store, places.map(({ id }) => id));
   // Tokens that land in stairs leading to one level take them; any other that changes level fell through an opening.
   const viaStairs = new Set(linkLandings(state, places).filter(({ targets }) => targets.length === 1).map(({ tokenId }) => tokenId));
-  state.dropTokens(places, art);
+  state.dropTokens(places, art, behind);
   followClimb(store, before, selected, new Set(places.map(({ id }) => id).filter((id) => !viaStairs.has(id))));
   if (!choice || !menuAt) return false;
 

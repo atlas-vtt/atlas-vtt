@@ -10,7 +10,7 @@ import {
 } from './sheetValues.ts';
 import { parseSheetCard, parseSheetFrame, type SheetCard, type SheetFrame } from './sheetLayout.ts';
 import { parseSheetReferences, type SheetReferences } from './sheetReferences.ts';
-import { parseCellRolls, parseRoll } from './sheetRolls.ts';
+import { parseAdds, parseCellRolls, parseRoll, type SheetAdds } from './sheetRolls.ts';
 import { MAX_TOKEN_VALUE } from './tokenUI.ts';
 
 /** What a drawn statblock holds at most. */
@@ -45,6 +45,8 @@ export interface SheetValue {
    * GM's Atlas completes with the game's own dice, or dice (`1d8+3`). Rolled through the table's `roll`.
    */
   readonly roll?: string;
+  /** The template lets the numbers it shows be added to the next roll: its own, or each pair's (`SheetAdds`). */
+  readonly adds?: SheetAdds;
 }
 
 /** What every node may carry: how the GM's card lays out the block it was drawn from (`SheetFrame`). */
@@ -133,6 +135,7 @@ function parseSheetValue(value: unknown, budget: SheetBudget): SheetValue | null
   const prompt = optionalSheetLine(value.prompt);
   const resource = value.resource === undefined ? undefined : isResourceKey(value.resource) ? value.resource : null;
   const roll = parseRoll(value.roll);
+  const adds = parseAdds(value.adds);
   if (label === undefined || text === null || words === null || pairs === null || field === undefined || prompt === undefined || resource === null || roll === null) return null;
   if (pairs !== undefined && pairs.some((pair) => pair === null)) return null;
   if (!spendText(budget, text) || !spendText(budget, [label ?? '', ...(words ?? [])].join(''))) return null;
@@ -142,6 +145,7 @@ function parseSheetValue(value: unknown, budget: SheetBudget): SheetValue | null
     ...(pairs !== undefined && { pairs: pairs as SheetPair[] }),
     ...(resource !== undefined && { resource }),
     ...(roll !== undefined && { roll }),
+    ...(adds !== undefined && { adds }),
   };
 }
 

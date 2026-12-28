@@ -11,6 +11,8 @@ interface TrackerOptionsState {
   compact: boolean;
   /** The players at the table, where the map belongs to a collection: the row adds those not in the fight yet, or opens the party to set it up. */
   party: { label: string; onClick: () => void } | null;
+  /** An online table runs whose players can be asked for their initiative: whether one of them still waits for a number; null without. */
+  askPlayers: { waiting: boolean } | null;
   /** Whether a turn change names itself in a banner (Atlas' setting). */
   banner: boolean;
 }
@@ -18,6 +20,8 @@ interface TrackerOptionsState {
 interface TrackerOptionsActions {
   setCompact: (compact: boolean) => void;
   setBanner: (banner: boolean) => void;
+  /** Asks the players of the combatants without a number to roll it. */
+  askPlayers: () => void;
   clear: () => void;
   /** Ends the fight and empties every combatant's number and conditions, keeping them in the tracker. */
   resetNumbers: () => void;
@@ -43,7 +47,7 @@ export async function clearInitiativeAsking(empty: boolean, clear: () => void): 
 }
 
 /**
- * The menu behind the tracker's options button: its compact view, the turn banner, adding the party or an enemy,
+ * The menu behind the tracker's options button: its compact view, the turn banner, asking online players for their rolls, adding the party or an enemy,
  * and resetting or clearing it. The list always sorts by number and starts at the turn, and the GM's view always follows
  * the turn; how the players' list is laid out is in What players see, and whether online players move only on their turn
  * in the player view's online play settings.
@@ -67,6 +71,14 @@ export function initiativeTrackerOptions(state: TrackerOptionsState, actions: Tr
       onClick: () => actions.setBanner(!state.banner),
     },
     MENU_SEPARATOR,
+    ...(state.askPlayers ? [{
+      type: 'item' as const,
+      label: t('initiative.askPlayers'),
+      icon: 'dice',
+      description: t('initiative.askPlayersHint'),
+      disabled: !state.askPlayers.waiting,
+      onClick: actions.askPlayers,
+    }] : []),
     ...(state.party ? [{
       type: 'item' as const,
       label: state.party.label,

@@ -1,5 +1,6 @@
 import { MAX_BOOK_TITLE } from '../../protocol/index.ts';
 import { markdownLinkAt, type MarkdownLink } from '../../../services/markdownLink';
+import { noteLinkTargets } from '../../../services/noteLinkTargets';
 import { decodeStatblockLinks, statblockLinksAsText } from '../../../services/statblockLinks';
 import { clippedLine } from './bookTexts.ts';
 
@@ -46,6 +47,9 @@ function wholeMarkdownLink(bare: string): MarkdownLink | null {
 
 /** A name without the emphasis around it, its links as the note wrote them. */
 const bareName = (name: string): string => withoutEmphasis(decodeStatblockLinks(name).trim());
+
+/** What a name that is a link alone names, as the links of a note are read (`noteLinkTargets`); null for any other name. */
+export const nameLinkTarget = (name: string): string | null => (abilityLink(name) === null ? null : noteLinkTargets(name)[0] ?? null);
 
 /** An ability's name as it reads: links as the words they show, emphasis marks left out. */
 export function plainAbilityName(name: string): string {

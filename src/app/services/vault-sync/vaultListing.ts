@@ -2,7 +2,7 @@ import { TFolder, type App } from 'obsidian';
 import type { AssetMetadata } from '../AssetService';
 import { COLLECTIONS_DIR } from '../assetPaths';
 import { isAdoptableJson } from './assetAdoption';
-import { indexedPaths, ownedPaths, primaryPath } from './assetFiles';
+import { claimedPaths, indexedPaths, primaryPath } from './assetFiles';
 import type { VaultListing } from './reconcileIndex';
 import { isRecordFileCandidate } from '../library/libraryPaths';
 import { parseRecordFile, RECORD_FORMAT } from '../library/recordFile';
@@ -56,7 +56,7 @@ export async function readVault(app: App, metadata: AssetMetadata): Promise<Vaul
       if (isAdoptableJson(path) && (parsed.format ?? 0) <= RECORD_FORMAT) json.set(path, parsed.payload);
     } else {
       const reading = { record: parsed.record, writtenFor: parsed.writtenFor };
-      for (const claimed of ownedPaths(placedRecord(reading))) {
+      for (const claimed of claimedPaths(placedRecord(reading))) {
         described.add(claimed);
         if (!atHome(reading)) copied.add(claimed);
       }

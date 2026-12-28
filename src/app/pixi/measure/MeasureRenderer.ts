@@ -21,7 +21,7 @@ import { MeasurePartsVisibility, type MeasurePlayersView } from '../measureParts
 import type { LayerVisibility } from '../playerSafeFrame';
 import type { ViewPlayback } from '../liquids/viewLiquids';
 import { cssColorToHexNumber, getObsidianAccentColor } from '../utils/colorUtils';
-import { watchDarkTheme } from '../utils/canvasBadgeColors';
+import { watchCanvasTheme } from '../utils/canvasBadgeColors';
 import { watchSquareCorners } from '../utils/squareCorners';
 import { viewportDocument } from '../utils/viewportDocument';
 import type { MeasureLook } from './DrawnMeasure';
@@ -177,7 +177,7 @@ export class MeasureRenderer {
       this.stops.push(() => this.viewport.off(event, onZoom));
     }
     const { body } = viewportDocument(this.viewport);
-    this.stops.push(watchDarkTheme(body, () => this.redraw()));
+    this.stops.push(watchCanvasTheme(body, () => this.redraw()));
     this.stops.push(watchSquareCorners(body, () => this.redraw()));
     this.stops.push(this.store.subscribe((state, previous) => this.follow(state, previous)));
 

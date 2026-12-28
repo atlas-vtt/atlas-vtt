@@ -154,7 +154,7 @@ describe("what players are sent of the map's layers", () => {
       table.layers = fakeLayers({ state: () => current, source: GENERIC_SOURCE, bounds: MAP, grid: () => ({ size: 70, type: 'square' }) });
       const underWay = new UnderWay();
       const fog = fogCoverage(FOG);
-      table.marks = { measurements: null, laser: new FakeLaser(), laserLook: () => ({ color: '#ff0059', size: 16 }), footprints: () => [], seen: () => () => true, stroke: underWay, fog: () => fog };
+      table.marks = { measurements: null, laser: new FakeLaser(), laserLook: () => ({ color: '#ff0059', size: 16 }), footprints: () => [], stroke: underWay, fog: () => fog };
       const stroke = (color: string, more: Partial<LiveDrawing> = {}): LiveDrawing => ({ type: 'line', points: line(), color, width: 4, opacity: 1, ...more });
       const fogLine = [{ x: inFog(random), y: inFog(random) }, { x: inFog(random), y: inFog(random) }];
       const made = [

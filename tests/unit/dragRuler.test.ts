@@ -47,7 +47,7 @@ function fakeView(): FakeView & { destroy: ReturnType<typeof vi.fn> } {
 }
 
 /** A ruler for the token `t1`, by default one that sees. */
-function makeRuler(token: { isHidden?: boolean; speed?: number; vision?: { enabled: boolean }; side?: string } = {}, shown: () => boolean = () => true, options: RulerOptions = {}): { ruler: DragRuler; view: FakeView } {
+function makeRuler(token: { isHidden?: boolean; speed?: number; vision?: { enabled: boolean }; side?: string } = {}, shown: (fightRuns: boolean) => boolean = () => true, options: RulerOptions = {}): { ruler: DragRuler; view: FakeView } {
   const view = fakeView();
   const gridSystem = {
     getOptions: () => ({ type: 'square', size: CELL, offsetX: 0, offsetY: 0 }),
@@ -193,6 +193,20 @@ describe('DragRuler', () => {
     visible.ruler.end();
   });
 
+  it('shows distances meant for fights as players know of the fight, and a hidden token\'s by the fight itself', () => {
+    const inFights = (initiative: object, isHidden: boolean): boolean => {
+      const { ruler } = makeRuler({ isHidden }, (fightRuns) => fightRuns, { state: { initiative } });
+      ruler.begin('t1', center(0, 0));
+      ruler.update(center(3, 0));
+      const shown = ruler.path() !== null;
+      ruler.end();
+      return shown;
+    };
+    const running = { isActive: true, round: 1, entries: [] };
+    const unknown = { ...running, seenTurn: { round: 0, holder: null } };
+    expect([inFights(running, false), inFights(unknown, false), inFights(unknown, true)]).toEqual([true, false, true]);
+  });
+
   it('hides the ruler from players while they do not see the token it measures', () => {
     const { ruler, view } = makeRuler();
     ruler.begin('t1', center(0, 0));
@@ -227,7 +241,7 @@ describe('DragRuler', () => {
     /** A fight in round 1 whose turn `t1` holds, in which it has moved `moved` feet. */
     const fightWith = (moved: number): Record<string, unknown> => {
       const fight = { initiative: { isActive: true, round: 1, entries: [{ id: 'e1', tokenId: 't1', isActive: true }] }, fightsStarted: 1 };
-      return { ...fight, turnMoves: { t1: { turn: movementTurn(fight as unknown as TurnMovesState), distance: moved } } };
+      return { ...fight, turnMoves: { t1: { turn: movementTurn({ ...fight, objects: { tokens: {} } } as unknown as TurnMovesState, 't1'), distance: moved } } };
     };
 
     it('takes the colour of the step the move lies in and sets the distance against how far that step reaches', () => {

@@ -40,14 +40,15 @@ function runCase(seed: number): void {
   }
 }
 
-/** Applies the patches one call each, applying every one twice: a patch applied again changes nothing. */
+/** Applies the patches one call each, applying every one twice: a patch applied again changes nothing. One that took an item to another list finds it gone. */
 function oneByOne(text: string, patches: readonly NotePatch[]): string {
   let current = text;
   for (const patch of patches) {
     const once = applyFrontmatterPatches(current, [patch]);
     const twice = applyFrontmatterPatches(once.text, [patch]);
     expect(twice.text).toBe(once.text);
-    if (once.applied.length > 0) expect(twice.applied).toEqual([patch]);
+    const isOver = patch.op === 'move' && patch.to !== undefined;
+    if (once.applied.length > 0 && !isOver) expect(twice.applied).toEqual([patch]);
     current = once.text;
   }
   return current;

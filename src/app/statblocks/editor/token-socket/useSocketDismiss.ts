@@ -18,7 +18,8 @@ export function useSocketDismiss(
     // Paths, not `instanceof`: a popout window's nodes are not this window's `Node`s.
     const within = (event: Event): boolean => event.composedPath().some((target) => target === anchor || target === panel.current);
     const onPointerDown = (event: PointerEvent): void => {
-      if (!within(event)) close(false);
+      // The ring panel it opened hangs beside it, in the window's body: a press there, or outside both, closes that first.
+      if (!within(event) && !doc.querySelector('.atlas-ring-popover')) close(false);
     };
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || !within(event) || handledByAnotherControl(event)) return;

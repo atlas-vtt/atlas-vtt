@@ -16,8 +16,9 @@ export interface StatblockModifiers {
   without: string[];
 }
 
-/** The note a token links, if any. */
-function linkedNote(token: TokenEntity | undefined): string | undefined {
+/** The note the token of `entry` links, if any. */
+export function linkedNote(tokens: Readonly<Record<string, TokenEntity>>, entry: InitiativeEntry): string | undefined {
+  const token = entryToken(tokens, entry);
   return token?.kind === 'character' ? token.statblockPath?.trim() || undefined : undefined;
 }
 
@@ -32,7 +33,7 @@ export async function readStatblockModifiers(
   read: (path: string) => Promise<ModifierStatblock | null>,
 ): Promise<StatblockModifiers> {
   const notes = new Map(entries.flatMap((entry) => {
-    const note = linkedNote(entryToken(tokens, entry));
+    const note = linkedNote(tokens, entry);
     return note ? [[entry.id, note] as const] : [];
   }));
   const paths = [...new Set(notes.values())];

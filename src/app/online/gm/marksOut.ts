@@ -4,19 +4,12 @@ export interface MarksOutPorts {
   send(body: GmMessage, to?: string): void;
   /** The live lane, where there is one: a newer message under the same key takes the place of one not sent yet. */
   sendLive?(body: GmMessage, key: string, to?: string): void;
-  /** The players who see the picture of `key` (`FloorRoutes.members`); without it nobody is told marks of their own. */
-  playersOf?(key: string): readonly string[];
 }
 
-/** A marks message for the players of a picture, by its key. */
+/** A marks message and the players it is for: `all` only while the whole table shares one picture. */
 export interface MarksFor {
-  readonly key: string;
+  readonly players: 'all' | readonly string[];
   readonly body: MarksMessage;
-}
-
-interface Told {
-  readonly body: MarksMessage;
-  readonly text: string;
 }
 
 /** The live lane's key for `marks`: one waits at most. */
@@ -24,90 +17,100 @@ export const MARKS_KEY = 'marks';
 
 export const isEmptyMarks = (marks: MarksMessage): boolean => marks.lasers.length === 0 && marks.measures.length === 0 && (marks.cursors?.length ?? 0) === 0 && (marks.strokes?.length ?? 0) === 0;
 
-const toldOf = (body: MarksMessage): Told => ({ body, text: JSON.stringify(body) });
+/** A marks message as it stands, as text: without the ways its pointers took and the times it tells; and whether it tells of a way or a time, which each page is told once. */
+function standing(body: MarksMessage): { readonly text: string; readonly moved: boolean } {
+  const pointers = [...body.lasers, ...(body.cursors ?? [])];
+  const moved = pointers.some(({ pts }) => pts.length > 0) || [...pointers, ...body.measures].some(({ span }) => (span ?? 0) > 0);
+  const still = {
+    ...body,
+    lasers: body.lasers.map((laser) => ({ ...laser, pts: [], span: undefined })),
+    measures: body.measures.map((measure) => ({ ...measure, span: undefined })),
+    cursors: body.cursors?.map((cursor) => ({ ...cursor, pts: [], span: undefined })),
+  };
+  return { text: JSON.stringify(still), moved };
+}
 
 /**
- * The marks as each player was last told them, sent through the live lane only where they changed: once to
- * all where every picture's players are told the same, else to each player whose own changed, in one go so the
- * connection batches them into one frame. Nothing goes before anyone made a mark, and cursors that show
- * go out now and then while nothing changes, so a page can tell a GM that went silent.
+ * Sends each player their marks, to all in one message only where they are for `all`, else to each player by
+ * themselves (the connection batches those into one frame). Who gets which marks is handed in with them and never
+ * kept: what was told before only leaves out what did not change. Marks go through the live lane alone, sent again too,
+ * so a newer message never comes before an older one; one that overtakes its scene waits for it on the page. A player
+ * who was told no mark yet is not told that there is none, and cursors that show go out now and then while nothing
+ * changes, so a page can tell a GM that went silent.
  */
 export class MarksOut {
-  /** What every player was told alike; null before anything was. */
-  private all: Told | null = null;
-  /** What each player was told while they were told apart; empty while everyone is told alike. */
-  private each = new Map<string, Told>();
+  /** What a message to all said last (`standing`); null where the last ones went to single players, or none did. */
+  private all: string | null = null;
+  /** What single players were told since. */
+  private each = new Map<string, string>();
+  /** Whose pages may hold a mark of this scene. */
+  private holders: 'all' | Set<string> = new Set();
+  private cursorsShown = false;
   private sentAt = Number.NEGATIVE_INFINITY;
 
   constructor(private readonly ports: MarksOutPorts) {}
 
-  /** Tells `marks` at `now` (ms): one message to all, or one per audience. */
+  /** Tells the marks as they are at `now` (ms) to whom they changed for. */
   tell(marks: readonly MarksFor[], now: number): void {
-    const told = marks.map(({ key, body }) => ({ key, told: toldOf(body) }));
-    const keepAlive = marks.some(({ body }) => (body.cursors?.length ?? 0) > 0) && now - this.sentAt >= CURSOR_KEEPALIVE_MS;
-    const first = told[0];
-    if (first === undefined) return;
-    if (told.every(({ told: { text } }) => text === first.told.text)) return this.tellAll(first.told, keepAlive, now);
-    const each = new Map<string, Told>();
-    let sent = false;
-    for (const { key, told: own } of told) {
-      for (const player of this.ports.playersOf?.(key) ?? []) {
-        const before = this.lastOf(player);
-        each.set(player, own);
-        if ((own.text === before?.text && !keepAlive) || (before === null && isEmptyMarks(own.body))) continue;
-        this.out(own.body, player);
-        sent = true;
-      }
-    }
-    this.each = each;
-    if (sent) this.sentAt = now;
+    this.cursorsShown = marks.some(({ body }) => (body.cursors?.length ?? 0) > 0);
+    const again = this.cursorsShown && now - this.sentAt >= CURSOR_KEEPALIVE_MS;
+    if (this.hand(marks, again)) this.sentAt = now;
   }
 
   /** When the cursors told last are due to go out again though nothing changed; undefined while none were told. */
   keepAliveAt(): number | undefined {
-    const told = [this.all, ...this.each.values()];
-    return told.some((each) => (each?.body.cursors?.length ?? 0) > 0) ? this.sentAt + CURSOR_KEEPALIVE_MS : undefined;
+    return this.cursorsShown ? this.sentAt + CURSOR_KEEPALIVE_MS : undefined;
   }
 
-  /** The last marks again, to one player or to all; nothing where they hold none. */
-  resend(to?: string): void {
-    if (to !== undefined) {
-      const told = this.lastOf(to);
-      if (told !== null && !isEmptyMarks(told.body)) this.ports.send(told.body, to);
-    } else if (this.each.size > 0) {
-      for (const [player, told] of this.each) if (!isEmptyMarks(told.body)) this.ports.send(told.body, player);
-    } else if (this.all !== null && !isEmptyMarks(this.all.body)) this.ports.send(this.all.body);
-  }
-
-  /** The last marks to a player whose map shows again, also where there are none, so marks they held from before go. */
-  catchUp(to: string): void {
-    const told = this.lastOf(to);
-    if (told === null) return;
-    if (this.ports.sendLive === undefined) this.ports.send(told.body, to);
-    else this.ports.sendLive(told.body, MARKS_KEY, to);
+  /** The marks as they are now to one player, or to everyone they are for, whatever they were told before. */
+  resend(marks: readonly MarksFor[], to?: string): void {
+    if (to === undefined) return void this.hand(marks, true);
+    const own = marks.find(({ players }) => players === 'all' || players.includes(to));
+    if (own === undefined) return;
+    this.each.set(to, standing(own.body).text);
+    this.out(own.body, to);
   }
 
   /** Another scene: nothing told before counts. */
   reset(): void {
     this.all = null;
+    this.each.clear();
+    this.holders = new Set();
+    this.cursorsShown = false;
+  }
+
+  /** Hands everyone theirs where it changed, or whatever it says (`again`); whether anything went out. */
+  private hand(marks: readonly MarksFor[], again: boolean): boolean {
+    const { all, each } = this;
+    this.all = null;
     this.each = new Map();
+    let sent = false;
+    for (const { players, body } of marks) {
+      const { text, moved } = standing(body);
+      if (players === 'all') {
+        this.all = text;
+        if (again || moved || text !== all || [...each.values()].some((told) => told !== text)) sent = this.out(body) || sent;
+        continue;
+      }
+      for (const player of players) {
+        this.each.set(player, text);
+        if (again || moved || text !== (each.get(player) ?? all)) sent = this.out(body, player) || sent;
+      }
+    }
+    return sent;
   }
 
-  private tellAll(told: Told, keepAlive: boolean, now: number): void {
-    if ((this.each.size === 0 && told.text === this.all?.text && !keepAlive) || (this.all === null && this.each.size === 0 && isEmptyMarks(told.body))) return;
-    this.all = told;
-    this.each = new Map();
-    this.sentAt = now;
-    this.out(told.body);
-  }
-
-  /** What `player` was told last: their own while players are told apart, else what all were. */
-  private lastOf(player: string): Told | null {
-    return this.each.size > 0 ? this.each.get(player) ?? null : this.all;
-  }
-
-  private out(body: MarksMessage, to?: string): void {
+  private out(body: MarksMessage, to?: string): boolean {
+    if (isEmptyMarks(body) && !this.mayHold(to)) return false;
+    if (to === undefined) this.holders = 'all';
+    else if (this.holders !== 'all') this.holders.add(to);
     if (this.ports.sendLive === undefined) this.ports.send(body, to);
     else this.ports.sendLive(body, MARKS_KEY, to);
+    return true;
+  }
+
+  /** Whether the page of `to` (without: anyone's) was ever told a mark of this scene, which it may hold still. */
+  private mayHold(to?: string): boolean {
+    return this.holders === 'all' || (to === undefined ? this.holders.size > 0 : this.holders.has(to));
   }
 }

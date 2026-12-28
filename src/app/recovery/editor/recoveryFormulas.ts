@@ -1,7 +1,7 @@
 /**
- * Whether a formula a rule names can be rolled: `@field` stands for a statblock's whole number,
- * which the rest puts in before the formula is read. The editor puts 1 in every field's place
- * through the engine's own substitution (`fillFormula`), so the GM sees a typo before the rest is
+ * Whether a formula a rule names can be rolled: `@field` stands for a statblock's whole number
+ * or dice, which the rest puts in before the formula is read. The editor puts a number, then a die, in
+ * every field's place through the engine's own substitution (`fillFormula`), so the GM sees a typo before the rest is
  * taken, and a formula the rest reads (`@level d6`) is never refused. Pure.
  */
 
@@ -10,7 +10,7 @@ import { fillFormula } from '../recoveryFormula';
 /** Whether `formula` reads as dice and numbers once its fields hold numbers, as the rest reads it. */
 export function formulaReads(formula: string): boolean {
   const text = formula.trim();
-  return text !== '' && fillFormula(text, () => 1).ok;
+  return text !== '' && [6, 'd6'].some((held) => fillFormula(text, () => held).ok);
 }
 
 /** A reference being typed at the caret: its `@` and what follows it before the caret, and its rest after. */
