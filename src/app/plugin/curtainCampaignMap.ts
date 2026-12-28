@@ -26,7 +26,8 @@ export function showCampaignMapOnCurtain(app: App): () => void {
     runInBackground(queue.run(async (isSuperseded) => {
       const win = PlayerWindowService.getInstance()?.getWindow();
       if (!win) return;
-      const side = Math.ceil(Math.max(win.innerWidth, win.innerHeight) * (win.devicePixelRatio || 1));
+      // The screen's size, not the window's, which may go full screen meanwhile
+      const side = Math.ceil(Math.max(win.screen.width, win.screen.height) * (win.devicePixelRatio || 1));
       // The map is read from its scene's file: fog painted a moment ago has to be in it
       await getLoadedAtlasView(app)?.atlasStore.flushStorage();
       const picture = await campaignMapPicture(app, Math.min(side, MAX_SIDE), shown).catch((error: unknown) => {

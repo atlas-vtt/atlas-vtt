@@ -15,6 +15,7 @@ import { createInMemoryApp } from '../mocks/inMemoryVault';
 const WORLD = 'atlas-vtt/assets/World.png';
 const COAST = 'atlas-vtt/assets/Coast.png';
 const FOG_ART = 'atlas-vtt/assets/Parchment.png';
+const CLEAR_FOG_ART = 'atlas-vtt/assets/Clear.png';
 const SIZE = { width: 800, height: 400 };
 
 async function painted(left: string, right: string): Promise<ArrayBuffer> {
@@ -27,10 +28,11 @@ async function painted(left: string, right: string): Promise<ArrayBuffer> {
   return (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer();
 }
 
-const { app } = createInMemoryApp({ files: { [WORLD]: 'world', [COAST]: 'coast', [FOG_ART]: 'fog' } });
+const { app } = createInMemoryApp({ files: { [WORLD]: 'world', [COAST]: 'coast', [FOG_ART]: 'fog', [CLEAR_FOG_ART]: 'clear' } });
 (app as unknown as { appId: string }).appId = `campaign-map-${Date.now()}`;
 const bytes: Record<string, Promise<ArrayBuffer>> = {
   [WORLD]: painted('#ff0000', '#00ff00'), [COAST]: painted('#0000ff', '#0000ff'), [FOG_ART]: painted('#ffff00', '#ffff00'),
+  [CLEAR_FOG_ART]: painted('transparent', 'transparent'),
 };
 app.vault.readBinary = async (file): Promise<ArrayBuffer> => (await bytes[file.path]!).slice(0);
 
@@ -105,8 +107,24 @@ describe('the campaign map on the curtain', () => {
     const stretch = { ...NO_STRETCH, offset: { x: 200, y: 100 } };
     const veil = fogged({ objects: { fog: { paint: fogRectangle({ x: 200, y: 100, width: SIZE.width / 2, height: SIZE.height }) } } });
     played({ root: 'world', levels: [level({ stretch, veil })], fogEdge: { style: 'soft', width: 60 } });
-    const picture = await campaignMapPicture(app, 1000);
-    expect([0.202, 0.3, 0.9].map((x) => at(picture, x, 0.6))).toEqual([BLACK, BLACK, GREEN]);
+    const picture = await campaignMapPicture(app, 400);
+    // The empty ground beside the image is none of the picture
+    expect([picture!.width, picture!.height]).toEqual([400, 200]);
+    expect([0.003, 0.2, 0.9].map((x) => at(picture, x))).toEqual([BLACK, BLACK, GREEN]);
+  });
+
+  it('is as sharp as its image on a floor that shows it smaller', async () => {
+    played(tree(level({ stretch: { x: 0.25, y: 0.25 } })));
+    const picture = await campaignMapPicture(app, 400);
+    expect([picture!.width, picture!.height]).toEqual([400, 200]);
+  });
+
+  it('shows none of the map through clear parts of the fog\'s picture, nor on a map turned level', async () => {
+    played(tree(level({ veil: fogged({ fogLook: { picture: CLEAR_FOG_ART, fit: 'stretch' } }) })));
+    const clear = await campaignMapPicture(app, 800);
+    played(tree(level({ stretch: { x: 1, y: 1, rotation: 5 }, veil: fogged() })));
+    const turned = await campaignMapPicture(app, 800);
+    expect([clear, turned].map((picture) => [at(picture, 0.1), at(picture, 0.75)])).toEqual([[BLACK, GREEN], [BLACK, GREEN]]);
   });
 
   it('is the same picture while nothing it shows changed, and another once its fog did', async () => {

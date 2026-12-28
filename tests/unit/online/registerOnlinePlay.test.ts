@@ -79,7 +79,7 @@ describe('online play, loaded with the plugin', () => {
 
   it('stops following the world map curtain before clearing the world map gate on unload', async () => {
     const { plugin, unload } = host();
-    vi.spyOn(campaignMapPicture, 'nextCampaignMapPicture').mockResolvedValue({ kind: 'unchanged' });
+    vi.spyOn(campaignMapPicture, 'campaignMapPicture').mockResolvedValue(null);
     vi.spyOn(PlayerWindowService, 'getInstance').mockReturnValue({ getWindow: () => window } as unknown as PlayerWindowService);
     registerOnlinePlay(plugin, ACCOUNT);
     playerWindowStore.setState({ isOpen: true, curtain: true });
