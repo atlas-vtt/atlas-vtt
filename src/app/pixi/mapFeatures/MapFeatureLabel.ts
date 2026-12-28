@@ -73,7 +73,7 @@ export class MapFeatureLabel {
   hide(): void {
     this.clearTimer();
     this.target = null;
-    this.el.hidden = true;
+    if (this.shown) this.el.hidden = true;
   }
 
   destroy(): void {

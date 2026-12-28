@@ -24,7 +24,7 @@ export class CapsuleField {
   private readonly scene = new Container();
   private readonly empty = new Container();
   private readonly initialGeometry: Geometry;
-  private built: { geometry: Geometry; segments: Buffer } | null = null;
+  private built: { geometry: Geometry; segments: Buffer; data: Float32Array; capacity: number } | null = null;
   private readonly aliases = new Map<string, UniformGroup>();
 
   constructor(private readonly renderer: Renderer, rect: Rect, readonly texel: number, wallRadius: number, readonly name = 'uField') {
@@ -78,11 +78,17 @@ export class CapsuleField {
       renderInto(this.renderer, this.empty, this.texture, clear);
       return;
     }
-    const built = segmentGeometry(this.quad, segments);
-    this.mesh.geometry = built.geometry;
+    if (this.built && segments.length <= this.built.capacity) {
+      writeSegments(this.built.data, segments);
+      this.built.segments.update();
+      this.built.geometry.instanceCount = segments.length;
+    } else {
+      const built = segmentGeometry(this.quad, segments);
+      this.mesh.geometry = built.geometry;
+      this.releaseBuilt();
+      this.built = built;
+    }
     renderInto(this.renderer, this.scene, this.texture, clear);
-    this.releaseBuilt();
-    this.built = built;
   }
 
   /** The quad buffers are shared with every geometry, so only the segment buffer goes with its geometry. */
@@ -122,13 +128,26 @@ export class CapsuleField {
   }
 }
 
+function writeSegments(data: Float32Array, segments: readonly Seg[]): void {
+  for (let i = 0; i < segments.length; i++) {
+    const s = segments[i]!;
+    const o = i * 4;
+    data[o] = s[0];
+    data[o + 1] = s[1];
+    data[o + 2] = s[2];
+    data[o + 3] = s[3];
+  }
+}
+
 /**
  * One instance of `quad` per segment (`aSegment`: its two ends), for a shader that places the quad
  * around it (`capsuleFieldVertex`). The quad's buffers stay the caller's; destroy the geometry and
  * `segments` together.
  */
-export function segmentGeometry(quad: Quad, segments: readonly Seg[]): { geometry: Geometry; segments: Buffer } {
-  const buffer = new Buffer({ data: new Float32Array(segments.flat()), usage: BufferUsage.VERTEX });
+export function segmentGeometry(quad: Quad, segments: readonly Seg[]): { geometry: Geometry; segments: Buffer; data: Float32Array; capacity: number } {
+  const data = new Float32Array(segments.length * 4);
+  writeSegments(data, segments);
+  const buffer = new Buffer({ data, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST, shrinkToFit: false });
   const geometry = new Geometry({
     attributes: {
       aPosition: { buffer: quad.vertices, format: 'float32x2' },
@@ -137,5 +156,5 @@ export function segmentGeometry(quad: Quad, segments: readonly Seg[]): { geometr
     indexBuffer: quad.indices,
     instanceCount: segments.length,
   });
-  return { geometry, segments: buffer };
+  return { geometry, segments: buffer, data, capacity: segments.length };
 }

@@ -1,8 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { hiddenSightMismatches } from '../helpers/hiddenSightCompare';
 import type { SceneMismatch } from '../helpers/sightPolicyCompare';
 import { sceneTrials, seedBlocks, sightScene } from '../helpers/sightScenes';
 import { MISFILED_TRAITS, SCENE_TRAITS, TraitTally, sceneTraits } from '../helpers/sightSceneTraits';
+
+// The rules are compared here, corner by corner, so sight is swept as the lights' reaches are; `visibleOutline.test.ts` holds the short outline to the same area.
+vi.mock('../../src/app/vision/visibility', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/app/vision/visibility')>();
+  return { ...actual, visibleOutline: actual.computeVisibility };
+});
 
 const TRIALS = sceneTrials();
 const tally = new TraitTally();

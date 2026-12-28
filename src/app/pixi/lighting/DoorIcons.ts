@@ -5,7 +5,7 @@ import { DOOR_GLYPH_PATHS, type DoorGlyph } from '../../lighting/doorGlyphs';
 import type { StoreApi } from 'zustand';
 import type { ViewState } from '../../types/viewState';
 import type { WallSegment } from '../../types/wallTypes';
-import { doorMiddle } from '../../vision/doorSight';
+import { doorMiddle, doorsOf, isDoor } from '../../vision/doorSight';
 import { MOTION_SLOW_MS, prefersReducedMotion } from '../../utils/motion';
 import type { LayerVisibility } from '../playerSafeFrame';
 import { destroyTree } from '../utils/destroyTree';
@@ -33,23 +33,7 @@ const REFUSED_COLOR = 0xff5d5d;
 const SHAKE_SHARE = 0.35;
 const SHAKES = 2;
 
-function isDoor(wall: WallSegment): boolean {
-  return wall.type === 'door' || wall.type === 'secret-door';
-}
-
 const NO_DOORS: ReadonlySet<string> = new Set();
-
-const doorLists = new WeakMap<readonly WallSegment[], readonly WallSegment[]>();
-
-/** The doors of a wall list (`wallList`), the same array while the list stays: a pointer move asks for badges among thousands of walls. */
-function doorsOf(walls: readonly WallSegment[]): readonly WallSegment[] {
-  let doors = doorLists.get(walls);
-  if (!doors) {
-    doors = walls.filter(isDoor);
-    doorLists.set(walls, doors);
-  }
-  return doors;
-}
 
 /** What the badges read of their view's state: the doors, the cell size they are sized by, what moves the players' sight, and the door switch. */
 export type DoorIconsState = Pick<ViewState, 'grid' | 'lighting' | 'mapPath'> & {

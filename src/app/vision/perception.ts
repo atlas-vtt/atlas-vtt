@@ -12,7 +12,7 @@ import { computeTokenPixelSize } from '../pixi/token-renderer/tokenSizing';
 import { lightLevelAt } from './lightLevels';
 import type { AmbientLight, LightReach, Sight, SightRegion } from './sight';
 import { tokenEffects, type SightRules } from './sightRules';
-import { computeVisibility, type Polygon } from './visibility';
+import { computeVisibility, type DiscCache, type Polygon } from './visibility';
 import { insidePolygon } from './polygonIndex';
 import { coneContains } from './visionCone';
 
@@ -157,6 +157,7 @@ export function seenSpots(
   cellSize: number,
   walls: readonly WallSegment[],
   { conditions = [], held = {}, policy = PLAYER_SIGHT_POLICY }: PerceptionOptions = {},
+  footprints?: DiscCache,
 ): SeenSpot[] {
   if (sight.all) return [];
   const withMap: Sight = { all: false, regions: sight.regions.filter(({ sense }) => showsMap(sense)) };
@@ -175,7 +176,7 @@ export function seenSpots(
       if (perceive(at, sight, level, target) !== 'seen' || perceive(at, withMap, level, target) === 'seen') continue;
     }
     const radius = computeTokenPixelSize(cellSize, token.size || 1) / 2;
-    spots.push({ ...at, radius, polygon: computeVisibility(at, radius, walls, undefined, 'sight') });
+    spots.push({ ...at, radius, polygon: computeVisibility(at, radius, walls, undefined, 'sight', footprints && { discs: footprints, key: token }) });
   }
   return spots;
 }

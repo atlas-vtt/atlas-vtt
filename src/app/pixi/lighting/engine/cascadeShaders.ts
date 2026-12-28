@@ -71,8 +71,8 @@ float clearance(vec2 w) { return uFieldClearance(w); }
 vec3 emitAt(vec2 w) { return textureLod(uEmit, w / uEmitWorld, 0.0).rgb; }
 
 // Light reaching a from b: floor glow on the way, a lit wall where the path stops.
-// rgb = radiance, a = transmittance (0 once the path hits a wall).
-vec4 march(vec2 a, vec2 b) {
+// rgb = radiance, a = transmittance (0 once the path hits a wall). \`c0\` is clearance(a), shared across rays from a.
+vec4 march(vec2 a, vec2 b, float c0) {
   vec2 d = b - a;
   float L = length(d);
   if (L < 1e-3) return vec4(0.0, 0.0, 0.0, 1.0);
@@ -84,7 +84,7 @@ vec4 march(vec2 a, vec2 b) {
   bool hasSafe = false;
   for (int i = 0; i < 64; i++) {
     vec2 x = a + dir * t;
-    float c = clearance(x);
+    float c = i == 0 ? c0 : clearance(x);
     if (c >= uSafe) { lastSafe = x; hasSafe = true; }
     if (c < 0.05) { hit = true; tEnd = t; break; }
     if (L - t <= c) break;
@@ -92,13 +92,15 @@ vec4 march(vec2 a, vec2 b) {
     if (i == 63) { hit = true; tEnd = t; }
   }
   vec3 rad = vec3(0.0);
-  for (int j = 0; j < 4; j++) {
-    float tj = (float(j) + 0.5) * 0.25 * tEnd;
-    vec2 x = a + dir * tj;
-    if (clearance(x) < uSafe) continue;
-    rad += emitAt(x) * exp(-uSigma * tj) * tEnd * 0.25;
+  if (tEnd > 0.0) {
+    for (int j = 0; j < 4; j++) {
+      float tj = (float(j) + 0.5) * 0.25 * tEnd;
+      vec2 x = a + dir * tj;
+      if (clearance(x) < uSafe) continue;
+      rad += emitAt(x) * exp(-uSigma * tj) * tEnd * 0.25;
+    }
+    rad *= uFloorGain;
   }
-  rad *= uFloorGain;
   if (!hit) return vec4(rad, exp(-uSigma * L));
   if (hasSafe) rad += uWallGain * emitAt(lastSafe) * exp(-uSigma * tEnd);
   return vec4(rad, 0.0);
@@ -118,7 +120,12 @@ void main() {
   vec2 dir = dirOf(k, float(s * s));
   vec2 p = (vec2(probe) + 0.5) * uSpacing;
   vec2 a = p + dir * uStart;
-  if (uHasUpper < 0.5) { finalColor = vec4(march(a, p + dir * (uStart + uLen)).rgb, 1.0); return; }
+  float c0 = clearance(a);
+  if (uHasUpper < 0.5) {
+    finalColor = c0 < 0.05 ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(march(a, p + dir * (uStart + uLen), c0).rgb, 1.0);
+    return;
+  }
+  if (c0 < 0.05) { finalColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
   int us = int(uUpS);
   float un = float(us * us);
   vec2 g = p / uUpSpacing - 0.5;
@@ -133,8 +140,9 @@ void main() {
     vec3 acc = vec3(0.0);
     for (int c = 0; c < 4; c++) {
       int kk = k * 4 + c;
-      vec4 seg = march(a, qw + dirOf(kk, un) * uUpStart);
-      acc += seg.rgb + seg.a * texelFetch(uUpper, q * us + ivec2(kk % us, kk / us), 0).rgb;
+      vec4 seg = march(a, qw + dirOf(kk, un) * uUpStart, c0);
+      acc += seg.rgb;
+      if (seg.a > 0.0) acc += seg.a * texelFetch(uUpper, q * us + ivec2(kk % us, kk / us), 0).rgb;
     }
     sum += w * acc * 0.25;
   }
@@ -161,16 +169,27 @@ vec3 bounceAt(vec2 w) {
   vec2 g = w / uFluSpacing - 0.5;
   vec2 base = floor(g);
   vec2 f = g - base;
-  bool open = clearance(w) > uFluSpacing * 1.415;
+  ivec2 b = ivec2(base);
+  ivec2 last = count - 1;
+  ivec2 q00 = clamp(b, ivec2(0), last);
+  ivec2 q10 = clamp(b + ivec2(1, 0), ivec2(0), last);
+  ivec2 q01 = clamp(b + ivec2(0, 1), ivec2(0), last);
+  ivec2 q11 = clamp(b + ivec2(1, 1), ivec2(0), last);
+  vec3 f00 = texelFetch(uFluence, q00, 0).rgb;
+  vec3 f10 = texelFetch(uFluence, q10, 0).rgb;
+  vec3 f01 = texelFetch(uFluence, q01, 0).rgb;
+  vec3 f11 = texelFetch(uFluence, q11, 0).rgb;
+  // Unlit areas have zero fluence on all four surrounding probes: skip clearance and up to 4 traces.
+  vec3 peak = max(max(f00, f10), max(f01, f11));
+  if (peak.r + peak.g + peak.b <= 0.0) return vec3(0.0);
+  vec2 inv = 1.0 - f;
+  float w00 = inv.x * inv.y, w10 = f.x * inv.y, w01 = inv.x * f.y, w11 = f.x * f.y;
+  if (clearance(w) > uFluSpacing * 1.415) return f00 * w00 + f10 * w10 + f01 * w01 + f11 * w11;
   vec3 s = vec3(0.0);
   float ws = 0.0;
-  for (int j = 0; j < 4; j++) {
-    ivec2 off = ivec2(j & 1, j >> 1);
-    ivec2 q = clamp(ivec2(base) + off, ivec2(0), count - 1);
-    float wj = (off.x == 1 ? f.x : 1.0 - f.x) * (off.y == 1 ? f.y : 1.0 - f.y);
-    if (!open && !reaches(w, (vec2(q) + 0.5) * uFluSpacing)) continue;
-    s += wj * texelFetch(uFluence, q, 0).rgb;
-    ws += wj;
-  }
+  if (reaches(w, (vec2(q00) + 0.5) * uFluSpacing)) { s += w00 * f00; ws += w00; }
+  if (reaches(w, (vec2(q10) + 0.5) * uFluSpacing)) { s += w10 * f10; ws += w10; }
+  if (reaches(w, (vec2(q01) + 0.5) * uFluSpacing)) { s += w01 * f01; ws += w01; }
+  if (reaches(w, (vec2(q11) + 0.5) * uFluSpacing)) { s += w11 * f11; ws += w11; }
   return ws > 1e-4 ? s / ws : vec3(0.0);
 }`;

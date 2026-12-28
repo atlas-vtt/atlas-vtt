@@ -71,7 +71,7 @@ describe('the culled sweep with a rule left out fails the equivalence checks', {
   });
 
   it('when no wall counts as seen edge-on', async () => {
-    const visibility = await sweepWith<typeof import('../../src/app/vision/edgeOn')>('../../src/app/vision/edgeOn', () => ({ seenEdgeOn: () => false }));
+    const visibility = await sweepWith<typeof import('../../src/app/vision/edgeOn')>('../../src/app/vision/edgeOn', () => ({ wallSeenEdgeOn: () => false }));
     expect(failing(visibility, [corridorsTrial(26)])).toBe(1);
     expect(failing(visibility, Array.from({ length: 300 }, (_, i) => cellSidesTrial(i + 1)))).toBeGreaterThanOrEqual(8);
   });

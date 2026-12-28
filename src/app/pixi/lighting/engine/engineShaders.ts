@@ -1,6 +1,5 @@
 import { defaultFilterVert } from 'pixi.js';
 import type { PictureChoice } from '../../../lighting/graphicsSettings';
-import { FULLSCREEN_VERTEX } from './glsl';
 import { capsuleFieldFragment, capsuleFieldVertex } from './capsuleFieldShader';
 import { cascadeFragment, cascadeVertex, emissionFragment, resolveFragment } from './cascadeShaders';
 import { compositeFragmentFor } from './compositeShader';
@@ -17,7 +16,7 @@ import { areaLightFragment, areaPictureFragment, polygonLightFragment, polygonVe
 import { wallBandFragment } from './wallBandShader';
 import { roofFragment } from './roofShader';
 import { unlitOpeningsFragment } from './unlitOpeningsShader';
-import { reflectionBlurFragment, reflectionFragment, reflectionVertex } from './reflectionShader';
+import { reflectionBlurFragment, reflectionBlurVertex, reflectionFragment, reflectionVertex } from './reflectionShader';
 import { polygonReflectionFragment, reflectionCutFragment } from './polygonReflectionShader';
 
 export interface EngineShaderSource {
@@ -42,7 +41,7 @@ export const ENGINE_SHADERS = {
   areaBlur: { name: 'atlas-area-light-blur', vertex: tileVertex, fragment: areaBlurFragment },
   tileLimited: { name: 'atlas-visibility-tile-limited', vertex: limitedVertex, fragment: limitedFragment },
   reflection: { name: 'atlas-reflected-light', vertex: reflectionVertex, fragment: reflectionFragment },
-  reflectionBlur: { name: 'atlas-reflected-light-blur', vertex: FULLSCREEN_VERTEX, fragment: reflectionBlurFragment },
+  reflectionBlur: { name: 'atlas-reflected-light-blur', vertex: reflectionBlurVertex, fragment: reflectionBlurFragment },
   lightMap: { name: 'atlas-light-map', vertex: lightMapVertex, fragment: lightMapFragment },
   darkness: { name: 'atlas-darkness', vertex: darknessVertex, fragment: darknessFragment, polygons: true },
   pierce: { name: 'atlas-darkness-pierce', vertex: pierceVertex, fragment: pierceFragment, polygons: true },

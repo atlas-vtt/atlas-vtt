@@ -52,6 +52,27 @@ export function rayHit(
   return t;
 }
 
+/** `rayHit` reading wall `i` from a packed `coords` array (`x1, y1, x2, y2`): identical arithmetic, no wall-object reads. */
+export function rayHitOn(
+  origin: Point, dx: number, dy: number,
+  coords: Float64Array, i: number,
+): number {
+  const at = i * 4;
+  const x1 = coords[at]!, y1 = coords[at + 1]!;
+  const ex = coords[at + 2]! - x1;
+  const ey = coords[at + 3]! - y1;
+
+  const denom = dx * ey - dy * ex;
+  if (Math.abs(denom) < EPSILON) return Infinity;
+
+  const rx = x1 - origin.x, ry = y1 - origin.y;
+  const t = (rx * ey - ry * ex) / denom;
+  const u = (rx * dy - ry * dx) / denom;
+
+  if (t < EPSILON || u < -EPSILON || u > 1 + EPSILON) return Infinity;
+  return t;
+}
+
 /** Distance squared between two points. */
 export function distSq(a: Point, b: Point): number {
   const dx = a.x - b.x;

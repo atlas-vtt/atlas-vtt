@@ -68,10 +68,11 @@ export class SpatialAudioEngine {
     // The one way a scene change reaches spatial audio: no write marks it itself, and loads and undo write nothing else.
     let prevObjects = levelObjects(this.store.getState());
     const unsubObjects = this.store.subscribe((state) => {
-      if (levelObjects(state) !== prevObjects) {
-        prevObjects = levelObjects(state);
-        state.markAudioDirty();
-      }
+      const next = levelObjects(state);
+      if (next === prevObjects) return;
+      const sourcesChanged = prevObjects.audios !== next.audios;
+      prevObjects = next;
+      if (sourcesChanged || this.activeSources.size || Object.keys(next.audios).length) state.markAudioDirty();
     });
     this.unsubscribers.push(unsubObjects);
 

@@ -55,6 +55,7 @@ uniform vec2 uWind;
 uniform float uSpeed;
 uniform float uDensity;
 uniform float uDetail;
+uniform float uPxOverride;
 uniform vec2 uSeed;
 // PIXI's own: the mesh's tint and alpha, premultiplied.
 uniform vec4 uColor;
@@ -63,7 +64,7 @@ ${WEATHER_GLSL}
 ${LOOKS[kind]}
 void main() {
   vec2 p = vPlace / uCell;
-  float px = max(length(fwidth(p)) * 0.7071, 1e-6);
+  float px = uPxOverride > 0.0 ? uPxOverride : max(length(fwidth(p)) * 0.7071, 1e-6);
   finalColor = weather(p, px) * uColor.a;
 }`;
 }
@@ -88,6 +89,8 @@ export interface WeatherUniforms {
   uDensity: number;
   /** `WeatherDetail`. */
   uDetail: number;
+  /** Full-resolution cells per screen pixel when rendered into a scaled offscreen cache; 0 uses `fwidth`. */
+  uPxOverride: number;
   uSeed: Float32Array;
 }
 
@@ -109,6 +112,7 @@ export function createWeatherShader(kind: WeatherKind): WeatherShader {
     uSpeed: { value: 0, type: 'f32' },
     uDensity: { value: 0, type: 'f32' },
     uDetail: { value: 2, type: 'f32' },
+    uPxOverride: { value: 0, type: 'f32' },
     uSeed: { value: new Float32Array([17, 43]), type: 'vec2<f32>' },
   });
   const glProgram = GlProgram.from({ vertex, fragment: fragment(kind), name: `atlas-weather-${kind}`, preferredFragmentPrecision: HIGHP });
