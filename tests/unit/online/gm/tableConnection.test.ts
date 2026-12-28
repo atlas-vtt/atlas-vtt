@@ -568,3 +568,31 @@ describe('the socket to Atlas\'s relay', () => {
     outbox.stop();
   });
 });
+
+describe('the end of a table', () => {
+  const frames = (): string[] => last().sent.filter((text) => text !== KEEPALIVE_PING).map((text) => (JSON.parse(text) as { t: string }).t);
+
+  it('stops at once, and tells the relay only once what was to come first has come', async () => {
+    const { connection, statuses } = table();
+    last().welcome();
+    let done = (): void => undefined;
+    connection.end(new Promise<void>((resolve) => (done = resolve)));
+    expect(statuses.at(-1)).toBe('stopped');
+    expect(frames()).toEqual(['hello']);
+    expect(last().closedByGm).toBe(false);
+    done();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(frames()).toEqual(['hello', 'end']);
+    expect(last().closedByGm).toBe(true);
+  });
+
+  it('tells the relay at once where nothing is to come first', () => {
+    const { connection, statuses } = table();
+    last().welcome();
+    connection.end();
+    expect(statuses.at(-1)).toBe('stopped');
+    expect(frames()).toEqual(['hello', 'end']);
+    expect(last().closedByGm).toBe(true);
+  });
+});

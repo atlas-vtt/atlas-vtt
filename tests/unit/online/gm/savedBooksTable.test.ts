@@ -8,6 +8,7 @@ import { setNoteLinkGate } from '../../../../src/app/online/gm/book/noteLinkGate
 import { setQuestGate } from '../../../../src/app/online/gm/book/questGate.ts';
 import { setStatblockGate } from '../../../../src/app/online/gm/book/statblockGate.ts';
 import { SAVE_END_MS } from '../../../../src/app/online/gm/savedBooks/SavedBooks.ts';
+import { keepBookDeletes, type BookDelete } from '../../../../src/app/online/gm/savedBooks/bookDeletes.ts';
 import { vaultNoteLinks } from '../../../../src/app/plugin/vaultNoteLinks';
 import type { StatblockTemplate, TemplateBlock, TemplateField } from '../../../../src/app/statblocks/model/templateTypes';
 import { FakeNotes } from './fakeNotes.ts';
@@ -18,6 +19,8 @@ import { StatblockNotes, templateOf } from './statblockNotes.ts';
 
 /** What the table server was asked to keep: each saved book by the URL it was put to. */
 const saves: { url: string; body: unknown }[] = [];
+/** What the table server was asked to delete. */
+const deleted: string[] = [];
 let answer = 204;
 
 vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
@@ -68,9 +71,11 @@ describe('the players\' books saved on the table server while a table runs', () 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'Date'] });
     vi.stubGlobal('window', globalThis);
     saves.length = 0;
+    deleted.length = 0;
     answer = 204;
     requests.answer = (request) => {
       if (!request.url.includes('/books')) return Promise.resolve({ status: 503, json: null });
+      if (request.method === 'DELETE') return Promise.resolve({ status: 204, json: void deleted.push(request.url) });
       saves.push({ url: request.url, body: typeof request.body === 'string' ? JSON.parse(request.body) : null });
       return Promise.resolve({ status: answer, json: null });
     };
@@ -178,5 +183,21 @@ describe('the players\' books saved on the table server while a table runs', () 
     await advance(100);
     expect(saves.slice(first).map(({ url }) => url.split('/').at(-1))).toEqual([ANA]);
     expect(text(savedOf(ANA))).toContain('Gone for the night.');
+  });
+
+  it('deletes the saved book of a player removed from the campaign, and saves theirs no more', async () => {
+    let kept: readonly BookDelete[] = [];
+    const timers = { now: () => Date.now(), setTimer: (run: () => void, ms: number) => globalThis.setTimeout(run, ms) as unknown as number, clearTimer: (timer: number) => globalThis.clearTimeout(timer) };
+    const stop = keepBookDeletes({ token: () => 'tok', signedOutByServer: () => undefined }, { read: () => kept, write: (next) => void (kept = next) }, undefined, timers);
+    await advance(31_000);
+    const first = saves.length;
+    table.online.removeFromCampaign(BEN);
+    await advance(100);
+    expect(deleted).toEqual([`https://play.atlas-vtt.dev/api/tables/${'a'.repeat(26)}/books/${BEN}`]);
+    expect(kept).toEqual([]);
+    shelf.keep(BEN_OWN, { ...EMPTY_BOOK, notes: [{ ...BEN_NOTE, body: 'After.' }] });
+    await advance(120_000);
+    expect(saves.slice(first).filter(({ url }) => url.endsWith(BEN))).toEqual([]);
+    stop();
   });
 });

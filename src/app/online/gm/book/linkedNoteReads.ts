@@ -20,10 +20,9 @@ export interface LinkedNoteReadsPorts extends Timers {
 export class LinkedNoteReads {
   private readings = new Map<string, Promise<LinkedReading | null>>();
   private tail: Promise<unknown> = Promise.resolve();
-  /** Reads asked for and not done. */
-  private waiting = 0;
-  /** When the current stretch of reads began; null while none goes on. */
-  private stretch: number | null = null;
+  /** When the current stretch of reads began, and when the last read was done: a stretch goes on while one read follows another. */
+  private stretch = -Infinity;
+  private lastDone = -Infinity;
   private stopGate: (() => void) | null = null;
   /** The gate's changes counted: what was read before the last one may read otherwise now. */
   changes = 0;
@@ -55,25 +54,23 @@ export class LinkedNoteReads {
   }
 
   private after(place: NotePlace): Promise<LinkedReading | null> {
-    this.waiting += 1;
     const turn = this.tail.then(async () => {
       await this.breathe();
-      return this.ports.gate.read(place, this.ports.stored).catch((error: unknown): null => {
+      const reading = await this.ports.gate.read(place, this.ports.stored).catch((error: unknown): null => {
         console.error('[Atlas] Reading a linked note failed:', error);
         return null;
       });
-    }).finally(() => {
-      this.waiting -= 1;
-      if (this.waiting === 0) this.stretch = null;
+      this.lastDone = this.ports.now();
+      return reading;
     });
     this.tail = turn;
     return turn;
   }
 
-  /** Lets go of the main thread for a moment once reads went on for a stretch. */
+  /** Lets go of the main thread for a moment once reads went on one after the other for a stretch. */
   private async breathe(): Promise<void> {
     const now = this.ports.now();
-    this.stretch ??= now;
+    if (now - this.lastDone > STRETCH_MS) this.stretch = now;
     if (now - this.stretch < STRETCH_MS) return;
     await new Promise<void>((resolve) => this.ports.setTimer(resolve, 0));
     this.stretch = this.ports.now();
