@@ -5,9 +5,13 @@ import { parentPath } from '../../utils/pathUtils';
 import type { DesiredFile } from './libraryFiles';
 import { assetKey, idOfKey, type FileStamp, type LibraryState } from './libraryState';
 import { hashText } from '../../utils/hashing';
+import { inPool } from '../../utils/inPool';
 import { LibraryFilesError } from './saveFailures';
 
 const stampOf = (file: TFile, key: string, hash: string): FileStamp => ({ key, hash, mtime: file.stat.mtime, size: file.stat.size });
+
+/** New record files written side by side within one save. */
+const WRITE_CONCURRENCY = 8;
 
 /** `undoable`: a save its caller puts back when it fails, with a save of kind `undo`. */
 export type SaveKind = 'save' | 'undoable' | 'undo';
@@ -81,6 +85,7 @@ export class LibraryWriter {
 
   /** The bookkeeping without the files that leave. */
   private without({ trash, forget }: Leaving): LibraryState {
+    if (trash.length === 0 && forget.length === 0) return this.state;
     const files = { ...this.state.files };
     for (const path of [...forget, ...trash.map((file) => file.path)]) delete files[path];
     return { files, derived: this.state.derived };
@@ -91,14 +96,19 @@ export class LibraryWriter {
     const pathsByKey = new Map<string, string>();
     for (const [path, stamp] of Object.entries(this.state.files)) pathsByKey.set(stamp.key, path);
     const failures: string[] = [];
-    for (const file of desired) {
+    const write = async (file: DesiredFile): Promise<void> => {
       try {
         await this.writeOne(file, pathsByKey.get(file.key));
       } catch (error) {
         console.error(`[Atlas library] Could not write ${file.path}:`, error);
         failures.push(file.path);
       }
-    }
+    };
+    // A file for a record that has none yet stands in no other's way; a record's move, or what is written over, keeps its turn.
+    const isNew = (file: DesiredFile): boolean => !pathsByKey.has(file.key) && this.app.vault.getAbstractFileByPath(file.path) === null;
+    const added = new Set(desired.filter(isNew));
+    for (const file of desired) if (!added.has(file)) await write(file);
+    await inPool([...added], WRITE_CONCURRENCY, write);
     return failures;
   }
 
@@ -137,6 +147,19 @@ export class LibraryWriter {
     return leaving;
   }
 
+  /** Whether `desired` is to be written now; a record that differs from what this device worked out by itself is no longer kept as that. */
+  private due(desired: DesiredFile): boolean {
+    const { hash } = desired;
+    if (this.state.derived[desired.identity] === hash) return false;
+    delete this.state.derived[desired.identity];
+
+    const stamp = this.state.files[desired.path];
+    // Worked out by itself, it is never written where there is no file, nor over a file this device has not taken in (a copy waiting to be one).
+    if (desired.derivable && !stamp) return false;
+    if (stamp?.readOnly || stamp?.hash === hash) return false;
+    return !stamp || this.app.vault.getFileByPath(desired.path) !== null;
+  }
+
   /** Forgets and trashes what leaves, in bounded parallel; returns the files that stayed. */
   private async carryOut({ trash, forget }: Leaving): Promise<Trashed[]> {
     for (const path of forget) delete this.state.files[path];
@@ -168,16 +191,10 @@ export class LibraryWriter {
   }
 
   private async writeOne(desired: DesiredFile, previousPath: string | undefined): Promise<void> {
+    // Asked in its turn, not before the others are written: a sync tool may delete a record meanwhile.
+    if (!this.due(desired)) return;
     const { hash } = desired;
-    if (this.state.derived[desired.identity] === hash) return;
-    delete this.state.derived[desired.identity];
-
-    const stamp = this.state.files[desired.path];
-    // Worked out by itself, it is never written where there is no file, nor over a file this device has not taken in (a copy waiting to be one).
-    if (desired.derivable && !stamp) return;
-    if (stamp?.readOnly || stamp?.hash === hash) return;
     let file = this.app.vault.getFileByPath(desired.path);
-    if (stamp && !file) return;
     if (!file && previousPath && previousPath !== desired.path) file = await this.moveFrom(previousPath, desired.path);
     if (desired.payloadUnread && file) return;
 

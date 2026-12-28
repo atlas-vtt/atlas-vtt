@@ -226,7 +226,6 @@ export const statblockEditor: Translation = {
   'statblockEditor.panelWidth': 'Ширина статблока',
   'statblockEditor.pickedUpIn': 'Взято: {name}, {n} из {count} в {list}.',
   'statblockEditor.propertiesUnreadable': 'Свойства заметки не читаются',
-  'statblockEditor.propertiesUnreadableLine': 'Свойства заметки не читаются (строка {line})',
   'statblockEditor.readLicence': 'Прочитать лицензию',
   'statblockEditor.readingTemplates': 'Чтение шаблонов…',
   'statblockEditor.redidIn': 'Повторено в {name}.',

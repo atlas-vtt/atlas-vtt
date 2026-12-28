@@ -61,7 +61,7 @@ export function StatblockPane(props: StatblockPaneProps): React.JSX.Element {
   const applyTemplate = useCallback((templateId: TemplateId): void => {
     setChoosing(false);
     void services.writer.write(notePath, [templateKeyPatch(note.record, templateId)]).then((outcome) => {
-      setWriteProblem(outcome.conflicts.length ? 'the note\'s template changed meanwhile.' : outcome.problem);
+      setWriteProblem(outcome.problem ?? (outcome.conflicts.length ? 'the note\'s template changed meanwhile.' : null));
     });
   }, [services, notePath, note.record]);
 
@@ -86,7 +86,7 @@ export function StatblockPane(props: StatblockPaneProps): React.JSX.Element {
   const body = ((): React.ReactNode => {
     switch (note.kind) {
       case 'loading': return <StatblockSkeleton className="atlas-sb-pane-card" />;
-      case 'unreadable': return <UnreadableState line={note.snapshot.problem?.line ?? null} />;
+      case 'unreadable': return <UnreadableState problem={note.snapshot.problem?.message ?? null} onShowProperties={!props.propertiesShown ? actions.showProperties : undefined} />;
       case 'fantasy': case 'none': return <NotNativeState />;
       case 'atlas': case 'deleted': break;
     }

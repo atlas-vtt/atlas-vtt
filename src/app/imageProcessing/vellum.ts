@@ -68,11 +68,16 @@ export function vellumTexture(size: number, seed: string): Float32Array {
   const left = random() * (1 - WINDOW);
   const top = random() * (1 - WINDOW);
   const step = (WINDOW * (side - 1)) / Math.max(1, size - 1);
-  return pores.map((grain, index) => {
-    const x = left * (side - 1) + (index % size) * step;
-    const y = top * (side - 1) + Math.floor(index / size) * step;
-    return 1 + sample(clouds, side, x, y) * CLOUDS - Math.max(0, sample(streaks, side, x, y)) * STREAKS + grain * PORES;
-  });
+  const texture = new Float32Array(pores.length);
+  for (let row = 0; row < size; row++) {
+    const y = top * (side - 1) + row * step;
+    for (let column = 0; column < size; column++) {
+      const x = left * (side - 1) + column * step;
+      const index = row * size + column;
+      texture[index] = 1 + sample(clouds, side, x, y) * CLOUDS - Math.max(0, sample(streaks, side, x, y)) * STREAKS + pores[index]! * PORES;
+    }
+  }
+  return texture;
 }
 
 /** HSV (each in [0, 1]) as RGB in [0, 1]. */
@@ -144,16 +149,15 @@ export function paintVellum(size: number, dye: number | null | Rgb, seed: string
   const texture = vellumTexture(size, seed);
   const random = seededRandom(`${seed}:dither`);
   const pixels = new Uint8ClampedArray(new ArrayBuffer(size * size * 4));
+  const span = Math.max(1, size - 1);
   for (let y = 0; y < size; y++) {
+    const v = y / span;
     for (let x = 0; x < size; x++) {
-      const u = x / Math.max(1, size - 1);
-      const v = y / Math.max(1, size - 1);
-      const t = Math.min(1, Math.hypot(u - LIGHT.x, v - LIGHT.y) / 0.75) ** 1.4;
-      const colour = mix(inner, outer, t);
-      const grain = texture[y * size + x] ?? 1;
+      const t = Math.min(1, Math.hypot(x / span - LIGHT.x, v - LIGHT.y) / 0.75) ** 1.4;
+      const grain = texture[y * size + x]!;
       const index = (y * size + x) * 4;
       for (let channel = 0; channel < 3; channel++) {
-        pixels[index + channel] = Math.round(((colour[channel] ?? 0) * grain + gaussian(random) * DITHER) * 255);
+        pixels[index + channel] = Math.round(((inner[channel]! * (1 - t) + outer[channel]! * t) * grain + gaussian(random) * DITHER) * 255);
       }
       pixels[index + 3] = 255;
     }

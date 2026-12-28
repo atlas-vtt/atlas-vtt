@@ -133,7 +133,7 @@ export function usePaneEditor(options: PaneEditorOptions): PaneEditor {
     if (!patches.length || !current.writable) return;
     const own = edit ? { base: edit.base, mine: edit.mine } : null;
     const outcome = await sendOwnWrite(ownWrites.current, field.key, own, () => writeValues(patches));
-    if (outcome.conflicts.length) setConflict(field.key, { ...edit, canKeepMine: edit !== undefined });
+    if (outcome.conflicts.length) setConflict(field.key, { ...edit, canKeepMine: edit !== undefined && outcome.problem === null, problem: outcome.problem });
     else setConflict(field.key, null);
     current.onWriteProblem(outcome.problem);
   }, [writeValues, setConflict]);
@@ -180,7 +180,11 @@ export function usePaneEditor(options: PaneEditorOptions): PaneEditor {
       const now = read(field);
       void write(field, fieldPatches(field.key, now, conflict.mine), { base: now.value, mine: conflict.mine });
     },
-    keepNotes: (field) => setConflict(field.key, null),
+    keepNotes: (field) => {
+      // The pane's own line gives the same reason: it goes with the answer.
+      if (latest.current.conflicts.get(field.key)?.problem) latest.current.options.onWriteProblem(null);
+      setConflict(field.key, null);
+    },
     setPending: (commit) => { pendingCommit.current = commit; },
     releasePending: (commit) => {
       if (pendingCommit.current === commit) pendingCommit.current = null;

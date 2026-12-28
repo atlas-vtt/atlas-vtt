@@ -27,6 +27,7 @@ import { registerHostedDialogRelease } from './src/app/statblocks/editor/hostedD
 import { editInStatblockPane } from './src/app/statblocks/editor/create/entryPoints';
 import { registerStatblockFileMenu } from './src/app/statblocks/editor/create/statblockCommands';
 import { registerStatblockInitiativeMenu } from './src/app/initiative/statblockCombatant';
+import { clearVaultImageThumbnails } from './src/app/packages/components/asset-manager/vault-images/vaultImageThumbnails';
 import { disposeImageProcessing } from './src/app/imageProcessing/imageProcessing';
 import { disposeRingPanel } from './src/app/ringPanel/vellum/disposeVellum';
 import { disposeSpectralEngine } from './src/app/pixi/spectralEngine/spectralEngineService';
@@ -409,6 +410,7 @@ export default class AtlasVTTPlugin extends Plugin {
     ScenePrebuildClient.release(this.app);
     DungeonWorkerClient.release(this.app);
     MosaicCanvasService.release(this.app);
+    clearVaultImageThumbnails();
     disposeImageProcessing();
     disposeRingPanel();
     disposeSpectralEngine();
