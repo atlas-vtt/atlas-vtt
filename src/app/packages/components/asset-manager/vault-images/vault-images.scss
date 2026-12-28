@@ -17,8 +17,10 @@
     gap: $spacing-m;
   }
   // The whole image shows: it is chosen by what it holds, not cropped to the well.
+  // A faster opacity fade keeps late thumbnails responsive after scrolling jumps without popping.
   &__card .atlas-asset-card-thumb > .atlas-vault-images__thumbnail {
     object-fit: contain;
+    transition: opacity $transition-fast $transition-ease-out;
   }
   &__card:focus-within .atlas-asset-card-checkbox {
     opacity: 1;
