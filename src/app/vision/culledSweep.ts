@@ -6,6 +6,11 @@ import { BOUNDARY_RAYS, RAY_OFFSET, boundaryAngle, rayPlan, type RayPlan } from 
 import { awayFromSeam, clearOfEdgeOn, oneWallGap, reachOver, tieSet } from './straightRuns';
 import { placeableNumber, sweepableRadius, wallGridOf } from './wallGrid';
 
+const boundaryRays = Array.from({ length: BOUNDARY_RAYS }, (_, i) => {
+  const angle = boundaryAngle(i);
+  return { angle, dx: Math.cos(angle), dy: Math.sin(angle) };
+});
+
 /** The plan's rays: each value's direction, how far its ray reaches and the wall it stops on (−1 at the radius, or not cast). */
 interface Rays {
   plan: RayPlan;
@@ -27,7 +32,7 @@ interface Rays {
  */
 export function culledSweep(origin: Point, radius: number, walls: readonly WallSegment[], channel?: WallChannel): Point[] | null {
   const query = queryOf(origin, radius, walls, channel, false);
-  return query && everyCorner(query, settled(query));
+  return query && (emptyDisc(query) ?? everyCorner(query, settled(query)));
 }
 
 /**
@@ -39,7 +44,7 @@ export function culledSweep(origin: Point, radius: number, walls: readonly WallS
  */
 export function outlineSweep(origin: Point, radius: number, walls: readonly WallSegment[], channel?: WallChannel): Point[] | null {
   const query = queryOf(origin, radius, walls, channel, true);
-  return query && turningCorners(query, settled(query));
+  return query && (emptyDisc(query) ?? turningCorners(query, settled(query)));
 }
 
 function queryOf(origin: Point, radius: number, walls: readonly WallSegment[], channel: WallChannel | undefined, inViewOnly: boolean): RayQuery | null {
@@ -50,9 +55,14 @@ function queryOf(origin: Point, radius: number, walls: readonly WallSegment[], c
   return query.limited ? null : query;
 }
 
+/** The disc of a sweep no wall comes near, as the small ones of reflected light often are: only the boundary rays make it. */
+function emptyDisc({ origin, radius, reachCount }: RayQuery): Point[] | null {
+  return reachCount > 0 ? null : boundaryRays.map(({ dx, dy }) => ({ x: origin.x + dx * radius, y: origin.y + dy * radius }));
+}
+
 /** Every ray of the sweep of `query`: cast, or told from the wall its neighbours stop on. */
 function settled(query: RayQuery): Rays {
-  const boundary = Array.from({ length: BOUNDARY_RAYS }, (_, i) => firstHit(query, boundaryAngle(i), query.radius));
+  const boundary = boundaryRays.map(({ angle, dx, dy }) => firstHit(query, angle, query.radius, dx, dy));
   const rays = castRays(query, planRays(query, endHints(Int32Array.from(boundary, (hit) => hit.wall))), boundary);
   settleRuns(query, rays);
   return rays;
