@@ -19,7 +19,8 @@ interface TagOptionListProps {
 /** Search field and tag list of a tag menu: toggles tags and creates new ones. */
 export function TagOptionList({ tags, isChosen, onToggle, onCreate, listLabel }: TagOptionListProps): React.ReactElement {
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState(0);
+  /** The highlighted row, once the arrow keys or the pointer moved it. */
+  const [moved, setActive] = useState<number | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   // Tags chosen when the menu opened stay on top, so rows never jump while toggling.
   const [pinned] = useState(() => new Set(tags.filter(isChosen).map((tag) => tag.id)));
@@ -32,7 +33,9 @@ export function TagOptionList({ tags, isChosen, onToggle, onCreate, listLabel }:
   const options = useMemo(() => tagPickerOptions(tags, pinned, name), [tags, pinned, name]);
   const canCreate = name !== '' && !tags.some((tag) => tag.name.toLowerCase() === name.toLowerCase());
   const rowCount = options.length + (canCreate ? 1 : 0);
-  const activeIndex = Math.min(active, rowCount - 1);
+  // Until then Enter means the tag typed in full, whichever tags that merely contain its name stand above it.
+  const typed = options.findIndex((tag) => tag.name.toLowerCase() === name.toLowerCase());
+  const activeIndex = Math.min(moved ?? Math.max(typed, 0), rowCount - 1);
   const optionId = (index: number): string => `${idPrefix}-option-${index}`;
 
   useEffect(() => {
@@ -51,7 +54,8 @@ export function TagOptionList({ tags, isChosen, onToggle, onCreate, listLabel }:
     const created = await onCreate(name);
     creating.current = false;
     setIsCreating(false);
-    if (created) setQuery('');
+    // What was typed while the tag was being created stays.
+    if (created) setQuery((current) => (current.trim() === name ? '' : current));
   };
 
   const choose = (index: number): void => {
@@ -65,7 +69,7 @@ export function TagOptionList({ tags, isChosen, onToggle, onCreate, listLabel }:
     if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && rowCount > 0) {
       event.preventDefault();
       setActive((activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + rowCount) % rowCount);
-    } else if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && rowCount > 0) {
+    } else if (event.key === 'Enter' && !event.defaultPrevented && rowCount > 0) {
       event.preventDefault();
       choose(activeIndex);
     }
@@ -90,7 +94,7 @@ export function TagOptionList({ tags, isChosen, onToggle, onCreate, listLabel }:
           spellCheck={false}
           autoComplete="off"
           value={query}
-          onChange={(event) => { setQuery(event.target.value); setActive(0); }}
+          onChange={(event) => { setQuery(event.target.value); setActive(null); }}
           onKeyDown={handleKeyDown}
         />
       </div>

@@ -6,7 +6,7 @@ export const creator: Translation = {
   'creator.removeTag': '移除 {name}',
   'creator.tagFailed': '无法创建标签，请重试。',
   'creator.statblocks': '数据卡',
-  'creator.statblocksTooltip': '每个新指示物都会获得一个该分类的关联数据卡',
+  'creator.statblocksTooltip': '选择一个分类，为每个新指示物创建关联数据卡',
   'creator.selectedOf': '已选 {count} / {total}',
   'creator.token.groupAll': '所有指示物',
   'creator.token.groupSelected': '所选指示物',

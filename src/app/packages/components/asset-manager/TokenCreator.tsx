@@ -197,7 +197,12 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
       >
         <TokenCreatorRail
           source={source}
-          onSourceChange={next => { if (next !== 'images') setImportController(new AbortController()); setSource(next); }}
+          onSourceChange={next => {
+            // Pressed again, a list that is open closes.
+            if (next === source && choosingImages) { closeChooser(); return; }
+            if (next !== 'images') setImportController(new AbortController());
+            setSource(next);
+          }}
           sourceDisabled={importRunning || isSubmitting || save.settling}
           mode={mode}
           isEditing={Boolean(editToken)}

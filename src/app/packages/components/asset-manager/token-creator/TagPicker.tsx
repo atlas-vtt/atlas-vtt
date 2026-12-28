@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { ChevronDown, X } from 'lucide-react';
 import { LabelTooltip } from '../../primitives/tooltip';
@@ -26,6 +26,8 @@ export function TagPicker({ available, selected, onToggle, onCreate, disabled = 
   // Creating waits for the service; what is chosen by then decides whether the new tag is still to be added.
   const latest = useRef(selected);
   latest.current = selected;
+  // Closed for good while it can take nothing: it would open by itself once a failed save lets it again.
+  useEffect(() => { if (disabled) setIsOpen(false); }, [disabled, setIsOpen]);
   const tags = Array.from(new Set([...available, ...selected]), (name) => ({ id: name, name }));
 
   const create = async (name: string): Promise<boolean> => {

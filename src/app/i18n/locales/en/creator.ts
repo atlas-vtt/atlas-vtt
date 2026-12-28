@@ -6,7 +6,7 @@ export const creator = {
   'creator.removeTag': 'Remove {name}',
   'creator.tagFailed': 'Could not create the tag. Please try again.',
   'creator.statblocks': 'Statblocks',
-  'creator.statblocksTooltip': 'Each new token gets a statblock of this role, linked to it',
+  'creator.statblocksTooltip': 'Choose a role to give each new token a linked statblock',
   'creator.selectedOf': '{count} of {total} selected',
   'creator.token.groupAll': 'All tokens',
   'creator.token.groupSelected': 'Selected tokens',

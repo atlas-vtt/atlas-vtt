@@ -150,6 +150,11 @@ $wide-rings: 1340px;
       bottom: 0;
     }
 
+    // Under the sidebars here, not under the title.
+    > .atlas-token-creator__selection {
+      padding-top: $spacing-m;
+    }
+
     > .atlas-token-creator__header .atlas-close-btn.btn {
       position: static;
     }

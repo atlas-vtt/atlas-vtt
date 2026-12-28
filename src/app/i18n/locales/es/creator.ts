@@ -6,7 +6,7 @@ export const creator: Translation = {
   'creator.removeTag': 'Quitar {name}',
   'creator.tagFailed': 'No se pudo crear la etiqueta. Inténtalo de nuevo.',
   'creator.statblocks': 'Bloques de estadísticas',
-  'creator.statblocksTooltip': 'Cada token nuevo recibe un bloque de estadísticas de este rol, vinculado a él',
+  'creator.statblocksTooltip': 'Elige un rol para dar a cada token nuevo un bloque de estadísticas vinculado',
   'creator.selectedOf': '{count} de {total} seleccionados',
   'creator.token.groupAll': 'Todos los tokens',
   'creator.token.groupSelected': 'Tokens seleccionados',

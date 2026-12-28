@@ -158,6 +158,11 @@ it('makes maps of vault images through the same preview cards as uploads', async
   expect(screen.queryByRole('button', { name: 'Fantasy Statblocks' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Vault images' }));
   expect(screen.queryByRole('checkbox', { name: 'Select cave' })).toBeNull();
+  // Pressed again, the row closes its list.
+  expect(screen.getByRole('button', { name: 'Vault images' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: 'Vault images' }));
+  expect(screen.queryByRole('checkbox', { name: 'Select Cave' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Vault images' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Select Cave' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add 1 to import' }));
   await screen.findByDisplayValue('Cave');

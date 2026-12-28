@@ -6,7 +6,7 @@ export const creator: Translation = {
   'creator.removeTag': 'Remover {name}',
   'creator.tagFailed': 'Não foi possível criar a tag. Tente novamente.',
   'creator.statblocks': 'Fichas',
-  'creator.statblocksTooltip': 'Cada token novo recebe uma ficha deste papel, vinculada a ele',
+  'creator.statblocksTooltip': 'Escolha um papel para dar a cada token novo uma ficha vinculada',
   'creator.selectedOf': '{count} de {total} selecionados',
   'creator.token.groupAll': 'Todos os tokens',
   'creator.token.groupSelected': 'Tokens selecionados',

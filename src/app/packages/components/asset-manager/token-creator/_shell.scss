@@ -71,6 +71,7 @@ $creator-stack-below: 600px;
     > .atlas-token-creator__selection {
       grid-column: 1;
       grid-row: 3;
+      padding-top: $spacing-m;
     }
 
     > .atlas-token-creator__previews {
@@ -153,10 +154,10 @@ $creator-stack-below: 600px;
   > .btn.btn {
     padding: 0 $spacing-s;
     font-weight: $font-weight-normal;
+  }
 
-    &:last-child {
-      margin-inline-end: -$spacing-s;
-    }
+  > .atlas-token-creator__danger {
+    margin-inline-end: -$spacing-s;
   }
 
   .atlas-token-creator__danger:hover:not(:disabled) {

@@ -127,7 +127,9 @@ $group-title-height: 20px;
 // ── Zoom ────────────────────────────────────────────────────────────────────
 
 .atlas-token-creator__reset.btn {
-  height: 16px;
+  height: $button-height-s;
+  // Taller than its line of text, which keeps its height.
+  margin-block: -$spacing-xs;
   margin-inline-start: auto;
   padding: 0;
   gap: $spacing-xs;
@@ -173,7 +175,7 @@ $group-title-height: 20px;
   appearance: none;
   @include atlas-flex-row($gap: $spacing-xs);
   max-width: 100%;
-  height: 24px;
+  height: $button-height-s;
   padding: 0 $spacing-xs 0 $spacing-s;
   border: none;
   border-radius: $radius-s;

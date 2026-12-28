@@ -6,7 +6,7 @@ export const creator: Translation = {
   'creator.removeTag': 'Retirer {name}',
   'creator.tagFailed': 'Impossible de créer l\'étiquette. Veuillez réessayer.',
   'creator.statblocks': 'Fiches',
-  'creator.statblocksTooltip': 'Chaque nouveau jeton reçoit une fiche de ce rôle, liée à lui',
+  'creator.statblocksTooltip': 'Choisissez un rôle pour donner à chaque nouveau jeton une fiche liée',
   'creator.selectedOf': '{count} sur {total} sélectionnés',
   'creator.token.groupAll': 'Tous les jetons',
   'creator.token.groupSelected': 'Jetons sélectionnés',

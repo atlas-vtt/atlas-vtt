@@ -6,7 +6,7 @@ export const creator = {
   "creator.removeTag": "Rimuovi {name}",
   "creator.tagFailed": "Impossibile creare l'etichetta. Riprova.",
   "creator.statblocks": "Statblock",
-  "creator.statblocksTooltip": "Ogni nuovo token riceve uno statblock di questo ruolo, collegato a lui",
+  "creator.statblocksTooltip": "Scegli un ruolo per dare a ogni nuovo token uno statblock collegato",
   "creator.selectedOf": "{count} di {total} selezionati",
   "creator.token.groupAll": "Tutti i token",
   "creator.token.groupSelected": "Token selezionati",

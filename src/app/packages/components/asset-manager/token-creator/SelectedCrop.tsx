@@ -24,6 +24,7 @@ export function SelectedCrop({ chosen, previews }: { chosen: readonly TokenPrevi
   // Cards that differ are zoomed from the first one's place on.
   const scale = chosen[0]?.imageScale ?? 1;
   const mixed = !off && shared(chosen.map((preview) => preview.imageScale)) === null;
+  const said = (value: number): string => (mixed ? t('ringPanel.mixed') : `${Math.round(value * 100)}%`);
   const zoom = (next: number): void => previews.updateSelected({ imageScale: clampZoom(next) });
   const reset = (): void => { for (const preview of chosen) previews.update(preview.id, cropReset(preview, previews.framed(preview))); };
 
@@ -36,7 +37,7 @@ export function SelectedCrop({ chosen, previews }: { chosen: readonly TokenPrevi
       <div className="atlas-token-creator__field">
         <div className="atlas-token-creator__label">
           <span id={zoomLabelId}>{t('creator.zoom')}</span>
-          <span className="atlas-token-creator__value">{mixed ? t('ringPanel.mixed') : `${Math.round(scale * 100)}%`}</span>
+          <span className="atlas-token-creator__value">{said(scale)}</span>
           <Button variant="ghost" size="sm" className="atlas-token-creator__reset" disabled={off} onClick={reset}>
             <RotateCcw />
             <span>{t('creator.resetCrop')}</span>
@@ -48,7 +49,7 @@ export function SelectedCrop({ chosen, previews }: { chosen: readonly TokenPrevi
               <Minus />
             </Button>
           </LabelTooltip>
-          <Slider value={[scale]} min={ZOOM_MIN} max={ZOOM_MAX} step={0.01} disabled={off} onValueChange={(v) => zoom(v[0] ?? scale)} aria-labelledby={zoomLabelId} />
+          <Slider value={[scale]} min={ZOOM_MIN} max={ZOOM_MAX} step={0.01} disabled={off} onValueChange={(v) => zoom(v[0] ?? scale)} aria-labelledby={zoomLabelId} getValueText={said} />
           <LabelTooltip label={t('creator.zoomInSelected')}>
             <Button variant="ghost" size="icon" className="atlas-collection-header-btn" onClick={() => zoom(scale + ZOOM_STEP)} disabled={off || scale >= ZOOM_MAX}>
               <Plus />

@@ -6,7 +6,7 @@ export const creator: Translation = {
   'creator.removeTag': 'Убрать «{name}»',
   'creator.tagFailed': 'Не удалось создать тег. Попробуйте ещё раз.',
   'creator.statblocks': 'Статблоки',
-  'creator.statblocksTooltip': 'Каждый новый токен получает связанный с ним статблок этой роли',
+  'creator.statblocksTooltip': 'Выберите роль, чтобы у каждого нового токена был связанный статблок',
   'creator.selectedOf': 'Выбрано {count} из {total}',
   'creator.token.groupAll': 'Все токены',
   'creator.token.groupSelected': 'Выбранные токены',
