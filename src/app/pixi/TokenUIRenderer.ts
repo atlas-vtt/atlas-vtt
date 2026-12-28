@@ -128,7 +128,7 @@ export class TokenUIRenderer implements HudInRoom {
   /** How far up over the token's middle its handle, badges and height reach, in world units. */
   private crown = 0;
   /** The hit points as last shown, by which a change is told; the token they are of besides. */
-  private lastVital: { token: string; key: string; current: number; max: number } | null = null;
+  private lastVital: { token: string; key: string; slot: number; current: number; max: number } | null = null;
   /** The name as the token has it; what is written may be cut to its room. */
   private fullName = '';
   /** The resources of the bar slots, one view per resource. */
@@ -373,7 +373,8 @@ export class TokenUIRenderer implements HudInRoom {
     this.thinBars.update(bars, this.canAnimateValues());
     this.wheels.update(wheels, this.canAnimateValues());
     this.wheelsAtRest = forPlayers;
-    this.tellVitalChange(token.id, shown, !forPlayers && this.canAnimateValues());
+    // What changed while the token was out of the picture is no blow that falls now
+    this.tellVitalChange(token.id, shown, this.container.renderable && this.canAnimateValues());
     this.setRevealAlpha(this.revealAlpha);
 
     this.hasContent = hasResources || showNameplate || hasConditions || heightText !== '';
@@ -410,12 +411,12 @@ export class TokenUIRenderer implements HudInRoom {
     if (this.currentToken && this.currentTokenSize > 0) this.update(this.currentToken, this.currentTokenSize, this.playerSettings);
   }
 
-  /** Lets a change of the hit points rise off the token; a new maximum or another token is none. */
+  /** Lets a change of the hit points this viewer sees rise off the token; a new maximum, another token or another resource (by its socket too: a key may stand for a place in a list) is none. */
   private tellVitalChange(token: string, shown: readonly VisibleResource[], tell: boolean): void {
     const vital = shown.find(({ definition }) => definition.defeatedWhenSpent === true && definition.direction !== 'static');
     const last = this.lastVital;
-    this.lastVital = vital ? { token, key: vital.definition.key, ...vital.value } : null;
-    if (!vital || !tell || last?.token !== token || last.key !== vital.definition.key || last.max !== vital.value.max) return;
+    this.lastVital = vital ? { token, key: vital.definition.key, slot: vital.slot, ...vital.value } : null;
+    if (!vital || !tell || last?.token !== token || last.key !== vital.definition.key || last.slot !== vital.slot || last.max !== vital.value.max) return;
     const amount = vital.value.current - last.current;
     this.delta.add(amount, vital.definition.direction === 'drains' ? amount < 0 : amount > 0);
   }

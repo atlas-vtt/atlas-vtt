@@ -32,7 +32,7 @@ function deltaStyle(fill: number): TextStyle {
 /**
  * What a token's hit points just lost or won, rising from over its head ("-7") and gone within a second.
  * Blows in quick succession add up in the one number, which lands anew with each. It keeps one size
- * on screen. The game master's alone: it names a number.
+ * on screen. Whoever may see a token's hit points sees it, the game master and players alike.
  */
 export class ValueDelta {
   readonly view = new Container({ label: 'valueDelta', eventMode: 'none', visible: false });
