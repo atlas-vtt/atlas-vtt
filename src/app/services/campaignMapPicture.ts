@@ -111,8 +111,11 @@ export async function campaignMapPicture(app: App, maxSide: number): Promise<HTM
     const context = canvas.getContext('2d');
     if (!context) return null;
     const image = await service.overview(opened.handle, maxSide);
-    drawImage(context, image, size, level.stretch, scale);
-    image.close();
+    try {
+      drawImage(context, image, size, level.stretch, scale);
+    } finally {
+      image.close();
+    }
     if (level.veil && !await drawFog(app, context, level.veil, tree.fogEdge ?? readFogEdge(undefined), world)) return null;
     return canvas;
   } finally {

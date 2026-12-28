@@ -114,6 +114,17 @@ describe('the campaign map on the curtain', () => {
     expect(await campaignMapPicture(app, 800)).toBeNull();
   });
 
+  it('releases the map bitmap even when the canvas cannot draw it', async () => {
+    played(tree(level()));
+    let bitmap: ImageBitmap | undefined;
+    vi.spyOn(CanvasRenderingContext2D.prototype, 'drawImage').mockImplementationOnce((source) => {
+      if (source instanceof ImageBitmap) bitmap = source;
+      throw new Error('draw failed');
+    });
+    await expect(campaignMapPicture(app, 800)).rejects.toThrow('draw failed');
+    expect(bitmap?.width).toBe(0);
+  });
+
   it('is none without a campaign, without a map to show, and where players may not see it as it is drawn', async () => {
     const veil = fogged()!;
     const lit = { lighting: { enabled: true, ambient: 0.2 } };
