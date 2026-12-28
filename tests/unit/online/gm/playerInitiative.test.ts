@@ -13,6 +13,7 @@ import type { ViewState } from '../../../../src/app/types/viewState';
 import { createInMemoryApp } from '../../../mocks/inMemoryVault';
 import type { InitiativeRules } from '../../../../src/app/types/initiativeRulesTypes';
 import type { WorkspaceLeaf } from 'obsidian';
+import { initiativeFromFile, initiativeToFile } from '../../../../src/app/initiative/initiativeFile';
 import { PresentedStore } from '../../../../src/app/online/gm/presentedStore.ts';
 import { FakeTabs } from './fakeTable.ts';
 import { fakeLayers } from './fakeAtlasTab.ts';
@@ -75,7 +76,8 @@ async function table(): Promise<Table> {
       store.setState({ mapPath: HALL, objects: { ...objects, tokens: { lich } }, initiative: { ...initiative, entries: [{ ...initiativeEntryForToken(lich), id: 'lich-turn' }] } } as Partial<ViewState>);
       return () => {
         tabs.activate(CAVE);
-        store.setState({ mapPath, objects, initiative } as Partial<ViewState>);
+        // As its file keeps it, which holds no dice in the air
+        store.setState({ mapPath, objects, initiative: initiativeFromFile(initiativeToFile(initiative)) } as Partial<ViewState>);
       };
     },
     tracker: () => store.getState().initiative.entries.map((entry) => `${entry.tokenId} ${entry.awaitingInitiative ? '-' : entry.initiative}${entry.rolledBy ? ` ${entry.rolledBy}` : ''}`),
@@ -115,18 +117,32 @@ describe('a player\'s initiative roll and the tracker', () => {
     expect(gm.tracker()).toEqual(['hero 10 Ana', 'ogre -']);
   });
 
-  it('is not lost where its dice land after the GM went to another scene', async () => {
+  it.each([['while the GM is on another scene', true], ['once the GM is back', false]])('is not lost where its dice land %s', async (_when, away) => {
     const gm = await table();
     const landings: (() => void)[] = [];
     gm.dice!.on('dice-rolled', (result) => void landings.push(holdRoll(result.id)));
     await gm.roll({ flavor: 'Initiative' });
     const back = gm.leave();
-    landings.pop()?.();
+    if (away) landings.pop()?.();
     await gm.advance(100);
     expect(gm.tracker()).toEqual(['lich -']);
     back();
     await gm.advance(100);
+    landings.pop()?.();
     expect(gm.tracker()).toEqual(['hero 12 Ana', 'ogre -']);
+  });
+
+  it('is dropped where the GM called it off before going to another scene', async () => {
+    const gm = await table();
+    const landings: (() => void)[] = [];
+    gm.dice!.on('dice-rolled', (result) => void landings.push(holdRoll(result.id)));
+    await gm.roll({ flavor: 'Initiative' });
+    gm.store.getState().resetInitiativeNumbers();
+    const back = gm.leave();
+    landings.pop()?.();
+    back();
+    await gm.advance(100);
+    expect(gm.tracker()).toEqual(['ogre -', 'hero -']);
   });
 
   it('counts once: rolling again changes nothing, and the GM\'s own number stands and is the GM\'s', async () => {

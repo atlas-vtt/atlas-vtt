@@ -2,13 +2,14 @@ import type { AdvantageSide, DiceSet } from '../../types/diceSetTypes';
 import type { PlayerRoll, RollAnswer, SharedRoll } from '../protocol/index.ts';
 import type { CollectionLookup } from '../../gameSystems/mapRules';
 import type { DiceSource } from './atlasDice.ts';
-import type { SceneStore } from './atlasView.ts';
+import type { SceneState, SceneStore } from './atlasView.ts';
 import { rollFaceOf } from './log/logEntries.ts';
 import type { SpokenAs } from './log/TableLog.ts';
 import { LogSpeakers } from './logSpeakers.ts';
 import { PlayerInitiative } from './PlayerInitiative.ts';
 import { InitiativeAsks } from './initiativeAsks.ts';
 import { PlayerRolls } from './PlayerRolls.ts';
+import { hiddenFromPlayers } from '../../perception/framePerception';
 import { gatedStatblocks } from './book/statblockGate.ts';
 import { whenRollLanded } from '../../dice3d/rollsInFlight';
 import { mapDiceShelf, pinnedDesignedRoll } from './diceRowShare.ts';
@@ -79,7 +80,7 @@ export class SceneDice {
         listedToken: (alias) => parts.listedToken(from, alias) ?? parts.besideToken(from, alias),
         ownerOf: ownerIn(seats, store),
         tokens: store.getState().objects.tokens,
-        character: this.hasToken(from) ? null : ports.characterOf?.(from) ?? null,
+        character: this.knowsOwnToken(from) ? null : ports.characterOf?.(from) ?? null,
       }),
       dice: () => ports.tab().dice(),
       rollAs: (who, run, notes) => this.share.rollAs(who, run, notes),
@@ -106,8 +107,8 @@ export class SceneDice {
   }
 
   /** The scene changed, or the GM is back on it. */
-  sceneChanged(): void {
-    this.asks.held.sceneChanged();
+  sceneChanged(state: SceneState): void {
+    this.asks.held.sceneChanged(state);
   }
 
   /** Reads the speakers' artwork again: its reference may go out another way now (without a stored id). */
@@ -125,9 +126,9 @@ export class SceneDice {
     return this.collections;
   }
 
-  /** Whether a token of the scene is the player's. */
-  private hasToken(player: string): boolean {
-    return Object.entries(this.store.getState().objects.tokens).some(([id, token]) => this.ports.seats?.ownerOf(id, token) === player);
+  /** Whether the player sees a token of theirs in the scene: one they do not see must not show by the dice they roll. */
+  private knowsOwnToken(player: string): boolean {
+    return Object.entries(this.store.getState().objects.tokens).some(([id, token]) => !hiddenFromPlayers(token) && this.parts.listedAlias(id) !== undefined && this.ports.seats?.ownerOf(id, token) === player);
   }
 
   /** The token `who` may speak as in the log by `key`, or null (`LogSpeakers`). */

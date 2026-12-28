@@ -5,19 +5,22 @@ import { act } from 'react';
 import { LogMounts } from '../../../../src/app/online/gm/log/LogMounts.ts';
 import type { OnlineTable } from '../../../../src/app/online/gm/OnlineTable.ts';
 import { atlasTab } from './fakeTable.ts';
-import { sceneState } from './shareHarness.ts';
+import { sceneState, token } from './shareHarness.ts';
 
 /** Which map view shows the table's log: players write and roll also while they see no live scene. */
 
 function mapLeaf(mapPath: string): { leaf: WorkspaceLeaf; container: HTMLElement } {
-  const { leaf, view } = atlasTab(sceneState({ mapPath }));
+  const { leaf, view } = atlasTab(sceneState({ mapPath, objects: { ...sceneState().objects, tokens: { ogre: token('ogre') } } }));
   const container = document.body.appendChild(document.createElement('div'));
-  container.innerHTML = '<div class="atlas-ui"></div>';
+  container.innerHTML = '<div class="atlas-ui"><div class="atlas-top-bar-start__below"></div></div>';
   Object.assign(view, { containerEl: container });
   return { leaf, container };
 }
 
 const showsLog = (container: HTMLElement): boolean => container.querySelector('.atlas-online-log-host') !== null;
+
+/** The speaker button of the open log. */
+const offersSpeakers = (container: HTMLElement): boolean => container.querySelector('.atlas-online-log__speaker-chip') !== null;
 
 describe('the table\'s log on the GM\'s screen', () => {
   afterEach(() => document.body.replaceChildren());
@@ -51,5 +54,20 @@ describe('the table\'s log on the GM\'s screen', () => {
     expect(shown()).toEqual([true, false]);
     running = null;
     expect(shown()).toEqual([false, false]);
+  });
+
+  it('offers the scene\'s tokens as speakers while players see the scene, from the moment they do', () => {
+    const cave = mapLeaf('Scenes/Cave.atlasmap');
+    const table = { sharedTab: null as WorkspaceLeaf | null, status: 'online', log: { entries: () => [], people: () => [] } };
+    const logs = new LogMounts({ table: () => table as unknown as OnlineTable, front: () => cave.leaf, imageSrc: () => '', opened: () => undefined, openNote: () => undefined });
+    act(() => logs.sync());
+    act(() => cave.container.querySelector<HTMLElement>('.atlas-online-log-tab-host button')?.click());
+    expect(cave.container.querySelector('.atlas-online-log-host textarea, .atlas-online-log-host [contenteditable]')).not.toBeNull();
+    const offered = (sharedTab: WorkspaceLeaf | null): boolean => {
+      table.sharedTab = sharedTab;
+      act(() => logs.sync());
+      return offersSpeakers(cave.container);
+    };
+    expect([offered(null), offered(cave.leaf), offered(null)]).toEqual([false, true, false]);
   });
 });

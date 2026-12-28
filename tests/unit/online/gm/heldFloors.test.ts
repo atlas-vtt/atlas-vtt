@@ -210,7 +210,9 @@ describe('a scene held while the GM works on another tab', () => {
     for (const name of ['ana', 'goblin', 'ben', 'ogre']) workspace.files.set(`art/cave-${name}.webp`, png(4, 4));
     for (const name of ['lich', 'wight', 'ghoul', 'wraith']) workspace.files.set(`art/hall-${name}.webp`, png(5, 5));
   });
-  afterEach(() => {
+  afterEach(async () => {
+    // A stopped table still saves its players' books, by timers of the window
+    await advance(0);
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });

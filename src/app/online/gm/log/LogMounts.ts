@@ -56,7 +56,7 @@ export class LogMounts {
   private readonly deps: LogMountsDeps;
   private table: OnlineTable | null = null;
   private state: LogState | null = null;
-  private mount: { readonly leaf: WorkspaceLeaf; readonly view: object; readonly on: TableLogMount } | null = null;
+  private mount: { readonly leaf: WorkspaceLeaf; readonly view: object; readonly on: TableLogMount; shared: boolean } | null = null;
   private speakers: ReturnType<typeof gmSpeakerList>;
 
   constructor(deps: LogMountsDeps) {
@@ -78,7 +78,13 @@ export class LogMounts {
     const store = leaf === null ? null : sceneStoreOf(leaf);
     if (table === null || this.state === null || leaf === null || container === null || store === null) return this.unmount();
     // A view moved into another window keeps its object; its mount listens in the old window.
-    if (this.mount !== null && this.mount.view === leaf.view && this.mount.on.win === container.win) return this.mount.on.place();
+    const shared = table.sharedTab === leaf;
+    if (this.mount !== null && this.mount.view === leaf.view && this.mount.on.win === container.win) {
+      if (this.mount.shared === shared) return this.mount.on.place();
+      // Its scene's tokens may speak now, or no longer
+      this.mount.shared = shared;
+      return this.mount.on.update();
+    }
     this.unmount();
     const state = this.state;
     const on = new TableLogMount(container, store, {
@@ -99,7 +105,7 @@ export class LogMounts {
       rollFace: (entry) => this.rollFace(entry),
       opened: () => this.deps.opened(leaf),
     });
-    this.mount = { leaf, view: leaf.view, on };
+    this.mount = { leaf, view: leaf.view, on, shared };
   }
 
   /** The view that shows the log now, while it is open: a note in front of the GM leaves it there. */

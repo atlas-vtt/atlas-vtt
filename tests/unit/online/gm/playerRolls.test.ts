@@ -121,6 +121,19 @@ describe('players\' rolls', () => {
     expect(JSON.stringify(gm.sent)).not.toMatch(/Mira|mira/);
   });
 
+  it.each([['hidden by the GM', { isHidden: true }], ['out of the players\' sight', {}]])('of a player whose only token on the map is %s are their character\'s, so the dice tell nothing of it', async (_how, changes) => {
+    const gm = await table({ defaultRoll: '1d20', crit: 'natural' }, () => 0.5);
+    gm.characterOf = () => ({ ...token('hero'), kind: 'character', name: 'Hero', statblockPath: 'Mira.md' } as TokenEntity);
+    gm.dice = Object.assign(gm.dice!, { setFor: (rolling: TokenEntity) => (rolling.statblockPath === 'Mira.md' ? POWER : undefined) });
+    const state = gm.state();
+    gm.perception = (id) => (id === 'hero' ? 'unseen' : 'seen');
+    await gm.set({ ...state, objects: { ...state.objects, tokens: { ...state.objects.tokens, hero: { ...state.objects.tokens.hero!, ...changes } } } });
+    await gm.advance(TOKEN_INTERVAL_MS * 2);
+    gm.share.receive(ANA, { t: 'roll', scene: gm.scene, formula: '+2', token: null });
+    expect(gm.rolled.map(({ formula }) => formula)).toEqual(['2d10+2']);
+    expect(rollsSent(gm.sent).map(({ token: named }) => named)).toEqual([null]);
+  });
+
   it('refuse a formula Atlas would complete or reject to the sender alone, with no roll and no notice', async () => {
     const gm = await table({ defaultRoll: '1d20', crit: 'natural' }, () => 0.5);
     for (const formula of ['3', '', '+ 3', '0d6', '1d6 +', 'd20 + abc', '2d6 ^ 2', '1d1001']) {

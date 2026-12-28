@@ -1,7 +1,9 @@
-import type { SceneStore } from './atlasView.ts';
+import type { SceneState, SceneStore } from './atlasView.ts';
 
 export interface HeldInitiativePorts {
   setTimer(run: () => void, ms: number): number;
+  /** The asks of a scene whose dice are in the air. */
+  thrown(state: SceneState): readonly string[];
   /** Which combatants a write waits for changed. */
   changed(): void;
 }
@@ -13,6 +15,8 @@ export interface HeldInitiativePorts {
  */
 export class HeldInitiative {
   private readonly waiting = new Map<string, () => void>();
+  /** The asks whose dice were in the air as the GM left the scene: its file keeps none of them. */
+  private readonly inTheAir = new Set<string>();
   private mapPath: string | null = null;
   private due = false;
 
@@ -32,9 +36,18 @@ export class HeldInitiative {
     this.ports.changed();
   }
 
-  /** The scene changed: what waits is written once whoever tells of the change is done. */
-  sceneChanged(): void {
-    if (this.waiting.size === 0 || this.due || this.store.getState().held === true) return;
+  /** Whether the dice thrown for `ask` were in the air as the GM left the scene, whose tracker forgot the ask with that; told once. */
+  leftInTheAir(ask: string): boolean {
+    return this.inTheAir.delete(ask);
+  }
+
+  /** The scene reads as `state` now, held from the change on that tells so: what waits is written once whoever tells of the change is done. */
+  sceneChanged(state: SceneState): void {
+    if (state.held === true) {
+      for (const ask of this.ports.thrown(state)) this.inTheAir.add(ask);
+      return;
+    }
+    if (this.waiting.size === 0 || this.due) return;
     this.due = true;
     this.ports.setTimer(() => {
       this.due = false;

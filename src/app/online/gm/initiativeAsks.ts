@@ -1,7 +1,7 @@
 import { initiativeRulesForMap } from '../../gameSystems/initiativeRules';
 import { InitiativeFormulas } from '../../initiative/initiativeFormulas';
 import type { ModifierStatblock } from '../../initiative/modifierFields';
-import type { WaitingTurn } from '../../initiative/playersAsks';
+import { waitingTurns, type WaitingTurn } from '../../initiative/playersAsks';
 import { nameplateShownToPlayers } from '../../pixi/token-renderer/nameplateVisibility';
 import { textForPlayers } from '../../services/noteText/noteText';
 import type { InitiativeRules } from '../../types/initiativeRulesTypes';
@@ -36,7 +36,11 @@ export class InitiativeAsks implements InitiativeAsksPorts {
 
   constructor(private readonly store: SceneStore, private readonly ports: SceneAsksPorts) {
     this.formulas = new InitiativeFormulas(async (path) => (await ports.readStatblock?.(path)) ?? null, () => ports.changed());
-    this.held = new HeldInitiative(store, ports);
+    this.held = new HeldInitiative(store, {
+      setTimer: (run, ms) => ports.setTimer(run, ms),
+      changed: () => ports.changed(),
+      thrown: (state) => waitingTurns(state, this.rules()).flatMap(({ asked }) => (asked?.thrown ? [asked.id] : [])),
+    });
   }
 
   start(): void {

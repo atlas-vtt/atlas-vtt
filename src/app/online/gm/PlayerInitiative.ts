@@ -22,7 +22,7 @@ export interface InitiativeAsksPorts {
   /** What the combatant rolls by those rules; null while its statblock is read for the first time. */
   formulaOf(entry: WaitingTurn): string | null;
   /** The tracker's writes while the GM works on another scene. */
-  readonly held: Pick<HeldInitiative, 'has' | 'write'>;
+  readonly held: Pick<HeldInitiative, 'has' | 'write' | 'leftInTheAir'>;
 }
 
 export interface PlayerInitiativePorts {
@@ -124,8 +124,12 @@ export class PlayerInitiative {
     const by = this.ports.nameOf(from);
     const roll: InitiativeRoll = { total, modifier: modifiers, ...(by !== null && { by }) };
     this.ports.landed(id, () => this.asks.held.write(entryId, () => {
-      const stands = waiting(this.asks).some(({ asked }) => asked?.id === ask);
-      this.asks.tab().landPlayersInitiative?.(ask, stands ? roll : null);
+      const now = waiting(this.asks);
+      const stands = now.some(({ asked }) => asked?.id === ask);
+      // The scene was loaded anew meanwhile: its combatant waits as before the throw, which is made good
+      const again = !stands && this.asks.held.leftInTheAir(ask) && now.some((entry) => entry.id === entryId && !entry.asked?.thrown);
+      const claim = again ? this.asks.tab().throwPlayersInitiative?.(entryId) ?? ask : ask;
+      this.asks.tab().landPlayersInitiative?.(claim, stands || again ? roll : null);
     }));
   }
 }
