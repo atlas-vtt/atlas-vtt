@@ -7,6 +7,7 @@ import type { SceneState } from '../../../../src/app/online/gm/atlasView.ts';
 import type { SavedTable } from '../../../../src/app/online/gm/savedTable.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DICE_RULES } from '../../../../src/app/gameSystems/diceRules';
+import { NO_SCENE } from '../../../../src/app/online/protocol/index.ts';
 import { OnlineControl } from '../../../../src/app/online/gm/OnlineControl.ts';
 import type { ResourceDefinition } from '../../../../src/app/resources/resourceTypes';
 import { fakeAtlasTab, fakeTokens } from './fakeAtlasTab.ts';
@@ -152,7 +153,7 @@ async function openCave(rules: DiceRules = DEFAULT_DICE_RULES): Promise<Table> {
   tab.view.renderer = fakeAtlasTab({ state: () => tab.store.getState(), source: GENERIC_SOURCE, bounds: MAP, grid: () => ({ size: GRID_SIZE }) }).renderer;
   const dice = realDice(DiceTool, rules, () => 0.5);
   Object.assign(tab.view, { viewId: dice.dice.viewId });
-  Object.assign(tab.view.serviceManager, { getToolController: () => ({ getDiceTool: () => ({ rollDice: dice.dice.rollDice, getDiceRules: dice.dice.rules }) }), getEventBus: () => ({ on: dice.dice.on, off: dice.dice.off }) });
+  Object.assign(tab.view.serviceManager, { getToolController: () => ({ getDiceTool: () => ({ rollDice: dice.dice.rollDice, getDiceRules: dice.dice.rules }) }), getEventBus: () => ({ on: dice.dice.on, off: dice.dice.off, emit: dice.emit }) });
   workspace.leaves = [tab.leaf];
   present(tab);
   const relay = new FakeRelay();
@@ -271,6 +272,26 @@ describe('a scene held while the GM works on another tab', () => {
     await advance(1_000);
     expect(page.last('mine')?.tokens).toHaveLength(2);
     expect(Object.values(page.last('mine')?.bars ?? {})).toEqual(bars);
+    online.stop();
+  });
+
+  it('rolls for a page that shows no scene, on the map in front of the GM and once for everyone, also while a scene is on its way to it', async () => {
+    const { relay, online, dice } = await openCave();
+    const roll = async (): Promise<unknown> => {
+      const mark = relay.pages.mark();
+      relay.outbox.from(ANA, { t: 'roll', scene: NO_SCENE, formula: '1d20+2', token: null });
+      await advance(1_000);
+      const heard = relay.pages.since(mark, 'roll', 'roll-refused');
+      return [ANA, BEN].map((player) => heard[player]?.map(({ t }) => t));
+    };
+    // The Cave is shared, and Ana's page does not have it yet
+    expect(await roll()).toEqual([['roll'], ['roll']]);
+    workspace.presented = null;
+    await advance(1_000);
+    expect(relay.pages.of(ANA).scene).toBeNull();
+    const before = dice.rolled.length;
+    expect(await roll()).toEqual([['roll'], ['roll']]);
+    expect(dice.rolled.slice(before).map(({ formula }) => formula)).toEqual(['1d20+2']);
     online.stop();
   });
 

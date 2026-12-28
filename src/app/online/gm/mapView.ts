@@ -98,7 +98,7 @@ export interface MapServices {
   /** The view's tools, whose dice tool rolls the table's dice; given none, the table rolls none. */
   getToolController(): { getDiceTool(): Pick<DiceTool, 'rollDice' | 'getDiceRules'> } | null;
   /** The view's bus, on which every roll of the view is announced (`dice-rolled`). */
-  getEventBus(): Pick<EventEmitter, 'on' | 'off'>;
+  getEventBus(): Pick<EventEmitter, 'on' | 'off' | 'emit'>;
 }
 
 /** A map view's store, whose level switch the table calls to show the GM a door asked about. */

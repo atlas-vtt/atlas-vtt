@@ -35,6 +35,7 @@
 - **Players roll initiative:** "Ask players to roll" in the tracker's menu gives each a button. "Show initiative numbers" lets them read the numbers.
 - **Corners and groups:** Add corners while you drag a token with Space or a second finger, and move several tokens together.
 - **Floors below:** You look down through the open parts of your floor and see the level under it with its light, fog and creatures.
+- **Dice at any time:** Players roll with no map shared, with their token on another map, and while you look at a different map than they do.
 - **Split parties:** With Shared vision off, "Sees with" lets some players still see together.
 - **Map screen:** Switch between the floors your GM shows and between several world maps, with drawings, texts and stamps on them.
 - **Raise a hand:** Next to More, or with H.

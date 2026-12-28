@@ -5,6 +5,11 @@ import { selectedTokenIds, tokenLabel, type SceneState } from '../atlasView.ts';
 /** The most tokens the GM's speaker menu lists: the selected ones always, the rest by name. */
 const MAX_LISTED = 60;
 
+const GM: SpeakerOption = { key: GM_AUTHOR, name: 'GM', kind: 'self', portrait: null };
+
+/** The speakers on a view whose scene players do not see: the GM. */
+export const GM_ALONE: readonly SpeakerOption[] = [GM];
+
 /**
  * Whom the GM may speak as in the log: themselves, then the tokens of the shared scene, the
  * selected ones first, each with its portrait as the map draws it. The same list while the scene's
@@ -20,7 +25,7 @@ export function gmSpeakerList(imageSrc: (path: string) => string): (state: Scene
     const rest = Object.values(tokens).filter((token) => !chosen.includes(token.id)).sort((a, b) => tokenLabel(a).localeCompare(tokenLabel(b)));
     const listed = [...chosen.flatMap((id) => tokens[id] ?? []), ...rest].slice(0, Math.max(MAX_LISTED, chosen.length));
     const list: SpeakerOption[] = [
-      { key: GM_AUTHOR, name: 'GM', kind: 'self', portrait: null },
+      GM,
       ...listed.map((token): SpeakerOption => ({
         key: token.id,
         name: tokenLabel(token),

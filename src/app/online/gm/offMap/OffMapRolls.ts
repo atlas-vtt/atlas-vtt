@@ -1,5 +1,6 @@
 import { NO_SCENE, parsePlayerMessage, type AdvantageSide, type GmMessage, type RollRequestAnswer, type SharedRoll } from '../../protocol/index.ts';
 import type { DiceSet } from '../../../types/diceSetTypes';
+import type { DiceRollResult } from '../../../types/diceTypes';
 import type { DiceSource } from '../atlasDice.ts';
 import { rollFaceOf } from '../log/logEntries.ts';
 import type { LoggedRoll, RollRequest, SpokenAs } from '../log/logTypes.ts';
@@ -21,6 +22,8 @@ export interface OffMapRollsPorts {
   setOf(statblockPath: string | undefined): DiceSet | undefined;
   request(from: string, answer: RollRequestAnswer): RollRequest | null;
   logged(roll: LoggedRoll): void;
+  /** A roll made in the open, for the GM's screen. */
+  thrown(result: DiceRollResult): void;
   now(): number;
   randomId(): string;
 }
@@ -54,6 +57,7 @@ export class OffMapRolls {
       alias: () => null, send: (body, to) => ports.send(body, to), now: () => ports.now(),
     });
     this.share.start(this.dice);
+    this.dice.on('dice-rolled', (result) => ports.thrown(result));
   }
 
   /** A player's roll while no scene is shared; false for anything else. */

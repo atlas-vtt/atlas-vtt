@@ -30,7 +30,7 @@ export interface TableLogMountDeps {
 }
 
 /**
- * The table's log on one Atlas map view (the shared tab's): its host element in Atlas's interface
+ * The table's log on one Atlas map view (`LogMounts` says which): its host element in Atlas's interface
  * layer, where Atlas's dice log would open, and the takeover of that log's switch. While closed it
  * shows a tab that opens it and counts what came in, directly below the scene tabs. The panel's state belongs to
  * the table and outlives the mount.

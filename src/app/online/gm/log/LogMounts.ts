@@ -4,12 +4,14 @@ import type { WorkspaceLeaf } from 'obsidian';
 import { sceneStoreOf } from '../mapViewOf.ts';
 import type { OnlineTable } from '../OnlineTable.ts';
 import { faceOf, seesWhole, viewOf, type GmLogEntry } from './logEntries.ts';
-import { gmSpeakerList } from './gmSpeakers.ts';
+import { GM_ALONE, gmSpeakerList } from './gmSpeakers.ts';
 import { TableLogMount } from './TableLogMount.ts';
 
 /** What the mounts read of the GM's side of online play. */
 export interface LogMountsDeps {
   table(): OnlineTable | null;
+  /** The map view the GM has in front of them, or null while there is none. */
+  front(): WorkspaceLeaf | null;
   /** Where the panel shows a vault image or a token's art from: a video's first frame, empty until it is taken. */
   imageSrc(path: string): string;
   /** The table's log opened on a view: that view's control makes way. */
@@ -46,7 +48,8 @@ function gmActions(table: OnlineTable, refused: (reason: ChatRefusal) => void): 
 
 /**
  * The table's log on the GM's screen: while a table runs, the tab players see live shows it where
- * Atlas's dice log opens (`TableLogMount`); every other tab keeps Atlas's own. One `LogState` per
+ * Atlas's dice log opens (`TableLogMount`). While they see none live (the GM works on another scene, or shares
+ * no map), the map view in front of the GM does, for players roll and write all the while; every other view keeps Atlas's own. One `LogState` per
  * table holds what the panel shows and what is unread, also while the shared tab changes or is gone.
  */
 export class LogMounts {
@@ -70,7 +73,7 @@ export class LogMounts {
       this.state = table === null ? null : new LogState(() => GM_AUTHOR);
       this.logChanged();
     }
-    const leaf = table?.sharedTab ?? null;
+    const leaf = table === null ? null : table.sharedTab ?? this.deps.front() ?? this.stillOpen();
     const container = leaf === null ? null : containerOf(leaf);
     const store = leaf === null ? null : sceneStoreOf(leaf);
     if (table === null || this.state === null || leaf === null || container === null || store === null) return this.unmount();
@@ -81,7 +84,8 @@ export class LogMounts {
     const on = new TableLogMount(container, store, {
       state,
       actions: gmActions(table, (reason) => state.receive({ t: 'chat-refused', reason })),
-      speakers: (scene) => this.speakers(scene),
+      // Only a token of the scene players see speaks
+      speakers: (scene) => (table.sharedTab === leaf ? this.speakers(scene) : GM_ALONE),
       speakerPortrait: (speaker) => this.speakerPortrait(table, speaker),
       imageSrc: (entry) => {
         const path = (entry as GmLogEntry).imageFile;
@@ -96,6 +100,12 @@ export class LogMounts {
       opened: () => this.deps.opened(leaf),
     });
     this.mount = { leaf, view: leaf.view, on };
+  }
+
+  /** The view that shows the log now, while it is open: a note in front of the GM leaves it there. */
+  private stillOpen(): WorkspaceLeaf | null {
+    const leaf = this.mount?.leaf ?? null;
+    return leaf !== null && containerOf(leaf)?.isConnected === true ? leaf : null;
   }
 
   /** A token's art shows another picture than its path says (a video's first frame was taken): the speakers are listed and the panel drawn again. */

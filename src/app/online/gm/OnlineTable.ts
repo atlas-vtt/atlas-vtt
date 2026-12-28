@@ -34,7 +34,7 @@ import { tableSoundShare } from './sound/tableSoundPorts.ts';
 import { tableControlsStore } from '../../stores/tableControlsStore';
 import { TableModeShare } from './tableModeShare.ts';
 export type { OnlineTableEvents };
-import { tableOffMapRolls } from './offMap/tableOffMapRolls.ts';
+import { namesNoScene, tableOffMapRolls } from './offMap/tableOffMapRolls.ts';
 import { FoundShare } from './pins/FoundShare.ts';
 import { CANVAS_MEMORY_IMAGES } from './memory/canvasMemoryImages.ts';
 import { VaultMemoryStore } from './memory/VaultMemoryStore.ts';
@@ -168,7 +168,7 @@ export class OnlineTable {
       found: this.found, log: this.log,
       saving: assets && { code: table.code, secret: table.secret, origin, account: assets },
     });
-    this.offMap = tableOffMapRolls(app, { send: (body, to) => this.connection.send(body, to), now: () => timers.now(), books: () => this.books.share, log: this.log, ownership });
+    this.offMap = tableOffMapRolls(app, { send: (body, to) => this.connection.send(body, to), now: () => timers.now(), books: () => this.books.share, log: this.log, ownership, sharesScene: () => this.bound() !== null });
     this.covers = new CoveredPages({
       // Each method by itself: the timers are a class, whose methods a spread leaves behind
       now: () => timers.now(), setTimer: (run, ms) => timers.setTimer(run, ms), clearTimer: (timer) => timers.clearTimer(timer),
@@ -242,7 +242,7 @@ export class OnlineTable {
         this.log.left(player);
       },
       // The log, the found pins and the books are the table's, so they hear players while no scene is shared too.
-      message: (from, body) => void (this.bound()?.share.heard(from, body), this.covers.receive(from, body) || this.log.receive(from, body) || this.hands.receive(from, body) || this.sound?.receive(from, body) || this.found.receive(from, body) || this.books.receive(from, body) || (this.bound() === null ? this.offMap.receive(from, body) : this.bound()?.share.receive(from, body))),
+      message: (from, body) => void (this.bound()?.share.heard(from, body), this.covers.receive(from, body) || this.log.receive(from, body) || this.hands.receive(from, body) || this.sound?.receive(from, body) || this.found.receive(from, body) || this.books.receive(from, body) || (this.bound() === null || namesNoScene(body) ? this.offMap.receive(from, body) : this.bound()?.share.receive(from, body))),
       access: (closesAt) => this.setClosing(closesAt),
       time: (t1, t2) => this.sound?.heardTime(t1, t2),
     }, this.gate);
