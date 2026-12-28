@@ -7,6 +7,7 @@ import type { PictureRef, ShownLook, ShownRing } from '../../../tokenLooks/shown
 import { destroyTree } from '../../utils/destroyTree';
 import { getTokenRingOuterDiameter } from '../tokenRingMetrics';
 import { discGeometry } from './clipGeometry';
+import { overflowMask } from './overflowMask';
 import { boxKey, holdComposed, type ComposedHold, type Composition, type Placed } from './composedPictures';
 import { cutPart, cutsLive } from './cutMesh';
 import { holdLoadedPicture, holdPicture, ringTexture, type PictureHold } from './lookPictures';
@@ -55,7 +56,6 @@ export class TokenLookDrawing {
   private destroyed = false;
   /** The art drawn through a composed picture, watched for a new frame, and what stops watching it. */
   private watched: { source: TextureSource; stop: () => void } | null = null;
-  /** The art last drawn through a composed picture; null where none was. */
   private composedArt: Texture | null = null;
   /** What of its look moves: a view that plays it hands in its player and says whether the token is seen. */
   readonly motion = new LookMotion(() => this.again());
@@ -243,8 +243,8 @@ export class TokenLookDrawing {
       }
       case 'over': {
         if (!art) return null;
-        if (laid.cut !== 'mask') return slicePart(art, laid.cut, laid.box, 'tokenArtOver');
-        const mask = look.over?.kind === 'mask' ? hold(look.over.mask)?.texture : null;
+        if (laid.cut !== 'mask' && !laid.cut.arc.erasures?.length) return slicePart(art, laid.cut, laid.box, 'tokenArtOver');
+        const mask = laid.cut !== 'mask' ? this.compose(overflowMask(laid.cut, laid.box)).texture : look.over?.kind === 'mask' ? hold(look.over.mask)?.texture : null;
         return mask ? this.cutArt({ texture: art, box: laid.box }, { texture: mask, box: laid.box }, 'tokenArtOver', `over|${artKey}`) : null;
       }
     }

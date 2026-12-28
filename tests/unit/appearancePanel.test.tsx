@@ -98,18 +98,18 @@ it('chooses the default ring in the row, which puts the last chosen first, and a
   const row = (): HTMLElement => screen.getByRole('radiogroup', { name: 'Default ring' });
   const names = (): (string | null)[] => within(row()).getAllByRole('radio').map((ring) => ring.getAttribute('aria-label'));
   const chosen = (): (string | null)[] => within(row()).getAllByRole('radio', { checked: true }).map((ring) => ring.getAttribute('aria-label'));
-  expect(names()).toEqual(['Iron', 'Slim iron', 'Walnut', 'Slim walnut', 'Oak']);
-  expect(chosen()).toEqual(['Iron']);
+  expect(names()).toEqual(['Stone', 'Slim stone', 'Walnut', 'Slim walnut', 'Oak']);
+  expect(chosen()).toEqual(['Stone']);
 
   const oak = within(row()).getByRole('radio', { name: 'Oak' });
   act(() => { oak.focus(); fireEvent.click(oak); });
   expect(SettingsService.forApp(created)?.get('tokenRing')).toBe('atlas:oak');
-  expect(names()).toEqual(['Oak', 'Iron', 'Slim iron', 'Walnut', 'Slim walnut']);
+  expect(names()).toEqual(['Oak', 'Stone', 'Slim stone', 'Walnut', 'Slim walnut']);
   expect(chosen()).toEqual(['Oak']);
   // The keys go on from the ring just chosen, and only Enter or Space chooses.
   expect(document.activeElement).toBe(oak);
   fireEvent.keyDown(oak, { key: 'ArrowRight' });
-  expect(document.activeElement?.getAttribute('aria-label')).toBe('Iron');
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Stone');
   expect(chosen()).toEqual(['Oak']);
 
   act(() => { fireEvent.click(screen.getByRole('button', { name: 'More rings' })); });
@@ -120,7 +120,7 @@ it('chooses the default ring in the row, which puts the last chosen first, and a
   expect(screen.queryByText('Background')).toBeNull();
   act(() => { fireEvent.click(within(panel).getByRole('radio', { name: 'No ring' })); });
   expect(SettingsService.forApp(created)?.get('tokenRing')).toBeNull();
-  expect(names()).toEqual(['No ring', 'Oak', 'Iron', 'Slim iron', 'Walnut', 'Slim walnut']);
+  expect(names()).toEqual(['No ring', 'Oak', 'Stone', 'Slim stone', 'Walnut', 'Slim walnut']);
   expect(chosen()).toEqual(['No ring']);
 });
 

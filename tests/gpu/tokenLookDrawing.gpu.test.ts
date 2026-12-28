@@ -185,6 +185,29 @@ describe('cuts that are no circle', () => {
     expect(heldPictureCount()).toBe(pictures);
   });
 
+  it('trims only the overflow, keeping the neighbouring art, ring and face on the map', async () => {
+    const before = composedPictureCount();
+    looks = installTestLooks({
+      trimmed: look({
+        ring: ownRing('band.png', { span: 1, opening: { x: 0, y: 0, radius: 0.6 } }),
+        art: { picture: { kind: 'vault', path: 'tall.png' }, scale: 2, x: 0.1, y: 0 },
+        over: { kind: 'arc', arc: { at: 0, width: 180, erasures: [[500, -500, 0, -500, -4400], [400, 900, -3800]] } },
+      }),
+    });
+    looks.files.set('band.png', wingedRingPicture('#ffdc00', 0.6));
+    looks.files.set('tall.png', solidPicture('#2040ff', 48, 64));
+    const group = await token('trimmed');
+    await drawnWhen(() => expect(isBlue(at(group)(-17, -52))).toBe(true));
+    const pixel = at(group);
+    expect(pixel(0, -52)).toEqual(BLACK);
+    expect(pixel(19, -53)).toEqual(BLACK);
+    expect(near(pixel(0, -28), YELLOW)).toBe(true);
+    expect(isBlue(pixel(0, 0))).toBe(true);
+    expect(pixel(-17, 52)).toEqual(BLACK);
+    free(group);
+    expect(composedPictureCount()).toBe(before);
+  });
+
   it('raises the art over the ring within its slice, turning with it, and by a painted mask', async () => {
     const topHalf = picture(64, 64, (context) => {
       context.fillStyle = '#ffffff';

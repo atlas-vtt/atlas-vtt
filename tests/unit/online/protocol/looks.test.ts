@@ -15,6 +15,15 @@ const read = (value: Record<string, unknown>): Extract<GmMessage, { t: 'tokens' 
 };
 
 describe('the looks a token list carries', () => {
+  it('keeps trimmed overflow and drops looks with incomplete eraser strokes', () => {
+    const over = { at: 0, width: 180, erasures: [[300, 5, -4600, 220, -4100]] };
+    const message = read(tokens({ looks: {
+      aaaaaaaaaaaa: { ring: 'atlas:oak', over },
+      bbbbbbbbbbbb: { ring: 'atlas:oak', over: { ...over, erasures: [[50, 20]] } },
+    } }));
+    expect(message.looks).toEqual({ aaaaaaaaaaaa: { ring: 'atlas:oak', over } });
+  });
+
   it('reads a table of looks and own rings, each token naming its look', () => {
     const message = read(tokens({
       rings: { aaaaaaaaaaaa: { ...RING, shape: ref('b'), animation: ref('c', 'video/webm') } },

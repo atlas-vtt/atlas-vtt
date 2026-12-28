@@ -8,10 +8,11 @@
 - **Extra turns:** Right-click a card in the tracker and pick "Add Another Turn" for a creature that acts several times a round.
 - **Abilities with uses:** Switch uses on for a list in the template editor. They are spent on the line and come back with a rest.
 - **Feats, spells and boons as notes:** Keep them in a base and give them to a character as an ability.
-- **A ring for every token:** See your token's own art in every ring, large, in the new sidebar of Create tokens. It changes one token or all you selected. For a token on the map, use Edit token. Slim iron, Walnut, Slim walnut and Oak are new. A new vault starts with Slim iron, and yours keeps the ring it has. Appearance settings show your rings in a row under the dice: choose the one new tokens wear, and the last ones you chose stand first.
+- **A ring for every token:** See your token's own art in every ring, large, in the new sidebar of Create tokens. It changes one token or all you selected. For a token on the map, use Edit token. Slim stone, Walnut, Slim walnut and Oak are new. A new vault starts with Slim stone, and yours keeps the ring it has. Appearance settings show your rings in a row under the dice: choose the one new tokens wear, and the last ones you chose stand first.
 - **Tidier Create tokens:** The sidebar on the left fits without scrolling. Tags are one field you search, and All, None and Remove stand over the cards.
 - **Your own rings:** Import one ring picture or a whole folder. Atlas finds the opening, and shields and winged frames work too. Rings that move (GIF, animated WebP or see-through WebM) play on the map, in the ring panel and for your players. Name your rings, tag and search them. Shared collections bring their rings along.
 - **Art past the square:** Rings and art may reach up to three times a token's size, while moves, clicks and sight stay on the token's square. Let part of the art come over its ring, such as a sword or a cape: press the ring button on a token's picture in Create tokens, then turn and widen the opening with the handles, all the way round if you like.
+- **Overflow eraser:** Brush away stray bits of art over a token’s ring. Undo a stroke or restore everything, even after saving. The picture inside the ring stays intact.
 - **Vellum behind tokens:** See-through art that wears a ring gets vellum in its own colour with a soft shadow, for one token or forty at once, as Atlas's bestiary tokens have it. Pick another hue, any colour of your own, dark ones too, a picture or None in the ring panel. Art on white paper is cut out of its paper when you choose vellum.
 - **Move a token's art any time:** Edit token zooms and moves the whole picture behind its ring, however often you save. The vellum stays where it is.
 - **Rings from plugins:** Other plugins can add rings to the ring panel, still or moving, and rows to a token's right-click menu.
@@ -59,6 +60,7 @@
 - **Quests:** Drag them into order and put quests inside other quests. Players see the same order.
 - **Remote:** It shows your character's hit points, its ruler turns corners, and a table that starts with phones as remotes tells you so.
 - **Scrollbars:** They show while you scroll and when the pointer is at their edge, no longer each time it crosses a list.
+- **Edit token:** The window now opens at the same size as Create tokens.
 - **Create tokens and Create maps:** No more badge that says how much smaller a file got.
 - **Menus and buttons:** Their names no longer end in "…", in all of Atlas and on the players' page.
 - **Shorter token menu:** On the map it no longer links or creates statblocks. Right-click the token's card in the asset manager instead; every copy on your maps follows.

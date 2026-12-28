@@ -16,11 +16,12 @@ const RADIUS = 0.53;
 const KEY_STEP = 5;
 
 /** The arc with one handle moved by `delta` degrees: its ends move alone, the other stays; the middle turns all of it. */
-export function movedArc({ at, width }: OverArc, handle: Handle, delta: number): OverArc {
-  if (handle === 'turn') return overArc(at + delta, width);
+export function movedArc(arc: OverArc, handle: Handle, delta: number): OverArc {
+  const { at, width } = arc;
+  if (handle === 'turn') return { ...arc, ...overArc(at + delta, width) };
   const sign = handle === 'end' ? 1 : -1;
   const next = overArc(at, width + sign * delta).width;
-  return overArc(at + (sign * (next - width)) / 2, next);
+  return { ...arc, ...overArc(at + (sign * (next - width)) / 2, next) };
 }
 
 /** The arc after one press of a key: from the widest with ends on to the full turn and back, which a step alone falls short of. */

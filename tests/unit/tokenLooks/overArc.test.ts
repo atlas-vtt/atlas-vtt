@@ -27,6 +27,15 @@ describe('where the art comes over the ring', () => {
   const box = { x: -60, y: -90, width: 140, height: 200 };
   const OPENING = 30;
 
+  it('keeps eraser strokes attached to the art as the slice turns, widens and is read back', () => {
+    const erasures = [[518, 220, -4100], [300, 70, -1200, 675, -4050]];
+    const arc = arcOf(readTokenLook({ over: { at: 360, width: 90, erasures } })?.over)!;
+    expect(steppedArc(movedArc(arc, 'turn', 20), 'end', 10)).toEqual({ at: 25, width: 100, erasures });
+    for (const bad of [[[0, 1, 2]], [[25, 2]], [[12, 0, '5']], [[1, -10001, 0]], [Array(8193).fill(1)]]) {
+      expect(readTokenLook({ ring: null, over: { at: 0, width: 90, erasures: bad } })).toEqual({ ring: null });
+    }
+  });
+
   it.each([[0, 180], [135, 90], [300, 20], [200, 340], [45, 250]])('lets the art out just toward %i°, %i° wide, from the ring on', (at, width) => {
     const arc = overArc(at, width);
     const shades = arcShades(arcCut(arc, OPENING), box);
