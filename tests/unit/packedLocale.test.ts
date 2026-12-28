@@ -191,6 +191,17 @@ describe('packed languages', () => {
     expect(Object.entries(unpackLocales(source, read).zz ?? {})).toEqual(Object.entries(extra));
   });
 
+  it('shortens repeated words without changing literal codes, addresses or @ used as a separator', () => {
+    const phrase = 'Inventar öffnen, Inventar wechseln, Inventar schließen. '.repeat(20);
+    const lang = table({ 'a.one': phrase + '@a @@ @Z @0 mail@example.org', 'b.long': phrase + '@' });
+    const withSeparator = table({ 'a.one': '~^|#' + phrase, 'b.last': phrase });
+    const packed = packLocales({ en: source, xx: lang, yy: withSeparator }, 'en');
+    const held = storeLocales(packed);
+
+    expect(held.languages[1]?.[1]?.length).toBeLessThan(phrase.length * 2);
+    expect(readStoredLocales(held)).toEqual(packed);
+  });
+
   it('refuses to store a language whose texts hold every mark it may part them with', () => {
     const marks = '~^|#@%&*+=<>!;';
 
