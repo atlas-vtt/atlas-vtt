@@ -12,8 +12,8 @@ export { blocksFrom } from './wallReach';
 
 export type Polygon = Point[];
 
-/** Unclipped discs by origin identity. A view owns these for one immutable wall list. */
-export type DiscCache = WeakMap<Point, Point & { radius: number; channel: WallChannel | undefined; walls: readonly WallSegment[]; polygon: Polygon }>;
+/** Unclipped discs by source identity. A view owns these for one immutable wall list. */
+export type DiscCache = WeakMap<object, Point & { radius: number; channel: WallChannel | undefined; walls: readonly WallSegment[]; polygon: Polygon }>;
 
 export interface MapBounds {
   width: number;
@@ -39,11 +39,11 @@ export function wallsInReach(walls: readonly WallSegment[], origin: Point, radiu
  * only the other are no walls then. Without limited walls in reach the rays towards hidden
  * wall ends are not cast (`culledSweep`); the polygon is the same to the last bit.
  */
-export function computeVisibility(origin: Point, radius: number, walls: readonly WallSegment[], cone?: VisionCone, channel?: WallChannel, discs?: DiscCache): Polygon {
-  const kept = cone ? undefined : discs?.get(origin);
+export function computeVisibility(origin: Point, radius: number, walls: readonly WallSegment[], cone?: VisionCone, channel?: WallChannel, memo?: { discs: DiscCache; key: object }): Polygon {
+  const kept = cone ? undefined : memo?.discs.get(memo.key);
   if (kept && kept.walls === walls && kept.channel === channel && kept.radius === radius && kept.x === origin.x && kept.y === origin.y) return kept.polygon;
   const polygon = culledSweep(origin, radius, walls, channel) ?? sweep(origin, radius, walls, channel).polygon;
-  if (!cone) discs?.set(origin, { x: origin.x, y: origin.y, radius, walls, channel, polygon });
+  if (!cone && memo) memo.discs.set(memo.key, { x: origin.x, y: origin.y, radius, walls, channel, polygon });
   return cone && cone.angle < 2 * Math.PI ? clipToCone(origin, polygon, cone) : polygon;
 }
 
