@@ -36,8 +36,13 @@ export interface SavedBook {
   readonly found: readonly FoundEntry[];
 }
 
-/** The body of `PUT /api/tables/<code>/books/<player>`. */
+/**
+ * The body of `PUT /api/tables/<code>/books/<player>`. `table`: the SHA-256 of the running table's host
+ * secret, in lowercase hex. Only the table it names takes the book, while it runs: requests keep no order
+ * with a table's end, so one still on its way then must not write over the next table's book.
+ */
 export interface SaveBookRequest {
+  readonly table: string;
   readonly book: SavedBook;
 }
 
@@ -62,6 +67,8 @@ export interface ReadBookAnswer {
   readonly player: string;
   readonly name: string;
   readonly savedAt: number;
+  /** The relay's clock as it answered, by which a page compares `savedAt` with times of its own. */
+  readonly now: number;
   readonly key?: string;
   readonly book: SavedBook | null;
 }
@@ -77,13 +84,15 @@ export function parseSavedBook(value: unknown): SavedBook | null {
   return { v: 1, gmLevel: readLevel(value.gmLevel), messages, found };
 }
 
+const isTime = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+
 /** The relay's answer as a page reads it; null for anything malformed. */
 export function parseReadBookAnswer(value: unknown): ReadBookAnswer | null {
   if (!isRecord(value) || typeof value.player !== 'string' || !PLAYER_ID_PATTERN.test(value.player)) return null;
   const name = playerName(value.name);
   const book = value.book === null ? null : parseSavedBook(value.book);
-  if (name === null || typeof value.savedAt !== 'number' || !Number.isFinite(value.savedAt) || (book === null && value.book !== null)) return null;
-  return { player: value.player, name, savedAt: value.savedAt, ...(typeof value.key === 'string' && SECRET_PATTERN.test(value.key) && { key: value.key }), book };
+  if (name === null || !isTime(value.savedAt) || !isTime(value.now) || (book === null && value.book !== null)) return null;
+  return { player: value.player, name, savedAt: value.savedAt, now: value.now, ...(typeof value.key === 'string' && SECRET_PATTERN.test(value.key) && { key: value.key }), book };
 }
 
 /** Every asset id a value names, wherever it stands in it (`AssetRef.id` beside its `hash`). */
