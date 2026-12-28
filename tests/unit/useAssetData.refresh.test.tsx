@@ -17,7 +17,7 @@ const ui: { app: App | null } = { app: null };
 vi.mock('../../src/app/react/root/AtlasUIContext', () => ({ useAtlasUI: () => ({ app: ui.app, view: null }) }));
 vi.mock('../../src/app/react/ViewStoreContext', () => ({ useOptionalAtlasStore: (_selector: unknown, fallback: unknown) => fallback }));
 
-const HOST = 'https://assets.atlas-vtt.dev/starter/bestiary-2/';
+const HOST = 'https://assets.atlas-vtt.dev/starter/bestiary-3/';
 const bytesOf = (text: string): ArrayBuffer => new TextEncoder().encode(text).buffer;
 const described = async (key: string, bytes: ArrayBuffer): Promise<PackedFile> => ({ key, bytes: bytes.byteLength, sha256: await sha256(bytes) });
 

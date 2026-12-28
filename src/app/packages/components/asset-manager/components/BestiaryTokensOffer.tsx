@@ -75,7 +75,7 @@ export function BestiaryTokensOffer({ app, assets, collection, variant, fallback
       >
         {downloading ? <LoadingSpinner size={14} /> : <Download />}
         <span>{label}</span>
-        {/* Named by what it shows ("Get 155 free tokens 19 MB"); the space is not drawn in the flex row. */}
+        {/* A space separates the label and size for screen readers without adding a gap in the flex row. */}
         {variant === 'sidebar' && !downloading && <>{' '}<small>{t('am.bestiary.size', { size })}</small></>}
       </Button>
       {dismissable && (

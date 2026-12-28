@@ -14,12 +14,12 @@ import { REFRESH_ASSETS } from '../assetEvents';
  * Sketch Studio's icons (CC BY 4.0), each with its tags, as `credits.md` on the host says. A pack is
  * never changed in place: a new one is a new folder and a new manifest hash.
  */
-const HOST = 'https://assets.atlas-vtt.dev/starter/bestiary-2/';
-const MANIFEST: PackedFile = { key: 'manifest.json', bytes: 30_131, sha256: 'd0ad97a1ad37057780aa85f1597a12ad0cfa3048032cf14d8209ae0083c97666' };
+const HOST = 'https://assets.atlas-vtt.dev/starter/bestiary-3/';
+const MANIFEST: PackedFile = { key: 'manifest.json', bytes: 110_731, sha256: '643bfd16837c274e68173a4beab3cc9a1cb5e5a3210ddb9c6c8572b262664df3' };
 
 export const BESTIARY_TOKEN_COUNT = 155;
 /** What the download comes to, for the offer to say. */
-export const BESTIARY_BYTES = 18_594_106;
+export const BESTIARY_BYTES = 26_465_701;
 const CREDITS_NOTE = 'Starter token credits.md';
 /** What a manifest's tag may be: the asset manager's tags are short names. */
 const MAX_TAG_LENGTH = 48;
