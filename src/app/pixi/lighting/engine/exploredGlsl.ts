@@ -9,12 +9,18 @@ const EXPLORED_WEIGHT_SUM = (1 + EXPLORED_VOGEL.reduce((sum, { k }) => sum + k, 
 
 /**
  * Explored memory read for the traced picture: blurred over a disc of two memory texels, shrunk
- * to the pixel's clearance from sight-blocking walls so memory never smears across one.
+ * to the pixel's clearance from the walls that stop sight, so memory never smears across one: 12
+ * Vogel taps, Gaussian in distance. A read takes in the memory texels around it, a diagonal of one
+ * at most, so no tap comes nearer than that to a wall. On a large map that is wider than a wall:
+ * there a wall's face remembers the floor in front of it, and where walls leave no room for that
+ * (on a wall's centre line, in the corner of a junction), the one memory texel the pixel lies in,
+ * or nothing where a wall lies between the pixel and that texel's middle.
  */
 export const EXPLORED_TRACED_GLSL = `
 const vec3 EXPLORED_TAPS[12] = vec3[12](${EXPLORED_TAPS_GLSL});
 const float EXPLORED_WEIGHTS = ${EXPLORED_WEIGHT_SUM};
 float exploredAt(vec2 w) {
+  // The memory's scale is set by the map's longer side, whose texel count rounds least.
   vec2 size = vec2(textureSize(uExplored, 0));
   float texel = size.x >= size.y ? uMapSize.x / size.x : uMapSize.y / size.y;
   float footprint = 1.4143 * texel;
@@ -23,6 +29,8 @@ float exploredAt(vec2 w) {
     w = climbFromWallSight(w, footprint);
     sd = uSightFieldDistance(w);
     if (sd < footprint) {
+      // A texel whose middle lies behind a wall was recorded from there, and one whose middle can be
+      // reached lies whole on this side of every wall (a wall is as thick as the texel is wide).
       vec2 cell = clamp(floor(w / uMapSize * size), vec2(0.0), size - 1.0);
       return sightReaches(w, (cell + 0.5) / size * uMapSize) ? texelFetch(uExplored, ivec2(cell), 0).r : 0.0;
     }

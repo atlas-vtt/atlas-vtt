@@ -4,7 +4,7 @@ import { FIELD_MAX, LIGHT_REACH, wallRadius } from '../../../lighting/lightingCo
 import { placeLight, type SegmentsNear } from '../../../lighting/lightPlacement';
 import { lightSegmentsNear } from '../../../lighting/lightSegmentsNear';
 import { areaBounds } from '../../../lighting/lightArea';
-import { segOf, solidSegments, splitBlocking, type BlockingWalls, type Rect } from '../../../lighting/segments';
+import { segOf, solidSegments, splitBlocking, wallNearRect, type BlockingWalls, type Rect } from '../../../lighting/segments';
 import { blocksFrom, type MapBounds } from '../../../vision/visibility';
 import { CapsuleField } from './CapsuleField';
 import type { GpuPacer } from './GpuPacer';
@@ -188,7 +188,7 @@ export class TileCache {
     if (!placed) return null;
     const rect = this.tileRect(placed.x, placed.y, light.dim * LIGHT_REACH);
     if (!rect) return null;
-    const blockingOneWay = blocking.oneWay.filter((wall) => wallOverlapsRect(wall, rect, FIELD_MAX) && blocksFrom(wall, placed, 'light'));
+    const blockingOneWay = blocking.oneWay.filter((wall) => wallNearRect(wall, rect, FIELD_MAX) && blocksFrom(wall, placed, 'light'));
     let oneWay: CapsuleField | null = null;
     if (blockingOneWay.length > 0) {
       if (light.moving) {
@@ -198,6 +198,7 @@ export class TileCache {
       oneWay.build(blockingOneWay.map(segOf));
     }
     const limited = blocking.limited.length > 0;
+    // What limited walls stop is taken out on the field's own texels, into a texture of its own.
     const job = this.tracer.begin([placed.x, placed.y], placed.flame, rect, oneWay, { moving: !!light.moving, reach: light.dim * LIGHT_REACH, reuse: limited ? null : reuse });
     return { light, job, placed, walls, limited };
   }
@@ -226,6 +227,7 @@ export class TileCache {
   private finish(entry: Entry, build: Build): void {
     const { job, placed, light } = build;
     ownOneWay(job, this.movingOneWay);
+    // The rule counts from where the light is, wherever a wall it stands in made the engine place it.
     const texture = build.limited ? this.limited.apply(job.tile, job.rect, { x: light.x, y: light.y }, build.walls) : job.tile;
     if (entry.tile && entry.tile.texture !== texture) destroyTile(entry.tile);
     else entry.tile?.distance?.destroy(true);
@@ -286,10 +288,6 @@ function destroyTile(tile: Tile | null): void {
 /** Whether two lights trace the same tile: an area light's by its area, its reach and its bright range, which weigh its rays. */
 function sameShape(a: EngineLight, b: EngineLight): boolean {
   return a.x === b.x && a.y === b.y && a.dim === b.dim && a.flame === b.flame && a.surface === b.surface && (!a.surface || a.bright === b.bright);
-}
-
-function wallOverlapsRect({ p1, p2 }: WallSegment, [x, y, w, h]: Rect, pad: number): boolean {
-  return Math.max(p1.x, p2.x) >= x - pad && Math.min(p1.x, p2.x) <= x + w + pad && Math.max(p1.y, p2.y) >= y - pad && Math.min(p1.y, p2.y) <= y + h + pad;
 }
 
 function touches(rect: Rect | null, changed: readonly Rect[] | 'all'): boolean {

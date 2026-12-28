@@ -1,4 +1,5 @@
 import { Buffer, BufferUsage, Geometry, GlProgram, RenderTexture, Shader, type BLEND_MODES, type Container, type Renderer, type TextureSource, type UniformGroup, type WebGLRenderer } from 'pixi.js';
+import type { Rect } from '../../../lighting/segments';
 import type { EngineShaderSource } from './engineShaders';
 import type { EngineTargetFormat } from './targetCheck';
 
@@ -18,6 +19,22 @@ export function createTarget(width: number, height: number, format: EngineTarget
     autoGenerateMipmaps: false,
     resolution: 1,
   });
+}
+
+/** How many texels of `texel` world px a side cover the size of `rect`. */
+export function texelsOf(rect: Rect, texel: number): [number, number] {
+  return [Math.max(1, Math.ceil(rect[2] / texel)), Math.max(1, Math.ceil(rect[3] / texel))];
+}
+
+/**
+ * `held` where it has at least `width` × `height` texels, else a new r8 target no smaller than
+ * `held` was: a light that moves draws into one texture, not a new one each step. The caller
+ * destroys `held` where it got another.
+ */
+export function targetOf(width: number, height: number, held: RenderTexture | null): RenderTexture {
+  const { pixelWidth = 0, pixelHeight = 0 } = held?.source ?? {};
+  if (held && pixelWidth >= width && pixelHeight >= height) return held;
+  return createTarget(Math.max(width, pixelWidth), Math.max(height, pixelHeight), 'r8unorm', 'nearest');
 }
 
 export interface Quad {

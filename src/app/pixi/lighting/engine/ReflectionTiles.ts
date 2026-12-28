@@ -6,7 +6,7 @@ import type { MapBounds } from '../../../vision/visibility';
 import { destroyTree } from '../../utils/destroyTree';
 import type { CapsuleField } from './CapsuleField';
 import { ENGINE_SHADERS } from './engineShaders';
-import { createPlaceholder, createQuad, createShader, createTarget, destroyQuad, quadGeometry, renderInto, type Quad } from './gpu';
+import { createPlaceholder, createQuad, createShader, destroyQuad, quadGeometry, renderInto, targetOf, texelsOf, type Quad } from './gpu';
 import { REFLECTION_BLUR_TEXELS } from './reflectionShader';
 import type { EngineLight } from './types';
 
@@ -118,9 +118,8 @@ export class ReflectionTiles {
   private draw(parts: readonly ReflectionPart[], field: CapsuleField, reuse: RenderTexture | null): ReflectionTile | null {
     const rect = this.rectOf(parts);
     if (!rect) return null;
-    const w = Math.max(1, Math.ceil(rect[2] / this.texel));
-    const h = Math.max(1, Math.ceil(rect[3] / this.texel));
-    const texture = this.targetFor(reuse, w, h);
+    const [w, h] = texelsOf(rect, this.texel);
+    const texture = targetOf(w, h, reuse);
     const active: Rect = [rect[0], rect[1], w * this.texel, h * this.texel];
     const full: Rect = [rect[0], rect[1], texture.source.pixelWidth * this.texel, texture.source.pixelHeight * this.texel];
     this.uniforms.uniforms.uReflectRect.set(full);
@@ -139,13 +138,6 @@ export class ReflectionTiles {
     renderInto(this.renderer, this.scene, texture, [0, 0, 0, 0]);
     this.melt(texture, active, w, h, field, Math.max(...parts.map((part) => part.reach)));
     return { rect: active, texture, texels: [w, h] };
-  }
-
-  /** Grow-only reflection target of at least `w` × `h` texels. */
-  private targetFor(current: RenderTexture | null, w: number, h: number): RenderTexture {
-    const s = current?.source;
-    if (current && s && s.pixelWidth >= w && s.pixelHeight >= h) return current;
-    return createTarget(Math.max(w, s?.pixelWidth ?? 0), Math.max(h, s?.pixelHeight ?? 0), 'r8unorm', 'nearest');
   }
 
   /** Blurs `texture` across, into a grow-only scratch target, and back down (`reflectionBlurFragment`). */
@@ -168,12 +160,10 @@ export class ReflectionTiles {
   }
 
   private scratchFor(w: number, h: number): RenderTexture {
-    const s = this.scratch?.source;
-    if (this.scratch && s && s.pixelWidth >= w && s.pixelHeight >= h) return this.scratch;
-    const grown = createTarget(Math.max(w, s?.pixelWidth ?? 0), Math.max(h, s?.pixelHeight ?? 0), 'r8unorm', 'nearest');
-    this.scratch?.destroy(true);
-    this.scratch = grown;
-    return grown;
+    const target = targetOf(w, h, this.scratch);
+    if (target !== this.scratch) this.scratch?.destroy(true);
+    this.scratch = target;
+    return target;
   }
 
   private blurMesh(field: CapsuleField): Mesh<Geometry, Shader> {

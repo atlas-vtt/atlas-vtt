@@ -178,6 +178,8 @@ export class LightingWorld {
     const waits = !buildBounce && this.pacer.allowance() <= 0;
     if (cascades && !waits) {
       const field = this.fieldAll();
+      // A moving light's build goes a band a frame: a whole pass on a large map was a dropped frame.
+      // The band paces it, so the next build starts as the last ends, without the throttle.
       const moving = !buildBounce && this.lights.some((light) => light.moving);
       const texels = moving ? BOUNCE.movingTexels : Infinity;
       let steppedBounce = false;
@@ -187,8 +189,8 @@ export class LightingWorld {
         drew = true;
         steppedBounce = true;
       }
-      // Never step a finishing build and begin+step the next in the same display frame, and honour throttleMs during drags.
-      if ((buildBounce || !steppedBounce) && !cascades.building && this.bounceDirty && !this.tiles.busy() && now - this.lastBounce >= BOUNCE.throttleMs) {
+      // The frame that ends a build does not begin the next as well: that was two bands in one frame.
+      if ((buildBounce || !steppedBounce) && !cascades.building && this.bounceDirty && !this.tiles.busy() && (moving || now - this.lastBounce >= BOUNCE.throttleMs)) {
         // Bounce uses steady intensity, so flicker never rebuilds it.
         const drawn = this.steadyCurrent ?? this.drawSteady();
         cascades.begin(this.lightMap, this.albedo, this.bounceAll ? null : changedArea(this.bounceDrawn, drawn));
