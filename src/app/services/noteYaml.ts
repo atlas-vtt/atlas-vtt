@@ -21,10 +21,15 @@ export type { CST, Node, Pair, ToStringOptions, YAMLMap, YAMLSeq } from 'yaml';
 export const NOTE_YAML_LIMITS = {
   /**
    * Characters of one text. A creature has a few thousand; a spellcaster's sheet with the text of
-   * every spell and feature passes 32 thousand. The bound stays because the parser compares every
-   * key of a map with the ones before it, so a text of nothing but keys costs the square of its length.
+   * every spell and feature passes 32 thousand.
    */
   characters: 128 * 1024,
+  /**
+   * Keys of one text, counted by what may end or part them (`marksOfKeys`). The parser compares every
+   * key of a map with the ones before it, so its cost grows with their square. The longest sheets hold
+   * about 3 thousand such marks, commas and colons of their prose among them.
+   */
+  keys: 6 * 1024,
   /** Aliases of the anchors of one text. Statblocks use neither. */
   aliases: 16,
 } as const;
@@ -94,9 +99,20 @@ export function aliasesOfAnchors(text: string): number {
   return aliases.filter((name) => anchors.has(name)).length;
 }
 
+/** At least as many as the keys of a text: each takes a `:`, a `?` before it, or, in a flow map, a comma. */
+function marksOfKeys(text: string): number {
+  let marks = 0;
+  for (let index = 0; index < text.length; index++) {
+    const character = text.charAt(index);
+    if (character === ':' || character === ',' || character === '?') marks += 1;
+  }
+  return marks;
+}
+
 /** Whether a text is within `NOTE_YAML_LIMITS`: what Atlas reads as YAML. */
 export function withinNoteYamlLimits(text: string): boolean {
-  return text.length <= NOTE_YAML_LIMITS.characters && aliasesOfAnchors(text) <= NOTE_YAML_LIMITS.aliases;
+  return text.length <= NOTE_YAML_LIMITS.characters && marksOfKeys(text) <= NOTE_YAML_LIMITS.keys
+    && aliasesOfAnchors(text) <= NOTE_YAML_LIMITS.aliases;
 }
 
 /**
