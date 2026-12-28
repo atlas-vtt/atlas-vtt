@@ -197,7 +197,7 @@ export const BOUNCE = {
   /** While lights change, bounce is rebuilt at most this often; a moving light's banded builds follow each other (`LightingWorld.animate`). */
   throttleMs: 100,
   /** Texels of cascade a frame draws of the bounce while a light moves (`RadianceCascades.step`). */
-  movingTexels: 1 << 18,
+  movingTexels: 1 << 16,
 } as const;
 
 /**
