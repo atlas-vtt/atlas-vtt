@@ -334,6 +334,25 @@ describe('fast Create tokens save', () => {
     kept.dispose();
   });
 
+  it('makes every picture once when Create is pressed before the preparation got to it, though the previews change meanwhile', async () => {
+    const { app, assetService } = setup();
+    const defaults = ringDefaultsOf(app);
+    mocks.vellum.mockImplementation(async () => { await new Promise((resolve) => setTimeout(resolve, 8)); return { image: makeBlob([4]), thumbnail: null, preview: null, sourcePreview: null, clear: 0.4 }; });
+    const prep = new CreatorSavePreparation(app, async () => defaultConverted, () => 'default-crop', { initialDelayMs: 0, editRestMs: 0, concurrency: 2 });
+    const cards = Array.from({ length: 12 }, (_, i) => card(`Early ${i}`));
+    prep.sync(cards, false, defaults);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    prep.pause();
+    const save = saveTokenPreviews({ app, assetService, mode: 'token', previews: cards, collection: 'Default', tags: [], waitForOptimized: async () => defaultConverted, preparedSave: prep });
+    // What the creator does whenever it renders again
+    const renders = window.setInterval(() => prep.sync([...cards], false, defaults), 3);
+    expect(await save).toBe(12);
+    window.clearInterval(renders);
+    const seeds = mocks.vellum.mock.calls.map(([, layout]) => (layout as { vellum: { seed: string } }).vellum.seed);
+    expect(seeds.sort()).toEqual(cards.map(({ name }) => name).sort());
+    prep.dispose();
+  });
+
   it('starts no more preparation than its bytes allow, counted by the files before they are converted', async () => {
     const { app } = setup();
     let under = 0;
