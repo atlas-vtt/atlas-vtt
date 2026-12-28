@@ -79,12 +79,12 @@ function Artwork({ asset }: { asset: AnyAsset }): React.JSX.Element {
   }
   if (asset.thumbnailPending) {
     return asset.type === 'tokens'
-      ? <TokenLookPortrait src="" alt={asset.name} token={libraryTokenSubject(asset)} pending />
+      ? <TokenLookPortrait src="" alt={asset.name} token={libraryTokenSubject(asset)} fit="card" pending />
       : <Skeleton className="atlas-asset-card-art-skeleton" live />;
   }
   if (asset.thumbnailUrl) {
     return asset.type === 'tokens'
-      ? <TokenLookPortrait src={asset.thumbnailUrl} alt={asset.name} token={libraryTokenSubject(asset)} reveal fallback={<ArtFallback asset={asset} />} />
+      ? <TokenLookPortrait src={asset.thumbnailUrl} alt={asset.name} token={libraryTokenSubject(asset)} fit="card" reveal fallback={<ArtFallback asset={asset} />} />
       : <RevealImage src={asset.thumbnailUrl} alt={asset.name} fallback={<ArtFallback asset={asset} />} placeholder={asset.type === 'books' ? <CoverSkeleton name={asset.name} /> : undefined} />;
   }
   return <ArtFallback asset={asset} />;

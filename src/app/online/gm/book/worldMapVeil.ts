@@ -104,7 +104,7 @@ export interface VeiledScene {
 const pointsOf = (flat: readonly number[]): Point[] => Array.from({ length: flat.length / 2 }, (_, index) => ({ x: flat[index * 2] ?? 0, y: flat[index * 2 + 1] ?? 0 }));
 
 /** The fog as Atlas's replay reads it: each operation in the order sent, at its place in that order. */
-function replayable(fog: readonly SharedFogOperation[]): Record<string, FogOperation> {
+export function replayable(fog: readonly SharedFogOperation[]): Record<string, FogOperation> {
   const record: Record<string, FogOperation> = {};
   fog.forEach((sent, index) => {
     const base = { id: `veil-${index}`, kind: 'fog' as const, timestamp: index, isErasing: sent.erase };

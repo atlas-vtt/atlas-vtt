@@ -13,7 +13,7 @@ export interface TokenPortraitProps {
   /** What the token wears, as the map draws it: its ring in its colour or none, background, whole art, effects. */
   look: PortraitLook;
   alt: string;
-  /** The whole silhouette in the box (the default), closer with its wings cut off, or its own square with all past it overflowing. */
+  /** How much of the token fits inside the box. Defaults to the whole silhouette. */
   fit?: PortraitFit | undefined;
   /** Draws the whole art faintly behind, unclipped: what a drag brings into view on a card. */
   ghost?: boolean | undefined;

@@ -45,7 +45,7 @@
 
 ## Improved
 
-- The 155 downloadable starter tokens have editable vellum backgrounds. On some creatures, details like antlers or wingtips peek over the ring. You can change the colour and overflow area in Edit token.
+- **Hide the map:** While a campaign runs, the player window shows its world map instead of a black screen.
 - **Distances for one scene:** In a game of range bands, like Daggerheart or Shadowdark, set "Ruler shows" to Distance in Grid Settings, and that scene measures in miles or feet of its own. The other scenes keep their bands.
 - **Bars and buttons on tokens:** Select a token and its name, bars and buttons stand on one small panel in the look of your theme, each number inside its bar, with the round gauges beside it. The bars look the same there as on the map, only larger. It stays with its token as you zoom, and rest the pointer on a token to read it the same way: the name and bars stay where they are, and the panel opens around them. Where another token stands right below, the bars turn thin and stay on the token's own space, whatever ring it wears, so every face stays free. A name takes no more than its token's own space, so names side by side never overlap, and a longer one shows whole under the pointer. Press the name to change it; one longer than its field moves along as you type. Bars of up to eight points show each of them.
 - **See every hit:** A bar shows what was just lost before it closes up, healing runs in as a light, and "−7" rises from the token. Players see it too, in the player window and online, on every token whose hit points you show them. Blows in a row add up.
@@ -71,6 +71,7 @@
 
 ## Fixed
 
+- **Token size in the asset manager:** Horns, ears and other details can peek past the ring without shrinking the token or moving it off centre.
 - **Dice in a window out of sight:** The sound of a roll's result comes as the dice land, no longer seconds late when Atlas or a player's page is on another workspace, behind other windows or slow to draw.
 - **Hidden creatures:** Their turn no longer shows in the initiative players see, and a creature lit only by a hidden token stays hidden from players.
 - **Rolls of hidden creatures:** A roll from the statblock of a creature your players do not see no longer tells them what it was for, on the player window, online or in the table's log, also for a player who joins later.
