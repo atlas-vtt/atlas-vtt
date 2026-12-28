@@ -110,7 +110,7 @@ export class BookShare {
     this.shelf = shelf;
     this.art = new ArtRefs((path) => ports.readImage(path), () => this.update(), ports.stored);
     const fogPicture = ports.readFogPicture === undefined ? {} : { readFogPicture: (path: string) => ports.readFogPicture!(path) };
-    this.maps = new WorldMaps({ stat: (path) => ports.stat(path), readImage: (path) => ports.readImage(path), stored: ports.stored, source: () => ports.worldMap(), read: () => this.update(), drawLights: ports.drawLights, ...fogPicture });
+    this.maps = new WorldMaps({ stat: (path) => ports.stat(path), readImage: (path) => ports.readImage(path), stored: ports.stored, source: () => ports.worldMap(), read: () => this.whileRunning(() => this.update()), drawLights: ports.drawLights, ...fogPicture });
     this.mapForms = new WorldMapForms(this.maps, new WorldMapSigns(() => ports.randomId()));
     this.owed = new OwedBooks(ports, (player) => this.sendBook(player));
     this.writes = new PlayerWrites({ send: (body, to) => ports.send(body, to), take: (player) => this.rate.take(player, ports.now()), write: (...write) => this.writer.write(...write), owe: (player) => this.whileRunning(() => this.owed.owe(player)) }, shelf);
@@ -162,8 +162,8 @@ export class BookShare {
     this.stopPoll?.();
     this.stopPoll = null;
     this.stopEdits();
-    this.owed.stop();
-    this.rests.stop();
+    void (this.owed.stop(), this.rests.stop());
+    this.maps.forgetImages(); // no video still waiting is opened any more
   }
 
   /** The world map may be another now (the campaign played, its world map or that map's artwork changed): it is asked for anew. */

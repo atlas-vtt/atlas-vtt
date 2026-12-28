@@ -71,8 +71,10 @@ export class MapImages {
     const video = isVideoMapPath(path);
     const form = video ? 'tiles' : asForm;
     const stat = this.ports.stat(path);
-    if (stat === null) return this.none(path, form, 'missing');
-    if (video && stat.size > MAX_VIDEO_MAP_BYTES) return this.none(path, form, 'too-large');
+    if (stat === null || (video && stat.size > MAX_VIDEO_MAP_BYTES)) {
+      this.known.delete(path);
+      return this.none(path, form, stat === null ? 'missing' : 'too-large');
+    }
     // An image larger than the store keeps one goes only as a pyramid, which `load` tells once it read the file.
     if (stat.size > ASSET_CAPS.image && form === 'whole') return null;
     const key = `${stat.mtime}\n${stat.size}`;
@@ -80,21 +82,35 @@ export class MapImages {
     if (file?.key !== key) {
       file = { key, forms: new Map() };
       this.known.set(path, file);
+      this.problems.delete(path);
     }
     const last = file.forms.get(form);
     if (last === 'reading') return video ? null : undefined;
     if (last !== undefined) return typeof last === 'string' ? this.none(path, form, last) : this.found(path, form, last);
     const asked = file;
     asked.forms.set(form, 'reading');
-    // Of an animated map a still is sent, whatever its video weighs
-    const load = video ? this.lastStill.then(() => (this.known.get(path) === asked ? this.load(path, form, 0) : 'missing')) : this.load(path, form, stat.size);
-    if (video) this.lastStill = load;
+    const load = video ? this.takeStill(path, asked) : this.load(path, form, stat.size);
     void load.then((image) => {
       if (this.known.get(path) !== asked) return;
       asked.forms.set(form, image);
       this.ports.read();
     });
     return video ? null : undefined;
+  }
+
+  /** Takes the still of an animated map once those asked for before are taken, unless its file is another by then or nobody wants it any more. A still is sent whatever its video weighs. */
+  private takeStill(path: string, asked: KnownFile): Promise<MapImage | MapImageProblem> {
+    const still = this.lastStill.then((): Promise<MapImage | MapImageProblem> | MapImageProblem => {
+      const stat = this.ports.stat(path);
+      return this.known.get(path) === asked && stat !== null && `${stat.mtime}\n${stat.size}` === asked.key ? this.load(path, 'tiles', 0) : 'missing';
+    });
+    this.lastStill = still;
+    return still;
+  }
+
+  /** Whether the still of an animated map is yet to be taken: what `get` answers of it is not its last word. */
+  get takesStills(): boolean {
+    return [...this.known].some(([path, { forms }]) => isVideoMapPath(path) && forms.get('tiles') === 'reading');
   }
 
   /** Why the file at `path` was no image when it was last asked for, or null where it was one or is still being read. */
@@ -105,6 +121,7 @@ export class MapImages {
   /** Forgets every image: each is read again (its reference may go out another way now). */
   clear(): void {
     this.known.clear();
+    this.problems.clear();
   }
 
   /** Forgets every image but those at `paths`: the maps players may be shown now. */
