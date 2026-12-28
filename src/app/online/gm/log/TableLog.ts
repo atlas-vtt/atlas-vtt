@@ -2,7 +2,7 @@ import { GM_AUTHOR, isLogReaction, isPlayerLogType, isRecord, MAX_LOG_ENTRIES, p
 import { MoveRate } from '../moveCheck.ts';
 import { chatFields, keepsRolls, rollButton } from './logChat.ts';
 import { CHAT_BURST, CHATS_PER_SECOND, GM_NAME, LOG_SNAPSHOT_BYTES, REACT_BURST, REACTS_PER_SECOND, REFUSAL_BURST, REFUSALS_PER_SECOND, rollEntry, type ChatDraft, type LoggedRoll, type RollRequest, type SpokenAs, type TableLogPorts } from './logTypes.ts';
-import { entriesWithin, imageFileIn, isRemovable, readSavedLog, requoted, seesWhole, sharedEntry, speakerArtIn, takesReactions, viewOf, type FoundLogEntry, type FoundPin, type GmLogEntry, type SavedLog } from './logEntries.ts';
+import { entriesWithin, imageFileIn, isRemovable, keptEntry, readSavedLog, requoted, seesWhole, sharedEntry, speakerArtIn, takesReactions, viewOf, type FoundLogEntry, type FoundPin, type GmLogEntry, type SavedLog } from './logEntries.ts';
 import { publishEntry, retractEntry, sendEmptied, sendLog } from './logFanout.ts';
 import { LEAVE_GRACE_MS, LogPresence } from './LogPresence.ts';
 import { FoundPins, findOf } from '../pins/FoundPins.ts';
@@ -16,7 +16,7 @@ export type { ChatDraft, LoggedRoll, RollRequest, SpokenAs, TableLogPorts };
  * The table's log, kept by the GM: chat, rolls, who came and went, what the GM showed or handed out, the rests the GM's Atlas took and the notes players found.
  * Players' messages are taken only as checked (shape and text by the protocol's parser, the sender as the relay stamped it,
  * their rate, whom they whisper and as whom they speak, and that what they edit or delete is their own). Every change goes to
- * each player as they may see it (`viewOf`): whispers only to their audience, a private roll whole to the people shown it and
+ * each player as they may see it (`viewOf`): whispers and posts to some only to their audience, a private roll whole to the people shown it and
  * as a line that it was made to the rest. Entries only the GM has (`hidden`) are never sent and are counted apart, so nothing
  * players hold tells of them. Nothing is kept that a client would not read (`parseLogEntry`).
  */
@@ -57,7 +57,7 @@ export class TableLog {
 
   /** The log as kept with the table: the newest entries that fit `LOG_SNAPSHOT_BYTES`, who is counted as there, and the pins found. */
   saved(): SavedLog {
-    return { entries: entriesWithin(this.list, LOG_SNAPSHOT_BYTES), present: [...this.presence.players], found: this.found.saved() };
+    return { entries: entriesWithin(this.list, LOG_SNAPSHOT_BYTES).map(keptEntry), present: [...this.presence.players], found: this.found.saved() };
   }
 
   /** The players at the table, as players are told for whispers. */
@@ -117,10 +117,14 @@ export class TableLog {
     return entry;
   }
 
-  /** A player posted an ability, a spell or an item of theirs: everyone reads it. */
-  posted(who: string, card: PostedCard): void {
+  /**
+   * A player posted an ability, a spell or an item of theirs: everyone reads it, or `to` alone, as a whisper
+   * (`logChat.ts`). Of those it goes to whoever is at the table; where none of them is, nobody reads it.
+   */
+  posted(who: string, card: PostedCard, to?: readonly string[]): void {
     const name = this.presence.nameOf(who);
-    if (name !== null) this.add({ ...this.stamp(who, name), kind: 'post', ...card });
+    const readers = to?.filter((id) => id !== who && this.isHere(id));
+    if (name !== null && readers?.length !== 0) this.add({ ...this.stamp(who, name), kind: 'post', ...card, ...(readers !== undefined && { to: readers }) });
   }
 
   /** An entry the table changed (a found note's new text), to everyone who holds it; nothing where a client would not read it. */
@@ -241,7 +245,7 @@ export class TableLog {
   private chatNow(who: string, draft: ChatDraft, spoken: SpokenAs | null): ChatRefusal | null {
     const fields = chatFields(draft, spoken, {
       who,
-      known: (id) => id === GM_AUTHOR || (this.presence.players.has(id) && this.nameOf(id) !== null),
+      known: (id) => this.isHere(id),
       // A roll only the GM has is no entry an answer quotes: the answer would be seen by others.
       answered: (id) => {
         const entry = this.visible(id, who);
@@ -292,6 +296,11 @@ export class TableLog {
 
   private stamp(who: string, name: string): Pick<LogEntry, 'id' | 'at' | 'who' | 'name'> {
     return { id: this.ports.randomId(), at: this.ports.clock(), who, name };
+  }
+
+  /** Whether something in the log may be for someone: the GM, or a player at the table whom it knows by name. */
+  private isHere(id: string): boolean {
+    return id === GM_AUTHOR || (this.presence.players.has(id) && this.nameOf(id) !== null);
   }
 
   private nameOf(who: string): string | null {

@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MAX_POST_TEXT, parseLogEntry, parseLogPost, type AbilityEntry, type BookItem, type BookStatblock, type PostedCard } from '../../../../src/app/online/protocol/index.ts';
+import { GM_AUTHOR, LOG_REACTIONS, MAX_POST_TEXT, parseLogEntry, parseLogPost, type AbilityEntry, type BookItem, type BookStatblock, type PostedCard } from '../../../../src/app/online/protocol/index.ts';
 import { LogPosts, POST_BURST } from '../../../../src/app/online/gm/book/LogPosts.ts';
+import { readSavedLog } from '../../../../src/app/online/gm/log/logEntries.ts';
 import { TableLog } from '../../../../src/app/online/gm/log/TableLog.ts';
 import type { DrawnStatblock } from '../../../../src/app/online/gm/book/statblockSheet.ts';
 import { plainPost } from '../../../../src/app/online/tableLog/postText.ts';
 import { ANA, BEN } from './bookTableHarness.ts';
 
 const ITEM: BookItem = { id: 'a'.repeat(24), name: 'Silver key', type: 'Trinket', rarity: 'Rare', tone: 'rare', price: '5 gp', description: 'Opens [[Crypts/Lower vault|a door]]. ![[key.png]]', properties: [{ label: 'Weight', value: 'light' }], at: 0 };
+const CARA = 'cara'.repeat(5);
 /** An item in place of the usual one, for one test. */
 const ITEM_TEXTS = new Map<string, BookItem>();
 const WHOLE = `Long. ${'word '.repeat(400)}End.`;
@@ -29,15 +31,15 @@ function drawn(): DrawnStatblock {
   return { statblock, texts: [{ ref, bytes: new TextEncoder().encode(WHOLE).slice() }] };
 }
 
-function table(): { posts: LogPosts; posted: { who: string; card: PostedCard }[]; clock: { now: number } } {
-  const posted: { who: string; card: PostedCard }[] = [];
+function table(): { posts: LogPosts; posted: { who: string; card: PostedCard; to?: readonly string[] }[]; clock: { now: number } } {
+  const posted: { who: string; card: PostedCard; to?: readonly string[] }[] = [];
   const clock = { now: 0 };
   const posts = new LogPosts({
     now: () => clock.now,
     statblock: (player) => (player === ANA ? drawn() : null),
     items: (player) => (player === ANA ? [ITEM_TEXTS.get(player) ?? ITEM] : []),
     linkedText: (_player, target) => Promise.resolve(target === '|actions|3~0' ? 'Boom, says [[#1|the book]].' : null),
-    posted: (who, card) => posted.push({ who, card }),
+    posted: (who, card, to) => posted.push({ who, card, ...(to !== undefined && { to }) }),
   });
   return { posts, posted, clock };
 }
@@ -105,16 +107,33 @@ describe('what a player posts to the log', () => {
   });
 });
 
+describe('whom a post is for', () => {
+  const item = { t: 'log-post', of: { kind: 'item', id: ITEM.id } };
+
+  it('goes to the log with the post, and is everyone only where none is named', async () => {
+    const { posts, posted } = table();
+    posts.receive(ANA, { ...item, to: ['gm', BEN] });
+    posts.receive(ANA, item);
+    await vi.waitFor(() => expect(posted).toHaveLength(2));
+    expect(posted.map(({ to }) => to)).toEqual([['gm', BEN], undefined]);
+  });
+
+  it('is no post where it cannot be read, never one for everyone', () => {
+    for (const to of [[], null, 'gm', 'all', [BEN, BEN], ['nobody'], [BEN, 3], { 0: BEN }]) expect(parseLogPost({ ...item, to }), JSON.stringify(to)).toBeNull();
+  });
+});
+
 describe('a post in the table\'s log', () => {
-  const log = (): { log: TableLog; sent: object[] } => {
+  const log = (more: readonly string[] = []): { log: TableLog; sent: object[]; told: { body: object; to: string | undefined }[] } => {
     const sent: object[] = [];
+    const told: { body: object; to: string | undefined }[] = [];
     let ids = 0;
     const made = new TableLog({
-      send: (body) => void sent.push(body), clock: () => 5, now: () => 0, randomId: () => (ids += 1).toString(16).padStart(24, '0'), nameOf: (player) => (player === ANA ? 'Ana' : 'Ben'),
+      send: (body, to) => void (sent.push(body), told.push({ body, to })), clock: () => 5, now: () => 0, randomId: () => (ids += 1).toString(16).padStart(24, '0'), nameOf: (player) => (player === ANA ? 'Ana' : player === BEN ? 'Ben' : 'Cara'),
       setTimer: () => 0, clearTimer: () => undefined, changed: () => undefined,
     });
-    made.welcome([{ id: ANA, name: 'Ana' }, { id: BEN, name: 'Ben' }]);
-    return { log: made, sent };
+    made.welcome([{ id: ANA, name: 'Ana' }, { id: BEN, name: 'Ben' }, ...more.map((id) => ({ id, name: 'Cara' }))]);
+    return { log: made, sent, told };
   };
 
   it('goes to everyone under its player\'s name, comes back after a reload, and only its player or the GM takes it out', () => {
@@ -128,6 +147,65 @@ describe('a post in the table\'s log', () => {
     expect(table.entries().at(-1)).toBe(posted);
     table.receive(ANA, { t: 'chat-delete', id: posted?.id });
     expect(table.entries()).not.toContain(posted);
+  });
+
+  it('for some goes to them and its player, and to nobody else: not the GM, not who joins, not as it changes or goes', () => {
+    const { log: table, told } = log([CARA]);
+    const heard: unknown[] = [];
+    table.listen((entry) => heard.push(entry));
+    const before = told.length;
+    table.posted(ANA, { title: 'Cursed ring', body: 'It whispers.' }, [BEN]);
+    const posted = table.entries().at(-1);
+    expect(posted).toMatchObject({ kind: 'post', title: 'Cursed ring', to: [BEN] });
+    const id = posted?.id;
+    // Nobody else can react to it, answer it so that it is quoted, or take it out
+    table.receive(CARA, { t: 'react', id, emoji: LOG_REACTIONS[0], on: true });
+    table.receive(CARA, { t: 'chat', text: 'What is it?', reply: id });
+    table.receive(CARA, { t: 'chat-delete', id });
+    table.remove(id ?? '');
+    table.receive(BEN, { t: 'react', id, emoji: LOG_REACTIONS[0], on: true });
+    // An answer to it is for the same people
+    table.receive(BEN, { t: 'chat', text: 'Do not wear it.', reply: id });
+    for (const player of [ANA, BEN, CARA]) table.resend(player);
+    table.receive(ANA, { t: 'chat-delete', id });
+    expect(table.entries().some((entry) => entry.kind === 'post')).toBe(false);
+
+    const words = /Cursed ring|whispers|Do not wear/;
+    const since = told.slice(before);
+    expect(since.filter(({ to, body }) => words.test(JSON.stringify(body)) && to !== ANA && to !== BEN)).toEqual([]);
+    expect(since.filter(({ to, body }) => to !== ANA && to !== BEN && JSON.stringify(body).includes('log-remove'))).toEqual([]);
+    expect(new Set(since.filter(({ body }) => words.test(JSON.stringify(body))).map(({ to }) => to))).toEqual(new Set([ANA, BEN]));
+    expect(JSON.stringify(heard)).not.toMatch(words);
+  });
+
+  it('for the GM alone is read by the GM and its player', () => {
+    const { log: table, told } = log();
+    const heard: { kind: string }[] = [];
+    table.listen((entry) => heard.push(entry));
+    table.posted(ANA, { title: 'Cursed ring', body: '' }, [GM_AUTHOR]);
+    expect(heard.map(({ kind }) => kind)).toEqual(['post']);
+    expect(told.filter(({ body }) => JSON.stringify(body).includes('Cursed')).map(({ to }) => to)).toEqual([ANA]);
+  });
+
+  it('for players who left meanwhile is for who is left of them, and for none is not posted', () => {
+    const { log: table } = log();
+    table.posted(ANA, { title: 'Cleave', body: '' }, [CARA, BEN, ANA]);
+    expect(table.entries().at(-1)).toMatchObject({ title: 'Cleave', to: [BEN] });
+    const before = table.entries().length;
+    table.posted(ANA, { title: 'Tale', body: '' }, [CARA]);
+    table.posted(ANA, { title: 'Tale', body: '' }, [ANA]);
+    expect(table.entries()).toHaveLength(before);
+  });
+
+  it('for some is kept for them, in a form an Atlas that reads no names leaves out', () => {
+    const { log: table } = log();
+    table.posted(ANA, { title: 'Cleave', body: 'Hits twice.' }, [BEN]);
+    table.posted(ANA, { title: 'Tale', body: '' });
+    const kept = JSON.parse(JSON.stringify(table.saved())) as { entries: Record<string, unknown>[] };
+    expect(kept.entries.map((each) => (parseLogEntry(each) as { title?: string } | null)?.title ?? null).filter((title) => title !== null)).toEqual(['Tale']);
+    expect(readSavedLog(kept).entries.filter((each) => each.kind === 'post')).toEqual(table.entries().filter((each) => each.kind === 'post'));
+    const nameless = kept.entries.map(({ to: _to, ...each }) => each);
+    expect(readSavedLog({ entries: nameless }).entries.filter((each) => each.kind === 'post')).toHaveLength(1);
   });
 
   it('is not kept longer than a page reads', () => {

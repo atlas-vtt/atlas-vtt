@@ -44,7 +44,7 @@ export type ChatFields = Pick<Extract<GmLogEntry, { kind: 'chat' }>, 'text' | 'r
 
 /** Everyone an entry is for: its author and its audience; null for an entry everyone sees. */
 export function audienceOf(entry: GmLogEntry): readonly string[] | null {
-  if ((entry.kind !== 'chat' && entry.kind !== 'roll') || entry.to === undefined) return null;
+  if (!('to' in entry) || entry.to === undefined) return null;
   return [...new Set([entry.who, ...entry.to])];
 }
 

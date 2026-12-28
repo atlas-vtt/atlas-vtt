@@ -134,7 +134,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     statblock: (player) => share.statblocks.sentOf(player),
     items: (player) => shownTo(player).map(itemForPlayers),
     linkedText: (player, target) => links.sheetNote(player, target),
-    posted: (player, card) => ports.log.posted(player, card),
+    posted: (player, card, to) => ports.log.posted(player, card, to),
   });
   const share: BookShare = new BookShare({
     send: (body, to) => {

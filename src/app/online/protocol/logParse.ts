@@ -175,7 +175,8 @@ export function parseLogEntry(value: unknown): LogEntry | null {
   }
   if (value.kind === 'post') {
     const card = parsePostedCard(value);
-    return card === null ? null : { ...base, kind: 'post', ...card, ...(reactions !== undefined && { reactions }) };
+    const to = optional(value.to, parseAudience);
+    return card === null || to === null ? null : { ...base, kind: 'post', ...card, ...(to !== undefined && { to }), ...(reactions !== undefined && { reactions }) };
   }
   return value.kind === 'chat' ? parseChatEntry(value, base, reactions) : null;
 }
