@@ -22,8 +22,8 @@ export interface NewBookItem {
  * A player adds `count` copies of an item to their character's inventory (`book-item-add`) or to the
  * party's (`book-party-add`), as many as there is room for. The page makes `id`, and both sides count
  * the copies' ids up from it (`copyIds`): one that comes again finds its id there and adds nothing.
- * With `of` they are copies of an item that inventory holds, as the GM gave it: they read as that one
- * does, and `item` only says what it is called. Where that one is gone none is made.
+ * With `of`, in the character's inventory alone, they are copies of an item it holds, as the GM gave it: they read as
+ * that one does, and `item` only says what it is called. Where that one is gone none is made.
  */
 export interface ItemAddMessage {
   readonly t: 'book-item-add' | 'book-party-add';
@@ -96,7 +96,7 @@ export function parseNewItem(value: unknown): NewBookItem | null {
 export function parseItemAdd(value: Record<string, unknown>): ItemAddMessage | null {
   const { t, id, count, of } = value;
   const item = parseNewItem(value.item);
-  if (!isItemAddType(t) || !isBookId(id) || (of !== undefined && !isBookId(of)) || item === null || typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > MAX_BOOK_ITEMS || utf8Length(JSON.stringify(item)) > MAX_PLAYER_FRAME) return null;
+  if (!isItemAddType(t) || !isBookId(id) || (of !== undefined && (t !== 'book-item-add' || !isBookId(of))) || item === null || typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > MAX_BOOK_ITEMS || utf8Length(JSON.stringify(item)) > MAX_PLAYER_FRAME) return null;
   return { t, id, item, count, ...(of !== undefined && { of }) };
 }
 
@@ -112,7 +112,7 @@ export function parseItemDelete({ id, more }: Record<string, unknown>): ItemDele
  * The copies a player's add comes to in an inventory that holds `held`, handed over `at`. Those of an item it holds
  * were handed over as that one was, so they stand where it stands in a list by time; none where it is not there.
  */
-export function itemsAdded({ id, item, count, of }: ItemAddMessage, at: number, held: readonly BookItem[]): BookItem[] {
-  const like = of === undefined ? { ...item, rarity: null, tone: null, properties: [], at } : held.find((each) => each.id === of);
+export function itemsAdded<T extends BookItem>({ id, item, count, of }: ItemAddMessage, at: number, held: readonly T[]): (T | BookItem)[] {
+  const like: T | BookItem | undefined = of === undefined ? { id, ...item, rarity: null, tone: null, properties: [], at } : held.find((each) => each.id === of);
   return like === undefined ? [] : copyIds(id, count).map((copy) => ({ ...like, id: copy }));
 }

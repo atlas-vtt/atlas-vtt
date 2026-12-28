@@ -55,6 +55,7 @@ describe('an item a player adds', () => {
     expect(read.of).toBe(blade.id);
     expect(itemsAdded(read, 9, [item(1), blade])).toEqual(copyIds(ID, 2).map((copy) => ({ ...blade, id: copy })));
     expect(itemsAdded(read, 9, [item(1)])).toEqual([]);
+    expect(parsePlayerBookMessage({ t: 'book-party-add', id: ID, count: 1, item: { name: 'Rope' }, of: blade.id })).toBeNull();
     for (const of of ['../x', 7, null]) expect(parsePlayerBookMessage({ t: 'book-item-add', id: ID, count: 1, item: { name: 'Rope' }, of }), String(of)).toBeNull();
   });
 });

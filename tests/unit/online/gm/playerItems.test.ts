@@ -164,7 +164,7 @@ describe('the items players add at a running table', () => {
     expect(names(shelf.of(BRANNOCH_BOOK))).toEqual(['Rope', 'Rope']);
   });
 
-  it('are as many more of what the GM gave as the player says, each as the GM\'s Atlas holds it, and marked as theirs', async () => {
+  it('are as many more of what the GM gave as the player says, each as the GM\'s Atlas holds it, its links open though the first one goes', async () => {
     const blade = given(50, 'Moon Blade', { rarity: 'Rare', tone: 'rare', description: 'Glows near [[Smoke]]. %% cursed %%', properties: [{ label: 'Damage', value: '1d8' }] });
     shelf.keep(BRANNOCH_BOOK, withItems(EMPTY_BOOK, [blade, given(51, 'Rope')], [{ slot: 'main-hand', item: blade.id }])!);
     const more = stamped({ ...add('book-item-add', 1, { name: 'Moon Blade' }, 2), of: blade.id }, 1);
@@ -172,12 +172,21 @@ describe('the items players add at a running table', () => {
     table.from(ANA, { ...more, n: 2 });
     await advance(400);
     const { items, equipped } = shelf.of(BRANNOCH_BOOK);
-    const copies = [0x1000, 0x1001].map((copy) => ({ ...blade, id: copy.toString(16).padStart(24, '0'), by: ANA }));
+    const copies = [0x1000, 0x1001].map((copy) => ({ ...blade, id: copy.toString(16).padStart(24, '0') }));
     expect(items).toEqual([blade, given(51, 'Rope'), ...copies]);
     expect(equipped).toEqual([{ slot: 'main-hand', item: blade.id }]);
-    // The copies' links open as the first one's do, and nothing the GM wrote for themselves went out
+    table.from(ANA, stamped({ t: 'book-item-delete', id: blade.id }, 3));
+    await advance(400);
+    // Nothing the GM wrote for themselves went out
     expect(new Set(itemLinks(ANA)?.map(({ target }) => target))).toEqual(new Set(['Smoke']));
     expect(traffic(table.pages.of(ANA).all())).not.toContain('cursed');
+  });
+
+  it('stay theirs where they are more of what a player wrote', async () => {
+    table.from(ANA, stamped(add('book-item-add', 1, { name: 'Rope' }), 1));
+    table.from(ANA, stamped({ ...add('book-item-add', 2, { name: 'Rope' }, 2), of: id(1) }, 2));
+    await advance(100);
+    expect(shelf.of(BRANNOCH_BOOK).items.map(({ name, by }) => [name, by])).toEqual([['Rope', ANA], ['Rope', ANA], ['Rope', ANA]]);
   });
 
   it('are none of an item that is gone or another\'s, and the player is sent the bag as it is', async () => {

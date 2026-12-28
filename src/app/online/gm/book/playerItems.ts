@@ -19,7 +19,8 @@ export interface PlayerAdded {
 export function withPlayerItems(book: StoredBook, message: ItemAddMessage, by: string, at: number): PlayerAdded | null {
   const known = new Set(copyIds(message.id, message.count));
   if (book.items.some(({ id }) => known.has(id))) return { book, added: message.count };
-  const copies = itemsAdded(message, at, book.items).map((item): StoredItem => ({ ...item, by }));
+  // A copy says what the item does and is by whoever wrote that: the GM's words open their links in it too.
+  const copies = itemsAdded(message, at, book.items).map((item): StoredItem => (message.of === undefined ? { ...item, by } : item));
   const added = roomForPlayer(book, copies);
   const filled = added === 0 ? null : withItems(book, copies.slice(0, added));
   return filled === null ? null : { book: filled, added };
