@@ -84,10 +84,15 @@ export function sealedWalls(walls: readonly WallSegment[], texel: number): reado
   if (!byTexel) sealed.set(walls, (byTexel = new Map<number, readonly WallSegment[]>()));
   let result = byTexel.get(texel);
   if (!result) {
-    result = sealWalls(walls, sealTolerance(texel));
+    // Frozen with its bridges: over the store's frozen walls, what is worked out from it holds for good (`WallGrid.fixed`).
+    result = Object.freeze(sealWalls(walls, sealTolerance(texel)).map((wall, i) => (i < walls.length ? wall : frozenBridge(wall))));
     byTexel.set(texel, result);
   }
   return result;
+}
+
+function frozenBridge(bridge: WallSegment): WallSegment {
+  return Object.freeze({ ...bridge, p1: Object.freeze({ ...bridge.p1 }), p2: Object.freeze({ ...bridge.p2 }) });
 }
 
 /**

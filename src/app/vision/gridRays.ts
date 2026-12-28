@@ -1,9 +1,10 @@
 import type { Point } from '../types/visionTypes';
 import type { WallChannel, WallSegment } from '../types/wallTypes';
-import { covers, spanBetween } from './angularSpans';
-import { angleTo, distSqToSegment, rayHit } from './visionGeometry';
-import { blocksFrom, blocksInReach } from './wallReach';
-import { seenEdgeOn, stopOnEdgeOn } from './edgeOn';
+import { covers } from './angularSpans';
+import { distSqToSegment, rayHitOn } from './visionGeometry';
+import { blocksFrom, blocksInReach, kindBlocksFrom, kindLimited } from './wallReach';
+import { stopOnEdgeOn, wallSeenEdgeOn } from './edgeOn';
+import { withoutHiddenWalls } from './occlusionCull';
 import { forCellRows, type WallGrid } from './wallGrid';
 
 /** A walk stops once its nearest hit lies this much (relatively) before the cell's far side: in doubt, one more cell. */
@@ -20,7 +21,7 @@ export interface RayQuery {
   reachCount: number;
   /** A limited wall is in reach: such a sweep is not culled. */
   limited: boolean;
-  /** The walls in reach seen edge-on (`seenEdgeOn`). */
+  /** The walls in reach seen edge-on (`wallSeenEdgeOn`). */
   edgeOn: number[];
 }
 
@@ -39,7 +40,7 @@ function nextMark(value: number): number {
  * covers: the same walls and spans the full sweep works with (`wallsInReach`, `angularSpans`).
  */
 export function rayQuery(grid: WallGrid, origin: Point, radius: number, channel?: WallChannel): RayQuery {
-  const { scratch, walls } = grid;
+  const { scratch, walls, kinds, coords } = grid;
   scratch.call = nextMark(scratch.call);
   if (scratch.call === 1) { scratch.inReach.fill(0); scratch.endCall.fill(0); }
   const query: RayQuery = { grid, origin, radius, call: scratch.call, reachCount: 0, limited: false, edgeOn: [] };
@@ -50,16 +51,17 @@ export function rayQuery(grid: WallGrid, origin: Point, radius: number, channel?
   const far = Math.max(Math.hypot(minX - origin.x, minY - origin.y), Math.hypot(maxX - origin.x, minY - origin.y), Math.hypot(minX - origin.x, maxY - origin.y), Math.hypot(maxX - origin.x, maxY - origin.y));
   const allInRadius = far + 1e-9 * (far + Math.abs(minX) + Math.abs(minY) + Math.abs(maxX) + Math.abs(maxY)) < radius;
   const consider = (i: number): void => {
-    const wall = walls[i]!;
-    if (scratch.inReach[i] === query.call || !(allInRadius ? blocksFrom(wall, origin, channel) : blocksInReach(wall, origin, radiusSq, channel))) return;
+    if (scratch.inReach[i] === query.call) return;
+    if (kinds) {
+      if (!kindBlocksFrom(kinds, walls, i, origin, channel) || !(allInRadius || distSqToWall(coords, i, origin) <= radiusSq)) return;
+      if (kindLimited(kinds, i)) query.limited = true;
+    } else {
+      const wall = walls[i]!;
+      if (!(allInRadius ? blocksFrom(wall, origin, channel) : blocksInReach(wall, origin, radiusSq, channel))) return;
+      if (wall.limited) query.limited = true;
+    }
     scratch.inReach[i] = query.call;
     scratch.reach[query.reachCount++] = i;
-    if (wall.limited) query.limited = true;
-    if (seenEdgeOn(wall, origin)) query.edgeOn.push(i);
-    const span = spanBetween(endAngleOf(query, i * 2), endAngleOf(query, i * 2 + 1));
-    scratch.from[i] = span.from;
-    scratch.to[i] = span.to;
-    scratch.wraps[i] = span.wraps ? 1 : 0;
   };
   if (origin.x - radius <= minX && origin.y - radius <= minY && origin.x + radius >= maxX && origin.y + radius >= maxY) {
     for (let i = 0; i < walls.length; i++) consider(i);
@@ -68,7 +70,41 @@ export function rayQuery(grid: WallGrid, origin: Point, radius: number, channel?
       for (let c = row * cols + first; c <= row * cols + last; c++) for (let k = grid.starts[c]!; k < grid.starts[c + 1]!; k++) consider(grid.items[k]!);
     });
   }
+  if (!query.limited) lookAtWalls(query);
   return query;
+}
+
+/**
+ * Leaves the walls certainly hidden behind others out of reach (`withoutHiddenWalls`), and works
+ * out the angles the rest cover. No ray gets as far as a wall left out, so none stops elsewhere.
+ */
+function lookAtWalls(query: RayQuery): void {
+  const { scratch, coords } = query.grid;
+  const found = query.reachCount;
+  query.reachCount = withoutHiddenWalls(query.origin, coords, scratch.reach, found);
+  if (query.reachCount < found) {
+    // A mark of its own for the walls that stay, so the walks pass over the others.
+    query.call = scratch.call = nextMark(scratch.call);
+    if (scratch.call === 1) { scratch.inReach.fill(0); scratch.endCall.fill(0); }
+  }
+  for (let k = 0; k < query.reachCount; k++) {
+    const i = scratch.reach[k]!;
+    scratch.inReach[i] = query.call;
+    if (wallSeenEdgeOn(coords, i, query.origin)) query.edgeOn.push(i);
+    const a = endAngleOf(query, i * 2), b = endAngleOf(query, i * 2 + 1);
+    const lo = a < b ? a : b, hi = a < b ? b : a, wraps = hi - lo > Math.PI;
+    scratch.from[i] = wraps ? hi : lo;
+    scratch.to[i] = wraps ? lo : hi;
+    scratch.wraps[i] = wraps ? 1 : 0;
+  }
+}
+
+/** `distSqToSegment` for wall `i`. */
+function distSqToWall(coords: Float64Array, i: number, { x, y }: Point): number {
+  const ax = coords[i * 4]!, ay = coords[i * 4 + 1]!, dx = coords[i * 4 + 2]! - ax, dy = coords[i * 4 + 3]! - ay;
+  const lengthSq = dx * dx + dy * dy;
+  const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / lengthSq));
+  return (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2;
 }
 
 /** The bearing from the origin of wall end `slot` (2 × wall, + 1 for p2), worked out once per call for each distinct end. */
@@ -77,7 +113,7 @@ export function endAngleOf(query: RayQuery, slot: number): number {
   const end = ends[slot]!;
   if (scratch.endCall[end] !== query.call) {
     scratch.endCall[end] = query.call;
-    scratch.endAngle[end] = angleTo(query.origin, { x: coords[slot * 2]!, y: coords[slot * 2 + 1]! });
+    scratch.endAngle[end] = Math.atan2(coords[slot * 2 + 1]! - query.origin.y, coords[slot * 2]! - query.origin.x);
     scratch.endHidden[end] = 0;
   }
   return scratch.endAngle[end]!;
@@ -104,7 +140,7 @@ function walk(query: RayQuery, angle: number, limit: number, any: boolean, dx: n
  */
 function walkCells(query: RayQuery, angle: number, any: boolean, dx: number, dy: number): void {
   const { grid, origin } = query;
-  const { scratch, walls, minX, minY, cell, cols, rows, starts, items } = grid;
+  const { scratch, coords, minX, minY, cell, cols, rows, starts, items } = grid;
   const limit = found.t;
   let enter = 0, leave = Infinity;
   const maxX = minX + cols * cell, maxY = minY + rows * cell;
@@ -132,8 +168,7 @@ function walkCells(query: RayQuery, angle: number, any: boolean, dx: number, dy:
       if (scratch.seen[i] === walkMark) continue;
       scratch.seen[i] = walkMark;
       if (scratch.inReach[i] !== query.call || !covers(scratch.from[i]!, scratch.to[i]!, scratch.wraps[i] === 1, angle)) continue;
-      const wall = walls[i]!;
-      const t = rayHit(origin, dx, dy, wall.p1, wall.p2);
+      const t = rayHitOn(origin, dx, dy, coords, i);
       if (t < found.t) {
         found.t = t;
         found.wall = i;
@@ -169,9 +204,9 @@ export function occluder(query: RayQuery, angle: number, limit: number, dx: numb
 
 /** Whether the full sweep's ray at `angle` (direction `dx`, `dy`) tests wall `i` and stops on it before `limit`. */
 export function stopsOn(query: RayQuery, i: number, angle: number, dx: number, dy: number, limit: number): boolean {
-  const { scratch, walls } = query.grid;
+  const { scratch, coords } = query.grid;
   if (scratch.inReach[i] !== query.call || !covers(scratch.from[i]!, scratch.to[i]!, scratch.wraps[i] === 1, angle)) return false;
-  return rayHit(query.origin, dx, dy, walls[i]!.p1, walls[i]!.p2) < limit;
+  return rayHitOn(query.origin, dx, dy, coords, i) < limit;
 }
 
 /** The walls in reach (indices) that come within `margin` of the segment from `a` to `b`. */

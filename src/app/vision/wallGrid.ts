@@ -1,5 +1,6 @@
 import type { WallSegment } from '../types/wallTypes';
 import { distinctEnds } from './distinctEnds';
+import { wallKinds } from './wallReach';
 
 /**
  * How near a wall must come to a cell to be listed in it: far more than any rounding of where
@@ -47,6 +48,10 @@ export interface WallGrid {
   /** The array, and its walls as they were when the grid was built. */
   walls: readonly WallSegment[];
   kept: readonly WallSegment[];
+  /** The array, its walls and their ends are frozen, as the store's are: nothing can write them, so the grid holds for them for good. */
+  fixed: boolean;
+  /** Per wall, what it stops (`wallKinds`); null for walls that may still be written, which are asked themselves. */
+  kinds: Uint8Array | null;
   /** Per wall: x1, y1, x2, y2. */
   coords: Float64Array;
   /** Per wall end (2 × wall, + 1 for p2): its place among the distinct ends. */
@@ -146,8 +151,9 @@ export function buildWallGrid(walls: readonly WallSegment[], margin = GRID_MARGI
   for (let i = 0; i < walls.length; i++) rowsOf(i, (row, first, last) => { for (let c = first; c <= last; c++) items[fill[row * frame.cols + c]!++] = i; });
   const { ends, count } = distinctEnds(coords);
   const n = walls.length;
+  const fixed = Object.isFrozen(walls) && walls.every((wall) => Object.isFrozen(wall) && Object.isFrozen(wall.p1) && Object.isFrozen(wall.p2));
   return {
-    walls, kept: [...walls], coords, ends, endCount: count, ...frame, starts, items,
+    walls, kept: fixed ? walls : [...walls], fixed, kinds: fixed ? wallKinds(walls) : null, coords, ends, endCount: count, ...frame, starts, items,
     scratch: {
       seen: new Uint32Array(n), walk: 0, inReach: new Uint32Array(n), call: 0,
       from: new Float64Array(n), to: new Float64Array(n), wraps: new Uint8Array(n),
@@ -207,14 +213,15 @@ export function withWallsHeld<T>(work: () => T): T {
 
 /**
  * The grid over `walls`, kept for the arrays used last: built again whenever a wall of the array
- * was replaced or moved since, so it never answers for walls that are no longer there. Null for
- * walls that cannot be placed on a grid.
+ * was replaced or moved since, so it never answers for walls that are no longer there. Frozen
+ * walls are not looked at again: reading thousands of them at every step of a drag took
+ * milliseconds. Null for walls that cannot be placed on a grid.
  */
 export function wallGridOf(walls: readonly WallSegment[]): WallGrid | null {
   const at = grids.findIndex((grid) => grid.walls === walls);
   if (at >= 0) {
     const [grid] = grids.splice(at, 1);
-    if (held?.has(walls) || unchanged(grid!, walls)) {
+    if (grid!.fixed || held?.has(walls) || unchanged(grid!, walls)) {
       held?.add(walls);
       grids.unshift(grid!);
       return grid!;

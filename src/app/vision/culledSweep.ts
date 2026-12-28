@@ -4,7 +4,6 @@ import { endAngleOf, firstHit, rayQuery, type RayQuery, type RayStop } from './g
 import { endHints, isEndHidden, type EndHints } from './hiddenEnds';
 import { BOUNDARY_RAYS, RAY_OFFSET, boundaryAngle, rayPlan, type RayPlan } from './rayPlan';
 import { awayFromSeam, clearOfEdgeOn, oneWallGap } from './straightRuns';
-import { withoutHiddenWalls } from './occlusionCull';
 import { placeableNumber, sweepableRadius, wallGridOf } from './wallGrid';
 
 /** The plan's rays: each value's direction, how far its ray reaches and the wall it stops on (−1 at the radius, or not cast). */
@@ -20,11 +19,10 @@ interface Rays {
 
 /**
  * The area the full sweep finds (`computeVisibility` without a cone), with a corner only where
- * its outline may turn. Walls certainly hidden behind others (`withoutHiddenWalls`) are left out
- * before their ends are looked at; rays go towards boundary angles and the wall ends the origin
+ * its outline may turn. Walls certainly hidden behind others are left out before their ends are
+ * looked at (`rayQuery`); rays go towards boundary angles and the wall ends the origin
  * can see, and wherever two neighbouring rays stop on different walls with nothing said about
- * what lies between them (`refined`). What a ray meets is always worked out over every wall in
- * reach, so leaving walls out never lets a ray through one. Null where the full sweep must run
+ * what lies between them (`refined`). Null where the full sweep must run
  * itself: with a limited wall in reach, or an origin or walls that cannot be placed on a grid
  * (`placeableNumber`), or a radius no walk can end at.
  */
@@ -34,7 +32,6 @@ export function culledSweep(origin: Point, radius: number, walls: readonly WallS
   if (!grid) return null;
   const query = rayQuery(grid, origin, radius, channel);
   if (query.limited) return null;
-  query.reachCount = withoutHiddenWalls(origin, grid.coords, grid.scratch.reach, query.reachCount);
   const boundary = Array.from({ length: BOUNDARY_RAYS }, (_, i) => firstHit(query, boundaryAngle(i), radius));
   const plan = planRays(query, endHints(Int32Array.from(boundary, (hit) => hit.wall)));
   const rays = castRays(query, plan, boundary);
