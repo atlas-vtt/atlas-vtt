@@ -5,6 +5,7 @@ import { CampaignPlay } from '../../../../src/app/campaigns/campaignPlay';
 import type { AssetStoring } from '../../../../src/app/online/gm/assets/assetUses.ts';
 import { sentOf } from '../../../../src/app/online/gm/book/sentBook.ts';
 import { WorldMaps } from '../../../../src/app/online/gm/book/worldMap.ts';
+import { worldMapOf } from '../../../../src/app/online/gm/book/worldMapLevels.ts';
 import { WorldMapForms } from '../../../../src/app/online/gm/book/worldMapForms.ts';
 import { WorldMapSigns } from '../../../../src/app/online/gm/book/worldMapSigns.ts';
 import type { MaskDecoder } from '../../../../src/app/online/gm/exploredMaskAlpha.ts';
@@ -74,6 +75,30 @@ describe('the maps of the book that are read and sent', () => {
     editScene(memory, 'World', fogOverSecret);
     const read = await worldMapTree(memory.app, 'world', 1);
     expect(read?.tree.levels.map((level) => level.key)).toEqual(['world', 'town']);
+  });
+
+  it('shows a pin into a map players cannot be sent as a closed way, and under fog not at all', async () => {
+    const memory = vaultWithEvents();
+    editScene(memory, 'Town', (scene) => { scene.state.background = null; });
+    const open = worldMaps(memory, recordingStore());
+    const world = await settled(() => open.get('tiles', 'ana'));
+    expect(world?.map.entrances ?? []).toEqual([]);
+    expect(world?.map.locks).toMatchObject([{ icon: 'castle' }, { icon: 'number', label: '3' }]);
+    editScene(memory, 'World', (scene) => { scene.state.objects.fog['fog-1'] = rectangle(0, 0, 60, 60); });
+    const covered = worldMaps(memory, recordingStore());
+    const fogged = await settled(() => covered.get('tiles', 'ana'));
+    expect(fogged?.map.locks).toMatchObject([{ icon: 'castle' }]);
+  });
+
+  it('shows every pin of a map with more ways than a book takes: those past them closed', async () => {
+    const memory = vaultWithEvents();
+    const { tree } = await worldMapTree(memory.app, 'world', 32);
+    const [world, town] = tree!.levels;
+    const ways = Array.from({ length: 34 }, (_, at) => ({ x: 10 * (at + 1), y: 10, to: `town-${at}` }));
+    const many = { root: 'world', levels: [{ ...world!, entrances: ways }, ...ways.map(({ to }) => ({ ...town!, key: to, entrances: [] }))] };
+    const image = { image: { hash: 'a'.repeat(64), size: 1, mime: 'image/png', id: 'a'.repeat(24) }, width: 1000, height: 50 };
+    const file = worldMapOf(many, new Map(many.levels.map(({ key }) => [key, key])), { image: () => image });
+    expect([file?.map.entrances?.length, file?.map.locks?.length]).toEqual([24, 10]);
   });
 
   it('reads and stores no image or memory of a map no page may be handed', async () => {

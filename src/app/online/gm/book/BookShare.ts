@@ -99,7 +99,7 @@ export class BookShare {
   private readonly writingBooks: WritingBooks;
   private stopEdits: () => void = () => undefined;
   /** The passes over the books asked for, made once per burst. */
-  private readonly passes = new BookPasses((scope) => this.pass(scope));
+  private readonly passes = new BookPasses((scope) => this.whileRunning(() => this.pass(scope)));
   private stopPoll: (() => void) | null = null;
   /** What players write, taken once the quests a note may name and the characters are read. */
   private readonly writes: PlayerWrites;
@@ -162,8 +162,8 @@ export class BookShare {
     this.stopPoll?.();
     this.stopPoll = null;
     this.stopEdits();
-    this.owed.stop();
-    this.rests.stop();
+    void (this.owed.stop(), this.rests.stop());
+    this.maps.forgetImages(); // no video still waiting is opened any more
   }
 
   /** The world map may be another now (the campaign played, its world map or that map's artwork changed): it is asked for anew. */

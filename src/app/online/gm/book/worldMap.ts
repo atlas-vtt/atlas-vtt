@@ -104,7 +104,10 @@ export class WorldMaps {
   get(form: MapForm = 'tiles', viewer?: string): WorldMapFile | null | undefined {
     const asked = this.tree.get();
     if (asked === undefined) return undefined;
-    if (asked === null || asked === 'no-image') return null;
+    if (asked === null || asked === 'no-image') {
+      this.images.keepOnly(new Set());
+      return null;
+    }
     this.images.keepOnly(new Set(asked.tree.levels.map((level) => level.image)));
     const key = `${form}\n${viewer === undefined ? '' : ownMemories(asked.tree) ? `:${viewer}` : ':'}`;
     this.asked.add(key);
@@ -125,6 +128,11 @@ export class WorldMaps {
     const file = worldMapOf(asked.tree, asked.ids, { image, ...(viewer !== undefined && { veils: { viewer, art } }), ...(fogEdge !== undefined && { fogEdge }) });
     this.built.set(key, { asked, file, same });
     return file;
+  }
+
+  /** Whether an animated map among those last asked for is still without its still: a page is handed the maps so meanwhile, a saved book is not. */
+  get takesStills(): boolean {
+    return this.images.takesStills;
   }
 
   /** The forms of the pages at the table were all built: what none of them holds any more is let go of. */
