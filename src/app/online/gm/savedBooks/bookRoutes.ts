@@ -1,10 +1,10 @@
-import type { Http } from '../../../account/http.ts';
+import { field, type Http } from '../../../account/http.ts';
 import type { SaveBookRequest } from '../../protocol/index.ts';
 
 /**
  * What became of a request about players' saved books: the server took it, it is to be tried again later
- * (not reached, busy, signed out), or this server never takes it: one from before saved books (404, 405), or
- * a table or player it does not know for this account.
+ * (not reached, busy, signed out, a player its roster does not name yet), or this server never takes it: one
+ * from before saved books (404, 405), or a table it does not know for this account.
  */
 export type BookAnswer = 'taken' | 'later' | 'never';
 
@@ -16,9 +16,9 @@ export interface BookAccount {
   signedOutByServer(): void;
 }
 
-function answerOf(status: number): BookAnswer {
+function answerOf(status: number, json: unknown): BookAnswer {
   if (status >= 200 && status < 300) return 'taken';
-  return status === 404 || status === 405 ? 'never' : 'later';
+  return (status === 404 && field(json, 'error') !== 'unknown-player') || status === 405 ? 'never' : 'later';
 }
 
 /** The table server's routes for players' saved books, with the account's token in the `Authorization` header as `/api/tables` has it. */
@@ -39,9 +39,9 @@ export class BookRoutes {
     const token = this.account.token();
     if (token === null) return 'later';
     try {
-      const { status } = await this.http({ url: `${this.origin}${path}`, method, authorization: `Bearer ${token}`, ...(json !== undefined && { json }) });
+      const { status, json: answer } = await this.http({ url: `${this.origin}${path}`, method, authorization: `Bearer ${token}`, ...(json !== undefined && { json }) });
       if (status === 401) this.account.signedOutByServer();
-      return answerOf(status);
+      return answerOf(status, answer);
     } catch {
       return 'later';
     }
