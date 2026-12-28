@@ -37,6 +37,7 @@ import { levelObjects } from '../../levels/levelObjects';
 import { mapTokens } from '../../tokens/offMap';
 import type { MapSize } from '../../online/gm/moveCheck';
 import { sessionDragWalls, type SessionDragWalls } from './sessionDragWalls';
+import { FrameMoves } from '../utils/FrameMoves';
 import { tokenDragDistance } from '../utils/pointerReach';
 import { deviceProfile } from '../../platform/deviceProfile';
 import type { SelectionAction } from '../../selection/selectionActions';
@@ -126,6 +127,8 @@ export class InteractionController {
   private selectionEditing: SelectionResourceEditing | null = null;
   /** Turns tokens on a Shift-drag, made with the first. */
   private turnDrag: TokenTurnDrag | null = null;
+  /** The pointer's moves of a drag, one per frame. */
+  private readonly moves = new FrameMoves<FederatedPointerEvent>(() => this.viewport.options?.ticker, (e) => this.takeMove(e));
 
   constructor(
     viewport: Viewport,
@@ -281,8 +284,6 @@ export class InteractionController {
     // Tokens outside the selection stay at rest until release, so a drag never grows their UI
     this.reportHeld(this.dragState.dragIds.filter((id) => !selectedIds.includes(id)), false);
     
-    // Don't set isDragging in store yet - wait for actual movement
-    
     // Set up drag event listeners
     this.viewport.on('pointermove', this.onPointerMove, this);
     this.viewport.on('pointerup', this.onPointerUp, this);
@@ -306,6 +307,7 @@ export class InteractionController {
   }
 
   private readonly dropWhereItIs = (): void => {
+    this.moves.flush();
     this.endDrag(this.dragState.lastPointer ?? this.dragState.dragStartPointer);
   };
 
@@ -350,12 +352,15 @@ export class InteractionController {
 
   private onPointerMove = (e: FederatedPointerEvent): void => {
     if (!this.dragState.isDragging) return;
-    
-    const worldPos = this.viewport.toWorld(e.global);
-    this.dragState.lastPointer = { x: worldPos.x, y: worldPos.y };
+    const { x, y } = this.viewport.toWorld(e.global);
+    this.dragState.lastPointer = { x, y };
+    this.moves.add(e);
+  };
+
+  private takeMove(e: FederatedPointerEvent): void {
+    const worldPos = this.dragState.lastPointer ?? this.dragState.dragStartPointer;
     const dx = worldPos.x - this.dragState.dragStartPointer.x;
     const dy = worldPos.y - this.dragState.dragStartPointer.y;
-    
     // A move this far is a drag; a finger wanders further than a mouse before it means one
     const moveDistance = Math.sqrt(dx * dx + dy * dy);
     if (!this.dragState.hasMoved && moveDistance > tokenDragDistance(this.viewport, e)) {
@@ -363,7 +368,6 @@ export class InteractionController {
       if (this.dragState.turnsOnDrag) this.beginTurn();
       else this.beginMove();
     }
-    // If we haven't moved enough, don't update positions
     if (!this.dragState.hasMoved) return;
     if (this.dragState.turnsOnDrag) {
       this.turnDrag?.to(worldPos, e.altKey);
@@ -392,22 +396,17 @@ export class InteractionController {
     const rulerAt = this.dragState.rulerTokenId ? current[this.dragState.rulerTokenId] : undefined;
     if (rulerAt) this.dragRuler?.update(rulerAt);
 
-    // The store follows the sprites on every move, so sight and a token's footprint in the dark
-    // move with the token in the same frame (as Foundry ties a token's vision to where it is drawn);
-    // a throttled store left the footprint trailing the sprite. Chromium sends one pointermove per
-    // frame, so this is one write per frame.
+    // The store follows the sprites in every frame: a throttled one left sight and footprint trailing.
     if (updates.length > 0) {
       // Sight waits for the drop when the scene has sight on drop on (`SightTokens`). Persistence
       // is debounced, and the open history transaction keeps these writes out of the undo stack.
       this.store.getState().setTokenPositions(updates);
     }
-    
-    // Schedule UI update
     if (!this.dragState.pendingUpdate && !this.dragState.animationFrameId) {
       this.dragState.pendingUpdate = true;
       this.dragState.animationFrameId = window.requestAnimationFrame(() => this.throttledUIUpdate());
     }
-  };
+  }
 
   /** A drag past the threshold: the held tokens follow the pointer, as one undo step closed in `endDrag`. */
   private beginMove(): void {
@@ -482,7 +481,7 @@ export class InteractionController {
   };
 
   private cleanupDragListeners(): void {
-    // Remove all drag-related event listeners from viewport
+    this.moves.clear();
     this.viewport.off('pointermove', this.onPointerMove, this);
     this.viewport.off('pointerup', this.onPointerUp, this);
     this.viewport.off('pointerupoutside', this.onPointerUp, this);
@@ -492,6 +491,7 @@ export class InteractionController {
   }
 
   private onPointerUp = (e: FederatedPointerEvent): void => {
+    this.moves.flush();
     this.endDrag(this.viewport.toWorld(e.global), { x: e.clientX, y: e.clientY, doc: this.viewport.options?.events?.domElement?.ownerDocument });
   };
 
