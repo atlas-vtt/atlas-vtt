@@ -56,6 +56,13 @@ describe('a world map whose image cannot be sent', () => {
     expect(problem).toBeNull();
   });
 
+  it('measures an animated map by the still players are sent, not by its video', async () => {
+    const still = png(1920, 1080);
+    const { map, problem } = await read('Maps/Falls.webm', { 'Maps/Falls.webm': { stat: stat(ASSET_CAPS.image + 1), image: { bytes: still, mime: 'image/png' } } });
+    expect(map).toMatchObject({ map: { width: 1920, height: 1080 } });
+    expect(problem).toBeNull();
+  });
+
   it('sends an image larger than the store keeps one as its tile pyramid, where one is made', async () => {
     const huge = png(30000, 20000);
     const pyramids = fakeStoring();

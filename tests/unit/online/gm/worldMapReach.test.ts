@@ -76,6 +76,17 @@ describe('the maps of the book that are read and sent', () => {
     expect(read?.tree.levels.map((level) => level.key)).toEqual(['world', 'town']);
   });
 
+  it('shows a pin into a map players cannot be sent as a closed way, and under fog not at all', async () => {
+    const memory = vaultWithEvents();
+    editScene(memory, 'Town', (scene) => { scene.state.background = null; });
+    const world = await settled(() => worldMaps(memory, recordingStore()).get('tiles', 'ana'));
+    expect(world?.map.entrances ?? []).toEqual([]);
+    expect(world?.map.locks).toMatchObject([{ icon: 'castle' }, { icon: 'number', label: '3' }]);
+    editScene(memory, 'World', (scene) => { scene.state.objects.fog['fog-1'] = rectangle(0, 0, 60, 60); });
+    const fogged = await settled(() => worldMaps(memory, recordingStore()).get('tiles', 'ana'));
+    expect(fogged?.map.locks).toMatchObject([{ icon: 'castle' }]);
+  });
+
   it('reads and stores no image or memory of a map no page may be handed', async () => {
     const memory = vaultWithEvents();
     editScene(memory, 'World', fogOverSecret);
