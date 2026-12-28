@@ -19,9 +19,9 @@ export function audienceNames(to: readonly string[], people: readonly TablePerso
   return nameList(ordered.map((id) => personName(id, people, self)));
 }
 
-/** Everyone a whispered entry or a private roll is for besides the viewer: its author and its audience; null for an entry everyone sees. */
+/** Everyone a whispered entry, a post to some or a private roll is for besides the viewer: its author and its audience; null for an entry everyone sees. */
 export function audienceOf(entry: LogEntry, self: string | null): readonly string[] | null {
-  if ((entry.kind !== 'chat' && entry.kind !== 'roll') || entry.to === undefined) return null;
+  if (!('to' in entry) || entry.to === undefined) return null;
   return [...new Set([entry.who, ...entry.to])].filter((id) => id !== self);
 }
 
