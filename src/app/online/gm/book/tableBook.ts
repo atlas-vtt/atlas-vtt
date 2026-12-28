@@ -205,7 +205,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     noteChanges: () => reads.changes,
     save: (player, body) => routes.save(saving.code, player, body),
   });
-  /** The saves of the end, which read what the notes are up to the last. */
+  /** The end's saves: what was read of the notes counts as current until they are done. */
   let ending: Promise<void> | null = null;
   let stops: (() => void)[] = [];
   return {
