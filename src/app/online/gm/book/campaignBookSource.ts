@@ -87,6 +87,11 @@ export class CampaignBookSource implements FlushableBookSource {
     if (!written) console.error('[Atlas] The characters\' books could not be written to the campaign.');
   }
 
+  written(): Promise<void> {
+    this.flush();
+    return this.books.flush();
+  }
+
   private keeps(characterId: string): boolean {
     return isBookKey(characterId) && this.books.canChange(this.campaignId);
   }
@@ -173,5 +178,9 @@ export class BoundBookSource implements FlushableBookSource {
 
   flush(): void {
     this.bound?.flush();
+  }
+
+  written(): Promise<void> {
+    return this.bound?.written?.() ?? Promise.resolve();
   }
 }

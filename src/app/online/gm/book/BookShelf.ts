@@ -14,6 +14,8 @@ export interface BookSource {
   onChange?(listener: (change: BookChange) => void): () => void;
   /** Writes every change that still waits; a source without it lets none wait. */
   flush?(): void;
+  /** Settles once every change it was handed is on disk; a source without it holds them there at once. */
+  written?(): Promise<void>;
 }
 
 /**
@@ -50,6 +52,11 @@ export class BookShelf {
   /** Writes down now what the source would write a moment later. */
   writeDown(): void {
     this.source.flush?.();
+  }
+
+  /** Writes down now every change kept, and settles once it is on disk. */
+  written(): Promise<void> {
+    return this.source.written?.() ?? Promise.resolve();
   }
 
   /** Keeps a character's book as it is now. */

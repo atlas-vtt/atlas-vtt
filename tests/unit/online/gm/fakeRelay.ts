@@ -183,6 +183,12 @@ export class RelayOutbox implements TableOutbox {
     this.events.access(null);
     this.gate?.welcomed(welcome.waiting ?? []);
     this.events.welcome(players);
+    this.events.waiting?.();
+  }
+
+  /** The relay says that something waits for the table's players (`waiting-edits`). */
+  waitingEdits(): void {
+    this.events.waiting?.();
   }
 
   /** A player's page connects. */

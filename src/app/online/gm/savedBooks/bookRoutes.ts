@@ -19,7 +19,7 @@ export interface BookAccount {
 
 const isTaken = (status: number): boolean => status >= 200 && status < 300;
 
-function answerOf({ status, json }: HttpResponse): BookAnswer {
+export function answerOf({ status, json }: HttpResponse): BookAnswer {
   if (isTaken(status)) return 'taken';
   return status === 409 || status === 405 || (status === 404 && field(json, 'error') !== 'unknown-player') ? 'never' : 'later';
 }
@@ -45,7 +45,7 @@ export class BookRoutes {
   }
 
   /** The server's answer; null where it was not asked (signed out) or not reached. */
-  private async call(method: 'PUT' | 'DELETE', path: string, json?: Readonly<Record<string, unknown>>): Promise<HttpResponse | null> {
+  async call(method: 'PUT' | 'POST' | 'DELETE', path: string, json?: Readonly<Record<string, unknown>>): Promise<HttpResponse | null> {
     const token = this.account.token();
     if (token === null) return null;
     try {

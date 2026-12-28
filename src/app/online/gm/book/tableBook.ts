@@ -29,6 +29,8 @@ import { storedLast } from '../assets/assetUses.ts';
 import { obsidianHttp } from '../../../account/obsidianHttp.ts';
 import { Sha256 } from '../../../utils/hashing';
 import { BookRoutes, type BookAccount } from '../savedBooks/bookRoutes.ts';
+import { WaitingRoutes } from '../savedBooks/waitingRoutes.ts';
+import { tableWaiting } from './waiting/tableWaiting.ts';
 import { SavedBooks } from '../savedBooks/SavedBooks.ts';
 import type { BuiltBook } from '../savedBooks/savedBookOf.ts';
 import { gatedQuestAsset, gatedQuestLinks, gatedQuests, onQuestsChange } from './questGate.ts';
@@ -81,6 +83,8 @@ export interface TableBook {
   playerLeft(player: string): void;
   /** A player was removed from the campaign: their book is saved no more. */
   playerRemoved(player: string): void;
+  /** The server may hold what players changed while no table was open (at every welcome, and at its word): it is collected and made. */
+  collectWaiting(): void;
   /** The players of a character (a library token's id): the campaign's player it was given to, and whoever plays it at the table now. */
   playersOf(characterId: string): string[];
   /** The table is stopped and runs on until this settles, while every player's book that changed is saved (`SavedBooks.end`); null where none changed. */
@@ -212,6 +216,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     noteChanges: () => reads.changes,
     save: (player, book) => routes.save(saving.code, player, { table, book }),
   });
+  const waiting = saving === undefined || routes === undefined || table === undefined ? null : tableWaiting(share, { timers: timed, shelf: ports.shelf, routes: new WaitingRoutes(routes, saving.code), table, players: () => ownership.list() });
   let stops: (() => void)[] = [];
   return {
     share,
@@ -235,12 +240,16 @@ export function tableBook(ports: TableBookPorts): TableBook {
       saved?.playerLeft(player);
     },
     playerRemoved: (player) => saved?.playerRemoved(player),
+    collectWaiting: () => waiting?.ask(),
     playersOf: (characterId) => {
       const owner = ownership.ownerOfCharacter(characterId);
       return [...new Set([...(owner === undefined ? [] : [owner]), ...share.playersOf(characterId)])];
     },
     saveAll: () => saved?.end() ?? null,
-    close: () => saved?.close(),
+    close: () => {
+      waiting?.stop();
+      saved?.close();
+    },
     linksChanged: () => links.changed(),
     refreshAssets: () => {
       storedQuests.clear();
@@ -258,6 +267,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
         () => links.stop(),
         () => reads?.stop(),
         () => saved?.stop(),
+        () => waiting?.stop(),
       ];
       share.start();
       setLootRecipientSource(share.recipients);

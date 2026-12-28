@@ -102,7 +102,7 @@ export class BookShare {
   private readonly passes = new BookPasses((scope) => this.pass(scope));
   private stopPoll: (() => void) | null = null;
   /** What players write, taken once the quests a note may name and the characters are read. */
-  private readonly writes: PlayerWrites;
+  readonly writes: PlayerWrites;
   private readonly writer: BookWriter;
 
   constructor(ports: BookSharePorts, shelf: BookShelf) {
