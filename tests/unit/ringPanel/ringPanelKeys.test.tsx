@@ -45,7 +45,7 @@ describe('keys pressed in the ring panel of Edit token belong to the panel', () 
 
   it('Enter in a ring\'s menu neither saves nor closes the dialog', () => {
     const own = editToken();
-    act(() => { fireEvent.contextMenu(within(rings()).getByRole('radio', { name: 'Iron' })); });
+    act(() => { fireEvent.contextMenu(within(rings()).getByRole('radio', { name: 'Stone' })); });
     fireEvent.keyDown(screen.getAllByRole('menuitem')[0]!, { key: 'Enter' });
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     expect(own().look).toEqual({ ring: 'atlas:oak' });
@@ -69,8 +69,8 @@ it('runs no map shortcut (Delete among them) while a ring panel is open', () => 
     target.dispatchEvent(event);
     return event;
   };
-  const panel = render(<RingPopover anchor={leaf} label="Ring" onClose={() => undefined}><button>Iron</button></RingPopover>);
-  expect(canRunMapHotkeys(press(screen.getByText('Iron')))).toBe(false);
+  const panel = render(<RingPopover anchor={leaf} label="Ring" onClose={() => undefined}><button>Stone</button></RingPopover>);
+  expect(canRunMapHotkeys(press(screen.getByText('Stone')))).toBe(false);
   panel.unmount();
   expect(canRunMapHotkeys(press(leaf))).toBe(true);
 });

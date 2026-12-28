@@ -20,10 +20,13 @@ interface BuiltIn {
   readonly opening: RingOpening;
 }
 
-/** The rings that come with Atlas, in the order they are offered. Their ids are stored: in the settings and in looks. */
+/**
+ * The rings that come with Atlas, in the order they are offered. Their ids are stored, in the settings and in looks, so
+ * the two shown as Stone keep the `iron` they were first called.
+ */
 const BUILT_IN: readonly BuiltIn[] = [
-  { id: IRON_RING_ID, name: 'appearance.tokenRingIron', picture: ironRingUrl, opening: { x: 0, y: -0.048, radius: 0.715 } },
-  { id: SLIM_IRON_RING_ID, name: 'appearance.tokenRingIronSlim', picture: slimIronRingUrl, opening: { x: 0, y: 0, radius: 0.82 } },
+  { id: IRON_RING_ID, name: 'appearance.tokenRingStone', picture: ironRingUrl, opening: { x: 0, y: -0.048, radius: 0.715 } },
+  { id: SLIM_IRON_RING_ID, name: 'appearance.tokenRingStoneSlim', picture: slimIronRingUrl, opening: { x: 0, y: 0, radius: 0.82 } },
   { id: 'atlas:wood', name: 'appearance.tokenRingWalnut', picture: woodRingUrl, opening: { x: 0, y: -0.048, radius: 0.715 } },
   { id: 'atlas:wood-slim', name: 'appearance.tokenRingWalnutSlim', picture: slimWoodRingUrl, opening: { x: 0, y: -0.026, radius: 0.825 } },
   { id: 'atlas:oak', name: 'appearance.tokenRingOak', picture: oakRingUrl, opening: { x: 0, y: 0, radius: 0.82 } },

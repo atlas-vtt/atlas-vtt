@@ -76,7 +76,7 @@ describe('vellum in Edit token on a map', () => {
   it('a colour picked after a ring was put on: both are saved with the ring\'s vellum', async () => {
     const { saved, files } = open(ringless);
     openPanel();
-    chooseRing('Iron');
+    chooseRing('Stone');
     await press('Red');
     await finish(0);
     await save();
@@ -89,7 +89,7 @@ describe('vellum in Edit token on a map', () => {
   it('saved before the ring\'s vellum is made: the save waits for it and stores it', async () => {
     const { saved } = open(ringless);
     openPanel();
-    chooseRing('Iron');
+    chooseRing('Stone');
     await save();
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     await finish(0);
@@ -100,7 +100,7 @@ describe('vellum in Edit token on a map', () => {
   it('cancelled while its save waits for the vellum: nothing is saved', async () => {
     const { saved } = open(ringless);
     openPanel();
-    chooseRing('Iron');
+    chooseRing('Stone');
     await waitFor(() => expect(work.paints).toHaveLength(1));
     await save();
     cancel();
@@ -112,7 +112,7 @@ describe('vellum in Edit token on a map', () => {
   it('cancelled before the ring\'s vellum is made: nothing is saved, nothing is held', async () => {
     const { saved } = open(ringless);
     openPanel();
-    chooseRing('Iron');
+    chooseRing('Stone');
     await waitFor(() => expect(work.paints).toHaveLength(1));
     cancel();
     await act(async () => { work.paints[0]!(); await new Promise((resolve) => setTimeout(resolve, 0)); });

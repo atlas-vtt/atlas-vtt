@@ -76,9 +76,9 @@ describe('the ring panel', () => {
   it('offers "No ring" first, then the built-in rings, then the vault\'s own, and marks the one the token wears', async () => {
     const app = await appWithRings();
     render(<Harness app={app} values={[value()]} />);
-    expect(tiles()).toEqual(['No ring', 'Iron', 'Slim iron', 'Walnut', 'Slim walnut', 'Oak', 'Bone crown', 'Embers']);
+    expect(tiles()).toEqual(['No ring', 'Stone', 'Slim stone', 'Walnut', 'Slim walnut', 'Oak', 'Bone crown', 'Embers']);
     // A token without a choice wears the default ring, iron here
-    expect(tile('Iron').getAttribute('aria-checked')).toBe('true');
+    expect(tile('Stone').getAttribute('aria-checked')).toBe('true');
     expect(within(screen.getByRole('radiogroup', { name: 'Rings' })).getAllByRole('radio').filter((one) => one.getAttribute('aria-checked') === 'true')).toHaveLength(1);
   });
 
@@ -88,7 +88,7 @@ describe('the ring panel', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search rings' }), { target: { value: 'undead' } });
     expect(tiles()).toEqual(['Bone crown']);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search rings' }), { target: { value: 'slim' } });
-    expect(tiles()).toEqual(['Slim iron', 'Slim walnut']);
+    expect(tiles()).toEqual(['Slim stone', 'Slim walnut']);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search rings' }), { target: { value: 'nothing like it' } });
     expect(screen.getByText('No ring matches.')).toBeTruthy();
   });
@@ -145,7 +145,7 @@ describe('the ring panel', () => {
     render(<Harness app={app} values={[value()]} onClose={onClose} />);
     fireEvent.pointerDown(tile('Oak'));
     expect(onClose).not.toHaveBeenCalled();
-    fireEvent.keyDown(tile('Iron'), { key: 'Escape' });
+    fireEvent.keyDown(tile('Stone'), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -159,16 +159,16 @@ describe('the ring panel', () => {
   it('is worked with the keyboard: the chosen tile takes focus, arrows move it, Enter chooses', async () => {
     const app = await appWithRings();
     render(<Harness app={app} values={[value({ ring: 'atlas:iron' })]} />);
-    expect(document.activeElement).toBe(tile('Iron'));
-    fireEvent.keyDown(tile('Iron'), { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(tile('Slim iron'));
-    fireEvent.keyDown(tile('Slim iron'), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(tile('Stone'));
+    fireEvent.keyDown(tile('Stone'), { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(tile('Slim stone'));
+    fireEvent.keyDown(tile('Slim stone'), { key: 'ArrowDown' });
     expect(document.activeElement).toBe(tile('Bone crown'));
     fireEvent.keyDown(tile('Bone crown'), { key: 'Home' });
     expect(document.activeElement).toBe(tile('No ring'));
     // One tab stop: the tile that has focus
     expect(tile('No ring').tabIndex).toBe(0);
-    expect(tile('Iron').tabIndex).toBe(-1);
+    expect(tile('Stone').tabIndex).toBe(-1);
     // A native button: Enter clicks it
     fireEvent.click(document.activeElement!);
     expect(changes()).toEqual([{ ring: null }]);

@@ -45,12 +45,12 @@ it('stages statblocks beside uploads and applies ring and tag edits to the same 
   await waitFor(() => expect(container.querySelectorAll('.atlas-token-card__busy')).toHaveLength(0));
   // The sidebar changes what is selected: both cards, then Goblin alone.
   const ring = (name: string): HTMLElement => screen.getByRole('radio', { name });
-  await waitFor(() => expect(ring('Iron').getAttribute('aria-checked')).toBe('true'));
+  await waitFor(() => expect(ring('Stone').getAttribute('aria-checked')).toBe('true'));
   fireEvent.click(ring('No ring'));
   await waitFor(() => expect(ring('No ring').getAttribute('aria-checked')).toBe('true'));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Select Wolf' }));
-  fireEvent.click(ring('Iron'));
-  await waitFor(() => expect(ring('Iron').getAttribute('aria-checked')).toBe('true'));
+  fireEvent.click(ring('Stone'));
+  await waitFor(() => expect(ring('Stone').getAttribute('aria-checked')).toBe('true'));
   // A colour for the mixed selection changes the colour alone: each card keeps its ring.
   fireEvent.click(screen.getByRole('button', { name: 'All' }));
   expect(screen.getAllByRole('radio', { checked: true }).filter((tile) => tile.closest('.atlas-ring-tiles'))).toHaveLength(0);
