@@ -1,3 +1,4 @@
+import { lightSegmentsNear } from '../lighting/lightSegmentsNear';
 import { distToSeg, segOf, splitBlocking, solidSegments, type Seg } from '../lighting/segments';
 import type { Point } from '../types/visionTypes';
 import type { WallSegment } from '../types/wallTypes';
@@ -77,10 +78,10 @@ export function areaSamples(area: readonly Point[], walls: readonly WallSegment[
   const corners = area.filter((_, i) => i % cornerStep === 0);
   const count = Math.min(MAX_AREA_SAMPLES - corners.length, Math.ceil(perimeter / Math.max(spacing, 1e-3)));
   const step = perimeter / count;
-  const near = nearbySegments(area, walls, clearance);
+  const clear = clearOfWalls(area, walls, clearance);
   const samples: Point[] = [];
   const keep = (point: Point): void => {
-    if (near.every((seg) => distToSeg(point.x, point.y, seg) >= clearance)) samples.push(point);
+    if (clear(point)) samples.push(point);
   };
   corners.forEach(keep);
   let edge = 0;
@@ -94,6 +95,13 @@ export function areaSamples(area: readonly Point[], walls: readonly WallSegment[
     keep({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
   }
   return samples;
+}
+
+/** Only walls near this sample can disqualify it. Unplaceable walls keep the full bounds scan. */
+export function clearOfWalls(points: readonly Point[], walls: readonly WallSegment[], clearance: number): (point: Point) => boolean {
+  const near = lightSegmentsNear(walls, 'all');
+  const fallback = near ? [] : nearbySegments(points, walls, clearance);
+  return ({ x, y }) => (near ? near(x, y, x, y, clearance) : fallback).every((seg) => distToSeg(x, y, seg) >= clearance);
 }
 
 /** The walls that block light within `margin` of the bounds of `points`, as segments. */

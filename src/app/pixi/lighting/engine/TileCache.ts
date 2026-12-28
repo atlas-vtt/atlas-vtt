@@ -181,7 +181,7 @@ export class TileCache {
   private begin(light: EngineLight, blocking: BlockingWalls, walls: readonly WallSegment[], near: SegmentsNear | undefined): Build | null {
     if (light.surface) return this.beginArea(light, light.surface, blocking, walls);
     const { texel } = this.field;
-    const placed = placeLight(light.x, light.y, light.flame, solidSegments(blocking), texel, near);
+    const placed = placeLight(light.x, light.y, light.flame, near ? [] : solidSegments(blocking), texel, near);
     if (!placed) return null;
     const rect = this.tileRect(placed.x, placed.y, light.dim * LIGHT_REACH);
     if (!rect) return null;
