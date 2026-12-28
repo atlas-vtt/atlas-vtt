@@ -70,6 +70,26 @@ describe('the limits on a note\'s YAML', () => {
     expect(refused(`${entries}k0: again\n`)).toBe(true);
   });
 
+  it('refuses a long text that is more than plain YAML, though the parser takes it', () => {
+    const plain = long((index) => `k${index}: v\n`);
+    expect(refused(plain)).toBe(false);
+    const extras = ['a: !!omap [x: 1]\n', 'a: !!set {x}\n', 'a: !mine x\n', 'a: &a [1]\nb: *a\n'];
+    for (const extra of extras) {
+      expect(refused(extra)).toBe(false);
+      expect(refused(plain + extra)).toBe(true);
+      expect(parseNoteYamlDocument(plain + extra)).toBeNull();
+    }
+    expect(refused(`%YAML 1.1\n---\n${plain}`)).toBe(true);
+    // YAML's core tags say what a plain value is.
+    expect(refused(`${plain}a: !!str 5\n`)).toBe(false);
+  });
+
+  it('counts the keys of all maps of a long text together, as what they cost', () => {
+    const maps = (count: number, keys: number): string => Array.from({ length: count }, (_, map) => `m${map}: {${Array.from({ length: keys }, (_key, index) => `k${index}`).join(',')}}\n`).join('');
+    expect(refused(maps(6, 1600))).toBe(false);
+    expect(refused(maps(7, 1600))).toBe(true);
+  });
+
   it('takes a long text up to the key limit of one map and refuses one key more', () => {
     const map = (keys: number): string => Array.from({ length: keys }, (_, index) => `key${index}: ${'v'.repeat(5)}\n`).join('');
     expect(map(NOTE_YAML_LIMITS.keys).length).toBeGreaterThan(NOTE_YAML_LIMITS.short);

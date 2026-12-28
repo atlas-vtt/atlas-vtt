@@ -70,6 +70,14 @@ describe('a long character sheet', () => {
   });
 });
 
+describe('a note with as many keys as Atlas reads', () => {
+  it('says the properties would be too long for one key more', () => {
+    const keys = Array.from({ length: NOTE_YAML_LIMITS.keys }, (_, index) => `key${index}: value\n`).join('');
+    const patch: NotePatch = { op: 'set', path: ['extra'], base: undefined, next: 1 };
+    expect(applyWrites(`---\n${keys}---\n`, [{ patches: [patch] }]).results[0]).toMatchObject({ applied: [], problem: expect.stringMatching(/too long/) });
+  });
+});
+
 describe('a move in a note near the limit', () => {
   const TOO_LONG = 'The note\'s properties are too long, or repeat too much through YAML aliases, for Atlas to read.';
   /** A note whose properties take `characters`, its two lists written in flow style, so a move writes them again. */
@@ -96,7 +104,9 @@ describe('a move in a note near the limit', () => {
 describe('properties nested thousands deep', () => {
   it('are refused as too long rather than thrown on', () => {
     for (const indicator of ['- ', '? ']) {
-      expect(frontmatterProblem(`---\n${indicator.repeat(NOTE_YAML_LIMITS.characters / 2 - 10)}\n---\n`)).not.toBeNull();
+      // The line after them is what the parser throws on.
+      const deep = `---\n${indicator.repeat(NOTE_YAML_LIMITS.characters / 2 - 10)}\na: 1\n---\n`;
+      expect(frontmatterProblem(deep)?.message).toMatch(/too long/);
     }
   });
 });

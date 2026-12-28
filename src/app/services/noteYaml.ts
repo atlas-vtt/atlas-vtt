@@ -26,9 +26,9 @@ export const NOTE_YAML_LIMITS = {
   characters: 128 * 1024,
   /** Up to this length a text costs little whatever it holds; a longer one is read by `readLong`. */
   short: 32 * 1024,
-  /** Keys of one map of a longer text. A sheet's largest map has some hundred. */
+  /** Keys of a longer text's one map; of several, as many as cost the same to compare. A sheet's largest has some hundred. */
   keys: 4 * 1024,
-  /** Aliases of the anchors of one text. Statblocks use neither. */
+  /** Aliases of the anchors of one short text; a longer one may have none. Statblocks use neither. */
   aliases: 16,
 } as const;
 
@@ -97,44 +97,49 @@ export function aliasesOfAnchors(text: string): number {
   return aliases.filter((name) => anchors.has(name)).length;
 }
 
-/** Whether a text is within `NOTE_YAML_LIMITS`: what Atlas reads as YAML. */
-export function withinNoteYamlLimits(text: string): boolean {
-  return text.length <= NOTE_YAML_LIMITS.characters && aliasesOfAnchors(text) <= NOTE_YAML_LIMITS.aliases;
+/** Whether a text's length and aliases are within `NOTE_YAML_LIMITS`; `readLong` tells the rest. */
+function withinNoteYamlLimits(text: string): boolean {
+  const aliases = text.length > NOTE_YAML_LIMITS.short ? 0 : NOTE_YAML_LIMITS.aliases;
+  return text.length <= NOTE_YAML_LIMITS.characters && aliasesOfAnchors(text) <= aliases;
 }
 
 /**
- * The document of a long text, at a cost that grows with its length; null where a map holds more
- * than `NOTE_YAML_LIMITS.keys`. By itself the parser compares every key of a map with the ones
- * before it and reads the line of every error again, which takes seconds on a long text made for it.
- * So both are switched off: a key held twice is found here, and only the first error, the one that is
- * told, gets its line.
+ * The document of a long text, at a cost that grows with its length; null for one that is more than
+ * plain YAML: a directive, a tag beyond YAML's own core, or more keys than `NOTE_YAML_LIMITS.keys`
+ * allows. Those are what a parser spends seconds on, and no statblock has them. By itself it also
+ * compares every key of a map with the ones before it and reads the line of every error again. Both
+ * are switched off here: a key held twice is found in one pass, and only the first error, the one
+ * that is told, gets its line.
  */
 function readLong(text: string, options?: ParseOptions & DocumentOptions): Document.Parsed | null {
+  if (/^%/m.test(text) || options?.version === '1.1') return null;
   const lineCounter = new LineCounter();
-  const doc = parseDocument(text, { ...options, uniqueKeys: false, prettyErrors: false, lineCounter });
-  let crowded = false;
-  // A text with errors is refused for them: its maps need no look.
+  const doc = parseDocument(text, { ...options, resolveKnownTags: false, uniqueKeys: false, prettyErrors: false, lineCounter });
+  // A text with errors is refused for them: its tags and maps need no look.
   if (doc.errors.length === 0) {
+    if (doc.warnings.length > 0) return null;
+    let compared = 0;
     visit(doc, {
       Map(_key, map) {
-        crowded = map.items.length > NOTE_YAML_LIMITS.keys;
+        compared += map.items.length ** 2;
         const seen = new Set<unknown>();
         const twice = map.items.find(({ key }) => isScalar(key) && (seen.has(key.value) || !seen.add(key.value)))?.key;
         if (isScalar(twice)) doc.errors.push(new YAMLParseError([twice.range?.[0] ?? 0, twice.range?.[1] ?? 0], 'DUPLICATE_KEY', 'Map keys must be unique'));
-        return crowded || twice ? visit.BREAK : undefined;
+        return twice ? visit.BREAK : undefined;
       },
     });
+    if (compared > NOTE_YAML_LIMITS.keys ** 2) return null;
   }
   const [first] = doc.errors;
   if (first) first.linePos = [lineCounter.linePos(first.pos[0])];
-  return crowded ? null : doc;
+  return doc;
 }
 
 /**
  * Parses YAML that a note, a base or a bundle holds: the one way such text reaches the parser.
  * A text beyond `NOTE_YAML_LIMITS` is refused as a text that is no YAML is: this throws, and the
  * caller does what it does for any text it cannot parse. Obsidian's parser takes no options, so a
- * long text reaches it only once it is known to have no errors.
+ * long text reaches it only once it is known to be plain YAML without errors.
  */
 export function parseNoteYaml(text: string): unknown {
   const checked = text.length > NOTE_YAML_LIMITS.short ? parseNoteYamlDocument(text) : undefined;
@@ -143,7 +148,7 @@ export function parseNoteYaml(text: string): unknown {
   return parseYaml(text);
 }
 
-/** The document a text parses to, its nodes, source tokens and errors; null for a text beyond `NOTE_YAML_LIMITS`, or nested too deep to read. */
+/** The document a text parses to, its nodes, source tokens and errors; null for a text beyond what Atlas reads as YAML, or nested too deep to read. */
 export function parseNoteYamlDocument(text: string, options?: ParseOptions & DocumentOptions): Document.Parsed | null {
   if (!withinNoteYamlLimits(text)) return null;
   try {
