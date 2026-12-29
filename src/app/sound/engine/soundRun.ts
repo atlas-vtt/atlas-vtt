@@ -127,7 +127,7 @@ export class WindowRun extends RunBase {
   }
 
   get waiting(): boolean {
-    return !this.placed && !this.finishing;
+    return !this.finishing && (!this.placed || (this.unavailable && this.sources.size === 0));
   }
 
   pump(): void {
@@ -154,6 +154,8 @@ export class WindowRun extends RunBase {
       },
       (error: unknown) => {
         this.busy = false;
+        // The file may come back before this window is due. A late retry catches up in pump().
+        this.next = playFrame;
         if (!this.disposed) this.failed(error);
       },
     );

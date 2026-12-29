@@ -88,8 +88,8 @@ export class SoundVoice {
   }
 
   /** The sounds this voice is still waiting for the bytes of. */
-  get waitingKeys(): string[] {
-    return this.runs.filter((run) => run.waiting).map((run) => run.span.sound.key);
+  waitingKeys(forCopy: boolean): string[] {
+    return this.runs.filter((run) => forCopy ? run.unavailable : run.waiting).map((run) => run.span.sound.key);
   }
 
   follow(desired: DesiredVoice, map: SoundClockMap): void {

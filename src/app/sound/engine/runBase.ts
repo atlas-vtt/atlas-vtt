@@ -31,6 +31,8 @@ export interface SoundRun {
   readonly finishing: boolean;
   /** Whether the bytes for this run have arrived yet. */
   readonly waiting: boolean;
+  /** A missing copy needs another lookup even while previously decoded windows play. */
+  readonly unavailable: boolean;
   /** Called each tick; a run does whatever it has not done yet. */
   pump(): void;
   /** The next place at or after `nowFrame` where a restart cannot be heard much, in context frames. */
@@ -141,8 +143,12 @@ export abstract class RunBase implements SoundRun {
     this.problemUntil = this.deps.context.currentTime + RETRY_SECONDS;
   }
 
+  get unavailable(): boolean {
+    return !this.finishing && this.available?.() === false;
+  }
+
   /** True while a failure's wait lasts. A suspended context never reaches its end, nor needs to. */
   protected get backingOff(): boolean {
-    return this.deps.context.currentTime < this.problemUntil || this.available?.() === false;
+    return this.deps.context.currentTime < this.problemUntil || this.unavailable;
   }
 }

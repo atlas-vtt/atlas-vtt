@@ -130,7 +130,7 @@ export class SoundTable {
 
   /** Asks again for what waits, once a file may have come. */
   requestWaiting(): void {
-    this.shelf.requestKeys(this.output.waitingKeys());
+    this.shelf.requestKeys(this.output.waitingKeys('copy'));
     this.shelf.request(this.waitingIds().flatMap((id) => this.shelf.recordOf(id) ?? []), true);
   }
 
