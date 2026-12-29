@@ -19,13 +19,15 @@ import { isPairList } from './valueParts';
 /** A printed table: a line with one number is that number under the line's name; one with more is an entry with a part for each column. */
 function gridDrafts(table: GridTable, heading: string | null): Draft[] {
   const id = keyOf(textOf(table.columns[0] ?? []));
+  // Two columns of one name ("MOD SAVE MOD SAVE") cannot name a cell: such a line reads as it is printed.
+  const named = new Set(table.columns.map((column) => keyOf(textOf(column)))).size === table.columns.length;
   const [first = [], ...others] = table.columns;
   const columns: Draft = { kind: 'heading', label: [...first], value: others.flat(), heading, table: id };
   return [columns, ...table.entries.map((entry): Draft => {
     const value = entry.cells.flatMap((cell) => cell.words);
     const facts = { label: [...entry.name], value, heading };
     if (entry.name.length === 0) return { ...facts, kind: 'text' };
-    return table.columns.length <= 2 ? { ...facts, kind: 'value' } : { ...facts, kind: 'entry', cells: entry.cells, table: id };
+    return table.columns.length <= 2 ? { ...facts, kind: 'value' } : { ...facts, kind: 'entry', ...(named ? { cells: entry.cells } : {}), table: id };
   })];
 }
 

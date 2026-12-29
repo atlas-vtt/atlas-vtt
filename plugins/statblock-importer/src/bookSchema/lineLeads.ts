@@ -107,6 +107,8 @@ function styledLead(line: Line, run: StyledRun, evidence: Evidence, { inEntry, i
   }
   const apart = from > 0 && gapBefore(words, from) > APART_EM * (words[from - 1]?.size ?? 9);
   if (common && isLook && !(inEntry && closed) && (apart || afterValue)) return { from, to, closed, common, look, cut };
+  // "Effort: 10      Guard: 0": the next box of the line, whether other statblocks print it or not.
+  if (closed && !inProse && nameable(run.text) && /:$/.test(run.text) && gapBefore(words, from) > BOX_EM * (words[from]?.size ?? 9)) return { from, to, closed, common, look, cut };
   return isLook && !inEntry && !closed && afterValue ? { from, to, closed: false, common: false, look } : null;
 }
 

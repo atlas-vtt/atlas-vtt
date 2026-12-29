@@ -91,7 +91,7 @@ function namesBeside(rows: readonly Sides[]): boolean {
 function relationOf(sides: readonly Sides[], known: Recurring): 'line' | 'labels' | 'columns' {
   const paired = sides.filter(([left, right]) => left.length > 0 && right.length > 0);
   const alone = sides.filter(([left]) => left.length === 0).length;
-  if (pairsAbreast(sides)) return 'line';
+  if (pairsAbreast(sides) || (paired.length === 1 && pairsAbreast([...paired, ...paired]))) return 'line';
   const most = (count: number): boolean => count >= 0.75 * paired.length;
   if (most(paired.filter(answers).length) && alone <= paired.length) return 'line';
   // "Move:   15 feet": labels that close with a colon are answered by whatever stands beside them.

@@ -21,11 +21,15 @@ export function pairsAbreast(sides: readonly Sides[]): boolean {
 
 const lookOf = (words: Side): string => (words[0] ? `${words[0].face}|${words[0].bold}|${words[0].color}|${Math.round(words[0].size)}` : '');
 
-/** A line set apart from the pairs over and under it, with nothing beside it: it heads both columns under it. */
+/** A line set apart from what stands over and under it, with nothing beside it: it heads both columns under it. */
 function crosses(sides: readonly Sides[], at: number): boolean {
   const [own, over, under] = [sides[at], sides[at - 1], sides[at + 1]];
-  if (!own || own[1].length > 0 || own[0].length > 4 || !under || !pairsAbreast([under, over ?? under])) return false;
-  return lookOf(own[0]) !== lookOf(under[0]);
+  if (!own || own[1].length > 0 || own[0].length > 4 || !under || lookOf(own[0]) === lookOf(under[0])) return false;
+  if (pairsAbreast([under, over ?? under])) return true;
+  // Both columns stop over it and go on under it together, and it is larger than either.
+  const [y0, y1, size] = [own[0][0]?.y0 ?? 0, own[0][0]?.y1 ?? 0, own[0][0]?.size ?? 0];
+  const clear = [...sides.slice(Math.max(0, at - 2), at), ...sides.slice(at + 1, at + 3)].flatMap(([, right]) => right).every((word) => Math.min(word.y1, y1) - Math.max(word.y0, y0) < 0.25 * (y1 - y0));
+  return clear && under[0].length > 0 && under[1].length > 0 && [...under[0], ...under[1]].every((word) => size > 1.12 * word.size);
 }
 
 /** The rows around `at` up to the next line that heads both columns. */

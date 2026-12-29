@@ -1,3 +1,5 @@
+import { columnTableIn, headedTableIn, type CellTable } from './cellTables';
+import { valueTableIn } from './valueTables';
 import { gridTableAt, type GridTable } from './frameTables';
 import { rowOf, type Row, type Word } from './frameWords';
 import { gutterOf, type Gutter } from './gutters';
@@ -94,18 +96,29 @@ function columnsOf(rows: readonly Row[], gutter: Gutter, right: number, known: R
   return [...flowsOf(side((word) => word.x0 < middle), known, gutter.edge), ...flowsOf(side((word) => word.x0 >= middle), known, right)];
 }
 
+function shapedIn(rows: readonly Row[], table: CellTable | null): Found | null {
+  const row = table && rows[table.at];
+  return row ? { at: table.at, rows: table.rows, flow: table.grid ? { kind: 'grid', table: table.grid, row } : { kind: 'table', cells: table.cells, row } } : null;
+}
+
 export function flowsOf(rows: readonly Row[], known: Recurring, edge?: number): Flow[] {
   if (rows.length === 0) return [];
   const part = rows.findIndex((row) => row.part !== rows[0]?.part);
   if (part > 0) return [...flowsOf(rows.slice(0, part), known, edge), ...flowsOf(rows.slice(part), known, edge)];
   const right = edge ?? Math.max(...rows.map((row) => row.x1));
   const read = (from: number, to?: number): Flow[] => flowsOf(rows.slice(from, to), known, right);
-  const table = tableIn(rows, known);
-  if (table) return [...read(0, table.at), table.flow, ...read(table.at + table.rows)];
+  const cut = ({ at, rows: count, flow }: Found): Flow[] => [...read(0, at), flow, ...read(at + count)];
+  // A head of many names is no accident; one of a few is a table where nothing surer is.
+  const wide = shapedIn(rows, headedTableIn(rows, 9) ?? columnTableIn(rows));
+  const table = wide ?? tableIn(rows, known) ?? shapedIn(rows, headedTableIn(rows, 4));
+  if (table) return cut(table);
   if (rows.length === 1) return [{ kind: 'rows', rows, right }];
+  const values = valueTableIn(rows);
+  const line = values && rows[values.at];
+  if (values && line) return [...read(0, values.at), { kind: 'table', cells: values.cells, row: line }, ...read(values.at + values.rows)];
   const strip = rows.findIndex(isStrip);
-  const line = rows[strip];
-  if (line) return alongStrip(read(0, strip), line, read(strip + 1), right);
+  const pairs = rows[strip];
+  if (pairs) return alongStrip(read(0, strip), pairs, read(strip + 1), right);
   const gutter = gutterOf(rows, known);
   if (!gutter) return [{ kind: 'rows', rows, right }];
   return [...read(0, gutter.from), ...columnsOf(rows.slice(gutter.from, gutter.to + 1), gutter, right, known), ...read(gutter.to + 1)];
