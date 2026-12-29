@@ -5,7 +5,7 @@ import type { Placed } from '../composedPictures';
 import { wholeSource } from '../cutMesh';
 import type { DrawnPart } from '../lookParts';
 import { bodyOf } from './bodyTexture';
-import { DEPTH_FRAGMENT, DEPTH_VERTEX } from './depthShader';
+import { depthFragment, DEPTH_VERTEX } from './depthShader';
 import { eyeOver } from './eye';
 import { LAMP_REACH } from './lamps';
 import { LampUniforms } from './lampUniforms';
@@ -38,8 +38,14 @@ const CLEAR_SHARE = 0.84;
 /** Texels a radius the shader's blur levels are counted from (`uLod`). */
 const BLUR_TEXELS = 128;
 
-let program: GlProgram | null = null;
+const programs: Partial<Record<'mapped' | 'general', GlProgram>> = {};
 const NO_EYE = new UniformGroup({ uEye: { value: new Float32Array(3), type: 'vec3<f32>' } });
+
+// With both outlines available, the compiler can leave the live picture's five reads out of every shadow sample.
+function depthProgram(mapped: boolean): GlProgram {
+  const kind = mapped ? 'mapped' : 'general';
+  return programs[kind] ??= GlProgram.from({ vertex: DEPTH_VERTEX, fragment: depthFragment(mapped), name: `atlas-token-depth-${kind}`, preferredFragmentPrecision: HIGHP });
+}
 
 function isShown(view: Container): boolean {
   for (let at: Container | null = view; at; at = at.parent) {
@@ -130,7 +136,6 @@ export function depthPart(parts: DepthParts): DrawnPart {
   };
   const disc = clip && 'radius' in clip ? clip.radius : clip ? 0 : radius;
   const rim = ring?.rim ?? { x: 0, y: 0, radius, meets: radius };
-  program ??= GlProgram.from({ vertex: DEPTH_VERTEX, fragment: DEPTH_FRAGMENT, name: 'atlas-token-depth', preferredFragmentPrecision: HIGHP });
   const source = (texture: Texture | null | undefined): TextureSource => (texture ?? Texture.WHITE).source;
   const none = { x: -radius, y: -radius, width: radius * 2, height: radius * 2 };
   const light = new LampUniforms(radius);
@@ -177,7 +182,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
     uSlice: source(over?.picture),
   };
   const geometry = new MeshGeometry(hullOf(parts, reach));
-  const shader = new Shader({ glProgram: program, resources });
+  const shader = new Shader({ glProgram: depthProgram(!!artShade && !!ringShade), resources });
   // The art as its texture, so the blend follows how its source stores alpha.
   const mesh = new Mesh({ geometry, shader, texture: art.texture, label: DEPTH_PART_LABEL, eventMode: 'none' });
   // A filter over the token (its grey when downed) takes in as much as its shadows may ever reach.

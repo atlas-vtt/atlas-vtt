@@ -75,7 +75,7 @@ void main() {
   vAt = at / uRadius;
 }`;
 
-export const DEPTH_FRAGMENT = `#version 300 es
+export const depthFragment = (mapped: boolean): string => `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 vAt;
@@ -90,7 +90,7 @@ out vec4 finalColor;
 uniform sampler2D uArt, uBody, uBack, uRing, uShape, uSlice, uPainted;
 /** The art's and the ring's outlines blurred (\`shadeMaps.ts\`), and 1 for each that has them. */
 uniform sampler2D uArtShade, uRingShade;
-uniform vec2 uMapped;
+${mapped ? 'const vec2 uMapped = vec2(1.0);' : 'uniform vec2 uMapped;'}
 uniform vec4 uArtBox, uBackBox, uRingBox, uArtMap, uRingMap;
 /** The opening's centre and the radius the art is cut at; a radius of 0 where a picture (uShape, over uShapeBox) cuts it. */
 uniform vec3 uOpening, uRim;
