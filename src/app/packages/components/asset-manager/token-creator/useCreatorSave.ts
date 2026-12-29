@@ -103,7 +103,7 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
       } else {
         setSaveFailed(true);
         // While a draft is in doubt the footer says so; "the others stay here" is not true of it once it settles or goes.
-        if (saved > 0 && !hasUnsettledPreviews(mode)) setSaveError(t('creator.savedSome', { saved, total }));
+        if (saved > 0 && (editTokens || !hasUnsettledPreviews(mode))) setSaveError(t('creator.savedSome', { saved, total }));
       }
     } catch (error) {
       setSaveFailed(true);

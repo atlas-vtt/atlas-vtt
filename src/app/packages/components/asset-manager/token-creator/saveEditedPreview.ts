@@ -168,9 +168,9 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<boolea
   const record = async (replaced?: StoredArt): Promise<string | undefined> => {
     const before = await assetService.getAssetById(editToken.id);
     await assetService.updateAsset(editToken.id, {
-      name: preview.name, imagePath: replaced?.imagePath ?? editToken.imagePath ?? editToken.imageUrl,
-      size: preview.size, tags: preview.tags ?? tags,
-      ...(replaced && { thumbnailPath: replaced.thumbnailPath }),
+      name: preview.name, size: preview.size, tags: preview.tags ?? tags,
+      // Left out where it stays: the file may have been renamed since the card was opened, and the record followed it.
+      ...(replaced && { imagePath: replaced.imagePath, thumbnailPath: replaced.thumbnailPath }),
     });
     if (mode === 'token') {
       // Through the ring sync, which keeps the switch older versions read true on the token and its copies on maps.

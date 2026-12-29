@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TokenCreator } from '../../../src/app/packages/components/asset-manager/TokenCreator';
 import { buildAssetContextMenuEntries, type AssetContextMenuDeps } from '../../../src/app/packages/components/asset-manager/contextMenus/assetContextMenu';
+import { forgetUnsettledPreviews, keepUnsettledPreviews } from '../../../src/app/packages/components/asset-manager/token-creator/creatorDraft';
 import type { EditTokenInput, TokenPreview } from '../../../src/app/packages/components/asset-manager/token-creator/types';
 import type { TokenAsset } from '../../../src/app/packages/components/asset-manager/types';
 import { AtlasUIContext } from '../../../src/app/react/root/AtlasUIContext';
@@ -87,7 +88,7 @@ it('takes a new picture only while it is clear whose it is, and gives it to that
 
 it('offers no Remove, which would seem to delete tokens of the library', () => {
   editPack();
-  expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Remove/ })).toBeNull();
 });
 
 it('crops no card before its whole art is there, which a save would drop for the crop', async () => {
@@ -127,4 +128,14 @@ it('takes no new picture while it saves', async () => {
   expect(URL.createObjectURL).not.toHaveBeenCalled();
   expect(container.querySelector('.atlas-token-card__pending')).toBeNull();
   await act(async () => { end(0); });
+});
+
+it('says how many were saved and keeps the others, whatever an earlier Create tokens left in doubt', async () => {
+  keepUnsettledPreviews('token', [{ id: 'new', art: 'atlas-vtt/assets/new.webp' }]);
+  fake.save.mockImplementation(async ({ onSaved }: { onSaved: (ids: string[]) => void }) => { onSaved(['orc', 'imp']); return 2; });
+  editPack();
+  await saved();
+  expect(await screen.findByText(/Saved 2 of 3/)).toBeTruthy();
+  expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-labelledby') && box.closest('.atlas-token-card')?.querySelector('input')?.value)).toEqual(['Ogre']);
+  forgetUnsettledPreviews('token', ['new']);
 });

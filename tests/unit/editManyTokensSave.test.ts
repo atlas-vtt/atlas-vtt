@@ -155,3 +155,10 @@ it('keeps the pictures of a record that was changed although writing it failed',
   const [picture] = lookPictures((await tokens())[0]!.look);
   expect(files.has(picture!)).toBe(true);
 });
+
+it('follows a picture renamed while its token was open', async () => {
+  const { assetService, cards, save, tokens } = await threeOpened();
+  await assetService.updateAsset(cards[0]!.id, { imagePath: 'atlas-vtt/assets/moved.webp' });
+  expect(await save([{ ...cards[0]!, name: 'Orc chief' }])).toBe(1);
+  expect((await tokens())[0]).toMatchObject({ name: 'Orc chief', imagePath: 'atlas-vtt/assets/moved.webp' });
+});
