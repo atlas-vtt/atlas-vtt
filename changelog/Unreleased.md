@@ -4,7 +4,7 @@
 
 ## Improved
 
-- **3D tokens** — You can pan maps and drag 3D tokens more smoothly on integrated graphics.
+- **Dynamic lighting** — Maps with torches run faster, most of all on weaker graphics and with many tokens.
 - **Edit token** — Select several tokens and edit them all at once.
 - **Starter tokens** — All 155 tokens now have vellum backgrounds, artwork that reaches over the ring, and 3D switched on. Tokens already in your collection stay as you left them.
 

@@ -29,6 +29,7 @@ export class CompositeUpscale extends AreaAwareFilter {
   });
   private readonly upscale = new Filter({
     glProgram: engineProgram(ENGINE_SHADERS.compositeUpscale),
+    blendMode: 'none',
     resources: { upscaleUniforms: this.upscaleUniforms, uReduced: Texture.EMPTY.source },
   });
 
@@ -37,7 +38,8 @@ export class CompositeUpscale extends AreaAwareFilter {
    * while it works on fewer (it then writes how much each pixel shows into alpha), 0 otherwise.
    */
   constructor(options: FilterWithShader, origin: Float32Array, group: UniformGroup, private readonly shownOut: (footprint: number) => void) {
-    super(options, origin, group);
+    // Both final passes write opaque pixels. The reduced pass writes coverage into a cleared target.
+    super({ ...options, blendMode: 'none' }, origin, group);
   }
 
   /** At most this many device pixels per screen pixel; unset, the render's own. */
