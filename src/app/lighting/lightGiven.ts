@@ -2,7 +2,7 @@ import type { EngineLight } from '../pixi/lighting/engine/types';
 import type { Point } from '../types/visionTypes';
 import { areaDistance } from '../vision/areaReach';
 import { inBox, polygonBox } from '../vision/polygonBounds';
-import { pointInPolygon } from '../vision/visibility';
+import { insidePolygon } from '../vision/polygonIndex';
 import { beamEdge, fadeOf, HALO, LIGHT_FADE_MIN, LIGHT_LEVELS, softEdge } from './lightingConstants';
 
 /** The share of a beam `light` gives toward (`dx`, `dy`), `distance` away (`inCone` in the light map's shader, which this mirrors). */
@@ -34,7 +34,7 @@ export function lightGiven(light: EngineLight, at: Point, texel = 1): number {
     if (light.dim > 0 && (Math.abs(dx) >= light.dim || Math.abs(dy) >= light.dim)) return 0;
     distance = Math.hypot(dx, dy);
     if (distance >= light.dim && distance > 0) return 0;
-    if (light.area && (!inBox(at, polygonBox(light.area)) || !pointInPolygon(at, light.area))) return 0;
+    if (light.area && (!inBox(at, polygonBox(light.area)) || !insidePolygon(at, light.area))) return 0;
   }
   const dim = Math.max(light.dim, 1);
   const level = LIGHT_LEVELS.dim + (LIGHT_LEVELS.bright - LIGHT_LEVELS.dim) / (1 + (distance / Math.max(light.bright, 1)) ** 4);

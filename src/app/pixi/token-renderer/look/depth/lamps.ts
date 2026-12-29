@@ -5,7 +5,7 @@ import type { WallSegment } from '../../../../types/wallTypes';
 import { lightLineClear } from '../../../../lighting/lightLineClear';
 import { lerp } from '../../../../utils/math';
 import { inBox, polygonBox } from '../../../../vision/polygonBounds';
-import { pointInPolygon } from '../../../../vision/visibility';
+import { insidePolygon } from '../../../../vision/polygonIndex';
 import type { EngineLight, EngineZone } from '../../../lighting/engine/types';
 import { nearestOutlineWithin, outlineDistanceWithin, Reaches } from './lampReach';
 import { EDGE, eased } from './lightEdge';
@@ -64,7 +64,7 @@ function leftBy(darkness: EngineLight, at: Point, radius: number): number {
   const away = Math.hypot(at.x - darkness.x, at.y - darkness.y) - darkness.dim;
   const { area } = darkness;
   const out = !area || area.length < 3 ? away
-    : inBox(at, polygonBox(area)) && pointInPolygon(at, area) ? -outlineDistanceWithin(at, area, dusk)
+    : inBox(at, polygonBox(area)) && insidePolygon(at, area) ? -outlineDistanceWithin(at, area, dusk)
       : Math.max(outlineDistanceWithin(at, area, dusk), away);
   return eased((out / dusk + 1) / 2);
 }
@@ -86,7 +86,7 @@ function ambientOn({ ambient, ambientColor = DEFAULT_AMBIENT_COLOR, zones = [], 
     const margin = Math.max(zone.soft, edge);
     const box = polygonBox(zone.polygon);
     if (box.minX - at.x >= margin || at.x - box.maxX >= margin || box.minY - at.y >= margin || at.y - box.maxY >= margin) continue;
-    if (inBox(at, box) && pointInPolygon(at, zone.polygon)) {
+    if (inBox(at, box) && insidePolygon(at, zone.polygon)) {
       level = lerp(level, luminance(linearColor(zone.ambientColor ?? ambientColor, zone.ambient)), 1);
       continue;
     }

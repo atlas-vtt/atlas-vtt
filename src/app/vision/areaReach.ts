@@ -4,7 +4,8 @@ import { distToSeg, segOf, splitBlocking, solidSegments, type Seg } from '../lig
 import type { Point } from '../types/visionTypes';
 import type { WallSegment } from '../types/wallTypes';
 import { inBox, polygonBox, type Box } from './polygonBounds';
-import { computeVisibility, pointInPolygon, type Polygon } from './visibility';
+import { insidePolygon } from './polygonIndex';
+import { computeVisibility, type Polygon } from './visibility';
 
 /**
  * Where a light that glows from an area (`LightSource.area`, lava) reaches, for the rules: a
@@ -162,7 +163,7 @@ function boundsOf(parts: readonly LightReachPart[]): PartsBounds {
  * a caller that counts nothing beyond it gets Infinity instead of their distance.
  */
 export function areaDistance(point: Point, { polygon, parts = [] }: AreaReach, limit = Infinity): number {
-  if (inBox(point, polygonBox(polygon)) && pointInPolygon(point, polygon)) return 0;
+  if (inBox(point, polygonBox(polygon)) && insidePolygon(point, polygon)) return 0;
   if (parts.length === 0) return Infinity;
   const { box, boxes } = boundsOf(parts);
   if (!inBox(point, box)) return Infinity;
@@ -177,7 +178,7 @@ export function areaDistance(point: Point, { polygon, parts = [] }: AreaReach, l
     const cap = best < limit ? best : limit;
     if (Math.abs(dx) > cap || Math.abs(dy) > cap) continue;
     const distance = Math.hypot(dx, dy);
-    if (distance < best && distance <= limit && pointInPolygon(point, part.polygon)) best = distance;
+    if (distance < best && distance <= limit && insidePolygon(point, part.polygon)) best = distance;
   }
   return best;
 }

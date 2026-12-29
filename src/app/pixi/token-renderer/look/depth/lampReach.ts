@@ -3,7 +3,7 @@ import type { Point } from '../../../../types/visionTypes';
 import type { WallSegment } from '../../../../types/wallTypes';
 import { clamp, lerp } from '../../../../utils/math';
 import { inBox, polygonBox } from '../../../../vision/polygonBounds';
-import { pointInPolygon } from '../../../../vision/visibility';
+import { edgesWithin, insidePolygon } from '../../../../vision/polygonIndex';
 import { sameLight } from '../../../lighting/engine/SceneMaps';
 import { EDGE, eased, overEdge, standingIn } from './lightEdge';
 import type { EngineLight, EngineZone } from '../../../lighting/engine/types';
@@ -47,20 +47,17 @@ export function outlineDistanceWithin(p: Point, outline: readonly Point[], limit
   const px = p.x;
   const py = p.y;
   let distance = limit;
-  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
-    const a = outline[j]!;
-    const b = outline[i]!;
-    const ax = a.x, ay = a.y, bx = b.x, by = b.y;
-    if ((ax < bx ? ax : bx) - px >= distance) continue;
-    if (px - (ax > bx ? ax : bx) >= distance) continue;
-    if ((ay < by ? ay : by) - py >= distance) continue;
-    if (py - (ay > by ? ay : by) >= distance) continue;
+  edgesWithin(outline, p, limit, (ax, ay, bx, by) => {
+    if ((ax < bx ? ax : bx) - px >= distance) return;
+    if (px - (ax > bx ? ax : bx) >= distance) return;
+    if ((ay < by ? ay : by) - py >= distance) return;
+    if (py - (ay > by ? ay : by) >= distance) return;
     const dx = bx - ax;
     const dy = by - ay;
     const along = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
     const away = Math.hypot(ax + dx * along - px, ay + dy * along - py);
     if (away < distance) distance = away;
-  }
+  });
   return distance;
 }
 
@@ -124,7 +121,7 @@ function shoreOver(parts: NonNullable<EngineLight['parts']>, at: Point, radius: 
     const denom = ox * ox + oy * oy + edgeSq;
     const weight = 1 / (denom * denom);
     all += weight;
-    if (!inBox(at, polygonBox(polygon)) || !pointInPolygon(at, polygon)) continue;
+    if (!inBox(at, polygonBox(polygon)) || !insidePolygon(at, polygon)) continue;
     const counted = weight * eased(outlineDistanceWithin(at, polygon, edge) / edge);
     x += origin.x * counted;
     y += origin.y * counted;
@@ -139,7 +136,7 @@ export function reachOn(light: EngineLight, at: Point, radius: number, texel: nu
   const edge = EDGE * radius;
   const given = lightGiven(light, at, texel);
   if (given <= 0) return null;
-  if (!light.parts || (inBox(at, polygonBox(light.surface)) && pointInPolygon(at, light.surface))) return { given, within: 1, from: at };
+  if (!light.parts || (inBox(at, polygonBox(light.surface)) && insidePolygon(at, light.surface))) return { given, within: 1, from: at };
   const { from, share } = shoreOver(light.parts, at, radius);
   // On the shore it shines from below the token already, as it does further in.
   const off = eased(outlineDistanceWithin(at, light.surface, 2 * edge) / (2 * edge));
