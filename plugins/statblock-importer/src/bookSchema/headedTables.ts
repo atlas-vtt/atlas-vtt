@@ -50,6 +50,13 @@ function rowUnder(over: readonly (readonly Word[])[], row: Row | undefined): Wor
   return cells.length === over.length && cells.every((cell, index) => apart(over[index] ?? [], cell) < (cell[0]?.size ?? 9)) ? cells : null;
 }
 
+/** Another line of a list under these labels: a name in the first column and numbers under some of the others. */
+function nextEntry(labels: readonly (readonly Word[])[], row: Row): boolean {
+  const [name, ...cells] = cellsOf(row, TABLE_GAP_EM);
+  const under = (cell: readonly Word[]): boolean => labels.slice(1).some((label) => apart(label, cell) < (cell[0]?.size ?? 9));
+  return name !== undefined && /^\p{L}/u.test(cellText(name)) && cells.length >= 2 && cells.every((cell) => under(cell) && /\d/.test(cellText(cell)));
+}
+
 const isBonus = (cell: readonly Word[]): boolean => /^\(?[+\u2212\u2013-]\d+\)?$|^\(?\d+\)?$/.test(cellText(cell));
 
 /** A further row of numbers under a table's values, one under each: the modifiers of the scores. */
@@ -109,7 +116,7 @@ export function recurringTable(rows: readonly Row[], at: number, known: Recurrin
   // Several full lines under one head are entries of a list, each with its name.
   const full = lines.filter((row) => cellsOf(row, TABLE_GAP_EM).length >= 0.75 * labels.length).length;
   const after = rows[at + heads + lines.length];
-  const goesOn = after !== undefined && near(after, rows[at + heads + lines.length - 1] ?? over) && rowUnder(labels, after) !== null;
+  const goesOn = after !== undefined && near(after, rows[at + heads + lines.length - 1] ?? over) && (rowUnder(labels, after) !== null || nextEntry(labels, after));
   if (lines.length === 0 || full > 1 || goesOn) return null;
   const values = placedUnder(labels, stackedCells(lines, TABLE_GAP_EM));
   if (values.filter((value) => value.length > 0).length < 0.75 * labels.length) return null;
