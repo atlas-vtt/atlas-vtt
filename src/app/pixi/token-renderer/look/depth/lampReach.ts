@@ -5,15 +5,8 @@ import { clamp, lerp } from '../../../../utils/math';
 import { inBox, polygonBox } from '../../../../vision/polygonBounds';
 import { pointInPolygon } from '../../../../vision/visibility';
 import { sameLight } from '../../../lighting/engine/SceneMaps';
+import { EDGE, eased, overEdge, standingIn } from './lightEdge';
 import type { EngineLight, EngineZone } from '../../../lighting/engine/types';
-
-/** How far inside the edge of a light's reach a token is wholly in it, in token radii. Never outside: past a wall it would tell of a light nobody sees. */
-export const EDGE = 0.35;
-
-export const eased = (value: number): number => {
-  const t = clamp(value, 0, 1);
-  return t * t * (3 - 2 * t);
-};
 
 /** The point of `outline` nearest to `p`, how far it is, and whether `p` lies inside. */
 export function outlineFrom(p: Point, outline: readonly Point[]): { point: Point; distance: number; inside: boolean } {
@@ -105,9 +98,9 @@ export function nearestOutlineWithin(p: Point, outline: readonly Point[], limit:
 
 /** A light as it reaches a token. */
 export interface Reach {
-  /** How much light it gives the token's middle, before its colour. */
+  /** How much light it gives the token, before its colour: its middle, or near the light's edge the part of it that is lit. */
   readonly given: number;
-  /** How far the token is in its light: 0 at the edge walls and its range leave it, 1 a little further in. */
+  /** How far the token is in its light: 0 once none of it stands in it or a wall is between, 1 where all of it does. */
   readonly within: number;
   /** Where it shines from. */
   readonly from: Point;
@@ -140,26 +133,40 @@ function shoreOver(parts: NonNullable<EngineLight['parts']>, at: Point, radius: 
   return seen > 0 ? { from: { x: x / seen, y: y / seen }, share: seen / all } : { from: at, share: 0 };
 }
 
-/** How `light` reaches a token of `radius` at `at`, drawn on a light map of `texel` world pixels; null where it does not reach the token's middle. */
-export function reachOn(light: EngineLight, at: Point, radius: number, texel: number): Reach | null {
-  const dx = at.x - light.x;
-  const dy = at.y - light.y;
-  if (!light.surface && light.dim > 0 && (Math.abs(dx) >= light.dim || Math.abs(dy) >= light.dim)) return null;
-  const away = light.surface ? 0 : Math.hypot(dx, dy);
-  if (!light.surface && away >= light.dim) return null;
+/** How `light` reaches a token of `radius` at `at` among `walls`, drawn on a light map of `texel` world pixels; null where none of it falls on the token. */
+export function reachOn(light: EngineLight, at: Point, radius: number, texel: number, walls: readonly WallSegment[] = []): Reach | null {
+  if (!light.surface) return lampOn(light, at, radius, texel, walls);
+  const edge = EDGE * radius;
   const given = lightGiven(light, at, texel);
   if (given <= 0) return null;
-  const edge = EDGE * radius;
-  if (!light.surface) {
-    const distance = light.area && light.area.length > 2 ? outlineDistanceWithin(at, light.area, edge) : light.dim - away;
-    return { given, within: eased(distance / edge), from: light };
-  }
   if (!light.parts || (inBox(at, polygonBox(light.surface)) && pointInPolygon(at, light.surface))) return { given, within: 1, from: at };
   const { from, share } = shoreOver(light.parts, at, radius);
   // On the shore it shines from below the token already, as it does further in.
   const off = eased(outlineDistanceWithin(at, light.surface, 2 * edge) / (2 * edge));
   return { given, within: Math.min(1, 2 * share), from: { x: lerp(at.x, from.x, off), y: lerp(at.y, from.y, off) } };
 }
+
+/** The same of a light that shines from one place. */
+function lampOn(light: EngineLight, at: Point, radius: number, texel: number, walls: readonly WallSegment[]): Reach | null {
+  const dx = at.x - light.x;
+  const dy = at.y - light.y;
+  const reach = light.dim + radius;
+  if (Math.abs(dx) >= reach || Math.abs(dy) >= reach) return null;
+  const { area, ...lamp } = light;
+  if (area && area.length > 2) {
+    const { within, lit } = standingIn(area, at, radius, walls);
+    const given = within > 0 ? lightGiven(lit === at ? light : lamp, lit, texel) : 0;
+    return given > 0 ? { given, within, from: light } : null;
+  }
+  const away = Math.hypot(dx, dy);
+  if (away >= reach) return null;
+  // Asked as far in as the lit part of the token lies.
+  const nearer = Math.min(1, Math.max(0, light.dim - 0.7 * radius) / Math.max(away, 1e-6));
+  const given = lightGiven(light, { x: light.x + dx * nearer, y: light.y + dy * nearer }, texel);
+  return given > 0 ? { given, within: overEdge(light.dim - away, radius), from: light } : null;
+}
+
+const NO_WALLS: readonly WallSegment[] = [];
 
 interface KeptReach {
   light: EngineLight;
@@ -184,15 +191,16 @@ export class Reaches {
   private y = NaN;
   private radius = NaN;
   private texel = NaN;
+  private walls: readonly WallSegment[] = NO_WALLS;
   private stamp = 0;
   ambientMemo: AmbientMemo | null = null;
   darknessMemo: readonly number[] = [];
   resultMemo: unknown = null;
 
   /** Syncs `reachOn` in place for a token at one place and reports whether any light reaching it changed. */
-  sync(lights: readonly EngineLight[], at: Point, radius: number, texel: number): boolean {
+  sync(lights: readonly EngineLight[], at: Point, radius: number, texel: number, walls: readonly WallSegment[] = NO_WALLS): boolean {
     let changed = false;
-    if (at.x !== this.x || at.y !== this.y || radius !== this.radius || texel !== this.texel) {
+    if (at.x !== this.x || at.y !== this.y || radius !== this.radius || texel !== this.texel || walls !== this.walls) {
       this.known.clear();
       this.ambientMemo = null;
       this.darknessMemo = [];
@@ -201,6 +209,7 @@ export class Reaches {
       this.y = at.y;
       this.radius = radius;
       this.texel = texel;
+      this.walls = walls;
       changed = true;
     }
     const stamp = ++this.stamp;
@@ -217,7 +226,7 @@ export class Reaches {
         kept.stamp = stamp;
         continue;
       }
-      const reach = reachOn(light, at, radius, texel);
+      const reach = reachOn(light, at, radius, texel, walls);
       if (kept) {
         if (kept.reach !== null || reach !== null) changed = true;
         kept.light = light;

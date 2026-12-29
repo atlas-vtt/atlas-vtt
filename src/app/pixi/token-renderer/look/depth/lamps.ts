@@ -7,7 +7,8 @@ import { lerp } from '../../../../utils/math';
 import { inBox, polygonBox } from '../../../../vision/polygonBounds';
 import { pointInPolygon } from '../../../../vision/visibility';
 import type { EngineLight, EngineZone } from '../../../lighting/engine/types';
-import { EDGE, eased, nearestOutlineWithin, outlineDistanceWithin, Reaches } from './lampReach';
+import { nearestOutlineWithin, outlineDistanceWithin, Reaches } from './lampReach';
+import { EDGE, eased } from './lightEdge';
 
 /** The way light falls on a token where no light of the scene says otherwise: from the top left of the map. */
 export const SUN_FALL = [0.6, 0.8] as const;
@@ -54,13 +55,18 @@ const LEAST = 0.01;
 
 export const DAYLIGHT: TokenLight = Object.freeze({ sun: 1, lamps: [] });
 
-/** What a magical darkness leaves at `at`: nothing where it covers the token's middle, all a little outside. */
+/** How far to either side of its edge a magical darkness swallows light bit by bit, in token radii: as much of the token as stands in it. */
+const DUSK = 0.6;
+
+/** What a magical darkness leaves of a light at `at`: nothing well within it, half on its edge, all once the token is out of it. */
 function leftBy(darkness: EngineLight, at: Point, radius: number): number {
-  const edge = EDGE * radius;
+  const dusk = DUSK * radius;
   const away = Math.hypot(at.x - darkness.x, at.y - darkness.y) - darkness.dim;
-  if (!darkness.area || darkness.area.length < 3) return eased(away / edge);
-  if (inBox(at, polygonBox(darkness.area)) && pointInPolygon(at, darkness.area)) return 0;
-  return eased(Math.max(outlineDistanceWithin(at, darkness.area, edge), away) / edge);
+  const { area } = darkness;
+  const out = !area || area.length < 3 ? away
+    : inBox(at, polygonBox(area)) && pointInPolygon(at, area) ? -outlineDistanceWithin(at, area, dusk)
+      : Math.max(outlineDistanceWithin(at, area, dusk), away);
+  return eased((out / dusk + 1) / 2);
 }
 
 const luminance = ([r, g, b]: readonly [number, number, number]): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -129,14 +135,14 @@ function cachedAmbient(scene: SceneLights, at: Point, radius: number, reaches: R
 }
 
 /**
- * The light that shapes a token of `radius` world pixels at `at`, as the lighting draws it on the floor there. A light that
- * does not reach the token's middle, by a wall or a magical darkness, tells it nothing. Nothing jumps as a token or a
- * light moves: a light comes in over the edge of its reach, and the strongest count each by what they have over the
+ * The light that shapes a token of `radius` world pixels at `at`, as the lighting draws it on the floor there. A light
+ * behind a wall tells it nothing. Nothing jumps as a token or a light moves: a light goes as the token leaves it, from
+ * the first part of it to the last, and the strongest count each by what they have over the
  * strongest of the others, with which they share the rest. `reaches` is what the token keeps of the lights between two calls.
  */
 export function lightOn(scene: SceneLights, at: Point, radius: number, texel = 1, reaches = new Reaches()): TokenLight {
-  const reachesChanged = reaches.sync(scene.lights, at, radius, texel);
-  const edge = EDGE * radius;
+  const reachesChanged = reaches.sync(scene.lights, at, radius, texel, scene.walls);
+  const edge = DUSK * radius;
   let left: number[] | null = null;
   for (let i = 0; i < scene.lights.length; i++) {
     const light = scene.lights[i]!;

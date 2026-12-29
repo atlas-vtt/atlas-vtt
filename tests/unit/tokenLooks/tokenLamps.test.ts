@@ -1,9 +1,11 @@
 import { Container } from 'pixi.js';
 import { describe, expect, it, vi } from 'vitest';
 import { wall } from '../../helpers/fallbackPictureScenes';
+import { seededRandom } from '../../helpers/randomFog';
 import type { WallSegment } from '../../../src/app/types/wallTypes';
 import type { EngineLight } from '../../../src/app/pixi/lighting/engine/types';
 import type { FlickerSample } from '../../../src/app/pixi/lighting/lightFlicker';
+import { computeVisibility } from '../../../src/app/vision/visibility';
 import { areaParts } from '../../../src/app/vision/areaReach';
 import { Reaches } from '../../../src/app/pixi/token-renderer/look/depth/lampReach';
 import { DAYLIGHT, lightOn, type SceneLights, type TokenLight } from '../../../src/app/pixi/token-renderer/look/depth/lamps';
@@ -62,9 +64,46 @@ describe('the light that shapes a token', () => {
   it('tells nothing of a light behind a wall, however near the wall the token stands', () => {
     // The light's area ends at 150; the token's middle is just past it.
     const behind = (x: number): EngineLight => torch(x, 0, { area: circle(x, 0, 600, 150) });
-    expect(on([behind(0)], 155)).toBe(DAYLIGHT);
-    expect(on([behind(60)], 155)).toBe(DAYLIGHT);
-    expect(shares(on([behind(0)], 125))).toBeGreaterThan(0.8);
+    const walls = [wall('w', { x: 150, y: -700 }, { x: 150, y: 700 })];
+    for (const x of [151, 155, 170, 199]) {
+      expect(on([behind(0)], x, 0, { walls }), `${x}`).toBe(DAYLIGHT);
+      expect(on([behind(60)], x, 0, { walls }), `${x}`).toBe(DAYLIGHT);
+    }
+    expect(shares(on([behind(0)], 125, 0, { walls }))).toBeGreaterThan(0.8);
+  });
+
+  it('leaves a light bit by bit, from the first part of it in the dark to the last', () => {
+    // Out of its range, and into the shadow a wall throws.
+    const range = Array.from({ length: 14 }, (_, i) => shares(on([torch(0, 0)], 530 + i * 10, 0, { ambient: 0 })));
+    const walls = [wall('w', { x: 100, y: 0 }, { x: 100, y: 900 })];
+    const lamp = torch(0, 0, { area: computeVisibility({ x: 0, y: 0 }, 600, walls) });
+    const shadow = Array.from({ length: 14 }, (_, i) => shares(on([lamp], 300, -70 + i * 10, { walls })));
+    for (const [name, seen] of [['range', range], ['shadow', shadow]] as const) {
+      for (let i = 1; i < seen.length; i++) {
+        expect(seen[i], `${name} ${i}`).toBeLessThan(seen[i - 1]! + 0.005);
+        expect(seen[i - 1]! - seen[i]!, `${name} ${i}`).toBeLessThan(0.25);
+      }
+      // Its middle past the edge, part of it still stands in the light; none does 50 pixels, its radius, further.
+      expect(seen[8], name).toBeGreaterThan(0);
+      expect(seen[12], name).toBe(0);
+    }
+    // A light is faint at its own end, and strong beside a shadow: there half the token holds a good part of it.
+    expect(shadow[0]).toBeGreaterThan(0.8);
+    expect(shadow[7]).toBeGreaterThan(0.25);
+    expect(shadow[10]).toBeGreaterThan(0.02);
+  });
+
+  it('never jumps among walls, wherever a token is taken', () => {
+    const rand = seededRandom(7);
+    for (let round = 0; round < 12; round++) {
+      const at = (): { x: number; y: number } => ({ x: rand() * 800 - 400, y: rand() * 800 - 400 });
+      const walls = Array.from({ length: 5 }, (_, i) => wall(`w${i}`, at(), at()));
+      const from = at();
+      const lamp = torch(from.x, from.y, { dim: 500, area: computeVisibility(from, 500, walls) });
+      const [a, b] = [at(), at()];
+      const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
+      expect(widestStep((i) => on([lamp], a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps, { walls }), 0, steps), `${round}`).toBeLessThan(0.12);
+    }
   });
 
   it('tells nothing of a light a magical darkness swallows, unless the light is stronger', () => {

@@ -1,6 +1,6 @@
 import type { TokenShadows } from '../../../../lighting/lightingQuality';
 import { lerp } from '../../../../utils/math';
-import { eased } from './lampReach';
+import { eased } from './lightEdge';
 import { MAX_LAMPS, SUN_FALL, type TokenLight } from './lamps';
 
 /** Shadows a token throws at most: one of the light from nowhere and one of each lamp. */
