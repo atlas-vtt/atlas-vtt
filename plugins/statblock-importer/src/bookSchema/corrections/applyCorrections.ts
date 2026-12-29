@@ -28,6 +28,7 @@ function stepOf(correction: SchemaCorrection, drafts: readonly Draft[], rows: re
   const valued = (marked: MarkedValue): Step => ({ own: (own) => valuedBy(own, marked, true), carry: (before) => carryValue(before, marked) });
   switch (correction.kind) {
     case 'printed': return { own: (own) => printedBy(own, rows, at), carry: () => () => null };
+    case 'unnamed': return { own: (own) => printedBy(own.map((draft) => (draft.kind === 'name' ? { ...draft, kind: 'text' } : draft)), rows, at), carry: () => () => null };
     case 'name': return { own: (own) => namedBy(own, words), carry: (before) => carryName(before, words) };
     case 'entry': return { own: (own) => enteredBy(own, words, true), carry: (before) => carryEntry(before, words) };
     case 'joined': return { own: (own) => joinedBy(cutAt(own, words), new Set(words), true), carry: (before) => carryJoined(before, new Set(words)) };

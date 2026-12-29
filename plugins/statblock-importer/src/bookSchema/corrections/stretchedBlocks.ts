@@ -1,15 +1,18 @@
 import type { Draft } from '../drafts';
 import type { Row } from '../frameWords';
 import type { FrameCorrection, SchemaBlock, SchemaItem } from '../schemaTypes';
+import type { SchemaCorrection } from '../schemaTypes';
 import { corrected } from './applyCorrections';
 
 /**
- * Stretches set as printed change the statblock they were said of and nothing else: every other statblock, and what a
+ * Stretches set as printed, and words that are no name, change the statblock they were said of and nothing else: every other statblock, and what a
  * token takes from this one, is as it is read without them.
  */
 
+/** Said of one statblock and nothing else. */
+export const isAlone = (kind: SchemaCorrection['kind']): boolean => kind === 'printed' || kind === 'unnamed';
 /** Said of the statblocks set alike too. */
-export const isShared = ({ correction }: FrameCorrection): boolean => correction.kind !== 'printed';
+export const isShared = ({ correction: { kind } }: FrameCorrection): boolean => !isAlone(kind);
 
 interface Reading {
   readonly rows: readonly (readonly Row[])[];
@@ -20,7 +23,7 @@ interface Reading {
   readonly itemsOf: (drafts: readonly Draft[]) => SchemaItem[];
 }
 
-const said = ({ label, value, places }: SchemaItem): string => JSON.stringify([label, value, places]);
+const said = ({ kind, label, value, places }: SchemaItem): string => JSON.stringify([kind, label, value, places]);
 
 /** Each statblock with a stretch, by its place in the book: the stretch's lines as printed, and every piece it left whole as it was read. */
 export function stretchedBlocks(corrections: readonly FrameCorrection[], { rows, read, blocks, itemsOf }: Reading): { readonly blocks: ReadonlyMap<number, SchemaBlock>; readonly changed: readonly (readonly number[])[] } {

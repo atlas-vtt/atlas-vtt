@@ -143,7 +143,7 @@ function setAsName(book: BoxBook, name: BookLine | undefined, line: BookLine | u
 }
 
 /** Row `at` goes on with a sentence of the row over it: it opens with a small letter, right under it. */
-function sentenceOn(rows: readonly TextRow[], at: number): boolean {
+export function sentenceOn(rows: readonly TextRow[], at: number): boolean {
   const above = first(rows[at - 1]);
   const line = first(rows[at]);
   return above !== undefined && line !== undefined && gapOver(rows, at) <= PARAGRAPH && /^\p{Ll}/u.test(line.text.trim()) && !endsSentence(above.text);

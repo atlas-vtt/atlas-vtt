@@ -37,4 +37,19 @@ describe('a frame drawn by hand', () => {
     expect(set(90)).toEqual(['|Marsh Hound', 'Armour|13 (hide)', 'Hit Points|9 (2d8)']);
     expect(set(190)?.filter((line) => line.startsWith('|'))).toEqual(['|Marsh Hound', '|ACTIONS', expect.stringContaining('Cave Crab')]);
   });
+
+  it('keeps the last row of a table that says the name again, set as what stands over the names', () => {
+    const page = lines.flatMap((line, at) => (at % 6 === 0 ? [{ x: 50, y: line.y - 12, runs: [plain('Beast', { size: 8 })] }, line] : at % 6 === 5 ? [line, { x: 50, y: line.y + 22, runs: [plain(`${lines[at - 5]?.runs[0]?.text ?? ''} ${at} 30`, { size: 8 })] }] : [line]));
+    const taller = frames.map(({ parts }) => ({ parts: parts.map(({ page: on, rect: [x0, y0, x1, y1] }) => ({ page: on, rect: [x0, y0 - 14, x1, y1 + 16] as const })) }));
+    expect(read(taller, page).map((own) => own.some((line) => / 30$/.test(line)))).toEqual([true, true, true, true, true]);
+  });
+
+  it('keeps a line that stands whole in it over the look the others begin with, but none that runs on into it or is another\u2019s', () => {
+    const over = { x: 50, y: 54, runs: [plain('Old Tusk', { size: 8 })] };
+    const page = [over, ...lines.map((line) => ({ ...line, y: line.y + 14 }))];
+    const lower = frames.map(({ parts }, at) => ({ parts: parts.map(({ page: on, rect: [x0, y0, x1, y1] }) => ({ page: on, rect: [x0, at === 0 ? 53 : y0 + 14, x1, y1 + 14] as const })) }));
+    expect(read(lower, page)[0]?.some((line) => line.includes('Old Tusk'))).toBe(true);
+    const cut = [{ ...over, y: 44, runs: [plain('told of by', { size: 8 })] }, ...page];
+    expect(read(lower, cut)[0]?.some((line) => line.includes('Old Tusk'))).toBe(false);
+  });
 });

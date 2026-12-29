@@ -114,6 +114,24 @@ function crossed(fit: Fit): number | null {
   return cut && below && sizeOf(cut) > 1.1 * sizeOf(below) ? cut.y0 : null;
 }
 
+/** One line goes on with the other: as close as the lines of a paragraph, and in one look. */
+const follows = (above: Piece | undefined, below: Piece | undefined): boolean => above !== undefined && below !== undefined && above.look === below.look && below.y0 - above.y1 <= 0.6 * (below.y1 - below.y0);
+
+/**
+ * The first line that is whole in the frame, `null` for none. A line that goes on from text over the frame is that
+ * text's, and one in another frame that one's.
+ */
+function firstWhole({ page, rect, column }: Fit, taken: readonly BoxPart[]): Piece | null {
+  const [, top, , bottom] = rect;
+  const isTaken = (piece: Piece): boolean => taken.some((part) => part.page === page && mostlyIn(piece, part.rect) && middle(piece) >= part.rect[1] && middle(piece) <= part.rect[3]);
+  for (let at = column.findIndex((piece) => piece.y0 >= top - 0.5), over = column[at - 1]; at >= 0 && at < column.length; over = column[at++]) {
+    const piece = column[at];
+    if (!piece || piece.y1 > bottom) return null;
+    if (!follows(over, piece) && !isTaken(piece)) return piece;
+  }
+  return null;
+}
+
 /** The upper edge: the line in reach that opens the siblings, with what the kind prints right over it. */
 function topOf(fit: Fit, heads: Heads): number {
   const reach = fit.column.filter((piece) => heads.has(piece.look) && Math.abs(piece.y0 - fit.rect[1]) <= fit.slip);
@@ -169,9 +187,15 @@ function continued(fit: Fit, way: 1 | -1, stop: Heads = new Map()): number {
   return end;
 }
 
-function bottomOf(fit: Fit, heads: Heads): number {
+/** A statblock's name is among its first lines. */
+const OPENING = 3;
+
+/** `opening`: the lines the statblock begins with, its name among them, which a line of a table may say again. */
+function bottomOf(fit: Fit, heads: Heads, opening: readonly Piece[]): number {
+  const least = 0.6 * Math.max(0, ...heads.values());
+  const again = (piece: Piece): boolean => opening.some((line) => piece.look !== line.look && /\p{L}{2}/u.test(textOf(line.words)) && textOf(piece.words).toLowerCase().startsWith(textOf(line.words).toLowerCase()));
   // The next statblock's name inside the lower edge: this one ends over it.
-  const next = within(fit).find((piece) => heads.has(piece.look) && piece.y0 > fit.rect[3] - fit.slip && piece.y0 > fit.rect[1] + fit.slip && opens(piece, fit.column));
+  const next = within(fit).find((piece) => (heads.get(piece.look) ?? 0) >= least && heads.has(piece.look) && !again(piece) && piece.y0 > fit.rect[3] - fit.slip && piece.y0 > fit.rect[1] + fit.slip && opens(piece, fit.column));
   return next ? next.y0 - 0.1 : continued(fit, 1, heads);
 }
 
@@ -184,8 +208,10 @@ export function wordsIn(lines: readonly BookLine[], frames: readonly { readonly 
   // The second part of a statblock (its next column, its table) may begin alike in all of them as well.
   const heads = Array.from({ length: most }, (_, part) => headLooks(fits.flatMap((own) => own[part] ?? [])));
   const names = heads[0] ?? new Map<string, number>();
-  return fits.map((own) => own.map((fit, part) => {
-    const [top, bottom] = fit.exact ? [fit.rect[1], fit.rect[3]] : [topOf(fit, heads[part] ?? names), bottomOf(fit, names)];
+  return fits.map((parts, at) => parts.map((fit, part) => {
+    const others = frames.flatMap((frame, index) => (index === at ? [] : frame.parts));
+    const top = fit.exact ? fit.rect[1] : Math.min(topOf(fit, heads[part] ?? names), firstWhole(fit, others)?.y0 ?? Infinity);
+    const bottom = fit.exact ? fit.rect[3] : bottomOf(fit, names, parts.slice(0, 1).flatMap((first) => within(first).slice(0, OPENING)));
     const own = fit.column.filter((piece) => middle(piece) >= top && middle(piece) <= bottom);
     return [...Map.groupBy(own, (piece) => piece.words[0]?.line).values()].map((pieces) => pieces.flatMap((piece) => piece.words));
   }));
