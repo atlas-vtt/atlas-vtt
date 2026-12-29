@@ -107,6 +107,28 @@ describe('a write Obsidian was stopped in', () => {
     expect(keptIn(next.files)).toEqual([]);
   });
 
+  it('is never finished with half a copy, nor with one that is another file\'s', async () => {
+    const vault = await stopped();
+    const [kept] = keptIn(vault.files);
+    const whole = vault.files.get(kept!)!;
+    const elsewhere = `${JSON.stringify('maps/Cave.atlasmap')}\n${NEW}`;
+    for (const copy of [whole.slice(0, -10), elsewhere]) {
+      const next = nextStart(vault);
+      next.files.set(kept!, copy);
+      next.files.set('maps/Cave.atlasmap', '');
+      await recoverCutWrites(next.app);
+      expect([next.files.get(PATH), next.files.get('maps/Cave.atlasmap'), keptIn(next.files)]).toEqual(['', '', []]);
+    }
+  });
+
+  it('whose file is gone is given up also where the clock was set far back', async () => {
+    const next = nextStart(await stopped());
+    next.files.delete(PATH);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() - 400 * 24 * 60 * 60_000);
+    await recoverCutWrites(next.app);
+    expect([...next.files.keys()]).toEqual([]);
+  });
+
   it('waits for a file that is out of reach or held at one start', async () => {
     quiet();
     const away = nextStart(await stopped());
@@ -271,6 +293,21 @@ describe('a write that fails', () => {
     expect(vault.files.get(PATH)).toBe(LATER);
   });
 
+  it('keeps its say while Obsidian no longer waits for it, though the file is found whole', async () => {
+    const vault = vaultWith({ [PATH]: OLD });
+    vi.mocked(vault.app.vault.process as Process).mockImplementationOnce(async (_file, change) => {
+      change(OLD);
+      throw new Error('File system operation timed out.');
+    });
+    await expect(processKept(vault.app, fileIn(vault.app), () => NEW)).rejects.toThrow('timed out');
+    await processKept(vault.app, fileIn(vault.app), () => OLD);
+    // Now the write comes after all, and Obsidian is killed in it.
+    vault.files.set(PATH, '');
+    const next = nextStart(vault);
+    await recoverCutWrites(next.app);
+    expect(next.files.get(PATH)).toBe(NEW);
+  });
+
   it('is not mended by a look that began before Obsidian stopped waiting for the next write', async () => {
     const vault = vaultWith({ [PATH]: OLD });
     cutNextWrite(vault, '', 'fails');
@@ -379,7 +416,13 @@ describe('a new file', () => {
 
   it('leaves no copy behind, nor where its path is taken, and never fills the file there', async () => {
     const vault = vaultWith({ [CREATED]: '' });
+    desktopFs.writeFileSync.mockClear();
     await expect(createKept(vault.app, CREATED, NEW)).rejects.toThrow('already exists');
+    expect(desktopFs.writeFileSync).not.toHaveBeenCalled();
+    // On the disk, and not known to the vault yet.
+    vi.mocked(vault.app.vault.getAbstractFileByPath).mockReturnValueOnce(null);
+    await expect(createKept(vault.app, CREATED, NEW)).rejects.toThrow('already exists');
+    expect(keptIn(vault.files)).toEqual([]);
     await createKept(vault.app, PATH, NEW);
     expect([vault.files.get(CREATED), vault.files.get(PATH), keptIn(vault.files)]).toEqual(['', NEW, []]);
   });

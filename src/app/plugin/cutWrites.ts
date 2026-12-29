@@ -107,8 +107,9 @@ export async function processKept(app: App, file: TFile, change: (text: string) 
       return text;
     });
     write.letGo?.();
-    // Also where nothing was left to write: the write that failed before had reached the file after all.
-    if (write.isBegun || (failedIn(app).left.has(path) && isWhole(held))) letGoLeft(app, path);
+    // Also where nothing was left to write: the write that failed before had reached the file after all, unless it may still come.
+    const { left, stillRunning } = failedIn(app);
+    if (write.isBegun || (left.has(path) && !stillRunning.has(path) && isWhole(held))) letGoLeft(app, path);
     return held;
   } catch (error) {
     if (write.isBegun) failed(app, path, write.letGo, error);
