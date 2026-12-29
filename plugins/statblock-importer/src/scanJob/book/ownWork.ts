@@ -14,9 +14,19 @@ import { boxesOf, framed, isOne, placeOf, sameParts, startsIn, type Place } from
  */
 
 /** The user worked on the statblock, or an import wrote it. */
-export function worked(statblock: DraftStatblock, { saved, library }: Pick<BookDraft, 'saved' | 'library'>): boolean {
-  return statblock.boxed === true || statblock.worked === true || statblock.ticked === true || statblock.art !== null || statblock.artRemovedInVault === true
+export function worked(statblock: DraftStatblock, { saved, library, schema }: Pick<BookDraft, 'saved' | 'library' | 'schema'>): boolean {
+  return statblock.boxed === true || (schema !== undefined && statblock.included) || statblock.worked === true || statblock.ticked === true || statblock.art !== null || statblock.artRemovedInVault === true
     || (statblock.accepted?.length ?? 0) > 0 || [...saved, ...library].some((each) => each.of.kind !== 'template' && each.of.id === statblock.id) || changedKeys(statblock).length > 0;
+}
+
+/**
+ * What was read of the statblock stays as it is whatever else the Book is taught: the user looked at it, and changed,
+ * ticked, dressed or imported it so. One only boxed has not been looked at yet, though its box ticked it.
+ */
+export function keepsReading(statblock: DraftStatblock, draft: Pick<BookDraft, 'saved' | 'library' | 'schema'>): boolean {
+  if (!draft.schema || statblock.anew || statblock.drawn || Object.keys(statblock.read).length === 0) return false;
+  const { boxed: _boxed, included: _included, ...own } = statblock;
+  return (statblock.included && !statblock.boxed) || worked({ ...own, included: false }, draft);
 }
 
 /** The statblocks the user worked on, which a reading reads in the frames they have; a frame just drawn is the reading's to fit. */
@@ -51,7 +61,7 @@ export function withBoxed(draft: BookDraft, id: string, frame: Place, drawn: boo
   const { page: _page, rect: _rect, continuation: _frame, furtherParts: _further, drawn: _drawn, regions, ...rest } = old ?? { id, read: {}, fields: {}, doubts, art: null, templateId: null, regions: {} };
   // Until it is read, the first line in it is its name.
   const named = frame.name || old?.regions ? { regions: { ...regions, ...(frame.name ? { name: [frame.name] } : {}) } } : {};
-  const statblock: DraftStatblock = { ...rest, ...named, ...place, boxed: true, ...(drawn ? { drawn: true } : {}), included: old?.unticked !== true };
+  const statblock: DraftStatblock = { ...rest, ...named, ...place, boxed: true, anew: true, ...(drawn ? { drawn: true } : {}), included: old?.unticked !== true };
   const at = bookIndex(others, place.page, place.rect);
   const { removed: was, ...kept } = draft;
   const removed = (was ?? []).filter((each) => !startsIn(each, frame));
@@ -66,17 +76,22 @@ export function withoutStatblock(draft: BookDraft, id: string): BookDraft {
   return { ...draft, statblocks: draft.statblocks.filter((each) => each !== statblock && (worked(each, draft) || !isOne(placeOf(each), gone))), removed: [...(draft.removed ?? []), gone] };
 }
 
-/** A statblock without what was read of it: of its values only those the user changed, `read` as they were and `fields` as they are now. */
-export type StatblockWork = Omit<DraftStatblock, 'doubts' | 'regions' | 'regionsBeyond' | 'tokenSources' | 'kind'>;
+/**
+ * A statblock without what was read of it: of its values only those the user changed, `read` as they were and `fields` as
+ * they are now. One that keeps its reading is `whole`: that reading is what they left it as.
+ */
+type StatblockWork = Omit<DraftStatblock, 'doubts' | 'regions' | 'regionsBeyond' | 'tokenSources' | 'kind'> | { readonly id: string; readonly drawn?: undefined; readonly anew?: undefined; readonly whole: DraftStatblock };
 
-/** What the user did to a draft: nothing the reader made of it. */
+/** What the user did to a draft: nothing the reader made of it but what they left as it was read. */
 export interface DraftWork {
   readonly statblocks: readonly StatblockWork[];
   readonly tokens: readonly DraftToken[];
   readonly removed?: readonly Place[];
+  readonly through?: BookDraft['through'];
 }
 
-function statblockWork(statblock: DraftStatblock): StatblockWork {
+function statblockWork(statblock: DraftStatblock, draft: BookDraft): StatblockWork {
+  if (keepsReading(statblock, draft)) return { id: statblock.id, whole: statblock };
   const { doubts: _doubts, regions: _regions, regionsBeyond: _beyond, tokenSources: _sources, kind: _kind, ...work } = statblock;
   const changed = new Set(changedKeys(statblock));
   const only = (fields: DraftStatblock['fields']): DraftStatblock['fields'] => Object.fromEntries(Object.entries(fields).filter(([key]) => changed.has(key)));
@@ -85,8 +100,8 @@ function statblockWork(statblock: DraftStatblock): StatblockWork {
 
 /** What the user did to `draft`; also of statblock `about`, where they did nothing to it yet. */
 export function workOf(draft: BookDraft, about: string | null = null): DraftWork {
-  const statblocks = draft.statblocks.filter((statblock) => statblock.id === about || statblock.included || statblock.unticked || worked(statblock, draft)).map(statblockWork);
-  return { statblocks, tokens: draft.tokens, ...(draft.removed ? { removed: draft.removed } : {}) };
+  const statblocks = draft.statblocks.filter((statblock) => statblock.id === about || statblock.included || statblock.unticked || worked(statblock, draft)).map((statblock) => statblockWork(statblock, draft));
+  return { statblocks, tokens: draft.tokens, ...(draft.removed ? { removed: draft.removed } : {}), ...(draft.through ? { through: draft.through } : {}) };
 }
 
 /** A statblock as it was read, with nothing the user did. */
@@ -99,12 +114,13 @@ function untouched({ worked: _worked, ticked: _ticked, unticked: _unticked, acce
  * and until then nothing is doubted of the statblocks worked on; nor of one framed otherwise now. `sheets`: the templates
  * of the book as they were when that work was done, whose lines its values were typed on.
  */
-export function withWork({ removed: _now, ...draft }: BookDraft, work: DraftWork, again: boolean, sheets: readonly StatblockTemplate[] = []): BookDraft {
+export function withWork({ removed: _now, through: _through, ...draft }: BookDraft, work: DraftWork, again: boolean, sheets: readonly StatblockTemplate[] = []): BookDraft {
   const left = new Set(draft.statblocks);
   const statblocks = work.statblocks.map((own): DraftStatblock => {
-    const now = draft.statblocks.find((each) => each.id === own.id) ?? [...left].find((each) => !worked(each, draft) && isOne(placeOf(each), placeOf(own)));
+    const now = draft.statblocks.find((each) => each.id === own.id) ?? [...left].find((each) => !worked(each, draft) && isOne(placeOf(each), placeOf('whole' in own ? own.whole : own)));
+    if (now) left.delete(now);
+    if ('whole' in own) return own.whole;
     if (!now) return { ...own, doubts: [] };
-    left.delete(now);
     // What was read in another frame tells nothing of this one, its name's place least.
     const here = sameParts(boxesOf(now), boxesOf(own));
     const places = { ...(here ? readPlaces(now) : {}), ...(now.kind === undefined ? {} : { kind: now.kind }) };
@@ -116,5 +132,5 @@ export function withWork({ removed: _now, ...draft }: BookDraft, work: DraftWork
   const theirs = statblocks.filter((each) => worked(each, draft));
   const others = [...left].flatMap((each) => (!each.boxed && standsBeside(placeOf(each), theirs, work.removed) ? [untouched(each)] : []));
   const schema = draft.schema && { ...draft.schema, templates: [...sheets, ...draft.schema.templates.filter(({ id }) => !sheets.some((sheet) => sheet.id === id))] };
-  return { ...draft, ...(schema ? { schema } : {}), tokens: work.tokens, ...(work.removed ? { removed: work.removed } : {}), statblocks: [...statblocks, ...others].sort(bookOrder) };
+  return { ...draft, ...(schema ? { schema } : {}), tokens: work.tokens, ...(work.removed ? { removed: work.removed } : {}), ...(work.through ? { through: work.through } : {}), statblocks: [...statblocks, ...others].sort(bookOrder) };
 }

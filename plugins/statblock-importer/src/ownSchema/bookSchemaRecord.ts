@@ -2,6 +2,7 @@ import { parseTemplate } from '../atlasModel/statblocks/format/parseTemplate';
 import type { StatblockTemplate } from '../atlasModel/statblocks/model/templateTypes';
 import { isPlainRecord } from '../atlasModel/statblocks/values/fieldValueOf';
 import type { KeptKeys } from '../bookSchema/templateKeys';
+import { isKeptId } from './keptSheets';
 import type { TokenLabels } from './tokenFields';
 
 /**
@@ -29,5 +30,8 @@ export function bookSchemaOf(value: unknown): BookSchema | null {
   if (!isPlainRecord(value) || !Array.isArray(value.templates) || !isPlainRecord(value.keys)) return null;
   const templates = value.templates.flatMap((each: unknown) => parseTemplate(each).template ?? []);
   const keys = Object.entries(value.keys).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== '');
-  return templates.length === value.templates.length ? { templates, keys: Object.fromEntries(keys) } : null;
+    return templates.length === value.templates.length ? { templates, keys: Object.fromEntries(keys) } : null;
 }
+
+/** What a new reading of the Book is handed of its schema: the templates of its kinds, none a statblock keeps for itself. */
+export const ofKinds = ({ templates, keys }: BookSchema): BookSchema => ({ templates: templates.filter(({ id }) => !isKeptId(id)), keys });

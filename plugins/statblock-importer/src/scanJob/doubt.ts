@@ -26,6 +26,7 @@ const PLAIN: Readonly<Record<PlainKind, MessageKey>> = {
   'box-unread': 'book.flag.boxUnread',
   'box-not-read': 'book.flag.boxNotRead',
   'box-of-two': 'print.doubt.two',
+  'box-short': 'print.doubt.short',
   'page-pictured': 'print.doubt.pictured',
 };
 

@@ -27,13 +27,15 @@ const undrawn = (template: StatblockTemplate | undefined, keys: readonly string[
 };
 
 describe('a line the user said a token takes its number from', () => {
-  it('is a line of its own on the sheet, though one statblock alone prints it', () => {
+  it('leaves the sheets as they are but for the token\u2019s own line, though one statblock alone prints it', () => {
     const [first] = frames;
     const lair = LINES.find((line) => line.text.startsWith('Lair'));
     const said = lair?.spans[1]?.bbox;
     if (!first || !said) throw new Error('The page has no lair.');
-    const { schema } = readBySchema(LINES, frames, noGlyphs, OWN, [{ frame: 0, correction: { kind: 'role', role: 'initiative', at: { page: 0, rects: [[said[0], said[1], said[0] + 5, said[3]]] } } }]);
-    expect(schema.templates.flatMap((template) => template.fields.map((field) => field.key))).toEqual(expect.arrayContaining(['initiative', 'lair']));
+    const without = readBySchema(LINES, frames, noGlyphs, OWN);
+    const { schema, statblocks } = readBySchema(LINES, frames, noGlyphs, OWN, [{ frame: 0, correction: { kind: 'role', role: 'initiative', at: { page: 0, rects: [[said[0], said[1], said[0] + 5, said[3]]] } } }]);
+    expect(statblocks.map(({ fields }) => fields)).toEqual(without.statblocks.map(({ fields }, at) => (at === 0 ? { ...fields, initiative: 3 } : fields)));
+    expect(schema.templates.map(({ fields }) => fields.filter(({ key }) => key !== 'initiative'))).toEqual(without.schema.templates.map(({ fields }) => fields));
   });
 });
 

@@ -112,6 +112,26 @@ describe('the screen of a book read by its own print', () => {
     expect(status(screen)).not.toContain(said);
   });
 
+  it('keeps the rows of the token in their place whatever is left to check', async () => {
+    const screen = await opened(beastBook(BEASTS, 2));
+    const over = (): (string | null)[] => [...(screen.host.querySelector('.asi-numbers')?.parentElement?.children ?? [])].map((child) => child.className.split(' ')[0] ?? null);
+    const before = over();
+    await screen.press(screen.button('All right'));
+    expect([over(), screen.button('All right').getAttribute('aria-disabled')]).toEqual([before, 'true']);
+  });
+
+  it('says of a statblock that keeps its reading that the book reads it otherwise by now, and reads it anew once asked', async () => {
+    const screen = await opened();
+    const { id } = screen.named('Marsh Hound');
+    await screen.change(() => screen.extraction.book.edit({ type: 'toggle', id }));
+    const { schema, statblocks } = screen.draft();
+    await screen.change(() => screen.extraction.book.edit({ type: 'teach', template: null, ...(schema ? { schema } : {}), statblocks: statblocks.map((statblock) => ({ ...statblock, of: statblock.id, templateId: statblock.templateId ?? '', fields: { ...statblock.read, speed: '9 ft.' } })) }));
+    expect([screen.named('Marsh Hound').fields.speed, screen.named('Cave Crab').fields.speed]).toEqual(['40 ft.', '9 ft.']);
+    expect(status(screen)).toContain('kept as you left it');
+    await screen.press(screen.button('Read it anew'));
+    expect([screen.named('Marsh Hound').otherwise, status(screen)]).toEqual([undefined, expect.not.stringContaining('kept as you left it')]);
+  });
+
   it('puts the question away with Escape, saying nothing of the words', async () => {
     const book = beastBook();
     const screen = await opened(book);

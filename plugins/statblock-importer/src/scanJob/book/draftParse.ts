@@ -4,6 +4,8 @@ import { parseDoubts, storedStatblocks } from '../doubtKind';
 import { pdfOf } from '../../book/pdfRecord';
 import { isNumber, isString, listOf, rectOf } from '../../store/fileParse';
 import { bookSchemaOf } from '../../ownSchema/bookSchemaRecord';
+import { bookCorrectionOf } from '../../ownSchema/correctionParse';
+import { statblockOf as frameOf } from '../../teach/teachingParse';
 import { placesOf } from '../fieldRegions';
 import type { CreateMode } from '../../extract/extractionState';
 import type { Place } from './ground';
@@ -53,7 +55,7 @@ function statblockOf(value: unknown): DraftStatblock | null {
   const removed = art === null && value.artRemovedInVault === true ? { artRemovedInVault: true as const } : {};
   const accepted = Array.isArray(value.accepted) && value.accepted.length > 0 && value.accepted.every(isString) ? { accepted: value.accepted } : {};
   const kind = isString(value.kind) ? { kind: value.kind } : {};
-  const own = { ...(value.ticked === true ? { ticked: true as const } : {}), ...(value.unticked === true ? { unticked: true as const } : {}), ...(value.boxed === true ? { boxed: true as const } : {}), ...(value.drawn === true ? { drawn: true as const } : {}), ...(value.worked === true ? { worked: true as const } : {}) };
+  const own = { ...(value.ticked === true ? { ticked: true as const } : {}), ...(value.unticked === true ? { unticked: true as const } : {}), ...(value.boxed === true ? { boxed: true as const } : {}), ...(value.drawn === true ? { drawn: true as const } : {}), ...(value.anew === true ? { anew: true as const } : {}), ...(value.otherwise === true ? { otherwise: true as const } : {}), ...(value.worked === true ? { worked: true as const } : {}) };
   return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), read, fields, doubts, ...placesOf(value), ...accepted, included: value.included, ...own, art, ...removed, templateId, ...kind };
 }
 
@@ -150,6 +152,7 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
   const saveScope = SCOPES.find((scope) => scope === raw.saveScope) ?? 'ticked';
   const savedContent = isString(raw.savedContent) ? raw.savedContent : null;
   const schema = raw.schema === undefined ? null : bookSchemaOf(raw.schema);
+  const through = listOf(raw.through, (each) => bookCorrectionOf(each, frameOf));
   if (!createMode || !isString(raw.folder) || !(raw.templateId === null || isString(raw.templateId)) || !statblocks || !tokens || !saved || !library || !(collectionId === null || isString(collectionId))) return null;
   return {
     version: 1,
@@ -168,5 +171,6 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
     savedContent,
     ...pendingOf(raw.pending),
     ...(schema ? { schema } : {}),
+    ...(through && through.length > 0 ? { through } : {}),
   };
 }

@@ -13,7 +13,7 @@ import { recordStatblock } from '../textReader/teach/boxes/recordParts';
 import { isOne } from '../scanJob/book/ground';
 import type { ReadStatblock } from '../scanJob/scanJobTypes';
 import { boxedId, withHeldBoxes } from '../textReader/teach/heldStatblocks';
-import type { BookCorrection } from './bookCorrection';
+import { saidAlike, type BookCorrection } from './bookCorrection';
 import type { OwnReading } from './bookSchemaRecord';
 import { readBySchema } from './readBySchema';
 import { withWholeLines } from './wholeLines';
@@ -62,6 +62,7 @@ export interface OwnTeaching {
   readonly answers: readonly BoxAnswer[];
   readonly corrections?: readonly BookCorrection[];
   readonly held?: readonly BoxedStatblock[];
+  readonly through?: readonly BookCorrection[];
 }
 
 /** Lines of text a box holds beside the one statblock read in it, from which on the user is told: fewer are a neighbour's head or foot. */
@@ -85,6 +86,16 @@ function placed(corrections: readonly BookCorrection[], frames: readonly BoxedSt
     const frame = frames[own] && holds(frames[own], at) ? own : alone ? -1 : frames.findIndex((each) => holds(each, at));
     return frame < 0 ? [] : [{ frame, correction }];
   });
+}
+
+/** The Book read in `frames` through `corrections`, and what each frame holds. */
+function readThrough(book: TeachingBook, frames: readonly BoxedStatblock[], corrections: readonly BookCorrection[], own: OwnReading): { readonly schema: LayoutRead['schema']; readonly statblocks: ReadonlyMap<BoxedStatblock, ReadStatblock> } {
+  // What was said of a statblock that is gone is still said of the others: it is read for them, and not shown.
+  const spoken = corrections.reduce((all, { statblock, correction: { kind, at } }) => (at && !isAlone(kind) && holds(statblock, at) && !all.some((frame) => holds(frame, at)) ? [...all, { parts: statblock.parts }] : all), frames);
+  // Whichever of them the user worked on, the same frames are read in one order, and so alike.
+  const sorted = [...spoken].sort(bookOrder);
+  const { schema, statblocks } = readFrames(book, sorted, own, placed(corrections, sorted));
+  return { schema, statblocks: new Map(sorted.flatMap((frame, at) => (statblocks[at] ? [[frame, statblocks[at]] as const] : []))) };
 }
 
 /**
@@ -112,20 +123,18 @@ export function teachOwnBook(book: TeachingBook, teaching: OwnTeaching, own: Own
     const parts = teaching.held?.find((own) => own.id === id)?.parts ?? (drawn.exact ? drawn : withWholeLines(book.boxes, drawn, candidate, others(candidate))).parts;
     return { id, parts, ...(drawn.exact ? { exact: true } : {}) };
   }), ...held, ...kept.filter(isFree)];
-  // What was said of a statblock that is gone is still said of the others: it is read for them, and not shown.
-  const corrections = teaching.corrections ?? [];
-  const spoken = corrections.reduce((all, { statblock, correction: { kind, at } }) => (at && !isAlone(kind) && holds(statblock, at) && !all.some((frame) => holds(frame, at)) ? [...all, { parts: statblock.parts }] : all), frames);
-  // Whichever of them the user worked on, the same frames are read in one order, and so alike.
-  const sorted = [...spoken].sort(bookOrder);
-  const made = readFrames(book, sorted, own, placed(corrections, sorted));
-  const read = frames.flatMap((frame) => made.statblocks[sorted.indexOf(frame)] ?? []);
+  const { through = [], corrections = [] } = teaching;
+  const { schema, statblocks } = readThrough(book, frames, corrections, own);
+  const read = frames.flatMap((frame) => statblocks.get(frame) ?? []);
+  const before = saidAlike(through, corrections) ? null : readThrough(book, frames, through, own).statblocks;
   const named = read.map((statblock, at): ReadStatblock => {
     const of = held[at - candidates.length]?.id;
     const candidate = candidates[at];
     const alone = candidate?.box !== undefined && !learning.candidates.some(({ box, beside }) => beside && box === candidate.box);
     const drawn = alone ? teaching.boxes[candidate.box ?? -1] : undefined;
     const leaves = candidate && drawn && !drawn.exact && leftOut(book, candidate, drawn) && !statblock.doubts.some((doubt) => doubt.kind === 'box-of-two');
-    return { ...statblock, ...(of === undefined ? {} : { of }), ...(leaves ? { doubts: [plainDoubt('box-of-two'), ...statblock.doubts] } : {}) };
+    const was = frames[at]?.id === undefined ? undefined : before?.get(frames[at])?.fields;
+    return { ...statblock, ...(was ? { before: was } : {}), ...(of === undefined ? {} : { of }), ...(leaves ? { doubts: [plainDoubt('box-of-two'), ...statblock.doubts] } : {}) };
   });
-  return { learning, fixes: [], values: { check: null, toCheck: 0, unsure: [] }, read: { ...made, statblocks: withHeldBoxes(named, candidates, teaching.boxes) } };
+  return { learning, fixes: [], values: { check: null, toCheck: 0, unsure: [] }, read: { template: null, ...(schema ? { schema } : {}), statblocks: withHeldBoxes(named, candidates, teaching.boxes) } };
 }

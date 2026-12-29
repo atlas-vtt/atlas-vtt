@@ -6,6 +6,7 @@ import type { DraftPdf } from '../../book/pdfRecord';
 import type { CreateMode } from '../../extract/extractionState';
 import type { FieldRegions } from '../fieldRegions';
 import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
+import type { BookCorrection } from '../../ownSchema/bookCorrection';
 import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
 import { placeOf, type Place } from './ground';
 import { newId } from './ownWork';
@@ -60,6 +61,10 @@ export interface DraftStatblock {
   readonly boxed?: true;
   /** Its frame was drawn and nothing was read in it since: what is read next fits the frame to the statblock in it, and nothing after that does. */
   readonly drawn?: true;
+  /** The user framed it anew, or asked for it: what is read of it next counts, whatever it was read as. */
+  readonly anew?: true;
+  /** The Book would read it otherwise by now than it is here: the user has worked on it, so its reading stays until they ask. */
+  readonly otherwise?: true;
   /** The user set a value of it: a reading that no longer finds it leaves it. */
   readonly worked?: true;
   readonly art: DraftArt | null;
@@ -186,6 +191,8 @@ export interface BookDraft extends SavedRecord {
   readonly pending?: PendingTokens;
   /** The templates made of the Book itself and the keys its notes use, where it is read by its own print: each statblock names its own of them. */
   readonly schema?: BookSchema;
+  /** What the user had said of the Book's words when its statblocks were read last, where it is read by its own print; absent for nothing. */
+  readonly through?: readonly BookCorrection[];
 }
 
 export interface DraftChoice {
@@ -203,7 +210,7 @@ export function readPlaces({ regions, regionsBeyond, tokenSources }: Pick<ReadSt
  * A statblock as a reader hands it on, its values as a draft holds them: the only way what was read of a book comes into
  * one. `own`: it was read by its own print, line by line, where a dash opening a line is one the Book prints.
  */
-export const asDrafted = (statblock: ReadStatblock, own: boolean): ReadStatblock => ({ ...statblock, fields: fieldsAsMarkdown(statblock.fields, !own) });
+export const asDrafted = (statblock: ReadStatblock, own: boolean): ReadStatblock => ({ ...statblock, fields: fieldsAsMarkdown(statblock.fields, !own), ...(statblock.before ? { before: fieldsAsMarkdown(statblock.before, !own) } : {}) });
 
 /** A new draft of what was read: no statblock ticked, as the user chose none yet, no art, no tokens. */
 export function draftOf(pdf: DraftPdf, statblocks: readonly ReadStatblock[], choice: DraftChoice, schema: BookSchema | null = null): BookDraft {

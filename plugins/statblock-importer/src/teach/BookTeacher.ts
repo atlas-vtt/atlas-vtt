@@ -46,7 +46,7 @@ interface KnownReply {
 /** Readings kept for the steps the user goes back and forth between; each is as large as the Book. */
 const REPLIES = 4;
 
-const sameStep = (a: TeachingStep, b: TeachingStep): boolean => a.boxes === b.boxes && a.answers === b.answers && a.fixes === b.fixes && a.corrections === b.corrections && JSON.stringify(a.held) === JSON.stringify(b.held);
+const sameStep = (a: TeachingStep, b: TeachingStep): boolean => a.boxes === b.boxes && a.answers === b.answers && a.fixes === b.fixes && a.corrections === b.corrections && JSON.stringify([a.held, a.through]) === JSON.stringify([b.held, b.through]);
 
 export class BookTeacher {
   private teaching: BookTeaching = NO_TEACHING;
@@ -139,6 +139,16 @@ export class BookTeacher {
   /** `correction` taken back; the result of the last one goes with it. */
   uncorrect(correction: BookCorrection): Promise<void> {
     return this.change(null, () => withoutCorrection(this.teaching, correction));
+  }
+
+  /** Statblock `id` is read as the Book reads it by now, in one step back. */
+  readAnew(id: string): void {
+    const statblock = this.deps.store.getState().draft?.statblocks.find((each) => each.id === id);
+    if (!statblock || !this.ready || this.stop.signal.aborted) return;
+    this.deps.history.step({ page: statblock.page, statblockId: id }, () => {
+      this.deps.edit({ type: 'readAnew', id });
+      this.keepTaught(this.teaching);
+    });
   }
 
   /** The changed statblocks of the last fix's result the user has now looked at lose their mark. */
@@ -252,7 +262,8 @@ export class BookTeacher {
 
   /** What the Book is read through now. */
   private get step(): TeachingStep {
-    return { ...this.teaching, held: heldOf(this.deps.store.getState().draft) };
+    const { draft } = this.deps.store.getState();
+    return { ...this.teaching, held: heldOf(draft), through: draft?.through ?? [] };
   }
 
   private ask(): void {
@@ -279,7 +290,7 @@ export class BookTeacher {
     const { draft } = this.deps.store.getState();
     // What the user typed over the words they then pointed at is what the statblock showed before.
     const before = draft && { ...draft, statblocks: draft.statblocks.map((statblock) => (statblock.id === reporting?.on?.id ? { ...statblock, fields: reporting.on.fields } : statblock)) };
-    this.deps.edit({ type: 'teach', statblocks: read.statblocks, template: read.template, adopt: this.adopting !== null, pins: pinsOf(teaching), ...(read.schema ? { schema: read.schema } : {}) });
+    this.deps.edit({ type: 'teach', statblocks: read.statblocks, template: read.template, adopt: this.adopting !== null, pins: pinsOf(teaching), ...(read.schema ? { schema: read.schema, corrections: teaching.corrections ?? [] } : {}) });
     this.settle(true);
     this.deps.history.laid();
     this.reporting = null;
@@ -309,7 +320,7 @@ export class BookTeacher {
           if (!silent || !this.counting) this.lay(reply);
           // The boxes drawn since the reading before have the frames this one gave them, in which it is the same.
           const told = new Set([...step.boxes, ...(step.held ?? [])].map(({ id }) => id));
-          this.replies = [{ step: { ...step, held: this.step.held?.filter(({ id }) => told.has(id)) ?? [] }, reply }, ...this.replies].slice(0, REPLIES);
+          this.replies = [{ step: { ...step, held: this.step.held?.filter(({ id }) => told.has(id)) ?? [], through: this.step.through ?? [] }, reply }, ...this.replies].slice(0, REPLIES);
           if (silent) this.send({ type: 'surveyed', next: reply.learning.next, settled: reply.learning.settled, values: reply.values });
         } catch (error: unknown) {
           if (!wanted()) continue;

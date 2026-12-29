@@ -11,8 +11,8 @@ import { FIVE_E_TEMPLATE_ID } from './fiveEValues';
  * Pure, and free of the window's words, so the PDF worker makes Doubts too.
  */
 
-/** A doubt that stands alone: the scan reader's, a box drawn by hand, a box that could not be read, a box with no text in it, a box that may hold two statblocks, a page that is a picture and was recognised. */
-export type PlainKind = ScanPlainFlag | 'added-by-hand' | 'box-unread' | 'box-not-read' | 'box-of-two' | 'page-pictured';
+/** A doubt that stands alone: the scan reader's, a box drawn by hand, a box that could not be read, a box with no text in it, a box that may hold two statblocks, one that may end too soon, a page that is a picture and was recognised. */
+export type PlainKind = ScanPlainFlag | 'added-by-hand' | 'box-unread' | 'box-not-read' | 'box-of-two' | 'box-short' | 'page-pictured';
 /** A doubt with a detail after its colon; the text reader's name the field they are about. */
 export type DetailKind = ScanDetailFlag | 'field-check' | 'field-misfit' | PrintKind;
 /** The doubts of a Book read by its own print, each about the value its detail names by path: `token-…` about a number a token takes, left open. */
@@ -61,6 +61,7 @@ const PLAIN: Readonly<Record<PlainKind, readonly string[]>> = {
   'box-unread': NONE,
   'box-not-read': NONE,
   'box-of-two': NONE,
+  'box-short': NONE,
   'page-pictured': NONE,
 };
 

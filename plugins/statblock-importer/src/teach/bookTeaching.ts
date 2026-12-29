@@ -28,6 +28,8 @@ export interface BookTeaching {
 /** What a step reads a Book through: what it was taught, and the statblocks of the draft it keeps in the frames they have, but for those boxed. */
 export interface TeachingStep extends BookTeaching {
   readonly held?: readonly BoxedStatblock[];
+  /** What had been said when the draft was read last: those statblocks are told what the words said since change (`ReadStatblock.before`). */
+  readonly through?: readonly BookCorrection[];
 }
 
 export const NO_TEACHING: BookTeaching = { version: 1, boxes: [], answers: [] };

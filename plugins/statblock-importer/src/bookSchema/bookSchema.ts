@@ -28,6 +28,8 @@ export interface SchemaRead {
   readonly stretched: ReadonlyMap<number, SchemaBlock>;
   /** Per statblock what a token takes from it. */
   readonly tokens: readonly TokenValues[];
+  /** The same by the labels alone, whatever the user pointed at: a sheet is set out by these, so pointing at a number leaves it as it is. */
+  readonly labelled: readonly TokenValues[];
   /** Per correction, the statblocks it changed: the one it was made on and those set alike. */
   readonly changed: readonly (readonly number[])[];
 }
@@ -56,7 +58,7 @@ export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFr
   const laid = stretchedBlocks(corrections, { rows, read, blocks, itemsOf });
   // Told in the order of the corrections: one that is no stretch changed what it cut and carried, or whose number it is.
   const cuts = changed.values();
-  return { blocks, stretched: laid.blocks, tokens: tokensOf(pointed.rest, pointed.roles), changed: corrections.map((each, at) => (isShared(each) ? [...(pointed.changed[at] ?? []), ...(cuts.next().value ?? [])] : laid.changed[at] ?? [])) };
+  return { blocks, stretched: laid.blocks, tokens: tokensOf(pointed.rest, pointed.roles), labelled: tokensOf(blocks), changed: corrections.map((each, at) => (isShared(each) ? [...(pointed.changed[at] ?? []), ...(cuts.next().value ?? [])] : laid.changed[at] ?? [])) };
 }
 
 function withParts(blocks: readonly (readonly SchemaItem[])[]): SchemaBlock[] {

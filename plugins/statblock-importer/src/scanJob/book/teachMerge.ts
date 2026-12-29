@@ -1,6 +1,8 @@
-import type { FieldValue } from '../../atlasModel/statblocks/model/templateTypes';
+import type { FieldValue, StatblockTemplate } from '../../atlasModel/statblocks/model/templateTypes';
+import { saidAlike, type BookCorrection } from '../../ownSchema/bookCorrection';
 import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
 import { showingHeld, type HeldFor } from '../../ownSchema/heldTemplates';
+import { readsAlike, withKeptSheets } from '../../ownSchema/keptSheets';
 import { steadyRandom } from '../../ownSchema/stableTemplates';
 import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import { TEMPLATE_KEY } from '../noteText';
@@ -11,7 +13,8 @@ import { bookOrder } from './draftOrder';
 import { editedOver } from './editedOver';
 import { changedKeys, sameValue } from './fieldChanges';
 import { boxesOf, framed, isOne, placeOf, sameParts, sameStatblock, startsIn } from './ground';
-import { newId, standsBeside, worked } from './ownWork';
+import { withSaid } from './keptReading';
+import { keepsReading, newId, standsBeside, worked } from './ownWork';
 
 /**
  * A new reading of a book laid over its draft. A statblock the user worked on keeps its id, its frame and its work: it
@@ -55,7 +58,7 @@ const withoutGaps = (fields: Readonly<Record<string, FieldValue | undefined>>): 
 
 /** `was` with what is read of it `now`: the work of the user stays, and where there is any (`own`) the frame, but for one they just drew. */
 export function readAs(was: DraftStatblock, now: ReadStatblock, own: boolean, templateId: string | null, pins: readonly Pin[] = []): DraftStatblock {
-  const { id, page: _page, rect: _rect, continuation: _frame, furtherParts: _further, read: _read, fields: _fields, doubts: _doubts, regions: _regions, regionsBeyond: _beyond, tokenSources: _sources, accepted: _accepted, templateId: _template, kind: _kind, drawn, ...work } = was;
+  const { id, page: _page, rect: _rect, continuation: _frame, furtherParts: _further, read: _read, fields: _fields, doubts: _doubts, regions: _regions, regionsBeyond: _beyond, tokenSources: _sources, accepted: _accepted, templateId: _template, kind: _kind, drawn, anew: _anew, otherwise: _otherwise, ...work } = was;
   const accepted = stillAccepted(was, now);
   const pinned = pins.filter((pin) => sameStatblock(pin.statblock, boxesOf(was))).map(({ key }) => [key, was.fields[key]] as const);
   const kept = changedKeys(was).length + pinned.length > 0;
@@ -73,13 +76,13 @@ export function readAs(was: DraftStatblock, now: ReadStatblock, own: boolean, te
   };
 }
 
-/** The statblocks of the draft with `read` laid over them, in the order of the book; `templateOf`: the template each names. */
-function laidOver(draft: BookDraft, read: readonly ReadStatblock[], templateOf: (now: ReadStatblock, was: DraftStatblock | null) => string | null, pins: readonly Pin[] = []): DraftStatblock[] {
+/** The statblocks of the draft with `read` laid over them, in the order of the book; `templateOf`: the template each names; `kept`: one that keeps its reading, `null` for any other. */
+function laidOver(draft: BookDraft, read: readonly ReadStatblock[], templateOf: (now: ReadStatblock, was: DraftStatblock | null) => string | null, pins: readonly Pin[] = [], kept: (was: DraftStatblock, now: ReadStatblock) => DraftStatblock | null = () => null): DraftStatblock[] {
   const own = new Set(draft.statblocks.filter((statblock) => worked(statblock, draft)));
   const pairs = paired(draft.statblocks, read);
   const readOf = new Map([...pairs].map(([now, was]) => [was, now]));
   const as = (was: DraftStatblock, now: ReadStatblock, found: DraftStatblock | null = was): DraftStatblock => readAs(was, now, own.has(was), templateOf(now, found), pins);
-  const theirs = [...own].map((was) => ((now) => (now ? as(was, now) : was))(readOf.get(was)));
+  const theirs = [...own].map((was) => ((now) => (now ? kept(was, now) ?? as(was, now) : was))(readOf.get(was)));
   const statblocks = [...theirs];
   for (const now of read) {
     const was = pairs.get(now);
@@ -109,19 +112,38 @@ export function mergeTeaching(draft: BookDraft, read: readonly ReadStatblock[], 
 
 /**
  * A reading of a book by its own print laid over the draft: every statblock names the template of its kind, which the
- * reading made anew, and which keeps a line for every value written before.
+ * reading made anew, and which keeps a line for every value written before. One the user has worked on keeps the reading
+ * it has (`keepsReading`), but for what they said of the book's words since (`corrections`): what a box drawn elsewhere
+ * makes of it is told, and not laid.
  */
-export function mergeOwn(draft: BookDraft, found: readonly ReadStatblock[], read: BookSchema): BookDraft {
-  const merged = laidOver(draft, found.map((now) => asDrafted(now, true)), (now) => now.templateId ?? null);
+export function mergeOwn(draft: BookDraft, found: readonly ReadStatblock[], read: BookSchema, corrections: readonly BookCorrection[] = []): BookDraft {
+  const alike = saidAlike(draft.through ?? [], corrections);
+  const readings = new Map<string, ReadStatblock>();
+  const stays = (was: DraftStatblock, now: ReadStatblock): DraftStatblock | null => {
+    const kept = !keepsReading(was, draft) ? null : alike ? was : withSaid(was, now);
+    if (kept) readings.set(was.id, now);
+    return kept;
+  };
+  const merged = laidOver(draft, found.map((now) => asDrafted(now, true)), (now) => now.templateId ?? null, [], stays);
   const held: HeldFor[] = [...merged.map(({ templateId, fields }) => ({ templateId: templateId ?? '', fields })), ...draft.saved.flatMap(({ of, base = {} }) => {
     // A note goes over to its statblock's template of now, with the values the user wrote in it.
     const now = of.kind === 'note' ? merged.find(({ id }) => id === of.id)?.templateId : undefined;
     return [base[TEMPLATE_KEY], now].flatMap((templateId) => (typeof templateId === 'string' ? [{ templateId, fields: base }] : []));
   })];
   // A key once given stays with its line, whichever reading this is: a note may use it.
-  const schema = { keys: { ...draft.schema?.keys, ...read.keys }, templates: showingHeld(read.templates, draft.schema?.templates ?? [], held, steadyRandom()) };
+  const before = draft.schema?.templates ?? [];
+  const sheets = withKeptSheets(showingHeld(read.templates, before, held, steadyRandom()), before, merged.flatMap(({ id, templateId, fields }) => (readings.has(id) && templateId !== null ? [{ id, templateId, fields, changed: changedKeys({ read: draft.statblocks.find((was) => was.id === id)?.fields ?? {}, fields }) }] : [])));
+  const schema = { keys: { ...draft.schema?.keys, ...read.keys }, templates: sheets.templates };
   const known = new Set(schema.templates.map((template) => template.id));
-  const statblocks = merged.map((statblock) => (statblock.templateId !== null && known.has(statblock.templateId) ? statblock : { ...statblock, templateId: schema.templates[0]?.id ?? null }));
-  const same = JSON.stringify([statblocks, schema]) === JSON.stringify([draft.statblocks, draft.schema]);
-  return same ? draft : { ...draft, templateId: null, createMode: 'new', schema, statblocks };
+  const templateOf = (id: string | null | undefined, templates = schema.templates): StatblockTemplate | undefined => templates.find((template) => template.id === id);
+  const statblocks = merged.map((own): DraftStatblock => {
+    const templateId = sheets.moved.get(own.id) ?? own.templateId;
+    const { otherwise: _otherwise, ...statblock } = templateId !== null && known.has(templateId) ? (templateId === own.templateId ? own : { ...own, templateId }) : { ...own, templateId: schema.templates[0]?.id ?? null };
+    const [now, was] = [readings.get(own.id), templateOf(statblock.templateId)];
+    const is = templateOf(now?.templateId, read.templates);
+    return now && was && is && !readsAlike({ template: was, fields: own.read }, { template: is, fields: now.fields }) ? { ...statblock, otherwise: true } : statblock;
+  });
+  const { through: _through, ...rest } = draft;
+  const next: BookDraft = { ...rest, templateId: null, createMode: 'new', schema, statblocks, ...(corrections.length > 0 ? { through: corrections } : {}) };
+  return JSON.stringify([statblocks, schema, next.through]) === JSON.stringify([draft.statblocks, draft.schema, draft.through]) ? draft : next;
 }

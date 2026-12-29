@@ -22,8 +22,8 @@ import { useSubject } from './useSubject';
 import { useTemplateFields } from './useTemplateFields';
 import type { ViewerState } from './viewerState';
 
-/** What is told of the statblock shown while nothing else is: what its box holds beside it, that its words come from a picture. */
-const TOLD: ReadonlySet<Doubt['kind']> = new Set(['box-of-two', 'page-pictured']);
+/** What is told of the statblock shown while nothing else is: what its box holds beside it, that it may end too soon, that its words come from a picture. */
+const TOLD: ReadonlySet<Doubt['kind']> = new Set(['box-of-two', 'box-short', 'page-pictured']);
 
 /** Paths named one by one in a line about files. */
 const NAMED_PATHS = 3;
@@ -112,6 +112,17 @@ function undoneText(undone: BookUndo, tokens: boolean): string {
   ].join(' ');
 }
 
+/** A statblock the user worked on that the book would read otherwise by now: it stays as it is until they ask. */
+function OtherwiseLine({ id }: { id: string }): React.JSX.Element {
+  const { teacher } = useBookWork();
+  return (
+    <div className="asi-book-status asi-book-status--fix" role="status">
+      <span>{t('print.otherwise')}</span>
+      <Button type="button" variant="ghost" size="sm" onClick={() => teacher?.readAnew(id)}>{t('print.readAnew')}</Button>
+    </div>
+  );
+}
+
 /** One line over the spread: what the tool asks for, how the save goes, what went wrong, what checking says, what a fix did. It takes no room. */
 export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Element | null {
   const teaches = useTeaches();
@@ -148,6 +159,7 @@ export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Eleme
   else if (armed) text = t('fix.pointHint', { field: pointing });
   else if (teaching) [text, alert] = [teaching.text, teaching.alert];
   else if (undone) text = undoneText(undone, false);
+  if (!text && own && shown?.otherwise) return <OtherwiseLine id={shown.id} />;
   const told = own && shown ? shownDoubts(shown).find((doubt) => TOLD.has(doubt.kind)) : undefined;
   if (!text && told) text = doubtText(told);
   if (!text && own && viewer.picked && viewer.mark === null && viewer.tool.kind === 'browse' && !resting) text = t('mark.hint');

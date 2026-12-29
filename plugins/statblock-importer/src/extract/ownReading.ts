@@ -1,4 +1,4 @@
-import type { OwnReading } from '../ownSchema/bookSchemaRecord';
+import { ofKinds, type OwnReading } from '../ownSchema/bookSchemaRecord';
 import { tokenLabels } from '../ownSchema/tokenLabels';
 import { worked } from '../scanJob/book/ownWork';
 import { withoutExtension } from '../scanJob/noteNames';
@@ -19,9 +19,10 @@ function readIntoVault({ draft, teach }: Worked): boolean {
  */
 export function ownReadingOf({ pdf, unnamed, document, reading }: Pick<ExtractionDeps, 'pdf' | 'unnamed' | 'document' | 'reading'>, state: Worked): OwnReading | null {
   if (readIntoVault(state)) return null;
+  const schema = state.draft?.schema ?? reading.schema;
   return {
     name: withoutExtension(pdf.fileName) || unnamed,
-    schema: state.draft?.schema ?? reading.schema,
+    schema: schema && ofKinds(schema),
     labels: tokenLabels(),
     pictured: readingRoute(document.info).kind === 'scan' && (document.info.textCoverage.scanned?.length ?? 0) > 0,
   };

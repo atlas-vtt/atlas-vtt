@@ -33,4 +33,10 @@ function replaces(now: BookCorrection, before: BookCorrection): boolean {
   return (a.kind === 'name' && b.kind === 'name') || samePlace(a.at, b.at, a.kind === 'printed' || b.kind === 'printed');
 }
 
+/** The same was said of the same statblocks, however those are framed. */
+export function saidAlike(a: readonly BookCorrection[], b: readonly BookCorrection[]): boolean {
+  const words = (all: readonly BookCorrection[]): string => JSON.stringify(all.map(({ statblock, correction }) => [statblock.id ?? statblock.parts, correction]));
+  return a === b || words(a) === words(b);
+}
+
 export const withCorrectionIn = (corrections: readonly BookCorrection[], now: BookCorrection): BookCorrection[] => [...corrections.filter((each) => !replaces(now, each)), now];

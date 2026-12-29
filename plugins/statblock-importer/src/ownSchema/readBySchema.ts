@@ -82,8 +82,8 @@ function fieldsOf(written: Readonly<Record<string, FieldValue>>, tokens: TokenVa
 }
 
 export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedStatblock[], glyphs: GlyphsOf, own: OwnReading, corrections: readonly FrameCorrection[] = []): OwnRead {
-  const { blocks, stretched, tokens } = readSchema(lines, frames, glyphs, corrections);
-  const made = madeOf(own, blocks, tokens);
+  const { blocks, stretched, tokens, labelled } = readSchema(lines, frames, glyphs, corrections);
+  const made = madeOf(own, blocks, labelled);
   const of = <T>(kind: number, each: (at: number) => T): T[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [each(at)] : []));
   const templates = made.templates.map((template, kind) => {
     const fitting = withFittingTypes(template, of(kind, (at) => made.statblocks[at]?.fields ?? {}));

@@ -23,6 +23,8 @@ export interface ReadStatblock {
   /** Where it goes on beyond its box and frame (on later pages, or a further frame on its page), in reading order: only a statblock boxed in parts by hand has them. */
   readonly furtherParts?: readonly { readonly page: number; readonly rect: Rect }[];
   readonly fields: StatblockFields;
+  /** Its values as they are read without what the user said of the Book's words since `StepTeaching.through`; only where they said something since. */
+  readonly before?: StatblockFields;
   /** What the reader is not sure of, each on the values it is about; none when every check passed. */
   readonly doubts: readonly Doubt[];
   /** The template its values are keyed for where it is not the book's: a kind of statblock the book prints beside its main one. */

@@ -25,7 +25,7 @@ function partOf(value: unknown): BoxPart | null {
   return rect && rect[2] > rect[0] && rect[3] > rect[1] ? { page: value.page, rect } : null;
 }
 
-function statblockOf(value: unknown): BoxedStatblock | null {
+export function statblockOf(value: unknown): BoxedStatblock | null {
   const parts = isPlainRecord(value) ? listOf(value.parts, partOf) : null;
   return isPlainRecord(value) && parts && parts.length > 0 ? { ...(typeof value.id === 'string' ? { id: value.id } : {}), parts, ...(value.exact === true ? { exact: true as const } : {}) } : null;
 }

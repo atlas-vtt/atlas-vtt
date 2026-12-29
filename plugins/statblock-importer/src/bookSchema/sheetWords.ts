@@ -46,6 +46,9 @@ function textsOf(block: TemplateBlock, template: StatblockTemplate, fields: Fiel
   })];
 }
 
+/** Every text the sheet of this note shows, block after block. */
+export const sheetTexts = (template: StatblockTemplate, fields: Fields): string[] => flattenReadingOrder(template.layout.blocks).flatMap((each) => textsOf(each, template, fields));
+
 const textKeys = (value: FieldValue | undefined): string[] => (Array.isArray(value) ? value : [value]).flatMap((each) => (each !== null && typeof each === 'object' ? Object.keys(each) : []));
 
 /** What a piece of a statblock says; a label goes by the spelling most statblocks have. */
@@ -55,7 +58,7 @@ function saidBy(item: SchemaItem, labels: ReadonlyMap<string, string>): string {
 
 /** The pieces of the statblock that say a word its sheet shows too seldom, a table's row of names before anything else. */
 export function unshown(block: SchemaBlock, template: StatblockTemplate, fields: Fields, labels: ReadonlyMap<string, string>): Set<SchemaItem> {
-  const shown = counted(flattenReadingOrder(template.layout.blocks).flatMap((each) => textsOf(each, template, fields)));
+  const shown = counted(sheetTexts(template, fields));
   const owed = counted(block.items.map((item) => saidBy(item, labels)));
   const lost = new Set([...owed].filter(([word, count]) => count > (shown.get(word) ?? 0)).map(([word]) => word));
   if (lost.size === 0) return new Set();

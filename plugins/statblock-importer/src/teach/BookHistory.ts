@@ -202,7 +202,7 @@ export class BookHistory {
       if (!now) return null;
       // Only a reading brings back what was read of a statblock that is gone, or fits a frame that was just drawn.
       const there = new Set(this.deps.store.getState().draft?.statblocks.map(({ id }) => id));
-      const again = step.teaching !== now.teaching || step.work.statblocks.some(({ id, drawn }) => drawn || !there.has(id));
+      const again = step.teaching !== now.teaching || step.work.statblocks.some(({ id, drawn, anew }) => drawn || anew || !there.has(id));
       if (!again && JSON.stringify(step.work) === JSON.stringify(now.work)) continue;
       to.push(now);
       this.deps.book().edit({ type: 'restore', work: step.work, again, sheets: step.sheets });

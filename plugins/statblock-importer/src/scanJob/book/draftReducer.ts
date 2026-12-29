@@ -16,6 +16,7 @@ import { adoptNotes, movePaths, type VaultNote } from './vaultChanges';
 import { freeId } from './draftOrder';
 import type { Place } from './ground';
 import { withBoxed, withoutStatblock, withWork, workedOn, type DraftWork } from './ownWork';
+import type { BookCorrection } from '../../ownSchema/bookCorrection';
 import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
 import { withTypedNumbers } from '../../ownSchema/tokenFields';
 import { tokenLabels } from '../../ownSchema/tokenLabels';
@@ -45,6 +46,8 @@ export type DraftAction =
   | { readonly type: 'chooseMode'; readonly createMode: Exclude<CreateMode, 'new'> }
   /** The user worked on the statblock where no value of the draft tells it (a fix taught): it is ticked, but where they took its tick away. */
   | { readonly type: 'workedOn'; readonly id: string }
+  /** What is read of the statblock next counts, though the user worked on it as it was. */
+  | { readonly type: 'readAnew'; readonly id: string }
   /** The user framed statblock `id` as `frame`, one there already or a new one (`newId`), as `withBoxed` says. `drawn`: by a box, which what is read next fits to its statblock. `alone`: its box is read by itself next, and until it is nothing was. */
   | { readonly type: 'box'; readonly id: string; readonly frame: Place; readonly drawn?: boolean; readonly alone?: boolean }
   /** The user removed the statblock: no reading brings it back. */
@@ -56,9 +59,9 @@ export type DraftAction =
   /**
    * The book read again through what the user taught: its statblocks in place of the draft's, the user's work kept, and
    * with `adopt` the templates of the game system it was set to (`mergeTeaching`); `template`: the one the reading took for the book;
-   * `schema`: the templates it made of the book instead.
+   * `schema`: the templates it made of the book instead, read through what was said of its words (`corrections`).
    */
-  | { readonly type: 'teach'; readonly statblocks: readonly ReadStatblock[]; readonly template: string | null; readonly adopt?: boolean; readonly pins?: readonly Pin[]; readonly schema?: BookSchema }
+  | { readonly type: 'teach'; readonly statblocks: readonly ReadStatblock[]; readonly template: string | null; readonly adopt?: boolean; readonly pins?: readonly Pin[]; readonly schema?: BookSchema; readonly corrections?: readonly BookCorrection[] }
   /** `statblock`: the one, by id, whose name it was given. */
   | { readonly type: 'addToken'; readonly name: string; readonly crop: Crop; readonly statblock?: string }
   | { readonly type: 'renameToken'; readonly id: string; readonly name: string }
@@ -193,6 +196,8 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
       return draft.templateId === null || action.createMode === draft.createMode ? draft : { ...draft, createMode: action.createMode };
     case 'workedOn':
       return withStatblock(draft, action.id, workedOn);
+    case 'readAnew':
+      return withStatblock(draft, action.id, (statblock) => ({ ...statblock, anew: true }));
     case 'box':
       return withBoxed(draft, action.id, action.frame, action.drawn === true, action.alone ? [plainDoubt('box-not-read')] : []);
     case 'removeStatblock':
@@ -202,7 +207,7 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
     case 'putBack':
       return action.draft;
     case 'teach':
-      return action.schema ? mergeOwn(draft, action.statblocks, action.schema) : mergeTeaching(draft, action.statblocks, action.template, action.adopt, action.pins);
+      return action.schema ? mergeOwn(draft, action.statblocks, action.schema, action.corrections) : mergeTeaching(draft, action.statblocks, action.template, action.adopt, action.pins);
     case 'addToken':
       return { ...draft, tokens: [...draft.tokens, { id: newTokenId(draft), name: action.name, crop: action.crop, ...(action.statblock === undefined ? {} : { statblock: action.statblock }) }] };
     case 'renameToken':
