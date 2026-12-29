@@ -4,6 +4,7 @@ import { evidenceOf } from './bookEvidence';
 import { corrected } from './corrections/applyCorrections';
 import { chosenRoles, withTyped } from './corrections/saidValues';
 import { withDoubts } from './doubts';
+import { withEveryWord } from './everyWord';
 import { flowsOf } from './frameColumns';
 import { wordsIn } from './frameFit';
 import { nameDrafts, namesOf, withoutName } from './frameNames';
@@ -43,7 +44,7 @@ export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFr
   const bodies = flows.map((own, at) => withoutName(own, names[at] ?? null));
   const evidence = evidenceOf(bodies);
   const named = nameDrafts(names);
-  const read = withoutTails(bodies.map((own) => draftsOf(own, evidence))).map((own, at) => [...(named[at] ?? []), ...own]);
+  const read = withoutTails(bodies.map((own) => draftsOf(own, evidence))).map((own, at) => withEveryWord(rows[at] ?? [], [...(named[at] ?? []), ...own]));
   const { drafts, changed } = corrected(read, corrections);
   const typed = withTyped(kindItems(drafts), corrections);
   const blocks = withDoubts(withParts(typed));
