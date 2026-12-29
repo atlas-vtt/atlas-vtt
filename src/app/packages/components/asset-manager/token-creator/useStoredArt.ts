@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import type { App } from 'obsidian';
+import type { App, TFile } from 'obsidian';
 import { cardFramed, type RingDefaults } from '../../../../ringPanel/cardFrame';
-import { keepsStoredArt } from '../../../../ringPanel/cardShown';
+import { whenArtSrc } from '../../../../services/artStills';
 import { cropReset } from './cropMath';
 import type { TokenPreview, TokenPreviewPatch } from './types';
 import type { TokenPreviewsApi } from './useTokenPreviews';
@@ -12,10 +12,17 @@ export function onStoredArt(preview: TokenPreview, size: { width: number; height
   return { storedArt, previewUrl: storedArt?.url ?? preview.previewUrl, ...cropReset({ ...preview, storedArt }, cardFramed(preview, defaults)) };
 }
 
-/** Turns each edited token's card to the whole art its look keeps, once that has loaded; a card changed meanwhile stays on what it shows. */
+/** The vault file at `path`, where it is one. */
+const fileAt = (app: App, path: string | undefined): TFile | null => (path ? app.vault.getFileByPath(path) : null);
+
+/**
+ * Gives each edited token's card what it loads from the vault: the whole art its look keeps, which its crop waits for
+ * (`updatedPreview`), and the first frame of a video that had none yet.
+ */
 export function useStoredArt(app: App | null, previews: Pick<TokenPreviewsApi, 'previews' | 'current' | 'update'>, defaults: RingDefaults): void {
   // By the card's art, not its address: two tokens can keep the same picture, and a name typed meanwhile starts nothing anew.
   const asked = useRef(new WeakSet<object>());
+  const askedFrames = useRef(new Set<string>());
   const latest = useRef({ ...previews, defaults });
   latest.current = { ...previews, defaults };
   const closed = useRef(false);
@@ -25,21 +32,27 @@ export function useStoredArt(app: App | null, previews: Pick<TokenPreviewsApi, '
   }, []);
   useEffect(() => {
     if (!app) return;
-    for (const { storedArt, file } of previews.previews) {
-      if (!storedArt || storedArt.size || file || asked.current.has(storedArt)) continue;
+    const cardWhere = (is: (card: TokenPreview) => boolean): TokenPreview | undefined => (closed.current ? undefined : latest.current.current().find(is));
+    for (const { id, storedArt, file, previewUrl, artPath } of previews.previews) {
+      if (file) continue;
+      const video = previewUrl ? null : fileAt(app, artPath);
+      if (video && !askedFrames.current.has(id)) {
+        askedFrames.current.add(id);
+        void whenArtSrc(app, video).then((frame) => {
+          if (frame && cardWhere((card) => card.id === id && !card.file && !card.previewUrl)) latest.current.update(id, { previewUrl: frame });
+        });
+      }
+      if (!storedArt || storedArt.size || asked.current.has(storedArt)) continue;
       asked.current.add(storedArt);
-      const cardOf = (): TokenPreview | undefined => (closed.current ? undefined : latest.current.current().find((each) => each.storedArt === storedArt));
       const image = new Image();
-      image.onload = () => {
-        const preview = cardOf();
-        if (!preview || image.naturalWidth === 0 || !keepsStoredArt(preview, latest.current.defaults)) return;
-        latest.current.update(preview.id, onStoredArt(preview, { width: image.naturalWidth, height: image.naturalHeight }, latest.current.defaults));
-      };
-      image.onerror = () => {
+      const settle = (): void => {
+        const card = cardWhere((each) => each.storedArt === storedArt);
+        const size = { width: image.naturalWidth, height: image.naturalHeight };
         // The vault can still list an unreadable whole picture. Show the saved crop and leave the look intact.
-        const preview = cardOf();
-        if (preview) latest.current.update(preview.id, { storedArt: undefined });
+        if (card) latest.current.update(card.id, size.width > 0 ? onStoredArt(card, size, latest.current.defaults) : { storedArt: undefined });
       };
+      image.onload = settle;
+      image.onerror = settle;
       image.src = storedArt.url;
     }
   }, [app, previews.previews]);

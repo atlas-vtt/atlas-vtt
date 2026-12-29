@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import type { AssetService } from '../../../../services/AssetService';
+import type { AssetService, TokenAsset } from '../../../../services/AssetService';
 import type { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
 import { replaceStoredArt, type StoredArt } from '../../../../services/storedArt';
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
@@ -19,8 +19,6 @@ import { storedArtExtension } from '../../../../services/assetImageFiles';
 import type { LookArt, TokenLook } from '../../../../tokenLooks/lookTypes';
 import { showNotice } from '../../../../ui/notice';
 import type { HeldPictureStore } from '../../../../ringPanel/heldPictures';
-import { takeBack } from '../../../../ringPanel/backgroundPicture';
-import { trashReplacedLookPictures } from '../../../../services/tokenLooks/replacedLookPictures';
 import { withSavedVellum, type CardVellumSave } from '../../../../ringPanel/vellum/savedVellum';
 import { editedVellumPlan, vellumChanged } from '../../../../ringPanel/vellum/editedVellum';
 import type { ArtStill } from '../../../../ringPanel/vellum/artReadings';
@@ -33,7 +31,10 @@ export interface EditedPreviewSave extends SaveImageContext {
   editToken: EditTokenInput;
   preview: TokenPreview;
   tags: string[];
-  /** Stores the pictures the panel held for this save's looks, whose owner takes back what no record names. */
+  /** Look pictures the save wrote, and the tokens as they were before it: whose they are is settled once every record is stored. */
+  written: string[];
+  replaced: TokenAsset[];
+  /** Stores the pictures the panel held for this save's looks. */
   held: HeldPictureStore;
   /** Runs what replaces files and records after that of the previews before it. */
   inTurn: <T>(task: () => Promise<T>) => Promise<T>;
@@ -128,13 +129,13 @@ function storedStill(app: App, art: EditedArt, lookArt: LookArt | undefined, edi
  * The look an edit saves: what the panel set, with the whole art kept where the picture and its crop stayed as they
  * were, moved where the card moved it, new where a picture was chosen or cut out of its paper, and none where the card
  * had the stored crop alone and changed it (the cropped picture is then what is drawn); its vellum made from the art as it is stored. Everything it needs is written
- * here, and `written` names it, for a record that fails to take back.
+ * here and named in `written`.
  */
-async function editedLook(save: EditedPreviewSave, cropped: boolean, art: EditedArt, written: string[], vellum: CardVellumSave | null): Promise<TokenLook | undefined> {
+async function editedLook(save: EditedPreviewSave, cropped: boolean, art: EditedArt, vellum: CardVellumSave | null): Promise<TokenLook | undefined> {
   const { app, preview, editToken } = save;
   const { art: _art, ...chosen } = preview.look ?? {};
   const kept = async (path: Promise<string>): Promise<string> => {
-    written.push(await path);
+    save.written.push(await path);
     return path;
   };
   const stored = editToken.look?.art;
@@ -159,18 +160,10 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<boolea
   // A token only opened beside others keeps its record, and the time it was changed.
   if (!vellum && !cropped && asOpened(preview, editToken)) return true;
   // One order: the art is read and converted, the look worked out from it as it will be stored, everything written,
-  // then the record changed; what a failure leaves is taken back.
+  // then the record changed.
   const art = await readEditedArt(save, cropped, vellum?.cutPaper ?? false);
   if (!art) return false;
-  const written: string[] = [];
-  let look: TokenLook | undefined;
-  try {
-    look = mode === 'token' ? await editedLook(save, cropped, art, written, vellum) : undefined;
-  } catch (error) {
-    await takeBack(app, written);
-    throw error;
-  }
-  let lookStored = false;
+  const look = mode === 'token' ? await editedLook(save, cropped, art, vellum) : undefined;
   /** Names the edit in the asset's record, with the art that replaced its own; returns the thumbnail it named before. */
   const record = async (replaced?: StoredArt): Promise<string | undefined> => {
     const before = await assetService.getAssetById(editToken.id);
@@ -182,26 +175,19 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<boolea
     if (mode === 'token') {
       // Through the ring sync, which keeps the switch older versions read true on the token and its copies on maps.
       await storeLibraryTokenLook(app, { id: editToken.id, imagePath: replaced?.imagePath ?? editToken.imagePath ?? editToken.imageUrl }, look, ringSwitch(look, preview.showRing));
-      lookStored = true;
-      if (before?.type === 'token') await trashReplacedLookPictures(app, assetService, before, look);
+      if (before?.type === 'token') save.replaced.push(before);
     }
     return before?.type === 'token' || before?.type === 'map' ? before.thumbnailPath : undefined;
   };
-  try {
-    const { source, prepared } = art;
-    if (source && prepared) {
-      const stored = { storedPath: editToken.imagePath, name: preview.name, bytes: await prepared.image.arrayBuffer(), keptName: source.name, thumbnail: prepared.thumbnail };
-      await save.inTurn(() => replaceStoredArt(app, thumbnails, stored, async (replaced) => {
-        if (mode === 'map') prebuildMosaicCanvasAt(app, replaced.imagePath);
-        return record(replaced);
-      }));
-    } else {
-      await save.inTurn(() => record());
-    }
-  } catch (error) {
-    // Pictures of a look that was never stored belong to nothing.
-    if (!lookStored) await takeBack(app, written);
-    throw error;
+  const { source, prepared } = art;
+  if (source && prepared) {
+    const stored = { storedPath: editToken.imagePath, name: preview.name, bytes: await prepared.image.arrayBuffer(), keptName: source.name, thumbnail: prepared.thumbnail };
+    await save.inTurn(() => replaceStoredArt(app, thumbnails, stored, async (replaced) => {
+      if (mode === 'map') prebuildMosaicCanvasAt(app, replaced.imagePath);
+      return record(replaced);
+    }));
+  } else {
+    await save.inTurn(() => record());
   }
   return true;
 }

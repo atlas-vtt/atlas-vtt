@@ -124,7 +124,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
     addImages(files.map(file => ({ file })));
   }, [isOpen, addImages]);
 
-  const picture = useReplacedPicture(editTokens, previews, windowRef);
+  const picture = useReplacedPicture(editTokens, previews, windowRef, isSubmitting);
   const handleFiles = (files: File[]): void => {
     if (!creating) {
       if (files[0]) picture.replace(files[0]);

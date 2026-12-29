@@ -9,6 +9,11 @@ export function revokeIfBlob(url: string): void {
   if (url.startsWith('blob:')) URL.revokeObjectURL(url);
 }
 
+/** Lets go of the picture a card shows: its upload's, never an edited token's, whose video's first frame the whole app shows. */
+export function releasePreview({ file, previewUrl }: TokenPreview): void {
+  if (file) revokeIfBlob(previewUrl);
+}
+
 /** Cards show the converted image once it is ready, never the upload itself, which may be far too large to paint cheaply. */
 export function previewFromFile(file: File): TokenPreview {
   const baseName = assetNameFromFileName(file.name);
@@ -46,8 +51,14 @@ export function previewFromEdit(token: EditTokenInput, ringOf: (card: Pick<Token
   };
 }
 
+/** Whether an edited token's whole art is still to load: a crop made now would be one of its stored picture, and saving that drops the whole. */
+const awaitsWholeArt = ({ file, storedArt }: TokenPreview): boolean => !file && storedArt !== undefined && !storedArt.size;
+
+const withoutCrop = ({ imageScale: _scale, imagePosition: _position, ...rest }: TokenPreviewPatch): TokenPreviewPatch => rest;
+
 /** A card that comes to show a ring, or stops showing one (`framed`, `cardFramed`), starts at that mode's default fit. */
-export function updatedPreview(preview: TokenPreview, patch: TokenPreviewPatch, framed: (card: TokenPreview) => boolean): TokenPreview {
+export function updatedPreview(preview: TokenPreview, asked: TokenPreviewPatch, framed: (card: TokenPreview) => boolean): TokenPreview {
+  const patch = awaitsWholeArt(preview) && !('storedArt' in asked) ? withoutCrop(asked) : asked;
   const next = { ...preview, ...patch };
   if (!('look' in patch) && !('showRing' in patch)) return next;
   const nowFramed = framed(next);

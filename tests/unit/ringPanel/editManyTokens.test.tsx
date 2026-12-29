@@ -38,10 +38,10 @@ const token = (id: string, name: string): EditTokenInput => ({
   id, name, imageUrl: `${id}.webp`, imagePath: `atlas-vtt/assets/${id}.webp`, tags: [], showRing: true, look: { ring: 'atlas:iron', art: whole }, wholeArtUrl: 'app://pack-whole.webp',
 });
 
-function editPack() {
+function editPack(tokens = [token('orc', 'Orc'), token('ogre', 'Ogre'), token('imp', 'Imp')]) {
   const { app } = createInMemoryApp();
   app.workspace = { trigger: vi.fn() };
-  return render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} editTokens={[token('orc', 'Orc'), token('ogre', 'Ogre'), token('imp', 'Imp')]} /></AtlasUIContext.Provider>);
+  return render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} editTokens={tokens} /></AtlasUIContext.Provider>);
 }
 const saved = async (): Promise<TokenPreview[]> => {
   fireEvent.click(screen.getByRole('button', { name: /Update/ }));
@@ -90,12 +90,41 @@ it('offers no Remove, which would seem to delete tokens of the library', () => {
   expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
 });
 
-it('turns every card to its whole art, one changed meanwhile holding none of the others back', async () => {
+it('crops no card before its whole art is there, which a save would drop for the crop', async () => {
   editPack();
   const wholes = loading.filter((image) => image.src === 'app://pack-whole.webp');
   expect(wholes).toHaveLength(3);
-  for (const name of ['Ogre', 'Imp']) fireEvent.click(screen.getByRole('checkbox', { name: `Select ${name}` }));
-  fireEvent.click(screen.getByRole('button', { name: 'Zoom in selected' }));
-  act(() => { for (const image of wholes) image.onload?.(new Event('load')); });
-  expect((await saved()).map((card) => [card.id, card.storedArt?.size])).toEqual([['orc', undefined], ['ogre', { width: 400, height: 200 }], ['imp', { width: 400, height: 200 }]]);
+  const zoomIn = (): void => { fireEvent.click(screen.getByRole('button', { name: 'Zoom in selected' })); };
+  act(() => { wholes[0]!.onload?.(new Event('load')); });
+  zoomIn();
+  act(() => { for (const image of wholes.slice(1)) image.onload?.(new Event('load')); });
+  const cards = await saved();
+  expect(cards.map((card) => card.storedArt?.size)).toEqual(Array(3).fill({ width: 400, height: 200 }));
+  const [orc, ogre, imp] = cards.map((card) => card.imageScale);
+  expect(orc).toBeGreaterThan(ogre!);
+  expect(imp).toBe(ogre);
+});
+
+it('keeps a token whose picture has no address yet, as a video before its first frame', async () => {
+  const video: EditTokenInput = { id: 'fire', name: 'Fire', imageUrl: '', imagePath: 'atlas-vtt/assets/fire.webm', tags: [], showRing: true };
+  editPack([token('orc', 'Orc'), video]);
+  expect((await saved()).map((card) => card.id)).toEqual(['orc', 'fire']);
+});
+
+it('leaves the first frame of a video, which the library shows too, when it closes', () => {
+  const { unmount } = editPack([{ ...token('fire', 'Fire'), imageUrl: 'blob:first-frame' }, token('orc', 'Orc')]);
+  unmount();
+  expect(URL.revokeObjectURL).not.toHaveBeenCalledWith('blob:first-frame');
+});
+
+it('takes no new picture while it saves', async () => {
+  let end = (_saved: number): void => undefined;
+  fake.save.mockImplementation(() => new Promise<number>((resolve) => { end = resolve; }));
+  const { container } = editPack();
+  for (const name of ['Orc', 'Imp']) fireEvent.click(screen.getByRole('checkbox', { name: `Select ${name}` }));
+  await saved();
+  fireEvent.drop(container.querySelector('.atlas-token-creator__window')!, { dataTransfer: { types: ['Files'], files: [new File(['late'], 'late.png', { type: 'image/png' })] } });
+  expect(URL.createObjectURL).not.toHaveBeenCalled();
+  expect(container.querySelector('.atlas-token-card__pending')).toBeNull();
+  await act(async () => { end(0); });
 });

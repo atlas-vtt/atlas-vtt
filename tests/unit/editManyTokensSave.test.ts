@@ -6,7 +6,9 @@ import { saveTokenPreviews } from '../../src/app/packages/components/asset-manag
 import { previewFromEdit } from '../../src/app/packages/components/asset-manager/token-creator/previewItems';
 import type { EditTokenInput, TokenPreview } from '../../src/app/packages/components/asset-manager/token-creator/types';
 import { cardRing, ringDefaultsOf } from '../../src/app/ringPanel/cardFrame';
-import { holdPicture } from '../../src/app/ringPanel/heldPictures';
+import { holdPicture, keepHeld, releaseHeld } from '../../src/app/ringPanel/heldPictures';
+import { lookPictureName } from '../../src/app/services/assetImageFiles';
+import { lookPictures } from '../../src/app/tokenLooks/lookPictures';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
 const notice = vi.hoisted(() => ({ show: vi.fn() }));
@@ -93,6 +95,8 @@ it('leaves the record of a token alone whose card was not changed', async () => 
 it('stores a background picture given to several tokens once, and takes it back where none of them was saved', async () => {
   const { assetService, cards, files, save, tokens } = await threeOpened();
   const look = { background: { picture: holdPicture(new File(['cave'], 'cave.png', { type: 'image/png' })) } };
+  // The creator that stays open holds it on for its cards.
+  const close = keepHeld(() => [look.background.picture]);
   const stored = (): string[] => [...files.keys()].filter((path) => path.includes('/look-cave'));
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const update = vi.spyOn(assetService, 'updateAsset').mockRejectedValue(new Error(REFUSED));
@@ -102,4 +106,52 @@ it('stores a background picture given to several tokens once, and takes it back 
   expect(await save(cards.map((card) => ({ ...card, look })))).toBe(3);
   expect(stored()).toHaveLength(1);
   expect((await tokens()).map((token) => token.look?.background)).toEqual(Array(3).fill({ picture: stored()[0] }));
+  close();
+});
+
+it('keeps a picture one token gives up and another takes, also where that one is still to be saved', async () => {
+  const { assetService, cards, files, save, tokens } = await threeOpened();
+  const picture = lookPictureName('cave', 'webp');
+  const path = `atlas-vtt/assets/${picture}`;
+  files.set(path, 'cave');
+  const cave = { background: { picture: path } };
+  const [orc, ogre, imp] = cards as [TokenPreview, TokenPreview, TokenPreview];
+  await assetService.updateAsset(orc.id, { look: cave });
+  await assetService.updateAsset(imp.id, { look: cave });
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const update = assetService.updateAsset.bind(assetService);
+  const refusing = vi.spyOn(assetService, 'updateAsset').mockImplementation(async (id, updates) => {
+    if (id === ogre.id) throw new Error(REFUSED);
+    return update(id, updates);
+  });
+  const bare = { background: null };
+  expect(await save([{ ...orc, look: bare }, { ...imp, look: bare }, { ...ogre, look: cave }])).toBe(2);
+  expect(files.has(path)).toBe(true);
+  refusing.mockRestore();
+  expect(await save([{ ...orc, look: bare }, { ...ogre, look: cave }])).toBe(2);
+  expect(files.has(path)).toBe(true);
+  expect((await tokens())[1]!.look).toEqual(cave);
+});
+
+it('stores the picture chosen for many although the view with their cards closes meanwhile', async () => {
+  const { cards, save, tokens } = await threeOpened();
+  const look = { background: { picture: holdPicture(new File(['cave'], 'cave.png', { type: 'image/png' })) } };
+  const saving = save(cards.map((card) => ({ ...card, look })));
+  releaseHeld();
+  expect(await saving).toBe(3);
+  for (const token of await tokens()) expect(lookPictures(token.look)).toEqual([expect.stringContaining('atlas-vtt/assets/look-cave')]);
+});
+
+it('keeps the pictures of a record that was changed although writing it failed', async () => {
+  const { assetService, cards, files, save, tokens } = await threeOpened();
+  const look = { background: { picture: holdPicture(new File(['cave'], 'cave.png', { type: 'image/png' })) } };
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const update = assetService.updateAsset.bind(assetService);
+  vi.spyOn(assetService, 'updateAsset').mockImplementation(async (id, updates) => {
+    await update(id, updates);
+    if ('look' in updates) throw new Error(REFUSED);
+  });
+  expect(await save(cards.map((card) => ({ ...card, look })))).toBe(0);
+  const [picture] = lookPictures((await tokens())[0]!.look);
+  expect(files.has(picture!)).toBe(true);
 });

@@ -1,7 +1,9 @@
+import type { TokenAsset } from '../../../../services/AssetService';
+import { trashLookPicturesOf } from '../../../../services/tokenLooks/replacedLookPictures';
 import { transferAssets } from '../../../../services/assetTransfer/assetTransfer';
 import { storeBackgroundPicture, takeBack } from '../../../../ringPanel/backgroundPicture';
 import { HeldPictureStore } from '../../../../ringPanel/heldPictures';
-import { lookPictures } from '../../../../tokenLooks/lookPictures';
+import { lookPictures, picturesOfLooks } from '../../../../tokenLooks/lookPictures';
 import { showNotice } from '../../../../ui/notice';
 import { t } from '../../../../i18n';
 import { ByteGate } from '../../../../utils/byteGate';
@@ -11,7 +13,7 @@ import { SAVE_BYTES, SAVE_CONCURRENCY } from './saveLimits';
 import { saveEditedPreview, type EditedPreviewSave } from './saveEditedPreview';
 import type { EditTokenInput, TokenPreview } from './types';
 
-export interface EditedPreviewsSave extends Omit<EditedPreviewSave, 'editToken' | 'preview' | 'framed' | 'held' | 'inTurn'> {
+export interface EditedPreviewsSave extends Omit<EditedPreviewSave, 'editToken' | 'preview' | 'framed' | 'held' | 'inTurn' | 'written' | 'replaced'> {
   editTokens: readonly EditTokenInput[];
   previews: readonly TokenPreview[];
   /** The collection the edited assets belong to afterwards. */
@@ -26,28 +28,50 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 
 /**
  * Updates every edited asset from its preview and returns how many were saved. Their pictures are made side by side,
- * the records changed one after another: tokens can share a picture, which an edit trashes only once no record names it.
- * One that fails keeps none of the others back; its reason is told in a notice, or reaches the caller where it is the only one.
+ * the records changed one after another. One that fails keeps none of the others back; its reason is told in a notice,
+ * or reaches the caller where it is the only one.
  */
-export async function saveEditedPreviews({ editTokens, previews, collectionId, framed, onSaved, onProgress, ...save }: EditedPreviewsSave): Promise<number> {
-  const { app, assetService } = save;
+export async function saveEditedPreviews(options: EditedPreviewsSave): Promise<number> {
+  const { previews } = options;
+  const { saved, failures, written, replaced } = await storeEdits(options);
+  await settlePictures(options, written, replaced, previews.filter((preview) => !saved.includes(preview)));
+  if (failures[0] && previews.length === 1) throw failures[0].error;
+  for (const { preview, error } of failures) {
+    console.error(`[TokenCreator] Failed to save ${preview.name}:`, error);
+    showNotice(`${preview.name}: ${messageOf(error)}`);
+  }
+  await moveToCollection(options, saved);
+  if (saved.length < previews.length) options.onSaved?.(saved.map((preview) => preview.id));
+  return saved.length;
+}
+
+interface StoredEdits extends Pick<EditedPreviewSave, 'written' | 'replaced'> {
+  saved: TokenPreview[];
+  failures: { preview: TokenPreview; error: unknown }[];
+}
+
+/** Stores every edit, `SAVE_CONCURRENCY` side by side but for their records. */
+async function storeEdits({ editTokens, previews, collectionId: _, framed, onProgress, ...save }: EditedPreviewsSave): Promise<StoredEdits> {
+  const { app } = save;
   const byId = new Map(editTokens.map((token) => [token.id, token]));
-  const heldPaths: string[] = [];
+  const written: string[] = [];
+  const replaced: TokenAsset[] = [];
+  const failures: StoredEdits['failures'] = [];
+  // One store for all: a background given to many tokens is one file.
   const held = new HeldPictureStore(async (file) => {
     const path = await storeBackgroundPicture(app, file);
-    heldPaths.push(path);
+    written.push(path);
     return path;
   });
   const records = new SerialLock();
   const gate = new ByteGate(SAVE_BYTES);
-  const failures: { preview: TokenPreview; error: unknown }[] = [];
   let done = 0;
   onProgress?.(done, previews.length);
   const results = await inPool(previews, SAVE_CONCURRENCY, async (preview) => {
     const editToken = byId.get(preview.id);
     try {
       return editToken !== undefined && await gate.hold(preview.file?.size ?? 0, () => saveEditedPreview({
-        ...save, editToken, preview, framed: framed(preview), held, inTurn: (task) => records.run(task),
+        ...save, editToken, preview, framed: framed(preview), held, written, replaced, inTurn: (task) => records.run(task),
       }));
     } catch (error) {
       failures.push({ preview, error });
@@ -56,24 +80,24 @@ export async function saveEditedPreviews({ editTokens, previews, collectionId, f
       onProgress?.(++done, previews.length);
     }
   });
-  const saved = previews.filter((_, index) => results[index]);
-  if (heldPaths.length > 0) {
+  return { saved: previews.filter((_, index) => results[index]), failures, written, replaced };
+}
+
+/**
+ * Trashes the look pictures no record names now: written for a record that failed, or given up by an edit. Only once
+ * every record is stored, since one token can take a picture another gives up; what a card not saved names stays for it.
+ */
+async function settlePictures({ app, assetService, previews }: EditedPreviewsSave, written: readonly string[], replaced: readonly TokenAsset[], unsaved: readonly TokenPreview[]): Promise<void> {
+  if (written.length > 0) {
     const stored = await Promise.all(previews.map((preview) => assetService.getAssetById(preview.id)));
     const named = new Set(stored.flatMap((asset) => (asset?.type === 'token' ? lookPictures(asset.look) : [])));
-    await takeBack(app, heldPaths.filter((path) => !named.has(path)));
+    await takeBack(app, written.filter((path) => !named.has(path)));
   }
-  if (failures[0] && previews.length === 1) throw failures[0].error;
-  for (const { preview, error } of failures) {
-    console.error(`[TokenCreator] Failed to save ${preview.name}:`, error);
-    showNotice(`${preview.name}: ${messageOf(error)}`);
-  }
-  await moveToCollection(save, saved, collectionId);
-  if (saved.length < previews.length) onSaved?.(saved.map((preview) => preview.id));
-  return saved.length;
+  await trashLookPicturesOf(app, assetService, replaced, new Set(picturesOfLooks(unsaved)));
 }
 
 /** Moves the saved assets to the collection chosen, together, since a move reads every scene. Their edits are stored by then, so a move that fails is told and undoes none. */
-async function moveToCollection({ app, assetService }: Pick<EditedPreviewSave, 'app' | 'assetService'>, saved: readonly TokenPreview[], collectionId: string): Promise<void> {
+async function moveToCollection({ app, assetService, collectionId }: EditedPreviewsSave, saved: readonly TokenPreview[]): Promise<void> {
   const stored = await Promise.all(saved.map((preview) => assetService.getAssetById(preview.id)));
   const assetIds = stored.flatMap((asset) => (asset && asset.collection !== collectionId ? [asset.id] : []));
   if (assetIds.length === 0) return;

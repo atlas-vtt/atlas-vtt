@@ -10,6 +10,8 @@ import { keptArtOf, takesVideo } from './creatorKeptArt';
 import { convertWholeArt, type WholeArt } from '../../../../ringPanel/wholeArt';
 import { cardArt } from '../../../../ringPanel/cardArt';
 import { takeBack } from '../../../../ringPanel/backgroundPicture';
+import { whileHeld } from '../../../../ringPanel/heldPictures';
+import { picturesOfLooks } from '../../../../tokenLooks/lookPictures';
 import { HeldBatchPictures } from './heldBatchPictures';
 import { cardVellumSave, paintSavedVellum, withoutLookBackground, writePaintedVellum, type PaintedSavedVellum } from '../../../../ringPanel/vellum/savedVellum';
 import { isAnimatedImageFile } from '../../../../imageProcessing/animatedImages';
@@ -81,6 +83,8 @@ async function checkStatblock(app: App, preview: TokenPreview, lookup: Statblock
  * Returns the number of previews that were saved.
  */
 export async function saveTokenPreviews(options: SaveTokenPreviewsOptions): Promise<number> {
+  // Edited cards leave no draft that would hold their pictures once their creator closes.
+  if (options.editTokens) return whileHeld(() => picturesOfLooks(options.previews), () => savePreviews(options));
   return options.previews.some(p => p.statblockPath)
     ? withStatblockImportLock(options.app, () => savePreviews(options))
     : savePreviews(options);

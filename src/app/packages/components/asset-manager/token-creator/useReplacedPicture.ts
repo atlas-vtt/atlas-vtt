@@ -13,11 +13,13 @@ export interface ReplacedPicture {
 }
 
 /** New pictures for edited tokens: a picture takes the place of one card's, which keeps its look and fields. */
-export function useReplacedPicture(editTokens: readonly EditTokenInput[] | null, previews: TokenPreviewsApi, windowRef: RefObject<HTMLElement | null>): ReplacedPicture {
+export function useReplacedPicture(editTokens: readonly EditTokenInput[] | null, previews: TokenPreviewsApi, windowRef: RefObject<HTMLElement | null>, saving: boolean): ReplacedPicture {
   const only = editTokens?.length === 1 ? editTokens[0]!.id : undefined;
   const target = only ?? (editTokens && previews.selectedIds.length === 1 ? previews.selectedIds[0] : undefined);
 
   const replaceOf = (id: string, file: File): void => {
+    // The save under way has read the picture before it.
+    if (saving) return;
     const shown = previews.current().find((preview) => preview.id === id) ?? editTokens?.find((token) => token.id === id);
     if (!shown) return;
     const { name, tags = [], showRing = true, size } = shown;
