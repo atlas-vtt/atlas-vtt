@@ -57,16 +57,22 @@ function lettersOf(line: BookLine, glyphs: GlyphsOf): Letter[] {
   });
 }
 
+const isLetter = (text: string): boolean => /\p{L}/u.test(text);
+const median = (numbers: number[]): number => numbers.sort((a, b) => a - b)[Math.floor(numbers.length / 2)] ?? 0;
+
 /** Where letters of one print stand too far apart to be one word (em): further than a font's letters stand from each other, whose boxes may overlap. */
 function wordGaps(letters: readonly Letter[]): (letter: Letter) => number {
-  const print = (letter: Letter): string => `${letter.face}|${letter.size}`;
-  const gaps = new Map<string, number[]>();
-  letters.slice(1).forEach((letter, at) => {
-    const last = letters[at];
-    if (last && print(last) === print(letter) && /\p{L}/u.test(last.text) && /\p{L}/u.test(letter.text)) gaps.set(print(letter), [...(gaps.get(print(letter)) ?? []), (letter.x0 - last.x1) / letter.size]);
+  const gaps = new Map<string, Map<number, number[]>>();
+  letters.forEach((letter, at) => {
+    const last = letters[at - 1];
+    if (!last || last.face !== letter.face || last.size !== letter.size || !isLetter(last.text) || !isLetter(letter.text)) return;
+    const own = gaps.get(letter.face) ?? new Map<number, number[]>();
+    const sized = own.get(letter.size) ?? [];
+    sized.push((letter.x0 - last.x1) / letter.size);
+    gaps.set(letter.face, own.set(letter.size, sized));
   });
-  const usual = new Map([...gaps].map(([key, own]) => [key, own.length < 4 ? 0 : Math.min(0, own.sort((a, b) => a - b)[Math.floor(own.length / 2)] ?? 0)]));
-  return (letter) => WORD_GAP_EM + (usual.get(print(letter)) ?? 0);
+  const usual = new Map([...gaps].map(([face, own]) => [face, new Map([...own].map(([size, sized]) => [size, sized.length < 4 ? 0 : Math.min(0, median(sized))]))]));
+  return (letter) => WORD_GAP_EM + (usual.get(letter.face)?.get(letter.size) ?? 0);
 }
 
 export function wordsOf(line: BookLine, glyphs: GlyphsOf): Word[] {
@@ -99,7 +105,7 @@ export function wordsOf(line: BookLine, glyphs: GlyphsOf): Word[] {
       continue;
     }
     const last = open.at(-1);
-    const wide = last !== undefined && letter.x0 - last.x1 > (/\p{L}/u.test(last.text) && /\p{L}/u.test(letter.text) ? gapAt(letter) : WORD_GAP_EM) * Math.min(last.size, letter.size);
+    const wide = last !== undefined && letter.x0 - last.x1 > (isLetter(last.text) && isLetter(letter.text) ? gapAt(letter) : WORD_GAP_EM) * Math.min(last.size, letter.size);
     const apart = last !== undefined && (wide || letter.x1 < last.x0 || last.symbol !== letter.symbol || BULLETS.test(letter.text) || BULLETS.test(last.text)
       // "Move:6": a colon ends a label, spaced or not.
       || (last.text === ':' && /\p{L}/u.test(open.at(-2)?.text ?? ''))
@@ -137,8 +143,13 @@ function overlap(a0: number, a1: number, b0: number, b1: number): number {
 
 /** Whether the word is print another word of the part has over it: a shadow, a bold made of two prints, a piece drawn anew. */
 function drawnOver(word: Word, others: readonly Word[]): boolean {
-  return others.some((other) => other !== word && other.text.includes(word.text) && (other.text.length > word.text.length || others.indexOf(other) < others.indexOf(word))
-    && other.x0 <= word.x0 + 1 && other.x1 >= word.x1 - 1 && overlap(other.y0, other.y1, word.y0, word.y1) >= 0.8 * (word.y1 - word.y0) && other.y1 - other.y0 <= 1.3 * (word.y1 - word.y0));
+  const height = word.y1 - word.y0;
+  let seen = false;
+  for (const other of others) {
+    if (other === word) seen = true;
+    else if (other.x0 <= word.x0 + 1 && other.x1 >= word.x1 - 1 && overlap(other.y0, other.y1, word.y0, word.y1) >= 0.8 * height && other.y1 - other.y0 <= 1.3 * height && other.text.includes(word.text) && (other.text.length > word.text.length || !seen)) return true;
+  }
+  return false;
 }
 
 /** The frame's rows, top to bottom, part by part: the words of one height side by side, however the page's own layout had cut them. `parts` holds the pieces of lines each part means. */
