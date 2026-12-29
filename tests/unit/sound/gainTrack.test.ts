@@ -174,6 +174,15 @@ describe('GainTrack', () => {
     expect(gainAt(events, 0.2)).toBe(0);
   });
 
+  it('goes on from where a sound comes in when it is changed at that very moment', () => {
+    const { param, events } = firefoxLikeParam();
+    const track = new GainTrack(param, 0, { currentTime: 0 });
+    track.join(1, 0, 1, 0.5, 0);
+    expect(track.valueAt(1)).toBe(1);
+    track.fade(0.5, 1, 0.5);
+    expect(gainAt(events, 1)).toBe(1);
+  });
+
   it('knows the gain before a scheduled fade where the browser can hold a curve too', () => {
     const { param } = standardParam();
     const track = new GainTrack(param, 0, { currentTime: 0 });

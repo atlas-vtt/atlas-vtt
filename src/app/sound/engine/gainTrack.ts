@@ -25,6 +25,13 @@ function fadeCurve(from: number, to: number, seconds: number, fromProgress = 0):
   return values;
 }
 
+/** A change at `at` and the motion it ends; `jumps` where the gain is set anew there instead of held. */
+interface PendingChange {
+  readonly at: number;
+  readonly before: Motion;
+  readonly jumps: boolean;
+}
+
 /**
  * Drives one gain over the context's clock, and knows what it will be at any time without reading the
  * param back: a param's `.value` says nothing about the future, and an offline context's nothing at all.
@@ -32,7 +39,7 @@ function fadeCurve(from: number, to: number, seconds: number, fromProgress = 0):
 export class GainTrack {
   private motion: Motion;
   /** A change sent ahead of time can be superseded while the preceding fade is still audible. */
-  private pending: { at: number; before: Motion }[] = [];
+  private pending: PendingChange[] = [];
 
   constructor(
     private readonly param: SoundParam,
@@ -52,7 +59,7 @@ export class GainTrack {
   }
 
   private motionAt(time: number): Motion {
-    return this.pending.find((hold) => time <= hold.at)?.before ?? this.motion;
+    return this.pending.find((change) => time < change.at || (time === change.at && !change.jumps))?.before ?? this.motion;
   }
 
   valueAt(time: number): number {
@@ -80,7 +87,7 @@ export class GainTrack {
   join(from: number, to: number, at: number, seconds: number, progress: number): void {
     const values = fadeCurve(from, to, seconds, progress);
     const first = values[0] ?? 0;
-    this.supersede(at);
+    this.supersede(at, true);
     this.param.cancelScheduledValues(at);
     this.param.setValueAtTime(first, at);
     this.curve(values, first, at, seconds);
@@ -110,11 +117,11 @@ export class GainTrack {
   }
 
   /** The motion that `at` ends, remembered while a change sent ahead of time can itself still be superseded. */
-  private supersede(at: number): Motion {
+  private supersede(at: number, jumps = false): Motion {
     const before = this.motionAt(at);
     const now = this.clock.currentTime;
-    this.pending = this.pending.filter((hold) => hold.at >= now && hold.at < at);
-    this.pending.push({ at, before });
+    this.pending = this.pending.filter((change) => change.at >= now && change.at < at);
+    this.pending.push({ at, before, jumps });
     return before;
   }
 
