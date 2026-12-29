@@ -79,3 +79,21 @@ export function valueParts(value: string, shape: PropertyShape): SchemaPart[] {
   if (shape.kind === 'list') parts.push(...items.flatMap((each) => (each === value ? [] : [{ label: null, value: each }])));
   return parts;
 }
+
+const NAMED_NUMBER = /^\s*(\p{L}[^\d,;\u2022|+\u2212\u2013]*?(?:\([^()\d]*\))?)\s*([+\-\u2212\u2013]?\d+)(?=[\s,;.\u2022|]|$)[\s,;.\u2022|]*/u;
+
+/**
+ * "Stealth +4, Survival +2": every name with its number, for a value that is nothing else; null for any other. A
+ * list a line break ran together ("Brawl 4 Climb 6") reads the same.
+ */
+export function namedNumbers(value: string): readonly (readonly [name: string, number: string])[] | null {
+  const pairs: [string, string][] = [];
+  let rest = value;
+  while (rest !== '') {
+    const match = NAMED_NUMBER.exec(rest);
+    if (!match?.[1] || !match[2]) return null;
+    pairs.push([match[1].trim(), match[2]]);
+    rest = rest.slice(match[0].length);
+  }
+  return pairs.length > 0 && new Set(pairs.map(([name]) => name)).size === pairs.length ? pairs : null;
+}

@@ -1,8 +1,16 @@
+import type { Rect } from '../geometry/rect';
+
 /**
  * What a book's own statblock says, read without any template: every printed word of the frame stands
  * in exactly one item, in reading order. A value has the label the book prints for it, or none; what
  * is neither value nor entry stays as text in its place.
  */
+
+/** Words marked on a page: one rectangle per printed line. */
+export interface PrintedPlace {
+  readonly page: number;
+  readonly rects: readonly Rect[];
+}
 
 export interface SchemaPart {
   readonly label: string | null;
@@ -13,7 +21,7 @@ export type ItemKind = 'name' | 'value' | 'entry' | 'heading' | 'text';
 
 export interface SchemaItem {
   readonly kind: ItemKind;
-  /** The property it is in the book's schema: the same for the statblocks of a kind. */
+  /** What it is in the book's schema, by what is printed: the same for every statblock of a kind, in whatever order they come. */
   readonly property: string;
   readonly label: string | null;
   readonly value: string;
@@ -21,10 +29,51 @@ export interface SchemaItem {
   readonly parts: readonly SchemaPart[];
   /** The heading it stands under. */
   readonly heading: string | null;
+  /** The printed table it is a cell or a line of, by the table's own labels. */
+  readonly table?: string | undefined;
   /** Why the reading is not sure of it. */
   readonly doubt: string | null;
+  /** The user said what it is, so nothing doubts it. */
+  readonly sure?: boolean;
+  /** Where its words stand, label and value, page by page. */
+  readonly places: readonly PrintedPlace[];
 }
 
 export interface SchemaBlock {
   readonly items: readonly SchemaItem[];
 }
+
+/** What Atlas takes from a statblock beyond showing it; level and size only for display. */
+export type TokenRole = 'hit-points' | 'armour' | 'initiative' | 'level' | 'size';
+
+/** One value a token takes: a number or dice as printed, or none with the reason, and where it stands on the page. */
+export interface TokenValue {
+  readonly value: string | null;
+  /** The printed label it stands under. */
+  readonly label: string | null;
+  readonly property: string;
+  readonly doubt: string | null;
+  readonly places: readonly PrintedPlace[];
+}
+
+/** A role the statblock prints nothing for is left out. */
+export type TokenValues = Readonly<Partial<Record<TokenRole, TokenValue>>>;
+
+/**
+ * What the user said of words on the page. It names a place and what it is, never a value to copy: each
+ * statblock set alike is read from its own print.
+ */
+export type SchemaCorrection =
+  | { readonly kind: 'name'; readonly at: PrintedPlace }
+  /** These words are a value of their own, under the words of `label` or the label typed. */
+  | { readonly kind: 'value'; readonly at: PrintedPlace; readonly label: PrintedPlace | string }
+  /** An entry starts with these words: its name. */
+  | { readonly kind: 'entry'; readonly at: PrintedPlace }
+  /** These words belong to what stands before them. */
+  | { readonly kind: 'joined'; readonly at: PrintedPlace }
+  /** What the token takes for the role; null where the book prints none. */
+  | { readonly kind: 'role'; readonly role: TokenRole; readonly at: PrintedPlace | null }
+  /** A value typed for this statblock alone, never carried to another. */
+  | { readonly kind: 'typed'; readonly property: string; readonly text: string };
+
+export interface FrameCorrection { readonly frame: number; readonly correction: SchemaCorrection }

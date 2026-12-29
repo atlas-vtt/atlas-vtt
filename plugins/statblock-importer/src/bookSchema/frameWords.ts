@@ -1,5 +1,4 @@
 import type { BookLine } from '../detect/detectTypes';
-import type { BoxPart } from '../textReader/teach/boxes/boxTypes';
 
 /** The words the book prints inside a frame, each with its place and its look; laid out from the frame alone, so a neighbour's column never joins a line of it. */
 
@@ -17,6 +16,7 @@ export interface Word extends Look {
   readonly x1: number;
   readonly y0: number;
   readonly y1: number;
+  readonly page: number;
   /** The book line it came from. */
   readonly line: number;
   readonly symbol: boolean;
@@ -57,7 +57,7 @@ function lettersOf(line: BookLine, glyphs: GlyphsOf): Letter[] {
   });
 }
 
-function wordsOf(line: BookLine, glyphs: GlyphsOf): Word[] {
+export function wordsOf(line: BookLine, glyphs: GlyphsOf): Word[] {
   const out: Word[] = [];
   let open: Letter[] = [];
   let spaced = true;
@@ -69,7 +69,7 @@ function wordsOf(line: BookLine, glyphs: GlyphsOf): Word[] {
       out.push({
         text: open.map((letter) => letter.text).join('').normalize('NFKC').replace(/[\p{Cc}\u00ad]/gu, ''), bold: most.bold, italic: most.italic, color: most.color, face: most.face, size: Math.max(...open.map((letter) => letter.size)),
         x0: Math.min(...open.map((letter) => letter.x0)), x1: Math.max(...open.map((letter) => letter.x1)), y0: Math.min(...open.map((letter) => letter.y0)), y1: Math.max(...open.map((letter) => letter.y1)),
-        line: line.index, symbol: open.every((letter) => letter.symbol), spaced, hyphen: null,
+        page: line.page, line: line.index, symbol: open.every((letter) => letter.symbol), spaced, hyphen: null,
       });
       spaced = false;
     }
@@ -83,6 +83,8 @@ function wordsOf(line: BookLine, glyphs: GlyphsOf): Word[] {
     }
     const last = open.at(-1);
     const apart = last !== undefined && (letter.x0 - last.x1 > WORD_GAP_EM * Math.min(last.size, letter.size) || letter.x1 < last.x0 || last.symbol !== letter.symbol || BULLETS.test(letter.text) || BULLETS.test(last.text)
+      // "Move:6": a colon ends a label, spaced or not.
+      || (last.text === ':' && /\p{L}/u.test(open.at(-2)?.text ?? ''))
       || (last.bold !== letter.bold && last.size === letter.size && /[\p{L}\p{N}]/u.test(letter.text) && !/\p{L}/u.test(last.text)));
     if (apart) close();
     open.push(letter);
@@ -113,23 +115,17 @@ function overlap(a0: number, a1: number, b0: number, b1: number): number {
   return Math.min(a1, b1) - Math.max(a0, b0);
 }
 
-/** The frame's rows, top to bottom, part by part: the words of one height side by side, however the page's own layout had cut them. */
-export function frameRows(lines: readonly BookLine[], parts: readonly BoxPart[], glyphs: GlyphsOf): Row[] {
+/** The frame's rows, top to bottom, part by part: the words of one height side by side, however the page's own layout had cut them. `parts` holds the pieces of lines each part means. */
+export function frameRows(parts: readonly (readonly (readonly Word[])[])[]): Row[] {
   const taken = new Set<string>();
-  return parts.flatMap(({ page, rect }, part) => {
-    const pieces: Row[] = [];
-    for (const line of lines) {
-      if (line.page !== page || line.bbox[3] < rect[1] || line.bbox[1] > rect[3]) continue;
-      const words = wordsOf(line, glyphs).filter((word) => {
-        const x = (word.x0 + word.x1) / 2;
-        const y = (word.y0 + word.y1) / 2;
-        const key = `${page}:${word.text}:${Math.round(word.x0)}:${Math.round(word.y0)}`;
-        if (x < rect[0] || x > rect[2] || y < rect[1] || y > rect[3] || taken.has(key)) return false;
-        taken.add(key);
-        return true;
-      });
-      if (words.length > 0) pieces.push(rowOf(part, words));
-    }
+  return parts.flatMap((own, part) => {
+    // A word drawn twice in one place (a shadow, a bold made of two prints) is one word.
+    const pieces = own.map((words) => words.filter((word) => {
+      const key = `${word.page}:${word.text}:${Math.round(word.x0)}:${Math.round(word.y0)}`;
+      const first = !taken.has(key);
+      taken.add(key);
+      return first;
+    })).filter((words) => words.length > 0).map((words) => rowOf(part, words));
     pieces.sort((a, b) => a.y0 + a.y1 - b.y0 - b.y1 || a.x0 - b.x0);
     const rows: Row[] = [];
     for (const piece of pieces) {

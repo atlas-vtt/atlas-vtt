@@ -8,7 +8,8 @@ export interface TableEntry {
 }
 
 export interface GridTable {
-  readonly header: readonly Word[];
+  /** The names of one table's columns, the first over the names of the lines. */
+  readonly columns: readonly (readonly Word[])[];
   readonly entries: readonly TableEntry[];
   /** Rows it takes, the header's included. */
   readonly rows: number;
@@ -21,7 +22,7 @@ export function gridTableAt(rows: readonly Row[], at: number, cellsOf: (row: Row
   const head = rows[at];
   if (!head) return null;
   const columns = cellsOf(head, 0.6);
-  if (columns.length < 3 || !columns.every((cell) => cell.length <= 3 && /^(\p{L}[\p{L}\d.&/#' -]*|%|[\p{L}/]+)$/u.test(text(cell)))) return null;
+  if (columns.length < 3 || !columns.every((cell) => cell.length <= 3 && /^(\(?\p{L}[\p{L}\d.&/#' -]*\)?|%|[\p{L}/]+)$/u.test(text(cell)))) return null;
   if (columns.some((cell) => cell.some((word) => /^[+\-\u2212\u2013]?\d/.test(word.text)))) return null;
   const again = columns.findIndex((cell, index) => index > 0 && text(cell) === text(columns[0] ?? []));
   const width = again > 0 ? again : columns.length;
@@ -30,6 +31,13 @@ export function gridTableAt(rows: readonly Row[], at: number, cellsOf: (row: Row
   for (const row of rows.slice(at + 1)) {
     const before = rows[at + taken - 1];
     const cells = cellsOf(row, 0.6);
+    const [last, second] = [entries.at(-1), columns[1]?.[0]];
+    // The rest of a name that wraps in its cell, set in under it.
+    if (last && before && second && width === columns.length && row.part === head.part && cells.length === 1 && row.x1 < second.x0 && row.y0 - before.y1 < 0.6 * (row.y1 - row.y0) && (row.x0 > (last.name[0]?.x0 ?? 0) + 0.4 * (row.words[0]?.size ?? 9) || /^[(\p{Ll}]/u.test(text(row.words)))) {
+      entries[entries.length - 1] = { ...last, name: [...last.name, ...row.words] };
+      taken++;
+      continue;
+    }
     if (!before || row.part !== head.part || row.y0 - before.y1 > 1.2 * (row.y1 - row.y0) || cells.length < 2 || cells.length > columns.length + 1 || row.x0 < head.x0 - 1.5 * (head.words[0]?.size ?? 9) || !cells.slice(1).some((cell) => /\d/.test(text(cell)))) break;
     const placed = columns.map((): Word[] => []);
     cells.forEach((cell, index) => {
@@ -46,5 +54,5 @@ export function gridTableAt(rows: readonly Row[], at: number, cellsOf: (row: Row
     taken++;
   }
   // One line under names is a table only where its name is a word and the rest are numbers.
-  return entries.length >= 2 || (taken === 2 && width >= 3 && entries.length === 1 && /^\p{L}{3}/u.test(text(entries[0]?.name ?? [])) && (entries[0]?.cells.length ?? 0) >= 2) ? { header: head.words, entries, rows: taken } : null;
+  return entries.length >= 2 || (taken === 2 && width >= 3 && entries.length === 1 && /^\p{L}{3}/u.test(text(entries[0]?.name ?? [])) && (entries[0]?.cells.length ?? 0) >= 2) ? { columns: columns.slice(0, width), entries, rows: taken } : null;
 }

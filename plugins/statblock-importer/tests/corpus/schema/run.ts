@@ -1,8 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { StatblockTemplate } from '../../../src/atlasModel/statblocks/model/templateTypes';
-import { parseTemplate } from '../../../src/atlasModel/statblocks/format/parseTemplate';
-import { schemaTemplate } from '../../../src/bookSchema/schemaTemplate';
 import { readSchema } from '../../../src/bookSchema/bookSchema';
 import { shapeOf, valueParts } from '../../../src/bookSchema/valueParts';
 import type { Glyph } from '../../../src/bookSchema/frameWords';
@@ -68,7 +66,7 @@ const text = (value: unknown): string => (typeof value === 'string' ? value : ty
 function pouredBlock(kept: Kept | undefined, template: StatblockTemplate | null): SchemaBlock {
   const items = Object.entries(kept?.fields ?? {}).flatMap(([key, value]): SchemaItem[] => {
     const doubt = kept?.doubts.some((each) => each === key || each.startsWith(`${key}.`)) ? 'doubt' : null;
-    const item = (label: string, shown: string, parts: SchemaItem['parts'] = [], kind: SchemaItem['kind'] = 'value'): SchemaItem => ({ kind, property: key, label, value: shown, parts, heading: null, doubt });
+    const item = (label: string, shown: string, parts: SchemaItem['parts'] = [], kind: SchemaItem['kind'] = 'value'): SchemaItem => ({ kind, property: key, label, value: shown, parts, heading: null, doubt, places: [] });
     if (key === 'name') return [{ ...item('', text(value)), kind: 'name', label: null }];
     if (Array.isArray(value) && value.length > 0 && value.every((each) => typeof each === 'number' || each === null)) return value.map((score, at) => item(template?.fields.find((field) => field.key === key)?.slots?.[at] ?? String(at), text(score)));
     if (Array.isArray(value) && value.some((each) => each && typeof each === 'object' && 'name' in each)) return value.map((each: { name?: unknown; desc?: unknown; text?: unknown }) => item(text(each.name), text(each.desc ?? each.text ?? ''), [], 'entry'));
@@ -85,7 +83,7 @@ interface Reading { name: string; slots: { text: string }[]; pairs: { label: str
 
 /** Today's reading of the statblock before it is poured into a template: every pair, entry, line and text it told apart. */
 function unpouredBlock(reading: Reading | undefined): SchemaBlock {
-  const item = (kind: SchemaItem['kind'], property: string, label: string | null, value: string, heading: string | null = null): SchemaItem => ({ kind, property, label, value, parts: kind === 'text' || kind === 'value' ? valueParts(value, shapeOf([value, value])) : [], heading, doubt: null });
+  const item = (kind: SchemaItem['kind'], property: string, label: string | null, value: string, heading: string | null = null): SchemaItem => ({ kind, property, label, value, parts: kind === 'text' || kind === 'value' ? valueParts(value, shapeOf([value, value])) : [], heading, doubt: null, places: [] });
   if (!reading) return { items: [] };
   return { items: [
     item('name', 'name', null, reading.name),
@@ -99,7 +97,7 @@ function unpouredBlock(reading: Reading | undefined): SchemaBlock {
 
 /** Controls that must score badly: every line of the page as a value, everything as one text, and the engine's own values each under its neighbour's label. */
 function control(kind: string, block: SchemaBlock, lines: readonly (readonly string[])[]): SchemaBlock {
-  const plain = (value: string, index: number): SchemaItem => ({ kind: index === 0 ? 'name' : 'value', property: `line:${index}`, label: null, value, parts: [], heading: null, doubt: null });
+  const plain = (value: string, index: number): SchemaItem => ({ kind: index === 0 ? 'name' : 'value', property: `line:${index}`, label: null, value, parts: [], heading: null, doubt: null, places: [] });
   if (kind === 'lines') return { items: lines.map((line, index) => plain(line.join(' '), index)) };
   // Every run of up to six words of a line, each as a value: finds nearly everything, and says it many times.
   if (kind === 'spam') return { items: lines.flatMap((line) => line.flatMap((_, from) => [1, 2, 3, 4, 5, 6].flatMap((count) => (from + count <= line.length ? [line.slice(from, from + count).join(' ')] : [])))).map((value, index) => plain(value, index + 1)) };
@@ -194,16 +192,6 @@ function run(hash: string): Row {
     if (out) notes.push(...block.items.map((item) => `    ${hash} ${truth.id} [${item.property}] ${item.label ?? ''} = ${item.value.slice(0, 120)}${item.parts.length ? ` {${item.parts.map((part) => `${part.label ?? ''}:${part.value}`).join('|').slice(0, 80)}}` : ''}${item.doubt ? ` ?${item.doubt}` : ''}`));
   });
   rolesOf(row, judged);
-  if (process.env.TEMPLATE && engine === 'schema') {
-    const made = schemaTemplate(hash, blocks);
-    const parsed = parseTemplate(JSON.parse(JSON.stringify(made.template)));
-    const letters = (value: string): number => value.replace(/[^\p{L}\p{N}]+/gu, '').length;
-    const said = blocks.flatMap((block) => block.items).filter((item) => item.kind !== 'heading' && item.kind !== 'value').reduce((sum, item) => sum + letters(`${item.label ?? ''}${item.value}`), 0) + blocks.flatMap((block) => block.items).filter((item) => item.kind === 'value').reduce((sum, item) => sum + letters(item.value), 0);
-    const strings = (value: unknown): string[] => (typeof value === 'string' || typeof value === 'number' ? [String(value)] : Array.isArray(value) ? value.flatMap(strings) : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []);
-    const kept = made.statblocks.reduce((sum, values) => sum + letters(strings(values).join('')), 0);
-    const counts = made.template.fields.map((field) => made.statblocks.filter((values) => values[field.key] !== undefined).length);
-    console.log(`  template ${hash}: ${parsed.status}, ${made.template.fields.length} fields (${counts.filter((count) => count >= 0.5 * blocks.length).length} in half the statblocks, ${counts.filter((count) => count === 1).length} in one alone), letters kept ${percent(kept, said)}`);
-  }
   return row;
 }
 

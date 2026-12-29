@@ -1,61 +1,18 @@
 import { gridTableAt, type GridTable } from './frameTables';
 import { rowOf, type Row, type Word } from './frameWords';
+import { gutterOf, type Gutter } from './gutters';
+import { badgeTable, namedTable, recurringTable, type TableCells } from './headedTables';
+import { cellsOf, labelLike, type Recurring } from './rowCells';
 
 /**
- * The frame's rows in the order they are read: a gutter that several rows leave free cuts them into
- * columns read one after the other, a row of labels over a row of values is a table of its own.
+ * The frame's rows in the order they are read: tables are cut out as tables, and a gutter that several rows leave free
+ * cuts the rest into columns read one after the other.
  */
 
-export interface TableCells {
-  readonly label: readonly Word[];
-  readonly value: readonly Word[];
-  /** The row holds as many values as labels, one under each; else each word went to the nearest label. */
-  readonly sure: boolean;
-}
-
-export type Flow = { readonly kind: 'rows'; readonly rows: readonly Row[]; /** How far to the right its lines could run. */ readonly right: number } | { readonly kind: 'table'; readonly cells: readonly TableCells[]; readonly row: Row } | { readonly kind: 'grid'; readonly table: GridTable; readonly row: Row };
-
-const GAP_EM = 0.9;
-/** A gap of this width stands alone; a narrower one needs a second row that leaves it free. */
-const WIDE_EM = 2.2;
-
-const em = (word: Word | undefined, other: Word | undefined): number => Math.min(word?.size ?? 9, other?.size ?? 9);
-
-/** The row cut at its gaps. */
-export function cellsOf(row: Row, gap = GAP_EM): Word[][] {
-  const cells: Word[][] = [];
-  for (const word of row.words) {
-    const cell = cells.at(-1);
-    const last = cell?.at(-1);
-    if (cell && last && word.x0 - last.x1 <= gap * em(last, word)) cell.push(word);
-    else cells.push([word]);
-  }
-  return cells;
-}
-
-const textOf = (words: readonly Word[]): string => words.map((word) => word.text).join(' ');
-const labelLike = (words: readonly Word[]): boolean => words.length <= 3 && /^\p{L}[\p{L}.&/#' -]*:?$/u.test(textOf(words));
-const valueLike = (words: readonly Word[]): boolean => words.length <= 5 && /^[+\-\u2212\u2013(]?\s?(\d|[\u2014\u2013-]$)/u.test(textOf(words));
-
-/** Labels in one row with their values under them, cell under cell. */
-function tableAt(rows: readonly Row[], at: number): TableCells[] | null {
-  const [above, below] = [rows[at], rows[at + 1]];
-  if (!above || !below || above.part !== below.part || below.y0 - above.y1 > 1.6 * (above.y1 - above.y0)) return null;
-  const labels = cellsOf(above, 0.5);
-  if (labels.length < 3 || !labels.every(labelLike)) return null;
-  const centre = (words: readonly Word[]): number => ((words[0]?.x0 ?? 0) + (words.at(-1)?.x1 ?? 0)) / 2;
-  const cells = cellsOf(below, 0.5);
-  if (cells.length === labels.length && cells.every(valueLike)) return labels.map((label, index) => ({ label, value: cells[index] ?? [], sure: true }));
-  const centres = labels.map(centre);
-  const values: Word[][] = labels.map(() => []);
-  for (const word of below.words) {
-    const x = (word.x0 + word.x1) / 2;
-    const nearest = centres.reduce((best, each, index) => (Math.abs(each - x) < Math.abs((centres[best] ?? Infinity) - x) ? index : best), 0);
-    values[nearest]?.push(word);
-  }
-  if (!values.every((cell) => cell.length > 0 && valueLike(cell))) return null;
-  return labels.map((label, index) => ({ label, value: values[index] ?? [], sure: false }));
-}
+interface RowsFlow { readonly kind: 'rows'; readonly rows: readonly Row[]; /** How far to the right its lines could run. */ readonly right: number }
+interface TableFlow { readonly kind: 'table'; readonly cells: readonly TableCells[]; readonly row: Row }
+interface GridFlow { readonly kind: 'grid'; readonly table: GridTable; readonly row: Row }
+export type Flow = RowsFlow | TableFlow | GridFlow;
 
 /** A strip of labels each with its value beside it ("INT 6  REF 8  DEX 8"): read along the row, whatever columns stand over it. */
 export function isStrip(row: Pick<Row, 'words'>): boolean {
@@ -71,105 +28,73 @@ export function isStrip(row: Pick<Row, 'words'>): boolean {
   return pairs >= 3 && label.length === 0;
 }
 
-interface Gutter { readonly x0: number; readonly x1: number; readonly from: number; readonly to: number; readonly both: number; readonly edge: number }
+interface Found { readonly at: number; readonly rows: number; readonly flow: TableFlow | GridFlow }
 
-/** The gutter most rows leave free, with words on both sides of it in at least two of them; none where the two sides are labels and their values. */
-function gutterOf(rows: readonly Row[]): Gutter | null {
-  let best: Gutter | null = null;
-  rows.forEach((row, at) => {
-    const cells = cellsOf(row);
-    for (let index = 0; index + 1 < cells.length; index++) {
-      const left = cells[index]?.at(-1);
-      const right = cells[index + 1]?.[0];
-      if (!left || !right) continue;
-      let [x0, x1] = [left.x1, right.x0];
-      const least = GAP_EM * em(left, right);
-      let [from, to, both, wrapped] = [at, at, 1, 0];
-      let last = at;
-      const grow = (row: Row | undefined): boolean => {
-        if (!row || row.part !== rows[at]?.part) return false;
-        // The widest space between two words that lies in the gutter so far; a margin of the row only where none does.
-        let [leftEnd, rightStart, widest] = [-Infinity, -Infinity, -Infinity];
-        [undefined, ...row.words].forEach((word, index) => {
-          const [a, b] = [word?.x1 ?? -Infinity, row.words[index]?.x0 ?? Infinity];
-          const own = Math.min(b, x1) - Math.max(a, x0);
-          const free = word === undefined || index === row.words.length ? (own >= 0.85 * least ? 0.85 * least : own) : own;
-          if (free > widest) [leftEnd, rightStart, widest] = [a, b, free];
-        });
-        const [a, b] = [Math.max(x0, leftEnd), Math.min(x1, rightStart)];
-        if (b - a < 0.85 * least) return false;
-        [x0, x1] = [a, b];
-        if (leftEnd > -Infinity && rightStart < Infinity) {
-          both++;
-          last = Math.max(last, rows.indexOf(row));
-        }
-        else wrapped++;
-        return true;
-      };
-      while (grow(rows[to + 1])) to++;
-      while (grow(rows[from - 1])) from--;
-      // Lines on the left alone, over a line that runs across, belong to what follows both columns.
-      if (rows[to + 1] && rows[to + 1]?.part === row.part && rows.slice(last + 1, to + 1).every((each) => each.x0 < x0)) to = last;
-      while (from < at && rows[from - 1] && (rows[from]?.x1 ?? 0) <= x0 + 1) from++;
-      const own = rows.slice(from, to + 1);
-      const wide = x1 - x0 >= WIDE_EM * em(left, right);
-      if (both < 2 && !(wide && wrapped > 0)) continue;
-      const sides = own.map((each) => [each.words.filter((word) => word.x0 < x0 + 1), each.words.filter((word) => word.x0 >= x1 - 1)] as const);
-      const paired = sides.filter(([a, b]) => a.length > 0 && b.length > 0);
-      // "AC   18" over "PD   16": the right side answers the left, row by row.
-      const answers = paired.filter(([a, b]) => {
-        const label = cellsOf(rowOf(0, a)).at(-1) ?? [];
-        const [name, value] = [label.at(-1), cellsOf(rowOf(0, b))[0]?.[0]];
-        const colon = name?.text.endsWith(':') === true && (value?.bold !== name.bold || value.color !== name.color || value.face !== name.face || valueLike(b));
-        return colon || (valueLike(b) && b.length <= 2 && label.length <= 8 && !/\d/.test(textOf(label).replace(/\([^)]*\)/g, '')));
-      }).length;
-      if (answers >= 0.75 * paired.length && sides.filter(([a]) => a.length === 0).length <= paired.length) continue;
-      // A row of a table: every line has both sides, and the right one is a word or two with no label of its own.
-      const beside = sides.map(([a, b]) => [cellsOf(rowOf(0, a.length > 0 ? a : b)).at(-1) ?? [], cellsOf(rowOf(0, b.length > 0 ? b : a))[0] ?? []] as const);
-      if (sides.every(([a, b]) => a.length > 0 && b.length > 0) && beside.every(([a, b]) => b.length <= 2 && !textOf([...a, ...b]).includes(':'))) continue;
-      const found = { x0, x1, from, to, both, edge: Math.min(...sides.flatMap(([, b]) => b.map((word) => word.x0))) - least };
-      if (!best || to - from > best.to - best.from || (to - from === best.to - best.from && x1 - x0 > best.x1 - best.x0)) best = found;
-    }
+/** The first table of the rows, by the surest of its signs. */
+function tableIn(rows: readonly Row[], known: Recurring): Found | null {
+  const headed = [recurringTable, namedTable, badgeTable].map((find) => (at: number, row: Row): Found | null => {
+    const table = find(rows, at, known);
+    return table && { at, rows: table.rows, flow: { kind: 'table', cells: table.cells, row } };
   });
-  return best;
+  const grid = (at: number, row: Row): Found | null => {
+    const table = gridTableAt(rows, at, cellsOf);
+    return table && { at, rows: table.rows, flow: { kind: 'grid', table, row } };
+  };
+  const [recurring, named, badges] = headed;
+  for (const find of [recurring, named, grid, badges]) for (const [at, row] of rows.entries()) {
+    const found = find?.(at, row);
+    if (found) return found;
+  }
+  return null;
 }
 
-export function flowsOf(rows: readonly Row[], edge?: number): Flow[] {
-  if (rows.length === 0) return [];
-  const part = rows.findIndex((row) => row.part !== rows[0]?.part);
-  if (part > 0) return [...flowsOf(rows.slice(0, part), edge), ...flowsOf(rows.slice(part), edge)];
-  const right = edge ?? Math.max(...rows.map((row) => row.x1));
-  for (let at = 0; at + 1 < rows.length; at++) {
-    const cells = tableAt(rows, at);
-    const row = rows[at];
-    if (cells && row) return [...flowsOf(rows.slice(0, at), right), { kind: 'table', cells, row }, ...flowsOf(rows.slice(at + 2), right)];
+/** A column of labels with their values beside them; a line without a label goes on with the value above it, and what stands over the first value is no label. */
+function labelColumn(rows: readonly Row[], middle: number): Flow[] {
+  const cells: { label: Word[]; value: Word[]; sure: boolean }[] = [];
+  const loose: Row[] = [];
+  for (const row of rows) {
+    const [label, value] = [row.words.filter((word) => word.x0 < middle), row.words.filter((word) => word.x0 >= middle)];
+    const last = cells.at(-1);
+    if (label.length > 0 && (value.length > 0 || last)) cells.push({ label, value, sure: true });
+    else if (last) last.value.push(...value);
+    else loose.push(row);
   }
-  for (let at = 0; at + 1 < rows.length; at++) {
-    const table = gridTableAt(rows, at, cellsOf);
-    const row = rows[at];
-    if (table && row) return [...flowsOf(rows.slice(0, at), right), { kind: 'grid', table, row }, ...flowsOf(rows.slice(at + table.rows), right)];
-  }
-  const strip = rows.length > 1 ? rows.findIndex(isStrip) : -1;
-  const line = rows[strip];
-  if (line) {
-    // The strip reads on with what stands over and under it, unless that is set in columns.
-    const [above, below] = [flowsOf(rows.slice(0, strip), right), flowsOf(rows.slice(strip + 1), right)];
-    const [over, under] = [above.length === 1 ? above[0] : undefined, below.length === 1 ? below[0] : undefined];
-    const joined = [...(over?.kind === 'rows' ? over.rows : []), line, ...(under?.kind === 'rows' ? under.rows : [])];
-    return [...(over?.kind === 'rows' ? [] : above), { kind: 'rows', rows: joined, right }, ...(under?.kind === 'rows' ? [] : below)];
-  }
-  const gutter = rows.length > 1 ? gutterOf(rows) : null;
-  if (!gutter) return [{ kind: 'rows', rows, right }];
-  const own = rows.slice(gutter.from, gutter.to + 1);
-  const side = (keep: (word: Word) => boolean): Row[] => own.flatMap((row) => {
+  const [first] = rows;
+  const before: Flow[] = loose.length > 0 ? [{ kind: 'rows', rows: loose, right: Math.max(...loose.map((row) => row.x1)) }] : [];
+  return first ? [...before, { kind: 'table', cells, row: first }] : before;
+}
+
+/** The strip reads on with what stands over and under it, unless that is set in columns. */
+function alongStrip(above: readonly Flow[], strip: Row, below: readonly Flow[], right: number): Flow[] {
+  const [over, under] = [above.length === 1 ? above[0] : undefined, below.length === 1 ? below[0] : undefined];
+  const joined = [...(over?.kind === 'rows' ? over.rows : []), strip, ...(under?.kind === 'rows' ? under.rows : [])];
+  return [...(over?.kind === 'rows' ? [] : above), { kind: 'rows', rows: joined, right }, ...(under?.kind === 'rows' ? [] : below)];
+}
+
+/** The two columns of a gutter, one after the other. */
+function columnsOf(rows: readonly Row[], gutter: Gutter, right: number, known: Recurring): Flow[] {
+  const middle = (gutter.x0 + gutter.x1) / 2;
+  if (gutter.labelled) return labelColumn(rows, middle);
+  const side = (keep: (word: Word) => boolean): Row[] => rows.flatMap((row) => {
     const words = row.words.filter(keep);
     return words.length > 0 ? [rowOf(row.part, words)] : [];
   });
-  const middle = (gutter.x0 + gutter.x1) / 2;
-  return [
-    ...flowsOf(rows.slice(0, gutter.from), right),
-    ...flowsOf(side((word) => word.x0 < middle), gutter.edge),
-    ...flowsOf(side((word) => word.x0 >= middle), right),
-    ...flowsOf(rows.slice(gutter.to + 1), right),
-  ];
+  return [...flowsOf(side((word) => word.x0 < middle), known, gutter.edge), ...flowsOf(side((word) => word.x0 >= middle), known, right)];
+}
+
+export function flowsOf(rows: readonly Row[], known: Recurring, edge?: number): Flow[] {
+  if (rows.length === 0) return [];
+  const part = rows.findIndex((row) => row.part !== rows[0]?.part);
+  if (part > 0) return [...flowsOf(rows.slice(0, part), known, edge), ...flowsOf(rows.slice(part), known, edge)];
+  const right = edge ?? Math.max(...rows.map((row) => row.x1));
+  const read = (from: number, to?: number): Flow[] => flowsOf(rows.slice(from, to), known, right);
+  const table = tableIn(rows, known);
+  if (table) return [...read(0, table.at), table.flow, ...read(table.at + table.rows)];
+  if (rows.length === 1) return [{ kind: 'rows', rows, right }];
+  const strip = rows.findIndex(isStrip);
+  const line = rows[strip];
+  if (line) return alongStrip(read(0, strip), line, read(strip + 1), right);
+  const gutter = gutterOf(rows, known);
+  if (!gutter) return [{ kind: 'rows', rows, right }];
+  return [...read(0, gutter.from), ...columnsOf(rows.slice(gutter.from, gutter.to + 1), gutter, right, known), ...read(gutter.to + 1)];
 }

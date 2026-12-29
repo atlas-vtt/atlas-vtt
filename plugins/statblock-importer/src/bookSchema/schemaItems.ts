@@ -1,0 +1,107 @@
+import { keyOf, textOf } from './printedLines';
+import type { Word } from './frameWords';
+import { labelKeys } from './labelKeys';
+import { placesOf } from './printedPlaces';
+import type { Draft } from './drafts';
+import type { SchemaItem } from './schemaTypes';
+
+/** The drafts of a kind's statblocks as items, each under its property: a label's own name, an entry's heading, a line's place after the last label or heading. */
+
+export function clean(text: string): string {
+  // "Stun gun \u2013 kept in the cabin": a dash between a label and its words is no part of them.
+  return text.replace(/^[\s:.;,|\u2022]+(?!\d)|[\s;,|\u2022]+$/gu, '').replace(/^[\u2013\u2014-]\s+(?=\p{L}{2})/u, '').trim();
+}
+
+export interface ItemFacts {
+  readonly kind: SchemaItem['kind'];
+  readonly property: string;
+  readonly label?: string | null;
+  readonly value: string;
+  readonly heading?: string | null;
+  readonly doubt?: string | null;
+  readonly table?: string | undefined;
+  readonly parts?: SchemaItem['parts'];
+  readonly words: readonly Word[];
+  readonly sure?: boolean | undefined;
+}
+
+export function itemOf({ kind, property, label = null, value, heading = null, doubt = null, table, parts = [], words, sure }: ItemFacts): SchemaItem {
+  return { kind, property, label, value, parts, heading, ...(table === undefined ? {} : { table }), doubt: sure ? null : doubt, places: placesOf(words), ...(sure ? { sure } : {}) };
+}
+
+const closedByStop = (label: readonly Word[]): boolean => /\.$/.test(textOf(label));
+
+/** How the labels of a kind are named and which of them name a value wherever they stand. */
+interface KindLabels {
+  readonly keyOf: (label: string) => string;
+  /** Labels that name a value in several statblocks, however few set them apart. */
+  readonly shared: ReadonlySet<string>;
+}
+
+function kindLabels(drafts: readonly (readonly Draft[])[]): KindLabels {
+  const labelled = drafts.map((own) => own.filter((draft) => draft.label.length > 0));
+  const key = labelKeys(labelled.map((own) => own.map((draft) => textOf(draft.label))));
+  const seen = new Map<string, number>();
+  for (const own of labelled) for (const each of new Set(own.filter((draft) => !closedByStop(draft.label) && draft.value.length <= 6).map((draft) => key(textOf(draft.label))))) seen.set(each, (seen.get(each) ?? 0) + 1);
+  return { keyOf: key, shared: new Set([...seen].filter(([, count]) => count >= Math.max(2, 0.3 * drafts.length)).map(([each]) => each)) };
+}
+
+/** Every statblock's drafts as items. */
+export function kindItems(drafts: readonly (readonly Draft[])[]): SchemaItem[][] {
+  const labels = kindLabels(drafts);
+  const places = sharedPlaces(drafts.map((own) => itemsOf(own, labels, null)));
+  return drafts.map((own) => itemsOf(own, labels, places));
+}
+
+/** Places among the stat lines where most statblocks have a name of their own with a value ("Thick coat -d2", "Leather -d2"): there the place is the property, and the name a part of what it says. */
+function sharedPlaces(blocks: readonly (readonly SchemaItem[])[]): Set<string> {
+  const named = new Map<string, string[]>();
+  for (const item of blocks.flat()) if (item.kind === 'entry' && item.property.startsWith('text:')) named.set(item.property, [...(named.get(item.property) ?? []), item.label ?? '']);
+  return new Set([...named].filter(([, labels]) => labels.length >= Math.max(2, 0.3 * blocks.length) && new Set(labels).size >= 2).map(([place]) => place));
+}
+
+/** A number in a list, or a mark, before the name is no part of it, nor the colon behind it. */
+function nameItem({ value: words, sure }: Draft): SchemaItem {
+  const value = textOf(words).replace(/^(\d+\s*[.)]|[\u2022*])\s*(?=\p{L})/u, '').replace(/\s*[:;,]$/, '');
+  return itemOf({ kind: 'name', property: 'name', value, words, doubt: words.length === 0 ? 'no name' : null, sure });
+}
+
+/** Plain words follow: a value that ends in a comma before them was cut in two. */
+const goesOnIn = (next: Draft | undefined): boolean => next?.kind === 'text';
+
+/** `places` null: every name with a short value goes by its place, so the places can be compared. */
+function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels, places: ReadonlySet<string> | null): SchemaItem[] {
+  let anchor = 'name';
+  let nth = 0;
+  const settle = (property: string): string => {
+    anchor = property;
+    nth = 0;
+    return property;
+  };
+  const placed = (): string => `text:${anchor}:${nth++}`;
+  return given.map((read, index): SchemaItem => {
+    // A name with nothing after it is a line of its own.
+    const draft: Draft = read.kind === 'entry' && read.value.length === 0 ? { ...read, kind: 'text', label: [], value: read.label } : read;
+    if (draft.kind === 'name') return nameItem(draft);
+    const printed = draft.label.length > 0 ? clean(textOf(draft.label)).replace(/\s*[.:]$/, '') : null;
+    const label = draft.typed ?? printed;
+    const value = clean(textOf(draft.value));
+    const facts = { sure: draft.sure, label, value, heading: draft.heading, words: [...draft.label, ...draft.value], table: draft.table };
+    if (draft.kind === 'heading' && draft.table !== undefined) return itemOf({ ...facts, kind: 'heading', property: settle(`columns:${draft.table}`), heading: null });
+    if (draft.kind === 'heading') return itemOf({ ...facts, kind: 'heading', property: settle(`heading:${keyOf(value)}`), label: null, heading: null });
+    if (label === null) return itemOf({ ...facts, kind: 'text', property: placed() });
+    if (draft.cells) {
+      return itemOf({ ...facts, kind: 'entry', property: `entries:${draft.table ?? ''}`, parts: draft.cells.map((cell) => ({ label: textOf(cell.column), value: textOf(cell.words) })) });
+    }
+    if (draft.kind === 'value' || (draft.heading === null && shared.has(key(label)) && !closedByStop(draft.label))) {
+      return itemOf({ ...facts, kind: 'value', property: settle(`label:${key(label)}`), doubt: value === '' ? 'no value' : goesOnIn(given[index + 1]) && /[,(+&]$/.test(textOf(draft.value)) ? 'breaks off' : draft.unsure ? 'the row has other values than labels' : null });
+    }
+    // A name of its own with a short value among the stat lines ("Thick coat -d2") is what stands in that place in every statblock.
+    if (draft.heading === null && draft.value.length <= 4 && !/[.:]$/.test(textOf(draft.label))) {
+      const place = placed();
+      if (places === null || places.has(place)) return itemOf({ ...facts, kind: 'entry', property: place });
+      return itemOf({ ...facts, kind: 'value', property: settle(`label:${key(label)}`) });
+    }
+    return itemOf({ ...facts, kind: 'entry', property: `entries:${keyOf(draft.heading ?? '')}` });
+  });
+}

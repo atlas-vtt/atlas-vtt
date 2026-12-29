@@ -19,6 +19,10 @@ export interface Atom {
   readonly own: string | null;
   /** The labels the book prints for it. */
   readonly labels: readonly (string | null)[] | undefined;
+  /** A long text by how it begins and ends and how many words it has. */
+  readonly brief?: { readonly first: string; readonly last: string; readonly words: number } | undefined;
+  /** Its maker saw that it can be read otherwise: right it counts, wrong it is left out. */
+  readonly doubtful?: boolean;
 }
 
 export type PrintedLabels = Readonly<Record<string, readonly (string | null)[] | null>>;
