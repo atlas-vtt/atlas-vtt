@@ -3,7 +3,7 @@ import { templatesFrom } from '../../src/atlas/vaultTemplates';
 import type { ReadingProfile } from '../../src/profiles/profileTypes';
 import type { ReadStatblock } from '../../src/scanJob/scanJobTypes';
 import { createTextReader } from '../../src/scanJob/text/textReader';
-import { NO_TEACHING, withAnswer, withBox, type BookTeaching } from '../../src/teach/bookTeaching';
+import { NO_TEACHING, withAnswer, withFrame, type BookTeaching } from '../../src/teach/bookTeaching';
 import type { DrawnStatblock } from '../fixtures/pdf/makeTextBook';
 import { FIVE_E_PROFILE, fiveEBook, textPages } from '../scanJob/textBooks';
 
@@ -50,7 +50,7 @@ describe('an answer about one statblock of a book a shipped layout knows', () =>
     ]);
     const asked = (await teach(NO_TEACHING)).learning.next;
     if (!asked) throw new Error('Nothing was asked.');
-    const yes = await teach(withAnswer(NO_TEACHING, { candidate: asked, verdict: 'yes' }).teaching);
+    const yes = await teach(withAnswer(NO_TEACHING, { candidate: asked, verdict: 'yes' }));
     expect(byName(yes.read.statblocks)).toEqual(byName(fresh));
   });
 
@@ -58,7 +58,7 @@ describe('an answer about one statblock of a book a shipped layout knows', () =>
     const { fresh, teach } = await excerpt();
     const asked = (await teach(NO_TEACHING)).learning.next;
     if (!asked) throw new Error('Nothing was asked.');
-    await teach(withAnswer(NO_TEACHING, { candidate: asked, verdict: 'yes' }).teaching);
+    await teach(withAnswer(NO_TEACHING, { candidate: asked, verdict: 'yes' }));
     const back = await teach(NO_TEACHING);
     expect(byName(back.read.statblocks)).toEqual(byName(fresh));
   });
@@ -69,7 +69,7 @@ describe('an answer about one statblock of a book a shipped layout knows', () =>
     expect((await teach(NO_TEACHING)).learning.next).toBeNull();
     const [first] = drawn;
     if (!first) throw new Error('Nothing was drawn.');
-    const boxed = await teach(withBox(NO_TEACHING, { page: first.page, rect: first.box }).teaching);
+    const boxed = await teach(withFrame(NO_TEACHING, null, { parts: [{ page: first.page, rect: first.box }] }));
     expect(boxed.read.statblocks.slice(0, 2).map((statblock) => [statblock.fields.name, statblock.fields.size, statblock.fields.type, statblock.fields.alignment, statblock.fields.hp])).toEqual([
       ['Mire Lantern', 'Tiny', 'Fey', 'Neutral', 7],
       ['Thornback Lantern', 'Tiny', 'Fey', 'Neutral Good', 11],

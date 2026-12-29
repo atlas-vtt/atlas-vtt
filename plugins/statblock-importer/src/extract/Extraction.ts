@@ -4,7 +4,8 @@ import type { AtlasSource } from '../atlas/atlas';
 import type { PdfDocument } from '../book/pdfDocument';
 import { readStatblocks, type BookDraft, type DraftPdf } from '../scanJob/book/bookDraft';
 import { watchNotes } from '../scanJob/book/noteWatch';
-import { libraryPicture } from '../scanJob/book/pictures';
+import { vaultPicture } from '../scanJob/book/pictures';
+import { messageOf } from '../scanJob/book/bookSave';
 import { ScanBook } from '../scanJob/book/ScanBook';
 import { DrawnBoxes } from './drawnBoxes';
 import { nextTurn, obsidianNoteVault } from '../scanJob/noteWriter';
@@ -15,6 +16,8 @@ import { openingMode, type SystemChoice, type SystemMemory } from './bookSystem'
 import { ExtractionSystem } from './ExtractionSystem';
 import { renderHelpers } from '../book/workerScanPages';
 import { Autosave, type AutosaveTarget } from '../store/autosave';
+import { BookFrames } from '../teach/BookFrames';
+import { BookHistory } from '../teach/BookHistory';
 import { BookTeacher, type BookTeacherDeps } from '../teach/BookTeacher';
 import type { BookRecognition } from '../scanJob/recognition/bookRecognition';
 import { ExtractionRecognition } from './extractionRecognition';
@@ -61,16 +64,16 @@ export interface ExtractionDeps {
 /** The extraction's store as others get it: to read and follow, never to set. */
 export type ReadonlyStore<T> = Pick<StoreApi<T>, 'getState' | 'getInitialState' | 'subscribe'>;
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 export class Extraction {
   readonly store: ReadonlyStore<ExtractionState>;
   /** The Draft: its edits, the Import (`save`), Undo. */
   readonly book: ScanBook;
   /** Teaching the Book by boxing its statblocks; `null` for a Book of scanned pages that is not recognised, whose boxes are read one by one. */
   readonly teacher: BookTeacher | null;
+  /** The frames the user gives its statblocks. */
+  readonly frames: BookFrames;
+  /** The way back through what the user did to it. */
+  readonly history: BookHistory;
   /** A scanned Book's pages recognised for teaching. */
   readonly recognition: ExtractionRecognition | null;
   private readonly state: StoreApi<ExtractionState>;
@@ -88,12 +91,14 @@ export class Extraction {
       ? { ...initial, step: 'book', phase: { kind: 'read' }, statblocks: readStatblocks(draft), templateId: draft.templateId, folder: draft.folder, draft }
       : initial));
     this.store = this.state;
+    this.history = new BookHistory({ store: this.state, book: () => this.book, teacher: () => this.teacher });
     this.book = new ScanBook({
       store: this.state,
       vault: () => obsidianNoteVault(app),
       picture: (crop, side) => document.picture(crop.page, crop.rect, side),
       withPictureHelpers: (pages, use) => (document.withPictureHelpers ? document.withPictureHelpers(pages, use) : use()),
-      vaultPicture: (path) => this.vaultPicture(path),
+      vaultPicture: (path) => vaultPicture(obsidianNoteVault(app), path),
+      edited: (before, after, action) => this.history.drafted(before, after, action),
       readBox: (box) => this.drawnBoxes.read(box, this.state.getState().draft?.templateId ?? null),
       atlas: () => deps.atlas.getSnapshot(),
       autosave: new Autosave<BookDraft>(deps.drafts, 'draft'),
@@ -121,6 +126,7 @@ export class Extraction {
         this.book.edit(action);
         this.system.refit();
       },
+      history: this.history,
       sha256: pdf.sha256,
       files: deps.teachings,
       notify: (message) => showNotice(message),
@@ -129,6 +135,7 @@ export class Extraction {
         return this.recognition ? this.recognition.laid(reply, teaching) : reply;
       },
     });
+    this.frames = new BookFrames({ store: this.state, book: this.book, teacher: this.teacher, teaches: () => this.teaches, history: this.history });
     this.stopWatching = watchNotes(app, (path) => this.book.recordsNote(path), () => void this.book.readVault());
     if (draft) {
       this.book.edit({ type: 'seen', pdf });
@@ -248,13 +255,6 @@ export class Extraction {
   /** A stopped Reading at the page it goes on from, as its card and the library name it: pages are read several at once, so one under way may lie ahead. */
   private stopped(): ScanPhase {
     return { kind: 'stopped', page: this.resumesAt ?? 1, total: this.deps.pdf.pageCount };
-  }
-
-  /** A picture of the vault as Atlas's library takes it. */
-  private async vaultPicture(path: string): Promise<ArrayBuffer> {
-    const bytes = await obsidianNoteVault(this.deps.app).readBinary(path);
-    if (!bytes) throw new Error(`The vault has no picture at ${path}.`);
-    return libraryPicture(bytes, path.slice(path.lastIndexOf('.') + 1));
   }
 
   private async read(): Promise<void> {

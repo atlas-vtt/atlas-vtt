@@ -2,12 +2,14 @@ import type { StoreApi } from 'zustand/vanilla';
 import type { ExtractionState } from '../extract/extractionState';
 import type { BookDraft } from '../scanJob/book/bookDraft';
 import type { DraftAction } from '../scanJob/book/draftReducer';
-import { t } from '../i18n';
-import { Autosave, type AutosaveTarget } from '../store/autosave';
-import type { BoxedStatblock, BoxPart } from '../textReader/teach/boxes/boxTypes';
+import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
 import type { TeachReply } from '../worker/protocol';
 import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
-import { drawnLast, NO_TEACHING, nothingTaught, pinsOf, toldOf, withAnswer, withBox, withFix, withFixes, withoutFixes, withPart, withPartOf, type BookTeaching, type Growing, type KeptTeaching, type Taught, type UnreadFix } from './bookTeaching';
+import { statblockAt } from '../scanJob/book/ground';
+import { messageOf } from '../scanJob/book/bookSave';
+import { NO_TEACHING, nothingTaught, pinsOf, toldOf, withAnswer, withFix, withFixes, withFrame, withoutFixes, withoutFrame, type BookTeaching } from './bookTeaching';
+import { TeachingFile, type TeachingFiles } from './TeachingFile';
+import type { BookHistory, Moment, StepPlace } from './BookHistory';
 import { HeldValues } from './heldValues';
 import { fixResult } from './fixResult';
 import { askedCandidate, teachReducer, type TeachEvent } from './teachMachine';
@@ -15,25 +17,18 @@ import { askedCandidate, teachReducer, type TeachEvent } from './teachMachine';
 /**
  * Teaching a Book with text by boxing its statblocks and fixing their values, for its Extraction: the
  * one owner of the Book's teaching record, which it reads from the Book's file and writes back a
- * moment after each change. Every box, part, answer and fix reads the Book again in the worker (one
+ * moment after each change. Every box, answer and fix reads the Book again in the worker (one
  * step at a time; changes made meanwhile are read in one more step), lays the statblocks found over
  * the Draft, the values the user confirmed kept, and says where teaching stands (`teachMachine`) and
- * what the last fix did (`fixResult`). A part drawn goes on the statblock drawn last, until the next
- * statblock or answer.
+ * what the last fix did (`fixResult`). Each change is a step the user can go back (`BookHistory`).
  */
 
 export interface BookTeacherDeps {
   readonly store: StoreApi<ExtractionState>;
   readonly edit: (action: DraftAction) => void;
+  readonly history: Pick<BookHistory, 'step' | 'quietly'>;
   readonly sha256: string;
-  readonly files: AutosaveTarget<KeptTeaching> & {
-    read(sha256: string): Promise<KeptTeaching | null>;
-    changedAt(sha256: string): Promise<number>;
-    /** The file beside the book's own, where what is taught goes while the book's own file cannot be read. */
-    besidePath(sha256: string): string;
-    readBeside(sha256: string): Promise<KeptTeaching | null>;
-    writeBeside(value: KeptTeaching): Promise<void>;
-  };
+  readonly files: TeachingFiles;
   /** Tells the user something in a notice. */
   readonly notify: (message: string) => void;
   /** One step: the Book read again through `teaching`. */
@@ -41,20 +36,13 @@ export interface BookTeacherDeps {
   readonly autosaveMs?: number;
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 export class BookTeacher {
   private teaching: BookTeaching = NO_TEACHING;
-  /** Fixes the file holds that this version cannot read, written back with the teaching. */
-  private unread: readonly UnreadFix[] = [];
-  /** The Book has a teaching file that could not be read: nothing taught is written over it, but beside it (`besidePath`). */
-  private held = false;
-  private growing: Growing | null = null;
   private readonly loaded: Promise<void>;
-  private readonly autosave: Autosave<KeptTeaching>;
-  private readonly besideSave: Autosave<KeptTeaching>;
+  private ready = false;
+  /** The teaching whose reading lies over the Draft as it is; `null` while that is not known. */
+  private laid: BookTeaching | null = null;
+  private readonly file: TeachingFile;
   private readonly stop = new AbortController();
   private running = false;
   private again = false;
@@ -68,13 +56,14 @@ export class BookTeacher {
   private counting = false;
 
   constructor(private readonly deps: BookTeacherDeps) {
-    this.autosave = new Autosave<KeptTeaching>(deps.files, 'teaching', deps.autosaveMs);
-    this.besideSave = new Autosave<KeptTeaching>({ write: (kept) => deps.files.writeBeside(kept), remove: (sha256) => deps.files.remove(sha256) }, 'teaching', deps.autosaveMs);
-    this.loaded = deps.files.read(deps.sha256).then(async (kept) => {
-      if (kept) this.keep(kept);
-      else if ((await deps.files.changedAt(deps.sha256)) > 0) await this.hold('its file holds no teaching this version can read');
-      deps.store.setState((state) => ({ teach: { ...state.teach, fixes: this.teaching.fixes ?? [] } }));
-    }).catch((error: unknown) => this.hold(error));
+    this.file = new TeachingFile(deps.files, deps.sha256, deps.notify, deps.autosaveMs);
+    this.loaded = this.file.read().then((teaching) => {
+      this.teaching = teaching;
+      // What was read before anything was taught is what the Draft was made from.
+      if (nothingTaught(teaching)) this.laid = teaching;
+      this.ready = true;
+      deps.store.setState((state) => ({ teach: { ...state.teach, fixes: teaching.fixes ?? [] } }));
+    });
   }
 
   /** A step is under way. */
@@ -82,26 +71,39 @@ export class BookTeacher {
     return this.running;
   }
 
-  /** A statblock boxed whole, or its first part. */
-  box(part: BoxPart): Promise<void> {
-    return this.change(() => withBox(this.teaching, part));
+  /** What is taught, and whether its reading lies over the Draft; `null` until the Book's file is read. */
+  get taught(): Pick<Moment, 'teaching' | 'read'> | null {
+    return this.ready ? { teaching: this.teaching, read: this.laid === this.teaching } : null;
   }
 
-  /** Another part of the statblock drawn last; a statblock of its own where none was. */
-  addPart(part: BoxPart): Promise<void> {
-    return this.change(() => withPart(this.teaching, this.growing, part));
+  /** The user framed a statblock as `to`, which stood as `was`; `null` for one boxed for the first time. */
+  frame(was: BoxedStatblock | null, to: BoxedStatblock): Promise<void> {
+    return this.change(to, () => withFrame(this.teaching, was, to));
   }
 
-  /** The candidate asked about is a statblock as boxed, or none. */
+  /** The user removed the statblock that stood as `was`. */
+  unframe(was: BoxedStatblock): Promise<void> {
+    return this.change(was, () => withoutFrame(this.teaching, was));
+  }
+
+  /** The candidate asked about is a statblock as framed, or none, which the Draft then holds no more. */
   answer(verdict: 'yes' | 'no'): Promise<void> {
-    const candidate = this.asked();
-    return candidate ? this.change(() => withAnswer(this.teaching, { candidate, verdict })) : Promise.resolve();
+    const candidate = askedCandidate(this.deps.store.getState().teach.state);
+    if (!candidate) return Promise.resolve();
+    const asked: BoxedStatblock = { parts: candidate.parts };
+    return this.change(asked, () => {
+      const refused = verdict === 'no' ? statblockAt(this.deps.store.getState().draft?.statblocks ?? [], asked) : null;
+      if (refused) this.deps.edit({ type: 'removeStatblock', id: refused.id });
+      return withAnswer(this.teaching, { candidate: asked, verdict });
+    });
   }
 
-  /** The candidate asked about is a statblock, boxed as `part` (and the parts drawn after it). */
-  adjust(part: BoxPart): Promise<void> {
-    const candidate = this.asked();
-    return candidate ? this.change(() => withAnswer(this.teaching, { candidate, verdict: 'adjust', to: { parts: [part] } })) : Promise.resolve();
+  /** Teaching as it stood at another time, whose reading the Draft holds again where it held it then (`Moment.read`). */
+  restore({ teaching, read }: Pick<Moment, 'teaching' | 'read'>): void {
+    if (teaching === this.teaching) return;
+    this.reporting = null;
+    this.laid = read ? teaching : null;
+    this.keepTaught(teaching);
   }
 
   /**
@@ -109,27 +111,17 @@ export class BookTeacher {
    * `here` sets the value on its statblock where the step reaches it not (`HeldValues`), and counts in what the fix did.
    */
   fix(fix: FieldFix, here?: () => void): Promise<void> {
-    return this.change(() => ({ teaching: withFix(this.teaching, fix), growing: this.growing }), toldOf([fix]), here && (() => this.heldValues.hold(fix, here)));
-  }
-
-  /** `part` added to the statblock first, which the fix reached outside of; then the fix, on the statblock so grown. */
-  fixWithPart(fix: FieldFix, part: BoxPart): Promise<void> {
-    let grownFix = fix;
-    return this.change(() => {
-      const grown = withPartOf(this.teaching, fix.statblock, part);
-      grownFix = { ...fix, statblock: grown.statblock };
-      return { teaching: withFix(grown.teaching, grownFix), growing: null };
-    }, () => grownFix);
+    return this.change(fix.statblock, () => withFix(this.teaching, fix), toldOf([fix]), here && (() => this.heldValues.hold(fix, here)));
   }
 
   /** Several values fixed or confirmed at once (a statblock confirmed whole); its result is told as one fix's would be. */
   fixAll(fixes: readonly FieldFix[]): Promise<void> {
-    return this.change(() => ({ teaching: withFixes(this.teaching, fixes), growing: this.growing }), toldOf(fixes));
+    return this.change(fixes[0]?.statblock ?? null, () => withFixes(this.teaching, fixes), toldOf(fixes));
   }
 
   /** The fixes `drop` names taken back; the result of the last fix goes with them. */
   unfix(drop: (fix: FieldFix) => boolean): Promise<void> {
-    return this.change(() => ({ teaching: withoutFixes(this.teaching, drop), growing: this.growing }), null);
+    return this.change(null, () => withoutFixes(this.teaching, drop));
   }
 
   /** The changed statblocks of the last fix's result the user has now looked at lose their mark. */
@@ -169,19 +161,20 @@ export class BookTeacher {
       this.adopting = adopted;
     }
     this.counting = false;
+    this.laid = null;
     if (!this.quiet) this.ask();
     else if (this.running) this.again = true;
     else void this.run(true);
   }
 
-  async flush(): Promise<void> {
-    await Promise.all([this.autosave.flush(), this.besideSave.flush()]);
+  flush(): Promise<void> {
+    return this.loaded.then(() => this.file.flush());
   }
 
   /** The Book is forgotten: no step goes on and the record's files go. */
   async forget(): Promise<void> {
     this.stop.abort();
-    await Promise.all([this.autosave.remove(this.deps.sha256), this.besideSave.remove(this.deps.sha256)]);
+    await this.file.remove();
   }
 
   /** Resolves once the teaching it holds is written. */
@@ -195,42 +188,42 @@ export class BookTeacher {
     return nothingTaught(this.teaching) && this.deps.store.getState().teach.state.step === 0;
   }
 
-  private asked(): BoxedStatblock | null {
-    const candidate = askedCandidate(this.deps.store.getState().teach.state);
-    return candidate ? { parts: candidate.parts } : null;
+  /**
+   * One change to what is taught, `make`'s, about the statblock `about`: a step the user can go back, made at once
+   * where the Book's file is read, else once it is. `reported`: the fix whose result the step tells, `null` for none; the
+   * result told before goes with any change, so its Undo is never the next thing done's.
+   */
+  private change(about: BoxedStatblock | null, make: () => BookTeaching, reported: FieldFix | null = null, here?: () => void): Promise<void> {
+    const now = (): void => {
+      if (this.stop.signal.aborted) return;
+      this.deps.history.step(this.placeOf(about), () => {
+        if (reported) this.reportFrom = this.deps.store.getState().draft;
+        here?.();
+        const teaching = make();
+        this.reporting = reported;
+        if (teaching === this.teaching) this.deps.store.setState((state) => ({ teach: { ...state.teach, result: null } }));
+        else this.keepTaught(teaching);
+      });
+    };
+    // Not a step: what stood before it is not known.
+    if (!this.ready) return this.loaded.then(() => this.deps.history.quietly(now));
+    now();
+    return Promise.resolve();
   }
 
-  /** `reported`: the fix whose result the step tells, `null` for none; the result told before goes with any change, so its Undo is never the next thing done's. */
-  private async change(make: () => Taught, reported: FieldFix | (() => FieldFix) | null = null, here?: () => void): Promise<void> {
-    await this.loaded;
-    if (this.stop.signal.aborted) return;
-    if (reported) this.reportFrom = this.deps.store.getState().draft;
-    here?.();
-    const before = this.teaching;
-    const { teaching, growing } = make();
+  /** Where the statblock framed as `about` stands, and which of the Draft's it is. */
+  private placeOf(about: BoxedStatblock | null): StepPlace | null {
+    const page = about?.parts[0]?.page;
+    if (!about || page === undefined) return null;
+    return { page, statblockId: statblockAt(this.deps.store.getState().draft?.statblocks ?? [], about)?.id ?? null };
+  }
+
+  /** Takes `teaching` in place of what was taught, writes it, and reads the Book again through it. */
+  private keepTaught(teaching: BookTeaching): void {
     this.teaching = teaching;
-    this.growing = growing;
-    this.reporting = typeof reported === 'function' ? reported() : reported;
-    const fixes = teaching.fixes ?? [];
-    this.deps.store.setState((state) => ({ teach: { ...state.teach, drawing: drawnLast(teaching, growing), fixes, result: null } }));
-    if (teaching === before) return;
-    (this.held ? this.besideSave : this.autosave).schedule({ sha256: this.deps.sha256, teaching, unread: this.unread });
+    this.deps.store.setState((state) => ({ teach: { ...state.teach, fixes: teaching.fixes ?? [], result: null } }));
+    this.file.write(teaching);
     this.ask();
-  }
-
-  private keep(kept: KeptTeaching): void {
-    this.teaching = kept.teaching;
-    this.unread = kept.unread ?? [];
-  }
-
-  /** The Book's teaching file could not be read: it stays as it is, and teaching goes on from what was taught beside it before, if anything was. */
-  private async hold(why: unknown): Promise<void> {
-    this.held = true;
-    console.error('[Atlas Books] The teaching could not be read; what is taught now is saved beside it', why);
-    const { files, sha256 } = this.deps;
-    this.deps.notify(t('teach.held', { file: files.besidePath(sha256) }));
-    const beside = await files.readBeside(sha256).catch(() => null);
-    if (beside) this.keep(beside);
   }
 
   /** Tells the system whose reading was waited for whether it was laid. */
@@ -268,6 +261,8 @@ export class BookTeacher {
     let silent = quiet;
     try {
       do {
+        // What the user's same turn teaches besides goes into this step.
+        await Promise.resolve();
         this.again = false;
         silent &&= this.quiet;
         const { step } = this.deps.store.getState().teach.state;
@@ -277,9 +272,10 @@ export class BookTeacher {
           const reply = await this.deps.teach(teaching, this.stop.signal);
           if (this.stop.signal.aborted || this.again) continue;
           const before = (reporting && this.reportFrom) ?? this.deps.store.getState().draft;
-          if (!silent || !this.counting) {
+          if (this.laid !== teaching && (!silent || !this.counting)) {
             this.deps.edit({ type: 'teach', statblocks: reply.read.statblocks, template: reply.read.template, adopt: this.adopting !== null, pins: pinsOf(teaching) });
-            this.heldValues.settle(teaching, reply.fixes);
+            this.laid = teaching;
+            this.deps.history.quietly(() => this.heldValues.settle(teaching, reply.fixes));
             this.settle(true);
             if (reporting) this.report(reporting, teaching, reply, before);
           }
@@ -287,7 +283,7 @@ export class BookTeacher {
           this.send(silent ? { type: 'surveyed', next, settled, values: reply.values } : { type: 'read', step, found: candidates.length, next, settled, values: reply.values, fixes: reply.fixes });
         } catch (error: unknown) {
           if (this.stop.signal.aborted) continue;
-          this.heldValues.failed();
+          this.deps.history.quietly(() => this.heldValues.failed());
           this.settle(false);
           if (silent) console.error('[Atlas Books] The book could not be read again', error);
           else this.send({ type: 'failed', step, message: messageOf(error) });

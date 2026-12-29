@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ExtractionState } from '../../src/extract/extractionState';
-import { draftOf } from '../../src/scanJob/book/bookDraft';
 import type { ReadStatblock } from '../../src/scanJob/scanJobTypes';
 import type { BookTeaching } from '../../src/teach/bookTeaching';
 import type { BoxedStatblock } from '../../src/textReader/teach/boxes/boxTypes';
@@ -9,7 +8,7 @@ import type { TeachReply } from '../../src/worker/protocol';
 import { checks } from '../../src/ui/scan/book/checkQueue';
 import { makeExtraction, settled } from '../scanJob/scanJobFixtures';
 import { gate } from '../scanJob/scanBookSupport';
-import { bookPdf } from '../scanJob/scanFixtures';
+import { bookPdf, tickedDraftOf } from '../scanJob/scanFixtures';
 
 beforeAll(() => {
   vi.stubGlobal('window', globalThis);
@@ -34,7 +33,7 @@ const still = (state: ExtractionState): boolean => state.teach.state.phase.kind 
 
 describe('the count of what is left to check on a book nothing was taught', () => {
   it('holds from the opening what teaching will ask about, as after the first answer, and falls back once a fix is taken back', async () => {
-    const draft = draftOf(bookPdf(SHA, 'Bestiary.pdf', 10), FRAMES.map(read), { templateId: null, createMode: 'with', folder: 'Bestiary' });
+    const draft = tickedDraftOf(bookPdf(SHA, 'Bestiary.pdf', 10), FRAMES.map(read), { templateId: null, createMode: 'with', folder: 'Bestiary' });
     const { extraction } = makeExtraction([], 10, { draft, sha256: SHA, teach });
     const { teacher } = extraction;
     if (!teacher) throw new Error('A book with text is taught.');
@@ -56,7 +55,7 @@ describe('the count of what is left to check on a book nothing was taught', () =
 
 /** The two statblocks' book, nothing taught, read by `reads`. */
 function opened(reads: typeof teach = teach): ReturnType<typeof makeExtraction>['extraction'] {
-  const draft = draftOf(bookPdf(SHA, 'Bestiary.pdf', 10), FRAMES.map(read), { templateId: null, createMode: 'with', folder: 'Bestiary' });
+  const draft = tickedDraftOf(bookPdf(SHA, 'Bestiary.pdf', 10), FRAMES.map(read), { templateId: null, createMode: 'with', folder: 'Bestiary' });
   return makeExtraction([], 10, { draft, sha256: SHA, teach: reads }).extraction;
 }
 

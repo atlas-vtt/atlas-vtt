@@ -59,6 +59,8 @@ export class TokenWork {
   readonly book: ScanBook;
   // It teaches and recognises nothing: the parts of the book view it shares with an extraction read these.
   readonly teacher = null;
+  readonly frames = null;
+  readonly history = null;
   readonly recognition = null;
   readonly teaches = false;
   readonly teachesOverScan = false;

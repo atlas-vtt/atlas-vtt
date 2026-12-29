@@ -160,6 +160,7 @@ describe('a scan extraction\'s book and the vault', () => {
     const { extraction, vault } = makeExtraction([fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')], 8);
     extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
     await settled(extraction, (state) => state.step === 'book');
+    extraction.book.edit({ type: 'tickAll', included: true });
     await extraction.book.save();
     const before = extraction.store.getState().draft;
     vault.change('Elsewhere.md', '---\nhp: 1\n---\n');

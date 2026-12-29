@@ -23,31 +23,31 @@ describe('a scan extraction\'s book', () => {
     const { extraction } = makeExtraction(book, 8, { box });
     extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
     await settled(extraction, (state) => state.step === 'book');
-    const adding = extraction.book.addStatblock({ page: 3, rect: [300, 60, 560, 500] });
-    expect(extraction.store.getState().adding).toMatchObject([{ page: 3, rect: [300, 60, 560, 500] }]);
-    await vi.waitFor(() => expect(asked).toEqual([[3, [300, 60, 560, 500]]]));
+    const id = extraction.frames.box({ page: 3, rect: [320, 60, 560, 500] });
+    // There at once, to be shown and worked on while its box is read.
+    expect(extraction.store.getState().draft?.statblocks.find((statblock) => statblock.id === id)).toMatchObject({ included: true, fields: {}, doubts: [plainDoubt('box-not-read')] });
+    expect(extraction.store.getState().adding).toMatchObject([{ page: 3, rect: [320, 60, 560, 500] }]);
+    await vi.waitFor(() => expect(asked).toEqual([[3, [320, 60, 560, 500]]]));
     answer({ fields: { name: 'Gnoll', ac: 15 }, doubts: [] });
-    await adding;
-    const state = extraction.store.getState();
+    const state = await settled(extraction, (each) => each.adding.length === 0);
     expect(state.adding).toEqual([]);
     expect(state.draft?.statblocks.map((statblock) => statblock.fields.name)).toEqual(['Aboleth', 'Goblin', 'Gnoll', 'Ogre']);
     expect(state.draft?.statblocks[2]).toMatchObject({ id: 'added-1', included: true, doubts: [plainDoubt('added-by-hand')] });
   });
 
-  it('adds a drawn box it could not read with nothing filled in, and nothing once the extraction is gone', async () => {
+  it('says of a drawn box it could not read that nothing was, and of one the extraction went before it was read that it is not', async () => {
     const { extraction } = makeExtraction(book, 8, { box: () => Promise.reject(new Error('The recogniser failed.')) });
     extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
     await settled(extraction, (state) => state.step === 'book');
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await extraction.book.addStatblock({ page: 6, rect: [36, 72, 300, 400] });
-    expect(extraction.store.getState().draft?.statblocks.at(-1)).toMatchObject({ page: 6, fields: {}, doubts: [plainDoubt('added-by-hand'), plainDoubt('box-unread')] });
+    extraction.frames.box({ page: 6, rect: [36, 72, 300, 400] });
+    expect((await settled(extraction, (state) => state.adding.length === 0)).draft?.statblocks.at(-1)).toMatchObject({ page: 6, fields: {}, doubts: [plainDoubt('added-by-hand'), plainDoubt('box-unread')] });
     const closed = makeExtraction(book, 8, { box: () => new Promise(() => undefined) });
     closed.extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
     await settled(closed.extraction, (state) => state.step === 'book');
-    const adding = closed.extraction.book.addStatblock({ page: 6, rect: [36, 72, 300, 400] });
+    closed.extraction.frames.box({ page: 6, rect: [36, 72, 300, 400] });
     closed.extraction.dispose();
-    await adding;
-    expect(closed.extraction.store.getState().draft?.statblocks).toHaveLength(3);
+    expect((await settled(closed.extraction, (state) => state.adding.length === 0)).draft?.statblocks.at(-1)).toMatchObject({ page: 6, fields: {}, doubts: [plainDoubt('box-not-read')] });
   });
 
   it('saves art into Atlas\'s collection, names it on the saved screen, and takes the tokens back with the notes', async () => {
@@ -55,13 +55,14 @@ describe('a scan extraction\'s book', () => {
     const { extraction, vault } = makeExtraction(book, 8, { atlas: atlasWith({ tokens }) });
     extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
     await settled(extraction, (state) => state.step === 'book');
+    extraction.book.edit({ type: 'tickAll', included: true });
     extraction.book.edit({ type: 'chooseCollection', collectionId: 'c2' });
     extraction.book.edit({ type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: { page: 1, rect: [300, 80, 400, 180] } } });
     extraction.book.edit({ type: 'addToken', name: 'Cave bat', crop: { page: 2, rect: [0, 0, 64, 64] } });
     await extraction.book.save();
     const saved = extraction.store.getState();
     expect(saved.saving).toEqual({ kind: 'idle' });
-    expect(saved.summary).toEqual({ statblocks: 3, pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: { tokens: 2, collection: 'Deep dwellers' }, patched: 0, conflicts: 0, keptPictures: 0 });
+    expect(saved.summary).toEqual({ statblocks: 3, notes: ['Aboleth', 'Goblin', 'Ogre'].map((name) => ({ name, path: `Deep Dwellers/${name}.md` })), pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: { tokens: 2, collection: 'Deep dwellers' }, patched: 0, conflicts: 0, keptPictures: 0 });
     expect(tokens.made.map((token) => [token.collectionId, token.name, token.statblockPath])).toEqual([['c2', 'Aboleth', 'Deep Dwellers/Aboleth.md'], ['c2', 'Cave bat', undefined]]);
     expect(vault.files.get('Deep Dwellers/Aboleth.md')).toContain('image: Atlas/tokens/Aboleth 1.png');
     await extraction.book.undo();
@@ -77,6 +78,7 @@ describe('a scan extraction\'s book', () => {
     const { extraction } = makeExtraction(book, 8, { atlas: atlasWith({ tokens }) });
     extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
     await settled(extraction, (state) => state.step === 'book');
+    extraction.book.edit({ type: 'tickAll', included: true });
     extraction.book.edit({ type: 'chooseCollection', collectionId: 'c2' });
     extraction.book.edit({ type: 'setArt', id: 'statblock-1', art: { kind: 'crop', crop: { page: 1, rect: [300, 80, 400, 180] } } });
     await extraction.book.save();
@@ -86,7 +88,7 @@ describe('a scan extraction\'s book', () => {
     extraction.book.edit({ type: 'addToken', name: 'Cave bat', crop: { page: 2, rect: [0, 0, 64, 64] } });
     extraction.book.edit({ type: 'chooseScope', scope: 'tokens' });
     await extraction.book.save();
-    expect(extraction.store.getState().summary).toEqual({ statblocks: 0, pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: { tokens: 1, collection: 'Deep dwellers' }, patched: 0, conflicts: 0, keptPictures: 0 });
+    expect(extraction.store.getState().summary).toEqual({ statblocks: 0, notes: [], pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: { tokens: 1, collection: 'Deep dwellers' }, patched: 0, conflicts: 0, keptPictures: 0 });
     expect(tokens.made.map((token) => token.name)).toEqual(['Aboleth', 'Cave bat']);
   });
 });
