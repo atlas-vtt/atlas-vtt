@@ -2,11 +2,12 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { flattenReadingOrder } from '../../src/atlasModel/statblocks/model/treeQueries';
 import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftFile, parseDraft } from '../../src/scanJob/book/draftParse';
+import { makeTextBook } from '../fixtures/pdf/makeTextBook';
 import { textPages, fiveEBook } from '../scanJob/textBooks';
 import { makeExtraction, settled } from '../scanJob/scanJobFixtures';
 import { LateAnswers } from '../support/lateAnswers';
 import { acts, at, boxedBook, foundBook, go, keyOf, placeOf, read, statblock, values } from './flowSupport';
-import { readerOver, type OwnBook } from './ownBookSupport';
+import { boxAround, openedBook, readerOver, type OwnBook } from './ownBookSupport';
 
 /** What the user says of the words of a book, and types beside them, in whatever order. */
 
@@ -57,6 +58,24 @@ describe('a book of two layouts, each with a word of its own for the hit points'
     acts(own).said(second, { kind: 'role', role: 'hit-points', at: placeOf(second, keyOf(second, '21')) });
     await read(own);
     expect(values(own, 'hp')).toEqual([5, 21, 22, 8, 9, 10]);
+  });
+});
+
+describe('a word said of a statblock that was removed', () => {
+  it('still holds for the others, though nothing of the book is found by itself without its box', async () => {
+    const { bytes, drawn } = await makeTextBook({ fonts: { name: 'Quill-Bold', body: 'Quill-Regular', label: 'Quill-SemiBold' }, nameSize: 14, bodySize: 9, nameColour: { r: 0, g: 0, b: 0 } }, ['Reed Hag', 'Ash Crow', 'Mire Ox'].map((name, n) => ({ name, lines: [{ label: 'Shell', text: `${n + 5}` }, { label: 'Speed', text: `${30 + n} ft.` }] })));
+    const own = await openedBook(bytes);
+    await read(own);
+    const id = own.extraction.frames.box(at(boxAround(at(drawn, 0)).parts, 0)) ?? '';
+    await read(own);
+    const second = own.named('Ash Crow');
+    acts(own).typed(second, 'speed', '9 ft.');
+    const first = own.named('Reed Hag');
+    acts(own).said(first, { kind: 'role', role: 'armour', at: placeOf(first, 'shell') });
+    await read(own);
+    own.extraction.frames.remove(id);
+    await read(own);
+    expect(own.draft().statblocks.map(({ fields }) => [fields.name, fields.ac, fields.speed])).toEqual([['Ash Crow', 6, '9 ft.']]);
   });
 });
 

@@ -105,10 +105,12 @@ export function teachOwnBook(book: TeachingBook, teaching: OwnTeaching, own: Own
     const id = boxedId(candidate, teaching.boxes);
     return id === undefined ? { parts: candidate.parts } : teaching.held?.find((own) => own.id === id) ?? { id, parts: candidate.parts };
   }), ...held, ...kept.filter(isFree)];
+  // What was said of a statblock that is gone is still said of the others: it is read for them, and not shown.
+  const corrections = teaching.corrections ?? [];
+  const spoken = corrections.reduce((all, { statblock, correction: { at } }) => (at && holds(statblock, at) && !all.some((frame) => holds(frame, at)) ? [...all, { parts: statblock.parts }] : all), frames);
   // Whichever of them the user worked on, the same frames are read in one order, and so alike.
-  const order = [...frames.keys()].sort((a, b) => bookOrder(frames[a] ?? { parts: [] }, frames[b] ?? { parts: [] }));
-  const sorted = order.flatMap((at) => frames[at] ?? []);
-  const made = readFrames(book, sorted, own, placed(teaching.corrections ?? [], sorted));
+  const sorted = [...spoken].sort(bookOrder);
+  const made = readFrames(book, sorted, own, placed(corrections, sorted));
   const read = frames.flatMap((frame) => made.statblocks[sorted.indexOf(frame)] ?? []);
   const named = read.map((statblock, at): ReadStatblock => {
     const of = held[at - candidates.length]?.id;
