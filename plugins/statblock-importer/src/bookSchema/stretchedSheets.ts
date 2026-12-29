@@ -77,8 +77,10 @@ class Sheet {
       const [before, next] = [rows[at - 1]?.home, rows[at + 1]];
       if (row.home === null) return row;
       const [home, under] = [this.homes.get(row.home), this.under.get(row.home)];
-      const loose = !home ? next?.home !== null // The heading of the slot behind it.
-        : home.kind === 'heading' ? next === undefined || (next.home ?? slotId(home.id)) !== under
+      // The heading of the slot behind it: a table shows none.
+      const heads = next !== undefined && !isTable(next.unit);
+      const loose = !home ? !heads || next.home !== null
+        : home.kind === 'heading' ? !heads || (next.home ?? slotId(home.id)) !== under
           // Its value would show a heading that went into a stretch.
           : [...this.under].some(([heading, shows]) => shows === row.home && heading !== before && printed.has(heading));
       return loose ? { home: null, unit: { ...row.unit, field: null } } : row;

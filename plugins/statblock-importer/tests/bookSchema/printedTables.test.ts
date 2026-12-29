@@ -3,6 +3,8 @@ import type { StatblockTemplate } from '../../src/atlasModel/statblocks/model/te
 import { fieldsShownBy, flattenReadingOrder } from '../../src/atlasModel/statblocks/model/treeQueries';
 import type { FrameCorrection, PrintedPlace } from '../../src/bookSchema/schemaTypes';
 import { schemaReader } from '../../src/bookSchema/bookSchema';
+import { sheetTexts } from '../../src/bookSchema/sheetWords';
+import { asAtlasFile } from '../../src/ownSchema/tokenFields';
 import type { DrawnOf } from '../../src/bookSchema/corrections/drawnSigns';
 import type { Rect } from '../../src/geometry/rect';
 import { readBySchema, type OwnRead } from '../../src/ownSchema/readBySchema';
@@ -45,6 +47,13 @@ const fieldOf = ({ schema, statblocks }: OwnRead, value: unknown): StatblockTemp
   return schema.templates.find(({ id }) => id === own?.templateId)?.fields.find((field) => field.key === key);
 };
 
+/** All a reader sees of that statblock on its sheet. */
+function shownText({ schema, statblocks }: OwnRead): string {
+  const own = statblocks[5];
+  const template = schema.templates.find(({ id }) => id === own?.templateId);
+  return template ? sheetTexts(asAtlasFile(template), own?.fields ?? {}).join('\n') : '';
+}
+
 /** Names in two lines over large numbers, and under each first number what it is of. */
 const SCORES: readonly Set[] = [
   { x: X, y: 80, runs: [bold('SCORES')] },
@@ -62,6 +71,13 @@ describe('a stretch as printed whose lines share columns', () => {
     const read = readWith(SCORES, [area(X - 5, 76, X + 200, 190)]);
     expect(shown(read)).toEqual(['SCORES', SCORED]);
     expect(fieldOf(read, SCORED)).toMatchObject({ type: 'scores' });
+  });
+
+  it('leaves a heading over it that the statblock was read with on the sheet', () => {
+    const lines = [{ x: X, y: 190, runs: [bold('ACTIONS', { color: 0x800000 })] }, ...BLOWS];
+    expect(shownText(readWith(lines, []))).toContain('ACTIONS');
+    expect(shownText(readWith(lines, [area(X - 5, 186, X + 200, 250)]))).toContain('ACTIONS');
+    expect(shownText(readWith(lines, [area(X - 5, 205, X + 200, 250)]))).toContain('ACTIONS');
   });
 
   it('keeps an empty cell empty', () => {
