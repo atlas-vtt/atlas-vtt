@@ -1,3 +1,5 @@
+import { LAMP_HEIGHT, SUN_FALL } from './lamps';
+
 /**
  * A token seen from an eye over the middle of the view: its ring stands on the map with its top on the footprint, its
  * background lies sunk in the opening, and its art is one bent sheet that rises from under the ring to over it where it
@@ -32,6 +34,8 @@ in vec2 aUV;
 out vec2 vAt;
 flat out vec2 vLean;
 flat out vec2 vFall;
+flat out vec2 vSun;
+flat out vec4 vLamps;
 
 uniform mat3 uProjectionMatrix;
 uniform mat3 uWorldTransformMatrix;
@@ -41,8 +45,10 @@ uniform float uRadius;
 
 const float SEE = ${glsl(RELIEF.see)};
 const float MOST = ${glsl(RELIEF.most)};
-/** The light falls from the top left of the screen, however the token is turned. */
-const vec2 FALL = vec2(0.6, 0.8);
+/** The way shadows fall and the light from nowhere does, and where two lights stand, along the map: the same however the token is turned. */
+uniform vec2 uFall;
+uniform vec4 uLamps;
+const vec2 SUN = vec2(${glsl(SUN_FALL[0])}, ${glsl(SUN_FALL[1])});
 
 void main() {
   gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
@@ -51,7 +57,9 @@ void main() {
   mat2 turn = mat2(normalize(uTransformMatrix[0].xy), normalize(uTransformMatrix[1].xy));
   vec2 lean = from * turn * SEE;
   vLean = lean / sqrt(1.0 + dot(lean, lean) / (MOST * MOST));
-  vFall = FALL * turn;
+  vFall = uFall * turn;
+  vSun = SUN * turn;
+  vLamps = vec4(uLamps.xy * turn, uLamps.zw * turn);
 }`;
 
 export const DEPTH_FRAGMENT = `#version 300 es
@@ -60,6 +68,8 @@ precision highp sampler2D;
 in vec2 vAt;
 flat in vec2 vLean;
 flat in vec2 vFall;
+flat in vec2 vSun;
+flat in vec4 vLamps;
 out vec4 finalColor;
 
 uniform sampler2D uArt;
@@ -90,8 +100,13 @@ uniform vec2 uLod;
 uniform float uThick;
 uniform vec3 uRingTint;
 uniform vec3 uBackTint;
+/** The shares of the light from nowhere and of the two lights, and the lights' hues. */
+uniform vec3 uShares;
+uniform vec3 uHueA;
+uniform vec3 uHueB;
 uniform vec4 uColor;
 
+const float LAMP_HEIGHT = ${glsl(LAMP_HEIGHT)};
 const float LOW = ${glsl(RELIEF.low)};
 const float HIGH = ${glsl(RELIEF.high)};
 const float FLOOR = ${glsl(FLOOR)};
@@ -101,6 +116,8 @@ const float STAND = 0.26;
 const float BODY = ${glsl(RELIEF.body)};
 /** The shade of the ring's rim in its opening: warm, so what lies there keeps its colour. */
 const vec3 SHADE = vec3(0.30, 0.34, 0.36);
+/** How much stronger than daylight a lamp shapes what it falls on. */
+const float LAMP = 2.0;
 const int SLICES = 12;
 const vec2 SOFT = vec2(-0.03, 0.03);
 
@@ -120,8 +137,11 @@ vec2 dx;
 vec2 dy;
 float pixel;
 
-/** The light and dark of the art, a little blurred, and never finer than the screen shows it. */
-float toneAt(vec2 uv) { return dot(textureLod(uArt, uv, uLod.x + max(1.0, log2(pixel * 128.0))), vec4(0.24, 0.40, 0.11, 0.25)); }
+/** The light and dark of the art, blurred by soft steps of its smaller copies, and never finer than the screen shows it. */
+float toneAt(vec2 uv, float soft) { return dot(textureLod(uArt, uv, uLod.x + max(soft, log2(pixel * 128.0))), vec4(0.24, 0.40, 0.11, 0.25)); }
+
+/** The way a light at lamp falls on p along the token, the shorter the more it falls from above. */
+vec2 fallOf(vec2 lamp, vec2 p) { vec2 away = p - lamp; return away / length(vec3(away, LAMP_HEIGHT)); }
 
 /** How far around the token p lies from the slice's middle: 0 in it, 1 well past its ends. */
 float past(vec2 p, float inner, float outer) {
@@ -149,6 +169,34 @@ float freed(vec2 p) {
   return 1.0 - past(p, -3.0, 0.0);
 }
 
+/**
+ * How much lighter or darker light falling along fall makes the art at p: by the bend of its body, read over more than
+ * a cell of its heights or their grid would show, and finely by its own light and dark, as ink and paint catch it.
+ */
+float shapeAt(vec2 p, vec2 uv, vec2 fall, float strength) {
+  float reach = 0.03 * max(uArtBox.z, uArtBox.w);
+  float bend = (bodyAt(p + fall * reach) - bodyAt(p - fall * reach)) * BODY * (HIGH - LOW) / (2.0 * reach);
+  vec2 lit = fall * 0.012 / uArtBox.zw;
+  float grain = toneAt(uv + lit, 1.0) - toneAt(uv - lit, 1.0);
+  return clamp(bend * 0.45 * strength, -0.12 * strength, 0.14 * strength) + clamp(grain * 0.55 * strength, -0.10 * strength, 0.16 * strength);
+}
+
+/**
+ * How a lamp at lamp shapes the art at p: as daylight does and stronger, and by what daylight leaves out: the forms painted
+ * between outline and ink, and the side of the whole figure that is nearer to it. Its light has its hue, its shade none.
+ */
+vec3 lampGain(vec2 p, vec2 uv, vec2 lamp, vec3 hue) {
+  vec2 fall = fallOf(lamp, p);
+  vec2 lit = fall * 0.045 / uArtBox.zw;
+  float forms = clamp((toneAt(uv + lit, 3.2) - toneAt(uv - lit, 3.2)) * 0.9, -0.22, 0.26);
+  float shape = shapeAt(p, uv, fall, LAMP) + forms - 0.34 * dot(fall, p);
+  return shape > 0.0 ? shape * mix(vec3(1.0), hue * 1.5, 0.6) : vec3(max(shape, -0.6));
+}
+
+/** What a lamp adds to a ring's edge or wall that faces out, a unit vector. */
+vec3 catches(vec2 facing, vec2 p, vec2 lamp, vec3 hue) { return max(0.0, -dot(facing, fallOf(lamp, p))) * mix(vec3(1.0), hue * 1.5, 0.75); }
+vec3 lampsOn(vec2 facing, vec2 p) { return catches(facing, p, vLamps.xy, uHueA) * uShares.y + catches(facing, p, vLamps.zw, uHueB) * uShares.z; }
+
 /** How much of the art at p, seen here, lies over the ring: further in there is no ring for it to lie over. A painted mask is meant as painted. */
 float slice(vec2 p) {
   if (uHas.x < 0.5) return 1.0;
@@ -162,12 +210,27 @@ vec4 ringAt(vec2 p) {
   vec2 edge = pixel / uRingBox.zw;
   vec2 at = within(uRingBox, p);
   vec4 ring = textureGrad(uRing, at, rx, ry) * inside(at, edge);
+  bool lamps = uShares.y + uShares.z > 0.0;
+  if (lamps && ring.a > 0.0) {
+    // The rounded edges of its top, where its blurred outline falls off, catch a lamp on the side that faces it.
+    vec2 e = vec2(0.03, 0.0);
+    float l = uLod.y + 1.5;
+    vec2 off = vec2(softAlpha(uRing, uRingBox, p - e.xy, l) - softAlpha(uRing, uRingBox, p + e.xy, l), softAlpha(uRing, uRingBox, p - e.yx, l) - softAlpha(uRing, uRingBox, p + e.yx, l));
+    float much = min(length(off), 1.0);
+    if (much > 0.001) ring.rgb = min(ring.rgb * (1.0 + 1.5 * much * lampsOn(off / length(off), p)), vec3(ring.a));
+  }
   // A wall thinner than a pixel comes in with its width, so a pan never makes it appear at once.
   float shown = smoothstep(0.0, 1.0, length(vLean) * WALL / pixel);
   if (ring.a > 0.996 || shown <= 0.0) return ring;
   vec4 tone = textureLod(uRing, within(uRingBox, p + 0.5 * WALL * vLean), uLod.y + 3.0);
-  // Seen past the middle the way the light falls, a token shows the walls that face the light.
-  vec3 side = min(tone.rgb / max(tone.a, 0.05) * clamp(1.0 + 0.9 * dot(vLean, vFall), 0.6, 1.4), 1.0);
+  // Seen past the middle the way the light falls, a token shows the walls that face the light: outer ones face away from its middle, inner ones toward it.
+  vec3 light = vec3(clamp(1.0 + 0.9 * dot(vLean, vSun), 0.6, 1.4) * uShares.x + 0.75 * (1.0 - uShares.x));
+  if (lamps) {
+    vec2 from = p - uRim.xy;
+    float far = max(length(from), 1e-4);
+    light += 1.3 * lampsOn(from / far * (far > uRim.z * 1.08 ? 1.0 : -1.0), p);
+  }
+  vec3 side = min(tone.rgb / max(tone.a, 0.05) * light, 1.0);
   for (int i = 1; i <= SLICES; i++) {
     float down = float(i) / float(SLICES);
     at = within(uRingBox, p + down * WALL * vLean);
@@ -191,12 +254,11 @@ void main() {
 
   vec2 uv = within(uArtBox, p);
   vec4 art = texture(uArt, uv) * inside(uv, pixel / uArtBox.zw);
-  // Lit by the bend of the body, read over more than a cell of its heights or their grid would show, and finely by the art's own light and dark.
-  float reach = 0.03 * max(uArtBox.z, uArtBox.w);
-  float bend = (bodyAt(p + vFall * reach) - bodyAt(p - vFall * reach)) * BODY * (HIGH - LOW) / (2.0 * reach);
-  vec2 lit = vFall * 0.012 / uArtBox.zw;
-  float grain = toneAt(uv + lit) - toneAt(uv - lit);
-  art.rgb = min(art.rgb * (1.0 + clamp(bend * 0.45, -0.12, 0.14) + clamp(grain * 0.55, -0.10, 0.16)), vec3(art.a));
+  // Shaped by each light by its share, and by the strength of a light close by, which paints its side in its hue.
+  vec3 gain = vec3(shapeAt(p, uv, vSun, 1.0) * uShares.x);
+  if (uShares.y > 0.0) gain += lampGain(p, uv, vLamps.xy, uHueA) * uShares.y;
+  if (uShares.z > 0.0) gain += lampGain(p, uv, vLamps.zw, uHueB) * uShares.z;
+  art.rgb = min(art.rgb * (1.0 + gain), vec3(art.a));
 
   float hole = uOpening.z > 0.0
     ? 1.0 - smoothstep(-pixel, pixel, length(vAt - uOpening.xy) - uOpening.z)

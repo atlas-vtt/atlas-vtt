@@ -2,8 +2,11 @@ import { ColorMatrixFilter, Container } from 'pixi.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { composedPictureCount } from '../../src/app/pixi/token-renderer/look/composedPictures';
 import { seenFromAbove } from '../../src/app/pixi/token-renderer/look/depth/eye';
+import type { EngineLight } from '../../src/app/pixi/lighting/engine/types';
+import { lightTokens } from '../../src/app/pixi/token-renderer/look/depth/sceneLights';
+import { DEFAULT_SCENE_LIGHTING } from '../../src/app/types/lightingTypes';
 import { LOOK_BEHIND_LABEL } from '../../src/app/pixi/token-renderer/look/lookParts';
-import { depthLook as look, DepthView, isBlue, isGreen, isRed, redRing, type Pixels } from '../helpers/depthView';
+import { depthLook as look, DepthView, isBlue, isGreen, isRed, redRing, type Pixels, type Rgb } from '../helpers/depthView';
 import { IRON_RING_ID, shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 import { ownRing, picture } from '../helpers/lookFixtures';
 
@@ -11,6 +14,8 @@ import { ownRing, picture } from '../helpers/lookFixtures';
 
 const view = new DepthView();
 const hasRing = (pixel: Pixels): boolean => isRed(pixel(0, -85));
+/** Its ring and its whole art are there: the bar comes over the ring on the right and past it. */
+const isWhole = (pixel: Pixels): boolean => hasRing(pixel) && isGreen(pixel(105, 0));
 
 /** How far right of the centre the green bar still shows. */
 const reach = (pixel: Pixels): number => {
@@ -38,11 +43,11 @@ afterEach(() => view.end());
 
 describe('a token drawn with depth', () => {
   it('lies in the middle of the view as the flat one does, art over the ring only in its slice', async () => {
-    const flat = await view.token('flat', look({ depth: false }), hasRing);
+    const flat = await view.token('flat', look({ depth: false }), isWhole);
     const before = view.at(400, 400);
     const [flatReach, flatTop] = [reach(before), top(before)];
     flat.visible = false;
-    await view.token('deep', look(), hasRing);
+    await view.token('deep', look(), isWhole);
     const middle = view.at(400, 400);
     expect(Math.abs(reach(middle) - flatReach)).toBeLessThanOrEqual(2);
     expect(Math.abs(top(middle) - flatTop)).toBeLessThanOrEqual(1);
@@ -53,7 +58,7 @@ describe('a token drawn with depth', () => {
   });
 
   it('brings its art out away from the middle of the view, the ring staying on the footprint', async () => {
-    await view.token('deep', look(), hasRing);
+    await view.token('deep', look(), isWhole);
     const middle = view.at(400, 400);
     const right = view.at(600, 400);
     const left = view.at(200, 400);
@@ -75,7 +80,7 @@ describe('a token drawn with depth', () => {
   });
 
   it('keeps its lean under a filter, as a downed token\'s grey', async () => {
-    const deep = await view.token('deep', look(), hasRing);
+    const deep = await view.token('deep', look(), isWhole);
     const without = reach(view.at(600, 400));
     const layer = deep.getChildByLabel(LOOK_BEHIND_LABEL)!;
     layer.filters = [new ColorMatrixFilter()];
@@ -84,7 +89,7 @@ describe('a token drawn with depth', () => {
   });
 
   it('is seen from the middle of each picture drawn of it, however sharp', async () => {
-    await view.token('deep', look(), hasRing);
+    await view.token('deep', look(), isWhole);
     const main = reach(view.at(600, 400));
     // The player window's frame of the same world, wider: the token lies in its middle.
     expect(reach(view.at(600, 400, { width: 1200 }))).toBeLessThan(main - 5);
@@ -93,7 +98,7 @@ describe('a token drawn with depth', () => {
   });
 
   it('shows no lean in a picture kept while the view pans over it, as of a floor below', async () => {
-    const deep = await view.token('deep', look(), hasRing);
+    const deep = await view.token('deep', look(), isWhole);
     const middle = reach(view.at(400, 400));
     expect(reach(view.at(600, 400))).toBeGreaterThan(middle);
     const kept = new Container({ isRenderGroup: true });
@@ -229,7 +234,7 @@ describe('a token drawn with depth', () => {
   });
 
   it('lies in a thumbnail of the scene as the thumbnail shows it, wherever the view is', async () => {
-    await view.token('deep', look(), hasRing);
+    await view.token('deep', look(), isWhole);
     const seen = [[0, 0], [3000, 0]].map(([x, y]) => {
       const texture = view.thumbnail(x!, y!);
       const { pixels, width } = view.renderer.extract.pixels({ target: texture });
@@ -250,14 +255,14 @@ describe('a token drawn with depth', () => {
   });
 
   it('keeps the colour of art that rises over the ring all the way out', async () => {
-    await view.token('risen', look(), hasRing);
+    await view.token('risen', look(), isWhole);
     const pixel = view.at(600, 400);
     const along = Array.from({ length: 60 }, (_, i) => pixel(40 + i, 0)[1]);
     expect(Math.min(...along)).toBeGreaterThan(Math.max(...along) - 25);
   });
 
   it('loses nothing of its art where a scene\'s rings are larger', async () => {
-    const group = await view.token('large', look(), hasRing);
+    const group = await view.token('large', look(), isWhole);
     view.factory.createTokenRing(group, null, group.tokenSize * 1.5);
     const pixel = view.at(400, 400);
     expect(Array.from({ length: 100 }, (_, dx) => isGreen(pixel(dx, 0)))).not.toContain(false);
@@ -271,5 +276,33 @@ describe('a token drawn with depth', () => {
     view.looks.files.set('mask.png', picture(256, 256, (context) => context.fillRect(0, 0, 256, 256)));
     await view.token('painted', look({ over: { kind: 'mask', mask: { kind: 'vault', path: 'mask.png' } } }), (pixel) => hasRing(pixel) && isGreen(pixel(85, 0)));
     expect(isGreen(view.at(400, 400)(25, 0))).toBe(true);
+  });
+
+  it('is lit from where a lamp of the scene stands, in its colour, its shadow on the other side', async () => {
+    view.looks.files.set('disc.png', picture(256, 256, (context) => {
+      context.fillStyle = '#808080';
+      context.beginPath();
+      context.arc(128, 128, 60, 0, Math.PI * 2);
+      context.fill();
+    }));
+    await view.token('lit', look({ over: null, background: { kind: 'colour', colour: '#ffffff' }, art: { picture: { kind: 'vault', path: 'disc.png' }, scale: 1.2, x: 0, y: 0 } }), (pixel) => hasRing(pixel) && pixel(0, 0)[1] < 160);
+    const day = view.at(400, 400);
+    const lamp = (x: number): EngineLight => ({ key: 'lamp', x, y: 0, bright: 600, dim: 900, flame: 10, color: [1, 0.3, 0.05], intensity: 1, animation: 'none' });
+    const sides: { left: Rgb; right: Rgb; shadeLeft: number; shadeRight: number }[] = [];
+    for (const x of [-300, 300]) {
+      lightTokens(view.tokens, [lamp(x)], { ...DEFAULT_SCENE_LIGHTING, ambient: 0 });
+      const pixel = view.at(400, 400);
+      sides.push({ left: pixel(-38, 0), right: pixel(38, 0), shadeLeft: pixel(-60, 0)[1], shadeRight: pixel(60, 0)[1] });
+    }
+    const [fromLeft, fromRight] = sides;
+    expect(fromLeft!.left[0]).toBeGreaterThan(fromLeft!.right[0] + 40);
+    expect(fromRight!.right[0]).toBeGreaterThan(fromRight!.left[0] + 40);
+    // Lit in orange: more red than blue than in daylight, where the disc is grey.
+    expect(fromLeft!.left[0] - fromLeft!.left[2]).toBeGreaterThan(15);
+    expect(fromLeft!.shadeRight).toBeLessThan(fromLeft!.shadeLeft);
+    expect(fromRight!.shadeLeft).toBeLessThan(fromRight!.shadeRight);
+    lightTokens(view.tokens, null);
+    const again = view.at(400, 400);
+    for (const dx of [-60, -38, 0, 38, 60]) expect(again(dx, 0)).toEqual(day(dx, 0));
   });
 });

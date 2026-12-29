@@ -7,6 +7,7 @@ import type { DrawnPart } from '../lookParts';
 import { bodyOf } from './bodyTexture';
 import { DEPTH_FRAGMENT, DEPTH_VERTEX, FULL_WIDTH } from './depthShader';
 import { eyeOver } from './eye';
+import { LampUniforms } from './lampUniforms';
 
 /** The parts of a token that lie at depths of their own, as `layOutLook` places them. */
 export interface DepthParts {
@@ -69,7 +70,9 @@ export function depthPart(parts: DepthParts): DrawnPart {
   program ??= GlProgram.from({ vertex: DEPTH_VERTEX, fragment: DEPTH_FRAGMENT, name: 'atlas-token-depth', preferredFragmentPrecision: HIGHP });
   const source = (texture: Texture | null | undefined): TextureSource => (texture ?? Texture.WHITE).source;
   const none = { x: -radius, y: -radius, width: radius * 2, height: radius * 2 };
+  const light = new LampUniforms(radius);
   const resources: Record<string, UniformGroup | TextureSource> = {
+    light: light.group,
     depth: new UniformGroup({
       uRadius: { value: radius, type: 'f32' },
       uArtBox: scaled(art.box),
@@ -111,6 +114,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
     const eye = eyeOver(root);
     eye.look(renderer);
     if (shader.resources.eye !== eye.group) shader.resources.eye = eye.group;
+    light.follow(mesh, root);
   };
   return { view: mesh, x: 0, y: 0 };
 }
