@@ -166,6 +166,12 @@ describe('useCardDepthLean', () => {
     expect(portrait.classList.contains('atlas-token-portrait--depth-settling')).toBe(false);
     expect(portrait.style.getPropertyValue('--atlas-depth-x')).toBe('0');
 
+    // So does a finger put down where a mouse had been.
+    card.dispatchEvent(pointer('pointermove', { pointerType: 'mouse', buttons: 0, clientX: 200, clientY: 100 }));
+    frames.shift()!(0);
+    card.dispatchEvent(pointer('pointerdown', { pointerType: 'touch', buttons: 1 }));
+    expect(portrait.style.getPropertyValue('--atlas-depth-x')).toBe('0');
+
     // Reduced motion blocks leaning.
     view.unmount();
     mockMatchMedia(true);

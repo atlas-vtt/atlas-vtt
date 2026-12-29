@@ -150,6 +150,8 @@ export function drawPortraitDepth(
   const artHeight = !ring ? DEPTH_HEIGHTS.unframed : over ? DEPTH_HEIGHTS.over : DEPTH_HEIGHTS.cropped;
   const style: Record<string, string> = {
     '--atlas-depth-back-shift': `${number(backHeight * radiusCqi)}cqi`,
+    // Larger by as much as it moves at most, so its edge never comes away from the ring's.
+    ...(backPart && { '--atlas-depth-overscan': number((Math.abs(backHeight) * RELIEF.see) / Math.min(backPart.box.width, backPart.box.height)) }),
     '--atlas-depth-art-shift': `${number(artHeight * radiusCqi)}cqi`,
     // A picture (a vellum) mostly has the art's shadow painted on it already.
     '--atlas-depth-shade': !ring ? '0.32' : background?.kind === 'picture' ? '0.12' : '0.24',

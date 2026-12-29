@@ -78,7 +78,9 @@ uniform vec4 uShapeBox;
 uniform vec3 uRim;
 /** The radius around the rim's middle within which the ring's picture is known to be clear. */
 uniform float uClear;
-/** The slice the art comes over the ring in: its middle and width in degrees; and 1 where a picture (uSlice, over the art's box) says what of it does. */
+/** The radius the ring's inner edge has at the scene's usual ring size, or now where that is less: the art is cut there, so by there it must have come over the ring. */
+uniform float uMeets;
+/** The slice the art comes over the ring in: its middle and width in degrees; and 1 where a picture (uSlice, over the art's box) says what of it does, 2 where that is painted by hand. */
 uniform vec3 uArc;
 /** 1 where there is a ring, where there is a background; and how dark the art's shade on that is. */
 uniform vec3 uHas;
@@ -147,8 +149,11 @@ float freed(vec2 p) {
   return 1.0 - past(p, -3.0, 0.0);
 }
 
-/** How much of the art at p, seen here, lies over the ring. Further in there is no ring for it to lie over. */
-float slice(vec2 p) { return uHas.x < 0.5 ? 1.0 : smoothstep(0.80, 0.92, length(vAt - uRim.xy) / uRim.z) * freed(p); }
+/** How much of the art at p, seen here, lies over the ring: further in there is no ring for it to lie over. A painted mask is meant as painted. */
+float slice(vec2 p) {
+  if (uHas.x < 0.5) return 1.0;
+  return freed(p) * (uArc.z > 1.5 ? 1.0 : smoothstep(0.80, 0.92, length(vAt - uRim.xy) / uMeets));
+}
 
 /** The ring as it stands at p, slices of it down from its top making its wall in its own colour without its grain. */
 vec4 ringAt(vec2 p) {

@@ -255,4 +255,21 @@ describe('a token drawn with depth', () => {
     const along = Array.from({ length: 60 }, (_, i) => pixel(40 + i, 0)[1]);
     expect(Math.min(...along)).toBeGreaterThan(Math.max(...along) - 25);
   });
+
+  it('loses nothing of its art where a scene\'s rings are larger', async () => {
+    const group = await view.token('large', look(), hasRing);
+    view.factory.createTokenRing(group, null, group.tokenSize * 1.5);
+    const pixel = view.at(400, 400);
+    expect(Array.from({ length: 100 }, (_, dx) => isGreen(pixel(dx, 0)))).not.toContain(false);
+  });
+
+  it('shows all that a painted mask lifts over the ring, inside its opening too', async () => {
+    view.looks.files.set('ring.png', redRing(1, (context) => {
+      context.fillStyle = '#ff0000';
+      context.fillRect(150, 118, 20, 20);
+    }));
+    view.looks.files.set('mask.png', picture(256, 256, (context) => context.fillRect(0, 0, 256, 256)));
+    await view.token('painted', look({ over: { kind: 'mask', mask: { kind: 'vault', path: 'mask.png' } } }), (pixel) => hasRing(pixel) && isGreen(pixel(85, 0)));
+    expect(isGreen(view.at(400, 400)(25, 0))).toBe(true);
+  });
 });

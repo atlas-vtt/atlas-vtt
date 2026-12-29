@@ -13,12 +13,12 @@ type OverPart = Extract<LookLayout['parts'][number], { part: 'over' }>;
 function overOf(laid: OverPart, at: PartInputs): DepthParts['over'] {
   if (laid.cut === 'mask') {
     const picture = overFill(at, 'mask', laid.box);
-    return picture && { at: 0, width: 360, picture };
+    return picture && { at: 0, width: 360, picture, painted: true };
   }
   const { arc } = laid.cut;
   // From the middle on: how near the ring the art may lie over it goes by where it is seen, which only the shader knows.
   const cut = { arc, none: 0, full: Math.max(laid.box.width, laid.box.height) * 1e-3 };
-  return { at: arc.at, width: arc.width, picture: arc.erasures?.length ? overFill(at, cut, laid.box) : null };
+  return { at: arc.at, width: arc.width, picture: arc.erasures?.length ? overFill(at, cut, laid.box) : null, painted: false };
 }
 
 /** The parts of `layout` that lie at depths of their own; null while the ring or the art is not there. */
@@ -40,7 +40,7 @@ function partsOf(layout: LookLayout, at: PartInputs, moves: boolean): DepthParts
   const ring = look.ring && ringTexture && box
     ? {
       texture: ringTexture, box, tint: at.tint, clear: look.ring.builtIn,
-      rim: { x: box.x + half * (1 + look.ring.opening.x), y: box.y + box.height / 2 + half * look.ring.opening.y, radius: half * look.ring.opening.radius },
+      rim: { x: box.x + half * (1 + look.ring.opening.x), y: box.y + box.height / 2 + half * look.ring.opening.y, radius: half * look.ring.opening.radius, meets: (half * look.ring.opening.radius) / Math.max(1, at.ringScale) },
     }
     : null;
 

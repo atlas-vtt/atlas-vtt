@@ -83,10 +83,7 @@ export function useCardDepthLean(portrait: HTMLElement | null, enabled: boolean)
       if (!raf) raf = window.requestAnimationFrame(apply);
     };
 
-    const onDown = (event: PointerEvent): void => {
-      if (event.pointerType === 'touch') return;
-      reset(false);
-    };
+    const onDown = (): void => reset(false);
 
     const onLeave = (): void => reset(true);
     const onMotionChange = (): void => { if (reduced?.matches) reset(false); };

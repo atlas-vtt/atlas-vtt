@@ -17,13 +17,13 @@ export interface DepthParts {
   readonly moves: boolean;
   /** `shade`: how dark the art's shadow on it is, less where one is painted on it already. */
   readonly back: (Placed & { readonly tint: number; readonly shade: number }) | null;
-  /** The ring, the circle its inner edge follows around (`x`, `y`), and whether nothing of it lies inside that. */
-  readonly ring: (Placed & { readonly tint: number; readonly rim: { readonly x: number; readonly y: number; readonly radius: number }; readonly clear: boolean }) | null;
+  /** The ring, the circle its inner edge follows around (`x`, `y`), the radius the art meets it at (`uMeets`), and whether nothing of it lies inside that. */
+  readonly ring: (Placed & { readonly tint: number; readonly rim: { readonly x: number; readonly y: number; readonly radius: number; readonly meets: number }; readonly clear: boolean }) | null;
   /** What cuts the art and the background; `shape` is the picture of a clip that is a box. */
   readonly clip: LookClip;
   readonly shape: Texture | null;
   /** Where the art comes over the ring, null for nowhere: a slice, and where that is not all of it a picture over the art's box, opaque where it does. */
-  readonly over: { readonly at: number; readonly width: number; readonly picture: Texture | null } | null;
+  readonly over: { readonly at: number; readonly width: number; readonly picture: Texture | null; readonly painted: boolean } | null;
 }
 
 export const DEPTH_PART_LABEL = 'tokenDepth';
@@ -65,7 +65,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
   const { radius, art, back, ring, clip, shape, over, moves } = parts;
   const scaled = ({ x, y, width, height }: LookBox): ReturnType<typeof vector> => vector(x / radius, y / radius, width / radius, height / radius);
   const disc = clip && 'radius' in clip ? clip.radius : clip ? 0 : radius;
-  const rim = ring?.rim ?? { x: 0, y: 0, radius };
+  const rim = ring?.rim ?? { x: 0, y: 0, radius, meets: radius };
   program ??= GlProgram.from({ vertex: DEPTH_VERTEX, fragment: DEPTH_FRAGMENT, name: 'atlas-token-depth', preferredFragmentPrecision: HIGHP });
   const source = (texture: Texture | null | undefined): TextureSource => (texture ?? Texture.WHITE).source;
   const none = { x: -radius, y: -radius, width: radius * 2, height: radius * 2 };
@@ -78,8 +78,9 @@ export function depthPart(parts: DepthParts): DrawnPart {
       uOpening: vector(0, 0, disc / radius),
       uShapeBox: scaled(clip && 'box' in clip ? clip.box : none),
       uClear: { value: ring?.clear ? (rim.radius / radius) * CLEAR_SHARE : 0, type: 'f32' },
+      uMeets: { value: rim.meets / radius, type: 'f32' },
       uRim: vector(rim.x / radius, rim.y / radius, rim.radius / radius),
-      uArc: vector(over?.at ?? 0, over?.width ?? 0, over?.picture ? 1 : 0),
+      uArc: vector(over?.at ?? 0, over?.width ?? 0, over?.picture ? (over.painted ? 2 : 1) : 0),
       uHas: vector(ring ? 1 : 0, back ? 1 : 0, back?.shade ?? 0),
       uLod: vector(blurLevel(art.texture, art.box, radius), ring ? blurLevel(ring.texture, ring.box, radius) : 0),
       uThick: { value: Math.min(1, art.box.width / radius / FULL_WIDTH, art.box.height / radius / FULL_WIDTH), type: 'f32' },

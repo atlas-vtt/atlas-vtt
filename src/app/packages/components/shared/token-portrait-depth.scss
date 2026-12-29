@@ -49,10 +49,9 @@
   }
 }
 
-// Larger while it leans, so its edge never comes away from the ring.
 .atlas-token-depth__back-paint {
   background: var(--atlas-look-back-paint);
-  transform: translate(calc(var(--atlas-depth-x, 0) * var(--atlas-depth-back-shift)), calc(var(--atlas-depth-y, 0) * var(--atlas-depth-back-shift))) scale(calc(1 + 0.18 * var(--atlas-depth-mag, 0)));
+  transform: translate(calc(var(--atlas-depth-x, 0) * var(--atlas-depth-back-shift)), calc(var(--atlas-depth-y, 0) * var(--atlas-depth-back-shift))) scale(calc(1 + var(--atlas-depth-overscan) * var(--atlas-depth-mag, 0)));
 }
 
 .atlas-token-depth__ring {

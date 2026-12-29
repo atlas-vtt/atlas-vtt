@@ -12,7 +12,8 @@ import { useCardFigure } from './creatorCards';
 export function CardFigure({ app, preview, size, lean = false }: { app: App; preview: TokenPreview; size: { width: number; height: number }; lean?: boolean }): React.JSX.Element | null {
   const { look, art } = useCardFigure(app, preview, size);
   const [portrait, setPortrait] = useState<HTMLDivElement | null>(null);
-  useCardDepthLean(portrait, look.shown.depth && lean);
+  const deep = look.shown.depth;
+  useCardDepthLean(portrait, deep && lean);
   if (!art) return null;
-  return <TokenPortrait ref={setPortrait} className="atlas-token-card__look" src={art} look={look} alt="" fit="token" ghost moving depth />;
+  return <TokenPortrait ref={deep ? setPortrait : undefined} className="atlas-token-card__look" src={art} look={look} alt="" fit="token" ghost moving depth />;
 }

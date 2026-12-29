@@ -65,22 +65,22 @@ const luma = ([r, g, b]: Rgb): number => 0.299 * r + 0.587 * g + 0.114 * b;
 const isGreen = ([r, g, b]: Rgb): boolean => g > 140 && g > r + 70 && g > b + 70;
 const isRed = ([r, g, b]: Rgb): boolean => r > 120 && r > g + 60 && r > b + 60;
 
-/** Opens Edit token with a crisp test ring (built-in oak) and solid art, with depth enabled. */
-async function openDeepEditToken(): Promise<void> {
+/** Opens Edit token with a crisp test ring (built-in oak) and solid art, with depth unless told otherwise. */
+async function openDeepEditToken(depth = true): Promise<void> {
   const { app } = createInMemoryApp();
   AssetService.resetInstance();
   await AssetService.getInstance(app).initialize();
   const url = barPicture();
   const token = {
     id: 'deep-token', name: 'Deep Token', imageUrl: url, imagePath: 'bar.png', tags: [], showRing: true, wholeArtUrl: url,
-    look: { ring: 'atlas:oak', background: { colour: '#f2ece0' }, art: { picture: 'bar.png', scale: 1.4, x: 0, y: 0 }, over: { at: 90, width: 120 }, depth: true },
+    look: { ring: 'atlas:oak', background: { colour: '#f2ece0' }, art: { picture: 'bar.png', scale: 1.4, x: 0, y: 0 }, over: { at: 90, width: 120 }, depth },
   };
   render(createElement(
     AtlasUIContext.Provider,
     { value: { app, view: null, pixiApp: null, renderer: null } },
     createElement(TooltipProvider, null, createElement('div', { className: 'atlas-vtt-plugin' }, createElement(TokenCreator, { isOpen: true, mode: 'token', onClose: () => undefined, editToken: token }))),
   ));
-  await expect.poll(() => document.querySelector('.atlas-token-card__look.atlas-token-portrait--depth')).not.toBeNull();
+  await expect.poll(() => document.querySelector(depth ? '.atlas-token-card__look.atlas-token-portrait--depth' : '.atlas-token-card__look')).not.toBeNull();
   await new Promise((resolve) => setTimeout(resolve, 350));
 }
 
@@ -250,6 +250,32 @@ describe('token depth on cards and overflow stages', () => {
     await frames(4);
     expect(portrait.style.getPropertyValue('--atlas-depth-x')).toBe('0');
     await mouse('mouseReleased', settledWell.left + 20, dragY, 'left', 0);
+  });
+
+  it('does nothing at all on a flat card', async () => {
+    await page.viewport(1400, 900);
+    await openDeepEditToken(false);
+    const box = one('.atlas-token-card__art').getBoundingClientRect();
+    await mouse('mouseMoved', box.right - 2, box.top + box.height / 2);
+    await frames(4);
+    expect(one('.atlas-token-card__look').getAttribute('style')).not.toContain('--atlas-depth');
+  });
+
+  it('keeps a narrow opening filled with its background at full lean', async () => {
+    const ringUrl = picture(256, 256, (context) => {
+      context.strokeStyle = '#ff0000';
+      context.lineWidth = 90;
+      context.beginPath();
+      context.arc(128, 128, 83, 0, Math.PI * 2);
+      context.stroke();
+    });
+    const shown: ShownLook = { ...PLAIN_LOOK, ring: ownRing('ring.png', { opening: { x: 0, y: 0, radius: 0.3 } }), background: { kind: 'colour', colour: '#0000ff' }, depth: true };
+    const lean = depthLean(1, 0).x;
+    const style = { width: '100%', height: '100%', '--atlas-depth-x': String(lean), '--atlas-depth-mag': '1' } as CSSProperties;
+    render(createElement('div', { id: 'narrow', style: { width: 400, height: 400, background: '#ffffff' } }, createElement(TokenPortrait, { src: null, look: { shown, pictureUrl: () => ringUrl }, alt: '', fit: 'token', depth: true, style })));
+    await frames(5);
+    const snap = await pixelsOf(one('#narrow'));
+    for (let share = -0.295; share <= 0.295; share += 0.005) expect(snap.at(200 + share * 200, 200)[0], `beside the background at ${share.toFixed(3)}`).toBeLessThan(120);
   });
 
   it('shows still depth on AdjustOver without leaning under the pointer', async () => {
