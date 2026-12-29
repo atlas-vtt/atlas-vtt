@@ -3,7 +3,6 @@ import type { Rect } from '../geometry/rect';
 import type { DraftPdf } from '../book/pdfRecord';
 import type { BookmarkNames } from './bookmarks';
 import type { PageCrop } from './pageCrop';
-import type { Crop } from '../scanJob/book/bookDraft';
 
 export type { CropInsets, PageCrop, PageCropMode } from './pageCrop';
 
@@ -99,6 +98,13 @@ export interface ReaderPage {
   readonly toPage: Matrix | null;
 }
 
+/** A box of a page, in page points. */
+export interface PagePart {
+  /** Zero-based. */
+  readonly page: number;
+  readonly rect: Rect;
+}
+
 /** A place in a book as a link names it: a page, the height to show it at, and a highlight's box and colour. */
 export interface BookPlace {
   /** Zero-based. */
@@ -111,5 +117,5 @@ export interface BookPlace {
   /** The height to show in page points, where the place comes from another view of the book rather than a link. */
   readonly pageTop?: number | null;
   /** The frame of a printed statblock, every part of it in page points: outlined until the user goes on. */
-  readonly frame?: readonly Crop[];
+  readonly frame?: readonly PagePart[];
 }

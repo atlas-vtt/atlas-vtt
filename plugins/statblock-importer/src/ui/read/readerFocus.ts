@@ -1,5 +1,5 @@
 import type { Rect } from '../../geometry/rect';
-import type { Crop } from '../../scanJob/book/bookDraft';
+import type { PagePart } from '../../read/readerTypes';
 
 /** What the pointer did on the reader's pages, as one state changed by one reducer. Pure. */
 
@@ -21,7 +21,7 @@ export type ReaderFocus =
   /** The place a link names, lit for a moment. */
   | { readonly kind: 'flash'; readonly page: number; readonly rects: readonly Rect[] }
   /** A printed statblock a note asked for, outlined on every page it is on until the user goes on; `page` is its first. */
-  | { readonly kind: 'frame'; readonly page: number; readonly parts: readonly Crop[] };
+  | { readonly kind: 'frame'; readonly page: number; readonly parts: readonly PagePart[] };
 
 export type FocusAction =
   | { readonly type: 'press'; readonly page: number }
@@ -29,7 +29,7 @@ export type FocusAction =
   | { readonly type: 'select'; readonly selection: PageSelection | null }
   | { readonly type: 'open'; readonly id: string; readonly page: number }
   | { readonly type: 'flash'; readonly page: number; readonly rects: readonly Rect[] }
-  | { readonly type: 'frame'; readonly page: number; readonly parts: readonly Crop[] }
+  | { readonly type: 'frame'; readonly page: number; readonly parts: readonly PagePart[] }
   /** The pages now in view: what lies on another goes. */
   | { readonly type: 'shown'; readonly pages: readonly number[] }
   /** The flash is over. */

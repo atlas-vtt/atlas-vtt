@@ -189,7 +189,7 @@ export class BookStore {
    */
   async close(written: Promise<unknown>): Promise<void> {
     await written;
-    await Promise.all([this.loading, this.origins.flush()]);
+    await Promise.all([this.loading, this.origins.close()]);
     await Promise.resolve();
     const last = this.dirty || this.later !== null ? this.save() : this.inFlight ?? Promise.resolve();
     this.closed = true;

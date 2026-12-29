@@ -88,3 +88,16 @@ describe('where an imported note came from', () => {
     expect(disk.files.get(`${PLUGIN_DIR}/note-origins.unreadable.json`)).toBe('{"version":2,"notes":{}}');
   });
 });
+
+describe('the origins as the plugin goes', () => {
+  it('are written with the last draft of a job, and take no move after', async () => {
+    const draft = await imported();
+    const disk = memoryAdapter();
+    const store = storeOn(disk);
+    await store.load();
+    await store.close(store.drafts.write(draft));
+    const written = disk.files.get(FILE);
+    await store.origins.moved('Bestiary', 'Lairs');
+    expect([written?.includes(GOBLIN), disk.files.get(FILE)]).toEqual([true, written]);
+  });
+});

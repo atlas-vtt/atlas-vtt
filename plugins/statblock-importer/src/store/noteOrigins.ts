@@ -48,10 +48,10 @@ function parseOrigins(text: string): Origins | null {
 export class NoteOrigins {
   private origins: Origins = new Map();
   private loading: Promise<void> | null = null;
+  private loaded = false;
   private queued: Promise<void> | null = null;
-  /** What was asked for last, written or not: each change waits for the one before it. */
-  private last: Promise<void> = Promise.resolve();
-  private waiting = 0;
+  private writing: Promise<void> | null = null;
+  private closed = false;
   /** The file stands and can be neither read nor set aside: it is not written over. */
   private held = false;
 
@@ -95,23 +95,28 @@ export class NoteOrigins {
     });
   }
 
-  /** Whether a change waits to be written. */
+  /** Whether a change is not on disk yet. */
   get hasPending(): boolean {
-    return this.waiting > 0;
+    return this.writing !== null;
   }
 
   /** Resolves once every change asked for is written. */
-  flush(): Promise<void> {
-    return this.last;
+  async flush(): Promise<void> {
+    await this.loading;
+    await this.writing;
+  }
+
+  /** The importer unloads: what was asked for is written, and nothing after. */
+  async close(): Promise<void> {
+    await this.loading;
+    this.closed = true;
+    await this.writing;
   }
 
   private change(edit: (origins: Origins) => boolean): Promise<void> {
-    this.waiting += 1;
-    this.last = this.load()
-      .then(() => (edit(this.origins) ? this.save() : undefined))
-      .catch((error: unknown) => console.error('[Atlas Books] Where the notes came from could not be written', error))
-      .finally(() => { this.waiting -= 1; });
-    return this.last;
+    if (this.closed) return Promise.resolve();
+    if (!this.loaded) return this.load().then(() => this.change(edit));
+    return edit(this.origins) ? this.save() : Promise.resolve();
   }
 
   private async read(): Promise<void> {
@@ -124,6 +129,7 @@ export class NoteOrigins {
       this.held = true;
       console.error('[Atlas Books] Where the notes came from could not be read, and is not written', error);
     });
+    this.loaded = true;
   }
 
   /** Writes the origins as they are once its turn comes, so changes made while a write waits ride on it. */
@@ -133,7 +139,12 @@ export class NoteOrigins {
       this.queued = null;
       const text = `${JSON.stringify({ version: 1, notes: Object.fromEntries(this.origins) })}\n`;
       await writeWhole(this.disk.adapter, this.dir, `${this.dir}/${FILE}`, text, this.disk.ensuredDirs);
+    }).catch((error: unknown) => console.error('[Atlas Books] Where the notes came from could not be written', error));
+    const current = this.queued;
+    this.writing = current;
+    void current.then(() => {
+      if (this.writing === current) this.writing = null;
     });
-    return this.queued;
+    return current;
   }
 }
