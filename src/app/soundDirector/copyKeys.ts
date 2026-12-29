@@ -1,3 +1,4 @@
+import { NOT_CONVERTED } from '../soundLibrary/soundConversion';
 import type { CopyEntry } from './copyEntries';
 
 /** Which entries hold each sound key: the last one made or found for it, and every one that holds it. */
@@ -19,6 +20,26 @@ export class CopyKeys {
     this.last.set(key, entry);
     const held = (this.holders.get(key) ?? []).filter((one) => one !== entry && one.key === key);
     this.holders.set(key, [...held, entry]);
+  }
+
+  available(key: string): boolean {
+    const entry = this.get(key);
+    return entry?.key === key && !!(entry.audioPath || entry.growing);
+  }
+
+  forget(key: string): boolean {
+    const entries = this.holders.get(key) ?? [];
+    let changed = false;
+    for (const entry of entries) {
+      if (entry.key !== key) continue;
+      entry.key = null;
+      entry.measure = null;
+      entry.peaks = null;
+      entry.audioPath = null;
+      entry.conversion = NOT_CONVERTED;
+      changed = true;
+    }
+    return changed;
   }
 
   /** How the sound a key names goes over its length, as any copy of it said: the waveform is the copy's, read by the key the copy plays by. */

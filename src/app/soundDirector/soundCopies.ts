@@ -1,3 +1,4 @@
+import { UnavailableSound } from '../sound/engine/runBase';
 import { SoundImportError } from '../sound/codec/soundImporter';
 import { forPlayers } from '../sound/codec/atlasOpus';
 import { readMarkedCopy } from '../sound/codec/atlasMark';
@@ -146,11 +147,12 @@ export class SoundCopies {
   async bytes(key: string): Promise<SoundBytes> {
     const growing = this.growingOf(key);
     if (growing) return growing;
+    const entry = this.keys.get(key);
     try {
       return asBytes(await this.folder.blob(this.storedPath(key)));
     } catch (error) {
-      this.forgetKey(key);
-      throw error;
+      if (entry?.audioPath && entry === this.keys.get(key) && this.keys.forget(key)) this.changed();
+      throw new UnavailableSound(key, () => this.keys.available(key), error);
     }
   }
 
@@ -221,18 +223,6 @@ export class SoundCopies {
       entry.growing = null;
       entry.toldGainDb = null;
       this.onStored(key);
-    }
-    this.changed();
-  }
-
-  private forgetKey(key: string): void {
-    for (const entry of this.entries.values()) {
-      if (entry.key !== key) continue;
-      entry.key = null;
-      entry.measure = null;
-      entry.peaks = null;
-      entry.audioPath = null;
-      entry.conversion = NOT_CONVERTED;
     }
     this.changed();
   }

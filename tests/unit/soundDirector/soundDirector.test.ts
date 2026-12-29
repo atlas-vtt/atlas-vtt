@@ -51,6 +51,22 @@ describe('the sound director', () => {
     vi.useRealTimers();
   });
 
+  it('asks for a lost copy once and waits for it instead of failing every five seconds', async () => {
+    rig = directorRig([RAIN]);
+    await ready(rig);
+    rig.copies.delete(RAIN.filePath);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      rig.director.press(mood('storm', ['rain']));
+      await settle();
+      await vi.advanceTimersByTimeAsync(16_000);
+      expect(errors.mock.calls.map(([message]) => message)).toEqual(['[Atlas] Could not play the sound hash-audio/rain.ogg']);
+      expect(rig.conversions).toHaveLength(1);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
   it('reads the waveform of music from its file, and none of ambience', async () => {
     rig = directorRig(ALL);
     await ready(rig);
