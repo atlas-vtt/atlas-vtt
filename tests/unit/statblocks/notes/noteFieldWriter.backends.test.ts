@@ -201,6 +201,41 @@ describe('NoteFieldWriter flushing, undo and echoes', () => {
     expect(harness.files.get(NOTE)).toBe(NOTE_TEXT.replace('hp: 14', 'hp: 15'));
   });
 
+  it('writes what was typed too after a failed save and a close: the change was made over it', async () => {
+    const view = harness.open(NOTE);
+    view.editor.type(NOTE_TEXT.replace('hp: 14', 'hp: 15'));
+    await writer.write(NOTE, [hp(15, 16)]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    view.editor.type(`${view.editor.getValue()}A last word.\n`);
+    harness.close(view);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(`${NOTE_TEXT.replace('hp: 14', 'hp: 16')}A last word.\n`);
+  });
+
+  it('finds out that the save Obsidian makes as an editor closes failed, before any of its own', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    harness.close(view);
+
+    await writer.flush(NOTE, true);
+
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT.replace('hp: 14', 'hp: 15'));
+  });
+
+  it('brings nothing back that was undone in the editor before it closed', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    view.editor.undo();
+    expect(view.editor.getValue()).toBe(NOTE_TEXT);
+    harness.close(view);
+    await writer.flush(NOTE, true);
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT);
+    expect(harness.app.vault.process).not.toHaveBeenCalled();
+  });
+
   it('keeps a later hand edit and recovers only the other patches the editor took', async () => {
     const view = harness.open(NOTE);
     await writer.write(NOTE, [{ op: 'set', path: ['name'], base: 'Marsh Warden', next: 'Bog Warden' }]);

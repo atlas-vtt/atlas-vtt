@@ -17,7 +17,7 @@
 import type { App, MarkdownView, TAbstractFile, TFile } from 'obsidian';
 import { holdsUnsavedText } from '../../utils/unsavedText';
 import { applyWrites, type NoteRewrite, type PatchBuilder, type WriteRequest, type WriteResult } from './applyWrites';
-import { EditorSaves } from './editorSaves';
+import { EditorSaves, type LostText } from './editorSaves';
 import { writeToEditor } from './editorWrite';
 import { editingViewOf } from './openEditors';
 import { OwnEchoes } from './ownEchoes';
@@ -69,12 +69,11 @@ export class NoteFieldWriter {
 
   private constructor(private readonly app: App) {
     const { vault } = app;
-    this.editors = new EditorSaves(app, async (file, patches) => {
-      await this.writeVault(file, [{ patches }]);
-    });
+    this.editors = new EditorSaves(app, (file, lost) => this.writeLost(file, lost));
+    const typed = app.workspace.on('editor-change', (editor) => this.editors.typed(editor));
     const renamed = vault.on('rename', (file, oldPath) => this.renamed(file, oldPath));
     const deleted = vault.on('delete', (file) => { for (const path of this.queue.pathsWithin(file.path)) void this.queue.flush(path); });
-    this.detachers.push(() => vault.offref(renamed), () => vault.offref(deleted));
+    this.detachers.push(() => app.workspace.offref(typed), () => vault.offref(renamed), () => vault.offref(deleted));
   }
 
   /**
@@ -211,9 +210,21 @@ export class NoteFieldWriter {
       // Remembered first: the editor reports the change before `transaction` returns.
       this.echoes.remember(path, text);
       writeToEditor(view.editor, before, text);
-      this.editors.remember(view, wasSaved, results);
+      this.editors.remember(view, wasSaved, before, results);
     }
     return results;
+  }
+
+  /** Writes what a closed editor held and its file never got: the whole text where the file is as it was, else the patches that still fit. Where the file was changed since, that is the later word. */
+  private async writeLost(file: TFile, { saved, text, patches }: LostText): Promise<void> {
+    const recovered = (data: string): string => (data === saved ? text : applyWrites(data, [{ patches }]).text);
+    const disk = await this.app.vault.read(file);
+    if (recovered(disk) === disk) return;
+    await this.app.vault.process(file, (data) => {
+      const next = recovered(data);
+      if (next !== data) this.echoes.remember(file.path, next);
+      return next;
+    });
   }
 
   private async writeVault(file: TFile, requests: readonly WriteRequest[]): Promise<WriteResult[]> {
