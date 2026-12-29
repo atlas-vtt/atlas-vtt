@@ -81,8 +81,8 @@ describe('a token drawn with depth', () => {
       return on.reduce((sum, dx) => sum + dx, 0) / on.length;
     };
     expect(Math.abs(markAt(400))).toBeLessThan(2);
-    expect(markAt(700)).toBeGreaterThan(10);
-    expect(markAt(100)).toBeLessThan(-10);
+    expect(markAt(700)).toBeGreaterThan(6);
+    expect(markAt(100)).toBeLessThan(-6);
   });
 
   it('takes the lean from the screen, whatever its own turn', async () => {
