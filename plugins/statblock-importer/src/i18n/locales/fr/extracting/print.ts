@@ -8,6 +8,7 @@ export const print = {
   'print.doubt.name': 'Ce n\'est peut-être pas le nom.',
   'print.doubt.empty': 'Aucune valeur à côté.',
   'print.doubt.check': 'Comparez avec la page.',
+  'print.doubt.two': 'Ce cadre contient peut-être deux fiches. Tracez un cadre autour de chacune.',
   'print.doubt.tokenTwice': 'La page donne plusieurs nombres.',
   'print.doubt.tokenNone': 'La page ne donne pas un nombre seul.',
   'print.doubt.tokenUnsure': 'Ce nombre n\'est pas certain.',

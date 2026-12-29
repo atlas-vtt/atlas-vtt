@@ -8,6 +8,7 @@ export const print = {
   'print.doubt.name': 'Puede que este no sea el nombre.',
   'print.doubt.empty': 'No hay ningún valor al lado.',
   'print.doubt.check': 'Compáralo con la página.',
+  'print.doubt.two': 'Puede que haya dos bloques de estadísticas en este recuadro. Traza un recuadro alrededor de cada uno.',
   'print.doubt.tokenTwice': 'La página tiene más de un número para esto.',
   'print.doubt.tokenNone': 'La página no tiene un número único para esto.',
   'print.doubt.tokenUnsure': 'Este número no es seguro.',

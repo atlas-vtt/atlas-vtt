@@ -1,5 +1,5 @@
 import { draftOf } from '../../src/scanJob/book/bookDraft';
-import { rectArea, type Rect } from '../../src/geometry/rect';
+import { EMPTY_RECT, rectArea, unionAll, type Rect } from '../../src/geometry/rect';
 import type { OwnReading } from '../../src/ownSchema/bookSchemaRecord';
 import { readBySchema } from '../../src/ownSchema/readBySchema';
 import type { LayerLine } from '../../src/scan/scanTypes';
@@ -13,8 +13,11 @@ import type { ScreenBook } from './taughtScreen';
 
 const OWN: OwnReading = { name: 'Bestiary', schema: null, labels: { 'hit-points': 'Hit points', armour: 'Armor', initiative: 'Initiative' }, pictured: false };
 
-export function beastBook(beasts: readonly Beast[] = BEASTS): ScreenBook {
-  const set = beastPage(beasts);
+/** `over`: the first frame holds that many of the beasts. */
+export function beastBook(beasts: readonly Beast[] = BEASTS, over = 1): ScreenBook {
+  const { lines: drawn, frames: each } = beastPage(beasts);
+  const whole = unionAll(each.slice(0, over).flatMap(({ parts }) => parts.map(({ rect }) => rect)));
+  const set = { lines: drawn, frames: [{ parts: [{ page: 0, rect: whole ?? EMPTY_RECT }] }, ...each.slice(over)] };
   const lines = printed(set.lines);
   const first = readBySchema(lines, set.frames, noGlyphs, OWN);
   return {

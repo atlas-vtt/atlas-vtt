@@ -3,7 +3,9 @@ import type { FrameCorrection } from '../bookSchema/schemaTypes';
 import type { LayoutRead } from '../textReader/readLayout';
 import type { TextTeaching } from '../textReader/teach/teachBook';
 import type { TeachingBook } from '../textReader/teach/teachingBook';
-import type { BoxAnswer, BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
+import { linesInside } from '../textReader/teach/boxes/boxedRecords';
+import { plainDoubt } from '../scanJob/doubtKind';
+import type { BoxAnswer, BoxedStatblock, Candidate } from '../textReader/teach/boxes/boxTypes';
 import { bestRecord, learnFromBoxes } from '../textReader/teach/boxes/learnFromBoxes';
 import { recordStatblock, statblockOverlap } from '../textReader/teach/boxes/recordParts';
 import { sameParts, startsIn } from '../scanJob/book/ground';
@@ -62,6 +64,18 @@ export interface OwnTeaching {
   readonly held?: readonly HeldStatblock[];
 }
 
+/** Lines of text a box holds beside the one statblock read in it, from which on the user is told: fewer are a neighbour's head or foot. */
+const LEFT_OUT = 3;
+
+/** The box the statblock `at` was read in holds more than that statblock, and nothing else was read in it. */
+function leftOut(book: TeachingBook, candidates: readonly Candidate[], at: number, boxes: readonly BoxedStatblock[]): boolean {
+  const candidate = candidates[at];
+  const drawn = candidate?.box === undefined ? undefined : boxes[candidate.box];
+  if (!candidate || !drawn || candidates.filter(({ box }) => box === candidate.box).length > 1) return false;
+  const read = new Set(linesInside(book.laidOut.lines, candidate));
+  return linesInside(book.laidOut.lines, drawn).filter((line) => !read.has(line) && /[\p{L}\p{N}]/u.test(line.text)).length >= LEFT_OUT;
+}
+
 /**
  * One step of teaching. While the boxes taught no kind of statblock, what detection found stays beside them, but on
  * ground a box covers or the user said holds none. A statblock the user worked on that no box is read as (`held`) is
@@ -86,7 +100,8 @@ export function teachOwnBook(book: TeachingBook, teaching: OwnTeaching, own: Own
   const made = readFrames(book, frames, own, corrections);
   const named = made.statblocks.map((statblock, at): ReadStatblock => {
     const of = held[at - candidates.length]?.id;
-    return of === undefined ? statblock : { ...statblock, of };
+    const leaves = leftOut(book, candidates, at, teaching.boxes) && !statblock.doubts.some((doubt) => doubt.kind === 'box-of-two');
+    return { ...statblock, ...(of === undefined ? {} : { of }), ...(leaves ? { doubts: [plainDoubt('box-of-two'), ...statblock.doubts] } : {}) };
   });
   return { learning, fixes: [], values: { check: null, toCheck: 0, unsure: [] }, read: { ...made, statblocks: withHeldBoxes(named, candidates, teaching.boxes, teaching.held ?? []) } };
 }

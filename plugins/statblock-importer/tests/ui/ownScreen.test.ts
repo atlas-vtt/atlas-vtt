@@ -87,6 +87,16 @@ describe('the screen of a book read by its own print', () => {
     expect(screen.extraction.teacher?.taught?.corrections ?? []).toEqual([]);
   });
 
+  it('says of a box over two statblocks read as one that each wants its own, and no more once the user finds it right', async () => {
+    const screen = await opened(beastBook(BEASTS, 2));
+    const said = 'There may be two statblocks in this box. Draw a box around each.';
+    expect([screen.draft().statblocks.length, status(screen)]).toEqual([BEASTS.length - 1, said]);
+    await screen.press(screen.button('All right'));
+    expect(status(screen)).not.toContain(said);
+    await screen.press(screen.frame(screen.named('Hill Boar').id)?.querySelector('.asi-book-box__pick'));
+    expect(status(screen)).not.toContain(said);
+  });
+
   it('puts the question away with Escape, saying nothing of the words', async () => {
     const book = beastBook();
     const screen = await opened(book);

@@ -25,6 +25,7 @@ const PLAIN: Readonly<Record<PlainKind, MessageKey>> = {
   'added-by-hand': 'book.flag.addedByHand',
   'box-unread': 'book.flag.boxUnread',
   'box-not-read': 'book.flag.boxNotRead',
+  'box-of-two': 'print.doubt.two',
 };
 
 const SECTIONS: Readonly<Record<string, MessageKey>> = {

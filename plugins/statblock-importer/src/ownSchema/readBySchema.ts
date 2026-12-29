@@ -11,7 +11,7 @@ import { wholePoints, type FieldRegions } from '../scanJob/fieldRegions';
 import type { ReadStatblock } from '../scanJob/scanJobTypes';
 import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
 import type { BookSchema, OwnReading } from './bookSchemaRecord';
-import { writtenAlike } from './doubledFrames';
+import { mayHoldTwo, writtenAlike } from './doubledFrames';
 import { openTokens, printDoubts } from './printDoubts';
 import { withFittingTypes, withSigns, withUsualHeadings } from './fittingValues';
 import { steadyRandom, withStableIds } from './stableTemplates';
@@ -114,7 +114,7 @@ export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedS
       id,
       ...place,
       fields: fieldsOf(withSigns(written.fields, template), numbers, template),
-      doubts: [...openTokens(numbers), ...printDoubts(written.doubts)],
+      doubts: [...(blocks[at] && mayHoldTwo(blocks[at]) ? [plainDoubt('box-of-two')] : []), ...openTokens(numbers), ...printDoubts(written.doubts)],
       ...regionsOf(places, place.page),
       ...(Object.keys(sources).length > 0 ? { tokenSources: sources } : {}),
       templateId: template.id,

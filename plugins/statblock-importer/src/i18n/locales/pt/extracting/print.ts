@@ -8,6 +8,7 @@ export const print = {
   'print.doubt.name': 'Este pode não ser o nome.',
   'print.doubt.empty': 'Não há valor ao lado.',
   'print.doubt.check': 'Compare com a página.',
+  'print.doubt.two': 'Pode haver duas fichas nesta caixa. Arraste uma caixa em volta de cada uma.',
   'print.doubt.tokenTwice': 'A página traz mais de um número para isto.',
   'print.doubt.tokenNone': 'A página não traz um número único para isto.',
   'print.doubt.tokenUnsure': 'Este número não é certo.',

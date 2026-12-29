@@ -106,7 +106,7 @@ export function mergeTeaching(draft: BookDraft, read: readonly ReadStatblock[], 
   // A template made from the book stands for the one the reading took.
   const main = adopting || draft.createMode === 'new' ? readTemplate : draft.templateId;
   /** `null` where the statblock is keyed for the draft's template, whichever the reading took for the book. */
-  const keyedFor = (now: ReadStatblock): string | null => ((now.templateId ?? readTemplate) === main ? null : now.templateId ?? readTemplate);
+  const keyedFor = ({ templateId }: ReadStatblock): string | null => ((templateId ?? readTemplate) === main ? null : templateId ?? readTemplate);
   const statblocks = laidOver(draft, read, (now, was) => (was && !adopting && Object.keys(was.read).length > 0 ? was.templateId : keyedFor(now)), pins);
   const templated = adopting ? { templateId: readTemplate, createMode: draft.createMode === 'with' ? 'with' : 'extended' } as const : { templateId: draft.templateId, createMode: draft.createMode };
   const same = JSON.stringify(statblocks) === JSON.stringify(draft.statblocks) && templated.templateId === draft.templateId && templated.createMode === draft.createMode;

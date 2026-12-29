@@ -8,6 +8,7 @@ export const print = {
   'print.doubt.name': 'Questo potrebbe non essere il nome.',
   'print.doubt.empty': 'Accanto non c\'è alcun valore.',
   'print.doubt.check': 'Confrontalo con la pagina.',
+  'print.doubt.two': 'In questo riquadro potrebbero esserci due statblock. Trascina un riquadro intorno a ciascuno.',
   'print.doubt.tokenTwice': 'La pagina riporta più di un numero.',
   'print.doubt.tokenNone': 'La pagina non riporta un numero unico.',
   'print.doubt.tokenUnsure': 'Questo numero non è certo.',

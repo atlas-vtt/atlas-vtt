@@ -8,6 +8,7 @@ export const print = {
   'print.doubt.name': 'Возможно, это не название.',
   'print.doubt.empty': 'Рядом нет значения.',
   'print.doubt.check': 'Сверьте со страницей.',
+  'print.doubt.two': 'В этой рамке, возможно, два статблока. Обведите каждый своей рамкой.',
   'print.doubt.tokenTwice': 'На странице для этого несколько чисел.',
   'print.doubt.tokenNone': 'На странице для этого нет одного числа.',
   'print.doubt.tokenUnsure': 'Это число не точно.',

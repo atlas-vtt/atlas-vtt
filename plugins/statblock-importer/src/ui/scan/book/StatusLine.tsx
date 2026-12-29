@@ -155,6 +155,7 @@ export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Eleme
     parts.push(...failedFiles(undone));
     text = parts.join(' ');
   }
+  if (!text && own && shown?.doubts.some((doubt) => doubt.kind === 'box-of-two') && !shown.accepted?.includes('box-of-two')) text = t('print.doubt.two');
   if (!text && own && viewer.picked && viewer.mark === null && viewer.tool.kind === 'browse' && !resting) text = t('mark.hint');
   if (!text) return null;
   return <p className="asi-book-status" role={alert ? 'alert' : 'status'} data-alert={alert || undefined}>{text}</p>;
