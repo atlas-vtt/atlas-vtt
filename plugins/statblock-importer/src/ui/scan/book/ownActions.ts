@@ -52,12 +52,22 @@ const touches = (at: PrintedPlace, statblock: DraftStatblock, path: string): boo
   return (regions?.[path] ?? []).some((rect) => at.rects.some((own) => overlapArea(own, rect) > 0));
 };
 
-/** The values the user changed by hand whose words the correction is about: what the page says there counts again. */
-function editsUnder(statblock: DraftStatblock, correction: Said): string[] {
-  if (correction.kind === 'role') return [TOKEN_FIELDS.find((field) => field.role === correction.role)?.key ?? ''];
-  const { at } = correction;
-  const paths = [...Object.keys(statblock.regions ?? {}), ...Object.values(statblock.regionsBeyond ?? {}).flatMap((regions) => Object.keys(regions))];
-  return changedKeys(statblock).filter((key) => paths.some((path) => (path === key || path.startsWith(`${key}.`)) && touches(at, statblock, path)));
+/**
+ * What the user changed by hand whose words the correction is about: what the page says there counts again, of a list for
+ * the entries it touches alone. A number typed for the token stays until a word is said of that number itself.
+ */
+function editsUnder(statblock: DraftStatblock, correction: Said): DraftAction[] {
+  const { id, read, fields } = statblock;
+  if (correction.kind === 'role') return TOKEN_FIELDS.flatMap(({ role, key }) => (role === correction.role ? [{ type: 'resetField', id, key }] : []));
+  const paths = [...new Set([statblock.regions ?? {}, ...Object.values(statblock.regionsBeyond ?? {})].flatMap((regions) => Object.keys(regions)))].filter((path) => touches(correction.at, statblock, path));
+  return changedKeys(statblock).flatMap((key): DraftAction[] => {
+    const own = paths.filter((path) => path === key || path.startsWith(`${key}.`));
+    if (own.length === 0 || roleOfKey(key)) return [];
+    const [was, now] = [read[key], fields[key]];
+    if (!Array.isArray(was) || !Array.isArray(now) || was.length !== now.length) return [{ type: 'resetField', id, key }];
+    const value = now.map((entry, at) => (own.includes(`${key}.${at}`) ? was[at] ?? null : entry));
+    return sameValue(value, was) ? [{ type: 'resetField', id, key }] : sameValue(value, now) ? [] : [{ type: 'setField', id, key, value }];
+  });
 }
 
 /** What `run` does about the statblock is one step back. */
@@ -76,7 +86,7 @@ export function ownActions(work: BookWork, dispatch: React.Dispatch<ViewerAction
       edit({ type: 'workedOn', id: statblock.id });
       // Taught first: what it changed is told against the values the statblock shows now, those typed too.
       void teacher?.correct({ statblock: boxesOf(statblock), correction });
-      for (const key of editsUnder(statblock, correction)) edit({ type: 'resetField', id: statblock.id, key });
+      for (const action of editsUnder(statblock, correction)) edit(action);
     });
   };
   const setHere = (statblock: DraftStatblock, key: string, value: FieldValue | undefined): void => {

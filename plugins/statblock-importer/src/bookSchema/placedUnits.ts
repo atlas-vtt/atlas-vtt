@@ -24,11 +24,15 @@ export const isOver = (id: string): boolean => id.startsWith('heading:') || id.s
 /** The property a table's scores are kept under, and those of the numbers printed beside them. */
 export const tableProperty = (table: ScoreTable, column = 0): string => `table:${table.id}${column > 0 ? `:${column}` : ''}`;
 
+/** What a sheet shows under the name. What holds no letter, number or dash is an ornament. */
+export function printedItems({ items }: SchemaBlock): SchemaItem[] {
+  const name = items.findIndex((item) => item.kind === 'name');
+  return items.filter((item, at) => at !== name && (item.kind !== 'text' || /[\p{L}\p{N}\u2014\u2013-]/u.test(item.value)));
+}
+
 /** The statblock cut into units, its name left out: a printed table of scores is one. */
 export function unitsOf(block: SchemaBlock, tables: ReadonlyMap<string, ScoreTable>): Unit[] {
-  const name = block.items.findIndex((item) => item.kind === 'name');
-  // What holds no letter, number or dash is an ornament.
-  const items = block.items.filter((item, at) => at !== name && (item.kind !== 'text' || /[\p{L}\p{N}\u2014\u2013-]/u.test(item.value)));
+  const items = printedItems(block);
   const units: Unit[] = [];
   for (let at = 0; at < items.length;) {
     const found = tableAt(items, at, tables);

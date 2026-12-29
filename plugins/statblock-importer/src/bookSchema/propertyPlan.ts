@@ -34,7 +34,8 @@ export interface PropertyPlan {
 
 const NUMBERED = ['hit-points', 'armour', 'initiative'] as const;
 
-const slotId = (behind: string): string => (behind.startsWith('heading:') ? behind.replace('heading:', 'entries:') : `entries:behind ${behind}`);
+/** What stands behind a field goes by that field. */
+export const slotId = (behind: string): string => (behind.startsWith('heading:') ? behind.replace('heading:', 'entries:') : `entries:behind ${behind}`);
 
 /** The spelling most statblocks print. */
 function usualLabels(blocks: readonly SchemaBlock[]): Map<string, string> {

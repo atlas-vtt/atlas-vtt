@@ -2,7 +2,7 @@ import type { BookLine } from '../detect/detectTypes';
 import type { BoxPart } from '../textReader/teach/boxes/boxTypes';
 import { evidenceOf } from './bookEvidence';
 import { corrected } from './corrections/applyCorrections';
-import { withPrinted } from './corrections/printedFrames';
+import { isShared, stretchedBlocks } from './corrections/stretchedBlocks';
 import { pointedNumbers } from './corrections/pointedNumbers';
 import { withDoubts } from './doubts';
 import { withEveryWord } from './everyWord';
@@ -14,7 +14,7 @@ import { withMarks } from './marks';
 import { draftsOf } from './readItems';
 import { recurringIn } from './rowCells';
 import { legendFlows, legendParts } from './sharedLegend';
-import { AS_PRINTED, kindItems } from './schemaItems';
+import { itemReader } from './schemaItems';
 import type { FrameCorrection, SchemaBlock, SchemaItem, TokenValues } from './schemaTypes';
 import { tokensOf } from './tokenValues';
 import { withoutTails } from './wordTails';
@@ -24,6 +24,8 @@ import { shapeOf, valueParts, type PropertyShape } from './valueParts';
 
 export interface SchemaRead {
   readonly blocks: readonly SchemaBlock[];
+  /** The statblocks the user set in part as printed, by their place among `blocks`, which hold them as they are read without. */
+  readonly stretched: ReadonlyMap<number, SchemaBlock>;
   /** Per statblock what a token takes from it. */
   readonly tokens: readonly TokenValues[];
   /** Per correction, the statblocks it changed: the one it was made on and those set alike. */
@@ -37,11 +39,6 @@ export interface SchemaFrame { readonly parts: readonly BoxPart[] }
  * read again with them, so taking one back is leaving it out.
  */
 export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf, corrections: readonly FrameCorrection[] = []): SchemaRead {
-  return schemaReader(lines, frames, glyphs)(corrections);
-}
-
-/** The same, the pages cut once for every set of corrections to be read with. */
-export function schemaReader(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf): (corrections: readonly FrameCorrection[]) => SchemaRead {
   const rows = withMarks(wordsIn(lines, frames, glyphs).map(frameRows));
   const known = recurringIn(rows);
   const legends = legendParts(frames, rows);
@@ -51,13 +48,14 @@ export function schemaReader(lines: readonly BookLine[], frames: readonly Schema
   const evidence = evidenceOf(bodies);
   const named = nameDrafts(names);
   const read = withoutTails(bodies.map((own) => draftsOf(own, evidence))).map((own, at) => withEveryWord(rows[at] ?? [], [...(named[at] ?? []), ...own]));
-  const said = (own: readonly FrameCorrection[]): SchemaRead => {
-    const { drafts, changed } = corrected(read, rows, own);
-    const blocks = withDoubts(withParts(kindItems(drafts)));
-    const { roles, rest, changed: changedRoles } = pointedNumbers(own, { blocks, drafts, read });
-    return { blocks, tokens: tokensOf(rest, roles), changed: changed.map((each, at) => (changedRoles[at] ?? []).concat(each)) };
-  };
-  return (corrections) => withPrinted(corrections, said);
+  const { drafts, changed } = corrected(read, rows, corrections.filter(isShared));
+  const itemsOf = itemReader(drafts);
+  const blocks = withDoubts(withParts(drafts.map(itemsOf)));
+  const pointed = pointedNumbers(corrections, { blocks, drafts, read });
+  const laid = stretchedBlocks(corrections, { rows, read, blocks, itemsOf });
+  // Told in the order of the corrections: one that is no stretch changed what it cut and carried, or whose number it is.
+  const cuts = changed.values();
+  return { blocks, stretched: laid.blocks, tokens: tokensOf(pointed.rest, pointed.roles), changed: corrections.map((each, at) => (isShared(each) ? [...(pointed.changed[at] ?? []), ...(cuts.next().value ?? [])] : laid.changed[at] ?? [])) };
 }
 
 function withParts(blocks: readonly (readonly SchemaItem[])[]): SchemaBlock[] {
@@ -65,7 +63,7 @@ function withParts(blocks: readonly (readonly SchemaItem[])[]): SchemaBlock[] {
   for (const own of blocks) for (const each of own) if (each.kind === 'value' || each.kind === 'text') values.set(each.property, [...(values.get(each.property) ?? []), each.value]);
   const shapes = new Map<string, PropertyShape>([...values].map(([property, own]) => [property, shapeOf(own)]));
   return blocks.map((own) => ({ items: own.map((each) => {
-    if (each.parts.length > 0 || each.property === AS_PRINTED) return each;
+    if (each.parts.length > 0) return each;
     const shape = shapes.get(each.property);
     if (!shape && each.kind === 'entry' && each.value.length <= 60) return { ...each, parts: valueParts(each.value, shapeOf([each.value])) };
     // "d4 guards": how many, then who.

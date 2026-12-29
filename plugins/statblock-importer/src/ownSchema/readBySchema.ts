@@ -2,6 +2,7 @@ import type { FieldValue, StatblockTemplate } from '../atlasModel/statblocks/mod
 import { readSchema } from '../bookSchema/bookSchema';
 import { bookTemplates, type BookTemplates } from '../bookSchema/bookTemplates';
 import type { FrameCorrection, PrintedPlace, SchemaBlock, TokenValues } from '../bookSchema/schemaTypes';
+import { withStretched } from '../bookSchema/stretchedSheets';
 import type { SchemaStatblock } from '../bookSchema/writeStatblock';
 import type { BookLine } from '../detect/detectTypes';
 import type { GlyphsOf } from '../bookSchema/frameWords';
@@ -31,6 +32,7 @@ export interface OwnRead {
 /** The templates and values of the statblocks, frames of two apart (`writtenAlike`); no printed line stands under a key Atlas has a use of its own for. */
 function madeOf(own: OwnReading, blocks: readonly SchemaBlock[], tokens: readonly TokenValues[]): BookTemplates {
   const templates: StatblockTemplate[] = [];
+  const sheets: BookTemplates['sheets'][number][] = [];
   const statblocks: BookTemplates['statblocks'][number][] = [];
   let keys = own.schema?.keys ?? {};
   for (const members of writtenAlike(blocks)) {
@@ -44,9 +46,10 @@ function madeOf(own: OwnReading, blocks: readonly SchemaBlock[], tokens: readonl
       if (statblock) statblocks[at] = { ...statblock, template: statblock.template + templates.length };
     });
     templates.push(...made.templates);
+    sheets.push(...made.sheets.map((sheet) => ({ ...sheet, members: sheet.members.flatMap((index) => members[index] ?? []) })));
     keys = made.keys;
   }
-  return { templates, statblocks, keys };
+  return { templates, sheets, statblocks, keys };
 }
 
 /** Where the values stand on the statblock's first page, and on each further one. */
@@ -79,18 +82,22 @@ function fieldsOf(written: Readonly<Record<string, FieldValue>>, tokens: TokenVa
 }
 
 export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedStatblock[], glyphs: GlyphsOf, own: OwnReading, corrections: readonly FrameCorrection[] = []): OwnRead {
-  const { blocks, tokens } = readSchema(lines, frames, glyphs, corrections);
+  const { blocks, stretched, tokens } = readSchema(lines, frames, glyphs, corrections);
   const made = madeOf(own, blocks, tokens);
-  const tokensOf = (kind: number): TokenValues[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [tokens[at] ?? {}] : []));
-  const valuesOf = (kind: number): Readonly<Record<string, FieldValue>>[] => made.statblocks.flatMap((statblock) => (statblock.template === kind ? [statblock.fields] : []));
-  const headingsOf = (kind: number): Set<string>[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [new Set((blocks[at]?.items ?? []).flatMap((item) => (item.kind === 'heading' ? [item.value] : [])))] : []));
-  const templates = withStableIds(own.name, made.templates.map((template, kind) => withTokenFields(withUsualHeadings(withFittingTypes(template, valuesOf(kind)), headingsOf(kind)), tokensOf(kind), made.keys, own.labels)), own.schema?.templates ?? []);
+  const of = <T>(kind: number, each: (at: number) => T): T[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [each(at)] : []));
+  const templates = made.templates.map((template, kind) => {
+    const fitting = withFittingTypes(template, of(kind, (at) => made.statblocks[at]?.fields ?? {}));
+    const headings = of(kind, (at) => new Set((blocks[at]?.items ?? []).flatMap((item) => (item.kind === 'heading' ? [item.value] : []))));
+    return withTokenFields(withUsualHeadings(fitting, headings), of(kind, (at) => tokens[at] ?? {}), made.keys, own.labels);
+  });
+  const stands = withStretched({ ...made, templates }, stretched, steadyRandom());
+  const kept = withStableIds(own.name, stands.templates, own.schema?.templates ?? []);
   const statblocks = frames.map((frame, at): ReadStatblock => {
     const place = framed(frame) ?? { page: 0, rect: [0, 0, 0, 0] };
-    const written = made.statblocks[at];
-    const template = templates[written?.template ?? 0];
+    const written = stands.statblocks[at];
+    const template = kept[written?.template ?? 0];
     const id = `statblock-${at}`;
-    if (!written || !template || (blocks[at]?.items ?? []).every((item) => item.value === '')) return { id, ...place, fields: {}, doubts: [plainDoubt('box-not-read')], ...(templates[0] ? { templateId: templates[0].id } : {}) };
+    if (!written || !template || (blocks[at]?.items ?? []).every((item) => item.value === '')) return { id, ...place, fields: {}, doubts: [plainDoubt('box-not-read')], ...(kept[0] ? { templateId: kept[0].id } : {}) };
     const numbers = tokens[at] ?? {};
     const places = { ...written.places, ...Object.fromEntries(TOKEN_FIELDS.flatMap(({ role, key }) => (numbers[role] ? [[key, numbers[role].places]] : []))) };
     const sources = sourcesOf(numbers, written);
@@ -104,5 +111,5 @@ export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedS
       templateId: template.id,
     };
   });
-  return { schema: { templates, keys: made.keys }, statblocks };
+  return { schema: { templates: kept, keys: stands.keys }, statblocks };
 }

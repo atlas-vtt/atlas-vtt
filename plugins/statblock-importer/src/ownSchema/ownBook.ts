@@ -73,13 +73,14 @@ function leftOut(book: TeachingBook, candidate: Candidate, drawn: BoxedStatblock
 
 const holds = ({ parts }: BoxedStatblock, { page, rects }: PrintedPlace): boolean => parts.some((part) => part.page === page && rects.some((rect) => containsPoint(part.rect, ...rectCentre(rect))));
 
-/** Each correction on the frame its words stand in: that of the statblock it was said of, or where that is framed otherwise now or gone, the one that holds them. */
+/** Each correction on the frame its words stand in: that of the statblock it was said of, or where that is framed otherwise now or gone, the one that holds them, but for a stretch as printed, which is said of that statblock alone. */
 function placed(corrections: readonly BookCorrection[], frames: readonly BoxedStatblock[]): FrameCorrection[] {
   return corrections.flatMap(({ statblock, correction }) => {
     const { at } = correction;
     const own = frames.findIndex(({ id }) => id !== undefined && id === statblock.id);
     if (!at) return [{ frame: Math.max(0, own), correction }];
-    const frame = frames[own] && holds(frames[own], at) ? own : frames.findIndex((each) => holds(each, at));
+    const alone = correction.kind === 'printed' && statblock.id !== undefined;
+    const frame = frames[own] && holds(frames[own], at) ? own : alone ? -1 : frames.findIndex((each) => holds(each, at));
     return frame < 0 ? [] : [{ frame, correction }];
   });
 }
@@ -107,7 +108,7 @@ export function teachOwnBook(book: TeachingBook, teaching: OwnTeaching, own: Own
   }), ...held, ...kept.filter(isFree)];
   // What was said of a statblock that is gone is still said of the others: it is read for them, and not shown.
   const corrections = teaching.corrections ?? [];
-  const spoken = corrections.reduce((all, { statblock, correction: { at } }) => (at && holds(statblock, at) && !all.some((frame) => holds(frame, at)) ? [...all, { parts: statblock.parts }] : all), frames);
+  const spoken = corrections.reduce((all, { statblock, correction: { kind, at } }) => (at && kind !== 'printed' && holds(statblock, at) && !all.some((frame) => holds(frame, at)) ? [...all, { parts: statblock.parts }] : all), frames);
   // Whichever of them the user worked on, the same frames are read in one order, and so alike.
   const sorted = [...spoken].sort(bookOrder);
   const made = readFrames(book, sorted, own, placed(corrections, sorted));

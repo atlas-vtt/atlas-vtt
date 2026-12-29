@@ -31,7 +31,7 @@ export function itemOf({ kind, property, label = null, value, heading = null, do
 }
 
 /** What a line the user wants as printed goes by: it is a line of its own place, never a field its siblings share. */
-export const AS_PRINTED = 'text:heading:as printed';
+const AS_PRINTED = 'text:heading:as printed';
 
 const closedByStop = (label: readonly Word[]): boolean => /\.$/.test(textOf(label));
 
@@ -50,12 +50,14 @@ function kindLabels(drafts: readonly (readonly Draft[])[]): KindLabels {
   return { keyOf: key, shared: new Set([...seen].filter(([, count]) => count >= Math.max(2, 0.3 * drafts.length)).map(([each]) => each)) };
 }
 
+type Drafts = readonly Draft[];
+
 /** A name with nothing behind it that the other statblocks print as a heading is a heading here as well. */
-function withHeadings(drafts: readonly (readonly Draft[])[]): Draft[][] {
+function headingReader(drafts: readonly Drafts[]): (own: Drafts) => Draft[] {
   const said = (draft: Draft): string => keyOf(textOf([...draft.label, ...draft.value]));
   const headings = new Set(drafts.flat().filter((draft) => draft.kind === 'heading' && draft.table === undefined).map(said));
   const bare = (draft: Draft): boolean => (draft.kind === 'text' ? draft.value.length <= 5 : draft.kind !== 'name' && draft.kind !== 'heading' && draft.value.length === 0) && draft.sure !== true && draft.cells === undefined;
-  return drafts.map((own) => {
+  return (own) => {
     let heading: string | null = null;
     return own.map((draft) => {
       const words = [...draft.label, ...draft.value];
@@ -67,18 +69,22 @@ function withHeadings(drafts: readonly (readonly Draft[])[]): Draft[][] {
       heading = textOf(words);
       return { kind: 'heading', label: [], value: words, heading: draft.heading };
     });
-  });
+  };
 }
 
 const UNSURE = 'its columns are not clear';
 
-/** Every statblock's drafts as items. */
-export function kindItems(given: readonly (readonly Draft[])[]): SchemaItem[][] {
-  const drafts = withHeadings(given);
+/** How a statblock's drafts are items of the kind `given` are of. */
+export function itemReader(given: readonly Drafts[]): (own: Drafts) => SchemaItem[] {
+  const headed = headingReader(given);
+  const drafts = given.map(headed);
   const labels = kindLabels(drafts);
   const places = sharedPlaces(drafts.map((own) => itemsOf(own, labels, null)));
-  return drafts.map((own) => itemsOf(own, labels, places));
+  return (own) => itemsOf(headed(own), labels, places);
 }
+
+/** Every statblock's drafts as items. */
+export const kindItems = (given: readonly Drafts[]): SchemaItem[][] => given.map(itemReader(given));
 
 /** Places among the stat lines where most statblocks have a name of their own with a value ("Thick coat -d2", "Leather -d2"): there the place is the property, and the name a part of what it says. */
 function sharedPlaces(blocks: readonly (readonly SchemaItem[])[]): Set<string> {

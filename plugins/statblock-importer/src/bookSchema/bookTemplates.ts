@@ -14,16 +14,19 @@ import { writeStatblock, type SchemaStatblock } from './writeStatblock';
 
 export interface BookTemplates {
   readonly templates: readonly StatblockTemplate[];
+  /** Per template how its statblocks are set out on it. */
+  readonly sheets: readonly KindSheet[];
   /** In the order of the blocks given; `template` is the index of its kind's. */
   readonly statblocks: readonly (SchemaStatblock & { readonly template: number })[];
   /** The key of every property, to be kept with the book and handed in at the next reading: a saved note goes on finding its values. */
   readonly keys: KeptKeys;
 }
 
-interface PlannedKind { readonly members: readonly number[]; readonly plan: PropertyPlan }
+/** A kind's plan, whose statblocks are those at `members`. */
+export interface KindSheet { readonly members: readonly number[]; readonly plan: PropertyPlan }
 
 /** Statblocks that print what a token takes in another order than the rest of their kind ("HP 9, AC 12" beside "AC 12, HP 9") are a kind of their own: each needs its numbers as fields, in its own order. */
-function plannedKinds(members: readonly number[], blocks: readonly SchemaBlock[], tokens: readonly TokenValues[]): PlannedKind[] {
+function plannedKinds(members: readonly number[], blocks: readonly SchemaBlock[], tokens: readonly TokenValues[]): KindSheet[] {
   const plan = planOf(members.flatMap((at) => blocks[at] ?? []), members.map((at) => tokens[at] ?? {}));
   const strays = plan.strays.flatMap((at) => members[at] ?? []);
   if (strays.length === 0 || strays.length === members.length) return [{ members, plan }];
@@ -46,8 +49,8 @@ export function bookTemplates(name: string, read: readonly SchemaBlock[], kept: 
     blocks = blocks.map((block, at) => asLines(block, missing[at] ?? new Set()));
     made = templatesOf(name, blocks, kept, random, tokens);
   }
-  const { templates, statblocks, keys } = made;
-  return { templates, statblocks, keys };
+  const { templates, sheets, statblocks, keys } = made;
+  return { templates, sheets, statblocks, keys };
 }
 
 function templatesOf(name: string, blocks: readonly SchemaBlock[], kept: KeptKeys, random: RandomSource, tokens: readonly TokenValues[]): BookTemplates & { readonly unshown: readonly ReadonlySet<SchemaItem>[] } {
@@ -73,5 +76,5 @@ function templatesOf(name: string, blocks: readonly SchemaBlock[], kept: KeptKey
     });
     return sheet;
   });
-  return { templates, statblocks, keys, unshown: missing };
+  return { templates, sheets: kinds, statblocks, keys, unshown: missing };
 }

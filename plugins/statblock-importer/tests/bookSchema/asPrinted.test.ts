@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readSchema, type SchemaRead } from '../../src/bookSchema/bookSchema';
-import { bookTemplates } from '../../src/bookSchema/bookTemplates';
+import { bookTemplates, type BookTemplates } from '../../src/bookSchema/bookTemplates';
+import { withStretched } from '../../src/bookSchema/stretchedSheets';
+import { fieldsShownBy, flattenReadingOrder } from '../../src/atlasModel/statblocks/model/treeQueries';
+import { asAtlasFile } from '../../src/ownSchema/tokenFields';
+import { readBySchema } from '../../src/ownSchema/readBySchema';
 import { printedBy } from '../../src/bookSchema/corrections/asPrinted';
 import type { Draft } from '../../src/bookSchema/drafts';
 import { frameRows, wordsOf } from '../../src/bookSchema/frameWords';
@@ -13,7 +17,8 @@ const on = (frame: number, correction: SchemaCorrection): FrameCorrection => ({ 
 /** What a drag over this part of the page marks. */
 const area = (x0: number, y0: number, x1: number, y1: number): PrintedPlace => ({ page: 0, rects: [[x0, y0, x1, y1]] });
 const asPrinted = (at: PrintedPlace, frame = 0): FrameCorrection => on(frame, { kind: 'printed', at });
-const said = (read: SchemaRead, frame = 0): string[] => (read.blocks[frame]?.items ?? []).map((item) => [item.label, item.value].filter(Boolean).join('|'));
+const said = (read: SchemaRead, frame = 0): string[] => ((read.stretched.get(frame) ?? read.blocks[frame])?.items ?? []).map((item) => [item.label, item.value].filter(Boolean).join('|'));
+const sheets = (read: SchemaRead): BookTemplates => withStretched(bookTemplates('Book', read.blocks, {}, () => 0.5, read.tokens), read.stretched, () => 0.5);
 const wordsIn = (texts: readonly string[]): string[] => texts.flatMap((text) => text.match(/[\p{L}\p{N}]+/gu) ?? []).sort();
 
 /** The beasts' page with two columns of lines at the foot of the first one's frame. */
@@ -33,8 +38,8 @@ describe('a stretch as printed', () => {
   it('stands in the note as the lines of the page, in their place, and nothing else changes', () => {
     const read = readSchema(page, frames, noGlyphs, [asPrinted(area(48, 66, 230, 104))]);
     expect(said(read)).toEqual(['Marsh Hound', 'Armour 13 (hide)', 'Hit Points 9 (2d8)', 'Speed 40 ft.', ...said(plainly).slice(4)]);
-    expect(read.blocks.slice(1)).toEqual(plainly.blocks.slice(1));
-    expect(read.tokens.slice(1)).toEqual(plainly.tokens.slice(1));
+    expect(read.blocks).toEqual(plainly.blocks);
+    expect(read.tokens).toEqual(plainly.tokens);
     expect(read.changed).toEqual([[0]]);
   });
 
@@ -42,15 +47,19 @@ describe('a stretch as printed', () => {
     expect(readSchema(page, frames, noGlyphs, [])).toEqual(plainly);
   });
 
-  it('keeps what a token takes, in a field of its own under no line of the sheet', () => {
-    const read = readSchema(page, frames, noGlyphs, [asPrinted(area(48, 66, 230, 104))]);
-    expect([read.tokens[0]?.['hit-points']?.value, read.tokens[0]?.armour?.value]).toEqual(['9', '13']);
-    const { templates, statblocks, keys } = bookTemplates('Book', read.blocks, {}, () => 0.5, read.tokens);
-    const own = statblocks[0];
-    const key = keys[read.tokens[0]?.['hit-points']?.property ?? ''] ?? '';
-    expect(own?.fields[key]).toBe(9);
-    expect(templates[own?.template ?? 0]?.fields.find((field) => field.key === key)?.meaning).toBe('hit-points');
-    expect(JSON.stringify(templates[own?.template ?? 0]?.layout)).not.toContain(`"${key}"`);
+  it('leaves the sheet of its kind as it is, but for a line no other statblock has a value in', () => {
+    const own = { name: 'Bestiary', schema: null, pictured: false, labels: { 'hit-points': 'HP', armour: 'AC', initiative: 'Init' } };
+    const [without, read] = [[], [asPrinted(area(48, 78, 230, 104))]].map((marks) => readBySchema(page, frames, noGlyphs, { ...own, schema: null }, marks));
+    expect(read?.statblocks.slice(1).map(({ fields }) => fields)).toEqual(without?.statblocks.slice(1).map(({ fields }) => fields));
+    const [sheet, before] = [read, without].map((each) => each?.schema.templates[0]);
+    const more = sheet?.fields.filter(({ key }) => !before?.fields.some((field) => field.key === key)) ?? [];
+    expect(more.map(({ type }) => type)).toEqual(['markdown']);
+    expect(sheet?.fields.filter((field) => !more.includes(field))).toEqual(before?.fields);
+    const isMore = (key: string): boolean => more.some((field) => field.key === key);
+    const blocks = flattenReadingOrder(asAtlasFile(sheet!).layout.blocks);
+    expect(blocks.filter((block) => fieldsShownBy(block).some(isMore)).map(({ showWhen }) => showWhen)).toEqual([{ field: more[0]?.key, is: 'present' }]);
+    expect(blocks.filter((block) => !fieldsShownBy(block).some(isMore)).map(({ id: _id, ...block }) => block)).toEqual(flattenReadingOrder(asAtlasFile(before!).layout.blocks).map(({ id: _id, ...block }) => block));
+    expect(read?.statblocks[0]?.fields).toEqual({ name: 'Marsh Hound', hp: 9, ac: 13, ac_printed: '13 (hide)', actions: without?.statblocks[0]?.fields.actions, [more[0]?.key ?? '']: 'Hit Points 9 (2d8)\nSpeed 40 ft.' });
   });
 
   it('lets the user point at a token\u2019s number inside it, and stays whole', () => {
@@ -70,7 +79,7 @@ describe('a stretch as printed', () => {
     for (const first of areas) for (const second of areas) {
       const read = readSchema(page, frames, noGlyphs, [asPrinted(first), asPrinted(second)]);
       expect(wordsIn(said(read))).toEqual(wordsIn(said(plainly)));
-      const { statblocks } = bookTemplates('Book', read.blocks, {}, () => 0.5, read.tokens);
+      const { statblocks } = sheets(read);
       expect(JSON.stringify(statblocks[0]?.fields)).toContain('1d6+2');
     }
   });
