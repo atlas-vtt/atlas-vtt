@@ -1,6 +1,8 @@
 import type { BoxPart } from '../textReader/teach/boxes/boxTypes';
-import { apart, cellsOf, labelLike, stackedCells, type Flow, type TableCells } from './frameColumns';
+import type { Flow } from './frameColumns';
 import { rowOf, type Row, type Word } from './frameWords';
+import type { TableCells } from './headedTables';
+import { cellsOf, labelLike, nearestLabel, spanOf, stackedCells, TABLE_GAP_EM } from './rowCells';
 
 /**
  * Statblocks that are the lines of one printed table, or its columns: each is framed with the same part of the page,
@@ -17,15 +19,15 @@ export function legendParts(frames: readonly { readonly parts: readonly BoxPart[
 }
 
 const onlyNames = (rows: readonly Row[]): boolean => {
-  const cells = rows.flatMap((row) => cellsOf(row, 0.5));
+  const cells = rows.flatMap((row) => cellsOf(row, TABLE_GAP_EM));
   return cells.length >= 3 && cells.every(labelLike);
 };
 
-const spanOf = (words: readonly Word[], low: 'x0' | 'y0', high: 'x1' | 'y1'): [number, number] => [Math.min(...words.map((word) => word[low])), Math.max(...words.map((word) => word[high]))];
+const heightOf = (words: readonly Word[]): [y0: number, y1: number] => [Math.min(...words.map((word) => word.y0)), Math.max(...words.map((word) => word.y1))];
 
 /** A cell that ran into the next one: cut where a word stands right under the beginning of a label. */
 function splitUnder(cell: readonly Word[], labels: readonly (readonly Word[])[]): Word[][] {
-  const starts = labels.map((label) => spanOf(label, 'x0', 'x1')[0]);
+  const starts = labels.map((label) => spanOf(label)[0]);
   const out: Word[][] = [];
   for (const word of cell) {
     const first = out[0]?.[0];
@@ -36,7 +38,6 @@ function splitUnder(cell: readonly Word[], labels: readonly (readonly Word[])[])
   return out;
 }
 
-const nearest = (labels: readonly (readonly Word[])[], cell: readonly Word[]): number => labels.reduce((best, label, index) => (apart(label, cell) < apart(labels[best] ?? [], cell) ? index : best), 0);
 
 /** One line of the table under its head. The first cell is the statblock's name. */
 function asLine(legend: readonly Row[], own: readonly Row[]): Flow[] | null {
@@ -45,7 +46,7 @@ function asLine(legend: readonly Row[], own: readonly Row[]): Flow[] | null {
   if (!name || labels.length < 3 || cells.length < 2 || cells.length > labels.length) return null;
   const inOrder = cells.length === labels.length - 1;
   const values = labels.map((): Word[] => []);
-  cells.forEach((cell, index) => values[inOrder ? index + 1 : nearest(labels, cell)]?.push(...cell));
+  cells.forEach((cell, index) => values[inOrder ? index + 1 : nearestLabel(labels, cell)]?.push(...cell));
   return tableOf(name, labels.slice(1).map((label, index) => ({ label, value: values[index + 1] ?? [], sure: true })), legend);
 }
 
@@ -79,7 +80,7 @@ type Way = 'line' | 'column' | null;
 function wayOf(legend: readonly Row[], own: readonly Row[]): Way {
   const [a, b] = [legend.flatMap((row) => row.words), own.flatMap((row) => row.words)];
   if (a.length === 0 || b.length === 0) return null;
-  const [[ax0, ax1], [bx0, bx1], [ay0, ay1], [by0, by1]] = [spanOf(a, 'x0', 'x1'), spanOf(b, 'x0', 'x1'), spanOf(a, 'y0', 'y1'), spanOf(b, 'y0', 'y1')];
+  const [[ax0, ax1], [bx0, bx1], [ay0, ay1], [by0, by1]] = [spanOf(a), spanOf(b), heightOf(a), heightOf(b)];
   const [across, down] = [Math.min(ax1, bx1) - Math.max(ax0, bx0), Math.min(ay1, by1) - Math.max(ay0, by0)];
   if (across > 0.5 * Math.min(ax1 - ax0, bx1 - bx0) && down <= 0) return 'line';
   return down > 0.5 * Math.min(ay1 - ay0, by1 - by0) && across <= 0 ? 'column' : null;
