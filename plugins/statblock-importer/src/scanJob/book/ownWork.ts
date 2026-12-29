@@ -1,4 +1,6 @@
 import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
+import type { HeldStatblock } from '../../textReader/teach/heldStatblocks';
+import type { ReadStatblock } from '../scanJobTypes';
 import type { BookDraft, DraftStatblock, DraftToken } from './bookDraft';
 import { bookIndex, bookOrder, freeId } from './draftOrder';
 import { editedOver } from './editedOver';
@@ -17,6 +19,9 @@ export function worked(statblock: DraftStatblock, { saved, library }: Pick<BookD
     || (statblock.accepted?.length ?? 0) > 0 || [...saved, ...library].some((each) => each.of.kind !== 'template' && each.of.id === statblock.id) || changedKeys(statblock).length > 0;
 }
 
+/** The statblocks the user worked on, which a reading reads in the frames they have. */
+export const heldOf = (draft: BookDraft | null): HeldStatblock[] => draft?.statblocks.flatMap((statblock) => (worked(statblock, draft) ? [{ id: statblock.id, frame: boxesOf(statblock) }] : [])) ?? [];
+
 /** `statblock` as the user worked on it, and so ticked, but where they took its tick away themselves. */
 export function workedOn(statblock: DraftStatblock): DraftStatblock {
   const included = statblock.unticked !== true;
@@ -29,6 +34,9 @@ export function newId(draft: Pick<BookDraft, 'statblocks' | 'saved' | 'library'>
   const id = `at-${page + 1}-${Math.round(rect[0])}-${Math.round(rect[1])}`;
   return taken.includes(id) ? freeId(`${id}-`, taken, 2) : id;
 }
+
+/** Of what boxes read by themselves held (`drawn`), what each statblock was read as in the frame it has now. */
+export const readInFrame = (draft: BookDraft, drawn: readonly ReadStatblock[]): ReadStatblock[] => draft.statblocks.flatMap((statblock) => drawn.findLast((each) => each.id === statblock.id && sameParts(boxesOf(each), boxesOf(statblock))) ?? []);
 
 /** The statblock a box that starts at `start` frames anew: the one whose name line is the box's first, or where one of the two is not known, that starts about there; `null` for a statblock of its own. */
 export function boxedAnew(draft: BookDraft, start: Start): DraftStatblock | null {

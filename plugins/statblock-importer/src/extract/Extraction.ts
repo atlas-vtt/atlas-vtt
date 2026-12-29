@@ -3,8 +3,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { AtlasSource } from '../atlas/atlas';
 import type { PdfDocument } from '../book/pdfDocument';
 import { readStatblocks, type BookDraft, type DraftPdf } from '../scanJob/book/bookDraft';
-import { boxesOf } from '../scanJob/book/ground';
-import { worked } from '../scanJob/book/ownWork';
+import { heldOf } from '../scanJob/book/ownWork';
 import { watchNotes } from '../scanJob/book/noteWatch';
 import { vaultPicture } from '../scanJob/book/pictures';
 import { printPicture } from '../scanJob/book/printPicture';
@@ -23,7 +22,6 @@ import { Autosave, type AutosaveTarget } from '../store/autosave';
 import { BookFrames } from '../teach/BookFrames';
 import { BookHistory } from '../teach/BookHistory';
 import { BookTeacher, type BookTeacherDeps } from '../teach/BookTeacher';
-import type { HeldStatblock } from '../textReader/teach/heldStatblocks';
 import type { BookRecognition } from '../scanJob/recognition/bookRecognition';
 import { ExtractionRecognition } from './extractionRecognition';
 import { NO_TEACHING } from '../teach/bookTeaching';
@@ -136,7 +134,7 @@ export class Extraction {
       files: deps.teachings,
       notify: (message) => showNotice(message),
       teach: async (teaching, signal) => {
-        const reply = await document.readPages(signal, 0, (pages) => teach(pages, { ...teaching, held: this.held }, signal, this.system.into(), this.own));
+        const reply = await document.readPages(signal, 0, (pages) => teach(pages, { ...teaching, held: heldOf(this.state.getState().draft) }, signal, this.system.into(), this.own));
         return this.recognition ? this.recognition.laid(reply, teaching) : reply;
       },
     });
@@ -166,10 +164,7 @@ export class Extraction {
     if (phase.kind === 'reading') this.state.setState({ phase: this.stopped() });
   }
 
-  /**
-   * Reads the book again from its first page, past its kept Reading, which the new one replaces as it goes. A book
-   * with a Draft is not read again: its statblocks are the Draft's.
-   */
+  /** Reads the book again from its first page, past its kept Reading, which the new one replaces as it goes; not one with a Draft, whose statblocks are the Draft's. */
   readAgain(): void {
     const { draft, phase } = this.state.getState();
     if (draft || phase.kind === 'reading') return;
@@ -211,12 +206,6 @@ export class Extraction {
   /** How the Book is read where no profile knows it; `null` for a scanned Book whose teaching goes over the scan reader's reading. */
   private get own(): ReturnType<typeof ownReadingOf> | null {
     return this.teachesOverScan ? null : ownReadingOf(this.deps, this.state.getState().draft);
-  }
-
-  /** The statblocks the user worked on, which a reading reads in the frames they have. */
-  private get held(): HeldStatblock[] {
-    const { draft } = this.state.getState();
-    return draft?.statblocks.flatMap((statblock) => (worked(statblock, draft) ? [{ id: statblock.id, frame: boxesOf(statblock) }] : [])) ?? [];
   }
 
   /** Something reads or writes with the PDF: the Reading, a drawn box, an Import. */

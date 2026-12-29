@@ -17,19 +17,18 @@ import { ImportJournal, wroteAnything } from './importJournal';
 import { endedImport, undoImport } from './importUndo';
 import { draftTemplates } from './draftTemplates';
 import type { ExistingAnswer, Matches } from './existingMatches';
-import { boxesOf, sameParts } from './ground';
 import { leaveOut, withoutGone } from './linkExisting';
+import { readInFrame } from './ownWork';
 import { saveSummary } from './saveSummary';
 import { listLibraryNow } from './libraryTokens';
 import { readNotes } from './vaultNotes';
 
 /**
- * A scan job's book under review: made from the fit card's choice, changed only through the draft's
- * reducer and written to its file a moment after each change, saved as one (its tokens into Atlas's
- * library where Atlas offers it), and taken back. What the user changed in the notes saves wrote is
- * taken back into the draft when asked and before every save. The draft stays after a save, so the
- * book can be opened again to pick more. A book forgotten or closed with its job takes no change
- * after, and a save under way stops before its next file.
+ * A scan job's book under review: made from the fit card's choice, changed only through the draft's reducer and written
+ * to its file a moment after each change, saved as one (its tokens into Atlas's library where Atlas offers it), and
+ * taken back. What the user changed in the notes saves wrote is taken back into the draft when asked and before every
+ * save. The draft stays after a save, so the book can be opened again to pick more. A book forgotten or closed with its
+ * job takes no change after, and a save under way stops before its next file.
  */
 
 export interface ScanBookDeps {
@@ -117,10 +116,7 @@ export class ScanBook {
     this.deps.autosave.schedule(next);
   }
 
-  /**
-   * Reads the box the user drew around statblock `id` as one statblock, shown on its page meanwhile. A box nothing could
-   * be read in says so, for the user to fill in.
-   */
+  /** Reads the box the user drew around statblock `id` as one, shown on its page meanwhile; where nothing could be read it says so. */
   async readBox(id: string, box: Crop): Promise<void> {
     const underWay: BoxUnderWay = { key: ++this.boxes, ...box };
     this.deps.store.setState((state) => ({ adding: [...state.adding, underWay] }));
@@ -133,12 +129,10 @@ export class ScanBook {
     this.deps.store.setState((state) => ({ adding: state.adding.filter((other) => other !== underWay) }));
   }
 
-  /** Lays the reading of a book whose boxes are read one by one over the Draft again: the pages as they were read, and each box as its statblock is framed now. */
+  /** Lays what was read of a book whose boxes are read one by one over the Draft again, each box as its statblock is framed now. */
   readAgain(): void {
     const { draft, statblocks } = this.state;
-    if (!draft) return;
-    const boxes = draft.statblocks.flatMap((statblock) => this.drawn.findLast((each) => each.id === statblock.id && sameParts(boxesOf(each), boxesOf(statblock))) ?? []);
-    this.edit({ type: 'teach', statblocks: [...statblocks, ...boxes], template: draft.templateId });
+    if (draft) this.edit({ type: 'teach', statblocks: [...statblocks, ...readInFrame(draft, this.drawn)], template: draft.templateId });
   }
 
   /** Whether an Import is running, including before its progress card opens. */
@@ -163,9 +157,9 @@ export class ScanBook {
   }
 
   /**
-   * Writes the book; one that could not write everything can be pressed again, and goes on from what
-   * it wrote. Before it writes, it looks for notes and tokens an earlier import made that the draft
-   * does not record, and asks about them (`answer`); `answered` is a save after that answer.
+   * Writes the book; one that could not write everything can be pressed again, and goes on from what it wrote. Before
+   * it writes, it looks for notes and tokens an earlier import made that the draft does not record, and asks about them
+   * (`answer`); `answered` is a save after that answer.
    */
   async save(answered: { readonly leaveOut: Matches } | null = null): Promise<void> {
     const { draft, template, kindTemplates } = this.state;
@@ -283,10 +277,7 @@ export class ScanBook {
     return this.deps.autosave.flush();
   }
 
-  /**
-   * Forgets the review: it takes no change from now on, a save under way stops before its next file,
-   * and the draft file goes once that save has stopped. The vault stays as it is.
-   */
+  /** Forgets the review: it takes no change from now on, a save under way stops before its next file, then the draft file goes. The vault stays as it is. */
   async forget(): Promise<void> {
     this.closed = true;
     await this.stop();
