@@ -56,6 +56,13 @@ function gridOf({ named, rows }: NonNullable<Draft['grid']>): NonNullable<Schema
   return named && names.every((name) => asMarkdown(name) === name) ? { columns: names, rows: rest } : { columns: null, rows: cells };
 }
 
+/** The words of a label and its value, the line the value stands on first: beside a number is shown the print it was read from, not the name over it. */
+function wordsAsShown({ kind, label, value }: Draft): Word[] {
+  const [name, first] = [label.at(-1), value[0]];
+  const isBeside = !name || !first || (name.page === first.page && Math.min(name.y1, first.y1) - Math.max(name.y0, first.y0) > 0.4 * (first.y1 - first.y0));
+  return kind !== 'value' || isBeside ? [...label, ...value] : [...value, ...label];
+}
+
 const closedByStop = (label: readonly Word[]): boolean => /\.$/.test(textOf(label));
 
 /** How the labels of a kind are named and which of them name a value wherever they stand. */
@@ -145,7 +152,7 @@ function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels, pl
     const printed = draft.label.length > 0 ? clean(textOf(draft.label)).replace(/\s*[.:]$/, '') : null;
     const label = draft.typed ?? printed;
     const value = clean(textOf(draft.value));
-    const facts = { sure: draft.sure, doubt: draft.unsure ? UNSURE : null, label, value, heading: draft.heading, words: [...draft.label, ...draft.value], table: draft.table };
+    const facts = { sure: draft.sure, doubt: draft.unsure ? UNSURE : null, label, value, heading: draft.heading, words: wordsAsShown(draft), table: draft.table };
     if (draft.kind === 'heading' && draft.table !== undefined) return itemOf({ ...facts, kind: 'heading', property: settle(`columns:${draft.table}`), heading: null });
     if (draft.kind === 'heading') return itemOf({ ...facts, kind: 'heading', property: settle(`heading:${keyOf(value)}`), label: null, heading: null });
     if (label === null) return itemOf({ ...facts, kind: 'text', property: placed() });

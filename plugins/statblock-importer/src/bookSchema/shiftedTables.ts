@@ -19,6 +19,9 @@ const ACROSS = 10;
 
 const height = (cell: PageCell): number => cell.foot - cell.top;
 
+/** Running text the cut took for a cell: it stays the text it is. */
+const isText = ({ value: [first, ...rest] }: Draft): boolean => first !== undefined && !isFigure(first) && rest.length >= 8;
+
 /** The drafts of the table a draft was cut from, or of the line of pairs it stands in. */
 function tableOf(drafts: readonly Draft[], at: number, cells: PageCells): Draft[] {
   const own = drafts[at];
@@ -29,7 +32,7 @@ function tableOf(drafts: readonly Draft[], at: number, cells: PageCells): Draft[
   // The names of its columns stand over it.
   if (own?.table !== undefined && drafts[from - 1]?.kind === 'heading' && drafts[from - 1]?.table === own.table) from--;
   while (isPart(drafts[to + 1])) to++;
-  return drafts.slice(from, to + 1);
+  return drafts.slice(from, to + 1).filter((draft) => draft === own || !isText(draft));
 }
 
 /** A name printed twice in one table tells none of its numbers. */

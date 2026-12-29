@@ -191,3 +191,12 @@ describe('a table the reading cannot tell the names of', () => {
     expect(own.statblocks.slice(0, 5).map(({ fields }) => fields)).toEqual(without.statblocks.slice(0, 5).map(({ fields }) => fields));
   });
 });
+
+describe('a number under its name', () => {
+  it('says first where the number stands, which is the piece of the page shown beside it', () => {
+    const read = readWith([cells(100, [[0, 'Hit Points'], [80, 'Armour'], [140, 'Speed']]), cells(114, [[0, '31'], [80, '14'], [140, '40']])], []);
+    const [first] = read.statblocks[5]?.regions?.['hp'] ?? [];
+    expect(read.statblocks[5]?.fields['hp']).toBe(31);
+    expect(first?.[1]).toBeGreaterThanOrEqual(113);
+  });
+});
