@@ -27,6 +27,21 @@ export function barWidgets(resources: readonly ResourceDefinition[]): { hpBar: b
 }
 
 /**
+ * The default widgets a settings draft starts from. A collection that never stored `defaultWidgets`
+ * (such as a fresh vault's default collection) takes the bars of its resources instead of `{}`,
+ * which `hiddenOnNewScenes` reads as hiding HP on every new scene. A stored object that omitted
+ * `hpBar` restores it while HP is defined; an explicit `hpBar: false` stays.
+ */
+export function draftBarWidgets(
+  stored: Record<string, boolean> | undefined,
+  resources: readonly ResourceDefinition[],
+): Record<string, boolean> {
+  const bars = barWidgets(resources);
+  if (!stored) return bars;
+  return 'hpBar' in stored || !bars.hpBar ? stored : { ...stored, hpBar: true };
+}
+
+/**
  * `widgets` after the collection's resources changed from `before` to `after`: a bar whose
  * resource was added is on for new scenes, one whose resource went is off. A resource
  * that stays keeps the switch the collection had.

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { expect, it } from 'vitest';
+import { newSceneTokenSettings } from '../../src/app/resources/sceneVisibility';
+import { DEFAULT_TOKEN_SETTINGS } from '../../src/app/types/viewState';
 import { BUILT_IN_SYSTEM_PRESETS } from '../../src/app/gameSystems/builtInPresets';
 import { draftResourceKey } from '../../src/app/resources/resourceDefinitions';
 import { useCollectionSettingsDraft } from '../../src/app/react/components/collection-settings/useCollectionSettingsDraft';
@@ -102,6 +104,27 @@ it('keeps the bar switches of a collection whose resources stay, and switches a 
 
   act(() => result.current.setResources([hp, { ...hp, key: draftResourceKey(), name: 'Stress', field: 'stress', direction: 'fills', defeatedWhenSpent: false }]));
   expect(result.current.toSettings().defaultWidgets).toEqual({ hpBar: false, stressBar: true });
+});
+
+it('keeps HP bars shown on new scenes after saving a collection that had no defaultWidgets yet', () => {
+  // A fresh vault's default collection has `{ conditions: [] }` with `defaultWidgets` unset.
+  const { result } = draftFor({ conditions: [] });
+  act(() => result.current.setResources(result.current.resources.map((resource) => ({ ...resource, visibleToPlayers: true }))));
+  const saved = result.current.toSettings();
+  expect(saved.defaultWidgets).toEqual({ hpBar: true, stressBar: false });
+  expect(newSceneTokenSettings(saved.defaultWidgets, DEFAULT_TOKEN_SETTINGS)).toMatchObject({
+    showHPBars: true,
+    hiddenResources: ['stress'],
+  });
+});
+
+it('restores hpBar on save when stored defaultWidgets omitted it, while keeping an explicit hpBar: false', () => {
+  const hp = { ...dnd5e.rules.resources![0]! };
+  const omitted = draftFor({ conditions: [], defaultWidgets: { initiativeTracker: true }, resources: [hp] });
+  expect(omitted.result.current.toSettings().defaultWidgets).toEqual({ initiativeTracker: true, hpBar: true });
+
+  const explicitOff = draftFor({ conditions: [], defaultWidgets: { hpBar: false }, resources: [hp] });
+  expect(explicitOff.result.current.toSettings().defaultWidgets).toEqual({ hpBar: false });
 });
 
 it('keeps what players see of a resource when its system is applied again', () => {
