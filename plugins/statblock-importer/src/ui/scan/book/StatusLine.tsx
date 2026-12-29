@@ -22,8 +22,8 @@ import { useSubject } from './useSubject';
 import { useTemplateFields } from './useTemplateFields';
 import type { ViewerState } from './viewerState';
 
-/** What is told of the statblock shown while nothing else is: what its box holds beside it, that it holds no text, that its words come from a picture. */
-const TOLD: ReadonlySet<Doubt['kind']> = new Set(['box-not-read', 'box-of-two', 'page-pictured']);
+/** What is told of the statblock shown while nothing else is: what its box holds beside it, that its words come from a picture. */
+const TOLD: ReadonlySet<Doubt['kind']> = new Set(['box-of-two', 'page-pictured']);
 
 /** Paths named one by one in a line about files. */
 const NAMED_PATHS = 3;

@@ -171,6 +171,8 @@ describe('a new token\'s name', () => {
   it('is that of the statblock next on its page, which it is drawn for, where there is one', () => {
     const name = (page: number, rect: Rect): string | null => drawnFor(draft, { page, rect })?.name ?? null;
     expect([name(2, [40, 300, 140, 400]), name(2, [330, 20, 430, 90]), name(2, [40, 720, 140, 780]), name(3, [0, 0, 50, 50])]).toEqual(['Wolf', 'Dire Wolf', null, null]);
+    const unnamed = { ...draft, statblocks: draft.statblocks.flatMap((each) => (each.fields.name === 'Wolf' ? [{ ...each, id: 'empty', fields: {}, rect: [each.rect[0], each.rect[1] - 1, each.rect[2], each.rect[3]] as const }, each] : [each])) };
+    expect(drawnFor(unnamed, { page: 2, rect: [40, 300, 140, 400] })?.name, 'a box nothing was read in is passed over').toBe('Wolf');
     expect(draft.statblocks.find(({ id }) => id === drawnFor(draft, { page: 2, rect: [40, 300, 140, 400] })?.id)?.fields.name).toBe('Wolf');
   });
 });
