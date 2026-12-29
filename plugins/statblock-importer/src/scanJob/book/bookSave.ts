@@ -7,9 +7,10 @@ import type { KindTemplates } from '../kindTemplates';
 import type { BookTemplate } from '../../extract/extractionState';
 import { fileKey, type BookDraft, type Crop, type FileOf, type PendingToken, type SavedRecord, type WrittenFile } from './bookDraft';
 import { foundPending, knownIds } from './pendingTokens';
-import { ART_FOLDER, cropKey, PICTURE_EXTENSION, planBook, TOKEN_FOLDER, type PlanNames, type PlannedChosenToken, type PlannedPicture, type PlannedToken, type PlannedVaultImage } from './bookPlan';
-import { artDrawer, classifyPlannedToken, isChosenUnchanged, linkChosenToken, type LibraryNow, type TokenRecord } from './libraryTokens';
+import { ART_FOLDER, cropKey, PICTURE_EXTENSION, planBook, TOKEN_FOLDER, type PlanNames, type PlannedPicture, type PlannedToken, type PlannedVaultImage } from './bookPlan';
+import { artDrawer, classifyPlannedToken, type LibraryNow, type TokenRecord } from './libraryTokens';
 import { withoutGone } from './linkExisting';
+import { drawInitials, type InitialsArt } from './initialsArt';
 import { ensureNote, UNMADE, type WantedImage } from './noteSave';
 import { TOKEN_PICTURE_SIDE } from './pictures';
 import { runTokenWork, type ActiveTokenWork } from './saveTokens';
@@ -18,7 +19,7 @@ import { BUILD_EXTRACTS } from '../../plugin/extracts';
 /**
  * Saving a book: the book's template and those of its other kinds where one is made and a note names it, every token (into Atlas's
  * library with a collection, else as pictures beside the notes, art from the vault named where it
- * is, a token chosen from the library used as it is), then a note per statblock the save writes,
+ * is), then a note per statblock the save writes,
  * naming its template and its art. It goes on from what an earlier save made: a file or token
  * still as wanted is left, a file the draft asks otherwise for is written again where nobody changed
  * it since and a token is changed in place, and no note or token goes (`planBook`). A note the user
@@ -37,6 +38,8 @@ export interface BookSaveInput {
   readonly picture: (crop: Crop, side?: number) => Promise<ArrayBuffer>;
   /** A picture of the vault, by its path, as Atlas's library takes it. */
   readonly vaultPicture: (path: string) => Promise<ArrayBuffer>;
+  /** Draws the initials of a token without a picture, `side` pixels wide; by the window's canvas where not given. */
+  readonly initials?: (art: InitialsArt, side: number) => Promise<ArrayBuffer>;
   readonly names: PlanNames;
   readonly options: WriteOptions;
   /** Atlas's library: with it and the draft's collection, art and tokens become tokens of that collection. */
@@ -122,10 +125,6 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       library.set(fileKey(token.of), token);
       tell();
     },
-    forget: (token) => {
-      library.delete(fileKey(token.of));
-      tell();
-    },
     pending: async (token, collectionId) => {
       if (!tokens || !input.pending) return;
       await input.pending({ collectionId, known: await knownFor(collectionId), token });
@@ -157,10 +156,10 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     }
   }
 
-  const arts = [...plan.notes.flatMap((note) => (note.art ? [note.art] : [])), ...plan.tokens];
+  // A note may name the picture of a token drawn for it.
+  const arts = [...new Set([...plan.notes.flatMap((note) => (note.art ? [note.art] : [])), ...plan.tokens, ...plan.initials])];
   const pictures = arts.filter((art): art is PlannedPicture => art.place === 'file');
   const planned = arts.filter((art): art is PlannedToken => art.place === 'library');
-  const chosen = arts.filter((art): art is PlannedChosenToken => art.place === 'chosen');
   const inVault = arts.filter((art): art is PlannedVaultImage => art.place === 'vault');
   // The folder of the notes, and of the pictures beside them, only where they are written: tokens put into Atlas's library need none.
   if (plan.notes.length > 0) await ensureFolder(vault, draft.folder);
@@ -170,7 +169,6 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   // What a note names as its art: the picture's path, the file Atlas keeps the token's picture in, or the vault's picture.
   const images = new Map<string, string>(inVault.map((image) => [fileKey(image.of), image.path]));
   const workTokens: ActiveTokenWork[] = [];
-  const workChosen: PlannedChosenToken[] = [];
   if (tokens) {
     let marked = false;
     for (const token of planned) {
@@ -188,14 +186,9 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       } else workTokens.push(classified);
     }
     if (marked) tell();
-    for (const token of chosen) {
-      const before = library.get(fileKey(token.of));
-      if (isChosenUnchanged(token, before)) { images.set(fileKey(token.of), before!.imagePath); unchangedTokens++; }
-      else workChosen.push(token);
-    }
   }
 
-  const total = pictures.length + workTokens.length + workChosen.length + plan.notes.length;
+  const total = pictures.length + workTokens.length + plan.notes.length;
   let done = 0;
   const turn = pacer(input.options);
   const stopped = (): boolean => input.options.signal?.aborted ?? false;
@@ -224,7 +217,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     });
   }
   if (tokens) {
-    const artPicture = artDrawer((crop) => input.picture(crop, TOKEN_PICTURE_SIDE), input.vaultPicture);
+    const artPicture = artDrawer((crop) => input.picture(crop, TOKEN_PICTURE_SIDE), input.vaultPicture, (art) => (input.initials ?? drawInitials)(art, TOKEN_PICTURE_SIDE));
     await runTokenWork({
       tokens, work: workTokens, artPicture, library, tell,
       pending: (token, collectionId) => tokenRecord.pending(token, collectionId),
@@ -234,12 +227,6 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       onFailed: (name, error) => failed.push({ path: name, reason: messageOf(error) }),
       onStep: advance,
     });
-    for (const token of workChosen) {
-      await step(token.name, async () => {
-        const made = await linkChosenToken(tokens, token, library.get(fileKey(token.of)), tokenRecord);
-        images.set(fileKey(token.of), made.imagePath);
-      });
-    }
   }
   const noteTemplate = (templateId: string | null): string => {
     const id = named.get(templateId) ?? templateId ?? book?.template.id;
@@ -271,6 +258,5 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       failed.push({ path: file.path, reason: messageOf(error) });
     }
   }
-  for (const token of plan.letGo) tokenRecord.forget(token);
   return result();
 }

@@ -1,3 +1,4 @@
+import { standInCanvas } from '../support/letterCanvas';
 import '../support/obsidianDom';
 import React, { act, useReducer } from 'react';
 import type { App } from 'obsidian';
@@ -114,6 +115,7 @@ function standInLayout(): void {
 }
 
 export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) => read(`statblock-${at}`, { parts: [{ page: piece.page, rect: piece.rect }] }, { name: piece.name, hp: piece.hp })), reading = taught, scanned, recognised, atlas: parts = {}, library, templateId = null, book }: TaughtScreenOptions = {}): Promise<TaughtScreen> {
+  if (library) standInCanvas();
   const initial = { ...(book?.draft ?? draftOf(bookPdf(SHA, 'Bestiary.pdf', PAGES), found, { templateId, createMode: 'with', folder: 'Bestiary' })), collectionId: library?.collectionId ?? null };
   const worker = { teach: new LateAnswers(), words: new LateAnswers() };
   let last: StatblockSheetProps | null = null;

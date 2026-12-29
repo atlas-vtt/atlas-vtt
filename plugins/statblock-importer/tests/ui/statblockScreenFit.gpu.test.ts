@@ -114,7 +114,7 @@ describe('the bar while a book is taught', () => {
 
 describe('a note\'s link on the saved screen', () => {
   it('draws no ring as the keyboard comes to it', async () => {
-    const summary = { statblocks: 1, notes: [{ name: 'Owlbear', path: 'B/Owlbear.md' }], pictures: 0, tokens: 0, folder: 'B', library: null, patched: 0, conflicts: 0, keptPictures: 0 };
+    const summary = { statblocks: 1, notes: [{ name: 'Owlbear', path: 'B/Owlbear.md', token: true }], pictures: 0, tokens: 0, folder: 'B', library: null, patched: 0, conflicts: 0, keptPictures: 0 };
     const shell = React.createElement('div', { className: 'asi-importer asi-view' }, React.createElement('button', { type: 'button', id: 'before' }), React.createElement(BookSaved, { onUndo: () => undefined }));
     harness = renderInBook(shell, bookOf(fiveE(1, 'Owlbear')), null, { summary });
     harness.host.querySelector<HTMLElement>('#before')?.focus();

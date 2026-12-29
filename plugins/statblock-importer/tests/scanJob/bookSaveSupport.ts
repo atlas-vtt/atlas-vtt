@@ -30,10 +30,14 @@ export function propertiesOf(text: string | undefined): Record<string, unknown> 
   return parseYaml(match[1] ?? '') as Record<string, unknown>;
 }
 
+/** The book with no token for a statblock without art, but where a test turns them on (`WITH_INITIALS`). */
 export function book(...actions: DraftAction[]): BookDraft {
   const read = tickedDraftOf(bookPdf('f00d', 'Deep Dwellers.pdf', 8), [fiveE(1, 'Aboleth', {}, ['CHA:doubtful']), fiveE(3, 'Goblin'), fiveE(5, 'Ogre')], { templateId: FIVE_E, createMode: 'with', folder: 'Bestiary' });
-  return actions.reduce(draftReducer, read);
+  return actions.reduce(draftReducer, draftReducer(read, { type: 'chooseInitials', on: false }));
 }
+
+/** A statblock without art gets a token of its initials, as a book does by itself. */
+export const WITH_INITIALS: DraftAction = { type: 'chooseInitials', on: true };
 
 export function bytesOf(text: string): ArrayBuffer {
   const bytes = new TextEncoder().encode(text);
@@ -73,6 +77,7 @@ export async function save(vault: MemoryVault, draft: BookDraft, draw: (crop: Cr
       if (!bytes) throw new Error('No such picture.');
       return bytes;
     },
+    initials: ({ letters }, side) => Promise.resolve(bytesOf(`initials ${letters} ${side}`)),
     record: (record) => {
       current = draftReducer(current, { type: 'recordSaved', ...record });
     },

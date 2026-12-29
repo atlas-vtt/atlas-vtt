@@ -55,8 +55,8 @@ export interface TeachView {
 /** What a finished import made or changed; what earlier imports made and it left as it was is not counted. */
 export interface SaveSummary {
   readonly statblocks: number;
-  /** The statblocks' notes, by name, in the order of the book. */
-  readonly notes: readonly { readonly name: string; readonly path: string }[];
+  /** The statblocks' notes, by name, in the order of the book, and whether Atlas's library holds a token linked to each. */
+  readonly notes: readonly { readonly name: string; readonly path: string; readonly token: boolean }[];
   /** Pictures of statblocks and tokens written beside the notes. */
   readonly pictures: number;
   readonly tokens: number;

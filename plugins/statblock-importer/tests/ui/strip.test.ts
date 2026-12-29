@@ -81,7 +81,7 @@ describe('the strip beside a book', () => {
     expect(atlas.last()?.art).toMatchObject({ src: null });
     expect(atlas.last()?.art).not.toHaveProperty('collectionId');
     act(() => atlas.last()?.art?.onChoose({ kind: 'token', tokenId: 'old1', imagePath: 'atlas-vtt/assets/ooze.png', name: 'Grey ooze', linkedNote: null }));
-    expect(view.draft().statblocks[0]?.art).toEqual({ kind: 'library', tokenId: 'old1', imagePath: 'atlas-vtt/assets/ooze.png', linksNote: false });
+    expect(view.draft().statblocks[0]?.art).toEqual({ kind: 'vault', path: 'atlas-vtt/assets/ooze.png' });
     expect(atlas.last()?.art?.src).toBe('vault:atlas-vtt/assets/ooze.png');
     act(() => atlas.last()?.art?.onChoose({ kind: 'image', path: 'Art/aboleth.png' }));
     expect([view.draft().statblocks[0]?.art, atlas.last()?.art?.src]).toEqual([{ kind: 'vault', path: 'Art/aboleth.png' }, 'vault:Art/aboleth.png']);

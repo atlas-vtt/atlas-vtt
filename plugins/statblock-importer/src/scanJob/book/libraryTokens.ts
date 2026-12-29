@@ -1,15 +1,15 @@
 import type { LibraryTokenSummary, TokenChange, TokenLibrary } from '../../atlas/atlasLibrary';
 import type { TokenRing } from '../../atlas/tokenRing';
 import type { Crop, LibraryToken, PendingToken, TokenMade } from './bookDraft';
-import type { PlannedChosenToken, PlannedToken, TokenArt } from './bookPlan';
+import type { InitialsArt } from './initialsArt';
+import type { PlannedToken, TokenArt } from './bookPlan';
 import { ringCrop, ringKey } from './ringCrop';
 
 /**
  * A save's tokens in Atlas's library: a token still made from what the draft asks for is kept, one
  * the draft asks other art, another name or another note of is changed in place, and a new one is
  * made. A token keeps its id, so maps that placed it keep it, and saving again makes no second
- * token for the same statblock or square. A token stays in the collection it was made in. A token
- * the user chose from the library is used as it is.
+ * token for the same statblock or square. A token stays in the collection it was made in.
  */
 
 /** Atlas's library tokens by their ids, as they are now. */
@@ -65,25 +65,31 @@ export async function libraryNow(tokens: TokenLibrary): Promise<LibraryNow> {
 /** What a token's making changes in the save's record, as it happens. */
 export interface TokenRecord {
   keep(token: LibraryToken): void;
-  forget(token: LibraryToken): void;
   /** Resolves once the token is written down as asked for in `collectionId`, before Atlas is asked to make it (`pendingTokens`). */
   pending(token: PendingToken, collectionId: string): Promise<void>;
 }
 
-/** `planned.made` stamped with Atlas's active ring geometry when drawing a crop. */
+/** `planned.made` stamped with Atlas's active ring geometry when drawing a crop or initials. */
 export function madeWithRing(planned: PlannedToken, ring: TokenRing | null): TokenMade {
-  return planned.art.kind === 'crop' ? { ...planned.made, ring: ringKey(ring) } : planned.made;
+  return planned.art.kind !== 'vault' ? { ...planned.made, ring: ringKey(ring) } : planned.made;
 }
 
-/** A square of a page drawn grown so that its circle is the ring's opening, where Atlas names its ring; other art as it is. */
+/** Art as it is drawn for Atlas's ring, where Atlas names it: a square of a page grown so that its circle is the ring's opening, initials centred in that. */
 export function ringedArt(tokens: TokenLibrary, art: TokenArt): TokenArt {
   const ring = tokens.ring();
+  if (ring && art.kind === 'initials') return { ...art, opening: ring.opening };
   return ring && art.kind === 'crop' ? { kind: 'crop', crop: { page: art.crop.page, rect: ringCrop(art.crop.rect, ring) } } : art;
 }
 
-/** Draws art as a picture: a square of the book's pages (`picture`), or a picture of the vault (`vaultPicture`). */
-export function artDrawer(picture: (crop: Crop) => Promise<ArrayBuffer>, vaultPicture: (path: string) => Promise<ArrayBuffer>): (art: TokenArt) => Promise<ArrayBuffer> {
-  return (art) => (art.kind === 'crop' ? picture(art.crop) : vaultPicture(art.path));
+/** Draws art as a picture: a square of the book's pages (`picture`), a picture of the vault (`vaultPicture`) or initials. */
+export function artDrawer(picture: (crop: Crop) => Promise<ArrayBuffer>, vaultPicture: (path: string) => Promise<ArrayBuffer>, initials: (art: InitialsArt) => Promise<ArrayBuffer>): (art: TokenArt) => Promise<ArrayBuffer> {
+  return (art) => {
+    switch (art.kind) {
+      case 'crop': return picture(art.crop);
+      case 'vault': return vaultPicture(art.path);
+      case 'initials': return initials(art);
+    }
+  };
 }
 
 /**
@@ -120,8 +126,7 @@ export function classifyPlannedToken(
   tag: string | null = null,
 ): PlannedTokenWork {
   const targetMade = madeWithRing(planned, tokens.ring());
-  const owned = tied && !tied.chosen ? tied : undefined;
-  const before = owned && (now === null || now.has(owned.tokenId)) ? owned : undefined;
+  const before = tied && (now === null || now.has(tied.tokenId)) ? tied : undefined;
   if (!before) return { kind: 'create', planned, targetMade };
   const listed = now?.get(before.tokenId);
   const tagging = tag !== null && !before.tagged && Boolean(listed?.tags);
@@ -140,12 +145,6 @@ export function classifyPlannedToken(
     };
   }
   return { kind: 'update', planned, before, targetMade, artChanged, name: nameChanged ? planned.name : undefined, statblockPath, tags, tagging };
-}
-
-/** Whether a chosen library token already has its link recorded and needs no Atlas call. */
-export function isChosenUnchanged(planned: PlannedChosenToken, before: LibraryToken | undefined): boolean {
-  if (before?.tokenId !== planned.tokenId) return false;
-  return planned.statblockPath === null || planned.statblockPath === before.made.statblockPath;
 }
 
 /** Applies a classified `'create'` or `'update'` token step, drawing art only when needed; `pendingRecorded` skips per-token pending flush. */
@@ -189,26 +188,6 @@ export async function applyPlannedToken(
     ...(tag !== null ? { tags: [tag] } : {}),
   });
   const token: LibraryToken = { of: work.planned.of, tokenId: created.id, imagePath: created.imagePath, made: work.targetMade, ...(tag !== null ? { tagged: true } : {}) };
-  record.keep(token);
-  return token;
-}
-
-/**
- * A token the user chose from the library as a statblock's art: none is made, and only its link to
- * the statblock's note is set, where it linked no note and a save has not set it yet. The token the
- * book made for the statblock before stays in the library, the user's from then on. Rejects where Atlas has no such token any more, so the
- * note keeps the picture it names.
- */
-export async function linkChosenToken(tokens: TokenLibrary, planned: PlannedChosenToken, before: LibraryToken | undefined, record: TokenRecord): Promise<LibraryToken> {
-  const same = before?.tokenId === planned.tokenId;
-  const linked = same ? before.made.statblockPath : null;
-  let { imagePath } = planned;
-  if (planned.statblockPath !== null && planned.statblockPath !== linked) {
-    const updated = await tokens.update(planned.tokenId, { statblockPath: planned.statblockPath });
-    if (!updated) throw new Error('Atlas has no such token any more.');
-    imagePath = updated.imagePath;
-  }
-  const token: LibraryToken = { of: planned.of, tokenId: planned.tokenId, imagePath, made: planned.made, chosen: true };
   record.keep(token);
   return token;
 }

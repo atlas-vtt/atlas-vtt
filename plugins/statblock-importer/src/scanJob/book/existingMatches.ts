@@ -3,14 +3,15 @@ import type { NoteProperties } from '../noteText';
 import { statblockName } from '../scanJobTypes';
 import { fileKey, inSaveScope, type BookDraft, type DraftStatblock } from './bookDraft';
 import type { PlanNames } from './bookPlan';
+import { drawnTokens, makesInitials } from './statblockTokens';
 
 /**
  * Notes and tokens a save would write again: an earlier import of the book made them, but the
  * draft no longer records it (it was dropped, forgotten, read afresh or made on another device).
  * Only what the draft records nothing of is looked for. A statblock's note is the statblock note in
  * the book's folder under the name the save would give it if that note were not there; its token is
- * the collection's token linked to that note, else one of its name that is linked to no note the
- * vault holds. Each note and token is found for one statblock at most. A token drawn on the pages is
+ * the collection's token linked to that note, else one of its name whose note the vault holds no
+ * more. Each note and token is found for one statblock at most. A token drawn on the pages is
  * never looked for: a token of its name is another book's or the user's own, and its import makes a
  * new one beside it. Pure: the vault and Atlas are read at the boundary (`existingLookup`).
  */
@@ -149,10 +150,12 @@ export function findMatches(draft: BookDraft, names: PlanNames, places: Existing
   const statblockTokens: (CollectionToken | null)[] = wanted.map(() => null);
   if (tokens) {
     const find = tokenFinder(draft, tokens);
-    // A token linked to another note the vault holds belongs to that note, whatever its name.
-    const byName = (name: string) => (token: CollectionToken): boolean => token.name === name && !token.linksNote;
-    // Only a statblock with art, its note's picture included, makes a token; art chosen from the library makes none.
-    const makesToken = wanted.map((each, index) => each.statblock.art?.kind !== 'library' && (each.statblock.art !== null || (notes[index]?.note?.image ?? null) !== null));
+    // A token linked to another note the vault holds belongs to that note, whatever its name, and one linked to none is
+    // the user's own or a starter: every token an import made of a statblock was linked to its note.
+    const byName = (name: string) => (token: CollectionToken): boolean => token.name === name && token.statblockPath !== null && !token.linksNote;
+    // One drawn on the pages for a statblock is made anew; without it a statblock makes a token of its art, its note's picture included, or of its initials.
+    const drawn = drawnTokens(draft);
+    const makesToken = wanted.map((each, index) => each.statblock.art !== null || (notes[index]?.note?.image ?? null) !== null || (makesInitials(draft) && !drawn.has(each.statblock.id)));
     wanted.forEach((_, index) => {
       if (makesToken[index]) statblockTokens[index] = find((token) => token.statblockPath === notes[index]?.path);
     });
