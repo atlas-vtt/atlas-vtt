@@ -5,6 +5,7 @@ import type { FlickerSample } from '../../src/app/pixi/lighting/lightFlicker';
 import { lightOn } from '../../src/app/pixi/token-renderer/look/depth/lamps';
 import { paintedShade, type PaintedShade } from '../../src/app/pixi/token-renderer/look/depth/paintedShade';
 import { lightTokens } from '../../src/app/pixi/token-renderer/look/depth/sceneLights';
+import { IRON_RING_ID, shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 import { layOutLook, type LookBox } from '../../src/app/tokenLooks/lookLayout';
 import { PORTRAIT_FOOTPRINT } from '../../src/app/tokenLooks/portraitLayout';
 import type { ShownLook } from '../../src/app/tokenLooks/shownLook';
@@ -36,6 +37,9 @@ const disc = (radius: number, colour = '#808080') => (context: CanvasRenderingCo
   context.fill();
 };
 const art = (path: string): ShownLook['art'] => ({ picture: { kind: 'vault', path }, scale: 1.2, x: 0, y: 0 });
+const isDisc = ([r, g, b]: Rgb): boolean => r < 170 && Math.abs(r - g) < 8 && Math.abs(r - b) < 8;
+/** The paper's own warm white, shaded or not. */
+const isPaper = ([r, , b]: Rgb): boolean => r > 90 && r < 215 && r > b * 1.04;
 /** The grey disc in the middle has come, and with it the ring around. */
 const discIn = (pixel: Pixels): boolean => isRed(pixel(0, -85)) && light(pixel(0, 0)) < 160 && !isRed(pixel(0, 0));
 
@@ -142,9 +146,9 @@ describe('a token in the light of lamps', () => {
     expect(light(pixel(28, 15))).toBeGreaterThan(200);
   });
 
-  // A vellum is painted for the token's portrait, whose ring covers more of it than a large token's does.
+  // A vellum is painted for the token's portrait, where a built-in ring covers more of it than on a large token.
   it.each([[1, 1], [3, 2]])('gives back the paper a painted shadow darkened, and shades it by the lamp instead, on a token of %d cells', async (cells, size) => {
-    const shown = (name: string, depth: boolean): ShownLook => depthLook({ depth, over: null, background: { kind: 'picture', picture: { kind: 'vault', path: name } }, art: art('disc.png') });
+    const shown = (name: string, depth: boolean): ShownLook => depthLook({ depth, over: null, ring: shownBuiltInRing(IRON_RING_ID)!, background: { kind: 'picture', picture: { kind: 'vault', path: name } }, art: art('disc.png') });
     const box = (part: string): LookBox => layOutLook(shown('', true), PORTRAIT_FOOTPRINT, { width: 256, height: 256 }).parts.find((entry) => entry.part === part)!.box;
     const cast = (60 * box('art').width) / box('background').width;
     const paper = (strength: number) => (context: CanvasRenderingContext2D): void => {
@@ -165,9 +169,10 @@ describe('a token in the light of lamps', () => {
     paint('clean.png', paper(0));
     // Close beside the art, all around.
     const beside = async (name: string, depth: boolean): Promise<number[]> => {
-      await view.token(name, shown(name, depth), (pixel) => isRed(pixel(0, -85 * cells)) && light(pixel(0, 0)) < 160 && light(pixel(-66 * cells, 0)) < 230, size);
+      await view.token(name, shown(name, depth), (pixel) => isDisc(pixel(0, 0)) && isPaper(pixel(0, -66 * cells)), size);
       const pixel = shine(lamp(-110 * cells));
       view.empty();
+      lightTokens(view.tokens, null);
       return Array.from({ length: 12 }, (_, i) => light(pixel(60 * cells * Math.cos((i * Math.PI) / 6), 60 * cells * Math.sin((i * Math.PI) / 6))));
     };
     const darker = (a: number[], b: number[]): number => Math.max(...a.map((value, i) => Math.abs(value - b[i]!)));
