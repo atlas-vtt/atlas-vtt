@@ -45,8 +45,8 @@ export function BookBar({ onOptions, onSystem, onFixes, onUndo }: { onOptions: (
   const ticked = includedCount(draft);
   const found = teaches ? teachBarText(teach.state, items.length, ticked > 0, draft.schema !== undefined) : checkBarText(items.length, ticked > 0);
   const tickAll: readonly TickAll[] = [
-    { label: t('book.selectAll'), why: ticked === draft.statblocks.length ? t('book.selectAll.none') : null, run: () => extraction.book.edit({ type: 'tickAll', included: true }) },
-    { label: t('book.deselectAll'), why: ticked === 0 ? t('book.deselectAll.none') : null, run: () => extraction.book.edit({ type: 'tickAll', included: false }) },
+    { label: t('book.selectAll'), why: draft.statblocks.every(({ included }) => included) ? t('book.selectAll.none') : null, run: () => extraction.book.edit({ type: 'tickAll', included: true }) },
+    { label: t('book.deselectAll'), why: draft.statblocks.every(({ included }) => !included) ? t('book.deselectAll.none') : null, run: () => extraction.book.edit({ type: 'tickAll', included: false }) },
   ];
   return (
     <div className="asi-book-bar asi-book-bar--extract">

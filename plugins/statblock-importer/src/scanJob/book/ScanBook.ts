@@ -232,7 +232,7 @@ export class ScanBook {
       const lastImport = wroteAnything(journal) ? await endedImport(vault, journal) : this.state.lastImport;
       this.edit({ type: 'savedAll', from: draft });
       await this.deps.autosave.flush();
-      this.deps.store.setState((state) => ({ saving: { kind: 'idle' }, undone: null, step: 'saved', lastImport, summary: state.draft ? saveSummary(journal.before, state.draft, tokens, result, journal.madeIn) : null }));
+      this.deps.store.setState((state) => ({ saving: { kind: 'idle' }, undone: null, step: 'saved', lastImport, summary: state.draft ? saveSummary(journal.before, state.draft, tokens, result, journal.madeIn, answered?.leaveOut) : null }));
     } catch (error: unknown) {
       this.deps.store.setState({ saving: { kind: 'failed', message: messageOf(error) }, ...this.unfinished() });
       await (enteredSave ? this.kept({ type: 'clearPending' }) : this.deps.autosave.flush());

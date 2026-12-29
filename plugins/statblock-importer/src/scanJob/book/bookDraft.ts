@@ -282,11 +282,15 @@ export function fileKey(of: FileOf): string {
   return `${of.kind}:${of.id}`;
 }
 
-export function includedCount(draft: BookDraft): number {
-  return draft.statblocks.filter((statblock) => statblock.included).length;
+/** A statblock that holds nothing, as a box over a picture without text does: there is nothing of it to write. */
+export const isBlank = ({ fields }: Pick<DraftStatblock, 'fields'>): boolean => Object.keys(fields).length === 0;
+
+/** The ticked statblocks, but for those the reading found no text in: no import writes them. */
+export function includedCount(draft: Pick<BookDraft, 'statblocks'>): number {
+  return draft.statblocks.filter((statblock) => statblock.included && !(isBlank(statblock) && statblock.doubts.some(({ kind }) => kind === 'box-not-read' || kind === 'box-unread'))).length;
 }
 
 /** Whether a save under `scope` writes the statblock: one that holds nothing yet, as a box without text does, is no note. */
 export function inSaveScope(statblock: Pick<DraftStatblock, 'included' | 'art' | 'fields'>, scope: SaveScope): boolean {
-  return scope !== 'tokens' && statblock.included && Object.keys(statblock.fields).length > 0 && (scope === 'ticked' || statblock.art !== null);
+  return scope !== 'tokens' && statblock.included && !isBlank(statblock) && (scope === 'ticked' || statblock.art !== null);
 }

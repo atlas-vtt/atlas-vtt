@@ -90,7 +90,7 @@ describe('a book\'s extraction', () => {
     await extraction.book.save();
     const saved = extraction.store.getState();
     expect([saved.step, saved.saving.kind]).toEqual(['saved', 'idle']);
-    expect(saved.summary).toEqual({ statblocks: 2, notes: [{ name: 'Aboleth', path: 'Deep Dwellers/Aboleth.md', token: false }, { name: 'Goblin 2', path: 'Deep Dwellers/Goblin 2.md', token: false }], pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: null, patched: 0, conflicts: 0, keptPictures: 0 });
+    expect(saved.summary).toEqual({ statblocks: 2, notes: [{ name: 'Aboleth', path: 'Deep Dwellers/Aboleth.md', token: false }, { name: 'Goblin 2', path: 'Deep Dwellers/Goblin 2.md', token: false }], pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: null, leftOut: [], withoutArt: 0, patched: 0, conflicts: 0, keptPictures: 0 });
     expect([...vault.files.keys()].sort()).toEqual(['Deep Dwellers/Aboleth.md', 'Deep Dwellers/Goblin 2.md', 'Deep Dwellers/Goblin.md']);
     expect(vault.files.get('Deep Dwellers/Aboleth.md')).toContain('ac: 18');
     expect(vault.files.get('Deep Dwellers/Aboleth.md')).toContain(`atlas-template: ${FIVE_E}`);

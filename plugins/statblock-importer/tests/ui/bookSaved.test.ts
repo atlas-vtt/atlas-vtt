@@ -13,7 +13,7 @@ import { unloadAfterTest } from '../support/unloadAfterTest';
 import { renderInBook, type BookHarness } from './bookViewHarness';
 
 const DRAFT = draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [fiveE(1, 'Owlbear')], { templateId: null, createMode: 'with', folder: 'Deep Dwellers' });
-const NOTHING: SaveSummary = { statblocks: 0, notes: [], pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: null, patched: 0, conflicts: 0, keptPictures: 0 };
+const NOTHING: SaveSummary = { statblocks: 0, notes: [], pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: null, leftOut: [], withoutArt: 0, patched: 0, conflicts: 0, keptPictures: 0 };
 const IMPORTED: ImportUndo = { files: [], made: [], changed: new Map(), removed: [], before: { saved: [], library: [], savedContent: null } };
 
 let harness: BookHarness | null = null;
@@ -33,6 +33,15 @@ describe('the saved screen', () => {
   it('names the statblocks an import wrote and where, and says when an import changed nothing', () => {
     expect(lines({ ...NOTHING, statblocks: 2, library: { tokens: 1, collection: 'Monsters' } })).toEqual(['2 statblocks imported', 'In Deep Dwellers', '1 token in Monsters']);
     expect(lines(NOTHING)).toEqual(['Nothing changed since the last import']);
+  });
+
+  it('says of each note whether it was written, added to or left, and of every statblock left out why', () => {
+    const summary: SaveSummary = { ...NOTHING, notes: [{ name: 'Owlbear', path: 'Owlbear.md', token: true, how: 'merged' }, { name: 'Ogre', path: 'Ogre.md', token: true, how: 'kept' }], leftOut: [{ name: null, page: 22, why: 'empty' }, { name: 'Pegasus', page: 4, why: 'skipped' }] };
+    expect(lines(summary)[0]).toBe('1 note updated');
+    const rows = [...(harness?.host.querySelectorAll('.asi-saved-notes li') ?? [])].map((row) => [...row.children].map((part) => part.textContent));
+    expect(rows).toEqual([['Owlbear', t('book.saved.noteMerged')], ['Ogre', t('book.saved.noteKept')], ['Page 23', t('book.saved.empty')], ['Pegasus · Page 5', t('book.saved.skipped')]]);
+    expect(lines({ ...summary, statblocks: 1 })[0]).toBe('2 statblocks imported');
+    expect(lines({ ...summary, notes: summary.notes.slice(1) })[0]).toBe('Nothing was written');
   });
 
   it('offers Undo import only where there is an import to undo', () => {

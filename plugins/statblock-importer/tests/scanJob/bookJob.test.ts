@@ -64,7 +64,7 @@ describe('a scan extraction\'s book', () => {
     await extraction.book.save();
     const saved = extraction.store.getState();
     expect(saved.saving).toEqual({ kind: 'idle' });
-    expect(saved.summary).toEqual({ statblocks: 3, notes: ['Aboleth', 'Goblin', 'Ogre'].map((name) => ({ name, path: `Deep Dwellers/${name}.md`, token: true })), pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: { tokens: 4, collection: 'Deep dwellers' }, patched: 0, conflicts: 0, keptPictures: 0 });
+    expect(saved.summary).toEqual({ statblocks: 3, notes: ['Aboleth', 'Goblin', 'Ogre'].map((name) => ({ name, path: `Deep Dwellers/${name}.md`, token: true })), pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: { tokens: 4, collection: 'Deep dwellers' }, leftOut: [], withoutArt: 0, patched: 0, conflicts: 0, keptPictures: 0 });
     // Several are made at once, in whatever order their pictures are drawn.
     expect(tokens.made.map((token) => [token.collectionId, token.name, token.statblockPath]).sort()).toEqual([['c2', 'Aboleth', 'Deep Dwellers/Aboleth.md'], ['c2', 'Cave bat', undefined], ['c2', 'Goblin', 'Deep Dwellers/Goblin.md'], ['c2', 'Ogre', 'Deep Dwellers/Ogre.md']]);
     expect(vault.files.get('Deep Dwellers/Aboleth.md')).toMatch(/image: Atlas\/tokens\/Aboleth \d\.png/);
@@ -92,7 +92,7 @@ describe('a scan extraction\'s book', () => {
     extraction.book.edit({ type: 'addToken', name: 'Cave bat', crop: { page: 2, rect: [0, 0, 64, 64] } });
     extraction.book.edit({ type: 'chooseScope', scope: 'tokens' });
     await extraction.book.save();
-    expect(extraction.store.getState().summary).toEqual({ statblocks: 0, notes: [], pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: { tokens: 1, collection: 'Deep dwellers' }, patched: 0, conflicts: 0, keptPictures: 0 });
+    expect(extraction.store.getState().summary).toEqual({ statblocks: 0, notes: [], pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: { tokens: 1, collection: 'Deep dwellers' }, leftOut: [], withoutArt: 0, patched: 0, conflicts: 0, keptPictures: 0 });
     expect(tokens.made.map((token) => token.name)).toEqual(['Aboleth', 'Cave bat']);
   });
 });
