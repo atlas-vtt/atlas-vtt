@@ -4,6 +4,7 @@ import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
 import { showingHeld, type HeldFor } from '../../ownSchema/heldTemplates';
 import { isKeptId, readsAlike, withKeptSheets } from '../../ownSchema/keptSheets';
 import { steadyRandom } from '../../ownSchema/stableTemplates';
+import { roleOfKey } from '../../ownSchema/tokenFields';
 import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import { TEMPLATE_KEY } from '../noteText';
 import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
@@ -121,8 +122,9 @@ export function mergeOwn(draft: BookDraft, found: readonly ReadStatblock[], read
   const readings = new Map<string, ReadStatblock>();
   const stays = (was: DraftStatblock, now: ReadStatblock): DraftStatblock | null => {
     const kept = !keepsReading(was, draft) ? null : alike ? was : withSaid(was, now);
-    // A word that makes it of another kind sets it out anew.
-    if (!kept || (kept !== was && now.templateId !== was.templateId && !isKeptId(was.templateId ?? ''))) return null;
+    const lines = kept ? changedKeys({ read: was.read, fields: kept.read }).filter((key) => roleOfKey(key) === null) : [];
+    // A word on its lines that makes it of another kind sets it out anew.
+    if (!kept || (lines.length > 0 && now.templateId !== was.templateId && !isKeptId(was.templateId ?? ''))) return null;
     readings.set(was.id, now);
     return kept;
   };
