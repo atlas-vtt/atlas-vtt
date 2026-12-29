@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asMarkdown, asPrinted, fieldsAsMarkdown, isPrinted, valueAsMarkdown, valueAsPrinted } from '../../src/scanJob/bookText';
+import { asMarkdown, asPrinted, fieldsAsMarkdown, valueAsMarkdown, valueAsPrinted, writerOf } from '../../src/scanJob/bookText';
 import { seeded } from '../support/seeded';
 import { strictMarkdown } from '../support/strictMarkdown';
 
@@ -25,6 +25,14 @@ describe('text of a book as Markdown', () => {
     const wrong = randomTexts().flatMap((text) => {
       const { elements, text: drawn } = strictMarkdown(asMarkdown(text));
       return elements.length > 0 || seen(drawn) !== seen(text) ? [{ text, markdown: asMarkdown(text), elements }] : [];
+    });
+    expect(wrong.slice(0, 5)).toEqual([]);
+  });
+
+  it('draws the items of a list a reader made as items, and nothing else in them', () => {
+    const wrong = randomTexts().filter((text) => {
+      const [first = '', ...rest] = asMarkdown(text, true).split('\n');
+      return strictMarkdown([first, ...rest.map((line) => (line.startsWith('- ') ? line.slice(2) : line))].join('\n')).elements.length > 0;
     });
     expect(wrong.slice(0, 5)).toEqual([]);
   });
@@ -74,15 +82,23 @@ describe('text of a book as Markdown', () => {
     expect(seen(strictMarkdown(asMarkdown(text)).text)).toBe(seen(text));
   });
 
+  it('keeps the lists a reader makes of printed ones, whose items are only text', () => {
+    const list = 'Choose one:\n- 1. *run*\n- [ ] - hide\n-  # wait\n\n- 5 more';
+    expect(asMarkdown(list, true)).toBe('Choose one:\n- 1\\. \\*run\\*\n- \\[ \\] - hide\n- \\# wait\n\n- 5 more');
+    expect(asMarkdown(list)).toBe('Choose one:\n\\- 1. \\*run\\*\n\\- \\[ \\] - hide\n\\-  \\# wait\n\n\\- 5 more');
+  });
+
   it('is written into every text of a value, at any depth, and into no key a template names', () => {
     const read = { ac: 14, stats: [10, null], actions: [{ name: 'Bite [x]', desc: '*snap*', damage_type: 'a_b' }], saves: [{ '`con`': 5 }], open: true };
-    const held = fieldsAsMarkdown(read);
+    const held = fieldsAsMarkdown(read, false);
     expect(held).toEqual({ ac: 14, stats: [10, null], actions: [{ name: 'Bite \\[x\\]', desc: '\\*snap\\*', damage_type: 'a\\_b' }], saves: [{ '\\`con\\`': 5 }], open: true });
     expect(valueAsPrinted(held.actions ?? null)).toEqual(read.actions);
   });
 
   it('tells Markdown of the user\u2019s own from printed text', () => {
-    expect([isPrinted('**mine**'), isPrinted([{ name: 'A', desc: '[[Note]]' }]), isPrinted(valueAsMarkdown('**print**')), isPrinted('plain'), isPrinted(null)]).toEqual([false, false, true, true, true]);
+    const own = ['**mine**', [{ name: 'A', desc: '[[Note]]' }]];
+    const printed = [valueAsMarkdown('**print**'), 'plain', null, valueAsMarkdown('One:\n- two'), valueAsMarkdown('One:\n- two', true)];
+    expect([own.map((value) => writerOf(value) === null), printed.map((value) => writerOf(value)?.(valueAsPrinted(value)))]).toEqual([[true, true], printed]);
     expect(asPrinted('**mine**')).toBe('**mine**');
   });
 });

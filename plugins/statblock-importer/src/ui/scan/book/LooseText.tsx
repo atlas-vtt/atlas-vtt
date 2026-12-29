@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { FieldValue } from '../../../atlasModel/statblocks/model/templateTypes';
 import { sameValue } from '../../../scanJob/book/fieldChanges';
-import { isPrinted, valueAsMarkdown } from '../../../scanJob/bookText';
+import { writerOf } from '../../../scanJob/bookText';
 import { asWritten, textOf } from './fieldValues';
 
 interface LooseTextProps {
@@ -29,12 +29,12 @@ interface LooseTextProps {
  * read so; only a value with Markdown of the user's own, from its note or Atlas's sheet, is edited as it is written.
  */
 export function LooseText({ value, parse, onChange, multiline = false, label, id, className, numeric = false, bare = false, placeholder, onFocus, onKeyDown }: LooseTextProps): React.JSX.Element {
-  const shown = (): { text: string; value: FieldValue | undefined; printed: boolean } => {
-    const printed = isPrinted(value ?? null);
-    return { text: printed ? textOf(value) : asWritten(value), value, printed };
+  const shown = (): { text: string; value: FieldValue | undefined; write: ReturnType<typeof writerOf> } => {
+    const write = writerOf(value ?? null);
+    return { text: write ? textOf(value) : asWritten(value), value, write };
   };
   const [own, setOwn] = useState(shown);
-  const held = (text: string): FieldValue => (own.printed ? valueAsMarkdown(parse(text)) : parse(text));
+  const held = (text: string): FieldValue => own.write?.(parse(text)) ?? parse(text);
   if (own.value !== value) setOwn(sameValue(held(own.text), value) ? { ...own, value } : shown());
   const change = (text: string): void => {
     const next = held(text);

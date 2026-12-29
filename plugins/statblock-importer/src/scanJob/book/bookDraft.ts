@@ -213,8 +213,11 @@ export function readPlaces({ regions, regionsBeyond, tokenSources }: Pick<ReadSt
   return { ...(regions ? { regions } : {}), ...(regionsBeyond ? { regionsBeyond } : {}), ...(tokenSources ? { tokenSources } : {}) };
 }
 
-/** A statblock as a reader hands it on, its values as a draft holds them: the only way what was read of a book comes into one. */
-export const asDrafted = (statblock: ReadStatblock): ReadStatblock => ({ ...statblock, fields: fieldsAsMarkdown(statblock.fields) });
+/**
+ * A statblock as a reader hands it on, its values as a draft holds them: the only way what was read of a book comes into
+ * one. `own`: it was read by its own print, line by line, where a dash opening a line is one the Book prints.
+ */
+export const asDrafted = (statblock: ReadStatblock, own: boolean): ReadStatblock => ({ ...statblock, fields: fieldsAsMarkdown(statblock.fields, !own) });
 
 /** A new draft of what was read: no statblock ticked, as the user chose none yet, no art, no tokens. */
 export function draftOf(pdf: DraftPdf, statblocks: readonly ReadStatblock[], choice: DraftChoice, schema: BookSchema | null = null): BookDraft {
@@ -226,7 +229,7 @@ export function draftOf(pdf: DraftPdf, statblocks: readonly ReadStatblock[], cho
     pdf,
     ...choice,
     collectionId: null,
-    statblocks: statblocks.map(asDrafted).map((statblock, at) => ({
+    statblocks: statblocks.map((statblock) => asDrafted(statblock, schema !== null)).map((statblock, at) => ({
       id: ids[at] ?? statblock.id,
       page: statblock.page,
       rect: statblock.rect,

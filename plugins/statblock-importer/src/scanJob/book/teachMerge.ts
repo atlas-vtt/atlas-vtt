@@ -74,8 +74,7 @@ export function readAs(was: DraftStatblock, now: ReadStatblock, own: boolean, te
 }
 
 /** The statblocks of the draft with `read` laid over them, in the order of the book; `templateOf`: the template each names. */
-function laidOver(draft: BookDraft, found: readonly ReadStatblock[], templateOf: (now: ReadStatblock, was: DraftStatblock | null) => string | null, pins: readonly Pin[] = []): DraftStatblock[] {
-  const read = found.map(asDrafted);
+function laidOver(draft: BookDraft, read: readonly ReadStatblock[], templateOf: (now: ReadStatblock, was: DraftStatblock | null) => string | null, pins: readonly Pin[] = []): DraftStatblock[] {
   const own = new Set(draft.statblocks.filter((statblock) => worked(statblock, draft)));
   const pairs = paired(draft.statblocks, read);
   const readOf = new Map([...pairs].map(([now, was]) => [was, now]));
@@ -102,7 +101,7 @@ export function mergeTeaching(draft: BookDraft, read: readonly ReadStatblock[], 
   const main = adopting || draft.createMode === 'new' ? readTemplate : draft.templateId;
   /** `null` where the statblock is keyed for the draft's template, whichever the reading took for the book. */
   const keyedFor = ({ templateId }: ReadStatblock): string | null => ((templateId ?? readTemplate) === main ? null : templateId ?? readTemplate);
-  const statblocks = laidOver(draft, read, (now, was) => (was && !adopting && Object.keys(was.read).length > 0 ? was.templateId : keyedFor(now)), pins);
+  const statblocks = laidOver(draft, read.map((now) => asDrafted(now, false)), (now, was) => (was && !adopting && Object.keys(was.read).length > 0 ? was.templateId : keyedFor(now)), pins);
   const templated = adopting ? { templateId: readTemplate, createMode: draft.createMode === 'with' ? 'with' : 'extended' } as const : { templateId: draft.templateId, createMode: draft.createMode };
   const same = JSON.stringify(statblocks) === JSON.stringify(draft.statblocks) && templated.templateId === draft.templateId && templated.createMode === draft.createMode;
   return same ? draft : { ...draft, ...templated, statblocks };
@@ -113,7 +112,7 @@ export function mergeTeaching(draft: BookDraft, read: readonly ReadStatblock[], 
  * reading made anew, and which keeps a line for every value written before.
  */
 export function mergeOwn(draft: BookDraft, found: readonly ReadStatblock[], read: BookSchema): BookDraft {
-  const merged = laidOver(draft, found, (now) => now.templateId ?? null);
+  const merged = laidOver(draft, found.map((now) => asDrafted(now, true)), (now) => now.templateId ?? null);
   const held: HeldFor[] = [...merged.map(({ templateId, fields }) => ({ templateId: templateId ?? '', fields })), ...draft.saved.flatMap(({ of, base = {} }) => {
     // A note goes over to its statblock's template of now, with the values the user wrote in it.
     const now = of.kind === 'note' ? merged.find(({ id }) => id === of.id)?.templateId : undefined;

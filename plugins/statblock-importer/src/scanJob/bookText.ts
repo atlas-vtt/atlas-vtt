@@ -44,10 +44,15 @@ const asLine = (line: string): string => line
   .replace(/^(\d{1,9})([.)])(?=\s|$)/, String.raw`$1\$2`)
   .replace(/^([|:\s]*)-(?=[|:\s-]*$)/, String.raw`$1\-`);
 
-/** Printed text as Markdown that reads like it. */
-export function asMarkdown(printed: string): string {
-  const lines = printed.replace(LINE_BREAK, '\n').replace(UNSEEN, '').split('\n').map((line) => inLine(line.replace(/^[ \t]+/, '')));
-  return lines.length === 1 ? lines[0] ?? '' : lines.map(asLine).join('\n');
+/** What the reader of layouts Atlas Books knows opens each item of a printed list with, on a line of its own: a list is markup of ours. */
+export const LIST_ITEM = '- ';
+
+/** Printed text as Markdown that reads like it; `lists`: where a line after another opens with `LIST_ITEM`, it is an item of a list. */
+export function asMarkdown(printed: string, lists = false): string {
+  const lines = printed.replace(LINE_BREAK, '\n').replace(UNSEEN, '').split('\n').map((line) => line.replace(/^[ \t]+/, ''));
+  if (lines.length === 1) return inLine(lines[0] ?? '');
+  const text = (line: string): string => asLine(inLine(line));
+  return lines.map((line, at) => (lists && at > 0 && line.startsWith(LIST_ITEM) ? `${LIST_ITEM}${text(line.slice(LIST_ITEM.length).trimStart())}` : text(line))).join('\n');
 }
 
 const ESCAPED = new RegExp(`\\\\([!-/:-@[-\`{-~])|:${APART}(?=:)|${AT}`, 'g');
@@ -66,15 +71,19 @@ function mapped(value: FieldValue, text: (text: string) => string): FieldValue {
 }
 
 /** A value as a reader or a page gives it, as a draft holds it. */
-export const valueAsMarkdown = (value: FieldValue): FieldValue => mapped(value, asMarkdown);
+export const valueAsMarkdown = (value: FieldValue, lists = false): FieldValue => mapped(value, (text) => asMarkdown(text, lists));
 /** A draft's value as it reads. */
 export const valueAsPrinted = (value: FieldValue): FieldValue => mapped(value, asPrinted);
 
-/** The value holds no Markdown of the user's: it is all said by how it reads. */
-export const isPrinted = (value: FieldValue): boolean => JSON.stringify(valueAsMarkdown(valueAsPrinted(value))) === JSON.stringify(value);
+/** How a value that is said by how it reads was written, to write what is typed in its place alike; `null` for one with Markdown of the user's own. */
+export function writerOf(value: FieldValue): ((printed: FieldValue) => FieldValue) | null {
+  const written = JSON.stringify(value);
+  const lists = [true, false].find((each) => JSON.stringify(valueAsMarkdown(valueAsPrinted(value), each)) === written);
+  return lists === undefined ? null : (printed) => valueAsMarkdown(printed, lists);
+}
 
 const fieldsWith = (fields: StatblockFields, change: (value: FieldValue) => FieldValue): StatblockFields => Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, change(value)]));
 
 /** Everything a reader read of a statblock, as its draft holds it. */
-export const fieldsAsMarkdown = (fields: StatblockFields): StatblockFields => fieldsWith(fields, valueAsMarkdown);
+export const fieldsAsMarkdown = (fields: StatblockFields, lists: boolean): StatblockFields => fieldsWith(fields, (value) => valueAsMarkdown(value, lists));
 export const fieldsAsPrinted = (fields: StatblockFields): StatblockFields => fieldsWith(fields, valueAsPrinted);
