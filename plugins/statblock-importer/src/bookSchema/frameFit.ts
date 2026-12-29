@@ -97,11 +97,19 @@ function opens(piece: Piece, column: readonly Piece[]): boolean {
   return !above || size(piece) > 1.05 * size(above) || !below || piece.y0 - above.y1 > 1.15 * (below.y0 - piece.y1);
 }
 
+/** The top of a large line the upper edge cuts through: the frame was meant to begin with it. */
+function crossed(fit: Fit): number | null {
+  const size = (piece: Piece): number => Math.max(...piece.words.map((word) => word.size));
+  const cut = fit.column.find((piece) => piece.y0 < fit.rect[1] && middle(piece) < fit.rect[1] && piece.y1 - fit.rect[1] > 0.2 * (piece.y1 - piece.y0));
+  const below = within(fit)[0];
+  return cut && below && size(cut) > 1.1 * size(below) ? cut.y0 : null;
+}
+
 /** The upper edge: the line in reach that opens the siblings, with what the kind prints right over it. */
 function topOf(fit: Fit, heads: Heads): number {
   const reach = fit.column.filter((piece) => heads.has(piece.look) && Math.abs(piece.y0 - fit.rect[1]) <= fit.slip);
   let top = [...reach].sort((a, b) => Math.abs(a.y0 - fit.rect[1]) - Math.abs(b.y0 - fit.rect[1]))[0];
-  if (!top) return continued(fit, -1);
+  if (!top) return crossed(fit) ?? continued(fit, -1);
   for (const piece of [...reach].reverse()) {
     const usual = (heads.get(piece.look) ?? 0) >= 0.6 * (heads.get(top.look) ?? 0);
     if (usual && piece.y0 < top.y0 && top.y0 - piece.y1 < 1.5 * (top.y1 - top.y0)) top = piece;
@@ -116,6 +124,15 @@ function usualLook(pieces: readonly Piece[]): string {
   return [...looks].sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? '';
 }
 
+/** "Gear: rope": a line that opens with a label. */
+const LABELLED = /^\p{Lu}[\p{L} ]{1,24}:\s/u;
+
+/** From one line to the next inside a paragraph: the least most lines keep. */
+function usualPitch(pieces: readonly Piece[]): number {
+  const steps = pieces.slice(1).map((piece, at) => piece.y0 - (pieces[at]?.y0 ?? 0)).filter((step) => step > 2).sort((a, b) => a - b);
+  return steps[Math.floor(steps.length / 4)] ?? 0;
+}
+
 /** An edge that cuts into a paragraph moves to the paragraph's end: over lines as close and in the looks the frame holds. */
 function continued(fit: Fit, way: 1 | -1, stop: Heads = new Map()): number {
   const inside = within(fit);
@@ -123,14 +140,16 @@ function continued(fit: Fit, way: 1 | -1, stop: Heads = new Map()): number {
   const edge = way > 0 ? fit.rect[3] : fit.rect[1];
   const outside = fit.column.filter((piece) => (way > 0 ? middle(piece) > edge : middle(piece) < edge));
   const body = usualLook(inside);
+  const pitch = usualPitch(inside);
+  const labelled = inside.filter((piece) => LABELLED.test(textOf(piece.words))).length >= 3;
   let last = way > 0 ? inside.at(-1) : inside[0];
   let end = edge;
   for (const piece of way > 0 ? outside : [...outside].reverse()) {
     if (!last || Math.abs(middle(piece) - edge) > fit.slip) break;
     const gap = way > 0 ? piece.y0 - last.y1 : last.y0 - piece.y1;
     if (gap > 0.6 * (piece.y1 - piece.y0) || !looks.has(piece.look) || stop.has(piece.look)) break;
-    // A paragraph of plain text after a full stop is another one.
-    if (way > 0 && piece.look === body && endsSentence(textOf(last.words))) break;
+    // A paragraph of plain text after a full stop is another one, unless it stands as close as the lines of one or has a label as the frame's lines do.
+    if (way > 0 && piece.look === body && endsSentence(textOf(last.words)) && piece.y0 - last.y0 > 1.03 * pitch && !(labelled && LABELLED.test(textOf(piece.words)) && Math.abs(piece.x0 - last.x0) < 2)) break;
     end = way > 0 ? Math.max(end, piece.y1) : Math.min(end, piece.y0);
     last = piece;
   }
