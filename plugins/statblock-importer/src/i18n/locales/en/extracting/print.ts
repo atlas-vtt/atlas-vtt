@@ -32,6 +32,7 @@ export const print = {
   'token.pointHint': 'Click the {field} of {name} on the page. Escape cancels.',
   'token.notInBook': 'Not in this book',
   'token.samePlace': 'Same place in all others',
+  'token.inOthers': 'In all others',
   'mark.what': 'What are these words?',
   'mark.name': 'Name',
   'mark.value': 'Value',

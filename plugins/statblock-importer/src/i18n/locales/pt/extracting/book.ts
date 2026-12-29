@@ -36,7 +36,7 @@ export const book = {
   'book.saved.leftOut': 'Deixados de fora',
   'book.saved.withoutArt': { one: '{count} bloco marcado sem imagem ficou de fora.', other: '{count} blocos marcados sem imagem ficaram de fora.' },
   'book.saved.empty': 'Deixado de fora: sem texto na caixa',
-  'book.saved.skipped': 'Ignorado: já está no cofre',
+  'book.saved.skipped': 'Ignorado, como você escolheu',
   'book.saved.toMap': 'Para colocar um token, abra o gerenciador de assets em um mapa e clique duas vezes no token.',
   'book.saved.noToken': 'Ainda sem token: escolha uma arte para a ficha ou ative os tokens nas opções de importação e importe de novo.',
   'book.saved.noAtlas': 'Quem cria os tokens é o Atlas VTT. Ative-o e importe de novo.',

@@ -36,7 +36,7 @@ export const book = {
   'book.saved.leftOut': 'Laissés de côté',
   'book.saved.withoutArt': { one: '{count} fiche cochée sans image a été laissée de côté.', other: '{count} fiches cochées sans image ont été laissées de côté.' },
   'book.saved.empty': 'Laissé de côté : aucun texte dans son cadre',
-  'book.saved.skipped': 'Ignoré : déjà dans le coffre',
+  'book.saved.skipped': 'Ignoré, comme demandé',
   'book.saved.toMap': 'Pour placer un jeton, ouvrez le gestionnaire de ressources sur une carte et double-cliquez sur le jeton.',
   'book.saved.noToken': 'Pas encore de jeton : choisissez une illustration pour la fiche ou activez les jetons dans les options d\'import, puis importez de nouveau.',
   'book.saved.noAtlas': 'Les jetons sont créés par Atlas VTT. Activez-le, puis importez de nouveau.',

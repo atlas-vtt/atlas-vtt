@@ -106,7 +106,7 @@ describe('the screen of a book read by its own print', () => {
     const book = beastBook();
     const screen = await opened(book);
     const [, , initiative] = screen.host.querySelectorAll<HTMLInputElement>('.asi-number-row__value');
-    const offer = (): Element | undefined => [...screen.host.querySelectorAll('.asi-number-row button')].find((button) => button.textContent === 'Same place in all others');
+    const offer = (): Element | undefined => [...screen.host.querySelectorAll('.asi-number-row button')].find((button) => button.textContent === 'In all others');
     expect(offer()).toBeUndefined();
     if (initiative) await type(screen, initiative, '7');
     expect(offer()).toBeUndefined();
@@ -122,7 +122,7 @@ describe('the screen of a book read by its own print', () => {
     const screen = await opened(beastBook(beasts));
     const [, , initiative] = screen.host.querySelectorAll<HTMLInputElement>('.asi-number-row__value');
     if (initiative) await type(screen, initiative, '13');
-    await screen.press(screen.button('Same place in all others'));
+    await screen.press(screen.button('In all others'));
     expect(status(screen)).toContain('Click the Initiative of Marsh Hound on the page.');
     expect(screen.extraction.teacher?.taught?.corrections ?? []).toEqual([]);
   });

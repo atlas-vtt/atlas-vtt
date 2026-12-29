@@ -45,7 +45,12 @@ function SamePlace({ statblock, role, field, actions }: { statblock: DraftStatbl
   const [only, other] = places;
   if (!typed || !only) return null;
   const take = (): void => (other ? dispatch({ type: 'point', statblockId: statblock.id, key: field, turn: statblock.page }) : actions.said(statblock, { kind: 'role', role, at: only }));
-  return <Button type="button" variant="ghost" size="sm" onClick={take}>{t('token.samePlace')}</Button>;
+  const place = t('token.samePlace');
+  return (
+    <LabelTooltip label={place} describe>
+      <Button type="button" variant="ghost" size="sm" aria-label={place} onClick={take}>{t('token.inOthers')}</Button>
+    </LabelTooltip>
+  );
 }
 
 function TokenRow({ statblock, role, field, actions }: { statblock: DraftStatblock; role: NumberedRole; field: string; actions: OwnActions }): React.JSX.Element {

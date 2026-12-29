@@ -37,7 +37,7 @@ export const book = {
   'book.saved.leftOut': 'Left out',
   'book.saved.withoutArt': { one: '{count} ticked statblock without art was left out.', other: '{count} ticked statblocks without art were left out.' },
   'book.saved.empty': 'Left out: no text in its box',
-  'book.saved.skipped': 'Skipped: the vault has it already',
+  'book.saved.skipped': 'Skipped, as you chose',
   'book.saved.toMap': 'To place a token, open the asset manager on a map and double-click the token.',
   'book.saved.noToken': 'No token yet: pick art for the statblock or turn on tokens in the import options, then import again.',
   'book.saved.noAtlas': 'Atlas VTT makes the tokens. Turn it on, then import again.',

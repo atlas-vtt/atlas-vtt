@@ -36,7 +36,7 @@ export const book = {
   'book.saved.leftOut': 'Omitidos',
   'book.saved.withoutArt': { one: 'Se omitió {count} bloque marcado sin imagen.', other: 'Se omitieron {count} bloques marcados sin imagen.' },
   'book.saved.empty': 'Omitido: no hay texto en su recuadro',
-  'book.saved.skipped': 'Omitido: ya está en la bóveda',
+  'book.saved.skipped': 'Omitido, como elegiste',
   'book.saved.toMap': 'Para colocar un token, abre el gestor de recursos en un mapa y haz doble clic en el token.',
   'book.saved.noToken': 'Aún sin token: elige arte para el bloque de estadísticas o activa los tokens en las opciones de importación e importa de nuevo.',
   'book.saved.noAtlas': 'Los tokens los crea Atlas VTT. Actívalo e importa de nuevo.',

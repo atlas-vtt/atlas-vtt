@@ -36,7 +36,7 @@ export const book = {
   'book.saved.leftOut': 'Lasciati fuori',
   'book.saved.withoutArt': { one: '{count} blocco spuntato senza immagine è stato lasciato fuori.', other: '{count} blocchi spuntati senza immagine sono stati lasciati fuori.' },
   'book.saved.empty': 'Lasciato fuori: nessun testo nel riquadro',
-  'book.saved.skipped': 'Saltato: è già nel vault',
+  'book.saved.skipped': 'Saltato, come hai scelto',
   'book.saved.toMap': 'Per posizionare un token, apri Gestione risorse su una mappa e fai doppio clic sul token.',
   'book.saved.noToken': 'Ancora nessun token: scegli un\'immagine per lo statblock o attiva i token nelle opzioni di importazione, poi importa di nuovo.',
   'book.saved.noAtlas': 'I token li crea Atlas VTT. Attivalo e importa di nuovo.',

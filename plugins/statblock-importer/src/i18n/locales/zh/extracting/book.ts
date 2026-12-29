@@ -36,7 +36,7 @@ export const book: Translation = {
   'book.saved.leftOut': '未导入',
   'book.saved.withoutArt': { other: '{count} 个已勾选但没有图片的属性块未导入。' },
   'book.saved.empty': '未导入：框内没有文字',
-  'book.saved.skipped': '已跳过：仓库中已有',
+  'book.saved.skipped': '已按你的选择跳过',
   'book.saved.toMap': '要放置指示物，请在地图上打开素材库，然后双击该指示物。',
   'book.saved.noToken': '尚无指示物：请为数据卡选择图片，或在导入选项中开启指示物，然后重新导入。',
   'book.saved.noAtlas': '指示物由 Atlas VTT 创建。请启用它，然后重新导入。',

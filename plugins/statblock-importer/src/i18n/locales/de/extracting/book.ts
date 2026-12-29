@@ -36,7 +36,7 @@ export const book = {
   'book.saved.leftOut': 'Weggelassen',
   'book.saved.withoutArt': { one: '{count} angehakter Statblock ohne Bild wurde weggelassen.', other: '{count} angehakte Statblöcke ohne Bild wurden weggelassen.' },
   'book.saved.empty': 'Weggelassen: kein Text im Rahmen',
-  'book.saved.skipped': 'Übersprungen: schon im Tresor',
+  'book.saved.skipped': 'Übersprungen, wie gewählt',
   'book.saved.toMap': 'Um ein Token zu platzieren, öffne auf einer Karte den Asset-Manager und klicke doppelt auf das Token.',
   'book.saved.noToken': 'Noch kein Token: Wähle ein Bild für den Statblock oder schalte Tokens in den Import-Optionen ein und importiere erneut.',
   'book.saved.noAtlas': 'Die Tokens macht Atlas VTT. Schalte es ein und importiere erneut.',
