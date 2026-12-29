@@ -15,7 +15,7 @@ import type { Extraction } from '../../src/extract/Extraction';
 import type { BookTeaching } from '../../src/teach/bookTeaching';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { PagesProvider } from '../../src/ui/read/PagesContext';
-import { shownPages } from '../../src/ui/read/pageView';
+import { viewOf, viewSlots } from '../../src/read/spreads';
 import { listenScanKeys, ScanKeys } from '../../src/ui/read/scanKeys';
 import { ExtractView } from '../../src/ui/scan/ExtractView';
 import { initialViewer, viewerReducer, type ViewerState } from '../../src/ui/scan/book/viewerState';
@@ -210,7 +210,9 @@ export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) =>
     change,
     over: (target) => act(() => { target?.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); }),
     drag: async (at, [x0, y0, x1, y1], shift = false) => {
-      const sheet = host.querySelectorAll('.asi-book-page')[shownPages(viewer, PAGES).indexOf(at)];
+      // A first page alone stands on the right.
+      const side = viewSlots(viewOf(viewer.page, viewer), PAGES, viewer).indexOf(at);
+      const sheet = side < 0 ? null : host.querySelector(`.asi-book-slot[data-side="${side === 0 ? 'left' : 'right'}"] .asi-book-page`);
       if (!sheet) throw new Error(`Page ${at} is not in view.`);
       pointer(sheet, 'pointerdown', x0, y0, shift);
       pointer(sheet, 'pointermove', x1, y1, shift);

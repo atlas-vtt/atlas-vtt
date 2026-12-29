@@ -97,6 +97,16 @@ describe('a box on ground a statblock covers', () => {
     expect(screen.extraction.teacher?.taught?.boxes).toHaveLength(2);
   });
 
+  it('is that statblock\'s from however far above it is drawn, where its name is the first line in the box', async () => {
+    const screen = await taughtScreen({ page: 2 });
+    await boxed(screen, 'worm');
+    await screen.edit({ hp: 300 });
+    const { id } = screen.named('Tunnel Worm');
+    await boxed(screen, 'worm', [310, 470, 570, 770]);
+    const worm = screen.named('Tunnel Worm');
+    expect([worm.id, worm.rect.map(Math.round), worm.fields.hp]).toEqual([id, [310, 470, 570, 770], 300]);
+  });
+
   it('drawn too large, over the creature above as well, leaves the values and the tick with the creature they were given', async () => {
     const screen = await taughtScreen();
     await boxed(screen, 'dragon');

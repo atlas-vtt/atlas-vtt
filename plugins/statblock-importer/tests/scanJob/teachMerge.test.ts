@@ -3,7 +3,7 @@ import type { Rect } from '../../src/geometry/rect';
 import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftFile, parseDraft } from '../../src/scanJob/book/draftParse';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
-import { boxedAnew, newId } from '../../src/scanJob/book/ownWork';
+import { boxedAnew, newId, workOf } from '../../src/scanJob/book/ownWork';
 import { parseDoubt } from '../../src/scanJob/doubtKind';
 import type { ReadStatblock, StatblockFields } from '../../src/scanJob/scanJobTypes';
 import { bookPdf } from './scanFixtures';
@@ -59,6 +59,15 @@ describe('a book read again through what the user taught', () => {
     const doubted = (armor: number): ReadStatblock[] => [read('statblock-0', 2, LEFT, { name: 'Moss Lurker', hp: 4, armor }, ['field-check:hp'])];
     const accepted = applied(bookWith(doubted(1)), { type: 'acceptDoubts', id: 'statblock-0', flags: ['field-check:hp'] });
     expect(draftReducer(accepted, teach(doubted(2))).statblocks[0]).toMatchObject({ fields: { armor: 2 }, accepted: ['field-check:hp'] });
+  });
+
+  it('leaves it accepted once the user goes back to before the value was read otherwise', () => {
+    const doubted = (hp: number): ReadStatblock[] => [read('statblock-0', 2, LEFT, { name: 'Moss Lurker', hp }, ['field-check:hp'])];
+    const accepted = applied(bookWith(doubted(4)), { type: 'acceptDoubts', id: 'statblock-0', flags: ['field-check:hp'] });
+    const otherwise = draftReducer(accepted, teach(doubted(5)));
+    expect(otherwise.statblocks[0]?.accepted).toBeUndefined();
+    const back = applied(otherwise, { type: 'restore', work: workOf(accepted), again: true }, teach(doubted(4)));
+    expect(back.statblocks).toEqual(accepted.statblocks);
   });
 
   it('adds a statblock it finds anew, not ticked, under an id no statblock or import record has', () => {

@@ -99,6 +99,16 @@ describe('a statblock imported and then taken out of the book', () => {
     expect([screen.vault.files.get(DRAGON)?.includes('hp: 140'), notes(screen), tokens.made.length]).toEqual([true, [DRAGON], 1]);
   });
 
+  it('keeps what the user changed in its note through every step back', async () => {
+    const { screen } = await dragonImported();
+    await screen.press(screen.button('Keep Gloom Owl'));
+    screen.vault.files.set(DRAGON, screen.vault.files.get(DRAGON)?.replace('hp: 136', 'hp: 150') ?? '');
+    await screen.change(() => screen.extraction.book.readVault());
+    expect(screen.named('Mire Dragon').fields.hp).toBe(150);
+    await screen.key('z', { ctrl: true });
+    expect([screen.named('Gloom Owl').included, screen.named('Mire Dragon').fields.hp]).toEqual([false, 150]);
+  });
+
   it('is recorded again once the import that let it go is undone', async () => {
     const { screen } = await dragonImported();
     const recorded = (): unknown => [screen.draft().saved.some(({ path }) => path === DRAGON), screen.draft().library.some(({ tokenId }) => tokenId === 't1')];
