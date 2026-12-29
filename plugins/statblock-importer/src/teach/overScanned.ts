@@ -6,7 +6,7 @@ import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
  * A teaching step's reading of a scanned Book the scan reader read first, as its Draft takes it. Every statblock the
  * scan reader read stays with its values, and the step adds what it found where the scan reader read nothing. A statblock
  * fixed takes the step's value of the key fixed, the fix's own value worked out as on a book with text, and loses the
- * scan reader's doubts about it (where the step does not find it, the book view sets the value, `HeldValues`); any other
+ * scan reader's doubts about it (where the step does not find it, the value the book view set as it was pointed at stands); any other
  * statblock the step pairs with one the scan reader read takes the step's reading of a fixed key where the scan reader
  * doubted that value and the user did not confirm it. "Right" changes no value, of the statblock confirmed or any other: it only takes the scan reader's
  * doubts about it away. Measured on the corpus's two scanned books against an outside truth
