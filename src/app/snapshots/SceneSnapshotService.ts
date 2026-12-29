@@ -1,4 +1,5 @@
 import type { App, TFile } from 'obsidian';
+import { processKept } from '../plugin/cutWrites';
 import { isPersistedMapEnvelope, type PersistedMapEnvelope } from '../services/MapPersistence';
 import { createSnapshot, isSceneSnapshot, restoreSnapshot, type SceneSnapshot } from './sceneSnapshotFormat';
 import { parentFolderOf, snapshotFilePath, snapshotThumbnailPath } from './snapshotPaths';
@@ -104,7 +105,7 @@ export class SceneSnapshotService {
 
   /** Writes the snapshot's state into the map file. The open view must reload the map afterwards. */
   async restoreInto(mapFile: TFile, snapshot: SceneSnapshot): Promise<void> {
-    await this.app.vault.process(mapFile, (data) => {
+    await processKept(this.app, mapFile, (data) => {
       const parsed = parseJson(data);
       const current: PersistedMapEnvelope = isPersistedMapEnvelope(parsed) ? parsed : {};
       return JSON.stringify(restoreSnapshot(current, snapshot, mapFile.path));

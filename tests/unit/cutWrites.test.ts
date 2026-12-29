@@ -3,6 +3,8 @@ import { TFile, type App } from 'obsidian';
 import { CampaignFiles } from '../../src/app/campaigns/CampaignFiles';
 import { CampaignService } from '../../src/app/campaigns/CampaignService';
 import { processKept, recoverCutWrites, whileKept } from '../../src/app/plugin/cutWrites';
+import { ATLAS_VERSION, createAtlasStorage } from '../../src/app/services/MapPersistence';
+import { SceneFileWriter } from '../../src/app/services/sceneFileWriter';
 import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
 
 const PATH = 'atlas-vtt/campaigns/Wildemount/campaign.json';
@@ -145,4 +147,23 @@ it('a campaign whose save was cut off is there again at the next start, with wha
   await recoverCutWrites(next.app);
   await again.load();
   expect(new CampaignService(again).list()).toMatchObject([{ id: 'c1', name: 'Wildemount', description: 'Dwendal' }]);
+});
+
+it('a scene whose save was cut off opens with what was saved', async () => {
+  vi.stubGlobal('window', globalThis);
+  const mapPath = 'maps/Cave.atlasmap';
+  const scene = (name: string): string => JSON.stringify({ version: ATLAS_VERSION, state: { version: ATLAS_VERSION, mapPath, name, objects: { tokens: {} } } });
+  const vault = createInMemoryApp({ files: { [mapPath]: scene('before') } });
+  cutNextWrite(vault, '', 'killed');
+  const writer = new SceneFileWriter<string>(vault.app, () => true, (text) => text);
+  writer.schedule(mapPath, scene('after'));
+  void writer.flush();
+  await settle();
+  expect(vault.files.get(mapPath)).toBe('');
+
+  const next = nextStart(vault.files);
+  const storage = createAtlasStorage(next.app, { getState: () => ({ mapPath }) });
+  expect(await storage.getItem('atlas')).toMatchObject({ state: { name: 'after' } });
+  expect([...next.files.keys()]).toEqual([mapPath]);
+  vi.unstubAllGlobals();
 });

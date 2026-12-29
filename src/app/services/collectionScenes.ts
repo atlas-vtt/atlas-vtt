@@ -1,4 +1,5 @@
 import type { App, TFile } from 'obsidian';
+import { processKept } from '../plugin/cutWrites';
 import type { AtlasView } from '../atlas-view';
 import { ATLAS_VIEW_TYPE, isAtlasView } from '../atlasViewType';
 import { storeLegacyResources } from '../resources/legacyResourcesMigration';
@@ -68,7 +69,7 @@ export async function updateScenes(app: App, files: readonly TFile[], update: Sc
     try {
       const rewriteFile = async (): Promise<void> => {
         if (update.rewrite(await app.vault.read(file)) !== null) {
-          await app.vault.process(file, (latest) => update.rewrite(latest) ?? latest);
+          await processKept(app, file, (latest) => update.rewrite(latest) ?? latest);
         }
       };
       const views = viewsOnScene(app, file.path);
