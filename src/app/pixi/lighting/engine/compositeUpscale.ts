@@ -31,6 +31,7 @@ export class CompositeUpscale extends AreaAwareFilter {
     glProgram: engineProgram(ENGINE_SHADERS.compositeUpscale),
     blendMode: 'none',
     resources: { upscaleUniforms: this.upscaleUniforms, uReduced: Texture.EMPTY.source },
+    blendMode: 'none',
   });
 
   /**

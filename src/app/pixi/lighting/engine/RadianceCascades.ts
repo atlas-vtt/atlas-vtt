@@ -81,7 +81,7 @@ export class RadianceCascades {
       return [Math.ceil(bounds.width / spacing), Math.ceil(bounds.height / spacing)] as const;
     });
     this.cascades = this.counts.map(([cx, cy], i) => createTarget(cx * 2 ** (i + 1), cy * 2 ** (i + 1), 'rgba16float', 'nearest'));
-    this.fluence = createTarget(this.counts[0]![0], this.counts[0]![1], 'rgba16float', 'nearest');
+    this.fluence = createTarget(this.counts[0]![0], this.counts[0]![1], 'rgba16float', 'linear');
     const emitWorld = [this.emit.source.pixelWidth * this.emitTexel, this.emit.source.pixelHeight * this.emitTexel];
     this.emissionUniforms = new UniformGroup({
       uEmitWorld: { value: new Float32Array(emitWorld), type: 'vec2<f32>' },
