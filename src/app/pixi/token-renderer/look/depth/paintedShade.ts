@@ -95,14 +95,17 @@ export function shadeLeft(back: Uint8ClampedArray, art: Uint8ClampedArray): Shad
 
 /** The shader divides by `left` and lets nothing come out lighter than `paper`. */
 export interface PaintedShade { readonly left: TextureSource; readonly paper: number }
-interface Kept { readonly key: string; readonly shade: PaintedShade | null }
-const kept = new WeakMap<TextureSource, Kept>();
+/** What was measured on each background, for each way art lies on it: null where nothing is painted. */
+const kept = new WeakMap<TextureSource, Map<string, PaintedShade | null>>();
 
 /** What the shadow painted on `back` left of its paper, for art laid on it as given: worked out once, about 1 ms, and kept with the background. */
 export function paintedShade(back: { source: TextureSource; box: LookBox }, art: { source: TextureSource; box: LookBox }): PaintedShade | null {
-  const key = [art.source.uid, art.box.x - back.box.x, art.box.y - back.box.y, art.box.width, art.box.height].map((value) => (value / back.box.width).toFixed(4)).join();
-  const known = kept.get(back.source);
-  if (known?.key === key) return known.shade;
+  const lies = [art.box.x - back.box.x, art.box.y - back.box.y, art.box.width, art.box.height].map((value) => (value / back.box.width).toFixed(4));
+  const key = [art.source.uid, ...lies].join();
+  const shades = kept.get(back.source) ?? new Map<string, PaintedShade | null>();
+  kept.set(back.source, shades);
+  const known = shades.get(key);
+  if (known !== undefined) return known;
   let found: ShadeLeft | null = null;
   try {
     const paper = pixelsIn(back.source, back.box, back.box);
@@ -115,7 +118,14 @@ export function paintedShade(back: { source: TextureSource; box: LookBox }, art:
     resource: Uint8Array.from(found.left, (value) => Math.round(value * 255)), width: SIDE, height: SIDE, format: 'r8unorm', scaleMode: 'linear', alphaMode: 'no-premultiply-alpha', label: 'token-painted-shade',
   });
   const shade = found && left && { left, paper: found.paper };
-  if (left) back.source.once('destroy', () => left.destroy());
-  kept.set(back.source, { key, shade });
+  shades.set(key, shade);
+  const forget = (): void => {
+    shades.delete(key);
+    left?.destroy();
+    back.source.off('destroy', forget);
+    art.source.off('destroy', forget);
+  };
+  back.source.once('destroy', forget);
+  art.source.once('destroy', forget);
   return shade;
 }

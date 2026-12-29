@@ -35,6 +35,9 @@ describe('how much light a light gives a point', () => {
     const cone = { facing: 0, angle: Math.PI / 2, apex: 40 };
     expect(away(150, { cone })).toBeCloseTo(away(150), 6);
     expect(away(-150, { cone })).toBe(0);
+    // Where the light map is coarse a narrow beam's edge is as wide as its texels.
+    const narrow = light({ cone: { facing: 0, angle: 0.2 } });
+    expect(lightGiven(narrow, { x: 60, y: 0 }, 16)).toBeLessThan(lightGiven(narrow, { x: 60, y: 0 }, 1) / 2);
     expect(away(-5, { cone })).toBeCloseTo(away(-5), 6);
   });
 });

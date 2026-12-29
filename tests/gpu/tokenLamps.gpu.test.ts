@@ -1,7 +1,9 @@
+import { CanvasSource } from 'pixi.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineLight } from '../../src/app/pixi/lighting/engine/types';
 import type { FlickerSample } from '../../src/app/pixi/lighting/lightFlicker';
 import { lightOn } from '../../src/app/pixi/token-renderer/look/depth/lamps';
+import { paintedShade, type PaintedShade } from '../../src/app/pixi/token-renderer/look/depth/paintedShade';
 import { lightTokens } from '../../src/app/pixi/token-renderer/look/depth/sceneLights';
 import type { ShownLook } from '../../src/app/tokenLooks/shownLook';
 import { depthLook, DepthView, isRed, type Pixels, type Rgb } from '../helpers/depthView';
@@ -13,8 +15,11 @@ vi.mock('../../src/app/pixi/token-renderer/look/depth/lamps', { spy: true });
 const view = new DepthView();
 const WHITE = { kind: 'colour', colour: '#ffffff' } as const;
 const lamp = (x: number, y = 0, changes: Partial<EngineLight> = {}): EngineLight => ({ key: 'lamp', x, y, bright: 600, dim: 900, flame: 10, color: [1, 0.3, 0.05], intensity: 1, animation: 'none', ...changes });
+/** The store keeps a zone's outline while the zone itself is made anew. */
+const corner = [{ x: 900, y: 900 }, { x: 990, y: 900 }, { x: 990, y: 990 }];
 const shine = (...lights: EngineLight[]): Pixels => {
-  lightTokens(view.tokens, { lights, ambient: 0 });
+  // As the lighting hands them on: new lists each time it looks.
+  lightTokens(view.tokens, { lights, ambient: 0, zones: [{ polygon: corner, ambient: 1, soft: 0 }] });
   return view.at(400, 400);
 };
 const light = ([r, g, b]: Rgb): number => (r + g + b) / 3;
@@ -121,10 +126,23 @@ describe('a token in the light of lamps', () => {
     expect(painted[0]).toBeLessThan(painted[6]! - 20);
   });
 
+  it('measures a painted shadow once for each way art lies on it, however many tokens share it', () => {
+    const texture = (side: number): CanvasSource => new CanvasSource({ resource: Object.assign(document.createElement('canvas'), { width: side, height: side }) });
+    const [back, art] = [texture(64), texture(32)];
+    const place = (scale: number, inset: number): PaintedShade | null => paintedShade({ source: back, box: { x: 0, y: 0, width: 100 * scale, height: 100 * scale } }, { source: art, box: { x: inset * scale, y: inset * scale, width: 60 * scale, height: 60 * scale } });
+    const read = vi.spyOn(CanvasRenderingContext2D.prototype, 'getImageData');
+    for (let i = 0; i < 5; i++) for (const scale of [1, 2, 0.7]) for (const inset of [10, 20]) place(scale, inset);
+    // Two pictures read for each of the two places.
+    expect(read).toHaveBeenCalledTimes(4);
+    read.mockRestore();
+    back.destroy();
+    art.destroy();
+  });
+
   it('moves with the flame of a lamp', async () => {
     await view.token('flame', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
     const burn: { now: ReadonlyMap<string, FlickerSample> | null } = { now: null };
-    lightTokens(view.tokens, { lights: [lamp(-260)], ambient: 0 }, () => burn.now);
+    lightTokens(view.tokens, { lights: [lamp(-260)], ambient: 0 }, { flames: () => burn.now, texel: 1 });
     const shade = (): number[] => {
       const pixel = view.at(400, 400);
       return Array.from({ length: 30 }, (_, i) => light(pixel(30 + i, 12)));

@@ -1,5 +1,6 @@
 import { Matrix, UniformGroup, type Container } from 'pixi.js';
 import type { FlickerSample } from '../../../lighting/lightFlicker';
+import { Reaches } from './lampReach';
 import { DAYLIGHT, LAMP_HEIGHT, LAMP_RISE, lightOn, MAX_LAMPS, type Lamp, type SceneLights, type TokenLight } from './lamps';
 import { lightingOver } from './sceneLights';
 
@@ -35,6 +36,7 @@ export class LampUniforms {
     uLamps: { value: new Float32Array(4 * MAX_LAMPS), type: 'vec4<f32>', size: MAX_LAMPS },
     uHues: { value: new Float32Array(4 * MAX_LAMPS), type: 'vec4<f32>', size: MAX_LAMPS },
   });
+  private readonly reaches = new Reaches();
   private light: TokenLight = DAYLIGHT;
   private lights: SceneLights | null = null;
   private flames: ReadonlyMap<string, FlickerSample> | null = null;
@@ -52,14 +54,14 @@ export class LampUniforms {
       this.lights = null;
       return;
     }
-    const { lights, flames } = over.lit;
+    const { lights, texel, picture } = over.lit;
     const { tx, ty, a, b } = placeIn(over.scene, view);
     const reach = this.radius * Math.hypot(a, b);
-    const burn = flames();
+    const burn = picture.flames();
     const same = lights === this.lights && tx === this.x && ty === this.y && reach === this.reach;
     if (same && (burn === this.flames || this.light.lamps.length === 0)) return;
     [this.lights, this.x, this.y, this.reach] = [lights, tx, ty, reach];
-    this.show(same ? this.light : lightOn(lights, { x: tx, y: ty }, reach), burn);
+    this.show(same ? this.light : lightOn(lights, { x: tx, y: ty }, reach, texel, this.reaches), burn);
   }
 
   private show(light: TokenLight, flames: ReadonlyMap<string, FlickerSample> | null): void {

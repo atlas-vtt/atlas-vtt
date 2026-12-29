@@ -3,27 +3,42 @@ import { sameLights } from '../../../lighting/engine/SceneMaps';
 import type { FlickerSample } from '../../../lighting/lightFlicker';
 import type { SceneLights } from './lamps';
 
-/** The lighting of a scene as its tokens take it: its lights, and how each flame burns in the picture being drawn, by its key; null while all burn steadily. */
+/** What draws a scene's light, as far as its tokens ask it. */
+export interface LightPicture {
+  /** How each flame burns in the picture being drawn, by its light's key; null while all burn steadily. */
+  flames(): ReadonlyMap<string, FlickerSample> | null;
+  /** World pixels a texel of its light map is wide. */
+  readonly texel: number;
+}
+
+/** The lighting of a scene as its tokens take it. */
 export interface LitScene {
   readonly lights: SceneLights;
-  readonly flames: () => ReadonlyMap<string, FlickerSample> | null;
+  readonly texel: number;
+  readonly picture: LightPicture;
 }
 
 const lit = new WeakMap<Container, LitScene>();
-const steady = (): null => null;
+const STEADY: LightPicture = Object.freeze({ flames: () => null, texel: 1 });
+
+type Zones = SceneLights['zones'];
+const sameZones = (a: Zones = [], b: Zones = []): boolean => a === b || (a.length === b.length
+  && a.every((zone, i) => zone.polygon === b[i]!.polygon && zone.ambient === b[i]!.ambient && zone.ambientColor === b[i]!.ambientColor && zone.soft === b[i]!.soft));
 
 /**
  * Lights the tokens drawn anywhere under `scene`, whose coordinates are the lights', as the lighting engine lights it;
  * null where it has no lighting. The same lights again keep the object a token knows by that nothing changed for it.
  */
-export function lightTokens(scene: Container, lights: SceneLights | null, flames: LitScene['flames'] = steady): void {
+export function lightTokens(scene: Container, lights: SceneLights | null, picture: LightPicture = STEADY): void {
   if (!lights) {
     lit.delete(scene);
     return;
   }
-  const before = lit.get(scene)?.lights;
-  const same = before && before.ambient === lights.ambient && before.ambientColor === lights.ambientColor && before.zones === lights.zones && sameLights(before.lights, lights.lights);
-  if (!same) lit.set(scene, { lights, flames });
+  const { texel } = picture;
+  const known = lit.get(scene);
+  const before = known?.lights;
+  const same = before && known.texel === texel && known.picture === picture && before.ambient === lights.ambient && before.ambientColor === lights.ambientColor && sameZones(before.zones, lights.zones) && sameLights(before.lights, lights.lights);
+  if (!same) lit.set(scene, { lights, texel, picture });
 }
 
 /** What lights the tokens under `container`: the nearest scene it stands in, and its lighting. */

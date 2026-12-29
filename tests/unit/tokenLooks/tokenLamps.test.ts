@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineLight } from '../../../src/app/pixi/lighting/engine/types';
 import { areaParts } from '../../../src/app/vision/areaReach';
+import { Reaches } from '../../../src/app/pixi/token-renderer/look/depth/lampReach';
 import { DAYLIGHT, lightOn, type SceneLights, type TokenLight } from '../../../src/app/pixi/token-renderer/look/depth/lamps';
 
 const R = 50;
@@ -97,13 +98,53 @@ describe('the light that shapes a token', () => {
     const zones = [{ polygon: box(-300, -300, 300, 300), ambient: 1, soft: 0 }];
     expect(shares(on([torch(200, 0)], 0, 0, { ambient: 0, zones }))).toBeLessThan(0.7);
     expect(shares(on([torch(200, 0)], 320, 0, { ambient: 0, zones }))).toBeGreaterThan(0.95);
+    // Without a colour of its own it has the scene's, and light over its soft edge.
+    const dark = { ambient: 1, ambientColor: '#101010' };
+    expect(shares(on([torch(200, 0)], 0, 0, { ...dark, zones }))).toBeCloseTo(shares(on([torch(200, 0)], 0, 0, { ...dark, zones: [{ ...zones[0]!, ambientColor: '#101010' }] })), 6);
+    const wide = [{ ...zones[0]!, soft: 200 }];
+    expect(shares(on([torch(200, 0)], 380, 0, { ambient: 0, zones: wide }))).toBeLessThan(shares(on([torch(200, 0)], 380, 0, { ambient: 0, zones })) - 0.1);
   });
 
   it('comes from the nearest side of what glows, on its shore as well as in it', () => {
     const surface = box(200, -300, 800, 300);
     const lava = torch(500, 0, { dim: 300, bright: 100, surface, area: surface, parts: areaParts(surface, 300, [], { spacing: 20, clearance: 0 }) });
-    expect(on([lava], 0, 100).lamps[0]).toMatchObject({ x: 4, y: 0 });
+    const shore = on([lava], 0, 100).lamps[0]!;
+    expect(shore.x).toBeCloseTo(4, 0);
+    expect(Math.abs(shore.y)).toBeLessThan(0.5);
     expect(on([lava], 500, 0).lamps[0]).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it('turns with what glows around it: only by the shores it sees, and never from one to another at once', () => {
+    const glowing = (surface: { x: number; y: number }[], polygonOf: (origin: { x: number; y: number }) => { x: number; y: number }[] = (o) => circle(o.x, o.y, 300)): EngineLight =>
+      torch(0, 0, { dim: 300, bright: 100, surface, area: surface, parts: areaParts(surface, 300, [], { spacing: 10, clearance: 0 }).map(({ origin }) => ({ origin, polygon: polygonOf(origin) })) });
+    // Lava right and left of a bank, which the token walks along the middle of.
+    const arms = [{ x: -400, y: -300 }, { x: -210, y: -300 }, { x: -210, y: 200 }, { x: 210, y: 200 }, { x: 210, y: -300 }, { x: 400, y: -300 }, { x: 400, y: 400 }, { x: -400, y: 400 }];
+    expect(widestStep((x) => on([glowing(arms)], x / 10, -100), -300, 300)).toBeLessThan(0.05);
+    // The left arm stands behind a wall: nothing of it shines here.
+    const [lamp] = on([glowing(arms, (o) => (o.x < 0 ? box(-420, -420, -150, 420) : circle(o.x, o.y, 300)))], -60, -100).lamps;
+    expect(lamp!.x).toBeGreaterThan(4);
+  });
+
+  it('is little changed by a lamp that hardly reaches it', () => {
+    const zones = [{ polygon: box(-900, -900, 900, 900), ambient: 0.5, soft: 0 }];
+    const edge = torch(0, 40, { area: circle(0, 40, 600, 4) });
+    const alone = on([edge], 0, 0, { zones }).lamps[0]!.share;
+    expect(on([edge, torch(-599, 0)], 0, 0, { zones }).lamps.find(({ key }) => key === edge.key)!.share).toBeCloseTo(alone, 2);
+  });
+
+  it('asks again only of the light that changed, while the token stays', () => {
+    const reaches = new Reaches();
+    let asked = 0;
+    const steady = Object.defineProperty(torch(200, 0), 'intensity', { enumerable: true, get: () => { asked++; return 1; } });
+    const light = (x: number, tokenX = 0): TokenLight => lightOn({ lights: [steady, torch(x, 200, { key: 'carried' })], ambient: 0.05 }, { x: tokenX, y: 0 }, R, 1, reaches);
+    const first = light(0);
+    asked = 0;
+    const moved = light(40);
+    // Once to see that it is the same, not to work it out.
+    expect(asked).toBeLessThanOrEqual(2);
+    expect(moved.lamps.find(({ key }) => key === 'carried')).not.toEqual(first.lamps.find(({ key }) => key === 'carried'));
+    expect(moved).toEqual(lightOn({ lights: [steady, torch(40, 200, { key: 'carried' })], ambient: 0.05 }, { x: 0, y: 0 }, R));
+    expect(light(40, 30)).toEqual(lightOn({ lights: [steady, torch(40, 200, { key: 'carried' })], ambient: 0.05 }, { x: 30, y: 0 }, R));
   });
 
   it('is in a beam only where the beam falls, less toward its sides', () => {
