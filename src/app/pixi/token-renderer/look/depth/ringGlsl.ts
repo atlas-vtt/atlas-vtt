@@ -1,5 +1,9 @@
 import { MAX_LAMPS, SUN_FALL } from './lamps';
 
+const PAINTED_RISE = 0.92;
+const sunLen = Math.hypot(SUN_FALL[0], SUN_FALL[1], PAINTED_RISE);
+const SUN_PAINTED_DIR = [-SUN_FALL[0] / sunLen, -SUN_FALL[1] / sunLen, PAINTED_RISE / sunLen].map((v) => v.toFixed(5)).join(', ');
+
 /**
  * A ring with the height of its body, in the light. Uses the uniforms and the helpers of `depthShader.ts` and `shapeGlsl.ts`.
  * A ring's picture has light painted in it. Where its form is known (`uRelief`) that light is taken out and the scene's
@@ -12,9 +16,7 @@ uniform sampler2D uRelief;
 uniform vec3 uRelieved;
 /** The light that reaches what faces away from a light, by what reaches a flat place. */
 const float ROUNDABOUT = 0.19;
-/** How high the light the rings are painted in stands, by how far it goes along the map. */
-const float PAINTED_RISE = 0.92;
-const vec2 SUN_PAINTED = vec2(${SUN_FALL.map((value) => value.toFixed(4)).join(', ')});
+const vec3 SUN_PAINTED_DIR = vec3(${SUN_PAINTED_DIR});
 
 /** How deep the ring's body lies at p under its top: rounded toward its edges. */
 float ringDeep(vec2 p) { return uRelieved.z * (1.0 - smoothstep(0.42, 1.0, ringAlpha(p, 0.042))); }
@@ -22,7 +24,11 @@ float ringDeep(vec2 p) { return uRelieved.z * (1.0 - smoothstep(0.42, 1.0, ringA
 /** How much light from the way \`to\` a place that faces \`facing\` has, by what a flat one has. */
 float litFrom(vec3 facing, vec3 to) { return ROUNDABOUT + (1.0 - ROUNDABOUT) * max(dot(facing, to), 0.0) / max(to.z, 0.45); }
 /** How brightly it shines toward \`eye\`: a wide sheen, and in it a glint. */
-float shineOf(vec3 facing, vec3 to, vec3 eye) { float s = max(dot(facing, normalize(to + eye)), 0.0); return 0.4 * pow(s, 12.0) + 0.5 * uRelieved.y * pow(s, 60.0) / 0.3; }
+float shineOf(vec3 facing, vec3 to, vec3 eye) {
+  float s = max(dot(facing, normalize(to + eye)), 0.0);
+  float s2 = s * s; float s4 = s2 * s2; float s12 = s4 * s4 * s4; float s24 = s12 * s12;
+  return 0.4 * s12 + 0.5 * uRelieved.y * (s24 * s24 * s12) / 0.3;
+}
 
 /** The ring's colour at q in the scene's light instead of the one painted on it. */
 vec3 relit(vec3 ring, float alpha, vec2 q, vec2 uv) {
@@ -30,26 +36,24 @@ vec3 relit(vec3 ring, float alpha, vec2 q, vec2 uv) {
   vec2 lean = form.rg * 2.0 - 1.0;
   vec3 facing = normalize(vec3(lean, sqrt(max(1.0 - dot(lean, lean), 0.03))));
   float painted = exp2(form.b * 5.0 - 3.0);
-  vec3 eye = normalize(vec3(-vLean, 1.0));
   // By daylight a ring that is not turned is as painted.
-  vec3 sun = normalize(vec3(-vSun, PAINTED_RISE));
-  vec3 light = vec3(uSunShare * litFrom(facing, sun) / litFrom(facing, normalize(vec3(-SUN_PAINTED, PAINTED_RISE))));
-  vec3 shine = vec3(0.6 * uSunShare * max(shineOf(facing, sun, eye) - shineOf(facing, sun, vec3(0.0, 0.0, 1.0)), 0.0));
+  vec3 light = uSunShare > 0.0 ? vec3(uSunShare * litFrom(facing, vSunDir) / litFrom(facing, SUN_PAINTED_DIR)) : vec3(0.0);
+  vec3 shine = uSunShare > 0.0 && dot(vLean, vLean) > 1e-8 ? vec3(0.6 * uSunShare * max(shineOf(facing, vSunDir, vEyeDir) - shineOf(facing, vSunDir, vec3(0.0, 0.0, 1.0)), 0.0)) : vec3(0.0);
   for (int i = 0; i < ${MAX_LAMPS}; i++) {
     if (vLamps[i].w <= 0.0) continue;
     vec3 to = normalize(vec3(vLamps[i].xy - q, vLamps[i].z));
     light += vLamps[i].w * litFrom(facing, to) / painted;
-    shine += vLamps[i].w * shineOf(facing, to, eye) * mix(vec3(1.0), uHues[i].rgb, 0.5);
+    shine += vLamps[i].w * shineOf(facing, to, vEyeDir) * mix(vec3(1.0), uHues[i].rgb, 0.5);
   }
   float much = clamp(light.g, 0.07, 6.0);
   vec3 lit = ring * much;
   // What was painted nearly black has the colour of ink: brought to light it takes the colour of the whole ring.
-  vec4 whole = textureLod(uRing, vec2(0.5), 12.0);
   const vec3 WEIGHTS = vec3(0.2126, 0.7152, 0.0722);
+  float wholeLum = max(dot(vRingWhole.rgb, WEIGHTS), 1e-3);
   float bright = dot(lit, WEIGHTS);
-  lit = mix(lit, whole.rgb * bright / max(dot(whole.rgb, WEIGHTS), 1e-3), 0.8 * smoothstep(1.1, 2.6, much));
+  lit = mix(lit, vRingWhole.rgb * bright / wholeLum, 0.8 * smoothstep(1.1, 2.6, much));
   // Its light places are worn smooth and shine most, its cracks not at all.
-  float smoothness = smoothstep(0.35, 1.7, dot(ring, WEIGHTS) / painted / max(dot(whole.rgb, WEIGHTS) * alpha / max(whole.a, 0.01), 1e-3));
+  float smoothness = smoothstep(0.35, 1.7, dot(ring, WEIGHTS) / painted / max(wholeLum * alpha / max(vRingWhole.a, 0.01), 1e-3));
   lit += uRelieved.y * shine * smoothness * alpha;
   // Bright places near full light and keep their hue, however close the lamp.
   float most = max(max(lit.r, lit.g), lit.b);
@@ -72,11 +76,12 @@ vec3 shadedAsPainted(vec3 ring, float alpha, vec2 q, vec2 uv) {
   float grain = 0.0;
   float fine = max(uLod.y + 0.5, uLod.y + log2(pixel * 128.0));
   for (int i = 0; i < ${MAX_LAMPS}; i++) {
+    if (vLamps[i].w <= 0.0) continue;
     vec2 fall = fallOf(vLamps[i].xyz, q);
     // The side of its top nearer to a lamp is lighter.
     side += vLamps[i].w * dot(fall, q) * smoothstep(0.1, 0.9, length(vLamps[i].xy));
     vec2 step_ = fall * 0.012 / uRingBox.zw;
-    if (vLamps[i].w > 0.0) grain += vLamps[i].w * dot(textureLod(uRing, uv + step_, fine).rgb - textureLod(uRing, uv - step_, fine).rgb, vec3(0.3, 0.5, 0.2));
+    grain += vLamps[i].w * dot(textureLod(uRing, uv + step_, fine).rgb - textureLod(uRing, uv - step_, fine).rgb, vec3(0.3, 0.5, 0.2));
   }
   return min(ring * (1.0 - 0.2 * side) * (1.0 + clamp(1.6 * grain, -0.3, 0.45)), vec3(alpha));
 }
@@ -88,15 +93,23 @@ vec4 ringAt(vec2 p) {
   vec2 edge = pixel / uRingBox.zw;
   // Its rounded body, found as the art's place is; a ring that moves has no outline to round it by.
   vec2 q = p;
-  if (uRelieved.z > 0.0) for (int i = 0; i < 2; i++) q = p + ringDeep(q) * vLean;
+  if (uRelieved.z > 0.0 && dot(vLean, vLean) > 1e-8) {
+    float d0 = ringDeep(p);
+    if (d0 > 0.0) {
+      q = p + d0 * vLean;
+      q = p + ringDeep(q) * vLean;
+    }
+  }
   vec2 at = within(uRingBox, q);
   vec4 ring = textureGrad(uRing, at, rx, ry) * inside(at, edge);
   if (ring.a > 0.0) ring.rgb = uRelieved.x > 0.5 ? relit(ring.rgb, ring.a, q, at) : shadedAsPainted(ring.rgb, ring.a, q, at);
   // A wall thinner than a pixel comes in with its width, so a pan never makes it appear at once.
-  float shown = smoothstep(0.0, 1.0, length(vLean) * WALL / pixel);
+  float leanLen = length(vLean);
+  float shown = smoothstep(0.0, 1.0, leanLen * WALL / pixel);
   if (ring.a > 0.996 || shown <= 0.0) return ring;
-  bool lamps = vLamps[0].w + vLamps[1].w + vLamps[2].w > 0.0;
   vec4 tone = textureLod(uRing, within(uRingBox, p + 0.5 * WALL * vLean), uLod.y + 3.0);
+  if (ring.a <= 0.0 && uMapped.y > 0.5 && tone.a < 0.001) return ring;
+  bool lamps = vLamps[0].w + vLamps[1].w + vLamps[2].w > 0.0;
   // Seen past the middle the way the light falls, a token shows the walls that face the light: outer ones face away from its middle, inner ones toward it.
   vec3 light = vec3(clamp(1.0 + 0.9 * dot(vLean, vSun), 0.6, 1.4) * uSunShare + 0.65 * (1.0 - uSunShare));
   if (lamps) {
@@ -108,9 +121,11 @@ vec4 ringAt(vec2 p) {
   // The light painted on its edge is none of the wall's.
   if (uRelieved.x > 0.5) light /= clamp(exp2(textureLod(uRelief, within(uRingBox, p + 0.5 * WALL * vLean), 2.0).b * 5.0 - 3.0), 0.3, 1.6);
   vec3 wall = min(tone.rgb / max(tone.a, 0.05) * light, 1.0);
+  int steps = clamp(int(ceil(leanLen * (WALL - uRelieved.z) / pixel * 2.0)), 2, SLICES);
   for (int i = 1; i <= SLICES; i++) {
+    if (i > steps) break;
     // A rounded body reaches down to where its wall begins.
-    float down = mix(uRelieved.z / WALL, 1.0, float(i) / float(SLICES));
+    float down = mix(uRelieved.z / WALL, 1.0, float(i) / float(steps));
     at = within(uRingBox, p + down * WALL * vLean);
     // Slices lie in one another's shade, not on top of one another: a ring one can see through keeps its clearness.
     float more = max(0.0, textureGrad(uRing, at, rx, ry).a * inside(at, edge) * shown - ring.a);

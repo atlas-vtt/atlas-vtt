@@ -11,23 +11,21 @@ const glsl = (value: number): string => value.toFixed(4);
 
 export const DEPTH_VERTEX = `#version 300 es
 precision highp float;
+precision highp sampler2D;
 in vec2 aPosition;
 in vec2 aUV;
 out vec2 vAt;
-flat out vec2 vLean;
-flat out vec2 vSun;
+flat out vec2 vLean, vSun;
+flat out vec3 vEyeDir, vSunDir;
+flat out vec4 vRingWhole;
 flat out vec4 vLamps[${MAX_LAMPS}];
 flat out vec4 vThrown[${MAX_THROWN}];
 
-uniform mat3 uProjectionMatrix;
-uniform mat3 uWorldTransformMatrix;
-uniform mat3 uTransformMatrix;
-uniform vec3 uEye;
-uniform float uRadius;
+uniform mat3 uProjectionMatrix, uWorldTransformMatrix, uTransformMatrix;
+uniform sampler2D uRing;
+uniform vec3 uEye, uHas, uArc;
 uniform vec4 uBounds;
-uniform vec3 uHas;
-uniform vec3 uArc;
-uniform float uReaching;
+uniform float uRadius, uReaching;
 
 const float SEE = ${glsl(RELIEF.see)};
 const float MOST = ${glsl(RELIEF.most)};
@@ -42,6 +40,9 @@ void main() {
   vec2 lean = from * turn * SEE;
   vLean = lean / sqrt(1.0 + dot(lean, lean) / (MOST * MOST));
   vSun = SUN * turn;
+  vEyeDir = normalize(vec3(-vLean, 1.0));
+  vSunDir = normalize(vec3(-vSun, 0.92));
+  vRingWhole = uHas.x > 0.5 ? textureLod(uRing, vec2(0.5), 12.0) : vec4(1.0);
   // Expand the tight hull on each side only as far as parallax, soft edges and thrown shadows reach.
   vec2 side = aUV * 2.0 - 1.0;
   vec2 boxCorner = mix(uBounds.xy, uBounds.zw, aUV);
@@ -67,26 +68,18 @@ export const DEPTH_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 vAt;
-flat in vec2 vLean;
-flat in vec2 vSun;
+flat in vec2 vLean, vSun;
+flat in vec3 vEyeDir, vSunDir;
+flat in vec4 vRingWhole;
 flat in vec4 vLamps[${MAX_LAMPS}];
 flat in vec4 vThrown[${MAX_THROWN}];
 out vec4 finalColor;
 
-uniform sampler2D uArt;
-uniform sampler2D uBody;
-uniform sampler2D uBack;
-uniform sampler2D uRing;
-uniform sampler2D uShape;
-uniform sampler2D uSlice;
-uniform sampler2D uPainted;
+uniform sampler2D uArt, uBody, uBack, uRing, uShape, uSlice, uPainted;
 /** The art's and the ring's outlines blurred (\`shadeMaps.ts\`), and 1 for each that has them. */
-uniform sampler2D uArtShade;
-uniform sampler2D uRingShade;
+uniform sampler2D uArtShade, uRingShade;
 uniform vec2 uMapped;
-uniform vec4 uArtBox;
-uniform vec4 uBackBox;
-uniform vec4 uRingBox;
+uniform vec4 uArtBox, uBackBox, uRingBox;
 /** The opening's centre and the radius the art is cut at; a radius of 0 where a picture (uShape, over uShapeBox) cuts it. */
 uniform vec3 uOpening;
 uniform vec4 uShapeBox;
