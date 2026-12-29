@@ -71,6 +71,9 @@ function runInName(lines: readonly HeadLine[], chosen: HeadLine, heads: Readonly
     words = [...words, ...next.words];
     rows++;
   }
+  // "Old Tom (This cat sleeps …": a bracket that does not close holds the statblock.
+  const opened = words.findIndex((word, index) => index > 0 && word.text.startsWith('('));
+  if (depthAfter(words) > 0 && opened > 0) return { flow: chosen.flow, row: chosen.row, rows: 1, label: [], name: chosen.words.slice(0, opened), rest: chosen.words.slice(opened) };
   const at = words.findIndex((word, index) => index > 0 && index <= 9 && (word.text.endsWith(':') || /^[\u2013\u2014-]$/.test(word.text)) && depthAfter(words.slice(0, index + 1)) <= 0);
   const [name, rest] = [words.slice(0, at + 1), words.slice(at + 1)];
   if (at < 1 || rest.length === 0) return null;

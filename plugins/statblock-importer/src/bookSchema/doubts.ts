@@ -6,6 +6,9 @@ import type { SchemaBlock, SchemaItem } from './schemaTypes';
 
 const SENTENCE_END = /[.!?:)\]"'\u2019\u201d]$/;
 
+/** Numbers no label was found for: the page was cut where it should not have been. */
+const strayNumber = (item: SchemaItem | undefined): boolean => item?.kind === 'text' && item.heading === null && /^[+\u2212\u2013-]?\d+([ /][+\u2212\u2013-]?\d+)*$/.test(item.value);
+
 export function withDoubts(blocks: readonly SchemaBlock[]): SchemaBlock[] {
   const labels = new Map<string, number>();
   const lengths = new Map<string, number[]>();
@@ -21,7 +24,8 @@ export function withDoubts(blocks: readonly SchemaBlock[]): SchemaBlock[] {
   const usual = [...labels].filter(([label, count]) => count >= 0.3 * blocks.length && label.length >= 2).map(([label]) => label);
   const stops = closes.all >= 3 && closes.stop >= 0.8 * closes.all;
   const odd = disagreeing(blocks);
-  const doubtOf = (item: SchemaItem, next: SchemaItem | undefined, own: ReadonlySet<string>): string | null => {
+  const doubtOf = (item: SchemaItem, before: SchemaItem | undefined, next: SchemaItem | undefined, own: ReadonlySet<string>): string | null => {
+    if ((item.kind === 'value' || item.kind === 'entry') && item.table === undefined && (strayNumber(before) || strayNumber(next))) return 'a number without a label stands beside it';
     // A label its siblings have, printed inside this value and missing as a value of its own.
     const swallowed = usual.find((label) => !own.has(keyOf(label)) && new RegExp(`(^|[\\s,;])${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s:]`, 'u').test(item.value));
     if (swallowed && item.kind !== 'heading') return `holds ${swallowed}`;
@@ -35,6 +39,6 @@ export function withDoubts(blocks: readonly SchemaBlock[]): SchemaBlock[] {
   };
   return blocks.map(({ items }) => {
     const own = new Set(items.flatMap((item) => (item.label ? [keyOf(item.label)] : [])));
-    return { items: items.map((item, at) => (item.doubt === null && !item.sure ? { ...item, doubt: doubtOf(item, items[at + 1], own) } : item)) };
+    return { items: items.map((item, at) => (item.doubt === null && !item.sure ? { ...item, doubt: doubtOf(item, items[at - 1], items[at + 1], own) } : item)) };
   });
 }

@@ -227,6 +227,13 @@ function phrasesOf(lines: readonly (readonly Line[])[], prose: ReadonlySet<strin
   return new Set([...seen].filter(([, { frames, next }]) => frames.size >= 3 && next.size >= 3).map(([key]) => key));
 }
 
+/** How many lines set apart from the text come back in the other statblocks over plain text: headings that do the work of labels. */
+function recurringHeads(lines: readonly (readonly Line[])[], prose: ReadonlySet<string>, least: number): number {
+  const seen = new Map<string, number>();
+  for (const own of lines) for (const key of new Set(own.filter((line) => line.runs.every((run) => !prose.has(run.look)) && line.row.words.length <= 6).map((line) => keyOf(lineText(line))))) seen.set(key, (seen.get(key) ?? 0) + 1);
+  return [...seen.values()].filter((count) => count >= least).length;
+}
+
 /** Lines that go on with each other in one look, as a string of values wraps: up to a full stop, a gap or other print. */
 export function stringsOf(lines: readonly Line[]): Line[][] {
   const lookAt = (line: Line, end: 'first' | 'last'): string | undefined => (end === 'first' ? line.runs.find((run) => run.to > line.start) : line.runs.at(-1))?.look;
@@ -292,7 +299,7 @@ export function evidenceOf(frames: readonly (readonly Flow[])[]): Evidence {
     }
   });
   // Where labels have a look of their own, the words its sentences open with are no labels.
-  const styledLabels = [...looks].flatMap(([look, { open }]) => (prose.has(look) ? [] : [...new Set(open)].filter((key) => (seen.get(key)?.size ?? 0) >= Math.max(2, 0.3 * frames.length)))).length;
+  const styledLabels = [...looks].flatMap(([look, { open }]) => (prose.has(look) ? [] : [...new Set(open)].filter((key) => (seen.get(key)?.size ?? 0) >= Math.max(2, 0.3 * frames.length)))).length + recurringHeads(lines, prose, Math.max(2, 0.6 * frames.length));
   for (const [key, count] of openings(lines)) if (!seen.has(key) && styledLabels < 3) seen.set(key, new Set(Array.from({ length: count }, (_, at) => at)));
   // The line under the name says another thing from one statblock to the next ("Medium Humanoid", "Large Dragon"): a value, however often one of them comes back.
   const under = lines.flatMap((own) => (own[0] ? [keyOf(lineText(own[0]))] : []));

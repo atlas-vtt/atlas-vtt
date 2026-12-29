@@ -1,5 +1,5 @@
 import type { BoxPart } from '../textReader/teach/boxes/boxTypes';
-import { apart, cellsOf, type Flow, type TableCells } from './frameColumns';
+import { apart, stackedCells, type Flow, type TableCells } from './frameColumns';
 import { rowOf, type Row, type Word } from './frameWords';
 
 /**
@@ -15,21 +15,6 @@ export function legendParts(frames: readonly { readonly parts: readonly BoxPart[
 }
 
 const spanOf = (words: readonly Word[], low: 'x0' | 'y0', high: 'x1' | 'y1'): [number, number] => [Math.min(...words.map((word) => word[low])), Math.max(...words.map((word) => word[high]))];
-
-/** The cells of a table's line, or of its head: what stands over or under each other is one cell, on however many lines it is set. */
-function columnsOf(rows: readonly Row[]): Word[][] {
-  const columns: Word[][] = [];
-  for (const cell of rows.flatMap((row) => cellsOf(row))) {
-    const [x0, x1] = spanOf(cell, 'x0', 'x1');
-    const over = columns.find((column) => {
-      const [u0, u1] = spanOf(column, 'x0', 'x1');
-      return Math.min(x1, u1) - Math.max(x0, u0) > 0;
-    });
-    if (over) over.push(...cell);
-    else columns.push([...cell]);
-  }
-  return columns.sort((a, b) => spanOf(a, 'x0', 'x1')[0] - spanOf(b, 'x0', 'x1')[0]);
-}
 
 /** A cell that ran into the next one: cut where a word stands right under the beginning of a label. */
 function splitUnder(cell: readonly Word[], labels: readonly (readonly Word[])[]): Word[][] {
@@ -48,8 +33,8 @@ const nearest = (labels: readonly (readonly Word[])[], cell: readonly Word[]): n
 
 /** One line of the table under its head. The first cell is the statblock's name. */
 function asLine(legend: readonly Row[], own: readonly Row[]): Flow[] | null {
-  const labels = columnsOf(legend);
-  const [name, ...cells] = columnsOf(own).flatMap((cell) => splitUnder(cell, labels));
+  const labels = stackedCells(legend);
+  const [name, ...cells] = stackedCells(own).flatMap((cell) => splitUnder(cell, labels));
   if (!name || labels.length < 3 || cells.length < 2 || cells.length > labels.length) return null;
   const inOrder = cells.length === labels.length - 1;
   const values = labels.map((): Word[] => []);

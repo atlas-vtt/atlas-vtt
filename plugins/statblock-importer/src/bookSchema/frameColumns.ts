@@ -37,8 +37,8 @@ const textOf = (words: readonly Word[]): string => words.map((word) => word.text
 const labelLike = (words: readonly Word[]): boolean => words.length <= 3 && /^\p{L}[\p{L}.&/#' -]*:?$/u.test(textOf(words));
 const valueLike = (words: readonly Word[]): boolean => words.length <= 5 && /^[+\-\u2212\u2013(]?\s?(\d|[\u2014\u2013-]$)/u.test(textOf(words));
 
-/** What comes back word for word in other statblocks: rows of names (the heads of their tables) and what lines begin with before a gap (their labels). */
-export interface Recurring { readonly heads: ReadonlySet<string>; readonly cells: ReadonlySet<string> }
+/** What comes back word for word in other statblocks: rows of names (the heads of their tables), what lines begin with before a gap (their labels), and any row of three cells or more. */
+export interface Recurring { readonly heads: ReadonlySet<string>; readonly cells: ReadonlySet<string>; readonly rows: ReadonlySet<string> }
 
 const headKey = (row: Row): string => textOf(row.words).toLowerCase();
 
@@ -53,7 +53,8 @@ export function recurringIn(frames: readonly (readonly Row[])[]): Recurring {
   };
   return {
     heads: often((rows) => rows.filter((row) => cellsOf(row, 0.5).length >= 3 && cellsOf(row, 0.5).every(labelLike)).map(headKey)),
-    cells: often((rows) => rows.flatMap((row) => cellsOf(row).slice(0, 1)).filter((cell) => cell.length <= 5 && !/\d/.test(textOf(cell))).map(cellKey)),
+    rows: often((rows) => rows.filter((row) => cellsOf(row, 0.5).length >= 3).map(headKey)),
+    cells: often((rows) => rows.flatMap((row) => cellsOf(row).slice(0, 1)).filter((cell) => cell.length <= 5 && /\p{L}{2}/u.test(textOf(cell)) && !/\d/.test(textOf(cell))).map(cellKey)),
   };
 }
 
@@ -88,6 +89,66 @@ function tableAt(rows: readonly Row[], at: number, known: Recurring): TableCells
   const words = placedUnder(labels, below.words.map((word) => [word]));
   if (!words.every((cell) => cell.length > 0 && valueLike(cell))) return null;
   return labels.map((label, index) => ({ label, value: words[index] ?? [], sure: false }));
+}
+
+/** What stands over or under each other is one cell, on however many lines it is set. */
+export function stackedCells(rows: readonly Row[], gap = GAP_EM): Word[][] {
+  const columns: Word[][] = [];
+  for (const cell of rows.flatMap((row) => cellsOf(row, gap))) {
+    const [x0, x1] = [Math.min(...cell.map((word) => word.x0)), Math.max(...cell.map((word) => word.x1))];
+    const over = columns.find((column) => Math.min(x1, ...column.map((word) => word.x1).sort((a, b) => b - a).slice(0, 1)) - Math.max(x0, Math.min(...column.map((word) => word.x0))) > 0);
+    if (over) over.push(...cell);
+    else columns.push([...cell]);
+  }
+  return columns.sort((a, b) => Math.min(...a.map((word) => word.x0)) - Math.min(...b.map((word) => word.x0)));
+}
+
+const MOST_LINES = 3;
+
+/**
+ * A head that comes back word for word in the other statblocks, on one line or several, over cells that differ from one
+ * to the next: a table, whatever its names look like ("100%  75%", "Avg Hit" over "Points").
+ */
+function recurringTable(rows: readonly Row[], at: number, known: Recurring): { cells: TableCells[]; rows: number } | null {
+  const near = (row: Row | undefined, before: Row | undefined): boolean => row !== undefined && before !== undefined && row.part === before.part && row.y0 - before.y1 < 1.2 * (row.y1 - row.y0);
+  const recurs = (row: Row | undefined): boolean => row !== undefined && known.rows.has(headKey(row));
+  let head = at;
+  while (head < at + MOST_LINES && recurs(rows[head]) && (head === at || near(rows[head], rows[head - 1]))) head++;
+  const labels = stackedCells(rows.slice(at, head), 0.5);
+  if (head === at || labels.length < 3) return null;
+  let end = head;
+  // What wraps inside a cell is no wider than its column; anything wider is the next line of the statblock.
+  const middles = labels.map((label) => ((label[0]?.x0 ?? 0) + (label.at(-1)?.x1 ?? 0)) / 2);
+  const pitch = Math.max(...middles.slice(1).map((x, index) => x - (middles[index] ?? x)));
+  const narrow = (row: Row): boolean => cellsOf(row, 0.5).every((cell) => (cell.at(-1)?.x1 ?? 0) - (cell[0]?.x0 ?? 0) <= pitch);
+  while (end < head + MOST_LINES && near(rows[end], rows[end - 1]) && !recurs(rows[end]) && (end === head || (rows[end] as Row).y0 < (rows[end - 1] as Row).y1 - 1 || narrow(rows[end] as Row))) end++;
+  const lines = rows.slice(head, end).map((row) => cellsOf(row, 0.5).length);
+  // Several full lines under one head are entries of a list, each with its name.
+  if (lines.length === 0 || lines.filter((count) => count >= 0.75 * labels.length).length > 1) return null;
+  const values = placedUnder(labels, stackedCells(rows.slice(head, end), 0.5));
+  if (values.filter((value) => value.length > 0).length < 0.75 * labels.length) return null;
+  return { cells: labels.map((label, index) => ({ label, value: values[index] ?? [], sure: true })), rows: end - at };
+}
+
+/**
+ * Numbers and labels in turn down a narrow column, as beside or under the badges of a card. A run that begins with a number
+ * has its labels under the values, one that begins with a label has them above.
+ */
+function badgesAt(rows: readonly Row[], at: number): { cells: TableCells[]; rows: number } | null {
+  const isNumber = (row: Row | undefined): boolean => row !== undefined && row.words.length <= 2 && /^[+\u2212\u2013-]?\d+[%+]?$/.test(textOf(row.words));
+  const isName = (row: Row | undefined): boolean => row !== undefined && cellsOf(row).length === 1 && labelLike(row.words);
+  const numberFirst = isNumber(rows[at]);
+  const fits = (row: Row | undefined, index: number): boolean => row?.part === rows[at]?.part && ((index % 2 === 0) === numberFirst ? isNumber(row) : isName(row));
+  let end = at;
+  while (fits(rows[end], end - at)) end++;
+  const count = Math.floor((end - at) / 2);
+  // A number over the run belongs to its first label, and tells that the labels stand under their values.
+  if (count < 2 || (!numberFirst && isNumber(rows[at - 1]))) return null;
+  const cells = Array.from({ length: count }, (_, index): TableCells => {
+    const [upper, lower] = [rows[at + 2 * index]?.words ?? [], rows[at + 2 * index + 1]?.words ?? []];
+    return numberFirst ? { label: lower, value: upper, sure: true } : { label: upper, value: lower, sure: true };
+  });
+  return { cells, rows: 2 * count };
 }
 
 /** A strip of labels each with its value beside it ("INT 6  REF 8  DEX 8"): read along the row, whatever columns stand over it. */
@@ -196,6 +257,11 @@ export function flowsOf(rows: readonly Row[], known: Recurring, edge?: number): 
   if (part > 0) return [...flowsOf(rows.slice(0, part), known, edge), ...flowsOf(rows.slice(part), known, edge)];
   const right = edge ?? Math.max(...rows.map((row) => row.x1));
   for (let at = 0; at + 1 < rows.length; at++) {
+    const table = recurringTable(rows, at, known);
+    const row = rows[at];
+    if (table && row) return [...flowsOf(rows.slice(0, at), known, right), { kind: 'table', cells: table.cells, row }, ...flowsOf(rows.slice(at + table.rows), known, right)];
+  }
+  for (let at = 0; at + 1 < rows.length; at++) {
     const cells = tableAt(rows, at, known);
     const row = rows[at];
     if (cells && row) return [...flowsOf(rows.slice(0, at), known, right), { kind: 'table', cells, row }, ...flowsOf(rows.slice(at + 2), known, right)];
@@ -204,6 +270,11 @@ export function flowsOf(rows: readonly Row[], known: Recurring, edge?: number): 
     const table = gridTableAt(rows, at, cellsOf);
     const row = rows[at];
     if (table && row) return [...flowsOf(rows.slice(0, at), known, right), { kind: 'grid', table, row }, ...flowsOf(rows.slice(at + table.rows), known, right)];
+  }
+  for (let at = 0; at + 3 < rows.length; at++) {
+    const badges = badgesAt(rows, at);
+    const row = rows[at];
+    if (badges && row) return [...flowsOf(rows.slice(0, at), known, right), { kind: 'table', cells: badges.cells, row }, ...flowsOf(rows.slice(at + badges.rows), known, right)];
   }
   const strip = rows.length > 1 ? rows.findIndex(isStrip) : -1;
   const line = rows[strip];

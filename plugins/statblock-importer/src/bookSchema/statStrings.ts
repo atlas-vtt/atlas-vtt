@@ -17,14 +17,29 @@ export interface StringPart {
 const VALUE = /^[+\-\u2212\u2013]?(\d|d\d)/i;
 const BLANK = /^([\u2013\u2014-]|n\/a|none|nil|as)\b/i;
 
+const WIDE_EM = 1.5;
+
 /** The words cut at the commas and semicolons outside brackets. */
 function pieces(words: readonly Word[]): [number, number][] {
+  // "AC 13. Saves Int +6, Wis +3. HP 44": where stops part labelled values, a comma stays inside one.
+  const stopped = cutAt(words, STOP);
+  if (stopped.filter(([from, to]) => /^\p{Lu}[\p{L} ]* [+\u2212\u2013-]?\d/u.test(textOf(words.slice(from, to)))).length >= 2) return stopped;
+  const marked = cutAt(words, MARK);
+  // A wide space parts what a comma else would, in a line that has commas too.
+  return marked.length >= 3 ? cutAt(words, MARK, true) : marked;
+}
+
+const STOP = /[;.]$/;
+const MARK = /[,;.]$/;
+
+function cutAt(words: readonly Word[], marks: RegExp, spaces = false): [number, number][] {
   const out: [number, number][] = [];
   let depth = 0;
   let from = 0;
   words.forEach((word, at) => {
     for (const char of word.text) depth = Math.max(0, depth + (char === '(' || char === '[' ? 1 : char === ')' || char === ']' ? -1 : 0));
-    if (depth === 0 && /[,;.]$/.test(word.text) && !/^\p{L}{1,3}\.$/u.test(word.text)) {
+    const apart = spaces && (words[at + 1]?.x0 ?? 0) - word.x1 > WIDE_EM * word.size && words[at + 1]?.line === word.line;
+    if (depth === 0 && (apart || (marks.test(word.text) && !/^\p{L}{1,3}\.$/u.test(word.text)))) {
       out.push([from, at + 1]);
       from = at + 1;
     }
@@ -35,9 +50,19 @@ function pieces(words: readonly Word[]): [number, number][] {
 
 const bare = (text: string): string => keyOf(text.replace(/[,;:.*]+$/, ''));
 
+/** Whether the word stands outside every bracket opened before it. */
+const outside = (texts: readonly string[], at: number): boolean => texts.slice(0, at).join('').split('(').length <= texts.slice(0, at).join('').split(')').length;
+
+/** "Pilot (ship, glider) 6": how many words the note behind a label takes, where a number follows it. */
+function noteAfter(words: readonly Word[]): number {
+  if (!words[0]?.text.startsWith('(')) return 0;
+  const end = words.findIndex((word) => /\)$/.test(word.text));
+  return end >= 0 && VALUE.test(words[end + 1]?.text ?? '') ? end + 1 : 0;
+}
+
 /** The first words of the piece that open pieces in the other statblocks too ("Atk bite (1d6)"), the longest there are. */
 function openerOf(words: readonly Word[], [from, to]: readonly [number, number], openers: ReadonlySet<string>): number {
-  for (let count = Math.min(3, to - from - 1); count >= 1; count--) if (openers.has(bare(textOf(words.slice(from, from + count))))) return count;
+  for (let count = Math.min(3, to - from - 1); count >= 1; count--) if (openers.has(bare(textOf(words.slice(from, from + count))))) return count + noteAfter(words.slice(from + count, to));
   return 0;
 }
 
@@ -45,10 +70,20 @@ function partOf(words: readonly Word[], [from, to]: readonly [number, number], o
   const known = openerOf(words, [from, to], openers);
   if (known > 0 && !/:$/.test(words[from + known]?.text ?? '')) return { from, to, label: [from, from + known] };
   const texts = words.slice(from, to).map((word) => word.text.replace(/[,;.]+$/, ''));
-  const number = texts.findIndex((text) => VALUE.test(text) || BLANK.test(text));
-  if (number > 0 && number <= 3 && texts.slice(0, number).every((text) => /^\p{L}[\p{L}./'-]*:?$/u.test(text))) return { from, to, label: [from, from + number] };
+  const number = texts.findIndex((text, at) => outside(texts, at) && (VALUE.test(text) || BLANK.test(text)));
+  // "Pilot (ship, glider) 6": a note in the label is a part of it.
+  const named = texts.slice(0, number).filter((_, at) => outside(texts, at) && !texts[at]?.startsWith('('));
+  if (number > 0 && named.length > 0 && named.length <= 3 && named.every((text) => /^\p{L}[\p{L}./'-]*:?$/u.test(text))) return { from, to, label: [from, from + number] };
   if (number === 0 && texts.length >= 2 && texts.length <= 3 && texts.slice(1).every((text) => /^\p{L}+$/u.test(text)) && /^\p{Lu}/u.test(texts[1] ?? '')) return { from, to, label: [from + 1, to] };
   return { from, to, label: null };
+}
+
+/** "Vital stats: HD 2d6": what stands before a colon inside a label names the group, not the value. */
+function behindColon(words: readonly Word[], part: StringPart): StringPart[] {
+  if (!part.label) return [part];
+  const [from, to] = part.label;
+  const colon = words.slice(from, to - 1).findLastIndex((word) => word.text.endsWith(':'));
+  return colon < 0 || from !== part.from ? [part] : [{ from, to: from + colon + 1, label: null }, { from: from + colon + 1, to: part.to, label: [from + colon + 1, to] }];
 }
 
 /** The parts that `loose` names taken into the one before them. */
@@ -83,16 +118,25 @@ export function pieceOpeners(frames: readonly (readonly (readonly Word[])[])[]):
   return new Set([...seen].filter(([, { frames: own, next }]) => own.size >= least && next.size >= Math.min(3, own.size)).map(([key]) => key));
 }
 
+/** "Saves Dex +2, Con +4": the first piece is a label and one of its list, and the others are more of the list. */
+function listUnder(words: readonly Word[], [first, ...others]: readonly StringPart[]): boolean {
+  if (!first?.label || others.length === 0) return false;
+  const rest = textOf(words.slice(first.label[1], first.to));
+  return /^\p{L}+ [+\u2212\u2013-]?\d+%?,?$/u.test(rest) && others.every((part) => /^\p{L}[\p{L} ]* [+\u2212\u2013-]?\d+%?[,.;]?$/u.test(textOf(words.slice(part.from, part.to))));
+}
+
 /** The parts of a stat string, or null where the words are none: three labelled numbers or more (two going on from the line above), one of them hit points, hit dice or armour, or most of them labels the other statblocks' strings have. */
 export function statString(words: readonly Word[], goesOn: boolean, openers: ReadonlySet<string> = new Set()): StringPart[] | null {
   const found = pieces(words).map((piece) => partOf(words, piece, openers));
   // "AC 16 with a shield, else 14": beside labels with a capital, a word without one is a part of the value.
   const small = (part: StringPart): boolean => part.label !== null && /^\p{Ll}/u.test(words[part.label[0]]?.text ?? '');
-  const parts = found[0]?.label && !small(found[0]) ? joinedTo(found, small) : found;
-  const labels = parts.flatMap((part) => (part.label ? [bare(textOf(words.slice(...part.label)))] : []));
+  const parts = (found[0]?.label && !small(found[0]) ? joinedTo(found, small) : found).flatMap((part) => behindColon(words, part));
+  if (listUnder(words, parts)) return null;
+  const nameOf = (label: readonly [number, number]): string => bare(textOf(words.slice(...label)).replace(/\([^)]*\)/g, ' '));
+  const labels = parts.flatMap((part) => (part.label ? [nameOf(part.label)] : []));
   if (goesOn) return labels.length >= 1 ? parts : null;
   // A list under a label ("Skills: Climb 40, Hide 30") recurs as well; a string of values begins with one of its own.
-  const begins = parts[0]?.label ? openers.has(bare(textOf(words.slice(...parts[0].label)))) : false;
+  const begins = parts[0]?.label ? openers.has(nameOf(parts[0].label)) : false;
   const recurring = begins ? labels.filter((label) => openers.has(label)).length : 0;
   const counted = labels.some((label) => HIT_POINT_WORDS.has(label) || ARMOUR_WORDS.has(label));
   return labels.length >= 2 && ((counted && labels.length >= 0.4 * parts.length) || recurring >= Math.max(3, 0.6 * parts.length)) ? parts : null;
