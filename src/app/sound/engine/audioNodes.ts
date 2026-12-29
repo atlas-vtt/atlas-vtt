@@ -5,6 +5,7 @@
 export interface SoundParam {
   value: number;
   setValueAtTime(value: number, time: number): unknown;
+  linearRampToValueAtTime?(value: number, time: number): unknown;
   setTargetAtTime(target: number, time: number, timeConstant: number): unknown;
   setValueCurveAtTime(values: Float32Array<ArrayBuffer>, time: number, duration: number): unknown;
   cancelScheduledValues(time: number): unknown;
@@ -34,6 +35,7 @@ export interface SoundBuffer {
   readonly sampleRate: number;
   readonly numberOfChannels: number;
   copyToChannel(source: Float32Array<ArrayBuffer>, channel: number): void;
+  getChannelData?(channel: number): Float32Array<ArrayBuffer>;
 }
 
 export interface SoundSourceNode extends SoundNode {

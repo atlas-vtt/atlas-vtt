@@ -88,7 +88,7 @@ export class RoomReverb {
     // The first room is there at once: nothing rang before it. Another comes in on the change's fade.
     const first = this.buses.size === 0;
     const input = this.context.createGain();
-    const track = new GainTrack(input.gain, first ? 1 : 0);
+    const track = new GainTrack(input.gain, first ? 1 : 0, this.context);
     this.input.connect(input);
     input.connect(convolver);
     convolver.connect(this.output);

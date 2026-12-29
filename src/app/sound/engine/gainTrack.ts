@@ -1,4 +1,4 @@
-import type { SoundParam } from './audioNodes';
+import type { SoundContext, SoundParam } from './audioNodes';
 import { fadeInGain, fadeOutGain } from './soundMath';
 
 /** A fader's time constant where no fade length is given. */
@@ -25,16 +25,26 @@ function fadeCurve(from: number, to: number, seconds: number, fromProgress = 0):
   return values;
 }
 
+/** A change at `at` and the motion it ends; `jumps` where the gain is set anew there instead of held. */
+interface PendingChange {
+  readonly at: number;
+  readonly before: Motion;
+  readonly jumps: boolean;
+}
+
 /**
  * Drives one gain over the context's clock, and knows what it will be at any time without reading the
  * param back: a param's `.value` says nothing about the future, and an offline context's nothing at all.
  */
 export class GainTrack {
   private motion: Motion;
+  /** A change sent ahead of time can be superseded while the preceding fade is still audible. */
+  private pending: PendingChange[] = [];
 
   constructor(
     private readonly param: SoundParam,
     initial: number,
+    private readonly clock: Pick<SoundContext, 'currentTime'>,
   ) {
     param.value = initial;
     this.motion = { kind: 'still', value: initial };
@@ -48,8 +58,12 @@ export class GainTrack {
     return motion.values[motion.values.length - 1] ?? 0;
   }
 
+  private motionAt(time: number): Motion {
+    return this.pending.find((change) => time < change.at || (time === change.at && !change.jumps))?.before ?? this.motion;
+  }
+
   valueAt(time: number): number {
-    const motion = this.motion;
+    const motion = this.motionAt(time);
     if (motion.kind === 'still') return motion.value;
     if (motion.kind === 'target') {
       return time <= motion.at ? motion.from : motion.to + (motion.from - motion.to) * Math.exp(-(time - motion.at) / motion.constant);
@@ -73,6 +87,7 @@ export class GainTrack {
   join(from: number, to: number, at: number, seconds: number, progress: number): void {
     const values = fadeCurve(from, to, seconds, progress);
     const first = values[0] ?? 0;
+    this.supersede(at, true);
     this.param.cancelScheduledValues(at);
     this.param.setValueAtTime(first, at);
     this.curve(values, first, at, seconds);
@@ -90,18 +105,39 @@ export class GainTrack {
   private curve(values: Float32Array<ArrayBuffer>, before: number, at: number, seconds: number): void {
     const start = at + AFTER_HOLD_SECONDS;
     const length = Math.max(AFTER_HOLD_SECONDS, seconds - AFTER_HOLD_SECONDS);
-    this.param.setValueCurveAtTime(values, start, length);
+    if (this.param.cancelAndHoldAtTime || !this.param.linearRampToValueAtTime) {
+      this.param.setValueCurveAtTime(values, start, length);
+    } else {
+      // Without `cancelAndHoldAtTime` (Firefox), a running `setValueCurveAtTime` cannot be cancelled and rejects later events.
+      const last = values.length - 1;
+      this.param.setValueAtTime(values[0] ?? before, start);
+      for (let i = 1; i <= last; i++) this.param.linearRampToValueAtTime(values[i] ?? before, start + length * (i / last));
+    }
     this.motion = { kind: 'curve', values, at: start, seconds: length, before };
+  }
+
+  /** The motion that `at` ends, remembered while a change sent ahead of time can itself still be superseded. */
+  private supersede(at: number, jumps = false): Motion {
+    const before = this.motionAt(at);
+    const now = this.clock.currentTime;
+    this.pending = this.pending.filter((change) => change.at >= now && change.at < at);
+    this.pending.push({ at, before, jumps });
+    return before;
   }
 
   /** Ends what is under way at `at`, holding the value it had reached. */
   private hold(at: number): number {
     const value = this.valueAt(at);
+    const before = this.supersede(at);
     if (this.param.cancelAndHoldAtTime) {
       this.param.cancelAndHoldAtTime(at);
     } else {
       this.param.cancelScheduledValues(at);
-      this.param.setValueAtTime(value, at);
+      // Cancellation removes a ramp ending within half a sample of the hold, even on a second edit at that time. After a
+      // fade that is long over, the ramp put back here is flat.
+      const endsRamp = before.kind === 'curve' && at > before.at;
+      if (endsRamp && this.param.linearRampToValueAtTime) this.param.linearRampToValueAtTime(value, at);
+      else this.param.setValueAtTime(value, at);
     }
     return value;
   }
