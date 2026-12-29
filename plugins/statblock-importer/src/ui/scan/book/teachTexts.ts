@@ -1,7 +1,6 @@
 import { t } from '../../../i18n';
 import type { FixResult } from '../../../teach/fixResult';
 import type { TeachState } from '../../../teach/teachMachine';
-import type { Tool } from './viewerState';
 
 /** What the bar and the line over the spread say of checking a book. Pure. */
 
@@ -9,24 +8,23 @@ import type { Tool } from './viewerState';
  * The bar's word on checking: how many questions are `left` (`checkQueue.ts`), or that all is checked; while the first
  * step reads the book again, that it does.
  */
-export function teachBarText(state: TeachState, left: number): string {
-  return state.step > 0 && state.found === null ? t('teach.reading') : checkBarText(left);
+export function teachBarText(state: TeachState, left: number, ticked: boolean): string {
+  return state.step > 0 && state.found === null ? t('teach.reading') : checkBarText(left, ticked);
 }
 
-/** The bar's word on how many questions are left to check, or that all is checked. */
-export function checkBarText(left: number): string {
-  return left === 0 ? t('book.allChecked') : t('book.toCheck', { count: left });
+/** The bar's word on how many questions are left to check, or that all of what is `ticked` is checked; nothing where nothing is. */
+export function checkBarText(left: number, ticked: boolean): string {
+  if (left > 0) return t('book.toCheck', { count: left });
+  return ticked ? t('book.allChecked') : '';
 }
 
 /**
- * The line over the spread while teaching: how to box while a box is drawn, then that the book is read again, that
- * every field is checked once its values were checked and no question the bar counts is `left` (`checkQueue.ts`), or
- * else that it is confident, or that a step failed.
+ * The line over the spread while teaching: that every field of what is `ticked` is checked once its values were checked
+ * and no question the bar counts is `left` (`checkQueue.ts`), or else that it is confident, or that a step failed.
  */
-export function teachLine(state: TeachState, tool: Tool, left = 0): { readonly text: string; readonly alert: boolean } | null {
-  if (tool.kind === 'box' && tool.for !== 'add') return { text: t(tool.for === 'adjust' ? 'teach.adjustHint' : 'teach.boxHint'), alert: false };
+export function teachLine(state: TeachState, left: number, ticked: boolean): { readonly text: string; readonly alert: boolean } | null {
   if (state.phase.kind === 'settled' && state.found !== null) {
-    return { text: state.toCheck !== null && left === 0 ? t('book.ready') : t('teach.settled', { count: state.found }), alert: false };
+    return { text: state.toCheck !== null && left === 0 && ticked ? t('book.ready') : t('teach.settled', { count: state.found }), alert: false };
   }
   if (state.phase.kind === 'failed') return { text: t('teach.failed', { message: state.phase.message }), alert: true };
   return null;

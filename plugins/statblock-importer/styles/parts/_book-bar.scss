@@ -109,7 +109,7 @@ $bar-full-width: 1440px;
     }
 
     // Pressable no further, and still pointed at: its tooltip says why.
-    .btn[aria-disabled='true'] {
+    .btn[aria-disabled='true']:not(.asi-why) {
       opacity: 0.5;
       cursor: default;
 
@@ -163,11 +163,6 @@ $bar-full-width: 1440px;
     .asi-book-bar__count {
       min-width: 22ch;
       text-align: end;
-    }
-
-    // As wide for either of its labels, so nothing beside it moves.
-    .asi-book-bar__tick-all.btn {
-      min-width: 13ch;
     }
 
     // Import and the caret to its choices, as one button split in two.

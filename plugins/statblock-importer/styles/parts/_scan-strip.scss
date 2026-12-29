@@ -14,7 +14,7 @@ $pair-value: 80px;
   .asi-importer {
     .asi-book-strip {
       display: grid;
-      grid-template-rows: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto;
       min-width: 0;
       min-height: 0;
       border-inline-start: $border-width-s solid var(--divider-color);
@@ -60,7 +60,6 @@ $pair-value: 80px;
       }
     }
 
-    // The statblock shown is Atlas's sheet alone, unframed; an unticked one is dimmed.
     // All right, at the head of the statblock the strip shows, stays at the strip's top while the sheet scrolls under it.
     .asi-book-statblock__head {
       position: sticky;
@@ -74,11 +73,6 @@ $pair-value: 80px;
     .asi-book-statblock {
       flex: none;
       min-width: 0;
-      transition: opacity $transition-fast $transition-ease;
-
-      &:not([data-included]) {
-        opacity: 0.55;
-      }
     }
 
     .asi-book-card__fields {

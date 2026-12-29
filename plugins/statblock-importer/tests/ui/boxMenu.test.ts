@@ -7,7 +7,8 @@ import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { useDraft } from '../../src/ui/scan/book/BookContext';
 import { templateChoices } from '../../src/ui/scan/book/boxMenu';
-import { StatblockBox } from '../../src/ui/scan/book/PageOverlays';
+import { StatblockBox } from '../../src/ui/scan/book/StatblockBox';
+import { partsOn } from '../../src/scanJob/book/statblockParts';
 import { bookTemplate } from '../scanJob/bookSaveSupport';
 import { bookPdf, fiveE } from '../scanJob/scanFixtures';
 import { renderInBook, type BookHarness } from './bookViewHarness';
@@ -36,8 +37,8 @@ function book(...actions: DraftAction[]): BookDraft {
 
 /** The box of the book's statblock, as the page draws it from the draft as it is now. */
 function Box(): React.JSX.Element | null {
-  const statblock = useDraft().statblocks[0];
-  return statblock ? React.createElement(StatblockBox, { statblock, rect: statblock.rect, page: PAGE, main: true }) : null;
+  const part = partsOn(useDraft().statblocks, 1)[0];
+  return part ? React.createElement(StatblockBox, { part, page: PAGE }) : null;
 }
 
 function boxOf(draft: BookDraft): BookHarness {
@@ -70,10 +71,12 @@ describe('a statblock box\'s right-click menu', () => {
       ['Charisma could not be confirmed from the modifier.', true],
       ['Template', false],
       ['Pick art', false],
+      ['Add part', false],
+      ['Remove statblock', false],
     ]);
     view.unmount();
     view = boxOf(book({ type: 'setArt', id: 'statblock-1', art: { kind: 'vault', path: 'Art/aboleth.png' } }, { type: 'setField', id: 'statblock-1', key: 'hp', value: 9 }));
-    expect(openMenu(view).map((item) => item.title)).toEqual(['Charisma could not be confirmed from the modifier.', 'Template', 'Set every value back to the value as read', 'Pick art', 'Remove art']);
+    expect(openMenu(view).map((item) => item.title)).toEqual(['Charisma could not be confirmed from the modifier.', 'Template', 'Set every value back to the value as read', 'Pick art', 'Remove art', 'Add part', 'Remove statblock']);
     await choose('Remove art');
     expect(view.draft().statblocks[0]?.art).toBeNull();
     openMenu(view);

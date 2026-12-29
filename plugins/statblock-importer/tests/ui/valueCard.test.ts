@@ -2,17 +2,18 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TeachView } from '../../src/extract/extractionState';
-import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
+import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import type { TeachState } from '../../src/teach/teachMachine';
 import type { FieldFix } from '../../src/textReader/teach/fixes/fixTypes';
 import { useBookView, useDraft } from '../../src/ui/scan/book/BookContext';
 import { FieldEditor } from '../../src/ui/scan/book/FieldEditor';
 import { useFixActions } from '../../src/ui/scan/book/useFixActions';
 import { StatusLine } from '../../src/ui/scan/book/StatusLine';
+import { Question } from '../../src/ui/scan/book/Question';
 import { TeachOverlay } from '../../src/ui/scan/book/TeachOverlay';
 import { useTeaching } from '../../src/ui/scan/book/useTeaching';
 import { bookTemplate } from '../scanJob/bookSaveSupport';
-import { bookPdf, fiveE } from '../scanJob/scanFixtures';
+import { bookPdf, fiveE, tickedDraftOf } from '../scanJob/scanFixtures';
 import { renderInBook, type BookHarness } from './bookViewHarness';
 
 const CHOICE = { templateId: 'builtin:5e-2024-monster', createMode: 'with', folder: 'Deep Dwellers' } as const;
@@ -22,7 +23,7 @@ const FRAME = { parts: [{ page: 1, rect: [36, 72, 300, 400] as const }] };
 /** Three statblocks of one kind; the first lacks its speed. */
 function book(): BookDraft {
   const { speed: _speed, ...lacking } = fiveE(1, 'Aboleth').fields;
-  const draft = draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [{ ...fiveE(1, 'Aboleth'), fields: lacking }, fiveE(2, 'Goblin'), fiveE(3, 'Ogre')], CHOICE);
+  const draft = tickedDraftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [{ ...fiveE(1, 'Aboleth'), fields: lacking }, fiveE(2, 'Goblin'), fiveE(3, 'Ogre')], CHOICE);
   return { ...draft, statblocks: draft.statblocks.map((statblock) => ({ ...statblock, kind: 'creature' })) };
 }
 
@@ -31,16 +32,15 @@ function teacher(): Record<'fix' | 'fixAll' | 'unfix' | 'resume' | 'seen', Retur
 }
 
 function teach(state: Partial<TeachState>, view: Partial<TeachView> = {}): { teach: TeachView } {
-  return { teach: { state: { phase: { kind: 'idle' }, step: 1, found: 3, toCheck: 2, fixes: [], ...state }, drawing: null, fixes: [], result: null, ...view } };
+  return { teach: { state: { phase: { kind: 'idle' }, step: 1, found: 3, toCheck: 2, fixes: [], ...state }, fixes: [], result: null, ...view } };
 }
 
 const ASKING = { phase: { kind: 'asking', question: { kind: 'value', statblock: FRAME, key: 'speed', why: 'empty', certainty: 0 } } } as const;
 const button = (harness: BookHarness, text: string): HTMLButtonElement | undefined => [...harness.host.querySelectorAll('button')].find((each) => each.textContent === text);
 
 function Follow(): React.JSX.Element {
-  const { viewer, dispatch } = useBookView();
-  useTeaching(viewer, dispatch);
-  return React.createElement(TeachOverlay, { page: 1, size: SIZE });
+  useTeaching();
+  return React.createElement(React.Fragment, null, React.createElement(TeachOverlay, { page: 1, size: SIZE }), React.createElement(Question));
 }
 
 function Line(): React.JSX.Element | null {
@@ -51,21 +51,25 @@ let harness: BookHarness | null = null;
 afterEach(() => harness?.unmount());
 
 describe('the question about a value', () => {
-  it('asks about an empty value of the statblock shown by its outlined box, for that statblock alone, and arms the page to point at it', () => {
+  it('asks about an empty value of the statblock shown by its outlined box, for that statblock alone, and arms nothing before Point on page is pressed', () => {
     const taught = teacher();
     const draft = book();
     harness = renderInBook(React.createElement(Follow), draft, null, { template: bookTemplate(draft), ...teach(ASKING) }, 1, {}, { teacher: taught, teaches: true });
     expect(harness.host.querySelector('.asi-value-card__field')?.textContent).toBe('Speed');
-    expect(harness.host.querySelector('.asi-value-card .asi-teach-card__question')?.textContent).toBe('Nothing read here');
+    expect(harness.host.querySelector('.asi-value-card .asi-question__text')?.textContent).toBe('Nothing read here');
     expect(harness.host.querySelector('.asi-teach-asked')).not.toBeNull();
-    expect(harness.viewer().tool).toEqual({ kind: 'point', statblockId: 'statblock-1', key: 'speed', drag: null, by: 'teaching' });
-    expect(harness.host.querySelector('.asi-value-card__hint')?.textContent).toBe('Drag over it, or');
+    expect(harness.viewer().tool.kind).toBe('browse');
+    const point = (): Element | null | undefined => harness?.host.querySelector('[aria-label="Point on page"]');
+    harness.click(point());
+    expect([harness.viewer().tool, point()?.getAttribute('aria-pressed')]).toEqual([{ kind: 'point', statblockId: 'statblock-1', key: 'speed', drag: null }, 'true']);
+    harness.click(point());
+    expect([harness.viewer().tool.kind, point()?.getAttribute('aria-pressed')]).toEqual(['browse', 'false']);
   });
 
   it('confirms the value with Right, says the field holds nothing with Empty, and teaches a typed value with Type', () => {
     const taught = teacher();
     const draft = book();
-    harness = renderInBook(React.createElement(TeachOverlay, { page: 1, size: SIZE }), draft, null, { template: bookTemplate(draft), ...teach(ASKING) }, 1, {}, { teacher: taught, teaches: true });
+    harness = renderInBook(React.createElement(Question), draft, null, { template: bookTemplate(draft), ...teach(ASKING) }, 1, {}, { teacher: taught, teaches: true });
     harness.click(button(harness, 'Right'));
     harness.click(button(harness, 'Empty'));
     harness.click(button(harness, 'Type'));
@@ -85,6 +89,7 @@ describe('the question about a value', () => {
     for (const answer of ['Right', 'Empty', 'Type']) {
       const draft = book();
       harness = renderInBook(React.createElement(React.Fragment, null, React.createElement(Follow), React.createElement(Line)), draft, null, { template: bookTemplate(draft), ...teach(ASKING) }, 1, {}, { teacher: teacher(), teaches: true });
+      harness.click(harness.host.querySelector('[aria-label="Point on page"]'));
       expect(harness.viewer().tool.kind).toBe('point');
       harness.click(button(harness, answer));
       const input = harness.host.querySelector<HTMLInputElement>('.asi-value-card__input');
@@ -121,13 +126,12 @@ describe('a value armed for pointing from the sheet', () => {
     const { tool } = view.viewer();
     return tool.kind === 'point' ? tool.key : null;
   };
-  const cards = (view: BookHarness): (string | null)[] => [...view.host.querySelectorAll('.asi-teach-card')].map((card) => card.querySelector('.asi-value-card__field, .asi-teach-card__question')?.textContent ?? null);
+  const cards = (view: BookHarness): (string | null)[] => [...view.host.querySelectorAll('.asi-question')].map((card) => card.querySelector('.asi-value-card__field, .asi-question__text')?.textContent ?? null);
 
   it('shows the armed value\'s card, saying to drag over it, in place of the card of another value teaching asks about, and its answers are that value\'s', () => {
     const taught = teacher();
     harness = armedFrom(ASKING, taught);
     expect(cards(harness)).toEqual(['CR']);
-    expect(harness.host.querySelector('.asi-value-card__hint')?.textContent).toBe('Drag over it, or');
     expect(harness.host.querySelector('.asi-book-status')?.textContent).toBe('Drag over the words of CR. Escape cancels.');
     harness.click(button(harness, 'Empty'));
     expect(taught.fix.mock.calls.map((call) => (call[0] as FieldFix).key)).toEqual(['cr']);
@@ -143,12 +147,12 @@ describe('a value armed for pointing from the sheet', () => {
     expect(harness.host.querySelector('.asi-book-status')?.textContent).toBe('Drag over the words of CR. Escape cancels.');
   });
 
-  it('stays armed, its card up, when a step comes back with another question about its statblock, which teaching arms once the user\'s ends', () => {
+  it('stays armed, its card up, when a step comes back with another question about its statblock, which is asked once the user\'s ends', () => {
     harness = armedFrom({ phase: { kind: 'settled' } });
     harness.set(teach({ ...ASKING, step: 2 }));
     expect([armedKey(harness), cards(harness)]).toEqual(['cr', ['CR']]);
     harness.click(button(harness, 'Empty'));
-    expect([armedKey(harness), cards(harness)]).toEqual(['speed', ['Speed']]);
+    expect([armedKey(harness), cards(harness)]).toEqual([null, ['Speed']]);
   });
 
   it('lets go of the value armed once it is answered by any path: an edit in the sheet, All right on its statblock, an answer to a part of it', () => {
@@ -176,7 +180,7 @@ describe('a value armed for pointing from the sheet', () => {
     }
   });
 
-  it('is a turn of the user to the value: the view turns to its page, as Next to check does, while teaching\'s own question arms it with no turn', () => {
+  it('is a turn of the user to the value: the view turns to its page, as Next to check does', () => {
     harness = armedFrom({ phase: { kind: 'settled' } });
     expect(harness.viewer().turn).toBe(1);
     harness.unmount();
@@ -186,10 +190,6 @@ describe('a value armed for pointing from the sheet', () => {
     expect([harness.viewer().tool.kind, harness.viewer().turn]).toEqual(['browse', null]);
     harness.click(harness.host.querySelector('.asi-value-card [aria-label="Point on page"]'));
     expect([armedKey(harness), harness.viewer().turn]).toEqual(['speed', 1]);
-    harness.unmount();
-    const draft = book();
-    harness = renderInBook(React.createElement(Follow), draft, null, { template: bookTemplate(draft), ...teach(ASKING) }, 1, {}, { teacher: teacher(), teaches: true });
-    expect([harness.viewer().tool.kind, harness.viewer().turn]).toEqual(['point', null]);
   });
 });
 

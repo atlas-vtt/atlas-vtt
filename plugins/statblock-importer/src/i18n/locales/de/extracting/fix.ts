@@ -4,7 +4,6 @@ export const fix = {
   'ask.read': 'Hier gelesen',
   'ask.unread': 'Hier nichts gelesen',
   'ask.misfit': 'Wie gedruckt gelesen: passt in kein Feld',
-  'ask.dragHint': 'Darüberziehen, oder',
   'ask.right': 'Stimmt',
   'ask.empty': 'Leer',
   'ask.type': 'Eingeben',

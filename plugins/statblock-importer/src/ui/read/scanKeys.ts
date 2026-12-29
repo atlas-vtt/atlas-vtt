@@ -20,6 +20,9 @@ export type HistoryHandler = (direction: -1 | 1) => boolean;
 /** Whether Escape was used. */
 export type EscapeHandler = () => boolean;
 
+/** Goes back (−1) or forward (1) through what the user did to the book. */
+export type ChangeHandler = (direction: -1 | 1) => void;
+
 /** Whether the handout shortcut ran. */
 export type HandoutHandler = () => boolean;
 
@@ -61,6 +64,7 @@ export class ScanKeys {
   private readonly escapes: { readonly handler: EscapeHandler; readonly layer: EscapeLayer }[] = [];
   private findHandler: (() => void) | null = null;
   private historyHandler: HistoryHandler | null = null;
+  private changeHandler: ChangeHandler | null = null;
   private handoutHandler: HandoutHandler | null = null;
   private helpHandler: HelpHandler | null = null;
   private readonly actions = new Map<BookAction, ActionHandler>();
@@ -123,6 +127,14 @@ export class ScanKeys {
     };
   }
 
+  /** Sets what Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z do; the returned function takes it off again. */
+  useChanges(handler: ChangeHandler): () => void {
+    this.changeHandler = handler;
+    return () => {
+      if (this.changeHandler === handler) this.changeHandler = null;
+    };
+  }
+
   /** Sets what H does for the handout tool; the returned function takes it off again. */
   useHandout(handler: HandoutHandler): () => void {
     this.handoutHandler = handler;
@@ -151,6 +163,13 @@ export class ScanKeys {
   history(direction: -1 | 1, event: KeyboardEvent): boolean {
     if (!this.historyHandler || this.holds > 0 || isTextField(event.target)) return false;
     return this.historyHandler(direction);
+  }
+
+  /** Whether Ctrl/Cmd+Z or Ctrl/Cmd+Shift+Z was the book's: also with nothing left to take back; a text field's own stays the field's. */
+  change(direction: -1 | 1, event: KeyboardEvent): boolean {
+    if (!this.changeHandler || this.holds > 0 || isTextField(event.target)) return false;
+    this.changeHandler(direction);
+    return true;
   }
 
   /** Whether the key was used. */
@@ -209,6 +228,7 @@ export class ScanKeys {
     this.escapes.length = 0;
     this.findHandler = null;
     this.historyHandler = null;
+    this.changeHandler = null;
     this.handoutHandler = null;
     this.helpHandler = null;
     this.actions.clear();
@@ -222,6 +242,7 @@ function runEntry(keys: ScanKeys, entry: ScopeKeyEntry, event: KeyboardEvent): b
     case 'step': return keys.step(entry.step, event);
     case 'turn': return keys.turn(entry.step, event);
     case 'history': return keys.history(entry.direction, event);
+    case 'change': return keys.change(entry.direction, event);
     case 'find': return keys.find();
     case 'handout': return keys.handout(event);
     case 'action': return keys.action(entry.action, event);

@@ -8,7 +8,8 @@ import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import type { FieldRegions } from '../../src/scanJob/fieldRegions';
 import { useDraft } from '../../src/ui/scan/book/BookContext';
 import { highlightOn } from '../../src/ui/scan/book/fieldHighlight';
-import { StatblockBox } from '../../src/ui/scan/book/PageOverlays';
+import { StatblockBox } from '../../src/ui/scan/book/StatblockBox';
+import { partsOn } from '../../src/scanJob/book/statblockParts';
 import { Strip } from '../../src/ui/scan/book/Strip';
 import { bookTemplate } from '../scanJob/bookSaveSupport';
 import { bookPdf, fiveE } from '../scanJob/scanFixtures';
@@ -50,8 +51,8 @@ function atlasSheet(): { library: Atlas; last: () => StatblockSheetProps } {
 
 /** The box of the book's statblock, as the page draws it from the draft as it is now. */
 function Box(): React.JSX.Element | null {
-  const statblock = useDraft().statblocks[0];
-  return statblock ? React.createElement(StatblockBox, { statblock, rect: statblock.rect, page: PAGE, main: true }) : null;
+  const part = partsOn(useDraft().statblocks, 1)[0];
+  return part ? React.createElement(StatblockBox, { part, page: PAGE }) : null;
 }
 
 function render(atlas: ReturnType<typeof atlasSheet>): BookHarness {

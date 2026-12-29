@@ -1,7 +1,7 @@
 import React from 'react';
 import { ListChecks, X } from 'lucide-react';
 import { t } from '../../../i18n';
-import { statblockAt } from '../../../scanJob/book/teachMerge';
+import { statblockAt } from '../../../scanJob/book/ground';
 import { statblockName } from '../../../scanJob/scanJobTypes';
 import type { FieldFix } from '../../../textReader/teach/fixes/fixTypes';
 import { Dialog } from '../../common/Dialog';

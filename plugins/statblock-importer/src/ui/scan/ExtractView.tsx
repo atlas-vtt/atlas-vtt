@@ -69,7 +69,7 @@ function Steps({ viewer, dispatch }: Viewer): React.JSX.Element {
   const [undoing, setUndoing] = useState(false);
   return (
     <>
-      {step === 'reading' && (unread ? <Start /> : <ScanReading onAddStatblock={(purpose) => dispatch({ type: 'addBox', for: purpose })} />)}
+      {step === 'reading' && (unread ? <Start /> : <ScanReading onAddStatblock={() => dispatch({ type: 'addBox' })} />)}
       {step === 'book' && hasDraft && <BookView viewer={viewer} dispatch={dispatch} onUndo={() => setUndoing(true)} />}
       {step === 'saved' && <BookSaved onUndo={() => setUndoing(true)} />}
       <UndoDialog open={undoing} onClose={() => setUndoing(false)} />

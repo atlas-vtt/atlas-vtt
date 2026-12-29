@@ -7,6 +7,9 @@ import type { LayerLine } from '../../src/scan/scanTypes';
 import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import type { ExtractionState } from '../../src/extract/extractionState';
+import { BookFrames } from '../../src/teach/BookFrames';
+import { BookHistory } from '../../src/teach/BookHistory';
+import type { BookTeacher } from '../../src/teach/BookTeacher';
 import { bookTemplate } from '../scanJob/bookSaveSupport';
 import { ArtSources } from '../../src/ui/scan/book/artSources';
 import { BookViewProvider } from '../../src/ui/scan/book/BookContext';
@@ -40,7 +43,8 @@ export interface BookHarness {
 /**
  * A part of the book view on a job whose book is `draft`, open at `page`: edits go through
  * the draft's own reducer, the viewer through its own, and a save is only counted. Vault art shows
- * by its path; a page square is never drawn. `extraction` adds parts of the extraction (its teacher);
+ * by its path; a page square is never drawn. `extraction` adds parts of the extraction (its teacher), whose frames and
+ * way back are its own;
  * `layer` is every page's text layer, which a pointing snaps to.
  */
 export function renderInBook(element: React.ReactElement, draft: BookDraft, atlas: Atlas | null = null, scan: Partial<ExtractionState> = {}, page = 0, panel: Partial<Omit<Panel, 'session' | 'keys'>> = {}, extraction: Record<string, unknown> = {}, layer: readonly LayerLine[] = []): BookHarness {
@@ -49,10 +53,17 @@ export function renderInBook(element: React.ReactElement, draft: BookDraft, atla
   const save = vi.fn(async (): Promise<void> => undefined);
   const edit = (action: DraftAction): void => {
     edits.push(action);
-    store.setState((state) => (state.draft ? { draft: draftReducer(state.draft, action) } : {}));
+    const before = store.getState().draft;
+    if (!before) return;
+    const after = draftReducer(before, action);
+    if (after !== before) history.drafted(before, after, action);
+    store.setState({ draft: after });
   };
   const fields = { fileName: draft.pdf.fileName, source: { kind: 'vault', path: 'book.pdf' }, document: { info: { pageCount: draft.pdf.pageCount }, cachedPageImage: () => null, pageImage: () => new Promise<never>(() => undefined) }, reader: memoryReader(draft.pdf), atlas: { subscribe: () => () => undefined, getSnapshot: () => atlas } };
-  const { session: job, state: store } = sessionStandIn(fields, { state: { step: 'book', draft, template: bookTemplate(draft), ...scan }, extraction: { book: { edit, save }, teacher: null, teaches: false, ...extraction } });
+  const teacher = (extraction.teacher ?? null) as BookTeacher | null;
+  const history = new BookHistory({ store: { getState: () => store.getState() }, book: () => ({ edit }), teacher: () => null });
+  const frames = new BookFrames({ store: { getState: () => store.getState() }, book: { edit, readBox: async () => undefined }, teacher, teaches: () => extraction.teaches === true, history });
+  const { session: job, state: store } = sessionStandIn(fields, { state: { step: 'book', draft, template: bookTemplate(draft), ...scan }, extraction: { book: { edit, save }, teacher: null, teaches: false, history, frames, ...extraction } });
   let viewer = initialViewer(page);
   const keys = new ScanKeys();
   const words = new WordCache(async () => layer);

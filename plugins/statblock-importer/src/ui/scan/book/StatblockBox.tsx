@@ -1,0 +1,90 @@
+import React from 'react';
+import { Check, TriangleAlert } from 'lucide-react';
+import type { Rect } from '../../../geometry/rect';
+import { t } from '../../../i18n';
+import { editBox } from '../../../read/boxEdit';
+import type { DraftArt } from '../../../scanJob/book/bookDraft';
+import { shownDoubts } from '../../../scanJob/book/doubts';
+import { boxesOf } from '../../../scanJob/book/ground';
+import type { StatblockPart } from '../../../scanJob/book/statblockParts';
+import { statblockName } from '../../../scanJob/scanJobTypes';
+import { usePageCount } from '../../panel/PanelContext';
+import { shownPages } from '../../read/pageView';
+import { placed, type PageSize } from '../../read/placed';
+import { useBookWork, useExtractionState, useTeaches } from '../useExtraction';
+import { useBookView } from './BookContext';
+import { FrameActions } from './FrameActions';
+import { FrameGrips } from './FrameGrips';
+import { useStatblocksInView } from './shownStatblock';
+import { useArtSrc } from './useBookArt';
+import { useBoxMenu } from './useBoxMenu';
+import { sameOwner, type SquareOwner } from './viewerState';
+
+/** A statblock's art at its box's corner, so the pages tell which statblock has which picture. */
+function BoxArt({ art }: { art: DraftArt }): React.JSX.Element {
+  const src = useArtSrc(art);
+  return <span className="asi-book-box__art" aria-hidden="true">{src && <img src={src} alt="" draggable={false} decoding="async" />}</span>;
+}
+
+/**
+ * One part of a statblock's frame on its page. A click picks the statblock, which the strip then shows and whose frame
+ * carries its grips and what can be done with it; the mark on its corner ticks or unticks it; the pointer over it only
+ * lights it; a right-click offers its menu (`boxMenu`). A statblock set in several parts numbers each; one the last fix
+ * changed carries a dot until it is shown.
+ */
+export function StatblockBox({ part, page }: { part: StatblockPart; page: PageSize }): React.JSX.Element {
+  const work = useBookWork();
+  const teaches = useTeaches();
+  const { viewer, dispatch } = useBookView();
+  const pages = shownPages(viewer, usePageCount());
+  const { statblock, main, at } = part;
+  const openMenu = useBoxMenu(statblock, at);
+  const name = statblockName(statblock) ?? t('scan.unnamed');
+  const { id } = statblock;
+  const art = main ? statblock.art : null;
+  const shown = useStatblocksInView().shown?.id === id;
+  const picked = shown && viewer.picked && viewer.tool.kind === 'browse';
+  const doubts = main ? shownDoubts(statblock).length : 0;
+  const changed = useExtractionState((state) => main && (state.teach.result?.unseen.includes(id) ?? false));
+  const { parts } = boxesOf(statblock);
+  const of: SquareOwner = { kind: 'frame', statblockId: id, part: at };
+  const held = viewer.edit && sameOwner(viewer.edit.of, of) ? viewer.edit : null;
+  const rect: Rect = held ? editBox(held.rect, held.grip, held.from, held.to, page, 'free') : part.rect;
+  return (
+    <div
+      className="asi-book-box"
+      style={placed(rect, page)}
+      data-included={statblock.included || undefined}
+      data-hovered={viewer.hovered === id || undefined}
+      data-shown={shown || undefined}
+      data-picked={picked || undefined}
+      data-art={art ? true : undefined}
+      onPointerEnter={() => dispatch({ type: 'hover', id })}
+      onPointerLeave={() => dispatch({ type: 'hover', id: null })}
+      onContextMenu={openMenu}
+    >
+      <button type="button" className="asi-book-box__pick" aria-pressed={shown} aria-label={name} onClick={() => dispatch({ type: 'select', id })} />
+      {main && (
+        <button type="button" className="asi-book-box__tick" aria-pressed={statblock.included} aria-label={t('book.box.keep', { name })} onClick={() => work.book.edit({ type: 'toggle', id })}>
+          {statblock.included && <Check aria-hidden />}
+        </button>
+      )}
+      {doubts > 0 && (
+        <span className="asi-book-box__doubt">
+          <TriangleAlert aria-hidden />
+          <span className="asi-visually-hidden">{t('book.doubts', { count: doubts })}</span>
+        </span>
+      )}
+      {changed && (
+        <span className="asi-book-box__changed">
+          <span className="asi-visually-hidden">{t('fix.changedMark')}</span>
+        </span>
+      )}
+      {art && <BoxArt art={art} />}
+      {part.number !== null && <span className="asi-book-box__part" aria-hidden="true">{part.number}</span>}
+      {/* The pages of a scanned book are read one box at a time: only a frame of one box is read anew as it is moved. */}
+      {picked && (teaches || parts.length === 1) && <FrameGrips of={of} page={part.page} rect={part.rect} size={page} />}
+      {picked && !held && at === parts.findLastIndex((each) => pages.includes(each.page)) && <FrameActions statblock={statblock} name={name} low={rect[3] / Math.max(1, page.height)} />}
+    </div>
+  );
+}
