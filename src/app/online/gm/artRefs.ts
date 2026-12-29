@@ -1,5 +1,6 @@
 import type { AssetRef } from '../protocol/index.ts';
 import { ASSET_USES, type AssetStoring } from './assets/assetUses.ts';
+import { isVideoMapPath } from '../../pixi/mosaicCanvas/video/videoMapFiles';
 import type { VaultImage } from './TokenShare.ts';
 
 /** A path's reference, or `reading` while its read is under way; `stamp` is what its file was as the read began. */
@@ -60,16 +61,19 @@ export class RefsByPath {
   }
 }
 
+/** A video's still is a generated PNG. Giving the store its vault path would hash and upload the video in its place. */
+export async function readArtRef(path: string, readImage: (path: string) => Promise<VaultImage | null>, stored?: AssetStoring): Promise<AssetRef | null> {
+  const image = await readImage(path);
+  if (image === null || stored === undefined) return null;
+  return stored.refOf(image.bytes, image.mime, ASSET_USES.art, isVideoMapPath(path) ? undefined : path);
+}
+
 /**
  * Artwork by vault path as players are sent it: read and hashed once, in the background, by the id the
  * store keeps it under (`stored`); none where the store does not.
  */
 export class ArtRefs extends RefsByPath {
   constructor(readImage: (path: string) => Promise<VaultImage | null>, read: () => void, stored?: AssetStoring, stamp?: FileStamp) {
-    super(async (path) => {
-      const image = await readImage(path);
-      if (image === null || stored === undefined) return null;
-      return stored.refOf(image.bytes, image.mime, ASSET_USES.art, path);
-    }, read, stamp);
+    super((path) => readArtRef(path, readImage, stored), read, stamp);
   }
 }
