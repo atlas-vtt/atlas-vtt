@@ -9,6 +9,7 @@ import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
 import type { BookCorrection } from '../../ownSchema/bookCorrection';
 import type { OfferedPart } from '../../textReader/teach/boxes/boxTypes';
 import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
+import type { CutChoice } from '../../cutOut/cutChoice';
 import { placeOf, type Place } from './ground';
 import { newId } from './ownWork';
 
@@ -25,6 +26,8 @@ export type { DraftPdf };
 export interface Crop {
   readonly page: number;
   readonly rect: Rect;
+  /** The figure in it is freed from the page; absent, the square is taken as printed. */
+  readonly cut?: CutChoice;
 }
 
 /** A statblock's art: a square of one of the book's pages, or a picture already in the vault by its path. */

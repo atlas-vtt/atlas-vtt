@@ -6,7 +6,8 @@ import type { BoxReading } from '../reading/statblockReader';
 import { folderPath } from '../noteNames';
 import { plainDoubt } from '../doubtKind';
 import { seenPdf, type DraftPdf } from '../../book/pdfRecord';
-import { withArt, withoutGoneArt, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type PendingToken, type SavedRecord, type SaveScope } from './bookDraft';
+import { cutKey, type CutChoice } from '../../cutOut/cutChoice';
+import { withArt, withoutGoneArt, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type DraftToken, type PendingToken, type SavedRecord, type SaveScope } from './bookDraft';
 import { withoutPending, withPending, withPendingBatch } from './pendingTokens';
 import type { Matches } from './existingMatches';
 import { sameValue, withoutKeys } from './fieldChanges';
@@ -67,6 +68,8 @@ export type DraftAction =
   | { readonly type: 'renameToken'; readonly id: string; readonly name: string }
   /** The token's square moved or resized on its page. */
   | { readonly type: 'moveToken'; readonly id: string; readonly rect: Rect }
+  /** How the art of these tokens is freed from its page; `null`: taken as printed. */
+  | { readonly type: 'cutTokens'; readonly ids: readonly string[]; readonly cut: CutChoice | null }
   | { readonly type: 'removeToken'; readonly id: string }
   | { readonly type: 'setFolder'; readonly folder: string }
   | { readonly type: 'chooseCollection'; readonly collectionId: string | null }
@@ -137,7 +140,14 @@ function newTokenId(draft: BookDraft): string {
 function movedToken(draft: BookDraft, id: string, rect: Rect): BookDraft {
   const token = draft.tokens.find((each) => each.id === id);
   if (!token || sameRect(token.crop.rect, rect)) return draft;
-  return { ...draft, tokens: draft.tokens.map((each) => (each === token ? { ...token, crop: { page: token.crop.page, rect } } : each)) };
+  return { ...draft, tokens: draft.tokens.map((each) => (each === token ? { ...token, crop: { ...token.crop, rect } } : each)) };
+}
+
+function cutTokens(draft: BookDraft, ids: readonly string[], cut: CutChoice | null): BookDraft {
+  const changes = (token: DraftToken): boolean => ids.includes(token.id) && ((token.crop.cut === undefined) !== (cut === null) || cutKey(token.crop.cut) !== cutKey(cut ?? undefined));
+  if (!draft.tokens.some(changes)) return draft;
+  const cropOf = ({ page, rect }: Crop): Crop => ({ page, rect, ...(cut ? { cut } : {}) });
+  return { ...draft, tokens: draft.tokens.map((token) => (changes(token) ? { ...token, crop: cropOf(token.crop) } : token)) };
 }
 
 /** The draft with a line in its templates for every number typed for a token, which its statblocks and their notes hold though the Book prints none. */
@@ -215,6 +225,8 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
       return { ...draft, tokens: draft.tokens.map((token) => (token.id === action.id && token.name !== action.name ? { id: token.id, name: action.name, crop: token.crop } : token)) };
     case 'moveToken':
       return movedToken(draft, action.id, action.rect);
+    case 'cutTokens':
+      return cutTokens(draft, action.ids, action.cut);
     case 'removeToken':
       return { ...draft, tokens: draft.tokens.filter((token) => token.id !== action.id) };
     case 'setFolder': {

@@ -1,6 +1,7 @@
 import { freeName, MAX_NAME_LENGTH, nameKey, pathIn, safeNoteName } from '../noteNames';
 import { statblockName, type StatblockFields } from '../scanJobTypes';
 import { fileKey, inSaveScope, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type FileOf, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
+import { cutKey } from '../../cutOut/cutChoice';
 import type { InitialsArt } from './initialsArt';
 import { drawnTokens, initialsOf, makesInitials, statblockOf } from './statblockTokens';
 
@@ -88,7 +89,7 @@ export interface PlanNames {
 
 /** What a picture is made from: the same crop makes the same picture. */
 export function cropKey(crop: Crop): string {
-  return `${crop.page}|${crop.rect.map((value) => value.toFixed(2)).join(',')}`;
+  return `${crop.page}|${crop.rect.map((value) => value.toFixed(2)).join(',')}${cutKey(crop.cut)}`;
 }
 
 const INITIALS_KEY = 'initials|';
