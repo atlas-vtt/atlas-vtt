@@ -62,15 +62,15 @@ const redRing = (): string => picture(256, 256, (context) => {
   context.stroke();
 });
 
-async function token(id: string, shown: ShownLook): Promise<TokenGroupContainer> {
+async function token(id: string, shown: ShownLook, size = 1): Promise<TokenGroupContainer> {
   looks.set(id, shown);
-  const group = await factory.createTokenSprite({ kind: 'token', id, imagePath: `${id}.png`, x: 0, y: 0, size: 1 } as TokenEntity, bar());
+  const group = await factory.createTokenSprite({ kind: 'token', id, imagePath: `${id}.png`, x: 0, y: 0, size } as TokenEntity, bar());
   tokens.addChild(group);
   groups.push(group);
   // Until its own ring has loaded it wears the default one.
   await vi.waitFor(() => {
     expect(depthOf(group) !== null).toBe(shown.depth);
-    if (shown.ring) expect(isRed(shownAt(400, 400)(0, -85))).toBe(true);
+    if (shown.ring) expect(isRed(shownAt(400, 400)(0, -0.46 * group.tokenSize))).toBe(true);
   }, { timeout: 5000, interval: 20 });
   return group;
 }
@@ -225,11 +225,12 @@ describe('a token drawn with depth', () => {
       context.arc(128, 128, 100, 0, Math.PI * 2);
       context.fill();
     }));
-    await token('round', look({ over: null, art: { picture: { kind: 'vault', path: 'disc.png' }, scale: 1.4, x: 0, y: 0 } }));
-    const pixel = shownAt(500, 400);
-    const row = Array.from({ length: 71 }, (_, i) => pixel(i - 35, i - 35)[1]);
-    expect(Math.max(...row) - Math.min(...row)).toBeGreaterThan(6);
-    for (let i = 1; i < row.length; i++) expect(Math.abs(row[i]! - row[i - 1]!)).toBeLessThanOrEqual(2);
+    await token('round', look({ over: null, art: { picture: { kind: 'vault', path: 'disc.png' }, scale: 1.4, x: 0, y: 0 } }), 2);
+    const pixel = shownAt(400, 400);
+    const row = Array.from({ length: 201 }, (_, i) => pixel(i - 100, i - 100)[1]);
+    // Away from the light a dome only darkens; the cells of its heights would show as steps up and down.
+    expect(row[0]! - row.at(-1)!).toBeGreaterThan(6);
+    expect(row).toEqual([...row].sort((a, b) => b - a));
   });
 
   it('lets go of all it held', async () => {
