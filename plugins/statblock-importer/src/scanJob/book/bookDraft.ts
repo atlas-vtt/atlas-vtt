@@ -25,23 +25,10 @@ export interface Crop {
   readonly rect: Rect;
 }
 
-/**
- * A statblock's art: a square of one of the book's pages, a picture already in the vault by its path,
- * or a token of Atlas's library chosen in Atlas's token panel, which an import uses instead of making one.
- */
+/** A statblock's art: a square of one of the book's pages, or a picture already in the vault by its path. */
 export type DraftArt =
   | { readonly kind: 'crop'; readonly crop: Crop }
-  | { readonly kind: 'vault'; readonly path: string }
-  | LibraryArt;
-
-export interface LibraryArt {
-  readonly kind: 'library';
-  readonly tokenId: string;
-  /** The vault file Atlas keeps the token's picture in, which the note names. */
-  readonly imagePath: string;
-  /** The token linked a note when it was chosen: the import leaves that link. Else it links the token to the statblock's note. */
-  readonly linksNote: boolean;
-}
+  | { readonly kind: 'vault'; readonly path: string };
 
 export interface DraftStatblock {
   readonly id: string;
@@ -91,6 +78,8 @@ export interface DraftToken {
   readonly id: string;
   readonly name: string;
   readonly crop: Crop;
+  /** The statblock it was drawn for, by id, until the user names it otherwise (`statblockTokens`). */
+  readonly statblock?: string;
 }
 
 /** What a written file stands for. */
@@ -146,11 +135,6 @@ export interface LibraryToken {
   readonly made: TokenMade;
   /** A token an earlier import made that the draft had lost and took in again: Undo import leaves it in the library. */
   readonly linked?: true;
-  /**
-   * A token the user chose from Atlas's library as the statblock's art: no save changes its picture or
-   * name or removes it, other art lets it go, and Undo import leaves it in the library.
-   */
-  readonly chosen?: true;
   /** The importer gave it the book's tag: it gives it once, so a tag the user took off in Atlas stays off. */
   readonly tagged?: true;
 }
@@ -194,6 +178,8 @@ export interface BookDraft extends SavedRecord {
   readonly removed?: readonly Place[];
   readonly tokens: readonly DraftToken[];
   readonly saveScope: SaveScope;
+  /** Off: an import makes no token of its initials for a statblock without art. On where absent. */
+  readonly initials?: false;
   /** What the last save that wrote everything was made from (`savedContent`); `null` before one. */
   readonly savedContent: string | null;
   /** Tokens an Import cut off may have made unheard; absent where none waits. */
@@ -273,15 +259,9 @@ export function withArt(statblock: DraftStatblock, art: DraftArt | null, removed
   return art === null && removedInVault ? { ...rest, art, artRemovedInVault: true } : { ...rest, art };
 }
 
-/** Tokens of Atlas's library, by id, and pictures of the vault, by path, that are no more. */
-export interface GoneArt {
-  readonly tokens: readonly string[];
-  readonly pictures: readonly string[];
-}
-
-/** The draft without art that is no more; the same object where none of it was. */
-export function withoutGoneArt(draft: BookDraft, { tokens, pictures }: GoneArt): BookDraft {
-  const isGone = (art: DraftArt | null): boolean => (art?.kind === 'library' && tokens.includes(art.tokenId)) || (art?.kind === 'vault' && pictures.includes(art.path));
+/** The draft without art that is one of the vault's `pictures`, by path, that are no more; the same object where none of it was. */
+export function withoutGoneArt(draft: BookDraft, pictures: readonly string[]): BookDraft {
+  const isGone = (art: DraftArt | null): boolean => art?.kind === 'vault' && pictures.includes(art.path);
   if (!draft.statblocks.some(({ art }) => isGone(art))) return draft;
   return { ...draft, statblocks: draft.statblocks.map((statblock) => (isGone(statblock.art) ? withArt(statblock, null) : statblock)) };
 }
@@ -296,7 +276,7 @@ export function includedCount(draft: BookDraft): number {
   return draft.statblocks.filter((statblock) => statblock.included).length;
 }
 
-/** Whether a save under `scope` writes the statblock. */
-export function inSaveScope(statblock: Pick<DraftStatblock, 'included' | 'art'>, scope: SaveScope): boolean {
-  return scope !== 'tokens' && statblock.included && (scope === 'ticked' || statblock.art !== null);
+/** Whether a save under `scope` writes the statblock: one that holds nothing yet, as a box without text does, is no note. */
+export function inSaveScope(statblock: Pick<DraftStatblock, 'included' | 'art' | 'fields'>, scope: SaveScope): boolean {
+  return scope !== 'tokens' && statblock.included && Object.keys(statblock.fields).length > 0 && (scope === 'ticked' || statblock.art !== null);
 }

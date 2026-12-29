@@ -2,7 +2,8 @@ import { withoutExtension } from '../noteNames';
 import { collectionName, type TokenLibrary } from '../../atlas/atlasLibrary';
 import type { SaveSummary } from '../../extract/extractionState';
 import type { BookSaveResult } from './bookSave';
-import { fileKey, type LibraryToken, type SavedRecord, type WrittenFile } from './bookDraft';
+import { fileKey, type BookDraft, type LibraryToken, type SavedRecord, type WrittenFile } from './bookDraft';
+import { withToken } from './statblockTokens';
 
 /** What tells a written file apart from how an earlier import left it: where it is, what was written and what it was made from. */
 function fileState(file: WrittenFile): string {
@@ -41,13 +42,14 @@ function madeNow<T extends { readonly of: Parameters<typeof fileKey>[0] }>(befor
  * where they lie; those it made are counted by the collection they were made in, the chosen one's (`collection`)
  * apart from others an import tried before in another left (`elsewhere`).
  */
-export function saveSummary(before: SavedRecord, after: SavedRecord & { readonly folder: string; readonly collectionId: string | null }, tokens: TokenLibrary | null, result: Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures'> & { readonly unchangedTokens?: number }, made?: ReadonlyMap<string, string>): SaveSummary {
+export function saveSummary(before: SavedRecord, after: BookDraft, tokens: TokenLibrary | null, result: Pick<BookSaveResult, 'patched' | 'conflicts' | 'keptPictures'> & { readonly unchangedTokens?: number }, made?: ReadonlyMap<string, string>): SaveSummary {
   const files = madeNow(before.saved, after.saved, fileState);
   const count = (kind: string): number => files.filter((file) => file.of.kind === kind).length;
   const inLibrary = new Set(madeNow(before.library, after.library, tokenState).map((token) => token.tokenId));
+  const linked = tokens ? withToken(after) : new Set<string>();
   return {
     statblocks: count('note'),
-    notes: files.flatMap((file) => (file.of.kind === 'note' ? [{ name: withoutExtension(file.path.slice(file.path.lastIndexOf('/') + 1)), path: file.path }] : [])),
+    notes: files.flatMap((file) => (file.of.kind === 'note' ? [{ name: withoutExtension(file.path.slice(file.path.lastIndexOf('/') + 1)), path: file.path, token: linked.has(file.of.id) }] : [])),
     pictures: count('art'),
     tokens: count('token'),
     folder: after.folder,

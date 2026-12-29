@@ -216,6 +216,11 @@ $page-fade-in: 180ms;
       @include atlas-scrollbar;
     }
 
+    .asi-saved-notes__row {
+      @include atlas-flex-row($spacing-s);
+      justify-content: space-between;
+    }
+
     .asi-saved-notes__link {
       color: var(--link-color);
       text-decoration: none;
@@ -258,6 +263,11 @@ $page-fade-in: 180ms;
     // The dialog before a book is saved: the collection with the way to a new one, then the folder.
     .asi-book-save {
       @include atlas-flex-col($spacing-l);
+    }
+
+    .asi-book-save__switch {
+      @include atlas-flex-row($spacing-s);
+      justify-content: space-between;
     }
 
     .asi-book-save__collection {

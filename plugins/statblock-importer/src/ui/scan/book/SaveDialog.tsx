@@ -4,7 +4,8 @@ import { collectionsOf, type CollectionSummary, type TokenLibrary } from '../../
 import { t, type MessageKey } from '../../../i18n';
 import { inSaveScope, type SaveScope } from '../../../scanJob/book/bookDraft';
 import { Dialog } from '../../common/Dialog';
-import { Button, SegmentedControl, Select } from '../../common/primitives';
+import { makesInitials } from '../../../scanJob/book/statblockTokens';
+import { Button, SegmentedControl, Select, ToggleSwitch } from '../../common/primitives';
 import { FolderSuggest } from '../../template/FolderSuggest';
 import { useHoldKeys } from '../../read/useHoldKeys';
 import { useAtlas, useBookSession, usePanel } from '../../panel/PanelContext';
@@ -34,6 +35,22 @@ function CollectionField({ tokens, collections, chosen, hint, onMade }: { tokens
         <Button type="button" variant="outline" size="sm" onClick={() => void make()}>{t('book.saveDialog.newCollection')}</Button>
       </div>
       <span className="asi-help">{t(hint)}</span>
+    </div>
+  );
+}
+
+/** Whether the ticked statblocks without art get a token of their initials: without one they are a note alone, which no map takes. */
+function InitialsField(): React.JSX.Element {
+  const work = useBookWork();
+  const on = makesInitials(useDraft());
+  const labelId = useId();
+  return (
+    <div className="asi-field">
+      <span className="asi-book-save__switch">
+        <span className="asi-field-label" id={labelId}>{t('book.saveDialog.initials')}</span>
+        <ToggleSwitch size="s" value={on} labelledBy={labelId} onChange={() => work.book.edit({ type: 'chooseInitials', on: !on })} />
+      </span>
+      <span className="asi-help">{t('book.saveDialog.initialsHint')}</span>
     </div>
   );
 }
@@ -84,7 +101,8 @@ function FolderField({ label }: { label: MessageKey }): React.JSX.Element {
 /**
  * Asked before a book is saved: whether the chosen template takes the fields it lacks, which statblocks it writes,
  * where their notes go and, with Atlas's library, the collection its tokens go into (the last chosen, else one of the
- * book's game system, else Atlas's default), or a new one made with Atlas's own dialog. A book that makes tokens alone
+ * book's game system, else Atlas's default), or a new one made with Atlas's own dialog, and whether statblocks without
+ * art get a token too. A book that makes tokens alone
  * (`tokensOnly`) asks only for the collection, last chosen else Atlas's default, and without Atlas's library for the
  * folder of the tokens' pictures.
  */
@@ -100,7 +118,7 @@ export function SaveDialog({ open, onClose, tokensOnly = false }: { open: boolea
     if (open && tokens) setCollections(collectionsOf(tokens));
   }, [open, tokens]);
   const chosen = tokens ? chosenOf(draft, collections, tokens, system?.kind === 'system' ? system.systemId : null) : null;
-  const needsCollection = tokens !== null && (draft.tokens.length > 0 || (!tokensOnly && draft.statblocks.some((statblock) => statblock.included && statblock.art)));
+  const needsCollection = tokens !== null && (draft.tokens.length > 0 || (!tokensOnly && draft.statblocks.some((statblock) => inSaveScope(statblock, draft.saveScope) && (statblock.art !== null || makesInitials(draft)))));
   const nothing = draft.tokens.length === 0 && (tokensOnly || !draft.statblocks.some((statblock) => inSaveScope(statblock, draft.saveScope)));
   const save = (): void => {
     if (chosen !== null) work.book.edit({ type: 'chooseCollection', collectionId: chosen });
@@ -123,6 +141,7 @@ export function SaveDialog({ open, onClose, tokensOnly = false }: { open: boolea
         {!tokensOnly && <TemplateField />}
         {!tokensOnly && <ScopeField />}
         {tokens && <CollectionField tokens={tokens} collections={collections} chosen={chosen} hint={tokensOnly ? 'tokens.collectionHint' : 'book.saveDialog.collectionHint'} onMade={(made) => setCollections((before) => [...before.filter((collection) => collection.id !== made.id), made])} />}
+        {!tokensOnly && tokens && <InitialsField />}
         {tokensOnly ? !tokens && <FolderField label="tokens.folder" /> : <FolderField label="book.saveDialog.folder" />}
       </div>
     </Dialog>

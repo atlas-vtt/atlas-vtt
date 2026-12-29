@@ -196,6 +196,11 @@ class MupdfSource implements PdfSource {
     return this.renderAndTrim(index, (page) => renderPageGray(this.mupdf, page, width));
   }
 
+  lacksText(index: number): boolean {
+    const { letters, scanned } = this.withSource(() => this.withOpenPage(index, (page) => samplePageCoverage(this.mupdf, page, MIN_PAGE_LETTERS)));
+    return scanned || letters < MIN_PAGE_LETTERS;
+  }
+
   layerLines(index: number): LayerLine[] {
     return this.withPage(index, (page) => {
       const stext = page.toStructuredText(LAYER_STEXT_OPTIONS);

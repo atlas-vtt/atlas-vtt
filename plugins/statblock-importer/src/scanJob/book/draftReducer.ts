@@ -6,7 +6,7 @@ import type { BoxReading } from '../reading/statblockReader';
 import { folderPath } from '../noteNames';
 import { plainDoubt } from '../doubtKind';
 import { seenPdf, type DraftPdf } from '../../book/pdfRecord';
-import { withArt, withoutGoneArt, type BookDraft, type GoneArt, type Crop, type DraftArt, type DraftStatblock, type PendingToken, type SavedRecord, type SaveScope } from './bookDraft';
+import { withArt, withoutGoneArt, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type PendingToken, type SavedRecord, type SaveScope } from './bookDraft';
 import { withoutPending, withPending, withPendingBatch } from './pendingTokens';
 import type { Matches } from './existingMatches';
 import { sameValue, withoutKeys } from './fieldChanges';
@@ -59,7 +59,8 @@ export type DraftAction =
    * `schema`: the templates it made of the book instead.
    */
   | { readonly type: 'teach'; readonly statblocks: readonly ReadStatblock[]; readonly template: string | null; readonly adopt?: boolean; readonly pins?: readonly Pin[]; readonly schema?: BookSchema }
-  | { readonly type: 'addToken'; readonly name: string; readonly crop: Crop }
+  /** `statblock`: the one, by id, whose name it was given. */
+  | { readonly type: 'addToken'; readonly name: string; readonly crop: Crop; readonly statblock?: string }
   | { readonly type: 'renameToken'; readonly id: string; readonly name: string }
   /** The token's square moved or resized on its page. */
   | { readonly type: 'moveToken'; readonly id: string; readonly rect: Rect }
@@ -67,6 +68,8 @@ export type DraftAction =
   | { readonly type: 'setFolder'; readonly folder: string }
   | { readonly type: 'chooseCollection'; readonly collectionId: string | null }
   | { readonly type: 'chooseScope'; readonly scope: SaveScope }
+  /** Whether a statblock without art gets a token of its initials. */
+  | { readonly type: 'chooseInitials'; readonly on: boolean }
   /** What a save has written and put into Atlas's library so far. */
   | ({ readonly type: 'recordSaved' } & SavedRecord)
   /** A save is about to ask Atlas for `token` (or `tokens`) in `collectionId`, whose token ids were `known` before (`pendingTokens`). */
@@ -77,8 +80,8 @@ export type DraftAction =
   | { readonly type: 'savedAll'; readonly from: BookDraft }
   /** An Import was taken back: the draft records again what it recorded before it, and counts as saved as it did then. */
   | ({ readonly type: 'recordUndone'; readonly savedContent: string | null } & SavedRecord)
-  /** An Undo took back tokens or pictures an Import had made: no statblock has them for its art any more. */
-  | ({ readonly type: 'artGone' } & GoneArt)
+  /** An Undo took back pictures an Import had made, its tokens' too: no statblock has them for its art any more. */
+  | { readonly type: 'artGone'; readonly pictures: readonly string[] }
   /** The PDF as it was just opened: its name and where in the vault it lies may have changed. */
   | { readonly type: 'seen'; readonly pdf: DraftPdf }
   /** The notes saves wrote, as the vault holds them now: what the user changed there is taken in. */
@@ -201,9 +204,10 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
     case 'teach':
       return action.schema ? mergeOwn(draft, action.statblocks, action.schema) : mergeTeaching(draft, action.statblocks, action.template, action.adopt, action.pins);
     case 'addToken':
-      return { ...draft, tokens: [...draft.tokens, { id: newTokenId(draft), name: action.name, crop: action.crop }] };
+      return { ...draft, tokens: [...draft.tokens, { id: newTokenId(draft), name: action.name, crop: action.crop, ...(action.statblock === undefined ? {} : { statblock: action.statblock }) }] };
     case 'renameToken':
-      return { ...draft, tokens: draft.tokens.map((token) => (token.id === action.id ? { ...token, name: action.name } : token)) };
+      // Named otherwise it is a token of its own, or that of the statblock whose name it now bears.
+      return { ...draft, tokens: draft.tokens.map((token) => (token.id === action.id && token.name !== action.name ? { id: token.id, name: action.name, crop: token.crop } : token)) };
     case 'moveToken':
       return movedToken(draft, action.id, action.rect);
     case 'removeToken':
@@ -216,6 +220,10 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
       return action.collectionId === draft.collectionId ? draft : { ...draft, collectionId: action.collectionId };
     case 'chooseScope':
       return action.scope === draft.saveScope ? draft : { ...draft, saveScope: action.scope };
+    case 'chooseInitials': {
+      const { initials: _off, ...rest } = draft;
+      return action.on === (draft.initials !== false) ? draft : action.on ? rest : { ...rest, initials: false };
+    }
     case 'recordSaved':
       return withoutPending({ ...draft, saved: action.saved, library: action.library });
     case 'tokenPending':
@@ -227,7 +235,7 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
     case 'recordUndone':
       return { ...draft, saved: action.saved, library: action.library, savedContent: action.savedContent };
     case 'artGone':
-      return withoutGoneArt(draft, action);
+      return withoutGoneArt(draft, action.pictures);
     case 'savedAll': {
       const content = savedContent(action.from);
       const settled = withoutPending(draft, true);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LibraryToken, SavedRecord, WrittenFile } from '../../src/scanJob/book/bookDraft';
+import { book } from './bookSaveSupport';
 import { saveSummary } from '../../src/scanJob/book/saveSummary';
 
 const note = (id: string, written = 'w1'): WrittenFile => ({ of: { kind: 'note', id }, path: `Deep Dwellers/${id}.md`, written, made: 'm1' });
@@ -7,7 +8,7 @@ const token = (kind: 'art' | 'token', id: string, tokenId: string): LibraryToken
 const NONE = { patched: [], conflicts: [], keptPictures: [] };
 
 function summary(before: SavedRecord, after: SavedRecord) {
-  return saveSummary(before, { ...after, folder: 'Deep Dwellers', collectionId: null }, null, NONE);
+  return saveSummary(before, { ...book(), ...after, folder: 'Deep Dwellers', collectionId: null }, null, NONE);
 }
 
 describe('what the saved screen counts', () => {

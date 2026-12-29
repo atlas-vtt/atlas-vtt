@@ -98,8 +98,7 @@ function movedPath(path: string, from: string, to: string): string | null {
 
 /**
  * The draft after a file or folder moved in the vault: every path it records under it follows (the
- * files saves wrote, the pictures of the library's tokens, vault art, chosen tokens' pictures and the
- * notes' folder), so the next save writes where the files are now. A note still names the picture a
+ * files saves wrote, the pictures of the library's tokens, vault art and the notes' folder), so the next save writes where the files are now. A note still names the picture a
  * save set, and the next save names the moved one in it.
  */
 export function movePaths(draft: BookDraft, from: string, to: string): BookDraft {
@@ -119,10 +118,6 @@ export function movePaths(draft: BookDraft, from: string, to: string): BookDraft
   });
   const statblocks = draft.statblocks.map((statblock) => {
     const { art } = statblock;
-    if (art?.kind === 'library') {
-      const imagePath = move(art.imagePath);
-      return imagePath === art.imagePath ? statblock : { ...statblock, art: { ...art, imagePath } };
-    }
     if (art?.kind !== 'vault') return statblock;
     const path = move(art.path);
     return path === art.path ? statblock : { ...statblock, art: { kind: 'vault', path } as const };

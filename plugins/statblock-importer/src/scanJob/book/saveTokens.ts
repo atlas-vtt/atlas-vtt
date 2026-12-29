@@ -143,10 +143,6 @@ export async function runTokenWork(input: TokenBatchInput): Promise<void> {
       library.set(fileKey(token.of), token);
       if (++unflushed >= RECORD_BATCH) flush();
     },
-    forget: (token) => {
-      library.delete(fileKey(token.of));
-      if (++unflushed >= RECORD_BATCH) flush();
-    },
     pending,
   };
 

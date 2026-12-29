@@ -54,7 +54,7 @@ describe('a statblock imported and then taken out of the book', () => {
     await boxed(screen, 'dragon');
     await screen.edit({ hp: 140 });
     await imported(screen, 'Replace');
-    expect([notes(screen), screen.vault.trashed, tokens.made.length]).toEqual([[OWL, DRAGON], [], 1]);
+    expect([notes(screen), screen.vault.trashed, tokens.made.map((token) => token.name)]).toEqual([[OWL, DRAGON], [], ['Mire Dragon', 'Gloom Owl']]);
     expect(screen.vault.files.get(DRAGON)).toContain('hp: 140');
   });
 

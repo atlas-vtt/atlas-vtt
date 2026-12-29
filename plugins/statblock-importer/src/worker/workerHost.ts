@@ -4,6 +4,7 @@ import { openByteSource, PdfSourceGoneError } from '../source/pdfByteSource';
 import type { PdfSource } from '../source/PdfSource';
 import type { PageContent, RenderedImage } from '../source/pdfTypes';
 import type { RawIndexPage } from '../read/headingDetect';
+import type { OcrTextJson } from '../textReader/ocr/ocrText';
 import type { OwnReading } from '../ownSchema/bookSchemaRecord';
 import { readOwnBook, teachOwnBook } from '../ownSchema/ownBook';
 import { knownProfile, readLayout } from '../textReader/readLayout';
@@ -64,6 +65,8 @@ export class WorkerHost {
   private mayExtract = false;
   private readonly pages = new Map<number, PageContent>();
   private laidOut: TeachingBook | null = null;
+  /** The recognised pages the book was laid out with. */
+  private laidOutWith: OcrTextJson | null = null;
   private readonly scan = new ScanTasks(() => this.readable());
 
   constructor(private readonly deps: HostDeps) {}
@@ -119,12 +122,13 @@ export class WorkerHost {
       }
       case 'teach-text': {
         if (!BUILD_EXTRACTS) throw new Error(NO_STATBLOCKS);
-        const book = this.laidOut ?? (await this.layOut(request, progress));
+        const book = this.laidOut && this.laidOutWith === (request.ocr ?? null) ? this.laidOut : await this.layOut(request, progress);
         await progress({ pass: 'book' }, BOOK_HANG_MS);
         const own = ownReading(book, request);
         if (own) return { result: { ...teachOwnBook(book, request.teaching, own), skipped: book.laidOut.skipped }, transfer: [] };
         return { result: { ...teachBook(book, request.teaching, request.profiles, request.templates), skipped: book.laidOut.skipped }, transfer: [] };
       }
+      case 'pages-without-text': return { result: this.withoutText(request.pages), transfer: [] };
       case 'scan-layer': return { result: this.scan.layer(request.page), transfer: [] };
       case 'reader-page': {
         const page = this.opened().readerPage(request.page, this.mayExtract);
@@ -187,6 +191,7 @@ export class WorkerHost {
     this.mayExtract = false;
     this.pages.clear();
     this.laidOut = null;
+    this.laidOutWith = null;
   }
 
   /** The open book laid out by its text, kept for teaching in place of the one laid out before. */
@@ -194,6 +199,7 @@ export class WorkerHost {
     if (!BUILD_EXTRACTS) throw new Error(NO_STATBLOCKS);
     const book = new TeachingBook(await layOutTextBook(this.textPages(), request, (step) => progress(step, step.pass === 'book' ? BOOK_HANG_MS : HANG_MS)));
     this.laidOut = book;
+    this.laidOutWith = request.ocr ?? null;
     return book;
   }
 
@@ -221,6 +227,19 @@ export class WorkerHost {
         }
       },
     };
+  }
+
+  /** Those of `pages` that show no text; one that cannot be read has none to tell of. */
+  private withoutText(pages: readonly number[]): number[] {
+    const source = this.readable();
+    return pages.filter((page) => {
+      try {
+        return source.lacksText(page);
+      } catch (error: unknown) {
+        if (error instanceof PdfSourceGoneError) throw error;
+        return false;
+      }
+    });
   }
 
   private content(page: number): PageContent {

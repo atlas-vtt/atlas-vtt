@@ -64,6 +64,7 @@ export class TokenWork {
   readonly recognition = null;
   readonly teaches = false;
   readonly teachesOverScan = false;
+  readonly recognisedLines = (): null => null;
   private readonly state: StoreApi<ExtractionState>;
 
   constructor(deps: TokenWorkDeps) {

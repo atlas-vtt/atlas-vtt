@@ -11,9 +11,8 @@ import { BookReading } from '../scanJob/reading/bookReading';
 import { routedReader } from '../scanJob/reading/readingRoute';
 import type { StatblockReaders } from '../scanJob/reading/statblockReader';
 import { BookSession } from './BookSession';
-import { BookRecognition, type RunRecogniser } from '../scanJob/recognition/bookRecognition';
-import type { PdfDocInfo } from '../source/pdfTypes';
-import { renderHelpers } from './workerScanPages';
+import type { RunRecogniser } from '../scanJob/recognition/bookRecognition';
+import { recognitionsOf } from './bookRecognitions';
 import type { BookSource } from './bookSource';
 import { BookLives, type Hold, type Ticket } from './BookLives';
 import { keepBook, openPdf, readKept, type KeptBook, type OpenedPdf, type Unopened } from './bookOpening';
@@ -73,7 +72,7 @@ interface ExtractingSessions extends SessionsParts {
   readonly extracts?: true;
   /** The readers, made when the first job needs one. */
   readonly readers: () => StatblockReaders;
-  /** Our recogniser of whole pages, for one recognition of a scanned book's pages; without it a scanned book is never taught. */
+  /** Our recogniser of whole pages, for one recognition of a book's pictured pages; without it a scanned book is never taught. */
   readonly recogniser?: () => RunRecogniser;
 }
 
@@ -250,13 +249,13 @@ export class BookSessions {
       return new BookSession({ ...parts, scannedFor: () => null, tokens, extracted: keptDraft !== null });
     }
     const extraction = (): Extraction => {
-      const recognition = readable === 'scan' ? this.recognitionOf(document, info) : null;
+      const { recognition, pictured } = recognitionsOf(readable, { document, info, files: books.recognitions, recogniser: this.deps.recogniser });
       // A book only to read never reads its pages for statblocks: the scan reader stands in for the reader it lacks.
-      const statblockReader = routedReader(readable ?? 'scan', this.statblockReaders(), recognition);
+      const statblockReader = routedReader(readable ?? 'scan', this.statblockReaders(), recognition, pictured);
       const reading = new BookReading({ reader: statblockReader, files: books.readings, pdf, kept: keptReading });
       const { app, atlas, unnamed, unnamedToken } = this.deps;
       const bookCollection = (): string | null => books.entry(pdf.sha256)?.collectionId ?? null;
-      return new Extraction({ app, document, pdf, reader: statblockReader, reading, extractable: readable !== null, draft: keptDraft, drafts: books.drafts, teachings: books.teachings, origins: books.origins, atlas, unnamed, unnamedToken, system, bookCollection, recognition });
+      return new Extraction({ app, document, pdf, reader: statblockReader, reading, extractable: readable !== null, draft: keptDraft, drafts: books.drafts, teachings: books.teachings, origins: books.origins, atlas, unnamed, unnamedToken, system, bookCollection, recognition, pictured });
     };
     return new BookSession({ ...parts, extraction, extracted: keptReading !== null || keptDraft !== null });
   }
@@ -265,20 +264,6 @@ export class BookSessions {
   private statblockReaders(): StatblockReaders {
     if (!this.makeReaders) throw new Error('This build reads no statblocks.');
     return this.readers ??= this.makeReaders();
-  }
-
-  /** A scanned book's pages recognised by our recogniser, drawn by its own PDF workers. */
-  private recognitionOf(document: PdfDocument, info: PdfDocInfo): BookRecognition | null {
-    const { recogniser } = this.deps;
-    if (!recogniser) return null;
-    return new BookRecognition({
-      sha256: info.sha256,
-      pageCount: info.pageCount,
-      pageWidth: (page) => info.pages[page]?.width ?? 1,
-      files: this.deps.books.recognitions,
-      pages: (signal, use) => document.readPages(signal, renderHelpers(), (pages) => use((page, width) => pages.renderGray(page, width))),
-      recogniser,
-    });
   }
 
   private stamp(source: BookSource): FileStamp | null {

@@ -259,7 +259,7 @@ export class ScanBook {
     if (typeof done === 'string') return done;
     const { record, gone, ...undone } = done;
     this.edit({ type: 'recordUndone', ...record, savedContent: lastImport.before.savedContent });
-    this.edit({ type: 'artGone', ...gone });
+    this.edit({ type: 'artGone', pictures: gone });
     this.deps.store.setState({ undone, lastImport: null, step: 'book', summary: null, saving: { kind: 'idle' } });
     // Once the draft that recorded them is written no more: a written draft says where its notes came from.
     await this.deps.autosave.flush();

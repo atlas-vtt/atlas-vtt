@@ -9,6 +9,7 @@ export const print = {
   'print.doubt.empty': 'Aucune valeur à côté.',
   'print.doubt.check': 'Comparez avec la page.',
   'print.doubt.two': 'Ce cadre contient peut-être deux fiches. Tracez un cadre autour de chacune.',
+  'print.doubt.pictured': 'Cette page est une image : vérifiez ce qui y a été lu.',
   'print.doubt.tokenTwice': 'La page donne plusieurs nombres.',
   'print.doubt.tokenNone': 'La page ne donne pas un nombre seul.',
   'print.doubt.tokenUnsure': 'Ce nombre n\'est pas certain.',

@@ -9,12 +9,11 @@ import type { FitTemplate } from '../templateFit';
 /**
  * The reader of a Book whose pages carry text: the PDF worker that holds the Book open reads it in
  * one request (`../../textReader/readTextBook.ts`), in the layout a reading profile knows or else by
- * what the Book prints, and leaves a Book in whose text it finds no statblock to the scan reader where some of its
- * pages are pictures. Its reading runs
+ * what the Book prints. Its reading runs
  * through in one go and keeps no checkpoint: a stopped one begins again, as it takes seconds where
  * the recogniser takes minutes. It also teaches a Book: each step reads the Book again through what
  * the user's boxes and answers taught, on the lines the worker keeps of its last reading. A scanned Book is read and
- * taught the same way from the pages our recogniser read, handed in as `ocr`.
+ * taught the same way from the pages our recogniser read, handed in as `ocr`, and so is a pictured page of one with text.
  */
 
 export interface TextSources {

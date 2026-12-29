@@ -55,8 +55,8 @@ export interface TeachView {
 /** What a finished import made or changed; what earlier imports made and it left as it was is not counted. */
 export interface SaveSummary {
   readonly statblocks: number;
-  /** The statblocks' notes, by name, in the order of the book. */
-  readonly notes: readonly { readonly name: string; readonly path: string }[];
+  /** The statblocks' notes, by name, in the order of the book, and whether Atlas's library holds a token linked to each. */
+  readonly notes: readonly { readonly name: string; readonly path: string; readonly token: boolean }[];
   /** Pictures of statblocks and tokens written beside the notes. */
   readonly pictures: number;
   readonly tokens: number;
@@ -146,6 +146,8 @@ export interface ExtractionState {
   readonly teach: TeachView;
   /** How far our recogniser got with a scanned Book's pages, which teaching it reads. */
   readonly recognition: RecognitionState;
+  /** The zero-based pages of a Book with text that are pictures, whose words our recogniser read. */
+  readonly pictured: readonly number[];
 }
 
 /** The statblocks the book's template holds: the draft's as read, or the reading's before there is one. */
@@ -174,5 +176,6 @@ export function initialExtractionState(fileName: string, fallbackFolder: string)
     lastImport: null,
     teach: { state: IDLE_TEACHING, fixes: [], corrections: [], result: null },
     recognition: { kind: 'idle' },
+    pictured: [],
   };
 }

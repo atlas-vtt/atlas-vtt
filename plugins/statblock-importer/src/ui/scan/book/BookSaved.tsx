@@ -3,7 +3,7 @@ import { Keymap } from 'obsidian';
 import { t } from '../../../i18n';
 import type { SaveSummary } from '../../../extract/extractionState';
 import { Button } from '../../common/primitives';
-import { usePanel } from '../../panel/PanelContext';
+import { useAtlas, usePanel } from '../../panel/PanelContext';
 import { useBookWork, useExtractionState } from '../useExtraction';
 import { useShowTokens } from '../../tokens/useShowTokens';
 
@@ -58,13 +58,22 @@ export function savedLines(summary: SaveSummary, tokensOnly: boolean): SavedLine
   ];
 }
 
-/** The notes this import wrote, each a way to it, opened in a tab of its own as any link of a note is. */
+/** What becomes of the statblocks on a map: how a token is placed, and how a statblock without one gets it. */
+function mapLines(notes: SaveSummary['notes'], hasLibrary: boolean): string[] {
+  const without = notes.some(({ token }) => !token);
+  return [
+    ...(notes.some(({ token }) => token) ? [t('book.saved.toMap')] : []),
+    ...(without ? [t(hasLibrary ? 'book.saved.noToken' : 'book.saved.noAtlas')] : []),
+  ];
+}
+
+/** The notes this import wrote, each a way to it, opened in a tab of its own as any link of a note is, and whether it has a token. */
 function SavedNotes({ notes }: { notes: SaveSummary['notes'] }): React.JSX.Element {
   const { app } = usePanel();
   return (
     <ul className="asi-saved-notes">
-      {notes.map(({ name, path }) => (
-        <li key={path}>
+      {notes.map(({ name, path, token }) => (
+        <li key={path} className="asi-saved-notes__row">
           <a
             className="asi-saved-notes__link"
             href={path}
@@ -75,6 +84,7 @@ function SavedNotes({ notes }: { notes: SaveSummary['notes'] }): React.JSX.Eleme
           >
             {name}
           </a>
+          <span className="asi-muted">{t(token ? 'book.saved.noteAndToken' : 'book.saved.noteOnly')}</span>
         </li>
       ))}
     </ul>
@@ -92,6 +102,7 @@ export function BookSaved({ onUndo, tokensOnly = false }: { onUndo: () => void; 
   const summary = useExtractionState((state) => state.summary);
   const undoable = useExtractionState((state) => state.lastImport !== null);
   const showTokens = useShowTokens();
+  const hasLibrary = (useAtlas()?.tokens ?? null) !== null;
   const titleId = useId();
   if (!summary) return <section className="asi-step" />;
   return (
@@ -101,6 +112,7 @@ export function BookSaved({ onUndo, tokensOnly = false }: { onUndo: () => void; 
           <h2 className="asi-step__title" id={titleId}>{savedTitle(summary)}</h2>
           {summary.notes.length > 0 && <SavedNotes notes={summary.notes} />}
           {savedLines(summary, tokensOnly).map((line) => <p key={line.text} className={line.muted ? 'asi-muted' : undefined}>{line.text}</p>)}
+          {mapLines(summary.notes, hasLibrary).map((line) => <p key={line} className="asi-muted">{line}</p>)}
         </div>
         <div className="asi-scan-card__actions">
           {showTokens && <Button type="button" variant="secondary" onClick={showTokens}>{t('book.saved.showTokens')}</Button>}

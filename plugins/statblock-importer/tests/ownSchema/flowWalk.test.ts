@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { wrongIn } from './walk/walk';
 import { walkBook } from './walk/walkWorld';
+import { standInCanvas } from '../support/letterCanvas';
 
 /**
  * A game master boxes, corrects, takes back and imports statblocks in any order, and their work is where they left it.
@@ -13,6 +14,7 @@ const LENGTH = 40;
 
 beforeAll(() => {
   vi.stubGlobal('window', globalThis);
+  standInCanvas();
 });
 
 describe('whatever order a user does things in', () => {

@@ -76,14 +76,14 @@ describe('a book with text and nothing taught, read for another game system', ()
 });
 
 describe('teaching a book with text by its boxes', () => {
-  it('teaches a book with text by its boxes, but not one whose draft names the scan reader\'s template, whose boxes that reader reads one by one', () => {
+  it('teaches a book with text by its boxes, whatever template its draft names, but not a scanned one, whose boxes the scan reader reads one by one', () => {
     expect(taughtBook().extraction.teaches).toBe(true);
     const scanned = draftOf(bookPdf(SHA, 'Bestiary.pdf', 10), [], { templateId: 'builtin:5e-2024-monster', createMode: 'with', folder: 'Bestiary' });
-    expect(makeExtraction([], 10, { draft: scanned, sha256: SHA, teach: fakeTeach([]) }).extraction.teaches).toBe(false);
+    expect(makeExtraction([], 10, { draft: scanned, sha256: SHA, teach: fakeTeach([]) }).extraction.teaches).toBe(true);
     expect(makeExtraction([], 10, { draft: scanned, sha256: SHA }).extraction.teaches).toBe(false);
   });
 
-  it('teaches a book with text in which neither reader read a statblock by its boxes, as any book with text', async () => {
+  it('teaches a book with text in which none was found by its boxes, as any book with text', async () => {
     const { extraction } = makeExtraction([], 10, { sha256: SHA, text: { ...fakeTextReader([]), teach: fakeTeach([]) } });
     extraction.goOn();
     await settled(extraction, (state) => state.phase.kind === 'read');

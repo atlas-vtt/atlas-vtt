@@ -12,7 +12,6 @@ import { nextTurn, obsidianNoteVault } from '../scanJob/noteWriter';
 import type { BookReading } from '../scanJob/reading/bookReading';
 import type { RoutedReader } from '../scanJob/reading/readingRoute';
 import { initialExtractionState, type ExtractionState, type ScanPhase } from './extractionState';
-import { worked } from '../scanJob/book/ownWork';
 import { ownReadingOf } from './ownReading';
 import { openingMode, type SystemChoice, type SystemMemory } from './bookSystem';
 import { ExtractionSystem } from './ExtractionSystem';
@@ -21,7 +20,9 @@ import { Autosave, type AutosaveTarget } from '../store/autosave';
 import { BookFrames } from '../teach/BookFrames';
 import { BookHistory } from '../teach/BookHistory';
 import { BookTeacher, type BookTeacherDeps } from '../teach/BookTeacher';
+import type { LayerLine } from '../scan/scanTypes';
 import type { BookRecognition } from '../scanJob/recognition/bookRecognition';
+import type { PicturedPages } from '../scanJob/recognition/picturedPages';
 import { ExtractionRecognition } from './extractionRecognition';
 import { NO_TEACHING } from '../teach/bookTeaching';
 import { stoppedTask } from '../worker/protocol';
@@ -63,6 +64,8 @@ export interface ExtractionDeps {
   readonly renderHelpers?: number;
   /** Our recogniser's reading of a scanned Book's pages, which teaching reads; `null` for a Book with text. */
   readonly recognition?: BookRecognition | null;
+  /** The pages of a Book with text that are pictures themselves; `null` for a scanned one. */
+  readonly pictured?: PicturedPages | null;
 }
 
 /** The extraction's store as others get it: to read and follow, never to set. */
@@ -104,7 +107,7 @@ export class Extraction {
       vaultPicture: (path) => vaultPicture(obsidianNoteVault(app), path),
       edited: (before, after, action) => this.history.drafted(before, after, action),
       notesGone: (paths) => deps.origins.forget(paths),
-      readBox: (box) => this.drawnBoxes.read(box, this.state.getState().draft?.templateId ?? null),
+      readBox: (box) => this.drawnBoxes.read(box),
       atlas: () => deps.atlas.getSnapshot(),
       autosave: new Autosave<BookDraft>(deps.drafts, 'draft'),
       pdf,
@@ -116,8 +119,7 @@ export class Extraction {
       readAgain: (settle) => void this.teacher?.readAgain(settle),
     });
     if (!draft) this.state.setState({ templateId: this.system.templateOf(deps.reading.template) });
-    const { teach } = deps.reader;
-    const recognition = deps.recognition ?? null;
+    const { reader: { teach }, recognition = null } = deps;
     this.recognition = recognition && new ExtractionRecognition({
       recognition,
       store: this.state,
@@ -125,6 +127,7 @@ export class Extraction {
       scanned: () => (this.readByText ? null : this.deps.reading.statblocks ?? null),
       layOut: (signal) => (teach ? document.readPages(signal, 0, (pages) => teach(pages, NO_TEACHING, signal, this.system.into(), this.own)) : Promise.resolve()),
     });
+    deps.pictured?.onRecognised((pictured) => this.state.setState({ pictured }));
     this.teacher = teach && new BookTeacher({
       store: this.state,
       edit: (action) => {
@@ -188,8 +191,8 @@ export class Extraction {
   }
 
   /**
-   * A box drawn on the Book teaches it rather than being read by itself: a Book its text reader read, not one it handed
-   * on to the scan reader, whose boxes that reader reads; and a scanned Book once every page is recognised.
+   * A box drawn on the Book teaches it rather than being read by itself: a Book with text always, a scanned one once
+   * every page is recognised.
    */
   get teaches(): boolean {
     return this.teacher !== null && (this.recognition ? this.recognition.done : this.readByText);
@@ -205,11 +208,12 @@ export class Extraction {
     return this.teacher !== null && this.readByText;
   }
 
-  /** How the Book is read where no profile knows it; `null` for a scanned Book whose teaching goes over the scan reader's reading, and for one the user worked on when it was read into the vault's templates. */
+  /** A page's lines as our recogniser read them, where the Book is taught from those; `null` for a page read by its text. */
+  readonly recognisedLines = (page: number): readonly LayerLine[] | null => this.recognition?.lines(page) ?? this.deps.pictured?.lines(page) ?? null;
+
+  /** How the Book is read where no profile knows it; `null` for a scanned Book whose teaching goes over the scan reader's reading, and where the vault's templates read it. */
   private get own(): ReturnType<typeof ownReadingOf> | null {
-    const { draft, teach } = this.state.getState();
-    const before = draft !== null && !draft.schema && (teach.fixes.length > 0 || draft.saved.length > 0 || draft.statblocks.some((statblock) => statblock.included || worked(statblock, draft)));
-    return this.teachesOverScan || before ? null : ownReadingOf(this.deps, draft);
+    return this.teachesOverScan ? null : ownReadingOf(this.deps, this.state.getState());
   }
 
   /** Something reads or writes with the PDF: the Reading, a drawn box, an Import. */
@@ -244,14 +248,12 @@ export class Extraction {
   }
 
   /**
-   * The Book's statblocks were read by its text reader, as its kept Reading's stamp says; without one that stands, as
-   * its Draft names a template other than the scan reader's. A Book with text the scan reader was handed and read no
-   * statblock in holds nothing of that reader's.
+   * The Book's statblocks were read by its text reader: those of a Book with text always, those of a scanned one as its
+   * kept Reading's stamp says; without one that stands, as its Draft names a template other than the scan reader's.
    */
   private get readByText(): boolean {
-    if (!this.recognition && this.deps.reading.statblocks?.length === 0) return true;
-    const by = this.deps.reading.readBy;
-    return by === null ? this.state.getState().draft?.templateId !== this.deps.reader.partial.template : by === 'text';
+    const { reader: { partial }, reading: { readBy } } = this.deps;
+    return !partial || (readBy === null ? this.state.getState().draft?.templateId !== partial.template : readBy === 'text');
   }
 
   /** A stopped Reading at the page it goes on from, as its card and the library name it: pages are read several at once, so one under way may lie ahead. */

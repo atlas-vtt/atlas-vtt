@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { chosenArt } from '../../src/scanJob/book/artChoice';
+import { standInCanvas } from '../support/letterCanvas';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { saveStateOf } from '../../src/scanJob/book/saveState';
 import { ART, BAT, book, bytesOf, pictures, propertiesOf, save } from './bookSaveSupport';
@@ -8,6 +10,7 @@ import { atlasWith, fiveE, memoryVault, tokenLibrary, type LibraryStandIn, type 
 
 beforeAll(() => {
   vi.stubGlobal('window', globalThis);
+  standInCanvas();
 });
 
 const ABOLETH = 'Bestiary/Aboleth.md';
@@ -81,7 +84,7 @@ describe('art an Undo import takes away', () => {
   }
 
   it.each([
-    ['its token', (token: { readonly id: string; readonly imagePath: string }): DraftAction => ({ type: 'setArt', id: 'statblock-1', art: { kind: 'library', tokenId: token.id, imagePath: token.imagePath, linksNote: false } })],
+    ['its token, chosen in Atlas\'s panel', (token: { readonly id: string; readonly imagePath: string }): DraftAction => ({ type: 'setArt', id: 'statblock-1', art: chosenArt({ kind: 'token', tokenId: token.id, imagePath: token.imagePath, name: 'Hero', linkedNote: null }) })],
     ['its picture', (token: { readonly id: string; readonly imagePath: string }): DraftAction => ({ type: 'setArt', id: 'statblock-1', art: { kind: 'vault', path: token.imagePath } })],
   ])('is no statblock\'s any more where it was %s, on no step back either, and the next Import is whole', async (_, art) => {
     const { extraction, book: over, history, store, artNow } = await takenBack(art);

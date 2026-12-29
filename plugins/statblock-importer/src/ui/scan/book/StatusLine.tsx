@@ -3,6 +3,9 @@ import { formatList, t } from '../../../i18n';
 import { nextStatblock } from '../../../scanJob/book/nextStatblock';
 import { roleOfKey } from '../../../ownSchema/tokenFields';
 import { tokenLabels } from '../../../ownSchema/tokenLabels';
+import { shownDoubts } from '../../../scanJob/book/doubts';
+import { doubtText } from '../../../scanJob/doubt';
+import type { Doubt } from '../../../scanJob/doubtKind';
 import { statblockName } from '../../../scanJob/scanJobTypes';
 import type { FixResult } from '../../../teach/fixResult';
 import type { BookUndo } from '../../../extract/extractionState';
@@ -18,6 +21,9 @@ import { useOwnActions } from './useFixActions';
 import { useSubject } from './useSubject';
 import { useTemplateFields } from './useTemplateFields';
 import type { ViewerState } from './viewerState';
+
+/** What is told of the statblock shown while nothing else is: what its box holds beside it, that its words come from a picture. */
+const TOLD: ReadonlySet<Doubt['kind']> = new Set(['box-of-two', 'page-pictured']);
 
 /** Paths named one by one in a line about files. */
 const NAMED_PATHS = 3;
@@ -142,7 +148,8 @@ export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Eleme
   else if (armed) text = t('fix.pointHint', { field: pointing });
   else if (teaching) [text, alert] = [teaching.text, teaching.alert];
   else if (undone) text = undoneText(undone, false);
-  if (!text && own && shown?.doubts.some((doubt) => doubt.kind === 'box-of-two') && !shown.accepted?.includes('box-of-two')) text = t('print.doubt.two');
+  const told = own && shown ? shownDoubts(shown).find((doubt) => TOLD.has(doubt.kind)) : undefined;
+  if (!text && told) text = doubtText(told);
   if (!text && own && viewer.picked && viewer.mark === null && viewer.tool.kind === 'browse' && !resting) text = t('mark.hint');
   if (!text) return null;
   return <p className="asi-book-status" role={alert ? 'alert' : 'status'} data-alert={alert || undefined}>{text}</p>;

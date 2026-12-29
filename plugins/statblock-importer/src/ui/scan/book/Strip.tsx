@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { t } from '../../../i18n';
+import { doubtText } from '../../../scanJob/doubt';
 import { Skeleton, SkeletonGroup } from '../../common/primitives';
 import { usePageCount } from '../../panel/PanelContext';
 import { useExtractionState } from '../useExtraction';
@@ -31,6 +32,8 @@ export function Strip(): React.JSX.Element {
   }, [first, dispatch]);
   // Boxed a moment ago: nothing of it is read yet.
   const reading = useExtractionState((state) => state.teach.state.phase.kind === 'reading') && statblock?.boxed === true && Object.keys(statblock.read).length === 0 && Object.keys(statblock.fields).length === 0;
+  // Of a box without text nothing is there to show: no sheet of the others' empty lines stands for it.
+  const unread = !reading && statblock !== null && Object.keys(statblock.fields).length === 0 ? statblock.doubts.find((doubt) => doubt.kind === 'box-not-read') : undefined;
   if (viewer.mode === 'tokens') {
     return (
       <aside className="asi-book-strip" data-tokens aria-label={t(viewer.tokenList === 'all' ? 'book.strip.allTokensLabel' : 'book.strip.tokensLabel')}>
@@ -48,7 +51,8 @@ export function Strip(): React.JSX.Element {
             <Skeleton shape="text" width="90%" />
           </SkeletonGroup>
         )}
-        {template && statblock && !reading && <StatblockCard key={statblock.id} statblock={statblock} template={templateOf(statblock, template.template.template, kinds)} />}
+        {unread && <p className="asi-muted asi-book-strip__empty">{doubtText(unread)}</p>}
+        {template && statblock && !reading && !unread && <StatblockCard key={statblock.id} statblock={statblock} template={templateOf(statblock, template.template.template, kinds)} />}
       </div>
       <Question />
     </aside>

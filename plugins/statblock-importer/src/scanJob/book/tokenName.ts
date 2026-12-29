@@ -12,15 +12,15 @@ export function freeTokenName(tokens: readonly Pick<DraftToken, 'name'>[], name:
 }
 
 /**
- * The name a new token starts with: that of the statblock that comes next below its square on its
- * page (art stands above its statblock), one in the square's column before one beside it, else
- * `fallback`. Pure.
+ * The statblock a new token is drawn for, whose name it starts with: the named one that comes next below its square on
+ * its page (art stands above its statblock), one in the square's column before one beside it; `null` for none. Pure.
  */
-export function tokenName(draft: BookDraft, crop: Crop, fallback: string): string {
+export function drawnFor(draft: Pick<BookDraft, 'statblocks'>, crop: Crop): { readonly id: string; readonly name: string } | null {
   const [x0, top, x1] = crop.rect;
-  const below = draft.statblocks.filter((statblock) => statblock.page === crop.page && statblock.rect[1] >= top);
+  const below = draft.statblocks.filter((statblock) => statblock.page === crop.page && statblock.rect[1] >= top && statblockName(statblock) !== null);
   const inColumn = below.filter((statblock) => statblock.rect[0] < x1 && statblock.rect[2] > x0);
   const nearest = (list: readonly DraftStatblock[]): DraftStatblock | undefined => [...list].sort((a, b) => a.rect[1] - b.rect[1])[0];
   const next = nearest(inColumn) ?? nearest(below);
-  return (next && statblockName(next)) ?? fallback;
+  const name = next && statblockName(next);
+  return next && name ? { id: next.id, name } : null;
 }

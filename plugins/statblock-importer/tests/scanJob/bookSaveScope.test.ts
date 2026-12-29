@@ -3,7 +3,7 @@ import { fileKey, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import { planBook } from '../../src/scanJob/book/bookPlan';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { saveStateOf } from '../../src/scanJob/book/saveState';
-import { ART, BAT, book, NAMES, pictures, propertiesOf, save } from './bookSaveSupport';
+import { ART, BAT, book, NAMES, pictures, propertiesOf, save, WITH_INITIALS } from './bookSaveSupport';
 import { memoryVault, tokenLibrary } from './scanFixtures';
 
 const ONLY_ART: DraftAction = { type: 'chooseScope', scope: 'art' };
@@ -35,8 +35,10 @@ describe('the plan of a save of only the statblocks with art', () => {
       saved: [],
       library: [{ of: { kind: 'art', id: 'statblock-1' }, tokenId: 't1', imagePath: 'Atlas/tokens/Aboleth.png', made: { art: 'a', name: 'Aboleth', statblockPath: 'Bestiary/statblock-1.md' } }],
     });
-    expect(planBook(draft, NO_NAMES, NAMES, 'c1').letGo).toEqual([]);
-    expect(planBook(apply(draft, { type: 'toggle', id: 'statblock-1' }), NO_NAMES, NAMES, 'c1').letGo).toEqual([]);
+    for (const each of [draft, apply(draft, WITH_INITIALS), apply(draft, { type: 'toggle', id: 'statblock-1' })]) {
+      const { notes, tokens, initials } = planBook(each, NO_NAMES, NAMES, 'c1');
+      expect([notes, tokens, initials]).toEqual([[], [], []]);
+    }
   });
 });
 
