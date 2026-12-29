@@ -1,4 +1,5 @@
 import { App, TFile, normalizePath } from 'obsidian';
+import { recoverCutWrites } from './plugin/cutWrites';
 import type { MapFile } from './services/MapPersistence';
 import { migrateMapFile, parseSceneFile } from './services/MapPersistence';
 import { SceneFileError } from './services/sceneFileProblems';
@@ -49,6 +50,8 @@ export class MapLoader {
     if (!(file instanceof TFile)) {
       throw new Error(`[MapLoader] Map file not found: ${mapFilePath}`);
     }
+    // A save the last session was stopped in is finished before its file is read.
+    await recoverCutWrites(app);
     let raw: string;
     try {
       raw = await app.vault.read(file);

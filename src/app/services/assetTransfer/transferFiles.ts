@@ -1,5 +1,5 @@
 import { TFile, type App } from 'obsidian';
-import { processKept } from '../../plugin/cutWrites';
+import { createKept, processKept } from '../../plugin/cutWrites';
 import { ensureFolder } from '../../plugin/vaultFolders';
 import { readVaultBinary } from '../../utils/hiddenVaultFiles';
 import { parentPath } from '../../utils/pathUtils';
@@ -39,7 +39,7 @@ export class TransferFiles {
       return;
     }
     await ensureFolder(this.app, parentPath(path));
-    await this.app.vault.create(path, content);
+    await createKept(this.app, path, content);
     this.journal.push({ kind: 'created', path });
   }
 

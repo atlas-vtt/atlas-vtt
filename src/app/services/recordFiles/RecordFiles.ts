@@ -1,5 +1,5 @@
 import { TAbstractFile, TFile, type App, type EventRef } from 'obsidian';
-import { processKept } from '../../plugin/cutWrites';
+import { createKept, processKept } from '../../plugin/cutWrites';
 import { ensureFolder, isPathTaken } from '../../plugin/vaultFolders';
 import { isWithin, type RecordLayout, type StoredRecord } from './recordLayout';
 import { SecondLooks } from './SecondLooks';
@@ -206,7 +206,7 @@ export class RecordFiles<Stored extends StoredRecord> {
       this.files.set(path, entry);
     }
     await ensureFolder(this.app, parentPath(path));
-    await vault.create(path, entry.text);
+    await createKept(this.app, path, entry.text);
   }
 
   private async writeAt(path: string, change: (stored: Stored) => Stored): Promise<void> {
@@ -215,7 +215,7 @@ export class RecordFiles<Stored extends StoredRecord> {
     if (!entry || id === undefined) return;
     if (this.app.vault.getFileByPath(path)) return this.writeChange(id, change);
     await ensureFolder(this.app, parentPath(path));
-    await this.app.vault.create(path, entry.text);
+    await createKept(this.app, path, entry.text);
   }
 
   private async writeChange(id: string, change: (stored: Stored) => Stored): Promise<void> {
