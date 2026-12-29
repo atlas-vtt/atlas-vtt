@@ -1,37 +1,40 @@
 import { labelToKey } from '../atlasModel/statblocks/model/fieldKeys';
-import { isList, knownSlots, type PropertyPlan, type ScoreTable } from './propertyPlan';
+import { tableProperty } from './placedUnits';
+import type { Home, PropertyPlan } from './propertyPlan';
+import { knownSlots, type ScoreTable } from './scoreTables';
 
 /** The frontmatter key of each property, by a rule from what the property is, so it never depends on which statblock was read first. */
 
 /** Keys a book's notes use already, by property: they stay as they are. */
 export type KeptKeys = Readonly<Record<string, string>>;
 
-/** The property a table's scores are kept under, and those of the numbers printed beside them. */
-export const tableProperty = (table: ScoreTable, column = 0): string => `table:${table.id}${column > 0 ? `:${column}` : ''}`;
-
-/** What a property is called before it is made a key: its label, its section, or the place it stands in. */
-function wordsFor(property: string, plan: PropertyPlan): string {
-  if (isList(property)) return property.slice('entries:'.length) || 'entries';
-  const label = plan.labels.get(property);
+/** What a property is called before it is made a key: its label, or the place it stands in. */
+function wordsFor(property: string, labels: PropertyPlan['labels']): string {
+  const label = labels.get(property);
   if (label) return label;
-  const [, , anchor = '', nth = '0'] = /^(text:)(.*):(\d+)$/.exec(property) ?? [];
-  const after = anchor.replace(/^\w+:/, '') || 'start';
-  return `after ${after}${nth === '0' ? '' : ` ${Number(nth) + 1}`}`;
+  const [, anchor = '', nth = '0'] = /^text:(.*):(\d+)$/.exec(property) ?? [];
+  return `after ${placeOf(anchor)}${nth === '0' ? '' : ` ${Number(nth) + 1}`}`;
 }
+
+/** "label:hit points" as "hit points", whatever nests in it. */
+const placeOf = (property: string): string => property.replace(/^(?:(?:text|label|heading|columns|table):)+/, '').replace(/:\d+$/, '') || 'start';
 
 function tableWords(table: ScoreTable): string {
   const labels = table.slots.map((slot) => slot.label);
   return knownSlots(labels)?.key ?? `${labels[0] ?? ''} to ${labels.at(-1) ?? ''}`;
 }
 
+function wordsOf(home: Home, labels: PropertyPlan['labels']): (readonly [property: string, words: string])[] {
+  if (home.kind === 'heading') return [];
+  if (home.kind === 'listed') return [[home.id, home.label]];
+  if (home.kind === 'slot') return [[home.id, home.heading || `after ${placeOf(home.behind)}`]];
+  if (home.kind === 'scores') return Array.from({ length: home.table.columns }, (_, column) => [tableProperty(home.table, column), `${tableWords(home.table)}${column > 0 ? ` ${column + 1}` : ''}`] as const);
+  return [[home.id, wordsFor(home.id, labels)]];
+}
+
 /** The keys of a kind's properties. Properties that would share one are told apart in the order of their ids, not in the order they were met. */
 export function keysOf(plan: PropertyPlan, kept: KeptKeys): Map<string, string> {
-  const words = new Map<string, string>();
-  for (const property of plan.order) {
-    const table = plan.scores.get(property);
-    if (table) for (let column = 0; column < table.columns; column++) words.set(tableProperty(table, column), `${tableWords(table)}${column > 0 ? ` ${column + 1}` : ''}`);
-    else if (!property.startsWith('heading:')) words.set(property, wordsFor(property, plan));
-  }
+  const words = new Map(plan.homes.flatMap((home) => wordsOf(home, plan.labels)));
   const keys = new Map<string, string>();
   for (const property of words.keys()) if (kept[property] !== undefined) keys.set(property, kept[property]);
   const taken = new Set(['name', 'image', ...Object.values(kept)]);

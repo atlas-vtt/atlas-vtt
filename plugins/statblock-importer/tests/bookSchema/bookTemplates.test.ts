@@ -44,11 +44,11 @@ describe('the template of a book', () => {
     expect(made(page, own).statblocks[0]?.fields).toMatchObject({ attack: '+8', morale: '\u22121', damage: '1d6\u22121' });
   });
 
-  it('gathers labels a single statblock has instead of a field for each', () => {
+  it('keeps labels a single statblock has in one list where they stand, instead of a field for each', () => {
     const { lines: page, frames: own } = listed(BEASTS.map((_, at) => [['Armour', '12'], ['Speed', '30'], ...(at === 2 ? [['Curse', 'cold hands'], ['Treasure', 'a ring']] as const : [])]));
     const { templates, statblocks } = made(page, own);
-    expect(templates[0]?.fields.map((field) => field.key)).toEqual(['name', 'image', 'ac', 'speed', 'entries']);
-    expect(statblocks[2]?.fields.entries).toEqual([{ name: 'Curse', desc: 'cold hands' }, { name: 'Treasure', desc: 'a ring' }]);
+    expect(templates[0]?.fields.map((field) => field.key)).toEqual(['name', 'image', 'ac', 'speed', 'after_speed']);
+    expect(statblocks[2]?.fields.after_speed).toEqual([{ name: 'Curse', desc: 'cold hands' }, { name: 'Treasure', desc: 'a ring' }]);
   });
 
   it('goes by one key for a label one statblock misspells', () => {

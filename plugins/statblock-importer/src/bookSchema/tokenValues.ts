@@ -28,6 +28,9 @@ const NUMBERED: ReadonlySet<TokenRole> = new Set(['hit-points', 'armour', 'initi
 /** "HP 40(6)" under "HP (DS)", "armor (Head/Body)": a note in the label's bracket names no other thing. */
 export const labelWords = (label: string): string => keyOf(label.replace(/\([^)]*\)/g, ' '));
 
+/** A label a token takes its number from, with one number: a value of its own, whatever list of names it stands among. */
+export const isTokenLine = (label: string, value: string): boolean => ROLES.some((role) => NUMBERED.has(role) && ROLE_WORDS[role].includes(labelWords(label))) && oneNumber(value) !== null;
+
 export interface RoleChoice {
   /** Items under one of these labels hold the role, the first that a statblock has. */
   readonly labels: readonly string[];
@@ -37,12 +40,14 @@ export interface RoleChoice {
   readonly said?: boolean;
 }
 
-/** The labels that say the role, those most statblocks print first. */
+/** The labels that say the role: the plainest of those about as many statblocks print as any other, then the rest by how many do. */
 function choiceOf(role: TokenRole, blocks: readonly SchemaBlock[]): RoleChoice {
   const words = ROLE_WORDS[role];
   const seen = new Map<string, number>();
   for (const { items } of blocks) for (const label of new Set(items.flatMap((item) => [item.label, ...item.parts.map((part) => part.label)].flatMap((label) => (label !== null && words.includes(labelWords(label)) ? [labelWords(label)] : []))))) seen.set(label, (seen.get(label) ?? 0) + 1);
-  return { labels: [...seen].sort((a, b) => b[1] - a[1] || words.indexOf(a[0]) - words.indexOf(b[0])).map(([label]) => label) };
+  const most = Math.max(0, ...seen.values());
+  const usual = (count: number): number => Number(count >= 0.5 * most);
+  return { labels: [...seen].sort((a, b) => usual(b[1]) - usual(a[1]) || (usual(a[1]) ? 0 : b[1] - a[1]) || words.indexOf(a[0]) - words.indexOf(b[0])).map(([label]) => label) };
 }
 
 function itemsFor(block: SchemaBlock, choice: RoleChoice): SchemaItem[] {
@@ -54,9 +59,12 @@ function itemsFor(block: SchemaBlock, choice: RoleChoice): SchemaItem[] {
   return inLists(block, choice.labels);
 }
 
-/** A role printed as one of a list of numbers ("Abilities: Athletics 6, Health 18"). */
+/** What parts the property of a list from the name in it a token takes its number from. */
+export const LISTED = '#';
+
+/** A role printed as one of a list of numbers ("Abilities: Athletics 6, Health 18"); its property names the list and the name in it. */
 function inLists(block: SchemaBlock, labels: readonly string[]): SchemaItem[] {
-  return block.items.flatMap((item) => item.parts.flatMap((part) => (item.kind === 'value' && part.label !== null && labels.includes(labelWords(part.label)) ? [{ ...item, label: part.label, value: part.value }] : [])));
+  return block.items.flatMap((item) => item.parts.flatMap((part) => (item.kind === 'value' && part.label !== null && labels.includes(labelWords(part.label)) ? [{ ...item, property: `${item.property}${LISTED}${labelWords(part.label)}`, label: part.label, value: part.value }] : [])));
 }
 
 function valueFor(role: TokenRole, items: readonly SchemaItem[], said: boolean): TokenValue | null {

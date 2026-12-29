@@ -4,6 +4,7 @@ import { labelKeys } from './labelKeys';
 import { placesOf } from './printedPlaces';
 import type { Draft } from './drafts';
 import type { SchemaItem } from './schemaTypes';
+import { isTokenLine } from './tokenValues';
 
 /** The drafts of a kind's statblocks as items, each under its property: a label's own name, an entry's heading, a line's place after the last label or heading. */
 
@@ -93,7 +94,7 @@ function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels, pl
     if (draft.cells) {
       return itemOf({ ...facts, kind: 'entry', property: `entries:${draft.table ?? ''}`, parts: draft.cells.map((cell) => ({ label: textOf(cell.column), value: textOf(cell.words) })) });
     }
-    if (draft.kind === 'value' || (draft.heading === null && shared.has(key(label)) && !closedByStop(draft.label))) {
+    if (draft.kind === 'value' || isTokenLine(label, value) || (draft.heading === null && shared.has(key(label)) && !closedByStop(draft.label))) {
       return itemOf({ ...facts, kind: 'value', property: settle(`label:${key(label)}`), doubt: value === '' ? 'no value' : goesOnIn(given[index + 1]) && /[,(+&]$/.test(textOf(draft.value)) ? 'breaks off' : draft.unsure ? 'the row has other values than labels' : null });
     }
     // A name of its own with a short value among the stat lines ("Thick coat -d2") is what stands in that place in every statblock.
