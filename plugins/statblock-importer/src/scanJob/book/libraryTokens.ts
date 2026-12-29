@@ -194,29 +194,6 @@ export async function applyPlannedToken(
 }
 
 /**
- * The token `planned` asks for: the one `before` ties it to, changed where it lies, while Atlas still has it (`now`, where
- * the save looked); else a new one in the planned collection. A token made is tagged with the book's name (`tag`); one
- * made before that, the first time it is saved again where Atlas lists its tags, keeps its tags and gets the book's.
- */
-export async function ensureToken(
-  tokens: TokenLibrary,
-  planned: PlannedToken,
-  tied: LibraryToken | undefined,
-  framed: (art: TokenArt) => Promise<ArrayBuffer>,
-  record: TokenRecord,
-  now: LibraryNow | null,
-  tag: string | null = null,
-): Promise<LibraryToken> {
-  const work = classifyPlannedToken(tokens, planned, tied, now, tag);
-  if (work.kind === 'unchanged') return work.token;
-  if (work.kind === 'mark-tagged') {
-    record.keep(work.token);
-    return work.token;
-  }
-  return applyPlannedToken(tokens, work, framed, record, tag);
-}
-
-/**
  * A token the user chose from the library as a statblock's art: none is made, and only its link to
  * the statblock's note is set, where it linked no note and a save has not set it yet. The token the
  * book made for the statblock before stays in the library, the user's from then on. Rejects where Atlas has no such token any more, so the
