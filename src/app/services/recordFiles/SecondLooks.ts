@@ -24,11 +24,6 @@ export class SecondLooks {
     }, SECOND_LOOK_MS));
   }
 
-  /** The wait of an edit whose file cannot be used: written after it, as nothing else could say it was lost. */
-  wait(): Promise<void> {
-    return new Promise((resolve) => { window.setTimeout(resolve, SECOND_LOOK_MS); });
-  }
-
   /** Forgets the looks waiting at `path` or in it, and answers whether there were any: the file was read, deleted or moved. */
   drop(path: string): boolean {
     const dropped = [...this.pending].filter(([waiting]) => isWithin(waiting, path));

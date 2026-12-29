@@ -6,6 +6,7 @@ import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
 import { tabs } from '../../src/app/packages/components/asset-manager/types';
 import { SNAPSHOTS_FOLDER } from '../../src/app/snapshots/snapshotPaths';
 import { LOOT_HISTORY_FOLDER } from '../../src/app/loot/lootHistoryPaths';
+import { isClaimable } from '../../src/app/services/vault-sync/reservedPaths';
 import { COPY_SETTLE_MS, libraryClock } from '../../src/app/services/library/libraryState';
 
 const camp = 'atlas-vtt/collections/Winter Camp';
@@ -321,13 +322,16 @@ describe('a missing asset whose file has the name of a file that is no asset\'s'
     AssetService.resetInstance();
 
     // The index came along with the folder, the device's own marks in local storage did not.
-    const { app, files } = createInMemoryApp({ files: { ...Object.fromEntries(before.files), [CAMPAIGN]: TEXT, [OWN]: TEXT } });
-    await AssetService.getInstance(app).vaultChecked();
-    expect([files.get(CAMPAIGN), files.get(OWN)]).toEqual([TEXT, TEXT]);
+    for (const path of [CAMPAIGN, OWN, RING]) {
+      AssetService.resetInstance();
+      const { app, files } = createInMemoryApp({ files: { ...Object.fromEntries(before.files), [path]: TEXT } });
+      await AssetService.getInstance(app).vaultChecked();
+      expect(files.get(path), path).toBe(TEXT);
+    }
+  });
 
-    AssetService.resetInstance();
-    const other = createInMemoryApp({ files: { ...Object.fromEntries(before.files), [RING]: TEXT } });
-    await AssetService.getInstance(other.app).vaultChecked();
-    expect(other.files.get(RING)).toBe(TEXT);
+  it('may be found again anywhere but as JSON outside the collections, or as a collection\'s own file', () => {
+    expect(['atlas-vtt/campaigns/Wildemount/art/Goblin.webp', `${camp}/encounters/ambush.json`].map(isClaimable)).toEqual([true, true]);
+    expect([`${camp}/collection.json`, `${camp}/install.json`, CAMPAIGN, RING, OWN].map(isClaimable)).toEqual([false, false, false, false, false]);
   });
 });

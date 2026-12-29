@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile, type App } from 'obsidian';
 import { CampaignFiles } from '../../src/app/campaigns/CampaignFiles';
 import { CampaignService } from '../../src/app/campaigns/CampaignService';
@@ -32,7 +32,13 @@ function cutNextWrite(vault: InMemoryApp, left: string, ends: 'killed' | 'fails'
   });
 }
 
-afterEach(() => { vi.restoreAllMocks(); });
+beforeEach(() => { vi.stubGlobal('window', globalThis); });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
 
@@ -125,6 +131,27 @@ describe('a write that ends', () => {
     expect(keptIn(vault.files)).toEqual([]);
   });
 
+  it('or is stopped after such a change brings that back too', async () => {
+    const vault = createInMemoryApp({ files: { [PATH]: '{"a":1}' } });
+    const write = vi.mocked(vault.app.vault.adapter.write);
+    const real = write.getMockImplementation()!;
+    write.mockImplementationOnce(async (path, text) => { await real(path, text); vault.files.set(PATH, '{"a":2}'); });
+    const process = vi.mocked(vault.app.vault.process as Process);
+    const process2 = process.getMockImplementation()!;
+    // Obsidian writes only what differs, and is killed in the first write that does.
+    process.mockImplementation(async (file, change) => {
+      const before = vault.files.get(file.path)!;
+      if (change(before) === before) return process2(file, (text) => text);
+      vault.files.set(file.path, '');
+      return new Promise<string>(() => undefined);
+    });
+    void processKept(vault.app, fileIn(vault.app), (text) => JSON.stringify({ ...(JSON.parse(text) as object), b: 1 }));
+    await settle();
+    const next = nextStart(vault);
+    await recoverCutWrites(next.app);
+    expect(next.files.get(PATH)).toBe('{"a":2,"b":1}');
+  });
+
   it('writes a note without a copy', async () => {
     const note = 'Places/Keep.md';
     const vault = createInMemoryApp({ files: { [note]: '# Keep' } });
@@ -144,42 +171,55 @@ describe('a write that ends', () => {
 describe('more than one write', () => {
   const LATER = JSON.stringify({ format: 1, id: 'c1', name: 'Wildemount', description: 'Xhorhas' });
 
-  it('of one file each has a copy of its own, so one that ends late takes no other\'s away', async () => {
-    const vault = createInMemoryApp({ files: { [PATH]: OLD } });
-    let endFirst = (): void => undefined;
-    const first = whileKept(vault.app, fileIn(vault.app), NEW, () => new Promise<void>((resolve) => { endFirst = resolve; }));
-    await settle();
-    cutNextWrite(vault, '', 'killed');
-    void processKept(vault.app, fileIn(vault.app), () => LATER);
-    await settle();
-    endFirst();
-    await first;
+  /** A write under way until `end` is called. */
+  function held(vault: InMemoryApp, text: string): { end: () => void; done: Promise<void> } {
+    let end = (): void => undefined;
+    const done = whileKept(vault.app, fileIn(vault.app), text, () => new Promise<void>((resolve) => { end = resolve; }));
+    return { end: () => end(), done };
+  }
 
-    const next = nextStart(vault);
-    await recoverCutWrites(next.app);
-    expect(next.files.get(PATH)).toBe(LATER);
+  it('of one file take turns, so one never plans on what another is about to change, nor leaves a copy of such a plan', async () => {
+    const vault = createInMemoryApp({ files: { [PATH]: OLD } });
+    const first = held(vault, NEW);
+    const second = processKept(vault.app, fileIn(vault.app), (text) => JSON.stringify({ ...(JSON.parse(text) as object), system: 'dnd' }));
+    await settle();
+    expect(keptIn(vault.files)).toHaveLength(1);
+    vault.files.set(PATH, '');
+    const killed = nextStart(vault);
+    await recoverCutWrites(killed.app);
+    expect(killed.files.get(PATH)).toBe(NEW);
+
+    vault.files.set(PATH, NEW);
+    first.end();
+    await second;
+    expect(JSON.parse(vault.files.get(PATH)!)).toMatchObject({ description: 'Dwendal', system: 'dnd' });
   });
 
-  it('stopped together leaves the later one\'s text', async () => {
+  it('of one file goes on when the one before never ends, whose end takes no copy away', async () => {
+    vi.useFakeTimers();
     const vault = createInMemoryApp({ files: { [PATH]: OLD } });
-    for (const text of [NEW, LATER]) void whileKept(vault.app, fileIn(vault.app), text, () => new Promise(() => undefined));
-    await settle();
+    const stuck = held(vault, NEW);
+    const later = held(vault, LATER);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(keptIn(vault.files)).toHaveLength(2);
+    stuck.end();
+    await stuck.done;
     vault.files.set(PATH, '');
     const next = nextStart(vault);
     await recoverCutWrites(next.app);
     expect(next.files.get(PATH)).toBe(LATER);
+    later.end();
+    await later.done;
   });
 
   it('that fails on a full disk leaves the copy an earlier one needs', async () => {
     const vault = createInMemoryApp({ files: { [PATH]: OLD } });
-    void whileKept(vault.app, fileIn(vault.app), NEW, () => new Promise(() => undefined));
-    await settle();
-    vault.files.set(PATH, '');
-    const write = vi.mocked(vault.app.vault.adapter.write);
-    const real = write.getMockImplementation()!;
-    write.mockRejectedValue(new Error('ENOSPC'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    cutNextWrite(vault, '', 'fails');
+    vi.mocked(vault.app.vault.adapter.process).mockRejectedValueOnce(new Error('ENOSPC'));
+    await expect(processKept(vault.app, fileIn(vault.app), () => NEW)).rejects.toThrow('ENOSPC');
+    vi.mocked(vault.app.vault.adapter.write).mockRejectedValue(new Error('ENOSPC'));
     await expect(processKept(vault.app, fileIn(vault.app), () => LATER)).rejects.toThrow('ENOSPC');
-    write.mockImplementation(real);
     const next = nextStart(vault);
     await recoverCutWrites(next.app);
     expect(next.files.get(PATH)).toBe(NEW);
@@ -233,6 +273,53 @@ describe('finishing a stopped write', () => {
     marked.files.set(PATH, `\uFEFF${other}`);
     await recoverCutWrites(marked.app);
     expect(marked.files.get(PATH)).toBe(`\uFEFF${other}`);
+  });
+
+  it('mends a file however long Atlas was away, and gives up only on one that is not there', async () => {
+    const away = await stopped();
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 400 * 24 * 60 * 60_000);
+    const back = nextStart(away);
+    await recoverCutWrites(back.app);
+    expect(back.files.get(PATH)).toBe(NEW);
+    const deleted = nextStart(away);
+    deleted.files.delete(PATH);
+    await recoverCutWrites(deleted.app);
+    expect([...deleted.files.keys()]).toEqual([]);
+  });
+
+  it('leaves a broken text a stopped write does not leave, as one with a merge conflict', async () => {
+    const other = nextStart(await stopped());
+    other.files.set(PATH, '<<<<<<< mine\n{}\n=======\n{}\n>>>>>>> theirs');
+    await recoverCutWrites(other.app);
+    expect(other.files.get(PATH)).toContain('<<<<<<< mine');
+  });
+
+  it('does not bring a file back that is deleted as Atlas looks', async () => {
+    const vault = nextStart(await stopped());
+    vault.files.delete(PATH);
+    vi.mocked(vault.app.vault.adapter.exists).mockResolvedValue(true);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await recoverCutWrites(vault.app);
+    expect(vault.files.has(PATH)).toBe(false);
+  });
+
+  it('takes no earlier text while the latest cannot be used, nor after the clock was set back', async () => {
+    const vault = nextStart(await stopped());
+    const [first] = keptIn(vault.files);
+    const later = first!.replace(/\.(\d+)\.txt$/, (_, stamp: string) => `.${Number(stamp) + 60_000}.txt`);
+    const LATER = JSON.stringify({ format: 1, id: 'c1', name: 'Wildemount', description: 'Xhorhas' });
+    vault.files.set(later, `${PATH}\n${LATER}`);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(vault.app.vault.adapter.process).mockRejectedValueOnce(new Error('EBUSY'));
+    await recoverCutWrites(vault.app);
+    expect(vault.files.get(PATH)).toBe('');
+    // The clock now reads earlier than the copies: a new write still counts as the latest.
+    const NEWEST = JSON.stringify({ format: 1, id: 'c1', name: 'Wildemount', description: 'Eiselcross' });
+    void whileKept(vault.app, fileIn(vault.app), NEWEST, () => new Promise(() => undefined));
+    await settle();
+    const next = nextStart(vault);
+    await recoverCutWrites(next.app);
+    expect(next.files.get(PATH)).toBe(NEWEST);
   });
 
   it('waits for a file that is out of reach at one start', async () => {
@@ -299,7 +386,6 @@ it('a campaign whose save was cut off is there again at the next start, with wha
 });
 
 it('a scene whose save was cut off opens with what was saved', async () => {
-  vi.stubGlobal('window', globalThis);
   const mapPath = 'maps/Cave.atlasmap';
   const scene = (name: string): string => JSON.stringify({ version: ATLAS_VERSION, state: { version: ATLAS_VERSION, mapPath, name, objects: { tokens: {} } } });
   const vault = createInMemoryApp({ files: { [mapPath]: scene('before') } });
@@ -314,5 +400,4 @@ it('a scene whose save was cut off opens with what was saved', async () => {
   const storage = createAtlasStorage(next.app, { getState: () => ({ mapPath }) });
   expect(await storage.getItem('atlas')).toMatchObject({ state: { name: 'after' } });
   expect([...next.files.keys()]).toEqual([mapPath]);
-  vi.unstubAllGlobals();
 });

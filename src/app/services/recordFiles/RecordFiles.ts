@@ -1,7 +1,8 @@
 import { TAbstractFile, TFile, type App, type EventRef } from 'obsidian';
 import { processKept } from '../../plugin/cutWrites';
-import { ensureFolder } from '../../plugin/vaultFolders';
+import { ensureFolder, isPathTaken } from '../../plugin/vaultFolders';
 import { isWithin, type RecordLayout, type StoredRecord } from './recordLayout';
+import { OwedEdits } from './OwedEdits';
 import { SecondLooks } from './SecondLooks';
 import { parentPath } from '../../utils/pathUtils';
 
@@ -20,8 +21,8 @@ interface RecordFile<Stored> {
  * files hold one id (a conflict copy) the lower path holds it. Edits are taken in at once and
  * written in order in the background (`flush`); a file is changed by applying the edit to what it
  * holds then, so a field another device wrote survives, and what it holds is not taken back while
- * edits of its record wait to be written, which memory has and the file does not yet. A file that cannot be used gets a second
- * look (`SecondLooks`) before its record is let go. A renamed record's file (or folder) takes the new name.
+ * edits of its record wait to be written, which memory has and the file does not yet. A file that cannot be used gets a second look
+ * (`SecondLooks`) before its record is let go, and its edits once it can (`OwedEdits`). A renamed record's file (or folder) takes the new name.
  */
 export class RecordFiles<Stored extends StoredRecord> {
   private readonly files = new Map<string, RecordFile<Stored>>();
@@ -32,6 +33,7 @@ export class RecordFiles<Stored extends StoredRecord> {
   private readonly listeners = new Set<() => void>();
   private readonly refs: EventRef[] = [];
   private readonly secondLooks: SecondLooks;
+  private readonly owed = new OwedEdits<Stored>();
   private cache: Stored[] | null = null;
   private writes: Promise<void> = Promise.resolve();
   private loading: Promise<void> | null = null;
@@ -39,12 +41,11 @@ export class RecordFiles<Stored extends StoredRecord> {
 
   protected constructor(protected readonly app: App, private readonly layout: RecordLayout<Stored>) {
     this.secondLooks = new SecondLooks(layout.warnsUnreadable === true);
-    const { vault } = app;
     this.refs.push(
-      vault.on('create', (file) => this.written(file)),
-      vault.on('modify', (file) => this.written(file)),
-      vault.on('delete', (file) => this.deleted(file.path)),
-      vault.on('rename', (file, oldPath) => this.renamed(file, oldPath)),
+      app.vault.on('create', (file) => this.written(file)),
+      app.vault.on('modify', (file) => this.written(file)),
+      app.vault.on('delete', (file) => this.deleted(file.path)),
+      app.vault.on('rename', (file, oldPath) => this.renamed(file, oldPath)),
     );
   }
 
@@ -219,10 +220,11 @@ export class RecordFiles<Stored extends StoredRecord> {
     await this.app.vault.create(path, entry.text);
   }
 
-  private async writeChange(id: string, change: (stored: Stored) => Stored, isSecondTry = false): Promise<void> {
+  private async writeChange(id: string, latest: (stored: Stored) => Stored): Promise<void> {
     const path = this.pathOf(id);
     const file = path ? this.app.vault.getFileByPath(path) : null;
     if (!path || !file) return;
+    const change = this.owed.with(id, latest);
     let written = '';
     let isReadable = true;
     await processKept(this.app, file, (text) => {
@@ -231,12 +233,17 @@ export class RecordFiles<Stored extends StoredRecord> {
       // A file that no longer holds the record is left as it is.
       written = onDisk?.id === id ? this.layout.text(change(onDisk)) : text;
       return written;
+    }).catch((error: unknown) => {
+      if (this.owed.owe(id, change)) this.lookAgain(path);
+      throw error;
     });
-    // Left alone as it was: the edit, which memory holds, waits for the file to come back.
-    if (!isReadable) return isSecondTry ? this.lookAgain(path) : this.secondLooks.wait().then(() => this.writeChange(id, change, true));
+    if (!isReadable) {
+      this.owed.owe(id, change);
+      return this.lookAgain(path);
+    }
+    this.owed.written(id);
     // An edit taken in meanwhile is written after this one; memory holds it already.
-    const last = (this.unwritten.get(id) ?? 0) <= 1;
-    if (last && this.files.get(path)?.text !== written) {
+    if ((this.unwritten.get(id) ?? 0) <= 1 && this.files.get(path)?.text !== written) {
       this.files.set(path, { text: written, record: this.layout.read(written) });
       this.changed();
     }
@@ -264,10 +271,7 @@ export class RecordFiles<Stored extends StoredRecord> {
   private isTaken(path: string, except: string | null = null): boolean {
     const lower = path.toLowerCase();
     if (except !== null && except.toLowerCase() === lower) return false;
-    if ([...this.files.keys()].some((known) => isWithin(known.toLowerCase(), lower))) return true;
-    if (this.app.vault.getAbstractFileByPath(path)) return true;
-    const siblings = this.app.vault.getFolderByPath(parentPath(path))?.children ?? [];
-    return siblings.some((child) => child.path.toLowerCase() === lower);
+    return [...this.files.keys()].some((known) => isWithin(known.toLowerCase(), lower)) || isPathTaken(this.app, path);
   }
 
   private async readFolder(folder: string): Promise<void> {
@@ -299,7 +303,8 @@ export class RecordFiles<Stored extends StoredRecord> {
     // Until its second look, a file that cannot be used changes nothing about the record it held.
     if (read === null || held?.text === read || (held?.record && ((!record && !isSecondLook) || this.unwritten.has(held.record.id)))) return;
     this.files.set(path, { text: read, record });
-    this.changed();
+    if (record && this.owed.has(record.id) && this.pathOf(record.id) === path) this.update(record.id, this.owed.with(record.id));
+    else this.changed();
   }
 
   private lookAgain(path: string): void {
@@ -310,10 +315,7 @@ export class RecordFiles<Stored extends StoredRecord> {
     this.secondLooks.forget(path);
     if (this.layout.isRecordPath(path)) this.bump(path);
     const gone = [...this.files.keys()].filter((known) => isWithin(known, path));
-    for (const known of gone) {
-      this.bump(known);
-      this.files.delete(known);
-    }
+    for (const known of gone) { this.bump(known); this.files.delete(known); }
     if (gone.length > 0) this.changed();
   }
 
@@ -321,7 +323,7 @@ export class RecordFiles<Stored extends StoredRecord> {
   private renamed(file: TAbstractFile, oldPath: string): void {
     const moved = [...this.files.keys()].filter((known) => isWithin(known, oldPath));
     for (const known of moved) this.move(known, file.path + known.slice(oldPath.length));
-    this.secondLooks.drop(oldPath);
+    this.secondLooks.forget(oldPath);
     const arrived = file instanceof TFile ? [file] : this.app.vault.getFiles().filter((child) => isWithin(child.path, file.path));
     for (const child of arrived) if (!this.files.has(child.path)) this.written(child);
   }
@@ -337,9 +339,8 @@ export class RecordFiles<Stored extends StoredRecord> {
   }
 
   private bump(path: string): number {
-    const version = (this.versions.get(path) ?? 0) + 1;
-    this.versions.set(path, version);
-    return version;
+    this.versions.set(path, (this.versions.get(path) ?? 0) + 1);
+    return this.versions.get(path) ?? 0;
   }
 
   private changed(): void {
