@@ -15,9 +15,10 @@ precision highp sampler2D;
 in vec2 aPosition;
 in vec2 aUV;
 out vec2 vAt;
-flat out vec2 vLean, vSun;
+flat out vec2 vLean, vSun, vArcDir, vArcCos;
 flat out vec3 vEyeDir, vSunDir;
 flat out vec4 vRingWhole;
+flat out float vLeanLen;
 flat out vec4 vLamps[${MAX_LAMPS}];
 flat out vec4 vThrown[${MAX_THROWN}];
 
@@ -39,7 +40,15 @@ void main() {
   mat2 turn = mat2(normalize(uTransformMatrix[0].xy), normalize(uTransformMatrix[1].xy));
   vec2 lean = from * turn * SEE;
   vLean = lean / sqrt(1.0 + dot(lean, lean) / (MOST * MOST));
+  vLeanLen = length(vLean);
   vSun = SUN * turn;
+  float arcRad = radians(uArc.x);
+  vArcDir = vec2(sin(arcRad), -cos(arcRad));
+  float halfArc = uArc.y * 0.5;
+  vArcCos = vec2(
+    halfArc + ${glsl(LEANS.from)} > 0.0 ? cos(radians(min(halfArc + ${glsl(LEANS.from)}, 180.0))) : 2.0,
+    halfArc + ${glsl(LEANS.to)} < 180.0 ? cos(radians(max(halfArc + ${glsl(LEANS.to)}, 0.0))) : -2.0
+  );
   vEyeDir = normalize(vec3(-vLean, 1.0));
   vSunDir = normalize(vec3(-vSun, 0.92));
   vRingWhole = uHas.x > 0.5 ? textureLod(uRing, vec2(0.5), 12.0) : vec4(1.0);
@@ -68,9 +77,10 @@ export const DEPTH_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 vAt;
-flat in vec2 vLean, vSun;
+flat in vec2 vLean, vSun, vArcDir, vArcCos;
 flat in vec3 vEyeDir, vSunDir;
 flat in vec4 vRingWhole;
+flat in float vLeanLen;
 flat in vec4 vLamps[${MAX_LAMPS}];
 flat in vec4 vThrown[${MAX_THROWN}];
 out vec4 finalColor;
@@ -131,10 +141,9 @@ float pixel;
 
 /** How far around the token p lies from the slice's middle: 0 in it, 1 well past its ends. */
 float past(vec2 p, float inner, float outer) {
-  // The very middle lies in no direction.
-  if (uArc.y >= 359.0 || dot(p, p) < 1e-8) return 0.0;
-  float away = abs(mod(degrees(atan(p.x, -p.y)) - uArc.x + 540.0, 360.0) - 180.0) - uArc.y * 0.5;
-  return smoothstep(inner, outer, away);
+  float d2 = dot(p, p);
+  if (uArc.y >= 359.0 || d2 < 1e-8) return 0.0;
+  return smoothstep(inner, outer, degrees(acos(clamp(dot(p, vArcDir) * inversesqrt(d2), -1.0, 1.0))) - uArc.y * 0.5);
 }
 
 float bodyAt(vec2 p) { return textureLod(uBody, clamp(within(uArtBox, p), 0.0, 1.0), 0.0).r * uThick; }
@@ -144,8 +153,13 @@ float heightAt(vec2 p) {
   if (uHas.x < 0.5) return STAND * (0.35 + body);
   // Art that stays within its ring rises freely in the middle, and no higher than the ring's top where the ring cuts it.
   if (uArc.y == 0.0) return mix(LOW, min(1.0, uRim.z / ${glsl(WITHIN.wide)}) * mix(${glsl(WITHIN.high)}, ${glsl(WITHIN.rim)}, smoothstep(${glsl(WITHIN.from)}, 1.0, length(p - uRim.xy) / uRim.z)), body);
-  float middle = 0.25 + 0.5 * uArc.y / 360.0;
-  float lean = mix(middle, 1.0 - past(p, ${glsl(LEANS.from)}, ${glsl(LEANS.to)}), smoothstep(0.1, 0.95, length(p)));
+  float d2 = dot(p, p);
+  float beyond = 0.0;
+  if (uArc.y < 359.0 && d2 >= 1e-8) {
+    float c = dot(p, vArcDir) * inversesqrt(d2);
+    beyond = c >= vArcCos.x ? 0.0 : c <= vArcCos.y ? 1.0 : smoothstep(${glsl(LEANS.from)}, ${glsl(LEANS.to)}, degrees(acos(clamp(c, -1.0, 1.0))) - uArc.y * 0.5);
+  }
+  float lean = mix(0.25 + 0.5 * uArc.y / 360.0, 1.0 - beyond, smoothstep(0.1, 0.95, sqrt(d2)));
   return mix(LOW, HIGH, (1.0 - BODY) * lean + BODY * body);
 }
 
@@ -194,12 +208,12 @@ void main() {
   vec2 p = vAt;
   vec4 art = vec4(0.0);
   if (inArt) {
-    if (dot(vLean, vLean) > 1e-8) {
-      // The place of the sheet this pixel sees: p = at - height(p) lean. The heights are smooth enough (RELIEF) that this always closes in on one.
+    if (vLeanLen > 1e-4) {
+      // The place of the sheet this pixel sees: p = at - height(p) lean. Fewer steps suffice near the view's middle where the lean is small.
       p = vAt - heightAt(vAt) * vLean;
       p = vAt - heightAt(p) * vLean;
-      p = vAt - heightAt(p) * vLean;
-      p = vAt - heightAt(p) * vLean;
+      if (vLeanLen > 0.14) p = vAt - heightAt(p) * vLean;
+      if (vLeanLen > 0.32) p = vAt - heightAt(p) * vLean;
     }
     vec2 uv = within(uArtBox, p);
     if (all(greaterThanEqual(uv, -pixel / uArtBox.zw)) && all(lessThanEqual(uv, 1.0 + pixel / uArtBox.zw))) {

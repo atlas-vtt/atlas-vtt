@@ -93,7 +93,7 @@ vec4 ringAt(vec2 p) {
   vec2 edge = pixel / uRingBox.zw;
   // Its rounded body, found as the art's place is; a ring that moves has no outline to round it by.
   vec2 q = p;
-  if (uRelieved.z > 0.0 && dot(vLean, vLean) > 1e-8) {
+  if (uRelieved.z > 0.0 && vLeanLen > 1e-4) {
     float d0 = ringDeep(p);
     if (d0 > 0.0) {
       q = p + d0 * vLean;
@@ -104,8 +104,7 @@ vec4 ringAt(vec2 p) {
   vec4 ring = textureGrad(uRing, at, rx, ry) * inside(at, edge);
   if (ring.a > 0.0) ring.rgb = uRelieved.x > 0.5 ? relit(ring.rgb, ring.a, q, at) : shadedAsPainted(ring.rgb, ring.a, q, at);
   // A wall thinner than a pixel comes in with its width, so a pan never makes it appear at once.
-  float leanLen = length(vLean);
-  float shown = smoothstep(0.0, 1.0, leanLen * WALL / pixel);
+  float shown = smoothstep(0.0, 1.0, vLeanLen * WALL / pixel);
   if (ring.a > 0.996 || shown <= 0.0) return ring;
   vec4 tone = textureLod(uRing, within(uRingBox, p + 0.5 * WALL * vLean), uLod.y + 3.0);
   if (ring.a <= 0.0 && uMapped.y > 0.5 && tone.a < 0.001) return ring;
@@ -121,7 +120,7 @@ vec4 ringAt(vec2 p) {
   // The light painted on its edge is none of the wall's.
   if (uRelieved.x > 0.5) light /= clamp(exp2(textureLod(uRelief, within(uRingBox, p + 0.5 * WALL * vLean), 2.0).b * 5.0 - 3.0), 0.3, 1.6);
   vec3 wall = min(tone.rgb / max(tone.a, 0.05) * light, 1.0);
-  int steps = clamp(int(ceil(leanLen * (WALL - uRelieved.z) / pixel * 2.0)), 2, SLICES);
+  int steps = clamp(int(ceil(vLeanLen * (WALL - uRelieved.z) / pixel * 2.0)), 2, SLICES);
   for (int i = 1; i <= SLICES; i++) {
     if (i > steps) break;
     // A rounded body reaches down to where its wall begins.
