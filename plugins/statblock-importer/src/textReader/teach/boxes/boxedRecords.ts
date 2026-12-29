@@ -112,6 +112,16 @@ export function boxFramed(lines: readonly BookLine[], labels: readonly (readonly
   return made && { ...made, id: record.id, key: record.key };
 }
 
+/** A record up to the first line `taken` holds: what runs on into a statblock the user boxed ends where that starts. As it is where it holds none. */
+export function shortOf(lines: readonly BookLine[], record: StatRecord, taken: ReadonlySet<number>): StatRecord {
+  const at = record.lines.findIndex((index) => taken.has(index));
+  if (at < 0 || record.nameLines.some((index) => taken.has(index))) return record;
+  const body = record.lines.slice(0, at);
+  const all = [...record.nameLines, ...body];
+  const frame = unionAll(all.flatMap((index) => (lines[index] && lines[index].page === record.anchor.page ? [lines[index].bbox] : [])));
+  return { ...record, lines: body, pages: [...new Set(all.flatMap((index) => lines[index]?.page ?? []))].sort((a, b) => a - b), ...(frame ? { frame } : {}) };
+}
+
 /** Detection with the taught records read beside its own: each in the place of a record of its name, the rest after them, each kind detection has not a statblock kind of its own. */
 export function withTaughtRecords(lines: readonly BookLine[], detection: Detection, records: readonly StatRecord[]): Detection {
   if (records.length === 0) return detection;

@@ -45,3 +45,14 @@ export function statblockOverlap(a: BoxedStatblock, b: BoxedStatblock): number {
   const both = area(a) + area(b) - shared;
   return both > 0 ? shared / both : 0;
 }
+
+/** Two frames share the ground of one statblock when they share this much of the smaller. */
+export const SAME_GROUND = 0.5;
+
+/** Two frames of one statblock: either lies mostly on the other's ground. */
+export function sameGround(a: BoxedStatblock, b: BoxedStatblock): boolean {
+  const area = (statblock: BoxedStatblock): number => statblock.parts.reduce((sum, part) => sum + rectArea(part.rect), 0);
+  const overlap = statblockOverlap(a, b);
+  const shared = (overlap * (area(a) + area(b))) / (1 + overlap);
+  return shared > 0 && shared >= SAME_GROUND * Math.min(area(a), area(b));
+}

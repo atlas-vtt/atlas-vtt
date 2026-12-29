@@ -57,7 +57,7 @@ describe('teaching a book by text in the worker', () => {
     await readText(host);
     const top = { page: 1, rect: [52, 679, 198, 737] as const };
     const column = { page: 1, rect: [315, 69, 478, 124] as const };
-    const later = { page: 2, rect: [300, 600, 500, 700] as const };
+    const later = { page: 5, rect: [300, 500, 500, 700] as const };
     const boxed = withBox(NO_TEACHING, top);
     const split = withPart(boxed.teaching, boxed.growing, column);
     const further = withPart(split.teaching, split.growing, later);

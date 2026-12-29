@@ -23,6 +23,8 @@ export interface BoxedStatblock {
 /** A statblock the learner takes for one, and how sure it is (0 to 1; 1 once the user drew or confirmed it). */
 export interface Candidate extends BoxedStatblock {
   readonly certainty: number;
+  /** The box the user drew it by, as an index into the boxes: taking that box back takes this statblock back. */
+  readonly box?: number;
 }
 
 /**
