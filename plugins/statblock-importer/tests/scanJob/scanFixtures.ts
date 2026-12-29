@@ -78,6 +78,10 @@ export function memoryVault(files: Readonly<Record<string, string>> = {}, folder
       const at = path.lastIndexOf('/');
       return path.slice(0, Math.max(0, at)) === folder && path.endsWith(`.${extension}`) ? [path.slice(at + 1, -extension.length - 1)] : [];
     }),
+    folderNames: (folder) => {
+      const under = folder ? `${folder}/` : '';
+      return [...new Set([...made, ...[...held.keys(), ...pictures.keys()].map((path) => path.slice(0, Math.max(0, path.lastIndexOf('/'))))].flatMap((path) => (path.startsWith(under) && path !== folder ? [path.slice(under.length).split('/')[0] ?? ''] : [])))].filter((name) => name !== '');
+    },
     create: async (path, text) => {
       fresh(path);
       held.set(path, text);

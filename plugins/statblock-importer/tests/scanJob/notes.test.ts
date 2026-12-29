@@ -1,9 +1,9 @@
 import { parseYaml } from 'obsidian';
 import { describe, expect, it } from 'vitest';
-import { folderPath, freeName, safeNoteName, withoutExtension } from '../../src/scanJob/noteNames';
+import { folderPath, freeName, nameKey, safeNoteName, withoutExtension } from '../../src/scanJob/noteNames';
 import { bytesFingerprint, textFingerprint } from '../../src/scanJob/fingerprint';
 import { noteProperties, noteText } from '../../src/scanJob/noteText';
-import { ensureFolder } from '../../src/scanJob/noteWriter';
+import { ensureFolder, folderIn } from '../../src/scanJob/noteWriter';
 import { fiveE, memoryVault } from './scanFixtures';
 
 const FIVE_E = 'builtin:5e-2024-monster';
@@ -82,6 +82,34 @@ describe('note names', () => {
     expect(withoutExtension('Monster Book.v2.pdf')).toBe('Monster Book.v2');
   });
 
+  it('are none Windows keeps for a device, whatever follows', () => {
+    for (const name of ['CON', 'con', 'Aux', 'NUL.txt', 'COM1', 'LPT9', 'com\u00b9', 'Con .notes', '..PRN']) expect(safeNoteName(name, 'x')).toMatch(/^(?:con|aux|nul|com[1\u00b9]|lpt9|prn)_/i);
+    expect(['Conan', 'COM10', 'Auxiliary', 'Nulls'].map((name) => safeNoteName(name, 'x'))).toEqual(['Conan', 'COM10', 'Auxiliary', 'Nulls']);
+  });
+
+  it('hold nothing unseen and no step out of their folder', () => {
+    expect(safeNoteName('Goblin\u202egnp.exe', 'x')).toBe('Goblingnp.exe');
+    expect(safeNoteName('\u200bGob\u2028lin\u0000\ud800 ', 'x')).toBe('Gob lin');
+    expect(safeNoteName('../etc/passwd', 'x')).toBe('etc passwd');
+    expect(safeNoteName('.. .hidden. .', 'x')).toBe('hidden');
+    expect(safeNoteName(' \u00a0. \u202e', 'Unnamed')).toBe('Unnamed');
+    expect(safeNoteName('Witch \u{1f9d9}\u200d\u2640\ufe0f', 'x')).toBe('Witch \u{1f9d9}\u200d\u2640\ufe0f');
+    expect(folderPath('../outside/./evil/..')).toBe('outside/evil');
+  });
+
+  it('fit a file system in any script, no letter cut in two', () => {
+    const long = safeNoteName('\u9f8d'.repeat(200), 'x');
+    expect(new TextEncoder().encode(`${long} 12.md`).length).toBeLessThanOrEqual(255);
+    expect(long.length).toBeGreaterThan(70);
+    expect(safeNoteName(`${'a'.repeat(119)}\u{1f600}`, 'x')).toBe('a'.repeat(119));
+    expect(safeNoteName(`${'a'.repeat(118)} . b`, 'x')).toBe('a'.repeat(118));
+  });
+
+  it('are one name where a system takes them for one', () => {
+    const taken = new Set([nameKey('Cafe\u0301'), nameKey('Stra\u00dfe')]);
+    expect([freeName('Caf\u00e9', taken), freeName('STRASSE', taken), freeName('Cafe', taken)]).toEqual(['Caf\u00e9 2', 'STRASSE 2', 'Cafe']);
+  });
+
   it('number a name that is taken, whatever its case', () => {
     const taken = new Set(['goblin', 'goblin 2']);
     expect(freeName('Goblin', taken)).toBe('Goblin 3');
@@ -92,6 +120,11 @@ describe('note names', () => {
 });
 
 describe('writing and undoing', () => {
+  it('goes into a folder the vault has by the name it has there, and makes one by a name every system takes', () => {
+    const vault = memoryVault({}, ['Bestiary', 'Bestiary/Deep [old]', 'beasts', 'Beasts']);
+    expect(['bestiary/deep [OLD]', 'Beasts', 'BESTIARY/New: one', 'nul/x', '../..', ''].map((folder) => folderIn(vault, folder))).toEqual(['Bestiary/Deep [old]', 'Beasts', 'Bestiary/New one', 'nul_/x', '', '']);
+  });
+
   it('creates the folder with those above it', async () => {
     const vault = memoryVault();
     await ensureFolder(vault, 'Books/Deep Dwellers');

@@ -1,7 +1,7 @@
 import type { StoreApi } from 'zustand/vanilla';
 import { bookTag } from './bookTag';
 import type { Atlas } from '../../atlas/atlas';
-import type { NoteVault } from '../noteWriter';
+import { folderIn, type NoteVault } from '../noteWriter';
 import { bookStatblocks, type BoxUnderWay, type CreateMode, type ExtractionState } from '../../extract/extractionState';
 import type { BoxReading } from '../reading/statblockReader';
 import { plainDoubt } from '../doubtKind';
@@ -192,6 +192,7 @@ export class ScanBook {
       if (!this.deps.tokensOnly) await this.adopt();
       const adopted = this.scoped(this.state.draft ?? started);
       const matches = answered ? [] : await lookExisting(this.deps.vault(), tokens, withoutGone(adopted), this.deps.names);
+      this.edit({ type: 'setFolder', folder: folderIn(this.deps.vault(), started.folder) });
       if (signal.aborted || matches.length > 0) {
         this.deps.store.setState({ saving: signal.aborted ? { kind: 'idle' } : { kind: 'asking', matches }, undone: null });
         return;
