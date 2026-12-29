@@ -28,6 +28,7 @@ describe('a stretch as printed', () => {
   const { lines, frames } = beastPage(BEASTS);
   const page = printed(lines);
   const plainly = readSchema(page, frames, noGlyphs);
+  const rowsOf = (...texts: readonly string[]): ReturnType<typeof frameRows> => frameRows([printed(texts.map((text, at) => ({ x: 50, y: 50 + at * 14, runs: [plain(text)] }))).map((line) => wordsOf(line, noGlyphs))]);
 
   it('stands in the note as the lines of the page, in their place, and nothing else changes', () => {
     const read = readSchema(page, frames, noGlyphs, [asPrinted(area(48, 66, 230, 104))]);
@@ -109,9 +110,40 @@ describe('a stretch as printed', () => {
   });
 
   it('puts a line read in the wrong place where the page has it', () => {
-    const rows = frameRows([printed(['Old Tusk', 'Hits nine', 'Moves like the wind', 'Bites hard'].map((text, at) => ({ x: 50, y: 50 + at * 14, runs: [plain(text)] }))).map((line) => wordsOf(line, noGlyphs))]);
+    const rows = rowsOf('Old Tusk', 'Hits nine', 'Moves like the wind', 'Bites hard');
     const drafts = [0, 2, 3, 1].map((row, at): Draft => ({ kind: at === 0 ? 'name' : 'text', label: [], value: [...(rows[row]?.words ?? [])], heading: null }));
     expect(printedBy(drafts, rows, area(48, 62, 230, 74)).map((draft) => textOf(draft.value))).toEqual(['Old Tusk', 'Hits nine', 'Moves like the wind', 'Bites hard']);
+  });
+
+  it('parts a text it is cut from in two, over it and under it', () => {
+    const rows = rowsOf('Old Tusk', 'Gores.', 'Runs at', 'the foe', 'and gores.');
+    const [name = [], label = [], ...text] = rows.map((row) => row.words);
+    const drafts: Draft[] = [{ kind: 'name', label: [], value: [...name], heading: null }, { kind: 'entry', label: [...label], value: text.flat(), heading: null }];
+    expect(printedBy(drafts, rows, area(48, 90, 230, 102)).map((draft) => [draft.kind, textOf([...draft.label, ...draft.value])])).toEqual([['name', 'Old Tusk'], ['entry', 'Gores. Runs at'], ['text', 'the foe'], ['text', 'and gores.']]);
+  });
+
+  it('takes its words out of the cells of a table\u2019s line as well', () => {
+    const rows = rowsOf('Old Tusk', 'Gore 5 12');
+    const [name = [], [label, five, twelve] = []] = rows.map((row) => row.words);
+    if (!label || !five || !twelve) throw new Error('The line is not cut as set.');
+    const drafts: Draft[] = [{ kind: 'name', label: [], value: [...name], heading: null }, { kind: 'entry', label: [label], value: [five, twelve], heading: null, cells: [{ column: [], words: [five] }, { column: [], words: [twelve] }] }];
+    const line = printedBy(drafts, rows, { page: 0, rects: [[twelve.x0, twelve.y0, twelve.x1, twelve.y1]] }).find((draft) => draft.kind === 'entry');
+    expect(line?.cells?.map((cell) => textOf(cell.words))).toEqual(['5', '']);
+  });
+
+  it('has a line two parts of the frame share once', () => {
+    const [rect] = [[48, 48, 230, 100] as const];
+    const twice = framed({ page: 0, rect }, { page: 0, rect: [48, 88, 230, 136] });
+    const read = readSchema(page, [twice, ...frames.slice(1)], noGlyphs, [asPrinted(area(48, 66, 230, 140))]);
+    expect(said(read).filter((line) => line.startsWith('Speed'))).toEqual(['Speed 40 ft.']);
+  });
+
+  it('changes no other statblock, also where its lines told how to read them', () => {
+    // The second beast's speed is doubted as longer than its siblings', which four statblocks are needed to tell.
+    const four = lines.slice(0, 24).map((line, at): Set => (at === 9 ? { ...line, runs: [bold('Speed'), plain('20 ft. on sand and mud alike')] } : line));
+    const [before, after] = [[], [asPrinted(area(48, 66, 230, 104))]].map((marks) => readSchema(printed(four), frames.slice(0, 4), noGlyphs, marks));
+    expect(before?.blocks[1]?.items.find((item) => item.label === 'Speed')?.doubt).toBe('longer than its siblings');
+    expect(after?.blocks[1]).toEqual(before?.blocks[1]);
   });
 
   it('has a word the book breaks at a line\u2019s end whole', () => {

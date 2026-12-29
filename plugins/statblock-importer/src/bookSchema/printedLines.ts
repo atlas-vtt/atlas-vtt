@@ -43,7 +43,7 @@ const CELL_GAP_EM = 1.2;
 const CELL_SPACE = '\u2003';
 const MOST_SPACES = 3;
 
-const isCell = (word: Word, before: Word): boolean => before.hyphen === null && word.x0 - before.x1 > CELL_GAP_EM * Math.min(word.size, before.size);
+const isCell = (word: Word, before: Word): boolean => word.x0 - before.x1 > CELL_GAP_EM * Math.min(word.size, before.size);
 
 /** The words of one printed line, cut where its cells stand apart. */
 export function cellsOf(words: readonly Word[]): Word[][] {
