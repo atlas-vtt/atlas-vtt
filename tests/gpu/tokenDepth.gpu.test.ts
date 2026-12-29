@@ -319,7 +319,7 @@ describe('a token drawn with depth', () => {
     expect(isGreen(view.at(400, 400)(25, 0))).toBe(true);
   });
 
-  it('draws consecutive 3D tokens in one draw call each without program switches between them', async () => {
+  it('draws consecutive 3D tokens in two passes each using only the shared shadow and body programs', async () => {
     for (let i = 0; i < 4; i++) {
       const group = await view.deepToken(`batch-${i}`, look(), isWhole);
       group.position.set(i * 10, 0);
@@ -331,8 +331,8 @@ describe('a token drawn with depth', () => {
     const programs = vi.spyOn(gl, 'useProgram');
     view.at(400, 400);
     try {
-      expect(draws).toHaveBeenCalledTimes(4);
-      expect(programs.mock.calls.length).toBeLessThanOrEqual(1);
+      expect(draws).toHaveBeenCalledTimes(8);
+      expect(new Set(programs.mock.calls.map(([program]) => program)).size).toBeLessThanOrEqual(2);
     } finally {
       draws.mockRestore();
       programs.mockRestore();

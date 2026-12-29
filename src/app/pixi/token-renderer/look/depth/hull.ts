@@ -134,3 +134,44 @@ export function tightHullOf({ radius, artBox, artMask, backBox, ring, clip, over
   for (let i = 0; i < n - 2; i++) indices.set([0, i + 1, i + 2], i * 3);
   return { box, positions: new Float32Array(pos), uvs: new Float32Array(uv), indices };
 }
+
+/**
+ * Cuts a circular hole of `innerRadius` around the origin out of `hull` so the map-shadow mesh skips rasterizing pixels
+ * guaranteed to be covered by an opaque opening. Returns a solid copy when `innerRadius` does not sit strictly inside `hull`.
+ */
+export function annulusOf(hull: TightHull, innerRadius: number): { positions: Float32Array; uvs: Float32Array; indices: Uint32Array } {
+  const n = hull.positions.length / 2;
+  const { x, y, width, height } = hull.box;
+  const clearance = Math.min(-x, x + width, -y, y + height);
+  if (innerRadius <= 0 || n < 3 || clearance <= innerRadius * 1.02) {
+    return { positions: new Float32Array(hull.positions), uvs: new Float32Array(hull.uvs), indices: new Uint32Array(hull.indices) };
+  }
+  for (let i = 0; i < n; i++) {
+    const next = (i + 1) % n;
+    const [ax, ay] = [hull.positions[i * 2]!, hull.positions[i * 2 + 1]!];
+    const [bx, by] = [hull.positions[next * 2]!, hull.positions[next * 2 + 1]!];
+    const edgeLen = Math.hypot(bx - ax, by - ay);
+    if (edgeLen < 1e-6 || Math.abs(ax * by - ay * bx) / edgeLen <= innerRadius * 1.02) {
+      return { positions: new Float32Array(hull.positions), uvs: new Float32Array(hull.uvs), indices: new Uint32Array(hull.indices) };
+    }
+  }
+  const positions = new Float32Array(n * 4);
+  const uvs = new Float32Array(n * 4);
+  positions.set(hull.positions, 0);
+  uvs.set(hull.uvs, 0);
+  for (let i = 0; i < n; i++) {
+    const [ox, oy] = [hull.positions[i * 2]!, hull.positions[i * 2 + 1]!];
+    const scale = innerRadius / Math.hypot(ox, oy);
+    positions[(n + i) * 2] = ox * scale;
+    positions[(n + i) * 2 + 1] = oy * scale;
+    // Negative UV marks inner vertices so the shadow vertex shader leaves them unexpanded.
+    uvs[(n + i) * 2] = -1;
+    uvs[(n + i) * 2 + 1] = -1;
+  }
+  const indices = new Uint32Array(n * 6);
+  for (let i = 0; i < n; i++) {
+    const next = (i + 1) % n;
+    indices.set([i, next, n + next, i, n + next, n + i], i * 6);
+  }
+  return { positions, uvs, indices };
+}

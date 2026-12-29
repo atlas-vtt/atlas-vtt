@@ -1,15 +1,16 @@
-import { Color, GlProgram, Mesh, MeshGeometry, Rectangle, Shader, Texture, UniformGroup, type Container, type Renderer, type TextureSource } from 'pixi.js';
+import { Color, Container, GlProgram, Mesh, MeshGeometry, Rectangle, Shader, Texture, UniformGroup, type Renderer, type TextureSource } from 'pixi.js';
 import type { LookBox, LookClip } from '../../../../tokenLooks/lookLayout';
 import { HIGHP } from '../../../lighting/engine/gpu';
 import type { Placed } from '../composedPictures';
 import { wholeSource } from '../cutMesh';
 import type { DrawnPart } from '../lookParts';
 import { artMaskOf, bodyOf } from './bodyTexture';
-import { DEPTH_FRAGMENT, DEPTH_VERTEX } from './depthShader';
+import { depthFragment, depthVertex } from './depthShader';
 import { eyeOver } from './eye';
-import { tightHullOf } from './hull';
+import { annulusOf, tightHullOf } from './hull';
 import { LAMP_REACH } from './lamps';
 import { LampUniforms } from './lampUniforms';
+import { MAP_SHADOW_FRAGMENT, MAP_SHADOW_VERTEX } from './mapShadowShader';
 import { paintedShade, type PaintedAt } from './paintedShade';
 import { FULL_WIDTH, RELIEF, ROUND } from './relief';
 import type { RingRelief } from './ringRelief';
@@ -39,7 +40,9 @@ const CLEAR_SHARE = 0.84;
 /** Texels a radius the shader's blur levels are counted from (`uLod`). */
 const BLUR_TEXELS = 128;
 
-let program: GlProgram | null = null;
+let singleProgram: GlProgram | null = null;
+let bodyProgram: GlProgram | null = null;
+let shadowProgram: GlProgram | null = null;
 const NO_EYE = new UniformGroup({ uEye: { value: new Float32Array(3), type: 'vec3<f32>' } });
 
 function isShown(view: Container): boolean {
@@ -78,7 +81,6 @@ export function depthPart(parts: DepthParts): DrawnPart {
   };
   const disc = clip && 'radius' in clip ? clip.radius : clip ? 0 : radius;
   const rim = ring?.rim ?? { x: 0, y: 0, radius, meets: radius };
-  program ??= GlProgram.from({ vertex: DEPTH_VERTEX, fragment: DEPTH_FRAGMENT, name: 'atlas-token-depth', preferredFragmentPrecision: HIGHP });
   const source = (texture: Texture | null | undefined): TextureSource => (texture ?? Texture.WHITE).source;
   const none = { x: -radius, y: -radius, width: radius * 2, height: radius * 2 };
   const light = new LampUniforms(radius);
@@ -86,58 +88,90 @@ export function depthPart(parts: DepthParts): DrawnPart {
   const [artShade, ringShade] = [moves ? null : shadeOf(art.texture.source, art.box), ring && !ring.moves ? shadeOf(ring.texture.source, ring.box) : null];
   const hull = tightHullOf({ radius, artBox: art.box, artMask: artMaskOf(art.texture.source, moves), backBox: back?.box ?? null, ring, clip, over });
   const { x, y, width, height } = hull.box;
-  const resources: Record<string, UniformGroup | TextureSource> = {
+  const depthUniforms = new UniformGroup({
+    uRadius: { value: radius, type: 'f32' },
+    uBounds: vector(x / radius, y / radius, (x + width) / radius, (y + height) / radius),
+    uArtBox: scaled(art.box),
+    uBackBox: scaled(back?.box ?? none),
+    uRingBox: scaled(ring?.box ?? none),
+    uArtMap: shadeMap(art.box),
+    uRingMap: shadeMap(ring?.box ?? none),
+    uOpening: vector(0, 0, disc / radius),
+    uShapeBox: scaled(clip && 'box' in clip ? clip.box : none),
+    uClear: { value: ring?.clear ? (rim.radius / radius) * CLEAR_SHARE : 0, type: 'f32' },
+    uMeets: { value: rim.meets / radius, type: 'f32' },
+    uRim: vector(rim.x / radius, rim.y / radius, rim.radius / radius),
+    uArc: vector(over?.at ?? 0, over?.width ?? 0, over?.picture ? (over.painted ? 2 : 1) : 0),
+    uHas: vector(ring ? 1 : 0, back ? 1 : 0, painted?.paper ?? 0),
+    uLod: vector(blurLevel(art.texture, art.box, radius), ring ? blurLevel(ring.texture, ring.box, radius) : 0, moves ? 0.03 : 1),
+    uMapped: vector(artShade ? 1 : 0, ringShade ? 1 : 0),
+    uThick: { value: Math.min(1, art.box.width / radius / FULL_WIDTH, art.box.height / radius / FULL_WIDTH), type: 'f32' },
+    uRelieved: vector(ring?.relief ? 1 : 0, ring?.relief?.gloss ?? 0, ring && ringShade ? roundingOf((disc - rim.radius) / radius) : 0),
+    uPaintedBy: vector(ring?.relief?.painted?.x ?? 0, ring?.relief?.painted?.y ?? 0, ring?.relief?.painted ? 1 : 0),
+    uRingTint: vector(...rgb(ring?.tint ?? 0xffffff)),
+    uBackTint: vector(...rgb(back?.tint ?? 0xffffff)),
+  });
+  const bodySource = bodyOf(art.texture.source, moves);
+  const artShadeSource = artShade ?? source(null);
+  const ringShadeSource = ringShade ?? source(null);
+  const shapeSource = source(shape);
+  const sliceSource = source(over?.picture);
+  const bodyResources: Record<string, UniformGroup | TextureSource> = {
     light: light.group,
-    depth: new UniformGroup({
-      uRadius: { value: radius, type: 'f32' },
-      uBounds: vector(x / radius, y / radius, (x + width) / radius, (y + height) / radius),
-      uArtBox: scaled(art.box),
-      uBackBox: scaled(back?.box ?? none),
-      uRingBox: scaled(ring?.box ?? none),
-      uArtMap: shadeMap(art.box),
-      uRingMap: shadeMap(ring?.box ?? none),
-      uOpening: vector(0, 0, disc / radius),
-      uShapeBox: scaled(clip && 'box' in clip ? clip.box : none),
-      uClear: { value: ring?.clear ? (rim.radius / radius) * CLEAR_SHARE : 0, type: 'f32' },
-      uMeets: { value: rim.meets / radius, type: 'f32' },
-      uRim: vector(rim.x / radius, rim.y / radius, rim.radius / radius),
-      uArc: vector(over?.at ?? 0, over?.width ?? 0, over?.picture ? (over.painted ? 2 : 1) : 0),
-      uHas: vector(ring ? 1 : 0, back ? 1 : 0, painted?.paper ?? 0),
-      uLod: vector(blurLevel(art.texture, art.box, radius), ring ? blurLevel(ring.texture, ring.box, radius) : 0, moves ? 0.03 : 1),
-      uMapped: vector(artShade ? 1 : 0, ringShade ? 1 : 0),
-      uThick: { value: Math.min(1, art.box.width / radius / FULL_WIDTH, art.box.height / radius / FULL_WIDTH), type: 'f32' },
-      uRelieved: vector(ring?.relief ? 1 : 0, ring?.relief?.gloss ?? 0, ring && ringShade ? roundingOf((disc - rim.radius) / radius) : 0),
-      uPaintedBy: vector(ring?.relief?.painted?.x ?? 0, ring?.relief?.painted?.y ?? 0, ring?.relief?.painted ? 1 : 0),
-      uRingTint: vector(...rgb(ring?.tint ?? 0xffffff)),
-      uBackTint: vector(...rgb(back?.tint ?? 0xffffff)),
-    }),
+    depth: depthUniforms,
     // Of no view yet: the first picture it is drawn in gives it that view's eye.
     eye: NO_EYE,
     uArt: source(art.texture),
-    uBody: bodyOf(art.texture.source, moves),
+    uBody: bodySource,
     uBack: source(back?.texture),
     uRing: source(ring?.texture),
     uPainted: painted?.left ?? source(null),
-    uArtShade: artShade ?? source(null),
-    uRingShade: ringShade ?? source(null),
+    uArtShade: artShadeSource,
+    uRingShade: ringShadeSource,
     uRelief: source(ring?.relief?.texture),
-    uShape: source(shape),
-    uSlice: source(over?.picture),
+    uShape: shapeSource,
+    uSlice: sliceSource,
   };
-  const geometry = new MeshGeometry(hull);
-  const shader = new Shader({ glProgram: program, resources });
-  // The art as its texture, so the blend follows how its source stores alpha.
-  const mesh = new Mesh({ geometry, shader, texture: art.texture, label: DEPTH_PART_LABEL, eventMode: 'none' });
-  // A filter over the token (its grey when downed) takes in as much as its shadows may ever reach.
   const far = radius * (LAMP_REACH + 0.45);
-  mesh.boundsArea = new Rectangle(x - far, y - far, width + 2 * far, height + 2 * far);
-  mesh.onRender = (renderer: Renderer) => {
-    const root = mesh.parentRenderGroup?.root;
-    if (!root || !isShown(mesh)) return;
+  const boundsArea = new Rectangle(x - far, y - far, width + 2 * far, height + 2 * far);
+  const canSplit = artShade !== null && (!ring || ringShade !== null);
+  if (!canSplit) {
+    singleProgram ??= GlProgram.from({ vertex: depthVertex(true), fragment: depthFragment(true), name: 'atlas-token-depth', preferredFragmentPrecision: HIGHP });
+    const shader = new Shader({ glProgram: singleProgram, resources: bodyResources });
+    const mesh = new Mesh({ geometry: new MeshGeometry(hull), shader, texture: art.texture, label: DEPTH_PART_LABEL, eventMode: 'none' });
+    mesh.boundsArea = boundsArea;
+    mesh.onRender = (renderer: Renderer) => {
+      const root = mesh.parentRenderGroup?.root;
+      if (!root || !isShown(mesh)) return;
+      const eye = eyeOver(root);
+      eye.look(renderer);
+      if (shader.resources.eye !== eye.group) shader.resources.eye = eye.group;
+      light.follow(mesh);
+    };
+    return { view: mesh, x: 0, y: 0 };
+  }
+  shadowProgram ??= GlProgram.from({ vertex: MAP_SHADOW_VERTEX, fragment: MAP_SHADOW_FRAGMENT, name: 'atlas-token-shadow', preferredFragmentPrecision: HIGHP });
+  bodyProgram ??= GlProgram.from({ vertex: depthVertex(false), fragment: depthFragment(false), name: 'atlas-token-body', preferredFragmentPrecision: HIGHP });
+  const opaqueBack = back !== null && (back.painted !== null || back.texture === Texture.WHITE);
+  const innerRadius = ring && opaqueBack && disc > 0 ? Math.min(disc, rim.radius) * 0.9 : 0;
+  const shadowShader = new Shader({
+    glProgram: shadowProgram,
+    resources: { light: light.group, depth: depthUniforms, eye: NO_EYE, uBody: bodySource, uArtShade: artShadeSource, uRingShade: ringShadeSource, uShape: shapeSource, uSlice: sliceSource },
+  });
+  const bodyShader = new Shader({ glProgram: bodyProgram, resources: bodyResources });
+  const shadowMesh = new Mesh({ geometry: new MeshGeometry(annulusOf(hull, innerRadius)), shader: shadowShader, texture: Texture.WHITE, eventMode: 'none' });
+  const bodyMesh = new Mesh({ geometry: new MeshGeometry(hull), shader: bodyShader, texture: art.texture, eventMode: 'none' });
+  const view = new Container({ label: DEPTH_PART_LABEL, eventMode: 'none', interactiveChildren: false });
+  view.addChild(shadowMesh, bodyMesh);
+  view.boundsArea = boundsArea;
+  view.onRender = (renderer: Renderer) => {
+    const root = view.parentRenderGroup?.root;
+    if (!root || !isShown(view)) return;
     const eye = eyeOver(root);
     eye.look(renderer);
-    if (shader.resources.eye !== eye.group) shader.resources.eye = eye.group;
-    light.follow(mesh);
+    if (shadowShader.resources.eye !== eye.group) shadowShader.resources.eye = eye.group;
+    if (bodyShader.resources.eye !== eye.group) bodyShader.resources.eye = eye.group;
+    light.follow(view);
   };
-  return { view: mesh, x: 0, y: 0 };
+  return { view, x: 0, y: 0 };
 }

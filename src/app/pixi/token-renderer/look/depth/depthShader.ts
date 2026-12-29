@@ -9,7 +9,7 @@ import { MAX_THROWN } from './thrownShadows';
 
 const glsl = (value: number): string => value.toFixed(4);
 
-export const DEPTH_VERTEX = `#version 300 es
+export const depthVertex = (withMapShadow: boolean): string => `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 aPosition;
@@ -54,28 +54,28 @@ void main() {
   vEyeDir = normalize(vec3(-vLean, 1.0));
   vSunDir = normalize(vec3(-vSun, 0.92));
   vRingWhole = uHas.x > 0.5 ? textureLod(uRing, vec2(0.5), 12.0) : vec4(1.0);
-  // Expand the tight hull on each side only as far as parallax, soft edges and thrown shadows reach.
+  // Expand the tight hull on each side only as far as parallax, soft edges and (when drawn together) thrown shadows reach.
   vec2 side = aUV * 2.0 - 1.0;
-  vec2 boxCorner = mix(uBounds.xy, uBounds.zw, aUV);
   bool ringed = uHas.x > 0.5;
-  bool castsArt = !ringed || (uArc.y > 0.0 && uReaching > 0.5);
   vec2 wallLean = ringed ? max(-${glsl(WALL)} * vLean * side, 0.0) : vec2(0.0);
   vec2 artLean = (!ringed || uArc.y > 0.0) ? max(max(${glsl(RELIEF.high)} * vLean * side, ${glsl(RELIEF.low)} * vLean * side), 0.0) + 0.02 : vec2(0.0);
-  vec2 grown = max(artLean, wallLean + (ringed ? 0.16 : 0.12));
+  vec2 grown = max(artLean, wallLean + ${withMapShadow ? '(ringed ? 0.16 : 0.12)' : '0.03'});
   for (int i = 0; i < ${MAX_LAMPS}; i++) vLamps[i] = vec4(uLamps[i].xy * turn, uLamps[i].zw);
+  ${withMapShadow ? `vec2 boxCorner = mix(uBounds.xy, uBounds.zw, aUV);
+  bool castsArt = !ringed || (uArc.y > 0.0 && uReaching > 0.5);` : ''}
   for (int i = 0; i < ${MAX_THROWN}; i++) {
     vThrown[i] = vec4(uThrown[i].xy * turn, uThrown[i].zw);
-    if (vThrown[i].w > 0.0) {
+    ${withMapShadow ? `if (vThrown[i].w > 0.0) {
       if (ringed) grown = max(grown, wallLean + clamp((boxCorner - vThrown[i].xy) * side * (${glsl(-GROUND)} / max(vThrown[i].z, 0.1)), 0.0, ${glsl(LAMP_REACH)}) + 0.16);
       if (castsArt) grown = max(grown, wallLean + clamp((boxCorner - vThrown[i].xy) * side * (${glsl(RELIEF.high - ART_GROUND)} / max(vThrown[i].z - ${glsl(RELIEF.high)}, 0.1)), 0.0, ${glsl(LAMP_REACH + 0.15)}) + 0.16);
-    }
+    }` : ''}
   }
   vec2 at = aPosition + uRadius * grown * side;
   gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(at, 1.0)).xy, 0.0, 1.0);
   vAt = at / uRadius;
 }`;
 
-export const DEPTH_FRAGMENT = `#version 300 es
+export const depthFragment = (withMapShadow: boolean): string => `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 vAt;
@@ -251,7 +251,7 @@ void main() {
       if (ao > 0.0) ao *= 1.0 - smoothstep(-0.06, 0.18, heightAt(deep));
       back.rgb = inShade(back.rgb, lightLeft(deep, ringed ? FLOOR : -WALL, vec2(1.0))) * (1.0 - 0.14 * ao) * (1.0 - 0.22 * corner);
     }
-    float dark = 0.0;
+    ${withMapShadow ? `float dark = 0.0;
     if (back.a * hole < 0.996) {
       // The map lies as deep as the ring is high.
       vec2 ground = vAt + (ringed ? WALL : 0.0) * vLean;
@@ -268,7 +268,7 @@ void main() {
       }
       if (ringed) dark = max(dark, 0.36 * ringPair.y);
     }
-    below = over(back * hole, vec4(0.0, 0.0, 0.0, dark));
+    below = over(back * hole, vec4(0.0, 0.0, 0.0, dark));` : 'below = back * hole;'}
   }
 
   if (!ringed) {
