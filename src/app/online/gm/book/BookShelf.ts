@@ -16,6 +16,8 @@ export interface BookSource {
   onChange?(listener: (change: BookChange) => void): () => void;
   /** Writes every change that still waits; a source without it lets none wait. */
   flush?(): void;
+  /** Save a note or scene before the book remembers the write into it. */
+  beforeSave?(file: object | string, save: () => Promise<void>): void;
   /** Settles once every change it was handed is on disk; a source without it holds them there at once. */
   written?(): Promise<void>;
 }
@@ -59,6 +61,10 @@ export class BookShelf {
   /** Only a source that cannot take the book holds a waiting write back. */
   keeps(characterId: string): boolean {
     return characterId.startsWith(UNPLACED_PREFIX) || this.source.keeps?.(characterId) !== false;
+  }
+
+  beforeSave(file: object | string, save: () => Promise<void>): void {
+    this.source.beforeSave?.(file, save);
   }
 
   /** Writes down now every change kept, and settles once it is on disk. */

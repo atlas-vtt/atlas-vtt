@@ -174,7 +174,7 @@ export class PartySync {
 
   /** Writes what waits for the file now; settles once it is on disk. */
   flush(): Promise<void> {
-    if (this.campaignId !== null) this.writePending(this.campaignId);
+    this.startSave();
     return this.deps.characters.flush();
   }
 

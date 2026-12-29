@@ -31,6 +31,8 @@ export interface BookChange {
  */
 export class CampaignBookSource implements FlushableBookSource {
   private failed = false;
+  private readonly first = new Map<object | string, () => Promise<void>>();
+  private saving: Promise<void> | null = null;
   private readonly pending = new Map<string, StoredBook>();
   private readonly listeners = new Set<(change: BookChange) => void>();
   private timer: { readonly on: Timers; readonly id: number } | null = null;
@@ -77,10 +79,35 @@ export class CampaignBookSource implements FlushableBookSource {
     return () => void this.listeners.delete(listener);
   }
 
+  beforeSave(file: object | string, save: () => Promise<void>): void {
+    this.first.set(file, save);
+  }
+
+  /** A receipt on disk must never get ahead of the file that holds the change, even on a timer or an unload. */
+  private async saveFiles(): Promise<void> {
+    try {
+      while (this.first.size) {
+        const batch = [...this.first];
+        await Promise.all(batch.map(([, save]) => save()));
+        for (const [file, save] of batch) if (this.first.get(file) === save) this.first.delete(file);
+      }
+    } catch {
+      this.failed = true;
+      return;
+    } finally {
+      this.saving = null;
+    }
+    this.flush();
+  }
+
   flush(): void {
     this.timer?.on.clearTimer(this.timer.id);
     this.timer = null;
-    if (this.pending.size === 0) return;
+    if (this.pending.size === 0 || this.saving) return;
+    if (this.first.size) {
+      this.saving = this.saveFiles();
+      return;
+    }
     const waiting = [...this.pending];
     // A later save includes everything still on its way, so it can also repair a failed one.
     const saved = (ok: boolean): void => {
@@ -92,7 +119,8 @@ export class CampaignBookSource implements FlushableBookSource {
   }
 
   async written(): Promise<void> {
-    this.flush();
+    if (this.timer !== null || this.failed) this.flush();
+    if (this.saving) await this.saving;
     await this.books.flush();
     if (this.failed) throw new Error('The campaign books could not be saved.');
   }
@@ -183,6 +211,10 @@ export class BoundBookSource implements FlushableBookSource {
 
   keeps(characterId: string): boolean {
     return this.bound !== null && (this.bound.keeps?.(characterId) ?? true);
+  }
+
+  beforeSave(file: object | string, save: () => Promise<void>): void {
+    this.bound?.beforeSave?.(file, save);
   }
 
   flush(): void {
