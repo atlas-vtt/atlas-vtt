@@ -87,6 +87,13 @@ describe('lines that repeat inside a text', () => {
     expect(keptInFlow(page, [false, true, true, true, true, true], 800)).toEqual([false, true, true, false, false, false]);
   });
 
+  it('are kept where they stand a little further in, or centred under the others', () => {
+    const wide = (x0: number, x1: number, y: number): { readonly bbox: readonly [number, number, number, number] } => ({ bbox: [x0, y, x1, y + 10] });
+    expect(keptInFlow([wide(60, 240, 160), wide(64, 180, 172), wide(68, 200, 184)], [false, true, true], 800)).toEqual([false, true, true]);
+    expect(keptInFlow([wide(60, 240, 160), wide(120, 180, 172)], [false, true], 800)).toEqual([false, true]);
+    expect(keptInFlow([wide(60, 240, 160), wide(100, 400, 172)], [false, true], 800)).toEqual([false, false]);
+  });
+
   it('are none where the stack repeats as a whole, or stands at the foot of the page', () => {
     expect(keptInFlow([line(40, 400), line(40, 412), line(40, 770), line(40, 782)], [true, true, false, true], 800)).toEqual([false, false, false, false]);
   });

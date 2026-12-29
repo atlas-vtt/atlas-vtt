@@ -147,11 +147,19 @@ export function isRepeating(place: LinePlace, repeating: readonly RepeatingLine[
   return repeating.some((line) => near(line, place) && matches(line, place));
 }
 
-/** Right over or under each other, beginning at one edge. */
+/** Lines of one text begin at one edge, a line of words also a little further in, or share their middle: in shares of their height. */
+const SAME = 0.1;
+const INDENT = 0.6;
+/** Wider than high: neither a sign alone nor print turned on its side. */
+const isLine = ({ bbox: [x0, y0, x1, y1] }: PlacedLine): boolean => x1 - x0 > y1 - y0;
+
+/** Right over or under each other, in one text. */
 function stacked(a: PlacedLine, b: PlacedLine): boolean {
   const height = Math.max(1, Math.min(a.bbox[3] - a.bbox[1], b.bbox[3] - b.bbox[1]));
   const apart = Math.abs(a.bbox[1] + a.bbox[3] - b.bbox[1] - b.bbox[3]) / 2;
-  return Math.abs(a.bbox[0] - b.bbox[0]) <= 0.1 * height && apart > 0.5 * height && Math.max(a.bbox[1] - b.bbox[3], b.bbox[1] - a.bbox[3]) <= height;
+  const further = Math.abs(a.bbox[0] - b.bbox[0]);
+  const aligned = further <= SAME * height || (isLine(a) && isLine(b) && (further <= INDENT * height || Math.abs(a.bbox[0] + a.bbox[2] - b.bbox[0] - b.bbox[2]) / 2 <= SAME * height));
+  return aligned && apart > 0.5 * height && Math.max(a.bbox[1] - b.bbox[3], b.bbox[1] - a.bbox[3]) <= height;
 }
 
 /**
