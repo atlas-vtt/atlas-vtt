@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import { AssetService, type TokenAsset } from '../../../src/app/services/AssetService';
+import { RingLibrary } from '../../../src/app/services/rings/RingLibrary';
 import { madeForLook } from '../../../src/app/services/assetImageFiles';
 import { saveTokenPreviews } from '../../../src/app/packages/components/asset-manager/token-creator/saveTokenPreviews';
 import type { TokenPreview } from '../../../src/app/packages/components/asset-manager/token-creator/types';
@@ -160,6 +161,41 @@ describe('an edited token\'s vellum at save', () => {
     expect(vellum.render).not.toHaveBeenCalled();
     expect(withVellum.written).toEqual([]);
     expect(withVellum.token.look).toEqual({ ring: 'atlas:iron', background: STORED });
+  });
+
+  it('keeps stored vellum when switching between built-in rings, and remakes it for an own ring with another opening', async () => {
+    const builtIn = await edited({ look: { ring: 'atlas:iron', background: STORED } }, { look: { ring: 'atlas:oak', background: STORED } });
+    expect(vellum.render).not.toHaveBeenCalled();
+    expect(builtIn.written).toEqual([]);
+    expect(builtIn.token.look).toEqual({ ring: 'atlas:oak', background: STORED });
+
+    const ringId = 'ring_shield';
+    const ring = { format: 1, id: ringId, name: 'Shield', tags: [], picture: `${ringId}.webp`, opening: { x: 0, y: 0, radius: 0.7 }, span: 1.2, colouring: 'recolour' };
+    const { app, files } = createInMemoryApp({
+      files: {
+        [`atlas-vtt/rings/${ringId}.json`]: JSON.stringify(ring),
+        [`atlas-vtt/rings/${ringId}.webp`]: 'r',
+        'atlas-vtt/assets/imp.png': '3',
+      },
+    });
+    app.workspace.trigger = vi.fn();
+    app.vault.createBinary = vi.fn(async (path: string, data: ArrayBuffer) => { files.set(path, new Uint8Array(data).join(',')); return new TFile(path); });
+    const library = RingLibrary.forApp(app);
+    await library.load();
+    try {
+      const assetService = AssetService.getInstance(app);
+      const beforeLook = { ring: 'atlas:iron', background: STORED };
+      const stored = await assetService.addTokenAsset({ name: 'Imp', imagePath: 'atlas-vtt/assets/imp.png', tags: [], collection: 'Default', showRing: true, look: beforeLook });
+      const preview: TokenPreview = {
+        ...card('Imp', { ring: ringId, background: STORED }), id: stored.id, file: null, previewUrl: 'app://imp', ...cropReset({ file: null, storedRing: true }, true), showRing: true, storedRing: true, hadVellumRing: true,
+      };
+      await saveTokenPreviews({ app, assetService, mode: 'token', previews: [preview], collection: 'Default', tags: [], waitForOptimized: async () => converted, editTokens: [{ id: stored.id, name: 'Imp', imageUrl: 'app://imp', imagePath: stored.imagePath, tags: [], showRing: true, look: beforeLook }] });
+      const after = (await assetService.getAssetById(stored.id)) as TokenAsset;
+      expect(vellum.render).toHaveBeenCalledTimes(1);
+      expect((after.look?.background as { picture: string }).picture).not.toBe(STORED.picture);
+    } finally {
+      library.destroy();
+    }
   });
 
   it('keeps None after saving, opening again and changing the ring', async () => {

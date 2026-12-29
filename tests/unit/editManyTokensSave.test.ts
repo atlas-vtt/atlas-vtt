@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import { AssetService, type TokenAsset } from '../../src/app/services/AssetService';
 import { saveTokenPreviews } from '../../src/app/packages/components/asset-manager/token-creator/saveTokenPreviews';
-import { previewFromEdit } from '../../src/app/packages/components/asset-manager/token-creator/previewItems';
+import { previewFromEdit, updatedPreview } from '../../src/app/packages/components/asset-manager/token-creator/previewItems';
 import type { EditTokenInput, TokenPreview } from '../../src/app/packages/components/asset-manager/token-creator/types';
 import { cardRing, ringDefaultsOf } from '../../src/app/ringPanel/cardFrame';
 import { holdPicture, keepHeld, releaseHeld } from '../../src/app/ringPanel/heldPictures';
@@ -45,7 +45,7 @@ async function threeOpened() {
   const onSaved = vi.fn();
   const save = (previews: TokenPreview[], collection = 'Default') => saveTokenPreviews({ app, assetService, mode: 'token', previews, collection, tags: [], editTokens, onSaved, waitForOptimized: async () => undefined });
   const tokens = async (): Promise<TokenAsset[]> => Promise.all(editTokens.map(async ({ id }) => (await assetService.getAssetById(id)) as TokenAsset));
-  return { assetService, cards, files, save, tokens, onSaved };
+  return { app, assetService, cards, files, save, tokens, onSaved };
 }
 
 it('saves every edited token from its own card, whatever order the cards are in', async () => {
@@ -161,4 +161,51 @@ it('follows a picture renamed while its token was open', async () => {
   await assetService.updateAsset(cards[0]!.id, { imagePath: 'atlas-vtt/assets/moved.webp' });
   expect(await save([{ ...cards[0]!, name: 'Orc chief' }])).toBe(1);
   expect((await tokens())[0]).toMatchObject({ name: 'Orc chief', imagePath: 'atlas-vtt/assets/moved.webp' });
+});
+
+it('writes each changed token\'s record once rather than twice, and skips library refresh when nothing changed', async () => {
+  const { app, assetService, cards, save } = await threeOpened();
+  const trigger = vi.mocked(app.workspace.trigger);
+  trigger.mockClear();
+  const update = vi.spyOn(assetService, 'updateAsset');
+
+  expect(await save(cards)).toBe(3);
+  expect(update).not.toHaveBeenCalled();
+  expect(trigger).not.toHaveBeenCalledWith('atlas-vtt:refresh-assets');
+
+  const oak = { ring: 'atlas:oak' };
+  expect(await save(cards.map((card) => ({ ...card, look: oak })))).toBe(3);
+  expect(update).toHaveBeenCalledTimes(3);
+  expect(trigger).toHaveBeenCalledWith('atlas-vtt:refresh-assets');
+});
+
+it('syncs flipped ring switches to closed map files once per map file across all edited tokens', async () => {
+  const { app, cards, files, save } = await threeOpened();
+  const mapPath = 'atlas-vtt/maps/dungeon.atlasmap';
+  const mapTokens = Object.fromEntries(cards.map((card, index) => [`p${index}`, { id: `p${index}`, assetId: card.id, imagePath: card.artPath, showRing: true }]));
+  files.set(mapPath, JSON.stringify({ version: 4, state: { objects: { tokens: mapTokens } } }));
+  const process = vi.spyOn(app.vault, 'process');
+  const framed = (card: TokenPreview): boolean => cardRing(card, ringDefaultsOf(app)) !== null;
+
+  expect(await save(cards.map((card) => updatedPreview(card, { look: { ring: null }, showRing: false }, framed)))).toBe(3);
+  const mapProcesses = process.mock.calls.filter(([file]) => file.path === mapPath);
+  expect(mapProcesses).toHaveLength(1);
+  const updated = JSON.parse(files.get(mapPath)!) as { state: { objects: { tokens: Record<string, { showRing?: boolean }> } } };
+  expect(Object.values(updated.state.objects.tokens).map((token) => token.showRing)).toEqual([false, false, false]);
+});
+
+it('skips reading scenes when an edit gives up no look picture', async () => {
+  const { app, assetService, cards, files, save } = await threeOpened();
+  const bgPath = `atlas-vtt/assets/${lookPictureName('orc', 'webp')}`;
+  files.set(bgPath, 'bg');
+  await assetService.updateAsset(cards[0]!.id, { look: { background: { picture: bgPath } } });
+  const mapPath = 'atlas-vtt/maps/crypt.atlasmap';
+  files.set(mapPath, JSON.stringify({ version: 4, state: { objects: { tokens: {} } } }));
+  await assetService.addAsset({ type: 'scene', name: 'Crypt', tags: [], collection: 'Default', data: { mapPath } });
+  const read = vi.spyOn(app.vault, 'read');
+  read.mockClear();
+
+  const updatedCard: TokenPreview = { ...cards[0]!, name: 'Orc boss', look: { background: { picture: bgPath } } };
+  expect(await save([updatedCard])).toBe(1);
+  expect(read.mock.calls.filter(([file]) => file.path === mapPath)).toHaveLength(0);
 });

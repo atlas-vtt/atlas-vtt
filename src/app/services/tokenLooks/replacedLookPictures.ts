@@ -22,9 +22,12 @@ export async function trashLookPicturesOf(app: App, assetService: AssetService, 
   if (replaced.length === 0) return;
   const remaining = await assetService.getAssets();
   const owned = tokenArtwork(remaining);
+  // Skip scanning scenes and snapshots when every look picture is still owned by a library token (e.g. renames, tags, colour).
+  const candidates = replaced.filter((path) => !owned.has(path));
+  if (candidates.length === 0) return;
   const inUse = await lookPicturesInUse(app, assetService, { records: [...before], remaining, keptArt: new Set() });
-  const files = replaced.flatMap((path) => {
-    const file = owned.has(path) || inUse(path) ? null : app.vault.getAbstractFileByPath(path);
+  const files = candidates.flatMap((path) => {
+    const file = inUse(path) ? null : app.vault.getAbstractFileByPath(path);
     return file instanceof TFile ? [file] : [];
   });
   await trashVaultItems(app, files, (file, error) => {

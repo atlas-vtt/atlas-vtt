@@ -94,8 +94,8 @@ export function useCreatorSave({ app, assetService, libraryFailed, mode, collect
         if (!(error instanceof AssetRegistrationUncertainError)) throw error;
         return registered + await settle();
       });
-      // `saveTokenPreviews` already triggers REFRESH_ASSETS when it registers new assets; trigger here for edits or newly settled drafts.
-      if (saved > (editTokens ? 0 : registered)) app.workspace.trigger(REFRESH_ASSETS);
+      // `saveTokenPreviews` / `saveEditedPreviews` already trigger REFRESH_ASSETS when anything changed; trigger here only for newly settled drafts.
+      if (!editTokens && saved > registered) app.workspace.trigger(REFRESH_ASSETS);
       // A save its creator's close stopped closes nothing: the creator open by now is another one.
       if (signal.aborted) return;
       if (saved === total) {

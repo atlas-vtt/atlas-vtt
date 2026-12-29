@@ -6,6 +6,7 @@ import type { PortraitLook } from '../../tokenLooks/portraitLayout';
 import type { PictureRef, ShownLook, ShownRing } from '../../tokenLooks/shownLook';
 import { useArtReadings, type ArtReading, type ArtSource } from './artReadings';
 import { KeptJobs } from './keptJobs';
+import { vellumBoxOf } from './liveVellum';
 import { QUICK_VELLUM, vellumPicture, type VellumOrder } from './makeVellum';
 import { letGoOfUrl, useShownUrls } from './shownUrls';
 import { vellumShows, vellumShowsBehind } from './vellumShows';
@@ -91,9 +92,9 @@ function useQuickVellum(quick: QuickKey | null, order: VellumOrder | null, auto:
 /** What makes a card's quick vellum the same picture: its art, its place, the ring's opening, the colour. */
 function cardVellumKey(url: string, seed: string, choice: CardVellumChoice, shown: ShownLook): QuickKey {
   const { ring, art } = shown;
-  const of = JSON.stringify([url, seed]);
   const colour = JSON.stringify([choice.vellum, choice.auto]);
-  return { art: of, colour, key: JSON.stringify([of, colour, art.scale, art.x, art.y, ring && [ring.id, ring.builtIn, ring.opening, ring.span, ring.aspect, ring.shape]]) };
+  // `art` tracks the art URL alone so typing a name (changing `seed`) debounces the repaint without blinking vellum away.
+  return { art: url, colour, key: JSON.stringify([url, seed, colour, art.scale, art.x, art.y, vellumBoxOf(ring)]) };
 }
 
 /** The vellum a card shows: one chosen, or one that comes by itself (`auto`), which shows only behind art that leaves enough of it clear. */

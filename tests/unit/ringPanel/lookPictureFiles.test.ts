@@ -114,13 +114,7 @@ describe('an edit of a library token', () => {
     const b = await bench();
     const { Goblin } = await create(b, [card('Goblin')]);
     const before = assetFiles(b);
-    const update = b.assets.updateAsset.bind(b.assets);
-    let calls = 0;
-    vi.spyOn(b.assets, 'updateAsset').mockImplementation(async (...args) => {
-      // The record's name goes through; the look, after the picture was stored, fails.
-      if (++calls === 2) throw new Error('The index could not be written');
-      return update(...args);
-    });
+    vi.spyOn(b.assets, 'updateAsset').mockRejectedValueOnce(new Error('The index could not be written'));
 
     await expect(edit(b, Goblin!, { look: { ...Goblin!.look, background: { picture: held('cave') } } })).rejects.toThrow('could not be written');
 

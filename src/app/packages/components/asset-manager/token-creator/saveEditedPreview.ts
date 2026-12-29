@@ -10,7 +10,8 @@ import { prepareSaveImage, type SaveImageContext } from './prepareSaveImages';
 import { storedImageFile } from './storedTokenImage';
 import type { EditTokenInput, TokenPreview } from './types';
 import { t } from '../../../../i18n';
-import { storeLibraryTokenLook } from '../../../../services/tokenRingSync';
+import type { TokenRingSwitch } from '../../../../services/tokenRingSync';
+import { ringDefaultsOf } from '../../../../ringPanel/cardFrame';
 import { ringSwitch } from '../../../../ringPanel/ringPanelModel';
 import { convertWholeArt } from '../../../../ringPanel/wholeArt';
 import { cardArt } from '../../../../ringPanel/cardArt';
@@ -34,6 +35,10 @@ export interface EditedPreviewSave extends SaveImageContext {
   /** Look pictures the save wrote, and the tokens as they were before it: whose they are is settled once every record is stored. */
   written: string[];
   replaced: TokenAsset[];
+  /** Tokens whose ring switch flipped, synced to placed copies together once every record is stored. */
+  ringSwitches: TokenRingSwitch[];
+  /** Told of every record that was changed. */
+  onChanged: () => void;
   /** Stores the pictures the panel held for this save's looks. */
   held: HeldPictureStore;
   /** Runs what replaces files and records after that of the previews before it. */
@@ -156,7 +161,7 @@ async function editedLook(save: EditedPreviewSave, cropped: boolean, art: Edited
 export async function saveEditedPreview(save: EditedPreviewSave): Promise<boolean> {
   const { app, assetService, thumbnails, editToken, preview, tags, mode } = save;
   const cropped = cropsStoredImage(preview, editToken, save.framed);
-  const vellum = mode === 'token' ? await editedVellumPlan(app, preview, save.framed, vellumChanged(preview, editToken, cropped)) : null;
+  const vellum = mode === 'token' ? await editedVellumPlan(app, preview, save.framed, vellumChanged(preview, editToken, cropped, ringDefaultsOf(app))) : null;
   // A token only opened beside others keeps its record, and the time it was changed.
   if (!vellum && !cropped && asOpened(preview, editToken)) return true;
   // One order: the art is read and converted, the look worked out from it as it will be stored, everything written,
@@ -167,15 +172,18 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<boolea
   /** Names the edit in the asset's record, with the art that replaced its own; returns the thumbnail it named before. */
   const record = async (replaced?: StoredArt): Promise<string | undefined> => {
     const before = await assetService.getAssetById(editToken.id);
+    const beforeToken = before?.type === 'token' ? before : null;
+    const showRing = mode === 'token' ? ringSwitch(look, preview.showRing) : undefined;
     await assetService.updateAsset(editToken.id, {
       name: preview.name, size: preview.size, tags: preview.tags ?? tags,
       // Left out where it stays: the file may have been renamed since the card was opened, and the record followed it.
       ...(replaced && { imagePath: replaced.imagePath, thumbnailPath: replaced.thumbnailPath }),
+      ...(mode === 'token' && { ...(look !== beforeToken?.look && { look }), showRing }),
     });
-    if (mode === 'token') {
-      // Through the ring sync, which keeps the switch older versions read true on the token and its copies on maps.
-      await storeLibraryTokenLook(app, { id: editToken.id, imagePath: replaced?.imagePath ?? editToken.imagePath ?? editToken.imageUrl }, look, ringSwitch(look, preview.showRing));
-      if (before?.type === 'token') save.replaced.push(before);
+    save.onChanged();
+    if (mode === 'token' && showRing !== undefined) {
+      if ((beforeToken?.showRing !== false) !== showRing) save.ringSwitches.push({ id: editToken.id, showRing });
+      if (beforeToken) save.replaced.push(beforeToken);
     }
     return before?.type === 'token' || before?.type === 'map' ? before.thumbnailPath : undefined;
   };

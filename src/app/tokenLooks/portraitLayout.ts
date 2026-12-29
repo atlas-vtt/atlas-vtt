@@ -199,7 +199,9 @@ export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | 
     } else if (part.part === 'ring' && ring) {
       const box = inset(part.box, view);
       if (box !== '0% 0% 0% 0%') style['--atlas-look-ring'] = box;
-      const url = ring.id === IRON_RING_ID ? null : pictureUrl(ring.picture);
+      // The stylesheet draws iron from a data URI of 75 KB, read again whenever its ring restyles: a card that is
+      // zoomed restyles at every step, so there iron goes by its address too.
+      const url = ring.id === IRON_RING_ID && !ghost ? null : pictureUrl(ring.picture);
       if (url !== null) style['--atlas-look-ring-image'] = cssUrl(url);
       if (shown.colour !== null && ring.recolours) {
         ringColour = shown.colour;
