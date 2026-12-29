@@ -4,7 +4,7 @@ import type { PdfFileInput } from '../source/pdfByteSource';
 import type { ImageDraw, PdfDocInfo, PdfLayer } from '../source/pdfTypes';
 import type { ReaderPage } from '../read/readerTypes';
 import type { RawIndexPage } from '../read/headingDetect';
-import type { BookTeaching } from '../teach/bookTeaching';
+import type { TeachingStep } from '../teach/bookTeaching';
 import type { TextBookReading, TextBookRequest, TextStep } from '../textReader/readTextBook';
 import type { TextTeaching } from '../textReader/teach/teachBook';
 
@@ -43,7 +43,7 @@ export type WorkerRequest =
    * What `teaching` taught of the book, on the lines its last reading by text laid out (laid out again first, step by
    * step, where the worker holds none).
    */
-  | ({ readonly method: 'teach-text'; readonly teaching: BookTeaching } & TextBookRequest)
+  | ({ readonly method: 'teach-text'; readonly teaching: TeachingStep } & TextBookRequest)
   /** A scanned page's text layer, hidden text included, as lines of words in page points. */
   | { readonly method: 'scan-layer'; readonly page: number }
   /** What the book's reader draws over a page. */

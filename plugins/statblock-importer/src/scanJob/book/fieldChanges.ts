@@ -13,6 +13,7 @@ export function sameValue(a: FieldValue | undefined, b: FieldValue | undefined):
 
 /** The keys whose values the user changed since the reading. */
 export function changedKeys(statblock: { readonly read: StatblockFields; readonly fields: StatblockFields }): string[] {
+  if (statblock.read === statblock.fields) return [];
   const keys = new Set([...Object.keys(statblock.read), ...Object.keys(statblock.fields)]);
   return [...keys].filter((key) => !sameValue(statblock.fields[key], statblock.read[key]));
 }

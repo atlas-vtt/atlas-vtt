@@ -84,7 +84,7 @@ describe('the screen of a book read by its own print', () => {
     const [hits] = screen.host.querySelectorAll<HTMLInputElement>('.asi-number-row__value');
     if (hits) await type(screen, hits, '30');
     expect(screen.draft().statblocks.map(({ fields }) => fields.hp)).toEqual([30, 13, 4, 18, 22]);
-    expect(screen.extraction.teacher?.taught?.teaching.corrections ?? []).toEqual([]);
+    expect(screen.extraction.teacher?.taught?.corrections ?? []).toEqual([]);
   });
 
   it('puts the question away with Escape, saying nothing of the words', async () => {
@@ -93,6 +93,6 @@ describe('the screen of a book read by its own print', () => {
     await mark(screen, screen.named('Cave Crab').id, wordsAt(book, LINES + 3, '20 ft.'));
     expect(choices(screen)).toHaveLength(4);
     expect(await screen.key('Escape')).toBe(true);
-    expect([choices(screen), screen.extraction.teacher?.taught?.teaching.corrections ?? []]).toEqual([[], []]);
+    expect([choices(screen), screen.extraction.teacher?.taught?.corrections ?? []]).toEqual([[], []]);
   });
 });

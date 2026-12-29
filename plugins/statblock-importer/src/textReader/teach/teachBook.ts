@@ -10,6 +10,7 @@ import { bookTemplate, textStatblock } from '../textStatblocks';
 import type { BoxAnswer, BoxedStatblock, BoxLearner, BoxLearning, Candidate } from './boxes/boxTypes';
 import { bestRecord, learnFromBoxes } from './boxes/learnFromBoxes';
 import { recordStatblock, sameGround, SAME_GROUND, statblockOverlap } from './boxes/recordParts';
+import { withHeldBoxes, type HeldStatblock } from './heldStatblocks';
 import type { TeachingBook } from './teachingBook';
 import { learnFromFixes } from './fixes/learnFromFixes';
 import { applyFixes, fixBook } from './fixes/fixStep';
@@ -69,6 +70,8 @@ export interface StepTeaching {
   readonly boxes: readonly BoxedStatblock[];
   readonly answers: readonly BoxAnswer[];
   readonly fixes?: readonly FieldFix[];
+  /** The statblocks of the draft that keep their id and frame whatever is read. */
+  readonly held?: readonly HeldStatblock[];
 }
 
 /** The learners a step is taught with: the product's own unless a measurement hands in others to compare them with. */
@@ -120,5 +123,5 @@ export function teachBook(taught: TeachingBook, teaching: StepTeaching, profiles
     const shown = statblocks[index];
     return shown ? [{ frame: candidate, record, result, shown }] : [];
   }), fixes, fixing.kind, learnt.ruled);
-  return { learning, fixes: outcomes, values, read: { template, statblocks } };
+  return { learning, fixes: outcomes, values, read: { template, statblocks: withHeldBoxes(statblocks, learning.candidates, teaching.boxes, teaching.held ?? []) } };
 }

@@ -3,7 +3,7 @@ import type { FieldValue, TemplateField } from '../../../atlasModel/statblocks/m
 import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
 import type { DraftAction } from '../../../scanJob/book/draftReducer';
 import { flagsOn, shownDoubts } from '../../../scanJob/book/doubts';
-import { sameValue } from '../../../scanJob/book/fieldChanges';
+import { changedKeys } from '../../../scanJob/book/fieldChanges';
 import { boxesOf } from '../../../scanJob/book/ground';
 import type { StatblockFields } from '../../../scanJob/scanJobTypes';
 import type { BookWork } from '../../../book/bookWork';
@@ -12,15 +12,15 @@ import { typedRead, typedValue } from '../../../textReader/teach/fixes/fixedValu
 import { useBookWork, useOwnPrint, useTeaches } from '../useExtraction';
 import { useBookView } from './BookContext';
 import { ownActions, type OwnActions } from './ownActions';
-import { insideStatblock, onlyPlace, withoutLabel, type Pointed } from './pointWords';
+import { insideStatblock, withoutLabel, type Pointed } from './pointWords';
 import { templateFields } from './useTemplateFields';
 import type { FollowUp } from './viewerState';
 
 /**
- * What the user does to check and fix a statblock's values, as the book takes it. On a book with
- * text each is taught (`BookTeacher`), so a fix may reach every statblock of the kind; on a book of
- * scanned pages it changes that one value. A pointing the page cannot settle by itself (no text
- * there, words outside the statblock, words that read badly) asks on the value's card.
+ * What the user does to check and fix a statblock's values, as the book takes it. A value typed is that statblock's
+ * alone. One pointed at on the page of a book that is taught, or found right, is taught (`BookTeacher`), so it may reach
+ * every statblock of the kind. A pointing the page cannot settle by itself (no text there, words outside the statblock,
+ * words that read badly) asks on the value's card.
  */
 
 /** How the words a drag took fit the value: none taken, outside the statblock, unfit for the field, or fit. */
@@ -33,25 +33,13 @@ export function pointFit(pointed: Pointed, statblock: Pick<DraftStatblock, 'page
   return 'fits';
 }
 
-/**
- * The fix a value changed in the sheet teaches: a value cleared holds nothing; text standing exactly once among the
- * statblock's own words is the place it was printed; other text is typed. A value of another shape teaches nothing.
- */
-export function editedFix(statblock: DraftStatblock, key: string, value: FieldValue | undefined, place: (text: string) => Pointed | null): FixValue | null {
-  if (value === undefined || value === '') return { kind: 'none' };
-  if (typeof value !== 'string' && typeof value !== 'number') return null;
-  const text = String(value).trim();
-  const found = place(text);
-  return found ? { kind: 'region', words: found.words } : { kind: 'typed', text };
-}
-
 export interface FixActions {
   right(statblock: DraftStatblock, key: string): void;
   empty(statblock: DraftStatblock, key: string): void;
+  /** The value typed, which is this statblock's alone; words of the page that fit no field teach nothing either. */
   typed(statblock: DraftStatblock, key: string, text: string): void;
   /**
-   * Words taken on the page; what it could not settle comes back as the card's follow-up. Words unfit for the field teach
-   * no rule and set nothing: the value typed over them on the card is the fix (`typed`).
+   * Words taken on the page; what it could not settle comes back as the card's follow-up.
    */
   pointed(statblock: DraftStatblock, key: string, pointed: Pointed): FollowUp | null;
   /** The words taken outside the statblock become a part of it, then its value. */
@@ -77,7 +65,7 @@ export function useOwnActions(): OwnActions | null {
 
 export function useFixActions(): FixActions {
   const work = useBookWork();
-  const { words, dispatch } = useBookView();
+  const { dispatch } = useBookView();
   const teaches = useTeaches();
   const own = useOwnActions();
   return useMemo((): FixActions => {
@@ -85,18 +73,11 @@ export function useFixActions(): FixActions {
     const teacher = teaches ? work.teacher : null;
     const fix = (statblock: DraftStatblock, key: string, value: FixValue): FieldFix => ({ statblock: boxesOf(statblock), key, value });
     const edit = (action: DraftAction): void => work.book.edit(action);
-    /** On a book of scanned pages nothing teaches yet: a fix sets that value only, and the line says so. */
+    /** A value typed or taken away is that statblock's alone; on a book that is not taught, where no fix is anything else, the line says so. */
     const setHere = (statblock: DraftStatblock, key: string, value: FieldValue | undefined): void => {
+      answered(statblock, key);
       edit({ type: 'setField', id: statblock.id, key, value });
-      dispatch({ type: 'fixedHere', statblockId: statblock.id, key });
-    };
-    /** Teaching over the scan reader's reading keeps its statblocks, which a step may not find: the fix sets its own value too. */
-    const teach = (statblock: DraftStatblock, key: string, value: FixValue, own: () => FieldValue | undefined): void => {
-      if (!teacher) return;
-      work.history?.step({ page: statblock.page, statblockId: statblock.id }, () => {
-        edit({ type: 'workedOn', id: statblock.id });
-        void teacher.fix(fix(statblock, key, value), work.teachesOverScan ? { id: statblock.id, key, value: own() } : undefined);
-      });
+      if (!teacher) dispatch({ type: 'fixedHere', statblockId: statblock.id, key });
     };
     const typedHere = (statblock: DraftStatblock, key: string, text: string): FieldValue => typedValue(fieldOf(work, statblock, key), text) ?? text;
     const inOneStep = (statblock: DraftStatblock, run: () => void): void => {
@@ -114,16 +95,8 @@ export function useFixActions(): FixActions {
           if (flags.length > 0) edit({ type: 'acceptDoubts', id: statblock.id, flags });
         });
       },
-      empty: (statblock, key) => {
-        answered(statblock, key);
-        if (teacher) teach(statblock, key, { kind: 'none' }, () => undefined);
-        else setHere(statblock, key, undefined);
-      },
-      typed: (statblock, key, text) => {
-        answered(statblock, key);
-        if (teacher) teach(statblock, key, { kind: 'typed', text }, () => typedHere(statblock, key, text));
-        else setHere(statblock, key, typedHere(statblock, key, text));
-      },
+      empty: (statblock, key) => setHere(statblock, key, undefined),
+      typed: (statblock, key, text) => setHere(statblock, key, typedHere(statblock, key, text)),
       pointed: (statblock, key, taken) => {
         const field = fieldOf(work, statblock, key);
         const pointed = withoutLabel(taken, taken.parts[0]?.page ?? statblock.page, field?.label);
@@ -132,9 +105,20 @@ export function useFixActions(): FixActions {
         const [first] = pointed.parts;
         if (fit === 'outside' && first) return { kind: 'outside', part: { page: first.page, rect: pointed.parts.reduce((box, part) => [Math.min(box[0], part.rect[0]), Math.min(box[1], part.rect[1]), Math.max(box[2], part.rect[2]), Math.max(box[3], part.rect[3])] as const, first.rect) }, words: pointed.words };
         if (fit === 'bad-text') return { kind: 'bad-text', text: pointed.text };
+        if (!teacher) {
+          setHere(statblock, key, typedHere(statblock, key, pointed.text));
+          return null;
+        }
         answered(statblock, key);
-        if (teacher) teach(statblock, key, { kind: 'region', words: pointed.words }, () => typedHere(statblock, key, pointed.text));
-        else setHere(statblock, key, typedHere(statblock, key, pointed.text));
+        inOneStep(statblock, () => {
+          // A step over the scan reader's reading may not find the statblock: it takes the words as they were pointed at.
+          if (work.teachesOverScan) edit({ type: 'setField', id: statblock.id, key, value: typedHere(statblock, key, pointed.text) });
+          else {
+            edit({ type: 'workedOn', id: statblock.id });
+            edit({ type: 'resetField', id: statblock.id, key });
+          }
+          void teacher.fix(fix(statblock, key, { kind: 'region', words: pointed.words }));
+        });
         return null;
       },
       addPart: (statblock, key, followUp) => {
@@ -152,16 +136,9 @@ export function useFixActions(): FixActions {
       },
       edited: (statblock, values) => {
         edit({ type: 'setFields', id: statblock.id, values });
-        const keys = [...new Set([...Object.keys(statblock.fields), ...Object.keys(values)])].filter((key) => !sameValue(values[key], statblock.fields[key]));
-        for (const key of keys) answered(statblock, key);
-        if (!teacher || keys.length === 0) return;
-        // The words are looked up first; what they teach still belongs to the edit just made (`BookTeacher.edited`).
-        void words.of(statblock.page).then((page) => teacher.edited({ before: statblock, values, taught: keys.flatMap((key) => {
-          const value = editedFix(statblock, key, values[key], (text) => onlyPlace(page, statblock.page, boxesOf(statblock).parts, text));
-          return value ? [{ key, value }] : [];
-        }) }));
+        for (const key of changedKeys({ read: statblock.fields, fields: values })) answered(statblock, key);
       },
     };
     return actions;
-  }, [work, teaches, words, dispatch, own]);
+  }, [work, teaches, dispatch, own]);
 }

@@ -3,7 +3,6 @@ import type { FieldValue } from '../../atlasModel/statblocks/model/templateTypes
 import { baseProperties, IMAGE_KEY, type NoteProperties } from '../noteText';
 import { statblockName } from '../scanJobTypes';
 import { withArt, type BookDraft, type DraftStatblock, type WrittenFile } from './bookDraft';
-import { strayRecord } from './importRecord';
 import { sameProperty } from './noteMerge';
 
 /**
@@ -70,7 +69,7 @@ function adoptNote(statblock: DraftStatblock, file: WrittenFile, note: VaultNote
   return { statblock: nextStatblock, file: nextFile };
 }
 
-/** The draft with what `notes` hold where the user changed them; the same object where nothing changed. A note read at another path than its record's, or written of another creature, is passed over. */
+/** The draft with what `notes` hold where the user changed them; the same object where nothing changed. A note read at another path than its record's is passed over. */
 export function adoptNotes(draft: BookDraft, notes: readonly VaultNote[]): BookDraft {
   const byId = new Map(notes.map((note) => [note.id, note]));
   const statblocks = new Map(draft.statblocks.map((statblock) => [statblock.id, statblock]));
@@ -78,7 +77,7 @@ export function adoptNotes(draft: BookDraft, notes: readonly VaultNote[]): BookD
   const saved = draft.saved.map((file) => {
     const note = file.of.kind === 'note' ? byId.get(file.of.id) : undefined;
     const statblock = note?.path === file.path ? statblocks.get(note.id) : undefined;
-    if (!note || !statblock || strayRecord(draft, statblock)) return file;
+    if (!note || !statblock) return file;
     const adopted = adoptNote(statblock, file, note);
     statblocks.set(note.id, adopted.statblock);
     changed ||= adopted.statblock !== statblock || adopted.file !== file;

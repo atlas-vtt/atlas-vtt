@@ -3,7 +3,7 @@ import type { Rect } from '../geometry/rect';
 import type { ExtractionState } from '../extract/extractionState';
 import type { DraftStatblock } from '../scanJob/book/bookDraft';
 import { boxesOf } from '../scanJob/book/ground';
-import { boxedId, takenOver } from '../scanJob/book/ownWork';
+import { boxedAnew, newId } from '../scanJob/book/ownWork';
 import { sameRect } from '../scanJob/book/statblockParts';
 import type { ScanBook } from '../scanJob/book/ScanBook';
 import type { BoxedStatblock, BoxPart } from '../textReader/teach/boxes/boxTypes';
@@ -14,8 +14,9 @@ import type { BookTeacher } from './BookTeacher';
 /**
  * The frames the user gives a Book's statblocks: a box drawn, a part added, an edge moved, a statblock removed. Each
  * changes the Draft at once, so the statblock is there to work on under the id it keeps, and what is read in it follows:
- * a Book that is taught is read again through all its boxes, a page of a scanned one is read in the box alone. A box on
- * ground a statblock covers is that statblock's. Each is one step back (`BookHistory`).
+ * a Book that is taught is read again through all its boxes, a page of a scanned one is read in the box alone. A box
+ * whose first line is the name of a statblock there frames that one anew; any other is a statblock of its own beside
+ * those. Each is one step back (`BookHistory`).
  */
 
 export interface BookFramesDeps {
@@ -30,13 +31,13 @@ export interface BookFramesDeps {
 export class BookFrames {
   constructor(private readonly deps: BookFramesDeps) {}
 
-  /** A statblock's box drawn: the id of the statblock it frames, which stood there before or is new. */
-  box(part: BoxPart): string | null {
+  /** A statblock's box drawn, `firstLine` the first line of text in it, `null` where that is not known: the id of the statblock it frames, which stood there before or is new. */
+  box(part: BoxPart, firstLine: Rect | null = null): string | null {
     const { draft } = this.deps.store.getState();
     if (!draft) return null;
-    const frame: BoxedStatblock = { parts: [part] };
-    const id = boxedId(draft, frame);
-    this.frame(id, takenOver(draft, frame), frame);
+    const was = boxedAnew(draft, { ...part, name: firstLine });
+    const id = was?.id ?? newId(draft, part);
+    this.frame(id, was, { parts: [part] });
     return id;
   }
 

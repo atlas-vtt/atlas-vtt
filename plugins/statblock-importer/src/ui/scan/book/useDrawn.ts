@@ -6,7 +6,9 @@ import { freeTokenName, tokenName } from '../../../scanJob/book/tokenName';
 import { useBookName } from '../../panel/PanelContext';
 import { useBookWork } from '../useExtraction';
 import { useDraft } from './BookContext';
+import { firstLine } from './pointWords';
 import type { Tool, ViewerAction } from './viewerState';
+import type { WordCache } from './wordCache';
 
 /**
  * Where a square or box drawn on a page goes, as the tool says: a statblock's frame, or a further part of the one the
@@ -14,7 +16,7 @@ import type { Tool, ViewerAction } from './viewerState';
  * token, named after the statblock below it, else, and always where the book makes tokens alone (`tokensOnly`) and shows
  * no statblock, after the book and the page it was drawn on, so it is found in Atlas's library by the book's name.
  */
-export function useDrawn(tool: Tool, dispatch: React.Dispatch<ViewerAction>, tokensOnly = false): (crop: Crop) => void {
+export function useDrawn(tool: Tool, dispatch: React.Dispatch<ViewerAction>, words: WordCache, tokensOnly = false): (crop: Crop) => void {
   const work = useBookWork();
   const draft = useDraft();
   const book = useBookName();
@@ -28,7 +30,7 @@ export function useDrawn(tool: Tool, dispatch: React.Dispatch<ViewerAction>, tok
     if (boxing) {
       const { frames } = work;
       if (partOf !== null) frames?.addPart(partOf, crop);
-      dispatch({ type: 'boxed', id: partOf ?? frames?.box(crop) ?? null });
+      dispatch({ type: 'boxed', id: partOf ?? frames?.box(crop, firstLine(words.known(crop.page), crop.rect)) ?? null });
       return;
     }
     if (!target) return;
@@ -39,5 +41,5 @@ export function useDrawn(tool: Tool, dispatch: React.Dispatch<ViewerAction>, tok
       work.book.edit({ type: 'addToken', crop, name: tokensOnly ? fromPage : tokenName(latest.current, crop, fromPage) });
     }
     dispatch({ type: 'dragEnd' });
-  }, [work, target, boxing, partOf, dispatch, tokensOnly, book]);
+  }, [work, target, boxing, partOf, dispatch, words, tokensOnly, book]);
 }

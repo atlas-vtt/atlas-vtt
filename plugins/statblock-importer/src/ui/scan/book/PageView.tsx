@@ -51,7 +51,7 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
   // A statblock's box and a pointing are as the user draws them; art and tokens are square.
   const shape = tool.kind === 'crop' ? squareFrom : rectFrom;
   const own = useOwnPrint() && viewer.mode === 'statblocks';
-  const words = usePageWords(wordCache, page, own || tool.kind === 'point');
+  const words = usePageWords(wordCache, page, own || tool.kind === 'point' || tool.kind === 'box');
   const marks = useMarking({ page, size, words, at: (event) => pointAt(event) });
   const pointedStatblock = tool.kind === 'point' ? draft.statblocks.find((each) => each.id === tool.statblockId) ?? null : null;
   const label = useTemplateFields(pointedStatblock).find((field) => tool.kind === 'point' && field.key === tool.key)?.label;

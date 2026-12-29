@@ -69,9 +69,10 @@ describe('words of the page said to be something', () => {
     const { schema } = own.draft();
     await say(own, first, { kind: 'role', role: 'armour', at: placeOf(first, 'ac_printed', 0, 0.08) });
     own.extraction.history.undo();
+    await own.read();
     expect(own.draft().statblocks.map(({ fields }) => fields)).toEqual(before);
     // The label of a value taken back is no line of the sheet any more.
-    expect(own.draft().schema).toBe(schema);
+    expect(own.draft().schema?.templates).toEqual(schema?.templates);
     own.extraction.history.redo();
     expect(all(own, 'ac')).toEqual([11, 12, 13, 14, 15, 16]);
   });
@@ -106,7 +107,7 @@ describe('words of the page said to be something', () => {
     const draft = own.draft();
     await own.extraction.dispose();
     const again = await openedBook(bytes, { draft, disk: own.disk });
-    await vi.waitFor(() => expect(again.extraction.teacher?.taught?.teaching.corrections).toHaveLength(1));
+    await vi.waitFor(() => expect(again.extraction.teacher?.taught?.corrections).toHaveLength(1));
     expect(all(again, 'ac')).toEqual([11, 12, 13, 14, 15, 16]);
   });
 

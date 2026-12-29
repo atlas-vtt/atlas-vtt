@@ -60,5 +60,5 @@ export function overScanned(taught: readonly ReadStatblock[], scanned: readonly 
     const here = new Set(changing.filter((fix) => fixedOn(fix, statblock)).map((fix) => fix.key));
     return taking(statblock, twin, new Set([...doubted, ...here]), new Set([...here, ...confirmed]));
   });
-  return [...kept, ...taught.filter((statblock) => !scanned.some((other) => same(other, statblock)))];
+  return [...kept, ...taught.filter((statblock) => statblock.of !== undefined || !scanned.some((other) => same(other, statblock)))];
 }

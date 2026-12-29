@@ -2,7 +2,7 @@ import type { Rect } from '../../geometry/rect';
 import type { BookSchema, OwnReading } from '../../ownSchema/bookSchemaRecord';
 import type { ScanSource } from '../../scan/scanBook';
 import type { ScanBox } from '../../scan/scanTypes';
-import type { BookTeaching } from '../../teach/bookTeaching';
+import type { TeachingStep } from '../../teach/bookTeaching';
 import type { OcrTextJson } from '../../textReader/ocr/ocrText';
 import type { PdfWorkerClient } from '../../worker/PdfWorkerClient';
 import type { TeachReply } from '../../worker/protocol';
@@ -94,7 +94,7 @@ export interface TextStatblockReader {
    */
   read(pages: ReaderPages, signal: AbortSignal, progress: Pick<ReaderProgress, 'onPage'>, only: ReadInto, ocr?: OcrTextJson | null, own?: OwnReading | null): Promise<ReadingOutcome | null>;
   /** One step of teaching the Book: what `teaching` taught, and the statblocks found read through it into `only`, as `read` reads them. */
-  teach(pages: ReaderPages, teaching: BookTeaching, signal: AbortSignal, only: ReadInto, ocr?: OcrTextJson | null, own?: OwnReading | null): Promise<TeachReply>;
+  teach(pages: ReaderPages, teaching: TeachingStep, signal: AbortSignal, only: ReadInto, ocr?: OcrTextJson | null, own?: OwnReading | null): Promise<TeachReply>;
 }
 
 export interface StatblockReaders {

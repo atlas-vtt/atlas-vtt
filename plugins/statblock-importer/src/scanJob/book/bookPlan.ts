@@ -1,7 +1,5 @@
 import { freeName, MAX_NAME_LENGTH, pathIn, safeNoteName } from '../noteNames';
 import { statblockName, type StatblockFields } from '../scanJobTypes';
-import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
-import { boxesOf } from './ground';
 import { printedParts } from './printedParts';
 import { fileKey, inSaveScope, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type FileOf, type LibraryArt, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
 
@@ -12,9 +10,8 @@ import { fileKey, inSaveScope, type BookDraft, type Crop, type DraftArt, type Dr
  * name>.png`, `tokens/<name>.png`), art from the vault staying where it is. A token chosen from the
  * library is used as it is. A file an earlier save wrote keeps its path, so saving again writes no
  * second copy; a new name is free in its folder. No save takes away a note or a token: what earlier
- * saves made of a statblock left out of this one, taken out of the book or without art now stays, in the vault, in
- * Atlas and in the draft's record, so the statblock finds it again. Only a picture beside a note goes, once the note
- * names another or none. Pure.
+ * saves made of a statblock left out of this one, taken out of the book or without art now stays. Only a picture beside
+ * a note goes, once the note names another or none. Pure.
  */
 
 export const ART_FOLDER = 'art';
@@ -84,8 +81,6 @@ export interface PlannedNote {
   /** The library template the note names; `null`: the book's. */
   readonly templateId: string | null;
   readonly art: PlannedArt | null;
-  /** Where the statblock stands in the book, by which its note is found again (`importRecord`). */
-  readonly frame: BoxedStatblock;
   readonly print?: PlannedPrint;
 }
 
@@ -95,8 +90,8 @@ export interface BookPlan {
   /** Pictures an earlier save wrote beside the notes that no note of this one names any more, or whose token is in the library now. */
   readonly stale: readonly WrittenFile[];
   /**
-   * Tokens the draft no longer asks for that stay in the library, forgotten: a token drawn on the pages and removed from
-   * the book, which is the user's from then on, and a token the user chose from the library.
+   * Tokens the user chose from the library that the draft no longer asks for, which stay there, forgotten; a statblock's
+   * own art token stays recorded, so art given again changes it in place.
    */
   readonly letGo: readonly LibraryToken[];
 }
@@ -150,11 +145,6 @@ function takenSet(names: readonly string[], saved: readonly WrittenFile[], kind:
   return new Set([...names, ...saved.filter((file) => file.of.kind === kind).map((file) => baseName(file.path))].map((name) => name.toLowerCase()));
 }
 
-/** A token the draft forgets once it no longer asks for it; a statblock's own art token stays recorded, so art given again changes it in place. */
-function forgotten(token: LibraryToken): boolean {
-  return token.chosen === true || token.of.kind === 'token';
-}
-
 /** `collectionId` names the collection of Atlas's library the tokens go into; without one they are pictures. */
 export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, collectionId: string | null = null): BookPlan {
   const saved = new Map(draft.saved.map((file) => [fileKey(file.of), file]));
@@ -200,18 +190,17 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
     const path = before?.path ?? pathIn(draft.folder, `${freeName(safeNoteName(name, names.unnamed), notesTaken)}.md`);
     // A picture is named after its note, a token after its statblock.
     const picture = statblock.art ? art({ kind: 'art', id: statblock.id }, statblock.art, collectionId === null ? baseName(path) : name, path, artFolder, artTaken) : null;
-    return { id: statblock.id, path, name, fields: statblock.fields, templateId: statblock.templateId, art: picture, frame: boxesOf(statblock), ...printOf(statblock, path) };
+    return { id: statblock.id, path, name, fields: statblock.fields, templateId: statblock.templateId, art: picture, ...printOf(statblock, path) };
   });
   const tokens = draft.tokens.map((token) => art({ kind: 'token', id: token.id }, { kind: 'crop', crop: token.crop }, token.name.trim() || names.token, null, tokenFolder, tokensTaken));
   const library = new Set([...notes.map((note) => note.art), ...tokens].flatMap((each) => (each?.place === 'library' || each?.place === 'chosen' ? [fileKey(each.of)] : [])));
-  // The art of a statblock this save writes, and the tokens drawn on the pages, are this save's to settle; any other's stay as they are.
+  // The art of a statblock this save writes is this save's to settle; any other's stays as it is.
   const settled = new Set(written.map((statblock) => fileKey({ kind: 'art', id: statblock.id })));
-  const unasked = draft.library.filter((token) => forgotten(token) && !library.has(fileKey(token.of)) && (token.of.kind === 'token' || settled.has(fileKey(token.of))));
   return {
     notes,
     tokens,
     stale: draft.saved.filter((file) => library.has(fileKey(file.of)) || (settled.has(fileKey(file.of)) && !planned.has(fileKey(file.of)))),
     // Without a collection the library is not reached: its tokens stay as they are.
-    letGo: collectionId === null ? [] : unasked,
+    letGo: collectionId === null ? [] : draft.library.filter((token) => token.chosen === true && !library.has(fileKey(token.of)) && settled.has(fileKey(token.of))),
   };
 }

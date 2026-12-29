@@ -6,6 +6,9 @@ import type { TeachingBook } from '../textReader/teach/teachingBook';
 import type { BoxAnswer, BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
 import { bestRecord, learnFromBoxes } from '../textReader/teach/boxes/learnFromBoxes';
 import { recordStatblock, statblockOverlap } from '../textReader/teach/boxes/recordParts';
+import { sameParts, startsIn } from '../scanJob/book/ground';
+import type { ReadStatblock } from '../scanJob/scanJobTypes';
+import { withHeldBoxes, type HeldStatblock } from '../textReader/teach/heldStatblocks';
 import type { BookCorrection } from './bookCorrection';
 import type { OwnReading } from './bookSchemaRecord';
 import { readBySchema } from './readBySchema';
@@ -41,7 +44,7 @@ function foundFrames({ laidOut: { lines, detection } }: TeachingBook): BoxedStat
   return detection.records.filter((record) => kinds.has(record.variant)).map((record) => recordStatblock(lines, record));
 }
 
-function read(book: TeachingBook, frames: readonly BoxedStatblock[], own: OwnReading, corrections: readonly FrameCorrection[] = []): LayoutRead {
+function readFrames(book: TeachingBook, frames: readonly BoxedStatblock[], own: OwnReading, corrections: readonly FrameCorrection[] = []): LayoutRead {
   const { schema, statblocks } = readBySchema(book.laidOut.lines, frames, glyphsOf(book), own, corrections);
   return { template: null, statblocks: [...statblocks], schema };
 }
@@ -49,18 +52,20 @@ function read(book: TeachingBook, frames: readonly BoxedStatblock[], own: OwnRea
 /** The Book's first reading, of no statblock where detection finds none; `null` where the scan reader is to look at its pictured pages. */
 export function readOwnBook(book: TeachingBook, own: OwnReading): LayoutRead | null {
   const frames = foundFrames(book);
-  return frames.length > 0 || !own.pictured ? read(book, frames, own) : null;
+  return frames.length > 0 || !own.pictured ? readFrames(book, frames, own) : null;
 }
 
 export interface OwnTeaching {
   readonly boxes: readonly BoxedStatblock[];
   readonly answers: readonly BoxAnswer[];
   readonly corrections?: readonly BookCorrection[];
+  readonly held?: readonly HeldStatblock[];
 }
 
 /**
  * One step of teaching. While the boxes taught no kind of statblock, what detection found stays beside them, but on
- * ground a box covers or the user said holds none.
+ * ground a box covers or the user said holds none. A statblock the user worked on that no box is read as (`held`) is
+ * read in the frame it has, and nothing else that starts there.
  */
 export function teachOwnBook(book: TeachingBook, teaching: OwnTeaching, own: OwnReading): TextTeaching {
   const { profile, records: _records, ...learning } = book.boxLearning(learnFromBoxes, teaching.boxes, teaching.answers, new Set());
@@ -68,11 +73,20 @@ export function teachOwnBook(book: TeachingBook, teaching: OwnTeaching, own: Own
   const covered = new Set(learning.candidates.map((candidate) => bestRecord(candidate, found)));
   const refused = teaching.answers.flatMap((answer) => (answer.verdict === 'no' ? [answer.candidate] : []));
   const kept = found.filter((frame, at) => !covered.has(at) && !refused.some((no) => statblockOverlap(no, frame) >= SAME));
-  const frames = [...learning.candidates.map(({ parts }): BoxedStatblock => ({ parts })), ...kept];
+  const read = learning.candidates.flatMap(({ box }) => (box === undefined ? [] : teaching.boxes[box] ?? []));
+  const held = (teaching.held ?? []).filter(({ frame }) => !read.some((box) => sameParts(box, frame)));
+  const isFree = (frame: BoxedStatblock): boolean => !held.some((own) => own.frame.parts[0] && frame.parts[0] && startsIn({ ...frame.parts[0], name: null }, own.frame));
+  const candidates = learning.candidates.filter((candidate) => candidate.box !== undefined || isFree(candidate));
+  const frames = [...candidates, ...held.map(({ frame }) => frame), ...kept.filter(isFree)].map(({ parts }): BoxedStatblock => ({ parts }));
   const corrections = (teaching.corrections ?? []).flatMap(({ statblock, correction }): FrameCorrection[] => {
     const shares = frames.map((frame) => statblockOverlap(statblock, frame));
     const frame = shares.indexOf(Math.max(...shares));
     return (shares[frame] ?? 0) >= SAME ? [{ frame, correction }] : [];
   });
-  return { learning, fixes: [], values: { check: null, toCheck: 0, unsure: [] }, read: read(book, frames, own, corrections) };
+  const made = readFrames(book, frames, own, corrections);
+  const named = made.statblocks.map((statblock, at): ReadStatblock => {
+    const of = held[at - candidates.length]?.id;
+    return of === undefined ? statblock : { ...statblock, of };
+  });
+  return { learning, fixes: [], values: { check: null, toCheck: 0, unsure: [] }, read: { ...made, statblocks: withHeldBoxes(named, candidates, teaching.boxes, teaching.held ?? []) } };
 }

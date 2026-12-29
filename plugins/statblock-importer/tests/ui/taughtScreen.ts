@@ -25,7 +25,7 @@ import { bookPdf } from '../scanJob/scanFixtures';
 import { LateAnswers } from '../support/lateAnswers';
 import { panelOf } from '../support/panelStandIn';
 import { unloadAfterTest } from '../support/unloadAfterTest';
-import { PIECES, read, SHA, taught } from './taughtBook';
+import { linesOn, PIECES, PRINTED, read, SHA, taught } from './taughtBook';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -50,6 +50,8 @@ export interface TaughtScreenOptions {
   readonly reading?: (teaching: BookTeaching) => TeachReply;
   /** A scanned book, which is not taught: what a box drawn on it reads as. */
   readonly scanned?: (page: number, rect: Rect) => BoxReading;
+  /** A scanned book whose pages were recognised, which is taught over what the scan reader read. */
+  readonly recognised?: true;
   /** Parts of Atlas beside its sheet. */
   readonly atlas?: Partial<Atlas>;
   readonly library?: { readonly tokens: TokenLibrary; readonly collectionId: string };
@@ -109,7 +111,7 @@ function standInLayout(): void {
   Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined });
 }
 
-export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) => read(`statblock-${at}`, { parts: [{ page: piece.page, rect: piece.rect }] }, { name: piece.name, hp: piece.hp })), reading = taught, scanned, atlas: parts = {}, library, templateId = null, book }: TaughtScreenOptions = {}): Promise<TaughtScreen> {
+export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) => read(`statblock-${at}`, { parts: [{ page: piece.page, rect: piece.rect }] }, { name: piece.name, hp: piece.hp })), reading = taught, scanned, recognised, atlas: parts = {}, library, templateId = null, book }: TaughtScreenOptions = {}): Promise<TaughtScreen> {
   const initial = { ...(book?.draft ?? draftOf(bookPdf(SHA, 'Bestiary.pdf', PAGES), found, { templateId, createMode: 'with', folder: 'Bestiary' })), collectionId: library?.collectionId ?? null };
   const worker = { teach: new LateAnswers(), words: new LateAnswers() };
   let last: StatblockSheetProps | null = null;
@@ -127,13 +129,14 @@ export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) =>
   const step: TextStatblockReader['teach'] = book?.teach ?? ((_pages, teaching) => Promise.resolve(reading(teaching)));
   const answers = scanned
     ? { box: (at: number, rect: Rect) => worker.teach.give(() => scanned(at, rect)) }
-    : { teach: async (...asked: Parameters<typeof step>) => await worker.teach.give(() => step(...asked)) };
+    : { [recognised ? 'recognise' : 'teach']: async (...asked: Parameters<typeof step>) => await worker.teach.give(() => step(...asked)) };
   const { job, vault, books } = makeJob([], PAGES, { draft: initial, sha256: SHA, atlas, ...answers });
   Reflect.set(job.document, 'pageSize', () => PAGE);
   // No page is ever drawn: jsdom has no canvas to draw it on.
   Reflect.set(job.document, 'pageImage', () => new Promise(() => undefined));
-  Reflect.set(job.document, 'pageText', (at: number) => worker.words.give(() => book?.lines?.(at) ?? []));
+  Reflect.set(job.document, 'pageText', (at: number) => worker.words.give(() => (book ? book.lines?.(at) ?? [] : linesOn(at))));
   const extraction = job.extract();
+  if (extraction.recognition) Reflect.set(extraction.recognition, 'lines', linesOn);
   const keys = new ScanKeys();
   let viewer = initialViewer(page, 'spread');
   function Book(): React.JSX.Element {
@@ -233,6 +236,15 @@ export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) =>
       return () => change(release);
     },
   };
+}
+
+/** Picks `creature`, whose hit points the reading is unsure of, and points at them on the page. */
+export async function pointedAtHitPoints(screen: TaughtScreen, creature: keyof typeof PRINTED): Promise<void> {
+  const { name, page, rect: [x, y], hp } = PRINTED[creature];
+  await screen.press(screen.frame(screen.named(name).id)?.querySelector('.asi-book-box__pick'));
+  await screen.press(screen.button('Point on page'));
+  const from = x + 4 + 5 * 'Hit Points '.length;
+  await screen.drag(page, [from, y + 19, from + 5 * `${hp}`.length, y + 27]);
 }
 
 const SETTINGS = { stripWidth: 360 };

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import type { ImporterSettings } from '../../src/plugin/importerSettings';
 import type { LayerLine } from '../../src/scan/scanTypes';
+import type { DraftAction } from '../../src/scanJob/book/draftReducer';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { PagesProvider } from '../../src/ui/read/PagesContext';
@@ -37,14 +38,15 @@ const LAYER: readonly LayerLine[] = [
 ];
 
 /** Page 1 of a book whose Ogre stands there, armed to point at its value `key` (its senses), with every word of its text layer. */
-function armed(key = 'senses', layer = LAYER): { host: HTMLElement; fix: ReturnType<typeof vi.fn> } {
+function armed(key = 'senses', layer = LAYER): { host: HTMLElement; fix: ReturnType<typeof vi.fn>; edits: DraftAction[] } {
+  const edits: DraftAction[] = [];
   const draft = draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 4), [fiveE(1, 'Ogre')], { templateId: 'builtin:5e-2024-monster', createMode: 'with', folder: 'B' });
   const fix = vi.fn(async () => undefined);
   const { session } = sessionStandIn({
     document: { info: { pageCount: 4 }, pageSize: () => PAGE, cachedPageImage: () => null, pageImage: () => new Promise(() => undefined) },
     atlas: { subscribe: () => () => undefined, getSnapshot: () => null },
     reader: memoryReader(draft.pdf),
-  }, { state: { step: 'book', draft, template: bookTemplate(draft) }, extraction: { teacher: { fix, resume: vi.fn(async () => undefined) }, teaches: true, book: { edit: () => undefined }, history: { step: (_place: unknown, run: () => void) => run() } } });
+  }, { state: { step: 'book', draft, template: bookTemplate(draft) }, extraction: { teacher: { fix, resume: vi.fn(async () => undefined) }, teaches: true, book: { edit: (action: DraftAction) => void edits.push(action) }, history: { step: (_place: unknown, run: () => void) => run() } } });
   const words = new WordCache(async () => layer);
   const point: ViewerAction = { type: 'point', statblockId: draft.statblocks[0]?.id ?? '', key };
   function Book(): React.JSX.Element {
@@ -65,7 +67,7 @@ function armed(key = 'senses', layer = LAYER): { host: HTMLElement; fix: ReturnT
     vi.restoreAllMocks();
   });
   act(() => root.render(React.createElement(PanelProvider, { value: panelOf(session, { settings: { setPageLayout: () => undefined } as unknown as ImporterSettings }), children: React.createElement(Book) })));
-  return { host, fix };
+  return { host, fix, edits };
 }
 
 async function drag(host: HTMLElement, from: readonly [number, number], to: readonly [number, number]): Promise<void> {
@@ -95,9 +97,9 @@ describe('a drag that takes no word of the value armed for pointing', () => {
 });
 
 describe('a drag over words that do not fit the value armed for pointing', () => {
-  it('asks on the card to type the value and teaches nothing until it is typed, then the value typed', async () => {
+  it('asks on the card to type the value, which is that statblock\'s alone: neither the words nor the text teach the book anything', async () => {
     // Another field's label and value stand before the initiative, a number.
-    const { host, fix } = armed('initiative', [line(100, [['AC', 40, 55], ['9', 60, 66], ['Initiative', 70, 120], ['−2', 125, 140]])]);
+    const { host, fix, edits } = armed('initiative', [line(100, [['AC', 40, 55], ['9', 60, 66], ['Initiative', 70, 120], ['−2', 125, 140]])]);
     await drag(host, [38, 103], [142, 108]);
     const input = host.querySelector<HTMLInputElement>('.asi-value-card__input');
     expect([fix.mock.calls.length, host.querySelector('.asi-value-card .asi-question__text')?.textContent, input?.value]).toEqual([0, 'The page reads “AC 9 Initiative −2” here. Type the value:', 'AC 9 Initiative −2']);
@@ -106,6 +108,6 @@ describe('a drag over words that do not fit the value armed for pointing', () =>
       input?.dispatchEvent(new Event('input', { bubbles: true }));
     });
     act(() => { input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
-    expect(fix.mock.calls.map(([each]) => [(each as { key: string }).key, (each as { value: unknown }).value])).toEqual([['initiative', { kind: 'typed', text: '-2' }]]);
+    expect([edits.at(-1), fix.mock.calls]).toEqual([{ type: 'setField', id: 'statblock-1', key: 'initiative', value: -2 }, []]);
   });
 });

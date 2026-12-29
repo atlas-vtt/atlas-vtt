@@ -1,22 +1,21 @@
-import { overlapArea, rectArea, rectWidth, type Rect } from '../../geometry/rect';
+import { containsPoint, overlapArea, rectArea, rectCentre, type Rect } from '../../geometry/rect';
 import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import { statblockOverlap } from '../../textReader/teach/boxes/recordParts';
 import type { DraftStatblock } from './bookDraft';
 
 /**
- * The ground a statblock stands on, its frame on the book's pages, and when two frames are of one statblock: a box
- * drawn on ground a statblock covers takes that one over, and a reading laid over the draft finds its statblocks again
- * by it. Pure.
+ * Where a statblock stands: its frame on the book's pages, and where it starts. The ground tells of no statblock which
+ * it is; two that start at the same place are one, since a creature's name stands there. Pure.
  */
 
-/** Two frames that share this much of the smaller one's ground stand on the same ground; of the ground of both, they are one frame. */
-const SAME_GROUND = 0.5;
-/** A frame lies inside another where this much of it does. */
-const INSIDE = 0.8;
-/** What is left of a frame beside a statblock inside it holds another where it is at least this much of the ground. */
-const ANOTHER = 0.25;
-/** The points of height a statblock takes at the least: a name and a few lines. */
-const ROOM = 60;
+/** Two frames that share this much of the ground of both are one frame. */
+const SAME_FRAME = 0.5;
+/** Two starts this far apart (pt) are one: the height of a line. */
+const LINE = 12;
+/** A box drawn in a hurry starts this far from the statblock it frames: no other fits between, whose name and first lines take as much. */
+export const ROOM = 60;
+/** A frame starts this far inside its corner. */
+const INSET = 4;
 
 /** A draft statblock's frame as the teaching names statblocks: its box, the frame it runs on in, and its further parts. */
 export function boxesOf(statblock: Pick<DraftStatblock, 'page' | 'rect' | 'continuation' | 'furtherParts'>): BoxedStatblock {
@@ -33,66 +32,59 @@ export function framed({ parts }: BoxedStatblock): Pick<DraftStatblock, 'page' |
   return { page: first.page, rect: first.rect, ...(frame ? { continuation: frame.rect } : {}), ...(further.length > 0 ? { furtherParts: further } : {}) };
 }
 
-const areaOf = ({ parts }: BoxedStatblock): number => parts.reduce((sum, part) => sum + rectArea(part.rect), 0);
-
-function sharedArea(a: BoxedStatblock, b: BoxedStatblock): number {
-  let shared = 0;
-  for (const one of a.parts) for (const other of b.parts) if (one.page === other.page) shared += overlapArea(one.rect, other.rect);
-  return shared;
+/** `a` and `b` name the same rectangles. */
+export function sameParts(a: BoxedStatblock, b: BoxedStatblock): boolean {
+  return a.parts.length === b.parts.length && a.parts.every((part, at) => {
+    const other = b.parts[at];
+    return other?.page === part.page && part.rect.every((side, index) => other.rect[index] === side);
+  });
 }
 
 export function sameFrame(a: BoxedStatblock, b: BoxedStatblock): boolean {
-  return statblockOverlap(a, b) >= SAME_GROUND;
+  return statblockOverlap(a, b) >= SAME_FRAME;
 }
 
+const areaOf = ({ parts }: BoxedStatblock): number => parts.reduce((sum, part) => sum + rectArea(part.rect), 0);
+
+/** One of the two lies mostly on the other's ground. */
 export function sameGround(a: BoxedStatblock, b: BoxedStatblock): boolean {
-  const shared = sharedArea(a, b);
-  return shared > 0 && shared >= SAME_GROUND * Math.min(areaOf(a), areaOf(b));
+  let shared = 0;
+  for (const one of a.parts) for (const other of b.parts) if (one.page === other.page) shared += overlapArea(one.rect, other.rect);
+  return shared > 0 && shared >= SAME_FRAME * Math.min(areaOf(a), areaOf(b));
 }
 
-/** One of the two reaches across at least `SAME_GROUND` of the narrower one's width. */
-function inOneColumn(a: Rect, b: Rect): boolean {
-  return Math.min(a[2], b[2]) - Math.max(a[0], b[0]) >= SAME_GROUND * Math.min(rectWidth(a), rectWidth(b));
+/** Where a statblock or a box starts: the corner of its first frame, and the line its name stands on, `null` where that is not known. */
+export interface Start {
+  readonly page: number;
+  readonly rect: Rect;
+  readonly name: Rect | null;
 }
 
-/**
- * The two frames start at the same place, as a user draws one: in one column, less than `ROOM` apart, where no other
- * statblock fits between.
- */
-export function startTogether(a: BoxedStatblock, b: BoxedStatblock): boolean {
-  const [one, other] = [a.parts[0], b.parts[0]];
-  return one !== undefined && other !== undefined && one.page === other.page && inOneColumn(one.rect, other.rect) && Math.abs(one.rect[1] - other.rect[1]) < ROOM;
+export const startOf = ({ page, rect, regions }: Pick<DraftStatblock, 'page' | 'rect' | 'regions'>): Start => ({ page, rect, name: regions?.name?.[0] ?? null });
+
+function sameLine(a: Rect, b: Rect): boolean {
+  const across = (one: Rect, other: Rect): boolean => rectCentre(one)[1] > other[1] && rectCentre(one)[1] < other[3];
+  return a[0] < b[2] && b[0] < a[2] && (across(a, b) || across(b, a));
 }
 
-/**
- * `was` ran on over another statblock, which `now` frames: `now` lies inside it, starts elsewhere, and leaves room for the
- * creature whose name stands at the start of `was`.
- */
-export function ranOver(was: BoxedStatblock, now: BoxedStatblock): boolean {
-  const shared = sharedArea(was, now);
-  return shared >= INSIDE * areaOf(now) && shared <= (1 - ANOTHER) * areaOf(was) && !startTogether(was, now);
+/** The two are of one creature: their names stand on one line, or their frames start less than `apart` from each other. */
+export function startTogether(a: Start, b: Start, apart = LINE): boolean {
+  if (a.page !== b.page) return false;
+  if (a.name && b.name && sameLine(a.name, b.name)) return true;
+  return Math.abs(a.rect[0] - b.rect[0]) < ROOM && Math.abs(a.rect[1] - b.rect[1]) < apart;
 }
 
-/**
- * `over` comes from elsewhere and runs on into the statblock at `under`: that one starts inside it, `ROOM` or more below
- * where a part of it does, so another creature's name can stand there.
- */
-export function runsInto(over: BoxedStatblock, under: BoxedStatblock): boolean {
-  const start = under.parts[0];
-  if (!start || startTogether(over, under)) return false;
-  return over.parts.some(({ page, rect }) => page === start.page && inOneColumn(rect, start.rect) && rect[1] < start.rect[1] && start.rect[1] < rect[3]);
+/** What starts there starts inside `frame`. */
+export function startsIn({ page, rect, name }: Start, { parts }: BoxedStatblock): boolean {
+  const [x, y] = name ? rectCentre(name) : [rect[0] + INSET, rect[1] + INSET];
+  return parts.some((part) => part.page === page && containsPoint(part.rect, x, y));
 }
 
-/** `now` frames the statblock that stood as `was`: they stand on the same ground, and `now` is none `was` only ran on over. */
-export function frames(now: BoxedStatblock, was: BoxedStatblock): boolean {
-  return sameGround(now, was) && !ranOver(was, now);
-}
-
-/** The statblock a teaching's frame names: on its first page, sharing the most ground, and at least `SAME_GROUND` of both. */
+/** The statblock a teaching's frame names: on its first page, sharing the most ground, and at least `SAME_FRAME` of both. */
 export function statblockAt<T extends DraftStatblock>(statblocks: readonly T[], frame: BoxedStatblock): T | null {
   const page = frame.parts[0]?.page;
   let best: T | null = null;
-  let most = SAME_GROUND;
+  let most = SAME_FRAME;
   for (const statblock of statblocks) {
     const ground = statblock.page === page ? statblockOverlap(boxesOf(statblock), frame) : 0;
     if (ground >= most) [best, most] = [statblock, ground];

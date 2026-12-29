@@ -133,6 +133,16 @@ describe('saving a book', () => {
     expect([vault.trashed, new TextDecoder().decode(vault.pictures.get('Bestiary/tokens/Orc.png'))]).toEqual([[], 'png 1 300 80 400 180']);
   });
 
+  it('forgets the picture of a token taken out of the book, so one drawn anew after the user threw it away has its name', async () => {
+    const vault = memoryVault();
+    const first = await save(vault, book({ type: 'addToken', name: 'Wolf', crop: BAT }), pictures().draw);
+    const second = await save(vault, draftReducer(first.draft, { type: 'removeToken', id: 't1' }), pictures().draw);
+    expect([second.draft.saved.filter((file) => file.of.kind === 'token'), vault.pictures.has('Bestiary/tokens/Wolf.png')]).toEqual([[], true]);
+    vault.pictures.delete('Bestiary/tokens/Wolf.png');
+    await save(vault, draftReducer(second.draft, { type: 'addToken', name: 'Wolf', crop: BAT }), pictures().draw);
+    expect([...vault.pictures.keys()].filter((path) => path.startsWith('Bestiary/tokens/'))).toEqual(['Bestiary/tokens/Wolf.png']);
+  });
+
   it('numbers a name the folder has, and names the art after its note', async () => {
     const vault = memoryVault({ 'Bestiary/Goblin.md': 'A note of the user.' });
     const second = book({ type: 'setArt', id: 'statblock-3', art: { kind: 'crop', crop: ART } });

@@ -11,6 +11,8 @@ export type StatblockFields = Readonly<Record<string, FieldValue>>;
 
 export interface ReadStatblock {
   readonly id: string;
+  /** The draft's statblock it was read of, in the frame that one has: only where the reading was told which it keeps (`StepTeaching.held`), or read one box. */
+  readonly of?: string;
   /** Zero-based page of its printed box. */
   readonly page: number;
   /** The printed box in page points. */

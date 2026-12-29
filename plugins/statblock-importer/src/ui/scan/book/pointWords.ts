@@ -65,6 +65,16 @@ export function pointedWords(words: readonly PageWord[], page: number, drag: Rec
   return pointedOf(taken.filter((word) => !inner(word)), page);
 }
 
+/** The first line of text in `box`, its words there: of those at its top, the one furthest left; `null` where it holds none. */
+export function firstLine(words: readonly PageWord[], box: Rect): Rect | null {
+  const lines = [...Map.groupBy(words.filter(({ rect }) => containsPoint(box, ...rectCentre(rect))), ({ line }) => line).values()].flatMap((line) => {
+    const rect = unionAll(line.map((word) => word.rect));
+    return rect ? [rect] : [];
+  });
+  const feet = Math.min(...lines.map((line) => line[3]));
+  return lines.filter((line) => line[1] < feet).sort((a, b) => a[0] - b[0])[0] ?? null;
+}
+
 const fold = (word: string): string => word.toLocaleLowerCase().replace(/[.,;:]+$/, '');
 
 /**
@@ -107,20 +117,4 @@ export function insideStatblock(pointed: Pointed, parts: readonly BoxPart[]): bo
     const [x, y] = rectCentre(part.rect);
     return parts.some((own) => own.page === part.page && containsPoint(own.rect, x, y));
   });
-}
-
-/** Where a typed value stands among the statblock's own words: the words it is, where it stands there exactly once; `null` elsewhere. */
-export function onlyPlace(words: readonly PageWord[], page: number, parts: readonly BoxPart[], text: string): Pointed | null {
-  const wanted = text.split(/\s+/).filter((word) => word !== '');
-  if (wanted.length === 0) return null;
-  const own = words.filter((word) => {
-    const [x, y] = rectCentre(word.rect);
-    return parts.some((part) => part.page === page && containsPoint(part.rect, x, y));
-  });
-  const starts = own.flatMap((_word, at) => (wanted.every((word, offset) => own[at + offset] !== undefined && fold(own[at + offset]?.text ?? '') === fold(word)) ? [at] : []));
-  const [start] = starts;
-  if (starts.length !== 1 || start === undefined) return null;
-  const taken = own.slice(start, start + wanted.length);
-  const box = unionAll(taken.map((word) => word.rect));
-  return box ? pointedWords(taken, page, box) : null;
 }

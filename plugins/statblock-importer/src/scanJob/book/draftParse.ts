@@ -55,11 +55,11 @@ function statblockOf(value: unknown): DraftStatblock | null {
   const removed = art === null && value.artRemovedInVault === true ? { artRemovedInVault: true as const } : {};
   const accepted = Array.isArray(value.accepted) && value.accepted.length > 0 && value.accepted.every(isString) ? { accepted: value.accepted } : {};
   const kind = isString(value.kind) ? { kind: value.kind } : {};
-  const own = { ...(value.unticked === true ? { unticked: true as const } : {}), ...(value.boxed === true ? { boxed: true as const } : {}), ...(value.worked === true ? { worked: true as const } : {}) };
+  const own = { ...(value.ticked === true ? { ticked: true as const } : {}), ...(value.unticked === true ? { unticked: true as const } : {}), ...(value.boxed === true ? { boxed: true as const } : {}), ...(value.worked === true ? { worked: true as const } : {}) };
   return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), read, fields, doubts, ...placesOf(value), ...accepted, included: value.included, ...own, art, ...removed, templateId, ...kind };
 }
 
-/** The frame of a statblock the user removed, or an import wrote. */
+/** The frame of a statblock the user removed. */
 function frameOf(value: unknown): BoxedStatblock | null {
   const parts = isPlainRecord(value) ? listOf(value.parts, cropOf) : null;
   return parts && parts.length > 0 ? { parts } : null;
@@ -84,8 +84,7 @@ function writtenOf(value: unknown): WrittenFile | null {
   if (!of) return null;
   const image = value.image === null || isString(value.image) ? { image: value.image } : {};
   const base = fieldsOf(value.base);
-  const frame = frameOf(value.frame);
-  return { of, path: value.path, written: value.written, made: value.made, ...(isString(value.templateId) ? { templateId: value.templateId } : {}), ...image, ...(base ? { base } : {}), ...(frame ? { frame } : {}) };
+  return { of, path: value.path, written: value.written, made: value.made, ...(isString(value.templateId) ? { templateId: value.templateId } : {}), ...image, ...(base ? { base } : {}) };
 }
 
 /** Drafts written before a token's parts were kept hold one fingerprint of them: every part counts as changed, once. */

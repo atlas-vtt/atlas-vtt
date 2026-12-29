@@ -93,7 +93,7 @@ describe('a value the user armed', () => {
     expect([harness.viewer().tool.kind, card(harness)]).toEqual(['point', 'CR']);
     harness.click(buttonNamed(harness, 'Next to check'));
     expect([where(harness), harness.viewer().tool.kind, card(harness)]).toEqual([[2, 'statblock-2'], 'browse', 'Name']);
-    harness.click(buttonNamed(harness, 'Empty'));
+    harness.click(buttonNamed(harness, 'Right'));
     expect((fix.mock.calls.at(-1)?.[0] as FieldFix | undefined)?.statblock.parts[0]?.page).toBe(2);
   });
 });

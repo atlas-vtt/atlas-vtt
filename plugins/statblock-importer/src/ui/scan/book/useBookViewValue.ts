@@ -33,6 +33,6 @@ export function useBookViewValue(viewer: ViewerState, dispatch: React.Dispatch<V
     return true;
   }) : undefined), [keys, dispatch, escapes]);
 
-  const drawn = useDrawn(tool, dispatch, tokensOnly);
+  const drawn = useDrawn(tool, dispatch, words, tokensOnly);
   return useMemo((): BookView => ({ viewer, dispatch, drawn, art, keys, words }), [viewer, dispatch, drawn, art, keys, words]);
 }

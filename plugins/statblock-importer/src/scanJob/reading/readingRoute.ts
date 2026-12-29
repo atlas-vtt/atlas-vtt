@@ -4,7 +4,7 @@ import { plainDoubt } from '../doubtKind';
 import type { OcrTextJson } from '../../textReader/ocr/ocrText';
 import type { PageDrawer } from '../../textReader/ocr/readOcrPage';
 import type { TeachReply } from '../../worker/protocol';
-import type { BookTeaching } from '../../teach/bookTeaching';
+import type { TeachingStep } from '../../teach/bookTeaching';
 import type { BoxReading, ReaderPages, ReaderStamp, ReadingOutcome, ReadInto, ScanStatblockReader, StatblockReaders, TextStatblockReader } from './statblockReader';
 
 /**
@@ -67,7 +67,7 @@ export interface RoutedReader {
   /** Reads a box drawn by hand on a Book whose notes name `bookTemplate` (`null`: a template still to be made). */
   readBox(...args: [...Parameters<StatblockReaders['scan']['readBox']>, bookTemplate: string | null]): Promise<BoxReading>;
   /** One step of teaching the Book by boxes; `null` for a Book of scanned pages that is not recognised (`ScanRecognition`). */
-  readonly teach: ((pages: ReaderPages, teaching: BookTeaching, signal: AbortSignal, only: ReadInto, own?: OwnReading | null) => Promise<TeachReply>) | null;
+  readonly teach: ((pages: ReaderPages, teaching: TeachingStep, signal: AbortSignal, only: ReadInto, own?: OwnReading | null) => Promise<TeachReply>) | null;
 }
 
 const NOT_READ: BoxReading = { fields: {}, doubts: [plainDoubt('box-not-read')] };

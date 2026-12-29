@@ -1,7 +1,7 @@
 import type { BookLine } from '../../../src/detect/detectTypes';
-import { boxesOf } from '../../../src/scanJob/book/ground';
+import { boxesOf, sameParts } from '../../../src/scanJob/book/ground';
 import type { ReadStatblock } from '../../../src/scanJob/scanJobTypes';
-import { sameStatblock, withAnswer, withFrame, withoutFixes, type BookTeaching } from '../../../src/teach/bookTeaching';
+import { withAnswer, withFrame, withoutFixes, type BookTeaching } from '../../../src/teach/bookTeaching';
 import type { BoxedStatblock } from '../../../src/textReader/teach/boxes/boxTypes';
 import { statblockOverlap } from '../../../src/textReader/teach/boxes/recordParts';
 import type { TextTeaching } from '../../../src/textReader/teach/teachBook';
@@ -120,7 +120,7 @@ export function takeBacks(session: Session): { readonly label: string; readonly 
     ...teaching.boxes.map((each) => ({ label: `took back the box around ${named(session, frameOf(each))}`, teaching: { ...teaching, boxes: teaching.boxes.filter((other) => other !== each) }, about: frameOf(each) })),
     ...teaching.answers.map((each) => ({ label: `took back the ${each.verdict} about ${named(session, frameOf(each.verdict === 'adjust' ? each.to : each.candidate))}`, teaching: { ...teaching, answers: teaching.answers.filter((other) => other !== each) }, about: frameOf(each.verdict === 'adjust' ? each.to : each.candidate) })),
     ...(teaching.fixes ?? []).filter((each) => each.value.kind !== 'right').map((each) => ({ label: `took back the ${each.value.kind} fix of ${each.key} of ${named(session, frameOf(each.statblock))}`, teaching: withoutFixes(teaching, (other) => other === each), about: frameOf(each.statblock) })),
-    ...confirmed(teaching).map((frame) => ({ label: `took back what was confirmed of ${named(session, frameOf(frame))}`, teaching: withoutFixes(teaching, (other) => other.value.kind === 'right' && sameStatblock(other.statblock, frame)), about: frameOf(frame) })),
+    ...confirmed(teaching).map((frame) => ({ label: `took back what was confirmed of ${named(session, frameOf(frame))}`, teaching: withoutFixes(teaching, (other) => other.value.kind === 'right' && sameParts(other.statblock, frame)), about: frameOf(frame) })),
   ];
 }
 

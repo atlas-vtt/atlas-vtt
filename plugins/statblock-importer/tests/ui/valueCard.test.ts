@@ -66,7 +66,7 @@ describe('the question about a value', () => {
     expect([harness.viewer().tool.kind, point()?.getAttribute('aria-pressed')]).toEqual(['browse', 'false']);
   });
 
-  it('confirms the value with Right, says the field holds nothing with Empty, and teaches a typed value with Type', () => {
+  it('confirms the value with Right, which is taught, and sets nothing with Empty and a typed value with Type on that statblock alone', () => {
     const taught = teacher();
     const draft = book();
     harness = renderInBook(React.createElement(Question), draft, null, { template: bookTemplate(draft), ...teach(ASKING) }, 1, {}, { teacher: taught, teaches: true });
@@ -81,7 +81,8 @@ describe('the question about a value', () => {
       input?.dispatchEvent(new Event('input', { bubbles: true }));
     });
     React.act(() => { input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
-    expect(taught.fix.mock.calls.map((call) => call[0] as FieldFix).map((fix) => [fix.key, fix.value])).toEqual([['speed', { kind: 'right' }], ['speed', { kind: 'none' }], ['speed', { kind: 'typed', text: '20 ft.' }]]);
+    expect(taught.fix.mock.calls.map((call) => call[0] as FieldFix).map((fix) => [fix.key, fix.value])).toEqual([['speed', { kind: 'right' }]]);
+    expect(harness.edits.filter((edit) => edit.type === 'setField')).toEqual([undefined, '20 ft.'].map((value) => ({ type: 'setField', id: 'statblock-1', key: 'speed', value })));
     expect((taught.fix.mock.calls[0]?.[0] as FieldFix | undefined)?.statblock).toEqual(FRAME);
   });
 
@@ -133,7 +134,7 @@ describe('a value armed for pointing from the sheet', () => {
     harness = armedFrom(ASKING, taught);
     expect(cards(harness)).toEqual(['CR']);
     expect(harness.host.querySelector('.asi-book-status')?.textContent).toBe('Drag over the words of CR. Escape cancels.');
-    harness.click(button(harness, 'Empty'));
+    harness.click(button(harness, 'Right'));
     expect(taught.fix.mock.calls.map((call) => (call[0] as FieldFix).key)).toEqual(['cr']);
   });
 

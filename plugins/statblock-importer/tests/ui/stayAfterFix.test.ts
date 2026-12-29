@@ -53,7 +53,7 @@ describe('a fix on the statblock the user is at', () => {
       input?.dispatchEvent(new Event('input', { bubbles: true }));
     });
     React.act(() => { input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
-    expect((fix.mock.calls[0]?.[0] as FieldFix | undefined)?.value).toEqual({ kind: 'typed', text: '30 ft.' });
+    expect(harness.edits.at(-1)).toMatchObject({ type: 'setField', key: 'speed', value: '30 ft.' });
     harness.set(asking(1, 'name'));
     expect(harness.viewer().page).toBe(6);
   });

@@ -3,7 +3,6 @@ import { baseProperties, TEMPLATE_KEY, type NoteProperties } from '../noteText';
 import { statblockName } from '../scanJobTypes';
 import { fileKey, withArt, type BookDraft, type DraftStatblock, type LibraryToken, type WrittenFile } from './bookDraft';
 import { artKey } from './bookPlan';
-import { boxesOf } from './ground';
 import type { CollectionToken, FolderNote, Matches } from './existingMatches';
 import { sameProperty } from './noteMerge';
 
@@ -40,7 +39,7 @@ function linkedBase(statblock: DraftStatblock, note: FolderNote, unnamed: string
 }
 
 function linkedNote(statblock: DraftStatblock, note: FolderNote, unnamed: string): WrittenFile {
-  return { of: { kind: 'note', id: statblock.id }, path: note.path, written: LINKED, made: LINKED, image: note.image, base: linkedBase(statblock, note, unnamed), frame: boxesOf(statblock) };
+  return { of: { kind: 'note', id: statblock.id }, path: note.path, written: LINKED, made: LINKED, image: note.image, base: linkedBase(statblock, note, unnamed) };
 }
 
 /** The token as it is now: a save changes only the parts the draft asks otherwise for, so its own picture is never drawn again. */
@@ -71,4 +70,14 @@ export function leaveOut(draft: BookDraft, matches: Matches): BookDraft {
   if (matches.length === 0) return draft;
   const statblocks = new Set(matches.map((match) => match.id));
   return { ...draft, statblocks: draft.statblocks.map((statblock) => (statblocks.has(statblock.id) ? { ...statblock, included: false } : statblock)) };
+}
+
+/**
+ * The draft without what earlier imports recorded of statblocks and tokens it no longer has: their notes, tokens and
+ * pictures are the user's from then on, and one the draft makes anew finds them by their name (`existingMatches`).
+ */
+export function withoutGone(draft: BookDraft): BookDraft {
+  const there = new Set([...draft.statblocks.map(({ id }) => id), ...draft.tokens.map(({ id }) => id)]);
+  const has = ({ of }: { readonly of: WrittenFile['of'] }): boolean => of.kind === 'template' || there.has(of.id);
+  return draft.saved.every(has) && draft.library.every(has) ? draft : { ...draft, saved: draft.saved.filter(has), library: draft.library.filter(has) };
 }

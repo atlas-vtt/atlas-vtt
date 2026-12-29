@@ -9,6 +9,7 @@ import { fileKey, type BookDraft, type Crop, type FileOf, type PendingToken, typ
 import { foundPending, knownIds } from './pendingTokens';
 import { ART_FOLDER, cropKey, PICTURE_EXTENSION, planBook, PRINT_FOLDER, TOKEN_FOLDER, type PlannedNote, type PlanNames, type PlannedChosenToken, type PlannedPicture, type PlannedToken, type PlannedVaultImage } from './bookPlan';
 import { artDrawer, classifyPlannedToken, isChosenUnchanged, linkChosenToken, type LibraryNow, type TokenRecord } from './libraryTokens';
+import { withoutGone } from './linkExisting';
 import { ensureNote, UNMADE, type WantedImage } from './noteSave';
 import { TOKEN_PICTURE_SIDE } from './pictures';
 import { runTokenWork, type ActiveTokenWork } from './saveTokens';
@@ -91,7 +92,8 @@ async function ensurePicture({ vault }: Pick<BookSaveInput, 'vault'>, picture: P
 }
 
 export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
-  const { vault, draft } = input;
+  const { vault } = input;
+  const draft = withoutGone(input.draft);
   const tokens = input.tokens && holdingRing(input.tokens);
   const saved = new Map(draft.saved.map((file) => [fileKey(file.of), file]));
   const library = new Map(draft.library.map((token) => [fileKey(token.of), token]));
@@ -101,6 +103,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   const keptPictures: string[] = [];
   let unchangedTokens = 0;
   const tell = (): void => input.record?.({ saved: [...saved.values()], library: [...library.values()] });
+  if (draft !== input.draft) tell();
   const keep = (file: WrittenFile): void => {
     saved.set(fileKey(file.of), file);
     tell();
@@ -256,8 +259,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       const wanted: WantedImage = note.art ? images.get(fileKey(note.art.of)) ?? UNMADE : null;
       await step(note.path, async () => {
         const outcome = await ensureNote(vault, note, noteTemplate(note.templateId), wanted, saved.get(fileKey({ kind: 'note', id: note.id })), () => makePrint(note));
-        const file = outcome.file ?? saved.get(fileKey({ kind: 'note', id: note.id }));
-        if (file) keep({ ...file, frame: note.frame });
+        if (outcome.file) keep(outcome.file);
         if (outcome.patched) patched.push(note.path);
         if (outcome.conflicts) conflicts.push(note.path);
         if (outcome.keptPicture) keptPictures.push(note.path);

@@ -32,7 +32,7 @@ describe('a scan extraction\'s book', () => {
     const state = await settled(extraction, (each) => each.adding.length === 0);
     expect(state.adding).toEqual([]);
     expect(state.draft?.statblocks.map((statblock) => statblock.fields.name)).toEqual(['Aboleth', 'Goblin', 'Gnoll', 'Ogre']);
-    expect(state.draft?.statblocks[2]).toMatchObject({ id: 'added-1', included: true, doubts: [plainDoubt('added-by-hand')] });
+    expect(state.draft?.statblocks[2]).toMatchObject({ id: 'at-4-320-60', included: true, doubts: [plainDoubt('added-by-hand')] });
   });
 
   it('says of a drawn box it could not read that nothing was, and of one the extraction went before it was read that it is not', async () => {

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { parseDoubt, plainDoubt } from '../../src/scanJob/doubtKind';
 import { draftOf, includedCount, readStatblocks, type BookDraft } from '../../src/scanJob/book/bookDraft';
-import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
+import { boxStatblock, draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { changedKeys, fieldsOf } from '../../src/scanJob/book/fieldChanges';
 import { rectFrom, squareFrom, viewCount, viewOf, viewPages, viewSlots, type Paging } from '../../src/read/spreads';
 import { shownDoubts } from '../../src/scanJob/book/doubts';
 import { nextStatblock, type ReadingPlace, type StatblockPlace } from '../../src/scanJob/book/nextStatblock';
-import { boxedId } from '../../src/scanJob/book/ownWork';
+import { newId } from '../../src/scanJob/book/ownWork';
+import type { BoxReading } from '../../src/scanJob/reading/statblockReader';
 import type { Rect } from '../../src/geometry/rect';
 import { bookPdf, fiveE, tickedDraftOf } from './scanFixtures';
 import { PAIRED, SINGLE, SPREAD } from '../support/paging';
@@ -17,8 +18,10 @@ const CHOICE = { templateId: 'builtin:5e-2024-monster', createMode: 'with', fold
 /** The next ticked statblock with a doubt shown, as the screen turns to it. */
 const nextDoubt = (draft: BookDraft, at: ReadingPlace): StatblockPlace | null => nextStatblock(draft, at, (statblock) => statblock.included && shownDoubts(statblock).length > 0);
 
+const FOUND = [fiveE(1, 'Aboleth', {}, ['CHA:doubtful']), fiveE(4, 'Goblin'), fiveE(7, 'Ogre', {}, ['hp-unchecked'])];
+
 function book(ticked = true): BookDraft {
-  return (ticked ? tickedDraftOf : draftOf)(PDF, [fiveE(1, 'Aboleth', {}, ['CHA:doubtful']), fiveE(4, 'Goblin'), fiveE(7, 'Ogre', {}, ['hp-unchecked'])], CHOICE);
+  return (ticked ? tickedDraftOf : draftOf)(PDF, FOUND, CHOICE);
 }
 
 function apply(draft: BookDraft, ...actions: DraftAction[]): BookDraft {
@@ -26,8 +29,8 @@ function apply(draft: BookDraft, ...actions: DraftAction[]): BookDraft {
 }
 
 /** A box drawn at `rect` around a statblock of its own, `id`, and read by itself. */
-function drawn(page: number, rect: Rect, id: string, reading: Extract<DraftAction, { type: 'boxRead' }>['reading'] = { fields: {}, doubts: [] }): DraftAction[] {
-  return [{ type: 'box', id, frame: { parts: [{ page, rect }] } }, { type: 'boxRead', id, rect, reading }];
+function drawn(page: number, rect: Rect, id: string, reading: BoxReading = { fields: {}, doubts: [] }): DraftAction[] {
+  return [{ type: 'box', id, frame: { parts: [{ page, rect }] } }, { type: 'teach', statblocks: [...FOUND, boxStatblock(id, { page, rect }, reading)], template: null }];
 }
 
 describe('the spreads of a book', () => {
@@ -196,7 +199,15 @@ describe('a draft of a book', () => {
     const left = apply(draft, ...drawn(4, [10, 500, 30, 700], 'added-2'));
     const above = apply(left, ...drawn(7, [40, 10, 300, 60], 'added-3'));
     expect(above.statblocks.map((statblock) => statblock.id)).toEqual(['statblock-1', 'added-2', 'statblock-4', 'added-1', 'added-3', 'statblock-7']);
-    expect(boxedId(above, { parts: [{ page: 8, rect: [0, 0, 50, 50] }] })).toBe('added-4');
+  });
+
+  it('gives a new statblock an id by where it starts, which no other and no record of an import has', () => {
+    const at = { page: 7, rect: [40.4, 10, 300, 60] } as const;
+    const once = apply(book(), { type: 'box', id: newId(book(), at), frame: { parts: [at] } });
+    expect(once.statblocks.map((statblock) => statblock.id)).toContain('at-8-40-10');
+    expect(newId(once, at)).toBe('at-8-40-10-2');
+    const recorded: BookDraft = { ...book(), saved: [{ of: { kind: 'note', id: 'at-8-40-10' }, path: 'Deep Dwellers/Gnoll.md', written: 'w', made: 'm' }] };
+    expect(newId(recorded, at)).toBe('at-8-40-10-2');
   });
 
   it('sets a statblock\'s art from a page or from the vault, and removes it', () => {

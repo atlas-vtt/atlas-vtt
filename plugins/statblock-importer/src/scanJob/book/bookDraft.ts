@@ -63,6 +63,8 @@ export interface DraftStatblock {
   readonly accepted?: readonly string[];
   /** Ticked: a note is written for it. */
   readonly included: boolean;
+  /** The user ticked it by itself, not with all the others. */
+  readonly ticked?: true;
   /** The user took its tick away: nothing read, taught or fixed after ticks it, only the user. */
   readonly unticked?: true;
   /** The user framed it, or framed it anew: its box, frame and further parts are theirs, whatever a reading frames there. */
@@ -116,8 +118,6 @@ export interface WrittenFile {
    * the draft agreeing on them: who changed a key since is told against it. Absent in records written before.
    */
   readonly base?: NoteProperties;
-  /** The frame of the statblock a note was written of, which tells whose note it is (`importRecord`). Absent in records written before. */
-  readonly frame?: BoxedStatblock;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LayerLine } from '../../src/scan/scanTypes';
-import { chipText, insideStatblock, onlyPlace, pageWords, pointedWords, withoutLabel } from '../../src/ui/scan/book/pointWords';
-import { editedFix, pointFit } from '../../src/ui/scan/book/useFixActions';
+import { chipText, firstLine, insideStatblock, pageWords, pointedWords, withoutLabel } from '../../src/ui/scan/book/pointWords';
+import { pointFit } from '../../src/ui/scan/book/useFixActions';
 import type { DraftStatblock } from '../../src/scanJob/book/bookDraft';
 
 /** A line of words, each 30 points wide with 5 between, from `x` at height `y`. */
@@ -72,12 +72,16 @@ describe('pointing at the words a value stands in', () => {
     expect(pointedWords(pageWords([line(100, ['well-', 'known', 'foe'])]), 2, [40, 101, 140, 109]).text).toBe('well- known foe');
   });
 
-  it('tells words inside the statblock from words outside it, and finds where typed text stands exactly once among its own words', () => {
+  it('tells words inside the statblock from words outside it', () => {
     expect(insideStatblock(pointedWords(WORDS, 2, [40, 100, 70, 110]), [{ page: 2, rect: [36, 90, 300, 400] }])).toBe(true);
     expect(insideStatblock(pointedWords(WORDS, 2, [40, 100, 70, 110]), [{ page: 2, rect: [36, 115, 300, 400] }])).toBe(false);
-    expect(onlyPlace(WORDS, 2, [{ page: 2, rect: [36, 90, 300, 400] }], 'climb 30 ft.')?.text).toBe('climb 30 ft.');
-    expect(onlyPlace(WORDS, 2, [{ page: 2, rect: [36, 90, 300, 400] }], '30 ft.')).toBeNull();
-    expect(onlyPlace(WORDS, 2, [{ page: 2, rect: [36, 90, 300, 400] }], 'fly 60 ft.')).toBeNull();
+  });
+
+  it('finds the first line in a box by the words in it, the left one of two that start side by side', () => {
+    const across = pageWords([line(88, ['Upper']), line(100, ['Right'], 200), line(101, ['Left', 'one']), line(112, ['Below'])]);
+    expect(firstLine(across, [30, 95, 300, 200])).toEqual([40, 101, 105, 111]);
+    expect(firstLine(across, [150, 95, 300, 200])).toEqual([200, 100, 230, 110]);
+    expect(firstLine(across, [30, 300, 300, 400])).toBeNull();
   });
 
   it('says what a pointing could not settle: no words, words outside the statblock, words unfit for a number', () => {
@@ -90,14 +94,6 @@ describe('pointing at the words a value stands in', () => {
   it('takes the words a drag took as the learner takes them: a number in brackets alone fits a number, one with a note does not', () => {
     expect(pointFit(pointedWords(WORDS, 2, [75, 137, 105, 145]), STATBLOCK, field('number'))).toBe('fits');
     expect(pointFit(pointedWords(WORDS, 2, [110, 137, 175, 145]), STATBLOCK, field('number'))).toBe('bad-text');
-  });
-
-  it('turns a value changed in the sheet into a fix: cleared holds nothing, text found once is its place, other text is typed, other shapes teach nothing', () => {
-    const place = (text: string) => onlyPlace(WORDS, 2, [{ page: 2, rect: [36, 90, 300, 400] }], text);
-    expect(editedFix(STATBLOCK, 'speed', undefined, place)).toEqual({ kind: 'none' });
-    expect(editedFix(STATBLOCK, 'speed', 'climb 30 ft.', place)).toMatchObject({ kind: 'region' });
-    expect(editedFix(STATBLOCK, 'speed', '30 ft.', place)).toEqual({ kind: 'typed', text: '30 ft.' });
-    expect(editedFix(STATBLOCK, 'stats', [1, 2], place)).toBeNull();
   });
 
   it('leaves out the field\'s label a drag touched before the value, but keeps words that are only the label', () => {

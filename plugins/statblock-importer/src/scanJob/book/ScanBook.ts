@@ -5,19 +5,20 @@ import type { NoteVault } from '../noteWriter';
 import { bookStatblocks, type BoxUnderWay, type CreateMode, type ExtractionState } from '../../extract/extractionState';
 import type { BoxReading } from '../reading/statblockReader';
 import { plainDoubt } from '../doubtKind';
+import type { ReadStatblock } from '../scanJobTypes';
 import type { DraftPdf } from '../../book/pdfRecord';
 import { draftOf, type BookDraft, type Crop } from './bookDraft';
 import type { PlanNames } from './bookPlan';
 import { messageOf, saveBook, type BookSaveInput } from './bookSave';
 import type { Autosave } from '../../store/autosave';
-import { draftReducer, QUIET_ACTIONS, type DraftAction } from './draftReducer';
+import { boxStatblock, draftReducer, QUIET_ACTIONS, type DraftAction } from './draftReducer';
 import { lookExisting } from './existingLookup';
 import { ImportJournal, wroteAnything } from './importJournal';
 import { endedImport, undoImport } from './importUndo';
 import { draftTemplates } from './draftTemplates';
 import type { ExistingAnswer, Matches } from './existingMatches';
-import { leaveOut } from './linkExisting';
-import { withoutStrays } from './importRecord';
+import { boxesOf, sameParts } from './ground';
+import { leaveOut, withoutGone } from './linkExisting';
 import { saveSummary } from './saveSummary';
 import { listLibraryNow } from './libraryTokens';
 import { readNotes } from './vaultNotes';
@@ -50,7 +51,7 @@ export interface ScanBookDeps {
   readonly pdf: DraftPdf;
   readonly names: PlanNames;
   readonly pause: () => Promise<void>;
-  /** Hears each action on the Draft before it is done; one that changes nothing now may still change what the user took back. */
+  /** Hears each action on the Draft before it is done. */
   readonly edited?: (before: BookDraft, after: BookDraft, action: DraftAction) => void;
   /**
    * An Import writes the Draft's tokens alone, whatever scope the Draft keeps, with no template, and takes nothing back
@@ -67,6 +68,8 @@ interface SaveRun {
 
 export class ScanBook {
   private boxes = 0;
+  /** What boxes read by themselves held, for a statblock framed so again. */
+  private readonly drawn: ReadStatblock[] = [];
   private run: SaveRun | null = null;
   /** A note changed while a save ran: it is read once the save has ended. */
   private readAfterSave = false;
@@ -115,8 +118,8 @@ export class ScanBook {
   }
 
   /**
-   * Reads the box the user drew around statblock `id` as one statblock, shown on its page meanwhile, into it. A box
-   * nothing could be read in says so, for the user to fill in.
+   * Reads the box the user drew around statblock `id` as one statblock, shown on its page meanwhile. A box nothing could
+   * be read in says so, for the user to fill in.
    */
   async readBox(id: string, box: Crop): Promise<void> {
     const underWay: BoxUnderWay = { key: ++this.boxes, ...box };
@@ -125,8 +128,17 @@ export class ScanBook {
       console.error('[Atlas Books] The box could not be read', error);
       return { fields: {}, doubts: [plainDoubt('box-unread')] };
     });
-    if (reading) this.edit({ type: 'boxRead', id, rect: box.rect, reading });
+    if (reading) this.drawn.push(boxStatblock(id, box, reading));
+    this.readAgain();
     this.deps.store.setState((state) => ({ adding: state.adding.filter((other) => other !== underWay) }));
+  }
+
+  /** Lays the reading of a book whose boxes are read one by one over the Draft again: the pages as they were read, and each box as its statblock is framed now. */
+  readAgain(): void {
+    const { draft, statblocks } = this.state;
+    if (!draft) return;
+    const boxes = draft.statblocks.flatMap((statblock) => this.drawn.findLast((each) => each.id === statblock.id && sameParts(boxesOf(each), boxesOf(statblock))) ?? []);
+    this.edit({ type: 'teach', statblocks: [...statblocks, ...boxes], template: draft.templateId });
   }
 
   /** Whether an Import is running, including before its progress card opens. */
@@ -186,8 +198,8 @@ export class ScanBook {
     let enteredSave = false;
     try {
       if (!this.deps.tokensOnly) await this.adopt();
-      const adopted = withoutStrays(this.scoped(this.state.draft ?? started));
-      const matches = answered ? [] : await lookExisting(this.deps.vault(), tokens, adopted, this.deps.names);
+      const adopted = this.scoped(this.state.draft ?? started);
+      const matches = answered ? [] : await lookExisting(this.deps.vault(), tokens, withoutGone(adopted), this.deps.names);
       if (signal.aborted || matches.length > 0) {
         this.deps.store.setState({ saving: signal.aborted ? { kind: 'idle' } : { kind: 'asking', matches }, undone: null });
         return;
