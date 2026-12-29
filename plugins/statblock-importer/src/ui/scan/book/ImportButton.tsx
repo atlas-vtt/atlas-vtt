@@ -4,6 +4,7 @@ import { Menu } from 'obsidian';
 import { t, type MessageKey } from '../../../i18n';
 import type { SaveScope } from '../../../scanJob/book/bookDraft';
 import { Button, LabelTooltip } from '../../common/primitives';
+import { WhyButton } from './WhyButton';
 import { collectionGone } from '../../../atlas/atlasLibrary';
 import { useAtlas } from '../../panel/PanelContext';
 import { useBookWork, useExtractionState } from '../useExtraction';
@@ -12,6 +13,8 @@ import { asksOptionsFirst, importChoices } from './importChoices';
 import { templateQuestion } from './templateQuestion';
 
 const CHOICE_LABEL: Readonly<Record<SaveScope, MessageKey>> = { ticked: 'book.import.all', art: 'book.import.withArt', tokens: 'book.import.tokens' };
+/** Why Import does nothing under a scope that holds nothing. */
+const NOTHING_LABEL: Readonly<Record<SaveScope, MessageKey>> = { ticked: 'book.import.noneTicked', art: 'book.import.noneWithArt', tokens: 'book.strip.noTokens' };
 
 /**
  * The book's one way to import: Import with the scope chosen last, and beside it the scopes with how
@@ -53,9 +56,9 @@ export function ImportButton({ onOptions, onUndo, tokensOnly = false, bare = fal
   const more = t('book.import.more');
   return (
     <div className="asi-book-bar__import">
-      <Button type="button" variant="default" size="sm" disabled={busy || !ready || empty} onClick={() => start(draft.saveScope)}>
-        {t('book.import')}
-      </Button>
+      {tokensOnly || !empty || busy || !ready ? (
+        <Button type="button" variant="default" size="sm" disabled={busy || !ready || empty} onClick={() => start(draft.saveScope)}>{t('book.import')}</Button>
+      ) : <WhyButton variant="default" size="sm" why={t(NOTHING_LABEL[draft.saveScope])}>{t('book.import')}</WhyButton>}
       {!bare && <LabelTooltip label={more}>
         <Button type="button" variant="default" size="sm" className="asi-book-bar__import-more" aria-label={more} aria-haspopup="menu" aria-expanded={menuOpen} disabled={busy || !ready} onClick={(event) => openMenu(event.currentTarget.parentElement ?? event.currentTarget)}>
           <ChevronDown aria-hidden />

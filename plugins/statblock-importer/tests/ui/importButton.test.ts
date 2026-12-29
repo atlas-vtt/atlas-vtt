@@ -3,19 +3,19 @@ import React from 'react';
 import { Menu } from 'obsidian';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Atlas } from '../../src/atlas/atlas';
-import { draftOf, inSaveScope, type BookDraft } from '../../src/scanJob/book/bookDraft';
+import { inSaveScope, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import type { ImportUndo } from '../../src/scanJob/book/importUndo';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { templatesFrom } from '../../src/atlas/vaultTemplates';
 import { ImportButton } from '../../src/ui/scan/book/ImportButton';
-import { bookPdf, fiveE } from '../scanJob/scanFixtures';
+import { bookPdf, fiveE, tickedDraftOf } from '../scanJob/scanFixtures';
 import { renderInBook, type BookHarness } from './bookViewHarness';
 
 const CHOICE = { templateId: 'builtin:5e-2024-monster', createMode: 'with', folder: 'Deep Dwellers' } as const;
 const WITH_TOKENS = { tokens: {} } as Atlas;
 
 function book(...actions: DraftAction[]): BookDraft {
-  const read = draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [fiveE(1, 'Aboleth'), fiveE(2, 'Goblin'), fiveE(4, 'Ogre'), fiveE(6, 'Hag')], CHOICE);
+  const read = tickedDraftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [fiveE(1, 'Aboleth'), fiveE(2, 'Goblin'), fiveE(4, 'Ogre'), fiveE(6, 'Hag')], CHOICE);
   return actions.reduce(draftReducer, read);
 }
 

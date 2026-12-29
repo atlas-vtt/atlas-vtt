@@ -4,7 +4,6 @@ export const fix: Translation = {
   'ask.read': '此处读作',
   'ask.unread': '此处未读到内容',
   'ask.misfit': '按原文保留：不匹配任何字段',
-  'ask.dragHint': '在页面上拖动框选，或',
   'ask.right': '正确',
   'ask.empty': '留空',
   'ask.type': '输入',

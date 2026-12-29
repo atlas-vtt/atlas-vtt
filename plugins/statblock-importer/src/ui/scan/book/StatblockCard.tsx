@@ -16,7 +16,7 @@ import { useArtChoice, useArtSrc } from './useBookArt';
  * The statblock the strip shows, and nothing else: drawn and edited by Atlas's sheet as its note will
  * show it, its art in the sheet's Image block, chosen in Atlas's token panel, and above it All right,
  * which confirms every value as shown, empty ones empty. Its tick, its template and the art cropped
- * from the page are on its box. An unticked one is dimmed.
+ * from the page are on its box.
  */
 export function StatblockCard({ statblock, template }: { statblock: DraftStatblock; template: StatblockTemplate }): React.JSX.Element {
   const { dispatch } = useBookView();
@@ -31,7 +31,6 @@ export function StatblockCard({ statblock, template }: { statblock: DraftStatblo
     <article
       className="asi-book-statblock"
       aria-label={statblockName(statblock) ?? t('scan.unnamed')}
-      data-included={statblock.included || undefined}
       onPointerEnter={() => dispatch({ type: 'hover', id: statblock.id })}
       onPointerLeave={() => dispatch({ type: 'hover', id: null })}
     >

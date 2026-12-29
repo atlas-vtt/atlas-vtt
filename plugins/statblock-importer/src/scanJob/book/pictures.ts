@@ -1,5 +1,6 @@
 import type { Rect } from '../../geometry/rect';
 import type { PageBitmap, PictureSpec } from '../../worker/protocol';
+import type { NoteVault } from '../noteWriter';
 import type { Crop } from './bookDraft';
 
 /**
@@ -105,4 +106,11 @@ export async function libraryPicture(bytes: ArrayBuffer, extension: string): Pro
   } finally {
     image.close();
   }
+}
+
+/** A picture of the vault, by its path, as Atlas's library takes it. */
+export async function vaultPicture(vault: Pick<NoteVault, 'readBinary'>, path: string): Promise<ArrayBuffer> {
+  const bytes = await vault.readBinary(path);
+  if (!bytes) throw new Error(`The vault has no picture at ${path}.`);
+  return libraryPicture(bytes, path.slice(path.lastIndexOf('.') + 1));
 }

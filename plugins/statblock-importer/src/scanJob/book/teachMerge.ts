@@ -1,34 +1,22 @@
 import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import { statblockOverlap } from '../../textReader/teach/boxes/recordParts';
-import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
+import { statblockName, type ReadStatblock, type StatblockFields } from '../scanJobTypes';
 import type { BookDraft, DraftStatblock } from './bookDraft';
 import { bookOrder, freeId } from './draftOrder';
-import { sameValue } from './fieldChanges';
+import { boxesOf, framed, frames, sameFrame, sameGround, statblockAt } from './ground';
+import { edited, takenIds, worked } from './ownWork';
 
 /**
- * A new reading of a book a user teaches, laid over its draft. A statblock read again where one of
- * the draft stands (the same first page, sharing at least `SAME_GROUND` of their ground) keeps that
- * one's id and what the user made of it: the values they changed, the doubts they accepted, its art,
- * its tick and its template; the rest is the new reading's. A statblock the new reading brings is
- * added, ticked; one of the draft it no longer finds goes, unless the user worked on it or an import
- * wrote it, which stays. The same reading laid over again changes nothing. A reading for a game system
- * the book was just set to (`adopt`) brings its templates too: the one most of the book was read
+ * A new reading of a book a user teaches, laid over its draft. A statblock read again on the ground of one of the draft
+ * (`frames`) keeps that one's id and what the user made of it: the values they changed, the doubts they accepted, its
+ * art, its tick, its template and the box they drew; the rest is the new reading's. One the user worked on comes before
+ * one they did not. A statblock the new reading brings is added, not ticked, but none on ground the user removed one
+ * from, none in a box the user drew, and none found anew on the ground of a statblock they worked on: no second copy
+ * stands over their work. One of the draft it no longer finds goes, unless the user worked on it, an import wrote it, or
+ * it is ticked and nothing else is read there. The same reading laid over again changes nothing. A reading for a game
+ * system the book was just set to (`adopt`) brings its templates too: the one most of the book was read
  * into becomes the draft's, and each statblock takes the template its kind was read into. Pure.
  */
-
-/** Two statblocks that share this much of their ground are one. */
-const SAME_GROUND = 0.5;
-
-/** A draft statblock's frame as the teaching names statblocks: its box, the frame it runs on in, and its further parts. */
-export function boxesOf(statblock: Pick<DraftStatblock, 'page' | 'rect' | 'continuation' | 'furtherParts'>): BoxedStatblock {
-  const frame = statblock.continuation ? [{ page: statblock.page, rect: statblock.continuation }] : [];
-  return { parts: [{ page: statblock.page, rect: statblock.rect }, ...frame, ...(statblock.furtherParts ?? [])] };
-}
-
-function edited(statblock: DraftStatblock): string[] {
-  const keys = new Set([...Object.keys(statblock.read), ...Object.keys(statblock.fields)]);
-  return [...keys].filter((key) => !sameValue(statblock.fields[key], statblock.read[key]));
-}
 
 /** A value the user confirmed on a statblock: a new reading keeps it as they confirmed it, as it keeps one they changed. */
 export interface Pin {
@@ -36,25 +24,13 @@ export interface Pin {
   readonly key: string;
 }
 
-/** The keys of `statblock` the user confirmed: pins on its first page sharing at least `SAME_GROUND` of its ground. */
+/** The keys of `statblock` the user confirmed: pins on its first page sharing at least half of its ground. */
 function pinnedKeys(statblock: DraftStatblock, pins: readonly Pin[]): string[] {
   return pins.filter((pin) => statblockAt([statblock], pin.statblock) !== null).map((pin) => pin.key);
 }
 
-/** The draft's statblock a teaching's frame names: on its first page, sharing the most ground and at least `SAME_GROUND`. */
-export function statblockAt<T extends DraftStatblock>(statblocks: readonly T[], frame: BoxedStatblock): T | null {
-  const page = frame.parts[0]?.page;
-  let best: T | null = null;
-  let most = SAME_GROUND;
-  for (const statblock of statblocks) {
-    const ground = statblock.page === page ? statblockOverlap(boxesOf(statblock), frame) : 0;
-    if (ground >= most) [best, most] = [statblock, ground];
-  }
-  return best;
-}
-
 /** The values read now, with every value the user changed or confirmed in `before` as they have it, a value they cleared left out. */
-function keptFields(before: DraftStatblock, read: StatblockFields, pins: readonly Pin[]): StatblockFields {
+export function keptFields(before: DraftStatblock, read: StatblockFields, pins: readonly Pin[] = []): StatblockFields {
   const fields: Record<string, StatblockFields[string]> = { ...read };
   for (const key of new Set([...edited(before), ...pinnedKeys(before, pins)])) {
     const value = before.fields[key];
@@ -64,25 +40,53 @@ function keptFields(before: DraftStatblock, read: StatblockFields, pins: readonl
   return fields;
 }
 
-function worked(statblock: DraftStatblock, draft: BookDraft): boolean {
-  const recorded = [...draft.saved, ...draft.library].some((each) => each.of.kind !== 'template' && each.of.id === statblock.id);
-  return recorded || statblock.id.startsWith('added-') || statblock.art !== null || statblock.artRemovedInVault === true || (statblock.accepted?.length ?? 0) > 0 || edited(statblock).length > 0;
+/** A statblock of the draft or the reading, with its frame. */
+interface Placed<T> {
+  readonly of: T;
+  readonly frame: BoxedStatblock;
 }
 
-/** The new reading's statblocks each with the draft's statblock it is, the pairs sharing the most ground first. */
-function paired(before: readonly DraftStatblock[], read: readonly ReadStatblock[]): Map<number, DraftStatblock> {
-  const pairs = read.flatMap((statblock, at) => before.flatMap((old) => {
-    const ground = old.page === statblock.page ? statblockOverlap(boxesOf(old), boxesOf(statblock)) : 0;
-    return ground >= SAME_GROUND ? [{ at, old, ground }] : [];
-  })).sort((a, b) => b.ground - a.ground);
-  const out = new Map<number, DraftStatblock>();
+const placed = <T extends ReadStatblock | DraftStatblock>(statblocks: readonly T[]): Placed<T>[] => statblocks.map((of) => ({ of, frame: boxesOf(of) }));
+
+/** Frames that share this much of their ground are the same as before. */
+const UNCHANGED = 0.75;
+
+const nameOf = (fields: StatblockFields): string => statblockName({ fields })?.toLowerCase() ?? '';
+
+/**
+ * Each statblock read with the draft's statblock it is. One read under the name it had is that one, so the user's values
+ * stay with their creature; then one framed as before; then those the user worked on, and the pairs sharing the most
+ * ground. One the user framed is only a statblock read in that frame, never a larger one around it.
+ */
+function paired(before: readonly Placed<DraftStatblock>[], read: readonly Placed<ReadStatblock>[], own: ReadonlySet<DraftStatblock>): Map<ReadStatblock, DraftStatblock> {
+  const pairs = read.flatMap((now) => before.flatMap((was) => {
+    if (!frames(now.frame, was.frame) || (was.of.boxed && !sameFrame(now.frame, was.frame))) return [];
+    const ground = statblockOverlap(was.frame, now.frame);
+    const name = nameOf(now.of.fields);
+    const named = name !== '' && (name === nameOf(was.of.read) || name === nameOf(was.of.fields));
+    return [{ now: now.of, was: was.of, ground, rank: (named ? 4 : 0) + (ground >= UNCHANGED ? 2 : 0) + (own.has(was.of) ? 1 : 0) }];
+  }));
+  pairs.sort((a, b) => b.rank - a.rank || b.ground - a.ground);
+  const out = new Map<ReadStatblock, DraftStatblock>();
   const taken = new Set<DraftStatblock>();
-  for (const { at, old } of pairs) {
-    if (out.has(at) || taken.has(old)) continue;
-    out.set(at, old);
-    taken.add(old);
+  for (const { now, was } of pairs) {
+    if (out.has(now) || taken.has(was)) continue;
+    out.set(now, was);
+    taken.add(was);
   }
   return out;
+}
+
+/** The statblocks read that the draft takes: none on the user's own ground but the ones that are theirs. */
+function taking(draft: BookDraft, read: readonly Placed<ReadStatblock>[], pairs: ReadonlyMap<ReadStatblock, DraftStatblock>, own: ReadonlySet<DraftStatblock>): Placed<ReadStatblock>[] {
+  const framedNow = new Map([...pairs].map(([now, was]) => [was, now]));
+  const theirs = [...own].map((statblock) => ({ boxed: statblock.boxed === true, frame: boxesOf(statblock.boxed ? statblock : framedNow.get(statblock) ?? statblock) }));
+  return read.filter(({ of, frame }) => {
+    const was = pairs.get(of);
+    if (was && own.has(was)) return true;
+    if (draft.removed?.some((gone) => sameFrame(gone, frame))) return false;
+    return !theirs.some((each) => (each.boxed || !was) && sameGround(each.frame, frame));
+  });
 }
 
 /**
@@ -92,16 +96,16 @@ function paired(before: readonly DraftStatblock[], read: readonly ReadStatblock[
 function draftStatblock(id: string, statblock: ReadStatblock, old: DraftStatblock | null, templateId: string | null, pins: readonly Pin[]): DraftStatblock {
   return {
     id,
-    page: statblock.page,
-    rect: statblock.rect,
-    ...(statblock.continuation ? { continuation: statblock.continuation } : {}),
-    ...(statblock.furtherParts ? { furtherParts: statblock.furtherParts } : {}),
+    ...(framed(boxesOf(old?.boxed ? old : statblock)) ?? { page: statblock.page, rect: statblock.rect }),
     read: statblock.fields,
     fields: old ? keptFields(old, statblock.fields, pins) : statblock.fields,
     doubts: statblock.doubts,
     ...(statblock.regions ? { regions: statblock.regions } : {}),
     ...(old?.accepted ? { accepted: old.accepted } : {}),
-    included: old?.included ?? true,
+    included: old?.included ?? false,
+    ...(old?.unticked ? { unticked: true } : {}),
+    ...(old?.boxed ? { boxed: true } : {}),
+    ...(old?.worked ? { worked: true } : {}),
     art: old?.art ?? null,
     ...(old?.artRemovedInVault ? { artRemovedInVault: true } : {}),
     templateId,
@@ -120,13 +124,18 @@ export function mergeTeaching(draft: BookDraft, read: readonly ReadStatblock[], 
   const adopting = adopt && readTemplate !== null;
   // A template made from the book stands for the one the reading took.
   const main = adopting || draft.createMode === 'new' ? readTemplate : draft.templateId;
-  const pairs = paired(draft.statblocks, read);
-  const kept = new Set(pairs.values());
-  const stays = draft.statblocks.filter((statblock) => !kept.has(statblock) && worked(statblock, draft));
-  const recorded = [...draft.saved, ...draft.library].flatMap((each) => (each.of.kind === 'template' ? [] : [each.of.id]));
-  const ids = [...draft.statblocks.map((statblock) => statblock.id), ...recorded];
-  const statblocks = read.map((statblock, at) => {
-    const old = pairs.get(at) ?? null;
+  const before = placed(draft.statblocks);
+  const own = new Set(draft.statblocks.filter((statblock) => worked(statblock, draft)));
+  const pairs = paired(before, placed(read), own);
+  const taken = taking(draft, placed(read), pairs, own);
+  const kept = new Set(taken.flatMap(({ of }) => pairs.get(of) ?? []));
+  const stays = before.flatMap(({ of, frame }) => {
+    if (kept.has(of)) return [];
+    return own.has(of) || (of.included && !taken.some((each) => sameGround(each.frame, frame))) ? [of] : [];
+  });
+  const ids = takenIds(draft);
+  const statblocks = taken.map(({ of: statblock }) => {
+    const old = pairs.get(statblock) ?? null;
     const id = old?.id ?? freeId('taught-', ids, 1);
     ids.push(id);
     return draftStatblock(id, statblock, old, old && !adopting ? old.templateId : keyedFor(statblock, readTemplate, main), pins);

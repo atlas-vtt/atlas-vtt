@@ -21,7 +21,7 @@ describe('a book in which the reading found no statblock', () => {
     function Reading(): React.JSX.Element {
       const [state, dispatch] = useReducer(viewerReducer, viewer);
       viewer = state;
-      return React.createElement(ScanReading, { onAddStatblock: (purpose) => dispatch({ type: 'addBox', for: purpose }) });
+      return React.createElement(ScanReading, { onAddStatblock: () => dispatch({ type: 'addBox' }) });
     }
     const host = document.createElement('div');
     document.body.append(host);
@@ -39,6 +39,6 @@ describe('a book in which the reading found no statblock', () => {
       await settled(extraction, (state) => state.step === 'book');
     });
     const { draft, saving, template } = extraction.store.getState();
-    expect([draft?.statblocks.length, saving.kind, template !== null, viewer.tool]).toEqual([0, 'idle', true, { kind: 'box', for: 'add', drag: null }]);
+    expect([draft?.statblocks.length, saving.kind, template !== null, viewer.tool]).toEqual([0, 'idle', true, { kind: 'box', partOf: null, drag: null }]);
   });
 });

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN_PROFILES } from '../../src/profiles/builtIn';
 import { loadMupdf } from '../../src/source/mupdfLoader';
-import { NO_TEACHING, withAnswer, withBox, withFix, type BookTeaching } from '../../src/teach/bookTeaching';
+import { NO_TEACHING, withAnswer, withFrame, withFix, type BookTeaching } from '../../src/teach/bookTeaching';
 import type { Rect } from '../../src/geometry/rect';
 import type { LayerLine } from '../../src/scan/scanTypes';
 import type { ReadStatblock } from '../../src/scanJob/scanJobTypes';
@@ -75,11 +75,11 @@ describe.skipIf(files.length === 0)('one step of teaching a book read by its tex
       return rects.flatMap((rect) => pointedWords(words, page, rect).words);
     };
     const teach = (teaching: BookTeaching): Promise<{ value: TeachReply; ms: number }> => timed(async () => (await host.handle({ method: 'teach-text', teaching, ...request })).result as TeachReply);
-    const boxed = withBox(NO_TEACHING, { page: first.page, rect: first.rect }).teaching;
+    const boxed = withFrame(NO_TEACHING, null, { parts: [{ page: first.page, rect: first.rect }] });
     const steps = [await teach(boxed)];
     const asked = steps[0]?.value.learning.next;
-    if (asked) steps.push(await teach(withAnswer(boxed, { candidate: asked, verdict: 'yes' }).teaching));
-    if (asked) steps.push(await teach(withAnswer(boxed, { candidate: asked, verdict: 'no' }).teaching));
+    if (asked) steps.push(await teach(withAnswer(boxed, { candidate: asked, verdict: 'yes' })));
+    if (asked) steps.push(await teach(withAnswer(boxed, { candidate: asked, verdict: 'no' })));
     const shown = steps[0]?.value.read.statblocks.find((statblock) => Object.keys(statblock.regions ?? {}).filter((key) => key !== 'name').length >= 2);
     const [placed, emptied] = Object.entries(shown?.regions ?? {}).filter(([key]) => key !== 'name');
     if (shown && placed && emptied) {

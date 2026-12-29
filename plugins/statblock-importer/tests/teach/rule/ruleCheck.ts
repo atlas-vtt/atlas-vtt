@@ -1,5 +1,5 @@
 import type { FieldValue } from '../../../src/atlasModel/statblocks/model/templateTypes';
-import { boxesOf } from '../../../src/scanJob/book/teachMerge';
+import { boxesOf } from '../../../src/scanJob/book/ground';
 import type { ReadStatblock } from '../../../src/scanJob/scanJobTypes';
 import type { BoxedStatblock } from '../../../src/textReader/teach/boxes/boxTypes';
 import { statblockOverlap } from '../../../src/textReader/teach/boxes/recordParts';

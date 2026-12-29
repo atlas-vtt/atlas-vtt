@@ -1,7 +1,7 @@
 import React from 'react';
 import { formatList, t } from '../../../i18n';
 import { nextStatblock } from '../../../scanJob/book/nextStatblock';
-import { statblockAt } from '../../../scanJob/book/teachMerge';
+import { statblockAt } from '../../../scanJob/book/ground';
 import { statblockName } from '../../../scanJob/scanJobTypes';
 import type { FixResult } from '../../../teach/fixResult';
 import type { BookUndo } from '../../../extract/extractionState';
@@ -49,6 +49,11 @@ function FixLine({ result }: { result: FixResult }): React.JSX.Element {
     const next = nextStatblock(draft, viewer, (statblock) => ids.includes(statblock.id));
     if (next) dispatch({ type: 'goto', page: next.page, pageCount, show: next.statblockId });
   };
+  /** The whole step, the tick it set too, while nothing was done since; else the fix alone. */
+  const takeBack = (): void => {
+    if (work.history?.endsWith(result.fix)) work.history.undo();
+    else void teacher?.unfix((fix) => fix === result.fix);
+  };
   const { key } = result.fix;
   const changeToo = (): void => {
     const kept = draft.statblocks.filter((statblock) => result.kept.includes(statblock.id));
@@ -60,7 +65,7 @@ function FixLine({ result }: { result: FixResult }): React.JSX.Element {
     <div className="asi-book-status asi-book-status--fix" role="status">
       <span>{line.said}</span>
       {line.others.length > 0 && <Button type="button" variant="ghost" size="sm" onClick={() => show(line.others)}>{t('fix.show')}</Button>}
-      {teacher && <Button type="button" variant="ghost" size="sm" onClick={() => void teacher.unfix((fix) => fix === result.fix)}>{t('fix.undo')}</Button>}
+      {teacher && <Button type="button" variant="ghost" size="sm" onClick={takeBack}>{t('fix.undo')}</Button>}
       {line.kept && (
         <>
           <span>{line.kept.said}</span>
@@ -112,18 +117,20 @@ export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Eleme
   const armed = armedValue(useSubject(viewer));
   const pointing = useLabel(armed?.statblockId ?? null, armed?.key ?? '');
   const { items } = useChecks();
-  const teaching = teaches ? teachLine(teach.state, viewer.tool, items.length) : null;
+  const teaching = teaches ? teachLine(teach.state, items.length, draft.statblocks.some((statblock) => statblock.included)) : null;
   let text: string | null = null;
   let alert = false;
   if (viewer.tool.kind === 'crop' && viewer.tool.for.kind === 'art') {
     const { statblockId } = viewer.tool.for;
     const statblock = draft.statblocks.find((candidate) => candidate.id === statblockId);
     text = t('book.cropHint', { name: (statblock && statblockName(statblock)) ?? t('scan.unnamed') });
-  } else if (viewer.tool.kind === 'box' && viewer.tool.for === 'add') text = t('book.boxHint');
-  else if (saving.kind === 'failed') [text, alert] = [t('book.saveFailed', { message: saving.message }), true];
+  } else if (viewer.tool.kind === 'box') {
+    const { partOf } = viewer.tool;
+    const whole = draft.statblocks.find((candidate) => candidate.id === partOf);
+    text = partOf === null ? t('book.boxHint') : t('book.partHint', { name: (whole && statblockName(whole)) ?? t('scan.unnamed') });
+  } else if (saving.kind === 'failed') [text, alert] = [t('book.saveFailed', { message: saving.message }), true];
   else if (saving.kind === 'partial') [text, alert] = [t('book.savePartial', { count: saving.failed.length, files: named(saving.failed.map((file) => file.path)) }), true];
   else if (viewer.mode === 'tokens') text = undone ? tokensUndone(undone) : resting ? null : t('book.tokenHint');
-  else if (viewer.tool.kind === 'box' && teaching) [text, alert] = [teaching.text, teaching.alert];
   else if (teaches && teach.state.phase.kind === 'reading' && teach.state.step > 0 && teach.result === null) text = t('teach.reading');
   else if (teach.result) return <FixLine result={teach.result} />;
   else if (viewer.fixedHere) return <FixedHereLine statblockId={viewer.fixedHere.statblockId} keyName={viewer.fixedHere.key} />;

@@ -22,7 +22,8 @@ function below(anchor: HTMLElement): { x: number; y: number } {
 /** Select all or Deselect all, as the bar and its menu both offer it. */
 export interface TickAll {
   readonly label: string;
-  readonly disabled: boolean;
+  /** Why it does nothing now; `null` while it does. */
+  readonly why: string | null;
   readonly run: () => void;
 }
 
@@ -34,9 +35,9 @@ function barIsNarrow(anchor: HTMLElement): boolean {
 
 /**
  * The book bar's menu: the game system the book is read for, the fixes taught it, and what a narrow bar takes out of its row: the bookmark
- * of the page in view and the bookmarks to turn to, one page or two, the zoom, and Select all or Deselect all.
+ * of the page in view and the bookmarks to turn to, one page or two, the zoom, and Select all and Deselect all.
  */
-export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: TickAll; onSystem: () => void; onFixes?: (() => void) | null }): React.JSX.Element {
+export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: readonly TickAll[]; onSystem: () => void; onFixes?: (() => void) | null }): React.JSX.Element {
   const job = useBookSession();
   const choices = useViewChoices();
   const draft = useDraft();
@@ -74,7 +75,7 @@ export function BookBarMore({ tickAll, onSystem, onFixes }: { tickAll: TickAll; 
       menu.addItem((item) => item.setTitle(choice.label).setDisabled(choice.disabled).onClick(() => dispatch({ type: 'zoom', zoom: choice.zoom })));
     }
     menu.addSeparator();
-    menu.addItem((item) => item.setTitle(tickAll.label).setDisabled(tickAll.disabled).onClick(tickAll.run));
+    for (const each of tickAll) menu.addItem((item) => item.setTitle(each.label).setDisabled(each.why !== null).onClick(each.run));
     show();
   };
 

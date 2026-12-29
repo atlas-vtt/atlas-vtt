@@ -11,6 +11,7 @@ import { ScanKeys } from '../../src/ui/read/scanKeys';
 import { ArtSources } from '../../src/ui/scan/book/artSources';
 import { BookViewProvider } from '../../src/ui/scan/book/BookContext';
 import { PageView } from '../../src/ui/scan/book/PageView';
+import { Question } from '../../src/ui/scan/book/Question';
 import { initialViewer, viewerReducer, type ViewerAction } from '../../src/ui/scan/book/viewerState';
 import { WordCache } from '../../src/ui/scan/book/wordCache';
 import { bookTemplate } from '../scanJob/bookSaveSupport';
@@ -43,24 +44,20 @@ function armed(key = 'senses', layer = LAYER): { host: HTMLElement; fix: ReturnT
     document: { info: { pageCount: 4 }, pageSize: () => PAGE, cachedPageImage: () => null, pageImage: () => new Promise(() => undefined) },
     atlas: { subscribe: () => () => undefined, getSnapshot: () => null },
     reader: memoryReader(draft.pdf),
-  }, { state: { step: 'book', draft, template: bookTemplate(draft) }, extraction: { teacher: { fix, resume: vi.fn(async () => undefined) }, teaches: true, book: { edit: () => undefined } } });
+  }, { state: { step: 'book', draft, template: bookTemplate(draft) }, extraction: { teacher: { fix, resume: vi.fn(async () => undefined) }, teaches: true, book: { edit: () => undefined }, history: { step: (_place: unknown, run: () => void) => run() } } });
   const words = new WordCache(async () => layer);
   const point: ViewerAction = { type: 'point', statblockId: draft.statblocks[0]?.id ?? '', key };
   function Book(): React.JSX.Element {
     const [viewer, dispatch] = useReducer(viewerReducer, viewerReducer(initialViewer(1, 'single'), point));
     const view = useMemo(() => ({ viewer, dispatch, drawn: () => undefined, art, keys: new ScanKeys(), words }), [viewer]);
     const page = React.createElement(PageView, { page: 1, width: PAGE.width, height: PAGE.height, scale: 1, base: 1, onEmptyPress: () => undefined });
-    return React.createElement(PagesProvider, { value: { viewer, dispatch }, children: React.createElement(BookViewProvider, { value: view, children: page }) });
+    return React.createElement(PagesProvider, { value: { viewer, dispatch }, children: React.createElement(BookViewProvider, { value: view, children: [React.cloneElement(page, { key: 'page' }), React.createElement(Question, { key: 'question' })] }) });
   }
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-  // Every element is measured as the page is, but the armed value's own card, which stands off the words dragged here.
-  const measured = (left: number): DOMRect => ({ left, top: 0, right: left + PAGE.width, bottom: PAGE.height, x: left, y: 0, width: PAGE.width, height: PAGE.height, toJSON: () => ({}) });
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    return measured(this.classList.contains('asi-value-card') ? PAGE.width * 2 : 0);
-  });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: PAGE.width, bottom: PAGE.height, x: 0, y: 0, ...PAGE, toJSON: () => ({}) });
   Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined });
   unloadAfterTest(() => {
     root.unmount();
@@ -81,63 +78,11 @@ async function drag(host: HTMLElement, from: readonly [number, number], to: read
   at('pointerup', to);
 }
 
-describe('a click on a card over the words of the value armed for pointing', () => {
-  /** A card over the whole page: every element is measured as the page is. */
-  const covered = (host: HTMLElement): void => {
-    const card = document.createElement('div');
-    card.className = 'asi-teach-card';
-    host.querySelector('.asi-book-page')?.append(card);
-  };
-
-  it('takes the word clicked on where no card stands over it', async () => {
+describe('a click on a word of the page armed for a value', () => {
+  it('takes that word', async () => {
     const { host, fix } = armed();
     await drag(host, [120, 105], [120, 105]);
     expect(fix.mock.calls.map(([each]) => (each as { value: { words: { text: string }[] } }).value.words.map((word) => word.text))).toEqual([['Darkvision']]);
-  });
-
-  it('takes no word the card hides and leaves the page armed, while a drag begun on the card, a short one over one word too, takes the words it covers', async () => {
-    const { host, fix } = armed();
-    covered(host);
-    await drag(host, [120, 105], [120, 105]);
-    expect([fix.mock.calls.length, host.querySelector('.asi-book-page')?.getAttribute('data-drawing')]).toEqual([0, 'point']);
-    await drag(host, [88, 103], [172, 108]);
-    expect(fix.mock.calls.map(([each]) => (each as { value: { words: { text: string }[] } }).value.words.map((word) => word.text))).toEqual([['Darkvision', '60']]);
-    const short = armed();
-    covered(short.host);
-    await drag(short.host, [156, 103], [169, 107]);
-    expect(short.fix.mock.calls.map(([each]) => (each as { value: { words: { text: string }[] } }).value.words.map((word) => word.text))).toEqual([['60']]);
-  });
-
-  /** A card of its own size, over "Darkvision" and the left of "60" (155 to 170 across, 100 to 110 down). */
-  const card = (host: HTMLElement): void => {
-    const own = document.createElement('div');
-    own.className = 'asi-teach-card';
-    host.querySelector('.asi-book-page')?.append(own);
-    const box = { left: 85, top: 95, right: 158, bottom: 115 };
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement): DOMRect {
-      // The armed value's own card stands off the words dragged here, as in `armed`.
-      const aside = this.classList.contains('asi-value-card') ? PAGE.width * 2 : 0;
-      const [left, top, right, bottom] = this === own ? [box.left, box.top, box.right, box.bottom] : [aside, 0, aside + PAGE.width, PAGE.height];
-      return { left, top, right, bottom, x: left, y: top, width: right - left, height: bottom - top, toJSON: () => ({}) };
-    });
-  };
-  const taken = (fix: ReturnType<typeof vi.fn>): string[][] => fix.mock.calls.map(([each]) => (each as { value: { words: { text: string }[] } }).value.words.map((word) => word.text));
-
-  it('takes the words of a drag begun on a card that moved three points or more, though it ends beside the card', async () => {
-    const { host, fix } = armed();
-    card(host);
-    await drag(host, [156, 105], [166, 106]);
-    expect(taken(fix)).toEqual([['60']]);
-  });
-
-  it('judges a press by where it began, not where it is let go: begun beside the card it takes the word, begun on it it takes none', async () => {
-    const beside = armed();
-    card(beside.host);
-    await drag(beside.host, [160, 105], [157.5, 105]);
-    const on = armed();
-    card(on.host);
-    await drag(on.host, [157, 105], [159.5, 105]);
-    expect([taken(beside.fix), taken(on.fix)]).toEqual([[['60']], []]);
   });
 });
 
@@ -145,7 +90,7 @@ describe('a drag that takes no word of the value armed for pointing', () => {
   it('says there is no text there, from the left edge of a wrapped value\'s first word down to its last word at the margin', async () => {
     const { host, fix } = armed();
     await drag(host, [38, 104], [37, 128]);
-    expect([fix.mock.calls.length, host.querySelector('.asi-value-card .asi-teach-card__question')?.textContent ?? null]).toEqual([0, 'No text there. Type it:']);
+    expect([fix.mock.calls.length, host.querySelector('.asi-value-card .asi-question__text')?.textContent ?? null]).toEqual([0, 'No text there. Type it:']);
   });
 });
 
@@ -155,7 +100,7 @@ describe('a drag over words that do not fit the value armed for pointing', () =>
     const { host, fix } = armed('initiative', [line(100, [['AC', 40, 55], ['9', 60, 66], ['Initiative', 70, 120], ['−2', 125, 140]])]);
     await drag(host, [38, 103], [142, 108]);
     const input = host.querySelector<HTMLInputElement>('.asi-value-card__input');
-    expect([fix.mock.calls.length, host.querySelector('.asi-value-card .asi-teach-card__question')?.textContent, input?.value]).toEqual([0, 'The page reads “AC 9 Initiative −2” here. Type the value:', 'AC 9 Initiative −2']);
+    expect([fix.mock.calls.length, host.querySelector('.asi-value-card .asi-question__text')?.textContent, input?.value]).toEqual([0, 'The page reads “AC 9 Initiative −2” here. Type the value:', 'AC 9 Initiative −2']);
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '-2');
       input?.dispatchEvent(new Event('input', { bubbles: true }));

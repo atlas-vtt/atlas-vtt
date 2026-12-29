@@ -2,12 +2,11 @@ import React, { useId } from 'react';
 import { formatList, t } from '../../i18n';
 import { Button } from '../common/primitives';
 import { usePageCount, usePanel } from '../panel/PanelContext';
-import { useExtraction, useExtractionState, useTeaches } from './useExtraction';
+import { useExtraction, useExtractionState } from './useExtraction';
 import { NameList } from './NameList';
-import type { BoxPurpose } from './book/viewerState';
 
-/** Arms the box tool for a statblock the reading missed: one taught on a book that is, else one read by itself. */
-type AddStatblock = (purpose: Exclude<BoxPurpose, 'adjust'>) => void;
+/** Arms the box tool for a statblock the reading missed. */
+type AddStatblock = () => void;
 
 function StateCard({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }): React.JSX.Element {
   return (
@@ -22,7 +21,6 @@ function StateCard({ title, hint, children }: { title: string; hint?: string; ch
 /** What stands where the names would: why the reading ended without going on, and the ways on. */
 function ReadingState({ onAddStatblock }: { onAddStatblock: AddStatblock }): React.JSX.Element | null {
   const extraction = useExtraction();
-  const teaches = useTeaches();
   const { pickPdf } = usePanel();
   const phase = useExtractionState((state) => state.phase);
   const found = useExtractionState((state) => state.statblocks.length);
@@ -47,7 +45,7 @@ function ReadingState({ onAddStatblock }: { onAddStatblock: AddStatblock }): Rea
     return (
       <StateCard title={t('found.zero', { count: pages })} hint={t('scan.zeroHint')}>
         <Button type="button" variant="default" size="sm" onClick={() => {
-          onAddStatblock(teaches ? 'teach' : 'add');
+          onAddStatblock();
           void extraction.useRead();
         }}>{t('book.addStatblock')}</Button>
         <Button type="button" variant="secondary" size="sm" onClick={pickPdf}>{t('found.chooseAnother')}</Button>

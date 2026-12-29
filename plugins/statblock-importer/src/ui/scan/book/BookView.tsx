@@ -9,7 +9,8 @@ import { FixesDialog } from './FixesDialog';
 import { BookPages } from './BookPages';
 import type { ViewerAction, ViewerState } from './viewerState';
 import { useTeaching } from './useTeaching';
-import { useTurnDrawn } from './cardInView';
+import { useTurnDrawn } from './revealPlace';
+import { useUndoKeys } from './useUndoKeys';
 import { useBookViewValue } from './useBookViewValue';
 
 /**
@@ -28,8 +29,9 @@ export function BookView({ viewer, dispatch, onUndo }: { viewer: ViewerState; di
   const pageCount = usePageCount();
   useEffect(() => keys.use((step) => dispatch({ type: 'step', step, pageCount })), [keys, dispatch, pageCount]);
 
-  const armed = tool.kind === 'browse' ? null : tool.kind === 'box' ? 'box' : tool.kind === 'point' ? `point:${tool.statblockId}:${tool.key}` : tool.for.kind === 'token' ? 'token' : `art:${tool.for.statblockId}`;
-  useTeaching(viewer, dispatch);
+  const armed = tool.kind === 'browse' ? null : tool.kind === 'box' ? `box:${tool.partOf ?? ''}` : tool.kind === 'point' ? `point:${tool.statblockId}:${tool.key}` : tool.for.kind === 'token' ? 'token' : `art:${tool.for.statblockId}`;
+  useTeaching();
+  useUndoKeys(viewer, dispatch, keys);
   useTurnDrawn(viewer.turn, dispatch);
 
   return (

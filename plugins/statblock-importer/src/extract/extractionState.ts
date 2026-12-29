@@ -7,7 +7,6 @@ import { ofBookTemplate, type ReadStatblock } from '../scanJob/scanJobTypes';
 import type { KindTemplates } from '../scanJob/kindTemplates';
 import type { FitTemplate, TemplateFit } from '../scanJob/templateFit';
 import { IDLE_TEACHING, type TeachState } from '../teach/teachMachine';
-import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
 import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
 import type { FixResult } from '../teach/fixResult';
 import type { RecognitionState } from '../scanJob/recognition/bookRecognition';
@@ -41,10 +40,9 @@ export interface BoxUnderWay extends Crop {
   readonly key: number;
 }
 
-/** Where teaching a Book with text stands, the statblock a part drawn next goes on, the fixes taught and what the last one did. */
+/** Where teaching a Book with text stands, the fixes taught and what the last one did. */
 export interface TeachView {
   readonly state: TeachState;
-  readonly drawing: BoxedStatblock | null;
   readonly fixes: readonly FieldFix[];
   readonly result: FixResult | null;
 }
@@ -52,6 +50,8 @@ export interface TeachView {
 /** What a finished import made or changed; what earlier imports made and it left as it was is not counted. */
 export interface SaveSummary {
   readonly statblocks: number;
+  /** The statblocks' notes, by name, in the order of the book. */
+  readonly notes: readonly { readonly name: string; readonly path: string }[];
   /** Pictures of statblocks and tokens written beside the notes. */
   readonly pictures: number;
   readonly tokens: number;
@@ -162,7 +162,7 @@ export function initialExtractionState(fileName: string, fallbackFolder: string)
     summary: null,
     undone: null,
     lastImport: null,
-    teach: { state: IDLE_TEACHING, drawing: null, fixes: [], result: null },
+    teach: { state: IDLE_TEACHING, fixes: [], result: null },
     recognition: { kind: 'idle' },
   };
 }

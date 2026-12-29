@@ -4,7 +4,7 @@ import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
 import type { DraftAction } from '../../../scanJob/book/draftReducer';
 import { flagsOn, shownDoubts } from '../../../scanJob/book/doubts';
 import { sameValue } from '../../../scanJob/book/fieldChanges';
-import { boxesOf } from '../../../scanJob/book/teachMerge';
+import { boxesOf } from '../../../scanJob/book/ground';
 import type { StatblockFields } from '../../../scanJob/scanJobTypes';
 import type { BookWork } from '../../../book/bookWork';
 import type { FieldFix, FixValue } from '../../../textReader/teach/fixes/fixTypes';
@@ -88,17 +88,26 @@ export function useFixActions(): FixActions {
     /** Teaching over the scan reader's reading keeps its statblocks, which a step may not find: the fix sets its own value too. */
     const teach = (statblock: DraftStatblock, key: string, value: FixValue, own: () => FieldValue | undefined): void => {
       if (!teacher) return;
-      void teacher.fix(fix(statblock, key, value), work.teachesOverScan ? () => setValue(statblock, key, own()) : undefined);
+      work.history?.step({ page: statblock.page, statblockId: statblock.id }, () => {
+        edit({ type: 'workedOn', id: statblock.id });
+        void teacher.fix(fix(statblock, key, value), work.teachesOverScan ? () => setValue(statblock, key, own()) : undefined);
+      });
     };
     const typedHere = (statblock: DraftStatblock, key: string, text: string): FieldValue => typedValue(fieldOf(work, statblock, key), text) ?? text;
+    const inOneStep = (statblock: DraftStatblock, run: () => void): void => {
+      if (work.history) work.history.step({ page: statblock.page, statblockId: statblock.id }, run);
+      else run();
+    };
     /** Every answer, by any path, of a value or of every value (`null`): the screen's subject goes with it (`subject.ts`). */
     const answered = (statblock: DraftStatblock, key: string | null): void => dispatch({ type: 'answered', statblockId: statblock.id, key });
     const actions: FixActions = {
       right: (statblock, key) => {
         answered(statblock, key);
-        void teacher?.fix(fix(statblock, key, { kind: 'right' }));
         const flags = flagsOn(shownDoubts(statblock), key);
-        if (flags.length > 0) edit({ type: 'acceptDoubts', id: statblock.id, flags });
+        inOneStep(statblock, () => {
+          void teacher?.fix(fix(statblock, key, { kind: 'right' }));
+          if (flags.length > 0) edit({ type: 'acceptDoubts', id: statblock.id, flags });
+        });
       },
       empty: (statblock, key) => {
         answered(statblock, key);
@@ -125,26 +134,29 @@ export function useFixActions(): FixActions {
       },
       addPart: (statblock, key, followUp) => {
         answered(statblock, key);
-        if (teacher) void teacher.fixWithPart(fix(statblock, key, { kind: 'region', words: followUp.words }), followUp.part);
+        if (teacher) work.frames?.addPartWith(statblock.id, followUp.part, key, { kind: 'region', words: followUp.words });
       },
       allRight: (statblock) => {
         answered(statblock, null);
         const keys = templateFields(statblock, work.store.getState().template, work.store.getState().kindTemplates).map((field) => field.key);
-        void teacher?.fixAll(keys.map((key) => fix(statblock, key, { kind: 'right' })));
         const flags = shownDoubts(statblock).map((doubt) => doubt.flag);
-        if (flags.length > 0) edit({ type: 'acceptDoubts', id: statblock.id, flags });
+        inOneStep(statblock, () => {
+          void teacher?.fixAll(keys.map((key) => fix(statblock, key, { kind: 'right' })));
+          if (flags.length > 0) edit({ type: 'acceptDoubts', id: statblock.id, flags });
+        });
       },
       edited: (statblock, values) => {
         edit({ type: 'setFields', id: statblock.id, values });
         const keys = [...new Set([...Object.keys(statblock.fields), ...Object.keys(values)])].filter((key) => !sameValue(values[key], statblock.fields[key]));
         for (const key of keys) answered(statblock, key);
         if (!teacher || keys.length === 0) return;
-        void words.of(statblock.page).then((page) => {
+        // The words are looked up first; what they teach still belongs to the edit just made, one step back with it.
+        void words.of(statblock.page).then((page) => work.history?.quietly(() => {
           for (const key of keys) {
             const value = editedFix(statblock, key, values[key], (text) => onlyPlace(page, statblock.page, boxesOf(statblock).parts, text));
             if (value) void teacher.fix(fix(statblock, key, value));
           }
-        });
+        }));
       },
     };
     return actions;

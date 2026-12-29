@@ -8,7 +8,7 @@ function after(...actions: ViewerAction[]): ViewerState {
 describe('pointing at a value on the page', () => {
   it('arms the page for the value, shows its statblock and lights the value; a drag let go, Escape, an answer to that value or a turn of the spread lets go', () => {
     const armed = after({ type: 'point', statblockId: 'statblock-2', key: 'speed' });
-    expect([armed.tool, armed.shown, armed.field]).toEqual([{ kind: 'point', statblockId: 'statblock-2', key: 'speed', drag: null, by: 'user' }, 'statblock-2', { statblockId: 'statblock-2', key: 'speed' }]);
+    expect([armed.tool, armed.shown, armed.field]).toEqual([{ kind: 'point', statblockId: 'statblock-2', key: 'speed', drag: null }, 'statblock-2', { statblockId: 'statblock-2', key: 'speed' }]);
     const dragging = viewerReducer(armed, { type: 'dragStart', page: 2, at: { x: 10, y: 10 } });
     expect(viewerReducer(dragging, { type: 'cancel' }).tool).toEqual(armed.tool);
     expect(viewerReducer(dragging, { type: 'dragEnd' }).tool).toEqual({ kind: 'browse' });

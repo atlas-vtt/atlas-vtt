@@ -9,6 +9,7 @@ import { LibraryButton } from '../LibraryButton';
 import { usePageCount } from '../../panel/PanelContext';
 import { useExtraction, useExtractionState, useTeaches } from '../useExtraction';
 import { BookBarMore, type TickAll } from './BookBarMore';
+import { WhyButton } from './WhyButton';
 import { useBookView, useDraft } from './BookContext';
 import { ImportButton } from './ImportButton';
 import { BookFind } from '../../read/BookFind';
@@ -23,7 +24,7 @@ import { useChecks } from './useChecks';
  * The book's bar: the way back to the library, the mode, the way through the pages and to the next statblock and the next thing to check, the
  * search, the bookmarks, one page or two and the zoom, then at its end the way to add a statblock the reading missed
  * (its room kept in the tokens mode; on a book with text it teaches the book one statblock after another), how much
- * is left to check, how many statblocks are ticked with the way to tick or untick them all, and the one way to
+ * is left to check, how many statblocks are ticked with the ways to tick and to untick them all, and the one way to
  * import. Its menu (`BookBarMore`) changes the game system and lists the fixes; a narrow bar puts the bookmarks, the view and
  * the ticking into it too, and goes on in another row where its controls still do not fit.
  */
@@ -41,13 +42,12 @@ export function BookBar({ onOptions, onSystem, onFixes, onUndo }: { onOptions: (
     if (place) dispatch({ type: 'goto', page: place.page, pageCount, show: place.statblockId });
   };
   const names = useMemo(() => statblockNames(draft.statblocks), [draft.statblocks]);
-  const allTicked = draft.statblocks.length > 0 && includedCount(draft) === draft.statblocks.length;
-  const found = teaches ? teachBarText(teach.state, items.length) : checkBarText(items.length);
-  const tickAll: TickAll = {
-    label: t(allTicked ? 'book.deselectAll' : 'book.selectAll'),
-    disabled: draft.statblocks.length === 0,
-    run: () => extraction.book.edit({ type: 'tickAll', included: !allTicked }),
-  };
+  const ticked = includedCount(draft);
+  const found = teaches ? teachBarText(teach.state, items.length, ticked > 0) : checkBarText(items.length, ticked > 0);
+  const tickAll: readonly TickAll[] = [
+    { label: t('book.selectAll'), why: ticked === draft.statblocks.length ? t('book.selectAll.none') : null, run: () => extraction.book.edit({ type: 'tickAll', included: true }) },
+    { label: t('book.deselectAll'), why: ticked === 0 ? t('book.deselectAll.none') : null, run: () => extraction.book.edit({ type: 'tickAll', included: false }) },
+  ];
   return (
     <div className="asi-book-bar asi-book-bar--extract">
       <LibraryButton />
@@ -73,17 +73,17 @@ export function BookBar({ onOptions, onSystem, onFixes, onUndo }: { onOptions: (
           variant="secondary"
           size="sm"
           className="asi-book-bar__add"
-          aria-pressed={viewer.tool.kind === 'box'}
+          aria-pressed={viewer.tool.kind === 'box' && viewer.tool.partOf === null}
           data-hidden={viewer.mode !== 'statblocks' || undefined}
           aria-hidden={viewer.mode !== 'statblocks' || undefined}
           tabIndex={viewer.mode === 'statblocks' ? undefined : -1}
-          onClick={() => dispatch(viewer.tool.kind === 'box' ? { type: 'cancel' } : { type: 'addBox', for: teaches ? 'teach' : 'add' })}
+          onClick={() => dispatch(viewer.tool.kind === 'box' && viewer.tool.partOf === null ? { type: 'cancel' } : { type: 'addBox' })}
         >
           <SquareDashedMousePointer aria-hidden />{t('book.addStatblock')}
         </Button>
-        {found && <span className="asi-book-bar__teach" role="status" data-busy={teach.state.phase.kind === 'reading' || undefined}>{found}</span>}
-        <span className="asi-book-bar__count">{t('book.count', { ticked: includedCount(draft), count: draft.statblocks.length })}</span>
-        <Button type="button" variant="ghost" size="sm" className="asi-book-bar__tick-all" disabled={tickAll.disabled} onClick={tickAll.run}>{tickAll.label}</Button>
+        <span className="asi-book-bar__teach" role="status" data-busy={teach.state.phase.kind === 'reading' || undefined}>{found}</span>
+        <span className="asi-book-bar__count">{t('book.count', { ticked, count: draft.statblocks.length })}</span>
+        {tickAll.map((each) => <WhyButton key={each.label} variant="ghost" size="sm" className="asi-book-bar__tick-all" why={each.why} onClick={each.run}>{each.label}</WhyButton>)}
         <ImportButton onOptions={onOptions} onUndo={onUndo} />
       </div>
     </div>

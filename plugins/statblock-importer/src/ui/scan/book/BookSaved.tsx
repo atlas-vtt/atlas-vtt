@@ -1,7 +1,9 @@
 import React, { useId } from 'react';
+import { Keymap } from 'obsidian';
 import { t } from '../../../i18n';
 import type { SaveSummary } from '../../../extract/extractionState';
 import { Button } from '../../common/primitives';
+import { usePanel } from '../../panel/PanelContext';
 import { useBookWork, useExtractionState } from '../useExtraction';
 import { useShowTokens } from '../../tokens/useShowTokens';
 
@@ -56,8 +58,31 @@ export function savedLines(summary: SaveSummary, tokensOnly: boolean): SavedLine
   ];
 }
 
+/** The notes this import wrote, each a way to it, opened in a tab of its own as any link of a note is. */
+function SavedNotes({ notes }: { notes: SaveSummary['notes'] }): React.JSX.Element {
+  const { app } = usePanel();
+  return (
+    <ul className="asi-saved-notes">
+      {notes.map(({ name, path }) => (
+        <li key={path}>
+          <a
+            className="asi-saved-notes__link"
+            href={path}
+            onClick={(event) => {
+              event.preventDefault();
+              void app.workspace.openLinkText(path, '', Keymap.isModEvent(event.nativeEvent) || 'tab');
+            }}
+          >
+            {name}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
- * After the save: what this import wrote and where, the tokens that went into Atlas's collection, notes
+ * After the save: what this import wrote, by name, and where, the tokens that went into Atlas's collection, notes
  * the user changed in the vault and what was done to them, the way back to the book to pick more,
  * and the way to take the last import back where there is one. A book that makes tokens alone (`tokensOnly`) wrote
  * tokens only.
@@ -74,6 +99,7 @@ export function BookSaved({ onUndo, tokensOnly = false }: { onUndo: () => void; 
       <section className="asi-scan-card">
         <div className="asi-scan-card__says">
           <h2 className="asi-step__title" id={titleId}>{savedTitle(summary)}</h2>
+          {summary.notes.length > 0 && <SavedNotes notes={summary.notes} />}
           {savedLines(summary, tokensOnly).map((line) => <p key={line.text} className={line.muted ? 'asi-muted' : undefined}>{line.text}</p>)}
         </div>
         <div className="asi-scan-card__actions">

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import type { App } from 'obsidian';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { draftOf } from '../../src/scanJob/book/bookDraft';
 import type { SaveSummary } from '../../src/extract/extractionState';
@@ -10,7 +11,7 @@ import { unloadAfterTest } from '../support/unloadAfterTest';
 import { renderInBook, type BookHarness } from './bookViewHarness';
 
 const DRAFT = draftOf(bookPdf('abc', 'Deep Dwellers.pdf', 9), [fiveE(1, 'Owlbear')], { templateId: null, createMode: 'with', folder: 'Deep Dwellers' });
-const NOTHING: SaveSummary = { statblocks: 0, pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: null, patched: 0, conflicts: 0, keptPictures: 0 };
+const NOTHING: SaveSummary = { statblocks: 0, notes: [], pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: null, patched: 0, conflicts: 0, keptPictures: 0 };
 const IMPORTED: ImportUndo = { files: [], made: [], changed: new Map(), removed: [], before: { saved: [], library: [], savedContent: null } };
 
 let harness: BookHarness | null = null;
@@ -39,5 +40,16 @@ describe('the saved screen', () => {
     expect(buttons()).not.toContain('Undo import');
     shown.set({ lastImport: IMPORTED });
     expect(buttons()).toContain('Undo import');
+  });
+
+  it('names each note it wrote and opens it in a tab of its own', () => {
+    const openLinkText = vi.fn(async () => undefined);
+    const summary = { ...NOTHING, statblocks: 2, notes: [{ name: 'Owlbear', path: 'Deep Dwellers/Owlbear.md' }, { name: 'Ogre 2', path: 'Deep Dwellers/Ogre 2.md' }] };
+    const shown = renderInBook(React.createElement(BookSaved, { onUndo: () => undefined }), DRAFT, null, { summary }, 0, { app: { workspace: { openLinkText } } as unknown as App });
+    unloadAfterTest(() => shown.unmount());
+    const links = [...shown.host.querySelectorAll<HTMLAnchorElement>('.asi-saved-notes a')];
+    expect(links.map((link) => link.textContent)).toEqual(['Owlbear', 'Ogre 2']);
+    shown.click(links[1]);
+    expect(openLinkText.mock.calls).toEqual([['Deep Dwellers/Ogre 2.md', '', 'tab']]);
   });
 });

@@ -28,6 +28,7 @@ function teacherOn(disk: ReturnType<typeof memoryAdapter>, notices: string[]): B
   return new BookTeacher({
     store: createStore<ExtractionState>(() => initialExtractionState('Bestiary.pdf', 'Bestiary')),
     edit: () => undefined,
+    history: { step: (_place, run) => run(), quietly: (run) => run() },
     sha256: SHA,
     files: storeOn(disk).teachings,
     notify: (message) => notices.push(message),
@@ -43,14 +44,14 @@ describe('a book whose teaching file cannot be read', () => {
     await disk.write(FILE, BROKEN);
     const notices: string[] = [];
     const first = teacherOn(disk, notices);
-    await first.box(part(2));
-    await first.box(part(3));
+    await first.frame(null, { parts: [part(2)] });
+    await first.frame(null, { parts: [part(3)] });
     await first.flush();
     expect(disk.files.get(FILE)).toBe(BROKEN);
     expect(JSON.parse(disk.files.get(BESIDE) ?? 'null')).toMatchObject({ version: 1, boxes: [{ parts: [part(2)] }, { parts: [part(3)] }] });
     expect(notices).toEqual([`The teaching kept for this book could not be read, so it stays as it is and what you teach now is saved in ${BESIDE}.`]);
     const again = teacherOn(disk, notices);
-    await again.box(part(4));
+    await again.frame(null, { parts: [part(4)] });
     await again.flush();
     expect(disk.files.get(FILE)).toBe(BROKEN);
     expect(JSON.parse(disk.files.get(BESIDE) ?? 'null').boxes).toEqual([{ parts: [part(2)] }, { parts: [part(3)] }, { parts: [part(4)] }]);

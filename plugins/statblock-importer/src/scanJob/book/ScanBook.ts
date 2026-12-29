@@ -48,6 +48,8 @@ export interface ScanBookDeps {
   readonly pdf: DraftPdf;
   readonly names: PlanNames;
   readonly pause: () => Promise<void>;
+  /** Hears each change of the Draft before it is made. */
+  readonly edited?: (before: BookDraft, after: BookDraft, action: DraftAction) => void;
   /**
    * An Import writes the Draft's tokens alone, whatever scope the Draft keeps, with no template, and takes nothing back
    * from the notes earlier Imports wrote: the book of a build that makes tokens and extracts no statblocks (`TokenWork`).
@@ -76,7 +78,7 @@ export class ScanBook {
     return this.deps.store.getState();
   }
 
-  /** Opens the book on what was read, with the template chosen for it and its folder, every statblock ticked. */
+  /** Opens the book on what was read, with the template chosen for it and its folder. */
   open(mode: CreateMode): void {
     const { statblocks, templateId, folder, templates } = this.state;
     if (this.closed || !templates) return;
@@ -106,6 +108,7 @@ export class ScanBook {
     if (this.closed || !draft) return;
     const next = draftReducer(draft, action);
     if (next === draft) return;
+    this.deps.edited?.(draft, next, action);
     // What the last undo did is said until the book is changed again.
     this.deps.store.setState(this.state.undone && !QUIET_ACTIONS.has(action.type) ? { draft: next, undone: null } : { draft: next });
     if (action.type === 'chooseSystem' || action.type === 'chooseMode' || action.type === 'chooseTemplate') this.refit();
@@ -113,23 +116,18 @@ export class ScanBook {
   }
 
   /**
-   * Reads a box the user drew on a page as one statblock, shown on its page meanwhile, and adds it to
-   * the book, ticked, in the book's order. A box nothing could be read in is added all the same, for
-   * the user to fill in.
+   * Reads the box the user drew around statblock `id` as one statblock, shown on its page meanwhile, into it. A box
+   * nothing could be read in says so, for the user to fill in.
    */
-  async addStatblock(box: Crop): Promise<void> {
+  async readBox(id: string, box: Crop): Promise<void> {
     const underWay: BoxUnderWay = { key: ++this.boxes, ...box };
     this.deps.store.setState((state) => ({ adding: [...state.adding, underWay] }));
-    let reading: BoxReading | null;
-    try {
-      reading = await this.deps.readBox(box);
-    } catch (error: unknown) {
+    const reading = await this.deps.readBox(box).catch((error: unknown): BoxReading => {
       console.error('[Atlas Books] The box could not be read', error);
-      reading = { fields: {}, doubts: [plainDoubt('box-unread')] };
-    } finally {
-      this.deps.store.setState((state) => ({ adding: state.adding.filter((other) => other !== underWay) }));
-    }
-    if (reading) this.edit({ type: 'addStatblock', page: box.page, rect: box.rect, reading });
+      return { fields: {}, doubts: [plainDoubt('box-unread')] };
+    });
+    if (reading) this.edit({ type: 'boxRead', id, rect: box.rect, reading });
+    this.deps.store.setState((state) => ({ adding: state.adding.filter((other) => other !== underWay) }));
   }
 
   /** Whether an Import is running, including before its progress card opens. */

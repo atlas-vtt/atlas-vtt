@@ -1,3 +1,4 @@
+import { withoutExtension } from '../noteNames';
 import { collectionName, type TokenLibrary } from '../../atlas/atlasLibrary';
 import type { SaveSummary } from '../../extract/extractionState';
 import type { BookSaveResult } from './bookSave';
@@ -46,6 +47,7 @@ export function saveSummary(before: SavedRecord, after: SavedRecord & { readonly
   const inLibrary = new Set(madeNow(before.library, after.library, tokenState).map((token) => token.tokenId));
   return {
     statblocks: count('note'),
+    notes: files.flatMap((file) => (file.of.kind === 'note' ? [{ name: withoutExtension(file.path.slice(file.path.lastIndexOf('/') + 1)), path: file.path }] : [])),
     pictures: count('art'),
     tokens: count('token'),
     folder: after.folder,

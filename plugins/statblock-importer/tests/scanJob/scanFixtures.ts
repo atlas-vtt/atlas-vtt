@@ -5,6 +5,8 @@ import type { TokenRing } from '../../src/atlas/tokenRing';
 import type { DraftPdf } from '../../src/book/pdfRecord';
 import { parseDoubt } from '../../src/scanJob/doubtKind';
 import type { BookAdapter } from '../../src/store/bookFiles';
+import { draftOf } from '../../src/scanJob/book/bookDraft';
+import { draftReducer } from '../../src/scanJob/book/draftReducer';
 import type { NoteVault } from '../../src/scanJob/noteWriter';
 import type { ReadStatblock, StatblockFields } from '../../src/scanJob/scanJobTypes';
 
@@ -308,3 +310,6 @@ export function tokenLibrary(named: readonly (Pick<CollectionSummary, 'id' | 'na
 export function atlasWith(parts: Partial<Atlas>): Atlas {
   return { sheet: null, tokens: null, systems: null, books: null, assetManager: null, views: null, playerView: null, libraryMaps: null, dice: null, ...parts };
 }
+
+/** A new draft (`draftOf`) every statblock of which the user ticked. */
+export const tickedDraftOf: typeof draftOf = (...made) => draftReducer(draftOf(...made), { type: 'tickAll', included: true });

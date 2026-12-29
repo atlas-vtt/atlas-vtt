@@ -1,85 +1,16 @@
 import React, { useLayoutEffect, useRef } from 'react';
-import { Check, TriangleAlert, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { Rect } from '../../../geometry/rect';
 import { t } from '../../../i18n';
-import type { Crop, DraftArt, DraftStatblock, DraftToken } from '../../../scanJob/book/bookDraft';
-import { shownDoubts } from '../../../scanJob/book/doubts';
-import { statblockName } from '../../../scanJob/scanJobTypes';
+import type { Crop, DraftStatblock, DraftToken } from '../../../scanJob/book/bookDraft';
 import { Button, LabelTooltip } from '../../common/primitives';
-import { useBookWork, useExtractionState } from '../useExtraction';
+import { useBookWork } from '../useExtraction';
 import { useBookView } from './BookContext';
 import { placed, type PageSize } from '../../read/placed';
 import { RingPreview } from './RingPreview';
 import { SquareFrame } from './SquareFrame';
-import { useStatblocksInView } from './shownStatblock';
-import { useArtSrc } from './useBookArt';
-import { useBoxMenu } from './useBoxMenu';
-import { useClearOfStatus } from './clearOfStatus';
 
-/** What is drawn over a page: statblock boxes, art squares, token squares, boxes being read, the square or box being drawn. */
-
-/** A statblock's art at its box's corner, so the pages tell which statblock has which picture. */
-function BoxArt({ art }: { art: DraftArt }): React.JSX.Element {
-  const src = useArtSrc(art);
-  return <span className="asi-book-box__art" aria-hidden="true">{src && <img src={src} alt="" draggable={false} decoding="async" />}</span>;
-}
-
-/**
- * A statblock's printed box (or the frame it runs on in): a click ticks or unticks it, hovering
- * lights it and shows its statblock in the strip (the box stays marked while the strip shows it), a
- * right-click offers its doubts, its template and its art (`boxMenu`), and the box itself (not the
- * frame it runs on in) offers to crop its art from the page, or remove it, and shows it. A statblock
- * set in several parts numbers each; one the last fix changed carries a dot until it is shown.
- */
-export function StatblockBox({ statblock, rect, page, main, part = null }: { statblock: DraftStatblock; rect: Rect; page: PageSize; main: boolean; part?: number | null }): React.JSX.Element {
-  const work = useBookWork();
-  const { viewer, dispatch } = useBookView();
-  const openMenu = useBoxMenu(statblock);
-  const name = statblockName(statblock) ?? t('scan.unnamed');
-  const { id } = statblock;
-  const art = main ? statblock.art : null;
-  const shown = useStatblocksInView().shown?.id === id;
-  const doubts = main ? shownDoubts(statblock).length : 0;
-  const changed = useExtractionState((state) => main && (state.teach.result?.unseen.includes(id) ?? false));
-  const actions = useRef<HTMLDivElement>(null);
-  const drop = useClearOfStatus(actions, main && viewer.hovered === id);
-  return (
-    <div
-      className="asi-book-box"
-      style={placed(rect, page)}
-      data-included={statblock.included || undefined}
-      data-hovered={viewer.hovered === id || undefined}
-      data-shown={shown || undefined}
-      data-art={art ? true : undefined}
-      onPointerEnter={() => dispatch({ type: 'hover', id })}
-      onPointerLeave={() => dispatch({ type: 'hover', id: null })}
-      onContextMenu={openMenu}
-    >
-      <button type="button" className="asi-book-box__toggle" aria-pressed={statblock.included} aria-label={t('book.box.keep', { name })} onClick={() => work.book.edit({ type: 'toggle', id })}>
-        <span className="asi-book-box__tick" aria-hidden="true">{statblock.included && <Check />}</span>
-      </button>
-      {doubts > 0 && (
-        <span className="asi-book-box__doubt">
-          <TriangleAlert aria-hidden />
-          <span className="asi-visually-hidden">{t('book.doubts', { count: doubts })}</span>
-        </span>
-      )}
-      {changed && (
-        <span className="asi-book-box__changed">
-          <span className="asi-visually-hidden">{t('fix.changedMark')}</span>
-        </span>
-      )}
-      {art && <BoxArt art={art} />}
-      {part !== null && <span className="asi-book-box__part" aria-hidden="true">{part}</span>}
-      {main && (
-        <div ref={actions} className="asi-book-box__actions" style={drop > 0 ? { '--asi-actions-drop': `${drop}px` } as React.CSSProperties : undefined}>
-          <Button type="button" variant="secondary" size="sm" onClick={() => dispatch({ type: 'pickArt', statblockId: id })}>{t('book.pickArt')}</Button>
-          {statblock.art && <Button type="button" variant="secondary" size="sm" onClick={() => work.book.edit({ type: 'setArt', id, art: null })}>{t('book.removeArt')}</Button>}
-        </div>
-      )}
-    </div>
-  );
-}
+/** What is drawn over a page beside the statblocks' frames (`StatblockBox`): art squares, token squares, boxes being read, the square or box being drawn. */
 
 /** The square a statblock's art is cropped from, as the token's circle within it; it is moved and resized while browsing, and lights its statblock. */
 export function ArtMark({ statblock, crop, page }: { statblock: DraftStatblock; crop: Crop; page: PageSize }): React.JSX.Element {

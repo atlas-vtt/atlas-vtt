@@ -1,6 +1,6 @@
 import type { BookDraft } from '../scanJob/book/bookDraft';
 import { fixEffect } from '../scanJob/book/fixEffect';
-import { statblockAt } from '../scanJob/book/teachMerge';
+import { statblockAt } from '../scanJob/book/ground';
 import type { FieldFix, FixOutcome } from '../textReader/teach/fixes/fixTypes';
 
 /**

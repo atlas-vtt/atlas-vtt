@@ -32,8 +32,8 @@ describe('a scanned book read by the scan reader', () => {
     await settled(extraction, (state) => state.recognition.kind === 'done' && state.draft !== null);
     expect([extraction.teaches, extraction.teachesOverScan]).toEqual([true, true]);
     expect([...disk.files.keys()].filter((path) => path.startsWith(`${PLUGIN_DIR}/recognition/`))).toHaveLength(1);
-    await extraction.teacher?.box({ page: 6, rect: [36, 72, 300, 400] });
-    const taught = await settled(extraction, (state) => (state.draft?.statblocks.length ?? 0) === 3);
+    extraction.frames.box({ page: 6, rect: [36, 72, 300, 400] });
+    const taught = await settled(extraction, (state) => state.draft?.statblocks[2]?.fields.name !== undefined);
     expect(taught.draft?.statblocks.map((statblock) => [statblock.fields.name, statblock.fields.ac])).toEqual([['Aboleth', 17], ['Goblin', 17], ['Kraken', 17]]);
     // The book was laid out once every page was recognised, with nothing taught, before the box was drawn.
     expect(heard.map((teaching) => teaching.boxes.length)).toEqual([0, 1]);
