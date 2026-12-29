@@ -39,6 +39,15 @@ describe('a frame that holds the names of two statblocks', () => {
     expect(holdsTwoNames(book, frame(0, 0), [frame(1, 1), frame(2, 2), frame(3, 3)])).toBe(false);
   });
 
+  it('is told by the words both print before their values where no other statblock is known', () => {
+    const lines = new LineBook();
+    for (const [name, one, two] of [['Marsh Goblin', 'Brawl 3', 'Grit 4'], ['Reed Wraith', 'Brawl 5', 'Grit 2']] as const) lines.line([name, FACES.name]).line([one, FACES.body]).line([two, FACES.body]).line(['Gear', FACES.name]).line(['A coin and a tooth.', FACES.body]).gap(14);
+    const book = boxBookOf(lines.lines, detectRecords(lines.lines));
+    const around = (own: readonly BookLine[]): BoxedStatblock => ({ parts: [{ page: 0, rect: unionAll(own.map((line) => line.bbox)) ?? [0, 0, 0, 0] }] });
+    expect(holdsTwoNames(book, around(book.lines), [])).toBe(true);
+    expect(holdsTwoNames(book, around(book.lines.slice(0, 5)), [])).toBe(false);
+  });
+
   it('is not told by a line set so where no other statblock is known to compare with', () => {
     const { book, frame } = told('Hoard');
     expect(holdsTwoNames(book, frame(0, 0), [])).toBe(false);

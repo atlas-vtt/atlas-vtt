@@ -1,6 +1,8 @@
+import { containsPoint, rectCentre, type Rect } from '../geometry/rect';
 import type { BookLine } from '../detect/detectTypes';
 import { normKey } from '../detect/textNorm';
 import { NAME_MAX_CHARS } from '../rules/thresholds';
+import { namingWords } from '../textReader/teach/boxes/alikeWords';
 import { linesInside } from '../textReader/teach/boxes/boxedRecords';
 import { gapOver, heads, labelsUnder, mayName, PARAGRAPH, SHARED, styleOf } from '../textReader/teach/boxes/boxStart';
 import type { BoxBook, BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
@@ -34,16 +36,24 @@ function nameLines(book: BoxBook, own: readonly BookLine[], style: string): Book
   });
 }
 
-export function holdsTwoNames(book: BoxBook, frame: BoxedStatblock, others: readonly BoxedStatblock[]): boolean {
+/** `read`: where the reader found the name; without it the first line that reads as one. */
+export function holdsTwoNames(book: BoxBook, frame: BoxedStatblock, others: readonly BoxedStatblock[], read?: Rect): boolean {
   const own = linesInside(book.lines, frame);
-  const name = own.find((line) => isTitle(book, line));
+  const page = frame.parts[0]?.page;
+  const name = own.find((line) => read !== undefined && line.page === page && containsPoint(line.bbox, ...rectCentre(read))) ?? own.find((line) => isTitle(book, line));
   if (!name) return false;
   const names = nameLines(book, own, styleOf(name));
   const more = names.filter((line) => normKey(line.text) !== normKey(name.text));
   if (more.length === 0) return false;
   const usual = others.map((other) => nameLines(book, linesInside(book.lines, other), styleOf(name)).length).filter((count) => count > 0);
   if (usual.length > 0) return usual.filter((count) => count > 1).length < usual.length / 2;
-  // No sibling tells how names are set here: the second line heads the labels the first one does.
-  const mine = labelsUnder(book, name);
-  return mine.size > 0 && more.some((line) => [...labelsUnder(book, line)].filter((label) => mine.has(label)).length >= Math.min(SHARED, mine.size));
+  // No sibling tells how names are set here: the second line heads the labels the first one does, or the same words before values.
+  const starts = names.map((line) => own.indexOf(line));
+  const under = (line: BookLine): Set<string> => {
+    const from = own.indexOf(line);
+    const text = own.slice(from + 1, starts.find((at) => at > from) ?? own.length);
+    return new Set([...labelsUnder(book, line), ...text.flatMap((each) => [...namingWords(each, false)])]);
+  };
+  const mine = under(name);
+  return mine.size > 0 && more.some((line) => [...under(line)].filter((word) => mine.has(word)).length >= Math.min(SHARED, mine.size));
 }
