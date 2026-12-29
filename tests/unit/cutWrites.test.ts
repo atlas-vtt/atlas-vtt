@@ -257,6 +257,57 @@ describe('a write that fails', () => {
     expect([...vault.files]).toEqual([[PATH, NEW]]);
   });
 
+  it('has no say any more either once the file turns out to hold its text', async () => {
+    const vault = vaultWith({ [PATH]: OLD });
+    cutNextWrite(vault, NEW, 'fails');
+    await expect(processKept(vault.app, fileIn(vault.app), () => NEW)).rejects.toThrow('EIO');
+    await processKept(vault.app, fileIn(vault.app), () => NEW);
+    expect([...vault.files]).toEqual([[PATH, NEW]]);
+    // Left cut, the same unchanged text is nothing the copy may go for.
+    cutNextWrite(vault, '', 'fails');
+    await expect(processKept(vault.app, fileIn(vault.app), () => LATER)).rejects.toThrow('EIO');
+    await processKept(vault.app, fileIn(vault.app), (text) => text);
+    await recoverCutWrites(vault.app);
+    expect(vault.files.get(PATH)).toBe(LATER);
+  });
+
+  it('is not mended by a look that began before Obsidian stopped waiting for the next write', async () => {
+    const vault = vaultWith({ [PATH]: OLD });
+    cutNextWrite(vault, '', 'fails');
+    await expect(processKept(vault.app, fileIn(vault.app), () => LATER)).rejects.toThrow('EIO');
+    const exists = vi.mocked(vault.app.vault.adapter.exists);
+    const real = exists.getMockImplementation()!;
+    exists.mockImplementation(async (path) => {
+      if (path === PATH) {
+        exists.mockImplementation(real);
+        vi.mocked(vault.app.vault.process as Process).mockImplementationOnce(async (file, change) => {
+          change(OLD);
+          vault.files.set(file.path, '');
+          throw new Error('File system operation timed out.');
+        });
+        await processKept(vault.app, fileIn(vault.app), () => NEW).catch(() => undefined);
+      }
+      return real(path);
+    });
+    await recoverCutWrites(vault.app);
+    expect(vault.files.get(PATH)).toBe('');
+    vi.resetModules();
+    const { recoverCutWrites: atNextStart } = await import('../../src/app/plugin/cutWrites');
+    const next = nextStart(vault);
+    await atNextStart(next.app);
+    expect(next.files.get(PATH)).toBe(NEW);
+  });
+
+  it('or ends needs nothing the vault does not offer everywhere, so no save fails for the sake of its copy', async () => {
+    quiet();
+    for (const { app, files } of [createInMemoryApp({ files: { [PATH]: OLD } }), vaultWith({ [PATH]: OLD })]) {
+      Object.assign(app, { loadLocalStorage: undefined, saveLocalStorage: undefined });
+      await processKept(app, fileIn(app), () => NEW);
+      await createKept(app, 'maps/New.atlasmap', '{}');
+      expect([files.get(PATH), files.get('maps/New.atlasmap')]).toEqual([NEW, '{}']);
+    }
+  });
+
   it('before one Obsidian no longer waits for does not mend its file, with a copy of its own or without', async () => {
     for (const room of [true, false]) {
       const vault = vaultWith({ [PATH]: OLD });
