@@ -90,7 +90,14 @@ export class GainTrack {
   private curve(values: Float32Array<ArrayBuffer>, before: number, at: number, seconds: number): void {
     const start = at + AFTER_HOLD_SECONDS;
     const length = Math.max(AFTER_HOLD_SECONDS, seconds - AFTER_HOLD_SECONDS);
-    this.param.setValueCurveAtTime(values, start, length);
+    if (this.param.cancelAndHoldAtTime || !this.param.linearRampToValueAtTime) {
+      this.param.setValueCurveAtTime(values, start, length);
+    } else {
+      // Without `cancelAndHoldAtTime` (Firefox), a running `setValueCurveAtTime` cannot be cancelled and rejects later events.
+      const last = values.length - 1;
+      this.param.setValueAtTime(values[0] ?? before, start);
+      for (let i = 1; i <= last; i++) this.param.linearRampToValueAtTime(values[i] ?? before, start + (length * i) / last);
+    }
     this.motion = { kind: 'curve', values, at: start, seconds: length, before };
   }
 
@@ -101,7 +108,9 @@ export class GainTrack {
       this.param.cancelAndHoldAtTime(at);
     } else {
       this.param.cancelScheduledValues(at);
-      this.param.setValueAtTime(value, at);
+      const midCurve = this.motion.kind === 'curve' && at > this.motion.at && at < this.motion.at + this.motion.seconds;
+      if (midCurve && this.param.linearRampToValueAtTime) this.param.linearRampToValueAtTime(value, at);
+      else this.param.setValueAtTime(value, at);
     }
     return value;
   }
