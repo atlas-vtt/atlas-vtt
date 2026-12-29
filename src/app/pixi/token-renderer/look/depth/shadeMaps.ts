@@ -8,7 +8,7 @@ import { textureCanvas } from '../../../utils/textureCanvas';
  */
 
 /** Cells across the maps. */
-export const SHADE_SIDE = 208;
+export const SHADE_SIDE = 160;
 /** How far the maps go on past the picture on every side, by its longer side: room for the widest blur. */
 export const SHADE_PAD = 0.3;
 /** The Gaussians' widths by the picture's longer side: the narrowest, and how many times wider each next one is. */
