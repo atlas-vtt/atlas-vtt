@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile, TFolder, type App } from 'obsidian';
 import { CampaignFiles } from '../../src/app/campaigns/CampaignFiles';
 import { CAMPAIGNS_FOLDER, isCampaignPath } from '../../src/app/campaigns/campaignPaths';
@@ -6,7 +6,11 @@ import { CampaignService } from '../../src/app/campaigns/CampaignService';
 import { MAX_USED_SCENES, withScenePlayed } from '../../src/app/campaigns/campaignUsage';
 import { parseCampaign } from '../../src/app/campaigns/campaignValidation';
 import { readCampaignSystem } from '../../src/app/campaigns/campaignSystem';
+import { SECOND_LOOK_MS } from '../../src/app/services/recordFiles/SecondLooks';
+import { showNotice } from '../../src/app/ui/notice';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
+
+vi.mock('../../src/app/ui/notice', () => ({ showNotice: vi.fn() }));
 
 const FOLDER = CAMPAIGNS_FOLDER;
 const fileText = (entry: Record<string, unknown>): string => `${JSON.stringify({ format: 1, ...entry }, null, 2)}\n`;
@@ -29,8 +33,12 @@ function vault(seed: Record<string, string> = {}): { app: App; files: Map<string
 const opened: App[] = [];
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
+beforeEach(() => { vi.stubGlobal('window', globalThis); });
+
 afterEach(() => {
   for (const app of opened.splice(0)) CampaignFiles.release(app);
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -296,5 +304,80 @@ describe('a campaign\'s game system', () => {
     expect(() => service.update('c2', { system: { dice: { defaultRoll: '2d6', crit: 'none' } } })).toThrow();
     await campaigns.flush();
     expect(files.get(path)).toBe(before);
+  });
+});
+
+describe('a campaign file that cannot be used', () => {
+  const PATH = `${FOLDER}/Wildemount/campaign.json`;
+  const TEXT = fileText({ id: 'c1', name: 'Wildemount', createdAt: 1 });
+  const names = (service: CampaignService): string[] => service.list().map((campaign) => campaign.name);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(showNotice).mockClear();
+  });
+
+  it('for a moment, as while a sync tool fills it, neither loses the campaign nor is told', async () => {
+    const { campaigns, files, service, emit } = vault({ [PATH]: TEXT });
+    await campaigns.load();
+    files.set(PATH, TEXT.slice(0, 20));
+    emit('modify', new TFile(PATH));
+    await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS / 2);
+    expect(names(service)).toEqual(['Wildemount']);
+    // Filled without another event.
+    files.set(PATH, fileText({ id: 'c1', name: 'Wildemount', createdAt: 1, description: 'Dwendal' }));
+    await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS);
+    expect(service.get('c1')?.description).toBe('Dwendal');
+    expect(showNotice).not.toHaveBeenCalled();
+  });
+
+  it('is told once while it stays so, naming the file, and the campaign is back when the file is', async () => {
+    const { campaigns, files, service, emit } = vault({ [PATH]: '' });
+    await campaigns.load();
+    expect(names(service)).toEqual([]);
+    await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS);
+    emit('modify', new TFile(PATH));
+    await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS);
+    expect(vi.mocked(showNotice).mock.calls).toEqual([[expect.stringContaining(PATH), 0]]);
+    files.set(PATH, TEXT);
+    emit('modify', new TFile(PATH));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(names(service)).toEqual(['Wildemount']);
+  });
+
+  it('because another program holds it as Atlas starts is read again', async () => {
+    const { app, campaigns, service } = vault({ [PATH]: TEXT });
+    vi.mocked(app.vault.adapter.read).mockRejectedValueOnce(new Error('EBUSY'));
+    await campaigns.load();
+    await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS);
+    expect(names(service)).toEqual(['Wildemount']);
+    expect(showNotice).not.toHaveBeenCalled();
+  });
+
+  it('as an event arrives while it is first read is read again', async () => {
+    const { app, campaigns, service, emit } = vault({ [PATH]: TEXT });
+    vi.mocked(app.vault.read).mockRejectedValueOnce(new Error('EBUSY'));
+    vi.mocked(app.vault.adapter.read).mockImplementationOnce(async () => {
+      emit('create', new TFile(PATH));
+      return TEXT;
+    });
+    await campaigns.load();
+    await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS);
+    expect(names(service)).toEqual(['Wildemount']);
+  });
+
+  it('as an edit is written is left as it is, and the campaign stays while the file comes back', async () => {
+    const { campaigns, files, service } = vault({ [PATH]: TEXT });
+    await campaigns.load();
+    files.set(PATH, '');
+    service.update('c1', { description: 'Dwendal' });
+    await campaigns.flush();
+    expect(files.get(PATH)).toBe('');
+    expect(names(service)).toEqual(['Wildemount']);
+    files.set(PATH, TEXT);
+    await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS);
+    expect(names(service)).toEqual(['Wildemount']);
+    expect(showNotice).not.toHaveBeenCalled();
   });
 });

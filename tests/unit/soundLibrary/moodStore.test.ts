@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import { MoodStore } from '../../../src/app/soundLibrary/MoodStore';
 import { MOOD_FORMAT } from '../../../src/app/soundLibrary/moodFile';
 import { MOODS_FOLDER } from '../../../src/app/soundLibrary/soundFiles';
 import type { Mood } from '../../../src/app/sound/soundTypes';
 import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
+
+// A file that holds nothing usable is read again on the window's timer.
+vi.stubGlobal('window', globalThis);
 
 const FOLDER = MOODS_FOLDER;
 const moodPath = (id: string): string => `${FOLDER}/${id}.json`;

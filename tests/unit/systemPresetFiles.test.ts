@@ -6,6 +6,9 @@ import { SystemPresetFiles } from '../../src/app/services/systemPresets/SystemPr
 import { SYSTEM_PRESET_FOLDER, freePresetPath, presetText, readPresetText } from '../../src/app/services/systemPresets/presetFiles';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 
+// A file that holds nothing usable is read again on the window's timer.
+vi.stubGlobal('window', globalThis);
+
 const FOLDER = SYSTEM_PRESET_FOLDER;
 const rules = structuredClone(BUILT_IN_SYSTEM_PRESETS[1]!.rules);
 const fileText = (entry: Record<string, unknown>): string => `${JSON.stringify({ format: 1, ...entry }, null, 2)}\n`;
