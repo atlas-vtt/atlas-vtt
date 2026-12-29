@@ -112,7 +112,13 @@ export async function layOutTextBook(bookPages: TextPages, request: Pick<TextBoo
     if (skipped.includes(page)) return null;
     return pages.read(page, (content) => pageGlyphs(content, context, rawSpansRead(lines, page)));
   };
-  const drawn = (page: number): readonly Rect[] => (skipped.includes(page) ? [] : pages.read(page, drawnShapes) ?? []);
+  // Asked for number by number, and again with every word the user says of the book.
+  const shapes = new Map<number, readonly Rect[]>();
+  const drawn = (page: number): readonly Rect[] => {
+    const own = shapes.get(page) ?? (skipped.includes(page) ? [] : pages.read(page, drawnShapes) ?? []);
+    shapes.set(page, own);
+    return own;
+  };
   return { lines, detection: detectRecords(lines), skipped, glyphs, drawn };
 }
 

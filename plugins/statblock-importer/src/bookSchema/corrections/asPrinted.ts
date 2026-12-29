@@ -1,4 +1,5 @@
 import type { Rect } from '../../geometry/rect';
+import { isHead } from '../claims';
 import type { Draft } from '../drafts';
 import { placeOfWord } from '../everyWord';
 import { rowOf, type Row, type Word } from '../frameWords';
@@ -80,12 +81,12 @@ function keptStretches(drafts: readonly Draft[], at: PrintedPlace): Word[] {
 }
 
 /** The drafts of a stretch: a table where its lines share columns, else each of its lines. */
-function draftsOf(lines: readonly Row[], printed: number, heading: string | null): Draft[] {
+function draftsOf(lines: readonly Row[], rows: readonly Row[], printed: number, heading: string | null): Draft[] {
   const pieces = printedPieces(lines);
   const plain = wholeWords(pieces.flatMap((piece) => (piece.kind === 'line' ? [piece.words] : [])));
   const own: Omit<Draft, 'value'> = { kind: 'text', label: [], heading, printed, sure: true };
   if (plain.length === lines.length || !pieces.some((piece) => piece.kind === 'table')) return wholeWords(lines.map(({ words }) => words)).map((value): Draft => ({ ...own, value }));
-  return pieces.map((piece): Draft => (piece.kind === 'line' ? { ...own, value: [...piece.words] } : { ...own, value: piece.rows.flat(2), grid: { named: piece.named, rows: piece.rows } }));
+  return pieces.map((piece): Draft => (piece.kind === 'line' ? { ...own, value: [...piece.words] } : { ...own, value: piece.rows.flat(2), grid: { named: piece.named && isHead(piece.rows[0]?.flat() ?? [], rows), rows: piece.rows } }));
 }
 
 /** `rows` are the frame's lines as printed. The name stays the name, also where the stretch runs over it. */
@@ -104,5 +105,5 @@ export function printedBy(drafts: readonly Draft[], rows: readonly Row[], at: Pr
   const rest = drafts.flatMap((draft) => without(draft, taken));
   const place = placeAmong(rest, stretch, Math.max(from, 0));
   const heading = rest[place - 1]?.heading ?? null;
-  return [...rest.slice(0, place), ...draftsOf(lines, 1 + Math.max(0, ...drafts.map((draft) => draft.printed ?? 0)), heading), ...rest.slice(place)];
+  return [...rest.slice(0, place), ...draftsOf(lines, rows, 1 + Math.max(0, ...drafts.map((draft) => draft.printed ?? 0)), heading), ...rest.slice(place)];
 }

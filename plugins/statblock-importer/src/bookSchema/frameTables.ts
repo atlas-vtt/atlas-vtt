@@ -33,7 +33,7 @@ export function gridTableAt(rows: readonly Row[], at: number, cellsOf: (row: Row
     const cells = cellsOf(row, 0.6);
     const [last, second] = [entries.at(-1), columns[1]?.[0]];
     // The rest of a name that wraps in its cell, set in under it.
-    if (last && before && second && width === columns.length && row.part === head.part && cells.length === 1 && row.x1 < second.x0 && row.y0 - before.y1 < 0.6 * (row.y1 - row.y0) && (row.x0 > (last.name[0]?.x0 ?? 0) + 0.4 * (row.words[0]?.size ?? 9) || /^[(\p{Ll}]/u.test(text(row.words)))) {
+    if (last && before && second && width === columns.length && row.part === head.part && cells.length === 1 && row.x1 < second.x0 && row.y0 - before.y1 < 0.6 * (row.y1 - row.y0) && ((row.x0 > (last.name[0]?.x0 ?? 0) + 0.4 * (row.words[0]?.size ?? 9) && Math.abs(centre(row.words) - centre(last.name)) > 1.5) || /^[(\p{Ll}]/u.test(text(row.words)))) {
       entries[entries.length - 1] = { ...last, name: [...last.name, ...row.words] };
       taken++;
       continue;
@@ -43,7 +43,9 @@ export function gridTableAt(rows: readonly Row[], at: number, cellsOf: (row: Row
     cells.forEach((cell, index) => {
       const nearest = columns.reduce((best, column, each) => (Math.abs(centre(column) - centre(cell)) < Math.abs(centre(columns[best] ?? []) - centre(cell)) ? each : best), 0);
       // The first cell names the line however far it runs; the one that opens a second table names that one.
-      const own = index === 0 ? 0 : Math.max(1, nearest);
+      // A number that stands under another name is that one's: the line has none.
+      const named = nearest === 0 || !/^[+\-\u2212\u2013]?\d+$/.test(text(cell));
+      const own = index === 0 && named ? 0 : Math.max(1, nearest);
       placed[own]?.push(...cell);
     });
     for (let from = 0; from < columns.length; from += width) {

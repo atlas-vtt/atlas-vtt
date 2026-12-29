@@ -166,8 +166,28 @@ describe('a sign the page draws between two words', () => {
     expect(read.statblocks[5]?.doubts.map(({ kind }) => kind)).toContain('print-drawn');
   });
 
-  it('is asked for nowhere else', () => {
-    const read = readWith(lines, [], () => { throw new Error('No line is set as printed.'); });
-    expect(JSON.stringify(shown(read))).not.toContain('\u25c6');
+  it('is shown so between two numbers without a mark by the user as well', () => {
+    const read = readWith(lines, [], drawn);
+    expect(shown(read)).toEqual(shown(readWith(lines, [area(X - 5, 95, X + 200, 140)], drawn)));
+    expect(read.statblocks[5]?.doubts.map(({ kind }) => kind)).toContain('print-drawn');
+  });
+
+  it('is asked for only where two numbers stand side by side', () => {
+    const plainly = [cells(100, [[0, 'CLAW'], [60, '8'], [120, 'REACH']], 12), cells(120, [[0, 'TAIL'], [60, '4'], [120, 'SWEEP']], 12)];
+    const read = readWith(plainly, [], () => { throw new Error('No two numbers stand side by side.'); });
+    expect(shownText(read)).toContain('CLAW');
+  });
+});
+
+describe('a table the reading cannot tell the names of', () => {
+  it('is written as the user would have marked it, before any mark', () => {
+    const read = readWith(SCORES, []);
+    expect(shown(read)).toEqual(['SCORES', SCORED]);
+    expect(shown(read)).toEqual(shown(readWith(SCORES, [area(X - 5, 76, X + 200, 190)])));
+  });
+
+  it('leaves the fields of the other statblocks as they are', () => {
+    const [own, without] = [readWith(SCORES, []), readWith([], [])];
+    expect(own.statblocks.slice(0, 5).map(({ fields }) => fields)).toEqual(without.statblocks.slice(0, 5).map(({ fields }) => fields));
   });
 });

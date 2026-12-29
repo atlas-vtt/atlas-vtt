@@ -1,4 +1,5 @@
 import { rowOf, type Row, type Word } from '../frameWords';
+import { lookOf } from '../printedLines';
 import { GAP_EM } from '../rowCells';
 
 /**
@@ -108,8 +109,21 @@ function piecesOf({ rows: lines, rivers }: Lines): Piece[] {
   const from = set.findIndex((line) => filled(line) > 1 || line.some(isNumber));
   const rows = rowsOf(set.slice(Math.max(0, from)));
   if (rivers.length >= MOST_COLUMNS || rows.filter((row) => filled(row) > 1).length < 2) return plain(lines);
-  const [first = [], ...rest] = rows;
-  return [...plain(lines.slice(0, Math.max(0, from))), { kind: 'table', named: !first.some(isNumber) && rest.some((row) => row.some(isNumber)), rows }];
+  return [...plain(lines.slice(0, Math.max(0, from))), { kind: 'table', named: isNamed(rows), rows }];
+}
+
+/** The first row names the columns: no row under it holds names of its own, and every number stands under the name of its column and no other. */
+function isNamed([first = [], ...rest]: readonly TableRow[]): boolean {
+  const look = lookOf(first.flat()[0] as Word);
+  const isNames = (row: TableRow): boolean => !row.flat().some((word) => /\d/.test(word.text)) && (filled(row) > 1 || row.flat().every((word) => lookOf(word) === look));
+  // Numbers with a name of their own under each of them have none over them.
+  const ownNames = first.filter((_, at) => rest.some((row) => (row[at] ?? []).some((word) => isNumber([word])) && (row[at] ?? []).some((word) => /^\p{L}{3}/u.test(word.text) && word.y0 > ((row[at] ?? [])[0]?.y0 ?? 0)))).length;
+  const isUnder = (cell: readonly Word[], at: number): boolean => {
+    const [name = [], numbers] = [first[at], cell.filter((word) => isNumber([word]))];
+    if (numbers.length === 0 || name.length === 0) return true;
+    return gapsOf(numbers).length === 0 && Math.min(...numbers.map((word) => word.x0)) < Math.max(...name.map((word) => word.x1)) && Math.max(...numbers.map((word) => word.x1)) > Math.min(...name.map((word) => word.x0));
+  };
+  return !first.some(isNumber) && rest.some((row) => row.some(isNumber)) && ownNames < 2 && !rest.some(isNames) && rest.every((row) => row.every(isUnder));
 }
 
 /** Lines that stand at one height, beside each other, as one: a label set on its side may be a line of its own. */

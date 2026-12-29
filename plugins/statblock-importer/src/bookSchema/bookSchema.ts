@@ -15,6 +15,7 @@ import { frameRows, type GlyphsOf, type Row, type Word } from './frameWords';
 import { withMarks } from './marks';
 import { draftsOf } from './readItems';
 import { recurringIn } from './rowCells';
+import { withPrintedTables } from './shiftedTables';
 import { legendFlows, legendParts } from './sharedLegend';
 import { itemReader } from './schemaItems';
 import type { FrameCorrection, SchemaBlock, SchemaItem, TokenValues } from './schemaTypes';
@@ -44,7 +45,7 @@ export interface SchemaFrame { readonly parts: readonly BoxPart[]; readonly exac
 /**
  * Reads the statblocks of a book in their frames. The corrections are what the user said on the page; the whole book is
  * read again with them, so taking one back is leaving it out. `drawn`: the small shapes on its pages, asked for only where
- * lines are set as printed.
+ * two numbers stand side by side or lines are set as printed.
  */
 export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf, corrections: readonly FrameCorrection[] = [], drawn: DrawnOf = () => []): SchemaRead {
   return schemaReader(lines, frames, glyphs, drawn)(corrections);
@@ -60,7 +61,8 @@ export function schemaReader(lines: readonly BookLine[], frames: readonly Schema
   const bodies = flows.map((own, at) => withoutName(own, names[at] ?? null));
   const evidence = evidenceOf(bodies);
   const named = nameDrafts(names);
-  const read = withoutTails(bodies.map((own) => draftsOf(own, evidence))).map((own, at) => withEveryWord(rows[at] ?? [], [...(named[at] ?? []), ...own]));
+  const cut = withoutTails(bodies.map((own) => draftsOf(own, evidence))).map((own, at) => withEveryWord(rows[at] ?? [], [...(named[at] ?? []), ...own]));
+  const read = cut.map((own, at) => withPrintedTables(own, rows[at] ?? [], drawn));
   return (corrections) => readThrough(corrections, rows, read, drawn);
 }
 
@@ -72,8 +74,12 @@ function readThrough(corrections: readonly FrameCorrection[], rows: readonly (re
   const laid = stretchedBlocks(corrections, { rows, drawn, read, blocks, itemsOf });
   // Told in the order of the corrections: one that is no stretch changed what it cut and carried, or whose number it is.
   const cuts = changed.values();
-  return { blocks, words: rows.map((own) => own.flatMap((row) => row.words)), stretched: laid.blocks, tokens: tokensOf(pointed.rest, pointed.roles), labelled: tokensOf(blocks), changed: corrections.map((each, at) => (isShared(each) ? [...(pointed.changed[at] ?? []), ...(cuts.next().value ?? [])] : laid.changed[at] ?? [])) };
+  const printed = new Map(blocks.flatMap((block, at) => (block.items.some((item) => item.grid) ? [[at, block] as const] : [])));
+  return { blocks: blocks.map(withoutTables), words: rows.map((own) => own.flatMap((row) => row.words)), stretched: new Map([...printed, ...laid.blocks]), tokens: tokensOf(pointed.rest, pointed.roles), labelled: tokensOf(blocks), changed: corrections.map((each, at) => (isShared(each) ? [...(pointed.changed[at] ?? []), ...(cuts.next().value ?? [])] : laid.changed[at] ?? [])) };
 }
+
+/** A table as printed has a slot of its own on the sheet, which is set out by the rest (`withStretched`). */
+const withoutTables = (block: SchemaBlock): SchemaBlock => (block.items.some((item) => item.grid) ? { items: block.items.filter((item) => !item.grid) } : block);
 
 function withParts(blocks: readonly (readonly SchemaItem[])[]): SchemaBlock[] {
   const values = new Map<string, string[]>();
