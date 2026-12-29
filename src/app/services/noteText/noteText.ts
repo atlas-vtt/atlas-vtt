@@ -39,6 +39,12 @@ function tellDoubt(text: string, { doubt, doubtFrom }: Findings, name: string): 
 /** A mark of a comment that is left once all comments are out: two halves came together. */
 const MARK_LEFT = /%%|<!--/;
 
+/**
+ * The picture of a printed page a book plugin put into a statblock's note (`![[Bestiary/print/Hound.webp|atlas-print]]`):
+ * it is the GM's own copy of the book, which no player is sent.
+ */
+const PRINTED_PAGE = /!\[\[[^\]\n|]*\|atlas-print\]\]/g;
+
 function shownOf(text: string, findings: Findings, start: number, end: number, name: string): string {
   if (findings.doubtFrom < end) tellDoubt(text, findings, name);
   const all = shownPart(text, findings.hidden, start, Math.min(end, findings.doubtFrom));
@@ -46,12 +52,12 @@ function shownOf(text: string, findings: Findings, start: number, end: number, n
   let shown = left < 0 ? all : all.slice(0, left);
   // A text that ends within a link would tell half of where it leads
   if (left >= 0 || findings.doubtFrom < end) for (let at = openLinkAt(shown); at >= 0; at = openLinkAt(shown)) shown = shown.slice(0, at);
-  return withoutLinesOf(shown, commentLines(text, findings)).trim();
+  return withoutLinesOf(shown.replace(PRINTED_PAGE, ''), commentLines(text, findings)).trim();
 }
 
 /**
  * The part of a note from `start` to `end` that players may read: without the GM's comments, what its
- * HTML hides and the blocks plugins read, found in the whole note from `from` (past its properties),
+ * HTML hides, the blocks plugins read and pictures of printed pages, found in the whole note from `from` (past its properties),
  * since one may open before the part or close after it. Where it is in doubt what is hidden, the note
  * ends for them, and the GM's console says so once, by `name`. Null where the line the part stands
  * under is itself hidden or comes after such a place.

@@ -13,7 +13,7 @@ import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
 import type { BookSchema, OwnReading } from './bookSchemaRecord';
 import { writtenAlike } from './doubledFrames';
 import { openTokens, printDoubts } from './printDoubts';
-import { withFittingTypes, withSigns } from './fittingValues';
+import { withFittingTypes, withSigns, withUsualHeadings } from './fittingValues';
 import { steadyRandom, withStableIds } from './stableTemplates';
 import { printedKeys, TOKEN_FIELDS, tokenNumbers, withTokenFields } from './tokenFields';
 
@@ -60,6 +60,21 @@ function regionsOf(places: Readonly<Record<string, readonly PrintedPlace[]>>, fi
   return { ...(regions ? { regions } : {}), ...(Object.keys(beyond).length > 0 ? { regionsBeyond: beyond } : {}) };
 }
 
+/**
+ * Where the user pointed at a number of one statblock, the others that print it otherwise keep what was read by its label:
+ * two layouts of a book name their hit points each their own way. `unsaid` reads the Book without what was pointed at.
+ */
+function withUnsaid(tokens: readonly TokenValues[], corrections: readonly FrameCorrection[], unsaid: () => readonly TokenValues[]): readonly TokenValues[] {
+  const last = new Map(corrections.flatMap(({ correction }) => (correction.kind === 'role' ? [[correction.role, correction.at] as const] : [])));
+  const roles = [...last].flatMap(([role, at]) => (at === null ? [] : [role]));
+  if (roles.length === 0) return tokens;
+  const before = unsaid();
+  return tokens.map((own, at) => ({ ...own, ...Object.fromEntries(roles.flatMap((role) => {
+    const was = before[at]?.[role];
+    return (own[role]?.value ?? null) === null && was ? [[role, was]] : [];
+  })) }));
+}
+
 /** The printed value each of the token's numbers was read from, by path. */
 function sourcesOf(tokens: TokenValues, { places }: SchemaStatblock): Record<string, string> {
   const at = (own: readonly PrintedPlace[]): string => JSON.stringify(own);
@@ -77,11 +92,13 @@ function fieldsOf(written: Readonly<Record<string, FieldValue>>, tokens: TokenVa
 }
 
 export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedStatblock[], glyphs: GlyphsOf, own: OwnReading, corrections: readonly FrameCorrection[] = []): OwnRead {
-  const { blocks, tokens } = readSchema(lines, frames, glyphs, corrections);
+  const { blocks, tokens: said } = readSchema(lines, frames, glyphs, corrections);
+  const tokens = withUnsaid(said, corrections, () => readSchema(lines, frames, glyphs, corrections.filter(({ correction }) => correction.kind !== 'role')).tokens);
   const made = madeOf(own, blocks);
   const tokensOf = (kind: number): TokenValues[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [tokens[at] ?? {}] : []));
   const valuesOf = (kind: number): Readonly<Record<string, FieldValue>>[] => made.statblocks.flatMap((statblock) => (statblock.template === kind ? [statblock.fields] : []));
-  const templates = withStableIds(own.name, made.templates.map((template, kind) => withTokenFields(withFittingTypes(template, valuesOf(kind)), tokensOf(kind), made.keys, own.labels)), own.schema?.templates ?? []);
+  const headingsOf = (kind: number): Set<string>[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [new Set((blocks[at]?.items ?? []).flatMap((item) => (item.kind === 'heading' ? [item.value] : [])))] : []));
+  const templates = withStableIds(own.name, made.templates.map((template, kind) => withTokenFields(withUsualHeadings(withFittingTypes(template, valuesOf(kind)), headingsOf(kind)), tokensOf(kind), made.keys, own.labels)), own.schema?.templates ?? []);
   const statblocks = frames.map((frame, at): ReadStatblock => {
     const place = framed(frame) ?? { page: 0, rect: [0, 0, 0, 0] };
     const written = made.statblocks[at];

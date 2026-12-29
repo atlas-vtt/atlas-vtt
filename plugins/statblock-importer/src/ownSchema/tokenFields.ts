@@ -82,8 +82,11 @@ const UNPRINTED = ['level', 'type', 'description'] as const;
 
 /** A line the Book does not print in a statblock is no gap to be filled in: it is drawn where the statblock has it. A token's number left open asks for itself. */
 function asPrinted(blocks: readonly TemplateBlock[]): TemplateBlock[] {
-  return blocks.map((block): TemplateBlock => {
+  return blocks.map((block, at): TemplateBlock => {
     if (block.id === TOKEN_LINE) return block;
+    // A heading stands where the statblock has what follows it: other statblocks of the kind print headings of their own.
+    const under = block.type === 'heading' ? blocks.slice(at + 1).map(boundField).find((field) => field !== undefined) : undefined;
+    if (under !== undefined) return { ...block, showWhen: { field: under, is: 'present' } };
     if (block.type === 'section' || block.type === 'row' || block.type === 'tabs') return { ...block, blocks: asPrinted(block.blocks) };
     const field = block.type === 'title' || block.type === 'image' ? undefined : boundField(block);
     return field === undefined || block.showWhen ? block : { ...block, showWhen: { field, is: 'present' } };

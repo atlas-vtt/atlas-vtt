@@ -23,3 +23,11 @@ export function withFittingTypes(template: StatblockTemplate, statblocks: readon
   const texts = new Set(statblocks.flatMap((fields) => Object.entries(fields).filter(([, value]) => typeof value === 'string').map(([key]) => key)));
   return { ...template, fields: template.fields.map((field) => (field.type === 'number' && texts.has(field.key) ? { ...field, type: 'text' } : field)) };
 }
+
+/** Without the headings nothing stands under that most statblocks do not print (`printed`, the headings of each): on their sheets it would be a line of another creature. */
+export function withUsualHeadings(template: StatblockTemplate, printed: readonly ReadonlySet<string>[]): StatblockTemplate {
+  const { blocks } = template.layout;
+  const last = blocks.findLastIndex((block) => block.type !== 'heading' && block.type !== 'divider');
+  const usual = (text: string): boolean => 2 * printed.filter((own) => own.has(text)).length >= printed.length;
+  return { ...template, layout: { ...template.layout, blocks: blocks.filter((block, at) => block.type !== 'heading' || at < last || usual(block.text)) } };
+}

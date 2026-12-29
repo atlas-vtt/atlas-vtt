@@ -43,7 +43,7 @@ export function BookBar({ onOptions, onSystem, onFixes, onUndo }: { onOptions: (
   };
   const names = useMemo(() => statblockNames(draft.statblocks), [draft.statblocks]);
   const ticked = includedCount(draft);
-  const found = teaches ? teachBarText(teach.state, items.length, ticked > 0) : checkBarText(items.length, ticked > 0);
+  const found = teaches ? teachBarText(teach.state, items.length, ticked > 0, draft.schema !== undefined) : checkBarText(items.length, ticked > 0);
   const tickAll: readonly TickAll[] = [
     { label: t('book.selectAll'), why: ticked === draft.statblocks.length ? t('book.selectAll.none') : null, run: () => extraction.book.edit({ type: 'tickAll', included: true }) },
     { label: t('book.deselectAll'), why: ticked === 0 ? t('book.deselectAll.none') : null, run: () => extraction.book.edit({ type: 'tickAll', included: false }) },

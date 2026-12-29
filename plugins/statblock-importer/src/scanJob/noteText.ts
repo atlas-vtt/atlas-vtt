@@ -38,9 +38,12 @@ export function noteProperties(fields: StatblockFields, name: string, templateId
   return properties;
 }
 
+/** How the picture of a printed statblock is marked in its note: Atlas sends no player a picture so marked. */
+const PRINT_MARK = 'atlas-print';
+
 /** `print`: the vault path of the picture of the printed statblock. */
 export function noteText(fields: StatblockFields, name: string, templateId: string, image: string | null = null, print: string | null = null): string {
-  return `---\n${stringifyYaml(noteProperties(fields, name, templateId, image))}---\n${print === null ? '' : `![[${print}]]\n`}`;
+  return `---\n${stringifyYaml(noteProperties(fields, name, templateId, image))}---\n${print === null ? '' : `![[${print}|${PRINT_MARK}]]\n`}`;
 }
 
 /** The properties a save writes into a note of these values, without the picture. */

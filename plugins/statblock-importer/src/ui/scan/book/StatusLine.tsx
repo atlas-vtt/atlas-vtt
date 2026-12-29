@@ -124,7 +124,7 @@ export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Eleme
   const shown = draft.statblocks.find((each) => each.id === (armed?.statblockId ?? viewer.shown));
   const role = shown && armed ? roleOfKey(armed.key) : null;
   const { items } = useChecks();
-  const teaching = teaches ? teachLine(teach.state, items.length, draft.statblocks.some((statblock) => statblock.included)) : null;
+  const teaching = teaches ? teachLine(teach.state, items.length, draft.statblocks.some((statblock) => statblock.included), own !== null) : null;
   let text: string | null = null;
   let alert = false;
   if (viewer.tool.kind === 'crop' && viewer.tool.for.kind === 'art') {
