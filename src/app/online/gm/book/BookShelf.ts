@@ -31,7 +31,7 @@ export interface BookSource {
 export class BookShelf {
   private readonly memory = new Map<string, StoredBook>();
 
-  constructor(private readonly source: BookSource = { read: () => undefined, write: () => false }) {}
+  constructor(private readonly source: BookSource = { read: () => undefined, write: () => false, keeps: () => false }) {}
 
   /** A character's book; an empty one while nothing was written into it. */
   of(characterId: string): StoredBook {
@@ -60,7 +60,7 @@ export class BookShelf {
 
   /** Only a source that cannot take the book holds a waiting write back. */
   keeps(characterId: string): boolean {
-    return characterId.startsWith(UNPLACED_PREFIX) || this.source.keeps?.(characterId) !== false;
+    return !characterId.startsWith(UNPLACED_PREFIX) && this.source.keeps?.(characterId) !== false;
   }
 
   beforeSave(file: object | string, save: () => Promise<void>): void {

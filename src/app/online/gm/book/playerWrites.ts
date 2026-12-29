@@ -11,7 +11,7 @@ export interface PlayerWritesPorts {
   /** Whether the player is within their rate; counts the write. */
   take(player: string): boolean;
   /** Writes it; `done` hears what became of it, at once or later. `mayWrite`: whether the player may write now, where that is known. */
-  write(from: string, body: Body, done: (outcome: TakenOutcome) => void, mayWrite?: boolean): void;
+  write(from: string, body: Body, done: (outcome: TakenOutcome) => void, mayWrite?: boolean | 'waiting'): void;
   /** The player is owed their whole book. */
   owe(player: string): void;
 }
@@ -65,10 +65,10 @@ export class PlayerWrites {
   /** The page hears the answer before the bag, sheet or statblock that holds the change. */
   waiting(from: string, edit: StampedEdit, done: (outcome: TakenOutcome) => void): void {
     if (!this.shelf.keeps(ownBookOf(from))) return done('later');
-    this.write(from, edit, true, done);
+    this.write(from, edit, 'waiting', done);
   }
 
-  private write(from: string, body: Body, mayWrite?: boolean, waited?: (outcome: TakenOutcome) => void): void {
+  private write(from: string, body: Body, mayWrite?: boolean | 'waiting', waited?: (outcome: TakenOutcome) => void): void {
     const stamp = writeStamp(body);
     const told = (outcome: TakenOutcome): void => {
       if (!waited || outcome !== 'later') this.tell(from, stamp, outcome);

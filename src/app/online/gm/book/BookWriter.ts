@@ -63,7 +63,7 @@ export class BookWriter {
   }
 
   /** Writes what a player sent: a note or pin into their books, anything else into their character's book; `done` hears what became of it. */
-  write(from: string, body: Record<string, unknown>, done: (outcome: TakenOutcome) => void, mayWrite = this.ports.isOnline(from)): void {
+  write(from: string, body: Record<string, unknown>, done: (outcome: TakenOutcome) => void, mayWrite: boolean | 'waiting' = this.ports.isOnline(from)): void {
     const character = this.at.characters.of(from);
     const message = parsePlayerBookMessage(body);
     const [stamp, on] = [writeStamp(body), madeOn(body)];
@@ -76,9 +76,9 @@ export class BookWriter {
     if (isWriting(message)) {
       const keys = this.at.writingBooks.of(from, character);
       const outcome = isOthersEntry(this.at.shelf, keys, this.at.writingBooks.ofOthers(from), message) ? 'refused' : writeWriting(this.at.shelf, keys, message, this.ports.atlas.clock(), quests);
-      if (outcome === 'page-full') this.ports.owe(from);
       if (outcome === 'refused') return done('refused');
       done('taken');
+      if (outcome === 'page-full') this.ports.owe(from);
       return this.at.shared.changed();
     }
     // Recovery buttons replaced refills; a page of an older Atlas may still ask for one.
@@ -86,6 +86,8 @@ export class BookWriter {
     if (message.t === 'book-resource') return this.editResource(from, character, message, done);
     if (isStatblockEdit(message)) return this.at.statblocks.write(from, character, message, done);
     if (isPartyMove(message)) return this.at.party.move(from, character.key, message), done('taken');
+    // A token without a library character has a bag only in memory. Its receipt would outlive the bag.
+    if (mayWrite === 'waiting' && !this.at.shelf.keeps(character.key)) return done('both');
     if (isItemAdd(message)) return message.t === 'book-party-add' ? (this.at.party.add(from, message), done('taken')) : this.addItems(from, character.key, message, done);
     const before = this.at.shelf.of(character.key);
     const written = applyBookMessage(before, message, this.ports.atlas.clock(), quests);

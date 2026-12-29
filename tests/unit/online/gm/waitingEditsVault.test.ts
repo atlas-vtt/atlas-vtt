@@ -209,13 +209,20 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     expect(relay.settledOf(BEN)).toEqual(Object.fromEntries(steps.map(({ seq }) => [seq, 'taken'])));
   });
 
-  it('takes coins for a token kept in memory at a table with no campaign source', async () => {
+  it('leaves coins waiting while the campaign has no source for receipts', async () => {
     const shelf = new BookShelf();
     relay.put(BEN, [{ seq: 1, edit: { t: 'book-purse', purse: [{ name: 'Gold', amount: 25 }], by: BEN_DEVICE, n: 1 } }]);
     table = await openTable(shelf, PLAYERS.slice(0, 1), OWNERS, PLAYERS);
     await advance(2_000);
-    expect(relay.settledOf(BEN)).toEqual({ 1: 'taken' });
-    expect(shelf.of(`token:${MIRA}`).purse).toEqual([{ name: 'Gold', amount: 25 }]);
+    expect(relay.settledOf(BEN)).toEqual({});
+    expect(shelf.of(`token:${MIRA}`).purse).toEqual([]);
+  });
+
+  it('asks the player again where only the receipt would survive a restart', async () => {
+    relay.put(BEN, [{ seq: 1, edit: { t: 'book-purse', purse: [{ name: 'Gold', amount: 25 }], by: BEN_DEVICE, n: 1 } }]);
+    await open({});
+    expect(relay.settledOf(BEN)).toEqual({ 1: 'both' });
+    expect(await receipt()).toEqual([[BEN_DEVICE, 1, 'both']]);
   });
 
   it('leaves a write waiting while the campaign file can only be read', async () => {
