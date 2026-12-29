@@ -27,7 +27,8 @@ export const tableProperty = (table: ScoreTable, column = 0): string => `table:$
 /** The statblock cut into units, its name left out: a printed table of scores is one. */
 export function unitsOf(block: SchemaBlock, tables: ReadonlyMap<string, ScoreTable>): Unit[] {
   const name = block.items.findIndex((item) => item.kind === 'name');
-  const items = block.items.filter((_, at) => at !== name);
+  // What holds no letter, number or dash is an ornament.
+  const items = block.items.filter((item, at) => at !== name && (item.kind !== 'text' || /[\p{L}\p{N}\u2014\u2013-]/u.test(item.value)));
   const units: Unit[] = [];
   for (let at = 0; at < items.length;) {
     const found = tableAt(items, at, tables);

@@ -87,6 +87,10 @@ describe('a written statblock', () => {
     expect(sheet(written(read('Ship', 'Mass: 6', 'SPECIFICATIONS:', 'Crew: 2')), 0)).toEqual(['Mass 6', 'SPECIFICATIONS', 'Crew 2']);
   });
 
+  it('shows no line for an ornament', () => {
+    expect(sheet(written(read('A', 'Armour: 3', '\u25c6 \ufffd', 'Speed: 4')), 0)).toEqual(['Armour 3', 'Speed 4']);
+  });
+
   it('keeps the lines of a text apart, none of them a list to Markdown', () => {
     const { templates, statblocks } = written(read('Page', 'Armour: 3', 'first line', '1. second line', '- third line'));
     expect(statblocks[0]?.fields.after_armour).toBe('first line\n1\\. second line\n\\- third line');
