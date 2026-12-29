@@ -109,6 +109,8 @@ export interface WrittenFile {
    * the draft agreeing on them: who changed a key since is told against it. Absent in records written before.
    */
   readonly base?: NoteProperties;
+  /** The frame of the statblock a note was written of, which tells whose note it is (`importRecord`). Absent in records written before. */
+  readonly frame?: BoxedStatblock;
 }
 
 /**

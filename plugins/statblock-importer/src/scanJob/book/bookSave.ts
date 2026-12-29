@@ -6,7 +6,7 @@ import { templateFileText } from '../templateDraft';
 import type { KindTemplates } from '../kindTemplates';
 import { TEMPLATE_EXTENSION, TEMPLATE_FOLDER, writeTemplateFile } from '../../atlas/vaultTemplates';
 import type { BookTemplate } from '../../extract/extractionState';
-import { fileKey, type BookDraft, type Crop, type FileOf, type LibraryToken, type PendingToken, type SavedRecord, type WrittenFile } from './bookDraft';
+import { fileKey, type BookDraft, type Crop, type FileOf, type PendingToken, type SavedRecord, type WrittenFile } from './bookDraft';
 import { foundPending, knownIds } from './pendingTokens';
 import { ART_FOLDER, cropKey, PICTURE_EXTENSION, planBook, TOKEN_FOLDER, type PlanNames, type PlannedChosenToken, type PlannedPicture, type PlannedToken, type PlannedVaultImage } from './bookPlan';
 import { artDrawer, classifyPlannedToken, isChosenUnchanged, linkChosenToken, type LibraryNow, type TokenRecord } from './libraryTokens';
@@ -21,7 +21,7 @@ import { BUILD_EXTRACTS } from '../../plugin/extracts';
  * is, a token chosen from the library used as it is), then a note per statblock the save writes,
  * naming its template and its art. It goes on from what an earlier save made: a file or token
  * still as wanted is left, a file the draft asks otherwise for is written again where nobody changed
- * it since and a token is changed in place, and what is no longer asked for goes. A note the user
+ * it since and a token is changed in place, and no note or token goes (`planBook`). A note the user
  * changed since keeps their changes and takes only what the draft changed (`noteSave`), and one
  * whose art could not be made keeps the picture it names. Saving twice makes nothing twice.
  */
@@ -258,7 +258,8 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       const wanted: WantedImage = note.art ? images.get(fileKey(note.art.of)) ?? UNMADE : null;
       await step(note.path, async () => {
         const outcome = await ensureNote(vault, note, noteTemplate(note.templateId), wanted, saved.get(fileKey({ kind: 'note', id: note.id })));
-        if (outcome.file) keep(outcome.file);
+        const file = outcome.file ?? saved.get(fileKey({ kind: 'note', id: note.id }));
+        if (file) keep({ ...file, frame: note.frame });
         if (outcome.patched) patched.push(note.path);
         if (outcome.conflicts) conflicts.push(note.path);
         if (outcome.keptPicture) keptPictures.push(note.path);
@@ -266,7 +267,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     }
   }
   const result = (): BookSaveResult => ({ saved: [...saved.values()], library: [...library.values()], failed, patched, conflicts, keptPictures, unchangedTokens });
-  // What is no longer asked for goes only once everything asked for is there: a note that failed may still name a picture the plan lets go.
+  // A picture no longer asked for goes only once everything asked for is there: a note that failed may still name it.
   if (stopped() || failed.length > 0) return result();
   for (const file of plan.stale) {
     try {
@@ -277,18 +278,6 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
       failed.push({ path: file.path, reason: messageOf(error) });
     }
   }
-  if (tokens) await removeTokens(tokens, plan.staleTokens, tokenRecord, failed);
   for (const token of plan.letGo) tokenRecord.forget(token);
   return result();
-}
-
-/** Takes the tokens the draft no longer asks for out of the library, all at once; ones that would not go stay recorded. */
-async function removeTokens(tokens: TokenLibrary, stale: readonly LibraryToken[], record: TokenRecord, failed: { path: string; reason: string }[]): Promise<void> {
-  if (stale.length === 0) return;
-  try {
-    await tokens.remove(stale.map((token) => token.tokenId));
-    for (const token of stale) record.forget(token);
-  } catch (error: unknown) {
-    failed.push(...stale.map((token) => ({ path: token.imagePath, reason: messageOf(error) })));
-  }
 }

@@ -4,6 +4,7 @@ import type { BookDraft, DraftStatblock } from './bookDraft';
 import { bookIndex, freeId } from './draftOrder';
 import { sameValue } from './fieldChanges';
 import { boxesOf, framed, frames, ranOver, runsInto, sameGround, startTogether } from './ground';
+import { reframedNotes, strayRecord, writtenAt } from './importRecord';
 
 /**
  * What the user made of a book's statblocks, which nothing read later takes away: which of them they worked on, the
@@ -19,7 +20,7 @@ export function edited(statblock: Pick<DraftStatblock, 'read' | 'fields'>): stri
 /** The user worked on the statblock, or an import wrote it. */
 export function worked(statblock: DraftStatblock, draft: Pick<BookDraft, 'saved' | 'library'>): boolean {
   const recorded = [...draft.saved, ...draft.library].some((each) => each.of.kind !== 'template' && each.of.id === statblock.id);
-  return recorded || statblock.boxed === true || statblock.worked === true || statblock.id.startsWith('added-') || statblock.art !== null || statblock.artRemovedInVault === true || (statblock.accepted?.length ?? 0) > 0 || edited(statblock).length > 0;
+  return (recorded && !strayRecord(draft, statblock)) || statblock.boxed === true || statblock.worked === true || statblock.id.startsWith('added-') || statblock.art !== null || statblock.artRemovedInVault === true || (statblock.accepted?.length ?? 0) > 0 || edited(statblock).length > 0;
 }
 
 /** `statblock` as the user worked on it, and so ticked, but where they took its tick away themselves. */
@@ -48,9 +49,13 @@ export function takenOver(draft: BookDraft, frame: BoxedStatblock): DraftStatblo
   return framing.sort((a, b) => rank(b) - rank(a) || statblockOverlap(boxesOf(b), frame) - statblockOverlap(boxesOf(a), frame))[0] ?? null;
 }
 
-/** The id the statblock boxed as `frame` has: that of the one it takes over, else a new one. */
+/**
+ * The id the statblock boxed as `frame` has: that of the one the user worked on it takes over, else the one its note was
+ * written under before the user took it out of the book, else that of a piece it takes over, else a new one.
+ */
 export function boxedId(draft: BookDraft, frame: BoxedStatblock): string {
-  return takenOver(draft, frame)?.id ?? freeId('added-', takenIds(draft), 1);
+  const over = takenOver(draft, frame);
+  return (over && worked(over, draft) ? over.id : writtenAt(draft, frame) ?? over?.id) ?? freeId('added-', takenIds(draft), 1);
 }
 
 /** The draft with statblock `id` framed by the user as `frame`: what they made of it stays, and it alone stands on that ground beside others they worked on. `doubts`: those of a new one. */
@@ -68,7 +73,7 @@ export function withBoxed(draft: BookDraft, id: string, frame: BoxedStatblock, d
   const at = bookIndex(others, place.page, place.rect);
   const { removed: was, ...kept } = draft;
   const removed = (was ?? []).filter((each) => !sameGround(each, frame));
-  return { ...kept, ...(removed.length > 0 ? { removed } : {}), statblocks: [...others.slice(0, at), statblock, ...others.slice(at)] };
+  return { ...kept, ...(removed.length > 0 ? { removed } : {}), saved: reframedNotes(draft, id, frame), statblocks: [...others.slice(0, at), statblock, ...others.slice(at)] };
 }
 
 /** The draft without statblock `id`, whose ground is remembered, so no reading brings it back. */

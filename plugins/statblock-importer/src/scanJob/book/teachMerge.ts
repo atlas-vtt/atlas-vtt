@@ -4,6 +4,7 @@ import { statblockName, type ReadStatblock, type StatblockFields } from '../scan
 import type { BookDraft, DraftStatblock } from './bookDraft';
 import { bookOrder, freeId } from './draftOrder';
 import { boxesOf, framed, frames, runsInto, sameFrame, sameGround, startTogether, statblockAt } from './ground';
+import { writtenAt } from './importRecord';
 import { edited, takenIds, worked } from './ownWork';
 
 /**
@@ -13,7 +14,8 @@ import { edited, takenIds, worked } from './ownWork';
  * one they did not. A statblock the new reading brings is added, not ticked, but none on ground the user removed one
  * from, none in a box the user drew, and none found anew on the ground of a statblock they worked on, but one that comes
  * from above it under another name: no second copy stands over their work. One of the draft it no longer finds goes, unless the user worked on it, an import wrote it, or
- * it is ticked and nothing else is read there. The same reading laid over again changes nothing. A reading for a game
+ * it is ticked and nothing else is read there. One found where an import wrote the note of a statblock since taken out of
+ * the book is that one again (`writtenAt`). The same reading laid over again changes nothing. A reading for a game
  * system the book was just set to (`adopt`) brings its templates too: the one most of the book was read
  * into becomes the draft's, and each statblock takes the template its kind was read into. Pure.
  */
@@ -145,10 +147,13 @@ export function mergeTeaching(draft: BookDraft, read: readonly ReadStatblock[], 
     return own.has(of) || (of.included && !taken.some((each) => sameGround(each.frame, frame))) ? [of] : [];
   });
   const ids = takenIds(draft);
+  const held = new Set([...kept, ...stays].map((statblock) => statblock.id));
   const statblocks = taken.map(({ of: statblock }) => {
     const old = pairs.get(statblock) ?? null;
-    const id = old?.id ?? freeId('taught-', ids, 1);
+    const written = old ? null : writtenAt(draft, boxesOf(statblock));
+    const id = old?.id ?? (written !== null && !held.has(written) ? written : freeId('taught-', ids, 1));
     ids.push(id);
+    held.add(id);
     return draftStatblock(id, statblock, old, old && !adopting ? old.templateId : keyedFor(statblock, readTemplate, main), pins);
   });
   const merged = [...statblocks, ...stays].sort(bookOrder);

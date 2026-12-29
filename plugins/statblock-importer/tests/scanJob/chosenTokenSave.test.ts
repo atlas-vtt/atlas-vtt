@@ -63,10 +63,10 @@ describe('a statblock whose art is a token chosen from Atlas\'s library', () => 
     expect(frontmatterOf(vault.files.get(ABOLETH))).toMatchObject({ image: 'Atlas/tokens/Aboleth 1.png' });
 
     const again = await save(vault, draftReducer(cropped.draft, { type: 'setArt', id: 'statblock-1', art }), pictures().draw, 'with', library);
-    // The token the book made for the square goes; the one the user chose stays as it is.
-    expect([again.failed, library.removed, again.draft.library.map((token) => token.tokenId)]).toEqual([0, [['t1']], [art.tokenId]]);
+    // The token the book made for the square stays in the library, where maps may have placed it; the book forgets it.
+    expect([again.failed, library.removed, again.draft.library.map((token) => token.tokenId)]).toEqual([0, [], [art.tokenId]]);
     const gone = await save(vault, draftReducer(again.draft, { type: 'setArt', id: 'statblock-1', art: null }), pictures().draw, 'with', library);
-    expect([gone.failed, library.removed, gone.draft.library]).toEqual([0, [['t1']], []]);
+    expect([gone.failed, library.removed, gone.draft.library]).toEqual([0, [], []]);
     expect(await linkOf(library, art.tokenId)).toBe(ABOLETH);
   });
 

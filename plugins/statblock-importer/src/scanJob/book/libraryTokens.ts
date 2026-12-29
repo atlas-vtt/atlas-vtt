@@ -219,7 +219,7 @@ export async function ensureToken(
 /**
  * A token the user chose from the library as a statblock's art: none is made, and only its link to
  * the statblock's note is set, where it linked no note and a save has not set it yet. The token the
- * book made for the statblock before goes. Rejects where Atlas has no such token any more, so the
+ * book made for the statblock before stays in the library, the user's from then on. Rejects where Atlas has no such token any more, so the
  * note keeps the picture it names.
  */
 export async function linkChosenToken(tokens: TokenLibrary, planned: PlannedChosenToken, before: LibraryToken | undefined, record: TokenRecord): Promise<LibraryToken> {
@@ -231,7 +231,6 @@ export async function linkChosenToken(tokens: TokenLibrary, planned: PlannedChos
     if (!updated) throw new Error('Atlas has no such token any more.');
     imagePath = updated.imagePath;
   }
-  if (before && !same && !before.chosen) await tokens.remove([before.tokenId]);
   const token: LibraryToken = { of: planned.of, tokenId: planned.tokenId, imagePath, made: planned.made, chosen: true };
   record.keep(token);
   return token;

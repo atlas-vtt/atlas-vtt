@@ -18,6 +18,7 @@ import { ImportJournal, wroteAnything } from './importJournal';
 import { endedImport, undoImport } from './importUndo';
 import type { ExistingAnswer, Matches } from './existingMatches';
 import { leaveOut } from './linkExisting';
+import { withoutStrays } from './importRecord';
 import { saveSummary } from './saveSummary';
 import { listLibraryNow } from './libraryTokens';
 import { readNotes } from './vaultNotes';
@@ -187,7 +188,7 @@ export class ScanBook {
     let enteredSave = false;
     try {
       if (!this.deps.tokensOnly) await this.adopt();
-      const adopted = this.scoped(this.state.draft ?? started);
+      const adopted = withoutStrays(this.scoped(this.state.draft ?? started));
       const matches = answered ? [] : await lookExisting(this.deps.vault(), tokens, adopted, this.deps.names);
       if (signal.aborted || matches.length > 0) {
         this.deps.store.setState({ saving: signal.aborted ? { kind: 'idle' } : { kind: 'asking', matches }, undone: null });
