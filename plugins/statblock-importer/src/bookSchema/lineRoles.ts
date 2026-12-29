@@ -15,6 +15,8 @@ export function standsAlone(line: Line, next: Line | undefined, evidence: Eviden
   const text = lineText(line);
   const known = evidence.headings.has(keyOf(text));
   if (!next || !(nameable(text) || (known && !/\d/.test(text))) || /[,;]$/.test(text) || line.row.words.length > 7) return null;
+  // A number alone is a value, so what stands over it is its name.
+  if (/^[+\u2212\u2013-]?\d+\s?%?$/.test(lineText(next))) return null;
   const look = wholeLook(line);
   const larger = sizeOf(line) > 1.12 * sizeOf(next);
   const differs = look !== null && (look !== firstLook(next) || larger);
@@ -71,6 +73,9 @@ export function hangs({ row, gap }: Line, { label, value }: Draft): boolean {
   return Math.abs(own.x0 - first.x0) < 0.3 * own.size && first.x0 - name.x0 > own.size;
 }
 
+/** "Hit Points 44", "Magic 5D6 (11)": a line that is a name and its number, and no more. */
+const PAIR = /^\p{Lu}[\p{L}' -]{1,30}\s+[+\u2212\u2013-]?\d[\dDdWw+\u2212\u2013-]*\s?%?(?:\s*\([^()]{1,12}\))?[.,]?$/u;
+
 /** A label with a number and no more ("TN: 12"): a line of words under it is another thing. */
 const isBareValue = (draft: Draft): boolean => (draft.kind === 'value' || /:$/.test(textOf(draft.label))) && draft.value.length === 1 && BARE.test(draft.value[0]?.text ?? '');
 
@@ -83,6 +88,7 @@ export function goesOn(line: Line, before: Line, current: Draft, evidence: Evide
   // "*A shield gives \u2026" under "kite shield*": a footnote belongs to no value.
   if (/^[*\u2020\u2021\u00a7]\p{L}/u.test(text)) return false;
   if (isPairList(text) && isPairList(above)) return !line.apart;
+  if (!line.wrapped && PAIR.test(text) && PAIR.test(above)) return false;
   if (isBareValue(current) && /^[\p{Lu}\d]/u.test(text) && line.row.words.length >= 5) return false;
   if (saidItAll(current) && /^\p{Lu}/u.test(text)) return false;
   if (small || /[,;(\u2013+-]$/.test(above) || openBrackets(above) > 0) return true;

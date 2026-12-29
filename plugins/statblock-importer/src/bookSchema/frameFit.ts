@@ -62,14 +62,22 @@ function piecesOf(lines: readonly BookLine[], pages: ReadonlySet<number>, glyphs
 /** Set on its side, as a tab at the edge of a box: no line of the statblock's columns. */
 const onItsSide = (piece: Piece): boolean => piece.y1 - piece.y0 > 2.5 * Math.max(...piece.words.map((word) => word.size));
 
-/** Whether a piece stands in the frame's columns: most of it inside, or all of it no further out than a hand slips. */
-function across(piece: Piece, [x0, , x1]: Rect): boolean {
+const mostlyIn = (piece: Piece, [x0, , x1]: Rect): boolean => Math.min(piece.x1, x1) - Math.max(piece.x0, x0) >= 0.5 * (piece.x1 - piece.x0);
+
+/**
+ * The pieces that stand in the frame's columns: most of one inside, or all of it no further out than a hand slips. What
+ * stands outside begins the next column of the page where its line goes on further out, or its region has nothing inside.
+ */
+function inColumns(pieces: readonly Piece[], rect: Rect): Piece[] {
+  const [x0, y0, x1, y1] = rect;
   const slip = SLIP * (x1 - x0);
-  const inside = Math.min(piece.x1, x1) - Math.max(piece.x0, x0);
-  return inside >= 0.5 * (piece.x1 - piece.x0) || (piece.x0 >= x0 - slip && piece.x1 <= x1 + slip && !onItsSide(piece));
+  const regions = new Set(pieces.filter((piece) => middle(piece) >= y0 && middle(piece) <= y1 && mostlyIn(piece, rect)).map((piece) => piece.region));
+  const near = (piece: Piece): boolean => piece.x0 >= x0 - slip && piece.x1 <= x1 + slip;
+  const further = new Set(pieces.filter((piece) => !near(piece) && !mostlyIn(piece, rect)).map((piece) => piece.words[0]?.line));
+  return pieces.filter((piece) => mostlyIn(piece, rect) || (near(piece) && !onItsSide(piece) && regions.has(piece.region) && !further.has(piece.words[0]?.line)));
 }
 
-interface Fit { readonly page: number; readonly rect: Rect; readonly column: readonly Piece[]; readonly slip: number }
+interface Fit { /** The statblock's first part, which begins with its name. */ readonly first: boolean; readonly page: number; readonly rect: Rect; readonly column: readonly Piece[]; readonly slip: number }
 
 const within = (fit: Fit): readonly Piece[] => fit.column.filter((piece) => middle(piece) >= fit.rect[1] && middle(piece) <= fit.rect[3]);
 
@@ -89,20 +97,20 @@ function headLooks(fits: readonly Fit[]): Heads {
   return opened >= 0.6 * fits.length ? heads : new Map();
 }
 
+const sizeOf = (piece: Piece): number => Math.max(...piece.words.map((word) => word.size));
+
 /** Whether the statblock begins with this line: it is larger than the one above, or stands further from it than from the one below. */
 function opens(piece: Piece, column: readonly Piece[]): boolean {
   const above = column.findLast((other) => other.y1 <= middle(piece));
   const below = column.find((other) => other.y0 >= middle(piece));
-  const size = (each: Piece): number => Math.max(...each.words.map((word) => word.size));
-  return !above || size(piece) > 1.05 * size(above) || !below || piece.y0 - above.y1 > 1.15 * (below.y0 - piece.y1);
+  return !above || sizeOf(piece) > 1.05 * sizeOf(above) || !below || piece.y0 - above.y1 > 1.15 * (below.y0 - piece.y1);
 }
 
 /** The top of a large line the upper edge cuts through: the frame was meant to begin with it. */
 function crossed(fit: Fit): number | null {
-  const size = (piece: Piece): number => Math.max(...piece.words.map((word) => word.size));
   const cut = fit.column.find((piece) => piece.y0 < fit.rect[1] && middle(piece) < fit.rect[1] && piece.y1 - fit.rect[1] > 0.2 * (piece.y1 - piece.y0));
   const below = within(fit)[0];
-  return cut && below && size(cut) > 1.1 * size(below) ? cut.y0 : null;
+  return cut && below && sizeOf(cut) > 1.1 * sizeOf(below) ? cut.y0 : null;
 }
 
 /** The upper edge: the line in reach that opens the siblings, with what the kind prints right over it. */
@@ -112,7 +120,9 @@ function topOf(fit: Fit, heads: Heads): number {
   if (!top) return crossed(fit) ?? continued(fit, -1);
   for (const piece of [...reach].reverse()) {
     const usual = (heads.get(piece.look) ?? 0) >= 0.6 * (heads.get(top.look) ?? 0);
-    if (usual && piece.y0 < top.y0 && top.y0 - piece.y1 < 1.5 * (top.y1 - top.y0)) top = piece;
+    // A sentence over the name is the text before the statblock.
+    const sentence = piece.words.length >= 6 && sizeOf(top) > 1.1 * sizeOf(piece);
+    if (usual && !sentence && piece.y0 < top.y0 && top.y0 - piece.y1 < 1.5 * (top.y1 - top.y0)) top = piece;
   }
   if (middle(top) > fit.rect[1] && !opens(top, fit.column)) return continued(fit, -1);
   return top.y0 - 0.3 * (top.y1 - top.y0);
@@ -147,6 +157,8 @@ function continued(fit: Fit, way: 1 | -1, stop: Heads = new Map()): number {
   for (const piece of way > 0 ? outside : [...outside].reverse()) {
     if (!last || Math.abs(middle(piece) - edge) > fit.slip) break;
     const gap = way > 0 ? piece.y0 - last.y1 : last.y0 - piece.y1;
+    // What stands over the larger line a statblock begins with belongs to something else.
+    if (way < 0 && fit.first && sizeOf(last) > 1.1 * sizeOf(piece)) break;
     if (gap > 0.6 * (piece.y1 - piece.y0) || !looks.has(piece.look) || stop.has(piece.look)) break;
     // A paragraph of plain text after a full stop is another one, unless it stands as close as the lines of one or has a label as the frame's lines do.
     if (way > 0 && piece.look === body && endsSentence(textOf(last.words)) && piece.y0 - last.y0 > 1.03 * pitch && !(labelled && LABELLED.test(textOf(piece.words)) && Math.abs(piece.x0 - last.x0) < 2)) break;
@@ -158,7 +170,7 @@ function continued(fit: Fit, way: 1 | -1, stop: Heads = new Map()): number {
 
 function bottomOf(fit: Fit, heads: Heads): number {
   // The next statblock's name inside the lower edge: this one ends over it.
-  const next = within(fit).find((piece) => heads.has(piece.look) && piece.y0 > fit.rect[3] - fit.slip && piece.y0 > fit.rect[1] + fit.slip);
+  const next = within(fit).find((piece) => heads.has(piece.look) && piece.y0 > fit.rect[3] - fit.slip && piece.y0 > fit.rect[1] + fit.slip && opens(piece, fit.column));
   return next ? next.y0 - 0.1 : continued(fit, 1, heads);
 }
 
@@ -166,7 +178,7 @@ function bottomOf(fit: Fit, heads: Heads): number {
 export function wordsIn(lines: readonly BookLine[], frames: readonly { readonly parts: readonly BoxPart[] }[], glyphs: GlyphsOf): Word[][][][] {
   const pages = new Set(frames.flatMap((frame) => frame.parts.map((part) => part.page)));
   const pieces = piecesOf(lines, pages, glyphs);
-  const fits = frames.map((frame) => frame.parts.map(({ page, rect }): Fit => ({ page, rect, slip: SLIP * (rect[3] - rect[1]), column: (pieces.get(page) ?? []).filter((piece) => across(piece, rect)) })));
+  const fits = frames.map((frame) => frame.parts.map(({ page, rect }, part): Fit => ({ first: part === 0, page, rect, slip: SLIP * (rect[3] - rect[1]), column: inColumns(pieces.get(page) ?? [], rect) })));
   const most = Math.max(0, ...fits.map((own) => own.length));
   // The second part of a statblock (its next column, its table) may begin alike in all of them as well.
   const heads = Array.from({ length: most }, (_, part) => headLooks(fits.flatMap((own) => own[part] ?? [])));

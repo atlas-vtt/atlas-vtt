@@ -67,6 +67,12 @@ function runInName(lines: readonly HeadLine[], chosen: HeadLine, heads: Readonly
     words = [...words, ...next.words];
     rows++;
   }
+  // A bracket that holds a sentence is no part of the name: "Imp (These small devils have ...".
+  const bracket = words.findIndex((word, index) => index > 0 && word.text.startsWith('('));
+  const closing = words.findIndex((word, index) => index >= bracket && word.text.includes(')'));
+  if (bracket > 0 && bracket < chosen.words.length && (closing < 0 ? words.length : closing) - bracket >= 7) return { flow: chosen.flow, row: chosen.row, rows: 1, label: [], name: chosen.words.slice(0, bracket), rest: chosen.words.slice(bracket) };
+  // "Codename: Magpie": one word before a colon says what the name is.
+  if (words[0]?.text.endsWith(':') && words.length >= 2 && words.length <= 6 && words.slice(1).every((word) => /^\p{Lu}/u.test(word.text))) return { flow: chosen.flow, row: chosen.row, rows, label: words.slice(0, 1), name: words.slice(1), rest: [] };
   const at = words.findIndex((word, index) => index > 0 && index <= 9 && (word.text.endsWith(':') || /^[\u2013\u2014-]$/.test(word.text)) && depthAfter(words.slice(0, index + 1)) <= 0);
   const [name, rest] = [words.slice(0, at + 1), words.slice(at + 1)];
   if (at < 1 || rest.length === 0) return null;
@@ -137,7 +143,7 @@ export function withoutName(flows: readonly Flow[], name: NameAt | null): Flow[]
     const line = beside.length > 0 ? [rowOf(flow.rows[0]?.part ?? 0, beside)] : [];
     const after = rows.slice(before.length);
     // What runs on behind the name goes on in the next line.
-    const runsOn = line.length > 0 && name.label.length === 0 && styleOf(name.rest) === styleOf(after[0]?.words ?? []);
+    const runsOn = line.length > 0 && name.label.length === 0 && [name.rest, name.rest.slice(-1)].some((own) => styleOf(own) === styleOf(after[0]?.words ?? []));
     const pieces = runsOn ? [before, [...line, ...after]] : [before, line, after];
     return pieces.flatMap((each) => (each.length > 0 ? [{ kind: 'rows' as const, rows: each, right: flow.right }] : []));
   });

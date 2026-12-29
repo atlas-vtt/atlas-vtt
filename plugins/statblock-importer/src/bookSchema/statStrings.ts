@@ -35,10 +35,11 @@ const MARK = /[,;.]$/;
 
 function cutAt(words: readonly Word[], marks: RegExp): [number, number][] {
   const out: [number, number][] = [];
-  let depth = 0;
+  // "(These creatures have HD 2, AC 13, \u2026)": a bracket round all of it parts nothing from anything.
+  let depth = words[0]?.text.startsWith('(') && words.slice(0, 7).every((word) => !word.text.includes(')')) ? -1 : 0;
   let from = 0;
   words.forEach((word, at) => {
-    for (const char of word.text) depth = Math.max(0, depth + (char === '(' || char === '[' ? 1 : char === ')' || char === ']' ? -1 : 0));
+    for (const char of word.text) depth = Math.max(at === 0 ? -1 : 0, depth + (char === '(' || char === '[' ? 1 : char === ')' || char === ']' ? -1 : 0));
     if (depth === 0 && marks.test(word.text) && !/^\p{L}{1,3}\.$/u.test(word.text)) {
       out.push([from, at + 1]);
       from = at + 1;
@@ -123,7 +124,9 @@ export function statString(words: readonly Word[], goesOn: boolean, openers: Rea
   const found = pieces(words).map((piece) => partOf(words, piece, openers));
   // "AC 16 with a shield, else 14": beside labels with a capital, a word without one is a part of the value.
   const small = (part: StringPart): boolean => part.label !== null && /^\p{Ll}/u.test(words[part.label[0]]?.text ?? '');
-  const parts = (found[0]?.label && !small(found[0]) ? joinedTo(found, small) : found).flatMap((part) => behindColon(words, part));
+  // "Move 3, 18 flying": a further number without a name is one more of the value before it.
+  const more = (part: StringPart): boolean => small(part) || (part.label === null && /^\d/.test(words[part.from]?.text ?? ''));
+  const parts = (found[0]?.label && !small(found[0]) ? joinedTo(found, more) : found).flatMap((part) => behindColon(words, part));
   const nameOf = (label: readonly [number, number]): string => bare(textOf(words.slice(...label)).replace(/\([^)]*\)/g, ' '));
   const labels = parts.flatMap((part) => (part.label ? [nameOf(part.label)] : []));
   if (goesOn) return labels.length >= 1 ? parts : null;

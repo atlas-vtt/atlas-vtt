@@ -13,7 +13,8 @@ export const valueEnds = (words: readonly Word[]): boolean => /(\d\S*( \p{L}{1,4
 
 /** Words that can be a label or an entry's name: a few, the first with a capital, a number only in brackets or at the end. */
 export function nameable(text: string): boolean {
-  const bare = text.replace(/[.:]$/, '').replace(/\([^()]*\)/g, '').trim();
+  // "THAC0" is a word with a digit of its own.
+  const bare = text.replace(/[.:]$/, '').replace(/\([^()]*\)/g, '').replace(/(\p{Lu}{3,})\d\b/gu, '$1').trim();
   return bare.length > 0 && bare.split(/\s+/).length <= 7 && /^["'\u201c\u2018]?\p{Lu}/u.test(bare) && !/^\S*\d/.test(bare) && (!/\d/.test(bare) || /^[^\d]+\d+\+?$/.test(bare) === /:$/.test(text)) && !/([^\s.]{4,}\.|[;!?])\s/.test(bare);
 }
 

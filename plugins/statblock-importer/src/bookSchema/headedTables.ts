@@ -37,6 +37,9 @@ export function namedTable(rows: readonly Row[], at: number): HeadedTable | null
   if (labels.length < 3 || !labels.every(labelLike)) return null;
   const cells = cellsOf(below, TABLE_GAP_EM);
   const goesOn = next !== undefined && cellsOf(next, TABLE_GAP_EM).length >= 0.75 * labels.length;
+  // One line of numbers, or the scores and their modifiers; three lines are a list whose first column counts.
+  const lines = rows.slice(at + 1, at + 4).filter((row) => row.part === above.part && rowUnder(labels, row)?.every(valueLike) === true).length;
+  if (lines === 3) return null;
   if (cells.length === labels.length && cells.every(valueLike)) return { cells: paired(labels, cells, true), rows: 2 };
   const under = goesOn ? null : standUnder(labels, cells);
   if (under) return { cells: paired(labels, under, true), rows: 2 };

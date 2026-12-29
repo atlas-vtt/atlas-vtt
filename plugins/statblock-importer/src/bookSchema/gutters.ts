@@ -107,11 +107,34 @@ function relationOf(sides: readonly Sides[], known: Recurring): 'line' | 'labels
 
 const sidesOf = (row: Row, x0: number, x1: number): Sides => [row.words.filter((word) => word.x0 < x0 + 1), row.words.filter((word) => word.x0 >= x1 - 1)];
 
+/** Whether the last row is a large line on the left alone: the heading of what follows both columns. */
+function headsNext(rows: readonly Row[], sides: readonly Sides[]): boolean {
+  const [last, side] = [rows.at(-1), sides.at(-1)];
+  const size = last?.words[0]?.size ?? 0;
+  return side !== undefined && side[1].length === 0 && side[0].length <= 4 && rows.slice(0, -1).every((row) => row.words.every((word) => size > 1.12 * word.size));
+}
+
+interface Span { readonly from: number; readonly to: number }
+const within = (a: Span, b: Span): Span => ({ from: Math.max(a.from, b.from), to: Math.min(a.to, b.to) });
+
+/** One line alone on the right, with nothing over or under it for lines on end, stands beside its line of the left ("AC 16   Initiative +4"): no column begins there. */
+function besideAlone(rows: readonly Row[], sides: readonly Sides[], at: number): Span {
+  const right = sides.flatMap(([, words], index) => (words.length > 0 ? [index] : []));
+  const place = right.indexOf(at);
+  const far = (a: number | undefined, b: number | undefined): boolean => {
+    const [over, under] = [rows[a ?? -1], rows[b ?? -1]];
+    return !over || !under || under.y0 - over.y1 > 1.6 * (over.y1 - over.y0);
+  };
+  const alone = place >= 0 && (sides[at]?.[0].length ?? 0) > 0 && right.length > 1 && far(right[place - 1], at) && far(at, right[place + 1]);
+  return alone ? { from: at, to: at } : { from: 0, to: rows.length - 1 };
+}
+
 function gutterBetween(rows: readonly Row[], at: number, left: Word, right: Word, known: Recurring): Gutter | null {
   const { both, wrapped, ...found } = stripAt(rows, at, left, right);
   if (evenCells(rows[at], found.x0, found.x1) && found.to > found.from) return null;
-  const all = rows.slice(found.from, found.to + 1).map((row): Sides => sidesOf(row, found.x0, found.x1));
-  const part = betweenHeadings(all, at - found.from);
+  const own = rows.slice(found.from, found.to + 1);
+  const all = own.map((row): Sides => sidesOf(row, found.x0, found.x1));
+  const part = within(within(betweenHeadings(all, at - found.from), besideAlone(own, all, at - found.from)), { from: 0, to: own.length - 1 - Number(own.length > 2 && headsNext(own, all)) });
   const strip = { ...found, from: found.from + part.from, to: found.from + part.to };
   const wide = strip.x1 - strip.x0 >= columnGap(left, right, WIDE_EM);
   if (both < 2 && !(wide && wrapped > 0)) return null;

@@ -15,7 +15,7 @@ export interface ValueTable {
   readonly cells: readonly TableCells[];
 }
 
-export const BARE = /^(?:[+\u2212\u2013-]?\d+(?:[/.,+\u2212\u2013-]\d+)*[%*+]?|\d*[dDwW]\d+(?:[+\u2212\u2013-]\d+)?|[\u2014\u2013-])$/;
+export const BARE = /^(?:[+\u2212\u2013-]?\d+(?:[/.,+\u2212\u2013-]\d+)*[%*+]?|\d*[dDwW]\d+(?:[+\u2212\u2013-]\d+)?|\(\d+\)|[\u2014\u2013-])$/;
 /** "42", "42 %", "6 (12)": a number with its short unit or another number in brackets behind it. */
 const bare = ([first, second, ...more]: readonly Word[]): boolean => first !== undefined && BARE.test(first.text) && more.length === 0 && (second === undefined || /^(?:%|\p{L}{1,2}\.?|\([+\u2212\u2013-]?\d+\))$/u.test(second.text));
 

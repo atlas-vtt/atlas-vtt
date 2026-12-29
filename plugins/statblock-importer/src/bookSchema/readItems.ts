@@ -4,7 +4,7 @@ import type { Flow } from './frameColumns';
 import type { GridTable } from './frameTables';
 import { rowOf, type Word } from './frameWords';
 import type { TableCells } from './headedTables';
-import { colonLead } from './lineLabels';
+import { colonLead, styledRuns } from './lineLabels';
 import { leadsOf, type Lead } from './lineLeads';
 import { goesOn, hangs, inBracket, inSentence, nameLines, stacked, standsAlone } from './lineRoles';
 import { endsSentence, firstLook, keyOf, lineText, linesOf, lookOf, stringsOf, textOf, wholeLook, type Line } from './printedLines';
@@ -26,7 +26,9 @@ function gridDrafts(table: GridTable, heading: string | null): Draft[] {
   const columns: Draft = { kind: 'heading', label: [...first], value: others.flat(), heading, table: id };
   return [columns, ...table.entries.map((entry): Draft => {
     const value = entry.cells.flatMap((cell) => cell.words);
-    const facts = { label: [...entry.name], value, heading };
+    // A line that begins with a number goes by the name over it ("Rank 1/8").
+    const counted = /^[^\p{L}]*\d[^\p{L}]*$/u.test(textOf(entry.name));
+    const facts = { label: [...entry.name], value, heading, ...(counted ? { typed: `${textOf(table.columns[0] ?? [])} ${textOf(entry.name)}` } : {}) };
     if (entry.name.length === 0) return { ...facts, kind: 'text' };
     return table.columns.length <= 2 ? { ...facts, kind: 'value' } : { ...facts, kind: 'entry', ...(named ? { cells: entry.cells } : {}), table: id };
   })];
@@ -96,6 +98,7 @@ class FlowReader {
   /** A string of values, over as many lines as it wraps: a value may stand on the line under its label. */
   private takeString(line: Line, runsOn: boolean): number {
     const { openers } = this.evidence;
+    if (this.setApart(line)) return 0;
     const colon = colonLead(line);
     const list = colon !== null && isPairList(textOf(line.row.words.slice(colon.to)));
     const fresh = !runsOn && wholeLook(line) !== null;
@@ -107,6 +110,13 @@ class FlowReader {
     if (!parts) return 0;
     for (const part of parts) this.addPart(wrapped ? whole : wordsOf(line), part);
     return wrapped ? lines.length : 1;
+  }
+
+  /** Labels in a look of their own say more than the commas between them, unless that look runs on over their values. */
+  private setApart(line: Line): boolean {
+    const { prose, leadLooks, common } = this.evidence;
+    const runs = (this.strings.find((each) => each.includes(line)) ?? [line]).flatMap((each) => styledRuns(each, prose));
+    return runs.every((run) => !run.cut) && runs.filter((run) => leadLooks.has(run.look) && common.has(run.key)).length >= 2;
   }
 
   private addPart(words: readonly Word[], { from, to, label }: StringPart): void {

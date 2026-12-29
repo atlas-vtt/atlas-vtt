@@ -47,8 +47,29 @@ function kindLabels(drafts: readonly (readonly Draft[])[]): KindLabels {
   return { keyOf: key, shared: new Set([...seen].filter(([, count]) => count >= Math.max(2, 0.3 * drafts.length)).map(([each]) => each)) };
 }
 
+/** A name with nothing behind it that the other statblocks print as a heading is a heading here as well. */
+function withHeadings(drafts: readonly (readonly Draft[])[]): Draft[][] {
+  const said = (draft: Draft): string => keyOf(textOf([...draft.label, ...draft.value]));
+  const headings = new Set(drafts.flat().filter((draft) => draft.kind === 'heading' && draft.table === undefined).map(said));
+  const bare = (draft: Draft): boolean => (draft.kind === 'text' ? draft.value.length <= 5 : draft.kind !== 'name' && draft.kind !== 'heading' && draft.value.length === 0) && draft.sure !== true && draft.cells === undefined;
+  return drafts.map((own) => {
+    let heading: string | null = null;
+    return own.map((draft) => {
+      const words = [...draft.label, ...draft.value];
+      const found = bare(draft) && words.length > 0 && headings.has(said(draft));
+      if (draft.kind === 'heading' || !found) {
+        if (draft.kind === 'heading') heading = null;
+        return heading !== null && draft.heading !== null ? { ...draft, heading } : draft;
+      }
+      heading = textOf(words);
+      return { kind: 'heading', label: [], value: words, heading: draft.heading };
+    });
+  });
+}
+
 /** Every statblock's drafts as items. */
-export function kindItems(drafts: readonly (readonly Draft[])[]): SchemaItem[][] {
+export function kindItems(given: readonly (readonly Draft[])[]): SchemaItem[][] {
+  const drafts = withHeadings(given);
   const labels = kindLabels(drafts);
   const places = sharedPlaces(drafts.map((own) => itemsOf(own, labels, null)));
   return drafts.map((own) => itemsOf(own, labels, places));

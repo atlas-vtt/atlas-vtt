@@ -41,6 +41,9 @@ const holds = (leads: readonly Lead[], at: number): boolean => leads.some((lead)
 /** Where a label of the kind stands in a line that sets it in the look of the text ("HP 5 Morale 7"). */
 function knownAt(line: Line, at: number, evidence: Evidence): number | null {
   const { words } = line.row;
+  // "Hit Points 25" where most statblocks print "Hit" for something else: a line of a name and its number has the whole name.
+  const number = words.findIndex((word, index) => index > at && VALUE_START.test(word.text));
+  if (at === line.start && number > at + 1 && number - at <= 4 && words.slice(at, number).every((word) => /^\p{L}[\p{L}'\u2019-]*$/u.test(word.text)) && words.slice(number + 1).every((word) => /^(%|\([^()]*\))$/.test(word.text)) && evidence.common.has(keyOf(words[at]?.text ?? ''))) return number;
   for (let count = Math.min(5, words.length - at - 1); count >= 1; count--) {
     const text = textOf(words.slice(at, at + count));
     if (!/^\p{L}/u.test(text) || !/[\p{L}#:)]$/u.test(text) || !evidence.common.has(keyOf(text))) continue;
