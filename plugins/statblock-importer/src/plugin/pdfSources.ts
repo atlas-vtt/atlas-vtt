@@ -1,3 +1,4 @@
+import { nodeBuiltin } from '../source/nodeBuiltin';
 import type { App, TFile } from 'obsidian';
 import type { BookSession } from '../book/BookSession';
 import type { BookSessions } from '../book/BookSessions';
@@ -9,7 +10,7 @@ import { diskPathOf } from '../library/vaultDisk';
 /** Resolves a vault PDF to its desktop path for range-based reading, falling back to `readBinary`. */
 export function vaultPdfInput(app: App, file: TFile): Promise<PdfFileInput> {
   const path = diskPathOf(app, file.path);
-  return path ? Promise.resolve({ kind: 'path', path }) : app.vault.readBinary(file);
+  return path && nodeBuiltin('fs') ? Promise.resolve({ kind: 'path', path }) : app.vault.readBinary(file);
 }
 
 /** Reads a book's PDF, and learns which book it reads once the opening tells (`of`). */

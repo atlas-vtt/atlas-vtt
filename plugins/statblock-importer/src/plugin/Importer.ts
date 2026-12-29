@@ -116,8 +116,7 @@ export class Importer {
   }
 
   /**
-   * The job of the book whose PDF has this hash: this session's, else one made by opening its PDF
-   * where the library finds it, which opens on the book's draft; `null` where it cannot be found.
+   * Use the live job or open the book's PDF where the library finds it.
    * Each part runs in the book's life under one ticket: a forget asked for meanwhile drops what is left.
    */
   openBook(sha256: string): Promise<BookSession | null> {
@@ -126,16 +125,17 @@ export class Importer {
     const running = this.opening.get(sha256);
     if (running) return running;
     const ticket = this.sessions.lives.ticket();
+    let unreadable = false;
     const probe = (place: BookPdf | null): Promise<BookSession | null> => {
       const file = place?.kind === 'vault' ? this.app.vault.getFileByPath(place.path) : null;
       if (!file) return Promise.resolve(null);
       const reader = this.pdfs.reader(() => this.readPdf(file));
       reader.of(sha256);
-      return this.sessions.probe(file.name, { kind: 'vault', path: file.path }, reader.read, sha256, ticket);
+      return this.sessions.probe(file.name, { kind: 'vault', path: file.path }, reader.read, sha256, ticket, { collectionId: null, unavailable: () => { unreadable = true; } });
     };
     const opened: Promise<BookSession | null> = this.library.whereIs(sha256, ticket).then(async (place) => {
       const job = await probe(place);
-      if (job || place?.kind !== 'vault') return job;
+      if (job || place?.kind !== 'vault' || (unreadable && this.app.vault.getFileByPath(place.path))) return job;
       // Another PDF lies where the book's was: the book's is looked for again.
       const again = await this.library.lookAgain(sha256, ticket);
       return again?.kind === 'vault' && again.path !== place.path ? probe(again) : null;

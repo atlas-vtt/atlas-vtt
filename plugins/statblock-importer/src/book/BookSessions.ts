@@ -44,7 +44,7 @@ export type { Unopened } from './bookOpening';
 export interface ProbeAdd {
   /** The collection a book new to the library is added to: it is there from the first. `null` leaves it where Atlas puts it. */
   readonly collectionId: string | null;
-  /** Says why the PDF could not be added, in place of why it could not be opened. */
+  readonly unavailable?: (fileName: string) => void;
   readonly unopened?: (fileName: string, why: Unopened) => void;
   /** Hears how many of the PDF's bytes its opening hashed, of `total`. */
   readonly read?: (bytes: number, total: number) => void;
@@ -144,26 +144,25 @@ export class BookSessions {
   }
 
   /**
-   * Opens the PDF to see what it is: a job for every PDF with pages, one whose text may not be copied only to read
-   * (`BookSession.extractable`); `null` for a file that cannot be opened, which `unopened` is told of, and for one whose
-   * hash is not `sha256` where that is asked for. Once its PDF is open the rest runs in the book's life: a book this
-   * session has a job for gets that job; else what was kept of it is read, its records are kept, and only then is its
-   * job added. A forget of the book asked for after `ticket`, or the importer unloading, drops what has not started and
-   * lets the PDF go.
+   * Opens any PDF with pages, including those that forbid copying. Once its hash is known, the job is reused or
+   * created within the book's life. A later forget or unload drops the opening and releases its document.
    */
   async probe(fileName: string, source: BookSource, file: () => Promise<PdfFileInput | null>, sha256: string | null = null, ticket: Ticket = this.lives.ticket(), add: ProbeAdd | null = null): Promise<BookSession | null> {
     try {
       const { workers, books, missingFile } = this.deps;
       const unopened = add?.unopened ?? this.deps.unopened;
       const lost = (book: string): void => this.losses.forEach((listener) => listener(book));
-      const opened = await openPdf({ workers, books, missingFile, unopened, lost, ...(add?.read ? { read: add.read } : {}), sampleText: this.extracts, stamp: (from) => this.stamp(from) }, fileName, source, file, sha256);
+      const opened = await openPdf({ workers, books, missingFile, ...add, unopened, lost, sampleText: this.extracts, stamp: (from) => this.stamp(from) }, fileName, source, file, sha256);
       if (!opened) return null;
       return await this.lives.run(opened.info.sha256, ticket, (hold) => this.opened(fileName, source, opened, hold, add?.collectionId ?? null), () => {
         opened.document.close();
         return null;
       });
     } catch (error: unknown) {
-      if (!stoppedTask(error)) console.error('[Atlas Books] The PDF could not be looked at', error);
+      if (!stoppedTask(error)) {
+        console.error('[Atlas Books] The PDF could not be looked at', error);
+        add?.unavailable?.(fileName);
+      }
       return null;
     }
   }
