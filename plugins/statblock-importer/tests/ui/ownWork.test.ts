@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { MotionGlobalConfig } from 'framer-motion';
+import { describe, expect, it, vi } from 'vitest';
 import type { Rect } from '../../src/geometry/rect';
+import { Menu } from '../mocks/obsidian';
 import type { ReadStatblock } from '../../src/scanJob/scanJobTypes';
 import { parseDoubt } from '../../src/scanJob/doubtKind';
 import { NO_TEACHING, type BookTeaching } from '../../src/teach/bookTeaching';
 import type { TeachReply } from '../../src/worker/protocol';
+import { unloadAfterTest } from '../support/unloadAfterTest';
 import { PRINTED, read, taught, unsureOf } from './taughtBook';
 import { pointedAtHitPoints, taughtScreen, type TaughtScreen } from './taughtScreen';
 
@@ -287,6 +290,24 @@ describe('Escape', () => {
     // Something else done since: the pick goes first, then the key is no longer the screen's.
     await screen.press(screen.frame(screen.named('Gloom Owl').id)?.querySelector('.asi-book-box__pick'));
     expect([await screen.key('Escape'), await screen.key('Escape')]).toEqual([true, false]);
+  });
+});
+
+describe('Escape as Obsidian hears it, before anything on the page does', () => {
+  it('closes the dialog over the book and leaves the statblocks open behind it', async () => {
+    MotionGlobalConfig.skipAnimations = true;
+    unloadAfterTest(() => { MotionGlobalConfig.skipAnimations = false; });
+    const left = vi.fn(() => true);
+    const screen = await taughtScreen();
+    screen.keys.useEscape(left, 'tool');
+    const escape = (): Promise<void> => screen.change(() => screen.keys.escape(new KeyboardEvent('keydown', { key: 'Escape' })));
+    await screen.press(screen.button('Import choices'));
+    await screen.change(() => Menu.shown?.items.find((item) => item.title === 'Import options')?.handler?.(new MouseEvent('click')));
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    await escape();
+    expect([document.querySelector('.asi-book-save-dialog[role="dialog"]'), left.mock.calls.length]).toEqual([null, 0]);
+    await escape();
+    expect(left).toHaveBeenCalledOnce();
   });
 });
 

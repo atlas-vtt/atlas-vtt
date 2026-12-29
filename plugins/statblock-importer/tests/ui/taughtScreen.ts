@@ -97,6 +97,8 @@ export interface TaughtScreen {
   readonly pull: (id: string, edge: string, from: readonly [number, number], to: readonly [number, number]) => Promise<void>;
   /** A key pressed on the book, heard as its panel hears it; whether the book used it. */
   readonly key: (key: string, modifiers?: { readonly ctrl?: boolean; readonly shift?: boolean }) => Promise<boolean>;
+  /** The book's keys, as Obsidian asks them before the page hears a key. */
+  readonly keys: ScanKeys;
   /** The book's worker answers nothing until the function returned is called: `teach`, a reading; `words`, the words of a page. */
   readonly hold: (work: 'teach' | 'words') => () => Promise<void>;
 }
@@ -231,6 +233,7 @@ export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) =>
       await rest();
       return event.defaultPrevented;
     },
+    keys,
     hold: (work) => {
       const release = worker[work].hold();
       return () => change(release);
