@@ -92,6 +92,8 @@ export class LightingEngine {
     this.levelIndex = options.levelIndex ?? 0;
     this.device = new EngineDeviceCheck(renderer);
     this.layer.eventMode = 'none';
+    // PIXI still measures it for the filter, without blending a transparent quad over every sight pixel.
+    this.boundsRect.includeInBuild = false;
     this.layer.addChild(this.boundsRect, this.sightLayers.view);
     renderer.runners.contextChange.add(this.contextListener);
   }
