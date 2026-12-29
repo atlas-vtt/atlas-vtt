@@ -30,6 +30,7 @@ export const print = {
   'token.point': 'Показать на странице',
   'token.pointHint': 'Щёлкните на странице: {field}, {name}. Escape — отмена.',
   'token.notInBook': 'Нет в этой книге',
+  'token.samePlace': 'То же место у всех',
   'mark.what': 'Что это за слова?',
   'mark.name': 'Название',
   'mark.value': 'Значение',

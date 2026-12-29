@@ -9,10 +9,12 @@ import { flagsOn, shownDoubts } from '../../../scanJob/book/doubts';
 import { doubtText } from '../../../scanJob/doubt';
 import { regionOf } from '../../../scanJob/fieldRegions';
 import { Button, LabelTooltip } from '../../common/primitives';
-import { useBookView } from './BookContext';
+import { useBookView, useDraft } from './BookContext';
 import { textOf } from './fieldValues';
 import { PrintPiece } from './PrintPiece';
 import type { OwnActions } from './ownActions';
+import { isTyped, placesOfNumber } from './samePlace';
+import { usePageWords } from './wordCache';
 
 /** The print beside a number: as high as its field allows, and as wide as the row has room. */
 const PRINT_HEIGHT = 22;
@@ -29,6 +31,21 @@ function pieceOf(statblock: DraftStatblock, key: string): Piece | null {
     return { page, rect: [rect[0], rect[1] + 1, rect[2], rect[3]] };
   }
   return null;
+}
+
+/**
+ * A number typed is its statblock's alone. Where the page prints it there, the others may take theirs from the same place:
+ * at once where it stands once, else after a click on the one that is meant.
+ */
+function SamePlace({ statblock, role, field, actions }: { statblock: DraftStatblock; role: NumberedRole; field: string; actions: OwnActions }): React.JSX.Element | null {
+  const { words: cache, dispatch } = useBookView();
+  const draft = useDraft();
+  const typed = isTyped(statblock, field) && draft.statblocks.length > 1;
+  const places = placesOfNumber(statblock.fields[field], statblock, usePageWords(cache, statblock.page, typed) ?? []);
+  const [only, other] = places;
+  if (!typed || !only) return null;
+  const take = (): void => (other ? dispatch({ type: 'point', statblockId: statblock.id, key: field, turn: statblock.page }) : actions.said(statblock, { kind: 'role', role, at: only }));
+  return <Button type="button" variant="ghost" size="sm" onClick={take}>{t('token.samePlace')}</Button>;
 }
 
 function TokenRow({ statblock, role, field, actions }: { statblock: DraftStatblock; role: NumberedRole; field: string; actions: OwnActions }): React.JSX.Element {
@@ -62,7 +79,8 @@ function TokenRow({ statblock, role, field, actions }: { statblock: DraftStatblo
         }}
       />
       <span className="asi-number-row__print">
-        {piece && <PrintPiece page={piece.page} rect={piece.rect} width={Math.min(PRINT_WIDTH, (PRINT_HEIGHT * rectWidth(piece.rect)) / Math.max(1, rectHeight(piece.rect)))} label={t('print.title')} />}
+        <SamePlace statblock={statblock} role={role} field={field} actions={actions} />
+        {piece && !isTyped(statblock, field) && <PrintPiece page={piece.page} rect={piece.rect} width={Math.min(PRINT_WIDTH, (PRINT_HEIGHT * rectWidth(piece.rect)) / Math.max(1, rectHeight(piece.rect)))} label={t('print.title')} />}
         {doubt && (
           <LabelTooltip label={doubtText(doubt)}>
             <span className="asi-number-row__doubt" role="img" aria-label={doubtText(doubt)}><TriangleAlert aria-hidden /></span>
@@ -81,7 +99,7 @@ function TokenRow({ statblock, role, field, actions }: { statblock: DraftStatblo
 /**
  * What a token takes from the statblock, over its sheet: each number beside the piece of the page it was read from. One the
  * reading is not sure of is empty, and says why. Pointed at on the page once, it is right for every statblock set alike; a
- * number typed is this statblock's alone.
+ * number typed is this statblock's alone, with the offer to look at its place in the others (`SamePlace`).
  */
 export function TokenLine({ statblock, actions }: { statblock: DraftStatblock; actions: OwnActions }): React.JSX.Element {
   const title = useId();

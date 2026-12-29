@@ -30,6 +30,7 @@ export const print = {
   'token.point': '在页面上指出',
   'token.pointHint': '在页面上点击 {name} 的{field}。按 Esc 取消。',
   'token.notInBook': '本书没有',
+  'token.samePlace': '其他都取同一位置',
   'mark.what': '这些文字是什么？',
   'mark.name': '名称',
   'mark.value': '数值',

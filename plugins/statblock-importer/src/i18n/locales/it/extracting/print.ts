@@ -30,6 +30,7 @@ export const print = {
   'token.point': 'Indica sulla pagina',
   'token.pointHint': 'Clicca sulla pagina: {field} di {name}. Esc per annullare.',
   'token.notInBook': 'Non in questo libro',
+  'token.samePlace': 'Stesso punto in tutti',
   'mark.what': 'Cosa sono queste parole?',
   'mark.name': 'Nome',
   'mark.value': 'Valore',

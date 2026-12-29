@@ -30,6 +30,7 @@ export const print = {
   'token.point': 'Auf der Seite zeigen',
   'token.pointHint': 'Klicke auf der Seite auf: {field} von {name}. Esc bricht ab.',
   'token.notInBook': 'Nicht in diesem Buch',
+  'token.samePlace': 'Gleiche Stelle bei allen',
   'mark.what': 'Was sind diese Wörter?',
   'mark.name': 'Name',
   'mark.value': 'Wert',

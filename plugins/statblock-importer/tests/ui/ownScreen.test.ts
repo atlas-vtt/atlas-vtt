@@ -102,6 +102,31 @@ describe('the screen of a book read by its own print', () => {
     expect(screen.extraction.teacher?.taught?.corrections ?? []).toEqual([]);
   });
 
+  it('offers the place of a number typed to the others, and takes it there at once where it is printed once', async () => {
+    const book = beastBook();
+    const screen = await opened(book);
+    const [, , initiative] = screen.host.querySelectorAll<HTMLInputElement>('.asi-number-row__value');
+    const offer = (): Element | undefined => [...screen.host.querySelectorAll('.asi-number-row button')].find((button) => button.textContent === 'Same place in all others');
+    expect(offer()).toBeUndefined();
+    if (initiative) await type(screen, initiative, '7');
+    expect(offer()).toBeUndefined();
+    if (initiative) await type(screen, initiative, '40');
+    expect(screen.draft().statblocks.filter(({ fields }) => fields.initiative !== undefined)).toHaveLength(1);
+    await screen.press(offer());
+    expect(screen.draft().statblocks.map(({ fields }) => fields.initiative)).toEqual([40, 20, 30, 50, 40]);
+    expect([offer(), status(screen)]).toEqual([undefined, expect.stringContaining('Changed in 4 statblocks.')]);
+  });
+
+  it('asks which one is meant where a number typed is printed more than once', async () => {
+    const beasts = BEASTS.map((beast, at) => (at === 0 ? { ...beast, speed: '13 ft.' } : beast));
+    const screen = await opened(beastBook(beasts));
+    const [, , initiative] = screen.host.querySelectorAll<HTMLInputElement>('.asi-number-row__value');
+    if (initiative) await type(screen, initiative, '13');
+    await screen.press(screen.button('Same place in all others'));
+    expect(status(screen)).toContain('Click the Initiative of Marsh Hound on the page.');
+    expect(screen.extraction.teacher?.taught?.corrections ?? []).toEqual([]);
+  });
+
   it('says of a box over two statblocks read as one that each wants its own, and no more once the user finds it right', async () => {
     const screen = await opened(beastBook(BEASTS, 2));
     const said = 'There may be two statblocks in this box. Draw a box around each.';
