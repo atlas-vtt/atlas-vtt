@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { Rect } from '../../src/geometry/rect';
-import { PRINTED, read } from './taughtBook';
+import type { ReadStatblock } from '../../src/scanJob/scanJobTypes';
+import type { BookTeaching } from '../../src/teach/bookTeaching';
+import type { TeachReply } from '../../src/worker/protocol';
+import { PRINTED, read, taught } from './taughtBook';
 import { taughtScreen, type TaughtScreen } from './taughtScreen';
 
 /**
@@ -282,5 +285,30 @@ describe('Escape', () => {
     // Something else done since: the pick goes first, then the key is no longer the screen's.
     await screen.press(screen.frame(screen.named('Gloom Owl').id)?.querySelector('.asi-book-box__pick'));
     expect([await screen.key('Escape'), await screen.key('Escape')]).toEqual([true, false]);
+  });
+});
+
+describe('the values the user set that a new rule of the book reads otherwise', () => {
+  it('are all changed by one press, and all theirs again one step back', async () => {
+    const names = ['Alpha', 'Beta', 'Gamma'];
+    const rects = [[40, 40, 280, 200], [40, 220, 280, 380], [40, 400, 280, 560]] as const;
+    const found = (hp: number): ReadStatblock[] => names.map((name, at) => read(`s${at}`, { parts: [{ page: 1, rect: rects[at] ?? rects[0] }] }, { name, hp }));
+    const reading = (teaching: BookTeaching): TeachReply => {
+      const typed = teaching.fixes?.findLast((fix) => fix.value.kind === 'typed');
+      return { ...taught(teaching), read: { template: null, statblocks: found(typed ? 40 : 30) } };
+    };
+    const screen = await taughtScreen({ found: found(30), reading });
+    const { book } = screen.extraction;
+    await screen.change(() => {
+      book.edit({ type: 'setField', id: 's1', key: 'hp', value: 25 });
+      book.edit({ type: 'setField', id: 's2', key: 'hp', value: 20 });
+    });
+    await screen.edit({ hp: 40 });
+    const hitPoints = (): unknown => names.map((name) => screen.named(name).fields.hp);
+    expect(hitPoints()).toEqual([40, 25, 20]);
+    await screen.press(screen.button('Change those too'));
+    expect(hitPoints()).toEqual([40, 40, 40]);
+    await screen.key('z', { ctrl: true });
+    expect(hitPoints()).toEqual([40, 25, 20]);
   });
 });

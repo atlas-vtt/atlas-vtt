@@ -57,8 +57,10 @@ function FixLine({ result }: { result: FixResult }): React.JSX.Element {
   const { key } = result.fix;
   const changeToo = (): void => {
     const kept = draft.statblocks.filter((statblock) => result.kept.includes(statblock.id));
-    for (const statblock of kept) work.book.edit({ type: 'resetField', id: statblock.id, key });
-    void teacher?.unfix((fix) => fix.key === key && fix.value.kind === 'right' && statblockAt(kept, fix.statblock) !== null);
+    work.history?.step(null, () => {
+      for (const statblock of kept) work.book.edit({ type: 'resetField', id: statblock.id, key });
+      void teacher?.unfix((fix) => fix.key === key && fix.value.kind === 'right' && statblockAt(kept, fix.statblock) !== null);
+    });
   };
   const differing = draft.statblocks.filter((statblock) => result.differ.some((fix) => statblockAt([statblock], fix.statblock) !== null)).map((statblock) => statblock.id);
   return (
