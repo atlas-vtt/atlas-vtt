@@ -165,6 +165,16 @@ describe('NoteFieldWriter flushing, undo and echoes', () => {
     expect(harness.files.get(NOTE)).toContain('hp: 15');
   });
 
+  it('keeps the editor waiting after a failed save and reports it to anyone who needs the file', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    expect(harness.files.get(NOTE)).toBe(NOTE_TEXT);
+    await writer.flush(NOTE, true);
+    expect(harness.files.get(NOTE)).toContain('hp: 15');
+  });
+
   it('flushAll writes pending disk writes without waiting out the window', async () => {
     const outcome = writer.write(NOTE, [hp(14, 15)]);
 

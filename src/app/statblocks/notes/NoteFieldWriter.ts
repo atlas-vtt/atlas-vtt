@@ -63,6 +63,7 @@ export class NoteFieldWriter {
   private readonly echoes = new OwnEchoes();
   /** Editors written to since their last save, saved by a flush. */
   private readonly touched = new Set<MarkdownView>();
+  private readonly saving = new Map<MarkdownView, Promise<void>>();
   /** Commits of inputs that may hold typed text, run by every `flushAll`. */
   private readonly pending = new Set<() => Promise<void>>();
   private readonly detachers: Array<() => void> = [];
@@ -101,10 +102,10 @@ export class NoteFieldWriter {
   }
 
   /** Writes the note's pending changes and saves the editors written to; all notes without a path. */
-  async flush(path?: string): Promise<void> {
+  async flush(path?: string, requireSave = false): Promise<void> {
     if (path === undefined) return this.flushAll();
     await this.queue.flush(path);
-    await this.saveTouched(path);
+    await this.saveTouched(path, requireSave);
   }
 
   /**
@@ -234,16 +235,29 @@ export class NoteFieldWriter {
     return written.results;
   }
 
-  private async saveTouched(path?: string): Promise<void> {
+  private async saveTouched(path?: string, requireSave = false): Promise<void> {
     const open = new Set(loadedMarkdownViews(this.app));
-    const saves: Array<Promise<void>> = [];
-    for (const view of [...this.touched]) {
+    const saves: Promise<void>[] = [];
+    for (const view of new Set([...this.saving.keys(), ...this.touched])) {
       if (path !== undefined && view.file?.path !== path) continue;
-      this.touched.delete(view);
+      const previous = this.saving.get(view);
+      if (previous) saves.push(previous);
       // A closed view saved its note when it closed.
-      if (open.has(view)) saves.push(view.save().catch((error: unknown) => { console.error('[Atlas] Saving a statblock note failed:', error); }));
+      if (!this.touched.delete(view) || !open.has(view)) continue;
+      const save = (previous ? previous.then(() => view.save()) : view.save()).catch((error: unknown) => {
+        this.touched.add(view);
+        throw error;
+      }).finally(() => {
+        if (this.saving.get(view) === save) this.saving.delete(view);
+      });
+      this.saving.set(view, save);
+      saves.push(save);
     }
-    await Promise.all(saves);
+    for (const result of await Promise.allSettled(saves)) {
+      if (result.status === 'fulfilled') continue;
+      if (requireSave) throw result.reason;
+      console.error('[Atlas] Saving a statblock note failed:', result.reason);
+    }
   }
 
   private renamed(file: TAbstractFile, oldPath: string): void {
