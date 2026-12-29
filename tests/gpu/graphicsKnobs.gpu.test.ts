@@ -108,7 +108,7 @@ describe('the Graphics page\'s knobs on the real engine', () => {
   it('comes back to the preset\'s own picture once every knob is set back', { timeout: 120_000 }, () => {
     const high = shown(ctx, LIGHTING_QUALITY.high);
     shown(ctx, LIGHTING_QUALITY.saver);
-    expect(shown(ctx, qualityOf({ ...GRAPHICS_PRESETS.saver, picture: 'traced', detail: 'fine', bounce: 'all', flames: 'lively', shadows: 'fine', liquids: 30, litMap: 'sharp' }))).toEqual(high);
+    expect(shown(ctx, qualityOf({ ...GRAPHICS_PRESETS.saver, picture: 'traced', detail: 'fine', bounce: 'all', flames: 'lively', shadows: 'fine', tokenShadows: 'fine', liquids: 30, litMap: 'sharp' }))).toEqual(high);
     expect(qualityOf({ ...GRAPHICS_PRESETS.high })).toBe(LIGHTING_QUALITY.high);
     console.log(`map ${mapSide.width} × ${mapSide.height} px, cell ${ctx.view.store.getState().grid.size} px`);
   });
