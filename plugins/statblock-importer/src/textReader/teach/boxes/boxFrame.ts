@@ -23,16 +23,23 @@ const ROOM = 2;
 
 /** A side moves out to the ink it cuts by at most this share of the box's width; a line that runs further is two columns' read as one. */
 const WIDEN = 0.4;
+/** A side cuts a line that goes on this far (pt) on both sides of it. */
+const CUT = 3;
 
+/** The box drawn, each side that cuts nothing left where it is and the others moved to the ink of the rows from `start` to `end`. */
 function framed(column: BoxColumn, drawn: BoxPart, start: number, end: number): BoxPart | null {
-  const boxes = column.rows.slice(start, end + 1).flatMap((row) => row.lines.map((line) => line.bbox));
-  const box: Rect | null = unionAll(boxes);
-  if (!box) return null;
-  const [x0, , x1] = drawn.rect;
+  const { rows, from, to } = column;
+  const boxes = rows.slice(start, end + 1).flatMap((row) => row.lines.map((line) => line.bbox));
+  const ink: Rect | null = unionAll(boxes);
+  if (!ink) return null;
+  const [x0, y0, x1, y1] = drawn.rect;
   const most = WIDEN * (x1 - x0);
-  const left = Math.min(x1, ...boxes.map((each) => (each[0] < x0 - most ? x0 : each[0] - ROOM)));
-  const right = Math.max(x0, ...boxes.map((each) => (each[2] > x1 + most ? x1 : each[2] + ROOM)));
-  return { page: column.page, rect: [left, box[1] - ROOM, right, box[3] + ROOM] };
+  const cuts = (side: number): boolean => boxes.some((box) => box[0] < side - CUT && box[2] > side + CUT);
+  const left = cuts(x0) || ink[0] < x0 ? Math.min(...boxes.map((box) => (box[0] < x0 - most ? x0 : box[0] - ROOM))) : x0;
+  const right = cuts(x1) || ink[2] > x1 ? Math.max(...boxes.map((box) => (box[2] > x1 + most ? x1 : box[2] + ROOM))) : x1;
+  const top = start === from && ink[1] >= y0 - ROOM ? y0 : ink[1] - ROOM;
+  const bottom = end === to && ink[3] <= y1 + ROOM ? y1 : ink[3] + ROOM;
+  return { page: column.page, rect: [left, top, right, bottom] };
 }
 
 const pages = new WeakMap<readonly BookLine[], ReadonlyMap<number, readonly BookLine[]>>();
@@ -72,12 +79,12 @@ function framesUnder(book: BoxBook, part: BoxPart, free: Free): BoxPart[] {
   const { rows, to } = column;
   const [, top, , bottom] = part.rect;
   let start = startRow(book, column, top, bottom);
-  let end = endRow(book, column, rows[start]?.lines[0], start, top, bottom);
+  let end = endRow(book, column, rows[start]?.lines[0], start, top, bottom, false);
   const frames = [framed(column, part, start, end) ?? part];
   const rowsAbove = Math.min(end - start + 1, ROWS_BOXED);
   while (end < to && startsAnother(book, column, rows[start]?.lines[0], start, end + 1)) {
     start = end + 1;
-    end = endRow(book, column, rows[start]?.lines[0], start, rows[start]?.box[1] ?? top, bottom);
+    end = endRow(book, column, rows[start]?.lines[0], start, rows[start]?.box[1] ?? top, bottom, false);
     const below = framed(column, part, start, end);
     if (!below || end - start + 1 < BOXED_TOO * rowsAbove || Math.min(bottom, below.rect[3]) - below.rect[1] < BOXED_TOO * (below.rect[3] - below.rect[1])) break;
     frames.push(below);
@@ -121,9 +128,16 @@ export function framesOf(book: BoxBook, drawn: BoxedStatblock, free: Free = () =
     const [, top, , bottom] = part.rect;
     const start = at === 0 ? startRow(book, column, top, bottom) : furtherStart(book, column, top, bottom);
     if (at === 0) name = column.rows[start]?.lines[0];
-    return framed(column, part, start, endRow(book, column, name, start, top, bottom)) ?? part;
+    return framed(column, part, start, endRow(book, column, name, start, top, bottom, true)) ?? part;
   });
   return [{ parts: parts.map(kept) }];
+}
+
+/** `part` round the ink of its free lines where it also covers lines another statblock holds. */
+function clearOf(book: BoxBook, part: BoxPart, free: Free): BoxPart {
+  const held = pageLines(book.lines, part.page).filter((line) => line.text.trim() && inside(line, part));
+  const own = unionAll(held.filter(free).map((line) => line.bbox));
+  return held.every(free) || !own ? part : { page: part.page, rect: [own[0] - ROOM, own[1] - ROOM, own[2] + ROOM, own[3] + ROOM] };
 }
 
 /** A statblock the user boxed, framed, and which of their boxes it came from. */
@@ -141,7 +155,7 @@ export function framesOfBoxes(book: BoxBook, boxes: readonly BoxedStatblock[]): 
   boxes.forEach((drawn, box) => {
     const others = frames.filter((frame) => !sameGround(frame, drawn));
     const free: Free = (line) => !others.some((frame) => frame.parts.some((part) => inside(line, part)));
-    const own = framesOf(book, drawn, free);
+    const own = framesOf(book, drawn, free).map((frame) => ({ parts: frame.parts.map((part) => clearOf(book, part, free)) }));
     // Framed onto an earlier statblock's ground it would take that one's place: the box then stands as drawn.
     const clear = own.every((frame) => !others.some((other) => sameGround(other, frame)));
     frames.push(...(clear ? own : [drawn]).map((frame) => ({ ...frame, box })));

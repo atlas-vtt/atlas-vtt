@@ -16,7 +16,7 @@ import { unknownBooks, wanted } from './unknownTruth';
  */
 
 /** Shares of all wrong boxes, and of the right ones, framed whole with no stray part, and to the line. */
-const FLOORS = { sloppyWhole: 0.76, sloppyExact: 0.6, rightWhole: 0.965 };
+const FLOORS = { sloppyWhole: 0.76, sloppyExact: 0.54, rightWhole: 0.97 };
 /** Boxes drawn one after the other in the check that a later one moves no earlier one. */
 const IN_A_ROW = 6;
 

@@ -4,7 +4,7 @@ import { LARGER_LINE_PT, RECORD_GAP_LINES } from '../../../rules/thresholds';
 import type { BoxBook } from './boxTypes';
 import type { BoxColumn, TextRow } from './boxRows';
 import { kinOf } from './boxKin';
-import { SHARED, clean, gapOver, heads, mayName, PARAGRAPH, sameParagraph, labelsUnder, reachOf, rowSize, styleOf } from './boxStart';
+import { SHARED, clean, gapOver, heads, isHeading, mayName, PARAGRAPH, sameParagraph, labelsUnder, reachOf, rowSize, styleOf } from './boxStart';
 
 /**
  * Where a statblock ends near the foot of a box drawn over it. It ends for certain before the next
@@ -85,17 +85,16 @@ function labelled(book: BoxBook, row: TextRow | undefined): boolean {
   return (row?.lines ?? []).some((line) => (book.labels[line.index] ?? []).length > 0);
 }
 
-/** The first row of a further part of a statblock: the box's own, or those over it that run into it where the edge cuts them off. */
+/** The first row of a further part of a statblock: the box's own, or those over it the edge cuts off from it. */
 export function furtherStart(book: BoxBook, column: BoxColumn, top: number, bottom: number): number {
   const { rows, from, to } = column;
+  if (clean(rows, top) && !sentenceOn(rows, from)) return from;
   const seen = new Set(rows.slice(from, to + 1).flatMap((row) => row.lines.map(styleOf)));
   const reach = reachOf(top, bottom, rowSize(rows[from]));
-  const kept = clean(rows, top);
   let start = from;
   for (let at = from - 1; at >= 0 && top - (rows[at]?.box[1] ?? 0) <= reach; at--) {
     const row = rows[at];
-    const runsOn = sameParagraph(rows, at + 1);
-    if (!row || !(runsOn || (!kept && (labelled(book, row) || row.lines.some((line) => seen.has(styleOf(line))))))) break;
+    if (!row || !(sentenceOn(rows, at + 1) || sameParagraph(rows, at + 1) || labelled(book, row) || row.lines.some((line) => seen.has(styleOf(line))))) break;
     start = at;
   }
   return start;
@@ -117,7 +116,7 @@ function footCut(book: BoxBook, column: BoxColumn, start: number, top: number, b
   const reach = reachOf(top, bottom, rowSize(rows[to]));
   const foot = first(rows[to]);
   const beyond = first(rows[to + 1]);
-  if (foot && beyond && to > start + 1 && mayName(book, foot) && heads(foot, beyond) && gapOver(rows, to) > PARAGRAPH && gapOver(rows, to + 1) <= HEADED) return to - 1;
+  if (foot && beyond && to > start + 1 && isHeading(book, foot) && heads(foot, beyond) && gapOver(rows, to) > PARAGRAPH && gapOver(rows, to + 1) <= HEADED) return to - 1;
   const container = first(rows[start])?.container ?? null;
   for (let at = to; container !== null && at > start && bottom - (rows[at]?.box[1] ?? 0) <= reach; at--) {
     if (rows[at]?.lines.every((line) => line.container !== container) && rows[at - 1]?.lines.some((line) => line.container === container)) return at - 1;
@@ -139,39 +138,90 @@ function footCut(book: BoxBook, column: BoxColumn, start: number, top: number, b
 /** Rows in a style of the statblock's kin go on with it over a gap up to this, in text sizes. */
 const KIN_GAP = 2.5;
 
-/** Row `at` opens in the style the row over it opens in. */
-function sameStyle(rows: readonly TextRow[], at: number): boolean {
-  const above = first(rows[at - 1]);
-  const line = first(rows[at]);
-  return above !== undefined && line !== undefined && styleOf(above) === styleOf(line);
+function setAsName(book: BoxBook, name: BookLine | undefined, line: BookLine | undefined): boolean {
+  return name !== undefined && line !== undefined && styleOf(line) === styleOf(name) && mayName(book, name) && mayName(book, line);
 }
 
-/** The last row of the statblock starting at `start` in a box from `top` to `bottom`. */
-export function endRow(book: BoxBook, column: BoxColumn, name: BookLine | undefined, start: number, top: number, bottom: number): number {
+/** Row `at` goes on with a sentence of the row over it: it opens with a small letter, right under it. */
+function sentenceOn(rows: readonly TextRow[], at: number): boolean {
+  const above = first(rows[at - 1]);
+  const line = first(rows[at]);
+  return above !== undefined && line !== undefined && gapOver(rows, at) <= PARAGRAPH && /^\p{Ll}/u.test(line.text.trim()) && !endsSentence(above.text);
+}
+
+/** The row the sentence in row `at` ends in. */
+function sentenceEnd(rows: readonly TextRow[], at: number): number {
+  let end = at;
+  while (sentenceOn(rows, end + 1)) end++;
+  return end;
+}
+
+function headsNext(book: BoxBook, rows: readonly TextRow[], at: number): boolean {
+  const line = first(rows[at]);
+  return line !== undefined && isHeading(book, line) && gapOver(rows, at) > PARAGRAPH;
+}
+
+/** Rows ahead a stat its kin nearly always print may stand for the statblock to go on that far. */
+const AHEAD = 4;
+/** Its first stat lines, whose labels it prints once: one of them again is another statblock's. */
+const OPENING = 3;
+/** An edge drawn a little short leaves out at most this share of the box's height, or one row. */
+const SHORT_BY = 0.28;
+
+/**
+ * The last row of the statblock starting at `start` in a box from `top` to `bottom`. An edge that cuts
+ * nothing is where the user wants it, and one that cuts the text was drawn a little short; only what
+ * the Book prints elsewhere tells of more: a stat the statblock's kin nearly always hold, still ahead.
+ * `parted`: the box is one of several the user drew over the statblock, so more text is a further one's.
+ */
+export function endRow(book: BoxBook, column: BoxColumn, name: BookLine | undefined, start: number, top: number, bottom: number, parted: boolean): number {
   const { rows, to } = column;
-  const stop = hardEnd(book, column, name, start);
-  if (stop <= to) return Math.max(start, stop);
-  if (fillsBox(book, rows, start) && lastInBox(rows, start) > to) return Math.min(stop, lastInBox(rows, start));
+  const kept = clean(rows, bottom);
+  if (parted && kept) return sentenceEnd(rows, to);
+  const hard = hardEnd(book, column, name, start);
+  if (hard <= to) return Math.max(start, hard);
+  // Past the user's edge a heading set as the name is another's, whatever stands under it.
+  const named = rows.findIndex((row, at) => at > to && at <= hard && setAsName(book, name, first(row)));
+  const stop = named < 0 ? hard : named - 1;
+  if (!parted && fillsBox(book, rows, start) && lastInBox(rows, start) > to) return Math.min(stop, lastInBox(rows, start));
   const cut = footCut(book, column, start, top, bottom);
   if (cut !== null) return cut;
   const seen = new Set(rows.slice(start, to + 1).flatMap((row) => row.lines.map(styleOf)));
-  const kept = clean(rows, bottom);
   const kin = kinOf(book, name);
+  const held = new Set(rows.slice(start, to + 1).flatMap((row) => labelsOf(book, row)));
+  const opening = new Set(rows.slice(start, to + 1).filter((row) => labelled(book, row)).slice(0, OPENING).flatMap((row) => labelsOf(book, row)));
+  const again = (row: TextRow): boolean => labelsOf(book, row).some((label) => opening.has(label));
+  const lacked = (row: TextRow): boolean => labelsOf(book, row).some((label) => kin.typical.has(label) && !held.has(label));
   let end = to;
+  let led = false;
   for (let at = to + 1; at <= stop; at++) {
     const row = rows[at];
     if (!row) break;
+    const near = !kept && row.box[3] <= bottom + Math.max(SHORT_BY * (bottom - top), row.box[3] - row.box[1]);
+    const next = rows.slice(at, Math.min(stop + 1, at + AHEAD));
+    const other = next.findIndex(again);
+    const more = !parted && (other < 0 ? next : next.slice(0, other)).some(lacked);
+    if (sentenceOn(rows, at)) {
+      end = at;
+      continue;
+    }
+    if (!near && !more && !led) break;
     const holds = labelled(book, row);
+    const repeat = holds ? beforeRepeat(book, rows, start, at) : null;
+    if (repeat !== null) {
+      end = Math.max(to, Math.min(end, repeat));
+      break;
+    }
     const known = row.lines.some((line) => seen.has(styleOf(line)));
     const ended = endsSentence(rows[at - 1]?.lines[0]?.text ?? '');
     const tight = gapOver(rows, at) <= PARAGRAPH;
-    const ours = !kept && gapOver(rows, at) <= KIN_GAP && row.lines.some((line) => (tight ? kin.styles : kin.afterGap).has(styleOf(line)));
-    // Where the user's edge cuts nothing they saw what follows, and only what runs on without a gap goes against them.
-    if (kept && at === to + 1 && !(tight && (holds || (!ended && (sameStyle(rows, at) || (known && sameParagraph(rows, at))))))) break;
-    const repeat = holds ? beforeRepeat(book, rows, start, at) : null;
-    if (repeat !== null) return Math.max(to, Math.min(end, repeat));
-    if (holds || ours || (tight && (ended ? known : known || sameParagraph(rows, at)))) end = at;
-    else break;
+    const ours = gapOver(rows, at) <= KIN_GAP && row.lines.some((line) => (tight ? kin.styles : kin.afterGap).has(styleOf(line)));
+    if (!(holds || ours || (tight && (ended ? known : known || sameParagraph(rows, at)))) && !more) break;
+    end = at;
+    led ||= !parted && lacked(row);
+    for (const label of labelsOf(book, row)) held.add(label);
   }
+  // Nothing ends with a heading: one the rows went on to heads what follows.
+  while (end > to && headsNext(book, rows, end)) end--;
   return end;
 }

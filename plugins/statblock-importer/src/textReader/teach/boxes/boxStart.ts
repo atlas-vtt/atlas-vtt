@@ -183,6 +183,13 @@ function headsOn(book: BoxBook, rows: readonly TextRow[], at: number): boolean {
   return above !== undefined && line !== undefined && mayName(book, line) && gapOver(rows, at) <= PARAGRAPH && Math.abs(above.size - line.size) < 0.25 && boldOf(above) === boldOf(line) && isHeading(book, above);
 }
 
+/** The row over `at` is the name `at` is a second line to: a heading set to head it, tight over it. */
+function titleOver(book: BoxBook, rows: readonly TextRow[], at: number): boolean {
+  const above = rows[at - 1]?.lines[0];
+  const line = rows[at]?.lines[0];
+  return above !== undefined && line !== undefined && isHeading(book, line) && mayName(book, above) && gapOver(rows, at) <= PARAGRAPH && heads(above, line);
+}
+
 /** The row the statblock in a box from `top` to `bottom` starts at. */
 export function startRow(book: BoxBook, column: BoxColumn, top: number, bottom: number): number {
   const { rows, from, to } = column;
@@ -205,6 +212,6 @@ export function startRow(book: BoxBook, column: BoxColumn, top: number, bottom: 
       most = score;
     }
   });
-  while (best > 0 && headsOn(book, rows, best)) best--;
+  while (best > 0 && (headsOn(book, rows, best) || (!kept && titleOver(book, rows, best)))) best--;
   return best;
 }
