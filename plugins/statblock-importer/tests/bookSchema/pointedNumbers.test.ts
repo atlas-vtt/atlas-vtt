@@ -108,3 +108,20 @@ describe('a number whose sign stands apart from it', () => {
     expect(taken(read(dashed, on(0, role('initiative', wordsAt(dashed, 0, 3, '- 1')))), 'initiative')[0]).toBe('-1');
   });
 });
+
+describe('a number in a table as printed', () => {
+  /** Large numbers under a head, the name of each line under its first number; `n` tells the statblocks apart. */
+  const own = (n: number): Set[] => {
+    const [x, y] = [50, 50 + n * 200];
+    const cells = (at: number, texts: readonly string[], size: number): Set => ({ x, y: y + at, runs: texts.map((text, column) => ({ ...plain(text, { size }), at: x + column * 60 })) });
+    return [{ x, y, runs: [bold(BEASTS[n]?.name ?? '', { size: 14, color: 0x800000 })] }, cells(30, ['BODY', 'GUARD', 'QUICK'], 8), cells(42, [`${n + 2}`, `${n + 13}`, `${n + 24}`], 20), cells(62, ['CLAW'], 8), cells(78, [`${n + 35}`, `${n + 46}`, `${n + 57}`], 20), cells(98, ['TAIL'], 8)];
+  };
+  const page = [0, 1, 2].flatMap(own);
+  const drawn = [0, 1, 2].map((n) => ({ parts: [{ page: 0, rect: [46, 48 + n * 200, 300, 160 + n * 200] as const }] }));
+  const at = (n: number, column: number, down: number): PrintedPlace => ({ page: 0, rects: [[50 + column * 60, 50 + n * 200 + down, 80 + column * 60, 70 + n * 200 + down]] });
+
+  it('is found in the others under the same names, though every line of the table is set alike', () => {
+    const now = readSchema(printed(page), drawn, noGlyphs, [on(0, role('armour', at(0, 1, 42))), on(1, role('initiative', at(1, 2, 78)))]);
+    expect([taken(now, 'armour'), taken(now, 'initiative')]).toEqual([['13', '14', '15'], ['57', '58', '59']]);
+  });
+});

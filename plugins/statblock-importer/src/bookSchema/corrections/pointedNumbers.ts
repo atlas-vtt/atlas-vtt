@@ -10,6 +10,7 @@ import { pieceAt, spotOf } from './carry';
 import { shapeOfWords, spelledIn } from './likeness';
 import { insidePlace, markedBy, styleOfAll, wordsOf } from './markedWords';
 import { numberAt, rowPlaceOf } from './numberRow';
+import { sameCell } from './tableCell';
 
 /**
  * The numbers a token takes because the user pointed at them. One is known by the words of the page it stands in: its
@@ -152,7 +153,7 @@ function pointedIn(statblocks: Statblocks, frame: number, number: Word, role: To
   // An entry of a list goes by its own name; the list holds more than the role.
   const named = item && item.label !== null && opensItem(item, own[index], number) ? (item.property.startsWith('entries:') ? { labels: [labelWords(item.label)] } : { labels: [], property: item.property }) : null;
   const before = read[frame] ?? [];
-  const finders = [besideLabel(before, number), named ? null : byPlace(before, number)].flatMap((finder) => finder ?? []);
+  const finders = [sameCell(before, number), besideLabel(before, number), named ? null : byPlace(before, number)].flatMap((finder) => finder ?? []);
   return (at) => {
     const block = blocks[at];
     const under = named && block && valueFor(role, itemsUnder(block, named), true);
