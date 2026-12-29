@@ -302,3 +302,31 @@ describe('recovered tokens', () => {
     expect((await vault.service.getAssetById(recovered.id))?.name).toBe('Orc chieftain');
   });
 });
+
+describe('a missing asset whose file has the name of one of Atlas\'s own files', () => {
+  const CAMPAIGN = 'atlas-vtt/campaigns/Wildemount/campaign.json';
+  const RING = 'atlas-vtt/rings/campaign.json';
+  const TEXT = JSON.stringify({ format: 1, id: 'c1', name: 'Wildemount' });
+
+  it.each(['scenes', 'encounters'])('never takes that file for the asset\'s in %s, on a device that joins the vault', async (folder) => {
+    const own = `${camp}/${folder}/campaign.json`;
+    const map = `${camp}/scenes/Cave.atlasmap`;
+    const before = createInMemoryApp({
+      files: { [own]: JSON.stringify(folder === 'scenes' ? { mapPath: map } : { tokens: [] }), ...(folder === 'scenes' && { [map]: MAP }) },
+    });
+    await AssetService.getInstance(before.app).vaultChecked();
+    before.files.delete(own);
+    before.files.delete(map);
+    AssetService.resetInstance();
+
+    // The index came along with the folder, the device's own marks in local storage did not.
+    const { app, files } = createInMemoryApp({ files: { ...Object.fromEntries(before.files), [CAMPAIGN]: TEXT } });
+    await AssetService.getInstance(app).vaultChecked();
+    expect(files.get(CAMPAIGN)).toBe(TEXT);
+
+    AssetService.resetInstance();
+    const other = createInMemoryApp({ files: { ...Object.fromEntries(before.files), [RING]: TEXT } });
+    await AssetService.getInstance(other.app).vaultChecked();
+    expect(other.files.get(RING)).toBe(TEXT);
+  });
+});
