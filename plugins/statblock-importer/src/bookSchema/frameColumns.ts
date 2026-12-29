@@ -14,7 +14,7 @@ import { cellsOf, labelLike, type Recurring } from './rowCells';
  * cuts the rest into columns read one after the other.
  */
 
-interface RowsFlow { readonly kind: 'rows'; readonly rows: readonly Row[]; /** How far to the right its lines could run. */ readonly right: number }
+interface RowsFlow { readonly kind: 'rows'; readonly rows: readonly Row[]; /** How far to the right its lines could run. */ readonly right: number; /** Read across because the cut into columns tore it: nothing in it is sure. */ readonly unsure?: boolean }
 interface TableFlow { readonly kind: 'table'; readonly cells: readonly TableCells[]; readonly row: Row }
 interface GridFlow { readonly kind: 'grid'; readonly table: GridTable; readonly row: Row }
 export type Flow = RowsFlow | TableFlow | GridFlow;
@@ -92,7 +92,7 @@ function alongStrip(above: readonly Flow[], strip: Row, below: readonly Flow[], 
 function columnsOf(rows: readonly Row[], gutter: Gutter, right: number, known: Recurring): Flow[] {
   const middle = (gutter.x0 + gutter.x1) / 2;
   if (gutter.labelled) return labelColumn(rows, middle);
-  if (readsAcross(rows, middle)) return rows.map((row) => ({ kind: 'rows', rows: [row], right }));
+  if (readsAcross(rows, middle)) return rows.map((row) => ({ kind: 'rows', rows: [row], right, unsure: true }));
   const side = (keep: (word: Word) => boolean): Row[] => rows.flatMap((row) => {
     const words = row.words.filter(keep);
     return words.length > 0 ? [rowOf(row.part, words)] : [];

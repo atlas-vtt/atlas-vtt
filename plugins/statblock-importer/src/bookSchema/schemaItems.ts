@@ -67,6 +67,8 @@ function withHeadings(drafts: readonly (readonly Draft[])[]): Draft[][] {
   });
 }
 
+const UNSURE = 'its columns are not clear';
+
 /** Every statblock's drafts as items. */
 export function kindItems(given: readonly (readonly Draft[])[]): SchemaItem[][] {
   const drafts = withHeadings(given);
@@ -110,7 +112,7 @@ function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels, pl
     const printed = draft.label.length > 0 ? clean(textOf(draft.label)).replace(/\s*[.:]$/, '') : null;
     const label = draft.typed ?? printed;
     const value = clean(textOf(draft.value));
-    const facts = { sure: draft.sure, label, value, heading: draft.heading, words: [...draft.label, ...draft.value], table: draft.table };
+    const facts = { sure: draft.sure, doubt: draft.unsure ? UNSURE : null, label, value, heading: draft.heading, words: [...draft.label, ...draft.value], table: draft.table };
     if (draft.kind === 'heading' && draft.table !== undefined) return itemOf({ ...facts, kind: 'heading', property: settle(`columns:${draft.table}`), heading: null });
     if (draft.kind === 'heading') return itemOf({ ...facts, kind: 'heading', property: settle(`heading:${keyOf(value)}`), label: null, heading: null });
     if (label === null) return itemOf({ ...facts, kind: 'text', property: placed() });
@@ -118,7 +120,7 @@ function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels, pl
       return itemOf({ ...facts, kind: 'entry', property: `entries:${draft.table ?? ''}`, parts: draft.cells.map((cell) => ({ label: textOf(cell.column), value: textOf(cell.words) })) });
     }
     if (draft.kind === 'value' || isTokenLine(label, value) || (draft.heading === null && shared.has(key(label)) && !closedByStop(draft.label))) {
-      return itemOf({ ...facts, kind: 'value', property: settle(`label:${key(label)}`), doubt: value === '' ? 'no value' : goesOnIn(given[index + 1]) && /[,(+&]$/.test(textOf(draft.value)) ? 'breaks off' : draft.unsure ? 'the row has other values than labels' : null });
+      return itemOf({ ...facts, kind: 'value', property: settle(`label:${key(label)}`), doubt: value === '' ? 'no value' : goesOnIn(given[index + 1]) && /[,(+&]$/.test(textOf(draft.value)) ? 'breaks off' : draft.unsure ? UNSURE : null });
     }
     // A name of its own with a short value among the stat lines ("Thick coat -d2") is what stands in that place in every statblock.
     if (draft.heading === null && draft.value.length <= 4 && !/[.:]$/.test(textOf(draft.label))) {

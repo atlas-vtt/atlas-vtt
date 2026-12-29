@@ -84,6 +84,18 @@ describe('rows that say more read across than down', () => {
   });
 });
 
+describe('a stretch read across for want of clear columns', () => {
+  it('is sure of nothing, and gives a token no number', () => {
+    const rows = [['Level', '4'], ['Mass', '15L'], ['Kind', 'NA'], ['Guard', '35'], ['Ward', '40'], ['Hit Points', '60'], ['1st Strike', '75 or more'], ['2nd Strike', 'Bell, trap'], ['Lore', '10'], ['Wit', '20']];
+    const lines: Set[] = [{ x: 50, y: 50, runs: [bold('Marsh Hound', { size: 14 })] }, ...rows.map(([left = '', right = ''], row) => ({ x: 50, y: 70 + row * 20, runs: [at(50, plain(left)), at(170, plain(right))] }))];
+    const { blocks, tokens } = readSchema(printed(lines), [framed({ page: 0, rect: [40, 48, 400, 290] })], noGlyphs);
+    const said = (blocks[0]?.items ?? []).slice(1).map((item) => `${item.label ?? ''} ${item.value}`.trim());
+    expect(said).toEqual(rows.map((row) => row.join(' ')));
+expect(blocks[0]?.items.find((item) => item.label === 'Hit Points')?.doubt).toBe('its columns are not clear');
+    expect(tokens[0]?.['hit-points']?.value).toBeNull();
+  });
+});
+
 describe('numbers that count up beside a text', () => {
   it('stand before the lines nearest to them, at the middle of an entry', () => {
     expect(read([0, at(80, plain('A brawl breaks out in the yard and'))], [6, at(50, plain('1'))], [12, at(80, plain('all of you are in it.'))], [36, at(80, plain('Nobody can say who began it, or'))], [42, at(50, plain('2'))], [48, at(80, plain('what it was about.'))], [72, at(80, plain('The hound is gone and so is the'))], [78, at(50, plain('3'))], [84, at(80, plain('supper you left out.'))]))

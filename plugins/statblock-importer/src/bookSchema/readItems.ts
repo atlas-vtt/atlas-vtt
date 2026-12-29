@@ -196,6 +196,13 @@ class FlowReader {
   }
 }
 
+/** A row read across is one line of the sheet where its cells did not find each other. */
+function wholeRows(drafts: readonly Draft[], heading: string | null): Draft[] {
+  const loose = drafts.length > 1 && drafts.some((draft) => draft.kind === 'text');
+  const own: readonly Draft[] = loose ? [{ kind: 'text', label: [], value: drafts.flatMap((draft) => [...draft.label, ...draft.value]), heading }] : drafts;
+  return own.map((draft) => ({ ...draft, unsure: true }));
+}
+
 export function draftsOf(flows: readonly Flow[], evidence: Evidence): Draft[] {
   const drafts: Draft[] = [];
   let heading: string | null = null;
@@ -206,7 +213,7 @@ export function draftsOf(flows: readonly Flow[], evidence: Evidence): Draft[] {
       const next = flows[index + 1];
       const reader: FlowReader = new FlowReader(linesOf(flow.rows, flow.right), evidence, heading, next !== undefined && next.kind !== 'rows');
       reader.read();
-      drafts.push(...reader.drafts);
+      drafts.push(...(flow.unsure ? wholeRows(reader.drafts, heading) : reader.drafts));
       heading = reader.heading;
     }
   }
