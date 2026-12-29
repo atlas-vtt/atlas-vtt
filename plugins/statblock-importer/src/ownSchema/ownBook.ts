@@ -104,7 +104,8 @@ export function teachOwnBook(book: TeachingBook, teaching: OwnTeaching, own: Own
   // A box is fitted to its statblock once, whatever is taught after: from then on that one is read in the frame it has.
   const frames = [...candidates.map((candidate): BoxedStatblock => {
     const id = boxedId(candidate, teaching.boxes);
-    return id === undefined ? { parts: candidate.parts } : teaching.held?.find((own) => own.id === id) ?? { id, parts: candidate.parts };
+    const exact = teaching.boxes[candidate.box ?? -1]?.exact ? { exact: true as const } : {};
+    return id === undefined ? { parts: candidate.parts } : { id, parts: (teaching.held?.find((own) => own.id === id) ?? candidate).parts, ...exact };
   }), ...held, ...kept.filter(isFree)];
   // What was said of a statblock that is gone is still said of the others: it is read for them, and not shown.
   const corrections = teaching.corrections ?? [];
@@ -118,7 +119,7 @@ export function teachOwnBook(book: TeachingBook, teaching: OwnTeaching, own: Own
     const candidate = candidates[at];
     const alone = candidate?.box !== undefined && !learning.candidates.some(({ box, beside }) => beside && box === candidate.box);
     const drawn = alone ? teaching.boxes[candidate.box ?? -1] : undefined;
-    const leaves = candidate && drawn && leftOut(book, candidate, drawn) && !statblock.doubts.some((doubt) => doubt.kind === 'box-of-two');
+    const leaves = candidate && drawn && !drawn.exact && leftOut(book, candidate, drawn) && !statblock.doubts.some((doubt) => doubt.kind === 'box-of-two');
     return { ...statblock, ...(of === undefined ? {} : { of }), ...(leaves ? { doubts: [plainDoubt('box-of-two'), ...statblock.doubts] } : {}) };
   });
   return { learning, fixes: [], values: { check: null, toCheck: 0, unsure: [] }, read: { ...made, statblocks: withHeldBoxes(named, candidates, teaching.boxes) } };

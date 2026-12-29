@@ -7,7 +7,7 @@ import { wordsOf, type GlyphsOf, type Word } from './frameWords';
 /**
  * Which words a roughly drawn frame means. A piece of a line belongs to it whole or not at all, by where most of it
  * stands; the frame's upper edge moves to the line its siblings begin with and its lower edge to the end of what it
- * cut into, both only as far as a hand slips.
+ * cut into, both only as far as a hand slips. A frame whose edges the user set is left as it is.
  */
 
 /** How far a hand slips, in shares of the part's size. */
@@ -68,8 +68,9 @@ const mostlyIn = (piece: Piece, [x0, , x1]: Rect): boolean => Math.min(piece.x1,
  * The pieces that stand in the frame's columns: most of one inside, or all of it no further out than a hand slips. What
  * stands outside begins the next column of the page where its line goes on further out, or its region has nothing inside.
  */
-function inColumns(pieces: readonly Piece[], rect: Rect): Piece[] {
+function inColumns(pieces: readonly Piece[], rect: Rect, exact: boolean): Piece[] {
   const [x0, y0, x1, y1] = rect;
+  if (exact) return pieces.filter((piece) => mostlyIn(piece, rect));
   const slip = SLIP * (x1 - x0);
   const regions = new Set(pieces.filter((piece) => middle(piece) >= y0 && middle(piece) <= y1 && mostlyIn(piece, rect)).map((piece) => piece.region));
   const near = (piece: Piece): boolean => piece.x0 >= x0 - slip && piece.x1 <= x1 + slip;
@@ -77,7 +78,7 @@ function inColumns(pieces: readonly Piece[], rect: Rect): Piece[] {
   return pieces.filter((piece) => mostlyIn(piece, rect) || (near(piece) && !onItsSide(piece) && regions.has(piece.region) && !further.has(piece.words[0]?.line)));
 }
 
-interface Fit { /** The statblock's first part, which begins with its name. */ readonly first: boolean; readonly page: number; readonly rect: Rect; readonly column: readonly Piece[]; readonly slip: number }
+interface Fit { readonly exact: boolean; /** The statblock's first part, which begins with its name. */ readonly first: boolean; readonly page: number; readonly rect: Rect; readonly column: readonly Piece[]; readonly slip: number }
 
 const within = (fit: Fit): readonly Piece[] => fit.column.filter((piece) => middle(piece) >= fit.rect[1] && middle(piece) <= fit.rect[3]);
 
@@ -175,17 +176,16 @@ function bottomOf(fit: Fit, heads: Heads): number {
 }
 
 /** The words each part of each frame means, book line by book line. */
-export function wordsIn(lines: readonly BookLine[], frames: readonly { readonly parts: readonly BoxPart[] }[], glyphs: GlyphsOf): Word[][][][] {
+export function wordsIn(lines: readonly BookLine[], frames: readonly { readonly parts: readonly BoxPart[]; readonly exact?: boolean }[], glyphs: GlyphsOf): Word[][][][] {
   const pages = new Set(frames.flatMap((frame) => frame.parts.map((part) => part.page)));
   const pieces = piecesOf(lines, pages, glyphs);
-  const fits = frames.map((frame) => frame.parts.map(({ page, rect }, part): Fit => ({ first: part === 0, page, rect, slip: SLIP * (rect[3] - rect[1]), column: inColumns(pieces.get(page) ?? [], rect) })));
+  const fits = frames.map(({ parts, exact = false }) => parts.map(({ page, rect }, part): Fit => ({ exact, first: part === 0, page, rect, slip: SLIP * (rect[3] - rect[1]), column: inColumns(pieces.get(page) ?? [], rect, exact) })));
   const most = Math.max(0, ...fits.map((own) => own.length));
   // The second part of a statblock (its next column, its table) may begin alike in all of them as well.
   const heads = Array.from({ length: most }, (_, part) => headLooks(fits.flatMap((own) => own[part] ?? [])));
   const names = heads[0] ?? new Map<string, number>();
   return fits.map((own) => own.map((fit, part) => {
-    const top = topOf(fit, heads[part] ?? names);
-    const bottom = bottomOf(fit, names);
+    const [top, bottom] = fit.exact ? [fit.rect[1], fit.rect[3]] : [topOf(fit, heads[part] ?? names), bottomOf(fit, names)];
     const own = fit.column.filter((piece) => middle(piece) >= top && middle(piece) <= bottom);
     return [...Map.groupBy(own, (piece) => piece.words[0]?.line).values()].map((pieces) => pieces.flatMap((piece) => piece.words));
   }));

@@ -42,16 +42,16 @@ export const readInFrame = (draft: BookDraft, drawn: readonly ReadStatblock[]): 
 /** What nobody worked on is shown at `place` beside the statblocks with work (`own`): it is none the user removed, and does not start on the ground of one of theirs. */
 export const standsBeside = (place: Place, own: readonly DraftStatblock[], removed: readonly Place[] = []): boolean => !removed.some((gone) => isOne(gone, place)) && !own.some((each) => startsIn(place, boxesOf(each)));
 
-/** The draft with statblock `id` framed by the user as `frame`: what they made of it stays, and so do the others, but for one nobody worked on that starts in it. `doubts`: those of a new one. */
-export function withBoxed(draft: BookDraft, id: string, frame: Place, doubts: DraftStatblock['doubts'] = []): BookDraft {
+/** The draft with statblock `id` framed by the user as `frame`: what they made of it stays, and so do the others, but for one nobody worked on that starts in it. `drawn`: the frame is still to be fitted to its statblock; `doubts`: those of a new one. */
+export function withBoxed(draft: BookDraft, id: string, frame: Place, drawn: boolean, doubts: DraftStatblock['doubts'] = []): BookDraft {
   const place = framed(frame);
   if (!place) return draft;
   const old = draft.statblocks.find((statblock) => statblock.id === id);
   const others = draft.statblocks.filter((statblock) => statblock !== old && (worked(statblock, draft) || !startsIn(placeOf(statblock), frame)));
-  const { page: _page, rect: _rect, continuation: _frame, furtherParts: _further, regions, ...rest } = old ?? { id, read: {}, fields: {}, doubts, art: null, templateId: null, regions: {} };
+  const { page: _page, rect: _rect, continuation: _frame, furtherParts: _further, drawn: _drawn, regions, ...rest } = old ?? { id, read: {}, fields: {}, doubts, art: null, templateId: null, regions: {} };
   // Until it is read, the first line in it is its name.
   const named = frame.name || old?.regions ? { regions: { ...regions, ...(frame.name ? { name: [frame.name] } : {}) } } : {};
-  const statblock: DraftStatblock = { ...rest, ...named, ...place, boxed: true, drawn: true, included: old?.unticked !== true };
+  const statblock: DraftStatblock = { ...rest, ...named, ...place, boxed: true, ...(drawn ? { drawn: true } : {}), included: old?.unticked !== true };
   const at = bookIndex(others, place.page, place.rect);
   const { removed: was, ...kept } = draft;
   const removed = (was ?? []).filter((each) => !startsIn(each, frame));

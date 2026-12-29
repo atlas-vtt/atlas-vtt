@@ -45,8 +45,8 @@ export type DraftAction =
   | { readonly type: 'chooseMode'; readonly createMode: Exclude<CreateMode, 'new'> }
   /** The user worked on the statblock where no value of the draft tells it (a fix taught): it is ticked, but where they took its tick away. */
   | { readonly type: 'workedOn'; readonly id: string }
-  /** The user framed statblock `id` as `frame`, one there already or a new one (`newId`), as `withBoxed` says. `alone`: its box is read by itself next, and until it is nothing was. */
-  | { readonly type: 'box'; readonly id: string; readonly frame: Place; readonly alone?: boolean }
+  /** The user framed statblock `id` as `frame`, one there already or a new one (`newId`), as `withBoxed` says. `drawn`: by a box, which what is read next fits to its statblock. `alone`: its box is read by itself next, and until it is nothing was. */
+  | { readonly type: 'box'; readonly id: string; readonly frame: Place; readonly drawn?: boolean; readonly alone?: boolean }
   /** The user removed the statblock: no reading brings it back. */
   | { readonly type: 'removeStatblock'; readonly id: string }
   /** What the user did as it stood before what they take back, or after it (`BookHistory`); `again`: the book is read again for it next; `sheets`: the templates it was done on. */
@@ -187,7 +187,7 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
     case 'workedOn':
       return withStatblock(draft, action.id, workedOn);
     case 'box':
-      return withBoxed(draft, action.id, action.frame, action.alone ? [plainDoubt('box-not-read')] : []);
+      return withBoxed(draft, action.id, action.frame, action.drawn === true, action.alone ? [plainDoubt('box-not-read')] : []);
     case 'removeStatblock':
       return withoutStatblock(draft, action.id);
     case 'restore':

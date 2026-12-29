@@ -32,7 +32,8 @@ export interface SchemaRead {
   readonly changed: readonly (readonly number[])[];
 }
 
-export interface SchemaFrame { readonly parts: readonly BoxPart[] }
+/** `exact`: the user set its edges, so it holds what stands between them, and is not fitted to its lines. */
+export interface SchemaFrame { readonly parts: readonly BoxPart[]; readonly exact?: boolean }
 
 /**
  * Reads the statblocks of a book in their frames. The corrections are what the user said on the page; the whole book is

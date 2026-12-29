@@ -8,7 +8,7 @@ const moved = (by: (width: number, height: number) => readonly [number, number, 
   const [left, top, right, bottom] = by(x1 - x0, y1 - y0);
   return { page, rect: [x0 + left, y0 + top, x1 + right, y1 + bottom] as const };
 }) }));
-const read = (drawn: readonly { parts: readonly BoxPart[] }[], page = lines): string[][] => readSchema(printed(page), drawn, noGlyphs).blocks.map(({ items }) => items.map((item) => `${item.label ?? ''}|${item.value}`));
+const read = (drawn: readonly { parts: readonly BoxPart[]; exact?: boolean }[], page = lines): string[][] => readSchema(printed(page), drawn, noGlyphs).blocks.map(({ items }) => items.map((item) => `${item.label ?? ''}|${item.value}`));
 
 describe('a frame drawn by hand', () => {
   const exact = read(frames);
@@ -30,5 +30,11 @@ describe('a frame drawn by hand', () => {
   it('takes no line of the column beside it', () => {
     const beside = lines.filter((line) => line.runs.length > 1).map((line) => ({ x: 245, y: line.y, runs: [plain('running text of the next column goes on')] }));
     expect(read(moved((w) => [0.08 * w, 0, 0.08 * w, 0]), [...lines, ...beside])).toEqual(exact);
+  });
+
+  it('is what stands between its edges, further in or out, where the user set them', () => {
+    const set = (bottom: number): string[] | undefined => read([{ parts: [{ page: 0, rect: [48, 48, 230, bottom] }], exact: true }, ...frames.slice(1)])[0];
+    expect(set(90)).toEqual(['|Marsh Hound', 'Armour|13 (hide)', 'Hit Points|9 (2d8)']);
+    expect(set(190)?.filter((line) => line.startsWith('|'))).toEqual(['|Marsh Hound', '|ACTIONS', expect.stringContaining('Cave Crab')]);
   });
 });

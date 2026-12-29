@@ -236,7 +236,7 @@ describe('a reading of the book', () => {
 });
 
 describe('a word on a token\'s number', () => {
-  it('goes on for the whole book when the statblock it was said on is framed out over its neighbour', async () => {
+  it('goes on for the whole book when the statblock it was said on is framed out over its two neighbours, which are then part of it', async () => {
     const { own } = await foundBook();
     const first = statblock(own, 0);
     acts(own).said(first, { kind: 'role', role: 'armour', at: placeOf(first, 'ac_printed', 0, 0.08) });
@@ -244,6 +244,6 @@ describe('a word on a token\'s number', () => {
     const [x0, y0, x1, y1] = statblock(own, 0).rect;
     own.extraction.frames.adjust(first.id, 0, [x0, y0, x1, y1 + 200]);
     await read(own);
-    expect(own.draft().statblocks.map(({ fields }) => fields.ac)).toEqual([11, 12, 13, 14, 15, 16]);
+    expect(own.draft().statblocks.map(({ fields }) => fields.ac)).toEqual([11, 14, 15, 16]);
   });
 });

@@ -20,6 +20,8 @@ export interface BoxedStatblock {
   /** The draft's statblock it is the frame of, whatever becomes of that one's frame; absent where nothing drawn or shown stands behind it. */
   readonly id?: string;
   readonly parts: readonly BoxPart[];
+  /** The user set its edges: it holds what stands between them and nothing else, where one drawn by hand means the statblock under it. */
+  readonly exact?: true;
 }
 
 /** A statblock the learner takes for one, and how sure it is (0 to 1; 1 once the user drew or confirmed it). */

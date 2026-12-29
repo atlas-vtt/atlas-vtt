@@ -236,7 +236,7 @@ describe('a book read again through what the user taught', () => {
 
   it('gives the statblock a reading says it is of what was read, in the frame that reading had', () => {
     const drawn: Rect = [40, 60, 290, 700];
-    const before = applied(bookWith([]), { type: 'box', id: 'at-3-40-60', frame: { parts: [{ page: 2, rect: drawn }] } });
+    const before = applied(bookWith([]), { type: 'box', id: 'at-3-40-60', drawn: true, frame: { parts: [{ page: 2, rect: drawn }] } });
     const both = [read('x', 2, LEFT, { name: 'Moss Lurker' }, [], { of: 'at-3-40-60' }), read('y', 2, LOW, { name: 'Reed Witch' })];
     const after = draftReducer(before, teach(both));
     expect(after.statblocks.map((statblock) => [statblock.id, statblock.rect, statblock.fields.name, statblock.included])).toEqual([['at-3-40-60', LEFT, 'Moss Lurker', true], ['at-3-40-420', LOW, 'Reed Witch', false]]);

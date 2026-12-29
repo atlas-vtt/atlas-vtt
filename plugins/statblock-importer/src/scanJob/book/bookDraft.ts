@@ -70,7 +70,7 @@ export interface DraftStatblock {
   readonly unticked?: true;
   /** The user framed it, or framed it anew: its box, frame and further parts are theirs, whatever a reading frames there. */
   readonly boxed?: true;
-  /** Its frame was drawn or moved and nothing was read in it since: what is read next fits the frame to the statblock in it, and nothing after that does. */
+  /** Its frame was drawn and nothing was read in it since: what is read next fits the frame to the statblock in it, and nothing after that does. */
   readonly drawn?: true;
   /** The user set a value of it: a reading that no longer finds it leaves it. */
   readonly worked?: true;

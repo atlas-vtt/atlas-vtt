@@ -132,11 +132,15 @@ export interface FramedBox extends BoxedStatblock, Pick<Candidate, 'beside'> {
 /**
  * Every box the user drew, framed in the order drawn. A box takes no line a statblock boxed before it
  * holds, so a later one never moves an earlier one; only one drawn over most of the same ground is the
- * earlier statblock drawn anew, and is framed as if that had not been there.
+ * earlier statblock drawn anew, and is framed as if that had not been there. One whose edges the user set stands as set.
  */
 export function framesOfBoxes(book: BoxBook, boxes: readonly BoxedStatblock[]): FramedBox[] {
   const frames: FramedBox[] = [];
   boxes.forEach((drawn, box) => {
+    if (drawn.exact) {
+      frames.push({ parts: drawn.parts, box });
+      return;
+    }
     const others = frames.filter((frame) => !sameGround(frame, drawn));
     const free: Free = (line) => !others.some((frame) => frame.parts.some((part) => inside(line, part)));
     const own = framesOf(book, drawn, free).map((frame) => ({ parts: frame.parts.map((part) => clearOf(book, part, free)) }));
