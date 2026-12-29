@@ -68,7 +68,12 @@ describe('the shadows a token throws', () => {
       expect(Math.abs(falls(at(x + 0.05)) - falls(at(x)))).toBeLessThan(0.02);
       expect(Math.abs(at(x + 0.05).takes[0] - at(x).takes[0])).toBeLessThan(0.03);
     }
-    expect(at(0).takes[0]).toBeLessThan(0.4 * at(2).takes[0]);
+    // On it, it counts as held aside: as dark as any other, and falling one way over the whole token, as daylight does.
+    const held = at(0);
+    expect(held.takes[0]).toBeCloseTo(at(2).takes[0]);
+    expect(held.x / held.height).toBeLessThan(-0.15);
+    expect(held.y / held.height).toBeLessThan(-0.2);
+    expect(held.height).toBeGreaterThan(20);
   });
 
   it('move without a jump as one light comes in over another', () => {

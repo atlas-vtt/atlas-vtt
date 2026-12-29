@@ -166,19 +166,19 @@ describe('a token in the light of lamps', () => {
     expect(light(view.at(400, 400)(32, 0))).toBeLessThan(light(day(32, 0)) - 60);
   });
 
-  it('throws hardly a shadow of a light it carries itself, and more and more of one that moves away', async () => {
+  it('throws a shadow to one side of a light it carries itself, and none all round it', async () => {
     await view.token('carrier', depthLook({ background: WHITE }), (pixel) => isRed(pixel(0, -85)));
-    // How much of the light is gone on the map all round the ring, 4 to 40 points past it.
-    const shade = (x: number): number => {
-      const pixel = shine(lamp(x));
+    const pixel = shine(lamp(0));
+    // How much of the light is gone on the map, 4 to 24 points past the ring, a quarter turn wide around `angle`.
+    const shade = (angle: number): number => {
       let sum = 0;
-      for (let turn = 0; turn < 24; turn++) for (let r = 104; r <= 140; r += 4) sum += 255 - light(pixel(r * Math.cos((turn * Math.PI) / 12), r * Math.sin((turn * Math.PI) / 12)));
-      return sum / 240;
+      for (let turn = -3; turn <= 3; turn++) for (let r = 104; r <= 124; r += 4) sum += 255 - light(pixel(r * Math.cos(angle + (turn * Math.PI) / 24), r * Math.sin(angle + (turn * Math.PI) / 24)));
+      return sum / 42;
     };
-    const [own, near, aside] = [shade(0), shade(70), shade(200)];
-    expect(own).toBeLessThan(aside / 2);
-    expect(own).toBeLessThan(near);
-    expect(near).toBeLessThan(aside);
+    // Daylight falls to the lower right (`SUN_FALL`), and so does this.
+    const away = Math.atan2(0.8, 0.6);
+    expect(shade(away)).toBeGreaterThan(12);
+    expect(shade(away + Math.PI)).toBeLessThan(shade(away) / 4);
   });
 
   it('ends no shadow at the square it is drawn in', async () => {

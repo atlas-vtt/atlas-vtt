@@ -1,5 +1,6 @@
 import { Matrix, UniformGroup, type Container } from 'pixi.js';
 import type { FlickerSample } from '../../../lighting/lightFlicker';
+import { shapesFrom, type Place } from './carriedLight';
 import { Reaches } from './lampReach';
 import { DAYLIGHT, LAMP_HEIGHT, LAMP_RISE, lightOn, MAX_LAMPS, type Lamp, type SceneLights, type TokenLight } from './lamps';
 import { sceneOver, visibleLights } from './sceneLights';
@@ -22,7 +23,7 @@ function placeIn(scene: Container, view: Container): Matrix {
 const FLAME = { taller: 0.5, aside: 1.4 } as const;
 
 /** Where a lamp stands while its flame burns as `flame` says: from the token's middle, and its height. */
-function burning({ x, y }: Lamp, flame: FlickerSample | undefined): [number, number, number] {
+function burning({ x, y }: Lamp, flame: FlickerSample | undefined): Place {
   const away = Math.max(Math.hypot(x, y), 1e-3);
   const height = LAMP_HEIGHT + LAMP_RISE * away;
   if (!flame) return [x, y, height];
@@ -118,7 +119,7 @@ export class LampUniforms {
     let slot = 0;
     light.lamps.forEach((lamp, i) => {
       if (lamp.share <= 0) return;
-      uLamps.set(places[i]!, slot * 4);
+      uLamps.set(shapesFrom(places[i]!), slot * 4);
       uLamps[slot * 4 + 3] = lamp.share;
       uHues.set(lamp.colour, slot * 4);
       slot++;
