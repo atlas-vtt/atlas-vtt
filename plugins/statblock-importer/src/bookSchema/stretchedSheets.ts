@@ -20,6 +20,11 @@ type Slot = Home & { readonly kind: 'slot' };
 type Placed = PropertyPlan['written'][number][number];
 
 const said = ({ label, value, places }: SchemaItem): string => JSON.stringify([label, value, places]);
+/** The value under the same printed label with less behind it: the stretch took the rest. */
+function isTrimmed(item: SchemaItem | undefined, { items: [whole, ...others] }: Unit): boolean {
+  const start = ({ places: [place] }: SchemaItem): string => JSON.stringify([place?.page, place?.rects[0]?.slice(0, 2)]);
+  return item?.kind === 'value' && whole?.kind === 'value' && others.length === 0 && item.value !== '' && item.label === whole.label && start(item) === start(whole);
+}
 const isSame = (a: readonly SchemaItem[], b: readonly SchemaItem[]): boolean => a.length === b.length && a.every((item, at) => b[at] !== undefined && said(item) === said(b[at]));
 
 /** The sheet of a kind as a statblock is written on it. */
@@ -46,9 +51,9 @@ class Sheet {
   private fields(items: readonly SchemaItem[], plain: readonly Placed[]): { home: string | null; unit: Unit }[] {
     const rows: { home: string | null; unit: Unit }[] = [];
     for (let at = 0, from = 0; at < items.length;) {
-      const found = plain.findIndex((each, index) => index >= from && this.isField(each) && isSame(each.unit.items, items.slice(at, at + each.unit.items.length)));
+      const found = plain.findIndex((each, index) => index >= from && this.isField(each) && (isSame(each.unit.items, items.slice(at, at + each.unit.items.length)) || (this.types(each.home) === 'text' && isTrimmed(items[at], each.unit))));
       const own = plain[found];
-      rows.push(own ?? { home: null, unit: { items: items.slice(at, at + 1), table: null, field: null } });
+      rows.push({ home: own?.home ?? null, unit: { items: items.slice(at, at + (own?.unit.items.length ?? 1)), table: own?.unit.table ?? null, field: own?.unit.field ?? null } });
       if (own) from = found + 1;
       at += own?.unit.items.length ?? 1;
     }
@@ -65,16 +70,14 @@ class Sheet {
     });
   }
 
-  /** The slot behind `behind` for these pieces: the sheet's own, where it takes them, else one more. */
+  /** The slot behind `behind` for these pieces: the sheet's own, where it takes them as they are, lines as lines and entries as entries, else one more. */
   private slotFor(behind: string, items: readonly SchemaItem[], plain: readonly Placed[]): Slot {
     const own = this.homes.get(slotId(behind));
-    if (own?.kind === 'slot') {
-      const type = this.types(own.id);
-      const lines = items.every((item) => item.kind === 'text');
-      if (own.plain ? type === 'markdown' && lines : type === 'entries') return own;
-      if (isSame(items, plain.flatMap((each) => (each.home === own.id ? each.unit.items : [])))) return own;
-    }
     const plainly = items.every((item) => item.kind === 'text');
+    if (own?.kind === 'slot') {
+      const fits = own.plain === plainly && this.types(own.id) === (plainly ? 'markdown' : 'entries');
+      if (fits || isSame(items, plain.flatMap((each) => (each.home === own.id ? each.unit.items : [])))) return own;
+    }
     return { kind: 'slot', id: `${plainly ? 'lines' : 'pieces'}:${slotId(behind)}`, behind, heading: own?.kind === 'slot' ? own.heading : '', plain: plainly, scarce: true, units: own?.kind === 'slot' ? own.units : [] };
   }
 
