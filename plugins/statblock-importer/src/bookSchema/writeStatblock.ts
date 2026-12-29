@@ -72,18 +72,18 @@ class Statblock {
   }
 
   score(table: ScoreTable, slot: number, item: SchemaItem, keyOf: (property: string) => string): void {
-    const [score = null, ...beside] = scoreNumbers(item.value) ?? [];
+    const [score, ...beside] = scoreNumbers(item.value) ?? [];
     const key = keyOf(tableProperty(table));
     const held = this.fields[key];
     const scores = Array.isArray(held) ? [...held] : table.slots.map(() => null);
-    scores[slot] = score === null ? null : numberOf(score);
+    scores[slot] = score === undefined ? null : numberOf(score);
     this.fields[key] = scores;
     this.mark(`${key}.${slot}`, item);
     beside.forEach((number, at) => {
       const column = keyOf(tableProperty(table, at + 1));
       const pairs = this.fields[column] as Record<string, FieldValue> | undefined;
       const name = slotKeyOf(table, slot);
-      this.fields[column] = { ...pairs, [name]: numberOf(number ?? '') };
+      this.fields[column] = { ...pairs, [name]: numberOf(number) };
       this.mark(`${column}.${name}`, item);
     });
   }

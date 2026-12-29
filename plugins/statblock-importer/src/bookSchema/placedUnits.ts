@@ -70,6 +70,8 @@ function worthy(rows: readonly (readonly Unit[])[], taken: readonly ReadonlySet<
     if (wanted.has(id)) return true;
     const count = seen.get(id) ?? 0;
     if (!isLine(row[at]?.items[0])) return count > scarce;
+    // What stands under a heading is the heading's.
+    if (id.startsWith('text:heading:') || id.startsWith('text:columns:')) return false;
     // Lines of text one after the other read as one text, unless the siblings have the same ones there.
     return (many && count >= 0.5 * rows.length) || (count > scarce && !isLine(row[at - 1]?.items[0]) && !isLine(row[at + 1]?.items[0]));
   };

@@ -15,9 +15,8 @@ export interface ScoreTable {
 const SCORE = /^([+\u2212\u2013-]?\d+)(?:\s*\(?([+\u2212\u2013-]\d+)\)?)?(?:\s+([+\u2212\u2013-]\d+))?$/;
 export const BLANK = /^[\u2014\u2013-]?$/;
 
-/** The numbers of a table's cell, the score first; null where it holds more than numbers. */
-export function scoreNumbers(value: string): (string | null)[] | null {
-  if (BLANK.test(value)) return [null];
+/** The numbers of a table's cell, the score first; null where it holds anything else, a dash for "none" too: a list of numbers has no place to say it. */
+export function scoreNumbers(value: string): string[] | null {
   const match = SCORE.exec(value);
   return match ? match.slice(1).filter((each) => each !== undefined) : null;
 }
@@ -25,13 +24,12 @@ export function scoreNumbers(value: string): (string | null)[] | null {
 /** The tables of a kind by the property of each cell. */
 export function scoreTables(blocks: readonly SchemaBlock[], labels: ReadonlyMap<string, string>): Map<string, ScoreTable> {
   const items = blocks.flatMap((block) => block.items);
-  const twice = new Set(blocks.flatMap((block) => block.items.map((item) => item.property).filter((property, at, all) => all.indexOf(property) < at)));
   const cells = Map.groupBy(items.filter((item) => item.kind === 'value' && item.table !== undefined), (item) => item.table ?? '');
   const out = new Map<string, ScoreTable>();
   for (const [id, own] of cells) {
     const properties = [...new Set(own.map((item) => item.property))];
-    const numbers = items.filter((item) => properties.includes(item.property)).map((item) => scoreNumbers(item.value));
-    if (properties.length < 3 || properties.some((property) => twice.has(property) || out.has(property)) || numbers.some((each) => each === null)) continue;
+    const numbers = own.map((item) => scoreNumbers(item.value));
+    if (properties.length < 3 || properties.some((property) => out.has(property)) || numbers.some((each) => each === null)) continue;
     const columns = Math.max(...numbers.map((each) => each?.length ?? 0));
     const signed = Array.from({ length: columns }, (_, column) => numbers.some((each) => each?.[column]?.startsWith('+')));
     const table = { id, slots: properties.map((property) => ({ property, label: labels.get(property) ?? '' })), columns, signed };
