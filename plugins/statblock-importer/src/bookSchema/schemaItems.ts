@@ -1,4 +1,4 @@
-import { keyOf, textOf } from './printedLines';
+import { keyOf, printedText, textOf } from './printedLines';
 import type { Word } from './frameWords';
 import { labelKeys } from './labelKeys';
 import { placesOf } from './printedPlaces';
@@ -29,6 +29,9 @@ export interface ItemFacts {
 export function itemOf({ kind, property, label = null, value, heading = null, doubt = null, table, parts = [], words, sure }: ItemFacts): SchemaItem {
   return { kind, property, label, value, parts, heading, ...(table === undefined ? {} : { table }), doubt: sure ? null : doubt, places: placesOf(words), ...(sure ? { sure } : {}) };
 }
+
+/** What a line the user wants as printed goes by: it is a line of its own place, never a field its siblings share. */
+export const AS_PRINTED = 'text:heading:as printed';
 
 const closedByStop = (label: readonly Word[]): boolean => /\.$/.test(textOf(label));
 
@@ -104,6 +107,7 @@ function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels, pl
   };
   const placed = (): string => `text:${anchor}:${nth++}`;
   return given.map((read, index): SchemaItem => {
+    if (read.printed) return itemOf({ kind: 'text', property: AS_PRINTED, value: clean(printedText(read.value)), heading: read.heading, words: read.value, sure: true });
     // A name with nothing after it is a line of its own.
     // Nor is a number a name for anything: such a pair is a line of numbers.
     const nameless = (read.kind === 'entry' || read.kind === 'value') && read.typed === undefined && read.label.length > 0 && !/[\p{L}%#]/u.test(textOf(read.label));

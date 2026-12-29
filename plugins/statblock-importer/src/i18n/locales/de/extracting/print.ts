@@ -29,6 +29,7 @@ export const print = {
   'mark.value': 'Wert',
   'mark.entry': 'Neuer Eintrag',
   'mark.joined': 'Teil des vorigen',
+  'mark.printed': 'Wie gedruckt',
   'mark.label': 'Bezeichnung',
   'mark.hint': 'Etwas falsch? Ziehe auf der Seite über die Wörter.',
   'mark.changed': { one: 'In {count} Statblock geändert.', other: 'In {count} Statblöcken geändert.' },

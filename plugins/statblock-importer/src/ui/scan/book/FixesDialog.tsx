@@ -29,7 +29,7 @@ interface Taught {
   readonly remove: () => void;
 }
 
-const SAID: Readonly<Record<SchemaCorrection['kind'], MessageKey>> = { name: 'mark.name', value: 'mark.value', entry: 'mark.entry', joined: 'mark.joined', role: 'token.title', typed: 'mark.value' };
+const SAID: Readonly<Record<SchemaCorrection['kind'], MessageKey>> = { name: 'mark.name', value: 'mark.value', entry: 'mark.entry', joined: 'mark.joined', printed: 'mark.printed', role: 'token.title', typed: 'mark.value' };
 const saidWord = (correction: SchemaCorrection): string => t(correction.kind === 'role' ? TOKEN_LABELS[correction.role as NumberedRole] : SAID[correction.kind]);
 
 /** The fixes taught the book, or for a book read by its own print what the user said of its words. */

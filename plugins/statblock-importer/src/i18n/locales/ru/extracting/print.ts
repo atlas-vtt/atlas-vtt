@@ -29,6 +29,7 @@ export const print = {
   'mark.value': 'Значение',
   'mark.entry': 'Новая запись',
   'mark.joined': 'Часть предыдущего',
+  'mark.printed': 'Как напечатано',
   'mark.label': 'Подпись',
   'mark.hint': 'Что-то не так? Проведите по словам на странице.',
   'mark.changed': { one: 'Изменено в {count} статблоке.', few: 'Изменено в {count} статблоках.', many: 'Изменено в {count} статблоках.', other: 'Изменено в {count} статблоках.' },

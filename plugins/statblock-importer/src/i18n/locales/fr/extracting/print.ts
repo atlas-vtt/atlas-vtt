@@ -29,6 +29,7 @@ export const print = {
   'mark.value': 'Valeur',
   'mark.entry': 'Nouvelle entrée',
   'mark.joined': 'Suite du précédent',
+  'mark.printed': 'Tel quel',
   'mark.label': 'Libellé',
   'mark.hint': 'Une erreur ? Glissez sur les mots dans la page.',
   'mark.changed': { one: 'Modifié dans {count} fiche.', other: 'Modifié dans {count} fiches.' },

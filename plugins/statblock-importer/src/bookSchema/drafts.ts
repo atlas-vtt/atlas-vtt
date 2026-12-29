@@ -17,6 +17,8 @@ export interface Draft {
   readonly table?: string;
   /** The label the user typed for a value the book prints none for. */
   readonly typed?: string;
+  /** A line the user wants as the page prints it, wide gaps and all. */
+  readonly printed?: boolean;
   /** The user said what it is. */
   readonly sure?: boolean;
 }

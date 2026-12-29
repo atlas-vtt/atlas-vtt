@@ -29,6 +29,7 @@ export const print = {
   'mark.value': 'Valor',
   'mark.entry': 'Nova entrada',
   'mark.joined': 'Parte do anterior',
+  'mark.printed': 'Como impresso',
   'mark.label': 'Rótulo',
   'mark.hint': 'Algo errado? Arraste sobre as palavras na página.',
   'mark.changed': { one: 'Alterado em {count} ficha.', other: 'Alterado em {count} fichas.' },

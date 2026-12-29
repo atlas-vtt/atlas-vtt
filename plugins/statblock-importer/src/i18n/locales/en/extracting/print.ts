@@ -30,6 +30,7 @@ export const print = {
   'mark.value': 'Value',
   'mark.entry': 'New entry',
   'mark.joined': 'Part of the one above',
+  'mark.printed': 'As printed',
   'mark.label': 'Label',
   'mark.hint': 'Something wrong? Drag over the words on the page.',
   'mark.changed': { one: 'Changed in {count} statblock.', other: 'Changed in {count} statblocks.' },

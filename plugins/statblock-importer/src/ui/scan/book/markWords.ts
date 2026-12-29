@@ -11,7 +11,7 @@ import { pointedWords, type PageWord } from './pointWords';
  */
 
 /** What a mark can be said to be. */
-export type MarkKind = 'name' | 'value' | 'entry' | 'joined';
+export type MarkKind = 'name' | 'value' | 'entry' | 'joined' | 'printed';
 
 export interface Mark {
   readonly statblockId: string;

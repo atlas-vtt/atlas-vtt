@@ -1,5 +1,5 @@
 import type { FieldValue, StatblockTemplate } from '../atlasModel/statblocks/model/templateTypes';
-import { readSchema } from '../bookSchema/bookSchema';
+import { schemaReader } from '../bookSchema/bookSchema';
 import { bookTemplates, type BookTemplates } from '../bookSchema/bookTemplates';
 import type { FrameCorrection, PrintedPlace, SchemaBlock, TokenValues } from '../bookSchema/schemaTypes';
 import type { SchemaStatblock } from '../bookSchema/writeStatblock';
@@ -94,8 +94,9 @@ function fieldsOf(written: Readonly<Record<string, FieldValue>>, tokens: TokenVa
 }
 
 export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedStatblock[], glyphs: GlyphsOf, own: OwnReading, corrections: readonly FrameCorrection[] = []): OwnRead {
-  const { blocks, tokens: said } = readSchema(lines, frames, glyphs, corrections);
-  const tokens = withUnsaid(said, corrections, () => readSchema(lines, frames, glyphs, corrections.filter(({ correction }) => correction.kind !== 'role')).tokens);
+  const read = schemaReader(lines, frames, glyphs);
+  const { blocks, tokens: said } = read(corrections);
+  const tokens = withUnsaid(said, corrections, () => read(corrections.filter(({ correction }) => correction.kind !== 'role')).tokens);
   const made = madeOf(own, blocks, tokens);
   const tokensOf = (kind: number): TokenValues[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [tokens[at] ?? {}] : []));
   const valuesOf = (kind: number): Readonly<Record<string, FieldValue>>[] => made.statblocks.flatMap((statblock) => (statblock.template === kind ? [statblock.fields] : []));
