@@ -38,12 +38,6 @@ $side-row-gap: $spacing-xs;
       margin: $spacing-l;
     }
 
-    // The system's label and help line read from the start edge, as fields do, in the centred card.
-    .asi-find-start__system {
-      width: min(100%, 320px);
-      text-align: start;
-    }
-
     .asi-reader {
       display: grid;
       grid-template-columns: minmax(0, 1fr);

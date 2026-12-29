@@ -7,7 +7,7 @@ import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
 import type { WorkerRequest } from '../../src/worker/protocol';
 import type { BookStore } from '../../src/store/bookStore';
 import { memoryApp } from './scanFixtures';
-import { fakeReader, fakeTextReader, atlasSource, memoryLastSystem, scanInfo, storeOn, TEXTS } from './scanJobFixtures';
+import { fakeReader, fakeTextReader, atlasSource, scanInfo, storeOn, TEXTS } from './scanJobFixtures';
 
 beforeAll(() => {
   vi.stubGlobal('window', globalThis);
@@ -38,7 +38,7 @@ function vaultWithOnePdf(): { jobs: BookSessions; books: BookStore; opens: Extra
   const reader = fakeReader([]);
   const jobs = new BookSessions({
     app: memoryApp().app, workers, readers: () => ({ scan: reader, text: fakeTextReader([]) }), books, atlas: atlasSource(),
-    stampOf: (path) => (path === file.stamp.path ? file.stamp : null), unopened: () => undefined, ...TEXTS, lastSystem: memoryLastSystem(),
+    stampOf: (path) => (path === file.stamp.path ? file.stamp : null), unopened: () => undefined, ...TEXTS,
   });
   return { jobs, books, opens, file };
 }

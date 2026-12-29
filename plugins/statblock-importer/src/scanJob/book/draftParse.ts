@@ -3,7 +3,8 @@ import { isPlainRecord } from '../../atlasModel/statblocks/values/fieldValueOf';
 import { parseDoubts, storedStatblocks } from '../doubtKind';
 import { pdfOf } from '../../book/pdfRecord';
 import { isNumber, isString, listOf, rectOf } from '../../store/fileParse';
-import { parseRegions } from '../fieldRegions';
+import { bookSchemaOf } from '../../ownSchema/bookSchemaRecord';
+import { placesOf } from '../fieldRegions';
 import type { CreateMode } from '../../extract/extractionState';
 import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import type { BookDraft, Crop, DraftArt, DraftStatblock, DraftToken, FileOf, LibraryToken, PendingToken, PendingTokens, SaveScope, TokenMade, WrittenFile } from './bookDraft';
@@ -53,10 +54,9 @@ function statblockOf(value: unknown): DraftStatblock | null {
   if (!rect || !read || !fields || !doubts || (value.art !== null && !art) || continuation === null || further === null || !(templateId === null || isString(templateId))) return null;
   const removed = art === null && value.artRemovedInVault === true ? { artRemovedInVault: true as const } : {};
   const accepted = Array.isArray(value.accepted) && value.accepted.length > 0 && value.accepted.every(isString) ? { accepted: value.accepted } : {};
-  const regions = parseRegions(value.regions);
   const kind = isString(value.kind) ? { kind: value.kind } : {};
   const own = { ...(value.unticked === true ? { unticked: true as const } : {}), ...(value.boxed === true ? { boxed: true as const } : {}), ...(value.worked === true ? { worked: true as const } : {}) };
-  return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), read, fields, doubts, ...(regions ? { regions } : {}), ...accepted, included: value.included, ...own, art, ...removed, templateId, ...kind };
+  return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), read, fields, doubts, ...placesOf(value), ...accepted, included: value.included, ...own, art, ...removed, templateId, ...kind };
 }
 
 /** The frame of a statblock the user removed, or an import wrote. */
@@ -74,7 +74,7 @@ function tokenOf(value: unknown): DraftToken | null {
 function fileOfOf(value: unknown): FileOf | null {
   if (!isPlainRecord(value)) return null;
   if (value.kind === 'template') return isString(value.for) ? { kind: 'template', for: value.for } : { kind: 'template' };
-  if ((value.kind === 'note' || value.kind === 'art' || value.kind === 'token') && isString(value.id)) return { kind: value.kind, id: value.id };
+  if ((value.kind === 'note' || value.kind === 'art' || value.kind === 'token' || value.kind === 'print') && isString(value.id)) return { kind: value.kind, id: value.id };
   return null;
 }
 
@@ -121,9 +121,10 @@ function pendingOf(value: unknown): Pick<BookDraft, 'pending'> {
   return pending ? { pending } : {};
 }
 
-/** The draft as its file keeps it. */
+/** The draft as its file keeps it. The pictures of printed statblocks stand apart from the other files: a plugin older than they are reads the draft without them, not at all otherwise. */
 export function draftFile(draft: BookDraft): unknown {
-  return { ...draft, statblocks: storedStatblocks(draft.statblocks) };
+  const prints = draft.saved.filter((file) => file.of.kind === 'print');
+  return { ...draft, statblocks: storedStatblocks(draft.statblocks), saved: draft.saved.filter((file) => file.of.kind !== 'print'), ...(prints.length > 0 ? { prints } : {}) };
 }
 
 export function parseDraft(text: string, sha256: string): BookDraft | null {
@@ -139,7 +140,9 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
   const createMode = MODES.find((mode) => mode === raw.createMode);
   const statblocks = listOf(raw.statblocks, statblockOf);
   const tokens = listOf(raw.tokens, tokenOf);
-  const saved = listOf(raw.saved, writtenOf);
+  const files = listOf(raw.saved, writtenOf);
+  const prints = listOf(raw.prints ?? [], writtenOf);
+  const saved = files && prints ? [...files, ...prints] : null;
   // Drafts written before saves put tokens into Atlas's library have neither of these.
   const library = listOf(raw.library ?? [], libraryTokenOf);
   const collectionId = raw.collectionId ?? null;
@@ -147,6 +150,7 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
   const removed = Array.isArray(raw.removed) ? listOf(raw.removed, frameOf) : null;
   const saveScope = SCOPES.find((scope) => scope === raw.saveScope) ?? 'ticked';
   const savedContent = isString(raw.savedContent) ? raw.savedContent : null;
+  const schema = raw.schema === undefined ? null : bookSchemaOf(raw.schema);
   if (!createMode || !isString(raw.folder) || !(raw.templateId === null || isString(raw.templateId)) || !statblocks || !tokens || !saved || !library || !(collectionId === null || isString(collectionId))) return null;
   return {
     version: 1,
@@ -163,5 +167,7 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
     saveScope,
     savedContent,
     ...pendingOf(raw.pending),
+    ...(schema ? { schema } : {}),
+    ...(raw.noPrints === true ? { noPrints: true as const } : {}),
   };
 }

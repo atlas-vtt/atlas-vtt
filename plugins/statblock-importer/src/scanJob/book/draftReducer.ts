@@ -16,7 +16,8 @@ import { savedContent } from './saveState';
 import { adoptNotes, movePaths, type VaultNote } from './vaultChanges';
 import { freeId } from './draftOrder';
 import { withBoxed, withoutStatblock, withWork } from './ownWork';
-import { keptFields, mergeTeaching, type Pin } from './teachMerge';
+import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
+import { keptFields, mergeOwn, mergeTeaching, type Pin } from './teachMerge';
 
 /** Every change to a draft, as one action each; `draftReducer` applies them. */
 export type DraftAction =
@@ -52,9 +53,10 @@ export type DraftAction =
   | { readonly type: 'restore'; readonly moment: DraftMoment }
   /**
    * The book read again through what the user taught: its statblocks in place of the draft's, the user's work kept, and
-   * with `adopt` the templates of the game system it was set to (`mergeTeaching`); `template`: the one the reading took for the book.
+   * with `adopt` the templates of the game system it was set to (`mergeTeaching`); `template`: the one the reading took for the book;
+   * `schema`: the templates it made of the book instead.
    */
-  | { readonly type: 'teach'; readonly statblocks: readonly ReadStatblock[]; readonly template: string | null; readonly adopt?: boolean; readonly pins?: readonly Pin[] }
+  | { readonly type: 'teach'; readonly statblocks: readonly ReadStatblock[]; readonly template: string | null; readonly adopt?: boolean; readonly pins?: readonly Pin[]; readonly schema?: BookSchema }
   | { readonly type: 'addToken'; readonly name: string; readonly crop: Crop }
   | { readonly type: 'renameToken'; readonly id: string; readonly name: string }
   /** The token's square moved or resized on its page. */
@@ -63,6 +65,8 @@ export type DraftAction =
   | { readonly type: 'setFolder'; readonly folder: string }
   | { readonly type: 'chooseCollection'; readonly collectionId: string | null }
   | { readonly type: 'chooseScope'; readonly scope: SaveScope }
+  /** Whether a new note gets a picture of the printed statblock. */
+  | { readonly type: 'choosePrints'; readonly prints: boolean }
   /** What a save has written and put into Atlas's library so far. */
   | ({ readonly type: 'recordSaved' } & SavedRecord)
   /** A save is about to ask Atlas for `token` (or `tokens`) in `collectionId`, whose token ids were `known` before (`pendingTokens`). */
@@ -83,7 +87,7 @@ export type DraftAction =
   | { readonly type: 'link'; readonly matches: Matches; readonly unnamed: string };
 
 /** The part of a draft the user's own steps change, which going back a step restores. */
-export type DraftMoment = Pick<BookDraft, 'statblocks' | 'tokens' | 'removed'>;
+export type DraftMoment = Pick<BookDraft, 'statblocks' | 'tokens' | 'removed' | 'schema'>;
 
 /** Actions that are no edit made in the book (what saves record, what the vault says): what the last undo did is still said after them. */
 export const QUIET_ACTIONS: ReadonlySet<DraftAction['type']> = new Set(['recordSaved', 'tokenPending', 'clearPending', 'savedAll', 'recordUndone', 'seen', 'adopt', 'moved']);
@@ -198,7 +202,7 @@ export function draftReducer(draft: BookDraft, action: DraftAction): BookDraft {
       return { ...rest, ...action.moment };
     }
     case 'teach':
-      return mergeTeaching(draft, action.statblocks, action.template, action.adopt, action.pins);
+      return action.schema ? mergeOwn(draft, action.statblocks, action.schema) : mergeTeaching(draft, action.statblocks, action.template, action.adopt, action.pins);
     case 'addToken':
       return { ...draft, tokens: [...draft.tokens, { id: newTokenId(draft), name: action.name, crop: action.crop }] };
     case 'renameToken':
@@ -215,6 +219,10 @@ export function draftReducer(draft: BookDraft, action: DraftAction): BookDraft {
       return action.collectionId === draft.collectionId ? draft : { ...draft, collectionId: action.collectionId };
     case 'chooseScope':
       return action.scope === draft.saveScope ? draft : { ...draft, saveScope: action.scope };
+    case 'choosePrints': {
+      const { noPrints: _off, ...rest } = draft;
+      return action.prints === !draft.noPrints ? draft : action.prints ? rest : { ...rest, noPrints: true };
+    }
     case 'recordSaved':
       return withoutPending({ ...draft, saved: action.saved, library: action.library });
     case 'tokenPending':

@@ -23,6 +23,8 @@ export interface SubjectGround {
   /** What teaching asks, as the screen puts it, and every question left (`checks`). */
   readonly asked: CheckItem | null;
   readonly items: readonly CheckItem[];
+  /** The book is read by its own print: a doubt is said on its value, and no question is put about it. */
+  readonly own?: boolean;
 }
 
 /**
@@ -32,14 +34,14 @@ export interface SubjectGround {
  * value in doubt. A question about a statblock the strip does not show waits until the user goes to it. Nothing is
  * asked while a box is drawn, and only the user arms a value. Pure.
  */
-export function subjectOf({ viewer, shownId, asked, items }: SubjectGround): Subject | null {
+export function subjectOf({ viewer, shownId, asked, items, own = false }: SubjectGround): Subject | null {
   if (viewer.mode !== 'statblocks') return null;
   const { tool, card } = viewer;
   if (card) return { kind: 'own', ...card };
   if (tool.kind === 'point') return { kind: 'own', statblockId: tool.statblockId, key: tool.key, followUp: null };
   if (tool.kind === 'box' || shownId === null) return null;
   if (asked?.statblockId === shownId && asked.key === null) return { kind: 'box', statblockId: shownId };
-  const key = shownQuestion(items, asked, shownId);
+  const key = own ? null : shownQuestion(items, asked, shownId);
   return key === null ? null : { kind: 'value', statblockId: shownId, key };
 }
 

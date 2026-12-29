@@ -5,6 +5,7 @@ import type { DraftPdf } from '../../book/pdfRecord';
 import type { CreateMode } from '../../extract/extractionState';
 import type { FieldRegions } from '../fieldRegions';
 import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
+import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
 import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 
 export type { DraftPdf };
@@ -54,6 +55,10 @@ export interface DraftStatblock {
   readonly doubts: readonly Doubt[];
   /** Where each value was read on the page; none for a statblock read before they were kept. */
   readonly regions?: FieldRegions;
+  /** The same on its further pages, by zero-based page. */
+  readonly regionsBeyond?: Readonly<Record<number, FieldRegions>>;
+  /** The printed value each of the token's numbers was read from, by the number's key: only where the Book is read by its own print. */
+  readonly tokenSources?: Readonly<Record<string, string>>;
   /** The doubts the user dismissed, finding the value right, by their stored form: they show nowhere again. None when absent. */
   readonly accepted?: readonly string[];
   /** Ticked: a note is written for it. */
@@ -88,7 +93,9 @@ export type FileOf =
   | { readonly kind: 'template'; readonly for?: string }
   | { readonly kind: 'note'; readonly id: string }
   | { readonly kind: 'art'; readonly id: string }
-  | { readonly kind: 'token'; readonly id: string };
+  | { readonly kind: 'token'; readonly id: string }
+  /** The picture of the printed statblock in its note's body. */
+  | { readonly kind: 'print'; readonly id: string };
 
 export interface WrittenFile {
   readonly of: FileOf;
@@ -189,6 +196,10 @@ export interface BookDraft extends SavedRecord {
   readonly savedContent: string | null;
   /** Tokens an Import cut off may have made unheard; absent where none waits. */
   readonly pending?: PendingTokens;
+  /** The templates made of the Book itself and the keys its notes use, where it is read by its own print: each statblock names its own of them. */
+  readonly schema?: BookSchema;
+  /** The notes of a book read by its own print get no picture of the printed statblock; absent: they do. */
+  readonly noPrints?: true;
 }
 
 export interface DraftChoice {
@@ -197,8 +208,13 @@ export interface DraftChoice {
   readonly folder: string;
 }
 
+/** Where a statblock's values were read, as its reading says. */
+export function readPlaces({ regions, regionsBeyond, tokenSources }: Pick<ReadStatblock, 'regions' | 'regionsBeyond' | 'tokenSources'>): Pick<DraftStatblock, 'regions' | 'regionsBeyond' | 'tokenSources'> {
+  return { ...(regions ? { regions } : {}), ...(regionsBeyond ? { regionsBeyond } : {}), ...(tokenSources ? { tokenSources } : {}) };
+}
+
 /** A new draft of what was read: no statblock ticked, as the user chose none yet, no art, no tokens. */
-export function draftOf(pdf: DraftPdf, statblocks: readonly ReadStatblock[], choice: DraftChoice): BookDraft {
+export function draftOf(pdf: DraftPdf, statblocks: readonly ReadStatblock[], choice: DraftChoice, schema: BookSchema | null = null): BookDraft {
   return {
     version: 1,
     pdf,
@@ -213,7 +229,7 @@ export function draftOf(pdf: DraftPdf, statblocks: readonly ReadStatblock[], cho
       read: statblock.fields,
       fields: statblock.fields,
       doubts: statblock.doubts,
-      ...(statblock.regions ? { regions: statblock.regions } : {}),
+      ...readPlaces(statblock),
       included: false,
       art: null,
       templateId: statblock.templateId ?? null,
@@ -223,6 +239,7 @@ export function draftOf(pdf: DraftPdf, statblocks: readonly ReadStatblock[], cho
     library: [],
     saveScope: 'ticked',
     savedContent: null,
+    ...(schema ? { schema } : {}),
   };
 }
 
@@ -237,7 +254,7 @@ export function readStatblocks(draft: BookDraft): ReadStatblock[] {
     fields: statblock.read,
     doubts: statblock.doubts,
     ...(statblock.templateId === null ? {} : { templateId: statblock.templateId }),
-    ...(statblock.regions ? { regions: statblock.regions } : {}),
+    ...readPlaces(statblock),
   }));
 }
 

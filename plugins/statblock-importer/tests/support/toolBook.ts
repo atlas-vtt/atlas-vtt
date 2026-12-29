@@ -20,7 +20,7 @@ import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
 import type { WorkerRequest } from '../../src/worker/protocol';
 import { widthOf } from '../../src/panels/panelShape';
 import { bookPages, PAGE } from '../ui/pageTurnScene';
-import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
+import { atlasSource, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
 import { atlasWith, memoryAdapter, memoryApp, tokenLibrary } from '../scanJob/scanFixtures';
 import { App as ObsidianApp } from '../mocks/obsidian';
 import { info } from './jobFixtures';
@@ -205,7 +205,7 @@ export async function openToolBook({ mode, width = 1100, height = 700, theme = '
         rolls: bookRolls,
       } : null,
     }), { app: vault.app }),
-    stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), ...(extracts ? {} : { extracts: false as const }), ...(shelf ? { shelf } : {}),
+    stampOf: () => null, unopened: () => undefined, ...(extracts ? {} : { extracts: false as const }), ...(shelf ? { shelf } : {}),
   });
   const read = (): Promise<ArrayBuffer> => Promise.resolve(pdf ? pdf.bytes.slice(0) : new TextEncoder().encode('b'.repeat(64)).buffer as ArrayBuffer);
   const job = await sessions.probe('Book.pdf', { kind: 'vault', path: 'Books/Book.pdf' }, read, pdf?.sha256 ?? 'b'.repeat(64));

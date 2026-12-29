@@ -10,7 +10,7 @@ import type { PdfDocInfo } from '../../src/source/pdfTypes';
 import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
 import { info, SHA } from '../support/jobFixtures';
 import { fiveE, memoryAdapter, memoryApp } from './scanFixtures';
-import { fakeClient, fakeReader, fakeTextReader, atlasSource, makeExtraction, makeJob, memoryLastSystem, READINGS, scanInfo, settled, storeOn, TEXTS, type ReaderLog } from './scanJobFixtures';
+import { fakeClient, fakeReader, fakeTextReader, atlasSource, makeExtraction, makeJob, READINGS, scanInfo, settled, storeOn, TEXTS, type ReaderLog } from './scanJobFixtures';
 
 beforeAll(() => {
   vi.stubGlobal('window', globalThis);
@@ -35,7 +35,7 @@ function readingWrites(disk: ReturnType<typeof memoryAdapter>): string[] {
 function jobsFor(opened: PdfDocInfo, books: BookStore, log: ReaderLog): BookSessions {
   const workers = { create: (): PdfWorkerClient => fakeClient(opened).client, release: () => undefined } as unknown as WorkerClients;
   const reader = fakeReader(BOOK, undefined, undefined, log);
-  return new BookSessions({ app: memoryApp().app, workers, readers: () => ({ scan: reader, text: fakeTextReader([]) }), books, atlas: atlasSource(), stampOf: () => null, unopened: () => undefined, ...TEXTS, lastSystem: memoryLastSystem() });
+  return new BookSessions({ app: memoryApp().app, workers, readers: () => ({ scan: reader, text: fakeTextReader([]) }), books, atlas: atlasSource(), stampOf: () => null, unopened: () => undefined, ...TEXTS });
 }
 
 const file = (): Promise<ArrayBuffer> => Promise.resolve(new ArrayBuffer(4));
@@ -44,7 +44,7 @@ describe('a book read once', () => {
   it('keeps a finished reading, written once', async () => {
     const { extraction, readings, disk } = makeExtraction(BOOK, 8);
     const writes = readingWrites(disk);
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.step === 'book');
     expect(writes).toHaveLength(1);
     expect(await readings.read(SHA)).toEqual({ ...COMPLETE, skippedPages: [] });
@@ -55,7 +55,7 @@ describe('a book read once', () => {
     expect(extraction.store.getState()).toMatchObject({ phase: { kind: 'read' }, statblocks: BOOK, skippedPages: [6] });
     const opened = await settled(extraction, (state) => state.step === 'book');
     expect([opened.templateId, opened.draft?.templateId]).toEqual(['builtin:5e-2024-monster', 'builtin:5e-2024-monster']);
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     expect(log.reads).toBe(0);
     expect(opened.draft?.statblocks.map((statblock) => statblock.id)).toEqual(BOOK.map((statblock) => statblock.id));
   });
@@ -67,7 +67,7 @@ describe('a book read once', () => {
     const text = { ...info(8), pages: scanInfo(8).pages };
     const job = await jobsFor(text, books, log).probe('Deep Dwellers.pdf', { kind: 'file', name: 'Deep Dwellers.pdf' }, file);
     expect(job?.extraction?.store.getState()).toMatchObject({ phase: { kind: 'read' }, statblocks: BOOK });
-    job?.extraction?.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    job?.extraction?.goOn();
     expect(log.reads).toBe(0);
     const unread = await jobsFor(text, storeOn(), log).probe('Deep Dwellers.pdf', { kind: 'file', name: 'Deep Dwellers.pdf' }, file);
     expect([unread?.extraction, unread?.getStatus().stage]).toEqual([null, { kind: 'unread' }]);
@@ -83,13 +83,13 @@ async function reopened(stamp: unknown, kept: KeptReading = { ...COMPLETE, statb
   const logs = { scan: { reads: 0, pages: [] }, text: { reads: 0, pages: [] } };
   const readers = { scan: fakeReader([], undefined, undefined, logs.scan), text: fakeTextReader(BOOK, logs.text) };
   const workers = { create: (): PdfWorkerClient => fakeClient({ ...info(8), pages: scanInfo(8).pages }).client, release: () => undefined } as unknown as WorkerClients;
-  const jobs = new BookSessions({ app: memoryApp().app, workers, readers: () => readers, books, atlas: atlasSource(), stampOf: () => null, unopened: () => undefined, ...TEXTS, lastSystem: memoryLastSystem() });
+  const jobs = new BookSessions({ app: memoryApp().app, workers, readers: () => readers, books, atlas: atlasSource(), stampOf: () => null, unopened: () => undefined, ...TEXTS });
   const job = await jobs.probe('Deep Dwellers.pdf', { kind: 'vault', path: 'Books/Deep Dwellers.pdf' }, file);
   const extraction = job?.extraction;
   if (!extraction) throw new Error('No extraction.');
   const state = extraction.store.getState();
   const read = async (): Promise<KeptReading | null> => {
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (current) => current.phase.kind === 'read');
     return readings.read(SHA);
   };
@@ -127,7 +127,7 @@ describe('a reading stopped partway', () => {
       release = resolve;
     });
     const first = makeExtraction(BOOK, 8, { gate: { page: 4, wait }, keepEveryMs: 0 });
-    first.extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    first.extraction.goOn();
     await vi.waitFor(() => expect(first.log.pages).toEqual([0, 1, 2, 3]));
     first.extraction.stop();
     release();
@@ -138,7 +138,7 @@ describe('a reading stopped partway', () => {
     const again = makeExtraction(BOOK, 8, { kept });
     expect(again.extraction.store.getState()).toMatchObject({ step: 'reading', phase: { kind: 'stopped', page: 5, total: 8 }, statblocks: BOOK.slice(0, 2) });
     expect(again.extraction.resumesAt).toBe(5);
-    again.extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    again.extraction.goOn();
     const fitted = await settled(again.extraction, (state) => state.step === 'book');
     expect(again.log.pages).toEqual([4, 5, 6, 7]);
     expect(fitted.statblocks).toEqual(BOOK);
@@ -160,7 +160,7 @@ describe('a reading stopped partway', () => {
     });
     const { job, readings, books } = makeJob(BOOK, 8, { gate: { page: 4, wait }, keepEveryMs: 0 });
     const extraction = job.extract();
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await vi.waitFor(() => expect(extraction.store.getState().phase).toMatchObject({ kind: 'reading', page: 4 }));
     extraction.stop();
     release();
@@ -176,7 +176,7 @@ describe('a reading stopped partway', () => {
   it('shows what it read before and the page it goes on from as soon as it reads on', () => {
     const kept: KeptReading = { ...COMPLETE, statblocks: BOOK.slice(0, 2), skippedPages: [2], progress: { kind: 'partial', checkpoint: { nextPage: 4, boxes: [], vocabulary: [], widths: [] } } };
     const { extraction } = makeExtraction(BOOK, 8, { kept });
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     expect(extraction.store.getState()).toMatchObject({ step: 'reading', phase: { kind: 'reading', page: 5, total: 8 }, statblocks: BOOK.slice(0, 2), skippedPages: [2] });
   });
 
@@ -190,9 +190,9 @@ describe('a reading stopped partway', () => {
     const log: ReaderLog = { reads: 0, pages: [] };
     const workers = { create: (): PdfWorkerClient => fakeClient(scanInfo(8)).client, release: () => undefined } as unknown as WorkerClients;
     const reader = fakeReader(BOOK, { page: 4, wait }, undefined, log);
-    const jobs = new BookSessions({ app: memoryApp().app, workers, readers: () => ({ scan: reader, text: fakeTextReader([]) }), books: storeOn(disk), atlas: atlasSource(), stampOf: () => null, unopened: () => undefined, ...TEXTS, lastSystem: memoryLastSystem() });
+    const jobs = new BookSessions({ app: memoryApp().app, workers, readers: () => ({ scan: reader, text: fakeTextReader([]) }), books: storeOn(disk), atlas: atlasSource(), stampOf: () => null, unopened: () => undefined, ...TEXTS });
     const job = await jobs.probe('Deep Dwellers.pdf', { kind: 'vault', path: 'Books/Deep Dwellers.pdf' }, file);
-    job?.extract().start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    job?.extract().goOn();
     await vi.waitFor(() => expect(log.pages).toEqual([0, 1, 2, 3]));
     await jobs.discard(job?.sessionId ?? '');
     release();
@@ -203,7 +203,7 @@ describe('a reading stopped partway', () => {
   it('keeps what it read now and then while it reads, not after every page', async () => {
     const { extraction, disk } = makeExtraction(BOOK, 8, { keepEveryMs: 60_000 });
     const writes = readingWrites(disk);
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.step === 'book');
     expect(writes.map((data) => (JSON.parse(data) as KeptReading).progress.kind)).toEqual(['complete']);
   });
@@ -214,7 +214,7 @@ describe('a reading stopped partway', () => {
     expect(extraction.store.getState().phase).toEqual({ kind: 'stopped', page: 3, total: 8 });
     expect(extraction.resumesAt).toBeNull();
     expect(log.reads).toBe(0);
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.step === 'book');
     expect(log.pages).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });

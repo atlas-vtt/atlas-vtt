@@ -32,7 +32,7 @@ function teacher(): Record<'fix' | 'edited' | 'fixAll' | 'unfix' | 'resume' | 's
 }
 
 function teach(state: Partial<TeachState>, view: Partial<TeachView> = {}): { teach: TeachView } {
-  return { teach: { state: { phase: { kind: 'idle' }, step: 1, found: 3, toCheck: 2, fixes: [], ...state }, fixes: [], result: null, ...view } };
+  return { teach: { state: { phase: { kind: 'idle' }, step: 1, found: 3, toCheck: 2, fixes: [], ...state }, fixes: [], corrections: [], result: null, ...view } };
 }
 
 const ASKING = { phase: { kind: 'asking', question: { kind: 'value', statblock: FRAME, key: 'speed', why: 'empty', certainty: 0 } } } as const;

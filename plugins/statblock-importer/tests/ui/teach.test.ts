@@ -27,7 +27,7 @@ function teacher(): { answer: ReturnType<typeof vi.fn>; resume: ReturnType<typeo
   return { answer: vi.fn(async () => undefined), resume: vi.fn(async () => undefined) };
 }
 
-const teachState = (state: Partial<TeachState>): { teach: TeachView } => ({ teach: { state: { phase: { kind: 'idle' }, step: 0, found: null, toCheck: null, fixes: [], ...state }, fixes: [], result: null } });
+const teachState = (state: Partial<TeachState>): { teach: TeachView } => ({ teach: { state: { phase: { kind: 'idle' }, step: 0, found: null, toCheck: null, fixes: [], ...state }, fixes: [], corrections: [], result: null } });
 const buttonNamed = (harness: BookHarness, text: string): HTMLButtonElement | undefined => [...harness.host.querySelectorAll('button')].find((button) => button.textContent?.includes(text));
 
 let harness: BookHarness | null = null;

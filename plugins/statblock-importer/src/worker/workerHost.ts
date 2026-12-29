@@ -4,7 +4,9 @@ import { openByteSource, PdfSourceGoneError } from '../source/pdfByteSource';
 import type { PdfSource } from '../source/PdfSource';
 import type { PageContent, RenderedImage } from '../source/pdfTypes';
 import type { RawIndexPage } from '../read/headingDetect';
-import { readLayout } from '../textReader/readLayout';
+import type { OwnReading } from '../ownSchema/bookSchemaRecord';
+import { readOwnBook, teachOwnBook } from '../ownSchema/ownBook';
+import { knownProfile, readLayout } from '../textReader/readLayout';
 import { layOutTextBook, type TextBookRequest, type TextPages } from '../textReader/readTextBook';
 import { teachBook } from '../textReader/teach/teachBook';
 import { TeachingBook } from '../textReader/teach/teachingBook';
@@ -49,6 +51,9 @@ export interface HostReply {
   readonly result: WorkerResults[WorkerMethod];
   readonly transfer: Transferable[];
 }
+
+/** How the Book is read by its own print; `null` where a profile knows it, or its reading is laid over the scan reader's. */
+const ownReading = (book: TeachingBook, { profiles, own = null }: TextBookRequest): OwnReading | null => (own && knownProfile(profiles, book.facts) === null ? own : null);
 
 const KEPT_PAGES = 12;
 /** A build that extracts no statblocks asks its worker for no reading of them, and its worker holds no reader. */
@@ -108,12 +113,16 @@ export class WorkerHost {
         if (!BUILD_EXTRACTS) throw new Error(NO_STATBLOCKS);
         const book = await this.layOut(request, progress);
         const { lines, detection, skipped } = book.laidOut;
+        const own = ownReading(book, request);
+        if (own) return { result: { read: readOwnBook(book, own), skipped }, transfer: [] };
         return { result: { read: readLayout(lines, request.profiles, request.templates, { detection, facts: book.facts, reading: book.reading(request.templates) }), skipped }, transfer: [] };
       }
       case 'teach-text': {
         if (!BUILD_EXTRACTS) throw new Error(NO_STATBLOCKS);
         const book = this.laidOut ?? (await this.layOut(request, progress));
         await progress({ pass: 'book' }, BOOK_HANG_MS);
+        const own = ownReading(book, request);
+        if (own) return { result: { ...teachOwnBook(book, request.teaching, own), skipped: book.laidOut.skipped }, transfer: [] };
         return { result: { ...teachBook(book, request.teaching, request.profiles, request.templates), skipped: book.laidOut.skipped }, transfer: [] };
       }
       case 'scan-layer': return { result: this.scan.layer(request.page), transfer: [] };

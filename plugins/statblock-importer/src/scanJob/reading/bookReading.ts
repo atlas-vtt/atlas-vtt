@@ -1,5 +1,6 @@
 import type { DraftPdf } from '../../book/pdfRecord';
 import type { ExtractionState } from '../../extract/extractionState';
+import type { BookSchema, OwnReading } from '../../ownSchema/bookSchemaRecord';
 import type { ReadStatblock } from '../scanJobTypes';
 import { resumableWith, standsWith, type KeptReading } from './keptReading';
 import type { RoutedReader } from './readingRoute';
@@ -55,6 +56,7 @@ export class BookReading {
   private bookTemplate: string | null;
   private by: ReaderStamp['reader'] | null;
   private whole: readonly ReadStatblock[] | null;
+  private made: BookSchema | null;
 
   constructor(private readonly deps: BookReadingDeps) {
     this.now = deps.now ?? Date.now;
@@ -64,6 +66,7 @@ export class BookReading {
     this.bookTemplate = kept?.template ?? null;
     this.by = kept?.reader.reader ?? null;
     this.whole = kept?.progress.kind === 'complete' ? kept.statblocks : null;
+    this.made = kept?.schema ?? null;
     this.soFar = kept && checkpoint ? { checkpoint: () => checkpoint, statblocks: kept.statblocks, skipped: kept.skippedPages } : null;
   }
 
@@ -75,6 +78,11 @@ export class BookReading {
   /** The Statblock reader that last read the Book, as its stamp says; null before a reading, or where none was kept that stands. */
   get readBy(): ReaderStamp['reader'] | null {
     return this.by;
+  }
+
+  /** The templates its last reading made of the Book itself; null where it was read into the vault's. */
+  get schema(): BookSchema | null {
+    return this.made;
   }
 
   /** The statblocks of the Book's last whole reading, kept or made in this session; null before one. */
@@ -113,7 +121,7 @@ export class BookReading {
   }
 
   /** Reads the book, or on from where it stopped, into the templates `only` names; a stopped or failed reading is kept to go on from. */
-  async read(pages: ReaderPages, signal: AbortSignal, progress: ReaderProgress, only: ReadInto): Promise<ReadingOutcome> {
+  async read(pages: ReaderPages, signal: AbortSignal, progress: ReaderProgress, only: ReadInto, own: OwnReading | null = null): Promise<ReadingOutcome> {
     const start = this.start();
     const from = start?.from ?? null;
     let found = start?.statblocks ?? [];
@@ -137,16 +145,17 @@ export class BookReading {
           kept = this.now();
           void this.keepPartial(this.soFar);
         },
-      }, from, only);
+      }, from, only, own);
       this.bookTemplate = outcome.template;
       this.by = outcome.reader.reader;
+      this.made = outcome.schema ?? null;
       if (!outcome.complete) {
         keepSoFar(outcome.statblocks);
         return outcome;
       }
       this.soFar = null;
       this.whole = outcome.statblocks;
-      await this.keep({ reader: outcome.reader, template: outcome.template, statblocks: outcome.statblocks, skippedPages: [...pages.skipped].sort((a, b) => a - b), progress: { kind: 'complete' } });
+      await this.keep({ reader: outcome.reader, template: outcome.template, statblocks: outcome.statblocks, ...(outcome.schema ? { schema: outcome.schema } : {}), skippedPages: [...pages.skipped].sort((a, b) => a - b), progress: { kind: 'complete' } });
       return outcome;
     } catch (error: unknown) {
       keepSoFar(found);

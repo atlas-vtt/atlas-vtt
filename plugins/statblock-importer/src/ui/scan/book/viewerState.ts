@@ -5,6 +5,7 @@ import { viewOf, type PageLayout, type PagePoint } from '../../../read/spreads';
 import { pageViewReducer, type PageView, type PageViewAction } from '../../read/pageView';
 import { MIN_ZOOM } from '../../read/spreadZoom';
 import { valueOf } from './checkQueue';
+import type { Mark } from './markWords';
 
 /**
  * What the book view shows and what the pointer does on a page, as one state changed by one
@@ -35,7 +36,9 @@ export type Tool =
   /** A free rectangle around a statblock, or around a further part of statblock `partOf`. */
   | { readonly kind: 'box'; readonly partOf: string | null; readonly drag: Drag | null }
   /** A drag over the words the value `key` of a statblock stands in: it snaps to the words it touches. */
-  | { readonly kind: 'point'; readonly statblockId: string; readonly key: string; readonly drag: Drag | null };
+  | { readonly kind: 'point'; readonly statblockId: string; readonly key: string; readonly drag: Drag | null }
+  /** A drag over words of a statblock's own frame, which nothing armed: it lasts while the pointer is held. */
+  | { readonly kind: 'mark'; readonly statblockId: string; readonly drag: Drag };
 
 /**
  * What a pointing could not settle by itself, asked on the value's card: the value to type (by choice, where the page
@@ -93,6 +96,8 @@ export interface ViewerState extends PageView {
   readonly boxed: boolean;
   readonly field: HoveredField | null;
   readonly card: ValueCardState | null;
+  /** The words marked on the page, which the user is asked about there. */
+  readonly mark: Mark | null;
   /** A value fixed on a book of scanned pages, which only that statblock takes: the line says so until the pages turn. */
   readonly fixedHere: HoveredField | null;
   /** The page the view was just turned to (`goto`), whose question's card scrolls into the view; `null` once that turn is drawn. */
@@ -122,6 +127,10 @@ export type ViewerAction =
   | { readonly type: 'point'; readonly statblockId: string; readonly key: string; readonly turn?: number }
   /** A card asks what a pointing could not settle; `null` puts it away. */
   | { readonly type: 'card'; readonly card: ValueCardState | null }
+  /** A drag over the words of statblock `statblockId` begins, which the strip then shows. */
+  | { readonly type: 'markStart'; readonly statblockId: string; readonly page: number; readonly from: PagePoint; readonly to: PagePoint }
+  /** The words marked, by a drag or a click on their line of the sheet; `null` lets go of them. */
+  | { readonly type: 'marked'; readonly mark: Mark | null }
   | { readonly type: 'fixedHere'; readonly statblockId: string; readonly key: string }
   /** The turn of the view is drawn: a card drawn after it keeps the view where it is. */
   | { readonly type: 'turned' }
@@ -150,7 +159,7 @@ function restingTool(mode: ViewerMode): Tool {
 }
 
 export function initialViewer(page = 0, layout: PageLayout = 'spread', firstPagePaired = false): ViewerState {
-  return { mode: 'statblocks', tokenList: 'all', tool: BROWSE, page: Math.max(0, page), layout, firstPagePaired, zoom: MIN_ZOOM, moved: 'jump', edit: null, hovered: null, shown: null, picked: false, boxed: false, field: null, card: null, fixedHere: null, turn: null };
+  return { mode: 'statblocks', tokenList: 'all', tool: BROWSE, page: Math.max(0, page), layout, firstPagePaired, zoom: MIN_ZOOM, moved: 'jump', edit: null, hovered: null, shown: null, picked: false, boxed: false, field: null, card: null, mark: null, fixedHere: null, turn: null };
 }
 
 export function sameOwner(a: SquareOwner, b: SquareOwner): boolean {
@@ -161,14 +170,14 @@ export function sameOwner(a: SquareOwner, b: SquareOwner): boolean {
 
 /** The tool without the square or box half drawn with it; pointing at a value belongs to the pages it was armed on. */
 function undrawn(tool: Tool): Tool {
-  if (tool.kind === 'point') return BROWSE;
+  if (tool.kind === 'point' || tool.kind === 'mark') return BROWSE;
   return tool.kind !== 'browse' && tool.drag ? { ...tool, drag: null } : tool;
 }
 
 /** The strip shows statblock `id`, `picked` by the user: a value of the one before is no longer under the pointer, nor pointed at. */
 function showing(state: ViewerState, id: string, picked: boolean): ViewerState {
   if (state.shown === id) return state.picked === picked ? state : { ...state, picked };
-  return { ...state, shown: id, picked, field: null, tool: state.tool.kind === 'point' ? BROWSE : state.tool, card: null };
+  return { ...state, shown: id, picked, field: null, tool: state.tool.kind === 'point' ? BROWSE : state.tool, card: null, mark: null };
 }
 
 /**
@@ -182,7 +191,7 @@ function viewed(state: ViewerState, action: PageViewAction): ViewerState {
   if (action.type === 'layout') return next === state ? state : { ...next, tool: undrawn(state.tool), edit: null, hovered: null };
   // A square or box half drawn belongs to the pages it was started on.
   const left = viewOf(next.page, next) !== viewOf(state.page, state);
-  const turned = left ? { ...next, tool: undrawn(state.tool), edit: null, hovered: null, shown: null, picked: false, boxed: false, field: null, card: null, fixedHere: null } : next;
+  const turned = left ? { ...next, tool: undrawn(state.tool), edit: null, hovered: null, shown: null, picked: false, boxed: false, field: null, card: null, mark: null, fixedHere: null } : next;
   if (action.type !== 'goto') return turned;
   const away = turned.tool.kind === 'point' || turned.card !== null ? { ...turned, tool: turned.tool.kind === 'point' ? BROWSE : turned.tool, card: null } : turned;
   const shown = action.show === undefined ? away : showing(away, action.show, true);
@@ -192,7 +201,7 @@ function viewed(state: ViewerState, action: PageViewAction): ViewerState {
 export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerState {
   switch (action.type) {
     case 'mode':
-      return state.mode === action.mode ? state : { ...state, mode: action.mode, tool: restingTool(action.mode), edit: null, hovered: null };
+      return state.mode === action.mode ? state : { ...state, mode: action.mode, tool: restingTool(action.mode), edit: null, hovered: null, mark: null };
     case 'tokenList':
       return state.tokenList === action.list ? state : { ...state, tokenList: action.list };
     case 'goto':
@@ -203,9 +212,9 @@ export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerS
     case 'pickArt':
       return { ...state, mode: 'statblocks', tool: { kind: 'crop', for: { kind: 'art', statblockId: action.statblockId }, drag: null } };
     case 'addBox':
-      return { ...state, mode: 'statblocks', tool: { kind: 'box', partOf: action.partOf ?? null, drag: null }, hovered: null, card: null, boxed: false };
+      return { ...state, mode: 'statblocks', tool: { kind: 'box', partOf: action.partOf ?? null, drag: null }, hovered: null, card: null, mark: null, boxed: false };
     case 'boxed': {
-      const done: ViewerState = { ...state, tool: restingTool(state.mode), edit: null };
+      const done: ViewerState = { ...state, tool: restingTool(state.mode), edit: null, mark: null };
       return { ...(action.id === null ? { ...done, picked: false } : showing(done, action.id, true)), boxed: true };
     }
     case 'wentBack': {
@@ -217,7 +226,11 @@ export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerS
     case 'settle':
       return showing(state, action.id, false);
     case 'point':
-      return { ...state, mode: 'statblocks', tool: { kind: 'point', statblockId: action.statblockId, key: action.key, drag: null }, shown: action.statblockId, picked: true, boxed: false, field: { statblockId: action.statblockId, key: action.key }, card: null, ...(action.turn === undefined ? {} : { turn: action.turn }) };
+      return { ...state, mode: 'statblocks', tool: { kind: 'point', statblockId: action.statblockId, key: action.key, drag: null }, shown: action.statblockId, picked: true, boxed: false, field: { statblockId: action.statblockId, key: action.key }, card: null, mark: null, ...(action.turn === undefined ? {} : { turn: action.turn }) };
+    case 'markStart':
+      return { ...showing(state, action.statblockId, true), boxed: false, mark: null, tool: { kind: 'mark', statblockId: action.statblockId, drag: { page: action.page, origin: action.from, to: action.to } } };
+    case 'marked':
+      return { ...state, mark: action.mark, tool: state.tool.kind === 'mark' ? BROWSE : state.tool };
     case 'fixedHere':
       return { ...state, fixedHere: { statblockId: action.statblockId, key: action.key } };
     case 'turned':
@@ -232,6 +245,8 @@ export function viewerReducer(state: ViewerState, action: ViewerAction): ViewerS
       return state.card === action.card ? state : { ...state, card: action.card };
     case 'cancel':
       if (state.edit) return { ...state, edit: null };
+      if (state.tool.kind === 'mark') return { ...state, tool: BROWSE };
+      if (state.mark) return { ...state, mark: null };
       if (state.tool.kind !== 'browse' && state.tool.drag) return { ...state, tool: { ...state.tool, drag: null } };
       if (state.tool.kind === 'browse' && state.card) return { ...state, card: null };
       if (state.tool.kind === 'box' || state.tool.kind === 'point' || (state.tool.kind === 'crop' && state.tool.for.kind === 'art')) return { ...state, tool: restingTool(state.mode) };

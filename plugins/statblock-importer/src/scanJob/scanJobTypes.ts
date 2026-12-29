@@ -26,6 +26,10 @@ export interface ReadStatblock {
   readonly templateId?: string;
   /** Where each value was read on the page; none in a reading made before they were kept. */
   readonly regions?: FieldRegions;
+  /** The same on its further pages, by zero-based page; none for a statblock on one page. */
+  readonly regionsBeyond?: Readonly<Record<number, FieldRegions>>;
+  /** The printed value each of the token's numbers was read from, by the number's key (`ownSchema/tokenFields`); none where the Book is read into a vault's template. */
+  readonly tokenSources?: Readonly<Record<string, string>>;
   /** The kind of statblock it was read as, which the book sets alike: one answer about a field holds for every statblock of its kind. None from a reader that tells no kinds. */
   readonly kind?: string;
 }

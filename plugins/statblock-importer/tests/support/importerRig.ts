@@ -14,7 +14,7 @@ import type { BookStore } from '../../src/store/bookStore';
 import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
 import type { WorkerRequest } from '../../src/worker/protocol';
 import { memoryApp } from '../scanJob/scanFixtures';
-import { fakeReader, fakeTextReader, memoryLastSystem, TEXTS } from '../scanJob/scanJobFixtures';
+import { fakeReader, fakeTextReader, TEXTS } from '../scanJob/scanJobFixtures';
 import { info } from './jobFixtures';
 
 // The importer as `main.ts` puts it together, over a vault of PDFs whose bytes are their hashes, for the generated
@@ -99,7 +99,7 @@ export interface ImporterRig {
 /** The importer's parts over `parts`, wired as `main.ts` wires them; the sync is not started. */
 export function importerRig({ app, store, workers, vault, atlas, stampOf }: RigParts): ImporterRig {
   const sessions = new BookSessions({
-    app, workers, readers: () => ({ scan: fakeReader([]), text: fakeTextReader([]) }), books: store, atlas, stampOf, unopened: () => undefined, ...TEXTS, lastSystem: memoryLastSystem(),
+    app, workers, readers: () => ({ scan: fakeReader([]), text: fakeTextReader([]) }), books: store, atlas, stampOf, unopened: () => undefined, ...TEXTS,
   });
   const covers = new Covers(store.covers);
   const library = new BookLibrary({ books: store, covers, sessions, vault: () => vault, coverOf: async (_sha256, data) => data });

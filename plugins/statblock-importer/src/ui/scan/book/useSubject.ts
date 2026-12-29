@@ -10,5 +10,5 @@ export function useSubject(viewer: ViewerState): Subject | null {
   const pageCount = usePageCount();
   const draft = useDraft();
   const { asked, items } = useChecks();
-  return subjectOf({ viewer, shownId: statblocksInView(draft.statblocks, viewer, pageCount).shown?.id ?? null, asked, items });
+  return subjectOf({ viewer, shownId: statblocksInView(draft.statblocks, viewer, pageCount).shown?.id ?? null, asked, items, own: draft.schema !== undefined });
 }

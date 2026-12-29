@@ -70,6 +70,19 @@ export function pairValue(pairs: FieldValue | undefined, slotKey: string | undef
   return (findPair(list, slotKey) ?? findPair(list, slotLabel))?.value;
 }
 
+/**
+ * A pairs value with the number of one slot set, or taken out (`next` undefined), in the shape it had: a record stays one,
+ * and a list stays a list of one-key records. Undefined where nothing is left. The slot is found as `pairValue` finds it.
+ */
+export function withPairValue(pairs: FieldValue | undefined, slotKey: string, slotLabel: string, next: FieldValue | undefined): FieldValue | undefined {
+  const list = normalisePairs(pairs);
+  const held = findPair(list, slotKey) ?? findPair(list, slotLabel);
+  const kept = list.flatMap((pair) => (pair !== held ? [pair] : next === undefined ? [] : [{ key: pair.key, value: next }]));
+  if (!held && next !== undefined) kept.push({ key: slotKey, value: next });
+  if (kept.length === 0) return undefined;
+  return Array.isArray(pairs) ? kept.map((pair) => ({ [pair.key]: pair.value })) : Object.fromEntries(kept.map((pair) => [pair.key, pair.value]));
+}
+
 const FIRST_LETTER = /^\p{Ll}/u;
 
 /** A pair's name as a statblock writes it: "dex" reads "Dex". */

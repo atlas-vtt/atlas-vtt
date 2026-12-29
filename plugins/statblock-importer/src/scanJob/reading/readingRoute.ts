@@ -1,3 +1,4 @@
+import type { OwnReading } from '../../ownSchema/bookSchemaRecord';
 import type { PdfDocInfo } from '../../source/pdfTypes';
 import { plainDoubt } from '../doubtKind';
 import type { OcrTextJson } from '../../textReader/ocr/ocrText';
@@ -60,13 +61,13 @@ export interface RoutedReader {
   readonly partial: Pick<ReadingOutcome, 'reader' | 'template'>;
   /**
    * Reads the Book through, or on from `from`, the text reader into the templates `only` names (the scan reader knows
-   * one); stopping (`signal`) resolves with what was read up to then.
+   * one, and `own` reads a Book no profile knows by what it prints); stopping (`signal`) resolves with what was read up to then.
    */
-  read(...args: [...Parameters<StatblockReaders['scan']['read']>, only: ReadInto]): Promise<ReadingOutcome>;
+  read(...args: [...Parameters<StatblockReaders['scan']['read']>, only: ReadInto, own?: OwnReading | null]): Promise<ReadingOutcome>;
   /** Reads a box drawn by hand on a Book whose notes name `bookTemplate` (`null`: a template still to be made). */
   readBox(...args: [...Parameters<StatblockReaders['scan']['readBox']>, bookTemplate: string | null]): Promise<BoxReading>;
   /** One step of teaching the Book by boxes; `null` for a Book of scanned pages that is not recognised (`ScanRecognition`). */
-  readonly teach: ((pages: ReaderPages, teaching: BookTeaching, signal: AbortSignal, only: ReadInto) => Promise<TeachReply>) | null;
+  readonly teach: ((pages: ReaderPages, teaching: BookTeaching, signal: AbortSignal, only: ReadInto, own?: OwnReading | null) => Promise<TeachReply>) | null;
 }
 
 const NOT_READ: BoxReading = { fields: {}, doubts: [plainDoubt('box-not-read')] };
@@ -75,7 +76,7 @@ const NOT_READ: BoxReading = { fields: {}, doubts: [plainDoubt('box-not-read')] 
  * The scan reader's reading, else, where it finds no statblock, the recognised pages read by the text reader; a
  * recognition stopped with the reading leaves it to go on from, one that failed fails it.
  */
-async function readScanned(scan: ScanStatblockReader, text: TextStatblockReader, recognition: ScanRecognition | null, ...[pages, signal, progress, from, only]: Parameters<RoutedReader['read']>): Promise<ReadingOutcome> {
+async function readScanned(scan: ScanStatblockReader, text: TextStatblockReader, recognition: ScanRecognition | null, ...[pages, signal, progress, from, only, own]: Parameters<RoutedReader['read']>): Promise<ReadingOutcome> {
   const scanned = await scan.read(pages, signal, progress, from);
   if (!recognition || !scanned.complete || scanned.statblocks.length > 0) return scanned;
   const stop = (): void => recognition.stop();
@@ -84,7 +85,7 @@ async function readScanned(scan: ScanStatblockReader, text: TextStatblockReader,
     const ocr = await recognition.start((page, width) => pages.renderGray(page, width));
     if (!ocr && signal.aborted) return { ...scanned, complete: false };
     if (!ocr) throw new Error(NOT_RECOGNISED);
-    return (await text.read(pages, signal, progress, only, ocr)) ?? scanned;
+    return (await text.read(pages, signal, progress, only, ocr, own)) ?? scanned;
   } finally {
     signal.removeEventListener('abort', stop);
   }
@@ -100,9 +101,9 @@ export function routedReader(route: 'scan' | 'text', { scan, text }: StatblockRe
       partial,
       read: (...args) => readScanned(scan, text, recognition, ...args),
       readBox: (pages, page, rect, signal) => scan.readBox(pages, page, rect, signal),
-      teach: recognition && ((pages, teaching, signal, only) => {
+      teach: recognition && ((pages, teaching, signal, only, own) => {
         const ocr = recognition.json();
-        return ocr ? text.teach(pages, teaching, signal, only, ocr) : Promise.reject(new Error(NOT_RECOGNISED));
+        return ocr ? text.teach(pages, teaching, signal, only, ocr, own) : Promise.reject(new Error(NOT_RECOGNISED));
       }),
     };
   }
@@ -111,11 +112,11 @@ export function routedReader(route: 'scan' | 'text', { scan, text }: StatblockRe
   return {
     stamps: [{ reader: 'text', version: text.version }, partial.reader],
     partial,
-    async read(pages, signal, progress, from, only) {
+    async read(pages, signal, progress, from, only, own) {
       if (from) return handOn(pages, signal, progress, from);
-      return (await text.read(pages, signal, progress, only)) ?? handOn(pages, signal, progress, null);
+      return (await text.read(pages, signal, progress, only, null, own)) ?? handOn(pages, signal, progress, null);
     },
     readBox: (pages, page, rect, signal, bookTemplate) => (bookTemplate === scan.template ? scan.readBox(pages, page, rect, signal) : Promise.resolve(NOT_READ)),
-    teach: (pages, teaching, signal, only) => text.teach(pages, teaching, signal, only),
+    teach: (pages, teaching, signal, only, own) => text.teach(pages, teaching, signal, only, null, own),
   };
 }

@@ -2,13 +2,11 @@ import type { StoreApi } from 'zustand/vanilla';
 import { bookTag } from './bookTag';
 import type { Atlas } from '../../atlas/atlas';
 import type { NoteVault } from '../noteWriter';
-import { kindTemplatesOf } from '../kindTemplates';
-import { templateFor } from '../scanCreate';
-import { bookStatblocks, type BookTemplate, type BoxUnderWay, type CreateMode, type ExtractionState } from '../../extract/extractionState';
+import { bookStatblocks, type BoxUnderWay, type CreateMode, type ExtractionState } from '../../extract/extractionState';
 import type { BoxReading } from '../reading/statblockReader';
 import { plainDoubt } from '../doubtKind';
 import type { DraftPdf } from '../../book/pdfRecord';
-import { draftOf, readStatblocks, type BookDraft, type Crop } from './bookDraft';
+import { draftOf, type BookDraft, type Crop } from './bookDraft';
 import type { PlanNames } from './bookPlan';
 import { messageOf, saveBook, type BookSaveInput } from './bookSave';
 import type { Autosave } from '../../store/autosave';
@@ -16,6 +14,7 @@ import { draftReducer, QUIET_ACTIONS, type DraftAction } from './draftReducer';
 import { lookExisting } from './existingLookup';
 import { ImportJournal, wroteAnything } from './importJournal';
 import { endedImport, undoImport } from './importUndo';
+import { draftTemplates } from './draftTemplates';
 import type { ExistingAnswer, Matches } from './existingMatches';
 import { leaveOut } from './linkExisting';
 import { withoutStrays } from './importRecord';
@@ -37,6 +36,8 @@ export interface ScanBookDeps {
   readonly vault: () => NoteVault;
   /** The square of a page as a PNG; `side` caps the rendered square in pixels for Atlas tokens. */
   readonly picture: (crop: Crop, side?: number) => Promise<ArrayBuffer>;
+  /** The parts of a printed statblock as one picture; absent where a book has none. */
+  readonly print?: (parts: readonly Crop[]) => Promise<ArrayBuffer>;
   /** Opens helper PDF workers while a batch of token pictures renders across `pagesNeeded` distinct pages. */
   readonly withPictureHelpers?: <T>(pagesNeeded: number, use: () => Promise<T>) => Promise<T>;
   /** A picture of the vault, by its path, as Atlas's library takes it. */
@@ -81,9 +82,9 @@ export class ScanBook {
 
   /** Opens the book on what was read, with the template chosen for it and its folder. */
   open(mode: CreateMode): void {
-    const { statblocks, templateId, folder, templates } = this.state;
+    const { statblocks, templateId, folder, templates, schema } = this.state;
     if (this.closed || !templates) return;
-    const draft = draftOf(this.deps.pdf, statblocks, { templateId, createMode: mode, folder });
+    const draft = draftOf(this.deps.pdf, statblocks, { templateId, createMode: mode, folder }, schema);
     this.deps.store.setState({ draft, step: 'book', saving: { kind: 'idle' }, undone: null, summary: null });
     this.refit();
     this.deps.autosave.schedule(draft);
@@ -94,10 +95,7 @@ export class ScanBook {
     const { draft, templates, fits } = this.state;
     if (!draft || !templates) return;
     try {
-      const { unnamed } = this.deps.names;
-      const template: BookTemplate = templateFor({ statblocks: bookStatblocks(this.state), templates, fits, templateId: draft.templateId, mode: draft.createMode, fileName: this.deps.pdf.fileName, unnamed });
-      const kindTemplates = kindTemplatesOf(readStatblocks(draft), templates, draft.createMode, unnamed, template.made ? [template.template] : []);
-      this.deps.store.setState({ template, kindTemplates });
+      this.deps.store.setState(draftTemplates(draft, bookStatblocks(this.state), templates, fits, this.deps.names.unnamed));
     } catch (error: unknown) {
       // Without a template the book cannot be saved; the book says why.
       this.deps.store.setState({ template: null, saving: { kind: 'failed', message: messageOf(error) } });
@@ -112,7 +110,7 @@ export class ScanBook {
     if (next === draft) return;
     // What the last undo did is said until the book is changed again.
     this.deps.store.setState(this.state.undone && !QUIET_ACTIONS.has(action.type) ? { draft: next, undone: null } : { draft: next });
-    if (action.type === 'chooseSystem' || action.type === 'chooseMode' || action.type === 'chooseTemplate') this.refit();
+    if (action.type === 'chooseSystem' || action.type === 'chooseMode' || action.type === 'chooseTemplate' || next.schema !== draft.schema) this.refit();
     this.deps.autosave.schedule(next);
   }
 
@@ -204,7 +202,7 @@ export class ScanBook {
       enteredSave = true;
       const result = await saveBook({
         vault: journal.vault(vault), draft, ...templates,
-        picture: this.deps.picture, vaultPicture: this.deps.vaultPicture, withPictureHelpers: this.deps.withPictureHelpers,
+        picture: this.deps.picture, ...(this.deps.print ? { print: this.deps.print } : {}), vaultPicture: this.deps.vaultPicture, withPictureHelpers: this.deps.withPictureHelpers,
         names: this.deps.names,
         options: { pause: this.deps.pause, signal, onProgress: (done, total) => this.deps.store.setState({ saving: { kind: 'saving', done, total }, undone: null }) },
         tokens: journal.tokens(tokens), libraryNow: listed?.byId ?? null, knownByCollection: listed?.collectionIds,

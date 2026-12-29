@@ -11,7 +11,7 @@ import { statblockName } from '../../../scanJob/scanJobTypes';
 import { usePageCount } from '../../panel/PanelContext';
 import { shownPages } from '../../read/pageView';
 import { placed, type PageSize } from '../../read/placed';
-import { useBookWork, useExtractionState, useTeaches } from '../useExtraction';
+import { useBookWork, useExtractionState, useOwnPrint, useTeaches } from '../useExtraction';
 import { useBookView } from './BookContext';
 import { FrameActions } from './FrameActions';
 import { FrameGrips } from './FrameGrips';
@@ -35,6 +35,7 @@ function BoxArt({ art }: { art: DraftArt }): React.JSX.Element {
 export function StatblockBox({ part, page }: { part: StatblockPart; page: PageSize }): React.JSX.Element {
   const work = useBookWork();
   const teaches = useTeaches();
+  const own = useOwnPrint();
   const { viewer, dispatch } = useBookView();
   const pages = shownPages(viewer, usePageCount());
   const { statblock, main, at } = part;
@@ -58,12 +59,13 @@ export function StatblockBox({ part, page }: { part: StatblockPart; page: PageSi
       data-hovered={viewer.hovered === id || undefined}
       data-shown={shown || undefined}
       data-picked={picked || undefined}
+      data-words={own || undefined}
       data-art={art ? true : undefined}
       onPointerEnter={() => dispatch({ type: 'hover', id })}
       onPointerLeave={() => dispatch({ type: 'hover', id: null })}
       onContextMenu={openMenu}
     >
-      <button type="button" className="asi-book-box__pick" aria-pressed={shown} aria-label={name} onClick={() => dispatch({ type: 'select', id })} />
+      <button type="button" className="asi-book-box__pick" data-statblock={id} aria-pressed={shown} aria-label={name} onClick={() => dispatch({ type: 'select', id })} />
       {main && (
         <button type="button" className="asi-book-box__tick" aria-pressed={statblock.included} aria-label={t('book.box.keep', { name })} onClick={() => work.book.edit({ type: 'toggle', id })}>
           {statblock.included && <Check aria-hidden />}
@@ -84,7 +86,7 @@ export function StatblockBox({ part, page }: { part: StatblockPart; page: PageSi
       {part.number !== null && <span className="asi-book-box__part" aria-hidden="true">{part.number}</span>}
       {/* The pages of a scanned book are read one box at a time: only a frame of one box is read anew as it is moved. */}
       {picked && (teaches || parts.length === 1) && <FrameGrips of={of} page={part.page} rect={part.rect} size={page} />}
-      {picked && !held && at === parts.findLastIndex((each) => pages.includes(each.page)) && <FrameActions statblock={statblock} name={name} low={rect[3] / Math.max(1, page.height)} across={(rect[0] + rect[2]) / 2 / Math.max(1, page.width)} />}
+      {picked && !held && viewer.mark === null && at === parts.findLastIndex((each) => pages.includes(each.page)) && <FrameActions statblock={statblock} name={name} low={rect[3] / Math.max(1, page.height)} across={(rect[0] + rect[2]) / 2 / Math.max(1, page.width)} />}
     </div>
   );
 }

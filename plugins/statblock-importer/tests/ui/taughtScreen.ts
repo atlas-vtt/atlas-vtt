@@ -8,7 +8,8 @@ import type { StatblockSheetProps, TokenLibrary } from '../../src/atlas/atlasLib
 import type { Rect } from '../../src/geometry/rect';
 import type { ImporterSettings } from '../../src/plugin/importerSettings';
 import { draftOf, type BookDraft, type DraftStatblock } from '../../src/scanJob/book/bookDraft';
-import type { BoxReading } from '../../src/scanJob/reading/statblockReader';
+import type { BoxReading, TextStatblockReader } from '../../src/scanJob/reading/statblockReader';
+import type { LayerLine } from '../../src/scan/scanTypes';
 import type { ReadStatblock } from '../../src/scanJob/scanJobTypes';
 import type { Extraction } from '../../src/extract/Extraction';
 import type { BookTeaching } from '../../src/teach/bookTeaching';
@@ -53,6 +54,15 @@ export interface TaughtScreenOptions {
   readonly atlas?: Partial<Atlas>;
   readonly library?: { readonly tokens: TokenLibrary; readonly collectionId: string };
   readonly templateId?: string | null;
+  /** The book itself, in place of `found`, `reading` and `templateId`. */
+  readonly book?: ScreenBook;
+}
+
+/** A book to open the screen on: its draft, a step of its teaching, and the lines of its pages. */
+export interface ScreenBook {
+  readonly draft: BookDraft;
+  readonly teach: TextStatblockReader['teach'];
+  readonly lines?: (page: number) => readonly LayerLine[];
 }
 
 export interface TaughtScreen {
@@ -99,8 +109,8 @@ function standInLayout(): void {
   Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', { configurable: true, value: () => undefined });
 }
 
-export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) => read(`statblock-${at}`, { parts: [{ page: piece.page, rect: piece.rect }] }, { name: piece.name, hp: piece.hp })), reading = taught, scanned, atlas: parts = {}, library, templateId = null }: TaughtScreenOptions = {}): Promise<TaughtScreen> {
-  const initial = { ...draftOf(bookPdf(SHA, 'Bestiary.pdf', PAGES), found, { templateId, createMode: 'with', folder: 'Bestiary' }), collectionId: library?.collectionId ?? null };
+export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) => read(`statblock-${at}`, { parts: [{ page: piece.page, rect: piece.rect }] }, { name: piece.name, hp: piece.hp })), reading = taught, scanned, atlas: parts = {}, library, templateId = null, book }: TaughtScreenOptions = {}): Promise<TaughtScreen> {
+  const initial = { ...(book?.draft ?? draftOf(bookPdf(SHA, 'Bestiary.pdf', PAGES), found, { templateId, createMode: 'with', folder: 'Bestiary' })), collectionId: library?.collectionId ?? null };
   const worker = { teach: new LateAnswers(), words: new LateAnswers() };
   let last: StatblockSheetProps | null = null;
   const draw = (element: HTMLElement, props: StatblockSheetProps): void => {
@@ -114,14 +124,15 @@ export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) =>
       return { update: (next) => draw(element, next), destroy: () => element.replaceChildren() };
     },
   };
+  const step: TextStatblockReader['teach'] = book?.teach ?? ((_pages, teaching) => Promise.resolve(reading(teaching)));
   const answers = scanned
     ? { box: (at: number, rect: Rect) => worker.teach.give(() => scanned(at, rect)) }
-    : { teach: (_pages: unknown, teaching: BookTeaching) => worker.teach.give(() => reading(teaching)) };
+    : { teach: async (...asked: Parameters<typeof step>) => await worker.teach.give(() => step(...asked)) };
   const { job, vault, books } = makeJob([], PAGES, { draft: initial, sha256: SHA, atlas, ...answers });
   Reflect.set(job.document, 'pageSize', () => PAGE);
   // No page is ever drawn: jsdom has no canvas to draw it on.
   Reflect.set(job.document, 'pageImage', () => new Promise(() => undefined));
-  Reflect.set(job.document, 'pageText', () => worker.words.give(() => []));
+  Reflect.set(job.document, 'pageText', (at: number) => worker.words.give(() => book?.lines?.(at) ?? []));
   const extraction = job.extract();
   const keys = new ScanKeys();
   let viewer = initialViewer(page, 'spread');
@@ -194,8 +205,7 @@ export async function taughtScreen({ page = 1, found = PIECES.map((piece, at) =>
     change,
     over: (target) => act(() => { target?.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })); }),
     drag: async (at, [x0, y0, x1, y1], shift = false) => {
-      const side = shownPages(viewer, PAGES).indexOf(at) === 0 ? 'left' : 'right';
-      const sheet = shownPages(viewer, PAGES).includes(at) ? host.querySelector(`.asi-book-slot[data-side="${side}"] .asi-book-page`) : null;
+      const sheet = host.querySelectorAll('.asi-book-page')[shownPages(viewer, PAGES).indexOf(at)];
       if (!sheet) throw new Error(`Page ${at} is not in view.`);
       pointer(sheet, 'pointerdown', x0, y0, shift);
       pointer(sheet, 'pointermove', x1, y1, shift);

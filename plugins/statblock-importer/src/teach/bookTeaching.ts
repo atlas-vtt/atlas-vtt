@@ -1,4 +1,5 @@
 import type { BoxAnswer, BoxedStatblock, BoxPart } from '../textReader/teach/boxes/boxTypes';
+import { withCorrectionIn, type BookCorrection } from '../ownSchema/bookCorrection';
 import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
 import type { Pin } from '../scanJob/book/teachMerge';
 import { sameFrame, sameGround } from '../scanJob/book/ground';
@@ -18,6 +19,8 @@ export interface BookTeaching {
   readonly answers: readonly BoxAnswer[];
   /** Absent in a record kept before values could be fixed: none were. */
   readonly fixes?: readonly FieldFix[];
+  /** What the user said of words on the page of a Book read by its own print, which is not taught by fixes; absent where nothing. */
+  readonly corrections?: readonly BookCorrection[];
 }
 
 export const NO_TEACHING: BookTeaching = { version: 1, boxes: [], answers: [] };
@@ -61,8 +64,8 @@ export function withFrame(teaching: BookTeaching, was: BoxedStatblock | null, to
   const at = teaching.boxes.findIndex(earlier);
   const boxes = teaching.boxes.flatMap((each, index) => (index === at ? [to] : earlier(each) ? [] : [each]));
   const answers = teaching.answers.filter((answer) => !sameGround(confirmedBy(answer) ?? answer.candidate, to) && !(was && sameFrame(confirmedBy(answer) ?? answer.candidate, was)));
-  const fixes = teaching.fixes?.map((fix) => (was !== null && !sameStatblock(fix.statblock, to) && sameFrame(fix.statblock, was) ? { ...fix, statblock: to } : fix));
-  return { ...teaching, boxes: at < 0 ? [...boxes, to] : boxes, answers, ...(fixes ? { fixes } : {}) };
+  const onIt = <T extends { readonly statblock: BoxedStatblock }>(each: T): T => (was !== null && !sameStatblock(each.statblock, to) && sameFrame(each.statblock, was) ? { ...each, statblock: to } : each);
+  return { ...teaching, boxes: at < 0 ? [...boxes, to] : boxes, answers, ...(teaching.fixes ? { fixes: teaching.fixes.map(onIt) } : {}), ...(teaching.corrections ? { corrections: teaching.corrections.map(onIt) } : {}) };
 }
 
 /** The record without the statblock framed as `was`: its boxes and the answers that confirmed it; what its fixes taught of the others stays. */
@@ -74,6 +77,17 @@ export function withoutFrame(teaching: BookTeaching, was: BoxedStatblock): BookT
   });
   const same = boxes.length === teaching.boxes.length && answers.length === teaching.answers.length;
   return same ? teaching : { ...teaching, boxes, answers };
+}
+
+/** The correction kept in place of an earlier one it takes back (`withCorrectionIn`), and last. */
+export function withCorrection(teaching: BookTeaching, correction: BookCorrection): BookTeaching {
+  return { ...teaching, corrections: withCorrectionIn(teaching.corrections ?? [], correction) };
+}
+
+/** The record without `correction`: it is taken back. */
+export function withoutCorrection(teaching: BookTeaching, correction: BookCorrection): BookTeaching {
+  const corrections = (teaching.corrections ?? []).filter((each) => each !== correction);
+  return corrections.length === (teaching.corrections?.length ?? 0) ? teaching : { ...teaching, corrections };
 }
 
 /** The answer kept in place of any earlier one about the same candidate. */
@@ -105,9 +119,9 @@ export function withoutFixes(teaching: BookTeaching, drop: (fix: FieldFix) => bo
   return kept.length === fixes.length ? teaching : { ...teaching, fixes: kept };
 }
 
-/** Nothing is taught: no box, no answer, no fix. */
+/** Nothing is taught: no box, no answer, no fix, no correction. */
 export function nothingTaught(teaching: BookTeaching): boolean {
-  return teaching.boxes.length + teaching.answers.length + (teaching.fixes?.length ?? 0) === 0;
+  return teaching.boxes.length + teaching.answers.length + (teaching.fixes?.length ?? 0) + (teaching.corrections?.length ?? 0) === 0;
 }
 
 /** The values the user confirmed, which a new reading keeps as they are. */

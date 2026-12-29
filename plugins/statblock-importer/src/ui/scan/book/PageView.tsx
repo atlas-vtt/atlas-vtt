@@ -5,7 +5,7 @@ import { pointIn, rectFrom, squareFrom, type PagePoint } from '../../../read/spr
 import { BitmapCanvas } from '../../common/BitmapCanvas';
 import { Skeleton } from '../../common/primitives';
 import { useBookSession } from '../../panel/PanelContext';
-import { useExtractionState } from '../useExtraction';
+import { useExtractionState, useOwnPrint } from '../useExtraction';
 import { useBookView, useDraft } from './BookContext';
 import { useFieldHighlight } from './fieldHighlight';
 import { ArtMark, BoxPreview, CropPreview, FieldHighlight, ReadingBox, SquareDim, TokenBox } from './PageOverlays';
@@ -19,6 +19,7 @@ import { usePageWords } from './wordCache';
 import { rectArea, type Rect } from '../../../geometry/rect';
 import { partsOn } from '../../../scanJob/book/statblockParts';
 import { TeachOverlay } from './TeachOverlay';
+import { useMarking } from './useMarking';
 import type { PageSlot } from '../../read/SpreadView';
 import { usePageRender } from '../../read/useScanRender';
 
@@ -32,7 +33,8 @@ const grown = (rect: Rect): Rect => [rect[0] - POINT_REACH, rect[1] - POINT_REAC
  * the statblocks' boxes (each part of one set in several numbered), their art, the boxes still being
  * read and what teaching the book asks about, or the tokens. While a square or a box is to be drawn, a drag
  * on the page draws it; while a value is pointed at, a drag takes the words it touches; while a square is drawn, moved or resized, all of the spread but the
- * square is dimmed.
+ * square is dimmed. On a book read by its own print a drag over a statblock's words marks them, for the user to say what
+ * they are (`useMarking`).
  */
 export function PageView({ page, width, height, scale, base, deferRenderMs = 0, slotFallback, onEmptyPress }: PageSlot): React.JSX.Element {
   const job = useBookSession();
@@ -47,8 +49,10 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
   const drawing = tool.kind !== 'browse';
   const drag = tool.kind !== 'browse' && tool.drag?.page === page ? tool.drag : null;
   // A statblock's box and a pointing are as the user draws them; art and tokens are square.
-  const shape = tool.kind === 'box' || tool.kind === 'point' ? rectFrom : squareFrom;
-  const words = usePageWords(wordCache, page, tool.kind === 'point');
+  const shape = tool.kind === 'crop' ? squareFrom : rectFrom;
+  const own = useOwnPrint() && viewer.mode === 'statblocks';
+  const words = usePageWords(wordCache, page, own || tool.kind === 'point');
+  const marks = useMarking({ page, size, words, at: (event) => pointAt(event) });
   const pointedStatblock = tool.kind === 'point' ? draft.statblocks.find((each) => each.id === tool.statblockId) ?? null : null;
   const label = useTemplateFields(pointedStatblock).find((field) => tool.kind === 'point' && field.key === tool.key)?.label;
   const pointed = drag && tool.kind === 'point' ? withoutLabel(pointedWords(words ?? [], page, grown(rectFrom(drag.origin, drag.to, size))), page, label) : null;
@@ -60,6 +64,10 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
   const finish = (event: React.PointerEvent): void => {
     if (!drag) return;
     const rect = shape(drag.origin, pointAt(event), size);
+    if (tool.kind === 'mark') {
+      marks.end(rect);
+      return;
+    }
     if (tool.kind === 'point') {
       point(tool.statblockId, tool.key, pointedWords(words ?? [], page, grown(rect)), rect);
       return;
@@ -101,6 +109,7 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         if (!drawing) {
+          if (own) marks.press(event);
           if (event.target === event.currentTarget) onEmptyPress(event);
           return;
         }
@@ -110,9 +119,16 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
       }}
       onPointerMove={(event) => {
         if (drag) dispatch({ type: 'dragMove', at: pointAt(event) });
+        else marks.move(event);
       }}
-      onPointerUp={finish}
-      onPointerCancel={() => dispatch({ type: 'cancel' })}
+      onPointerUp={(event) => {
+        marks.release();
+        finish(event);
+      }}
+      onPointerCancel={() => {
+        marks.release();
+        dispatch({ type: 'cancel' });
+      }}
     >
       {!bitmap && <Skeleton className="asi-book-page__placeholder" live />}
       <BitmapCanvas bitmap={bitmap} className="asi-book-page__canvas asi-region__canvas" label={t('book.pageLabel', { page: page + 1 })} />
@@ -124,6 +140,7 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
       <TeachOverlay page={page} size={size} />
       {drag && tool.kind === 'box' && <BoxPreview rect={rectFrom(drag.origin, drag.to, size)} page={size} />}
       {drag && pointed && <PointPreview drag={rectFrom(drag.origin, drag.to, size)} pointed={pointed} text={chip} page={size} />}
+      {marks.overlay}
       <SquareDim rect={square} active={squareInSpread} page={size} />
       {cropping && <CropPreview rect={cropping} page={size} />}
     </div>

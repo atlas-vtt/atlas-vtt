@@ -8,7 +8,7 @@ import type { PdfDocInfo } from '../../src/source/pdfTypes';
 import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
 import { info, SHA } from '../support/jobFixtures';
 import { fiveE, memoryAdapter, memoryApp, statblock } from './scanFixtures';
-import { fakeClient, fakeReader, memoryLastSystem, fakeTextReader, atlasSource, makeExtraction, scanInfo, settled, storeOn, TEXTS, type FakeClient, type ReaderLog } from './scanJobFixtures';
+import { fakeClient, fakeReader, fakeTextReader, atlasSource, makeExtraction, scanInfo, settled, storeOn, TEXTS, type FakeClient, type ReaderLog } from './scanJobFixtures';
 
 const FIVE_E = 'builtin:5e-2024-monster';
 
@@ -19,21 +19,19 @@ beforeAll(() => {
 describe('a book\'s extraction', () => {
   const book = [fiveE(1, 'Aboleth', {}, ['CHA:doubtful']), fiveE(3, 'Goblin'), fiveE(5, 'Ogre', {}, ['hp-unchecked', 'name-unverified'])];
 
-  it('reads the book for the game system chosen, keeps the choice, and opens the book with no statblock ticked and kept as a draft', async () => {
-    const lastSystem = memoryLastSystem();
-    const { extraction, drafts, books } = makeExtraction(book, 8, { lastSystem });
+  it('reads the book without asking for a game system, and opens it with no statblock ticked and kept as a draft', async () => {
+    const { extraction, drafts } = makeExtraction(book, 8);
     const seen: string[] = [];
     extraction.store.subscribe((state) => {
       if (state.phase.kind === 'reading') seen.push(`${state.phase.page}/${state.phase.total}:${state.statblocks.length}`);
     });
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     const fitted = await settled(extraction, (state) => state.step === 'book');
     expect(seen).toContain('2/8:1');
     expect(seen.at(-1)).toBe('8/8:3');
     expect(fitted.phase).toEqual({ kind: 'read' });
     expect(fitted.folder).toBe('Deep Dwellers');
     expect(fitted.templateId).toBe(FIVE_E);
-    expect([books.entry(SHA)?.system, lastSystem.get()]).toEqual([{ kind: 'template', templateId: FIVE_E }, { kind: 'template', templateId: FIVE_E }]);
     expect(fitted.fits[0]).toMatchObject({ templateId: FIVE_E, share: 1 });
     const opened = extraction.store.getState();
     expect(opened.draft).toMatchObject({ templateId: FIVE_E, createMode: 'extended', folder: 'Deep Dwellers', tokens: [], saved: [] });
@@ -48,7 +46,7 @@ describe('a book\'s extraction', () => {
     const builtIn = templatesFrom([]).find((template) => template.id === FIVE_E);
     const otherBook = JSON.stringify({ ...builtIn?.raw, id: 'other-book-5q0fqc' });
     const { extraction } = makeExtraction(book, 8, { files: { 'atlas-vtt/statblock-templates/Other book.atlastemplate': otherBook } });
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     const fitted = await settled(extraction, (state) => state.step === 'book');
     expect(fitted.fits.slice(0, 2).map((fit) => [fit.templateId, fit.share])).toEqual([[FIVE_E, 1], ['other-book-5q0fqc', 1]]);
     expect(fitted.templateId).toBe(FIVE_E);
@@ -57,7 +55,7 @@ describe('a book\'s extraction', () => {
   it('fits the book\'s template to its main kind of statblock, and keeps the template another kind was read into on its statblocks', async () => {
     const other = { ...statblock(7, { name: 'Fog Bank', terrain: 'Marsh', impulses: 'Drift, hide' }), templateId: 'builtin:generic-hazard' };
     const { extraction } = makeExtraction([...book, other], 8);
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     const fitted = await settled(extraction, (state) => state.step === 'book');
     expect(fitted.fits[0]).toMatchObject({ templateId: FIVE_E, share: 1, lacks: [] });
     expect(extraction.store.getState().draft?.statblocks.map((statblock) => statblock.templateId)).toEqual([null, null, null, 'builtin:generic-hazard']);
@@ -66,7 +64,7 @@ describe('a book\'s extraction', () => {
 
   it('takes another game system for a book of scanned pages without reading its pages again, its template made anew', async () => {
     const { extraction, log } = makeExtraction(book, 8);
-    extraction.start({ kind: 'template', templateId: FIVE_E });
+    extraction.goOn();
     await settled(extraction, (state) => state.step === 'book');
     extraction.book.edit({ type: 'setField', id: 'statblock-1', key: 'ac', value: 18 });
     extraction.chooseSystem({ kind: 'template', templateId: 'builtin:cairn-creature' });
@@ -84,7 +82,7 @@ describe('a book\'s extraction', () => {
 
   it('saves the ticked statblocks as notes, keeps its draft as saved, goes back to the book, and undoes exactly what it wrote', async () => {
     const { extraction, vault, drafts } = makeExtraction(book, 8, { files: { 'Deep Dwellers/Goblin.md': 'A note that was there before.' } });
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.step === 'book');
     extraction.book.edit({ type: 'tickAll', included: true });
     extraction.book.edit({ type: 'toggle', id: 'statblock-5' });
@@ -117,8 +115,8 @@ describe('a book\'s extraction', () => {
 
   it('makes a template of the vault for another system, and keeps it after an undo', async () => {
     const ships = [1, 2].map((page) => ({ ...fiveE(page, `Ship ${page}`), fields: { name: `Ship ${page}`, hull: page, crew: '2d6', drives: [{ name: 'Jump', desc: 'Leaves.' }] } }));
-    const { extraction, vault } = makeExtraction(ships, 3);
-    extraction.start({ kind: 'another' });
+    const { extraction, vault } = makeExtraction(ships, 3, { system: { kind: 'another' } });
+    extraction.goOn();
     const fitted = await settled(extraction, (state) => state.step === 'book');
     extraction.book.edit({ type: 'tickAll', included: true });
     expect([fitted.templateId, fitted.draft?.createMode]).toEqual([null, 'new']);
@@ -141,7 +139,7 @@ describe('a book\'s extraction', () => {
       open = resolve;
     });
     const { extraction } = makeExtraction(book, 8, { gate: { page: 4, wait } });
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.statblocks.length === 2);
     extraction.stop();
     expect(extraction.store.getState().phase).toEqual({ kind: 'stopped', page: 5, total: 8 });
@@ -155,7 +153,7 @@ describe('a book\'s extraction', () => {
 
   it('says so when a book holds no statblocks', async () => {
     const { extraction } = makeExtraction([], 4);
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     const state = await settled(extraction, (current) => current.phase.kind === 'read');
     expect([state.step, state.statblocks.length]).toEqual(['reading', 0]);
   });
@@ -180,7 +178,7 @@ describe('the scan jobs of a session', () => {
       readersMade += 1;
       return { scan: reader, text: fakeTextReader([]) };
     };
-    return { jobs: new BookSessions({ app: memoryApp().app, workers, readers, books, atlas: atlasSource(), stampOf: () => null, unopened: (_file, why) => void told.push(why), ...TEXTS, lastSystem: memoryLastSystem() }), made, released, told, readersMade: () => readersMade };
+    return { jobs: new BookSessions({ app: memoryApp().app, workers, readers, books, atlas: atlasSource(), stampOf: () => null, unopened: (_file, why) => void told.push(why), ...TEXTS }), made, released, told, readersMade: () => readersMade };
   }
   const file = (): Promise<ArrayBuffer> => Promise.resolve(new ArrayBuffer(4));
 
@@ -220,7 +218,7 @@ describe('the scan jobs of a session', () => {
       const job = await jobs.probe('Book.pdf', { kind: 'file', name: 'Book.pdf' }, file);
       expect([job?.extractable, released, told]).toEqual([false, [], []]);
       const extraction = job?.extract();
-      extraction?.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+      extraction?.goOn();
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect([extraction?.store.getState().phase.kind, log.reads]).toEqual(['idle', 0]);
     }
@@ -243,9 +241,9 @@ describe('the scan jobs of a session', () => {
     const readers = { scan: fakeReader([], undefined, undefined, logs.scan), text: fakeTextReader([statblock(2, { name: 'Ash Heron' })], logs.text) };
     const readOnce = async (opened: PdfDocInfo): Promise<number | null> => {
       const workers = { create: () => fakeClient(opened).client, release: () => undefined } as unknown as WorkerClients;
-      const jobs = new BookSessions({ app: memoryApp().app, workers, readers: () => readers, books: storeOn(), atlas: atlasSource(), stampOf: () => null, unopened: () => undefined, ...TEXTS, lastSystem: memoryLastSystem() });
+      const jobs = new BookSessions({ app: memoryApp().app, workers, readers: () => readers, books: storeOn(), atlas: atlasSource(), stampOf: () => null, unopened: () => undefined, ...TEXTS });
       const extraction = (await jobs.probe('Book.pdf', { kind: 'file', name: 'Book.pdf' }, file))?.extract();
-      extraction?.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+      extraction?.goOn();
       return extraction ? (await settled(extraction, (state) => state.phase.kind === 'read')).statblocks.length : null;
     };
     expect(await readOnce(info(12))).toBe(1);
@@ -257,7 +255,7 @@ describe('the scan jobs of a session', () => {
   it('open a PDF with a draft on its book, as it was left, without reading the pages again', async () => {
     const books = storeOn();
     const first = makeExtraction([fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')], 12);
-    first.extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    first.extraction.goOn();
     await settled(first.extraction, (state) => state.step === 'book');
     first.extraction.book.edit({ type: 'tickAll', included: true });
     first.extraction.book.edit({ type: 'toggle', id: 'statblock-3' });
@@ -276,7 +274,7 @@ describe('the scan jobs of a session', () => {
     };
     const { jobs } = jobsFor(scanInfo(12), books, reader);
     const extraction = (await jobs.probe('Scan.pdf', { kind: 'vault', path: 'Scan.pdf' }, file))?.extraction;
-    extraction?.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction?.goOn();
     const state = await settled(extraction ?? first.extraction, (current) => current.template !== null);
     expect([state.step, state.phase.kind, reads]).toEqual(['book', 'read', 0]);
     expect(state.draft?.statblocks.map((statblock) => statblock.included)).toEqual([true, false]);

@@ -1,0 +1,90 @@
+import { containsPoint, rectCentre, unionAll, type Rect } from '../../../geometry/rect';
+import type { PrintedPlace, SchemaCorrection } from '../../../bookSchema/schemaTypes';
+import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
+import { boxesOf } from '../../../scanJob/book/ground';
+import { placesAt } from '../../../scanJob/fieldRegions';
+import { pointedWords, type PageWord } from './pointWords';
+
+/**
+ * Words marked on the page of a statblock, by a drag over them or a click on their line of the sheet, for the user to say
+ * what they are. Pure.
+ */
+
+/** What a mark can be said to be. */
+export type MarkKind = 'name' | 'value' | 'entry' | 'joined';
+
+export interface Mark {
+  readonly statblockId: string;
+  readonly page: number;
+  /** Its words' lines on the page. */
+  readonly rects: readonly Rect[];
+}
+
+/** The words of `words` that stand in the statblock, in the page's order. */
+export function wordsInside(words: readonly PageWord[], page: number, statblock: Pick<DraftStatblock, 'page' | 'rect' | 'continuation' | 'furtherParts'>): PageWord[] {
+  const parts = boxesOf(statblock).parts.filter((part) => part.page === page);
+  return words.filter((word) => parts.some((part) => containsPoint(part.rect, ...rectCentre(word.rect))));
+}
+
+const linesOf = (words: readonly PageWord[]): Rect[] => [...Map.groupBy(words, (word) => word.line).values()].flatMap((line) => {
+  const box = unionAll(line.map((word) => word.rect));
+  return box ? [box] : [];
+});
+
+/** What a drag over the statblock marks; `null` where it touches none of its words. */
+export function markOver(words: readonly PageWord[], page: number, statblock: DraftStatblock, drag: Rect): Mark | null {
+  const taken = pointedWords(wordsInside(words, page, statblock), page, drag);
+  return taken.words.length === 0 ? null : { statblockId: statblock.id, page, rects: linesOf(taken.words) };
+}
+
+/** The words a line of the sheet was read from, on the first page in view that holds any; `null` where none does. */
+export function markOfLine(statblock: DraftStatblock, key: string, inView: readonly number[]): Mark | null {
+  for (const page of inView) {
+    const rects = placesAt(statblock, key, page);
+    if (rects) return { statblockId: statblock.id, page, rects };
+  }
+  return null;
+}
+
+/** The words of the page a mark covers. */
+export function markedOn(words: readonly PageWord[], { rects }: Pick<Mark, 'rects'>): PageWord[] {
+  return words.filter((word) => rects.some((rect) => containsPoint(rect, ...rectCentre(word.rect))));
+}
+
+/** A label is a few words: more before a value are a sentence. */
+const LABEL_WORDS = 5;
+const stops = (text: string): boolean => /[.;,]$/.test(text) || /\d/.test(text);
+
+export interface LabelledWords {
+  readonly label: readonly PageWord[];
+  readonly value: readonly PageWord[];
+}
+
+/**
+ * Which of the marked words are the value's label: those before its colon or its first number, else, where the mark is the
+ * value alone, the words beside it on its line back to the last number or stop. `known`: the label the sheet has for them.
+ */
+export function labelIn(marked: readonly PageWord[], around: readonly PageWord[], known: string | null): LabelledWords {
+  const fold = (text: string): string => text.toLowerCase().replace(/[.:]$/, '');
+  const said = (known ?? '').split(/\s+/).filter(Boolean).map(fold);
+  if (said.length > 0 && said.length < marked.length && said.every((word, at) => fold(marked[at]?.text ?? '') === word)) return { label: marked.slice(0, said.length), value: marked.slice(said.length) };
+  const colon = marked.findIndex((word) => word.text.endsWith(':'));
+  const number = marked.findIndex((word) => /\d/.test(word.text));
+  const end = colon >= 0 ? colon + 1 : number;
+  if (end > 0 && end <= LABEL_WORDS && end < marked.length) return { label: marked.slice(0, end), value: marked.slice(end) };
+  const [first] = marked;
+  const line = first ? around.filter((word) => word.line === first.line) : [];
+  const before = first ? line.slice(0, Math.max(0, line.findIndex((word) => word === first))) : [];
+  const from = before.findLastIndex((word) => stops(word.text)) + 1;
+  return { label: before.slice(Math.max(from, before.length - LABEL_WORDS)), value: marked };
+}
+
+export const placeOf = (words: readonly PageWord[], page: number): PrintedPlace => ({ page, rects: linesOf(words) });
+export const textOfWords = (words: readonly PageWord[]): string => words.map((word) => word.text).join(' ').replace(/\s*:$/, '');
+
+/** What the user says of the mark: a value goes with its label, as it stands on the page or as typed. */
+export function correctionFor(kind: MarkKind, mark: Mark, words: LabelledWords, label: string): SchemaCorrection {
+  if (kind !== 'value') return { kind, at: { page: mark.page, rects: mark.rects } };
+  const printed = words.label.length > 0 && label.trim() === textOfWords(words.label);
+  return { kind, at: placeOf(words.value, mark.page), label: printed ? placeOf(words.label, mark.page) : label.trim() };
+}

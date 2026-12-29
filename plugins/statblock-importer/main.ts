@@ -82,7 +82,6 @@ export default class AtlasBooks extends Plugin {
       atlas,
       stampOf: (path) => fileStampOf(this.app, path),
       unopened: (fileName, why) => showNotice(unopenedText(fileName, why)),
-      lastSystem: { get: () => settings.getSnapshot().lastSystem, set: (choice) => settings.setLastSystem(choice) },
       shelf: () => this.shelf,
     };
     // A build that extracts no statblocks has no readers nor recogniser to make, and leaves them and their OCR out of its bundle.

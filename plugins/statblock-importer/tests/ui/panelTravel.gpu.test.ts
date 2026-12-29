@@ -10,7 +10,7 @@ import { PortalRoot } from '../../src/ui/common/PortalRoot';
 import { BookShell } from '../../src/ui/panel/BookShell';
 import { PanelProvider } from '../../src/ui/panel/PanelContext';
 import { ScanKeys } from '../../src/ui/read/scanKeys';
-import { atlasSource, memoryLastSystem, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
+import { atlasSource, storeOn, TEXTS } from '../scanJob/scanJobFixtures';
 import { atlasWith, memoryAdapter, memoryApp, tokenLibrary } from '../scanJob/scanFixtures';
 import { nextFrame, stage, type Stage } from '../support/flightStage';
 import { panelOf } from '../support/panelStandIn';
@@ -77,7 +77,7 @@ async function openRealBook({ rect = { x: 260, y: 120, width: 980, height: 640 }
   const sessions = new BookSessions({
     app: vault.app, workers, ...TEXTS, books: storeOn(memoryAdapter()),
     atlas: atlasSource(atlasWith({ tokens: tokenLibrary() }), { app: vault.app }),
-    stampOf: () => null, unopened: () => undefined, lastSystem: memoryLastSystem(), extracts: false,
+    stampOf: () => null, unopened: () => undefined, extracts: false,
   });
   const job = await sessions.probe('Field Guide.pdf', { kind: 'vault', path: 'Books/Field Guide.pdf' }, () => Promise.resolve(new TextEncoder().encode(sha).buffer as ArrayBuffer), sha);
   if (!job) throw new Error('book did not open');

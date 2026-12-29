@@ -3,13 +3,13 @@ import { usableTemplates, type Atlas, type AtlasAbsence, type AtlasSource } from
 import type { TemplateSummary } from '../../src/atlas/atlasLibrary';
 import { readVaultTemplates, templatesFrom } from '../../src/atlas/vaultTemplates';
 import type { Rect } from '../../src/geometry/rect';
-import { draftPdfOf } from '../../src/book/pdfRecord';
+import { draftPdfOf, type DraftPdf } from '../../src/book/pdfRecord';
 import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { BookReading } from '../../src/scanJob/reading/bookReading';
 import type { KeptReading } from '../../src/scanJob/reading/keptReading';
 import { Extraction, type ExtractionDeps } from '../../src/extract/Extraction';
 import { BookRecognition } from '../../src/scanJob/recognition/bookRecognition';
-import { storedSystem, type LastSystem, type SystemChoice } from '../../src/extract/bookSystem';
+import { storedSystem, type SystemChoice, type SystemMemory } from '../../src/extract/bookSystem';
 import { BookSession } from '../../src/book/BookSession';
 import type { BookFiles } from '../../src/store/bookFiles';
 import { BookStore } from '../../src/store/bookStore';
@@ -206,23 +206,18 @@ export interface ExtractionOptions {
   readonly teach?: TextStatblockReader['teach'];
   /** The plugin's folder as an earlier session left it. */
   readonly disk?: ReturnType<typeof memoryAdapter>;
-  /** The game system the last book was read for. */
-  readonly lastSystem?: LastSystem;
+  /** The game system the user chose for the book. */
+  readonly system?: SystemChoice;
   /** The book's text reader: the book is one with text, read on the text route. */
   readonly text?: TextStatblockReader;
   /** A scanned book whose pages our recogniser reads at once, as blank, and which this step teaches. */
   readonly recognise?: TextStatblockReader['teach'];
 }
 
-/** The game system the last book was read for, kept in memory as the importer's settings keep it. */
-export function memoryLastSystem(start?: SystemChoice): LastSystem {
-  let last = start;
-  return {
-    get: () => last,
-    set: (choice) => {
-      last = choice;
-    },
-  };
+/** The book's game system as its entry keeps it, `own` before the user chooses another. */
+function systemMemory(books: BookStore, pdf: DraftPdf, own: SystemChoice | undefined): SystemMemory {
+  const stored = storedSystem(books, pdf);
+  return { chosen: () => stored.chosen() ?? own, choose: stored.choose };
 }
 
 const SOURCE = { kind: 'vault', path: 'Books/Deep Dwellers.pdf' } as const;
@@ -240,7 +235,7 @@ function blankRecognition(books: BookStore, info: PdfDocInfo): BookRecognition {
 }
 
 /** What an extraction of a book over a vault in memory is made of, whose reader finds the statblocks given on their pages. */
-function extractionParts(statblocks: readonly ReadStatblock[], pages: number, { files = {}, gate, box, atlas = null, draft, kept = null, keepEveryMs, sha256, teach, disk = memoryAdapter(), lastSystem = memoryLastSystem(), text, recognise }: ExtractionOptions): Omit<MadeExtraction, 'extraction'> & { readonly deps: ExtractionDeps } {
+function extractionParts(statblocks: readonly ReadStatblock[], pages: number, { files = {}, gate, box, atlas = null, draft, kept = null, keepEveryMs, sha256, teach, disk = memoryAdapter(), system, text, recognise }: ExtractionOptions): Omit<MadeExtraction, 'extraction'> & { readonly deps: ExtractionDeps } {
   const document = fakeDocument(sha256 ? { ...scanInfo(pages), sha256 } : scanInfo(pages));
   const vault = memoryApp(files);
   const books = storeOn(disk);
@@ -252,7 +247,7 @@ function extractionParts(statblocks: readonly ReadStatblock[], pages: number, { 
   const reading = new BookReading({ reader, files: books.readings, pdf, kept, ...(keepEveryMs === undefined ? {} : { keepEveryMs }) });
   const deps: ExtractionDeps = {
     app: vault.app, document, pdf, reader, reading, extractable: true, draft: draft ?? null, drafts: books.drafts, teachings: books.teachings,
-    atlas: atlasSource(atlas, { app: vault.app }), renderHelpers: 0, ...TEXTS, system: storedSystem(books, pdf, lastSystem),
+    atlas: atlasSource(atlas, { app: vault.app }), renderHelpers: 0, ...TEXTS, system: systemMemory(books, pdf, system),
     bookCollection: () => books.entry(pdf.sha256)?.collectionId ?? null, recognition,
   };
   return { deps, vault, document, books, drafts: books.drafts, readings: books.readings, disk, log };

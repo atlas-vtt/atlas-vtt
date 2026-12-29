@@ -29,7 +29,7 @@ function book(): BookDraft {
 
 function asking(page: number, key: string): { teach: TeachView } {
   const state: TeachState = { phase: { kind: 'asking', question: { kind: 'value', statblock: frame(page), key, why: 'empty', certainty: 0 } }, step: 1, found: 2, toCheck: 2, fixes: [] };
-  return { teach: { state, fixes: [], result: null } };
+  return { teach: { state, fixes: [], corrections: [], result: null } };
 }
 
 function Book(): React.JSX.Element {

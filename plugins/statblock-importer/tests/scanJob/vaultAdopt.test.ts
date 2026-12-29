@@ -158,7 +158,7 @@ describe('a book that reads its notes back', () => {
 describe('a scan extraction\'s book and the vault', () => {
   it('reads back a note its save wrote once the user changes it in the vault, and no other', async () => {
     const { extraction, vault } = makeExtraction([fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')], 8);
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.step === 'book');
     extraction.book.edit({ type: 'tickAll', included: true });
     await extraction.book.save();

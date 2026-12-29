@@ -93,7 +93,7 @@ describe('what can be done with the picked statblock, on a window 1024 pixels wi
 
 describe('the bar while a book is taught', () => {
   it('keeps every control where it is as the book is read again, as values are left to check and as all are checked, in every language', () => {
-    const teach = (kind: 'reading' | 'settled', found: number | null): { readonly teach: TeachView } => ({ teach: { state: { phase: { kind }, step: 1, found, toCheck: 0, unsure: [], fixes: [] }, fixes: [], result: null } });
+    const teach = (kind: 'reading' | 'settled', found: number | null): { readonly teach: TeachView } => ({ teach: { state: { phase: { kind }, step: 1, found, toCheck: 0, unsure: [], fixes: [] }, fixes: [], corrections: [], result: null } });
     for (const language of LANGUAGES) {
       setLocale(language);
       const root = mountSpread(bookOf(fiveE(1, 'Aboleth', {}, ['hp-unchecked'])), 1480);

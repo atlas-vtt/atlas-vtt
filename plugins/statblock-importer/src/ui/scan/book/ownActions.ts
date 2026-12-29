@@ -1,0 +1,116 @@
+import type { FieldValue } from '../../../atlasModel/statblocks/model/templateTypes';
+import type { BookWork } from '../../../book/bookWork';
+import { oneNumber } from '../../../bookSchema/numberText';
+import type { PrintedPlace, SchemaCorrection } from '../../../bookSchema/schemaTypes';
+import { overlapArea } from '../../../geometry/rect';
+import { roleOfKey, TOKEN_FIELDS } from '../../../ownSchema/tokenFields';
+import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
+import { flagsOn, shownDoubts, valueAt } from '../../../scanJob/book/doubts';
+import type { DraftAction } from '../../../scanJob/book/draftReducer';
+import { changedKeys, sameValue } from '../../../scanJob/book/fieldChanges';
+import { boxesOf } from '../../../scanJob/book/ground';
+import type { StatblockFields } from '../../../scanJob/scanJobTypes';
+import { insideStatblock } from './pointWords';
+import { textOf } from './fieldValues';
+import type { FixActions } from './useFixActions';
+import type { ViewerAction } from './viewerState';
+
+/**
+ * What the user does to the statblocks of a Book read by its own print. Words said to be something on the page are taught,
+ * and the statblocks set alike follow; a value typed is that statblock's alone, and so is a number typed for its token.
+ */
+export interface OwnActions extends FixActions {
+  /** Words of the page are what `correction` says. */
+  said(statblock: DraftStatblock, correction: SchemaCorrection): void;
+}
+
+/** A number as a token's field holds it: dice and signs stay as typed. */
+const tokenValue = (text: string): FieldValue => (/^\d{1,6}$/.test(text.trim()) ? Number(text.trim()) : text.trim());
+
+/** The values after an edit in the sheet, a token's number following the printed value it was read from. */
+export function withTokenNumbers(statblock: Pick<DraftStatblock, 'fields' | 'tokenSources'>, values: StatblockFields): StatblockFields {
+  const next: Record<string, FieldValue> = { ...values };
+  for (const { key } of TOKEN_FIELDS) {
+    const path = statblock.tokenSources?.[key];
+    if (path === undefined || !sameValue(values[key], statblock.fields[key])) continue;
+    const [was, now] = [valueAt(statblock.fields, path), valueAt(values, path)];
+    if (sameValue(was, now)) continue;
+    const printed = typeof now === 'object' && now !== null && 'desc' in now ? now.desc : now;
+    const number = oneNumber(textOf(printed));
+    if (number === null) delete next[key];
+    else next[key] = tokenValue(number);
+  }
+  return next;
+}
+
+const touches = (at: PrintedPlace, statblock: DraftStatblock, path: string): boolean => {
+  const regions = at.page === statblock.page ? statblock.regions : statblock.regionsBeyond?.[at.page];
+  return (regions?.[path] ?? []).some((rect) => at.rects.some((own) => overlapArea(own, rect) > 0));
+};
+
+/** The values the user changed by hand whose words the correction is about: what the page says there counts again. */
+function editsUnder(statblock: DraftStatblock, correction: SchemaCorrection): string[] {
+  if (correction.kind === 'typed') return [];
+  if (correction.kind === 'role') return [TOKEN_FIELDS.find((field) => field.role === correction.role)?.key ?? ''];
+  const { at } = correction;
+  const paths = [...Object.keys(statblock.regions ?? {}), ...Object.values(statblock.regionsBeyond ?? {}).flatMap((regions) => Object.keys(regions))];
+  return changedKeys(statblock).filter((key) => paths.some((path) => (path === key || path.startsWith(`${key}.`)) && touches(at, statblock, path)));
+}
+
+export function ownActions(work: BookWork, dispatch: React.Dispatch<ViewerAction>): OwnActions {
+  const { teacher, frames, history } = work;
+  const edit = (action: DraftAction): void => work.book.edit(action);
+  const inOneStep = (statblock: DraftStatblock, run: () => void): void => {
+    if (history) history.step({ page: statblock.page, statblockId: statblock.id }, run);
+    else run();
+  };
+  const answered = (statblock: DraftStatblock, key: string | null): void => dispatch({ type: 'answered', statblockId: statblock.id, key });
+  const said = (statblock: DraftStatblock, correction: SchemaCorrection): void => {
+    dispatch({ type: 'marked', mark: null });
+    inOneStep(statblock, () => {
+      edit({ type: 'workedOn', id: statblock.id });
+      for (const key of editsUnder(statblock, correction)) edit({ type: 'resetField', id: statblock.id, key });
+      void teacher?.correct({ statblock: boxesOf(statblock), correction });
+    });
+  };
+  const setHere = (statblock: DraftStatblock, key: string, value: FieldValue): void => {
+    answered(statblock, key);
+    edit({ type: 'setField', id: statblock.id, key, value });
+  };
+  const accept = (statblock: DraftStatblock, flags: readonly string[]): void => {
+    if (flags.length > 0) edit({ type: 'acceptDoubts', id: statblock.id, flags });
+  };
+  return {
+    said,
+    right: (statblock, key) => {
+      answered(statblock, key);
+      accept(statblock, flagsOn(shownDoubts(statblock), key));
+    },
+    empty: (statblock, key) => setHere(statblock, key, null),
+    typed: (statblock, key, text) => setHere(statblock, key, tokenValue(text)),
+    pointed: (statblock, key, pointed) => {
+      const role = roleOfKey(key);
+      const [first] = pointed.parts;
+      if (!role || !first) return { kind: 'no-text' };
+      const rects = pointed.parts.map((part) => part.rect);
+      if (!insideStatblock(pointed, boxesOf(statblock).parts)) return { kind: 'outside', part: { page: first.page, rect: rects.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]) }, words: pointed.words };
+      answered(statblock, key);
+      said(statblock, { kind: 'role', role, at: { page: first.page, rects } });
+      return null;
+    },
+    addPart: (statblock, key, { part }) => {
+      const role = roleOfKey(key);
+      answered(statblock, key);
+      inOneStep(statblock, () => {
+        frames?.addPart(statblock.id, part);
+        const grown = work.store.getState().draft?.statblocks.find((each) => each.id === statblock.id);
+        if (grown && role) said(grown, { kind: 'role', role, at: { page: part.page, rects: [part.rect] } });
+      });
+    },
+    allRight: (statblock) => {
+      answered(statblock, null);
+      accept(statblock, shownDoubts(statblock).map((doubt) => doubt.flag));
+    },
+    edited: (statblock, values) => edit({ type: 'setFields', id: statblock.id, values: withTokenNumbers(statblock, values) }),
+  };
+}

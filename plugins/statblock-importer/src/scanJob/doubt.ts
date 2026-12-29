@@ -44,6 +44,16 @@ const DETAILED: Readonly<Record<DetailKind, (detail: string) => string>> = {
   'table-rows': () => t('scan.flag.tableRows'),
   'field-check': (key) => t('scan.flag.fieldCheck', { field: labelFromKey(key) }),
   'field-misfit': (key) => t('scan.flag.fieldMisfit', { field: labelFromKey(key) }),
+  'print-letters': () => t('print.doubt.letters'),
+  'print-cut': () => t('print.doubt.cut'),
+  'print-mixed': () => t('print.doubt.mixed'),
+  'print-unlike': () => t('print.doubt.unlike'),
+  'print-name': () => t('print.doubt.name'),
+  'print-empty': () => t('print.doubt.empty'),
+  'print-check': () => t('print.doubt.check'),
+  'token-twice': () => t('print.doubt.tokenTwice'),
+  'token-none': () => t('print.doubt.tokenNone'),
+  'token-unsure': () => t('print.doubt.tokenUnsure'),
 };
 
 const ABILITY: Readonly<Record<AbilityKind, MessageKey>> = {

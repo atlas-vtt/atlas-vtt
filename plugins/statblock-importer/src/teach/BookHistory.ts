@@ -5,6 +5,7 @@ import { draftReducer, type DraftAction, type DraftMoment } from '../scanJob/boo
 import { statblockAt } from '../scanJob/book/ground';
 import type { ScanBook } from '../scanJob/book/ScanBook';
 import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
+import type { BookCorrection } from '../ownSchema/bookCorrection';
 import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
 import type { BookTeacher } from './BookTeacher';
 import { NO_TEACHING, type BookTeaching } from './bookTeaching';
@@ -50,8 +51,8 @@ export interface BookHistoryDeps {
 /** Steps kept; the oldest go first. */
 const KEPT = 100;
 
-const momentOf = (draft: BookDraft): DraftMoment => ({ statblocks: draft.statblocks, tokens: draft.tokens, ...(draft.removed ? { removed: draft.removed } : {}) });
-const sameMoment = (a: DraftMoment, b: DraftMoment): boolean => a.statblocks === b.statblocks && a.tokens === b.tokens && a.removed === b.removed;
+const momentOf = (draft: BookDraft): DraftMoment => ({ statblocks: draft.statblocks, tokens: draft.tokens, ...(draft.removed ? { removed: draft.removed } : {}), ...(draft.schema ? { schema: draft.schema } : {}) });
+const sameMoment = (a: DraftMoment, b: DraftMoment): boolean => a.statblocks === b.statblocks && a.tokens === b.tokens && a.removed === b.removed && a.schema === b.schema;
 
 /** What the vault and the reading say, which goes into every step it is about. */
 const FOLLOWED: ReadonlySet<DraftAction['type']> = new Set(['adopt', 'moved', 'boxRead', 'teach']);
@@ -121,10 +122,10 @@ export class BookHistory {
     else if (this.joined === 0 && !sameMoment(momentOf(before), momentOf(after))) this.record(placeOf(before, action), before);
   }
 
-  /** The step made last is the one that made `fix`. */
-  endsWith(fix: FieldFix): boolean {
+  /** The step made last is the one that taught `made`. */
+  endsWith(made: FieldFix | BookCorrection): boolean {
     const last = this.past.at(-1);
-    const holds = (teaching: BookTeaching | undefined): boolean => teaching?.fixes?.includes(fix) === true;
+    const holds = (teaching: BookTeaching | undefined): boolean => [...(teaching?.fixes ?? []), ...(teaching?.corrections ?? [])].includes(made);
     return last !== undefined && holds(this.taught()?.teaching) && !holds(last.moment.teaching);
   }
 
@@ -176,11 +177,9 @@ export class BookHistory {
   }
 }
 
-const draftPart = ({ statblocks, tokens, removed }: DraftMoment): DraftMoment => ({ statblocks, tokens, ...(removed ? { removed } : {}) });
-
 /** `moment` after `action`, the rest of the Draft as it is now. */
-function changed({ removed: _now, ...draft }: BookDraft, moment: DraftMoment, action: DraftAction): DraftMoment {
-  return momentOf(draftReducer({ ...draft, ...draftPart(moment) }, action));
+function changed({ removed: _now, ...draft }: BookDraft, { statblocks, tokens, removed, schema }: DraftMoment, action: DraftAction): DraftMoment {
+  return momentOf(draftReducer({ ...draft, statblocks, tokens, ...(removed ? { removed } : {}), ...(schema ? { schema } : {}) }, action));
 }
 
 /** Where the statblock framed as `about` stands, and which of the Draft's it is. */

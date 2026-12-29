@@ -270,7 +270,7 @@ describe('a book opened over Atlas\'s view', () => {
     const { job } = makeJob([fiveE(1, 'Aboleth'), fiveE(6, 'Basilisk')], 8, { gate: { page: 3, wait } });
     const { overlay } = overlayFor([job]);
     const extraction = job.extract();
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.phase.kind === 'reading' && state.phase.page === 3);
     await overlay.show(job.sha256);
     await settle();

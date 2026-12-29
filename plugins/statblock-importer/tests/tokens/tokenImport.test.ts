@@ -39,7 +39,7 @@ describe('a token imported in a build that extracts no statblocks', () => {
     const extracting = tokenLibrary();
     const { extraction, document } = makeExtraction([fiveE(1, 'Aboleth')], 6, { atlas: atlasWith({ tokens: extracting }) });
     vi.spyOn(document, 'picture').mockResolvedValue(bytesOf('square'));
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.step === 'book');
     extraction.book.edit({ type: 'chooseScope', scope: 'tokens' });
     const listedOn = vi.spyOn(extracting, 'list');

@@ -85,7 +85,7 @@ describe('teaching a book with text by its boxes', () => {
 
   it('teaches a book with text in which neither reader read a statblock by its boxes, as any book with text', async () => {
     const { extraction } = makeExtraction([], 10, { sha256: SHA, text: { ...fakeTextReader([]), teach: fakeTeach([]) } });
-    extraction.start({ kind: 'template', templateId: 'builtin:cairn-creature' });
+    extraction.goOn();
     await settled(extraction, (state) => state.phase.kind === 'read');
     expect(extraction.teaches).toBe(true);
   });

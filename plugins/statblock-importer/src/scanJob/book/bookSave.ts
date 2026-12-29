@@ -1,14 +1,13 @@
 import { holdingRing, type TokenLibrary } from '../../atlas/atlasLibrary';
-import { bytesFingerprint, textFingerprint } from '../fingerprint';
+import { bytesFingerprint } from '../fingerprint';
 import { currentFingerprint, ensureFolder, pacer, type NoteVault, type WriteOptions } from '../noteWriter';
 import { pathIn } from '../noteNames';
-import { templateFileText } from '../templateDraft';
+import { templateFile } from './templateSave';
 import type { KindTemplates } from '../kindTemplates';
-import { TEMPLATE_EXTENSION, TEMPLATE_FOLDER, writeTemplateFile } from '../../atlas/vaultTemplates';
 import type { BookTemplate } from '../../extract/extractionState';
 import { fileKey, type BookDraft, type Crop, type FileOf, type PendingToken, type SavedRecord, type WrittenFile } from './bookDraft';
 import { foundPending, knownIds } from './pendingTokens';
-import { ART_FOLDER, cropKey, PICTURE_EXTENSION, planBook, TOKEN_FOLDER, type PlanNames, type PlannedChosenToken, type PlannedPicture, type PlannedToken, type PlannedVaultImage } from './bookPlan';
+import { ART_FOLDER, cropKey, PICTURE_EXTENSION, planBook, PRINT_FOLDER, TOKEN_FOLDER, type PlannedNote, type PlanNames, type PlannedChosenToken, type PlannedPicture, type PlannedToken, type PlannedVaultImage } from './bookPlan';
 import { artDrawer, classifyPlannedToken, isChosenUnchanged, linkChosenToken, type LibraryNow, type TokenRecord } from './libraryTokens';
 import { ensureNote, UNMADE, type WantedImage } from './noteSave';
 import { TOKEN_PICTURE_SIDE } from './pictures';
@@ -35,6 +34,8 @@ export interface BookSaveInput {
   readonly kinds: KindTemplates;
   /** The square of a page as a PNG; `side` caps the rendered square in pixels for Atlas tokens. */
   readonly picture: (crop: Crop, side?: number) => Promise<ArrayBuffer>;
+  /** The parts of a printed statblock as one picture, in reading order. */
+  readonly print?: (parts: readonly Crop[]) => Promise<ArrayBuffer>;
   /** A picture of the vault, by its path, as Atlas's library takes it. */
   readonly vaultPicture: (path: string) => Promise<ArrayBuffer>;
   readonly names: PlanNames;
@@ -73,29 +74,17 @@ export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** A template file the notes name (`of`): one an earlier save wrote, else written now where it is made and `named` by a note. */
-async function templateFile(vault: NoteVault, { template, made }: BookTemplate, of: FileOf, saved: WrittenFile | undefined, named: boolean): Promise<WrittenFile | null> {
-  if (saved?.templateId) return saved;
-  if (!made || !named) return null;
-  const text = templateFileText(template.raw);
-  await writeTemplateFile(vault, template.name, text);
-  const path = pathIn(TEMPLATE_FOLDER, `${template.name}.${TEMPLATE_EXTENSION}`);
-  return { of, path, written: textFingerprint(text), made: textFingerprint(text), templateId: template.id };
-}
-
 /** The file is there, but the user changed it since it was written: it is not written over. */
 const EDITED = 'edited';
 
 /** Makes the picture at its path the one the draft asks for, drawn only where it must be written; `EDITED` where the user changed it since. */
-async function ensurePicture(input: BookSaveInput, picture: PlannedPicture, before: WrittenFile | undefined): Promise<WrittenFile | typeof EDITED> {
-  const { vault } = input;
-  const made = cropKey(picture.crop);
+async function ensurePicture({ vault }: Pick<BookSaveInput, 'vault'>, picture: Pick<PlannedPicture, 'of' | 'path'>, made: string, draw: () => Promise<ArrayBuffer>, before: WrittenFile | undefined): Promise<WrittenFile | typeof EDITED> {
   const now = before ? await currentFingerprint(vault, before) : null;
   if (before && now !== null) {
     if (now !== before.written) return EDITED;
     if (before.made === made) return before;
   }
-  const data = await input.picture(picture.crop);
+  const data = await draw();
   if (before && now !== null) await vault.replaceBinary(before.path, data);
   else await vault.createBinary(picture.path, data);
   return { of: picture.of, path: picture.path, written: bytesFingerprint(data), made };
@@ -155,9 +144,11 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   const named = new Map<string | null, string>();
   // A build that extracts no statblocks writes tokens alone: no template and no note.
   if (BUILD_EXTRACTS) {
-    for (const [kind, template] of [...(book ? [[null, book] as const] : []), ...Object.entries(input.kinds)]) {
+    // A book read by its own print has a template a kind, the first of them for a statblock nothing was read in.
+    const first = book?.own ? book.template.id : null;
+    for (const [kind, template] of [...(book && !book.own ? [[null, book] as const] : []), ...Object.entries(input.kinds)]) {
       const of: FileOf = kind === null ? { kind: 'template' } : { kind: 'template', for: kind };
-      const file = await templateFile(vault, template, of, saved.get(fileKey(of)), plan.notes.some((note) => note.templateId === kind));
+      const file = await templateFile(vault, template, of, saved.get(fileKey(of)), plan.notes.some((note) => (note.templateId ?? first) === kind));
       if (file) keep(file);
       named.set(kind, file?.templateId ?? template.template.id);
     }
@@ -223,7 +214,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   for (const picture of pictures) {
     await step(picture.path, async () => {
       const before = saved.get(fileKey(picture.of));
-      const file = await ensurePicture(input, picture, before);
+      const file = await ensurePicture(input, picture, cropKey(picture.crop), () => input.picture(picture.crop), before);
       if (file === before && picture.of.kind === 'token') unchangedTokens++;
       if (file !== EDITED) keep(file);
       images.set(fileKey(picture.of), picture.path);
@@ -252,12 +243,19 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     if (id === undefined) throw new Error('A note is written only with a template.');
     return id;
   };
+  const makePrint = async ({ print }: PlannedNote): Promise<void> => {
+    const draw = input.print;
+    if (!print || !draw) return;
+    await ensureFolder(vault, pathIn(draft.folder, PRINT_FOLDER));
+    const file = await ensurePicture(input, print, print.parts.map(cropKey).join(';'), () => draw(print.parts), saved.get(fileKey(print.of)));
+    if (file !== EDITED) keep(file);
+  };
   if (BUILD_EXTRACTS) {
     for (const note of plan.notes) {
       // A note names its art once the picture or token is there; until then it keeps the picture it names.
       const wanted: WantedImage = note.art ? images.get(fileKey(note.art.of)) ?? UNMADE : null;
       await step(note.path, async () => {
-        const outcome = await ensureNote(vault, note, noteTemplate(note.templateId), wanted, saved.get(fileKey({ kind: 'note', id: note.id })));
+        const outcome = await ensureNote(vault, note, noteTemplate(note.templateId), wanted, saved.get(fileKey({ kind: 'note', id: note.id })), () => makePrint(note));
         const file = outcome.file ?? saved.get(fileKey({ kind: 'note', id: note.id }));
         if (file) keep({ ...file, frame: note.frame });
         if (outcome.patched) patched.push(note.path);

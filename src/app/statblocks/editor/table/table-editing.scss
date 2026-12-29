@@ -31,6 +31,12 @@
   // ── The cell being typed ──────────────────────────────────────────────────
   // The text's copy under the field gives the cell its size; the field lies
   // over it in the same font, so the caret stands where the text stood.
+  // A number beside a score: all of its cell is pressed to type it.
+  .atlas-sb-beside-cell {
+    display: block;
+    cursor: text;
+  }
+
   .atlas-sb-sheet-table__typing {
     position: relative;
     display: block;

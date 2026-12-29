@@ -27,7 +27,7 @@ export function useBookViewValue(viewer: ViewerState, dispatch: React.Dispatch<V
   const recognised = useTeaches() && work.recognition !== null;
   const words = useMemo(() => new WordCache((page) => (recognised ? Promise.resolve(work.recognition?.lines(page) ?? []) : session.document.pageText(page))), [session, work, recognised]);
 
-  const escapes = viewer.picked || viewer.boxed || viewer.edit !== null || tool.kind === 'box' || tool.kind === 'point' || viewer.card !== null || (tool.kind === 'crop' && (tool.drag !== null || tool.for.kind === 'art'));
+  const escapes = viewer.picked || viewer.boxed || viewer.edit !== null || tool.kind === 'box' || tool.kind === 'point' || viewer.card !== null || viewer.mark !== null || tool.kind === 'mark' || (tool.kind === 'crop' && (tool.drag !== null || tool.for.kind === 'art'));
   useEffect(() => (escapes ? keys.useEscape(() => {
     dispatch({ type: 'cancel' });
     return true;

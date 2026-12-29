@@ -30,7 +30,7 @@ export function ImportButton({ onOptions, onUndo, tokensOnly = false, bare = fal
   const busy = useExtractionState((state) => state.saving.kind === 'saving');
   const ready = useExtractionState((state) => tokensOnly || state.template !== null);
   const undoable = useExtractionState((state) => state.lastImport !== null);
-  const lacks = useExtractionState((state) => !tokensOnly && state.templates !== null && templateQuestion(draft, state.templates, state.fits, state.kindTemplates)?.kind === 'lacks');
+  const lacks = useExtractionState((state) => !tokensOnly && !draft.schema && state.templates !== null && templateQuestion(draft, state.templates, state.fits, state.kindTemplates)?.kind === 'lacks');
   const choices = tokensOnly ? [] : importChoices(draft);
   const empty = tokensOnly ? draft.tokens.length === 0 : (choices.find((choice) => choice.scope === draft.saveScope)?.count ?? 0) === 0;
   const [menuOpen, setMenuOpen] = useState(false);

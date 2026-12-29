@@ -13,8 +13,8 @@ export interface TemplateChoice {
 export interface BoxMenu {
   /** The statblock's doubts, in plain words. */
   readonly doubts: readonly string[];
-  /** The book's template first, then every other template of the library. */
-  readonly templates: readonly TemplateChoice[];
+  /** The book's template first, then every other template of the library; `null` for a book whose templates are its own. */
+  readonly templates: readonly TemplateChoice[] | null;
   /** The template its note names now; `null`: the book's. */
   readonly templateId: string | null;
   readonly chooseTemplate: (id: string | null) => void;
@@ -63,7 +63,7 @@ function placeOf(event: React.MouseEvent<HTMLElement>): MenuPlace {
 function showTemplates(menu: BoxMenu, place: MenuPlace): void {
   const list = new Menu();
   list.addItem((item) => item.setTitle(t('book.template.label')).setIsLabel(true));
-  for (const choice of menu.templates) {
+  for (const choice of menu.templates ?? []) {
     list.addItem((item) => item.setTitle(choice.name).setChecked(choice.id === menu.templateId).onClick(() => {
       if (choice.id !== menu.templateId) menu.chooseTemplate(choice.id);
     }));
@@ -83,7 +83,7 @@ export function openBoxMenu(event: React.MouseEvent<HTMLElement>, menu: BoxMenu)
   for (const doubt of menu.doubts) shown.addItem((item) => item.setTitle(doubt).setIcon('triangle-alert').setIsLabel(true));
   if (menu.doubts.length > 0) shown.addSeparator();
   // Opened once the first menu has closed, so the click that chose it closes nothing of the second.
-  shown.addItem((item) => item.setTitle(t('book.menu.template')).setIcon('layout-template').onClick(() => window.setTimeout(() => showTemplates(menu, place), 0)));
+  if (menu.templates) shown.addItem((item) => item.setTitle(t('book.menu.template')).setIcon('layout-template').onClick(() => window.setTimeout(() => showTemplates(menu, place), 0)));
   const { reset, removeArt } = menu;
   if (reset) shown.addItem((item) => item.setTitle(t('book.changes.reset')).setIcon('rotate-ccw').onClick(reset));
   shown.addSeparator();
