@@ -1,7 +1,9 @@
 import '../setup/obsidianDom';
 import { act, cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
+import { allBuiltInTemplates } from '../../src/app/statblocks/library/builtInTemplates';
+import { sampleRecord } from '../../src/app/statblocks/model/sampleValues';
 import type { App, TFile } from 'obsidian';
 import { TemplateLibrary } from '../../src/app/statblocks/library/TemplateLibrary';
 import { createAtlasApi } from '../../src/app/api/atlasApi';
@@ -215,5 +217,33 @@ describe('the token art panel', () => {
     const socket = document.querySelector<HTMLElement>('.atlas-sb-token-socket')!;
     expect(socket.classList.contains('atlas-sb-token-socket--empty')).toBe(false);
     expect(socket.querySelector('img')).not.toBeNull();
+  });
+});
+
+describe('rows under the pointer in the hosted sheet', () => {
+  useEditorStyles();
+  it('keeps visible rows in place on every built-in with pointing enabled', async () => {
+    const harness = await pane();
+    harness.result.unmount();
+    const host = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'atlas-test-sheet' }));
+    host.style.cssText = 'width: 430px; height: 780px; --size-4-4: 16px;';
+    const api = createAtlasApi(harness.app, () => harness.app, '1.0.0');
+    const visited: string[] = [];
+    for (const { template, id } of allBuiltInTemplates()) {
+      await act(async () => {
+        api.statblocks.sheet(host, { templateId: id, values: sampleRecord(template), onChange: () => undefined, onFix: () => undefined });
+      });
+      await frames(4);
+      const blocks = [...host.querySelectorAll<HTMLElement>('[data-block-id]')].filter((block) => block.offsetWidth && block.querySelector('[data-fix]'));
+      const positions = () => blocks.map((block) => block.getBoundingClientRect().top + (host.querySelector('.atlas-sb-note-panel__scroll')?.scrollTop ?? 0));
+      for (const block of blocks.slice(0, 3)) {
+        const before = positions();
+        await userEvent.hover(block);
+        expect(positions(), id).toEqual(before);
+      }
+      if (blocks.length) visited.push(id);
+      await act(async () => { releaseStatblockSheets(); });
+    }
+    expect(visited).toHaveLength(allBuiltInTemplates().length);
   });
 });
