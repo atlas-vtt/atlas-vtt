@@ -1,4 +1,4 @@
-import { numbersLost, printedWrong, readingLost, workLost, type Deed } from './walkDeeds';
+import { numbersLost, printedWrong, reachesOut, readingLost, workLost, type Deed } from './walkDeeds';
 import { difference, seen, wrongInDraft, wrongInVault } from './walkRules';
 import { BESIDE, DONE, isDone, walkOf, type Kind, type Step } from './walkSteps';
 import { notesIn, walkDesk, walkWorld, type WalkBook, type WalkWorld } from './walkWorld';
@@ -61,7 +61,7 @@ export class Walked {
   private changed(deed: Deed, by: number, again: boolean): string | null {
     if (deed.kind === 'pointsAtNumber' && !again) return numbersLost(deed, ['hp', 'ac', 'initiative'][Math.floor(by * 3)] ?? 'hp');
     if (deed.kind === 'marksAsPrinted') return printedWrong(deed);
-    return readingLost(deed);
+    return reachesOut(deed) ?? readingLost(deed);
   }
 
   private async reopens(): Promise<string | null> {

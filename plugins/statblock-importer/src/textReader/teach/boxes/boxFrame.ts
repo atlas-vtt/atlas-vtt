@@ -5,8 +5,8 @@ import { endRow, furtherStart, startsAnother } from './boxEnd';
 import { pageLines } from './pageLines';
 import { complete, headOf, runOn } from './boxRunOn';
 import { mayName, startRow } from './boxStart';
-import { partsOfLines, sameGround } from './recordParts';
-import type { BoxBook, BoxedStatblock, BoxPart, Candidate } from './boxTypes';
+import { joinedParts, partsOfLines, sameGround } from './recordParts';
+import type { BoxBook, BoxedStatblock, BoxPart, Candidate, OfferedPart } from './boxTypes';
 import { inside, linesInside } from './boxedRecords';
 
 /**
@@ -76,14 +76,32 @@ function framesUnder(book: BoxBook, part: BoxPart, free: Free): BoxPart[] {
   return frames;
 }
 
-/** The statblock in `part`, with the name or the stats it has elsewhere where the part lacks them (`headOf`, `runOn`). */
-function completed(book: BoxBook, part: BoxPart, free: Free): BoxedStatblock {
-  const own = linesInside(pageLines(book.lines, part.page), { parts: [part] }).filter(free);
+/** A statblock in its frame, and the places outside it the reader takes it to go on at. */
+type Framed = BoxedStatblock & Pick<Candidate, 'offers'>;
+
+/**
+ * The name or the stats a statblock seems to have outside its frame, where the frame lacks them (`headOf`, `runOn`). The
+ * user drew the box without those: they are offered, and never taken by themselves.
+ */
+function offersOf(book: BoxBook, frame: BoxedStatblock, free: Free): OfferedPart[] {
+  const own = frame.parts.flatMap((part) => linesInside(pageLines(book.lines, part.page), { parts: [part] })).filter(free);
   const head = headOf(book, own);
   const name = [...head, ...own].find((line) => mayName(book, line));
   const more = name && !complete(book, name, [...head, ...own]) ? runOn(book, name, [...head, ...own]) : [];
-  const beyond = [...head, ...more];
-  return { parts: beyond.length > 0 && beyond.every(free) ? partsOfLines([...head, ...own, ...more]) : [part] };
+  if (![...head, ...more].every((line) => free(line) && !own.includes(line))) return [];
+  return [...partsOfLines(head).map((each): OfferedPart => ({ ...each, before: true })), ...partsOfLines(more)];
+}
+
+function withOffersOf(book: BoxBook, frame: BoxedStatblock, free: Free): Framed {
+  const offers = offersOf(book, frame, free);
+  return { parts: frame.parts, ...(offers.length > 0 ? { offers } : {}) };
+}
+
+/** A boxed statblock with all it is offered: what its kind is made of, whatever the user takes. */
+export function withOffers<T extends BoxedStatblock & Pick<Candidate, 'offers'>>({ offers = [], ...statblock }: T): Omit<T, 'offers'> {
+  if (offers.length === 0) return statblock;
+  const at = (before: boolean): BoxPart[] => offers.flatMap(({ before: over = false, ...part }) => (over === before ? [part] : []));
+  return { ...statblock, parts: joinedParts([...at(true), ...statblock.parts, ...at(false)]) };
 }
 
 /** A box drawn too far takes in at most this share of its stat lines from a neighbour. */
@@ -98,11 +116,11 @@ function losesStats(book: BoxBook, drawn: BoxedStatblock, frames: readonly Boxed
 }
 
 /** The statblocks under a drawn box, in reading order: more than one where it holds several whole. */
-export function framesOf(book: BoxBook, drawn: BoxedStatblock, free: Free = () => true): BoxedStatblock[] {
+export function framesOf(book: BoxBook, drawn: BoxedStatblock, free: Free = () => true): Framed[] {
   const [only] = drawn.parts;
   const kept = (part: BoxPart): BoxPart => drawn.parts.reduce((frame, own) => asDrawn(book, own, frame), part);
   if (only && drawn.parts.length === 1) {
-    const frames = framesUnder(book, only, free).map((part) => completed(book, part, free)).map(({ parts }) => ({ parts: parts.map(kept) }));
+    const frames = framesUnder(book, only, free).map((part) => withOffersOf(book, { parts: [part] }, free)).map((frame) => ({ ...frame, parts: frame.parts.map(kept) }));
     return losesStats(book, drawn, frames) ? [drawn] : frames;
   }
   let name: BookLine | undefined;
@@ -114,7 +132,7 @@ export function framesOf(book: BoxBook, drawn: BoxedStatblock, free: Free = () =
     if (at === 0) name = column.rows[start]?.lines[0];
     return framed(column, part, start, endRow(book, column, name, start, top, bottom, true)) ?? part;
   });
-  return [{ parts: parts.map(kept) }];
+  return [withOffersOf(book, { parts: parts.map(kept) }, free)];
 }
 
 /** `part` round the ink of its free lines where it also covers lines another statblock holds. */
@@ -125,7 +143,7 @@ function clearOf(book: BoxBook, part: BoxPart, free: Free): BoxPart {
 }
 
 /** A statblock the user boxed, framed, which of their boxes it came from, and whether another starts that box. */
-export interface FramedBox extends BoxedStatblock, Pick<Candidate, 'beside'> {
+export interface FramedBox extends BoxedStatblock, Pick<Candidate, 'beside' | 'offers'> {
   readonly box: number;
 }
 
@@ -143,10 +161,10 @@ export function framesOfBoxes(book: BoxBook, boxes: readonly BoxedStatblock[]): 
     }
     const others = frames.filter((frame) => !sameGround(frame, drawn));
     const free: Free = (line) => !others.some((frame) => frame.parts.some((part) => inside(line, part)));
-    const own = framesOf(book, drawn, free).map((frame) => ({ parts: frame.parts.map((part) => clearOf(book, part, free)) }));
+    const own = framesOf(book, drawn, free).map((frame): Framed => ({ ...frame, parts: frame.parts.map((part) => clearOf(book, part, free)) }));
     // Framed onto an earlier statblock's ground it would take that one's place: the box then stands as drawn.
     const clear = own.every((frame) => !others.some((other) => sameGround(other, frame)));
-    frames.push(...(clear ? own : [drawn]).map((frame, at) => ({ parts: frame.parts, box, ...(at > 0 ? { beside: true as const } : {}) })));
+    frames.push(...(clear ? own : [{ parts: drawn.parts }]).map((frame: Framed, at) => ({ ...frame, box, ...(at > 0 ? { beside: true as const } : {}) })));
   });
   return frames;
 }

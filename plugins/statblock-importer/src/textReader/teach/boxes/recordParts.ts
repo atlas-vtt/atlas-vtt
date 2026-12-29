@@ -16,19 +16,20 @@ function sameColumn(a: Rect, b: Rect): boolean {
   return Math.min(a[2], b[2]) - Math.max(a[0], b[0]) >= SAME_COLUMN * Math.min(a[2] - a[0], b[2] - b[0]);
 }
 
-function joined(parts: readonly BoxPart[]): BoxPart[] {
+/** Parts that stand under each other in one column as one. */
+export function joinedParts(parts: readonly BoxPart[]): BoxPart[] {
   const out: { page: number; rect: Rect }[] = [];
   for (const part of parts) {
     const into = out.find((each) => each.page === part.page && sameColumn(each.rect, part.rect));
     if (into) into.rect = unionRect(into.rect, part.rect);
     else out.push({ ...part });
   }
-  return out.length === parts.length ? out : joined(out);
+  return out.length === parts.length ? out : joinedParts(out);
 }
 
 /** Lines boxed one box per page and column, as a user draws them: a line joins the box of the lines it stands under. */
 export function partsOfLines(lines: readonly BookLine[]): BoxPart[] {
-  return joined(lines.map((line) => ({ page: line.page, rect: line.bbox }))).map((part) => ({ page: part.page, rect: grown(part.rect) }));
+  return joinedParts(lines.map((line) => ({ page: line.page, rect: line.bbox }))).map((part) => ({ page: part.page, rect: grown(part.rect) }));
 }
 
 /** A detected record as the user would box it: its name and body, across columns and pages as detection followed it. */

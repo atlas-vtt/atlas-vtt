@@ -15,6 +15,11 @@ export interface BoxPart {
   readonly rect: Rect;
 }
 
+/** A place outside a drawn box the statblock in it seems to go on at, or to begin at (`before`): offered to the user, and no part of it until they add it. */
+export interface OfferedPart extends BoxPart {
+  readonly before?: true;
+}
+
 /** A statblock as boxes in reading order: more than one where it goes on in the next column or on the next page. */
 export interface BoxedStatblock {
   /** The draft's statblock it is the frame of, whatever becomes of that one's frame; absent where nothing drawn or shown stands behind it. */
@@ -31,6 +36,8 @@ export interface Candidate extends BoxedStatblock {
   readonly box?: number;
   /** The box is another statblock's, which starts it: this one stands in it beside that one. */
   readonly beside?: true;
+  /** Where the reader takes a statblock the user boxed to go on outside that box. */
+  readonly offers?: readonly OfferedPart[];
 }
 
 /**

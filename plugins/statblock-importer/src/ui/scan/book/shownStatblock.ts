@@ -15,7 +15,9 @@ export interface StatblocksInView {
 export function statblocksInView(all: readonly DraftStatblock[], viewer: Pick<PageView, 'page' | keyof Paging> & Pick<ViewerState, 'shown' | 'tool'>, pageCount: number): StatblocksInView {
   const pages = new Set(shownPages(viewer, pageCount));
   const starts = (statblock: DraftStatblock): boolean => pages.has(statblock.page);
-  const statblocks = all.filter((statblock) => starts(statblock) || statblock.furtherParts?.some((part) => pages.has(part.page)));
+  const statblocks = all.filter((statblock) => starts(statblock) || statblock.furtherParts?.some((part) => pages.has(part.page))
+    // The one shown stays while the user looks at a place it may go on at.
+    || (statblock.id === viewer.shown && statblock.offers?.some((offer) => pages.has(offer.page))));
   const growing = viewer.tool.kind === 'box' ? viewer.tool.partOf : null;
   const whole = growing === null ? undefined : all.find((statblock) => statblock.id === growing);
   return { statblocks, shown: whole ?? statblocks.find((statblock) => statblock.id === viewer.shown) ?? statblocks.find(starts) ?? statblocks[0] ?? null };

@@ -11,6 +11,7 @@ export const print = {
   'print.doubt.two': 'In questo riquadro potrebbero esserci due statblock. Trascina un riquadro intorno a ciascuno.',
   'print.doubt.pictured': 'Questa pagina è un\'immagine: controlla ciò che è stato letto.',
   'print.doubt.short': 'Forse continua sotto il suo riquadro. Abbassa il bordo inferiore o aggiungi una parte.',
+  'print.more': 'Forse continua a pagina {page}.',
   'print.otherwise': 'Ora si leggerebbe diversamente, ma resta come l\'hai lasciato.',
   'print.readAnew': 'Rileggi',
   'print.doubt.tokenTwice': 'La pagina riporta più di un numero.',

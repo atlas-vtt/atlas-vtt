@@ -11,6 +11,7 @@ export const print = {
   'print.doubt.two': 'Ce cadre contient peut-être deux fiches. Tracez un cadre autour de chacune.',
   'print.doubt.pictured': 'Cette page est une image : vérifiez ce qui y a été lu.',
   'print.doubt.short': 'La fiche continue peut-être sous son cadre. Abaissez le bord inférieur ou ajoutez une partie.',
+  'print.more': 'La suite est peut-être à la page {page}.',
   'print.otherwise': 'Elle se lirait autrement maintenant, mais reste comme vous l\'avez laissée.',
   'print.readAnew': 'Relire',
   'print.doubt.tokenTwice': 'La page donne plusieurs nombres.',

@@ -3,6 +3,7 @@ import { formatList, t } from '../../../i18n';
 import { nextStatblock } from '../../../scanJob/book/nextStatblock';
 import { roleOfKey } from '../../../ownSchema/tokenFields';
 import { tokenLabels } from '../../../ownSchema/tokenLabels';
+import { offersOf } from '../../../scanJob/book/offers';
 import { shownDoubts } from '../../../scanJob/book/doubts';
 import { doubtText } from '../../../scanJob/doubt';
 import type { Doubt } from '../../../scanJob/doubtKind';
@@ -20,6 +21,7 @@ import { armedValue } from './subject';
 import { useOwnActions } from './useFixActions';
 import { useSubject } from './useSubject';
 import { useTemplateFields } from './useTemplateFields';
+import { shownPages } from '../../read/pageView';
 import type { ViewerState } from './viewerState';
 
 /** What is told of the statblock shown while nothing else is: what its box holds beside it, that it may end too soon, that its words come from a picture. */
@@ -123,6 +125,18 @@ function OtherwiseLine({ id }: { id: string }): React.JSX.Element {
   );
 }
 
+/** The statblock shown may go on at a place on a page out of view, `page`: the way there. */
+function MoreLine({ id, page }: { id: string; page: number }): React.JSX.Element {
+  const { dispatch } = useBookView();
+  const pageCount = usePageCount();
+  return (
+    <div className="asi-book-status asi-book-status--fix" role="status">
+      <span>{t('print.more', { page: page + 1 })}</span>
+      <Button type="button" variant="ghost" size="sm" onClick={() => dispatch({ type: 'goto', page, pageCount, show: id })}>{t('fix.show')}</Button>
+    </div>
+  );
+}
+
 /** One line over the spread: what the tool asks for, how the save goes, what went wrong, what checking says, what a fix did. It takes no room. */
 export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Element | null {
   const teaches = useTeaches();
@@ -138,6 +152,7 @@ export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Eleme
   const shown = draft.statblocks.find((each) => each.id === (armed?.statblockId ?? viewer.shown));
   const role = shown && armed ? roleOfKey(armed.key) : null;
   const { items } = useChecks();
+  const inView = shownPages(viewer, usePageCount());
   const teaching = teaches ? teachLine(teach.state, items.length, draft.statblocks.some((statblock) => statblock.included), own !== null) : null;
   let text: string | null = null;
   let alert = false;
@@ -160,6 +175,8 @@ export function StatusLine({ viewer }: { viewer: ViewerState }): React.JSX.Eleme
   else if (teaching) [text, alert] = [teaching.text, teaching.alert];
   else if (undone) text = undoneText(undone, false);
   if (!text && own && shown?.otherwise) return <OtherwiseLine id={shown.id} />;
+  const more = !text && shown && !resting && viewer.mark === null ? offersOf(shown, draft.statblocks).find((offer) => !inView.includes(offer.page)) : undefined;
+  if (shown && more) return <MoreLine id={shown.id} page={more.page} />;
   const told = own && shown ? shownDoubts(shown).find((doubt) => TOLD.has(doubt.kind)) : undefined;
   if (!text && told) text = doubtText(told);
   if (!text && own && viewer.picked && viewer.mark === null && viewer.tool.kind === 'browse' && !resting) text = t('mark.hint');

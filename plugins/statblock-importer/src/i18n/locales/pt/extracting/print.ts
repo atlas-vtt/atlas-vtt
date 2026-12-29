@@ -11,6 +11,7 @@ export const print = {
   'print.doubt.two': 'Pode haver duas fichas nesta caixa. Arraste uma caixa em volta de cada uma.',
   'print.doubt.pictured': 'Esta página é uma imagem: confira o que foi lido.',
   'print.doubt.short': 'Talvez continue abaixo da caixa. Puxe a borda inferior para baixo ou adicione uma parte.',
+  'print.more': 'Pode haver mais na página {page}.',
   'print.otherwise': 'Agora seria lida de outro modo, mas fica como você a deixou.',
   'print.readAnew': 'Ler de novo',
   'print.doubt.tokenTwice': 'A página traz mais de um número para isto.',

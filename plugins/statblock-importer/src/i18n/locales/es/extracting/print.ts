@@ -11,6 +11,7 @@ export const print = {
   'print.doubt.two': 'Puede que haya dos bloques de estadísticas en este recuadro. Traza un recuadro alrededor de cada uno.',
   'print.doubt.pictured': 'Esta página es una imagen: comprueba lo que se ha leído.',
   'print.doubt.short': 'Puede que siga por debajo de su recuadro. Baja el borde inferior o añade una parte.',
+  'print.more': 'Puede haber más en la página {page}.',
   'print.otherwise': 'Ahora se leería de otro modo, pero sigue como lo dejaste.',
   'print.readAnew': 'Leer de nuevo',
   'print.doubt.tokenTwice': 'La página tiene más de un número para esto.',

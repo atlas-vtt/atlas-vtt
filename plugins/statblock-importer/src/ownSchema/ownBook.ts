@@ -148,7 +148,7 @@ export function teachOwnBook(book: TeachingBook, teaching: OwnTeaching, own: Own
     const drawn = alone ? teaching.boxes[candidate.box ?? -1] : undefined;
     const leaves = candidate && drawn && !drawn.exact && leftOut(book, candidate, drawn) && !statblock.doubts.some((doubt) => doubt.kind === 'box-of-two');
     const was = frames[at]?.id === undefined ? undefined : before?.get(frames[at])?.fields;
-    return { ...statblock, ...(was ? { before: was } : {}), ...(of === undefined ? {} : { of }), ...(leaves ? { doubts: [plainDoubt('box-of-two'), ...statblock.doubts] } : {}) };
+    return { ...statblock, ...(candidate?.offers ? { offers: candidate.offers } : {}), ...(was ? { before: was } : {}), ...(of === undefined ? {} : { of }), ...(leaves ? { doubts: [plainDoubt('box-of-two'), ...statblock.doubts] } : {}) };
   });
   return { learning, fixes: [], values: { check: null, toCheck: 0, unsure: [] }, read: { template: null, ...(schema ? { schema } : {}), statblocks: withHeldBoxes(named, candidates, teaching.boxes) } };
 }

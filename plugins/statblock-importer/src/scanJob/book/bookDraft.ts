@@ -7,6 +7,7 @@ import type { CreateMode } from '../../extract/extractionState';
 import type { FieldRegions } from '../fieldRegions';
 import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
 import type { BookCorrection } from '../../ownSchema/bookCorrection';
+import type { OfferedPart } from '../../textReader/teach/boxes/boxTypes';
 import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
 import { placeOf, type Place } from './ground';
 import { newId } from './ownWork';
@@ -38,6 +39,8 @@ export interface DraftStatblock {
   readonly continuation?: Rect;
   /** Where it goes on beyond its box and frame, in reading order: a statblock taught in parts on several pages, or in more than two on one. */
   readonly furtherParts?: readonly Crop[];
+  /** Where the reader takes it to go on, or to begin, outside the box drawn: shown for the user to add, and no part of it. */
+  readonly offers?: readonly OfferedPart[];
   /** The values as the reader handed them on. */
   readonly read: StatblockFields;
   /** The values as the user has them now. */

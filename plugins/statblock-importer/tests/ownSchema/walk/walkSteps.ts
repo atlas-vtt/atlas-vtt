@@ -1,6 +1,7 @@
 import { EMPTY_RECT, unionAll, type Rect } from '../../../src/geometry/rect';
 import type { DraftArt, DraftStatblock } from '../../../src/scanJob/book/bookDraft';
 import { boxesOf } from '../../../src/scanJob/book/ground';
+import { offersOf } from '../../../src/scanJob/book/offers';
 import { worked } from '../../../src/scanJob/book/ownWork';
 import { correctionFor, labelIn, markedOn, markOver, wordsInside } from '../../../src/ui/scan/book/markWords';
 import { firstLine, pointedWords, type PageWord } from '../../../src/ui/scan/book/pointWords';
@@ -36,14 +37,16 @@ const onStatblock = (run: (world: WalkWorld, statblock: DraftStatblock, by: Numb
   return statblock?.id ?? null;
 };
 
+/** Half of the boxes are drawn with care, the rest up to 25 points off on every side. */
+function boxesOne(world: WalkWorld, [a, b, ...sides]: Numbers): string | null {
+  const drawn = pick(world.book.drawn, a);
+  const off = b < 0.5 ? [-3, -3, 3, 3] : [...sides, (b - 0.5) * 2].map((by) => between(by, -25, 25));
+  return drawn ? box(world, drawn.page, drawn.box.map((side, at) => side + (off[at] ?? 0)) as unknown as Rect) : null;
+}
+
 /** What the user does to the draft, each one step back in the history. */
 export const DONE = {
-  boxes: (world, [a, b, ...sides]) => {
-    const drawn = pick(world.book.drawn, a);
-    // Half of the boxes are drawn with care, the rest up to 25 points off on every side.
-    const off = b < 0.5 ? [-3, -3, 3, 3] : [...sides, (b - 0.5) * 2].map((by) => between(by, -25, 25));
-    return drawn ? box(world, drawn.page, drawn.box.map((side, at) => side + (off[at] ?? 0)) as unknown as Rect) : null;
-  },
+  boxes: boxesOne,
   boxesTwo: (world, [a, b]) => {
     const pair = pick(pairs(world, b < 0.4), a);
     if (!pair) return null;
@@ -67,6 +70,13 @@ export const DONE = {
     const { page, box: [x0, y0, x1, y1] } = pick(world.book.drawn, b) ?? world.book.drawn[0]!;
     world.extraction().frames.addPart(id, { page, rect: [x0, y0, x1, Math.min(y1, y0 + 40)] });
   }),
+  takesOffer: (world, [a, b]) => {
+    const { statblocks } = world.draft();
+    const [statblock, offer] = pick(statblocks.flatMap((each) => offersOf(each, statblocks).map((place) => [each, place] as const)), a) ?? [];
+    if (statblock && offer) world.extraction().frames.takeOffer(statblock.id, offer);
+    else if (b < 0.8) return boxesOne(world, [a, 0.1, 0, 0, 0]);
+    return statblock?.id ?? null;
+  },
   removesPart: (world, [a]) => {
     const statblock = pick(world.draft().statblocks.filter((each) => boxesOf(each).parts.length > 1), a);
     if (statblock) world.extraction().frames.removePart(statblock.id, boxesOf(statblock).parts.length - 1);
@@ -234,7 +244,7 @@ export const isDone = (kind: Kind): kind is keyof typeof DONE => kind in DONE;
 
 /** How often each is done, out of all. */
 const WEIGHTS: Readonly<Record<Kind, number>> = {
-  boxes: 14, boxesTwo: 5, boxesOverWork: 6, adjusts: 6, addsPart: 4, removesPart: 2, removes: 6, editsSheet: 6, typesNumber: 5, emptiesNumber: 2, marksWords: 7, marksAsPrinted: 7, labelsNumber: 4, readsAnew: 3, pointsAtNumber: 6, saysNone: 2, ticks: 4, ticksAll: 3, setsArt: 4, changesToken: 3, takesWordBack: 2,
+  boxes: 14, boxesTwo: 5, boxesOverWork: 6, adjusts: 6, addsPart: 4, takesOffer: 5, removesPart: 2, removes: 6, editsSheet: 6, typesNumber: 5, emptiesNumber: 2, marksWords: 7, marksAsPrinted: 7, labelsNumber: 4, readsAnew: 3, pointsAtNumber: 6, saysNone: 2, ticks: 4, ticksAll: 3, setsArt: 4, changesToken: 3, takesWordBack: 2,
   undoes: 5, redoes: 3, imports: 5, importsTwice: 1, undoesImport: 2, deletesFile: 2, movesNote: 2, editsNote: 2, editsTemplate: 1, holdsWorker: 2, letsWorkerGo: 2, failsWorker: 3, failsToken: 1, reopens: 2,
 };
 

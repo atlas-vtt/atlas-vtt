@@ -11,7 +11,7 @@ import type { Kind } from './walkSteps';
 /** What one step may change of a draft, and what it may not: each rule says what is wrong, or nothing. `on` is the statblock the step was about. */
 
 const TOKEN = ['hp', 'ac', 'initiative'];
-const FRAMING: ReadonlySet<Kind> = new Set(['boxes', 'boxesTwo', 'boxesOverWork', 'adjusts', 'addsPart', 'removesPart', 'removes']);
+const FRAMING: ReadonlySet<Kind> = new Set(['boxes', 'boxesTwo', 'boxesOverWork', 'adjusts', 'addsPart', 'takesOffer', 'removesPart', 'removes']);
 const VAULT: ReadonlySet<Kind> = new Set(['imports', 'importsTwice', 'undoesImport', 'editsNote', 'movesNote']);
 
 export interface Deed {
@@ -50,6 +50,15 @@ export function readingLost(deed: Deed): string | null {
   if (!FRAMING.has(deed.kind)) return null;
   const lost = pairsOf(deed).find(([was, now]) => was.id !== deed.on && now && keepsReading(was, deed.before) && plain([was.read, was.fields]) !== plain([now.read, now.fields]));
   return lost ? `${lost[0].id} is read otherwise once ${String(deed.on)} was framed` : null;
+}
+
+/** What is read of a statblock just boxed stands on the page of that box, in one frame. */
+export function reachesOut({ before, after, kind, on }: Deed): string | null {
+  const [was, now] = [before, after].map((draft) => draft.statblocks.find((each) => each.id === on));
+  if ((kind !== 'boxes' && kind !== 'boxesTwo') || !now || was) return null;
+  const { parts } = boxesOf(now);
+  const beyond = Object.keys(now.regionsBeyond ?? {});
+  return parts.length > 1 || beyond.length > 0 ? `the box drawn for ${now.id} took ${plain(parts.slice(1))}, and words of the pages ${beyond.join()}` : null;
 }
 
 /** A number pointed at gives the others that number or none, and takes nothing. */

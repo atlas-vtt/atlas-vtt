@@ -11,6 +11,7 @@ export const print = {
   'print.doubt.two': 'In diesem Rahmen stehen vielleicht zwei Statblöcke. Ziehe um jeden einen Rahmen.',
   'print.doubt.pictured': 'Diese Seite ist ein Bild: Prüfe, was daraus gelesen wurde.',
   'print.doubt.short': 'Er geht vielleicht unter seinem Rahmen weiter. Ziehe die untere Kante tiefer oder füge einen Teil hinzu.',
+  'print.more': 'Auf Seite {page} geht er vielleicht weiter.',
   'print.otherwise': 'Inzwischen anders gelesen, bleibt aber, wie du ihn gelassen hast.',
   'print.readAnew': 'Neu lesen',
   'print.doubt.tokenTwice': 'Auf der Seite stehen dafür mehrere Zahlen.',

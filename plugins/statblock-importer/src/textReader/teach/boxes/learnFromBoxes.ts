@@ -13,7 +13,7 @@ import { kindProbe } from './kindProbe';
 import { sectionsOf, startsSection, withSections } from './insideSections';
 import { boxedRecords, boxFramed, linesInside, shortOf } from './boxedRecords';
 import { alikeFrames, framesBetter, goesOn } from './alikeFrames';
-import { framesOfBoxes } from './boxFrame';
+import { framesOfBoxes, withOffers } from './boxFrame';
 import { FOUND_SCORE, lookAlikes, nameFaces, runsOver } from './lookAlikes';
 import { recordStatblock, sameGround, SAME_GROUND, statblockOverlap } from './recordParts';
 import { unseenStatblocks } from './unseenStatblocks';
@@ -118,8 +118,10 @@ function find(book: BoxBook, drawnBoxes: readonly BoxedStatblock[], answers: rea
   const seeds = new Map<number, BoxedStatblock>();
   const alone: BoxedStatblock[] = [];
   // A second statblock on one record is another one the record runs over.
+  // What the boxes teach of their kinds, and what no look-alike goes on in, is told by the whole statblock; what they hold by the box alone.
+  const whole = (statblocks: readonly BoxedStatblock[]): BoxedStatblock[] => statblocks.map(withOffers);
   for (const statblock of confirmed) {
-    const seed = bestRecord(statblock, shapes);
+    const seed = bestRecord(withOffers(statblock), shapes);
     if (seed !== null && !seeds.has(seed)) seeds.set(seed, statblock);
     else alone.push(statblock);
   }
@@ -140,8 +142,9 @@ function find(book: BoxBook, drawnBoxes: readonly BoxedStatblock[], answers: rea
   const certaintyOf = (record: StatRecord): number => record.detection.score * (close.has(record.variant) ? 1 : FAR_CERTAINTY);
   const probe = kindProbe(records, new Set([...taught, ...close, ...answered, ...passed]));
   const drawn = boxedRecords(book.lines, book.labels, book.detection, alone).flatMap((record) => record ?? []);
-  const sections = sectionsOf(book, [...records, ...book.detection.others], confirmed);
-  const found = lookAlikes(book, drawn, rejected, sections);
+  const kinds = boxedRecords(book.lines, book.labels, book.detection, whole(alone)).flatMap((record) => record ?? []);
+  const sections = sectionsOf(book, [...records, ...book.detection.others], whole(confirmed));
+  const found = lookAlikes(book, kinds, rejected, sections);
   const claimed = new Set([...drawn, ...found].flatMap((record) => [...record.nameLines, ...record.lines]));
   const boxedLines = new Set(confirmed.flatMap((statblock) => linesInside(book.lines, statblock).map((line) => line.index)));
   const framed = withSections(book.lines, records, [...records, ...book.detection.others], sections, (index) => claimed.has(index)).map((record, index) => (seeds.has(index) ? record : shortOf(book.lines, record, boxedLines)));
@@ -164,13 +167,14 @@ function find(book: BoxBook, drawnBoxes: readonly BoxedStatblock[], answers: rea
   // Where detection framed what the user boxed as they did, it frames that kind right and finds it wherever it stands.
   const agreed = [...seeds].filter(([index, own]) => {
     const shape = shapes[index];
-    return shape !== undefined && (statblockOverlap(own, shape) >= AGREES || (sameGround(own, shape) && goesOn(book, own, shape)));
+    const all = withOffers(own);
+    return shape !== undefined && (statblockOverlap(all, shape) >= AGREES || (sameGround(all, shape) && goesOn(book, all, shape)));
   });
   const kindsAgreed = agreed.map(([index]) => records[index]?.variant);
   const sure = new Set(kindsAgreed.filter((variant) => 2 * kindsAgreed.filter((kind) => kind === variant).length >= boxed.filter((record) => record.variant === variant).length));
   const known = new Set([...seeds].flatMap(([index, own]) => (sure.has(records[index]?.variant) ? [own] : [])));
   const passedOver = new Set(records.flatMap((record) => (passed.has(record.variant) ? record.nameLines : [])));
-  const places = alikeFrames(book, confirmed.filter((own) => !known.has(own)), boxedLines);
+  const places = alikeFrames(book, whole(confirmed.filter((own) => !known.has(own))), new Set(whole(confirmed).flatMap((statblock) => linesInside(book.lines, statblock).map((line) => line.index))));
   // A no tells how much of the boxed one's print is not enough: what holds no more is none either.
   const none = Math.min(TOLD, Math.max(0, ...places.flatMap((frame) => (rejected.some((no) => sameGround(no, frame)) ? [frame.score] : []))));
   const made = places.filter((frame) => (none === 0 || frame.score > none) && !passedOver.has(frame.first.index) && !rejected.some((no) => sameGround(no, frame)));
@@ -181,7 +185,7 @@ function find(book: BoxBook, drawnBoxes: readonly BoxedStatblock[], answers: rea
   const replaced = new Set<BoxedStatblock>(others.filter((other) => alikeOpenings.some((frame) => sameGround(other, frame))));
   const seen = [...alone.map((statblock) => ({ ...statblock, certainty: 1 })), ...[...offered.values(), ...alike].filter((candidate) => !replaced.has(candidate))];
   const held = new Set([...framed, ...drawn, ...found].flatMap((record) => [...record.nameLines, ...record.lines]));
-  const unseen = unseenStatblocks(book, { confirmed, answered: answers.map((answer) => answer.candidate), refused: rejected }, seen, held);
+  const unseen = unseenStatblocks(book, { confirmed: whole(confirmed), answered: answers.map((answer) => answer.candidate), refused: rejected }, seen, held);
   const opened: { readonly statblock: BoxedStatblock; readonly known: boolean; readonly framed?: BoxedStatblock }[] = [...unseen.places.filter((place) => !alikeOpenings.some((frame) => sameGround(frame, place.statblock))), ...alikeOpenings.map((statblock) => ({ statblock, known: true, framed: { parts: statblock.parts } }))];
   const placed = boxedRecords(book.lines, book.labels, book.detection, [...alone, ...opened.map((place) => place.statblock)]).slice(alone.length).map((record, at) => {
     const score = opened[at]?.known ? FOUND_SCORE : UNSEEN_SCORE;
@@ -193,7 +197,7 @@ function find(book: BoxBook, drawnBoxes: readonly BoxedStatblock[], answers: rea
     return candidate && !over(candidate) ? candidate : null;
   });
   const candidates = [...seen, ...unseenCandidates.flatMap((candidate) => candidate ?? [])].sort(bookOrder);
-  const faces = nameFaces(book, drawn);
+  const faces = nameFaces(book, kinds);
   const open = candidates.filter((candidate) => candidate.certainty < 1);
   const wide = [...offered].flatMap(([index, candidate]) => {
     const record = framed[index];

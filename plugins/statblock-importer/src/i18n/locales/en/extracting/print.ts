@@ -12,6 +12,7 @@ export const print = {
   'print.doubt.two': 'There may be two statblocks in this box. Draw a box around each.',
   'print.doubt.pictured': 'This page is a picture: check what was read from it.',
   'print.doubt.short': 'It may go on below its frame. Pull the lower edge down, or add a part.',
+  'print.more': 'There may be more of it on page {page}.',
   'print.otherwise': 'Read otherwise by now, and kept as you left it.',
   'print.readAnew': 'Read it anew',
   'print.doubt.tokenTwice': 'The page has more than one number for this.',

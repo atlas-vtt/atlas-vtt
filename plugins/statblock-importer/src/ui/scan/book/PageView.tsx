@@ -18,6 +18,9 @@ import { useFixActions } from './useFixActions';
 import { usePageWords } from './wordCache';
 import { rectArea, type Rect } from '../../../geometry/rect';
 import { partsOn } from '../../../scanJob/book/statblockParts';
+import { offersOf } from '../../../scanJob/book/offers';
+import { OfferedPlace } from './OfferedPlace';
+import { useStatblocksInView } from './shownStatblock';
 import { TeachOverlay } from './TeachOverlay';
 import { useMarking } from './useMarking';
 import type { PageSlot } from '../../read/SpreadView';
@@ -31,7 +34,7 @@ const grown = (rect: Rect): Rect => [rect[0] - POINT_REACH, rect[1] - POINT_REAC
 /**
  * One page of the spread at its size on screen, rendered for it, with what the mode shows over it:
  * the statblocks' boxes (each part of one set in several numbered), their art, the boxes still being
- * read and what teaching the book asks about, or the tokens. While a square or a box is to be drawn, a drag
+ * read, the places the one shown may go on at (`OfferedPlace`) and what teaching the book asks about, or the tokens. While a square or a box is to be drawn, a drag
  * on the page draws it; while a value is pointed at, a drag takes the words it touches; while a square is drawn, moved or resized, all of the spread but the
  * square is dimmed. On a book read by its own print a drag over a statblock's words marks them, for the user to say what
  * they are (`useMarking`).
@@ -100,6 +103,8 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
   const square = cropping ?? (edit?.page === page ? editBox(edit.rect, edit.grip, edit.from, edit.to, size) : null);
   const squareInSpread = (tool.kind === 'crop' && tool.drag !== null) || edit !== null;
   const highlight = useFieldHighlight(page);
+  const { shown } = useStatblocksInView();
+  const offers = shown && viewer.mode === 'statblocks' && (tool.kind === 'browse' || tool.kind === 'mark') ? offersOf(shown, draft.statblocks).filter((offer) => offer.page === page) : [];
   return (
     <div
       ref={box}
@@ -133,6 +138,7 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
       {!bitmap && <Skeleton className="asi-book-page__placeholder" live />}
       <BitmapCanvas bitmap={bitmap} className="asi-book-page__canvas asi-region__canvas" label={t('book.pageLabel', { page: page + 1 })} />
       {parts.map((part) => <StatblockBox key={`${part.statblock.id}-${part.at}`} part={part} page={size} />)}
+      {shown && offers.map((offer) => <OfferedPlace key={offer.rect.join()} statblockId={shown.id} offer={offer} page={size} />)}
       <FieldHighlight rects={highlight} page={size} />
       {viewer.mode === 'statblocks' && draft.statblocks.flatMap((statblock) => (statblock.art?.kind === 'crop' && statblock.art.crop.page === page ? [<ArtMark key={`art-${statblock.id}`} statblock={statblock} crop={statblock.art.crop} page={size} />] : []))}
       {viewer.mode === 'statblocks' && adding.filter((box) => box.page === page).map((box) => <ReadingBox key={box.key} rect={box.rect} page={size} />)}

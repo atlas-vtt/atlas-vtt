@@ -4,6 +4,7 @@ import { asPrinted } from './bookText';
 import type { Doubt } from './doubtKind';
 import type { StatblockName } from '../read/bookSearch';
 import type { FieldRegions } from './fieldRegions';
+import type { OfferedPart } from '../textReader/teach/boxes/boxTypes';
 
 /** What the reading of a scanned book hands on: plain data, so it can be kept and compared as it is. */
 
@@ -22,6 +23,8 @@ export interface ReadStatblock {
   readonly continuation?: Rect;
   /** Where it goes on beyond its box and frame (on later pages, or a further frame on its page), in reading order: only a statblock boxed in parts by hand has them. */
   readonly furtherParts?: readonly { readonly page: number; readonly rect: Rect }[];
+  /** Where the reader takes it to go on, or to begin, outside the box the user drew: no part of it until they add it. */
+  readonly offers?: readonly OfferedPart[];
   readonly fields: StatblockFields;
   /** Its values as they are read without what the user said of the Book's words since `StepTeaching.through`; only where they said something since. */
   readonly before?: StatblockFields;

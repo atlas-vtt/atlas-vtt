@@ -12,6 +12,7 @@ import { makeExtraction, settled, type MadeExtraction } from '../../scanJob/scan
 import { fiveEBook, textPages } from '../../scanJob/textBooks';
 import { LateAnswers } from '../../support/lateAnswers';
 import { readerOver } from '../ownBookSupport';
+import { partedBook } from '../partedBook';
 
 /** A real book open on the real extraction, over a vault and Atlas's library in memory, as a walk of a user's acts changes it. */
 
@@ -39,10 +40,10 @@ function picturedBook(): ReturnType<typeof makeTextBook> {
   })));
 }
 
-/** `found`: a book whose statblocks detection finds by itself; `unfound`: none is before one is boxed; `pictured`: with numbers no word names. */
-export type WalkKind = 'found' | 'unfound' | 'pictured';
+/** `found`: a book whose statblocks detection finds by itself; `unfound`: none is before one is boxed; `pictured`: with numbers no word names; `parted`: with creatures that go on in another column and on another page. */
+export type WalkKind = 'found' | 'unfound' | 'pictured' | 'parted';
 
-const BOOKS: Readonly<Record<WalkKind, () => ReturnType<typeof makeTextBook>>> = { found: () => fiveEBook(2, 8), unfound: unfoundBook, pictured: picturedBook };
+const BOOKS: Readonly<Record<WalkKind, () => ReturnType<typeof makeTextBook>>> = { found: () => fiveEBook(2, 8), unfound: unfoundBook, pictured: picturedBook, parted: partedBook };
 
 export async function walkBook(kind: WalkKind): Promise<WalkBook> {
   const { bytes, drawn } = await BOOKS[kind]();

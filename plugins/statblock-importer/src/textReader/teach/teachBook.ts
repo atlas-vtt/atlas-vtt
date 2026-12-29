@@ -8,6 +8,7 @@ import type { ReadingProfile } from '../../profiles/profileTypes';
 import { knownProfile, layoutKinds, type LayoutRead, type TemplateInput } from '../readLayout';
 import { bookTemplate, textStatblock } from '../textStatblocks';
 import type { BoxAnswer, BoxedStatblock, BoxLearner, BoxLearning, Candidate } from './boxes/boxTypes';
+import { withOffers } from './boxes/boxFrame';
 import { bestRecord, learnFromBoxes } from './boxes/learnFromBoxes';
 import { recordStatblock, sameGround, SAME_GROUND, statblockOverlap } from './boxes/recordParts';
 import { withHeldBoxes } from './heldStatblocks';
@@ -29,8 +30,9 @@ import type { FieldFix, FixLearner, FixOutcome } from './fixes/fixTypes';
  * where detection saw none), the records the Book was read into before stay beside the candidates,
  * but for those the user said are none and those a candidate stands on the ground of. The fixes go through the fix learner, which takes every statblock shown, those
  * read before included, as one of its kind; what its rules read otherwise than the rules before them is shown only where
- * it passes the gate (`ruleCarry`), and the fixes' own values are set on their own statblocks over what was read. Pure
- * and deterministic.
+ * it passes the gate (`ruleCarry`), and the fixes' own values are set on their own statblocks over what was read. A box the
+ * user drew holds what stands in it; only where a record detection found goes on elsewhere is the statblock framed with that
+ * too, for its reading holds it. Pure and deterministic.
  */
 
 export interface TextTeaching {
@@ -50,13 +52,13 @@ interface Found {
 }
 
 /** The statblock in the candidate's boxes: the first is its box, a second on that page its frame, and the rest go on beyond them. */
-function framed(statblock: ReadStatblock, { parts }: BoxedStatblock): ReadStatblock {
+function framed(statblock: ReadStatblock, { parts, offers }: Candidate): ReadStatblock {
   const [first, ...rest] = parts;
   if (!first) return statblock;
   const { continuation: _frame, furtherParts: _further, ...own } = statblock;
   const frame = rest[0]?.page === first.page ? rest[0] : null;
   const further = rest.filter((part) => part !== frame).map((part) => ({ page: part.page, rect: part.rect }));
-  return { ...own, page: first.page, rect: first.rect, ...(frame ? { continuation: frame.rect } : {}), ...(further.length > 0 ? { furtherParts: further } : {}) };
+  return { ...own, page: first.page, rect: first.rect, ...(offers ? { offers } : {}), ...(frame ? { continuation: frame.rect } : {}), ...(further.length > 0 ? { furtherParts: further } : {}) };
 }
 
 /** A statblock nothing reads: on no record it holds nothing; on a record no template reads, the record's name, unsure, for fixes to go on from. */
@@ -86,10 +88,16 @@ export function teachBook(taught: TeachingBook, teaching: StepTeaching, profiles
   const reading = taught.reading(templates, made);
   const { records } = reading.reader.detection;
   const shapes = records.map((record) => recordStatblock(book.lines, record));
+  /** The records read as detection found them. */
+  const found = new Set(book.detection.records.flatMap(({ id }) => (made.some((record) => record.id === id) ? [] : [id])));
   const mapping = taught.mapping(reading, known, matchProfile(profile, book.facts).matched ? profile : null, book.facts);
   const recordOf = (statblock: BoxedStatblock): StatRecord | null => records[bestRecord(statblock, shapes) ?? -1] ?? null;
   const fixes = (teaching.fixes ?? []).map((fix) => ({ fix, record: recordOf(fix.statblock) }));
-  const placed = learning.candidates.map((candidate) => ({ candidate, record: recordOf(candidate) }));
+  const placed = learning.candidates.map((candidate) => {
+    const whole = withOffers(candidate);
+    const record = recordOf(whole);
+    return { candidate: record !== null && found.has(record.id) ? whole : candidate, record };
+  });
   const refused = teaching.answers.flatMap((answer) => (answer.verdict === 'no' ? [answer.candidate] : []));
   const covered = new Set(placed.flatMap((each) => each.record ?? []));
   const readKinds = new Set(mapping.variants.flatMap((variant) => (variant.skipped || !reading.reader.templatePartsOf(variant.templateId) ? [] : [variant.id])));

@@ -11,6 +11,7 @@ export const print = {
   'print.doubt.two': '此选框中可能有两张数据卡。请分别框选。',
   'print.doubt.pictured': '本页是图片，请检查识别出的内容。',
   'print.doubt.short': '内容可能在选框下方继续。请下拉底边，或添加一个部分。',
+  'print.more': '第 {page} 页可能还有它的内容。',
   'print.otherwise': '现在的读取结果会有所不同，但仍保持你留下的样子。',
   'print.readAnew': '重新读取',
   'print.doubt.tokenTwice': '页面上对应的数字不止一个。',

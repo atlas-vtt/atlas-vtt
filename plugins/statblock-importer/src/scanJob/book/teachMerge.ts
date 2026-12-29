@@ -59,13 +59,14 @@ const withoutGaps = (fields: Readonly<Record<string, FieldValue | undefined>>): 
 
 /** `was` with what is read of it `now`: the work of the user stays, and where there is any (`own`) the frame, but for one they just drew. */
 export function readAs(was: DraftStatblock, now: ReadStatblock, own: boolean, templateId: string | null, pins: readonly Pin[] = []): DraftStatblock {
-  const { id, page: _page, rect: _rect, continuation: _frame, furtherParts: _further, read: _read, fields: _fields, doubts: _doubts, regions: _regions, regionsBeyond: _beyond, tokenSources: _sources, accepted: _accepted, templateId: _template, kind: _kind, drawn, anew: _anew, otherwise: _otherwise, ...work } = was;
+  const { id, page: _page, rect: _rect, continuation: _frame, furtherParts: _further, offers: _offers, read: _read, fields: _fields, doubts: _doubts, regions: _regions, regionsBeyond: _beyond, tokenSources: _sources, accepted: _accepted, templateId: _template, kind: _kind, drawn, anew: _anew, otherwise: _otherwise, ...work } = was;
   const accepted = stillAccepted(was, now);
   const pinned = pins.filter((pin) => sameStatblock(pin.statblock, boxesOf(was))).map(({ key }) => [key, was.fields[key]] as const);
   const kept = changedKeys(was).length + pinned.length > 0;
   return {
     id,
     ...(framed(boxesOf(own && !(drawn && now.of !== undefined) ? was : now)) ?? { page: now.page, rect: now.rect }),
+    ...(now.offers ? { offers: now.offers } : {}),
     read: now.fields,
     fields: kept ? withoutGaps({ ...editedOver(was, now.fields), ...Object.fromEntries(pinned) }) : now.fields,
     doubts: now.doubts,

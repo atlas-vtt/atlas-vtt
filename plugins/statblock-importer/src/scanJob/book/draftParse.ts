@@ -8,6 +8,7 @@ import { bookCorrectionOf } from '../../ownSchema/correctionParse';
 import { statblockOf as frameOf } from '../../teach/teachingParse';
 import { placesOf } from '../fieldRegions';
 import type { CreateMode } from '../../extract/extractionState';
+import type { OfferedPart } from '../../textReader/teach/boxes/boxTypes';
 import type { Place } from './ground';
 import type { BookDraft, Crop, DraftArt, DraftStatblock, DraftToken, FileOf, LibraryToken, PendingToken, PendingTokens, SaveScope, TokenMade, WrittenFile } from './bookDraft';
 
@@ -23,6 +24,12 @@ function cropOf(value: unknown): Crop | null {
   if (!isPlainRecord(value) || !isNumber(value.page)) return null;
   const rect = rectOf(value.rect);
   return rect ? { page: value.page, rect } : null;
+}
+
+/** A place a statblock was offered to go on at. */
+function offerOf(value: unknown): OfferedPart | null {
+  const crop = cropOf(value);
+  return crop && { ...crop, ...(isPlainRecord(value) && value.before === true ? { before: true } : {}) };
 }
 
 /** A statblock's art. Drafts written before art could come from the vault hold a crop's page and rect alone. */
@@ -52,11 +59,12 @@ function statblockOf(value: unknown): DraftStatblock | null {
   // Drafts written before a statblock had a template of its own name the book's.
   const templateId = value.templateId ?? null;
   if (!rect || !read || !fields || !doubts || (value.art !== null && !art) || continuation === null || further === null || !(templateId === null || isString(templateId))) return null;
+  const offers = Array.isArray(value.offers) ? listOf(value.offers, offerOf) : null;
   const removed = art === null && value.artRemovedInVault === true ? { artRemovedInVault: true as const } : {};
   const accepted = Array.isArray(value.accepted) && value.accepted.length > 0 && value.accepted.every(isString) ? { accepted: value.accepted } : {};
   const kind = isString(value.kind) ? { kind: value.kind } : {};
   const own = { ...(value.ticked === true ? { ticked: true as const } : {}), ...(value.unticked === true ? { unticked: true as const } : {}), ...(value.boxed === true ? { boxed: true as const } : {}), ...(value.drawn === true ? { drawn: true as const } : {}), ...(value.anew === true ? { anew: true as const } : {}), ...(value.otherwise === true ? { otherwise: true as const } : {}), ...(value.worked === true ? { worked: true as const } : {}) };
-  return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), read, fields, doubts, ...placesOf(value), ...accepted, included: value.included, ...own, art, ...removed, templateId, ...kind };
+  return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), ...(offers?.length ? { offers } : {}), read, fields, doubts, ...placesOf(value), ...accepted, included: value.included, ...own, art, ...removed, templateId, ...kind };
 }
 
 /** Where a statblock the user removed stood. */

@@ -3,9 +3,10 @@ import { sameRect, type Rect } from '../geometry/rect';
 import type { ExtractionState } from '../extract/extractionState';
 import type { DraftStatblock } from '../scanJob/book/bookDraft';
 import { boxesOf, framedBy, type Place } from '../scanJob/book/ground';
+import { partsWith } from '../scanJob/book/offers';
 import { newId } from '../scanJob/book/ownWork';
 import type { ScanBook } from '../scanJob/book/ScanBook';
-import type { BoxPart } from '../textReader/teach/boxes/boxTypes';
+import type { BoxPart, OfferedPart } from '../textReader/teach/boxes/boxTypes';
 import type { BookHistory } from './BookHistory';
 import type { BookTeacher } from './BookTeacher';
 
@@ -52,6 +53,12 @@ export class BookFrames {
       const whole = this.statblock(id);
       if (whole) then?.(whole);
     });
+  }
+
+  /** Statblock `id` goes on, or begins, at a place it was offered (`DraftStatblock.offers`). */
+  takeOffer(id: string, offer: OfferedPart): void {
+    const statblock = this.statblock(id);
+    if (statblock) this.frame(id, statblock, { parts: partsWith(statblock, offer) }, 'parts');
   }
 
   /** The part of statblock `id` numbered `at` from 0 goes as far as `rect`. */

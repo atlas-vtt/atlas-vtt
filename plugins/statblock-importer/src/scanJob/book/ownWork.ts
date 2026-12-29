@@ -58,7 +58,7 @@ export function withBoxed(draft: BookDraft, id: string, frame: Place, drawn: boo
   if (!place) return draft;
   const old = draft.statblocks.find((statblock) => statblock.id === id);
   const others = draft.statblocks.filter((statblock) => statblock !== old && (worked(statblock, draft) || !startsIn(placeOf(statblock), frame)));
-  const { page: _page, rect: _rect, continuation: _frame, furtherParts: _further, drawn: _drawn, regions, ...rest } = old ?? { id, read: {}, fields: {}, doubts, art: null, templateId: null, regions: {} };
+  const { page: _page, rect: _rect, continuation: _frame, furtherParts: _further, offers: _offers, drawn: _drawn, regions, ...rest } = old ?? { id, read: {}, fields: {}, doubts, art: null, templateId: null, regions: {} };
   // Until it is read, the first line in it is its name.
   const named = frame.name || old?.regions ? { regions: { ...regions, ...(frame.name ? { name: [frame.name] } : {}) } } : {};
   const statblock: DraftStatblock = { ...rest, ...named, ...place, boxed: true, anew: true, ...(drawn ? { drawn: true } : {}), included: old?.unticked !== true };
@@ -80,7 +80,7 @@ export function withoutStatblock(draft: BookDraft, id: string): BookDraft {
  * A statblock without what was read of it: of its values only those the user changed, `read` as they were and `fields` as
  * they are now. One that keeps its reading is `whole`: that reading is what they left it as.
  */
-type StatblockWork = Omit<DraftStatblock, 'doubts' | 'regions' | 'regionsBeyond' | 'tokenSources' | 'kind'> | { readonly id: string; readonly drawn?: undefined; readonly anew?: undefined; readonly whole: DraftStatblock };
+type StatblockWork = Omit<DraftStatblock, 'doubts' | 'offers' | 'regions' | 'regionsBeyond' | 'tokenSources' | 'kind'> | { readonly id: string; readonly drawn?: undefined; readonly anew?: undefined; readonly whole: DraftStatblock };
 
 /** What the user did to a draft: nothing the reader made of it but what they left as it was read. */
 export interface DraftWork {
@@ -92,7 +92,7 @@ export interface DraftWork {
 
 function statblockWork(statblock: DraftStatblock, draft: BookDraft): StatblockWork {
   if (keepsReading(statblock, draft)) return { id: statblock.id, whole: statblock };
-  const { doubts: _doubts, regions: _regions, regionsBeyond: _beyond, tokenSources: _sources, kind: _kind, ...work } = statblock;
+  const { doubts: _doubts, offers: _offers, regions: _regions, regionsBeyond: _beyond, tokenSources: _sources, kind: _kind, ...work } = statblock;
   const changed = new Set(changedKeys(statblock));
   const only = (fields: DraftStatblock['fields']): DraftStatblock['fields'] => Object.fromEntries(Object.entries(fields).filter(([key]) => changed.has(key)));
   return { ...work, read: only(statblock.read), fields: only(statblock.fields) };
@@ -136,7 +136,7 @@ export function withWork({ removed: _now, through: _through, ...draft }: BookDra
     if (!now) return { ...own, doubts: [] };
     // What was read in another frame tells nothing of this one, its name's place least.
     const here = sameParts(boxesOf(now), boxesOf(own));
-    const places = { ...(here ? readPlaces(now) : {}), ...(now.kind === undefined ? {} : { kind: now.kind }) };
+    const places = { ...(here ? readPlaces(now) : {}), ...(here && now.offers ? { offers: now.offers } : {}), ...(now.kind === undefined ? {} : { kind: now.kind }) };
     const doubts = again || !here ? [] : now.doubts;
     // An edit is what differs from what was read when it was made, whatever this reading makes of it.
     const read = { ...withoutKeys(now.read, changedKeys(own)), ...own.read };

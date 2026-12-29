@@ -339,6 +339,19 @@ $box-art-ring: 2px;
       }
     }
 
+    // Where the statblock shown may go on: only its outline, over the statblocks' frames.
+    .asi-book-drawn-box--offered {
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      background: none;
+      opacity: 0.8;
+
+      .btn {
+        pointer-events: auto;
+      }
+    }
+
     .asi-book-drawn-box__label {
       padding: 0 $spacing-xs;
       border-radius: $radius-s;
