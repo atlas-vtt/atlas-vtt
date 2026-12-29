@@ -1,5 +1,4 @@
 import type { BookLine } from '../detect/detectTypes';
-import type { BoxPart } from '../textReader/teach/boxes/boxTypes';
 
 /** The words the book prints inside a frame, each with its place and its look; laid out from the frame alone, so a neighbour's column never joins a line of it. */
 
@@ -58,7 +57,7 @@ function lettersOf(line: BookLine, glyphs: GlyphsOf): Letter[] {
   });
 }
 
-function wordsOf(line: BookLine, glyphs: GlyphsOf): Word[] {
+export function wordsOf(line: BookLine, glyphs: GlyphsOf): Word[] {
   const out: Word[] = [];
   let open: Letter[] = [];
   let spaced = true;
@@ -114,23 +113,17 @@ function overlap(a0: number, a1: number, b0: number, b1: number): number {
   return Math.min(a1, b1) - Math.max(a0, b0);
 }
 
-/** The frame's rows, top to bottom, part by part: the words of one height side by side, however the page's own layout had cut them. */
-export function frameRows(lines: readonly BookLine[], parts: readonly BoxPart[], glyphs: GlyphsOf): Row[] {
+/** The frame's rows, top to bottom, part by part: the words of one height side by side, however the page's own layout had cut them. `parts` holds the pieces of lines each part means. */
+export function frameRows(parts: readonly (readonly (readonly Word[])[])[]): Row[] {
   const taken = new Set<string>();
-  return parts.flatMap(({ page, rect }, part) => {
-    const pieces: Row[] = [];
-    for (const line of lines) {
-      if (line.page !== page || line.bbox[3] < rect[1] || line.bbox[1] > rect[3]) continue;
-      const words = wordsOf(line, glyphs).filter((word) => {
-        const x = (word.x0 + word.x1) / 2;
-        const y = (word.y0 + word.y1) / 2;
-        const key = `${page}:${word.text}:${Math.round(word.x0)}:${Math.round(word.y0)}`;
-        if (x < rect[0] || x > rect[2] || y < rect[1] || y > rect[3] || taken.has(key)) return false;
-        taken.add(key);
-        return true;
-      });
-      if (words.length > 0) pieces.push(rowOf(part, words));
-    }
+  return parts.flatMap((own, part) => {
+    // A word drawn twice in one place (a shadow, a bold made of two prints) is one word.
+    const pieces = own.map((words) => words.filter((word) => {
+      const key = `${word.page}:${word.text}:${Math.round(word.x0)}:${Math.round(word.y0)}`;
+      const first = !taken.has(key);
+      taken.add(key);
+      return first;
+    })).filter((words) => words.length > 0).map((words) => rowOf(part, words));
     pieces.sort((a, b) => a.y0 + a.y1 - b.y0 - b.y1 || a.x0 - b.x0);
     const rows: Row[] = [];
     for (const piece of pieces) {

@@ -43,9 +43,23 @@ function partOf(words: readonly Word[], [from, to]: readonly [number, number]): 
   return { from, to, label: null };
 }
 
+/** The parts that `loose` names taken into the one before them. */
+function joinedTo(parts: readonly StringPart[], loose: (part: StringPart) => boolean): StringPart[] {
+  const out: StringPart[] = [];
+  for (const part of parts) {
+    const last = out.at(-1);
+    if (last && loose(part)) out[out.length - 1] = { ...last, to: part.to };
+    else out.push(part);
+  }
+  return out;
+}
+
 /** The parts of a stat string, or null where the words are none: three labelled numbers or more (two going on from the line above), one of them hit points, hit dice or armour. */
 export function statString(words: readonly Word[], goesOn: boolean): StringPart[] | null {
-  const parts = pieces(words).map((piece) => partOf(words, piece));
+  const found = pieces(words).map((piece) => partOf(words, piece));
+  // "AC 16 with a shield, else 14": beside labels with a capital, a word without one is a part of the value.
+  const small = (part: StringPart): boolean => part.label !== null && /^\p{Ll}/u.test(words[part.label[0]]?.text ?? '');
+  const parts = found[0]?.label && !small(found[0]) ? joinedTo(found, small) : found;
   const labels = parts.flatMap((part) => (part.label ? [bare(textOf(words.slice(...part.label)))] : []));
   if (goesOn) return labels.length >= 1 ? parts : null;
   return labels.length >= 2 && labels.some((label) => HIT_POINT_WORDS.has(label) || ARMOUR_WORDS.has(label)) && labels.length >= 0.4 * parts.length ? parts : null;

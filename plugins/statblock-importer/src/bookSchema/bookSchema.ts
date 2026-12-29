@@ -3,6 +3,7 @@ import type { BoxPart } from '../textReader/teach/boxes/boxTypes';
 import { evidenceOf, textOf } from './bookEvidence';
 import { withDoubts } from './doubts';
 import { flowsOf } from './frameColumns';
+import { wordsIn } from './frameFit';
 import { namesOf, nameTails, withoutName, type NameAt } from './frameNames';
 import { frameRows, type GlyphsOf, type Row, type Word } from './frameWords';
 import { draftsOf, withoutTails } from './readItems';
@@ -47,7 +48,7 @@ function nameItems(name: NameAt | null, cut: (name: NameAt) => { name: Word[]; t
 }
 
 export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf): SchemaRead {
-  const flows = withoutLetterMarks(frames.map((frame) => frameRows(lines, frame.parts, glyphs))).map((rows) => flowsOf(rows));
+  const flows = withoutLetterMarks(wordsIn(lines, frames, glyphs).map(frameRows)).map((rows) => flowsOf(rows));
   const names = namesOf(flows);
   const bodies = flows.map((own, at) => withoutName(own, names[at] ?? null));
   const evidence = evidenceOf(bodies);

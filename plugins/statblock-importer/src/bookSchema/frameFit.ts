@@ -1,0 +1,161 @@
+import type { BookLine } from '../detect/detectTypes';
+import type { Rect } from '../geometry/rect';
+import type { BoxPart } from '../textReader/teach/boxes/boxTypes';
+import { endsSentence, textOf } from './bookEvidence';
+import { wordsOf, type GlyphsOf, type Word } from './frameWords';
+
+/**
+ * Which words a roughly drawn frame means. A piece of a line belongs to it whole or not at all, by where most of it
+ * stands; the frame's upper edge moves to the line its siblings begin with and its lower edge to the end of what it
+ * cut into, both only as far as a hand slips.
+ */
+
+/** How far a hand slips, in shares of the part's size. */
+const SLIP = 0.12;
+/** A gap this wide (em) parts two pieces of one line: a column's gutter, not a space. */
+const PIECE_GAP_EM = 1.2;
+
+interface Piece {
+  readonly words: readonly Word[];
+  readonly page: number;
+  readonly region: number;
+  readonly x0: number;
+  readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
+  readonly look: string;
+}
+
+type Pieces = ReadonlyMap<number, readonly Piece[]>;
+
+const middle = (piece: Piece): number => (piece.y0 + piece.y1) / 2;
+
+function lookOf(words: readonly Word[]): string {
+  const word = words.find((each) => /\p{L}/u.test(each.text)) ?? words[0];
+  return word ? `${word.face}|${word.bold}|${word.italic}|${word.color}|${Math.round(word.size)}` : '';
+}
+
+function pieceOf(words: readonly Word[], line: BookLine): Piece {
+  return {
+    words, page: line.page, region: line.region, look: lookOf(words),
+    x0: Math.min(...words.map((word) => word.x0)), x1: Math.max(...words.map((word) => word.x1)), y0: Math.min(...words.map((word) => word.y0)), y1: Math.max(...words.map((word) => word.y1)),
+  };
+}
+
+/** The lines of the frames' pages cut at their wide gaps, page by page from the top. */
+function piecesOf(lines: readonly BookLine[], pages: ReadonlySet<number>, glyphs: GlyphsOf): Pieces {
+  const out = new Map<number, Piece[]>();
+  for (const line of lines) {
+    if (!pages.has(line.page)) continue;
+    const own: Word[][] = [];
+    for (const word of wordsOf(line, glyphs)) {
+      const last = own.at(-1)?.at(-1);
+      if (last && word.x0 - last.x1 <= PIECE_GAP_EM * Math.min(last.size, word.size)) own.at(-1)?.push(word);
+      else own.push([word]);
+    }
+    out.set(line.page, [...(out.get(line.page) ?? []), ...own.map((words) => pieceOf(words, line))]);
+  }
+  for (const own of out.values()) own.sort((a, b) => middle(a) - middle(b));
+  return out;
+}
+
+/** Set on its side, as a tab at the edge of a box: no line of the statblock's columns. */
+const onItsSide = (piece: Piece): boolean => piece.y1 - piece.y0 > 2.5 * Math.max(...piece.words.map((word) => word.size));
+
+/** Whether a piece stands in the frame's columns: most of it inside, or all of it no further out than a hand slips. */
+function across(piece: Piece, [x0, , x1]: Rect): boolean {
+  const slip = SLIP * (x1 - x0);
+  const inside = Math.min(piece.x1, x1) - Math.max(piece.x0, x0);
+  return inside >= 0.5 * (piece.x1 - piece.x0) || (piece.x0 >= x0 - slip && piece.x1 <= x1 + slip && !onItsSide(piece));
+}
+
+interface Fit { readonly page: number; readonly rect: Rect; readonly column: readonly Piece[]; readonly slip: number }
+
+const within = (fit: Fit): readonly Piece[] => fit.column.filter((piece) => middle(piece) >= fit.rect[1] && middle(piece) <= fit.rect[3]);
+
+/** Looks that stand where the frames begin and hardly anywhere in them (how a kind sets its names, and what it prints over and under them), each with the frames it opens. */
+type Heads = ReadonlyMap<string, number>;
+
+function headLooks(fits: readonly Fit[]): Heads {
+  const near = fits.map(({ column, rect, slip }) => new Set(column.filter((piece) => Math.abs(piece.y0 - rect[1]) <= slip).map((piece) => piece.look)));
+  const inner = new Map<string, number>();
+  for (const { column, rect, slip } of fits) for (const piece of column) if (piece.y0 > rect[1] + slip && middle(piece) < rect[3] - slip) inner.set(piece.look, (inner.get(piece.look) ?? 0) + 1);
+  const heads = new Map<string, number>();
+  for (const look of new Set(near.flatMap((own) => [...own]))) {
+    const count = near.filter((own) => own.has(look)).length;
+    if (count >= 2 && (inner.get(look) ?? 0) <= 0.25 * count) heads.set(look, count);
+  }
+  const opened = near.filter((own) => [...own].some((look) => heads.has(look))).length;
+  return opened >= 0.6 * fits.length ? heads : new Map();
+}
+
+/** Whether the statblock begins with this line: it is larger than the one above, or stands further from it than from the one below. */
+function opens(piece: Piece, column: readonly Piece[]): boolean {
+  const above = column.findLast((other) => other.y1 <= middle(piece));
+  const below = column.find((other) => other.y0 >= middle(piece));
+  const size = (each: Piece): number => Math.max(...each.words.map((word) => word.size));
+  return !above || size(piece) > 1.05 * size(above) || !below || piece.y0 - above.y1 > 1.15 * (below.y0 - piece.y1);
+}
+
+/** The upper edge: the line in reach that opens the siblings, with what the kind prints right over it. */
+function topOf(fit: Fit, heads: Heads): number {
+  const reach = fit.column.filter((piece) => heads.has(piece.look) && Math.abs(piece.y0 - fit.rect[1]) <= fit.slip);
+  let top = [...reach].sort((a, b) => Math.abs(a.y0 - fit.rect[1]) - Math.abs(b.y0 - fit.rect[1]))[0];
+  if (!top) return continued(fit, -1);
+  for (const piece of [...reach].reverse()) {
+    const usual = (heads.get(piece.look) ?? 0) >= 0.6 * (heads.get(top.look) ?? 0);
+    if (usual && piece.y0 < top.y0 && top.y0 - piece.y1 < 1.5 * (top.y1 - top.y0)) top = piece;
+  }
+  if (middle(top) > fit.rect[1] && !opens(top, fit.column)) return continued(fit, -1);
+  return top.y0 - 0.3 * (top.y1 - top.y0);
+}
+
+/** The look most lines begin in. */
+function usualLook(pieces: readonly Piece[]): string {
+  const looks = Map.groupBy(pieces, (piece) => piece.look);
+  return [...looks].sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? '';
+}
+
+/** An edge that cuts into a paragraph moves to the paragraph's end: over lines as close and in the looks the frame holds. */
+function continued(fit: Fit, way: 1 | -1, stop: Heads = new Map()): number {
+  const inside = within(fit);
+  const looks = new Set(inside.map((piece) => piece.look));
+  const edge = way > 0 ? fit.rect[3] : fit.rect[1];
+  const outside = fit.column.filter((piece) => (way > 0 ? middle(piece) > edge : middle(piece) < edge));
+  const body = usualLook(inside);
+  let last = way > 0 ? inside.at(-1) : inside[0];
+  let end = edge;
+  for (const piece of way > 0 ? outside : [...outside].reverse()) {
+    if (!last || Math.abs(middle(piece) - edge) > fit.slip) break;
+    const gap = way > 0 ? piece.y0 - last.y1 : last.y0 - piece.y1;
+    if (gap > 0.6 * (piece.y1 - piece.y0) || !looks.has(piece.look) || stop.has(piece.look)) break;
+    // A paragraph of plain text after a full stop is another one.
+    if (way > 0 && piece.look === body && endsSentence(textOf(last.words))) break;
+    end = way > 0 ? Math.max(end, piece.y1) : Math.min(end, piece.y0);
+    last = piece;
+  }
+  return end;
+}
+
+function bottomOf(fit: Fit, heads: Heads): number {
+  // The next statblock's name inside the lower edge: this one ends over it.
+  const next = within(fit).find((piece) => heads.has(piece.look) && piece.y0 > fit.rect[3] - fit.slip && piece.y0 > fit.rect[1] + fit.slip);
+  return next ? next.y0 - 0.1 : continued(fit, 1, heads);
+}
+
+/** The words each part of each frame means, book line by book line. */
+export function wordsIn(lines: readonly BookLine[], frames: readonly { readonly parts: readonly BoxPart[] }[], glyphs: GlyphsOf): Word[][][][] {
+  const pages = new Set(frames.flatMap((frame) => frame.parts.map((part) => part.page)));
+  const pieces = piecesOf(lines, pages, glyphs);
+  const fits = frames.map((frame) => frame.parts.map(({ page, rect }): Fit => ({ page, rect, slip: SLIP * (rect[3] - rect[1]), column: (pieces.get(page) ?? []).filter((piece) => across(piece, rect)) })));
+  const most = Math.max(0, ...fits.map((own) => own.length));
+  // The second part of a statblock (its next column, its table) may begin alike in all of them as well.
+  const heads = Array.from({ length: most }, (_, part) => headLooks(fits.flatMap((own) => own[part] ?? [])));
+  const names = heads[0] ?? new Map<string, number>();
+  return fits.map((own) => own.map((fit, part) => {
+    const top = topOf(fit, heads[part] ?? names);
+    const bottom = bottomOf(fit, names);
+    const own = fit.column.filter((piece) => middle(piece) >= top && middle(piece) <= bottom);
+    return [...Map.groupBy(own, (piece) => piece.words[0]?.line).values()].map((pieces) => pieces.flatMap((piece) => piece.words));
+  }));
+}

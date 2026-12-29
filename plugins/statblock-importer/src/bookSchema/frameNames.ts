@@ -52,8 +52,11 @@ function endOfName(words: readonly Word[], size: number, common: ReadonlySet<str
 
 function nameOf(flows: readonly Flow[], heads: ReadonlyMap<string, number>, common: ReadonlySet<string>, style?: string): NameAt | null {
   const lines = headLines(flows);
-  // Lines at the head of the frame that other statblocks print word for word are no name (a maker's name over ten machines).
-  const own = lines.filter((line) => (heads.get(keyOf(line.text)) ?? 0) < 2 && /\p{L}{2}/u.test(line.text));
+  const worded = lines.filter((line) => /\p{L}{2}/u.test(line.text));
+  const tallest = Math.max(0, ...worded.map((line) => sized(line.words)));
+  // A line others print word for word is no name where a line of its own stands as large beside it (a maker's name over ten machines); alone it is a creature printed twice.
+  const single = worded.filter((line) => (heads.get(keyOf(line.text)) ?? 0) < 2);
+  const own = single.some((line) => sized(line.words) >= 0.9 * tallest) ? single : worded;
   const top = own[0];
   if (!top) return null;
   const largest = Math.max(...own.map((line) => sized(line.words)));

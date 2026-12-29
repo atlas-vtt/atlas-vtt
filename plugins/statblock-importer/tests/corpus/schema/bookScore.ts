@@ -182,7 +182,7 @@ export function scoreBook(book: KeptBook, frames: readonly (Frame | undefined)[]
     const frame = frames[at];
     const lines = frame && own ? printedLines(book.raw, frame.parts) : [];
     if (lines.length === 0) return;
-    const invented = inventedIn(cells, lines);
+    const invented = inventedIn(cells, printedLines(book.raw, [...(frame?.parts ?? []), ...truth.extras]));
     score.invented += invented.length;
     score.silent += invented.filter((cell) => !cell.doubted).length;
     score.notes.push(...invented.map((cell) => [book.hash, truth.id, cell.key, 'INVENTED', '', `${cell.own ?? ''} ${cell.value}`.slice(0, 140)].join('\t')));

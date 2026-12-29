@@ -17,7 +17,8 @@ function scored(book: KeptBook, reader: string, frames: readonly Frame[]): BookS
   const began = performance.now();
   const written = writtenBy(reader, book, frames);
   const ms = performance.now() - began;
-  return { ...scoreBook(book, frames, written), ms };
+  // What is printed is what the true frame holds, wherever the drawn one lies.
+  return { ...scoreBook(book, book.truths, written), ms };
 }
 
 /** Frames of a finding run: the statblock each truth found, none where it found none. */
@@ -50,8 +51,7 @@ const chosen = readers.split(',');
 for (const reader of chosen) {
   if (source === 'sloppy') {
     const all = books.map((book) => ({ book, frames: sloppyFrames(book.truths) }));
-    table(reader, (book) => scored(book, reader, book.truths), false);
-    for (const stress of Object.keys(all[0]?.frames ?? {})) table(stress, (book) => scored(book, reader, all.find((each) => each.book === book)?.frames[stress] ?? []), false);
+    for (const stress of Object.keys(all[0]?.frames ?? {}).filter((each) => !process.env.STRESS || process.env.STRESS.split(',').includes(each))) table(stress, (book) => scored(book, reader, all.find((each) => each.book === book)?.frames[stress] ?? []), false);
   } else table(reader, (book) => (source === 'truth' ? scored(book, reader, reader === 'today' ? book.today.map((frame, at) => ({ ...frame, parts: book.truths[at]?.parts ?? [] })) : book.truths) : scoredFound(book, reader)), chosen.length === 1);
 }
 if (notesFile) writeFileSync(notesFile, `${notes.join('\n')}\n`);
