@@ -33,4 +33,5 @@ export const print = {
   'mark.nothing': '没有变化。',
   'book.saveDialog.print': '每条笔记附上页面图片',
   'book.saveDialog.printHint': '仅供你查看，玩家不会收到。',
+  'book.saveDialog.printWhy': '请先更新 Atlas VTT：当前版本会把图片发送给玩家。',
 } satisfies Translation;

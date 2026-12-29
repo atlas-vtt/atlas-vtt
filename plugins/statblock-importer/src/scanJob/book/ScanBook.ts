@@ -37,7 +37,7 @@ export interface ScanBookDeps {
   readonly vault: () => NoteVault;
   /** The square of a page as a PNG; `side` caps the rendered square in pixels for Atlas tokens. */
   readonly picture: (crop: Crop, side?: number) => Promise<ArrayBuffer>;
-  /** The parts of a printed statblock as one picture; absent where a book has none. */
+  /** The parts of a printed statblock as one picture; absent where a book has none. Only an Atlas that keeps it from players gets it into a note. */
   readonly print?: (parts: readonly Crop[]) => Promise<ArrayBuffer>;
   /** Opens helper PDF workers while a batch of token pictures renders across `pagesNeeded` distinct pages. */
   readonly withPictureHelpers?: <T>(pagesNeeded: number, use: () => Promise<T>) => Promise<T>;
@@ -214,7 +214,7 @@ export class ScanBook {
       enteredSave = true;
       const result = await saveBook({
         vault: journal.vault(vault), draft, ...templates,
-        picture: this.deps.picture, ...(this.deps.print ? { print: this.deps.print } : {}), vaultPicture: this.deps.vaultPicture, withPictureHelpers: this.deps.withPictureHelpers,
+        picture: this.deps.picture, ...(this.deps.print && this.deps.atlas()?.keepsPrints ? { print: this.deps.print } : {}), vaultPicture: this.deps.vaultPicture, withPictureHelpers: this.deps.withPictureHelpers,
         names: this.deps.names,
         options: { pause: this.deps.pause, signal, onProgress: (done, total) => this.deps.store.setState({ saving: { kind: 'saving', done, total }, undone: null }) },
         tokens: journal.tokens(tokens), libraryNow: listed?.byId ?? null, knownByCollection: listed?.collectionIds,

@@ -1,4 +1,5 @@
 import type { App, Plugin } from 'obsidian';
+import { PRINTED_PAGE_MARK } from '../services/noteText/noteText';
 import { TemplateLibrary } from '../statblocks/library/TemplateLibrary';
 import { bookSummaries, removeBook, setBookProvider, upsertBook } from './apiBooks';
 import { bookProvider } from '../books/bookProvider';
@@ -162,6 +163,7 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
       templates: whileRunning(running, (): readonly TemplateSummary[] => [], templateSummaries),
       sheet: whileRunning(running, () => INERT_SHEET, showStatblockSheet),
     }),
+    notes: freeze({ keptFromPlayers: freeze([PRINTED_PAGE_MARK]) }),
     gameSystems: freeze({
       list: whileRunning(running, (): readonly GameSystemSummary[] => [], gameSystemSummaries),
     }),

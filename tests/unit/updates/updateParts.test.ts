@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CURRENT_API } from '../../../src/app/api/apiVersion';
 import { partStatus } from '../../../src/app/updates/parts/partStatus';
 import { partGroups, updateParts, type PartsInput } from '../../../src/app/updates/parts/updateParts';
 import { shownNotes, waitingNotes } from '../../../src/app/updates/parts/shownNotes';
@@ -24,7 +25,7 @@ function input(overrides: Partial<PartsInput> = {}): PartsInput {
 
 describe('partStatus', () => {
   it.each([
-    [{ installed: '0.1.0', published: '0.2.0', acknowledged: '0.0.9', needsApi: { major: 0, minor: 5 } }, 'needsAtlas'],
+    [{ installed: '0.1.0', published: '0.2.0', acknowledged: '0.0.9', needsApi: { major: 0, minor: CURRENT_API.minor + 1 } }, 'needsAtlas'],
     [{ installed: '0.1.0', published: '0.2.0', acknowledged: '0.0.9', needsApi: { major: 0, minor: 4 } }, 'waiting'],
     [{ installed: '0.1.0', published: '0.1.0', acknowledged: '0.0.9', needsApi: null }, 'updated'],
     [{ installed: '0.1.0', published: null, acknowledged: null, needsApi: null }, 'updated'],

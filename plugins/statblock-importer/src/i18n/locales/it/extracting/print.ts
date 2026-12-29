@@ -33,4 +33,5 @@ export const print = {
   'mark.nothing': 'Non è cambiato nulla.',
   'book.saveDialog.print': 'Immagine della pagina in ogni nota',
   'book.saveDialog.printHint': 'Solo per te. I giocatori non la ricevono mai.',
+  'book.saveDialog.printWhy': 'Aggiorna prima Atlas VTT: questa versione invierebbe l’immagine ai giocatori.',
 } satisfies Translation;

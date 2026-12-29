@@ -145,8 +145,8 @@ function takenSet(names: readonly string[], saved: readonly WrittenFile[], kind:
   return new Set([...names, ...saved.filter((file) => file.of.kind === kind).map((file) => baseName(file.path))].map((name) => name.toLowerCase()));
 }
 
-/** `collectionId` names the collection of Atlas's library the tokens go into; without one they are pictures. */
-export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, collectionId: string | null = null): BookPlan {
+/** `collectionId` names the collection of Atlas's library the tokens go into; without one they are pictures. `prints`: a note may show the page it was printed on. */
+export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, collectionId: string | null = null, prints = true): BookPlan {
   const saved = new Map(draft.saved.map((file) => [fileKey(file.of), file]));
   const notesTaken = takenSet(taken.notes, draft.saved, 'note');
   const artTaken = takenSet(taken.art, draft.saved, 'art');
@@ -158,7 +158,7 @@ export function planBook(draft: BookDraft, taken: TakenNames, names: PlanNames, 
   const printOf = (statblock: DraftStatblock, notePath: string): Pick<PlannedNote, 'print'> => {
     const of: FileOf = { kind: 'print', id: statblock.id };
     const before = saved.get(fileKey(of));
-    if (!draft.schema || (draft.noPrints && !before)) return {};
+    if (!prints || !draft.schema || (draft.noPrints && !before)) return {};
     planned.add(fileKey(of));
     // Notes are named each their own, and so are their pictures.
     return { print: { of, path: before?.path ?? pathIn(pathIn(draft.folder, PRINT_FOLDER), `${baseName(notePath)}.${PRINT_EXTENSION}`), parts: printedParts(statblock) } };

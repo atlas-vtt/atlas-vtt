@@ -33,4 +33,5 @@ export const print = {
   'mark.nothing': 'Nichts geändert.',
   'book.saveDialog.print': 'Bild der Seite in jeder Notiz',
   'book.saveDialog.printHint': 'Nur für dich. Spieler bekommen es nie.',
+  'book.saveDialog.printWhy': 'Aktualisiere zuerst Atlas VTT: Diese Version würde das Bild an Spieler senden.',
 } satisfies Translation;

@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Atlas } from '../../src/atlas/atlas';
 import { TEMPLATE_EXTENSION, TEMPLATE_FOLDER, templatesFrom } from '../../src/atlas/vaultTemplates';
 import type { BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftFile, parseDraft } from '../../src/scanJob/book/draftParse';
@@ -15,17 +16,24 @@ beforeAll(async () => {
 });
 
 let read: BookDraft;
+const NO_PARTS: Atlas = { sheet: null, tokens: null, systems: null, books: null, assetManager: null, views: null, playerView: null, libraryMaps: null, dice: null };
+const KEEPS_PRINTS: Atlas = { ...NO_PARTS, keepsPrints: true };
 const FOLDER: DraftAction = { type: 'setFolder', folder: 'Bestiary' };
 const NOTE = 'Bestiary/Mire Lantern.md';
 const PRINT = 'Bestiary/print/Mire Lantern.webp';
 const TEMPLATE = `${TEMPLATE_FOLDER}/Deep Dwellers.${TEMPLATE_EXTENSION}`;
 
 /** The book with its first `ticked` statblocks ticked, over a vault in memory; the pictures of the print are bytes naming their parts. */
-function importing(ticked = 2, ...actions: DraftAction[]): BookOver & { readonly drawn: (readonly Crop[])[] } {
+function importing(ticked = 2, ...actions: DraftAction[]): ReturnType<typeof importingWith> {
+  return importingWith(KEEPS_PRINTS, ticked, ...actions);
+}
+
+/** The same with the Atlas the vault has. */
+function importingWith(atlas: Atlas | null, ticked = 2, ...actions: DraftAction[]): BookOver & { readonly drawn: (readonly Crop[])[] } {
   const drawn: (readonly Crop[])[] = [];
   const ticks = read.statblocks.flatMap(({ id, included }, at): DraftAction[] => (included === at < ticked ? [] : [{ type: 'toggle', id }]));
   const draft = [FOLDER, ...ticks, ...actions].reduce(draftReducer, read);
-  const over = bookOver(draft, { print: async (parts) => { drawn.push(parts); return bytesOf(`print ${JSON.stringify(parts)}`); } });
+  const over = bookOver(draft, { print: async (parts) => { drawn.push(parts); return bytesOf(`print ${JSON.stringify(parts)}`); }, atlas: () => atlas });
   over.store.setState({ templates: templatesFrom([]) });
   over.book.refit();
   return { ...over, drawn };
@@ -64,6 +72,15 @@ describe('an import of a book read by its own print', () => {
     await book.save();
     expect([[...vault.pictures.keys()], drawn]).toEqual([[], []]);
     expect(vault.files.get(NOTE)).not.toContain('![[');
+  });
+
+  it('writes no picture where Atlas would send it to players, or is not there to keep it, whatever the switch was left at', async () => {
+    for (const atlas of [NO_PARTS, null]) {
+      const { book, vault, drawn } = importingWith(atlas, 1);
+      await book.save();
+      expect([[...vault.pictures.keys()], drawn, vault.files.has(NOTE)]).toEqual([[], [], true]);
+      expect(vault.files.get(NOTE)).not.toContain('![[');
+    }
   });
 
   it("adds what a later reading uses to the template the user changed in Atlas, and keeps their changes", async () => {

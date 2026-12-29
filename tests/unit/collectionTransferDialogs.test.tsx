@@ -186,7 +186,7 @@ describe('export options', () => {
         { vaultPath: 'Bestiary/Goblin.md', role: 'statblock-note', owners: ['goblin'] },
         { vaultPath: 'Lore/Cave.md', role: 'linked-note', owners: ['cave'] },
       ],
-      missing: [], fileSizes: new Map([['atlas-vtt/assets/goblin.webp', 2048]]), coverCandidates: [],
+      missing: [], leftOut: new Set(), fileSizes: new Map([['atlas-vtt/assets/goblin.webp', 2048]]), coverCandidates: [],
       publisher: 'self', minimumVersion: 2, suggestedVersion: 3, ...overrides,
     };
   }
@@ -272,6 +272,23 @@ describe('export options', () => {
     expect(rows()[2]).toBe('SunOnly used by content you left out');
     expect(screen.getByRole('button', { name: /Images and PDFs/ }).textContent).toContain('0 of 1');
     expect(screen.getByText('3 items · 1 file · 0 Bytes')).toBeTruthy();
+  });
+
+  it('starts with the pictures of the user\'s own books unticked, and packs one only once they tick it', async () => {
+    const files: ExportPreview['files'] = [
+      { vaultPath: 'Bestiary/Hound.md', role: 'linked-note', owners: ['cave'] },
+      { vaultPath: 'Bestiary/print/Hound.webp', role: 'note-attachment', linkedFrom: ['Bestiary/Hound.md'] },
+    ];
+    const onExport = vi.fn(async () => null);
+    render(<ExportCollectionDialog media={media} preview={preview({ files, leftOut: new Set(['file:Bestiary/print/Hound.webp']) })} onExport={onExport} onCancel={vi.fn()} />);
+    const group = screen.getByRole('button', { name: /Images and PDFs/ });
+    expect(group.textContent).toContain('0 of 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Export v3' }));
+    await vi.waitFor(() => expect(onExport).toHaveBeenLastCalledWith(expect.objectContaining({ excluded: new Set(['file:Bestiary/print/Hound.webp']) })));
+    fireEvent.click(group);
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Hound\.webp/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export v3' }));
+    await vi.waitFor(() => expect(onExport).toHaveBeenLastCalledWith(expect.objectContaining({ excluded: new Set() })));
   });
 
   it('names nothing through aria-label or title, and shows no banner without a cover', () => {

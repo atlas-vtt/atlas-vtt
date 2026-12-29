@@ -40,10 +40,11 @@ function tellDoubt(text: string, { doubt, doubtFrom }: Findings, name: string): 
 const MARK_LEFT = /%%|<!--/;
 
 /**
- * The picture of a printed page a book plugin put into a statblock's note (`![[Bestiary/print/Hound.webp|atlas-print]]`):
- * it is the GM's own copy of the book, which no player is sent.
+ * How the picture of a printed page is marked that a book plugin put into a statblock's note
+ * (`![[Bestiary/print/Hound.webp|atlas-print]]`): it is the GM's own copy of the book, which no player is sent.
  */
-const PRINTED_PAGE = /!\[\[[^\]\n|]*\|atlas-print\]\]/g;
+export const PRINTED_PAGE_MARK = 'atlas-print';
+const PRINTED_PAGE = new RegExp(`!\\[\\[[^\\]\\n|]*\\|${PRINTED_PAGE_MARK}\\]\\]`, 'g');
 
 function shownOf(text: string, findings: Findings, start: number, end: number, name: string): string {
   if (findings.doubtFrom < end) tellDoubt(text, findings, name);

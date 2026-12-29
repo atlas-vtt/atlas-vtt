@@ -142,7 +142,7 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
     notes: vault.fileNames(draft.folder, 'md'),
     art: vault.fileNames(pathIn(draft.folder, ART_FOLDER), PICTURE_EXTENSION),
     tokens: vault.fileNames(pathIn(draft.folder, TOKEN_FOLDER), PICTURE_EXTENSION),
-  }, input.names, tokens ? draft.collectionId : null);
+  }, input.names, tokens ? draft.collectionId : null, input.print !== undefined);
   const { book } = input;
   const named = new Map<string | null, string>();
   // A build that extracts no statblocks writes tokens alone: no template and no note.

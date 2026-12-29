@@ -34,4 +34,5 @@ export const print = {
   'mark.nothing': 'Nothing changed.',
   'book.saveDialog.print': 'Picture of the page in each note',
   'book.saveDialog.printHint': 'For you only. Players never get it.',
+  'book.saveDialog.printWhy': 'Update Atlas VTT first: this version would send the picture to players.',
 } satisfies Record<string, Message>;

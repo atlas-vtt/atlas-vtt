@@ -4,7 +4,7 @@ import { collectionsOf, type CollectionSummary, type TokenLibrary } from '../../
 import { t, type MessageKey } from '../../../i18n';
 import { inSaveScope, type SaveScope } from '../../../scanJob/book/bookDraft';
 import { Dialog } from '../../common/Dialog';
-import { Button, SegmentedControl, Select, ToggleSwitch } from '../../common/primitives';
+import { Button, LabelTooltip, SegmentedControl, Select, ToggleSwitch } from '../../common/primitives';
 import { FolderSuggest } from '../../template/FolderSuggest';
 import { useHoldKeys } from '../../read/useHoldKeys';
 import { useAtlas, useBookSession, usePanel } from '../../panel/PanelContext';
@@ -61,18 +61,20 @@ function ScopeField(): React.JSX.Element {
   );
 }
 
-/** Whether the notes show the printed statblock, for a book read by its own print. */
+/** Whether the notes show the printed statblock, for a book read by its own print: never where Atlas would send it to players, which the switch says. */
 function PrintField(): React.JSX.Element {
   const work = useBookWork();
+  const kept = useAtlas()?.keepsPrints === true;
   const { noPrints } = useDraft();
   const labelId = useId();
+  const toggle = <ToggleSwitch size="s" value={kept && noPrints !== true} labelledBy={labelId} disabled={!kept} onChange={() => work.book.edit({ type: 'choosePrints', prints: noPrints === true })} />;
   return (
     <div className="asi-field">
       <div className="asi-book-save__switch">
         <span className="asi-field-label" id={labelId}>{t('book.saveDialog.print')}</span>
-        <ToggleSwitch size="s" value={noPrints !== true} labelledBy={labelId} onChange={() => work.book.edit({ type: 'choosePrints', prints: noPrints === true })} />
+        {kept ? toggle : <LabelTooltip label={t('book.saveDialog.printWhy')} describe>{toggle}</LabelTooltip>}
       </div>
-      <span className="asi-help">{t('book.saveDialog.printHint')}</span>
+      {kept && <span className="asi-help">{t('book.saveDialog.printHint')}</span>}
     </div>
   );
 }
