@@ -205,11 +205,7 @@ void main() {
     if (all(greaterThanEqual(uv, -pixel / uArtBox.zw)) && all(lessThanEqual(uv, 1.0 + pixel / uArtBox.zw))) {
       art = textureGrad(uArt, uv, dx / uArtBox.zw, dy / uArtBox.zw) * inside(uv, pixel / uArtBox.zw);
       // Shaped by each light by its share.
-      if (art.a > 0.0) {
-        vec3 lit = uSunShare > 0.0 ? art.rgb * shapeAt(p, uv, vSun, 1.0) * uSunShare : vec3(0.0);
-        for (int i = 0; i < ${MAX_LAMPS}; i++) if (vLamps[i].w > 0.0) lit += inLamp(art, p, uv, vLamps[i].xyz, uHues[i].rgb) * vLamps[i].w;
-        art.rgb = clamp(art.rgb + lit, vec3(0.0), vec3(art.a));
-      }
+      if (art.a > 0.0) art.rgb = shadeArt(art, p, uv);
     }
   }
 

@@ -85,11 +85,16 @@ export class LampUniforms {
     uniforms.uSunShare = light.sun;
     uniforms.uReaching = this.level === 'coarse' ? 0 : 1;
     const places = light.lamps.map((lamp) => burning(lamp, lamp.key === null ? undefined : flames?.get(lamp.key)));
-    for (let i = 0; i < MAX_LAMPS; i++) {
-      const lamp = light.lamps[i];
-      uniforms.uLamps.set(lamp ? [...places[i]!, lamp.share] : [0, 0, LAMP_HEIGHT, 0], i * 4);
-      if (lamp) uniforms.uHues.set(lamp.colour, i * 4);
+    // Pack active lamps contiguously so the shader can stop at the first zero share.
+    let slot = 0;
+    for (let i = 0; i < light.lamps.length && slot < MAX_LAMPS; i++) {
+      const lamp = light.lamps[i]!;
+      if (lamp.share <= 0) continue;
+      uniforms.uLamps.set([...places[i]!, lamp.share], slot * 4);
+      uniforms.uHues.set(lamp.colour, slot * 4);
+      slot++;
     }
+    for (; slot < MAX_LAMPS; slot++) uniforms.uLamps.set([0, 0, LAMP_HEIGHT, 0], slot * 4);
     const thrown = thrownBy(light, places, this.level ?? 'fine');
     for (let i = 0; i < MAX_THROWN; i++) {
       const shadow = thrown[i];

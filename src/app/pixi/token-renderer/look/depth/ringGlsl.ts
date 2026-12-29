@@ -40,7 +40,7 @@ vec3 relit(vec3 ring, float alpha, vec2 q, vec2 uv) {
   vec3 light = uSunShare > 0.0 ? vec3(uSunShare * litFrom(facing, vSunDir) / litFrom(facing, SUN_PAINTED_DIR)) : vec3(0.0);
   vec3 shine = uSunShare > 0.0 && dot(vLean, vLean) > 1e-8 ? vec3(0.6 * uSunShare * max(shineOf(facing, vSunDir, vEyeDir) - shineOf(facing, vSunDir, vec3(0.0, 0.0, 1.0)), 0.0)) : vec3(0.0);
   for (int i = 0; i < ${MAX_LAMPS}; i++) {
-    if (vLamps[i].w <= 0.0) continue;
+    if (vLamps[i].w <= 0.0) break;
     vec3 to = normalize(vec3(vLamps[i].xy - q, vLamps[i].z));
     light += vLamps[i].w * litFrom(facing, to) / painted;
     shine += vLamps[i].w * shineOf(facing, to, vEyeDir) * mix(vec3(1.0), uHues[i].rgb, 0.5);
