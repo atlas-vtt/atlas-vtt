@@ -1,0 +1,40 @@
+import type { Rect } from '../geometry/rect';
+import type { RenderedImage } from '../source/pdfTypes';
+
+/**
+ * A figure cut out of a book's page for a token: the page's art without its text and without what lies behind it. Three
+ * steps, each a pure function over plain pixels in the PDF's worker: what the page itself says of the square
+ * (`PageArt`), which pixels are the figure where the page does not say (`FindFigure`), and the clean edge (`SettleEdges`).
+ */
+
+/** How much of each pixel is the figure, 0 to 255, row by row. */
+export interface Mask {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8Array;
+}
+
+/**
+ * How the book holds the art: with its own transparency (`stored`, exact), on a plain or known ground such as white or
+ * the page's paper (`ground`), or painted into a scene or a flattened page (`painted`), where only its look tells.
+ */
+export type ArtSource = 'stored' | 'ground' | 'painted';
+
+export interface PageArt {
+  readonly source: ArtSource;
+  /** The area as the page shows it without its text: opaque. */
+  readonly bare: RenderedImage;
+  /** The art as the book stores it, straight alpha, colours free of the ground; `null` where the book stores none. */
+  readonly art: RenderedImage | null;
+  /** What the page says for certain: 255 figure, 0 not the figure; 128 where it does not say. */
+  readonly known: Mask;
+}
+
+/** The part of an image the user framed as the token, in its pixels: the figure meant is the one it is about. */
+export type Framed = Rect;
+
+/** How likely each pixel belongs to the figure framed. */
+export type FindFigure = (image: RenderedImage, framed: Framed) => Promise<Mask>;
+
+/** The figure with a clean edge: straight alpha, and colours in which the ground no longer shows. */
+export type SettleEdges = (bare: RenderedImage, likely: Mask, known: Mask) => RenderedImage;
