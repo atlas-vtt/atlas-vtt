@@ -29,11 +29,12 @@ describe('what the user said of words on the page', () => {
     expect(withCorrectionIn([named(60), named(60, other)], named(90))).toEqual([named(60, other), named(90)]);
   });
 
-  it('stands beside a stretch as printed that holds its words, and takes the place of one as small', () => {
+  it('stands beside a stretch as printed that holds its words, and takes the place of one as small; a stretch takes back nothing that was said for the others too', () => {
     expect(withCorrectionIn([stretch], speed)).toEqual([stretch, speed]);
     expect(withCorrectionIn([armour, speed], stretch)).toEqual([armour, speed, stretch]);
     const small: BookCorrection = { statblock: one, correction: { kind: 'printed', at: words(130) } };
-    expect(withCorrectionIn([speed], small)).toEqual([small]);
+    expect(withCorrectionIn([small], speed)).toEqual([speed]);
+    expect(withCorrectionIn([speed], small)).toEqual([speed, small]);
   });
 
   it('goes along with its statblock to a new frame, and is gone once taken back', () => {
