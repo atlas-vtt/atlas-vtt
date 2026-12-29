@@ -2,6 +2,7 @@ import type { BookLine } from '../../../detect/detectTypes';
 import { containsRect, unionAll, type Rect } from '../../../geometry/rect';
 import { boxColumn, type BoxColumn } from './boxRows';
 import { endRow, furtherStart, startsAnother } from './boxEnd';
+import { pageLines } from './pageLines';
 import { complete, headOf, runOn } from './boxRunOn';
 import { mayName, startRow } from './boxStart';
 import { partsOfLines, sameGround } from './recordParts';
@@ -40,23 +41,6 @@ function framed(column: BoxColumn, drawn: BoxPart, start: number, end: number): 
   const top = start === from && ink[1] >= y0 - ROOM ? y0 : ink[1] - ROOM;
   const bottom = end === to && ink[3] <= y1 + ROOM ? y1 : ink[3] + ROOM;
   return { page: column.page, rect: [left, top, right, bottom] };
-}
-
-const pages = new WeakMap<readonly BookLine[], ReadonlyMap<number, readonly BookLine[]>>();
-
-function pageLines(lines: readonly BookLine[], page: number): readonly BookLine[] {
-  let known = pages.get(lines);
-  if (!known) {
-    const made = new Map<number, BookLine[]>();
-    for (const line of lines) {
-      const own = made.get(line.page);
-      if (own) own.push(line);
-      else made.set(line.page, [line]);
-    }
-    known = made;
-    pages.set(lines, known);
-  }
-  return known.get(page) ?? [];
 }
 
 /** `frame` as the user drew it, where the part drawn holds just its lines and all their ink. */

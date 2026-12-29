@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { BookStore } from '../../src/store/bookStore';
-import { NO_TEACHING, withAnswer, withBox, withFix, withFixes, withoutFixes, withPart, withPartOf, type BookTeaching } from '../../src/teach/bookTeaching';
+import { NO_TEACHING, withAnswer, withBox, withFix, withFixes, withoutBox, withoutFixes, withPart, withPartOf, type BookTeaching } from '../../src/teach/bookTeaching';
 import { parseTeaching, teachingFile } from '../../src/teach/teachingParse';
 import type { BoxPart } from '../../src/textReader/teach/boxes/boxTypes';
 import type { DraggedWord } from '../../src/textReader/teach/fixes/fixTypes';
@@ -33,6 +33,16 @@ describe('a book\'s teaching', () => {
     expect(split.teaching.boxes).toEqual([{ parts: [later] }, { parts: [top, below] }]);
     expect(withPart(split.teaching, split.growing, below).teaching).toEqual(split.teaching);
     expect(withPart(split.teaching, null, below).teaching.boxes).toEqual([{ parts: [later] }, { parts: [top, below] }, { parts: [below] }]);
+  });
+
+  it('takes a box back with the fixes of the statblocks it gave, and keeps every other box, answer and fix', () => {
+    const framed = { parts: [{ page: 2, rect: [40, 58, 290, 420] as const }] };
+    const boxed = withBox(withBox(NO_TEACHING, later).teaching, top).teaching;
+    const answered = withAnswer(boxed, { candidate, verdict: 'yes' }).teaching;
+    const kept = withFix(answered, { statblock: candidate, key: 'speed', value: { kind: 'none' } });
+    const both = withFix(kept, { statblock: framed, key: 'speed', value: { kind: 'none' } });
+    expect(withoutBox(both, 1, [framed])).toEqual({ ...kept, boxes: [{ parts: [later] }] });
+    expect(withoutBox(both, 5, [framed])).toBe(both);
   });
 
   it('keeps only the last answer about a candidate, and grows the boxes an adjusting answer gave it', () => {

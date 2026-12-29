@@ -61,6 +61,17 @@ export function withBox(teaching: BookTeaching, part: BoxPart): Taught {
   return { teaching: { ...teaching, boxes: [...teaching.boxes, box] }, growing: { kind: 'box', index: teaching.boxes.length } };
 }
 
+/**
+ * The record without the box at `index`: the box taken back. `framed` are the statblocks it gave
+ * (the candidates that name it by their `box`), whose fixes go with it; the statblocks found through it go of
+ * themselves, as every step is worked out from the record anew.
+ */
+export function withoutBox(teaching: BookTeaching, index: number, framed: readonly BoxedStatblock[]): BookTeaching {
+  if (!teaching.boxes[index]) return teaching;
+  const boxes = teaching.boxes.filter((_, at) => at !== index);
+  return withoutFixes({ ...teaching, boxes }, (fix) => framed.some((statblock) => sameStatblock(statblock, fix.statblock)));
+}
+
 /** The answer kept in place of any earlier one about the same candidate. */
 export function withAnswer(teaching: BookTeaching, answer: BoxAnswer): Taught {
   const kept = teaching.answers.filter((each) => !sameStatblock(each.candidate, answer.candidate));

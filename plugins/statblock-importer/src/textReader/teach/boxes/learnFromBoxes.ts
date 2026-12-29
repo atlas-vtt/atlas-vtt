@@ -12,6 +12,7 @@ import { profileOfVariants } from './boxProfile';
 import { kindProbe } from './kindProbe';
 import { sectionsOf, startsSection, withSections } from './insideSections';
 import { boxedRecords, boxFramed, linesInside, shortOf } from './boxedRecords';
+import { alikeFrames, framesBetter, goesOn } from './alikeFrames';
 import { framesOfBoxes } from './boxFrame';
 import { FOUND_SCORE, lookAlikes, nameFaces, runsOver } from './lookAlikes';
 import { recordStatblock, sameGround, SAME_GROUND, statblockOverlap } from './recordParts';
@@ -42,6 +43,8 @@ import { unseenStatblocks } from './unseenStatblocks';
 
 /** A drawn statblock is the record that shares at least this much of their ground. */
 const SEED_OVERLAP = 0.25;
+/** Detection's record is what the user boxed when the two share this much of their ground, or when it goes on with it where the box stopped short. */
+const AGREES = 0.7;
 /** A kind that reads as no taught one is offered this much less sure than detection is of its records. */
 const FAR_CERTAINTY = 0.5;
 /** A statblock nobody saw in a look nobody confirmed or answered is offered half as sure as a look-alike; in a known look, as sure. */
@@ -156,11 +159,26 @@ function find(book: BoxBook, drawnBoxes: readonly BoxedStatblock[], answers: rea
   });
   const extended = framed.filter((record, index) => record !== records[index] && !seeds.has(index));
   const alike = found.map((record) => ({ ...recordStatblock(book.lines, record), certainty: record.detection.score })).filter((candidate) => !over(candidate));
-  const seen = [...alone.map((statblock) => ({ ...statblock, certainty: 1 })), ...offered.values(), ...alike];
+  // Where detection framed what the user boxed as they did, it frames that kind right and finds it wherever it stands.
+  const agreed = [...seeds].filter(([index, own]) => {
+    const shape = shapes[index];
+    return shape !== undefined && (statblockOverlap(own, shape) >= AGREES || (sameGround(own, shape) && goesOn(book, own, shape)));
+  });
+  const sure = new Set([...agreed.map(([index]) => records[index]?.variant)].filter((variant) => [...seeds.keys()].every((index) => records[index]?.variant !== variant || agreed.some(([other]) => other === index))));
+  const known = new Set([...seeds].flatMap(([index, own]) => (sure.has(records[index]?.variant) ? [own] : [])));
+  const passedOver = new Set(records.flatMap((record) => (passed.has(record.variant) ? record.nameLines : [])));
+  const made = alikeFrames(book, confirmed.filter((own) => !known.has(own)), boxedLines).filter((frame) => !passedOver.has(frame.first.index) && !rejected.some((no) => sameGround(no, frame)));
+  const framedRight = new Set<BoxedStatblock>([...offered].flatMap(([index, candidate]) => (sure.has(records[index]?.variant) || (sure.size > 0 && close.has(records[index]?.variant ?? '')) ? [candidate] : [])));
+  const others = [...[...offered].flatMap(([index, candidate]) => (seeds.has(index) ? [] : [candidate])), ...alike];
+  const starts = new Set(made.map((frame) => frame.first));
+  const alikeOpenings = made.filter((frame) => !others.some((other) => sameGround(other, frame) && (framedRight.has(other) || !framesBetter(book, frame, other, starts))) && !confirmed.some((own) => sameGround(own, frame)));
+  const replaced = new Set<BoxedStatblock>(others.filter((other) => alikeOpenings.some((frame) => sameGround(other, frame))));
+  const seen = [...alone.map((statblock) => ({ ...statblock, certainty: 1 })), ...[...offered.values(), ...alike].filter((candidate) => !replaced.has(candidate))];
   const held = new Set([...framed, ...drawn, ...found].flatMap((record) => [...record.nameLines, ...record.lines]));
   const unseen = unseenStatblocks(book, { confirmed, answered: answers.map((answer) => answer.candidate), refused: rejected }, seen, held);
-  const placed = boxedRecords(book.lines, book.labels, book.detection, [...alone, ...unseen.places.map((place) => place.statblock)]).slice(alone.length).map((record, at) => {
-    const score = unseen.places[at]?.known ? FOUND_SCORE : UNSEEN_SCORE;
+  const opened = [...unseen.places.filter((place) => !alikeOpenings.some((frame) => sameGround(frame, place.statblock))), ...alikeOpenings.map((statblock) => ({ statblock, known: true }))];
+  const placed = boxedRecords(book.lines, book.labels, book.detection, [...alone, ...opened.map((place) => place.statblock)]).slice(alone.length).map((record, at) => {
+    const score = opened[at]?.known ? FOUND_SCORE : UNSEEN_SCORE;
     return record && { ...record, detection: { score, reasons: UNSEEN_REASONS } };
   });
   const unseenCandidates = placed.map((record) => {
@@ -172,9 +190,10 @@ function find(book: BoxBook, drawnBoxes: readonly BoxedStatblock[], answers: rea
   const open = candidates.filter((candidate) => candidate.certainty < 1);
   const wide = [...offered].flatMap(([index, candidate]) => {
     const record = framed[index];
-    return record && candidate.certainty < 1 && runsOver(book, record, faces) ? [candidate] : [];
+    return record && candidate.certainty < 1 && !replaced.has(candidate) && runsOver(book, record, faces) ? [candidate] : [];
   });
-  const next = offered.get(probe ?? -1) ?? unseenCandidates[unseen.ask ?? -1] ?? leastSure(wide) ?? leastSure(open);
+  const asked = offered.get(probe ?? -1);
+  const next = (asked && candidates.includes(asked) ? asked : null) ?? unseenCandidates[unseen.ask ?? -1] ?? leastSure(wide) ?? leastSure(open);
   return { profile, candidates, records: [...reframed, ...extended, ...drawn, ...found, ...placed.flatMap((record) => record ?? [])], next, unasked: probe !== null || unseen.ask !== null };
 }
 
