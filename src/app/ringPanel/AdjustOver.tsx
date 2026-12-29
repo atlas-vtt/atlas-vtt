@@ -27,7 +27,7 @@ export function AdjustOver({ look, art, arc, onDone }: AdjustOverProps): React.J
       <div className="atlas-adjust-opening__title">{t('ringPanel.arcAdjust')}</div>
       <div className="atlas-adjust-over__stage">
         <div className="atlas-adjust-over__token">
-          <TokenPortrait src={art} look={shown} alt="" fit="token" ghost />
+          <TokenPortrait src={art} look={shown} alt="" fit="token" ghost depth />
           <OverflowEditor art={own ? { ...source, scale: own.box.width } : source} arc={draft} onChange={setDraft} />
         </div>
       </div>

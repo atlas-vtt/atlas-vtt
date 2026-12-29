@@ -1,5 +1,5 @@
+import { nodeBuiltin } from './nodeBuiltin';
 import type * as FsModule from 'node:fs';
-import type * as CryptoModule from 'node:crypto';
 
 /**
  * Random-access reader over a PDF's bytes: reads ranges on demand into MuPDF's buffer instead of
@@ -39,17 +39,6 @@ const HASH_CHUNK_BYTES = 1024 * 1024;
 interface SyncFileReader {
   readAsArrayBuffer(blob: Blob): ArrayBuffer;
 }
-
-type BuiltinProcess = typeof process & { getBuiltinModule?: (id: string) => unknown };
-
-function builtinModule<T>(id: string): T | null {
-  if (typeof process === 'undefined') return null;
-  const proc = process as BuiltinProcess;
-  return typeof proc.getBuiltinModule === 'function' ? ((proc.getBuiltinModule(id) as T | undefined) ?? null) : null;
-}
-
-const nodeFs = (): typeof FsModule | null => builtinModule<typeof FsModule>('node:fs');
-const nodeCrypto = (): typeof CryptoModule | null => builtinModule<typeof CryptoModule>('node:crypto');
 
 function syncReaderCtor(): (new () => SyncFileReader) | null {
   if (typeof self === 'undefined') return null;
@@ -194,7 +183,7 @@ class PathByteSource implements PdfByteSource {
     try {
       const fd = this.fd;
       if (fd === null) throw new PdfSourceGoneError('The PDF file is closed.');
-      const crypto = nodeCrypto();
+      const crypto = nodeBuiltin('crypto');
       if (!crypto) {
         const whole = new Uint8Array(this.byteLength);
         const filled = readExact(this.fs, fd, whole, 0, this.byteLength);
@@ -260,7 +249,7 @@ class SyncBlobByteSource implements PdfByteSource {
   }
 
   async sha256(fallback: (bytes: Uint8Array) => Promise<string>, read: (bytes: number) => void = () => undefined): Promise<string> {
-    const crypto = nodeCrypto();
+    const crypto = nodeBuiltin('crypto');
     if (!crypto) return fallback(new Uint8Array(await this.blob.arrayBuffer()));
     const hash = crypto.createHash('sha256');
     for (let pos = 0; pos < this.byteLength; pos += HASH_CHUNK_BYTES) {
@@ -286,7 +275,7 @@ export async function openByteSource(input: PdfFileInput): Promise<PdfByteSource
     if (Reader) return new SyncBlobByteSource(input, new Reader());
     return memoryByteSource(new Uint8Array(await input.arrayBuffer()));
   }
-  const fs = nodeFs();
+  const fs = nodeBuiltin('fs');
   if (!fs) throw new PdfSourceGoneError('Local file access is not available.');
   return new PathByteSource(fs, input.path);
 }

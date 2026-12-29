@@ -65,6 +65,22 @@ describe('the watched folders, as the importer starts', () => {
     expect(add.mock.calls.sort()).toEqual([['Books/A.pdf', 'c1'], ['Books/Old/B.pdf', null]]);
   });
 
+  it('retry old failures once, while forgotten books and fresh failures stay skipped after a restart', async () => {
+    const vault = watchVaultStandIn(['Books/Broken.pdf', 'Books/Forgotten.pdf']);
+    const passedOver = [
+      { path: 'Books/Broken.pdf', size: 100, mtime: 1 },
+      { path: 'Books/Forgotten.pdf', size: 100, mtime: 1, sha256: 'a'.repeat(64) },
+    ];
+    const settings = await settingsWith({ watch: { ...WATCHED, passedOver } });
+    const first = watching(vault, settings, [], 'none');
+    await settled();
+    first.stop();
+    expect(added(first.add)).toEqual(['Books/Broken.pdf']);
+    const second = watching(vault, await settingsWith(settings.getSnapshot()));
+    await settled();
+    expect(second.add).not.toHaveBeenCalled();
+  });
+
   it('walk only the watched folders, and read no PDF where a book\'s lies (a stand-in vault of 5,000 other files)', async () => {
     const others = Array.from({ length: 5000 }, (_, index) => `Notes/${index}.md`);
     for (const count of [0, 1, 300]) {

@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TFile } from 'obsidian';
 import { recordIdFor } from '../../../src/app/soundLibrary/libraryRecords';
 import { RECORDS_FOLDER } from '../../../src/app/soundLibrary/soundFiles';
 import { SOUND_RECORD_FORMAT } from '../../../src/app/soundLibrary/soundRecords';
 import { SoundRecordStore } from '../../../src/app/soundLibrary/SoundRecordStore';
 import { createInMemoryApp, type InMemoryApp } from '../../mocks/inMemoryVault';
+
+// A file that holds nothing usable is read again on the window's timer.
+vi.stubGlobal('window', globalThis);
 
 const pathOf = (id: string): string => `${RECORDS_FOLDER}/${id}.json`;
 

@@ -65,6 +65,8 @@ export interface ShownLook {
   readonly background: ShownBackground | null;
   readonly art: ShownArt;
   readonly over: ShownOver | null;
+  /** Drawn with depth on the canvas; what draws without a view moving over it shows it flat. */
+  readonly depth: boolean;
   /** Behind ones first; at most `MAX_EFFECTS`. */
   readonly effects: readonly ShownEffect[];
 }

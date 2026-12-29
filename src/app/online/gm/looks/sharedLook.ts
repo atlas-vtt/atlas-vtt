@@ -98,6 +98,6 @@ export function lookParts(look: ShownLook, pictureOf: PictureOf): LookParts | 'p
   const over = sharedOver(look, pictures);
   const effects = sharedEffects(look, pictures);
   if (pictures.pending) return 'pending';
-  const rest = { ...(background && { background }), ...(art && { art }), ...(over && { over }), ...(effects.length > 0 && { effects }) };
+  const rest = { ...(background && { background }), ...(art && { art }), ...(over && { over }), ...(look.depth && { depth: true as const }), ...(effects.length > 0 && { effects }) };
   return (ring === null || ring === IRON_RING_ID) && Object.keys(rest).length === 0 ? 'plain' : { ring, rest };
 }

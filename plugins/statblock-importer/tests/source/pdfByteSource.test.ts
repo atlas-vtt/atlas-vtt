@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { mkdtempSync, rmSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadMupdf } from '../../src/source/mupdfLoader';
 import { HostError, WorkerHost } from '../../src/worker/workerHost';
 import type { OpenResult, PageBitmap } from '../../src/worker/protocol';
@@ -32,6 +33,24 @@ function makeHost(): WorkerHost {
 }
 
 describe('range-based PDF reading', () => {
+  it('reads and hashes by path in an older Electron worker with self.require and no window', async () => {
+    const { bytes } = await makeBook();
+    const pdfPath = path.join(tempDir(), 'book.pdf');
+    writeFileSync(pdfPath, bytes);
+    const host = makeHost();
+    const progress: number[] = [];
+    vi.stubGlobal('process', Object.assign(Object.create(process) as object, { getBuiltinModule: undefined }));
+    vi.stubGlobal('self', { require: createRequire(import.meta.url) });
+    try {
+      const opened = await host.handle({ method: 'open', file: { kind: 'path', path: pdfPath } }, undefined, (read) => progress.push(read));
+      expect(opened.result).toMatchObject({ kind: 'opened', info: { sha256: sha256(bytes) } });
+      expect(progress.at(-1)).toBe(bytes.length);
+    } finally {
+      vi.unstubAllGlobals();
+      await host.handle({ method: 'close' });
+    }
+  });
+
   it('opens a PDF from a local path with identical info, text and rendered pixels as whole-file memory bytes', async () => {
     const { bytes } = await makeBook();
     const pdfPath = path.join(tempDir(), 'book.pdf');

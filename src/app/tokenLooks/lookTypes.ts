@@ -94,6 +94,8 @@ export interface TokenLook {
   art?: LookArt;
   /** `null` keeps the art inside the ring, also where the library token's rises over it. */
   over?: LookOver | null;
+  /** Drawn with depth: the art stands out of its ring as the view moves. `false` keeps it flat, also where the library token has depth. */
+  depth?: boolean;
   /** At most `MAX_EFFECTS` are drawn. */
   effects?: LookEffect[];
 }

@@ -27,8 +27,8 @@ export interface CopyEntry {
   /** The record as it was when the entry was made: it says where the file lies. */
   record: SoundRecord;
   recordId: string;
-  /** The file it was worked out for: its path, size and time; `PENDING` for a copy just stored, until it is measured. */
-  identity: string;
+  /** The file it was worked out for: its path, size and time; `PENDING` for a copy just stored, until it is measured, null after a failed read. */
+  identity: string | null;
   conversion: SoundConversion;
   key: string | null;
   measure: SoundMeasure | null;

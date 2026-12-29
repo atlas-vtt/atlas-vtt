@@ -1,3 +1,4 @@
+import { orientedJpeg } from '../helpers/orientedImages';
 import { describe, expect, it } from 'vitest';
 import { DecodedLevels, decodeSource } from '../../src/app/pixi/mosaicCanvas/decodedLevels';
 import { tesseraContentFrame, tesseraContentRect, tesseraSourceRect, type Pyramid, type TesseraRef } from '../../src/app/pixi/mosaicCanvas/pyramid';
@@ -41,12 +42,7 @@ async function turnedPhoto(orientation: 1 | 6 | 8): Promise<Blob> {
       else ctx.fillRect(x, y, CELL, CELL);
     }
   }
-  const jpeg = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/jpeg', quality: 1 })).arrayBuffer());
-  if (!turned) return new Blob([jpeg], { type: 'image/jpeg' });
-  const tiff = [0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0];
-  const body = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
-  const app1 = new Uint8Array([0xff, 0xe1, (body.length + 2) >> 8, (body.length + 2) & 0xff, ...body]);
-  return new Blob([jpeg.slice(0, 2), app1, jpeg.slice(2)], { type: 'image/jpeg' });
+  return orientedJpeg(canvas, orientation);
 }
 
 /** The cell the pixel at the content's centre of each tessera of `level` shows, against the cell it should. */

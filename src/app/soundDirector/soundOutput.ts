@@ -111,8 +111,8 @@ export class SoundOutput {
     return this.watchdog?.check() ?? Promise.resolve();
   }
 
-  waitingKeys(): string[] {
-    return this.player?.waitingKeys() ?? [];
+  waitingKeys(forWhat: 'playback' | 'copy' = 'playback'): string[] {
+    return this.player?.waitingKeys(forWhat) ?? [];
   }
 
   close(): void {

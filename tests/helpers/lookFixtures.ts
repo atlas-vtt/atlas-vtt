@@ -37,7 +37,7 @@ export function ownRing(path: string, changes: Partial<ShownRing> = {}): ShownRi
 const IRON = shownBuiltInRing(IRON_RING_ID)!;
 
 /** The look of a token without any choice: the iron ring, its own art. */
-export const PLAIN_LOOK: ShownLook = Object.freeze({ ring: IRON, colour: null, background: null, art: { picture: null, scale: 1, x: 0, y: 0 }, over: null, effects: [] });
+export const PLAIN_LOOK: ShownLook = Object.freeze({ ring: IRON, colour: null, background: null, art: { picture: null, scale: 1, x: 0, y: 0 }, over: null, depth: false, effects: [] });
 
 export interface TestLooks {
   /** Gives token `id` `look` from now on, and tells drawers it changed. */

@@ -89,6 +89,21 @@ describe('a map file dropped on the asset manager', () => {
     expect(openFile.mock.calls.map(([file]) => file.path)).toEqual([SCENE]);
   });
 
+  it('starts reading during the drop and suggests the file picker when the file is inaccessible', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const file = mapFile(cryptFile(), 'Crypt.dd2vtt');
+    const read = vi.spyOn(file, 'text').mockRejectedValue(new DOMException('File not found', 'NotFoundError'));
+
+    drop([file]);
+
+    expect(read).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(notices.shown).toHaveLength(2));
+    expect(notices.shown[0]?.hidden).toBe(true);
+    expect(notices.shown[1]?.message).toBe('Could not import Crypt.dd2vtt. Atlas could not read the file. Try selecting it with the file picker.');
+    expect(openFile).not.toHaveBeenCalled();
+    expect(await assets.getAssets(COLLECTION)).toEqual([]);
+  });
+
   it('is refused with its reason when it is damaged, and nothing is refreshed or opened', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
 

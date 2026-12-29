@@ -1,10 +1,5 @@
-import type * as ZlibModule from 'node:zlib';
+import { nodeBuiltin } from '../source/nodeBuiltin';
 import { MUPDF_WASM_GZIP_BASE64 } from 'virtual:asi-mupdf-wasm';
-
-function nodeZlib(): typeof ZlibModule | null {
-  if (typeof process === 'undefined' || typeof process.getBuiltinModule !== 'function') return null;
-  return process.getBuiltinModule('node:zlib') ?? null;
-}
 
 function decodeBase64Browser(base64: string): Uint8Array<ArrayBuffer> {
   const fromBase64: unknown = Reflect.get(Uint8Array, 'fromBase64');
@@ -19,7 +14,7 @@ function decodeBase64Browser(base64: string): Uint8Array<ArrayBuffer> {
 
 /** Decodes MuPDF's wasm from the copy inlined in the bundle: base64, then gzip. */
 export async function inlinedWasm(): Promise<Uint8Array<ArrayBuffer> | ArrayBuffer> {
-  const zlib = nodeZlib();
+  const zlib = nodeBuiltin('zlib');
   if (zlib && typeof Buffer !== 'undefined') {
     const gzip = Buffer.from(MUPDF_WASM_GZIP_BASE64, 'base64');
     return new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {

@@ -7,12 +7,13 @@ import type { PictureRef, ShownLook, ShownRing } from '../../../tokenLooks/shown
 import { destroyTree } from '../../utils/destroyTree';
 import { getTokenRingOuterDiameter } from '../tokenRingMetrics';
 import { discGeometry } from './clipGeometry';
-import { overflowMask } from './overflowMask';
 import { boxKey, holdComposed, type ComposedHold, type Composition, type Placed } from './composedPictures';
 import { cutPart, cutsLive } from './cutMesh';
-import { holdLoadedPicture, holdPicture, ringTexture, type PictureHold } from './lookPictures';
+import { holdLoadedPicture, holdPicture, type PictureHold } from './lookPictures';
+import { depthOfLook } from './depth/depthOfLook';
+import { backgroundFill, overFill, ringFill, type PartInputs } from './partFills';
 import { LookMotion } from './LookMotion';
-import { ART_PART_LABEL, LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL, destroyPart, gradientPainter, meshPart, scaledBox, slicePart, spritePart, standInRing, turnPart, type DrawnPart, RING_PART_LABEL } from './lookParts';
+import { ART_PART_LABEL, LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL, destroyPart, meshPart, scaledBox, slicePart, spritePart, standInRing, turnPart, type DrawnPart, RING_PART_LABEL } from './lookParts';
 
 /** What a token's look is drawn from. */
 export interface LookDraw {
@@ -36,7 +37,7 @@ const OWN_ART = Object.freeze({ picture: null, scale: 1, x: 0, y: 0 });
 const moving = new WeakSet<TextureSource>();
 
 /**
- * One token's look on the canvas, as `layOutLook` lays it out: effects behind, background, art cut by its clip, ring,
+ * One token's look on the canvas, as `layOutLook` lays it out (one with depth as one mesh, `depthOfLook`): effects behind, background, art cut by its clip, ring,
  * the art over the ring, effects in front. Its parts are plain sprites and meshes, batched with every other token's;
  * a cut that is no circle is a picture composed once and shared. It holds the pictures it shows and lets go of them
  * when it draws others or is destroyed. A picture that has not arrived is drawn as what it stands for until it does:
@@ -72,9 +73,9 @@ export class TokenLookDrawing {
     return last?.look.ring ? getTokenRingOuterDiameter(last.diameter, last.inset) * last.ringScale : null;
   }
 
-  /** The disc the art is cut to, where it is one and no art comes over the ring: glass lies over it, and would end at a line there. */
+  /** The disc the art is cut to, where it is one, flat, and no art comes over the ring: glass lies over it, and would end at a line there. */
   get artDisc(): number | null {
-    const art = this.last?.look.over && this.last.look.ring ? undefined : this.drawnLayout?.parts.find((part) => part.part === 'art');
+    const art = this.last?.look.depth || (this.last?.look.over && this.last.look.ring) ? undefined : this.drawnLayout?.parts.find((part) => part.part === 'art');
     return art?.part === 'art' && art.clip && 'radius' in art.clip ? art.clip.radius * 2 : null;
   }
 
@@ -199,8 +200,15 @@ export class TokenLookDrawing {
 
     this.clear();
     this.composedArt = null;
+    const at: PartInputs = {
+      look, art, artKey, shape, ringPicture, ringScale: input.ringScale, tint, colourTint, motion: this.motion, hold,
+      compose: (composition) => this.compose(composition).texture,
+    };
+    const depth = depthOfLook(layout, at, art !== null && moving.has(art.source));
+    if (depth && art) this.composedArt = art;
     for (const laid of layout.parts) {
-      const part = this.partOf(laid, { look, input, art, artKey, shape, ringPicture, tint, colourTint, hold });
+      // One mesh is all of them, where the art lies in the order.
+      const part = depth && laid.part !== 'effect' ? (laid.part === 'art' ? depth : null) : this.partOf(laid, at, input.diameter);
       if (!part) continue;
       turnPart(part, input.rotation);
       this.parts.push(part);
@@ -211,8 +219,8 @@ export class TokenLookDrawing {
     this.drawnLayout = layout;
   }
 
-  private partOf(laid: LaidPart, at: PartInputs): DrawnPart | null {
-    const { look, input, art, artKey, shape, ringPicture, tint, colourTint, hold } = at;
+  private partOf(laid: LaidPart, at: PartInputs, diameter: number): DrawnPart | null {
+    const { look, art, artKey, shape, tint, colourTint, hold } = at;
     switch (laid.part) {
       case 'effect': {
         const effect = look.effects[laid.index];
@@ -220,15 +228,9 @@ export class TokenLookDrawing {
         return picture ? spritePart(picture, laid.box, 'tokenEffect', effect.tinted ? colourTint : undefined) : null;
       }
       case 'background': {
-        const background = look.background!;
-        const fill = background.kind === 'colour'
-          ? Texture.WHITE
-          : background.kind === 'gradient'
-            ? this.compose({ key: `gradient|${background.colours.join('|')}`, frame: laid.box, picture: gradientPainter(background.colours), cutter: null }).texture
-            : hold(background.picture)?.texture ?? null;
+        const fill = backgroundFill(at, laid.box);
         if (!fill) return null;
-        const fillTint = background.kind === 'colour' ? tokenRingTint(background.colour) : undefined;
-        return this.clipped({ texture: fill, box: laid.box }, laid.clip, shape, 'tokenBackground', `background:${fill.source.uid}`, fillTint);
+        return this.clipped({ texture: fill.texture, box: laid.box }, laid.clip, shape, 'tokenBackground', `background:${fill.texture.source.uid}`, fill.tint);
       }
       case 'art': {
         if (!art) return null;
@@ -236,15 +238,15 @@ export class TokenLookDrawing {
         return cutter ? this.cutArt({ texture: art, box: laid.box }, cutter, ART_PART_LABEL, artKey) : this.clipped({ texture: art, box: laid.box }, laid.clip, shape, ART_PART_LABEL, artKey);
       }
       case 'ring': {
-        const box = scaledBox(laid.box, input.ringScale);
-        const texture = ringPicture && look.ring ? this.motion.ring(look.ring, tint) ?? ringTexture(look.ring, ringPicture, tint) : null;
-        if (!texture) return standInRing(input.diameter, box, tint);
+        const box = scaledBox(laid.box, at.ringScale);
+        const texture = ringFill(at);
+        if (!texture) return standInRing(diameter, box, tint);
         return spritePart(texture, box, RING_PART_LABEL, tint);
       }
       case 'over': {
         if (!art) return null;
         if (laid.cut !== 'mask' && !laid.cut.arc.erasures?.length) return slicePart(art, laid.cut, laid.box, 'tokenArtOver');
-        const mask = laid.cut !== 'mask' ? this.compose(overflowMask(laid.cut, laid.box)).texture : look.over?.kind === 'mask' ? hold(look.over.mask)?.texture : null;
+        const mask = overFill(at, laid.cut, laid.box);
         return mask ? this.cutArt({ texture: art, box: laid.box }, { texture: mask, box: laid.box }, 'tokenArtOver', `over|${artKey}`) : null;
       }
     }
@@ -283,18 +285,6 @@ export class TokenLookDrawing {
     for (const part of this.parts) destroyPart(part);
     this.parts = [];
   }
-}
-
-interface PartInputs {
-  readonly look: ShownLook;
-  readonly input: LookDraw;
-  readonly art: Texture | null;
-  readonly artKey: string;
-  readonly shape: Texture | null;
-  readonly ringPicture: PictureHold | null;
-  readonly tint: number;
-  readonly colourTint: number;
-  readonly hold: Hold;
 }
 
 type Hold = (picture: PictureRef) => PictureHold | null;

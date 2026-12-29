@@ -66,13 +66,13 @@ export class SoundVoice {
 
   constructor(private readonly deps: VoiceDeps) {
     this.node = deps.context.createGain();
-    this.gain = new GainTrack(this.node.gain, 0);
+    this.gain = new GainTrack(this.node.gain, 0, deps.context);
     this.dryNode = deps.context.createGain();
-    this.dryGain = new GainTrack(this.dryNode.gain, 1);
+    this.dryGain = new GainTrack(this.dryNode.gain, 1, deps.context);
     this.node.connect(this.dryNode);
     this.dryNode.connect(deps.input);
     this.sendNode = deps.context.createGain();
-    this.sendGain = new GainTrack(this.sendNode.gain, 0);
+    this.sendGain = new GainTrack(this.sendNode.gain, 0, deps.context);
     this.node.connect(this.sendNode);
     this.sendNode.connect(deps.send);
   }
@@ -88,8 +88,8 @@ export class SoundVoice {
   }
 
   /** The sounds this voice is still waiting for the bytes of. */
-  get waitingKeys(): string[] {
-    return this.runs.filter((run) => run.waiting).map((run) => run.span.sound.key);
+  waitingKeys(forCopy: boolean): string[] {
+    return this.runs.filter((run) => forCopy ? run.unavailable : run.waiting).map((run) => run.span.sound.key);
   }
 
   follow(desired: DesiredVoice, map: SoundClockMap): void {

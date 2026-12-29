@@ -68,6 +68,7 @@ export function campaignFileLayout(spec: CampaignFileSpec): CampaignFileLayout<S
         throw new Error(`A ${spec.kind} file is created in its campaign's folder.`);
       },
       isNamedAfter: () => true,
+      warnsUnreadable: true,
     },
   };
 }

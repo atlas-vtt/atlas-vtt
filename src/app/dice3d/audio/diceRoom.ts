@@ -60,14 +60,14 @@ export class DiceRoom {
     high.type = 'lowpass';
     high.frequency.value = 3400;
     const send = context.createGain();
-    this.send = new GainTrack(send.gain, 0);
+    this.send = new GainTrack(send.gain, 0, context);
     this.reverb = new RoomReverb(context, output);
     low.connect(high).connect(send);
     const out: SoundNode = send;
     out.connect(this.reverb.input);
     this.input = low;
     const direct = context.createGain();
-    this.dry = new GainTrack(direct.gain, 1);
+    this.dry = new GainTrack(direct.gain, 1, context);
     direct.connect(output);
     this.direct = direct;
   }

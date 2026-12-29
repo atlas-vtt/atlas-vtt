@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- PDFs import and open again on older Obsidian installers, and PDFs that were skipped before are tried once more.
+- Books says so when it cannot read a PDF, and opens it by itself once the file is there.
+- Two-digit bonuses such as +16 can be rolled in books that print them with a hidden space.
+
 ## 0.1.5
 
 - From Atlas VTT 0.25 on, Atlas's updates window shows Books beside Atlas: what is new in it, and whether a newer version is out.
