@@ -98,11 +98,11 @@ export class BookTeacher {
     });
   }
 
-  /** Teaching as it stood at another time, whose reading the Draft holds again where it held it then (`Moment.read`). */
+  /** Teaching as it stood at another time, whose reading the Draft holds again where it held it then (`Moment.read`) and is read for the same game system. */
   restore({ teaching, read }: Pick<Moment, 'teaching' | 'read'>): void {
     if (teaching === this.teaching) return;
     this.reporting = null;
-    this.laid = read ? teaching : null;
+    this.laid = read && this.adopting === null ? teaching : null;
     this.keepTaught(teaching);
   }
 

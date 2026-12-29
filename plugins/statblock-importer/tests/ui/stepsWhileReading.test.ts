@@ -94,6 +94,42 @@ describe('a box on a scanned book, taken back while it is read', () => {
   });
 });
 
+describe('a book set to another game system', () => {
+  const atlas = { systems: () => [{ id: 'pf2e', name: 'Another system', roles: [{ name: 'Creature', templateId: 'builtin:pf2e-creature' }] }] } as const;
+
+  /** The book read into the new system's template once it is asked for again after the first box. */
+  async function changing(): Promise<{ readonly screen: TaughtScreen; readonly release: () => Promise<void> }> {
+    let system = false;
+    const reading = (teaching: BookTeaching): TeachReply => {
+      const reply = taught(teaching);
+      return { ...reply, read: { ...reply.read, template: system ? 'builtin:pf2e-creature' : null } };
+    };
+    const screen = await taughtScreen({ templateId: 'builtin:cairn-creature', atlas, reading });
+    await boxed(screen, 'dragon');
+    const release = screen.hold('teach');
+    system = true;
+    await screen.change(() => screen.extraction.chooseSystem({ kind: 'system', systemId: 'pf2e' }));
+    return { screen, release };
+  }
+  const standsFor = (screen: TaughtScreen): unknown => [screen.draft().templateId, screen.books.entry(screen.draft().pdf.sha256)?.system];
+  const PF2E = ['builtin:pf2e-creature', { kind: 'system', systemId: 'pf2e' }];
+
+  it('is read for it whole though a step is taken back while it is read again', async () => {
+    const { screen, release } = await changing();
+    await back(screen);
+    await release();
+    expect(standsFor(screen)).toEqual(PF2E);
+    expect(screen.extraction.teacher?.taught).toMatchObject({ teaching: { boxes: [] }, read: true });
+  });
+
+  it('begins a new way back: what was done for the system before is not taken back over it', async () => {
+    const { screen, release } = await changing();
+    await release();
+    const { statblocks } = screen.draft();
+    expect([await back(screen), standsFor(screen), screen.draft().statblocks]).toEqual([true, PF2E, statblocks]);
+  });
+});
+
 describe('a statblock the first reading found and a reading through what is taught does not', () => {
   it('is there again once what was taught is taken back', async () => {
     const extra: ReadStatblock = read('statblock-9', { parts: [{ page: 1, rect: [320, 420, 560, 700] }] }, { name: 'Bog Imp', hp: 2 });
