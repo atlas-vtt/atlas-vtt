@@ -81,3 +81,30 @@ it('finds the number before its word', () => {
   const page = withLine(3, (n) => [plain(`${n + 4} wounds, slow`)]);
   expect(taken(read(page, on(2, role('hit-points', wordsAt(page, 2, 3, '6')))), 'hit-points')).toEqual(['4', '5', '6', '7', '8']);
 });
+
+describe('a number whose sign stands apart from it', () => {
+  const SPOKEN = ['d10 - 1', 'd10 + 2', 'd10', 'd8 \u2013 3', 'd10 - 1'];
+  const page = withLine(3, (n) => [bold('Initiative'), plain(SPOKEN[n] ?? '')]);
+  const one = on(0, role('initiative', { page: 0, rects: [[137, 92, 145, 102]] }));
+
+  it('is pointed at with the sign the page prints, there and in the statblocks set alike', () => {
+    const now = read(page, one);
+    expect(taken(now, 'initiative')).toEqual(['-1', '+2', 'd10', '\u20133', '-1']);
+    expect(now.tokens[0]?.initiative?.places, 'the sign is shown with it').toEqual([{ page: 0, rects: [[125, 92, 140, 102]] }]);
+  });
+
+  it('is the dice with what is added to them, where those are pointed at', () => {
+    expect(taken(read(page, on(0, role('initiative', wordsAt(page, 0, 3, 'd10')))), 'initiative')).toEqual(['d10-1', 'd10+2', 'd10', 'd8\u20133', 'd10-1']);
+  });
+
+  it('stays open where the dash may stand between the label and the value, and takes no other number for it', () => {
+    const dashed = withLine(3, (n) => [bold('Quick'), plain(`- ${n + 1}`)]);
+    const now = read(dashed, on(0, role('initiative', wordsAt(dashed, 0, 3, '1'))));
+    expect(now.tokens.map((own) => [own.initiative?.value, own.initiative?.doubt])).toEqual(Array.from({ length: 5 }, () => [null, 'the sign before it is unclear']));
+  });
+
+  it('is signed once the user drags over both', () => {
+    const dashed = withLine(3, (n) => [bold('Quick'), plain(`- ${n + 1}`)]);
+    expect(taken(read(dashed, on(0, role('initiative', wordsAt(dashed, 0, 3, '- 1')))), 'initiative')[0]).toBe('-1');
+  });
+});

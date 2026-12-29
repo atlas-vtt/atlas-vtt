@@ -2,6 +2,7 @@ import type { Translation } from '../../../types';
 
 export const print = {
   'print.doubt.letters': '这里可能有字母读错了。',
+  'print.doubt.number': '这里可能有数字或符号读错了。',
   'print.doubt.cut': '结尾可能缺了内容。',
   'print.doubt.mixed': '这里可能混入了其他数值的文字。',
   'print.doubt.unlike': '与本书中的其他数据卡不同。',
@@ -15,6 +16,7 @@ export const print = {
   'print.readAnew': '重新读取',
   'print.doubt.tokenTwice': '页面上对应的数字不止一个。',
   'print.doubt.tokenNone': '页面上没有对应的单个数字。',
+  'print.doubt.tokenSign': '此数字前的符号不明确。请同时拖选两者，或直接输入数字。',
   'print.doubt.tokenUnsure': '这个数字不确定。',
   'print.title': '原版页面',
   'print.enlarge': '放大',

@@ -1,5 +1,6 @@
 import { keyOf } from './printedLines';
-import { oneNumber, openingNumber } from './numberText';
+import { onlyNumber } from './numberText';
+import { openingNumber, SIGN_UNCLEAR } from './printedNumber';
 import type { SchemaBlock, SchemaItem, TokenRole, TokenValue, TokenValues } from './schemaTypes';
 
 /**
@@ -29,7 +30,7 @@ export const NUMBERED: ReadonlySet<TokenRole> = new Set(['hit-points', 'armour',
 export const labelWords = (label: string): string => keyOf(label.replace(/\([^)]*\)/g, ' '));
 
 /** A label a token takes its number from, with one number: a value of its own, whatever list of names it stands among. */
-export const isTokenLine = (label: string, value: string): boolean => ROLES.some((role) => NUMBERED.has(role) && ROLE_WORDS[role].includes(labelWords(label))) && oneNumber(value) !== null;
+export const isTokenLine = (label: string, value: string): boolean => ROLES.some((role) => NUMBERED.has(role) && ROLE_WORDS[role].includes(labelWords(label))) && onlyNumber(value, label).value !== null;
 
 export interface RoleChoice {
   /** Items under one of these labels hold the role, the first that a statblock has. */
@@ -74,9 +75,10 @@ export function valueFor(role: TokenRole, items: readonly SchemaItem[], said = f
   if (!item) return null;
   const at = { label: item.label, property: item.property, places: item.places };
   if (!NUMBERED.has(role)) return { ...at, value: item.value || null, doubt: item.doubt };
-  const numbers = new Set(items.map((each) => (said ? openingNumber(each.value) : oneNumber(each.value))));
+  const read = items.map((each) => (said ? openingNumber : onlyNumber)(each.value, each.label ?? ''));
+  const numbers = new Set(read.map((each) => each.value));
   const [value = null] = numbers;
-  if (value === null || numbers.size > 1) return { ...at, value: null, doubt: numbers.size > 1 ? 'printed more than once' : 'no single number' };
+  if (value === null || numbers.size > 1) return { ...at, value: null, doubt: numbers.size > 1 ? 'printed more than once' : read[0]?.doubt ?? 'no single number' };
   return item.doubt === null ? { ...at, value, doubt: null } : { ...at, value: null, doubt: item.doubt };
 }
 
@@ -85,6 +87,9 @@ export function tokensOf(blocks: readonly SchemaBlock[], pointed: ReadonlyMap<To
   const choices = ROLES.map((role) => ({ role, said: pointed.get(role), choice: choiceOf(role, blocks) }));
   return blocks.map((block, at) => Object.fromEntries(choices.flatMap(({ role, said, choice }) => {
     if (said === null) return [];
+    // The number meant is known, only its sign is open: no other takes its place.
+    const open = said?.(at)[0];
+    if (open?.doubt === SIGN_UNCLEAR) return [[role, open]];
     const values = [...(said?.(at) ?? []), valueFor(role, itemsUnder(block, choice))].flatMap((each) => each ?? []);
     const [first = null] = [...values.filter((each) => each.value !== null), ...values];
     return first ? [[role, first]] : [];

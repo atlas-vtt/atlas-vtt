@@ -48,6 +48,7 @@ const DETAILED: Readonly<Record<DetailKind, (detail: string) => string>> = {
   'field-check': (key) => t('scan.flag.fieldCheck', { field: labelFromKey(key) }),
   'field-misfit': (key) => t('scan.flag.fieldMisfit', { field: labelFromKey(key) }),
   'print-letters': () => t('print.doubt.letters'),
+  'print-number': () => t('print.doubt.number'),
   'print-cut': () => t('print.doubt.cut'),
   'print-mixed': () => t('print.doubt.mixed'),
   'print-unlike': () => t('print.doubt.unlike'),
@@ -56,6 +57,7 @@ const DETAILED: Readonly<Record<DetailKind, (detail: string) => string>> = {
   'print-check': () => t('print.doubt.check'),
   'token-twice': () => t('print.doubt.tokenTwice'),
   'token-none': () => t('print.doubt.tokenNone'),
+  'token-sign': () => t('print.doubt.tokenSign'),
   'token-unsure': () => t('print.doubt.tokenUnsure'),
 };
 

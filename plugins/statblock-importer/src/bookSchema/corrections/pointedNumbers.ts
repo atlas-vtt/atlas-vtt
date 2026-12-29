@@ -1,7 +1,7 @@
 import type { Draft } from '../drafts';
 import type { Word } from '../frameWords';
-import { openingNumber } from '../numberText';
 import { keyOf, textOf } from '../printedLines';
+import { isDice, isSign, opensAt, signedNumberAt, type PrintedNumber } from '../printedNumber';
 import { placesOf } from '../printedPlaces';
 import type { FrameCorrection, SchemaBlock, SchemaItem, TokenRole, TokenValue } from '../schemaTypes';
 import { itemsUnder, labelWords, LISTED, NUMBERED, valueFor, type PointedAt } from '../tokenValues';
@@ -24,7 +24,37 @@ export interface Statblocks {
 }
 
 const hasDigit = (word: Word | undefined): boolean => word !== undefined && /\d/.test(word.text);
-const numberIn = (word: Word): string => /[+\u2212\u2013-]?(?:\d*d\d+|\d+)/i.exec(word.text)?.[0] ?? '';
+/** Where the first number of a word begins: a "d" is a die's where no letter stands before it. */
+const FIGURES = /(?<!\p{L})\d*d\d+|\d+/iu;
+/** Further from the number than this (em), what stands before it is of another column. */
+const COLUMN_GAP_EM = 3;
+
+/** The words printed on the number's line before and behind it, as far as its column goes. */
+function wordsAround(drafts: readonly Draft[], number: Word): { readonly before: readonly Word[]; readonly behind: readonly Word[] } {
+  const middle = (number.y0 + number.y1) / 2;
+  const line = drafts.flatMap(wordsOf).filter((word) => word.page === number.page && word.y0 < middle && word.y1 > middle).sort((a, b) => a.x0 - b.x0);
+  const at = line.indexOf(number);
+  const isApart = (left: Word | undefined, right: Word | undefined): boolean => left !== undefined && right !== undefined && right.x0 - left.x1 > COLUMN_GAP_EM * number.size;
+  let [from, to] = [at, at];
+  while (from > 0 && !isApart(line[from - 1], line[from])) from--;
+  while (to < line.length - 1 && !isApart(line[to], line[to + 1])) to++;
+  return { before: line.slice(from, at), behind: line.slice(at + 1, to + 1) };
+}
+
+/** The number in the word `number`, with the sign its line prints before it and what it adds to dice. `marked`: the words the user marked. */
+function printedAt(drafts: readonly Draft[], number: Word, marked: readonly Word[] = []): PrintedNumber {
+  const { before, behind } = wordsAround(drafts, number);
+  const start = textOf([...before, number]).length - number.text.length + (FIGURES.exec(number.text)?.index ?? 0);
+  const sign = before.at(-1);
+  const withSign = sign !== undefined && isSign(sign.text) && marked[0] === sign;
+  return signedNumberAt(textOf([...before, number, ...behind]), start, withSign);
+}
+
+/** The number with the sign that stands apart before it, as they are shown on the page. */
+function withItsSign(drafts: readonly Draft[], number: Word): Word[] {
+  const sign = wordsAround(drafts, number).before.at(-1);
+  return sign !== undefined && isSign(sign.text) ? [sign, number] : [number];
+}
 
 /** The number among the marked words, or where they have none, as its label, the one they name: the next in what they stand in, else the last before them. */
 function numberOf(drafts: readonly Draft[], words: readonly Word[]): Word | null {
@@ -36,23 +66,28 @@ function numberOf(drafts: readonly Draft[], words: readonly Word[]): Word | null
   return around.slice(at + 1).find(hasDigit) ?? around.slice(0, at).findLast(hasDigit) ?? null;
 }
 
+/** What may stand between a label and the number meant: its sign, and dice it is added to ("d10 - 1"). */
+interface Between { readonly sign: boolean; readonly dice: boolean }
+
 /** The words on the number's line that name it: those before it back to the last number or mark, else those behind it ("6 HP"). */
-function labelBeside(drafts: readonly Draft[], number: Word): { readonly words: readonly Word[]; readonly behind: boolean } {
+function labelBeside(drafts: readonly Draft[], number: Word): { readonly words: readonly Word[]; readonly behind: boolean; readonly between: Between } {
   const line = drafts.flatMap(wordsOf).filter((word) => word.page === number.page && word.line === number.line);
   const at = line.indexOf(number);
   const letters = (words: readonly Word[]): Word[] => {
     const end = words.findIndex((word) => !/^\p{L}\D*$/u.test(word.text) || /[,;.]$/.test(word.text));
     return words.slice(0, end < 0 ? words.length : end);
   };
-  const before = letters(line.slice(0, at).reverse()).reverse();
-  return before.length > 0 ? { words: before, behind: false } : { words: letters(line.slice(at + 1)), behind: true };
+  const sign = isSign(line[at - 1]?.text ?? '');
+  const dice = sign && isDice(line[at - 2]?.text ?? '');
+  const before = letters(line.slice(0, at - Number(sign) - Number(dice)).reverse()).reverse();
+  return before.length > 0 ? { words: before, behind: false, between: { sign, dice } } : { words: letters(line.slice(at + 1)), behind: true, between: { sign: false, dice: false } };
 }
 
 type Finder = (drafts: readonly Draft[]) => Word | null;
 
 /** The number beside the same label, where a statblock prints that label once. */
 function besideLabel(drafts: readonly Draft[], number: Word): Finder | null {
-  const { words: label, behind } = labelBeside(drafts, number);
+  const { words: label, behind, between } = labelBeside(drafts, number);
   if (label.length === 0) return null;
   const [key, style] = [keyOf(textOf(label)), styleOfAll(label)];
   const find: Finder = (own) => {
@@ -60,7 +95,14 @@ function besideLabel(drafts: readonly Draft[], number: Word): Finder | null {
     const [found, second] = spelledIn(words, key, label.length, style);
     const edge = found?.at(behind ? 0 : -1);
     if (!edge || second) return null;
-    const next = words[words.indexOf(edge) + (behind ? -1 : 1)];
+    if (behind) {
+      const before = words[words.indexOf(edge) - 1];
+      return before && hasDigit(before) ? before : null;
+    }
+    const after = words.slice(words.indexOf(edge) + 1);
+    if (between.dice && !(isDice(after.shift()?.text ?? '') && isSign(after[0]?.text ?? ''))) return null;
+    if (isSign(after[0]?.text ?? '')) after.shift();
+    const [next] = after;
     return next && hasDigit(next) ? next : null;
   };
   return find(drafts) === number ? find : null;
@@ -80,20 +122,21 @@ function byPlace(drafts: readonly Draft[], number: Word): Finder {
   };
 }
 
-/** What a token takes at `number`: the value the number opens, or where it stands further in, the number alone out of its line. `said`: the user pointed at this very one, so nothing doubts it. */
-function takenAt({ blocks, drafts }: Statblocks, frame: number, number: Word, role: TokenRole, said: boolean): TokenValue | null {
+/** What a token takes at `number`: the value the number opens, or where it stands further in, the number alone out of its line. `said`: the words the user pointed at, where it is this very one, so nothing doubts it but its own sign. */
+function takenAt({ blocks, drafts, read }: Statblocks, frame: number, number: Word, role: TokenRole, said: readonly Word[] | null): TokenValue | null {
   const at = (drafts[frame] ?? []).findIndex((draft) => wordsOf(draft).includes(number));
   const item = blocks[frame]?.items[at];
   if (!item) return null;
+  const printed = printedAt(read[frame] ?? [], number, said ?? []);
   if (opensItem(item, drafts[frame]?.[at], number)) {
     const doubt = said ? null : item.doubt;
-    return { value: doubt === null ? openingNumber(item.value) : null, label: item.label, property: item.property, doubt, places: item.places };
+    return { value: doubt === null ? printed.value : null, label: item.label, property: item.property, doubt: doubt ?? printed.doubt, places: item.places };
   }
   const label = textOf(labelBeside(drafts[frame] ?? [], number).words);
-  return { value: numberIn(number), label: label === '' ? role : label, property: `${item.property}${LISTED}${role}`, doubt: null, places: placesOf([number]) };
+  return { value: printed.value, label: label === '' ? role : label, property: `${item.property}${LISTED}${role}`, doubt: printed.doubt, places: placesOf(withItsSign(read[frame] ?? [], number)) };
 }
 
-const opensItem = (item: SchemaItem, draft: Draft | undefined, number: Word): boolean => openingNumber(item.value) !== null && firstNumber(draft?.value) === number;
+const opensItem = (item: SchemaItem, draft: Draft | undefined, number: Word): boolean => opensAt(item.value) !== null && firstNumber(draft?.value) === number;
 
 /** What the user pointed at in statblock `frame`, as it is found in every other. */
 function pointedIn(statblocks: Statblocks, frame: number, number: Word, role: TokenRole): (at: number) => TokenValue | null {
@@ -111,7 +154,7 @@ function pointedIn(statblocks: Statblocks, frame: number, number: Word, role: To
     if (under) return under;
     const words = read[at] ?? [];
     const found = finders.reduce<Word | null>((word, finder) => word ?? finder(words), null);
-    return found && takenAt(statblocks, at, found, role, false);
+    return found && takenAt(statblocks, at, found, role, null);
   };
 }
 
@@ -145,9 +188,10 @@ export function pointedNumbers(corrections: readonly FrameCorrection[], statbloc
   const said = corrections.map(({ frame, correction }) => {
     if (correction.kind !== 'role') return null;
     const own = statblocks.read[frame] ?? [];
-    const number = correction.at && numberOf(own, markedBy(own, correction.at));
+    const words = correction.at ? markedBy(own, correction.at) : [];
+    const number = numberOf(own, words);
     if (!number || !NUMBERED.has(correction.role)) return { role: correction.role, frame, none: correction.at === null, find: null };
-    const [mine, find] = [takenAt(statblocks, frame, number, correction.role, true), pointedIn(statblocks, frame, number, correction.role)];
+    const [mine, find] = [takenAt(statblocks, frame, number, correction.role, words), pointedIn(statblocks, frame, number, correction.role)];
     return { role: correction.role, frame, none: false, find: (at: number) => (at === frame ? mine : find(at)) };
   });
   const roles = new Map<TokenRole, PointedAt | null>();

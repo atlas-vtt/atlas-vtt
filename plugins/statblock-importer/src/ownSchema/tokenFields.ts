@@ -48,8 +48,8 @@ export function printedKeys(keys: KeptKeys): KeptKeys {
   })) };
 }
 
-/** A whole number as one, dice and signed numbers as they are printed: a sign says a modifier is one. */
-const asField = (value: string): FieldValue => (/^\d{1,6}$/.test(value) ? Number(value) : value.replace(/^[\u2212\u2013]/, '-'));
+/** A whole number as one, dice and signed numbers as they are printed, any dash for a minus as Atlas reads one: a sign says a modifier is one. */
+export const asField = (value: string): FieldValue => (/^\d{1,6}$/.test(value) ? Number(value) : value.replace(/[\u2010\u2011\u2212\u2013](?=\d|d\d)/gi, '-'));
 
 /** The token's numbers of a statblock under their keys; one the reading left open is absent. */
 export function tokenNumbers(tokens: TokenValues): Record<string, FieldValue> {

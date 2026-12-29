@@ -1,35 +1,22 @@
 import React, { useEffect, useId, useState } from 'react';
 import { Crosshair, TriangleAlert } from 'lucide-react';
-import { rectHeight, rectWidth, unionAll, type Rect } from '../../../geometry/rect';
+import { rectHeight, rectWidth } from '../../../geometry/rect';
 import { t } from '../../../i18n';
 import { TOKEN_FIELDS, type NumberedRole } from '../../../ownSchema/tokenFields';
 import { tokenLabels } from '../../../ownSchema/tokenLabels';
 import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
 import { flagsOn, shownDoubts } from '../../../scanJob/book/doubts';
 import { doubtText } from '../../../scanJob/doubt';
-import { regionOf } from '../../../scanJob/fieldRegions';
 import { Button, LabelTooltip } from '../../common/primitives';
 import { useBookView } from './BookContext';
 import { textOf } from './fieldValues';
+import { numberPiece } from './numberPiece';
 import { PrintPiece } from './PrintPiece';
 import type { OwnActions } from './ownActions';
 
 /** The print beside a number: as high as its field allows, and as wide as the row has room. */
 const PRINT_HEIGHT = 22;
 const PRINT_WIDTH = 150;
-interface Piece { readonly page: number; readonly rect: Rect }
-
-/** The printed line the number was read from: the first of its lines, on whichever page. */
-function pieceOf(statblock: DraftStatblock, key: string): Piece | null {
-  for (const page of [statblock.page, ...Object.keys(statblock.regionsBeyond ?? {}).map(Number)]) {
-    const [first, ...rest] = regionOf(statblock, key, page) ?? [];
-    if (!first) continue;
-    const rect = unionAll([first, ...rest.filter((each) => each[1] < first[3] && each[3] > first[1])]) ?? first;
-    // A line's box begins at the feet of the line above.
-    return { page, rect: [rect[0], rect[1] + 1, rect[2], rect[3]] };
-  }
-  return null;
-}
 
 function TokenRow({ statblock, role, field, actions }: { statblock: DraftStatblock; role: NumberedRole; field: string; actions: OwnActions }): React.JSX.Element {
   const { viewer, dispatch } = useBookView();
@@ -37,7 +24,7 @@ function TokenRow({ statblock, role, field, actions }: { statblock: DraftStatblo
   const held = textOf(statblock.fields[field]);
   const [text, setText] = useState(held);
   useEffect(() => setText(held), [held]);
-  const piece = pieceOf(statblock, field);
+  const piece = numberPiece(statblock, field, PRINT_WIDTH / PRINT_HEIGHT);
   const doubt = shownDoubts(statblock).find((each) => flagsOn([each], field).length > 0);
   const armed = viewer.tool.kind === 'point' && viewer.tool.statblockId === statblock.id && viewer.tool.key === field;
   const label = tokenLabels()[role];
@@ -62,7 +49,7 @@ function TokenRow({ statblock, role, field, actions }: { statblock: DraftStatblo
         }}
       />
       <span className="asi-number-row__print">
-        {piece && <PrintPiece page={piece.page} rect={piece.rect} width={Math.min(PRINT_WIDTH, (PRINT_HEIGHT * rectWidth(piece.rect)) / Math.max(1, rectHeight(piece.rect)))} label={t('print.title')} />}
+        {piece && <PrintPiece page={piece.page} rect={piece.rect} mark={piece.mark} width={Math.min(PRINT_WIDTH, (PRINT_HEIGHT * rectWidth(piece.rect)) / Math.max(1, rectHeight(piece.rect)))} label={t('print.title')} />}
         {doubt && (
           <LabelTooltip label={doubtText(doubt)}>
             <span className="asi-number-row__doubt" role="img" aria-label={doubtText(doubt)}><TriangleAlert aria-hidden /></span>

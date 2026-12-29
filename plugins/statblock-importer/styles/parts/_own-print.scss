@@ -66,6 +66,7 @@ $held-outside: 12px;
 
     // Paper, whatever the theme: it is the page.
     .asi-print-piece {
+      position: relative;
       display: block;
       flex: none;
       max-width: 100%;
@@ -78,6 +79,15 @@ $held-outside: 12px;
       display: block;
       width: 100%;
       height: 100%;
+    }
+
+    // Lit as the words of a value are on the page.
+    .asi-print-piece__mark {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: color-mix(in srgb, var(--color-yellow) 45%, transparent);
+      mix-blend-mode: multiply;
     }
 
     .asi-print {
