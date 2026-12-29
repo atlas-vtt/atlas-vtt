@@ -2,12 +2,13 @@ import type { StoreApi } from 'zustand/vanilla';
 import { bookTag } from './bookTag';
 import type { Atlas } from '../../atlas/atlas';
 import { folderIn, type NoteVault } from '../noteWriter';
-import { bookStatblocks, type BoxUnderWay, type CreateMode, type ExtractionState } from '../../extract/extractionState';
+import { bookStatblocks, type BoxUnderWay, type CreateMode, type ExtractionState, type ScanStep } from '../../extract/extractionState';
 import type { BoxReading } from '../reading/statblockReader';
 import { plainDoubt } from '../doubtKind';
 import type { ReadStatblock } from '../scanJobTypes';
 import type { DraftPdf } from '../../book/pdfRecord';
 import { draftOf, type BookDraft, type Crop } from './bookDraft';
+import { holdsReading, withTokensOf } from './tokenDraft';
 import type { PlanNames } from './bookPlan';
 import { messageOf, saveBook, type BookSaveInput } from './bookSave';
 import type { Autosave } from '../../store/autosave';
@@ -86,7 +87,7 @@ export class ScanBook {
   open(mode: CreateMode): void {
     const { statblocks, templateId, folder, templates, schema } = this.state;
     if (this.closed || !templates) return;
-    const draft = draftOf(this.deps.pdf, statblocks, { templateId, createMode: mode, folder }, schema);
+    const draft = withTokensOf(draftOf(this.deps.pdf, statblocks, { templateId, createMode: mode, folder }, schema), this.state.draft);
     this.deps.store.setState({ draft, step: 'book', saving: { kind: 'idle' }, undone: null, summary: null });
     this.refit();
     this.deps.autosave.schedule(draft);
@@ -260,7 +261,7 @@ export class ScanBook {
     const { record, gone, ...undone } = done;
     this.edit({ type: 'recordUndone', ...record, savedContent: lastImport.before.savedContent });
     this.edit({ type: 'artGone', pictures: gone });
-    this.deps.store.setState({ undone, lastImport: null, step: 'book', summary: null, saving: { kind: 'idle' } });
+    this.deps.store.setState({ undone, lastImport: null, step: this.workedOn, summary: null, saving: { kind: 'idle' } });
     // Once the draft that recorded them is written no more: a written draft says where its notes came from.
     await this.deps.autosave.flush();
     await this.deps.notesGone?.(undone.removed);
@@ -273,9 +274,15 @@ export class ScanBook {
     return this.deps.autosave.flush();
   }
 
+  /** Where the work on the Book goes on: at its reading while only tokens were made of it, and statblocks may still be read. */
+  private get workedOn(): ScanStep {
+    const { draft, phase } = this.state;
+    return this.deps.tokensOnly || holdsReading(draft) || phase.kind === 'read' ? 'book' : 'reading';
+  }
+
   /** From the saved screen back to the book, to pick more. */
   reopen(): void {
-    if (this.state.draft) this.deps.store.setState({ step: 'book', summary: null });
+    if (this.state.draft) this.deps.store.setState({ step: this.workedOn, summary: null });
   }
 
   flush(): Promise<void> {

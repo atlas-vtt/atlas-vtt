@@ -1,6 +1,7 @@
 import { ofKinds, type OwnReading } from '../ownSchema/bookSchemaRecord';
 import { tokenLabels } from '../ownSchema/tokenLabels';
 import { worked } from '../scanJob/book/ownWork';
+import { holdsReading } from '../scanJob/book/tokenDraft';
 import { withoutExtension } from '../scanJob/noteNames';
 import { readingRoute } from '../scanJob/reading/readingRoute';
 import type { ExtractionDeps } from './Extraction';
@@ -10,7 +11,7 @@ type Worked = Pick<ExtractionState, 'draft' | 'teach'>;
 
 /** The Book was read into the vault's templates when the user worked on it, and goes on so. */
 function readIntoVault({ draft, teach }: Worked): boolean {
-  return draft !== null && !draft.schema && (teach.fixes.length > 0 || draft.saved.length > 0 || draft.statblocks.some((statblock) => statblock.included || worked(statblock, draft)));
+  return draft !== null && holdsReading(draft) && !draft.schema && (teach.fixes.length > 0 || draft.saved.length > 0 || draft.statblocks.some((statblock) => statblock.included || worked(statblock, draft)));
 }
 
 /**

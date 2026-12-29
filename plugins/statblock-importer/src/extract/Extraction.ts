@@ -8,6 +8,7 @@ import { watchNotes } from '../scanJob/book/noteWatch';
 import { vaultPicture } from '../scanJob/book/pictures';
 import { messageOf } from '../scanJob/book/bookSave';
 import { ScanBook } from '../scanJob/book/ScanBook';
+import { holdsReading } from '../scanJob/book/tokenDraft';
 import { DrawnBoxes } from './drawnBoxes';
 import { nextTurn, obsidianNoteVault } from '../scanJob/noteWriter';
 import type { BookReading } from '../scanJob/reading/bookReading';
@@ -95,9 +96,12 @@ export class Extraction {
     const { app, document, pdf, draft } = deps;
     this.drawnBoxes = new DrawnBoxes(deps.reader, document);
     const initial = { ...deps.reading.firstState(initialExtractionState(pdf.fileName, deps.unnamed), pdf.pageCount), schema: deps.reading.schema };
-    this.state = createStore<ExtractionState>()(() => (draft
+    // A Book opened though nothing was found in it goes on so: only one never read is still to be read.
+    const { statblocks: whole, schema: made } = deps.reading;
+    const opened = holdsReading(draft) || (draft !== null && whole?.length === 0 && !made);
+    this.state = createStore<ExtractionState>()(() => (draft && opened
       ? { ...initial, step: 'book', phase: { kind: 'read' }, statblocks: readStatblocks(draft), templateId: draft.templateId, folder: draft.folder, draft }
-      : initial));
+      : { ...initial, draft, folder: draft?.folder ?? initial.folder }));
     this.store = this.state;
     this.history = new BookHistory({ store: this.state, book: () => this.book, teacher: () => this.teacher, teaches: () => this.teaches });
     this.book = new ScanBook({
@@ -119,12 +123,12 @@ export class Extraction {
       ...deps, store: this.state, book: this.book, readsAgain: () => this.readsAgain, disposed: () => this.disposed,
       readAgain: (settle) => void this.teacher?.readAgain(settle),
     });
-    if (!draft) this.state.setState({ templateId: this.system.templateOf(deps.reading.template) });
+    if (!opened) this.state.setState({ templateId: this.system.templateOf(deps.reading.template) });
     const { reader: { teach }, recognition = null } = deps;
     this.recognition = recognition && new ExtractionRecognition({
       recognition,
       store: this.state,
-      read: () => this.state.getState().draft !== null || this.state.getState().phase.kind === 'read',
+      read: () => holdsReading(this.state.getState().draft) || this.state.getState().phase.kind === 'read',
       scanned: () => (this.readByText ? null : this.deps.reading.statblocks ?? null),
       layOut: (signal) => (teach ? document.readPages(signal, 0, (pages) => teach(pages, NO_TEACHING, signal, this.system.into(), this.own)) : Promise.resolve()),
     });
@@ -149,8 +153,9 @@ export class Extraction {
     if (draft) {
       this.book.edit({ type: 'seen', pdf });
       void this.book.readVault();
-      void this.system.refreshTemplates();
-    } else if (this.state.getState().phase.kind === 'read' && (this.state.getState().statblocks.length > 0 || deps.reading.schema)) void this.openBook();
+    }
+    if (opened) void this.system.refreshTemplates();
+    else if (this.state.getState().phase.kind === 'read' && (this.state.getState().statblocks.length > 0 || deps.reading.schema)) void this.openBook();
   }
 
   /** Reads the Book, or on from where a stopped or failed Reading left it; one that runs or is done, and a book only to read, are left alone. */
@@ -173,7 +178,7 @@ export class Extraction {
   /** Reads the book again from its first page, past its kept Reading, which the new one replaces as it goes; not one with a Draft, whose statblocks are the Draft's. */
   readAgain(): void {
     const { draft, phase } = this.state.getState();
-    if (draft || phase.kind === 'reading') return;
+    if (holdsReading(draft) || phase.kind === 'reading') return;
     this.deps.reading.restart();
     this.state.setState({ step: 'reading', phase: { kind: 'idle' } });
     this.goOn();
@@ -303,7 +308,7 @@ export class Extraction {
   private async openBook(): Promise<void> {
     const templates = await this.deps.atlas.templates();
     // A Reading begun again meanwhile opens the Draft on its own statblocks once it ends.
-    if (this.disposed || this.state.getState().draft || this.state.getState().phase.kind === 'reading') return;
+    if (this.disposed || holdsReading(this.state.getState().draft) || this.state.getState().phase.kind === 'reading') return;
     this.system.fit(templates);
     this.book.open(openingMode(this.state.getState().templateId));
   }

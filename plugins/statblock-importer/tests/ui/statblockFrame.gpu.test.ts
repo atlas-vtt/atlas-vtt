@@ -3,9 +3,10 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cdp, page } from 'vitest/browser';
 import '../../styles/importer.scss';
 import type { Rect } from '../../src/geometry/rect';
-import type { BookDraft } from '../../src/scanJob/book/bookDraft';
+import { withArt, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import { partsOn } from '../../src/scanJob/book/statblockParts';
 import { useBookView, useDraft } from '../../src/ui/scan/book/BookContext';
+import { ArtMark } from '../../src/ui/scan/book/PageOverlays';
 import { useTurnDrawn } from '../../src/ui/scan/book/revealPlace';
 import { StatblockBox } from '../../src/ui/scan/book/StatblockBox';
 import { Strip } from '../../src/ui/scan/book/Strip';
@@ -40,7 +41,8 @@ function mount(draft: BookDraft, [width, height]: readonly [number, number], zoo
     const { viewer, dispatch } = useBookView();
     useTurnDrawn(viewer.turn, dispatch);
     const parts = partsOn(useDraft().statblocks, 1).map((part) => React.createElement(StatblockBox, { key: part.statblock.id, part, page: PAGE }));
-    return div('asi-book-page', [...parts, React.createElement(TeachOverlay, { key: 'teach', page: 1, size: PAGE }), React.createElement('button', { key: 'turn', type: 'button', hidden: true, 'data-turn': true, onClick: () => dispatch({ type: 'goto', page: 1, pageCount: 9, show: 'statblock-1' }) })], sized);
+    const art = useDraft().statblocks.flatMap((statblock) => (statblock.art?.kind === 'crop' ? [React.createElement(ArtMark, { key: `art-${statblock.id}`, statblock, crop: statblock.art.crop, page: PAGE })] : []));
+    return div('asi-book-page', [...parts, ...art, React.createElement(TeachOverlay, { key: 'teach', page: 1, size: PAGE }), React.createElement('button', { key: 'turn', type: 'button', hidden: true, 'data-turn': true, onClick: () => dispatch({ type: 'goto', page: 1, pageCount: 9, show: 'statblock-1' }) })], sized);
   }
   const spread = div('asi-book__spread', div('asi-book-spread', div('asi-book-spread__pages', div('asi-book-spread__layer', div('asi-book-slot', React.createElement(Sheet), sized)), sized)));
   const main = div('asi-book__main', [React.cloneElement(spread, { key: 'spread' }), React.createElement(Strip, { key: 'strip' })]);
@@ -128,6 +130,25 @@ describe('the frame of the statblock picked', () => {
       for (const button of root.querySelectorAll('.asi-book-box__actions button')) expect(document.elementFromPoint(...middle(button))?.closest('button')).toBe(button);
       harness?.unmount();
     }
+  });
+
+  it('has what can be done with it over the token ring of a picture right under the frame, and out of the way while that ring is moved', async () => {
+    const plain = book();
+    const ring: Rect = [60, 490, 200, 630];
+    const root = mount({ ...plain, statblocks: plain.statblocks.map((statblock) => (statblock.id === 'statblock-9' ? withArt(statblock, { kind: 'crop', crop: { page: 1, rect: ring } }) : statblock)) }, [1400, 900]);
+    await pick(root);
+    const [actions, square] = ['.asi-book-box__actions', '.asi-book-art'].map((each) => one(root, each).getBoundingClientRect());
+    if (!actions || !square) throw new Error('not laid out');
+    expect(apart(actions, square)).toBe(false);
+    for (const button of root.querySelectorAll('.asi-book-box__actions button')) expect(document.elementFromPoint(...middle(button))?.closest('button')).toBe(button);
+
+    let whileMoved: number | null = null;
+    const look = (): void => { whileMoved = root.querySelectorAll('.asi-book-box__actions').length; };
+    window.addEventListener('pointerup', look, { capture: true, once: true });
+    const from: [number, number] = [square.left + 100, square.bottom - 20];
+    await drag(from, [from[0] + 30, from[1] + 40]);
+    expect([whileMoved, root.querySelectorAll('.asi-book-box__actions').length]).toEqual([0, 1]);
+    expect(harness?.draft().statblocks[1]?.art).toMatchObject({ crop: { rect: [90, 530, 230, 670] } });
   });
 
   it('is removed by the bin under it, and its place is free for the next statblock to be picked', async () => {
