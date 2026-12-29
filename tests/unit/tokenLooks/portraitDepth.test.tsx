@@ -31,7 +31,7 @@ describe('portrait depth geometry', () => {
       'art.webp',
       'token',
     )!;
-    expect(drawing.classes).toEqual(['atlas-token-portrait--depth', 'atlas-token-portrait--depth-plain-back']);
+    expect(drawing.classes).toEqual(['atlas-token-portrait--depth']);
     expect(drawing.hasBack).toBe(true);
     expect(drawing.style['--atlas-depth-back-shift']).toBe('-10.5cqi');
     expect(drawing.style['--atlas-depth-art-shift']).toBe('8.5cqi');
@@ -69,7 +69,7 @@ describe('TokenPortrait depth opt-in', () => {
   it('keeps portraits flat everywhere that does not ask for depth, and leaves drawnTree unchanged', () => {
     const flat = render(<TokenPortrait src="app://vault/goblin.webp" look={deep} alt="" />);
     expect(flat.container.querySelector('.atlas-token-portrait--depth')).toBeNull();
-    expect(flat.container.querySelector('.atlas-token-depth__over')).toBeNull();
+    expect(flat.container.querySelector('.atlas-token-depth__stage')).toBeNull();
     expect(flat.container.querySelector('.atlas-token-depth__ring')).toBeNull();
 
     const plain = look({ look: { background: { picture: 'bg.webp' }, art: { picture: 'whole.webp', scale: 1.4, x: 0, y: 0 }, over: 'top' } });
@@ -88,9 +88,9 @@ describe('TokenPortrait depth opt-in', () => {
     expect(on.container.querySelector('.atlas-token-portrait--depth')).not.toBeNull();
     expect(on.container.querySelector('.atlas-token-depth__back')).not.toBeNull();
     expect(on.container.querySelector('.atlas-token-depth__ring')).not.toBeNull();
-    expect(on.container.querySelector('.atlas-token-depth__ring-shadow')).not.toBeNull();
-    expect(on.container.querySelector('.atlas-token-depth__far-shadow')).not.toBeNull();
-    expect(on.container.querySelector('.atlas-token-depth__over-art')).not.toBeNull();
+    // The art over the ring, and its shadows: on the ring, inside it, and beside it.
+    expect(on.container.querySelectorAll('.atlas-token-depth__art')).toHaveLength(3);
+    expect(on.container.querySelector('.atlas-token-ring .atlas-token-depth__shadow')).not.toBeNull();
   });
 });
 

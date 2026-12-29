@@ -1,4 +1,4 @@
-import { FLOOR, RELIEF, WALL } from '../pixi/token-renderer/look/depth/depthShader';
+import { FLOOR, RELIEF } from '../pixi/token-renderer/look/depth/depthShader';
 import { erasureMask } from './erasureMask';
 import { layOutLook, type LookBox } from './lookLayout';
 import { isFullTurn, SOFT_END } from './overArc';
@@ -19,7 +19,6 @@ export const DEPTH_HEIGHTS = {
   over: 0.17,
   cropped: 0.06,
   unframed: 0.17,
-  wall: -WALL,
 } as const;
 
 /** The lean the map's shader gives a token as far off its view's middle, for a pointer offset in unit-disc coordinates. */
@@ -149,15 +148,12 @@ export function drawPortraitDepth(
 
   const backHeight = ring ? DEPTH_HEIGHTS.back : 0;
   const artHeight = !ring ? DEPTH_HEIGHTS.unframed : over ? DEPTH_HEIGHTS.over : DEPTH_HEIGHTS.cropped;
-  const classes = [
-    'atlas-token-portrait--depth',
-    ...(hasBack && background?.kind !== 'picture' ? ['atlas-token-portrait--depth-plain-back'] : []),
-  ];
   const style: Record<string, string> = {
     '--atlas-depth-back-shift': `${number(backHeight * radiusCqi)}cqi`,
     '--atlas-depth-art-shift': `${number(artHeight * radiusCqi)}cqi`,
-    '--atlas-depth-wall-shift': `${number(DEPTH_HEIGHTS.wall * radiusCqi)}cqi`,
+    // A picture (a vellum) mostly has the art's shadow painted on it already.
+    '--atlas-depth-shade': !ring ? '0.32' : background?.kind === 'picture' ? '0.12' : '0.24',
     ...(rimShade !== null && { '--atlas-depth-rim-shade': rimShade }),
   };
-  return { classes, style, hasBack, over };
+  return { classes: ['atlas-token-portrait--depth'], style, hasBack, over };
 }

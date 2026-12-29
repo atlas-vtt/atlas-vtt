@@ -65,34 +65,22 @@ function overStyles(over: PortraitDepthOver): { stage: React.CSSProperties; art:
   return { stage, art };
 }
 
-function DepthOverLayer({ over, shadow }: { over: PortraitDepthOver; shadow: boolean }): React.JSX.Element {
+/** The art over the ring; as a `shadow`, what falls of it beside the ring. */
+function DepthOverLayer({ over, shadow = false }: { over: PortraitDepthOver; shadow?: boolean }): React.JSX.Element {
   const { stage, art } = overStyles(over);
-  if (shadow) {
-    return (
-      <div className="atlas-token-depth__far-shadow">
-        <div className="atlas-token-depth__far-shadow-stage" style={stage}>
-          <div className="atlas-token-depth__far-shadow-art" style={art} />
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="atlas-token-depth__over" style={stage}>
-      <div className="atlas-token-depth__over-art" style={art} />
+  const layer = (
+    <div className="atlas-token-depth__stage" style={stage}>
+      <div className="atlas-token-depth__art" style={art} />
     </div>
   );
+  return shadow ? <div className="atlas-token-depth__shadow" style={{ '--atlas-depth-fall': '5.2cqi, 7cqi' } as React.CSSProperties}>{layer}</div> : layer;
 }
 
+/** What falls of the art over the ring on the ring itself, which cuts it. */
 function DepthRingShadow({ over }: { over: PortraitDepthOver }): React.JSX.Element {
-  const style: Record<string, string> = {
-    inset: over.inRingInset,
-    '--atlas-depth-over-image': over.image,
-    '--atlas-depth-over-size': over.size,
-  };
-  if (over.artMask !== null) style['--atlas-depth-art-mask'] = over.artMask;
   return (
-    <div className="atlas-token-depth__ring-shadow">
-      <div className="atlas-token-depth__ring-shadow-art" style={style} />
+    <div className="atlas-token-depth__shadow" style={{ '--atlas-depth-fall': '2.6cqi, 3.4cqi' } as React.CSSProperties}>
+      <div className="atlas-token-depth__art" style={{ ...overStyles(over).art, inset: over.inRingInset }} />
     </div>
   );
 }

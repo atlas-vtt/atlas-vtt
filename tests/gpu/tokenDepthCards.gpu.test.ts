@@ -193,7 +193,7 @@ describe('token depth on cards and overflow stages', () => {
     const portrait = one('.atlas-token-card__look');
     const ring = one('.atlas-token-ring');
     const back = one('.atlas-token-depth__back-paint');
-    const overArt = one('.atlas-token-depth__over-art');
+    const overArt = one('.atlas-token-depth__ring + .atlas-token-depth__stage .atlas-token-depth__art');
     const wellBox = well.getBoundingClientRect();
     const portraitBox = portrait.getBoundingClientRect();
 
