@@ -1,13 +1,26 @@
 import { GM_FLOOR, LIGHT_CEILING } from '../../../lighting/lightingConstants';
 import { GM_HIDDEN_GLSL, GM_UNSEEN_STRENGTH } from '../../../fog/gmHiddenLook';
 import { BOUNCE_GATHER_GLSL } from './cascadeShaders';
-import { GLSL_VERSION, SRGB_GLSL, TONEMAP_GLSL, TRACE_GLSL, fieldGlsl, traceGlsl } from './glsl';
+import { GLSL_VERSION, TONEMAP_GLSL, TRACE_GLSL, fieldGlsl, traceGlsl } from './glsl';
 import { WALL_PUSH_GLSL, wallPushGlsl } from './wallPushGlsl';
 import { SHOWN_GLSL } from './compositeUpscaleShader';
 import { EXPLORED_POLYGONS_GLSL, EXPLORED_TRACED_GLSL } from './exploredGlsl';
 import { STACK_GLSL } from './stackGlsl';
 
 /** What only the traced picture reads: its wall fields, the traces through them, the faces of walls and the bounce. */
+// Degree-4 polynomial sRGB conversions: max error < 2.1e-4 (toLinear) and < 7.8e-5 (toSrgb), avoiding 6-9 pow() calls per pixel.
+const FAST_SRGB_GLSL = `
+vec3 toLinear(vec3 c) {
+  vec3 hi = (((-0.0840393 * c + 0.4616000) * c + 0.6013431) * c + 0.0193900) * c + 0.0015640;
+  return mix(c / 12.92, hi, step(0.04045, c));
+}
+vec3 toSrgb(vec3 c) {
+  vec3 cc = clamp(c, 0.0, 1.0);
+  vec3 t = sqrt(sqrt(cc));
+  vec3 hi = (((0.0775635 * t - 0.3248497) * t + 1.1120723) * t + 0.2004953) * t - 0.0652269;
+  return mix(cc * 12.92, hi, step(0.0031308, cc));
+}`;
+
 const TRACED_GLSL = `
 uniform float uCore;
 uniform float uBand;
@@ -207,7 +220,7 @@ uniform float uLevelIndex;
 uniform float uShownOut;
 ${STACK_GLSL}
 ${traced ? TRACED_GLSL : ''}
-${SRGB_GLSL}
+${FAST_SRGB_GLSL}
 ${TONEMAP_GLSL}
 ${SHOWN_GLSL}
 
