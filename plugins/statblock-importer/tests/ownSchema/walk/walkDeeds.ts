@@ -95,7 +95,8 @@ export function printedWrong(deed: Deed): string | null {
     }
     const lost = TOKEN.filter((key) => !sameValue(was.fields[key], now.fields[key]));
     if (lost.length > 0) return `${was.id} lost its ${lost.join()}`;
-    if (changedKeys(was).length > 0) continue;
+    // One the book reads otherwise by now is read anew where the word finds no place in what it was read as.
+    if (changedKeys(was).length > 0 || was.otherwise) continue;
     const [then, today] = [shownOn(before, was), shownOn(after, now)];
     const gone = [...then.keys()].filter((word) => !today.has(word) && !typed.has(word) && ![...today.keys()].some((each) => each.includes(word)));
     if (gone.length > 0) return `${was.id} lost the words ${gone.join()}`;
