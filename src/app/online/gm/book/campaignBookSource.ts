@@ -80,7 +80,7 @@ export class CampaignBookSource implements FlushableBookSource {
   }
 
   beforeSave(file: object | string, save: () => Promise<void>): void {
-    this.first.set(file, save);
+    if (this.pending.size) this.first.set(file, save);
   }
 
   /** A receipt on disk must never get ahead of the file that holds the change, even on a timer or an unload. */
@@ -119,10 +119,10 @@ export class CampaignBookSource implements FlushableBookSource {
   }
 
   async written(): Promise<void> {
-    if (this.timer !== null || this.failed) this.flush();
+    if (this.timer !== null || this.failed || this.first.size) this.flush();
     if (this.saving) await this.saving;
     await this.books.flush();
-    if (this.failed) throw new Error('The campaign books could not be saved.');
+    if (this.failed || this.first.size) throw new Error('The campaign books could not be saved.');
   }
 
   keeps(characterId: string): boolean {

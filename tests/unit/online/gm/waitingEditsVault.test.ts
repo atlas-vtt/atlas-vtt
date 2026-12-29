@@ -193,7 +193,8 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     const opened = await open({ mira: { assetId: MIRA_BOOK, resources: { hp: { current: 40, max: 50 } } } });
     let release = (): void => undefined;
     const held = new Promise<void>((resolve) => { release = resolve; });
-    const save = vi.fn(() => held);
+    const second = Promise.withResolvers<void>();
+    const save = vi.fn(() => second.promise).mockReturnValueOnce(held);
     Object.assign(opened.tab.store, { flushStorage: save });
     const steps = Array.from({ length: 30 }, (_, i) => ({ seq: i + 1, edit: { t: 'book-resource', key: 'hp', add: -1, by: BEN_DEVICE, n: i + 1 } }));
     relay.put(BEN, steps);
@@ -202,11 +203,18 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     expect(opened.tab.store.getState().objects.tokens[MIRA]?.resources?.hp?.current).toBe(10);
     expect(relay.settledOf(BEN)).toEqual({});
     expect(await receipt()).toEqual([]);
+    expect(save.mock.calls).toEqual([[opened.tab.store.getState().mapPath]]);
+    opened.relay.outbox.waitingEdits(relay.push(BEN, [{ seq: 31, edit: { ...steps[0]!.edit, n: 31 } }]));
+    expect(opened.tab.store.getState().objects.tokens[MIRA]?.resources?.hp?.current).toBe(9);
     release();
     await advance(100);
-    expect(await receipt()).toEqual([[BEN_DEVICE, 30, 'taken']]);
-    expect(save.mock.calls).toEqual([[opened.tab.store.getState().mapPath]]);
+    expect(await receipt()).toEqual([]);
+    second.resolve();
+    await advance(100);
+    expect(await receipt()).toEqual([[BEN_DEVICE, 31, 'taken']]);
     expect(relay.settledOf(BEN)).toEqual(Object.fromEntries(steps.map(({ seq }) => [seq, 'taken'])));
+    await advance(WAITING_AGAIN_MS);
+    expect(relay.settledOf(BEN)[31]).toBe('taken');
   });
 
   it('leaves coins waiting while the campaign has no source for receipts', async () => {
@@ -280,7 +288,7 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     close();
     await load(files);
     expect(books.of(CAMPAIGN, MIRA_BOOK)?.purse[0]?.amount).toBe(start + 25);
-    expect(lastWriteOf(books.of(CAMPAIGN, ownBookOf(BEN))?.taken ?? [], BEN_DEVICE)).toEqual([BEN_DEVICE, coins.seq, 'taken']);
+    expect(lastWriteOf(books.of(CAMPAIGN, ownBookOf(BEN))?.taken ?? [], BEN_DEVICE)).toEqual([BEN_DEVICE, coins.edit.n, 'taken']);
     relay = handed;
     await open();
     await advance(2_000);
