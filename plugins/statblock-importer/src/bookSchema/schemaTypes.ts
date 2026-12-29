@@ -37,8 +37,12 @@ export interface SchemaItem {
   readonly doubt: string | null;
   /** The user said what it is, so nothing doubts it. */
   readonly sure?: boolean;
+  /** A letter of its words was read from the page's picture, and is not certain; a number's doubt is the item's own. */
+  readonly unsureLetters?: true;
   /** Where its words stand, label and value, page by page. */
   readonly places: readonly PrintedPlace[];
+  /** Every number its words print, sign included, for what is written of it to be held against. */
+  readonly numbers: readonly string[];
 }
 
 export interface SchemaBlock {

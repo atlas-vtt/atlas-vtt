@@ -3,6 +3,7 @@ import type { Message } from '../../../types';
 /** A Book read by its own print: what a token takes, words marked on the page, the printed statblock, and its doubts. */
 export const print = {
   'print.doubt.letters': 'A letter here may be misread.',
+  'print.doubt.number': 'A number or sign here may be misread.',
   'print.doubt.cut': 'Something may be missing at its end.',
   'print.doubt.mixed': 'Words of another value may be in here.',
   'print.doubt.unlike': 'It looks different from the others in this book.',
@@ -18,6 +19,7 @@ export const print = {
   'print.readAnew': 'Read it anew',
   'print.doubt.tokenTwice': 'The page has more than one number for this.',
   'print.doubt.tokenNone': 'The page has no single number for this.',
+  'print.doubt.tokenSign': 'The sign before this number is unclear. Drag over both, or type the number.',
   'print.doubt.tokenUnsure': 'This number is not certain.',
   'print.title': 'As printed',
   'print.enlarge': 'Enlarge',

@@ -1,11 +1,12 @@
 import { asMarkdown } from '../scanJob/bookText';
 import { DRAWN, holdsSign } from './corrections/drawnSigns';
-import { keyOf, printedText, textOf } from './printedLines';
+import { cellsOf, keyOf, printedText, textOf } from './printedLines';
 import type { Word } from './frameWords';
 import { labelKeys } from './labelKeys';
 import { placesOf } from './printedPlaces';
 import type { Draft } from './drafts';
 import type { SchemaItem } from './schemaTypes';
+import { isSign, numbersIn } from './printedNumber';
 import { isTokenLine } from './tokenValues';
 
 /** The drafts of a kind's statblocks as items, each under its property: a label's own name, an entry's heading, a line's place after the last label or heading. */
@@ -28,8 +29,12 @@ export interface ItemFacts {
   readonly sure?: boolean | undefined;
 }
 
+/** A number read from the page's picture that is not certain stays doubtful whatever the user said the words are. */
+const isDoubtedNumber = (word: Word): boolean => word.unsure === true && (/\d/.test(word.text) || isSign(word.text));
+
 export function itemOf({ kind, property, label = null, value, heading = null, doubt = null, table, parts = [], words, sure }: ItemFacts): SchemaItem {
-  return { kind, property, label, value, parts, heading, ...(table === undefined ? {} : { table }), doubt: sure ? null : doubt, places: placesOf(words), ...(sure ? { sure } : {}) };
+  return { kind, property, label, value, parts, heading, ...(table === undefined ? {} : { table }), doubt: words.some(isDoubtedNumber) ? 'a number may be misread' : sure ? null : doubt, ...(words.some((word) => word.unsure) ? { unsureLetters: true } : {}), places: placesOf(words), // A dash alone in a cell is no sign of the next cell's number.
+    numbers: cellsOf(words).flatMap((cell) => numbersIn(textOf(cell))), ...(sure ? { sure } : {}) };
 }
 
 /** What a line the user wants as printed goes by: it is a line of its own place, never a field its siblings share. */

@@ -4,6 +4,9 @@ import type { SchemaBlock, SchemaItem } from './schemaTypes';
 
 /** What in a statblock looks wrong beside its siblings, so it is shown as unsure rather than reaching a note unseen. */
 
+/** Said last: it stands for no other, and a token takes the number beside such a letter. */
+export const UNSURE_LETTERS = 'a letter may be misread';
+
 const SENTENCE_END = /[.!?:)\]"'\u2019\u201d]$/;
 
 const count = (text: string, marks: RegExp): number => (text.match(marks) ?? []).length;
@@ -62,6 +65,9 @@ export function withDoubts(blocks: readonly SchemaBlock[]): SchemaBlock[] {
   };
   return blocks.map(({ items }) => {
     const own = new Set(items.flatMap((item) => (item.label ? [keyOf(item.label)] : [])));
-    return { items: items.map((item, at) => (item.doubt === null && !item.sure ? { ...item, doubt: doubtOf(item, items[at - 1], items[at + 1], own) } : item)) };
+    return { items: items.map((item, at) => {
+      const doubt = item.doubt ?? (item.sure ? null : doubtOf(item, items[at - 1], items[at + 1], own)) ?? (item.unsureLetters ? UNSURE_LETTERS : null);
+      return doubt === item.doubt ? item : { ...item, doubt };
+    }) };
   });
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readSchema } from '../../src/bookSchema/bookSchema';
-import { averageOf, oneNumber } from '../../src/bookSchema/numberText';
+import { averageOf, onlyNumber } from '../../src/bookSchema/numberText';
 import { BEASTS, beastPage, noGlyphs, printed, type Beast } from './printedPage';
 
 const tokens = (beasts: readonly Beast[]) => {
@@ -14,7 +14,7 @@ describe('the number a value says', () => {
     ['13', '13'], ['+2', '+2'], ['\u22122', '\u22122'], ['13 (3d8)', '13'], ['17 natural', '17'], ['3, immune to fire', '3'], ['-d2', '-d2'], ['2d8 + 3', '2d8+3'], ['5[14]', '5'],
     ['16 with a shield, else 14', null], ['8/12', null], ['8+6', null], ['as leather', null], ['1/2', null], ['1,200', null], ['', null],
   ])('%s: %s', (text, number) => {
-    expect(oneNumber(text)).toBe(number);
+    expect(onlyNumber(text).value).toBe(number);
   });
 
   it('knows what dice come to, with their sign', () => {

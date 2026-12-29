@@ -2,6 +2,7 @@ import type { Translation } from '../../../types';
 
 export const print = {
   'print.doubt.letters': 'Puede que alguna letra esté mal leída.',
+  'print.doubt.number': 'Puede que algún número o signo esté mal leído.',
   'print.doubt.cut': 'Puede que falte algo al final.',
   'print.doubt.mixed': 'Puede que haya palabras de otro valor.',
   'print.doubt.unlike': 'Es distinto de los demás de este libro.',
@@ -17,6 +18,7 @@ export const print = {
   'print.readAnew': 'Leer de nuevo',
   'print.doubt.tokenTwice': 'La página tiene más de un número para esto.',
   'print.doubt.tokenNone': 'La página no tiene un número único para esto.',
+  'print.doubt.tokenSign': 'El signo delante de este número no está claro. Arrastra sobre ambos o escribe el número.',
   'print.doubt.tokenUnsure': 'Este número no es seguro.',
   'print.title': 'Tal como está impreso',
   'print.enlarge': 'Ampliar',

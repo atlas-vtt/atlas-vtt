@@ -16,7 +16,7 @@ export type PlainKind = ScanPlainFlag | 'added-by-hand' | 'box-unread' | 'box-no
 /** A doubt with a detail after its colon; the text reader's name the field they are about. */
 export type DetailKind = ScanDetailFlag | 'field-check' | 'field-misfit' | PrintKind;
 /** The doubts of a Book read by its own print, each about the value its detail names by path: `token-…` about a number a token takes, left open. */
-export type PrintKind = 'print-letters' | 'print-cut' | 'print-mixed' | 'print-unlike' | 'print-name' | 'print-empty' | 'print-drawn' | 'print-check' | 'token-twice' | 'token-none' | 'token-unsure';
+export type PrintKind = 'print-letters' | 'print-number' | 'print-cut' | 'print-mixed' | 'print-unlike' | 'print-name' | 'print-empty' | 'print-drawn' | 'print-check' | 'token-twice' | 'token-none' | 'token-sign' | 'token-unsure';
 export type AbilityKind = 'ability-doubtful' | 'ability-ambiguous';
 
 export type DoubtKind = PlainKind | DetailKind | AbilityKind | 'other';
@@ -73,6 +73,7 @@ const DETAILED: Readonly<Record<DetailKind, (detail: string) => readonly string[
   'field-check': (key) => [key],
   'field-misfit': (key) => [key],
   'print-letters': (path) => [path],
+  'print-number': (path) => [path],
   'print-cut': (path) => [path],
   'print-mixed': (path) => [path],
   'print-unlike': (path) => [path],
@@ -82,6 +83,7 @@ const DETAILED: Readonly<Record<DetailKind, (detail: string) => readonly string[
   'print-check': (path) => [path],
   'token-twice': (key) => [key],
   'token-none': (key) => [key],
+  'token-sign': (key) => [key],
   'token-unsure': (key) => [key],
 };
 

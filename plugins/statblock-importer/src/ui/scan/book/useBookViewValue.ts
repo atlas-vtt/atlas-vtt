@@ -28,7 +28,7 @@ export function useBookViewValue(viewer: ViewerState, dispatch: React.Dispatch<V
   const pictured = useExtractionState((state) => state.pictured);
   const words = useMemo(() => new WordCache((page) => {
     const lines = recognised || pictured.includes(page) ? work.recognisedLines(page) : null;
-    return lines ? Promise.resolve(lines) : session.document.pageText(page);
+    return lines ? Promise.resolve(lines) : session.document.pageText(page, work.letters);
   }), [session, work, recognised, pictured]);
 
   const escapes = viewer.picked || viewer.boxed || viewer.edit !== null || tool.kind === 'box' || tool.kind === 'point' || viewer.card !== null || viewer.mark !== null || tool.kind === 'mark' || (tool.kind === 'crop' && (tool.drag !== null || tool.for.kind === 'art'));

@@ -36,6 +36,11 @@ export interface TextCoverage {
    * before scans were told apart.
    */
   readonly scanned?: readonly number[];
+  /**
+   * Sampled pages whose text is drawn in fonts that say none of its letters: no text to read as it is, and no picture
+   * either. Absent in summaries made before they were told apart.
+   */
+  readonly unlettered?: readonly number[];
 }
 
 export interface PdfDocInfo {
@@ -137,6 +142,8 @@ export interface PageContent {
   /** Eight numbers per glyph (ul, ur, ll, lr corners), in span order. */
   readonly quads: Float32Array;
   readonly unmapped: readonly UnmappedGlyph[];
+  /** The glyphs, by their place in `quads`, whose letter was read from the picture and is not certain. */
+  readonly unsure?: ReadonlySet<number>;
   readonly images: readonly ImagePlacement[];
   readonly vectors: readonly VectorShape[];
 }

@@ -18,6 +18,8 @@ export interface SchemaStatblock {
   readonly fields: Readonly<Record<string, FieldValue>>;
   readonly doubts: readonly WrittenDoubt[];
   readonly places: Readonly<Record<string, readonly PrintedPlace[]>>;
+  /** The items each value was written of, for its numbers to be held against theirs. */
+  readonly items: Readonly<Record<string, readonly SchemaItem[]>>;
 }
 
 /** A whole number as one, without the stop that ends its sentence; a plus or a leading nought is kept by keeping the text. */
@@ -43,10 +45,12 @@ class Statblock {
   readonly fields: Record<string, FieldValue> = {};
   readonly doubts: WrittenDoubt[] = [];
   readonly places: Record<string, readonly PrintedPlace[]> = {};
+  readonly items: Record<string, readonly SchemaItem[]> = {};
 
   /** Notes what the reading knows of a value once it is written. */
   private mark(path: string, item: SchemaItem): void {
     this.places[path] = [...(this.places[path] ?? []), ...item.places];
+    this.items[path] = [...(this.items[path] ?? []), item];
     if (item.doubt !== null) this.doubts.push({ path, reason: item.doubt });
   }
 
@@ -119,5 +123,5 @@ export function writeStatblock(block: SchemaBlock, at: number, plan: PropertyPla
     if (value) out.fields[keyOf(home.id)] = asNumber(value);
   }
   // A name is text, whatever it says.
-  return { fields: { ...out.fields, name: name?.value ?? '' }, doubts: out.doubts, places: out.places };
+  return { fields: { ...out.fields, name: name?.value ?? '' }, doubts: out.doubts, places: out.places, items: out.items };
 }

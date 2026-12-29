@@ -1,13 +1,14 @@
 import type { FieldValue } from '../../../atlasModel/statblocks/model/templateTypes';
 import { isEmptyValue } from '../../../atlasModel/statblocks/values/emptyValue';
 import type { BookWork } from '../../../book/bookWork';
-import { oneNumber, openingNumber } from '../../../bookSchema/numberText';
+import { onlyNumber } from '../../../bookSchema/numberText';
+import { openingNumber, typedNumber } from '../../../bookSchema/printedNumber';
 import { lettersApart } from '../../../bookSchema/labelKeys';
 import { keyOf } from '../../../bookSchema/printedLines';
 import type { PrintedPlace } from '../../../bookSchema/schemaTypes';
 import { overlapArea } from '../../../geometry/rect';
 import type { Said } from '../../../ownSchema/bookCorrection';
-import { roleOfKey, TOKEN_FIELDS } from '../../../ownSchema/tokenFields';
+import { asField, roleOfKey, TOKEN_FIELDS } from '../../../ownSchema/tokenFields';
 import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
 import { valueAsMarkdown } from '../../../scanJob/bookText';
 import { flagsOn, shownDoubts, valueAt } from '../../../scanJob/book/doubts';
@@ -29,8 +30,6 @@ export interface OwnActions extends FixActions {
   said(statblock: DraftStatblock, correction: Said): void;
 }
 
-/** A number as a token's field holds it: dice and signs stay as typed. */
-const tokenValue = (text: string): FieldValue => (/^\d{1,6}$/.test(text.trim()) ? Number(text.trim()) : text.trim());
 
 /** The values after an edit in the sheet, a token's number following the printed value it was read from. */
 export function withTokenNumbers(statblock: Pick<DraftStatblock, 'fields' | 'tokenSources'>, values: StatblockFields): StatblockFields {
@@ -42,10 +41,10 @@ export function withTokenNumbers(statblock: Pick<DraftStatblock, 'fields' | 'tok
     if (sameValue(was, now)) continue;
     const [before, printed] = [was, now].map((value) => textOf(typeof value === 'object' && value !== null && 'desc' in value ? value.desc : value));
     // The line may hold other numbers behind the token's own.
-    if (openingNumber(before ?? '') === openingNumber(printed ?? '')) continue;
-    const number = oneNumber(printed ?? '');
+    if (openingNumber(before ?? '').value === openingNumber(printed ?? '').value) continue;
+    const number = onlyNumber(printed ?? '').value;
     if (number === null) delete next[key];
-    else next[key] = tokenValue(number);
+    else next[key] = asField(number);
   }
   return next;
 }
@@ -118,7 +117,7 @@ export function ownActions(work: BookWork, dispatch: React.Dispatch<ViewerAction
     said,
     right,
     empty: (statblock, key) => (isEmptyValue(statblock.fields[key]) ? right(statblock, key) : setHere(statblock, key, undefined)),
-    typed: (statblock, key, text) => setHere(statblock, key, valueAsMarkdown(tokenValue(text))),
+    typed: (statblock, key, text) => setHere(statblock, key, valueAsMarkdown(asField(typedNumber(text)))),
     pointed: (statblock, key, pointed) => {
       const role = roleOfKey(key);
       const [first] = pointed.parts;

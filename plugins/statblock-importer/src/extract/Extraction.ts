@@ -1,3 +1,4 @@
+import type { OcrTextJson } from '../textReader/ocr/ocrText';
 import type { App } from 'obsidian';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { AtlasSource } from '../atlas/atlas';
@@ -210,6 +211,11 @@ export class Extraction {
 
   /** A page's lines as our recogniser read them, where the Book is taught from those; `null` for a page read by its text. */
   readonly recognisedLines = (page: number): readonly LayerLine[] | null => this.recognition?.lines(page) ?? this.deps.pictured?.lines(page) ?? null;
+
+  /** What teaches the letters of a Book whose fonts say none; `null` for any other. */
+  get letters(): OcrTextJson | null {
+    return this.deps.pictured?.teaching ?? null;
+  }
 
   /** How the Book is read where no profile knows it; `null` for a scanned Book whose teaching goes over the scan reader's reading, and where the vault's templates read it. */
   private get own(): ReturnType<typeof ownReadingOf> | null {

@@ -66,7 +66,7 @@ const text = (value: unknown): string => (typeof value === 'string' ? value : ty
 function pouredBlock(kept: Kept | undefined, template: StatblockTemplate | null): SchemaBlock {
   const items = Object.entries(kept?.fields ?? {}).flatMap(([key, value]): SchemaItem[] => {
     const doubt = kept?.doubts.some((each) => each === key || each.startsWith(`${key}.`)) ? 'doubt' : null;
-    const item = (label: string, shown: string, parts: SchemaItem['parts'] = [], kind: SchemaItem['kind'] = 'value'): SchemaItem => ({ kind, property: key, label, value: shown, parts, heading: null, doubt, places: [] });
+    const item = (label: string, shown: string, parts: SchemaItem['parts'] = [], kind: SchemaItem['kind'] = 'value'): SchemaItem => ({ kind, property: key, label, value: shown, parts, heading: null, doubt, places: [], numbers: [] });
     if (key === 'name') return [{ ...item('', text(value)), kind: 'name', label: null }];
     if (Array.isArray(value) && value.length > 0 && value.every((each) => typeof each === 'number' || each === null)) return value.map((score, at) => item(template?.fields.find((field) => field.key === key)?.slots?.[at] ?? String(at), text(score)));
     if (Array.isArray(value) && value.some((each) => each && typeof each === 'object' && 'name' in each)) return value.map((each: { name?: unknown; desc?: unknown; text?: unknown }) => item(text(each.name), text(each.desc ?? each.text ?? ''), [], 'entry'));
@@ -83,7 +83,7 @@ interface Reading { name: string; slots: { text: string }[]; pairs: { label: str
 
 /** Today's reading of the statblock before it is poured into a template: every pair, entry, line and text it told apart. */
 function unpouredBlock(reading: Reading | undefined): SchemaBlock {
-  const item = (kind: SchemaItem['kind'], property: string, label: string | null, value: string, heading: string | null = null): SchemaItem => ({ kind, property, label, value, parts: kind === 'text' || kind === 'value' ? valueParts(value, shapeOf([value, value])) : [], heading, doubt: null, places: [] });
+  const item = (kind: SchemaItem['kind'], property: string, label: string | null, value: string, heading: string | null = null): SchemaItem => ({ kind, property, label, value, parts: kind === 'text' || kind === 'value' ? valueParts(value, shapeOf([value, value])) : [], heading, doubt: null, places: [], numbers: [] });
   if (!reading) return { items: [] };
   return { items: [
     item('name', 'name', null, reading.name),
@@ -97,7 +97,7 @@ function unpouredBlock(reading: Reading | undefined): SchemaBlock {
 
 /** Controls that must score badly: every line of the page as a value, everything as one text, and the engine's own values each under its neighbour's label. */
 function control(kind: string, block: SchemaBlock, lines: readonly (readonly string[])[]): SchemaBlock {
-  const plain = (value: string, index: number): SchemaItem => ({ kind: index === 0 ? 'name' : 'value', property: `line:${index}`, label: null, value, parts: [], heading: null, doubt: null, places: [] });
+  const plain = (value: string, index: number): SchemaItem => ({ kind: index === 0 ? 'name' : 'value', property: `line:${index}`, label: null, value, parts: [], heading: null, doubt: null, places: [], numbers: [] });
   if (kind === 'lines') return { items: lines.map((line, index) => plain(line.join(' '), index)) };
   // Every run of up to six words of a line, each as a value: finds nearly everything, and says it many times.
   if (kind === 'spam') return { items: lines.flatMap((line) => line.flatMap((_, from) => [1, 2, 3, 4, 5, 6].flatMap((count) => (from + count <= line.length ? [line.slice(from, from + count).join(' ')] : [])))).map((value, index) => plain(value, index + 1)) };

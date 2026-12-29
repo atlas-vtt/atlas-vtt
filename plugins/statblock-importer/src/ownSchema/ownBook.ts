@@ -36,7 +36,7 @@ function glyphsOf(book: TeachingBook): GlyphsOf {
   return (page, span) => {
     let own = pages.get(page);
     if (!own) {
-      own = (book.laidOut.glyphs(page)?.spans ?? []).map(({ glyphs }) => glyphs?.map((glyph): Glyph => [glyph.text, tenth(glyph.box[0]), tenth(glyph.box[2])]) ?? null);
+      own = (book.laidOut.glyphs(page)?.spans ?? []).map(({ glyphs }) => glyphs?.map((glyph): Glyph => (glyph.unsure ? [glyph.text, tenth(glyph.box[0]), tenth(glyph.box[2]), true] : [glyph.text, tenth(glyph.box[0]), tenth(glyph.box[2])])) ?? null);
       pages.set(page, own);
     }
     return own[span] ?? null;

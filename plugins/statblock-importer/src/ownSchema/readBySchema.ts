@@ -7,7 +7,8 @@ import type { SchemaStatblock } from '../bookSchema/writeStatblock';
 import type { BookLine } from '../detect/detectTypes';
 import type { GlyphsOf } from '../bookSchema/frameWords';
 import { framed } from '../scanJob/book/ground';
-import { plainDoubt } from '../scanJob/doubtKind';
+import { detailDoubt, plainDoubt } from '../scanJob/doubtKind';
+import { changedNumbers } from './numberGuard';
 import { wholePoints, type FieldRegions } from '../scanJob/fieldRegions';
 import type { ReadStatblock } from '../scanJob/scanJobTypes';
 import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
@@ -16,7 +17,7 @@ import { mayHoldTwo, writtenAlike } from './doubledFrames';
 import { openTokens, printDoubts } from './printDoubts';
 import { withFittingTypes, withSigns, withUsualHeadings } from './fittingValues';
 import { steadyRandom, withStableIds } from './stableTemplates';
-import { printedKeys, TOKEN_FIELDS, tokenNumbers, withTokenFields } from './tokenFields';
+import { printedKeys, roleOfKey, TOKEN_FIELDS, tokenNumbers, withTokenFields } from './tokenFields';
 
 /**
  * The statblocks of a Book read in their frames by what the Book prints, as every reader hands its statblocks on: values
@@ -83,7 +84,7 @@ function fieldsOf(written: Readonly<Record<string, FieldValue>>, tokens: TokenVa
 
 /** `read`: the frames cut before, for other corrections. */
 export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedStatblock[], glyphs: GlyphsOf, own: OwnReading, corrections: readonly FrameCorrection[] = [], read = schemaReader(lines, frames, glyphs)): OwnRead {
-  const { blocks, stretched, tokens, labelled } = read(corrections);
+  const { blocks, words, stretched, tokens, labelled } = read(corrections);
   const made = madeOf(own, blocks, labelled);
   const of = <T>(kind: number, each: (at: number) => T): T[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [each(at)] : []));
   const templates = made.templates.map((template, kind) => {
@@ -100,13 +101,17 @@ export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedS
     const id = `statblock-${at}`;
     if (!written || !template || (blocks[at]?.items ?? []).every((item) => item.value === '')) return { id, ...place, fields: {}, doubts: [plainDoubt('box-not-read')], ...(kept[0] ? { templateId: kept[0].id } : {}) };
     const numbers = tokens[at] ?? {};
-    const places = { ...written.places, ...Object.fromEntries(TOKEN_FIELDS.flatMap(({ role, key }) => (numbers[role] ? [[key, numbers[role].places]] : []))) };
+    const taken = Object.fromEntries(TOKEN_FIELDS.flatMap(({ role, key }) => (numbers[role] ? [[key, numbers[role].places]] : [])));
+    const places = { ...written.places, ...taken };
     const sources = sourcesOf(numbers, written);
+    const fields = fieldsOf(withSigns(written.fields, template), numbers, template);
+    const changed = changedNumbers({ fields, items: written.items, tokens: taken, words: words[at] ?? [] });
     return {
       id,
       ...place,
-      fields: fieldsOf(withSigns(written.fields, template), numbers, template),
-      doubts: [...(blocks[at] && mayHoldTwo(blocks[at]) ? [plainDoubt('box-of-two')] : []), ...openTokens(numbers), ...printDoubts(written.doubts)],
+      // A token takes no number the page does not print so.
+      fields: Object.fromEntries(Object.entries(fields).filter(([key]) => !changed.includes(key) || roleOfKey(key) === null)),
+      doubts: [...(blocks[at] && mayHoldTwo(blocks[at]) ? [plainDoubt('box-of-two')] : []), ...openTokens(numbers), ...printDoubts(written.doubts), ...changed.map((path) => detailDoubt(roleOfKey(path) ? 'token-unsure' : 'print-number', path))],
       ...regionsOf(places, place.page),
       ...(Object.keys(sources).length > 0 ? { tokenSources: sources } : {}),
       templateId: template.id,

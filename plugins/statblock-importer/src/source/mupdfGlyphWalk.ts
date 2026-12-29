@@ -110,6 +110,15 @@ export function unmappedGlyphs(text: TextWalkResult, drawn: readonly DrawnGlyph[
   return result;
 }
 
+/** Text read by the glyphs' numbers in place of letters, with every glyph the file says no letter for marked as such again. */
+export function withoutNumbers(text: TextWalkResult, drawn: readonly DrawnGlyph[]): TextWalkResult {
+  const nameless = new Map(drawn.filter((glyph) => glyph.unicode === UNKNOWN.charCodeAt(0)).map((glyph) => [originKey(glyph.x, glyph.y), glyph]));
+  return { ...text, spans: text.spans.map((span) => ({ ...span, text: Array.from({ length: span.text.length }, (_, index) => {
+    const at = (span.charStart + index) * 2;
+    return nearGlyph(nameless, text.origins[at] ?? 0, text.origins[at + 1] ?? 0) ? UNKNOWN : span.text[index];
+  }).join('') })) };
+}
+
 function nearGlyph(byOrigin: ReadonlyMap<string, DrawnGlyph>, x: number, y: number): DrawnGlyph | undefined {
   for (const dx of [0, -0.1, 0.1]) {
     for (const dy of [0, -0.1, 0.1]) {

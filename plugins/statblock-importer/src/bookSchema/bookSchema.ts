@@ -11,7 +11,7 @@ import { flowsOf } from './frameColumns';
 import { wordsIn } from './frameFit';
 import { nameDrafts, namesOf, withoutName } from './frameNames';
 import type { Draft } from './drafts';
-import { frameRows, type GlyphsOf, type Row } from './frameWords';
+import { frameRows, type GlyphsOf, type Row, type Word } from './frameWords';
 import { withMarks } from './marks';
 import { draftsOf } from './readItems';
 import { recurringIn } from './rowCells';
@@ -26,6 +26,8 @@ import { shapeOf, valueParts, type PropertyShape } from './valueParts';
 
 export interface SchemaRead {
   readonly blocks: readonly SchemaBlock[];
+  /** Per statblock the words of its frame, line by line as printed, whatever was made of them. */
+  readonly words: readonly (readonly Word[])[];
   /** The statblocks the user set in part as printed, by their place among `blocks`, which hold them as they are read without. */
   readonly stretched: ReadonlyMap<number, SchemaBlock>;
   /** Per statblock what a token takes from it. */
@@ -70,7 +72,7 @@ function readThrough(corrections: readonly FrameCorrection[], rows: readonly (re
   const laid = stretchedBlocks(corrections, { rows, drawn, read, blocks, itemsOf });
   // Told in the order of the corrections: one that is no stretch changed what it cut and carried, or whose number it is.
   const cuts = changed.values();
-  return { blocks, stretched: laid.blocks, tokens: tokensOf(pointed.rest, pointed.roles), labelled: tokensOf(blocks), changed: corrections.map((each, at) => (isShared(each) ? [...(pointed.changed[at] ?? []), ...(cuts.next().value ?? [])] : laid.changed[at] ?? [])) };
+  return { blocks, words: rows.map((own) => own.flatMap((row) => row.words)), stretched: laid.blocks, tokens: tokensOf(pointed.rest, pointed.roles), labelled: tokensOf(blocks), changed: corrections.map((each, at) => (isShared(each) ? [...(pointed.changed[at] ?? []), ...(cuts.next().value ?? [])] : laid.changed[at] ?? [])) };
 }
 
 function withParts(blocks: readonly (readonly SchemaItem[])[]): SchemaBlock[] {

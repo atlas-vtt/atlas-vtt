@@ -61,14 +61,14 @@ export interface BandPictures {
 
 /**
  * The pictures of a place in a band, each with room around it as far as the band goes; `band` is
- * the picture of `bandRect`.
+ * the picture of `bandRect`. `left` and `right`: the room at its sides ends there.
  */
-export function lookPictures(band: GrayImage, bandRect: Rect, place: Rect, cuts: readonly PictureCut[] = PICTURES): (() => GrayImage)[] {
+export function lookPictures(band: GrayImage, bandRect: Rect, place: Rect, { left, right } = { left: bandRect.x0, right: bandRect.x1 }, cuts: readonly PictureCut[] = PICTURES): (() => GrayImage)[] {
   return cuts.map(({ margin, factor }) => (): GrayImage => {
     const cut = crop(band, {
-      x0: Math.max(0, place.x0 - margin - bandRect.x0),
+      x0: Math.max(left, place.x0 - margin, bandRect.x0) - bandRect.x0,
       y0: Math.max(0, place.y0 - margin - bandRect.y0),
-      x1: Math.min(band.width, place.x1 + margin - bandRect.x0),
+      x1: Math.min(band.width, Math.min(right, place.x1 + margin) - bandRect.x0),
       y1: Math.min(band.height, place.y1 + margin - bandRect.y0),
     });
     return factor === 1 ? cut : enlarged(cut, factor);
@@ -109,13 +109,13 @@ export async function eachReading(pictures: readonly (() => GrayImage)[], read: 
 
 /** The pictures of a line of display type: twice as large with little room and with much, and at its own size. */
 export function displayPictures(band: GrayImage, bandRect: Rect, place: Rect): (() => GrayImage)[] {
-  return lookPictures(band, bandRect, place, DISPLAY_PICTURES);
+  return lookPictures(band, bandRect, place, undefined, DISPLAY_PICTURES);
 }
 
 /** The pictures of a heading: those of display type, each cut off above the rule the heading stands on. */
 export function headingPictures(band: GrayImage, bandRect: Rect, place: Rect): (() => GrayImage)[] {
   return DISPLAY_PICTURES.map(({ margin, factor }) => (): GrayImage => {
-    const [cut] = lookPictures(band, bandRect, place, [{ margin, factor: 1 }]);
+    const [cut] = lookPictures(band, bandRect, place, undefined, [{ margin, factor: 1 }]);
     const free = aboveRule(cut ? cut() : band);
     return factor === 1 ? free : enlarged(free, factor);
   });

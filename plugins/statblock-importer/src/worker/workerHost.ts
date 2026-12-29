@@ -1,10 +1,14 @@
 import type { MupdfRuntime } from '../source/mupdfLoader';
 import { MAX_FILE_BYTES, openMupdf } from '../source/mupdfSource';
 import { openByteSource, PdfSourceGoneError } from '../source/pdfByteSource';
-import type { PdfSource } from '../source/PdfSource';
+import type { PageText, PdfSource } from '../source/PdfSource';
 import type { PageContent, RenderedImage } from '../source/pdfTypes';
 import type { RawIndexPage } from '../read/headingDetect';
-import type { OcrTextJson } from '../textReader/ocr/ocrText';
+import type { LayerLine } from '../scan/scanTypes';
+import { contentLines } from '../textReader/letters/contentLines';
+import { glyphCounts, learningPages } from '../textReader/letters/learningPages';
+import { unpackOcrText, type OcrTextJson } from '../textReader/ocr/ocrText';
+import { withOcrText } from '../textReader/ocr/textSource';
 import type { OwnReading } from '../ownSchema/bookSchemaRecord';
 import { readOwnBook, teachOwnBook } from '../ownSchema/ownBook';
 import { knownProfile, readLayout } from '../textReader/readLayout';
@@ -13,7 +17,7 @@ import { teachBook } from '../textReader/teach/teachBook';
 import { TeachingBook } from '../textReader/teach/teachingBook';
 import { ScanTasks } from './scanTasks';
 import { BUILD_EXTRACTS } from '../plugin/extracts';
-import { BOOK_HANG_MS, HANG_MS, type ErrorKind, type IndexedPageEntry, type OpenResult, type PageBitmap, type PictureSpec, type WorkerMethod, type WorkerProgress, type WorkerRequest, type WorkerResults } from './protocol';
+import { BOOK_HANG_MS, HANG_MS, type ErrorKind, type IndexedPageEntry, type OpenResult, type PageBitmap, type PagesWithoutText, type PictureSpec, type WorkerMethod, type WorkerProgress, type WorkerRequest, type WorkerResults } from './protocol';
 
 /**
  * What the worker does with each request, apart from the message plumbing (`pdfWorker.ts`), so
@@ -67,6 +71,8 @@ export class WorkerHost {
   private laidOut: TeachingBook | null = null;
   /** The recognised pages the book was laid out with. */
   private laidOutWith: OcrTextJson | null = null;
+  /** The book's pages with the letters last asked for, learned once. */
+  private lettered: { readonly from: OcrTextJson; readonly pages: TextPages } | null = null;
   private readonly scan = new ScanTasks(() => this.readable());
 
   constructor(private readonly deps: HostDeps) {}
@@ -129,7 +135,7 @@ export class WorkerHost {
         return { result: { ...teachBook(book, request.teaching, request.profiles, request.templates), skipped: book.laidOut.skipped }, transfer: [] };
       }
       case 'pages-without-text': return { result: this.withoutText(request.pages), transfer: [] };
-      case 'scan-layer': return { result: this.scan.layer(request.page), transfer: [] };
+      case 'scan-layer': return { result: this.layer(request.page, request.letters ?? null), transfer: [] };
       case 'reader-page': {
         const page = this.opened().readerPage(request.page, this.mayExtract);
         return { result: this.mayExtract ? page : { ...page, lines: [] }, transfer: [] };
@@ -192,6 +198,7 @@ export class WorkerHost {
     this.pages.clear();
     this.laidOut = null;
     this.laidOutWith = null;
+    this.lettered = null;
   }
 
   /** The open book laid out by its text, kept for teaching in place of the one laid out before. */
@@ -230,16 +237,28 @@ export class WorkerHost {
   }
 
   /** Those of `pages` that show no text; one that cannot be read has none to tell of. */
-  private withoutText(pages: readonly number[]): number[] {
+  private withoutText(pages: readonly number[]): PagesWithoutText {
     const source = this.readable();
-    return pages.filter((page) => {
+    const textOf = (page: number): PageText => {
       try {
-        return source.lacksText(page);
+        return source.pageText(page);
       } catch (error: unknown) {
         if (error instanceof PdfSourceGoneError) throw error;
-        return false;
+        return 'text';
       }
-    });
+    };
+    const texts = pages.map(textOf);
+    const unlettered = pages.filter((_, at) => texts[at] === 'unlettered');
+    return { pictured: pages.filter((_, at) => texts[at] === 'none'), learning: unlettered.length > 0 ? learningPages(glyphCounts(this.textPages()), unlettered) : [] };
+  }
+
+  /** A page's lines of words, with the letters `letters` teaches where its fonts say none. */
+  private layer(page: number, letters: OcrTextJson | null): LayerLine[] {
+    if (letters && this.readable().pageText(page) === 'unlettered') {
+      if (this.lettered?.from !== letters) this.lettered = { from: letters, pages: withOcrText(this.textPages(), unpackOcrText(letters)) };
+      return this.lettered.pages.read(page, contentLines) ?? [];
+    }
+    return this.scan.layer(page);
   }
 
   private content(page: number): PageContent {

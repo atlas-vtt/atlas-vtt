@@ -24,6 +24,8 @@ export interface Word extends Look {
   readonly spaced: boolean;
   /** Its line ends in a hyphen the book closes up in the next word (`join`) or keeps. */
   readonly hyphen: 'join' | 'keep' | null;
+  /** A letter of it was read from the page's picture, and is not certain. */
+  readonly unsure?: true;
 }
 
 export interface Row {
@@ -35,8 +37,8 @@ export interface Row {
   readonly y1: number;
 }
 
-/** A letter of a raw span: its text and its left and right edge. */
-export type Glyph = readonly [text: string, x0: number, x1: number];
+/** A letter of a raw span: its text, its left and right edge, and whether it is not certain. */
+export type Glyph = readonly [text: string, x0: number, x1: number, unsure?: true];
 export type GlyphsOf = (page: number, span: number) => readonly Glyph[] | null;
 
 /** Two letters nearer than this (em) stand in one word, whatever run each was drawn in ("C" + "OOL"). */
@@ -45,13 +47,13 @@ const BULLETS = /^[\u2022\u25cf\u25aa\u25a0\u00b7\u2219\u25e6\u2023]$/;
 
 const spanNumber = (id: string): number => Number(id.slice(id.lastIndexOf('s') + 1));
 
-interface Letter extends Look { text: string; x0: number; x1: number; y0: number; y1: number; symbol: boolean }
+interface Letter extends Look { text: string; x0: number; x1: number; y0: number; y1: number; symbol: boolean; unsure?: true }
 
 function lettersOf(line: BookLine, glyphs: GlyphsOf): Letter[] {
   return line.spans.flatMap((span) => {
     const look = { bold: span.bold, italic: span.italic, color: span.color, face: span.face.split('~')[0] ?? '', size: span.size, y0: span.bbox[1], y1: span.bbox[3], symbol: span.symbol };
     const own = span.raw.map((id) => glyphs(line.page, spanNumber(id)));
-    if (own.every((each) => each !== null)) return own.flatMap((each) => (each ?? []).filter(([text]) => text !== '').map(([text, x0, x1]) => ({ ...look, text, x0, x1 })));
+    if (own.every((each) => each !== null)) return own.flatMap((each) => (each ?? []).filter(([text]) => text !== '').map(([text, x0, x1, unsure]) => ({ ...look, text, x0, x1, ...(unsure ? { unsure } : {}) })));
     const width = (span.bbox[2] - span.bbox[0]) / Math.max(1, span.text.length);
     return [...span.text].map((text, at) => ({ ...look, text, x0: span.bbox[0] + at * width, x1: span.bbox[0] + (at + 1) * width }));
   });
@@ -92,7 +94,7 @@ export function wordsOf(line: BookLine, glyphs: GlyphsOf): Word[] {
       out.push({
         text: open.map((letter) => letter.text).join('').normalize('NFKC').replace(/[\p{Cc}\u00ad]/gu, ''), bold: most.bold, italic: most.italic, color: most.color, face: most.face, size: Math.max(...open.map((letter) => letter.size)),
         x0: Math.min(...open.map((letter) => letter.x0)), x1: Math.max(...open.map((letter) => letter.x1)), y0: Math.min(...open.map((letter) => letter.y0)), y1: Math.max(...open.map((letter) => letter.y1)),
-        page: line.page, line: line.index, symbol: open.every((letter) => letter.symbol), spaced, hyphen: null,
+        page: line.page, line: line.index, symbol: open.every((letter) => letter.symbol), spaced, hyphen: null, ...(open.some((letter) => letter.unsure) ? { unsure: true } : {}),
       });
       soft = open.length > 1 && open.at(-1)?.text === '\u00ad';
       spaced = false;
@@ -129,7 +131,7 @@ function closedUp(words: readonly Word[]): Word[] {
   const out: Word[] = [];
   for (const word of words) {
     const last = out.at(-1);
-    if (last && last.line !== word.line && !isPicture(last, word) && !last.symbol && !word.symbol && word.x0 - last.x1 < WORD_GAP_EM * Math.min(last.size, word.size) && word.x0 - last.x1 > -0.3 * word.size) out[out.length - 1] = { ...last, text: last.text + word.text, x1: word.x1, y0: Math.min(last.y0, word.y0), y1: Math.max(last.y1, word.y1), size: Math.max(last.size, word.size), line: Math.max(last.line, word.line) };
+    if (last && last.line !== word.line && !isPicture(last, word) && !last.symbol && !word.symbol && word.x0 - last.x1 < WORD_GAP_EM * Math.min(last.size, word.size) && word.x0 - last.x1 > -0.3 * word.size) out[out.length - 1] = { ...last, text: last.text + word.text, x1: word.x1, y0: Math.min(last.y0, word.y0), y1: Math.max(last.y1, word.y1), size: Math.max(last.size, word.size), line: Math.max(last.line, word.line), ...(last.unsure || word.unsure ? { unsure: true } : {}) };
     else out.push(word);
   }
   return out;

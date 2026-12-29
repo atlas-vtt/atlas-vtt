@@ -13,6 +13,7 @@ import type { BookStore } from '../../src/store/bookStore';
 import type { CallOptions, PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
 import type { WorkerRequest } from '../../src/worker/protocol';
 import { WorkerHost } from '../../src/worker/workerHost';
+import { makeLetterlessBook } from '../fixtures/pdf/makeLetterlessBook';
 import { makePicturedBook } from '../fixtures/pdf/makePicturedBook';
 import type { DrawnStatblock } from '../fixtures/pdf/makeTextBook';
 import { boxAround } from '../ownSchema/ownBookSupport';
@@ -155,4 +156,20 @@ describe('a book with text and nothing found, some of whose pages are pictures',
     expect([empty.fields, kinds(empty), inSaveScope(empty, 'ticked')]).toEqual([{}, ['box-not-read'], false]);
     expect(draft().statblocks).toHaveLength(1);
   });
+});
+
+describe('a book whose fonts say none of their letters', () => {
+  it('is no scan: it is read by its glyphs, whose letters a few recognised pages teach', async () => {
+    const { bytes, drawn } = await fiveEBook(0, 12);
+    const lettered = await opened(bytes);
+    const letterless = await opened(await makeLetterlessBook(bytes));
+    expect(letterless.asked).toEqual({ reads: [], boxes: [] });
+    const last = drawn.at(-1);
+    if (!last) throw new Error('The book has no statblock.');
+    const [truth, read] = [await lettered.box(last), await letterless.box(last)];
+    expect(read.fields).toEqual(truth.fields);
+    expect(kinds(read)).not.toContain('page-pictured');
+    const pages = new Set(drawn.map(({ page }) => page)).size;
+    expect(letterless.recognised()).toBeLessThanOrEqual(pages);
+  }, 60_000);
 });

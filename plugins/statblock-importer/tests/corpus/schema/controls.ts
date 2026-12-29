@@ -4,7 +4,7 @@ import type { WrittenStatblock } from './written';
 
 /** Readings that must score badly: a measure that lets one of them through is fooled. */
 
-const plainItem = (value: string, index: number): SchemaItem => ({ kind: index === 0 ? 'name' : 'text', property: index === 0 ? 'name' : `line:${index}`, label: null, value, parts: [], heading: null, doubt: null, places: [] });
+const plainItem = (value: string, index: number): SchemaItem => ({ kind: index === 0 ? 'name' : 'text', property: index === 0 ? 'name' : `line:${index}`, label: null, value, parts: [], heading: null, doubt: null, places: [], numbers: [] });
 
 /** Every run of one to four words as a declared piece, under every run of words before it as its label. */
 function guesses(line: readonly string[]): { label: string | null; value: string }[] {

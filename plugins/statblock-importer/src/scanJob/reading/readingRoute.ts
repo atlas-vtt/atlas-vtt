@@ -32,11 +32,12 @@ const SCAN_SHARE = 0.8;
 
 /**
  * Whether the pages are scans: none shows text, or most are one picture with its recognised text
- * invisible or under it (text the text reader would read as if it were printed).
+ * invisible or under it (text the text reader would read as if it were printed). Text drawn in fonts
+ * that say none of its letters is text: its letters are learned (`letters/alphabet.ts`).
  */
 function isScan(info: PdfDocInfo): boolean {
-  const { kind, sampled, scanned } = info.textCoverage;
-  return kind === 'none' || (sampled.length > 0 && (scanned?.length ?? 0) >= SCAN_SHARE * sampled.length);
+  const { kind, sampled, scanned, unlettered = [] } = info.textCoverage;
+  return (kind === 'none' && unlettered.length === 0) || (sampled.length > 0 && (scanned?.length ?? 0) >= SCAN_SHARE * sampled.length);
 }
 
 export function readingRoute(info: PdfDocInfo): ReadingRoute {
@@ -104,7 +105,7 @@ function fromPictures(reply: TeachReply, pages: ReadonlySet<number>): TeachReply
 }
 
 /** `recognition` is a scanned Book's, `pictured` one's with text. */
-export function routedReader(route: 'scan' | 'text', { scan, text }: StatblockReaders, recognition: ScanRecognition | null = null, pictured: Pick<PicturedPages, 'of'> | null = null): RoutedReader {
+export function routedReader(route: 'scan' | 'text', { scan, text }: StatblockReaders, recognition: ScanRecognition | null = null, pictured: Pick<PicturedPages, 'of' | 'letters'> | null = null): RoutedReader {
   if (route === 'scan') {
     const partial = { reader: { reader: 'scan', version: scan.version }, template: scan.template } as const;
     return {
@@ -122,12 +123,12 @@ export function routedReader(route: 'scan' | 'text', { scan, text }: StatblockRe
   return {
     stamps: [stamp],
     partial: null,
-    read: async (pages, signal, progress, _from, only, own) => (await text.read(pages, signal, progress, only, null, own)) ?? { reader: stamp, template: null, statblocks: [], complete: true },
+    read: async (pages, signal, progress, _from, only, own) => (await text.read(pages, signal, progress, only, await pictured?.letters(pages, signal) ?? null, own)) ?? { reader: stamp, template: null, statblocks: [], complete: true },
     readBox: () => Promise.resolve(NOT_READ),
     teach: async (pages, teaching, signal, only, own) => {
       const read = await pictured?.of(pagesOf(teaching), pages, signal) ?? null;
       const reply = await text.teach(pages, teaching, signal, only, read?.json ?? null, own);
-      return read ? fromPictures(reply, read.pages) : reply;
+      return read ? fromPictures(reply, read.pictured) : reply;
     },
   };
 }
