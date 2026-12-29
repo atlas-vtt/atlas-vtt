@@ -1,4 +1,4 @@
-import { Color, GlProgram, Mesh, MeshGeometry, Rectangle, Shader, Texture, UniformGroup, type Renderer, type TextureSource } from 'pixi.js';
+import { Color, GlProgram, Mesh, MeshGeometry, Rectangle, Shader, Texture, UniformGroup, type Container, type Renderer, type TextureSource } from 'pixi.js';
 import type { LookBox, LookClip } from '../../../../tokenLooks/lookLayout';
 import { HIGHP } from '../../../lighting/engine/gpu';
 import type { Placed } from '../composedPictures';
@@ -38,6 +38,14 @@ const CLEAR_SHARE = 0.84;
 const BLUR_TEXELS = 128;
 
 let program: GlProgram | null = null;
+const NO_EYE = new UniformGroup({ uEye: { value: new Float32Array(3), type: 'vec3<f32>' } });
+
+function isShown(view: Container): boolean {
+  for (let at: Container | null = view; at; at = at.parent) {
+    if (!at.visible || !at.renderable || at.alpha <= 0) return false;
+  }
+  return true;
+}
 
 const blurLevel = (texture: Texture, box: LookBox, radius: number): number => Math.log2((texture.width * radius) / (box.width * BLUR_TEXELS));
 
@@ -144,7 +152,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
       uBackTint: vector(...rgb(back?.tint ?? 0xffffff)),
     }),
     // Of no view yet: the first picture it is drawn in gives it that view's eye.
-    eye: new UniformGroup({ uEye: { value: new Float32Array(3), type: 'vec3<f32>' } }),
+    eye: NO_EYE,
     uArt: source(art.texture),
     uBody: bodyOf(art.texture.source, moves),
     uBack: source(back?.texture),
@@ -165,7 +173,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
   mesh.boundsArea = new Rectangle(x - far, y - far, width + 2 * far, height + 2 * far);
   mesh.onRender = (renderer: Renderer) => {
     const root = mesh.parentRenderGroup?.root;
-    if (!root) return;
+    if (!root || !isShown(mesh)) return;
     const eye = eyeOver(root);
     eye.look(renderer);
     if (shader.resources.eye !== eye.group) shader.resources.eye = eye.group;

@@ -67,13 +67,14 @@ export class SpriteFactory {
     sprite.eventMode = 'none';
     sprite.interactive = false;
 
-    // Create invisible background for z-ordering (no longer interactive)
+    // Create invisible background for bounds/z-ordering without submitting an empty draw call per token
     const maskRadius = tokenSize / 2;
     const tokenBackground = new Graphics();
     tokenBackground.circle(0, 0, maskRadius);
     tokenBackground.fill({ color: 0x000000, alpha: 0 });
     tokenBackground.eventMode = 'none';
     tokenBackground.interactive = false;
+    tokenBackground.renderable = false;
     tokenBackground.zIndex = -10;
     tokenBackground.label = 'tokenBackground';
 

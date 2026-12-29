@@ -19,6 +19,26 @@ export interface LitScene {
   readonly lights: SceneLights;
   readonly texel: number;
   readonly picture: LightPicture;
+  /** Filtered `lights` for the last `shown` set, shared across every token in the scene. */
+  shownCache?: { readonly shown: ReadonlySet<string>; readonly lights: SceneLights } | undefined;
+}
+
+/** `lit.lights` limited to the lights `shown` includes (and all darknesses), cached once per `(lit, shown)` across all tokens. */
+export function visibleLights(lit: LitScene, shown: ReadonlySet<string> | null): SceneLights {
+  if (!shown) return lit.lights;
+  if (lit.shownCache?.shown === shown) return lit.shownCache.lights;
+  const all = lit.lights.lights;
+  let allShown = true;
+  for (let i = 0; i < all.length; i++) {
+    const light = all[i]!;
+    if (!light.darkness && !shown.has(light.key)) {
+      allShown = false;
+      break;
+    }
+  }
+  const lights = allShown ? lit.lights : { ...lit.lights, lights: all.filter(({ key, darkness }) => darkness || shown.has(key)) };
+  lit.shownCache = { shown, lights };
+  return lights;
 }
 
 const lit = new WeakMap<Container, LitScene>();
@@ -73,4 +93,23 @@ export function lightingOver(container: Container): { scene: Container; lit: Lit
     if (found) return { scene: at, lit: found };
   }
   return null;
+}
+
+/** Lighting and shadow quality over `container` in one walk; null when `container` or an ancestor is hidden or culled. */
+export function sceneOver(container: Container): { scene: Container | null; lit: LitScene | null; level: TokenShadows } | null {
+  let scene: Container | null = null;
+  let foundLit: LitScene | null = null;
+  let level: TokenShadows | undefined;
+  for (let at: Container | null = container; at; at = at.parent) {
+    if (!at.visible || !at.renderable || at.alpha <= 0) return null;
+    if (!foundLit) {
+      const entry = lit.get(at);
+      if (entry) {
+        scene = at;
+        foundLit = entry;
+      }
+    }
+    level ??= shadows.get(at);
+  }
+  return { scene, lit: foundLit, level: level ?? 'fine' };
 }
