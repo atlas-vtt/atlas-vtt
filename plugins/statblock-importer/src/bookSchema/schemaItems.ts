@@ -32,13 +32,13 @@ export function itemOf({ kind, property, label = null, value, heading = null, do
 const closedByStop = (label: readonly Word[]): boolean => /\.$/.test(textOf(label));
 
 /** How the labels of a kind are named and which of them name a value wherever they stand. */
-export interface KindLabels {
+interface KindLabels {
   readonly keyOf: (label: string) => string;
   /** Labels that name a value in several statblocks, however few set them apart. */
   readonly shared: ReadonlySet<string>;
 }
 
-export function kindLabels(drafts: readonly (readonly Draft[])[]): KindLabels {
+function kindLabels(drafts: readonly (readonly Draft[])[]): KindLabels {
   const labelled = drafts.map((own) => own.filter((draft) => draft.label.length > 0));
   const key = labelKeys(labelled.map((own) => own.map((draft) => textOf(draft.label))));
   const seen = new Map<string, number>();
@@ -84,7 +84,22 @@ function nameItem({ value: words, sure }: Draft): SchemaItem {
 /** More words than this under a heading are a section, not its value. */
 const LIST_WORDS = 60;
 
-export function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels): SchemaItem[] {
+/** Every statblock's drafts as items. */
+export function kindItems(drafts: readonly (readonly Draft[])[]): SchemaItem[][] {
+  const labels = kindLabels(drafts);
+  const places = sharedPlaces(drafts.map((own) => itemsOf(own, labels, null)));
+  return drafts.map((own) => itemsOf(own, labels, places));
+}
+
+/** Places among the stat lines where most statblocks have a name of their own with a value ("Thick coat -d2", "Leather -d2"): there the place is the property, and the name a part of what it says. */
+function sharedPlaces(blocks: readonly (readonly SchemaItem[])[]): Set<string> {
+  const named = new Map<string, string[]>();
+  for (const item of blocks.flat()) if (item.kind === 'entry' && item.property.startsWith('text:')) named.set(item.property, [...(named.get(item.property) ?? []), item.label ?? '']);
+  return new Set([...named].filter(([, labels]) => labels.length >= Math.max(2, 0.3 * blocks.length) && new Set(labels).size >= 2).map(([place]) => place));
+}
+
+/** `places` null: every name with a short value goes by its place, so the places can be compared. */
+function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels, places: ReadonlySet<string> | null): SchemaItem[] {
   let anchor = 'name';
   let nth = 0;
   const settle = (property: string): string => {
@@ -109,7 +124,11 @@ export function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLab
       return itemOf({ ...facts, kind: 'value', property: settle(`label:${key(label)}`), doubt: value === '' ? 'no value' : draft.unsure ? 'the row has other values than labels' : null });
     }
     // A name of its own with a short value among the stat lines ("Thick coat -d2") is what stands in that place in every statblock.
-    if (draft.heading === null && draft.value.length <= 4 && !/[.:]$/.test(textOf(draft.label))) return itemOf({ ...facts, kind: 'entry', property: placed() });
+    if (draft.heading === null && draft.value.length <= 4 && !/[.:]$/.test(textOf(draft.label))) {
+      const place = placed();
+      if (places === null || places.has(place)) return itemOf({ ...facts, kind: 'entry', property: place });
+      return itemOf({ ...facts, kind: 'value', property: settle(`label:${key(label)}`) });
+    }
     return itemOf({ ...facts, kind: 'entry', property: `entries:${keyOf(draft.heading ?? '')}` });
   });
 }

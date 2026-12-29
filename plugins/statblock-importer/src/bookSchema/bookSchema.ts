@@ -10,7 +10,7 @@ import { nameDrafts, namesOf, withoutName } from './frameNames';
 import { frameRows, type GlyphsOf, type Row } from './frameWords';
 import { draftsOf, withoutTails } from './readItems';
 import { legendFlows, legendParts } from './sharedLegend';
-import { itemsOf, kindLabels } from './schemaItems';
+import { kindItems } from './schemaItems';
 import type { FrameCorrection, SchemaBlock, SchemaItem, TokenValues } from './schemaTypes';
 import { tokensOf } from './tokenValues';
 import { shapeOf, valueParts, type PropertyShape } from './valueParts';
@@ -56,8 +56,7 @@ export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFr
   const named = nameDrafts(names);
   const read = withoutTails(bodies.map((own) => draftsOf(own, evidence))).map((own, at) => [...(named[at] ?? []), ...own]);
   const { drafts, changed } = corrected(read, corrections);
-  const labels = kindLabels(drafts);
-  const typed = withTyped(drafts.map((own) => itemsOf(own, labels)), corrections);
+  const typed = withTyped(kindItems(drafts), corrections);
   const blocks = withDoubts(withParts(typed));
   const { choices, changed: changedRoles } = chosenRoles(blocks, corrections);
   return { blocks, tokens: tokensOf(blocks, choices), changed: changed.map((own, at) => (changedRoles[at] ?? []).concat(own)) };
