@@ -59,7 +59,7 @@ export function GraphicsKnobRows({ knobs, group, onKnob }: GraphicsKnobRowsProps
         const inert = polygons && TRACED_KNOBS.includes(row.knob);
         const options = choicesOf(row.knob).map((value): SegmentedOption<string> => ({ value: String(value), label: row.name(value) }));
         return (
-          <SettingChoiceRow key={row.knob} label={row.label()} hint={inert ? t('graphics.tracedOnly') : row.hint()}>
+          <SettingChoiceRow key={row.knob} label={row.label()} hint={inert ? t('graphics.tracedOnly') : row.hint()} otherHint={TRACED_KNOBS.includes(row.knob) ? (inert ? row.hint() : t('graphics.tracedOnly')) : undefined}>
             <SegmentedControl<string>
               value={String(knobs[row.knob])}
               options={options}

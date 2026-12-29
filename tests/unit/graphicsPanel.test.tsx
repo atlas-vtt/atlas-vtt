@@ -65,6 +65,9 @@ describe('the Graphics page', () => {
     expect(presets.getByRole('radio', { name: 'Custom' })?.getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Ray tracing' })).getByRole('radio', { name: 'Off' }));
     expect(screen.getByRole('radiogroup', { name: 'Bounced light' })?.getAttribute('aria-disabled')).toBe('true');
+    // Both hints of a row that greys out hold its place, one of them unseen, so nothing below it moves.
+    const hints = [...screen.getByRole('radiogroup', { name: 'Bounced light' }).closest('.atlas-setting-group')!.querySelectorAll('.atlas-setting-hint')];
+    expect(hints.map((hint) => [hint.textContent, hint.getAttribute('aria-hidden')])).toEqual([['Needs ray tracing.', null], ['Light reflected off walls and floors. Off is fastest.', 'true']]);
     expect(settings.getGraphicsQuality()).toEqual({ picture: 'polygons', maxTexels: 4096, liquidFps: 15, tokenShadows: 'fine' });
   });
 });
