@@ -21,7 +21,7 @@ describe('a scan extraction\'s book', () => {
       });
     };
     const { extraction } = makeExtraction(book, 8, { box });
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.step === 'book');
     const id = extraction.frames.box({ page: 3, rect: [320, 60, 560, 500] });
     // There at once, to be shown and worked on while its box is read.
@@ -37,13 +37,13 @@ describe('a scan extraction\'s book', () => {
 
   it('says of a drawn box it could not read that nothing was, and of one the extraction went before it was read that it is not', async () => {
     const { extraction } = makeExtraction(book, 8, { box: () => Promise.reject(new Error('The recogniser failed.')) });
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.step === 'book');
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     extraction.frames.box({ page: 6, rect: [36, 72, 300, 400] });
     expect((await settled(extraction, (state) => state.adding.length === 0)).draft?.statblocks.at(-1)).toMatchObject({ page: 6, fields: {}, doubts: [plainDoubt('added-by-hand'), plainDoubt('box-unread')] });
     const closed = makeExtraction(book, 8, { box: () => new Promise(() => undefined) });
-    closed.extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    closed.extraction.goOn();
     await settled(closed.extraction, (state) => state.step === 'book');
     closed.extraction.frames.box({ page: 6, rect: [36, 72, 300, 400] });
     closed.extraction.dispose();
@@ -53,7 +53,7 @@ describe('a scan extraction\'s book', () => {
   it('saves art into Atlas\'s collection, names it on the saved screen, and takes the tokens back with the notes', async () => {
     const tokens = tokenLibrary([{ id: 'c1', name: 'Monsters' }, { id: 'c2', name: 'Deep dwellers' }]);
     const { extraction, vault } = makeExtraction(book, 8, { atlas: atlasWith({ tokens }) });
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.step === 'book');
     extraction.book.edit({ type: 'tickAll', included: true });
     extraction.book.edit({ type: 'chooseCollection', collectionId: 'c2' });
@@ -76,7 +76,7 @@ describe('a scan extraction\'s book', () => {
   it('counts on the saved screen only what this import made: a token imported alone after the notes is one token and no statblock', async () => {
     const tokens = tokenLibrary([{ id: 'c2', name: 'Deep dwellers' }]);
     const { extraction } = makeExtraction(book, 8, { atlas: atlasWith({ tokens }) });
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.step === 'book');
     extraction.book.edit({ type: 'tickAll', included: true });
     extraction.book.edit({ type: 'chooseCollection', collectionId: 'c2' });

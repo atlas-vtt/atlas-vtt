@@ -8,7 +8,7 @@ import { BookStore, WORKED_WRITE_EVERY_MS } from '../../src/store/bookStore';
 import type { WorkerClients } from '../../src/plugin/WorkerClients';
 import type { PdfWorkerClient } from '../../src/worker/PdfWorkerClient';
 import { bookPdf, fiveE, memoryAdapter, memoryApp } from '../scanJob/scanFixtures';
-import { atlasSource, fakeClient, memoryLastSystem, PLUGIN_DIR, scanInfo, TEXTS } from '../scanJob/scanJobFixtures';
+import { atlasSource, fakeClient, PLUGIN_DIR, scanInfo, TEXTS } from '../scanJob/scanJobFixtures';
 
 const SHA = 'b'.repeat(64);
 const PDF = bookPdf(SHA, 'Bestiary.pdf', 8);
@@ -125,7 +125,7 @@ describe('deferred catalogue writes and flushes', () => {
     const workers = { create: (): PdfWorkerClient => fakeClient(scanInfo(4)).client, release: () => undefined } as unknown as WorkerClients;
     const sessions = new BookSessions({
       app: memoryApp().app, workers, books, atlas: atlasSource(),
-      stampOf: () => null, unopened: () => undefined, ...TEXTS, lastSystem: memoryLastSystem(), extracts: false,
+      stampOf: () => null, unopened: () => undefined, ...TEXTS, extracts: false,
     });
     const job = await sessions.probe('Bestiary.pdf', { kind: 'vault', path: 'Books/Bestiary.pdf' }, () => Promise.resolve(new ArrayBuffer(4)));
     if (!job) throw new Error('Book did not open.');

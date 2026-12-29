@@ -28,7 +28,7 @@ describe('a scanned book read by the scan reader', () => {
     const heard: BookTeaching[] = [];
     const { extraction, disk } = makeExtraction(book, 8, { recognise: throughRecognition(heard) });
     expect(extraction.teaches).toBe(false);
-    extraction.start(FIVE_E);
+    extraction.goOn();
     await settled(extraction, (state) => state.recognition.kind === 'done' && state.draft !== null);
     expect([extraction.teaches, extraction.teachesOverScan]).toEqual([true, true]);
     expect([...disk.files.keys()].filter((path) => path.startsWith(`${PLUGIN_DIR}/recognition/`))).toHaveLength(1);

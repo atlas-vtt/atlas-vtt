@@ -1,14 +1,12 @@
 import React, { useState } from 'react';
 import { ScanSearch, TextSelect } from 'lucide-react';
 import { t } from '../../i18n';
-import type { SystemChoice } from '../../extract/bookSystem';
-import { Button, Skeleton } from '../common/primitives';
+import { Button } from '../common/primitives';
 import { BookSaved } from './book/BookSaved';
 import { BookView } from './book/BookView';
 import { useBookSession } from '../panel/PanelContext';
 import { useExtractionState, useOptionalExtraction } from './useExtraction';
 import { ScanReading } from './ScanReading';
-import { offeredTemplates, SystemField, useSystems, useTemplates } from './SystemField';
 import { UndoDialog } from './UndoDialog';
 import type { ViewerAction, ViewerState } from './book/viewerState';
 
@@ -18,29 +16,15 @@ interface Viewer {
   readonly dispatch: React.Dispatch<ViewerAction>;
 }
 
-/**
- * A book never read for statblocks: what Extract does, the game system it is read for (the book's own choice, else the
- * system of Atlas's default collection, else the last book's), and the one way to start, which gives the book its
- * extraction once a system is chosen.
- */
+/** A book never read for statblocks: what Extract does, and the one way to start, which gives the book its extraction. */
 function FindStart(): React.JSX.Element {
   const job = useBookSession();
-  const templates = useTemplates(job.atlas);
-  const systems = useSystems(job.atlas);
-  const [picked, setPicked] = useState<SystemChoice | null>(null);
-  const offered = templates ? job.system.offered({ systems, templates: offeredTemplates(systems, templates) }, job.atlas.getSnapshot()?.tokens ?? null) : undefined;
-  const value = picked ?? offered;
   return (
     <section className="asi-library-empty asi-find-start" aria-labelledby="asi-find-start">
       <ScanSearch className="asi-library-empty__icon" aria-hidden="true" />
       <h2 className="asi-library-empty__title" id="asi-find-start">{t('reader.findStart.title')}</h2>
       <p className="asi-library-empty__lede">{t('reader.findStart.lede')}</p>
-      <div className="asi-find-start__system">
-        {templates ? <SystemField templates={templates} systems={systems} value={value} onChange={setPicked} scannedFor={job.scannedFor()} /> : <Skeleton shape="text" width="100%" />}
-      </div>
-      <Button type="button" variant="default" disabled={value === undefined} onClick={() => {
-        if (value !== undefined) job.extract().start(value);
-      }}>{t('reader.findStart.start')}</Button>
+      <Button type="button" variant="default" onClick={() => job.extract().goOn()}>{t('reader.findStart.start')}</Button>
     </section>
   );
 }

@@ -5,6 +5,7 @@ import { pathIn } from '../noteNames';
 import { templateFileText } from '../templateDraft';
 import type { KindTemplates } from '../kindTemplates';
 import { TEMPLATE_EXTENSION, TEMPLATE_FOLDER, writeTemplateFile } from '../../atlas/vaultTemplates';
+import { withNewFields } from '../../ownSchema/ownTemplates';
 import type { BookTemplate } from '../../extract/extractionState';
 import { fileKey, type BookDraft, type Crop, type FileOf, type LibraryToken, type PendingToken, type SavedRecord, type WrittenFile } from './bookDraft';
 import { foundPending, knownIds } from './pendingTokens';
@@ -73,9 +74,20 @@ export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** The file of a template made of the book itself, brought to what the book is read as now: one the user changed in Atlas keeps their changes and takes the fields it lacks. */
+async function templateNow(vault: NoteVault, { template }: BookTemplate, saved: WrittenFile): Promise<WrittenFile> {
+  const text = templateFileText(template.raw);
+  const now = saved.made === textFingerprint(text) ? null : await vault.read(saved.path);
+  if (now === null) return saved;
+  const next = textFingerprint(now) === saved.written ? text : withNewFields(now, template.template);
+  if (next === null || next === now) return saved;
+  await vault.replace(saved.path, next);
+  return { ...saved, made: textFingerprint(text), written: next === text ? textFingerprint(text) : saved.written };
+}
+
 /** A template file the notes name (`of`): one an earlier save wrote, else written now where it is made and `named` by a note. */
-async function templateFile(vault: NoteVault, { template, made }: BookTemplate, of: FileOf, saved: WrittenFile | undefined, named: boolean): Promise<WrittenFile | null> {
-  if (saved?.templateId) return saved;
+async function templateFile(vault: NoteVault, { template, made, own }: BookTemplate, of: FileOf, saved: WrittenFile | undefined, named: boolean): Promise<WrittenFile | null> {
+  if (saved?.templateId) return own && named ? templateNow(vault, { template, made }, saved) : saved;
   if (!made || !named) return null;
   const text = templateFileText(template.raw);
   await writeTemplateFile(vault, template.name, text);
@@ -155,9 +167,11 @@ export async function saveBook(input: BookSaveInput): Promise<BookSaveResult> {
   const named = new Map<string | null, string>();
   // A build that extracts no statblocks writes tokens alone: no template and no note.
   if (BUILD_EXTRACTS) {
-    for (const [kind, template] of [...(book ? [[null, book] as const] : []), ...Object.entries(input.kinds)]) {
+    // A book read by its own print has a template a kind, the first of them for a statblock nothing was read in.
+    const first = book?.own ? book.template.id : null;
+    for (const [kind, template] of [...(book && !book.own ? [[null, book] as const] : []), ...Object.entries(input.kinds)]) {
       const of: FileOf = kind === null ? { kind: 'template' } : { kind: 'template', for: kind };
-      const file = await templateFile(vault, template, of, saved.get(fileKey(of)), plan.notes.some((note) => note.templateId === kind));
+      const file = await templateFile(vault, template, of, saved.get(fileKey(of)), plan.notes.some((note) => (note.templateId ?? first) === kind));
       if (file) keep(file);
       named.set(kind, file?.templateId ?? template.template.id);
     }

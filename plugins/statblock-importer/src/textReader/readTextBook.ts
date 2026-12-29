@@ -9,6 +9,7 @@ import { summarisePage, type PageSummary } from '../pipeline/summarise';
 import { factsFromStyles } from './profile/bookFacts';
 import { glyphRulesOf } from '../profiles/profileGlyphs';
 import { matchProfiles } from './profile/profileMatch';
+import type { OwnReading } from '../ownSchema/bookSchemaRecord';
 import type { ReadingProfile } from '../profiles/profileTypes';
 import type { PageContent } from '../source/pdfTypes';
 import type { LayoutRead, TemplateInput } from './readLayout';
@@ -38,6 +39,8 @@ export interface TextBookRequest {
   readonly skip: readonly number[];
   /** The pages our recogniser read, whose text stands in for the PDF's own (`textSource`). */
   readonly ocr?: OcrTextJson | null;
+  /** Reads a Book none of the profiles knows by what it prints, whatever the templates. */
+  readonly own?: OwnReading | null;
 }
 
 /** A Book's pages laid out into one stream of lines, and the records detection finds in them. */

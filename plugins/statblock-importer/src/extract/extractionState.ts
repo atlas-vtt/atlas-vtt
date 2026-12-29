@@ -5,6 +5,7 @@ import type { UndoResult } from '../scanJob/noteWriter';
 import { safeNoteName, withoutExtension } from '../scanJob/noteNames';
 import { ofBookTemplate, type ReadStatblock } from '../scanJob/scanJobTypes';
 import type { KindTemplates } from '../scanJob/kindTemplates';
+import type { BookSchema } from '../ownSchema/bookSchemaRecord';
 import type { FitTemplate, TemplateFit } from '../scanJob/templateFit';
 import { IDLE_TEACHING, type TeachState } from '../teach/teachMachine';
 import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
@@ -90,6 +91,8 @@ export interface BookUndo extends UndoResult {
 export interface BookTemplate {
   readonly template: FitTemplate;
   readonly made: boolean;
+  /** It is made of the Book itself: a later import brings its file up to what the Book is read as by then. */
+  readonly own?: true;
 }
 
 /** Which template the notes are created with. */
@@ -110,6 +113,8 @@ export interface ExtractionState {
   readonly skippedPages: readonly number[];
   /** The vault's templates; `null` until they are read. */
   readonly templates: readonly FitTemplate[] | null;
+  /** The templates the reading made of the Book itself, before its draft holds them; `null` for a Book read into the vault's. */
+  readonly schema: BookSchema | null;
   /** How the templates hold the statblocks of the book's template, the best first. */
   readonly fits: readonly TemplateFit[];
   /** The template the draft is made with, as chosen for the book; `null` for one made from the book. */
@@ -151,6 +156,7 @@ export function initialExtractionState(fileName: string, fallbackFolder: string)
     statblocks: [],
     skippedPages: [],
     templates: null,
+    schema: null,
     fits: [],
     templateId: null,
     folder: safeNoteName(withoutExtension(fileName), fallbackFolder),

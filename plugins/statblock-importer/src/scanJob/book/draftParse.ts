@@ -3,7 +3,8 @@ import { isPlainRecord } from '../../atlasModel/statblocks/values/fieldValueOf';
 import { parseDoubts, storedStatblocks } from '../doubtKind';
 import { pdfOf } from '../../book/pdfRecord';
 import { isNumber, isString, listOf, rectOf } from '../../store/fileParse';
-import { parseRegions } from '../fieldRegions';
+import { bookSchemaOf } from '../../ownSchema/bookSchemaRecord';
+import { placesOf } from '../fieldRegions';
 import type { CreateMode } from '../../extract/extractionState';
 import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import type { BookDraft, Crop, DraftArt, DraftStatblock, DraftToken, FileOf, LibraryToken, PendingToken, PendingTokens, SaveScope, TokenMade, WrittenFile } from './bookDraft';
@@ -53,10 +54,9 @@ function statblockOf(value: unknown): DraftStatblock | null {
   if (!rect || !read || !fields || !doubts || (value.art !== null && !art) || continuation === null || further === null || !(templateId === null || isString(templateId))) return null;
   const removed = art === null && value.artRemovedInVault === true ? { artRemovedInVault: true as const } : {};
   const accepted = Array.isArray(value.accepted) && value.accepted.length > 0 && value.accepted.every(isString) ? { accepted: value.accepted } : {};
-  const regions = parseRegions(value.regions);
   const kind = isString(value.kind) ? { kind: value.kind } : {};
   const own = { ...(value.unticked === true ? { unticked: true as const } : {}), ...(value.boxed === true ? { boxed: true as const } : {}), ...(value.worked === true ? { worked: true as const } : {}) };
-  return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), read, fields, doubts, ...(regions ? { regions } : {}), ...accepted, included: value.included, ...own, art, ...removed, templateId, ...kind };
+  return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), read, fields, doubts, ...placesOf(value), ...accepted, included: value.included, ...own, art, ...removed, templateId, ...kind };
 }
 
 /** The frame of a statblock the user removed. */
@@ -146,6 +146,7 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
   const removed = Array.isArray(raw.removed) ? listOf(raw.removed, removedOf) : null;
   const saveScope = SCOPES.find((scope) => scope === raw.saveScope) ?? 'ticked';
   const savedContent = isString(raw.savedContent) ? raw.savedContent : null;
+  const schema = raw.schema === undefined ? null : bookSchemaOf(raw.schema);
   if (!createMode || !isString(raw.folder) || !(raw.templateId === null || isString(raw.templateId)) || !statblocks || !tokens || !saved || !library || !(collectionId === null || isString(collectionId))) return null;
   return {
     version: 1,
@@ -162,5 +163,6 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
     saveScope,
     savedContent,
     ...pendingOf(raw.pending),
+    ...(schema ? { schema } : {}),
   };
 }

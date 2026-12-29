@@ -1,0 +1,92 @@
+import type { FieldValue } from '../atlasModel/statblocks/model/templateTypes';
+import { readSchema } from '../bookSchema/bookSchema';
+import { bookTemplates, type BookTemplates } from '../bookSchema/bookTemplates';
+import type { FrameCorrection, PrintedPlace, TokenValues } from '../bookSchema/schemaTypes';
+import type { SchemaStatblock } from '../bookSchema/writeStatblock';
+import type { BookLine } from '../detect/detectTypes';
+import type { GlyphsOf } from '../bookSchema/frameWords';
+import { framed } from '../scanJob/book/ground';
+import { plainDoubt } from '../scanJob/doubtKind';
+import { wholePoints, type FieldRegions } from '../scanJob/fieldRegions';
+import type { ReadStatblock } from '../scanJob/scanJobTypes';
+import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
+import type { BookSchema, OwnReading } from './bookSchemaRecord';
+import { withoutDoubles } from './doubledFrames';
+import { openTokens, printDoubts } from './printDoubts';
+import { withSigns } from './scoreSigns';
+import { steadyRandom, withStableIds } from './stableTemplates';
+import { printedKeys, TOKEN_FIELDS, tokenNumbers, withTokenFields } from './tokenFields';
+
+/**
+ * The statblocks of a Book read in their frames by what the Book prints, as every reader hands its statblocks on: values
+ * under the keys of a template made from the Book, where each was read, its doubts, and beside them the token's numbers.
+ */
+
+export interface OwnRead {
+  readonly schema: BookSchema;
+  /** One per frame, in the frames' order. */
+  readonly statblocks: readonly ReadStatblock[];
+}
+
+/** The templates and values, no printed line under a key Atlas has a use of its own for. */
+function madeOf(own: OwnReading, blocks: Parameters<typeof bookTemplates>[1]): BookTemplates {
+  const made = bookTemplates(own.name, blocks, own.schema?.keys ?? {}, steadyRandom());
+  const keys = printedKeys(made.keys);
+  return keys === made.keys ? made : bookTemplates(own.name, blocks, keys, steadyRandom());
+}
+
+/** Where the values stand on the statblock's first page, and on each further one. */
+function regionsOf(places: Readonly<Record<string, readonly PrintedPlace[]>>, first: number): Pick<ReadStatblock, 'regions' | 'regionsBeyond'> {
+  const pages = new Map<number, Record<string, FieldRegions[string]>>();
+  for (const [path, own] of Object.entries(places)) for (const { page, rects } of own) {
+    const regions = pages.get(page) ?? {};
+    regions[path] = [...(regions[path] ?? []), ...rects.map(wholePoints)];
+    pages.set(page, regions);
+  }
+  const { [first]: regions, ...beyond } = Object.fromEntries(pages) as Record<number, FieldRegions>;
+  return { ...(regions ? { regions } : {}), ...(Object.keys(beyond).length > 0 ? { regionsBeyond: beyond } : {}) };
+}
+
+/** The printed value each of the token's numbers was read from, by path. */
+function sourcesOf(tokens: TokenValues, { places }: SchemaStatblock): Record<string, string> {
+  const at = (own: readonly PrintedPlace[]): string => JSON.stringify(own);
+  return Object.fromEntries(TOKEN_FIELDS.flatMap(({ role, key }) => {
+    const token = tokens[role];
+    const path = token && Object.keys(places).find((each) => at(places[each] ?? []) === at(token.places));
+    return path === undefined ? [] : [[key, path]];
+  }));
+}
+
+/** The name, the token's numbers, then what the Book prints; a statblock no name was read for has none. */
+function fieldsOf(written: Readonly<Record<string, FieldValue>>, tokens: TokenValues): Readonly<Record<string, FieldValue>> {
+  const { name = '', ...rest } = written;
+  return { ...(name === '' ? {} : { name }), ...tokenNumbers(tokens), ...rest };
+}
+
+export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedStatblock[], glyphs: GlyphsOf, own: OwnReading, corrections: readonly FrameCorrection[] = []): OwnRead {
+  const { blocks: found, tokens } = readSchema(lines, frames, glyphs, corrections);
+  const blocks = withoutDoubles(found);
+  const made = madeOf(own, blocks);
+  const tokensOf = (kind: number): TokenValues[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [tokens[at] ?? {}] : []));
+  const templates = withStableIds(own.name, made.templates.map((template, kind) => withTokenFields(template, tokensOf(kind), made.keys, own.labels)), own.schema?.templates ?? []);
+  const statblocks = frames.map((frame, at): ReadStatblock => {
+    const place = framed(frame) ?? { page: 0, rect: [0, 0, 0, 0] };
+    const written = made.statblocks[at];
+    const template = templates[written?.template ?? 0];
+    const id = `statblock-${at}`;
+    if (!written || !template || (blocks[at]?.items ?? []).every((item) => item.value === '')) return { id, ...place, fields: {}, doubts: [plainDoubt('box-not-read')], ...(templates[0] ? { templateId: templates[0].id } : {}) };
+    const numbers = tokens[at] ?? {};
+    const places = { ...written.places, ...Object.fromEntries(TOKEN_FIELDS.flatMap(({ role, key }) => (numbers[role] ? [[key, numbers[role].places]] : []))) };
+    const sources = sourcesOf(numbers, written);
+    return {
+      id,
+      ...place,
+      fields: fieldsOf(withSigns(written.fields, template), numbers),
+      doubts: [...openTokens(numbers), ...printDoubts(written.doubts)],
+      ...regionsOf(places, place.page),
+      ...(Object.keys(sources).length > 0 ? { tokenSources: sources } : {}),
+      templateId: template.id,
+    };
+  });
+  return { schema: { templates, keys: made.keys }, statblocks };
+}

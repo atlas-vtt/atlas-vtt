@@ -1,8 +1,12 @@
 import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import { statblockOverlap } from '../../textReader/teach/boxes/recordParts';
 import { statblockName, type ReadStatblock, type StatblockFields } from '../scanJobTypes';
-import type { BookDraft, DraftStatblock } from './bookDraft';
+import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
+import { readPlaces, type BookDraft, type DraftStatblock } from './bookDraft';
+import { valueAt } from './doubts';
 import { bookOrder, freeId } from './draftOrder';
+import { editedOver } from './editedOver';
+import { sameValue } from './fieldChanges';
 import { boxesOf, framed, frames, sameFrame, sameGround, statblockAt } from './ground';
 import { edited, takenIds, worked } from './ownWork';
 
@@ -89,26 +93,34 @@ function taking(draft: BookDraft, read: readonly Placed<ReadStatblock>[], pairs:
   });
 }
 
+/** What the merge asks of the reading it lays over: the values a statblock shows, those of `old` the user has a hand in kept, the doubts still accepted, and the template it names. */
+interface Laying {
+  readonly fields: (old: DraftStatblock, now: ReadStatblock) => StatblockFields;
+  readonly accepted: (old: DraftStatblock, now: ReadStatblock) => readonly string[] | undefined;
+  readonly templateId: (now: ReadStatblock, old: DraftStatblock | null) => string | null;
+}
+
 /**
- * The draft's statblock for `statblock` read now, keyed for `templateId` (`null`: the draft's), with what the user made
- * of `old`, the one it is; its keys in the order a draft file holds them, so one unchanged reads the same.
+ * The draft's statblock for `statblock` read now, with what the user made of `old`, the one it is; its keys in the order a
+ * draft file holds them, so one unchanged reads the same.
  */
-function draftStatblock(id: string, statblock: ReadStatblock, old: DraftStatblock | null, templateId: string | null, pins: readonly Pin[]): DraftStatblock {
+function draftStatblock(id: string, statblock: ReadStatblock, old: DraftStatblock | null, laying: Laying): DraftStatblock {
+  const accepted = old ? laying.accepted(old, statblock) : undefined;
   return {
     id,
     ...(framed(boxesOf(old?.boxed ? old : statblock)) ?? { page: statblock.page, rect: statblock.rect }),
     read: statblock.fields,
-    fields: old ? keptFields(old, statblock.fields, pins) : statblock.fields,
+    fields: old ? laying.fields(old, statblock) : statblock.fields,
     doubts: statblock.doubts,
-    ...(statblock.regions ? { regions: statblock.regions } : {}),
-    ...(old?.accepted ? { accepted: old.accepted } : {}),
+    ...readPlaces(statblock),
+    ...(accepted && accepted.length > 0 ? { accepted } : {}),
     included: old?.included ?? false,
     ...(old?.unticked ? { unticked: true } : {}),
     ...(old?.boxed ? { boxed: true } : {}),
     ...(old?.worked ? { worked: true } : {}),
     art: old?.art ?? null,
     ...(old?.artRemovedInVault ? { artRemovedInVault: true } : {}),
-    templateId,
+    templateId: laying.templateId(statblock, old),
     ...(statblock.kind !== undefined ? { kind: statblock.kind } : {}),
   };
 }
@@ -119,11 +131,8 @@ function keyedFor(statblock: ReadStatblock, readTemplate: string | null, main: s
   return own === main ? null : own;
 }
 
-/** `readTemplate`: the template the reading took for the book, which its statblocks that name none are keyed for; `pins`: the values the user confirmed. */
-export function mergeTeaching(draft: BookDraft, read: readonly ReadStatblock[], readTemplate: string | null, adopt = false, pins: readonly Pin[] = []): BookDraft {
-  const adopting = adopt && readTemplate !== null;
-  // A template made from the book stands for the one the reading took.
-  const main = adopting || draft.createMode === 'new' ? readTemplate : draft.templateId;
+/** The statblocks of the draft with `read` laid over them, in the order of the book. */
+function laidOver(draft: BookDraft, read: readonly ReadStatblock[], laying: Laying): DraftStatblock[] {
   const before = placed(draft.statblocks);
   const own = new Set(draft.statblocks.filter((statblock) => worked(statblock, draft)));
   const pairs = paired(before, placed(read), own);
@@ -138,10 +147,37 @@ export function mergeTeaching(draft: BookDraft, read: readonly ReadStatblock[], 
     const old = pairs.get(statblock) ?? null;
     const id = old?.id ?? freeId('taught-', ids, 1);
     ids.push(id);
-    return draftStatblock(id, statblock, old, old && !adopting ? old.templateId : keyedFor(statblock, readTemplate, main), pins);
+    return draftStatblock(id, statblock, old, laying);
   });
-  const merged = [...statblocks, ...stays].sort(bookOrder);
+  return [...statblocks, ...stays].sort(bookOrder);
+}
+
+/** `readTemplate`: the template the reading took for the book, which its statblocks that name none are keyed for; `pins`: the values the user confirmed. */
+export function mergeTeaching(draft: BookDraft, read: readonly ReadStatblock[], readTemplate: string | null, adopt = false, pins: readonly Pin[] = []): BookDraft {
+  const adopting = adopt && readTemplate !== null;
+  // A template made from the book stands for the one the reading took.
+  const main = adopting || draft.createMode === 'new' ? readTemplate : draft.templateId;
+  const merged = laidOver(draft, read, {
+    fields: (old, now) => keptFields(old, now.fields, pins),
+    accepted: (old) => old.accepted,
+    templateId: (now, old) => (old && !adopting ? old.templateId : keyedFor(now, readTemplate, main)),
+  });
   const templated = adopting ? { templateId: readTemplate, createMode: draft.createMode === 'with' ? 'with' : 'extended' } as const : { templateId: draft.templateId, createMode: draft.createMode };
   const same = JSON.stringify(merged) === JSON.stringify(draft.statblocks) && templated.templateId === draft.templateId && templated.createMode === draft.createMode;
   return same ? draft : { ...draft, ...templated, statblocks: merged };
+}
+
+/**
+ * A reading of a book by its own print laid over the draft: every statblock names the template of its kind, which the
+ * reading made anew, and a doubt accepted on a value that is read otherwise now stands again.
+ */
+export function mergeOwn(draft: BookDraft, read: readonly ReadStatblock[], schema: BookSchema): BookDraft {
+  const known = new Set(schema.templates.map((template) => template.id));
+  const merged = laidOver(draft, read, {
+    fields: (old, now) => editedOver(old, now.fields),
+    accepted: (old, now) => old.accepted?.filter((flag) => old.doubts.find((doubt) => doubt.flag === flag)?.paths.every((path) => sameValue(valueAt(old.read, path), valueAt(now.fields, path))) === true),
+    templateId: (now) => now.templateId ?? null,
+  }).map((statblock) => (statblock.templateId !== null && known.has(statblock.templateId) ? statblock : { ...statblock, templateId: schema.templates[0]?.id ?? null }));
+  const same = JSON.stringify([merged, schema]) === JSON.stringify([draft.statblocks, draft.schema]);
+  return same ? draft : { ...draft, templateId: null, createMode: 'new', schema, statblocks: merged };
 }

@@ -16,7 +16,8 @@ import { savedContent } from './saveState';
 import { adoptNotes, movePaths, type VaultNote } from './vaultChanges';
 import { freeId } from './draftOrder';
 import { withBoxed, withoutStatblock, withWork } from './ownWork';
-import { keptFields, mergeTeaching, type Pin } from './teachMerge';
+import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
+import { keptFields, mergeOwn, mergeTeaching, type Pin } from './teachMerge';
 
 /** Every change to a draft, as one action each; `draftReducer` applies them. */
 export type DraftAction =
@@ -51,9 +52,10 @@ export type DraftAction =
   | { readonly type: 'restore'; readonly moment: DraftMoment }
   /**
    * The book read again through what the user taught: its statblocks in place of the draft's, the user's work kept, and
-   * with `adopt` the templates of the game system it was set to (`mergeTeaching`); `template`: the one the reading took for the book.
+   * with `adopt` the templates of the game system it was set to (`mergeTeaching`); `template`: the one the reading took for the book;
+   * `schema`: the templates it made of the book instead.
    */
-  | { readonly type: 'teach'; readonly statblocks: readonly ReadStatblock[]; readonly template: string | null; readonly adopt?: boolean; readonly pins?: readonly Pin[] }
+  | { readonly type: 'teach'; readonly statblocks: readonly ReadStatblock[]; readonly template: string | null; readonly adopt?: boolean; readonly pins?: readonly Pin[]; readonly schema?: BookSchema }
   | { readonly type: 'addToken'; readonly name: string; readonly crop: Crop }
   | { readonly type: 'renameToken'; readonly id: string; readonly name: string }
   /** The token's square moved or resized on its page. */
@@ -193,7 +195,7 @@ export function draftReducer(draft: BookDraft, action: DraftAction): BookDraft {
       return { ...rest, ...action.moment };
     }
     case 'teach':
-      return mergeTeaching(draft, action.statblocks, action.template, action.adopt, action.pins);
+      return action.schema ? mergeOwn(draft, action.statblocks, action.schema) : mergeTeaching(draft, action.statblocks, action.template, action.adopt, action.pins);
     case 'addToken':
       return { ...draft, tokens: [...draft.tokens, { id: newTokenId(draft), name: action.name, crop: action.crop }] };
     case 'renameToken':

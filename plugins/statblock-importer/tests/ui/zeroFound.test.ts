@@ -15,7 +15,7 @@ describe('a book in which the reading found no statblock', () => {
   it('says in one line that a box drawn around a statblock is the way on, and Add statblock opens the book with the box tool on', async () => {
     const { job } = makeJob([], 4);
     const extraction = job.extract();
-    extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
+    extraction.goOn();
     await settled(extraction, (state) => state.phase.kind === 'read');
     let viewer: ViewerState = initialViewer(0);
     function Reading(): React.JSX.Element {

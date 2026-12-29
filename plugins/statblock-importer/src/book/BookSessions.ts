@@ -2,7 +2,7 @@ import type { Shelf } from '../shelf/Shelf';
 import type { App } from 'obsidian';
 import type { AtlasSource } from '../atlas/atlas';
 import { readingShare, type BookStatus } from './bookStatus';
-import { storedSystem, type LastSystem } from '../extract/bookSystem';
+import { storedSystem } from '../extract/bookSystem';
 import { Extraction } from '../extract/Extraction';
 import type { PdfDocument, PdfWorkers } from './pdfDocument';
 import type { FileStamp } from '../library/knownPdfs';
@@ -64,8 +64,6 @@ export interface SessionsParts {
   readonly stampOf: (path: string) => FileStamp | null;
   /** Says why a PDF could not be opened. */
   readonly unopened: (fileName: string, why: Unopened) => void;
-  /** The game system the last book was read for, which the next book is offered first. */
-  readonly lastSystem: LastSystem;
   /** The library's books as a search reaches them all, once the importer has made it. */
   readonly shelf?: () => Shelf | null;
 }
@@ -229,7 +227,7 @@ export class BookSessions {
 
   private jobOf(fileName: string, source: BookSource, { document, info, pdf }: OpenedPdf, { readable, keptReading, keptDraft, reader }: KeptBook): BookSession {
     const { books } = this.deps;
-    const system = storedSystem(books, pdf, this.deps.lastSystem);
+    const system = storedSystem(books, pdf);
     const parts = {
       sessionId: newSessionId(),
       fileName,

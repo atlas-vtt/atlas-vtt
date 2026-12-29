@@ -273,7 +273,7 @@ export class BookTeacher {
           if (this.stop.signal.aborted || this.again) continue;
           const before = (reporting && this.reportFrom) ?? this.deps.store.getState().draft;
           if (this.laid !== teaching && (!silent || !this.counting)) {
-            this.deps.edit({ type: 'teach', statblocks: reply.read.statblocks, template: reply.read.template, adopt: this.adopting !== null, pins: pinsOf(teaching) });
+            this.deps.edit({ type: 'teach', statblocks: reply.read.statblocks, template: reply.read.template, adopt: this.adopting !== null, pins: pinsOf(teaching), ...(reply.read.schema ? { schema: reply.read.schema } : {}) });
             this.laid = teaching;
             this.deps.history.quietly(() => this.heldValues.settle(teaching, reply.fixes));
             this.settle(true);

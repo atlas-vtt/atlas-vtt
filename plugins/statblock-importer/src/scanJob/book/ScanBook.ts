@@ -16,6 +16,7 @@ import { draftReducer, QUIET_ACTIONS, type DraftAction } from './draftReducer';
 import { lookExisting } from './existingLookup';
 import { ImportJournal, wroteAnything } from './importJournal';
 import { endedImport, undoImport } from './importUndo';
+import { ownTemplates } from '../../ownSchema/ownTemplates';
 import type { ExistingAnswer, Matches } from './existingMatches';
 import { leaveOut } from './linkExisting';
 import { saveSummary } from './saveSummary';
@@ -80,9 +81,9 @@ export class ScanBook {
 
   /** Opens the book on what was read, with the template chosen for it and its folder. */
   open(mode: CreateMode): void {
-    const { statblocks, templateId, folder, templates } = this.state;
+    const { statblocks, templateId, folder, templates, schema } = this.state;
     if (this.closed || !templates) return;
-    const draft = draftOf(this.deps.pdf, statblocks, { templateId, createMode: mode, folder });
+    const draft = draftOf(this.deps.pdf, statblocks, { templateId, createMode: mode, folder }, schema);
     this.deps.store.setState({ draft, step: 'book', saving: { kind: 'idle' }, undone: null, summary: null });
     this.refit();
     this.deps.autosave.schedule(draft);
@@ -94,6 +95,10 @@ export class ScanBook {
     if (!draft || !templates) return;
     try {
       const { unnamed } = this.deps.names;
+      if (draft.schema) {
+        this.deps.store.setState(ownTemplates(draft, draft.schema, templates, unnamed));
+        return;
+      }
       const template: BookTemplate = templateFor({ statblocks: bookStatblocks(this.state), templates, fits, templateId: draft.templateId, mode: draft.createMode, fileName: this.deps.pdf.fileName, unnamed });
       const kindTemplates = kindTemplatesOf(readStatblocks(draft), templates, draft.createMode, unnamed, template.made ? [template.template] : []);
       this.deps.store.setState({ template, kindTemplates });
