@@ -41,7 +41,10 @@ const onStatblock = (run: (world: WalkWorld, statblock: DraftStatblock, by: Numb
 function boxesOne(world: WalkWorld, [a, b, ...sides]: Numbers): string | null {
   const drawn = pick(world.book.drawn, a);
   const off = b < 0.5 ? [-3, -3, 3, 3] : [...sides, (b - 0.5) * 2].map((by) => between(by, -25, 25));
-  return drawn ? box(world, drawn.page, drawn.box.map((side, at) => side + (off[at] ?? 0)) as unknown as Rect) : null;
+  if (!drawn) return null;
+  const [x0, y0, x1, y1] = drawn.box.map((side, at) => side + (off[at] ?? 0)) as unknown as Rect;
+  // A drag has its corners in order, however far its ends slip past each other.
+  return box(world, drawn.page, [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)]);
 }
 
 /** What the user does to the draft, each one step back in the history. */

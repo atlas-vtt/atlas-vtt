@@ -42,7 +42,7 @@ const COLUMN_GAP = 1.2;
  * that holds its words in no order may have between those it touches.
  */
 export function draggedOver(words: readonly PageWord[], page: number, statblock: DraftStatblock, drag: Rect): DraggedWord[] {
-  const taken = pointedWords(wordsInside(words, page, statblock), page, drag).words.filter(({ rect }) => Math.min(rect[3], drag[3]) - Math.max(rect[1], drag[1]) > 0);
+  const taken = pointedWords(wordsInside(words, page, statblock), page, drag).words.filter(({ rect }) => rect[1] < drag[3] && rect[3] > drag[1]);
   return [...Map.groupBy(taken, (word) => word.line).values()].flatMap((line) => {
     const pieces: DraggedWord[][] = [];
     for (const word of line) {

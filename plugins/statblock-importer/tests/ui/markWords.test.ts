@@ -68,6 +68,11 @@ describe('words marked on the page', () => {
     expect(draggedOver(scattered, 0, whole, [55, 55, 130, 95]).map(({ text }) => text)).toEqual(['BODY', 'GUARD', '7', '16']);
   });
 
+  it('are taken by a drag that keeps its height to the point', () => {
+    expect(draggedOver(words, 1, statblock, [52, 105, 120, 105]).length).toBeGreaterThan(1);
+    expect(draggedOver(words, 1, statblock, [52, 105, 120, 105])).toEqual(draggedOver(words, 1, statblock, [52, 103, 120, 107]));
+  });
+
   it('are none outside the statblock', () => {
     expect(markOver(words, 1, { ...statblock, rect: [40, 300, 300, 400] }, [50, 100, 200, 110])).toBeNull();
   });
