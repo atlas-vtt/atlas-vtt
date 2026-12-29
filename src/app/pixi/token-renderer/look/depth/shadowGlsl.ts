@@ -31,13 +31,12 @@ float artCast(vec2 g, float ground, vec3 lamp) {
   vec2 ray = lamp.xy - g;
   float invH = 1.0 / (lamp.z - ground);
   vec2 far = g + ray * clamp((HIGH - ground) * invH, 0.0, 0.8);
-  if (uMapped.x > 0.5) {
-    float span = max(uArtBox.z, uArtBox.w) * 0.8;
-    vec2 mid = uArtBox.xy + 0.5 * uArtBox.zw;
-    if (any(lessThan(max(g, far), mid - span)) || any(greaterThan(min(g, far), mid + span))) return 0.0;
-  }
   // On the ring's top only art freed over the ring casts a shadow; skip rays whose whole segment lies past the arc.
   if (uHas.x > 0.5 && ground > -0.005 && uArc.z < 0.5 && uArc.y < 359.0 && segmentPastArc(g, far, vArcCos.y)) return 0.0;
+  if (uMapped.x > 0.5) {
+    vec2 muv = 0.5 * (g + far) * uArtMap.z + uArtMap.xy;
+    if (muv.x <= 0.0 || muv.x >= 1.0 || muv.y <= 0.0 || muv.y >= 1.0 || textureLod(uArtShade, muv, 0.0).a < 0.001) return 0.0;
+  }
   float z = uHas.x < 0.5 ? STAND * 0.8 : 0.5 * (LOW + HIGH);
   float rise = 0.0;
   vec2 q = g;
