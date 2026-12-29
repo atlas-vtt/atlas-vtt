@@ -15,6 +15,7 @@ export const print = {
   'print.title': 'Wie gedruckt',
   'print.enlarge': 'Vergrößern',
   'print.unread': 'Dieser Teil konnte nicht gezeichnet werden.',
+  'print.showInBook': 'Im Buch zeigen',
   'print.boxFirst': 'Ziehe einen Rahmen um einen Statblock. Atlas sucht die anderen, die so aussehen.',
   'token.title': 'Für das Token',
   'token.hitPoints': 'Trefferpunkte',

@@ -15,6 +15,7 @@ export const print = {
   'print.title': 'Tel qu\'imprimé',
   'print.enlarge': 'Agrandir',
   'print.unread': 'Cette partie n\'a pas pu être affichée.',
+  'print.showInBook': 'Afficher dans le livre',
   'print.boxFirst': 'Tracez un cadre autour d\'une fiche. Atlas cherche les autres du même type.',
   'token.title': 'Pour le jeton',
   'token.hitPoints': 'Points de vie',

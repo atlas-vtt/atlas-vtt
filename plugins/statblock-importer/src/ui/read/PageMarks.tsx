@@ -92,9 +92,17 @@ export const FindMarks = React.memo(function FindMarks({ data, pageIndex, page }
   return <FoundFade key={mark.since} since={mark.since}>{layer}</FoundFade>;
 }, (prev, next) => prev.data === next.data && prev.pageIndex === next.pageIndex && samePageSize(prev.page, next.page));
 
-/** The place a link named, lit for a moment. */
+/** The place a link named, lit for a moment, or the page's part of a printed statblock, outlined. */
 export const FlashMarks = React.memo(function FlashMarks({ pageIndex, page }: { pageIndex: number; page: PageSize }): React.JSX.Element | null {
   const { focus } = useReader();
+  if (focus.kind === 'frame') {
+    const parts = focus.parts.filter((part) => part.page === pageIndex);
+    return parts.length === 0 ? null : (
+      <MarkLayer page={page} className="asi-reader-marks--frame">
+        {parts.map(({ rect: [x0, y0, x1, y1] }, at) => <rect key={at} className="asi-reader-frame" x={x0} y={y0} width={x1 - x0} height={y1 - y0} rx={3} />)}
+      </MarkLayer>
+    );
+  }
   if (focus.kind !== 'flash' || focus.page !== pageIndex) return null;
   return (
     <MarkLayer page={page} className="asi-reader-marks--flash">

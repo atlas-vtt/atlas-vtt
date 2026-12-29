@@ -456,6 +456,14 @@ $side-row-gap: $spacing-xs;
       vector-effect: non-scaling-stroke;
     }
 
+    // A printed statblock a note asked for: its words stay as readable as the page's.
+    .asi-reader-frame {
+      fill: color-mix(in oklch, var(--interactive-accent) 8%, transparent);
+      stroke: var(--interactive-accent);
+      stroke-width: 2px;
+      vector-effect: non-scaling-stroke;
+    }
+
     // A link of the PDF: unseen until the pointer finds it.
     .asi-reader-link {
       position: absolute;

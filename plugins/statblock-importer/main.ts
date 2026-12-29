@@ -23,6 +23,7 @@ import { pickWatchedFolder } from './src/plugin/folderPicker';
 import { FolderWatch } from './src/library/folderWatch';
 import { obsidianWatchVault } from './src/library/watchVault';
 import { registerEntryPoints } from './src/plugin/registerEntryPoints';
+import { registerShowInBook } from './src/plugin/showInBook';
 import { shelfNumbers, shelfOf } from './src/plugin/shelfOf';
 import type { Shelf } from './src/shelf/Shelf';
 import { followMainWindow } from './src/plugin/mainWindow';
@@ -106,6 +107,7 @@ export default class AtlasBooks extends Plugin {
     this.shelf = shelf;
     this.register(() => shelf.release());
     registerEntryPoints(this, importer, shelf);
+    if (extracts) registerShowInBook(this, { origins: bookFiles.origins, importer });
     const settingTab = new ImporterSettingTab(this.app, this, settings, () => ({ list: atlas.getSnapshot()?.tokens?.collections() ?? [], defaultId: atlas.getSnapshot()?.tokens?.defaultCollection() ?? null }));
     this.addSettingTab(settingTab);
     this.register(settingTab.follow(atlas.subscribe));

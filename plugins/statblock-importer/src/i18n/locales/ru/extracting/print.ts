@@ -15,6 +15,7 @@ export const print = {
   'print.title': 'Как напечатано',
   'print.enlarge': 'Увеличить',
   'print.unread': 'Эту часть не удалось показать.',
+  'print.showInBook': 'Показать в книге',
   'print.boxFirst': 'Обведите статблок рамкой. Atlas найдёт остальные такие же.',
   'token.title': 'Для токена',
   'token.hitPoints': 'Хиты',

@@ -15,6 +15,7 @@ export const print = {
   'print.title': 'Tal como está impreso',
   'print.enlarge': 'Ampliar',
   'print.unread': 'No se pudo dibujar esta parte.',
+  'print.showInBook': 'Mostrar en el libro',
   'print.boxFirst': 'Traza un recuadro alrededor de un bloque de estadísticas. Atlas busca los demás iguales.',
   'token.title': 'Para el token',
   'token.hitPoints': 'Puntos de golpe',

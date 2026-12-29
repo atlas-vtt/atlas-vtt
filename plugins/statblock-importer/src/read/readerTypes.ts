@@ -3,6 +3,7 @@ import type { Rect } from '../geometry/rect';
 import type { DraftPdf } from '../book/pdfRecord';
 import type { BookmarkNames } from './bookmarks';
 import type { PageCrop } from './pageCrop';
+import type { Crop } from '../scanJob/book/bookDraft';
 
 export type { CropInsets, PageCrop, PageCropMode } from './pageCrop';
 
@@ -109,4 +110,6 @@ export interface BookPlace {
   readonly color: HighlightColor | null;
   /** The height to show in page points, where the place comes from another view of the book rather than a link. */
   readonly pageTop?: number | null;
+  /** The frame of a printed statblock, every part of it in page points: outlined until the user goes on. */
+  readonly frame?: readonly Crop[];
 }
