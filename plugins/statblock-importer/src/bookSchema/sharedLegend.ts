@@ -11,11 +11,13 @@ import { cellsOf, labelLike, nearestLabel, spanOf, stackedCells, TABLE_GAP_EM } 
 
 const same = (a: BoxPart, b: BoxPart): boolean => a.page === b.page && a.rect.every((side, at) => Math.abs(side - (b.rect[at] ?? 0)) <= 2);
 
-/** The part each statblock has in common with another; -1 where it has none. A single statblock has one where a part holds nothing but names (`onlyNames`). */
+/** The part each statblock has in common with another, or else the one that holds nothing but names; -1 where it has neither. */
 export function legendParts(frames: readonly { readonly parts: readonly BoxPart[] }[], rows: readonly (readonly Row[])[]): number[] {
-  const [only] = frames;
-  if (frames.length === 1 && only) return [only.parts.length < 2 ? -1 : only.parts.findIndex((_, part) => onlyNames((rows[0] ?? []).filter((row) => row.part === part)))];
-  return frames.map(({ parts }, at) => (parts.length < 2 ? -1 : parts.findIndex((part) => frames.some((other, index) => index !== at && other.parts.length > 1 && other.parts.some((own) => same(own, part))))));
+  return frames.map(({ parts }, at) => {
+    if (parts.length < 2) return -1;
+    const shared = parts.findIndex((part) => frames.some((other, index) => index !== at && other.parts.length > 1 && other.parts.some((own) => same(own, part))));
+    return shared >= 0 ? shared : parts.findIndex((_, part) => onlyNames((rows[at] ?? []).filter((row) => row.part === part)));
+  });
 }
 
 const onlyNames = (rows: readonly Row[]): boolean => {
@@ -47,7 +49,10 @@ function asLine(legend: readonly Row[], own: readonly Row[]): Flow[] | null {
   const inOrder = cells.length === labels.length - 1;
   const values = labels.map((): Word[] => []);
   cells.forEach((cell, index) => values[inOrder ? index + 1 : nearestLabel(labels, cell)]?.push(...cell));
-  return tableOf(name, labels.slice(1).map((label, index) => ({ label, value: values[index + 1] ?? [], sure: true })), legend);
+  // "1 Honcho" under "Model": how many there are stands before the name, and the head of the column is that number's label.
+  const counted = name.length > 1 && /^\d+[+x\u00d7]?$/.test(name[0]?.text ?? '');
+  const head = labels[0] ? [{ label: labels[0], value: counted ? name.slice(0, 1) : [], sure: true }] : [];
+  return tableOf(counted ? name.slice(1) : name, [...head, ...labels.slice(1).map((label, index) => ({ label, value: values[index + 1] ?? [], sure: true }))], legend);
 }
 
 /** One column of the table beside the names of its lines. What stands over the first of them is the statblock's name. */
@@ -67,7 +72,7 @@ function asColumn(legend: readonly Row[], own: readonly Row[]): Flow[] | null {
 
 function tableOf(name: readonly Word[], cells: readonly TableCells[], legend: readonly Row[]): Flow[] | null {
   const [row] = legend;
-  const filled = cells.filter((cell) => cell.value.length > 0);
+  const filled = cells.filter((cell, at) => cell.value.length > 0 || at === 0);
   if (!row || filled.length < 2) return null;
   // A name set on two lines of its cell reads on, whatever stands further left.
   const title = { ...rowOf(row.part, name), words: name };
