@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { lookParts } from '../../../src/app/online/gm/looks/sharedLook';
 import { parseLookTable } from '../../../src/app/online/protocol/looks';
 import { bodyHeights } from '../../../src/app/pixi/token-renderer/look/depth/bodyHeights';
+import { tightHullOf } from '../../../src/app/pixi/token-renderer/look/depth/hull';
 import { FULL_WIDTH, GROUND, LEANS, RELIEF, WALL, WITHIN } from '../../../src/app/pixi/token-renderer/look/depth/relief';
 import { LAMP_HEIGHT, LAMP_REACH, LAMP_RISE } from '../../../src/app/pixi/token-renderer/look/depth/lamps';
 import { thrownBy } from '../../../src/app/pixi/token-renderer/look/depth/thrownShadows';
@@ -128,5 +129,28 @@ describe('the shadows of a token', () => {
       const highest = RELIEF.high - GROUND;
       expect((away * highest) / (height - RELIEF.high)).toBeLessThan(LAMP_REACH);
     }
+  });
+});
+
+describe('the tight hull of a 3D token', () => {
+  it('trims transparent margins and art outside the overflow arc', () => {
+    const bits = new Uint32Array(Math.ceil((16 * 16) / 32));
+    // Opaque pixels at the top (inside the upward overflow arc) and bottom (clipped off by the ring).
+    for (const [x, y] of [[8, 1], [8, 14]]) {
+      const i = y * 16 + x;
+      bits[i >>> 5]! |= 1 << (i & 31);
+    }
+    const hull = tightHullOf({
+      radius: 100,
+      artBox: { x: -200, y: -200, width: 400, height: 400 },
+      artMask: { width: 16, height: 16, bits },
+      backBox: null,
+      ring: { box: { x: -105, y: -105, width: 210, height: 210 }, clear: true },
+      clip: { radius: 95 },
+      over: { at: 0, width: 90, painted: false },
+    });
+    expect(hull.box.y).toBeLessThan(-150);
+    expect(hull.box.y + hull.box.height).toBeCloseTo(105, 0);
+    expect(hull.box.width).toBeCloseTo(210, 0);
   });
 });
