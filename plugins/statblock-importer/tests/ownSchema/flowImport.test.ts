@@ -81,6 +81,19 @@ describe('an import after files of the one before are gone', () => {
     expect([LANTERN, 'Bestiary/Mire Heron.md'].map((path) => propertiesOf(vault.files.get(path))['atlas-template'])).toEqual([id, id]);
   });
 
+  it('leaves another template that took the name of the one deleted, and writes its own beside it', async () => {
+    const { own } = await foundBook(4);
+    const { book, vault, store } = importing(own.draft(), [0]);
+    await book.save();
+    book.reopen();
+    const theirs = JSON.stringify({ ...JSON.parse(vault.files.get(TEMPLATE) ?? '{}') as object, id: 'another-abc123' });
+    vault.files.set(TEMPLATE, theirs);
+    book.edit({ type: 'toggle', id: at(store.getState().draft?.statblocks ?? [], 1).id });
+    await book.save();
+    const written = [...vault.files].flatMap(([path, text]) => (path.endsWith('.atlastemplate') && path !== TEMPLATE ? [parseTemplate(text).template?.id] : []));
+    expect([vault.files.get(TEMPLATE), written]).toEqual([theirs, [propertiesOf(vault.files.get(LANTERN))['atlas-template']]]);
+  });
+
   it('writes a creature whose note was deleted, and that was removed and boxed again', async () => {
     const { own } = await foundBook(4);
     const { book, vault, store } = importing(own.draft(), [0]);
