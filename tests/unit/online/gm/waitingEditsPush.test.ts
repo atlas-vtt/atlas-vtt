@@ -158,6 +158,27 @@ describe('writes pushed to the GM at an open table', () => {
     expect(table.pages.of(BEN).since(mark, 'book-taken', 'book').map(({ t }) => t)).toEqual(['book-taken', 'book', 'book-taken']);
   });
 
+  it('can save the book once on disk and repeat a lost settlement without counting coins again', async () => {
+    let lost = true;
+    requests.answer = async (request) => {
+      const result = relay.answer(request);
+      if (lost && request.url.endsWith('/settle')) {
+        lost = false;
+        return { status: 503, json: null };
+      }
+      if (request.method === 'PUT' && typeof request.body === 'string') saves.push(request.body);
+      return result ?? { status: 204, json: null };
+    };
+    push(BEN, coins(1));
+    await advance(BOOK_WRITE_MS);
+    table.relay.outbox.leave(BEN);
+    await advance(100);
+    expect(saves.join('')).toContain(BEN_DEVICE);
+    await advance(BOOK_WRITE_MS);
+    expect(relay.asked).toEqual(['collect', `settle ${BEN} 201:taken`, `settle ${BEN} 201:taken`]);
+    expect(disk.get(MIRA_BOOK)?.purse[0]?.amount).toBe(15);
+  });
+
   it('keeps unsaved stamps off the relay when a player leaves and saves their book at the end', async () => {
     push(BEN, coins(1));
     table.relay.outbox.leave(BEN);

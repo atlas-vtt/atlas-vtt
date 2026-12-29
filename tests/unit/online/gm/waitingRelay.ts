@@ -81,7 +81,7 @@ export class WaitingRelay {
     this.asked.push(`settle ${body.player} ${body.settled.map(({ seq, outcome }) => `${seq}:${outcome}`).join(' ')}`);
     this.step('settle-before');
     const kept = this.kept(body.player);
-    const failed = [];
+    const failed: HandedWrite['edit'][] = [];
     for (const told of body.settled) {
       const place = kept.handed.findIndex(({ seq }) => seq === told.seq);
       if (place < 0) continue;

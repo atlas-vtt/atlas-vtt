@@ -12,6 +12,7 @@ export class WaitingLine {
   private readonly queue: HandedWrite[] = [];
   private readonly pending: { seq: number; outcome: WriteOutcome }[] = [];
   private writing = false;
+  private onDisk = 0;
   private retry: number | null = null;
   private save: number | null = null;
   private settling: Promise<void> | null = null;
@@ -28,7 +29,7 @@ export class WaitingLine {
   }
 
   unwritten(): boolean {
-    return this.writing || this.pending.length > 0;
+    return this.writing || (this.pending.at(-1)?.seq ?? 0) > this.onDisk;
   }
 
   end(): Promise<void> | undefined {
@@ -98,10 +99,12 @@ export class WaitingLine {
     this.save = null;
     if (this.settling) return this.settling;
     if (this.state === 'over' || !this.pending.length || !this.ports.isPlayer(this.player)) return Promise.resolve();
-    this.settling = this.settle(this.pending.slice()).finally(() => {
+    const batch = this.pending.slice();
+    this.settling = this.settle(batch).finally(() => {
       this.settling = null;
       if (this.state !== 'on') return;
-      if (this.pending.length) this.schedule();
+      if (this.blocked() && this.pending.at(-1) !== batch.at(-1)) void this.flush();
+      else if (this.pending.length) this.schedule();
       this.make();
     });
     return this.settling;
@@ -114,6 +117,7 @@ export class WaitingLine {
       return;
     }
     if (this.state === 'over' || !this.ports.isPlayer(this.player)) return;
+    this.onDisk = batch.at(-1)!.seq;
     const got = await this.ports.settle(this.player, batch);
     if (got === 'later') return;
     if (got === 'taken') this.pending.splice(0, batch.length);
