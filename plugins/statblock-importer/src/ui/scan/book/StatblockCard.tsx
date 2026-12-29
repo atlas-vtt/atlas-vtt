@@ -7,17 +7,18 @@ import { statblockName } from '../../../scanJob/scanJobTypes';
 import { useBookView, useDraft } from './BookContext';
 import { CardValues } from './CardValues';
 import { shownDoubts } from '../../../scanJob/book/doubts';
-import { Button } from '../../common/primitives';
 import { useTeaches } from '../useExtraction';
 import { PrintedStatblock } from './PrintedStatblock';
 import { TokenLine } from './TokenLine';
 import { useFixActions, useOwnActions } from './useFixActions';
+import { WhyButton } from './WhyButton';
 import { useArtChoice, useArtSrc } from './useBookArt';
 
 /**
  * The statblock the strip shows, and nothing else: drawn and edited by Atlas's sheet as its note will
  * show it, its art in the sheet's Image block, chosen in Atlas's token panel, and above it All right,
- * which confirms every value as shown, empty ones empty. On a book read by its own print the token's numbers stand above
+ * which confirms every value as shown, empty ones empty; it keeps its place where nothing is left to check, so what is
+ * under it never moves. On a book read by its own print the token's numbers stand above
  * the sheet, each beside its print, and the printed statblock below it. Its tick, its template and the art cropped
  * from the page are on its box.
  */
@@ -38,11 +39,9 @@ export function StatblockCard({ statblock, template }: { statblock: DraftStatblo
       onPointerEnter={() => dispatch({ type: 'hover', id: statblock.id })}
       onPointerLeave={() => dispatch({ type: 'hover', id: null })}
     >
-      {((teaches && !own) || shownDoubts(statblock).length > 0) && (
-        <div className="asi-book-statblock__head">
-          <Button type="button" variant="ghost" size="sm" onClick={() => actions.allRight(statblock)}>{t('ask.allRight')}</Button>
-        </div>
-      )}
+      <div className="asi-book-statblock__head">
+        <WhyButton variant="ghost" size="sm" why={(teaches && !own) || shownDoubts(statblock).length > 0 ? null : t('book.allChecked')} onClick={() => actions.allRight(statblock)}>{t('ask.allRight')}</WhyButton>
+      </div>
       {own && <TokenLine statblock={statblock} actions={own} />}
       <CardValues statblock={statblock} fields={template.fields} art={art} />
       {own && <PrintedStatblock statblock={statblock} />}

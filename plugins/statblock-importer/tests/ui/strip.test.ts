@@ -49,7 +49,7 @@ let view: BookHarness | null = null;
 afterEach(() => view?.unmount());
 
 describe('the strip beside a book', () => {
-  it('holds Atlas\'s sheet of the statblock shown and, while it has doubts, All right above it: no names to switch, no tick, no template, no art buttons', () => {
+  it('holds Atlas\'s sheet of the statblock shown and, All right above it, greyed out in its place once nothing is left to check: no names to switch, no tick, no template, no art buttons', () => {
     const atlas = atlasSheet();
     view = render(book(), atlas);
     const strip = view.host.querySelector('.asi-book-strip');
@@ -59,7 +59,11 @@ describe('the strip beside a book', () => {
     expect([...(shown[0]?.children ?? [])].map((child) => child.className)).toEqual(['asi-book-statblock__head', 'asi-book-sheet']);
     view.click(strip?.querySelector('.asi-book-statblock__head button'));
     expect(view.edits.at(-1)).toEqual({ type: 'acceptDoubts', id: 'statblock-1', flags: ['CHA:doubtful'] });
-    expect(strip?.querySelectorAll('button')).toHaveLength(0);
+    const right = strip?.querySelector('.asi-book-statblock__head button');
+    expect(right?.getAttribute('aria-disabled')).toBe('true');
+    const edits = view.edits.length;
+    view.click(right);
+    expect(view.edits).toHaveLength(edits);
   });
 
   it('shows the statblock whose box was pressed, and keeps it while the pointer passes over others', () => {
@@ -72,7 +76,7 @@ describe('the strip beside a book', () => {
     expect([shown(), goblin?.getAttribute('data-hovered')]).toEqual(['All rightAboleth', 'true']);
     view.click(goblin?.querySelector('.asi-book-box__pick'));
     act(() => aboleth?.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })));
-    expect(shown()).toBe('Goblin');
+    expect(shown()).toMatch(/Goblin$/);
   });
 
   it('takes the art Atlas\'s token panel chooses as the statblock\'s, and shows its picture in the sheet', () => {
