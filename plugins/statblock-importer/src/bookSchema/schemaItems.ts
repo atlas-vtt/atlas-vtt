@@ -45,6 +45,13 @@ export function kindLabels(drafts: readonly (readonly Draft[])[]): KindLabels {
   return { keyOf: key, shared: new Set([...seen].filter(([, count]) => count >= Math.max(2, 0.3 * drafts.length)).map(([each]) => each)) };
 }
 
+/** Lines that are each a name and a note in brackets ("Tough (+2 health)"): entries, two or more under a heading. */
+function bracketed(lines: readonly Draft[]): Draft[] | null {
+  const cuts = lines.map((line) => line.value.findIndex((word) => word.text.startsWith('(')));
+  const each = lines.length >= 2 && lines.every((line, at) => (cuts[at] ?? -1) > 0 && (cuts[at] ?? 0) <= 5 && /^\p{Lu}/u.test(textOf(line.value)) && /\)[.,;]?$/.test(textOf(line.value)) && !/\d/.test(textOf(line.value.slice(0, cuts[at]))));
+  return each ? lines.map((line, at) => ({ ...line, kind: 'entry', label: line.value.slice(0, cuts[at]), value: line.value.slice(cuts[at]) })) : null;
+}
+
 /** A heading with nothing under it but plain lines is their label ("Skill bases" over the skills); a name with nothing after it is a line of its own. */
 function settled(drafts: readonly Draft[]): Draft[] {
   const out: Draft[] = [];
@@ -54,7 +61,11 @@ function settled(drafts: readonly Draft[]): Draft[] {
     const end = under.findIndex((each) => each.kind !== 'text');
     const lines = end < 0 ? under : under.slice(0, end);
     const closed = end < 0 || under[end]?.kind === 'heading';
-    if (draft?.kind === 'heading' && draft.table === undefined && lines[0] && closed && lines.reduce((sum, line) => sum + line.value.length, 0) <= LIST_WORDS) {
+    const entries = bracketed(lines);
+    if (draft?.kind === 'heading' && entries) {
+      out.push(draft, ...entries);
+      at += lines.length;
+    } else if (draft?.kind === 'heading' && draft.table === undefined && lines[0] && closed && lines.reduce((sum, line) => sum + line.value.length, 0) <= LIST_WORDS) {
       out.push({ ...lines[0], kind: 'value', label: draft.value, value: lines.flatMap((line) => line.value), heading: null });
       at += lines.length;
     } else if (draft?.kind === 'entry' && draft.value.length === 0) out.push({ ...draft, kind: 'text', label: [], value: draft.label });
@@ -65,7 +76,7 @@ function settled(drafts: readonly Draft[]): Draft[] {
 
 /** A number in a list, or a mark, before the name is no part of it. */
 function nameItem({ value: words, sure }: Draft): SchemaItem {
-  const value = textOf(words).replace(/^(\d+\s*[.)]|[\u2022*])\s*(?=\p{L})/u, '');
+  const value = textOf(words).replace(/^(\d+\s*[.)]|[\u2022*])\s*(?=\p{L})/u, '').replace(/\s*[:;,]$/, '');
   return { ...itemOf({ kind: 'name', property: 'name', value, words, doubt: words.length === 0 ? 'no name' : null }), ...(sure ? { sure } : {}) };
 }
 

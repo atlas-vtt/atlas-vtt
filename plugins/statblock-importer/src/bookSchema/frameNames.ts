@@ -54,6 +54,33 @@ function endOfName(words: readonly Word[], size: number, common: ReadonlySet<str
   return other > 0 ? other : words.length;
 }
 
+const depthAfter = (words: readonly Word[]): number => [...textOf(words)].reduce((depth, char) => depth + (char === '(' ? 1 : char === ')' ? -1 : 0), 0);
+const beforeColon = (text: string): string => keyOf(/^([^:]{2,60}):/.exec(text)?.[1] ?? '');
+
+/**
+ * A name the statblock runs on from: "Old Tom (cat, fat): Bite d4. HP 2", "Old Tom - sleeps by day". Words that other
+ * statblocks print before their colon as well ("Sample creature: Old Tom") are a label, and the name stands behind them.
+ */
+function runInName(lines: readonly HeadLine[], chosen: HeadLine, heads: ReadonlyMap<string, number>): NameAt | null {
+  let words = [...chosen.words];
+  let rows = 1;
+  // A bracket that opens on the name's line closes on the next.
+  while (depthAfter(words) > 0 && rows < 3) {
+    const next = lines.find((line) => line.flow === chosen.flow && line.row === chosen.row + rows);
+    if (!next) break;
+    words = [...words, ...next.words];
+    rows++;
+  }
+  const at = words.findIndex((word, index) => index > 0 && index <= 9 && (word.text.endsWith(':') || /^[\u2013\u2014-]$/.test(word.text)) && depthAfter(words.slice(0, index + 1)) <= 0);
+  const [name, rest] = [words.slice(0, at + 1), words.slice(at + 1)];
+  if (at < 1 || rest.length === 0) return null;
+  const place = { flow: chosen.flow, row: chosen.row, rows };
+  const prefix = textOf(name).endsWith(':') ? heads.get(`${beforeColon(textOf(words))}:`) ?? 0 : 0;
+  if (prefix >= 2) return { ...place, label: name, name: rest, rest: [] };
+  if (!/\d/.test(textOf(rest)) && styleOf(rest) === styleOf(name)) return null;
+  return { ...place, label: [], name: name.filter((word, index) => index < at || word.text.length > 1), rest };
+}
+
 function nameOf(flows: readonly Flow[], heads: ReadonlyMap<string, number>, common: ReadonlySet<string>, style?: string): NameAt | null {
   const lines = headLines(flows);
   const worded = lines.filter((line) => /\p{L}{2}/u.test(line.text));
@@ -67,6 +94,8 @@ function nameOf(flows: readonly Flow[], heads: ReadonlyMap<string, number>, comm
   const chosen = own.find((line) => styleOf(line.words) === style) ?? (sized(top.words) >= 0.6 * largest ? top : own.find((line) => sized(line.words) >= 0.97 * largest && !common.has(keyOf(line.text))) ?? top);
   const size = sized(chosen.words);
   // "Name  Old Tom   rep 5": the line's largest run is the name, the words around it are values of their own.
+  const runIn = runInName(lines, chosen, heads);
+  if (runIn) return runIn;
   const small = Math.max(0, chosen.words.findIndex((word) => word.size >= 0.75 * size && /\p{L}/u.test(word.text)));
   const words = chosen.words.slice(small);
   const end = endOfName(words, size, common);
@@ -88,7 +117,7 @@ function withoutMarks(words: readonly Word[]): readonly Word[] {
 
 export function namesOf(flows: readonly (readonly Flow[])[]): (NameAt | null)[] {
   const heads = new Map<string, number>();
-  for (const own of flows) for (const key of new Set(headLines(own).map((line) => keyOf(line.text)))) heads.set(key, (heads.get(key) ?? 0) + 1);
+  for (const own of flows) for (const key of new Set(headLines(own).flatMap((line) => [keyOf(line.text), ...(line.text.includes(':') ? [`${beforeColon(line.text)}:`] : [])]))) heads.set(key, (heads.get(key) ?? 0) + 1);
   const { common } = evidenceOf(flows);
   const guessed = flows.map((own) => nameOf(own, heads, common));
   // Most names of a kind are set alike: where one is not, the head line that is takes its place.

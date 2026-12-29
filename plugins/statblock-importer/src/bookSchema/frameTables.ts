@@ -22,7 +22,7 @@ export function gridTableAt(rows: readonly Row[], at: number, cellsOf: (row: Row
   const head = rows[at];
   if (!head) return null;
   const columns = cellsOf(head, 0.6);
-  if (columns.length < 3 || !columns.every((cell) => cell.length <= 3 && /^(\p{L}[\p{L}\d.&/#' -]*|%|[\p{L}/]+)$/u.test(text(cell)))) return null;
+  if (columns.length < 3 || !columns.every((cell) => cell.length <= 3 && /^(\(?\p{L}[\p{L}\d.&/#' -]*\)?|%|[\p{L}/]+)$/u.test(text(cell)))) return null;
   if (columns.some((cell) => cell.some((word) => /^[+\-\u2212\u2013]?\d/.test(word.text)))) return null;
   const again = columns.findIndex((cell, index) => index > 0 && text(cell) === text(columns[0] ?? []));
   const width = again > 0 ? again : columns.length;
