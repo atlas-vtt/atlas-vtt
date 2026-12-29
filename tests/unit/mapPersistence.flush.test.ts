@@ -103,9 +103,21 @@ describe('map save flushing', () => {
     await app.vault.rename(app.vault.getFileByPath(path)!, renamed);
     state.mapPath = renamed;
     await vi.advanceTimersByTimeAsync(500);
+    await storage.flush(path);
 
     expect(files.has(path)).toBe(false);
     expect(files.has(renamed)).toBe(true);
+  });
+
+  it('lets a receipt through without bringing back a map deleted while its save waited', async () => {
+    vi.useFakeTimers();
+    const { app, files } = createInMemoryApp({ files: { [path]: '{"version":4,"state":{}}' } });
+    const storage = createAtlasStorage(app, { getState: () => ({ mapPath: path }) });
+    await storage.getItem('atlas');
+    await storage.setItem('atlas', { state: { revision: 1 }, version: 4 });
+    files.delete(path);
+    await storage.flush(path);
+    expect(files.has(path)).toBe(false);
   });
 
   it('never saves a store that does not hold its map as loaded', async () => {

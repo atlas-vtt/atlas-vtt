@@ -243,8 +243,9 @@ export class NoteFieldWriter {
       const previous = this.saving.get(view);
       if (previous) saves.push(previous);
       // A closed view saved its note when it closed.
-      if (!this.touched.delete(view) || !open.has(view)) continue;
+      if (!this.touched.delete(view) || !open.has(view) || !view.file || !this.app.vault.getFileByPath(view.file.path)) continue;
       const save = (previous ? previous.then(() => view.save()) : view.save()).catch((error: unknown) => {
+        if (!view.file || !this.app.vault.getFileByPath(view.file.path)) return;
         this.touched.add(view);
         throw error;
       }).finally(() => {

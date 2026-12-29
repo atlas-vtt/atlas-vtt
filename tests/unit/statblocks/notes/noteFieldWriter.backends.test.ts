@@ -175,6 +175,16 @@ describe('NoteFieldWriter flushing, undo and echoes', () => {
     expect(harness.files.get(NOTE)).toContain('hp: 15');
   });
 
+  it('lets a receipt through without bringing back a note deleted after a failed save', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    view.save.mockRejectedValueOnce(new Error('disk full'));
+    await expect(writer.flush(NOTE, true)).rejects.toThrow('disk full');
+    harness.files.delete(NOTE);
+    await writer.flush(NOTE, true);
+    expect(harness.files.has(NOTE)).toBe(false);
+  });
+
   it('flushAll writes pending disk writes without waiting out the window', async () => {
     const outcome = writer.write(NOTE, [hp(14, 15)]);
 

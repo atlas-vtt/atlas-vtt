@@ -89,7 +89,13 @@ export class SceneFileWriter<V> {
       }
       this.pendingWrites.clear();
     }
-    if (required !== undefined && this.unwritten.has(required)) throw new Error('The scene could not be saved.');
+    if (required === undefined || !this.unwritten.has(required)) return;
+    // A missing file still needs its first save only while the store holds that new map.
+    if (this.app.vault.getAbstractFileByPath(getDataFilePath(required)) || (!this.seenOnDisk.has(required) && this.isBoundTo(required))) {
+      throw new Error('The scene could not be saved.');
+    }
+    this.unwritten.delete(required);
+    if (this.retry?.path === required) this.retry = null;
   }
 
   private nextGeneration(path: string): number {
