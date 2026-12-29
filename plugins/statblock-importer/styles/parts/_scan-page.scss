@@ -344,10 +344,12 @@ $box-art-ring: 2px;
       z-index: 2;
       display: grid;
       place-items: center;
+      border-color: color-mix(in oklch, var(--interactive-accent) 60%, transparent);
       background: none;
-      opacity: 0.8;
 
       .btn {
+        background: var(--background-primary);
+        box-shadow: $shadow-sm;
         pointer-events: auto;
       }
     }

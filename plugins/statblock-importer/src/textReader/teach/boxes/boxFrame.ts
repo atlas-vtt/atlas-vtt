@@ -79,13 +79,20 @@ function framesUnder(book: BoxBook, part: BoxPart, free: Free): BoxPart[] {
 /** A statblock in its frame, and the places outside it the reader takes it to go on at. */
 type Framed = BoxedStatblock & Pick<Candidate, 'offers'>;
 
+/** A first line larger than the next by this much is the title of what stands under it, whatever words it says. */
+const TITLE = 1.1;
+
+function isTitled([first, second]: readonly BookLine[]): boolean {
+  return first !== undefined && second !== undefined && first.size > TITLE * second.size;
+}
+
 /**
  * The name or the stats a statblock seems to have outside its frame, where the frame lacks them (`headOf`, `runOn`). The
  * user drew the box without those: they are offered, and never taken by themselves.
  */
 function offersOf(book: BoxBook, frame: BoxedStatblock, free: Free): OfferedPart[] {
   const own = frame.parts.flatMap((part) => linesInside(pageLines(book.lines, part.page), { parts: [part] })).filter(free);
-  const head = headOf(book, own);
+  const head = isTitled(own) ? [] : headOf(book, own);
   const name = [...head, ...own].find((line) => mayName(book, line));
   const more = name && !complete(book, name, [...head, ...own]) ? runOn(book, name, [...head, ...own]) : [];
   if (![...head, ...more].every((line) => free(line) && !own.includes(line))) return [];
