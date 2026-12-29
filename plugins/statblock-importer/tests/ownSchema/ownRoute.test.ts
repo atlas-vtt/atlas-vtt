@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { parseTemplate } from '../../../../src/app/statblocks/format/parseTemplate';
+import { parseTemplate } from '../../src/atlasModel/statblocks/format/parseTemplate';
 import type { StatblockTemplate } from '../../src/atlasModel/statblocks/model/templateTypes';
 import { asAtlasFile } from '../../src/ownSchema/tokenFields';
 import { fiveEBook, layoutDBook, proseBook } from '../scanJob/textBooks';
