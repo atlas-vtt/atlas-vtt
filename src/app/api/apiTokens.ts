@@ -27,6 +27,7 @@ interface TokenInput {
   statblockPath?: string;
   tags?: readonly string[];
   look?: LookInput;
+  playerCharacter?: true;
 }
 
 /** A note's vault path: inside the vault, ending in `.md` after a name. */
@@ -45,11 +46,12 @@ function readTokenInput(app: App, value: unknown): TokenInput {
   const statblock: unknown = Reflect.get(value, 'statblockPath');
   if (!collectionId) throw apiError(CREATE, NO_COLLECTION);
   if (!name) throw apiError(CREATE, 'the token has no name.');
+  const playerCharacter = Reflect.get(value, 'playerCharacter') === true;
   const art = readArt(CREATE, Reflect.get(value, 'image'), name);
   const tags = readTags(CREATE, Reflect.get(value, 'tags'));
   const look: unknown = Reflect.get(value, 'look');
   return {
-    collectionId, name, art, ...(tags && { tags }), ...(statblock !== undefined && { statblockPath: readStatblockPath(CREATE, statblock) }),
+    collectionId, name, art, ...(tags && { tags }), ...(statblock !== undefined && { statblockPath: readStatblockPath(CREATE, statblock) }), ...(playerCharacter && { playerCharacter: true }),
     ...(look !== undefined && { look: readLookInput(app, CREATE, look) }),
   };
 }
@@ -60,6 +62,7 @@ function readTokenChange(app: App, value: unknown): { record: TokenRecordChange;
   const name: unknown = Reflect.get(value, 'name');
   const image: unknown = Reflect.get(value, 'image');
   const statblock: unknown = Reflect.get(value, 'statblockPath');
+  const playerCharacter: unknown = Reflect.get(value, 'playerCharacter');
   const record: TokenRecordChange = {};
   if (name !== undefined) {
     const read = nonEmpty(name);
@@ -67,11 +70,12 @@ function readTokenChange(app: App, value: unknown): { record: TokenRecordChange;
     record.name = read;
   }
   if (statblock !== undefined) record.statblockPath = readStatblockPath(UPDATE, statblock);
+  if (playerCharacter !== undefined) record.playerCharacter = playerCharacter as true;
   const art = image === undefined ? null : readArt(UPDATE, image, record.name ?? 'token');
   const tags = readTags(UPDATE, Reflect.get(value, 'tags'));
   const lookValue: unknown = Reflect.get(value, 'look');
   const look = lookValue === undefined || lookValue === null ? lookValue : readLookInput(app, UPDATE, lookValue);
-  if (!art && !tags && look === undefined && Object.keys(record).length === 0) throw apiError(UPDATE, 'the change names no name, image, statblockPath, tags or look.');
+  if (!art && !tags && look === undefined && Object.keys(record).length === 0) throw apiError(UPDATE, 'the change names no name, image, playerCharacter, statblockPath, tags or look.');
   return { record, art, tags, look };
 }
 
@@ -113,7 +117,7 @@ export async function createToken(app: App, running: Running, value: unknown): P
       await stillRunning(running, requireCollection('libraryTokens.create', assets, token.collectionId));
       return saveConvertedToken(app, assets, {
         name: token.name, showRing: ringSwitch(look, true), tags: token.tags ? await stillRunning(running, registeredTags(assets, token.collectionId, 'tokens', token.tags)) : [], collection: token.collectionId,
-        ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }), ...(look && { look }),
+        ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }), ...(look && { look }), ...(token.playerCharacter && { playerCharacter: true }),
       }, converted);
     }));
     assetsChanged(app);
