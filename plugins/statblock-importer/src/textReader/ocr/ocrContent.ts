@@ -73,17 +73,19 @@ function runsOf(line: OcrTextLine, styles: OcrStyles): Typed[][] {
  * one ends a run that a word of the same line follows, as a PDF's text has it: without it, two runs
  * of capitals in different sizes would be joined as small capitals into one word.
  */
-function glyphQuads(run: readonly Typed[], quads: number[], following: OcrTextWord | undefined): string {
+function glyphQuads(run: readonly Typed[], quads: number[], unsure: Set<number>, following: OcrTextWord | undefined): string {
   let text = '';
   run.forEach(({ word }, index) => {
     const [x0, y0, x1, y1] = word.box;
     const chars = [...word.text];
     const width = (x1 - x0) / Math.max(1, chars.length);
+    const from = quads.length / 8;
     chars.forEach((char, at) => {
       quads.push(x0 + at * width, y0, x0 + (at + 1) * width, y0, x0 + at * width, y1, x0 + (at + 1) * width, y1);
       // A character outside the BMP takes two UTF-16 units, each with a glyph.
       if (char.length > 1) quads.push(x0 + at * width, y0, x0 + (at + 1) * width, y0, x0 + at * width, y1, x0 + (at + 1) * width, y1);
     });
+    if (word.unsure) for (let glyph = from; glyph < quads.length / 8; glyph++) unsure.add(glyph);
     text += word.text;
     const next = run[index + 1]?.word ?? (index === run.length - 1 ? following : undefined);
     if (next) {
@@ -96,6 +98,7 @@ function glyphQuads(run: readonly Typed[], quads: number[], following: OcrTextWo
 
 export function ocrContent(content: PageContent, page: OcrTextPage, styles: OcrStyles): PageContent {
   const quads: number[] = [];
+  const unsure = new Set<number>();
   const spans: RawSpan[] = [];
   page.lines.forEach((line, lineIndex) => {
     const runs = runsOf(line, styles);
@@ -104,10 +107,10 @@ export function ocrContent(content: PageContent, page: OcrTextPage, styles: OcrS
       if (!first) return;
       const following = runs[runIndex + 1]?.[0]?.word;
       const charStart = quads.length / 8;
-      const text = glyphQuads(run, quads, following);
+      const text = glyphQuads(run, quads, unsure, following);
       const bbox: Rect = unionAll(run.map(({ word }) => word.box)) ?? first.word.box;
       spans.push({ text, bbox, font: (first.bold ? 1 : 0) + (first.italic ? 2 : 0), size: first.size, color: 0, charStart, origin: [first.word.box[0], line.baseline], block: 0, line: lineIndex, invisible: false });
     });
   });
-  return { ...content, fonts: FONTS, spans, quads: Float32Array.from(quads), unmapped: [] };
+  return { ...content, fonts: FONTS, spans, quads: Float32Array.from(quads), unmapped: [], ...(unsure.size > 0 ? { unsure } : {}) };
 }

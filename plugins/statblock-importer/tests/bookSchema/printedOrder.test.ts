@@ -7,7 +7,7 @@ import { tokensOf } from '../../src/bookSchema/tokenValues';
 
 /** A statblock as it was read, in short: `Label: value`, `# HEADING`, `* Name: text` for an entry, anything else a line of text. */
 function read(name: string, ...lines: readonly string[]): SchemaBlock {
-  const item = (kind: ItemKind, property: string, label: string | null, value: string, heading: string | null = null): SchemaItem => ({ kind, property, label, value, parts: [], heading, doubt: null, places: [] });
+  const item = (kind: ItemKind, property: string, label: string | null, value: string, heading: string | null = null): SchemaItem => ({ kind, property, label, value, parts: [], heading, doubt: null, places: [], numbers: [] });
   let [anchor, nth, heading] = ['name', 0, null as string | null];
   const items = lines.map((line): SchemaItem => {
     const [, mark = '', label = '', value = ''] = /^(\* )?([^:]+): ?(.*)$/.exec(line) ?? [];

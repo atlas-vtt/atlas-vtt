@@ -187,7 +187,7 @@ export function scoreBook(book: ScoredBook, frames: readonly (Frame | undefined)
     score.notes.push(...invented.map((cell) => [book.hash, truth.id, cell.key, 'INVENTED', '', `${cell.own ?? ''} ${cell.value}`.slice(0, 140)].join('\t')));
     const squashed = tight(lines.flat().join(''));
     const around = own ? sheetWords(own.statblock).filter((word) => squashed.includes(tight(word))) : [];
-    const loss = lossOf(lines, { items: [...cells, ...around.map((label) => ({ key: '', label, own: null, value: '', column: false }))].map((cell, index) => ({ kind: 'value', property: cell.key, label: `${cells[index - 1]?.key === cell.key ? '' : cell.label} ${cell.column ? '' : cell.own ?? ''}`, value: cell.value, parts: [], heading: null, doubt: null, places: [] })) });
+    const loss = lossOf(lines, { items: [...cells, ...around.map((label) => ({ key: '', label, own: null, value: '', column: false }))].map((cell, index) => ({ kind: 'value', property: cell.key, label: `${cells[index - 1]?.key === cell.key ? '' : cell.label} ${cell.column ? '' : cell.own ?? ''}`, value: cell.value, parts: [], heading: null, doubt: null, places: [], numbers: [] })) });
     for (const key of ['printed', 'lost', 'twice', 'neighbours', 'kept'] as const) score[key] += loss[key];
   });
   score.sameKey = [...keysOfTruth.values()].reduce((sum, seen) => sum + Math.max(...seen.values()), 0);

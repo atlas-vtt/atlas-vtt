@@ -1,10 +1,10 @@
-import { keyOf, printedText, textOf } from './printedLines';
+import { cellsOf, keyOf, printedText, textOf } from './printedLines';
 import type { Word } from './frameWords';
 import { labelKeys } from './labelKeys';
 import { placesOf } from './printedPlaces';
 import type { Draft } from './drafts';
 import type { SchemaItem } from './schemaTypes';
-import { isSign } from './printedNumber';
+import { isSign, numbersIn } from './printedNumber';
 import { isTokenLine } from './tokenValues';
 
 /** The drafts of a kind's statblocks as items, each under its property: a label's own name, an entry's heading, a line's place after the last label or heading. */
@@ -35,7 +35,8 @@ function misread(words: readonly Word[]): string | null {
 }
 
 export function itemOf({ kind, property, label = null, value, heading = null, doubt = null, table, parts = [], words, sure }: ItemFacts): SchemaItem {
-  return { kind, property, label, value, parts, heading, ...(table === undefined ? {} : { table }), doubt: misread(words) ?? (sure ? null : doubt), places: placesOf(words), ...(sure ? { sure } : {}) };
+  return { kind, property, label, value, parts, heading, ...(table === undefined ? {} : { table }), doubt: misread(words) ?? (sure ? null : doubt), places: placesOf(words), // A dash alone in a cell is no sign of the next cell's number.
+    numbers: cellsOf(words).flatMap((cell) => numbersIn(textOf(cell))), ...(sure ? { sure } : {}) };
 }
 
 /** What a line the user wants as printed goes by: it is a line of its own place, never a field its siblings share. */

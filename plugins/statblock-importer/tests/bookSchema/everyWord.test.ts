@@ -31,7 +31,7 @@ describe('the words of a frame', () => {
 });
 
 describe('the sheet', () => {
-  const item = (facts: Partial<SchemaItem> & Pick<SchemaItem, 'kind' | 'property' | 'value'>): SchemaItem => ({ label: null, parts: [], heading: null, doubt: null, places: [], ...facts });
+  const item = (facts: Partial<SchemaItem> & Pick<SchemaItem, 'kind' | 'property' | 'value'>): SchemaItem => ({ label: null, parts: [], heading: null, doubt: null, places: [], numbers: [], ...facts });
   const block = (...items: readonly SchemaItem[]): SchemaBlock => ({ items: [item({ kind: 'name', property: 'name', value: 'Marsh Hound' }), ...items] });
   const table = (...lines: readonly [string, string][]): SchemaBlock => block(
     item({ kind: 'heading', property: 'columns:score', table: 'score', label: 'Score', value: 'Mod Save Mod Save' }),

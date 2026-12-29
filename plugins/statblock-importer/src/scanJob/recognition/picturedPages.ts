@@ -113,6 +113,8 @@ export class PicturedPages {
         pageWidth: (page) => pages.pageSize(page).width,
         draw: (page, width) => pages.renderGray(page, width),
         recogniser: recogniser.reader,
+        // The letters of a page's glyphs are told by how often each is read: no number is taken from it.
+        checksNumbers: (page) => this.isPicture(page),
         pagesInFlight: Math.min(recogniser.size, missing.length),
         done: new Set(others),
         signal,

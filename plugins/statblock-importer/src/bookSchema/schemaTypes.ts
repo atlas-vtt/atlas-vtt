@@ -37,6 +37,8 @@ export interface SchemaItem {
   readonly sure?: boolean;
   /** Where its words stand, label and value, page by page. */
   readonly places: readonly PrintedPlace[];
+  /** Every number its words print, sign included, for what is written of it to be held against. */
+  readonly numbers: readonly string[];
 }
 
 export interface SchemaBlock {

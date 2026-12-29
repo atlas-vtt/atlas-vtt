@@ -74,6 +74,11 @@ export function typedNumber(text: string): string {
   return number !== '' && at !== null && at + number.length === said.length ? said.replace(/\s/g, '') : said;
 }
 
+const EACH = new RegExp(`[${SIGNS}]?\\s?\\d+`, 'g');
+
+/** Every number of a text in its order with the sign right before it, any dash for a minus. */
+export const numbersIn = (text: string): string[] => (text.match(EACH) ?? []).map((number) => number.replace(/\s/g, '').replace(/^[^+\d]/, '-'));
+
 /** A sign alone, as a line prints it apart from its number. */
 export const isSign = (text: string): boolean => new RegExp(`^[${SIGNS}]$`).test(text);
 export const isDice = (text: string): boolean => new RegExp(`^${DICE}$`, 'i').test(text);
