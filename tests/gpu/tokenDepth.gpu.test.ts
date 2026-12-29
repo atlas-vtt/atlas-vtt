@@ -217,6 +217,21 @@ describe('a token drawn with depth', () => {
     expect(pixel(85, 0)[0]).toBeGreaterThan(90);
   });
 
+  it('lights a round body smoothly, without the grid its heights are kept on', async () => {
+    start();
+    looks.files.set('disc.png', picture(256, 256, (context) => {
+      context.fillStyle = '#808080';
+      context.beginPath();
+      context.arc(128, 128, 100, 0, Math.PI * 2);
+      context.fill();
+    }));
+    await token('round', look({ over: null, art: { picture: { kind: 'vault', path: 'disc.png' }, scale: 1.4, x: 0, y: 0 } }));
+    const pixel = shownAt(500, 400);
+    const row = Array.from({ length: 71 }, (_, i) => pixel(i - 35, i - 35)[1]);
+    expect(Math.max(...row) - Math.min(...row)).toBeGreaterThan(6);
+    for (let i = 1; i < row.length; i++) expect(Math.abs(row[i]! - row[i - 1]!)).toBeLessThanOrEqual(2);
+  });
+
   it('lets go of all it held', async () => {
     start();
     const held = composedPictureCount();

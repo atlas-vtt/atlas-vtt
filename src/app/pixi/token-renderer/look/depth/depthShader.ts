@@ -81,7 +81,7 @@ uniform vec4 uColor;
 
 const float LOW = ${glsl(RELIEF.low)};
 const float HIGH = ${glsl(RELIEF.high)};
-const float FLOOR = -0.30;
+const float FLOOR = -0.21;
 const float WALL = 0.10;
 /** Without a ring the figure stands on the map: its heights begin a little over it. */
 const float STAND = 0.26;
@@ -112,8 +112,10 @@ float past(vec2 p, float inner, float outer) {
   return smoothstep(inner, outer, away);
 }
 
+float bodyAt(vec2 p) { return textureLod(uBody, clamp(within(uArtBox, p), 0.0, 1.0), 0.0).r * uThick; }
+
 float heightAt(vec2 p) {
-  float body = textureLod(uBody, clamp(within(uArtBox, p), 0.0, 1.0), 0.0).r * uThick;
+  float body = bodyAt(p);
   if (uHas.x < 0.5) return STAND * (0.35 + body);
   float middle = 0.25 + 0.5 * uArc.y / 360.0;
   float lean = uArc.y > 0.0 ? mix(middle, 1.0 - past(p, -12.0, 50.0), smoothstep(0.1, 0.95, length(p))) : 0.0;
@@ -157,17 +159,16 @@ void main() {
   vec2 p = vAt - heightAt(vAt) * vLean;
   p = vAt - heightAt(p) * vLean;
   p = vAt - heightAt(p) * vLean;
-  float z = heightAt(p);
-  p = vAt - z * vLean;
+  p = vAt - heightAt(p) * vLean;
 
   vec2 uv = within(uArtBox, p);
   vec4 art = texture(uArt, uv) * inside(uv, pixel / uArtBox.zw);
-  // Lit by the bend of the sheet, and finely by the art's own light and dark, as ink and paint catch it.
-  vec2 along = inverse(mat2(dx, dy)) * vFall;
-  float bend = dFdx(z) * along.x + dFdy(z) * along.y;
+  // Lit by the bend of the body, read over more than a cell of its heights or their grid would show, and finely by the art's own light and dark.
+  float reach = 0.03 * max(uArtBox.z, uArtBox.w);
+  float bend = (bodyAt(p + vFall * reach) - bodyAt(p - vFall * reach)) * BODY * (HIGH - LOW) / (2.0 * reach);
   vec2 lit = vFall * 0.012 / uArtBox.zw;
   float grain = toneAt(uv + lit) - toneAt(uv - lit);
-  art.rgb = min(art.rgb * (1.0 + clamp(bend * 0.34, -0.12, 0.14) + clamp(grain * 0.55, -0.10, 0.16)), vec3(art.a));
+  art.rgb = min(art.rgb * (1.0 + clamp(bend * 0.45, -0.12, 0.14) + clamp(grain * 0.55, -0.10, 0.16)), vec3(art.a));
 
   float hole = uOpening.z > 0.0
     ? 1.0 - smoothstep(-pixel, pixel, length(vAt - uOpening.xy) - uOpening.z)
