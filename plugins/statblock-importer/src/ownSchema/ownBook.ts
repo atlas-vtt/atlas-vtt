@@ -15,6 +15,7 @@ import type { ReadStatblock } from '../scanJob/scanJobTypes';
 import { boxedId, withHeldBoxes } from '../textReader/teach/heldStatblocks';
 import { saidAlike, type BookCorrection } from './bookCorrection';
 import type { OwnReading } from './bookSchemaRecord';
+import { isCutShort } from './cutShort';
 import { readBySchema } from './readBySchema';
 import { withWholeLines } from './wholeLines';
 
@@ -48,7 +49,8 @@ function foundFrames({ laidOut: { lines, detection } }: TeachingBook): BoxedStat
 
 function readFrames(book: TeachingBook, frames: readonly BoxedStatblock[], own: OwnReading, corrections: readonly FrameCorrection[] = []): LayoutRead {
   const { schema, statblocks } = readBySchema(book.laidOut.lines, frames, glyphsOf(book), own, corrections);
-  return { template: null, statblocks: [...statblocks], schema };
+  const short = (frame: BoxedStatblock): boolean => !frame.exact && isCutShort(book.boxes, frame, frames.filter((other) => other !== frame));
+  return { template: null, statblocks: statblocks.map((statblock, at) => (frames[at] && short(frames[at]) ? { ...statblock, doubts: [plainDoubt('box-short'), ...statblock.doubts] } : statblock)), schema };
 }
 
 /** The Book's first reading, of no statblock where detection finds none; `null` for a scanned Book then, whose reading is the scan reader's. */
