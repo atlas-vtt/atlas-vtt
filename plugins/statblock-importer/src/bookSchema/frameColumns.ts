@@ -48,14 +48,14 @@ function tableIn(rows: readonly Row[], known: Recurring): Found | null {
   return null;
 }
 
-/** A column of labels with their values beside them; a line without a label goes on with the value above it. */
+/** A column of labels with their values beside them; a line without a label goes on with the value above it, and what stands over the first value is no label. */
 function labelColumn(rows: readonly Row[], middle: number): Flow[] {
   const cells: { label: Word[]; value: Word[]; sure: boolean }[] = [];
   const loose: Row[] = [];
   for (const row of rows) {
     const [label, value] = [row.words.filter((word) => word.x0 < middle), row.words.filter((word) => word.x0 >= middle)];
     const last = cells.at(-1);
-    if (label.length > 0) cells.push({ label, value, sure: true });
+    if (label.length > 0 && (value.length > 0 || last)) cells.push({ label, value, sure: true });
     else if (last) last.value.push(...value);
     else loose.push(row);
   }

@@ -93,8 +93,8 @@ export function badgeTable(rows: readonly Row[], at: number): HeadedTable | null
   let length = 0;
   while (fits(length)) length++;
   const count = Math.floor(length / 2);
-  // A number over the run belongs to its first label, and tells that the labels stand under their values.
-  if (count < 2 || (!numberFirst && isNumber(rows[at - 1]))) return null;
+  // A number over the run belongs to its first label, and a label left over at its end to the last number: the labels stand under their values.
+  if (count < 2 || (!numberFirst && (isNumber(rows[at - 1]) || length % 2 === 1))) return null;
   const cells = Array.from({ length: count }, (_, index): TableCells => {
     const [upper, lower] = [rows[at + 2 * index]?.words ?? [], rows[at + 2 * index + 1]?.words ?? []];
     return numberFirst ? { label: lower, value: upper, sure: true } : { label: upper, value: lower, sure: true };

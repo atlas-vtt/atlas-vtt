@@ -77,7 +77,7 @@ class FlowReader {
     const lines = colon ? [line] : this.strings.find((each) => each[0] === line) ?? [line];
     const whole = lines.flatMap(wordsOf);
     const wrapped = lines.length > 1 ? statString(whole, false, openers, fresh) : null;
-    const parts = wrapped ?? (list ? null : statString(wordsOf(line), this.string && runsOn, openers, fresh));
+    const parts = wrapped ?? (list ? null : statString(wordsOf(line), this.string && runsOn && !colon, openers, fresh));
     this.string = parts !== null && /[,;\d]$/.test(lineText(line));
     if (!parts) return 0;
     for (const part of parts) this.addPart(wrapped ? whole : wordsOf(line), part);
