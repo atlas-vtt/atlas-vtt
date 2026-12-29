@@ -17,3 +17,9 @@ export function withSigns(fields: Readonly<Record<string, FieldValue>>, template
   if (tables.length === 0) return fields;
   return { ...fields, ...Object.fromEntries(tables.map((key) => [key, (fields[key] as FieldValue[]).map(signed)])) };
 }
+
+/** A line that is a number in most statblocks and more than one in some holds text: Atlas would say of those that they are no number. */
+export function withFittingTypes(template: StatblockTemplate, statblocks: readonly Readonly<Record<string, FieldValue>>[]): StatblockTemplate {
+  const texts = new Set(statblocks.flatMap((fields) => Object.entries(fields).filter(([, value]) => typeof value === 'string').map(([key]) => key)));
+  return { ...template, fields: template.fields.map((field) => (field.type === 'number' && texts.has(field.key) ? { ...field, type: 'text' } : field)) };
+}

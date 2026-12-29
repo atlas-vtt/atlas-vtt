@@ -6,7 +6,6 @@ import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
 import { boxesOf } from '../../../scanJob/book/ground';
 import { statblockName } from '../../../scanJob/scanJobTypes';
 import { Dialog } from '../../common/Dialog';
-import { LabelTooltip } from '../../common/primitives';
 import { PrintPiece } from './PrintPiece';
 
 /** Enlarged, a point of the page is this many CSS pixels, as far as the dialog has room. */
@@ -31,17 +30,14 @@ export function PrintedStatblock({ statblock }: { statblock: DraftStatblock }): 
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const enlarge = t('print.enlarge');
   const widest = Math.max(1, ...boxesOf(statblock).parts.map((part) => rectWidth(part.rect)));
   return (
     <section className="asi-print" aria-label={t('print.title')}>
       <h4 className="asi-print__title">{t('print.title')}</h4>
-      <LabelTooltip label={enlarge}>
-        <button ref={host} type="button" className="asi-print__pages" aria-label={enlarge} onClick={() => setOpen(true)}>
-          <Parts statblock={statblock} widthOf={(points) => (width * points) / widest} />
-          <span className="asi-print__enlarge" aria-hidden="true"><Maximize2 /></span>
-        </button>
-      </LabelTooltip>
+      <button ref={host} type="button" className="asi-print__pages" aria-label={t('print.enlarge')} onClick={() => setOpen(true)}>
+        <Parts statblock={statblock} widthOf={(points) => (width * points) / widest} />
+        <span className="asi-print__enlarge" aria-hidden="true"><Maximize2 /></span>
+      </button>
       <Dialog open={open} className="asi-print-dialog" title={statblockName(statblock) ?? t('scan.unnamed')} icon={FileText} closeOnBackdrop onClose={() => setOpen(false)}>
         <div className="asi-print-dialog__pages">
           <Parts statblock={statblock} widthOf={(points) => Math.min(DIALOG_WIDTH, points * ENLARGED)} />

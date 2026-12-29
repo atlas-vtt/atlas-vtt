@@ -13,7 +13,7 @@ import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
 import type { BookSchema, OwnReading } from './bookSchemaRecord';
 import { writtenAlike } from './doubledFrames';
 import { openTokens, printDoubts } from './printDoubts';
-import { withSigns } from './scoreSigns';
+import { withFittingTypes, withSigns } from './fittingValues';
 import { steadyRandom, withStableIds } from './stableTemplates';
 import { printedKeys, TOKEN_FIELDS, tokenNumbers, withTokenFields } from './tokenFields';
 
@@ -80,7 +80,8 @@ export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedS
   const { blocks, tokens } = readSchema(lines, frames, glyphs, corrections);
   const made = madeOf(own, blocks);
   const tokensOf = (kind: number): TokenValues[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [tokens[at] ?? {}] : []));
-  const templates = withStableIds(own.name, made.templates.map((template, kind) => withTokenFields(template, tokensOf(kind), made.keys, own.labels)), own.schema?.templates ?? []);
+  const valuesOf = (kind: number): Readonly<Record<string, FieldValue>>[] => made.statblocks.flatMap((statblock) => (statblock.template === kind ? [statblock.fields] : []));
+  const templates = withStableIds(own.name, made.templates.map((template, kind) => withTokenFields(withFittingTypes(template, valuesOf(kind)), tokensOf(kind), made.keys, own.labels)), own.schema?.templates ?? []);
   const statblocks = frames.map((frame, at): ReadStatblock => {
     const place = framed(frame) ?? { page: 0, rect: [0, 0, 0, 0] };
     const written = made.statblocks[at];

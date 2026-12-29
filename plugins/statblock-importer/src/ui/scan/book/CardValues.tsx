@@ -7,6 +7,7 @@ import { doubtMarks, shownDoubts } from '../../../scanJob/book/doubts';
 import type { FieldMark } from '../../../atlas/atlasLibrary';
 import { fieldsOf } from '../../../scanJob/book/fieldChanges';
 import { doubtText } from '../../../scanJob/doubt';
+import { sheetPart, tokenPart } from '../../../ownSchema/tokenFields';
 import { useAtlas, usePageCount } from '../../panel/PanelContext';
 import { shownPages } from '../../read/pageView';
 import { useExtraction, useExtractionState, useOwnPrint } from '../useExtraction';
@@ -46,6 +47,8 @@ export function CardValues({ statblock, fields, art }: CardValuesProps): React.J
   const own = statblock.templateId;
   const template = useMemo(() => (book ? sheetTemplate({ templateId: own }, book, kinds, saved) : null), [own, book, kinds, saved]);
   const ownPrint = useOwnPrint();
+  // The token's numbers stand over the sheet (`TokenLine`), which would list them as values of no line of its own.
+  const shownValues = useMemo(() => (ownPrint ? sheetPart(statblock.fields) : statblock.fields), [ownPrint, statblock.fields]);
   const listed = useMemo(() => listedFields(fields, statblock.fields, statblock.read), [fields, statblock.fields, statblock.read]);
   const { viewer, dispatch } = useBookView();
   const pageCount = usePageCount();
@@ -78,8 +81,8 @@ export function CardValues({ statblock, fields, art }: CardValuesProps): React.J
     <AtlasSheet
       mount={sheet}
       template={template}
-      values={statblock.fields}
-      onChange={(values) => actions.edited(statblock, fieldsOf(values))}
+      values={shownValues}
+      onChange={(values) => actions.edited(statblock, ownPrint ? { ...fieldsOf(values), ...tokenPart(statblock.fields) } : fieldsOf(values))}
       art={art}
       marks={marks}
       onAccept={onAccept}

@@ -17,9 +17,6 @@ export const TOKEN_LABELS: Readonly<Record<NumberedRole, MessageKey>> = { 'hit-p
 /** The print beside a number: as high as its field allows, and as wide as the row has room. */
 const PRINT_HEIGHT = 22;
 const PRINT_WIDTH = 150;
-/** Points of the page around the words, so their ink is whole. */
-const ROOM = 1.5;
-
 interface Piece { readonly page: number; readonly rect: Rect }
 
 /** The printed line the number was read from: the first of its lines, on whichever page. */
@@ -28,7 +25,8 @@ function pieceOf(statblock: DraftStatblock, key: string): Piece | null {
     const [first, ...rest] = regionOf(statblock, key, page) ?? [];
     if (!first) continue;
     const rect = unionAll([first, ...rest.filter((each) => each[1] < first[3] && each[3] > first[1])]) ?? first;
-    return { page, rect: [rect[0] - ROOM, rect[1] - ROOM, rect[2] + ROOM, rect[3] + ROOM] };
+    // A line's box begins at the feet of the line above.
+    return { page, rect: [rect[0], rect[1] + 1, rect[2], rect[3]] };
   }
   return null;
 }
@@ -48,11 +46,11 @@ function TokenRow({ statblock, role, field, actions }: { statblock: DraftStatblo
     if (text.trim() !== held) actions.typed(statblock, field, text);
   };
   return (
-    <div className="asi-token-row" onPointerEnter={() => dispatch({ type: 'hoverField', statblockId: statblock.id, key: field })} onPointerLeave={() => dispatch({ type: 'hoverField', statblockId: statblock.id, key: null })}>
-      <label className="asi-token-row__label" htmlFor={id}>{label}</label>
+    <div className="asi-number-row" onPointerEnter={() => dispatch({ type: 'hoverField', statblockId: statblock.id, key: field })} onPointerLeave={() => dispatch({ type: 'hoverField', statblockId: statblock.id, key: null })}>
+      <label className="asi-number-row__label" htmlFor={id}>{label}</label>
       <input
         id={id}
-        className="asi-token-row__value"
+        className="asi-number-row__value"
         value={text}
         placeholder="–"
         autoComplete="off"
@@ -63,16 +61,16 @@ function TokenRow({ statblock, role, field, actions }: { statblock: DraftStatblo
           else if (event.key === 'Escape') setText(held);
         }}
       />
-      <span className="asi-token-row__print">
+      <span className="asi-number-row__print">
         {piece && <PrintPiece page={piece.page} rect={piece.rect} width={Math.min(PRINT_WIDTH, (PRINT_HEIGHT * rectWidth(piece.rect)) / Math.max(1, rectHeight(piece.rect)))} label={t('print.title')} />}
         {doubt && (
           <LabelTooltip label={doubtText(doubt)}>
-            <span className="asi-token-row__doubt" role="img" aria-label={doubtText(doubt)}><TriangleAlert aria-hidden /></span>
+            <span className="asi-number-row__doubt" role="img" aria-label={doubtText(doubt)}><TriangleAlert aria-hidden /></span>
           </LabelTooltip>
         )}
       </span>
       <LabelTooltip label={point}>
-        <Button type="button" variant="ghost" size="icon" className="asi-token-row__point" aria-label={`${point}: ${label}`} aria-pressed={armed} onClick={() => dispatch(armed ? { type: 'cancel' } : { type: 'point', statblockId: statblock.id, key: field, turn: piece?.page ?? statblock.page })}>
+        <Button type="button" variant="ghost" size="icon" className="asi-number-row__point" aria-label={`${point}: ${label}`} aria-pressed={armed} onClick={() => dispatch(armed ? { type: 'cancel' } : { type: 'point', statblockId: statblock.id, key: field, turn: piece?.page ?? statblock.page })}>
           <Crosshair aria-hidden />
         </Button>
       </LabelTooltip>
@@ -88,8 +86,8 @@ function TokenRow({ statblock, role, field, actions }: { statblock: DraftStatblo
 export function TokenLine({ statblock, actions }: { statblock: DraftStatblock; actions: OwnActions }): React.JSX.Element {
   const title = useId();
   return (
-    <section className="asi-token-line" aria-labelledby={title}>
-      <h4 id={title} className="asi-token-line__title">{t('token.title')}</h4>
+    <section className="asi-numbers" aria-labelledby={title}>
+      <h4 id={title} className="asi-numbers__title">{t('token.title')}</h4>
       {TOKEN_FIELDS.map(({ role, key }) => <TokenRow key={key} statblock={statblock} role={role} field={key} actions={actions} />)}
     </section>
   );

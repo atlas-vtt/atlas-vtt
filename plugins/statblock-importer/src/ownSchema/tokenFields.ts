@@ -1,5 +1,5 @@
 import type { FieldMeaning, FieldValue, StatblockTemplate, TemplateBlock, TemplateField } from '../atlasModel/statblocks/model/templateTypes';
-import { flattenReadingOrder } from '../atlasModel/statblocks/model/treeQueries';
+import { boundField, flattenReadingOrder } from '../atlasModel/statblocks/model/treeQueries';
 import type { TokenRole, TokenValues } from '../bookSchema/schemaTypes';
 import type { KeptKeys } from '../bookSchema/templateKeys';
 import { fieldTypeOf } from '../scanJob/templateDraft';
@@ -80,15 +80,37 @@ export function withTokenFields(template: StatblockTemplate, tokens: readonly To
 /** The parts of a card's header Atlas offers that this Book has no line for: they would ask to be filled in. */
 const UNPRINTED = ['level', 'type', 'description'] as const;
 
+/** A line the Book does not print in a statblock is no gap to be filled in: it is drawn where the statblock has it. A token's number left open asks for itself. */
+function asPrinted(blocks: readonly TemplateBlock[]): TemplateBlock[] {
+  return blocks.map((block): TemplateBlock => {
+    if (block.id === TOKEN_LINE) return block;
+    if (block.type === 'section' || block.type === 'row' || block.type === 'tabs') return { ...block, blocks: asPrinted(block.blocks) };
+    const field = block.type === 'title' || block.type === 'image' ? undefined : boundField(block);
+    return field === undefined || block.showWhen ? block : { ...block, showWhen: { field, is: 'present' } };
+  });
+}
+
+/** The template as a file with `hidden` parts of the header; a printed table has its rows and columns, and none are added to it. */
+function asFile(template: StatblockTemplate, hidden: readonly string[], blocks: readonly TemplateBlock[]): Readonly<Record<string, unknown>> {
+  const fields = template.fields.map((field) => (field.type === 'scores' ? { ...field, addRows: false, addColumns: false } : field));
+  return { ...template, header: { hidden }, fields, layout: { ...template.layout, blocks: asPrinted(blocks) } };
+}
+
 /** The template as its file holds it, for Atlas to draw. */
 export function asAtlasFile(template: StatblockTemplate): Readonly<Record<string, unknown>> {
-  return { ...template, header: { hidden: printsRole(template, 'hit-points') ? UNPRINTED : [...UNPRINTED, 'hp'] } };
+  return asFile(template, printsRole(template, 'hit-points') ? UNPRINTED : [...UNPRINTED, 'hp'], template.layout.blocks);
 }
 
 /** The template as the strip has Atlas draw it: the token's numbers stand above the sheet, each beside its print, so the sheet leaves them out. */
 export function asSheetFile(template: StatblockTemplate): Readonly<Record<string, unknown>> {
-  return { ...template, header: { hidden: [...UNPRINTED, 'hp'] }, layout: { ...template.layout, blocks: template.layout.blocks.filter((block) => block.id !== TOKEN_LINE) } };
+  return asFile(template, [...UNPRINTED, 'hp'], template.layout.blocks.filter((block) => block.id !== TOKEN_LINE));
 }
 
 /** The statblocks of this template have a number for the role. */
 export const printsRole = (template: Pick<StatblockTemplate, 'fields'>, role: NumberedRole): boolean => template.fields.some((field) => field.key === TOKEN_FIELDS.find((each) => each.role === role)?.key);
+
+const isToken = ([key]: readonly [string, FieldValue]): boolean => roleOfKey(key) !== null;
+
+/** The values without the token's numbers, as the sheet under them takes them; `tokenPart` the numbers alone. */
+export const sheetPart = (fields: Readonly<Record<string, FieldValue>>): Readonly<Record<string, FieldValue>> => Object.fromEntries(Object.entries(fields).filter((entry) => !isToken(entry)));
+export const tokenPart = (fields: Readonly<Record<string, FieldValue>>): Readonly<Record<string, FieldValue>> => Object.fromEntries(Object.entries(fields).filter(isToken));

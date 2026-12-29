@@ -5,15 +5,17 @@
 
 /// A token's number: room for three digits and a sign, or a few dice.
 $token-value: 72px;
+/// How far beyond the frame its edges are held (`_scan-page.scss`: an edge is 12 px wide).
+$held-outside: 12px;
 
 @mixin own-print {
   .asi-importer {
-    .asi-token-line {
+    .asi-numbers {
       @include atlas-flex-col($spacing-xs);
       padding: 0 $spacing-m $spacing-m;
     }
 
-    .asi-token-line__title,
+    .asi-numbers__title,
     .asi-print__title {
       margin: 0;
       color: var(--text-muted);
@@ -23,7 +25,7 @@ $token-value: 72px;
     }
 
     // As high with a print and a doubt as without them.
-    .asi-token-row {
+    .asi-number-row {
       display: grid;
       grid-template-columns: minmax(0, 88px) $token-value minmax(0, 1fr) auto;
       align-items: center;
@@ -31,23 +33,23 @@ $token-value: 72px;
       min-height: var(--input-height);
     }
 
-    .asi-token-row__label {
+    .asi-number-row__label {
       @include atlas-truncate;
       font-size: $font-ui-small;
     }
 
-    .asi-token-row__value {
+    .asi-number-row__value {
       @include atlas-text-input;
       font-variant-numeric: tabular-nums;
     }
 
-    .asi-token-row__print {
+    .asi-number-row__print {
       @include atlas-flex-row($spacing-s);
       min-width: 0;
       overflow: hidden;
     }
 
-    .asi-token-row__doubt {
+    .asi-number-row__doubt {
       flex: none;
       display: inline-flex;
       color: var(--text-warning);
@@ -58,7 +60,7 @@ $token-value: 72px;
       }
     }
 
-    .asi-token-row__point[aria-pressed='true'] {
+    .asi-number-row__point[aria-pressed='true'] {
       @include atlas-control-on;
     }
 
@@ -130,6 +132,23 @@ $token-value: 72px;
     .asi-book-save__switch {
       @include atlas-flex-row($spacing-s);
       justify-content: space-between;
+    }
+
+    // A drag over the words begins at the first letter of a line, right inside the frame: there its edges and corners are
+    // held from outside alone.
+    .asi-book-box[data-words] {
+      .asi-frame-grips__edge {
+        &[data-edge='n'] { top: -$held-outside; }
+        &[data-edge='s'] { bottom: -$held-outside; }
+        &[data-edge='e'] { right: -$held-outside; }
+        &[data-edge='w'] { left: -$held-outside; }
+      }
+
+      .asi-frame-grips__corner {
+        pointer-events: none;
+
+        &::before { pointer-events: auto; }
+      }
     }
 
     // Beside the words marked: one row of what they can be, or the label of the value they are.
