@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { boxesOf } from '../../src/scanJob/book/ground';
+import { shownDoubts } from '../../src/scanJob/book/doubts';
 import { offersOf } from '../../src/scanJob/book/offers';
 import type { DrawnStatblock } from '../fixtures/pdf/makeTextBook';
 import { read } from './flowSupport';
@@ -76,5 +77,22 @@ describe('a box round the last part of a statblock that begins elsewhere', () =>
     if (offer) own.extraction.frames.takeOffer(id, offer);
     await read(own);
     expect([at(own, id).fields.name, boxesOf(at(own, id)).parts.map((part) => part.page)]).toEqual(['Salt Spider', [page, rest.page]]);
+  });
+});
+
+describe('a box over two statblocks', () => {
+  const saysTwo = (own: OwnBook, id: string): boolean => shownDoubts(at(own, id)).some(({ kind }) => kind === 'box-of-two');
+
+  it('says that there may be two in it', async () => {
+    const { own, of } = await opened();
+    const [one, other] = [of('Bog Hound'), of('Mire Toad')];
+    const [a, b] = [one.box, other.box];
+    const id = await box(own, { page: one.page, box: [a[0], Math.min(a[1], b[1]), b[2], Math.max(a[3], b[3])] });
+    expect(saysTwo(own, id)).toBe(true);
+  });
+
+  it('says nothing of a box over one', async () => {
+    const { own, of } = await opened();
+    expect(saysTwo(own, await box(own, of('Bog Hound')))).toBe(false);
   });
 });
