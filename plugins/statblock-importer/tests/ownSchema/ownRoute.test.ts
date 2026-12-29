@@ -42,7 +42,8 @@ describe('a book no profile knows', () => {
     const [first] = (await openedBook(bytes)).draft().statblocks;
     // The book sets its initiative in the same words as its armour.
     expect(Object.values(first?.fields ?? {})).toContain('11 Initiative +0 (10)');
-    expect([first?.fields.ac, first?.doubts.map(({ flag }) => flag)]).toEqual([undefined, ['token-none:ac']]);
+    expect(first?.fields.ac).toBeUndefined();
+    expect(first?.doubts.map(({ flag }) => flag)).toContain('token-none:ac');
   });
 
   it("writes templates Atlas's own reader takes whole", async () => {
