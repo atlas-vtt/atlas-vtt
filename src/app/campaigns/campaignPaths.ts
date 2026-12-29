@@ -44,4 +44,5 @@ export const CAMPAIGN_LAYOUT: RecordLayout<StoredCampaign> = {
   freeNamedPath: (name, isTaken) => freeNamedPath(CAMPAIGNS_FOLDER, nameStem(name, FALLBACK_NAME), '', isTaken),
   isNamedAfter: (folder, name) => isNamedAfterStem(folder, nameStem(name, FALLBACK_NAME), ''),
   namedHolds: true,
+  warnsUnreadable: true,
 };

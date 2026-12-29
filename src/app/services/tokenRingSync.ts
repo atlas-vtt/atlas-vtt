@@ -7,6 +7,7 @@
  */
 
 import type { App } from 'obsidian';
+import { processKept } from '../plugin/cutWrites';
 import { ATLAS_VIEW_TYPE } from '../atlasViewType';
 import { tokenFromFile, tokenToFile } from '../resources/resourceFileFormat';
 import { runUntracked } from '../stores/history';
@@ -134,7 +135,7 @@ async function setPlacedRingSwitch(app: App, takes: (token: PlacedRing) => boole
     if (file.extension !== 'atlasmap' || open.has(file.path)) continue;
     try {
       if (mapWithRing(await app.vault.read(file), takes, showRing) === null) continue;
-      await app.vault.process(file, (latest) => mapWithRing(latest, takes, showRing) ?? latest);
+      await processKept(app, file, (latest) => mapWithRing(latest, takes, showRing) ?? latest);
     } catch (error) {
       console.error(`[Atlas] Could not set the token ring in ${file.path}:`, error);
     }

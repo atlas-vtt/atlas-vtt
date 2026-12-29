@@ -20,6 +20,8 @@ import { resolveShownLook } from '../../src/app/tokenLooks/resolveLook';
 import { shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 
 const ART = 'atlas-vtt/assets/Aboleth.webp';
+/** Takes the copy a map's text is kept in while it is written (`cutWrites.ts`). */
+const adapter = { write: async (): Promise<void> => undefined, remove: async (): Promise<void> => undefined };
 
 function mapFile(tokens: Record<string, Record<string, unknown>>): string {
   return JSON.stringify({ version: 4, state: { objects: { tokens } } });
@@ -68,6 +70,7 @@ describe('a token\'s ring, switched beside its statblock', () => {
         getFiles: () => [...files.keys()].map((path) => ({ path, extension: 'atlasmap' })),
         read: async (file: { path: string }) => files.get(file.path)!,
         process: async (file: { path: string }, fn: (text: string) => string) => { files.set(file.path, fn(files.get(file.path)!)); },
+        adapter,
       },
     } as never;
 
@@ -93,6 +96,7 @@ describe('a token\'s ring, switched beside its statblock', () => {
         getFiles: () => [...files.keys()].map((path) => ({ path, extension: 'atlasmap' })),
         read: async (file: { path: string }) => { reads++; return files.get(file.path)!; },
         process: async (file: { path: string }, fn: (text: string) => string) => { files.set(file.path, fn(files.get(file.path)!)); },
+        adapter,
       },
     } as never;
     return { app, reads: () => reads, written: () => JSON.parse(files.get('closed.atlasmap')!).state.objects.tokens.a };
@@ -146,6 +150,7 @@ describe('a token\'s ring, switched beside its statblock', () => {
         getFiles: () => [...files.keys()].map((path) => ({ path, extension: 'atlasmap' })),
         read: async (file: { path: string }) => files.get(file.path)!,
         process: async (file: { path: string }, fn: (text: string) => string) => { files.set(file.path, fn(files.get(file.path)!)); },
+        adapter,
       },
     } as never;
 
