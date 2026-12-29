@@ -28,3 +28,6 @@ export interface SchemaItem {
 export interface SchemaBlock {
   readonly items: readonly SchemaItem[];
 }
+
+/** What Atlas takes from a statblock beyond showing it; level and size only for display. */
+export type TokenRole = 'hit-points' | 'armour' | 'initiative' | 'level' | 'size';

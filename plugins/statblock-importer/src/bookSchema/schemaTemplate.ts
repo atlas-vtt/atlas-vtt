@@ -11,6 +11,8 @@ import type { SchemaBlock, SchemaItem } from './schemaTypes';
 export interface SchemaTemplate {
   readonly template: StatblockTemplate;
   readonly statblocks: readonly Record<string, FieldValue>[];
+  /** Per statblock the values the reading is not sure of: `key`, or `key.index` for one entry of a list. */
+  readonly doubts: readonly (readonly string[])[];
 }
 
 const NUMBER = /^[+-]?\d{1,6}$/;
@@ -45,12 +47,15 @@ export function schemaTemplate(name: string, blocks: readonly SchemaBlock[], ran
     const item = first.get(property);
     if (item) keys.set(property, labelToKey(labelOf(item) || 'Text', ['name', 'image', ...keys.values()]));
   }
-  const statblocks = blocks.map(({ items }) => {
+  const doubts = blocks.map((): string[] => []);
+  const statblocks = blocks.map(({ items }, at) => {
     const values: Record<string, FieldValue> = { name: items.find((item) => item.kind === 'name')?.value ?? '' };
+    if (items.some((item) => item.kind === 'name' && item.doubt !== null)) doubts[at]?.push('name');
     for (const item of items) {
       const key = keys.get(item.property);
       if (key === undefined) continue;
       const held = values[key];
+      if (item.doubt !== null) doubts[at]?.push(Array.isArray(held) || item.property.startsWith('entries:') ? `${key}.${Array.isArray(held) ? held.length : 0}` : key);
       if (item.kind === 'entry' && item.property.startsWith('entries:')) values[key] = [...(Array.isArray(held) ? held : []), { name: item.label ?? '', desc: item.value }];
       else {
         const said = item.kind === 'entry' ? `${item.label ?? ''} ${item.value}`.trim() : item.value;
@@ -66,5 +71,5 @@ export function schemaTemplate(name: string, blocks: readonly SchemaBlock[], ran
     if (key === undefined || !item) return [];
     return [{ key, label: labelOf(item), type: fieldTypeOf(statblocks.flatMap((values) => values[key] ?? [])) }];
   });
-  return { template: freshTemplate(name, fields, random), statblocks };
+  return { template: freshTemplate(name, fields, random), statblocks, doubts };
 }
