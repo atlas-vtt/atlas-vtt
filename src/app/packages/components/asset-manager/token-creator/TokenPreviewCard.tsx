@@ -28,7 +28,8 @@ interface TokenPreviewCardProps {
   /** Stable callbacks that take the preview's id, so an unchanged card never renders again. */
   onChange: (id: string, patch: TokenPreviewPatch) => void;
   onToggleSelected: (id: string) => void;
-  onRemove: (id: string) => void;
+  /** Left out, the card cannot be taken out. */
+  onRemove?: ((id: string) => void) | undefined;
 }
 
 /** How much smaller a token whose art comes over its ring stands in its well (`--over` in `_card.scss`), so a drag moves the art as far as the hand. */
@@ -206,7 +207,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
           <Check />
         </button>
       </LabelTooltip>
-      <LabelTooltip label={t('common.remove')}>
+      {onRemove && <LabelTooltip label={t('common.remove')}>
         <Button
           variant="ghost"
           size="icon"
@@ -215,7 +216,7 @@ export const TokenPreviewCard = React.memo(function TokenPreviewCard({ preview, 
         >
           <Trash2 />
         </Button>
-      </LabelTooltip>
+      </LabelTooltip>}
 
       {mode === 'map' && preview.scaledDown && <ScaledDownBadge scaledDown={preview.scaledDown} />}
     </div>

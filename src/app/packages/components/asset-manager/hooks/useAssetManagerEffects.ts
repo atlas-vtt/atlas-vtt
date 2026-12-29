@@ -130,7 +130,7 @@ export function useAssetManagerEffects({
         onClose();
         sel.setSelectedAssetIds([]);
         sel.setSelectedFolderIds([]);
-        crud.setEditingToken(null);
+        crud.setEditingTokens([]);
       }
     };
     const doc = containerRef.current?.doc ?? activeDocument;

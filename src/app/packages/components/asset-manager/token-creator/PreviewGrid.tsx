@@ -20,7 +20,8 @@ interface PreviewGridProps {
   scrollElement: HTMLElement | null;
   onChange: (id: string, patch: TokenPreviewPatch) => void;
   onToggleSelected: (id: string) => void;
-  onRemove: (id: string) => void;
+  /** Left out, the cards cannot be taken out. */
+  onRemove?: ((id: string) => void) | undefined;
 }
 
 /**

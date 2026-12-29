@@ -56,7 +56,7 @@ it.each([[true, true], [false, true], [true, false], [false, false]] as const)('
     const close = vi.fn();
     render(createElement(AtlasUIContext.Provider, { value: { app, view: null, pixiApp: null, renderer: null } },
       createElement(TooltipProvider, null, createElement('div', { className: 'atlas-vtt-plugin' },
-        createElement(TokenCreator, { isOpen: true, mode: 'token', editToken, onClose: close })))));
+        createElement(TokenCreator, { isOpen: true, mode: 'token', editTokens: [editToken], onClose: close })))));
     const zoom = showRing && !readable ? '80%' : '100%';
     await expect.poll(() => document.querySelector('.atlas-token-card__zoom-value')?.textContent).toBe(zoom);
     await expect.poll(centreOfPortrait).toSatisfy(([red, green, blue]: number[]) => red! > 240 && green! < 80 && blue! < 70);

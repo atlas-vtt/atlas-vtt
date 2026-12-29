@@ -79,7 +79,7 @@ describe('an edited token\'s look', () => {
     files.set('atlas-vtt/assets/imp-whole.png', 'whole');
     const stored = await assetService.addTokenAsset({ name: 'Imp', imagePath: 'atlas-vtt/assets/imp.png', tags: [], collection: 'Default', showRing: true, ...(look && { look }) });
     const editToken: EditTokenInput = { id: stored.id, name: 'Imp', imageUrl: 'app://imp', imagePath: stored.imagePath, tags: [], showRing: true, look };
-    await saveTokenPreviews({ app, assetService, mode: 'token', previews: [{ ...base(look), ...changes, id: stored.id }], collection: 'Default', tags: [], editToken, waitForOptimized: async () => converted });
+    await saveTokenPreviews({ app, assetService, mode: 'token', previews: [{ ...base(look), ...changes, id: stored.id }], collection: 'Default', tags: [], editTokens: [editToken], waitForOptimized: async () => converted });
     return (await assetService.getAssetById(stored.id)) as TokenAsset;
   }
   const art = { picture: 'atlas-vtt/assets/imp-whole.png', scale: 1.2, x: 0, y: 0.1 };

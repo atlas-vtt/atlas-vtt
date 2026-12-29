@@ -37,19 +37,35 @@ export function alphaMaskOf(rgba: Uint8ClampedArray, width: number, height: numb
 export function clearInOpening(mask: AlphaMask | null, art: Size, placement: FramePlacement, aspect: number): number {
   const rect = frameImageRect(art, placement, SAMPLE);
   const radius = (SAMPLE / 2) * Math.min(aspect, 1 / aspect);
+  const r2 = radius * radius;
   const middle = SAMPLE / 2;
+  const invW = 1 / rect.width;
+  const invH = 1 / rect.height;
+  const maskW = mask ? mask.width : 0;
+  const maskH = mask ? mask.height : 0;
+  const maskAlpha = mask ? mask.alpha : null;
   let inside = 0;
   let clear = 0;
   for (let y = 0; y < SAMPLE; y++) {
+    const dy = y + 0.5 - middle;
+    const dy2 = dy * dy;
+    if (dy2 > r2) continue;
+    const v = (y + 0.5 - rect.top) * invH;
+    const vOut = v < 0 || v >= 1;
+    const rowOffset = maskAlpha && !vOut ? Math.floor(v * maskH) * maskW : -1;
     for (let x = 0; x < SAMPLE; x++) {
-      if (Math.hypot(x + 0.5 - middle, y + 0.5 - middle) > radius) continue;
+      const dx = x + 0.5 - middle;
+      if (dx * dx + dy2 > r2) continue;
       inside++;
-      const u = (x + 0.5 - rect.left) / rect.width;
-      const v = (y + 0.5 - rect.top) / rect.height;
-      if (u < 0 || v < 0 || u >= 1 || v >= 1) {
+      if (vOut) {
         clear++;
-      } else if (mask) {
-        const alpha = mask.alpha[Math.floor(v * mask.height) * mask.width + Math.floor(u * mask.width)] ?? 0;
+        continue;
+      }
+      const u = (x + 0.5 - rect.left) * invW;
+      if (u < 0 || u >= 1) {
+        clear++;
+      } else if (maskAlpha) {
+        const alpha = maskAlpha[rowOffset + Math.floor(u * maskW)] ?? 0;
         if (alpha < CLEAR_ALPHA) clear++;
       }
     }

@@ -10,19 +10,20 @@ import { t } from '../../../../i18n';
 import { previewEntry } from '../../../../services/previewByHand';
 import { previewStatblockByHand } from '../../../../services/statblockPreviewByHand';
 
-/** Edit token, Edit encounter or Rename for the clicked asset. */
+/** Edit token (all the selected ones), Edit encounter or Rename for the clicked asset. */
 function editEntries(asset: AnyAsset, selectedAssets: AnyAsset[], deps: AssetContextMenuDeps): ContextMenuEntry[] {
   const entries: ContextMenuEntry[] = [];
   if (asset.type === 'encounters' && selectedAssets.length <= 1) {
     entries.push({ type: 'item', label: t('am.menu.editEncounter'), icon: 'swords', onClick: () => deps.editEncounter(asset) });
   }
   if (asset.type === 'tokens') {
+    const tokens = selectedAssets.filter((selected) => selected.type === 'tokens');
     entries.push({
       type: 'item',
-      label: t('am.menu.editToken'),
+      label: tokens.length > 1 ? t('am.menu.editTokens', { count: tokens.length }) : t('am.menu.editToken'),
       icon: 'edit',
       onClick: () => {
-        deps.setEditingToken(asset);
+        deps.setEditingTokens(tokens);
         deps.setIsTokenCreatorOpen(true);
       },
     });
