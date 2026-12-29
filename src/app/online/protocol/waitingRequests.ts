@@ -5,24 +5,29 @@ import { count, handedWrite, inOrder, isCount, isPlayer, listOf, newWrite, type 
 
 /**
  * What pages and the GM's Atlas ask of a player's list (`waitingList.ts`), each a `POST` under `/api/tables/<code>/waiting`.
- * A page's request that reads no list is the one 404, which says nothing of the list: a key of an older code, a late
- * answer. Only the key that holds the player's own seat at the running table is told that their books are gone: 410.
+ * A page names whose list it means (`player`) beside the key that reads that player's book: a key of another player's
+ * is no key for it. A page's request that reads no list is the one 404, which says nothing of the list: a key of an
+ * older code, a late answer, another player's key. Only the key that holds the player's own seat at the running table
+ * is told that their books are gone: 410.
  */
 
-/** The body of `POST /api/tables/<code>/waiting`: a key that reads the player's book. `have`: the `rev` the page holds. */
+/** The body of `POST /api/tables/<code>/waiting`: whose list, and a key that reads their book. `have`: the `rev` the page holds. */
 export interface ReadListRequest {
   readonly key: string;
+  readonly player: string;
   readonly have?: number;
 }
 
 /**
- * The body of `POST /api/tables/<code>/waiting/put`: one batch of a browser, taken whole or not at all. `by`, `b`:
+ * The body of `POST /api/tables/<code>/waiting/put`: one batch of a browser into the list of `player`, by a key that reads
+ * their book, taken whole or not at all. `by`, `b`:
  * the browser and its batches' count, by which one that comes again is answered and not done twice. `drop`: places of
  * writes that go, `open` or failed; only of the list at `rev`. 409 with the `PlayerList` of now, nothing done and `b`
  * free again: for another `rev` where one is named, and where a write needs one that failed or is not there; one of the same batch before it counts as there.
  */
 export interface PutWritesRequest {
   readonly key: string;
+  readonly player: string;
   readonly by: string;
   readonly b: number;
   readonly rev?: number;
@@ -72,15 +77,15 @@ const isTable = (value: unknown): value is string => typeof value === 'string' &
 const OUTCOMES: readonly unknown[] = ['taken', 'refused', 'both'];
 
 export function parseReadList(value: unknown): ReadListRequest | null {
-  if (!isRecord(value) || !isKey(value.key) || (value.have !== undefined && !isCount(value.have))) return null;
-  return { key: value.key, ...(value.have !== undefined && { have: value.have }) };
+  if (!isRecord(value) || !isKey(value.key) || !isPlayer(value.player) || (value.have !== undefined && !isCount(value.have))) return null;
+  return { key: value.key, player: value.player, ...(value.have !== undefined && { have: value.have }) };
 }
 
 export function parsePutWrites(value: unknown): PutWritesRequest | null {
-  if (!isRecord(value) || !isKey(value.key) || !isWriter(value.by) || !isCount(value.b) || value.b === 0) return null;
+  if (!isRecord(value) || !isKey(value.key) || !isPlayer(value.player) || !isWriter(value.by) || !isCount(value.b) || value.b === 0) return null;
   const [drop, writes] = [value.drop === undefined ? [] : listOf(value.drop, count), listOf(value.writes, newWrite)];
   if (drop === null || writes === null || (value.rev !== undefined && !isCount(value.rev)) || (drop.length > 0 && value.rev === undefined)) return null;
-  return { key: value.key, by: value.by, b: value.b, ...(value.rev !== undefined && { rev: value.rev }), ...(drop.length > 0 && { drop }), writes };
+  return { key: value.key, player: value.player, by: value.by, b: value.b, ...(value.rev !== undefined && { rev: value.rev }), ...(drop.length > 0 && { drop }), writes };
 }
 
 export function parseCollectWaiting(value: unknown): CollectWaitingRequest | null {
