@@ -184,7 +184,7 @@ $box-art-ring: 2px;
     }
 
     // What can be done with the picked statblock, centred under its frame, clear of the edge it is resized by; inside it
-    // where the page ends.
+    // where the page ends, and from the frame's outer side where it stands at a side of the page, whose edge cuts it off.
     .asi-book-box__actions {
       @include atlas-elevated-surface;
       @include atlas-flex-row($spacing-xs);
@@ -200,6 +200,17 @@ $box-art-ring: 2px;
       &[data-inside] {
         top: auto;
         bottom: $spacing-m;
+      }
+
+      &[data-side='left'] {
+        left: 0;
+        transform: none;
+      }
+
+      &[data-side='right'] {
+        right: 0;
+        left: auto;
+        transform: none;
       }
 
       transition: opacity $transition-fast $transition-ease;

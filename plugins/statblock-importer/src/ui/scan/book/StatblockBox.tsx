@@ -84,7 +84,7 @@ export function StatblockBox({ part, page }: { part: StatblockPart; page: PageSi
       {part.number !== null && <span className="asi-book-box__part" aria-hidden="true">{part.number}</span>}
       {/* The pages of a scanned book are read one box at a time: only a frame of one box is read anew as it is moved. */}
       {picked && (teaches || parts.length === 1) && <FrameGrips of={of} page={part.page} rect={part.rect} size={page} />}
-      {picked && !held && at === parts.findLastIndex((each) => pages.includes(each.page)) && <FrameActions statblock={statblock} name={name} low={rect[3] / Math.max(1, page.height)} />}
+      {picked && !held && at === parts.findLastIndex((each) => pages.includes(each.page)) && <FrameActions statblock={statblock} name={name} low={rect[3] / Math.max(1, page.height)} across={(rect[0] + rect[2]) / 2 / Math.max(1, page.width)} />}
     </div>
   );
 }
