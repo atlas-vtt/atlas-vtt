@@ -1,3 +1,4 @@
+import { readAppSegment, type JpegAppInfo } from './band/jpeg/jpegAppSegments';
 import type { Size } from './imageLayout';
 
 /** JPEG files may put large EXIF blocks before the frame header; beyond this the size stays unknown. */
@@ -8,9 +9,11 @@ export type ImageFormat = 'png' | 'jpeg' | 'webp' | 'gif' | 'bmp';
 /** What an image's header says about it. */
 export interface ImageHeader extends Size {
   format: ImageFormat;
+  /** A JPEG transform that still applies when the displayed and stored sizes agree. */
+  orientation?: number;
 }
 
-type Reader = (bytes: DataView) => Size | null;
+type Reader = (bytes: DataView) => Omit<ImageHeader, 'format'> | null;
 
 function ascii(bytes: DataView, offset: number, length: number): string {
   let text = '';
@@ -57,6 +60,7 @@ function isFrameMarker(marker: number): boolean {
 
 const jpeg: Reader = (bytes) => {
   if (bytes.byteLength < 4 || bytes.getUint16(0) !== 0xffd8) return null;
+  const app: JpegAppInfo = { sawJfif: false, adobeTransform: undefined, orientation: undefined };
   let offset = 2;
   while (offset + 9 <= bytes.byteLength) {
     // Stray bytes between segments are skipped, as libjpeg skips them.
@@ -68,11 +72,19 @@ const jpeg: Reader = (bytes) => {
     if (marker === 0xff) {
       offset += 1;
     } else if (isFrameMarker(marker)) {
-      return { width: bytes.getUint16(offset + 7), height: bytes.getUint16(offset + 5) };
+      const { orientation } = app;
+      return {
+        width: bytes.getUint16(offset + 7), height: bytes.getUint16(offset + 5),
+        ...(orientation !== undefined && orientation >= 2 && orientation <= 8 && { orientation }),
+      };
     } else if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) {
       offset += 2;
     } else {
-      offset += 2 + bytes.getUint16(offset + 2);
+      const end = offset + 2 + bytes.getUint16(offset + 2);
+      if (marker === 0xe1 && end <= bytes.byteLength) {
+        readAppSegment(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), marker, offset + 4, end, app);
+      }
+      offset = end;
     }
   }
   return null;
@@ -100,7 +112,7 @@ const isJpegStart = (bytes: DataView): boolean => bytes.byteLength >= 2 && bytes
 export function headerOf(bytes: DataView): ImageHeader | null {
   for (const [format, read] of READERS) {
     const size = read(bytes);
-    if (size) return size.width > 0 && size.height > 0 ? { format, width: size.width, height: size.height } : null;
+    if (size) return size.width > 0 && size.height > 0 ? { format, ...size } : null;
   }
   return null;
 }
