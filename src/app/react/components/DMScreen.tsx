@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { t } from '../../i18n';
+import { hasOpenOverlay } from '../../keyboard/openMenus';
 import { matchesMapHotkey } from '../../keyboard/mapHotkeys';
 import { CloseButton } from '../../packages/components/primitives/CloseButton';
 import { SegmentedControl, type SegmentedOption } from '../../packages/components/primitives/SegmentedControl';
@@ -131,7 +132,7 @@ export default function DMScreen({ isOpen, onClose }: DMScreenProps): React.JSX.
       // A focused note keeps its keys (they stop at the note's own section).
       if (isNoteFocused && !leavesPane(e)) return;
       if (!isShortcutScopeActive(screenRef.current, view?.viewId)) return;
-      if (document.querySelector('.atlas-onboarding-overlay, .atlas-hotkey-help, .modal-container')) return;
+      if (hasOpenOverlay(screenRef.current?.doc ?? activeDocument, '.atlas-onboarding-overlay, .atlas-hotkey-help, .modal-container')) return;
       const target = e.target as Element | null;
       if (target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
       // Escape a tooltip closed still closes the screen; one a menu or select inside it used does not.

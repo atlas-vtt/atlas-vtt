@@ -1,5 +1,6 @@
 import { AMBIENT_AUDIO_ENABLED } from '../featureFlags';
 import { isActiveAtlasLeaf } from '../utils/activeLeafGuard';
+import { hasOpenOverlay, OPEN_MENUS } from './openMenus';
 import { handledByAnotherControl } from './tooltipEscape';
 import { hasTextSelection, isTextEntryTarget } from './textEntry';
 import type { SettingsService } from '../services/SettingsService';
@@ -114,7 +115,7 @@ export function namesHotkey(label: string): boolean {
 /** The layer a plugin lays over an Atlas view (`views.overlayHost`): no map key runs for a key pressed in it. */
 export const OVERLAY_HOST_CLASS = 'atlas-plugin-overlay';
 /** The note pin's picker while it is open: not once it fades out, nor while what it creates works in its place. */
-const NOTE_PIN_PICKER = '.atlas-note-pin-dropdown:not(.atlas-panel-leaving):not(.atlas-away)';
+const NOTE_PIN_PICKER = '.atlas-note-pin-dropdown:not(.atlas-away)';
 /** The Draw tool's symbol flyout while it is open (`StampSymbolTool`). */
 const STAMP_SYMBOLS = '.atlas-stamp-symbols .pin-place-flyout.is-open';
 /**
@@ -123,13 +124,12 @@ const STAMP_SYMBOLS = '.atlas-stamp-symbols .pin-place-flyout.is-open';
  * panel among them), Table mode, the note pin picker, and the Stamp symbol flyout.
  */
 export const MAP_BLOCKING_OVERLAYS = [
-  '.workspace-leaf.mod-active > [inert]',
   '.modal-container',
   '.prompt',
   '.suggestion-container',
-  '.menu',
+  OPEN_MENUS,
   '.atlas-asset-manager-modal',
-  '.atlas-command-palette-overlay',
+  '.atlas-command-palette-surface',
   '.atlas-onboarding-overlay',
   '.atlas-hotkey-help',
   '.atlas-text-dialog-backdrop',
@@ -142,12 +142,15 @@ export const MAP_BLOCKING_OVERLAYS = [
   STAMP_SYMBOLS,
 ].join(', ');
 
+export function hasBlockingMapOverlay(doc: Document): boolean {
+  return doc.querySelector('.workspace-leaf.mod-active > [inert]') !== null || hasOpenOverlay(doc, MAP_BLOCKING_OVERLAYS);
+}
+
 export function canRunMapHotkeys(event: KeyboardEvent, viewId?: string): boolean {
   if (handledByAnotherControl(event) || event.isComposing || !isActiveAtlasLeaf(viewId)) return false;
   if (isTextEntryTarget(event.target)) return false;
   // A key pressed in a plugin overlay or a focused pinned PDF page preview belongs to that surface, not the map behind it
   const target = event.targetNode;
   if (target?.instanceOf(Element) && target.closest(`.${OVERLAY_HOST_CLASS}, .atlas-page-preview-window`)) return false;
-  if (activeDocument.querySelector(MAP_BLOCKING_OVERLAYS)) return false;
-  return true;
+  return !hasBlockingMapOverlay(activeDocument);
 }

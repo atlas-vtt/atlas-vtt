@@ -5,6 +5,7 @@ import { Compass, Keyboard, Search } from 'lucide-react';
 import { Platform } from 'obsidian';
 import { Button } from '../packages/components/primitives/button';
 import { CloseButton } from '../packages/components/primitives/CloseButton';
+import { DialogOverlay } from '../packages/components/primitives/DialogOverlay';
 import { dialogOverlayMotion, useDialogWindowVariants } from '../packages/components/primitives/dialogMotion';
 import type { SettingsService } from '../services/SettingsService';
 import { useAtlasSettings } from './useMapHotkeys';
@@ -51,7 +52,7 @@ export function HotkeyHelp({ settings: explicit, onClose, isPlayerView = false, 
   const shown = filterCheatSheet(sections, query);
 
   return createPortal(
-    <motion.div className="atlas-vtt-plugin atlas-vtt-root atlas-hotkey-help" {...dialogOverlayMotion} onClick={onClose}>
+    <DialogOverlay className="atlas-vtt-plugin atlas-vtt-root atlas-hotkey-help" {...dialogOverlayMotion} onClick={onClose}>
       <motion.div
         ref={ref}
         variants={windowVariants}
@@ -97,7 +98,7 @@ export function HotkeyHelp({ settings: explicit, onClose, isPlayerView = false, 
         </div>
         <footer className="atlas-cheat-sheet__footer">{t('hotkey.intro')}</footer>
       </motion.div>
-    </motion.div>,
+    </DialogOverlay>,
     portalHost(),
   );
 }

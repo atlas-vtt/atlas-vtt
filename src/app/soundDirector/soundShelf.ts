@@ -115,11 +115,14 @@ export class SoundShelf {
     this.copies?.pauseBackground(paused);
   }
 
-  /** A copy whose file went from under a sound is asked for again; the player keeps asking in the meantime. */
   copyFailed(key: string, error: unknown): void {
     console.error(`[Atlas] Could not play the sound ${key}`, error);
-    const record = this.recordOfKey(key);
-    if (record) this.request([record], true);
+    this.requestKeys([key]);
+  }
+
+  requestKeys(keys: readonly string[]): void {
+    const ids = new Set(keys.flatMap((key) => this.copies?.recoveryIds(key) ?? []));
+    this.request([...ids].flatMap((id) => this.recordOf(id) ?? []), true);
   }
 
   /** What the engine reads a sound by: its stored copy, or the copy being made. */

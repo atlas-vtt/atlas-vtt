@@ -3,6 +3,7 @@ import type { Translation } from '../../types';
 export const uvtt: Translation = {
   'uvtt.importing': 'Импорт {file}…',
   'uvtt.couldNot': 'Не удалось импортировать {file}. {problem}',
+  'uvtt.unreadableFile': 'Atlas не удалось прочитать файл. Попробуйте открыть его через окно выбора файла.',
   'uvtt.notMaps': {
     one: 'Atlas не может импортировать {files} как карту. Перетащите файл .dd2vtt, .uvtt или .df2vtt либо видео WebM или MP4.',
     few: 'Atlas не может импортировать {files} как карты. Перетащите файл .dd2vtt, .uvtt или .df2vtt либо видео WebM или MP4.',

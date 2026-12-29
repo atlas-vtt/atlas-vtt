@@ -15,11 +15,12 @@ it('skips the overlay search for a held peek key but still gates repeating size 
     return <div data-view-id="active" />;
   }
   render(<div className="workspace-leaf mod-active"><View /></div>);
-  const search = vi.spyOn(document, 'querySelector');
+  const search = vi.spyOn(document, 'querySelectorAll');
   try {
     fireEvent.keyDown(window, { key: 'h', repeat: true });
     expect(search).not.toHaveBeenCalledWith(MAP_BLOCKING_OVERLAYS);
     fireEvent.keyDown(window, { key: '.', repeat: true });
+    expect(search).toHaveBeenCalledWith(MAP_BLOCKING_OVERLAYS);
     expect(larger).toHaveBeenCalledTimes(1);
     document.body.insertAdjacentHTML('beforeend', '<div class="atlas-dm-screen-wrapper"></div>');
     fireEvent.keyDown(window, { key: '.', repeat: true });
