@@ -173,7 +173,7 @@ describe('reflected light', () => {
     expect(shapes!.polygons.some((polygon) => pointInPolygon({ x: 560, y: 330 }, polygon))).toBe(true);
   });
 
-  it('is recorded part by part at first, and joined to few outlines one light a record once the light stays', () => {
+  it('is recorded part by part at first, and joined to few outlines, one light a record, only once nothing is dragged', () => {
     const lights = [torch(300, 250), torch(320, 200, { key: 'lamp' })];
     const reaches = lights.map((light) => reachesOf([light])[0]!);
     const partsOf = (reach: LightReach): Polygon[] => reach.reflection!.map((part) => part.polygon);
@@ -181,8 +181,9 @@ describe('reflected light', () => {
     // A torch that is carried is recorded once at each place: nothing is joined for it.
     expect(recordedPolygons(reaches, fans)).toEqual(reaches.flatMap((reach) => [reach.polygon, ...partsOf(reach)]));
     for (const part of reaches.flatMap((reach) => reach.reflection!)) expect(fans.get(part.polygon)).toBe(part.origin);
-    expect(recordedPolygons(reaches, fans)).toEqual([...litPolygons(reaches[0]!), reaches[1]!.polygon, ...partsOf(reaches[1]!)]);
-    expect(recordedPolygons(reaches, fans)).toEqual(reaches.flatMap(litPolygons));
+    expect(recordedPolygons(reaches, fans)).toHaveLength(2 + reaches[0]!.reflection!.length + reaches[1]!.reflection!.length);
+    expect(recordedPolygons(reaches, fans, true)).toEqual([...litPolygons(reaches[0]!), reaches[1]!.polygon, ...partsOf(reaches[1]!)]);
+    expect(recordedPolygons(reaches, fans, true)).toEqual(reaches.flatMap(litPolygons));
   });
 });
 

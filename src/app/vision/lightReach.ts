@@ -69,11 +69,11 @@ const recordedInParts = new WeakSet<readonly ReflectionPart[]>();
 
 /**
  * `litPolygons` of all `lights` for one record in explored memory. Joining a reflection's parts to a few outlines takes
- * some 15 ms, and a light that is carried has another reflection at every step: one recorded for the first time is told
- * part by part, each with the point it is seen from in `fans`. Of those that stay, one a record is joined.
+ * some 15 ms, and a light that is carried has another reflection at every step: it is told part by part, each with the
+ * point it is seen from in `fans`. With `joins`, for a record nobody drags anything through, the first of those told so
+ * before is joined for good.
  */
-export function recordedPolygons(lights: readonly LightReach[], fans: Map<Polygon, Point>): Polygon[] {
-  let joins = true;
+export function recordedPolygons(lights: readonly LightReach[], fans: Map<Polygon, Point>, joins = false): Polygon[] {
   return lights.flatMap((light) => {
     const { reflection } = light;
     if (!reflection?.length || reflectedAreaKnown(reflection)) return litPolygons(light);

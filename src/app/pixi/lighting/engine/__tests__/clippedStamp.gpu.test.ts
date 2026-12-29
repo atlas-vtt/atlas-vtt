@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { exploredShapes } from '../../../../vision/exploredShapes';
 import type { WallSegment } from '../../../../types/wallTypes';
 import { LightReaches } from '../../../../vision/lightReaches';
-import { computeSight, lightReach } from '../../../../vision/sight';
+import { computeSight, lightReach, type LightReach } from '../../../../vision/sight';
 import { clippedStamp } from '../../StampScratch';
 import { ExploredTexture } from '../../ExploredTexture';
 import { createTestRenderer, readRgba } from './gpuTestUtils';
@@ -43,13 +43,14 @@ it('records a reflection part by part where the outlines joined of it record it,
     const walls = Object.freeze([[200, 120, 200, 260], [300, 200, 380, 330], [150, 330, 260, 360]].map(([x1, y1, x2, y2], i): WallSegment => Object.freeze({ id: `w${i}`, kind: 'wall', type: 'solid', p1: { x: x1!, y: y1! }, p2: { x: x2!, y: y2! } })));
     const [torch] = new LightReaches().sync([{ key: 'torch', x: 130, y: 200, bright: 200, dim: 400, flame: 20, color: [1, 1, 1], intensity: 1, animation: 'none' }], walls, { spacing: 17.5, clearance: 3 }, { spacing: 17.5, clearance: 3, reach: 210 });
     const sight = computeSight([{ tokenId: 'viewer', origin: { x: 330, y: 150 }, range: 500, senses: [] }], walls);
-    const record = (): { polygons: number; texels: Uint8Array | Uint8ClampedArray } => {
-      const shapes = exploredShapes(sight, { ambient: 0 }, [torch!])!;
+    const other: LightReach = { ...torch!, origin: { x: 130, y: 201 }, reflection: [] };
+    const record = (settled: boolean): { polygons: number; texels: Uint8Array | Uint8ClampedArray } => {
+      const shapes = exploredShapes(sight, { ambient: 0 }, [torch!, other])!;
       memory.clear();
-      memory.add(shapes);
-      return { polygons: shapes.polygons.length, texels: readRgba(renderer, memory.texture) };
+      memory.add(shapes, 1, settled);
+      return { polygons: clippedStamp(shapes, 1).polygons.length, texels: readRgba(renderer, memory.texture) };
     };
-    const [parts, joined] = [record(), record()];
+    const [parts, joined] = [record(false), record(true)];
     expect(parts.polygons).toBeGreaterThan(joined.polygons);
     let covered = 0;
     let most = 0;
