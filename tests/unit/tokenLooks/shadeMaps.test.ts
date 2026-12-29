@@ -6,7 +6,7 @@ import type { Lamp, TokenLight } from '../../../src/app/pixi/token-renderer/look
 describe('a picture\'s shade maps', () => {
   const SIDE = 208;
   const ACROSS = 130;
-  const drawn = (at: (x: number, y: number) => boolean): Uint8Array => Uint8Array.from({ length: SIDE * SIDE }, (_, i) => (at(i % SIDE, Math.floor(i / SIDE)) ? 255 : 0));
+  const drawn = (at: (x: number, y: number) => boolean): Uint8Array => Uint8Array.from({ length: SIDE * SIDE * 4 }, (_, i) => (i % 4 === 3 && at((i >> 2) % SIDE, Math.floor((i >> 2) / SIDE)) ? 255 : 0));
 
   it('are Gaussian blurs of its outline, each the next width', () => {
     const maps = shadeMaps(drawn((x) => x >= SIDE / 2), SIDE, ACROSS);
@@ -56,5 +56,9 @@ describe('the shadows a token throws', () => {
   it('move without a jump as one light comes in over another', () => {
     const way = (share: number): number => { const [one] = thrown('medium', lamp(-3, 0, share), lamp(3, 0, 1 - share)); return one!.x / one!.height; };
     for (let share = 0; share < 1; share += 0.02) expect(Math.abs(way(share + 0.02) - way(share))).toBeLessThan(0.06);
+    // A lamp alone, and with the first trace of another: the same shadow all over the token, so from as far away.
+    const [alone] = thrown('medium', lamp(-3, 0, 1));
+    const [joined] = thrown('medium', lamp(-3, 0, 0.9999), lamp(3, 0, 0.0001));
+    for (const key of ['x', 'y', 'height'] as const) expect(joined![key]).toBeCloseTo(alone![key], 1);
   });
 });

@@ -39,7 +39,7 @@ export const graphics: Translation = {
   'graphics.shadows': 'Качество теней',
   'graphics.shadowsHint': 'Мягкость краёв теней. Ниже — быстрее.',
   'graphics.tokenShadows': 'Тени токенов',
-  'graphics.tokenShadowsHint': 'Тени 3D-токенов; на уровне «Высокая» — своя от каждого источника света. Ниже — быстрее.',
+  'graphics.tokenShadowsHint': 'Тени 3D-токенов. Ниже — быстрее.',
   'graphics.liquids': 'Вода и лава',
   'graphics.liquidsHint': 'Плавность движения воды и лавы. Ниже — быстрее.',
   'graphics.litMap': 'Разрешение освещённой карты',

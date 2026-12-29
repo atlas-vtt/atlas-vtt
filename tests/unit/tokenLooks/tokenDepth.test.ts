@@ -97,15 +97,18 @@ describe('how far a figure stands out', () => {
     expect(-RELIEF.low).toBeLessThanOrEqual(WALL);
     // Below this the shader's few steps close in on one place of the art, whatever the view's shape.
     expect((body + lean) * RELIEF.most).toBeLessThan(0.65);
-    // Within its ring the figure takes all of the rise by its thickness, and comes down toward the narrowest usual rim (0.7).
-    let within = 0;
-    for (let at = 0; at <= 1; at += 0.01) {
-      const t = Math.max(0, (at - WITHIN.from) / (1 - WITHIN.from));
-      const cap = WITHIN.high * (1 - t * t * (3 - 2 * t));
-      const falls = (WITHIN.high * 6 * t * (1 - t)) / (1 - WITHIN.from) / 0.7;
-      within = Math.max(within, ((steepest * SIDE) / FULL_WIDTH) * (cap - RELIEF.low), falls);
+    // Within its ring the figure takes all of the rise by its thickness, wherever its edge lies, and comes down toward the rim.
+    const edge = (steepest * SIDE) / FULL_WIDTH;
+    for (const rim of [0.05, 0.2, 0.5, 0.7, 0.82]) {
+      const high = WITHIN.high * Math.min(1, rim / WITHIN.wide);
+      for (let at = 0; at <= 1; at += 0.01) {
+        const t = Math.max(0, (at - WITHIN.from) / (1 - WITHIN.from));
+        const falls = (high * 6 * t * (1 - t)) / (1 - WITHIN.from) / rim;
+        const rises = edge * (high * (1 - t * t * (3 - 2 * t)) - RELIEF.low);
+        // The two add up only where the figure is half its height or less, its edge being steepest there; on top of it only the first is left.
+        expect(Math.max(0.5 * falls + rises, falls) * RELIEF.most, `${rim}, ${at}`).toBeLessThan(0.8);
+      }
     }
-    expect(within * RELIEF.most).toBeLessThan(0.75);
   });
 });
 

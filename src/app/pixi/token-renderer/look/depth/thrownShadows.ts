@@ -23,9 +23,9 @@ export interface Thrown {
   readonly takes: readonly [number, number, number];
 }
 
-/** All of `thrown` as one: falling the way they do on the whole, as dark as all together. */
+/** All of `thrown` as one: falling the way they do on the whole, as dark as all together. A single one falls as evenly as many do, or it would jump as a second comes in. */
 function asOne(thrown: readonly Thrown[]): Thrown[] {
-  if (thrown.length < 2) return [...thrown];
+  if (thrown.length === 0) return [];
   let [x, y, whole] = [0, 0, 0];
   const takes: [number, number, number] = [0, 0, 0];
   for (const shadow of thrown) {
@@ -42,11 +42,12 @@ function asOne(thrown: readonly Thrown[]): Thrown[] {
 export function thrownBy(light: TokenLight, places: readonly (readonly [x: number, y: number, height: number])[], level: TokenShadows): Thrown[] {
   const thrown: Thrown[] = [];
   const dark = SHADE.sun * light.sun;
-  if (dark > 0.01) thrown.push({ x: -SUN_FALL[0] * SUN.away, y: -SUN_FALL[1] * SUN.away, height: SUN.height, takes: [dark, dark, dark] });
+  if (dark > 0) thrown.push({ x: -SUN_FALL[0] * SUN.away, y: -SUN_FALL[1] * SUN.away, height: SUN.height, takes: [dark, dark, dark] });
   light.lamps.forEach(({ share, colour: [r, g, b] }, i) => {
     const [x, y, height] = places[i]!;
     const take = (channel: number): number => SHADE.lamp * share * (1 - HUED * (1 - channel));
-    if (share > 0.01) thrown.push({ x, y, height: height * KEY.times + Math.hypot(x, y) * KEY.rise, takes: [take(r), take(g), take(b)] });
+    if (share > 0) thrown.push({ x, y, height: height * KEY.times + Math.hypot(x, y) * KEY.rise, takes: [take(r), take(g), take(b)] });
   });
-  return level === 'fine' ? thrown : asOne(thrown);
+  // One as faint as this is seen by nobody.
+  return level === 'fine' ? thrown.filter(({ takes }) => Math.max(...takes) > 0.004) : asOne(thrown);
 }

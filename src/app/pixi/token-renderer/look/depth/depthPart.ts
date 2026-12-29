@@ -22,8 +22,8 @@ export interface DepthParts {
   readonly moves: boolean;
   /** `painted`: where it and the art lay when the art's shadow may have been painted on it (`paintedShade`); null for no picture. */
   readonly back: (Placed & { readonly tint: number; readonly painted: PaintedAt | null }) | null;
-  /** The ring, its picture without what moves (`still`), the circle its inner edge follows around (`x`, `y`), the radius the art meets it at (`uMeets`), and whether nothing of it lies inside that. */
-  readonly ring: (Placed & { readonly tint: number; readonly still: Texture; readonly rim: { readonly x: number; readonly y: number; readonly radius: number; readonly meets: number }; readonly clear: boolean }) | null;
+  /** The ring, whether it shows new frames, the circle its inner edge follows around (`x`, `y`), the radius the art meets it at (`uMeets`), and whether nothing of it lies inside that. */
+  readonly ring: (Placed & { readonly tint: number; readonly moves: boolean; readonly rim: { readonly x: number; readonly y: number; readonly radius: number; readonly meets: number }; readonly clear: boolean }) | null;
   /** What cuts the art and the background; `shape` is the picture of a clip that is a box. */
   readonly clip: LookClip;
   readonly shape: Texture | null;
@@ -74,7 +74,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
   const none = { x: -radius, y: -radius, width: radius * 2, height: radius * 2 };
   const light = new LampUniforms(radius);
   const painted = back?.painted && !moves ? paintedShade(back.texture.source, art.texture.source, back.painted) : null;
-  const [artShade, ringShade] = [moves ? null : shadeOf(art.texture.source), ring ? shadeOf(ring.still.source) : null];
+  const [artShade, ringShade] = [moves ? null : shadeOf(art.texture.source, art.box), ring && !ring.moves ? shadeOf(ring.texture.source, ring.box) : null];
   const resources: Record<string, UniformGroup | TextureSource> = {
     light: light.group,
     depth: new UniformGroup({

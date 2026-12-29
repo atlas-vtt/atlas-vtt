@@ -1,7 +1,7 @@
 import type { Container } from 'pixi.js';
 import { sameLights } from '../../../lighting/engine/SceneMaps';
 import type { FlickerSample } from '../../../lighting/lightFlicker';
-import type { TokenShadows } from '../../../../lighting/lightingQuality';
+import type { LightingQualitySource, TokenShadows } from '../../../../lighting/lightingQuality';
 import type { SceneLights } from './lamps';
 
 /** What draws a scene's light, as far as its tokens ask it. */
@@ -48,6 +48,14 @@ const shadows = new WeakMap<Container, TokenShadows>();
 
 /** The shadows the tokens drawn anywhere under `scene` throw, by day and in its light. */
 export const shadeTokens = (scene: Container, level: TokenShadows): void => { shadows.set(scene, level); };
+
+/** The same as `quality` says, now and whenever it changes, until what it returns is called. */
+export function shadeTokensBy(scene: Container, quality: LightingQualitySource | undefined, redraw: () => void): () => void {
+  if (!quality) return () => undefined;
+  const follow = (): void => shadeTokens(scene, quality.current().tokenShadows);
+  follow();
+  return quality.onChange(() => { follow(); redraw(); });
+}
 
 /** The shadows a token under `container` throws: its scene's, all where no scene says. */
 export function shadowsOver(container: Container): TokenShadows {

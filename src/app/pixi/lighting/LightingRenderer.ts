@@ -34,7 +34,7 @@ import { levelExploredMask, viewedLevelId } from '../../levels/sceneLevels';
 import { MOTION_SLOW_MS, prefersReducedMotion } from '../../utils/motion';
 import { frameTime } from '../utils/animationFrames';
 import { cameraBox, grownBox } from '../utils/shownView';
-import { lightTokens, shadeTokens } from '../token-renderer/look/depth/sceneLights';
+import { lightTokens, shadeTokensBy } from '../token-renderer/look/depth/sceneLights';
 
 /**
  * Flicker is looked at in the GM's view grown by half its size on every side, as liquids are
@@ -168,13 +168,13 @@ export class LightingRenderer implements SceneLightingView {
   private readonly levelsBelow: LevelsBelow | null;
   private readonly unsubscribe: () => void;
   private readonly unsubscribeQuality: () => void;
+  private readonly unsubscribeShadows: () => void;
   private quality: LightingQuality;
   private readonly tick = (): void => this.run(() => this.animate());
 
   constructor(private readonly deps: LightingRendererDeps) {
     const { renderer } = deps.app;
     this.quality = deps.quality?.current() ?? DEFAULT_LIGHTING_QUALITY;
-    shadeTokens(deps.viewport, this.quality.tokenShadows);
     this.engine = new LightingEngine(renderer, this.quality, { paced: true });
     this.attempt = new AttemptProgress(renderer, deps.attempt);
     this.layer = this.engine.layer;
@@ -213,6 +213,7 @@ export class LightingRenderer implements SceneLightingView {
     deps.viewport.addChild(this.layer);
     this.modeLayer = this.playerView;
     this.unsubscribe = deps.store.subscribe((state) => this.run(() => this.update(state)));
+    this.unsubscribeShadows = shadeTokensBy(deps.viewport, deps.quality, () => requestRender(deps.app));
     this.unsubscribeQuality = deps.quality?.onChange(() => this.followQuality()) ?? ((): void => undefined);
     deps.app.ticker.add(this.tick);
     this.run(() => this.update(deps.store.getState()));
@@ -284,7 +285,6 @@ export class LightingRenderer implements SceneLightingView {
     const quality = this.deps.quality?.current() ?? DEFAULT_LIGHTING_QUALITY;
     if (quality === this.quality) return;
     this.quality = quality;
-    shadeTokens(this.deps.viewport, quality.tokenShadows);
     this.run(() => {
       this.engine.setQuality(quality);
       // The levels below are lit a tier lower than the view: built anew at the new one.
@@ -527,6 +527,7 @@ export class LightingRenderer implements SceneLightingView {
     this.stopped = true;
     this.unsubscribe();
     this.unsubscribeQuality();
+    this.unsubscribeShadows();
     lightTokens(this.deps.viewport, null);
     this.deps.app.ticker.remove(this.tick);
     this.deps.app.renderer.canvas.removeEventListener('webglcontextlost', this.onContextLost);

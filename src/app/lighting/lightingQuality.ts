@@ -82,7 +82,8 @@ const BELOW_HIGH: TracedQuality = { ...LIGHTING_QUALITY.balanced, bounceMaxSide:
  * never with bounce and with slower flicker, since it shows only through openings, dimmed (`LevelsBelow`).
  */
 export function belowQuality(quality: LightingQuality): LightingQuality {
-  return quality.maxTexels > LIGHTING_QUALITY.balanced.maxTexels ? BELOW_HIGH : LIGHTING_QUALITY.saver;
+  const lower = quality.maxTexels > LIGHTING_QUALITY.balanced.maxTexels ? BELOW_HIGH : LIGHTING_QUALITY.saver;
+  return quality.tokenShadows === 'coarse' && lower.tokenShadows !== 'coarse' ? { ...lower, tokenShadows: 'coarse' } : lower;
 }
 
 export function isLightingQualityLevel(value: unknown): value is LightingQualityLevel {

@@ -85,6 +85,25 @@ describe('a token drawn with depth', () => {
     expect(markAt(100)).toBeLessThan(-6);
   });
 
+  it('never doubles what lies in a narrow opening, wherever the view is', async () => {
+    view.looks.files.set('stripe.png', picture(256, 256, (context) => {
+      context.fillStyle = '#00ff00';
+      context.beginPath();
+      context.arc(128, 128, 126, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#ff00ff';
+      context.fillRect(127, 0, 2, 256);
+    }));
+    view.looks.files.set('narrow.png', picture(256, 256, (context) => { context.fillStyle = '#ff0000'; context.fillRect(0, 0, 256, 256); context.clearRect(118, 118, 20, 20); }));
+    const ring = ownRing('narrow.png', { opening: { x: 0, y: 0, radius: 0.08 } });
+    await view.token('narrow', look({ ring, over: null, art: { picture: { kind: 'vault', path: 'stripe.png' }, scale: 1, x: 0, y: 0 } }), (pixel) => pixel(0, 0)[2] > 120 && isRed(pixel(0, -85)));
+    for (const x of [100, 250, 400, 550, 700]) {
+      const pixel = view.at(x, 400);
+      const on = Array.from({ length: 80 }, (_, i) => pixel((i - 40) / 4, 0)[2] > 90);
+      expect(on.filter((shown, i) => shown && !on[i - 1]).length, `${x}`).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('takes the lean from the screen, whatever its own turn', async () => {
     const deep = await view.token('deep', look({ over: null }), hasRing);
     view.factory.updateTokenRotation(deep, 180);

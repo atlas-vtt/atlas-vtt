@@ -121,6 +121,9 @@ describe('a token in the light of lamps', () => {
     expect(darkest(fine, 88)).toBeLessThan(light(fine(82, -34)) - 50);
     expect(darkest(fine, 124)).toBeLessThan(225);
     expect(darkest(coarse, 124)).toBeGreaterThan(darkest(fine, 124) + 12);
+    // The setting holds by day too, for whoever has no lighting.
+    const day = (level: TokenShadows): Pixels => { shadeTokens(view.tokens, level); lightTokens(view.tokens, null); return view.at(400, 400); };
+    expect(darkest(day('coarse'), 88)).toBeGreaterThan(darkest(day('fine'), 88) + 30);
   });
 
   it('has one shadow of all lamps together unless each may have its own', async () => {
@@ -129,9 +132,6 @@ describe('a token in the light of lamps', () => {
     const [fine, medium] = [both('fine'), both('medium')];
     // Two lamps on either side: a shadow on each, or one right under the dot.
     for (const dx of [-32, 32]) expect(light(fine(dx, 0))).toBeLessThan(light(medium(dx, 0)) - 25);
-    // The setting holds by day too, for whoever has no lighting.
-    lightTokens(view.tokens, null);
-    expect(light(view.at(400, 400)(14, 22))).toBeLessThan(230);
   });
 
   it('tells nothing of a lamp the light map does not show', async () => {
@@ -189,6 +189,53 @@ describe('a token in the light of lamps', () => {
     expect(light(pixel(110, 0))).toBeLessThan(170);
     figure.destroy();
     texture.destroy(true);
+  });
+
+  /** A picture painted by `draw`, and a way to paint it anew. */
+  const canvasPicture = (width: number, height: number, draw: (context: CanvasRenderingContext2D) => void): { texture: Texture; again: (next: typeof draw) => void } => {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [width, height];
+    const context = canvas.getContext('2d')!;
+    draw(context);
+    const texture = new Texture({ source: new CanvasSource({ resource: canvas, autoGenerateMipmaps: true }) });
+    return { texture, again: (next) => { context.clearRect(0, 0, width, height); next(context); texture.source.update(); } };
+  };
+  const whole = { x: -100, y: -100, width: 200, height: 200 };
+
+  it('throws the shadow of a picture stretched to a square as of a square one', () => {
+    const shade = (width: number): number[] => {
+      const { texture } = canvasPicture(width, 256, (context) => { context.fillStyle = '#808080'; context.fillRect(width * 0.3, 256 * 0.4, width * 0.4, 256 * 0.2); });
+      const { view: figure } = depthPart({ radius: 100, art: { texture, box: whole }, moves: false, back: null, ring: null, clip: null, shape: null, over: null });
+      view.tokens.addChild(figure);
+      const pixel = shine(lamp(0, -400));
+      figure.destroy();
+      texture.destroy(true);
+      return Array.from({ length: 30 }, (_, i) => light(pixel(0, 22 + i)));
+    };
+    const [square, wide] = [shade(256), shade(512)];
+    // How round a figure is goes by its own picture, so the two are not the same to the last.
+    for (const shadow of [square, wide]) expect(Math.min(...shadow)).toBeLessThan(150);
+    expect(Math.max(...wide.map((value, i) => Math.abs(value - square[i]!)))).toBeLessThan(40);
+  });
+
+  it('lets the shadow of a ring that moves follow it', () => {
+    const knob = (x: number) => (context: CanvasRenderingContext2D): void => { context.fillStyle = '#ff0000'; context.beginPath(); context.arc(x, 128, 20, 0, Math.PI * 2); context.fill(); };
+    const ring = canvasPicture(256, 256, knob(40));
+    const clear = canvasPicture(8, 8, () => undefined);
+    const { view: token } = depthPart({
+      radius: 100, art: { texture: clear.texture, box: whole }, moves: false, back: null, clip: { radius: 60 }, shape: null, over: null,
+      ring: { texture: ring.texture, box: whole, tint: 0xffffff, rim: { x: 0, y: 0, radius: 60, meets: 60 }, clear: false, moves: true },
+    });
+    view.tokens.addChild(token);
+    // Below the knob on either side, away from the lamp.
+    const below = (): number[] => { const pixel = shine(lamp(0, -400)); return [-69, 69].map((x) => light(pixel(x, 20))); };
+    const [left, right] = below();
+    ring.again(knob(216));
+    const [leftAfter, rightAfter] = below();
+    expect(left).toBeLessThan(right! - 40);
+    expect(rightAfter).toBeLessThan(leftAfter! - 40);
+    token.destroy();
+    for (const { texture } of [ring, clear]) texture.destroy(true);
   });
 
   // A vellum is painted for the token's portrait, where a built-in ring covers more of it than on a large token.
