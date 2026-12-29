@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { imageDimensions } from '../../imageProcessing/imageDimensions';
 import type { Size } from '../../imageProcessing/imageLayout';
 import { parseUvtt, uvttTooLarge } from './parseUvtt';
@@ -46,7 +47,14 @@ export function cellSizeOn(map: UvttMap, image: Size): number | UvttRefusal {
  */
 export async function readUvttSource(file: File, limits: UvttDeviceLimits = deviceUvttLimits()): Promise<UvttSource | UvttRefusal> {
   if (file.size > limits.fileBytes) return refused(uvttTooLarge(limits.fileBytes));
-  const parsed = parseUvtt(await file.text());
+  let text: string;
+  try {
+    text = await file.text();
+  } catch (error) {
+    console.error('[Atlas] Reading a Universal VTT file failed', error);
+    return refused(t('uvtt.unreadableFile'));
+  }
+  const parsed = parseUvtt(text);
   if (!parsed.ok) return parsed;
   const { map } = parsed;
 
