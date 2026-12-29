@@ -71,6 +71,18 @@ async function settle(): Promise<void> {
 }
 
 describe('the page of a book whose PDF is missing', () => {
+  it('names the PDF that is still in the vault but cannot be read', async () => {
+    const { library } = libraryWith({ kind: 'vault', path: 'Books/Guide.pdf' });
+    const importer = importerWith({ library, sessions: noJobs(), openBook: () => Promise.resolve(null) });
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    act(() => root.render(React.createElement(BookPage, { sha256: SHA, keys: new ScanKeys(), inbox: new PlaceInbox(), name: NAME, importer })));
+    await settle();
+    expect(host.textContent).toContain(t('reader.unopened.unavailable', { file: 'Guide.pdf' }));
+    expect(host.textContent).not.toContain(t('library.missing.title'));
+    act(() => root.unmount());
+  });
+
   it('opens the book once its PDF is found, though the tab already shows it', async () => {
     const { library, place } = libraryWith({ kind: 'missing' });
     // Not found where the library last looked; opened, a moment later, once it is found.

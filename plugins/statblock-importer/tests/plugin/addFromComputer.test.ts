@@ -52,6 +52,20 @@ describe('PDF access across Obsidian installers', () => {
     }
   });
 
+  it('keeps the vault location if a listed book cannot be read on this device', async () => {
+    const world = await diskWorld();
+    const { bytes } = await makeBook();
+    const file = vaultFile('Books/Guide.pdf');
+    world.write(file.path, bytes);
+    await world.importer.addBook(file, 'c1');
+    const next = await world.restart();
+    const search = vi.spyOn(next.library, 'lookAgain');
+    Reflect.set(next.importer.app.vault.adapter, 'getFullPath', () => path.join(world.dir, 'offline.pdf'));
+    expect(await next.importer.openBook(sha256(bytes))).toBeNull();
+    expect(search).not.toHaveBeenCalled();
+    expect(next.library.getSnapshot().books[0]?.pdf).toEqual({ kind: 'vault', path: file.path });
+  });
+
   it('names the vault PDF that disappeared before the worker could open it', async () => {
     Notice.shown.length = 0;
     const world = await diskWorld();
