@@ -50,7 +50,7 @@ export class Walked {
       if (left) return `a reading that failed changed something: ${left}`;
     }
     const deed: Deed = { before, after: world.draft(), kind, on };
-    const lost = (failed ? null : workLost(deed)) ?? (world.holding() ? null : wrongInDraft(world));
+    const lost = (failed ? null : workLost(deed)) ?? (world.holding() ? null : wrongInDraft(world, this.loosened === this.read));
     if (lost) return lost;
     if (kind === 'imports' || kind === 'importsTwice') return this.imported(notes, written);
     if (!isDone(kind) || world.holding() || failed) return null;

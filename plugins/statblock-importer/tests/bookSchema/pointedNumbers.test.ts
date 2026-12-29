@@ -62,6 +62,11 @@ describe('two numbers on one line', () => {
     expect([taken(now, 'initiative'), taken(now, 'armour')]).toEqual([['+0', '+1', '+2', '+3', '+4'], ['11', '11', '13', '14', '15']]);
   });
 
+  it('stay known when another number is pointed at for the one behind the word, on a statblock set alike', () => {
+    const now = read(page, quick, on(2, role('initiative', wordsAt(page, 2, 3, '30'))));
+    expect([taken(now, 'initiative'), taken(now, 'armour')]).toEqual([['+0', '20', '30', '50', '40'], ['11', '12', '13', '14', '15']]);
+  });
+
   it('are found by their word as well, where the user points at that', () => {
     expect(taken(read(page, on(0, role('initiative', wordsAt(page, 0, 1, 'Quick')))), 'initiative')).toEqual(['+0', '+1', '+2', '+3', '+4']);
   });

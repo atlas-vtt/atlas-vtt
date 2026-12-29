@@ -156,6 +156,6 @@ export function pointedNumbers(corrections: readonly FrameCorrection[], statbloc
     const words = last.slice(0, last.findIndex((each) => each.none) < 0 ? last.length : last.findIndex((each) => each.none));
     roles.set(role, last[0]?.none ? null : (at) => [...words.filter((each) => each.frame === at), ...words.filter((each) => each.frame !== at)].flatMap(({ find }) => find?.(at) ?? []));
   }
-  const rest = statblocks.blocks.map((_, at) => before(statblocks, at, [...roles.values()].flatMap((pointed) => pointed?.(at).slice(0, 1) ?? [])));
+  const rest = statblocks.blocks.map((_, at) => before(statblocks, at, [...roles.values()].flatMap((pointed) => pointed?.(at) ?? [])));
   return { roles, rest, changed: said.map((each) => (each === null ? [] : statblocks.blocks.flatMap((_, at) => (each.none || at === each.frame || each.find?.(at)?.value ? [at] : [])))) };
 }

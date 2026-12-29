@@ -73,7 +73,8 @@ function wrongInSheets(draft: BookDraft): string | null {
   return null;
 }
 
-export function wrongInDraft(world: WalkWorld): string | null {
+/** `loose`: ticks were set or taken since the book was read, which decides who stands on ground the user cleared. */
+export function wrongInDraft(world: WalkWorld, loose = false): string | null {
   const draft = world.draft();
   const ids = draft.statblocks.map((statblock) => statblock.id);
   if (new Set(ids).size < ids.length) return `two statblocks have one id: ${ids.join()}`;
@@ -86,7 +87,7 @@ export function wrongInDraft(world: WalkWorld): string | null {
     const inside = read.filter(({ page, rect: [x0, y0, x1, y1] }) => parts.some((part) => part.page === page && overlapArea(part.rect, [x0, y0 - LINE, x1, y1 + LINE]) > 0));
     if (inside.length < read.length / 2) return `${statblock.id} holds what is printed outside its frame: ${plain(parts)}, ${plain(statblock.fields.name)}`;
   }
-  for (const gone of draft.removed ?? []) {
+  for (const gone of loose ? [] : draft.removed ?? []) {
     const back = draft.statblocks.find((each) => !worked(each, draft) && gone.name !== undefined && plain(each.regions?.name?.[0]) === plain(gone.name));
     if (back) return `${back.id} was removed and is back`;
   }
