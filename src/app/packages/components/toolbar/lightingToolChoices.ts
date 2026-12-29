@@ -1,4 +1,4 @@
-import { ArrowDownToDot, BrickWall, Brush, DoorOpen, Droplets, Eye, EyeOff, Flame, FlameKindling, Footprints, House, Lamp, Lasso, Lightbulb, Moon, MousePointer2, PaintBucket, PenTool, Pencil, Pickaxe, Sparkles, Square, SunMoon } from "lucide-react"
+import { ArrowDownToDot, BrickWall, Brush, ChessPawn, DoorOpen, Droplets, Eye, EyeOff, Flame, FlameKindling, Footprints, House, Lamp, Lasso, Lightbulb, Moon, MousePointer2, PaintBucket, PenTool, Pencil, Pickaxe, Sparkles, Square, SunMoon } from "lucide-react"
 import { t } from "../../../i18n"
 import type { ExploredEditMode } from "../../../lighting/exploredEdits"
 import type { WallToolMode, WallToolSubMode } from "../../../lighting/lightingTool"
@@ -41,6 +41,7 @@ export const DRAW_MODES: readonly ToolChoice<WallToolMode>[] = [
 export const ROOM_ACTIONS: readonly ToolChoice<RoomToolOptions['action']>[] = [
   { value: 'carve', icon: Pickaxe, label: t('rooms.carve'), tip: t('rooms.carveTip') },
   { value: 'fill', icon: PaintBucket, label: t('rooms.fill'), tip: t('rooms.fillTip') },
+  { value: 'statue', icon: ChessPawn, label: t('rooms.statue'), tip: t('rooms.statueTip') },
   { value: 'door', icon: DoorOpen, label: t('rooms.door'), tip: t('rooms.doorHint') },
 ]
 

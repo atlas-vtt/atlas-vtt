@@ -4,10 +4,10 @@ import { clamp } from '../utils/math';
 
 /** The rooms mode's choices in the view store. A room is its walls: nothing of it is kept but them. */
 
-/** What a stroke of the rooms mode does, with which shape. Alt does the opposite of carving or filling while held. */
+/** What a stroke of the rooms mode does, with which shape. Alt does the opposite of carving, filling or drawing a statue while held. */
 export interface RoomToolOptions {
-  /** A door is dragged across an opening; Alt makes it a secret door. */
-  action: 'carve' | 'fill' | 'door';
+  /** A statue is drawn as a shape on the floor (`statueEdit`); a door is dragged across an opening; Alt makes it a secret door. */
+  action: 'carve' | 'fill' | 'statue' | 'door';
   /** The bucket pours over the map's art and takes the floor it finds up to the walls (`pourBucket`). */
   shape: 'rectangle' | 'polygon' | 'lasso' | 'brush' | 'bucket';
   /** How readily the bucket stops at an edge (`BUCKET_SENSITIVITY`). */

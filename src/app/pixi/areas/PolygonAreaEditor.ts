@@ -4,6 +4,7 @@ import type { ViewAtlasState, ViewAtlasStore } from '../../storeFactory';
 import { abandonHistoryTransaction, beginHistoryTransaction, endHistoryTransaction } from '../../stores/history';
 import type { Point } from '../../types/visionTypes';
 import { hasArea } from '../../vision/polygonArea';
+import { onPointerLost } from '../utils/pointerLoss';
 import { areaCornerAt, areaHandleAt, closesDraft, type AreaCorner, type PolygonArea } from './areaGeometry';
 import type { PolygonAreaOverlay } from './PolygonAreaOverlay';
 
@@ -70,6 +71,8 @@ export class PolygonAreaEditor<Area extends PolygonArea> implements AreaToolPoin
   private hovered: AreaCorner | null = null;
   /** The corner being dragged, and the polygon as it was. */
   private drag: { corner: AreaCorner; before: Point[] } | null = null;
+  /** Ends the watch for a lost pointer while a corner is held. */
+  private unwatch: (() => void) | null = null;
   private readonly unsubscribe: () => void;
   private readonly redraw = (): void => this.draw();
   private readonly abort = (): void => {
@@ -268,15 +271,8 @@ export class PolygonAreaEditor<Area extends PolygonArea> implements AreaToolPoin
 
   /** While a corner is held, a pointer that is lost cancels the drag: no release would end it. */
   private watchPointer(on: boolean): void {
-    const { canvas } = this.deps;
-    const win = canvas.ownerDocument.defaultView;
-    if (on) {
-      canvas.addEventListener('pointercancel', this.abort);
-      win?.addEventListener('blur', this.abort);
-    } else {
-      canvas.removeEventListener('pointercancel', this.abort);
-      win?.removeEventListener('blur', this.abort);
-    }
+    this.unwatch?.();
+    this.unwatch = on ? onPointerLost(this.deps.canvas, this.abort) : null;
   }
 
   /** Draws the overlay; `retheme` false while it only follows the pointer, which never changes the theme. */

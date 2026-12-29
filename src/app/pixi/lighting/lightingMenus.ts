@@ -8,6 +8,8 @@ import type { WallInteraction } from '../vision/WallInteraction';
 import type { WallRenderer } from '../vision/WallRenderer';
 import { lightEdits } from './lightEdits';
 import { splitWall } from './wallEdits';
+import { isStatueWall, statueWalls } from '../../lighting/statueWalls';
+import { STATUE_ICON } from '../../plugin/statueIcon';
 import { removeDoor, removeJoint } from './wallJoints';
 import { t } from '../../i18n';
 import { levelObjects } from '../../levels/levelObjects';
@@ -118,6 +120,13 @@ export function showWallMenu(context: LightingMenuContext, worldX: number, world
 
   const jointRemoval = joint ? removeJoint(allWalls, joint) : null;
   if (jointRemoval) entries.push({ type: 'item', label: t('wall.removePoint'), icon: 'circle-minus', onClick: () => walls.apply(jointRemoval) });
+
+  const outline = selected.flatMap((id) => readWall(allWalls[id]) ?? []);
+  const isStatue = outline.length > 0 && outline.every(isStatueWall);
+  entries.push({ type: 'item', label: t('wall.statue'), icon: STATUE_ICON, checked: isStatue, onClick: () => {
+    const changes = statueWalls(outline);
+    walls.updateSelected((id) => (isStatue ? { blocks: undefined, direction: undefined } : changes.get(id) ?? {}));
+  } });
 
   const direction = (label: string, value: 'left' | 'right' | undefined): ContextMenuEntry => ({
     type: 'item',

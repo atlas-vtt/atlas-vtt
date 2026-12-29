@@ -3,6 +3,7 @@ import type { Translation } from '../../types';
 export const rooms: Translation = {
   'rooms.carve': 'Aushöhlen',
   'rooms.fill': 'Auffüllen',
+  'rooms.statue': 'Statue',
   'rooms.door': 'Tür',
   'rooms.rectangle': 'Rechteck',
   'rooms.points': 'Punkte',
@@ -17,6 +18,7 @@ export const rooms: Translation = {
   'rooms.bucketFoundNothing': 'Der Eimer hat hier keinen Boden gefunden. Versuche eine andere Stelle oder eine andere Empfindlichkeit',
   'rooms.carveTip': 'Höhle einen Raum aus dem Fels. Halte Alt zum Auffüllen',
   'rooms.fillTip': 'Fülle Fels wieder auf. Halte Alt zum Aushöhlen',
+  'rooms.statueTip': 'Umrande eine Statue oder Säule: Sie ist beleuchtet, wirft einen Schatten und verdeckt nichts. Halte Alt zum Wegnehmen',
   'rooms.rectangleTip': 'Halte Shift, um am Raster einzurasten',
   'rooms.pointsTip': 'Klicke Ecken, dann erneut die erste zum Schließen. Shift rastet am Raster ein',
   'rooms.doorHint': 'Ziehe quer über eine Öffnung. Halte Alt für eine Geheimtür',

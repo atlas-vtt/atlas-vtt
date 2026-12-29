@@ -1,14 +1,16 @@
 import type { Renderer, RenderTexture } from 'pixi.js';
 import type { WallSegment } from '../../../types/wallTypes';
-import { FIELD_MAX, LIGHT_REACH, wallRadius } from '../../../lighting/lightingConstants';
+import { LIGHT_REACH, wallRadius } from '../../../lighting/lightingConstants';
 import { placeLight, type SegmentsNear } from '../../../lighting/lightPlacement';
 import { lightSegmentsNear } from '../../../lighting/lightSegmentsNear';
 import { areaBounds } from '../../../lighting/lightArea';
-import { segOf, solidSegments, splitBlocking, wallNearRect, type BlockingWalls, type Rect } from '../../../lighting/segments';
-import { blocksFrom, type MapBounds } from '../../../vision/visibility';
+import type { Statue } from '../../../lighting/statueWalls';
+import { segOf, solidSegments, splitBlocking, type BlockingWalls, type Rect } from '../../../lighting/segments';
+import type { MapBounds } from '../../../vision/visibility';
 import { CapsuleField } from './CapsuleField';
 import type { GpuPacer } from './GpuPacer';
 import { LimitedTileMask } from './LimitedTileMask';
+import { StatueTiles, oneWayWallsStopping } from './StatueTiles';
 import { TileTracer, type TileJob, type TileTracerOptions } from './TileTracer';
 import type { EngineLight } from './types';
 
@@ -40,11 +42,7 @@ interface Build {
   placed: { x: number; y: number; flame: number };
   walls: readonly WallSegment[];
   limited: boolean;
-}
-
-/** The field of a light's one-way walls is its build's own, unless it is the moving lights' (`TileCache.movingOneWay`), which stays. */
-function ownOneWay(job: TileJob, shared: CapsuleField | null): void {
-  if (job.oneWay !== shared) job.oneWay?.destroy();
+  statues?: readonly Statue[];
 }
 
 interface Entry {
@@ -71,14 +69,16 @@ export class TileCache {
   private readonly tracer: TileTracer;
   /** What limited walls stop, which no trace can tell, is taken out of a finished tile. */
   private readonly limited: LimitedTileMask;
+  private readonly statues: StatueTiles;
   private readonly entries = new Map<string, Entry>();
-  /** The one-way walls' field of a moving light's tile, moved along with it from tile to tile: one per build cost an allocation every frame of a drag. */
+  /** The one-way walls' field of a moving light's tile, moved along with it from tile to tile: one per build cost an allocation every frame of a drag. Any other field is its build's own and goes with it (`dropOneWay`). */
   private movingOneWay: CapsuleField | null = null;
 
   /** Tiles never reach past the map (rounded up to the texel grid), however far a light shines. */
   constructor(private readonly renderer: Renderer, private readonly field: CapsuleField, private readonly bounds: MapBounds, tracing: TileTracerOptions = {}) {
     this.tracer = new TileTracer(renderer, field, tracing);
     this.limited = new LimitedTileMask(renderer, field.texel);
+    this.statues = new StatueTiles(renderer, field);
   }
 
   tiles(): ReadonlyMap<string, Tile> {
@@ -177,30 +177,23 @@ export class TileCache {
     this.entries.clear();
     this.tracer.destroy();
     this.limited.destroy();
+    this.statues.destroy();
     this.movingOneWay?.destroy();
     this.movingOneWay = null;
   }
 
   private begin(light: EngineLight, blocking: BlockingWalls, walls: readonly WallSegment[], near: SegmentsNear | undefined, reuse: RenderTexture | null): Build | null {
     if (light.surface) return this.beginArea(light, light.surface, blocking, walls);
-    const { texel } = this.field;
-    const placed = placeLight(light.x, light.y, light.flame, near ? [] : solidSegments(blocking), texel, near);
+    const placed = placeLight(light.x, light.y, light.flame, near ? [] : solidSegments(blocking), this.field.texel, near);
     if (!placed) return null;
     const rect = this.tileRect(placed.x, placed.y, light.dim * LIGHT_REACH);
     if (!rect) return null;
-    const blockingOneWay = blocking.oneWay.filter((wall) => wallNearRect(wall, rect, FIELD_MAX) && blocksFrom(wall, placed, 'light'));
-    let oneWay: CapsuleField | null = null;
-    if (blockingOneWay.length > 0) {
-      if (light.moving) {
-        oneWay = this.movingOneWay ??= new CapsuleField(this.renderer, rect, texel, wallRadius(texel), 'uOneWay');
-        oneWay.cover(rect);
-      } else oneWay = new CapsuleField(this.renderer, rect, texel, wallRadius(texel), 'uOneWay');
-      oneWay.build(blockingOneWay.map(segOf));
-    }
+    const { walls: stopping, statues } = oneWayWallsStopping(placed, blocking.oneWay, rect);
+    const oneWay = this.oneWayField(stopping, rect, light.moving);
     const limited = blocking.limited.length > 0;
     // What limited walls stop is taken out on the field's own texels, into a texture of its own.
     const job = this.tracer.begin([placed.x, placed.y], placed.flame, rect, oneWay, { moving: !!light.moving, reach: light.dim * LIGHT_REACH, reuse: limited ? null : reuse });
-    return { light, job, placed, walls, limited };
+    return { light, job, placed, walls, limited, statues };
   }
 
   /**
@@ -215,18 +208,27 @@ export class TileCache {
     const [x, y, width, height] = areaBounds(surface);
     const rect = this.boxRect(x - reach, y - reach, x + width + reach, y + height + reach);
     if (!rect) return null;
-    let oneWay: CapsuleField | null = null;
-    if (blocking.oneWay.length > 0) {
-      oneWay = new CapsuleField(this.renderer, rect, texel, wallRadius(texel), 'uOneWay');
-      oneWay.build(blocking.oneWay.map(segOf));
-    }
+    const oneWay = this.oneWayField(blocking.oneWay, rect);
     const job = this.tracer.beginArea([light.x, light.y], { corners: surface, bright: light.bright, dim: light.dim, reach, blur: areaBlur(light.dim, texel) }, rect, oneWay);
     return { light, job, placed: { x: light.x, y: light.y, flame: 0 }, walls, limited: false };
   }
 
+  private oneWayField(walls: readonly WallSegment[], rect: Rect, moving = false): CapsuleField | null {
+    if (walls.length === 0) return null;
+    const field = (moving && this.movingOneWay) || new CapsuleField(this.renderer, rect, this.field.texel, wallRadius(this.field.texel), 'uOneWay');
+    if (moving) (this.movingOneWay = field).cover(rect);
+    field.build(walls.map(segOf));
+    return field;
+  }
+
+  private dropOneWay({ oneWay }: TileJob): void {
+    if (oneWay !== this.movingOneWay) oneWay?.destroy();
+  }
+
   private finish(entry: Entry, build: Build): void {
     const { job, placed, light } = build;
-    ownOneWay(job, this.movingOneWay);
+    this.statues.light(job, build.statues ?? []);
+    this.dropOneWay(job);
     // The rule counts from where the light is, wherever a wall it stands in made the engine place it.
     const texture = build.limited ? this.limited.apply(job.tile, job.rect, { x: light.x, y: light.y }, build.walls) : job.tile;
     if (entry.tile && entry.tile.texture !== texture) destroyTile(entry.tile);
@@ -238,7 +240,7 @@ export class TileCache {
 
   private cancel(entry: Entry): void {
     if (!entry.build) return;
-    ownOneWay(entry.build.job, this.movingOneWay);
+    this.dropOneWay(entry.build.job);
     if (entry.build.job.tile !== entry.tile?.texture) entry.build.job.tile.destroy(true);
     entry.build.job.area?.distance.destroy(true);
     entry.build = null;

@@ -5,7 +5,10 @@ import { Graphics, type EventSystem } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import { levelObjects } from '../../src/app/levels/levelObjects';
 import { sealedWalls } from '../../src/app/lighting/sealWalls';
+import { areaOf } from '../../src/app/lighting/rooms';
 import { shapeContains } from '../../src/app/lighting/shapeContains';
+import { statueEdit } from '../../src/app/lighting/statueShapes';
+import { isStatueWall, statuesOf } from '../../src/app/lighting/statueWalls';
 import { wallSpaces } from '../../src/app/lighting/wallSpaces';
 import { RoomEditor } from '../../src/app/pixi/lighting/RoomEditor';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../src/app/storeFactory';
@@ -345,5 +348,60 @@ describe('an edit of the walls', () => {
     const { store } = setup();
     expect(wallWrites(store, () => expect(store.getState().editWalls([], [])).toEqual([]))).toBe(0);
     expect(store.temporal.getState().pastStates).toHaveLength(0);
+  });
+});
+
+describe('a statue drawn with the rooms mode', () => {
+  const statues = (store: ViewAtlasStore) => statuesOf(wallList(levelObjects(store.getState()).walls));
+  const statue = { action: 'statue' as const };
+  const holds = (store: ViewAtlasStore, point: P): boolean => statues(store).some(({ space }) => shapeContains(space, point));
+
+  it('is a closed outline that lets light in and sight past, on a floor and beside walls it leaves as they are', () => {
+    const { store, rect } = setup();
+    rect({ x: 100, y: 100 }, { x: 500, y: 400 });
+    const room = spans(store);
+    rect({ x: 200, y: 200 }, { x: 260, y: 260 }, statue);
+    expect(statues(store)).toHaveLength(1);
+    expect(walls(store).filter(isStatueWall)).toHaveLength(4);
+    expect(spans(store)).toEqual(expect.arrayContaining(room));
+    expect(rooms(store)).toBeGreaterThan(0);
+    expect(sees(store, { x: 150, y: 230 }, { x: 400, y: 230 })).toBe(true);
+    const lit = computeVisibility({ x: 150, y: 230 }, 5000, wallList(levelObjects(store.getState()).walls), undefined, 'light');
+    expect([230, 400].map((x) => pointInPolygon({ x, y: 230 }, lit))).toEqual([true, false]);
+    store.temporal.getState().undo();
+    expect(spans(store)).toEqual(room);
+  });
+
+  it('grows with a stroke that overlaps or touches it, and stands apart from others', () => {
+    const { store, rect } = setup();
+    rect({ x: 200, y: 200 }, { x: 260, y: 260 }, statue);
+    rect({ x: 240, y: 220 }, { x: 300, y: 240 }, statue);
+    expect(statues(store)).toHaveLength(1);
+    rect({ x: 300, y: 200 }, { x: 340, y: 260 }, statue);
+    expect(statues(store)).toHaveLength(1);
+    expect([210, 290, 330].every((x) => holds(store, { x, y: 230 }))).toBe(true);
+    rect({ x: 400, y: 200 }, { x: 440, y: 260 }, statue);
+    expect(statues(store)).toHaveLength(2);
+    expect(statues(store).flatMap(({ walls: own }) => own)).toHaveLength(walls(store).length);
+  });
+
+  it('is cut back with Alt, in two if need be, and taken away whole', () => {
+    const { store, rect } = setup();
+    rect({ x: 200, y: 200 }, { x: 320, y: 260 }, statue);
+    rect({ x: 240, y: 180 }, { x: 280, y: 280 }, statue, true);
+    expect(statues(store)).toHaveLength(2);
+    expect([220, 260, 300].map((x) => holds(store, { x, y: 230 }))).toEqual([true, false, true]);
+    rect({ x: 180, y: 180 }, { x: 340, y: 280 }, statue, true);
+    expect(walls(store)).toEqual([]);
+    rect({ x: 180, y: 180 }, { x: 340, y: 280 }, statue, true);
+    expect(store.temporal.getState().pastStates).toHaveLength(3);
+  });
+
+  it('is closed whatever shape a lasso or brush leaves', () => {
+    const round = areaOf([Array.from({ length: 90 }, (_, i) => ({ x: 300 + (20 + 6 * Math.sin(i)) * Math.cos((i * Math.PI) / 45), y: 300 + 20 * Math.sin((i * Math.PI) / 45) }))]);
+    const { add } = statueEdit(round, [], false, 'chain');
+    const drawn = add.map((wall, i) => ({ ...wall, id: `s${i}`, kind: 'wall' as const }));
+    expect(statuesOf(drawn)).toHaveLength(1);
+    expect(statuesOf(drawn)[0]!.walls).toHaveLength(drawn.length);
   });
 });

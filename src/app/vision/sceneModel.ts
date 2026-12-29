@@ -12,6 +12,7 @@ import { packWalls } from './prebuild/wallCodec';
 import { exploredMemoryOn, tokenVisionOn } from '../lighting/sceneLightingOptions';
 import { unitScaleOf, type UnitScale } from '../lighting/lightingUnits';
 import { sealedWalls } from '../lighting/sealWalls';
+import { withoutStatueBridges } from '../lighting/statueWalls';
 import { SightTokens } from '../lighting/sightOnDrop';
 import type { ViewState } from '../types/viewState';
 import type { TokenEntity } from '../types';
@@ -38,7 +39,7 @@ export { SceneSpots } from './sceneSpots';
 
 /** What a scene's lighting works out on the CPU, in world pixels: the engine draws it and the rules read it. */
 export interface SceneModel {
-  /** The drawn walls followed by the bridges that close their joints (`sealedWalls`). */
+  /** The drawn walls followed by the bridges that close their joints (`sealedWalls`, `withoutStatueBridges`). */
   walls: readonly WallSegment[];
   lights: EngineLight[];
   reaches: LightReach[];
@@ -169,7 +170,7 @@ export class SceneModelBuilder {
     const settings = measurement();
     const { scale, drawn, texel, shining, sampling, reflection } = this.lighting(state, tokens, bounds, settings, this.keptLights(state, tokens, settings));
     // Sealed here, where the build looks for them: the walls are the very array its caches are keyed by.
-    const walls = sealedWalls(drawn, texel);
+    const walls = withoutStatueBridges(sealedWalls(drawn, texel));
     // A scene switched back to finds what it traced kept with its walls: the build traces only what changed since.
     if (this.lightReaches.knows(walls) && this.sightCache.knows(walls)) return;
     const packed = packWalls(walls);
@@ -207,7 +208,7 @@ export class SceneModelBuilder {
 
   private build(state: SceneState, tokens: Record<string, TokenEntity>, bounds: MapBounds, reach: MapBounds, measurement: MeasurementSettings, rules: SightRules | undefined, hasVision: boolean, kept: KeptLights): SceneModel {
     const { scale, drawn, texel, zoneList, ambient, shining, sampling, reflection } = this.lighting(state, tokens, bounds, measurement, kept);
-    const walls = sealedWalls(drawn, texel);
+    const walls = withoutStatueBridges(sealedWalls(drawn, texel));
     const moving = this.motion?.note(shining, this.options.clock!()) ?? NO_MOVING_LIGHTS;
     const everyReach = this.lightReaches.sync(shining, walls, sampling, reflection);
     // A light whose flame stands in magical darkness it does not outshine gives nothing: the picture and the rule both leave it out.

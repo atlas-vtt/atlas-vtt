@@ -2,6 +2,11 @@
   "version": "0.25.1-beta.0",
   "releases": [
     {
+      "version": "0.25.1-beta.0",
+      "title": "Coming in 0.25.1",
+      "markdown": "## New\n\n- **Statues and pillars:** In the lighting tool's rooms mode, choose Statue beside Carve and Fill in and draw around a statue, pillar or cupboard with any of the shapes. Light falls onto it and it casts a shadow, while everyone sees it and past it. A stroke that touches a statue adds to it, and with Alt held it takes away\n- **Statues from walls:** Right-click walls drawn around a thing and choose Statue to turn them into one"
+    },
+    {
       "version": "0.25.0",
       "date": "2026-12-28",
       "title": "Token rings, inventories and the Atlas Update Hub",

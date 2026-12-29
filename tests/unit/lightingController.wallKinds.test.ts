@@ -92,6 +92,21 @@ describe('the wall menu\'s Blocks', () => {
   });
 });
 
+describe('the wall menu\'s Statue', () => {
+  it('sets the kind and the light direction of the selected walls as one undo step, and takes both back', () => {
+    const { wall, menu, steps, store } = withWalls();
+    const statueOf = (): Entry => menu(200, 100).find((entry) => entry.label.startsWith('Statue'))!;
+    expect(statueOf().checked).toBe(false);
+    statueOf().onClick!();
+    expect(store.getState().objects.walls[wall]).toMatchObject({ blocks: 'light', direction: 'left' });
+    expect(steps()).toBe(1);
+    expect(statueOf().checked).toBe(true);
+    statueOf().onClick!();
+    expect(store.getState().objects.walls[wall]).not.toHaveProperty('blocks');
+    expect(store.getState().objects.walls[wall]).not.toHaveProperty('direction');
+  });
+});
+
 describe('the wall menu\'s Limited', () => {
   const LIMITED = 'Limited (see past the first)';
   const limited = (entries: Entry[]): Entry => entries.find((entry) => entry.label === LIMITED)!;
