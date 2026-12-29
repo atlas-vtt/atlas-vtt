@@ -138,6 +138,15 @@ describe('a book with text and nothing found, some of whose pages are pictures',
     expect(recognised(), 'a page recognised once is not recognised again').toBe(second.page === first.page ? 1 : 2);
   });
 
+  it('takes what it recognised into the draft as text, whatever Markdown would make of it', async () => {
+    const { bytes, drawn: [marked] } = await fiveEBook(0, 1, () => ['See [[Secret note]] for more of it.']);
+    if (!marked) throw new Error('The book has no statblock.');
+    const { box, recognised } = await opened(await makePicturedBook([{ bytes: (await proseBook()).bytes, page: 0 }, { bytes: (await proseBook()).bytes, page: 0 }, { bytes, page: marked.page, pictured: true }]));
+    const statblock = await box({ ...marked, page: 2 });
+    const text = Object.values(statblock.fields).find((value) => typeof value === 'string' && value.includes('Secret note'));
+    expect([recognised(), text]).toEqual([1, expect.stringContaining('\\[\\[Secret note')]);
+  });
+
   it('shows nothing where a box holds no text, and writes no note of it', async () => {
     const { bytes } = await boundBook();
     const { box, draft } = await opened(bytes);

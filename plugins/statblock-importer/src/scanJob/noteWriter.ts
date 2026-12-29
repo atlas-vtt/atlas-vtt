@@ -1,7 +1,7 @@
 import { TFile, TFolder, type App } from 'obsidian';
 import type { WrittenFile } from './book/bookDraft';
 import { bytesFingerprint, textFingerprint } from './fingerprint';
-import { folderPath } from './noteNames';
+import { folderPath, nameKey, pathIn, safeNoteName } from './noteNames';
 import type { NoteProperties } from './noteText';
 
 /**
@@ -15,6 +15,8 @@ export interface NoteVault {
   createFolder(path: string): Promise<void>;
   /** Names (without extension) of the files with `extension` directly in `folder`. */
   fileNames(folder: string, extension: string): string[];
+  /** Names of the folders directly in `folder`. */
+  folderNames(folder: string): string[];
   create(path: string, text: string): Promise<void>;
   createBinary(path: string, data: ArrayBuffer): Promise<void>;
   replace(path: string, text: string): Promise<void>;
@@ -81,6 +83,18 @@ export function pacer(options: Pick<WriteOptions, 'pause' | 'now'>): () => Promi
   };
 }
 
+/**
+ * `folder` as the vault has it, each folder of it that is there by the name it has: "bestiary" is "Bestiary" where that is
+ * there, as Windows and macOS keep one of the two. One still to be made gets a name every system takes.
+ */
+export function folderIn(vault: NoteVault, folder: string): string {
+  return folderPath(folder).split('/').reduce((parent, name) => {
+    const there = vault.folderNames(parent);
+    const own = there.includes(name) ? name : there.find((each) => nameKey(each) === nameKey(name)) ?? safeNoteName(name, '');
+    return own ? pathIn(parent, own) : parent;
+  }, '');
+}
+
 /** Creates `folder` with every folder above it that is missing. */
 export async function ensureFolder(vault: NoteVault, folder: string): Promise<void> {
   const parts = folderPath(folder).split('/').filter((part) => part.length > 0);
@@ -124,6 +138,10 @@ export function obsidianNoteVault(app: App): NoteVault {
       const found = path ? app.vault.getAbstractFileByPath(path) : app.vault.getRoot();
       if (!(found instanceof TFolder)) return [];
       return found.children.flatMap((child) => (child instanceof TFile && child.extension.toLowerCase() === extension ? [child.basename] : []));
+    },
+    folderNames: (folder) => {
+      const found = folder ? app.vault.getAbstractFileByPath(folder) : app.vault.getRoot();
+      return found instanceof TFolder ? found.children.flatMap((child) => (child instanceof TFolder ? [child.name] : [])) : [];
     },
     create: async (path, text) => {
       await app.vault.create(path, text);

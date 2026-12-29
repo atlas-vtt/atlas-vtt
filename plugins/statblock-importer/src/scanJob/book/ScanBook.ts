@@ -1,7 +1,7 @@
 import type { StoreApi } from 'zustand/vanilla';
 import { bookTag } from './bookTag';
 import type { Atlas } from '../../atlas/atlas';
-import type { NoteVault } from '../noteWriter';
+import { folderIn, type NoteVault } from '../noteWriter';
 import { bookStatblocks, type BoxUnderWay, type CreateMode, type ExtractionState } from '../../extract/extractionState';
 import type { BoxReading } from '../reading/statblockReader';
 import { plainDoubt } from '../doubtKind';
@@ -50,6 +50,8 @@ export interface ScanBookDeps {
   readonly pause: () => Promise<void>;
   /** Hears each action on the Draft before it is done. */
   readonly edited?: (before: BookDraft, after: BookDraft, action: DraftAction) => void;
+  /** Hears of the files an Undo took back that its Import had made. */
+  readonly notesGone?: (paths: readonly string[]) => Promise<void>;
   /**
    * An Import writes the Draft's tokens alone, whatever scope the Draft keeps, with no template, and takes nothing back
    * from the notes earlier Imports wrote: the book of a build that makes tokens and extracts no statblocks (`TokenWork`).
@@ -190,6 +192,7 @@ export class ScanBook {
     let enteredSave = false;
     try {
       if (!this.deps.tokensOnly) await this.adopt();
+      this.edit({ type: 'setFolder', folder: folderIn(this.deps.vault(), started.folder) });
       const adopted = this.scoped(this.state.draft ?? started);
       const matches = answered ? [] : await lookExisting(this.deps.vault(), tokens, withoutGone(adopted), this.deps.names);
       if (signal.aborted || matches.length > 0) {
@@ -254,9 +257,13 @@ export class ScanBook {
       return messageOf(error);
     });
     if (typeof done === 'string') return done;
-    const { record, ...undone } = done;
+    const { record, gone, ...undone } = done;
     this.edit({ type: 'recordUndone', ...record, savedContent: lastImport.before.savedContent });
+    this.edit({ type: 'artGone', pictures: gone });
     this.deps.store.setState({ undone, lastImport: null, step: 'book', summary: null, saving: { kind: 'idle' } });
+    // Once the draft that recorded them is written no more: a written draft says where its notes came from.
+    await this.deps.autosave.flush();
+    await this.deps.notesGone?.(undone.removed);
     return null;
   }
 

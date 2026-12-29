@@ -66,6 +66,24 @@ describe('the question about a value', () => {
     expect([harness.viewer().tool.kind, point()?.getAttribute('aria-pressed')]).toEqual(['browse', 'false']);
   });
 
+  it('takes words pointed at on the page, or typed, as text', () => {
+    const draft = book();
+    const actions: { current: ReturnType<typeof useFixActions> | null } = { current: null };
+    function Actions(): null {
+      actions.current = useFixActions();
+      return null;
+    }
+    harness = renderInBook(React.createElement(Actions), draft, null, { template: bookTemplate(draft) });
+    const [statblock] = draft.statblocks;
+    if (!statblock) throw new Error('The book has no statblock.');
+    const rect = [40, 80, 90, 90] as const;
+    React.act(() => {
+      actions.current?.pointed(statblock, 'speed', { words: [{ text: '[20](obsidian://x)', rect, line: 0 }] as never, text: '[20](obsidian://x)', parts: [{ page: 1, rect }] });
+      actions.current?.typed(statblock, 'speed', '`$= 1`');
+    });
+    expect(harness.edits.flatMap((edit) => (edit.type === 'setField' ? [edit.value] : []))).toEqual(['\\[20\\]\\(obsidian\\://x)', '\\`\\$= 1\\`']);
+  });
+
   it('confirms the value with Right, which is taught, and sets nothing with Empty and a typed value with Type on that statblock alone', () => {
     const taught = teacher();
     const draft = book();

@@ -27,6 +27,7 @@ import { ExtractionRecognition } from './extractionRecognition';
 import { NO_TEACHING } from '../teach/bookTeaching';
 import { stoppedTask } from '../worker/protocol';
 import { showNotice } from '../ui/notice/notices';
+import type { NoteOrigins } from '../store/noteOrigins';
 
 /**
  * Extract mode of a Book: the Reading by its Statblock reader, the Draft made from it at once (`book`), boxes drawn by hand, teaching a Book with
@@ -47,6 +48,8 @@ export interface ExtractionDeps {
   readonly drafts: AutosaveTarget<BookDraft>;
   /** What the user taught of the Book's layout, kept per Book. */
   readonly teachings: BookTeacherDeps['files'];
+  /** Where the notes of Imports came from. */
+  readonly origins: Pick<NoteOrigins, 'forget'>;
   /** Atlas as it is now, its game systems, and the statblock templates. */
   readonly atlas: AtlasSource;
   /** What a statblock or a folder without a name is called. */
@@ -103,6 +106,7 @@ export class Extraction {
       withPictureHelpers: (pages, use) => (document.withPictureHelpers ? document.withPictureHelpers(pages, use) : use()),
       vaultPicture: (path) => vaultPicture(obsidianNoteVault(app), path),
       edited: (before, after, action) => this.history.drafted(before, after, action),
+      notesGone: (paths) => deps.origins.forget(paths),
       readBox: (box) => this.drawnBoxes.read(box),
       atlas: () => deps.atlas.getSnapshot(),
       autosave: new Autosave<BookDraft>(deps.drafts, 'draft'),

@@ -39,7 +39,9 @@ function linkedBase(statblock: DraftStatblock, note: FolderNote, unnamed: string
 }
 
 function linkedNote(statblock: DraftStatblock, note: FolderNote, unnamed: string): WrittenFile {
-  return { of: { kind: 'note', id: statblock.id }, path: note.path, written: LINKED, made: LINKED, image: note.image, base: linkedBase(statblock, note, unnamed) };
+  // A picture the vault does not have is no art, and the note keeps naming it: it may still come, or be a link.
+  const image = statblock.art === null && !note.pictured ? null : note.image;
+  return { of: { kind: 'note', id: statblock.id }, path: note.path, written: LINKED, made: LINKED, image, base: linkedBase(statblock, note, unnamed) };
 }
 
 /** The token as it is now: a save changes only the parts the draft asks otherwise for, so its own picture is never drawn again. */
@@ -58,7 +60,7 @@ export function linkExisting(draft: BookDraft, matches: Matches, unnamed: string
     if (match.note) {
       saved.set(fileKey({ kind: 'note', id: statblock.id }), linkedNote(statblock, match.note, unnamed));
       // A statblock without art shows the note's picture, which its token is made from.
-      if (statblock.art === null && match.note.image !== null) statblocks.set(statblock.id, withArt(statblock, { kind: 'vault', path: match.note.image }));
+      if (statblock.art === null && match.note.image !== null && match.note.pictured) statblocks.set(statblock.id, withArt(statblock, { kind: 'vault', path: match.note.image }));
     }
     if (match.token) library.set(fileKey({ kind: 'art', id: statblock.id }), linkedToken({ kind: 'art', id: statblock.id }, match.token));
   }

@@ -62,6 +62,16 @@ describe('a note the user changed in the vault, taken back into the book', () =>
     expect(propertiesOf(vault.files.get(ABOLETH)).image).toBe('Atlas/tokens/Aboleth 1.png');
   });
 
+  it('keeps the art it has while the note names a picture the vault does not have, and takes the picture once it is there', async () => {
+    const vault = memoryVault();
+    const first = await save(vault, book(WITH_ART), pictures().draw);
+    await vault.patchProperties(ABOLETH, { image: 'Art/Mine.png' }, []);
+    const typing = await adopted(vault, first.draft);
+    expect(aboleth(typing)?.art).toEqual(aboleth(first.draft)?.art);
+    vault.pictures.set('Art/Mine.png', bytesOf('png mine'));
+    expect(aboleth(await adopted(vault, typing))?.art).toEqual({ kind: 'vault', path: 'Art/Mine.png' });
+  });
+
   it('keeps the library token of a statblock whose picture the user took out, in its note or in the book', async () => {
     const vault = memoryVault();
     const library = tokenLibrary();

@@ -20,7 +20,7 @@ function readSentence(statblock: DraftStatblock, key: string, check: ValueCheck 
 /** A value as one short line on the card: a list of entries by their names. */
 function shortText(value: FieldValue | undefined): string {
   if (!Array.isArray(value)) return textOf(value);
-  const names = value.map((item) => (isRecordValue(item) && typeof item.name === 'string' ? item.name : null));
+  const names = value.map((item) => (isRecordValue(item) && typeof item.name === 'string' ? textOf(item.name) : null));
   return names.every((name) => name !== null) ? names.join(', ') : textOf(value);
 }
 

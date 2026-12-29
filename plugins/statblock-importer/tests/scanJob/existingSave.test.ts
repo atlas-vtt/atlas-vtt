@@ -108,3 +108,33 @@ describe('a book imported again after its draft lost what an earlier import made
     expect([over.store.getState().saving, [...over.vault.files.keys()].sort(), over.library.made]).toEqual([{ kind: 'idle' }, [ABOLETH, 'Bestiary/Goblin.md'], []]);
   });
 });
+
+describe('a note found that names a picture', () => {
+  /** Goblin's note from an import whose draft is lost, naming `image`, taken in by a book that has no art for it. */
+  async function replaced(image: string, pictured: boolean): Promise<BookOver & { library: LibraryStandIn }> {
+    const vault = memoryVault();
+    const library = tokenLibrary();
+    await save(vault, book(IN_MONSTERS), pictures().draw, 'with', library);
+    await vault.patchProperties(GOBLIN, { image }, []);
+    if (pictured) await vault.createBinary(image, new ArrayBuffer(4));
+    const missing = (path: string): Promise<ArrayBuffer> => (vault.exists(path) ? Promise.resolve(new ArrayBuffer(4)) : Promise.reject(new Error(`The vault has no picture at ${path}.`)));
+    const over = bookOver(book(IN_MONSTERS), { atlas: () => atlasWith({ tokens: library }), vaultPicture: missing }, vault);
+    await over.book.save();
+    await over.book.answer('replace');
+    return { ...over, library };
+  }
+  const GOBLIN = 'Bestiary/Goblin.md';
+
+  it.each(['Atlas/tokens/gone.png', '[[Goblin.png]]', 'https://pictures.example/goblin.png'])('the vault does not have (%s) keeps naming it, and the import is whole', async (image) => {
+    const { store, vault, library } = await replaced(image, false);
+    expect([store.getState().saving, store.getState().step]).toEqual([{ kind: 'idle' }, 'saved']);
+    expect([propertiesOf(vault.files.get(GOBLIN)).image, library.made]).toEqual([image, []]);
+  });
+
+  it('the vault has gives it as the art, and to its token', async () => {
+    const { store, library } = await replaced('Pictures/Goblin.png', true);
+    expect(store.getState().step).toBe('saved');
+    expect(store.getState().draft?.statblocks.find(({ fields }) => fields.name === 'Goblin')?.art).toEqual({ kind: 'vault', path: 'Pictures/Goblin.png' });
+    expect(library.made.map((token) => token.name)).toEqual(['Goblin']);
+  });
+});
