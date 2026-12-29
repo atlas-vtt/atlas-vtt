@@ -366,6 +366,11 @@ describe('a campaign file that cannot be used', () => {
     emit('modify', new TFile(PATH));
     await vi.advanceTimersByTimeAsync(0);
     expect(names(service)).toEqual(['Wildemount']);
+    // Broken once more, it is told once more.
+    files.set(PATH, '');
+    emit('modify', new TFile(PATH));
+    await vi.advanceTimersByTimeAsync(SECOND_LOOK_MS);
+    expect(showNotice).toHaveBeenCalledTimes(2);
   });
 
   it('because another program holds it as Atlas starts is read again', async () => {

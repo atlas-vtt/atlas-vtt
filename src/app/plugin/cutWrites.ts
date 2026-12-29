@@ -29,70 +29,108 @@ const nextStamp = (): number => (lastStamp = Math.max(Date.now(), lastStamp + 1)
 
 const isNote = (path: string): boolean => path.toLowerCase().endsWith('.md');
 
-const isDiskFull = (error: unknown): boolean => error instanceof Error && 'code' in error && (error.code === 'ENOSPC' || error.code === 'EDQUOT');
+/** Removes a copy that was written. */
+type LetGo = () => void;
 
-/** Writes the copy of `text` for the file at `path` and answers how to remove it; null where files are written without one. */
-function keep(app: App, path: string, text: string): (() => void) | null {
-  const files = isNote(path) ? null : syncFilesOf(app.vault.adapter);
-  if (!files) return null;
-  const kept = `${folderOf(app)}/${hashText(path)}.${nextStamp()}.txt`;
+/** What this session knows of writes that failed, by the file's path. */
+interface FailedWrites {
+  /** The copy of each file's last write that failed, which a later write of the file makes useless. */
+  readonly left: Map<string, LetGo>;
+  /**
+   * Files whose write Obsidian stopped waiting for: after a minute it lets the next operation go, and the write may still
+   * reach its file. Nothing mends such a file before the next start, or the two writes would end up in one another.
+   */
+  readonly stillRunning: Set<string>;
+}
+
+const failedWrites = new WeakMap<App, FailedWrites>();
+
+function failedIn(app: App): FailedWrites {
+  let failed = failedWrites.get(app);
+  if (!failed) failedWrites.set(app, (failed = { left: new Map(), stillRunning: new Set() }));
+  return failed;
+}
+
+function letGoLeft(app: App, path: string): void {
+  const { left } = failedIn(app);
+  left.get(path)?.();
+  left.delete(path);
+}
+
+/** Whether `text` is a whole JSON text: one cut short never parses. */
+function isWhole(text: string): boolean {
   try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Writes the copy of `text` for the file at `path`; null where files are written without one. No trouble with it stops the write itself. */
+function keep(app: App, path: string, text: string): LetGo | null {
+  const files = isNote(path) ? null : syncFilesOf(app.vault.adapter);
+  // On a disk that is nearly full the copy could take the very room the file needs.
+  if (!files?.hasRoomBeside(text)) return null;
+  let kept = '';
+  try {
+    kept = `${folderOf(app)}/${hashText(path)}.${nextStamp()}.txt`;
     files.write(kept, `${JSON.stringify(path)}\n${text}`);
   } catch (error) {
-    files.remove(kept);
-    // Where the copy finds no room the file would not either, once it is emptied. For any other reason it is written as ever.
-    if (isDiskFull(error)) throw error;
+    if (kept) files.remove(kept);
     console.error(`[Atlas] ${path} is written without a copy`, error);
     return null;
   }
+  letGoLeft(app, path);
   return () => files.remove(kept);
 }
 
-/** Whether `current` is what a stopped write of `text` leaves: nothing, zeros, or its beginning. Anything else is someone's, however broken. */
-function isCutFrom(current: string, text: string): boolean {
-  const left = current.replace(/[\0\uFFFD]+$/, '');
-  return left.trim() === '' || (current !== text && text.startsWith(left));
+/** The copy stays, so the next look mends the file if it was left cut. The file is not touched here, where the write may not be over. */
+function failed(app: App, path: string, letGo: LetGo | null, error: unknown): void {
+  const { left, stillRunning } = failedIn(app);
+  if (letGo) left.set(path, letGo);
+  const isOver = error instanceof Error && 'code' in error;
+  if (!isOver) stillRunning.add(path);
 }
 
-/** Gives the file `healed` where a write of `text` left it cut, in one step no other write comes between. Rejects for a file that is not there. */
-async function mend({ vault: { adapter } }: App, path: string, text: string, healed = text): Promise<void> {
-  await adapter.process(path, (current) => (isCutFrom(current, text) ? healed : current));
-}
-
-/**
- * `vault.process` for a JSON file, kept whole. A write that fails leaves the file as it was. A note is written as ever:
- * nothing could tell whether its text was cut.
- */
+/** `vault.process` for a JSON file, kept whole. A note is written as ever: nothing could tell whether its text was cut. */
 export async function processKept(app: App, file: TFile, change: (text: string) => string): Promise<string> {
   // The path Obsidian writes to, also where the file is renamed before its turn comes.
   const { path } = file;
-  const write = { before: '', planned: '', letGo: null as (() => void) | null };
+  const write = { isBegun: false, letGo: null as LetGo | null };
   try {
-    return await app.vault.process(file, (current) => {
-      write.before = current;
-      write.planned = change(current);
-      if (write.planned !== current) write.letGo = keep(app, path, write.planned);
-      return write.planned;
+    const held = await app.vault.process(file, (current) => {
+      const text = change(current);
+      if (text === current) return text;
+      write.letGo = keep(app, path, text);
+      write.isBegun = true;
+      return text;
     });
-  } catch (error) {
-    if (write.letGo) await mend(app, path, write.planned, write.before).catch((failed: unknown) => {
-      write.letGo = null;
-      console.error(`[Atlas] ${path} may be cut; its text is kept for the next start`, failed);
-    });
-    throw error;
-  } finally {
     write.letGo?.();
+    // Also where nothing was left to write: the write that failed before had reached the file after all, unless it may still come.
+    const { left, stillRunning } = failedIn(app);
+    if (write.isBegun || (left.has(path) && !stillRunning.has(path) && isWhole(held))) letGoLeft(app, path);
+    return held;
+  } catch (error) {
+    if (write.isBegun) failed(app, path, write.letGo, error);
+    throw error;
   }
 }
 
 /** `vault.create` for a JSON file, kept whole. */
 export async function createKept(app: App, path: string, text: string): Promise<TFile> {
   // A path that is taken is refused, and the file there is not this one's to finish.
-  const letGo = app.vault.getAbstractFileByPath(path) ? null : keep(app, path, text);
+  if (app.vault.getAbstractFileByPath(path)) return app.vault.create(path, text);
+  const letGo = keep(app, path, text);
   try {
-    return await app.vault.create(path, text);
-  } finally {
+    const file = await app.vault.create(path, text);
     letGo?.();
+    letGoLeft(app, path);
+    return file;
+  } catch (error) {
+    if (error instanceof Error && /already exists/i.test(error.message)) letGo?.();
+    else failed(app, path, letGo, error);
+    throw error;
   }
 }
 
@@ -109,20 +147,29 @@ function readCopy(copy: string, of: string): { path: string; text: string } | nu
   const text = copy.slice(end + 1);
   try {
     const path: unknown = JSON.parse(copy.slice(0, Math.max(0, end)));
-    JSON.parse(text);
-    return typeof path === 'string' && hashText(path) === of ? { path, text } : null;
+    return typeof path === 'string' && hashText(path) === of && isWhole(text) ? { path, text } : null;
   } catch {
     return null;
   }
+}
+
+/** Whether `current` is what a stopped write of `text` leaves: nothing, zeros, or its beginning. Anything else is someone's, however broken. */
+function isCutFrom(current: string, text: string): boolean {
+  const left = current.replace(/[\0\uFFFD]+$/, '');
+  return left.trim() === '' || (current !== text && text.startsWith(left));
 }
 
 /** Finishes the write the copy was made for, where it was stopped, and removes the copy; it stays while its file is out of reach. */
 async function finishWrite(app: App, { kept, of, stamp }: Copy): Promise<void> {
   const { adapter } = app.vault;
   const copy = readCopy(await adapter.read(kept), of);
-  if (copy && (await adapter.exists(copy.path))) await mend(app, copy.path, copy.text);
-  // Either way: a clock set back makes an old copy look younger than new.
-  else if (copy && Math.abs(Date.now() - stamp) < MISSING_MS) return;
+  if (copy && (await adapter.exists(copy.path))) {
+    const isRunning = (): boolean => failedIn(app).stillRunning.has(copy.path);
+    // The checks and the write are one step no other write comes between.
+    await adapter.process(copy.path, (current) => (!isRunning() && isCutFrom(current, copy.text) ? copy.text : current));
+    if (isRunning()) return;
+    // Either way: a clock set back makes an old copy look younger than new.
+  } else if (copy && Math.abs(Date.now() - stamp) < MISSING_MS) return;
   await adapter.remove(kept);
 }
 

@@ -33,7 +33,8 @@ export interface BelowParts {
  */
 export class BelowStage {
   readonly root = new Container({ label: 'level-below', isRenderGroup: true });
-  private readonly world = new Container({ label: 'level-below-world', sortableChildren: true });
+  /** The level in its own coordinates, moved by the snapshot's camera. */
+  readonly world = new Container({ label: 'level-below-world', sortableChildren: true });
 
   constructor(parts: BelowParts) {
     parts.map.zIndex = 0;

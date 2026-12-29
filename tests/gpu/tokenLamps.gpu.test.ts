@@ -1,0 +1,250 @@
+import { CanvasSource, Texture } from 'pixi.js';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EngineLight } from '../../src/app/pixi/lighting/engine/types';
+import type { FlickerSample } from '../../src/app/pixi/lighting/lightFlicker';
+import { lightOn } from '../../src/app/pixi/token-renderer/look/depth/lamps';
+import { depthPart } from '../../src/app/pixi/token-renderer/look/depth/depthPart';
+import { paintedShade, type PaintedShade } from '../../src/app/pixi/token-renderer/look/depth/paintedShade';
+import { lightTokens } from '../../src/app/pixi/token-renderer/look/depth/sceneLights';
+import { IRON_RING_ID, shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
+import { layOutLook, type LookBox } from '../../src/app/tokenLooks/lookLayout';
+import { PORTRAIT_FOOTPRINT } from '../../src/app/tokenLooks/portraitLayout';
+import type { ShownLook } from '../../src/app/tokenLooks/shownLook';
+import { depthLook, DepthView, isRed, type Pixels, type Rgb } from '../helpers/depthView';
+import { ownRing, picture } from '../helpers/lookFixtures';
+
+/** The light of a scene's lamps on tokens drawn with depth, read as pixels. */
+vi.mock('../../src/app/pixi/token-renderer/look/depth/lamps', { spy: true });
+
+const view = new DepthView();
+const WHITE = { kind: 'colour', colour: '#ffffff' } as const;
+const lamp = (x: number, y = 0, changes: Partial<EngineLight> = {}): EngineLight => ({ key: 'lamp', x, y, bright: 600, dim: 900, flame: 10, color: [1, 0.3, 0.05], intensity: 1, animation: 'none', ...changes });
+/** The store keeps a zone's outline while the zone itself is made anew. */
+const corner = [{ x: 900, y: 900 }, { x: 990, y: 900 }, { x: 990, y: 990 }];
+const shine = (...lights: EngineLight[]): Pixels => {
+  // As the lighting hands them on: new lists each time it looks.
+  lightTokens(view.tokens, { lights, ambient: 0, zones: [{ polygon: corner, ambient: 1, soft: 0 }] });
+  return view.at(400, 400);
+};
+const light = ([r, g, b]: Rgb): number => (r + g + b) / 3;
+
+const paint = (name: string, draw: (context: CanvasRenderingContext2D) => void): void => {
+  view.looks.files.set(name, picture(256, 256, draw));
+};
+const disc = (radius: number, colour = '#808080') => (context: CanvasRenderingContext2D): void => {
+  context.fillStyle = colour;
+  context.beginPath();
+  context.arc(128, 128, radius, 0, Math.PI * 2);
+  context.fill();
+};
+const art = (path: string): ShownLook['art'] => ({ picture: { kind: 'vault', path }, scale: 1.2, x: 0, y: 0 });
+const isDisc = ([r, g, b]: Rgb): boolean => r < 170 && Math.abs(r - g) < 8 && Math.abs(r - b) < 8;
+/** The paper's own warm white, shaded or not. */
+const isPaper = ([r, , b]: Rgb): boolean => r > 90 && r < 215 && r > b * 1.04;
+/** The grey disc in the middle has come, and with it the ring around. */
+const discIn = (pixel: Pixels): boolean => isRed(pixel(0, -85)) && light(pixel(0, 0)) < 160 && !isRed(pixel(0, 0));
+
+beforeAll(() => view.init());
+beforeEach(() => {
+  view.start();
+  paint('disc.png', disc(60));
+  paint('dot.png', disc(26));
+});
+afterEach(() => {
+  lightTokens(view.tokens, null);
+  view.end();
+});
+
+describe('a token in the light of lamps', () => {
+  it('is lit from where a lamp stands, in its colour, and as by day again without', async () => {
+    await view.token('lit', depthLook({ over: null, background: WHITE, art: art('disc.png') }), discIn);
+    const day = view.at(400, 400);
+    const [fromLeft, fromRight] = [shine(lamp(-300)), shine(lamp(300))];
+    expect(fromLeft(-38, 0)[0]).toBeGreaterThan(fromLeft(38, 0)[0] + 30);
+    expect(fromRight(38, 0)[0]).toBeGreaterThan(fromRight(-38, 0)[0] + 30);
+    // Lit in orange: more red than blue, where the disc is grey by day.
+    expect(fromLeft(-38, 0)[0] - fromLeft(-38, 0)[2]).toBeGreaterThan(7);
+    lightTokens(view.tokens, null);
+    const again = view.at(400, 400);
+    for (const dx of [-60, -38, 0, 38, 60]) expect(again(dx, 0)).toEqual(day(dx, 0));
+  });
+
+  it('throws its shadow away from the lamp, all the way round, and longer from a lower lamp', async () => {
+    await view.token('dot', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
+    const around = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)] as const);
+    for (const [x, y] of around) {
+      const pixel = shine(lamp(x * 260, y * 260));
+      const at = (side: number): number => light(pixel(side * x * 32, side * y * 32));
+      expect(at(-1), `${x}, ${y}`).toBeLessThan(at(1) - 60);
+    }
+    // Past where a near lamp's shadow ends.
+    const far = (x: number): number => light(shine(lamp(x))(-52, 0));
+    expect(far(500)).toBeLessThan(far(90) - 60);
+  });
+
+  it('has a shadow of each lamp, which takes only that lamp\'s light away', async () => {
+    await view.token('two', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
+    const pixel = shine(lamp(-260, 0, { key: 'red', color: [1, 0.05, 0.05] }), lamp(260, 0, { key: 'blue', color: [0.05, 0.05, 1] }));
+    const [left, right] = [pixel(-32, 0), pixel(32, 0)];
+    // The right lies in the red lamp's shade and keeps the blue lamp's light.
+    expect(right[2] - right[0]).toBeGreaterThan(8);
+    expect(left[0] - left[2]).toBeGreaterThan(8);
+  });
+
+  it('throws shadows on the map past its ring, on the far side only', async () => {
+    await view.token('ringed', depthLook({ background: WHITE }), (pixel) => isRed(pixel(0, -85)));
+    const pixel = shine(lamp(0, -500));
+    expect(light(pixel(0, 106))).toBeLessThan(200);
+    expect(light(pixel(0, -112))).toBeGreaterThan(light(pixel(0, 106)) + 30);
+    // The ringless figure's reaches further than the square it is drawn in by day.
+    view.empty();
+    await view.token('figure', depthLook({ ring: null, background: null, over: null, art: { ...art('disc.png'), scale: 2.1 } }), (p) => light(p(0, 0)) < 160 && light(p(0, 60)) < 160);
+    const far = shine(lamp(-700));
+    const out = [102, 108, 114, 120, 126].map((dx) => light(far(dx, 0)));
+    expect(out[2]).toBeLessThan(150);
+    // Darkest beside the figure, and never lighter in its middle than toward its end.
+    for (let i = 1; i < out.length; i++) expect(out[i]!).toBeGreaterThanOrEqual(out[i - 1]! - 2);
+  });
+
+  it('tells nothing of a lamp the light map does not show', async () => {
+    await view.token('walled', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
+    const day = view.at(400, 400);
+    let shown: ReadonlySet<string> = new Set();
+    lightTokens(view.tokens, { lights: [lamp(-260)], ambient: 0 }, { flames: () => null, shownLights: () => shown, texel: 1 });
+    const dark = view.at(400, 400);
+    for (const dx of [-60, -32, 0, 32, 60]) expect(dark(dx, 0)).toEqual(day(dx, 0));
+    shown = new Set(['lamp']);
+    expect(light(view.at(400, 400)(32, 0))).toBeLessThan(light(day(32, 0)) - 60);
+  });
+
+  it('ends no shadow at the square it is drawn in', async () => {
+    paint('wide.png', (context) => { context.fillStyle = '#00ff00'; context.fillRect(0, 104, 256, 48); });
+    await view.token('wide', depthLook({ background: WHITE, art: { ...art('wide.png'), scale: 1.5 } }), (pixel) => isRed(pixel(0, -85)) && pixel(130, 0)[1] > 200);
+    for (const x of [0, -60, -300]) {
+      const pixel = shine(lamp(x));
+      const along = Array.from({ length: 220 }, (_, i) => light(pixel(152 + i, 0)));
+      expect(Math.max(...along.slice(1).map((value, i) => Math.abs(value - along[i]!))), `${x}`).toBeLessThan(40);
+      expect(along.at(-1)).toBe(255);
+    }
+  });
+
+  it('casts the shadow of art in every part of an opening that is no circle', async () => {
+    const wide = (context: CanvasRenderingContext2D): void => {
+      context.fillStyle = '#ff0000';
+      context.fillRect(0, 0, 256, 256);
+      context.clearRect(26, 84, 204, 88);
+    };
+    const mask = (context: CanvasRenderingContext2D): void => { context.fillStyle = '#ffffff'; context.fillRect(26, 84, 204, 88); };
+    paint('box.png', wide);
+    paint('mask.png', mask);
+    paint('dots.png', (context) => { context.fillStyle = '#808080'; for (const x of [128, 200]) { context.beginPath(); context.arc(x, 128, 12, 0, Math.PI * 2); context.fill(); } });
+    const ring = ownRing('box.png', { opening: { x: 0, y: 0, radius: 88 / 256 }, shape: { kind: 'vault', path: 'mask.png' } });
+    await view.token('box', depthLook({ ring, over: null, background: WHITE, art: { ...art('dots.png'), scale: 1 } }), (pixel) => isRed(pixel(0, -60)) && light(pixel(0, 0)) < 160 && light(pixel(56, 0)) < 160);
+    const pixel = shine(lamp(0, -300));
+    // Below each dot, away from the lamp.
+    expect(light(pixel(0, 15))).toBeLessThan(150);
+    expect(light(pixel(56, 15))).toBeLessThan(150);
+    expect(light(pixel(28, 15))).toBeGreaterThan(200);
+  });
+
+  it('throws the shadow of a figure that moves on the map too', () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#808080';
+    context.fillRect(28, 28, 200, 200);
+    const texture = new Texture({ source: new CanvasSource({ resource: canvas }) });
+    const { view: figure } = depthPart({ radius: 100, art: { texture, box: { x: -128, y: -128, width: 256, height: 256 } }, moves: true, back: null, ring: null, clip: null, shape: null, over: null });
+    view.tokens.addChild(figure);
+    const pixel = shine(lamp(-500));
+    expect(light(pixel(-112, 0))).toBeGreaterThan(240);
+    expect(light(pixel(110, 0))).toBeLessThan(170);
+    figure.destroy();
+    texture.destroy(true);
+  });
+
+  // A vellum is painted for the token's portrait, where a built-in ring covers more of it than on a large token.
+  it.each([[1, 1], [3, 2]])('gives back the paper a painted shadow darkened, and shades it by the lamp instead, on a token of %d cells', async (cells, size) => {
+    const shown = (name: string, depth: boolean): ShownLook => depthLook({ depth, over: null, ring: shownBuiltInRing(IRON_RING_ID)!, background: { kind: 'picture', picture: { kind: 'vault', path: name } }, art: art('disc.png') });
+    const box = (part: string): LookBox => layOutLook(shown('', true), PORTRAIT_FOOTPRINT, { width: 256, height: 256 }).parts.find((entry) => entry.part === part)!.box;
+    const cast = (60 * box('art').width) / box('background').width;
+    const paper = (strength: number) => (context: CanvasRenderingContext2D): void => {
+      context.fillStyle = '#d0ccc0';
+      context.fillRect(0, 0, 256, 256);
+      const shadow = (alpha: number, blur: number, down: number): void => {
+        context.filter = `blur(${blur * 256}px)`;
+        context.fillStyle = `rgba(0, 0, 0, ${alpha * strength})`;
+        context.beginPath();
+        context.arc(128, 128 + down * 256, cast, 0, Math.PI * 2);
+        context.fill();
+        context.filter = 'none';
+      };
+      shadow(0.4, 16 / 768, 0.014);
+      shadow(0.18, 6 / 768, 0);
+    };
+    paint('painted.png', paper(1));
+    paint('clean.png', paper(0));
+    // Close beside the art, all around.
+    const beside = async (name: string, depth: boolean): Promise<number[]> => {
+      await view.token(name, shown(name, depth), (pixel) => isDisc(pixel(0, 0)) && isPaper(pixel(0, -66 * cells)), size);
+      const pixel = shine(lamp(-110 * cells));
+      view.empty();
+      lightTokens(view.tokens, null);
+      return Array.from({ length: 12 }, (_, i) => light(pixel(60 * cells * Math.cos((i * Math.PI) / 6), 60 * cells * Math.sin((i * Math.PI) / 6))));
+    };
+    const darker = (a: number[], b: number[]): number => Math.max(...a.map((value, i) => Math.abs(value - b[i]!)));
+    expect(darker(await beside('painted.png', false), await beside('clean.png', false))).toBeGreaterThan(14);
+    const [painted, clean] = [await beside('painted.png', true), await beside('clean.png', true)];
+    expect(darker(painted, clean)).toBeLessThan(6);
+    expect(painted[0]).toBeLessThan(painted[6]! - 20);
+  });
+
+  it('measures a painted shadow once for each way art lies on it, however many tokens share it', () => {
+    const texture = (side: number): CanvasSource => new CanvasSource({ resource: Object.assign(document.createElement('canvas'), { width: side, height: side }) });
+    const [back, art] = [texture(64), texture(32)];
+    const place = (scale: number, inset: number): PaintedShade | null => paintedShade(back, art, { back: { x: 0, y: 0, width: 100 * scale, height: 100 * scale }, art: { x: inset * scale, y: inset * scale, width: 60 * scale, height: 60 * scale } });
+    const read = vi.spyOn(CanvasRenderingContext2D.prototype, 'getImageData');
+    for (let i = 0; i < 5; i++) for (const scale of [1, 2, 0.7]) for (const inset of [10, 20]) place(scale, inset);
+    // Two pictures read for each of the two places.
+    expect(read).toHaveBeenCalledTimes(4);
+    read.mockRestore();
+    back.destroy();
+    art.destroy();
+  });
+
+  it('moves with the flame of a lamp', async () => {
+    await view.token('flame', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
+    const burn: { now: ReadonlyMap<string, FlickerSample> | null } = { now: null };
+    lightTokens(view.tokens, { lights: [lamp(-260)], ambient: 0 }, { flames: () => burn.now, shownLights: () => null, texel: 1 });
+    const shade = (): number[] => {
+      const pixel = view.at(400, 400);
+      return Array.from({ length: 30 }, (_, i) => light(pixel(30 + i, 12)));
+    };
+    const steady = shade();
+    burn.now = new Map([['lamp', { intensity: 1.1, radiusScale: 1.03 }]]);
+    const flared = shade();
+    const most = Math.max(...flared.map((value, i) => Math.abs(value - steady[i]!)));
+    expect(most).toBeGreaterThan(2);
+    expect(most).toBeLessThan(70);
+    burn.now = null;
+    expect(shade()).toEqual(steady);
+  });
+
+  it('works its light out only when its own place or the lights changed', async () => {
+    await view.token('still', depthLook(), (pixel) => isRed(pixel(0, -85)));
+    const worked = vi.mocked(lightOn);
+    worked.mockClear();
+    shine(lamp(200));
+    const once = worked.mock.calls.length;
+    expect(once).toBeGreaterThan(0);
+    // Equal lights in a new list, as when another token is dragged, and a pan.
+    shine(lamp(200));
+    view.at(300, 500);
+    expect(worked.mock.calls.length).toBe(once);
+    view.tokens.children.at(-1)!.scale.set(1.5);
+    view.at(400, 400);
+    expect(worked.mock.calls.length).toBe(once + 1);
+    shine(lamp(210));
+    expect(worked.mock.calls.length).toBe(once + 2);
+  });
+});
