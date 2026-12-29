@@ -1,6 +1,5 @@
 import { SUN_FALL } from './lamps';
 import { ART_GROUND } from './relief';
-import { MAX_THROWN } from './thrownShadows';
 
 const glsl = (value: number): string => value.toFixed(4);
 
@@ -88,7 +87,7 @@ float shaded(vec2 g, float ground, vec3 lamp, vec2 by) {
 /** What the shadows of the ring and of the art (by how much each counts, \`by\`) leave of the light at \`g\`, \`ground\` high. */
 vec3 lightLeft(vec2 g, float ground, vec2 by) {
   vec3 left = vec3(1.0);
-  for (int i = 0; i < ${MAX_THROWN}; i++) {
+  for (int i = 0; i < SHADOWS; i++) {
     if (vThrown[i].w <= 0.0) break;
     left -= uTakes[i].rgb * shaded(g, ground, vThrown[i].xyz, by);
   }

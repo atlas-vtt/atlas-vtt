@@ -1,19 +1,19 @@
-import { Color, Container, GlProgram, Mesh, MeshGeometry, Rectangle, Shader, Texture, UniformGroup, type Renderer, type TextureSource } from 'pixi.js';
+import { Color, Container, Mesh, MeshGeometry, Rectangle, Shader, Texture, UniformGroup, type Renderer, type TextureSource } from 'pixi.js';
 import type { LookBox, LookClip } from '../../../../tokenLooks/lookLayout';
-import { HIGHP } from '../../../lighting/engine/gpu';
 import type { Placed } from '../composedPictures';
 import { wholeSource } from '../cutMesh';
 import type { DrawnPart } from '../lookParts';
 import { artMaskOf, bodyOf } from './bodyTexture';
-import { depthFragment, depthVertex } from './depthShader';
+import { depthProgram } from './depthPrograms';
 import { eyeOver } from './eye';
 import { annulusOf, tightHullOf } from './hull';
 import { LAMP_REACH } from './lamps';
 import { LampUniforms } from './lampUniforms';
-import { MAP_SHADOW_FRAGMENT, MAP_SHADOW_VERTEX } from './mapShadowShader';
+import type { Outlines } from './placeGlsl';
 import { paintedShade, type PaintedAt } from './paintedShade';
 import { FULL_WIDTH, RELIEF, ROUND } from './relief';
 import type { RingRelief } from './ringRelief';
+import { hidesWithin } from './solidPicture';
 import { SHADE_PAD, SHADE_WIDTHS, shadeOf } from './shadeMaps';
 
 /** The parts of a token that lie at depths of their own, as `layOutLook` places them. */
@@ -40,16 +40,20 @@ const CLEAR_SHARE = 0.84;
 /** Texels a radius the shader's blur levels are counted from (`uLod`). */
 const BLUR_TEXELS = 128;
 
-let singleProgram: GlProgram | null = null;
-let bodyProgram: GlProgram | null = null;
-let shadowProgram: GlProgram | null = null;
+/** From how opaque on a token hides its own shadow on the map as well as a whole one. */
+const OPAQUE = 0.996;
 const NO_EYE = new UniformGroup({ uEye: { value: new Float32Array(3), type: 'vec3<f32>' } });
 
-function isShown(view: Container): boolean {
+/** How opaque `view` is drawn in its render group; 0 where it is not shown. */
+function shownAlpha(view: Container): number {
+  let alpha = 1;
+  let within = true;
   for (let at: Container | null = view; at; at = at.parent) {
-    if (!at.visible || !at.renderable || at.alpha <= 0) return false;
+    if (!at.visible || !at.renderable || at.alpha <= 0) return 0;
+    if (at.isRenderGroup) within = false;
+    if (within) alpha *= at.alpha;
   }
-  return true;
+  return alpha;
 }
 
 const blurLevel = (texture: Texture, box: LookBox, radius: number): number => Math.log2((texture.width * radius) / (box.width * BLUR_TEXELS));
@@ -68,8 +72,9 @@ export const showsDepth = ({ art, back, ring, shape, over }: DepthParts): boolea
   [art.texture, back?.texture, ring?.texture, shape, over?.picture].every((texture) => !texture || wholeSource(texture));
 
 /**
- * The token drawn with depth, one mesh in place of its background, art, ring and the art over the ring. Its shader reads
- * where the token lies under the view, so a pan or a zoom costs it nothing but its pixels.
+ * The token drawn with depth, in place of its background, art, ring and the art over the ring: a mesh with its shadow on
+ * the map and one of its body over it. Their shaders read where the token lies under the view, so a pan or a zoom costs
+ * it nothing but its pixels. A token that lets the map through is drawn whole in the second: its body hides no shadow.
  */
 export function depthPart(parts: DepthParts): DrawnPart {
   const { radius, art, back, ring, clip, shape, over, moves } = parts;
@@ -132,46 +137,37 @@ export function depthPart(parts: DepthParts): DrawnPart {
     uShape: shapeSource,
     uSlice: sliceSource,
   };
-  const far = radius * (LAMP_REACH + 0.45);
-  const boundsArea = new Rectangle(x - far, y - far, width + 2 * far, height + 2 * far);
-  const canSplit = artShade !== null && (!ring || ringShade !== null);
-  if (!canSplit) {
-    singleProgram ??= GlProgram.from({ vertex: depthVertex(true), fragment: depthFragment(true), name: 'atlas-token-depth', preferredFragmentPrecision: HIGHP });
-    const shader = new Shader({ glProgram: singleProgram, resources: bodyResources });
-    const mesh = new Mesh({ geometry: new MeshGeometry(hull), shader, texture: art.texture, label: DEPTH_PART_LABEL, eventMode: 'none' });
-    mesh.boundsArea = boundsArea;
-    mesh.onRender = (renderer: Renderer) => {
-      const root = mesh.parentRenderGroup?.root;
-      if (!root || !isShown(mesh)) return;
-      const eye = eyeOver(root);
-      eye.look(renderer);
-      if (shader.resources.eye !== eye.group) shader.resources.eye = eye.group;
-      light.follow(mesh);
-    };
-    return { view: mesh, x: 0, y: 0 };
-  }
-  shadowProgram ??= GlProgram.from({ vertex: MAP_SHADOW_VERTEX, fragment: MAP_SHADOW_FRAGMENT, name: 'atlas-token-shadow', preferredFragmentPrecision: HIGHP });
-  bodyProgram ??= GlProgram.from({ vertex: depthVertex(false), fragment: depthFragment(false), name: 'atlas-token-body', preferredFragmentPrecision: HIGHP });
-  const opaqueBack = back !== null && (back.painted !== null || back.texture === Texture.WHITE);
-  const innerRadius = ring && opaqueBack && disc > 0 ? Math.min(disc, rim.radius) * 0.9 : 0;
-  const shadowShader = new Shader({
-    glProgram: shadowProgram,
-    resources: { light: light.group, depth: depthUniforms, eye: NO_EYE, uBody: bodySource, uArtShade: artShadeSource, uRingShade: ringShadeSource, uShape: shapeSource, uSlice: sliceSource },
-  });
-  const bodyShader = new Shader({ glProgram: bodyProgram, resources: bodyResources });
-  const shadowMesh = new Mesh({ geometry: new MeshGeometry(annulusOf(hull, innerRadius)), shader: shadowShader, texture: Texture.WHITE, eventMode: 'none' });
-  const bodyMesh = new Mesh({ geometry: new MeshGeometry(hull), shader: bodyShader, texture: art.texture, eventMode: 'none' });
+  const mapped = artShade !== null && (!ring || ringShade !== null);
+  const inner = ring && back && disc > 0 ? Math.min(disc, rim.radius) * 0.9 : 0;
+  const hole = inner > 0 && back && (back.texture === Texture.WHITE || hidesWithin(back.texture.source, back.box, inner)) ? inner : 0;
+  const apart = new UniformGroup({ uApart: { value: mapped ? 1 : 0, type: 'f32' } });
+  const outlines = (): Outlines => (!mapped ? 'live' : light.combined ? 'combined' : 'mapped');
+  const body = new Shader({ glProgram: depthProgram(mapped ? 'body' : 'whole', outlines()), resources: bodyResources });
+  const shadow = mapped ? new Shader({
+    glProgram: depthProgram('shadow', outlines()),
+    resources: { light: light.group, depth: depthUniforms, apart, eye: NO_EYE, uBody: bodySource, uArtShade: artShadeSource, uRingShade: ringShadeSource, uShape: shapeSource, uSlice: sliceSource },
+  }) : null;
   const view = new Container({ label: DEPTH_PART_LABEL, eventMode: 'none', interactiveChildren: false });
-  view.addChild(shadowMesh, bodyMesh);
-  view.boundsArea = boundsArea;
+  if (shadow) view.addChild(new Mesh({ geometry: new MeshGeometry(annulusOf(hull, hole)), shader: shadow, texture: Texture.WHITE, eventMode: 'none' }));
+  // The art as its texture, so the blend follows how its source stores alpha.
+  view.addChild(new Mesh({ geometry: new MeshGeometry(hull), shader: body, texture: art.texture, eventMode: 'none' }));
+  // A filter over the token (its grey when downed) takes in as much as its shadows may ever reach.
+  const far = radius * (LAMP_REACH + 0.45);
+  view.boundsArea = new Rectangle(x - far, y - far, width + 2 * far, height + 2 * far);
   view.onRender = (renderer: Renderer) => {
     const root = view.parentRenderGroup?.root;
-    if (!root || !isShown(view)) return;
+    const alpha = root ? shownAlpha(view) : 0;
+    if (!root || alpha === 0) return;
     const eye = eyeOver(root);
     eye.look(renderer);
-    if (shadowShader.resources.eye !== eye.group) shadowShader.resources.eye = eye.group;
-    if (bodyShader.resources.eye !== eye.group) bodyShader.resources.eye = eye.group;
     light.follow(view);
+    const split = shadow !== null && alpha >= OPAQUE;
+    if (shadow) {
+      if (apart.uniforms.uApart !== +split) apart.uniforms.uApart = +split;
+      shadow.glProgram = depthProgram('shadow', outlines());
+    }
+    body.glProgram = depthProgram(split ? 'body' : 'whole', outlines());
+    for (const shader of shadow ? [shadow, body] : [body]) if (shader.resources.eye !== eye.group) shader.resources.eye = eye.group;
   };
   return { view, x: 0, y: 0 };
 }

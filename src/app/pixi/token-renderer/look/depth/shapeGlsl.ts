@@ -1,7 +1,4 @@
 import { MAX_LAMPS } from './lamps';
-import { SHADE_WIDTHS } from './shadeMaps';
-
-const INV_LOG2_STEP = (1 / Math.log2(SHADE_WIDTHS.step)).toFixed(5);
 
 /**
  * How light shapes what a token is made of: its art by the bend of its body and by its own light and dark, the edges and
@@ -13,37 +10,6 @@ const float LAMP = 2.0;
 
 /** The light and dark of the art at a chosen mip level. */
 float toneAtLod(vec2 uv, float lod) { return dot(textureLod(uArt, uv, lod), vec4(0.24, 0.40, 0.11, 0.25)); }
-
-float pickBlur(vec4 blurs, float wide, float logScale) {
-  float level = clamp(log2(wide * logScale) * ${INV_LOG2_STEP}, 0.0, 3.0);
-  return level < 1.0 ? mix(blurs.r, blurs.g, level) : level < 2.0 ? mix(blurs.g, blurs.b, level - 1.0) : mix(blurs.b, blurs.a, level - 2.0);
-}
-/** A picture's coverage blurred by a Gaussian \`wide\` radii wide, from its shade maps (\`shadeMaps.ts\`): as smooth however wide. */
-float mapped(sampler2D maps, vec4 map, vec2 p, float wide) {
-  vec2 uv = p * map.z + map.xy;
-  if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0) return 0.0;
-  vec2 e = smoothstep(0.0, 0.04, uv) * smoothstep(0.0, 0.04, 1.0 - uv);
-  return e.x * e.y * pickBlur(textureLod(maps, uv, 0.0), wide, map.w);
-}
-/** The same of a picture without maps, one that moves: a few reads of itself. */
-float sampled(sampler2D picture, vec4 box, vec2 p, float lod, float wide) {
-  float level = lod + log2(max(wide * 128.0, 1.0));
-  float sum = 1.4 * softAlpha(picture, box, p, level);
-  for (int i = 0; i < 4; i++) sum += softAlpha(picture, box, p + AROUND[i] * 1.6 * wide, level);
-  return sum / 5.4;
-}
-/** Wide reads of art that moves would show as four figures. */
-float artAlpha(vec2 p, float wide) { return uMapped.x > 0.5 ? mapped(uArtShade, uArtMap, p, wide) : sampled(uArt, uArtBox, p, uLod.x, min(wide, 0.02)); }
-float ringAlpha(vec2 p, float wide) { return uMapped.y > 0.5 ? mapped(uRingShade, uRingMap, p, wide) : sampled(uRing, uRingBox, p, uLod.y, wide); }
-/** Two blur widths of the ring at the same point from one shade-map read. */
-vec2 ringAlphaPair(vec2 p, float wideA, float wideB) {
-  if (uMapped.y <= 0.5) return vec2(sampled(uRing, uRingBox, p, uLod.y, wideA), sampled(uRing, uRingBox, p, uLod.y, wideB));
-  vec2 uv = p * uRingMap.z + uRingMap.xy;
-  if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0) return vec2(0.0);
-  vec2 e = smoothstep(0.0, 0.04, uv) * smoothstep(0.0, 0.04, 1.0 - uv);
-  vec4 blurs = textureLod(uRingShade, uv, 0.0);
-  return (e.x * e.y) * vec2(pickBlur(blurs, wideA, uRingMap.w), pickBlur(blurs, wideB, uRingMap.w));
-}
 
 /** The light and dark of the art about FORMS radii wide, approximated by a single trilinear mip read. */
 const float FORMS = 0.05;
