@@ -37,14 +37,15 @@ export function tableWaiting(share: BookShare, ports: TableWaitingPorts): Waitin
       const character = share.characters.of(player);
       const resource = edit.t === 'book-resource';
       const note = resource ? edit.max !== undefined : isStatblockEdit({ t: edit.t });
-      const scene = resource && character && ports.scene()?.tokens[character.tokenId] ? ports.tokenWrites() : null;
+      const scene = resource ? ports.scene() : null;
+      const writes = character && scene?.tokens[character.tokenId] ? ports.tokenWrites() : null;
       const path = character?.statblockPath;
       share.writes.waiting(player, edit, (outcome) => {
         if (outcome === 'taken' && character) {
           if (resource) {
             const values = PartySync.forApp(ports.app);
             if (values) shelf.beforeSave(values, () => values.written());
-            if (scene) shelf.beforeSave(scene, () => scene.written());
+            if (scene && writes) shelf.beforeSave(writes, () => writes.written(scene.mapPath));
           }
           if (note && path) shelf.beforeSave(path, async () => gatedStatblocks.save?.(path));
         }

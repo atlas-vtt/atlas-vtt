@@ -205,7 +205,7 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     release();
     await advance(100);
     expect(await receipt()).toEqual([[BEN_DEVICE, 30, 'taken']]);
-    expect(save.mock.calls).toEqual([[]]);
+    expect(save.mock.calls).toEqual([[opened.tab.store.getState().mapPath]]);
     expect(relay.settledOf(BEN)).toEqual(Object.fromEntries(steps.map(({ seq }) => [seq, 'taken'])));
   });
 

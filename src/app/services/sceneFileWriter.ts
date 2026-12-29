@@ -21,6 +21,8 @@ const KEPT_SAVERS = 5;
  * save, so frequent store writes (drags, selection) never pay for a full-map JSON.stringify.
  */
 export class SceneFileWriter<V> {
+  /** A flush may give up on a failed or stuck save. A book receipt for that scene cannot. */
+  private readonly unwritten = new Set<string>();
   private readonly pendingWrites = new Map<string, Promise<void>>();
   private readonly savers = new Map<string, DebouncedFunction<[path: string, snapshot: V]>>();
   /**
@@ -70,7 +72,7 @@ export class SceneFileWriter<V> {
   }
 
   /** Writes every scheduled snapshot now and waits for the writes, but not forever. */
-  async flush(): Promise<void> {
+  async flush(required?: string): Promise<void> {
     // ALL scenes, not just the current one: a scene switch must see the old scene's saves complete
     for (const saver of this.savers.values()) saver.flush();
     // A timer may already have started a save before flush was called.
@@ -85,6 +87,7 @@ export class SceneFileWriter<V> {
       }
       this.pendingWrites.clear();
     }
+    if (required !== undefined && this.unwritten.has(required)) throw new Error('The scene could not be saved.');
   }
 
   private nextGeneration(path: string): number {
@@ -95,6 +98,7 @@ export class SceneFileWriter<V> {
 
   private queue(path: string, snapshot: V): void {
     // Preserve snapshot order even when a previous disk write is still running.
+    this.unwritten.add(path);
     const previous = this.pendingWrites.get(path) ?? Promise.resolve();
     const generation = this.nextGeneration(path);
     const write = previous.then(() => this.write(path, snapshot, generation));
@@ -106,6 +110,7 @@ export class SceneFileWriter<V> {
 
   private async write(path: string, snapshot: V, generation: number): Promise<void> {
     if (!(await this.writeFile(path, snapshot, generation))) this.onUnwritten(path);
+    else if (this.generations.get(path) === generation) this.unwritten.delete(path);
   }
 
   /** Whether the file holds the snapshot now, or is left alone on purpose. */

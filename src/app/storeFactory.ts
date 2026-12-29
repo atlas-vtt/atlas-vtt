@@ -298,7 +298,7 @@ export type ViewAtlasStore = Mutate<
   StoreApi<ViewAtlasState>,
   [['zustand/subscribeWithSelector', never], ['zustand/persist', PersistedViewState]]
 > & {
-  flushStorage: () => Promise<void>;
+  flushStorage: (required?: string) => Promise<void>;
   /**
    * Fills the store from the file at `mapPath`. Rejects when the store did not take the
    * file's state (it cannot be read or loaded, or merging it failed); a path without a
@@ -399,9 +399,9 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
         }
       },
       // Add flush method to handle pending saves
-      async flush(): Promise<void> {
+      async flush(required?: string): Promise<void> {
         if (currentStorage && typeof currentStorage.flush === 'function') {
-          await currentStorage.flush();
+          await currentStorage.flush(required);
         }
       }
     };
@@ -988,9 +988,9 @@ export function createViewAtlasStore(app: App, viewId: string, plugin?: AtlasVTT
 
   // Expose the storage flush method on the store for tab-switch save coordination
   return Object.assign(publicStore, {
-    flushStorage: async (): Promise<void> => {
+    flushStorage: async (required?: string): Promise<void> => {
       if (delayedStorageRef && typeof delayedStorageRef.flush === 'function') {
-        await delayedStorageRef.flush();
+        await delayedStorageRef.flush(required);
       }
     },
     rehydrateFromFile: (isSuperseded = (): boolean => false): Promise<void> => (

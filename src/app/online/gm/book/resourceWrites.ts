@@ -25,7 +25,7 @@ export interface ResourceWritePorts {
   ownerOf(tokenId: string): string | undefined;
   /** Where an edit is written, or waits while an undo step is open. */
   readonly writes: WriteLane;
-  written?(): Promise<void>;
+  written?(path: string): Promise<void>;
 }
 
 interface Waiting {
@@ -55,8 +55,8 @@ export class ResourceWrites {
     this.ports = ports;
   }
 
-  async written(): Promise<void> {
-    await this.ports.written?.();
+  async written(path: string): Promise<void> {
+    await this.ports.written?.(path);
   }
 
   /** Ends the writes: edits that wait are refused. */

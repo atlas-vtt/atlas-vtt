@@ -205,7 +205,7 @@ export function bindScene(ports: SceneBindingPorts, tab: AtlasTab, presented: Pr
     definitions: () => (shown() ? gm.tokenRules()?.resources ?? [] : []),
     ownerOf: ownerIn(ports.seats, store),
     writes: waits.lane(),
-    written: async () => tab.store.flushStorage?.(),
+    written: async (path) => tab.store.flushStorage?.(path),
   });
   const binding: SceneBinding = {
     share,

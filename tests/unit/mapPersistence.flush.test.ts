@@ -41,6 +41,20 @@ describe('map save flushing', () => {
     expect(JSON.parse(files.get(path)!)).toEqual({ state: { revision: 1 }, version: 4 });
   });
 
+  it('reports an earlier failed save to a book that needs this scene on disk until a save succeeds', async () => {
+    vi.useFakeTimers();
+    const { app, files } = createInMemoryApp({ files: { [path]: '{}' } });
+    vi.mocked(app.vault.process).mockRejectedValueOnce(new Error('disk full'));
+    const storage = createAtlasStorage(app, { getState: () => ({ mapPath: path }) });
+    await storage.setItem('atlas', { state: { revision: 1 }, version: 4 });
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(storage.flush(path)).rejects.toThrow('scene');
+    expect(files.get(path)).toBe('{}');
+    await storage.setItem('atlas', { state: { revision: 2 }, version: 4 });
+    await storage.flush(path);
+    expect(JSON.parse(files.get(path)!).state.revision).toBe(2);
+  });
+
   it('serializes saves so a slow older write cannot replace a newer snapshot', async () => {
     vi.useFakeTimers();
     const { app, files } = createInMemoryApp({ files: { [path]: '{}' } });
