@@ -1,5 +1,5 @@
 import type { FieldMeaning, FieldValue, StatblockTemplate, TemplateBlock, TemplateField } from '../atlasModel/statblocks/model/templateTypes';
-import { boundField, flattenReadingOrder } from '../atlasModel/statblocks/model/treeQueries';
+import { boundField, fieldsShownBy, flattenReadingOrder } from '../atlasModel/statblocks/model/treeQueries';
 import type { TokenRole, TokenValues } from '../bookSchema/schemaTypes';
 import type { KeptKeys } from '../bookSchema/templateKeys';
 import { fieldTypeOf } from '../scanJob/templateDraft';
@@ -67,8 +67,9 @@ export function withTokenFields(template: StatblockTemplate, tokens: readonly To
   const printed = TOKEN_FIELDS.filter(({ role }) => tokens.some((each) => each[role] !== undefined));
   const own = printed.map(({ role, key, meaning }): TemplateField => ({ key, label: labels[role], type: fieldTypeOf(tokens.flatMap((each) => tokenNumbers(each)[key] ?? [])), meaning }));
   const size = keys[tokens.flatMap((each) => each.size?.property ?? [])[0] ?? ''];
-  // Atlas takes a token's numbers from these fields alone: a printed line says no meaning of its own.
-  const lines = template.fields.map(({ meaning: _taken, ...field }): TemplateField => field);
+  // Atlas takes a token's numbers from these fields alone: a printed line says no meaning of its own, and one out of a list, which no block shows, is not needed.
+  const shown = new Set(flattenReadingOrder(template.layout.blocks).flatMap((block) => fieldsShownBy(block)));
+  const lines = template.fields.filter((field) => field.meaning === undefined || shown.has(field.key)).map(({ meaning: _taken, ...field }): TemplateField => field);
   const sized = lines.map((field): TemplateField => (field.key === size && field.type === 'text' ? { ...field, meaning: 'size' } : field));
   // Atlas draws the hit points in its header; the others stand under it.
   const beside = printed.flatMap(({ role, key }): TemplateBlock[] => (role === 'hit-points' ? [] : [{ id: BESIDE[role], type: 'stat', field: key, look: 'run-in' }]));

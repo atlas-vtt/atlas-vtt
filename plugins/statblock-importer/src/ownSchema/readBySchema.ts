@@ -29,15 +29,16 @@ export interface OwnRead {
 }
 
 /** The templates and values of the statblocks, frames of two apart (`writtenAlike`); no printed line stands under a key Atlas has a use of its own for. */
-function madeOf(own: OwnReading, blocks: readonly SchemaBlock[]): BookTemplates {
+function madeOf(own: OwnReading, blocks: readonly SchemaBlock[], tokens: readonly TokenValues[]): BookTemplates {
   const templates: StatblockTemplate[] = [];
   const statblocks: BookTemplates['statblocks'][number][] = [];
   let keys = own.schema?.keys ?? {};
   for (const members of writtenAlike(blocks)) {
     const alike = members.flatMap((at) => blocks[at] ?? []);
-    const first = bookTemplates(own.name, alike, keys, steadyRandom());
+    const taken = members.map((at) => tokens[at] ?? {});
+    const first = bookTemplates(own.name, alike, keys, steadyRandom(), taken);
     const moved = printedKeys(first.keys);
-    const made = moved === first.keys ? first : bookTemplates(own.name, alike, moved, steadyRandom());
+    const made = moved === first.keys ? first : bookTemplates(own.name, alike, moved, steadyRandom(), taken);
     members.forEach((at, index) => {
       const statblock = made.statblocks[index];
       if (statblock) statblocks[at] = { ...statblock, template: statblock.template + templates.length };
@@ -85,16 +86,17 @@ function sourcesOf(tokens: TokenValues, { places }: SchemaStatblock): Record<str
   }));
 }
 
-/** The name, the token's numbers, then what the Book prints; a statblock no name was read for has none. */
-function fieldsOf(written: Readonly<Record<string, FieldValue>>, tokens: TokenValues): Readonly<Record<string, FieldValue>> {
+/** The name, the token's numbers, then what the Book prints; a statblock no name was read for has none, and a number only the token's field shows is written there alone. */
+function fieldsOf(written: Readonly<Record<string, FieldValue>>, tokens: TokenValues, template: StatblockTemplate): Readonly<Record<string, FieldValue>> {
   const { name = '', ...rest } = written;
-  return { ...(name === '' ? {} : { name }), ...tokenNumbers(tokens), ...rest };
+  const shown = new Set(template.fields.map((field) => field.key));
+  return { ...(name === '' ? {} : { name }), ...tokenNumbers(tokens), ...Object.fromEntries(Object.entries(rest).filter(([key]) => shown.has(key))) };
 }
 
 export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedStatblock[], glyphs: GlyphsOf, own: OwnReading, corrections: readonly FrameCorrection[] = []): OwnRead {
   const { blocks, tokens: said } = readSchema(lines, frames, glyphs, corrections);
   const tokens = withUnsaid(said, corrections, () => readSchema(lines, frames, glyphs, corrections.filter(({ correction }) => correction.kind !== 'role')).tokens);
-  const made = madeOf(own, blocks);
+  const made = madeOf(own, blocks, tokens);
   const tokensOf = (kind: number): TokenValues[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [tokens[at] ?? {}] : []));
   const valuesOf = (kind: number): Readonly<Record<string, FieldValue>>[] => made.statblocks.flatMap((statblock) => (statblock.template === kind ? [statblock.fields] : []));
   const headingsOf = (kind: number): Set<string>[] => made.statblocks.flatMap((statblock, at) => (statblock.template === kind ? [new Set((blocks[at]?.items ?? []).flatMap((item) => (item.kind === 'heading' ? [item.value] : [])))] : []));
@@ -111,7 +113,7 @@ export function readBySchema(lines: readonly BookLine[], frames: readonly BoxedS
     return {
       id,
       ...place,
-      fields: fieldsOf(withSigns(written.fields, template), numbers),
+      fields: fieldsOf(withSigns(written.fields, template), numbers, template),
       doubts: [...openTokens(numbers), ...printDoubts(written.doubts)],
       ...regionsOf(places, place.page),
       ...(Object.keys(sources).length > 0 ? { tokenSources: sources } : {}),

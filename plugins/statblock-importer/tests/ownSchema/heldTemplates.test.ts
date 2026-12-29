@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import type { StatblockTemplate } from '../../src/atlasModel/statblocks/model/templateTypes';
+import { fieldsShownBy, flattenReadingOrder } from '../../src/atlasModel/statblocks/model/treeQueries';
+import type { OwnReading } from '../../src/ownSchema/bookSchemaRecord';
+import { readBySchema, type OwnRead } from '../../src/ownSchema/readBySchema';
+import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
+import { draftReducer } from '../../src/scanJob/book/draftReducer';
+import { baseProperties } from '../../src/scanJob/noteText';
+import { BEASTS, beastPage, bold, noGlyphs, plain, printed } from '../bookSchema/printedPage';
+import { bookPdf } from '../scanJob/scanFixtures';
+
+/** A page of beasts of which the first alone prints a line "Lair". */
+const { lines: set, frames } = beastPage(BEASTS);
+const LINES = printed([...set.slice(0, 4), { x: 50, y: 104, runs: [bold('Lair'), plain('3 caves')] }, ...set.slice(4)]);
+const OWN: OwnReading = { name: 'Bestiary', schema: null, labels: { 'hit-points': 'Hit points', armour: 'Armor', initiative: 'Initiative' }, pictured: false };
+
+const read = (count: number, before: OwnRead | null = null): OwnRead => readBySchema(LINES, frames.slice(0, count), noGlyphs, { ...OWN, schema: before?.schema ?? null });
+const opened = ({ statblocks, schema }: OwnRead): BookDraft => draftOf(bookPdf('a'.repeat(64), 'Bestiary.pdf', 1), statblocks, { templateId: null, createMode: 'new', folder: 'Bestiary' }, schema);
+const readAgain = (draft: BookDraft, { statblocks, schema }: OwnRead): BookDraft => draftReducer(draft, { type: 'teach', statblocks, schema, template: null });
+
+const templateOf = (draft: BookDraft, id: string | null): StatblockTemplate | undefined => draft.schema?.templates.find((template) => template.id === id);
+/** The keys of `keys` the template draws no block for. */
+const undrawn = (template: StatblockTemplate | undefined, keys: readonly string[]): string[] => {
+  const drawn = new Set(flattenReadingOrder(template?.layout.blocks ?? []).flatMap((block) => fieldsShownBy(block)));
+  return keys.filter((key) => !drawn.has(key) && !['name', 'hp', 'ac'].includes(key));
+};
+
+describe('a book read again with more of its statblocks', () => {
+  const alone = read(1);
+  const [hound] = alone.statblocks;
+  const values = hound?.fields ?? {};
+  const lair = Object.keys(values).find((key) => values[key] === '3 caves') ?? '';
+  const id = hound?.templateId ?? '';
+
+  it('drops a line of its own that only one of them prints, where nothing was written with it', () => {
+    const draft = readAgain(opened(alone), read(5, alone));
+    expect([lair, templateOf(draft, id)?.fields.some((field) => field.key === lair)]).toEqual(['lair', false]);
+  });
+
+  it('keeps a field and a block, in its place, for every value a note already written holds', () => {
+    const written = { of: { kind: 'note', id: 'statblock-0' }, path: 'Bestiary/Marsh Hound.md', written: 'w', made: 'm', base: baseProperties(values, 'Marsh Hound', id) } as const;
+    const template = templateOf(readAgain({ ...opened(alone), saved: [written] }, read(5, alone)), id);
+    expect(undrawn(template, Object.keys(values))).toEqual([]);
+    const order = (template?.layout.blocks ?? []).flatMap((block) => fieldsShownBy(block));
+    expect(order.indexOf(lair)).toBe(order.indexOf('speed') + 1);
+  });
+
+  it('shows a value the user typed under a key the book has no line for any more', () => {
+    const typed = draftReducer(opened(alone), { type: 'setField', id: 'statblock-0', key: lair, value: '4 caves' });
+    const draft = readAgain(typed, read(5, alone));
+    const [first] = draft.statblocks;
+    expect(first?.fields[lair]).toBe('4 caves');
+    expect(undrawn(templateOf(draft, first?.templateId ?? null), Object.keys(first?.fields ?? {}))).toEqual([]);
+  });
+});

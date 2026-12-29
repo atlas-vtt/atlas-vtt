@@ -2,6 +2,9 @@ import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import { statblockOverlap } from '../../textReader/teach/boxes/recordParts';
 import { statblockName, type ReadStatblock, type StatblockFields } from '../scanJobTypes';
 import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
+import { showingHeld } from '../../ownSchema/heldTemplates';
+import { steadyRandom } from '../../ownSchema/stableTemplates';
+import { TEMPLATE_KEY } from '../noteText';
 import { readPlaces, type BookDraft, type DraftStatblock } from './bookDraft';
 import { valueAt } from './doubts';
 import { bookOrder, freeId } from './draftOrder';
@@ -187,13 +190,16 @@ export function mergeTeaching(draft: BookDraft, read: readonly ReadStatblock[], 
  * A reading of a book by its own print laid over the draft: every statblock names the template of its kind, which the
  * reading made anew, and a doubt accepted on a value that is read otherwise now stands again.
  */
-export function mergeOwn(draft: BookDraft, read: readonly ReadStatblock[], schema: BookSchema): BookDraft {
-  const known = new Set(schema.templates.map((template) => template.id));
-  const merged = laidOver(draft, read, {
+export function mergeOwn(draft: BookDraft, found: readonly ReadStatblock[], read: BookSchema): BookDraft {
+  const merged = laidOver(draft, found, {
     fields: (old, now) => editedOver(old, now.fields),
     accepted: (old, now) => old.accepted?.filter((flag) => old.doubts.find((doubt) => doubt.flag === flag)?.paths.every((path) => sameValue(valueAt(old.read, path), valueAt(now.fields, path))) === true),
     templateId: (now) => now.templateId ?? null,
-  }).map((statblock) => (statblock.templateId !== null && known.has(statblock.templateId) ? statblock : { ...statblock, templateId: schema.templates[0]?.id ?? null }));
-  const same = JSON.stringify([merged, schema]) === JSON.stringify([draft.statblocks, draft.schema]);
-  return same ? draft : { ...draft, templateId: null, createMode: 'new', schema, statblocks: merged };
+  });
+  const held = [...merged.map(({ templateId, fields }) => ({ templateId: templateId ?? '', fields })), ...draft.saved.flatMap(({ base }) => (base ? [{ templateId: String(base[TEMPLATE_KEY]), fields: base }] : []))];
+  const schema = { ...read, templates: showingHeld(read.templates, draft.schema?.templates ?? [], held, steadyRandom()) };
+  const known = new Set(schema.templates.map((template) => template.id));
+  const statblocks = merged.map((statblock) => (statblock.templateId !== null && known.has(statblock.templateId) ? statblock : { ...statblock, templateId: schema.templates[0]?.id ?? null }));
+  const same = JSON.stringify([statblocks, schema]) === JSON.stringify([draft.statblocks, draft.schema]);
+  return same ? draft : { ...draft, templateId: null, createMode: 'new', schema, statblocks };
 }
