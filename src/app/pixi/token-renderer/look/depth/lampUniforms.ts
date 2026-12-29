@@ -16,7 +16,7 @@ function placeIn(scene: Container, view: Container): Matrix {
 }
 
 /** A flame that burns up stands taller, by this much of its brightness, and one that spreads leans aside, by this many radii of its spread: so shadows breathe with the light one sees. */
-const FLAME = { taller: 1.2, aside: 4 } as const;
+const FLAME = { taller: 0.7, aside: 2.4 } as const;
 
 /** Where a lamp stands while its flame burns as `flame` says: from the token's middle, and its height. */
 function burning({ x, y }: Lamp, flame: FlickerSample | undefined): [number, number, number] {

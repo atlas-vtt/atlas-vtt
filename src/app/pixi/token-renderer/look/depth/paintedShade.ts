@@ -20,24 +20,26 @@ const EXPLAINED = 0.35;
 
 /** `field` blurred by a Gaussian of `sigma` cells, `down` cells lower. */
 function blurred(field: Float32Array, sigma: number, down = 0): Float32Array {
-  const reach = Math.ceil(sigma * 3);
-  const weights = Array.from({ length: reach * 2 + 1 }, (_, i) => Math.exp(-((i - reach) ** 2) / (2 * sigma * sigma)));
+  const reach = Math.ceil(sigma * 2.6);
+  const weights = Float32Array.from({ length: reach * 2 + 1 }, (_, i) => Math.exp(-((i - reach) ** 2) / (2 * sigma * sigma)));
   const whole = weights.reduce((sum, weight) => sum + weight, 0);
-  const pass = (from: Float32Array, step: number, other: number, shift: number): Float32Array => {
+  const shift = Math.round(down);
+  // A line with clear cells around it, so no read has to ask whether it is still inside.
+  const line = new Float32Array(SIDE + 2 * reach + shift);
+  const pass = (from: Float32Array, step: number, other: number, lower: number): Float32Array => {
     const out = new Float32Array(from.length);
-    for (let line = 0; line < SIDE; line++) {
+    for (let row = 0; row < SIDE; row++) {
+      for (let at = 0; at < SIDE; at++) line[at + reach + lower] = from[row * other + at * step]!;
       for (let at = 0; at < SIDE; at++) {
         let sum = 0;
-        for (let i = -reach; i <= reach; i++) {
-          const near = at + i - shift;
-          if (near >= 0 && near < SIDE) sum += weights[i + reach]! * from[line * other + near * step]!;
-        }
-        out[line * other + at * step] = sum / whole;
+        for (let i = 0; i < weights.length; i++) sum += weights[i]! * line[at + i]!;
+        out[row * other + at * step] = sum / whole;
       }
+      line.fill(0);
     }
     return out;
   };
-  return pass(pass(field, 1, SIDE, 0), SIDE, 1, Math.round(down));
+  return pass(pass(field, 1, SIDE, 0), SIDE, 1, shift);
 }
 
 /** `picture` laid over `box` as `frame` shows it, as `SIDE` × `SIDE` RGBA. */
@@ -60,14 +62,20 @@ export interface ShadeLeft { readonly left: Float32Array; readonly paper: number
  */
 export function shadeLeft(back: Uint8ClampedArray, art: Uint8ClampedArray): ShadeLeft | null {
   const count = SIDE * SIDE;
-  const alpha = Float32Array.from({ length: count }, (_, i) => art[i * 4 + 3]! / 255);
+  const alpha = new Float32Array(count);
+  for (let i = 0; i < count; i++) alpha[i] = art[i * 4 + 3]! / 255;
   const drop = blurred(alpha, DROP.sigma * SIDE, DROP.down * SIDE);
-  const contact = blurred(alpha, CONTACT.sigma * SIDE);
-  const close = contact.map((value) => 1 - CONTACT.alpha * value);
+  const close = blurred(alpha, CONTACT.sigma * SIDE);
   // What the close shadow leaves falls in a line with the soft one: light = paper × (1 - strength × drop).
-  const light = Float32Array.from({ length: count }, (_, i) => (0.2126 * back[i * 4]! + 0.7152 * back[i * 4 + 1]! + 0.0722 * back[i * 4 + 2]!) / close[i]!);
-  const mean = (values: Float32Array): number => values.reduce((sum, value) => sum + value, 0) / count;
-  const [meanDrop, meanLight] = [mean(drop), mean(light)];
+  const light = new Float32Array(count);
+  let meanDrop = 0;
+  let meanLight = 0;
+  for (let i = 0; i < count; i++) {
+    close[i] = 1 - CONTACT.alpha * close[i]!;
+    light[i] = (0.2126 * back[i * 4]! + 0.7152 * back[i * 4 + 1]! + 0.0722 * back[i * 4 + 2]!) / close[i]!;
+    meanDrop += drop[i]! / count;
+    meanLight += light[i]! / count;
+  }
   let across = 0;
   let spreadDrop = 0;
   let spreadLight = 0;
@@ -90,7 +98,7 @@ export interface PaintedShade { readonly left: TextureSource; readonly paper: nu
 interface Kept { readonly key: string; readonly shade: PaintedShade | null }
 const kept = new WeakMap<TextureSource, Kept>();
 
-/** What the shadow painted on `back` left of its paper, for art laid on it as given: worked out once, about 5 ms, and kept with the background. */
+/** What the shadow painted on `back` left of its paper, for art laid on it as given: worked out once, about 1 ms, and kept with the background. */
 export function paintedShade(back: { source: TextureSource; box: LookBox }, art: { source: TextureSource; box: LookBox }): PaintedShade | null {
   const key = [art.source.uid, art.box.x - back.box.x, art.box.y - back.box.y, art.box.width, art.box.height].map((value) => (value / back.box.width).toFixed(4)).join();
   const known = kept.get(back.source);
