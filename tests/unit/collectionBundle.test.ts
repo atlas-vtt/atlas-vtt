@@ -50,10 +50,8 @@ function stubFileReads(vault: InMemoryApp): void {
   (vault.app.vault as { readBinary: unknown }).readBinary = async (file: TFile): Promise<ArrayBuffer> =>
     new TextEncoder().encode(vault.files.get(file.path) ?? '').buffer as ArrayBuffer;
   vault.app.metadataCache.getFileCache = vi.fn((file: TFile) => {
-    const text = vault.files.get(file.path) ?? '';
-    const frontmatter = parseFrontmatter(text);
-    const embeds = [...text.matchAll(/!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g)].map(([original, link, displayText]) => ({ original, link, ...(displayText === undefined ? {} : { displayText }) }));
-    return frontmatter || embeds.length > 0 ? { ...(frontmatter ? { frontmatter } : {}), ...(embeds.length > 0 ? { embeds } : {}) } : null;
+    const frontmatter = parseFrontmatter(vault.files.get(file.path) ?? '');
+    return frontmatter ? { frontmatter } : null;
   });
 }
 
@@ -1281,26 +1279,6 @@ describe('notes linked from pinned notes', () => {
     const attachments = groupContents(preview.assets, preview.files).find((group) => group.category === 'attachments');
     expect(attachments).toEqual({ category: 'attachments', label: 'Images and PDFs', items: [{ key: `file:${PICTURE}`, name: 'cave.png' }] });
     expect(await exportedPaths(creator, [`file:${PICTURE}`])).not.toContain(PICTURE);
-  });
-
-  it('leaves the picture of a page of the user\'s own book behind, however its note comes along, unless they add it', async () => {
-    const hound = 'Bestiary/Hound.md';
-    const page = 'Bestiary/print/Hound.webp';
-    const creator = await creatorVault();
-    await creator.vault.app.vault.create(page, 'WEBP');
-    await pinNote(creator, CAVE, 'A [[Hound]] sleeps here. ![[cave.png]]');
-    await creator.vault.app.vault.create(PICTURE, 'PNG');
-    await creator.vault.app.vault.create(hound, '---\nstatblock: true\nname: Hound\n---\n![[Bestiary/print/Hound.webp|atlas-print]]\n');
-    const preview = await prepareCollectionExport(creator.vault.app, creator.assets, 'source');
-    expect(preview.files.map((file) => file.vaultPath)).toEqual(expect.arrayContaining([hound, page, PICTURE]));
-    expect([...preview.leftOut]).toEqual([`file:${page}`]);
-    const pack = async (excluded?: ReadonlySet<string>): Promise<string[]> => {
-      const bundle = await exportCollectionBundle(creator.vault.app, creator.assets, preview, { kind: 'release', version: 1, ...(excluded ? { excluded } : {}) });
-      return (await manifestOf(bundle.blob)).files.map((file) => file.vaultPath);
-    };
-    const [asked, unasked, added] = [await pack(preview.leftOut), await pack(), await pack(new Set())];
-    expect([asked.includes(page), unasked.includes(page), added.includes(page)]).toEqual([false, false, true]);
-    expect(unasked).toEqual(expect.arrayContaining([hound, PICTURE]));
   });
 
   it('packs a statblock\'s artwork with a statblock note that a kept note links to, whoever else used it', async () => {

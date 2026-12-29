@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as obsidian from 'obsidian';
 import { App, type Plugin } from 'obsidian';
-import { CURRENT_API } from '../../../src/app/api/apiVersion';
 import { createAtlasApi, registerAtlasApi } from '../../../src/app/api/atlasApi';
 import type { AtlasApi, CompanionSignIn } from '../../../src/app/api/apiTypes';
 import { companions } from '../../../src/app/updates/companions/CompanionRegistry';
@@ -209,7 +208,7 @@ describe('updates as Obsidian loads, reloads and unloads the parts', () => {
     expect(openedModals).toHaveLength(0);
 
     // Obsidian updates Books from 0.1.4 -> 0.2.0, which requires API 0.5 (newer than Atlas's 0.4).
-    env.signIn('atlas-books', '0.2.0', { needsApi: { major: 0, minor: CURRENT_API.minor + 1 } });
+    env.signIn('atlas-books', '0.2.0', { needsApi: { major: 0, minor: 5 } });
     await act(async () => { vi.advanceTimersByTime(QUIET_MS); });
 
     expect(openedModals).toHaveLength(1);
@@ -218,7 +217,7 @@ describe('updates as Obsidian loads, reloads and unloads the parts', () => {
   it('opens on the companion that needs a newer Atlas where others went up too', async () => {
     vi.useFakeTimers();
     const env = makeAtlasEnv({ storage: { [ATLAS_ACKNOWLEDGED_KEY]: '0.24.0', [COMPANIONS_ACKNOWLEDGED_KEY]: { 'atlas-books': '0.1.4' } } });
-    env.signIn('atlas-books', '0.1.5', { needsApi: { major: 0, minor: CURRENT_API.minor + 1 } });
+    env.signIn('atlas-books', '0.1.5', { needsApi: { major: 0, minor: 5 } });
     env.updates.service.start();
     await act(async () => { vi.advanceTimersByTime(QUIET_MS); });
     expect(openedModals[0]!.contentEl.querySelector('.atlas-updates__title h3')!.textContent).toBe('Books');

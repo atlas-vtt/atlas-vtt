@@ -169,14 +169,6 @@ export interface AtlasApi {
      */
     readonly sheet: (host: HTMLElement, props: StatblockSheetProps) => SheetHandle;
   };
-  readonly notes: {
-    /**
-     * The marks of pictures in a note that Atlas sends no player and shows none, whichever way they get to read the note:
-     * `atlas-print` for `![[Bestiary/print/Hound.webp|atlas-print]]`, a page of the GM's own book. Since 0.5; an Atlas
-     * without it sends such a picture like any other, so a plugin puts none into a note there.
-     */
-    readonly keptFromPlayers: readonly string[];
-  };
   readonly gameSystems: {
     /** The built-in game systems, then the user's by name; only built-ins until Atlas has opened the user's. */
     readonly list: () => readonly GameSystemSummary[];

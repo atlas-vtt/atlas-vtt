@@ -1,6 +1,6 @@
 import { noteTable } from '../../values/tableValues';
 import { cellOf, type TableColumn, type TableGrid } from '../../model/tableGrid';
-import type { FieldKey, FieldValue, ScoreColumn, ScoresBlock, TableCell, TemplateField } from '../../model/templateTypes';
+import type { FieldValue, ScoreColumn, ScoresBlock, TableCell, TemplateField } from '../../model/templateTypes';
 import { isEmptyValue } from '../../values/emptyValue';
 import { formatSigned, numericValue } from '../../values/numberText';
 import { pairValue } from '../../values/pairValues';
@@ -13,8 +13,6 @@ import { NO_TEXT, shownPattern, type ShownText } from './shownText';
 export interface DerivedRow {
   label: string;
   cells: ShownText[];
-  /** The pairs property its values stand in, where they are written and not only worked out. */
-  field?: FieldKey | undefined;
 }
 
 /** A Table as the card draws it. */
@@ -65,7 +63,6 @@ export function shownGrid(block: ScoresBlock, field: TemplateField, grid: TableG
   const derived = grid.rows.length === 1 && only
     ? (block.columns ?? []).map((row) => ({
       label: row.label ?? '',
-      ...(row.field && { field: row.field }),
       cells: grid.columns.map((column, at) => derivedCell(row, column, only[at] ?? null, sheet)),
     }))
     : [];

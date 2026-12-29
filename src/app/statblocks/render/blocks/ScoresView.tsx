@@ -50,10 +50,9 @@ function LineGroup({ shown, decor, cols }: LinesProps): React.JSX.Element {
             <tr key={col}>
               <th scope="row" className="atlas-sb-score-label"><ColumnName name={shown.grid.columns[col]?.name ?? ''} col={col} /></th>
               <td className={extra ? `atlas-sb-score ${extra}` : 'atlas-sb-score'} {...attributes}>{decor?.cell ? decor.cell(at, cell) : cell}</td>
-              {shown.derived.map((row, index) => {
-                const worked = <CellText shown={row.cells[col] ?? NO_TEXT} rollable={shown.rollable} />;
-                return <td key={index} className="atlas-sb-score-column" {...rollNameOf(shown, col)}>{decor?.derived ? decor.derived(row, col, worked) : worked}</td>;
-              })}
+              {shown.derived.map((row, index) => (
+                <td key={index} className="atlas-sb-score-column" {...rollNameOf(shown, col)}><CellText shown={row.cells[col] ?? NO_TEXT} rollable={shown.rollable} /></td>
+              ))}
             </tr>
           );
         })}

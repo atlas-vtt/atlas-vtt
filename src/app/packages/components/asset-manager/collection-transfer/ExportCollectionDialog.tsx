@@ -59,7 +59,7 @@ export function ExportCollectionDialog({ preview, media, onExport, onCancel, pur
   const [forkName, setForkName] = useState(`${collection.name} (my edition)`);
   const [cover, setCover] = useState<CoverChoice>(() => initialCover(preview));
   const [upload, setUpload] = useState<Blob>();
-  const [excluded, setExcluded] = useState<ReadonlySet<string>>(preview.leftOut);
+  const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const uploadUrl = useObjectUrl(upload);
   const nameLabelId = useId();

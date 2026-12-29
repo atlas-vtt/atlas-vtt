@@ -41,12 +41,6 @@ describe('what of a note players read', () => {
     told.mockRestore();
   });
 
-  it('sends no player the picture of a printed page, and leaves the other pictures of the note where they stand', () => {
-    const content = '![[Bestiary/print/Marsh Hound.webp|atlas-print]]\n\nIt hunts at dusk.\n\n![[Hound.png|300]]';
-    expect(noteTextForPlayers(content, 0, 0, content.length, 'Note')).toBe('It hunts at dusk.\n\n![[Hound.png|300]]');
-    expect(noteTextForPlayers('![[Bestiary/print/Marsh Hound.webp|atlas-print]]', 0, 0, 48, 'Note') ?? '').toBe('');
-  });
-
   it('leaves blocks in a text that is no note, and takes comments and what HTML hides out of it', () => {
     expect(withoutComments('Heavy.\n\n```statblock\nhp: 9\n```\n\nOld.<b hidden>SECRET</b>', 'Bow')).toBe('Heavy.\n\n```statblock\nhp: 9\n```\n\nOld.');
     expect(withoutComments('Heavy. %%SECRET%%\n\nOld.', 'Bow')).toBe('Heavy. \n\nOld.');

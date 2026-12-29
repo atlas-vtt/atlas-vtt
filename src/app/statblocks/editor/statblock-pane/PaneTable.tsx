@@ -6,7 +6,6 @@ import { noteTable } from '../../values/tableValues';
 import { EditableTable } from '../table/EditableTable';
 import type { TableHost } from '../table/tableHost';
 import { usePaneEdit } from './paneEditContext';
-import { PaneBesideCell } from './PaneBesideCell';
 import { paneRoom, writeTable } from './tableWrites';
 
 /**
@@ -29,7 +28,6 @@ export function PaneTable({ block, shown, look }: { block: ScoresBlock; shown: S
     name: field.label,
     grid: () => noteTable(pane.readFresh(field).value, field),
     room: paneRoom(field),
-    beside: (row, col, content) => <PaneBesideCell row={row} column={shown.grid.columns[col]} content={content} />,
     active: editing === undefined || editing === 'last' ? null : editing,
     open: (at) => pane.start({ blockId: block.id, field: field.key, cell: at }),
     close: (refocus) => pane.stop(refocus),

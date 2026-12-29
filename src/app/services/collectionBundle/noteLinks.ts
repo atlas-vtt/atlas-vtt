@@ -1,6 +1,5 @@
 import type { App } from 'obsidian';
-import { PRINTED_PAGE_MARK } from '../noteText/noteText';
-import { NOTE_FILE_ROLES, type BundleFile, type BundleFileRole } from './bundleFormat';
+import type { BundleFile, BundleFileRole } from './bundleFormat';
 
 /** Audio and video stay behind, like a collection's music: they would make a bundle too large to pass on. */
 const ATTACHMENT = /\.(png|jpe?g|webp|gif|avif|bmp|svg|pdf)$/i;
@@ -51,18 +50,4 @@ export function withLinkedFiles(app: App, files: readonly BundleFile[]): BundleF
     }
   }
   return [...known.values()];
-}
-
-/**
- * The paths among `files` that a note of theirs shows as a page of the GM's own book (`PRINTED_PAGE_MARK`): an export
- * leaves them behind unless the GM adds them.
- */
-export function printedPages(app: App, files: readonly BundleFile[]): string[] {
-  const carried = new Set(files.map((file) => file.vaultPath));
-  const shown = files.filter((file) => NOTE_FILE_ROLES.has(file.role)).flatMap(({ vaultPath }) => {
-    const note = app.vault.getFileByPath(vaultPath);
-    const embeds = (note && app.metadataCache.getFileCache(note)?.embeds) ?? [];
-    return embeds.flatMap(({ link, displayText }) => (displayText === PRINTED_PAGE_MARK ? app.metadataCache.getFirstLinkpathDest(link, vaultPath)?.path ?? [] : []));
-  });
-  return [...new Set(shown)].filter((path) => carried.has(path));
 }

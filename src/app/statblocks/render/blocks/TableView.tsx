@@ -7,7 +7,7 @@ import { BonusLink } from '../shared/BonusLink';
 import { InlineText } from '../shared/InlineText';
 import { ProblemMarker } from '../values/ProblemMarker';
 import { hasText, NO_TEXT, type ShownText } from '../values/shownText';
-import type { DerivedRow, ShownTable } from '../values/shownTable';
+import type { ShownTable } from '../values/shownTable';
 import { TABLE_COL_ATTRIBUTE, TABLE_ROW_ATTRIBUTE } from './tableAttributes';
 import { useTableBands } from './useTableBands';
 import { t } from '../../../i18n';
@@ -23,8 +23,6 @@ export function unnamedColumn(col: number): string {
 export interface TableDecor {
   /** What stands in a cell: `content` itself, or the editor's input over it. */
   cell?: ((at: CellAt, content: React.ReactNode) => React.ReactNode) | undefined;
-  /** What stands in a cell of a worked-out row: `content` itself, or the editor's input over it. */
-  derived?: ((row: DerivedRow, col: number, content: React.ReactNode) => React.ReactNode) | undefined;
   /** A cell's own class names (selection, the cell being typed); `edges` says whether it starts or ends its band's row. */
   cellClass?: ((at: CellAt, edges?: BandEdges) => string | undefined) | undefined;
   /** Drawn in each row's first cell, out of the flow: the row's handle. */
@@ -147,14 +145,11 @@ function TableBand({ shown, decor, cols }: BandProps): React.JSX.Element {
         {derived.map((row, index) => (
           <tr key={`derived-${index}`} className="atlas-sb-sheet-table__derived">
             {labelled && <th scope="row" className="atlas-sb-sheet-table__derived-label">{row.label}</th>}
-            {cols.map((col) => {
-              const worked = <CellText shown={row.cells[col] ?? NO_TEXT} rollable={shown.rollable} />;
-              return (
-                <td key={col} className="atlas-sb-sheet-table__worked" style={alignStyle(grid.columns[col]?.align ?? null)} {...rollNameOf(shown, col)}>
-                  {decor?.derived ? decor.derived(row, col, worked) : worked}
-                </td>
-              );
-            })}
+            {cols.map((col) => (
+              <td key={col} className="atlas-sb-sheet-table__worked" style={alignStyle(grid.columns[col]?.align ?? null)} {...rollNameOf(shown, col)}>
+                <CellText shown={row.cells[col] ?? NO_TEXT} rollable={shown.rollable} />
+              </td>
+            ))}
           </tr>
         ))}
       </tbody>

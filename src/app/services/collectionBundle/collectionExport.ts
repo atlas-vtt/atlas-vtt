@@ -5,14 +5,14 @@ import { BUNDLE_MANIFEST, bundleFormatFor, zipPathFor, type BundleFile, type Col
 import { withDiceSetFiles } from './bundleDiceSetFiles';
 import { BundlePacker } from './bundlePacking';
 import { withSystemPresetFile } from './bundlePresetFiles';
-import { fileKey, selectContent } from './bundleContents';
+import { selectContent } from './bundleContents';
 import { exportedSettings, folderBelow } from './bundleSettings';
 import { reportFileStep, type BundleProgressListener } from './bundleProgress';
 import { coverCandidates, coverFileFor, currentCover, type CoverCandidate, type CoverChoice, type CurrentCover } from './collectionCover';
 import { CollectionReferenceCollector, withStatblockTemplates, type MissingReference } from './collectionReferences';
 import { sha256 } from '../../utils/hashing';
 import { readInstallRecord } from './installRecord';
-import { printedPages, withLinkedFiles } from './noteLinks';
+import { withLinkedFiles } from './noteLinks';
 import { remapPaths } from './pathRemap';
 import { tableNotePaths } from '../../randomTables/tableSettings';
 import { originNames, recordRelease } from './releaseRecord';
@@ -40,8 +40,6 @@ export interface ExportPreview {
   assets: Asset[];
   files: BundleFile[];
   missing: MissingReference[];
-  /** Content keys (see `groupContents`) that stay behind unless the user adds them: pictures of pages of their own books. */
-  leftOut: ReadonlySet<string>;
   /** Size in bytes of every file, by vault path. */
   fileSizes: ReadonlyMap<string, number>;
   /** The rings of the vault's own the assets' looks name, with the assets that wear each; they travel in the manifest. */
@@ -75,7 +73,7 @@ export type ExportChoice = ExportContentChoice & (
 );
 
 interface ExportContentChoice {
-  /** Content keys (see `groupContents`) the user left out; what the preview leaves out where they were not asked. */
+  /** Content keys (see `groupContents`) the user left out. */
   excluded?: ReadonlySet<string> | undefined;
   /** Defaults to the collection's current cover. */
   cover?: CoverChoice | undefined;
@@ -118,7 +116,6 @@ export async function prepareCollectionExport(app: App, assets: AssetService, co
     assets: collectionAssets,
     files,
     missing,
-    leftOut: new Set(printedPages(app, files).map(fileKey)),
     fileSizes,
     rings,
     libraryTokens,
@@ -173,7 +170,7 @@ export async function exportCollectionBundle(
   }
 
   const exportedAt = Date.now();
-  const selected = selectContent(preview.assets, preview.files, choice.excluded ?? preview.leftOut);
+  const selected = selectContent(preview.assets, preview.files, choice.excluded ?? new Set());
   const cover = await coverFileFor(app, preview.collection, choice.cover ?? { kind: 'current' });
   const packedPaths = [...selected.files.map((file) => file.vaultPath), ...(cover ? [cover.path] : [])];
   const origin = choice.kind === 'share'
