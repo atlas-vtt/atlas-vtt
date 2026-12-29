@@ -13,13 +13,13 @@ import { namedNumbers } from './valueParts';
 
 export type Home =
   /** One value, or one line without a label. */
-  | { readonly kind: 'field'; readonly id: string; readonly label: string; readonly pairs: { readonly signed: boolean } | null; readonly role: TokenRole | null }
+  | { readonly kind: 'field'; readonly id: string; readonly label: string; /** Hardly any of them has it. */ readonly scarce: boolean; readonly pairs: { readonly signed: boolean } | null; readonly role: TokenRole | null }
   /** A number a token takes out of a list, which the sheet shows as part of the list. */
   | { readonly kind: 'listed'; readonly id: string; readonly label: string; readonly role: TokenRole; readonly values: readonly (string | null)[] }
   | { readonly kind: 'scores'; readonly id: string; readonly table: ScoreTable }
   | { readonly kind: 'heading'; readonly id: string; readonly text: string; readonly when: string | null }
   /** What stands behind a field: named entries, or `plain` lines of text. */
-  | { readonly kind: 'slot'; readonly id: string; readonly behind: string; readonly heading: string; readonly plain: boolean; readonly units: readonly Unit[] };
+  | { readonly kind: 'slot'; readonly id: string; readonly behind: string; readonly heading: string; readonly plain: boolean; readonly scarce: boolean; readonly units: readonly Unit[] };
 
 export interface PropertyPlan {
   /** In the order of the sheet. */
@@ -82,14 +82,19 @@ export function planOf(blocks: readonly SchemaBlock[], tokens: readonly TokenVal
   const slots = slotsOf(rows);
   const [pairs, roles] = [pairLists(blocks), rolesOf(tokens)];
   const byId = new Map([...tables.values()].map((table) => [`table:${table.id}`, table]));
-  const used = new Set(rows.flatMap((row) => row.flatMap((unit) => unit.field ?? [])));
+  const used = Map.groupBy(rows.flatMap((row) => [...new Set(row.flatMap((unit) => unit.field ?? []))]), (id) => id);
+  const written = rows.map((row) => {
+    const behind = standsBehind(row);
+    return row.map((unit, at) => ({ home: unit.field ?? slotId(behind[at] ?? START), unit }));
+  });
+  const scarce = (id: string): boolean => written.filter((own) => own.some(({ home }) => home === id)).length < 0.5 * rows.length;
 
   const slotBehind = (behind: string, look?: HeadingLook): Home[] => {
     const units = slots.get(behind);
     if (!units) return [];
     const items = units.flatMap((unit) => unit.items);
     const heading = look?.over ? headingOver(behind, items, blocks) ?? labels.get(behind) ?? '' : '';
-    return [{ kind: 'slot', id: slotId(behind), behind, heading, plain: items.every((item) => item.kind === 'text'), units }];
+    return [{ kind: 'slot', id: slotId(behind), behind, heading, plain: items.every((item) => item.kind === 'text'), scarce: scarce(slotId(behind)), units }];
   };
   const homesOf = (id: string): Home[] => {
     const look = looks.get(id);
@@ -97,7 +102,7 @@ export function planOf(blocks: readonly SchemaBlock[], tokens: readonly TokenVal
     const table = byId.get(id);
     const own: Home = look ? { kind: 'heading', id, text: labels.get(id) ?? '', when: look.when }
       : table ? { kind: 'scores', id, table }
-        : { kind: 'field', id, label: labels.get(id) ?? '', pairs: pairs.get(id) ?? null, role: roles.get(id) ?? null };
+        : { kind: 'field', id, label: labels.get(id) ?? '', scarce: scarce(id), pairs: pairs.get(id) ?? null, role: roles.get(id) ?? null };
     return [own, ...slotBehind(id)];
   };
   const listed = [...roles].filter(([property]) => property.includes(LISTED)).map(([id, role]): Home => ({
@@ -106,10 +111,7 @@ export function planOf(blocks: readonly SchemaBlock[], tokens: readonly TokenVal
   return {
     homes: [...slotBehind(START), ...order.filter((id) => used.has(id)).flatMap(homesOf), ...listed],
     labels,
-    written: rows.map((row) => {
-      const behind = standsBehind(row);
-      return row.map((unit, at) => ({ home: unit.field ?? slotId(behind[at] ?? START), unit }));
-    }),
+    written,
     strays: rows.flatMap((row, block) => ([...(taken[block] ?? [])].every((property) => row.some((unit) => unit.field === property)) ? [] : [block])),
   };
 }

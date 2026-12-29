@@ -20,8 +20,11 @@ export interface SchemaStatblock {
   readonly places: Readonly<Record<string, readonly PrintedPlace[]>>;
 }
 
-/** A whole number as one; a plus or a leading nought is kept by keeping the text. */
-const asNumber = (text: string): FieldValue => (/^(0|-?[1-9]\d{0,5})$/.test(text) ? Number(text) : text);
+/** A whole number as one, without the stop that ends its sentence; a plus or a leading nought is kept by keeping the text. */
+function asNumber(text: string): FieldValue {
+  const said = text.replace(/^([+\u2212\u2013-]?\d+(?:d\d+(?:[+\u2212\u2013-]\d+)?)?)\.$/, '$1');
+  return /^(0|-?[1-9]\d{0,5})$/.test(said) ? Number(said) : said;
+}
 
 /** The name an entry's cell goes by inside the entry, from its column's name. */
 export const cellKey = (column: string): string => column.toLowerCase().replace(/%/g, 'percent').replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_|_$/g, '') || 'value';

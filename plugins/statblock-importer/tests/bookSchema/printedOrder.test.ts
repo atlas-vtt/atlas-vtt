@@ -94,6 +94,35 @@ describe('a written statblock', () => {
   });
 });
 
+describe('a name in a list', () => {
+  const fieldsOf = (book: BookTemplates, at: number): Record<string, unknown> => ({ ...book.statblocks[at]?.fields });
+
+  it('is a value under its label where the others print it too, or a number is all it says', () => {
+    const one = (name: string, armour: string): SchemaBlock => read(name, '# STATS', '* Body: 18 (+4)', `* Hide: ${armour}`, '# TRAITS', '* Keen nose: It smells a trail three days old. It never loses it.');
+    const book = written(one('A', 'thick fur'), one('B', 'bare skin'), one('C', 'scales'));
+    expect(fieldsOf(book, 1)).toMatchObject({ body: '18 (+4)', hide: 'bare skin', traits: [{ name: 'Keen nose', desc: 'It smells a trail three days old. It never loses it.' }] });
+    expect(sheet(book, 0)).toEqual(['STATS', 'Body 18 (+4)', 'Hide thick fur', 'TRAITS', 'Keen nose It smells a trail three days old. It never loses it.']);
+  });
+
+  it('stays in its list between the longer lines of an entry', () => {
+    const [statblock] = written(read('A', '# ACTIONS', '* Range: five feet, one creature that can hear it', '* Hit: 13', '* Damage: 4 and the target falls down where it stands')).statblocks;
+    expect(statblock?.fields.actions).toHaveLength(3);
+  });
+});
+
+describe('the blocks of the sheet', () => {
+  it('that hardly any statblock fills show only where one does', () => {
+    const usual = (name: string): SchemaBlock => read(name, 'Armour: 12', 'Speed: 30');
+    const { templates } = written(usual('A'), usual('B'), usual('C'), read('D', 'Armour: 12', 'Curse: cold', 'Speed: 30'), read('E', 'Armour: 12', 'Curse: slow', 'Speed: 30'), usual('F'));
+    const shown = templates[0]?.layout.blocks.flatMap((block) => ('field' in block && block.field !== undefined ? [[block.field, block.showWhen?.field]] : []));
+    expect(shown).toEqual([['ac', undefined], ['curse', 'curse'], ['speed', undefined]]);
+  });
+
+  it('hold a number without the stop that ends its sentence', () => {
+    expect(written(read('A', 'Armour: 13.', 'Attack: +2.', 'Damage: 2d6+1.', 'Reach: 5 ft.')).statblocks[0]?.fields).toMatchObject({ ac: 13, attack: '+2', damage: '2d6+1', reach: '5 ft.' });
+  });
+});
+
 describe('what a token takes', () => {
   /** Per statblock the stored value of the field its hit points come from. */
   const stored = ({ statblocks, keys }: BookTemplates, blocks: readonly SchemaBlock[]): unknown[] => tokensOf(blocks).map((own, at) => statblocks[at]?.fields[keys[own['hit-points']?.property ?? ''] ?? '']);

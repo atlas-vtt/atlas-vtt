@@ -5,6 +5,7 @@ import { planOf, type PropertyPlan } from './propertyPlan';
 import { kindsOf } from './schemaKinds';
 import type { SchemaBlock, TokenValues } from './schemaTypes';
 import { keysOf, type KeptKeys } from './templateKeys';
+import { withSharedNames } from './sharedNames';
 import { tokensOf } from './tokenValues';
 import { writeStatblock, type SchemaStatblock } from './writeStatblock';
 
@@ -29,7 +30,8 @@ function plannedKinds(members: readonly number[], blocks: readonly SchemaBlock[]
 }
 
 /** `tokens` are those the reading gave with the blocks; left out, they are found as the reading finds them. */
-export function bookTemplates(name: string, blocks: readonly SchemaBlock[], kept: KeptKeys = {}, random: RandomSource = Math.random, tokens: readonly TokenValues[] = tokensOf(blocks)): BookTemplates {
+export function bookTemplates(name: string, read: readonly SchemaBlock[], kept: KeptKeys = {}, random: RandomSource = Math.random, tokens: readonly TokenValues[] = tokensOf(read)): BookTemplates {
+  const blocks = withSharedNames(read);
   const statblocks: (SchemaStatblock & { readonly template: number })[] = [];
   const keys: Record<string, string> = { ...kept };
   const kinds = kindsOf(blocks).flatMap((members) => plannedKinds(members, blocks, tokens));

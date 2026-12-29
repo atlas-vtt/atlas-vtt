@@ -45,9 +45,12 @@ export function kindTemplate(name: string, values: readonly Readonly<Record<stri
     };
   };
 
+  /** What stands in few of them shows only there, not as an empty line to fill in all the others. */
+  const ifHeld = (key: string, holds: boolean): Pick<TemplateBlock, 'showWhen'> => (holds ? { showWhen: { field: key, is: 'present' } } : {});
+
   const slotOf = (home: Home & { kind: 'slot' }): Made => {
     const [key, shape] = [keyFor(home.id), entryShape(home)];
-    const over = home.heading ? { heading: home.heading } : {};
+    const over = { ...(home.heading ? { heading: home.heading } : {}), ...ifHeld(key, home.scarce || !home.heading) };
     if (home.plain) return { fields: [{ key, label: home.heading, type: fieldTypeOf(values.flatMap((each) => each[key] ?? [])) }], blocks: [{ id: nextId(), type: 'text', field: key, ...over }] };
     return { fields: [{ key, label: home.heading, type: 'entries', ...(shape ? { entry: shape } : {}) }], blocks: [{ id: nextId(), type: 'entries', field: key, ...over }] };
   };
@@ -61,9 +64,9 @@ export function kindTemplate(name: string, values: readonly Readonly<Record<stri
     const key = keyFor(home.id);
     const field: TemplateField = { key, label, type: home.pairs ? 'pairs' : fieldTypeOf(values.flatMap((each) => each[key] ?? [])), ...meaningOf(home.role) };
     const id = nextId();
-    if (home.pairs) return { fields: [field], blocks: [{ id, type: 'pairs', field: key, label, display: home.pairs.signed ? 'signed' : 'plain' }] };
+    if (home.pairs) return { fields: [field], blocks: [{ id, type: 'pairs', field: key, label, display: home.pairs.signed ? 'signed' : 'plain', ...ifHeld(key, home.scarce) }] };
     // A line the book gives no label shows as the line it is.
-    return { fields: [field], blocks: [label ? blockFor(field, id) : { id, type: 'text', field: key }] };
+    return { fields: [field], blocks: [{ ...(label ? blockFor(field, id) : { id, type: 'text', field: key }), ...ifHeld(key, home.scarce || !label) }] };
   };
 
   const header = headerRow({ row: nextId(), section: nextId(), image: nextId() }, [{ id: nextId(), type: 'title', field: 'name', level: 1 }]);
