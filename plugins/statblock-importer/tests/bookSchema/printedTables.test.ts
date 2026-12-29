@@ -73,11 +73,18 @@ describe('a stretch as printed whose lines share columns', () => {
     expect(fieldOf(read, SCORED)).toMatchObject({ type: 'scores' });
   });
 
-  it('leaves a heading over it that the statblock was read with on the sheet', () => {
-    const lines = [{ x: X, y: 190, runs: [bold('ACTIONS', { color: 0x800000 })] }, ...BLOWS];
-    expect(shownText(readWith(lines, []))).toContain('ACTIONS');
-    expect(shownText(readWith(lines, [area(X - 5, 186, X + 200, 250)]))).toContain('ACTIONS');
-    expect(shownText(readWith(lines, [area(X - 5, 205, X + 200, 250)]))).toContain('ACTIONS');
+  it('leaves the heading over it on the sheet, whose entries it was', () => {
+    const { lines: set, frames } = beastPage(BEASTS);
+    const blows = ['Bite.', 'Pinch.', 'Spit.', 'Kick.', 'Gore.'];
+    // Names that no two beasts share are the entries of their heading, which the list shows.
+    const beasts = set.map((line): Set => (line.runs[0]?.text === 'Bite.' ? { ...line, runs: [bold(blows.shift() ?? '', { italic: true }), ...line.runs.slice(1)] } : line));
+    const own: Set[] = [{ x: X, y: 50, runs: [bold('Old Tusk', { size: 14, color: 0x800000 })] }, { x: X, y: 68, runs: [bold('Armour'), plain('13')] }, { x: X, y: 100, runs: [bold('ACTIONS', { color: 0x800000 })] }, cells(114, [[0, 'Claw.'], [50, '+4 to hit.'], [130, 'Damage 1d6.']]), cells(126, [[0, 'Tail.'], [50, '+2 to hit.'], [130, 'Damage 1d4.']])];
+    const page = printed([...beasts, ...own]);
+    for (const top of [95, 112]) {
+      const read = readBySchema(page, [...frames, framed({ page: 0, rect: [X - 4, 48, X + 230, 400] })], noGlyphs, OWN, [mark(area(X - 5, top, X + 220, 140))]);
+      expect(Object.values(read.statblocks[5]?.fields ?? {})).toContainEqual([['Claw.', '+4 to hit.', 'Damage 1d6.'], ['Tail.', '+2 to hit.', 'Damage 1d4.']]);
+      expect(shownText(read)).toContain('ACTIONS');
+    }
   });
 
   it('keeps an empty cell empty', () => {
