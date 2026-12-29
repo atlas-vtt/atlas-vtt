@@ -6,8 +6,9 @@ import type { Word } from './frameWords';
 import type { TableCells } from './headedTables';
 import { colonLead } from './lineLabels';
 import { leadsOf, type Lead } from './lineLeads';
-import { goesOn, inSentence, nameLines, stacked, standsAlone } from './lineRoles';
-import { endsSentence, firstLook, keyOf, lineText, linesOf, stringsOf, textOf, wholeLook, type Line } from './printedLines';
+import { goesOn, hangs, inSentence, nameLines, stacked, standsAlone } from './lineRoles';
+import { endsSentence, firstLook, keyOf, lineText, linesOf, lookOf, stringsOf, textOf, wholeLook, type Line } from './printedLines';
+import { pairsAlong } from './gridSides';
 import { statString, type StringPart } from './statStrings';
 import { isPairList } from './valueParts';
 
@@ -66,8 +67,20 @@ class FlowReader {
   private take(at: number): number {
     const [line, before] = [this.lines[at], this.lines[at - 1]];
     if (!line) return 1;
+    if (this.current?.kind === 'value' && before && !line.bullet && hangs(line, this.current) && firstLook(line) === lookOf(this.current.value[0] as Word)) {
+      this.current.value.push(...wordsOf(line));
+      return 1;
+    }
     const runsOn = before !== undefined && this.current !== null && !line.bullet && goesOn(line, before, this.current, this.evidence) && !stacked(this.lines, at);
-    return this.takeString(line, runsOn) || this.takeAlone(line, at, runsOn) || this.takeNames(at) || this.takeLeads(line, before, runsOn);
+    return this.takePairs(line, runsOn) || this.takeString(line, runsOn) || this.takeAlone(line, at, runsOn) || this.takeNames(at) || this.takeLeads(line, before, runsOn);
+  }
+
+  /** A line of nothing but labels closed with a colon, each with one value. */
+  private takePairs(line: Line, runsOn: boolean): number {
+    const pairs = runsOn && this.current?.kind === 'entry' ? null : pairsAlong(wordsOf(line));
+    if (!pairs) return 0;
+    for (const { label, value } of pairs) this.add({ kind: 'value', label, value, heading: null });
+    return 1;
   }
 
   /** A string of values, over as many lines as it wraps: a value may stand on the line under its label. */

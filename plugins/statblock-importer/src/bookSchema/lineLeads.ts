@@ -47,7 +47,7 @@ function knownAt(line: Line, at: number, evidence: Evidence): number | null {
     // "Skills Perception +4, Stealth +4": every statblock names the same skill first, and the list goes on with others.
     const list = listItems(textOf(words.slice(at + count)));
     const taken = count > 1 && list.length > 1 && /^[+\-\u2212\u2013]?\d+$/.test(list[0] ?? '') && isPairList([...list.slice(1), ...list.slice(1), ...list.slice(1)].join(','));
-    if (at === line.start || VALUE_START.test(words[at + count]?.text ?? '')) return at + count - (taken ? 1 : 0);
+    if (at === line.start || /:$/.test(text) || VALUE_START.test(words[at + count]?.text ?? '')) return at + count - (taken ? 1 : 0);
   }
   return null;
 }

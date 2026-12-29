@@ -19,6 +19,25 @@ export function pairsAbreast(sides: readonly Sides[]): boolean {
   return sides.length >= 2 && pairs >= 0.9 * sides.length;
 }
 
+const VALUE = /^[+\u2212\u2013-]?\d[\d/+.,%*d]*$|^[\u2014\u2013-]$/;
+
+/** "KEN: 8  AGI: 5  WIT: 7": the labels and values of a line that holds nothing else, or null. */
+export function pairsAlong(words: Side): { readonly label: Word[]; readonly value: Word[] }[] | null {
+  const pairs: { label: Word[]; value: Word[] }[] = [];
+  let label: Word[] = [];
+  for (const word of words) {
+    if (closed(label)) {
+      if (!VALUE.test(word.text)) return null;
+      pairs.push({ label, value: [word] });
+      label = [];
+    } else if (/^\p{L}[\p{L}.'\u2019-]*:?$/u.test(word.text) && label.length < 4) label.push(word);
+    else return null;
+  }
+  return pairs.length >= 2 && label.length === 0 ? pairs : null;
+}
+
+const closed = (label: Side): boolean => label.at(-1)?.text.endsWith(':') === true;
+
 const lookOf = (words: Side): string => (words[0] ? `${words[0].face}|${words[0].bold}|${words[0].color}|${Math.round(words[0].size)}` : '');
 
 /** A line set apart from what stands over and under it, with nothing beside it: it heads both columns under it. */

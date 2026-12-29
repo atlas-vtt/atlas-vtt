@@ -15,7 +15,7 @@ export interface ValueTable {
   readonly cells: readonly TableCells[];
 }
 
-const BARE = /^(?:[+\u2212\u2013-]?\d+(?:[/.,]\d+)*[%*+]?|\d*[dDwW]\d+(?:[+\u2212\u2013-]\d+)?|[\u2014\u2013-])$/;
+export const BARE = /^(?:[+\u2212\u2013-]?\d+(?:[/.,]\d+)*[%*+]?|\d*[dDwW]\d+(?:[+\u2212\u2013-]\d+)?|[\u2014\u2013-])$/;
 const bare = (cell: readonly Word[]): boolean => cell.length === 1 && BARE.test(cellText(cell));
 
 interface Line { rows: Row[]; top: number; bottom: number }

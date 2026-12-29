@@ -63,6 +63,13 @@ export function stacked(lines: readonly Line[], at: number): boolean {
 /** "Rusty knife d4" says all it has to. */
 const saidItAll = (draft: Draft): boolean => draft.kind === 'entry' && draft.value.length <= 2 && VALUE_START.test(textOf(draft.value)) && !/[.:]$/.test(textOf(draft.label));
 
+/** Set in under a value and not under its label: more of the value, however short the line above it is. */
+export function hangs({ row, gap }: Line, { label, value }: Draft): boolean {
+  const [name, first, own] = [label[0], value[0], row.words[0]];
+  if (!name || !first || !own || gap > 1 || name.page !== own.page || first.y0 > own.y0 || /^[([]/.test(own.text)) return false;
+  return Math.abs(own.x0 - first.x0) < 0.3 * own.size && first.x0 - name.x0 > own.size;
+}
+
 /** Whether the line is more of what the line before it says. */
 export function goesOn(line: Line, before: Line, current: Draft, evidence: Evidence): boolean {
   const [text, above, look] = [lineText(line), lineText(before), wholeLook(line)];

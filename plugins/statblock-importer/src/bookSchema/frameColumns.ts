@@ -1,5 +1,7 @@
+import { readsAcross } from './tornLines';
 import { columnTableIn, headedTableIn, type CellTable } from './cellTables';
 import { valueTableIn } from './valueTables';
+import { groupStripsIn } from './groupStrips';
 import { gridTableAt, type GridTable } from './frameTables';
 import { rowOf, type Row, type Word } from './frameWords';
 import { gutterOf, type Gutter } from './gutters';
@@ -89,6 +91,7 @@ function alongStrip(above: readonly Flow[], strip: Row, below: readonly Flow[], 
 function columnsOf(rows: readonly Row[], gutter: Gutter, right: number, known: Recurring): Flow[] {
   const middle = (gutter.x0 + gutter.x1) / 2;
   if (gutter.labelled) return labelColumn(rows, middle);
+  if (readsAcross(rows, middle)) return rows.map((row) => ({ kind: 'rows', rows: [row], right }));
   const side = (keep: (word: Word) => boolean): Row[] => rows.flatMap((row) => {
     const words = row.words.filter(keep);
     return words.length > 0 ? [rowOf(row.part, words)] : [];
@@ -96,7 +99,7 @@ function columnsOf(rows: readonly Row[], gutter: Gutter, right: number, known: R
   return [...flowsOf(side((word) => word.x0 < middle), known, gutter.edge), ...flowsOf(side((word) => word.x0 >= middle), known, right)];
 }
 
-function shapedIn(rows: readonly Row[], table: CellTable | null): Found | null {
+function shapedIn(rows: readonly Row[], table: Omit<CellTable, 'grid'> & { readonly grid?: GridTable | null } | null): Found | null {
   const row = table && rows[table.at];
   return row ? { at: table.at, rows: table.rows, flow: table.grid ? { kind: 'grid', table: table.grid, row } : { kind: 'table', cells: table.cells, row } } : null;
 }
@@ -109,7 +112,7 @@ export function flowsOf(rows: readonly Row[], known: Recurring, edge?: number): 
   const read = (from: number, to?: number): Flow[] => flowsOf(rows.slice(from, to), known, right);
   const cut = ({ at, rows: count, flow }: Found): Flow[] => [...read(0, at), flow, ...read(at + count)];
   // A head of many names is no accident; one of a few is a table where nothing surer is.
-  const wide = shapedIn(rows, headedTableIn(rows, 9) ?? columnTableIn(rows));
+  const wide = shapedIn(rows, groupStripsIn(rows) ?? headedTableIn(rows, 9) ?? columnTableIn(rows));
   const table = wide ?? tableIn(rows, known) ?? shapedIn(rows, headedTableIn(rows, 4));
   if (table) return cut(table);
   if (rows.length === 1) return [{ kind: 'rows', rows, right }];

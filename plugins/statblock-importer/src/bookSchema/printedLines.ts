@@ -37,7 +37,7 @@ export const textOf = (words: readonly Word[]): string => words.reduce((text, wo
   return `${text}${before.hyphen === 'keep' || touching ? '' : ' '}${word.text}`;
 }, '');
 
-const lookOf = (word: Word): string => `${word.face}|${word.bold ? 'b' : ''}${word.italic ? 'i' : ''}|${word.color}`;
+export const lookOf = (word: Word): string => `${word.face}|${word.bold ? 'b' : ''}${word.italic ? 'i' : ''}|${word.color}`;
 
 function runsOf(words: readonly Word[]): Run[] {
   const runs: { from: number; to: number; look: string }[] = [];
