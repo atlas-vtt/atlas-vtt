@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { type Band, BandUnsupportedError, reducedSize } from '../../../src/app/imageProcessing/band/bandTypes';
+import { pngExif } from '../../helpers/orientedImages';
 import { pngBandDecoder } from '../../../src/app/imageProcessing/band/pngBandDecoder';
 
 const FIXTURES = new URL('../../fixtures/images/', import.meta.url);
@@ -195,6 +196,14 @@ describe('pngBandDecoder', () => {
     expect(pngBandDecoder.inspect(bytes)).toEqual({ width: 97, height: 61, hasAlpha });
     const { bands } = await decodeAll(bytes, 1);
     expect(bands).toEqual([{ y: 0, rows: 61, width: 97 }]);
+  });
+
+  it('leaves rotated and mirrored PNGs to a decoder that applies EXIF', async () => {
+    const png = fixture('rgb8.png');
+    const withExif = (value: number): Uint8Array => new Uint8Array([...png.subarray(0, 33), ...pngExif(value), ...png.subarray(33)]);
+    expect(pngBandDecoder.inspect(withExif(1))).toEqual(pngBandDecoder.inspect(png));
+    expect((await refusal(() => pngBandDecoder.inspect(withExif(3)))).reason).toBe('orientation');
+    expect((await refusal(pngBandDecoder.decode(withExif(6), { reduce: 1, onBand: () => undefined }))).reason).toBe('orientation');
   });
 
   it('refuses an interlaced PNG', async () => {

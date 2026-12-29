@@ -109,21 +109,19 @@ export async function decodeSource(blob: Blob, graphics: TesseraGraphics, maxPix
     bitmap.close();
     throw error;
   }
-  const plain = await withoutQuarterTurn(blob, bitmap, graphics);
+  const plain = await withoutOrientation(blob, bitmap, graphics);
   return { pyramid: pyramidOf(plain.width, plain.height), bitmap: plain };
 }
 
 /**
- * `bitmap` drawn once onto a canvas when its decoder turned it a quarter by the source's EXIF
- * orientation (its sides are the header's swapped), else `bitmap` itself. Chromium crops a bitmap
- * turned so (orientations 6 and 8) at the wrong place, so every tessera cut from it showed another
- * part of the map; a canvas's pixels carry no orientation. The picture is held twice meanwhile
- * (three times where no canvas of the device holds it and it is redrawn in pieces).
+ * Chromium can crop a rotated bitmap at the wrong coordinates, and a bitmaprenderer can lose
+ * a crop's orientation when encoding it. Draw once to bake the transform into the pixels before
+ * cutting tesserae. Only non-square quarter turns can be recognised by their dimensions alone.
  */
-async function withoutQuarterTurn(blob: Blob, bitmap: ImageBitmap, graphics: TesseraGraphics): Promise<ImageBitmap> {
+async function withoutOrientation(blob: Blob, bitmap: ImageBitmap, graphics: TesseraGraphics): Promise<ImageBitmap> {
   const header = await imageHeader(blob).catch(() => null);
-  const turned = header !== null && bitmap.width !== bitmap.height && bitmap.width === header.height && bitmap.height === header.width;
-  if (!turned) return bitmap;
+  const swapped = header !== null && bitmap.width !== bitmap.height && bitmap.width === header.height && bitmap.height === header.width;
+  if (!swapped && !header?.orientation) return bitmap;
   const whole = { x: 0, y: 0, width: bitmap.width, height: bitmap.height };
   try {
     return await graphics.compose(bitmap.width, bitmap.height, [{ source: bitmap, from: whole, to: whole }]);

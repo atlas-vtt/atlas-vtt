@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { jpegExif, pngExif } from '../../../helpers/orientedImages';
 import { assetIdOf } from '../../../../src/app/online/gm/assets/assetIds.ts';
-import { pyramidKey } from '../../../../src/app/online/gm/assets/assetRefs.ts';
 import { ASSET_USES } from '../../../../src/app/online/gm/assets/assetUses.ts';
 import { BATCH_TILES, manifestOf, pyramidBound } from '../../../../src/app/online/gm/assets/pyramidPlan.ts';
 import { sha256Hex } from '../../../../src/app/online/gm/assetServe.ts';
@@ -29,13 +29,40 @@ describe('a map published as its tile pyramid', () => {
   it('is handed to players as the pyramid, by an id of its own, at the most its tiles can take, and offered as one at its true size where the cache holds it whole', async () => {
     const { store, hash } = await withPyramid();
     const ref = kept(await store.publisher.storing.mapRef(MAP, 'image/png', PATH));
-    expect(ref).toEqual({ hash, size: BOUND, mime: 'image/png', id: await assetIdOf(SALT, pyramidKey(hash, 2)), tiles: true });
+    expect(ref).toEqual({ hash, size: BOUND, mime: 'image/png', id: await assetIdOf(SALT, `${hash}/tiles/2`), tiles: true });
     expect(ref.id).not.toBe(await assetIdOf(SALT, hash));
     // Every tile's raw pixels with a margin: above the four levels' pixels, within the store's cap.
     expect(BOUND).toBeGreaterThan(3000 * 2000 * 4 * (4 / 3));
     await store.advance(200);
     const real = manifestOf(pyramidOf(3000, 2000)).length + 33 * 1000;
     expect(store.client.offers).toEqual([[{ id: ref.id, kind: 'tiles', size: real, tiles: { levels: 4, count: 33 } }]]);
+  });
+
+  it.each([
+    ['png', 1, 1536, false], ['png', 3, 1536, true], ['png', 6, 2048, true],
+    ['jpeg', 1, 1536, false], ['jpeg', 2, 1536, true], ['jpeg', 6, 1536, false], ['jpeg', 8, 2048, true],
+  ] as const)('renews only affected cached tiles for %s orientation %i at 2048 × %i', async (format, orientation, height, renew) => {
+    const store = publisherHarness();
+    const path = `maps/keep.${format}`;
+    const bytes = format === 'png'
+      ? new Uint8Array([...pngOf(2048, height).subarray(0, 33), ...pngExif(orientation)])
+      : new Uint8Array([0xff, 0xd8, ...jpegExif(orientation), 0xff, 0xc0, 0, 17, 8, height >> 8, 0, 8, 0, 3]);
+    const hash = await sha256Hex(bytes);
+    const previous = await assetIdOf(SALT, `${hash}/tiles/2`);
+    const answer = store.client.answer;
+    store.client.answer = asset => asset.id === previous ? { answer: 'have' } : answer(asset);
+    store.cache.add(path, hash, 2048, height);
+    store.files.set(path, bytes);
+    const ref = kept(await store.publisher.storing.mapRef(bytes, `image/${format}`, path));
+    expect(ref.tiles).toBe(true);
+    await store.advance(1000);
+    if (renew) {
+      expect(ref.id).not.toBe(previous);
+      expect(store.client.batches[0]?.text).toContain('"spec":2');
+    } else {
+      expect(ref.id).toBe(previous);
+      expect(store.client.batches).toEqual([]);
+    }
   });
 
   it('goes up with the manifest first, then the overview level, then the levels from coarse to fine, nearest the players\' view first', async () => {
