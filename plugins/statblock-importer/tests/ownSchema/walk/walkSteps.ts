@@ -1,9 +1,9 @@
-import type { Rect } from '../../../src/geometry/rect';
+import { EMPTY_RECT, unionAll, type Rect } from '../../../src/geometry/rect';
 import type { DraftArt, DraftStatblock } from '../../../src/scanJob/book/bookDraft';
 import { boxesOf } from '../../../src/scanJob/book/ground';
 import { worked } from '../../../src/scanJob/book/ownWork';
 import { correctionFor, labelIn, markedOn, markOver, wordsInside } from '../../../src/ui/scan/book/markWords';
-import { firstLine, pointedWords } from '../../../src/ui/scan/book/pointWords';
+import { firstLine, pointedWords, type PageWord } from '../../../src/ui/scan/book/pointWords';
 import { seeded } from '../../teach/rule/seeded';
 import { notesIn, templatesIn, type WalkWorld } from './walkWorld';
 
@@ -15,6 +15,8 @@ type Act = (world: WalkWorld, by: Numbers) => string | null | Promise<string | n
 
 const pick = <T>(all: readonly T[], by: number): T | undefined => all[Math.floor(by * all.length)];
 const any = (world: WalkWorld, by: number): DraftStatblock | undefined => pick(world.draft().statblocks, by);
+/** The area a drag over the words covers. */
+const aroundOf = (words: readonly PageWord[]): Rect => unionAll(words.map(({ rect }) => rect)) ?? EMPTY_RECT;
 const between = (by: number, least: number, most: number): number => Math.round(least + by * (most - least));
 
 /** The user draws a box, the first line in it known as the screen knows it. */
@@ -82,12 +84,31 @@ export const DONE = {
     const inside = wordsInside(words, statblock.page, statblock);
     const line = pick([...Map.groupBy(inside, (word) => word.line).values()], b);
     if (!line) return;
-    const mark = markOver(words, statblock.page, statblock, [Math.min(...line.map(({ rect }) => rect[0])), Math.min(...line.map(({ rect }) => rect[1])), Math.max(...line.map(({ rect }) => rect[2])), Math.max(...line.map(({ rect }) => rect[3]))]);
+    const mark = markOver(words, statblock.page, statblock, aroundOf(line));
     if (!mark) return;
     const labelled = labelIn(markedOn(words, mark), inside, null);
     const printed = labelled.label.map(({ text }) => text).join(' ').replace(/\s*:$/, '');
-    world.actions().said(statblock, correctionFor(pick(['name', 'value', 'entry', 'joined', 'printed'] as const, c) ?? 'name', mark, labelled, d < 0.4 || printed === '' ? `Custom ${between(d, 0, 9)}` : printed));
+    world.actions().said(statblock, correctionFor(pick(['name', 'value', 'entry', 'joined'] as const, c) ?? 'name', mark, labelled, d < 0.4 || printed === '' ? `Custom ${between(d, 0, 9)}` : printed));
   }),
+  marksAsPrinted: onStatblock((world, statblock, [, b, c]) => {
+    const words = world.book.words[statblock.page] ?? [];
+    const lines = [...Map.groupBy(wordsInside(words, statblock.page, statblock), (word) => word.line).values()];
+    const from = Math.floor(b * lines.length);
+    const mark = lines.length > 0 && markOver(words, statblock.page, statblock, aroundOf(lines.slice(from, from + 1 + Math.floor(c * 4)).flat()));
+    if (mark) world.actions().said(statblock, { kind: 'printed', at: { page: mark.page, rects: mark.rects } });
+  }),
+  labelsNumber: onStatblock((world, statblock, [, b, c]) => {
+    const words = world.book.words[statblock.page] ?? [];
+    const inside = wordsInside(words, statblock.page, statblock);
+    const number = pick(inside.filter(({ text }) => /^[+-]?\d+$/.test(text)), b);
+    const mark = number && markOver(words, statblock.page, statblock, number.rect);
+    if (mark) world.actions().said(statblock, correctionFor('value', mark, labelIn(markedOn(words, mark), inside, null), pick(['Hit Points', 'Armor', 'Initiative', 'Grit', 'Guard'], c) ?? 'Grit'));
+  }),
+  readsAnew: (world, [a]) => {
+    const statblock = pick(world.draft().statblocks.filter(({ otherwise }) => otherwise), a);
+    if (statblock) world.extraction().teacher?.readAnew(statblock.id);
+    return statblock?.id ?? null;
+  },
   pointsAtNumber: onStatblock((world, statblock, [, b, c]) => {
     const words = world.book.words[statblock.page] ?? [];
     const number = pick(wordsInside(words, statblock.page, statblock).filter(({ text }) => /\d/.test(text)), c);
@@ -135,18 +156,26 @@ export const BESIDE = {
     await world.release();
     await book.save();
     if (store.getState().saving.kind === 'asking') {
-      const answer = pick(['replace', 'keepBoth', 'skip', 'cancel'] as const, a) ?? 'cancel';
-      if (answer === 'replace') world.took();
-      await book.answer(answer);
+      await book.answer(pick(['replace', 'keepBoth', 'skip', 'cancel'] as const, a) ?? 'cancel');
     }
     if (store.getState().step === 'saved') book.reopen();
+    return null;
+  },
+  importsTwice: async (world, by) => {
+    const { store, book } = world.extraction();
+    const { lastImport } = store.getState();
+    await BESIDE.imports(world, [0, by[1], by[2], by[3], by[4]]);
+    const before = notesIn(world.files());
+    if (store.getState().saving.kind !== 'idle' || store.getState().lastImport === lastImport) return null;
+    await book.save();
+    if (store.getState().saving.kind === 'asking') throw new Error('An import right after another asks about the notes of that one.');
+    if (store.getState().step === 'saved') book.reopen();
+    if (notesIn(world.files()).join() !== before.join()) throw new Error('An import right after another makes other notes.');
     return null;
   },
   undoesImport: async (world) => {
     const { book, store } = world.extraction();
     if (store.getState().lastImport) await book.undo();
-    // A note the user changed stays, and counts as theirs with all it holds.
-    if (store.getState().undone?.kept.length) world.took();
     return null;
   },
   deletesFile: (world, [a, b]) => {
@@ -185,21 +214,28 @@ export const BESIDE = {
     await world.release();
     return null;
   },
-  failsWorker: (world) => {
-    world.fail();
+  failsWorker: (world, [a]) => {
+    world.fail(true, a < 0.6);
+    return null;
+  },
+  /** Atlas makes no token the next time it is asked for one of this name. */
+  failsToken: (world, [a]) => {
+    const name = any(world, a)?.fields.name;
+    if (typeof name === 'string') world.tokens.refuse.add(name);
     return null;
   },
 } as const satisfies Record<string, Act>;
 
 export type Kind = keyof typeof DONE | keyof typeof BESIDE | 'reopens';
-export type Step = readonly [kind: Kind, ...by: Numbers];
+/** What is done, by which numbers, and to which of the books that are open. */
+export type Step = readonly [kind: Kind, ...by: Numbers, book: number];
 
 export const isDone = (kind: Kind): kind is keyof typeof DONE => kind in DONE;
 
 /** How often each is done, out of all. */
 const WEIGHTS: Readonly<Record<Kind, number>> = {
-  boxes: 14, boxesTwo: 5, boxesOverWork: 6, adjusts: 6, addsPart: 4, removesPart: 2, removes: 6, editsSheet: 6, typesNumber: 5, emptiesNumber: 2, marksWords: 7, pointsAtNumber: 6, saysNone: 2, ticks: 4, ticksAll: 3, setsArt: 4, changesToken: 3, takesWordBack: 2,
-  undoes: 5, redoes: 3, imports: 5, undoesImport: 2, deletesFile: 2, movesNote: 2, editsNote: 2, editsTemplate: 1, holdsWorker: 2, letsWorkerGo: 2, failsWorker: 1, reopens: 2,
+  boxes: 14, boxesTwo: 5, boxesOverWork: 6, adjusts: 6, addsPart: 4, removesPart: 2, removes: 6, editsSheet: 6, typesNumber: 5, emptiesNumber: 2, marksWords: 7, marksAsPrinted: 7, labelsNumber: 4, readsAnew: 3, pointsAtNumber: 6, saysNone: 2, ticks: 4, ticksAll: 3, setsArt: 4, changesToken: 3, takesWordBack: 2,
+  undoes: 5, redoes: 3, imports: 5, importsTwice: 1, undoesImport: 2, deletesFile: 2, movesNote: 2, editsNote: 2, editsTemplate: 1, holdsWorker: 2, letsWorkerGo: 2, failsWorker: 3, failsToken: 1, reopens: 2,
 };
 
 /** A walk of `length` steps, the same for the same `seed`. */
@@ -207,5 +243,5 @@ export function walkOf(seed: number, length: number): Step[] {
   const next = seeded(seed);
   const kinds = Object.entries(WEIGHTS).flatMap(([kind, weight]) => Array.from({ length: weight }, () => kind as Kind));
   const by = (): number => Math.round(next() * 1000) / 1000 % 1;
-  return Array.from({ length }, (): Step => [pick(kinds, next()) ?? 'boxes', by(), by(), by(), by(), by()]);
+  return Array.from({ length }, (): Step => [pick(kinds, next()) ?? 'boxes', by(), by(), by(), by(), by(), by()]);
 }

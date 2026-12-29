@@ -16,8 +16,6 @@ import { readerOver } from '../ownBookSupport';
 /** A real book open on the real extraction, over a vault and Atlas's library in memory, as a walk of a user's acts changes it. */
 
 export interface WalkBook {
-  /** Every number stands under a word of its own: one in a line without a label goes by its place in the lines, which other words said may move. */
-  readonly labelled: boolean;
   readonly drawn: readonly DrawnStatblock[];
   readonly pages: ReaderPages;
   readonly words: readonly (readonly PageWord[])[];
@@ -32,13 +30,26 @@ function unfoundBook(): ReturnType<typeof makeTextBook> {
   })));
 }
 
-/** `found`: a book whose statblocks detection finds by itself. */
-export async function walkBook(kind: 'found' | 'unfound'): Promise<WalkBook> {
-  const { bytes, drawn } = await (kind === 'found' ? fiveEBook(2, 8) : unfoundBook());
+/** Statblocks with a row of numbers under pictures, which no word tells apart; the fourth has one fewer. */
+function picturedBook(): ReturnType<typeof makeTextBook> {
+  const black = { r: 0.1, g: 0.1, b: 0.1 };
+  return makeTextBook({ fonts: { name: 'Quill-Bold', body: 'Quill-Regular', label: 'Quill-SemiBold' }, nameSize: 14, bodySize: 9, nameColour: black }, ['Iron Beetle', 'Silt Crab', 'Moss Golem', 'Dust Moth', 'Peat Hound', 'Brine Eel'].map((name, at) => ({
+    name,
+    lines: [`${30 + at * 5}        ${10 + at}${at === 3 ? '' : `        +${at + 1}`}`, { label: 'Pace', text: `${20 + 5 * at} ft.` }, { label: 'Senses', text: `Darkvision ${30 + at * 10} ft.` }, `Bite. Melee attack +${at + 3}, deals ${at + 2} piercing damage.`, 'Burrow. Moves through soft earth without trace.'],
+  })));
+}
+
+/** `found`: a book whose statblocks detection finds by itself; `unfound`: none is before one is boxed; `pictured`: with numbers no word names. */
+export type WalkKind = 'found' | 'unfound' | 'pictured';
+
+const BOOKS: Readonly<Record<WalkKind, () => ReturnType<typeof makeTextBook>>> = { found: () => fiveEBook(2, 8), unfound: unfoundBook, pictured: picturedBook };
+
+export async function walkBook(kind: WalkKind): Promise<WalkBook> {
+  const { bytes, drawn } = await BOOKS[kind]();
   const { pages, info } = await textPages(bytes);
   const words: PageWord[][] = [];
   for (let page = 0; page < info.pageCount; page++) words.push(pageWords(await pages.worker.call({ method: 'scan-layer', page }) as readonly LayerLine[]));
-  return { labelled: kind === 'unfound', drawn, pages, words };
+  return { drawn, pages, words };
 }
 
 export interface WalkWorld {
@@ -55,12 +66,9 @@ export interface WalkWorld {
   readonly hold: () => void;
   readonly release: () => Promise<void>;
   readonly holding: () => boolean;
-  /** The worker's next answer is an error, or with `false` none is. */
-  readonly fail: (next?: boolean) => void;
+  /** The worker's next answer is an error, or with `false` none is; `halfway`: it had begun to read. */
+  readonly fail: (next?: boolean, halfway?: boolean) => void;
   readonly failing: () => boolean;
-  /** A note the book had lost was taken in, with whatever lines it holds; `tookNotes` from then on. */
-  readonly took: () => void;
-  readonly tookNotes: () => boolean;
   /** Closes the book and opens it from its files, resolving with the draft as it was closed. */
   readonly reopen: () => Promise<BookDraft>;
 }
@@ -69,25 +77,33 @@ const templatePath = (path: string): boolean => path.startsWith(TEMPLATE_FOLDER)
 export const templatesIn = (files: Map<string, string>): string[] => [...files.keys()].filter(templatePath).sort();
 export const notesIn = (files: Map<string, string>): string[] => [...files.keys()].filter((path) => path.startsWith('Bestiary/') && path.endsWith('.md')).sort();
 
-export async function walkWorld(book: WalkBook): Promise<WalkWorld> {
-  const disk = memoryAdapter();
-  const tokens = tokenLibrary();
+/** What the books open at one time share. */
+export interface WalkDesk {
+  readonly disk: ReturnType<typeof memoryAdapter>;
+  readonly tokens: ReturnType<typeof tokenLibrary>;
+  readonly files: Map<string, string>;
+}
+
+export const walkDesk = (): WalkDesk => ({ disk: memoryAdapter(), tokens: tokenLibrary(), files: new Map() });
+
+/** The book numbered `at` of those open at the desk. */
+export async function walkWorld(book: WalkBook, { disk, tokens, files }: WalkDesk = walkDesk(), at = 0): Promise<WalkWorld> {
   const atlas: Atlas = { sheet: null, tokens, systems: null, books: null, assetManager: null, views: null, playerView: null, libraryMaps: null, dice: null };
   const gate = new LateAnswers();
   const reader = readerOver(book.pages);
-  let failing = false;
-  let tookNotes = false;
+  let failing: 'at once' | 'halfway' | null = null;
   let release: (() => void) | null = null;
   const text: typeof reader = {
     ...reader,
-    teach: async (...asked) => await gate.give(() => {
-      if (!failing) return reader.teach(...asked);
-      failing = false;
+    teach: async (...asked) => await gate.give(async () => {
+      if (!failing) return await reader.teach(...asked);
+      if (failing === 'halfway') await reader.teach(...asked);
+      failing = null;
       throw new Error('The worker is gone.');
     }),
   };
-  const open = (files: Readonly<Record<string, string>>, draft?: BookDraft): MadeExtraction => makeExtraction([], book.pages.pageCount(), { text, disk, atlas, files, ...(draft ? { draft } : {}) });
-  let made = open({});
+  const open = (draft?: BookDraft): MadeExtraction => makeExtraction([], book.pages.pageCount(), { text, disk, atlas, files, sha256: `${at + 1}`.repeat(64), ...(draft ? { draft } : {}) });
+  let made = open();
   const taught = (): Promise<void> => vi.waitFor(() => {
     if (!made.extraction.teacher?.taught || !made.extraction.store.getState().templates) throw new Error('The book is not open.');
   });
@@ -114,7 +130,7 @@ export async function walkWorld(book: WalkBook): Promise<WalkWorld> {
   return {
     book,
     tokens,
-    files: () => made.vault.files,
+    files: () => files,
     extraction: () => made.extraction,
     draft,
     actions: () => ownActions(made.extraction, () => undefined),
@@ -122,17 +138,15 @@ export async function walkWorld(book: WalkBook): Promise<WalkWorld> {
     hold: () => { release ??= gate.hold(); },
     release: letGo,
     holding: () => release !== null,
-    fail: (next = true) => { failing = next; },
-    failing: () => failing,
-    took: () => { tookNotes = true; },
-    tookNotes: () => tookNotes,
+    fail: (next = true, halfway = false) => { failing = next ? (halfway ? 'halfway' : 'at once') : null; },
+    failing: () => failing !== null,
     reopen: async () => {
       await letGo();
       await made.extraction.dispose();
       const left = draft();
       const kept = await made.books.drafts.open(left.pdf);
       if (!kept) throw new Error('The draft is gone from its file.');
-      made = open(Object.fromEntries(made.vault.files), kept);
+      made = open(kept);
       await taught();
       await made.extraction.teacher?.resume();
       await rest();

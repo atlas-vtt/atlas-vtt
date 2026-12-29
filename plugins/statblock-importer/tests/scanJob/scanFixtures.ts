@@ -125,8 +125,9 @@ export interface MemoryApp {
 }
 
 /** As much of an `App` as a scan job touches: files in memory, folders, the trash, and word of a changed file. */
-export function memoryApp(files: Readonly<Record<string, string>> = {}): MemoryApp {
-  const held = new Map(Object.entries(files));
+/** A vault in memory of `files`; two over one map are one vault. */
+export function memoryApp(files: Readonly<Record<string, string>> | Map<string, string> = {}): MemoryApp {
+  const held = files instanceof Map ? files : new Map(Object.entries(files));
   const folders = new Set<string>();
   const trashed: string[] = [];
   const listeners = new Map<string, Set<(file: TAbstractFile) => void>>();

@@ -53,7 +53,9 @@ class Sheet {
     for (let at = 0, from = 0; at < items.length;) {
       const found = plain.findIndex((each, index) => index >= from && this.isField(each) && (isSame(each.unit.items, items.slice(at, at + each.unit.items.length)) || (this.types(each.home) === 'text' && isTrimmed(items[at], each.unit))));
       const own = plain[found];
-      rows.push({ home: own?.home ?? null, unit: { items: items.slice(at, at + (own?.unit.items.length ?? 1)), table: own?.unit.table ?? null, field: own?.unit.field ?? null } });
+      const here = items.slice(at, at + (own?.unit.items.length ?? 1));
+      // A piece as it was is written as it was, whatever it would be taken for beside the stretch.
+      rows.push(own ? { home: own.home, unit: isSame(own.unit.items, here) ? own.unit : { ...own.unit, items: here } } : { home: null, unit: { items: here, table: null, field: null } });
       if (own) from = found + 1;
       at += own?.unit.items.length ?? 1;
     }

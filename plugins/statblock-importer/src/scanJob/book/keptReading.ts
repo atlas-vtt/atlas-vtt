@@ -1,3 +1,4 @@
+import { roleOfKey } from '../../ownSchema/tokenFields';
 import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
 import type { FieldRegions } from '../fieldRegions';
 import type { DraftStatblock } from './bookDraft';
@@ -17,7 +18,8 @@ export function withSaid(was: DraftStatblock, now: ReadStatblock): DraftStatbloc
   if (!before) return null;
   const keys = changedKeys({ read: before, fields: now.fields });
   if (keys.length === 0) return was;
-  if (!keys.every((key) => sameValue(before[key], was.read[key]))) return null;
+  // A number of the token's stands in a field of its own, whatever it was.
+  if (!keys.every((key) => roleOfKey(key) !== null || sameValue(before[key], was.read[key]))) return null;
   const said = (path: string): boolean => keys.includes(path.split('.')[0] ?? '');
   const isLeft = (path: string): boolean => !said(path);
   const over = <T>(old: Readonly<Record<string, T>> | undefined, next: Readonly<Record<string, T>> | undefined): Record<string, T> => ({ ...only(old, isLeft), ...only(next, said) });

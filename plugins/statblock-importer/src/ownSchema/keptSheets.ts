@@ -43,20 +43,24 @@ export interface KeptStatblock {
   readonly id: string;
   readonly templateId: string;
   readonly fields: Fields;
-  /** The keys of what a word of the user's just changed in it: those have a line on the sheets of now alone. */
+  /** The keys of what a word of the user's just changed in it: those have a line on the sheet of now alone. */
   readonly changed: readonly string[];
+  /** The template of now that has them. */
+  readonly from: string;
 }
 
 /** The templates `now` with one more for the statblocks they would show otherwise than `before` did, and which of `kept` go by it. */
 export function withKeptSheets(now: readonly StatblockTemplate[], before: readonly StatblockTemplate[], kept: readonly KeptStatblock[]): { readonly templates: readonly StatblockTemplate[]; readonly moved: ReadonlyMap<string, string> } {
   const [made, moved] = [new Map<string, StatblockTemplate>(), new Map<string, string>()];
   const random = steadyRandom();
-  for (const { id, templateId, fields, changed } of kept) {
+  for (const { id, templateId, fields, changed, from } of kept) {
     const [was, is] = [before, now].map((templates) => templates.find((template) => template.id === templateId));
-    if (!was || !is || was === is || showsAlike(was, is, Object.fromEntries(Object.entries(fields).filter(([key]) => !changed.includes(key))))) continue;
+    const source = now.find((template) => template.id === from);
+    const lacks = changed.some((key) => fields[key] !== undefined && !is?.fields.some((field) => field.key === key));
+    if (!was || !is || (!lacks && (was === is || showsAlike(was, is, Object.fromEntries(Object.entries(fields).filter(([key]) => !changed.includes(key))))))) continue;
     let own = made.get(templateId);
     for (; !own || now.some((template) => template.id === own?.id);) own = { ...was, id: newTemplateId(`${templateId.replace(/-[0-9a-z]{6}$/, '')} ${KEPT}`, random) };
-    made.set(templateId, showingHeld([own], [is], [{ templateId: own.id, fields }], random)[0] ?? own);
+    made.set(templateId, showingHeld([own], source ? [source, is] : [is], [{ templateId: own.id, fields }], random)[0] ?? own);
     moved.set(id, own.id);
   }
   return { templates: made.size === 0 ? now : [...now, ...made.values()], moved };

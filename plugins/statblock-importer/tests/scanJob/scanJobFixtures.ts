@@ -190,7 +190,7 @@ export interface MadeExtraction {
 }
 
 export interface ExtractionOptions {
-  readonly files?: Readonly<Record<string, string>>;
+  readonly files?: Parameters<typeof memoryApp>[0];
   readonly gate?: { page: number; wait: Promise<void> };
   readonly box?: BoxAnswer;
   readonly atlas?: Atlas | null;

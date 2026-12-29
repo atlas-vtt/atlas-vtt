@@ -1,3 +1,4 @@
+import { isAlone } from '../bookSchema/corrections/stretchedBlocks';
 import type { PrintedPlace, SchemaCorrection } from '../bookSchema/schemaTypes';
 import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
 import { sameStatblock } from '../scanJob/book/ground';
@@ -29,7 +30,8 @@ function replaces(now: BookCorrection, before: BookCorrection): boolean {
   const [a, b] = [now.correction, before.correction];
   const here = sameStatblock(now.statblock, before.statblock);
   if (a.kind === 'role' || b.kind === 'role') return a.kind === 'role' && b.kind === 'role' && a.role === b.role && (here || a.at === null || b.at === null);
-  if (!here) return false;
+  // What is said of one statblock alone takes nothing back that was said of the others too.
+  if (!here || (isAlone(a.kind) && !isAlone(b.kind))) return false;
   return (a.kind === 'name' && b.kind === 'name') || samePlace(a.at, b.at, a.kind === 'printed' || b.kind === 'printed');
 }
 

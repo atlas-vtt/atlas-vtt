@@ -104,6 +104,17 @@ export function workOf(draft: BookDraft, about: string | null = null): DraftWork
   return { statblocks, tokens: draft.tokens, ...(draft.removed ? { removed: draft.removed } : {}), ...(draft.through ? { through: draft.through } : {}) };
 }
 
+/** `work` with what `change` makes of a draft that holds it; how `draft` was read since is none of its. */
+export function changedWork(draft: BookDraft, work: DraftWork, change: (draft: BookDraft) => BookDraft, about: string | null = null): DraftWork {
+  const unread = new Set(work.statblocks.flatMap(({ id, anew }) => (anew ? [id] : [])));
+  const next = workOf(change(withWork(draft, work, true)), about);
+  return { ...next, statblocks: next.statblocks.map((statblock) => {
+    if ('whole' in statblock || unread.has(statblock.id)) return statblock;
+    const { anew: _anew, ...own } = statblock;
+    return own;
+  }) };
+}
+
 /** A statblock as it was read, with nothing the user did. */
 function untouched({ worked: _worked, ticked: _ticked, unticked: _unticked, accepted: _accepted, artRemovedInVault: _gone, ...statblock }: DraftStatblock): DraftStatblock {
   return { ...statblock, fields: statblock.read, included: false, art: null };
@@ -116,6 +127,8 @@ function untouched({ worked: _worked, ticked: _ticked, unticked: _unticked, acce
  */
 export function withWork({ removed: _now, through: _through, ...draft }: BookDraft, work: DraftWork, again: boolean, sheets: readonly StatblockTemplate[] = []): BookDraft {
   const left = new Set(draft.statblocks);
+  // What is read of them here belongs to the step gone back from.
+  const anew = again && draft.schema ? { anew: true as const } : {};
   const statblocks = work.statblocks.map((own): DraftStatblock => {
     const now = draft.statblocks.find((each) => each.id === own.id) ?? [...left].find((each) => !worked(each, draft) && isOne(placeOf(each), placeOf('whole' in own ? own.whole : own)));
     if (now) left.delete(now);
@@ -127,10 +140,10 @@ export function withWork({ removed: _now, through: _through, ...draft }: BookDra
     const doubts = again || !here ? [] : now.doubts;
     // An edit is what differs from what was read when it was made, whatever this reading makes of it.
     const read = { ...withoutKeys(now.read, changedKeys(own)), ...own.read };
-    return { ...own, read, fields: editedOver(own, now.read), doubts, ...places, ...(draft.schema ? { templateId: now.templateId } : {}) };
+    return { ...own, read, fields: editedOver(own, now.read), doubts, ...places, ...anew, ...(draft.schema ? { templateId: now.templateId } : {}) };
   });
   const theirs = statblocks.filter((each) => worked(each, draft));
-  const others = [...left].flatMap((each) => (!each.boxed && standsBeside(placeOf(each), theirs, work.removed) ? [untouched(each)] : []));
+  const others = [...left].flatMap((each) => (!each.boxed && standsBeside(placeOf(each), theirs, work.removed) ? [{ ...untouched(each), ...anew }] : []));
   const schema = draft.schema && { ...draft.schema, templates: [...sheets, ...draft.schema.templates.filter(({ id }) => !sheets.some((sheet) => sheet.id === id))] };
   return { ...draft, ...(schema ? { schema } : {}), tokens: work.tokens, ...(work.removed ? { removed: work.removed } : {}), ...(work.through ? { through: work.through } : {}), statblocks: [...statblocks, ...others].sort(bookOrder) };
 }

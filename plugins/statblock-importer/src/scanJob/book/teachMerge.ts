@@ -2,7 +2,7 @@ import type { FieldValue, StatblockTemplate } from '../../atlasModel/statblocks/
 import { saidAlike, type BookCorrection } from '../../ownSchema/bookCorrection';
 import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
 import { showingHeld, type HeldFor } from '../../ownSchema/heldTemplates';
-import { readsAlike, withKeptSheets } from '../../ownSchema/keptSheets';
+import { isKeptId, readsAlike, withKeptSheets } from '../../ownSchema/keptSheets';
 import { steadyRandom } from '../../ownSchema/stableTemplates';
 import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import { TEMPLATE_KEY } from '../noteText';
@@ -121,7 +121,9 @@ export function mergeOwn(draft: BookDraft, found: readonly ReadStatblock[], read
   const readings = new Map<string, ReadStatblock>();
   const stays = (was: DraftStatblock, now: ReadStatblock): DraftStatblock | null => {
     const kept = !keepsReading(was, draft) ? null : alike ? was : withSaid(was, now);
-    if (kept) readings.set(was.id, now);
+    // A word that makes it of another kind sets it out anew.
+    if (!kept || (kept !== was && now.templateId !== was.templateId && !isKeptId(was.templateId ?? ''))) return null;
+    readings.set(was.id, now);
     return kept;
   };
   const merged = laidOver(draft, found.map((now) => asDrafted(now, true)), (now) => now.templateId ?? null, [], stays);
@@ -132,7 +134,7 @@ export function mergeOwn(draft: BookDraft, found: readonly ReadStatblock[], read
   })];
   // A key once given stays with its line, whichever reading this is: a note may use it.
   const before = draft.schema?.templates ?? [];
-  const sheets = withKeptSheets(showingHeld(read.templates, before, held, steadyRandom()), before, merged.flatMap(({ id, templateId, fields }) => (readings.has(id) && templateId !== null ? [{ id, templateId, fields, changed: changedKeys({ read: draft.statblocks.find((was) => was.id === id)?.fields ?? {}, fields }) }] : [])));
+  const sheets = withKeptSheets(showingHeld(read.templates, before, held, steadyRandom()), before, merged.flatMap(({ id, templateId, fields }) => (readings.has(id) && templateId !== null ? [{ id, templateId, fields, from: readings.get(id)?.templateId ?? templateId, changed: changedKeys({ read: draft.statblocks.find((was) => was.id === id)?.fields ?? {}, fields }) }] : [])));
   const schema = { keys: { ...draft.schema?.keys, ...read.keys }, templates: sheets.templates };
   const known = new Set(schema.templates.map((template) => template.id));
   const templateOf = (id: string | null | undefined, templates = schema.templates): StatblockTemplate | undefined => templates.find((template) => template.id === id);

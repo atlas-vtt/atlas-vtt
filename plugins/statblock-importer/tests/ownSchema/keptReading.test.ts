@@ -104,6 +104,7 @@ describe('what a word changes in a reading that is kept', () => {
 
   it('is nothing where it changes nothing of it, and is not known where it holds that value otherwise, or nothing says what was read before', () => {
     expect(withSaid(was, now({ hp: 9 }, { hp: 9 }))).toBe(was);
+    expect(withSaid(was, now({ hp: 9 }, { hp: 8 }))?.fields).toEqual({ hp: 8, speed: '45 ft.', bite: 'Hits.' });
     expect(withSaid(was, now({ bite: 'Hits' }, { bite: 'Hits twice' }))).toBeNull();
     expect(withSaid(was, { ...now({}, {}), before: undefined } as unknown as ReadStatblock)).toBeNull();
   });
@@ -114,7 +115,7 @@ describe('the sheet of a reading that is kept', () => {
     format: 'atlas-statblock-template', version: 1, id: 'beasts-aaaaaa', fields: keys.map((key) => ({ key, label: key, type: 'text' })),
     layout: { maxColumns: 2, blocks: keys.map((key): TemplateBlock => ({ id: `b-${key}`, type: 'stat', field: key, look: 'run-in' })) },
   }) as unknown as StatblockTemplate;
-  const kept = (changed: readonly string[], ...keys: readonly string[]) => ({ id: 's', templateId: 'beasts-aaaaaa', fields: Object.fromEntries(keys.map((key) => [key, `the ${key}`])), changed });
+  const kept = (changed: readonly string[], ...keys: readonly string[]) => ({ id: 's', templateId: 'beasts-aaaaaa', fields: Object.fromEntries(keys.map((key) => [key, `the ${key}`])), changed, from: 'beasts-aaaaaa' });
 
   it('is the book\u2019s of now where that shows it alike, whatever lines others have on it', () => {
     const now = [template('speed', 'lair', 'bite')];

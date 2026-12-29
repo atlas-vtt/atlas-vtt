@@ -4,7 +4,7 @@ import type { ExtractionState } from '../extract/extractionState';
 import type { BookCorrection } from '../ownSchema/bookCorrection';
 import type { BookDraft } from '../scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../scanJob/book/draftReducer';
-import { withWork, workOf, type DraftWork } from '../scanJob/book/ownWork';
+import { changedWork, workOf, type DraftWork } from '../scanJob/book/ownWork';
 import type { ScanBook } from '../scanJob/book/ScanBook';
 import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
 import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
@@ -216,7 +216,7 @@ export class BookHistory {
   }
 
   private follow(draft: BookDraft, action: DraftAction): void {
-    const into = (step: Step): Step => ({ ...step, work: workOf(draftReducer(withWork(draft, step.work, false), action), step.place?.statblockId) });
+    const into = (step: Step): Step => ({ ...step, work: changedWork(draft, step.work, (then) => draftReducer(then, action), step.place?.statblockId) });
     this.past = this.past.map(into);
     this.future = this.future.map(into);
   }
