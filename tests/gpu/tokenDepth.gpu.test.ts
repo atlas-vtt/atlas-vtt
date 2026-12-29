@@ -236,11 +236,13 @@ describe('a token drawn with depth', () => {
     for (const depth of [false, true]) {
       const group = await view[depth ? 'deepToken' : 'token'](`shaped${depth}`, look({ ring, over: null, depth }), hasRing);
       view.factory.createTokenRing(group, null, group.tokenSize * 1.5);
-      await expect.poll(() => group.getChildByLabel(DEPTH_PART_LABEL, true) !== null).toBe(depth);
+      // Until the picture of the shape is here its opening cuts the art round.
+      await expect.poll(() => reach(view.at(400, 400))).toBe(reaches[0] ?? 49);
+      expect(group.getChildByLabel(DEPTH_PART_LABEL, true) !== null).toBe(depth);
       reaches.push(reach(view.at(400, 400)));
       view.empty();
     }
-    expect(Math.abs(reaches[1]! - reaches[0]!)).toBeLessThanOrEqual(1);
+    expect(reaches).toEqual([49, 49]);
   });
 
   it('shows no art through an opening closed to a point, as the flat token', async () => {
