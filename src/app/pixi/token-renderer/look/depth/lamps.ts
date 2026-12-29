@@ -107,6 +107,27 @@ function together(reaching: readonly Reaching[], most: number, all: number): Lam
   return strength > 0 ? { key: null, x: x / strength, y: y / strength, share: strength / all, colour: hue([r, g, b]) } : null;
 }
 
+type Zones = SceneLights['zones'];
+const sameZones = (a: Zones = [], b: Zones = []): boolean => a === b || (a.length === b.length
+  && a.every((zone, i) => zone.polygon === b[i]!.polygon && zone.ambient === b[i]!.ambient && zone.ambientColor === b[i]!.ambientColor && zone.soft === b[i]!.soft));
+
+function sameDarkness(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+/** Cached `ambientOn` at `at` while the scene's ambient, zones and walls stay. */
+function cachedAmbient(scene: SceneLights, at: Point, radius: number, reaches: Reaches): number {
+  const memo = reaches.ambientMemo;
+  if (memo && memo.ambient === scene.ambient && memo.ambientColor === scene.ambientColor && memo.walls === scene.walls && sameZones(memo.zones, scene.zones)) {
+    return memo.value;
+  }
+  const value = ambientOn(scene, at, radius);
+  reaches.ambientMemo = { ambient: scene.ambient, ambientColor: scene.ambientColor, zones: scene.zones, walls: scene.walls, value };
+  return value;
+}
+
 /**
  * The light that shapes a token of `radius` world pixels at `at`, as the lighting draws it on the floor there. A light that
  * does not reach the token's middle, by a wall or a magical darkness, tells it nothing. Nothing jumps as a token or a
@@ -114,16 +135,44 @@ function together(reaching: readonly Reaching[], most: number, all: number): Lam
  * strongest of the others, with which they share the rest. `reaches` is what the token keeps of the lights between two calls.
  */
 export function lightOn(scene: SceneLights, at: Point, radius: number, texel = 1, reaches = new Reaches()): TokenLight {
-  const reachOf = reaches.of(scene.lights, at, radius, texel);
-  const darkness = scene.lights.filter((light) => light.darkness && Math.hypot(at.x - light.x, at.y - light.y) < light.dim + EDGE * radius);
-  const left = darkness.map((dark) => [dark.priority ?? 0, leftBy(dark, at, radius)] as const);
+  const reachesChanged = reaches.sync(scene.lights, at, radius, texel);
+  const edge = EDGE * radius;
+  let left: number[] | null = null;
+  for (let i = 0; i < scene.lights.length; i++) {
+    const light = scene.lights[i]!;
+    if (!light.darkness) continue;
+    const dx = at.x - light.x;
+    const dy = at.y - light.y;
+    const limit = light.dim + edge;
+    if (Math.abs(dx) >= limit || Math.abs(dy) >= limit || Math.hypot(dx, dy) >= limit) continue;
+    left ??= [];
+    left.push(light.priority ?? 0, leftBy(light, at, radius));
+  }
+  const nextDarkness = left ?? [];
+  const darknessChanged = !sameDarkness(reaches.darknessMemo, nextDarkness);
+  if (darknessChanged) reaches.darknessMemo = nextDarkness;
+  const cached = reaches.resultMemo as TokenLight | null;
+  if (cached && !reachesChanged && !darknessChanged) {
+    if (cached === DAYLIGHT) return DAYLIGHT;
+    const memo = reaches.ambientMemo;
+    if (memo && memo.ambient === scene.ambient && memo.ambientColor === scene.ambientColor && memo.walls === scene.walls && sameZones(memo.zones, scene.zones)) {
+      return cached;
+    }
+  }
   const reaching: Reaching[] = [];
-  let [sum, whole] = [0, 0];
-  for (const light of scene.lights) {
+  let sum = 0;
+  let whole = 0;
+  for (let i = 0; i < scene.lights.length; i++) {
+    const light = scene.lights[i]!;
     if (light.darkness) continue;
-    const priority = light.priority ?? 0;
-    const swallowed = left.reduce((least, [rank, share]) => (rank >= priority ? Math.min(least, share) : least), 1);
-    const reach = swallowed > 0 ? reachOf(light) : null;
+    let swallowed = 1;
+    if (left) {
+      const priority = light.priority ?? 0;
+      for (let j = 0; j < left.length; j += 2) {
+        if (left[j]! >= priority && left[j + 1]! < swallowed) swallowed = left[j + 1]!;
+      }
+    }
+    const reach = swallowed > 0 ? reaches.reach(light.key) : null;
     if (!reach) continue;
     const within = swallowed * reach.within;
     const strength = luminance(light.color) * reach.given * within;
@@ -132,14 +181,23 @@ export function lightOn(scene: SceneLights, at: Point, radius: number, texel = 1
     whole += strength * within;
     reaching.push({ key: light.key, strength, x: (reach.from.x - at.x) / radius, y: (reach.from.y - at.y) / radius, colour: light.color });
   }
-  if (reaching.length === 0) return DAYLIGHT;
+  if (reaching.length === 0) {
+    reaches.resultMemo = DAYLIGHT;
+    return DAYLIGHT;
+  }
   reaching.sort((a, b) => b.strength - a.strength);
-  const ambient = left.reduce((least, [, share]) => Math.min(least, share), 1) * ambientOn(scene, at, radius) + LEAST;
+  let darkLeast = 1;
+  if (left) {
+    for (let j = 1; j < left.length; j += 2) if (left[j]! < darkLeast) darkLeast = left[j]!;
+  }
+  const ambient = darkLeast * cachedAmbient(scene, at, radius, reaches) + LEAST;
   // In the dark even a little of a light is most of what there is: what the lamps give comes in with how far the token is in their light.
   const all = ((sum + ambient) * sum) / whole;
   const common = reaching[SINGLE]?.strength ?? 0;
   const lamps = reaching.slice(0, SINGLE).map(({ key, strength, x, y, colour }): Lamp => ({ key, x, y, share: (strength - common) / all, colour: hue(colour) }));
   const others = common > 0 ? together(reaching, common, all) : null;
   const shown = others ? [...lamps, others] : lamps;
-  return { sun: shown.reduce((rest, { share }) => rest - share, 1), lamps: shown };
+  const result: TokenLight = { sun: shown.reduce((rest, { share }) => rest - share, 1), lamps: shown };
+  reaches.resultMemo = result;
+  return result;
 }

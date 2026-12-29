@@ -232,4 +232,34 @@ describe('the light that shapes a token', () => {
     uniforms.follow(token);
     expect(update).not.toHaveBeenCalled();
   });
+
+  it('skips recomputing and uploading uniforms when a moved torch stays outside the token\'s reach', () => {
+    const scene = new Container();
+    const token = new Container();
+    scene.addChild(token);
+    const uniforms = new LampUniforms(R);
+    const update = vi.spyOn(uniforms.group, 'update');
+    const near = torch(200, 0, { key: 'near' });
+    const set = (farX: number, ambient = 0.05): void => {
+      lightTokens(scene, { lights: [near, torch(farX, 0, { key: 'far' })], ambient });
+    };
+    set(2000);
+    uniforms.follow(token);
+    update.mockClear();
+
+    // Dragging a distant torch outside reach does not re-upload this token's uniforms.
+    set(2050);
+    uniforms.follow(token);
+    expect(update).not.toHaveBeenCalled();
+
+    // Bringing the torch into reach or changing ambient does update.
+    set(300);
+    uniforms.follow(token);
+    expect(update).toHaveBeenCalledTimes(1);
+    update.mockClear();
+
+    set(300, 0.8);
+    uniforms.follow(token);
+    expect(update).toHaveBeenCalledTimes(1);
+  });
 });

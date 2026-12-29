@@ -1,10 +1,11 @@
 import { lightGiven } from '../../../../lighting/lightGiven';
 import type { Point } from '../../../../types/visionTypes';
+import type { WallSegment } from '../../../../types/wallTypes';
 import { clamp, lerp } from '../../../../utils/math';
 import { inBox, polygonBox } from '../../../../vision/polygonBounds';
 import { pointInPolygon } from '../../../../vision/visibility';
 import { sameLight } from '../../../lighting/engine/SceneMaps';
-import type { EngineLight } from '../../../lighting/engine/types';
+import type { EngineLight, EngineZone } from '../../../lighting/engine/types';
 
 /** How far inside the edge of a light's reach a token is wholly in it, in token radii. Never outside: past a wall it would tell of a light nobody sees. */
 export const EDGE = 0.35;
@@ -160,20 +161,88 @@ export function reachOn(light: EngineLight, at: Point, radius: number, texel: nu
   return { given, within: Math.min(1, 2 * share), from: { x: lerp(at.x, from.x, off), y: lerp(at.y, from.y, off) } };
 }
 
+interface KeptReach {
+  light: EngineLight;
+  reach: Reach | null;
+  stamp: number;
+}
+
+/** Cached ambient level at a token's place while the scene's ambient, zones and walls stay. */
+export interface AmbientMemo {
+  readonly ambient: number;
+  readonly ambientColor: string | undefined;
+  readonly zones: readonly EngineZone[] | undefined;
+  readonly walls: readonly WallSegment[] | undefined;
+  readonly value: number;
+}
+
 /** How the lights reach one token, kept while it and they stay: a torch carried through a scene asks nothing of the others, and lava takes about a millisecond to ask. */
 export class Reaches {
-  private known = new Map<string, { light: EngineLight; reach: Reach | null }>();
-  private place = '';
+  private readonly known = new Map<string, KeptReach>();
+  private x = NaN;
+  private y = NaN;
+  private radius = NaN;
+  private texel = NaN;
+  private stamp = 0;
+  ambientMemo: AmbientMemo | null = null;
+  darknessMemo: readonly number[] = [];
+  resultMemo: unknown = null;
+
+  /** Syncs `reachOn` in place for a token at one place and reports whether any light reaching it changed. */
+  sync(lights: readonly EngineLight[], at: Point, radius: number, texel: number): boolean {
+    let changed = false;
+    if (at.x !== this.x || at.y !== this.y || radius !== this.radius || texel !== this.texel) {
+      this.known.clear();
+      this.ambientMemo = null;
+      this.darknessMemo = [];
+      this.resultMemo = null;
+      this.x = at.x;
+      this.y = at.y;
+      this.radius = radius;
+      this.texel = texel;
+      changed = true;
+    }
+    const stamp = ++this.stamp;
+    let seen = 0;
+    for (let i = 0; i < lights.length; i++) {
+      const light = lights[i]!;
+      if (light.darkness) continue;
+      seen++;
+      const kept = this.known.get(light.key);
+      if (kept && sameLight(kept.light, light)) {
+        kept.stamp = stamp;
+        continue;
+      }
+      const reach = reachOn(light, at, radius, texel);
+      if (kept) {
+        if (kept.reach !== null || reach !== null) changed = true;
+        kept.light = light;
+        kept.reach = reach;
+        kept.stamp = stamp;
+      } else {
+        if (reach !== null) changed = true;
+        this.known.set(light.key, { light, reach, stamp });
+      }
+    }
+    if (this.known.size > seen) {
+      for (const [key, entry] of this.known) {
+        if (entry.stamp !== stamp) {
+          if (entry.reach !== null) changed = true;
+          this.known.delete(key);
+        }
+      }
+    }
+    return changed;
+  }
+
+  /** The reach synced for `key` by the latest `sync` call. */
+  reach(key: string): Reach | null {
+    return this.known.get(key)?.reach ?? null;
+  }
 
   /** `reachOn` for a token at one place, for each of `lights` in turn; lights that are gone are forgotten. */
   of(lights: readonly EngineLight[], at: Point, radius: number, texel: number): (light: EngineLight) => Reach | null {
-    const place = [at.x, at.y, radius, texel].join();
-    const before = place === this.place ? this.known : new Map<string, { light: EngineLight; reach: Reach | null }>();
-    this.place = place;
-    this.known = new Map(lights.filter(({ darkness }) => !darkness).map((light) => {
-      const kept = before.get(light.key);
-      return [light.key, kept && sameLight(kept.light, light) ? kept : { light, reach: reachOn(light, at, radius, texel) }];
-    }));
+    this.sync(lights, at, radius, texel);
     return ({ key }) => this.known.get(key)?.reach ?? null;
   }
 }
