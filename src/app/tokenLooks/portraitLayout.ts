@@ -74,7 +74,7 @@ export const PORTRAIT_PROPERTIES: readonly string[] = [
 const number = (value: number): string => String(Math.round(value * 10000) / 10000);
 const percent = (value: number): string => `${number(value * 100)}%`;
 /** `url("…")` for a custom property, its quotes and line breaks escaped. */
-const cssUrl = (url: string): string => `url("${url.replace(/["\\\n]/g, (char) => `\\${char === '\n' ? 'a ' : char}`)}")`;
+export const cssUrl = (url: string): string => `url("${url.replace(/["\\\n]/g, (char) => `\\${char === '\n' ? 'a ' : char}`)}")`;
 
 /** `box` as `inset` of `frame`, both in the same units. */
 function inset(box: LookBox, frame: LookBox): string {
