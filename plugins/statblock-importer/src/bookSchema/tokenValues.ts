@@ -7,13 +7,19 @@ import type { SchemaBlock, SchemaItem, TokenRole, TokenValue, TokenValues } from
  * nothing speaks against; else it is left empty and says why.
  */
 
-/** The words books print for a role, the plainest first. */
+/** The words books print for a role, in the languages rulebooks are common in, the plainest first. */
 const ROLE_WORDS: Readonly<Record<TokenRole, readonly string[]>> = {
-  'hit-points': ['hit points', 'hp', 'hit point', 'hits total', 'total hit points', 'hits', 'health', 'health points', 'life', 'life points', 'sdp', 'wounds', 'vitality'],
-  armour: ['armor class', 'armour class', 'ac', 'defense class', 'defence class', 'armor points', 'armour points', 'armor', 'armour', 'ap', 'defense', 'defence', 'evasion', 'difficulty'],
-  initiative: ['initiative', 'init', 'initiative bonus', 'initiative modifier'],
-  level: ['level', 'challenge rating', 'challenge', 'cr', 'tier', 'hit dice', 'hd'],
-  size: ['size'],
+  'hit-points': [
+    'hit points', 'hp', 'hps', 'hit point', 'hits total', 'total hit points', 'hits', 'health', 'health points', 'life', 'life points', 'sdp', 'wounds', 'vitality',
+    'trefferpunkte', 'tp', 'lebenspunkte', 'lp', 'points de vie', 'pv', 'puntos de golpe', 'puntos de vida', 'pg', 'vida', 'punti ferita', 'punti vita', 'pf',
+  ],
+  armour: [
+    'armor class', 'armour class', 'ac', 'defense class', 'defence class', 'armor points', 'armour points', 'armor', 'armour', 'ap', 'defense', 'defence', 'def', 'evasion', 'difficulty',
+    'r\u00fcstungsklasse', 'rk', 'r\u00fcstung', 'verteidigung', 'abwehr', 'classe d armure', 'd\u00e9fense', 'armure', 'clase de armadura', 'defensa', 'armadura', 'classe armatura', 'difesa', 'armatura', 'ca',
+  ],
+  initiative: ['initiative', 'init', 'ini', 'initiative bonus', 'initiative modifier', 'iniciativa', 'iniziativa'],
+  level: ['level', 'challenge rating', 'challenge', 'cr', 'tier', 'hit dice', 'hd', 'stufe', 'niveau', 'nivel', 'livello'],
+  size: ['size', 'gr\u00f6\u00dfe', 'taille', 'tama\u00f1o', 'taglia'],
 };
 
 const ROLES = Object.keys(ROLE_WORDS) as TokenRole[];

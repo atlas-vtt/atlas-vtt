@@ -37,19 +37,28 @@ const textOf = (words: readonly Word[]): string => words.map((word) => word.text
 const labelLike = (words: readonly Word[]): boolean => words.length <= 3 && /^\p{L}[\p{L}.&/#' -]*:?$/u.test(textOf(words));
 const valueLike = (words: readonly Word[]): boolean => words.length <= 5 && /^[+\-\u2212\u2013(]?\s?(\d|[\u2014\u2013-]$)/u.test(textOf(words));
 
-/** Rows of names that come back word for word in other statblocks: the heads of their tables. */
-export type TableHeads = ReadonlySet<string>;
+/** What comes back word for word in other statblocks: rows of names (the heads of their tables) and what lines begin with before a gap (their labels). */
+export interface Recurring { readonly heads: ReadonlySet<string>; readonly cells: ReadonlySet<string> }
 
 const headKey = (row: Row): string => textOf(row.words).toLowerCase();
 
-export function tableHeads(frames: readonly (readonly Row[])[]): TableHeads {
-  const seen = new Map<string, number>();
-  for (const rows of frames) for (const key of new Set(rows.filter((row) => cellsOf(row, 0.5).length >= 3 && cellsOf(row, 0.5).every(labelLike)).map(headKey))) seen.set(key, (seen.get(key) ?? 0) + 1);
-  return new Set([...seen].filter(([, count]) => count >= Math.max(2, 0.3 * frames.length)).map(([key]) => key));
+const cellKey = (words: readonly Word[]): string => textOf(words).toLowerCase();
+
+export function recurringIn(frames: readonly (readonly Row[])[]): Recurring {
+  const least = Math.max(2, 0.3 * frames.length);
+  const often = (keysOf: (rows: readonly Row[]) => string[]): Set<string> => {
+    const seen = new Map<string, number>();
+    for (const rows of frames) for (const key of new Set(keysOf(rows))) seen.set(key, (seen.get(key) ?? 0) + 1);
+    return new Set([...seen].filter(([, count]) => count >= least).map(([key]) => key));
+  };
+  return {
+    heads: often((rows) => rows.filter((row) => cellsOf(row, 0.5).length >= 3 && cellsOf(row, 0.5).every(labelLike)).map(headKey)),
+    cells: often((rows) => rows.flatMap((row) => cellsOf(row).slice(0, 1)).filter((cell) => cell.length <= 5 && !/\d/.test(textOf(cell))).map(cellKey)),
+  };
 }
 
 /** How far a cell stands from being under a label: by the edges or the middle, whichever the column is set by. */
-function apart(label: readonly Word[], cell: readonly Word[]): number {
+export function apart(label: readonly Word[], cell: readonly Word[]): number {
   const [a0, a1, b0, b1] = [label[0]?.x0 ?? 0, label.at(-1)?.x1 ?? 0, cell[0]?.x0 ?? 0, cell.at(-1)?.x1 ?? 0];
   return Math.min(Math.abs(a0 - b0), Math.abs(a1 - b1), Math.abs(a0 + a1 - b0 - b1) / 2);
 }
@@ -65,14 +74,14 @@ function placedUnder(labels: readonly (readonly Word[])[], cells: readonly (read
 }
 
 /** Labels in one row with their values under them, cell under cell. Under a head other statblocks print as well, a value may be anything. */
-function tableAt(rows: readonly Row[], at: number, heads: TableHeads): TableCells[] | null {
+function tableAt(rows: readonly Row[], at: number, known: Recurring): TableCells[] | null {
   const [above, below, next] = [rows[at], rows[at + 1], rows[at + 2]];
   if (!above || !below || above.part !== below.part || below.y0 - above.y1 > 1.6 * (above.y1 - above.y0)) return null;
   const labels = cellsOf(above, 0.5);
   if (labels.length < 3 || !labels.every(labelLike)) return null;
   const cells = cellsOf(below, 0.5);
   if (cells.length === labels.length && cells.every(valueLike)) return labels.map((label, index) => ({ label, value: cells[index] ?? [], sure: true }));
-  if (heads.has(headKey(above)) && labels.length >= 4 && cells.length >= 0.75 * labels.length && !(next && cellsOf(next, 0.5).length >= 0.75 * labels.length)) {
+  if (known.heads.has(headKey(above)) && labels.length >= 4 && cells.length >= 0.75 * labels.length && !(next && cellsOf(next, 0.5).length >= 0.75 * labels.length)) {
     const values = placedUnder(labels, cells);
     return labels.map((label, index) => ({ label, value: values[index] ?? [], sure: true }));
   }
@@ -95,10 +104,10 @@ export function isStrip(row: Pick<Row, 'words'>): boolean {
   return pairs >= 3 && label.length === 0;
 }
 
-interface Gutter { readonly x0: number; readonly x1: number; readonly from: number; readonly to: number; readonly both: number; readonly edge: number }
+interface Gutter { readonly x0: number; readonly x1: number; readonly from: number; readonly to: number; readonly both: number; readonly edge: number; /** Its left side is the labels of its right. */ readonly labelled: boolean }
 
 /** The gutter most rows leave free, with words on both sides of it in at least two of them; none where the two sides are labels and their values. */
-function gutterOf(rows: readonly Row[]): Gutter | null {
+function gutterOf(rows: readonly Row[], known: Recurring): Gutter | null {
   let best: Gutter | null = null;
   rows.forEach((row, at) => {
     const cells = cellsOf(row);
@@ -150,42 +159,62 @@ function gutterOf(rows: readonly Row[]): Gutter | null {
       }).length;
       // "Move:   15 feet": labels that close with a colon are answered by whatever stands beside them.
       const closed = paired.filter(([a]) => a.at(-1)?.text.endsWith(':') === true).length;
-      if (Math.max(answers, closed) >= 0.75 * paired.length && sides.filter(([a]) => a.length === 0).length <= paired.length) continue;
+      const alone = sides.filter(([a]) => a.length === 0).length;
+      if ((answers >= 0.75 * paired.length && alone <= paired.length) || (closed >= 0.75 * paired.length && alone <= 2 * paired.length)) continue;
+      // "Loot   2d6 crowns": the left side holds nothing but what other statblocks print there too.
+      const further = paired.filter(([, b]) => cellsOf(rowOf(0, b)).length > 1).length;
+      const labelled = paired.length >= 2 && further < 0.5 * paired.length && paired.filter(([a]) => known.cells.has(cellKey(a))).length >= 0.75 * paired.length && alone <= 2 * paired.length;
       // A row of a table: every line has both sides, and the right one is a word or two with no label of its own.
       const beside = sides.map(([a, b]) => [cellsOf(rowOf(0, a.length > 0 ? a : b)).at(-1) ?? [], cellsOf(rowOf(0, b.length > 0 ? b : a))[0] ?? []] as const);
-      if (sides.every(([a, b]) => a.length > 0 && b.length > 0) && beside.every(([a, b]) => b.length <= 2 && !textOf([...a, ...b]).includes(':'))) continue;
-      const found = { x0, x1, from, to, both, edge: Math.min(...sides.flatMap(([, b]) => b.map((word) => word.x0))) - least };
+      if (sides.every(([a, b]) => a.length > 0 && b.length > 0) && !labelled && beside.every(([a, b]) => b.length <= 2 && !textOf([...a, ...b]).includes(':'))) continue;
+      const found = { x0, x1, from, to, both, labelled, edge: Math.min(...sides.flatMap(([, b]) => b.map((word) => word.x0))) - least };
       if (!best || to - from > best.to - best.from || (to - from === best.to - best.from && x1 - x0 > best.x1 - best.x0)) best = found;
     }
   });
   return best;
 }
 
-export function flowsOf(rows: readonly Row[], heads: TableHeads, edge?: number): Flow[] {
+/** A column of labels with their values beside them; a line without a label goes on with the value above it. */
+function labelColumn(rows: readonly Row[], middle: number): Flow[] {
+  const cells: { label: Word[]; value: Word[]; sure: boolean }[] = [];
+  const loose: Row[] = [];
+  for (const row of rows) {
+    const [label, value] = [row.words.filter((word) => word.x0 < middle), row.words.filter((word) => word.x0 >= middle)];
+    const last = cells.at(-1);
+    if (label.length > 0) cells.push({ label, value, sure: true });
+    else if (last) last.value.push(...value);
+    else loose.push(row);
+  }
+  const [first] = rows;
+  const before: Flow[] = loose.length > 0 ? [{ kind: 'rows', rows: loose, right: Math.max(...loose.map((row) => row.x1)) }] : [];
+  return first ? [...before, { kind: 'table', cells, row: first }] : before;
+}
+
+export function flowsOf(rows: readonly Row[], known: Recurring, edge?: number): Flow[] {
   if (rows.length === 0) return [];
   const part = rows.findIndex((row) => row.part !== rows[0]?.part);
-  if (part > 0) return [...flowsOf(rows.slice(0, part), heads, edge), ...flowsOf(rows.slice(part), heads, edge)];
+  if (part > 0) return [...flowsOf(rows.slice(0, part), known, edge), ...flowsOf(rows.slice(part), known, edge)];
   const right = edge ?? Math.max(...rows.map((row) => row.x1));
   for (let at = 0; at + 1 < rows.length; at++) {
-    const cells = tableAt(rows, at, heads);
+    const cells = tableAt(rows, at, known);
     const row = rows[at];
-    if (cells && row) return [...flowsOf(rows.slice(0, at), heads, right), { kind: 'table', cells, row }, ...flowsOf(rows.slice(at + 2), heads, right)];
+    if (cells && row) return [...flowsOf(rows.slice(0, at), known, right), { kind: 'table', cells, row }, ...flowsOf(rows.slice(at + 2), known, right)];
   }
   for (let at = 0; at + 1 < rows.length; at++) {
     const table = gridTableAt(rows, at, cellsOf);
     const row = rows[at];
-    if (table && row) return [...flowsOf(rows.slice(0, at), heads, right), { kind: 'grid', table, row }, ...flowsOf(rows.slice(at + table.rows), heads, right)];
+    if (table && row) return [...flowsOf(rows.slice(0, at), known, right), { kind: 'grid', table, row }, ...flowsOf(rows.slice(at + table.rows), known, right)];
   }
   const strip = rows.length > 1 ? rows.findIndex(isStrip) : -1;
   const line = rows[strip];
   if (line) {
     // The strip reads on with what stands over and under it, unless that is set in columns.
-    const [above, below] = [flowsOf(rows.slice(0, strip), heads, right), flowsOf(rows.slice(strip + 1), heads, right)];
+    const [above, below] = [flowsOf(rows.slice(0, strip), known, right), flowsOf(rows.slice(strip + 1), known, right)];
     const [over, under] = [above.length === 1 ? above[0] : undefined, below.length === 1 ? below[0] : undefined];
     const joined = [...(over?.kind === 'rows' ? over.rows : []), line, ...(under?.kind === 'rows' ? under.rows : [])];
     return [...(over?.kind === 'rows' ? [] : above), { kind: 'rows', rows: joined, right }, ...(under?.kind === 'rows' ? [] : below)];
   }
-  const gutter = rows.length > 1 ? gutterOf(rows) : null;
+  const gutter = rows.length > 1 ? gutterOf(rows, known) : null;
   if (!gutter) return [{ kind: 'rows', rows, right }];
   const own = rows.slice(gutter.from, gutter.to + 1);
   const side = (keep: (word: Word) => boolean): Row[] => own.flatMap((row) => {
@@ -193,10 +222,11 @@ export function flowsOf(rows: readonly Row[], heads: TableHeads, edge?: number):
     return words.length > 0 ? [rowOf(row.part, words)] : [];
   });
   const middle = (gutter.x0 + gutter.x1) / 2;
+  if (gutter.labelled) return [...flowsOf(rows.slice(0, gutter.from), known, right), ...labelColumn(own, middle), ...flowsOf(rows.slice(gutter.to + 1), known, right)];
   return [
-    ...flowsOf(rows.slice(0, gutter.from), heads, right),
-    ...flowsOf(side((word) => word.x0 < middle), heads, gutter.edge),
-    ...flowsOf(side((word) => word.x0 >= middle), heads, right),
-    ...flowsOf(rows.slice(gutter.to + 1), heads, right),
+    ...flowsOf(rows.slice(0, gutter.from), known, right),
+    ...flowsOf(side((word) => word.x0 < middle), known, gutter.edge),
+    ...flowsOf(side((word) => word.x0 >= middle), known, right),
+    ...flowsOf(rows.slice(gutter.to + 1), known, right),
   ];
 }

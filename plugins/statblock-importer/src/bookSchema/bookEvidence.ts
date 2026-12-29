@@ -1,5 +1,6 @@
 import type { Flow } from './frameColumns';
 import type { Row, Word } from './frameWords';
+import { pieceOpeners } from './statStrings';
 
 /**
  * What the statblocks of one kind show together: which runs of words come back in the same place with
@@ -34,6 +35,8 @@ export interface Evidence {
   readonly frames: number;
   /** Label key → frames it was seen in as a label. */
   readonly support: ReadonlyMap<string, number>;
+  /** What the pieces of a string of values begin with, statblock after statblock. */
+  readonly openers: ReadonlySet<string>;
   readonly common: ReadonlySet<string>;
   /** Looks whose runs open lines: labels and entry names, not a stressed word in a sentence. */
   readonly leadLooks: ReadonlySet<string>;
@@ -224,6 +227,19 @@ function phrasesOf(lines: readonly (readonly Line[])[], prose: ReadonlySet<strin
   return new Set([...seen].filter(([, { frames, next }]) => frames.size >= 3 && next.size >= 3).map(([key]) => key));
 }
 
+/** Lines that go on with each other in one look, as a string of values wraps: up to a full stop, a gap or other print. */
+export function stringsOf(lines: readonly Line[]): Line[][] {
+  const lookAt = (line: Line, end: 'first' | 'last'): string | undefined => (end === 'first' ? line.runs.find((run) => run.to > line.start) : line.runs.at(-1))?.look;
+  const out: Line[][] = [];
+  for (const line of lines) {
+    const last = out.at(-1)?.at(-1);
+    const goesOn = last !== undefined && !line.first && !line.apart && !line.bullet && lookAt(last, 'last') === lookAt(line, 'first') && !/[.:]$/.test(lineText(last));
+    if (goesOn) out.at(-1)?.push(line);
+    else out.push([line]);
+  }
+  return out;
+}
+
 export function evidenceOf(frames: readonly (readonly Flow[])[]): Evidence {
   const lines = frames.map((flows) => flows.flatMap((flow) => (flow.kind === 'rows' ? linesOf(flow.rows, flow.right) : [])));
   const seen = new Map<string, Set<number>>();
@@ -289,6 +305,7 @@ export function evidenceOf(frames: readonly (readonly Flow[])[]): Evidence {
     body,
     prose,
     overLooks: new Set([...over].filter(([, count]) => count >= Math.max(2, 0.3 * frames.length)).map(([look]) => look)),
+    openers: pieceOpeners(lines.map((own) => stringsOf(own).map((string) => string.flatMap((line) => line.row.words.slice(line.start))))),
     phrases: phrasesOf(lines, prose),
     support,
     common: new Set([...support].filter(([, count]) => count >= least).map(([key]) => key)),

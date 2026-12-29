@@ -77,6 +77,15 @@ function nameOf(flows: readonly Flow[], heads: ReadonlyMap<string, number>, comm
   return wraps && next ? { ...found, name: [...found.name, ...next.words], rows: 2 } : { ...found, rows: 1 };
 }
 
+/** Ornaments at either end are drawn around a name, not part of it ("\u00b7 Old Tom \u00b7"). */
+function withoutMarks(words: readonly Word[]): readonly Word[] {
+  const isMark = (word: Word | undefined): boolean => word !== undefined && /^[\u00b7\u2022\u25cf\u25a0\u25c6\u2605\u2606*~|\u2013\u2014-]+$/.test(word.text);
+  let [from, to] = [0, words.length];
+  while (from < to && isMark(words[from])) from++;
+  while (to > from && isMark(words[to - 1])) to--;
+  return to > from ? words.slice(from, to) : words;
+}
+
 export function namesOf(flows: readonly (readonly Flow[])[]): (NameAt | null)[] {
   const heads = new Map<string, number>();
   for (const own of flows) for (const key of new Set(headLines(own).map((line) => keyOf(line.text)))) heads.set(key, (heads.get(key) ?? 0) + 1);
@@ -86,7 +95,8 @@ export function namesOf(flows: readonly (readonly Flow[])[]): (NameAt | null)[] 
   const styles = new Map<string, number>();
   for (const name of guessed) if (name) styles.set(styleOf(name.name), (styles.get(styleOf(name.name)) ?? 0) + 1);
   const [style, count] = [...styles].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0] ?? ['', 0];
-  return count >= 0.5 * flows.length && count >= 2 ? flows.map((own) => nameOf(own, heads, common, style)) : guessed;
+  const chosen = count >= 0.5 * flows.length && count >= 2 ? flows.map((own) => nameOf(own, heads, common, style)) : guessed;
+  return chosen.map((name) => name && { ...name, name: withoutMarks(name.name) });
 }
 
 /** The frame's flows without the name; what stands beside it on its line keeps its place. */

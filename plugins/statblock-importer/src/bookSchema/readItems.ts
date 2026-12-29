@@ -1,4 +1,4 @@
-import { colonLead, endsSentence, keyOf, lineText, linesOf, MARK, nameable, styledRuns, textOf, type Evidence, type Line } from './bookEvidence';
+import { colonLead, endsSentence, keyOf, lineText, linesOf, MARK, nameable, stringsOf, styledRuns, textOf, type Evidence, type Line } from './bookEvidence';
 import { isStrip, type Flow } from './frameColumns';
 import type { GridTable } from './frameTables';
 import type { Word } from './frameWords';
@@ -197,6 +197,9 @@ function goesOn(line: Line, before: Line, current: Draft, evidence: Evidence): b
   if (isPairList(text) && isPairList(above)) return !line.apart;
   // "Rusty knife d4" says all it has to; a sentence under it is another matter.
   if (current.kind === 'entry' && current.value.length <= 2 && VALUE_START.test(textOf(current.value)) && !/[.:]$/.test(textOf(current.label)) && /^\p{Lu}/u.test(text)) return false;
+  // A line set in under the value above it, clear of the labels, goes on with that value.
+  const [head, value, lead] = [current.label[0], current.value[0], line.row.words[line.start]];
+  if (head && value && lead && value.line !== lead.line && lead.x0 > head.x0 + lead.size && Math.abs(lead.x0 - value.x0) < 0.4 * lead.size) return true;
   if (/^\p{Ll}/u.test(text) || /[,;(\u2013+-]$/.test(above) || (above.match(/\(/g) ?? []).length > (above.match(/\)/g) ?? []).length) return true;
   if (line.gap > 0.6 && line.gap > before.gap + 0.25) return false;
   return line.wrapped || (line.gap <= 0.35 && current.kind !== 'text' && !endsSentence(above));
@@ -273,19 +276,27 @@ export function draftsOf(flows: readonly Flow[], evidence: Evidence): Draft[] {
     let current: Draft | null = null;
     let entries = false;
     let string = false;
+    const strings = stringsOf(lines);
+    let taken = 0;
     lines.forEach((line, at) => {
+      if (at < taken) return;
       const before = lines[at - 1];
       const { words } = line.row;
       const own = words.slice(line.start);
       const runsOn: boolean = before !== undefined && current !== null && !line.bullet && goesOn(line, before, current, evidence) && !stacked(lines, at);
       const list = colonLead(line);
-      const parts = list && isPairList(textOf(words.slice(list.to))) ? null : statString(own, string && runsOn);
+      const whole = strings.find((each) => each[0] === line)?.flatMap((each) => each.row.words.slice(each.start)) ?? own;
+      // A string that wraps is read as one: a value may stand on the line under its label.
+      const wrapped = whole.length > own.length && !list ? statString(whole, false, evidence.openers) : null;
+      const parts = list && isPairList(textOf(words.slice(list.to))) ? null : wrapped ?? statString(own, string && runsOn, evidence.openers);
+      if (wrapped) taken = at + (strings.find((each) => each[0] === line)?.length ?? 1);
       string = parts !== null && /[,;\d]$/.test(lineText(line));
       if (parts) {
         for (const part of parts) {
           const [from, to] = part.label ?? [0, 0];
-          const piece = own.slice(part.from, part.to);
-          current = part.label ? { kind: 'value', label: own.slice(from, to), value: piece.filter((_, index) => part.from + index < from || part.from + index >= to), heading: null, size: sizeOf(line) } : { kind: 'text', label: [], value: piece, heading: null, size: sizeOf(line) };
+          const said = wrapped ? whole : own;
+          const piece = said.slice(part.from, part.to);
+          current = part.label ? { kind: 'value', label: said.slice(from, to), value: piece.filter((_, index) => part.from + index < from || part.from + index >= to), heading: null, size: sizeOf(line) } : { kind: 'text', label: [], value: piece, heading: null, size: sizeOf(line) };
           drafts.push(current);
         }
         return;

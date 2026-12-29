@@ -35,7 +35,15 @@ function pieces(words: readonly Word[]): [number, number][] {
 
 const bare = (text: string): string => keyOf(text.replace(/[,;:.*]+$/, ''));
 
-function partOf(words: readonly Word[], [from, to]: readonly [number, number]): StringPart {
+/** The first words of the piece that open pieces in the other statblocks too ("Atk bite (1d6)"), the longest there are. */
+function openerOf(words: readonly Word[], [from, to]: readonly [number, number], openers: ReadonlySet<string>): number {
+  for (let count = Math.min(3, to - from - 1); count >= 1; count--) if (openers.has(bare(textOf(words.slice(from, from + count))))) return count;
+  return 0;
+}
+
+function partOf(words: readonly Word[], [from, to]: readonly [number, number], openers: ReadonlySet<string>): StringPart {
+  const known = openerOf(words, [from, to], openers);
+  if (known > 0 && !/:$/.test(words[from + known]?.text ?? '')) return { from, to, label: [from, from + known] };
   const texts = words.slice(from, to).map((word) => word.text.replace(/[,;.]+$/, ''));
   const number = texts.findIndex((text) => VALUE.test(text) || BLANK.test(text));
   if (number > 0 && number <= 3 && texts.slice(0, number).every((text) => /^\p{L}[\p{L}./'-]*:?$/u.test(text))) return { from, to, label: [from, from + number] };
@@ -54,13 +62,38 @@ function joinedTo(parts: readonly StringPart[], loose: (part: StringPart) => boo
   return out;
 }
 
-/** The parts of a stat string, or null where the words are none: three labelled numbers or more (two going on from the line above), one of them hit points, hit dice or armour. */
-export function statString(words: readonly Word[], goesOn: boolean): StringPart[] | null {
-  const found = pieces(words).map((piece) => partOf(words, piece));
+/**
+ * What pieces between commas or semicolons begin with in one statblock after the other, with other words behind it: the
+ * labels of a string, whatever its language and whether numbers follow them or not.
+ */
+export function pieceOpeners(frames: readonly (readonly (readonly Word[])[])[]): Set<string> {
+  const seen = new Map<string, { frames: Set<number>; next: Set<string> }>();
+  frames.forEach((strings, frame) => {
+    for (const words of strings) for (const [from, to] of pieces(words)) for (let count = 1; count <= Math.min(3, to - from - 1); count++) {
+      const own = words.slice(from, from + count);
+      if (!own.every((word) => /^\p{L}[\p{L}./'-]*$/u.test(word.text)) || !/^\p{Lu}/u.test(own[0]?.text ?? '')) break;
+      const key = bare(textOf(own));
+      const each = seen.get(key) ?? { frames: new Set(), next: new Set() };
+      each.frames.add(frame);
+      each.next.add(words[from + count]?.text ?? '');
+      seen.set(key, each);
+    }
+  });
+  const least = Math.max(2, 0.5 * frames.length);
+  return new Set([...seen].filter(([, { frames: own, next }]) => own.size >= least && next.size >= Math.min(3, own.size)).map(([key]) => key));
+}
+
+/** The parts of a stat string, or null where the words are none: three labelled numbers or more (two going on from the line above), one of them hit points, hit dice or armour, or most of them labels the other statblocks' strings have. */
+export function statString(words: readonly Word[], goesOn: boolean, openers: ReadonlySet<string> = new Set()): StringPart[] | null {
+  const found = pieces(words).map((piece) => partOf(words, piece, openers));
   // "AC 16 with a shield, else 14": beside labels with a capital, a word without one is a part of the value.
   const small = (part: StringPart): boolean => part.label !== null && /^\p{Ll}/u.test(words[part.label[0]]?.text ?? '');
   const parts = found[0]?.label && !small(found[0]) ? joinedTo(found, small) : found;
   const labels = parts.flatMap((part) => (part.label ? [bare(textOf(words.slice(...part.label)))] : []));
   if (goesOn) return labels.length >= 1 ? parts : null;
-  return labels.length >= 2 && labels.some((label) => HIT_POINT_WORDS.has(label) || ARMOUR_WORDS.has(label)) && labels.length >= 0.4 * parts.length ? parts : null;
+  // A list under a label ("Skills: Climb 40, Hide 30") recurs as well; a string of values begins with one of its own.
+  const begins = parts[0]?.label ? openers.has(bare(textOf(words.slice(...parts[0].label)))) : false;
+  const recurring = begins ? labels.filter((label) => openers.has(label)).length : 0;
+  const counted = labels.some((label) => HIT_POINT_WORDS.has(label) || ARMOUR_WORDS.has(label));
+  return labels.length >= 2 && ((counted && labels.length >= 0.4 * parts.length) || recurring >= Math.max(3, 0.6 * parts.length)) ? parts : null;
 }

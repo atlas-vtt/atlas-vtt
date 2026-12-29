@@ -4,11 +4,12 @@ import { evidenceOf } from './bookEvidence';
 import { corrected } from './corrections/applyCorrections';
 import { chosenRoles, withTyped } from './corrections/saidValues';
 import { withDoubts } from './doubts';
-import { flowsOf, tableHeads } from './frameColumns';
+import { flowsOf, recurringIn } from './frameColumns';
 import { wordsIn } from './frameFit';
 import { nameDrafts, namesOf, withoutName } from './frameNames';
 import { frameRows, type GlyphsOf, type Row } from './frameWords';
 import { draftsOf, withoutTails } from './readItems';
+import { legendFlows, legendParts } from './sharedLegend';
 import { itemsOf, kindLabels } from './schemaItems';
 import type { FrameCorrection, SchemaBlock, SchemaItem, TokenValues } from './schemaTypes';
 import { tokensOf } from './tokenValues';
@@ -46,8 +47,9 @@ function withoutLetterMarks(rows: readonly (readonly Row[])[]): Row[][] {
  */
 export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf, corrections: readonly FrameCorrection[] = []): SchemaRead {
   const rows = withoutLetterMarks(wordsIn(lines, frames, glyphs).map(frameRows));
-  const heads = tableHeads(rows);
-  const flows = rows.map((own) => flowsOf(own, heads));
+  const known = recurringIn(rows);
+  const legends = legendParts(frames);
+  const flows = rows.map((own, at) => legendFlows(own, legends[at] ?? -1) ?? flowsOf(own, known));
   const names = namesOf(flows);
   const bodies = flows.map((own, at) => withoutName(own, names[at] ?? null));
   const evidence = evidenceOf(bodies);
