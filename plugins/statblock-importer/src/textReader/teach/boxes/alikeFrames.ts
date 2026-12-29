@@ -79,8 +79,8 @@ const NEARLY = 0.9;
 
 /**
  * `frame` frames its statblock better than `other`, found on the same ground otherwise: that one holds
- * a second one's first line (one of `starts`), runs
- * on far past it over text set otherwise, prints clearly fewer of the words, or starts further down, under the name.
+ * a second one's first line (one of `starts`), runs on far past it over text set otherwise, lies in
+ * pieces where this is one box, prints clearly fewer of the words, or starts further down, under the name.
  */
 export function framesBetter(book: BoxBook, frame: AlikeFrame, other: BoxedStatblock, starts: ReadonlySet<BookLine>): boolean {
   if (frame.words.size < 2) return false;

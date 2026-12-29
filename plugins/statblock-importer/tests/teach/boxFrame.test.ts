@@ -74,6 +74,19 @@ describe('framesOf', () => {
     expect(textsOf(book, frames[0])).toEqual(goblin.map((each) => each.text));
   });
 
+  it('keeps a name over its second line, which alone stands near the stats', () => {
+    const lines = new LineBook();
+    for (const [at, name] of ['Marsh Goblin', 'Reed Wraith', 'Bog Troll', 'Mud Hound'].entries()) {
+      lines.page(at).line([name, { ...FACES.name, size: 18 }]).gap(8).line([`Terror of the ${name.split(' ')[0]}`, FACES.name]);
+      for (let row = 0; row < 13; row++) lines.line(['nobody has told of it twice and lived to be old', FACES.lede]);
+      lines.line(['Health:', FACES.label], [` ${6 + at} `, FACES.body], ['Courage:', FACES.label], [' 7', FACES.body]);
+    }
+    const own = boxBookOf(lines.lines, detectRecords(lines.lines));
+    const troll = own.lines.filter((line) => line.page === 2);
+    expect(troll[0]?.text).toBe('Bog Troll');
+    expect(textsOf(own, framesOf(own, around(troll))[0])).toEqual(troll.map((line) => line.text));
+  });
+
   it('gives each statblock of a box drawn over two', () => {
     const troll = linesOf(book, 'Bog Troll');
     expect(framesOf(book, around([...wraith, ...troll])).map((frame) => textsOf(book, frame))).toEqual([whole, troll.map((line) => line.text)]);

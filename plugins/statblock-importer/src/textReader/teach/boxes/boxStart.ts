@@ -183,6 +183,16 @@ function headsOn(book: BoxBook, rows: readonly TextRow[], at: number): boolean {
   return above !== undefined && line !== undefined && mayName(book, line) && gapOver(rows, at) <= PARAGRAPH && Math.abs(above.size - line.size) < 0.25 && boldOf(above) === boldOf(line) && isHeading(book, above);
 }
 
+/** A heading over a chapter or a group is set in its style this many times less often than the names under it. */
+const RARER = 1.5;
+
+/** The heading `over` is a name with `under` as its second line, not a chapter's over a name: it heads it, and the Book prints about as many of the one as of the other. */
+function headsAlone(book: BoxBook, over: BookLine, under: BookLine | undefined): boolean {
+  if (!under || over.size <= under.size || !mayName(book, over) || !mayName(book, under)) return false;
+  const count = (line: BookLine): number => (headingsByStyle(book).get(styleOf(line)) ?? []).filter((other) => mayName(book, other)).length;
+  return count(under) < RARER * count(over);
+}
+
 /** The row over `at` is the name `at` is a second line to: a heading set to head it, tight over it. */
 function titleOver(book: BoxBook, rows: readonly TextRow[], at: number): boolean {
   const above = rows[at - 1]?.lines[0];
@@ -204,6 +214,7 @@ export function startRow(book: BoxBook, column: BoxColumn, top: number, bottom: 
   let best = from;
   let most = -Infinity;
   rows.forEach((row, at) => {
+    if (at > from && first && headsAlone(book, first, row.lines[0])) return;
     const off = Math.abs(row.box[1] - top);
     if ((off > reach && at !== from + 1) || at > to || (kept && at > from && (parted < 0 || at < parted || at > from + LINES_ABOVE))) return;
     const score = startScore(book, column, at, labels) + (at === from ? drawn : 0) - FAR * Math.min(1, off / reach);
