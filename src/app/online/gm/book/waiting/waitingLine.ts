@@ -2,6 +2,7 @@ import type { HandedWrite, StampName, WriteOutcome } from '../../../protocol/ind
 import type { BookAnswer } from '../../savedBooks/bookRoutes.ts';
 import { BOOK_WRITE_MS } from '../campaignBookSource.ts';
 import type { WaitingEditsPorts } from './WaitingEdits.ts';
+import { nextWait } from './retry.ts';
 
 const stamp = ({ by, n }: StampName): string => `${by}:${n}`;
 
@@ -15,6 +16,7 @@ export class WaitingLine {
   private onDisk = 0;
   private retry: number | null = null;
   private save: number | null = null;
+  private wait = 0;
   private settling: Promise<void> | null = null;
   private state: 'on' | 'ending' | 'over' = 'on';
 
@@ -78,7 +80,7 @@ export class WaitingLine {
       this.pending.push({ seq: write.seq, outcome });
       if (outcome !== 'taken') {
         this.failed.add(stamp(write.edit));
-        void this.flush();
+        if (!this.wait) void this.flush();
       } else this.schedule();
       this.next();
     });
@@ -91,7 +93,7 @@ export class WaitingLine {
   }
 
   private schedule(): void {
-    if (this.save === null && this.state === 'on') this.save = this.ports.setTimer(() => void this.flush(), BOOK_WRITE_MS);
+    if (this.save === null && !this.settling && this.state === 'on') this.save = this.ports.setTimer(() => void this.flush(), this.wait || BOOK_WRITE_MS);
   }
 
   private flush(): Promise<void> {
@@ -103,7 +105,7 @@ export class WaitingLine {
     this.settling = this.settle(batch).finally(() => {
       this.settling = null;
       if (this.state !== 'on') return;
-      if (this.blocked() && this.pending.at(-1) !== batch.at(-1)) void this.flush();
+      if (!this.wait && this.blocked()) void this.flush();
       else if (this.pending.length) this.schedule();
       this.make();
     });
@@ -114,11 +116,13 @@ export class WaitingLine {
     try {
       await this.ports.written();
     } catch {
+      this.wait = nextWait(this.wait);
       return;
     }
     if (this.state === 'over' || !this.ports.isPlayer(this.player)) return;
     this.onDisk = batch.at(-1)!.seq;
     const got = await this.ports.settle(this.player, batch);
+    this.wait = got === 'later' ? nextWait(this.wait) : 0;
     if (got === 'later') return;
     if (got === 'taken') this.pending.splice(0, batch.length);
     this.answered(got);

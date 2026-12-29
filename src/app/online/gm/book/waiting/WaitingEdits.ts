@@ -3,9 +3,9 @@ import type { Timers } from '../../companionTimers.ts';
 import type { BookAnswer } from '../../savedBooks/bookRoutes.ts';
 import type { CollectAnswer } from '../../savedBooks/waitingRoutes.ts';
 import { WaitingLine } from './waitingLine.ts';
+import { nextWait, WAITING_AGAIN_MS } from './retry.ts';
 
-export const WAITING_AGAIN_MS = 2_000;
-const WAITING_AGAIN_MAX_MS = 60_000;
+export { WAITING_AGAIN_MS };
 
 export interface WaitingEditsPorts extends Timers {
   isPlayer(player: string): boolean;
@@ -88,7 +88,7 @@ export class WaitingEdits {
       this.ask();
     } else if (answer === 'later' || this.more) {
       this.timer = this.ports.setTimer(() => this.ask(), this.wait);
-      this.wait = Math.min(this.wait * 2, WAITING_AGAIN_MAX_MS);
+      this.wait = nextWait(this.wait);
     }
   }
 }
