@@ -177,6 +177,20 @@ describe('the lighting back buffer', () => {
       expect(backBufferMultisampled(renderer)).toBe(true);
     });
 
+    it('resolves the multisampled scene once for lighting and once to present it', async () => {
+      const { renderer, engine, render } = await setup(1, true);
+      engine.setEnabled(true);
+      engine.update(scene);
+      engine.flush();
+      const resolves = vi.spyOn(renderer.gl, 'blitFramebuffer');
+
+      const { lit, dark } = render();
+
+      expect(lit).toBeGreaterThan(150);
+      expect(dark).toBe(0);
+      expect(resolves).toHaveBeenCalledTimes(2);
+    });
+
     it('antialiases edges as much as an antialiased canvas did', async () => {
       const shape = new Graphics().poly([20, 30, 230, 60, 120, 240]).fill(0xffffff).circle(180, 180, 40.3).stroke({ width: 1.5, color: 0xff8800 });
       cleanup.push(() => shape.destroy());

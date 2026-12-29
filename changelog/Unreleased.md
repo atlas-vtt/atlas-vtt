@@ -4,6 +4,7 @@
 
 ## Improved
 
+- **Dynamic lighting** — Panning and moving tokens take less graphics work on maps with torches.
 - **Edit token** — Select several tokens and edit them all at once.
 - **Starter tokens** — All 155 tokens now have vellum backgrounds, artwork that reaches over the ring, and 3D switched on. Tokens already in your collection stay as you left them.
 
