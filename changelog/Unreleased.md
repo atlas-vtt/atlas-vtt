@@ -23,6 +23,7 @@
 
 ## Atlas Online Fixes
 
+- **Character sheets** — If a character note fails to save and you close it, Atlas retries the player’s changes in the file.
 - **Music** — Plays through in Firefox instead of stopping after two seconds.
 - **Animated tokens** — Players see a token's picture even when its video cannot play.
 - **Graphics** — The table comes back by itself when a player's browser briefly loses its graphics.

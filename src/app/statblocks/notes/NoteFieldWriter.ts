@@ -17,8 +17,9 @@
 import type { App, MarkdownView, TAbstractFile, TFile } from 'obsidian';
 import { holdsUnsavedText } from '../../utils/unsavedText';
 import { applyWrites, type NoteRewrite, type PatchBuilder, type WriteRequest, type WriteResult } from './applyWrites';
+import { EditorSaves } from './editorSaves';
 import { writeToEditor } from './editorWrite';
-import { editingViewOf, loadedMarkdownViews } from './openEditors';
+import { editingViewOf } from './openEditors';
 import { OwnEchoes } from './ownEchoes';
 import type { NotePatch } from './patchTypes';
 import { WriteQueue } from './writeQueue';
@@ -61,15 +62,16 @@ export class NoteFieldWriter {
 
   private readonly queue = new WriteQueue<PendingWrite>((path, items) => this.runWrites(path, items));
   private readonly echoes = new OwnEchoes();
-  /** Editors written to since their last save, saved by a flush. */
-  private readonly touched = new Set<MarkdownView>();
-  private readonly saving = new Map<MarkdownView, Promise<void>>();
+  private readonly editors: EditorSaves;
   /** Commits of inputs that may hold typed text, run by every `flushAll`. */
   private readonly pending = new Set<() => Promise<void>>();
   private readonly detachers: Array<() => void> = [];
 
   private constructor(private readonly app: App) {
     const { vault } = app;
+    this.editors = new EditorSaves(app, async (file, patches) => {
+      await this.writeVault(file, [{ patches }]);
+    });
     const renamed = vault.on('rename', (file, oldPath) => this.renamed(file, oldPath));
     const deleted = vault.on('delete', (file) => { for (const path of this.queue.pathsWithin(file.path)) void this.queue.flush(path); });
     this.detachers.push(() => vault.offref(renamed), () => vault.offref(deleted));
@@ -105,7 +107,7 @@ export class NoteFieldWriter {
   async flush(path?: string, requireSave = false): Promise<void> {
     if (path === undefined) return this.flushAll();
     await this.queue.flush(path);
-    await this.saveTouched(path, requireSave);
+    await this.editors.flush(path, requireSave);
   }
 
   /**
@@ -123,7 +125,7 @@ export class NoteFieldWriter {
    */
   flushForQuit(): Promise<void> | null {
     const commits = this.runPending();
-    if (this.queue.idle && !this.hasUnsavedEditor()) return null;
+    if (this.queue.idle && !this.editors.hasUnsaved()) return null;
     return this.finishFlush(commits);
   }
 
@@ -170,14 +172,7 @@ export class NoteFieldWriter {
   private async finishFlush(commits: Promise<void>): Promise<void> {
     await this.queue.flushAll();
     await commits;
-    await this.saveTouched();
-  }
-
-  /** Whether an open editor Atlas wrote into still holds text its file does not. */
-  private hasUnsavedEditor(): boolean {
-    if (this.touched.size === 0) return false;
-    const open = new Set(loadedMarkdownViews(this.app));
-    return [...this.touched].some((view) => open.has(view) && holdsUnsavedText(view));
+    await this.editors.flush();
   }
 
   private enqueue(path: string, request: WriteRequest, now: boolean): Promise<WriteOutcome> {
@@ -212,10 +207,11 @@ export class NoteFieldWriter {
     const before = view.editor.getValue();
     const { text, results } = applyWrites(before, requests);
     if (text !== before) {
+      const wasSaved = !holdsUnsavedText(view);
       // Remembered first: the editor reports the change before `transaction` returns.
       this.echoes.remember(path, text);
       writeToEditor(view.editor, before, text);
-      this.touched.add(view);
+      this.editors.remember(view, wasSaved, results);
     }
     return results;
   }
@@ -233,32 +229,6 @@ export class NoteFieldWriter {
       return text;
     });
     return written.results;
-  }
-
-  private async saveTouched(path?: string, requireSave = false): Promise<void> {
-    const open = new Set(loadedMarkdownViews(this.app));
-    const saves: Promise<void>[] = [];
-    for (const view of new Set([...this.saving.keys(), ...this.touched])) {
-      if (path !== undefined && view.file?.path !== path) continue;
-      const previous = this.saving.get(view);
-      if (previous) saves.push(previous);
-      // A closed view saved its note when it closed.
-      if (!this.touched.delete(view) || !open.has(view) || !view.file || !this.app.vault.getFileByPath(view.file.path)) continue;
-      const save = (previous ? previous.then(() => view.save()) : view.save()).catch((error: unknown) => {
-        if (!view.file || !this.app.vault.getFileByPath(view.file.path)) return;
-        this.touched.add(view);
-        throw error;
-      }).finally(() => {
-        if (this.saving.get(view) === save) this.saving.delete(view);
-      });
-      this.saving.set(view, save);
-      saves.push(save);
-    }
-    for (const result of await Promise.allSettled(saves)) {
-      if (result.status === 'fulfilled') continue;
-      if (requireSave) throw result.reason;
-      console.error('[Atlas] Saving a statblock note failed:', result.reason);
-    }
   }
 
   private renamed(file: TAbstractFile, oldPath: string): void {
