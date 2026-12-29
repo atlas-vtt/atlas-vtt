@@ -4,6 +4,7 @@ import { labelKeys } from './labelKeys';
 import { placesOf } from './printedPlaces';
 import type { Draft } from './drafts';
 import type { SchemaItem } from './schemaTypes';
+import { isSign } from './printedNumber';
 import { isTokenLine } from './tokenValues';
 
 /** The drafts of a kind's statblocks as items, each under its property: a label's own name, an entry's heading, a line's place after the last label or heading. */
@@ -26,8 +27,15 @@ export interface ItemFacts {
   readonly sure?: boolean | undefined;
 }
 
+/** Letters read from the page's picture that are not certain stay doubtful whatever the user said the words are. */
+function misread(words: readonly Word[]): string | null {
+  const unsure = words.filter((word) => word.unsure);
+  if (unsure.length === 0) return null;
+  return unsure.some((word) => /\d/.test(word.text) || isSign(word.text)) ? 'a number may be misread' : 'a letter may be misread';
+}
+
 export function itemOf({ kind, property, label = null, value, heading = null, doubt = null, table, parts = [], words, sure }: ItemFacts): SchemaItem {
-  return { kind, property, label, value, parts, heading, ...(table === undefined ? {} : { table }), doubt: sure ? null : doubt, places: placesOf(words), ...(sure ? { sure } : {}) };
+  return { kind, property, label, value, parts, heading, ...(table === undefined ? {} : { table }), doubt: misread(words) ?? (sure ? null : doubt), places: placesOf(words), ...(sure ? { sure } : {}) };
 }
 
 /** What a line the user wants as printed goes by: it is a line of its own place, never a field its siblings share. */

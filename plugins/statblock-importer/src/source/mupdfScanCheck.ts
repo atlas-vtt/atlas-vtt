@@ -16,6 +16,8 @@ const LETTER = /\p{L}/u;
 
 export interface PageCoverageSample {
   readonly letters: number;
+  /** Visible glyphs whose font says no letter for them. */
+  readonly nameless: number;
   readonly scanned: boolean;
 }
 
@@ -24,6 +26,9 @@ function isLetterCode(code: number): boolean {
   if (code < 128) return false;
   return LETTER.test(String.fromCodePoint(code));
 }
+
+/** What MuPDF gives a glyph its font says no letter for. */
+const NAMELESS = 0xfffd;
 
 /** The share of the page (`width` by `height`, at the origin) inside the box an image is drawn into. */
 function coveredShare(ctm: Matrix, width: number, height: number): number {
@@ -41,8 +46,8 @@ function coveredShare(ctm: Matrix, width: number, height: number): number {
 }
 
 /**
- * Samples a page in one `runPageContents` pass: counts visible on-page letters (up to `letterCap`)
- * and checks whether a full-page opaque picture covers the page's text (a scan). Avoids building
+ * Samples a page in one `runPageContents` pass: counts visible on-page letters and glyphs
+ * without one (each up to `letterCap`) and checks whether a full-page opaque picture covers the page's text (a scan). Avoids building
  * full structured text with images and vectors during PDF cold-open.
  */
 export function samplePageCoverage(mupdf: Mupdf, page: Page | PDFPage, letterCap: number): PageCoverageSample {
@@ -52,17 +57,20 @@ export function samplePageCoverage(mupdf: Mupdf, page: Page | PDFPage, letterCap
   let covered = false;
   let glyphsOver = 0;
   let letters = 0;
+  let nameless = 0;
 
   const walkVisible = (text: Text, ctm: Matrix): void => {
     try {
       text.walk({
-        showGlyph(_font, trm, _gid, unicode): void {
+        showGlyph(_font, trm, gid, unicode): void {
           glyphsOver++;
-          if (letters >= letterCap || unicode <= 0) return;
+          const isNameless = unicode === NAMELESS && gid > 0;
+          if (isNameless ? nameless >= letterCap : letters >= letterCap || unicode <= 0) return;
           const x = trm[4] * ctm[0] + trm[5] * ctm[2] + ctm[4];
           const y = trm[4] * ctm[1] + trm[5] * ctm[3] + ctm[5];
           if (x < 0 || y < 0 || x > width || y > height) return;
-          if (isLetterCode(unicode)) letters++;
+          if (isNameless) nameless++;
+          else if (isLetterCode(unicode)) letters++;
         },
       });
     } finally {
@@ -102,7 +110,7 @@ export function samplePageCoverage(mupdf: Mupdf, page: Page | PDFPage, letterCap
   } finally {
     device.destroy();
   }
-  return { letters, scanned: covered && glyphsOver < FEW_GLYPHS };
+  return { letters, nameless, scanned: covered && glyphsOver < FEW_GLYPHS };
 }
 
 export function isScannedPage(mupdf: Mupdf, page: Page | PDFPage): boolean {

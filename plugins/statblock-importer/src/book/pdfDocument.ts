@@ -1,3 +1,4 @@
+import type { OcrTextJson } from '../textReader/ocr/ocrText';
 import type { Rect } from '../geometry/rect';
 import type { ReaderPage } from '../read/readerTypes';
 import type { LayerLine } from '../scan/scanTypes';
@@ -54,7 +55,7 @@ export interface PdfDocument {
   /** A whole page as a PNG `width` pixels wide; not kept. */
   pagePicture(page: number, width: number): Promise<ArrayBuffer>;
   /** The page's text layer, hidden text included, as lines of words in page points. */
-  pageText(page: number): Promise<readonly LayerLine[]>;
+  pageText(page: number, letters?: OcrTextJson | null): Promise<readonly LayerLine[]>;
   /** What the book's reader draws over a page: its characters and links. */
   readerPage(page: number): Promise<ReaderPage>;
   /** The labels the PDF gives its pages, one per page; `null` where it gives none. Asked after the pages' renders. */
@@ -209,7 +210,8 @@ class WorkerPdfDocument implements PdfDocument {
     return renderPng(this.drawBackground, page, null, width / Math.max(1, this.pageSize(page).width));
   }
 
-  pageText(page: number): Promise<readonly LayerLine[]> { return this.ask((client) => client.call({ method: 'scan-layer', page }, { lane: 'analysis' })); }
+  /** `letters`: recognised pages that teach the letters of a Book whose fonts say none. */
+  pageText(page: number, letters: OcrTextJson | null = null): Promise<readonly LayerLine[]> { return this.ask((client) => client.call({ method: 'scan-layer', page, letters }, { lane: 'analysis' })); }
   pageLabels(): Promise<readonly string[] | null> { return this.ask((client) => client.call({ method: 'page-labels' }, { lane: 'index' })); }
   imageDraws(page: number): Promise<readonly ImageDraw[]> { return this.ask((client) => client.call({ method: 'image-draws', page }, { lane: 'text' })); }
   indexPages(pages: readonly number[], signal: AbortSignal, budgetMs = 16): Promise<IndexedPageBatch> { return this.ask((client) => client.call({ method: 'index-pages', pages, budgetMs }, { lane: 'index', signal })); }

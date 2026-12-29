@@ -14,7 +14,7 @@ export interface BookRecognitions {
 export function recognitionsOf(readable: 'scan' | 'text' | null, { document, info, files, recogniser }: { readonly document: PdfDocument; readonly info: PdfDocInfo; readonly files: RecognitionFiles; readonly recogniser: (() => RunRecogniser) | undefined }): BookRecognitions {
   const { sha256 } = info;
   if (!recogniser || !readable) return { recognition: null, pictured: null };
-  if (readable === 'text') return { recognition: null, pictured: new PicturedPages({ sha256, files, recogniser }) };
+  if (readable === 'text') return { recognition: null, pictured: new PicturedPages({ sha256, unlettered: info.textCoverage.unlettered ?? [], files, recogniser }) };
   return {
     recognition: new BookRecognition({
       sha256,
