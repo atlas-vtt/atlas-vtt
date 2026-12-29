@@ -21,6 +21,7 @@ import { CreatorPreviewPane } from './token-creator/CreatorPreviewPane';
 import { useAssetCatalog } from './token-creator/useAssetCatalog';
 import { useAssetTags } from './token-creator/useAssetTags';
 import { useTokenPreviews } from './token-creator/useTokenPreviews';
+import { awaitsWholeArt } from './token-creator/previewItems';
 import { useStoredArt } from './token-creator/useStoredArt';
 import { useReplacedPicture } from './token-creator/useReplacedPicture';
 import { useStatblockRow } from './token-creator/useStatblockRow';
@@ -88,9 +89,10 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   const previewCountRef = useRef(0);
   previewCountRef.current = previews.previews.length;
 
+  const loadingArt = previews.previews.some(awaitsWholeArt);
   const save = useCreatorSave({
     app, assetService, libraryFailed, mode, collection, editTokens, playerCharacters, previews, statblockRow,
-    signal: importController.signal, allowed: !choosingImages && !isCreatingTag, onSaved: onClose,
+    signal: importController.signal, allowed: !choosingImages && !isCreatingTag && !loadingArt, onSaved: onClose,
   });
   const { isSubmitting } = save;
 
@@ -146,7 +148,7 @@ export function TokenCreator({ isOpen, onClose, mode = 'token', selectedCollecti
   const ringHost = useMemo(() => ({ chooseArt, ringDefaults }), [chooseArt, ringDefaults]);
   const { isDragging } = drop;
 
-  const canSubmit = previews.previews.length > 0 && !isSubmitting && !save.saveBlocked && !isCreatingTag && assetService !== null;
+  const canSubmit = previews.previews.length > 0 && !isSubmitting && !save.saveBlocked && !isCreatingTag && !loadingArt && assetService !== null;
   useCreatorKeys(windowRef, isOpen, isSubmitting, onClose, save.submit);
   // Closing gives focus back to what opened the creator.
   useFocusReturn(windowRef);

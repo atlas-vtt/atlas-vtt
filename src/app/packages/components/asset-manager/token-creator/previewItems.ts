@@ -51,8 +51,8 @@ export function previewFromEdit(token: EditTokenInput, ringOf: (card: Pick<Token
   };
 }
 
-/** Whether an edited token's whole art is still to load: a crop made now would be one of its stored picture, and saving that drops the whole. */
-const awaitsWholeArt = ({ file, storedArt }: TokenPreview): boolean => !file && storedArt !== undefined && !storedArt.size;
+/** Whether an edited token's whole art is still to load: a crop made now, by hand or by a ring put on, would be one of its stored picture, and saving that drops the whole. */
+export const awaitsWholeArt = ({ file, storedArt }: TokenPreview): boolean => !file && storedArt !== undefined && !storedArt.size;
 
 const withoutCrop = ({ imageScale: _scale, imagePosition: _position, ...rest }: TokenPreviewPatch): TokenPreviewPatch => rest;
 

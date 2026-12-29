@@ -37,6 +37,8 @@ export interface EditedPreviewSave extends SaveImageContext {
   replaced: TokenAsset[];
   /** Tokens whose ring switch flipped, synced to placed copies together once every record is stored. */
   ringSwitches: TokenRingSwitch[];
+  /** An earlier try to write this token's record failed: the library may hold it as it was to be, its file and its copies on maps not. */
+  again: boolean;
   /** Told of every record that was changed. */
   onChanged: () => void;
   /** Stores the pictures the panel held for this save's looks. */
@@ -163,7 +165,7 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<boolea
   const cropped = cropsStoredImage(preview, editToken, save.framed);
   const vellum = mode === 'token' ? await editedVellumPlan(app, preview, save.framed, vellumChanged(preview, editToken, cropped, ringDefaultsOf(app))) : null;
   // A token only opened beside others keeps its record, and the time it was changed.
-  if (!vellum && !cropped && asOpened(preview, editToken)) return true;
+  if (!save.again && !vellum && !cropped && asOpened(preview, editToken)) return true;
   // One order: the art is read and converted, the look worked out from it as it will be stored, everything written,
   // then the record changed.
   const art = await readEditedArt(save, cropped, vellum?.cutPaper ?? false);
@@ -182,7 +184,7 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<boolea
     });
     save.onChanged();
     if (mode === 'token' && showRing !== undefined) {
-      if ((beforeToken?.showRing !== false) !== showRing) save.ringSwitches.push({ id: editToken.id, showRing });
+      if (save.again || (beforeToken?.showRing !== false) !== showRing) save.ringSwitches.push({ id: editToken.id, showRing });
       if (beforeToken) save.replaced.push(beforeToken);
     }
     return before?.type === 'token' || before?.type === 'map' ? before.thumbnailPath : undefined;

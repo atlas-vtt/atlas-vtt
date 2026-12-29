@@ -34,6 +34,7 @@ async function threeOpened() {
   app.workspace.trigger = vi.fn();
   app.vault.createBinary = vi.fn(async (path: string, data: ArrayBuffer) => { files.set(path, new Uint8Array(data).join(',')); return new TFile(path); });
   const assetService = AssetService.getInstance(app);
+  await assetService.initialize();
   const editTokens: EditTokenInput[] = [];
   for (const [name, tag, size] of [['Orc', 'green', 1], ['Ogre', 'big', 2], ['Imp', 'red', 1]] as const) {
     const imagePath = `atlas-vtt/assets/${name.toLowerCase()}.webp`;
@@ -43,7 +44,7 @@ async function threeOpened() {
   }
   const cards = editTokens.map((token): TokenPreview => previewFromEdit(token, (card) => cardRing(card, ringDefaultsOf(app))));
   const onSaved = vi.fn();
-  const save = (previews: TokenPreview[], collection = 'Default') => saveTokenPreviews({ app, assetService, mode: 'token', previews, collection, tags: [], editTokens, onSaved, waitForOptimized: async () => undefined });
+  const save = (previews: TokenPreview[], collection = 'Default', opened = editTokens) => saveTokenPreviews({ app, assetService, mode: 'token', previews, collection, tags: [], editTokens: opened, onSaved, waitForOptimized: async () => undefined });
   const tokens = async (): Promise<TokenAsset[]> => Promise.all(editTokens.map(async ({ id }) => (await assetService.getAssetById(id)) as TokenAsset));
   return { app, assetService, cards, files, save, tokens, onSaved };
 }
@@ -208,4 +209,60 @@ it('skips reading scenes when an edit gives up no look picture', async () => {
   const updatedCard: TokenPreview = { ...cards[0]!, name: 'Orc boss', look: { background: { picture: bgPath } } };
   expect(await save([updatedCard])).toBe(1);
   expect(read.mock.calls.filter(([file]) => file.path === mapPath)).toHaveLength(0);
+});
+
+/** Refuses to write the record file of `id`, after the library has taken the change, as a full disk does; returns what lets it. */
+function refuseRecordOf(app: Awaited<ReturnType<typeof threeOpened>>['app'], id: string): () => void {
+  const process = vi.mocked(app.vault.process);
+  const write = process.getMockImplementation()!;
+  process.mockImplementation(async (file, change) => {
+    if (file.path.includes(id)) throw new Error(REFUSED);
+    return write(file, change);
+  });
+  return () => { process.mockImplementation(write); };
+}
+
+it('keeps a picture the file of a token still names whose record could not be written', async () => {
+  const { app, assetService, cards, files, save } = await threeOpened();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const path = `atlas-vtt/assets/${lookPictureName('cave', 'webp')}`;
+  files.set(path, 'cave');
+  const look = { background: { picture: path } };
+  const [orc, ogre] = cards as [TokenPreview, TokenPreview];
+  for (const { id } of [orc, ogre]) await assetService.updateAsset(id, { look });
+  const allow = refuseRecordOf(app, ogre.id);
+  const opened = [orc, ogre].map(({ id, name, tags = [], artPath, size }): EditTokenInput => ({ id, name, imageUrl: `app://${artPath}`, imagePath: artPath, tags, showRing: true, size, look }));
+  const bare = [orc, ogre].map((card) => ({ ...card, look: { background: null } }));
+  expect(await save(bare, 'Default', opened)).toBe(1);
+  expect(files.has(path)).toBe(true);
+  allow();
+});
+
+it('stores a card set back to how it was opened after its change failed to be written', async () => {
+  const { app, cards, files, save } = await threeOpened();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const [orc, ogre] = cards as [TokenPreview, TokenPreview];
+  const allow = refuseRecordOf(app, ogre.id);
+  expect(await save([{ ...orc, name: 'Orc II' }, { ...ogre, name: 'Ogre II' }])).toBe(1);
+  allow();
+  expect(await save([ogre, { ...cards[2]!, name: 'Imp II' }])).toBe(2);
+  const record = [...files].find(([path]) => path.includes(ogre.id))![1];
+  expect(record).toContain('"Ogre"');
+  expect(record).not.toContain('Ogre II');
+});
+
+it('turns the ring of placed copies off too where the token was saved only at the second try', async () => {
+  const { app, cards, files, save } = await threeOpened();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const mapPath = 'atlas-vtt/maps/crypt.atlasmap';
+  const placed = Object.fromEntries(cards.map((card) => [card.name, { id: card.name, assetId: card.id, imagePath: card.artPath, showRing: true }]));
+  files.set(mapPath, JSON.stringify({ version: 4, state: { objects: { tokens: placed } } }));
+  const off = cards.map((card) => updatedPreview(card, { look: { ring: null }, showRing: false }, (each) => cardRing(each, ringDefaultsOf(app)) !== null));
+  const allow = refuseRecordOf(app, off[1]!.id);
+  // While a record cannot be written, the library tells of it at every save after it too: those stay to be tried again.
+  expect(await save(off)).toBe(1);
+  allow();
+  expect(await save(off.slice(1))).toBe(2);
+  const tokens = (JSON.parse(files.get(mapPath)!) as { state: { objects: { tokens: Record<string, { showRing: boolean }> } } }).state.objects.tokens;
+  expect(Object.values(tokens).map((token) => token.showRing)).toEqual([false, false, false]);
 });

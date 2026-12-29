@@ -45,6 +45,7 @@ function editPack(tokens = [token('orc', 'Orc'), token('ogre', 'Ogre'), token('i
   return render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={vi.fn()} editTokens={tokens} /></AtlasUIContext.Provider>);
 }
 const saved = async (): Promise<TokenPreview[]> => {
+  act(() => { for (const image of loading.splice(0)) image.onload?.(new Event('load')); });
   fireEvent.click(screen.getByRole('button', { name: /Update/ }));
   await waitFor(() => expect(fake.save).toHaveBeenCalled());
   return fake.save.mock.lastCall![0].previews;
@@ -138,4 +139,15 @@ it('says how many were saved and keeps the others, whatever an earlier Create to
   expect(await screen.findByText(/Saved 2 of 3/)).toBeTruthy();
   expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-labelledby') && box.closest('.atlas-token-card')?.querySelector('input')?.value)).toEqual(['Ogre']);
   forgetUnsettledPreviews('token', ['new']);
+});
+
+it('waits with Update until every whole art is there, since a ring put on crops it', async () => {
+  editPack();
+  const update = (): HTMLButtonElement => screen.getByRole('button', { name: /Update/ });
+  expect(update().disabled).toBe(true);
+  fireEvent.keyDown(document.activeElement!, { key: 'Enter', ctrlKey: true });
+  await act(async () => { await Promise.resolve(); });
+  expect(fake.save).not.toHaveBeenCalled();
+  act(() => { for (const image of loading) image.onload?.(new Event('load')); });
+  expect(update().disabled).toBe(false);
 });
