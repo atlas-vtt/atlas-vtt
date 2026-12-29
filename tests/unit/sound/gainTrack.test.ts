@@ -47,11 +47,11 @@ function firefoxLikeParam(): { param: SoundParam; events: RecordedEvent[] } {
   return { param, events };
 }
 
-/** Sample the scheduled ramps after cancellations, including the frame before a reversal. */
+/** Sample the scheduled ramps after cancellations, which Firefox applies to whole samples, including the frame before a reversal. */
 function gainAt(events: RecordedEvent[], time: number): number {
   let timeline: RecordedEvent[] = [];
   for (const event of events) {
-    if (event.kind === 'cancel') timeline = timeline.filter((earlier) => earlier.time < event.time);
+    if (event.kind === 'cancel') timeline = timeline.filter((earlier) => earlier.time < event.time - 0.5 / 48000);
     else timeline.push(event);
   }
   let value = 0;
@@ -155,5 +155,32 @@ describe('GainTrack', () => {
     track.move(0, 0.52, 0.1);
     expect(gainAt(events, 0.52 - 1 / 48000)).toBeCloseTo(before, 6);
     expect(gainAt(events, 0.52)).toBeCloseTo(0.52938, 5);
+  });
+
+  it('finishes the last ramp where rounding puts its end just before the reversal', () => {
+    const { param, events } = firefoxLikeParam();
+    const track = new GainTrack(param, 1, { currentTime: 0 });
+    track.fade(0, 0.3, 0.1);
+    track.fade(1, 0.4, 0.5);
+    expect(gainAt(events, 0.4 - 1 / 48000)).toBeLessThan(0.001);
+  });
+
+  it('knows the gain before a sound that is to come in later', () => {
+    const { param, events } = firefoxLikeParam();
+    const track = new GainTrack(param, 0, { currentTime: 0 });
+    track.join(1, 0, 1, 0.5, 0);
+    expect(track.valueAt(0.2)).toBe(0);
+    track.fade(0.5, 0.2, 0.5);
+    expect(gainAt(events, 0.2)).toBe(0);
+  });
+
+  it('knows the gain before a scheduled fade where the browser can hold a curve too', () => {
+    const { param } = standardParam();
+    const track = new GainTrack(param, 0, { currentTime: 0 });
+    track.join(0, 1, 0, 0.25, 0);
+    const during = track.valueAt(0.15);
+    track.fade(0, 1.05, 0.25);
+    expect(during).toBeCloseTo(0.648, 3);
+    expect(track.valueAt(0.15)).toBe(during);
   });
 });

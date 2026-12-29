@@ -80,8 +80,8 @@ export class GainTrack {
   join(from: number, to: number, at: number, seconds: number, progress: number): void {
     const values = fadeCurve(from, to, seconds, progress);
     const first = values[0] ?? 0;
+    this.supersede(at);
     this.param.cancelScheduledValues(at);
-    this.pending.length = 0;
     this.param.setValueAtTime(first, at);
     this.curve(values, first, at, seconds);
   }
@@ -109,19 +109,26 @@ export class GainTrack {
     this.motion = { kind: 'curve', values, at: start, seconds: length, before };
   }
 
+  /** The motion that `at` ends, remembered while a change sent ahead of time can itself still be superseded. */
+  private supersede(at: number): Motion {
+    const before = this.motionAt(at);
+    const now = this.clock.currentTime;
+    this.pending = this.pending.filter((hold) => hold.at >= now && hold.at < at);
+    this.pending.push({ at, before });
+    return before;
+  }
+
   /** Ends what is under way at `at`, holding the value it had reached. */
   private hold(at: number): number {
     const value = this.valueAt(at);
+    const before = this.supersede(at);
     if (this.param.cancelAndHoldAtTime) {
       this.param.cancelAndHoldAtTime(at);
     } else {
-      const before = this.motionAt(at);
-      const now = this.clock.currentTime;
-      this.pending = this.pending.filter((hold) => hold.at >= now && hold.at < at);
-      this.pending.push({ at, before });
       this.param.cancelScheduledValues(at);
-      // Cancellation removes the ramp ending at the hold itself, even on a second edit at that time.
-      const endsRamp = before.kind === 'curve' && at > before.at && at <= before.at + before.seconds;
+      // Cancellation removes a ramp ending within half a sample of the hold, even on a second edit at that time. After a
+      // fade that is long over, the ramp put back here is flat.
+      const endsRamp = before.kind === 'curve' && at > before.at;
       if (endsRamp && this.param.linearRampToValueAtTime) this.param.linearRampToValueAtTime(value, at);
       else this.param.setValueAtTime(value, at);
     }

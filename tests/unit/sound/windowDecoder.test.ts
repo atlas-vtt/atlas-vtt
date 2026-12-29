@@ -119,4 +119,11 @@ describe('wholeFileWindowDecode', () => {
     const { context } = decoderContext(() => sampleBuffer(2, untrimmedMax + 1));
     await expect(wholeFileWindowDecode(context)(head, packets, fromGranule, count)).rejects.toThrow('wrong length');
   });
+
+  it('trims a window that lies in one packet, which Firefox ends pre-skip frames late', async () => {
+    const { context, created } = decoderContext(() => sampleBuffer(2, 100 + 312));
+    const decoded = await wholeFileWindowDecode(context)(head, packets.slice(0, 1), 312, 100);
+    expect(decoded.length).toBe(100);
+    expect(created).toHaveLength(1);
+  });
 });
