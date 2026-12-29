@@ -1,6 +1,6 @@
 import { parseYaml } from 'obsidian';
 import type { TokenLibrary } from '../../src/atlas/atlasLibrary';
-import { draftOf, readStatblocks, type BookDraft, type Crop } from '../../src/scanJob/book/bookDraft';
+import { readStatblocks, type BookDraft, type Crop } from '../../src/scanJob/book/bookDraft';
 import { saveBook, type BookSaveInput, type BookSaveResult } from '../../src/scanJob/book/bookSave';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
 import { kindTemplatesOf } from '../../src/scanJob/kindTemplates';
@@ -8,7 +8,7 @@ import { templateFor } from '../../src/scanJob/scanCreate';
 import type { BookTemplate, CreateMode } from '../../src/extract/extractionState';
 import { keyCounts, rankTemplates } from '../../src/scanJob/templateFit';
 import { templatesFrom } from '../../src/atlas/vaultTemplates';
-import { bookPdf, fiveE, type MemoryVault } from './scanFixtures';
+import { bookPdf, fiveE, tickedDraftOf, type MemoryVault } from './scanFixtures';
 
 /** A book of three statblocks saved into a vault in memory, its pictures drawn as bytes naming their crop. */
 
@@ -31,7 +31,7 @@ export function propertiesOf(text: string | undefined): Record<string, unknown> 
 }
 
 export function book(...actions: DraftAction[]): BookDraft {
-  const read = draftOf(bookPdf('f00d', 'Deep Dwellers.pdf', 8), [fiveE(1, 'Aboleth', {}, ['CHA:doubtful']), fiveE(3, 'Goblin'), fiveE(5, 'Ogre')], { templateId: FIVE_E, createMode: 'with', folder: 'Bestiary' });
+  const read = tickedDraftOf(bookPdf('f00d', 'Deep Dwellers.pdf', 8), [fiveE(1, 'Aboleth', {}, ['CHA:doubtful']), fiveE(3, 'Goblin'), fiveE(5, 'Ogre')], { templateId: FIVE_E, createMode: 'with', folder: 'Bestiary' });
   return actions.reduce(draftReducer, read);
 }
 

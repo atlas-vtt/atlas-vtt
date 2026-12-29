@@ -5,6 +5,7 @@ import type { DraftPdf } from '../../book/pdfRecord';
 import type { CreateMode } from '../../extract/extractionState';
 import type { FieldRegions } from '../fieldRegions';
 import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
+import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 
 export type { DraftPdf };
 
@@ -57,6 +58,12 @@ export interface DraftStatblock {
   readonly accepted?: readonly string[];
   /** Ticked: a note is written for it. */
   readonly included: boolean;
+  /** The user took its tick away: nothing read, taught or fixed after ticks it, only the user. */
+  readonly unticked?: true;
+  /** The user framed it, or framed it anew: its box, frame and further parts are theirs, whatever a reading frames there. */
+  readonly boxed?: true;
+  /** The user set a value of it: a reading that no longer finds it leaves it. */
+  readonly worked?: true;
   readonly art: DraftArt | null;
   /**
    * The picture of its note was taken out in the vault, which took the art away: the library token
@@ -172,6 +179,8 @@ export interface BookDraft extends SavedRecord {
   readonly collectionId: string | null;
   /** In the order of the book. */
   readonly statblocks: readonly DraftStatblock[];
+  /** The frames of the statblocks the user removed, which no reading brings back; absent where none is. */
+  readonly removed?: readonly BoxedStatblock[];
   readonly tokens: readonly DraftToken[];
   readonly saveScope: SaveScope;
   /** What the last save that wrote everything was made from (`savedContent`); `null` before one. */
@@ -186,7 +195,7 @@ export interface DraftChoice {
   readonly folder: string;
 }
 
-/** A new draft of what was read: every statblock ticked, no art, no tokens. */
+/** A new draft of what was read: no statblock ticked, as the user chose none yet, no art, no tokens. */
 export function draftOf(pdf: DraftPdf, statblocks: readonly ReadStatblock[], choice: DraftChoice): BookDraft {
   return {
     version: 1,
@@ -203,7 +212,7 @@ export function draftOf(pdf: DraftPdf, statblocks: readonly ReadStatblock[], cho
       fields: statblock.fields,
       doubts: statblock.doubts,
       ...(statblock.regions ? { regions: statblock.regions } : {}),
-      included: true,
+      included: false,
       art: null,
       templateId: statblock.templateId ?? null,
     })),

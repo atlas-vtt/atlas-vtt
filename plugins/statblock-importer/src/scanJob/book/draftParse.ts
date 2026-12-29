@@ -5,6 +5,7 @@ import { pdfOf } from '../../book/pdfRecord';
 import { isNumber, isString, listOf, rectOf } from '../../store/fileParse';
 import { parseRegions } from '../fieldRegions';
 import type { CreateMode } from '../../extract/extractionState';
+import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import type { BookDraft, Crop, DraftArt, DraftStatblock, DraftToken, FileOf, LibraryToken, PendingToken, PendingTokens, SaveScope, TokenMade, WrittenFile } from './bookDraft';
 
 /**
@@ -54,7 +55,14 @@ function statblockOf(value: unknown): DraftStatblock | null {
   const accepted = Array.isArray(value.accepted) && value.accepted.length > 0 && value.accepted.every(isString) ? { accepted: value.accepted } : {};
   const regions = parseRegions(value.regions);
   const kind = isString(value.kind) ? { kind: value.kind } : {};
-  return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), read, fields, doubts, ...(regions ? { regions } : {}), ...accepted, included: value.included, art, ...removed, templateId, ...kind };
+  const own = { ...(value.unticked === true ? { unticked: true as const } : {}), ...(value.boxed === true ? { boxed: true as const } : {}), ...(value.worked === true ? { worked: true as const } : {}) };
+  return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), read, fields, doubts, ...(regions ? { regions } : {}), ...accepted, included: value.included, ...own, art, ...removed, templateId, ...kind };
+}
+
+/** The frame of a statblock the user removed. */
+function removedOf(value: unknown): BoxedStatblock | null {
+  const parts = isPlainRecord(value) ? listOf(value.parts, cropOf) : null;
+  return parts && parts.length > 0 ? { parts } : null;
 }
 
 function tokenOf(value: unknown): DraftToken | null {
@@ -135,6 +143,7 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
   const library = listOf(raw.library ?? [], libraryTokenOf);
   const collectionId = raw.collectionId ?? null;
   // Drafts written before a save could leave out statblocks without art, or knew whether it still held, have neither.
+  const removed = Array.isArray(raw.removed) ? listOf(raw.removed, removedOf) : null;
   const saveScope = SCOPES.find((scope) => scope === raw.saveScope) ?? 'ticked';
   const savedContent = isString(raw.savedContent) ? raw.savedContent : null;
   if (!createMode || !isString(raw.folder) || !(raw.templateId === null || isString(raw.templateId)) || !statblocks || !tokens || !saved || !library || !(collectionId === null || isString(collectionId))) return null;
@@ -146,6 +155,7 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
     folder: raw.folder,
     collectionId,
     statblocks,
+    ...(removed && removed.length > 0 ? { removed } : {}),
     tokens,
     saved,
     library,
