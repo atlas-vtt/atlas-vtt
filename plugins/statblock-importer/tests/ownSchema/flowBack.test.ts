@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { fieldsShownBy, flattenReadingOrder } from '../../src/atlasModel/statblocks/model/treeQueries';
 import { heldOf } from '../../src/scanJob/book/ownWork';
 import { makeExtraction, settled } from '../scanJob/scanJobFixtures';
 import { fiveEBook, textPages } from '../scanJob/textBooks';
-import { acts, at, boxOver, foundBook, go, names, placeOf, read, statblock } from './flowSupport';
+import { acts, at, boxedBook, boxOver, foundBook, go, names, placeOf, read, statblock } from './flowSupport';
 import { boxAround, readerOver } from './ownBookSupport';
 
 /** The way back through a book gives what the user had done, and nothing they had not. */
@@ -123,6 +124,21 @@ describe('a frame', () => {
 });
 
 describe('a value', () => {
+  it('typed on a line that a word said since took off the sheet has its line again when its statblock is brought back', async () => {
+    const { own } = await boxedBook(['Fen Stalker', 'Bog Hound', 'Ash Beetle'], (n) => [{ label: 'Shell', text: `${12 + n}` }, { label: 'Speed', text: `${25 + n} ft.` }]);
+    const lines = (): string[] => (own.draft().schema?.templates ?? []).flatMap(({ layout }) => flattenReadingOrder(layout.blocks).flatMap((block) => fieldsShownBy(block)));
+    const { id } = own.named('Bog Hound');
+    acts(own).edited(own.named('Bog Hound'), { ...own.named('Bog Hound').fields, speed: '9 ft.' });
+    acts(own).said(own.named('Fen Stalker'), { kind: 'joined', at: placeOf(own.named('Fen Stalker'), 'speed') });
+    await read(own);
+    expect([own.named('Fen Stalker').fields.speed, lines().includes('speed')]).toEqual([undefined, true]);
+    own.extraction.frames.remove(id);
+    await read(own);
+    expect(lines()).not.toContain('speed');
+    await go(own, 'undo');
+    expect([own.named('Bog Hound').fields.speed, lines().includes('speed')]).toEqual(['9 ft.', true]);
+  });
+
   it('found empty by the user where nothing was read is no step: going back takes back the one before', async () => {
     const { own } = await foundBook(4);
     acts(own).typed(statblock(own, 0), 'hp', '88');

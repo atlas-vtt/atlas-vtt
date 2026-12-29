@@ -1,8 +1,10 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Rect } from '../../src/geometry/rect';
 import type { DrawnStatblock } from '../fixtures/pdf/makeTextBook';
-import { fiveEBook } from '../scanJob/textBooks';
-import { boxAround, openedBook, type OwnBook } from './ownBookSupport';
+import { tokenLabels } from '../../src/ownSchema/tokenLabels';
+import type { ReadStatblock } from '../../src/scanJob/scanJobTypes';
+import { fiveEBook, textPages } from '../scanJob/textBooks';
+import { boxAround, openedBook, readerOver, type OwnBook } from './ownBookSupport';
 
 // The draft's autosave and the teacher time their writes on the window.
 beforeAll(() => {
@@ -50,6 +52,23 @@ describe('a box of the user\'s on a book read by its own print', () => {
     const rect: Rect = [x0 - 6, y0 - 3, x1 + 9, y1 + 4];
     const id = await box(own, upper, rect);
     expect(own.named(upper.name)).toMatchObject({ id, rect, boxed: true });
+  });
+});
+
+describe('a statblock boxed and read before', () => {
+  it('is read in the frame it was given then, not in what the box holds by now', async () => {
+    const { bytes, drawn } = await fiveEBook(0, 4);
+    const { pages } = await textPages(bytes);
+    const [first] = drawn;
+    if (!first) throw new Error('The book is empty.');
+    const [x0, y0, x1, y1] = rectOf(first);
+    const box = { id: 'boxed', parts: [{ page: first.page, rect: [x0, y0, x1, y1] as const }] };
+    const held = { id: 'boxed', parts: [{ page: first.page, rect: [x0, y0, x1, y0 + 60] as const }] };
+    const own = { name: 'Deep Dwellers', schema: null, pictured: false, labels: tokenLabels() };
+    const read = async (kept: readonly (typeof held)[]): Promise<ReadStatblock | undefined> => (await readerOver(pages).teach(pages, { version: 1, boxes: [box], answers: [], held: kept }, new AbortController().signal, null, undefined, own)).read.statblocks.find(({ of }) => of === 'boxed');
+    expect((await read([]))?.fields).toHaveProperty('languages');
+    const kept = await read([held]);
+    expect([kept?.rect, kept?.fields.name, kept?.fields.languages]).toEqual([held.parts[0]?.rect, first.name, undefined]);
   });
 });
 
