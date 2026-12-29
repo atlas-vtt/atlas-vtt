@@ -35,7 +35,8 @@ export function eyeOver(root: Container): Eye {
   const eye: Eye = {
     group,
     look: (renderer) => {
-      const [width, height] = renderer.renderTarget.rootRenderTarget.size;
+      // In the view's points, as its containers lie: `size` counts pixels, twice as many on a sharp screen.
+      const { width, height } = renderer.renderTarget.rootRenderTarget;
       const place = placeOf(root);
       const { x, y } = place.applyInverse({ x: width / 2, y: height / 2 });
       const reach = calm?.matches ? 0 : (Math.hypot(place.a, place.b) * 2) / Math.min(width, height);

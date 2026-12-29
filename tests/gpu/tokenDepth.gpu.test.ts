@@ -203,6 +203,23 @@ describe('a token drawn with depth', () => {
     wide.destroy(true);
   });
 
+  it('looks from the middle on a sharp screen too', async () => {
+    start();
+    await token('deep', look());
+    const main = reach(shownAt(600, 400));
+    const sharp = RenderTexture.create({ width: SIDE, height: SIDE, resolution: 2 });
+    renderer.render({ container: stage, target: sharp, clear: true, clearColor: [1, 1, 1, 1] });
+    const { pixels, width } = renderer.extract.pixels({ target: sharp, resolution: 2 });
+    let far = 0;
+    for (let dx = 0; dx < 190; dx++) {
+      const o = (800 * width + 2 * (600 + dx)) * 4;
+      if (isGreen([pixels[o]!, pixels[o + 1]!, pixels[o + 2]!])) far = dx;
+    }
+    expect(width).toBe(2 * SIDE);
+    expect(Math.abs(far - main)).toBeLessThanOrEqual(1);
+    sharp.destroy(true);
+  });
+
   it('stands over the map without a ring, and shows a hand-trimmed slice only where it was left', async () => {
     start();
     await token('bare', look({ ring: null, background: null }));
