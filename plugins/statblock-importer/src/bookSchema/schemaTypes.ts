@@ -33,6 +33,8 @@ export interface SchemaItem {
   readonly table?: string | undefined;
   /** Why the reading is not sure of it. */
   readonly doubt: string | null;
+  /** The user said what it is, so nothing doubts it. */
+  readonly sure?: boolean;
   /** Where its words stand, label and value, page by page. */
   readonly places: readonly PrintedPlace[];
 }
@@ -56,3 +58,22 @@ export interface TokenValue {
 
 /** A role the statblock prints nothing for is left out. */
 export type TokenValues = Readonly<Partial<Record<TokenRole, TokenValue>>>;
+
+/**
+ * What the user said of words on the page. It names a place and what it is, never a value to copy: each
+ * statblock set alike is read from its own print.
+ */
+export type SchemaCorrection =
+  | { readonly kind: 'name'; readonly at: PrintedPlace }
+  /** These words are a value of their own, under the words of `label` or the label typed. */
+  | { readonly kind: 'value'; readonly at: PrintedPlace; readonly label: PrintedPlace | string }
+  /** An entry starts with these words: its name. */
+  | { readonly kind: 'entry'; readonly at: PrintedPlace }
+  /** These words belong to what stands before them. */
+  | { readonly kind: 'joined'; readonly at: PrintedPlace }
+  /** What the token takes for the role; null where the book prints none. */
+  | { readonly kind: 'role'; readonly role: TokenRole; readonly at: PrintedPlace | null }
+  /** A value typed for this statblock alone, never carried to another. */
+  | { readonly kind: 'typed'; readonly property: string; readonly text: string };
+
+export interface FrameCorrection { readonly frame: number; readonly correction: SchemaCorrection }

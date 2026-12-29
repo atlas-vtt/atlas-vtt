@@ -11,7 +11,7 @@ import { isPairList, listItems } from './valueParts';
  */
 
 export interface Draft {
-  kind: 'value' | 'entry' | 'heading' | 'text';
+  kind: 'name' | 'value' | 'entry' | 'heading' | 'text';
   label: Word[];
   value: Word[];
   heading: string | null;
@@ -22,6 +22,10 @@ export interface Draft {
   readonly cells?: readonly { readonly column: readonly Word[]; readonly words: readonly Word[] }[];
   /** The labels of the printed table it is a cell or a line of. */
   readonly table?: string;
+  /** The label the user typed for a value the book prints none for. */
+  readonly typed?: string;
+  /** The user said what it is. */
+  readonly sure?: boolean;
   /** The look its label is set in. */
   readonly look?: string | undefined;
 }

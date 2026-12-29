@@ -66,13 +66,16 @@ export function keptBook(hash: string): KeptBook {
 
 const inside = (parts: readonly BoxPart[], page: number, x: number, y: number): boolean => parts.some(({ page: own, rect }) => own === page && x >= rect[0] && x <= rect[2] && y >= rect[1] && y <= rect[3]);
 
+export interface PrintedWord { readonly text: string; readonly page: number; readonly x0: number; readonly x1: number; readonly y0: number; readonly y1: number }
+
 /** The page's own words inside the frame, as the PDF gives them, by line; a gap wider than the text parts neighbours. */
-export function printedLines(raw: Cache['raw'], parts: readonly BoxPart[]): string[][] {
-  const lines: { text: string; x0: number; x1: number; y: number }[][] = [];
+export function printedWords(raw: Cache['raw'], parts: readonly BoxPart[]): PrintedWord[][] {
+  const lines: PrintedWord[][] = [];
   const seen = new Set<string>();
   for (const page of new Set(parts.map((part) => part.page))) for (const span of raw[page]?.spans ?? []) {
     if (span.invisible) continue;
-    const y = ((span.bbox[1] ?? 0) + (span.bbox[3] ?? 0)) / 2;
+    const [y0, y1] = [span.bbox[1] ?? 0, span.bbox[3] ?? 0];
+    const y = (y0 + y1) / 2;
     for (const match of span.text.matchAll(/\S+/g)) {
       const from = [...span.text.slice(0, match.index)].length;
       const x0 = span.xs[from]?.[0] ?? span.bbox[0] ?? 0;
@@ -81,9 +84,12 @@ export function printedLines(raw: Cache['raw'], parts: readonly BoxPart[]): stri
       if (!inside(parts, page, (x0 + x1) / 2, y) || seen.has(key)) continue;
       seen.add(key);
       const last = lines.at(-1)?.at(-1);
-      if (last && Math.abs(last.y - y) < 0.3 * span.size && x0 - last.x1 < 0.8 * span.size && x0 >= last.x0) lines.at(-1)?.push({ text: match[0], x0, x1, y });
-      else lines.push([{ text: match[0], x0, x1, y }]);
+      const word = { text: match[0], page, x0, x1, y0, y1 };
+      if (last && Math.abs((last.y0 + last.y1) / 2 - y) < 0.3 * span.size && x0 - last.x1 < 0.8 * span.size && x0 >= last.x0) lines.at(-1)?.push(word);
+      else lines.push([word]);
     }
   }
-  return lines.map((line) => line.map((word) => word.text));
+  return lines;
 }
+
+export const printedLines = (raw: Cache['raw'], parts: readonly BoxPart[]): string[][] => printedWords(raw, parts).map((line) => line.map((word) => word.text));

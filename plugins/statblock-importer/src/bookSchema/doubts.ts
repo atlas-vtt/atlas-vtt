@@ -35,6 +35,6 @@ export function withDoubts(blocks: readonly SchemaBlock[]): SchemaBlock[] {
   };
   return blocks.map(({ items }) => {
     const own = new Set(items.flatMap((item) => (item.label ? [keyOf(item.label)] : [])));
-    return { items: items.map((item, at) => (item.doubt === null ? { ...item, doubt: doubtOf(item, items[at + 1], own) } : item)) };
+    return { items: items.map((item, at) => (item.doubt === null && !item.sure ? { ...item, doubt: doubtOf(item, items[at + 1], own) } : item)) };
   });
 }

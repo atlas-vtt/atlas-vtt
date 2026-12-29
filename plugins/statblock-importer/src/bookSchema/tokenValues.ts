@@ -1,5 +1,5 @@
 import { keyOf } from './bookEvidence';
-import { oneNumber } from './numberText';
+import { oneNumber, openingNumber } from './numberText';
 import type { SchemaBlock, SchemaItem, TokenRole, TokenValue, TokenValues } from './schemaTypes';
 
 /**
@@ -20,38 +20,40 @@ const ROLES = Object.keys(ROLE_WORDS) as TokenRole[];
 const NUMBERED: ReadonlySet<TokenRole> = new Set(['hit-points', 'armour', 'initiative']);
 
 /** "HP 40(6)" under "HP (DS)", "armor (Head/Body)": a note in the label's bracket names no other thing. */
-const wordsOf = (label: string): string => keyOf(label.replace(/\([^)]*\)/g, ' '));
+export const labelWords = (label: string): string => keyOf(label.replace(/\([^)]*\)/g, ' '));
 
 export interface RoleChoice {
   /** Items under one of these labels hold the role, the first that a statblock has. */
   readonly labels: readonly string[];
   /** The user said which property it is, or that the book prints none. */
   readonly property?: string | null;
+  /** The user pointed at it: the number it opens with is meant, whatever stands behind it ("8+6"). */
+  readonly said?: boolean;
 }
 
 /** The labels that say the role, those most statblocks print first. */
 function choiceOf(role: TokenRole, blocks: readonly SchemaBlock[]): RoleChoice {
   const words = ROLE_WORDS[role];
   const seen = new Map<string, number>();
-  for (const { items } of blocks) for (const label of new Set(items.flatMap((item) => (item.label !== null && words.includes(wordsOf(item.label)) ? [wordsOf(item.label)] : [])))) seen.set(label, (seen.get(label) ?? 0) + 1);
+  for (const { items } of blocks) for (const label of new Set(items.flatMap((item) => (item.label !== null && words.includes(labelWords(item.label)) ? [labelWords(item.label)] : [])))) seen.set(label, (seen.get(label) ?? 0) + 1);
   return { labels: [...seen].sort((a, b) => b[1] - a[1] || words.indexOf(a[0]) - words.indexOf(b[0])).map(([label]) => label) };
 }
 
 function itemsFor(block: SchemaBlock, choice: RoleChoice): SchemaItem[] {
   if (choice.property !== undefined) return block.items.filter((item) => item.property === choice.property);
   for (const label of choice.labels) {
-    const own = block.items.filter((item) => item.label !== null && (item.kind === 'value' || item.kind === 'entry') && wordsOf(item.label) === label);
+    const own = block.items.filter((item) => item.label !== null && (item.kind === 'value' || item.kind === 'entry') && labelWords(item.label) === label);
     if (own.length > 0) return own;
   }
   return [];
 }
 
-function valueFor(role: TokenRole, items: readonly SchemaItem[]): TokenValue | null {
+function valueFor(role: TokenRole, items: readonly SchemaItem[], said: boolean): TokenValue | null {
   const [item] = items;
   if (!item) return null;
   const at = { label: item.label, property: item.property, places: item.places };
   if (!NUMBERED.has(role)) return { ...at, value: item.value || null, doubt: item.doubt };
-  const numbers = new Set(items.map((each) => oneNumber(each.value)));
+  const numbers = new Set(items.map((each) => (said ? openingNumber(each.value) : oneNumber(each.value))));
   const [value = null] = numbers;
   if (value === null || numbers.size > 1) return { ...at, value: null, doubt: numbers.size > 1 ? 'printed more than once' : 'no single number' };
   return item.doubt === null ? { ...at, value, doubt: null } : { ...at, value: null, doubt: item.doubt };
@@ -60,7 +62,7 @@ function valueFor(role: TokenRole, items: readonly SchemaItem[]): TokenValue | n
 export function tokensOf(blocks: readonly SchemaBlock[], chosen: Readonly<Partial<Record<TokenRole, RoleChoice>>> = {}): TokenValues[] {
   const choices = ROLES.map((role) => ({ role, choice: chosen[role] ?? choiceOf(role, blocks) }));
   return blocks.map((block) => Object.fromEntries(choices.flatMap(({ role, choice }) => {
-    const value = choice.property === null ? null : valueFor(role, itemsFor(block, choice));
+    const value = choice.property === null ? null : valueFor(role, itemsFor(block, choice), choice.said === true);
     return value ? [[role, value]] : [];
   })));
 }

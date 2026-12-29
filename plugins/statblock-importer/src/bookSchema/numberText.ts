@@ -12,6 +12,9 @@ export const numberOf = (text: string): number => Number(text.replace(/[\u2212\u
 
 const withoutBrackets = (text: string): string => text.replace(/\([^()]*\)|\[[^[\]]*\]/g, ' ');
 
+/** The number or dice a value opens with, whatever follows. */
+export const openingNumber = (text: string): string | null => /^[+\u2212\u2013-]?(?:\d*d\d+|\d+)/i.exec(text.trim())?.[0] ?? null;
+
 /**
  * The one number or dice a value says: what it opens with, where nothing outside its brackets is a number
  * too ("13 (3d8)", "17 natural", "3, immune to fire"); null for "16 with a shield, else 14", "8/12", "as leather".

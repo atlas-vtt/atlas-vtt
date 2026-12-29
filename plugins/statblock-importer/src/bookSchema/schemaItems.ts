@@ -21,10 +21,11 @@ export interface ItemFacts {
   readonly table?: string | undefined;
   readonly parts?: SchemaItem['parts'];
   readonly words: readonly Word[];
+  readonly sure?: boolean | undefined;
 }
 
-export function itemOf({ kind, property, label = null, value, heading = null, doubt = null, table, parts = [], words }: ItemFacts): SchemaItem {
-  return { kind, property, label, value, parts, heading, ...(table === undefined ? {} : { table }), doubt, places: placesOf(words) };
+export function itemOf({ kind, property, label = null, value, heading = null, doubt = null, table, parts = [], words, sure }: ItemFacts): SchemaItem {
+  return { kind, property, label, value, parts, heading, ...(table === undefined ? {} : { table }), doubt: sure ? null : doubt, places: placesOf(words), ...(sure ? { sure } : {}) };
 }
 
 const closedByStop = (label: readonly Word[]): boolean => /\.$/.test(textOf(label));
@@ -58,6 +59,12 @@ function settled(drafts: readonly Draft[]): Draft[] {
   return out;
 }
 
+/** A number in a list, or a mark, before the name is no part of it. */
+function nameItem({ value: words, sure }: Draft): SchemaItem {
+  const value = textOf(words).replace(/^(\d+\s*[.)]|[\u2022*])\s*(?=\p{L})/u, '');
+  return { ...itemOf({ kind: 'name', property: 'name', value, words, doubt: words.length === 0 ? 'no name' : null }), ...(sure ? { sure } : {}) };
+}
+
 export function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels): SchemaItem[] {
   let anchor = 'name';
   let nth = 0;
@@ -68,9 +75,11 @@ export function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLab
   };
   const placed = (): string => `text:${anchor}:${nth++}`;
   return settled(given).map((draft) => {
-    const label = draft.label.length > 0 ? clean(textOf(draft.label)).replace(/\s*[.:]$/, '') : null;
+    if (draft.kind === 'name') return nameItem(draft);
+    const printed = draft.label.length > 0 ? clean(textOf(draft.label)).replace(/\s*[.:]$/, '') : null;
+    const label = draft.typed ?? printed;
     const value = clean(textOf(draft.value));
-    const facts = { label, value, heading: draft.heading, words: [...draft.label, ...draft.value], table: draft.table };
+    const facts = { sure: draft.sure, label, value, heading: draft.heading, words: [...draft.label, ...draft.value], table: draft.table };
     if (draft.kind === 'heading' && draft.table !== undefined) return itemOf({ ...facts, kind: 'heading', property: settle(`columns:${draft.table}`), heading: null });
     if (draft.kind === 'heading') return itemOf({ ...facts, kind: 'heading', property: settle(`heading:${keyOf(value)}`), label: null, heading: null });
     if (label === null) return itemOf({ ...facts, kind: 'text', property: placed() });

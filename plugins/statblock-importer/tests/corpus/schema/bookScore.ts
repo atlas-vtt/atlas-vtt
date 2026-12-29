@@ -101,7 +101,7 @@ function fromBlocks(blocks: readonly SchemaBlock[], own: readonly TokenValues[] 
   return written.map((statblock, at) => ({ statblock, tokens: tokens[at] ?? {} }));
 }
 
-const fromRead = ({ blocks, tokens }: SchemaRead): Written[] => fromBlocks(blocks, tokens);
+export const fromRead = ({ blocks, tokens }: SchemaRead): Written[] => fromBlocks(blocks, tokens);
 
 function fromToday(book: KeptBook, frames: readonly KeptFrame[]): Written[] {
   if (!book.template) return [];
@@ -150,12 +150,17 @@ function noteWrong(score: BookScore, truth: UnknownStatblock, results: readonly 
   }
 }
 
+/** Today's reader names a value by its template's key, so its label is right by definition where the key is. */
+function labelsFor(book: KeptBook, written: readonly (Written | undefined)[]): KeptBook['labels'] {
+  const today = written.some((each) => each?.statblock.template.id === book.template?.id);
+  return today ? Object.fromEntries(Object.keys(book.labels).map((key) => [key, [key]])) : book.labels;
+}
+
 /** `written[at]` answers `truths[at]`; a truth with none has every value wrong. */
 export function scoreBook(book: KeptBook, frames: readonly (Frame | undefined)[], written: readonly (Written | undefined)[]): BookScore {
   const score = emptyScore(book.hash);
   const keysOfTruth = new Map<string, Map<string, number>>();
-  const today = written.some((each) => each?.statblock.template.fields.some((field) => field.key !== 'name' && field.label === field.key && field.key === 'hp')) && written.every((each) => !each || each.statblock.template.id === book.template?.id);
-  const labels = today ? Object.fromEntries(Object.keys(book.labels).map((key) => [key, [key]])) : book.labels;
+  const labels = labelsFor(book, written);
   book.truths.forEach((truth, at) => {
     const own = written[at];
     const cells = own ? cellsOf(own.statblock) : [];

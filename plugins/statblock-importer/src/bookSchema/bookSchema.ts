@@ -1,14 +1,16 @@
 import type { BookLine } from '../detect/detectTypes';
 import type { BoxPart } from '../textReader/teach/boxes/boxTypes';
-import { evidenceOf, textOf } from './bookEvidence';
+import { evidenceOf } from './bookEvidence';
+import { corrected } from './corrections/applyCorrections';
+import { chosenRoles, withTyped } from './corrections/saidValues';
 import { withDoubts } from './doubts';
 import { flowsOf } from './frameColumns';
 import { wordsIn } from './frameFit';
-import { namesOf, nameTails, withoutName, type NameAt } from './frameNames';
-import { frameRows, type GlyphsOf, type Row, type Word } from './frameWords';
+import { nameDrafts, namesOf, withoutName } from './frameNames';
+import { frameRows, type GlyphsOf, type Row } from './frameWords';
 import { draftsOf, withoutTails } from './readItems';
-import { itemOf, itemsOf, kindLabels } from './schemaItems';
-import type { SchemaBlock, SchemaItem, TokenValues } from './schemaTypes';
+import { itemsOf, kindLabels } from './schemaItems';
+import type { FrameCorrection, SchemaBlock, SchemaItem, TokenValues } from './schemaTypes';
 import { tokensOf } from './tokenValues';
 import { shapeOf, valueParts, type PropertyShape } from './valueParts';
 
@@ -18,6 +20,8 @@ export interface SchemaRead {
   readonly blocks: readonly SchemaBlock[];
   /** Per statblock what a token takes from it. */
   readonly tokens: readonly TokenValues[];
+  /** Per correction, the statblocks it changed: the one it was made on and those set alike. */
+  readonly changed: readonly (readonly number[])[];
 }
 
 export interface SchemaFrame { readonly parts: readonly BoxPart[] }
@@ -36,27 +40,23 @@ function withoutLetterMarks(rows: readonly (readonly Row[])[]): Row[][] {
 }
 
 
-function nameItems(name: NameAt | null, cut: (name: NameAt) => { name: Word[]; tails: Word[][] }): SchemaItem[] {
-  if (!name) return [];
-  const { name: words, tails } = cut(name);
-  // A number in a list, or a mark, before the name is no part of it.
-  const spelled = textOf(words).replace(/^(\d+\s*[.)]|[\u2022*])\s*(?=\p{L})/u, '');
-  return [
-    itemOf({ kind: 'name', property: 'name', value: spelled, words, doubt: words.length === 0 ? 'no name' : null }),
-    ...tails.map((tail, index) => itemOf({ kind: 'text', property: `text:name:${index}`, value: textOf(tail), words: tail })),
-  ];
-}
-
-export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf): SchemaRead {
+/**
+ * Reads the statblocks of a book in their frames. The corrections are what the user said on the page; the whole book is
+ * read again with them, so taking one back is leaving it out.
+ */
+export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf, corrections: readonly FrameCorrection[] = []): SchemaRead {
   const flows = withoutLetterMarks(wordsIn(lines, frames, glyphs).map(frameRows)).map((rows) => flowsOf(rows));
   const names = namesOf(flows);
   const bodies = flows.map((own, at) => withoutName(own, names[at] ?? null));
   const evidence = evidenceOf(bodies);
-  const drafts = withoutTails(bodies.map((own) => draftsOf(own, evidence)));
+  const named = nameDrafts(names);
+  const read = withoutTails(bodies.map((own) => draftsOf(own, evidence))).map((own, at) => [...(named[at] ?? []), ...own]);
+  const { drafts, changed } = corrected(read, corrections);
   const labels = kindLabels(drafts);
-  const cut = nameTails(names);
-  const blocks = withDoubts(withParts(drafts.map((own, at) => [...nameItems(names[at] ?? null, cut), ...itemsOf(own, labels)])));
-  return { blocks, tokens: tokensOf(blocks) };
+  const typed = withTyped(drafts.map((own) => itemsOf(own, labels)), corrections);
+  const blocks = withDoubts(withParts(typed));
+  const { choices, changed: changedRoles } = chosenRoles(blocks, corrections);
+  return { blocks, tokens: tokensOf(blocks, choices), changed: changed.map((own, at) => (changedRoles[at] ?? []).concat(own)) };
 }
 
 function withParts(blocks: readonly (readonly SchemaItem[])[]): SchemaBlock[] {

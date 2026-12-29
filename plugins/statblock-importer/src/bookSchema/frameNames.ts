@@ -1,6 +1,7 @@
 import { evidenceOf, keyOf, lineText, linesOf, textOf } from './bookEvidence';
 import type { Flow } from './frameColumns';
 import { rowOf, type Word } from './frameWords';
+import type { Draft } from './readItems';
 
 /** The name of each statblock of a kind, found among the lines at the head of its frame, and the frame without it. */
 
@@ -98,8 +99,18 @@ export function withoutName(flows: readonly Flow[], name: NameAt | null): Flow[]
   });
 }
 
-/** A bracket after the name ("Wight (Medium undead) (450 XP)") where most names of the kind have one: lines of their own. */
-export function nameTails(names: readonly (NameAt | null)[]): (name: NameAt) => { name: Word[]; tails: Word[][] } {
+/** The name of each statblock as its first draft. A bracket after the name ("Wight (Medium undead) (450 XP)") where most names of the kind have one: lines of their own. */
+export function nameDrafts(names: readonly (NameAt | null)[]): Draft[][] {
+  const cut = nameTails(names);
+  const draft = (kind: 'name' | 'text', value: Word[]): Draft => ({ kind, label: [], value, heading: null, size: 0 });
+  return names.map((own) => {
+    if (!own) return [];
+    const { name, tails } = cut(own);
+    return [draft('name', name), ...tails.map((tail) => draft('text', tail))];
+  });
+}
+
+function nameTails(names: readonly (NameAt | null)[]): (name: NameAt) => { name: Word[]; tails: Word[][] } {
   const bracket = (words: readonly Word[]): number => words.findIndex((word, at) => at > 0 && word.text.startsWith('('));
   const usual = names.filter((name) => name && bracket(name.name) > 0).length >= 0.5 * names.length;
   return ({ name }) => {

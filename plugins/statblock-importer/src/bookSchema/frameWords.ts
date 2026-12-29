@@ -83,6 +83,8 @@ export function wordsOf(line: BookLine, glyphs: GlyphsOf): Word[] {
     }
     const last = open.at(-1);
     const apart = last !== undefined && (letter.x0 - last.x1 > WORD_GAP_EM * Math.min(last.size, letter.size) || letter.x1 < last.x0 || last.symbol !== letter.symbol || BULLETS.test(letter.text) || BULLETS.test(last.text)
+      // "Move:6": a colon ends a label, spaced or not.
+      || (last.text === ':' && /\p{L}/u.test(open.at(-2)?.text ?? ''))
       || (last.bold !== letter.bold && last.size === letter.size && /[\p{L}\p{N}]/u.test(letter.text) && !/\p{L}/u.test(last.text)));
     if (apart) close();
     open.push(letter);
