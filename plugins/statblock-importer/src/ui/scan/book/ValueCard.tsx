@@ -78,18 +78,18 @@ export function ValueCard({ statblock, valueKey: key, check, followUp, armed }: 
   };
   const asking = followUp === null && !typing;
 
-  // Enter answers Right while the card asks and no field has the keys.
+  // Enter answers Right while the card asks and no field has the keys: of this book alone, where another is open beside it.
   useEffect(() => {
-    const doc = root.current?.ownerDocument;
-    if (!asking || !doc) return undefined;
+    const book = root.current?.closest<HTMLElement>('.asi-book-shell');
+    if (!asking || !book) return undefined;
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
       if (event.key !== 'Enter' || target?.closest('input, textarea, [contenteditable="true"], button')) return;
       event.preventDefault();
       actions.right(statblock, key);
     };
-    doc.addEventListener('keydown', onKey);
-    return () => doc.removeEventListener('keydown', onKey);
+    book.addEventListener('keydown', onKey);
+    return () => book.removeEventListener('keydown', onKey);
   }, [asking, actions, statblock, key]);
 
   const point = t('fix.point');
