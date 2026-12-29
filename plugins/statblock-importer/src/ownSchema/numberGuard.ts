@@ -14,13 +14,15 @@ type Fields = Readonly<Record<string, FieldValue>>;
 
 const SIGN_BEFORE = new RegExp(`[${SIGNS.slice(0, -1)}\u00b1-]\\s*$`);
 
+const plainText = (value: FieldValue | undefined): string => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
+
 /** The numbers a value holds. One kept as a number shows no plus; its sheet says whether it has one. */
 function written(value: FieldValue | undefined): Written[] {
   if (value === undefined || value === null) return [];
   if (typeof value === 'number') return [{ number: String(value), bare: true }];
   if (Array.isArray(value)) return value.flatMap(written);
   // An entry reads as its name and its text, a sign at the end of the one before the number that opens the other.
-  if (typeof value === 'object') return 'desc' in value ? [...written(`${String(value.name ?? '')} ${String(value.desc ?? '')}`), ...Object.entries(value).flatMap(([key, each]) => (key === 'name' || key === 'desc' ? [] : written(each)))] : Object.values(value).flatMap(written);
+  if (typeof value === 'object') return 'desc' in value ? [...written(`${plainText(value.name)} ${plainText(value.desc)}`), ...Object.entries(value).flatMap(([key, each]) => (key === 'name' || key === 'desc' ? [] : written(each)))] : Object.values(value).flatMap(written);
   return numbersIn(String(value)).map((number) => ({ number, bare: false }));
 }
 
@@ -72,7 +74,7 @@ export interface Guarded {
 export function changedNumbers({ fields, items, tokens, words }: Guarded): string[] {
   const token = Object.entries(tokens).filter(([key, places]) => {
     const value = fields[key];
-    return value !== undefined && value !== null && !isPrinted(String(value), places, words);
+    return value !== undefined && value !== null && !isPrinted(plainText(value), places, words);
   }).map(([key]) => key);
   // Values cut from one item ("16 (+3)": a score and its modifier) hold its numbers together. A name's numbering is left out of it.
   const pieces = new Map<SchemaItem, string[]>();

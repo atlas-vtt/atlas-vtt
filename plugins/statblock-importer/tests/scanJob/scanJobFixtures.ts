@@ -43,7 +43,7 @@ export function storeOn(disk: ReturnType<typeof memoryAdapter> = memoryAdapter()
 /** A scanned book's summary: pages, none with visible text. */
 export function scanInfo(pages: number): PdfDocInfo {
   const book = info(pages);
-  return { ...book, textCoverage: { sampled: book.textCoverage.sampled, withText: [], kind: 'none' } };
+  return { ...book, textCoverage: { sampled: book.textCoverage.sampled, withText: [], kind: 'none', unlettered: [] } };
 }
 
 export interface FakeClient {

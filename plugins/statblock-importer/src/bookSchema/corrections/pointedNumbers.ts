@@ -1,3 +1,4 @@
+import { UNSURE_LETTERS } from '../doubts';
 import type { Draft } from '../drafts';
 import type { Word } from '../frameWords';
 import { keyOf, textOf } from '../printedLines';
@@ -129,7 +130,7 @@ function takenAt({ blocks, drafts, read }: Statblocks, frame: number, number: Wo
   if (!item) return null;
   const printed = printedAt(read[frame] ?? [], number, said ?? []);
   if (opensItem(item, drafts[frame]?.[at], number)) {
-    const doubt = said ? null : item.doubt;
+    const doubt = said || item.doubt === UNSURE_LETTERS ? null : item.doubt;
     return { value: doubt === null ? printed.value : null, label: item.label, property: item.property, doubt: doubt ?? printed.doubt, places: item.places };
   }
   const label = textOf(labelBeside(drafts[frame] ?? [], number).words);

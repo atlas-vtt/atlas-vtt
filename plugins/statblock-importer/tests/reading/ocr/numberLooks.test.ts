@@ -45,6 +45,8 @@ describe('the second look at a page\u2019s numbers', () => {
 
   it('marks dice and figures read as letters, and a short word the recogniser doubts itself', async () => {
     expect(await unsure(lineOf(word('d\u00e9', 100), word('do', 200)), reads(['d6', '6', '']))).toEqual(['d\u00e9']);
+    expect(await unsure(lineOf(word('Intellect', 0), word('I', 200)), reads(['1']))).toEqual(['I']);
+    expect(await unsure(lineOf(word('I', 0), word('am', 200)), reads(['1']))).toEqual([]);
     expect(await unsure(lineOf(word('NN', 100, 41), word('of', 200, 90)), reads([]))).toEqual(['NN']);
   });
 

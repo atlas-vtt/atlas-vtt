@@ -27,15 +27,11 @@ export interface ItemFacts {
   readonly sure?: boolean | undefined;
 }
 
-/** Letters read from the page's picture that are not certain stay doubtful whatever the user said the words are. */
-function misread(words: readonly Word[]): string | null {
-  const unsure = words.filter((word) => word.unsure);
-  if (unsure.length === 0) return null;
-  return unsure.some((word) => /\d/.test(word.text) || isSign(word.text)) ? 'a number may be misread' : 'a letter may be misread';
-}
+/** A number read from the page's picture that is not certain stays doubtful whatever the user said the words are. */
+const isDoubtedNumber = (word: Word): boolean => word.unsure === true && (/\d/.test(word.text) || isSign(word.text));
 
 export function itemOf({ kind, property, label = null, value, heading = null, doubt = null, table, parts = [], words, sure }: ItemFacts): SchemaItem {
-  return { kind, property, label, value, parts, heading, ...(table === undefined ? {} : { table }), doubt: misread(words) ?? (sure ? null : doubt), places: placesOf(words), // A dash alone in a cell is no sign of the next cell's number.
+  return { kind, property, label, value, parts, heading, ...(table === undefined ? {} : { table }), doubt: words.some(isDoubtedNumber) ? 'a number may be misread' : sure ? null : doubt, ...(words.some((word) => word.unsure) ? { unsureLetters: true } : {}), places: placesOf(words), // A dash alone in a cell is no sign of the next cell's number.
     numbers: cellsOf(words).flatMap((cell) => numbersIn(textOf(cell))), ...(sure ? { sure } : {}) };
 }
 

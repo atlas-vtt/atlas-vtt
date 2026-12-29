@@ -1,4 +1,5 @@
 import { keyOf } from './printedLines';
+import { UNSURE_LETTERS } from './doubts';
 import { onlyNumber } from './numberText';
 import { openingNumber, SIGN_UNCLEAR } from './printedNumber';
 import type { SchemaBlock, SchemaItem, TokenRole, TokenValue, TokenValues } from './schemaTypes';
@@ -75,11 +76,12 @@ export function valueFor(role: TokenRole, items: readonly SchemaItem[], said = f
   if (!item) return null;
   const at = { label: item.label, property: item.property, places: item.places };
   if (!NUMBERED.has(role)) return { ...at, value: item.value || null, doubt: item.doubt };
+  const doubt = item.doubt === UNSURE_LETTERS ? null : item.doubt;
   const read = items.map((each) => (said ? openingNumber : onlyNumber)(each.value, each.label ?? ''));
   const numbers = new Set(read.map((each) => each.value));
   const [value = null] = numbers;
   if (value === null || numbers.size > 1) return { ...at, value: null, doubt: numbers.size > 1 ? 'printed more than once' : read[0]?.doubt ?? 'no single number' };
-  return item.doubt === null ? { ...at, value, doubt: null } : { ...at, value: null, doubt: item.doubt };
+  return doubt === null ? { ...at, value, doubt: null } : { ...at, value: null, doubt };
 }
 
 /** `pointed`: what the user said of a role, `null` that the book prints none; the labels of the `blocks` say the rest. */

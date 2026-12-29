@@ -125,4 +125,10 @@ describe('a kept PDF summary', () => {
     expect(parseKnownPdf(JSON.stringify({ version: 1, file: stamp, info: { ...BOOK, textCoverage: { kind: 'most' } } }), BOOK.sha256)).toBeNull();
     expect(parseKnownPdf('{', BOOK.sha256)).toBeNull();
   });
+
+  it('is looked at anew where it found no text before fonts that say none of their letters were told apart', () => {
+    const { unlettered: _, ...older } = BOOK.textCoverage;
+    expect(parseKnownPdf(JSON.stringify({ version: 1, file: stamp, info: { ...BOOK, textCoverage: older } }), BOOK.sha256)?.info.textCoverage.sampled).toEqual([]);
+    expect(parseKnownPdf(JSON.stringify({ version: 1, file: stamp, info: { ...BOOK, textCoverage: { ...older, withText: [0], kind: 'some' } } }), BOOK.sha256)?.info.textCoverage.sampled).toEqual(BOOK.textCoverage.sampled);
+  });
 });
