@@ -1,5 +1,5 @@
 import { Container, Texture, type TextureSource } from 'pixi.js';
-import { IRON_RING_ID, shownBuiltInRing } from '../../../tokenLooks/builtInRings';
+import { builtInRingRelief, IRON_RING_ID, shownBuiltInRing } from '../../../tokenLooks/builtInRings';
 import { layOutLook, type LaidPart, type LookBox, type LookClip, type LookLayout } from '../../../tokenLooks/lookLayout';
 import { lookSource } from '../../../tokenLooks/lookSource';
 import { tokenRingTint, UNTINTED_RING } from '../../../tokenLooks/ringTint';
@@ -168,9 +168,10 @@ export class TokenLookDrawing {
   }
 
   /** The ring drawn for `wanted`: its own while its picture is there, else the one shown before, the default ring, iron. */
-  private ringFor(wanted: ShownRing, hold: Hold, holdLoaded: Hold): { ring: ShownRing; picture: PictureHold | null } {
+  private ringFor(wanted: ShownRing, hold: Hold, holdLoaded: Hold, relief: PictureHold | null): { ring: ShownRing; picture: PictureHold | null } {
     const own = hold(wanted.picture);
-    if (own?.texture) return { ring: wanted, picture: own };
+    // Drawn with depth it comes with its form, or the light on it would turn once that arrives.
+    if (own?.texture && (!relief || relief.texture || relief.failed)) return { ring: wanted, picture: own };
     for (const ring of [this.shownRing, lookSource.defaultRing(), shownBuiltInRing(IRON_RING_ID)]) {
       const loaded = ring && ring !== wanted ? holdLoaded(ring.picture) : null;
       if (ring && loaded) return { ring, picture: loaded };
@@ -182,7 +183,8 @@ export class TokenLookDrawing {
     let look = input.look;
     let ringPicture: PictureHold | null = null;
     if (look.ring) {
-      const chosen = this.ringFor(look.ring, hold, holdLoaded);
+      const relief = look.depth ? builtInRingRelief(look.ring.id) : null;
+      const chosen = this.ringFor(look.ring, hold, holdLoaded, relief && holdOwn(relief.picture));
       ringPicture = chosen.picture;
       if (chosen.ring !== look.ring) look = { ...look, ring: chosen.ring };
       if (ringPicture) this.shownRing = chosen.ring;

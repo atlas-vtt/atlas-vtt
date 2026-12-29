@@ -1,12 +1,14 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineLight } from '../../src/app/pixi/lighting/engine/types';
 import { lightTokens } from '../../src/app/pixi/token-renderer/look/depth/sceneLights';
-import { heldPictureCount } from '../../src/app/pixi/token-renderer/look/lookPictures';
+import { heldPictureCount, holdPicture } from '../../src/app/pixi/token-renderer/look/lookPictures';
 import { BUILT_IN_RING_IDS, builtInRingPicture, builtInRingRelief, shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 import { depthLook, DepthView, type Pixels } from '../helpers/depthView';
 import { picture } from '../helpers/lookFixtures';
 
 /** The rings that come with Atlas in the light of lamps, by the form of each (`builtInRingRelief`). */
+
+vi.mock('../../src/app/pixi/token-renderer/look/lookPictures', { spy: true });
 
 const view = new DepthView();
 const lamp = (x: number, y: number): EngineLight => ({ key: 'lamp', x, y, bright: 900, dim: 1400, flame: 10, color: [1, 1, 1], intensity: 1, animation: 'none' });
@@ -40,7 +42,7 @@ const wear = async (id: string): Promise<Awaited<ReturnType<DepthView['token']>>
   const token = await view.token(id, depthLook({ ring: shownBuiltInRing(id)!, background: { kind: 'colour', colour: '#ffffff' }, over: null, art: { picture: { kind: 'vault', path: 'dot.png' }, scale: 1, x: 0, y: 0 } }), (pixel) => pixel(0, 0)[1] > 100 && pixel(0, 0)[0] < 90);
   expect(heldPictureCount()).toBeGreaterThan(before);
   // The form of the ring comes as a picture of its own.
-  await expect.poll(() => band(shine(500, 500), 45, ...OUTER) - band(shine(-500, -500), 45, ...OUTER), { timeout: 5000 }).toBeGreaterThan(20);
+  await expect.poll(() => band(shine(500, 500), 45, ...OUTER) - band(shine(-500, -500), 45, ...OUTER), { timeout: 5000 }).toBeGreaterThan(50);
   lightTokens(view.tokens, null);
   return token;
 };
@@ -84,6 +86,41 @@ describe.each(BUILT_IN_RING_IDS)('the ring %s in the light', (id) => {
     const turned = view.at(400, 400);
     expect(band(turned, 225, ...OUTER)).toBeGreaterThan(band(turned, 45, ...OUTER) * 1.2);
   });
+});
+
+it('never shows a ring in another light until its form has come', async () => {
+  const id = BUILT_IN_RING_IDS[1]!;
+  lightTokens(view.tokens, { lights: [lamp(500, 500)], ambient: 0 });
+  // Its form comes late, as from a slow disk.
+  const { holdPicture: load } = await vi.importActual<{ holdPicture: typeof holdPicture }>('../../src/app/pixi/token-renderer/look/lookPictures');
+  vi.mocked(holdPicture).mockImplementation((url) => {
+    const hold = load(url);
+    if (url !== builtInRingRelief(id)!.picture) return hold;
+    let late = false;
+    const settled = hold.settled.then(() => new Promise<void>((done) => { setTimeout(() => { late = true; done(); }, 400); }));
+    return { get texture() { return late ? hold.texture : null; }, get failed() { return hold.failed; }, settled, dyed: hold.dyed, release: hold.release };
+  });
+  const seen: number[] = [];
+  const look = depthLook({ ring: shownBuiltInRing(id)!, background: null, over: null, art: { picture: { kind: 'vault', path: 'dot.png' }, scale: 1, x: 0, y: 0 } });
+  await view.token('new', look, (pixel) => {
+    const [near, far] = [band(pixel, 45, ...OUTER), band(pixel, 225, ...OUTER)];
+    // The page behind is white, also just within the slim ring on its lit side, where the wide one that stands in until it has loaded lies.
+    if (near < 235 && far < 235 && band(pixel, 225, 73, 76) > 235) seen.push(near - far);
+    return seen.length > 5;
+  });
+  vi.mocked(holdPicture).mockReset();
+  for (const lead of seen) expect(lead).toBeGreaterThan(40);
+});
+
+it('shows no wall on the side of a ring that is turned away', async () => {
+  const isRedAt = (pixel: Pixels, dx: number): boolean => { const [r, g, b] = pixel(dx, 0); return r > 200 && g < 60 && b < 60; };
+  const row = Array.from({ length: 390 }, (_, i) => i - 390);
+  await view.token('red', depthLook({ over: null, background: { kind: 'colour', colour: '#ffffff' }, art: { picture: { kind: 'vault', path: 'dot.png' }, scale: 0.4, x: 0, y: 0 } }), (shown) => row.some((dx) => isRedAt(shown, dx)), 3);
+  // Near the right edge of the view: along its middle row the left inner edge goes from the ring's red straight to the paper.
+  const pixel = view.at(1600, 540, { width: 1920, height: 1080 });
+  const edge = row.filter((dx) => isRedAt(pixel, dx)).at(-1)!;
+  const dark = Array.from({ length: 14 }, (_, i) => pixel(edge + 1 + i, 0)).filter(([r, g, b]) => r < 190 && r > g + 30 && r > b + 30);
+  expect(dark.length).toBeLessThanOrEqual(1);
 });
 
 it('knows the form of the rings that come with Atlas only', () => {

@@ -34,11 +34,11 @@ interface BuiltIn {
  * the two shown as Stone keep the `iron` they were first called.
  */
 const BUILT_IN: readonly BuiltIn[] = [
-  { id: IRON_RING_ID, name: 'appearance.tokenRingStone', picture: ironRingUrl, relief: ironReliefUrl, gloss: 0.4, opening: { x: 0, y: -0.048, radius: 0.715 } },
-  { id: SLIM_IRON_RING_ID, name: 'appearance.tokenRingStoneSlim', picture: slimIronRingUrl, relief: slimIronReliefUrl, gloss: 0.4, opening: { x: 0, y: 0, radius: 0.82 } },
-  { id: 'atlas:wood', name: 'appearance.tokenRingWalnut', picture: woodRingUrl, relief: woodReliefUrl, gloss: 0.26, opening: { x: 0, y: -0.048, radius: 0.715 } },
-  { id: 'atlas:wood-slim', name: 'appearance.tokenRingWalnutSlim', picture: slimWoodRingUrl, relief: slimWoodReliefUrl, gloss: 0.26, opening: { x: 0, y: -0.026, radius: 0.825 } },
-  { id: 'atlas:oak', name: 'appearance.tokenRingOak', picture: oakRingUrl, relief: oakReliefUrl, gloss: 0.34, opening: { x: 0, y: 0, radius: 0.82 } },
+  { id: IRON_RING_ID, name: 'appearance.tokenRingStone', picture: ironRingUrl, relief: ironReliefUrl, gloss: 0.15, opening: { x: 0, y: -0.048, radius: 0.715 } },
+  { id: SLIM_IRON_RING_ID, name: 'appearance.tokenRingStoneSlim', picture: slimIronRingUrl, relief: slimIronReliefUrl, gloss: 0.15, opening: { x: 0, y: 0, radius: 0.82 } },
+  { id: 'atlas:wood', name: 'appearance.tokenRingWalnut', picture: woodRingUrl, relief: woodReliefUrl, gloss: 0.18, opening: { x: 0, y: -0.048, radius: 0.715 } },
+  { id: 'atlas:wood-slim', name: 'appearance.tokenRingWalnutSlim', picture: slimWoodRingUrl, relief: slimWoodReliefUrl, gloss: 0.18, opening: { x: 0, y: -0.026, radius: 0.825 } },
+  { id: 'atlas:oak', name: 'appearance.tokenRingOak', picture: oakRingUrl, relief: oakReliefUrl, gloss: 0.3, opening: { x: 0, y: 0, radius: 0.82 } },
 ];
 
 const byId = new Map(BUILT_IN.map((ring) => [ring.id, ring]));
