@@ -36,7 +36,7 @@ function bodySize(flows: readonly Flow[]): number {
 }
 
 const styleOf = (words: readonly Word[]): string => {
-  const word = words.find((each) => /\p{L}/u.test(each.text));
+  const word = words.find((each) => /\p{L}/u.test(each.text)) ?? words[0];
   return word ? `${word.face}|${word.bold}|${word.italic}|${word.color}|${Math.round(word.size)}` : '';
 };
 

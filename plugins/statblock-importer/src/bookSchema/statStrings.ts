@@ -19,10 +19,15 @@ const BLANK = /^([\u2013\u2014-]|n\/a|none|nil|as)\b/i;
 
 /** The words cut at the commas and semicolons outside brackets. */
 function pieces(words: readonly Word[]): [number, number][] {
-  // "AC 13. Saves Int +6, Wis +3. HP 44": where stops part labelled values, a comma stays inside one.
+  // "AC 13. Saves Int +6, Wis +3. HP 44": where stops part labelled values, a comma stays inside one, unless every piece is a name and its number ("Grip d6, bite d8. HP 9").
   const stopped = cutAt(words, STOP);
-  if (stopped.filter(([from, to]) => /^\p{Lu}[\p{L} ]* [+\u2212\u2013-]?\d/u.test(textOf(words.slice(from, to)))).length >= 2) return stopped;
+  if (stopped.filter(([from, to]) => /^\p{Lu}[\p{L} ]* [+\u2212\u2013-]?d?\d/u.test(textOf(words.slice(from, to)))).length >= 2) return stopped.flatMap(([from, to]) => namesAndNumbers(words, from, to));
   return cutAt(words, MARK);
+}
+
+function namesAndNumbers(words: readonly Word[], from: number, to: number): [number, number][] {
+  const own = cutAt(words.slice(from, to), MARK).map(([start, end]): [number, number] => [from + start, from + end]);
+  return own.every(([start, end]) => /^\p{Lu}\p{L}* [+\u2212\u2013-]?(\d*d)?\d+[,;.]?$/u.test(textOf(words.slice(start, end)))) ? own : [[from, to]];
 }
 
 const STOP = /[;.]$/;
