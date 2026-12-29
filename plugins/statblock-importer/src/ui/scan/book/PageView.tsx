@@ -139,7 +139,7 @@ export function PageView({ page, width, height, scale, base, deferRenderMs = 0, 
       {viewer.mode === 'tokens' && draft.tokens.filter((token) => token.crop.page === page).map((token) => <TokenBox key={token.id} token={token} page={size} />)}
       <TeachOverlay page={page} size={size} />
       {drag && tool.kind === 'box' && <BoxPreview rect={rectFrom(drag.origin, drag.to, size)} page={size} />}
-      {drag && pointed && <PointPreview drag={rectFrom(drag.origin, drag.to, size)} pointed={pointed} text={chip} page={size} />}
+      {drag && pointed && <PointPreview drag={rectFrom(drag.origin, drag.to, size)} words={pointed.words} text={chip} page={size} />}
       {marks.overlay}
       <SquareDim rect={square} active={squareInSpread} page={size} />
       {cropping && <CropPreview rect={cropping} page={size} />}

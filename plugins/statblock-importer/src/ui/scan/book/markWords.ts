@@ -3,6 +3,7 @@ import type { PrintedPlace, SchemaCorrection } from '../../../bookSchema/schemaT
 import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
 import { boxesOf } from '../../../scanJob/book/ground';
 import { placesAt } from '../../../scanJob/fieldRegions';
+import type { DraggedWord } from '../../../textReader/teach/fixes/fixTypes';
 import { pointedWords, type PageWord } from './pointWords';
 
 /**
@@ -31,10 +32,31 @@ const linesOf = (words: readonly PageWord[]): Rect[] => [...Map.groupBy(words, (
   return box ? [box] : [];
 });
 
+/** From this gap on, in heights of the line, words of one line stand in columns of their own. */
+const COLUMN_GAP = 1.2;
+
+/**
+ * The words a drag over the statblock takes: as they are read, but without the pieces of its lines that stand in another
+ * column than the drag, where the page's own lines run across the columns.
+ */
+export function draggedOver(words: readonly PageWord[], page: number, statblock: DraftStatblock, drag: Rect): DraggedWord[] {
+  const taken = pointedWords(wordsInside(words, page, statblock), page, drag).words;
+  return [...Map.groupBy(taken, (word) => word.line).values()].flatMap((line) => {
+    const pieces: DraggedWord[][] = [];
+    for (const word of line) {
+      const last = pieces.at(-1)?.at(-1);
+      const apart = last === undefined || word.rect[0] - last.rect[2] > COLUMN_GAP * (word.rect[3] - word.rect[1]) || word.rect[0] < last.rect[0];
+      if (apart) pieces.push([word]);
+      else pieces.at(-1)?.push(word);
+    }
+    return pieces.filter((piece) => piece.some((word) => word.rect[0] < drag[2] && word.rect[2] > drag[0])).flat();
+  });
+}
+
 /** What a drag over the statblock marks; `null` where it touches none of its words. */
 export function markOver(words: readonly PageWord[], page: number, statblock: DraftStatblock, drag: Rect): Mark | null {
-  const taken = pointedWords(wordsInside(words, page, statblock), page, drag);
-  return taken.words.length === 0 ? null : { statblockId: statblock.id, page, rects: linesOf(taken.words) };
+  const rects = linesOf(draggedOver(words, page, statblock, drag));
+  return rects.length === 0 ? null : { statblockId: statblock.id, page, rects };
 }
 
 /** The words a line of the sheet was read from, on the first page in view that holds any; `null` where none does. */

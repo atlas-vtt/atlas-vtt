@@ -44,6 +44,12 @@ describe('words marked on the page', () => {
     expect(correctionFor('entry', mark, labelled, '')).toEqual({ kind: 'entry', at: { page: 1, rects: mark.rects } });
   });
 
+  it('are one column\u2019s alone where the lines of the page run across two', () => {
+    const across = [0, 1, 2].flatMap((line) => [50, 180].map((left, side): PageWord => ({ text: `${side}${line}`, line, rect: [left, 100 + 12 * line, left + 60, 110 + 12 * line] })));
+    expect(markOver(across, 1, statblock, [175, 98, 250, 140])?.rects).toEqual([[180, 100, 240, 110], [180, 112, 240, 122], [180, 124, 240, 134]]);
+    expect(markOver(across, 1, statblock, [45, 98, 250, 140])?.rects.map(([left, , right]) => [left, right])).toEqual([[50, 240], [50, 240], [50, 240]]);
+  });
+
   it('are none outside the statblock', () => {
     expect(markOver(words, 1, { ...statblock, rect: [40, 300, 300, 400] }, [50, 100, 200, 110])).toBeNull();
   });

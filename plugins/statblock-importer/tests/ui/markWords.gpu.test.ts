@@ -80,7 +80,7 @@ describe('a drag over the words of a statblock', () => {
       // It never lies over the words it asks about.
       expect(bar.top >= edges.top + y1 || bar.bottom <= edges.top + y0, JSON.stringify({ bar, y0, y1 })).toBe(true);
       const answers = [...sheet.querySelectorAll('.asi-mark-choice button')];
-      expect(answers).toHaveLength(4);
+      expect(answers).toHaveLength(5);
       for (const button of answers) {
         const box = button.getBoundingClientRect();
         expect(document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2)?.closest('button')).toBe(button);
