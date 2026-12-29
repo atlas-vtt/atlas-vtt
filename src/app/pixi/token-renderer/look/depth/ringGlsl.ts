@@ -133,4 +133,22 @@ vec4 ringAt(vec2 p) {
   }
   return ring;
 }
+
+/** The ring at vAt, tinted and shaded by any art that rises over it. */
+vec4 drawnRing() {
+  vec2 wallEnd = vAt + WALL * vLean;
+  if (any(lessThan(max(vAt, wallEnd), uRingBox.xy - pixel)) || any(greaterThan(min(vAt, wallEnd), uRingBox.xy + uRingBox.zw + pixel))) return vec4(0.0);
+  vec4 ring = ringAt(vAt);
+  ring.rgb *= uRingTint;
+  if (ring.a > 0.0 && uArc.y > 0.0) {
+    if (uReaching > 0.5) {
+      // A ring is dark enough by itself to swallow a shadow as faint as paper shows it.
+      vec3 left = lightLeft(vAt, 0.0, vec2(0.0, 1.0));
+      ring.rgb = inShade(ring.rgb, left * mix(vec3(1.0), sqrt(left), 0.6));
+    } else {
+      ring.rgb *= 1.0 - 0.4 * freed(vAt) * artAlpha(vAt, 0.03);
+    }
+  }
+  return ring;
+}
 `;

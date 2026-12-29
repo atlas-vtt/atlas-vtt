@@ -37,14 +37,7 @@ float artCast(vec2 g, float ground, vec3 lamp) {
     if (any(lessThan(max(g, far), mid - span)) || any(greaterThan(min(g, far), mid + span))) return 0.0;
   }
   // On the ring's top only art freed over the ring casts a shadow; skip rays whose whole segment lies past the arc.
-  if (uHas.x > 0.5 && ground > -0.005 && uArc.z < 0.5 && uArc.y < 359.0) {
-    float dg = dot(g, g), df = dot(far, far);
-    if (dg >= 1e-8 && df >= 1e-8) {
-      float cg = dot(g, vArcDir) * inversesqrt(dg);
-      float cf = dot(far, vArcDir) * inversesqrt(df);
-      if (cg <= vArcCos.y && cf <= vArcCos.y && (g.x * vArcDir.y - g.y * vArcDir.x) * (far.x * vArcDir.y - far.y * vArcDir.x) >= 0.0) return 0.0;
-    }
-  }
+  if (uHas.x > 0.5 && ground > -0.005 && uArc.z < 0.5 && uArc.y < 359.0 && segmentPastArc(g, far, vArcCos.y)) return 0.0;
   float z = uHas.x < 0.5 ? STAND * 0.8 : 0.5 * (LOW + HIGH);
   float rise = 0.0;
   vec2 q = g;
