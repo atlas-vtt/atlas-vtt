@@ -193,39 +193,53 @@ void main() {
   dy = dFdy(vAt);
   pixel = max(length(dx), length(dy));
 
-  // The place of the sheet this pixel sees: p = at - height(p) lean. The heights are smooth enough (RELIEF) that this always closes in on one.
-  vec2 p = vAt - heightAt(vAt) * vLean;
-  p = vAt - heightAt(p) * vLean;
-  p = vAt - heightAt(p) * vLean;
-  p = vAt - heightAt(p) * vLean;
+  float hole = openAt(vAt, pixel);
+  bool ringed = uHas.x > 0.5;
 
-  vec2 uv = within(uArtBox, p);
-  vec4 art = texture(uArt, uv) * inside(uv, pixel / uArtBox.zw);
-  // Shaped by each light by its share.
-  if (art.a > 0.0) {
-    vec3 lit = art.rgb * shapeAt(p, uv, vSun, 1.0) * uSunShare;
-    for (int i = 0; i < ${MAX_LAMPS}; i++) if (vLamps[i].w > 0.0) lit += inLamp(art, p, uv, vLamps[i].xyz, uHues[i].rgb) * vLamps[i].w;
-    art.rgb = clamp(art.rgb + lit, vec3(0.0), vec3(art.a));
+  // Only pixels whose parallax ray can reach uArtBox (and are not clipped outside the opening) can show art.
+  vec2 lo = vAt - max(LOW * vLean, HIGH * vLean);
+  vec2 hi = vAt - min(LOW * vLean, HIGH * vLean);
+  bool inArt = !(ringed && uArc.y == 0.0 && hole <= 0.0) && all(greaterThanEqual(hi, uArtBox.xy - pixel)) && all(lessThanEqual(lo, uArtBox.xy + uArtBox.zw + pixel));
+  vec2 p = vAt;
+  vec4 art = vec4(0.0);
+  if (inArt) {
+    if (dot(vLean, vLean) > 1e-8) {
+      // The place of the sheet this pixel sees: p = at - height(p) lean. The heights are smooth enough (RELIEF) that this always closes in on one.
+      p = vAt - heightAt(vAt) * vLean;
+      p = vAt - heightAt(p) * vLean;
+      p = vAt - heightAt(p) * vLean;
+      p = vAt - heightAt(p) * vLean;
+    }
+    vec2 uv = within(uArtBox, p);
+    if (all(greaterThanEqual(uv, -pixel / uArtBox.zw)) && all(lessThanEqual(uv, 1.0 + pixel / uArtBox.zw))) {
+      art = textureGrad(uArt, uv, dx / uArtBox.zw, dy / uArtBox.zw) * inside(uv, pixel / uArtBox.zw);
+      // Shaped by each light by its share.
+      if (art.a > 0.0) {
+        vec3 lit = uSunShare > 0.0 ? art.rgb * shapeAt(p, uv, vSun, 1.0) * uSunShare : vec3(0.0);
+        for (int i = 0; i < ${MAX_LAMPS}; i++) if (vLamps[i].w > 0.0) lit += inLamp(art, p, uv, vLamps[i].xyz, uHues[i].rgb) * vLamps[i].w;
+        art.rgb = clamp(art.rgb + lit, vec3(0.0), vec3(art.a));
+      }
+    }
   }
 
-  float hole = openAt(vAt, pixel);
-
-  bool ringed = uHas.x > 0.5;
   bool open = !ringed || length(vAt - uRim.xy) < uClear;
   // What the art over the ring, or all of it in the opening, leaves to be seen of what lies under it.
-  float above = slice(p);
+  float above = art.a > 0.0 ? slice(p) : 0.0;
   float seen = 1.0 - art.a * mix(hole, 1.0, above);
   vec4 ring = vec4(0.0);
   if (!open && above * art.a < 0.996) {
-    ring = ringAt(vAt);
-    ring.rgb *= uRingTint;
-    if (ring.a > 0.0 && uArc.y > 0.0) {
-      if (uReaching > 0.5) {
-        // A ring is dark enough by itself to swallow a shadow as faint as paper shows it.
-        vec3 left = lightLeft(vAt, 0.0, vec2(0.0, 1.0));
-        ring.rgb = inShade(ring.rgb, left * mix(vec3(1.0), sqrt(left), 0.6));
-      } else {
-        ring.rgb *= 1.0 - 0.4 * freed(vAt) * artAlpha(vAt, 0.03);
+    vec2 wallEnd = vAt + WALL * vLean;
+    if (all(greaterThanEqual(max(vAt, wallEnd), uRingBox.xy - pixel)) && all(lessThanEqual(min(vAt, wallEnd), uRingBox.xy + uRingBox.zw + pixel))) {
+      ring = ringAt(vAt);
+      ring.rgb *= uRingTint;
+      if (ring.a > 0.0 && uArc.y > 0.0) {
+        if (uReaching > 0.5) {
+          // A ring is dark enough by itself to swallow a shadow as faint as paper shows it.
+          vec3 left = lightLeft(vAt, 0.0, vec2(0.0, 1.0));
+          ring.rgb = inShade(ring.rgb, left * mix(vec3(1.0), sqrt(left), 0.6));
+        } else {
+          ring.rgb *= 1.0 - 0.4 * freed(vAt) * artAlpha(vAt, 0.03);
+        }
       }
     }
   }
@@ -238,7 +252,7 @@ void main() {
       vec2 deep = vAt - (ringed ? FLOOR : 0.0) * vLean;
       back = textureGrad(uBack, clamp(within(uBackBox, deep), 0.004, 0.996), dx / uBackBox.zw, dy / uBackBox.zw) * vec4(uBackTint, 1.0);
       if (uHas.z > 0.0) {
-        back.rgb /= max(texture(uPainted, clamp(within(uBackBox, deep), 0.0, 1.0)).r, 0.3);
+        back.rgb /= max(textureGrad(uPainted, clamp(within(uBackBox, deep), 0.0, 1.0), dx / uBackBox.zw, dy / uBackBox.zw).r, 0.3);
         back.rgb *= min(1.0, uHas.z * 1.02 / max(dot(back.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-3));
       }
       // Close under the art and in the corner of the wall hardly any light comes.
@@ -249,16 +263,18 @@ void main() {
     if (back.a * hole < 0.996) {
       // The map lies as deep as the ring is high.
       vec2 ground = vAt + (ringed ? WALL : 0.0) * vLean;
-      dark = 1.0 - dot(lightLeft(ground, GROUND, vec2(1.0, ringed && (uArc.y == 0.0 || uReaching < 0.5) ? 0.0 : 1.0)), vec3(0.30, 0.59, 0.11));
       // Out on the map more and more other light comes round the token, and what stands beside it hides less in its shade.
       // Art that moves cannot be blurred this wide: its box stands for it.
       vec2 beyond = max(abs(ground - uArtBox.xy - 0.5 * uArtBox.zw) - 0.5 * uArtBox.zw, 0.0);
       float figure = uMapped.x < 0.5 ? 1.0 - smoothstep(0.0, 0.45, length(beyond)) : artAlpha(ground, 0.2);
       // Thin parts that reach past the ring cover little of what is around them, and throw a shadow all the same: near the ring, not on the next token.
       float near = smoothstep(0.0, 0.15, figure);
-      if (ringed) near = max(max(near, smoothstep(0.0, 0.3, ringAlpha(ground, 0.2))), smoothstep(0.0, 0.02, figure) * (1.0 - smoothstep(1.12, 1.34, length(ground))));
-      dark *= near;
-      if (ringed) dark = max(dark, 0.36 * ringAlpha(ground, 0.025));
+      float ringNear = ringed ? ringAlpha(ground, 0.2) : 0.0;
+      if (ringed) near = max(max(near, smoothstep(0.0, 0.3, ringNear)), smoothstep(0.0, 0.02, figure) * (1.0 - smoothstep(1.12, 1.34, length(ground))));
+      if (near > 0.001) {
+        dark = (1.0 - dot(lightLeft(ground, GROUND, vec2(1.0, ringed && (uArc.y == 0.0 || uReaching < 0.5) ? 0.0 : 1.0)), vec3(0.30, 0.59, 0.11))) * near;
+      }
+      if (ringed && (uMapped.y < 0.5 || ringNear > 0.0)) dark = max(dark, 0.36 * ringAlpha(ground, 0.025));
     }
     below = over(back * hole, vec4(0.0, 0.0, 0.0, dark));
   }
@@ -267,12 +283,18 @@ void main() {
     finalColor = over(art, below) * uColor;
     return;
   }
+  if (art.a <= 0.0) {
+    finalColor = over(ring, below) * uColor;
+    return;
+  }
 
   // Two whole pictures, the art under the ring and the art over it, and the slice says how much of each: laid over each other they would double the art's soft edges.
   vec4 sunk = art * hole;
   // The ring keeps the light from what lies deeper than its top.
-  float z = heightAt(p);
-  float sunkBy = (1.0 - freed(p)) * clamp(-z / 0.04, 0.0, 1.0);
-  if (sunkBy > 0.0) sunk.rgb *= mix(vec3(1.0), lightLeft(p, min(z, -0.02), vec2(1.0, 0.0)), sunkBy);
+  if (sunk.a > 0.0 && above < 0.996 && ring.a < 0.996) {
+    float z = heightAt(p);
+    float sunkBy = (1.0 - freed(p)) * clamp(-z / 0.04, 0.0, 1.0);
+    if (sunkBy > 0.0) sunk.rgb *= mix(vec3(1.0), lightLeft(p, min(z, -0.02), vec2(1.0, 0.0)), sunkBy);
+  }
   finalColor = mix(over(ring, over(sunk, below)), over(art, over(ring, below)), above) * uColor;
 }`;

@@ -16,6 +16,7 @@ float toneAt(vec2 uv, float soft) { return dot(textureLod(uArt, uv, uLod.x + max
 float mapped(sampler2D maps, vec4 box, vec2 p, float wide) {
   float side = max(box.z, box.w);
   vec2 uv = (p - box.xy - 0.5 * box.zw) / (side * ${(1 + 2 * SHADE_PAD).toFixed(4)}) + 0.5;
+  if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0) return 0.0;
   vec2 e = smoothstep(0.0, 0.04, uv) * smoothstep(0.0, 0.04, 1.0 - uv);
   vec4 blurs = textureLod(maps, uv, 0.0);
   float level = clamp(log(wide / side * ${(1 / SHADE_WIDTHS.least).toFixed(4)}) * ${(1 / Math.log(SHADE_WIDTHS.step)).toFixed(4)}, 0.0, 3.0);

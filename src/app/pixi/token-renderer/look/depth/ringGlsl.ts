@@ -115,6 +115,7 @@ vec4 ringAt(vec2 p) {
     // Slices lie in one another's shade, not on top of one another: a ring one can see through keeps its clearness.
     float more = max(0.0, textureGrad(uRing, at, rx, ry).a * inside(at, edge) * shown - ring.a);
     ring += vec4(wall * mix(uRelieved.x > 0.5 ? 0.9 : 0.72, 0.36, down), 1.0) * more;
+    if (ring.a >= shown - 0.004) break;
   }
   return ring;
 }

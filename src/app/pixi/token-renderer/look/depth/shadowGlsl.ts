@@ -28,6 +28,12 @@ float freedAbout(vec2 p, float wide) {
 
 /** How much of \`lamp\` (its height last) the art keeps from the place \`g\` that lies \`ground\` high. */
 float artCast(vec2 g, float ground, vec3 lamp) {
+  if (uMapped.x > 0.5) {
+    float span = max(uArtBox.z, uArtBox.w) * 0.8;
+    vec2 mid = uArtBox.xy + 0.5 * uArtBox.zw;
+    vec2 far = g + (lamp.xy - g) * clamp((HIGH - ground) / (lamp.z - ground), 0.0, 0.8);
+    if (any(lessThan(max(g, far), mid - span)) || any(greaterThan(min(g, far), mid + span))) return 0.0;
+  }
   float z = uHas.x < 0.5 ? STAND * 0.8 : 0.5 * (LOW + HIGH);
   float rise = 0.0;
   vec2 q = g;
@@ -51,24 +57,33 @@ float artCast(vec2 g, float ground, vec3 lamp) {
 float ringCast(vec2 g, float ground, vec3 lamp) {
   if (uHas.x < 0.5 || ground > -0.005) return 0.0;
   vec2 way = (lamp.xy - g) * (-ground / (lamp.z - ground));
+  float wayLen = length(way);
+  if (uClear > 0.0) {
+    float pad = 4.5 * max(max(SHARPEST - SPREAD * ground, wayLen * 0.10), 0.045);
+    if (max(length(g - uRim.xy), length(g + way - uRim.xy)) < uRim.z - pad) return 0.0;
+  }
   float clear = 1.0;
   for (int i = 1; i <= 3; i++) {
     float up = float(i) / 3.0;
-    clear *= 1.0 - ringAlpha(g + way * up, max(SHARPEST - SPREAD * ground * up, length(way) * 0.10));
+    clear *= 1.0 - ringAlpha(g + way * up, max(SHARPEST - SPREAD * ground * up, wayLen * 0.10));
+    if (clear < 0.004) return 1.0;
   }
   return 1.0 - clear;
 }
 
 float shaded(vec2 g, float ground, vec3 lamp, vec2 by) {
   float ring = by.x > 0.0 ? by.x * ringCast(g, ground, lamp) : 0.0;
-  float art = by.y > 0.0 ? by.y * artCast(g, ground < FLOOR - 0.01 ? ${glsl(ART_GROUND)} : ground, lamp) : 0.0;
+  float art = by.y > 0.0 && ring < 0.996 ? by.y * artCast(g, ground < FLOOR - 0.01 ? ${glsl(ART_GROUND)} : ground, lamp) : 0.0;
   return 1.0 - (1.0 - ring) * (1.0 - art);
 }
 
 /** What the shadows of the ring and of the art (by how much each counts, \`by\`) leave of the light at \`g\`, \`ground\` high. */
 vec3 lightLeft(vec2 g, float ground, vec2 by) {
   vec3 left = vec3(1.0);
-  for (int i = 0; i < ${MAX_THROWN}; i++) if (vThrown[i].w > 0.0) left -= uTakes[i].rgb * shaded(g, ground, vThrown[i].xyz, by);
+  for (int i = 0; i < ${MAX_THROWN}; i++) {
+    if (vThrown[i].w <= 0.0) break;
+    left -= uTakes[i].rgb * shaded(g, ground, vThrown[i].xyz, by);
+  }
   return max(left, 0.0);
 }
 
