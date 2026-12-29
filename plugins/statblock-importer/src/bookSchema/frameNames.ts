@@ -140,7 +140,11 @@ export function withoutName(flows: readonly Flow[], name: NameAt | null): Flow[]
     const rows = flow.rows.filter((_, row) => row < name.row || row >= name.row + name.rows);
     const before = rows.filter((row) => row.y0 < (name.name[0]?.y0 ?? 0));
     const beside = [...name.label, ...name.rest];
-    const line = beside.length > 0 ? [rowOf(flow.rows[0]?.part ?? 0, beside)] : [];
+    // A name whose bracket closes on the next line has words of both beside it: each stays in its line.
+    const line = flow.rows.slice(name.row, name.row + name.rows).flatMap((row) => {
+      const own = row.words.filter((word) => beside.includes(word));
+      return own.length > 0 ? [rowOf(row.part, own)] : [];
+    });
     const after = rows.slice(before.length);
     // What runs on behind the name goes on in the next line.
     const runsOn = line.length > 0 && name.label.length === 0 && [name.rest, name.rest.slice(-1)].some((own) => styleOf(own) === styleOf(after[0]?.words ?? []));
