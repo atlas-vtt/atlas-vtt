@@ -47,6 +47,26 @@ function firefoxLikeParam(): { param: SoundParam; events: RecordedEvent[] } {
   return { param, events };
 }
 
+/** Sample the scheduled ramps after cancellations, including the frame before a reversal. */
+function gainAt(events: RecordedEvent[], time: number): number {
+  let timeline: RecordedEvent[] = [];
+  for (const event of events) {
+    if (event.kind === 'cancel') timeline = timeline.filter((earlier) => earlier.time < event.time);
+    else timeline.push(event);
+  }
+  let value = 0;
+  let at = 0;
+  for (const event of timeline) {
+    if (event.time > time) {
+      if (event.kind === 'linear') return value + ((event.value ?? 0) - value) * (time - at) / (event.time - at);
+      break;
+    }
+    value = event.value ?? 0;
+    at = event.time;
+  }
+  return value;
+}
+
 function standardParam(): { param: SoundParam; events: RecordedEvent[] } {
   const events: RecordedEvent[] = [];
   const param: SoundParam = {
@@ -64,7 +84,7 @@ function standardParam(): { param: SoundParam; events: RecordedEvent[] } {
 describe('GainTrack', () => {
   it('uses setValueCurveAtTime and cancelAndHoldAtTime when supported', () => {
     const { param, events } = standardParam();
-    const track = new GainTrack(param, 0);
+    const track = new GainTrack(param, 0, { currentTime: 0 });
     track.fade(1, 0, 1);
     track.fade(0, 0.5, 1);
     expect(events.filter((event) => event.kind === 'curve')).toHaveLength(2);
@@ -74,7 +94,7 @@ describe('GainTrack', () => {
 
   it('uses cancellable linear ramps when cancelAndHoldAtTime is missing, and interrupts mid-fade without throwing', () => {
     const { param, events } = firefoxLikeParam();
-    const track = new GainTrack(param, 0);
+    const track = new GainTrack(param, 0, { currentTime: 0 });
     track.fade(1, 0, 2);
     const midValue = track.valueAt(0.7);
     expect(midValue).toBeGreaterThan(0.1);
@@ -95,7 +115,7 @@ describe('GainTrack', () => {
 
   it('keeps start and end values exact on a piecewise linear fade', () => {
     const { param, events } = firefoxLikeParam();
-    const track = new GainTrack(param, 0);
+    const track = new GainTrack(param, 0, { currentTime: 0 });
     track.fade(1, 1, 0.5);
     const ramps = events.filter((event) => event.kind === 'linear');
     expect(ramps.length).toBeGreaterThanOrEqual(15);
@@ -103,5 +123,37 @@ describe('GainTrack', () => {
     expect(ramps[ramps.length - 1]?.time).toBeCloseTo(1.5, 6);
     expect(track.valueAt(1)).toBeCloseTo(0, 6);
     expect(track.valueAt(1.5)).toBeCloseTo(1, 6);
+  });
+
+  it('returns to a layer during its fade in before its scheduled fade out', () => {
+    const { param, events } = firefoxLikeParam();
+    const track = new GainTrack(param, 0, { currentTime: 0 });
+    track.join(0, 1, 0, 0.25, 0);
+    const before = gainAt(events, 0.15);
+    track.fade(0, 1.05, 0.25);
+    track.move(1, 0.15, 0.25);
+    expect(before).toBeCloseTo(0.648, 3);
+    expect(gainAt(events, 0.15)).toBeCloseTo(before, 6);
+    expect(gainAt(events, 0.15 - 1 / 48000)).toBeCloseTo(before, 3);
+  });
+
+  it('finishes the last ramp when reversing exactly at the end of a fade', () => {
+    const { param, events } = firefoxLikeParam();
+    const track = new GainTrack(param, 1, { currentTime: 0 });
+    track.fade(0, 0, 0.25);
+    track.fade(1, 0.25, 0.5);
+    expect(gainAt(events, 0.25 - 1 / 48000)).toBeLessThan(0.001);
+    expect(gainAt(events, 0.25)).toBe(0);
+  });
+
+  it('keeps the incoming ramp when two changes land on the same frame', () => {
+    const { param, events } = firefoxLikeParam();
+    const track = new GainTrack(param, 0, { currentTime: 0 });
+    track.fade(1, 0, 1);
+    const before = gainAt(events, 0.52 - 1 / 48000);
+    track.fade(0, 0.52, 0.5);
+    track.move(0, 0.52, 0.1);
+    expect(gainAt(events, 0.52 - 1 / 48000)).toBeCloseTo(before, 6);
+    expect(gainAt(events, 0.52)).toBeCloseTo(0.52938, 5);
   });
 });

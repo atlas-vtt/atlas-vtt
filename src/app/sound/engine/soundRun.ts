@@ -82,7 +82,7 @@ abstract class RunBase implements SoundRun {
     this.replacing = notBefore > Math.ceil(deps.context.currentTime * deps.context.sampleRate);
     this.ratio = deps.context.sampleRate / SOUND_RATE;
     this.node = deps.context.createGain();
-    this.gain = new GainTrack(this.node.gain, soundGain);
+    this.gain = new GainTrack(this.node.gain, soundGain, deps.context);
     this.node.connect(deps.output);
   }
 

@@ -1,4 +1,4 @@
-import type { SoundParam } from './audioNodes';
+import type { SoundContext, SoundParam } from './audioNodes';
 import { fadeInGain, fadeOutGain } from './soundMath';
 
 /** A fader's time constant where no fade length is given. */
@@ -31,10 +31,13 @@ function fadeCurve(from: number, to: number, seconds: number, fromProgress = 0):
  */
 export class GainTrack {
   private motion: Motion;
+  /** A change sent ahead of time can be superseded while the preceding fade is still audible. */
+  private pending: { at: number; before: Motion }[] = [];
 
   constructor(
     private readonly param: SoundParam,
     initial: number,
+    private readonly clock: Pick<SoundContext, 'currentTime'>,
   ) {
     param.value = initial;
     this.motion = { kind: 'still', value: initial };
@@ -48,8 +51,12 @@ export class GainTrack {
     return motion.values[motion.values.length - 1] ?? 0;
   }
 
+  private motionAt(time: number): Motion {
+    return this.pending.find((hold) => time <= hold.at)?.before ?? this.motion;
+  }
+
   valueAt(time: number): number {
-    const motion = this.motion;
+    const motion = this.motionAt(time);
     if (motion.kind === 'still') return motion.value;
     if (motion.kind === 'target') {
       return time <= motion.at ? motion.from : motion.to + (motion.from - motion.to) * Math.exp(-(time - motion.at) / motion.constant);
@@ -74,6 +81,7 @@ export class GainTrack {
     const values = fadeCurve(from, to, seconds, progress);
     const first = values[0] ?? 0;
     this.param.cancelScheduledValues(at);
+    this.pending.length = 0;
     this.param.setValueAtTime(first, at);
     this.curve(values, first, at, seconds);
   }
@@ -96,7 +104,7 @@ export class GainTrack {
       // Without `cancelAndHoldAtTime` (Firefox), a running `setValueCurveAtTime` cannot be cancelled and rejects later events.
       const last = values.length - 1;
       this.param.setValueAtTime(values[0] ?? before, start);
-      for (let i = 1; i <= last; i++) this.param.linearRampToValueAtTime(values[i] ?? before, start + (length * i) / last);
+      for (let i = 1; i <= last; i++) this.param.linearRampToValueAtTime(values[i] ?? before, start + length * (i / last));
     }
     this.motion = { kind: 'curve', values, at: start, seconds: length, before };
   }
@@ -107,9 +115,14 @@ export class GainTrack {
     if (this.param.cancelAndHoldAtTime) {
       this.param.cancelAndHoldAtTime(at);
     } else {
+      const before = this.motionAt(at);
+      const now = this.clock.currentTime;
+      this.pending = this.pending.filter((hold) => hold.at >= now && hold.at < at);
+      this.pending.push({ at, before });
       this.param.cancelScheduledValues(at);
-      const midCurve = this.motion.kind === 'curve' && at > this.motion.at && at < this.motion.at + this.motion.seconds;
-      if (midCurve && this.param.linearRampToValueAtTime) this.param.linearRampToValueAtTime(value, at);
+      // Cancellation removes the ramp ending at the hold itself, even on a second edit at that time.
+      const endsRamp = before.kind === 'curve' && at > before.at && at <= before.at + before.seconds;
+      if (endsRamp && this.param.linearRampToValueAtTime) this.param.linearRampToValueAtTime(value, at);
       else this.param.setValueAtTime(value, at);
     }
     return value;

@@ -48,7 +48,7 @@ export function wholeFileWindowDecode(context: SoundContext): WindowDecode {
     const file = await writer.finish(count).arrayBuffer();
     const buffer = await context.decodeAudioData(file);
     if (buffer.length === count) return buffer;
-    if (buffer.length < count || buffer.length > totalFrames - preSkip) {
+    if (buffer.length !== totalFrames - preSkip) {
       throw new Error('A decoded window has the wrong length.');
     }
     return trimWindow(context, buffer, count);

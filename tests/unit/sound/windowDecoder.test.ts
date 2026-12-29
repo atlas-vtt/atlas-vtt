@@ -97,6 +97,12 @@ describe('wholeFileWindowDecode', () => {
     expect(created[0]?.channels[1]?.[count - 1]).toBeCloseTo(raw.channels[1]?.[count - 1] ?? 0, 6);
   });
 
+  it('rejects a partial excess that could be a decoder rounding pre-skip down to a packet', async () => {
+    const count = 240_000;
+    const { context } = decoderContext(() => sampleBuffer(2, count + 312));
+    await expect(wholeFileWindowDecode(context)(head, packets, 96_000 + 312, count)).rejects.toThrow('wrong length');
+  });
+
   it('rejects a decoded buffer shorter than requested', async () => {
     const count = 240_000;
     const fromGranule = 96_000 + 312;
