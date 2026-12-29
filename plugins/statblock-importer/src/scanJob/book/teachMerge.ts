@@ -5,7 +5,7 @@ import { steadyRandom } from '../../ownSchema/stableTemplates';
 import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import { TEMPLATE_KEY } from '../noteText';
 import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
-import { readPlaces, type BookDraft, type DraftStatblock } from './bookDraft';
+import { asDrafted, readPlaces, type BookDraft, type DraftStatblock } from './bookDraft';
 import { valueAt } from './doubts';
 import { bookOrder } from './draftOrder';
 import { editedOver } from './editedOver';
@@ -74,7 +74,8 @@ export function readAs(was: DraftStatblock, now: ReadStatblock, own: boolean, te
 }
 
 /** The statblocks of the draft with `read` laid over them, in the order of the book; `templateOf`: the template each names. */
-function laidOver(draft: BookDraft, read: readonly ReadStatblock[], templateOf: (now: ReadStatblock, was: DraftStatblock | null) => string | null, pins: readonly Pin[] = []): DraftStatblock[] {
+function laidOver(draft: BookDraft, found: readonly ReadStatblock[], templateOf: (now: ReadStatblock, was: DraftStatblock | null) => string | null, pins: readonly Pin[] = []): DraftStatblock[] {
+  const read = found.map(asDrafted);
   const own = new Set(draft.statblocks.filter((statblock) => worked(statblock, draft)));
   const pairs = paired(draft.statblocks, read);
   const readOf = new Map([...pairs].map(([now, was]) => [was, now]));

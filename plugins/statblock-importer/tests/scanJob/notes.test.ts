@@ -54,6 +54,11 @@ describe('a statblock note', () => {
     expect(properties).toEqual({ statblock: true, 'atlas-template': 'ships-k7m2qa', name: 'Ghost', ac: 0, stats: [10, null, 12, null, null, 8], traits: [{ name: 'Keen', desc: 'It sees.' }] });
   });
 
+  it('writes the name as the sheet draws it, the user\u2019s own Markdown too', () => {
+    expect(noteProperties({ name: '*Old* \\[one\\]' }, '*Old* [one]', FIVE_E).name).toBe('*Old* \\[one\\]');
+    expect(noteProperties({}, 'Rat [young]', FIVE_E).name).toBe('Rat \\[young\\]');
+  });
+
   it('names its picture by its vault path right after the name, over any picture among the values', () => {
     const properties = noteProperties({ ac: 12, image: 'elsewhere.png' }, 'Rat', FIVE_E, 'Bestiary/art/Rat.png');
     expect(Object.entries(properties).slice(2)).toEqual([['name', 'Rat'], ['image', 'Bestiary/art/Rat.png'], ['ac', 12]]);

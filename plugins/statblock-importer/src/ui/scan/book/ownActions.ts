@@ -7,6 +7,7 @@ import { overlapArea } from '../../../geometry/rect';
 import type { Said } from '../../../ownSchema/bookCorrection';
 import { roleOfKey, TOKEN_FIELDS } from '../../../ownSchema/tokenFields';
 import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
+import { valueAsMarkdown } from '../../../scanJob/bookText';
 import { flagsOn, shownDoubts, valueAt } from '../../../scanJob/book/doubts';
 import type { DraftAction } from '../../../scanJob/book/draftReducer';
 import { changedKeys, sameValue } from '../../../scanJob/book/fieldChanges';
@@ -92,7 +93,7 @@ export function ownActions(work: BookWork, dispatch: React.Dispatch<ViewerAction
     said,
     right,
     empty: (statblock, key) => (isEmptyValue(statblock.fields[key]) ? right(statblock, key) : setHere(statblock, key, undefined)),
-    typed: (statblock, key, text) => setHere(statblock, key, tokenValue(text)),
+    typed: (statblock, key, text) => setHere(statblock, key, valueAsMarkdown(tokenValue(text))),
     pointed: (statblock, key, pointed) => {
       const role = roleOfKey(key);
       const [first] = pointed.parts;

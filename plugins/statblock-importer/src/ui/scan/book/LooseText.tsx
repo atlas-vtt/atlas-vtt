@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import type { FieldValue } from '../../../atlasModel/statblocks/model/templateTypes';
 import { sameValue } from '../../../scanJob/book/fieldChanges';
-import { textOf } from './fieldValues';
+import { isPrinted, valueAsMarkdown } from '../../../scanJob/bookText';
+import { asWritten, textOf } from './fieldValues';
 
 interface LooseTextProps {
   readonly value: FieldValue | undefined;
@@ -24,17 +25,20 @@ interface LooseTextProps {
 /**
  * A field whose text is the user's while they type: a value is handed on with every key, but the
  * text is not written back from it ("a," stays "a," though the list it stands for is "a"). A value
- * changed from outside (a reset) brings its own text.
+ * changed from outside (a reset) brings its own text. The field shows what the statblock will read, and what is typed is
+ * read so; only a value with Markdown of the user's own, from its note or Atlas's sheet, is edited as it is written.
  */
 export function LooseText({ value, parse, onChange, multiline = false, label, id, className, numeric = false, bare = false, placeholder, onFocus, onKeyDown }: LooseTextProps): React.JSX.Element {
-  const [own, setOwn] = useState({ text: textOf(value), value });
-  if (own.value !== value) {
-    const stillSays = sameValue(parse(own.text), value);
-    setOwn({ text: stillSays ? own.text : textOf(value), value });
-  }
+  const shown = (): { text: string; value: FieldValue | undefined; printed: boolean } => {
+    const printed = isPrinted(value ?? null);
+    return { text: printed ? textOf(value) : asWritten(value), value, printed };
+  };
+  const [own, setOwn] = useState(shown);
+  const held = (text: string): FieldValue => (own.printed ? valueAsMarkdown(parse(text)) : parse(text));
+  if (own.value !== value) setOwn(sameValue(held(own.text), value) ? { ...own, value } : shown());
   const change = (text: string): void => {
-    const next = parse(text);
-    setOwn({ text, value: next });
+    const next = held(text);
+    setOwn({ ...own, text, value: next });
     onChange(next);
   };
   const box = bare ? '' : 'asi-input asi-book-input';
