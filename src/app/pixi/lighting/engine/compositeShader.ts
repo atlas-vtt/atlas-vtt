@@ -427,7 +427,11 @@ ${traced ? TRACED_FACES_GLSL : ''}
     vec3 inSight = visible + memory * (recalls * lacking);
     float taken = 0.0;
     if (dark.r > 0.0) {
-      // The players see the veil only where the darkness takes something from their picture.
+      // The players see the veil only where the darkness takes something from their picture: ambient
+      // light, a light's light (blue of the darkness map), or what a sense that does not see in it
+      // would show. Over unlit floor and over memory there is none: it would give away where the
+      // darkness is although nothing is swallowed there. Nor for a token looking out from within it:
+      // light counts only where a token looks from outside, a sense only where such a token has one.
       float lightTaken = max(clamp(dot(ambientGiven, LUMA) * 50.0, 0.0, 1.0), dark.b) * max(uAllSeen, clamp(dark.a * 2.0, 0.0, 1.0));
       float senseTaken = max(sight.g, sight.b) * (1.0 - clamp(dark.g * 2.0, 0.0, 1.0)) * clamp(dark.a * 2.0 - 1.0, 0.0, 1.0);
       taken = max(lightTaken, senseTaken);
