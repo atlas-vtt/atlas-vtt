@@ -66,6 +66,9 @@ function nameItem({ value: words, sure }: Draft): SchemaItem {
   return itemOf({ kind: 'name', property: 'name', value, words, doubt: words.length === 0 ? 'no name' : null, sure });
 }
 
+/** Plain words follow: a value that ends in a comma before them was cut in two. */
+const goesOnIn = (next: Draft | undefined): boolean => next?.kind === 'text';
+
 /** `places` null: every name with a short value goes by its place, so the places can be compared. */
 function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels, places: ReadonlySet<string> | null): SchemaItem[] {
   let anchor = 'name';
@@ -76,7 +79,7 @@ function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels, pl
     return property;
   };
   const placed = (): string => `text:${anchor}:${nth++}`;
-  return given.map((read): SchemaItem => {
+  return given.map((read, index): SchemaItem => {
     // A name with nothing after it is a line of its own.
     const draft: Draft = read.kind === 'entry' && read.value.length === 0 ? { ...read, kind: 'text', label: [], value: read.label } : read;
     if (draft.kind === 'name') return nameItem(draft);
@@ -91,7 +94,7 @@ function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels, pl
       return itemOf({ ...facts, kind: 'entry', property: `entries:${draft.table ?? ''}`, parts: draft.cells.map((cell) => ({ label: textOf(cell.column), value: textOf(cell.words) })) });
     }
     if (draft.kind === 'value' || (draft.heading === null && shared.has(key(label)) && !closedByStop(draft.label))) {
-      return itemOf({ ...facts, kind: 'value', property: settle(`label:${key(label)}`), doubt: value === '' ? 'no value' : draft.unsure ? 'the row has other values than labels' : null });
+      return itemOf({ ...facts, kind: 'value', property: settle(`label:${key(label)}`), doubt: value === '' ? 'no value' : goesOnIn(given[index + 1]) && /[,(+&]$/.test(textOf(draft.value)) ? 'breaks off' : draft.unsure ? 'the row has other values than labels' : null });
     }
     // A name of its own with a short value among the stat lines ("Thick coat -d2") is what stands in that place in every statblock.
     if (draft.heading === null && draft.value.length <= 4 && !/[.:]$/.test(textOf(draft.label))) {
