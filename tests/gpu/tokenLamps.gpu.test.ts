@@ -1,8 +1,9 @@
-import { CanvasSource } from 'pixi.js';
+import { CanvasSource, Texture } from 'pixi.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineLight } from '../../src/app/pixi/lighting/engine/types';
 import type { FlickerSample } from '../../src/app/pixi/lighting/lightFlicker';
 import { lightOn } from '../../src/app/pixi/token-renderer/look/depth/lamps';
+import { depthPart } from '../../src/app/pixi/token-renderer/look/depth/depthPart';
 import { paintedShade, type PaintedShade } from '../../src/app/pixi/token-renderer/look/depth/paintedShade';
 import { lightTokens } from '../../src/app/pixi/token-renderer/look/depth/sceneLights';
 import { IRON_RING_ID, shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
@@ -144,6 +145,22 @@ describe('a token in the light of lamps', () => {
     expect(light(pixel(0, 15))).toBeLessThan(150);
     expect(light(pixel(56, 15))).toBeLessThan(150);
     expect(light(pixel(28, 15))).toBeGreaterThan(200);
+  });
+
+  it('throws the shadow of a figure that moves on the map too', () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#808080';
+    context.fillRect(28, 28, 200, 200);
+    const texture = new Texture({ source: new CanvasSource({ resource: canvas }) });
+    const { view: figure } = depthPart({ radius: 100, art: { texture, box: { x: -128, y: -128, width: 256, height: 256 } }, moves: true, back: null, ring: null, clip: null, shape: null, over: null });
+    view.tokens.addChild(figure);
+    const pixel = shine(lamp(-500));
+    expect(light(pixel(-112, 0))).toBeGreaterThan(240);
+    expect(light(pixel(110, 0))).toBeLessThan(170);
+    figure.destroy();
+    texture.destroy(true);
   });
 
   // A vellum is painted for the token's portrait, where a built-in ring covers more of it than on a large token.

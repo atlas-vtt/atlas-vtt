@@ -252,7 +252,10 @@ void main() {
       vec2 ground = vAt + (ringed ? WALL : 0.0) * vLean;
       dark = 1.0 - dot(lightLeft(ground, -WALL, vec2(1.0, ringed && uArc.y == 0.0 ? 0.0 : 1.0)), vec3(0.30, 0.59, 0.11));
       // Out on the map more and more other light comes round the token, and what stands beside it hides less in its shade.
-      float near = max(ringed ? blurAlpha(uRing, uRingBox, ground, uLod.y, 0.32) : 0.0, artAlpha(ground, 0.32));
+      // Art that moves cannot be blurred this wide: its box stands for it.
+      vec2 beyond = max(abs(ground - uArtBox.xy - 0.5 * uArtBox.zw) - 0.5 * uArtBox.zw, 0.0);
+      float figure = uLod.z < 0.1 ? 1.0 - smoothstep(0.0, 0.45, length(beyond)) : artAlpha(ground, 0.32);
+      float near = max(ringed ? blurAlpha(uRing, uRingBox, ground, uLod.y, 0.32) : 0.0, figure);
       dark *= smoothstep(0.0, 0.3, near);
       if (ringed) dark = max(dark, 0.36 * blurAlpha(uRing, uRingBox, ground, uLod.y, 0.04));
     }
