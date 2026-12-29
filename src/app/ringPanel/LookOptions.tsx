@@ -223,3 +223,28 @@ export function ArtRow({ value, onChange, wholeArt, onWholeArtNeeded, off = null
     </Row>
   );
 }
+
+type DepthChoice = 'flat' | 'raised';
+
+interface DepthRowProps {
+  value: Shared<boolean>;
+  onChange: (change: PanelChange) => void;
+  /** Why there is no token to choose for; null where there is one. The row keeps its place either way. */
+  off: string | null;
+}
+
+/** Whether the token lies flat or its art stands out of its ring as the view moves. */
+export function DepthRow({ value, onChange, off }: DepthRowProps): React.JSX.Element {
+  const why = off !== null && { disabled: true, hint: off };
+  return (
+    <Row label={t('ringPanel.depth')} wide off={off !== null}>
+      <SegmentedControl<DepthChoice | ''>
+        ariaLabel={t('ringPanel.depth')}
+        value={value === MIXED ? '' : value ? 'raised' : 'flat'}
+        options={[{ value: 'flat' as const, label: t('ringPanel.depthFlat'), ...why }, { value: 'raised' as const, label: t('ringPanel.depthRaised'), ...why }]}
+        onChange={(choice) => { if (choice) onChange({ depth: choice === 'raised' }); }}
+        roving
+      />
+    </Row>
+  );
+}

@@ -1,0 +1,86 @@
+// Still depth and the lean toward the pointer on cards and overflow stages (`drawPortraitDepth`, `cardDepthLean.ts`).
+// Only where the caller asks for it and the look has depth; never on players' devices.
+.atlas-token-portrait--depth {
+  container-type: inline-size;
+  --atlas-depth-art: translate(calc(var(--atlas-depth-x, 0) * var(--atlas-depth-art-shift)), calc(var(--atlas-depth-y, 0) * var(--atlas-depth-art-shift)));
+
+  &::before,
+  &::after {
+    content: none;
+  }
+
+  .atlas-token-image-wrapper {
+    box-shadow: none;
+
+    > img,
+    &::before {
+      transform: var(--atlas-depth-art);
+      filter: drop-shadow(2.4cqi 3.2cqi 2.4cqi rgb(0 0 0 / var(--atlas-depth-shade)));
+    }
+  }
+
+  &.atlas-token-portrait--unframed .atlas-token-image-wrapper {
+    overflow: visible;
+  }
+
+  .atlas-token-portrait__ghost {
+    transform: var(--atlas-depth-art);
+  }
+}
+
+[class^='atlas-token-depth__'] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.atlas-token-depth__back {
+  inset: var(--atlas-look-back);
+  clip-path: var(--atlas-look-back-clip, circle(50%));
+  -webkit-mask: var(--atlas-look-back-shape, none) center / 100% 100%;
+  mask: var(--atlas-look-back-shape, none) center / 100% 100%;
+
+  // The shade of the ring's rim stays with the ring while the background leans.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--atlas-depth-rim-shade);
+  }
+}
+
+.atlas-token-depth__back-paint {
+  background: var(--atlas-look-back-paint);
+  transform: translate(calc(var(--atlas-depth-x, 0) * var(--atlas-depth-back-shift)), calc(var(--atlas-depth-y, 0) * var(--atlas-depth-back-shift))) scale(calc(1 + var(--atlas-depth-overscan) * var(--atlas-depth-mag, 0)));
+}
+
+.atlas-token-depth__ring {
+  filter: drop-shadow(1.4cqi 1.9cqi 2cqi rgb(16 10 4 / 0.38));
+}
+
+// The art over the ring, and its two shadows: on the ring, which cuts it, and beside the ring.
+.atlas-token-depth__stage {
+  -webkit-mask: var(--atlas-depth-radial, none);
+  mask: var(--atlas-depth-radial, none);
+}
+
+.atlas-token-depth__art {
+  background: var(--atlas-depth-over-image) center / var(--atlas-depth-over-size) no-repeat;
+  -webkit-mask: var(--atlas-depth-art-mask, none) center / var(--atlas-depth-over-size) no-repeat;
+  mask: var(--atlas-depth-art-mask, none) center / var(--atlas-depth-over-size) no-repeat;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  transform: var(--atlas-depth-art);
+}
+
+.atlas-token-depth__shadow {
+  filter: brightness(0) blur(2.4cqi);
+  opacity: 0.4;
+  transform: translate(var(--atlas-depth-fall));
+}
+
+// Back to rest once the pointer has left; following it, the token never lags.
+.atlas-token-portrait--depth-settling :is(.atlas-token-depth__back-paint, .atlas-token-depth__art, .atlas-token-portrait__ghost, .atlas-token-image-wrapper > img),
+.atlas-token-portrait--depth-settling .atlas-token-image-wrapper::before {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}

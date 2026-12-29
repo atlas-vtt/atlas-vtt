@@ -1,5 +1,6 @@
 import { TFile, type App } from 'obsidian';
 import { debounce, type DebouncedFunction } from '../../utils/debounce';
+import { whileKept } from '../plugin/cutWrites';
 import { ensureFolder } from '../plugin/vaultFolders';
 import { getDataFilePath } from '../utils/dataFileMigration';
 import { sceneNameOf } from '../utils/sceneName';
@@ -118,11 +119,14 @@ export class SceneFileWriter<V> {
       const existingFile = this.app.vault.getAbstractFileByPath(dataPath);
       if (existingFile instanceof TFile) {
         this.seenOnDisk.add(path);
+        // One the flush let go and that wakes late has nothing to write, and no copy to leave.
+        if (!isLatest()) return false;
         let written = false;
-        await this.app.vault.process(existingFile, (current) => {
-          written = isLatest();
+        await whileKept(this.app, existingFile, data, () => this.app.vault.process(existingFile, (current) => {
+          // Renamed while its copy was written: the store has scheduled its state for the new path.
+          written = isLatest() && existingFile.path === dataPath;
           return written ? data : current;
-        });
+        }));
         return written;
       } else if (!this.seenOnDisk.has(path)) {
         await ensureFolder(this.app, dataPath.substring(0, dataPath.lastIndexOf('/')));

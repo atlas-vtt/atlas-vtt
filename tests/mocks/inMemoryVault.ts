@@ -148,6 +148,14 @@ export function createInMemoryApp(seed: InMemoryVaultSeed = {}): InMemoryApp {
       }),
       write: vi.fn(async (path: string, content: string) => writeFile(path, content)),
       read: vi.fn(async (path: string) => files.get(path) ?? ''),
+      // As Obsidian's: a file that is not there rejects, and a text left as it was is not written.
+      process: vi.fn(async (path: string, fn: (data: string) => string) => {
+        const before = files.get(path);
+        if (before === undefined) throw new Error(`ENOENT: ${path}`);
+        const content = fn(before);
+        if (content !== before) writeFile(path, content);
+        return content;
+      }),
       writeBinary: vi.fn(async (path: string, content: ArrayBuffer) => setBinary(path, content)),
       readBinary: vi.fn(async (path: string) => bytesAt(path)),
       remove: vi.fn(async (path: string) => { files.delete(path); }),

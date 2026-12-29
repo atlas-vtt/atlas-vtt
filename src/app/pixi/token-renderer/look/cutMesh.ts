@@ -39,7 +39,7 @@ void main() {
 let program: GlProgram | null = null;
 
 /** Whether `texture` shows the whole of its source, as moving art does: the shader samples the source itself. */
-const wholeSource = (texture: Texture): boolean =>
+export const wholeSource = (texture: Texture): boolean =>
   texture.frame.x === 0 && texture.frame.y === 0 && texture.frame.width === texture.source.width && texture.frame.height === texture.source.height;
 
 /** Whether a picture and its cutter can be cut as they are drawn (`cutPart`): each the whole of its source. */

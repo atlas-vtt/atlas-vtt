@@ -30,6 +30,8 @@ export interface RecordLayout<Stored extends StoredRecord> {
    * holds it, before the lower path. Unset, the lower path alone decides.
    */
   readonly namedHolds?: boolean;
+  /** Whether the GM is told of a file that stays unreadable: what it holds is missing from Atlas with nothing else to say so. */
+  readonly warnsUnreadable?: boolean;
 }
 
 /** The file text for a record: its format first (a later one keeps its own number), then the record as stored. */

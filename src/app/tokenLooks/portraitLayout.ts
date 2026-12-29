@@ -125,7 +125,7 @@ const centred = (side: number): LookBox => ({ x: -side / 2, y: -side / 2, width:
  * The square of the token the portrait shows, never smaller than the token: around the whole silhouette, or, close and
  * for a ring's tile, around the token's centre and no wider than each allows; `cut` where something reaches past that.
  */
-function windowOf(parts: readonly LaidPart[], fit: PortraitFit): { view: LookBox; cut: boolean } {
+export function portraitWindow(parts: readonly LaidPart[], fit: PortraitFit): { view: LookBox; cut: boolean } {
   if (fit === 'token') return { view: TOKEN, cut: false };
   const fitted = fit === 'card' ? parts.filter((part) => part.part !== 'over') : parts;
   const bounds = around([TOKEN, ...fitted.flatMap((part) => shownBox(part) ?? [])]);
@@ -166,7 +166,7 @@ function clipStyle(clip: LookClip, prefix: string, shape: string | null, round: 
  */
 export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | null, fit: PortraitFit = 'silhouette', ghost = false): PortraitDrawing {
   const layout = layOutLook(shown, PORTRAIT_FOOTPRINT, SQUARE);
-  const { view, cut } = windowOf(layout.parts, fit);
+  const { view, cut } = portraitWindow(layout.parts, fit);
   const classes: string[] = cut ? [`${MODIFIER}${fit === 'ring' ? 'faded' : 'close'}`] : [];
   const style: Record<string, string> = {};
   const effects: PortraitEffect[] = [];

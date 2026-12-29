@@ -85,6 +85,8 @@ export interface SharedLook {
   readonly background?: SharedLookBackground;
   readonly art?: SharedLookArt;
   readonly over?: SharedLookOver;
+  /** Drawn with depth. Added later: an older page draws the look flat. */
+  readonly depth?: true;
   /** Behind ones first. */
   readonly effects?: readonly SharedLookEffect[];
 }
@@ -194,8 +196,10 @@ function parseParts(value: Record<string, unknown>): Omit<SharedLook, 'ring'> | 
     const parsed = list.map(parseEffect);
     return parsed.every((effect): effect is SharedLookEffect => effect !== null) ? parsed : null;
   });
+  const { depth } = value;
+  if (depth !== undefined && depth !== true) return null;
   if (background === null || art === null || over === null || effects === null) return null;
-  return { ...(background && { background }), ...(art && { art }), ...(over && { over }), ...(effects && { effects }) };
+  return { ...(background && { background }), ...(art && { art }), ...(over && { over }), ...(depth && { depth }), ...(effects && { effects }) };
 }
 
 function parseLook(value: unknown, rings: Readonly<Record<string, SharedRing>>): SharedLook | null {
