@@ -166,6 +166,21 @@ describe('a token in the light of lamps', () => {
     expect(light(view.at(400, 400)(32, 0))).toBeLessThan(light(day(32, 0)) - 60);
   });
 
+  it('throws hardly a shadow of a light it carries itself, and more and more of one that moves away', async () => {
+    await view.token('carrier', depthLook({ background: WHITE }), (pixel) => isRed(pixel(0, -85)));
+    // How much of the light is gone on the map all round the ring, 4 to 40 points past it.
+    const shade = (x: number): number => {
+      const pixel = shine(lamp(x));
+      let sum = 0;
+      for (let turn = 0; turn < 24; turn++) for (let r = 104; r <= 140; r += 4) sum += 255 - light(pixel(r * Math.cos((turn * Math.PI) / 12), r * Math.sin((turn * Math.PI) / 12)));
+      return sum / 240;
+    };
+    const [own, near, aside] = [shade(0), shade(70), shade(200)];
+    expect(own).toBeLessThan(aside / 2);
+    expect(own).toBeLessThan(near);
+    expect(near).toBeLessThan(aside);
+  });
+
   it('ends no shadow at the square it is drawn in', async () => {
     paint('wide.png', (context) => { context.fillStyle = '#00ff00'; context.fillRect(0, 104, 256, 48); });
     await view.token('wide', depthLook({ background: WHITE, art: { ...art('wide.png'), scale: 1.5 } }), (pixel) => isRed(pixel(0, -85)) && pixel(130, 0)[1] > 200);

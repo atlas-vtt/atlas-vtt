@@ -60,6 +60,17 @@ describe('the shadows a token throws', () => {
     expect(dark(3)).toBeLessThan(0.7 * dark(-3));
   });
 
+  it('change little by little as a light is moved onto the token', () => {
+    const at = (x: number): ReturnType<typeof thrown>[number] => thrown('fine', lamp(x, 0, 1))[0]!;
+    // Where the shadow of something half a radius high and one out falls, and how dark it is.
+    const falls = ({ x, height }: ReturnType<typeof at>): number => 1 + ((1 - x) * 0.5) / (height - 0.5);
+    for (let x = 0; x < 3; x += 0.05) {
+      expect(Math.abs(falls(at(x + 0.05)) - falls(at(x)))).toBeLessThan(0.02);
+      expect(Math.abs(at(x + 0.05).takes[0] - at(x).takes[0])).toBeLessThan(0.03);
+    }
+    expect(at(0).takes[0]).toBeLessThan(0.4 * at(2).takes[0]);
+  });
+
   it('move without a jump as one light comes in over another', () => {
     const way = (share: number): number => { const [one] = thrown('medium', lamp(-3, 0, share), lamp(3, 0, 1 - share)); return one!.x / one!.height; };
     for (let share = 0; share < 1; share += 0.02) expect(Math.abs(way(share + 0.02) - way(share))).toBeLessThan(0.06);
