@@ -261,7 +261,7 @@ void main() {
       // Thin parts that reach past the ring cover little of what is around them, and throw a shadow all the same: near the ring, not on the next token.
       float near = smoothstep(0.0, 0.15, figure);
       vec2 ringPair = ringed ? ringAlphaPair(ground, 0.2, 0.025) : vec2(0.0);
-      if (ringed) near = max(max(near, smoothstep(0.0, 0.3, ringPair.x)), smoothstep(0.0, 0.02, figure) * (1.0 - smoothstep(1.12, 1.34, length(ground))));
+      if (ringed) near = max(max(near, smoothstep(0.0, 0.3, ringPair.x)), 1.0 - smoothstep(1.12, 1.34, length(ground)));
       if (near > 0.001) {
         dark = (1.0 - dot(lightLeft(ground, GROUND, vec2(1.0, ringed && (uArc.y == 0.0 || uReaching < 0.5) ? 0.0 : 1.0)), vec3(0.30, 0.59, 0.11))) * near;
       }

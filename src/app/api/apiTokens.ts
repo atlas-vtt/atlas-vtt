@@ -14,6 +14,7 @@ import type { LookInput } from './apiLookTypes';
 import { changeTokenLook } from './apiTokenLook';
 import { apiLookWithVellum, WrittenVellums } from './apiVellum';
 import { ringSwitch } from '../ringPanel/ringPanelModel';
+import { NEW_TOKEN_LOOK } from '../tokenLooks/newTokenLook';
 import { trashReplacedLookPictures } from '../services/tokenLooks/replacedLookPictures';
 
 const CREATE = 'libraryTokens.create';
@@ -113,7 +114,7 @@ export async function createToken(app: App, running: Running, value: unknown): P
       await stillRunning(running, requireCollection('libraryTokens.create', assets, token.collectionId));
       return saveConvertedToken(app, assets, {
         name: token.name, showRing: ringSwitch(look, true), tags: token.tags ? await stillRunning(running, registeredTags(assets, token.collectionId, 'tokens', token.tags)) : [], collection: token.collectionId,
-        ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }), ...(look && { look }),
+        ...(token.statblockPath !== undefined && { statblockPath: token.statblockPath }), look: { ...NEW_TOKEN_LOOK, ...look },
       }, converted);
     }));
     assetsChanged(app);

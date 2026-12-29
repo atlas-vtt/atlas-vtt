@@ -11,6 +11,7 @@ import { LAMP_REACH } from './lamps';
 import { LampUniforms } from './lampUniforms';
 import { paintedShade, type PaintedAt } from './paintedShade';
 import { FULL_WIDTH, RELIEF, ROUND } from './relief';
+import type { RingRelief } from './ringRelief';
 import { SHADE_PAD, SHADE_WIDTHS, shadeOf } from './shadeMaps';
 
 /** The parts of a token that lie at depths of their own, as `layOutLook` places them. */
@@ -22,8 +23,8 @@ export interface DepthParts {
   readonly moves: boolean;
   /** `painted`: where it and the art lay when the art's shadow may have been painted on it (`paintedShade`); null for no picture. */
   readonly back: (Placed & { readonly tint: number; readonly painted: PaintedAt | null }) | null;
-  /** The ring, whether it shows new frames, its form where that is known (`builtInRingRelief`), the circle its inner edge follows around (`x`, `y`), the radius the art meets it at (`uMeets`), and whether nothing of it lies inside that. */
-  readonly ring: (Placed & { readonly tint: number; readonly moves: boolean; readonly relief: { readonly texture: Texture; readonly gloss: number } | null; readonly rim: { readonly x: number; readonly y: number; readonly radius: number; readonly meets: number }; readonly clear: boolean }) | null;
+  /** The ring, whether it shows new frames, its form (null where its picture cannot be read), the circle its inner edge follows around (`x`, `y`), the radius the art meets it at (`uMeets`), and whether nothing of it lies inside that. */
+  readonly ring: (Placed & { readonly tint: number; readonly moves: boolean; readonly relief: RingRelief | null; readonly rim: { readonly x: number; readonly y: number; readonly radius: number; readonly meets: number }; readonly clear: boolean }) | null;
   /** What cuts the art and the background; `shape` is the picture of a clip that is a box. */
   readonly clip: LookClip;
   readonly shape: Texture | null;

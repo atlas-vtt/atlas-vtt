@@ -6,8 +6,8 @@ const SUN_PAINTED_DIR = [-SUN_FALL[0] / sunLen, -SUN_FALL[1] / sunLen, PAINTED_R
 
 /**
  * A ring with the height of its body, in the light. Uses the uniforms and the helpers of `depthShader.ts` and `shapeGlsl.ts`.
- * A ring's picture has light painted in it. Where its form is known (`uRelief`) that light is taken out and the scene's
- * put in its place; any other ring keeps its own and is only shaded by what its outline and its light and dark tell.
+ * A ring's picture has light painted in it: by the ring's form (`uRelief`) that is taken out and the scene's put in its
+ * place. A ring whose picture cannot be read has none and keeps its own.
  */
 export const RING_GLSL = `
 /** Red and green the way each place of the ring faces, blue how much light is painted on it: 2 to the power of 5 b - 3. */
@@ -62,30 +62,6 @@ vec3 relit(vec3 ring, float alpha, vec2 q, vec2 uv) {
   return over > 0.0 ? lit * (knee + (alpha - knee) * over / (1.0 + over)) / most : lit;
 }
 
-/** What the outline and the painted light and dark of a ring of unknown form tell of the light on it. */
-vec3 shadedAsPainted(vec3 ring, float alpha, vec2 q, vec2 uv) {
-  bool lamps = vLamps[0].w + vLamps[1].w + vLamps[2].w > 0.0;
-  if (!lamps) return ring;
-  // The rounded edges of its top, where its blurred outline falls off, catch a lamp on the side that faces it.
-  vec2 e = vec2(0.03, 0.0);
-  float l = uLod.y + 1.5;
-  vec2 off = vec2(softAlpha(uRing, uRingBox, q - e.xy, l) - softAlpha(uRing, uRingBox, q + e.xy, l), softAlpha(uRing, uRingBox, q - e.yx, l) - softAlpha(uRing, uRingBox, q + e.yx, l));
-  float much = min(length(off), 1.0);
-  if (much > 0.001) ring *= 1.0 + 1.1 * much * lampsOn(off / length(off), q);
-  float side = 0.0;
-  float grain = 0.0;
-  float fine = max(uLod.y + 0.5, uLod.y + log2(pixel * 128.0));
-  for (int i = 0; i < ${MAX_LAMPS}; i++) {
-    if (vLamps[i].w <= 0.0) continue;
-    vec2 fall = fallOf(vLamps[i].xyz, q);
-    // The side of its top nearer to a lamp is lighter.
-    side += vLamps[i].w * dot(fall, q) * smoothstep(0.1, 0.9, length(vLamps[i].xy));
-    vec2 step_ = fall * 0.012 / uRingBox.zw;
-    grain += vLamps[i].w * dot(textureLod(uRing, uv + step_, fine).rgb - textureLod(uRing, uv - step_, fine).rgb, vec3(0.3, 0.5, 0.2));
-  }
-  return min(ring * (1.0 - 0.2 * side) * (1.0 + clamp(1.6 * grain, -0.3, 0.45)), vec3(alpha));
-}
-
 /** The ring as it stands at p, slices of it down from its rounded edges making its wall in its own colour without its grain. */
 vec4 ringAt(vec2 p) {
   vec2 rx = dx / uRingBox.zw;
@@ -102,7 +78,7 @@ vec4 ringAt(vec2 p) {
   }
   vec2 at = within(uRingBox, q);
   vec4 ring = textureGrad(uRing, at, rx, ry) * inside(at, edge);
-  if (ring.a > 0.0) ring.rgb = uRelieved.x > 0.5 ? relit(ring.rgb, ring.a, q, at) : shadedAsPainted(ring.rgb, ring.a, q, at);
+  if (ring.a > 0.0 && uRelieved.x > 0.5) ring.rgb = relit(ring.rgb, ring.a, q, at);
   // A wall thinner than a pixel comes in with its width, so a pan never makes it appear at once.
   float shown = smoothstep(0.0, 1.0, vLeanLen * WALL / pixel);
   if (ring.a > 0.996 || shown <= 0.0) return ring;

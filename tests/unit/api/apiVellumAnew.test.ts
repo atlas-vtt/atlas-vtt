@@ -114,7 +114,7 @@ describe('a vellum a plugin\'s call makes anew', () => {
 
     await api.libraryTokens.update(made.id, { image: png(2), look: { ring: 'atlas:oak' } });
     const { look } = await assets.getAssetById(made.id) as { look?: object };
-    expect(look).toEqual({ ring: 'atlas:oak', over: 'top', background: { picture: expect.any(String), vellum: true, auto: true } });
+    expect(look).toEqual({ depth: true, ring: 'atlas:oak', over: 'top', background: { picture: expect.any(String), vellum: true, auto: true } });
     expect(files.has(whole)).toBe(false);
   });
 
@@ -207,7 +207,7 @@ describe('a vellum a plugin\'s call makes anew', () => {
     vellum.hold = false;
     for (const paint of vellum.paints) paint();
     await Promise.all([chosen, call]);
-    expect(token().look).toEqual({ ring: 'atlas:oak', background: { picture: expect.any(String), vellum: '#9a7896' } });
+    expect(token().look).toEqual({ depth: true, ring: 'atlas:oak', background: { picture: expect.any(String), vellum: '#9a7896' } });
   });
 
   it('is made for the art the token has now where a ring with a background of its own hid it meanwhile', async () => {
