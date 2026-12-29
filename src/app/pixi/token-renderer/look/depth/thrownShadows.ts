@@ -26,23 +26,26 @@ export interface Thrown {
   readonly takes: readonly [number, number, number];
 }
 
-/** All of `thrown` as one: falling the way they do on the whole, as dark as all together where they fall one way. A single one falls as evenly as many do, or it would jump as a second comes in. */
+/** All of `thrown` as one: falling the way they do on the whole, as dark as all together where they fall one way. Nothing jumps as a light comes in or goes. */
 function asOne(thrown: readonly Thrown[]): Thrown[] {
   if (thrown.length === 0) return [];
-  let [x, y, whole, ways] = [0, 0, 0, 0];
+  let [x, y, whole, ways, near] = [0, 0, 0, 0, 0];
   const takes: [number, number, number] = [0, 0, 0];
   for (const shadow of thrown) {
     const strength = shadow.takes[0] + shadow.takes[1] + shadow.takes[2];
     x += (shadow.x / shadow.height) * strength;
     y += (shadow.y / shadow.height) * strength;
     ways += (Math.hypot(shadow.x, shadow.y) / shadow.height) * strength;
+    near += strength / shadow.height;
     whole += strength;
     shadow.takes.forEach((take, i) => { takes[i]! += take; });
   }
   // Lights from opposite sides reach into each other's shade: what is dark for all of them is less.
   const agreed = (Math.hypot(x, y) + 0.05 * whole) / (ways + 0.05 * whole);
   const dark = APART + (1 - APART) * agreed;
-  return [{ x: (x / whole) * SUN.height, y: (y / whole) * SUN.height, height: SUN.height, takes: [takes[0] * dark, takes[1] * dark, takes[2] * dark] }];
+  // One close lamp throws as it does alone; lights from all sides throw evenly, as from far away.
+  const height = whole / (near * agreed + (whole / SUN.height) * (1 - agreed));
+  return [{ x: (x / whole) * height, y: (y / whole) * height, height, takes: [takes[0] * dark, takes[1] * dark, takes[2] * dark] }];
 }
 
 /** The shadows a token throws in `light`, whose lamps burn at `places`; one alone unless `level` gives every light its own. */

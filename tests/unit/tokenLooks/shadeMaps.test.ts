@@ -65,6 +65,8 @@ describe('the shadows a token throws', () => {
     for (let share = 0; share < 1; share += 0.02) expect(Math.abs(way(share + 0.02) - way(share))).toBeLessThan(0.06);
     // A lamp alone, and with the first trace of another: the same shadow all over the token, so from as far away.
     const [alone] = thrown('medium', lamp(-3, 0, 1));
+    const [own] = thrown('fine', lamp(-3, 0, 1));
+    for (const key of ['x', 'y', 'height'] as const) expect(alone![key]).toBeCloseTo(own![key], 6);
     const [joined] = thrown('medium', lamp(-3, 0, 0.9999), lamp(3, 0, 0.0001));
     for (const key of ['x', 'y', 'height'] as const) expect(joined![key]).toBeCloseTo(alone![key], 1);
   });
