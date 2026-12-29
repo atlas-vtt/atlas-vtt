@@ -1,4 +1,4 @@
-import { orientedJpeg } from '../helpers/orientedJpeg';
+import { orientedJpeg } from '../helpers/orientedImages';
 import { describe, expect, it } from 'vitest';
 import { DecodedLevels, decodeSource } from '../../src/app/pixi/mosaicCanvas/decodedLevels';
 import { tesseraContentFrame, tesseraContentRect, tesseraSourceRect, type Pyramid, type TesseraRef } from '../../src/app/pixi/mosaicCanvas/pyramid';

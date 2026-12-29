@@ -1,7 +1,7 @@
 import { ASSET_CAPS } from '../../protocol/index.ts';
 import type { StoredTesseraSize } from '../../../pixi/mosaicCanvas/tesseraBlobs';
 import { pyramidTesserae } from '../../../pixi/mosaicCanvas/tesseraBlobs';
-import { imageDimensions } from '../../../imageProcessing/imageDimensions';
+import { imageHeader } from '../../../imageProcessing/imageDimensions';
 import { pyramidOf, TESSERA_SPEC, tesseraSourceRect, tesseraWorldRect, type Pyramid } from '../../../pixi/mosaicCanvas/pyramid';
 
 /** The most a batch of tiles carries: below the store's 8 MiB body, with room for the form's headers. */
@@ -45,11 +45,14 @@ export function levelOrder(pyramid: Pyramid): number[] {
 export const tileCount = (pyramid: Pyramid): number => pyramid.levels.reduce((sum, level) => sum + level.cols * level.rows, 0);
 
 /** The pyramid of an image as its header gives its size, read without decoding; null where the header cannot be read (SVG, AVIF). */
-export async function headerPyramid(bytes: Uint8Array<ArrayBuffer>): Promise<Pyramid | null> {
-  const size = await imageDimensions(new Blob([bytes]));
-  if (size === null) return null;
+export async function headerPyramid(bytes: Uint8Array<ArrayBuffer>): Promise<{ shape: Pyramid; correctedOrientation: boolean } | null> {
+  const header = await imageHeader(new Blob([bytes]));
+  if (header === null) return null;
+  const { width, height, orientation } = header;
+  // A non-square quarter turn already had its orientation baked in when the decoded sides swapped.
+  const correctedOrientation = orientation !== undefined && (orientation < 5 || width === height);
   try {
-    return pyramidOf(size.width, size.height);
+    return { shape: pyramidOf(width, height), correctedOrientation };
   } catch {
     return null;
   }

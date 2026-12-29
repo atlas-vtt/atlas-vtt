@@ -9,7 +9,7 @@ import { TESSERA_SPEC } from './pyramid';
 /**
  * How this device builds tesserae, beside `TESSERA_SPEC` (their geometry, which the players' page
  * checks too, so raising that breaks online play across versions). Raising this rebuilds every
- * cached pyramid on this device alone. 2: all JPEG orientations are applied before cutting
+ * cached pyramid on this device alone. 2: all JPEG and PNG orientations are applied before cutting
  * tesserae, including turns and reflections that leave the dimensions unchanged.
  */
 export const TESSERA_BUILD = 2;

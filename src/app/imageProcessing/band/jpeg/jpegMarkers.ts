@@ -1,4 +1,5 @@
 import { BandUnsupportedError } from '../bandTypes';
+import { requireUprightRows } from '../exifOrientation';
 import { readAppSegment, type JpegAppInfo } from './jpegAppSegments';
 import { buildHuffmanTable, type HuffmanTable } from './jpegHuffman';
 import { ZIGZAG } from './jpegZigzag';
@@ -91,10 +92,7 @@ export function readJpegHeader(bytes: Uint8Array): JpegHeader {
     } else if (marker === 0xdc) corrupt('A DNL segment before the scan.');
     else if (marker >= 0xe0 && marker <= 0xef) {
       readAppSegment(bytes, marker, start, end, app);
-      // Values outside 1 to 8 are no orientation; browsers show such a file as stored.
-      if (app.orientation !== undefined && app.orientation !== 1 && app.orientation >= 2 && app.orientation <= 8) {
-        throw new BandUnsupportedError('orientation', `EXIF orientation ${app.orientation} turns or mirrors the stored rows.`);
-      }
+      requireUprightRows(app.orientation);
     }
     pos = end;
   }

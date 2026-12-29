@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pngExif } from '../helpers/orientedImages';
 import { imageDimensions, imageHeader } from '../../src/app/imageProcessing/imageDimensions';
 
 /** jsdom's Blob lacks `slice().arrayBuffer()`; this stand-in serves the header bytes the reader asks for. */
@@ -17,6 +18,15 @@ describe('imageDimensions', () => {
     expect(await imageDimensions(file([0x89], text('PNG\r\n\x1a\n'), u32be(13), text('IHDR'), u32be(11708), u32be(12917)))).toEqual({ width: 11708, height: 12917 });
     expect(await imageDimensions(file(text('GIF89a'), u16le(320), u16le(200)))).toEqual({ width: 320, height: 200 });
     expect(await imageDimensions(file(text('BM'), new Array(12).fill(0), u32le(40), u32le(640), u32le(-480 >>> 0)))).toEqual({ width: 640, height: 480 });
+  });
+
+  it('reads PNG orientation after large metadata, stopping at the first IDAT', async () => {
+    const header = [0x89, ...text('PNG\r\n\x1a\n'), ...u32be(13), ...text('IHDR'), ...u32be(2048), ...u32be(1536), ...Array<number>(9).fill(0)];
+    const padding = Array<number>(300_000).fill(0);
+    const metadata = [...u32be(padding.length), ...text('iTXt'), ...padding, ...u32be(0)];
+    const data = [...u32be(0), ...text('IDAT'), ...u32be(0)];
+    expect(await imageHeader(file(header, metadata, [...pngExif(3)], data))).toEqual({ format: 'png', width: 2048, height: 1536, orientation: 3 });
+    expect((await imageHeader(file(header, data, [...pngExif(3)])))?.orientation).toBeUndefined();
   });
 
   it('finds the JPEG frame header after other segments', async () => {

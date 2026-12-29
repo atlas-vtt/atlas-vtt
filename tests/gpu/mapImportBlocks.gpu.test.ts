@@ -8,12 +8,12 @@ import { MosaicCanvasLayer, type TesseraSource } from '../../src/app/pixi/mosaic
 import { TesseraTextureCache } from '../../src/app/pixi/mosaicCanvas/tesseraTextureCache';
 import { TesseraDecoderClient } from '../../src/app/pixi/mosaicCanvas/TesseraDecoderClient';
 import { tesseraDatabaseName } from '../../src/app/pixi/mosaicCanvas/indexedDbTesseraBackend';
-import { orientedJpeg } from '../helpers/orientedJpeg';
+import { orientedJpeg, pngExif } from '../helpers/orientedImages';
 
 afterAll(disposeImageProcessing);
 
 /** Numbered 512 px squares with unique colours and an asymmetric stripe so a mirrored tile also fails. */
-async function blocks(width: number, height: number, orientation: number): Promise<File> {
+async function blocks(width: number, height: number, orientation: number, format: string): Promise<File> {
   const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d')!;
   ctx.font = 'bold 200px sans-serif';
@@ -26,6 +26,10 @@ async function blocks(width: number, height: number, orientation: number): Promi
       ctx.fillText(String(n), x + 120, y + 320);
       ctx.fillRect(x, y, 510, 5);
     }
+  }
+  if (format === 'PNG') {
+    const png = await canvas.convertToBlob({ type: 'image/png' });
+    return new File([png.slice(0, 33), pngExif(orientation), png.slice(33)], 'blocks.png', { type: 'image/png' });
   }
   return new File([await orientedJpeg(canvas, orientation)], 'blocks.jpg', { type: 'image/jpeg' });
 }
@@ -67,13 +71,14 @@ async function draw(source: TesseraSource, renderer: WebGLRenderer): Promise<Uin
 }
 
 it.each([
-  [2048, 1536, 1], [1024, 1024, 1], [4096, 3072, 1], [2040, 1530, 1], [2047, 1535, 1],
-  [2048, 1536, 2], [2048, 1536, 3], [2048, 1536, 4],
-  [1024, 1024, 5], [1024, 1024, 6], [1024, 1024, 7], [1024, 1024, 8],
-] as const)('shows the imported %i × %i JPEG (orientation %i) on first open and from the cache', async (width, height, orientation) => {
+  ['JPEG', 2048, 1536, 1], ['JPEG', 1024, 1024, 1], ['JPEG', 4096, 3072, 1], ['JPEG', 2040, 1530, 1], ['JPEG', 2047, 1535, 1],
+  ['JPEG', 2048, 1536, 2], ['JPEG', 2048, 1536, 3], ['JPEG', 2048, 1536, 4],
+  ['JPEG', 1024, 1024, 5], ['JPEG', 1024, 1024, 6], ['JPEG', 1024, 1024, 7], ['JPEG', 1024, 1024, 8],
+  ['PNG', 2048, 1536, 3], ['PNG', 1024, 1024, 6],
+] as const)('shows the imported %s %i × %i (orientation %i) on first open and from the cache', async (format, width, height, orientation) => {
   const { app } = createInMemoryApp();
-  app.appId = `jpeg-${crypto.randomUUID()}`;
-  const file = await blocks(width, height, orientation);
+  app.appId = `map-${crypto.randomUUID()}`;
+  const file = await blocks(width, height, orientation, format);
   const { image, preview } = await convertForPreview(file, 'map', false);
   expect(preview).toBeTruthy();
   const stored = await new ArtBatch(app, null).write({ name: 'blocks', bytes: await image.arrayBuffer() });
@@ -92,14 +97,18 @@ it.each([
     const client = TesseraDecoderClient.forApp(app);
     const first = await client.open(read, identity);
     const cold = await draw({ pyramid: first.pyramid, key: first.hash, requestTessera: (ref, signal) => client.tessera(first.handle, ref, signal) }, renderer);
-    expect(largestDifference(expected, cold)).toBeLessThanOrEqual(2);
+    expect.soft(largestDifference(expected, cold)).toBeLessThanOrEqual(2);
     expect(await client.prebuild(read, identity)).toBe(true);
     client.close(first.handle);
     TesseraDecoderClient.release(app);
     const cached = TesseraDecoderClient.forApp(app);
     const second = await cached.open(() => { throw new Error('cache miss'); }, identity);
     const warm = await draw({ pyramid: second.pyramid, key: second.hash, requestTessera: (ref, signal) => cached.tessera(second.handle, ref, signal) }, renderer);
+    const overview = await cached.overview(second.handle, width);
+    const composed = pixels(overview, width, height);
+    overview.close();
     cached.close(second.handle);
+    expect.soft(largestDifference(expected, composed)).toBeLessThanOrEqual(2);
     expect(largestDifference(expected, warm)).toBeLessThanOrEqual(2);
   } finally {
     renderer.destroy();
