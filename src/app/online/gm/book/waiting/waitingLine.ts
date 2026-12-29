@@ -114,7 +114,7 @@ export class WaitingLine {
 
   private async settle(batch: readonly { seq: number; outcome: WriteOutcome }[]): Promise<void> {
     try {
-      await this.ports.written();
+      await this.ports.written(this.player);
     } catch {
       this.wait = nextWait(this.wait);
       return;

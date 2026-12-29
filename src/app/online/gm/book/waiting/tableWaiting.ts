@@ -1,4 +1,6 @@
 import { PartySync } from '../../../../campaigns/partyValues/PartySync';
+import { CHARACTERS_FILE } from '../../../../campaigns/partyValues/charactersFile';
+import { ownBookOf } from '../playerWritings.ts';
 import { gatedStatblocks } from '../statblockGate.ts';
 import { isStatblockEdit } from '../statblockShare.ts';
 import type { TableBookPorts } from '../tableBook.ts';
@@ -42,17 +44,19 @@ export function tableWaiting(share: BookShare, ports: TableWaitingPorts): Waitin
       const path = character?.statblockPath;
       share.writes.waiting(player, edit, (outcome) => {
         if (outcome === 'taken' && character) {
+          const own = ownBookOf(player);
+          shelf.together([own, character.key]);
           if (resource) {
             const values = PartySync.forApp(ports.app);
-            if (values) shelf.beforeSave(values, () => values.written());
-            if (scene && writes) shelf.beforeSave(writes, () => writes.written(scene.mapPath));
+            if (values) shelf.beforeSave(own, CHARACTERS_FILE, () => values.written());
+            if (scene && writes) shelf.beforeSave(own, scene.mapPath, () => writes.written(scene.mapPath));
           }
-          if (note && path) shelf.beforeSave(path, async () => gatedStatblocks.save?.(path));
+          if (note && path) shelf.beforeSave(own, path, async () => gatedStatblocks.save?.(path));
         }
         done(outcome);
       });
     },
-    written: () => shelf.written(),
+    written: (player) => shelf.written(ownBookOf(player)),
     collect: () => routes.collect({ table }),
     settle: (player, settled) => routes.settle({ table, player, settled }),
   });

@@ -16,10 +16,12 @@ export interface BookSource {
   onChange?(listener: (change: BookChange) => void): () => void;
   /** Writes every change that still waits; a source without it lets none wait. */
   flush?(): void;
+  /** Books that must reach disk in the same write. */
+  together?(keys: readonly string[]): void;
   /** Save a note or scene before the book remembers the write into it. */
-  beforeSave?(file: object | string, save: () => Promise<void>): void;
-  /** Settles once every change it was handed is on disk; a source without it holds them there at once. */
-  written?(): Promise<void>;
+  beforeSave?(key: string, path: string, save: () => Promise<void>): void;
+  /** Settles once this book is on disk. */
+  written?(key: string): Promise<void>;
 }
 
 /**
@@ -63,13 +65,16 @@ export class BookShelf {
     return !characterId.startsWith(UNPLACED_PREFIX) && this.source.keeps?.(characterId) !== false;
   }
 
-  beforeSave(file: object | string, save: () => Promise<void>): void {
-    this.source.beforeSave?.(file, save);
+  together(keys: readonly string[]): void {
+    this.source.together?.(keys);
   }
 
-  /** Writes down now every change kept, and settles once it is on disk. */
-  written(): Promise<void> {
-    return this.source.written?.() ?? Promise.resolve();
+  beforeSave(key: string, path: string, save: () => Promise<void>): void {
+    this.source.beforeSave?.(key, path, save);
+  }
+
+  written(key: string): Promise<void> {
+    return this.source.written?.(key) ?? Promise.resolve();
   }
 
   /** Keeps a character's book as it is now. */

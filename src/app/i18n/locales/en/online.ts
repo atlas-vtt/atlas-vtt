@@ -152,6 +152,7 @@ export const online = {
   'online.seats.noCampaign': 'Choose a campaign first.',
   'online.seats.noFolder': 'This campaign has no folder in the vault.',
   'online.seats.noTable': 'Start an online table first.',
+  'online.saveAgain': 'Atlas could not save “{file}”. It will keep trying.',
   'online.selectTokensFirst': 'Select tokens on the map first.',
   'online.selected': '{count} selected',
   'online.server.badAnswer': 'The server answered with something that is no table.',

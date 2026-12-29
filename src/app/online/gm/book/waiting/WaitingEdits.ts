@@ -11,7 +11,7 @@ export interface WaitingEditsPorts extends Timers {
   isPlayer(player: string): boolean;
   whenReady(run: () => void): void;
   write(player: string, edit: HandedWrite['edit'], done: (outcome: TakenOutcome) => void): void;
-  written(): Promise<void>;
+  written(player: string): Promise<void>;
   collect(): Promise<CollectAnswer>;
   settle(player: string, settled: SettleWaitingRequest['settled']): Promise<BookAnswer>;
 }

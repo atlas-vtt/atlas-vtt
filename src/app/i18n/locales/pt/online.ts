@@ -151,6 +151,7 @@ export const online: Translation = {
   'online.seats.noCampaign': 'Escolha uma campanha primeiro.',
   'online.seats.noFolder': 'Esta campanha não tem pasta no cofre.',
   'online.seats.noTable': 'Inicie uma mesa online primeiro.',
+  'online.saveAgain': 'O Atlas não conseguiu salvar “{file}”. Ele continuará tentando.',
   'online.selectTokensFirst': 'Selecione tokens no mapa primeiro.',
   'online.selected': '{count} selecionados',
   'online.server.badAnswer': 'O servidor respondeu com algo que não é uma mesa.',

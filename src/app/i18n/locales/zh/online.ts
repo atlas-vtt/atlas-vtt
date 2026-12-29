@@ -151,6 +151,7 @@ export const online: Translation = {
   'online.seats.noCampaign': '请先选择一个战役。',
   'online.seats.noFolder': '这个战役在仓库中没有文件夹。',
   'online.seats.noTable': '请先开启在线游戏桌。',
+  'online.saveAgain': 'Atlas 无法保存“{file}”，将继续重试。',
   'online.selectTokensFirst': '请先在地图上选择指示物。',
   'online.selected': '已选 {count} 个',
   'online.server.badAnswer': '服务器返回的不是游戏桌。',

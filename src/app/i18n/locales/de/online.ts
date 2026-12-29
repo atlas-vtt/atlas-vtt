@@ -151,6 +151,7 @@ export const online: Translation = {
   'online.seats.noCampaign': 'Wähle zuerst eine Kampagne.',
   'online.seats.noFolder': 'Diese Kampagne hat keinen Ordner im Tresor.',
   'online.seats.noTable': 'Starte zuerst einen Online-Tisch.',
+  'online.saveAgain': 'Atlas konnte „{file}“ nicht speichern und versucht es weiter.',
   'online.selectTokensFirst': 'Wähle zuerst Tokens auf der Karte aus.',
   'online.selected': '{count} ausgewählt',
   'online.server.badAnswer': 'Der Server hat mit etwas geantwortet, das kein Tisch ist.',

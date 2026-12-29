@@ -1,8 +1,9 @@
 import type { CampaignBooks } from '../../../campaigns/players/CampaignBooks';
-import { bookIn, booksApart, isBookKey, withBook, type StoredBooks } from '../../../campaigns/players/booksFile';
+import { BOOKS_FILE, bookIn, booksApart, isBookKey, withBook, type StoredBooks } from '../../../campaigns/players/booksFile';
 import { companionTimers, type Timers } from '../companionTimers.ts';
 import type { BookSource } from './BookShelf.ts';
 import { EMPTY_BOOK, type StoredBook } from './bookStore.ts';
+import { FileRetry } from './fileRetry.ts';
 import { FilesFirst } from './filesFirst.ts';
 
 /** How long a character's book waits after its first change before the campaign's file is written: every note typed would write it otherwise. */
@@ -26,14 +27,14 @@ export interface BookChange {
 
 /**
  * The books of one campaign, kept in its books file. A change is taken in at once for reading and
- * written `BOOK_WRITE_MS` after the first change that waits, all of them in one write, so what went from one
- * book to another is never on disk twice or not at all. Only the changed characters' entries are
+ * written `BOOK_WRITE_MS` after the first change that waits. Books that changed together are kept
+ * together even when one has to wait for another file. Only the changed characters' entries are
  * touched, so the books another device wrote stay, and what it wrote into one is told as the GM's edit.
  */
 export class CampaignBookSource implements FlushableBookSource {
-  private failed = false;
-  private readonly first = new FilesFirst();
-  private saving: Promise<void> | null = null;
+  private readonly first: FilesFirst;
+  private retry: FileRetry | null = null;
+  private readonly writing = new Map<string, StoredBook>();
   private readonly pending = new Map<string, StoredBook>();
   private readonly listeners = new Set<(change: BookChange) => void>();
   private timer: { readonly on: Timers; readonly id: number } | null = null;
@@ -45,6 +46,7 @@ export class CampaignBookSource implements FlushableBookSource {
     private readonly campaignId: string,
     private readonly timers: () => Timers = companionTimers,
   ) {
+    this.first = new FilesFirst(timers, () => this.writeReady());
     this.filed = books.filed(campaignId);
     books.onChange(() => this.fileChanged());
   }
@@ -70,6 +72,7 @@ export class CampaignBookSource implements FlushableBookSource {
   replace(books: readonly (readonly [characterId: string, book: StoredBook])[]): boolean {
     if (!books.every(([characterId]) => this.keeps(characterId))) return false;
     for (const [characterId, book] of books) this.take(characterId, book, true);
+    this.together(books.map(([key]) => key));
     this.flush();
     return true;
   }
@@ -80,40 +83,49 @@ export class CampaignBookSource implements FlushableBookSource {
     return () => void this.listeners.delete(listener);
   }
 
-  beforeSave(file: object | string, save: () => Promise<void>): void {
-    if (this.pending.size) this.first.add(file, save);
+  together(keys: readonly string[]): void {
+    if (keys.some((key) => this.pending.has(key))) this.first.together(keys);
   }
 
-  private async saveFiles(): Promise<void> {
-    const saved = await this.first.save();
-    this.saving = null;
-    if (saved) this.flush();
-    else this.failed = true;
+  beforeSave(key: string, path: string, save: () => Promise<void>): void {
+    if (this.pending.has(key)) this.first.add(key, path, save);
   }
 
   flush(): void {
     this.timer?.on.clearTimer(this.timer.id);
     this.timer = null;
-    if (this.pending.size === 0 || this.saving) return;
-    if (this.first.waits()) {
-      this.saving = this.saveFiles();
-      return;
-    }
-    const waiting = [...this.pending];
+    this.first.flush();
+    this.writeReady();
+  }
+
+  private writeReady(): void {
+    if (this.retry?.paused()) return;
+    const waiting = [...this.pending].filter(([key]) => !this.first.holdsBook(key));
+    if (waiting.every(([key, book]) => this.writing.get(key) === book)) return;
+    const savedTogether = this.first.savingBooks(waiting.map(([key]) => key));
+    for (const [key, book] of waiting) this.writing.set(key, book);
     // A later save includes everything still on its way, so it can also repair a failed one.
     const saved = (ok: boolean): void => {
-      this.failed = !ok;
-      if (ok) for (const [key, book] of waiting) if (this.pending.get(key) === book) this.pending.delete(key);
+      for (const [key, book] of waiting) {
+        if (this.writing.get(key) === book) this.writing.delete(key);
+        if (ok && this.pending.get(key) === book) this.pending.delete(key);
+      }
+      if (!ok) {
+        this.retry ??= new FileRetry(BOOKS_FILE, this.timers());
+        return this.retry.failed(() => this.writeReady());
+      }
+      savedTogether();
+      this.retry?.saved();
     };
     const change = (stored: StoredBooks): StoredBooks => waiting.reduce((file, [key, book]) => withBook(file, key, book), stored);
     if (!this.books.change(this.campaignId, change, saved)) saved(false);
   }
 
-  async written(): Promise<void> {
-    if (this.timer !== null || this.failed || this.first.waits()) this.flush();
-    if (this.saving) await this.saving;
+  async written(key: string): Promise<void> {
+    this.flush();
+    await this.first.saving(key);
     await this.books.flush();
-    if (this.failed || this.first.waits()) throw new Error('The campaign books could not be saved.');
+    if (this.pending.has(key)) throw new Error('The campaign book could not be saved.');
   }
 
   keeps(characterId: string): boolean {
@@ -204,15 +216,19 @@ export class BoundBookSource implements FlushableBookSource {
     return this.bound !== null && (this.bound.keeps?.(characterId) ?? true);
   }
 
-  beforeSave(file: object | string, save: () => Promise<void>): void {
-    this.bound?.beforeSave?.(file, save);
+  together(keys: readonly string[]): void {
+    this.bound?.together?.(keys);
+  }
+
+  beforeSave(key: string, path: string, save: () => Promise<void>): void {
+    this.bound?.beforeSave?.(key, path, save);
   }
 
   flush(): void {
     this.bound?.flush();
   }
 
-  written(): Promise<void> {
-    return this.bound?.written?.() ?? Promise.resolve();
+  written(key: string): Promise<void> {
+    return this.bound?.written?.(key) ?? Promise.resolve();
   }
 }
