@@ -22,8 +22,8 @@ export interface DepthParts {
   readonly moves: boolean;
   /** `painted`: where it and the art lay when the art's shadow may have been painted on it (`paintedShade`); null for no picture. */
   readonly back: (Placed & { readonly tint: number; readonly painted: PaintedAt | null }) | null;
-  /** The ring, whether it shows new frames, the circle its inner edge follows around (`x`, `y`), the radius the art meets it at (`uMeets`), and whether nothing of it lies inside that. */
-  readonly ring: (Placed & { readonly tint: number; readonly moves: boolean; readonly rim: { readonly x: number; readonly y: number; readonly radius: number; readonly meets: number }; readonly clear: boolean }) | null;
+  /** The ring, whether it shows new frames, its form where that is known (`builtInRingRelief`), the circle its inner edge follows around (`x`, `y`), the radius the art meets it at (`uMeets`), and whether nothing of it lies inside that. */
+  readonly ring: (Placed & { readonly tint: number; readonly moves: boolean; readonly relief: { readonly texture: Texture; readonly gloss: number } | null; readonly rim: { readonly x: number; readonly y: number; readonly radius: number; readonly meets: number }; readonly clear: boolean }) | null;
   /** What cuts the art and the background; `shape` is the picture of a clip that is a box. */
   readonly clip: LookClip;
   readonly shape: Texture | null;
@@ -92,6 +92,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
       uLod: vector(blurLevel(art.texture, art.box, radius), ring ? blurLevel(ring.texture, ring.box, radius) : 0, moves ? 0.03 : 1),
       uMapped: vector(artShade ? 1 : 0, ringShade ? 1 : 0),
       uThick: { value: Math.min(1, art.box.width / radius / FULL_WIDTH, art.box.height / radius / FULL_WIDTH), type: 'f32' },
+      uRelieved: vector(ring?.relief ? 1 : 0, ring?.relief?.gloss ?? 0),
       uRingTint: vector(...rgb(ring?.tint ?? 0xffffff)),
       uBackTint: vector(...rgb(back?.tint ?? 0xffffff)),
     }),
@@ -104,6 +105,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
     uPainted: painted?.left ?? source(null),
     uArtShade: artShade ?? source(null),
     uRingShade: ringShade ?? source(null),
+    uRelief: source(ring?.relief?.texture),
     uShape: source(shape),
     uSlice: source(over?.picture),
   };

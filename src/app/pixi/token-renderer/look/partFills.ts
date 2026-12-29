@@ -22,6 +22,8 @@ export interface PartInputs {
   readonly colourTint: number;
   readonly motion: LookMotion;
   readonly hold: (picture: PictureRef) => PictureHold | null;
+  /** The same of a picture that comes with Atlas, by its address. */
+  readonly holdOwn: (url: string) => PictureHold | null;
   readonly compose: (composition: Composition) => Texture;
 }
 

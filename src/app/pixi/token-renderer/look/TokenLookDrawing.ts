@@ -92,8 +92,7 @@ export class TokenLookDrawing {
     this.pictures = new Map();
     this.composed = new Map();
     this.motion.begin();
-    const take = (picture: PictureRef, load: boolean): PictureHold | null => {
-      const url = lookSource.pictureUrl(picture);
+    const take = (url: string | null, load: boolean): PictureHold | null => {
       if (url === null) return null;
       const held = this.pictures.get(url) ?? oldPictures.get(url) ?? (load ? holdPicture(url) : holdLoadedPicture(url));
       if (!held) return null;
@@ -102,10 +101,10 @@ export class TokenLookDrawing {
       return held;
     };
     try {
-      this.build(input, (picture) => take(picture, true), (picture) => {
-        const held = take(picture, false);
+      this.build(input, (picture) => take(lookSource.pictureUrl(picture), true), (picture) => {
+        const held = take(lookSource.pictureUrl(picture), false);
         return held?.texture ? held : null;
-      });
+      }, (url) => take(url, true));
       this.watch(this.composedArt);
     } finally {
       for (const [url, held] of oldPictures) if (this.pictures.get(url) !== held) held.release();
@@ -179,7 +178,7 @@ export class TokenLookDrawing {
     return { ring: wanted, picture: null };
   }
 
-  private build(input: LookDraw, hold: Hold, holdLoaded: Hold): void {
+  private build(input: LookDraw, hold: Hold, holdLoaded: Hold, holdOwn: PartInputs['holdOwn']): void {
     let look = input.look;
     let ringPicture: PictureHold | null = null;
     if (look.ring) {
@@ -201,7 +200,7 @@ export class TokenLookDrawing {
     this.clear();
     this.composedArt = null;
     const at: PartInputs = {
-      look, art, artKey, shape, ringPicture, ringScale: input.ringScale, tint, colourTint, motion: this.motion, hold,
+      look, art, artKey, shape, ringPicture, ringScale: input.ringScale, tint, colourTint, motion: this.motion, hold, holdOwn,
       compose: (composition) => this.compose(composition).texture,
     };
     const depth = depthOfLook(layout, at, art !== null && moving.has(art.source));

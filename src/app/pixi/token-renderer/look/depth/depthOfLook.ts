@@ -1,5 +1,6 @@
 import type { Texture } from 'pixi.js';
 import { layOutLook, type LookBox, type LookLayout } from '../../../../tokenLooks/lookLayout';
+import { builtInRingRelief } from '../../../../tokenLooks/builtInRings';
 import { PORTRAIT_FOOTPRINT } from '../../../../tokenLooks/portraitLayout';
 import type { ShownLook } from '../../../../tokenLooks/shownLook';
 import { scaledBox, type DrawnPart } from '../lookParts';
@@ -30,6 +31,13 @@ function paintedAt(look: ShownLook, art: Texture): PaintedAt | null {
   return lay && back && back.width > 0 && back.height > 0 ? { art: lay, back } : null;
 }
 
+/** The form of a ring that comes with Atlas: null for any other, and until its picture is there. */
+function reliefOf({ look: { ring }, holdOwn }: PartInputs): NonNullable<DepthParts['ring']>['relief'] {
+  const relief = ring && builtInRingRelief(ring.id);
+  const texture = relief && holdOwn(relief.picture)?.texture;
+  return texture ? { texture, gloss: relief.gloss } : null;
+}
+
 /** The parts of `layout` that lie at depths of their own; null while the ring or the art is not there. */
 function partsOf(layout: LookLayout, at: PartInputs, moves: boolean): DepthParts | null {
   const { look, art, shape } = at;
@@ -48,7 +56,7 @@ function partsOf(layout: LookLayout, at: PartInputs, moves: boolean): DepthParts
   const half = box ? box.width / 2 : 0;
   const ring = look.ring && ringTexture && box
     ? {
-      texture: ringTexture, moves: at.motion.ring(look.ring, at.tint) !== null, box, tint: at.tint, clear: look.ring.builtIn,
+      texture: ringTexture, moves: at.motion.ring(look.ring, at.tint) !== null, box, tint: at.tint, clear: look.ring.builtIn, relief: reliefOf(at),
       rim: { x: box.x + half * (1 + look.ring.opening.x), y: box.y + box.height / 2 + half * look.ring.opening.y, radius: half * look.ring.opening.radius, meets: (half * look.ring.opening.radius) / Math.max(1, at.ringScale) },
     }
     : null;

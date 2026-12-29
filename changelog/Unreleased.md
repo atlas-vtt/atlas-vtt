@@ -1,6 +1,6 @@
 ## New
 
-- **3D tokens** — Set Depth to 3D in the ring options and the art stands out of its ring as you pan, zoom or move the token. With dynamic lighting, torches light it from their side and its shadows move with them. Graphics Settings has a new choice for their quality.
+- **3D tokens** — Set Depth to 3D in the ring options and the art stands out of its ring as you pan, zoom or move the token. With dynamic lighting, torches light it and its ring from their side and its shadows move with them. Graphics Settings has a new choice for their quality.
 
 ## Improved
 

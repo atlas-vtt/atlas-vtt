@@ -6,6 +6,8 @@
 
 /** How high a ring stands. Art sinks no deeper (`RELIEF.low`), or a gap would open between it and the foot of the wall. */
 export const WALL = 0.1;
+/** How far a ring's rounded edges lie under its top; a wall takes it from there to the map. */
+export const ROUND = 0.05;
 /** How deep the map lies for the shadows on it: deeper than the ring is high, so they are seen from above too. */
 export const GROUND = -0.3;
 /** The same for the art's shadow, which falls from higher: it stays beside its token and off the next one. */
