@@ -12,10 +12,10 @@ export interface ScoreTable {
   readonly signed: readonly boolean[];
 }
 
-const SCORE = /^([+\u2212\u2013-]?\d+)(?:\s*\(?([+\u2212\u2013-]\d+)\)?)?(?:\s+([+\u2212\u2013-]\d+))?$/;
+const SCORE = /^([+\u2212\u2013-]?(?:0|[1-9]\d*))(?:\s*\(?([+\u2212\u2013-]\d+)\)?)?(?:\s+([+\u2212\u2013-]\d+))?$/;
 export const BLANK = /^[\u2014\u2013-]?$/;
 
-/** The numbers of a table's cell, the score first; null where it holds anything else, a dash for "none" too: a list of numbers has no place to say it. */
+/** The numbers of a table's cell, the score first; null where it holds anything else, "07" and a dash for "none" too: a list of numbers has no place to say them. */
 export function scoreNumbers(value: string): string[] | null {
   const match = SCORE.exec(value);
   return match ? match.slice(1).filter((each) => each !== undefined) : null;
@@ -42,10 +42,12 @@ export function scoreTables(blocks: readonly SchemaBlock[], labels: ReadonlyMap<
 export function tableAt(items: readonly SchemaItem[], at: number, tables: ReadonlyMap<string, ScoreTable>): { readonly table: ScoreTable; readonly cells: number } | null {
   const table = tables.get(items[at]?.property ?? '');
   if (!table) return null;
-  const rankOf = (item: SchemaItem | undefined): number => table.slots.findIndex((slot) => slot.property === item?.property);
+  // Another statblock's cell under the same label may hold more than the table has columns for.
+  const fits = (item: SchemaItem | undefined): boolean => (item ? scoreNumbers(item.value)?.length ?? Infinity : Infinity) <= table.columns;
+  const rankOf = (item: SchemaItem | undefined): number => (fits(item) ? table.slots.findIndex((slot) => slot.property === item?.property) : -1);
   let cells = 1;
   while (rankOf(items[at + cells]) > rankOf(items[at + cells - 1])) cells++;
-  return cells >= 3 ? { table, cells } : null;
+  return cells >= 3 && rankOf(items[at]) >= 0 ? { table, cells } : null;
 }
 
 /** The slots Atlas's own templates give a table with these labels, if one has them. */

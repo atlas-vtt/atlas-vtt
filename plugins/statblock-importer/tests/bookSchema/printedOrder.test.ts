@@ -123,6 +123,25 @@ describe('the blocks of the sheet', () => {
   });
 });
 
+describe('a table of scores', () => {
+  const scored = (name: string, ...values: readonly string[]): SchemaBlock => ({
+    items: read(name, ...['STR', 'DEX', 'CON', 'INT'].map((label, at) => `${label}: ${values[at] ?? ''}`)).items.map((item) => (item.kind === 'value' ? { ...item, table: 'str dex con int' } : item)),
+  });
+  /** All a statblock's fields say, whatever holds it. */
+  const said = (book: BookTemplates, at: number): string => JSON.stringify(book.statblocks[at]?.fields);
+
+  it('loses no cell that is more than a number, or written with a nought before it', () => {
+    const book = written(scored('A', '12', '9', '14', '8'), scored('B', '12', '07', '14', '8'), scored('C', '10', '11', '-', '8'));
+    expect(said(book, 1)).toContain('07');
+    expect(sheet(book, 2)).toContain('CON -');
+  });
+
+  it('is not read into a table of another statblock where a cell does not fit it', () => {
+    const odd = read('B', 'STR: 3 (', 'DEX: 11', 'CON: 2', 'INT: 8');
+    expect(said(written(scored('A', '12', '9', '14', '8'), odd), 1)).toContain('3 (');
+  });
+});
+
 describe('what a token takes', () => {
   /** Per statblock the stored value of the field its hit points come from. */
   const stored = ({ statblocks, keys }: BookTemplates, blocks: readonly SchemaBlock[]): unknown[] => tokensOf(blocks).map((own, at) => statblocks[at]?.fields[keys[own['hit-points']?.property ?? ''] ?? '']);
