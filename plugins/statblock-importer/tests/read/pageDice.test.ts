@@ -23,6 +23,14 @@ const ATLAS = standInRolls({
   '2d6[fire] + 1d6[cold]': '2d6[fire]+1d6[cold]',
   '1d20+5 adv': '1d20+5 adv',
   '+4': '+4',
+  '+1': '+1',
+  '+7': '+7',
+  '+9': '+9',
+  '+10': '+10',
+  '+13': '+13',
+  '+16': '+16',
+  '−16': '-16',
+  '-16': '-16',
   '+4 dis': '+4 dis',
   '−2': '-2',
   'ATK: +4 dis': '+4 dis',
@@ -46,6 +54,21 @@ describe('rolls in page text', () => {
     ]);
     expect(formulas('Melee Weapon Attack: +5 to hit. ATK: +4 dis.')).toEqual(['+5', '+4 dis']);
     expect(formulas('Sneak +2 + 1d6 more')).toEqual(['+2+1d6']);
+  });
+
+  it('keeps the complete bonus and page range when a PDF spaces out signs or digits in saves and skills', () => {
+    const saves = 'Saving Throws Dex +7, Con + 16, Wis +9, Cha +1 3';
+    const skills = 'Skills Perception +\u202f1\u20096, Stealth +7';
+    const found = hits(saves, skills);
+    expect(found.map((hit) => hit.formula)).toEqual(['+7', '+16', '+9', '+13', '+16', '+7']);
+    expect(found.map(({ from, to }) => (saves + skills).slice(from, to))).toEqual(['+7', '+ 16', '+9', '+1 3', '+\u202f1\u20096', '+7']);
+    expect(formulas('Skills Stealth - 16, Perception −1 6, Arcana – 16')).toEqual(['-16', '-16', '-16']);
+  });
+
+  it('keeps measurements, page numbers and separate table rows out of bonuses', () => {
+    expect(formulas('Move +10 feet. See page 16.', 'Skills Perception +1', '6', 'Skills Stealth +', '16')).toEqual(['+1']);
+    expect(formulas('Rules for skills, see pages 12 – 16.', 'Skills on pages 6 - 16.')).toEqual([]);
+    expect(formulas('Speed + 16 feet; on page 13.', '30 (+10)')).toEqual(['+10']);
   });
 
   it('hands Atlas the wide spaces a PDF sets around operators as spaces', () => {
