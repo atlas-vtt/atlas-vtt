@@ -8,6 +8,8 @@
 export const WALL = 0.1;
 /** How deep the map lies for the shadows on it: deeper than the ring is high, so they are seen from above too. */
 export const GROUND = -0.3;
+/** The same for the art's shadow, which falls from higher: it stays beside its token and off the next one. */
+export const ART_GROUND = -0.12;
 /** How deep the background lies in the opening. */
 export const FLOOR = -0.21;
 /**

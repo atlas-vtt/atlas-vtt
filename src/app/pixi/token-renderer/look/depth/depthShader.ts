@@ -250,8 +250,9 @@ void main() {
       // Art that moves cannot be blurred this wide: its box stands for it.
       vec2 beyond = max(abs(ground - uArtBox.xy - 0.5 * uArtBox.zw) - 0.5 * uArtBox.zw, 0.0);
       float figure = uMapped.x < 0.5 ? 1.0 - smoothstep(0.0, 0.45, length(beyond)) : artAlpha(ground, 0.2);
-      // Thin parts that reach past the ring cover little of what is around them, and throw a shadow all the same.
-      float near = max(ringed ? smoothstep(0.0, 0.3, ringAlpha(ground, 0.2)) : 0.0, smoothstep(0.0, ringed ? 0.02 : 0.15, figure));
+      // Thin parts that reach past the ring cover little of what is around them, and throw a shadow all the same: near the ring, not on the next token.
+      float near = smoothstep(0.0, 0.15, figure);
+      if (ringed) near = max(max(near, smoothstep(0.0, 0.3, ringAlpha(ground, 0.2))), smoothstep(0.0, 0.02, figure) * (1.0 - smoothstep(1.12, 1.34, length(ground))));
       dark *= near;
       if (ringed) dark = max(dark, 0.36 * ringAlpha(ground, 0.025));
     }

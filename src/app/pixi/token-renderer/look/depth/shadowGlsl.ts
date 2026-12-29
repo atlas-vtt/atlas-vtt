@@ -1,4 +1,5 @@
 import { SUN_FALL } from './lamps';
+import { ART_GROUND } from './relief';
 import { MAX_THROWN } from './thrownShadows';
 
 const glsl = (value: number): string => value.toFixed(4);
@@ -60,7 +61,7 @@ float ringCast(vec2 g, float ground, vec3 lamp) {
 
 float shaded(vec2 g, float ground, vec3 lamp, vec2 by) {
   float ring = by.x > 0.0 ? by.x * ringCast(g, ground, lamp) : 0.0;
-  float art = by.y > 0.0 ? by.y * artCast(g, ground, lamp) : 0.0;
+  float art = by.y > 0.0 ? by.y * artCast(g, ground < FLOOR - 0.01 ? ${glsl(ART_GROUND)} : ground, lamp) : 0.0;
   return 1.0 - (1.0 - ring) * (1.0 - art);
 }
 
