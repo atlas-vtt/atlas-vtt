@@ -78,7 +78,7 @@ export function planOf(blocks: readonly SchemaBlock[], tokens: readonly TokenVal
   const all = scoreTables(blocks, labels);
   const cut = new Set([...all].filter(([property]) => taken.some((own) => own.has(property))).map(([, table]) => table.id));
   const tables = new Map([...all].filter(([, table]) => !cut.has(table.id)));
-  const { order, rows, looks } = withHeadings(placeUnits(blocks, tokens, tables));
+  const { order, rows, looks } = withHeadings(placeUnits(blocks, tokens, tables), taken);
   const slots = slotsOf(rows);
   const [pairs, roles] = [pairLists(blocks), rolesOf(tokens)];
   const byId = new Map([...tables.values()].map((table) => [`table:${table.id}`, table]));

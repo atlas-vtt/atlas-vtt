@@ -45,7 +45,8 @@ function lookOf(heading: string, rows: PlacedUnits['rows']): HeadingLook | null 
   return without > FEW * sites.length ? null : { over: false, when };
 }
 
-export function withHeadings({ order, rows }: PlacedUnits): PlacedUnits & { readonly looks: ReadonlyMap<string, HeadingLook> } {
+/** `taken` holds per statblock what its token takes, which stays a field whatever stands over it. */
+export function withHeadings({ order, rows }: PlacedUnits, taken: readonly ReadonlySet<string>[]): PlacedUnits & { readonly looks: ReadonlyMap<string, HeadingLook> } {
   const looks = new Map<string, HeadingLook>();
   let placed = rows;
   for (const heading of order.filter(isOver)) {
@@ -56,7 +57,9 @@ export function withHeadings({ order, rows }: PlacedUnits): PlacedUnits & { read
       if (look.over) return row[at + 1]?.field === null;
       return look.when === null || row.some((unit) => unit.field === look.when);
     };
-    placed = placed.map((row) => row.map((unit, at) => (unit.field === heading && !fits(row, at) ? { ...unit, field: null } : unit)));
+    // A statblock without the heading keeps what would show it as a line in its place.
+    const shows = (row: readonly Unit[], unit: Unit, block: number): boolean => look !== null && look.when !== null && unit.field === look.when && !row.some((each) => each.field === heading) && taken[block]?.has(look.when) !== true;
+    placed = placed.map((row, block) => row.map((unit, at) => ((unit.field === heading && !fits(row, at)) || shows(row, unit, block) ? { ...unit, field: null } : unit)));
   }
   return { order, rows: placed, looks };
 }

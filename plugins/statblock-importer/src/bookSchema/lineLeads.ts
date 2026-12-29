@@ -111,7 +111,7 @@ function styledLead(line: Line, run: StyledRun, evidence: Evidence, { inEntry, i
   const apart = from > 0 && gapBefore(words, from) > APART_EM * (words[from - 1]?.size ?? 9);
   if (common && isLook && !(inEntry && closed) && (apart || afterValue)) return { from, to, closed, common, look, cut };
   // "Effort: 10      Guard: 0": the next box of the line, whether other statblocks print it or not.
-  if (closed && !inProse && nameable(run.text) && /:$/.test(run.text) && gapBefore(words, from) > BOX_EM * (words[from]?.size ?? 9)) return { from, to, closed, common, look, cut };
+  if (closed && !inProse && nameable(run.text) && /:$/.test(run.text) && gapBefore(words, from) > APART_EM * (words[from]?.size ?? 9)) return { from, to, closed, common, look, cut };
   return isLook && !inEntry && !closed && afterValue ? { from, to, closed: false, common: false, look } : null;
 }
 
@@ -160,6 +160,8 @@ function lastRun(line: Line, evidence: Evidence, leads: readonly Lead[]): Lead[]
 function boxLeads(line: Line, leads: readonly Lead[]): Lead[] {
   const { words } = line.row;
   const out: Lead[] = [];
+  // "MOD SAVE   MOD SAVE   MOD SAVE" is one line of names, over and over.
+  if (new Set(words.slice(line.start).map((word) => word.text)).size <= 0.5 * (words.length - line.start) && !words.some((word) => /\d/.test(word.text))) return [];
   for (let at = line.start + 2; at < words.length; at++) {
     const all = [...leads, ...out];
     const behindLabel = all.findLast((lead) => lead.from < at)?.to === at;

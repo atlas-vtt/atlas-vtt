@@ -10,6 +10,12 @@ import { cellKey, slotKeyOf, tableOver } from './writeStatblock';
 
 /** The template of one kind of statblock: the labels the book prints, in its order, under its headings. */
 
+/** A field all of whose values are numbers is one of numbers: "3 (Seen, Heard)" beside them makes it text, or the sheet calls it no number. */
+function typeOf(values: readonly FieldValue[]): TemplateField['type'] {
+  const type = fieldTypeOf(values);
+  return type === 'number' && values.some((value) => typeof value === 'string' && value !== '') ? 'text' : type;
+}
+
 interface Made { readonly fields: readonly TemplateField[]; readonly blocks: readonly TemplateBlock[] }
 
 /** What Atlas's tokens look for in a field, whatever it is called. */
@@ -62,7 +68,7 @@ export function kindTemplate(name: string, values: readonly Readonly<Record<stri
     if (home.kind === 'listed') return { fields: [{ key: keyFor(home.id), label: home.label, type: 'number', ...meaningOf(home.role) }], blocks: [] };
     const { label } = home;
     const key = keyFor(home.id);
-    const field: TemplateField = { key, label, type: home.pairs ? 'pairs' : fieldTypeOf(values.flatMap((each) => each[key] ?? [])), ...meaningOf(home.role) };
+    const field: TemplateField = { key, label, type: home.pairs ? 'pairs' : (home.role === null ? typeOf : fieldTypeOf)(values.flatMap((each) => each[key] ?? [])), ...meaningOf(home.role) };
     const id = nextId();
     if (home.pairs) return { fields: [field], blocks: [{ id, type: 'pairs', field: key, label, display: home.pairs.signed ? 'signed' : 'plain', ...ifHeld(key, home.scarce) }] };
     // A line the book gives no label shows as the line it is.
