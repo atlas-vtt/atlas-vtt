@@ -165,6 +165,7 @@ interface KeptReach {
   light: EngineLight;
   reach: Reach | null;
   stamp: number;
+  order: number;
 }
 
 /** Cached ambient level at a token's place while the scene's ambient, zones and walls stay. */
@@ -207,9 +208,12 @@ export class Reaches {
     for (let i = 0; i < lights.length; i++) {
       const light = lights[i]!;
       if (light.darkness) continue;
-      seen++;
+      const order = seen++;
       const kept = this.known.get(light.key);
       if (kept && sameLight(kept.light, light)) {
+        // Of two as strong as each other the first counts as the stronger.
+        if (kept.order !== order && kept.reach !== null) changed = true;
+        kept.order = order;
         kept.stamp = stamp;
         continue;
       }
@@ -218,10 +222,11 @@ export class Reaches {
         if (kept.reach !== null || reach !== null) changed = true;
         kept.light = light;
         kept.reach = reach;
+        kept.order = order;
         kept.stamp = stamp;
       } else {
         if (reach !== null) changed = true;
-        this.known.set(light.key, { light, reach, stamp });
+        this.known.set(light.key, { light, reach, order, stamp });
       }
     }
     if (this.known.size > seen) {

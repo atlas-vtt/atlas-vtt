@@ -58,10 +58,14 @@ function vector(...values: number[]): { value: Float32Array; type: 'vec2<f32>' |
 /** How deep a ring's edges are rounded: seen from aside they draw back by a share of it, and never past where the art under them ends, `under` radii further out. */
 const roundingOf = (under: number): number => Math.min(ROUND, Math.max(0, under) / RELIEF.most);
 
+/** Around what a clip lets through: it stays as it is where a scene's rings are smaller. */
+const clipBoxOf = (clip: NonNullable<LookClip>): LookBox => ('radius' in clip ? { x: -clip.radius, y: -clip.radius, width: clip.radius * 2, height: clip.radius * 2 } : clip.box);
+
 /** Tight box around the token's drawn parts, before parallax and shadow expansion in the vertex shader. */
-function reachOf({ radius, art, back, ring, over }: DepthParts): LookBox {
+function reachOf({ radius, art, back, ring, over, clip }: DepthParts): LookBox {
   const boxes = [
     ...(ring ? [{ x: -radius, y: -radius, width: radius * 2, height: radius * 2 }, ring.box] : []),
+    ...(ring && clip ? [clipBoxOf(clip)] : []),
     ...(over || !ring ? [art.box] : []),
     ...(!ring && back ? [back.box] : []),
   ];
@@ -72,18 +76,24 @@ function reachOf({ radius, art, back, ring, over }: DepthParts): LookBox {
 
 /** Octagon enclosing all parts inside `box`, chamfering any corner that neither the circular ring nor rectangular parts reach. */
 function hullOf(parts: DepthParts, box: LookBox): { positions: Float32Array; uvs: Float32Array; indices: Uint32Array } {
-  const { ring, art, back, over } = parts;
+  const { ring, art, back, over, clip } = parts;
   const [x0, y0, x1, y1] = [box.x, box.y, box.x + box.width, box.y + box.height];
-  const rects = [...(ring && !ring.clear ? [ring.box] : []), ...(over || !ring ? [art.box] : []), ...(!ring && back ? [back.box] : [])];
-  const circle = ring?.clear ? { x: ring.box.x + ring.box.width / 2, y: ring.box.y + ring.box.height / 2, r: Math.max(ring.box.width, ring.box.height) / 2 } : null;
+  const rects = [...(ring && !ring.clear ? [ring.box] : []), ...(ring && clip && 'box' in clip ? [clip.box] : []), ...(over || !ring ? [art.box] : []), ...(!ring && back ? [back.box] : [])];
+  const circles = [
+    ...(ring?.clear ? [{ x: ring.box.x + ring.box.width / 2, y: ring.box.y + ring.box.height / 2, r: Math.max(ring.box.width, ring.box.height) / 2 }] : []),
+    ...(ring && clip && 'radius' in clip ? [{ x: 0, y: 0, r: clip.radius }] : []),
+  ];
+  // Longer cuts of two corners would cross, and the pixels between them be drawn twice.
+  const longest = Math.min(box.width, box.height) / 2;
   const corners: readonly [number, number, number, number][] = [[x0, y0, 0, 0], [x1, y0, 1, 0], [x1, y1, 1, 1], [x0, y1, 0, 1]];
   const pos: number[] = [];
   const uv: number[] = [];
   for (const [cx, cy, u, v] of corners) {
     const [sx, sy] = [u * 2 - 1, v * 2 - 1];
-    let support = circle ? sx * circle.x + sy * circle.y + Math.SQRT2 * circle.r : -Infinity;
+    let support = -Infinity;
+    for (const c of circles) support = Math.max(support, sx * c.x + sy * c.y + Math.SQRT2 * c.r);
     for (const r of rects) support = Math.max(support, Math.max(sx * r.x, sx * (r.x + r.width)) + Math.max(sy * r.y, sy * (r.y + r.height)));
-    const cut = Math.max(0, sx * cx + sy * cy - support);
+    const cut = Math.min(longest, Math.max(0, sx * cx + sy * cy - support));
     if (cut > 1e-3) {
       // Ordered clockwise around the perimeter.
       const first = sx * sy > 0 ? [cx, cy - sy * cut] : [cx - sx * cut, cy];

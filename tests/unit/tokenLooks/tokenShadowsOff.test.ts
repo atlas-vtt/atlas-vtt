@@ -83,7 +83,18 @@ describe('Token shadows set to Off', () => {
     deep.addChild(other);
     expect(hasDepth(otherDrawing)).toBe(true);
 
+    // In a preview no scene is above it, only what carries it: as the device has it, nothing prepared in vain.
+    const carrier = new Container();
+    const ghost = new Container();
+    const ghostDrawing = new TokenLookDrawing(() => undefined);
+    ghost.addChild(ghostDrawing.behind, ghostDrawing.front);
+    carrier.addChild(ghost);
+    cleanup.push(() => ghostDrawing.destroy());
+    ghostDrawing.draw(drawInput());
+    expect(hasDepth(ghostDrawing)).toBe(false);
+
     // Placed in a detached layer that joins the scene later: first render flips it flat.
+    shadeTokens(new Container(), 'fine');
     const layer = new Container();
     const late = new Container();
     const lateDrawing = new TokenLookDrawing(() => undefined);

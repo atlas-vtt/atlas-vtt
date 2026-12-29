@@ -60,7 +60,9 @@ export function shadeMaps(rgba: ArrayLike<number>, side: number, across: number)
       average(other, field, side, side, 1, half);
     }
     had = sigma;
-    for (let i = 0; i < field.length; i++) out[i * 4 + level] = field[i]! + 0.5;
+    // The widest says where a shadow may fall at all (`artCast`): little is never none in it.
+    const least = level === 3 ? 0.02 : 0.5;
+    for (let i = 0; i < field.length; i++) out[i * 4 + level] = field[i]! > least ? Math.max(1, field[i]! + 0.5) : 0;
   }
   return out;
 }

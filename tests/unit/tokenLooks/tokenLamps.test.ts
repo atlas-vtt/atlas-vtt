@@ -233,6 +233,14 @@ describe('the light that shapes a token', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it('counts of two lights as strong as each other the first as the stronger, also when their order alone changes', () => {
+    const [a, b] = [torch(200, 0, { key: 'a' }), torch(-200, 0, { key: 'b' })];
+    const reaches = new Reaches();
+    const kept = (...lights: EngineLight[]): (string | null)[] => lightOn({ lights, ambient: 0 }, { x: 0, y: 0 }, R, 1, reaches).lamps.map(({ key }) => key);
+    expect(kept(a, b)).toEqual(['a', 'b']);
+    expect(kept(b, a)).toEqual(['b', 'a']);
+  });
+
   it('skips recomputing and uploading uniforms when a moved torch stays outside the token\'s reach', () => {
     const scene = new Container();
     const token = new Container();

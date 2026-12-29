@@ -66,7 +66,7 @@ export function lightTokens(scene: Container, lights: SceneLights | null, pictur
 
 const shadows = new WeakMap<Container, TokenShadows>();
 const shadowWatchers = new Set<() => void>();
-/** What a scene was shaded by last: the setting is the device's, so a token not in its scene yet most likely comes into the same. */
+/** What a scene was shaded by last: the setting is the device's, so a token in no scene, or not yet, goes by the same. */
 let latest: TokenShadows = 'fine';
 
 /** The shadows the tokens drawn anywhere under `scene` throw, by day and in its light. */
@@ -100,11 +100,8 @@ export function hasShadowsOver(container: Container): boolean {
   return false;
 }
 
-/** Whether a part of a token is drawn flat, whatever its look says: as its scene has it, or before the token lies in one as the last scene had it. */
-export function drawsFlat(part: Container): boolean {
-  const placed = part.parent?.parent;
-  return (placed ? shadowsOver(part) : latest) === 'off';
-}
+/** Whether what lies in `container` is drawn flat, whatever its look says: as its scene has it, and where none is above it yet as the device has it. */
+export const drawsFlat = (container: Container): boolean => (hasShadowsOver(container) ? shadowsOver(container) : latest) === 'off';
 
 /**
  * Watches whether `view` lies in a scene whose token shadows are `off`, calling `onChange` when
