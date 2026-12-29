@@ -57,6 +57,9 @@ function lettersOf(line: BookLine, glyphs: GlyphsOf): Letter[] {
   });
 }
 
+/** A small letter drawn far larger than the word it touches is a picture font's: no word opens so, a large first letter is a capital. */
+const isPicture = (letter: { readonly text: string; readonly size: number }, next: { readonly size: number }): boolean => /^\p{Ll}$/u.test(letter.text) && letter.size >= 1.5 * next.size;
+
 const isLetter = (text: string): boolean => /\p{L}/u.test(text);
 const median = (numbers: number[]): number => numbers.sort((a, b) => a - b)[Math.floor(numbers.length / 2)] ?? 0;
 
@@ -106,7 +109,7 @@ export function wordsOf(line: BookLine, glyphs: GlyphsOf): Word[] {
     }
     const last = open.at(-1);
     const wide = last !== undefined && letter.x0 - last.x1 > (isLetter(last.text) && isLetter(letter.text) ? gapAt(letter) : WORD_GAP_EM) * Math.min(last.size, letter.size);
-    const apart = last !== undefined && (wide || letter.x1 < last.x0 || last.symbol !== letter.symbol || BULLETS.test(letter.text) || BULLETS.test(last.text)
+    const apart = last !== undefined && (wide || letter.x1 < last.x0 || (open.length === 1 && isPicture(last, letter)) || last.symbol !== letter.symbol || BULLETS.test(letter.text) || BULLETS.test(last.text)
       // "Move:6": a colon ends a label, spaced or not.
       || (last.text === ':' && /\p{L}/u.test(open.at(-2)?.text ?? ''))
       || (last.bold !== letter.bold && last.size === letter.size && /[\p{L}\p{N}]/u.test(letter.text) && !/\p{L}/u.test(last.text)));
@@ -126,7 +129,7 @@ function closedUp(words: readonly Word[]): Word[] {
   const out: Word[] = [];
   for (const word of words) {
     const last = out.at(-1);
-    if (last && last.line !== word.line && !last.symbol && !word.symbol && word.x0 - last.x1 < WORD_GAP_EM * Math.min(last.size, word.size) && word.x0 - last.x1 > -0.3 * word.size) out[out.length - 1] = { ...last, text: last.text + word.text, x1: word.x1, y0: Math.min(last.y0, word.y0), y1: Math.max(last.y1, word.y1), size: Math.max(last.size, word.size), line: Math.max(last.line, word.line) };
+    if (last && last.line !== word.line && !isPicture(last, word) && !last.symbol && !word.symbol && word.x0 - last.x1 < WORD_GAP_EM * Math.min(last.size, word.size) && word.x0 - last.x1 > -0.3 * word.size) out[out.length - 1] = { ...last, text: last.text + word.text, x1: word.x1, y0: Math.min(last.y0, word.y0), y1: Math.max(last.y1, word.y1), size: Math.max(last.size, word.size), line: Math.max(last.line, word.line) };
     else out.push(word);
   }
   return out;
