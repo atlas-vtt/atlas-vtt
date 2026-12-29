@@ -1,8 +1,7 @@
 import type { BookLine, StatRecord } from '../../../detect/detectTypes';
-import { headNameLines, leadingNameLines } from '../../../detect/recordNames';
 import { unionAll } from '../../../geometry/rect';
 import type { BoxBook, BoxedStatblock } from './boxTypes';
-import { inside, linesInside } from './boxedRecords';
+import { inside, linesInside, namesOf } from './boxedRecords';
 import { faceOf } from './lookAlikes';
 
 /**
@@ -35,7 +34,7 @@ export function sectionsOf(book: BoxBook, records: readonly StatRecord[], confir
   for (const statblock of confirmed) {
     const own = linesInside(lines, statblock);
     for (const line of own) faces.add(faceOf(line.look));
-    const head = new Set(headNameLines(lines, own, labels) ?? leadingNameLines(own, labels));
+    const head = new Set(namesOf(lines, own, labels, statblock));
     for (const index of head) nameLooks.add(lines[index]?.look ?? '');
     const below = Math.max(-1, ...head);
     for (const start of starts) if (start.index > below && statblock.parts.some((part) => inside(start, part))) looks.add(start.look);

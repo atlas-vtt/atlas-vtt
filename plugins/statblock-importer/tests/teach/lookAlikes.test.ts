@@ -149,10 +149,10 @@ describe('runsOver', () => {
 });
 
 describe('learnFromBoxes with a record that runs over another', () => {
-  it('asks about it before the look-alikes less sure than it, and about the least sure first where none runs over', () => {
+  it('parts it into the statblocks the boxed ones tell apart, and asks about the least sure', () => {
     const { lines } = five();
-    const next = (wraith?: readonly number[]): ReturnType<typeof learnFromBoxes>['next'] => learnFromBoxes(boxBookOf(lines, detected(lines, wraith)), [boxOf(lines, 'Marsh Goblin'), boxOf(lines, 'Mud Hound')], []).next;
-    expect(next()).toEqual({ parts: partsOfLines(lines.slice(4, 12)), certainty: 0.9 });
-    expect(next([5, 6, 7])?.certainty).toBe(0.5);
+    const { candidates, next } = learnFromBoxes(boxBookOf(lines, detected(lines)), [boxOf(lines, 'Marsh Goblin'), boxOf(lines, 'Mud Hound')], []);
+    expect(candidates.map((candidate) => lines.filter((line) => candidate.parts.some((part) => part.page === line.page && line.bbox[1] >= part.rect[1] && line.bbox[3] <= part.rect[3]))[0]?.text)).toEqual(['Marsh Goblin', 'Reed Wraith', 'Bog Troll', 'Mud Hound', 'Fen Witch']);
+    expect(next?.certainty).toBe(0.5);
   });
 });

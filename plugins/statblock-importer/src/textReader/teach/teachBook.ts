@@ -9,7 +9,7 @@ import { knownProfile, layoutKinds, type LayoutRead, type TemplateInput } from '
 import { bookTemplate, textStatblock } from '../textStatblocks';
 import type { BoxAnswer, BoxedStatblock, BoxLearner, BoxLearning, Candidate } from './boxes/boxTypes';
 import { bestRecord, learnFromBoxes } from './boxes/learnFromBoxes';
-import { recordStatblock, statblockOverlap } from './boxes/recordParts';
+import { recordStatblock, sameGround, SAME_GROUND, statblockOverlap } from './boxes/recordParts';
 import type { TeachingBook } from './teachingBook';
 import { learnFromFixes } from './fixes/learnFromFixes';
 import { applyFixes, fixBook } from './fixes/fixStep';
@@ -26,7 +26,7 @@ import type { FieldFix, FixLearner, FixOutcome } from './fixes/fixTypes';
  * reading, framed by the boxes the learner gives it; one on a record no template reads holds its
  * name, and one on no record (its boxes hold no text) nothing, for the user to fill in. While the boxes taught no kind of statblock (each was drawn
  * where detection saw none), the records the Book was read into before stay beside the candidates,
- * but for those the user said are none. The fixes go through the fix learner, which takes every statblock shown, those
+ * but for those the user said are none and those a candidate stands on the ground of. The fixes go through the fix learner, which takes every statblock shown, those
  * read before included, as one of its kind; what its rules read otherwise than the rules before them is shown only where
  * it passes the gate (`ruleCarry`), and the fixes' own values are set on their own statblocks over what was read. Pure
  * and deterministic.
@@ -41,9 +41,6 @@ export interface TextTeaching {
   /** One statblock per candidate, in the candidates' order; then, while no kind is taught, the records read before that no candidate is. */
   readonly read: LayoutRead;
 }
-
-/** A statblock the user said is none leaves out a record read before that covers this much of its ground. */
-const SAME_GROUND = 0.5;
 
 interface Found {
   readonly candidate: Candidate;
@@ -97,7 +94,7 @@ export function teachBook(taught: TeachingBook, teaching: StepTeaching, profiles
   const readKinds = new Set(mapping.variants.flatMap((variant) => (variant.skipped || !reading.reader.templatePartsOf(variant.templateId) ? [] : [variant.id])));
   const kept = profile.variants.length > 0 ? [] : records.flatMap((record, at) => {
     const shape = shapes[at];
-    if (!shape || !readKinds.has(record.variant) || covered.has(record) || refused.some((no) => statblockOverlap(no, shape) >= SAME_GROUND)) return [];
+    if (!shape || !readKinds.has(record.variant) || covered.has(record) || learning.candidates.some((candidate) => sameGround(candidate, shape)) || refused.some((no) => statblockOverlap(no, shape) >= SAME_GROUND)) return [];
     return [{ candidate: { ...shape, certainty: 0 }, record }];
   });
   const listed = [...placed, ...kept];

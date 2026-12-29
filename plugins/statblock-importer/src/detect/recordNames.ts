@@ -75,13 +75,18 @@ function opensEntry(line: BookLine): boolean {
   return runs.length > 1 && /\.$/.test(runs[0]?.text.trim() ?? '');
 }
 
+/** Opens with a label: words before a colon, or a styled run the Book prints as a label again and again. A run set apart after a name (a rating, a mark) makes the name no label. */
+function leadsWithLabel(line: BookLine, recurring: readonly string[]): boolean {
+  return /^[^:]{1,40}:\s*\S/.test(line.text.trim()) || leadLabels(line).some((label) => recurring.includes(label));
+}
+
 /**
  * The run of name lines `from` starts, where it reads as a name, its stat labels aside (a rating may
  * share its line): led by no label ("Role: …") or entry name, continuing no paragraph, and its last
  * line shaped as a name and a paragraph of its own.
  */
 function nameRunAt(lines: readonly BookLine[], own: readonly BookLine[], from: BookLine, labels: readonly (readonly string[])[]): number[] | null {
-  if (leadLabels(from).length > 0 || opensEntry(from) || continuesParagraph(lines, from)) return null;
+  if (leadsWithLabel(from, labels[from.index] ?? []) || opensEntry(from) || continuesParagraph(lines, from)) return null;
   const run = runFrom(own, from, labels);
   const last = lines[run[run.length - 1] ?? -1];
   return last && nameLike(lines, last, []) ? run : null;

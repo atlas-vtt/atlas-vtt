@@ -1,9 +1,10 @@
 import type { BookLine, Detection, StatRecord, Variant } from '../../../detect/detectTypes';
 import { headNameLines, leadingNameLines, nameOf } from '../../../detect/recordNames';
-import { normKey, printed, titleCase } from '../../../detect/textNorm';
+import { HAS_WORD, normKey, printed, titleCase } from '../../../detect/textNorm';
 import { withoutSize } from '../../../detect/variants';
 import { unionAll } from '../../../geometry/rect';
 import type { BoxedStatblock, BoxPart } from './boxTypes';
+import { pageLines } from './pageLines';
 import { labelVocabulary, leadingRun, tailLabels } from './nameTail';
 
 /**
@@ -28,11 +29,33 @@ export function inside(line: BookLine, part: BoxPart): boolean {
 /** The lines inside the statblock's parts, each once, in the parts' order and within a part as the Book reads. */
 export function linesInside(lines: readonly BookLine[], { parts }: BoxedStatblock): BookLine[] {
   const taken = new Set<number>();
-  return parts.flatMap((part) => lines.filter((line) => {
+  return parts.flatMap((part) => pageLines(lines, part.page).filter((line) => {
     if (taken.has(line.index) || !line.text.trim() || !inside(line, part)) return false;
     taken.add(line.index);
     return true;
   }));
+}
+
+/** Lines stand in one row where the lower starts above this share of the upper one's height. */
+const ONE_ROW = 0.5;
+
+/** `own` with the lines of the statblock's first part from top to bottom, as the eye reads a head: a table under a title may come before it in the Book's order. */
+function headFirst(own: readonly BookLine[], { parts: [first] }: BoxedStatblock): BookLine[] {
+  const head = first ? own.filter((line) => inside(line, first)) : [];
+  const rows: BookLine[][] = [];
+  for (const line of [...head].sort((a, b) => a.bbox[1] - b.bbox[1])) {
+    const row = rows[rows.length - 1]?.[0];
+    if (row && line.bbox[1] < row.bbox[1] + ONE_ROW * (row.bbox[3] - row.bbox[1])) rows[rows.length - 1]?.push(line);
+    else rows.push([line]);
+  }
+  return [...rows.flatMap((row) => row.sort((a, b) => a.bbox[0] - b.bbox[0])), ...own.filter((line) => !head.includes(line))];
+}
+
+/** The lines that name a statblock whose lines are `own`: the most prominent of its head, else its first line with a word. */
+export function namesOf(lines: readonly BookLine[], own: readonly BookLine[], labels: readonly (readonly string[])[], statblock: BoxedStatblock): number[] {
+  const eye = headFirst(own, statblock);
+  const worded = eye.findIndex((line) => HAS_WORD.test(line.text));
+  return headNameLines(lines, eye, labels) ?? leadingNameLines(eye.slice(Math.max(0, worded)), labels);
 }
 
 /** The name of a record named by one line whose labels (the Book's, on that line) stand in a slot tail: the line's leading run. Null for any other. */
@@ -42,12 +65,15 @@ function slotCutName(lines: readonly BookLine[], labels: readonly (readonly stri
   return titleCase(printed(leadingRun(first)));
 }
 
+/** Marks a book sets round a name or after it, before its stats. */
+const TRIMMINGS = /^[\s·•▪–—-]+|[\s·•▪:;,–—-]+$/gu;
+
 /** A record of `nameLines` and `body` (indices into `lines`), framed on the page its name is set on. */
 export function recordOf(lines: readonly BookLine[], labels: readonly (readonly string[])[], nameLines: readonly number[], body: readonly number[], variant: string, detection: StatRecord['detection']): StatRecord | null {
   const first = lines[nameLines[0] ?? -1];
   if (!first) return null;
   const read = nameOf(lines, nameLines, new Set());
-  const name = slotCutName(lines, labels, nameLines) ?? read.name;
+  const name = (slotCutName(lines, labels, nameLines) ?? read.name).replace(TRIMMINGS, '');
   const { span } = read;
   const all = [...nameLines, ...body];
   const bboxOf = (index: number): BookLine['bbox'] => lines[index]?.bbox ?? first.bbox;
@@ -76,7 +102,7 @@ export function boxedRecords(lines: readonly BookLine[], labels: readonly (reado
   const taken = new Set<string>();
   return statblocks.map((statblock) => {
     const own = linesInside(lines, statblock);
-    const nameLines = headNameLines(lines, own, labels) ?? leadingNameLines(own, labels);
+    const nameLines = namesOf(lines, own, labels, statblock);
     const first = lines[nameLines[0] ?? -1];
     if (!first) return null;
     const { span } = nameOf(lines, nameLines, new Set());
@@ -101,7 +127,7 @@ export function boxedRecords(lines: readonly BookLine[], labels: readonly (reado
  */
 export function boxFramed(lines: readonly BookLine[], labels: readonly (readonly string[])[], record: StatRecord, statblock: BoxedStatblock): StatRecord | null {
   const own = linesInside(lines, statblock);
-  const nameLines = headNameLines(lines, own, labels);
+  const nameLines = headNameLines(lines, headFirst(own, statblock), labels);
   if (!nameLines) return null;
   if (nameLines[0] === record.nameLines[0]) {
     const name = slotCutName(lines, labels, record.nameLines);
@@ -110,6 +136,16 @@ export function boxFramed(lines: readonly BookLine[], labels: readonly (readonly
   const body = own.flatMap((line) => (nameLines.includes(line.index) ? [] : [line.index]));
   const made = recordOf(lines, labels, nameLines, body, record.variant, record.detection);
   return made && { ...made, id: record.id, key: record.key };
+}
+
+/** A record up to the first line `taken` holds: what runs on into a statblock the user boxed ends where that starts. As it is where it holds none. */
+export function shortOf(lines: readonly BookLine[], record: StatRecord, taken: ReadonlySet<number>): StatRecord {
+  const at = record.lines.findIndex((index) => taken.has(index));
+  if (at < 0 || record.nameLines.some((index) => taken.has(index))) return record;
+  const body = record.lines.slice(0, at);
+  const all = [...record.nameLines, ...body];
+  const frame = unionAll(all.flatMap((index) => (lines[index] && lines[index].page === record.anchor.page ? [lines[index].bbox] : [])));
+  return { ...record, lines: body, pages: [...new Set(all.flatMap((index) => lines[index]?.page ?? []))].sort((a, b) => a - b), ...(frame ? { frame } : {}) };
 }
 
 /** Detection with the taught records read beside its own: each in the place of a record of its name, the rest after them, each kind detection has not a statblock kind of its own. */
