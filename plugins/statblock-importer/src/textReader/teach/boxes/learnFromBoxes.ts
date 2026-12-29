@@ -182,13 +182,14 @@ function find(book: BoxBook, drawnBoxes: readonly BoxedStatblock[], answers: rea
   const seen = [...alone.map((statblock) => ({ ...statblock, certainty: 1 })), ...[...offered.values(), ...alike].filter((candidate) => !replaced.has(candidate))];
   const held = new Set([...framed, ...drawn, ...found].flatMap((record) => [...record.nameLines, ...record.lines]));
   const unseen = unseenStatblocks(book, { confirmed, answered: answers.map((answer) => answer.candidate), refused: rejected }, seen, held);
-  const opened = [...unseen.places.filter((place) => !alikeOpenings.some((frame) => sameGround(frame, place.statblock))), ...alikeOpenings.map((statblock) => ({ statblock, known: true }))];
+  const opened: { readonly statblock: BoxedStatblock; readonly known: boolean; readonly framed?: BoxedStatblock }[] = [...unseen.places.filter((place) => !alikeOpenings.some((frame) => sameGround(frame, place.statblock))), ...alikeOpenings.map((statblock) => ({ statblock, known: true, framed: { parts: statblock.parts } }))];
   const placed = boxedRecords(book.lines, book.labels, book.detection, [...alone, ...opened.map((place) => place.statblock)]).slice(alone.length).map((record, at) => {
     const score = opened[at]?.known ? FOUND_SCORE : UNSEEN_SCORE;
     return record && { ...record, detection: { score, reasons: UNSEEN_REASONS } };
   });
-  const unseenCandidates = placed.map((record) => {
-    const candidate = record && { ...recordStatblock(book.lines, record), certainty: record.detection.score };
+  const unseenCandidates = placed.map((record, at) => {
+    const place = opened[at];
+    const candidate = record && { ...(place?.framed ?? recordStatblock(book.lines, record)), certainty: record.detection.score };
     return candidate && !over(candidate) ? candidate : null;
   });
   const candidates = [...seen, ...unseenCandidates.flatMap((candidate) => candidate ?? [])].sort(bookOrder);
