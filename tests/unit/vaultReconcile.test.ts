@@ -6,6 +6,7 @@ import { createInMemoryApp, type InMemoryApp } from '../mocks/inMemoryVault';
 import { tabs } from '../../src/app/packages/components/asset-manager/types';
 import { SNAPSHOTS_FOLDER } from '../../src/app/snapshots/snapshotPaths';
 import { LOOT_HISTORY_FOLDER } from '../../src/app/loot/lootHistoryPaths';
+import { isClaimable } from '../../src/app/services/vault-sync/reservedPaths';
 import { COPY_SETTLE_MS, libraryClock } from '../../src/app/services/library/libraryState';
 
 const camp = 'atlas-vtt/collections/Winter Camp';
@@ -300,5 +301,39 @@ describe('recovered tokens', () => {
     await vault.service.updateAsset(recovered.id, { name: 'Orc chieftain' });
     await vault.service.reconcileWithVault();
     expect((await vault.service.getAssetById(recovered.id))?.name).toBe('Orc chieftain');
+  });
+});
+
+describe('a missing asset whose file has the name of a file that is no asset\'s', () => {
+  const CAMPAIGN = 'atlas-vtt/campaigns/Wildemount/campaign.json';
+  const RING = 'atlas-vtt/rings/campaign.json';
+  const OWN = 'Other Game/campaign.json';
+  const TEXT = JSON.stringify({ format: 1, id: 'c1', name: 'Wildemount' });
+
+  it.each(['scenes', 'encounters'])('never takes that file for the asset\'s in %s, on a device that joins the vault', async (folder) => {
+    const own = `${camp}/${folder}/campaign.json`;
+    const map = `${camp}/scenes/Cave.atlasmap`;
+    const before = createInMemoryApp({
+      files: { [own]: JSON.stringify(folder === 'scenes' ? { mapPath: map } : { tokens: [] }), ...(folder === 'scenes' && { [map]: MAP }) },
+    });
+    await AssetService.getInstance(before.app).vaultChecked();
+    before.files.delete(own);
+    before.files.delete(map);
+    AssetService.resetInstance();
+
+    // The index came along with the folder, the device's own marks in local storage did not.
+    const besideAssets = `${camp}/custom/campaign.json`;
+    for (const paths of [[CAMPAIGN], [OWN], [RING], [CAMPAIGN, besideAssets]]) {
+      AssetService.resetInstance();
+      const own = Object.fromEntries(paths.map((path) => [path, TEXT]));
+      const { app, files } = createInMemoryApp({ files: { ...Object.fromEntries(before.files), ...own } });
+      await AssetService.getInstance(app).vaultChecked();
+      expect(paths.map((path) => files.get(path)), paths.join()).toEqual(paths.map(() => TEXT));
+    }
+  });
+
+  it('may be found again anywhere but as JSON outside the collections, or as a collection\'s own file', () => {
+    expect(['atlas-vtt/campaigns/Wildemount/art/Goblin.webp', `${camp}/encounters/ambush.json`].map(isClaimable)).toEqual([true, true]);
+    expect([`${camp}/collection.json`, `${camp}/install.json`, CAMPAIGN, RING, OWN].map(isClaimable)).toEqual([false, false, false, false, false]);
   });
 });

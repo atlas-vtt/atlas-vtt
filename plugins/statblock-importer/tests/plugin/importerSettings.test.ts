@@ -89,11 +89,11 @@ describe('the importer\'s settings', () => {
 
 describe('the watched folders in the settings', () => {
   it('are read from the data file as untrusted data: what is no folder or no file is passed over, a folder once', () => {
-    const watch = { folders: [{ path: 'Books', collectionId: 'c1' }, { path: '' }, 'Books', { path: 'Books', collectionId: 'c2' }, { path: 'Shelf', collectionId: 7 }], passedOver: [{ path: 'Books/A.pdf', size: 4, mtime: 9 }, { path: 'Books/B.pdf' }] };
-    expect(parseSettings({ watch }).watch).toEqual({ folders: [{ path: 'Books', collectionId: 'c1' }, { path: 'Shelf', collectionId: null }], passedOver: [{ path: 'Books/A.pdf', size: 4, mtime: 9 }] });
+    const watch = { folders: [{ path: 'Books', collectionId: 'c1' }, { path: '' }, 'Books', { path: 'Books', collectionId: 'c2' }, { path: 'Shelf', collectionId: 7 }], passedOver: [{ path: 'Books/A.pdf', size: 4, mtime: 9, unopened: true }, { path: 'Books/B.pdf' }] };
+    expect(parseSettings({ watch }).watch).toEqual({ folders: [{ path: 'Books', collectionId: 'c1' }, { path: 'Shelf', collectionId: null }], passedOver: [{ path: 'Books/A.pdf', size: 4, mtime: 9, unopened: true }] });
     for (const raw of [null, { watch: 'Books' }, { watch: { folders: 'Books' } }]) expect(parseSettings(raw).watch).toEqual(NO_WATCH);
     const sha256 = 'a'.repeat(64);
-    expect(parseSettings({ watch: { folders: [], passedOver: [{ path: 'A.pdf', size: 4, mtime: 9, sha256 }, { path: 'B.pdf', size: 4, mtime: 9, sha256: 'abc' }] } }).watch.passedOver).toEqual([{ path: 'A.pdf', size: 4, mtime: 9, sha256 }, { path: 'B.pdf', size: 4, mtime: 9 }]);
+    expect(parseSettings({ watch: { folders: [], passedOver: [{ path: 'A.pdf', size: 4, mtime: 9, sha256 }, { path: 'B.pdf', size: 4, mtime: 9, sha256: 'abc' }] } }).watch.passedOver).toEqual([{ path: 'A.pdf', size: 4, mtime: 9, sha256 }]);
   });
 
   it('are kept as linked, moved and unlinked, a folder linked again taking its new collection, and what one passed over going with it', async () => {

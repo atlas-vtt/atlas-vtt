@@ -1,4 +1,5 @@
 import { TFile, type App } from 'obsidian';
+import { createKept, processKept } from '../../plugin/cutWrites';
 import { ensureFolder } from '../../plugin/vaultFolders';
 import { readVaultBinary } from '../../utils/hiddenVaultFiles';
 import { parentPath } from '../../utils/pathUtils';
@@ -38,7 +39,7 @@ export class TransferFiles {
       return;
     }
     await ensureFolder(this.app, parentPath(path));
-    await this.app.vault.create(path, content);
+    await createKept(this.app, path, content);
     this.journal.push({ kind: 'created', path });
   }
 
@@ -48,7 +49,7 @@ export class TransferFiles {
     if (!(file instanceof TFile)) return;
     const original = await this.app.vault.read(file);
     if (rewrite(original) === null) return;
-    await this.app.vault.process(file, (latest) => rewrite(latest) ?? latest);
+    await processKept(this.app, file, (latest) => rewrite(latest) ?? latest);
     this.journal.push({ kind: 'rewritten', path, original });
   }
 
@@ -86,7 +87,7 @@ export class TransferFiles {
         return;
       case 'rewritten': {
         const file = this.app.vault.getAbstractFileByPath(entry.path);
-        if (file instanceof TFile) await this.app.vault.process(file, () => entry.original);
+        if (file instanceof TFile) await processKept(this.app, file, () => entry.original);
       }
     }
   }

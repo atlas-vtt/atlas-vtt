@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import { isAnimatedImageFile } from '../../imageProcessing/animatedImages';
+import { isAnimatedImage, isAnimatedImageFile } from '../../imageProcessing/animatedImages';
 import { videoPosterBlob } from '../../pixi/mosaicCanvas/video/videoPoster';
 import { isVideoArt } from '../../services/artStills';
 import { extensionOf, formatOf } from '../../utils/assetFormats';
@@ -46,7 +46,7 @@ export function vaultArtSource(app: App, path: string): ArtSource {
       const mime = formatOf(file.extension)?.mime ?? '';
       if (isVideoArt(file.path)) return { still: await videoPosterBlob(bytes, mime || 'video/mp4'), moving: true };
       const still = new Blob([bytes], { type: mime });
-      return { still, moving: await isAnimatedImageFile(still) };
+      return { still, moving: isAnimatedImage(bytes) };
     },
   };
 }

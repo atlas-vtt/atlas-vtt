@@ -4,6 +4,7 @@ export const campaign = {
   'campaign.nameTaken': 'Another campaign has this name.',
   'campaign.nameTooLong': 'Use a shorter name.',
   'campaign.newerVersion': 'This campaign was saved by a newer version of Atlas. Update Atlas to change it.',
+  'campaign.unreadableFile': 'Atlas could not read {path}. The file is empty, damaged or in use by another program. Restart Obsidian. If this message comes back, restore the file from a backup.',
   'campaign.campaigns': 'Campaigns',
   'campaign.new': 'New campaign',
   'campaign.search': 'Search campaigns',

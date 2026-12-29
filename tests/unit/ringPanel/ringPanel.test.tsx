@@ -118,12 +118,12 @@ describe('the ring panel', () => {
     const art = (): HTMLElement[] => ['Cropped', 'Overflow'].map((name) => screen.getByRole('radio', { name }));
     const off = (elements: HTMLElement[]): boolean[] => elements.map((element) => element.getAttribute('aria-disabled') === 'true');
     const { unmount } = render(<Harness app={app} values={[value({ ring: 'atlas:oak' })]} />);
-    expect(rows()).toEqual(['Colour', 'Background', 'Art']);
+    expect(rows()).toEqual(['Colour', 'Background', 'Art', 'Depth']);
     expect(off([...colours(), ...art()])).toEqual([false, false, false, false, false]);
     unmount();
 
     render(<Harness app={app} values={[value({ ring: null })]} onWholeArtNeeded={() => { throw new Error('asked for a picture without a ring'); }} wholeArt={false} />);
-    expect(rows()).toEqual(['Colour', 'Background', 'Art']);
+    expect(rows()).toEqual(['Colour', 'Background', 'Art', 'Depth']);
     expect(off([...colours(), ...art()])).toEqual([true, true, true, true, true]);
     const custom = within(screen.getByRole('group', { name: 'Colour' })).getByLabelText('Custom colour');
     fireEvent.change(custom, { target: { value: '#123456' } });
@@ -131,7 +131,9 @@ describe('the ring panel', () => {
     expect(changes()).toEqual([]);
     // The background shows without a ring too
     fireEvent.click(screen.getByRole('button', { name: 'None' }));
-    expect(changes()).toEqual([{ background: null }]);
+    // So does depth: a figure without a ring stands over the map.
+    fireEvent.click(screen.getByRole('radio', { name: '3D' }));
+    expect(changes()).toEqual([{ background: null }, { depth: true }]);
 
     act(() => { colours()[1]!.focus(); });
     expect((await screen.findByRole('tooltip')).textContent).toContain('No ring selected');

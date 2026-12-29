@@ -141,6 +141,19 @@ describe('map files dropped together that cannot be floors', () => {
     expect(scenesInVault()).toEqual([`${SCENES}/Keep.atlasmap`, `${SCENES}/tower_floor_0.atlasmap`]);
   });
 
+  it('keeps importing the other floors when the system denies access to a file', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const blocked = mapFile(daTowerFloor(2), 'Blocked.dd2vtt');
+    vi.spyOn(blocked, 'text').mockRejectedValue(new DOMException('Access denied', 'NotReadableError'));
+
+    drop([blocked, ...tower()]);
+
+    await waitFor(() => expect(onSceneOpened).toHaveBeenCalledTimes(1));
+    expect(notices.shown[0]?.hidden).toBe(true);
+    expect(notices.shown[1]?.message).toContain('Could not import Blocked.dd2vtt. Atlas could not read the file.');
+    expect(scenesInVault()).toEqual([`${SCENES}/tower.atlasmap`]);
+  });
+
   it('leave out a file that is refused, and import the one left as a scene', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
 

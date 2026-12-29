@@ -54,6 +54,7 @@ async function locateCached(
 
 export class PdfPlaces {
   private readonly places = new Map<string, BookPdf>();
+  private readonly retries = new Set<(sha256: string) => void>();
   private vault: LibraryVault | null = null;
 
   constructor(private readonly deps: PdfPlacesDeps) {}
@@ -70,7 +71,24 @@ export class PdfPlaces {
   /** Follows the vault's PDFs from now on; what it returns stops. */
   follow(vault: LibraryVault): () => void {
     this.vault = vault;
-    return vault.onPdfChange((change) => this.pdfChanged(change));
+    const stop = vault.onPdfChange((change) => this.pdfChanged(change));
+    return () => {
+      stop();
+      this.retries.clear();
+    };
+  }
+
+  /** A previously unreadable PDF was picked or written at the same path. */
+  onRetry(sha256: string, retry: () => void): () => void {
+    const listener = (book: string): void => {
+      if (book === sha256) retry();
+    };
+    this.retries.add(listener);
+    return () => this.retries.delete(listener);
+  }
+
+  private retry(sha256: string): void {
+    for (const listener of this.retries) listener(sha256);
   }
 
   /** The book is forgotten: it has no place. Within the book's forget. */
@@ -144,7 +162,9 @@ export class PdfPlaces {
   found(sha256: string, path: string, ticket: Ticket): Promise<boolean> {
     return this.lives.run(sha256, ticket, async (hold) => {
       if (!this.deps.held(sha256)) return false;
+      const same = this.vaultPathOf(sha256) === path;
       await this.foundHeld(sha256, path, hold);
+      if (same) this.retry(sha256);
       return true;
     }, () => false);
   }
@@ -238,6 +258,7 @@ export class PdfPlaces {
       if (path === null || !this.deps.held(sha256)) continue;
       if (change.kind === 'moved' && path === change.from) void this.found(sha256, change.to, this.lives.ticket());
       else if (change.kind === 'removed' && path === change.path) void this.locate(sha256);
+      else if (change.kind === 'written' && path === change.path) this.retry(sha256);
     }
     // A PDF added or moved may be the one a book lacks.
     if (change.kind === 'removed') return;

@@ -36,7 +36,7 @@ export function CardArc({ preview, size, arc, framed, open, onOpen, onChange }: 
     if (open) return onOpen(false);
     if (!arc) {
       // An edited token whose whole picture was not kept has nothing to show past its ring: it is asked for again.
-      if (!hasWholeArt(preview, defaults)) return chooseArt?.();
+      if (!hasWholeArt(preview, defaults)) return chooseArt?.(preview.id);
       onChange({ over: true });
     }
     onOpen(true);

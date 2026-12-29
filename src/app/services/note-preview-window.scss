@@ -88,8 +88,7 @@
 // ── Ghost icon buttons ──────────────────────────────────────────────────
 
 .atlas-note-preview-pin-btn,
-.atlas-note-preview-open-btn,
-.atlas-note-preview-edit-btn {
+.atlas-note-preview-open-btn {
   appearance: none;
   border: none !important;
   box-shadow: none !important;
@@ -183,19 +182,6 @@
     width: $icon-xs;
     height: $icon-xs;
   }
-}
-
-.atlas-note-preview-edit-area {
-  flex: 1;
-  width: 100%;
-  border: none;
-  padding: $spacing-m $spacing-l;
-  background: var(--background-primary);
-  color: var(--text-normal);
-  font-family: var(--font-monospace);
-  font-size: var(--font-ui-small);
-  resize: none;
-  outline: none;
 }
 
 // ── Resize Handles (invisible hit targets) ──────────────────────────────

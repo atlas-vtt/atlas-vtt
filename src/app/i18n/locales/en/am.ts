@@ -31,6 +31,7 @@ export const am = {
   'am.manage.deleteItems': { one: 'Delete {count} item', other: 'Delete {count} items' },
   'am.menu.descending': 'Descending',
   'am.menu.editToken': 'Edit token',
+  'am.menu.editTokens': { one: 'Edit {count} token', other: 'Edit {count} tokens' },
   'am.menu.editEncounter': 'Edit encounter',
   'am.menu.linkStatblock': 'Link statblock',
   'am.menu.moveToCollection': 'Move to collection',

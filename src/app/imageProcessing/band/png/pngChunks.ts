@@ -1,4 +1,5 @@
 import { BandUnsupportedError } from '../bandTypes';
+import { exifOrientation, requireUprightRows } from '../exifOrientation';
 
 /** The PNG colour types (PNG spec, 11.2.2 IHDR). */
 export const ColourType = {
@@ -117,7 +118,9 @@ export function readPngStructure(bytes: Uint8Array): PngStructure {
     } else if (type === 'IEND') {
       break;
     } else if (imageData.length === 0) {
-      if (type === 'PLTE') {
+      if (type === 'eXIf') {
+        requireUprightRows(exifOrientation(bytes, start, end));
+      } else if (type === 'PLTE') {
         if (length === 0 || length % 3 !== 0 || length > 768) throw corrupt('The PNG has an invalid palette.');
         palette = bytes.subarray(start, end);
       } else if (type === 'tRNS') {

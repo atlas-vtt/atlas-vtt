@@ -17,7 +17,7 @@ const nameOf = (picture: PictureRef): string =>
  * A moving picture shown small needs its smaller copies as a still does, or its detail flickers as it moves. The next
  * draw uploads it with them.
  */
-function smooth({ source }: Texture): void {
+export function withSmallerCopies({ source }: Texture): void {
   if (source.autoGenerateMipmaps) return;
   source.autoGenerateMipmaps = true;
   source.unload();
@@ -99,7 +99,7 @@ export class LookMotion {
     hold.setSeen(this.seen);
     const show = (texture: Texture | null): void => {
       if (![...this.shown.values()].includes(moving)) return;
-      if (texture) smooth(texture);
+      if (texture) withSmallerCopies(texture);
       moving.texture = texture;
       this.redraw();
     };

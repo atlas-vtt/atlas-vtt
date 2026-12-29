@@ -25,7 +25,7 @@ const keyOf = (ring: LibraryRing | null): string => ring?.ring.id ?? NO_RING_KEY
 
 /** A ring by itself, on no token. */
 const bareRing = (ring: ShownRing | null): PortraitLook => ({
-  shown: { ring, colour: null, background: null, art: { picture: null, scale: 1, x: 0, y: 0 }, over: null, effects: [] },
+  shown: { ring, colour: null, background: null, art: { picture: null, scale: 1, x: 0, y: 0 }, over: null, depth: false, effects: [] },
   pictureUrl: portraitPictureUrl,
 });
 
@@ -127,7 +127,7 @@ export function TokenRingRow({ app }: { app: App }): React.JSX.Element {
           <RingPanel
             app={app}
             part="rings"
-            values={[{ ring: chosen?.ring.id ?? null, colour: null, background: undefined, over: false }]}
+            values={[{ ring: chosen?.ring.id ?? null, colour: null, background: undefined, over: false, depth: false }]}
             look={bareRing(chosen?.shown ?? null)}
             art={null}
             onChange={(change) => { if ('ring' in change) defaultRing.set(change.ring); }}

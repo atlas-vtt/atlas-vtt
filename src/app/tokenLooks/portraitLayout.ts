@@ -74,7 +74,7 @@ export const PORTRAIT_PROPERTIES: readonly string[] = [
 const number = (value: number): string => String(Math.round(value * 10000) / 10000);
 const percent = (value: number): string => `${number(value * 100)}%`;
 /** `url("…")` for a custom property, its quotes and line breaks escaped. */
-const cssUrl = (url: string): string => `url("${url.replace(/["\\\n]/g, (char) => `\\${char === '\n' ? 'a ' : char}`)}")`;
+export const cssUrl = (url: string): string => `url("${url.replace(/["\\\n]/g, (char) => `\\${char === '\n' ? 'a ' : char}`)}")`;
 
 /** `box` as `inset` of `frame`, both in the same units. */
 function inset(box: LookBox, frame: LookBox): string {
@@ -125,7 +125,7 @@ const centred = (side: number): LookBox => ({ x: -side / 2, y: -side / 2, width:
  * The square of the token the portrait shows, never smaller than the token: around the whole silhouette, or, close and
  * for a ring's tile, around the token's centre and no wider than each allows; `cut` where something reaches past that.
  */
-function windowOf(parts: readonly LaidPart[], fit: PortraitFit): { view: LookBox; cut: boolean } {
+export function portraitWindow(parts: readonly LaidPart[], fit: PortraitFit): { view: LookBox; cut: boolean } {
   if (fit === 'token') return { view: TOKEN, cut: false };
   const fitted = fit === 'card' ? parts.filter((part) => part.part !== 'over') : parts;
   const bounds = around([TOKEN, ...fitted.flatMap((part) => shownBox(part) ?? [])]);
@@ -166,7 +166,7 @@ function clipStyle(clip: LookClip, prefix: string, shape: string | null, round: 
  */
 export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | null, fit: PortraitFit = 'silhouette', ghost = false): PortraitDrawing {
   const layout = layOutLook(shown, PORTRAIT_FOOTPRINT, SQUARE);
-  const { view, cut } = windowOf(layout.parts, fit);
+  const { view, cut } = portraitWindow(layout.parts, fit);
   const classes: string[] = cut ? [`${MODIFIER}${fit === 'ring' ? 'faded' : 'close'}`] : [];
   const style: Record<string, string> = {};
   const effects: PortraitEffect[] = [];
@@ -199,7 +199,9 @@ export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | 
     } else if (part.part === 'ring' && ring) {
       const box = inset(part.box, view);
       if (box !== '0% 0% 0% 0%') style['--atlas-look-ring'] = box;
-      const url = ring.id === IRON_RING_ID ? null : pictureUrl(ring.picture);
+      // The stylesheet draws iron from a data URI of 75 KB, read again whenever its ring restyles: a card that is
+      // zoomed restyles at every step, so there iron goes by its address too.
+      const url = ring.id === IRON_RING_ID && !ghost ? null : pictureUrl(ring.picture);
       if (url !== null) style['--atlas-look-ring-image'] = cssUrl(url);
       if (shown.colour !== null && ring.recolours) {
         ringColour = shown.colour;

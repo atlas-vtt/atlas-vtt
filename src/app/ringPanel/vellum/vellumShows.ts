@@ -28,14 +28,18 @@ export function vellumShowsBehind(masks: SurfaceMasks, shown: ShownLook, ask: Ve
   return vellumShows(clearOf(mask, masks.size, frame), ask.auto);
 }
 
-/** Counted once per mask and frame: a panel open for many cards asks again at every render. */
+/** Counted once per mask and frame: a panel open for many cards asks again at every render. Bounded so continuous zoom drags never leak entries. */
 const counted = new WeakMap<AlphaMask, Map<string, number>>();
+const MAX_FRAMES_PER_MASK = 64;
 
 function clearOf(mask: AlphaMask, size: Size, frame: VellumFrame): number {
   let known = counted.get(mask);
   if (!known) counted.set(mask, known = new Map<string, number>());
   const key = frameKey(frame);
   let clear = known.get(key);
-  if (clear === undefined) known.set(key, clear = clearInOpening(mask, size, frame.placement, frame.aspect));
+  if (clear === undefined) {
+    if (known.size >= MAX_FRAMES_PER_MASK) known.delete(known.keys().next().value!);
+    known.set(key, clear = clearInOpening(mask, size, frame.placement, frame.aspect));
+  }
   return clear;
 }

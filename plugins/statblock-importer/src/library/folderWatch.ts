@@ -193,7 +193,7 @@ export class FolderWatch {
       if (!stamp || (await this.sameAsPassedOver(stamp))) return;
       const added = await this.deps.add(path, folder.collectionId);
       const unopened = added === 'none' ? this.deps.vault.stamp(path) : null;
-      if (unopened && this.inWatched(path)) this.deps.watch.passOver(unopened);
+      if (unopened && this.inWatched(path)) this.deps.watch.passOver({ ...unopened, unopened: true });
     } finally {
       this.adding.delete(path);
     }

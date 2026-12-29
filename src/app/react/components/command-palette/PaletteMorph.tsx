@@ -60,6 +60,7 @@ interface PaletteSurfaceProps {
 
 /** The palette's visible surface: as large as the page it shows, springing between pages. */
 export function PaletteSurface({ depth, surfaceRef, children }: PaletteSurfaceProps): React.ReactElement {
+  const present = useIsPresent();
   const width = useMotionValue(0);
   const height = useMotionValue(0);
   const target = useRef<{ width: number; height: number } | null>(null);
@@ -103,7 +104,7 @@ export function PaletteSurface({ depth, surfaceRef, children }: PaletteSurfacePr
   const instant = !painted;
   const context = useMemo((): SurfaceContext => ({ report, motion: { depth, instant } }), [report, depth, instant]);
   return (
-    <motion.div ref={setRefs} className="atlas-command-palette-surface" style={{ width, height }}>
+    <motion.div ref={setRefs} className="atlas-command-palette-surface" inert={!present} style={{ width, height }}>
       <Surface.Provider value={context}>
         <AnimatePresence initial={false} custom={context.motion}>
           {children}

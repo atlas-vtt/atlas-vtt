@@ -3,7 +3,7 @@ import { collectionIdOfPath } from '../assetPaths';
 import type { PathMove } from '../renamedPaths';
 import { baseName } from '../../utils/pathUtils';
 import { defaultJsonPath, primaryPath, setPrimaryPath, sidecarPath } from './assetFiles';
-import { isReservedCollectionPath } from './reservedPaths';
+import { isClaimable, isReservedCollectionPath } from './reservedPaths';
 
 /** File operations that bring the collection folders in line with the index. */
 export interface VaultFileOps {
@@ -35,7 +35,7 @@ class UnownedFiles {
   claim(path: string): string | null {
     const candidates = (this.byName.get(baseName(path)) ?? []).filter((candidate) => !this.owned.has(candidate));
     const [only] = candidates;
-    if (candidates.length !== 1 || !only) return null;
+    if (candidates.length !== 1 || !only || !isClaimable(only)) return null;
     this.owned.add(only);
     return only;
   }

@@ -79,11 +79,13 @@ describe('a PDF added on Atlas\'s Books tab', () => {
   });
 
   it('leaves no card and no book where its PDF cannot be read', async () => {
+    Notice.shown.length = 0;
     const rig = importerOver([A], [pathOf(A)]);
     const added = rig.importer.addBook(vaultFile(pathOf(A)), 'c1');
     expect(rig.provider.pending()).toHaveLength(1);
     await added;
     expect([rig.provider.pending(), rig.library.getSnapshot().books]).toEqual([[], []]);
+    expect(Notice.shown).toEqual([expect.stringContaining('Book A.pdf')]);
   });
 
   it('that cannot be opened, or is no PDF, says the book could not be added and why', async () => {

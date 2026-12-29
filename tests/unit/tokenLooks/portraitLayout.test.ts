@@ -26,6 +26,10 @@ describe('a portrait of a token', () => {
     expect(drawPortrait(look({ showRing: false }), 'art.webp')).toEqual({ framed: false, classes: [], style: {}, ringColour: null, wholeArt: false, ghost: null, effects: [] });
   });
 
+  it('wears iron by its address on a creator\'s card, which restyles at every step of a zoom', () => {
+    expect(drawPortrait(look({}), 'art.webp', 'token', true).style['--atlas-look-ring-image']).toBe('url("builtin:atlas:iron")');
+  });
+
   it('wears a built-in ring other than iron by its picture, dyed on a grey copy', () => {
     const oak = drawPortrait(look({ look: { ring: 'atlas:oak' }, ringColor: '#2563eb' }), 'art.webp');
     expect(oak.style).toEqual({ '--atlas-look-ring-image': 'url("builtin:atlas:oak")' });

@@ -6,7 +6,7 @@
 // outline of a chosen ring and the circle that stands for none. The canvas draws its own
 // UI square through `uiCorner` (`src/app/pixi/utils/squareCorners.ts`).
 $atlas-scopes: '.atlas-vtt-plugin', '.atlas-portal-host', '.atlas-notice', '.atlas-statblock', '.statblock-hover-preview';
-$token-shapes: '.atlas-token-image-wrapper, .atlas-token-portrait--unframed .atlas-image-placeholder, .atlas-token-card__mask, .atlas-ring-row__ring, .atlas-ring-button__none, .atlas-initiative-card__avatar, .atlas-initiative-card__defeated-overlay, .dice-log-entry__avatar--fallback, .token';
+$token-shapes: '.atlas-token-image-wrapper, .atlas-token-portrait--unframed .atlas-image-placeholder, .atlas-ring-row__ring, .atlas-ring-button__none, .atlas-initiative-card__avatar, .atlas-initiative-card__defeated-overlay, .dice-log-entry__avatar--fallback, .token';
 
 @layer atlas-square-corners {
   @each $scope in $atlas-scopes {

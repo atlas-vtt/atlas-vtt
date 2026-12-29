@@ -50,6 +50,13 @@ export interface MixTiming {
   fadeMs: number;
 }
 
+export function withWaitingTracks(mix: SoundMix, ids: readonly string[]): SoundMix {
+  const repeat = mix.table.music?.repeat;
+  const base = mix.waitingMusic ?? { tracks: [], shuffle: mix.table.music?.shuffle ?? false, levelDb: mix.table.music?.gainDb ?? 0, ...(repeat && { repeat }) };
+  const tracks = [...base.tracks, ...ids.filter((id) => !base.tracks.includes(id))];
+  return tracks.length === 0 ? mix : { ...mix, waitingMusic: { ...base, tracks } };
+}
+
 function waitingOf(music: MoodMusic, sounds: ReadySounds, known: (id: string) => boolean): WaitingMusic | null {
   if (typeof music === 'string') return null;
   const tracks = music.tracks.filter((id) => !sounds.has(id) && known(id));

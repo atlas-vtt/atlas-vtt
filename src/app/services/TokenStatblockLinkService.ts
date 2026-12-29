@@ -1,5 +1,6 @@
 import { StatblockTokenImportService } from './StatblockTokenImportService';
 import { App, TFile } from 'obsidian';
+import { processKept } from '../plugin/cutWrites';
 import { EventEmitter } from '../utils/typedEmitter';
 import { AssetService, type TokenAsset } from './AssetService';
 import { difficultyLabel, statblockDisplayName } from '../creatures/statblockRating';
@@ -396,7 +397,7 @@ export class TokenStatblockLinkService extends EventEmitter {
         // A file holds what the collection's rules read, whatever campaign is played.
         const definitions = statblockData ? resourceRules(rulesLookup(this.app, this.assetService), mapFile.path).collection : [];
         if (rewriteMap(mapFile.path, await this.app.vault.read(mapFile), definitions) === null) continue;
-        await this.app.vault.process(mapFile, (latest) => rewriteMap(mapFile.path, latest, definitions) ?? latest);
+        await processKept(this.app, mapFile, (latest) => rewriteMap(mapFile.path, latest, definitions) ?? latest);
       } catch (error) {
         console.error(`Error updating tokens in map ${mapFile.path}:`, error);
       }

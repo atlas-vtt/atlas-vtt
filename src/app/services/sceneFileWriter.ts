@@ -1,5 +1,6 @@
 import { TFile, type App } from 'obsidian';
 import { debounce, type DebouncedFunction } from '../../utils/debounce';
+import { createKept, processKept } from '../plugin/cutWrites';
 import { ensureFolder } from '../plugin/vaultFolders';
 import { getDataFilePath } from '../utils/dataFileMigration';
 import { sceneNameOf } from '../utils/sceneName';
@@ -133,7 +134,7 @@ export class SceneFileWriter<V> {
       if (existingFile instanceof TFile) {
         this.seenOnDisk.add(path);
         let written = false;
-        await this.app.vault.process(existingFile, (current) => {
+        await processKept(this.app, existingFile, (current) => {
           written = isLatest();
           return written ? data : current;
         });
@@ -142,7 +143,7 @@ export class SceneFileWriter<V> {
         await ensureFolder(this.app, dataPath.substring(0, dataPath.lastIndexOf('/')));
         if (!this.isBoundTo(path)) return false;
         if (!isLatest()) return false;
-        await this.app.vault.create(dataPath, data);
+        await createKept(this.app, dataPath, data);
         this.seenOnDisk.add(path);
         return true;
       }

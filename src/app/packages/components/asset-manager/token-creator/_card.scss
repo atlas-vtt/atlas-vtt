@@ -64,6 +64,7 @@
   border-radius: $radius-m;
   background: color-mix(in oklch, var(--mono-0) 14%, var(--background-primary));
   overflow: hidden;
+  contain: layout style paint;
   transition: box-shadow $transition-fast $transition-ease;
 }
 

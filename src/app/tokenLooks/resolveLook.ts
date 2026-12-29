@@ -106,6 +106,7 @@ export function resolveShownLook(placed: LookedToken, library: LookHolder | null
     background: shownBackground(field(placed, library, 'background'), ring),
     art: art ? { picture: vault(art.picture), scale: inScale(art.scale), x: inReach(art.x), y: inReach(art.y) } : OWN_ART,
     over: shownOver(over),
+    depth: field(placed, library, 'depth') === true,
     effects: [...effects.filter(({ at }) => at === 'behind'), ...effects.filter(({ at }) => at === 'front')],
   };
 }

@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -24,6 +25,54 @@ function cutOff(bytes: Uint8Array): File {
     },
   });
 }
+
+describe('PDF access across Obsidian installers', () => {
+  it.each([true, false])('opens an existing vault PDF without getBuiltinModule (require available: %s)', async (hasRequire) => {
+    const world = await diskWorld();
+    const { bytes } = await makeBook();
+    const file = vaultFile("Books/Dropbox (Games)/GM's guide.pdf");
+    world.write(file.path, bytes);
+    const read = vi.spyOn(world.importer.app.vault, 'readBinary');
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'require');
+    const builtin = process.getBuiltinModule;
+    Reflect.set(process, 'getBuiltinModule', undefined);
+    Reflect.set(globalThis, 'require', hasRequire ? createRequire(import.meta.url) : undefined);
+    try {
+      await world.importer.addBook(file, 'c1');
+      expect(world.library.getSnapshot().books.map((book) => book.sha256)).toEqual([sha256(bytes)]);
+      expect(read).toHaveBeenCalledTimes(hasRequire ? 0 : 1);
+      if (hasRequire) {
+        await world.importer.addBook(computerPdf(bytes), 'c2');
+        expect(world.library.getSnapshot().books.map((book) => book.collectionId)).toEqual(['c2']);
+      }
+    } finally {
+      process.getBuiltinModule = builtin;
+      if (original) Object.defineProperty(globalThis, 'require', original);
+      else Reflect.deleteProperty(globalThis, 'require');
+    }
+  });
+
+  it('keeps the vault location if a listed book cannot be read on this device', async () => {
+    const world = await diskWorld();
+    const { bytes } = await makeBook();
+    const file = vaultFile('Books/Guide.pdf');
+    world.write(file.path, bytes);
+    await world.importer.addBook(file, 'c1');
+    const next = await world.restart();
+    const search = vi.spyOn(next.library, 'lookAgain');
+    Reflect.set(next.importer.app.vault.adapter, 'getFullPath', () => path.join(world.dir, 'offline.pdf'));
+    expect(await next.importer.openBook(sha256(bytes))).toBeNull();
+    expect(search).not.toHaveBeenCalled();
+    expect(next.library.getSnapshot().books[0]?.pdf).toEqual({ kind: 'vault', path: file.path });
+  });
+
+  it('names the vault PDF that disappeared before the worker could open it', async () => {
+    Notice.shown.length = 0;
+    const world = await diskWorld();
+    await world.importer.addBook(vaultFile('Books/Lost.pdf'), 'c1');
+    expect(Notice.shown).toEqual([expect.stringContaining('Lost.pdf')]);
+  });
+});
 
 describe('a PDF from outside the vault added on Atlas\'s Books tab', () => {
   it('is copied into the vault beside its collection\'s files under its name, numbered where it is taken, and is a vault book from then on', async () => {
