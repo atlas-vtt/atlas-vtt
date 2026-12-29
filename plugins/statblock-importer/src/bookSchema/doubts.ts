@@ -1,0 +1,37 @@
+import { keyOf } from './bookEvidence';
+import type { SchemaBlock, SchemaItem } from './schemaTypes';
+
+/** What in a statblock looks wrong beside its siblings, so it is shown as unsure rather than reaching a note unseen. */
+
+const SENTENCE_END = /[.!?:)\]"'\u2019\u201d]$/;
+
+export function withDoubts(blocks: readonly SchemaBlock[]): SchemaBlock[] {
+  const labels = new Map<string, number>();
+  const lengths = new Map<string, number[]>();
+  const closes = { all: 0, stop: 0 };
+  for (const { items } of blocks) for (const item of items) {
+    if (item.kind === 'value' && item.label) labels.set(item.label, (labels.get(item.label) ?? 0) + 1);
+    if (item.kind === 'value') lengths.set(item.property, [...(lengths.get(item.property) ?? []), item.value.length]);
+    if (item.kind === 'entry' && item.value.length > 60) {
+      closes.all++;
+      if (SENTENCE_END.test(item.value)) closes.stop++;
+    }
+  }
+  const usual = [...labels].filter(([label, count]) => count >= 0.3 * blocks.length && label.length >= 2).map(([label]) => label);
+  const stops = closes.all >= 3 && closes.stop >= 0.8 * closes.all;
+  const doubtOf = (item: SchemaItem, next: SchemaItem | undefined, own: ReadonlySet<string>): string | null => {
+    // A label its siblings have, printed inside this value and missing as a value of its own.
+    const swallowed = usual.find((label) => !own.has(keyOf(label)) && new RegExp(`(^|[\\s,;])${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s:]`, 'u').test(item.value));
+    if (swallowed && item.kind !== 'heading') return `holds ${swallowed}`;
+    if (item.kind === 'entry' && next?.kind === 'text' && next.heading === item.heading && next.value.length > 20) return 'text under it may belong to it';
+    if (item.kind === 'entry' && stops && item.value.length > 60 && !SENTENCE_END.test(item.value)) return 'breaks off';
+    const others = lengths.get(item.property) ?? [];
+    const middle = [...others].sort((a, b) => a - b)[Math.floor(others.length / 2)] ?? 0;
+    if (item.kind === 'value' && others.length >= 4 && middle <= 12 && item.value.length > 4 * Math.max(6, middle)) return 'longer than its siblings';
+    return null;
+  };
+  return blocks.map(({ items }) => {
+    const own = new Set(items.flatMap((item) => (item.label ? [keyOf(item.label)] : [])));
+    return { items: items.map((item, at) => (item.doubt === null ? { ...item, doubt: doubtOf(item, items[at + 1], own) } : item)) };
+  });
+}
