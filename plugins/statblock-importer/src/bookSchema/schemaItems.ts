@@ -1,3 +1,5 @@
+import { asMarkdown } from '../scanJob/bookText';
+import { DRAWN, holdsSign } from './corrections/drawnSigns';
 import { keyOf, printedText, textOf } from './printedLines';
 import type { Word } from './frameWords';
 import { labelKeys } from './labelKeys';
@@ -32,6 +34,22 @@ export function itemOf({ kind, property, label = null, value, heading = null, do
 
 /** What a line the user wants as printed goes by: it is a line of its own place, never a field its siblings share. */
 const AS_PRINTED = 'text:heading:as printed';
+
+/** A line or a table as printed. Nothing about it is doubted but a sign in it no font names. */
+function printedItem({ value: words, heading, grid }: Draft): SchemaItem {
+  const signs = grid ? words.some((word) => word.symbol) : holdsSign(words);
+  const text = grid ? grid.rows.map((row) => printedText(row.flat())).join('\n') : clean(printedText(words));
+  const item = itemOf({ kind: 'text', property: AS_PRINTED, value: text, heading, words });
+  return { ...item, sure: true, doubt: signs ? DRAWN : null, ...(grid ? { grid: gridOf(grid) } : {}) };
+}
+
+/** The names over a table are plain text to Atlas: a line of them that would need Markdown to read right is its first row. */
+function gridOf({ named, rows }: NonNullable<Draft['grid']>): NonNullable<SchemaItem['grid']> {
+  const cells = rows.map((row) => row.map((cell) => (cell.length === 0 ? null : textOf(cell))));
+  const [first = [], ...rest] = cells;
+  const names = first.map((name) => name ?? '');
+  return named && names.every((name) => asMarkdown(name) === name) ? { columns: names, rows: rest } : { columns: null, rows: cells };
+}
 
 const closedByStop = (label: readonly Word[]): boolean => /\.$/.test(textOf(label));
 
@@ -113,7 +131,7 @@ function itemsOf(given: readonly Draft[], { keyOf: key, shared }: KindLabels, pl
   };
   const placed = (): string => `text:${anchor}:${nth++}`;
   return given.map((read, index): SchemaItem => {
-    if (read.printed) return itemOf({ kind: 'text', property: AS_PRINTED, value: clean(printedText(read.value)), heading: read.heading, words: read.value, sure: true });
+    if (read.printed !== undefined) return printedItem(read);
     // A name with nothing after it is a line of its own.
     // Nor is a number a name for anything: such a pair is a line of numbers.
     const nameless = (read.kind === 'entry' || read.kind === 'value') && read.typed === undefined && read.label.length > 0 && !/[\p{L}%#]/u.test(textOf(read.label));

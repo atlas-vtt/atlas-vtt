@@ -4,7 +4,7 @@ import { MARK } from './printedLines';
 /** Bullets and icons among the words: what a symbol font draws has a letter's code and no letter's meaning. */
 
 /** Stands where the page has an icon inside a line, so the words around it do not close up. */
-const ICON = '\u25c6';
+export const ICON = '\u25c6';
 /** Codes no font shares: whatever is drawn there, it is no letter. */
 const PRIVATE = /^[\ue000-\uf8ff]+$/;
 

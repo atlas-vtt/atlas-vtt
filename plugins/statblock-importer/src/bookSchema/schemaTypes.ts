@@ -31,6 +31,8 @@ export interface SchemaItem {
   readonly heading: string | null;
   /** The printed table it is a cell or a line of, by the table's own labels. */
   readonly table?: string | undefined;
+  /** Of lines set as printed that share columns: the names over them, `null` where the page prints none, and the cells, `null` for an empty one. */
+  readonly grid?: { readonly columns: readonly string[] | null; readonly rows: readonly (readonly (string | null)[])[] };
   /** Why the reading is not sure of it. */
   readonly doubt: string | null;
   /** The user said what it is, so nothing doubts it. */

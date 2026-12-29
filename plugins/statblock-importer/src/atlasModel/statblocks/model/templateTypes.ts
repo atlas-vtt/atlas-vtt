@@ -78,6 +78,8 @@ export interface TemplateField {
   slots?: string[];
   /** scores: the key of each slot where a Scores column reads a pairs field ("strength"). Default: the labels in lower case. */
   slotKeys?: string[];
+  /** scores: `false` draws no row of column names. */
+  header?: false;
   /** entries: the keys inside an entry. */
   entry?: EntryShape;
   /** Prompt for an empty value in the statblock pane ("Add speed"). */

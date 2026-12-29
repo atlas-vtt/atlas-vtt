@@ -53,6 +53,7 @@ const DETAILED: Readonly<Record<DetailKind, (detail: string) => string>> = {
   'print-unlike': () => t('print.doubt.unlike'),
   'print-name': () => t('print.doubt.name'),
   'print-empty': () => t('print.doubt.empty'),
+  'print-drawn': () => t('print.doubt.drawn'),
   'print-check': () => t('print.doubt.check'),
   'token-twice': () => t('print.doubt.tokenTwice'),
   'token-none': () => t('print.doubt.tokenNone'),

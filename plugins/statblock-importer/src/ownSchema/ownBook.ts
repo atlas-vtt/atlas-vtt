@@ -54,7 +54,7 @@ const cuts = new WeakMap<TeachingBook, { readonly frames: string; readonly read:
 function cutOf(book: TeachingBook, frames: readonly BoxedStatblock[]): ReturnType<typeof schemaReader> {
   const [key, kept] = [JSON.stringify(frames.map(({ parts, exact }) => [parts, exact])), cuts.get(book)];
   if (kept?.frames === key) return kept.read;
-  const read = schemaReader(book.laidOut.lines, frames, glyphsOf(book));
+  const read = schemaReader(book.laidOut.lines, frames, glyphsOf(book), (page) => book.laidOut.drawn?.(page) ?? []);
   cuts.set(book, { frames: key, read });
   return read;
 }

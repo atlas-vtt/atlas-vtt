@@ -2,6 +2,7 @@ import type { Row, Word } from '../frameWords';
 import type { Draft } from '../drafts';
 import type { FrameCorrection, SchemaCorrection } from '../schemaTypes';
 import { printedBy } from './asPrinted';
+import type { DrawnOf } from './drawnSigns';
 import { carryEntry, carryJoined, carryName, carryValue, type Carry } from './carry';
 import { markedBy, wordsOf } from './markedWords';
 import { enteredBy, joinedBy, namedBy, valuedBy, type MarkedValue } from './recut';
@@ -19,7 +20,7 @@ export interface Corrected {
 
 interface Step { readonly own: (drafts: readonly Draft[]) => Draft[]; readonly carry: (before: readonly Draft[]) => Carry }
 
-function stepOf(correction: SchemaCorrection, drafts: readonly Draft[], rows: readonly Row[]): Step | null {
+function stepOf(correction: SchemaCorrection, drafts: readonly Draft[], rows: readonly Row[], drawn: DrawnOf): Step | null {
   if (correction.kind === 'role') return null;
   const { at } = correction;
   const words = markedBy(drafts, at);
@@ -27,8 +28,8 @@ function stepOf(correction: SchemaCorrection, drafts: readonly Draft[], rows: re
   if (!first) return null;
   const valued = (marked: MarkedValue): Step => ({ own: (own) => valuedBy(own, marked, true), carry: (before) => carryValue(before, marked) });
   switch (correction.kind) {
-    case 'printed': return { own: (own) => printedBy(own, rows, at), carry: () => () => null };
-    case 'unnamed': return { own: (own) => printedBy(own.map((draft) => (draft.kind === 'name' ? { ...draft, kind: 'text' } : draft)), rows, at), carry: () => () => null };
+    case 'printed': return { own: (own) => printedBy(own, rows, at, drawn), carry: () => () => null };
+    case 'unnamed': return { own: (own) => printedBy(own.map((draft) => (draft.kind === 'name' ? { ...draft, kind: 'text' } : draft)), rows, at, drawn), carry: () => () => null };
     case 'name': return { own: (own) => namedBy(own, words), carry: (before) => carryName(before, words) };
     case 'entry': return { own: (own) => enteredBy(own, words, true), carry: (before) => carryEntry(before, words) };
     case 'joined': return { own: (own) => joinedBy(cutAt(own, words), new Set(words), true), carry: (before) => carryJoined(before, new Set(words)) };
@@ -50,8 +51,8 @@ function cutAt(drafts: readonly Draft[], words: readonly Word[]): Draft[] {
   });
 }
 
-/** `rows` are the statblocks' lines as printed. */
-export function corrected(given: readonly (readonly Draft[])[], rows: readonly (readonly Row[])[], corrections: readonly FrameCorrection[]): Corrected {
+/** `rows` are the statblocks' lines as printed, `drawn` the small shapes among them. */
+export function corrected(given: readonly (readonly Draft[])[], rows: readonly (readonly Row[])[], corrections: readonly FrameCorrection[], drawn: DrawnOf = () => []): Corrected {
   const drafts = given.map((own) => [...own]);
   // Words the user has spoken of are not touched by what was said of another statblock; a number pointed at for a token stays where it is, however its line is cut.
   const spoken = new Map<number, Set<Word>>();
@@ -70,7 +71,7 @@ export function corrected(given: readonly (readonly Draft[])[], rows: readonly (
   const byCarry = new Set<Draft>();
   const changed = corrections.map(({ frame, correction }): number[] => {
     const before = drafts[frame];
-    const step = before && stepOf(correction, before, rows[frame] ?? []);
+    const step = before && stepOf(correction, before, rows[frame] ?? [], drawn);
     if (!step) return [];
     // Said of what another correction brought here, or would have brought: the two statblocks differ, so this one speaks for itself alone.
     const differs = before.some((draft) => byCarry.has(draft) && wordsOf(draft).some((word) => spoken.get(frame)?.has(word)));

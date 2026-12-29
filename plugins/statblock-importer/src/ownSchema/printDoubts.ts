@@ -12,6 +12,7 @@ const KINDS: readonly (readonly [RegExp, DetailKind])[] = [
   [/siblings/, 'print-unlike'],
   [/name|sentence/, 'print-name'],
   [/no value/, 'print-empty'],
+  [/drawn/, 'print-drawn'],
 ];
 
 const kindOf = (reason: string): DetailKind => KINDS.find(([says]) => says.test(reason))?.[1] ?? 'print-check';

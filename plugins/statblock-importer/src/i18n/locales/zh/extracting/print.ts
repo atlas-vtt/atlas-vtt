@@ -7,6 +7,7 @@ export const print = {
   'print.doubt.unlike': '与本书中的其他数据卡不同。',
   'print.doubt.name': '这可能不是名称。',
   'print.doubt.empty': '旁边没有数值。',
+  'print.doubt.drawn': '◆ 代表页面上画出的符号，请手动输入。',
   'print.doubt.check': '请与页面核对。',
   'print.doubt.two': '此选框中可能有两张数据卡。请分别框选。',
   'print.doubt.pictured': '本页是图片，请检查识别出的内容。',

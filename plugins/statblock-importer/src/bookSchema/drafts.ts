@@ -1,3 +1,4 @@
+import type { TableRow } from './corrections/printedTable';
 import type { Word } from './frameWords';
 
 /** A piece of a statblock as it is cut from the page: words, not yet a property. */
@@ -17,8 +18,10 @@ export interface Draft {
   readonly table?: string;
   /** The label the user typed for a value the book prints none for. */
   readonly typed?: string;
-  /** A line the user wants as the page prints it, wide gaps and all. */
-  readonly printed?: boolean;
+  /** A line or a table the user wants as the page prints it, wide gaps and all: which of their stretches it is of, from 1. */
+  readonly printed?: number;
+  /** The table, where the lines of that stretch share columns. */
+  readonly grid?: { readonly named: boolean; readonly rows: readonly TableRow[] };
   /** The user said what it is. */
   readonly sure?: boolean;
 }

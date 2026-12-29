@@ -1,15 +1,18 @@
 import type { Rect } from '../../geometry/rect';
 import type { Draft } from '../drafts';
 import { placeOfWord } from '../everyWord';
-import type { Row, Word } from '../frameWords';
+import { rowOf, type Row, type Word } from '../frameWords';
 import { cellsOf } from '../printedLines';
 import type { PrintedPlace } from '../schemaTypes';
 import { insidePlace } from './markedWords';
+import { withDrawnSigns, type DrawnOf } from './drawnSigns';
+import { levelRows, printedPieces } from './printedTable';
 import { keeping, textDraft } from './recut';
 
 /**
  * A stretch of a statblock the user wants as the page prints it, whatever the reading made of it: its lines, one under
- * the other, at the stretch's place among the rest. The rest keeps what it was read as, without the stretch's words.
+ * the other, or the table they make (`printedPieces`), at the stretch's place among the rest. The rest keeps what it was
+ * read as, without the stretch's words, and so does a stretch marked before.
  */
 
 interface Part { readonly box: Rect; readonly page: number }
@@ -33,12 +36,13 @@ function sideOf(word: Word, { page, box: [x0, y0, x1, y1] }: Part): number {
 /** Two stretches stand in the order they were marked in, unless this one is over the other: the user reads columns, and pieces around a picture, in an order the page does not tell. */
 const sideOfMarked = (word: Word, stretch: Part): number => (word.page === stretch.page && sideOf(word, stretch) > 0 && middleOf(word)[1] <= stretch.box[3] ? -1 : sideOf(word, stretch) || -1);
 
-/** The place among the drafts that leaves the fewest words on the wrong side of the stretch; of several, the nearest to where its first word was read. */
+/** The place among the drafts that leaves the fewest words on the wrong side of the stretch, never inside one marked before; of several, the nearest to where its first word was read. */
 function placeAmong(drafts: readonly Draft[], stretch: Part, from: number): number {
   const pull = drafts.map((draft) => [...draft.label, ...draft.value].reduce((sum, word) => sum + (draft.printed ? sideOfMarked : sideOf)(word, stretch), 0));
   const first = drafts[0]?.kind === 'name' ? 1 : 0;
   const wrong = (at: number): number => pull.slice(0, at).reduce((sum, own) => sum + Math.max(0, own), 0) + pull.slice(at).reduce((sum, own) => sum + Math.max(0, -own), 0);
-  const places = Array.from({ length: Math.max(1, drafts.length - first + 1) }, (_, at) => first + at);
+  const isInside = (at: number): boolean => drafts[at]?.printed !== undefined && drafts[at].printed === drafts[at - 1]?.printed;
+  const places = Array.from({ length: Math.max(1, drafts.length - first + 1) }, (_, at) => first + at).filter((at) => !isInside(at));
   return places.sort((a, b) => wrong(a) - wrong(b) || Math.abs(a - from) - Math.abs(b - from) || a - b)[0] ?? first;
 }
 
@@ -66,19 +70,39 @@ function wholeWords(lines: readonly (readonly Word[])[]): Word[][] {
   return out.filter((words) => words.length > 0);
 }
 
+/** The words of stretches marked before that this one does not take whole: those stay as they were marked. */
+function keptStretches(drafts: readonly Draft[], at: PrintedPlace): Word[] {
+  const stretches = Map.groupBy(drafts.filter((draft) => draft.printed !== undefined), (draft) => draft.printed);
+  return [...stretches.values()].flatMap((own) => {
+    const words = own.flatMap((draft) => draft.value).filter((word) => !word.symbol);
+    return words.every((word) => insidePlace(word, at)) ? [] : own.flatMap((draft) => draft.value);
+  });
+}
+
+/** The drafts of a stretch: a table where its lines share columns, else each of its lines. */
+function draftsOf(lines: readonly Row[], printed: number, heading: string | null): Draft[] {
+  const pieces = printedPieces(lines);
+  const plain = wholeWords(pieces.flatMap((piece) => (piece.kind === 'line' ? [piece.words] : [])));
+  const own: Omit<Draft, 'value'> = { kind: 'text', label: [], heading, printed, sure: true };
+  if (plain.length === lines.length || !pieces.some((piece) => piece.kind === 'table')) return wholeWords(lines.map(({ words }) => words)).map((value): Draft => ({ ...own, value }));
+  return pieces.map((piece): Draft => (piece.kind === 'line' ? { ...own, value: [...piece.words] } : { ...own, value: piece.rows.flat(2), grid: { named: piece.named, rows: piece.rows } }));
+}
+
 /** `rows` are the frame's lines as printed. The name stays the name, also where the stretch runs over it. */
-export function printedBy(drafts: readonly Draft[], rows: readonly Row[], at: PrintedPlace): Draft[] {
+export function printedBy(drafts: readonly Draft[], rows: readonly Row[], at: PrintedPlace, drawn: DrawnOf = () => []): Draft[] {
   const name = new Set(drafts.flatMap((draft) => (draft.kind === 'name' ? draft.value.map(placeOfWord) : [])));
-  const seen = new Set(name);
+  const seen = new Set([...name, ...keptStretches(drafts, at).map(placeOfWord)]);
   // Two parts of a frame may share a line.
   const isNew = (word: Word): boolean => insidePlace(word, at) && !seen.has(placeOfWord(word)) && seen.add(placeOfWord(word)).size > 0;
-  const lines = rows.map((row) => row.words.filter(isNew)).filter((words) => words.some((word) => /[\p{L}\p{N}]/u.test(word.text)));
-  const stretch = boxOf(lines.flat());
+  const own = rows.map((row) => row.words.filter(isNew)).flatMap((words, index) => (words.some((word) => /[\p{L}\p{N}]/u.test(word.text)) ? [rowOf(rows[index]?.part ?? 0, words)] : []));
+  const lines = withDrawnSigns(levelRows(own), drawn);
+  const all = lines.flatMap(({ words }) => words);
+  const stretch = boxOf(all);
   if (!stretch) return [...drafts];
-  const taken = new Set(lines.flat().map(placeOfWord));
+  const taken = new Set(all.map(placeOfWord));
   const from = drafts.findIndex((draft) => [...draft.label, ...draft.value].some((word) => taken.has(placeOfWord(word))));
   const rest = drafts.flatMap((draft) => without(draft, taken));
   const place = placeAmong(rest, stretch, Math.max(from, 0));
   const heading = rest[place - 1]?.heading ?? null;
-  return [...rest.slice(0, place), ...wholeWords(lines).map((value): Draft => ({ kind: 'text', label: [], value, heading, printed: true, sure: true })), ...rest.slice(place)];
+  return [...rest.slice(0, place), ...draftsOf(lines, 1 + Math.max(0, ...drafts.map((draft) => draft.printed ?? 0)), heading), ...rest.slice(place)];
 }

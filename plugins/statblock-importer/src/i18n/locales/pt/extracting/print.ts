@@ -7,6 +7,7 @@ export const print = {
   'print.doubt.unlike': 'É diferente dos outros neste livro.',
   'print.doubt.name': 'Este pode não ser o nome.',
   'print.doubt.empty': 'Não há valor ao lado.',
+  'print.doubt.drawn': '◆ indica um sinal desenhado na página. Digite-o.',
   'print.doubt.check': 'Compare com a página.',
   'print.doubt.two': 'Pode haver duas fichas nesta caixa. Arraste uma caixa em volta de cada uma.',
   'print.doubt.pictured': 'Esta página é uma imagem: confira o que foi lido.',

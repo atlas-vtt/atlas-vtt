@@ -9,7 +9,7 @@ import { FIELD_MEANINGS, FIELD_TYPES, type EntryShape, type TemplateField } from
 import { ENTRY_EXTRA_KEYS, ENTRY_SHAPE_KEYS, FIELD_KEYS } from './formatKeys';
 import { describeValue, isRecord, own } from './jsonValues';
 import { ObjectReader } from './objectReader';
-import { asBoolean, asKey, asOneOf, asString, choices } from './valueReads';
+import { asBoolean, asFalse, asKey, asOneOf, asString, choices } from './valueReads';
 
 type EntryExtra = NonNullable<EntryShape['extras']>[number];
 
@@ -57,6 +57,7 @@ export function parseField(raw: unknown, index: number, ctx: FieldContext): Temp
     ...r.opt('open', asBoolean, 'true or false'),
     ...r.optList('slots', asString, TEXT),
     ...r.optList('slotKeys', asString, TEXT),
+    ...r.opt('header', asFalse, 'false'),
     ...r.opt('entry', (value) => readEntryShape(value, r.where, ctx.problems), 'an object'),
     ...r.opt('prompt', asString, TEXT),
   });

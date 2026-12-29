@@ -27,6 +27,19 @@ function isTrimmed(item: SchemaItem | undefined, { items: [whole, ...others] }: 
 }
 const isSame = (a: readonly SchemaItem[], b: readonly SchemaItem[]): boolean => a.length === b.length && a.every((item, at) => b[at] !== undefined && said(item) === said(b[at]));
 
+const isTable = (unit: Unit): boolean => unit.items[0]?.grid !== undefined;
+
+/** The pieces in runs that go into one slot each: a table alone, and what stands between two. */
+function runsOf(units: readonly Unit[]): Unit[][] {
+  const runs: Unit[][] = [];
+  units.forEach((unit, at) => {
+    const before = units[at - 1];
+    if (before && !isTable(before) && !isTable(unit)) runs.at(-1)?.push(unit);
+    else runs.push([unit]);
+  });
+  return runs;
+}
+
 /** The sheet of a kind as a statblock is written on it. */
 class Sheet {
   private readonly homes: ReadonlyMap<string, Home>;
@@ -75,6 +88,8 @@ class Sheet {
   /** The slot behind `behind` for these pieces: the sheet's own, where it takes them as they are, lines as lines and entries as entries, else one more. */
   private slotFor(behind: string, items: readonly SchemaItem[], plain: readonly Placed[]): Slot {
     const own = this.homes.get(slotId(behind));
+    const grid = items[0]?.grid;
+    if (grid) return { kind: 'slot', grid: grid.columns ? 'named' : 'bare', id: `${grid.columns ? 'grid' : 'cells'}:${slotId(behind)}`, behind, heading: own?.kind === 'slot' ? own.heading : '', plain: true, scarce: true, units: [] };
     const plainly = items.every((item) => item.kind === 'text');
     if (own?.kind === 'slot') {
       const fits = own.plain === plainly && this.types(own.id) === (plainly ? 'markdown' : 'entries');
@@ -90,10 +105,13 @@ class Sheet {
     let behind = START;
     let loose: Unit[] = [];
     const settle = (): void => {
-      if (loose.length === 0) return;
-      const slot = this.slotFor(behind, loose.flatMap((unit) => unit.items), plain);
-      if (!this.homes.has(slot.id)) more.set(slot.id, slot);
-      written.push(...loose.map((unit) => ({ home: slot.id, unit })));
+      // A table has a slot of its own, and what follows it stands behind that.
+      for (const own of runsOf(loose)) {
+        const slot = this.slotFor(behind, own.flatMap((unit) => unit.items), plain);
+        if (!this.homes.has(slot.id)) more.set(slot.id, slot);
+        written.push(...own.map((unit) => ({ home: slot.id, unit })));
+        behind = slot.id;
+      }
       loose = [];
     };
     for (const { home, unit } of this.fields(printedItems(block), plain)) {
@@ -120,8 +138,10 @@ function withSlot(template: StatblockTemplate, slot: Slot, plan: PropertyPlan, k
   const last = blocks.findLastIndex((block) => flattenReadingOrder([block]).some((each) => fieldsShownBy(each).some((shown) => before.has(shown))));
   const at = last >= 0 ? last : blocks.findIndex((block) => block.type === 'divider');
   const shown = { id: newBlockId(collectBlockIds(blocks), random), field: key, ...(slot.heading ? { heading: slot.heading } : {}), showWhen: { field: key, is: 'present' } } as const;
-  const block: TemplateBlock = slot.plain ? { ...shown, type: 'text' } : { ...shown, type: 'entries' };
-  return { ...template, fields: [...template.fields, { key, label: slot.heading, type: slot.plain ? 'markdown' : 'entries' }], layout: { ...template.layout, blocks: [...blocks.slice(0, at + 1), block, ...blocks.slice(at + 1)] } };
+  const { heading: _heading, ...unnamed } = shown;
+  const block: TemplateBlock = slot.grid ? { ...unnamed, type: 'scores', orientation: 'row' } : slot.plain ? { ...shown, type: 'text' } : { ...shown, type: 'entries' };
+  const type = slot.grid ? 'scores' : slot.plain ? 'markdown' : 'entries';
+  return { ...template, fields: [...template.fields, { key, label: slot.grid ? '' : slot.heading, type, ...(slot.grid === 'bare' ? { header: false as const } : {}) }], layout: { ...template.layout, blocks: [...blocks.slice(0, at + 1), block, ...blocks.slice(at + 1)] } };
 }
 
 /** How often a statblock is written anew with what its sheet did not show as plain lines. */

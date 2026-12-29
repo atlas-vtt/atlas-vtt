@@ -18,8 +18,8 @@ export type Home =
   | { readonly kind: 'listed'; readonly id: string; readonly label: string; readonly role: TokenRole; readonly values: readonly (string | null)[] }
   | { readonly kind: 'scores'; readonly id: string; readonly table: ScoreTable }
   | { readonly kind: 'heading'; readonly id: string; readonly text: string; readonly when: string | null }
-  /** What stands behind a field: named entries, or `plain` lines of text. */
-  | { readonly kind: 'slot'; readonly id: string; readonly behind: string; readonly heading: string; readonly plain: boolean; readonly scarce: boolean; readonly units: readonly Unit[] };
+  /** What stands behind a field: named entries, or `plain` lines of text, or one table as printed (`grid`), whose columns have names or none. */
+  | { readonly kind: 'slot'; readonly grid?: 'named' | 'bare'; readonly id: string; readonly behind: string; readonly heading: string; readonly plain: boolean; readonly scarce: boolean; readonly units: readonly Unit[] };
 
 export interface PropertyPlan {
   /** In the order of the sheet. */

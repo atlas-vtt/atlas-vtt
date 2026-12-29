@@ -64,6 +64,13 @@ class Statblock {
     this.mark(key, item);
   }
 
+  /** A table with columns of its own, or with none that have names. */
+  table(key: string, item: SchemaItem): void {
+    const cells = (item.grid?.rows ?? []).map((row) => row.map((cell) => (cell === null ? null : asNumber(cell))));
+    this.fields[key] = item.grid?.columns ? { columns: [...item.grid.columns], rows: cells } : cells;
+    this.mark(key, item);
+  }
+
   add(key: string, item: SchemaItem, table: string | null): void {
     const held = this.fields[key];
     const list = Array.isArray(held) ? held : [];
@@ -102,6 +109,7 @@ export function writeStatblock(block: SchemaBlock, at: number, plan: PropertyPla
   for (const { home: id, unit } of plan.written[at] ?? []) for (const item of unit.items) {
     const home = homes.get(id);
     if (home?.kind === 'scores') out.score(home.table, home.table.slots.findIndex((slot) => slot.property === item.property), item, keyOf);
+    else if (home?.kind === 'slot' && home.grid) out.table(keyOf(id), item);
     else if (home?.kind === 'slot' && home.plain) out.line(keyOf(id), item);
     else if (home?.kind === 'slot') out.add(keyOf(id), item, tableOver(home));
     else if (home?.kind === 'field') out.put(keyOf(id), item, home.pairs !== null);

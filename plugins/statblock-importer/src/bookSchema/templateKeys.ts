@@ -19,6 +19,9 @@ function wordsFor(property: string, labels: PropertyPlan['labels']): string {
 /** "label:hit points" as "hit points", whatever nests in it. */
 const placeOf = (property: string): string => property.replace(/^(?:(?:text|label|heading|columns|table):)+/, '').replace(/:\d+$/, '') || 'start';
 
+/** What a slot behind a table or lines set as printed is called by: the field they stand behind. */
+const BESIDE = /^(?:(?:grid|cells|lines|pieces|entries):(?:behind )?)+/;
+
 function tableWords(table: ScoreTable): string {
   const labels = table.slots.map((slot) => slot.label);
   return knownSlots(labels)?.key ?? `${labels[0] ?? ''} to ${labels.at(-1) ?? ''}`;
@@ -27,7 +30,7 @@ function tableWords(table: ScoreTable): string {
 function wordsOf(home: Home, labels: PropertyPlan['labels']): (readonly [property: string, words: string])[] {
   if (home.kind === 'heading') return [];
   if (home.kind === 'listed') return [[home.id, home.label]];
-  if (home.kind === 'slot') return [[home.id, home.heading || `after ${placeOf(home.behind)}`]];
+  if (home.kind === 'slot') return [[home.id, home.heading || `after ${placeOf(home.behind.replace(BESIDE, ''))}`]];
   if (home.kind === 'scores') return Array.from({ length: home.table.columns }, (_, column) => [tableProperty(home.table, column), `${tableWords(home.table)}${column > 0 ? ` ${column + 1}` : ''}`] as const);
   return [[home.id, wordsFor(home.id, labels)]];
 }

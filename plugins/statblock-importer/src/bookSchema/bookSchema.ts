@@ -2,6 +2,7 @@ import type { BookLine } from '../detect/detectTypes';
 import type { BoxPart } from '../textReader/teach/boxes/boxTypes';
 import { evidenceOf } from './bookEvidence';
 import { corrected } from './corrections/applyCorrections';
+import type { DrawnOf } from './corrections/drawnSigns';
 import { isShared, stretchedBlocks } from './corrections/stretchedBlocks';
 import { pointedNumbers } from './corrections/pointedNumbers';
 import { withDoubts } from './doubts';
@@ -40,14 +41,15 @@ export interface SchemaFrame { readonly parts: readonly BoxPart[]; readonly exac
 
 /**
  * Reads the statblocks of a book in their frames. The corrections are what the user said on the page; the whole book is
- * read again with them, so taking one back is leaving it out.
+ * read again with them, so taking one back is leaving it out. `drawn`: the small shapes on its pages, asked for only where
+ * lines are set as printed.
  */
-export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf, corrections: readonly FrameCorrection[] = []): SchemaRead {
-  return schemaReader(lines, frames, glyphs)(corrections);
+export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf, corrections: readonly FrameCorrection[] = [], drawn: DrawnOf = () => []): SchemaRead {
+  return schemaReader(lines, frames, glyphs, drawn)(corrections);
 }
 
 /** The same, the pages cut once for every set of corrections to be read with: nearly all of the work, which no correction changes. */
-export function schemaReader(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf): (corrections: readonly FrameCorrection[]) => SchemaRead {
+export function schemaReader(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf, drawn: DrawnOf = () => []): (corrections: readonly FrameCorrection[]) => SchemaRead {
   const rows = withMarks(wordsIn(lines, frames, glyphs).map(frameRows));
   const known = recurringIn(rows);
   const legends = legendParts(frames, rows);
@@ -57,15 +59,15 @@ export function schemaReader(lines: readonly BookLine[], frames: readonly Schema
   const evidence = evidenceOf(bodies);
   const named = nameDrafts(names);
   const read = withoutTails(bodies.map((own) => draftsOf(own, evidence))).map((own, at) => withEveryWord(rows[at] ?? [], [...(named[at] ?? []), ...own]));
-  return (corrections) => readThrough(corrections, rows, read);
+  return (corrections) => readThrough(corrections, rows, read, drawn);
 }
 
-function readThrough(corrections: readonly FrameCorrection[], rows: readonly (readonly Row[])[], read: readonly (readonly Draft[])[]): SchemaRead {
+function readThrough(corrections: readonly FrameCorrection[], rows: readonly (readonly Row[])[], read: readonly (readonly Draft[])[], drawn: DrawnOf): SchemaRead {
   const { drafts, changed } = corrected(read, rows, corrections.filter(isShared));
   const itemsOf = itemReader(drafts);
   const blocks = withDoubts(withParts(drafts.map(itemsOf)));
   const pointed = pointedNumbers(corrections, { blocks, drafts, read });
-  const laid = stretchedBlocks(corrections, { rows, read, blocks, itemsOf });
+  const laid = stretchedBlocks(corrections, { rows, drawn, read, blocks, itemsOf });
   // Told in the order of the corrections: one that is no stretch changed what it cut and carried, or whose number it is.
   const cuts = changed.values();
   return { blocks, stretched: laid.blocks, tokens: tokensOf(pointed.rest, pointed.roles), labelled: tokensOf(blocks), changed: corrections.map((each, at) => (isShared(each) ? [...(pointed.changed[at] ?? []), ...(cuts.next().value ?? [])] : laid.changed[at] ?? [])) };

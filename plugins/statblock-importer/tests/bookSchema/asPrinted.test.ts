@@ -112,9 +112,13 @@ describe('a stretch as printed', () => {
       expect(said(readSchema(pageOf, around, noGlyphs, [foot, head].map((at) => asPrinted(at, 5))), 5)).toEqual(said(readSchema(pageOf, around, noGlyphs, [head, foot].map((at) => asPrinted(at, 5))), 5));
     });
 
-    it('keeps the cells of a line visibly apart where the drag takes both', () => {
-      const [, first] = said(readSchema(pageOf, around, noGlyphs, [asPrinted(area(45, 715, 290, 760), 5)]), 5);
-      expect(first).toMatch(new RegExp(`^Roots in the${EM}+Sleeps by day$`));
+    it('is a table of the two where the drag takes both', () => {
+      const read = readSchema(pageOf, around, noGlyphs, [asPrinted(area(45, 715, 290, 760), 5)]);
+      expect(read.stretched.get(5)?.items[1]?.grid).toEqual({ columns: null, rows: [['Roots in the', 'Sleeps by day'], ['mud for worms', 'under a fallen'], ['and mice.', 'oak.']] });
+    });
+
+    it('keeps the cells of a line that stands alone visibly apart', () => {
+      expect(said(readSchema(pageOf, around, noGlyphs, [asPrinted(area(45, 715, 290, 732), 5)]), 5)).toContainEqual(expect.stringMatching(new RegExp(`^Roots in the${EM}+Sleeps by day$`)));
     });
   });
 

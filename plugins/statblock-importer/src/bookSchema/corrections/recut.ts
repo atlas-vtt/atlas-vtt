@@ -10,6 +10,7 @@ export const textDraft = (words: readonly Word[], from: Draft): Draft => ({ kind
 export function keeping(draft: Draft, words: readonly Word[]): Draft {
   const label = draft.label.filter((word) => words.includes(word));
   const value = draft.value.filter((word) => words.includes(word));
+  if (draft.grid) return { ...draft, value, grid: { ...draft.grid, rows: draft.grid.rows.map((row) => row.map((cell) => cell.filter((word) => words.includes(word)))) } };
   if (draft.kind === 'name' || draft.kind === 'text' || draft.kind === 'heading') return { ...draft, label, value };
   const named = label.length === draft.label.length && (value.length > 0 || draft.value.length === 0);
   if (!named) return textDraft([...label, ...value], draft);
@@ -25,6 +26,14 @@ export function carved(drafts: readonly Draft[], marked: ReadonlySet<Word>, made
     const at = words.findIndex((word) => marked.has(word));
     if (at < 0) {
       out.push(draft);
+      continue;
+    }
+    // A table keeps the cells the marked words were not in.
+    if (draft.grid) {
+      const left = words.filter((word) => !marked.has(word));
+      if (left.length > 0) out.push(keeping(draft, left));
+      if (!inserted) out.push(made([], draft));
+      inserted = true;
       continue;
     }
     const before = words.slice(0, at);
