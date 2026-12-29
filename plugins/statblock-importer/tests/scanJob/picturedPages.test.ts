@@ -87,7 +87,8 @@ async function opened(bytes: Uint8Array, books = storeOn()): Promise<Opened> {
   const extraction = session?.extract();
   if (!extraction) throw new Error('The book did not open.');
   extraction.goOn();
-  await settled(extraction, ({ draft, phase }) => draft !== null || phase.kind === 'failed');
+  await settled(extraction, ({ phase }) => phase.kind === 'read' || phase.kind === 'failed');
+  await vi.waitFor(() => expect(extraction.store.getState().draft, 'the book opens for the user to box a statblock').not.toBeNull());
   const draft = (): BookDraft => {
     const { draft: own } = extraction.store.getState();
     if (!own) throw new Error('The book is not open.');
