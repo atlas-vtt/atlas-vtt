@@ -77,6 +77,7 @@ describe('note names', () => {
     expect(safeNoteName('Fire/Ice: "Twin" <Drake>?', 'x')).toBe('Fire Ice Twin Drake');
     expect(safeNoteName('  ..Will-o\'-Wisp [young] #2^  ', 'x')).toBe('Will-o\'-Wisp young 2');
     expect(safeNoteName('Tab\there\u0007.', 'x')).toBe('Tab here');
+    expect(safeNoteName('The `Old` %%One%% at 50 %', 'x')).toBe('The Old One at 50 %');
     expect(safeNoteName('///', 'Unnamed statblock')).toBe('Unnamed statblock');
     expect(safeNoteName('a'.repeat(300), 'x')).toHaveLength(120);
     expect(withoutExtension('Monster Book.v2.pdf')).toBe('Monster Book.v2');

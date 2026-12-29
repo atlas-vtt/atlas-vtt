@@ -30,6 +30,15 @@ function applied(draft: BookDraft, ...actions: DraftAction[]): BookDraft {
 const teach = (statblocks: readonly ReadStatblock[], template: string | null = null, adopt = false): DraftAction => ({ type: 'teach', statblocks, template, adopt });
 
 describe('a book read again through what the user taught', () => {
+  it('takes what is read, of a statblock it has and of a new one, as text, and the user\u2019s own Markdown as theirs', () => {
+    const before = applied(bookWith([read('statblock-0', 2, LEFT, { name: 'Moss Lurker', notes: 'plain' })]), { type: 'setField', id: 'statblock-0', key: 'lair', value: '**wet** [[Cave]]' });
+    const printed = { name: '*Moss* Lurker', notes: '![[Secret]] <% x %>' };
+    const after = draftReducer(before, teach([read('statblock-0', 2, LEFT, printed), read('statblock-1', 3, LEFT, printed)]));
+    const text = { name: '\\*Moss\\* Lurker', notes: '!\\[\\[Secret\\]\\] \\<\\% x %\\>' };
+    expect(after.statblocks.map(({ fields }) => fields)).toEqual([{ ...text, lair: '**wet** [[Cave]]' }, text]);
+    expect(draftReducer(after, teach([read('statblock-0', 2, LEFT, printed), read('statblock-1', 3, LEFT, printed)]))).toBe(after);
+  });
+
   it('keeps the id and the frame of a statblock the user worked on and what they made of it, and takes the values from the new reading of it', () => {
     const before = applied(
       bookWith([read('statblock-0', 2, LEFT, { name: 'Moss Lurker', hp: 4, speed: 30 }, ['field-check:hp'])]),

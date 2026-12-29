@@ -4,7 +4,7 @@
  */
 
 /** Characters no file name may hold on some system, and those that break a link to the note. */
-const UNSAFE = /[\\/:*?"<>|#^[\]\p{Zl}\p{Zp}\p{Cc}\p{Cs}]/gu;
+const UNSAFE = /[\\/:*?"<>|#^`[\]\p{Zl}\p{Zp}\p{Cc}\p{Cs}]|%%/gu;
 /** Format characters, unseen, some of which turn the letters after them around; the joiners some scripts and emoji are written with stay, and an emoji's tags. */
 const UNSEEN = /(?!\u200c|\u200d|[\u{e0020}-\u{e007f}])\p{Cf}/gu;
 /** Windows keeps these for devices, whatever follows a dot. */
