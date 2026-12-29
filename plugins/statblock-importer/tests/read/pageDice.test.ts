@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pageDice, type PageDiceHit } from '../../src/read/pageDice';
+import type { ReaderLine } from '../../src/read/readerTypes';
 import type { TextLine } from '../../src/read/pageReferences';
 import { standInRolls } from '../support/standInRolls';
 
@@ -17,6 +18,7 @@ const lines = (...texts: string[]): TextLine[] => {
 const ATLAS = standInRolls({
   '2d6 + 3': '2d6+3',
   '2d6': '2d6',
+  '3d6': '3d6',
   '1d8 − 1': '1d8-1',
   '1d8 – 2': '1d8-2',
   'd20': 'd20',
@@ -29,6 +31,9 @@ const ATLAS = standInRolls({
   '+10': '+10',
   '+13': '+13',
   '+16': '+16',
+  '+41': '+41',
+  '-20': '-20',
+  '-14': '-14',
   '−16': '-16',
   '-16': '-16',
   '+4 dis': '+4 dis',
@@ -56,19 +61,11 @@ describe('rolls in page text', () => {
     expect(formulas('Sneak +2 + 1d6 more')).toEqual(['+2+1d6']);
   });
 
-  it('keeps the complete bonus and page range when a PDF spaces out signs or digits in saves and skills', () => {
-    const saves = 'Saving Throws Dex +7, Con + 16, Wis +9, Cha +1 3';
-    const skills = 'Skills Perception +\u202f1\u20096, Stealth +7';
-    const found = hits(saves, skills);
-    expect(found.map((hit) => hit.formula)).toEqual(['+7', '+16', '+9', '+13', '+16', '+7']);
-    expect(found.map(({ from, to }) => (saves + skills).slice(from, to))).toEqual(['+7', '+ 16', '+9', '+1 3', '+\u202f1\u20096', '+7']);
-    expect(formulas('Skills Stealth - 16, Perception −1 6, Arcana – 16')).toEqual(['-16', '-16', '-16']);
-  });
-
-  it('keeps measurements, page numbers and separate table rows out of bonuses', () => {
-    expect(formulas('Move +10 feet. See page 16.', 'Skills Perception +1', '6', 'Skills Stealth +', '16')).toEqual(['+1']);
-    expect(formulas('Rules for skills, see pages 12 – 16.', 'Skills on pages 6 - 16.')).toEqual([]);
-    expect(formulas('Speed + 16 feet; on page 13.', '30 (+10)')).toEqual(['+10']);
+  it('leaves punctuation, footnotes, page numbers and measurements out of rolls', () => {
+    expect(formulas('Skills – 20', 'Saving Throws - 14', 'Rules for skills, see pages 12 – 16.')).toEqual([]);
+    expect(formulas('Skills Stealth +4 1,', 'bonus to saving throws of +1 3.')).toEqual(['+4', '+1']);
+    expect(formulas('Move +10 feet. See page 16.', 'Con +10', 'Feet of Clay', '30 (+10)')).toEqual(['+10', '+10']);
+    expect(formulas('Skills Stealth +', '16', 'Skills Perception +1', '6')).toEqual(['+1']);
   });
 
   it('hands Atlas the wide spaces a PDF sets around operators as spaces', () => {
@@ -86,5 +83,62 @@ describe('rolls in page text', () => {
     expect(hits('Deals 2d6 +', '3 fire damage')).toEqual([{ formula: '2d6+3', text: '2d6 + 3', from: 6, to: 12 }]);
     expect(hits('Deals 1d8 −', '1 cold damage')).toEqual([{ formula: '1d8-1', text: '1d8 − 1', from: 6, to: 12 }]);
     expect(formulas('Damage 2d6', '+ 3 Goblin')).toEqual(['2d6']);
+  });
+});
+
+// A printed row where a PDF space can extend well into the next glyph. The gap is measured between the ink boxes.
+function row(text: string, gaps: Record<number, number> = {}, first = 0, left = 0, top = 0): Omit<ReaderLine, 'dir'> {
+  let x = left;
+  const boxes = [...text].flatMap((char, index) => {
+    const start = x;
+    const width = /\s/.test(char) ? 3 : 6;
+    x += gaps[index] ?? width;
+    return [start, top, start + width, top + 12];
+  });
+  return { text, first, boxes, box: [left, top, x, top + 12] as const };
+}
+
+describe('the printed spacing of a bonus', () => {
+  it('closes only tight gaps and keeps the original character ranges on a mixed line', () => {
+    const text = 'Saving Throws Dex +7, Con + 16, Wis +9, Cha +1 3';
+    const line = row(text, { [text.indexOf('+ 16') + 1]: -0.5, [text.indexOf('+1 3') + 2]: 0.4 });
+    const found = pageDice([line], ATLAS);
+    expect(found.map((hit) => hit.formula)).toEqual(['+7', '+16', '+9', '+13']);
+    expect(found.map(({ from, to }) => text.slice(from, to))).toEqual(['+7', '+ 16', '+9', '+1 3']);
+  });
+
+  it('works on wrapped lists and other systems regardless of the label', () => {
+    const first = row('Skills Stealth +7,');
+    const next = row('Perception + 16', { 12: 0.3 }, first.text.length, 0, 15);
+    expect(pageDice([first, next], ATLAS).map((hit) => hit.formula)).toEqual(['+7', '+16']);
+    for (const [text, formula] of [['Fort + 16', '+16'], ['Réflexes − 16', '-16'], ['Probe - 16', '-16'], ['Con +\u202f16', '+16']] as const) {
+      expect(pageDice([row(text, { [text.length - 3]: 0.5 })], ATLAS).map((hit) => hit.formula)).toEqual([formula]);
+    }
+  });
+
+  it('does not close ordinary spaces, including a space as narrow as the other word spaces', () => {
+    for (const text of ['Skills – 20', 'Saving Throws - 14', 'Skills Stealth +4 1,', 'bonus to saving throws of +1 3.']) {
+      expect(pageDice([row(text)], ATLAS).map((hit) => hit.formula)).toEqual(text.includes('+4') ? ['+4'] : text.includes('+1') ? ['+1'] : []);
+    }
+    expect(pageDice([row('Fort + 16', { 4: 0.8, 6: 0.8 })], ATLAS)).toEqual([]);
+    expect(pageDice([row('Fort – 16', { 6: 0.4 })], ATLAS)).toEqual([]);
+    expect(pageDice([row('Fort +1 3d6', { 7: 0.4 })], ATLAS).map((hit) => hit.formula)).toEqual(['+1', '3d6']);
+  });
+
+  it('refuses an isolated sign and number even if Atlas would accept the whole page as one formula', () => {
+    const whole = standInRolls({ '- 14': '-14' });
+    expect(pageDice([row('- 14')], whole)).toEqual([]);
+  });
+
+  it('joins overlapping runs but never a digit in a different column or on a different baseline', () => {
+    const sign = row('Fort +');
+    const digits = row('16', {}, sign.text.length, sign.box[2] + 0.4);
+    expect(pageDice([sign, digits], ATLAS).map((hit) => hit.formula)).toEqual(['+16']);
+    const start = row('Skills Stealth +1');
+    const end = (gap: number, top = 0) => row('3', {}, start.text.length, start.box[2] + gap, top);
+    expect(pageDice([start, end(-0.5)], ATLAS).map((hit) => hit.formula)).toEqual(['+13']);
+    for (const part of [end(14), end(16), end(0, 12), end(0, -4)]) {
+      expect(pageDice([start, part], ATLAS).map((hit) => hit.formula)).toEqual(['+1']);
+    }
   });
 });

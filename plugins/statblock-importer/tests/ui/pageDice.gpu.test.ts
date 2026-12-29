@@ -36,13 +36,13 @@ async function dicePdf(): Promise<ArrayBuffer> {
       sheet.drawText('Strike deals 2d6 + 3 fire damage on a hit.', { x: 85, y: 520, size: 13, font, color: rgb(0.1, 0.1, 0.1) });
       sheet.drawText('Weak blow deals 1d8 \u2013 1 cold damage, roll d20 to resist.', { x: 85, y: 480, size: 13, font, color: rgb(0.1, 0.1, 0.1) });
       sheet.drawText('Traps: 3D view, 5 ft reach, +4 bonus, year 2024.', { x: 85, y: 440, size: 13, font, color: rgb(0.1, 0.1, 0.1) });
-      // MuPDF inserts a space before 16 and starts a separate text line for the last digit of 13.
-      const first = 'Saving Throws Con +';
-      const second = '16, Cha +1';
-      const middle = 85 + font.widthOfTextAtSize(first, 12) + 5;
+      // The text layer has spaces whose boxes overlap the digits, as in an OCR layer.
+      const first = 'Fort + ';
+      const second = '16, Cha +1 ';
+      const middle = 85 + font.widthOfTextAtSize(first.trimEnd(), 12) + 0.4;
       sheet.drawText(first, { x: 85, y: 400, size: 12, font });
       sheet.drawText(second, { x: middle, y: 400, size: 12, font });
-      sheet.drawText('3', { x: middle + font.widthOfTextAtSize(second, 12) + 14, y: 400, size: 12, font });
+      sheet.drawText('3', { x: middle + font.widthOfTextAtSize(second.trimEnd(), 12) - 0.5, y: 400, size: 12, font });
       sheet.drawText('Move +10 feet. See page 16.', { x: 85, y: 360, size: 12, font });
       sheet.drawText('Footer line for page bounds.', { x: 85, y: 110, size: 12, font, color: rgb(0.1, 0.1, 0.1) });
     } else {
