@@ -1,5 +1,6 @@
 import type { BookDraft } from '../scanJob/book/bookDraft';
 import type { ExtractionState } from '../extract/extractionState';
+import { onlyTokens } from '../scanJob/book/tokenDraft';
 import { draftProgress, type BookProgress } from '../store/bookEntry';
 
 /**
@@ -38,7 +39,8 @@ function draftStage(draft: BookDraft): BookStage {
 }
 
 function stageOf({ phase, statblocks, draft }: StatusSource): BookStage | null {
-  if (draft) return draftStage(draft);
+  const underWay = phase.kind === 'reading' || phase.kind === 'stopped';
+  if (draft && !(underWay && onlyTokens(draft))) return draftStage(draft);
   const found = statblocks.length;
   if (phase.kind === 'idle') return found > 0 ? { kind: 'reading', share: 0, found } : { kind: 'unread' };
   if (phase.kind === 'reading' || phase.kind === 'stopped') return { kind: phase.kind, share: Math.min(1, Math.max(0, (phase.page - 1) / Math.max(1, phase.total))), found };
