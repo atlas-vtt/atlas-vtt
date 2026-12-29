@@ -61,7 +61,7 @@ describe('tables', () => {
     const lines: Set[] = [{ x: 50, y: 50, runs: row(['Model', 'Hits', 'Nerve', 'Shoot', 'Rep']) }, ...BEASTS.map((beast, at) => ({ x: 50, y: 65 + at * 15, runs: row([beast.name.split(' ')[1] ?? '', `${at + 3}`, `${at + 2}+`, '-1', `${6 - at}`]) }))];
     const head = { page: 0, rect: [48, 48, 350, 62] as const };
     const frames = BEASTS.map((_, at) => framed(head, { page: 0, rect: [48, 63 + at * 15, 350, 77 + at * 15] }));
-    expect(items(lines, frames)[2]).toEqual(['|Viper', 'Hits|5', 'Nerve|4+', 'Shoot|-1', 'Rep|4']);
+    expect(items(lines, frames)[2]).toEqual(['|Viper', 'Model|', 'Hits|5', 'Nerve|4+', 'Shoot|-1', 'Rep|4']);
   });
 
   it('make a statblock of each column, where the columns share the names of their lines', () => {

@@ -1,8 +1,9 @@
 import type { FieldValue } from '../atlasModel/statblocks/model/templateTypes';
 import { numberOf } from './numberText';
-import { isList, scoreNumbers, type PropertyPlan, type ScoreTable } from './propertyPlan';
+import { tableProperty } from './placedUnits';
+import type { Home, PropertyPlan } from './propertyPlan';
 import type { PrintedPlace, SchemaBlock, SchemaItem } from './schemaTypes';
-import { tableProperty } from './templateKeys';
+import { scoreNumbers, type ScoreTable } from './scoreTables';
 import { namedNumbers } from './valueParts';
 
 /** One statblock's values under the keys of its kind's template, each with where it was read and why it is doubted. */
@@ -19,16 +20,27 @@ export interface SchemaStatblock {
   readonly places: Readonly<Record<string, readonly PrintedPlace[]>>;
 }
 
-/** A whole number as one; a plus or a leading nought is kept by keeping the text. */
-const asNumber = (text: string): FieldValue => (/^(0|-?[1-9]\d{0,5})$/.test(text) ? Number(text) : text);
+/** A whole number as one, without the stop that ends its sentence; a plus or a leading nought is kept by keeping the text. */
+function asNumber(text: string): FieldValue {
+  const said = text.replace(/^([+\u2212\u2013-]?\d+(?:d\d+(?:[+\u2212\u2013-]\d+)?)?)\.$/, '$1');
+  return /^(0|-?[1-9]\d{0,5})$/.test(said) ? Number(said) : said;
+}
 
 /** The name an entry's cell goes by inside the entry, from its column's name. */
 export const cellKey = (column: string): string => column.toLowerCase().replace(/%/g, 'percent').replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_|_$/g, '') || 'value';
 
-function entryOf(item: SchemaItem): Record<string, FieldValue> {
-  if (item.kind === 'entry' && item.table !== undefined) return { name: item.label ?? '', ...Object.fromEntries(item.parts.map((part) => [cellKey(part.label ?? ''), part.value])), desc: '' };
-  return { name: item.label ?? '', desc: item.value };
+/** The table whose lines a slot holds: the one its columns' names stand over. */
+export const tableOver = (home: Home): string | null => (home.kind === 'slot' && home.behind.startsWith('columns:') ? home.behind.slice('columns:'.length) : null);
+
+function entryOf(item: SchemaItem, table: string | null): Record<string, FieldValue> {
+  if (item.kind === 'heading') return { name: `${item.label ?? ''} ${item.value}`.trim(), desc: '' };
+  if (item.label === null) return { desc: item.value };
+  if (table !== null && item.table === table && item.parts.length > 0) return { name: item.label, ...Object.fromEntries(item.parts.map((part) => [cellKey(part.label ?? ''), part.value])), desc: '' };
+  return { name: item.label, desc: item.value };
 }
+
+/** A line among others that Markdown would read as a list, a heading or a quote, written so it reads as printed. */
+const asLine = (text: string): string => text.replace(/^([-*+>]|#{1,6})(?=\s|$)/, '\\$1').replace(/^(\d{1,9})([.)])(?=\s|$)/, '$1\\$2');
 
 class Statblock {
   readonly fields: Record<string, FieldValue> = {};
@@ -48,26 +60,33 @@ class Statblock {
     this.mark(key, item);
   }
 
-  add(key: string, item: SchemaItem): void {
+  /** A line under the lines there are. */
+  line(key: string, item: SchemaItem): void {
+    const held = this.fields[key];
+    this.fields[key] = typeof held === 'string' ? `${held}\n${asLine(item.value)}` : item.value;
+    this.mark(key, item);
+  }
+
+  add(key: string, item: SchemaItem, table: string | null): void {
     const held = this.fields[key];
     const list = Array.isArray(held) ? held : [];
-    this.fields[key] = [...list, entryOf(item)];
+    this.fields[key] = [...list, entryOf(item, table)];
     this.mark(`${key}.${list.length}`, item);
   }
 
   score(table: ScoreTable, slot: number, item: SchemaItem, keyOf: (property: string) => string): void {
-    const [score = null, ...beside] = scoreNumbers(item.value) ?? [];
+    const [score, ...beside] = scoreNumbers(item.value) ?? [];
     const key = keyOf(tableProperty(table));
     const held = this.fields[key];
     const scores = Array.isArray(held) ? [...held] : table.slots.map(() => null);
-    scores[slot] = score === null ? null : numberOf(score);
+    scores[slot] = score === undefined ? null : numberOf(score);
     this.fields[key] = scores;
     this.mark(`${key}.${slot}`, item);
     beside.forEach((number, at) => {
       const column = keyOf(tableProperty(table, at + 1));
       const pairs = this.fields[column] as Record<string, FieldValue> | undefined;
       const name = slotKeyOf(table, slot);
-      this.fields[column] = { ...pairs, [name]: numberOf(number ?? '') };
+      this.fields[column] = { ...pairs, [name]: numberOf(number) };
       this.mark(`${column}.${name}`, item);
     });
   }
@@ -76,19 +95,24 @@ class Statblock {
 /** What a table's second numbers are kept under: the slot's label, small. */
 export const slotKeyOf = (table: ScoreTable, slot: number): string => cellKey(table.slots[slot]?.label ?? '');
 
-export function writeStatblock(block: SchemaBlock, plan: PropertyPlan, keys: ReadonlyMap<string, string>): SchemaStatblock {
+/** The statblock `at` of the plan's. */
+export function writeStatblock(block: SchemaBlock, at: number, plan: PropertyPlan, keys: ReadonlyMap<string, string>): SchemaStatblock {
   const out = new Statblock();
+  const homes = new Map(plan.homes.map((home) => [home.id, home]));
   const keyOf = (property: string): string => keys.get(property) ?? 'field';
-  for (const item of block.items) {
-    if (item.kind === 'heading') continue;
-    const table = plan.scores.get(item.property);
-    const home = plan.homeOf(item);
-    if (item.kind === 'name') out.put('name', item, false);
-    else if (table) out.score(table, table.slots.findIndex((slot) => slot.property === item.property), item, keyOf);
-    else if (isList(home)) out.add(keyOf(home), item);
-    else out.put(keyOf(home), item, plan.pairs.has(home));
+  const name = block.items.find((item) => item.kind === 'name');
+  if (name) out.put('name', name, false);
+  for (const { home: id, unit } of plan.written[at] ?? []) for (const item of unit.items) {
+    const home = homes.get(id);
+    if (home?.kind === 'scores') out.score(home.table, home.table.slots.findIndex((slot) => slot.property === item.property), item, keyOf);
+    else if (home?.kind === 'slot' && home.plain) out.line(keyOf(id), item);
+    else if (home?.kind === 'slot') out.add(keyOf(id), item, tableOver(home));
+    else if (home?.kind === 'field') out.put(keyOf(id), item, home.pairs !== null);
+  }
+  for (const home of plan.homes) {
+    const value = home.kind === 'listed' ? home.values[at] : null;
+    if (value) out.fields[keyOf(home.id)] = asNumber(value);
   }
   // A name is text, whatever it says.
-  const name = block.items.find((item) => item.kind === 'name')?.value ?? '';
-  return { fields: { ...out.fields, name }, doubts: out.doubts, places: out.places };
+  return { fields: { ...out.fields, name: name?.value ?? '' }, doubts: out.doubts, places: out.places };
 }

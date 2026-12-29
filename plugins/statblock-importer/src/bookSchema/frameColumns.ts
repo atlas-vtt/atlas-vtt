@@ -1,7 +1,7 @@
 import { gridTableAt, type GridTable } from './frameTables';
 import { rowOf, type Row, type Word } from './frameWords';
 import { gutterOf, type Gutter } from './gutters';
-import { badgeTable, namedTable, recurringTable, type TableCells } from './headedTables';
+import { badgeTable, namedTable, recurringTable, strippedTable, withBonuses, type HeadedTable, type TableCells } from './headedTables';
 import { cellsOf, labelLike, type Recurring } from './rowCells';
 
 /**
@@ -14,34 +14,46 @@ interface TableFlow { readonly kind: 'table'; readonly cells: readonly TableCell
 interface GridFlow { readonly kind: 'grid'; readonly table: GridTable; readonly row: Row }
 export type Flow = RowsFlow | TableFlow | GridFlow;
 
-/** A strip of labels each with its value beside it ("INT 6  REF 8  DEX 8"): read along the row, whatever columns stand over it. */
-export function isStrip(row: Pick<Row, 'words'>): boolean {
-  let pairs = 0;
+interface Pair { readonly label: Word[]; readonly value: Word[] }
+
+/** A strip of labels each with its value beside it ("INT 6  REF 8  DEX -"): read along the row, whatever columns stand over it. */
+function stripPairs(row: Pick<Row, 'words'>): Pair[] | null {
+  const pairs: Pair[] = [];
   let label: Word[] = [];
   for (const word of row.words) {
-    if (/^[+\-\u2212\u2013]?\d+$/.test(word.text)) {
-      if (label.length === 0 || !labelLike(label)) return false;
-      pairs++;
+    if (/^[+\-\u2212\u2013]?\d+$|^[\u2014\u2013-]$/.test(word.text)) {
+      if (label.length === 0 || !labelLike(label)) return null;
+      pairs.push({ label, value: [word] });
       label = [];
     } else label.push(word);
   }
-  return pairs >= 3 && label.length === 0;
+  return pairs.length >= 3 && label.length === 0 && pairs.some(({ value }) => /\d/.test(value[0]?.text ?? '')) ? pairs : null;
 }
+
+export const isStrip = (row: Pick<Row, 'words'>): boolean => stripPairs(row) !== null;
 
 interface Found { readonly at: number; readonly rows: number; readonly flow: TableFlow | GridFlow }
 
 /** The first table of the rows, by the surest of its signs. */
 function tableIn(rows: readonly Row[], known: Recurring): Found | null {
-  const headed = [recurringTable, namedTable, badgeTable].map((find) => (at: number, row: Row): Found | null => {
-    const table = find(rows, at, known);
+  const strip = (of: readonly Row[], at: number): HeadedTable | null => {
+    const pairs = of[at] && stripPairs(of[at]);
+    if (!pairs) return null;
+    // A dash for a number is no label's: such a strip is cut here, where its gaps are known.
+    const dashed = pairs.some(({ value }) => !/\d/.test(value[0]?.text ?? ''));
+    return strippedTable(of, at, pairs) ?? (dashed ? { cells: pairs.map((pair) => ({ ...pair, sure: true })), rows: 1 } : null);
+  };
+  const headed = [recurringTable, namedTable, strip, badgeTable].map((find) => (at: number, row: Row): Found | null => {
+    const found = find(rows, at, known);
+    const table = found && withBonuses(rows, at, found);
     return table && { at, rows: table.rows, flow: { kind: 'table', cells: table.cells, row } };
   });
   const grid = (at: number, row: Row): Found | null => {
     const table = gridTableAt(rows, at, cellsOf);
     return table && { at, rows: table.rows, flow: { kind: 'grid', table, row } };
   };
-  const [recurring, named, badges] = headed;
-  for (const find of [recurring, named, grid, badges]) for (const [at, row] of rows.entries()) {
+  const [recurring, named, stripped, badges] = headed;
+  for (const find of [recurring, named, stripped, grid, badges]) for (const [at, row] of rows.entries()) {
     const found = find?.(at, row);
     if (found) return found;
   }

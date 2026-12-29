@@ -1,114 +1,51 @@
-import { conventionalSlots } from '../scanJob/builtInScores';
-import type { SchemaBlock, SchemaItem } from './schemaTypes';
+import { START, placeUnits, standsBehind, takenBy, type Unit } from './placedUnits';
+import type { SchemaBlock, SchemaItem, TokenRole, TokenValues } from './schemaTypes';
+import { BLANK, scoreTables, type ScoreTable } from './scoreTables';
+import { slotsOf, withHeadings, type HeadingLook } from './sheetHeadings';
+import { LISTED } from './tokenValues';
 import { namedNumbers } from './valueParts';
 
 /**
- * How the statblocks of a kind are written down: which properties are fields of their own, which are lines of a list
- * (named entries, labels one statblock prints twice, labels hardly any statblock has) and which are one table of numbers.
- * It depends on what is printed alone, not on the order the statblocks come in.
+ * How the statblocks of a kind are written down: the fields they share in the order they print them, and between the
+ * fields a slot wherever a statblock prints something else, so every sheet reads as its page does. It depends on what
+ * is printed alone, not on the order the statblocks come in.
  */
 
-/** A printed table whose cells are numbers: one field of scores, and one more column for each number printed beside the score. */
-export interface ScoreTable {
-  readonly id: string;
-  /** The cells' properties, left to right, with the label most statblocks print. */
-  readonly slots: readonly { readonly property: string; readonly label: string }[];
-  readonly columns: number;
-  /** Per column (the score first) whether a plus is printed before its numbers. */
-  readonly signed: readonly boolean[];
-}
+export type Home =
+  /** One value, or one line without a label. */
+  | { readonly kind: 'field'; readonly id: string; readonly label: string; /** Hardly any of them has it. */ readonly scarce: boolean; readonly pairs: { readonly signed: boolean } | null; readonly role: TokenRole | null }
+  /** A number a token takes out of a list, which the sheet shows as part of the list. */
+  | { readonly kind: 'listed'; readonly id: string; readonly label: string; readonly role: TokenRole; readonly values: readonly (string | null)[] }
+  | { readonly kind: 'scores'; readonly id: string; readonly table: ScoreTable }
+  | { readonly kind: 'heading'; readonly id: string; readonly text: string; readonly when: string | null }
+  /** What stands behind a field: named entries, or `plain` lines of text. */
+  | { readonly kind: 'slot'; readonly id: string; readonly behind: string; readonly heading: string; readonly plain: boolean; readonly scarce: boolean; readonly units: readonly Unit[] };
 
 export interface PropertyPlan {
-  /** The properties, headings among them, in the order the book prints them. */
-  readonly order: readonly string[];
+  /** In the order of the sheet. */
+  readonly homes: readonly Home[];
+  /** What a property is called, as most statblocks print it. */
   readonly labels: ReadonlyMap<string, string>;
-  /** The property an item is written under: its own, or its section's list. */
-  readonly homeOf: (item: SchemaItem) => string;
-  readonly scores: ReadonlyMap<string, ScoreTable>;
-  /** Labelled lists of names with a number each, in every statblock ("Stealth +4, Survival +2"), and whether a plus is printed. */
-  readonly pairs: ReadonlyMap<string, { readonly signed: boolean }>;
+  /** Per statblock its pieces, each with the id of the home it is written under. */
+  readonly written: readonly (readonly { readonly home: string; readonly unit: Unit }[])[];
+  /** The statblocks whose token would take a number that has no field, because they print it elsewhere than the others. */
+  readonly strays: readonly number[];
 }
 
-export const listOf = (item: SchemaItem): string => `entries:${item.heading === null ? '' : headingKey(item.heading)}`;
-export const isList = (property: string): boolean => property.startsWith('entries:');
-/** The names over the columns of a printed table: the list of its lines carries them. */
-export const isColumns = (property: string): boolean => property.startsWith('columns:');
-export const isHeading = (property: string): boolean => property.startsWith('heading:');
-const headingKey = (heading: string): string => heading.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}#]+/gu, ' ').trim();
-
-const SCORE = /^([+\u2212\u2013-]?\d+)(?:\s*\(?([+\u2212\u2013-]\d+)\)?)?(?:\s+([+\u2212\u2013-]\d+))?$/;
-const BLANK = /^[\u2014\u2013-]?$/;
-
-/** The numbers of a table's cell, the score first; null where it holds more than numbers. */
-export function scoreNumbers(value: string): (string | null)[] | null {
-  if (BLANK.test(value)) return [null];
-  const match = SCORE.exec(value);
-  return match ? match.slice(1).filter((each) => each !== undefined) : null;
-}
-
-/** One statblock after another in an order of their own content, so the order they were found in decides nothing. */
-function canonical(blocks: readonly SchemaBlock[]): SchemaBlock[] {
-  const said = (block: SchemaBlock): string => block.items.map((item) => `${item.property} ${item.value}`).join('\n');
-  return blocks.map((block) => ({ block, text: said(block) })).sort((a, b) => b.block.items.length - a.block.items.length || (a.text < b.text ? -1 : 1)).map(({ block }) => block);
-}
-
-/** The properties in printed order: one that only some statblocks have stands behind the one it follows there. */
-function orderOf(blocks: readonly SchemaBlock[], homeOf: (item: SchemaItem) => string): string[] {
-  const order: string[] = [];
-  for (const { items } of blocks) {
-    let after = -1;
-    for (const item of items) {
-      const home = homeOf(item);
-      const known = order.indexOf(home);
-      if (known < 0) order.splice(++after, 0, home);
-      else after = Math.max(after, known);
-    }
-  }
-  return order;
-}
-
-function countedBy(blocks: readonly SchemaBlock[], keyOf: (item: SchemaItem) => string): Map<string, { frames: number; most: number }> {
-  const seen = new Map<string, { frames: number; most: number }>();
-  for (const { items } of blocks) {
-    const own = new Map<string, number>();
-    for (const item of items) own.set(keyOf(item), (own.get(keyOf(item)) ?? 0) + 1);
-    for (const [key, count] of own) {
-      const before = seen.get(key) ?? { frames: 0, most: 0 };
-      seen.set(key, { frames: before.frames + 1, most: Math.max(before.most, count) });
-    }
-  }
-  return seen;
-}
+const slotId = (behind: string): string => (behind.startsWith('heading:') ? behind.replace('heading:', 'entries:') : `entries:behind ${behind}`);
 
 /** The spelling most statblocks print. */
 function usualLabels(blocks: readonly SchemaBlock[]): Map<string, string> {
   const spelled = new Map<string, Map<string, number>>();
+  const labelIn = (item: SchemaItem): string => (item.kind === 'heading' ? `${item.label ?? ''} ${item.value}`.trim() : item.kind === 'value' ? item.label ?? '' : '');
   for (const item of blocks.flatMap((block) => block.items)) {
-    const label = isColumns(item.property) ? item.label ?? '' : item.kind === 'heading' ? item.value : isList(item.property) ? item.heading ?? '' : item.kind === 'value' ? item.label ?? '' : '';
     const own = spelled.get(item.property) ?? new Map<string, number>();
-    spelled.set(item.property, own.set(label, (own.get(label) ?? 0) + 1));
+    spelled.set(item.property, own.set(labelIn(item), (own.get(labelIn(item)) ?? 0) + 1));
   }
-  const usual = new Map([...spelled].map(([property, own]) => [property, [...own].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? '']));
-  for (const [property, label] of [...usual]) if (isColumns(property)) usual.set(property.replace('columns:', 'entries:'), label);
-  return usual;
+  return new Map([...spelled].map(([property, own]) => [property, [...own].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? '']));
 }
 
-function scoreTables(blocks: readonly SchemaBlock[], labels: ReadonlyMap<string, string>, single: (property: string) => boolean): Map<string, ScoreTable> {
-  const cells = Map.groupBy(blocks.flatMap((block) => block.items).filter((item) => item.kind === 'value' && item.table !== undefined), (item) => item.table ?? '');
-  const out = new Map<string, ScoreTable>();
-  for (const [id, own] of cells) {
-    const properties = [...new Set(own.map((item) => item.property))];
-    const all = blocks.flatMap((block) => block.items).filter((item) => properties.includes(item.property));
-    const numbers = all.map((item) => scoreNumbers(item.value));
-    if (properties.length < 3 || properties.some((property) => !single(property) || out.has(property)) || numbers.some((each) => each === null)) continue;
-    const columns = Math.max(...numbers.map((each) => each?.length ?? 0));
-    const signed = Array.from({ length: columns }, (_, column) => numbers.some((each) => each?.[column]?.startsWith('+')));
-    const table = { id, slots: properties.map((property) => ({ property, label: labels.get(property) ?? '' })), columns, signed };
-    for (const property of properties) out.set(property, table);
-  }
-  return out;
-}
-
+/** Labelled lists of names with a number each, in every statblock ("Stealth +4, Survival +2"), and whether a plus is printed. */
 function pairLists(blocks: readonly SchemaBlock[]): Map<string, { signed: boolean }> {
   const values = Map.groupBy(blocks.flatMap((block) => block.items).filter((item) => item.kind === 'value'), (item) => item.property);
   const lists = [...values].map(([property, own]) => ({ property, lists: own.filter((item) => !BLANK.test(item.value)).map((item) => namedNumbers(item.value)) }));
@@ -116,25 +53,65 @@ function pairLists(blocks: readonly SchemaBlock[]): Map<string, { signed: boolea
   return new Map(lists.flatMap(({ property, lists: own }) => (own.every((each) => each !== null) && own.some((each) => each.length > 1) ? [[property, { signed: own.some((each) => each.some(([, number]) => number.startsWith('+'))) }]] : [])));
 }
 
-export function planOf(given: readonly SchemaBlock[]): PropertyPlan {
-  const blocks = canonical(given);
-  const seen = countedBy(blocks, (item) => item.property);
-  const labels = usualLabels(blocks);
-  const scarce = blocks.length >= 4 ? Math.max(1, Math.floor(0.05 * blocks.length)) : 0;
-  const rare = (property: string): boolean => (seen.get(property)?.frames ?? 0) <= scarce;
-  const twice = (property: string): boolean => (seen.get(property)?.most ?? 0) > 1;
-  const scores = scoreTables(blocks, labels, (property) => !twice(property));
-  const homeOf = (item: SchemaItem): string => {
-    const { property } = item;
-    if (item.kind === 'name' || item.kind === 'heading' || isList(property) || scores.has(property)) return property;
-    return rare(property) || twice(property) ? listOf(item) : property;
-  };
-  return { order: orderOf(blocks, homeOf).filter((property) => property !== 'name' && !isColumns(property)), labels, homeOf, scores, pairs: pairLists(blocks) };
+/** The property most statblocks take each of a token's numbers from. */
+function rolesOf(tokens: readonly TokenValues[]): Map<string, TokenRole> {
+  const roles = new Map<string, TokenRole>();
+  for (const role of ['hit-points', 'armour', 'initiative'] as const) {
+    const seen = new Map<string, number>();
+    for (const own of tokens) if (own[role]?.value) seen.set(own[role].property, (seen.get(own[role].property) ?? 0) + 1);
+    const [property] = [...seen].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0] ?? [];
+    if (property !== undefined && !roles.has(property)) roles.set(property, role);
+  }
+  return roles;
 }
 
-/** The slots Atlas's own templates give a table with these labels, if one has them. */
-export function knownSlots(labels: readonly string[]): { readonly key: string; readonly slotKeys: readonly string[] } | null {
-  const known = conventionalSlots('stats', labels.length);
-  const same = known?.slots?.every((slot, at) => slot.toLowerCase() === labels[at]?.toLowerCase().replace(/[.:]$/, '')) === true;
-  return same && known?.slotKeys ? { key: 'stats', slotKeys: known.slotKeys } : null;
+/** Over the lines of a table stands the name of its first column; the lines say the others themselves. */
+function headingOver(behind: string, items: readonly SchemaItem[], blocks: readonly SchemaBlock[]): string | null {
+  const cells = items.some((item) => behind === `columns:${item.table}` && item.parts.length > 0);
+  return cells ? blocks.flatMap((block) => block.items).find((item) => item.property === behind)?.label ?? '' : null;
+}
+
+export function planOf(blocks: readonly SchemaBlock[], tokens: readonly TokenValues[]): PropertyPlan {
+  const labels = usualLabels(blocks);
+  const taken = tokens.map(takenBy);
+  // A number a token takes is a field of its own, never a cell.
+  const all = scoreTables(blocks, labels);
+  const cut = new Set([...all].filter(([property]) => taken.some((own) => own.has(property))).map(([, table]) => table.id));
+  const tables = new Map([...all].filter(([, table]) => !cut.has(table.id)));
+  const { order, rows, looks } = withHeadings(placeUnits(blocks, tokens, tables));
+  const slots = slotsOf(rows);
+  const [pairs, roles] = [pairLists(blocks), rolesOf(tokens)];
+  const byId = new Map([...tables.values()].map((table) => [`table:${table.id}`, table]));
+  const used = Map.groupBy(rows.flatMap((row) => [...new Set(row.flatMap((unit) => unit.field ?? []))]), (id) => id);
+  const written = rows.map((row) => {
+    const behind = standsBehind(row);
+    return row.map((unit, at) => ({ home: unit.field ?? slotId(behind[at] ?? START), unit }));
+  });
+  const scarce = (id: string): boolean => written.filter((own) => own.some(({ home }) => home === id)).length < 0.5 * rows.length;
+
+  const slotBehind = (behind: string, look?: HeadingLook): Home[] => {
+    const units = slots.get(behind);
+    if (!units) return [];
+    const items = units.flatMap((unit) => unit.items);
+    const heading = look?.over ? headingOver(behind, items, blocks) ?? labels.get(behind) ?? '' : '';
+    return [{ kind: 'slot', id: slotId(behind), behind, heading, plain: items.every((item) => item.kind === 'text'), scarce: scarce(slotId(behind)), units }];
+  };
+  const homesOf = (id: string): Home[] => {
+    const look = looks.get(id);
+    if (look?.over) return slotBehind(id, look);
+    const table = byId.get(id);
+    const own: Home = look ? { kind: 'heading', id, text: labels.get(id) ?? '', when: look.when }
+      : table ? { kind: 'scores', id, table }
+        : { kind: 'field', id, label: labels.get(id) ?? '', scarce: scarce(id), pairs: pairs.get(id) ?? null, role: roles.get(id) ?? null };
+    return [own, ...slotBehind(id)];
+  };
+  const listed = [...roles].filter(([property]) => property.includes(LISTED)).map(([id, role]): Home => ({
+    kind: 'listed', id, role, label: tokens.find((own) => own[role]?.property === id)?.[role]?.label ?? '', values: tokens.map((own) => (own[role]?.property === id ? own[role].value : null)),
+  }));
+  return {
+    homes: [...slotBehind(START), ...order.filter((id) => used.has(id)).flatMap(homesOf), ...listed],
+    labels,
+    written,
+    strays: rows.flatMap((row, block) => ([...(taken[block] ?? [])].every((property) => row.some((unit) => unit.field === property)) ? [] : [block])),
+  };
 }

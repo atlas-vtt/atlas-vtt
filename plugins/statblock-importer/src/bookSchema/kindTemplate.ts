@@ -1,27 +1,36 @@
 import { blockIdSource, newTemplateId, type RandomSource } from '../atlasModel/statblocks/model/templateIds';
-import { TEMPLATE_FORMAT, TEMPLATE_VERSION, type EntryShape, type FieldValue, type StatblockTemplate, type TemplateBlock, type TemplateField } from '../atlasModel/statblocks/model/templateTypes';
+import { TEMPLATE_FORMAT, TEMPLATE_VERSION, type EntryShape, type FieldMeaning, type FieldValue, type StatblockTemplate, type TemplateBlock, type TemplateField } from '../atlasModel/statblocks/model/templateTypes';
 import { headerRow, nameField, portraitField } from '../atlasModel/statblocks/presets/presetParts';
 import { blockFor, fieldTypeOf } from '../scanJob/templateDraft';
-import { isHeading, isList, type PropertyPlan, type ScoreTable } from './propertyPlan';
-import type { SchemaBlock } from './schemaTypes';
-import { tableProperty } from './templateKeys';
-import { cellKey, slotKeyOf } from './writeStatblock';
+import { tableProperty } from './placedUnits';
+import type { Home, PropertyPlan } from './propertyPlan';
+import type { TokenRole } from './schemaTypes';
+import type { ScoreTable } from './scoreTables';
+import { cellKey, slotKeyOf, tableOver } from './writeStatblock';
 
 /** The template of one kind of statblock: the labels the book prints, in its order, under its headings. */
 
 interface Made { readonly fields: readonly TemplateField[]; readonly blocks: readonly TemplateBlock[] }
 
+/** What Atlas's tokens look for in a field, whatever it is called. */
+const MEANINGS: Readonly<Partial<Record<TokenRole, FieldMeaning>>> = { 'hit-points': 'hit-points', armour: 'armor', initiative: 'initiative' };
+
+const meaningOf = (role: TokenRole | null): Pick<TemplateField, 'meaning'> => {
+  const meaning = role ? MEANINGS[role] : undefined;
+  return meaning ? { meaning } : {};
+};
+
 /** The columns of a printed table of entries ("Weapon  %  Damage"), as the parts each entry shows before its text. */
-function entryShape(property: string, blocks: readonly SchemaBlock[], plan: PropertyPlan): EntryShape | undefined {
-  const parts = blocks.flatMap((block) => block.items).filter((item) => item.kind === 'entry' && item.table !== undefined && plan.homeOf(item) === property).flatMap((item) => item.parts);
+function entryShape(home: Home & { kind: 'slot' }): EntryShape | undefined {
+  const table = tableOver(home);
+  const parts = home.units.flatMap((unit) => unit.items).filter((item) => table !== null && item.table === table).flatMap((item) => item.parts);
   const extras = [...new Map(parts.map((part) => [cellKey(part.label ?? ''), { key: cellKey(part.label ?? ''), label: part.label ?? '', type: 'text' as const }])).values()];
   return extras.length > 0 ? { extras } : undefined;
 }
 
-export function kindTemplate(name: string, blocks: readonly SchemaBlock[], values: readonly Readonly<Record<string, FieldValue>>[], plan: PropertyPlan, keys: ReadonlyMap<string, string>, random: RandomSource): StatblockTemplate {
+export function kindTemplate(name: string, values: readonly Readonly<Record<string, FieldValue>>[], plan: PropertyPlan, keys: ReadonlyMap<string, string>, random: RandomSource): StatblockTemplate {
   const nextId = blockIdSource([], random);
   const keyFor = (property: string): string => keys.get(property) ?? 'field';
-  const drawn = new Set<string>();
 
   const scoresOf = (table: ScoreTable): Made => {
     const labels = table.slots.map((slot) => slot.label.replace(/[.:]$/, ''));
@@ -36,36 +45,36 @@ export function kindTemplate(name: string, blocks: readonly SchemaBlock[], value
     };
   };
 
-  /** The heading that stands over a list on the page is the list's own. */
-  const listOver = (heading: string): boolean => plan.order.includes(heading.replace(/^heading:/, 'entries:'));
+  /** What stands in few of them shows only there, not as an empty line to fill in all the others. */
+  const ifHeld = (key: string, holds: boolean): Pick<TemplateBlock, 'showWhen'> => (holds ? { showWhen: { field: key, is: 'present' } } : {});
 
-  const madeOf = (property: string): Made => {
-    if (isHeading(property)) return { fields: [], blocks: listOver(property) ? [] : [{ id: nextId(), type: 'heading', text: plan.labels.get(property) ?? '', level: 'minor' }] };
-    const table = plan.scores.get(property);
-    if (table) {
-      if (drawn.has(table.id)) return { fields: [], blocks: [] };
-      drawn.add(table.id);
-      return scoresOf(table);
-    }
-    const key = keyFor(property);
-    const label = plan.labels.get(property) ?? '';
-    const shape = isList(property) ? entryShape(property, blocks, plan) : undefined;
-    const field: TemplateField = { key, label, type: isList(property) ? 'entries' : fieldTypeOf(values.flatMap((each) => each[key] ?? [])), ...(shape ? { entry: shape } : {}) };
+  const slotOf = (home: Home & { kind: 'slot' }): Made => {
+    const [key, shape] = [keyFor(home.id), entryShape(home)];
+    const over = { ...(home.heading ? { heading: home.heading } : {}), ...ifHeld(key, home.scarce || !home.heading) };
+    if (home.plain) return { fields: [{ key, label: home.heading, type: fieldTypeOf(values.flatMap((each) => each[key] ?? [])) }], blocks: [{ id: nextId(), type: 'text', field: key, ...over }] };
+    return { fields: [{ key, label: home.heading, type: 'entries', ...(shape ? { entry: shape } : {}) }], blocks: [{ id: nextId(), type: 'entries', field: key, ...over }] };
+  };
+
+  const madeOf = (home: Home): Made => {
+    if (home.kind === 'heading') return { fields: [], blocks: [{ id: nextId(), type: 'heading', text: home.text, level: 'minor', ...(home.when === null ? {} : { showWhen: { field: keyFor(home.when), is: 'present' as const } }) }] };
+    if (home.kind === 'scores') return scoresOf(home.table);
+    if (home.kind === 'slot') return slotOf(home);
+    if (home.kind === 'listed') return { fields: [{ key: keyFor(home.id), label: home.label, type: 'number', ...meaningOf(home.role) }], blocks: [] };
+    const { label } = home;
+    const key = keyFor(home.id);
+    const field: TemplateField = { key, label, type: home.pairs ? 'pairs' : fieldTypeOf(values.flatMap((each) => each[key] ?? [])), ...meaningOf(home.role) };
     const id = nextId();
-    if (isList(property)) return { fields: [field], blocks: [{ id, type: 'entries', field: key, ...(label ? { heading: label } : {}) }] };
-    const pairs = plan.pairs.get(property);
-    if (pairs) return { fields: [{ key, label, type: 'pairs' }], blocks: [{ id, type: 'pairs', field: key, label, display: pairs.signed ? 'signed' : 'plain' }] };
+    if (home.pairs) return { fields: [field], blocks: [{ id, type: 'pairs', field: key, label, display: home.pairs.signed ? 'signed' : 'plain', ...ifHeld(key, home.scarce) }] };
     // A line the book gives no label shows as the line it is.
-    return { fields: [field], blocks: [label ? blockFor(field, id) : { id, type: 'text', field: key }] };
+    return { fields: [field], blocks: [{ ...(label ? blockFor(field, id) : { id, type: 'text', field: key }), ...ifHeld(key, home.scarce || !label) }] };
   };
 
   const header = headerRow({ row: nextId(), section: nextId(), image: nextId() }, [{ id: nextId(), type: 'title', field: 'name', level: 1 }]);
   const divider: TemplateBlock = { id: nextId(), type: 'divider' };
-  const made = plan.order.map(madeOf);
+  const made = plan.homes.map(madeOf);
   return {
     format: TEMPLATE_FORMAT, version: TEMPLATE_VERSION, id: newTemplateId(name, random),
     fields: [nameField(), portraitField(), ...made.flatMap((each) => each.fields)],
     layout: { maxColumns: 2, blocks: [header, divider, ...made.flatMap((each) => each.blocks)] },
   };
 }
-

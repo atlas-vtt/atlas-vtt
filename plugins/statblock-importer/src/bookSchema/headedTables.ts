@@ -17,10 +17,16 @@ const paired = (labels: readonly (readonly Word[])[], values: readonly (readonly
 
 const height = (row: Row): number => row.y1 - row.y0;
 
-/** As many cells as names, each under its own and half of them with a number: a table, though no other statblock confirms its head. */
-function standUnder(labels: readonly (readonly Word[])[], cells: readonly (readonly Word[])[]): boolean {
+/**
+ * The cells under their names, one each and half of them with a number: a table, though no other statblock confirms its
+ * head. A name set over the middle of two cells has both.
+ */
+function standUnder(labels: readonly (readonly Word[])[], cells: readonly (readonly Word[])[]): Word[][] | null {
   const numbers = cells.filter((cell) => /\d|^[\u2013\u2014-]$/.test(cellText(cell))).length;
-  return labels.length >= 4 && cells.length === labels.length && numbers >= 0.5 * cells.length && cells.every((cell, index) => apart(labels[index] ?? [], cell) < 2 * (cell[0]?.size ?? 9));
+  if (labels.length < 4 || cells.length < labels.length || cells.length > labels.length + 2 || numbers < 0.5 * cells.length) return null;
+  const placed = placedUnder(labels, cells);
+  const under = (cell: readonly Word[], index: number): boolean => cell.length > 0 && apart(labels[index] ?? [], cell) < 2 * (cell[0]?.size ?? 9);
+  return placed.every(under) ? placed : null;
 }
 
 /** Names in one row with their values in the next, cell under cell. */
@@ -31,9 +37,36 @@ export function namedTable(rows: readonly Row[], at: number): HeadedTable | null
   if (labels.length < 3 || !labels.every(labelLike)) return null;
   const cells = cellsOf(below, TABLE_GAP_EM);
   const goesOn = next !== undefined && cellsOf(next, TABLE_GAP_EM).length >= 0.75 * labels.length;
-  if ((cells.length === labels.length && cells.every(valueLike)) || (!goesOn && standUnder(labels, cells))) return { cells: paired(labels, cells, true), rows: 2 };
+  if (cells.length === labels.length && cells.every(valueLike)) return { cells: paired(labels, cells, true), rows: 2 };
+  const under = goesOn ? null : standUnder(labels, cells);
+  if (under) return { cells: paired(labels, under, true), rows: 2 };
   const words = placedUnder(labels, below.words.map((word) => [word]));
   return words.every((cell) => cell.length > 0 && valueLike(cell)) ? { cells: paired(labels, words, false), rows: 2 } : null;
+}
+
+/** The cells of a row where one stands under each of `over`; null for any other row. */
+function rowUnder(over: readonly (readonly Word[])[], row: Row | undefined): Word[][] | null {
+  const cells = row ? cellsOf(row, TABLE_GAP_EM) : [];
+  return cells.length === over.length && cells.every((cell, index) => apart(over[index] ?? [], cell) < (cell[0]?.size ?? 9)) ? cells : null;
+}
+
+const isBonus = (cell: readonly Word[]): boolean => /^\(?[+\u2212\u2013-]\d+\)?$|^\(?\d+\)?$/.test(cellText(cell));
+
+/** A further row of numbers under a table's values, one under each: the modifiers of the scores. */
+export function withBonuses(rows: readonly Row[], at: number, table: HeadedTable): HeadedTable {
+  const [last, next] = [rows[at + table.rows - 1], rows[at + table.rows]];
+  if (!last || !next || last.part !== next.part || next.y0 - last.y1 > height(next)) return table;
+  const under = rowUnder(table.cells.map((cell) => (cell.value.length > 0 ? cell.value : cell.label)), next);
+  if (!under?.every(isBonus) || table.cells.length < 3) return table;
+  return { cells: table.cells.map((cell, index) => ({ ...cell, value: [...cell.value, ...(under[index] ?? [])] })), rows: table.rows + 1 };
+}
+
+/** "STR 8   DEX 18   CON 8" over "-1   +4   -1": each name with its score, and the modifier under both. */
+export function strippedTable(rows: readonly Row[], at: number, pairs: readonly { readonly label: readonly Word[]; readonly value: readonly Word[] }[]): HeadedTable | null {
+  const next = rows[at + 1];
+  const under = rowUnder(pairs.map(({ label, value }) => [...label, ...value]), next);
+  if (!under?.every(isBonus)) return null;
+  return { cells: pairs.map(({ label, value }, index) => ({ label, value: [...value, ...(under[index] ?? [])], sure: true })), rows: 2 };
 }
 
 /** A head, or a line of values, is set on at most so many lines. */
