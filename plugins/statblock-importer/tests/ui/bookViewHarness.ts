@@ -59,7 +59,7 @@ export function renderInBook(element: React.ReactElement, draft: BookDraft, atla
     if (after !== before) history.drafted(before, after, action);
     store.setState({ draft: after });
   };
-  const fields = { fileName: draft.pdf.fileName, source: { kind: 'vault', path: 'book.pdf' }, document: { info: { pageCount: draft.pdf.pageCount }, cachedPageImage: () => null, pageImage: () => new Promise<never>(() => undefined) }, reader: memoryReader(draft.pdf), system: { chosen: () => undefined, choose: () => undefined }, atlas: { subscribe: () => () => undefined, getSnapshot: () => atlas } };
+  const fields = { fileName: draft.pdf.fileName, source: { kind: 'vault', path: 'book.pdf' }, document: { info: { pageCount: draft.pdf.pageCount }, pageSize: () => ({ width: 600, height: 800 }), cachedPageImage: () => null, pageImage: () => new Promise<never>(() => undefined) }, reader: memoryReader(draft.pdf), system: { chosen: () => undefined, choose: () => undefined }, atlas: { subscribe: () => () => undefined, getSnapshot: () => atlas } };
   const teacher = (extraction.teacher ?? null) as BookTeacher | null;
   const history = new BookHistory({ store: { getState: () => store.getState() }, book: () => ({ edit }), teacher: () => null });
   const frames = new BookFrames({ store: { getState: () => store.getState() }, book: { edit, readBox: async () => undefined }, teacher, teaches: () => extraction.teaches === true, history });
