@@ -79,6 +79,39 @@ describe('the sound director', () => {
     }
   });
 
+  it.each([true, false])('restores every remaining holder of a shared copy (newest deleted: %s)', async (deleted) => {
+    const newer = { ...RAIN, id: 'rain-again' };
+    rig = directorRig([RAIN, newer]);
+    rig.folder.choice = null;
+    await ready(rig);
+    const file = rig.copies.get(RAIN.filePath)!;
+    expect(rig.director.shelf.idOfKey(file.facts.key)).toBe(newer.id);
+    if (deleted) {
+      rig.records.pop();
+      rig.fireLibraryChange();
+      await settle();
+    }
+    rig.copies.delete(RAIN.filePath);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      rig.director.press(mood('storm', [RAIN.id]));
+      rig.files.delete(RAIN.filePath);
+      await settle();
+      await vi.advanceTimersByTimeAsync(6_000);
+      rig.files.add(RAIN.filePath);
+      rig.copies.set(RAIN.filePath, file);
+      rig.fireFileChange();
+      await settle();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(rig.contexts[0]?.playing().some((source) => source.loop)).toBe(true);
+      for (const sound of rig.records) expect(rig.director.shelf.infoOf(sound)?.key).toBe(file.facts.key);
+      expect(errors).toHaveBeenCalledTimes(1);
+      expect(rig.conversions).toHaveLength(0);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
   it.each([RAIN, SONG])('waits through conversion and plays $kind again once stored', async (sound) => {
     const key = await sha256(new TextEncoder().encode(sound.filePath).buffer);
     rig = directorRig([sound]);

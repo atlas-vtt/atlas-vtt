@@ -58,6 +58,14 @@ export class CopyKeys {
     return held.find((entry) => entry?.key === key && entry.peaks)?.peaks ?? null;
   }
 
+  /** A failed read clears the key on every holder. The last entry may also be a copy still being made. */
+  recoveryIds(key: string): string[] {
+    const ids = (this.holders.get(key) ?? []).map((entry) => entry.recordId);
+    const last = this.last.get(key);
+    if (last) ids.push(last.recordId);
+    return [...new Set(ids)];
+  }
+
   /** Every record that holds a key, newest first. */
   recordIdsOf(key: string): string[] {
     const held = (this.holders.get(key) ?? []).filter((entry) => entry.key === key).map((entry) => entry.recordId);

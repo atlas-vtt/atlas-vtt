@@ -90,9 +90,9 @@ export class SoundCopies {
     return this.keys.peaksOf(key);
   }
 
-  /** The record a copy was last made or found for. */
-  recordIdOf(key: string): string | null {
-    return this.keys.get(key)?.recordId ?? null;
+  /** The records that can supply a missing copy. */
+  recoveryIds(key: string): string[] {
+    return this.keys.recoveryIds(key);
   }
 
   /** Every record a copy was made or found for, newest first. */

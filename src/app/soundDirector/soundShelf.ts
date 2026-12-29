@@ -120,13 +120,9 @@ export class SoundShelf {
     this.requestKeys([key]);
   }
 
-  /** A failed read already cleared the holders, but the last record can still supply a replacement. */
   requestKeys(keys: readonly string[]): void {
-    const records = keys.flatMap((key) => {
-      const id = this.idOfKey(key) ?? this.copies?.recordIdOf(key);
-      return id ? this.recordOf(id) ?? [] : [];
-    });
-    this.request(records, true);
+    const ids = new Set(keys.flatMap((key) => this.copies?.recoveryIds(key) ?? []));
+    this.request([...ids].flatMap((id) => this.recordOf(id) ?? []), true);
   }
 
   /** What the engine reads a sound by: its stored copy, or the copy being made. */
