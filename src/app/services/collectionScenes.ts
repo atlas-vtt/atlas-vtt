@@ -68,9 +68,7 @@ export async function updateScenes(app: App, files: readonly TFile[], update: Sc
   await inPool(files, SCENE_FILE_CONCURRENCY, async (file) => {
     try {
       const rewriteFile = async (): Promise<void> => {
-        if (update.rewrite(await app.vault.read(file)) !== null) {
-          await processKept(app, file, (latest) => update.rewrite(latest) ?? latest);
-        }
+        await processKept(app, file, (latest) => update.rewrite(latest) ?? latest);
       };
       const views = viewsOnScene(app, file.path);
       if (views.length === 0) await rewriteFile();

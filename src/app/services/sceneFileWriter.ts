@@ -119,8 +119,10 @@ export class SceneFileWriter<V> {
       const existingFile = this.app.vault.getAbstractFileByPath(dataPath);
       if (existingFile instanceof TFile) {
         this.seenOnDisk.add(path);
+        // One the flush let go and that wakes late has nothing to write, and no copy to leave.
+        if (!isLatest()) return false;
         let written = false;
-        await whileKept(this.app, dataPath, data, () => this.app.vault.process(existingFile, (current) => {
+        await whileKept(this.app, existingFile, data, () => this.app.vault.process(existingFile, (current) => {
           written = isLatest();
           return written ? data : current;
         }));

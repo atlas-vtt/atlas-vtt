@@ -21,7 +21,8 @@ import { shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 
 const ART = 'atlas-vtt/assets/Aboleth.webp';
 /** Takes the copy a map's text is kept in while it is written (`cutWrites.ts`). */
-const adapter = { write: async (): Promise<void> => undefined, remove: async (): Promise<void> => undefined };
+const device = { loadLocalStorage: (): null => null, saveLocalStorage: (): void => undefined };
+const adapterOver = (files: ReadonlyMap<string, string>): object => ({ read: async (path: string): Promise<string> => files.get(path)!, write: async (): Promise<void> => undefined, remove: async (): Promise<void> => undefined });
 
 function mapFile(tokens: Record<string, Record<string, unknown>>): string {
   return JSON.stringify({ version: 4, state: { objects: { tokens } } });
@@ -65,12 +66,13 @@ describe('a token\'s ring, switched beside its statblock', () => {
     ]);
     const trigger = vi.fn();
     const app = {
+      ...device,
       workspace: { getLeavesOfType: () => [{ view: { getStore: () => store } }], trigger },
       vault: {
         getFiles: () => [...files.keys()].map((path) => ({ path, extension: 'atlasmap' })),
         read: async (file: { path: string }) => files.get(file.path)!,
         process: async (file: { path: string }, fn: (text: string) => string) => { files.set(file.path, fn(files.get(file.path)!)); },
-        adapter,
+        adapter: adapterOver(files),
       },
     } as never;
 
@@ -91,12 +93,13 @@ describe('a token\'s ring, switched beside its statblock', () => {
     const files = new Map([['closed.atlasmap', mapFile({ a: { id: 'a', imagePath: ART, showRing } })]]);
     let reads = 0;
     const app = {
+      ...device,
       workspace: { getLeavesOfType: () => [], trigger: vi.fn() },
       vault: {
         getFiles: () => [...files.keys()].map((path) => ({ path, extension: 'atlasmap' })),
         read: async (file: { path: string }) => { reads++; return files.get(file.path)!; },
         process: async (file: { path: string }, fn: (text: string) => string) => { files.set(file.path, fn(files.get(file.path)!)); },
-        adapter,
+        adapter: adapterOver(files),
       },
     } as never;
     return { app, reads: () => reads, written: () => JSON.parse(files.get('closed.atlasmap')!).state.objects.tokens.a };
@@ -145,12 +148,13 @@ describe('a token\'s ring, switched beside its statblock', () => {
     const store = { getState: () => ({ isPlayerView: false, mapPath: 'open.atlasmap', objects: { tokens }, updateTokens }) };
     const files = new Map([['cave.atlasmap', mapFile(tokens)]]);
     const app = {
+      ...device,
       workspace: { getLeavesOfType: () => [{ view: { getStore: () => store } }], trigger: vi.fn() },
       vault: {
         getFiles: () => [...files.keys()].map((path) => ({ path, extension: 'atlasmap' })),
         read: async (file: { path: string }) => files.get(file.path)!,
         process: async (file: { path: string }, fn: (text: string) => string) => { files.set(file.path, fn(files.get(file.path)!)); },
-        adapter,
+        adapter: adapterOver(files),
       },
     } as never;
 
