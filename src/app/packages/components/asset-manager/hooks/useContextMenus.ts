@@ -52,7 +52,7 @@ export function useContextMenus({
   const assetMenuDeps = (asset: AnyAsset): AssetContextMenuDeps => ({
     app: data.app, view: data.view,
     assetService: data.assetService, onClose,
-    setEditingToken: crud.setEditingToken, setIsTokenCreatorOpen: crud.setIsTokenCreatorOpen,
+    setEditingTokens: crud.setEditingTokens, setIsTokenCreatorOpen: crud.setIsTokenCreatorOpen,
     editEncounter: crud.editEncounter,
     setIsMoveModalOpen: crud.setIsMoveModalOpen,
     canMoveToFolder: tabHasFolders(activeTab),

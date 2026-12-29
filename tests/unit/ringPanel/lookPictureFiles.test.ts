@@ -58,7 +58,7 @@ async function create(b: Bench, previews: TokenPreview[]): Promise<Record<string
 async function edit(b: Bench, token: TokenAsset, changes: Partial<TokenPreview>): Promise<TokenAsset> {
   const editToken: EditTokenInput = { id: token.id, name: token.name, imageUrl: 'app://art', imagePath: token.imagePath, tags: [], showRing: true, look: token.look };
   const preview: TokenPreview = { ...card(token.name), id: token.id, file: null, imageScale: 0.8, look: token.look, storedRing: true, ...changes };
-  await saveTokenPreviews({ app: b.vault.app, assetService: b.assets, mode: 'token', previews: [preview], collection: 'Fen', tags: [], editToken, waitForOptimized: async () => converted });
+  await saveTokenPreviews({ app: b.vault.app, assetService: b.assets, mode: 'token', previews: [preview], collection: 'Fen', tags: [], editTokens: [editToken], waitForOptimized: async () => converted });
   return (await b.assets.getAssetById(token.id)) as TokenAsset;
 }
 

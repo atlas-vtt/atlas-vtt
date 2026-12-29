@@ -2,7 +2,6 @@ import type { App } from 'obsidian';
 import type { AssetService } from '../../../../services/AssetService';
 import type { AssetThumbnailService } from '../../../../services/AssetThumbnailService';
 import { replaceStoredArt, type StoredArt } from '../../../../services/storedArt';
-import { transferAssets } from '../../../../services/assetTransfer/assetTransfer';
 import type { ProcessedImage } from '../../../../imageProcessing/imageProcessing';
 import { prebuildMosaicCanvasAt } from '../../../../pixi/mosaicCanvas/prebuildMosaicCanvas';
 import { cropReset } from './cropMath';
@@ -11,7 +10,7 @@ import { prepareSaveImage, type SaveImageContext } from './prepareSaveImages';
 import { storedImageFile } from './storedTokenImage';
 import type { EditTokenInput, TokenPreview } from './types';
 import { t } from '../../../../i18n';
-import { setLibraryTokenLook } from '../../../../services/tokenRingSync';
+import { storeLibraryTokenLook } from '../../../../services/tokenRingSync';
 import { ringSwitch } from '../../../../ringPanel/ringPanelModel';
 import { convertWholeArt } from '../../../../ringPanel/wholeArt';
 import { cardArt } from '../../../../ringPanel/cardArt';
@@ -19,8 +18,8 @@ import { writeLookPicture } from '../../../../services/storedArt';
 import { storedArtExtension } from '../../../../services/assetImageFiles';
 import type { LookArt, TokenLook } from '../../../../tokenLooks/lookTypes';
 import { showNotice } from '../../../../ui/notice';
-import { HeldPictureStore } from '../../../../ringPanel/heldPictures';
-import { storeBackgroundPicture, takeBack } from '../../../../ringPanel/backgroundPicture';
+import type { HeldPictureStore } from '../../../../ringPanel/heldPictures';
+import { takeBack } from '../../../../ringPanel/backgroundPicture';
 import { trashReplacedLookPictures } from '../../../../services/tokenLooks/replacedLookPictures';
 import { withSavedVellum, type CardVellumSave } from '../../../../ringPanel/vellum/savedVellum';
 import { editedVellumPlan, vellumChanged } from '../../../../ringPanel/vellum/editedVellum';
@@ -34,7 +33,10 @@ export interface EditedPreviewSave extends SaveImageContext {
   editToken: EditTokenInput;
   preview: TokenPreview;
   tags: string[];
-  collectionId: string;
+  /** Stores the pictures the panel held for this save's looks, whose owner takes back what no record names. */
+  held: HeldPictureStore;
+  /** Runs what replaces files and records after that of the previews before it. */
+  inTurn: <T>(task: () => Promise<T>) => Promise<T>;
   /** Whether the card shows a ring (`cardFramed`): its picture is then cropped to the circle. */
   framed: boolean;
 }
@@ -48,6 +50,12 @@ function cropsStoredImage(preview: TokenPreview, editToken: EditTokenInput, fram
   const { imageScale, imagePosition } = preview;
   const initial = cropReset(preview, framed);
   return (framed && editToken.showRing === false) || imageScale !== initial.imageScale || imagePosition.x !== initial.imagePosition.x || imagePosition.y !== initial.imagePosition.y;
+}
+
+/** Whether no field of the card was changed; its crop is told by `cropsStoredImage`. */
+function asOpened(preview: TokenPreview, editToken: EditTokenInput): boolean {
+  const fields = ({ name, tags, size, look, showRing = true }: Pick<TokenPreview, 'name' | 'tags' | 'size' | 'look' | 'showRing'>): string => JSON.stringify([name, tags, size, look, showRing]);
+  return preview.file === null && fields(preview) === fields(editToken);
 }
 
 /** The art an edit stores, read and converted before anything is written. */
@@ -132,8 +140,7 @@ async function editedLook(save: EditedPreviewSave, cropped: boolean, art: Edited
   const stored = editToken.look?.art;
   let lookArt: LookArt | undefined = movedArt(save, cropped, stored?.picture) ?? (cropped || preview.file ? undefined : stored);
   if (art.whole) lookArt = art.whole.art(await kept(writeLookPicture(app, preview.name, art.whole.bytes, storedArtExtension(art.whole.bytes))));
-  const held = new HeldPictureStore((file) => kept(storeBackgroundPicture(app, file)));
-  const look: TokenLook = await held.look({ ...chosen, ...(lookArt && { art: lookArt }) });
+  const look: TokenLook = await save.held.look({ ...chosen, ...(lookArt && { art: lookArt }) });
   const still = vellum ? await storedStill(app, art, lookArt, editToken).catch(() => ({ still: new Blob(), moving: false })) : { still: new Blob(), moving: false };
   return withSavedVellum(app, {
     look: Object.keys(look).length > 0 ? look : undefined, showRing: save.framed, name: preview.name, art: still,
@@ -141,18 +148,20 @@ async function editedLook(save: EditedPreviewSave, cropped: boolean, art: Edited
 }
 
 /**
- * Updates the edited asset from its single preview, writing a new image only when one was
- * uploaded or the crop changed. Returns the number of assets saved (0 or 1). The pictures of its
+ * Updates an edited asset from its preview, writing a new image only when one was
+ * uploaded or the crop changed. Returns whether it was saved. The pictures of its
  * look are stored first: where one fails, nothing of the edit is saved and the error reaches the caller.
  */
-export async function saveEditedPreview(save: EditedPreviewSave): Promise<number> {
-  const { app, assetService, thumbnails, editToken, preview, tags, collectionId, mode } = save;
+export async function saveEditedPreview(save: EditedPreviewSave): Promise<boolean> {
+  const { app, assetService, thumbnails, editToken, preview, tags, mode } = save;
   const cropped = cropsStoredImage(preview, editToken, save.framed);
   const vellum = mode === 'token' ? await editedVellumPlan(app, preview, save.framed, vellumChanged(preview, editToken, cropped)) : null;
+  // A token only opened beside others keeps its record, and the time it was changed.
+  if (!vellum && !cropped && asOpened(preview, editToken)) return true;
   // One order: the art is read and converted, the look worked out from it as it will be stored, everything written,
   // then the record changed; what a failure leaves is taken back.
   const art = await readEditedArt(save, cropped, vellum?.cutPaper ?? false);
-  if (!art) return 0;
+  if (!art) return false;
   const written: string[] = [];
   let look: TokenLook | undefined;
   try {
@@ -172,7 +181,7 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<number
     });
     if (mode === 'token') {
       // Through the ring sync, which keeps the switch older versions read true on the token and its copies on maps.
-      await setLibraryTokenLook(app, { id: editToken.id, imagePath: replaced?.imagePath ?? editToken.imagePath ?? editToken.imageUrl }, look, ringSwitch(look, preview.showRing));
+      await storeLibraryTokenLook(app, { id: editToken.id, imagePath: replaced?.imagePath ?? editToken.imagePath ?? editToken.imageUrl }, look, ringSwitch(look, preview.showRing));
       lookStored = true;
       if (before?.type === 'token') await trashReplacedLookPictures(app, assetService, before, look);
     }
@@ -182,21 +191,17 @@ export async function saveEditedPreview(save: EditedPreviewSave): Promise<number
     const { source, prepared } = art;
     if (source && prepared) {
       const stored = { storedPath: editToken.imagePath, name: preview.name, bytes: await prepared.image.arrayBuffer(), keptName: source.name, thumbnail: prepared.thumbnail };
-      await replaceStoredArt(app, thumbnails, stored, async (replaced) => {
+      await save.inTurn(() => replaceStoredArt(app, thumbnails, stored, async (replaced) => {
         if (mode === 'map') prebuildMosaicCanvasAt(app, replaced.imagePath);
         return record(replaced);
-      });
+      }));
     } else {
-      await record();
+      await save.inTurn(() => record());
     }
   } catch (error) {
     // Pictures of a look that was never stored belong to nothing.
     if (!lookStored) await takeBack(app, written);
     throw error;
   }
-  const stored = await assetService.getAssetById(editToken.id);
-  if (stored && stored.collection !== collectionId) {
-    await transferAssets(app, assetService, { assetIds: [editToken.id], targetCollectionId: collectionId, mode: 'move' });
-  }
-  return 1;
+  return true;
 }

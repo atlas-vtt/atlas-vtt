@@ -31,6 +31,7 @@ export const am: Translation = {
   'am.manage.deleteItems': { one: 'Supprimer {count} élément', other: 'Supprimer {count} éléments' },
   'am.menu.descending': 'Décroissant',
   'am.menu.editToken': 'Modifier le jeton',
+  'am.menu.editTokens': { one: 'Modifier {count} jeton', other: 'Modifier {count} jetons' },
   'am.menu.editEncounter': 'Modifier la rencontre',
   'am.menu.linkStatblock': 'Lier une fiche',
   'am.menu.moveToCollection': 'Déplacer vers une collection',

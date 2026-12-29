@@ -31,6 +31,7 @@ export const am: Translation = {
   'am.manage.deleteItems': { one: 'Удалить {count} элемент', few: 'Удалить {count} элемента', many: 'Удалить {count} элементов', other: 'Удалить {count} элемента' },
   'am.menu.descending': 'По убыванию',
   'am.menu.editToken': 'Изменить токен',
+  'am.menu.editTokens': { one: 'Изменить {count} токен', few: 'Изменить {count} токена', many: 'Изменить {count} токенов', other: 'Изменить {count} токена' },
   'am.menu.linkStatblock': 'Привязать статблок',
   'am.menu.moveToCollection': 'Переместить в коллекцию',
   'am.menu.moveToFolder': 'Переместить в папку',

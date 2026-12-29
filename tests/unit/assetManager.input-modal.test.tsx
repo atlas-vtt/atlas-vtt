@@ -31,7 +31,7 @@ function Harness({ onClose, onConfirm, initialInputOpen = true }: {
     crud: {
       isTokenCreatorOpen: false, isMapCreatorOpen: false, isCreateSceneModalOpen: false,
       isCreateFolderModalOpen: false, isMoveModalOpen: false, settingsModalCollectionId: null, transfer: null,
-      inputModalState: { isOpen: inputOpen }, setEditingToken: vi.fn(),
+      inputModalState: { isOpen: inputOpen }, setEditingTokens: vi.fn(),
     } as unknown as EffectDeps['crud'],
     tags: { isTagManagerOpen: false } as EffectDeps['tags'],
     statblock: { linkingStatblockAsset: null } as EffectDeps['statblock'],

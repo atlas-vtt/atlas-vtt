@@ -40,7 +40,7 @@ function editOrc() {
   const { app } = createInMemoryApp();
   app.workspace = { trigger: vi.fn() };
   const onClose = vi.fn();
-  const view = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={onClose} editToken={ORC} /></AtlasUIContext.Provider>);
+  const view = render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={onClose} editTokens={[ORC]} /></AtlasUIContext.Provider>);
   return { ...view, onClose };
 }
 
@@ -84,7 +84,7 @@ it('saves nothing over an opening being adjusted, whose keys are its own', async
   const library = RingLibrary.forApp(app);
   await library.load();
   const onClose = vi.fn();
-  render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={onClose} editToken={ORC} /></AtlasUIContext.Provider>);
+  render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={onClose} editTokens={[ORC]} /></AtlasUIContext.Provider>);
   fireEvent.contextMenu(screen.getByRole('radio', { name: 'Brass' }));
   act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Adjust opening' })); });
   const size = screen.getByRole('slider', { name: 'Size of the opening' });

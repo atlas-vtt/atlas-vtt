@@ -118,6 +118,20 @@ $group-title-height: 20px;
     }
   }
 
+  // Greyed out where it stands while it is not clear which token a new picture is for.
+  &:is(.atlas-off, .atlas-token-creator__group--off *) {
+    color: var(--text-faint);
+    cursor: default;
+
+    > svg {
+      color: var(--text-faint);
+    }
+
+    &:hover {
+      background: transparent;
+    }
+  }
+
   // Its list stands in place of the previews.
   &.atlas-open {
     background: var(--background-modifier-hover);

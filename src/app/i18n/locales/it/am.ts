@@ -51,6 +51,7 @@ export const am = {
   },
   "am.menu.descending": "Decrescente",
   "am.menu.editToken": "Modifica token",
+  "am.menu.editTokens": { one: "Modifica {count} token", other: "Modifica {count} token" },
   "am.menu.linkStatblock": "Collega statblock",
   "am.menu.moveToCollection": "Sposta nella collezione",
   "am.menu.moveToFolder": "Sposta nella cartella",

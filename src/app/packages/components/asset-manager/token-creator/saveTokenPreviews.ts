@@ -16,7 +16,8 @@ import { isAnimatedImageFile } from '../../../../imageProcessing/animatedImages'
 import type { LookArt, LookBackground, TokenLook } from '../../../../tokenLooks/lookTypes';
 import { vellumWaits } from '../../../../tokenLooks/lookVellum';
 import { prepareSaveImage, type SaveImageContext } from './prepareSaveImages';
-import { saveEditedPreview } from './saveEditedPreview';
+import { SAVE_BYTES, SAVE_CONCURRENCY } from './saveLimits';
+import { saveEditedPreviews } from './saveEditedPreviews';
 import { cardFramed, ringDefaultsOf } from '../../../../ringPanel/cardFrame';
 import type { EditTokenInput, TokenPreview } from './types';
 import type { UnsettledPreview } from './creatorDraft';
@@ -29,18 +30,14 @@ import { inPool } from '../../../../utils/inPool';
 import { primaryPath } from '../../../../services/vault-sync/assetFiles';
 import { REFRESH_ASSETS } from '../../../../services/assetEvents';
 
-/** Previews converted, painted and written side by side within a batch: bounds memory and vault I/O. */
-const SAVE_CONCURRENCY = 6;
-/** Bytes of the uploads being saved at one time. */
-const SAVE_BYTES = 64 * 1024 * 1024;
-
 export interface SaveTokenPreviewsOptions extends SaveImageContext {
   app: App;
   assetService: AssetService;
   previews: TokenPreview[];
   collection: string;
   tags: string[];
-  editToken?: EditTokenInput | null;
+  /** The assets edited, each by the preview with its id; left out, every preview becomes a new asset. */
+  editTokens?: readonly EditTokenInput[] | null;
   /** New tokens become player characters; an edited token keeps what it is. */
   playerCharacters?: boolean;
   /** Pre-computed artifacts (whole art, settled crops, stored vellum) ready to reuse when still current. */
@@ -79,8 +76,8 @@ async function checkStatblock(app: App, preview: TokenPreview, lookup: Statblock
 }
 
 /**
- * Persists every preview as an asset. In edit mode the single preview updates
- * the existing asset and replaces its image when one was uploaded or the crop changed.
+ * Persists every preview as an asset. In edit mode each preview updates its
+ * existing asset instead (`saveEditedPreviews`).
  * Returns the number of previews that were saved.
  */
 export async function saveTokenPreviews(options: SaveTokenPreviewsOptions): Promise<number> {
@@ -90,7 +87,7 @@ export async function saveTokenPreviews(options: SaveTokenPreviewsOptions): Prom
 }
 
 async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> {
-  const { app, assetService, mode, previews, collection, tags, editToken } = options;
+  const { app, assetService, mode, previews, collection, tags, editTokens } = options;
   const destinations = await assetService.getCollections();
   const destination = destinations.find(c => c.id === collection) ?? destinations.find(c => c.name === collection);
   if (!destination) throw new Error('The destination collection no longer exists. Choose another collection.');
@@ -100,11 +97,7 @@ async function savePreviews(options: SaveTokenPreviewsOptions): Promise<number> 
   const hasStatblocks = previews.some(p => p.statblockPath);
   if (hasStatblocks) await assetService.refreshMetadata();
 
-  if (editToken) {
-    const preview = previews[0];
-    if (!preview) return 0;
-    return saveEditedPreview({ ...options, thumbnails, editToken, preview, collectionId: destination.id, framed: framed(preview) });
-  }
+  if (editTokens) return saveEditedPreviews({ ...options, thumbnails, editTokens, collectionId: destination.id, framed });
 
   // Built once: every preview of this save links a different note, so the tokens it adds never change another's check.
   const lookup = hasStatblocks

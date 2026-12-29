@@ -37,7 +37,7 @@ function setup({ subModalOpen = false, changeTab = vi.fn(), toolbar = null as st
       crud: {
         isTokenCreatorOpen: false, isMapCreatorOpen: false, isCreateSceneModalOpen: false,
         isMoveModalOpen: false, isCreateFolderModalOpen: false, settingsModalCollectionId: null, transfer: null,
-        inputModalState: { isOpen: subModalOpen }, setEditingToken: vi.fn(),
+        inputModalState: { isOpen: subModalOpen }, setEditingTokens: vi.fn(),
       } as unknown as EffectDeps['crud'],
       tags: { isTagManagerOpen: false } as EffectDeps['tags'],
       statblock: { linkingStatblockAsset: null } as EffectDeps['statblock'],

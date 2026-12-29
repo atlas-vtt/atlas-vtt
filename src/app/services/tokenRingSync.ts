@@ -75,12 +75,17 @@ function lookWithRing(look: TokenLook | undefined, ring: string | null | undefin
  * follows the token and wears no ring of its own takes it too.
  */
 export async function setLibraryTokenLook(app: App, asset: RingedToken, look: TokenLook | undefined, showRing: boolean): Promise<void> {
+  await storeLibraryTokenLook(app, asset, look, showRing);
+  app.workspace.trigger(REFRESH_ASSETS);
+}
+
+/** `setLibraryTokenLook` for one of many tokens: the caller announces them together (`REFRESH_ASSETS`), since every listener reads the library again. */
+export async function storeLibraryTokenLook(app: App, asset: RingedToken, look: TokenLook | undefined, showRing: boolean): Promise<void> {
   const assets = AssetService.getInstance(app);
   const stored = await assets.getAssetById(asset.id);
   const before = stored?.type === 'token' ? stored : asset;
   await assets.updateAsset(asset.id, { ...(look !== before.look && { look }), showRing });
   if ((before.showRing !== false) !== showRing) await setPlacedRingSwitch(app, followersOf(asset.id, assets.loadedTokenAssets()), showRing);
-  app.workspace.trigger(REFRESH_ASSETS);
 }
 
 /**

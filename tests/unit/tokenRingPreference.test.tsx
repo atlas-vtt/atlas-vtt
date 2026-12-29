@@ -63,14 +63,14 @@ it('saves an unframed upload without baking a circular crop and persists the cho
 
 it('initializes ring controls from the asset being edited', () => {
   const { result } = renderHook(() => useTokenPreviews('token'));
-  act(() => result.current.reset({ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: false }));
+  act(() => result.current.reset([{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: false }]));
   expect(result.current.previews[0]?.showRing).toBe(false);
   expect(result.current.previews[0]?.imageScale).toBe(1);
 });
 
 it('starts at whole-image fit when turning the ring off and keeps later zoom edits', () => {
   const { result } = renderHook(() => useTokenPreviews('token'));
-  act(() => result.current.reset({ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: true }));
+  act(() => result.current.reset([{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: true }]));
   act(() => result.current.update('existing', { imageScale: 2, imagePosition: { x: 0.2, y: -0.1 } }));
   act(() => result.current.update('existing', { showRing: false }));
   expect(result.current.previews[0]).toMatchObject({ showRing: false, imageScale: 1, imagePosition: { x: 0, y: 0 } });
@@ -88,7 +88,7 @@ it('starts at whole-image fit when turning the ring off and keeps later zoom edi
 
 it('retains the original stored ringed crop when switching off and back on', () => {
   const { result } = renderHook(() => useTokenPreviews('token'));
-  act(() => result.current.reset({ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: true }));
+  act(() => result.current.reset([{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: true }]));
   const original = result.current.previews[0]!;
   expect(original.imageScale).toBe(0.8);
   act(() => result.current.update('existing', { showRing: false }));
@@ -99,7 +99,7 @@ it('retains the original stored ringed crop when switching off and back on', () 
 
 it('crops a token stored without a ring as a new token when its ring is turned on', () => {
   const { result } = renderHook(() => useTokenPreviews('token'));
-  act(() => result.current.reset({ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: false }));
+  act(() => result.current.reset([{ id: 'existing', name: 'Goblin', imageUrl: 'goblin.webp', tags: [], showRing: false }]));
   act(() => result.current.update('existing', { showRing: true }));
   expect(result.current.previews[0]).toMatchObject({ showRing: true, ...cropReset({ file: new File(['art'], 'goblin.png') }) });
   act(() => result.current.update('existing', { showRing: false }));

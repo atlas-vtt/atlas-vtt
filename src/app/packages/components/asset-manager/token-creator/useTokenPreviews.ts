@@ -24,7 +24,8 @@ export interface TokenPreviewsApi {
   addFiles: (files: File[]) => void;
   addImages: (images: PreviewImage[]) => void;
   toggleTag: (tag: string) => void;
-  reset: (editToken?: EditTokenInput | null) => void;
+  /** Starts over with a card for each of `editTokens`, or with none. */
+  reset: (editTokens?: readonly EditTokenInput[]) => void;
   remove: (id: string) => void;
   /** Removes several previews in one list update, e.g. the ones a save just stored. */
   removeMany: (ids: readonly string[]) => void;
@@ -224,10 +225,10 @@ export function useTokenPreviews(mode: CreatorMode, keepsDraft = false, app: App
     previewsRef.current = [];
   }, [cancelAllOptimizations, mode]);
 
-  const reset = useCallback((editToken?: EditTokenInput | null): void => {
+  const reset = useCallback((editTokens: readonly EditTokenInput[] = []): void => {
     previewsRef.current.forEach((p) => revokeIfBlob(p.previewUrl));
     cancelAllOptimizations();
-    changePreviews(() => editToken?.imageUrl ? [previewFromEdit(editToken, ringOf)] : []);
+    changePreviews(() => editTokens.filter((token) => token.imageUrl).map((token) => previewFromEdit(token, ringOf)));
   }, [changePreviews, cancelAllOptimizations, ringOf]);
 
   const removeMany = useCallback((ids: readonly string[]): void => {

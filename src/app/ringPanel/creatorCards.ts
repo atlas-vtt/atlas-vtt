@@ -12,9 +12,9 @@ import { cardVellumChoice, useCardVellum, type CardLook } from './vellum/cardVel
 import { cardSource, keepsStoredArt } from './cardShown';
 import { cardFramed, cardRing, ringDefaultsOf, type RingDefaults } from './cardFrame';
 
-/** What the creator lends its cards and its ring sidebar: the way to choose an edited token's picture again, and the ring defaults. */
+/** What the creator lends its cards and its ring sidebar: the way to choose an edited token's picture again (by its card's id), and the ring defaults. */
 export interface CreatorRingHost {
-  readonly chooseArt?: (() => void) | undefined;
+  readonly chooseArt?: ((id: string) => void) | undefined;
   /** The default ring and the rings, followed once for all the creator's cards (`useRingDefaults`). */
   readonly ringDefaults?: RingDefaults;
 }
