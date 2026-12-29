@@ -1,4 +1,5 @@
 import type { Row, Word } from './frameWords';
+import { betweenHeadings, evenCells, pairsAbreast, type Side, type Sides } from './gridSides';
 import { cellsIn, cellsOf, cellText, columnGap, labelLike, recurringKey, valueLike, type Recurring } from './rowCells';
 
 /** The free strip down a frame that parts two columns of text, or a column of labels from their values. */
@@ -19,10 +20,6 @@ export interface Gutter {
 const WIDE_EM = 2.2;
 /** A row may reach into the gutter a little and still leave it free. */
 const NEARLY = 0.85;
-
-type Side = readonly Word[];
-/** A row's words left and right of the gutter. */
-type Sides = readonly [left: Side, right: Side];
 
 /** The widest free space of a row that lies in the strip, the margins beside its text only where nothing inside is as wide. */
 function freeIn(row: Row, x0: number, x1: number, least: number): { from: number; to: number; inside: boolean } {
@@ -62,6 +59,8 @@ function stripAt(rows: readonly Row[], at: number, left: Word, right: Word): Str
   const lastRight = rows.slice(0, to + 1).findLastIndex((row) => row.words.some((word) => word.x0 >= x1 - 1));
   if (rows[to + 1]?.part === part) to = Math.max(last, lastRight);
   while (from < at && rows[from - 1] && (rows[from]?.x1 ?? 0) <= x0 + 1) from++;
+  while (from < at && evenCells(rows[from], x0, x1)) from++;
+  while (to > at && evenCells(rows[to], x0, x1)) to--;
   return { x0, x1, from, to, both, wrapped };
 }
 
@@ -92,6 +91,7 @@ function namesBeside(rows: readonly Sides[]): boolean {
 function relationOf(sides: readonly Sides[], known: Recurring): 'line' | 'labels' | 'columns' {
   const paired = sides.filter(([left, right]) => left.length > 0 && right.length > 0);
   const alone = sides.filter(([left]) => left.length === 0).length;
+  if (pairsAbreast(sides)) return 'line';
   const most = (count: number): boolean => count >= 0.75 * paired.length;
   if (most(paired.filter(answers).length) && alone <= paired.length) return 'line';
   // "Move:   15 feet": labels that close with a colon are answered by whatever stands beside them.
@@ -105,11 +105,17 @@ function relationOf(sides: readonly Sides[], known: Recurring): 'line' | 'labels
   return paired.length === sides.length && cells ? 'line' : 'columns';
 }
 
+const sidesOf = (row: Row, x0: number, x1: number): Sides => [row.words.filter((word) => word.x0 < x0 + 1), row.words.filter((word) => word.x0 >= x1 - 1)];
+
 function gutterBetween(rows: readonly Row[], at: number, left: Word, right: Word, known: Recurring): Gutter | null {
-  const { both, wrapped, ...strip } = stripAt(rows, at, left, right);
+  const { both, wrapped, ...found } = stripAt(rows, at, left, right);
+  if (evenCells(rows[at], found.x0, found.x1) && found.to > found.from) return null;
+  const all = rows.slice(found.from, found.to + 1).map((row): Sides => sidesOf(row, found.x0, found.x1));
+  const part = betweenHeadings(all, at - found.from);
+  const strip = { ...found, from: found.from + part.from, to: found.from + part.to };
   const wide = strip.x1 - strip.x0 >= columnGap(left, right, WIDE_EM);
   if (both < 2 && !(wide && wrapped > 0)) return null;
-  const sides = rows.slice(strip.from, strip.to + 1).map((row): Sides => [row.words.filter((word) => word.x0 < strip.x0 + 1), row.words.filter((word) => word.x0 >= strip.x1 - 1)]);
+  const sides = all.slice(part.from, part.to + 1);
   const relation = relationOf(sides, known);
   if (relation === 'line') return null;
   const edge = Math.min(...sides.flatMap(([, words]) => words.map((word) => word.x0))) - columnGap(left, right);
