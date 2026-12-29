@@ -52,7 +52,7 @@ export interface TeachView {
   readonly result: FixResult | CorrectionResult | null;
 }
 
-/** A note an import was asked for: `merged`, what changed in the book was added to one the user had edited; `kept`, nothing of it was, for theirs stood there already; else written whole. */
+/** A note an import was asked for: `merged`, what changed in the book was added to one that holds more than an import wrote; `kept`, nothing of it was, as the note holds other values there; else written whole. */
 export interface SavedNote {
   readonly name: string;
   readonly path: string;
