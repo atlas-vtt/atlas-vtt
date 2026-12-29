@@ -2,6 +2,7 @@ import React from 'react';
 import { SegmentedControl, type SegmentedOption } from '../../../packages/components/primitives/SegmentedControl';
 import { t } from '../../../i18n';
 import { choicesOf, TRACED_KNOBS, type DetailChoice, type GraphicsKnob, type GraphicsKnobs, type LiquidsChoice, type ShadowsChoice } from '../../../lighting/graphicsSettings';
+import type { TokenShadows } from '../../../lighting/lightingQuality';
 import { SettingChoiceRow } from './SettingRows';
 
 /** Under which heading a knob stands on the Graphics page. */
@@ -27,6 +28,7 @@ const KNOB_ROWS: readonly KnobRow<GraphicsKnob>[] = [
   { knob: 'bounce', group: 'lighting', label: () => t('graphics.bounce'), hint: () => t('graphics.bounceHint'), name: (value) => (value === 'all' ? t('graphics.bounceAll') : value === 'smaller' ? t('graphics.bounceSmaller') : t('graphics.bounceOff')) },
   { knob: 'flames', group: 'lighting', label: () => t('graphics.flames'), hint: () => t('graphics.flamesHint'), name: (value) => (value === 'lively' ? t('graphics.highChoice') : t('graphics.low')) },
   { knob: 'shadows', group: 'lighting', label: () => t('graphics.shadows'), hint: () => t('graphics.shadowsHint'), name: (value) => LEVEL_NAMES[value as ShadowsChoice]() },
+  { knob: 'tokenShadows', group: 'lighting', label: () => t('graphics.tokenShadows'), hint: () => t('graphics.tokenShadowsHint'), name: (value) => LEVEL_NAMES[value as TokenShadows]() },
   { knob: 'liquids', group: 'animated', label: () => t('graphics.liquids'), hint: () => t('graphics.liquidsHint'), name: (value) => LIQUID_NAMES[value as LiquidsChoice]() },
   { knob: 'litMap', group: 'screen', label: () => t('graphics.litMap'), hint: () => t('graphics.litMapHint'), name: (value) => (value === 'sharp' ? t('graphics.full') : t('graphics.reduced')) },
 ] as readonly KnobRow<GraphicsKnob>[];

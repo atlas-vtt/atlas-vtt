@@ -1,6 +1,7 @@
 import type { Container } from 'pixi.js';
 import { sameLights } from '../../../lighting/engine/SceneMaps';
 import type { FlickerSample } from '../../../lighting/lightFlicker';
+import type { TokenShadows } from '../../../../lighting/lightingQuality';
 import type { SceneLights } from './lamps';
 
 /** What draws a scene's light, as far as its tokens ask it. */
@@ -41,6 +42,20 @@ export function lightTokens(scene: Container, lights: SceneLights | null, pictur
   const before = known?.lights;
   const same = before && known.texel === texel && known.picture === picture && before.walls === lights.walls && before.ambient === lights.ambient && before.ambientColor === lights.ambientColor && sameZones(before.zones, lights.zones) && sameLights(before.lights, lights.lights);
   if (!same) lit.set(scene, { lights, texel, picture });
+}
+
+const shadows = new WeakMap<Container, TokenShadows>();
+
+/** The shadows the tokens drawn anywhere under `scene` throw, by day and in its light. */
+export const shadeTokens = (scene: Container, level: TokenShadows): void => { shadows.set(scene, level); };
+
+/** The shadows a token under `container` throws: its scene's, all where no scene says. */
+export function shadowsOver(container: Container): TokenShadows {
+  for (let at: Container | null = container; at; at = at.parent) {
+    const level = shadows.get(at);
+    if (level) return level;
+  }
+  return 'fine';
 }
 
 /** What lights the tokens under `container`: the nearest scene it stands in, and its lighting. */

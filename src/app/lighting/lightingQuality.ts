@@ -1,5 +1,8 @@
 import { CELL_TEXELS, FLICKER_INTERVAL_MS, MAX_TEXELS, TILE_RAYS, worldTexel } from './lightingConstants';
 
+/** Shadows of tokens in 3D: `fine` one for every light, `medium` one for all light together, `coarse` that one without the art's on its ring and on the map. */
+export type TokenShadows = 'fine' | 'medium' | 'coarse';
+
 /**
  * How much graphics memory and work the lighting may take on this device. Only the picture
  * changes: what tokens see, which light reaches them and what is remembered are worked out the
@@ -24,6 +27,8 @@ interface QualityBase {
    * tokens are softer, and what players see never reaches further.
    */
   compositePixelRatio?: number;
+  /** The shadows tokens in 3D throw (`thrownBy`). */
+  tokenShadows: TokenShadows;
 }
 
 /**
@@ -61,9 +66,9 @@ export type LightingQualityLevel = (typeof LIGHTING_QUALITY_LEVELS)[number];
 
 /** The levels the GM picks from; `high` is the lighting as it always was. */
 export const LIGHTING_QUALITY: { high: TracedQuality; balanced: TracedQuality; saver: PolygonQuality } = {
-  high: { maxTexels: MAX_TEXELS, bounceMaxSide: Infinity, flickerMs: FLICKER_INTERVAL_MS, tileRays: TILE_RAYS, liquidFps: 30 },
-  balanced: { maxTexels: 2048, bounceMaxSide: 6144, flickerMs: 66, tileRays: 16, liquidFps: 15, compositePixelRatio: 1 },
-  saver: { picture: 'polygons', maxTexels: 1024, liquidFps: 10, compositePixelRatio: 1 },
+  high: { maxTexels: MAX_TEXELS, bounceMaxSide: Infinity, flickerMs: FLICKER_INTERVAL_MS, tileRays: TILE_RAYS, liquidFps: 30, tokenShadows: 'fine' },
+  balanced: { maxTexels: 2048, bounceMaxSide: 6144, flickerMs: 66, tileRays: 16, liquidFps: 15, compositePixelRatio: 1, tokenShadows: 'medium' },
+  saver: { picture: 'polygons', maxTexels: 1024, liquidFps: 10, compositePixelRatio: 1, tokenShadows: 'coarse' },
 };
 
 export const DEFAULT_LIGHTING_QUALITY: TracedQuality = LIGHTING_QUALITY.high;

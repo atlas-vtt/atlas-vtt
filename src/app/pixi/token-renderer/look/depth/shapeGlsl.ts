@@ -1,4 +1,5 @@
 import { MAX_LAMPS } from './lamps';
+import { SHADE_PAD, SHADE_WIDTHS } from './shadeMaps';
 
 /**
  * How light shapes what a token is made of: its art by the bend of its body and by its own light and dark, the edges and
@@ -11,15 +12,25 @@ const float LAMP = 2.0;
 /** The light and dark of the art, blurred by \`soft\` steps of its smaller copies, and never finer than the screen shows it. */
 float toneAt(vec2 uv, float soft) { return dot(textureLod(uArt, uv, uLod.x + max(soft, log2(pixel * 128.0))), vec4(0.24, 0.40, 0.11, 0.25)); }
 
-/** A picture's alpha blurred about wide radii, by five reads of a smaller copy, whose texels then never show. */
-float blurAlpha(sampler2D picture, vec4 box, vec2 p, float lod, float wide) {
-  float level = lod + log2(max(wide * 90.0, 1.0));
+/** A picture's coverage blurred by a Gaussian \`wide\` radii wide, from its shade maps (\`shadeMaps.ts\`): as smooth however wide. */
+float mapped(sampler2D maps, vec4 box, vec2 p, float wide) {
+  float side = max(box.z, box.w);
+  vec2 uv = (p - box.xy - 0.5 * box.zw) / (side * ${(1 + 2 * SHADE_PAD).toFixed(4)}) + 0.5;
+  vec2 e = smoothstep(0.0, 0.04, uv) * smoothstep(0.0, 0.04, 1.0 - uv);
+  vec4 blurs = textureLod(maps, uv, 0.0);
+  float level = clamp(log(wide / side * ${(1 / SHADE_WIDTHS.least).toFixed(4)}) * ${(1 / Math.log(SHADE_WIDTHS.step)).toFixed(4)}, 0.0, 3.0);
+  return e.x * e.y * (level < 1.0 ? mix(blurs.r, blurs.g, level) : level < 2.0 ? mix(blurs.g, blurs.b, level - 1.0) : mix(blurs.b, blurs.a, level - 2.0));
+}
+/** The same of a picture without maps, one that moves: a few reads of itself. */
+float sampled(sampler2D picture, vec4 box, vec2 p, float lod, float wide) {
+  float level = lod + log2(max(wide * 128.0, 1.0));
   float sum = 1.4 * softAlpha(picture, box, p, level);
-  for (int i = 0; i < 4; i++) sum += softAlpha(picture, box, p + AROUND[i] * wide, level);
+  for (int i = 0; i < 4; i++) sum += softAlpha(picture, box, p + AROUND[i] * 1.6 * wide, level);
   return sum / 5.4;
 }
-/** The art's: art that moves has no smaller copies, and wide reads of it would show as four figures. */
-float artAlpha(vec2 p, float wide) { return blurAlpha(uArt, uArtBox, p, uLod.x, min(wide, uLod.z)); }
+/** Wide reads of art that moves would show as four figures. */
+float artAlpha(vec2 p, float wide) { return uMapped.x > 0.5 ? mapped(uArtShade, uArtBox, p, wide) : sampled(uArt, uArtBox, p, uLod.x, min(wide, 0.02)); }
+float ringAlpha(vec2 p, float wide) { return uMapped.y > 0.5 ? mapped(uRingShade, uRingBox, p, wide) : sampled(uRing, uRingBox, p, uLod.y, wide); }
 
 /** The light and dark of the art about FORMS radii wide, as smooth. */
 const float FORMS = 0.05;
@@ -62,7 +73,7 @@ vec3 inLamp(vec4 art, vec2 p, vec2 uv, vec3 lamp, vec3 hue) {
   vec3 gain = shape > 0.0 ? shape / (1.0 + 0.6 * shape) * mix(vec3(1.0), hue, 0.35) : vec3(max(shape, -0.6));
   vec3 own = art.rgb / max(art.a, 1e-3);
   float ink = smoothstep(0.03, 0.25, dot(own, vec3(0.2126, 0.7152, 0.0722)));
-  float edge = (1.0 - artAlpha(p - fall * 0.03, 0.022)) * length(fall);
+  float edge = (1.0 - artAlpha(p - fall * 0.03, 0.014)) * length(fall);
   return art.rgb * gain + art.a * mix(own, hue, 0.5) * (0.07 + 0.17 * ink) * smoothstep(0.15, 0.85, edge);
 }
 

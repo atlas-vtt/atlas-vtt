@@ -5,11 +5,13 @@ import type { Placed } from '../composedPictures';
 import { wholeSource } from '../cutMesh';
 import type { DrawnPart } from '../lookParts';
 import { bodyOf } from './bodyTexture';
-import { DEPTH_FRAGMENT, DEPTH_VERTEX, FULL_WIDTH, SQUARE_MARGIN } from './depthShader';
+import { DEPTH_FRAGMENT, DEPTH_VERTEX } from './depthShader';
 import { eyeOver } from './eye';
 import { LAMP_REACH } from './lamps';
 import { LampUniforms } from './lampUniforms';
 import { paintedShade, type PaintedAt } from './paintedShade';
+import { FULL_WIDTH, SQUARE_MARGIN } from './relief';
+import { shadeOf } from './shadeMaps';
 
 /** The parts of a token that lie at depths of their own, as `layOutLook` places them. */
 export interface DepthParts {
@@ -20,8 +22,8 @@ export interface DepthParts {
   readonly moves: boolean;
   /** `painted`: where it and the art lay when the art's shadow may have been painted on it (`paintedShade`); null for no picture. */
   readonly back: (Placed & { readonly tint: number; readonly painted: PaintedAt | null }) | null;
-  /** The ring, the circle its inner edge follows around (`x`, `y`), the radius the art meets it at (`uMeets`), and whether nothing of it lies inside that. */
-  readonly ring: (Placed & { readonly tint: number; readonly rim: { readonly x: number; readonly y: number; readonly radius: number; readonly meets: number }; readonly clear: boolean }) | null;
+  /** The ring, its picture without what moves (`still`), the circle its inner edge follows around (`x`, `y`), the radius the art meets it at (`uMeets`), and whether nothing of it lies inside that. */
+  readonly ring: (Placed & { readonly tint: number; readonly still: Texture; readonly rim: { readonly x: number; readonly y: number; readonly radius: number; readonly meets: number }; readonly clear: boolean }) | null;
   /** What cuts the art and the background; `shape` is the picture of a clip that is a box. */
   readonly clip: LookClip;
   readonly shape: Texture | null;
@@ -72,6 +74,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
   const none = { x: -radius, y: -radius, width: radius * 2, height: radius * 2 };
   const light = new LampUniforms(radius);
   const painted = back?.painted && !moves ? paintedShade(back.texture.source, art.texture.source, back.painted) : null;
+  const [artShade, ringShade] = [moves ? null : shadeOf(art.texture.source), ring ? shadeOf(ring.still.source) : null];
   const resources: Record<string, UniformGroup | TextureSource> = {
     light: light.group,
     depth: new UniformGroup({
@@ -87,6 +90,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
       uArc: vector(over?.at ?? 0, over?.width ?? 0, over?.picture ? (over.painted ? 2 : 1) : 0),
       uHas: vector(ring ? 1 : 0, back ? 1 : 0, painted?.paper ?? 0),
       uLod: vector(blurLevel(art.texture, art.box, radius), ring ? blurLevel(ring.texture, ring.box, radius) : 0, moves ? 0.03 : 1),
+      uMapped: vector(artShade ? 1 : 0, ringShade ? 1 : 0),
       uThick: { value: Math.min(1, art.box.width / radius / FULL_WIDTH, art.box.height / radius / FULL_WIDTH), type: 'f32' },
       uRingTint: vector(...rgb(ring?.tint ?? 0xffffff)),
       uBackTint: vector(...rgb(back?.tint ?? 0xffffff)),
@@ -98,6 +102,8 @@ export function depthPart(parts: DepthParts): DrawnPart {
     uBack: source(back?.texture),
     uRing: source(ring?.texture),
     uPainted: painted?.left ?? source(null),
+    uArtShade: artShade ?? source(null),
+    uRingShade: ringShade ?? source(null),
     uShape: source(shape),
     uSlice: source(over?.picture),
   };

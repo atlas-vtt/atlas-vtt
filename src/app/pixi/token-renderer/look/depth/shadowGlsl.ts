@@ -1,4 +1,5 @@
-import { MAX_LAMPS, SUN_FALL } from './lamps';
+import { SUN_FALL } from './lamps';
+import { MAX_THROWN } from './thrownShadows';
 
 const glsl = (value: number): string => value.toFixed(4);
 
@@ -9,14 +10,11 @@ const glsl = (value: number): string => value.toFixed(4);
  * takes only that light away. Uses the uniforms and the helpers of `depthShader.ts`.
  */
 export const SHADOW_GLSL = `
-/** How dark a place in the full shade of the light from nowhere is, and of a lamp: some light always comes round. */
-const float SUN_SHADE = 0.46;
-const float LAMP_SHADE = 0.76;
-/** How much wider a shadow's edge gets by the height it falls from, and how wide it is at least, in radii. */
-const float SPREAD = 0.14;
-const float SHARPEST = 0.018;
-/** The light from nowhere as a lamp so far that its light falls the same everywhere. */
-vec3 sunOver(vec2 g) { return vec3(g - vSun * 20.0, 46.0); }
+/** How much wider a shadow's edge gets by the height it falls from, and how wide it is where it touches what throws it, in radii. */
+const float SPREAD = 0.075;
+const float SHARPEST = 0.008;
+/** How much richer a colour is in full shade. */
+const float DEEPENS = 0.55;
 
 /** Whether the art about \`wide\` radii around p comes over the ring, so the end of its slice throws a soft shadow as its outline does. */
 float freedAbout(vec2 p, float wide) {
@@ -43,8 +41,8 @@ float artCast(vec2 g, float ground, vec3 lamp) {
   float wide = SHARPEST + SPREAD * (z - ground);
   float there = artAlpha(q, wide);
   if (there < 0.003) return 0.0;
-  // Art the ring cuts off is not there to cast anything.
-  float kept = uHas.x < 0.5 ? 1.0 : max(freedAbout(q, wide), uOpening.z > 0.0 ? 1.0 - smoothstep(0.94, 1.06, length(q - uRim.xy) / uRim.z) : openAt(q, 0.05));
+  // Art the ring cuts off is not there to cast anything, and art within it lies too deep to shade its top.
+  float kept = uHas.x < 0.5 ? 1.0 : ground > -0.005 ? freedAbout(q, wide) : max(freedAbout(q, wide), uOpening.z > 0.0 ? 1.0 - smoothstep(0.94, 1.06, length(q - uRim.xy) / uRim.z) : openAt(q, 0.05));
   return there * kept * smoothstep(0.0, 0.07, rise);
 }
 
@@ -55,7 +53,7 @@ float ringCast(vec2 g, float ground, vec3 lamp) {
   float clear = 1.0;
   for (int i = 1; i <= 3; i++) {
     float up = float(i) / 3.0;
-    clear *= 1.0 - blurAlpha(uRing, uRingBox, g + way * up, uLod.y, max(SHARPEST - SPREAD * ground * up, length(way) * 0.16));
+    clear *= 1.0 - ringAlpha(g + way * up, max(SHARPEST - SPREAD * ground * up, length(way) * 0.10));
   }
   return 1.0 - clear;
 }
@@ -69,12 +67,15 @@ float shaded(vec2 g, float ground, vec3 lamp, vec2 by) {
 /** What the shadows of the ring and of the art (by how much each counts, \`by\`) leave of the light at \`g\`, \`ground\` high. */
 vec3 lightLeft(vec2 g, float ground, vec2 by) {
   vec3 left = vec3(1.0);
-  if (uSunShare > 0.02) left -= uSunShare * SUN_SHADE * shaded(g, ground, sunOver(g), by);
-  for (int i = 0; i < ${MAX_LAMPS}; i++) {
-    float share = vLamps[i].w;
-    if (share > 0.02) left -= share * LAMP_SHADE * shaded(g, ground, vLamps[i].xyz, by) * mix(vec3(1.0), uHues[i].rgb, 0.35);
-  }
+  for (int i = 0; i < ${MAX_THROWN}; i++) if (vThrown[i].w > 0.0) left -= uTakes[i].rgb * shaded(g, ground, vThrown[i].xyz, by);
   return max(left, 0.0);
+}
+
+/** \`colour\` in the light that is left: shade deepens a colour, where less light alone would grey it. */
+vec3 inShade(vec3 colour, vec3 left) {
+  vec3 shade = colour * left;
+  float grey = dot(shade, vec3(0.2126, 0.7152, 0.0722));
+  return max(mix(vec3(grey), shade, 1.0 + DEEPENS * (1.0 - left.g)), 0.0);
 }
 `;
 

@@ -57,6 +57,6 @@ describe('the Graphics page', () => {
     expect(presets.getByRole('radio', { name: 'Custom' })?.getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Ray tracing' })).getByRole('radio', { name: 'Off' }));
     expect(screen.getByRole('radiogroup', { name: 'Bounced light' })?.getAttribute('aria-disabled')).toBe('true');
-    expect(settings.getGraphicsQuality()).toEqual({ picture: 'polygons', maxTexels: 4096, liquidFps: 15 });
+    expect(settings.getGraphicsQuality()).toEqual({ picture: 'polygons', maxTexels: 4096, liquidFps: 15, tokenShadows: 'fine' });
   });
 });

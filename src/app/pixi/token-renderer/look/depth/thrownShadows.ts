@@ -1,0 +1,52 @@
+import type { TokenShadows } from '../../../../lighting/lightingQuality';
+import { MAX_LAMPS, SUN_FALL, type TokenLight } from './lamps';
+
+/** Shadows a token throws at most: one of the light from nowhere and one of each lamp. */
+export const MAX_THROWN = MAX_LAMPS + 1;
+/** How dark a place in the full shade of the light from nowhere is, and of a lamp: some light always comes round. */
+const SHADE = { sun: 0.46, lamp: 0.66 } as const;
+/**
+ * How much higher a lamp hangs for the shadows it throws than for the shape it gives, and that by each radius it is away:
+ * they stay with what throws them and can be read, where a low light would lay a whole background in the shade.
+ */
+const KEY = { times: 1.6, rise: 0.9 } as const;
+/** Where the light from nowhere hangs, in token radii: so far that it falls the same everywhere, and steep enough for short shadows. */
+const SUN = { away: 20, height: 46 } as const;
+/** How much of a lamp's hue its shadow takes away with its light. */
+const HUED = 0.35;
+
+/** A shadow a token throws: the light it is of, from the token's middle in radii, and how much of each colour it takes where it is full. */
+export interface Thrown {
+  readonly x: number;
+  readonly y: number;
+  readonly height: number;
+  readonly takes: readonly [number, number, number];
+}
+
+/** All of `thrown` as one: falling the way they do on the whole, as dark as all together. */
+function asOne(thrown: readonly Thrown[]): Thrown[] {
+  if (thrown.length < 2) return [...thrown];
+  let [x, y, whole] = [0, 0, 0];
+  const takes: [number, number, number] = [0, 0, 0];
+  for (const shadow of thrown) {
+    const strength = shadow.takes[0] + shadow.takes[1] + shadow.takes[2];
+    x += (shadow.x / shadow.height) * strength;
+    y += (shadow.y / shadow.height) * strength;
+    whole += strength;
+    shadow.takes.forEach((take, i) => { takes[i]! += take; });
+  }
+  return [{ x: (x / whole) * SUN.height, y: (y / whole) * SUN.height, height: SUN.height, takes }];
+}
+
+/** The shadows a token throws in `light`, whose lamps burn at `places`; one alone unless `level` gives every light its own. */
+export function thrownBy(light: TokenLight, places: readonly (readonly [x: number, y: number, height: number])[], level: TokenShadows): Thrown[] {
+  const thrown: Thrown[] = [];
+  const dark = SHADE.sun * light.sun;
+  if (dark > 0.01) thrown.push({ x: -SUN_FALL[0] * SUN.away, y: -SUN_FALL[1] * SUN.away, height: SUN.height, takes: [dark, dark, dark] });
+  light.lamps.forEach(({ share, colour: [r, g, b] }, i) => {
+    const [x, y, height] = places[i]!;
+    const take = (channel: number): number => SHADE.lamp * share * (1 - HUED * (1 - channel));
+    if (share > 0.01) thrown.push({ x, y, height: height * KEY.times + Math.hypot(x, y) * KEY.rise, takes: [take(r), take(g), take(b)] });
+  });
+  return level === 'fine' ? thrown : asOne(thrown);
+}

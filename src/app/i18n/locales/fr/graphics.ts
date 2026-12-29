@@ -38,6 +38,8 @@ export const graphics: Translation = {
   'graphics.flamesHint': 'La vivacité du vacillement des flammes. Bas ménage la carte graphique.',
   'graphics.shadows': 'Qualité des ombres',
   'graphics.shadowsHint': 'Douceur des bords des ombres. Plus bas, c\'est plus rapide.',
+  'graphics.tokenShadows': 'Ombres des tokens',
+  'graphics.tokenShadowsHint': 'Ombres des tokens en 3D ; sur Élevé, une pour chaque lumière. Plus bas, c\'est plus rapide.',
   'graphics.liquids': 'Eau et lave',
   'graphics.liquidsHint': 'Fluidité de l\'eau et de la lave en mouvement. Plus bas, c\'est plus rapide.',
   'graphics.litMap': 'Résolution de la carte éclairée',

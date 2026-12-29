@@ -43,13 +43,10 @@ const SINGLE = 2;
 export const MAX_LAMPS = SINGLE + 1;
 /** How high a light hangs over a token, in token radii: one right over it lights it from above, not from aside. */
 export const LAMP_HEIGHT = 1.1;
-/**
- * How much higher it hangs for each radius it is away, so shadows never grow without end: a part of the token as high as
- * one gets throws its shadow less than `LAMP_REACH` far, and a far torch leaves no background wholly in its ring's shade.
- */
+/** How much higher it hangs for each radius it is away: a far lamp shapes a token from aside, never from below. */
 export const LAMP_RISE = 0.5;
-/** How far past a token its shadows reach at most, in token radii. */
-export const LAMP_REACH = 1;
+/** How far past a token its shadows reach at most, in token radii (`thrownBy`). */
+export const LAMP_REACH = 0.6;
 /** Light everyone has: in a dark that only a sense sees through, tokens keep the shape daylight gives them. */
 const LEAST = 0.01;
 

@@ -64,6 +64,27 @@ describe('a token drawn with depth', () => {
     for (const pixel of [right, left]) expect(Math.abs(top(pixel) - top(middle))).toBeLessThanOrEqual(1);
   });
 
+  it('turns a figure inside its ring as the view moves, though nothing of it comes over the ring', async () => {
+    // A disc that fills the opening, with a mark in its middle: the mark stands far higher than the disc's edge.
+    view.looks.files.set('face.png', picture(256, 256, (context) => {
+      context.fillStyle = '#00ff00';
+      context.beginPath();
+      context.arc(128, 128, 90, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#ff00ff';
+      context.fillRect(120, 120, 16, 16);
+    }));
+    await view.token('face', look({ over: null, art: { picture: { kind: 'vault', path: 'face.png' }, scale: 1, x: 0, y: 0 } }), (pixel) => pixel(0, 0)[2] > 150 && pixel(0, 0)[1] < 90);
+    const markAt = (x: number): number => {
+      const pixel = view.at(x, 400);
+      const on = Array.from({ length: 121 }, (_, i) => i - 60).filter((dx) => pixel(dx, 0)[2] > 120 && pixel(dx, 0)[1] < 110);
+      return on.reduce((sum, dx) => sum + dx, 0) / on.length;
+    };
+    expect(Math.abs(markAt(400))).toBeLessThan(2);
+    expect(markAt(700)).toBeGreaterThan(10);
+    expect(markAt(100)).toBeLessThan(-10);
+  });
+
   it('takes the lean from the screen, whatever its own turn', async () => {
     const deep = await view.token('deep', look({ over: null }), hasRing);
     view.factory.updateTokenRotation(deep, 180);

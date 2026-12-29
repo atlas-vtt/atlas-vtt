@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { lookParts } from '../../../src/app/online/gm/looks/sharedLook';
 import { parseLookTable } from '../../../src/app/online/protocol/looks';
 import { bodyHeights } from '../../../src/app/pixi/token-renderer/look/depth/bodyHeights';
-import { FULL_WIDTH, LEANS, RELIEF, WALL } from '../../../src/app/pixi/token-renderer/look/depth/depthShader';
+import { FULL_WIDTH, GROUND, LEANS, RELIEF, WALL, WITHIN } from '../../../src/app/pixi/token-renderer/look/depth/relief';
 import { LAMP_HEIGHT, LAMP_REACH, LAMP_RISE } from '../../../src/app/pixi/token-renderer/look/depth/lamps';
+import { thrownBy } from '../../../src/app/pixi/token-renderer/look/depth/thrownShadows';
 import { lookWith } from '../../../src/app/ringPanel/ringPanelModel';
 import { readTokenLook } from '../../../src/app/tokenLooks/readLook';
 import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
@@ -96,12 +97,25 @@ describe('how far a figure stands out', () => {
     expect(-RELIEF.low).toBeLessThanOrEqual(WALL);
     // Below this the shader's few steps close in on one place of the art, whatever the view's shape.
     expect((body + lean) * RELIEF.most).toBeLessThan(0.65);
+    // Within its ring the figure takes all of the rise by its thickness, and comes down toward the narrowest usual rim (0.7).
+    let within = 0;
+    for (let at = 0; at <= 1; at += 0.01) {
+      const t = Math.max(0, (at - WITHIN.from) / (1 - WITHIN.from));
+      const cap = WITHIN.high * (1 - t * t * (3 - 2 * t));
+      const falls = (WITHIN.high * 6 * t * (1 - t)) / (1 - WITHIN.from) / 0.7;
+      within = Math.max(within, ((steepest * SIDE) / FULL_WIDTH) * (cap - RELIEF.low), falls);
+    }
+    expect(within * RELIEF.most).toBeLessThan(0.75);
   });
 });
 
 describe('the shadows of a token', () => {
   it('end within the square it is drawn in, however far the lamp', () => {
-    const highest = RELIEF.high + WALL;
-    for (const away of [0, 1, 3, 10, 100, 1000]) expect((away * highest) / (LAMP_HEIGHT + LAMP_RISE * away + WALL)).toBeLessThan(LAMP_REACH);
+    for (const away of [0, 1, 3, 10, 100, 1000]) {
+      const light = { sun: 0, lamps: [{ key: 'lamp', x: away, y: 0, share: 1, colour: [1, 1, 1] as const }] };
+      const [{ height }] = thrownBy(light, [[away, 0, LAMP_HEIGHT + LAMP_RISE * away]], 'fine') as [{ height: number }];
+      const highest = RELIEF.high - GROUND;
+      expect((away * highest) / (height - RELIEF.high)).toBeLessThan(LAMP_REACH);
+    }
   });
 });

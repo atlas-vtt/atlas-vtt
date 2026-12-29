@@ -39,6 +39,8 @@ export const graphics = {
   'graphics.flamesHint': 'How lively flames flicker. Low is easier on the graphics.',
   'graphics.shadows': 'Shadow quality',
   'graphics.shadowsHint': 'Softness of shadow edges. Lower is faster.',
+  'graphics.tokenShadows': 'Token shadows',
+  'graphics.tokenShadowsHint': 'Shadows of 3D tokens, one for each light on High. Lower is faster.',
   'graphics.liquids': 'Water and lava',
   'graphics.liquidsHint': 'Smoothness of moving water and lava. Lower is faster.',
   'graphics.litMap': 'Lit map resolution',

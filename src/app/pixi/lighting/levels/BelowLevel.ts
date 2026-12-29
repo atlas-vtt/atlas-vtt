@@ -30,7 +30,7 @@ import { exploredGrid } from '../ExploredTexture';
 import type { LightingState } from '../LightingRenderer';
 import { BelowFog } from './BelowFog';
 import { NO_FOG_BUDGET } from '../../../fog/fogCanvasSize';
-import { lightTokens } from '../../token-renderer/look/depth/sceneLights';
+import { lightTokens, shadeTokens } from '../../token-renderer/look/depth/sceneLights';
 import { BelowStage } from './BelowStage';
 import { BelowTokens, type BelowTokenLook } from './BelowTokens';
 import { levelRoof, Roof, type RoofLighting } from './Roof';
@@ -118,6 +118,7 @@ export class BelowLevel {
     });
     this.roof = new Roof({ host: deps.roofs, requestRender: this.changed, onReady: deps.onReady, fadeMs: deps.fadeMs, camera: this.camera });
     this.stage = new BelowStage({ map: this.image.layer, liquids: this.liquids?.container, tokens: this.tokens.view, lighting: this.engine.layer, roof: this.roof.layer.view, fog: this.fog.view });
+    shadeTokens(this.stage.world, deps.quality.tokenShadows);
     // Unlit, nothing of the engine is ever drawn.
     if (!deps.lit) this.engine.setEnabled(false);
   }

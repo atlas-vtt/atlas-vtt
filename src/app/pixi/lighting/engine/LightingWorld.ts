@@ -322,8 +322,7 @@ export class LightingWorld {
 
   /** Draws the light map, each light as `sample` has it; what was drawn, by light, in order. */
   private drawLightMap(sample: (light: EngineLight) => FlickerSample): Map<string, DrawnLight | DrawnDarkness> {
-    const flames = new Map<string, FlickerSample>();
-    const tiles = this.tiles.tiles();
+    const [tiles, flames] = [this.tiles.tiles(), new Map<string, FlickerSample>()];
     const drawn = new Map<string, DrawnLight | DrawnDarkness>();
     for (const light of byPriority(this.lights)) {
       if (light.darkness) {
@@ -334,9 +333,8 @@ export class LightingWorld {
       if (!tile) continue;
       const flame = sample(light);
       if (flame !== STEADY) flames.set(light.key, flame);
-      const { intensity, radiusScale } = flame;
       // Flicker breathes the bright radius only: where a light ends is where the rules end it.
-      drawn.set(light.key, { tile, bright: light.bright * radiusScale, dim: light.dim, color: light.color, intensity: light.intensity * intensity, cone: light.cone, edge: light.edge, inner: light.inner, reflection: this.reflections.get(light.key) });
+      drawn.set(light.key, { tile, bright: light.bright * flame.radiusScale, dim: light.dim, color: light.color, intensity: light.intensity * flame.intensity, cone: light.cone, edge: light.edge, inner: light.inner, reflection: this.reflections.get(light.key) });
     }
     this.lightMap.draw([...drawn.values()]);
     this.flames = flames.size > 0 ? flames : null;

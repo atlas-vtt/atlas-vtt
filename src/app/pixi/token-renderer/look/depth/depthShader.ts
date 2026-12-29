@@ -1,36 +1,13 @@
 import { LAMP_REACH, MAX_LAMPS } from './lamps';
+import { FLOOR, GROUND, LEANS, RELIEF, SQUARE_MARGIN, WALL, WITHIN } from './relief';
 import { RING_GLSL } from './ringGlsl';
 import { SHADOW_GLSL, SUN_GLSL } from './shadowGlsl';
 import { SHAPE_GLSL } from './shapeGlsl';
+import { MAX_THROWN } from './thrownShadows';
 
-/**
- * A token seen from an eye over the middle of the view: its ring stands on the map with its top on the footprint, its
- * background lies sunk in the opening, and its art is one bent sheet that rises from under the ring to over it where it
- * overflows. Lengths are in token radii around the token's centre; a height of 0 is the ring's top.
- */
-
-/** How high a ring stands. Art sinks no deeper (`RELIEF.low`), or a gap would open between it and the foot of the wall. */
-export const WALL = 0.1;
-/** How deep the background lies in the opening. */
-export const FLOOR = -0.21;
-/**
- * Heights in token radii: the art runs from `low` to `high`, `body` of that by how thick the figure is and the rest by
- * how far it leans out toward its overflow. `see` is how far a height of one shifts half the view's shorter side away
- * from its middle, `most` the shift it nears further out. Steeper art or a longer shift would fold or tear it.
- */
-export const RELIEF = { low: -0.1, high: 0.36, body: 0.42, see: 0.62, most: 0.6 } as const;
-/** Art this wide in radii is as thick as `RELIEF` says; smaller art is thinner by as much, so it is never steeper. */
-export const FULL_WIDTH = 2.2;
-/** How far past the token's parts the square it is drawn in reaches, in radii: for the lean at the view's edge and soft shadows. */
-export const SQUARE_MARGIN = 0.45;
+/** Draws a token as `relief.ts` lays it out. */
 
 const glsl = (value: number): string => value.toFixed(4);
-
-/**
- * How far past the ends of its slice the art still leans out, in degrees (below 0: within the slice): by the ends it has
- * come down to about the ring, so where the ring closes over it nothing stands high and stops at a line.
- */
-export const LEANS = { from: -32, to: 18 } as const;
 
 export const DEPTH_VERTEX = `#version 300 es
 precision highp float;
@@ -40,6 +17,7 @@ out vec2 vAt;
 flat out vec2 vLean;
 flat out vec2 vSun;
 flat out vec4 vLamps[${MAX_LAMPS}];
+flat out vec4 vThrown[${MAX_THROWN}];
 
 uniform mat3 uProjectionMatrix;
 uniform mat3 uWorldTransformMatrix;
@@ -51,13 +29,14 @@ const float SEE = ${glsl(RELIEF.see)};
 const float MOST = ${glsl(RELIEF.most)};
 /** Where the lamps stand from the token's middle along the map, their heights over it, and their shares of the light. */
 uniform vec4 uLamps[${MAX_LAMPS}];
+uniform vec4 uThrown[${MAX_THROWN}];
 ${SUN_GLSL}
 
 /** How far past the corner of the square on the sides \`out\` a lamp throws the shadow of the highest part drawn near it. */
 vec2 thrown(vec2 corner, vec2 side, vec4 lamp) {
-  float up = ${glsl(RELIEF.high + WALL)};
+  float up = ${glsl(RELIEF.high - GROUND)};
   vec2 from = corner - side * ${glsl(SQUARE_MARGIN)};
-  vec2 far = (from - lamp.xy) * up / max(lamp.z + ${glsl(WALL)} - up, 0.1);
+  vec2 far = (from - lamp.xy) * up / max(lamp.z - ${glsl(GROUND)} - up, 0.1);
   return lamp.w > 0.0 ? clamp(far * side - ${glsl(SQUARE_MARGIN - 0.12)}, 0.0, ${glsl(LAMP_REACH)}) : vec2(0.0);
 }
 
@@ -71,9 +50,10 @@ void main() {
   vec2 side = aUV * 2.0 - 1.0;
   vec2 corner = aPosition / uRadius;
   vec2 grown = vec2(0.0);
-  for (int i = 0; i < ${MAX_LAMPS}; i++) {
-    vLamps[i] = vec4(uLamps[i].xy * turn, uLamps[i].zw);
-    grown = max(grown, thrown(corner, side, vLamps[i]));
+  for (int i = 0; i < ${MAX_LAMPS}; i++) vLamps[i] = vec4(uLamps[i].xy * turn, uLamps[i].zw);
+  for (int i = 0; i < ${MAX_THROWN}; i++) {
+    vThrown[i] = vec4(uThrown[i].xy * turn, uThrown[i].zw);
+    grown = max(grown, thrown(corner, side, vThrown[i]));
   }
   vec2 at = aPosition + uRadius * grown * side;
   gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(at, 1.0)).xy, 0.0, 1.0);
@@ -87,6 +67,7 @@ in vec2 vAt;
 flat in vec2 vLean;
 flat in vec2 vSun;
 flat in vec4 vLamps[${MAX_LAMPS}];
+flat in vec4 vThrown[${MAX_THROWN}];
 out vec4 finalColor;
 
 uniform sampler2D uArt;
@@ -96,6 +77,10 @@ uniform sampler2D uRing;
 uniform sampler2D uShape;
 uniform sampler2D uSlice;
 uniform sampler2D uPainted;
+/** The art's and the ring's outlines blurred (\`shadeMaps.ts\`), and 1 for each that has them. */
+uniform sampler2D uArtShade;
+uniform sampler2D uRingShade;
+uniform vec2 uMapped;
 uniform vec4 uArtBox;
 uniform vec4 uBackBox;
 uniform vec4 uRingBox;
@@ -121,6 +106,9 @@ uniform vec3 uBackTint;
 /** The share of the light from nowhere, and the lamps' hues. */
 uniform float uSunShare;
 uniform vec4 uHues[${MAX_LAMPS}];
+/** What of each colour the shadows take, and whether the art's falls on its ring and on the map too. */
+uniform vec4 uTakes[${MAX_THROWN}];
+uniform float uReaching;
 uniform vec4 uColor;
 
 const float LOW = ${glsl(RELIEF.low)};
@@ -130,6 +118,7 @@ const float WALL = ${glsl(WALL)};
 /** Without a ring the figure stands on the map: its heights begin a little over it. */
 const float STAND = 0.26;
 const float BODY = ${glsl(RELIEF.body)};
+const float GROUND = ${glsl(GROUND)};
 const int SLICES = 12;
 const vec2 SOFT = vec2(-0.03, 0.03);
 
@@ -162,8 +151,10 @@ float bodyAt(vec2 p) { return textureLod(uBody, clamp(within(uArtBox, p), 0.0, 1
 float heightAt(vec2 p) {
   float body = bodyAt(p);
   if (uHas.x < 0.5) return STAND * (0.35 + body);
+  // Art that stays within its ring rises freely in the middle, and no higher than the ring's top where the ring cuts it.
+  if (uArc.y == 0.0) return mix(LOW, mix(${glsl(WITHIN.high)}, 0.0, smoothstep(${glsl(WITHIN.from)}, 1.0, length(p - uRim.xy) / uRim.z)), body);
   float middle = 0.25 + 0.5 * uArc.y / 360.0;
-  float lean = uArc.y > 0.0 ? mix(middle, 1.0 - past(p, ${glsl(LEANS.from)}, ${glsl(LEANS.to)}), smoothstep(0.1, 0.95, length(p))) : 0.0;
+  float lean = mix(middle, 1.0 - past(p, ${glsl(LEANS.from)}, ${glsl(LEANS.to)}), smoothstep(0.1, 0.95, length(p)));
   return mix(LOW, HIGH, (1.0 - BODY) * lean + BODY * body);
 }
 
@@ -228,7 +219,11 @@ void main() {
   if (!open && above * art.a < 0.996) {
     ring = ringAt(vAt);
     ring.rgb *= uRingTint;
-    if (ring.a > 0.0 && uArc.y > 0.0) ring.rgb *= lightLeft(vAt, 0.0, vec2(0.0, 1.0));
+    if (ring.a > 0.0 && uArc.y > 0.0 && uReaching > 0.5) {
+      // A ring is dark enough by itself to swallow a shadow as faint as paper shows it.
+      vec3 left = lightLeft(vAt, 0.0, vec2(0.0, 1.0));
+      ring.rgb *= left * sqrt(left);
+    }
   }
 
   // Under the ring: the background sunk in the opening, with the shade of the art and of the rim on it, and past it the shadows on the map.
@@ -244,20 +239,21 @@ void main() {
       }
       // Close under the art and in the corner of the wall hardly any light comes.
       float corner = !ringed ? 0.0 : uOpening.z > 0.0 ? smoothstep(0.90, 1.12, length(deep - uRim.xy) / uRim.z) : 1.0 - openAt(deep, 0.1);
-      back.rgb *= lightLeft(deep, ringed ? FLOOR : -WALL, vec2(1.0)) * (1.0 - 0.14 * artAlpha(deep, 0.09) * (1.0 - smoothstep(-0.06, 0.18, heightAt(deep)))) * (1.0 - 0.22 * corner);
+      back.rgb = inShade(back.rgb, lightLeft(deep, ringed ? FLOOR : -WALL, vec2(1.0))) * (1.0 - 0.14 * artAlpha(deep, 0.055) * (1.0 - smoothstep(-0.06, 0.18, heightAt(deep)))) * (1.0 - 0.22 * corner);
     }
     float dark = 0.0;
     if (back.a * hole < 0.996) {
       // The map lies as deep as the ring is high.
       vec2 ground = vAt + (ringed ? WALL : 0.0) * vLean;
-      dark = 1.0 - dot(lightLeft(ground, -WALL, vec2(1.0, ringed && uArc.y == 0.0 ? 0.0 : 1.0)), vec3(0.30, 0.59, 0.11));
+      dark = 1.0 - dot(lightLeft(ground, GROUND, vec2(1.0, ringed && (uArc.y == 0.0 || uReaching < 0.5) ? 0.0 : 1.0)), vec3(0.30, 0.59, 0.11));
       // Out on the map more and more other light comes round the token, and what stands beside it hides less in its shade.
       // Art that moves cannot be blurred this wide: its box stands for it.
       vec2 beyond = max(abs(ground - uArtBox.xy - 0.5 * uArtBox.zw) - 0.5 * uArtBox.zw, 0.0);
-      float figure = uLod.z < 0.1 ? 1.0 - smoothstep(0.0, 0.45, length(beyond)) : artAlpha(ground, 0.32);
-      float near = max(ringed ? blurAlpha(uRing, uRingBox, ground, uLod.y, 0.32) : 0.0, figure);
-      dark *= smoothstep(0.0, 0.3, near);
-      if (ringed) dark = max(dark, 0.36 * blurAlpha(uRing, uRingBox, ground, uLod.y, 0.04));
+      float figure = uMapped.x < 0.5 ? 1.0 - smoothstep(0.0, 0.45, length(beyond)) : artAlpha(ground, 0.2);
+      // Thin parts that reach past the ring cover little of what is around them, and throw a shadow all the same.
+      float near = max(ringed ? smoothstep(0.0, 0.3, ringAlpha(ground, 0.2)) : 0.0, smoothstep(0.0, ringed ? 0.02 : 0.15, figure));
+      dark *= near;
+      if (ringed) dark = max(dark, 0.36 * ringAlpha(ground, 0.025));
     }
     below = over(back * hole, vec4(0.0, 0.0, 0.0, dark));
   }

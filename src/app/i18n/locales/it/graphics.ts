@@ -38,6 +38,8 @@ export const graphics = {
   'graphics.flamesHint': 'Intensità del tremolio delle fiamme. Un valore basso alleggerisce il carico grafico.',
   'graphics.shadows': 'Qualità delle ombre',
   'graphics.shadowsHint': 'Morbidezza dei bordi delle ombre. Una qualità inferiore migliora le prestazioni.',
+  'graphics.tokenShadows': 'Ombre dei token',
+  'graphics.tokenShadowsHint': 'Ombre dei token in 3D; con Alto, una per ogni luce. Una qualità inferiore migliora le prestazioni.',
   'graphics.liquids': 'Acqua e lava',
   'graphics.liquidsHint': 'Fluidità del movimento di acqua e lava. Una qualità inferiore migliora le prestazioni.',
   'graphics.litMap': 'Risoluzione della mappa illuminata',

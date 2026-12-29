@@ -5,7 +5,8 @@ import type { FlickerSample } from '../../src/app/pixi/lighting/lightFlicker';
 import { lightOn } from '../../src/app/pixi/token-renderer/look/depth/lamps';
 import { depthPart } from '../../src/app/pixi/token-renderer/look/depth/depthPart';
 import { paintedShade, type PaintedShade } from '../../src/app/pixi/token-renderer/look/depth/paintedShade';
-import { lightTokens } from '../../src/app/pixi/token-renderer/look/depth/sceneLights';
+import { lightTokens, shadeTokens } from '../../src/app/pixi/token-renderer/look/depth/sceneLights';
+import type { TokenShadows } from '../../src/app/lighting/lightingQuality';
 import { IRON_RING_ID, shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 import { layOutLook, type LookBox } from '../../src/app/tokenLooks/lookLayout';
 import { PORTRAIT_FOOTPRINT } from '../../src/app/tokenLooks/portraitLayout';
@@ -52,6 +53,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   lightTokens(view.tokens, null);
+  shadeTokens(view.tokens, 'fine');
   view.end();
 });
 
@@ -78,8 +80,8 @@ describe('a token in the light of lamps', () => {
       expect(at(-1), `${x}, ${y}`).toBeLessThan(at(1) - 60);
     }
     // Past where a near lamp's shadow ends.
-    const far = (x: number): number => light(shine(lamp(x))(-52, 0));
-    expect(far(500)).toBeLessThan(far(90) - 60);
+    const far = (x: number): number => light(shine(lamp(x))(-34, 0));
+    expect(far(500)).toBeLessThan(far(90) - 40);
   });
 
   it('has a shadow of each lamp, which takes only that lamp\'s light away', async () => {
@@ -101,9 +103,35 @@ describe('a token in the light of lamps', () => {
     await view.token('figure', depthLook({ ring: null, background: null, over: null, art: { ...art('disc.png'), scale: 2.1 } }), (p) => light(p(0, 0)) < 160 && light(p(0, 60)) < 160);
     const far = shine(lamp(-700));
     const out = [102, 108, 114, 120, 126].map((dx) => light(far(dx, 0)));
-    expect(out[2]).toBeLessThan(150);
+    expect(out[1]).toBeLessThan(150);
     // Darkest beside the figure, and never lighter in its middle than toward its end.
     for (let i = 1; i < out.length; i++) expect(out[i]!).toBeGreaterThanOrEqual(out[i - 1]! - 2);
+  });
+
+  it('throws the shadow of a thin part on its ring and past it on the map', async () => {
+    // A blade that reaches over the ring to the right, 7 points wide on the map.
+    paint('blade.png', (context) => { context.fillStyle = '#00ff00'; context.fillRect(20, 126, 236, 5); });
+    paint('pale.png', (context) => { context.strokeStyle = '#ffffff'; context.lineWidth = 38; context.beginPath(); context.arc(128, 128, 109, 0, Math.PI * 2); context.stroke(); });
+    const ring = ownRing('pale.png', { opening: { x: 0, y: 0, radius: 0.7 } });
+    await view.token('blade', depthLook({ ring, background: WHITE, art: { ...art('blade.png'), scale: 1.4 } }), (pixel) => pixel(120, 0)[1] > pixel(120, 0)[0] + 60);
+    const lit = (level: TokenShadows): Pixels => { shadeTokens(view.tokens, level); return shine(lamp(0, -400)); };
+    const darkest = (pixel: Pixels, dx: number): number => Math.min(...Array.from({ length: 30 }, (_, i) => pixel(dx, 7 + i)).filter(([r, g]) => g < r + 20).map(light));
+    const [fine, coarse] = [lit('fine'), lit('coarse')];
+    // On the ring, by the ring's own brightness a little further along it, and on the white map.
+    expect(darkest(fine, 88)).toBeLessThan(light(fine(82, -34)) - 50);
+    expect(darkest(fine, 124)).toBeLessThan(225);
+    expect(darkest(coarse, 124)).toBeGreaterThan(darkest(fine, 124) + 12);
+  });
+
+  it('has one shadow of all lamps together unless each may have its own', async () => {
+    await view.token('one', depthLook({ over: null, background: WHITE, art: art('dot.png') }), discIn);
+    const both = (level: TokenShadows): Pixels => { shadeTokens(view.tokens, level); return shine(lamp(-260, 0, { key: 'a' }), lamp(260, 0, { key: 'b' })); };
+    const [fine, medium] = [both('fine'), both('medium')];
+    // Two lamps on either side: a shadow on each, or one right under the dot.
+    for (const dx of [-32, 32]) expect(light(fine(dx, 0))).toBeLessThan(light(medium(dx, 0)) - 25);
+    // The setting holds by day too, for whoever has no lighting.
+    lightTokens(view.tokens, null);
+    expect(light(view.at(400, 400)(14, 22))).toBeLessThan(230);
   });
 
   it('tells nothing of a lamp the light map does not show', async () => {
@@ -142,9 +170,9 @@ describe('a token in the light of lamps', () => {
     await view.token('box', depthLook({ ring, over: null, background: WHITE, art: { ...art('dots.png'), scale: 1 } }), (pixel) => isRed(pixel(0, -60)) && light(pixel(0, 0)) < 160 && light(pixel(56, 0)) < 160);
     const pixel = shine(lamp(0, -300));
     // Below each dot, away from the lamp.
-    expect(light(pixel(0, 15))).toBeLessThan(150);
-    expect(light(pixel(56, 15))).toBeLessThan(150);
-    expect(light(pixel(28, 15))).toBeGreaterThan(200);
+    expect(light(pixel(0, 13))).toBeLessThan(170);
+    expect(light(pixel(56, 13))).toBeLessThan(170);
+    expect(light(pixel(28, 13))).toBeGreaterThan(200);
   });
 
   it('throws the shadow of a figure that moves on the map too', () => {

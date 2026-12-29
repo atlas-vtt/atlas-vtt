@@ -2,7 +2,9 @@ import { Matrix, UniformGroup, type Container } from 'pixi.js';
 import type { FlickerSample } from '../../../lighting/lightFlicker';
 import { Reaches } from './lampReach';
 import { DAYLIGHT, LAMP_HEIGHT, LAMP_RISE, lightOn, MAX_LAMPS, type Lamp, type SceneLights, type TokenLight } from './lamps';
-import { lightingOver } from './sceneLights';
+import { lightingOver, shadowsOver } from './sceneLights';
+import { MAX_THROWN, thrownBy } from './thrownShadows';
+import type { TokenShadows } from '../../../../lighting/lightingQuality';
 
 const placed = new Matrix();
 
@@ -35,6 +37,11 @@ export class LampUniforms {
     /** From the token's middle in radii along the map, the height over it, and the share of the light. */
     uLamps: { value: new Float32Array(4 * MAX_LAMPS), type: 'vec4<f32>', size: MAX_LAMPS },
     uHues: { value: new Float32Array(4 * MAX_LAMPS), type: 'vec4<f32>', size: MAX_LAMPS },
+    /** The lights that throw shadows, placed like the lamps, 1 last for each there is; and what of each colour their shadows take. */
+    uThrown: { value: new Float32Array(4 * MAX_THROWN), type: 'vec4<f32>', size: MAX_THROWN },
+    uTakes: { value: new Float32Array(4 * MAX_THROWN), type: 'vec4<f32>', size: MAX_THROWN },
+    /** 1 where the art's shadow falls on its ring and past it too, 0 for on its background alone. */
+    uReaching: { value: 1, type: 'f32' },
   });
   private readonly reaches = new Reaches();
   private light: TokenLight = DAYLIGHT;
@@ -45,13 +52,18 @@ export class LampUniforms {
   private y = NaN;
   private reach = NaN;
 
+  private level: TokenShadows | null = null;
+
   constructor(private readonly radius: number) {}
 
   /** Reads the light on `view`, the token's own, for the picture about to be drawn. */
   follow(view: Container): void {
     const over = lightingOver(view);
+    const level = shadowsOver(view);
+    const redone = level !== this.level;
+    this.level = level;
     if (!over) {
-      if (this.lights) this.show(DAYLIGHT, null);
+      if (this.lights || redone) this.show(DAYLIGHT, null);
       this.lights = null;
       return;
     }
@@ -61,7 +73,7 @@ export class LampUniforms {
     const burn = picture.flames();
     const shown = picture.shownLights();
     const same = lights === this.lights && shown === this.shown && tx === this.x && ty === this.y && reach === this.reach;
-    if (same && (burn === this.flames || this.light.lamps.length === 0)) return;
+    if (same && !redone && (burn === this.flames || this.light.lamps.length === 0)) return;
     [this.lights, this.shown, this.x, this.y, this.reach] = [lights, shown, tx, ty, reach];
     const seen = shown ? { ...lights, lights: lights.lights.filter(({ key, darkness }) => darkness || shown.has(key)) } : lights;
     this.show(same ? this.light : lightOn(seen, { x: tx, y: ty }, reach, texel, this.reaches), burn);
@@ -71,10 +83,18 @@ export class LampUniforms {
     [this.light, this.flames] = [light, flames];
     const { uniforms } = this.group;
     uniforms.uSunShare = light.sun;
+    uniforms.uReaching = this.level === 'coarse' ? 0 : 1;
+    const places = light.lamps.map((lamp) => burning(lamp, lamp.key === null ? undefined : flames?.get(lamp.key)));
     for (let i = 0; i < MAX_LAMPS; i++) {
       const lamp = light.lamps[i];
-      uniforms.uLamps.set(lamp ? [...burning(lamp, lamp.key === null ? undefined : flames?.get(lamp.key)), lamp.share] : [0, 0, LAMP_HEIGHT, 0], i * 4);
+      uniforms.uLamps.set(lamp ? [...places[i]!, lamp.share] : [0, 0, LAMP_HEIGHT, 0], i * 4);
       if (lamp) uniforms.uHues.set(lamp.colour, i * 4);
+    }
+    const thrown = thrownBy(light, places, this.level ?? 'fine');
+    for (let i = 0; i < MAX_THROWN; i++) {
+      const shadow = thrown[i];
+      uniforms.uThrown.set(shadow ? [shadow.x, shadow.y, shadow.height, 1] : [0, 0, 1, 0], i * 4);
+      if (shadow) uniforms.uTakes.set(shadow.takes, i * 4);
     }
     this.group.update();
   }

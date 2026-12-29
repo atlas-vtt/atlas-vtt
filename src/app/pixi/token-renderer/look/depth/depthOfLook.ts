@@ -48,7 +48,7 @@ function partsOf(layout: LookLayout, at: PartInputs, moves: boolean): DepthParts
   const half = box ? box.width / 2 : 0;
   const ring = look.ring && ringTexture && box
     ? {
-      texture: ringTexture, box, tint: at.tint, clear: look.ring.builtIn,
+      texture: ringTexture, still: at.ringPicture?.texture ?? ringTexture, box, tint: at.tint, clear: look.ring.builtIn,
       rim: { x: box.x + half * (1 + look.ring.opening.x), y: box.y + box.height / 2 + half * look.ring.opening.y, radius: half * look.ring.opening.radius, meets: (half * look.ring.opening.radius) / Math.max(1, at.ringScale) },
     }
     : null;

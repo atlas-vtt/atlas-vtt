@@ -34,7 +34,7 @@ import { levelExploredMask, viewedLevelId } from '../../levels/sceneLevels';
 import { MOTION_SLOW_MS, prefersReducedMotion } from '../../utils/motion';
 import { frameTime } from '../utils/animationFrames';
 import { cameraBox, grownBox } from '../utils/shownView';
-import { lightTokens } from '../token-renderer/look/depth/sceneLights';
+import { lightTokens, shadeTokens } from '../token-renderer/look/depth/sceneLights';
 
 /**
  * Flicker is looked at in the GM's view grown by half its size on every side, as liquids are
@@ -174,6 +174,7 @@ export class LightingRenderer implements SceneLightingView {
   constructor(private readonly deps: LightingRendererDeps) {
     const { renderer } = deps.app;
     this.quality = deps.quality?.current() ?? DEFAULT_LIGHTING_QUALITY;
+    shadeTokens(deps.viewport, this.quality.tokenShadows);
     this.engine = new LightingEngine(renderer, this.quality, { paced: true });
     this.attempt = new AttemptProgress(renderer, deps.attempt);
     this.layer = this.engine.layer;
@@ -283,6 +284,7 @@ export class LightingRenderer implements SceneLightingView {
     const quality = this.deps.quality?.current() ?? DEFAULT_LIGHTING_QUALITY;
     if (quality === this.quality) return;
     this.quality = quality;
+    shadeTokens(this.deps.viewport, quality.tokenShadows);
     this.run(() => {
       this.engine.setQuality(quality);
       // The levels below are lit a tier lower than the view: built anew at the new one.

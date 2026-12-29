@@ -38,6 +38,8 @@ export const graphics: Translation = {
   'graphics.flamesHint': 'Wie lebhaft Flammen flackern. Niedrig schont die Grafik.',
   'graphics.shadows': 'Schattenqualität',
   'graphics.shadowsHint': 'Weichheit der Schattenkanten. Niedriger ist schneller.',
+  'graphics.tokenShadows': 'Token-Schatten',
+  'graphics.tokenShadowsHint': 'Schatten von 3D-Tokens, bei Hoch einer für jedes Licht. Niedriger ist schneller.',
   'graphics.liquids': 'Wasser und Lava',
   'graphics.liquidsHint': 'Wie flüssig sich Wasser und Lava bewegen. Niedriger ist schneller.',
   'graphics.litMap': 'Auflösung der beleuchteten Karte',
