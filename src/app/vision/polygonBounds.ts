@@ -1,6 +1,5 @@
 import type { Point } from '../types/visionTypes';
 import type { LightReach } from './sight';
-import type { Polygon } from './visibility';
 
 /** An axis-aligned box, in world pixels. */
 export interface Box {
@@ -11,7 +10,7 @@ export interface Box {
 }
 
 const EMPTY: Box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
-const polygonBoxes = new WeakMap<Polygon, Box>();
+const polygonBoxes = new WeakMap<readonly Point[], Box>();
 const reachBoxes = new WeakMap<LightReach, Box>();
 
 function grow(box: Box, other: Box): Box {
@@ -19,7 +18,7 @@ function grow(box: Box, other: Box): Box {
 }
 
 /** The box around `polygon`, worked out once per polygon (polygons are never changed in place). */
-export function polygonBox(polygon: Polygon): Box {
+export function polygonBox(polygon: readonly Point[]): Box {
   let box = polygonBoxes.get(polygon);
   if (!box) {
     box = { ...EMPTY };
@@ -35,7 +34,7 @@ export function polygonBox(polygon: Polygon): Box {
 }
 
 /** Notes `box` as the box around `polygon`, worked out where its points were made (the same as `polygonBox` would make). */
-export function knownPolygonBox(polygon: Polygon, box: Box): void {
+export function knownPolygonBox(polygon: readonly Point[], box: Box): void {
   polygonBoxes.set(polygon, box);
 }
 

@@ -4,8 +4,10 @@ import type { Point } from '../../../../types/visionTypes';
 import type { WallSegment } from '../../../../types/wallTypes';
 import { lightLineClear } from '../../../../lighting/lightLineClear';
 import { lerp } from '../../../../utils/math';
+import { inBox, polygonBox } from '../../../../vision/polygonBounds';
+import { pointInPolygon } from '../../../../vision/visibility';
 import type { EngineLight, EngineZone } from '../../../lighting/engine/types';
-import { EDGE, eased, outlineFrom, Reaches } from './lampReach';
+import { EDGE, eased, nearestOutlineWithin, outlineDistanceWithin, Reaches } from './lampReach';
 
 /** The way light falls on a token where no light of the scene says otherwise: from the top left of the map. */
 export const SUN_FALL = [0.6, 0.8] as const;
@@ -54,10 +56,11 @@ export const DAYLIGHT: TokenLight = Object.freeze({ sun: 1, lamps: [] });
 
 /** What a magical darkness leaves at `at`: nothing where it covers the token's middle, all a little outside. */
 function leftBy(darkness: EngineLight, at: Point, radius: number): number {
+  const edge = EDGE * radius;
   const away = Math.hypot(at.x - darkness.x, at.y - darkness.y) - darkness.dim;
-  if (!darkness.area || darkness.area.length < 3) return eased(away / (EDGE * radius));
-  const { distance, inside } = outlineFrom(at, darkness.area);
-  return inside ? 0 : eased(Math.max(distance, away) / (EDGE * radius));
+  if (!darkness.area || darkness.area.length < 3) return eased(away / edge);
+  if (inBox(at, polygonBox(darkness.area)) && pointInPolygon(at, darkness.area)) return 0;
+  return eased(Math.max(outlineDistanceWithin(at, darkness.area, edge), away) / edge);
 }
 
 const luminance = ([r, g, b]: readonly [number, number, number]): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -71,10 +74,22 @@ function hue([r, g, b]: readonly [number, number, number]): [number, number, num
 /** The light that is at `at` without any lamp: the scene's, and in a zone its own, over the soft edge it has outside where no wall is. */
 function ambientOn({ ambient, ambientColor = DEFAULT_AMBIENT_COLOR, zones = [], walls = [] }: SceneLights, at: Point, radius: number): number {
   let level = luminance(linearColor(ambientColor, ambient));
-  for (const zone of zones) {
-    const { distance, inside, point } = outlineFrom(at, zone.polygon);
-    const share = inside ? 1 : 1 - eased(distance / Math.max(zone.soft, EDGE * radius));
-    if (share > 0 && (inside || lightLineClear(walls, at, point))) level = lerp(level, luminance(linearColor(zone.ambientColor ?? ambientColor, zone.ambient)), share);
+  const edge = EDGE * radius;
+  for (let i = 0; i < zones.length; i++) {
+    const zone = zones[i]!;
+    const margin = Math.max(zone.soft, edge);
+    const box = polygonBox(zone.polygon);
+    if (box.minX - at.x >= margin || at.x - box.maxX >= margin || box.minY - at.y >= margin || at.y - box.maxY >= margin) continue;
+    if (inBox(at, box) && pointInPolygon(at, zone.polygon)) {
+      level = lerp(level, luminance(linearColor(zone.ambientColor ?? ambientColor, zone.ambient)), 1);
+      continue;
+    }
+    const nearest = nearestOutlineWithin(at, zone.polygon, margin);
+    if (!nearest) continue;
+    const share = 1 - eased(nearest.distance / margin);
+    if (share > 0 && lightLineClear(walls, at, nearest.point)) {
+      level = lerp(level, luminance(linearColor(zone.ambientColor ?? ambientColor, zone.ambient)), share);
+    }
   }
   return level;
 }

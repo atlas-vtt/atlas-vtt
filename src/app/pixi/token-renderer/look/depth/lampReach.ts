@@ -2,6 +2,7 @@ import { lightGiven } from '../../../../lighting/lightGiven';
 import type { Point } from '../../../../types/visionTypes';
 import { clamp, lerp } from '../../../../utils/math';
 import { inBox, polygonBox } from '../../../../vision/polygonBounds';
+import { pointInPolygon } from '../../../../vision/visibility';
 import { sameLight } from '../../../lighting/engine/SceneMaps';
 import type { EngineLight } from '../../../lighting/engine/types';
 
@@ -15,17 +16,90 @@ export const eased = (value: number): number => {
 
 /** The point of `outline` nearest to `p`, how far it is, and whether `p` lies inside. */
 export function outlineFrom(p: Point, outline: readonly Point[]): { point: Point; distance: number; inside: boolean } {
-  let [x, y, distance, inside] = [p.x, p.y, Infinity, false];
+  const px = p.x;
+  const py = p.y;
+  let x = px;
+  let y = py;
+  let distance = Infinity;
+  let inside = false;
   for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
-    const [a, b] = [outline[j]!, outline[i]!];
-    const [dx, dy] = [b.x - a.x, b.y - a.y];
-    const along = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-    const [nx, ny] = [a.x + dx * along, a.y + dy * along];
-    const away = Math.hypot(nx - p.x, ny - p.y);
-    if (away < distance) [x, y, distance] = [nx, ny, away];
-    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+    const a = outline[j]!;
+    const b = outline[i]!;
+    const ax = a.x, ay = a.y, bx = b.x, by = b.y;
+    if ((ay > py) !== (by > py) && px < ((bx - ax) * (py - ay)) / (by - ay) + ax) inside = !inside;
+    if (distance < Infinity) {
+      if ((ax < bx ? ax : bx) - px >= distance) continue;
+      if (px - (ax > bx ? ax : bx) >= distance) continue;
+      if ((ay < by ? ay : by) - py >= distance) continue;
+      if (py - (ay > by ? ay : by) >= distance) continue;
+    }
+    const dx = bx - ax;
+    const dy = by - ay;
+    const along = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    const nx = ax + dx * along;
+    const ny = ay + dy * along;
+    const away = Math.hypot(nx - px, ny - py);
+    if (away < distance) {
+      x = nx;
+      y = ny;
+      distance = away;
+    }
   }
   return { point: { x, y }, distance, inside };
+}
+
+/** Distance from `p` to the nearest point of `outline`, or `limit` when every edge lies at least `limit` away. */
+export function outlineDistanceWithin(p: Point, outline: readonly Point[], limit: number): number {
+  const px = p.x;
+  const py = p.y;
+  let distance = limit;
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    const a = outline[j]!;
+    const b = outline[i]!;
+    const ax = a.x, ay = a.y, bx = b.x, by = b.y;
+    if ((ax < bx ? ax : bx) - px >= distance) continue;
+    if (px - (ax > bx ? ax : bx) >= distance) continue;
+    if ((ay < by ? ay : by) - py >= distance) continue;
+    if (py - (ay > by ? ay : by) >= distance) continue;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const along = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    const away = Math.hypot(ax + dx * along - px, ay + dy * along - py);
+    if (away < distance) distance = away;
+  }
+  return distance;
+}
+
+/** Nearest point of `outline` strictly closer than `limit` to `p`, or null when every edge lies at least `limit` away. */
+export function nearestOutlineWithin(p: Point, outline: readonly Point[], limit: number): { point: Point; distance: number } | null {
+  const px = p.x;
+  const py = p.y;
+  let distance = limit;
+  let x = px;
+  let y = py;
+  let found = false;
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    const a = outline[j]!;
+    const b = outline[i]!;
+    const ax = a.x, ay = a.y, bx = b.x, by = b.y;
+    if ((ax < bx ? ax : bx) - px >= distance) continue;
+    if (px - (ax > bx ? ax : bx) >= distance) continue;
+    if ((ay < by ? ay : by) - py >= distance) continue;
+    if (py - (ay > by ? ay : by) >= distance) continue;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const along = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    const nx = ax + dx * along;
+    const ny = ay + dy * along;
+    const away = Math.hypot(nx - px, ny - py);
+    if (away < distance) {
+      x = nx;
+      y = ny;
+      distance = away;
+      found = true;
+    }
+  }
+  return found ? { point: { x, y }, distance } : null;
 }
 
 /** A light as it reaches a token. */
@@ -44,31 +118,45 @@ export interface Reach {
  * is. A part comes in with how far the token is past the wall that hides it.
  */
 function shoreOver(parts: NonNullable<EngineLight['parts']>, at: Point, radius: number): { from: Point; share: number } {
-  let [x, y, seen, all] = [0, 0, 0, 0];
-  for (const { origin, polygon } of parts) {
-    const weight = 1 / ((origin.x - at.x) ** 2 + (origin.y - at.y) ** 2 + (EDGE * radius) ** 2) ** 2;
+  let x = 0, y = 0, seen = 0, all = 0;
+  const edge = EDGE * radius;
+  const edgeSq = edge * edge;
+  const px = at.x;
+  const py = at.y;
+  for (let i = 0; i < parts.length; i++) {
+    const { origin, polygon } = parts[i]!;
+    const ox = origin.x - px;
+    const oy = origin.y - py;
+    const denom = ox * ox + oy * oy + edgeSq;
+    const weight = 1 / (denom * denom);
     all += weight;
-    if (!inBox(at, polygonBox(polygon))) continue;
-    const { inside, distance } = outlineFrom(at, polygon);
-    if (!inside) continue;
-    const counted = weight * eased(distance / (EDGE * radius));
-    [x, y, seen] = [x + origin.x * counted, y + origin.y * counted, seen + counted];
+    if (!inBox(at, polygonBox(polygon)) || !pointInPolygon(at, polygon)) continue;
+    const counted = weight * eased(outlineDistanceWithin(at, polygon, edge) / edge);
+    x += origin.x * counted;
+    y += origin.y * counted;
+    seen += counted;
   }
   return seen > 0 ? { from: { x: x / seen, y: y / seen }, share: seen / all } : { from: at, share: 0 };
 }
 
 /** How `light` reaches a token of `radius` at `at`, drawn on a light map of `texel` world pixels; null where it does not reach the token's middle. */
 export function reachOn(light: EngineLight, at: Point, radius: number, texel: number): Reach | null {
-  const away = Math.hypot(at.x - light.x, at.y - light.y);
+  const dx = at.x - light.x;
+  const dy = at.y - light.y;
+  if (!light.surface && light.dim > 0 && (Math.abs(dx) >= light.dim || Math.abs(dy) >= light.dim)) return null;
+  const away = light.surface ? 0 : Math.hypot(dx, dy);
   if (!light.surface && away >= light.dim) return null;
   const given = lightGiven(light, at, texel);
   if (given <= 0) return null;
-  if (!light.surface) return { given, within: eased((light.area && light.area.length > 2 ? outlineFrom(at, light.area).distance : light.dim - away) / (EDGE * radius)), from: light };
-  const shore = outlineFrom(at, light.surface);
-  if (!light.parts || shore.inside) return { given, within: 1, from: at };
+  const edge = EDGE * radius;
+  if (!light.surface) {
+    const distance = light.area && light.area.length > 2 ? outlineDistanceWithin(at, light.area, edge) : light.dim - away;
+    return { given, within: eased(distance / edge), from: light };
+  }
+  if (!light.parts || (inBox(at, polygonBox(light.surface)) && pointInPolygon(at, light.surface))) return { given, within: 1, from: at };
   const { from, share } = shoreOver(light.parts, at, radius);
   // On the shore it shines from below the token already, as it does further in.
-  const off = eased(shore.distance / (2 * EDGE * radius));
+  const off = eased(outlineDistanceWithin(at, light.surface, 2 * edge) / (2 * edge));
   return { given, within: Math.min(1, 2 * share), from: { x: lerp(at.x, from.x, off), y: lerp(at.y, from.y, off) } };
 }
 
