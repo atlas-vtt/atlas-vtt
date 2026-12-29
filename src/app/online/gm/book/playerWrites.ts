@@ -1,4 +1,4 @@
-import { isPartyMoveType, lastWriteOf, withWrite, writeStamp, type GmMessage, type TakenOutcome, type WriteStamp } from '../../protocol/index.ts';
+import { isPartyMoveType, lastWriteOf, withWrite, writeStamp, type GmMessage, type StampedEdit, type TakenOutcome, type WriteStamp } from '../../protocol/index.ts';
 import type { BookShelf } from './BookShelf.ts';
 import { ownBookOf } from './playerWritings.ts';
 
@@ -6,6 +6,8 @@ type Body = Record<string, unknown>;
 
 export interface PlayerWritesPorts {
   send(body: GmMessage, to: string): void;
+  /** The name the connected page writes by in the list. */
+  list(player: string): string | undefined;
   /** Whether the player is within their rate; counts the write. */
   take(player: string): boolean;
   /** Writes it; `done` hears what became of it, at once or later. `mayWrite`: whether the player may write now, where that is known. */
@@ -35,9 +37,10 @@ export class PlayerWrites {
 
   receive(from: string, body: Body): void {
     const stamp = writeStamp(body);
-    if (!this.ports.take(from)) return this.tell(from, stamp, stamp === null ? 'refused' : 'later');
-    if (this.early === null) this.write(from, body, (outcome) => this.tell(from, stamp, outcome));
-    else this.early.push({ from, body });
+    if (this.ports.take(from)) {
+      if (this.early === null) this.write(from, body);
+      else this.early.push({ from, body });
+    } else this.tell(from, stamp, stamp === null ? 'refused' : 'later');
   }
 
   /** Whether writes wait for the first pass. */
@@ -55,25 +58,24 @@ export class PlayerWrites {
   ready(isKnown: (player: string) => boolean): void {
     const early = this.early ?? [];
     this.early = null;
-    for (const { from, body } of early) this.write(from, body, (outcome) => this.tell(from, writeStamp(body), outcome), isKnown(from));
+    for (const { from, body } of early) this.write(from, body, isKnown(from));
     for (const run of this.whenRead.splice(0)) run();
   }
 
-  /**
-   * A write that waited on the server for `from`, a player of the campaign at the table or not: made at once as one of
-   * theirs over the socket would be, and `done` hears what became of it, never their page. One the same device has under way is made later.
-   */
-  waiting(from: string, body: Body, done: (outcome: TakenOutcome) => void): void {
-    if (isPartyMoveType(body.t) || body.t === 'book-party-add' || body.t === 'book-rest') return done('refused');
+  /** The page hears the answer before the bag, sheet or statblock that holds the change. */
+  waiting(from: string, edit: StampedEdit, done: (outcome: TakenOutcome) => void): void {
     if (!this.shelf.keeps(ownBookOf(from))) return done('later');
-    this.write(from, body, (outcome) => {
-      done(outcome);
-      if (outcome === 'refused' || outcome === 'both') this.ports.owe(from);
-    }, true, true);
+    this.write(from, edit, true, done);
   }
 
-  private write(from: string, body: Body, told: (outcome: TakenOutcome) => void, mayWrite?: boolean, waited = false): void {
+  private write(from: string, body: Body, mayWrite?: boolean, waited?: (outcome: TakenOutcome) => void): void {
     const stamp = writeStamp(body);
+    const told = (outcome: TakenOutcome): void => {
+      if (!waited || outcome !== 'later') this.tell(from, stamp, outcome);
+      // A page knows only its own list writes. The character is updated just after the answer.
+      if (waited && outcome === 'taken' && stamp?.by !== this.ports.list(from)) queueMicrotask(() => this.ports.owe(from));
+      waited?.(outcome);
+    };
     const device = `${from} ${stamp?.by}`;
     if (stamp !== null) {
       const [, last = 0, became = 'taken'] = lastWriteOf(this.shelf.of(ownBookOf(from)).taken ?? [], stamp.by) ?? [];
@@ -95,6 +97,7 @@ export class PlayerWrites {
       told(outcome);
     };
     try {
+      if (waited && (isPartyMoveType(body.t) || body.t === 'book-party-add' || body.t === 'book-rest')) return done('refused');
       this.ports.write(from, body, done, mayWrite);
     } catch (error) {
       // Its page would wait for an answer, and everything after it with it.

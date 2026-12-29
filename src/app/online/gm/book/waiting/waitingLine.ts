@@ -1,0 +1,122 @@
+import type { HandedWrite, StampName, WriteOutcome } from '../../../protocol/index.ts';
+import type { BookAnswer } from '../../savedBooks/bookRoutes.ts';
+import { BOOK_WRITE_MS } from '../campaignBookSource.ts';
+import type { WaitingEditsPorts } from './WaitingEdits.ts';
+
+const stamp = ({ by, n }: StampName): string => `${by}:${n}`;
+
+/** One player's writes. Only a failure waits for settlement before the next write, since the book remembers one outcome per device. */
+export class WaitingLine {
+  last = 0;
+  private readonly failed = new Set<string>();
+  private readonly queue: HandedWrite[] = [];
+  private readonly pending: { seq: number; outcome: WriteOutcome }[] = [];
+  private writing = false;
+  private retry: number | null = null;
+  private save: number | null = null;
+  private settling: Promise<void> | null = null;
+  private state: 'on' | 'ending' | 'over' = 'on';
+
+  constructor(private readonly ports: WaitingEditsPorts, private readonly player: string, private readonly answered: (got: BookAnswer) => void) {}
+
+  add(writes: readonly HandedWrite[], last: number): void {
+    const next = writes.filter(({ seq }) => seq > this.last);
+    this.last = Math.max(last, this.last);
+    if (!next.length) return;
+    this.queue.push(...next);
+    this.make();
+  }
+
+  unwritten(): boolean {
+    return this.writing || this.pending.length > 0;
+  }
+
+  end(): Promise<void> | undefined {
+    this.state = 'ending';
+    this.cancelTimers();
+    if (!this.pending.length) return undefined;
+    return this.settling?.then(() => this.flush()) ?? this.flush();
+  }
+
+  stop(): void {
+    this.state = 'over';
+    this.cancelTimers();
+  }
+
+  private cancelTimers(): void {
+    if (this.retry !== null) this.ports.clearTimer(this.retry);
+    if (this.save !== null) this.ports.clearTimer(this.save);
+    this.retry = this.save = null;
+  }
+
+  private blocked(): boolean {
+    return (this.pending.at(-1)?.outcome ?? 'taken') !== 'taken';
+  }
+
+  private make(): void {
+    if (this.state !== 'on' || this.writing || this.retry !== null || this.blocked() || !this.ports.isPlayer(this.player)) return;
+    const write = this.queue[0];
+    if (!write) return;
+    // The relay settles these with the first failure, including any still on their way here.
+    if (write.needs?.some((need) => this.failed.has(stamp(need)))) {
+      this.failed.add(stamp(write.edit));
+      this.next();
+      return;
+    }
+    this.writing = true;
+    this.ports.write(this.player, write.edit, (outcome) => {
+      if (this.state !== 'on' || !this.ports.isPlayer(this.player)) return;
+      this.writing = false;
+      if (outcome === 'later') {
+        this.retry = this.ports.setTimer(() => {
+          this.retry = null;
+          this.make();
+        }, BOOK_WRITE_MS);
+        return;
+      }
+      this.pending.push({ seq: write.seq, outcome });
+      if (outcome !== 'taken') {
+        this.failed.add(stamp(write.edit));
+        void this.flush();
+      } else this.schedule();
+      this.next();
+    });
+  }
+
+  private next(): void {
+    this.queue.shift();
+    // BookWriter finishes updating the character after answering the page.
+    queueMicrotask(() => this.make());
+  }
+
+  private schedule(): void {
+    if (this.save === null && this.state === 'on') this.save = this.ports.setTimer(() => void this.flush(), BOOK_WRITE_MS);
+  }
+
+  private flush(): Promise<void> {
+    if (this.save !== null) this.ports.clearTimer(this.save);
+    this.save = null;
+    if (this.settling) return this.settling;
+    if (this.state === 'over' || !this.pending.length || !this.ports.isPlayer(this.player)) return Promise.resolve();
+    this.settling = this.settle(this.pending.slice()).finally(() => {
+      this.settling = null;
+      if (this.state !== 'on') return;
+      if (this.pending.length) this.schedule();
+      this.make();
+    });
+    return this.settling;
+  }
+
+  private async settle(batch: readonly { seq: number; outcome: WriteOutcome }[]): Promise<void> {
+    try {
+      await this.ports.written();
+    } catch {
+      return;
+    }
+    if (this.state === 'over' || !this.ports.isPlayer(this.player)) return;
+    const got = await this.ports.settle(this.player, batch);
+    if (got === 'later') return;
+    if (got === 'taken') this.pending.splice(0, batch.length);
+    this.answered(got);
+  }
+}

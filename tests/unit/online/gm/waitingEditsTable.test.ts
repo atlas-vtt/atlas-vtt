@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requests } from '../../../mocks/obsidian';
-import { lastWriteOf, sheetBase, writeBase, type WaitingWrite } from '../../../../src/app/online/protocol/index.ts';
+import { lastWriteOf, sheetBase, writeBase, type HandedWrite } from '../../../../src/app/online/protocol/index.ts';
 import { REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { BookShelf, type BookSource } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { characterSign } from '../../../../src/app/online/gm/book/bookSheet.ts';
@@ -15,7 +15,7 @@ import { ANA, BEN, MIRA, openTable, writable, type OpenTable } from './bookTable
 import { advanceSettled as advance } from './settled.ts';
 import { StatblockNotes } from './statblockNotes.ts';
 import { filedBooks, WaitingRelay } from './waitingRelay.ts';
-import { ALL_ONCE, ANA_DEVICE, BEN_DEVICE, BEN_ID, BEN_WRITES, counted, filedAtStart, HEROES, MIRA_BOOK, MIRA_PATH, NOTE, OUTCOMES, OWNERS, PLAYERS, PLOT, TEMPLATE } from './waitingHarness.ts';
+import { ALL_ONCE, ANA_DEVICE, BEN_DEVICE, BEN_SEQ, BEN_WRITES, counted, filedAtStart, HEROES, MIRA_BOOK, MIRA_PATH, NOTE, OUTCOMES, OWNERS, PLAYERS, PLOT, TEMPLATE } from './waitingHarness.ts';
 
 vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
   GmMarks: class {
@@ -31,7 +31,7 @@ vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
 vi.mock('../../../../src/app/online/gm/atlasLighting.ts', async (original) => ({ ...(await original<typeof import('../../../../src/app/online/gm/atlasLighting.ts')>()), accentColour: () => '#112233' }));
 
 /** A note of Ana's own, numbered on her device as `n`. */
-const anaNote = (n: number, by = ANA_DEVICE): WaitingWrite['edit'] => ({ t: 'book-note', note: { id: n.toString(16).padStart(24, 'a'), title: `Note ${n}`, body: '' }, by, n });
+const anaNote = (n: number, by = ANA_DEVICE): HandedWrite['edit'] => ({ t: 'book-note', note: { id: n.toString(16).padStart(24, 'a'), title: `Note ${n}`, body: '' }, by, n });
 const notesOf = (book: StoredBook | undefined): string[] => (book?.notes ?? []).map(({ title }) => title);
 
 describe('what players changed in their saved books while no table was open, as the GM\'s Atlas collects it', () => {
@@ -115,8 +115,8 @@ describe('what players changed in their saved books while no table was open, as 
     expect(counted(disk, notes.text(MIRA_PATH), hp(opened))).toEqual(ALL_ONCE);
     expect(relay.settledOf(BEN)).toEqual(OUTCOMES);
     expect(relay.waits()).toBe(false);
-    const [refused, both] = [BEN_ID['gone item'] ?? 0, BEN_ID['hidden value'] ?? 0];
-    expect(relay.asked).toEqual(['collect', `settle ${BEN} ${BEN_WRITES.slice(0, refused).map(({ id }) => `${id}:${OUTCOMES[id]}`).join(' ')}`, `settle ${BEN} ${both}:both`]);
+    const [refused, both] = [BEN_SEQ['gone item'] ?? 0, BEN_SEQ['hidden value'] ?? 0];
+    expect(relay.asked).toEqual(['collect', `settle ${BEN} ${BEN_WRITES.slice(0, refused).map(({ seq }) => `${seq}:${OUTCOMES[seq]}`).join(' ')}`, `settle ${BEN} ${both}:both`]);
     expect(onDisk).toEqual([true, true]);
     // Ana hears of the note Ben shared with everyone, as from a page at the table, and of nothing else of his
     expect(JSON.stringify(opened.pages.of(ANA).all('book-shared'))).toContain('Goblins under the wheel');
@@ -131,8 +131,8 @@ describe('what players changed in their saved books while no table was open, as 
       { t: 'book-party-take', items: [item], count: 1 },
       { t: 'book-party-give', items: [item], count: 1 },
     ];
-    relay.put(BEN, moves.map((move, i) => ({ id: i + 1, edit: { ...move, by: BEN_DEVICE, n: i + 1 } })));
-    relay.put(BEN, [{ id: 5, edit: anaNote(5, BEN_DEVICE) }]);
+    relay.put(BEN, moves.map((move, i) => ({ seq: i + 1, edit: { ...move, by: BEN_DEVICE, n: i + 1 } })));
+    relay.put(BEN, [{ seq: 5, edit: anaNote(5, BEN_DEVICE) }]);
     await open();
     expect(disk.get(MIRA_BOOK)?.purse).toEqual([{ name: 'Gold', amount: 10 }]);
     expect(disk.get(PARTY_BOOK)).toBeUndefined();
@@ -142,14 +142,14 @@ describe('what players changed in their saved books while no table was open, as 
 
   it('writes nothing over what the GM changed since, and answers both', async () => {
     notes.put(MIRA_PATH, TEMPLATE, NOTE.replace('speed: 30 ft.', 'speed: 35 ft.'));
-    relay.put(BEN, BEN_WRITES.filter(({ id }) => id === BEN_ID.value));
+    relay.put(BEN, BEN_WRITES.filter(({ seq }) => seq === BEN_SEQ.value));
     await open();
-    expect(relay.settledOf(BEN)).toEqual({ [BEN_ID.value ?? 0]: 'both' });
+    expect(relay.settledOf(BEN)).toEqual({ [BEN_SEQ.value ?? 0]: 'both' });
     expect(notes.text(MIRA_PATH)).toContain('speed: 35 ft.');
   });
 
   it('tells nothing of a value hidden from the player, whatever their guess', async () => {
-    const guess = (id: number, was: string): WaitingWrite => ({ id, edit: { t: 'book-field', key: 'plot', base: sheetBase(was), value: 'Nobody.', on: writeBase(characterSign(MIRA_BOOK), sheetBase(was)), by: BEN_DEVICE, n: id } });
+    const guess = (id: number, was: string): HandedWrite => ({ seq: id, edit: { t: 'book-field', key: 'plot', base: sheetBase(was), value: 'Nobody.', on: writeBase(characterSign(MIRA_BOOK), sheetBase(was)), by: BEN_DEVICE, n: id } });
     relay.put(BEN, [guess(1, PLOT), guess(2, 'Something else.')]);
     await open();
     expect(relay.settledOf(BEN)).toEqual({ 1: 'both', 2: 'both' });
@@ -157,52 +157,38 @@ describe('what players changed in their saved books while no table was open, as 
   });
 
   it('keeps nobody at the table waiting while it collects, and makes what waited as well', async () => {
-    relay.put(ANA, [{ id: 1, edit: anaNote(1) }, { id: 2, edit: anaNote(2) }]);
+    relay.put(ANA, [{ seq: 1, edit: anaNote(1) }, { seq: 2, edit: anaNote(2) }]);
     const opened = await open(true);
     opened.from(ANA, anaNote(3, 'c0c0c0c0'));
     await advance(1_000);
     expect(answered(opened, ANA)).toEqual([['c0c0c0c0', 3, 'taken']]);
     releaseCollect();
-    await advance(1_000);
+    await advance(3_000);
     expect(notesOf(source.read(ownBookOf(ANA))).sort()).toEqual(['Note 1', 'Note 2', 'Note 3']);
     expect(relay.settledOf(ANA)).toEqual({ 1: 'taken', 2: 'taken' });
   });
 
   it('does not make a write that needs one that was not made, nor any that needs that', async () => {
     notes.put(MIRA_PATH, TEMPLATE, NOTE.replace('speed: 30 ft.', 'speed: 35 ft.'));
-    const value = BEN_WRITES.find(({ id }) => id === BEN_ID.value)!;
-    const after = (id: number, needs: number[]): WaitingWrite => ({ id, edit: { ...anaNote(id, BEN_DEVICE), n: id }, ...(needs.length > 0 && { needs }) });
-    relay.put(BEN, [value, after(101, [value.id]), after(102, [101]), after(103, [])]);
+    const value = BEN_WRITES.find(({ seq }) => seq === BEN_SEQ.value)!;
+    const after = (id: number, needs: number[]): HandedWrite => ({ seq: id, edit: { ...anaNote(id, BEN_DEVICE), n: id }, needs: needs.map((n) => ({ by: BEN_DEVICE, n })) });
+    relay.put(BEN, [value, after(101, [value.seq]), after(102, [101]), after(103, [])]);
     await open();
-    expect(relay.settledOf(BEN)).toEqual({ [value.id]: 'both', 101: 'both', 102: 'both', 103: 'taken' });
+    expect(relay.settledOf(BEN)).toEqual({ [value.seq]: 'both', 101: 'both', 102: 'both', 103: 'taken' });
     expect(notesOf(source.read(ownBookOf(BEN)))).toEqual(['Note 103']);
   });
 
-  it('tells the relay a number with a settling that every book holding it has, and sends a player at the table such a book once', async () => {
-    relay.put(ANA, [{ id: 4, edit: anaNote(1) }, { id: 9, edit: anaNote(2) }]);
+  it('answers the page for each collected write and follows them with a book that holds both', async () => {
+    relay.put(ANA, [{ seq: 4, edit: anaNote(1) }, { seq: 9, edit: anaNote(2) }]);
     const opened = await open();
-    const [at = 0, ...others] = new Set(relay.players.get(ANA)!.settled.map((settled) => settled.at));
-    expect(others).toEqual([]);
-    const books = opened.pages.of(ANA).all('book');
-    expect(books.at(-1)).toMatchObject({ book: { notes: [{ title: 'Note 1' }, { title: 'Note 2' }] } });
-    expect(books.filter((book) => (book.at ?? 0) > at)).toHaveLength(1);
-    expect(books.filter((book) => (book.at ?? 0) <= at).every(({ book }) => book.notes.length === 0)).toBe(true);
-  });
-
-  it('goes on above the number the relay was told before, from an Atlas whose clock was ahead', async () => {
-    const ahead = Date.now() + 3_600_000;
-    relay.put(ANA, []);
-    relay.players.get(ANA)!.at = ahead;
-    const opened = await open();
-    expect(opened.pages.of(ANA).all('book').at(-1)?.at).toBeGreaterThan(ahead);
-    opened.from(ANA, anaNote(1));
-    await advance(1_000);
-    expect(opened.pages.of(ANA).all('book-taken').at(-1)?.at).toBeGreaterThan(ahead + 1);
+    const page = opened.pages.of(ANA);
+    expect(answered(opened, ANA)).toEqual([[ANA_DEVICE, 1, 'taken'], [ANA_DEVICE, 2, 'taken']]);
+    expect(page.last('book')).toMatchObject({ book: { notes: [{ title: 'Note 1' }, { title: 'Note 2' }] }, taken: [[ANA_DEVICE, 2, 'taken']] });
   });
 
   it('collects again while the relay says there is more, a player at a time', async () => {
     relay.perCollect = 1;
-    relay.put(ANA, [{ id: 1, edit: anaNote(1) }]);
+    relay.put(ANA, [{ seq: 1, edit: anaNote(1) }]);
     relay.put(BEN, BEN_WRITES);
     const opened = await open();
     expect(relay.asked.filter((asked) => asked === 'collect')).toHaveLength(2);
@@ -217,7 +203,7 @@ describe('what players changed in their saved books while no table was open, as 
     opened.relay.outbox.waitingEdits();
     opened.relay.outbox.waitingEdits();
     relay.put(BEN, BEN_WRITES.slice(1, 2));
-    await advance(1_000);
+    await advance(3_000);
     expect(relay.asked.slice(before).filter((asked) => asked === 'collect')).toHaveLength(2);
     expect(relay.settledOf(BEN)).toEqual({ 1: 'taken', 2: 'taken' });
   });
@@ -250,7 +236,9 @@ describe('what players changed in their saved books while no table was open, as 
     async function halfWay(): Promise<{ opened: OpenTable; release: () => void }> {
       relay.put(BEN, BEN_WRITES);
       const release = notes.hold();
-      const opened = await open();
+      const opened = await open(true);
+      releaseCollect();
+      await advance(100);
       expect(relay.asked).toEqual(['collect']);
       expect(notes.writes).toEqual([]);
       return { opened, release };
@@ -266,14 +254,14 @@ describe('what players changed in their saved books while no table was open, as 
       expect(counted(disk, notes.text(MIRA_PATH), hp(opened))).toMatchObject({ speed: '40 ft.', sly: 0, roar: 0 });
     });
 
-    it('makes nothing more and tells nothing once the GM stops the table', async () => {
+    it('settles only the finished writes when the GM stops the table', async () => {
       const { opened, release } = await halfWay();
       opened.online.stop();
       release();
       await advance(WAITING_AGAIN_MAX);
-      expect(relay.asked).toEqual(['collect']);
+      expect(relay.settledOf(BEN)).toEqual({ 1: 'taken', 2: 'taken', 3: 'taken', 4: 'taken', 5: 'taken', 6: 'taken' });
       expect(notes.writes).toHaveLength(1);
-      expect(relay.players.get(BEN)?.handed).toHaveLength(BEN_WRITES.length);
+      expect(relay.players.get(BEN)?.handed).toHaveLength(BEN_WRITES.length - 6);
     });
   });
 

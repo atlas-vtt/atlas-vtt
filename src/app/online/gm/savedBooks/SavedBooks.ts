@@ -102,22 +102,26 @@ export class SavedBooks {
    * player's saves one after the other. Settles once each was answered, or `SAVE_END_MS`
    * after, and nothing is sent after; null where no book changed.
    */
-  end(): Promise<void> | null {
+  end(writing?: Promise<void>): Promise<void> | null {
     const due = this.phase === 'on' ? this.due() : [];
     this.stop();
-    if (due.length === 0) return null;
+    if (due.length === 0 && !writing) return null;
     this.phase = 'ending';
     const until = this.ports.now() + SAVE_READ_MS;
     const limit = { open: (): boolean => this.ports.now() < until, closed: this.after(SAVE_READ_MS) };
-    return Promise.race([this.settle(due, limit), this.after(SAVE_END_MS)]).then(() => this.stop());
+    return Promise.race([this.settle(due, limit, writing), this.after(SAVE_END_MS)]).then(() => this.stop());
   }
 
   /**
    * Saves the books of `due`, and any that changes until the last of these saves is done, since the table still
    * takes what players write: each by itself, so one that waits for a note or an answer holds up no other.
    */
-  private async settle(due: readonly string[], limit: Pick<ReadSpan, 'open' | 'closed'>): Promise<void> {
+  private async settle(due: readonly string[], limit: Pick<ReadSpan, 'open' | 'closed'>, writing?: Promise<void>): Promise<void> {
     const saves = new Set<Promise<void>>();
+    if (writing) {
+      const waiting = writing.finally(() => saves.delete(waiting));
+      saves.add(waiting);
+    }
     for (let players = due; ; players = this.due().filter((player) => this.kept(player).seen > this.kept(player).tried)) {
       for (const player of players) {
         const save: Promise<void> = this.save(player, limit).catch(() => undefined).then(() => void saves.delete(save));

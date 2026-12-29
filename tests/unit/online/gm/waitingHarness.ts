@@ -1,4 +1,4 @@
-import { DEFAULT_BOOK_SLOTS, heldInBook, sheetBase, sheetItemKeys, writeBase, type PlayerBookMessage, type SheetRaw, type WaitingWrite } from '../../../../src/app/online/protocol/index.ts';
+import { DEFAULT_BOOK_SLOTS, heldInBook, sheetBase, sheetItemKeys, writeBase, type PlayerBookMessage, type SheetRaw, type HandedWrite } from '../../../../src/app/online/protocol/index.ts';
 import { characterSign } from '../../../../src/app/online/gm/book/bookSheet.ts';
 import { EMPTY_BOOK, type StoredBook } from '../../../../src/app/online/gm/book/bookStore.ts';
 import { ownBookOf } from '../../../../src/app/online/gm/book/playerWritings.ts';
@@ -73,12 +73,12 @@ const EDITS: readonly (readonly [name: string, edit: object])[] = [
   ['hidden value', of({ t: 'book-field', key: 'plot', base: sheetBase(PLOT), value: 'Nobody.' }, sheetBase(PLOT))],
 ];
 
-/** The writes of `EDITS`, numbered from 1 in the queue and on Ben's device. */
-export const BEN_WRITES: readonly WaitingWrite[] = EDITS.map(([, edit], at) => ({ id: at + 1, edit: { ...edit, by: BEN_DEVICE, n: at + 1 } as WaitingWrite['edit'] }));
-/** The ids of `BEN_WRITES` by name. */
-export const BEN_ID: Readonly<Record<string, number>> = Object.fromEntries(EDITS.map(([name], at) => [name, at + 1]));
+/** The writes of `EDITS`, numbered from 1 in the list and on Ben's device. */
+export const BEN_WRITES: readonly HandedWrite[] = EDITS.map(([, edit], at) => ({ seq: at + 1, edit: { ...edit, by: BEN_DEVICE, n: at + 1 } as HandedWrite['edit'] }));
+/** The places of `BEN_WRITES` by name. */
+export const BEN_SEQ: Readonly<Record<string, number>> = Object.fromEntries(EDITS.map(([name], at) => [name, at + 1]));
 /** What becomes of each of `BEN_WRITES` at a table where nothing else happened: the item was never in the bag, the hidden value is not his to change. */
-export const OUTCOMES: Readonly<Record<number, string>> = Object.fromEntries(BEN_WRITES.map(({ id }) => [id, id === BEN_ID['gone item'] ? 'refused' : id === BEN_ID['hidden value'] ? 'both' : 'taken']));
+export const OUTCOMES: Readonly<Record<number, string>> = Object.fromEntries(BEN_WRITES.map(({ seq }) => [seq, seq === BEN_SEQ['gone item'] ? 'refused' : seq === BEN_SEQ['hidden value'] ? 'both' : 'taken']));
 
 /** What the campaign's file and Mira's note hold of each of Ben's changes, counted: 1 is "there once". */
 export function counted(disk: ReadonlyMap<string, StoredBook>, note: string, hp: number | undefined): Record<string, unknown> {

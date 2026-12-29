@@ -14,7 +14,7 @@ import { BEN, MIRA, openTable, writable, type OpenTable } from './bookTableHarne
 import { advanceSettled as advance } from './settled.ts';
 import { StatblockNotes } from './statblockNotes.ts';
 import { filedBooks, WaitingRelay } from './waitingRelay.ts';
-import { ALL_ONCE, BEN_ID, BEN_WRITES, counted, filedAtStart, HEROES, MIRA_PATH, NOTE, OUTCOMES, OWNERS, PLAYERS, TEMPLATE } from './waitingHarness.ts';
+import { ALL_ONCE, BEN_SEQ, BEN_WRITES, counted, filedAtStart, HEROES, MIRA_PATH, NOTE, OUTCOMES, OWNERS, PLAYERS, TEMPLATE } from './waitingHarness.ts';
 
 vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
   GmMarks: class {
@@ -39,7 +39,7 @@ interface Left {
 }
 
 /** Ben's writes that go into another file than the books (a note, a token): killed between the two, the next Atlas finds it made, not remembered, and answers both. */
-const APART = new Set(['value', 'word', 'ability', 'resource'].map((name) => BEN_ID[name]));
+const APART = new Set(['value', 'word', 'ability', 'resource'].map((name) => BEN_SEQ[name]));
 
 describe('Obsidian killed at any step while it makes what waited for a player who is away, then opened again', () => {
   let relay: WaitingRelay;
@@ -114,9 +114,9 @@ describe('Obsidian killed at any step while it makes what waited for a player wh
       expect(counted(after, notes.text(MIRA_PATH), resourcesOf(opened)?.hp?.current), left.step).toEqual(ALL_ONCE);
       expect(relay.waits(), left.step).toBe(false);
       const settled = relay.settledOf(BEN);
-      for (const { id } of BEN_WRITES) {
-        const told = settled[id];
-        expect(told === OUTCOMES[id] || (OUTCOMES[id] === 'taken' && told === 'both' && APART.has(id)), `${left.step}: ${id} ${told}`).toBe(true);
+      for (const { seq } of BEN_WRITES) {
+        const told = settled[seq];
+        expect(told === OUTCOMES[seq] || (OUTCOMES[seq] === 'taken' && told === 'both' && APART.has(seq)), `${left.step}: ${seq} ${told}`).toBe(true);
       }
     }
   });

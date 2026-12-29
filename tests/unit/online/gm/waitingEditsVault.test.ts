@@ -16,7 +16,7 @@ import { BEN, MIRA, openTable, writable, type OpenTable } from './bookTableHarne
 import { app, workspace } from './fakeTable.ts';
 import { advanceSettled as advance } from './settled.ts';
 import { StatblockNotes } from './statblockNotes.ts';
-import { BEN_DEVICE, BEN_ID, BEN_WRITES, filedAtStart, HEROES, MIRA_BOOK, MIRA_PATH, NOTE, OWNERS, PLAYERS, TEMPLATE } from './waitingHarness.ts';
+import { BEN_DEVICE, BEN_SEQ, BEN_WRITES, filedAtStart, HEROES, MIRA_BOOK, MIRA_PATH, NOTE, OWNERS, PLAYERS, TEMPLATE } from './waitingHarness.ts';
 import { WaitingRelay } from './waitingRelay.ts';
 
 vi.mock('../../../../src/app/online/gm/gmMarks.ts', () => ({
@@ -101,7 +101,7 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
   }
 
   function step(opened: OpenTable): void {
-    relay.put(BEN, [{ id: 1, edit: { t: 'book-resource', key: 'hp', add: -1, by: BEN_DEVICE, n: 1 } }]);
+    relay.put(BEN, [{ seq: 1, edit: { t: 'book-resource', key: 'hp', add: -1, by: BEN_DEVICE, n: 1 } }]);
     opened.relay.outbox.waitingEdits();
   }
 
@@ -114,17 +114,19 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     let release = (): void => undefined;
     const held = new Promise<void>((resolve) => { release = resolve; });
     const save = vi.spyOn(gatedStatblocks, 'save').mockReturnValue(held);
-    relay.put(BEN, BEN_WRITES.filter(({ id }) => id === BEN_ID.word || id === BEN_ID.value));
+    relay.put(BEN, BEN_WRITES.filter(({ seq }) => seq === BEN_SEQ.word || seq === BEN_SEQ.value));
     opened.relay.outbox.waitingEdits();
-    await advance(1_000);
+    await advance(2_500);
     expect(notes.text(MIRA_PATH)).toContain('Sly');
     expect(notes.text(MIRA_PATH)).toContain('40 ft.');
     expect(relay.settledOf(BEN)).toEqual({});
+    expect(await receipt()).toEqual([]);
     release();
     await advance(100);
+    expect(await receipt()).toEqual([[BEN_DEVICE, BEN_SEQ.word, 'taken']]);
     expect(save.mock.calls).toEqual([[MIRA_PATH]]);
     expect(scene).not.toHaveBeenCalled();
-    expect(relay.settledOf(BEN)).toEqual({ [BEN_ID.word ?? 0]: 'taken', [BEN_ID.value ?? 0]: 'taken' });
+    expect(relay.settledOf(BEN)).toEqual({ [BEN_SEQ.word ?? 0]: 'taken', [BEN_SEQ.value ?? 0]: 'taken' });
   });
 
   it('waits for the character file before telling the relay', async () => {
@@ -142,6 +144,7 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     expect(device.sync.value(CAMPAIGN, 'pc-bram', 'hp')?.current).toBe(3);
     expect(device.vault.files.has(CHARACTERS_PATH)).toBe(false);
     expect(relay.settledOf(BEN)).toEqual({});
+    expect(await receipt()).toEqual([]);
     release();
     await advance(100);
     expect(JSON.parse(device.vault.files.get(CHARACTERS_PATH)!)).toMatchObject({ characters: { 'pc-bram': { resources: { hp: { current: 3 } } } } });
@@ -158,7 +161,7 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     await advance(1_000);
     expect(relay.settledOf(BEN)).toEqual({});
     expect(await receipt()).toEqual([]);
-    await advance(WAITING_AGAIN_MS);
+    await advance(2 * WAITING_AGAIN_MS);
     expect(JSON.parse(device.vault.files.get(CHARACTERS_PATH)!)).toMatchObject({ characters: { 'pc-bram': { resources: { hp: { current: 3 } } } } });
     expect(relay.settledOf(BEN)).toEqual({ 1: 'taken' });
   });
@@ -170,9 +173,9 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     const release = notes.hold();
     vi.mocked(device.vault.app.vault.process).mockRejectedValueOnce(new Error('disk full'));
     relay.put(BEN, [
-      { id: 1, edit: { t: 'book-resource', key: 'hp', add: -1, by: BEN_DEVICE, n: 1 } },
-      { id: 2, edit: { t: 'book-resource', key: 'hp', add: -1, by: BEN_DEVICE, n: 2 } },
-      { id: 3, edit: { t: 'book-list', op: 'add', key: 'tags', item: 'Sly', by: BEN_DEVICE, n: 3 } },
+      { seq: 1, edit: { t: 'book-resource', key: 'hp', add: -1, by: BEN_DEVICE, n: 1 } },
+      { seq: 2, edit: { t: 'book-resource', key: 'hp', add: -1, by: BEN_DEVICE, n: 2 } },
+      { seq: 3, edit: { t: 'book-list', op: 'add', key: 'tags', item: 'Sly', by: BEN_DEVICE, n: 3 } },
     ]);
     opened.relay.outbox.waitingEdits();
     await advance(1_000);
@@ -181,7 +184,7 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     await advance(100);
     expect(notes.text(MIRA_PATH)).toContain('Sly');
     expect(relay.settledOf(BEN)).toEqual({});
-    await advance(WAITING_AGAIN_MS);
+    await advance(2 * WAITING_AGAIN_MS);
     expect(JSON.parse(device.vault.files.get(CHARACTERS_PATH)!)).toMatchObject({ characters: { 'pc-bram': { resources: { hp: { current: 2 } } } } });
     expect(relay.settledOf(BEN)).toEqual({ 1: 'taken', 2: 'taken', 3: 'taken' });
   });
@@ -192,22 +195,25 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     const held = new Promise<void>((resolve) => { release = resolve; });
     const save = vi.fn(() => held);
     Object.assign(opened.tab.store, { flushStorage: save });
-    const steps = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, edit: { t: 'book-resource', key: 'hp', add: -1, by: BEN_DEVICE, n: i + 1 } }));
+    const steps = Array.from({ length: 30 }, (_, i) => ({ seq: i + 1, edit: { t: 'book-resource', key: 'hp', add: -1, by: BEN_DEVICE, n: i + 1 } }));
     relay.put(BEN, steps);
     opened.relay.outbox.waitingEdits();
-    await advance(1_000);
+    await advance(2_500);
     expect(opened.tab.store.getState().objects.tokens[MIRA]?.resources?.hp?.current).toBe(10);
     expect(relay.settledOf(BEN)).toEqual({});
+    expect(await receipt()).toEqual([]);
     release();
     await advance(100);
+    expect(await receipt()).toEqual([[BEN_DEVICE, 30, 'taken']]);
     expect(save.mock.calls).toEqual([[]]);
-    expect(relay.settledOf(BEN)).toEqual(Object.fromEntries(steps.map(({ id }) => [id, 'taken'])));
+    expect(relay.settledOf(BEN)).toEqual(Object.fromEntries(steps.map(({ seq }) => [seq, 'taken'])));
   });
 
   it('takes coins for a token kept in memory at a table with no campaign source', async () => {
     const shelf = new BookShelf();
-    relay.put(BEN, [{ id: 1, edit: { t: 'book-purse', purse: [{ name: 'Gold', amount: 25 }], by: BEN_DEVICE, n: 1 } }]);
+    relay.put(BEN, [{ seq: 1, edit: { t: 'book-purse', purse: [{ name: 'Gold', amount: 25 }], by: BEN_DEVICE, n: 1 } }]);
     table = await openTable(shelf, PLAYERS.slice(0, 1), OWNERS, PLAYERS);
+    await advance(2_000);
     expect(relay.settledOf(BEN)).toEqual({ 1: 'taken' });
     expect(shelf.of(`token:${MIRA}`).purse).toEqual([{ name: 'Gold', amount: 25 }]);
   });
@@ -215,31 +221,33 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
   it('leaves a write waiting while the campaign file can only be read', async () => {
     close();
     await load({ ...Object.fromEntries(device.vault.files), [BOOKS]: JSON.stringify({ campaignId: CAMPAIGN, format: 999, books: {} }) });
-    relay.put(BEN, BEN_WRITES.filter(({ id }) => id === BEN_ID.coins));
+    relay.put(BEN, BEN_WRITES.filter(({ seq }) => seq === BEN_SEQ.coins));
     await open();
     expect(relay.asked).toEqual(['collect']);
     expect(books.of(CAMPAIGN, MIRA_BOOK)).toBeUndefined();
   });
 
-  it('holds the whole book and its parts through a failed save until the retry settles', async () => {
+  it('answers the page through a failed save and settles only after the retry', async () => {
     table = await openTable(new BookShelf(campaignBookSource(books, CAMPAIGN)), PLAYERS, OWNERS, PLAYERS, HEROES);
     table.from(BEN, { t: 'book-parts', bag: true });
     await advance(1_000);
     const page = table.pages.of(BEN);
     const before = table.pages.mark();
-    vi.mocked(device.vault.app.vault.create).mockRejectedValueOnce(new Error('disk full'));
-    relay.put(BEN, BEN_WRITES.filter(({ id }) => id === BEN_ID.coins));
+    const create = vi.mocked(device.vault.app.vault.create);
+    const working = create.getMockImplementation()!;
+    create.mockRejectedValue(new Error('disk full'));
+    relay.put(BEN, BEN_WRITES.filter(({ seq }) => seq === BEN_SEQ.coins));
     table.relay.outbox.waitingEdits();
-    await advance(500);
-    expect(books.of(CAMPAIGN, MIRA_BOOK)?.purse[0]?.amount).toBe(25);
+    await advance(2_500);
+    expect(campaignBookSource(books, CAMPAIGN).read(MIRA_BOOK)?.purse[0]?.amount).toBe(25);
     expect(relay.settledOf(BEN)).toEqual({});
-    expect(page.since(before, 'book', 'book-bag')).toEqual([]);
+    expect(page.since(before, 'book-taken')).toMatchObject([{ by: BEN_DEVICE, outcome: 'taken' }]);
+    create.mockImplementation(working);
     table.from(BEN, { t: 'book-note', note: { id: '1'.repeat(24), title: 'While waiting', body: '' }, by: '12345678', n: 1 });
     await advance(100);
     expect(page.last('book-taken')).toMatchObject({ outcome: 'taken', by: '12345678' });
-    expect(page.last('book-taken')?.at).toBeUndefined();
-    await advance(WAITING_AGAIN_MS);
-    expect(relay.settledOf(BEN)).toEqual({ [BEN_ID.coins ?? 0]: 'taken' });
+    await advance(2 * WAITING_AGAIN_MS);
+    expect(relay.settledOf(BEN)).toEqual({ [BEN_SEQ.coins ?? 0]: 'taken' });
     expect(page.since(before, 'book')).toHaveLength(1);
     expect(page.last('book')?.book.purse).toEqual([{ name: 'Gold', amount: 25 }]);
     expect(page.last('book')?.book.notes).toMatchObject([{ title: 'While waiting' }]);
@@ -251,7 +259,7 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
       campaignBookSource(books, CAMPAIGN).replace([...filedAtStart()]);
       await books.flush();
     }
-    const coins = BEN_WRITES.find(({ id }) => id === BEN_ID.coins)!;
+    const coins = BEN_WRITES.find(({ seq }) => seq === BEN_SEQ.coins)!;
     relay.put(BEN, [coins]);
     const vault = device.vault.app.vault;
     vi.mocked(vault[method]).mockRejectedValueOnce(new Error('disk full'));
@@ -259,16 +267,17 @@ describe('what the vault holds before the GM settles a waiting edit', () => {
     expect(relay.asked).toEqual(['collect']);
     expect(campaignBookSource(books, CAMPAIGN).read(MIRA_BOOK)?.purse[0]?.amount).toBe(start + 25);
     const handed = relay.copy();
-    await advance(WAITING_AGAIN_MS);
-    expect(relay.settledOf(BEN)).toEqual({ [coins.id]: 'taken' });
+    await advance(2 * WAITING_AGAIN_MS);
+    expect(relay.settledOf(BEN)).toEqual({ [coins.seq]: 'taken' });
     const files = Object.fromEntries(device.vault.files);
     close();
     await load(files);
     expect(books.of(CAMPAIGN, MIRA_BOOK)?.purse[0]?.amount).toBe(start + 25);
-    expect(lastWriteOf(books.of(CAMPAIGN, ownBookOf(BEN))?.taken ?? [], BEN_DEVICE)).toEqual([BEN_DEVICE, coins.id, 'taken']);
+    expect(lastWriteOf(books.of(CAMPAIGN, ownBookOf(BEN))?.taken ?? [], BEN_DEVICE)).toEqual([BEN_DEVICE, coins.seq, 'taken']);
     relay = handed;
     await open();
-    expect(relay.settledOf(BEN)).toEqual({ [coins.id]: 'taken' });
+    await advance(2_000);
+    expect(relay.settledOf(BEN)).toEqual({ [coins.seq]: 'taken' });
     expect(books.of(CAMPAIGN, MIRA_BOOK)?.purse[0]?.amount).toBe(start + 25);
   });
 });
