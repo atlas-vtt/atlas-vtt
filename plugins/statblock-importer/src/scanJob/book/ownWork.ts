@@ -3,7 +3,7 @@ import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import type { BookDraft, DraftStatblock } from './bookDraft';
 import { bookIndex, freeId } from './draftOrder';
 import { sameValue } from './fieldChanges';
-import { boxesOf, framed, frames, ranOver, sameGround, startTogether } from './ground';
+import { boxesOf, framed, frames, ranOver, runsInto, sameGround, startTogether } from './ground';
 
 /**
  * What the user made of a book's statblocks, which nothing read later takes away: which of them they worked on, the
@@ -36,14 +36,14 @@ export function takenIds(draft: BookDraft): string[] {
 /**
  * The statblock a box drawn as `frame` takes over: of those it frames, the one that starts where it does, whose name it
  * will hold, then one the user worked on, then the one it shares the most ground with; `null` where it frames none, and is
- * a statblock of its own. One the user boxed is no piece of a larger one: a box that reaches over it from above is
- * another creature's, which must not take its values.
+ * a statblock of its own. A box that runs on into one the user worked on from above may be another creature's, whose name
+ * stands there: the work stays with the statblock it was done on, which stays too.
  */
 export function takenOver(draft: BookDraft, frame: BoxedStatblock): DraftStatblock | null {
   const rank = (statblock: DraftStatblock): number => (startTogether(boxesOf(statblock), frame) ? 4 : 0) + (worked(statblock, draft) ? 2 : 0) + (statblock.included ? 1 : 0);
   const framing = draft.statblocks.filter((statblock) => {
     const was = boxesOf(statblock);
-    return frames(frame, was) && !(statblock.boxed && ranOver(frame, was));
+    return frames(frame, was) && !(worked(statblock, draft) && runsInto(frame, was));
   });
   return framing.sort((a, b) => rank(b) - rank(a) || statblockOverlap(boxesOf(b), frame) - statblockOverlap(boxesOf(a), frame))[0] ?? null;
 }

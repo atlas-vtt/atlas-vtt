@@ -96,6 +96,17 @@ describe('a box on ground a statblock covers', () => {
     expect([screen.named('Mire Wyrmling').rect, screen.named('Mire Dragon').fields.hp]).toEqual([around(PRINTED.wyrmling.rect), 140]);
   });
 
+  it('drawn from above over a creature found by itself, edited but never boxed, leaves the edit where it was made', async () => {
+    const screen = await taughtScreen();
+    await boxed(screen, 'owl');
+    await screen.press(screen.frame(screen.named('Mire Dragon').id)?.querySelector('.asi-book-box__pick'));
+    await screen.edit({ hp: 140 });
+    const { id } = screen.named('Mire Dragon');
+    await boxed(screen, 'wyrmling', [40, 40, 280, 760]);
+    expect([screen.named('Mire Dragon').id, screen.named('Mire Dragon').fields.hp, screen.named('Mire Dragon').included]).toEqual([id, 140, true]);
+    expect([screen.sheet(), screen.named('Mire Wyrmling').fields.hp]).toEqual(['Mire Wyrmling', 1051]);
+  });
+
   it('takes the pieces the reading found there with it, however many lie in the box', async () => {
     const screen = await taughtScreen();
     await boxed(screen, 'dragon', [40, 40, 280, 760]);
