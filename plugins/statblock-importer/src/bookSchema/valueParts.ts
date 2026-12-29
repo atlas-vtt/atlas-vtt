@@ -91,7 +91,8 @@ export function namedNumbers(value: string): readonly (readonly [name: string, n
   let rest = value;
   while (rest !== '') {
     const match = NAMED_NUMBER.exec(rest);
-    if (!match?.[1] || !match[2]) return null;
+    // "Agility d8" is a die, not a number of its own.
+    if (!match?.[1] || !match[2] || /(?:^|\s)\d*[dDwW]$/.test(match[1].trim())) return null;
     pairs.push([match[1].trim(), match[2]]);
     rest = rest.slice(match[0].length);
   }

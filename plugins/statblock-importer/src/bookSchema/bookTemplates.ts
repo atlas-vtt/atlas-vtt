@@ -3,9 +3,10 @@ import type { StatblockTemplate } from '../atlasModel/statblocks/model/templateT
 import { kindTemplate } from './kindTemplate';
 import { planOf, type PropertyPlan } from './propertyPlan';
 import { kindsOf } from './schemaKinds';
-import type { SchemaBlock, TokenValues } from './schemaTypes';
+import type { SchemaBlock, SchemaItem, TokenValues } from './schemaTypes';
 import { keysOf, type KeptKeys } from './templateKeys';
 import { withSharedNames } from './sharedNames';
+import { asLines, unshown } from './sheetWords';
 import { tokensOf } from './tokenValues';
 import { writeStatblock, type SchemaStatblock } from './writeStatblock';
 
@@ -29,9 +30,28 @@ function plannedKinds(members: readonly number[], blocks: readonly SchemaBlock[]
   return [members.filter((at) => !strays.includes(at)), strays].flatMap((own) => plannedKinds(own, blocks, tokens));
 }
 
-/** `tokens` are those the reading gave with the blocks; left out, they are found as the reading finds them. */
+/** How often a sheet is made anew with what it did not show as plain lines. */
+const ROUNDS = 3;
+
+/**
+ * `tokens` are those the reading gave with the blocks; left out, they are found as the reading finds them. The sheets are
+ * read back: a piece whose words one does not show stands on it as a plain line, in its place.
+ */
 export function bookTemplates(name: string, read: readonly SchemaBlock[], kept: KeptKeys = {}, random: RandomSource = Math.random, tokens: readonly TokenValues[] = tokensOf(read)): BookTemplates {
-  const blocks = withSharedNames(read);
+  let blocks = withSharedNames(read);
+  let made = templatesOf(name, blocks, kept, random, tokens);
+  for (let round = 0; round < ROUNDS; round++) {
+    const missing = blocks.map((_, at) => made.unshown[at] ?? new Set<SchemaItem>());
+    if (missing.every((own) => own.size === 0)) break;
+    blocks = blocks.map((block, at) => asLines(block, missing[at] ?? new Set()));
+    made = templatesOf(name, blocks, kept, random, tokens);
+  }
+  const { templates, statblocks, keys } = made;
+  return { templates, statblocks, keys };
+}
+
+function templatesOf(name: string, blocks: readonly SchemaBlock[], kept: KeptKeys, random: RandomSource, tokens: readonly TokenValues[]): BookTemplates & { readonly unshown: readonly ReadonlySet<SchemaItem>[] } {
+  const missing: Set<SchemaItem>[] = [];
   const statblocks: (SchemaStatblock & { readonly template: number })[] = [];
   const keys: Record<string, string> = { ...kept };
   const kinds = kindsOf(blocks).flatMap((members) => plannedKinds(members, blocks, tokens));
@@ -46,7 +66,12 @@ export function bookTemplates(name: string, read: readonly SchemaBlock[], kept: 
       const statblock = written[index];
       if (statblock) statblocks[at] = { ...statblock, template };
     });
-    return kindTemplate(template === 0 ? name : `${name} ${template + 1}`, written.map((each) => each.fields), plan, named, random);
+    const sheet = kindTemplate(template === 0 ? name : `${name} ${template + 1}`, written.map((each) => each.fields), plan, named, random);
+    members.forEach((at, index) => {
+      const [block, note] = [blocks[at], written[index]];
+      if (block && note) missing[at] = unshown(block, sheet, note.fields, plan.labels);
+    });
+    return sheet;
   });
-  return { templates, statblocks, keys };
+  return { templates, statblocks, keys, unshown: missing };
 }

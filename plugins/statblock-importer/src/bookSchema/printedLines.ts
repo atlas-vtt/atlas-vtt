@@ -37,7 +37,7 @@ export const textOf = (words: readonly Word[]): string => words.reduce((text, wo
   return `${text}${before.hyphen === 'keep' || touching ? '' : ' '}${word.text}`;
 }, '');
 
-const lookOf = (word: Word): string => `${word.face}|${word.bold ? 'b' : ''}${word.italic ? 'i' : ''}|${word.color}`;
+export const lookOf = (word: Word): string => `${word.face}|${word.bold ? 'b' : ''}${word.italic ? 'i' : ''}|${word.color}`;
 
 function runsOf(words: readonly Word[]): Run[] {
   const runs: { from: number; to: number; look: string }[] = [];
@@ -45,7 +45,9 @@ function runsOf(words: readonly Word[]): Run[] {
     const last = runs.at(-1);
     const before = words[at - 1];
     const look = /^[\p{P}\p{S}]+$/u.test(word.text) && !/^[\u2013\u2014-]$/.test(word.text) && last ? last.look : lookOf(word);
-    const sized = before && Math.max(before.size, word.size) > 1.3 * Math.min(before.size, word.size) && /[\p{L}\p{N}]/u.test(word.text);
+    // "Hail of Stones": the small words between small capitals are set smaller still.
+    const between = before !== undefined && /^\p{Ll}{1,3}$/u.test((before.size < word.size ? before : word).text);
+    const sized = before && !between && Math.max(before.size, word.size) > 1.3 * Math.min(before.size, word.size) && /[\p{L}\p{N}]/u.test(word.text);
     if (last && last.look === look && !sized && !MARK.test(word.text) && !(before && MARK.test(before.text))) last.to = at + 1;
     else runs.push({ from: at, to: at + 1, look });
   });

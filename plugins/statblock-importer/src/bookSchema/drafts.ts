@@ -9,7 +9,7 @@ export interface Draft {
   readonly heading: string | null;
   /** The look its label is set in. */
   readonly look?: string | undefined;
-  /** The table it was cut from has other values than labels. */
+  /** The table it was cut from has other values than labels, or its lines were read across for want of clear columns. */
   readonly unsure?: boolean;
   /** The cells of a table's line, each under its column's name. */
   readonly cells?: readonly { readonly column: readonly Word[]; readonly words: readonly Word[] }[];

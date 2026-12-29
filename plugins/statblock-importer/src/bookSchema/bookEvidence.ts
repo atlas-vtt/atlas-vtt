@@ -191,7 +191,8 @@ export function evidenceOf(frames: readonly (readonly Flow[])[]): Evidence {
     openers: pieceOpeners(lines.map((own) => stringsOf(own).map((string) => string.flatMap((line) => line.row.words.slice(line.start))))),
     common: new Set([...found.labels.often(least), ...plain.filter(([, count]) => count >= least).map(([key]) => key)]),
     // The text's own look sets labels only where most of what stands in it before another look comes back (plain labels over large numbers).
-    leadLooks: found.looksThat(({ opens, all, keys }, look) => opens >= 0.25 * all && (look !== body || keys.filter((key) => support(key) >= least).length >= 0.6 * keys.length)),
+    // Labels run into one paragraph open few lines, and come back all the same.
+    leadLooks: found.looksThat(({ opens, all, keys }, look) => (look !== body && !prose.has(look) && keys.length >= 3 * frames.length && keys.filter((key) => support(key) >= least).length >= 0.6 * keys.length) || opens >= 0.25 * all && (look !== body || keys.filter((key) => support(key) >= least).length >= 0.6 * keys.length)),
     openLooks: found.looksThat(({ opens, all }, look) => look !== body && opens >= 0.7 * all),
     entryLooks: found.looksThat(({ closed }, look) => look !== body && closed >= least),
     overLooks: new Set([...looksOverText(lines, prose)].filter(([, count]) => count >= least).map(([look]) => look)),

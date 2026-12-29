@@ -3,12 +3,19 @@ import { TEMPLATE_FORMAT, TEMPLATE_VERSION, type EntryShape, type FieldMeaning, 
 import { headerRow, nameField, portraitField } from '../atlasModel/statblocks/presets/presetParts';
 import { blockFor, fieldTypeOf } from '../scanJob/templateDraft';
 import { tableProperty } from './placedUnits';
+import { commonOrder } from './commonOrder';
 import type { Home, PropertyPlan } from './propertyPlan';
 import type { TokenRole } from './schemaTypes';
 import type { ScoreTable } from './scoreTables';
 import { cellKey, slotKeyOf, tableOver } from './writeStatblock';
 
 /** The template of one kind of statblock: the labels the book prints, in its order, under its headings. */
+
+/** A field all of whose values are numbers is one of numbers: "3 (Seen, Heard)" beside them makes it text, or the sheet calls it no number. */
+function typeOf(values: readonly FieldValue[]): TemplateField['type'] {
+  const type = fieldTypeOf(values);
+  return type === 'number' && values.some((value) => typeof value === 'string' && value !== '') ? 'text' : type;
+}
 
 interface Made { readonly fields: readonly TemplateField[]; readonly blocks: readonly TemplateBlock[] }
 
@@ -23,8 +30,10 @@ const meaningOf = (role: TokenRole | null): Pick<TemplateField, 'meaning'> => {
 /** The columns of a printed table of entries ("Weapon  %  Damage"), as the parts each entry shows before its text. */
 function entryShape(home: Home & { kind: 'slot' }): EntryShape | undefined {
   const table = tableOver(home);
-  const parts = home.units.flatMap((unit) => unit.items).filter((item) => table !== null && item.table === table).flatMap((item) => item.parts);
-  const extras = [...new Map(parts.map((part) => [cellKey(part.label ?? ''), { key: cellKey(part.label ?? ''), label: part.label ?? '', type: 'text' as const }])).values()];
+  const lines = home.units.flatMap((unit) => unit.items).filter((item) => table !== null && item.table === table).map((item) => item.parts.map((part) => part.label ?? ''));
+  // As most lines print them, whichever statblock has a column the others lack.
+  const names = new Map(commonOrder(lines).map((label) => [cellKey(label), label]));
+  const extras = [...names].map(([key, label]) => ({ key, label, type: 'text' as const }));
   return extras.length > 0 ? { extras } : undefined;
 }
 
@@ -62,7 +71,7 @@ export function kindTemplate(name: string, values: readonly Readonly<Record<stri
     if (home.kind === 'listed') return { fields: [{ key: keyFor(home.id), label: home.label, type: 'number', ...meaningOf(home.role) }], blocks: [] };
     const { label } = home;
     const key = keyFor(home.id);
-    const field: TemplateField = { key, label, type: home.pairs ? 'pairs' : fieldTypeOf(values.flatMap((each) => each[key] ?? [])), ...meaningOf(home.role) };
+    const field: TemplateField = { key, label, type: home.pairs ? 'pairs' : (home.role === null ? typeOf : fieldTypeOf)(values.flatMap((each) => each[key] ?? [])), ...meaningOf(home.role) };
     const id = nextId();
     if (home.pairs) return { fields: [field], blocks: [{ id, type: 'pairs', field: key, label, display: home.pairs.signed ? 'signed' : 'plain', ...ifHeld(key, home.scarce) }] };
     // A line the book gives no label shows as the line it is.
