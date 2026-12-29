@@ -90,16 +90,21 @@ describe('a stretch as printed', () => {
       expect(wordsIn(said(read, 5))).toEqual(wordsIn(said(readSchema(pageOf, around, noGlyphs), 5)));
     });
 
-    it('stands one after the other where both are, whichever was marked first', () => {
-      const columns = ['Roots in the', 'mud for worms', 'and mice.', 'Sleeps by day', 'under a fallen', 'oak.'];
-      for (const marks of [[left, right], [right, left]]) {
-        expect(said(readSchema(pageOf, around, noGlyphs, marks.map((at) => asPrinted(at, 5))), 5).slice(1)).toEqual(columns);
-      }
+    it('stands one after the other where both are, in the order they were marked', () => {
+      const [first, second] = [['Roots in the', 'mud for worms', 'and mice.'], ['Sleeps by day', 'under a fallen', 'oak.']];
+      const marked = (...marks: readonly PrintedPlace[]): string[] => said(readSchema(pageOf, around, noGlyphs, marks.map((at) => asPrinted(at, 5))), 5).slice(1);
+      expect(marked(left, right)).toEqual([...first, ...second]);
+      expect(marked(right, left)).toEqual([...second, ...first]);
+    });
+
+    it('stands over what is under it, marked later or not', () => {
+      const [head, foot] = [area(45, 715, 290, 732), area(45, 733, 290, 760)];
+      expect(said(readSchema(pageOf, around, noGlyphs, [foot, head].map((at) => asPrinted(at, 5))), 5)).toEqual(said(readSchema(pageOf, around, noGlyphs, [head, foot].map((at) => asPrinted(at, 5))), 5));
     });
 
     it('keeps the cells of a line visibly apart where the drag takes both', () => {
       const [, first] = said(readSchema(pageOf, around, noGlyphs, [asPrinted(area(45, 715, 290, 760), 5)]), 5);
-      expect(first).toMatch(new RegExp(`^Roots in the${EM}{2,}Sleeps by day$`));
+      expect(first).toMatch(new RegExp(`^Roots in the${EM}+Sleeps by day$`));
     });
   });
 
@@ -125,6 +130,14 @@ describe('a number under a picture', () => {
 
   it('takes the label the user types, in every statblock set alike by its place', () => {
     const read = readSchema(printed(set), frames, noGlyphs, [on(0, { kind: 'value', at: area(95, 60, 130, 80), label: 'Guard' })]);
+    expect(read.blocks.map(({ items }) => items.find((item) => item.label === 'Guard')?.value)).toEqual(['1', '7', '13', '19', '25']);
+  });
+
+  it('is found by its row where the line over it was read otherwise', () => {
+    // The third beast has its numbers two lines further down.
+    const [row, speed] = [set[13], set[15]];
+    const other = set.map((line, at): Set => ({ ...line, runs: (at === 13 ? speed : at === 15 ? row : line)?.runs ?? [] }));
+    const read = readSchema(printed(other), frames, noGlyphs, [on(0, { kind: 'value', at: area(95, 60, 130, 80), label: 'Guard' })]);
     expect(read.blocks.map(({ items }) => items.find((item) => item.label === 'Guard')?.value)).toEqual(['1', '7', '13', '19', '25']);
   });
 

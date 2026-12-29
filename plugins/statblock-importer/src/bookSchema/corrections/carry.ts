@@ -3,6 +3,7 @@ import type { Word } from '../frameWords';
 import type { Draft } from '../drafts';
 import { endingOf, shapeOfWords, spelledIn, upTo } from './likeness';
 import { styleOfAll, wordsOf } from './markedWords';
+import { numberAt, numbersBeside, rowPlaceOf } from './numberRow';
 import { enteredBy, joinedBy, namedBy, valuedBy, type MarkedValue } from './recut';
 
 /**
@@ -83,14 +84,6 @@ function draftAt(drafts: readonly Draft[], after: string, nth: number): Draft | 
   return at >= 0 && drafts.slice(at + 1, at + 2 + nth).every((draft) => draft.kind === 'text') ? next : undefined;
 }
 
-/** The cells without a letter on the printed line the word stands in. */
-function numbersBeside(drafts: readonly Draft[], word: Word | undefined): number {
-  if (!word) return 0;
-  const middle = (word.y0 + word.y1) / 2;
-  const line = drafts.flatMap(wordsOf).filter((each) => each.page === word.page && each.y0 <= middle && each.y1 >= middle).sort((a, b) => a.x0 - b.x0);
-  return cellsOf(line).filter((cell) => !/\p{L}/u.test(textOf(cell))).length;
-}
-
 function spotOf(drafts: readonly Draft[], value: readonly Word[]): Spot | null {
   const at = drafts.findIndex((draft) => value[0] !== undefined && wordsOf(draft).includes(value[0]));
   const anchor = drafts.slice(0, at).findLastIndex((draft) => draft.kind === 'name' || draft.label.length > 0);
@@ -119,14 +112,18 @@ function carryPlaced(before: readonly Draft[], { value, typed }: MarkedValue): C
   const spot = spotOf(before, value);
   const shape = shapeOfWords(value);
   const whole = spot !== null && piecesOf(wordsOf(before.find((draft) => value[0] !== undefined && wordsOf(draft).includes(value[0])) ?? { kind: 'text', label: [], value: [], heading: null }))[spot.from]?.[0] === value[0];
+  const place = rowPlaceOf(before, value);
+  const said = (drafts: readonly Draft[], own: readonly Word[]): Draft[] => valuedBy(drafts, { label: [], value: own, ...(typed === undefined ? {} : { typed }) }, false);
   return (drafts) => {
+    const number = place && numberAt(drafts, place);
+    if (number) return said(drafts, number);
     const line = spot && draftAt(drafts, spot.after, spot.nth);
     if (!spot || !whole || !line || line.kind !== 'text') return null;
     if (numbersBeside(drafts, wordsOf(line)[0]) !== spot.numbers) return null;
     const pieces = piecesOf(wordsOf(line));
     const piece = spot.fromEnd ? pieces.at(-1) : pieces[spot.from];
     const own = piece && (spot.ending === 'comma' || spot.fromEnd ? piece : upTo(spot.ending, piece));
-    return own && shapeOfWords(own) === shape ? valuedBy(drafts, { label: [], value: own, ...(typed === undefined ? {} : { typed }) }, false) : null;
+    return own && shapeOfWords(own) === shape ? said(drafts, own) : null;
   };
 }
 

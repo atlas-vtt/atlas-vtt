@@ -30,12 +30,12 @@ function sideOf(word: Word, { page, box: [x0, y0, x1, y1] }: Part): number {
   return y >= y0 && y <= y1 ? Math.sign(x - x0) : 0;
 }
 
-/** Less than any word: what the page does not say about two stretches, the order they were marked in does. */
-const MARKED_BEFORE = -0.5;
+/** Two stretches stand in the order they were marked in, unless this one is over the other: the user reads columns, and pieces around a picture, in an order the page does not tell. */
+const sideOfMarked = (word: Word, stretch: Part): number => (word.page === stretch.page && sideOf(word, stretch) > 0 && middleOf(word)[1] <= stretch.box[3] ? -1 : sideOf(word, stretch) || -1);
 
 /** The place among the drafts that leaves the fewest words on the wrong side of the stretch; of several, the nearest to where its first word was read. */
 function placeAmong(drafts: readonly Draft[], stretch: Part, from: number): number {
-  const pull = drafts.map((draft) => [...draft.label, ...draft.value].reduce((sum, word) => sum + sideOf(word, stretch), draft.printed ? MARKED_BEFORE : 0));
+  const pull = drafts.map((draft) => [...draft.label, ...draft.value].reduce((sum, word) => sum + (draft.printed ? sideOfMarked : sideOf)(word, stretch), 0));
   const first = drafts[0]?.kind === 'name' ? 1 : 0;
   const wrong = (at: number): number => pull.slice(0, at).reduce((sum, own) => sum + Math.max(0, own), 0) + pull.slice(at).reduce((sum, own) => sum + Math.max(0, -own), 0);
   const places = Array.from({ length: Math.max(1, drafts.length - first + 1) }, (_, at) => first + at);
@@ -56,14 +56,14 @@ function without(draft: Draft, taken: ReadonlySet<string>): Draft[] {
   return [keeping(draft, left)];
 }
 
-/** A word the book breaks at the end of a line stands whole on it; in the cell of a table it stays as it is cut. */
+/** A word the book breaks at the end of a line stands whole on it; where the next line has several cells, no one says which goes on with it. */
 function wholeWords(lines: readonly (readonly Word[])[]): Word[][] {
   const out = lines.map((words) => [...words]);
   out.forEach((words, at) => {
     const next = out[at + 1];
-    if (words.at(-1)?.hyphen && next && next.length > 1 && cellsOf(words).length === 1 && cellsOf(next).length === 1) words.push(...next.splice(0, 1));
+    if (words.at(-1)?.hyphen && next && cellsOf(next).length === 1) words.push(...next.splice(0, 1));
   });
-  return out;
+  return out.filter((words) => words.length > 0);
 }
 
 /** `rows` are the frame's lines as printed. The name stays the name, also where the stretch runs over it. */

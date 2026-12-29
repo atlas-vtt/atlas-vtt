@@ -52,7 +52,7 @@ describe('the screen of a book read by its own print', () => {
     const screen = await opened(book);
     const { id } = screen.named('Marsh Hound');
     await mark(screen, id, wordsAt(book, 3, 'Lair 3'));
-    expect(choices(screen)).toEqual(['Name', 'Value', 'New entry', 'Part of the one above']);
+    expect(choices(screen)).toEqual(['Name', 'Value', 'New entry', 'Part of the one above', 'As printed']);
     await screen.press(screen.button('Value'));
     const label = screen.host.querySelector<HTMLInputElement>('.asi-mark-choice input');
     expect(label?.value).toBe('Lair');
@@ -62,6 +62,21 @@ describe('the screen of a book read by its own print', () => {
     expect(status(screen)).toContain('Changed in 5 statblocks.');
     await screen.press(screen.button('Undo'));
     expect(screen.draft().schema?.templates[0]?.fields.map((field) => field.label)).not.toContain('Lair');
+  });
+
+  it('sets the lines dragged over as printed in that statblock alone, the token keeping its numbers', async () => {
+    const book = beastBook();
+    const screen = await opened(book);
+    const before = screen.draft().statblocks.map(({ fields }) => fields);
+    const [first, last] = [wordsAt(book, 1, 'Armour'), wordsAt(book, 3, '40 ft.')];
+    await mark(screen, screen.named('Marsh Hound').id, [first[0], first[1], last[2] + 40, last[3]]);
+    await screen.press(screen.button('As printed'));
+    expect(Object.values(screen.draft().statblocks[0]?.fields ?? {})).toContain('Armour 13 (hide)\nHit Points 9 (2d8)\nSpeed 40 ft.');
+    expect(numbers(screen)).toEqual(['9', '13', '']);
+    expect(screen.draft().statblocks.slice(1).map(({ fields }) => fields)).toEqual(before.slice(1));
+    expect(status(screen)).toContain('Changed in 1 statblock.');
+    await screen.press(screen.button('Undo'));
+    expect(screen.draft().statblocks.map(({ fields }) => fields)).toEqual(before);
   });
 
   it('has a number pointed at once for the book, and says so', async () => {
@@ -101,7 +116,7 @@ describe('the screen of a book read by its own print', () => {
     const book = beastBook();
     const screen = await opened(book);
     await mark(screen, screen.named('Cave Crab').id, wordsAt(book, LINES + 3, '20 ft.'));
-    expect(choices(screen)).toHaveLength(4);
+    expect(choices(screen)).toHaveLength(5);
     expect(await screen.key('Escape')).toBe(true);
     expect([choices(screen), screen.extraction.teacher?.taught?.corrections ?? []]).toEqual([[], []]);
   });

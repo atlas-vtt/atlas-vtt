@@ -39,9 +39,9 @@ export const textOf = (words: readonly Word[]): string => words.reduce((text, wo
 
 /** From this gap on (em) two words of a line stand in cells of their own. */
 const CELL_GAP_EM = 1.2;
-/** The space between two cells on a sheet: wide spaces, which it does not close up. */
+/** The space between two cells on a sheet: wide spaces, which it does not close up, few enough for a row of numbers to stay on one line. */
 const CELL_SPACE = '\u2003';
-const MOST_SPACES = 6;
+const MOST_SPACES = 3;
 
 const isCell = (word: Word, before: Word): boolean => before.hyphen === null && word.x0 - before.x1 > CELL_GAP_EM * Math.min(word.size, before.size);
 
@@ -61,7 +61,7 @@ export function printedText(words: readonly Word[]): string {
   return cellsOf(words).reduce((text, cell, at, cells) => {
     const [last, first] = [cells[at - 1]?.at(-1), cell[0]];
     if (!last || !first) return textOf(cell);
-    const wide = Math.min(MOST_SPACES, Math.max(2, Math.round((first.x0 - last.x1) / first.size)));
+    const wide = Math.min(MOST_SPACES, Math.max(1, Math.round((first.x0 - last.x1) / (4 * first.size))));
     return `${text}${CELL_SPACE.repeat(wide)}${textOf(cell)}`;
   }, '');
 }

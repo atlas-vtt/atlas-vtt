@@ -69,6 +69,12 @@ describe('a correction on the page', () => {
     expect(read.blocks).toEqual(readSchema(printed(lines), frames, noGlyphs).blocks);
   });
 
+  it('takes the number pointed at out of a line that opens with another', () => {
+    const page = lines.map((line, at) => (at % LINES === 3 ? { ...line, runs: [plain(`${at} 88 189 P1`)] } : line));
+    const read = readSchema(printed(page), frames, noGlyphs, [on(0, { kind: 'role', role: 'hit-points', at: placeOf(page, 3, '189') })]);
+    expect(read.tokens[0]?.['hit-points']).toMatchObject({ value: '189', doubt: null });
+  });
+
   it('gives a role nowhere once the user said the book prints none', () => {
     const read = readSchema(printed(lines), frames, noGlyphs, [on(0, { kind: 'role', role: 'armour', at: null })]);
     expect(read.tokens.every((own) => own.armour === undefined)).toBe(true);

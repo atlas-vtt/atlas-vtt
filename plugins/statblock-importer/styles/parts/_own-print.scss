@@ -150,6 +150,7 @@ $held-outside: 12px;
     .asi-mark-choice {
       @include atlas-elevated-surface;
       @include atlas-flex-row($spacing-xs);
+      flex-wrap: wrap;
       position: absolute;
       z-index: 5;
       width: max-content;

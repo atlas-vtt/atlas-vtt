@@ -30,8 +30,8 @@ function stepOf(correction: SchemaCorrection, drafts: readonly Draft[], rows: re
   const valued = (marked: MarkedValue): Step => ({ own: (own) => valuedBy(own, marked, true), carry: (before) => carryValue(before, marked) });
   switch (correction.kind) {
     case 'printed': return { own: (own) => printedBy(own, rows, at), carry: () => () => null };
-    // The number a token takes is a value of its own; where it was read as one, or stands in a line as printed, nothing is cut anew.
-    case 'role': return drafts.some((draft) => wordsOf(draft).includes(first) && (draft.printed === true || openingNumber(textOf(draft.value)) !== null)) ? null : valued({ value: words, label: labelBeside(drafts, words) });
+    // The number a token takes is a value of its own; where a value opens with it, or it stands in a line as printed, nothing is cut anew.
+    case 'role': return drafts.some((draft) => wordsOf(draft).includes(first) && (draft.printed === true || opensWith(draft, words))) ? null : valued({ value: words, label: labelBeside(drafts, words) });
     case 'name': return { own: (own) => namedBy(own, words), carry: (before) => carryName(before, words) };
     case 'entry': return { own: (own) => enteredBy(own, words, true), carry: (before) => carryEntry(before, words) };
     case 'joined': return { own: (own) => joinedBy(cutAt(own, words), new Set(words), true), carry: (before) => carryJoined(before, new Set(words)) };
@@ -43,12 +43,19 @@ function stepOf(correction: SchemaCorrection, drafts: readonly Draft[], rows: re
   }
 }
 
+/** The number a token would take from the draft is the one meant: it is among these words, or they have none, as its label. */
+function opensWith(draft: Draft, words: readonly Word[]): boolean {
+  const isNumber = (word: Word): boolean => /\d/.test(word.text);
+  const number = draft.value.find(isNumber);
+  return openingNumber(textOf(draft.value)) !== null && number !== undefined && (words.includes(number) || !words.some(isNumber));
+}
+
 /** The words on the value's line that name it: those before it back to the last number or mark, else those behind it ("6 HP"). */
 function labelBeside(drafts: readonly Draft[], value: readonly Word[]): Word[] {
   const line = drafts.flatMap(wordsOf).filter((word) => word.page === value[0]?.page && word.line === value[0].line);
   const [from, to] = [line.indexOf(value[0] as Word), line.indexOf(value.at(-1) as Word)];
   const letters = (words: readonly Word[]): number => {
-    const end = words.findIndex((word) => !/^\p{L}/u.test(word.text) || /[,;.]$/.test(word.text));
+    const end = words.findIndex((word) => !/^\p{L}\D*$/u.test(word.text) || /[,;.]$/.test(word.text));
     return end < 0 ? words.length : end;
   };
   const before = line.slice(0, from).reverse();

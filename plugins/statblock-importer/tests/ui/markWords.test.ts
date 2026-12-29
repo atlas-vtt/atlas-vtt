@@ -31,6 +31,17 @@ describe('words marked on the page', () => {
     expect(texts(labelIn(words.slice(3, 5), words, null))).toEqual(['Speed', '30 ft.']);
   });
 
+  it('find it behind a number nothing stands before, and none among bare numbers', () => {
+    const line = wordsOf('3 Quick wits', '26 190 4');
+    expect(texts(labelIn(line.slice(0, 1), line, null))).toEqual(['Quick wits', '3']);
+    expect(texts(labelIn(line.slice(0, 3), line, null))).toEqual(['Quick wits', '3']);
+    expect(texts(labelIn(line.slice(4, 5), line, null))).toEqual(['', '190']);
+    const speed = wordsOf('Speed 30 feet', '15 (chain shirt)');
+    expect(texts(labelIn(speed.slice(1, 3), speed, null))).toEqual(['Speed', '30 feet']);
+    expect(texts(labelIn(speed.slice(3), speed, null))).toEqual(['', '15 (chain shirt)']);
+    expect(texts(labelIn(line.slice(3, 4), line, null))).toEqual(['', '26']);
+  });
+
   it('go by the label the sheet has for them where it has one', () => {
     expect(texts(labelIn(words.slice(5), words, 'Of the'))).toEqual(['Of the', 'reeds: quiet as snow']);
   });

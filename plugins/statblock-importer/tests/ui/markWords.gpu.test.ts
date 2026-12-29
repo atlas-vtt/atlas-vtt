@@ -27,9 +27,9 @@ afterEach(() => {
   harness = null;
 });
 
-/** The book's one page, a CSS pixel a point. */
-async function mount(): Promise<HTMLElement> {
-  const view = React.createElement(PageView, { page: 0, ...PAGE, scale: 1, base: 1, onEmptyPress: () => undefined });
+/** The book's one page, a CSS pixel a point, or shown `shown` times as large. */
+async function mount(shown = 1): Promise<HTMLElement> {
+  const view = React.createElement(PageView, { page: 0, width: PAGE.width * shown, height: PAGE.height * shown, scale: 1, base: 1, onEmptyPress: () => undefined });
   const shell = React.createElement('div', { className: 'asi-importer asi-view', style: { position: 'fixed', left: 0, top: 0, ...PAGE } }, view);
   harness = renderInBook(shell, book.draft, null, {}, 0, {}, { teacher: { correct: async () => undefined }, teaches: true }, book.lines?.(0) ?? []);
   await new Promise((done) => setTimeout(done, 50));
@@ -88,6 +88,18 @@ describe('a drag over the words of a statblock', () => {
       harness?.unmount();
       harness = null;
     }
+  });
+
+  it('asks on two lines where the page is shown too narrow for one, every answer whole on it', async () => {
+    const scale = 0.5;
+    const sheet = await mount(scale);
+    const [x0, y0, x1, y1] = wordsAt(book, 3, '40 ft.').map((at) => at * scale) as [number, number, number, number];
+    await drag(sheet, [x0, (y0 + y1) / 2], [x1, (y0 + y1) / 2]);
+    const edges = sheet.getBoundingClientRect();
+    expect(edges.width).toBeCloseTo(PAGE.width * scale, 0);
+    const answers = [...sheet.querySelectorAll('.asi-mark-choice button')].map((button) => button.getBoundingClientRect());
+    expect(answers).toHaveLength(5);
+    expect(answers.filter((box) => box.left < edges.left || box.right > edges.right)).toEqual([]);
   });
 
   it('is a click where the mouse stays: it picks the statblock and asks nothing', async () => {
