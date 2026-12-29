@@ -1,4 +1,4 @@
-import type { BookMessage, BookQuest, BookSharedMessage, BookStatblockMessage, PartyMessage, PlayerBook, Told } from '../../protocol/index.ts';
+import type { BookMessage, BookQuest, BookSharedMessage, BookStatblockMessage, PartyMessage, PlayerBook } from '../../protocol/index.ts';
 import { itemForPlayers } from './bookItem.ts';
 import type { StoredBook } from './bookStore.ts';
 import type { PlayedCharacter } from './characters.ts';
@@ -22,16 +22,14 @@ export interface OpeningParts {
   readonly drawn: DrawnStatblock | undefined;
   /** The last write of each of their devices, and what became of it. */
   readonly taken: StoredBook['taken'];
-  /** How new a book is that reads so (`ToldCount.book`). */
-  readonly at: (reading: string) => number;
 }
 
 /** What opens a player's book on their page: the book, and the statblock that follows it. */
 export interface BookOpening {
   /** What the book holds, to compare with what it held when it was last sent. */
   readonly sent: SentBook;
-  readonly book: Extract<BookMessage, { readonly t: 'book' }> & { readonly at: number };
-  /** The statblock that follows the book, with its number; null where none follows, the character's note being read or no character played. */
+  readonly book: Extract<BookMessage, { readonly t: 'book' }>;
+  /** The statblock that follows the book; null where none follows, the character's note being read or no character played. */
   readonly statblock: DrawnStatblock | null;
 }
 
@@ -42,19 +40,13 @@ export interface SavedOpening extends BookOpening {
   readonly shared: BookSharedMessage;
 }
 
-/** The statblock message of a drawn statblock; `at`: that of the book it follows. */
-export const statblockMessage = (drawn: DrawnStatblock, at?: number): Told<BookStatblockMessage> => ({ t: 'book-statblock', statblock: drawn.statblock, ...(at !== undefined && { at }) });
-
-/** What a book reads as for its number: what the page and the saved book are drawn alike, so not the world map's form and the places of quests on it. */
-function readingOf(book: PlayerBook, taken: StoredBook['taken'], statblock: DrawnStatblock | null): string {
-  return JSON.stringify([{ ...book, worldMap: null, quests: book.quests.map((quest) => ({ ...quest, place: null })) }, taken ?? null, statblock?.statblock ?? null]);
-}
+/** The statblock message of a drawn statblock. */
+export const statblockMessage = (drawn: DrawnStatblock): BookStatblockMessage => ({ t: 'book-statblock', statblock: drawn.statblock });
 
 /** The one place a player's book is put together, for the page that opens it and for the book saved for the time no table is open. */
-export function bookOpening({ character, kept, writings, writingBooks, worldMap, quests, drawn, taken, at }: OpeningParts): BookOpening {
+export function bookOpening({ character, kept, writings, writingBooks, worldMap, quests, drawn, taken }: OpeningParts): BookOpening {
   const sent = sentOf(character, writingBooks, worldMap, quests, drawn);
   const { items, purse, slots, equipped } = kept;
   const book: PlayerBook = { character: character?.sheet ?? null, worldMap: worldMap?.map ?? null, items: items.map(itemForPlayers), ...writings, quests: sent.quests, purse, slots, equipped };
-  const statblock = character !== null && drawn !== undefined ? drawn : null;
-  return { sent, book: { t: 'book', book, ...(taken !== undefined && { taken }), at: at(readingOf(book, taken, statblock)) }, statblock };
+  return { sent, book: { t: 'book', book, ...(taken !== undefined && { taken }) }, statblock: character !== null && drawn !== undefined ? drawn : null };
 }

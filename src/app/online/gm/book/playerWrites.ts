@@ -2,10 +2,6 @@ import { isPartyMoveType, lastWriteOf, withWrite, writeStamp, type GmMessage, ty
 import type { BookShelf } from './BookShelf.ts';
 import { ownBookOf } from './playerWritings.ts';
 
-/** What a player may write into their book: a burst of `BOOK_BURST` edits, then `BOOK_WRITES_PER_SECOND`. */
-export const BOOK_BURST = 30;
-export const BOOK_WRITES_PER_SECOND = 2;
-
 type Body = Record<string, unknown>;
 
 export interface PlayerWritesPorts {

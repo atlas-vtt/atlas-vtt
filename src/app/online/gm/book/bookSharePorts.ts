@@ -19,10 +19,7 @@ import type { FileStat, WorldMapAnswer } from './worldMap.ts';
 
 /** What the players' books (`BookShare`) ask of Atlas and the table: everything that reaches beyond them. */
 export interface BookSharePorts extends Timers {
-  /** Sends a message, numbered where it changes what the page holds of its player's own book (`ToldCount.stamped`). */
   send(body: GmMessage, to: string): void;
-  /** How new a whole book of `player`'s that reads `reading` is (`ToldCount.book`). */
-  bookAt(player: string, reading: string): number;
   /** The GM's clock, which notes and items are stamped with. */
   clock(): number;
   /** A new item's id: 24 hex characters from the cryptographic source. */

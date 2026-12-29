@@ -24,7 +24,7 @@ import { tokenForPlayers, type BookScene } from './bookScene.ts';
 import type { BookSharePorts } from './bookSharePorts.ts';
 import { resourceMaxRoute } from './resourceMax.ts';
 import { OwedBooks } from './owedBooks.ts';
-import { BOOK_BURST, BOOK_WRITES_PER_SECOND, PlayerWrites } from './playerWrites.ts';
+import { PlayerWrites } from './playerWrites.ts';
 import { ownBookOf } from './playerWritings.ts';
 import { bookUpdate, NO_QUESTS, RESEND, sentOf, type SentBook } from './sentBook.ts';
 import { SharedWritings } from './SharedWritings.ts';
@@ -38,10 +38,12 @@ import { WorldMapSigns } from './worldMapSigns.ts';
 
 export type { BookSharePorts } from './bookSharePorts.ts';
 export { REFUSAL_BOOK_MS } from './owedBooks.ts';
-export { BOOK_BURST, BOOK_WRITES_PER_SECOND } from './playerWrites.ts';
 
 /** How often the scene is read again: a sheet follows its token within this time, however often the store changes. */
 export const BOOK_POLL_MS = 400;
+/** What a player may write into their book: a burst of `BOOK_BURST` edits, then `BOOK_WRITES_PER_SECOND`. */
+export const BOOK_BURST = 30;
+export const BOOK_WRITES_PER_SECOND = 2;
 
 /**
  * The players' books: each connected player's own pages besides the table, sent to that player
@@ -240,9 +242,10 @@ export class BookShare {
       this.mapForms.reset();
       this.update();
     } else {
+      this.sent.delete(to);
       this.parts.delete(to);
       this.mapForms.left(to);
-      this.sendAnew(to);
+      this.passes.of([to]);
     }
   }
 
@@ -350,10 +353,10 @@ export class BookShare {
     if (statblock) this.sendStatblock(player, drawn);
   }
 
-  /** The player's statblock, which their page holds until their next book; `at`: that of the book it follows. */
-  private sendStatblock(player: string, drawn: DrawnStatblock, at?: number): void {
+  /** The player's statblock, which their page holds until their next book. */
+  private sendStatblock(player: string, drawn: DrawnStatblock): void {
     this.statblocks.sent(player, this.characters.of(player), drawn);
-    this.ports.send(statblockMessage(drawn, at), player);
+    this.ports.send(statblockMessage(drawn), player);
   }
 
   /** A player's statblock edit was taken: they are sent their statblock again, also where it reads as before unless their page shows what it was sent (`asSent`). */
@@ -372,18 +375,15 @@ export class BookShare {
     this.owed.sent(player);
     this.ports.send(opened.book, player);
     // The page clears its statblock with every book and waits for the word on it: one follows, or that there is none.
-    if (opened.statblock !== null) this.sendStatblock(player, opened.statblock, opened.book.at);
+    if (opened.statblock !== null) this.sendStatblock(player, opened.statblock);
     else this.statblocks.sent(player, this.characters.of(player), null);
   }
 
   /** What opens `player`'s book on a page, of this world map and these quests. */
   private opening(player: string, worldMap: WorldMapFile | null, quests: readonly BookQuest[]): BookOpening {
     const character = this.characters.of(player);
-    return bookOpening({ character, kept: character === null ? EMPTY_BOOK : this.shelf.of(character.key), writings: this.writer.writingsOf(player, character), writingBooks: this.writingBooks.of(player, character), worldMap, quests, drawn: this.rests.withRest(character, this.statblocks.of(character)), taken: this.shelf.of(ownBookOf(player)).taken, at: (reading) => this.ports.bookAt(player, reading) });
+    return bookOpening({ character, kept: character === null ? EMPTY_BOOK : this.shelf.of(character.key), writings: this.writer.writingsOf(player, character), writingBooks: this.writingBooks.of(player, character), worldMap, quests, drawn: this.rests.withRest(character, this.statblocks.of(character)), taken: this.shelf.of(ownBookOf(player)).taken });
   }
-
-  /** Sends `player`, where they are at the table, their whole book as it is now. */
-  readonly sendAnew = (player: string): void => void (this.sent.delete(player), this.passes.of([player]));
 
   /** `player`'s book as saved for the time no table is open, in the form the current page draws and reads it, at the table or not: undefined while its maps, quests or statblock are read. */
   savedOpening(player: string): SavedOpening | undefined {

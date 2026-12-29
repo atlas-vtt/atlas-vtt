@@ -80,7 +80,7 @@ describe('the items players add at a running table', () => {
     expect(items).toEqual([0, 1].map((copy) => ({ ...given(1, 'Rope', { type: 'Gear', price: '1 gp', description: 'Frayed.' }), id: (0x1000 + copy).toString(16).padStart(24, '0'), at: expect.any(Number), by: ANA })));
     expect(Math.abs(Date.now() - (items[0]?.at ?? 0))).toBeLessThan(1_000);
     expect(shelf.of(MIRA_BOOK).items).toEqual([]);
-    expect(said(table.pages.of(ANA).since(since))).toEqual([{ t: 'book-taken', by: '0a1b2c3d', n: 1, outcome: 'taken', at: expect.any(Number) }]);
+    expect(said(table.pages.of(ANA).since(since))).toEqual([{ t: 'book-taken', by: '0a1b2c3d', n: 1, outcome: 'taken' }]);
     expect(traffic(table.pages.of(BEN).since(since))).not.toContain('Rope');
   });
 
@@ -138,7 +138,7 @@ describe('the items players add at a running table', () => {
     await advance(100);
     expect(names(shelf.of(PARTY_BOOK)).slice(-3)).toEqual(['Stone', 'Rope', 'Rope']);
     expect(names(shelf.of(BRANNOCH_BOOK)).slice(-3)).toEqual(['Stone', 'Lamp', 'Lamp']);
-    expect(said(table.pages.of(ANA).since(since)).map((body) => ({ ...(body as object), party: undefined, bag: undefined, at: undefined }))).toEqual([
+    expect(said(table.pages.of(ANA).since(since)).map((body) => ({ ...(body as object), party: undefined, bag: undefined }))).toEqual([
       { t: 'book-party' }, { t: 'book-party-refused', reason: 'full', item: id(1), moved: 2, of: 5 },
       { t: 'book-taken', by: '0a1b2c3d', n: 1, outcome: 'taken' }, { t: 'book-bag' }, { t: 'book-party-refused', reason: 'full', item: id(2), moved: 2, of: 5 },
     ]);
@@ -148,7 +148,7 @@ describe('the items players add at a running table', () => {
     table.from(ANA, stamped(add('book-item-add', 4, { name: 'Bell' }), 2));
     await advance(REFUSAL_BOOK_MS);
     expect(said(table.pages.of(ANA).since(full)).slice(0, 3)).toEqual([
-      { t: 'book-party-refused', reason: 'full', item: id(3) }, { t: 'book-taken', by: '0a1b2c3d', n: 2, outcome: 'both', at: expect.any(Number) }, expect.objectContaining({ t: 'book' }),
+      { t: 'book-party-refused', reason: 'full', item: id(3) }, { t: 'book-taken', by: '0a1b2c3d', n: 2, outcome: 'both' }, expect.objectContaining({ t: 'book' }),
     ]);
     expect([...names(shelf.of(PARTY_BOOK)), ...names(shelf.of(BRANNOCH_BOOK))]).not.toContain('Bell');
   });

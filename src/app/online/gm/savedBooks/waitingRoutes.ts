@@ -4,7 +4,7 @@ import { answerOf, type BookAnswer, type BookRoutes } from './bookRoutes.ts';
 /** What players changed while no table was open, as the table server hands it over; else as a saved book's answer (`BookAnswer`), where `never` is a server from before it. */
 export type CollectAnswer = CollectedWaiting | Exclude<BookAnswer, 'taken'>;
 
-/** The table server's routes for what players changed in their saved books while no table was open (`waitingEdits.ts`), with the account a saved book is sent with. */
+/** The table server's routes for what players changed in their saved books while no table was open (`waitingRequests.ts`), with the account a saved book is sent with. */
 export class WaitingRoutes {
   constructor(private readonly routes: BookRoutes, private readonly code: string) {}
 

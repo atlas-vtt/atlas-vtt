@@ -1,5 +1,5 @@
 import { normalizePath, type App } from 'obsidian';
-import { isRecord, isToldType, MAX_SAVED_NOTES, type GmMessage } from '../../protocol/index.ts';
+import { isRecord, MAX_SAVED_NOTES, type GmMessage } from '../../protocol/index.ts';
 import { setLootRecipientSource } from '../../../loot/lootRecipients';
 import type { ArmedCards } from '../armedCards.ts';
 import { companionTimers, type Timers } from '../companionTimers.ts';
@@ -12,6 +12,7 @@ import type { Ownership } from '../ownership.ts';
 import type { VaultImage } from '../TokenShare.ts';
 import type { BookScene } from './bookScene.ts';
 import { BookShare } from './BookShare.ts';
+import type { AssetStoring } from '../assets/assetUses.ts';
 import type { StoredItem } from './bookStore.ts';
 import { PARTY_BOOK } from './partyMoves.ts';
 import { StoredQuests } from './storedQuests.ts';
@@ -24,16 +25,12 @@ import { LinkedNoteReads } from './linkedNoteReads.ts';
 import { statblockMessage } from './bookOpening.ts';
 import { statblockLinks } from './statblockShare.ts';
 import { foundIn } from './worldMapSigns.ts';
-import { storedLast, type AssetStoring } from '../assets/assetUses.ts';
+import { storedLast } from '../assets/assetUses.ts';
 import { obsidianHttp } from '../../../account/obsidianHttp.ts';
 import { Sha256 } from '../../../utils/hashing';
 import { BookRoutes, type BookAccount } from '../savedBooks/bookRoutes.ts';
-import { WaitingRoutes } from '../savedBooks/waitingRoutes.ts';
-import { BookHold } from './waiting/bookHold.ts';
-import { tableWaiting } from './waiting/tableWaiting.ts';
 import { SavedBooks } from '../savedBooks/SavedBooks.ts';
-import { atIn, type BuiltBook } from '../savedBooks/savedBookOf.ts';
-import { ToldCount } from './toldCount.ts';
+import type { BuiltBook } from '../savedBooks/savedBookOf.ts';
 import { gatedQuestAsset, gatedQuestLinks, gatedQuests, onQuestsChange } from './questGate.ts';
 import { gatedRests } from './restGate.ts';
 import { gatedStatblocks } from './statblockGate.ts';
@@ -76,10 +73,6 @@ const HOLD_LINKS: ReadonlySet<GmMessage['t']> = new Set(['book', 'book-item', 'b
 /** A running table's books, and what they hang on while it runs. */
 export interface TableBook {
   readonly share: BookShare;
-  /** How new what each player was told of their book is. */
-  readonly told: ToldCount;
-  /** While a player's writes that waited on the server are made, and until their whole book is out, their page is told nothing of their book but answers. */
-  hold(player: string, held: boolean): void;
   /** A player's message: true when it was the books', a link they open or something they post. */
   receive(from: string, body: unknown): boolean;
   /** The books and the links again, to one player or to all. */
@@ -88,11 +81,9 @@ export interface TableBook {
   playerLeft(player: string): void;
   /** A player was removed from the campaign: their book is saved no more. */
   playerRemoved(player: string): void;
-  /** The server may hold what players changed while no table was open (at every welcome, and at its word): it is collected and made. */
-  collectWaiting(): void;
   /** The players of a character (a library token's id): the campaign's player it was given to, and whoever plays it at the table now. */
   playersOf(characterId: string): string[];
-  /** The table is stopped and runs on until this settles, while every player's book that changed is saved (`SavedBooks.end`); null where none changed. Nothing more that waited on the server is made. */
+  /** The table is stopped and runs on until this settles, while every player's book that changed is saved (`SavedBooks.end`); null where none changed. */
   saveAll(): Promise<void> | null;
   /** Obsidian goes: what of the books needs no wait is sent (`SavedBooks.close`). */
   close(): void;
@@ -150,17 +141,12 @@ export function tableBook(ports: TableBookPorts): TableBook {
     linkedText: (player, target) => links.sheetNote(player, target),
     posted: (player, card, to) => ports.log.posted(player, card, to),
   });
-  const told = new ToldCount(() => Date.now());
-  const holds = new BookHold((player) => ownership.onlinePlayers().includes(player));
   const share: BookShare = new BookShare({
     send: (body, to) => {
-      const held = holds.heldAt(body.t, to);
-      if (held && isToldType(body.t) && body.t !== 'book-taken') return;
-      ports.send(held ? body : told.stamped(body, to), to);
+      ports.send(body, to);
       if (body.t === 'book') withBook.add(to);
       if (HOLD_LINKS.has(body.t)) links.changed();
     },
-    bookAt: (player, reading) => told.book(player, reading),
     statblockSent: () => links.changed(),
     ...timed,
     clock: () => Date.now(),
@@ -209,7 +195,7 @@ export function tableBook(ports: TableBookPorts): TableBook {
     if (opened === undefined) return undefined;
     const sheet = opened.statblock === null ? [] : statblockLinks(share.characters.of(player)?.statblockPath ?? null, opened.statblock);
     const sent = links.linksFor(sourcesOf(player, sheet));
-    const statblock = opened.statblock === null ? [] : [statblockMessage(opened.statblock, opened.book.at)];
+    const statblock = opened.statblock === null ? [] : [statblockMessage(opened.statblock)];
     return { messages: [opened.book, ...statblock, opened.party, opened.shared, { t: 'book-links', links: sent }], found: ports.found.foundOf?.(foundIn(opened.worldMap)) ?? [], links: sent };
   };
   const { saving } = ports;
@@ -221,18 +207,14 @@ export function tableBook(ports: TableBookPorts): TableBook {
   const saved = saving === undefined || reads === undefined || routes === undefined || table === undefined ? null : new SavedBooks({
     ...timed,
     players: () => ownership.list().map(({ id }) => id),
-    // One whose writes wait to be settled is not saved: the server may hand them out again, and a page would lay them over it twice.
-    build: (player) => (holds.isMaking(player) ? undefined : builtBook(player)),
+    build: builtBook,
     notes: (sent, span) => links.reachable(sent, MAX_SAVED_NOTES, (place) => reads.read(place, span)),
     noteChanges: () => reads.changes,
-    save: (player, book) => routes.save(saving.code, player, { table, ...atIn(book), book }),
+    save: (player, book) => routes.save(saving.code, player, { table, book }),
   });
-  const waiting = saving === undefined || routes === undefined || table === undefined ? null : tableWaiting(share, { app, tokenWrites: () => ports.tokenWrites(), scene: () => ports.scene(), timers: timed, shelf: ports.shelf, routes: new WaitingRoutes(routes, saving.code), told, hold: holds.hold, table, players: () => ownership.list() });
   let stops: (() => void)[] = [];
   return {
     share,
-    told,
-    hold: holds.hold,
     receive: (from, body) => {
       if (links.receive(from, body) || posts.receive(from, body)) return true;
       // Their page takes an item away and copies one by itself, so no book follows that would say so
@@ -247,26 +229,18 @@ export function tableBook(ports: TableBookPorts): TableBook {
       links.resend(to);
     },
     playerLeft: (player) => {
-      holds.left(player);
       withBook.delete(player);
       share.playerLeft(player);
       links.playerLeft(player);
       saved?.playerLeft(player);
     },
-    playerRemoved: (player) => void (holds.end(player), saved?.playerRemoved(player)),
-    collectWaiting: () => waiting?.ask(),
+    playerRemoved: (player) => saved?.playerRemoved(player),
     playersOf: (characterId) => {
       const owner = ownership.ownerOfCharacter(characterId);
       return [...new Set([...(owner === undefined ? [] : [owner]), ...share.playersOf(characterId)])];
     },
-    saveAll: () => {
-      waiting?.stop();
-      return saved?.end() ?? null;
-    },
-    close: () => {
-      waiting?.stop();
-      saved?.close();
-    },
+    saveAll: () => saved?.end() ?? null,
+    close: () => saved?.close(),
     linksChanged: () => links.changed(),
     refreshAssets: () => {
       storedQuests.clear();
@@ -284,7 +258,6 @@ export function tableBook(ports: TableBookPorts): TableBook {
         () => links.stop(),
         () => reads?.stop(),
         () => saved?.stop(),
-        () => waiting?.stop(),
       ];
       share.start();
       setLootRecipientSource(share.recipients);

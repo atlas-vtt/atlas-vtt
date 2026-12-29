@@ -15,12 +15,6 @@ export interface SavedText {
   readonly text: string;
 }
 
-/** How new a saved book is, as its `book` message says it (`SaveBookRequest.at`). */
-export function atIn({ messages }: SavedBook): { readonly at?: number } {
-  const [first] = messages;
-  return first?.t === 'book' && first.at !== undefined ? { at: first.at } : {};
-}
-
 const encoder = new TextEncoder();
 const bytesOf = (text: string): number => encoder.encode(text).byteLength;
 
