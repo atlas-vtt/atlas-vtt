@@ -7,7 +7,8 @@ import { withDoubts } from './doubts';
 import { flowsOf } from './frameColumns';
 import { wordsIn } from './frameFit';
 import { nameDrafts, namesOf, withoutName } from './frameNames';
-import { frameRows, type GlyphsOf, type Row } from './frameWords';
+import { frameRows, type GlyphsOf } from './frameWords';
+import { withMarks } from './marks';
 import { draftsOf } from './readItems';
 import { recurringIn } from './rowCells';
 import { legendFlows, legendParts } from './sharedLegend';
@@ -29,26 +30,12 @@ export interface SchemaRead {
 
 export interface SchemaFrame { readonly parts: readonly BoxPart[] }
 
-/** A bullet drawn as a letter of a font that draws nothing else is a mark, not a word. */
-function withoutLetterMarks(rows: readonly (readonly Row[])[]): Row[][] {
-  const faces = new Map<string, Map<string, number>>();
-  for (const word of rows.flat().flatMap((row) => row.words)) {
-    const seen = faces.get(word.face) ?? new Map<string, number>();
-    seen.set(word.text, (seen.get(word.text) ?? 0) + 1);
-    faces.set(word.face, seen);
-  }
-  const marks = new Set([...faces].filter(([, seen]) => seen.size <= 2 && [...seen].every(([text]) => text.length === 1) && [...seen.values()].some((count) => count >= 3)).map(([face]) => face));
-  if (marks.size === 0) return rows.map((own) => [...own]);
-  return rows.map((own) => own.map((row) => ({ ...row, words: row.words.map((word) => (marks.has(word.face) ? { ...word, symbol: true } : word)) })));
-}
-
-
 /**
  * Reads the statblocks of a book in their frames. The corrections are what the user said on the page; the whole book is
  * read again with them, so taking one back is leaving it out.
  */
 export function readSchema(lines: readonly BookLine[], frames: readonly SchemaFrame[], glyphs: GlyphsOf, corrections: readonly FrameCorrection[] = []): SchemaRead {
-  const rows = withoutLetterMarks(wordsIn(lines, frames, glyphs).map(frameRows));
+  const rows = withMarks(wordsIn(lines, frames, glyphs).map(frameRows));
   const known = recurringIn(rows);
   const legends = legendParts(frames, rows);
   const flows = rows.map((own, at) => legendFlows(own, legends[at] ?? -1, (rest) => flowsOf(rest, known)) ?? flowsOf(own, known));

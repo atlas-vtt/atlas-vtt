@@ -10,7 +10,7 @@ import { isTokenLine } from './tokenValues';
 
 export function clean(text: string): string {
   // "Stun gun \u2013 kept in the cabin": a dash between a label and its words is no part of them.
-  return text.replace(/^[\s:.;,|\u2022]+(?!\d)|[\s;,|\u2022]+$/gu, '').replace(/^[\u2013\u2014-]\s+(?=\p{L}{2})/u, '').trim();
+  return text.replace(/^[\s:.;,|\u2022\u25c6]+(?!\d)|[\s;,|\u2022\u25c6]+$/gu, '').replace(/^[\u2013\u2014-]\s+(?=\p{L}{2})/u, '').trim();
 }
 
 export interface ItemFacts {
