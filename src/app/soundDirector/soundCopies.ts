@@ -109,7 +109,7 @@ export class SoundCopies {
   request(records: readonly SoundRecord[], urgent = false): void {
     if (this.disposed) return;
     const known = records.flatMap((record) => {
-      const entry = this.entryOf(record);
+      const entry = this.entryOf(record, urgent);
       if (entry && entry.unknownAt !== null && !entry.looking && !urgent && Date.now() - entry.unknownAt >= UNKNOWN_RETRY_MS) entry.known = this.lookUp(record, entry);
       else if (urgent) this.folder.hurry(record);
       return entry?.known ?? [];
@@ -183,7 +183,7 @@ export class SoundCopies {
    * A record's entry, made anew when its file changed. The entry of a copy just stored waits for the file's
    * measure, as the listing may not show the new file yet.
    */
-  private entryOf(record: SoundRecord): CopyEntry | null {
+  private entryOf(record: SoundRecord, retryLost = false): CopyEntry | null {
     const at = entryKeyOf(record.id, record.filePath);
     const stat = this.files.statOf(record);
     const entry = this.entries.get(at);
@@ -193,7 +193,7 @@ export class SoundCopies {
     }
     if (!stat) return null;
     const identity = identityOf(record.filePath, stat);
-    if (entry?.identity === identity) return entry;
+    if (entry?.identity === identity && !(retryLost && this.keys.needsLookup(entry))) return entry;
     const fresh = copyEntry(record, identity);
     this.entries.set(at, fresh);
     // Seen as it is made, so nobody is told: a listener that reads the same record must find it here.

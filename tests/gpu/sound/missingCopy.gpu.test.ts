@@ -9,9 +9,9 @@ it('waits through a missing copy and resumes when the same sound is available ag
   const rain = record('rain');
   const key = fixtures.tone220.key;
   const file = { facts: { ...factsOf(key), frames: fixtures.tone220.frames }, blob: new Blob([Uint8Array.from(fixtures.files.get(key)!)]) };
-  let mtime = 1;
+  folder.choice = null;
   const copies = new SoundCopies(
-    { statOf: () => ({ size: file.blob.size, mtime }), read: async () => file.blob, pathNow: (sound) => sound.filePath },
+    { statOf: () => ({ size: file.blob.size, mtime: 1 }), read: async () => file.blob, pathNow: (sound) => sound.filePath },
     folder, { run: async () => { throw new Error('Already converted'); } },
     async () => { throw new Error('Already converted'); }, () => undefined,
   );
@@ -28,7 +28,6 @@ it('waits through a missing copy and resumes when the same sound is available ag
     options: { resolve: (id) => copies.bytes(id), onSoundError: (id) => errors.push(id) },
     at: [[11, () => {
       folder.copies.set(rain.filePath, file);
-      mtime++;
       copies.stateOf(rain);
     }]],
   });

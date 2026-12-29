@@ -1,9 +1,11 @@
 import { NOT_CONVERTED } from '../soundLibrary/soundConversion';
+import { isPlayable } from './growingCopies';
 import type { CopyEntry } from './copyEntries';
 
 /** Which entries hold each sound key: the last one made or found for it, and every one that holds it. */
 export class CopyKeys {
   private readonly last = new Map<string, CopyEntry>();
+  private readonly lost = new Set<string>();
   /** Newest last: a row of a file without a record holds the key of the record's copy too. */
   private readonly holders = new Map<string, CopyEntry[]>();
 
@@ -17,6 +19,7 @@ export class CopyKeys {
   }
 
   hold(key: string, entry: CopyEntry): void {
+    this.lost.delete(entry.recordId);
     this.last.set(key, entry);
     const held = (this.holders.get(key) ?? []).filter((one) => one !== entry && one.key === key);
     this.holders.set(key, [...held, entry]);
@@ -24,7 +27,12 @@ export class CopyKeys {
 
   available(key: string): boolean {
     const entry = this.get(key);
-    return entry?.key === key && !!(entry.audioPath || entry.growing);
+    return entry?.key === key && (entry.audioPath !== null || (entry.growing !== null && isPlayable(entry.growing)));
+  }
+
+  /** A lookup just after a failed read may still see a stale file listing. */
+  needsLookup(entry: CopyEntry): boolean {
+    return this.lost.has(entry.recordId) && !entry.looking && entry.conversion.state !== 'converting';
   }
 
   forget(key: string): boolean {
@@ -32,6 +40,8 @@ export class CopyKeys {
     let changed = false;
     for (const entry of entries) {
       if (entry.key !== key) continue;
+      this.lost.add(entry.recordId);
+      entry.identity = null;
       entry.key = null;
       entry.measure = null;
       entry.peaks = null;

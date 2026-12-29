@@ -7,7 +7,7 @@ import { readAtlasCopy, type AtlasCopyFacts } from '@/app/sound/codec/atlasOpus'
 import { SoundImportError } from '@/app/sound/codec/demux/demuxTypes';
 import type { OriginalsChoice } from '@/app/soundLibrary/SoundRoots';
 import { nameOfRelative } from '@/app/soundLibrary/soundPaths';
-import type { SoundImportJob } from '@/app/sound/codec/soundImporter';
+import type { SoundImportJob, StreamSink } from '@/app/sound/codec/soundImporter';
 import type { Mood, SceneSound, SoundRecord } from '@/app/sound/soundTypes';
 import { DEFAULT_SOUND_SETTINGS, type SoundSettings } from '@/app/services/soundSettings';
 import type { PresentedScene } from '@/app/services/presentedScene';
@@ -124,7 +124,7 @@ export interface DirectorRig {
   /** The folder's copies, by the path a record names. */
   copies: Map<string, FakeFolderCopy>;
   /** Conversions under way, each to be let go by the test. */
-  conversions: Array<{ source: Blob; job: SoundImportJob; finish: () => void; fail: (error: unknown) => void }>;
+  conversions: Array<{ source: Blob; job: SoundImportJob; sink: StreamSink | undefined; finish: () => void; fail: (error: unknown) => void }>;
   storage: Map<string, unknown>;
   moods: { current: Mood[] };
   scenes: Map<string, SceneSound>;
@@ -206,9 +206,10 @@ export function directorRig(records: SoundRecord[], { on = true, ready = true }:
     },
     createFolder: () => folder,
     createMaker: () => ({
-      run: (job) => new Promise((resolve, reject) => {
+      run: (job, _progress, sink) => new Promise((resolve, reject) => {
         conversions.push({
           source: job.source,
+          sink,
           job,
           finish: () => {
             const bytes = new Blob(['opus']);

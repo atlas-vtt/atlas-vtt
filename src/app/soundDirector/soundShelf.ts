@@ -115,12 +115,18 @@ export class SoundShelf {
     this.copies?.pauseBackground(paused);
   }
 
-  /** A failed read already cleared the holders, but the last record can still supply a replacement. */
   copyFailed(key: string, error: unknown): void {
     console.error(`[Atlas] Could not play the sound ${key}`, error);
-    const id = this.idOfKey(key) ?? this.copies?.recordIdOf(key);
-    const record = id && this.recordOf(id);
-    if (record) this.request([record], true);
+    this.requestKeys([key]);
+  }
+
+  /** A failed read already cleared the holders, but the last record can still supply a replacement. */
+  requestKeys(keys: readonly string[]): void {
+    const records = keys.flatMap((key) => {
+      const id = this.idOfKey(key) ?? this.copies?.recordIdOf(key);
+      return id ? this.recordOf(id) ?? [] : [];
+    });
+    this.request(records, true);
   }
 
   /** What the engine reads a sound by: its stored copy, or the copy being made. */
