@@ -26,6 +26,7 @@ export const reader: Translation = {
   'reader.map.preview': '地图预览',
   'reader.map.rotateLeft': '向左旋转 90°',
   'reader.map.rotateRight': '向右旋转 90°',
+  'reader.unopened.unavailable': 'Atlas 无法读取 {file}。请检查此文件在当前设备上是否可用。',
   'reader.unopened.password': '{file} 需要密码，Atlas 无法打开。',
   'reader.unopened.not-pdf': '{file} 不是 PDF 文件。',
   'reader.unopened.too-large': '{file} 过大，Atlas 无法打开。',

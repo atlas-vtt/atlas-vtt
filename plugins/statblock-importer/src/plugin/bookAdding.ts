@@ -119,7 +119,11 @@ export async function addPdf(parts: AddingParts, request: AddRequest, steps: Add
   const pdf = await inVault(parts, request, along(0, COPIED));
   if (!pdf) return 'none';
   const read = along(source instanceof TFile ? 0 : COPIED, HASHED);
-  const job = await parts.probe(pdf.file, ticket, { collectionId, read, unopened: (file, why) => showNotice(unaddedText(file, why)) });
+  const job = await parts.probe(pdf.file, ticket, {
+    collectionId, read,
+    unavailable: (file) => showNotice(t('reader.unopened.unavailable', { file })),
+    unopened: (file, why) => showNotice(unaddedText(file, why)),
+  });
   if (!job) {
     await pdf.drop();
     return 'none';
