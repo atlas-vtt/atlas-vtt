@@ -70,12 +70,12 @@ function wholeWords(lines: readonly (readonly Word[])[]): Word[][] {
   return out.filter((words) => words.length > 0);
 }
 
-/** The words of stretches marked before that this one does not take whole: those stay as they were marked. */
+/** The words of stretches marked before that this one only runs into: those stay as they were marked. One it holds most of was marked anew. */
 function keptStretches(drafts: readonly Draft[], at: PrintedPlace): Word[] {
   const stretches = Map.groupBy(drafts.filter((draft) => draft.printed !== undefined), (draft) => draft.printed);
   return [...stretches.values()].flatMap((own) => {
     const words = own.flatMap((draft) => draft.value).filter((word) => !word.symbol);
-    return words.every((word) => insidePlace(word, at)) ? [] : own.flatMap((draft) => draft.value);
+    return 2 * words.filter((word) => insidePlace(word, at)).length > words.length ? [] : own.flatMap((draft) => draft.value);
   });
 }
 

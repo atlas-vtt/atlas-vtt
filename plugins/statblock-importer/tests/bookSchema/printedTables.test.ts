@@ -25,6 +25,14 @@ function readWith(lines: readonly Set[], marks: readonly PrintedPlace[], drawn: 
   return readBySchema(page, all, noGlyphs, OWN, marks.map(mark), schemaReader(page, all, noGlyphs, drawn));
 }
 
+/** The same with a value marked after them, its label typed. */
+function readBySchemaWith(lines: readonly Set[], marks: readonly PrintedPlace[], value: PrintedPlace): OwnRead {
+  const { lines: set, frames } = beastPage(BEASTS);
+  const page = printed([...set, { x: X, y: 50, runs: [bold('Old Tusk', { size: 14, color: 0x800000 })] }, ...lines]);
+  const all = [...frames, framed({ page: 0, rect: [X - 4, 48, X + 230, 400] })];
+  return readBySchema(page, all, noGlyphs, OWN, [...marks.map(mark), { frame: 5, correction: { kind: 'value', at: value, label: 'Rend' } }]);
+}
+
 /** The values of that statblock in the order its sheet shows them, but for its name. */
 function shown({ schema, statblocks }: OwnRead): unknown[] {
   const own = statblocks[5];
@@ -105,6 +113,22 @@ describe('two stretches of one statblock', () => {
     const all = shown(readWith([...SCORES, ...BLOWS], [upper, area(X - 5, 76, X + 200, 250)]));
     expect(all[0]).toBe('SCORES');
     expect(JSON.stringify(all).match(/7 CLAW/g)).toHaveLength(1);
+  });
+});
+
+describe('a stretch marked anew', () => {
+  it('takes the place of one it holds most of, whose other words are lines again', () => {
+    // First without the names and with the first line of what stands under it.
+    const read = readWith([...SCORES, ...BLOWS], [area(X - 5, 118, X + 200, 222), area(X - 5, 76, X + 200, 190)]);
+    const all = shown(read);
+    expect(all).toContainEqual(SCORED);
+    expect(JSON.stringify(all).match(/BLOW/g)).toHaveLength(1);
+  });
+
+  it('leaves a table its other lines where one value of it is marked by itself', () => {
+    const read = readBySchemaWith([...BLOWS], [area(X - 5, 205, X + 200, 250)], area(X + 55, 222, X + 80, 236));
+    expect(shown(read)).toEqual(expect.arrayContaining([{ columns: ['BLOW', 'HARM', 'REACH'], rows: [['Claw', null, null], ['Tail', 4, 10]] }]));
+    expect(JSON.stringify(read.statblocks[5]?.fields)).toContain('8');
   });
 });
 

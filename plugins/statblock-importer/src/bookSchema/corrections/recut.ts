@@ -6,11 +6,21 @@ import { wordsOf } from './markedWords';
 
 export const textDraft = (words: readonly Word[], from: Draft): Draft => ({ kind: 'text', label: [], value: [...words], heading: from.heading });
 
+/** A table with only these of its words; one with a single line left is that line. */
+function keptGrid({ grid, ...draft }: Draft & { readonly grid: NonNullable<Draft['grid']> }, words: readonly Word[]): Draft {
+  const value = draft.value.filter((word) => words.includes(word));
+  const rows = grid.rows.map((row) => row.map((cell) => cell.filter((word) => words.includes(word))));
+  const filled = rows.filter((row) => row.some((cell) => cell.length > 0));
+  // Its first line went: what stands first now names nothing.
+  const named = grid.named && filled[0] === rows[0];
+  return filled.length < 2 ? { ...draft, value } : { ...draft, value, grid: { named, rows: filled } };
+}
+
 /** The draft with only these of its words; a value that lost its label is text, and so is a label that lost its value. */
 export function keeping(draft: Draft, words: readonly Word[]): Draft {
   const label = draft.label.filter((word) => words.includes(word));
   const value = draft.value.filter((word) => words.includes(word));
-  if (draft.grid) return { ...draft, value, grid: { ...draft.grid, rows: draft.grid.rows.map((row) => row.map((cell) => cell.filter((word) => words.includes(word)))) } };
+  if (draft.grid) return keptGrid({ ...draft, grid: draft.grid }, words);
   if (draft.kind === 'name' || draft.kind === 'text' || draft.kind === 'heading') return { ...draft, label, value };
   const named = label.length === draft.label.length && (value.length > 0 || draft.value.length === 0);
   if (!named) return textDraft([...label, ...value], draft);

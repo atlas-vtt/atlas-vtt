@@ -88,12 +88,12 @@ function shownOn({ schema }: BookDraft, { fields, templateId }: DraftStatblock):
 
 const isTable = (value: unknown): boolean => (Array.isArray(value) ? value.some((row) => Array.isArray(row)) : typeof value === 'object' && value !== null && 'rows' in value);
 
-/** The tables marked before that the last mark does not hold whole, which it leaves as they were. */
+/** The tables marked before that the last mark holds nothing of, which it leaves as they were. */
 function tablesTouched({ after }: Deed, was: DraftStatblock, now: DraftStatblock): string[] {
   const at = after.through?.at(-1)?.correction.at;
-  const isInside = (key: string): boolean => (was.regions?.[key] ?? []).every(([x0, y0, x1, y1]) => at?.rects.some((rect) => (x0 + x1) / 2 >= rect[0] && (x0 + x1) / 2 <= rect[2] && (y0 + y1) / 2 >= rect[1] && (y0 + y1) / 2 <= rect[3]));
+  const isTouched = (key: string): boolean => (was.regions?.[key] ?? []).some(([x0, y0, x1, y1]) => at?.rects.some((rect) => (x0 + x1) / 2 >= rect[0] && (x0 + x1) / 2 <= rect[2] && (y0 + y1) / 2 >= rect[1] && (y0 + y1) / 2 <= rect[3]));
   const left = new Set(Object.values(now.fields).map(plain));
-  return Object.keys(was.fields).filter((key) => isTable(was.fields[key]) && !isInside(key) && !left.has(plain(was.fields[key])));
+  return Object.keys(was.fields).filter((key) => isTable(was.fields[key]) && !isTouched(key) && !left.has(plain(was.fields[key])));
 }
 
 /** Lines set as printed change that statblock alone, which shows every word it did, but for a label the user typed, and keeps its token's numbers. */
