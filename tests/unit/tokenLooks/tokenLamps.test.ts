@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { Container } from 'pixi.js';
+import { describe, expect, it, vi } from 'vitest';
 import { wall } from '../../helpers/fallbackPictureScenes';
 import type { WallSegment } from '../../../src/app/types/wallTypes';
 import type { EngineLight } from '../../../src/app/pixi/lighting/engine/types';
+import type { FlickerSample } from '../../../src/app/pixi/lighting/lightFlicker';
 import { areaParts } from '../../../src/app/vision/areaReach';
 import { Reaches } from '../../../src/app/pixi/token-renderer/look/depth/lampReach';
 import { DAYLIGHT, lightOn, type SceneLights, type TokenLight } from '../../../src/app/pixi/token-renderer/look/depth/lamps';
+import { LampUniforms } from '../../../src/app/pixi/token-renderer/look/depth/lampUniforms';
+import { lightTokens } from '../../../src/app/pixi/token-renderer/look/depth/sceneLights';
 
 const R = 50;
 
@@ -191,5 +195,41 @@ describe('the light that shapes a token', () => {
     expect(widestStep((x) => on([torch(200, 200)], x, 0, { zones }), -200, 600)).toBeLessThan(0.12);
     const darkness = torch(300, 0, { key: 'dark', darkness: true, dim: 150, priority: 1 });
     expect(widestStep((x) => on([torch(200, 300), darkness], x, 0), -200, 700)).toBeLessThan(0.12);
+  });
+
+  it('skips uniform updates on flicker ticks that do not affect the token\'s own lamps', () => {
+    const scene = new Container();
+    const token = new Container();
+    scene.addChild(token);
+    const uniforms = new LampUniforms(R);
+    const update = vi.spyOn(uniforms.group, 'update');
+    let burn: ReadonlyMap<string, FlickerSample> | null = null;
+    const near = torch(200, 0, { key: 'near' });
+    const far = torch(2000, 0, { key: 'far' });
+    const shown = new Set(['near', 'far']);
+    lightTokens(scene, { lights: [near, far], ambient: 0.05 }, { flames: () => burn, shownLights: () => shown, texel: 1 });
+    uniforms.follow(token);
+    update.mockClear();
+
+    // Unrelated distant flame flickers: this token's lamp did not change.
+    burn = new Map([['far', { intensity: 1.08, radiusScale: 1.02 }]]);
+    uniforms.follow(token);
+    expect(update).not.toHaveBeenCalled();
+
+    // Another tick with a new Map, still only the distant flame changing.
+    burn = new Map([['far', { intensity: 0.92, radiusScale: 0.98 }]]);
+    uniforms.follow(token);
+    expect(update).not.toHaveBeenCalled();
+
+    // Now the lamp that actually lights this token flickers.
+    burn = new Map([['near', { intensity: 1.06, radiusScale: 1.02 }], ['far', { intensity: 0.92, radiusScale: 0.98 }]]);
+    uniforms.follow(token);
+    expect(update).toHaveBeenCalledTimes(1);
+    update.mockClear();
+
+    // Same sample on the token's lamp in a fresh Map still skips the upload.
+    burn = new Map([['near', { intensity: 1.06, radiusScale: 1.02 }], ['far', { intensity: 1.01, radiusScale: 1.0 }]]);
+    uniforms.follow(token);
+    expect(update).not.toHaveBeenCalled();
   });
 });

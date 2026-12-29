@@ -2,7 +2,7 @@ import { Matrix, UniformGroup, type Container } from 'pixi.js';
 import type { FlickerSample } from '../../../lighting/lightFlicker';
 import { Reaches } from './lampReach';
 import { DAYLIGHT, LAMP_HEIGHT, LAMP_RISE, lightOn, MAX_LAMPS, type Lamp, type SceneLights, type TokenLight } from './lamps';
-import { sceneOver } from './sceneLights';
+import { sceneOver, visibleLights } from './sceneLights';
 import { MAX_THROWN, thrownBy } from './thrownShadows';
 import type { TokenShadows } from '../../../../lighting/lightingQuality';
 
@@ -28,6 +28,19 @@ function burning({ x, y }: Lamp, flame: FlickerSample | undefined): [number, num
   if (!flame) return [x, y, height];
   const aside = ((flame.radiusScale - 1) * FLAME.aside * Math.min(away, 2)) / away;
   return [x - y * aside, y + x * aside, height * (1 + (flame.intensity - 1) * FLAME.taller)];
+}
+
+/** Whether any lamp that shapes `light` burns differently between `before` and `after`. */
+function flamesChanged(light: TokenLight, before: ReadonlyMap<string, FlickerSample> | null, after: ReadonlyMap<string, FlickerSample> | null): boolean {
+  if (before === after) return false;
+  for (let i = 0; i < light.lamps.length; i++) {
+    const { key } = light.lamps[i]!;
+    if (key === null) continue;
+    const prev = before?.get(key);
+    const next = after?.get(key);
+    if (prev !== next && (prev?.intensity !== next?.intensity || prev?.radiusScale !== next?.radiusScale)) return true;
+  }
+  return false;
 }
 
 /** The light on one token as its shader reads it, worked out again only when the token or the scene's lights changed, and moved with the flames. */
@@ -74,10 +87,21 @@ export class LampUniforms {
     const burn = picture.flames();
     const shown = picture.shownLights();
     const same = lights === this.lights && shown === this.shown && tx === this.x && ty === this.y && reach === this.reach;
-    if (same && !redone && (burn === this.flames || this.light.lamps.length === 0)) return;
+    if (same && !redone) {
+      if (!flamesChanged(this.light, this.flames, burn)) {
+        this.flames = burn;
+        return;
+      }
+      this.show(this.light, burn);
+      return;
+    }
     [this.lights, this.shown, this.x, this.y, this.reach] = [lights, shown, tx, ty, reach];
-    const seen = shown ? { ...lights, lights: lights.lights.filter(({ key, darkness }) => darkness || shown.has(key)) } : lights;
-    this.show(same ? this.light : lightOn(seen, { x: tx, y: ty }, reach, texel, this.reaches), burn);
+    const next = same ? this.light : lightOn(visibleLights(over.lit, shown), { x: tx, y: ty }, reach, texel, this.reaches);
+    if (next === this.light && !redone && !flamesChanged(next, this.flames, burn)) {
+      this.flames = burn;
+      return;
+    }
+    this.show(next, burn);
   }
 
   private show(light: TokenLight, flames: ReadonlyMap<string, FlickerSample> | null): void {
@@ -85,17 +109,46 @@ export class LampUniforms {
     const { uniforms } = this.group;
     uniforms.uSunShare = light.sun;
     uniforms.uReaching = this.level === 'coarse' ? 0 : 1;
-    const places = light.lamps.map((lamp) => burning(lamp, lamp.key === null ? undefined : flames?.get(lamp.key)));
+    const { uLamps, uHues, uThrown, uTakes } = uniforms;
+    const places: [number, number, number][] = [];
     for (let i = 0; i < MAX_LAMPS; i++) {
       const lamp = light.lamps[i];
-      uniforms.uLamps.set(lamp ? [...places[i]!, lamp.share] : [0, 0, LAMP_HEIGHT, 0], i * 4);
-      if (lamp) uniforms.uHues.set(lamp.colour, i * 4);
+      const o = i * 4;
+      if (lamp) {
+        const at = burning(lamp, lamp.key === null ? undefined : flames?.get(lamp.key));
+        places.push(at);
+        uLamps[o] = at[0];
+        uLamps[o + 1] = at[1];
+        uLamps[o + 2] = at[2];
+        uLamps[o + 3] = lamp.share;
+        uHues[o] = lamp.colour[0];
+        uHues[o + 1] = lamp.colour[1];
+        uHues[o + 2] = lamp.colour[2];
+      } else {
+        uLamps[o] = 0;
+        uLamps[o + 1] = 0;
+        uLamps[o + 2] = LAMP_HEIGHT;
+        uLamps[o + 3] = 0;
+      }
     }
     const thrown = thrownBy(light, places, this.level ?? 'fine');
     for (let i = 0; i < MAX_THROWN; i++) {
       const shadow = thrown[i];
-      uniforms.uThrown.set(shadow ? [shadow.x, shadow.y, shadow.height, 1] : [0, 0, 1, 0], i * 4);
-      if (shadow) uniforms.uTakes.set(shadow.takes, i * 4);
+      const o = i * 4;
+      if (shadow) {
+        uThrown[o] = shadow.x;
+        uThrown[o + 1] = shadow.y;
+        uThrown[o + 2] = shadow.height;
+        uThrown[o + 3] = 1;
+        uTakes[o] = shadow.takes[0];
+        uTakes[o + 1] = shadow.takes[1];
+        uTakes[o + 2] = shadow.takes[2];
+      } else {
+        uThrown[o] = 0;
+        uThrown[o + 1] = 0;
+        uThrown[o + 2] = 1;
+        uThrown[o + 3] = 0;
+      }
     }
     this.group.update();
   }

@@ -19,6 +19,26 @@ export interface LitScene {
   readonly lights: SceneLights;
   readonly texel: number;
   readonly picture: LightPicture;
+  /** Filtered `lights` for the last `shown` set, shared across every token in the scene. */
+  shownCache?: { readonly shown: ReadonlySet<string>; readonly lights: SceneLights } | undefined;
+}
+
+/** `lit.lights` limited to the lights `shown` includes (and all darknesses), cached once per `(lit, shown)` across all tokens. */
+export function visibleLights(lit: LitScene, shown: ReadonlySet<string> | null): SceneLights {
+  if (!shown) return lit.lights;
+  if (lit.shownCache?.shown === shown) return lit.shownCache.lights;
+  const all = lit.lights.lights;
+  let allShown = true;
+  for (let i = 0; i < all.length; i++) {
+    const light = all[i]!;
+    if (!light.darkness && !shown.has(light.key)) {
+      allShown = false;
+      break;
+    }
+  }
+  const lights = allShown ? lit.lights : { ...lit.lights, lights: all.filter(({ key, darkness }) => darkness || shown.has(key)) };
+  lit.shownCache = { shown, lights };
+  return lights;
 }
 
 const lit = new WeakMap<Container, LitScene>();
