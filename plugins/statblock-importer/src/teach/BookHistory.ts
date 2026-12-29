@@ -48,8 +48,8 @@ export interface BookHistoryDeps {
 /** Steps kept; the oldest go first. */
 const KEPT = 100;
 
-const momentOf = (draft: BookDraft): DraftMoment => ({ statblocks: draft.statblocks, tokens: draft.tokens, ...(draft.removed ? { removed: draft.removed } : {}) });
-const sameMoment = (a: DraftMoment, b: DraftMoment): boolean => a.statblocks === b.statblocks && a.tokens === b.tokens && a.removed === b.removed;
+const momentOf = (draft: BookDraft): DraftMoment => ({ statblocks: draft.statblocks, tokens: draft.tokens, ...(draft.removed ? { removed: draft.removed } : {}), ...(draft.schema ? { schema: draft.schema } : {}) });
+const sameMoment = (a: DraftMoment, b: DraftMoment): boolean => a.statblocks === b.statblocks && a.tokens === b.tokens && a.removed === b.removed && a.schema === b.schema;
 
 /** What the vault and the reading say, which goes into every step it is about. */
 const FOLLOWED: ReadonlySet<DraftAction['type']> = new Set(['adopt', 'moved', 'boxRead', 'teach']);
@@ -141,15 +141,14 @@ export class BookHistory {
     const into = (step: Step): Step => {
       if (action.type === 'teach' && step.moment.teaching !== teaching) return step;
       const { removed: _now, ...rest } = draft;
-      const changed = momentOf(draftReducer({ ...rest, ...draftPart(step.moment) }, action));
+      const { teaching: _taught, read: _read, ...moment } = step.moment;
+      const changed = momentOf(draftReducer({ ...rest, ...moment }, action));
       return { ...step, moment: { ...changed, teaching: step.moment.teaching, read: action.type === 'teach' || step.moment.read } };
     };
     this.past = this.past.map(into);
     this.future = this.future.map(into);
   }
 }
-
-const draftPart = ({ statblocks, tokens, removed }: DraftMoment): DraftMoment => ({ statblocks, tokens, ...(removed ? { removed } : {}) });
 
 /** The statblock or token an action is about; `null` for one about none or many. */
 function placeOf(draft: BookDraft, action: DraftAction): StepPlace | null {

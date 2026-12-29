@@ -7,6 +7,8 @@ import type { StatblockSheetProps } from '../../src/atlas/atlasLibrary';
 import { overlapArea, rectArea, type Rect } from '../../src/geometry/rect';
 import type { ImporterSettings } from '../../src/plugin/importerSettings';
 import { draftOf, type BookDraft, type DraftStatblock } from '../../src/scanJob/book/bookDraft';
+import type { TextStatblockReader } from '../../src/scanJob/reading/statblockReader';
+import type { LayerLine } from '../../src/scan/scanTypes';
 import type { ReadStatblock, StatblockFields } from '../../src/scanJob/scanJobTypes';
 import type { Extraction } from '../../src/extract/Extraction';
 import type { BookTeaching } from '../../src/teach/bookTeaching';
@@ -134,8 +136,19 @@ export interface TaughtScreen {
   readonly key: (key: string, modifiers?: { readonly ctrl?: boolean; readonly shift?: boolean }) => Promise<boolean>;
 }
 
-export async function taughtScreen(page = 1): Promise<TaughtScreen> {
-  const initial = draftOf(bookPdf(SHA, 'Bestiary.pdf', 10), PIECES.map((piece, at) => read(`statblock-${at}`, { parts: [{ page: piece.page, rect: piece.rect }] }, { name: piece.name, hp: piece.hp })), { templateId: null, createMode: 'with', folder: 'Bestiary' });
+/** A book to open the screen on: its draft, a step of its teaching, and the lines of its pages. */
+export interface ScreenBook {
+  readonly draft: BookDraft;
+  readonly teach: TextStatblockReader['teach'];
+  readonly lines?: (page: number) => readonly LayerLine[];
+}
+
+/** The book no layout is known for, as above. */
+function piecesBook(): ScreenBook {
+  return { teach, draft: draftOf(bookPdf(SHA, 'Bestiary.pdf', 10), PIECES.map((piece, at) => read(`statblock-${at}`, { parts: [{ page: piece.page, rect: piece.rect }] }, { name: piece.name, hp: piece.hp })), { templateId: null, createMode: 'with', folder: 'Bestiary' }) };
+}
+
+export async function taughtScreen(page = 1, { draft: initial, teach: step, lines }: ScreenBook = piecesBook()): Promise<TaughtScreen> {
   let last: StatblockSheetProps | null = null;
   const draw = (element: HTMLElement, props: StatblockSheetProps): void => {
     last = props;
@@ -148,7 +161,8 @@ export async function taughtScreen(page = 1): Promise<TaughtScreen> {
       return { update: (next) => draw(element, next), destroy: () => element.replaceChildren() };
     },
   };
-  const { job } = makeJob([], 10, { draft: initial, sha256: SHA, teach, atlas });
+  const { job } = makeJob([], 10, { draft: initial, sha256: SHA, teach: step, atlas });
+  if (lines) Reflect.set(job.document, 'pageText', (at: number) => Promise.resolve(lines(at)));
   Reflect.set(job.document, 'pageSize', () => PAGE);
   const extraction = job.extract();
   const keys = new ScanKeys();

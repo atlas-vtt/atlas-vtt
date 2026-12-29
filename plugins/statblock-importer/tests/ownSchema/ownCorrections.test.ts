@@ -66,9 +66,12 @@ describe('words of the page said to be something', () => {
     const own = await book();
     const first = at(own, 0);
     const before = own.draft().statblocks.map(({ fields }) => fields);
+    const { schema } = own.draft();
     await say(own, first, { kind: 'role', role: 'armour', at: placeOf(first, 'ac_printed', 0, 0.08) });
     own.extraction.history.undo();
     expect(own.draft().statblocks.map(({ fields }) => fields)).toEqual(before);
+    // The label of a value taken back is no line of the sheet any more.
+    expect(own.draft().schema).toBe(schema);
     own.extraction.history.redo();
     expect(all(own, 'ac')).toEqual([11, 12, 13, 14, 15, 16]);
   });

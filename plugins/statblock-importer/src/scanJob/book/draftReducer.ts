@@ -86,7 +86,7 @@ export type DraftAction =
   | { readonly type: 'link'; readonly matches: Matches; readonly unnamed: string };
 
 /** The part of a draft the user's own steps change, which going back a step restores. */
-export type DraftMoment = Pick<BookDraft, 'statblocks' | 'tokens' | 'removed'>;
+export type DraftMoment = Pick<BookDraft, 'statblocks' | 'tokens' | 'removed' | 'schema'>;
 
 /** Actions that are no edit made in the book (what saves record, what the vault says): what the last undo did is still said after them. */
 export const QUIET_ACTIONS: ReadonlySet<DraftAction['type']> = new Set(['recordSaved', 'tokenPending', 'clearPending', 'savedAll', 'recordUndone', 'seen', 'adopt', 'moved']);

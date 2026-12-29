@@ -139,7 +139,9 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
   const createMode = MODES.find((mode) => mode === raw.createMode);
   const statblocks = listOf(raw.statblocks, statblockOf);
   const tokens = listOf(raw.tokens, tokenOf);
-  const saved = listOf([...(Array.isArray(raw.saved) ? raw.saved : [null]), ...(Array.isArray(raw.prints) ? raw.prints : [])], writtenOf);
+  const files = listOf(raw.saved, writtenOf);
+  const prints = listOf(raw.prints ?? [], writtenOf);
+  const saved = files && prints ? [...files, ...prints] : null;
   // Drafts written before saves put tokens into Atlas's library have neither of these.
   const library = listOf(raw.library ?? [], libraryTokenOf);
   const collectionId = raw.collectionId ?? null;

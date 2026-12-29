@@ -160,8 +160,7 @@ export class BookTeacher {
 
   /**
    * Reads the Book again through what was taught, after what it is read into changed. With nothing taught it is read
-   * quietly, as it was first read, and laid over the Draft. `adopted`: the
-   * Book was set to a game system, whose templates the reading brings into the Draft; it hears whether that reading was
+   * quietly, as it was first read, and laid over the Draft. `adopted`: the Book was set to a game system, whose templates the reading brings into the Draft; it hears whether that reading was
    * laid, or failed and the Draft kept what it had. A later system takes the place of one whose reading is under way.
    */
   async readAgain(adopted?: (laid: boolean) => void): Promise<void> {

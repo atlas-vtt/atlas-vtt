@@ -1,11 +1,9 @@
 import { holdingRing, type TokenLibrary } from '../../atlas/atlasLibrary';
-import { bytesFingerprint, textFingerprint } from '../fingerprint';
+import { bytesFingerprint } from '../fingerprint';
 import { currentFingerprint, ensureFolder, pacer, type NoteVault, type WriteOptions } from '../noteWriter';
 import { pathIn } from '../noteNames';
-import { templateFileText } from '../templateDraft';
+import { templateFile } from './templateSave';
 import type { KindTemplates } from '../kindTemplates';
-import { TEMPLATE_EXTENSION, TEMPLATE_FOLDER, writeTemplateFile } from '../../atlas/vaultTemplates';
-import { withNewFields } from '../../ownSchema/ownTemplates';
 import type { BookTemplate } from '../../extract/extractionState';
 import { fileKey, type BookDraft, type Crop, type FileOf, type LibraryToken, type PendingToken, type SavedRecord, type WrittenFile } from './bookDraft';
 import { foundPending, knownIds } from './pendingTokens';
@@ -74,27 +72,6 @@ export interface BookSaveResult extends SavedRecord {
 
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-/** The file of a template made of the book itself, brought to what the book is read as now: one the user changed in Atlas keeps their changes and takes the fields it lacks. */
-async function templateNow(vault: NoteVault, { template }: BookTemplate, saved: WrittenFile): Promise<WrittenFile> {
-  const text = templateFileText(template.raw);
-  const now = saved.made === textFingerprint(text) ? null : await vault.read(saved.path);
-  if (now === null) return saved;
-  const next = textFingerprint(now) === saved.written ? text : withNewFields(now, template.template);
-  if (next === null || next === now) return saved;
-  await vault.replace(saved.path, next);
-  return { ...saved, made: textFingerprint(text), written: next === text ? textFingerprint(text) : saved.written };
-}
-
-/** A template file the notes name (`of`): one an earlier save wrote, else written now where it is made and `named` by a note. */
-async function templateFile(vault: NoteVault, { template, made, own }: BookTemplate, of: FileOf, saved: WrittenFile | undefined, named: boolean): Promise<WrittenFile | null> {
-  if (saved?.templateId) return own && named ? templateNow(vault, { template, made }, saved) : saved;
-  if (!made || !named) return null;
-  const text = templateFileText(template.raw);
-  await writeTemplateFile(vault, template.name, text);
-  const path = pathIn(TEMPLATE_FOLDER, `${template.name}.${TEMPLATE_EXTENSION}`);
-  return { of, path, written: textFingerprint(text), made: textFingerprint(text), templateId: template.id };
 }
 
 /** The file is there, but the user changed it since it was written: it is not written over. */

@@ -2,13 +2,11 @@ import type { StoreApi } from 'zustand/vanilla';
 import { bookTag } from './bookTag';
 import type { Atlas } from '../../atlas/atlas';
 import type { NoteVault } from '../noteWriter';
-import { kindTemplatesOf } from '../kindTemplates';
-import { templateFor } from '../scanCreate';
-import { bookStatblocks, type BookTemplate, type BoxUnderWay, type CreateMode, type ExtractionState } from '../../extract/extractionState';
+import { bookStatblocks, type BoxUnderWay, type CreateMode, type ExtractionState } from '../../extract/extractionState';
 import type { BoxReading } from '../reading/statblockReader';
 import { plainDoubt } from '../doubtKind';
 import type { DraftPdf } from '../../book/pdfRecord';
-import { draftOf, readStatblocks, type BookDraft, type Crop } from './bookDraft';
+import { draftOf, type BookDraft, type Crop } from './bookDraft';
 import type { PlanNames } from './bookPlan';
 import { messageOf, saveBook, type BookSaveInput } from './bookSave';
 import type { Autosave } from '../../store/autosave';
@@ -16,7 +14,7 @@ import { draftReducer, QUIET_ACTIONS, type DraftAction } from './draftReducer';
 import { lookExisting } from './existingLookup';
 import { ImportJournal, wroteAnything } from './importJournal';
 import { endedImport, undoImport } from './importUndo';
-import { ownTemplates } from '../../ownSchema/ownTemplates';
+import { draftTemplates } from './draftTemplates';
 import type { ExistingAnswer, Matches } from './existingMatches';
 import { leaveOut } from './linkExisting';
 import { saveSummary } from './saveSummary';
@@ -96,14 +94,7 @@ export class ScanBook {
     const { draft, templates, fits } = this.state;
     if (!draft || !templates) return;
     try {
-      const { unnamed } = this.deps.names;
-      if (draft.schema) {
-        this.deps.store.setState(ownTemplates(draft, draft.schema, templates, unnamed));
-        return;
-      }
-      const template: BookTemplate = templateFor({ statblocks: bookStatblocks(this.state), templates, fits, templateId: draft.templateId, mode: draft.createMode, fileName: this.deps.pdf.fileName, unnamed });
-      const kindTemplates = kindTemplatesOf(readStatblocks(draft), templates, draft.createMode, unnamed, template.made ? [template.template] : []);
-      this.deps.store.setState({ template, kindTemplates });
+      this.deps.store.setState(draftTemplates(draft, bookStatblocks(this.state), templates, fits, this.deps.names.unnamed));
     } catch (error: unknown) {
       // Without a template the book cannot be saved; the book says why.
       this.deps.store.setState({ template: null, saving: { kind: 'failed', message: messageOf(error) } });
@@ -118,7 +109,7 @@ export class ScanBook {
     this.deps.edited?.(draft, next, action);
     // What the last undo did is said until the book is changed again.
     this.deps.store.setState(this.state.undone && !QUIET_ACTIONS.has(action.type) ? { draft: next, undone: null } : { draft: next });
-    if (action.type === 'chooseSystem' || action.type === 'chooseMode' || action.type === 'chooseTemplate') this.refit();
+    if (action.type === 'chooseSystem' || action.type === 'chooseMode' || action.type === 'chooseTemplate' || next.schema !== draft.schema) this.refit();
     this.deps.autosave.schedule(next);
   }
 
