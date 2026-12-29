@@ -65,6 +65,8 @@ export interface AtlasSettings {
   diceFont: DiceFont;
   /** The default ring: a ring's id, or null for none; unset, iron. */
   tokenRing?: string | null;
+  /** The default rings chosen last, the last of them first, by id; null where that was no ring. */
+  recentRings?: (string | null)[];
   /** The GM's tracker is a compact list without portraits. */
   initiativeCompact?: boolean;
   /** The edge the players' list stands at; `top` and `bottom` run it as a row. */

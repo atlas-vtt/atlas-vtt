@@ -29,6 +29,8 @@ export const grid: Translation = {
   'grid.unitOfCampaign': 'Для всех карт, пока идёт кампания',
   'grid.unitOfCollection': 'Для всех сцен коллекции',
   'grid.unitOfScene': 'Для этой сцены',
+  'grid.rulerSquares': 'Квадраты',
+  'grid.needsDistance': 'Сначала выберите «{value}» в «{setting}»',
   'grid.tableTvTrueScale': 'Реальный масштаб на ТВ стола',
   'grid.tableTvTrueScaleHint': 'Выключите для карт без выровненной сетки, например карт регионов: тогда ТВ следует за вашим масштабом',
   'grid.unitName': 'Название единицы',

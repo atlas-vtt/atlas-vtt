@@ -34,7 +34,7 @@
     border-radius: $radius-m;
     overflow: hidden;
   }
-  // Rows are placed by the virtual list; each but the first draws the line above it.
+  // Rows are placed by the virtual list, all of one height; each but the first draws the line above it.
   &__row {
     position: absolute;
     top: 0;
@@ -47,12 +47,14 @@
     gap: $spacing-m;
     border-top: $border-width-s solid var(--background-modifier-border);
     cursor: pointer;
-    &[data-index='0'] { border-top: 0; }
+    &[data-index='0'] { border-top-color: transparent; }
     &:hover { background: var(--background-modifier-hover); }
     &:focus-within { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
     input { flex-shrink: 0; }
   }
   &__portrait {
+    position: relative;
+    overflow: hidden;
     width: 48px;
     height: 48px;
     flex: 0 0 48px;
@@ -63,13 +65,20 @@
     color: var(--text-faint);
     .atlas-token-portrait { width: 100%; height: 100%; }
   }
+  &__portrait-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
   &__identity {
     flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
     gap: $spacing-xs;
-    span { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: $font-ui-smaller; }
+    strong, span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    span { color: var(--text-muted); font-size: $font-ui-smaller; }
   }
   // Placeholder rows while the vault is scanned: laid out like the rows, in the flow.
   &__pending-row {
@@ -81,7 +90,8 @@
   }
   &__pending-check { width: $icon-s; height: $icon-s; }
   &__pending-portrait { width: 48px; height: 48px; border-radius: $radius-m; }
-  &__status { font-size: $font-ui-smaller; color: var(--text-muted); text-align: right; }
+  // One line, as the rest of the row: its tooltip says the whole.
+  &__status { flex: 0 1 auto; max-width: 45%; @include atlas-truncate; font-size: $font-ui-smaller; color: var(--text-muted); text-align: right; }
   &__status--ready { color: var(--text-success); }
   &__scanning { display: flex; }
   &__intro, &__error, &__summary, &__controls, &__selection, &__scanning { flex-shrink: 0; }

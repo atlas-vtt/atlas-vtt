@@ -48,7 +48,7 @@ describe('SceneLightingSection', () => {
     const controls = [
       ...screen.getAllByRole('radio'),
       screen.getByLabelText('Ambient colour'),
-      ...['Mark all areas explored', 'Lighting settings…'].map((label) => screen.getByText(label).closest('button')!),
+      ...['Mark all areas explored', 'Lighting settings'].map((label) => screen.getByText(label).closest('button')!),
     ] as (HTMLButtonElement | HTMLInputElement)[];
     expect(controls).toHaveLength(TIMES_OF_DAY.length + 3);
     expect(controls.filter((control) => !control.disabled)).toEqual([]);
@@ -107,7 +107,7 @@ describe('SceneLightingSection', () => {
 
   it('opens the lighting settings', () => {
     const props = renderSection();
-    fireEvent.click(screen.getByText('Lighting settings…'));
+    fireEvent.click(screen.getByText('Lighting settings'));
     expect(props.onOpenSettings).toHaveBeenCalled();
   });
 });

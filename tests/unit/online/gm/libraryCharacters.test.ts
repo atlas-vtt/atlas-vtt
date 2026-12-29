@@ -9,7 +9,7 @@ import { PartySync } from '../../../../src/app/campaigns/partyValues/PartySync';
 import type { PartyValue } from '../../../../src/app/campaigns/partyValues/partyKeys';
 import { AssetService, type TokenAsset } from '../../../../src/app/services/AssetService';
 import type { StatblockTemplate } from '../../../../src/app/statblocks/model/templateTypes';
-import { app, present, workspace } from './fakeTable.ts';
+import { app, present, workspace, stopNow } from './fakeTable.ts';
 import { ANA, BEN, BRANNOCH, cave, MIRA, MIRA_ART, openTable, type OpenTable } from './bookTableHarness.ts';
 import { advanceSettled as advance } from './settled.ts';
 import { StatblockNotes, templateOf } from './statblockNotes.ts';
@@ -59,7 +59,7 @@ describe('a character no scene has shown', () => {
   });
 
   afterEach(() => {
-    table.online.stop();
+    stopNow(table.online);
     setStatblockGate(null);
     vi.restoreAllMocks();
     vi.useRealTimers();

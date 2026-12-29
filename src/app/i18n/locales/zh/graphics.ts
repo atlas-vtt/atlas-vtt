@@ -4,7 +4,6 @@ export const graphics: Translation = {
   'graphics.title': '图形设置',
   'graphics.command': '图形设置',
   'graphics.commandHint': '画质预设与设置',
-  'graphics.open': '图形设置…',
   'graphics.preset': '画质',
   'graphics.presetLabel': '预设',
   'graphics.presetHint': '预设会设定下面的所有选项。',

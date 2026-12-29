@@ -43,7 +43,7 @@ export function TokenRingChoice({ app, sink, busy }: { app: App; sink: NoteArtSi
         <RingPopover anchor={anchor} onClose={() => setAnchor(null)} label={t('statblockEditor.token.ring')}>
           <RingPanel
             app={app}
-            values={[withShownBackground(panelValueOf(token.look, token.showRing), look.shown.ring !== null)]}
+            values={[withShownBackground(panelValueOf(token.look, token.showRing), look.shown.ring)]}
             look={look}
             art={sink.src || null}
             wholeArt={token.look?.art !== undefined}

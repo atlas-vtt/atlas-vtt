@@ -16,6 +16,7 @@ interface RingButtonProps {
   disabled?: boolean;
   /** Says what stands in place of a ring's name: "None selected" where the selection is empty. */
   emptyText?: string;
+  /** Whether the panel it opens is open. */
   open: boolean;
   onClick: (button: HTMLButtonElement) => void;
 }

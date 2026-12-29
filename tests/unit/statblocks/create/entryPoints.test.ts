@@ -54,8 +54,7 @@ afterEach(() => {
 describe('Create statblock for a token', () => {
   it('offers the collection\'s roles and creates for the token with the one chosen', () => {
     const onStart = vi.fn();
-    const onLinked = vi.fn();
-    const entry = createStatblockEntry(app(), { collectionId: 'marsh', from: 'map', token: TOKEN, onStart, onLinked });
+    const entry = createStatblockEntry(app(), { collectionId: 'marsh', from: 'asset-manager', token: TOKEN, onStart });
     if (entry?.type !== 'submenu' || typeof entry.children === 'function') throw new Error('expected the role menu');
     expect(entry.children.map((child) => (child.type === 'item' ? child.label : ''))).toEqual(['Creature', 'NPC']);
 
@@ -63,7 +62,7 @@ describe('Create statblock for a token', () => {
     if (npc?.type === 'item') void npc.onClick();
     expect(onStart).toHaveBeenCalled();
     expect(createStatblock).toHaveBeenCalledWith(app(), {
-      collectionId: 'marsh', roleId: 'npc', name: 'Marsh Warden', tokenImagePath: 'art/warden.webp', from: 'map', onLinked,
+      collectionId: 'marsh', roleId: 'npc', name: 'Marsh Warden', tokenImagePath: 'art/warden.webp', from: 'asset-manager',
     });
   });
 
@@ -83,8 +82,7 @@ describe('Create statblock for a token', () => {
     });
 
     it('offers the template after the roles, under a line, and creates for the token from it', () => {
-      const onLinked = vi.fn();
-      const entry = createStatblockEntry(app(), { collectionId: 'marsh', from: 'map', token: TOKEN, onLinked });
+      const entry = createStatblockEntry(app(), { collectionId: 'marsh', from: 'asset-manager', token: TOKEN });
       if (entry?.type !== 'submenu' || typeof entry.children === 'function') throw new Error('expected the menu');
       expect(labelsOf(entry.children)).toEqual(['Creature', 'NPC', '|', 'Marsh creature']);
       // The built-ins no role starts from stay out of the menu.
@@ -93,7 +91,7 @@ describe('Create statblock for a token', () => {
       const marsh = entry.children[3];
       if (marsh?.type === 'item') void marsh.onClick();
       expect(createStatblock).toHaveBeenCalledWith(app(), {
-        collectionId: 'marsh', templateId: MARSH_ID, name: 'Marsh Warden', tokenImagePath: 'art/warden.webp', from: 'map', onLinked,
+        collectionId: 'marsh', templateId: MARSH_ID, name: 'Marsh Warden', tokenImagePath: 'art/warden.webp', from: 'asset-manager',
       });
       expect(vi.mocked(createStatblock).mock.calls[0]![1].roleId).toBeUndefined();
     });
@@ -110,7 +108,7 @@ describe('Create statblock for a token', () => {
         getDefaultCollectionId: () => 'default',
         getCollectionSettings: () => ({ conditions: [], statblockRoles: [{ id: 'monster', name: 'Monster', templateId: MARSH_ID }] }),
       } as unknown as AssetService);
-      const entry = createStatblockEntry(app(), { collectionId: 'marsh', from: 'map', token: TOKEN });
+      const entry = createStatblockEntry(app(), { collectionId: 'marsh', from: 'asset-manager', token: TOKEN });
       // One choice: it creates at once, with the role and so in the role's folder.
       expect(entry).toMatchObject({ type: 'item', label: 'Create statblock' });
       if (entry?.type === 'item') void entry.onClick();
@@ -184,10 +182,10 @@ function recordingMenu(): { menu: Menu; titles: string[]; click: (title: string)
 }
 
 describe('commands and the file menu', () => {
-  it('New statblock… asks for a role and a name, naming no collection', () => {
+  it('New statblock asks for a role and a name, naming no collection', () => {
     const { commands } = registered();
     const command = commands.find((candidate) => candidate.id === 'new-statblock')!;
-    expect(command.name).toBe('New statblock…');
+    expect(command.name).toBe('New statblock');
     command.callback?.();
     expect(startStatblockCreation).toHaveBeenCalledWith(app(), { collectionId: null, folder: undefined, from: 'command' });
   });
@@ -225,7 +223,7 @@ describe('commands and the file menu', () => {
 
     const fantasy = recordingMenu();
     fileMenu(fantasy.menu, new TFile(FANTASY));
-    expect(fantasy.titles).toEqual(['Edit with an Atlas template…']);
+    expect(fantasy.titles).toEqual(['Edit with an Atlas template']);
 
     const native = recordingMenu();
     fileMenu(native.menu, new TFile(NATIVE));

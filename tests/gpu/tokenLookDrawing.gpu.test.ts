@@ -4,7 +4,7 @@ import type { GridSystem } from '../../src/app/grid/GridSystem';
 import { DownedTokenOverlay } from '../../src/app/pixi/token-renderer/DownedTokenOverlay';
 import { composedPictureCount } from '../../src/app/pixi/token-renderer/look/composedPictures';
 import { heldPictureCount, holdPicture } from '../../src/app/pixi/token-renderer/look/lookPictures';
-import { LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL } from '../../src/app/pixi/token-renderer/look/TokenLookDrawing';
+import { LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL } from '../../src/app/pixi/token-renderer/look/lookParts';
 import { SpriteFactory } from '../../src/app/pixi/token-renderer/SpriteFactory';
 import { footprintRingOf } from '../../src/app/pixi/token-renderer/tokenArtwork';
 import { getTokenRingOuterDiameter } from '../../src/app/pixi/token-renderer/tokenRingMetrics';
@@ -185,13 +185,38 @@ describe('cuts that are no circle', () => {
     expect(heldPictureCount()).toBe(pictures);
   });
 
-  it('raises the art over the ring above the token\'s centre, turning with it, and by a painted mask', async () => {
+  it('trims only the overflow, keeping the neighbouring art, ring and face on the map', async () => {
+    const before = composedPictureCount();
+    looks = installTestLooks({
+      trimmed: look({
+        ring: ownRing('band.png', { span: 1, opening: { x: 0, y: 0, radius: 0.6 } }),
+        art: { picture: { kind: 'vault', path: 'tall.png' }, scale: 2, x: 0.1, y: 0 },
+        over: { kind: 'arc', arc: { at: 0, width: 180, erasures: [[500, -500, 0, -500, -4400], [400, 900, -3800]] } },
+      }),
+    });
+    looks.files.set('band.png', wingedRingPicture('#ffdc00', 0.6));
+    looks.files.set('tall.png', solidPicture('#2040ff', 48, 64));
+    const group = await token('trimmed');
+    await drawnWhen(() => expect(isBlue(at(group)(-17, -52))).toBe(true));
+    const pixel = at(group);
+    expect(pixel(0, -52)).toEqual(BLACK);
+    expect(pixel(19, -53)).toEqual(BLACK);
+    expect(near(pixel(0, -28), YELLOW)).toBe(true);
+    expect(isBlue(pixel(0, 0))).toBe(true);
+    expect(pixel(-17, 52)).toEqual(BLACK);
+    free(group);
+    expect(composedPictureCount()).toBe(before);
+  });
+
+  it('raises the art over the ring within its slice, turning with it, and by a painted mask', async () => {
     const topHalf = picture(64, 64, (context) => {
       context.fillStyle = '#ffffff';
       context.fillRect(0, 0, 64, 20);
     });
     looks = installTestLooks({
-      top: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'top' } }),
+      top: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'arc', arc: { at: 0, width: 180 } } }),
+      slice: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'arc', arc: { at: 225, width: 80 } } }),
+      round: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'arc', arc: { at: 225, width: 360 } }, art: { picture: { kind: 'vault', path: 'tall.png' }, scale: 1.6, x: 0, y: 0 } }),
       masked: look({ ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.3 } }), over: { kind: 'mask', mask: { kind: 'vault', path: 'mask.png' } }, art: { picture: { kind: 'vault', path: 'tall.png' }, scale: 1.6, x: 0, y: 0 } }),
     });
     looks.files.set('band.png', wingedRingPicture('#ffdc00', 0.3));
@@ -207,13 +232,51 @@ describe('cuts that are no circle', () => {
     expect(near(at(top)(corner, corner), BLUE)).toBe(true);
     expect(near(at(top)(corner, -corner), YELLOW)).toBe(true);
 
+    // A slice toward the lower left lets the art out there alone.
+    const slice = await token('slice');
+    await drawnWhen(() => expect(near(at(slice)(0, 40), YELLOW)).toBe(true));
+    expect(near(at(slice)(-corner, corner), BLUE)).toBe(true);
+    for (const [x, y] of [[-corner, -corner], [corner, -corner], [corner, corner]] as const) expect(near(at(slice)(x, y), YELLOW)).toBe(true);
+
+    const green: Rgb = [32, 255, 64];
+    // All the way round it covers the whole band, without a line where the slice closes.
+    const round = await token('round');
+    await drawnWhen(() => expect(near(at(round)(0, 40), green)).toBe(true));
+    for (let degrees = 0; degrees < 360; degrees += 5) {
+      const [x, y] = [Math.sin((degrees * Math.PI) / 180) * 40, -Math.cos((degrees * Math.PI) / 180) * 40];
+      expect(near(at(round)(x, y), green), `${degrees}°`).toBe(true);
+    }
+
     const masked = await token('masked');
     await drawnWhen(() => expect(composedPictureCount()).toBeGreaterThan(0));
-    const green: Rgb = [32, 255, 64];
     const side = 1.6 * footprintRing;
     // The whole picture over the ring where the mask keeps it (its top), the band where it does not.
     await drawnWhen(() => expect(near(at(masked)(0, -side / 2 + 6), green)).toBe(true));
     expect(near(at(masked)(0, side / 2 - 6), YELLOW)).toBe(true);
+  });
+});
+
+describe('art over the ring', () => {
+  it('leaves the art inside the ring as it is, the same where it comes out as where the ring closes it', async () => {
+    const shadow = picture(64, 64, (context) => {
+      context.fillStyle = 'rgba(0, 0, 255, 0.5)';
+      context.fillRect(0, 0, 64, 64);
+    });
+    looks = installTestLooks({
+      soft: look({
+        ring: ownRing('band.png', { span: 1.6, opening: { x: 0, y: 0, radius: 0.5 } }), background: { kind: 'colour', colour: '#ffffff' },
+        over: { kind: 'arc', arc: { at: 0, width: 180 } }, art: { picture: { kind: 'vault', path: 'soft.png' }, scale: 2, x: 0, y: 0 },
+      }),
+    });
+    looks.files.set('band.png', wingedRingPicture('#ffdc00', 0.5));
+    looks.files.set('soft.png', shadow);
+    const soft = await token('soft');
+    const inside = (1.6 * footprintRing * 0.5) / 2;
+    await drawnWhen(() => expect(near(at(soft)(0, inside * 1.3), YELLOW)).toBe(true));
+    // Half through on white, wherever within the ring: laid down twice it would be darker above the centre
+    for (const [x, y] of [[0, -0.6], [0, 0.6], [0.4, -0.4], [-0.4, 0.4]] as const) expect(near(at(soft)(x * inside, y * inside), [128, 128, 255]), `${x}, ${y}`).toBe(true);
+    // And over the band above alone
+    expect(near(at(soft)(0, -inside * 1.3), YELLOW)).toBe(false);
   });
 });
 

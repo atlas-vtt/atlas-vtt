@@ -1,4 +1,4 @@
-import { abilityLinkTarget, bookText, isRecord, MAX_POST_META, MAX_POST_TEXT, MAX_POST_TITLE, parseLogPost, type AbilityEntry, type AbilityPart, type BookItem, type PostedCard, type PostedThing, type SheetRaw } from '../../protocol/index.ts';
+import { abilityLinkTarget, bookText, isRecord, MAX_POST_META, MAX_POST_TEXT, MAX_POST_TITLE, parseLogPost, type AbilityEntry, type AbilityPart, type BookItem, type PlayerLogPost, type PostedCard, type SheetRaw } from '../../protocol/index.ts';
 import { plainText } from '../../../services/noteText/playerText';
 import { MoveRate } from '../moveCheck.ts';
 import { clippedLine, openingOf } from './bookTexts.ts';
@@ -16,11 +16,11 @@ export interface LogPostsPorts {
   items(player: string): readonly BookItem[];
   /** The text of the note a link of the player's sheet opens, by its target there; null where it opens none for them. */
   linkedText(player: string, target: string): Promise<string | null>;
-  /** The table's log takes a post. */
-  posted(player: string, card: PostedCard): void;
+  /** The table's log takes a post, for everyone or for `to` alone. */
+  posted(player: string, card: PostedCard, to?: readonly string[]): void;
 }
 
-/** A text as everyone reads it in the log: without the GM's comments, each link as its words, since what it names is only its player's to follow. */
+/** A text as others read it in the log: without the GM's comments, each link as its words, since what it names is only its player's to follow. */
 const postText = (text: string, name: string): string => {
   const plain = bookText(plainText(text, name).slice(0, MAX_POST_TEXT * 4), MAX_POST_TEXT * 4) ?? '';
   const opening = openingOf(plain, MAX_POST_TEXT - 1);
@@ -63,14 +63,14 @@ export class LogPosts {
   receive(from: string, body: unknown): boolean {
     if (!isRecord(body) || body.t !== 'log-post') return false;
     const post = parseLogPost(body);
-    if (post !== null && this.rate.take(from, this.ports.now())) void this.post(from, post.of);
+    if (post !== null && this.rate.take(from, this.ports.now())) void this.post(from, post);
     return true;
   }
 
-  private async post(player: string, of: PostedThing): Promise<void> {
+  private async post(player: string, { of, to }: PlayerLogPost): Promise<void> {
     const item = of.kind === 'item' ? this.ports.items(player).find((held) => held.id === of.id) : undefined;
     const posted = item !== undefined ? itemCard(item) : of.kind === 'ability' ? await this.abilityCard(player, of.list, of.key) : null;
-    if (posted !== null) this.ports.posted(player, posted);
+    if (posted !== null) this.ports.posted(player, posted, to);
   }
 
   private async abilityCard(player: string, list: string, key: string): Promise<PostedCard | null> {

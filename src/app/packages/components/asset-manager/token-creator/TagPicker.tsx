@@ -1,8 +1,10 @@
-import React, { useId, useRef, useState } from 'react';
-import { Check, Plus, Search, Tag as TagIcon, X } from 'lucide-react';
-import { cn } from '../../../../../utils/cn';
-import { Button } from '../../primitives/button';
+import React, { useEffect, useRef, useState } from 'react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { ChevronDown, X } from 'lucide-react';
 import { LabelTooltip } from '../../primitives/tooltip';
+import { useExclusiveDropdown } from '../../primitives/useExclusiveDropdown';
+import { portalHost } from '../../../../host/portalHost';
+import { TagOptionList } from '../components/TagOptionList';
 import { t } from '../../../../i18n';
 
 interface TagPickerProps {
@@ -11,115 +13,76 @@ interface TagPickerProps {
   onToggle: (tag: string) => void;
   onCreate: (tag: string) => Promise<string>;
   disabled?: boolean;
-  /** What the tags apply to, said under the heading. */
-  hint?: string;
 }
 
-/** Search, select or create tags without leaving the creator. */
-export function TagPicker({ available, selected, onToggle, onCreate, disabled = false, hint }: TagPickerProps): React.JSX.Element {
-  const [query, setQuery] = useState('');
-  const [isCreating, setIsCreating] = useState(false);
-  const [error, setError] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
-  const creatingRef = useRef(false);
-  const hintId = useId();
-  const name = query.trim();
-  const tags = Array.from(new Set([...available, ...selected]));
-  const filtered = tags.filter((tag) => tag.toLowerCase().includes(name.toLowerCase()));
-  const existing = tags.find((tag) => tag.toLowerCase() === name.toLowerCase());
+/**
+ * One field that opens the tags to search, choose and create. The chosen ones stand under it, last in their column, so
+ * choosing one moves nothing else.
+ */
+export function TagPicker({ available, selected, onToggle, onCreate, disabled = false }: TagPickerProps): React.JSX.Element {
+  const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
+  const [failed, setFailed] = useState(false);
+  const { isOpen, setIsOpen, onCloseAutoFocus } = useExclusiveDropdown();
+  // Creating waits for the service; what is chosen by then decides whether the new tag is still to be added.
+  const latest = useRef(selected);
+  latest.current = selected;
+  // Closed for good while it can take nothing: it would open by itself once a failed save lets it again.
+  useEffect(() => { if (disabled) setIsOpen(false); }, [disabled, setIsOpen]);
+  const tags = Array.from(new Set([...available, ...selected]), (name) => ({ id: name, name }));
 
-  const addTag = async (): Promise<void> => {
-    if (!name || disabled || creatingRef.current) return;
-    setError('');
-    if (existing) {
-      if (!selected.includes(existing)) onToggle(existing);
-      setQuery('');
-      return;
-    }
-    creatingRef.current = true;
-    setIsCreating(true);
+  const create = async (name: string): Promise<boolean> => {
+    setFailed(false);
     try {
       const created = await onCreate(name);
-      if (!selected.includes(created)) onToggle(created);
-      setQuery('');
-      inputRef.current?.focus();
+      if (!latest.current.includes(created)) onToggle(created);
+      return true;
     } catch {
-      setError('Could not create tag. Please try again.');
-    } finally {
-      creatingRef.current = false;
-      setIsCreating(false);
+      setFailed(true);
+      return false;
     }
   };
 
   return (
-    <section className="atlas-token-creator__section">
-      <div className="atlas-token-creator__section-title">
-        <span>{t('creator.tags')} <span className="atlas-token-creator__count">{t('creator.selected', { count: selected.length })}</span></span>
-      </div>
-      {hint && <p id={hintId} className="atlas-token-creator__empty-note">{hint}</p>}
-
-      <div className="atlas-token-creator__search">
-        <Search />
-        <input
-          ref={inputRef}
-          type="text"
-          aria-label={t('creator.searchTags')}
-          aria-describedby={hint ? hintId : undefined}
-          placeholder={t('creator.searchTagsPlaceholder')}
-          value={query}
-          disabled={disabled}
-          readOnly={isCreating}
-          onChange={(e) => { setQuery(e.target.value); setError(''); }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing && !e.metaKey && !e.ctrlKey) {
-              e.preventDefault();
-              e.stopPropagation();
-              void addTag();
-            }
-          }}
-        />
-        {query && (
-          <LabelTooltip label={t('common.clearSearch')}>
-            <Button type="button" variant="ghost" size="icon" className="atlas-collection-header-btn" disabled={disabled || isCreating}
-              onClick={() => { setQuery(''); setError(''); }}>
-              <X />
-            </Button>
-          </LabelTooltip>
-        )}
-      </div>
-
-      {name && !existing && (
-        <Button type="button" variant="outline" size="sm" disabled={disabled || isCreating} onClick={() => { void addTag(); }}>
-          <Plus />
-          <span>{isCreating ? t('creator.creatingTag') : t('creator.createTag', { name })}</span>
-        </Button>
-      )}
-      {error && <div className="atlas-token-creator__empty-note" role="alert">{error}</div>}
-
-      {filtered.length > 0 ? (
+    <div className="atlas-token-creator__field">
+      <div className="atlas-token-creator__label">{t('creator.tags')}</div>
+      <DropdownMenu.Root open={isOpen && !disabled} onOpenChange={(open) => { setFailed(false); setIsOpen(open); }} modal={false}>
+        <DropdownMenu.Trigger asChild disabled={disabled}>
+          <button ref={setTrigger} type="button" className="atlas-select-trigger">
+            <span className="atlas-select-value">{t('creator.addTags')}</span>
+            <ChevronDown aria-hidden="true" className="atlas-select-chevron" />
+          </button>
+        </DropdownMenu.Trigger>
+        {/* Over the whole dialog, which clips what stands in it; inside its scope, where Atlas's styles apply. */}
+        <DropdownMenu.Portal container={trigger?.closest<HTMLElement>('.atlas-vtt-plugin') ?? portalHost(trigger?.ownerDocument)}>
+          <DropdownMenu.Content
+            className="atlas-ctx-menu atlas-asset-tag-menu atlas-asset-tag-menu--field"
+            role="dialog"
+            // A dialog takes no orientation, which Radix gives its menus (axe aria-allowed-attr).
+            aria-orientation={undefined}
+            side="bottom"
+            align="start"
+            sideOffset={4}
+            collisionPadding={8}
+            onCloseAutoFocus={onCloseAutoFocus}
+            onEscapeKeyDown={(event) => event.stopPropagation()}
+          >
+            <TagOptionList tags={tags} isChosen={(tag) => selected.includes(tag.name)} onToggle={(tag) => onToggle(tag.name)} onCreate={create} listLabel={t('creator.tags')} />
+            {failed && <div className="atlas-asset-tag-menu__empty" role="alert">{t('creator.tagFailed')}</div>}
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      {selected.length > 0 && (
         <div className="atlas-token-creator__chips">
-          {filtered.map((tag) => {
-            const isActive = selected.includes(tag);
-            return (
-              <Button
-                key={tag}
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={disabled || isCreating}
-                onClick={() => onToggle(tag)}
-                className={cn('atlas-token-creator__chip', isActive && 'atlas-selected')}
-                aria-pressed={isActive}
-              >
-                {isActive ? <Check /> : <TagIcon />}
+          {selected.map((tag) => (
+            <LabelTooltip key={tag} label={t('creator.removeTag', { name: tag })}>
+              <button type="button" className="atlas-token-creator__chip" disabled={disabled} onClick={() => onToggle(tag)}>
                 <span>{tag}</span>
-              </Button>
-            );
-          })}
+                <X aria-hidden="true" />
+              </button>
+            </LabelTooltip>
+          ))}
         </div>
-      ) : !name && (
-        <div className="atlas-token-creator__empty-note">{t('creator.firstTag')}</div>
       )}
-    </section>
+    </div>
   );
 }

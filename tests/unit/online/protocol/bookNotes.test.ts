@@ -1,17 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import {
-  fitsPlayerFrame, MAX_NOTE_FOLDER, MAX_PLAYER_FRAME, parseBookCharacter, parseBookNote, parseBookParts, parseBookQuest, parseGmMessage, parsePlayerMessage, parseTakenWrites, PROTOCOL_VERSION, lastWriteOf, withWrite, writeBase, writeStamp, type TakenWrites,
+  fitsPlayerFrame, MAX_NOTE_FOLDER, MAX_PLAYER_FRAME, parseBookCharacter, parseBookNote, parseBookPin, parseBookParts, parseBookQuest, parseGmMessage, parsePlayerMessage, parseTakenWrites, PROTOCOL_VERSION, lastWriteOf, withWrite, writeBase, writeStamp, type TakenWrites,
 } from '../../../../src/app/online/protocol/index.ts';
 
 const ID = 'a'.repeat(24);
 const OTHER = 'b'.repeat(24);
 const NOTE = { id: ID, title: 'The ford', body: 'Deep', at: 5 };
 const PIN = { id: ID, x: 0.5, y: 0.25, kind: 'danger', title: 'Mill', body: '' };
+const BEN = 'benbenbenbenbenbenbe';
+const CY = 'cycycycycycycycycycy';
 
 describe('a note as the GM keeps it', () => {
   it('reads its folder, place and share, and one that does not read is none', () => {
     expect(parseBookNote({ ...NOTE, folder: 'People', place: 3, shared: 'all' })).toEqual({ ...NOTE, folder: 'People', place: 3, shared: 'all' });
     expect(parseBookNote({ ...NOTE, folder: 'x'.repeat(MAX_NOTE_FOLDER + 1), place: -1, shared: 'world' })).toEqual(NOTE);
+  });
+
+  it('reads a share of chosen readers in its one form, and one with a reader that does not read as none', () => {
+    expect(parseBookNote({ ...NOTE, shared: [CY, 'gm', BEN, CY] })).toEqual({ ...NOTE, shared: ['benbenbenbenbenbenbe', 'cycycycycycycycycycy', 'gm'] });
+    expect(parseBookNote({ ...NOTE, shared: ['gm'] })).toEqual({ ...NOTE, shared: 'gm' });
+    expect(parseBookNote({ ...NOTE, shared: [BEN, 'Ben'] })).toEqual(NOTE);
+    expect(parseBookPin({ ...PIN, shared: [CY, BEN] })).toEqual({ ...PIN, shared: [BEN, CY] });
   });
 });
 
@@ -25,6 +34,10 @@ describe('what a player files, orders and shares', () => {
     expect(parsePlayerMessage({ t: 'book-share', kind: 'pin', id: ID, with: 'gm' })).toEqual({ t: 'book-share', kind: 'pin', id: ID, with: 'gm' });
     expect(parsePlayerMessage({ t: 'book-share', kind: 'pin', id: ID, with: 'world' })).toBeNull();
     expect(parsePlayerMessage({ t: 'book-share', kind: 'item', id: ID, with: 'gm' })).toBeNull();
+    expect(parsePlayerMessage({ t: 'book-share', kind: 'note', id: ID, with: [CY, BEN] })).toEqual({ t: 'book-share', kind: 'note', id: ID, with: [BEN, CY] });
+    expect(parsePlayerMessage({ t: 'book-share', kind: 'note', id: ID, with: [] })).toEqual({ t: 'book-share', kind: 'note', id: ID, with: null });
+    expect(parsePlayerMessage({ t: 'book-share', kind: 'note', id: ID, with: [BEN, 'all'] })).toBeNull();
+    expect(parsePlayerMessage({ t: 'book-share', kind: 'note', id: ID })).toBeNull();
   });
 });
 
@@ -34,6 +47,13 @@ describe('what others share', () => {
     const pins = [{ ...PIN, who: 'p1', by: 'Ana', shared: 'all' }, { ...PIN, id: OTHER, who: 'p1', by: 'Ana', x: 4 }];
     expect(parseGmMessage({ t: 'book-shared', notes, pins })).toEqual({ t: 'book-shared', notes: [{ ...NOTE, who: 'p1', by: 'Ana' }], pins: [{ ...PIN, who: 'p1', by: 'Ana' }] });
     expect(parseGmMessage({ t: 'book-shared', notes: 'all' })).toBeNull();
+  });
+
+  it('is read with the campaign\'s other players, each once and one that does not read left out, and without where the GM names none', () => {
+    const players = [{ id: BEN, name: ' Ben ', code: '123456' }, { id: CY, name: 'Cy' }, { id: BEN, name: 'Again' }, { id: 'nobody', name: 'X' }, { id: CY.replace('c', 'd'), name: '' }];
+    expect(parseGmMessage({ t: 'book-shared', notes: [], pins: [], players })).toEqual({ t: 'book-shared', notes: [], pins: [], players: [{ id: BEN, name: 'Ben' }, { id: CY, name: 'Cy' }] });
+    expect(parseGmMessage({ t: 'book-shared', notes: [], pins: [] })).toEqual({ t: 'book-shared', notes: [], pins: [] });
+    expect(parseGmMessage({ t: 'book-shared', notes: [], pins: [], players: 'all' })).toEqual({ t: 'book-shared', notes: [], pins: [] });
   });
 
   it('is read whole where two players\' entries go by one id, and an author\'s own once', () => {

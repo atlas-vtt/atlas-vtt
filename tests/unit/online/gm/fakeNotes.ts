@@ -26,6 +26,8 @@ export class FakeNotes {
   readonly app = new App();
   private readonly notes = new Map<string, { readonly file: TFile; text: string }>();
   private readonly listeners = new Set<(file: TFile) => void>();
+  /** What reads of a path wait for (`hang`). */
+  private readonly hung = new Map<string, Promise<void>>();
 
   constructor(notes: Readonly<Record<string, string>> = {}) {
     for (const [path, text] of Object.entries(notes)) this.notes.set(path, { file: new TFile(path), text });
@@ -38,7 +40,10 @@ export class FakeNotes {
     this.app.vault = {
       getAbstractFileByPath: (path: string) => this.notes.get(path)?.file ?? null,
       getFileByPath: (path: string) => this.notes.get(path)?.file ?? null,
-      cachedRead: (file: TFile) => Promise.resolve(this.notes.get(file.path)?.text ?? ''),
+      cachedRead: (file: TFile) => {
+        const text = (): string => this.notes.get(file.path)?.text ?? '';
+        return this.hung.get(file.path)?.then(text) ?? Promise.resolve(text());
+      },
       readBinary: () => Promise.reject(new Error('no images')),
       on: listen,
       offref: unlisten,
@@ -59,6 +64,16 @@ export class FakeNotes {
     const file = this.notes.get(path)?.file ?? new TFile(path);
     this.notes.set(path, { file, text });
     for (const listener of [...this.listeners]) listener(file);
+  }
+
+  /** Reads of `path` wait from now on, as a vault read that hangs, until the returned function is called. */
+  hang(path: string): () => void {
+    let release = (): void => undefined;
+    this.hung.set(path, new Promise((resolve) => (release = resolve)));
+    return () => {
+      this.hung.delete(path);
+      release();
+    };
   }
 
   remove(path: string): void {

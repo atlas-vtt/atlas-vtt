@@ -1,5 +1,3 @@
-import type { RingOpening } from '../../tokenLooks/lookTypes';
-
 /**
  * Shared token ring geometry.
  *
@@ -29,18 +27,6 @@ export function getTokenRingCenterRadius(
   const outerDiameter = getTokenRingOuterDiameter(safeTokenSize, strokeWidth, ringScale);
   // Center of the visible ring band.
   return (outerDiameter + safeTokenSize) / 4;
-}
-
-/** A circle on a token's vertical through its centre, in world pixels: `y` below the centre, negative above. */
-export interface TokenRingCircle {
-  y: number;
-  radius: number;
-}
-
-/** The part of a framed token's art a ring with `opening` leaves visible, drawn as `getTokenRingOuterDiameter` sizes it. */
-export function tokenRingOpening(opening: RingOpening, tokenSize: number, strokeWidth: number = 4, ringScale: number = 1): TokenRingCircle {
-  const outerRadius = getTokenRingOuterDiameter(tokenSize, strokeWidth, ringScale) / 2;
-  return { y: opening.y * outerRadius, radius: opening.radius * outerRadius };
 }
 
 /**

@@ -75,4 +75,17 @@ describe('a running table\'s header', () => {
     expect(box.getBoundingClientRect().height).toBe(height);
     await page.screenshot({ path: '__screenshots__/atlas-online-stop-confirm.png', element: box });
   });
+
+  it('gives the choice of rules one row, as tall as Copy invite link and on its text edge, in the panel', async () => {
+    const box = surface();
+    const campaigns = { list: [], chosen: 'saga', query: '', rules: 'campaign' } as const;
+    const view = panelView({ ...SNAPSHOT, players: [{ id: 'a'.repeat(20), name: 'Ana', online: true }] }, SCENE, FEEDBACK, false, campaigns);
+    renderPanel(box.createDiv({ cls: 'atlas-online-layer', attr: { id: 'panel' } }), view, actions());
+    const rect = (selector: string): DOMRect => box.querySelector(selector)!.getBoundingClientRect();
+    expect(rect('.atlas-online-rules').height).toBe(rect('.atlas-online-invite-row').height);
+    expect(rect('.atlas-online-rules__label').left).toBeCloseTo(rect('.atlas-online-secret__label').left, 0);
+    expect(rect('.atlas-online-rules .atlas-segmented').right).toBeCloseTo(rect('.atlas-online-invite__qr').right, 0);
+    expect(rect('.atlas-online-rules__label').right).toBeLessThan(rect('.atlas-online-rules .atlas-segmented').left);
+    await page.screenshot({ path: '__screenshots__/atlas-online-rules-row.png', element: box });
+  });
 });

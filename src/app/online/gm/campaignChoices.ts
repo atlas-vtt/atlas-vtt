@@ -7,7 +7,7 @@ import { resourceUrl, sceneThumbnailUrl } from '../../react/components/dashboard
 import { campaignActivity } from '../../react/components/dashboard/relativeTime';
 import { AssetService } from '../../services/AssetService';
 import { fnv1a32 } from '../../utils/hashing';
-import { appTableRules, type RulesOwner, type TableRules } from './tableRules.ts';
+import { appTableRules, type RulesOwner } from './tableRules.ts';
 import { SystemPresetFiles } from '../../services/systemPresets/SystemPresetFiles';
 import { COLLECTION_SETTINGS_CHANGED, REFRESH_ASSETS, SCENE_THUMBNAIL_UPDATED } from '../../services/assetEvents';
 
@@ -34,7 +34,7 @@ export interface CampaignChoices {
   /** Makes a campaign and gives its id. */
   create(name: string): string;
   /** Whose rules the maps of the campaign play by, asked on the map at `mapPath`; null where there is no choice. */
-  rules(campaignId: string, mapPath: string | null): TableRules | null;
+  rules(campaignId: string, mapPath: string | null): RulesOwner | null;
   /** Lets its maps play by its own game system, or by their collections'. */
   useRules(campaignId: string, owner: RulesOwner): void;
   onChange(listener: () => void): () => void;

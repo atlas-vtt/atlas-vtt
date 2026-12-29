@@ -37,7 +37,7 @@ const initial: TokenPreview = {
 function Card({ mode = 'token' }: { mode?: CreatorMode }): React.JSX.Element {
   const [preview, setPreview] = useState(initial);
   const onChange = (_id: string, patch: TokenPreviewPatch): void => setPreview((current) => ({ ...current, ...patch }));
-  // The ring panel needs a vault; here the ring goes on as the panel's "Iron" puts it on a card.
+  // The ring panel needs a vault; here the ring goes on as the panel's "Stone" puts it on a card.
   return <>
     <TokenPreviewCard preview={preview} mode={mode} onChange={onChange} onToggleSelected={() => undefined} onRemove={() => undefined} />
     <button type="button" onClick={() => onChange(preview.id, { showRing: true, look: { ring: 'atlas:iron' } })}>Ring on</button>

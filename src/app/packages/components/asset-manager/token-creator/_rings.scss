@@ -1,0 +1,188 @@
+@use '../../../../../../styles/tokens' as *;
+@use '../../../../../../styles/mixins' as *;
+@use '../../../../../../styles/sidebar-dialog' as *;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Token Creator – Ring sidebar
+// ═══════════════════════════════════════════════════════════════════════════
+// The settings rail's counterpart at the window's end, as tall as the window: title, search and import; the rings,
+// which scroll; colour, background and art at the foot.
+
+$rings-width: clamp(320px, 28cqi, 400px);
+// Narrower than this, rail, previews and rings no longer stand side by side (room for two cards between them).
+$three-columns: 900px;
+$one-column: 600px;
+// From here on the sidebar is wide enough for larger swatches beside the longest label.
+$wide-rings: 1340px;
+
+.atlas-token-creator__window.atlas-token-creator__window--rings {
+  max-width: 1840px;
+  max-height: 1120px;
+  grid-template-columns: 300px minmax(0, 1fr) $rings-width;
+  grid-template-areas:
+    'side header rings'
+    'side top rings'
+    'side body rings'
+    'side footer rings';
+
+  > .atlas-token-creator__header .atlas-close-btn.btn {
+    @include atlas-close-corner;
+  }
+}
+
+.atlas-token-creator__rings {
+  @include atlas-sidebar-dialog-side;
+  @include atlas-flex-col($gap: 0);
+  grid-area: rings;
+
+  // The panel's parts are the sidebar's: search in its head, tiles in the scrolling middle, options at its foot.
+  .atlas-ring-panel {
+    flex: 1;
+    gap: 0;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .atlas-ring-panel__search {
+    padding: 0 $spacing-l $spacing-m;
+
+    input[type='search'] {
+      border-radius: $radius-m;
+    }
+  }
+
+  .atlas-ring-panel__search-icon {
+    inset-inline-start: calc(#{$spacing-l} + #{$spacing-s});
+  }
+
+  .atlas-ring-tiles {
+    flex: 1;
+    align-content: start;
+    gap: $spacing-s;
+    min-height: 0;
+    max-height: none;
+    padding: $spacing-xs $spacing-l $spacing-m;
+    @include atlas-scroll-shadow;
+  }
+
+  .atlas-ring-tile {
+    contain-intrinsic-size: auto 140px;
+  }
+
+  .atlas-ring-tile__figure {
+    height: auto;
+    aspect-ratio: 1;
+
+    .atlas-token-portrait {
+      width: 100%;
+    }
+
+    .atlas-ring-button__none {
+      width: 72%;
+      height: 72%;
+    }
+  }
+
+  .atlas-ring-panel__empty {
+    flex: 1;
+    padding: $spacing-l;
+  }
+
+  .atlas-ring-panel__options {
+    flex: none;
+    padding: $spacing-m $spacing-l $spacing-l;
+  }
+
+  .atlas-adjust-opening {
+    padding: $spacing-xs $spacing-l $spacing-l;
+  }
+}
+
+// In line with the window's title row; the close button stands in this corner.
+.atlas-token-creator__rings-title {
+  @include atlas-modal-header;
+  justify-content: flex-start;
+  gap: $spacing-xs;
+  padding-inline-end: calc(#{$close-button-size} + 2 * #{$close-button-gap});
+}
+
+@container atlas-creator (min-width: #{$wide-rings}) {
+  .atlas-token-creator__rings {
+    .atlas-ring-panel__option-control {
+      gap: $spacing-s;
+    }
+
+    .atlas-swatch.atlas-look-swatch.atlas-look-swatch {
+      width: 24px;
+      min-width: 24px;
+      height: 24px;
+    }
+  }
+}
+
+// ── Too narrow for three columns ────────────────────────────────────────────
+// The rail and the rings side by side under the title, the previews below them, and the window scrolls as a whole.
+@container atlas-creator (max-width: #{$three-columns}) {
+  .atlas-token-creator__window.atlas-token-creator__window--rings {
+    max-height: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: max-content 580px max-content minmax(420px, 1fr) max-content;
+    grid-template-areas:
+      'header header'
+      'side rings'
+      'top top'
+      'body body'
+      'footer footer';
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    > .atlas-token-creator__header,
+    > .atlas-token-creator__footer {
+      position: sticky;
+      z-index: 3;
+      background: var(--background-primary);
+    }
+
+    > .atlas-token-creator__header {
+      top: 0;
+    }
+
+    > .atlas-token-creator__footer {
+      bottom: 0;
+    }
+
+    // Under the sidebars here, not under the title.
+    > .atlas-token-creator__selection {
+      padding-top: $spacing-m;
+    }
+
+    > .atlas-token-creator__header .atlas-close-btn.btn {
+      position: static;
+    }
+  }
+
+  .atlas-token-creator__rings-title {
+    padding-inline-end: $spacing-l;
+  }
+}
+
+// One column: the rail, the previews, then the rings.
+@container atlas-creator (max-width: #{$one-column}) {
+  .atlas-token-creator__window.atlas-token-creator__window--rings {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content max-content max-content 420px 580px max-content;
+    grid-template-areas:
+      'header'
+      'side'
+      'top'
+      'body'
+      'rings'
+      'footer';
+
+    > .atlas-token-creator__header { grid-area: header; }
+    > .atlas-token-creator__rail { grid-area: side; }
+    > .atlas-token-creator__selection { grid-area: top; }
+    > .atlas-token-creator__previews { grid-area: body; }
+    > .atlas-token-creator__footer { grid-area: footer; }
+  }
+}

@@ -3,13 +3,12 @@ import { annotationBounds, stampBox, textBox, type TextMeasure, type TurnedBox }
 import type { Annotation } from '../../annotations/annotationTypes';
 import { getTokenRingOuterDiameter } from '../token-renderer/tokenRingMetrics';
 import { footprintRingOf } from '../token-renderer/tokenArtwork';
-import { TOKEN_HANDLE_LABEL } from '../token-renderer/tokenSizing';
 import type { BarsSpan, TokenGroupContainer } from '../token-renderer/types';
 import { boxOutline, tokenOutline, type Box } from './selectionGeometry';
 import type { SelectionTarget } from './SelectionHighlights';
 
 /** A token without bars. */
-export const NO_BARS: BarsSpan = { halfWidth: 0, reach: 0 };
+export const NO_BARS: BarsSpan = { halfWidth: 0, reach: 0, handles: [] };
 
 /** Where the selected things are found. */
 export interface SelectionSources {
@@ -53,10 +52,7 @@ function tokenTarget(id: string, group: Partial<TokenGroupContainer> & Container
   const bars = sources.bars(id);
   const halfWidth = Math.max(tokenSize / 2, bars.halfWidth);
   const extent = bars.reach > 0 ? { x: x - halfWidth, y: y - tokenSize / 2, width: 2 * halfWidth, height: tokenSize + bars.reach } : undefined;
-  const handles = group.children
-    .filter((child) => child.label === TOKEN_HANDLE_LABEL && child.visible)
-    .map((handle) => ({ x: handle.x, y: handle.y, radius: Math.max(handle.width, handle.height) / 2 }));
-  return { id, x, y, outline, extent, handles };
+  return { id, x, y, outline, extent, handles: bars.handles };
 }
 
 /** A text or a stamp by its turned box, any other drawing by the box around all it shows. */

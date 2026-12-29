@@ -191,6 +191,12 @@ export const app = {
   },
 } as unknown as App;
 
+/** The GM stops a table and stops it again: it ends at once, whatever its players' books hold (`ENDINGS`), for tests of anything but those books. */
+export function stopNow(online: { stop(): void }): void {
+  online.stop();
+  online.stop();
+}
+
 /** A signed-in account whose tables keep assets in the store: the salt is known, so every reference carries its id (`storedRef`). */
 export function storedAccount(): HostAccount {
   const salt = Uint8Array.from({ length: 32 }, (_, n) => n);

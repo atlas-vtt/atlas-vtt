@@ -51,6 +51,8 @@ export interface BookSharePorts extends Timers {
   foundPins?(): ReadonlyMap<string, string>;
   /** Whether a found sign bears a tick; it does without. */
   pinTicks?(): boolean;
+  /** Whether every player's book is saved for the time no table is open (`savedOpening`): their world map is then made in that form too, at the table or not. */
+  readonly savesBooks?: boolean;
   /** Tells the GM something they need to act on (a world map whose image cannot be sent). */
   notice(text: string): void;
   /** The quests of the campaign being played, as players read them: the same for every character. */

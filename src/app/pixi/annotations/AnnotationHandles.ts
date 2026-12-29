@@ -19,8 +19,6 @@ export interface AnnotationHandlesDeps {
   zoom(): number;
   /** The theme's accent. */
   accent(): number;
-  /** The picture changed in a way PIXI does not see (the turn handle's glyph came in). */
-  readonly changed: () => void;
 }
 
 /** The quiet lines: the outline of each of several selected, and of what the pointer is over. */
@@ -55,7 +53,7 @@ export class AnnotationHandles {
   private drawn = { picture: null as HandlesPicture | null, hot: null as HandleRef | null, hovered: null as readonly Point[] | null, look: '' };
 
   constructor(private readonly deps: AnnotationHandlesDeps) {
-    this.turn = new TurnGrip(HANDLE_LOOK.turnRadius, deps.changed);
+    this.turn = new TurnGrip(HANDLE_LOOK.turnRadius);
     this.marks.addChild(this.ink, this.turn.view);
     this.view.addChild(this.hoverMark, this.marks);
   }

@@ -74,7 +74,7 @@ class GmRenderer {
     const tokens = { ...levelObjects(state).tokens };
     const perception = tokenPerception(built.sight, built.ambient, built.reaches, tokens, perceptionOptions(GENERIC_SOURCE.rules(), heldForSight(state)), this.memo);
     table.perception = perception;
-    const lighting = { isEnabled: () => true, currentSight: () => built.sight, ambientLight: () => built.ambient, lightReaches: () => built.reaches };
+    const lighting = { isEnabled: () => true, currentSight: () => built.sight, ambientLight: () => built.ambient, lightReaches: () => built.reaches, lightKeys: () => built.lights.map(({ key }) => key) };
     table.layers = {
       grid: () => null,
       rules: () => null,
@@ -85,7 +85,7 @@ class GmRenderer {
       sensed: (all) => Object.entries(all).flatMap(([id, entry]) => (perception(id) === 'sensed' ? [{ x: entry.x, y: entry.y, size: 70 }] : [])),
     };
     const basis: PictureBasis = {
-      light: () => ({ lit: true, lighting: { sight: built.sight, ambient: built.ambient, reaches: built.reaches } }),
+      light: () => ({ lit: true, lighting: { sight: built.sight, ambient: built.ambient, reaches: built.reaches, lightKeys: built.lights.map(({ key }) => key) } }),
       frame: (lit) => lit,
       roofed: () => false,
       drawn: () => tokens,

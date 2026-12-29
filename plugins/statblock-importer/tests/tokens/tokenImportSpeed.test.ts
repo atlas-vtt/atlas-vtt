@@ -56,7 +56,7 @@ async function openStandInWork(options: { readonly collections?: readonly string
   await stand.library.read();
   const baseTokens = tokenLibraryOf(stand.api as unknown as Record<string, unknown>);
   if (!baseTokens) throw new Error('Stand-in Atlas produced no token library.');
-  let currentRing: TokenRing | null = options.ring === undefined ? baseTokens.ring : options.ring;
+  let currentRing: TokenRing | null = options.ring === undefined ? baseTokens.ring() : options.ring;
   const listCalls: string[] = [];
   const tokens: TokenLibrary = {
     collections: () => baseTokens.collections(),
@@ -66,7 +66,7 @@ async function openStandInWork(options: { readonly collections?: readonly string
     create: (token) => baseTokens.create(token),
     update: (id, change) => baseTokens.update(id, change),
     remove: (ids) => baseTokens.remove(ids),
-    get ring() { return currentRing; },
+    ring: () => currentRing,
   };
   const liveAtlas = atlasWith({ tokens });
   const disk = memoryAdapter();

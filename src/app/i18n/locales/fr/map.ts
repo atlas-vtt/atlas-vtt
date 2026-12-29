@@ -11,7 +11,6 @@ export const map: Translation = {
   'map.restoring': 'Restauration des données de la carte…',
   'map.loadingTokens': 'Chargement des jetons et des épingles…',
   'map.alignGrid': 'Aligner la grille',
-  'map.detectingGrid': 'Détection de la grille…',
   'map.loadingNTokens': { one: 'Chargement de {count} jeton…', other: 'Chargement de {count} jetons…' },
   'map.finalizing': 'Finalisation…',
   'map.noGridFound': 'Aucune grille n\'a été trouvée sur cette carte, aucune n\'est donc affichée.',

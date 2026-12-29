@@ -7,7 +7,7 @@ import { RingLibrary } from '../services/rings/RingLibrary';
 import type { TokenEntity } from '../types';
 import { t } from '../i18n';
 import { panelPictureUrl } from './heldPictures';
-import { tokenArtUrl, vellumArtOf } from './MapRingPanel';
+import { tokenArtUrl, vellumArtOf } from './placedArt';
 import { changeWithVellum, type DialogVellums } from './vellum/dialogVellum';
 import { placedBackground, placedLibraryToken, placedPanelValue, type PlacedLook } from './placedLook';
 import { RingButton } from './RingButton';

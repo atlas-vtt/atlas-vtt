@@ -1,7 +1,6 @@
 import type { Translation } from '../../types';
 
 export const playerBar: Translation = {
-  'playerBar.bar': 'Finestra giocatori',
   'playerBar.fullScreen': 'Schermo intero sul televisore',
   'playerBar.fullScreenHint': 'Riempie il secondo schermo con la finestra giocatori',
   'playerBar.leaveFullScreen': 'Esci dallo schermo intero',
@@ -11,13 +10,8 @@ export const playerBar: Translation = {
   'playerBar.toggleCurtain': 'Nascondi o rivela la mappa nella finestra giocatori',
   'playerBar.playersSee': 'Impostazioni del tavolo',
   'playerBar.close': 'Chiudi finestra giocatori',
-  'playerBar.freeze': 'Metti in pausa la partita',
-  'playerBar.unfreeze': 'Riprendi la partita',
-  'playerBar.holdWindow': 'Blocca la finestra giocatori',
-  'playerBar.holdWindowHint': 'Resta su questa parte della mappa mentre la partita continua',
-  'playerBar.releaseWindow': 'La finestra giocatori torna a seguirti',
-  'playerBar.windowFrozen': 'Bloccata',
-  'playerBar.toggleFreeze': 'Blocca o sblocca la finestra giocatori',
+  'playerBar.freeze': 'Metti in pausa la vista giocatori',
+  'playerBar.unfreeze': 'Riprendi: la vista giocatori torna a seguirti',
   'playerBar.freezeTrueScale': 'Con TrueScale attivo, blocca i giocatori sull’inquadratura della tua mappa',
   'playerBar.takeBack': 'Ritira il materiale',
   'playerBar.openHint': 'Mostra la scena presentata anche su uno schermo al tavolo',

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { tokenLibraryOf, type TokenLibrary } from '../../src/atlas/atlasLibrary';
 import type { TokenRing } from '../../src/atlas/tokenRing';
 import type { Crop } from '../../src/scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
@@ -277,6 +278,52 @@ describe('saving a book into Atlas\'s library with its ring', () => {
     expect(saved.failed).toBe(0);
     expect(drawn).toEqual([{ page: 1, rect: [250, 55, 450, 255] }, { page: 4, rect: [-22, -6, 106, 122] }]);
     expect(library.made.map((token) => token.image)).toEqual(['png 1 250 55 450 255', 'png 4 -22 -6 106 122']);
+  });
+
+  /** Atlas's library read as Atlas hands it (`tokenLibraryOf`), its ring whatever `now` says at each ask, a new object each time as Atlas makes it. */
+  function changingRing(first: TokenRing): { stand: ReturnType<typeof tokenLibrary>; library: TokenLibrary; set: (ring: TokenRing) => void } {
+    const stand = tokenLibrary();
+    let now = first;
+    const library = tokenLibraryOf({
+      collections: { list: () => stand.collections(), defaultId: () => stand.defaultCollection(), createWithDialog: () => stand.newCollection() },
+      libraryTokens: { list: stand.list, create: stand.create, update: stand.update, remove: stand.remove, ring: () => structuredClone(now) },
+    });
+    if (!library) throw new Error('No library.');
+    return { stand, library, set: (ring) => { now = ring; } };
+  }
+
+  /** A ring whose opening is the whole picture: a square is drawn as framed. */
+  const OPEN: TokenRing = { opening: { x: 0.5, y: 0.5, radius: 0.5 }, outer: { x: 0.5, y: 0.5, radius: 0.5 } };
+  const SECOND: Crop = { page: 6, rect: [100, 100, 164, 164] };
+
+  it('crops and records the ring Atlas answers at each save: a ring the user changed between two saves is the next save\'s', async () => {
+    const vault = memoryVault();
+    const { stand, library, set } = changingRing(RING);
+    const { draw, drawn } = pictures();
+    const first = await save(vault, book({ type: 'chooseCollection', collectionId: 'c1' }, { type: 'addToken', name: 'Cave bat', crop: BAT }), draw, 'with', library);
+    expect([drawn, first.draft.library.map((token) => token.made.ring)]).toEqual([[{ page: 4, rect: [-22, -6, 106, 122] }], ['0.5000,0.3750,0.2500']]);
+    set(OPEN);
+    const second = await save(vault, first.draft, draw, 'with', library);
+    expect(drawn.at(-1)).toEqual(BAT);
+    expect(stand.updated.map((each) => [each.id, each.change.image])).toEqual([['t1', 'png 4 10 10 74 74']]);
+    expect(second.draft.library.map((token) => token.made.ring)).toEqual(['0.5000,0.5000,0.5000']);
+  });
+
+  it('crops and records one ring all through a save, though the user changes it while the save runs', async () => {
+    const vault = memoryVault();
+    const { stand, library, set } = changingRing(RING);
+    const { draw, drawn } = pictures();
+    const changing = async (crop: Crop): Promise<ArrayBuffer> => {
+      const picture = draw(crop);
+      set(OPEN);
+      return picture;
+    };
+    const saved = await save(vault, book({ type: 'chooseCollection', collectionId: 'c1' }, { type: 'addToken', name: 'Cave bat', crop: BAT }, { type: 'addToken', name: 'Gnoll', crop: SECOND }), changing, 'with', library);
+    expect(drawn).toEqual([{ page: 4, rect: [-22, -6, 106, 122] }, { page: 6, rect: [68, 84, 196, 212] }]);
+    expect([stand.made.length, saved.draft.library.map((token) => token.made.ring)]).toEqual([2, ['0.5000,0.3750,0.2500', '0.5000,0.3750,0.2500']]);
+    // The next save takes the ring the user chose, and draws both again for it.
+    await save(vault, saved.draft, draw, 'with', library);
+    expect(drawn.slice(2)).toEqual([BAT, SECOND]);
   });
 
   it('draws pictures into folders as framed, where no token is made', async () => {

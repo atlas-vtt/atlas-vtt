@@ -98,7 +98,7 @@ export class Sparks {
       this.age[i] = 0;
       this.position[i * 3 + 1] = burst.at[1];
       if (n === 0) this.glint(i, burst);
-      else if (burst.kind === 'wall') this.railSpark(i, burst, heading);
+      else if (burst.kind === 'wall') this.railSpark(i, burst, heading, n);
       else this.ember(i, burst, heading, burst.spread * burst.drift, n);
       this.drag[i] = burst.drag * (0.82 + Math.random() * 0.36);
       this.gravity[i] = burst.gravity;
@@ -121,22 +121,28 @@ export class Sparks {
     this.velocity[i * 3 + 1] = 0;
     this.velocity[i * 3 + 2] = -nx;
     this.flash[i] = wall ? 1 : 2;
-    this.life[i] = wall ? 0.094 : 0.195;
-    this.size0[i] = burst.size * (wall ? 9 : 15);
+    this.life[i] = wall ? 0.132 : 0.195;
+    this.size0[i] = burst.size * (wall ? 16 : 15);
   }
 
-  private railSpark(i: number, burst: SparkBurst, heading: number): void {
-    const spread = (Math.random() - 0.5) * 2.85 + burst.drift * 0.54;
+  private railSpark(i: number, burst: SparkBurst, heading: number, n: number): void {
+    // The first cuts skim the rim in both directions. The lighter filings
+    // peel away behind them and hang in the air as the die leaves.
+    const cut = n % 5 === 1;
+    const dust = n % 3 === 0 && !cut;
+    const side = n === 1 ? 1 : n === 6 ? -1 : Math.random() < 0.5 + burst.drift * 0.35 ? 1 : -1;
+    const spread = cut ? side * (1.14 + Math.random() * 0.37) : (Math.random() - 0.5) * 2.64 + burst.drift * 0.66;
     const angle = heading - Math.max(-1.51, Math.min(1.51, spread));
-    const speed = burst.speed * (0.32 + Math.random() ** 2 * 1.15);
-    const born = burst.shell * (0.73 + Math.random() * 0.47);
+    const speed = burst.speed * ((cut ? 1.59 : dust ? 0.18 : 0.5) + Math.random() ** 2 * (dust ? 0.4 : 0.75));
+    const born = burst.shell * (0.6 + Math.random());
     this.position[i * 3] = burst.at[0] + Math.cos(angle) * born;
     this.position[i * 3 + 2] = burst.at[2] + Math.sin(angle) * born;
     this.velocity[i * 3] = Math.cos(angle) * speed;
-    this.velocity[i * 3 + 1] = speed * (Math.random() * 0.74 - 0.26);
+    this.velocity[i * 3 + 1] = speed * (Math.random() - 0.31) * (cut ? 0.25 : 0.86);
     this.velocity[i * 3 + 2] = Math.sin(angle) * speed;
-    this.life[i] = burst.life * (0.56 + Math.random() * 0.73);
-    this.size0[i] = burst.size * (0.54 + Math.random() * 0.96);
+    this.age[i] = cut ? 0 : -(Math.random() ** 2) * (dust ? 0.065 : 0.021);
+    this.life[i] = burst.life * ((cut ? 0.51 : dust ? 0.78 : 0.54) + Math.random() * 0.39);
+    this.size0[i] = burst.size * ((dust ? 0.41 : cut ? 1.04 : 0.82) + Math.random() * 0.52);
   }
 
   private ember(i: number, burst: SparkBurst, heading: number, spread: number, n: number): void {

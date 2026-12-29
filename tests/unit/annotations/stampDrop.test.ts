@@ -8,11 +8,6 @@ import { levelObjects } from '../../../src/app/levels/levelObjects';
 import { getHistoryStore } from '../../../src/app/stores/history';
 import { CELL, drawScene, type DrawScene } from '../../helpers/drawScene';
 
-// jsdom draws no glyphs: the turn handle's never arrives
-vi.mock('../../../src/app/pixi/rotateHandleLook', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/app/pixi/rotateHandleLook')>()),
-  rotateIconTexture: () => new Promise(() => undefined),
-}));
 
 type Point = { x: number; y: number };
 const stamp = (x: number, y: number, more: Partial<DrawingInput> = {}): DrawingInput => ({ type: 'icon', icon: 'trap', points: [{ x, y }], color: '#ffffff', width: CELL, opacity: 1, ...more });

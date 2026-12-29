@@ -44,8 +44,8 @@ function inputs(tokens: Record<string, TokenEntity>, table: LookTable | null): P
 /** The list message as it goes out: the tokens, and the table of their looks where they wear any. */
 function list(tokens: Record<string, TokenEntity>, table: LookTable | null): JsonRecord {
   const shared = sharedTokens(inputs(tokens, table));
-  const worn = table === null ? { tokens: shared, table: {} } : table.share(shared);
-  return JSON.parse(JSON.stringify({ t: 'tokens', scene: 's', seq: 1, tokens: worn.tokens, cell: 70, snap: null, ...worn.table })) as JsonRecord;
+  const looks = table?.tableOf(shared);
+  return JSON.parse(JSON.stringify({ t: 'tokens', scene: 's', seq: 1, tokens: looks === undefined ? shared : shared.map(looks.wear), cell: 70, snap: null, ...looks?.table })) as JsonRecord;
 }
 
 function middle(step: () => void): number {

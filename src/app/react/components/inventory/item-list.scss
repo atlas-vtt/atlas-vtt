@@ -1,0 +1,349 @@
+// An inventory's items: the search, the headings that order, and a line for each item.
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+
+.atlas-vtt-plugin {
+  // The search and the field that adds side by side; an item written by hand takes a line of its own.
+  .atlas-inventory-tools {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: $spacing-s;
+    margin-block-end: $spacing-s;
+  }
+
+  .atlas-inventory-search {
+    position: relative;
+    display: block;
+
+    svg {
+      position: absolute;
+      // Over the field, whose ground a look may frost.
+      z-index: 1;
+      inset-block-start: calc((100% - #{$icon-xs}) / 2);
+      inset-inline-start: $spacing-s;
+      width: $icon-xs;
+      height: $icon-xs;
+      color: var(--text-faint);
+      pointer-events: none;
+    }
+
+    input[type='search'] {
+      @include atlas-text-input;
+      padding-inline-start: $spacing-s + $icon-xs + $spacing-s;
+    }
+  }
+
+  // ── The list ──
+  // Obsidian styles tables in notes; this one stands outside them and says everything itself.
+  .atlas-inventory-list {
+    width: calc(100% + 2 * var(--atlas-inventory-outset));
+    margin: 0 calc(var(--atlas-inventory-outset) * -1);
+    border-collapse: separate;
+    border-spacing: 0;
+    line-height: 1.35;
+
+    th,
+    td {
+      padding: 0 $spacing-s;
+      border: none;
+      text-align: start;
+      vertical-align: middle;
+      overflow-wrap: break-word;
+    }
+
+    th {
+      height: $button-height-m;
+      color: var(--text-faint);
+      font-size: $font-ui-smaller;
+      font-weight: $font-weight-normal;
+      white-space: nowrap;
+    }
+  }
+
+  .atlas-inventory-list__order {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-xs;
+    height: $target-min;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    svg {
+      width: 12px;
+      height: 12px;
+      opacity: 0;
+    }
+
+    @include atlas-hover {
+      color: var(--text-normal);
+    }
+
+  }
+
+  [aria-sort] > .atlas-inventory-list__order {
+    color: var(--text-normal);
+
+    svg {
+      opacity: 1;
+    }
+  }
+
+  .atlas-inventory-item {
+    > tr {
+      height: 52px;
+      cursor: pointer;
+
+      > td:first-child {
+        border-start-start-radius: $radius-m;
+        border-end-start-radius: $radius-m;
+      }
+
+      > td:last-child {
+        border-start-end-radius: $radius-m;
+        border-end-end-radius: $radius-m;
+      }
+
+      @include atlas-hover('&:hover > td') {
+        background: var(--background-modifier-hover);
+      }
+    }
+
+    @include atlas-rarity-ink;
+  }
+
+  .atlas-inventory-list .atlas-inventory-item__worn {
+    width: 1%;
+    padding-inline-end: 0;
+  }
+
+  // A dot for what is carried, a ringed one for what is worn, as on the players' page.
+  .atlas-inventory-item__mark {
+    @include atlas-coarse-hit;
+    display: grid;
+    place-items: center;
+    width: $target-min;
+    height: $target-min;
+    margin-inline-start: -3px;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+    cursor: pointer;
+
+    &::after {
+      width: 18px;
+      height: 18px;
+      border: $border-width-m solid transparent;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--text-faint) 0 2.5px, transparent 3px);
+      content: '';
+    }
+
+    &:is([aria-expanded='true'], [data-worn])::after {
+      border-color: var(--text-normal);
+      background: radial-gradient(circle, var(--text-normal) 0 3.5px, transparent 4px);
+    }
+
+    @include atlas-hover('&:not([data-worn]):hover::after') {
+      border-color: var(--text-muted);
+      background: radial-gradient(circle, var(--text-muted) 0 2.5px, transparent 3px);
+    }
+  }
+
+  .atlas-inventory-list .atlas-inventory-item__picture {
+    width: 1%;
+    color: var(--atlas-loot-ink);
+
+    > span {
+      display: block;
+    }
+  }
+
+  .atlas-inventory-list .atlas-inventory-item__main {
+    min-width: 120px;
+  }
+
+  .atlas-inventory-item .atlas-inventory-item__open {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    width: 100%;
+    min-height: 48px;
+    height: auto;
+    padding: $spacing-xs 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    font-size: inherit;
+    font-weight: $font-weight-normal;
+    text-align: start;
+    white-space: normal;
+    cursor: pointer;
+  }
+
+  .atlas-inventory-item__name {
+    font-family: var(--h4-font, inherit);
+    font-size: $font-ui-medium;
+    font-weight: min(var(--h4-weight, 500), 500);
+    color: var(--text-normal);
+  }
+
+  // What is worn carries its name on a plate, as on the players' page.
+  .atlas-inventory-item[data-worn] .atlas-inventory-item__name {
+    margin: 0 0 3px -6px;
+    padding: 2px 6px;
+    line-height: 1.25;
+    border-radius: $radius-s;
+    background: var(--text-normal);
+    color: var(--background-primary);
+  }
+
+  .atlas-inventory-item__about {
+    color: var(--text-faint);
+    font-size: $font-ui-smaller;
+  }
+
+  .atlas-inventory-list .atlas-inventory-item__quantity {
+    width: 1%;
+    text-align: center;
+  }
+
+  .atlas-inventory-list .atlas-inventory-item__rarity {
+    width: 1%;
+    white-space: nowrap;
+  }
+
+  td.atlas-inventory-item__rarity {
+    color: var(--atlas-loot-ink);
+  }
+
+  .atlas-inventory-list .atlas-inventory-item__value {
+    width: 1%;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .atlas-inventory-list .atlas-inventory-item__actions {
+    width: 1%;
+    padding-inline: 0 $spacing-xs;
+
+    > span {
+      display: flex;
+    }
+  }
+
+  .atlas-inventory-item__action.btn {
+    @include atlas-icon-button('s');
+    @include atlas-coarse-hit;
+    color: var(--text-faint);
+    // Its place is kept, so nothing moves as it comes.
+    opacity: 0;
+
+    svg {
+      width: $icon-s;
+      height: $icon-s;
+    }
+
+    &[aria-expanded='true'] {
+      opacity: 1;
+    }
+
+    @include atlas-hover-reveal {
+      opacity: 1;
+    }
+
+    @include atlas-hover {
+      color: var(--text-normal);
+    }
+  }
+
+  // Under the pointer or the keyboard; a press alone, which leaves the focus behind, does not keep them.
+  .atlas-inventory-item > tr:is(:hover, :has(:focus-visible)) :is(.atlas-inventory-item__action, .atlas-inventory-quantity__step) {
+    opacity: 1;
+  }
+
+  .atlas-inventory-item__action--remove.btn {
+    @include atlas-hover {
+      color: var(--text-error);
+      background: color-mix(in oklch, var(--text-error) 12%, transparent);
+    }
+  }
+
+  // ── How many ──
+  .atlas-inventory-quantity {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .atlas-inventory-quantity__step {
+    @include atlas-ghost-button;
+    @include atlas-coarse-hit;
+    display: grid;
+    place-items: center;
+    width: $target-min;
+    height: $target-min;
+    padding: 0;
+    border: none;
+    border-radius: $control-inset-radius;
+    box-shadow: none;
+    cursor: pointer;
+    opacity: 0;
+
+    svg {
+      width: $icon-xs;
+      height: $icon-xs;
+    }
+
+    &:disabled {
+      visibility: hidden;
+    }
+
+    @include atlas-hover-reveal {
+      opacity: 1;
+    }
+  }
+
+  input.atlas-inventory-quantity__value {
+    @include atlas-flush-input;
+
+    &,
+    &:hover,
+    &:focus {
+      flex: none;
+      width: 4ch;
+      height: $target-min;
+      border-radius: $control-inset-radius;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+
+    &:focus {
+      background: var(--background-modifier-form-field);
+    }
+  }
+
+
+  // Narrow: rarity and value stand under the name.
+  .atlas-inventory-item__folded {
+    display: none;
+    white-space: nowrap;
+  }
+
+  @container atlas-inventory (max-width: 520px) {
+    .atlas-inventory-list :is(.atlas-inventory-item__rarity, .atlas-inventory-item__value) {
+      display: none;
+    }
+
+    .atlas-inventory-item__folded {
+      display: inline;
+    }
+  }
+}

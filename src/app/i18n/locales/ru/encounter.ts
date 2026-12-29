@@ -4,7 +4,7 @@ export const encounter: Translation = {
   'encounter.saveTitle': 'Сохранить как столкновение',
   'encounter.createWith': { one: 'Создать столкновение с {count} токеном:', few: 'Создать столкновение с {count} токенами:', many: 'Создать столкновение с {count} токенами:', other: 'Создать столкновение с {count} токена:' },
   'encounter.tokens': 'Токены:',
-  'encounter.namePlaceholder': 'Название столкновения…',
+  'encounter.namePlaceholder': 'Название столкновения',
   'encounter.defaultName': 'Столкновение {date}',
   'encounter.save': 'Сохранить столкновение',
   'encounter.noTokens': 'Нет токенов для столкновения',

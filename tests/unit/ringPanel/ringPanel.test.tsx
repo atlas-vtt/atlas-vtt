@@ -9,7 +9,7 @@ import { RingPopover } from '../../../src/app/ringPanel/RingPopover';
 import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
 import { shownBuiltInRing } from '../../../src/app/tokenLooks/builtInRings';
 import { portraitPictureUrl } from '../../../src/app/tokenLooks/portraitLook';
-import type { PanelChange, PanelValue, RingPanelEntry } from '../../../src/app/ringPanel/ringPanelModel';
+import type { PanelChange, PanelValue } from '../../../src/app/ringPanel/ringPanelModel';
 
 const FOLDER = 'atlas-vtt/rings';
 const ringFile = (id: string, name: string, tags: string[] = []): string =>
@@ -45,11 +45,10 @@ function opener(): HTMLElement {
 const value = (fields: Partial<PanelValue> = {}): PanelValue => ({ ring: undefined, colour: null, background: undefined, over: false, ...fields });
 const look = { shown: resolveShownLook({}, null, 'atlas:iron', shownBuiltInRing), pictureUrl: portraitPictureUrl };
 
-function Harness({ app, values, entries, wholeArt = true, onWholeArtNeeded, onClose = () => undefined, vellumArt }: {
+function Harness({ app, values, wholeArt = true, onWholeArtNeeded, onClose = () => undefined, vellumArt }: {
   app: Parameters<typeof RingPanel>[0]['app'];
   vellumArt?: VellumArt;
   values: PanelValue[];
-  entries?: RingPanelEntry[];
   wholeArt?: boolean;
   onWholeArtNeeded?: () => void;
   onClose?: () => void;
@@ -62,7 +61,7 @@ function Harness({ app, values, entries, wholeArt = true, onWholeArtNeeded, onCl
       <output data-testid="changes">{JSON.stringify(changes)}</output>
       {open && (
         <RingPopover anchor={opener()} label="Ring" onClose={() => { setOpen(false); onClose(); }}>
-          <RingPanel app={app} values={values} look={look} art={null} onChange={(change) => setChanges((all) => [...all, change])} entries={entries ?? []} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} {...(vellumArt && { vellumArt })} />
+          <RingPanel app={app} values={values} look={look} art={null} onChange={(change) => setChanges((all) => [...all, change])} wholeArt={wholeArt} onWholeArtNeeded={onWholeArtNeeded} {...(vellumArt && { vellumArt })} />
         </RingPopover>
       )}
     </>
@@ -77,9 +76,9 @@ describe('the ring panel', () => {
   it('offers "No ring" first, then the built-in rings, then the vault\'s own, and marks the one the token wears', async () => {
     const app = await appWithRings();
     render(<Harness app={app} values={[value()]} />);
-    expect(tiles()).toEqual(['No ring', 'Iron', 'Slim iron', 'Walnut', 'Slim walnut', 'Oak', 'Bone crown', 'Embers']);
+    expect(tiles()).toEqual(['No ring', 'Stone', 'Slim stone', 'Walnut', 'Slim walnut', 'Oak', 'Bone crown', 'Embers']);
     // A token without a choice wears the default ring, iron here
-    expect(tile('Iron').getAttribute('aria-checked')).toBe('true');
+    expect(tile('Stone').getAttribute('aria-checked')).toBe('true');
     expect(within(screen.getByRole('radiogroup', { name: 'Rings' })).getAllByRole('radio').filter((one) => one.getAttribute('aria-checked') === 'true')).toHaveLength(1);
   });
 
@@ -89,7 +88,7 @@ describe('the ring panel', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search rings' }), { target: { value: 'undead' } });
     expect(tiles()).toEqual(['Bone crown']);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search rings' }), { target: { value: 'slim' } });
-    expect(tiles()).toEqual(['Slim iron', 'Slim walnut']);
+    expect(tiles()).toEqual(['Slim stone', 'Slim walnut']);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search rings' }), { target: { value: 'nothing like it' } });
     expect(screen.getByText('No ring matches.')).toBeTruthy();
   });
@@ -100,21 +99,44 @@ describe('the ring panel', () => {
     const reading: VellumArt = { tokens: [{ source: { key: 'art-being-read', load: () => new Promise(() => undefined) }, shown: () => look.shown }], cutsPaper: true };
     render(<Harness app={app} values={[value({ ring: 'ring_fire', colour: '#e93147' })]} vellumArt={reading} />);
     fireEvent.click(tile('Oak'));
-    fireEvent.click(screen.getByRole('button', { name: 'Sage vellum' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Over the top' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sage' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Overflow' }));
     fireEvent.click(tile('No ring'));
     expect(changes()).toEqual([{ ring: 'atlas:oak' }, { vellum: '#93a07c' }, { over: true }, { ring: null }]);
   });
 
-  it('says "mixed" by marking nothing where the tokens differ, and offers colour only to a token that wears a ring', async () => {
+  it('says "mixed" by marking nothing where the tokens differ', async () => {
     const app = await appWithRings();
-    const { unmount } = render(<Harness app={app} values={[value({ ring: 'atlas:oak' }), value({ ring: 'ring_bone' })]} />);
+    render(<Harness app={app} values={[value({ ring: 'atlas:oak' }), value({ ring: 'ring_bone' })]} />);
     expect(within(screen.getByRole('radiogroup', { name: 'Rings' })).getAllByRole('radio').filter((one) => one.getAttribute('aria-checked') === 'true')).toHaveLength(0);
+  });
+
+  it('keeps every row in its place without a ring, where colour and art are greyed out, say why and change nothing', async () => {
+    const app = await appWithRings();
     const rows = (): string[] => [...document.querySelectorAll('.atlas-ring-panel__option-label')].map((label) => label.textContent ?? '');
+    const colours = (): HTMLElement[] => ['Default', 'Red', 'Purple'].map((name) => screen.getByRole('button', { name }));
+    const art = (): HTMLElement[] => ['Cropped', 'Overflow'].map((name) => screen.getByRole('radio', { name }));
+    const off = (elements: HTMLElement[]): boolean[] => elements.map((element) => element.getAttribute('aria-disabled') === 'true');
+    const { unmount } = render(<Harness app={app} values={[value({ ring: 'atlas:oak' })]} />);
     expect(rows()).toEqual(['Colour', 'Background', 'Art']);
+    expect(off([...colours(), ...art()])).toEqual([false, false, false, false, false]);
     unmount();
-    render(<Harness app={app} values={[value({ ring: null })]} />);
-    expect(rows()).toEqual(['Background']);
+
+    render(<Harness app={app} values={[value({ ring: null })]} onWholeArtNeeded={() => { throw new Error('asked for a picture without a ring'); }} wholeArt={false} />);
+    expect(rows()).toEqual(['Colour', 'Background', 'Art']);
+    expect(off([...colours(), ...art()])).toEqual([true, true, true, true, true]);
+    const custom = within(screen.getByRole('group', { name: 'Colour' })).getByLabelText('Custom colour');
+    fireEvent.change(custom, { target: { value: '#123456' } });
+    for (const element of [...colours(), ...art()]) fireEvent.click(element);
+    expect(changes()).toEqual([]);
+    // The background shows without a ring too
+    fireEvent.click(screen.getByRole('button', { name: 'None' }));
+    expect(changes()).toEqual([{ background: null }]);
+
+    act(() => { colours()[1]!.focus(); });
+    expect((await screen.findByRole('tooltip')).textContent).toContain('No ring selected');
+    act(() => { art()[0]!.focus(); });
+    expect((await screen.findByRole('tooltip')).textContent).toContain('No ring selected');
   });
 
   it('closes on Escape and on a press outside, but not on a press inside', async () => {
@@ -123,7 +145,7 @@ describe('the ring panel', () => {
     render(<Harness app={app} values={[value()]} onClose={onClose} />);
     fireEvent.pointerDown(tile('Oak'));
     expect(onClose).not.toHaveBeenCalled();
-    fireEvent.keyDown(tile('Iron'), { key: 'Escape' });
+    fireEvent.keyDown(tile('Stone'), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -137,16 +159,16 @@ describe('the ring panel', () => {
   it('is worked with the keyboard: the chosen tile takes focus, arrows move it, Enter chooses', async () => {
     const app = await appWithRings();
     render(<Harness app={app} values={[value({ ring: 'atlas:iron' })]} />);
-    expect(document.activeElement).toBe(tile('Iron'));
-    fireEvent.keyDown(tile('Iron'), { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(tile('Slim iron'));
-    fireEvent.keyDown(tile('Slim iron'), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(tile('Stone'));
+    fireEvent.keyDown(tile('Stone'), { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(tile('Slim stone'));
+    fireEvent.keyDown(tile('Slim stone'), { key: 'ArrowDown' });
     expect(document.activeElement).toBe(tile('Bone crown'));
     fireEvent.keyDown(tile('Bone crown'), { key: 'Home' });
     expect(document.activeElement).toBe(tile('No ring'));
     // One tab stop: the tile that has focus
     expect(tile('No ring').tabIndex).toBe(0);
-    expect(tile('Iron').tabIndex).toBe(-1);
+    expect(tile('Stone').tabIndex).toBe(-1);
     // A native button: Enter clicks it
     fireEvent.click(document.activeElement!);
     expect(changes()).toEqual([{ ring: null }]);
@@ -155,22 +177,11 @@ describe('the ring panel', () => {
     expect(document.activeElement).toBe(tile('No ring'));
   });
 
-  it('shows plugins\' entries last, and nothing while none is there', async () => {
-    const app = await appWithRings();
-    const { unmount } = render(<Harness app={app} values={[value()]} />);
-    expect(document.querySelector('.atlas-ring-panel__entries')).toBeNull();
-    unmount();
-    const open = vi.fn();
-    render(<Harness app={app} values={[value()]} entries={[{ id: 'studio', title: 'Open in Ring Studio…', open }]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open in Ring Studio…' }));
-    expect(open).toHaveBeenCalledTimes(1);
-  });
-
   it('asks for the picture again where a token without its whole art should rise over its ring', async () => {
     const app = await appWithRings();
     const needed = vi.fn();
     render(<Harness app={app} values={[value({ ring: 'atlas:iron' })]} wholeArt={false} onWholeArtNeeded={needed} />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Over the top' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Overflow' }));
     expect(needed).toHaveBeenCalledTimes(1);
     expect(changes()).toEqual([]);
   });
@@ -182,7 +193,7 @@ describe('the ring panel', () => {
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Use for new tokens']);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     fireEvent.contextMenu(tile('Embers'));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Use for new tokens', 'Rename', 'Tags…', 'Adjust opening…', 'Delete']);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Use for new tokens', 'Rename', 'Tags', 'Adjust opening', 'Delete']);
     act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' })); });
     const field = screen.getByRole('textbox', { name: 'Rename' });
     fireEvent.change(field, { target: { value: 'Coals' } });

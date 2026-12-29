@@ -152,7 +152,7 @@ export function ResponsiveWidgetBar({ isPlayerView = false, store, viewId }: Res
   // keys (e.g. Space) win over the map shortcuts that share them.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
-      if (!canRunMapHotkeys(e, viewId)) return;
+      if (e.repeat || !canRunMapHotkeys(e, viewId)) return;
       if (heldKeys.current.size > 0) {
         const actions = heldWidgetActions.current;
         const held = (Object.keys(actions) as HeldWidgetHotkeyId[]).find(id => matchesMapHotkey(e, id, settings));

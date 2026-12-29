@@ -10,7 +10,6 @@ export const map: Translation = {
   'map.restoring': '正在恢复地图数据…',
   'map.loadingTokens': '正在加载指示物和图钉…',
   'map.alignGrid': '对齐网格',
-  'map.detectingGrid': '正在识别网格…',
   'map.loadingNTokens': { other: '正在加载 {count} 个指示物…' },
   'map.finalizing': '正在完成…',
   'map.noGridFound': '这张地图上没有找到网格，因此不显示网格。',

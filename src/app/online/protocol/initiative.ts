@@ -100,6 +100,8 @@ export interface SharedInitiative {
   readonly movesOnTurn?: true;
   /** The GM docked the lists at the left edge of the map; absent, they stand at the right. Absent from older GMs. */
   readonly dock?: 'left';
+  /** The GM tells a card in its last art while it reads the next, as it tells tokens (`SharedLooks.keeps`): one told without art has none. Added later. */
+  readonly keeps?: true;
 }
 
 const isNumber = (value: unknown, limit: number): value is number => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= limit;
@@ -178,5 +180,6 @@ export function parseInitiative(value: unknown): SharedInitiative | null | undef
     ...(value.bannerOff === true ? { bannerOff: true as const } : {}),
     ...(value.movesOnTurn === true ? { movesOnTurn: true as const } : {}),
     ...(value.dock === 'left' ? { dock: 'left' as const } : {}),
+    ...(value.keeps === true ? { keeps: true as const } : {}),
   };
 }

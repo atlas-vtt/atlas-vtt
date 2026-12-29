@@ -1,0 +1,127 @@
+// The kinds of an inventory's items: a row of chips that never wraps, the list one opens, and the rarity in force.
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+
+.atlas-vtt-plugin {
+  .atlas-inventory-kinds {
+    position: relative;
+    margin-block-end: $spacing-m;
+  }
+
+  .atlas-inventory-kinds__row {
+    // Measured by `useStripFit`, which reckons with this gap.
+    display: flex;
+    gap: $spacing-xs;
+    position: relative;
+    // What does not fit is gone before the next picture; until then it does not stand over the edge.
+    overflow-x: clip;
+
+    // Under a finger the row scrolls, and fades where it goes on.
+    &[data-scrolls] {
+      @include atlas-scrollbar-none;
+      overflow: auto hidden;
+      overscroll-behavior-x: contain;
+      --atlas-fade-start: 0px;
+      --atlas-fade-end: 0px;
+      mask-image: linear-gradient(to right, transparent, #000 var(--atlas-fade-start), #000 calc(100% - var(--atlas-fade-end)), transparent);
+    }
+
+    &[data-scrolls][data-more-start] { --atlas-fade-start: #{$spacing-2xl}; }
+    &[data-scrolls][data-more-end] { --atlas-fade-end: #{$spacing-2xl}; }
+  }
+
+  .atlas-inventory-kinds__kind {
+    --atlas-glyph-size: 20px;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: $spacing-xs + 2px;
+    height: $button-height-m;
+    padding: 0 $spacing-m 0 $spacing-s;
+    border: none;
+    border-radius: $radius-m;
+    background: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    font-size: $font-ui-small;
+    font-weight: $font-weight-normal;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &[hidden] {
+      display: none;
+    }
+
+    &:first-child {
+      padding-inline: $spacing-m;
+    }
+
+    > svg {
+      width: $icon-s;
+      height: $icon-s;
+    }
+
+    @include atlas-coarse-pointer {
+      height: $touch-target;
+    }
+
+    @include atlas-hover {
+      color: var(--text-normal);
+      background: var(--background-modifier-hover);
+    }
+
+    &[aria-pressed='true'] {
+      background: color-mix(in oklch, var(--mono-100) 12%, transparent);
+      color: var(--text-normal);
+    }
+  }
+
+  .atlas-inventory-kinds__count {
+    color: var(--text-faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .atlas-inventory-kinds__list {
+    $width: 200px;
+    top: calc(#{$button-height-m} + #{$spacing-xs});
+    // Below its chip, but never over the row's end.
+    left: min(var(--atlas-kinds-left), 100% - #{$width});
+    right: auto;
+    min-width: $width;
+    white-space: nowrap;
+
+    @include atlas-coarse-pointer {
+      top: calc(#{$touch-target} + #{$spacing-xs});
+    }
+
+    .atlas-inventory-kinds__count {
+      margin-inline-start: auto;
+      padding-inline-start: $spacing-m;
+    }
+  }
+
+  // The rarity in force, or nobody knows why the list is shorter than its chip says.
+  .atlas-inventory-kinds__cut {
+    @include atlas-coarse-hit;
+    display: flex;
+    align-items: center;
+    gap: $spacing-xs;
+    height: $button-height-s;
+    margin-block-start: $spacing-s;
+    padding: 0 $spacing-s 0 $spacing-m;
+    border: none;
+    border-radius: $radius-m;
+    background: color-mix(in oklch, var(--mono-100) 12%, transparent);
+    box-shadow: none;
+    color: var(--text-normal);
+    font-size: $font-ui-smaller;
+    font-weight: $font-weight-normal;
+    cursor: pointer;
+
+    svg {
+      width: $icon-xs;
+      height: $icon-xs;
+      color: var(--text-muted);
+    }
+  }
+}

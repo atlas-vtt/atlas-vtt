@@ -1,5 +1,7 @@
+import { erasureMask } from './erasureMask';
 import { IRON_RING_ID } from './builtInRings';
-import { layOutLook, type LaidPart, type LookBox, type LookClip } from './lookLayout';
+import { boxOf, layOutLook, type LaidPart, type LookBox, type LookClip } from './lookLayout';
+import { arcShades, isFullTurn, SOFT_END, type ArcCut } from './overArc';
 import type { PictureRef, ShownBackground, ShownLook } from './shownLook';
 
 /** A token's look as a portrait draws it: what it shows, and where its pictures load from. */
@@ -9,14 +11,17 @@ export interface PortraitLook {
 }
 
 /**
- * How a portrait frames its token: the whole silhouette inside its box, wings included; closer, for portraits too
- * small to read a face beside its wings: no more than `CLOSE_SPAN` token diameters around its centre, cut round there;
- * or the token's own square, what reaches past it overflowing the box, as a card's well shows it.
+ * A silhouette fits everything. An asset card fits the same parts except the art over the ring, which can use
+ * the card's padding. Close portraits cut off wings past `CLOSE_SPAN` token diameters. The token editor shows
+ * the token's own square with everything past it overflowing. A tile of a ring stands around the ring's middle, whichever
+ * way the art comes over it, with some room for that art (`RING_ROOM`).
  */
-export type PortraitFit = 'silhouette' | 'close' | 'token';
+export type PortraitFit = 'silhouette' | 'card' | 'close' | 'token' | 'ring';
 
 /** The most a close portrait shows: the band of a ring of up to 1.5 token diameters, its wings cut off. */
 const CLOSE_SPAN = 1.5;
+/** How much wider than its ring a ring's tile shows at most, for art that comes over it; what reaches further fades out beside it. */
+const RING_ROOM = 1.4;
 
 /**
  * What a portrait's elements carry besides those of a portrait of Atlas's iron ring (`token-portrait.scss`): classes
@@ -41,6 +46,10 @@ export interface PortraitDrawing {
 
 /** An effect a portrait draws as a layer of its own, behind the token or in front of all of it. */
 export interface PortraitEffect {
+  /** Its place among the look's effects. */
+  readonly index: number;
+  /** Dyes it in the token's colour; null for its own. */
+  readonly tint: string | null;
   readonly behind: boolean;
   readonly style: Readonly<Record<string, string>>;
 }
@@ -59,7 +68,7 @@ export const PORTRAIT_PROPERTIES: readonly string[] = [
   '--atlas-look-art-x', '--atlas-look-art-y', '--atlas-look-art-w', '--atlas-look-art-h', '--atlas-look-art-fit', '--atlas-look-art-image',
   '--atlas-look-ring', '--atlas-look-ring-image',
   '--atlas-look-back', '--atlas-look-back-paint', '--atlas-look-back-clip', '--atlas-look-back-shape',
-  '--atlas-look-over', '--atlas-look-over-image', '--atlas-look-over-size', '--atlas-look-over-cut', '--atlas-look-over-mask',
+  '--atlas-look-over', '--atlas-look-over-image', '--atlas-look-over-size', '--atlas-look-over-mask',
 ];
 
 const number = (value: number): string => String(Math.round(value * 10000) / 10000);
@@ -76,6 +85,15 @@ function inset(box: LookBox, frame: LookBox): string {
   return [top, right, bottom, left].map(percent).join(' ');
 }
 
+/** The cut of a slice (`ArcCut`) as masks of what lies in `box`, both of which must let the art through. */
+function arcMask({ arc, none, full }: ArcCut, box: LookBox): string {
+  const centre = `${percent(-box.x / box.width)} ${percent(-box.y / box.height)}`;
+  const degrees = (value: number): string => `${number(value)}deg`;
+  const ends = isFullTurn(arc) ? 'linear-gradient(black, black)' : `conic-gradient(from ${degrees(arc.at - arc.width / 2)} at ${centre}, transparent, black ${degrees(SOFT_END)} ${degrees(arc.width - SOFT_END)}, transparent ${degrees(arc.width)})`;
+  const erase = arc.erasures?.length ? `, ${cssUrl(erasureMask(arc.erasures))}` : '';
+  return `${ends}, radial-gradient(${percent(full / box.width)} ${percent(full / box.height)} at ${centre}, transparent ${percent(none / full)}, black)${erase}`;
+}
+
 function around(boxes: readonly LookBox[]): LookBox {
   const minX = Math.min(...boxes.map(({ x }) => x));
   const minY = Math.min(...boxes.map(({ y }) => y));
@@ -86,8 +104,12 @@ function around(boxes: readonly LookBox[]): LookBox {
 
 const clipBox = (clip: NonNullable<LookClip>): LookBox => ('radius' in clip ? { x: -clip.radius, y: -clip.radius, width: clip.radius * 2, height: clip.radius * 2 } : clip.box);
 
-/** What a part shows of itself: the art within its clip. */
+/** What a part shows of itself: the art within its clip, or the slice of it over the ring. */
 function shownBox(part: LaidPart): LookBox | null {
+  if (part.part === 'over' && part.cut !== 'mask') {
+    const pieces = arcShades(part.cut, part.box).flatMap((shade) => shade.pieces);
+    return pieces.length > 0 ? boxOf(pieces.flat()) : null;
+  }
   if (part.part !== 'art' || part.clip === null) return part.box;
   const clip = clipBox(part.clip);
   const x = Math.max(part.box.x, clip.x);
@@ -95,17 +117,26 @@ function shownBox(part: LaidPart): LookBox | null {
   return { x, y, width: Math.min(part.box.x + part.box.width, clip.x + clip.width) - x, height: Math.min(part.box.y + part.box.height, clip.y + clip.height) - y };
 }
 
+/** The side of the smallest square around the token's centre that holds `box`. */
+const reachOf = ({ x, y, width, height }: LookBox): number => 2 * Math.max(-x, -y, x + width, y + height);
+const centred = (side: number): LookBox => ({ x: -side / 2, y: -side / 2, width: side, height: side });
+
 /**
- * The square of the token the portrait shows, never smaller than the token: around the whole silhouette, or close, around
- * the token's centre and no wider than `CLOSE_SPAN`; `cut` where something reaches past that.
+ * The square of the token the portrait shows, never smaller than the token: around the whole silhouette, or, close and
+ * for a ring's tile, around the token's centre and no wider than each allows; `cut` where something reaches past that.
  */
 function windowOf(parts: readonly LaidPart[], fit: PortraitFit): { view: LookBox; cut: boolean } {
   if (fit === 'token') return { view: TOKEN, cut: false };
-  const bounds = around([TOKEN, ...parts.flatMap((part) => shownBox(part) ?? [])]);
+  const fitted = fit === 'card' ? parts.filter((part) => part.part !== 'over') : parts;
+  const bounds = around([TOKEN, ...fitted.flatMap((part) => shownBox(part) ?? [])]);
   if (fit === 'close') {
-    const reach = 2 * Math.max(-bounds.x, -bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
-    const side = Math.min(reach, CLOSE_SPAN);
-    return { view: { x: -side / 2, y: -side / 2, width: side, height: side }, cut: reach > CLOSE_SPAN };
+    const reach = reachOf(bounds);
+    return { view: centred(Math.min(reach, CLOSE_SPAN)), cut: reach > CLOSE_SPAN };
+  }
+  if (fit === 'ring') {
+    const ring = reachOf(around([TOKEN, ...parts.flatMap((part) => (part.part === 'ring' ? [part.box] : []))]));
+    const reach = Math.max(ring, reachOf(bounds));
+    return { view: centred(Math.min(reach, ring * RING_ROOM)), cut: reach > ring * RING_ROOM };
   }
   const side = Math.max(bounds.width, bounds.height);
   return { view: { x: bounds.x + (bounds.width - side) / 2, y: bounds.y + (bounds.height - side) / 2, width: side, height: side }, cut: false };
@@ -136,7 +167,7 @@ function clipStyle(clip: LookClip, prefix: string, shape: string | null, round: 
 export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | null, fit: PortraitFit = 'silhouette', ghost = false): PortraitDrawing {
   const layout = layOutLook(shown, PORTRAIT_FOOTPRINT, SQUARE);
   const { view, cut } = windowOf(layout.parts, fit);
-  const classes: string[] = cut ? [`${MODIFIER}close`] : [];
+  const classes: string[] = cut ? [`${MODIFIER}${fit === 'ring' ? 'faded' : 'close'}`] : [];
   const style: Record<string, string> = {};
   const effects: PortraitEffect[] = [];
   const { ring } = shown;
@@ -184,12 +215,11 @@ export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | 
       // Unmasked, the whole picture would lie over the ring: until its mask is there none does, as on the map.
       if (shown.over?.kind === 'mask' && mask === null) continue;
       classes.push(`${MODIFIER}over`);
-      const below = part.cut === 'below' ? Math.min(1, Math.max(0, (part.box.y + part.box.height) / part.box.height)) : 0;
       Object.assign(style, {
         '--atlas-look-over': inset(part.box, view),
         '--atlas-look-over-image': cssUrl(shownArt),
         '--atlas-look-over-size': fitted,
-        ...(below > 0 && { '--atlas-look-over-cut': `inset(0 0 ${percent(below)} 0)` }),
+        ...(part.cut !== 'mask' && { '--atlas-look-over-mask': arcMask(part.cut, part.box) }),
         ...(mask !== null && { '--atlas-look-over-mask': cssUrl(mask) }),
       });
     } else if (part.part === 'effect') {
@@ -197,7 +227,7 @@ export function drawPortrait({ shown, pictureUrl }: PortraitLook, art: string | 
       // Its still: a moving one may be a video, which no stylesheet can paint.
       const url = effect ? pictureUrl(effect.picture) : null;
       const tint = effect?.tinted && shown.colour !== null ? { '--atlas-look-effect-tint': shown.colour } : {};
-      if (effect && url !== null) effects.push({ behind: effect.at === 'behind', style: { '--atlas-look-effect': inset(part.box, view), '--atlas-look-effect-image': cssUrl(url), ...tint } });
+      if (effect && url !== null) effects.push({ index: part.index, tint: effect.tinted ? shown.colour : null, behind: effect.at === 'behind', style: { '--atlas-look-effect': inset(part.box, view), '--atlas-look-effect-image': cssUrl(url), ...tint } });
     }
   }
   // Layers of their own stack below and above the token's parts only within the portrait.

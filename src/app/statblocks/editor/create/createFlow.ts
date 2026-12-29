@@ -41,8 +41,6 @@ export type StatblockCreation = CreationStart & {
   /** The token the statblock is for: its art goes into the note, and the token is linked to it. */
   tokenImagePath?: string | undefined;
   from: StatblockEditorEntry;
-  /** Called once the token is linked, with the new note's path. */
-  onLinked?: ((notePath: string) => void) | undefined;
   /** Values the statblock starts with (Copy into a new statblock). */
   values?: NewStatblockNote['values'];
 };
@@ -104,8 +102,7 @@ export async function createStatblock(app: App, creation: StatblockCreation): Pr
     return null;
   }
   const notePath = created.file.path;
-  if (created.linked) creation.onLinked?.(notePath);
-  else if (creation.tokenImagePath !== undefined) showNotice(t('statblockEditor.createdNotLinked'));
+  if (!created.linked && creation.tokenImagePath !== undefined) showNotice(t('statblockEditor.createdNotLinked'));
   await openStatblockEditor(app, { notePath, collectionId, from: creation.from, focusFirstEmpty: true });
   return notePath;
 }
@@ -116,7 +113,7 @@ function promptPoint(win: Window): { x: number; y: number } {
   return { x: Math.round(seen.right / 2), y: Math.round(seen.bottom * 0.15) };
 }
 
-/** The template the active leaf's template editor shows, if it shows one: "New statblock…" offers it first. */
+/** The template the active leaf's template editor shows, if it shows one: "New statblock" offers it first. */
 function editedTemplate(app: App): TemplateId | null {
   const state = app.workspace.getMostRecentLeaf?.()?.getViewState();
   if (state?.type !== TEMPLATE_EDITOR_VIEW_TYPE) return null;
@@ -125,7 +122,7 @@ function editedTemplate(app: App): TemplateId | null {
   return builtIn ?? (typeof file === 'string' ? TemplateLibrary.forApp(app).fileAt(file)?.entry?.template.id ?? null : null);
 }
 
-/** What "New statblock…" offers for a collection, the template being edited first, once the library has read the vault. */
+/** What "New statblock" offers for a collection, the template being edited first, once the library has read the vault. */
 async function offersFor(app: App, collectionId: string, preferred: TemplateId | null): Promise<TemplateOffer[]> {
   const library = TemplateLibrary.forApp(app);
   await libraryLoaded(library);

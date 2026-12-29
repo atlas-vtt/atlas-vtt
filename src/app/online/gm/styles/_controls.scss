@@ -46,12 +46,31 @@
     color: var(--text-normal);
   }
 
-  // The signed-in account's handle at the title row's end.
+  // The signed-in account at the title row's end: a ghost whose chevron ends on the text edge, no taller than the title.
   .atlas-online-handle {
-    @include atlas-truncate;
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: $spacing-xs;
     min-width: 0;
-    color: var(--text-muted);
+    height: $icon-l;
+    margin-inline-end: -$spacing-xs;
+    padding: 0 $spacing-xs;
+    border-radius: $online-row-control-radius;
     font-size: $font-ui-small;
+    font-weight: $font-weight-normal;
+    cursor: pointer;
+    @include online-ghost;
+
+    &.is-open {
+      background: var(--background-modifier-hover);
+      color: var(--text-normal);
+    }
+  }
+
+  .atlas-online-handle__name {
+    min-width: 0;
+    @include atlas-truncate;
   }
 
   .atlas-online-help {
@@ -131,6 +150,53 @@
 
   // ── Sign-in ───────────────────────────────────────────────────────────────
 
+  // The menu while nobody is signed in: Atlas's mark, the title and one line, centred over the buttons.
+  .atlas-online-welcome {
+    align-items: center;
+    padding: $spacing-l $spacing-l $spacing-m;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .atlas-online-welcome__mark {
+    width: 56px;
+    height: 56px;
+    margin-bottom: $spacing-s;
+    border-radius: $radius-m;
+  }
+
+  // Get Atlas Online: Atlas's mark before the words, as the updates window has it.
+  .atlas-online-plans-button {
+    gap: $spacing-s;
+
+    img {
+      flex: none;
+      width: $icon-m;
+      height: $icon-m;
+      border-radius: $radius-s;
+    }
+  }
+
+  // The free plan above Start: its words on the text edge, the way to the plans at the row's end.
+  .atlas-online-plan {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-s;
+    padding-inline-start: $online-text-inset;
+  }
+
+  .atlas-online-plan__text {
+    min-width: 0;
+    color: var(--text-muted);
+    font-size: $font-ui-smaller;
+    line-height: var(--line-height-tight);
+  }
+
+  .atlas-online-plan .atlas-online-plans-button {
+    flex: none;
+  }
+
   // The code the GM approves in the browser, set as the approve page sets it: large, spaced, monospaced.
   .atlas-online-code {
     padding: $spacing-xs 0;
@@ -151,7 +217,7 @@
     @include atlas-panel-inset-radius($spacing-s, bottom-left, bottom-right);
   }
 
-  // Two buttons side by side at the menu's foot, each concentric with its own bottom corner.
+  // The menu's foot: one button, or two side by side, each concentric with its own bottom corner.
   .atlas-online-actions {
     display: flex;
     gap: $spacing-s;
@@ -160,17 +226,29 @@
       flex: 1;
     }
 
-    // A ghost beside the main action (Sign out) is as wide as its words.
-    > .atlas-online-button--ghost {
-      flex: none;
-    }
-
-    > .atlas-online-corner-button:first-child {
+    > .atlas-online-button:first-child {
       @include atlas-panel-inset-radius($spacing-s, bottom-left);
     }
 
-    > .atlas-online-corner-button:last-child {
+    > .atlas-online-button:last-child {
       @include atlas-panel-inset-radius($spacing-s, bottom-right);
+    }
+  }
+
+  // One above the other where the way to the plans stands with another button: only the lower one meets the corners.
+  .atlas-online-actions--stacked {
+    flex-direction: column;
+
+    > .atlas-online-button {
+      flex: none;
+    }
+
+    > .atlas-online-button:first-child:not(:last-child) {
+      border-bottom-left-radius: $radius-m;
+    }
+
+    > .atlas-online-button:last-child {
+      @include atlas-panel-inset-radius($spacing-s, bottom-left, bottom-right);
     }
   }
 

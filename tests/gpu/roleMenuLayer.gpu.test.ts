@@ -17,13 +17,9 @@ const CHOICES: TemplateOffer[] = [
   { templateId: 'builtin:generic-creature', roleId: 'npc', label: 'NPC', detail: 'Creature' },
 ];
 
-/**
- * The Link statblock dialog's chrome with "New statblock…" in its footer, mounted where each entry point puts it:
- * from a token on the map `StatblockDialogService` renders it into its own root in the portal host; the asset
- * manager renders it inside its own container there.
- */
-function mountDialog(wrapperClass: string): HTMLElement {
-  const wrapper = portalHost().createDiv({ cls: wrapperClass });
+/** The Link statblock dialog's chrome with "New statblock" in its footer, inside the asset manager's container in the portal host. */
+function mountDialog(): HTMLElement {
+  const wrapper = portalHost().createDiv({ cls: 'atlas-vtt-plugin atlas-global-asset-manager-container' });
   render(
     h('div', { className: 'atlas-modal-overlay' },
       h('div', { className: 'atlas-statblock-link', role: 'dialog', 'aria-modal': true },
@@ -34,7 +30,7 @@ function mountDialog(wrapperClass: string): HTMLElement {
   return wrapper;
 }
 
-describe('the role menu of "New statblock…" in the Link statblock dialog', () => {
+describe('the role menu of "New statblock" in the Link statblock dialog', () => {
   const style = document.createElement('style');
   style.textContent = `${mainCss}\n${menuCss}\n${roleCss}`;
 
@@ -49,11 +45,8 @@ describe('the role menu of "New statblock…" in the Link statblock dialog', () 
     style.remove();
   });
 
-  it.each([
-    ['a token on the map', 'atlas-vtt-plugin atlas-vtt-root'],
-    ['the asset manager', 'atlas-vtt-plugin atlas-global-asset-manager-container'],
-  ])('opens in front of the dialog opened from %s', async (_from, wrapperClass) => {
-    const wrapper = mountDialog(wrapperClass);
+  it('opens in front of the dialog', async () => {
+    const wrapper = mountDialog();
     const trigger = wrapper.querySelector<HTMLButtonElement>('.atlas-sb-new-statblock');
     expect(trigger).not.toBeNull();
 

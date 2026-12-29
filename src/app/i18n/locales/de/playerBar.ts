@@ -1,7 +1,6 @@
 import type { Translation } from '../../types';
 
 export const playerBar: Translation = {
-  'playerBar.bar': 'Spielerfenster',
   'playerBar.fullScreen': 'Vollbild auf dem Fernseher',
   'playerBar.fullScreenHint': 'Füllt deinen zweiten Bildschirm mit dem Spielerfenster',
   'playerBar.leaveFullScreen': 'Vollbild beenden',
@@ -11,13 +10,8 @@ export const playerBar: Translation = {
   'playerBar.toggleCurtain': 'Karte im Spielerfenster verbergen oder aufdecken',
   'playerBar.playersSee': 'Tischeinstellungen',
   'playerBar.close': 'Spielerfenster schließen',
-  'playerBar.freeze': 'Spiel pausieren',
-  'playerBar.unfreeze': 'Weiterspielen',
-  'playerBar.holdWindow': 'Spielerfenster einfrieren',
-  'playerBar.holdWindowHint': 'Es bleibt auf diesem Teil der Karte, während das Spiel weitergeht',
-  'playerBar.releaseWindow': 'Spielerfenster folgt dir wieder',
-  'playerBar.windowFrozen': 'Eingefroren',
-  'playerBar.toggleFreeze': 'Spielerfenster einfrieren oder freigeben',
+  'playerBar.freeze': 'Spieleransicht pausieren',
+  'playerBar.unfreeze': 'Fortsetzen: Die Spieleransicht folgt dir wieder',
   'playerBar.freezeTrueScale': 'Mit TrueScale die Spieler auf den Ausschnitt auf deiner Karte festsetzen',
   'playerBar.takeBack': 'Handout zurücknehmen',
   'playerBar.openHint': 'Die gezeigte Szene auch auf einem Bildschirm am Tisch zeigen',

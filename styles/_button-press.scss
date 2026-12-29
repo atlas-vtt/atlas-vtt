@@ -16,7 +16,7 @@
 // by scale; a dice colour's d20 too), and a text link has no surface to tint. A row whose body is one button beside
 // controls of its own is pressed whole where that button is pressed, while each control takes the tint alone: a saved
 // roll's card (its roll), a sound root in the library's rail (its name) and a composer's head in the starter music
-// panel (its fold).
+// panel (its fold). An inventory's item is pressed whole wherever its line is, and stays so while its card is open.
 @layer atlas-press {
   :is(
       button:where([class^='atlas-'], [class*=' atlas-']),
@@ -34,11 +34,13 @@
       .atlas-dice-colour-strip__option,
       .atlas-dice-presets__roll,
       .atlas-sound-lib__root-name,
-      .atlas-sound-packs__toggle
+      .atlas-sound-packs__toggle,
+      .atlas-inventory-item__open
     ),
   .atlas-dice-presets__item:has(> .atlas-dice-presets__roll:active),
   .atlas-sound-lib__root:has(> .atlas-sound-lib__root-name:active),
-  .atlas-sound-packs__head:has(> .atlas-sound-packs__toggle:active) {
+  .atlas-sound-packs__head:has(> .atlas-sound-packs__toggle:active),
+  .atlas-inventory-item > tr:is(:active:not(:has(:is(button:not(.atlas-inventory-item__open), input):active)), [data-open]) > td {
     background-image: linear-gradient(rgba(var(--mono-rgb-100), 0.12), rgba(var(--mono-rgb-100), 0.12)) !important;
   }
 }

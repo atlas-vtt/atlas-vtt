@@ -5,7 +5,7 @@ import { addFilter, removeFilter } from '../utils/filterList';
 import { animateOnTicker } from '../utils/tickerMotion';
 import { EASE_OUT_CONTROL_POINTS } from '../../utils/motion';
 import { createDownedEmblemTexture, DOWNED_EMBLEM_TEXTURE_SIZE } from './downedEmblemTexture';
-import { LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL } from './look/TokenLookDrawing';
+import { LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL } from './look/lookParts';
 import type { TokenGroupContainer } from './types';
 
 const MARKER_LABEL = 'downedMarker';

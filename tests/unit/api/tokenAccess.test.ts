@@ -41,6 +41,7 @@ describe('the token half of the companion API', () => {
     const { ids } = sceneWithTokens();
     const listed = createTokenAccess(app).list();
     expect(listed.map((each) => each.id).sort()).toEqual([...ids].sort());
+    expect(Object.isFrozen(listed)).toBe(true);
     expect(listed.find((each) => each.id === ids[0])).toMatchObject({ x: 10, y: 20 });
   });
 

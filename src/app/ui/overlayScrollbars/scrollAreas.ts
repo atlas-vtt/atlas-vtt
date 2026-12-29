@@ -42,6 +42,18 @@ export function scrollAxes(style: CSSStyleDeclaration): ScrollAxes {
   return { y: scrolls(style.overflowY), x: scrolls(style.overflowX) };
 }
 
+/** Whether a point of the window lies where `area`, which has more to scroll to, draws a scrollbar `band` px thick: its right edge, or its bottom one. */
+export function atScrollbar(area: HTMLElement, x: number, y: number, band: number): boolean {
+  const box = area.getBoundingClientRect();
+  const right = box.left + area.clientLeft + area.clientWidth;
+  const bottom = box.top + area.clientTop + area.clientHeight;
+  if (x > right || y > bottom) return false;
+  const [atRight, atBottom] = [x >= right - band, y >= bottom - band];
+  if (!atRight && !atBottom) return false;
+  const axes = scrollAxes(area.win.getComputedStyle(area));
+  return (atRight && axes.y && area.scrollHeight - area.clientHeight >= 1) || (atBottom && axes.x && area.scrollWidth - area.clientWidth >= 1);
+}
+
 /** Whether an area scrolls with no scrollbar at all (`atlas-scrollbar-none`, a non-inherited property). */
 export function scrollsBare(style: CSSStyleDeclaration): boolean {
   return style.getPropertyValue('--atlas-scrollbar').trim() === 'none';

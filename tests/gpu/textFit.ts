@@ -80,12 +80,12 @@ function opaque(colour: string): boolean {
 
 /**
  * The surface `element` floats on, if any: a positioned box out of the flow with a background of its own (a menu,
- * a popover, a badge on a picture). It is drawn over the page, so what lies under it is covered, not collided with.
+ * a popover, a badge on a picture), or one held in place while the page scrolls under it (a window's footer). It is drawn over the page, so what lies under it is covered, not collided with.
  */
 function floatingLayer(element: Element): Element | null {
   for (let node: Element | null = element; node; node = node.parentElement) {
     const style = getComputedStyle(node);
-    if ((style.position === 'absolute' || style.position === 'fixed') && opaque(style.backgroundColor)) return node;
+    if (['absolute', 'fixed', 'sticky'].includes(style.position) && opaque(style.backgroundColor)) return node;
   }
   return null;
 }

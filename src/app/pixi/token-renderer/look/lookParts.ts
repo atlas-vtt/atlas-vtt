@@ -1,5 +1,7 @@
-import { Graphics, Mesh, Sprite, type Container, type MeshGeometry, type Shader, type Texture } from 'pixi.js';
+import { Container, Graphics, Mesh, Sprite, type MeshGeometry, type Shader, type Texture } from 'pixi.js';
 import type { LookBox } from '../../../tokenLooks/lookLayout';
+import { arcShades, type ArcCut } from '../../../tokenLooks/overArc';
+import { piecesGeometry } from './clipGeometry';
 import { destroyTree } from '../../utils/destroyTree';
 
 /** One display object of a token's look and where its centre lies on the unturned token, so a turn carries it round. */
@@ -12,6 +14,9 @@ export interface DrawnPart {
 /** The token's ring, as drawn, under the name the rest of the token renderer has always found it by. */
 export const RING_PART_LABEL = 'tokenRing';
 export const ART_PART_LABEL = 'tokenArt';
+/** The labels the look's two layers go by: what lies under the glass, and what over it. Both grey with a downed token. */
+export const LOOK_BEHIND_LABEL = 'tokenLookBehind';
+export const LOOK_FRONT_LABEL = 'tokenLookFront';
 
 /** Turns `part` with the token about its centre: a part beside the centre goes round it. */
 export function turnPart(part: DrawnPart, rotation: number): void {
@@ -25,11 +30,15 @@ export function turnPart(part: DrawnPart, rotation: number): void {
  * and a shader left over keeps listening to the pictures it was bound to. The shader's program stays for the next.
  */
 export function destroyPart(part: DrawnPart): void {
-  const mesh: Mesh<MeshGeometry, Shader> | null = part.view instanceof Mesh ? part.view : null;
-  const own = mesh && { geometry: mesh.geometry, shader: mesh.shader };
+  const own = [part.view, ...part.view.children].flatMap((view) => {
+    const mesh: Mesh<MeshGeometry, Shader> | null = view instanceof Mesh ? view : null;
+    return mesh ? [{ geometry: mesh.geometry, shader: mesh.shader }] : [];
+  });
   destroyTree(part.view);
-  own?.shader?.destroy();
-  own?.geometry.destroy(true);
+  for (const { geometry, shader } of own) {
+    shader?.destroy();
+    geometry.destroy(true);
+  }
 }
 
 const centreOf = (box: LookBox): { x: number; y: number } => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
@@ -48,6 +57,18 @@ export function meshPart(texture: Texture, geometry: MeshGeometry, label: string
   const mesh = new Mesh({ geometry, texture, label, eventMode: 'none' });
   if (tint !== undefined) mesh.tint = tint;
   return { view: mesh, x: 0, y: 0 };
+}
+
+/** What the slice `cut` holds of a picture laid over `box`, a mesh for each of its shades, so it stays in the batch; null where that is nothing. */
+export function slicePart(texture: Texture, cut: ArcCut, box: LookBox, label: string): DrawnPart | null {
+  const shades = arcShades(cut, box);
+  if (shades.length === 0) return null;
+  const view = new Container({ label, eventMode: 'none', interactiveChildren: false });
+  for (const { alpha, pieces } of shades) {
+    const mesh = view.addChild(new Mesh({ geometry: piecesGeometry(pieces, box), texture, eventMode: 'none' }));
+    mesh.alpha = alpha;
+  }
+  return { view, x: 0, y: 0 };
 }
 
 /**

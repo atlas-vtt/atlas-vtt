@@ -1,14 +1,15 @@
 /**
  * Shared token sizing derived from the grid cell size.
  *
- * A size-1 token fills one cell minus a stroke inset on each side, where its ring is
- * drawn (unframed art covers the inset instead). On hex grids
+ * A token fills its cells minus one stroke inset on each side, whatever its size, where its
+ * ring is drawn (unframed art covers the inset instead). On hex grids
  * the cell size is the flat-to-flat distance, so the same formula fits the
  * hex's inscribed circle. The stored multiplier n gives a diameter of (2n - 1)
  * cells; Small uses a smaller image in one cell, Tiny fits a quarter-cell.
  */
 
 import type { Box } from '../../vision/polygonBounds';
+import { clearOfConditions } from './conditionArc';
 
 const REFERENCE_CELL_SIZE = 70;
 const REFERENCE_STROKE_WIDTH = 4;
@@ -52,8 +53,7 @@ export function tokenSizeFromStatblock(fields: Readonly<Record<string, unknown>>
 
 /** Token sprite diameter in pixels for a token covering `sizeInCells` cells. */
 export function computeTokenPixelSize(gridSize: number, sizeInCells: number): number {
-  const strokeWidth = computeTokenStrokeWidth(gridSize);
-  return (gridSize - 2 * strokeWidth) * tokenDiameterInCells(sizeInCells);
+  return gridSize * tokenDiameterInCells(sizeInCells) - 2 * computeTokenStrokeWidth(gridSize);
 }
 
 /** Where a token's art lies, in world pixels: the box around its disc, and the disc's radius. */
@@ -81,27 +81,64 @@ export function tokenUIScale(spriteSize: number): number {
   return spriteSize / TOKEN_UI_REFERENCE_SIZE;
 }
 
-/** Diameter of a resize or rotate handle before `tokenUIScale`; what sits beside the token must clear it. */
-export const RESIZE_HANDLE_SIZE = 20;
+/** Diameter of a resize or rotate handle in its own units; `tokenHandlePlace` says how large it is drawn. */
+export const RESIZE_HANDLE_SIZE = 16;
+/** How far from its middle a mouse takes a handle: past its disc, to 24 screen pixels across and more. */
+export const RESIZE_HANDLE_REACH = 11;
+/** A handle's diameter on screen, in pixels, never too small to take and never a plate over the art; in between it is this much of its own size on its token. */
+const HANDLE_ON_SCREEN = { least: 24, most: 38, share: 1.3 } as const;
+
+/** From the middle of a ring of the usual size in to its token's edge, in UI units. */
+const RING_INSET = 2;
+
+/** A token's size on screen, in pixels, from which on its handles leave its art, and by which they have left it. */
+const SMALL_TOKEN = { from: 60, to: 50 } as const;
+
+/** How large a handle of a token `spriteSize` wide is drawn at viewport `zoom`, and how far from the token's middle it stands. */
+export interface TokenHandlePlace {
+  scale: number;
+  radius: number;
+}
+
+/**
+ * A handle grows with its token between two sizes on screen, its middle on the token's edge, or on its
+ * ring where that is set larger: there it lies on the ring and not on a neighbour in the next cell. On a
+ * token with `conditions` it stands as much further out as their badges, on the ring beside it, need.
+ */
+export function tokenHandlePlace(spriteSize: number, ringRadius: number, zoom: number, conditions: number): TokenHandlePlace {
+  const own = tokenUIScale(spriteSize);
+  const onScreen = (pixels: number): number => pixels / RESIZE_HANDLE_SIZE / zoom;
+  const scale = Math.min(Math.max(own * HANDLE_ON_SCREEN.share, onScreen(HANDLE_ON_SCREEN.least)), onScreen(HANDLE_ON_SCREEN.most));
+  const half = (RESIZE_HANDLE_SIZE / 2) * scale;
+  const outward = Math.max(spriteSize / 2, ringRadius - RING_INSET * own);
+  // On a small token it stands wholly outside; in between it is on its way there
+  const small = Math.min(1, Math.max(0, (SMALL_TOKEN.from - spriteSize * zoom) / (SMALL_TOKEN.from - SMALL_TOKEN.to)));
+  const outside = spriteSize / 2 + half + 2 / zoom;
+  return { scale, radius: Math.max(outward + Math.max(0, outside - outward) * small, clearOfConditions(conditions, ringRadius, own, half)) };
+}
 
 /** The label of a resize or rotate handle in its token's group, by which the selection highlight finds it. */
 export const TOKEN_HANDLE_LABEL = 'tokenHandle';
 
 /** Height of the nameplate, which lies on the token's bottom edge, in UI units. */
 export const NAMEPLATE_HEIGHT = 14;
+/** How far it reaches up over the token's art. */
+export const NAMEPLATE_COVER = 7;
+
+/** The face of text on the map's own UI: the one Obsidian's default theme writes its interface in. */
+export const CANVAS_FONT = '-apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, Inter, Arial, sans-serif';
 
 /**
  * How a nameplate writes, in UI units: drawn at `fontSize` and scaled by `textScale` (8 units
- * tall), `padding` from the badge's ends. What should read as one family with it (a measurement's
- * distance) takes the same.
+ * tall), `padding` from the badge's ends. 
  */
 export const NAMEPLATE_TEXT = {
-  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial',
+  fontFamily: CANVAS_FONT,
   fontSize: 24,
   fontWeight: '600',
-  textScale: 0.333,
-  alpha: 0.85,
-  padding: 6,
+  textScale: 8 / 24,
+  alpha: 0.9,
+  padding: 4,
 } as const;
 
 /**
@@ -126,7 +163,7 @@ export function restingTokenUIScale(gridSize: number): number {
   return tokenUIScale(computeTokenPixelSize(gridSize, 1));
 }
 
-/** Screen pixels per UI unit of a selected token's bars, whatever the zoom or token size. */
+/** Screen pixels per UI unit of a selected or hovered token's bars, whatever the zoom or token size: a click on a hovered token changes no size. */
 export const SELECTED_TOKEN_UI_SCREEN_SCALE = 2.25;
 
 /**
@@ -136,4 +173,12 @@ export const SELECTED_TOKEN_UI_SCREEN_SCALE = 2.25;
  */
 export function selectedTokenUIScale(restingScale: number, zoom: number): number {
   return Math.max(restingScale, SELECTED_TOKEN_UI_SCREEN_SCALE / zoom);
+}
+
+/**
+ * Resolution of a selected token's text while it has its constant size on screen: painted at twice
+ * the pixels it is shown with, so that its first mipmap is the text at just that size.
+ */
+export function selectedTextResolution(pixelRatio: number): number {
+  return 2 * SELECTED_TOKEN_UI_SCREEN_SCALE * pixelRatio / 3;
 }

@@ -97,7 +97,7 @@ describe('fog eligibility against the existing lighting rules', () => {
           }
         }
         const view: Parameters<typeof playerDoorSight>[0] = {
-          isEnabled: () => enabled, currentSight: () => sight, ambientLight: () => ambient, lightReaches: () => [],
+          isEnabled: () => enabled, currentSight: () => sight, ambientLight: () => ambient, lightReaches: () => [], lightKeys: () => [],
         };
         const previousDoors = playerDoorSight(view, walls);
         const expectedDoors = [...previousDoors].filter((id) => {

@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CreatorPreviewPane } from '../../src/app/packages/components/asset-manager/token-creator/CreatorPreviewPane';
 import { PreviewGrid } from '../../src/app/packages/components/asset-manager/token-creator/PreviewGrid';
 import { useTokenPreviews } from '../../src/app/packages/components/asset-manager/token-creator/useTokenPreviews';
+import { AtlasUIContext } from '../../src/app/react/root/AtlasUIContext';
+import { createInMemoryApp } from '../mocks/inMemoryVault';
 import type { CreatorMode, TokenPreview } from '../../src/app/packages/components/asset-manager/token-creator/types';
 
 /** The Obsidian variables the creator's sizes come from, at their default values, and Obsidian's height of every button. */
@@ -41,8 +43,11 @@ function SettlingPane({ mode }: { mode: CreatorMode }): React.JSX.Element {
 
 function Previews({ mode }: { mode: CreatorMode }): React.JSX.Element {
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
-  return React.createElement('div', { ref: setPane, className: 'atlas-token-creator__previews' },
-    React.createElement(PreviewGrid, { previews: [wolf], mode, scrollElement: pane, onChange: noop, onToggleSelected: noop, onRemove: noop }));
+  // In a vault, as the creator stands in one: a token's card has its ring button only there.
+  const [{ app }] = useState(() => createInMemoryApp());
+  return React.createElement(AtlasUIContext.Provider, { value: { app, view: null, pixiApp: null, renderer: null } },
+    React.createElement('div', { ref: setPane, className: 'atlas-token-creator__previews' },
+      React.createElement(PreviewGrid, { previews: [wolf], mode, scrollElement: pane, onChange: noop, onToggleSelected: noop, onRemove: noop })));
 }
 
 /** The rows of placeholders in the pane, by the top of each, and whether they fill its content: reach its foot, and none starts below it. */
@@ -116,9 +121,9 @@ describe('the token creator while its previews are not known yet', () => {
     await expect.poll(() => boxOf(host, '.atlas-token-creator__grid-skeleton .atlas-token-card__zoom-skeleton')).not.toBeNull();
     await nextFrame();
     const zoom = boxOf(host, '.atlas-token-creator__grid-skeleton .atlas-token-card__zoom-skeleton')!;
-    const ring = boxOf(host, '.atlas-token-creator__grid-skeleton .atlas-token-card__ring-skeleton')!;
+    const field = boxOf(host, '.atlas-token-creator__grid-skeleton :has(+ .atlas-token-card__zoom)')!;
 
-    expect(Math.abs(ring.width - zoom.width), `zoom bar ${zoom.width} against ${ring.width}`).toBeLessThanOrEqual(SLACK);
+    expect(Math.abs(field.width - zoom.width), `zoom bar ${zoom.width} against ${field.width}`).toBeLessThanOrEqual(SLACK);
     expect(host.querySelector('.atlas-token-creator__grid-skeleton button:not([aria-hidden="true"])')).toBeNull();
   });
 

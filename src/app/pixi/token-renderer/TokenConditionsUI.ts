@@ -9,7 +9,7 @@ import { ConditionHoverPanel } from './ConditionHoverPanel';
 export interface TokenConditionsLayout {
   /** Radius of the token's ring band, in world units from the token centre. */
   ringRadius: number;
-  /** World units per UI unit for the badges on the ring. */
+  /** World units per UI unit for the badges. */
   badgeScale: number;
   /** World units per screen pixel for the hover card. */
   cardScale: number;
@@ -25,6 +25,7 @@ export class TokenConditionsUI {
   private card = new ConditionHoverPanel();
   private conditions: ActiveCondition[] = [];
   private isHovered = false;
+  private badgeScale = 1;
 
   constructor() {
     this.container.addChild(this.ring.container, this.card.container);
@@ -32,8 +33,9 @@ export class TokenConditionsUI {
 
   update(token: TokenConditionState, definitions: readonly ConditionDefinition[], layout: TokenConditionsLayout): void {
     this.conditions = resolveActiveConditions(token, definitions);
+    this.badgeScale = layout.badgeScale;
     this.ring.update(this.conditions, layout.ringRadius, layout.badgeScale, this.canAnimate());
-    this.card.place(layout.ringRadius, layout.cardScale);
+    this.setScreenScale(layout.ringRadius, layout.cardScale);
     if (this.isHovered) this.card.show(this.conditions, false);
   }
 
@@ -42,9 +44,10 @@ export class TokenConditionsUI {
     return this.card.container.visible;
   }
 
-  /** Keeps the card at a constant screen size while the viewport zooms. */
-  setCardScale(ringRadius: number, cardScale: number): void {
+  /** Follows the zoom, at `cardScale` world units to the screen pixel: the card keeps its size there, and a badge's count is a number only where it can be read. */
+  setScreenScale(ringRadius: number, cardScale: number): void {
     this.card.place(ringRadius, cardScale);
+    this.ring.setPixels(this.badgeScale / cardScale);
   }
 
   setHovered(hovered: boolean): void {

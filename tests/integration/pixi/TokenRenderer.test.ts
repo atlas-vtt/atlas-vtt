@@ -9,7 +9,7 @@ import {
   type Application,
   type EventSystem,
   type FederatedPointerEvent,
-  type Ticker,
+  Ticker,
 } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import { EventEmitter } from '../../../src/app/utils/typedEmitter';
@@ -179,7 +179,8 @@ describe('TokenRenderer Integration Tests', () => {
     emitVault = vault.emit;
     // The viewport only needs the event system's DOM element to bind wheel/pointer listeners.
     const events = { domElement: document.createElement('canvas') } as unknown as EventSystem;
-    viewport = new Viewport({ screenWidth: 800, screenHeight: 600, worldWidth: 2000, worldHeight: 2000, events });
+    // On a ticker of its own that never runs, so a move is shown as it comes (`FrameMoves`).
+    viewport = new Viewport({ screenWidth: 800, screenHeight: 600, worldWidth: 2000, worldHeight: 2000, events, ticker: new Ticker() });
     store = createViewAtlasStore(obsidianApp, 'test-view-id');
     // The map's pointer listens before every renderer, as the orchestrator builds it
     canvas = document.createElement('canvas');
@@ -489,7 +490,9 @@ describe('TokenRenderer Integration Tests', () => {
       await waitForTokens('climber');
 
       await vi.waitFor(() => expect(framedWithSprite.at(-1)).toBe(true));
-      expect(handles().some((handle) => handle.parent === tokenGroup('climber'))).toBe(true);
+      // They stand above every token, in a layer that lies where the climber does
+      const host = handles().find(({ visible }) => visible)?.parent;
+      expect(host?.position).toMatchObject({ x: tokenGroup('climber').x, y: tokenGroup('climber').y });
     });
   });
 
@@ -1434,8 +1437,8 @@ describe('TokenRenderer Integration Tests', () => {
             expect(layers).toContainEqual({ layer: tokenGroup('token-1'), visible: false });
             expect(layers).not.toContainEqual({ layer: tokenGroup('token-2'), visible: false });
             expect(outlines().children).toHaveLength(1);
-            const playerUi = (tokenRenderer as unknown as { uiManager: { playerTokenUIs: Record<string, { getContainer(): Container }> } }).uiManager.playerTokenUIs;
-            expect(playerUi['token-1']!.getContainer().renderable).toBe(false);
+            const { playerHuds } = (tokenRenderer as unknown as { uiManager: { playerHuds: { of(id: string): { getContainer(): Container } | undefined } } }).uiManager;
+            expect(playerHuds.of('token-1')!.getContainer().visible).toBe(false);
           });
 
           it('should keep the outline of a sensed token the pointer holds for the players\' frame: the canvas shows the token under the pointer', async () => {

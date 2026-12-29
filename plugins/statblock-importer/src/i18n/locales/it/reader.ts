@@ -64,7 +64,7 @@ export const reader = {
   'reader.contents.pages': 'Miniature',
   'reader.contents.open': 'Espandi {title}',
   'reader.contents.close': 'Comprimi {title}',
-  'reader.side.search': 'Cerca…',
+  'reader.side.search': 'Cerca',
   'reader.side.search.contents': 'Cerca nell’indice',
   'reader.side.search.pages': 'Cerca pagine e testo',
   'reader.side.search.bookmarks': 'Cerca nei segnalibri',

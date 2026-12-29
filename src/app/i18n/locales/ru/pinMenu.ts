@@ -6,7 +6,7 @@ export const pinMenu: Translation = {
   'pinMenu.readable': 'Открыть игрокам',
   'pinMenu.locked': 'Закрыто для игроков',
   'pinMenu.showName': 'Показывать название',
-  'pinMenu.rename': 'Переименовать…',
+  'pinMenu.rename': 'Переименовать',
   'pinMenu.renameTitle': 'Название пина',
   'pinMenu.rollEncounter': 'Бросить столкновение',
   'pinMenu.openOnLevel': 'Открывается на уровне',

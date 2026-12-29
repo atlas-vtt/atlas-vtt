@@ -66,6 +66,8 @@ export const MAP_LAYER_Z = {
   groupRotate: 101,
   /** The chevrons of tokens a Shift-drag turns (GM only): above the tokens' bars, which a token facing down points at. */
   facing: 101,
+  /** The panel, name and bars of the token the pointer reads: above every button of the selection beside it. */
+  readTokenHud: 102,
   /** What the Draw tool shows around drawings and texts (handles, frames, the mark of what a press places, the eraser's ring): above the lighting, below the fog. */
   annotationChrome: 900,
   /**

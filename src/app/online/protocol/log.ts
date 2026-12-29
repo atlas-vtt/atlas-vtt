@@ -120,9 +120,10 @@ export interface FoundEntry extends EntryBase, FoundNote {
   readonly reactions?: readonly LogReaction[];
 }
 
-/** An ability, a spell or an item a player posted from their page for everyone to read. */
+/** An ability, a spell or an item a player posted from their page: for everyone to read, or for `to` alone (its player sees it too, nobody else is sent it). */
 export interface PostEntry extends EntryBase, PostedCard {
   readonly kind: 'post';
+  readonly to?: readonly string[];
   readonly reactions?: readonly LogReaction[];
 }
 

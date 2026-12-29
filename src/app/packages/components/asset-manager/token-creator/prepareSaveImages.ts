@@ -3,7 +3,7 @@ import { cropReset } from './cropMath';
 import { cropTokenImage, optimizeUpload } from './tokenImages';
 import { keptArtOf } from './creatorKeptArt';
 import type { CreatorMode, TokenPreview } from './types';
-import type { PreviewConversionKind } from './useTokenPreviews';
+import type { PreviewConversionKind } from './creatorDraft';
 
 export interface SaveImageContext {
   mode: CreatorMode;
@@ -11,7 +11,7 @@ export interface SaveImageContext {
   waitForOptimized: (id: string, kind: PreviewConversionKind) => Promise<ProcessedImage | undefined>;
 }
 
-function isUntouchedCrop(preview: TokenPreview, framed: boolean): boolean {
+export function isUntouchedCrop(preview: TokenPreview, framed: boolean): boolean {
   const { imageScale, imagePosition } = cropReset(preview, framed);
   return preview.imageScale === imageScale && preview.imagePosition.x === imagePosition.x && preview.imagePosition.y === imagePosition.y;
 }

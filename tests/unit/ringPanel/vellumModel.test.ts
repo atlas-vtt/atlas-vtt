@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { Asset } from '../../../src/app/services/AssetService';
 import { belongingsOf, trashedOnDelete } from '../../../src/app/services/assetBelongings';
 import { madeForLook } from '../../../src/app/services/assetImageFiles';
-import { lookWith } from '../../../src/app/ringPanel/ringPanelModel';
+import { lookWith, panelValueOf, withShownBackground } from '../../../src/app/ringPanel/ringPanelModel';
+import { placedPanelValue } from '../../../src/app/ringPanel/placedLook';
+import { cardRing } from '../../../src/app/ringPanel/cardFrame';
+import { previewFromEdit } from '../../../src/app/packages/components/asset-manager/token-creator/previewItems';
 import { cardVellumChoice } from '../../../src/app/ringPanel/vellum/cardVellum';
 import { vellumAsked, type LiveVellumToken } from '../../../src/app/ringPanel/vellum/liveVellum';
 import { vellumFrame } from '../../../src/app/ringPanel/vellum/vellumFrame';
 import { noVellumOf } from '../../../src/app/ringPanel/vellum/vellumArt';
 import { IRON_RING_ID, shownBuiltInRing } from '../../../src/app/tokenLooks/builtInRings';
-import { isAutoVellum, VELLUM_TO_MAKE, vellumHue, vellumOf, vellumTint, vellumToMake } from '../../../src/app/tokenLooks/lookVellum';
+import { isAutoVellum, VELLUM_HUES, VELLUM_TO_MAKE, vellumDye, vellumHue, vellumOf, vellumTint, vellumToMake } from '../../../src/app/tokenLooks/lookVellum';
 import type { TokenLook } from '../../../src/app/tokenLooks/lookTypes';
 import { readTokenLook } from '../../../src/app/tokenLooks/readLook';
 import { resolveShownLook } from '../../../src/app/tokenLooks/resolveLook';
@@ -45,6 +48,12 @@ describe('vellum as a look stores it', () => {
     expect(vellumTint('#808080')).toBe(0.35);
   });
 
+  it('takes a colour the GM picked as it is, dark ones and greys too, and leans toward one of the four hues', () => {
+    expect(vellumDye('#000000')).toEqual({ rgb: [0, 0, 0] });
+    expect(vellumDye('#1b2a49')).toEqual({ rgb: [27 / 255, 42 / 255, 73 / 255] });
+    for (const { colour } of VELLUM_HUES) expect(vellumDye(colour.toUpperCase())).toEqual({ hue: vellumHue(colour), tint: vellumTint(colour) });
+  });
+
   it('follows a colour\'s hue, and a grey none', () => {
     expect(vellumHue('#ff0000')).toBeCloseTo(0, 5);
     expect(vellumHue('#0000ff')).toBeCloseTo(2 / 3, 5);
@@ -77,39 +86,41 @@ describe('the panel\'s vellum', () => {
     expect(noVellumOf([undefined], art(true))).toBeNull();
     expect(noVellumOf([read('see-through')], art(false))).toBeNull();
     expect(noVellumOf([read('paper')], art(true))).toBeNull();
-    expect(noVellumOf([read('paper')], art(false))).toBe('Only see-through art shows vellum here');
+    expect(noVellumOf([read('paper')], art(false))).toBe('Only see-through art shows a background here');
     expect(noVellumOf([read('opaque')], art(true))).toBe('The art fills the opening: nothing behind it shows');
     expect(noVellumOf([read('opaque'), read('see-through')], art(true, 2))).toBeNull();
-    expect(noVellumOf([], undefined)).toBe('Only see-through art shows vellum here');
+    expect(noVellumOf([], undefined)).toBe('Only see-through art shows a background here');
   });
 
   it('is refused for art that cannot be read, once it turns out so', () => {
     const art = { tokens: [{ source: { key: 'https://example.com/goblin.png', load: () => Promise.reject(new Error('not in the vault')) }, shown: () => shown({ ring: IRON_RING_ID }) }], cutsPaper: false };
-    expect(noVellumOf([null], art)).toBe('Only see-through art shows vellum here');
+    expect(noVellumOf([null], art)).toBe('Only see-through art shows a background here');
   });
 });
 
+const IRON = shownBuiltInRing(IRON_RING_ID)!;
+
 describe('vellum that comes by itself on a card', () => {
   it('comes with a ring on a new card, nothing chosen', () => {
-    expect(cardVellumChoice({}, true)).toEqual({ vellum: true, auto: true });
-    expect(cardVellumChoice({}, false)).toBeNull();
+    expect(cardVellumChoice({}, IRON)).toEqual({ vellum: true, auto: true });
+    expect(cardVellumChoice({}, null)).toBeNull();
   });
 
   it('comes to an edited token only where the edit put its ring on, never to one only opened', () => {
-    expect(cardVellumChoice({ hadRing: true }, true)).toBeNull();
-    expect(cardVellumChoice({ hadRing: false }, true)).toEqual({ vellum: true, auto: true });
+    expect(cardVellumChoice({ hadVellumRing: true }, IRON)).toBeNull();
+    expect(cardVellumChoice({ hadVellumRing: false }, IRON)).toEqual({ vellum: true, auto: true });
   });
 
   it('never where None was chosen, ring or not', () => {
-    expect(cardVellumChoice({ look: { background: null } }, true)).toBeNull();
-    expect(cardVellumChoice({ look: { background: null }, hadRing: false }, true)).toBeNull();
+    expect(cardVellumChoice({ look: { background: null } }, IRON)).toBeNull();
+    expect(cardVellumChoice({ look: { background: null }, hadVellumRing: false }, IRON)).toBeNull();
   });
 
   it('goes with the ring and comes back with it; a vellum chosen by hand stays', () => {
     const auto = { look: { background: { ...VELLUM, auto: true as const } } };
-    expect(cardVellumChoice(auto, false)).toBeNull();
-    expect(cardVellumChoice(auto, true)).toEqual({ vellum: true, auto: true });
-    expect(cardVellumChoice({ look: { background: vellumToMake('#c4a064') } }, false)).toEqual({ vellum: '#c4a064', auto: false });
+    expect(cardVellumChoice(auto, null)).toBeNull();
+    expect(cardVellumChoice(auto, IRON)).toEqual({ vellum: true, auto: true });
+    expect(cardVellumChoice({ look: { background: vellumToMake('#c4a064') } }, null)).toEqual({ vellum: '#c4a064', auto: false });
   });
 });
 
@@ -141,6 +152,40 @@ describe('a change where the art cannot change (map, statblock)', () => {
 
   it('makes the vellum chosen, in its colour', () => {
     expect(vellumAsked(live({ before: iron, after: iron, background: vellumToMake('#7f93a3') }))).toEqual({ vellum: '#7f93a3', auto: false });
+  });
+});
+
+describe('a ring that brings a background of its own', () => {
+  const bringing = { ...IRON, id: 'leaf', builtIn: false, background: { kind: 'vault' as const, path: 'atlas-vtt/rings/leaf-back.webp' } };
+  const auto = { ...VELLUM, auto: true as const };
+  const wearing = (background?: TokenLook['background']): ShownLook =>
+    resolveShownLook({ look: { ring: 'leaf', ...(background !== undefined && { background }) } }, null, IRON_RING_ID, () => bringing);
+
+  it('gets no vellum by itself, on a card, a token on the map or one a plugin makes', () => {
+    expect(cardVellumChoice({}, bringing)).toBeNull();
+    expect(vellumAsked(live({ before: shown({ ring: null }), after: wearing(), background: undefined }))).toBeNull();
+    expect(vellumAsked(live({ before: shown({ ring: IRON_RING_ID }), after: wearing(auto), background: auto }))).toBeNull();
+  });
+
+  it('gives way in turn to vellum by itself where the token changes to a ring that brings none', () => {
+    const defaults = { defaultRing: IRON_RING_ID, ringOf: (id: string) => (id === 'leaf' ? bringing : shownBuiltInRing(id)) };
+    const opened = previewFromEdit({ id: 'imp', name: 'Imp', imageUrl: 'app://imp', tags: [], look: { ring: 'leaf' } }, (card) => cardRing(card, defaults));
+    expect(cardVellumChoice({ ...opened, look: { ring: IRON_RING_ID } }, IRON)).toEqual({ vellum: true, auto: true });
+    expect(vellumAsked(live({ before: wearing(), after: shown({ ring: IRON_RING_ID }), background: undefined }))).toEqual({ vellum: true, auto: true });
+    // One opened in a ring that takes vellum and has none stays as it is
+    const plain = previewFromEdit({ id: 'orc', name: 'Orc', imageUrl: 'app://orc', tags: [], look: { ring: IRON_RING_ID } }, (card) => cardRing(card, defaults));
+    expect(cardVellumChoice({ ...plain, look: { ring: 'atlas:oak' } }, IRON)).toBeNull();
+  });
+
+  it('shows it over vellum that came with the ring before, and under one chosen by hand', () => {
+    expect(wearing(auto).background).toEqual({ kind: 'picture', picture: bringing.background });
+    expect(wearing(VELLUM).background).toEqual({ kind: 'picture', picture: { kind: 'vault', path: VELLUM.picture } });
+    expect(placedPanelValue(wearing(auto), auto).background).toEqual({ picture: bringing.background.path });
+    // The panel marks a picture, as the token shows one, and not None.
+    expect(withShownBackground(panelValueOf({ ring: 'leaf', background: auto }, true), bringing).background).toEqual({ picture: bringing.background.path });
+    expect(withShownBackground(panelValueOf({ ring: 'leaf' }, true), bringing).background).toEqual({ picture: bringing.background.path });
+    expect(withShownBackground(panelValueOf({ ring: 'leaf', background: null }, true), bringing).background).toBeNull();
+    expect(cardVellumChoice({ look: { background: vellumToMake('#c4a064') } }, bringing)).toEqual({ vellum: '#c4a064', auto: false });
   });
 });
 

@@ -72,6 +72,8 @@ export interface SoundPointer {
 export interface TokenPointer {
   /** The topmost token at the point, or null. */
   hitTest(x: number, y: number): string | null;
+  /** The pointer is on a button or panel of the selection, which lies over the tokens: none beneath is hovered. */
+  covered(event: FederatedPointerEvent): boolean;
   /** A press on token `id`: a secondary one opens its menu, any other may select, drag or turn it. */
   press(id: string, event: FederatedPointerEvent): void;
   /** Whether a press on a token opens its menu: not in the local player view. */

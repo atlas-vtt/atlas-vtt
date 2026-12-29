@@ -3,6 +3,12 @@ import { foundPinKey } from '../pins/foundPinKey.ts';
 import type { WorldMapSign } from './worldMapGate.ts';
 import type { WorldMapFile } from './worldMapLevels.ts';
 
+/** The log entries that tell who found the signs of a signed world map, on it and on the maps it leads into. */
+export function foundIn(file: WorldMapFile | null): Set<string> {
+  const signs = [...(file?.map.signs ?? []), ...(file?.map.maps ?? []).flatMap((map) => map.signs ?? [])];
+  return new Set(signs.flatMap(({ found }) => found ?? []));
+}
+
 /** A world map with its signs, and who found each sign when it was signed, in order: it is signed anew where one is found since. */
 interface Signed {
   readonly file: WorldMapFile;

@@ -1,16 +1,15 @@
 import type { CollectionSummary, CreatedMap, CreatedToken, GameSystemSummary, LibraryTokenSummary, NewMap, NewToken, TokenChange, TokenRing } from './apiLibraryTypes';
 import type { SheetHandle, StatblockSheetProps, TemplateSummary } from './apiSheetTypes';
 import type { BookProvider, BookSummary, BookUpsert } from './apiBookTypes';
-import type { LookInput, LookSummary } from './apiLookTypes';
 import type { RingsApi } from './apiRingTypes';
-import type { TokenEditorApi } from './apiTokenEditorTypes';
+import type { CompanionsApi } from './apiCompanionTypes';
 
 export type * from './apiLibraryTypes';
 export type * from './apiLookTypes';
 export type * from './apiRingTypes';
-export type * from './apiTokenEditorTypes';
 export type * from './apiSheetTypes';
 export type * from './apiBookTypes';
+export type * from './apiCompanionTypes';
 
 export interface ApiVersion {
   readonly major: number;
@@ -75,8 +74,6 @@ export interface TokenHandle {
   readonly assetId?: string;
   /** The vault path of its picture. */
   readonly imagePath: string;
-  /** What was changed on this token itself (`tokens.setLook`); it shows its library token's look for the rest. */
-  readonly look: LookSummary;
   /** Its live colour (Ring Color, `tokens.setColour`), `#rrggbb`; null for none. */
   readonly ringColour: string | null;
 }
@@ -130,10 +127,14 @@ export interface DiceRollOptions {
 
 /** What Atlas VTT offers other plugins: `app.plugins.plugins['atlas-vtt'].api`. */
 export interface AtlasApi {
+  /** Stays 0.3 for the companions that take one exact version; `currentApi` says what the API offers. */
   readonly apiVersion: ApiVersion;
+  readonly currentApi: ApiVersion;
   readonly atlasVersion: string;
+  /** Since API 0.4. */
+  readonly companions: CompanionsApi;
   readonly appearance: {
-    /** Adds a row to Appearance settings, beside the accent colour. */
+    /** Adds a row to Appearance settings, after Atlas's switches and above the colours; the welcome wizard shows it too. */
     readonly addSetting: (mount: SettingMount) => Remove;
   };
   readonly tokens: {
@@ -154,17 +155,9 @@ export interface AtlasApi {
      * away (`null`); `#rrggbb`. Players online see it at once. One undo step; ids it does not list are skipped.
      */
     readonly setColour: (ids: readonly string[], colour: string | null) => void;
-    /**
-     * Changes the look of one token on that map, this copy alone, laid over what was changed on it before as `LookInput`
-     * says; `null` takes every change of its own away, so it shows its library token's look again. One undo step.
-     * Resolves once it shows; rejects what is no look. A token `list` does not name, or a map closed meanwhile, is left alone.
-     */
-    readonly setLook: (id: string, look: LookInput | null) => Promise<void>;
   };
-  /** The rings a token can wear, and the vault's own rings plugins add. */
+  /** The rings a token can wear, and the vault's own rings plugins add: the GM picks them in Atlas's ring panel. */
   readonly rings: RingsApi;
-  /** Atlas's token editor: an entry in its ring panel, and cards opened in Create tokens. */
-  readonly tokenEditor: TokenEditorApi;
   readonly statblocks: {
     /** The library's templates, built-ins first, then the vault's by name; only built-ins until the library has read the vault. */
     readonly templates: () => readonly TemplateSummary[];
@@ -204,7 +197,10 @@ export interface AtlasApi {
      * with the token's id and art path, or null when no token has that id. Rejects input that is no change.
      */
     readonly update: (id: string, change: TokenChange) => Promise<CreatedToken | null>;
-    /** Deletes library tokens with their art, as the asset manager's Delete does; ids that name no token are skipped. */
+    /**
+     * Deletes library tokens with the art no other token uses, without asking, and takes them out of encounters (one left
+     * empty goes too). Copies on maps are not looked for. Ids that name no token are skipped.
+     */
     readonly remove: (ids: readonly string[]) => Promise<void>;
     /** Where a token's ring lies over the picture it is made from, so a plugin can frame art to show whole inside it. */
     readonly ring: () => TokenRing;
@@ -230,7 +226,7 @@ export interface AtlasApi {
   };
   readonly assetManager: {
     /**
-     * Opens the asset manager over the window on `tab`, or where it was left; Books only while a provider is registered.
+     * Opens the asset manager over the window on `tab`, or where it was left.
      * `show` names assets to show selected, or text for its search field.
      */
     readonly open: (tab?: AssetManagerTabId, show?: AssetManagerShow) => void;
@@ -242,7 +238,7 @@ export interface AtlasApi {
      * Shows a picture to the players as Atlas's "Display on player view" shows an image of the vault: in the player
      * window and at an online table, as a handout the player window's bar takes back. The picture is PNG or WebP bytes,
      * kept in one file of Atlas's that `name` names, which the next picture shown replaces. Resolves with whether
-     * players are shown a picture once Atlas's display has had it: false where neither the player window nor an online
+     * players are shown a picture once Atlas's display has had it (the one before, where this one was refused): false where neither the player window nor an online
      * table is open (Atlas has said so to the GM), and then nothing of the call stays. Rejects bytes that are no PNG or
      * WebP, writing nothing.
      */

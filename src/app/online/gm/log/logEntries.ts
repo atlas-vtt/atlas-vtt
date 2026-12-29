@@ -2,6 +2,7 @@ import { GM_AUTHOR, isRecord, MAX_LOG_ENTRIES, MAX_PLAYERS, parseLogEntry, PLAYE
 import type { TokenEntity } from '../../../types';
 import type { PinFind } from '../pins/FoundPins.ts';
 import type { DiceRollResult } from '../../../types/diceTypes';
+import { unnamedRoll } from '../../../tools/unnamedRoll';
 
 /** The longest token name and artwork path the GM's log keeps with a roll. */
 const MAX_FACE_TEXT = 1000;
@@ -52,9 +53,23 @@ export type GmLogEntry = LogEntry & {
 /** The line of a readable pin's note a player found, as the GM keeps it. */
 export type FoundLogEntry = Extract<GmLogEntry, { readonly kind: 'found' }>;
 
-/** A roll as a player who does not see its token is told it: without what it was rolled for, unless its roller wrote that for the table (a toolbar roll's name). */
-export function unnamedRoll(roll: SharedRoll): SharedRoll {
-  return roll.source === undefined || roll.source.type === 'toolbar' ? roll : { ...roll, source: { type: roll.source.type } };
+/** A roll of the log, as the GM keeps it. */
+export type RollLogEntry = Extract<GmLogEntry, { readonly kind: 'roll' }>;
+
+/**
+ * Whether a roll was logged as players were told it, its statblock's ability left out and no token named, as
+ * an older Atlas logged a roll of a creature no player saw, the labels of its statblock kept: `unnamedRoll` holds for those too.
+ */
+export function loggedUnnamed(entry: RollLogEntry): boolean {
+  return entry.token === null && entry.roll.source?.type === 'statblock' && entry.roll.source.abilityName === undefined;
+}
+
+/** Whether some player is told a roll of the log without what its statblock named, or was. */
+export const withheldFromSome = (entry: RollLogEntry): boolean => entry.namedFor !== undefined || loggedUnnamed(entry);
+
+/** A roll of the log as every player may be told it: without what its statblock named where some player is not told that. */
+export function rollForAll(entry: RollLogEntry): SharedRoll {
+  return withheldFromSome(entry) ? unnamedRoll(entry.roll) : entry.roll;
 }
 
 /** The token the GM's log names for an entry, when it holds one. */
@@ -68,7 +83,7 @@ export function sharedEntry(entry: GmLogEntry): LogEntry {
   return shared;
 }
 
-/** Whether an entry goes to everyone alike: no whisper, no private roll, no roll whose token only some players see, no rest (whose changes only its character's players see), nothing only the GM has. */
+/** Whether an entry goes to everyone alike: no whisper, no post to some, no private roll, no roll whose token only some players see, no rest (whose changes only its character's players see), nothing only the GM has. */
 export function isOpen(entry: GmLogEntry): boolean {
   return entry.hidden !== true && entry.kind !== 'rest' && entry.namedFor === undefined && !('to' in entry && entry.to !== undefined);
 }
@@ -80,10 +95,9 @@ function seesRestChanges(entry: GmLogEntry, viewer: string): boolean {
 
 /** Who sees an entry whole: its author and its audience; everyone where it has none. */
 export function seesWhole(entry: LogEntry, viewer: string): boolean {
-  if (entry.kind !== 'chat' && entry.kind !== 'roll') return true;
-  if (entry.to === undefined) return true;
+  if (!('to' in entry) || entry.to === undefined) return true;
   // A blind roll's author learns only that they rolled.
-  const author = entry.kind === 'chat' || entry.mode !== 'blind' ? entry.who === viewer : false;
+  const author = entry.kind !== 'roll' || entry.mode !== 'blind' ? entry.who === viewer : false;
   return author || entry.to.includes(viewer);
 }
 
@@ -96,7 +110,7 @@ function changesFor(entry: GmLogEntry, changes: RestEntry['changes'], viewer: st
  * An entry as one viewer is sent it (`'gm'` or a player's id): whole, a line that a roll was made
  * in private, a roll without its token to a player whose picture does not show it (`namedFor`), a rest
  * without what it changed (to anyone but its character's players: a player of a character an action was
- * taken for gets the changes made to that character alone), or nothing (a whisper to others, a GM's roll
+ * taken for gets the changes made to that character alone), or nothing (a whisper or a post to others, a GM's roll
  * players are not shown).
  */
 export function viewOf(entry: GmLogEntry, viewer: string): LogEntry | null {
@@ -155,9 +169,22 @@ function readPlayerIds(value: unknown): string[] | undefined {
   return ids.length > 0 ? ids : undefined;
 }
 
+/** What a post to some is kept as. An Atlas before level 21 reads no `to` of a post and would show it to everyone: this kind it leaves out. */
+const POST_TO_SOME = 'post-to';
+
+type PostLogEntry = Extract<GmLogEntry, { readonly kind: 'post' }>;
+/** An entry as kept with a table. */
+export type KeptEntry = GmLogEntry | (Omit<PostLogEntry, 'kind'> & { readonly kind: typeof POST_TO_SOME });
+
+/** An entry as it is kept, and as it is read again (`postToSome`). */
+export const keptEntry = (entry: GmLogEntry): KeptEntry => (entry.kind === 'post' && entry.to !== undefined ? { ...entry, kind: POST_TO_SOME } : entry);
+
+/** What is kept as a post to some as the post it is; null for one that names nobody. */
+const postToSome = (value: unknown): unknown => (isRecord(value) && value.kind === POST_TO_SOME ? (value.to === undefined ? null : { ...value, kind: 'post' }) : value);
+
 /** The log as kept with a table: its entries, the players it counts as there (a line said they joined, none yet that they left), and the readable pins found (`FoundPins`), which an older Atlas neither knows nor keeps. */
 export interface SavedLog {
-  readonly entries: readonly GmLogEntry[];
+  readonly entries: readonly KeptEntry[];
   readonly present: readonly string[];
   readonly found?: readonly PinFind[];
 }
@@ -175,7 +202,7 @@ function readLogEntries(saved: unknown): GmLogEntry[] {
   const entries: GmLogEntry[] = [];
   // Twice the log's size: the shared entries and those only the GM has are counted apart.
   for (const value of saved.slice(-2 * MAX_LOG_ENTRIES)) {
-    const entry = parseLogEntry(value);
+    const entry = parseLogEntry(postToSome(value));
     if (entry === null || !isRecord(value)) continue;
     const face = entry.kind === 'roll' ? readFace(value.face) : undefined;
     const speakerArt = vaultPath(value.speakerArt);

@@ -31,7 +31,7 @@ describe('a level\'s roof in Scene levels', () => {
     const store = mount([level('ground', 0), level('upper', 1, 'maps/roofs/upper roof.png')], <SceneLevelsPanel />);
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Roof of Upper' })); });
     expect(screen.getByText('upper roof.png')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Replace…' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Replace' })).toBeTruthy();
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Remove the roof of Upper' })); });
     expect(store.getState().levels![1]).not.toHaveProperty('foreground');
     expect(screen.getByText('No roof')).toBeTruthy();
@@ -41,7 +41,7 @@ describe('a level\'s roof in Scene levels', () => {
   it('is offered for a scene of one level, which has no rows', () => {
     mount(undefined, <SceneLevelsPanel />);
     expect(screen.getByText('No roof')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Choose…' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose' })).toBeTruthy();
   });
 });
 

@@ -1,11 +1,12 @@
 import { Container, Graphics, Text, TextStyle } from 'pixi.js';
 import { MOTION_FAST_MS } from '../../utils/motion';
-import { cssColorToHexNumber, resolveCssColor } from '../utils/colorUtils';
+import { canvasBadgeColors, type CanvasBadgeColors } from '../utils/canvasBadgeColors';
 import { destroyTree } from '../utils/destroyTree';
 import { ValueTransition } from '../utils/ValueTransition';
 import { createConditionBadge } from './ConditionBadge';
 import type { ActiveCondition } from './ConditionBadgeRing';
 import { uiCorner } from '../utils/squareCorners';
+import { CANVAS_FONT } from './tokenSizing';
 
 /** Card metrics in screen pixels, matching Atlas tooltips (`atlas-elevated-surface`). */
 const PADDING = 8;
@@ -15,7 +16,6 @@ const BORDER_WIDTH = 1.5;
 const BORDER_ALPHA = 0.18;
 const BADGE_RADIUS = 8;
 const FONT_SIZE = 13;
-const FALLBACK_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 /** Distance between the token's ring and the card. */
 const OFFSET = 8;
 /** The card slides this far out of the token while it fades in. */
@@ -25,7 +25,7 @@ const ENTRANCE_SCALE = 0.97;
 /**
  * Card beside a hovered token that names its conditions, one row per condition with the
  * same badge as on the token. It keeps a constant size on screen, like a tooltip, and
- * takes Obsidian's theme colours and interface font.
+ * takes the colours and the face of the map's own UI.
  */
 export class ConditionHoverPanel {
   readonly container = new Container({ eventMode: 'none', interactiveChildren: false, visible: false });
@@ -81,8 +81,8 @@ export class ConditionHoverPanel {
     if (this.content) destroyTree(this.content);
     this.signature = signature;
 
-    const theme = readTheme();
-    const style = new TextStyle({ fontFamily: theme.font, fontSize: FONT_SIZE, fontWeight: '500', fill: theme.text });
+    const theme = canvasBadgeColors();
+    const style = new TextStyle({ fontFamily: CANVAS_FONT, fontSize: FONT_SIZE, fontWeight: '500', fill: theme.stroke });
     const resolution = Math.max(2, window.devicePixelRatio || 1);
     const labels = conditions.map((condition) => new Text({ text: condition.name, style, resolution }));
 
@@ -119,23 +119,8 @@ export class ConditionHoverPanel {
   }
 }
 
-interface CardTheme {
-  background: number;
-  text: number;
-  font: string;
-}
-
-function readTheme(): CardTheme {
-  const font = getComputedStyle(activeDocument.body).getPropertyValue('--font-interface').trim();
-  return {
-    background: cssColorToHexNumber(resolveCssColor('var(--background-primary)')),
-    text: cssColorToHexNumber(resolveCssColor('var(--text-normal)')),
-    font: font || FALLBACK_FONT,
-  };
-}
-
 /** The elevated surface: soft shadow, theme background and a faint border in the text colour. */
-function drawCard(width: number, height: number, theme: CardTheme): Graphics {
+function drawCard(width: number, height: number, theme: CanvasBadgeColors): Graphics {
   const card = new Graphics();
   for (let layer = 3; layer >= 1; layer--) {
     const spread = layer * 2;
@@ -146,5 +131,5 @@ function drawCard(width: number, height: number, theme: CardTheme): Graphics {
   return card
     .roundRect(0, 0, width, height, uiCorner(CORNER_RADIUS))
     .fill({ color: theme.background, alpha: 0.97 })
-    .stroke({ width: BORDER_WIDTH, color: theme.text, alpha: BORDER_ALPHA, alignment: 1 });
+    .stroke({ width: BORDER_WIDTH, color: theme.stroke, alpha: BORDER_ALPHA, alignment: 1 });
 }

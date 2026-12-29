@@ -36,7 +36,7 @@ $creator-stack-below: 600px;
 }
 
 // ── One column (WCAG 1.4.10 Reflow: 320 CSS px, 400 % zoom) ─────────────────
-// Header, rail, previews, footer stacked, and the window scrolls as a whole: the title and × stay at its top, Create
+// Header, rail, selection, previews, footer stacked, and the window scrolls as a whole: the title and × stay at its top, Create
 // at its foot, each sticky on the surface's own background. The previews keep a scroller of their own, of a fixed
 // height, since their list is virtual and reads where its own box is scrolled.
 @container atlas-creator (max-width: #{$creator-stack-below}) {
@@ -44,7 +44,7 @@ $creator-stack-below: 600px;
   .atlas-token-creator__window {
     grid-template-columns: minmax(0, 1fr);
     // Each part as tall as its content: `auto` rows would shrink to the window's height and lay them over each other.
-    grid-template-rows: repeat(4, max-content);
+    grid-template-rows: repeat(5, max-content);
     grid-template-areas: none;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -68,15 +68,21 @@ $creator-stack-below: 600px;
       overflow: visible;
     }
 
-    > .atlas-token-creator__previews {
+    > .atlas-token-creator__selection {
       grid-column: 1;
       grid-row: 3;
+      padding-top: $spacing-m;
+    }
+
+    > .atlas-token-creator__previews {
+      grid-column: 1;
+      grid-row: 4;
       height: 420px;
     }
 
     > .atlas-token-creator__footer {
       bottom: 0;
-      grid-row: 4;
+      grid-row: 5;
     }
   }
 }
@@ -85,17 +91,6 @@ $creator-stack-below: 600px;
 
 .atlas-token-creator__header {
   @include atlas-sidebar-dialog-header;
-
-  .atlas-token-creator__subtitle {
-    padding: 0 $spacing-s;
-    line-height: $count-pill-height;
-    border-radius: $radius-full;
-    background: var(--background-secondary);
-    font-size: $font-ui-smaller;
-    font-weight: $font-weight-medium;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-  }
 }
 
 // ── Footer ──────────────────────────────────────────────────────────────────
@@ -122,8 +117,15 @@ $creator-stack-below: 600px;
     margin-left: auto;
   }
 
+  // As far from the button's end as from its top and bottom, its corner the button's less that gap.
   .atlas-token-creator__kbd {
-    margin-left: $spacing-xs;
+    $gap: $radius-m - $radius-s;
+
+    display: inline-flex;
+    align-items: center;
+    gap: $border-width-m;
+    height: calc(100% - #{2 * $gap});
+    margin-right: $gap - $spacing-m;
     padding: 0 $spacing-xs;
     border-radius: $radius-s;
     // A key cap drawn by its outline: a fill lightened the light accent under it to 3:1, the key in full text-on-accent
@@ -133,8 +135,41 @@ $creator-stack-below: 600px;
     font-family: var(--font-interface);
     font-size: $font-ui-smaller;
     font-weight: $font-weight-normal;
-    line-height: 1.4;
+    line-height: 1;
     color: var(--text-on-accent);
+  }
+}
+
+// ── Selection ───────────────────────────────────────────────────────────────
+// Between the title and the previews, whose cards it selects.
+
+.atlas-token-creator__selection {
+  @include atlas-sidebar-dialog-top;
+  @include atlas-flex-row($gap: $spacing-xs);
+  flex-wrap: wrap;
+  padding: 0 $spacing-l;
+
+  .atlas-token-creator__selection-count {
+    flex: 1;
+    min-width: max-content;
+    font-size: $font-ui-small;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  // The last button's words end on the cards' edge.
+  > .btn.btn {
+    padding: 0 $spacing-s;
+    font-weight: $font-weight-normal;
+  }
+
+  > .atlas-token-creator__danger {
+    margin-inline-end: -$spacing-s;
+  }
+
+  .atlas-token-creator__danger:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--color-red) 12%, transparent);
+    @include atlas-error-text;
   }
 }
 
@@ -210,6 +245,10 @@ $creator-stack-below: 600px;
   p {
     margin: 0;
     @include atlas-help-text;
+  }
+
+  .atlas-token-creator__formats {
+    font-size: $font-ui-smaller;
   }
 }
 

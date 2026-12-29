@@ -1,0 +1,460 @@
+// The updates window (`UpdatesModal`): Obsidian's modal around a dialog with a sidebar (`_sidebar-dialog.scss`), the
+// parts down the left, the chosen part's page beside them, and a footer across both. Imported by main.scss at its root,
+// so every rule names the modal's own `.atlas-vtt-plugin` class.
+
+@use '../../../../styles/tokens' as *;
+@use '../../../../styles/mixins' as *;
+@use '../../../../styles/sidebar-dialog' as *;
+
+$stack-below: 560px;
+$container: atlas-updates;
+$icon: 32px;
+$icon-large: 38px;
+// The link row's controls: as tall as Atlas's small buttons, so the footer keeps one line height.
+$link-height: 32px;
+
+.atlas-vtt-plugin.atlas-updates-modal {
+  // Fixed, so nothing moves on a click: choosing a part or opening Earlier versions scrolls the page instead.
+  width: min(880px, #{atlas-view-width(92)});
+  height: min(600px, #{atlas-view-height(88)});
+  padding: 0;
+  overflow: hidden;
+
+  &:has(.atlas-updates[data-solo]) {
+    width: min(700px, #{atlas-view-width(92)});
+  }
+
+  // The part's own title row stands in its place; the class outweighs the shared look of Atlas's native modals.
+  &.atlas-native-modal > .modal-header {
+    display: none;
+  }
+
+  > .modal-content {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .atlas-updates {
+    @include atlas-sidebar-dialog($side-track: 240px, $container: $container, $footer-spans: true);
+    height: 100%;
+
+    &[data-solo] {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'header' 'top' 'body' 'footer';
+    }
+  }
+
+  // ── Sidebar ────────────────────────────────────────────────────────────────
+  .atlas-updates__side {
+    @include atlas-sidebar-dialog-side($stack-below, $container);
+    @include atlas-flex-col($spacing-s);
+    align-items: stretch;
+    padding: $spacing-s;
+
+    @container #{$container} (max-width: #{$stack-below}) {
+      max-height: 235px;
+    }
+  }
+
+  .atlas-updates__heading {
+    margin: $spacing-s $spacing-s 0;
+    font-size: $font-ui-medium;
+    font-weight: $font-weight-semibold;
+    color: var(--text-normal);
+  }
+
+  .atlas-updates__list {
+    @include atlas-flex-col($spacing-s);
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .atlas-updates__group {
+    @include atlas-flex-col($spacing-xs);
+    align-items: stretch;
+  }
+
+  .atlas-updates__group-heading {
+    @include atlas-section-label;
+    margin: $spacing-xs $spacing-s 0;
+  }
+
+  .atlas-updates__entry {
+    @include atlas-flex-row($spacing-s);
+    justify-content: flex-start;
+    width: 100%;
+    height: auto;
+    padding: $spacing-s;
+    border: none;
+    border-radius: $radius-m;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-normal);
+    text-align: start;
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--background-modifier-hover);
+      }
+    }
+
+    // The chosen part takes the neutral look of a chosen option, never the accent.
+    &[aria-current='true'] {
+      background: var(--background-primary);
+      box-shadow: $segmented-chosen-shadow;
+    }
+  }
+
+  .atlas-updates__entry-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .atlas-updates__entry-name {
+    @include atlas-truncate;
+    font-size: $font-ui-small;
+    font-weight: $font-weight-semibold;
+  }
+
+  .atlas-updates__entry-title {
+    @include atlas-flex-row($spacing-xs);
+    justify-content: flex-start;
+    min-width: 0;
+  }
+
+  .atlas-updates__official {
+    display: inline-flex;
+    flex: none;
+    color: var(--text-muted);
+
+    svg {
+      width: $icon-xs;
+      height: $icon-xs;
+    }
+  }
+
+  .atlas-updates__entry-version {
+    @include atlas-truncate;
+    color: var(--text-muted);
+    font-size: $font-ui-smaller;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .atlas-updates__check {
+    @include atlas-flex-row($spacing-s);
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: $spacing-xs $spacing-s;
+    color: var(--text-faint);
+    font-size: $font-ui-smaller;
+  }
+
+  .atlas-updates__check-again {
+    height: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    font-size: $font-ui-smaller;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      color: var(--text-normal);
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+  }
+
+  // ── Icons ──────────────────────────────────────────────────────────────────
+  .atlas-updates-icon {
+    flex: none;
+    width: $icon;
+    height: $icon;
+    border-radius: $radius-m;
+    object-fit: cover;
+
+    &--large {
+      width: $icon-large;
+      height: $icon-large;
+    }
+
+    &--letter {
+      display: grid;
+      place-items: center;
+      background: var(--background-modifier-hover);
+      color: var(--text-muted);
+      font-size: $font-ui-small;
+      font-weight: $font-weight-semibold;
+    }
+  }
+
+  // ── Page ───────────────────────────────────────────────────────────────────
+  .atlas-updates__header {
+    @include atlas-sidebar-dialog-header($stack-below, $container);
+    justify-content: flex-start;
+    // The icon stands as far from the top as from the side; the end is clear of Obsidian's close button in the corner.
+    padding: $spacing-l calc(#{$close-button-size} + #{$close-button-gap} + #{$spacing-s}) $spacing-s $spacing-l;
+  }
+
+  .atlas-updates__title {
+    min-width: 0;
+
+    h3 {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+
+    p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: $font-ui-smaller;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .atlas-updates__body {
+    @include atlas-sidebar-dialog-body($stack-below, $container);
+    padding: $spacing-s $spacing-l $spacing-l;
+  }
+
+  .atlas-updates__action {
+    @include atlas-flex-row($spacing-m);
+    flex-wrap: wrap;
+    margin-bottom: $spacing-l;
+    padding: $spacing-m;
+    border-radius: $radius-m;
+    background: var(--background-modifier-hover);
+  }
+
+  .atlas-updates__action-text {
+    @include atlas-row-label;
+    flex-basis: 150px;
+  }
+
+  .atlas-updates__notes {
+    @include atlas-flex-col($spacing-l);
+    align-items: stretch;
+  }
+
+  .atlas-updates__release {
+    @include atlas-flex-col($spacing-s);
+    align-items: stretch;
+  }
+
+  .atlas-updates__release-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-xs $spacing-s;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: $font-ui-smaller;
+  }
+
+  .atlas-updates__release-version {
+    color: var(--text-normal);
+    font-weight: $font-weight-semibold;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .atlas-updates__quiet {
+    margin: 0;
+    color: var(--text-muted);
+  }
+
+  .atlas-updates__link {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-xs;
+    color: var(--text-accent);
+
+    svg {
+      width: $icon-xs;
+      height: $icon-xs;
+    }
+  }
+
+  .atlas-updates__earlier {
+    @include atlas-flex-row($spacing-xs);
+    align-self: flex-start;
+    height: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    font-size: $font-ui-small;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--text-normal);
+    }
+
+    svg {
+      width: $icon-s;
+      height: $icon-s;
+      transition: transform $transition-normal $transition-ease;
+    }
+
+    &[aria-expanded='true'] svg {
+      transform: rotate(180deg);
+    }
+  }
+
+  .atlas-updates__all {
+    margin: 0;
+    font-size: $font-ui-small;
+  }
+
+  // ── Notes, drawn by NoteMarkdown ───────────────────────────────────────────
+  .atlas-note-markdown {
+    font-size: $font-ui-small;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+
+    > :first-child {
+      margin-top: 0;
+    }
+
+    p {
+      margin: $spacing-s 0;
+    }
+
+    ul {
+      margin: $spacing-xs 0;
+      padding-inline-start: $spacing-l;
+    }
+
+    li {
+      margin: $spacing-xs 0;
+
+      > p {
+        margin: 0;
+      }
+
+      &::marker {
+        color: var(--text-faint);
+      }
+    }
+
+    code,
+    pre {
+      border-radius: $radius-s;
+      background: var(--code-background);
+      font-family: var(--font-monospace);
+      font-size: 0.9em;
+    }
+
+    code {
+      padding: 0 $spacing-xs;
+    }
+
+    pre {
+      padding: $spacing-s;
+      overflow-x: auto;
+      white-space: pre-wrap;
+
+      code {
+        padding: 0;
+        background: none;
+      }
+    }
+
+    a {
+      color: var(--text-accent);
+    }
+  }
+
+  .atlas-note-markdown__heading {
+    margin: $spacing-m 0 $spacing-xs;
+    color: var(--text-muted);
+    font-size: $font-ui-small;
+    font-weight: $font-weight-semibold;
+  }
+
+  // ── Footer ─────────────────────────────────────────────────────────────────
+  .atlas-updates__footer {
+    @include atlas-sidebar-dialog-footer($stack-below, $container, $spans: true);
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: $spacing-s;
+  }
+
+  .atlas-updates__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-xs;
+    min-width: 0;
+  }
+
+  .atlas-updates__named-link,
+  .atlas-updates__icon-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: $spacing-s;
+    height: $link-height;
+    border-radius: $radius-m;
+    color: var(--text-muted);
+    text-decoration: none;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--background-modifier-hover);
+        color: var(--text-normal);
+      }
+    }
+
+    svg {
+      flex: none;
+      width: $icon-s;
+      height: $icon-s;
+    }
+  }
+
+  .atlas-updates__named-link {
+    padding: 0 $spacing-s;
+    color: var(--text-normal);
+    font-size: $font-ui-small;
+
+    img {
+      flex: none;
+      width: $icon-m;
+      height: $icon-m;
+      border-radius: $radius-s;
+    }
+
+    &--discord svg {
+      width: $icon-m;
+      height: $icon-m;
+      color: #5865f2;
+    }
+  }
+
+  .atlas-updates__icon-links {
+    display: inline-flex;
+    gap: $spacing-xs;
+  }
+
+  .atlas-updates__icon-link {
+    width: $link-height;
+  }
+
+  .atlas-updates__footer-end {
+    @include atlas-flex-row($spacing-s);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-inline-start: auto;
+  }
+}

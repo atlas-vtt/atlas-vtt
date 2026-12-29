@@ -25,7 +25,7 @@ export const common = {
   'common.done': 'Done',
   'common.continue': 'Continue',
   'common.none': 'None',
-  'common.select': 'Select…',
+  'common.select': 'Select',
   'common.confirm': 'Confirm',
   'common.valueEmpty': 'Value cannot be empty',
   'common.duplicate': 'Duplicate',

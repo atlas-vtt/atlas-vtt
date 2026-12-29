@@ -8,6 +8,7 @@ import {
   rangeBandName,
   readUnitName,
   resolveMeasurementSettings,
+  ruleModeOf,
   unitLabelFor,
   type MeasurementSettings,
 } from '../../src/app/grid/measurementFormat';
@@ -149,6 +150,18 @@ describe('resolveMeasurementSettings', () => {
     expect(resolveMeasurementSettings(bands, scene)).toMatchObject({ unitDistance: 5, ruleDistance: 5 });
     expect(resolveMeasurementSettings(undefined, { ...scene, unitDistance: 5 }).unitDistance).toBe(5);
     expect(resolveMeasurementSettings({ ...bands, measurementMode: 'metric' }, scene).unitDistance).toBe(50);
+  });
+
+  it('measures in distances on a scene that asks for them where the rules name range bands, by its own distance and unit', () => {
+    const bands = { unitType: 'feet', unitDistance: 5, measurementMode: 'abstract', abstractRangeBands: [{ name: 'Close', maxSquares: 6 }] } as const;
+    const daggerheart = { ...bands, abstractRangeBands: [...bands.abstractRangeBands] };
+    const region = { ...grid, measurementModeOverride: 'metric', unitDistanceOverride: 6, unitNameOverride: 'mi' } as const;
+    const settings = resolveMeasurementSettings(daggerheart, region);
+    expect(formatDistance(3, settings)).toBe('18 mi');
+    expect(settings).toMatchObject({ mode: 'metric', unitDistance: 6, ruleDistance: 5 });
+    expect(ruleModeOf(settings)).toBe('abstract');
+    expect(formatDistance(3, resolveMeasurementSettings(daggerheart, { ...region, measurementModeOverride: undefined as never }))).toBe('Close');
+    expect(formatDistance(3, resolveMeasurementSettings(undefined, region))).toBe('18 mi');
   });
 
   it("ignores the copy of the collection's distance a new scene is written with, and overrides that are no positive number", () => {

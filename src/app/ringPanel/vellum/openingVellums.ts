@@ -5,7 +5,7 @@ import { writeLookPicture } from '../../services/storedArt';
 import { setLibraryTokenLook } from '../../services/tokenRingSync';
 import { trashReplacedLookPictures } from '../../services/tokenLooks/replacedLookPictures';
 import type { TokenLook } from '../../tokenLooks/lookTypes';
-import { isAutoVellum, vellumOf } from '../../tokenLooks/lookVellum';
+import { isAutoVellum, takesAutoVellum, vellumOf } from '../../tokenLooks/lookVellum';
 import { resolveShownLook } from '../../tokenLooks/resolveLook';
 import { ringDefaultsOf } from '../cardFrame';
 import { ringSwitch } from '../ringPanelModel';
@@ -13,11 +13,16 @@ import { vaultArtSource } from './artSources';
 import { STORED_VELLUM, vellumPicture } from './makeVellum';
 import { vellumShows } from './vellumShows';
 
-/** The library tokens that wear `ringId`, by their own choice or the default ring, with a vellum laid out for its opening. */
+/** The library tokens that wear `ringId`, by their own choice or the default ring, and show a vellum laid out for its opening. */
 function wearing(app: App, ringId: string): TokenAsset[] {
   const { defaultRing, ringOf } = ringDefaultsOf(app);
   return AssetService.getInstance(app).loadedTokenAssets()
-    .filter((token) => vellumOf(token.look?.background) !== null && resolveShownLook(token, null, defaultRing, ringOf).ring?.id === ringId);
+    .filter((token) => {
+      const background = token.look?.background;
+      if (vellumOf(background) === null) return false;
+      const { ring } = resolveShownLook(token, null, defaultRing, ringOf);
+      return ring?.id === ringId && (!isAutoVellum(background) || takesAutoVellum(ring));
+    });
 }
 
 /** `look` without its background, or with `background`. */
@@ -46,7 +51,7 @@ async function remade(app: App, token: TokenAsset, signal: AbortSignal | undefin
 }
 
 /**
- * After an own ring's opening changed ("Adjust opening…"): the vellums of the library tokens that wear it, made anew
+ * After an own ring's opening changed ("Adjust opening"): the vellums of the library tokens that wear it, made anew
  * for the new opening, one token at a time behind other work in the image workers; their copies on maps follow them.
  * A token whose look changed meanwhile keeps what it has now. Gives how many it made anew.
  */

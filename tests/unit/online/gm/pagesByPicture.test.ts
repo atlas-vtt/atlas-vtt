@@ -326,6 +326,26 @@ describe('who is told a token', () => {
   });
 
   it.each([
+    { what: 'everyone here sees it, by their own eyes', start: { floors: 1 }, sharedVision: false, players: [BEN], namedFor: [BEN] },
+    { what: 'nobody is here, by their own eyes', start: { floors: 1 }, sharedVision: false, players: [], namedFor: [] },
+    { what: 'the party sees it, Shared vision on', start: { floors: 1 }, sharedVision: true, players: [BEN], namedFor: undefined },
+    { what: 'nobody is here, Shared vision on', start: { floors: 1 }, sharedVision: true, players: [], namedFor: undefined },
+    { what: 'the map is not lit', start: { floors: 1, lit: false }, sharedVision: false, players: [BEN], namedFor: undefined },
+    { what: 'nobody is here and the map is not lit', start: { floors: 1, lit: false }, sharedVision: false, players: [], namedFor: undefined },
+    { what: 'the others stand on another floor', start: { floors: 2 }, sharedVision: true, players: [BEN], namedFor: [BEN] },
+  ])('the log names a roll for the goblin to whoever joins later only where they see it: $what', async ({ start, sharedVision, players, namedFor }) => {
+    const t = await table(start as Scene, sharedVision, players);
+    goblinRoll(t);
+    const logged = t.harness.logged.at(-1);
+    expect(logged?.namedFor).toEqual(namedFor);
+    expect(logged?.roll.source).toMatchObject({ type: 'statblock', abilityName: 'Bite' });
+    // Told to every page connected, one nobody is seated behind yet too
+    const told = t.harness.sent.flatMap(({ body }) => (body.t === 'roll' ? [body] : [])).at(-1);
+    expect(told?.token != null).toBe(namedFor?.length !== 0);
+    expect(told?.result.source?.abilityName).toBe(namedFor?.length === 0 ? undefined : 'Bite');
+  });
+
+  it.each([
     { floors: 1, sharedVision: false, toldTo: ['Ben'], sent: 'each' },
     { floors: 1, sharedVision: true, toldTo: ['Ana', 'Ben', 'Cara'], sent: 'all' },
     { floors: 2, sharedVision: true, toldTo: ['Ana', 'Cara'], sent: 'each' },

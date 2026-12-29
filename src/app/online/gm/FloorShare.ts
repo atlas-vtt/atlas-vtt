@@ -296,8 +296,8 @@ export class FloorShare {
     return this.ports.tokenSource()?.playerRollTokens(mapPath, tokenIds) ?? new Map();
   }
 
-  /** The players of this floor whose picture shows `tokenId` now, while it shows `mapPath`. */
-  seers(mapPath: string, tokenId: string): string[] {
+  /** The players of this floor whose picture shows `tokenId` now, while it shows `mapPath`; null for everyone at the table. */
+  seers(mapPath: string, tokenId: string): string[] | null {
     return this.store.getState().mapPath === mapPath ? this.pictures.seers(mapPath, tokenId) : [];
   }
 

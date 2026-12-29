@@ -1,4 +1,4 @@
-import { readField, type FieldRecord } from '../../../statblocks/values/fieldValues';
+import type { FieldRecord } from '../../../statblocks/values/fieldValues';
 import { isExpressionError } from '../../../statblocks/expressions/errors';
 import { parsePatternCached } from '../../../statblocks/expressions/patternParse';
 import { patternRefs } from '../../../statblocks/expressions/patternRefs';
@@ -65,6 +65,10 @@ export function playerAccess(template: StatblockTemplate, key: FieldKey): Player
   return stored ?? defaultPlayerAccess(field);
 }
 
+/** What the note holds for a field, under its key and those it had before a rename. */
+const storedValues = (record: FieldRecord, { key, formerKeys = [] }: TemplateField): (readonly [string, unknown])[] =>
+  [key, ...formerKeys].filter((each) => Object.hasOwn(record, each)).map((each) => [each, record[each]]);
+
 /**
  * A character's statblock as its player may change it: a value that holds a comment of the GM's is
  * theirs to read alone, whatever the template says. An edit sends the value back as they were shown
@@ -74,10 +78,8 @@ export function playerAccess(template: StatblockTemplate, key: FieldKey): Player
 export function withCommentsKept(resolved: ResolvedStatblock): ResolvedStatblock {
   const { template, fields: record } = resolved;
   if (template === null) return resolved;
-  const kept = withHeaderFields(template).fields.filter((field) => {
-    const { value } = readField(record, field);
-    return playerAccess(template, field.key) === 'edit' && valueForPlayers(value, field.label) !== value;
-  });
+  const kept = withHeaderFields(template).fields.filter((field) => playerAccess(template, field.key) === 'edit'
+    && storedValues(record, field).some(([, value]) => valueForPlayers(value, field.label) !== value));
   if (kept.length === 0) return resolved;
   return { ...resolved, template: { ...template, players: { ...template.players, ...Object.fromEntries(kept.map(({ key }) => [key, 'read'])) } } };
 }
@@ -197,6 +199,6 @@ export function blockAccess(template: StatblockTemplate, block: TemplateBlock): 
  * else the note holds (its other keys, tags, aliases, the template it names) is never read for them.
  */
 export function shownRecord(record: FieldRecord, template: StatblockTemplate, fields: readonly TemplateField[]): FieldRecord {
-  return Object.fromEntries(fields.filter((field) => playerAccess(template, field.key) !== 'hidden').flatMap(({ key, formerKeys = [], label }) =>
-    [key, ...formerKeys].filter((each) => Object.hasOwn(record, each)).map((each) => [each, valueForPlayers(record[each], label)])));
+  const shown = fields.filter((field) => playerAccess(template, field.key) !== 'hidden');
+  return Object.fromEntries(shown.flatMap((field) => storedValues(record, field).map(([key, value]) => [key, valueForPlayers(value, field.label)])));
 }

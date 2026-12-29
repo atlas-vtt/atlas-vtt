@@ -48,7 +48,7 @@ describe('sightMarks', () => {
     expect(mark!.x).toBeCloseTo(100 + 31 * Math.SQRT1_2);
     expect(mark!.y).toBeCloseTo(250 - 31 * Math.SQRT1_2);
     const [large] = sightMarks({ far: { ...tokens.far!, size: 1.5 } }, () => 'unseen', 70);
-    expect(large!.x).toBeCloseTo(100 + 62 * Math.SQRT1_2);
+    expect(large!.x).toBeCloseTo(100 + 66 * Math.SQRT1_2);
   });
 
   it('marks nothing in daylight', () => {

@@ -3,7 +3,6 @@ import type { Translation } from '../../types';
 export const rest = {
   "rest.cancel": "Annulla",
   "rest.buttons": "Recupero di {name}",
-  "rest.spendTitle": "{name}: quanti spenderne",
   "rest.spendEach": "{each} ciascuno",
   "rest.spendFewer": "Spendi un {label} in meno",
   "rest.spendMore": "Spendi un {label} in più",

@@ -1,6 +1,6 @@
 /**
  * Importing a Fantasy Statblocks layout file (§6.2): the command "Import
- * Fantasy Statblocks layout…" picks one from the file system, the file menu
+ * Fantasy Statblocks layout" picks one from the file system, the file menu
  * offers "Import as statblock template" on a JSON file of the vault.
  */
 

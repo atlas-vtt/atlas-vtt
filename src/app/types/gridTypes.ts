@@ -34,6 +34,12 @@ export interface GridState {
    * measured in "ly" in a collection of feet). Unset follows the collection. Read with `sceneUnitName`.
    */
   unitNameOverride?: string;
+  /**
+   * The scene measures in distances although the rules it plays by name range bands (a region map
+   * in a Daggerheart collection). Unset follows the rules. `measurementType` is no override: new
+   * scenes are written with a copy of the collection's, which then goes stale.
+   */
+  measurementModeOverride?: 'metric';
   lineType?: 'solid' | 'dashed' | 'dotted'; // Grid line style
   lineWidth?: number; // Grid line width in pixels
   measurementType?: 'units' | 'abstract'; // Measurement system to use

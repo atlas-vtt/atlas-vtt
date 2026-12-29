@@ -5,7 +5,7 @@ import { MeasureLabel } from '../../src/app/pixi/utils/measureLabel';
 import {
   LABEL_LOOK, MEASURE_DOT, labelCenter, labelScale, labelTextResolution, pillSize, placeLabel, type Size,
 } from '../../src/app/pixi/utils/measureLabelLayout';
-import { NAMEPLATE_HEIGHT, NAMEPLATE_TEXT, restingTokenUIScale, selectedTokenUIScale } from '../../src/app/pixi/token-renderer/tokenSizing';
+import { NAMEPLATE_TEXT, restingTokenUIScale, selectedTokenUIScale } from '../../src/app/pixi/token-renderer/tokenSizing';
 
 const PILL: Size = { width: 50, height: 26 };
 const GAP = 6;
@@ -40,13 +40,13 @@ describe('labelTextResolution', () => {
 });
 
 describe('pillSize', () => {
-  it('is the nameplate\'s height, with fully rounded ends and the nameplate\'s padding beside the text', () => {
-    expect(pillSize({ width: 20, height: 9.7 })).toEqual({ width: 20 + 2 * NAMEPLATE_TEXT.padding, height: NAMEPLATE_HEIGHT, radius: NAMEPLATE_HEIGHT / 2 });
+  it('has fully rounded ends and as much padding beside its text as lies between it and the line', () => {
+    expect(pillSize({ width: 20, height: 9.7 })).toEqual({ width: 20 + 2 * LABEL_LOOK.padding, height: LABEL_LOOK.height, radius: LABEL_LOOK.height / 2 });
     expect(LABEL_LOOK.gap).toBe(LABEL_LOOK.padding);
   });
 
   it('is never narrower than it is tall', () => {
-    expect(pillSize({ width: 1, height: 9.7 })).toEqual({ width: NAMEPLATE_HEIGHT, height: NAMEPLATE_HEIGHT, radius: NAMEPLATE_HEIGHT / 2 });
+    expect(pillSize({ width: 1, height: 9.7 })).toEqual({ width: LABEL_LOOK.height, height: LABEL_LOOK.height, radius: LABEL_LOOK.height / 2 });
   });
 });
 
@@ -108,7 +108,7 @@ describe('MeasureLabel', () => {
       label.show('35 ft', { beside: [{ x: 0, y: 0 }, { x: 100, y: 0 }] }, zoom, 70);
       expect(label.view.scale.x).toBe(labelScale(70, zoom));
       expect(label.text.style.fontSize).toBe(NAMEPLATE_TEXT.fontSize);
-      expect(label.text.scale.x).toBe(NAMEPLATE_TEXT.textScale);
+      expect(label.text.scale.x).toBe(LABEL_LOOK.textScale);
       resolutions.push(label.text.resolution);
     }
     expect(resolutions).toEqual([3, 3, 4, 11]);
@@ -120,7 +120,7 @@ describe('MeasureLabel', () => {
     const above = (zoom: number): number => {
       label.show('35 ft', { beside: [{ x: 0, y: 0 }, { x: 100, y: 0 }] }, zoom, 70);
       // From the line to the pill's lower edge, in screen pixels, less the dots' clearance.
-      return -label.view.position.y * zoom - (NAMEPLATE_HEIGHT / 2) * labelScale(70, zoom) * zoom - MEASURE_DOT - 1;
+      return -label.view.position.y * zoom - (LABEL_LOOK.height / 2) * labelScale(70, zoom) * zoom - MEASURE_DOT - 1;
     };
     expect(above(1)).toBeCloseTo(LABEL_LOOK.gap * 2.25);
     expect(above(8)).toBeCloseTo(LABEL_LOOK.gap * 8);

@@ -20,6 +20,10 @@ describe('the stylesheet of the tabs beside a note', () => {
     expect(declared('characters/noteTabs/note-tabs.scss', '.markdown-reading-view', 'max-height')).toEqual(heights.map((height) => (height === 'auto' ? 'none' : height)));
   });
 
+  it('scrolls nothing in the open tab where the statblock stands above it: a scroller there kept the wheel from the view', () => {
+    expect(declared('characters/noteTabs/note-tabs.scss', '.atlas-sb-note--stacked > .view-content .atlas-note-tabs__panel', 'overflow')).toEqual(['visible']);
+  });
+
   it('gives the tabs\' track the tone of the choice that stands across the row', () => {
     const track = declared('packages/components/primitives/segmented-control.scss', '.atlas-segmented', 'background');
     expect(track).toHaveLength(1);

@@ -90,25 +90,25 @@ describe('the sidebar\'s collection menu', () => {
     const more = screen.getByRole('button', { name: 'Collection' });
     fireEvent.click(more);
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      'Collection settings…', 'Export collection…', 'Import collection…', 'Share in the Armarium…',
+      'Collection settings', 'Export collection', 'Import collection', 'Share in the Armarium',
     ]);
-    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Collection settings…' }));
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Collection settings' }));
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(more);
 
     fireEvent.click(more);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Collection settings…' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Collection settings' }));
     expect(onEdit).toHaveBeenCalledWith('default');
     fireEvent.click(more);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Share in the Armarium…' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Share in the Armarium' }));
     expect(onShareCollection).toHaveBeenCalledTimes(1);
   });
 
   it('offers only what the manager handles, and no button when it handles nothing', () => {
     const { rerender } = render(<TooltipProvider><Sidebar {...props} onExportCollection={vi.fn()} /></TooltipProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Collection' }));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Export collection…']);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Export collection']);
     rerender(<TooltipProvider><Sidebar {...props} /></TooltipProvider>);
     expect(screen.queryByRole('button', { name: 'Collection' })).toBeNull();
   });

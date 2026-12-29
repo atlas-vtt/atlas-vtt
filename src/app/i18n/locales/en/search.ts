@@ -5,5 +5,5 @@ export const search = {
   'search.current': 'Search: {query}',
   'search.assets': 'Search assets',
   'search.placeholderFilters': 'Search or cr:1-3',
-  'search.placeholder': 'Search…',
+  'search.placeholder': 'Search',
 } as const satisfies Record<string, Message>;

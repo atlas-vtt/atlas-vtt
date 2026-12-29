@@ -1,10 +1,8 @@
 import type { Translation } from '../../types';
 
 export const player: Translation = {
-  'player.frozen': 'Partida en pausa',
-  'player.unfrozen': 'La partida continúa',
-  'player.windowFrozen': 'Ventana de jugadores congelada',
-  'player.windowFollows': 'La ventana de jugadores vuelve a seguirte',
+  'player.frozen': 'Vista de jugadores en pausa',
+  'player.unfrozen': 'La vista de jugadores vuelve a seguirte',
   'player.nothingToFreeze': 'Los jugadores aún no ven esta escena',
   'player.notOpen': 'La ventana de jugadores no está abierta',
   'player.isMain': 'Error: la ventana de jugadores es la ventana principal',

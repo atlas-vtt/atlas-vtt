@@ -1,10 +1,13 @@
 import { getDomHost } from '../../host/dom';
+import { toldCanvasTheme } from './canvasTheme';
 
 /** On `body` while the GM wants no rounded corners in Atlas (Appearance settings), under any look. */
 export const SQUARE_CORNERS_CLASS = 'atlas-square-corners';
 
 /** Whether Atlas draws every corner square: its stylesheet does in the DOM, the canvas asks here. */
 export function squareCorners(): boolean {
+  const told = toldCanvasTheme();
+  if (told) return told.square;
   return typeof document !== 'undefined' && getDomHost().activeDocument().body.classList.contains(SQUARE_CORNERS_CLASS);
 }
 

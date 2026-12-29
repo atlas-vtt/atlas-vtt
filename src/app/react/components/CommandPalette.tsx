@@ -75,7 +75,7 @@ import { docsCommand } from './command-palette/docsCommand';
 import { armariumCommand } from './command-palette/armariumCommand';
 import { sidekickCommand } from './command-palette/sidekickCommand';
 import { openSidekick, sidekickAvailable } from '../../online/gmScreen/openSidekick';
-import { useStandStillCommands } from './command-palette/standStillCommands';
+import { usePauseCommand } from './command-palette/pauseCommand';
 import { isSettingsPanelId, type CommandOption, type SettingsPanelId } from './command-palette/types';
 import { t, tPointer } from '../../i18n';
 
@@ -127,7 +127,7 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
   const ui = useAtlasUI();
   const { app, view } = ui;
   useDicePreviewWarmUp(app ?? undefined, isOpen);
-  const standStillCommands = useStandStillCommands();
+  const pauseCommand = usePauseCommand();
   const isPlayerMode = view?.isInPlayerMode?.() ?? false;
   const setPlayerMode = (mode: boolean): void => view?.setPlayerMode?.(mode);
 
@@ -398,7 +398,7 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
       isActive: isPlayerMode,
     },
     // The player window needs a second window: desktop only
-    ...desktopOnly<CommandOption>(...standStillCommands, {
+    ...desktopOnly<CommandOption>(pauseCommand, {
       id: "open-player-window",
       icon: <AppWindow />,
       label: t('palette.openPlayerWindow'),
@@ -639,7 +639,7 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
     if (!isOpen) return;
     setSearchQuery("");
     setActiveTab("all");
-    // A page asked for with the opening (a menu's "Graphics settings…" row) is opened in place of the list.
+    // A page asked for with the opening (a menu's "Graphics settings" row) is opened in place of the list.
     const page = store.getState().commandPalettePage;
     setActiveSubmenu(isSettingsPanelId(page) ? page : null);
     setSubmenuOptions([]);
@@ -836,8 +836,8 @@ export function CommandPalette({ isOpen, onClose, toolbarRef, onCustomizeToolbar
 
     const isOutsidePress = (target: Element | null): boolean => {
       if (target?.closest?.('.atlas-onboarding-overlay')) return false;
-      // Dialogs opened from a page (naming or deleting a snapshot) and the map picker sit outside the palette.
-      if (target?.closest?.('.atlas-text-dialog-backdrop, .atlas-map-picker-container')) return false;
+      // Dialogs opened from a page (naming or deleting a snapshot), the map picker and Appearance's ring panel sit outside the palette.
+      if (target?.closest?.('.atlas-text-dialog-backdrop, .atlas-map-picker-container, .atlas-ring-popover')) return false;
 
       // Don't close if clicking on Obsidian menu elements
       if (target?.closest?.('.menu') ||

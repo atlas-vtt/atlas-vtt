@@ -93,7 +93,7 @@ export function atlasTokens(pictures: Map<string, string>, named: readonly Pick<
   return {
     held,
     calls,
-    ring,
+    ring: () => ring,
     collections: () => collections,
     defaultCollection: () => collections[0]?.id ?? null,
     newCollection: () => Promise.resolve(null),

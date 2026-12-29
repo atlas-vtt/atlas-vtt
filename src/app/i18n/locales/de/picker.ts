@@ -7,9 +7,9 @@ export const picker: Translation = {
   'picker.results': 'Ergebnisse',
   'picker.search.bases': 'Bases durchsuchen',
   'picker.search.notes': 'Notizen durchsuchen',
-  'picker.searchPlaceholder.bases': 'Bases durchsuchen…',
-  'picker.searchPlaceholder.notes': 'Notizen durchsuchen…',
+  'picker.searchPlaceholder.bases': 'Bases durchsuchen',
+  'picker.searchPlaceholder.notes': 'Notizen durchsuchen',
   'picker.none.books': 'Keine Bücher passen zu „{query}“',
   'picker.search.books': 'Bücher durchsuchen',
-  'picker.searchPlaceholder.books': 'Bücher durchsuchen…',
+  'picker.searchPlaceholder.books': 'Bücher durchsuchen',
 };

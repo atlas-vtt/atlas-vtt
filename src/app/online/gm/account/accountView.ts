@@ -41,6 +41,19 @@ export function accountView(facts: AccountFacts): AccountView {
 /** Whether the account may start Sidekick: every account that may host, and one that may not where the relay says so. */
 export const mayStartSidekick = (view: AccountView): boolean => view.kind === 'can-host' || (view.kind === 'no-access' && view.sidekick);
 
+/** The refusals a plan answers; the others are settled on the account page. */
+const PLAN_ANSWERS: readonly (AccessRefusal | null)[] = ['no-access', 'access-ended'];
+
+/** Whether the GM is shown the way to the plans of Atlas Online: signed out, on the free plan, or without any. */
+export function offersPlans(view: AccountView): boolean {
+  switch (view.kind) {
+    case 'signed-out': return true;
+    case 'no-access': return PLAN_ANSWERS.includes(view.reason);
+    case 'can-host': return view.access.plan === 'free';
+    default: return false;
+  }
+}
+
 const ACCESS_TEXT: Readonly<Record<AccessRefusal, string>> = {
   'no-access': t('online.access.none'),
   'access-ended': t('online.access.ended'),

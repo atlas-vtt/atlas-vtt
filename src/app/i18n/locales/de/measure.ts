@@ -2,9 +2,6 @@ import type { Translation } from '../../types';
 
 export const measure: Translation = {
   'measure.popover': 'Messung',
-  'measure.shape.ruler': 'Lineal',
-  'measure.shape.circle': 'Kreis',
-  'measure.shape.cone': 'Kegel',
   'measure.shape.square': 'Quadrat',
   'measure.shape.line': 'Linie',
   'measure.stopsAtWalls': 'Endet an Wänden',

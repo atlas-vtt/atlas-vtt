@@ -41,14 +41,9 @@ export interface NewToken {
    * empty one left out, one the collection has already in its spelling (case and spaces aside), and each once.
    */
   readonly tags?: readonly string[];
-  /** Its ring and appearance, which its placed tokens follow; pictures in it are written into Atlas's assets folder. */
+  /** Its ring and colour, which its placed tokens follow; left out, Atlas's default ring. See-through art in a ring gets vellum behind it, as in Create tokens. */
   readonly look?: LookInput;
-  /** Its footprint, one of `TOKEN_SIZES`; left out, medium. */
-  readonly size?: number;
 }
-
-/** The footprints a token can have, as Atlas stores them: tiny, small, medium, large, huge, gargantuan. */
-export const TOKEN_SIZES: readonly number[] = [0.75, 0.875, 1, 1.5, 2, 2.5];
 
 /** What to change on a library token; a field left out stays. */
 export interface TokenChange {
@@ -60,12 +55,10 @@ export interface TokenChange {
   /** Tags that replace the token's own, taken as `create` takes them; left out, the token keeps its tags. */
   readonly tags?: readonly string[];
   /**
-   * Laid over the token's look as `LookInput` says (`null`: no look of its own, Atlas's default). Its placed tokens follow
-   * it on every map, but for what was changed on a placed token itself.
+   * Its ring and colour, as `LookInput` says; `null`: none of its own, so Atlas's default ring. Its placed tokens follow
+   * them on every map, but for what was changed on a placed token itself.
    */
   readonly look?: LookInput | null;
-  /** Its footprint, one of `TOKEN_SIZES`; tokens placed before keep theirs. */
-  readonly size?: number;
 }
 
 /** A library token made by `libraryTokens.create` or changed by `libraryTokens.update`. */
@@ -85,10 +78,8 @@ export interface LibraryTokenSummary {
   readonly statblockPath?: string;
   /** Its tags, by the names the asset manager shows. */
   readonly tags: readonly string[];
-  /** Its look as stored, where it has one: its placed tokens follow it. */
+  /** Its own ring and colour, where it has one: its placed tokens follow them. */
   readonly look?: LookSummary;
-  /** Its footprint (`TOKEN_SIZES`), where it is not medium. */
-  readonly size?: number;
 }
 
 /** A circle over a picture, in fractions of the picture's side from its top-left corner. */
@@ -106,8 +97,8 @@ export interface TokenRing {
   readonly opening: PictureCircle;
   readonly outer: PictureCircle;
   /**
-   * The ring's own picture, as a URL a page can draw: laid over the square around `outer` it is the ring Atlas draws on
-   * the map, in the colour of a token that has no ring colour of its own.
+   * The ring's own picture, as a URL a page can draw: centred on `outer` and as wide, at its own proportions, it is the
+   * ring Atlas draws on the map, in the colour of a token that has no ring colour of its own.
    */
   readonly picture: string;
 }

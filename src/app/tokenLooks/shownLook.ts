@@ -1,5 +1,6 @@
 import type { AssetRef } from '../online/protocol/asset.ts';
 import type { RingOpening } from './lookTypes';
+import type { OverArc } from './overArc';
 
 /**
  * A picture a drawer can load: a built-in ring's by its id, a file of the vault by its path, or, on the players'
@@ -42,7 +43,7 @@ export interface ShownArt {
   readonly y: number;
 }
 
-export type ShownOver = { readonly kind: 'top' } | { readonly kind: 'mask'; readonly mask: PictureRef };
+export type ShownOver = { readonly kind: 'arc'; readonly arc: OverArc } | { readonly kind: 'mask'; readonly mask: PictureRef };
 
 export interface ShownEffect {
   readonly picture: PictureRef;

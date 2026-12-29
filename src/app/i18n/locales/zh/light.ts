@@ -2,7 +2,7 @@ import type { Translation } from '../../types';
 
 export const light: Translation = {
   'light.previewFailed': '无法播放声音预览',
-  'light.configure': '设置光源…',
+  'light.configure': '设置光源',
   'light.delete': '删除光源',
   'light.turnOn': '打开',
   'light.turnOff': '关闭',
@@ -49,7 +49,7 @@ export const light: Translation = {
   'light.zone': '光照区域',
   'light.zoneTime': '区域内的时段',
   'light.zoneName': '名称',
-  'light.zoneNamePlaceholder': '洞穴、明亮的大厅…',
+  'light.zoneNamePlaceholder': '洞穴、明亮的大厅',
   'light.zonesFull': { other: '一张地图最多有 {count} 个光照区域。删除一个才能再画一个。' },
   'light.unavailable': '动态光照无法在这台图形设备上运行。Atlas 只显示视线，没有光与阴影。',
   'light.unavailableRetry': '动态光照无法在这台图形设备上运行。Atlas 只显示视线，没有光与阴影。关闭再打开动态光照即可重试。',

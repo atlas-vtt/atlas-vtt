@@ -43,14 +43,31 @@ $tile-figure: 62px;
 }
 
 .atlas-ring-panel {
+  position: relative;
   @include atlas-flex-col($spacing-s);
   padding: $spacing-s;
 
   &--dropping {
-    outline: $border-width-l solid var(--interactive-accent);
-    outline-offset: -$spacing-xs;
     border-radius: inherit;
   }
+}
+
+// What a drop here does, over the panel while files are dragged on it: beside token pictures, which drop elsewhere.
+.atlas-ring-panel__drop {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: $spacing-l;
+  border-radius: inherit;
+  outline: $border-width-m solid color-mix(in oklch, var(--interactive-accent) 60%, transparent);
+  outline-offset: -$spacing-xs;
+  background: color-mix(in oklch, var(--background-secondary) 88%, transparent);
+  color: var(--text-normal);
+  font-weight: $font-weight-medium;
+  text-align: center;
+  pointer-events: none;
 }
 
 .atlas-ring-panel__search {
@@ -82,10 +99,10 @@ $tile-figure: 62px;
   height: $button-height-m;
 }
 
-// Tiles: four to a row, scrolling past three rows. A tile out of sight is neither laid out nor painted.
+// Tiles: four to a row in a popover, scrolling past three rows. A tile out of sight is neither laid out nor painted.
 .atlas-ring-tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--atlas-ring-columns, 4), minmax(0, 1fr));
   gap: $spacing-xs;
   max-height: 312px;
   overflow-y: auto;
@@ -215,6 +232,10 @@ $tile-figure: 62px;
   font-size: $font-ui-small;
 }
 
+.atlas-ring-panel__option--off .atlas-ring-panel__option-label {
+  color: var(--text-faint);
+}
+
 .atlas-ring-panel__option-control {
   display: flex;
   flex: none;
@@ -267,6 +288,8 @@ $tile-figure: 62px;
   &.atlas-look-swatch--off {
     opacity: 0.35;
     cursor: not-allowed;
+    // Not to be chosen, so it answers neither the pointer nor a press as the others do.
+    scale: none;
 
     input {
       cursor: not-allowed;
@@ -286,25 +309,7 @@ $tile-figure: 62px;
   }
 }
 
-.atlas-ring-panel__entries {
-  @include atlas-flex-col($spacing-xs);
-}
-
-.atlas-vtt-plugin .atlas-ring-panel__entry {
-  justify-content: flex-start;
-  gap: $spacing-xs;
-}
-
-.atlas-ring-panel__entry-icon {
-  display: inline-flex;
-
-  svg {
-    width: 14px;
-    height: 14px;
-  }
-}
-
-// "Adjust opening…": the ring's picture with a circle to drag and size over its opening.
+// "Adjust opening": the ring's picture with a circle to drag and size over its opening.
 .atlas-adjust-opening {
   @include atlas-flex-col($spacing-s);
 }
@@ -453,8 +458,12 @@ $tile-figure: 62px;
   height: var(--input-height);
 }
 
-.atlas-default-ring {
-  flex: none;
-  width: 220px;
-  max-width: 100%;
+// No token to wear one: the rings stay to look at, search and manage.
+.atlas-ring-tiles--off .atlas-ring-tile__figure,
+.atlas-ring-tiles--off .atlas-ring-tile__name {
+  opacity: 0.5;
+}
+
+.atlas-vtt-plugin .atlas-ring-tiles--off button.atlas-ring-tile__choose {
+  cursor: default;
 }

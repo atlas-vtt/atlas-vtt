@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ColorMatrixFilter, Container, Sprite, Texture } from 'pixi.js';
 import { manualTicker } from '../mocks/manualTicker';
 import { DownedTokenOverlay } from '../../src/app/pixi/token-renderer/DownedTokenOverlay';
-import { LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL } from '../../src/app/pixi/token-renderer/look/TokenLookDrawing';
+import { LOOK_BEHIND_LABEL, LOOK_FRONT_LABEL } from '../../src/app/pixi/token-renderer/look/lookParts';
 import { isTokenDowned } from '../../src/app/pixi/token-renderer/isTokenDowned';
 import type { TokenGroupContainer } from '../../src/app/pixi/token-renderer/types';
 import type { Character, TokenEntity } from '../../src/app/types';

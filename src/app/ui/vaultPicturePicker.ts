@@ -1,10 +1,12 @@
 import { FuzzySuggestModal, setIcon, type App, type FuzzyMatch, type TFile } from 'obsidian';
 import { showNotice } from './notice';
 import { takesExtension } from '../utils/assetFormats';
+import './vault-picture-picker.scss';
 
 class VaultPicturePicker extends FuzzySuggestModal<TFile> {
   constructor(app: App, private readonly pictures: readonly TFile[], placeholder: string, private readonly onChoose: (path: string) => void) {
     super(app);
+    this.containerEl.addClass('atlas-vault-picture-picker');
     this.setPlaceholder(placeholder);
   }
 

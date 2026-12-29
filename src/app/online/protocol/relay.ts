@@ -36,6 +36,12 @@ export const MAX_PLAYERS = 12;
 /** Players who wait for the GM's answer at once. */
 export const MAX_WAITING = 8;
 
+/** The badge of the plan a table hosts under, which its players are told; the plan's own name never reaches them. */
+const TABLE_BADGES = ['free', 'legend', 'mythos', 'founder'] as const;
+export type TableBadge = (typeof TABLE_BADGES)[number];
+
+export const isTableBadge = (value: unknown): value is TableBadge => (TABLE_BADGES as readonly unknown[]).includes(value);
+
 /** A player as the GM knows them: the relay's id and the name they gave, shown as text only. */
 export interface PlayerInfo {
   readonly id: string;
@@ -115,8 +121,11 @@ export type RelayFrame =
    * an older relay names none.
    */
   | { readonly v: 1; readonly t: 'waiting'; readonly wait?: string; readonly id?: string }
-  /** `gmLevel`: what the table's GM serves (`GM_LEVEL`) while one is there; an older relay names none. `clock`: as the GM's. */
-  | { readonly v: 1; readonly t: 'welcome'; readonly role: 'player'; readonly id: string; readonly key: string; readonly gmOnline: boolean; readonly gmLevel?: number; readonly clock?: true }
+  /**
+   * `gmLevel`: what the table's GM serves (`GM_LEVEL`) while one is there; an older relay names none. `clock`: as the GM's.
+   * `badge`: the badge of the table's plan; a room of another kind and an older relay name none.
+   */
+  | { readonly v: 1; readonly t: 'welcome'; readonly role: 'player'; readonly id: string; readonly key: string; readonly gmOnline: boolean; readonly gmLevel?: number; readonly clock?: true; readonly badge?: TableBadge }
   | { readonly v: 1; readonly t: 'player-joined'; readonly id: string; readonly name: string }
   | { readonly v: 1; readonly t: 'player-left'; readonly id: string }
   /** The GM came or went; `level`: what the GM who came serves, named by a relay that knows it. */
@@ -227,7 +236,11 @@ export function parseRelayFrame(text: string): RelayFrame | null {
         };
       }
       if (value.role === 'player' && typeof value.id === 'string' && typeof value.key === 'string' && typeof value.gmOnline === 'boolean') {
-        return { v: 1, t: 'welcome', role: 'player', id: value.id, key: value.key, gmOnline: value.gmOnline, ...(value.gmLevel !== undefined && { gmLevel: levelIn(value, 'gmLevel') }), ...(value.clock === true && { clock: true as const }) };
+        // A badge this side does not know is left out, as an older relay's welcome names none.
+        return {
+          v: 1, t: 'welcome', role: 'player', id: value.id, key: value.key, gmOnline: value.gmOnline, ...(value.gmLevel !== undefined && { gmLevel: levelIn(value, 'gmLevel') }),
+          ...(value.clock === true && { clock: true as const }), ...(isTableBadge(value.badge) && { badge: value.badge }),
+        };
       }
       return null;
     case 'player-joined': {

@@ -25,6 +25,7 @@ import { useDiceAvatar } from './useDiceAvatar';
 import { useMapRollLayer } from './useMapRollLayer';
 import { portalHost } from '../../../host/portalHost';
 import { SettingsService } from '../../../services/SettingsService';
+import { isOpenRoll } from '../../../services/openRolls';
 
 /** What comes with a roll to show: `muted` where another display plays its sounds, `origin` the token and scene it was made for. */
 export interface RollOptions {
@@ -96,9 +97,10 @@ export function DiceRollDisplay({ container, prepare, muted: windowMuted = false
     const settings = container ? undefined : SettingsService.forApp(app ?? undefined);
     const show = (raw: DiceRollResult, options: RollOptions): void => {
       const base: PreparedDiceRoll = prepare ? prepare(raw, options.origin) : { result: raw };
-      // The GM's own display marks whom each roll was shown to, as the switch stood when it came.
+      // The GM's own display marks whom each roll was shown to, as the switch stood when it came; the switch is for
+      // the GM's rolls, a player's goes to all.
       const prepared: PreparedDiceRoll = settings
-        ? { ...base, audience: settings.get('localPlayerView').showDiceRolls ? 'players' : 'gm' }
+        ? { ...base, audience: isOpenRoll() || settings.get('localPlayerView').showDiceRolls ? 'players' : 'gm' }
         : base;
       setAnnouncement({ id: prepared.result.id, text: rollAnnouncement(prepared.result, prepared.audience) });
       const scene = diceSceneToShow(prepared.result, display);

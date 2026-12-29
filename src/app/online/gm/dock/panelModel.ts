@@ -10,7 +10,7 @@ import { gateRowsOf, type GateRows } from './gateRows.ts';
 import type { OnlineControl } from '../OnlineControl.ts';
 import { closingText, type LostTable } from '../tableEnd.ts';
 import type { CampaignPick } from './campaignPicker.ts';
-import type { TableRules } from '../tableRules.ts';
+import type { RulesOwner } from '../tableRules.ts';
 import { t } from '../../../i18n';
 import { hiddenFromPlayers } from '../../../perception/framePerception';
 import type { LookSubject } from '../../../tokenLooks/lookSource';
@@ -21,7 +21,7 @@ import type { LookSubject } from '../../../tokenLooks/lookSource';
  * but `onlineApi` is pure.
  */
 
-export type OnlineStatus = 'idle' | 'starting' | 'connecting' | 'online' | 'reconnecting' | 'stopped' | 'refused';
+export type OnlineStatus = 'idle' | 'starting' | 'connecting' | 'online' | 'reconnecting' | 'stopping' | 'stopped' | 'refused';
 
 export interface OnlinePlayer {
   readonly id: string;
@@ -232,8 +232,8 @@ function lostOf(control: ControlSource): Pick<OnlineSnapshot, 'lost' | 'closesAt
   };
 }
 
-/** Whether a table runs or is being created. */
-export const isRunning = (status: OnlineStatus): boolean => status === 'starting' || status === 'connecting' || status === 'online' || status === 'reconnecting';
+/** Whether a table runs, is being created, or runs on while its players' books are saved before it ends. */
+export const isRunning = (status: OnlineStatus): boolean => status === 'starting' || status === 'connecting' || status === 'online' || status === 'reconnecting' || status === 'stopping';
 
 const onlineCount = (snapshot: OnlineSnapshot): number => snapshot.players.filter((player) => player.online).length;
 
@@ -246,7 +246,7 @@ export type Badge =
 export function badgeOf(snapshot: OnlineSnapshot, alert: boolean): Badge {
   if (alert) return { kind: 'dot', tone: 'red', pulse: false };
   const { status } = snapshot;
-  if (status === 'starting' || status === 'connecting' || status === 'reconnecting') return { kind: 'dot', tone: 'amber', pulse: true };
+  if (status === 'starting' || status === 'connecting' || status === 'reconnecting' || status === 'stopping') return { kind: 'dot', tone: 'amber', pulse: true };
   if (status !== 'online') return { kind: 'none' };
   const count = onlineCount(snapshot);
   return count === 0 ? { kind: 'dot', tone: 'green', pulse: false } : { kind: 'count', count };
@@ -279,6 +279,7 @@ export function statusOf(snapshot: OnlineSnapshot): { readonly text: string; rea
     case 'starting': return { text: t('online.status.starting'), tone: 'amber' };
     case 'connecting': return { text: t('online.status.connecting'), tone: 'amber' };
     case 'reconnecting': return { text: t('online.status.reconnecting'), tone: 'amber' };
+    case 'stopping': return { text: t('online.status.stopping'), tone: 'amber' };
     case 'online': return onlineCount(snapshot) === 0 ? { text: t('online.status.waiting'), tone: 'green' } : { text: t('online.status.online', { players: playersText(onlineCount(snapshot)) }), tone: 'green' };
     case 'refused': return { text: t('online.status.refused'), tone: 'red' };
     default: return { text: t('online.status.notStarted'), tone: 'muted' };
@@ -302,7 +303,7 @@ export interface SceneFacts {
 
 export type MenuModel =
   | { readonly kind: 'start'; readonly account: AccountView; readonly starting: boolean; readonly lost: LostTable | null; readonly outdated: boolean; readonly campaigns: CampaignPick }
-  | { readonly kind: 'waiting'; readonly title: string; readonly link: string | null; readonly status: { readonly text: string; readonly tone: Tone }; readonly isShared: boolean; readonly gate: GateRows | null; readonly qr: boolean; readonly imageShown: boolean; readonly closing: string | null; readonly updateAfter: boolean; readonly rules: TableRules | null };
+  | { readonly kind: 'waiting'; readonly title: string; readonly link: string | null; readonly status: { readonly text: string; readonly tone: Tone }; readonly isShared: boolean; readonly gate: GateRows | null; readonly qr: boolean; readonly imageShown: boolean; readonly closing: string | null; readonly updateAfter: boolean; readonly rules: RulesOwner | null };
 
 /** No campaigns read yet. */
 export const NO_CAMPAIGNS: CampaignPick = { list: null, chosen: null, query: '' };

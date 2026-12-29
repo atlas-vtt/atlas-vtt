@@ -89,7 +89,7 @@ describe('LightingToolGroup', () => {
   it('holds no modes and no ways of drawing: those are the bar above the toolbar', () => {
     renderGroup('wall');
     for (const name of ['Draw walls', 'Draw rooms', 'Point to point', 'Freehand', 'Carve', 'Reveal']) expect(screen.queryByText(name)).toBeNull();
-    row('Lighting settings…');
+    row('Lighting settings');
   });
 
   it('keeps the lights to place out of the menu: they are the tools of the lights mode in the bar', () => {
@@ -112,8 +112,8 @@ describe('LightingToolGroup', () => {
     const { store, closeMenu } = renderGroup('wall');
     act(() => { store.getState().setSceneLighting({ enabled: true }); });
     expect(screen.queryByText('Forget explored areas')).toBeNull();
-    expect(screen.queryByText('Graphics settings…')).toBeNull();
-    fireEvent.click(row('Lighting settings…'));
+    expect(screen.queryByText('Graphics settings')).toBeNull();
+    fireEvent.click(row('Lighting settings'));
     expect(store.getState()).toMatchObject({ isCommandPaletteOpen: true, commandPalettePage: 'lighting-settings' });
     expect(closeMenu).toHaveBeenCalledTimes(1);
   });
@@ -123,10 +123,10 @@ describe('LightingToolGroup', () => {
     const rows = (): string[] => [...document.querySelectorAll('.atlas-dropdown-menu-item, .atlas-dropdown-toggle-row, .atlas-segmented, .atlas-dropdown-slider-row')]
       .map((item) => `${item.className.replace(/\s*\S+--disabled/g, '')}: ${item.querySelectorAll('button, [role="switch"], [role="slider"]').length}`);
     const off = rows();
-    expect(row('Lighting settings…').disabled).toBe(true);
+    expect(row('Lighting settings').disabled).toBe(true);
     act(() => { store.getState().setSceneLighting({ enabled: true }); });
     expect(rows()).toEqual(off);
-    expect(row('Lighting settings…').disabled).toBe(false);
+    expect(row('Lighting settings').disabled).toBe(false);
   });
 
   it('sizes the memory brush, and only the brush', () => {
@@ -172,7 +172,7 @@ describe('LightingToolGroup', () => {
     expect(screen.queryByText('Mark all areas explored')).toBeNull();
     mode(store, 'explored-memory');
     const rows = [...document.querySelectorAll('.atlas-dropdown-menu-item')].map((item) => item.textContent);
-    expect(rows.slice(-2)).toEqual(['Mark all areas explored', 'Lighting settings…']);
+    expect(rows.slice(-2)).toEqual(['Mark all areas explored', 'Lighting settings']);
     fireEvent.click(row('Mark all areas explored'));
     expect(events).toContainEqual(['lighting-reveal-explored', undefined]);
     expect(closeMenu).toHaveBeenCalledTimes(1);

@@ -1,10 +1,8 @@
 import type { Translation } from '../../types';
 
 export const player: Translation = {
-  'player.frozen': 'Игра на паузе',
-  'player.unfrozen': 'Игра продолжается',
-  'player.windowFrozen': 'Окно игроков заморожено',
-  'player.windowFollows': 'Окно игроков снова следует за вами',
+  'player.frozen': 'Вид игроков приостановлен',
+  'player.unfrozen': 'Вид игроков снова идёт',
   'player.notOpen': 'Окно игроков не открыто',
   'player.isMain': 'Ошибка: окно игроков — это главное окно',
   'player.connecting': 'Подключение к игре…',

@@ -568,3 +568,16 @@ describe('the socket to Atlas\'s relay', () => {
     outbox.stop();
   });
 });
+
+describe('the end of a table', () => {
+  const frames = (): string[] => last().sent.filter((text) => text !== KEEPALIVE_PING).map((text) => (JSON.parse(text) as { t: string }).t);
+
+  it('tells the relay and stops at once', () => {
+    const { connection, statuses } = table();
+    last().welcome();
+    connection.end();
+    expect(statuses.at(-1)).toBe('stopped');
+    expect(frames()).toEqual(['hello', 'end']);
+    expect(last().closedByGm).toBe(true);
+  });
+});

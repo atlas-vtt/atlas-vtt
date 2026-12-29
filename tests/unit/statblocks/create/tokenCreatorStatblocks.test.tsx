@@ -105,11 +105,9 @@ describe('the token creator\'s Statblocks row (M6)', () => {
     });
     open();
     expect(screen.getByText('Statblocks')).toBeTruthy();
-    expect(screen.getByText('New tokens get no statblock.')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('combobox', { name: 'Statblocks' }));
     fireEvent.click(await screen.findByRole('option', { name: /^NPC/ }));
-    expect(screen.getByText('Each new token gets a statblock of this role, linked to it.')).toBeTruthy();
 
     fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['art'], 'Wolf.png', { type: 'image/png' })] } });
     await screen.findByDisplayValue('Wolf');

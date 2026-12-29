@@ -4,6 +4,8 @@
  * (`readLook.ts`) drops what it cannot use and keeps what a newer Atlas added.
  */
 
+import type { OverArc } from './overArc';
+
 /**
  * Where a ring leaves the art visible: a circle in fractions of the ring picture's half width,
  * from the picture's centre (`y` below it, negative above).
@@ -65,8 +67,8 @@ export interface LookArt {
   y: number;
 }
 
-/** What of the art rises over the ring: its part above the token's centre, or what a painted mask over the art's picture (vault path) keeps. */
-export type LookOver = 'top' | { mask: string };
+/** What of the art rises over the ring: a slice around the token's centre (`OverArc`; `top` is its upper half), or what a painted mask over the art's picture (vault path) keeps. */
+export type LookOver = 'top' | OverArc | { mask: string };
 
 /** A picture drawn behind the token or in front of it, `span` token diameters wide. */
 export interface LookEffect {

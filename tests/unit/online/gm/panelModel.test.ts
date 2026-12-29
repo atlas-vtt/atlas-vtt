@@ -40,11 +40,12 @@ const scene = (over: Partial<SceneFacts> = {}): SceneFacts => ({
 });
 
 describe('the badge', () => {
-  it('shows nothing without a table, amber while connecting, green online, the count of players online, red when lost', () => {
+  it('shows nothing without a table, amber while connecting or stopping, green online, the count of players online, red when lost', () => {
     expect(badgeOf(snapshot({ status: 'idle' }), false)).toEqual({ kind: 'none' });
     expect(badgeOf(snapshot({ status: 'stopped' }), false)).toEqual({ kind: 'none' });
     expect(badgeOf(snapshot({ status: 'starting' }), false)).toEqual({ kind: 'dot', tone: 'amber', pulse: true });
     expect(badgeOf(snapshot({ status: 'reconnecting' }), false)).toEqual({ kind: 'dot', tone: 'amber', pulse: true });
+    expect(badgeOf(snapshot({ status: 'stopping' }), false)).toEqual({ kind: 'dot', tone: 'amber', pulse: true });
     expect(badgeOf(snapshot({ players: [BEN] }), false)).toEqual({ kind: 'dot', tone: 'green', pulse: false });
     expect(badgeOf(snapshot({ players: [ANA, BEN, CLEM] }), false)).toEqual({ kind: 'count', count: 2 });
     expect(badgeOf(snapshot({ status: 'refused' }), true)).toEqual({ kind: 'dot', tone: 'red', pulse: false });
@@ -88,6 +89,10 @@ describe('the menu', () => {
     expect(seatsNoteOf(snapshot({ seats: 2, players: [ANA, CLEM, BEN] }))).toBe('Table full · 2 seats');
     expect(seatsNoteOf(snapshot({ seats: null, players: [ANA, CLEM] }))).toBeNull();
     expect(seatsNoteOf(snapshot({ status: 'reconnecting', seats: 1, players: [ANA] }))).toBeNull();
+  });
+
+  it('keeps a table that saves its players\' books before it ends, saying so, where the GM can stop it at once', () => {
+    expect(menuModel(snapshot({ status: 'stopping' }), scene(), CAN_HOST)).toMatchObject({ kind: 'waiting', status: { text: 'Stopping…', tone: 'amber' } });
   });
 
   it('shows the link, the status and the shared map while players are awaited', () => {
@@ -176,8 +181,8 @@ const noCards = (): readonly string[] => [];
 const hideNothing = (): void => undefined;
 
 describe('the view of OnlineControl', () => {
-  function control(): ControlSource & { state: { status: 'connecting' | 'online' | 'stopped' | 'refused' | null; link: string | null; starting: boolean; lost: LostTable | null }; calls: unknown[][] } {
-    const state = { status: null as 'connecting' | 'online' | 'stopped' | 'refused' | null, link: null as string | null, starting: false, lost: null as LostTable | null };
+  function control(): ControlSource & { state: { status: 'connecting' | 'online' | 'stopping' | 'stopped' | 'refused' | null; link: string | null; starting: boolean; lost: LostTable | null }; calls: unknown[][] } {
+    const state = { status: null as 'connecting' | 'online' | 'stopping' | 'stopped' | 'refused' | null, link: null as string | null, starting: false, lost: null as LostTable | null };
     const calls: unknown[][] = [];
     return {
       state,
@@ -218,7 +223,7 @@ describe('the view of OnlineControl', () => {
     };
   }
 
-  it('reads starting, connecting, reconnecting after being online, and a lost table', () => {
+  it('reads starting, connecting, reconnecting after being online, stopping, and a lost table', () => {
     const source = control();
     const api = onlineApi(source, hideNothing);
     expect(api.snapshot().status).toBe('idle');
@@ -232,6 +237,9 @@ describe('the view of OnlineControl', () => {
     expect(api.snapshot().status).toBe('online');
     source.state.status = 'connecting';
     expect(api.snapshot().status).toBe('reconnecting');
+    source.state.status = 'stopping';
+    expect(api.snapshot().status).toBe('stopping');
+    source.state.status = 'connecting';
     source.state.link = 'two';
     expect(api.snapshot().status).toBe('connecting');
     expect(api.snapshot()).not.toHaveProperty('lost');

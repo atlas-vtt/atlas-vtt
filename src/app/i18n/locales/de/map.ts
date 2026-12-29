@@ -11,7 +11,6 @@ export const map: Translation = {
   'map.restoring': 'Kartendaten werden wiederhergestellt…',
   'map.loadingTokens': 'Tokens und Pins werden geladen…',
   'map.alignGrid': 'Raster ausrichten',
-  'map.detectingGrid': 'Raster wird erkannt…',
   'map.loadingNTokens': { one: '{count} Token wird geladen…', other: '{count} Tokens werden geladen…' },
   'map.finalizing': 'Wird abgeschlossen…',
   'map.noGridFound': 'Auf dieser Karte wurde kein Raster gefunden, daher wird keins gezeigt.',

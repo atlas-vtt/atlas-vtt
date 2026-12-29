@@ -23,6 +23,8 @@ export interface PartyLighting {
   readonly sight: Sight;
   readonly ambient: AmbientLight;
   readonly reaches: LightReach[];
+  /** What each of `reaches` is the reach of, in their order (`ActiveLight.key`). */
+  readonly lightKeys: readonly string[];
 }
 
 /**
@@ -159,7 +161,7 @@ export class PlayersPerception {
 
 /** What the players' picture reads of a map view's canvas: its lighting view and its token renderer, each null while the canvas has none. */
 export interface CanvasSightPorts {
-  lighting(): { readonly renderer: Pick<SceneLightingView, 'isEnabled' | 'sightIsCurrent' | 'currentSight' | 'ambientLight' | 'lightReaches'> } | null;
+  lighting(): { readonly renderer: Pick<SceneLightingView, 'isEnabled' | 'sightIsCurrent' | 'currentSight' | 'ambientLight' | 'lightReaches' | 'lightKeys'> } | null;
   tokens(): {
     /** How the players' frame shows each token, given what the lighting perceives: under committed fog and the drawn roof. */
     playerFramePerception(lit?: TokenPerception): TokenPerception | undefined;
@@ -178,7 +180,7 @@ export function canvasSightSource(ports: CanvasSightPorts): SightSource {
       const lighting = ports.lighting()?.renderer;
       if (lighting === undefined || !lighting.isEnabled()) return UNLIT;
       if (!lighting.sightIsCurrent()) return CANNOT_TELL;
-      return { lit: true, lighting: { sight: lighting.currentSight(), ambient: lighting.ambientLight(), reaches: lighting.lightReaches() } };
+      return { lit: true, lighting: { sight: lighting.currentSight(), ambient: lighting.ambientLight(), reaches: lighting.lightReaches(), lightKeys: lighting.lightKeys() } };
     },
     frame: (lit) => {
       const tokens = ports.tokens();

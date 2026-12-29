@@ -84,7 +84,8 @@ function toldBy(name: string, layers: MapLayerSource, shown: ReadonlyMap<string,
     [`${name} places`]: layers.pointsSeen(points, fog),
     [`${name} sensed`]: layers.sensed(tokens),
     [`${name} sightParts`]: layers.sightParts?.() ?? null,
-    [`${name} seen`]: seen,
+    // Which light each reach is of is told since, beside what was told before
+    [`${name} seen`]: seen && { ...seen, lightKeys: undefined },
   };
 }
 
@@ -101,7 +102,7 @@ function answers(state: SceneState, former: boolean, current: boolean, roof: ((p
   }
   const model = new SceneModelBuilder().update(state, MAP, () => resolveMeasurementSettings(undefined, null), () => GENERIC_SIGHT_RULES).model;
   // As Atlas's lighting view: its sight is always the scene's while the scene is unlit.
-  const renderer = { isEnabled: () => state.lighting.enabled, sightIsCurrent: () => !state.lighting.enabled || current, currentSight: () => model.sight, ambientLight: () => model.ambient, lightReaches: () => model.reaches };
+  const renderer = { isEnabled: () => state.lighting.enabled, sightIsCurrent: () => !state.lighting.enabled || current, currentSight: () => model.sight, ambientLight: () => model.ambient, lightReaches: () => model.reaches, lightKeys: () => model.lights.map(({ key }) => key) };
   const memo = new PerceptionMemo();
   const lighting = { renderer, sightAids: GENERIC_SOURCE, playerSight: () => playerTokenSight(renderer, tokens, perceptionOptions(GENERIC_SIGHT_RULES, heldForSight(state)), memo) };
   const sprites = Object.fromEntries(Object.values(tokens).map((token) => [token.id, { x: token.x, y: token.y, tokenSize: 70 }]));

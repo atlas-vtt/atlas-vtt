@@ -1,7 +1,10 @@
 import type { WorkspaceLeaf } from 'obsidian';
 import type { KeptMeasure } from '../../../../src/app/measure/measureTypes';
 import type { SceneState } from '../../../../src/app/online/gm/atlasView.ts';
+import type { GmTab } from '../../../../src/app/online/gm/floorSource.ts';
 import { gmTabOf } from '../../../../src/app/online/gm/gmTab.ts';
+import type { MapCanvas } from '../../../../src/app/online/gm/mapView.ts';
+import type { FloorLight } from '../../../../src/app/perception/playersPerception';
 import type { GmMarkSource } from '../../../../src/app/online/gm/MarkShare.ts';
 import type { SeatSource } from '../../../../src/app/online/gm/seatSource.ts';
 import type { Measurements } from '../../../../src/app/pixi/measure/measurements';
@@ -49,10 +52,28 @@ export function marksOf(records: Measurements, state: () => SceneState): GmMarkS
   };
 }
 
+/** The GM's canvas as it stands between a change of the scene and its next drawing: its light is the one it drew last. */
+export class LateCanvas {
+  private last: FloorLight | null = null;
+  private waits = false;
+
+  /** Whether the canvas has yet to draw what changed. */
+  waiting(waits: boolean): void {
+    this.waits = waits;
+  }
+
+  over(renderer: MapCanvas): MapCanvas {
+    const now = renderer.sightSource();
+    const sight = { ...now, light: () => (this.last === null || !this.waits ? (this.last = now.light()) : this.last) };
+    return { ...renderer, sightSource: () => sight, playerRollTokens: (mapPath, tokenIds) => renderer.playersPerception().shown(sight, mapPath, tokenIds) };
+  }
+}
+
 export interface TableOptions {
   /** Whether the GM looks at the cave; else its canvas has not drawn it, so that it is worked out on the CPU. */
   readonly canvas: boolean;
   readonly sharedVision: boolean;
+  readonly late?: LateCanvas;
   /** What the GM measures; nothing by default. */
   readonly measurements?: Measurements;
   readonly groupOf?: (player: string) => number | undefined;
@@ -60,15 +81,25 @@ export interface TableOptions {
   readonly cursorsShown?: () => void;
 }
 
+/** The GM's tab over a table's scene, its canvas drawing it late. */
+export function lateTab(table: ShareHarness, bounds: { readonly width: number; readonly height: number }, late: LateCanvas): GmTab {
+  const fake = fakeAtlasTab({ state: () => table.state(), source: GENERIC_SOURCE, bounds, grid: () => ({ size: GRID_SIZE }) });
+  const store = { getState: () => table.state(), setState: () => undefined, subscribe: () => () => undefined };
+  const marks = { source: () => null, showPlayers: () => undefined, showPlayerDrags: () => undefined, showPlayerCursors: () => undefined, showPlayerStrokes: () => undefined };
+  const tab = gmTabOf({ leaf: { view: fake.view } as unknown as WorkspaceLeaf, view: fake.view, store, renderer: late.over(fake.renderer) }, marks);
+  return { ...tab, sourceOf: (floor, cpu) => (table.state().viewedLevel === floor ? tab : cpu) };
+}
+
 /** A running table in `state`, everyone with a character seated. */
-export async function started(state: SceneState, { canvas, sharedVision, measurements, groupOf, cursorsShown }: TableOptions): Promise<ShareHarness> {
+export async function started(state: SceneState, { canvas, sharedVision, late, measurements, groupOf, cursorsShown }: TableOptions): Promise<ShareHarness> {
   const owners: Record<string, string> = { ana: ANA, ben: BEN };
   const online = Object.keys(state.objects.tokens).flatMap((id) => owners[id] ?? []);
   const seats: SeatSource = { onlinePlayers: () => online, ownerOf: (id) => owners[id], claimOf: () => null, ...(groupOf !== undefined && { sightGroupOf: groupOf }) };
   const table = shareHarness(state, IMAGES, seats);
   table.pages.join(...online);
   table.settings = { ...PLAYER_SETTINGS, sharedVision };
-  const fake = fakeAtlasTab({ state: () => table.state(), source: GENERIC_SOURCE, bounds: MAP, grid: () => ({ size: GRID_SIZE }) });
+  const drawn = fakeAtlasTab({ state: () => table.state(), source: GENERIC_SOURCE, bounds: MAP, grid: () => ({ size: GRID_SIZE }) });
+  const fake = late === undefined ? drawn : { ...drawn, renderer: late.over(drawn.renderer) };
   const store = { getState: () => table.state(), setState: () => undefined, subscribe: () => () => undefined };
   const marks = measurements === undefined ? null : marksOf(measurements, () => table.state());
   const tab = gmTabOf({ leaf: { view: fake.view } as unknown as WorkspaceLeaf, view: fake.view, store, renderer: fake.renderer }, {

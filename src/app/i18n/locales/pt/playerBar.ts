@@ -1,7 +1,6 @@
 import type { Translation } from '../../types';
 
 export const playerBar: Translation = {
-  'playerBar.bar': 'Janela dos jogadores',
   'playerBar.fullScreen': 'Tela cheia na TV',
   'playerBar.fullScreenHint': 'Preenche sua segunda tela com a janela dos jogadores',
   'playerBar.leaveFullScreen': 'Sair da tela cheia',
@@ -11,13 +10,8 @@ export const playerBar: Translation = {
   'playerBar.toggleCurtain': 'Ocultar ou revelar o mapa na janela dos jogadores',
   'playerBar.playersSee': 'Configurações da mesa',
   'playerBar.close': 'Fechar janela dos jogadores',
-  'playerBar.freeze': 'Pausar o jogo',
-  'playerBar.unfreeze': 'Continuar o jogo',
-  'playerBar.holdWindow': 'Congelar a janela dos jogadores',
-  'playerBar.holdWindowHint': 'Ela fica nesta parte do mapa enquanto o jogo continua',
-  'playerBar.releaseWindow': 'A janela dos jogadores volta a seguir você',
-  'playerBar.windowFrozen': 'Congelada',
-  'playerBar.toggleFreeze': 'Congelar ou descongelar a janela dos jogadores',
+  'playerBar.freeze': 'Pausar a visão dos jogadores',
+  'playerBar.unfreeze': 'Retomar: a visão dos jogadores volta a seguir você',
   'playerBar.freezeTrueScale': 'Com o TrueScale ligado, fixa os jogadores no enquadramento do seu mapa',
   'playerBar.takeBack': 'Recolher o handout',
   'playerBar.openHint': 'Mostrar a cena apresentada também num ecrã à mesa',

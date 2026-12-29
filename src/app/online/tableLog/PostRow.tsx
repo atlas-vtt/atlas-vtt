@@ -1,4 +1,5 @@
 import type { PostEntry } from '../protocol/index.ts';
+import { Lock } from 'lucide-react';
 import { memo, useState, type ReactElement } from 'react';
 import { AuthorDisc } from './AuthorDisc.tsx';
 import { classes } from './classes.ts';
@@ -12,19 +13,22 @@ import { ThreadPill } from './ThreadPill.tsx';
 
 export interface PostRowProps extends Omit<RowFlags, 'editing'> {
   readonly entry: PostEntry;
+  /** "Whisper to Kara and GM" for a post to some; null for one everyone sees. */
+  readonly whisper: string | null;
   readonly time: string;
   readonly thread: ThreadStat | null;
   readonly api: RowApi;
 }
 
 /** An ability, a spell or an item a player posted: its name, the line about it and its text, a long one folded to its first lines until it is opened. */
-export const PostRow = memo(function PostRow({ entry, time, thread, api, ...flags }: PostRowProps): ReactElement {
+export const PostRow = memo(function PostRow({ entry, whisper, time, thread, api, ...flags }: PostRowProps): ReactElement {
   const [open, setOpen] = useState(false);
   const reactions = reactionsFor(entry, api.self);
   const own = entry.who === api.self;
   const long = isLongPost(entry.body);
   return (
-    <RowShell id={entry.id} className="atlas-online-log__row--shown atlas-online-log__row--post" reactions={reactions} canEdit={false} canDelete={own || api.moderator} api={api} editing={false} {...flags}>
+    <RowShell id={entry.id} className={classes('atlas-online-log__row--shown atlas-online-log__row--post', whisper !== null && 'atlas-online-log__row--whisper')} reactions={reactions} canEdit={false} canDelete={own || api.moderator} api={api} editing={false} {...flags}>
+      {whisper !== null && <div className="atlas-online-log__whisper-line"><Lock />{whisper}</div>}
       <div className="atlas-online-log__message">
         <AuthorDisc who={entry.who} name={entry.name} size="row" />
         <div className="atlas-online-log__content">

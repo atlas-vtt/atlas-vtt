@@ -5,5 +5,5 @@ export const search: Translation = {
   'search.current': 'Поиск: {query}',
   'search.assets': 'Поиск ресурсов',
   'search.placeholderFilters': 'Поиск или cr:1-3',
-  'search.placeholder': 'Поиск…',
+  'search.placeholder': 'Поиск',
 };

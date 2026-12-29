@@ -4,21 +4,18 @@ import { Container, Graphics, Text } from 'pixi.js';
 import { createStore } from 'zustand/vanilla';
 import type { MeasurementSettings } from '../../src/app/grid/measurementFormat';
 import { TokenUIRenderer } from '../../src/app/pixi/TokenUIRenderer';
-import { CONDITION_BADGE_RADIUS } from '../../src/app/pixi/token-renderer/ConditionBadge';
 import { getTokenRingCenterRadius } from '../../src/app/pixi/token-renderer/tokenRingMetrics';
-import { computeTokenPixelSize, NAMEPLATE_HEIGHT, RESIZE_HANDLE_SIZE } from '../../src/app/pixi/token-renderer/tokenSizing';
+import { computeTokenPixelSize, NAMEPLATE_HEIGHT, RESIZE_HANDLE_SIZE, tokenHandlePlace } from '../../src/app/pixi/token-renderer/tokenSizing';
 import type { Character } from '../../src/app/types';
 import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
 const FEET: MeasurementSettings = { mode: 'metric', unitType: 'feet', unitDistance: 5, ruleDistance: 5, diagonalRule: 'alternating', rangeBands: [], coneAngle: 90 };
 const SPRITE = computeTokenPixelSize(70, 1);
 const RING = getTokenRingCenterRadius(SPRITE, 4, 1);
-/** How far a condition badge on the ring reaches from the ring's middle, with its bezel, on a 70 px grid. */
-const BADGE_REACH = CONDITION_BADGE_RADIUS + 1;
 /** How far the ring's band reaches past its middle: half the grid stroke on a 70 px grid. */
 const BAND = 2;
 /** Between the pill and what it clears, in screen pixels: world units at zoom 1. */
-const GAP = 4;
+const GAP = 7;
 /** Where the pill's lower edge lies, in world units from the token's centre. */
 const lowerEdge = (chip: Container): number => chip.position.y + (NAMEPLATE_HEIGHT / 2) * chip.scale.y;
 
@@ -60,9 +57,9 @@ describe('the height chip of a token', () => {
     // It stands just over the ring's outer edge
     expect(chip().position.x).toBe(0);
     expect(lowerEdge(chip())).toBeCloseTo(-(RING + BAND + GAP));
-    // With conditions, whose badges fan out up to the top, its lower edge clears them
+    // Conditions, which lie to its left, do not move it
     made.update(flier({ conditions: ['poisoned'] }), SPRITE);
-    expect(lowerEdge(chip())).toBeCloseTo(-(RING + BADGE_REACH + GAP));
+    expect(lowerEdge(chip())).toBeCloseTo(-(RING + BAND + GAP));
 
     made.update(flier({ elevation: -10 }), SPRITE);
     expect(text()).toBe('↓ 10ft');
@@ -126,8 +123,9 @@ describe('the height chip of a token', () => {
     made.setSelectionState(true);
     made.update(flier(), SPRITE);
     expect(chip().scale.x).toBeCloseTo(resting);
-    // The rotate button is a disc of RESIZE_HANDLE_SIZE on the top of the ring; the pill's lower edge lies above it.
-    expect(lowerEdge(chip())).toBeCloseTo(-(RING + RESIZE_HANDLE_SIZE / 2 + GAP));
+    // The pill's lower edge lies above the rotate button, which stands on the top of the ring.
+    const button = tokenHandlePlace(SPRITE, RING, 1, 0);
+    expect(lowerEdge(chip())).toBeCloseTo(-(button.radius + (RESIZE_HANDLE_SIZE / 2) * button.scale + GAP));
     made.setSelectionState(false);
     expect(lowerEdge(chip())).toBeCloseTo(-(RING + BAND + GAP));
   });
@@ -143,12 +141,12 @@ describe('the height chip of a token', () => {
     expect(chip().scale.x * zoom).toBeCloseTo(onScreen);
     // The gap is in screen pixels too; the ring's band is the token's
     expect(lowerEdge(chip())).toBeCloseTo(-(RING + BAND + GAP / zoom));
-    // A size 2 token is three cells across: a larger ring, badges three times as large, the same chip
+    // A size 2 token is three cells across: a larger ring, the same chip
     const large = computeTokenPixelSize(70, 2);
     const ring = getTokenRingCenterRadius(large, 4, 1);
-    made.update(flier({ conditions: ['poisoned'] }), large);
+    made.update(flier(), large);
     expect(chip().scale.x * zoom).toBeCloseTo(onScreen);
-    expect(lowerEdge(chip())).toBeCloseTo(-(ring + 3 * BADGE_REACH + GAP / zoom));
+    expect(lowerEdge(chip())).toBeCloseTo(-(ring + BAND + GAP / zoom));
   });
 
   it('shows only while its token is hovered or selected, like the wheels', async () => {

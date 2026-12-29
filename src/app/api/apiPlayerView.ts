@@ -53,12 +53,14 @@ async function folderOf(app: App, path: string): Promise<void> {
 export async function showPlayerImage(app: App, running: Running, image: unknown, name: unknown): Promise<boolean> {
   if (!isArrayBuffer(image)) throw apiError(SHOW_IMAGE, 'the image is no ArrayBuffer.');
   const format = handoutFormat(image);
+  // The caller may use its buffer again at once: what is hashed and what is written later are the same bytes.
+  const bytes = image.slice(0);
   const display = ImageDisplayService.getInstance();
   if (!display) throw apiError(SHOW_IMAGE, 'Atlas shows no images now.');
-  const path = normalizePath(`${HANDOUT_FOLDER}/${handoutName(typeof name === 'string' ? name : '', await sha256(image), format)}`);
+  const path = normalizePath(`${HANDOUT_FOLDER}/${handoutName(typeof name === 'string' ? name : '', await sha256(bytes), format)}`);
   await stillRunning(running, folderOf(app, HANDOUT_FOLDER));
   const held = app.vault.getFileByPath(path);
-  const file = held ?? await stillRunning(running, app.vault.createBinary(path, image));
+  const file = held ?? await stillRunning(running, app.vault.createBinary(path, bytes));
   await display.displayImageOnPlayerView(file);
   const others = (): TFile[] => app.vault.getFolderByPath(HANDOUT_FOLDER)?.children.filter((child): child is TFile => child instanceof TFile && child.path !== path) ?? [];
   if (!display.isImageDisplayed()) {

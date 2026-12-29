@@ -21,7 +21,8 @@ export function randomFrom(start: number): Random {
 const INSIDE = ['SECRET', ' SECRET ', 'SECRET `SECRET` SECRET', '**SECRET**', ' SECRET [[SECRET]] ', 'SECRET\nSECRET', ' SECRET 50% ', 'SECRET [x](SECRET/y.md)', 'SECRET <i>SECRET</i>', ' - SECRET'];
 /** What it holds over paragraphs. */
 const LONG = ['SECRET', 'SECRET\n\nSECRET', '# SECRET\n\n- SECRET\n  - SECRET', '```statblock\nSECRET\n```\nSECRET', '```\nSECRET\n```', '> SECRET\n\nSECRET', '| SECRET | SECRET |\n| - | - |', '```\nSECRET', '<div>\nSECRET\n\nSECRET</div>'];
-const LONE = ['50%%', '5%% ', '`%%`', '`<!--`', '$50%%$', '\\%%', '%%%', '<b title="%%">x</b>', '<b title="<!--">x</b>', '[x%%](y.md)', '[[a%%b]]', '\n```\na %% b\n```\n', '\t5%% ', '<div>%%</div>', '$$\n1%%\n$$', '-->', '`-->`', '%%%%'];
+const LONE = ['50%%', '5%% ', '`%%`', '`<!--`', '$50%%$', '\\%%', '%%%', '<b title="%%">x</b>', '<b title="<!--">x</b>', '[x%%](y.md)', '[[a%%b]]', '\n```\na %% b\n```\n', '\t5%% ', '<div>%%</div>', '$$\n1%%\n$$', '-->', '`-->`', '%%%%', 'https://a.b/.%%. ', 'https://a.b/(%%) ', 'www.a.b/_%%_ ', '<https://a.b/%%>', '<!A %% >', '<?a %% ?>', '<![CDATA[ %% ]]>',
+  '\n# H %%\n', '\n> # H %%\n> ', '\n\n    a %%\n', '\n| a | b |\n| - | - |\n| x %% | y |\n', ' | x %% | ', '\n- a %%\n- ', '\n-      a %%\n', '\n\n[^1]: First\n\n    %%\n', '\n[^1]: a %%\n', '\n<pre>\n\na %%\n</pre>\n', '\n~~~\na\n\n%%\nb\n~~~\n', 'words `\n2. x %% ` ', 'words `\n- \nx %% ` ', 'words <b title="\n    - x %% ">', '\n- [`] x %% ` ', 'words `\n    ~~~~\n    x\n    ~~~~\ny %% ` ', 'words `\n# x\ny ` '];
 const WORDS = [
   'words ', 'words', ' ', '\n', '\n\n', '\n\n', '\n- ', '\n  - ', '\n1. ', '\n> ', '\n>> ', '\n\n- > ', '\n    ', '\n\t', '\n# ', '\n---\n', '\n| a | b |\n| - | - |\n| ', ' | ', '`', '``', '```', '\n```\n', '\n```text\n', '\n~~~\n', '\n  ```\n', '\n\t```\n', '\n    ```md\n', '\n> ```\n', '\n- ```\n', '\n````\n', '\n ```\n', '\n   ```\n', '\n> ```\n', '\n>   ```\n', '\n  - ```\n',
   '`x`', '`<canvas>`', '``<b hidden>``', '[', ']', '](', ')', '[[', ']]', '[x](y.md)', '[[Inn|the inn]]', '$', '$$', '\n$$\n', '\\', '<', '>', '<b>', '</b>', '<div>', '</div>', '\n<div>\n', '\n</div>\n', '</span>', '<span>', '<br>', '<b title="', '"', "'", '<https://a.b/c>', 'x](<https://a.b/> "t")', '[^1]', '\n[^1]: ', '&', '**', '*', '5% ', '\r\n',
@@ -32,7 +33,7 @@ const pick = (random: Random, from: readonly string[]): string => from[Math.floo
 /** Something of the GM's between its marks. */
 function secretPart(random: Random): string {
   const [inside, long] = [pick(random, INSIDE), pick(random, LONG)];
-  switch (Math.floor(random() * 14)) {
+  switch (Math.floor(random() * 18)) {
     case 0: case 1: case 2: return `%%${inside}%%`;
     case 3: return `<!--${inside}-->`;
     case 4: return `\n%%\n${long}\n%%\n`;
@@ -44,6 +45,10 @@ function secretPart(random: Random): string {
     case 10: return `<div hidden>${long}</div>`;
     case 11: return '\n```statblock\nSECRET\n\nSECRET\n```\n';
     case 12: return '\n> ```dataview\n> SECRET\n> ```\n';
+    case 13: return `\n\n%% ${inside}\n\n${inside} %%\n\n`;
+    case 14: return `\n| words ${`%%${inside}%%`.replaceAll('\n', ' ')} | b |\n| - | - |\n| x | %% SECRET %% |\n`;
+    case 15: return `\n\n[^1]: First\n\n    %%\n    SECRET\n    %%\n    words[^1]\n\n`;
+    case 16: return `\n# H %%${inside}%%\n`;
     default: return '\n- ```tasks\n  SECRET\n  ```\n';
   }
 }

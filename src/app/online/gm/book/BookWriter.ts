@@ -1,11 +1,12 @@
 import {
-  heldInBook, isPartyMove, parsePlayerBookMessage, writeBase, writeStamp, type BookQuest, type BookResourceMessage, type PlayerBookMessage, type TakenOutcome, type WriteOutcome,
+  characterBase, isItemAdd, isMadeOn, isPartyMove, madeOn, parsePlayerBookMessage, writeBase, writeStamp, type BookQuest, type BookResourceMessage, type ItemAddMessage, type PlayerBookMessage, type TakenOutcome, type WriteOutcome,
 } from '../../protocol/index.ts';
 import type { BookSharePorts } from './bookSharePorts.ts';
 import type { BookShelf } from './BookShelf.ts';
 import { applyBookMessage, EMPTY_BOOK } from './bookStore.ts';
 import type { Characters, PlayedCharacter } from './characters.ts';
 import type { PartyShare } from './PartyShare.ts';
+import { withPlayerItems } from './playerItems.ts';
 import { isOthersEntry, isWriting, writeWriting, writingsIn, type Writings } from './playerWritings.ts';
 import { checkResourceEdit, type ResourceEdit } from './resourceEdit.ts';
 import type { SharedWritings } from './SharedWritings.ts';
@@ -36,8 +37,8 @@ export interface BookParts {
 /**
  * Makes what a player wrote: checked as the protocol's parser cleaned it, against what the GM's Atlas
  * holds by now, and written where it belongs: a note or pin into the player's own books, the character's
- * bag into its book, a value into its note or its token. One made on something else than what is there
- * now (`WriteStamp.on`) is not made.
+ * bag and the items they add into its book, a value into its note or its token. One made on something else than what is there
+ * now, or for another character than is played (`WriteStamp.on`), is not made.
  */
 export class BookWriter {
   constructor(private readonly ports: BookWriterPorts, private readonly at: BookParts) {}
@@ -47,24 +48,30 @@ export class BookWriter {
     return writingsIn(this.at.writingBooks.of(player, character).map((key) => this.at.shelf.of(key)));
   }
 
-  /** What the thing a write is about reads now as its player is shown it (`WriteStamp.on`); null where it is not theirs to change. */
-  private baseOf(from: string, character: PlayedCharacter | null, message: PlayerBookMessage): string | null {
-    if (isWriting(message)) return writeBase(null, heldInBook({ ...EMPTY_BOOK, ...this.writingsOf(from, character), character: null }, message));
-    if (character === null) return null;
-    const held = isStatblockEdit(message) ? this.at.statblocks.held(character, message) : heldInBook({ ...this.at.shelf.of(character.key), character: character.sheet }, message);
-    return held === undefined ? null : writeBase(character.sheet.who ?? null, held);
+  /**
+   * Whether a write was made on what its player is shown of the thing now (`WriteStamp.on`), or for the character played
+   * now whatever the thing reads (`characterBase`); never where it is not theirs to change.
+   */
+  private isOnThis(from: string, character: PlayedCharacter | null, message: PlayerBookMessage, on: string): boolean {
+    if (isWriting(message)) return isMadeOn(on, null, { ...EMPTY_BOOK, ...this.writingsOf(from, character), character: null }, message);
+    if (character === null) return false;
+    const who = character.sheet.who ?? null;
+    if (on === characterBase(who)) return true;
+    if (!isStatblockEdit(message)) return isMadeOn(on, who, { ...this.at.shelf.of(character.key), character: character.sheet }, message);
+    const held = this.at.statblocks.held(character, message);
+    return held !== undefined && on === writeBase(who, held);
   }
 
   /** Writes what a player sent: a note or pin into their books, anything else into their character's book; `done` hears what became of it. */
   write(from: string, body: Record<string, unknown>, done: (outcome: TakenOutcome) => void, mayWrite = this.ports.isOnline(from)): void {
     const character = this.at.characters.of(from);
     const message = parsePlayerBookMessage(body);
-    const stamp = writeStamp(body);
+    const [stamp, on] = [writeStamp(body), madeOn(body)];
     if (message === null || !mayWrite) return done('refused');
     const ofSheet = message.t === 'book-resource' || isStatblockEdit(message);
     if (stamp !== null && ofSheet && character !== null && !this.at.statblocks.isShown(from, character)) return done('later');
-    // What they may not change, or another character's, never compares: the answer says nothing of what it holds.
-    if (stamp?.on !== undefined && stamp.on !== this.baseOf(from, character, message)) return done('both');
+    // What they may not change, or another character's, never compares: the answer says nothing of what it holds. Nor does what does not read as a base: only a write that says nothing of it is made whatever is there.
+    if (body.on !== undefined && (on === undefined || !this.isOnThis(from, character, message, on))) return done('both');
     const quests = new Set(this.ports.quests().map((quest) => quest.id));
     if (isWriting(message)) {
       const keys = this.at.writingBooks.of(from, character);
@@ -79,6 +86,7 @@ export class BookWriter {
     if (message.t === 'book-resource') return this.editResource(from, character, message, done);
     if (isStatblockEdit(message)) return this.at.statblocks.write(from, character, message, done);
     if (isPartyMove(message)) return this.at.party.move(from, character.key, message), done('taken');
+    if (isItemAdd(message)) return message.t === 'book-party-add' ? (this.at.party.add(from, message), done('taken')) : this.addItems(from, character.key, message, done);
     const before = this.at.shelf.of(character.key);
     const written = applyBookMessage(before, message, this.ports.atlas.clock(), quests);
     if (written === null) return done('refused');
@@ -86,6 +94,19 @@ export class BookWriter {
     // Answered before the bag that corrects it: a change of coins laid over a bag that holds it would count twice.
     done('taken');
     if (message.t === 'book-purse') this.at.party.purseWritten(from, character.key, before.purse, message);
+  }
+
+  /** Puts an item the player wrote into their character's bag, and marks it as theirs for the GM. */
+  private addItems(from: string, key: string, message: ItemAddMessage, done: (outcome: WriteOutcome) => void): void {
+    const before = this.at.shelf.of(key);
+    const outcome = withPlayerItems(before, message, from, this.ports.atlas.clock());
+    // Filled since the page last heard of it, which looks at the bag again: the item waits there for room.
+    if (outcome === null) return done('both');
+    this.at.shelf.keep(key, outcome.book);
+    done('taken');
+    // It was there already, and some of its copies may be gone since.
+    if (outcome.book === before) return this.at.party.sendBag(from, key);
+    this.at.party.addedShort(from, key, message, outcome.added);
   }
 
   /**

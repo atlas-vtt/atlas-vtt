@@ -15,8 +15,7 @@ export const palette = {
   "palette.footer.navigate": "per navigare",
   "palette.footer.select": "per selezionare",
   "palette.footer.switchTabs": "per cambiare scheda",
-  "palette.freezePlayerCamera": "Metti in pausa la partita",
-  "palette.freezePlayerWindow": "Blocca la finestra giocatori",
+  "palette.freezePlayerCamera": "Metti in pausa la vista giocatori",
   "palette.gridAppearance": "Aspetto della griglia",
   "palette.gridSettings": "Impostazioni della griglia",
 
@@ -35,7 +34,7 @@ export const palette = {
   "palette.panel.widgets": "Impostazioni dei widget",
   "palette.playerDashboard": "Configurazione della bacheca giocatori",
   "palette.sceneSnapshots": "Istantanee della scena",
-  "palette.searchPlaceholder": "Cerca comandi…",
+  "palette.searchPlaceholder": "Cerca comandi",
   "palette.openPlayerWindow": "Apri finestra giocatori",
   "palette.sendMapToPlayerView": "Invia la mappa attuale alla vista giocatori",
   "palette.showMapInPlayerWindow": "Mostra la mappa attuale nella finestra giocatori locale",

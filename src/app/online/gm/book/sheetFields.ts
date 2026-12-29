@@ -1,5 +1,5 @@
 import {
-  bookLine, MAX_BOOK_TITLE, MAX_SHEET_OPTIONS, isBlankValue, parseSheetField, parseSheetRaw, sheetBase, type SheetField, type SheetFieldType, type SheetRaw,
+  MAX_BOOK_TITLE, MAX_SHEET_OPTIONS, isBlankValue, parseSheetField, parseSheetRaw, sheetBase, type SheetField, type SheetFieldType, type SheetRaw,
 } from '../../protocol/index.ts';
 import type { ResourceDefinition, ResourceValue } from '../../../resources/resourceTypes';
 import type { SheetState } from '../../../statblocks/render/sheetState';
@@ -39,11 +39,11 @@ const FIELD_TYPES: Readonly<Partial<Record<TemplateField['type'], SheetFieldType
 /** The most bytes a value may take for a player to change it: their edit sends it back whole, within one player frame. */
 const MAX_EDITED_BYTES = 3 * 1024;
 
-/** A choice's options as a page takes them, or null where one is longer than a line or they are more than it holds: the player would pick what the note does not offer. */
+/** A choice's options as a page takes them, or null where one is longer than a line, one holds a comment of the GM's or they are more than it holds: the player would pick what the note does not offer. */
 function sheetOptions(options: readonly string[] | undefined): string[] | null | undefined {
   if (options === undefined) return undefined;
   if (options.length > MAX_SHEET_OPTIONS) return null;
-  const lines = options.map((option) => bookLine(option, MAX_BOOK_TITLE));
+  const lines = options.map((option) => clippedLine(option, MAX_BOOK_TITLE));
   return lines.every((line, index): line is string => line !== null && line === options[index]?.trim()) ? lines : null;
 }
 

@@ -144,3 +144,16 @@ export function fakeCampaigns(players: ConstructorParameters<typeof FakeSeats>[0
   const seats = new TableSeats(files, 'c1');
   return { seats, files, playing: () => 'c1', play: () => undefined, stop: () => undefined, onChange: () => () => undefined, open: () => Promise.resolve(seats), known: () => seats, bound: () => undefined };
 }
+
+/** `fakeCampaigns` played as `CampaignPlay` plays it: stopped, none is played until a table plays it again, and each change is told. */
+export function playedCampaigns(...args: Parameters<typeof fakeCampaigns>): ReturnType<typeof fakeCampaigns> {
+  const campaigns = fakeCampaigns(...args);
+  let playing: string | null = 'c1';
+  const listeners = new Set<() => void>();
+  const play = (next: string | null): void => {
+    if (next === playing) return;
+    playing = next;
+    for (const listener of [...listeners]) listener();
+  };
+  return { ...campaigns, playing: () => playing, play, stop: () => play(null), onChange: (listener) => (listeners.add(listener), () => void listeners.delete(listener)) };
+}

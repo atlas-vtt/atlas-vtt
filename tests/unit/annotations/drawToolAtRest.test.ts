@@ -6,11 +6,6 @@ import { SELECTION_BAR } from '../../../src/app/pixi/annotations/BarMenuPress';
 import { DRAW_TOOL_BARS } from '../../../src/app/pixi/annotations/TypingWatch';
 import { drawScene, type DrawScene } from '../../helpers/drawScene';
 
-// jsdom draws no glyphs: the turn handle's never arrives
-vi.mock('../../../src/app/pixi/rotateHandleLook', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/app/pixi/rotateHandleLook')>()),
-  rotateIconTexture: () => new Promise(() => undefined),
-}));
 
 type Point = { x: number; y: number };
 const box = (x: number, y: number, more: Partial<DrawingInput> = {}): DrawingInput =>

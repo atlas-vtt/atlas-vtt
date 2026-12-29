@@ -29,6 +29,7 @@ import type { FaceNumbers } from './dieArtwork';
 import type { DieRole } from './diceScene';
 import { DroppedDice } from './droppedDice';
 import type { DieAnim, DieImpact } from './dieMotion';
+import { DieRim } from './dieRim';
 import { FLOOR_Y } from './dieTour';
 import { chainLengthFor, GhostTrail } from './ghostTrail';
 import { landingSparks, wallSparks, type Crit } from './impactSparks';
@@ -86,6 +87,7 @@ export interface PlannedBody {
 
 export class DiceRenderer {
   private readonly scene = new THREE.Scene();
+  private readonly rim = new DieRim();
   private readonly view = new StageCamera();
   private readonly shadow: StageShadow;
   /** Where the frames are shown; null where the document has no 2D canvas. */
@@ -212,6 +214,12 @@ export class DiceRenderer {
 
     let moved = false;
     let strongest: DieImpact | null = null;
+    for (const [i, die] of dice.entries()) {
+      const hit = die.anim.impact;
+      if (hit?.kind === 'wall' && hit !== this.shown[i] && (!strongest || hit.strength > strongest.strength)) strongest = hit;
+    }
+    this.view.place(strongest, dt);
+    this.rim.fit(this.view.camera);
     for (let i = 0; i < this.meshes.length; i++) {
       const die = dice[i];
       const mesh = this.meshes[i]!;
@@ -225,13 +233,13 @@ export class DiceRenderer {
       mesh.visible = visible;
       if (!visible) continue;
       if (place(mesh, anim)) moved = true;
+      this.rim.place(mesh, anim, die.sides);
 
       const hit = anim.impact;
       if (hit && hit !== this.shown[i]) {
         if (hit.kind === 'wall') {
-          if (hit.preceding) this.sparks.emit(wallSparks(anim, hit.preceding));
-          this.sparks.emit(wallSparks(anim, hit));
-          if (!strongest || hit.strength > strongest.strength) strongest = hit;
+          if (hit.preceding) this.sparks.emit(wallSparks(anim, hit.preceding, this.rim.point(mesh, die.sides, hit.preceding)));
+          this.sparks.emit(wallSparks(anim, hit, this.rim.point(mesh, die.sides, hit)));
         } else if (hit.kind === 'settle') this.sparks.emit(landingSparks(anim, die.burst ?? crit));
       }
       this.shown[i] = hit;
@@ -242,7 +250,6 @@ export class DiceRenderer {
     this.shadow.update(dice, emphasis, moved);
     this.dropped.dim(dim);
 
-    this.view.place(strongest, dt);
     this.sparks.step(dt);
 
     if (this.output) this.gpu.draw(this.scene, this.view.camera, this.viewport.width, this.viewport.height, this.output);

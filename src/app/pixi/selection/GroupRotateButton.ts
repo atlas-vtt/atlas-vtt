@@ -1,10 +1,10 @@
-import { Container, Graphics, Sprite, Texture, type FederatedPointerEvent } from 'pixi.js';
+import { Container, Graphics, type FederatedPointerEvent } from 'pixi.js';
 import { MOTION_NORMAL_MS } from '../../utils/motion';
 import { MAP_LAYER_Z } from '../mapLayerOrder';
-import { paintRotateHandle, rotateIconTexture, ROTATE_ICON_SHARE } from '../rotateHandleLook';
+import { MapButton } from '../MapButton';
 import { destroyTree } from '../utils/destroyTree';
 import { HandleHitArea } from '../utils/handleHitArea';
-import { isDarkTheme } from '../utils/canvasBadgeColors';
+import { canvasBadgeColors } from '../utils/canvasBadgeColors';
 import { MeasureLabel } from '../utils/measureLabel';
 import { isPrimaryPress } from '../utils/pointerButtons';
 import { ValueTransition } from '../utils/ValueTransition';
@@ -15,7 +15,7 @@ import { turnLabel } from './groupTurn';
 /** The button's look, in screen pixels. */
 const LOOK = {
   /** The disc, a little larger than a token's own rotate handle: it turns a whole group. */
-  radius: 12,
+  radius: 15,
   /** What a press may miss the disc by and still take it. */
   reach: 4,
   /** From the frame's top edge to the disc. */
@@ -55,9 +55,7 @@ export class GroupRotateButton {
   /** Above the frame's top middle, which need not lie straight above the pivot the arm turns about. */
   private readonly mount = new Container();
   private readonly stem = new Graphics();
-  private readonly handle = new Container({ label: 'groupRotateHandle', eventMode: 'static', cursor: 'grab' });
-  private readonly disc = new Graphics();
-  private readonly glyph = new Sprite();
+  private readonly handle = new MapButton('rotate', LOOK.radius, { hairline: 1 });
   /** The angle while turning, as a measurement shows its distance; made when first shown, since its text reads the theme. */
   private label: MeasureLabel | null = null;
   private readonly fade = new ValueTransition(1, MOTION_NORMAL_MS, (value) => { this.layer.alpha = value; });
@@ -65,13 +63,14 @@ export class GroupRotateButton {
   private held = false;
   private drawn = '';
   private accent = 0;
-  private glyphDark: boolean | null = null;
-  private destroyed = false;
+  /** The theme's ink the button was last painted in. */
+  private paintedInk: number | null = null;
 
   constructor(private readonly deps: GroupRotateButtonDeps) {
+    this.handle.label = 'groupRotateHandle';
+    this.handle.eventMode = 'static';
+    this.handle.cursor = 'grab';
     this.handle.hitArea = new HandleHitArea(this.handle, LOOK.radius + LOOK.reach);
-    this.glyph.anchor.set(0.5);
-    this.handle.addChild(this.disc, this.glyph);
     this.mount.addChild(this.stem, this.handle);
     this.arm.addChild(this.mount);
     this.layer.addChild(this.arm);
@@ -100,7 +99,7 @@ export class GroupRotateButton {
       this.fade.jumpTo(this.deps.reducedMotion() ? 1 : 0);
       if (this.layer.alpha < 1) this.fade.animateTo(1);
     }
-    if (isDarkTheme() !== this.glyphDark) {
+    if (canvasBadgeColors().stroke !== this.paintedInk) {
       this.accent = this.deps.accent();
       this.paint();
     }
@@ -159,44 +158,21 @@ export class GroupRotateButton {
 
   /** Paints the disc and glyph again in the current theme. */
   paint(): void {
-    if (this.destroyed) return;
-    const emphasised = this.hovered || this.held;
-    paintRotateHandle(this.disc, LOOK.radius, emphasised);
+    this.paintedInk = canvasBadgeColors().stroke;
+    this.handle.setEmphasised(this.hovered);
+    this.handle.setHeld(this.held);
+    this.handle.paint();
     this.handle.scale.set(this.held ? 0.94 : 1);
     if (this.label) this.label.view.visible = false;
-    const dark = isDarkTheme();
-    if (dark !== this.glyphDark) {
-      this.glyphDark = dark;
-      void this.loadGlyph(dark);
-    }
   }
 
   destroy(): void {
-    this.destroyed = true;
     this.fade.cancel();
-    const texture = this.glyph.texture;
     destroyTree(this.layer);
-    if (texture !== Texture.EMPTY && !texture.destroyed) texture.destroy(true);
   }
 
   private setHovered(hovered: boolean): void {
     this.hovered = hovered;
     this.paint();
-  }
-
-  private async loadGlyph(dark: boolean): Promise<void> {
-    try {
-      const texture = await rotateIconTexture(dark);
-      if (this.destroyed || this.glyphDark !== dark) {
-        texture.destroy(true);
-        return;
-      }
-      const previous = this.glyph.texture;
-      this.glyph.texture = texture;
-      this.glyph.scale.set((2 * LOOK.radius * ROTATE_ICON_SHARE) / texture.width);
-      if (previous !== Texture.EMPTY && !previous.destroyed) previous.destroy(true);
-    } catch (error) {
-      console.error('[GroupRotateButton] Could not draw the rotate glyph:', error);
-    }
   }
 }

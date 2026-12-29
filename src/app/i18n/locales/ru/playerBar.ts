@@ -1,7 +1,6 @@
 import type { Translation } from '../../types';
 
 export const playerBar: Translation = {
-  'playerBar.bar': 'Окно игроков',
   'playerBar.fullScreen': 'Во весь экран на ТВ',
   'playerBar.fullScreenHint': 'Разворачивает окно игроков на весь второй экран',
   'playerBar.leaveFullScreen': 'Выйти из полноэкранного режима',
@@ -11,13 +10,8 @@ export const playerBar: Translation = {
   'playerBar.toggleCurtain': 'Скрыть или открыть карту в окне игроков',
   'playerBar.playersSee': 'Настройки стола',
   'playerBar.close': 'Закрыть окно игроков',
-  'playerBar.freeze': 'Приостановить игру',
-  'playerBar.unfreeze': 'Продолжить игру',
-  'playerBar.holdWindow': 'Заморозить окно игроков',
-  'playerBar.holdWindowHint': 'Оно остаётся на этой части карты, а игра идёт дальше',
-  'playerBar.releaseWindow': 'Окно игроков снова следует за вами',
-  'playerBar.windowFrozen': 'Заморожено',
-  'playerBar.toggleFreeze': 'Заморозить или разморозить окно игроков',
+  'playerBar.freeze': 'Приостановить вид игроков',
+  'playerBar.unfreeze': 'Продолжить: вид игроков снова следует за вами',
   'playerBar.freezeTrueScale': 'С включённым TrueScale закрепить игроков на кадре на вашей карте',
   'playerBar.takeBack': 'Забрать раздаточный материал',
   'playerBar.openHint': 'Показывать представленную сцену и на экране за столом',

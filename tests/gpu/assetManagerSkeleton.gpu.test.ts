@@ -42,7 +42,7 @@ function assetsOf(tab: Tab, count: number): AnyAsset[] {
       case 'party': return { ...base, type: 'tokens', imageUrl: PIXEL };
       case 'maps': return { ...base, type: 'maps', imageUrl: PIXEL, mapFilePath: 'map.webp' };
       case 'scenes': return { ...base, type: 'scenes' };
-      case 'encounters': return { ...base, type: 'encounters', tokens: [], tokenPreviews: [{ url: PIXEL }, { url: PIXEL }, { url: PIXEL }] };
+      case 'encounters': return { ...base, type: 'encounters', tokens: [], tokenPreviews: Array.from({ length: 3 }, () => ({ url: PIXEL, token: { imagePath: 'art/token.webp' } })) };
       case 'books': return { ...base, type: 'books', status: null, cover: LETTER, shelf: LETTER.height / LETTER.width };
     }
   });

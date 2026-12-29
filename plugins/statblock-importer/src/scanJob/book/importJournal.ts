@@ -89,7 +89,7 @@ export class ImportJournal {
       defaultCollection: () => tokens.defaultCollection(),
       newCollection: () => tokens.newCollection(),
       list: (collectionId) => tokens.list(collectionId),
-      ring: tokens.ring,
+      ring: () => tokens.ring(),
       create: async (token) => {
         const created = await tokens.create(token);
         this.made.push(created.id);

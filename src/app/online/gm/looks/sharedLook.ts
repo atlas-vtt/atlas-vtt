@@ -70,7 +70,7 @@ function sharedArt({ art }: ShownLook, pictures: Pictures): SharedLookArt | null
 
 function sharedOver({ over }: ShownLook, pictures: Pictures): SharedLookOver | null {
   if (over === null) return null;
-  if (over.kind === 'top') return 'top';
+  if (over.kind === 'arc') return { at: over.arc.at, width: over.arc.width, ...(over.arc.erasures && { erasures: over.arc.erasures }) };
   const mask = pictures.get(over.mask);
   return mask && { mask };
 }

@@ -8,7 +8,7 @@ import type { LogStore } from '../../../../src/app/online/gm/log/logStore.ts';
 import { vaultNoteLinks } from '../../../../src/app/plugin/vaultNoteLinks';
 import { ANA, BEN, nameWorldMapTree, openTable, WORLD_MAP, type OpenTable } from './bookTableHarness.ts';
 import { FakeNotes } from './fakeNotes.ts';
-import { app, workspace } from './fakeTable.ts';
+import { app, workspace, stopNow } from './fakeTable.ts';
 import { advanceSettled as advance } from './settled.ts';
 
 // The GM's marks draw with PIXI over Atlas's canvas, which a table of books has no use for.
@@ -51,7 +51,7 @@ describe('the links in the notes players found at pins', () => {
   });
 
   afterEach(() => {
-    table.online.stop();
+    stopNow(table.online);
     Object.assign(app, own);
     setNoteLinkGate(null);
     workspace.assets = null;

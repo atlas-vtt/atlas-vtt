@@ -40,11 +40,14 @@ function componentId(id: string): string {
   return BLOCK_ID.test(id) ? id : (sheetItemKeys([id])[0] ?? '0~0').split('~')[0] ?? '0';
 }
 
-/** The parts every ability of a list has, as the template shapes them; a part a page cannot take is left out. */
+/** The parts every ability of a list has, as the template shapes them; a part a page cannot take is left out, and so is an option that holds a comment of the GM's, which a pick would write without it. */
 function abilityParts(shape: EntryShape | undefined): AbilityPart[] {
   return (shape?.extras ?? []).flatMap((extra): AbilityPart[] => {
     if (!isFieldKey(extra.key)) return [];
-    const options = extra.options?.slice(0, MAX_SHEET_OPTIONS).flatMap((option) => bookLine(option, MAX_BOOK_TITLE) ?? []);
+    const options = extra.options?.slice(0, MAX_SHEET_OPTIONS).flatMap((option) => {
+      const line = clippedLine(option, MAX_BOOK_TITLE);
+      return line === null || line !== bookLine(option, MAX_BOOK_TITLE) ? [] : [line];
+    });
     return [{
       key: extra.key,
       label: clippedLine(extra.label, MAX_BOOK_TITLE) ?? extra.key,

@@ -24,15 +24,15 @@ describe('whose rules a campaign\'s table plays by', () => {
   it('is a choice only where the campaign\'s rules differ from the collection of the map', () => {
     expect(appTableRules(playedCampaignWorld(fifth).app, 'saga', DUNGEON_MAP)).toBeNull();
     const other = playedCampaignWorld(cairn);
-    expect(appTableRules(other.app, 'saga', DUNGEON_MAP)).toEqual({ owner: 'campaign', campaign: 'D&D 5e', collection: 'Cairn' });
+    expect(appTableRules(other.app, 'saga', DUNGEON_MAP)).toBe('campaign');
     // A map outside every collection has no rules of its own to go back to.
     expect(appTableRules(other.app, 'saga', 'elsewhere.atlasmap')).toBeNull();
-    expect(appTableRules(playedCampaignWorld({ conditions: [] }).app, 'saga', DUNGEON_MAP)).toMatchObject({ collection: null });
+    expect(appTableRules(playedCampaignWorld({ conditions: [] }).app, 'saga', DUNGEON_MAP)).toBe('campaign');
   });
 
   it('is one where the systems read alike but a condition has another id, which tokens carry', () => {
     const renamed = fifth.conditions.map((condition, index) => (index === 0 ? { ...condition, id: 'my-own' } : condition));
-    expect(appTableRules(playedCampaignWorld({ ...fifth, conditions: renamed }).app, 'saga', DUNGEON_MAP)).toMatchObject({ owner: 'campaign' });
+    expect(appTableRules(playedCampaignWorld({ ...fifth, conditions: renamed }).app, 'saga', DUNGEON_MAP)).toBe('campaign');
   });
 
   it('changes what a played map reads at once, and keeps the campaign\'s own system for later', () => {
@@ -44,7 +44,7 @@ describe('whose rules a campaign\'s table plays by', () => {
 
     choices.useRules('saga', 'collection');
     expect(shown()).toEqual(CAIRN.rules.conditions.map((condition) => condition.id));
-    expect(appTableRules(world.app, 'saga', DUNGEON_MAP)?.owner).toBe('collection');
+    expect(appTableRules(world.app, 'saga', DUNGEON_MAP)).toBe('collection');
     expect(world.storedSystem()).toEqual(dnd5eSystem());
 
     choices.useRules('saga', 'campaign');

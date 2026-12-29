@@ -25,6 +25,16 @@ describe('the importer\'s texts', () => {
     }
   });
 
+  it('end in dots only while something is under way ("Reading…"), never as the name of a button, menu entry, command or search field', () => {
+    const texts = (message: (typeof en)[keyof typeof en] | undefined): string[] => (message === undefined ? [] : typeof message === 'string' ? [message] : Object.values(message));
+    const dotted = (message: Parameters<typeof texts>[0]): boolean => texts(message).some((text) => /(…|\.\.\.)\s*$/.test(text));
+    const underWay = /(^|[.:!] )[A-Z]?[a-z]*ing\b[^.…]*…$/;
+    expect(Object.entries(en).filter(([, message]) => dotted(message) && !texts(message).every((text) => underWay.test(text)))).toEqual([]);
+    for (const [code, locale] of Object.entries(TRANSLATIONS)) {
+      expect(Object.keys(en).filter((key) => dotted(locale?.[key as keyof typeof en] as Parameters<typeof texts>[0]) && !dotted(en[key as keyof typeof en])), code).toEqual([]);
+    }
+  });
+
   it('keep each file\'s keys under its own name', () => {
     expect(Object.keys(en).every((key) => /^[a-z][A-Za-z]*\.[\w.-]+$/.test(key))).toBe(true);
   });

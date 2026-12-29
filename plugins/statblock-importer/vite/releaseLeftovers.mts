@@ -49,9 +49,12 @@ function forms(message: Message): string[] {
 const releaseForms = new Set(LOCALES.flatMap(({ all, extracting }) => (
   Object.entries(all).flatMap(([key, message]) => (key in extracting || message === undefined ? [] : forms(message)))
 )));
+const releaseTexts = [...releaseForms];
+/** A text that begins or lies within one the release shows ("Import statblocks", "Import statblocks with art") proves nothing. */
+const inReleaseText = (text: string): boolean => releaseTexts.some((shown) => shown.includes(text));
 const extractionForms = [...new Set(LOCALES.flatMap(({ extracting }) => (
   Object.values(extracting).flatMap((message) => (message === undefined ? [] : forms(message)))
-)).filter((text) => text.length >= MIN_TEXT_LENGTH && !releaseForms.has(text)))];
+)).filter((text) => text.length >= MIN_TEXT_LENGTH && !inReleaseText(text)))];
 const templateTexts = BUILT_IN_TEMPLATES.flatMap(({ name, template }) => [name, template.source?.attribution, template.source?.trademarkNotice])
   .filter((text): text is string => typeof text === 'string' && text.length >= MIN_TEXT_LENGTH);
 

@@ -70,7 +70,7 @@ describe('Sidekick\'s panel and the Atlas account', () => {
     const account = accountRig('bearer-token');
     account.me = NO_ACCESS;
     const rig = await opened(account);
-    expect(within(panel()).getByText('Online play is in early access. Redeem an invite key on your account page.')).toBeTruthy();
+    expect(within(panel()).getByText('Online play is in closed beta, so hosting needs Atlas Online or an invite key for now. Free hosting comes with the open beta.')).toBeTruthy();
     expect(buttons()).toEqual(['Sign out', 'Open account page']);
     fireEvent.click(within(panel()).getByRole('button', { name: 'Open account page' }));
     expect(account.opened).toHaveLength(1);

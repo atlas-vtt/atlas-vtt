@@ -12,14 +12,14 @@ describe('the PDF picker over Atlas\'s Books tab', () => {
     const watch = vi.fn();
     const picker = new PdfPicker(app, vi.fn(), vi.fn(), watch);
     const items = picker.getItems();
-    expect(items.map((item) => picker.getItemText(item))).toEqual(['From your computer…', 'Watch a folder…', 'Books/Book A.pdf']);
+    expect(items.map((item) => picker.getItemText(item))).toEqual(['From your computer', 'Watch a folder', 'Books/Book A.pdf']);
     picker.onChooseItem(items[1]!);
     expect(watch).toHaveBeenCalledTimes(1);
   });
 
   it('offers no folder where it is opened for a PDF alone', () => {
     const picker = new PdfPicker(app, vi.fn(), vi.fn());
-    expect(picker.getItems().map((item) => picker.getItemText(item))).toEqual(['From your computer…', 'Books/Book A.pdf']);
+    expect(picker.getItems().map((item) => picker.getItemText(item))).toEqual(['From your computer', 'Books/Book A.pdf']);
   });
 });
 
@@ -32,6 +32,6 @@ describe('the PDF picker\'s ways besides the vault\'s PDFs', () => {
       picker.renderSuggestion({ item, match: { score: 0, matches: [] } }, row);
       return [row.querySelector('.suggestion-title')?.textContent, [...row.querySelectorAll('.suggestion-item.mod-complex .suggestion-note')].map((note) => note.textContent)];
     });
-    expect(hints).toEqual([['From your computer…', ['A PDF outside this vault']], ['Watch a folder…', ['Every PDF put there is added']]]);
+    expect(hints).toEqual([['From your computer', ['A PDF outside this vault']], ['Watch a folder', ['Every PDF put there is added']]]);
   });
 });

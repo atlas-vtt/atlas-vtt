@@ -7,12 +7,13 @@ import { TokenResizeUI } from '../../src/app/pixi/TokenResizeUI';
 import { TokenRotationUI } from '../../src/app/pixi/TokenRotationUI';
 import { UIManager } from '../../src/app/pixi/token-renderer/UIManager';
 import type { TokenGroupContainer } from '../../src/app/pixi/token-renderer/types';
-import { computeTokenPixelSize, tokenUIScale } from '../../src/app/pixi/token-renderer/tokenSizing';
+import { computeTokenPixelSize, RESIZE_HANDLE_SIZE, tokenUIScale } from '../../src/app/pixi/token-renderer/tokenSizing';
 import { createViewAtlasStore, type ViewAtlasState } from '../../src/app/storeFactory';
 import type { Character } from '../../src/app/types';
 import { createInMemoryApp } from '../mocks/inMemoryVault';
 import { MOTION_SLOW_MS } from '../../src/app/utils/motion';
 import { HP } from '../mocks/resourceFixtures';
+import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
 const hero: Character = { id: 'hero', kind: 'character', name: '', imagePath: 'hero.png', x: 0, y: 0, size: 1, rotation: 0,
   resources: { hp: { current: 5, max: 10 } } };
@@ -30,10 +31,10 @@ afterEach(() => { vi.restoreAllMocks(); });
 describe('token UI scale', () => {
   it('keeps a medium token on a 70px grid at the design size and grows linearly with the token', () => {
     expect(tokenUIScale(medium)).toBe(1);
-    expect(tokenUIScale(gargantuan)).toBe(4);
+    expect(tokenUIScale(4 * medium)).toBe(4);
   });
 
-  /** Screen size of a selected token's 64-unit bar: SELECTED_TOKEN_UI_SCREEN_SCALE × 64. */
+  /** Screen size of 64 units of a selected token's UI: SELECTED_TOKEN_UI_SCREEN_SCALE × 64. */
   const selectedBarOnScreen = 64 * 2.25;
 
   /** A DM view with `hero` as a `spriteWidth` px token at world (100, 100), with its UI and +/- controls. */
@@ -41,9 +42,7 @@ describe('token UI scale', () => {
     store: ReturnType<typeof createViewAtlasStore>; viewport: Container; uiManager: UIManager; tokenGroup: Container;
     barWorldWidth: () => number; barScreenWidth: () => number; controlsScale: () => number;
   } {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn(),
-    } as unknown as CanvasRenderingContext2D);
+    stubJsdomGraphics();
     const { app } = createInMemoryApp({ files: {} });
     const store = createViewAtlasStore(app, 'token-ui-scale');
     const token = { ...hero, size: spriteWidth === medium ? 1 : 2.5 };
@@ -89,7 +88,7 @@ describe('token UI scale', () => {
   });
 
   it.each([
-    [medium, 0.5], [medium, 1], [gargantuan, 0.5], [gargantuan, 1.5],
+    [medium, 0.75], [medium, 1], [gargantuan, 0.5], [gargantuan, 1.5],
   ])('shows a selected %i px token\'s bars and controls at one size on screen at zoom %d', (spriteWidth, zoom) => {
     useAnimationFrames();
     const { store, uiManager, barScreenWidth, barWorldWidth, controlsScale } = buildView(spriteWidth, zoom);
@@ -98,6 +97,16 @@ describe('token UI scale', () => {
       vi.advanceTimersByTime(MOTION_SLOW_MS + 50);
       expect(barScreenWidth()).toBeCloseTo(selectedBarOnScreen, 6);
       expect(controlsScale()).toBeCloseTo(barWorldWidth() / 64, 6);
+    } finally { uiManager.destroyAll(); }
+  });
+
+  it('gives a token that is small on screen the same panel: its size never changes as the map zooms', () => {
+    useAnimationFrames();
+    const { store, uiManager, barScreenWidth } = buildView(medium, 0.5);
+    try {
+      store.getState().setSelection(['hero']);
+      vi.advanceTimersByTime(MOTION_SLOW_MS + 50);
+      expect(barScreenWidth()).toBeCloseTo(selectedBarOnScreen, 6);
     } finally { uiManager.destroyAll(); }
   });
 
@@ -152,6 +161,24 @@ describe('token UI scale', () => {
     } finally { uiManager.destroyAll(); }
   });
 
+  it('takes the buttons and wheels away while the token is dragged: they stand on the panel', () => {
+    useAnimationFrames();
+    const { store, uiManager } = buildView(medium);
+    const controls = uiManager.getControlsUI()!.getContainer();
+    try {
+      store.getState().setSelection(['hero']);
+      vi.advanceTimersByTime(MOTION_SLOW_MS + 50);
+      expect(controls.alpha).toBe(1);
+      uiManager.setTokensHeld(['hero']);
+      vi.advanceTimersByTime(MOTION_SLOW_MS + 50);
+      expect(controls.alpha).toBe(0);
+      expect(uiManager.getTokenUIs().hero!.getContainer().children[1]!.children[0]!.visible).toBe(false);
+      uiManager.setTokensHeld([]);
+      vi.advanceTimersByTime(MOTION_SLOW_MS + 50);
+      expect(controls.alpha).toBe(1);
+    } finally { uiManager.destroyAll(); }
+  });
+
   it('keeps a token selected by a press at rest until the pointer is released', () => {
     useAnimationFrames();
     const { store, uiManager, barWorldWidth } = buildView(gargantuan);
@@ -186,12 +213,15 @@ describe('token UI scale', () => {
       uiManager.syncUIScale('hero', medium);
       window.dispatchEvent(new CustomEvent('atlas-token-resize-ended', { detail: { tokenIds: ['hero'] } }));
       expect(controls.getContainer().visible).toBe(true);
-      expect(controls.getContainer().position.y + controls.getContainer().children[0]!.position.y).toBe(100 + medium / 2);
+      // The controls hang where the token's own UI hangs its panel
+      const below = uiManager.getTokenUIs().hero!.getContainer().children[0]!;
+      expect(controls.getContainer().children[0]!.position.y).toBe(below.position.y);
+      expect(controls.getContainer().position.y).toBe(100);
       expect(controlsScale()).toBeCloseTo(barWorldWidth() / 64, 6);
     } finally { uiManager.destroyAll(); }
   });
 
-  it('scales resize and rotation handles with the token, including while it is resized', () => {
+  it('draws resize and rotation handles large enough to take and never as plates over the art, whatever the token\'s size and the zoom', () => {
     // The handle icons are optional and skipped without a 2D canvas.
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const state = { grid: { size: 70 }, objects: { tokens: { hero: { ...hero, size: 2.5 } } }, selectedIds: ['hero'] };
@@ -206,9 +236,17 @@ describe('token UI scale', () => {
       rotationUI.showHandles(['hero'], { hero: tokenGroup });
       const handles = [...resizeUI.getHandles(), ...rotationUI.getHandles()];
       expect(handles).toHaveLength(3);
-      for (const handle of handles) expect(handle.scale.x).toBe(4);
-      rotationUI.updateHandlePositions(undefined, { hero: 1 });
-      expect(rotationUI.getHandles()[0]!.scale.x).toBe(1);
+      for (const zoom of [0.3, 1, 4]) {
+        viewport.scale.set(zoom);
+        for (const size of [1, 2.5]) {
+          resizeUI.updateHandlePositions(undefined, { hero: size });
+          rotationUI.updateHandlePositions(undefined, { hero: size });
+          for (const handle of handles) {
+            expect(handle.scale.x * RESIZE_HANDLE_SIZE * zoom).toBeGreaterThanOrEqual(24 - 1e-9);
+            expect(handle.scale.x * RESIZE_HANDLE_SIZE * zoom).toBeLessThanOrEqual(38 + 1e-9);
+          }
+        }
+      }
     } finally {
       resizeUI.destroy();
       rotationUI.destroy();

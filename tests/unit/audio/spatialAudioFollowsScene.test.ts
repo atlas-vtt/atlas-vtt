@@ -95,6 +95,20 @@ afterEach(() => {
 
 describe('spatial audio follows the scene', () => {
 
+  it('does not wake the store for each step on a silent level', async () => {
+    const { store, token, fountain } = await listening();
+    store.getState().removeObjects([fountain]);
+    await settle();
+    let changes = 0;
+    const stop = store.subscribe((state, previous) => {
+      if (state._audioDirty !== previous._audioDirty) changes++;
+    });
+    store.getState().setTokenPositions([{ id: token, x: 100, y: 100 }]);
+    await settle();
+    stop();
+    expect(changes).toBe(0);
+  });
+
   it('plays a sound in reach of the token selected', async () => {
     await listening();
     expect(playing()).toEqual([3]);

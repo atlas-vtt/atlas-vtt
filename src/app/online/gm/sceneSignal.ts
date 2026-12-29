@@ -1,6 +1,7 @@
 import { tableControlsStore } from '../../stores/tableControlsStore';
 import { everyoneSharesVision, type AtlasPlayerSettings } from './atlasLighting.ts';
 import { playable, type ObservedStore, type SceneState } from './atlasView.ts';
+import type { SharedMapTheme } from '../protocol/index.ts';
 
 /** Calls `listener` at each change of what it follows; returns what stops it. */
 export type Follow = (listener: () => void) => () => void;
@@ -22,6 +23,8 @@ export interface AtlasInputs {
   readonly sharedVision: boolean;
   /** The GM's accent colour as `#rrggbb`, which measurements are drawn in; null while it cannot be read. */
   readonly accent: string | null;
+  /** What the GM's map draws its own UI in; absent where it cannot be read. */
+  readonly mapTheme?: SharedMapTheme | undefined;
 }
 
 /** What players' pictures are made of beside the GM's renderer, as of the last change. */
@@ -40,6 +43,8 @@ export interface SceneSources {
   readonly settings: { read(): AtlasPlayerSettings; readonly follow: Follow };
   /** The GM's accent colour as it is now. */
   accent(): string | null;
+  /** What the GM's map draws its own UI in now. */
+  mapTheme?(): SharedMapTheme | undefined;
   /** Everything else that tells of a change of Atlas: of what `accent` reads, or of what the shares read through Atlas. */
   readonly atlas: readonly Follow[];
 }
@@ -124,7 +129,7 @@ export class SceneSignal {
   private readAtlas(): AtlasInputs {
     const settings = this.sources.settings.read();
     const { paused, playMode } = tableControlsStore.getState();
-    return { settings, paused, sharedVision: everyoneSharesVision(settings, playMode), accent: this.sources.accent() };
+    return { settings, paused, sharedVision: everyoneSharesVision(settings, playMode), accent: this.sources.accent(), mapTheme: this.sources.mapTheme?.() };
   }
 
   private tell(change: SceneChange): void {

@@ -23,7 +23,7 @@ function openPalette(): { input: HTMLElement; anchor: HTMLElement } {
   const store = create(() => ({}));
   render(<ViewStoreProvider store={store}><CommandPalette isOpen onClose={vi.fn()} /></ViewStoreProvider>);
   act(() => vi.advanceTimersByTime(100));
-  const input = screen.getByPlaceholderText('Search commands…');
+  const input = screen.getByPlaceholderText('Search commands');
   const anchor = input.closest<HTMLElement>('.atlas-command-palette-anchor');
   if (!anchor) throw new Error('the palette has no anchor');
   return { input, anchor };

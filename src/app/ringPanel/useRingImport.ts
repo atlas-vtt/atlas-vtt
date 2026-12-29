@@ -30,7 +30,7 @@ export interface RingImport {
     onDragLeave: (event: DragEvent) => void;
     onDrop: (event: DragEvent) => void;
   };
-  /** Import…: pictures, or a folder of them. */
+  /** Import: pictures, or a folder of them. */
   menuEntries: () => ContextMenuEntry[];
 }
 

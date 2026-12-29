@@ -58,6 +58,8 @@ export class DragRuler {
   /** The token whose ruler dissolves after its drag, until it is gone: players who did not see that ruler do not see it leave. */
   private leftTokenId: string | null = null;
   private keyWindow: Window | null = null;
+  /** While the ruler has followed the pointer further than the token is drawn: the path it shows until then. */
+  private ahead: { shown: DragRulerPath | null } | null = null;
 
   constructor(
     private readonly view: DragRulerView,
@@ -82,10 +84,25 @@ export class DragRuler {
 
   /** Measures to the cell a token at `position` would snap to, and draws the line to `position` itself. */
   update(position: Point): void {
+    this.follow(position);
+    this.show();
+  }
+
+  /**
+   * Measures to `position` as `update` does, but shows and tells nothing of it until `show`: the
+   * token is not drawn there yet, and its path, which players get too, must not run ahead of it.
+   */
+  follow(position: Point): void {
     if (!this.tokenId) return;
+    if (!this.ahead) this.ahead = { shown: this.path() };
     this.landing = this.snap(position);
     this.tip = { x: position.x, y: position.y };
-    this.redraw();
+  }
+
+  /** The token is drawn where the ruler followed it to. */
+  show(): void {
+    this.ahead = null;
+    if (this.tokenId) this.redraw();
   }
 
   /** The drag is over: its ruler dissolves. Nothing outside a drag, so a ruler on its way out is left to it. */
@@ -98,6 +115,7 @@ export class DragRuler {
     this.waypoints = [];
     this.landing = null;
     this.tip = null;
+    this.ahead = null;
     this.leftTokenId = left;
     this.view.dissolve(() => {
       if (this.leftTokenId === left) this.leftTokenId = null;
@@ -111,6 +129,7 @@ export class DragRuler {
 
   /** The path the ruler shows now, or null while it shows none (no drag, one that has not left its start, or distances switched off). */
   path(): DragRulerPath | null {
+    if (this.ahead) return this.shows() ? this.ahead.shown : null;
     const landing = this.landing;
     if (!this.tokenId || !landing || !this.shows() || this.waypoints.every(point => samePoint(point, landing))) return null;
     return { tokenId: this.tokenId, points: [...this.waypoints, landing] };
@@ -184,7 +203,7 @@ export class DragRuler {
     const last = this.waypoints[this.waypoints.length - 1];
     if (event.repeat || !this.landing || !this.shows() || (last && samePoint(last, this.landing))) return;
     this.waypoints.push(this.landing);
-    this.redraw();
+    if (!this.ahead) this.redraw();
   };
 
   private redraw(): void {

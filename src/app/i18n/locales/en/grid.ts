@@ -30,6 +30,8 @@ export const grid = {
   'grid.unitOfCampaign': 'For every map while the campaign is played',
   'grid.unitOfCollection': 'For every scene of the collection',
   'grid.unitOfScene': 'For this scene',
+  'grid.rulerSquares': 'Squares',
+  'grid.needsDistance': 'Set “{setting}” to “{value}” first',
   'grid.type.hexFlat': 'Hex (Flat)',
   'grid.type.hexPointy': 'Hex (Pointy)',
   'grid.type.square': 'Square',

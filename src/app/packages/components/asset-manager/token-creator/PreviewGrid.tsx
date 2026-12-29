@@ -100,7 +100,6 @@ function CardSkeleton({ mode, index }: { mode: CreatorMode; index: number }): Re
       <div className="atlas-token-card__art"><Skeleton className="atlas-token-card__pending" /></div>
       <div className="atlas-token-card__field-skeleton"><Skeleton shape="text" width={skeletonTextWidth(index, 60)} /></div>
       {mode === 'token' && <>
-        <Skeleton className="atlas-token-card__ring-skeleton" />
         <Skeleton className="atlas-token-card__field-skeleton" />
         <div className="atlas-token-card__zoom">
           <Skeleton className="atlas-token-card__zoom-skeleton" />

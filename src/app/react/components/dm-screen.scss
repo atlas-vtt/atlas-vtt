@@ -215,6 +215,7 @@ $page-shift: clamp(24px, 3cqi, 56px);
   // One thumb under the chosen page, gliding with the turn: the options share one width, so it moves by its own.
   .atlas-dm-screen-pages {
     position: relative;
+    isolation: isolate;
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
@@ -282,7 +283,10 @@ $page-shift: clamp(24px, 3cqi, 56px);
 // Transitions, not keyframes: a second ← → mid-turn takes both from where they are. `usePageTurn` keeps
 // the page left drawn for `$page-turn`, then hides it.
 
+// The pages' own layers (sticky heads, scrollbars) stay inside the stage: what hangs from the header, Sidekick's
+// panel, lies over all of them.
 .atlas-dm-screen-stage {
+  isolation: isolate;
   flex: 1;
   min-height: 0;
   display: grid;

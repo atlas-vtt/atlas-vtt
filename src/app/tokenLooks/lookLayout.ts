@@ -1,4 +1,5 @@
 import { getTokenRingOuterDiameter } from '../pixi/token-renderer/tokenRingMetrics';
+import { arcCut, arcShades, type ArcCut } from './overArc';
 import type { ShownLook, ShownRing } from './shownLook';
 
 /** A box around the token's centre: its top left corner from the centre, and its size, in world pixels. */
@@ -20,14 +21,14 @@ export type LookClip = { readonly radius: number } | { readonly box: LookBox } |
 
 /**
  * One part of a token as drawn. The art over the ring is the art again, cut by nothing but
- * its painted mask, which lies over the same box, or `below`: only what lies above the token's centre is drawn.
+ * its painted mask, which lies over the same box, or the slice around the token's centre it is drawn in (`ArcCut`).
  */
 export type LaidPart =
   | { readonly part: 'effect'; readonly index: number; readonly box: LookBox }
   | { readonly part: 'background'; readonly box: LookBox; readonly clip: LookClip }
   | { readonly part: 'art'; readonly box: LookBox; readonly clip: LookClip }
   | { readonly part: 'ring'; readonly box: LookBox }
-  | { readonly part: 'over'; readonly box: LookBox; readonly cut: 'mask' | 'below' };
+  | { readonly part: 'over'; readonly box: LookBox; readonly cut: 'mask' | ArcCut };
 
 export interface LookLayout {
   /** In drawing order, back to front. */
@@ -49,12 +50,6 @@ function within(box: LookBox, frame: LookBox): LookBox | null {
   return width > 0 && height > 0 ? { x, y, width, height } : null;
 }
 
-/** What of `box` lies above the token's centre; null where nothing does. */
-function aboveCentre(box: LookBox): LookBox | null {
-  const height = Math.min(box.y + box.height, 0) - box.y;
-  return height > 0 ? { ...box, height } : null;
-}
-
 function around(boxes: readonly LookBox[]): LookBox {
   if (boxes.length === 0) return centred(0, 0);
   const minX = Math.min(...boxes.map(({ x }) => x));
@@ -62,6 +57,14 @@ function around(boxes: readonly LookBox[]): LookBox {
   const maxX = Math.max(...boxes.map(({ x, width }) => x + width));
   const maxY = Math.max(...boxes.map(({ y, height }) => y + height));
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+/** The box around a polygon's points (x, y pairs). */
+export function boxOf(polygon: readonly number[]): LookBox {
+  const xs = polygon.filter((_, index) => index % 2 === 0);
+  const ys = polygon.filter((_, index) => index % 2 === 1);
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
 /** The box around what a clip lets through. */
@@ -135,12 +138,12 @@ export function layOutLook(look: ShownLook, footprint: LookFootprint, art: { rea
     { part: 'art', box: artBox, clip },
     // Without a ring the art lies whole already: nothing of it rises over anything.
     ...(frame ? [{ part: 'ring' as const, box: frame }] : []),
-    ...(frame && look.over ? [{ part: 'over' as const, box: artBox, cut: look.over.kind === 'mask' ? 'mask' as const : 'below' as const }] : []),
+    ...(frame && look.over ? [{ part: 'over' as const, box: artBox, cut: look.over.kind === 'mask' ? 'mask' as const : arcCut(look.over.arc, (ring.opening.radius * ring.span * tokenDiameter) / 2) }] : []),
     ...effects('front'),
   ];
   const drawn = parts.flatMap((part) => {
     if (part.part === 'art' && part.clip !== null) return within(part.box, clipBox(part.clip)) ?? [];
-    if (part.part === 'over' && part.cut === 'below') return aboveCentre(part.box) ?? [];
+    if (part.part === 'over' && part.cut !== 'mask') return arcShades(part.cut, part.box).flatMap(({ pieces }) => pieces.map(boxOf));
     return [part.box];
   });
   return { parts, bounds: around(drawn), tokenDiameter };

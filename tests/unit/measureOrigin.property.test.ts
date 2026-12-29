@@ -16,7 +16,7 @@ const GRID_SIZES = [24, 50, 70, 100];
 /** Sprite radius written out from the sizing rule, not read from the module under test. */
 function oracleRadius(gridSize: number, size: number, ringScale: number): number {
   const stroke = Math.max(1, Math.round((gridSize * 4) / 70));
-  return ((gridSize - 2 * stroke) * (2 * size - 1)) / 2 * Math.max(1, ringScale);
+  return (gridSize * (2 * size - 1) - 2 * stroke) / 2 * Math.max(1, ringScale);
 }
 
 /** Every token any of whose centres (displayed, stored) lies within its radius of any point. */

@@ -22,7 +22,9 @@ import type * as LightSourcesModule from '../oracles/sceneModelBaseline/lightSou
 
 vi.mock('../../src/app/vision/visibility', async (importOriginal) => {
   const actual = await importOriginal<typeof VisibilityModule>();
-  return { ...actual, computeVisibility: vi.fn(actual.computeVisibility) };
+  // What tokens see is asked for as an outline: it counts as a sweep like the lights'.
+  const computeVisibility = vi.fn(actual.computeVisibility);
+  return { ...actual, computeVisibility, visibleOutline: (...asked: Parameters<typeof computeVisibility>) => computeVisibility(...asked) };
 });
 
 afterEach(() => {

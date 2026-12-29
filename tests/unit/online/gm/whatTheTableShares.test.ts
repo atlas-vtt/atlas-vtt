@@ -10,7 +10,7 @@ import { OnlineControl } from '../../../../src/app/online/gm/OnlineControl.ts';
 import { fakeAtlasTab } from './fakeAtlasTab.ts';
 import { FakeRelay } from './fakeRelay.ts';
 import { boundOwnership, fakeCampaigns } from './fakeSeats.ts';
-import { app, atlasTab, png, present, storedAccount, switchScene, workspace, type FakeTab } from './fakeTable.ts';
+import { app, atlasTab, png, present, storedAccount, switchScene, workspace, type FakeTab, stopNow } from './fakeTable.ts';
 import { GENERIC_SOURCE } from './gmLighting.ts';
 import type { PlayerPages } from './playerPages.ts';
 import { advanceSettled as advance } from './settled.ts';
@@ -134,7 +134,7 @@ async function table(state: SceneState, renderer: Renderer): Promise<{ readonly 
 async function shared(state: SceneState, renderer: Renderer): Promise<Record<string, Record<string, string>>> {
   const { relay, online } = await table(state, renderer);
   const held = { ana: holds(relay.pages, ANA), ben: holds(relay.pages, BEN) };
-  online.stop();
+  stopNow(online);
   return held;
 }
 
@@ -188,7 +188,7 @@ describe('what a running table shares of the scene Atlas presents', () => {
     tab.store.set({ ...lit, mapPath: 'Scenes/Hall.atlasmap' });
     await advance(3_000);
     const held = { ana: holds(relay.pages, ANA), ben: holds(relay.pages, BEN) };
-    online.stop();
+    stopNow(online);
     expect({ whileLoading, held }).toMatchSnapshot();
   });
 

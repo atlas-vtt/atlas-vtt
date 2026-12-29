@@ -5,9 +5,10 @@
  */
 
 import { Container, Graphics, Sprite, Circle, Texture, CanvasSource } from 'pixi.js';
-import { drawTokenRing, onTokenLookRedrawn, releaseTokenLook, syncTokenArtwork, turnTokenLook } from './tokenArtwork';
+import { drawTokenRing, onTokenLookRedrawn, playTokenLook, releaseTokenLook, syncTokenArtwork, turnTokenLook } from './tokenArtwork';
 import type { TokenGroupContainer } from './types';
 import type { ArtHold } from './art/artHold';
+import type { MovingPictures } from './look/movingPictures';
 import type { TokenEntity } from '../../types';
 import type { GridSystem } from '../../grid/GridSystem';
 import { destroyTree } from '../utils/destroyTree';
@@ -28,6 +29,8 @@ export class SpriteFactory {
   private ringTextureLoad: Promise<Texture | null> | null = null;
   /** Hears a token's look drawn again by itself, once a picture of it arrived: its place in the view may have grown. */
   onLookRedrawn: ((group: TokenGroupContainer) => void) | undefined;
+  /** Plays the moving rings and effects of the tokens made from now on; without it they show their stills. */
+  movingPictures: MovingPictures | undefined;
 
   constructor(gridSystem: GridSystem, isPlayerView: boolean = false) {
     this.gridSystem = gridSystem;
@@ -87,6 +90,7 @@ export class SpriteFactory {
     this.createGlassOverlay(tokenGroup, tokenSize);
 
     onTokenLookRedrawn(tokenGroup, () => this.onLookRedrawn?.(tokenGroup));
+    if (this.movingPictures) playTokenLook(tokenGroup, this.movingPictures);
     this.createTokenRing(tokenGroup, token.ringColor || '#ffffff');
 
     return tokenGroup;

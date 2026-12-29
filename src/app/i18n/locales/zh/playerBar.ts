@@ -1,7 +1,6 @@
 import type { Translation } from '../../types';
 
 export const playerBar: Translation = {
-  'playerBar.bar': '玩家窗口',
   'playerBar.fullScreen': '在电视上全屏',
   'playerBar.fullScreenHint': '让玩家窗口铺满你的第二块屏幕',
   'playerBar.leaveFullScreen': '退出全屏',
@@ -11,13 +10,8 @@ export const playerBar: Translation = {
   'playerBar.toggleCurtain': '在玩家窗口上隐藏或显露地图',
   'playerBar.playersSee': '游戏桌设置',
   'playerBar.close': '关闭玩家窗口',
-  'playerBar.freeze': '暂停游戏',
-  'playerBar.unfreeze': '继续游戏',
-  'playerBar.holdWindow': '冻结玩家窗口',
-  'playerBar.holdWindowHint': '它停留在地图的这一部分，游戏继续进行',
-  'playerBar.releaseWindow': '让玩家窗口重新跟随你',
-  'playerBar.windowFrozen': '已冻结',
-  'playerBar.toggleFreeze': '冻结或解冻玩家窗口',
+  'playerBar.freeze': '暂停玩家视图',
+  'playerBar.unfreeze': '继续：玩家视图重新跟随你',
   'playerBar.freezeTrueScale': '开启 TrueScale 时，把玩家固定在你地图上的画框中',
   'playerBar.takeBack': '收回资料',
   'playerBar.openHint': '同时在桌边的屏幕上显示当前展示的场景',

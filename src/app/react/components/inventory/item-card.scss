@@ -1,0 +1,132 @@
+// What an item says, on a card at its line: the record of the players' page, in the theme's own colours.
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+
+.atlas-vtt-plugin.atlas-inventory-card {
+  @include atlas-elevated-surface;
+  @include atlas-rarity-ink;
+  position: fixed;
+  z-index: $z-atlas-dropdown;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 400px;
+  max-width: calc(100vw - #{$spacing-l});
+  overflow: hidden;
+  font-size: $font-ui-small;
+  color: var(--text-normal);
+  outline: none;
+  transform-origin: top left;
+  transition: opacity 120ms $transition-ease-out, transform 120ms $transition-ease-out;
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+
+  &[data-side='above'] {
+    transform-origin: bottom left;
+    // Upwards: its line lies right under it, and keeps its light.
+    box-shadow: 0 -4px 16px rgba($shadow-color, 0.25);
+  }
+
+  // The rarity's colour lies over the head, as the watercolour does on the players' page.
+  &[data-rarity] {
+    background-image: linear-gradient(color-mix(in oklch, var(--atlas-loot-tone) 18%, transparent), transparent 88px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.atlas-vtt-plugin {
+  .atlas-inventory-card__text {
+    @include atlas-flex-col($spacing-m);
+    min-height: 0;
+    padding: 0 $spacing-l $spacing-l;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+  }
+
+  .atlas-inventory-card__head {
+    --atlas-glyph-size: 36px;
+    @include atlas-flex-row($spacing-m);
+    padding: $spacing-l $spacing-l $spacing-m;
+
+    .atlas-item-glyph {
+      color: var(--atlas-loot-ink);
+    }
+  }
+
+  .atlas-inventory-card__title {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.3;
+
+    h3 {
+      margin: 0;
+      font-family: var(--h4-font, inherit);
+      font-size: calc(#{$font-ui-medium} * 1.2);
+      font-weight: var(--h4-weight, #{$font-weight-semibold});
+      line-height: 1.25;
+      color: var(--text-normal);
+    }
+
+    p {
+      font-size: $font-ui-smaller;
+      color: var(--text-muted);
+    }
+  }
+
+  // In the card's corner, whatever the name's lines: as far from the top as from the side, its corners concentric with
+  // the card's.
+  .atlas-inventory-card__rarity {
+    align-self: flex-start;
+    max-width: 50%;
+    margin: (-$spacing-s) (-$spacing-s) 0 0;
+    padding: 2px $spacing-s;
+    border-radius: $control-inset-radius;
+    background: color-mix(in oklch, var(--atlas-loot-tone) 16%, transparent);
+    font-size: $font-ui-smaller;
+    font-weight: $font-weight-medium;
+    color: var(--atlas-loot-ink);
+  }
+
+  .atlas-inventory-card__description {
+    line-height: 1.5;
+    white-space: pre-line;
+  }
+
+  .atlas-inventory-card__lines {
+    @include atlas-flex-col($spacing-xs);
+    margin: 0;
+
+    // A short value stands at the end of its label's line, a long one under it.
+    > div {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0 $spacing-l;
+    }
+
+    dt {
+      color: var(--text-muted);
+    }
+
+    dd {
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .atlas-inventory-card__note {
+    font-size: $font-ui-smaller;
+    color: var(--text-muted);
+  }
+}

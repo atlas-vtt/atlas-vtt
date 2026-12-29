@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, X } from 'lucide-react';
-import { MAX_COIN_NAME, MAX_PURSE_ROWS, parseAmount, parsePurse, samePurse, type PurseRow } from '../../../online/protocol/index';
 import { Button } from '../../../packages/components/primitives/button';
+import { MAX_COIN_NAME, MAX_PURSE_ROWS, parseAmount, parsePurse, samePurse, type PurseRow } from '../../../online/protocol/index';
 import { t } from '../../../i18n';
+import { CoinIcon } from '../CoinIcon';
+import { SectionHeading } from './SectionHeading';
+import './inventory-purse.scss';
 
 interface Draft {
   readonly name: string;
@@ -21,10 +24,12 @@ const isNamed = ({ name }: Draft): boolean => name.trim() !== '';
 /** The purse the drafts make: a coin without a name waits for one. Null while an amount is no whole number. */
 const purseOf = (drafts: readonly Draft[]): PurseRow[] | null => parsePurse(drafts.filter(isNamed).map(({ name, amount }) => ({ name, amount: parseAmount(amount) ?? Number.NaN })));
 
-/** A field's width by what it says, for a browser that sizes no field by its text. */
-const coinWidth = (text: string, least: number): React.CSSProperties => ({ '--atlas-coin-width': `${Math.max(least, text.length)}ch` }) as React.CSSProperties;
+/** The metals coins are struck in, as their names begin in the languages Atlas speaks: such a coin has its colour. */
+const METALS = [['platinum', /^(platin|платин|铂|白金)/i], ['gold', /^(gold|or\b|oro|ouro|зол|金)/i], ['silver', /^(silver|silber|argent|plata|prata|сереб|银)/i], ['copper', /^(copper|kupfer|cuivre|cobre|rame|мед|铜)/i]] as const;
+const metalOf = (name: string): string | undefined => METALS.find(([, word]) => word.test(name.trim()))?.[0];
 
 interface InventoryPurseProps {
+  readonly headingId: string;
   readonly purse: readonly PurseRow[];
   readonly disabled: boolean;
   /** The fields were changed from what they showed to what they say. */
@@ -32,11 +37,11 @@ interface InventoryPurseProps {
 }
 
 /**
- * The coins, side by side: amount and name, each typed over where it stands and kept when it is left.
+ * The coins, a tile each: name and amount, each typed over where it stands and kept when it is left.
  * They show the purse as it is until one is written in; an amount that is no whole number is marked,
  * and nothing is kept until it is one.
  */
-export function InventoryPurse({ purse, disabled, onChange }: InventoryPurseProps): React.JSX.Element {
+export function InventoryPurse({ headingId, purse, disabled, onChange }: InventoryPurseProps): React.JSX.Element {
   const [edit, setEdit] = useState<Edit | null>(null);
   /** The coins left without a name, which wait for one after the purse's own. */
   const [unnamed, setUnnamed] = useState<readonly Draft[]>([]);
@@ -67,53 +72,55 @@ export function InventoryPurse({ purse, disabled, onChange }: InventoryPurseProp
     if (event.key === 'Enter') event.currentTarget.blur();
   };
 
+  const add = !disabled && (
+    <Button
+      variant="ghost" size="sm" className="atlas-inventory-purse__add" disabled={drafts.length >= MAX_PURSE_ROWS}
+      onClick={() => {
+        focusLast.current = true;
+        write([...drafts, { name: '', amount: '' }]);
+      }}
+    >
+      <Plus aria-hidden="true" />
+      {t('inventory.addCoin')}
+    </Button>
+  );
+
   return (
     <div
       ref={list}
-      className="atlas-inventory-purse"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) keep(edit);
       }}
     >
-      {drafts.map((draft, index) => {
-        const coin = draft.name.trim() || t('inventory.coin');
-        return (
-          <span key={index} className="atlas-inventory-coin">
-            <input
-              type="text" inputMode="numeric" className="atlas-inventory-coin__amount" aria-label={t('inventory.amountOf', { coin })} value={draft.amount} placeholder="0" disabled={disabled}
-              style={coinWidth(draft.amount, 1)}
-              maxLength={13} aria-invalid={parseAmount(draft.amount) === null || undefined}
-              onFocus={(event) => event.currentTarget.select()}
-              onChange={(event) => set(index, { amount: event.currentTarget.value })} onKeyDown={onEnter}
-            />
-            <input
-              type="text" className="atlas-inventory-coin__name" aria-label={t('inventory.coinName')} value={draft.name} placeholder={t('inventory.coin')} maxLength={MAX_COIN_NAME} disabled={disabled}
-              style={coinWidth(draft.name, 4)}
-              onChange={(event) => set(index, { name: event.currentTarget.value })} onKeyDown={onEnter}
-            />
-            {!disabled && (
-              <button
-                type="button" className="atlas-inventory-coin__remove" aria-label={t('inventory.removeCoin', { coin })}
-                onClick={() => keep(write(drafts.filter((_, at) => at !== index)))}
-              >
-                <X aria-hidden="true" />
-              </button>
-            )}
-          </span>
-        );
-      })}
-      {!disabled && drafts.length < MAX_PURSE_ROWS && (
-        <Button
-          variant="ghost" size="sm" className="atlas-inventory-purse__add"
-          onClick={() => {
-            focusLast.current = true;
-            write([...drafts, { name: '', amount: '' }]);
-          }}
-        >
-          <Plus aria-hidden="true" />
-          {t('inventory.addCoin')}
-        </Button>
-      )}
+      <SectionHeading id={headingId} action={add}>{t('inventory.purse')}</SectionHeading>
+      <div className="atlas-inventory-purse">
+        {drafts.map((draft, index) => {
+          const coin = draft.name.trim() || t('inventory.coin');
+          return (
+            <span key={index} className="atlas-inventory-coin" data-metal={metalOf(draft.name)}>
+              <CoinIcon className="atlas-inventory-coin__sign" />
+              <input
+                type="text" className="atlas-inventory-coin__name" aria-label={t('inventory.coinName')} value={draft.name} placeholder={t('inventory.coin')} maxLength={MAX_COIN_NAME} disabled={disabled}
+                onChange={(event) => set(index, { name: event.currentTarget.value })} onKeyDown={onEnter}
+              />
+              <input
+                type="text" inputMode="numeric" className="atlas-inventory-coin__amount" aria-label={t('inventory.amountOf', { coin })} value={draft.amount} placeholder="0" disabled={disabled}
+                maxLength={13} aria-invalid={parseAmount(draft.amount) === null || undefined}
+                onFocus={(event) => event.currentTarget.select()}
+                onChange={(event) => set(index, { amount: event.currentTarget.value })} onKeyDown={onEnter}
+              />
+              {!disabled && (
+                <button
+                  type="button" className="atlas-inventory-coin__remove" aria-label={t('inventory.removeCoin', { coin })}
+                  onClick={() => keep(write(drafts.filter((_, at) => at !== index)))}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              )}
+            </span>
+          );
+        })}
+      </div>
     </div>
   );
 }

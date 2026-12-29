@@ -2,6 +2,7 @@ import { Matrix, type Application } from 'pixi.js';
 import type { App } from 'obsidian';
 import type { Viewport } from 'pixi-viewport';
 import { everyLevelObjects, levelObjects } from '../../levels/levelObjects';
+import { levelForeground } from '../../levels/levelEdits';
 import { partyPlaces } from '../../levels/roofs';
 import { viewedLevelId } from '../../levels/sceneLevels';
 import { SightTokens } from '../../lighting/sightOnDrop';
@@ -51,13 +52,14 @@ export class ViewRoofs {
   /** Visible means the players' picture: flipped by the player frame's capture, held in session view. */
   readonly modeLayer: HideableLayer;
   private readonly roof: Roof;
-  private readonly sightTokens = new SightTokens();
+  private sightTokens = new SightTokens();
   private readonly cleanups: Array<() => void> = [];
   /** A picture of the scene holds the roof on its own camera. */
   private held = false;
   private readonly tick = (): void => this.roof.animate(performance.now());
   /** What the last sync read: nothing is built anew while the store, the sight and the map's size stay. */
   private seen: readonly unknown[] = [];
+  private hasForeground = false;
   /** Counts the roof images read: one arriving is something to build. */
   private reads = 0;
 
@@ -124,12 +126,19 @@ export class ViewRoofs {
 
   /** Updates the roof where what it is drawn from changed. */
   private sync(): void {
+    const state = this.deps.store.getState();
+    // Without a roof, neither moving a token nor rebuilding sight changes cover. Still
+    // update a roof being removed, including one whose image is on its way in.
+    if (!this.hasForeground && (state.isMapLoading || !levelForeground(state, viewedLevelId(state)))) return;
     const lighting = this.deps.lighting();
     const size = this.deps.mapSize();
-    const seen = [this.deps.store.getState(), lighting, lighting?.isEnabled(), lighting?.currentSight(), lighting?.sightIsCurrent(), lighting?.ambientLight(), size?.width, size?.height, this.reads];
+    const seen = [state, lighting, lighting?.isEnabled(), lighting?.currentSight(), lighting?.sightIsCurrent(), lighting?.ambientLight(), size?.width, size?.height, this.reads];
     if (seen.every((value, i) => value === this.seen[i])) return;
-    this.seen = seen;
-    if (this.roof.update(this.scene())) this.deps.onChange?.();
+    const scene = this.scene();
+    this.hasForeground = scene.foreground !== null;
+    if (!this.hasForeground) this.sightTokens = new SightTokens();
+    this.seen = this.hasForeground ? seen : [];
+    if (this.roof.update(scene)) this.deps.onChange?.();
   }
 
   private scene(): RoofScene {

@@ -5,6 +5,8 @@ import type { SceneLightingView } from '../lighting/sceneLightingView';
 import type { LiquidLayer } from '../liquids/LiquidLayer';
 import type { MeasureRenderer } from '../measure/MeasureRenderer';
 import type { MosaicCanvas } from '../mosaicCanvas/MosaicCanvas';
+import type { TesseraView } from '../mosaicCanvas/levelOfDetail';
+import type { Box } from '../../vision/polygonBounds';
 import type { PinRenderer } from '../PinRenderer';
 import type { HideableLayer } from '../playerSafeFrame';
 import type { ViewRoofs } from '../roofs/ViewRoofs';
@@ -14,6 +16,7 @@ import type { WeatherLayer } from '../weather/WeatherLayer';
 import type { Picture, PicturePart } from './picture';
 
 const noop = (): void => undefined;
+const boxOf = ({ rect }: TesseraView): Box => ({ minX: rect.x, minY: rect.y, maxX: rect.x + rect.width, maxY: rect.y + rect.height });
 
 /**
  * The map image: the tesserae of the picture's own view, and in a picture of the scene an animated
@@ -56,7 +59,7 @@ export function pinsPicture(pins: Pick<PinRenderer, 'playerLayers' | 'pictureLay
 export function tokensPicture(tokens: Pick<TokenRenderer, 'getPlayerViewLayers' | 'getGmViewLayers' | 'playerUIFor'>): PicturePart {
   return {
     showFor: (picture) => (picture.kind === 'players' ? tokens.playerUIFor(picture.frame.scale) : noop),
-    layersFor: (picture) => (picture.kind === 'players' ? tokens.getPlayerViewLayers(picture.settings, picture.sight) : tokens.getGmViewLayers()),
+    layersFor: (picture) => (picture.kind === 'players' ? tokens.getPlayerViewLayers(picture.settings, picture.sight, boxOf(picture.view)) : tokens.getGmViewLayers()),
   };
 }
 

@@ -97,9 +97,8 @@ describe('Cancel in the creator', () => {
     render(<Creator editToken={editToken} />);
     await waitFor(() => expect(document.querySelector('.atlas-token-card__look')).not.toBeNull(), { timeout: 3000 });
     // Only opened, it wears the ring it had and gets no vellum by itself.
-    expect(work.signals).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: /Ring of Imp/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Plum vellum' }));
+    expect(stillWanted('paint')).toBe(0);
+    fireEvent.click(await screen.findByRole('button', { name: 'Plum' }));
     await waitFor(() => expect(stillWanted('paint')).toBeGreaterThan(0), { timeout: 3000 });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await settle();

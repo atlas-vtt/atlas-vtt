@@ -1,32 +1,36 @@
 import './vault-images.scss';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { TFile } from 'obsidian';
 import { ImageOff } from 'lucide-react';
 import { RevealImage } from '../../primitives/RevealImage';
 import { Skeleton } from '../../primitives/Skeleton';
 import { useGridMetrics } from '../components/useGridMetrics';
+import { useScrollMotion } from '../hooks/useScrollMotion';
+import { useVaultThumbnail } from './useVaultThumbnail';
 import type { VaultImageThumbnails } from './vaultImageThumbnails';
 import { t } from '../../../../i18n';
 
 /** Name row, paddings and inner gap below the square artwork, until a row has been measured. */
 const CARD_EXTRA_HEIGHT = 44;
-const OVERSCAN_ROWS = 2;
+/** Four rows ahead (~530ms at 1500px/s) lets slow scrolling decode and fade cards before they enter view. */
+const OVERSCAN_ROWS = 4;
 
-/** A card's thumbnail, made once the card is mounted; its well breathes meanwhile. */
-function Thumbnail({ file, thumbnails }: { file: TFile; thumbnails: VaultImageThumbnails }): React.JSX.Element {
-  const [url, setUrl] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    let current = true;
-    setUrl(undefined);
-    void thumbnails.load(file).then((made) => { if (current) setUrl(made); });
-    return () => { current = false; };
-  }, [file, thumbnails]);
+/** Last measured card chrome height below the square art, so reopen lays out rows without shifting. */
+let rememberedExtraHeight = CARD_EXTRA_HEIGHT;
+
+/** A card's thumbnail; its well breathes while it is made. */
+const Thumbnail = memo(function Thumbnail({
+  file, thumbnails, rank, paused,
+}: {
+  file: TFile; thumbnails: VaultImageThumbnails; rank: number; paused: boolean;
+}): React.JSX.Element {
+  const url = useVaultThumbnail(file, thumbnails, { rank, paused });
   if (url === undefined) return <Skeleton className="atlas-asset-card-art-skeleton" live />;
   return url
     ? <RevealImage src={url} alt="" className="atlas-vault-images__thumbnail" />
     : <div className="atlas-asset-placeholder-icon"><ImageOff /></div>;
-}
+});
 
 /** Several images ticked to add (the creators), or one chosen at a click (the statblock's art). */
 export type VaultImagePick =
@@ -55,76 +59,146 @@ interface VaultImageGridProps {
   minCardWidth?: number | undefined;
 }
 
+interface CardProps {
+  file: TFile;
+  thumbnails: VaultImageThumbnails;
+  rank: number;
+  paused: boolean;
+  kind: VaultImagePick['kind'];
+  isSelected: boolean;
+  isQueued: boolean;
+  disabled: boolean;
+  onAction: (file: TFile) => void;
+}
+
 /** One image: a card with a checkbox to tick, or a button that chooses it. */
-function VaultImageCard({ file, thumbnails, pick, disabled }: { file: TFile; thumbnails: VaultImageThumbnails; pick: VaultImagePick; disabled: boolean }): React.JSX.Element {
-  const art = <Thumbnail file={file} thumbnails={thumbnails} />;
+const VaultImageCard = memo(function VaultImageCard({
+  file, thumbnails, rank, paused, kind, isSelected, isQueued, disabled, onAction,
+}: CardProps): React.JSX.Element {
+  const art = <Thumbnail file={file} thumbnails={thumbnails} rank={rank} paused={paused} />;
   const name = <span className="atlas-asset-card-name">{file.basename}</span>;
-  if (pick.kind === 'one') {
-    const chosen = pick.chosen === file.path;
+  if (kind === 'one') {
     return (
       <button
         type="button"
-        className={`atlas-asset-card atlas-vault-images__card ${chosen ? 'atlas-selected' : ''}`}
-        aria-pressed={chosen}
+        className={`atlas-asset-card atlas-vault-images__card ${isSelected ? 'atlas-selected' : ''}`}
+        aria-pressed={isSelected}
         // Never `disabled` while a choice is written: a disabled button drops the focus out of its panel.
         aria-disabled={disabled || undefined}
-        onClick={() => { if (!disabled) pick.onChoose(file); }}
+        onClick={() => { if (!disabled) onAction(file); }}
       >
         <div className="atlas-asset-card-thumb">{art}</div>
         {name}
       </button>
     );
   }
-  const isQueued = pick.queued.has(file.path);
-  const isSelected = pick.selected.has(file.path) || isQueued;
   return (
     <label className={`atlas-asset-card atlas-vault-images__card ${isSelected ? 'atlas-selected' : ''}`} data-queued={isQueued || undefined}>
       <div className="atlas-asset-card-thumb">
         {art}
         <div className="atlas-asset-card-checkbox">
-          <input type="checkbox" aria-label={t('vaultImages.select', { name: file.basename })} checked={isSelected} disabled={disabled || isQueued} onChange={() => pick.onToggle(file.path)} />
+          <input type="checkbox" aria-label={t('vaultImages.select', { name: file.basename })} checked={isSelected} disabled={disabled || isQueued} onChange={() => onAction(file)} />
         </div>
         {isQueued && <span className="atlas-vault-images__added">{t('vaultImages.added')}</span>}
       </div>
       {name}
     </label>
   );
+});
+
+/** Priority rank of a row: 0 in view, closer rows in the scroll direction next, rows behind last. */
+function rowRank(start: number, size: number, viewTop: number, viewBottom: number, pitch: number, direction: 1 | -1): number {
+  if (viewBottom <= viewTop || pitch <= 0) return 0;
+  if (start + size > viewTop && start < viewBottom) return 0;
+  if (start >= viewBottom) {
+    const distance = Math.max(1, Math.ceil((start - viewBottom) / pitch));
+    return direction > 0 ? distance : distance + OVERSCAN_ROWS;
+  }
+  const distance = Math.max(1, Math.ceil((viewTop - (start + size)) / pitch));
+  return direction < 0 ? distance : distance + OVERSCAN_ROWS;
 }
 
 /**
  * The vault's images as cards in the asset manager's look. Only the rows in and
- * around the view are mounted, so only their thumbnails are made.
+ * around the view are mounted, and in-view thumbnails are made ahead of overscan.
  */
 export function VaultImageGrid({ files, thumbnails, pick, disabled, scrollElement, minCardWidth }: VaultImageGridProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
   const { columns, gap, cardWidth } = useGridMetrics(containerRef, minCardWidth);
+  const [extraHeight, setExtraHeight] = useState(rememberedExtraHeight);
+  const { fastScrolling, direction } = useScrollMotion(scrollElement);
+  const rowHeight = cardWidth + extraHeight;
+  const rowPitch = rowHeight + gap;
+
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+  const onActionRef = useRef((file: TFile): void => {
+    const current = pickRef.current;
+    if (current.kind === 'one') current.onChoose(file);
+    else current.onToggle(file.path);
+  });
+
   const virtualizer = useVirtualizer({
     count: Math.ceil(files.length / columns),
     getScrollElement: () => scrollElement,
-    estimateSize: () => cardWidth + CARD_EXTRA_HEIGHT,
-    overscan: OVERSCAN_ROWS,
+    estimateSize: () => rowHeight,
+    overscan: fastScrolling ? 0 : OVERSCAN_ROWS,
     gap,
     scrollMargin: containerRef.current?.offsetTop ?? 0,
+    useFlushSync: false,
   });
 
-  // Rows change height with the cards' width: drop the sizes measured before.
-  useEffect(() => { virtualizer.measure(); }, [cardWidth, columns, virtualizer]);
+  // Rows change height with the cards' width: drop the sizes computed for the previous height.
+  useEffect(() => { virtualizer.measure(); }, [rowHeight, columns, virtualizer]);
+
+  const rows = virtualizer.getVirtualItems();
+  const hasRows = rows.length > 0;
+  // Every card has one square well and one truncated name line: measure one mounted row instead of every row on scroll.
+  useLayoutEffect(() => {
+    const row = containerRef.current?.querySelector<HTMLElement>('.atlas-vault-images__row');
+    if (!row?.offsetHeight || cardWidth <= 0) return;
+    const measured = row.offsetHeight - cardWidth;
+    if (measured > 0) {
+      rememberedExtraHeight = measured;
+      setExtraHeight((current) => (current === measured ? current : measured));
+    }
+  }, [cardWidth, hasRows]);
+
+  const viewTop = virtualizer.scrollOffset ?? 0;
+  const viewBottom = viewTop + (scrollElement?.clientHeight ?? 0);
 
   return (
     <div ref={containerRef} className="atlas-vault-images__grid" aria-label={t('vaultImages.list')} style={{ height: virtualizer.getTotalSize() }}>
-      {virtualizer.getVirtualItems().map(({ index, start }) => (
-        <div
-          key={index}
-          ref={virtualizer.measureElement}
-          data-index={index}
-          className="atlas-vault-images__row"
-          style={{ transform: `translateY(${start - virtualizer.options.scrollMargin}px)`, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-        >
-          {files.slice(index * columns, (index + 1) * columns).map((file) => (
-            <VaultImageCard key={file.path} file={file} thumbnails={thumbnails} pick={pick} disabled={disabled} />
-          ))}
-        </div>
-      ))}
+      {rows.map(({ index, start, size }) => {
+        const rank = rowRank(start, size, viewTop, viewBottom, rowPitch, direction);
+        return (
+          <div
+            key={index}
+            data-index={index}
+            className="atlas-vault-images__row"
+            style={{ transform: `translateY(${start - virtualizer.options.scrollMargin}px)`, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+          >
+            {files.slice(index * columns, (index + 1) * columns).map((file) => {
+              const isQueued = pick.kind === 'many' && pick.queued.has(file.path);
+              const isSelected = pick.kind === 'one' ? pick.chosen === file.path : pick.selected.has(file.path) || isQueued;
+              return (
+                <VaultImageCard
+                  key={file.path}
+                  file={file}
+                  thumbnails={thumbnails}
+                  rank={rank}
+                  paused={fastScrolling}
+                  kind={pick.kind}
+                  isSelected={isSelected}
+                  isQueued={isQueued}
+                  disabled={disabled}
+                  onAction={onActionRef.current}
+                />
+              );
+            })}
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { textForPlayers } from '../services/noteText/noteText';
 import type { NotePin } from '../types';
 import { pinNoteLink } from './pinNoteLink';
 import { pinBookPage } from '../types/pinLinkTypes';
@@ -27,9 +28,9 @@ export function ownPinName(pin: Pick<NotePin, 'name'>): string | null {
   return name === '' ? null : name.slice(0, MAX_PIN_NAME);
 }
 
-/** The name a pin shows: the GM's, else its link's (which follows a renamed note, since the link does). */
+/** The name a pin shows, which players may read: the GM's, else its link's (which follows a renamed note, since the link does), without the GM's comments. */
 export function pinName(pin: Pick<NotePin, 'name' | 'notePath' | 'link'>): string {
-  return ownPinName(pin) ?? linkedName(pin).slice(0, MAX_PIN_NAME);
+  return textForPlayers(ownPinName(pin) ?? linkedName(pin), 'a pin').slice(0, MAX_PIN_NAME);
 }
 
 /** The name shows on the map: switched on and not empty. */

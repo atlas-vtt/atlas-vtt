@@ -17,6 +17,11 @@ import type {
 
 export interface MeasurementSettings {
   mode: MeasurementMode;
+  /**
+   * What the rules measure in where the scene measures otherwise; unset is `mode`. Rules texts
+   * (a statblock's speed "double near") are written in this one. Read with `ruleModeOf`.
+   */
+  ruleMode?: MeasurementMode;
   unitType: GridUnitType;
   /** Game units one cell of this map spans: the scene's own distance per cell where it sets one. */
   unitDistance: number;
@@ -45,6 +50,11 @@ export interface MeasurementSettings {
 /** The rules that shape a map's measured areas, with the defaults where the settings name none. */
 export function areaRulesOf(settings: Pick<MeasurementSettings, 'areaCellRule' | 'coneEnd'> | null | undefined): { cellRule: AreaCellRule; coneEnd: ConeEnd } {
   return { cellRule: settings?.areaCellRule ?? DEFAULT_AREA_CELL_RULE, coneEnd: settings?.coneEnd ?? DEFAULT_CONE_END };
+}
+
+/** What the rules a map plays by measure in, whatever its scene sets. */
+export function ruleModeOf(settings: { readonly mode?: MeasurementMode; readonly ruleMode?: MeasurementMode }): MeasurementMode | undefined {
+  return settings.ruleMode ?? settings.mode;
 }
 
 /** Cone of a collection that never set one: a quarter circle. */
@@ -78,19 +88,26 @@ export function sceneUnitName(grid: Pick<GridState, 'unitNameOverride'> | null |
 
 /**
  * What a map measures in. Collection grid defaults win; a map without a collection falls back to
- * its grid state. A scene's own distance per cell changes only `unitDistance` and its own unit
- * name only `unitName`, and only where distances are measured: range bands have no distance per
- * cell, so there both are kept but unused.
+ * its grid state. A scene may measure in distances where those rules name range bands (`mode`,
+ * the rules' own then in `ruleMode`). Its own distance per cell changes only `unitDistance` and its
+ * own unit name only `unitName`, and only where distances are measured: range bands have no
+ * distance per cell, so there both are kept but unused.
  */
 export function resolveMeasurementSettings(
   collection: CollectionGridDefaults | undefined,
   grid: GridState | null | undefined,
 ): MeasurementSettings {
   const { unitName: ruleName, ...rules } = collection ? collectionMeasurement(collection) : gridMeasurement(grid);
-  const metric = rules.mode !== 'abstract';
+  const overBands = rules.mode === 'abstract' && grid?.measurementModeOverride === 'metric';
+  const metric = overBands || rules.mode !== 'abstract';
   const override = metric ? sceneUnitDistance(grid) : undefined;
   const unitName = (metric ? sceneUnitName(grid) : undefined) ?? ruleName;
-  return { ...rules, unitDistance: override ?? rules.ruleDistance, ...(unitName !== undefined && { unitName }) };
+  return {
+    ...rules,
+    ...(overBands && { mode: 'metric', ruleMode: rules.mode }),
+    unitDistance: override ?? rules.ruleDistance,
+    ...(unitName !== undefined && { unitName }),
+  };
 }
 
 /** The name a collection's unit shows: the one typed for a `custom` unit; none for the units that have their own. */

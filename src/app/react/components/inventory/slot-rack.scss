@@ -1,0 +1,79 @@
+// The character's slots: a picture, what is worn and the slot's name; empty, the slot in a faint tone.
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+
+.atlas-vtt-plugin {
+  .atlas-slot-rack {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(190px, 45%), 1fr));
+    gap: 2px $spacing-s;
+    margin-inline: calc(var(--atlas-inventory-outset) * -1);
+  }
+
+  // Beside the items: one under the other, each with the room its name needs.
+  @container atlas-inventory (min-width: 900px) {
+    .atlas-slot-rack {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .atlas-slot-rack__slot {
+    @include atlas-rarity-ink;
+    @include atlas-flex-row($spacing-m);
+    justify-content: flex-start;
+    width: 100%;
+    height: 48px;
+    padding: 0 var(--atlas-inventory-outset);
+    border: none;
+    border-radius: $radius-m;
+    background: none;
+    box-shadow: none;
+    color: var(--text-faint);
+    font-size: $font-ui-small;
+    font-weight: $font-weight-normal;
+    text-align: start;
+    cursor: pointer;
+
+    @include atlas-hover {
+      background: var(--background-modifier-hover);
+      color: var(--text-muted);
+    }
+
+    &[data-state='open'] {
+      background: var(--background-modifier-hover);
+    }
+
+    &[data-worn] .atlas-slot-rack__glyph {
+      opacity: 1;
+      color: var(--atlas-loot-ink);
+    }
+  }
+
+  .atlas-slot-rack__glyph {
+    --atlas-glyph-size: 32px;
+    opacity: 0.7;
+  }
+
+  .atlas-slot-rack__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+  }
+
+  .atlas-slot-rack__item {
+    font-family: var(--h4-font, inherit);
+    font-size: $font-ui-medium;
+    font-weight: min(var(--h4-weight, 500), 500);
+    color: var(--text-normal);
+    @include atlas-truncate;
+  }
+
+  .atlas-slot-rack__name {
+    @include atlas-truncate;
+  }
+
+  .atlas-slot-rack__item ~ .atlas-slot-rack__name {
+    font-size: $font-ui-smaller;
+  }
+}

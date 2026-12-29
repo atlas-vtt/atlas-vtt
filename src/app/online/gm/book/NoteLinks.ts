@@ -17,6 +17,12 @@ export const linksAsWritten = (text: string): (readonly [string, string])[] => n
 /** The links a page's texts hold now, place by place. */
 export type LinkSources = Readonly<Record<NoteLinkPlace, readonly LinkSource[]>>;
 
+/** The texts of one player's own whose links open notes. */
+export type OwnSources = Pick<LinkSources, 'sheet' | 'items' | 'found'>;
+
+/** A note a link opened, as a page is sent it. */
+export type LinkedNoteMessage = Extract<GmMessage, { readonly t: 'linked-note' }>;
+
 /** Notes a player may open: a burst of `OPEN_BURST` (a page of embeds), then `OPENS_PER_SECOND`. */
 export const OPEN_BURST = 40;
 export const OPENS_PER_SECOND = 4;
@@ -32,12 +38,20 @@ export interface NoteLinksPorts extends Timers {
   /** The players connected now. */
   online(): readonly string[];
   /** The texts of one player's own; null until their page, which starts anew, is sent its book. */
-  own(player: string): Pick<LinkSources, 'sheet' | 'items' | 'found'> | null;
+  own(player: string): OwnSources | null;
   /** The texts every player reads. */
   shared(): Pick<LinkSources, 'quests'>;
 }
 
-const keyOf = (place: NotePlace): string => `${place.path}\n${place.heading ?? ''}`;
+/** A place in the vault as a key of a map. */
+export const keyOf = (place: NotePlace): string => `${place.path}\n${place.heading ?? ''}`;
+
+/** The note at `place` as players read it (`NoteLinkGate.read`); null where it is gone, not theirs to read, or its reading failed. */
+export const readLinked = (gate: NoteLinkGate, place: NotePlace, stored: AssetStoring | undefined): Promise<LinkedReading | null> =>
+  gate.read(place, stored).catch((error: unknown): null => {
+    console.error('[Atlas] Reading a linked note failed:', error);
+    return null;
+  });
 
 /**
  * The notes players open by the links in what the GM's Atlas sent them. Which notes those are is the
@@ -101,7 +115,32 @@ export class NoteLinks {
   /** The whole text of the note a link of a player's sheet opens for them, by its target there; null where it opens none. */
   async sheetNote(player: string, target: string): Promise<string | null> {
     const place = this.places.get(this.told.get(player)?.sheet?.find((link) => link.target === target)?.id ?? '');
-    return place === undefined ? null : (await this.read(place, undefined))?.text ?? null;
+    return place === undefined ? null : (await readLinked(this.ports.gate, place, undefined))?.text ?? null;
+  }
+
+  /** The links a page holds whose texts hold `own`, and what every player reads: what `book-links` tells it. */
+  linksFor(own: OwnSources, everyone = this.linksIn(this.ports.shared())): SentLinks {
+    return { ...this.linksIn(own), ...everyone };
+  }
+
+  /**
+   * The notes a page holding `links` may open, by those links and on through the notes they lead to, breadth first, at most
+   * `max`, each as `open` sends it: read by `read`, which may answer from what it read before.
+   */
+  async reachable(links: SentLinks, max: number, read: (place: NotePlace) => Promise<LinkedReading | null>): Promise<LinkedNoteMessage[]> {
+    const seen = new Set(NOTE_LINK_PLACES.flatMap((place) => links[place]?.map((link) => link.id) ?? []));
+    const notes: LinkedNoteMessage[] = [];
+    // A set hands out what is added while it is gone through: breadth first.
+    for (const id of seen) {
+      if (notes.length >= max) break;
+      const place = this.places.get(id);
+      const reading = place === undefined ? null : await read(place);
+      if (reading === null) continue;
+      const note = this.noteOf(id, reading);
+      notes.push(note.message);
+      for (const to of note.links) seen.add(to);
+    }
+    return notes;
   }
 
   private tell(): void {
@@ -111,7 +150,7 @@ export class NoteLinks {
     for (const player of this.ports.online()) {
       const own = this.ports.own(player);
       if (own === null) continue;
-      const links = { ...this.linksIn(own), ...everyone };
+      const links = this.linksFor(own, everyone);
       const last = this.told.get(player);
       this.told.set(player, links);
       // A page that starts anew may still hold the links of before: it hears of none, too.
@@ -160,25 +199,24 @@ export class NoteLinks {
     return id;
   }
 
-  private read(place: NotePlace, stored: AssetStoring | undefined): Promise<LinkedReading | null> {
-    return this.ports.gate.read(place, stored).catch((error: unknown): null => {
-      console.error('[Atlas] Reading a linked note failed:', error);
-      return null;
-    });
-  }
-
   private async open(player: string, id: string): Promise<void> {
     // What a change took away a moment ago opens no more.
     if (this.timer !== null) this.tell();
     // Not sent its book yet: the page asks again.
     if (!this.told.has(player)) return;
     const place = this.reaches(player, id) ? this.places.get(id) : undefined;
-    const reading = place === undefined ? null : await this.read(place, this.ports.stored);
+    const reading = place === undefined ? null : await readLinked(this.ports.gate, place, this.ports.stored);
     if (this.stopGate === null) return;
     if (reading === null) return this.ports.send({ t: 'linked-note', id, note: null }, player);
-    const links = [...reading.links].map(([target, to]): NoteLink => ({ target, id: this.idOf(to) })).slice(0, MAX_NOTE_LINKS);
+    const note = this.noteOf(id, reading);
     const sent = this.within.get(player) ?? new Map<string, readonly string[]>();
-    this.within.set(player, sent.set(id, links.map((link) => link.id)));
-    this.ports.send({ t: 'linked-note', id, note: { ...reading.note, ...(links.length > 0 && { links }) } }, player);
+    this.within.set(player, sent.set(id, note.links));
+    this.ports.send(note.message, player);
+  }
+
+  /** A note as a player is sent it, with the ids of the notes its links open. */
+  private noteOf(id: string, reading: LinkedReading): { readonly message: LinkedNoteMessage; readonly links: readonly string[] } {
+    const links = [...reading.links].map(([target, to]): NoteLink => ({ target, id: this.idOf(to) })).slice(0, MAX_NOTE_LINKS);
+    return { message: { t: 'linked-note', id, note: { ...reading.note, ...(links.length > 0 && { links }) } }, links: links.map((link) => link.id) };
   }
 }

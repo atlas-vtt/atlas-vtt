@@ -63,6 +63,13 @@ describe('Counters on a player\'s sheet', () => {
     expect(node?.field?.base).toBe(sheetBase(undefined));
   });
 
+  it('carries the template\'s preset rows without the GM\'s comments, only read, as writing them back would write the comments away', () => {
+    const noted = { ...TEMPLATE, fields: TEMPLATE.fields.map((field) => (field.key === 'slots' ? { ...field, counterRows: [{ name: '1st level %%SECRET%%', max: 2 }] } : field)) };
+    const statblock = drawn({}, noted);
+    expect(countersOf(statblock)).toMatchObject({ counters: [{ name: '1st level', max: 2 }], field: null });
+    expect(JSON.stringify(statblock)).not.toContain('SECRET');
+  });
+
   it('is only read where players may only see it, and never sent where they may not', () => {
     expect(countersOf(drawn({ slots: ROWS }, { ...TEMPLATE, players: { slots: 'read' } }))?.field).toBeNull();
     const hidden = drawn({ slots: [{ name: 'SENTINEL', max: 2, used: 1 }] }, { ...TEMPLATE, players: { slots: 'hidden' } });

@@ -13,6 +13,7 @@ import { openEditTokenModal } from './EditTokenModal';
 import { openContextMenuGlobal, closeContextMenuGlobal } from '../../react/root/ContextMenuContext';
 import type { TokenGroupContainer } from './types';
 import type { TokenPlaces } from './TokenPlaces';
+import type { CanvasAudience } from '../audience/CanvasAudience';
 import type { TokenEntity } from '../../types';
 import type { ViewAtlasState } from '../../storeFactory';
 import type { StoreApi } from 'zustand';
@@ -36,12 +37,12 @@ import { levelObjects } from '../../levels/levelObjects';
 import { mapTokens } from '../../tokens/offMap';
 import type { MapSize } from '../../online/gm/moveCheck';
 import { sessionDragWalls, type SessionDragWalls } from './sessionDragWalls';
+import { FrameMoves } from '../utils/FrameMoves';
 import { tokenDragDistance } from '../utils/pointerReach';
 import { deviceProfile } from '../../platform/deviceProfile';
 import type { SelectionAction } from '../../selection/selectionActions';
 import { selectionMenu } from '../../selection/selectionMenu';
 import { tokenActions, type TokenActionHost } from '../../selection/tokenActionList';
-import { openMapRingPanel } from '../../ringPanel/MapRingPanel';
 import { picksMore } from '../../annotations/selectMore';
 import { pasteAtViewCentre } from '../../selection/wholeSelection';
 import { toolSwitch } from '../../types/toolSwitches';
@@ -70,7 +71,7 @@ interface DragState {
   turnsOnDrag?: boolean;
   /** The token the pointer grabbed; the drag ruler measures its path. */
   rulerTokenId?: string;
-  /** The walls the dragged tokens stop at (session view only), fixed when the drag starts. */
+  /** The walls the dragged tokens stop at, from the first move the canvas shows the players' picture until the drop (`dragWalls`). */
   walls?: SessionDragWalls | null;
   /** Where each dragged token stands now: under the pointer, or before the wall that stopped it. */
   current?: Record<string, { x: number; y: number }>;
@@ -111,7 +112,9 @@ export class InteractionController {
   private artFloors: (() => ArtFloors | undefined) | undefined;
   /** The map's size in world pixels, which sets how wide walls stop a dragged token. */
   private mapSize: () => MapSize | null = () => null;
-  private onTokensHeldChange?: (tokenIds: string[]) => void;
+  /** Whom the canvas is drawn for, which decides whether walls stop a drag; a controller without it moves tokens anywhere. */
+  private audience?: Pick<CanvasAudience, 'showsPlayers'>;
+  private onTokensHeldChange?: (tokenIds: string[], moving: boolean) => void;
   private onTokensLiftedChange?: (tokenIds: string[]) => void;
   private updateHandlePositions?: () => void;
   private dragRuler?: DragRuler;
@@ -124,6 +127,8 @@ export class InteractionController {
   private selectionEditing: SelectionResourceEditing | null = null;
   /** Turns tokens on a Shift-drag, made with the first. */
   private turnDrag: TokenTurnDrag | null = null;
+  /** Where the drag has the held tokens, shown once per frame. */
+  private readonly moves = new FrameMoves<{ id: string; x: number; y: number }[]>(() => this.viewport.options?.ticker, (updates) => this.publish(updates));
 
   constructor(
     viewport: Viewport,
@@ -277,9 +282,7 @@ export class InteractionController {
     this.dragState.isDragging = true;
     if (!leaves) this.onTokensLiftedChange?.(this.dragState.dragIds);
     // Tokens outside the selection stay at rest until release, so a drag never grows their UI
-    this.reportHeld(this.dragState.dragIds.filter((id) => !selectedIds.includes(id)));
-    
-    // Don't set isDragging in store yet - wait for actual movement
+    this.reportHeld(this.dragState.dragIds.filter((id) => !selectedIds.includes(id)), false);
     
     // Set up drag event listeners
     this.viewport.on('pointermove', this.onPointerMove, this);
@@ -304,6 +307,7 @@ export class InteractionController {
   }
 
   private readonly dropWhereItIs = (): void => {
+    this.moves.flush();
     this.endDrag(this.dragState.lastPointer ?? this.dragState.dragStartPointer);
   };
 
@@ -348,12 +352,10 @@ export class InteractionController {
 
   private onPointerMove = (e: FederatedPointerEvent): void => {
     if (!this.dragState.isDragging) return;
-    
     const worldPos = this.viewport.toWorld(e.global);
     this.dragState.lastPointer = { x: worldPos.x, y: worldPos.y };
     const dx = worldPos.x - this.dragState.dragStartPointer.x;
     const dy = worldPos.y - this.dragState.dragStartPointer.y;
-    
     // A move this far is a drag; a finger wanders further than a mouse before it means one
     const moveDistance = Math.sqrt(dx * dx + dy * dy);
     if (!this.dragState.hasMoved && moveDistance > tokenDragDistance(this.viewport, e)) {
@@ -361,7 +363,6 @@ export class InteractionController {
       if (this.dragState.turnsOnDrag) this.beginTurn();
       else this.beginMove();
     }
-    // If we haven't moved enough, don't update positions
     if (!this.dragState.hasMoved) return;
     if (this.dragState.turnsOnDrag) {
       this.turnDrag?.to(worldPos, e.altKey);
@@ -369,8 +370,9 @@ export class InteractionController {
     }
 
     // Positions come from the pointer, not the sprites: an Alt-drag copy may still be loading its sprite.
-    // In session view each token follows the pointer only up to the first wall in its way.
-    const { walls, current = {} } = this.dragState;
+    // While the canvas shows the players' picture each token follows the pointer only up to the first wall in its way.
+    const walls = this.dragWalls();
+    const { current = {} } = this.dragState;
     const state = this.store.getState();
     const updates = this.dragState.dragIds.flatMap((id) => {
       const initPos = this.dragState.initialPositions[id];
@@ -382,29 +384,28 @@ export class InteractionController {
       return [{ id, x: at.x, y: at.y }];
     });
 
-    for (const { id, x, y } of updates) {
-      if (this.getTokenSprite?.(id)) this.places?.put(id, x, y);
-    }
-
     const rulerAt = this.dragState.rulerTokenId ? current[this.dragState.rulerTokenId] : undefined;
-    if (rulerAt) this.dragRuler?.update(rulerAt);
+    if (rulerAt) this.dragRuler?.follow(rulerAt);
 
-    // The store follows the sprites on every move, so sight and a token's footprint in the dark
-    // move with the token in the same frame (as Foundry ties a token's vision to where it is drawn);
-    // a throttled store left the footprint trailing the sprite. Chromium sends one pointermove per
-    // frame, so this is one write per frame.
-    if (updates.length > 0) {
-      // Sight waits for the drop when the scene has sight on drop on (`SightTokens`). Persistence
-      // is debounced, and the open history transaction keeps these writes out of the undo stack.
-      this.store.getState().setTokenPositions(updates);
-    }
-    
-    // Schedule UI update
+    // Every move is followed (its walls, corners, followers); what anyone sees of it changes once a frame, all at once.
+    if (updates.length > 0) this.moves.add(updates);
     if (!this.dragState.pendingUpdate && !this.dragState.animationFrameId) {
       this.dragState.pendingUpdate = true;
       this.dragState.animationFrameId = window.requestAnimationFrame(() => this.throttledUIUpdate());
     }
   };
+
+  /**
+   * Shows held tokens where the drag has them now: sprites, ruler and store in one go, so nothing
+   * trails the token or tells players where it goes before it is there. Sight waits for the drop when the scene has sight on drop on
+   * (`SightTokens`). Persistence is debounced, and the open history transaction keeps these
+   * writes out of the undo stack.
+   */
+  private publish(updates: { id: string; x: number; y: number }[]): void {
+    for (const { id, x, y } of updates) if (this.getTokenSprite?.(id)) this.places?.put(id, x, y);
+    this.dragRuler?.show();
+    this.store.getState().setTokenPositions(updates);
+  }
 
   /** A drag past the threshold: the held tokens follow the pointer, as one undo step closed in `endDrag`. */
   private beginMove(): void {
@@ -414,11 +415,15 @@ export class InteractionController {
     if (this.dragState.copyOnDrag) this.dragCopiesInstead();
     this.onTokensLiftedChange?.(this.dragState.dragIds);
     // Held are the tokens that move: the copies of an Alt-drag, before anything has moved.
-    this.reportHeld(this.dragState.dragIds);
+    this.reportHeld(this.dragState.dragIds, true);
     this.startDragRuler(this.dragState.dragIds[grabbedIndex]);
-    this.dragState.walls = sessionDragWalls(this.store.getState(), this.mapSize());
     this.followers.begin(this.store.getState(), this.mapSize(), this.dragState.dragIds);
     this.dragState.current = {};
+  }
+
+  /** The walls this drag stops at: once they hold they hold until the drop, so a peek key let go before the pointer sends no token through one. */
+  private dragWalls(): SessionDragWalls | null {
+    return (this.dragState.walls ??= sessionDragWalls(this.store.getState(), this.mapSize(), this.audience?.showsPlayers() ?? false));
   }
 
   /** A Shift-drag past the threshold: the held tokens turn to look at the pointer, where they stand. */
@@ -475,7 +480,7 @@ export class InteractionController {
   };
 
   private cleanupDragListeners(): void {
-    // Remove all drag-related event listeners from viewport
+    this.moves.clear();
     this.viewport.off('pointermove', this.onPointerMove, this);
     this.viewport.off('pointerup', this.onPointerUp, this);
     this.viewport.off('pointerupoutside', this.onPointerUp, this);
@@ -485,6 +490,7 @@ export class InteractionController {
   }
 
   private onPointerUp = (e: FederatedPointerEvent): void => {
+    this.moves.flush();
     this.endDrag(this.viewport.toWorld(e.global), { x: e.clientX, y: e.clientY, doc: this.viewport.options?.events?.domElement?.ownerDocument });
   };
 
@@ -525,8 +531,7 @@ export class InteractionController {
       // Clean up event listeners
       this.cleanupDragListeners();
       
-      // Clean up animation frame
-      if (this.dragState.animationFrameId) {
+        if (this.dragState.animationFrameId) {
         window.cancelAnimationFrame(this.dragState.animationFrameId);
         delete this.dragState.animationFrameId;
       }
@@ -539,7 +544,8 @@ export class InteractionController {
       const state = this.store.getState();
       const snapToGrid = (state.grid?.snapToGrid ?? true) && toolSwitch(state, 'selectSnap');
       const tokens = mapTokens(levelObjects(state));
-      const { walls, current = {} } = this.dragState;
+      const walls = this.dragWalls();
+      const { current = {} } = this.dragState;
       
       for (const id of this.dragState.dragIds) {
         const initPos = this.dragState.initialPositions[id];
@@ -549,7 +555,7 @@ export class InteractionController {
         const newY = initPos.y + dy;
         const size = tokens[id]?.size || 1;
         
-        // In session view the token comes to rest before walls and snaps only to a place it reaches
+        // With walls the token comes to rest before them and snaps only to a place it reaches
         // (back where it was taken from when it reaches none); otherwise it snaps to the grid if enabled.
         const finalPos = walls
           ? walls.drop(state, { id, size, ...(current[id] ?? initPos) }, { x: newX, y: newY }) ?? initPos
@@ -603,13 +609,13 @@ export class InteractionController {
     this.dragState.selectsOnRelease = false;
     this.dragState.deselectsOnRelease = false;
     this.onTokensLiftedChange?.([]);
-    this.reportHeld([]);
+    this.reportHeld([], false);
   }
 
   /** The store notes where the held tokens stand (`holdTokens`: sight waits there for the drop); then the token UI. */
-  private reportHeld(tokenIds: string[]): void {
+  private reportHeld(tokenIds: string[], moving: boolean): void {
     holdTokens(this.store, tokenIds);
-    this.onTokensHeldChange?.(tokenIds);
+    this.onTokensHeldChange?.(tokenIds, moving);
   }
 
   /** What this view gives the actions of a token (`tokenActions`). */
@@ -631,7 +637,6 @@ export class InteractionController {
         screenX: at.x,
         screenY: at.y,
       }),
-      ringPanel: (ids, at) => openMapRingPanel(this.obsApp, this.store, ids, at),
     };
   }
 
@@ -674,15 +679,19 @@ export class InteractionController {
     this.mapSize = read;
   }
 
+  setAudience(audience: Pick<CanvasAudience, 'showsPlayers'>): void {
+    this.audience = audience;
+  }
+
   setHandlePositionUpdater(updater: () => void): void {
     this.updateHandlePositions = updater;
   }
 
   /**
-   * Receives the tokens whose UI stays at rest while the pointer is down: the ones a press
-   * newly selects, every dragged token once a drag starts, and none on release.
+   * Receives the tokens the pointer holds: the ones a press would newly select, then, `moving`, every
+   * dragged token once a drag starts, and none on release.
    */
-  setTokensHeldCallback(callback: (tokenIds: string[]) => void): void {
+  setTokensHeldCallback(callback: (tokenIds: string[], moving: boolean) => void): void {
     this.onTokensHeldChange = callback;
   }
 
@@ -739,6 +748,9 @@ export class InteractionController {
     const canvas = this.viewport.options?.events?.domElement;
     openEditTokenModal(token, this.store, this.obsApp, this.resourceDefsProvider(), canvas?.ownerDocument);
   }
+
+  /** Shows the last move of a drag now, for a view about to go: its frame may never come. */
+  readonly showLastMove = (): void => this.moves.flush();
 
   destroyAll(): void {
     // A drag interrupted by teardown must not leave its transaction open (a turn closes its own)

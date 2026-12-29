@@ -10,7 +10,6 @@ export const map = {
   "map.restoring": "Ripristino dei dati della mappa…",
   "map.loadingTokens": "Caricamento di token e segnaposto…",
   "map.alignGrid": "Allinea la griglia",
-  "map.detectingGrid": "Rilevamento della griglia…",
   "map.loadingNTokens": {
     "one": "Caricamento di {count} token…",
     "other": "Caricamento di {count} token…"

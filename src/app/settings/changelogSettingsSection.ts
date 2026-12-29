@@ -1,22 +1,21 @@
-import type { ChangelogService } from '../changelog/ChangelogService';
 import type { SettingsService } from '../services/SettingsService';
-import type { UpdateWatch } from '../updates/UpdateWatch';
+import type { Updates } from '../updates/registerUpdates';
 import { updateSettingsRows } from '../updates/updateSettingsRows';
 import type { AtlasSettingSection } from './settingSections';
 import { t } from '../i18n';
 import { addSettingButton } from '../ui/atlasButton';
 
-export function changelogSettingsSection(settings: SettingsService, changelog: ChangelogService, version: string, updates: UpdateWatch): AtlasSettingSection {
+export function changelogSettingsSection(settings: SettingsService, updates: Updates, version: string): AtlasSettingSection {
   return {
     heading: t('settings.updates.heading'),
     rows: [
-      ...updateSettingsRows(settings, updates),
+      ...updateSettingsRows(settings, updates.store, updates.watch, updates.service),
       {
-        name: t('settings.updates.changelog'),
-        desc: t('settings.updates.changelogDesc', { version }),
-        aliases: ['release notes', 'what is new', 'history', 'version'],
+        name: t('settings.updates.notes'),
+        desc: t('settings.updates.notesDesc', { version }),
+        aliases: ['changelog', 'release notes', 'what is new', 'history', 'version'],
         render: setting => {
-          addSettingButton(setting, { text: t('settings.updates.viewChangelog'), onClick: () => changelog.open() });
+          addSettingButton(setting, { text: t('settings.updates.view'), onClick: () => updates.service.open() });
         },
       },
       {
@@ -29,7 +28,7 @@ export function changelogSettingsSection(settings: SettingsService, changelog: C
               .onChange(enabled => {
                 if (settings.get('showChangelogOnUpdate') !== enabled) settings.set('showChangelogOnUpdate', enabled);
               });
-            // The preference can also change while the changelog is open.
+            // The preference can also change while the updates window is open.
             unsubscribe = settings.onChange(() => { toggle.setValue(settings.get('showChangelogOnUpdate')); });
           });
           return unsubscribe;

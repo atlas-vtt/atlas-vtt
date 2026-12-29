@@ -1,7 +1,8 @@
 import type { App } from 'obsidian';
-import { isRecord, parsePlayerMessage, type GmMessage, type PlayerPinFound, type PlayerSignFound } from '../../protocol/index.ts';
+import { isRecord, parsePlayerMessage, type FoundEntry, type GmMessage, type PlayerPinFound, type PlayerSignFound } from '../../protocol/index.ts';
 import { atlasPlayerSettings } from '../atlasLighting.ts';
-import { viewOf, type FoundLogEntry, type GmLogEntry } from '../log/logEntries.ts';
+import type { FoundLogEntry, GmLogEntry } from '../log/logEntries.ts';
+import { foundForPlayers, sendEntry } from '../log/logFanout.ts';
 import type { TableLog } from '../log/TableLog.ts';
 import { MoveRate } from '../moveCheck.ts';
 import type { SceneShare } from '../SceneShare.ts';
@@ -73,6 +74,11 @@ export class FoundShare {
   /** The links in the found notes a player holds, for `NoteLinks`: the log's, and those only they opened. */
   links(player: string): LinkSource[] {
     return this.texts.links([...this.log.entries().map(({ id }) => id), ...this.apart.readBy(player)]);
+  }
+
+  /** The notes of these finds (by entry id) as a player who opens their pins reads them. */
+  foundOf(ids: ReadonlySet<string>): FoundEntry[] {
+    return foundForPlayers(this.entries().filter((entry) => ids.has(entry.id)));
   }
 
   /** The found notes' references may go another way now: their notes are read again, and changed entries go out. */
@@ -147,9 +153,7 @@ export class FoundShare {
   private sendLine(map: string, pin: string, to: string): boolean {
     const id = this.log.found.of(map, pin)?.id;
     const line = id === undefined ? undefined : this.logged(id);
-    const view = line === undefined ? null : viewOf(line, to);
-    if (view !== null) this.ports.send({ t: 'log-entry', entry: view }, to);
-    return view !== null;
+    return line !== undefined && sendEntry((body, player) => this.ports.send(body, player), to, this.log.entries(), line);
   }
 
   /** The log's line of the find `id`, or undefined where it shows none. */

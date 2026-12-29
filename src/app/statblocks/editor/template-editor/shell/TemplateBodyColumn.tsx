@@ -90,7 +90,7 @@ export function TemplateBodyColumn({ app, previewRef, cover, focusText = false }
 }
 
 /**
- * "Start from a note…" under the placeholder of an empty text: a layer over
+ * "Start from a note" under the placeholder of an empty text: a layer over
  * the column that takes no press but the button's, so a press anywhere else
  * still lands in the text. The placeholder is repeated unseen above it, so the
  * button stands under the placeholder however that wraps.

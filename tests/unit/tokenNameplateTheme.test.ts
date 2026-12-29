@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Text } from 'pixi.js';
 import { createStore } from 'zustand/vanilla';
 import { TokenUIRenderer } from '../../src/app/pixi/TokenUIRenderer';
+import { stubJsdomGraphics } from '../mocks/jsdomGraphics';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -10,9 +11,7 @@ afterEach(() => {
 });
 
 it("writes a nameplate in the theme's ink and follows a switch of theme", async () => {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-    createLinearGradient: () => ({ addColorStop: vi.fn() }), fillRect: vi.fn(),
-  } as any);
+  stubJsdomGraphics();
   vi.spyOn(Text.prototype, 'getLocalBounds').mockReturnValue({ width: 80, height: 20 } as any);
   document.body.classList.add('theme-light');
   const store = createStore(() => ({ tokenSettings: { showNameplates: true }, grid: { size: 70 } }));

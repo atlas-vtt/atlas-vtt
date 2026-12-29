@@ -7,8 +7,10 @@ import { RingLibrary } from '../../../src/app/services/rings/RingLibrary';
 import { SettingsService } from '../../../src/app/services/SettingsService';
 import { TokenLookResolver } from '../../../src/app/services/tokenLooks/TokenLookResolver';
 import { installLookSource } from '../../../src/app/tokenLooks/lookSource';
-import { openMapRingPanel } from '../../../src/app/ringPanel/MapRingPanel';
+import { openEditTokenModal } from '../../../src/app/pixi/token-renderer/EditTokenModal';
 import { RingPanel } from '../../../src/app/ringPanel/RingPanel';
+import { RingSidebar } from '../../../src/app/ringPanel/RingSidebar';
+import { previewLookPatch } from '../../../src/app/ringPanel/creatorLook';
 import { TokenRingRow } from '../../../src/app/appearance/TokenRingRow';
 import { TokenPreviewCard } from '../../../src/app/packages/components/asset-manager/token-creator/TokenPreviewCard';
 import { previewFromEdit } from '../../../src/app/packages/components/asset-manager/token-creator/previewItems';
@@ -53,42 +55,30 @@ afterEach(() => {
 const tile = (name: string): HTMLElement => within(screen.getByRole('radiogroup', { name: 'Rings' })).getByRole('radio', { name });
 const remove = (): Promise<void> => act(async () => { await library.remove('ring_brass'); });
 
-describe('the map\'s ring panel', () => {
-  function openFor(token: Partial<Token>): ReturnType<typeof createViewAtlasStore> {
-    const store = createViewAtlasStore(app, `rings-change-${Math.random()}`);
-    store.setState({ persistenceEnabled: false, objects: { ...store.getState().objects, tokens: { t: { id: 't', kind: 'token', imagePath: 'tokens/t.png', x: 0, y: 0, ...token } } } });
-    act(() => { openMapRingPanel(app, store, ['t'], { x: 10, y: 10 }); });
-    return store;
-  }
-
-  it('marks the ring a token shows once the one it wore is deleted', async () => {
-    openFor({ look: { ring: 'ring_brass' } });
-    expect(tile('Brass').getAttribute('aria-checked')).toBe('true');
-    await remove();
-    expect(tile('Iron').getAttribute('aria-checked')).toBe('true');
-  });
-
-  it('closes when its token goes', () => {
-    const store = openFor({});
-    act(() => { store.setState({ objects: { ...store.getState().objects, tokens: {} } }); });
-    expect(screen.queryByRole('radiogroup', { name: 'Rings' })).toBeNull();
-    // Its own React root goes too, not only what it showed
-    expect(document.querySelector('.atlas-ring-panel-root')).toBeNull();
-  });
+it('marks the ring a placed token shows in its Edit token dialog once the one it wore is deleted', async () => {
+  const store = createViewAtlasStore(app, `rings-change-${Math.random()}`);
+  const token: Token = { id: 't', kind: 'token', imagePath: 'tokens/t.png', x: 0, y: 0, look: { ring: 'ring_brass' } };
+  store.setState({ persistenceEnabled: false, objects: { ...store.getState().objects, tokens: { t: token } } });
+  act(() => { openEditTokenModal(token, store, app, []); });
+  fireEvent.click(screen.getByRole('button', { name: 'Ring: Brass' }));
+  expect(tile('Brass').getAttribute('aria-checked')).toBe('true');
+  await remove();
+  expect(tile('Stone').getAttribute('aria-checked')).toBe('true');
+  act(() => { screen.getByRole('button', { name: 'Cancel' }).click(); });
 });
 
 describe('the default ring in Appearance', () => {
   it('names the ring as it is renamed, and the one tokens show once it is deleted', async () => {
     settings.set('tokenRing', 'ring_brass');
     render(<TokenRingRow app={app} />);
-    expect(screen.getByRole('button', { name: 'Default ring: Brass' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Brass', checked: true })).toBeTruthy();
     await act(async () => {
       library.update('ring_brass', { name: 'Gold' });
       await library.flush();
     });
-    expect(screen.getByRole('button', { name: 'Default ring: Gold' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Gold', checked: true })).toBeTruthy();
     await remove();
-    expect(screen.getByRole('button', { name: 'Default ring: Iron' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Stone', checked: true })).toBeTruthy();
   });
 });
 
@@ -110,7 +100,7 @@ describe('the ring panel', () => {
   it('lets an opening adjusted for a ring that was deleted meanwhile go without an error', async () => {
     panel();
     fireEvent.contextMenu(tile('Brass'));
-    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Adjust opening…' })); });
+    act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Adjust opening' })); });
     await remove();
     expect(() => fireEvent.click(screen.getByRole('button', { name: 'Save' }))).not.toThrow();
     expect(screen.getByRole('radiogroup', { name: 'Rings' })).toBeTruthy();
@@ -125,11 +115,16 @@ it('offers an edited token\'s art over the ring only while its card still draws 
   }, () => true);
   function Card(): React.JSX.Element {
     const [preview, setPreview] = useState<TokenPreview>(edited);
-    return <TokenPreviewCard preview={preview} mode="token" onChange={(_id, patch: TokenPreviewPatch) => setPreview((current) => ({ ...current, ...patch }))} onToggleSelected={() => undefined} onRemove={() => undefined} />;
+    const change = (patch: TokenPreviewPatch): void => setPreview((current) => ({ ...current, ...patch }));
+    return (
+      <>
+        <TokenPreviewCard preview={preview} mode="token" onChange={(_id, patch) => change(patch)} onToggleSelected={() => undefined} onRemove={() => undefined} />
+        <RingSidebar app={app} previews={[preview]} first={preview} isEditing inert={false} onChange={(asked) => change(previewLookPatch(preview, asked))} />
+      </>
+    );
   }
   render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><Card /></AtlasUIContext.Provider>);
   fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Ring of Orc: Oak' }));
-  fireEvent.click(screen.getByRole('radio', { name: 'Over the top' }));
-  expect(screen.getByRole('radio', { name: 'Over the top' }).getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(screen.getByRole('radio', { name: 'Overflow' }));
+  expect(screen.getByRole('radio', { name: 'Overflow' }).getAttribute('aria-checked')).toBe('false');
 });

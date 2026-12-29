@@ -26,7 +26,7 @@ function fakeView(sight: Sight = SEES_ALL): FakeView {
     isEnabled: () => true,
     currentSight: () => sight,
     sightIsCurrent: () => view.current,
-    lightReaches: () => [],
+    lightReaches: () => [], lightKeys: () => [],
     ambientLight: () => ({ ambient: 1 }),
     refreshBounds: vi.fn(),
     resetExplored: vi.fn(),

@@ -2,7 +2,7 @@
 
 import { t } from '../i18n';
 import { parseResourceInput } from '../resources/resourceInput';
-import { createValueField, openValuePopover, type ValuePopover } from './valuePopover';
+import { createHintLine, createValueField, openValuePopover, type ValuePopover } from './valuePopover';
 
 export interface SelectionResourceEditorOptions {
   /** Element the point is measured against (the Pixi canvas). */
@@ -35,6 +35,7 @@ export function openSelectionResourceEditor({ anchorEl, at, resourceName, count,
       root.createSpan({ cls: 'atlas-token-value-editor__label', text: label });
       const input = createValueField(root, t('resource.changeAmount', { label: resourceName }), '', 'atlas-token-value-editor__input--wide');
       input.placeholder = t('resource.changePlaceholder');
+      const hint = createHintLine(root, [input], '', t('resource.changeRefused'));
       return {
         first: input,
         isDirty: () => input.value.trim() !== '',
@@ -42,6 +43,7 @@ export function openSelectionResourceEditor({ anchorEl, at, resourceName, count,
           const typed = parseResourceInput(input.value);
           input.toggleAttribute('aria-invalid', typed?.relative !== true);
           if (typed?.relative !== true) {
+            hint.refuse();
             input.focus();
             return false;
           }

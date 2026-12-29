@@ -95,3 +95,37 @@ it('says so where it cannot be taken', async () => {
   table();
   await expect(inRestTurn(app, () => Promise.reject(new Error('the note is gone')))).rejects.toThrow('the note is gone');
 });
+
+it('says so where taking it fails at once, also after it waited, and holds up no other rest', async () => {
+  const { store, rest } = table();
+  new WaitingWrites(store, REAL_TIMERS);
+  drag(store);
+  const failed = inRestTurn(app, () => { throw new Error('no such button'); });
+  const next = rest();
+  endHistoryTransaction(store);
+  await expect(failed).rejects.toThrow('no such button');
+  expect(await next).toBe(7);
+});
+
+it('is taken, and so is what comes later, where a change before it fails', async () => {
+  const { store, rest, setHp, hp } = table();
+  const failures: unknown[] = [];
+  let run: (() => void) | undefined;
+  const writes = new WaitingWrites(store, { now: () => 0, setTimer: (fire) => { run = fire; return 1; }, clearTimer: () => { run = undefined; } });
+  const turn = (): void => {
+    const fire = run;
+    run = undefined;
+    try { fire?.(); } catch (error) { failures.push(error); }
+  };
+  const lane = writes.lane();
+  drag(store);
+  lane.take({ from: 'ana', write: () => { throw new Error('a listener failed'); } });
+  const taken = rest();
+  endHistoryTransaction(store);
+  turn();
+  turn();
+  expect(await Promise.race([taken, settled()])).toBe(7);
+  expect(failures).toEqual([new Error('a listener failed')]);
+  lane.take({ from: 'ana', write: () => setHp(4) });
+  expect(hp()).toBe(4);
+});

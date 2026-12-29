@@ -16,11 +16,16 @@ export interface Composition {
   /** Names the pair and how they lie on each other: the same key, the same picture. */
   readonly key: string;
   readonly frame: LookBox;
+  readonly resolution?: number;
   /** Fills the frame where it is not a picture: a background's colour or gradient. */
   readonly picture: Placed | ((context: CanvasRenderingContext2D, width: number, height: number) => void);
   /** Where the picture is kept; all of it without. */
   readonly cutter: Placed | null;
 }
+
+/** How `box` lies in `frame`, for a composition's key: the same key, the same composed picture. */
+export const boxKey = (box: LookBox, frame: LookBox): string =>
+  [box.x - frame.x, box.y - frame.y, box.width, box.height].map((value) => (value / frame.width).toFixed(4)).join(',');
 
 /** The side a picture with nothing to cut it is drawn at: a gradient, which needs no more. */
 const PLAIN = 128;
@@ -53,9 +58,9 @@ function draw(context: CanvasRenderingContext2D, { texture, box }: Placed, frame
   context.drawImage(image, x, y, width, height, (box.x - frame.x) * scale, (box.y - frame.y) * scale, box.width * scale, box.height * scale);
 }
 
-function compose({ frame, picture, cutter }: Composition): Texture {
+function compose({ frame, picture, cutter, resolution = PLAIN }: Composition): Texture {
   const longest = Math.max(frame.width, frame.height);
-  const scale = cutter ? Math.min(LONGEST / longest, Math.max(cutter.texture.width / cutter.box.width, 1)) : PLAIN / longest;
+  const scale = cutter ? Math.min(LONGEST / longest, Math.max(cutter.texture.width / cutter.box.width, 1)) : resolution / longest;
   const width = Math.max(1, Math.round(frame.width * scale));
   const height = Math.max(1, Math.round(frame.height * scale));
   const drawn = textureCanvas(width, height);

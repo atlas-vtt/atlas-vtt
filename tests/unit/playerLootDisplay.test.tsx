@@ -61,6 +61,14 @@ describe('PlayerLootDisplay', () => {
     unsubscribe();
   });
 
+  it('shows no comment of the GM\'s in an item', () => {
+    act(() => display.toggle({ ...draw('a', 'Rope %%SECRET%%'), type: 'Gear %%SECRET%%', description: 'Old. %%SECRET%%', properties: [{ label: 'Trait %%SECRET%%', value: 'Agility %%SECRET%%' }] }));
+    expect(names().map((name) => name.trim())).toEqual(['Rope']);
+    const shown = document.querySelector('.atlas-player-loot')?.textContent ?? '';
+    expect(shown).toContain('Agility');
+    expect(shown).not.toContain('SECRET');
+  });
+
   it('keeps one loot window while items come and go', () => {
     act(() => display.toggle(draw('a', 'Rope')));
     act(() => display.toggle(draw('a', 'Rope')));

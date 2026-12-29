@@ -1,5 +1,5 @@
 import './statblock-import.scss';
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { App } from 'obsidian';
 import { Search } from 'lucide-react';
 import { ObsidianMenuDropdown } from '../../shared/ObsidianMenuDropdown';
@@ -10,6 +10,7 @@ import { StatblockTokenImportService } from '../../../../services/StatblockToken
 import { statblockPreviewImages } from '../token-creator/statblockPreviewImages';
 import type { PreviewImage } from '../token-creator/types';
 import type { StatblockImportCandidate } from '../../../../services/statblockImportCandidates';
+import { VaultImageThumbnails } from '../vault-images/vaultImageThumbnails';
 import { StatblockList } from './StatblockList';
 import { Skeleton, SkeletonGroup, skeletonTextWidth } from '../../primitives/Skeleton';
 import { t } from '../../../../i18n';
@@ -45,6 +46,8 @@ interface Props {
 }
 export function StatblockImportContent({ app, collection, queuedPaths, onAdd, onClose, controller, onRunningChange }: Props): React.JSX.Element {
   const importer = useMemo(() => new StatblockTokenImportService(app), [app]);
+  const thumbnails = useMemo(() => new VaultImageThumbnails(app), [app]);
+  useEffect(() => () => thumbnails.dispose(), [thumbnails]);
   const [rows, setRows] = useState<StatblockImportCandidate[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
@@ -77,14 +80,45 @@ export function StatblockImportContent({ app, collection, queuedPaths, onAdd, on
     return () => { mounted = false; };
   }, [app, importer, controller, collection, scanVersion, clearScan, reportScan]);
 
-  const scopedRows = rows.filter(row => !layout || (row.layoutName ?? t('sbImport.unspecified')) === layout);
-  const selectedRows = scopedRows.filter(row => selected.has(row.path) && !queued.has(row.path));
-  const filtered = scopedRows.filter(row => `${row.name} ${row.path}`.toLowerCase().includes(query.toLowerCase()));
-  const ready = scopedRows.filter(row => row.status === 'ready');
+  const unspecified = t('sbImport.unspecified');
+  const layoutOptions = useMemo(() => Object.fromEntries<string>([
+    ['', t('sbImport.allLayouts')] as const,
+    ...[...new Set(rows.map(row => row.layoutName ?? unspecified))].sort().map(name => [name, name] as const),
+  ]), [rows, unspecified]);
+  const scopedRows = useMemo(
+    () => (layout ? rows.filter(row => (row.layoutName ?? unspecified) === layout) : rows),
+    [rows, layout, unspecified],
+  );
+  const indexedRows = useMemo(
+    () => scopedRows.map(row => ({ row, search: `${row.name} ${row.path}`.toLowerCase() })),
+    [scopedRows],
+  );
+  const { readyCount, importedCount, attentionCount } = useMemo(() => {
+    let readyCount = 0;
+    let importedCount = 0;
+    for (const row of scopedRows) {
+      if (row.status === 'ready') readyCount++;
+      else if (row.status === 'imported') importedCount++;
+    }
+    return { readyCount, importedCount, attentionCount: scopedRows.length - readyCount - importedCount };
+  }, [scopedRows]);
+  const selectedRows = useMemo(
+    () => scopedRows.filter(row => selected.has(row.path) && !queued.has(row.path)),
+    [scopedRows, selected, queued],
+  );
+  const filtered = useMemo(() => {
+    const needle = query.toLowerCase();
+    if (!needle) return scopedRows;
+    const matches: StatblockImportCandidate[] = [];
+    for (const entry of indexedRows) {
+      if (entry.search.includes(needle)) matches.push(entry.row);
+    }
+    return matches;
+  }, [scopedRows, indexedRows, query]);
   const disabled = loading || running;
-  const toggle = (path: string): void => {
+  const toggle = useCallback((path: string): void => {
     setSelected(current => { const next = new Set(current); if (next.has(path)) next.delete(path); else next.add(path); return next; });
-  };
+  }, []);
   const startImport = async (): Promise<void> => {
     if (running || !selectedRows.length) return;
     setRunning(true);
@@ -114,7 +148,7 @@ export function StatblockImportContent({ app, collection, queuedPaths, onAdd, on
         ) : (
           <>
             <div className="atlas-statblock-import__summary" role="status">
-              <strong>{ready.length} ready</strong><span>{scopedRows.filter(r => r.status === 'imported').length} already imported</span><span>{scopedRows.length - ready.length - scopedRows.filter(r => r.status === 'imported').length} need attention</span>
+              <strong>{readyCount} ready</strong><span>{importedCount} already imported</span><span>{attentionCount} need attention</span>
             </div>
             <div className="atlas-statblock-import__controls">
               <label htmlFor={layoutId}>{t('sbImport.layout')}</label>
@@ -124,10 +158,7 @@ export function StatblockImportContent({ app, collection, queuedPaths, onAdd, on
                 onChange={setLayout}
                 disabled={disabled}
                 placeholder={t('sbImport.allLayouts')}
-                options={Object.fromEntries<string>([
-                  ['', t('sbImport.allLayouts')] as const,
-                  ...[...new Set(rows.map(row => row.layoutName ?? t('sbImport.unspecified')))].sort().map(name => [name, name] as const),
-                ])}
+                options={layoutOptions}
               />
             </div>
             <div className="atlas-statblock-import__controls">
@@ -139,7 +170,7 @@ export function StatblockImportContent({ app, collection, queuedPaths, onAdd, on
               <span>{selectedRows.length} selected</span>
             </div>
             {filtered.length > 0
-              ? <StatblockList app={app} rows={filtered} selected={selected} queued={queued} disabled={disabled} scrollElement={scrollElement} onToggle={toggle} />
+              ? <StatblockList app={app} rows={filtered} selected={selected} queued={queued} disabled={disabled} scrollElement={scrollElement} thumbnails={thumbnails} onToggle={toggle} />
               : <p>{query ? t('sbImport.noMatch') : t('sbImport.noneFoundInVault')}</p>}
           </>
         )}

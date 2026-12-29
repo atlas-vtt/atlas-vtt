@@ -1,11 +1,11 @@
-import { parseGmMessage, writeBase, type BookSharedMessage, type GmMessage } from '../../../../src/app/online/protocol/index.ts';
+import { characterBase, parseGmMessage, writeBase, type BookSharedMessage, type GmMessage, type WritingShare } from '../../../../src/app/online/protocol/index.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOOK_BURST, REFUSAL_BOOK_MS } from '../../../../src/app/online/gm/book/BookShare.ts';
 import { setQuestGate, type HandedQuest } from '../../../../src/app/online/gm/book/questGate.ts';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { EMPTY_BOOK } from '../../../../src/app/online/gm/book/bookStore.ts';
 import { ANA, ANA_OWN, BEN, BRANNOCH, keptBooks, MIRA, nameWorldMap, openTable, traffic, WORLD_MAP, type KeptBooks, type OpenTable } from './bookTableHarness.ts';
-import { workspace } from './fakeTable.ts';
+import { workspace, stopNow } from './fakeTable.ts';
 import { advanceSettled as advance } from './settled.ts';
 
 // The GM's marks draw with PIXI over Atlas's canvas, which a table of books has no use for.
@@ -30,7 +30,7 @@ const PHONE = '0a1b2c3d';
 const PARTS = { t: 'book-parts', tiles: true, fog: true, bag: true, shared: true };
 const note = (count: number, title = `Note ${count}`, body = 'Text'): object => ({ t: 'book-note', note: { id: id(count), title, body } });
 const pin = (count: number, more: object = {}): object => ({ t: 'book-pin', pin: { id: id(count), x: 0.5, y: 0.5, kind: 'danger', title: 'Mill', body: 'Goblins', ...more } });
-const share = (kind: 'note' | 'pin', count: number, how: 'gm' | 'all' | null): object => ({ t: 'book-share', kind, id: id(count), with: how });
+const share = (kind: 'note' | 'pin', count: number, how: WritingShare | null): object => ({ t: 'book-share', kind, id: id(count), with: how });
 
 let kept: KeptBooks;
 let table: OpenTable;
@@ -57,7 +57,7 @@ beforeEach(async () => {
   await advance(500);
 });
 afterEach(() => {
-  table.online.stop();
+  stopNow(table.online);
   setQuestGate(null);
   workspace.assets = null;
   vi.useRealTimers();
@@ -69,7 +69,7 @@ describe('notes and pins shared with everyone', () => {
     table.from(ANA, note(1, 'The ford', 'Deep in spring'));
     table.from(ANA, pin(2));
     // Nothing is shared yet, which each page is told once, so what it knew of an earlier table goes.
-    expect(shared(BEN)).toEqual({ t: 'book-shared', notes: [], pins: [] });
+    expect(shared(BEN)).toEqual({ t: 'book-shared', notes: [], pins: [], players: [{ id: ANA, name: 'Ana' }] });
     table.from(ANA, share('note', 1, 'all'));
     table.from(ANA, share('pin', 2, 'all'));
     expect(shared(BEN)?.notes).toMatchObject([{ id: id(1), by: 'Ana', who: ANA, title: 'The ford', body: 'Deep in spring' }]);
@@ -126,7 +126,7 @@ describe('notes and pins shared with everyone', () => {
     older.from(ANA, share('note', 1, 'all'));
     await advance(1_000);
     expect(older.pages.of(BEN).all('book-shared')).toEqual([]);
-    older.online.stop();
+    stopNow(older.online);
   });
 });
 
@@ -218,7 +218,7 @@ describe('a stamped write', () => {
     table.from(ANA, { ...purse(50, 47), ...as(2) });
     expect(gold()).toBe(47);
     expect(answers(ANA)).toEqual([[1, 'taken'], [2, 'taken'], [2, 'taken']]);
-    table.online.stop();
+    stopNow(table.online);
     workspace.leaves = [];
     table = await openTable(new BookShelf(kept), PLAYERS, { [BRANNOCH]: ANA, [MIRA]: BEN }, PLAYERS, { brannoch: { assetId: 'lib-brannoch' }, mira: { assetId: 'lib-mira' } });
     await advance(500);
@@ -288,12 +288,84 @@ describe('a stamped write', () => {
     expect(answers(ANA).at(-1)).toEqual([2, 'taken']);
   });
 
+  it('of a note made on both what it read and who read it is not made where either is another by now: no text finds readers its player did not see, and no reader a text', () => {
+    const on = (body: string, readers: WritingShare | null): string => writeBase(null, { text: { title: 'The ford', body, quest: null }, shared: readers });
+    const held = (): unknown => kept.read(ANA_OWN)?.notes.map(({ body, shared: readers }) => [body, readers ?? null]);
+    table.from(ANA, note(1, 'The ford', 'Deep'));
+    // A private text of another device's came before the share, and then the note was opened before a private text.
+    table.from(ANA, { ...note(1, 'The ford', 'My plan'), ...as(1, 'ffffffff'), on: on('Deep', null) });
+    table.from(ANA, { ...share('note', 1, 'all'), ...as(1), on: on('Deep', null) });
+    expect(held()).toEqual([['My plan', null]]);
+    table.from(ANA, { ...share('note', 1, 'all'), ...as(2, 'ffffffff'), on: on('My plan', null) });
+    table.from(ANA, { ...note(1, 'The ford', 'My secret'), ...as(2), on: on('My plan', null) });
+    table.from(ANA, { t: 'book-note-delete', id: id(1), ...as(3), on: on('My plan', null) });
+    expect(held()).toEqual([['My plan', 'all']]);
+    table.from(ANA, { ...note(1, 'The ford', 'Our plan'), ...as(4), on: on('My plan', 'all') });
+    expect(answers(ANA)).toEqual([[1, 'taken'], [1, 'both'], [2, 'taken'], [2, 'both'], [3, 'both'], [4, 'taken']]);
+    // A page of the level before says the one alone.
+    table.from(ANA, { ...share('note', 1, null), ...as(5), on: writeBase(null, 'all') });
+    expect(held()).toEqual([['Our plan', null]]);
+  });
+
+  it('of a pin made on both is taken while both hold, its end and a note\'s too, and not where the readers are others', () => {
+    const at = (kind: string, readers: WritingShare | null): string => writeBase(null, { text: { map: null, x: 0.5, y: 0.5, kind, title: 'Mill', body: 'Goblins' }, shared: readers });
+    const whole = (readers: WritingShare | null): string => writeBase(null, { text: { title: 'The ford', body: 'Deep', quest: null }, shared: readers });
+    table.from(ANA, pin(1));
+    table.from(ANA, note(2, 'The ford', 'Deep'));
+    const writes: readonly (readonly [object, string, string])[] = [
+      [share('pin', 1, 'gm'), at('danger', 'all'), 'both'], [share('pin', 1, 'gm'), at('danger', null), 'taken'],
+      [pin(1, { kind: 'treasure' }), at('danger', null), 'both'], [pin(1, { kind: 'treasure' }), at('danger', 'gm'), 'taken'],
+      [{ t: 'book-pin-delete', id: id(1) }, at('treasure', null), 'both'], [{ t: 'book-pin-delete', id: id(1) }, at('treasure', 'gm'), 'taken'],
+      [{ t: 'book-note-delete', id: id(2) }, whole('all'), 'both'], [{ t: 'book-note-delete', id: id(2) }, whole(null), 'taken'],
+    ];
+    writes.forEach(([write, on], index) => table.from(ANA, { ...write, ...as(index + 1), on }));
+    expect(answers(ANA)).toEqual(writes.map(([, , outcome], index) => [index + 1, outcome]));
+    expect(kept.read(ANA_OWN)).toMatchObject({ notes: [], pins: [] });
+  });
+
+  it('of a note on a quest is made on that quest too', () => {
+    const on = (quest: string | null): string => writeBase(null, { text: { title: '', body: 'A fake', quest }, shared: null });
+    const mine = (body: string): object => ({ t: 'book-note', note: { id: id(1), title: '', body, quest: id(9) } });
+    kept.put(ANA_OWN, { ...EMPTY_BOOK, notes: [{ id: id(1), title: '', body: 'A fake', quest: id(9), at: 1 }] });
+    table.from(ANA, { ...mine('It is real'), ...as(1), on: on(null) });
+    table.from(ANA, { ...mine('It is real'), ...as(2), on: on(id(9)) });
+    expect(answers(ANA)).toEqual([[1, 'both'], [2, 'taken']]);
+  });
+
+  it('made on something that does not read is not made; one that says nothing of it is, as from an older page', () => {
+    for (const [n, on] of [[1, 'no base'], [2, 7], [3, null], [4, '']] as const) table.from(ANA, { ...note(1, 'The ford', 'Deep'), ...as(n), on });
+    expect(answers(ANA).map(([, outcome]) => outcome)).toEqual(['both', 'both', 'both', 'both']);
+    table.from(ANA, { ...note(1, 'The ford', 'Deep'), on: 'no base' });
+    expect(kept.read(ANA_OWN)?.notes ?? []).toEqual([]);
+    table.from(ANA, { ...note(1, 'The ford', 'Deep'), ...as(5) });
+    expect(answers(ANA).at(-1)).toEqual([5, 'taken']);
+  });
+
   it('meant for a character the player no longer plays spends nothing of the one they play', () => {
     const who = last(ANA, 'book')?.book.character?.who ?? '';
     table.from(ANA, { ...purse(0, 9), ...as(1), on: writeBase('other', null) });
     table.from(ANA, { ...purse(0, 5), ...as(2), on: writeBase(who, null) });
     expect(answers(ANA)).toEqual([[1, 'both'], [2, 'taken']]);
     expect(gold()).toBe(5);
+  });
+
+  it('that names its character alone is taken whatever the thing holds by now, with a number or without one, and for no other', async () => {
+    const who = last(ANA, 'book')?.book.character?.who ?? '';
+    const slots = (name: string): object => ({ t: 'book-slots', slots: { hidden: [], own: [{ id: id(1), name }] } });
+    const pouch = (): unknown => last(ANA, 'book')?.book.slots.own.map(({ name }) => name);
+    table.from(ANA, { ...slots('Pouch'), ...as(1), on: writeBase(who, { hidden: ['head'], own: [] }) });
+    table.from(ANA, { ...slots('Pouch'), ...as(2), on: characterBase(who) });
+    table.from(ANA, { ...slots('Pocket'), ...as(3), on: characterBase('other') });
+    expect(answers(ANA)).toEqual([[1, 'both'], [2, 'taken'], [3, 'both']]);
+    table.from(ANA, { ...slots('Pocket'), on: characterBase('other') });
+    await advance(REFUSAL_BOOK_MS);
+    expect(pouch()).toEqual(['Pouch']);
+    table.from(ANA, { ...slots('Pocket'), on: characterBase(who) });
+    // A note is its player's, whoever they play: a character's name says nothing of it
+    table.from(ANA, { ...note(1, 'The ford', 'Deep'), ...as(4), on: characterBase(who) });
+    expect(answers(ANA).at(-1)).toEqual([4, 'both']);
+    await advance(2 * REFUSAL_BOOK_MS);
+    expect(pouch()).toEqual(['Pocket']);
   });
 
   it('from another device of the player that a sync tool brought here reaches the page they have open', async () => {

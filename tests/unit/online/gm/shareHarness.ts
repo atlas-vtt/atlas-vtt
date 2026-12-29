@@ -104,6 +104,8 @@ export interface ShareHarness {
   requests: (from: string, answer: RollRequestAnswer) => RollRequest | null;
   /** The name a player goes by at the table; none by default. */
   nameOf: (player: string) => string | null;
+  /** The character a player plays, as a token; none by default. */
+  characterOf: (player: string) => TokenEntity | null;
   /** The log entry of whoever found a readable pin; nobody by default. */
   foundPin: (mapPath: string, pinId: string) => string | null;
   /** Told of the shared map's pins whenever they changed; nobody listens by default. */
@@ -223,6 +225,7 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
     logged: [],
     requests: () => null,
     nameOf: () => null,
+    characterOf: () => null,
     foundPin: () => null,
     pinsChanged: () => undefined,
     get presented() {
@@ -243,6 +246,7 @@ export function shareHarness(initial: SceneState, images: ReadonlyMap<string, Ui
       logRoll: (roll) => harness.logged.push(roll),
       rollRequest: (from, answer) => harness.requests(from, answer),
       nameOf: (player) => harness.nameOf(player),
+      characterOf: (player) => harness.characterOf(player),
       initiativeStatblock: (path) => Promise.resolve(harness.statblocks.get(path) ?? null),
     foundPin: (mapPath, pinId) => harness.foundPin(mapPath, pinId),
       pinsChanged: (mapPath, pins) => harness.pinsChanged(mapPath, pins),

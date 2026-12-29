@@ -32,7 +32,8 @@ describe('a drag that rests while the socket is busy', () => {
     workspace.presented = null;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await advance(0);
     workspace.assets = null;
     vi.useRealTimers();
     vi.unstubAllGlobals();

@@ -87,6 +87,8 @@ export class WorldMaps {
   private readonly built = new Map<string, Built>();
   /** The forms asked for since the last `settle`. */
   private asked = new Set<string>();
+  /** The reason last given by `newProblem`. */
+  private told: WorldMapProblem | null = null;
 
   constructor(ports: WorldMapPorts) {
     this.tree = new AskedAnswer(async () => named(await ports.source()), null, () => ports.read());
@@ -102,7 +104,10 @@ export class WorldMaps {
   get(form: MapForm = 'tiles', viewer?: string): WorldMapFile | null | undefined {
     const asked = this.tree.get();
     if (asked === undefined) return undefined;
-    if (asked === null || asked === 'no-image') return null;
+    if (asked === null || asked === 'no-image') {
+      this.images.keepOnly(new Set());
+      return null;
+    }
     this.images.keepOnly(new Set(asked.tree.levels.map((level) => level.image)));
     const key = `${form}\n${viewer === undefined ? '' : ownMemories(asked.tree) ? `:${viewer}` : ':'}`;
     this.asked.add(key);
@@ -125,6 +130,11 @@ export class WorldMaps {
     return file;
   }
 
+  /** Whether an animated map among those last asked for is still without its still: a page is handed the maps so meanwhile, a saved book is not. */
+  get takesStills(): boolean {
+    return this.images.takesStills;
+  }
+
   /** The forms of the pages at the table were all built: what none of them holds any more is let go of. */
   settle(): void {
     if (this.tree.get() === undefined) return;
@@ -142,6 +152,14 @@ export class WorldMaps {
     if (asked === 'no-image') return asked;
     const root = asked?.tree.levels.find((level) => level.key === asked.tree.root);
     return root === undefined ? null : this.images.problemOf(root.image);
+  }
+
+  /** Why the world map cannot be sent, where that is another reason than `newProblem` last gave; else null: the GM is told each reason once in a row. */
+  newProblem(): WorldMapProblem | null {
+    const problem = this.problem();
+    const told = problem === this.told ? null : problem;
+    this.told = problem;
+    return told;
   }
 
   /** No page holds the maps as images any more: what was made only for such pages is let go of. */

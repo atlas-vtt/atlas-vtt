@@ -3,10 +3,13 @@ import { bodyOf, field, type Http, type HttpRequest } from './http.ts';
 
 /**
  * Says in the console why a request got no usable answer, so a GM can send it to us: the dialogs only
- * show "Can't reach". URLs never hold a token (`HttpRequest`), and the error text names none.
+ * show "Can't reach". URLs never hold a token (`HttpRequest`), and the error text names none. A table's
+ * code or a player's id (`TABLE_CODE_PATTERN`, `PLAYER_ID_PATTERN`) is left out of the whole line, since
+ * an error's text and a server's answer may repeat the address: GMs post these lines where others read
+ * them, and a code opens the table.
  */
 function logTrouble(request: HttpRequest, trouble: string): void {
-  console.warn(`[Atlas] ${request.method} ${request.url} ${trouble}`);
+  console.warn(`[Atlas] ${request.method} ${request.url} ${trouble}`.replace(/(?<![A-Za-z0-9])[a-z2-7]{20}(?:[a-z2-7]{6})?(?![A-Za-z0-9])/g, '…'));
 }
 
 /** The request's headers: its own, with the token only ever from `authorization`. */

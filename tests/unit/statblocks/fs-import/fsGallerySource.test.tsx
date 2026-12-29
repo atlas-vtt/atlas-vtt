@@ -85,10 +85,10 @@ describe('From Fantasy Statblocks (§7.9)', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'From Fantasy Statblocks' }));
     await screen.findByText('2 statblocks to move');
     fireEvent.click(screen.getByRole('radio', { name: 'Plain layout' }));
-    expect(screen.queryByRole('button', { name: /^Move \d+ statblocks? to Atlas…$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Move \d+ statblocks? to Atlas$/ })).toBeNull();
 
     fireEvent.click(screen.getByRole('radio', { name: 'Marsh layout' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Move 2 statblocks to Atlas…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move 2 statblocks to Atlas' }));
     expect(onClose).toHaveBeenCalled();
     const dialog = await screen.findByRole('dialog', { name: 'Marsh layout is ready' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Move 2 statblocks to Atlas' }));

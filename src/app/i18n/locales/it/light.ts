@@ -2,7 +2,7 @@ import type { Translation } from '../../types';
 
 export const light = {
   "light.previewFailed": "Impossibile riprodurre l’anteprima del suono",
-  "light.configure": "Configura luce…",
+  "light.configure": "Configura luce",
   "light.delete": "Elimina luce",
   "light.turnOn": "Accendi",
   "light.turnOff": "Spegni",
@@ -45,7 +45,7 @@ export const light = {
   "light.dimRange": "Raggio della luce fioca",
   "light.zone": "Zona di luce",
   "light.zoneName": "Nome",
-  "light.zoneNamePlaceholder": "Caverna, sala illuminata…",
+  "light.zoneNamePlaceholder": "Caverna, sala illuminata",
   "light.preset.candle": "Candela",
   "light.preset.torch": "Torcia",
   "light.preset.lantern": "Lanterna",

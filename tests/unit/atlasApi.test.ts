@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 it('adds what another plugin hands in until it takes it back, and ignores what is not one', () => {
-  const api = createAtlasApi({} as never, () => null, '1.0.0');
+  const api = createAtlasApi({} as never, () => ({}) as never, '1.0.0');
   const remove = api.tokens.addOverlay({ image: 'data:image/png;base64,AA', span: 1.3 });
   expect(tokenOverlays.list()).toEqual([{ image: 'data:image/png;base64,AA', span: 1.3 }]);
   remove();
@@ -72,6 +72,13 @@ it('does nothing once Atlas unloaded', async () => {
   expect(api.collections.defaultId()).toBeNull();
   await expect(api.collections.createWithDialog()).resolves.toBeNull();
   expect(api.gameSystems.list()).toEqual([]);
+  api.tokens.addMenuItem({ title: 'Late', onClick: () => undefined });
+  api.tokens.addOverlay({ image: 'data:image/png;base64,AA', span: 1 });
+  api.appearance.addSetting(() => undefined);
+  expect([tokenMenuItems.list(), tokenOverlays.list(), appearanceSettings.list()]).toEqual([[], [], []]);
+  expect(api.tokens.list()).toEqual([]);
+  expect(api.tokens.cellSize()).toBeNull();
+  expect(() => { api.tokens.onChange(() => undefined)(); api.tokens.place([]); api.tokens.setColour(['t'], null); }).not.toThrow();
   await expect(api.libraryTokens.remove(['token-1'])).resolves.toBeUndefined();
   await expect(api.libraryTokens.create({ collectionId: 'c', name: 'n', image: new ArrayBuffer(8) })).rejects.toThrow('unloaded');
   await expect(api.libraryTokens.update('t', { name: 'n' })).rejects.toThrow('unloaded');
@@ -95,6 +102,10 @@ function atlasPlugin(): { plugin: Plugin & { api?: AtlasApi | undefined }; trigg
   };
 }
 
+it('announces itself under the names plugins in users\' vaults listen for', () => {
+  expect([API_READY_EVENT, API_UNLOAD_EVENT]).toEqual(['atlas-vtt:api-ready', 'atlas-vtt:api-unload']);
+});
+
 it('announces the API once the layout is ready, while Atlas runs', () => {
   const atlas = atlasPlugin();
   registerAtlasApi(atlas.plugin, { openAssetManager: () => undefined, openStartPage: () => Promise.resolve(null) });
@@ -114,7 +125,7 @@ it('never announces an API Atlas took away before the layout was ready', () => {
 });
 
 it('keeps a token menu row until its plugin takes it back, and ignores what is not one', () => {
-  const api = createAtlasApi({ workspace: { on: () => ({}), offref: () => undefined } } as never, () => null, '1.0.0');
+  const api = createAtlasApi({} as never, () => ({}) as never, '1.0.0');
   const onClick = (): void => undefined;
   const remove = api.tokens.addMenuItem({ title: 'Frame this token', icon: 'frame', onClick });
   expect(tokenMenuItems.list()).toEqual([{ title: 'Frame this token', icon: 'frame', onClick }]);

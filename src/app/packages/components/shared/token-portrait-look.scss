@@ -55,18 +55,29 @@
   mask: var(--atlas-look-back-shape, none) center / 100% 100% no-repeat;
 }
 
-// The art again over the ring: its part above the token's centre, or what its painted mask keeps.
+// The art again over the ring: the slice it comes out in (two masks, both of which must let it through), or what its painted mask keeps.
 .atlas-token-portrait--over::after {
   inset: var(--atlas-look-over);
   background: var(--atlas-look-over-image) center / var(--atlas-look-over-size, contain) no-repeat;
-  clip-path: var(--atlas-look-over-cut, none);
   -webkit-mask: var(--atlas-look-over-mask, none) center / var(--atlas-look-over-size, contain) no-repeat;
   mask: var(--atlas-look-over-mask, none) center / var(--atlas-look-over-size, contain) no-repeat;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 // Too small to read a face beside its wings: what reaches past the band is cut off round.
 .atlas-token-portrait--close {
   clip-path: circle(50%);
+}
+
+// A ring's tile: art that reaches past it fades out over the room left beside the ring (`RING_ROOM`), which stays whole.
+.atlas-token-portrait--faded {
+  $ends: transparent, black 13%, black 87%, transparent;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(to right, $ends), linear-gradient($ends);
+  mask: linear-gradient(to right, $ends), linear-gradient($ends);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 // Layers of their own: the whole art faint behind a card's token, and a look's effects behind it or in front of all of
@@ -109,4 +120,19 @@
 
 .atlas-token-portrait__effect--front {
   z-index: 1;
+}
+
+// A video of the ring or an effect, drawn over its still, which goes with its cut and colour once a frame is there.
+.atlas-token-portrait__moving {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: visible;
+}
+
+.atlas-token-portrait .atlas-token-portrait__still-gone {
+  visibility: hidden;
+  -webkit-mask: none;
+  mask: none;
 }

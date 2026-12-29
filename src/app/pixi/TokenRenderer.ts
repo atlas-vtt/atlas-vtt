@@ -61,6 +61,7 @@ import { HiddenTokenIcon } from './token-renderer/HiddenTokenIcon';
 import { TokenOverlays } from './token-renderer/TokenOverlays';
 import { tokenOverlays } from '../api/extensionPoints';
 import { watchSquareCorners } from './utils/squareCorners';
+import { subscribePlayerTokens } from '../characters/playerTokens';
 import { viewportDocument } from './utils/viewportDocument';
 import { DownedTokenOverlay } from './token-renderer/DownedTokenOverlay';
 import { isTokenDowned } from './token-renderer/isTokenDowned';
@@ -71,7 +72,7 @@ import { destroyTree } from './utils/destroyTree';
 import type { BarsSpan, TokenGroupContainer } from './token-renderer/types';
 import type { TokenPreview } from './tokenPlacement/PlacementGhost';
 import type { TokenInput } from '../types/viewState';
-import { watchDarkTheme } from './utils/canvasBadgeColors';
+import { watchCanvasTheme } from './utils/canvasBadgeColors';
 import { runInBackground } from '../utils/backgroundTask';
 import { everyLevelObjects, levelObjects } from '../levels/levelObjects';
 import { mapTokens, sceneTokens } from '../tokens/offMap';
@@ -102,8 +103,8 @@ export class TokenRenderer {
   private readonly overlays = new TokenOverlays(() => this.redrawOverlays());
   private readonly stopFollowingLooks: () => void;
   private readonly stopFollowingOverlays = tokenOverlays.subscribe(() => this.redrawOverlays());
-  /** Square corners (Appearance settings) switched: the bars and badges every token draws take the new corners. */
-  private readonly stopWatchingCorners: () => void;
+  /** Stops drawing the bars anew for the theme's square corners and for whose tokens are the players'. */
+  private readonly stopRedrawingResources: Array<() => void>;
   private readonly downedTokenOverlay = new DownedTokenOverlay(
     () => {
       if (this.pixiApp) requestRender(this.pixiApp);
@@ -115,7 +116,7 @@ export class TokenRenderer {
   /** Tokens players walked into a wall with: their drawings lean and spring back. */
   private readonly bumps: TokenBump;
   /** Where each token is drawn with its UI: what a pointer finds, what the view's culler draws, who hears a token come into view. */
-  public readonly boxes = new TokenBoxes({ sprite: (id) => this.tokenSprites[id] ?? null, ui: (id) => this.uiManager.getTokenUIs()[id]?.getContainer() ?? null });
+  public readonly boxes = new TokenBoxes({ sprite: (id) => this.tokenSprites[id] ?? null, ui: (id) => this.uiManager.getTokenUI(id)?.getContainer() ?? null });
   private readonly artDrawn = artFollowsView(this.boxes, (id) => this.tokenSprites[id] ?? null);
   /** The token the handles last stood on: they show on a token while it is selected alone. */
   private handled: string | null = null;
@@ -205,10 +206,6 @@ export class TokenRenderer {
     });
     this.obsApp = obsApp;
     this.viewport = viewport;
-    this.stopWatchingCorners = watchSquareCorners(viewportDocument(viewport).body, () => {
-      this.uiManager.refreshResources();
-      if (this.pixiApp) requestRender(this.pixiApp);
-    });
     this.gridSystem = gridSystem;
     this.selectionOverlayUpdater = selectionOverlayUpdater;
     this.store = store;
@@ -233,6 +230,7 @@ export class TokenRenderer {
 
     // The view's token art, which the levels below it show too
     this.textureCache = textureCache ?? new TextureCache(this.obsApp);
+    this.spriteFactory.movingPictures = this.textureCache.movingPictures;
 
     // Initialize UI manager
     this.uiManager = new UIManager(this.viewport, this.store, this.viewId, isPlayerView);
@@ -241,6 +239,12 @@ export class TokenRenderer {
     this.uiManager.setTokenSpriteProvider((tokenId: string) => this.tokenSprites[tokenId] || null);
     this.uiManager.onSelectionUIChange = () => this.handlesShown();
     this.uiManager.onUIExtentChange = (tokenId) => this.boxes.resized(tokenId);
+    // Bars are drawn anew for the theme's corners; whose tokens are the players' decides what players see of them, which the GM's map shows only in the players' view, while the player window mirrors at any render
+    const redrawResources = (onGmMap: () => boolean) => (): void => {
+      if (onGmMap()) this.uiManager.refreshResources();
+      if (this.pixiApp) requestRender(this.pixiApp);
+    };
+    this.stopRedrawingResources = [watchSquareCorners(viewportDocument(viewport).body, redrawResources(() => true)), subscribePlayerTokens(redrawResources(() => this.audience.showsPlayers()))];
 
     this.places = new TokenPlaces({
       getTicker: () => this.pixiApp?.ticker ?? null,
@@ -266,11 +270,12 @@ export class TokenRenderer {
     // Set up interaction controller callbacks
     this.interactionController.setTokenSpriteProvider((tokenId: string) => this.tokenSprites[tokenId] || null);
     this.interactionController.setTokenPlaces(this.places);
+    this.interactionController.setAudience(this.audience);
     this.interactionController.setHandlePositionUpdater(() => 
       this.uiManager.updateHandlePositions()
     );
-    this.interactionController.setTokensHeldCallback((tokenIds) => {
-      this.uiManager.setTokensHeld(tokenIds);
+    this.interactionController.setTokensHeldCallback((tokenIds, moving) => {
+      this.uiManager.setTokensHeld(tokenIds, moving);
       this.heldTokenIds = new Set(tokenIds);
       // A token released out of the players' sight now follows it.
       this.audience.refresh();
@@ -462,8 +467,7 @@ export class TokenRenderer {
       const selectedIds = this.store.getState().selectedIds;
       const isPlayerView = this.store.getState().isPlayerView;
 
-      if (!isPlayerView && selectedIds.length > 0) {
-        // Show resize handles for all selected tokens
+      if (!isPlayerView && selectedIds.length === 1) {
         this.uiManager.getResizeUI()?.showHandles(selectedIds, this.getTokenSprites());
       }
       this.handlesShown();
@@ -475,8 +479,7 @@ export class TokenRenderer {
       const selectedIds = this.store.getState().selectedIds;
       const isPlayerView = this.store.getState().isPlayerView;
 
-      if (!isPlayerView && selectedIds.length > 0) {
-        // Show rotation handles for all selected tokens
+      if (!isPlayerView && selectedIds.length === 1) {
         this.uiManager.getRotationUI()?.showHandles(selectedIds, this.getTokenSprites());
       }
       this.handlesShown();
@@ -706,6 +709,7 @@ export class TokenRenderer {
     this.downedTokenOverlay.refresh(group);
     this.overlays.refresh(group);
     this.boxes.drawn(group.tokenId);
+    this.uiManager.tokensChanged();
     if (this.pixiApp) requestRender(this.pixiApp);
   }
 
@@ -789,6 +793,7 @@ export class TokenRenderer {
   /** Takes along what stands with a token beside its sprite and UI as it is drawn at a new place: what the players see of it, and the selection frame. */
   private followToken(tokenId: string): void {
     this.boxes.moved(tokenId);
+    this.uiManager.tokensChanged();
     this.refreshDisplayedToken(tokenId);
     if (this.store.getState().selectedIds.includes(tokenId)) this.selectionOverlayUpdater();
   }
@@ -1020,6 +1025,8 @@ export class TokenRenderer {
         // Update token UI with any state changes
         this.uiManager.updateTokenUI(token.id, token);
         this.boxes.drawn(token.id);
+        // What players see of it may change while the GM's map draws the same (its side, a bar hidden on this map), and the player window mirrors at a render
+        if (this.pixiApp) requestRender(this.pixiApp);
         
         continue;
       }
@@ -1167,16 +1174,9 @@ export class TokenRenderer {
    * Used by syncTokens for incremental updates optimization.
    */
   private hasTokenChanged(token: TokenEntity, prevToken: TokenEntity): boolean {
-    // Position changes
     if (token.x !== prevToken.x || token.y !== prevToken.y) return true;
-
-    // Rotation changes
     if (token.rotation !== prevToken.rotation) return true;
-
-    // Layer/z-index changes
     if (token.layer !== prevToken.layer) return true;
-
-    // Size changes
     if (token.size !== prevToken.size) return true;
 
     // What the look is drawn from
@@ -1201,8 +1201,9 @@ export class TokenRenderer {
     if (character?.name !== prevCharacter?.name) return true;
     if (token.resources !== prevToken.resources && JSON.stringify(token.resources) !== JSON.stringify(prevToken.resources)) return true;
     if (character?.statblockPath !== prevCharacter?.statblockPath) return true;
+    // Its side, which decides the resources players see on it (`sideOf`)
+    if (token.side !== prevToken.side || token.vision?.enabled !== prevToken.vision?.enabled) return true;
 
-    // Texture source changes
     if (token.imagePath !== prevToken.imagePath) return true;
 
     return false;
@@ -1269,7 +1270,9 @@ export class TokenRenderer {
   }
 
   public destroy(): void {
+    this.interactionController.showLastMove();
     this.isDestroyed = true;
+    for (const stop of this.stopRedrawingResources) stop();
     this.stopDrawingForAudience();
     this.spriteFactory.setTokenRingTextureReadyCallback(undefined);
     this.stopFollowingLooks();
@@ -1279,7 +1282,6 @@ export class TokenRenderer {
     // Unsubscribe from store
     this._unsubscribeFromStore?.();
     this._unsubscribeFromViewport?.();
-    
     // Clean up sync service
     this.syncService.destroyAll();
     
@@ -1346,7 +1348,6 @@ export class TokenRenderer {
     this.hiddenTokenIcon.destroy();
     this.downedTokenOverlay.destroy();
     this.stopFollowingOverlays();
-    this.stopWatchingCorners();
     
     // Clear all references
     this.tokenSprites = {};
@@ -1363,11 +1364,12 @@ export class TokenRenderer {
     this.statblockSync.followRules();
   }
 
-  /** The rotation and resize handles take the light or dark theme's colours. */
+  /** A selected token's handles and +/- buttons take the theme's colours. */
   private setupThemeObserver(): void {
-    this.stopThemeWatch = watchDarkTheme(viewportDocument(this.viewport).body, () => {
+    this.stopThemeWatch = watchCanvasTheme(viewportDocument(this.viewport).body, () => {
       this.uiManager.getRotationUI()?.updateTheme();
       this.uiManager.getResizeUI()?.updateTheme();
+      this.uiManager.getControlsUI()?.updateTheme();
     });
   }
 
@@ -1439,16 +1441,17 @@ export class TokenRenderer {
 
   /**
    * Player overlays prepared for the next mirrored frame; `perception` leaves out what the players do not see, outlines
-   * what they only sense and takes the GM's instance numbers of what they see for their initiative list, none while the lighting has no sight for the scene.
+   * what they only sense and takes the GM's instance numbers of what they see for their initiative list, none while the lighting has no sight for the scene;
+   * `frame` is the world the frame shows, all of it for null.
    */
-  public getPlayerViewLayers(settings: AtlasSettings['localPlayerView'], perception?: TokenPerception): LayerVisibility[] {
+  public getPlayerViewLayers(settings: AtlasSettings['localPlayerView'], perception?: TokenPerception, frame: Box | null = null): LayerVisibility[] {
     perception = this.playerFramePerception(perception);
     const isSeen = seenTokens(perception);
     const state = this.store.getState();
     this.playerBadges.pass(this.playerSight.sightIsCurrent() ? seenByPlayers(mapTokens(levelObjects(state)), perception) : NOTHING_SEEN);
     // Players learn of the turn only where their initiative list shows it
     const turnShown = settings.showInitiative && state.initiativeTrackerOpen;
-    return [...this.playerSight.frameLayers(perception), ...this.uiManager.getPlayerViewLayers(settings, isSeen), ...this.dragRuler.getPlayerViewLayers(isSeen), ...this.exit.playerViewLayers(),
+    return [...this.playerSight.frameLayers(perception), ...this.uiManager.getPlayerViewLayers(settings, isSeen, frame), ...this.dragRuler.getPlayerViewLayers(isSeen), ...this.exit.playerViewLayers(),
       ...this.turnMarkers.playerLayers(seenByPlayers(mapTokens(levelObjects(state)), perception), turnShown), ...this.hiddenTurnLayers()];
   }
 
@@ -1570,7 +1573,7 @@ export class TokenRenderer {
     this.interactionController.setArtFloors(provider);
   }
 
-  /** The map's size in world pixels: in session view it sets how wide walls stop a dragged token. */
+  /** The map's size in world pixels: it sets how wide walls stop a dragged token. */
   public setMapSize(read: () => { width: number; height: number } | null): void {
     this.interactionController.setMapSize(read);
   }

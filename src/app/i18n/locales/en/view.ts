@@ -8,7 +8,7 @@ export const view = {
   'view.zoomIn': 'Zoom in',
   'view.zoomOut': 'Zoom out',
   'view.pathCopied': 'File path copied to clipboard',
-  'view.rename': 'Rename…',
+  'view.rename': 'Rename',
   'view.reveal': 'Reveal in file explorer',
   'view.splitDown': 'Split down',
   'view.splitRight': 'Split right',

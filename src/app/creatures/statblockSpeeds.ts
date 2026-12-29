@@ -5,7 +5,7 @@
  * speed its game gives creatures that state none.
  */
 
-import type { MeasurementSettings } from '../grid/measurementFormat';
+import { ruleModeOf, type MeasurementSettings } from '../grid/measurementFormat';
 import { readDistance, toGameUnits, type GameUnit } from '../grid/statedDistance';
 import { unitScaleOf } from '../lighting/lightingUnits';
 import { bandReachChoices } from '../measure/reachSteps';
@@ -37,8 +37,8 @@ function nameBefore(text: string): string | null {
   return name === '' || LABELS.has(name.toLowerCase()) ? null : name;
 }
 
-/** What speeds are read in: the collection's unit, and its range bands where it names distances. */
-export type SpeedUnit = GameUnit & Partial<Pick<MeasurementSettings, 'mode' | 'rangeBands'>>;
+/** What speeds are read in: the collection's unit, and its range bands where it names distances, also on a scene that measures them. */
+export type SpeedUnit = GameUnit & Partial<Pick<MeasurementSettings, 'mode' | 'ruleMode' | 'rangeBands'>>;
 
 const WORD_CHARACTER = /[\p{L}\p{N}]/u;
 
@@ -48,7 +48,7 @@ const WORD_CHARACTER = /[\p{L}\p{N}]/u;
  * is read. None where the collection measures distances.
  */
 function bandSpeedsIn(text: string, unit: SpeedUnit): StatedSpeed[] {
-  if (unit.mode !== 'abstract') return [];
+  if (ruleModeOf(unit) !== 'abstract') return [];
   const bands = bandReachChoices({ mode: 'abstract', rangeBands: unit.rangeBands ?? [] })
     .map((band) => ({ name: band.name.trim().toLowerCase(), cells: band.cells }))
     .filter((band) => band.name !== '')

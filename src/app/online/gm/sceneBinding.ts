@@ -6,6 +6,8 @@ import { readModifierStatblock } from '../../initiative/modifierStatblock';
 import { levelObjects } from '../../levels/levelObjects';
 import { difficultCells } from '../../mapFeatures/featureIndex';
 import { mapFeatureList } from '../../mapFeatures/mapFeatures';
+import { mapDiceSet } from '../../services/diceSets/collectionDiceSets';
+import { diceRolledBy } from './atlasDice.ts';
 import { accentColour } from './atlasLighting.ts';
 import type { PlayerTokenSource, SceneStore } from './atlasView.ts';
 import { bookSceneOf, type BookScene } from './book/bookScene.ts';
@@ -18,11 +20,13 @@ import type { MapCanvas } from './mapView.ts';
 import { gmTabOf } from './gmTab.ts';
 import type { GmMessage, RollRequestAnswer } from '../protocol/index.ts';
 import type { LoggedRoll, RollRequest } from './log/TableLog.ts';
+import { characterToken, type RollingCharacter } from './offMap/characterToken.ts';
 import { ownerIn, type SeatSource } from './seatSource.ts';
 import type { PresentedTab } from './presentedScene.ts';
 import { PresentedStore } from './presentedStore.ts';
 import { SceneShare } from './SceneShare.ts';
 import { WaitingWrites } from './waitingWrites.ts';
+import type { TokenRules } from './tokenUI.ts';
 import { SceneSignal } from './sceneSignal.ts';
 import { sceneSources } from './sceneSources.ts';
 import type { AtlasTab, TabBinding } from './sharedTab.ts';
@@ -71,6 +75,8 @@ export interface SceneBindingPorts {
   logRoll(roll: LoggedRoll): void;
   /** The name a player goes by at the table, or null when it is not known. */
   nameOf(player: string): string | null;
+  /** The character a player plays, whose token may stand on no shared map. */
+  characterOf(player: string): RollingCharacter | null;
   /** The roll button of the table's log a player's roll answers, as they may roll it. */
   rollRequest(from: string, answer: RollRequestAnswer): RollRequest | null;
   /** The entry of the table's log that tells who found a readable pin of a map, or null while nobody has. */
@@ -113,8 +119,9 @@ function lastWhileShown<T>(shown: () => boolean, read: () => T | null): () => T 
  * What shares a view showing the scene Atlas presents: its scene and the GM's marks, reading only that
  * view's store and renderer, and only while they are still the same objects. While the GM works on
  * another scene tab of the view (`PresentedStore` holds), nothing of the view's renderer is read, the
- * GM's marks and rolls are not taken from it, and players' moves and rolls are refused, since
- * Atlas has the presented scene loaded nowhere; players keep the picture they had.
+ * GM's marks are not taken from it, and players' moves are refused, since Atlas has the presented scene
+ * loaded nowhere; players keep the picture they had. Their dice roll on: a roll needs the presented map's
+ * rules, not its scene, and the view's dice tool throws it whatever scene the GM works on.
  */
 export function bindScene(ports: SceneBindingPorts, tab: AtlasTab, presented: PresentedTab): SceneBinding {
   const { leaf, renderer } = tab;
@@ -134,9 +141,26 @@ export function bindScene(ports: SceneBindingPorts, tab: AtlasTab, presented: Pr
   }, (tokenId): string | undefined => share.draggerOf(tokenId));
   const gm = gmTabOf(tab, marks);
   // Players' marks leave the GM's canvas as the hold begins: it is about to show another scene.
-  const store = new PresentedStore(tab.store, presented, () => live() && clearPlayerMarks(gm));
+  // The tokens' rules are read then for as long as it lasts: what players are told of their own tokens still counts.
+  let heldRules: TokenRules | null = null;
+  const store = new PresentedStore(tab.store, presented, () => {
+    if (!live()) return;
+    clearPlayerMarks(gm);
+    heldRules = gm.tokenRules();
+  });
   // The one place that decides whether the view may be read: every floor reads as nothing while the scene is held.
-  const shownTab = (): GmTab => (shown() ? gm : HELD_TAB);
+  const heldTab: GmTab = {
+    ...HELD_TAB,
+    tokenRules: () => heldRules,
+    dice: () => {
+      const dice = gm.dice();
+      return dice === null ? null : diceRolledBy(dice, () => mapDiceSet(ports.app, store.getState().mapPath));
+    },
+  };
+  const shownTab = (): GmTab => {
+    if (shown()) return gm;
+    return live() ? heldTab : HELD_TAB;
+  };
   // A stale binding's timers run nothing.
   const clock = {
     now: () => timers.now(),
@@ -170,13 +194,15 @@ export function bindScene(ports: SceneBindingPorts, tab: AtlasTab, presented: Pr
     foundPin: (mapPath, pinId) => ports.foundPin(mapPath, pinId),
     pinsChanged: (mapPath, pins) => live() && ports.pinsChanged(mapPath, pins),
     presentedLevel: () => store.presentedLevel,
-    rollRequest: (from, answer) => (shown() ? ports.rollRequest(from, answer) : null),
+    characterOf: (player) => characterToken(ports.characterOf(player)),
+    rollRequest: (from, answer) => (live() ? ports.rollRequest(from, answer) : null),
     initiativeStatblock: (path) => readModifierStatblock(ports.app, path),
     askDoor: (asked) => (live() ? showDoorAsk({ app: ports.app, leaf, view: tab.view, renderer, store: tab.store, presented: store }, asked) : () => undefined),
     ...clock,
   });
   const resources = new ResourceWrites(store, {
-    definitions: () => shownTab().tokenRules()?.resources ?? [],
+    // A resource is written into the scene, which has to be loaded for that
+    definitions: () => (shown() ? gm.tokenRules()?.resources ?? [] : []),
     ownerOf: ownerIn(ports.seats, store),
     writes: waits.lane(),
   });
@@ -193,6 +219,7 @@ export function bindScene(ports: SceneBindingPorts, tab: AtlasTab, presented: Pr
     stop: () => {
       resources.stop();
       share.stop();
+      waits.stop();
       store.dispose();
       marks.dispose();
       rasters.dispose();

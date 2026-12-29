@@ -4,7 +4,6 @@ export const graphics: Translation = {
   'graphics.title': 'Paramètres graphiques',
   'graphics.command': 'Paramètres graphiques',
   'graphics.commandHint': 'Préréglages de qualité et paramètres',
-  'graphics.open': 'Paramètres graphiques…',
   'graphics.preset': 'Qualité',
   'graphics.presetLabel': 'Préréglage',
   'graphics.presetHint': 'Un préréglage définit tout ce qui suit.',

@@ -12,7 +12,7 @@ import { poreField, sample, skinFields } from './vellumNoise';
 
 const CREAM: Rgb = [246 / 255, 239 / 255, 224 / 255];
 const TAN: Rgb = [222 / 255, 207 / 255, 178 / 255];
-/** How far the vellum moves toward the art's hue; a colour of the GM's own may move it less (`paintVellum`'s `tint`). */
+/** How far the vellum moves toward the art's hue; one of the panel's quiet hues moves it less (`paintVellum`'s `tint`). */
 export const TINT = 0.9;
 /** Where the light sits, in frame units: behind a portrait's head. */
 const LIGHT = { x: 0.5, y: 0.4 };
@@ -68,11 +68,16 @@ export function vellumTexture(size: number, seed: string): Float32Array {
   const left = random() * (1 - WINDOW);
   const top = random() * (1 - WINDOW);
   const step = (WINDOW * (side - 1)) / Math.max(1, size - 1);
-  return pores.map((grain, index) => {
-    const x = left * (side - 1) + (index % size) * step;
-    const y = top * (side - 1) + Math.floor(index / size) * step;
-    return 1 + sample(clouds, side, x, y) * CLOUDS - Math.max(0, sample(streaks, side, x, y)) * STREAKS + grain * PORES;
-  });
+  const texture = new Float32Array(pores.length);
+  for (let row = 0; row < size; row++) {
+    const y = top * (side - 1) + row * step;
+    for (let column = 0; column < size; column++) {
+      const x = left * (side - 1) + column * step;
+      const index = row * size + column;
+      texture[index] = 1 + sample(clouds, side, x, y) * CLOUDS - Math.max(0, sample(streaks, side, x, y)) * STREAKS + pores[index]! * PORES;
+    }
+  }
+  return texture;
 }
 
 /** HSV (each in [0, 1]) as RGB in [0, 1]. */
@@ -120,6 +125,13 @@ const gaussian = (random: () => number): number => Math.sqrt(-2 * Math.log(1 - r
 
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t, a[2] * (1 - t) + b[2] * t];
 
+/** How far vellum of a picked colour lightens behind the head, and how much of the colour is left at its rim: about that colour in all. */
+const GLOW = 0.1;
+const RIM = 0.88;
+
+/** The colours of vellum in a picked `colour`. */
+const vellumOfColour = (colour: Rgb): VellumColours => ({ inner: mix(colour, [1, 1, 1], GLOW), outer: mix([0, 0, 0], colour, RIM) });
+
 /** The vellum's colours behind the head and at the rim, tinted toward `hue`. */
 function vellumColours(hue: number | null, tint = TINT): VellumColours {
   if (hue === null) return { inner: CREAM, outer: TAN };
@@ -127,25 +139,25 @@ function vellumColours(hue: number | null, tint = TINT): VellumColours {
 }
 
 /**
- * Fills a `size` square of RGBA bytes with opaque vellum tinted toward `hue`,
- * light or deep enough to stand apart from art of mean lightness `subject`
- * (OKLab L; null where unknown).
+ * Fills a `size` square of RGBA bytes with opaque vellum: tinted toward a hue
+ * (`dye` a number, or null for its own tone), light or deep enough to stand
+ * apart from art of mean lightness `subject` (OKLab L; null where unknown), or
+ * in the colour someone picked for it, just as it is.
  */
-export function paintVellum(size: number, hue: number | null, seed: string, subject: number | null = null, tint = TINT): Uint8ClampedArray<ArrayBuffer> {
-  const { inner, outer } = withContrast(vellumColours(hue, tint), subject);
+export function paintVellum(size: number, dye: number | null | Rgb, seed: string, subject: number | null = null, tint = TINT): Uint8ClampedArray<ArrayBuffer> {
+  const { inner, outer } = typeof dye === 'number' || dye === null ? withContrast(vellumColours(dye, tint), subject) : vellumOfColour(dye);
   const texture = vellumTexture(size, seed);
   const random = seededRandom(`${seed}:dither`);
   const pixels = new Uint8ClampedArray(new ArrayBuffer(size * size * 4));
+  const span = Math.max(1, size - 1);
   for (let y = 0; y < size; y++) {
+    const v = y / span;
     for (let x = 0; x < size; x++) {
-      const u = x / Math.max(1, size - 1);
-      const v = y / Math.max(1, size - 1);
-      const t = Math.min(1, Math.hypot(u - LIGHT.x, v - LIGHT.y) / 0.75) ** 1.4;
-      const colour = mix(inner, outer, t);
-      const grain = texture[y * size + x] ?? 1;
+      const t = Math.min(1, Math.hypot(x / span - LIGHT.x, v - LIGHT.y) / 0.75) ** 1.4;
+      const grain = texture[y * size + x]!;
       const index = (y * size + x) * 4;
       for (let channel = 0; channel < 3; channel++) {
-        pixels[index + channel] = Math.round(((colour[channel] ?? 0) * grain + gaussian(random) * DITHER) * 255);
+        pixels[index + channel] = Math.round(((inner[channel]! * (1 - t) + outer[channel]! * t) * grain + gaussian(random) * DITHER) * 255);
       }
       pixels[index + 3] = 255;
     }

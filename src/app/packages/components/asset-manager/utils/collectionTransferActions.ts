@@ -32,7 +32,7 @@ export function transferTargets(collections: readonly CollectionOption[], curren
   return collectionsByName(collections.filter((collection) => collection.id !== currentCollectionId));
 }
 
-/** A Move or Copy to collection… the GM is choosing the collection of (decision #41): what goes, and how it goes there. */
+/** A Move or Copy to collection the GM is choosing the collection of (decision #41): what goes, and how it goes there. */
 export interface CollectionPick {
   mode: TransferMode;
   assets: readonly AnyAsset[];

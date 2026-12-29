@@ -5,6 +5,9 @@ import { t } from '../../../i18n';
 import { createAtlasButton } from '../../../ui/atlasButton';
 import type { ButtonVariant } from '../../../packages/components/primitives/buttonClasses';
 
+/** The first control of a menu for the keyboard: what the GM came for, never the account button in its title. */
+export const FIRST_CONTROL = 'button:not([disabled], .atlas-online-handle), input:not([disabled])';
+
 /** How long a control says that it copied. */
 export const COPIED_MS = 1200;
 

@@ -72,6 +72,11 @@ export class SceneRoutes {
     return this.placed.has(player) ? this.placed.get(player)! : this.presented;
   }
 
+  /** Whether every page of the scene shows `floor`, one of a player not connected too. */
+  allOn(floor: Floor): boolean {
+    return !this.ports.split() || (this.together && floor === this.presented);
+  }
+
   /** The players on a floor: those placed on it, and on a scene of one floor every connected player. */
   playersOn(floor: Floor): string[] {
     if (!this.ports.split()) return [...this.ports.onlinePlayers()];
@@ -105,7 +110,7 @@ export class SceneRoutes {
       if (this.floorOf(to) === floor) out(to);
       return;
     }
-    if (this.together && floor === this.presented) return out();
+    if (this.allOn(floor)) return out();
     for (const player of this.playersOn(floor)) out(player);
   }
 

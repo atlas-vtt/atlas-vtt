@@ -2,7 +2,6 @@ import type { Message } from '../../types';
 
 /** The bar below the scene tabs while the player window is open: TrueScale and the table TV's quick actions. */
 export const playerBar = {
-  'playerBar.bar': 'Player window',
   'playerBar.fullScreen': 'Full screen on the TV',
   'playerBar.fullScreenHint': 'Fills your second screen with the player window',
   'playerBar.leaveFullScreen': 'Leave full screen',
@@ -12,13 +11,8 @@ export const playerBar = {
   'playerBar.toggleCurtain': 'Hide or reveal the map on the player window',
   'playerBar.playersSee': 'Table settings',
   'playerBar.close': 'Close player window',
-  'playerBar.freeze': 'Pause play',
-  'playerBar.unfreeze': 'Go on playing',
-  'playerBar.holdWindow': 'Freeze the player window',
-  'playerBar.holdWindowHint': 'It stays on this part of the map while play goes on',
-  'playerBar.releaseWindow': 'Let the player window follow you again',
-  'playerBar.windowFrozen': 'Frozen',
-  'playerBar.toggleFreeze': 'Freeze or unfreeze the player window',
+  'playerBar.freeze': 'Pause the player view',
+  'playerBar.unfreeze': 'Play: the player view follows you again',
   'playerBar.freezeTrueScale': 'With TrueScale on, pin the players on the frame on your map',
   'playerBar.takeBack': 'Dismiss handout',
   'playerBar.openHint': 'Show the presented scene on a screen at the table too',

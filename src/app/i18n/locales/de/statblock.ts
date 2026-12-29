@@ -38,8 +38,6 @@ export const statblock: Translation = {
   'statblock.pluginMissing': 'Installiere und aktiviere das Plugin Fantasy Statblocks, um eine Vorschau von Statblöcken zu sehen.',
   'statblock.rollAsBonus': 'Als Bonus würfeln',
   'statblock.spellcasting': 'Zauberwirken',
-  'statblock.traitDescription': 'Beschreibung des Merkmals',
-  'statblock.traitName': 'Name des Merkmals',
   'statblock.valueN': 'Wert {n}',
   'statblock.deletedUndo': '{what} gelöscht. Drücke {keys} zum Rückgängigmachen.',
   'statblock.give.done': '{ability} an {name} gegeben',

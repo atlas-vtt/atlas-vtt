@@ -29,7 +29,7 @@ import { openPinMenu, type PinnedSceneLevels } from './pinSceneLevelMenu';
 import { everyLevelObjects, levelObjects } from '../levels/levelObjects';
 import { pinNameBoxes } from './pinNameLayout';
 import { dragThreshold, pointerReach, ReachPick } from './utils/pointerReach';
-import { watchDarkTheme } from './utils/canvasBadgeColors';
+import { watchCanvasTheme } from './utils/canvasBadgeColors';
 import type { CanvasAudience } from './audience/CanvasAudience';
 
 /** True when anything other than the position changed, which means the pin's graphics must be rebuilt. */
@@ -198,7 +198,7 @@ export class PinRenderer {
 
   /** A pin's face takes the light or dark theme's colours (`drawPinFace`). */
   private setupThemeObserver(): void {
-    this.stopThemeWatch = watchDarkTheme(viewportDocument(this.viewport).body, () => this.redrawAllPins());
+    this.stopThemeWatch = watchCanvasTheme(viewportDocument(this.viewport).body, () => this.redrawAllPins());
   }
   
   private setupViewportListeners(): void {

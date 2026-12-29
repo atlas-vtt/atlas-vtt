@@ -67,9 +67,8 @@ const app = (): App => harness.app as unknown as App;
 
 describe('creating a statblock for a token', () => {
   it('writes exactly the marker, the template, the name and the art, in the role\'s folder', async () => {
-    const onLinked = vi.fn();
     const path = await createStatblock(app(), {
-      collectionId: 'marsh', roleId: 'monster', name: 'Marsh Warden', tokenImagePath: 'art/warden.webp', from: 'map', onLinked,
+      collectionId: 'marsh', roleId: 'monster', name: 'Marsh Warden', tokenImagePath: 'art/warden.webp', from: 'asset-manager',
     });
 
     expect(path).toBe('Bestiary/Marsh Warden.md');
@@ -83,14 +82,12 @@ describe('creating a statblock for a token', () => {
   });
 
   it('links the token, then opens the note for the entry point\'s collection, focus on the first empty value', async () => {
-    const onLinked = vi.fn();
     await createStatblock(app(), {
-      collectionId: 'marsh', roleId: 'monster', name: 'Marsh Warden', tokenImagePath: 'art/warden.webp', from: 'map', onLinked,
+      collectionId: 'marsh', roleId: 'monster', name: 'Marsh Warden', tokenImagePath: 'art/warden.webp', from: 'asset-manager',
     });
 
     expect(link).toHaveBeenCalledWith('art/warden.webp', 'Bestiary/Marsh Warden.md');
-    expect(onLinked).toHaveBeenCalledWith('Bestiary/Marsh Warden.md');
-    expect(openStatblockEditor).toHaveBeenCalledWith(app(), { notePath: 'Bestiary/Marsh Warden.md', collectionId: 'marsh', from: 'map', focusFirstEmpty: true });
+    expect(openStatblockEditor).toHaveBeenCalledWith(app(), { notePath: 'Bestiary/Marsh Warden.md', collectionId: 'marsh', from: 'asset-manager', focusFirstEmpty: true });
   });
 
   it('starts a role whose template is missing from the generic one', async () => {
@@ -110,9 +107,8 @@ describe('creating a statblock for a token', () => {
   });
 
   it('starts from a template picked itself: the token\'s art and link as with a role, in Obsidian\'s folder for new notes (#656)', async () => {
-    const onLinked = vi.fn();
     const path = await createStatblock(app(), {
-      collectionId: 'marsh', templateId: 'builtin:5e-2014-monster', name: 'Marsh Warden', tokenImagePath: 'art/warden.webp', from: 'map', onLinked,
+      collectionId: 'marsh', templateId: 'builtin:5e-2014-monster', name: 'Marsh Warden', tokenImagePath: 'art/warden.webp', from: 'asset-manager',
     });
 
     expect(path).toBe('Marsh Warden.md');
@@ -120,8 +116,7 @@ describe('creating a statblock for a token', () => {
       statblock: true, 'atlas-template': 'builtin:5e-2014-monster', name: 'Marsh Warden', image: 'art/warden.webp',
     });
     expect(link).toHaveBeenCalledWith('art/warden.webp', 'Marsh Warden.md');
-    expect(onLinked).toHaveBeenCalledWith('Marsh Warden.md');
-    expect(openStatblockEditor).toHaveBeenCalledWith(app(), { notePath: 'Marsh Warden.md', collectionId: 'marsh', from: 'map', focusFirstEmpty: true });
+    expect(openStatblockEditor).toHaveBeenCalledWith(app(), { notePath: 'Marsh Warden.md', collectionId: 'marsh', from: 'asset-manager', focusFirstEmpty: true });
   });
 
   it('says so and opens nothing when the note cannot be written', async () => {
@@ -135,16 +130,14 @@ describe('creating a statblock for a token', () => {
   it('keeps and opens the note when the token cannot be linked to it, and says only that (#641)', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     link.mockRejectedValue(new Error('index busy'));
-    const onLinked = vi.fn();
     const path = await createStatblock(app(), {
-      collectionId: 'marsh', roleId: 'monster', name: 'Marsh Warden', tokenImagePath: 'art/warden.webp', from: 'map', onLinked,
+      collectionId: 'marsh', roleId: 'monster', name: 'Marsh Warden', tokenImagePath: 'art/warden.webp', from: 'asset-manager',
     });
 
     expect(path).toBe('Bestiary/Marsh Warden.md');
     expect(harness.files.has('Bestiary/Marsh Warden.md')).toBe(true);
-    expect(onLinked).not.toHaveBeenCalled();
-    expect(openStatblockEditor).toHaveBeenCalledWith(app(), { notePath: 'Bestiary/Marsh Warden.md', collectionId: 'marsh', from: 'map', focusFirstEmpty: true });
-    expect(showNotice).toHaveBeenCalledWith('The statblock was created, but the token could not be linked to it. Use Link statblock in the token\'s menu.');
+    expect(openStatblockEditor).toHaveBeenCalledWith(app(), { notePath: 'Bestiary/Marsh Warden.md', collectionId: 'marsh', from: 'asset-manager', focusFirstEmpty: true });
+    expect(showNotice).toHaveBeenCalledWith('The statblock was created, but the token could not be linked to it. Use Link statblock on the token\'s card in the asset manager.');
     expect(showNotice).not.toHaveBeenCalledWith('Couldn\'t create the statblock.');
     expect(logged).toHaveBeenCalled();
   });

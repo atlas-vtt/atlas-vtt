@@ -8,6 +8,8 @@ const choice = (id: string, over: Partial<CampaignChoice> = {}): CampaignChoice 
 const STRAHD = choice('strahd', { name: 'Curse of Strahd', players: 4 });
 const CAVES = choice('caves', { name: 'Blue Mouth Caves', players: 1 });
 const LIST = [STRAHD, CAVES];
+/** Campaigns no search below finds: with them the list is long enough to have one. */
+const REST = ['one', 'two', 'three', 'four'].map((id) => choice(id));
 
 function actions(): CampaignPickerActions & { [K in keyof CampaignPickerActions]: ReturnType<typeof vi.fn> } {
   return { choose: vi.fn(), search: vi.fn(), start: vi.fn(), typeName: vi.fn(), useRules: vi.fn() };
@@ -77,13 +79,18 @@ describe('the campaign a table starts on', () => {
     expect(matchesQuery('Anything', '')).toBe(true);
   });
 
+  it('has a search only once the list scrolls', () => {
+    expect(picker([...LIST, ...REST.slice(0, 3)]).field).toBeNull();
+    expect(picker([...LIST, ...REST]).field?.type).toBe('search');
+  });
+
   it('shows only what the search finds, and the first found takes the place of a chosen one it hides', () => {
-    const { rows, field, does, layer } = picker(LIST);
+    const { rows, field, does, layer } = picker([...LIST, ...REST]);
     const none = layer.querySelector<HTMLElement>('.atlas-online-campaigns__none');
     expect(none?.hidden).toBe(true);
     type(field, 'curse');
     expect(does.search).toHaveBeenLastCalledWith('curse');
-    expect(rows.map((row) => row.hidden)).toEqual([false, true]);
+    expect(rows.map((row) => row.hidden)).toEqual([false, true, true, true, true, true]);
     expect(does.choose).toHaveBeenLastCalledWith('strahd');
     type(field, 'nothing');
     expect(rows.every((row) => row.hidden)).toBe(true);
@@ -91,14 +98,14 @@ describe('the campaign a table starts on', () => {
   });
 
   it('keeps the chosen campaign while the search finds it', () => {
-    const { rows, field, does } = picker([STRAHD, CAVES, choice('cavern', { name: 'Caverns Deep' })]);
+    const { rows, field, does } = picker([STRAHD, CAVES, choice('cavern', { name: 'Caverns Deep' }), ...REST]);
     type(field, 'cave');
-    expect(rows.map((row) => row.hidden)).toEqual([true, false, false]);
+    expect(rows.map((row) => row.hidden)).toEqual([true, false, false, true, true, true, true]);
     expect(does.choose).not.toHaveBeenCalled();
   });
 
   it('draws again with what was typed, and the arrow keys skip what it hides', () => {
-    const { rows, field, does } = picker([STRAHD, CAVES, choice('cavern', { name: 'Caverns Deep' })], 'cavern', 'cave');
+    const { rows, field, does } = picker([STRAHD, CAVES, choice('cavern', { name: 'Caverns Deep' }), ...REST], 'cavern', 'cave');
     expect(field?.value).toBe('cave');
     expect(rows[0]?.hidden).toBe(true);
     key(rows[2], 'Home');
@@ -108,7 +115,7 @@ describe('the campaign a table starts on', () => {
   });
 
   it('starts from the search with Enter while it finds something, and goes down into the list', () => {
-    const { rows, field, does } = picker(LIST);
+    const { rows, field, does } = picker([...LIST, ...REST]);
     key(field, 'ArrowDown');
     expect(document.activeElement).toBe(rows[1]);
     key(field, 'Enter');
@@ -119,7 +126,7 @@ describe('the campaign a table starts on', () => {
   });
 
   it('clears the search with its button', () => {
-    const { rows, field, does, layer } = picker(LIST, null, 'curse');
+    const { rows, field, does, layer } = picker([...LIST, ...REST], null, 'curse');
     const clear = layer.querySelector<HTMLButtonElement>('.atlas-online-campaigns__search-clear');
     expect(clear?.hidden).toBe(false);
     clear?.click();

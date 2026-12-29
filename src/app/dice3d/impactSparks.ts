@@ -1,16 +1,17 @@
 import type { DieAnim, DieImpact } from './dieMotion';
+import type { Vec3 } from './vectorMath';
 import type { SparkBurst } from './sparks';
 
 export type Crit = 'high' | 'low' | null;
 
 const EMBER = {
-  wall: { hot: 0xffe6a3, cool: 0xd9802c },
+  wall: { hot: 0xffedb5, cool: 0xe48632 },
   land: { hot: 0xffedb5, cool: 0xe58936 },
   high: { hot: 0xfff8d7, cool: 0xeda941 },
   low: { hot: 0xffab78, cool: 0x9c3821 },
 } as const;
 
-export function wallSparks(die: DieAnim, hit: DieImpact): SparkBurst {
+export function wallSparks(die: DieAnim, hit: DieImpact, point: Vec3): SparkBurst {
   const scale = Math.sqrt(die.radius / 0.92);
   const energy = hit.strength;
   const [nx, , nz] = hit.normal;
@@ -19,15 +20,15 @@ export function wallSparks(die: DieAnim, hit: DieImpact): SparkBurst {
   const along = (die.v[0] * nz - die.v[2] * nx) / (Math.hypot(die.v[0], die.v[2]) || 1);
   return {
     kind: 'wall',
-    count: Math.round((9 + energy * 16) * scale),
-    at: [hit.at[0] + nx * 0.085, hit.at[1], hit.at[2] + nz * 0.085],
+    count: Math.round((10 + energy * 21) * scale),
+    at: [point[0] + nx * 0.014, point[1], point[2] + nz * 0.014],
     dir: [nx, 0, nz],
     drift: along,
-    shell: 0.075 * scale,
+    shell: 0.042 * scale,
     speed: (3.4 + energy * 5.2) * scale,
-    drag: 8,
-    life: 0.134 + energy * 0.117,
-    size: 0.122 * scale,
+    drag: 6.6,
+    life: 0.16 + energy * 0.165,
+    size: (0.087 + energy * 0.052) * scale,
     ...EMBER.wall,
     gravity: 8,
   };

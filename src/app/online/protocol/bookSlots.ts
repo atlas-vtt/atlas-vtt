@@ -119,10 +119,11 @@ export function settledEquipped(equipped: readonly Equipped[], slots: BookSlots,
   return kept.length === equipped.length ? equipped : kept;
 }
 
-/** A book without the item of `id`, which leaves the slot it lay in; null where the book does not hold it. */
-export function withoutItem<B extends { readonly items: readonly { readonly id: string }[]; readonly equipped: readonly Equipped[] }>(book: B, id: string): B | null {
-  if (!book.items.some((item) => item.id === id)) return null;
-  return { ...book, items: book.items.filter((item) => item.id !== id), equipped: book.equipped.filter((entry) => entry.item !== id) };
+/** A book without the items of `ids`, each out of the slot it lay in; null where the book holds none of them. */
+export function withoutItem<B extends { readonly items: readonly { readonly id: string }[]; readonly equipped: readonly Equipped[] }>(book: B, ...ids: readonly string[]): B | null {
+  const gone = new Set(ids);
+  const items = book.items.filter((item) => !gone.has(item.id));
+  return items.length === book.items.length ? null : { ...book, items, equipped: book.equipped.filter((entry) => !gone.has(entry.item)) };
 }
 
 /**

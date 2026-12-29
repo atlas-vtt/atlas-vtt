@@ -4,6 +4,8 @@ import { parseSharedRoll } from '../../../../src/app/online/protocol/index.ts';
 import type { DiceRules } from '../../../../src/app/types/diceRulesTypes';
 import type { TokenEntity } from '../../../../src/app/types';
 import { describe, expect, it } from 'vitest';
+import { BUILT_IN_DICE_SETS } from '../../../../src/app/gameSystems/builtInDiceSets';
+import { setRoll } from '../../../../src/app/gameSystems/diceSets';
 import { Ownership } from '../../../../src/app/online/gm/ownership.ts';
 import { boundOwnership } from './fakeSeats.ts';
 import { playerFormula, rolledFormula } from '../../../../src/app/online/gm/PlayerRolls.ts';
@@ -17,6 +19,8 @@ const { DiceTool } = (await import(/* @vite-ignore */ DICE_TOOL)) as { DiceTool:
 
 const ANA = 'a'.repeat(20);
 const BEN = 'b'.repeat(20);
+/** The dice of Mira's own template: two d10. */
+const POWER = BUILT_IN_DICE_SETS.find((set) => setRoll(set.dice) === '2d10')!;
 const ART = new Map([['maps/cave.webp', new Uint8Array([1])], ['art/hero.webp', new Uint8Array([2])], ['art/ogre.webp', new Uint8Array([3])]]);
 const TOKENS: TokenEntity[] = [
   { ...token('hero', { x: 1, vision: { enabled: true } }), kind: 'character', name: 'Hero' },
@@ -59,7 +63,7 @@ describe('players\' rolls', () => {
     expect(roll?.crit).toBe('high');
     expect(roll?.rolls.map(({ value, exploded }) => [value, exploded === true])).toEqual([[20, false], [2, true]]);
     expect(roll?.total).toBe(27);
-    expect(roll?.source).toEqual({ type: 'toolbar', tokenId: 'hero', tokenName: 'Hero' });
+    expect(roll?.source).toEqual({ type: 'toolbar', tokenId: 'hero', tokenName: 'Hero', tokenImagePath: 'art/hero.webp' });
 
     gm.share.receive(ANA, { t: 'roll', scene: gm.scene, formula: '2d6', token: null });
     expect(gm.rolled).toHaveLength(2);
@@ -81,7 +85,7 @@ describe('players\' rolls', () => {
     gm.share.receive(ANA, { t: 'roll', scene: gm.scene, formula: '1d20 + 2', token: null, flavor: 'Strength' });
     gm.share.receive(ANA, { t: 'roll', scene: gm.scene, formula: '1d20 + 1', token: gm.alias(1), mode: 'gm', flavor: 'Insight' });
     expect(gm.rolled.map((roll) => roll.source)).toEqual([
-      { type: 'toolbar', tokenId: 'hero', tokenName: 'Hero', abilityName: 'Longsword' },
+      { type: 'toolbar', tokenId: 'hero', tokenName: 'Hero', tokenImagePath: 'art/hero.webp', abilityName: 'Longsword' },
       { type: 'toolbar', abilityName: 'Strength' },
     ]);
     expect(rollsSent(gm.sent).map(({ result }) => result.source)).toEqual([
@@ -98,6 +102,36 @@ describe('players\' rolls', () => {
     gm.share.receive(ANA, { t: 'roll', scene: gm.scene, formula: '1d8', token: 'f'.repeat(24) });
     expect(gm.rolled.map((roll) => roll.source)).toEqual([{ type: 'toolbar' }, { type: 'toolbar' }, { type: 'toolbar' }]);
     expect(rollsSent(gm.sent).map((roll) => roll.token)).toEqual([null, null, null]);
+  });
+
+  it('of a player with no token on the shared map are their character\'s: its own dice, and its name for the GM alone', async () => {
+    const gm = await table({ defaultRoll: '1d20', crit: 'natural' }, () => 0.5);
+    const mira = { ...token('mira'), kind: 'character', name: 'Mira', statblockPath: 'Mira.md' } as TokenEntity;
+    gm.characterOf = (player) => (player === BEN || player === ANA ? mira : null);
+    gm.dice = Object.assign(gm.dice!, { setFor: (rolling: TokenEntity) => (rolling.statblockPath === 'Mira.md' ? POWER : undefined) });
+    gm.share.receive(BEN, { t: 'roll', scene: gm.scene, formula: '+2', token: null, flavor: 'Agility' });
+    gm.share.receive(BEN, { t: 'roll', scene: gm.scene, formula: '+2', token: null, mode: 'gm' });
+    // Ana has a token on the map and rolls for none of hers: that is nobody's roll
+    gm.share.receive(ANA, { t: 'roll', scene: gm.scene, formula: '+2', token: null });
+    expect(gm.rolled.map(({ formula, source }) => [formula, source?.tokenName])).toEqual([['2d10+2', 'Mira'], ['1d20+2', undefined]]);
+    expect(gm.logged.map(({ who, roll, token: named, face }) => [who, roll.formula, named, face])).toEqual([
+      [BEN, '2d10+2', null, { name: 'Mira', image: 'art/mira.webp' }], [BEN, '2d10+2', null, { name: 'Mira', image: 'art/mira.webp' }], [ANA, '1d20+2', null, undefined],
+    ]);
+    expect(rollsSent(gm.sent).map(({ token: named }) => named)).toEqual([null, null, null]);
+    expect(JSON.stringify(gm.sent)).not.toMatch(/Mira|mira/);
+  });
+
+  it.each([['hidden by the GM', { isHidden: true }], ['out of the players\' sight', {}]])('of a player whose only token on the map is %s are their character\'s, so the dice tell nothing of it', async (_how, changes) => {
+    const gm = await table({ defaultRoll: '1d20', crit: 'natural' }, () => 0.5);
+    gm.characterOf = () => ({ ...token('hero'), kind: 'character', name: 'Hero', statblockPath: 'Mira.md' } as TokenEntity);
+    gm.dice = Object.assign(gm.dice!, { setFor: (rolling: TokenEntity) => (rolling.statblockPath === 'Mira.md' ? POWER : undefined) });
+    const state = gm.state();
+    gm.perception = (id) => (id === 'hero' ? 'unseen' : 'seen');
+    await gm.set({ ...state, objects: { ...state.objects, tokens: { ...state.objects.tokens, hero: { ...state.objects.tokens.hero!, ...changes } } } });
+    await gm.advance(TOKEN_INTERVAL_MS * 2);
+    gm.share.receive(ANA, { t: 'roll', scene: gm.scene, formula: '+2', token: null });
+    expect(gm.rolled.map(({ formula }) => formula)).toEqual(['2d10+2']);
+    expect(rollsSent(gm.sent).map(({ token: named }) => named)).toEqual([null]);
   });
 
   it('refuse a formula Atlas would complete or reject to the sender alone, with no roll and no notice', async () => {

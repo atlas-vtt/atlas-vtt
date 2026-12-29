@@ -9,8 +9,9 @@ const { clock, voices, waiting } = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../src/app/dice3d/audio/diceSamples', () => ({
-  POOLS: { cast: ['cast'], spin: ['spin'], facet: ['facet'] },
+  POOLS: { cast: ['cast'], wheel: ['wheel'], spin: ['spin'] },
   audio: () => clock,
+  rollInSpace: vi.fn(),
   jitter: () => 1,
   whenReady: (play: () => void) => clock.ready ? play() : waiting.push(play),
   voice: (layer: Voice) => {
@@ -28,21 +29,29 @@ describe('dice in flight', () => {
     clock.currentTime = 0;
   });
 
-  it.each([
-    [0.75, 0.15, 0.57],
-    [1.65, 0.32, 1.254],
-    [3.2, 0.32, 2.784],
-  ])('leaves the wheel clear before the sweep on a %s second throw', (duration, delay, crest) => {
-    clock.currentTime = 42;
+  it.each([0.75, 1.65, 3.2])('plays the launch, the wheel and one breath on a %s second throw', (duration) => {
     rollStart(duration);
-    expect(voices[0]?.urls).toEqual(['cast']);
-    const sweeps = voices.filter((layer) => layer.urls[0] === 'spin');
-    expect(sweeps[0]?.when).toBeCloseTo(42 + delay);
-    const spin = sweeps.at(-1)!;
-    expect(spin.when! + spin.attack!).toBeCloseTo(42 + crest);
-    expect(spin.rate).toBeGreaterThan(0.94);
-    expect(spin.rate).toBeLessThan(1.06);
-    expect(spin.when! + (1.68 - spin.offset!) / spin.rate).toBeCloseTo(42 + duration);
+    expect(voices.map((layer) => layer.urls)).toEqual([['cast'], ['wheel'], ['spin']]);
+    const breath = voices[2]!;
+    expect(breath.when! + breath.attack!).toBeCloseTo(duration);
+    // The recording must not run out before the die lands.
+    expect(breath.offset! + (duration - breath.when!) * breath.rate).toBeLessThan(1.68);
+  });
+
+  it.each([0.7, 1.65, 2.1, 3.2])('plays the end of the wheel recording against the landing of a %s second throw', (duration) => {
+    rollStart(duration);
+    const wheels = voices.filter((layer) => layer.urls[0] === 'wheel');
+    expect(wheels).toHaveLength(1);
+    const wheel = wheels[0]!;
+    expect(wheel.when! + (2.4 - wheel.offset!) / wheel.rate).toBeCloseTo(duration);
+    expect(wheel.when! + wheel.attack!).toBeLessThan(duration * 0.6);
+    // Full at the release, then down all the way, and still heard at the landing.
+    expect(wheel.fade!.from).toBeCloseTo(wheel.when! + wheel.attack!);
+    const left = (wheel.fade!.to - duration) / (wheel.fade!.to - wheel.fade!.from);
+    expect(left).toBeGreaterThan(0.2);
+    expect(left).toBeLessThan(0.35);
+    const launch = voices.find((layer) => layer.urls[0] === 'cast')!;
+    if (duration < 2.4) expect(wheel.when).toBeLessThan(launch.fade!.from);
   });
 
   it('stops only the flight that belongs to the closing panel', () => {
@@ -70,17 +79,10 @@ describe('dice in flight', () => {
     rollStart(1.6);
     clock.currentTime = 0.6;
     waiting.forEach((play) => play());
-    expect(voices[0]?.urls).toEqual(['spin']);
-    expect(voices[0]?.offset).toBeGreaterThan(0);
-    const edges = voices.slice(1);
-    expect(edges).toHaveLength(5);
-    for (const edge of edges) {
-      expect(edge.urls).toEqual(['facet']);
-      expect(edge.when).toBeGreaterThan(1.3);
-      expect(edge.when).toBeLessThan(1.6);
-    }
-    const gaps = edges.slice(1).map((edge, i) => edge.when! - edges[i]!.when!);
-    expect(gaps.at(-1)).toBeGreaterThan(gaps[0]!);
+    expect(voices.map((layer) => layer.urls)).toEqual([['wheel'], ['spin']]);
+    const wheel = voices.find((layer) => layer.urls[0] === 'wheel');
+    expect(wheel?.when).toBe(clock.currentTime);
+    expect(wheel?.offset).toBeCloseTo(2.4 - wheel!.rate);
   });
 
   it('discards the entire throw if decoding finishes after contact', () => {

@@ -1,4 +1,4 @@
-import type { Container, Graphics, Sprite } from 'pixi.js';
+import type { Container } from 'pixi.js';
 import type { TokenEntity } from '../../types';
 import type { ArtHold } from './art/artHold';
 
@@ -22,12 +22,6 @@ export interface TokenGroupContainer extends Container {
 export interface BarsSpan {
   readonly halfWidth: number;
   readonly reach: number;
-}
-
-/** Round drag handle drawn by the token resize and rotation UIs. */
-export interface TokenHandleContainer extends Container {
-  bg: Graphics;
-  isDarkMode: boolean;
-  iconSprite?: Sprite;
-  direction?: string;
+  /** The handles on its ring, by their middles from its own: the selection's ring passes behind them. */
+  readonly handles: readonly { readonly x: number; readonly y: number; readonly radius: number }[];
 }

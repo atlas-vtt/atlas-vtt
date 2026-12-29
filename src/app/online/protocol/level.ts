@@ -38,8 +38,16 @@
  *     - what a floor's open parts show of the floors below it (`below`, `below-ground`, `below-sight`).
  *     - players place stamps where they may draw (`draw-stamp`, and a stamp's symbol among the picks of `draw-change`).
  *     - a player raises their hand (`hand`) and everyone hears whose are up (`hands`).
+ * 21: what players asked for after 0.25.0-beta.0 (2026-12-24):
+ *     - players add items to their character's inventory and to the party's (`ITEM_ADD_GM_LEVEL`: `book-item-add`, `book-party-add`).
+ *     - a player adds copies of an item they carry (`of` of `book-item-add`) and takes out several at once (`more` of `book-item-delete`) (`ITEM_AMOUNT_GM_LEVEL`).
+ *     - a player steps a resource by a number that is added to what it holds then (`BookResourceStep`), and a sheet's resource names the bar or wheel of the token that shows it (`SheetResource.slot`), so it is stepped on the map (`RESOURCE_STEP_GM_LEVEL`).
+ *     - an edit names the character it is for whatever the thing it changes reads by now, also one that is sent without a number (`CHARACTER_BASE_GM_LEVEL`: `characterBase`).
+ *     - an ability or item is posted to the log for the players and the GM it names (`LOG_POST_READERS_GM_LEVEL`: `to` of `log-post` and of the `post` entry).
+ *     - a purse holds up to 20 currencies instead of 6 (`PURSE_ROWS_GM_LEVEL`).
+ *     - a note or pin is shared with the GM and players by name (`WRITING_READERS_GM_LEVEL`: a list in `book-share`), each reader is sent only what is shared with them, and a page is told the campaign's other players (`book-shared` with `players`).
  */
-export const GM_LEVEL = 20;
+export const GM_LEVEL = 21;
 
 /** The level of a GM that names none: one from before levels, which serves level 1. */
 export const UNNAMED_GM_LEVEL = 1;

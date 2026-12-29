@@ -4,7 +4,6 @@ export const graphics: Translation = {
   'graphics.title': 'Grafikeinstellungen',
   'graphics.command': 'Grafikeinstellungen',
   'graphics.commandHint': 'Qualitätsstufen und Einstellungen',
-  'graphics.open': 'Grafikeinstellungen…',
   'graphics.preset': 'Qualität',
   'graphics.presetLabel': 'Stufe',
   'graphics.presetHint': 'Eine Stufe legt alles darunter fest.',

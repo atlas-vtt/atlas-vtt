@@ -1,3 +1,4 @@
+import { isErasures, type Erasures } from './erasures.ts';
 import { parseAsset, parseVideoAsset, type AssetRef } from './asset.ts';
 import { isRecord } from './shape.ts';
 
@@ -59,8 +60,11 @@ export interface SharedLookArt {
   readonly y: number;
 }
 
-/** What of the art rises over the ring: its part above the token's centre, or what a painted mask over the art keeps. */
-export type SharedLookOver = 'top' | { readonly mask: AssetRef };
+/**
+ * What of the art rises over the ring: a slice around the token's centre, open toward `at` (degrees clockwise from the
+ * art's top) and `width` degrees wide, or what a painted mask over the art keeps. `top` is the upper half, as sent before slices.
+ */
+export type SharedLookOver = 'top' | { readonly at: number; readonly width: number; readonly erasures?: Erasures } | { readonly mask: AssetRef };
 
 export interface SharedLookEffect {
   readonly picture: AssetRef;
@@ -92,6 +96,11 @@ export interface SharedLook {
 export interface SharedLooks {
   readonly rings?: Readonly<Record<string, SharedRing>>;
   readonly looks?: Readonly<Record<string, SharedLook>>;
+  /**
+   * The GM tells a token in its last look and art while it reads the next ones: one told without a look or art has none.
+   * Without this a token is also told so for the moment of that read, and a page keeps what it showed a while. Added later.
+   */
+  readonly keeps?: true;
 }
 
 const isIn = (value: unknown, min: number, max: number): value is number => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
@@ -156,6 +165,11 @@ function parseArt(value: unknown): SharedLookArt | null {
 
 function parseOver(value: unknown): SharedLookOver | null {
   if (value === 'top') return 'top';
+  if (isRecord(value) && isIn(value.at, 0, 360) && isIn(value.width, 1, 360)) {
+    const { at, width, erasures } = value;
+    if (erasures === undefined) return { at, width };
+    return isErasures(erasures) ? { at, width, erasures } : null;
+  }
   const mask = isRecord(value) ? parseStill(value.mask) : null;
   return mask === null ? null : { mask };
 }
@@ -209,8 +223,9 @@ function namedEntries<T>(value: unknown, max: number, read: (entry: unknown) => 
  * read is left out, and with a ring the looks that name it, never the table or the tokens. Absent fields stay absent.
  */
 export function parseLookTable(value: Record<string, unknown>): SharedLooks {
-  if (value.looks === undefined) return {};
+  const keeps = value.keeps === true ? { keeps: true as const } : {};
+  if (value.looks === undefined) return keeps;
   const rings = namedEntries(value.rings, MAX_SHARED_RINGS, parseRing);
   const looks = namedEntries(value.looks, MAX_LOOKS, (look) => parseLook(look, rings));
-  return { ...(Object.keys(rings).length > 0 && { rings }), looks };
+  return { ...keeps, ...(Object.keys(rings).length > 0 && { rings }), looks };
 }

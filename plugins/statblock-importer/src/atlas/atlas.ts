@@ -19,8 +19,8 @@ import { BUILD_EXTRACTS } from '../plugin/extracts';
  */
 
 const ATLAS_PLUGIN_ID = 'atlas-vtt';
-const API_READY_EVENT = 'atlas-vtt:api-ready';
-const API_UNLOAD_EVENT = 'atlas-vtt:api-unload';
+export const API_READY_EVENT = 'atlas-vtt:api-ready';
+export const API_UNLOAD_EVENT = 'atlas-vtt:api-unload';
 
 /** What Atlas offers the importer now. */
 export interface Atlas {
@@ -115,7 +115,7 @@ function atlasPluginOf(app: App): unknown {
 }
 
 /** The API object Atlas hands out, unchecked; `undefined` while Atlas is off or away. */
-function atlasApiOf(app: App): unknown {
+export function atlasApiOf(app: App): unknown {
   const atlas = atlasPluginOf(app);
   return isRecord(atlas) ? atlas.api : undefined;
 }

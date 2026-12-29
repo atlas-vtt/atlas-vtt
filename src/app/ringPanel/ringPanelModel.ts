@@ -1,5 +1,7 @@
 import type { LookBackground, TokenLook, Vellum } from '../tokenLooks/lookTypes';
-import { isAutoVellum, vellumOf, vellumToMake } from '../tokenLooks/lookVellum';
+import { isAutoVellum, takesAutoVellum, vellumOf, vellumToMake } from '../tokenLooks/lookVellum';
+import { TOP_ARC, type OverArc } from '../tokenLooks/overArc';
+import type { ShownRing } from '../tokenLooks/shownLook';
 
 /**
  * What the ring panel shows and changes of one token. `ring` undefined follows the default ring;
@@ -19,19 +21,13 @@ export type PanelChange =
   | { readonly background: LookBackground | null }
   /** Vellum, whose picture each token's host makes from that token's art. */
   | { readonly vellum: Vellum }
-  | { readonly over: boolean };
+  /** Art over the ring, or none; a token that had some keeps where it comes out. */
+  | { readonly over: boolean }
+  /** Where the art comes over the ring. */
+  | { readonly arc: OverArc };
 
 /** The panel's part: everything, or only the rings (the default ring of Appearance). */
 export type PanelPart = 'all' | 'rings';
-
-/** An entry a plugin adds to the panel, last (`api.tokenEditor.addEntry`). */
-export interface RingPanelEntry {
-  readonly id: string;
-  readonly title: string;
-  /** An icon's id, as Obsidian's `setIcon` takes one. */
-  readonly icon?: string | undefined;
-  open(): void;
-}
 
 /** Where the tokens differ. */
 export const MIXED = Symbol('mixed');
@@ -67,9 +63,16 @@ export function panelValueOf(look: TokenLook | undefined, showRing: boolean | un
   };
 }
 
-/** `value` as a token shows it: one that wears no ring (`wearsRing` false) shows no vellum that came with one, so the panel marks None. */
-export const withShownBackground = (value: PanelValue, wearsRing: boolean): PanelValue =>
-  (!wearsRing && isAutoVellum(value.background) ? { ...value, background: null } : value);
+/**
+ * `value` as a token wearing `ring` shows it, where it chose no background or has vellum that came by itself: the
+ * background the ring brings, and without a ring no vellum that came with one, so the panel marks None.
+ */
+export function withShownBackground(value: PanelValue, ring: Pick<ShownRing, 'background'> | null): PanelValue {
+  const auto = isAutoVellum(value.background);
+  if (value.background !== undefined && (!auto || takesAutoVellum(ring))) return value;
+  if (ring?.background?.kind === 'vault') return { ...value, background: { picture: ring.background.path } };
+  return auto ? { ...value, background: null } : value;
+}
 
 /** No colour, stored where a colour below would show otherwise: white is none (`resolveShownLook`). */
 export const NO_COLOUR = '#ffffff';
@@ -91,10 +94,11 @@ export function lookWith(look: TokenLook | undefined, change: PanelChange, below
   if ('background' in change) next.background = change.background;
   if ('vellum' in change) next.background = vellumToMake(change.vellum);
   if ('over' in change) {
-    if (change.over) next.over = 'top';
+    if (change.over) next.over = next.over ?? below?.over ?? TOP_ARC;
     else if (below?.over !== undefined && below.over !== null) next.over = null;
     else delete next.over;
   }
+  if ('arc' in change) next.over = change.arc;
   return Object.keys(next).length > 0 ? next : undefined;
 }
 
@@ -113,17 +117,6 @@ export function ringMatches(query: string, name: string, tags: readonly string[]
 export function tagsFromText(text: string): string[] {
   return [...new Set(text.split(',').map((tag) => tag.trim()).filter(Boolean))];
 }
-
-/**
- * Vellum in four fixed hues, beside the art's own: quiet and warm, none dark. Their hue counts (`vellumHue`), and their
- * saturation how far the vellum leans toward it (`vellumTint`); the vellum keeps its own lightness and softness.
- */
-export const VELLUM_HUES: readonly { readonly id: 'plum' | 'sage' | 'ochre' | 'slate'; readonly colour: string }[] = [
-  { id: 'plum', colour: '#8c7a9e' },
-  { id: 'sage', colour: '#93a07c' },
-  { id: 'ochre', colour: '#c4a064' },
-  { id: 'slate', colour: '#8696a6' },
-];
 
 /** Ring colours offered as swatches, the token menu's Ring Color's own; any other comes from the colour picker. */
 export const RING_COLOURS: readonly string[] = ['#e93147', '#ec7500', '#e0ac00', '#08b94e', '#086ddd', '#7852ee'];

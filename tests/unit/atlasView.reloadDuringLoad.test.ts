@@ -60,7 +60,7 @@ function harness(holdImage: boolean): Harness {
   const tabMetaStore = createTabMetaStore();
   tabMetaStore.getState().setActiveTab(tabMetaStore.getState().addTab(TOWER, 'Tower'));
   const view = Object.assign(Object.create(AtlasView.prototype) as AtlasView, {
-    app, store, tabMetaStore, sceneRequests: 0, file: new TFile(TOWER),
+    app, leaf: {}, store, tabMetaStore, sceneRequests: 0, file: new TFile(TOWER),
     temporalCache: new Map(), viewportCache: new Map(),
     _serviceManager: { getMapService: () => mapService, getRendererService: () => rendererService, flushSceneThumbnail: vi.fn() },
   });

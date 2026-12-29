@@ -1,7 +1,11 @@
 import { dataUrlToArrayBuffer } from '../../audio/dataUrl';
+import type { HeardSpace } from '../../sound/engine/heardSpace';
 import { resumeOnGesture } from '../../sound/engine/audioUnlock';
 import { followOutputDevice, forgetOutputFollower } from '../../sound/engine/outputDevice';
+import { DiceRoom } from './diceRoom';
 import cast from '../../sounds/dice-sfx/cast.mp3?inline';
+import wheel1 from '../../sounds/dice-sfx/wheel-1.mp3?inline';
+import wheel2 from '../../sounds/dice-sfx/wheel-2.mp3?inline';
 import spin from '../../sounds/dice-sfx/spin.mp3?inline';
 import wood from '../../sounds/dice-sfx/wood.mp3?inline';
 import metal1 from '../../sounds/dice-sfx/metal-1.mp3?inline';
@@ -20,6 +24,7 @@ import glass from '../../sounds/dice-sfx/impactglass-light-002.mp3?inline';
 
 export const POOLS = {
   cast: [cast],
+  wheel: [wheel1, wheel2],
   spin: [spin],
   wood: [wood],
   metal: [metal1, metal2, metal3],
@@ -36,6 +41,10 @@ let volume = 1;
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let output: DynamicsCompressorNode | null = null;
+/** Follows the dice volume as `master` does, on the way to the room. */
+let masterSend: GainNode | null = null;
+let room: DiceRoom | null = null;
+let space: HeardSpace | null = null;
 let primed: Promise<void> | null = null;
 let ready = false;
 const decoded = new Map<string, AudioBuffer>();
@@ -59,7 +68,13 @@ export function audio(): AudioContext | null {
     output.ratio.value = 16;
     output.attack.value = 0.001;
     output.release.value = 0.14;
-    master.connect(output).connect(ctx.destination);
+    output.connect(ctx.destination);
+    room = new DiceRoom(ctx, output);
+    master.connect(room.direct);
+    masterSend = ctx.createGain();
+    masterSend.gain.value = masterLevel();
+    masterSend.connect(room.input);
+    room.follow(space);
   }
   if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
   return ctx;
@@ -71,7 +86,19 @@ export function masterLevel(): number {
 
 export function setDiceVolume(next: number): void {
   volume = Math.min(1, Math.max(0, next));
-  if (ctx && master) master.gain.setValueAtTime(masterLevel(), ctx.currentTime);
+  if (!ctx) return;
+  master?.gain.setValueAtTime(masterLevel(), ctx.currentTime);
+  masterSend?.gain.setValueAtTime(masterLevel(), ctx.currentTime);
+}
+
+/** The space the soundboard plays in, told again and again while it plays; null for none. */
+export function setDiceSpace(next: HeardSpace | null): void {
+  space = next;
+  room?.follow(space);
+}
+
+export function rollInSpace(): void {
+  room?.rollAgain();
 }
 
 export function prime(c: AudioContext): Promise<void> {
@@ -94,6 +121,8 @@ export function disposeDiceSamples(): void {
   ctx = null;
   master = null;
   output = null;
+  masterSend = null;
+  room = null;
   primed = null;
   ready = false;
   decoded.clear();
@@ -117,24 +146,31 @@ export interface Voice {
   urls: string[];
   rate: number;
   gain: number;
+  /** How much of it the soundboard's space carries, 0 to 1. What spins on for long blurs there, a single hit opens it. */
+  space: number;
   when?: number;
   pan?: number;
   lowpass?: number;
   highpass?: number;
   attack?: number;
   decay?: number;
+  /** Holds the level until `from`, then fades out and stops at `to`. */
+  fade?: { from: number; to: number };
+  /** Hands out the position, for a voice that moves while it plays. */
+  follow?: (pan: AudioParam) => void;
   offset?: number;
   /** Cards already include the effects and dice settings. Bypass the 3D slider for them. */
   cardVolume?: number | undefined;
 }
 
 export function voice({
-  urls, rate, gain, when, pan = 0, lowpass, highpass, decay, offset = 0, attack = offset > 0 ? 0.012 : 0, cardVolume,
+  urls, rate, gain, space: share, when, pan = 0, lowpass, highpass, decay, fade, follow, offset = 0,
+  attack = offset > 0 ? 0.012 : 0, cardVolume,
 }: Voice): (() => void) | null {
   const c = ctx;
   const url = urls[Math.floor(Math.random() * urls.length)];
   const buffer = url && decoded.get(url);
-  if (!c || !master || !output || !buffer || offset >= buffer.duration) return null;
+  if (!c || !master || !masterSend || !room || !buffer || offset >= buffer.duration) return null;
 
   const at = when ?? c.currentTime;
   const source = c.createBufferSource();
@@ -149,7 +185,10 @@ export function voice({
   } else {
     env.gain.setValueAtTime(level, at);
   }
-  if (decay !== undefined) {
+  if (fade) {
+    env.gain.setValueAtTime(level, fade.from);
+    env.gain.linearRampToValueAtTime(0, fade.to);
+  } else if (decay !== undefined) {
     env.gain.exponentialRampToValueAtTime(level * 0.0016, at + decay);
   }
 
@@ -163,14 +202,25 @@ export function voice({
     filter.Q.value = 0.7;
     tail = tail.connect(filter);
   }
-  if (pan !== 0 && typeof c.createStereoPanner === 'function') {
+  if ((pan !== 0 || follow) && typeof c.createStereoPanner === 'function') {
     const panner = c.createStereoPanner();
     panner.pan.value = Math.max(-1, Math.min(1, pan));
+    if (follow) {
+      // Upmix the mono wheel first so centre pan preserves its original level.
+      panner.channelCountMode = 'explicit';
+      follow(panner.pan);
+    }
     tail = tail.connect(panner);
   }
-  tail.connect(cardVolume === undefined ? master : output);
+  tail.connect(cardVolume === undefined ? master : room.direct);
+  if (share > 0) {
+    const send = c.createGain();
+    send.gain.value = share;
+    tail.connect(send).connect(cardVolume === undefined ? masterSend : room.input);
+  }
   source.start(at, offset);
-  if (decay !== undefined) source.stop(at + decay + 0.01);
+  if (fade) source.stop(fade.to);
+  else if (decay !== undefined) source.stop(at + decay + 0.01);
 
   return () => {
     // Cutting a low-frequency swell at an arbitrary frame makes a click.

@@ -27,6 +27,7 @@ import { registerHostedDialogRelease } from './src/app/statblocks/editor/hostedD
 import { editInStatblockPane } from './src/app/statblocks/editor/create/entryPoints';
 import { registerStatblockFileMenu } from './src/app/statblocks/editor/create/statblockCommands';
 import { registerStatblockInitiativeMenu } from './src/app/initiative/statblockCombatant';
+import { clearVaultImageThumbnails } from './src/app/packages/components/asset-manager/vault-images/vaultImageThumbnails';
 import { disposeImageProcessing } from './src/app/imageProcessing/imageProcessing';
 import { disposeRingPanel } from './src/app/ringPanel/vellum/disposeVellum';
 import { disposeSpectralEngine } from './src/app/pixi/spectralEngine/spectralEngineService';
@@ -38,6 +39,7 @@ import { releaseOverlayBodyClass } from './src/app/packages/components/asset-man
 import { ImageDisplayService } from './src/app/services/ImageDisplayService';
 import { PlayerLootDisplay } from './src/app/services/PlayerLootDisplay';
 import { LootHistoryStore } from './src/app/loot/LootHistoryStore';
+import { CollectionItemPool } from './src/app/loot/CollectionItemPool';
 import { PlayerWindowService } from './src/app/services/PlayerWindowService';
 import { presentedSceneOf, type PresentedSceneSource } from './src/app/services/presentedScene';
 import { AssetService } from './src/app/services/AssetService';
@@ -75,6 +77,7 @@ import { HeaderAutocompleteSuggest } from './src/app/plugin/HeaderAutocompleteSu
 import { registerAtlasLinks } from './src/app/links/registerAtlasLinks';
 import { openDashboard, registerCommands } from './src/app/plugin/registerCommands';
 import { startFirstRun } from './src/app/plugin/firstRun';
+import { storeNewVaultDefaults } from './src/app/plugin/newVaultDefaults';
 import { registerArmarium } from './src/app/plugin/armarium';
 import { registerCharacterInventories } from './src/app/plugin/characterInventories';
 import { CampaignFiles } from './src/app/campaigns/CampaignFiles';
@@ -111,8 +114,7 @@ import { DiceSetFiles } from './src/app/services/diceSets/DiceSetFiles';
 import { registerChromeVisibility } from './src/app/plugin/chromeVisibility';
 import { registerObsidianSyncNotice } from './src/app/plugin/obsidianSyncNotice';
 import { registerVaultSync } from './src/app/plugin/vaultSync';
-import { ChangelogService } from './src/app/changelog/ChangelogService';
-import { registerUpdateWatch } from './src/app/updates/registerUpdateWatch';
+import { registerUpdates, type Updates } from './src/app/updates/registerUpdates';
 import { warnOfPartUpdate } from './src/app/updates/updateNotice';
 import { AtlasErrorLog } from './src/app/support/errorLog';
 import { IssueReporter } from './src/app/support/IssueReporter';
@@ -151,7 +153,7 @@ export default class AtlasVTTPlugin extends Plugin {
   /** Opened by each view for its scene browser. */
   public globalAssetManager!: GlobalAssetManagerService;
   private imageDisplayService!: ImageDisplayService;
-  private changelogService: ChangelogService | undefined;
+  private updates: Updates | undefined;
   private looks: LookService | undefined;
   /** What other plugins may call (`src/app/api`), while Atlas runs. */
   public api: AtlasApi | undefined;
@@ -281,6 +283,7 @@ export default class AtlasVTTPlugin extends Plugin {
 
     await storageReady;
     await this.settingsService.initialize();
+    await storeNewVaultDefaults(this.settingsService, await existingInstallation);
     if (this.unloaded) return;
     registerPieceLookSync(this, this.settingsService);
     const looks = LookService.forApp(this.app, this.settingsService);
@@ -292,14 +295,9 @@ export default class AtlasVTTPlugin extends Plugin {
     this.registerStatblockPanels();
     const installed = await existingInstallation;
     if (this.unloaded) return;
-    const changelogService = new ChangelogService(this.app, this.settingsService, {
-      installedVersion: this.manifest.version,
-      existingInstallation: installed,
-      releaseBuild: __ATLAS_RELEASE_BUILD__,
-    });
-    this.changelogService = changelogService;
-    this.addCommand({ id: 'view-changelog', name: t('command.viewChangelog'), callback: () => changelogService.open() });
-    const updateWatch = registerUpdateWatch(this, this.settingsService);
+    const updates = registerUpdates(this, this.settingsService, { existingInstallation: installed, releaseBuild: __ATLAS_RELEASE_BUILD__ });
+    this.updates = updates;
+    this.addCommand({ id: 'view-changelog', name: t('command.viewChangelog'), callback: () => updates.service.open() });
 
     this.imageDisplayService = new ImageDisplayService(this.app);
 
@@ -316,7 +314,7 @@ export default class AtlasVTTPlugin extends Plugin {
       optionalTabsSettingsSection(this.settingsService),
       hotkeySettingsSection(this.settingsService),
       onboardingSettingsSection(this.settingsService),
-      changelogSettingsSection(this.settingsService, changelogService, this.manifest.version, updateWatch),
+      changelogSettingsSection(this.settingsService, updates, this.manifest.version),
       accountSettingsSection(account),
       ...onlinePlay.settingsSections(),
       ...(EXPERIMENTAL_SWITCHES.length > 0 ? [experimentalSettingsSection(this.settingsService)] : []),
@@ -340,7 +338,7 @@ export default class AtlasVTTPlugin extends Plugin {
       this.imageDisplayService.registerContextMenu();
       registerChromeVisibility(this);
       warnOfPartUpdate(this.manifest.version);
-      runInBackground(existingInstallation.then((existing) => { if (!this.unloaded) startFirstRun(this, this.settingsService, existing, () => this.changelogService?.showUpdates()); }), 'Welcoming the GM');
+      runInBackground(existingInstallation.then((existing) => { if (!this.unloaded) startFirstRun(this, this.settingsService, existing, () => this.updates?.service.start()); }), 'Welcoming the GM');
       runInBackground(addStarterTokens(this.app, AssetService.getInstance(this.app), this.settingsService), 'Adding the starter tokens');
       runInBackground(this.carryOverTokenBars(), 'Carrying over the token bar settings');
       runInBackground(migrateLegacySnapshots(this.app, AssetService.getInstance(this.app)), 'Moving scene snapshots into their collections');
@@ -378,7 +376,6 @@ export default class AtlasVTTPlugin extends Plugin {
   onunload(): void {
     this.unloaded = true;
     if (this.unsupported) return;
-    this.changelogService?.destroy();
     void this.settingsService?.saveSettingsNow();
     // Disabling Atlas gives the GM their theme back; a reload or an update keeps the look.
     this.looks?.restoreOnDisable(this.manifest.id);
@@ -400,6 +397,7 @@ export default class AtlasVTTPlugin extends Plugin {
     this.imageDisplayService?.destroy();
     PlayerLootDisplay.get().dispose();
     LootHistoryStore.release(this.app);
+    CollectionItemPool.release(this.app);
     PlayerWindowService.getInstance()?.destroy(false);
     this.globalAssetManager?.close();
     // The asset manager only starts to close here; its overlay's class must not outlive the plugin.
@@ -412,6 +410,7 @@ export default class AtlasVTTPlugin extends Plugin {
     ScenePrebuildClient.release(this.app);
     DungeonWorkerClient.release(this.app);
     MosaicCanvasService.release(this.app);
+    clearVaultImageThumbnails();
     disposeImageProcessing();
     disposeRingPanel();
     disposeSpectralEngine();

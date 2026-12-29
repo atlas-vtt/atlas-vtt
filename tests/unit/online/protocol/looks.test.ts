@@ -15,6 +15,15 @@ const read = (value: Record<string, unknown>): Extract<GmMessage, { t: 'tokens' 
 };
 
 describe('the looks a token list carries', () => {
+  it('keeps trimmed overflow and drops looks with incomplete eraser strokes', () => {
+    const over = { at: 0, width: 180, erasures: [[300, 5, -4600, 220, -4100]] };
+    const message = read(tokens({ looks: {
+      aaaaaaaaaaaa: { ring: 'atlas:oak', over },
+      bbbbbbbbbbbb: { ring: 'atlas:oak', over: { ...over, erasures: [[50, 20]] } },
+    } }));
+    expect(message.looks).toEqual({ aaaaaaaaaaaa: { ring: 'atlas:oak', over } });
+  });
+
   it('reads a table of looks and own rings, each token naming its look', () => {
     const message = read(tokens({
       rings: { aaaaaaaaaaaa: { ...RING, shape: ref('b'), animation: ref('c', 'video/webm') } },
@@ -40,11 +49,14 @@ describe('the looks a token list carries', () => {
         '222222222222': { ring: 'atlas:iron', effects: [{ picture: ref('e'), span: 1, at: 'sideways' }] },
         'not a name': { ring: null, over: 'top' },
         '333333333333': { ring: 'atlas:iron', over: 'top' },
+        '444444444444': { ring: 'atlas:iron', over: { at: 135, width: 90 } },
+        '555555555555': { ring: 'atlas:iron', over: { at: 135, width: 4000 } },
       },
     }));
     expect(message.tokens).toHaveLength(2);
     expect(Object.keys(message.rings ?? {})).toEqual(['aaaaaaaaaaaa']);
-    expect(Object.keys(message.looks ?? {}).sort()).toEqual(['0123456789ab', '333333333333']);
+    expect(Object.keys(message.looks ?? {}).sort()).toEqual(['0123456789ab', '333333333333', '444444444444']);
+    expect(message.looks?.['444444444444']?.over).toEqual({ at: 135, width: 90 });
   });
 
   it('keeps a token whose look name cannot be read, wearing none', () => {
@@ -55,6 +67,12 @@ describe('the looks a token list carries', () => {
   it('reads no further than the most looks a table holds', () => {
     const looks = Object.fromEntries(Array.from({ length: MAX_LOOKS + 5 }, (_, index) => [index.toString(16).padStart(12, '0'), { ring: 'atlas:iron', over: 'top' }]));
     expect(Object.keys(read(tokens({ looks })).looks ?? {})).toHaveLength(MAX_LOOKS);
+  });
+
+  it('reads whether the GM keeps telling the last look, with a table and without, and nothing else for it', () => {
+    expect(read(tokens({ keeps: true })).keeps).toBe(true);
+    expect(read(tokens({ keeps: true, looks: { '0123456789ab': { ring: 'atlas:oak' } } }))).toMatchObject({ keeps: true, looks: { '0123456789ab': { ring: 'atlas:oak' } } });
+    for (const keeps of [undefined, false, 1, 'true']) expect('keeps' in read(tokens({ keeps }))).toBe(false);
   });
 
   it('reads a list from a GM that sends no looks as it always did, with no table', () => {

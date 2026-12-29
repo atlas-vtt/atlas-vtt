@@ -156,7 +156,6 @@ export class AnnotationsRenderer {
     this.handles = new AnnotationHandles({
       zoom: () => zoomOf(viewport),
       accent,
-      changed: () => options.requestRender?.(),
     });
     this.chrome.addChild(this.handles.view);
     this.players = new AnnotationPlayersView([...this.layer.gmLayers, this.chrome]);

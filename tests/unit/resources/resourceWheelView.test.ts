@@ -1,86 +1,56 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Graphics, Text } from 'pixi.js';
+import { Graphics, Text } from 'pixi.js';
 import { stubJsdomGraphics } from '../../mocks/jsdomGraphics';
-import { BAR_LOOK } from '../../../src/app/pixi/token-renderer/resources/ResourceBarView';
 import { ResourceWheelView } from '../../../src/app/pixi/token-renderer/resources/ResourceWheelView';
-import { WHEEL_SIZE } from '../../../src/app/pixi/token-renderer/resources/wheelGeometry';
-import { RESOURCE_NUMBER_STYLE } from '../../../src/app/pixi/ResourceBarLabel';
+import { gaugeKeyColor, gaugeTone } from '../../../src/app/pixi/token-renderer/resources/gaugeLook';
+import { resourceNumberStyle } from '../../../src/app/pixi/ResourceBarLabel';
+import { canvasBadgeColors, canvasGrooveColor } from '../../../src/app/pixi/utils/canvasBadgeColors';
+import type { ResourceDefinition } from '../../../src/app/resources/resourceTypes';
 import { AMMO, ARMOR } from '../../mocks/resourceFixtures';
 
-interface Drawn { action: string; color: number; width?: number; shapes: string[]; radius?: number }
-
-/** What the wheel drew: each fill and stroke with its colour and the shapes of its path. */
-function drawn(wheel: ResourceWheelView): Drawn[] {
-  const ring = wheel.view.children[0] as Graphics;
-  return ring.context.instructions.map((instruction) => {
-    const { style, path } = instruction.data as { style: { color: number; width?: number }; path: { instructions: Array<{ action: string; data: number[] }> } };
-    const circle = path.instructions.find(({ action }) => action === 'circle');
-    return { action: instruction.action, color: style.color, width: style.width, shapes: path.instructions.map(({ action }) => action), radius: circle?.data[2] };
-  });
+/** A page without a theme is a light one, where a resource's colour is deepened. */
+const colorOf = ({ color }: ResourceDefinition): number => gaugeTone(Number.parseInt(color.slice(1), 16));
+/** The colours a wheel is drawn in, one per fill and stroke that shows. */
+function colors(wheel: ResourceWheelView): number[] {
+  return wheel.view.children.filter((child): child is Graphics => child instanceof Graphics && child.visible)
+    .flatMap((graphics) => graphics.context.instructions.map(({ data }) => (data as { style: { color: number } }).style.color));
 }
-const AMMO_COLOR = Number.parseInt(AMMO.color.slice(1), 16);
-const wheelFor = (current: number, max: number): ResourceWheelView => {
-  const wheel = new ResourceWheelView();
-  wheel.update({ definition: AMMO, value: { current, max }, slot: 2 }, 0, 0);
+const written = (wheel: ResourceWheelView): Text => wheel.view.children.find((child): child is Text => child instanceof Text)!;
+function wheelFor(definition: ResourceDefinition, current: number, max: number): ResourceWheelView {
+  const wheel = new ResourceWheelView(null);
+  wheel.update({ definition, value: { current, max }, slot: 2 }, 0, 0, false);
   return wheel;
-};
+}
 
 describe('ResourceWheelView', () => {
   let restoreGraphics: () => void;
   beforeEach(() => { restoreGraphics = stubJsdomGraphics(); });
   afterEach(() => restoreGraphics());
 
-  it('has the bars\' look: their thin border, their dark track and a flat fill in the resource\'s colour', () => {
-    const shapes = drawn(wheelFor(3, 12));
-    expect(shapes.some(({ action, color }) => action === 'stroke' && color === BAR_LOOK.borderColor)).toBe(true);
-    expect(shapes.some(({ action, color }) => action === 'fill' && color === BAR_LOOK.trackColor)).toBe(true);
-    expect(shapes.filter(({ color }) => color === AMMO_COLOR)).toHaveLength(1);
+  it('fills its ring once in the resource\'s colour, over a groove', () => {
+    const drawn = colors(wheelFor(AMMO, 3, 12));
+    expect(drawn).toContain(canvasGrooveColor());
+    expect(drawn.filter((color) => color === colorOf(AMMO))).toHaveLength(1);
   });
 
-  it('closes the ring when it is full: a circle, not an arc that ends where it began', () => {
-    const [lit] = drawn(wheelFor(1, 1)).filter(({ color }) => color === AMMO_COLOR);
-    expect(lit!.shapes).toContain('circle');
-    expect(lit!.shapes).not.toContain('arc');
-    const [partly] = drawn(wheelFor(3, 12)).filter(({ color }) => color === AMMO_COLOR);
-    expect(partly!.shapes).toContain('arc');
-  });
-
-  it('draws no fill when the resource is spent', () => {
-    expect(drawn(wheelFor(0, 12)).filter(({ color }) => color === AMMO_COLOR)).toEqual([]);
-  });
-
-  it('is drawn many times larger and scaled down, so its curves stay smooth at any zoom', () => {
-    const wheel = wheelFor(3, 12);
-    const ring = wheel.view.children[0] as Graphics;
-    expect(ring.scale.x).toBeLessThanOrEqual(1 / 8);
-    const outer = Math.max(...drawn(wheel).map(({ radius }) => radius ?? 0));
-    expect(outer * ring.scale.x).toBeCloseTo(WHEEL_SIZE / 2);
+  it('draws no fill when the resource is spent, and keeps its number', () => {
+    const wheel = wheelFor(AMMO, 0, 12);
+    expect(colors(wheel)).not.toContain(colorOf(AMMO));
+    expect(written(wheel).text).toBe('0');
   });
 
   it('writes its number as the bars write theirs', () => {
-    const text = wheelFor(3, 12).view.children[1] as Text;
+    const text = written(wheelFor(AMMO, 3, 12));
     expect(text.text).toBe('3');
-    expect(text.style.fontSize).toBe(RESOURCE_NUMBER_STYLE.fontSize);
-    expect(text.style.fontWeight).toBe(RESOURCE_NUMBER_STYLE.fontWeight);
+    expect(text.style).toBe(resourceNumberStyle(canvasBadgeColors().stroke));
   });
 
-  it('shows a static value as a whole ring around its number, undivided', () => {
-    const wheel = new ResourceWheelView();
-    wheel.update({ definition: ARMOR, value: { current: 0, max: 5 }, slot: 2 }, 0, 0);
-    const color = Number.parseInt(ARMOR.color.slice(1), 16);
-    const [ring] = drawn(wheel).filter((shape) => shape.color === color);
-    expect(ring!.shapes).toContain('circle');
-    // No ticks: five is a number here, not five points to spend
-    expect(drawn(wheel).filter(({ action, color: c, shapes }) => action === 'stroke' && c === BAR_LOOK.trackColor && shapes.includes('lineTo'))).toEqual([]);
-    expect((wheel.view.children[1] as Text).text).toBe('5');
-  });
-
-  it('shows a static value of 0 as a whole ring around a 0', () => {
-    const wheel = new ResourceWheelView();
-    wheel.update({ definition: ARMOR, value: { current: 0, max: 0 }, slot: 2 }, 0, 0);
-    const color = Number.parseInt(ARMOR.color.slice(1), 16);
-    expect(drawn(wheel).find((shape) => shape.color === color)?.shapes).toContain('circle');
-    expect((wheel.view.children[1] as Text).text).toBe('0');
+  it.each([5, 0])('shows a static value of %i as a number in a thin ring of its colour, with no empty part and no points', (max) => {
+    const wheel = wheelFor(ARMOR, 0, max);
+    const drawn = colors(wheel);
+    expect(drawn).toContain(gaugeKeyColor(colorOf(ARMOR)));
+    expect(drawn).not.toContain(canvasGrooveColor());
+    expect(written(wheel).text).toBe(String(max));
   });
 });

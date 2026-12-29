@@ -1,0 +1,129 @@
+// The purse: a tile for each kind of coin, its amount and its name typed over where they stand.
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+
+.atlas-vtt-plugin {
+  .atlas-inventory-purse {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: $spacing-s;
+  }
+
+  .atlas-inventory-coin {
+    --atlas-coin: var(--text-faint);
+    @include atlas-flex-row($spacing-s);
+    position: relative;
+    height: 44px;
+    padding-inline: $spacing-m;
+    border: $border-width-s solid transparent;
+    border-radius: $radius-m;
+    background: $segmented-track;
+    transition: border-color $transition-fast $transition-ease;
+
+    @include atlas-hover {
+      border-color: $field-edge;
+    }
+
+    &:focus-within {
+      border-color: $field-edge-hover;
+    }
+
+    &[data-metal='platinum'] { --atlas-coin: #b9d0dc; }
+    &[data-metal='gold'] { --atlas-coin: #d6a545; }
+    &[data-metal='silver'] { --atlas-coin: #a9b1ba; }
+    &[data-metal='copper'] { --atlas-coin: #c27a4c; }
+
+    input {
+      @include atlas-flush-input;
+      min-width: 0;
+      height: 100%;
+    }
+  }
+
+  // On a light ground the metals are darker, or they fade into it.
+  @at-root body.theme-light .atlas-vtt-plugin .atlas-inventory-coin {
+    &[data-metal='platinum'] { --atlas-coin: #4c7488; }
+    &[data-metal='gold'] { --atlas-coin: #9e7018; }
+    &[data-metal='silver'] { --atlas-coin: #646e78; }
+    &[data-metal='copper'] { --atlas-coin: #964e24; }
+  }
+
+  .atlas-inventory-coin__sign {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    color: var(--atlas-coin);
+  }
+
+  .atlas-inventory-coin input.atlas-inventory-coin__name {
+    color: var(--text-muted);
+  }
+
+  .atlas-inventory-coin input.atlas-inventory-coin__amount {
+    flex: none;
+    width: 6ch;
+    max-width: 60%;
+    font-size: $font-ui-medium;
+    font-variant-numeric: tabular-nums;
+    font-weight: $font-weight-semibold;
+    text-align: end;
+
+    // As wide as what is typed, so the coin's name has the rest.
+    @supports (field-sizing: content) {
+      width: auto;
+      min-width: 2ch;
+      field-sizing: content;
+    }
+
+    &[aria-invalid='true'] {
+      color: var(--text-error);
+    }
+  }
+
+  // It stands on the tile's corner, so nothing in the tile makes room for it.
+  .atlas-inventory-coin__remove {
+    position: absolute;
+    inset-block-start: -6px;
+    inset-inline-end: -6px;
+    display: grid;
+    place-items: center;
+    width: $icon-m;
+    height: $icon-m;
+    padding: 0;
+    border: $border-width-s solid $field-edge;
+    border-radius: 50%;
+    background: var(--background-primary);
+    box-shadow: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    opacity: 0;
+
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    @include atlas-coarse-hit($positioned: true);
+
+    @include atlas-hover-reveal {
+      opacity: 1;
+    }
+  }
+
+  .atlas-inventory-coin:is(:hover, :focus-within) .atlas-inventory-coin__remove {
+    opacity: 1;
+  }
+
+  .atlas-inventory-purse__add.btn {
+    @include atlas-flex-row($spacing-xs);
+    padding-inline: $spacing-s;
+    color: var(--text-muted);
+    font-size: $font-ui-small;
+    font-weight: $font-weight-normal;
+
+    svg {
+      width: $icon-xs;
+      height: $icon-xs;
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { SettingRow } from './SettingRows';
 import type { AtlasView } from '../../../atlas-view';
 import { collectionUnitName, sceneUnitDistance, unitLabelFor } from '../../../grid/measurementFormat';
 import { typedDistance } from '../../../grid/unitDistance';
+import { needsDistance } from './SceneRulerRow';
 import { useSceneMeasurement } from './useSceneMeasurement';
 import { t } from '../../../i18n';
 
@@ -18,7 +19,7 @@ export function SceneUnitDistanceRow({ view }: { view: AtlasView | null }): Reac
 
   const { measurement } = scene;
   // Range bands name distances; there is no distance per cell to change.
-  if (measurement.mode === 'abstract') return null;
+  const disabledReason = needsDistance(measurement);
   const store = view.atlasStore;
   const stored = sceneUnitDistance(scene.state.grid);
   const unit = unitLabelFor(measurement.unitType, measurement.unitName);
@@ -43,9 +44,10 @@ export function SceneUnitDistanceRow({ view }: { view: AtlasView | null }): Reac
   };
 
   return (
-    <SettingRow label={t('grid.distancePerCell')} hint={hint}>
+    <SettingRow label={t('grid.distancePerCell')} hint={hint} disabledReason={disabledReason}>
       <input
         type="text"
+        disabled={disabledReason !== undefined}
         inputMode="decimal"
         className="atlas-setting-input atlas-setting-input--sm"
         value={draft ?? shown}

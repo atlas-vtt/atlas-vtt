@@ -113,7 +113,7 @@ export class BelowSight {
       // A kept area's light is asked for by its key, a placed light by its id.
       lightAlias: (id) => remember(keys, this.aliases.light(id), id.startsWith('measure:') ? id : `light:${id}`),
     });
-    const { reaching, sources } = this.reaching(below, model, lighting, policy, state);
+    const { reaching, sources } = this.reaching(below, lighting, policy, state);
     const lit: SharedLight[] = told.lights.filter(({ id }) => reaching.has(keys.get(id)!));
     const tokens = told.tokens.flatMap((token) => {
       const id = ids.get(token.id)!;
@@ -167,12 +167,12 @@ export class BelowSight {
   }
 
   /** What lights the openings or looks at them: the lights and tokens by their keys, and each as a source its walls are cut by. */
-  private reaching({ shown }: FloorBelow, model: FloorSight, { sight, reaches }: PartyLighting, policy: SightPolicy, state: SceneState): { readonly reaching: ReadonlySet<string>; readonly sources: readonly Source[] } {
+  private reaching({ shown }: FloorBelow, { sight, reaches, lightKeys }: PartyLighting, policy: SightPolicy, state: SceneState): { readonly reaching: ReadonlySet<string>; readonly sources: readonly Source[] } {
     const reaching = new Set<string>();
     const sources: Source[] = [];
     for (const [at, reach] of reaches.entries()) {
       if (!shown.lights(reach)) continue;
-      reaching.add(model.lightKeys()[at]!);
+      reaching.add(lightKeys[at]!);
       sources.push({ from: reach.parts === undefined ? [reach.origin] : reach.polygon, range: reach.dim });
     }
     const own = this.ownSight(sight, state, policy);

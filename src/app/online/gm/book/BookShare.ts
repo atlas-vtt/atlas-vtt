@@ -1,4 +1,4 @@
-import { isPlayerBookType, isRecord, parseBookTokenMessage, type BookQuest, type PlayerBook } from '../../protocol/index.ts';
+import { isPlayerBookType, isRecord, parseBookTokenMessage, type BookQuest } from '../../protocol/index.ts';
 import type { ResourceDefinition } from '../../../resources/resourceTypes';
 import { ArtRefs } from '../artRefs.ts';
 import { every } from '../companionTimers.ts';
@@ -8,6 +8,7 @@ import { BookPasses, type PassScope } from './bookPasses.ts';
 import { BookRests } from './bookRests.ts';
 import { BookWriter } from './BookWriter.ts';
 import { bookRestsHost } from './bookRestsHost.ts';
+import { bookOpening, statblockMessage, type BookOpening, type SavedOpening } from './bookOpening.ts';
 import type { BookShelf } from './BookShelf.ts';
 import { characterSign, sheetOf } from './bookSheet.ts';
 import { placedSheetValues } from './placedResources.ts';
@@ -29,8 +30,9 @@ import { bookUpdate, NO_QUESTS, RESEND, sentOf, type SentBook } from './sentBook
 import { SharedWritings } from './SharedWritings.ts';
 import { readOnlySheetText, StatblockShare } from './statblockShare.ts';
 import { WritingBooks } from './WritingBooks.ts';
-import { WORLD_MAP_PROBLEM_TEXT, WorldMaps, type WorldMapProblem } from './worldMap.ts';
-import { WorldMapForms } from './worldMapForms.ts';
+import { WORLD_MAP_PROBLEM_TEXT, WorldMaps } from './worldMap.ts';
+import { mapIdsOf, WorldMapForms } from './worldMapForms.ts';
+import type { WorldMapFile } from './worldMapLevels.ts';
 import type { WorldMapSign } from './worldMapGate.ts';
 import { WorldMapSigns } from './worldMapSigns.ts';
 
@@ -81,8 +83,6 @@ export class BookShare {
   /** The quests as they were last known. */
   private quests: readonly BookQuest[] = NO_QUESTS;
   private mapPath: string | null = null;
-  /** Why the world map's image could not be sent when the GM was last told, so they are told once. */
-  private mapProblem: WorldMapProblem | null = null;
   /** What each connected player was last sent. */
   private readonly sent = new Map<string, SentBook>();
   /** The players whose page reads its book in parts (`book-parts`): they get a changed world map or quests alone. */
@@ -99,7 +99,7 @@ export class BookShare {
   private readonly writingBooks: WritingBooks;
   private stopEdits: () => void = () => undefined;
   /** The passes over the books asked for, made once per burst. */
-  private readonly passes = new BookPasses((scope) => this.pass(scope));
+  private readonly passes = new BookPasses((scope) => this.whileRunning(() => this.pass(scope)));
   private stopPoll: (() => void) | null = null;
   /** What players write, taken once the quests a note may name and the characters are read. */
   private readonly writes: PlayerWrites;
@@ -162,8 +162,8 @@ export class BookShare {
     this.stopPoll?.();
     this.stopPoll = null;
     this.stopEdits();
-    this.owed.stop();
-    this.rests.stop();
+    void (this.owed.stop(), this.rests.stop());
+    this.maps.forgetImages(); // no video still waiting is opened any more
   }
 
   /** The world map may be another now (the campaign played, its world map or that map's artwork changed): it is asked for anew. */
@@ -204,17 +204,18 @@ export class BookShare {
    * Reads the scene again for the players of `scope` and sends them what changed: everyone on the
    * poll and whenever the world map, the quests or who plays what may have changed, only the players
    * of a note or an edit when only that changed. The name the map shows a character by is in every
-   * other player's statblock (the allies a rest may be taken for), so a pass that changes one looks at everyone.
+   * other player's statblock (the allies a rest may be taken for), so a pass that changes one looks at everyone. Where books are saved, a statblock of a player who is away is read here too: a table that ends saves only what is read.
    */
   private pass(scope: PassScope): void {
     const players = this.ports.players();
     const online = new Set(players.filter((player) => player.online).map((player) => player.id));
-    const built = this.mapForms.read(online, this.ports.foundPins?.() ?? new Map(), this.ports.pinTicks?.());
+    const built = this.mapForms.read(online, this.ports.foundPins?.() ?? new Map(), this.ports.pinTicks?.(), this.ports.savesBooks === true ? players.map(({ id }) => id) : []);
     const quests = this.questList.get();
     // Being looked up or read: the books go out once both are known, with them.
     if (!built || quests === undefined) return;
     const reach = this.writes.waits() ? 'all' : scope;
-    this.tellMapProblem(this.maps.problem());
+    const problem = this.maps.newProblem();
+    if (problem !== null) this.ports.notice(WORLD_MAP_PROBLEM_TEXT[problem]);
     // A note on a quest is shared under the quest's title.
     if (quests !== this.quests) this.shared.stale();
     this.quests = quests;
@@ -226,6 +227,7 @@ export class BookShare {
     this.statblocks.retain(this.characters.statblockPaths());
     for (const player of [...this.sent.keys()]) if (!online.has(player)) this.sent.delete(player);
     for (const player of online) if (reach === 'all' || renamed || reach.has(player)) this.sync(player);
+    if (this.ports.savesBooks === true) for (const { id } of players) if (!online.has(id)) this.statblocks.of(this.characters.of(id));
     this.recipients.tell();
     this.shared.tell();
   }
@@ -332,7 +334,8 @@ export class BookShare {
   /** Sends a player what changed of their book: the whole book for another character (or to a page that reads no parts), else each changed part alone. */
   private sync(player: string): void {
     const character = this.characters.of(player);
-    const drawn = this.drawnFor(character);
+    // With the character's recovery buttons; undefined while it is read or drawn
+    const drawn = this.rests.withRest(character, this.statblocks.of(character));
     const worldMap = this.mapForms.of(player);
     // Their maps are being read in the form their page draws: they go out with them once they are.
     if (worldMap === undefined) return;
@@ -350,15 +353,10 @@ export class BookShare {
     if (statblock) this.sendStatblock(player, drawn);
   }
 
-  /** The statblock a character's player gets now, with the character's recovery buttons; undefined while it is read or drawn. */
-  private drawnFor(character: PlayedCharacter | null): DrawnStatblock | undefined {
-    return this.rests.withRest(character, this.statblocks.of(character));
-  }
-
   /** The player's statblock, which their page holds until their next book. */
   private sendStatblock(player: string, drawn: DrawnStatblock): void {
     this.statblocks.sent(player, this.characters.of(player), drawn);
-    this.ports.send({ t: 'book-statblock', statblock: drawn.statblock }, player);
+    this.ports.send(statblockMessage(drawn), player);
   }
 
   /** A player's statblock edit was taken: they are sent their statblock again, also where it reads as before unless their page shows what it was sent (`asSent`). */
@@ -372,20 +370,28 @@ export class BookShare {
   private sendBook(player: string): void {
     this.owed.paying(player);
     if (!this.isOnline(player)) return;
-    const character = this.characters.of(player);
-    const { items, purse, slots, equipped } = character === null ? EMPTY_BOOK : this.shelf.of(character.key);
-    const { notes, pins } = this.writer.writingsOf(player, character);
-    const drawn = this.drawnFor(character);
-    const worldMap = this.mapForms.of(player) ?? null;
-    const sent = sentOf(character, this.writingBooks.of(player, character), worldMap, this.mapForms.questsOf(player, this.quests), drawn);
-    const book: PlayerBook = { character: character?.sheet ?? null, worldMap: worldMap?.map ?? null, items, notes, pins, quests: sent.quests, purse, slots, equipped };
-    this.sent.set(player, sent);
+    const opened = this.opening(player, this.mapForms.of(player) ?? null, this.mapForms.questsOf(player, this.quests));
+    this.sent.set(player, opened.sent);
     this.owed.sent(player);
-    const { taken } = this.shelf.of(ownBookOf(player));
-    this.ports.send({ t: 'book', book, ...(taken !== undefined && { taken }) }, player);
+    this.ports.send(opened.book, player);
     // The page clears its statblock with every book and waits for the word on it: one follows, or that there is none.
-    if (character !== null && drawn !== undefined) this.sendStatblock(player, drawn);
-    else this.statblocks.sent(player, character, null);
+    if (opened.statblock !== null) this.sendStatblock(player, opened.statblock);
+    else this.statblocks.sent(player, this.characters.of(player), null);
+  }
+
+  /** What opens `player`'s book on a page, of this world map and these quests. */
+  private opening(player: string, worldMap: WorldMapFile | null, quests: readonly BookQuest[]): BookOpening {
+    const character = this.characters.of(player);
+    return bookOpening({ character, kept: character === null ? EMPTY_BOOK : this.shelf.of(character.key), writings: this.writer.writingsOf(player, character), writingBooks: this.writingBooks.of(player, character), worldMap, quests, drawn: this.rests.withRest(character, this.statblocks.of(character)), taken: this.shelf.of(ownBookOf(player)).taken });
+  }
+
+  /** `player`'s book as saved for the time no table is open, in the form the current page draws and reads it, at the table or not: undefined while its maps, quests or statblock are read. */
+  savedOpening(player: string): SavedOpening | undefined {
+    const worldMap = this.mapForms.savedOf(player);
+    if (worldMap === undefined || this.questList.get() === undefined) return undefined;
+    const opened = this.opening(player, worldMap, this.mapForms.savedQuestsOf(player, this.quests));
+    if (opened.statblock === null && this.characters.of(player) !== null) return undefined;
+    return { ...opened, worldMap, party: this.party.message(), shared: this.shared.messageFor(player, mapIdsOf(worldMap) ?? new Set()) };
   }
 
   /** A book changed by another hand than its player's: the GM's, or another device's as its file came here. */
@@ -404,11 +410,5 @@ export class BookShare {
 
   private isOnline(player: string): boolean {
     return this.ports.players().some((known) => known.id === player && known.online);
-  }
-
-  /** Tells the GM why the world map cannot be sent, once for each reason in a row. */
-  private tellMapProblem(problem: WorldMapProblem | null): void {
-    if (problem !== null && problem !== this.mapProblem) this.ports.notice(WORLD_MAP_PROBLEM_TEXT[problem]);
-    this.mapProblem = problem;
   }
 }

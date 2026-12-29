@@ -4,6 +4,7 @@ import { MAX_BOOK_PINS, parseBookPin, type BookPin, type BookQuest } from './boo
 import {
   isFilingType, MAX_BOOK_NOTES, parseBookNote, parseBookNoteDraft, parseBookShared, parseFiling, type BookNote, type BookNoteDraft, type BookSharedMessage, type FilingMessage,
 } from './bookNotes.ts';
+import { isItemAddType, parseItemAdd, parseItemDelete, type ItemAddMessage, type ItemDeleteMessage } from './bookNewItem.ts';
 import { isPartyMessageType, isPartyMoveType, parsePartyMessage, parsePartyMove, type PartyMessage, type PartyMove } from './bookParty.ts';
 import { isBookPartType, parseBookPart, parseQuests, parseWorldMap, type BookPartMessage, type BookWorldMap } from './bookParts.ts';
 import { parseBookRestAnswer, parseBookRestCall, type BookRestAnswer, type BookRestCall } from './bookRest.ts';
@@ -19,9 +20,10 @@ import { TOKEN_ID_PATTERN } from './tokens.ts';
 
 export * from './bookAbilities.ts';
 export * from './bookCharacter.ts';
-export { BOOK_ID_PATTERN, ITEM_TONES, itemStacks, MAX_BOOK_ITEMS, MAX_COIN_NAME, MAX_ITEM_PROPERTIES, MAX_ITEM_TEXT, MAX_ITEM_VALUE, MAX_PURSE_ROWS, parseBookItem, parsePurse, type BookItem, type ItemStack, type ItemTone, type PurseRow } from './bookItems.ts';
+export { BOOK_ID_PATTERN, ITEM_TONES, itemStacks, MAX_BOOK_ITEMS, MAX_COIN_NAME, MAX_INVENTORY_BYTES, MAX_ITEM_PROPERTIES, MAX_ITEM_TEXT, MAX_ITEM_VALUE, MAX_PURSE_ROWS, OLD_MAX_PURSE_ROWS, parseBookItem, parsePurse, PURSE_ROWS_GM_LEVEL, roomFor, roomIn, type BookItem, type ItemStack, type ItemTone, type PurseRow } from './bookItems.ts';
 export * from './bookLevels.ts';
 export * from './bookMap.ts';
+export * from './bookNewItem.ts';
 export * from './bookNotes.ts';
 export * from './bookParts.ts';
 export * from './bookParty.ts';
@@ -86,7 +88,8 @@ export type BookMessage =
  * an older page sends it, it takes the purse's place.
  */
 export type PlayerBookMessage =
-  | { readonly t: 'book-item-delete'; readonly id: string }
+  | ItemAddMessage
+  | ItemDeleteMessage
   | { readonly t: 'book-note'; readonly note: BookNoteDraft }
   | { readonly t: 'book-note-delete'; readonly id: string }
   | { readonly t: 'book-pin'; readonly pin: BookPin }
@@ -117,7 +120,7 @@ const GM_TYPES: readonly unknown[] = ['book', 'book-sheet', 'book-item', 'book-s
 const PLAYER_TYPES: readonly unknown[] = ['book-item-delete', 'book-note', 'book-note-delete', 'book-pin', 'book-pin-delete', 'book-purse', 'book-resource', 'book-field', 'book-ability', 'book-list', 'book-refill', 'book-equip', 'book-slots'];
 
 export const isBookType = (t: unknown): t is BookMessage['t'] => GM_TYPES.includes(t) || isPartyMessageType(t);
-export const isPlayerBookType = (t: unknown): t is PlayerBookMessage['t'] => PLAYER_TYPES.includes(t) || isPartyMoveType(t) || isFilingType(t);
+export const isPlayerBookType = (t: unknown): t is PlayerBookMessage['t'] => PLAYER_TYPES.includes(t) || isPartyMoveType(t) || isItemAddType(t) || isFilingType(t);
 
 export function parsePlayerBook(value: unknown): PlayerBook | null {
   if (!isRecord(value)) return null;
@@ -176,7 +179,11 @@ export function parsePlayerBookMessage(value: Record<string, unknown>): PlayerBo
       const pin = parseBookPin(value.pin);
       return pin === null ? null : { t: 'book-pin', pin };
     }
+    case 'book-item-add':
+    case 'book-party-add':
+      return parseItemAdd(value);
     case 'book-item-delete':
+      return parseItemDelete(value);
     case 'book-note-delete':
     case 'book-pin-delete':
       return isBookId(value.id) ? { t: value.t, id: value.id } : null;

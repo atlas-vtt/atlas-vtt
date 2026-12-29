@@ -130,10 +130,11 @@ export class AssetThumbnailService {
    * decode of it, or renders one from the image when none came with it. A
    * failure is logged and leaves the asset for the background pass.
    */
-  async tryThumbnailForImage(imagePath: string, thumbnail: Blob | null): Promise<string | undefined> {
+  async tryThumbnailForImage(imagePath: string, thumbnail: Blob | ArrayBuffer | null): Promise<string | undefined> {
     if (!thumbnail) return this.tryCreateForImage(imagePath);
     try {
-      return await this.storeForImage(imagePath, await thumbnail.arrayBuffer());
+      const bytes = thumbnail instanceof ArrayBuffer ? thumbnail : await thumbnail.arrayBuffer();
+      return await this.storeForImage(imagePath, bytes);
     } catch (error) {
       console.error('[AssetThumbnailService] Could not store thumbnail for', imagePath, error);
       return undefined;

@@ -1,3 +1,4 @@
+import { textForPlayers } from '../../../services/noteText/noteText';
 import { bookLine, bookText } from '../../protocol/index.ts';
 
 /** The start of a text, four units a character at most, never ending inside a character of two units. */
@@ -13,11 +14,11 @@ function clipped(value: string | null | undefined, max: number, clean: (value: s
 }
 
 /**
- * A line as a book takes it (`bookLine`), shortened to `max` characters where it is longer, so a
+ * A line as a book takes it (`bookLine`), without the GM's comments and shortened to `max` characters where it is longer, so a
  * long name is cut and not refused. Null for none, and when nothing that shows is left.
  */
 export function clippedLine(value: string | null | undefined, max: number): string | null {
-  return clipped(value, max, bookLine);
+  return clipped(typeof value === 'string' ? textForPlayers(value, 'a line of a book') : value, max, bookLine);
 }
 
 /** Several lines as a book takes them (`bookText`), shortened to `max` characters; null for none, and when nothing is left. */

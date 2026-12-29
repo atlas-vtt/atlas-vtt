@@ -30,7 +30,7 @@ export interface TableLogMountDeps {
 }
 
 /**
- * The table's log on one Atlas map view (the shared tab's): its host element in Atlas's interface
+ * The table's log on one Atlas map view (`LogMounts` says which): its host element in Atlas's interface
  * layer, where Atlas's dice log would open, and the takeover of that log's switch. While closed it
  * shows a tab that opens it and counts what came in, directly below the scene tabs. The panel's state belongs to
  * the table and outlives the mount.
@@ -45,6 +45,8 @@ export class TableLogMount {
   private readonly stopTakeover: () => void;
   private readonly stopSpeakers: () => void;
   private open = false;
+  /** Whom the GM may speak as, as last drawn. */
+  private speakers: readonly SpeakerOption[] = [];
 
   constructor(container: HTMLElement, store: ObservedStore, deps: TableLogMountDeps) {
     this.container = container;
@@ -57,12 +59,8 @@ export class TableLogMount {
     this.place();
     this.stopTakeover = takeOverDiceLog(store, () => this.setOpen(!this.open));
     // The speaker menu follows the scene's tokens and selection while the log is open.
-    let speakers = deps.speakers(store.getState());
     this.stopSpeakers = store.subscribe((state) => {
-      const next = deps.speakers(state);
-      if (next === speakers) return;
-      speakers = next;
-      if (this.open) this.draw();
+      if (this.open && deps.speakers(state) !== this.speakers) this.draw();
     });
     this.draw();
   }
@@ -111,6 +109,7 @@ export class TableLogMount {
 
   private draw(): void {
     const { state, actions } = this.deps;
+    this.speakers = this.deps.speakers(this.store.getState());
     this.surface.show({
       state,
       actions,
@@ -119,7 +118,7 @@ export class TableLogMount {
       canSend: this.deps.canSend(),
       offlineText: OFFLINE_TEXT,
       rollFace: (entry) => this.deps.rollFace(entry),
-      speakers: this.deps.speakers(this.store.getState()),
+      speakers: this.speakers,
       speakerPortrait: (speaker) => this.deps.speakerPortrait(speaker),
       imageSrc: (entry) => this.deps.imageSrc(entry),
       openFound: (entry) => this.deps.openFound(entry),

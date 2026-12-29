@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+
+- From Atlas VTT 0.25 on, Atlas's updates window shows Books beside Atlas: what is new in it, and whether a newer version is out.
+
 ## 0.1.4
 
 - Dark pages: paper enclosed by art turns dark with the page, and art that belongs to the page's background keeps its colours instead of showing as a negative.

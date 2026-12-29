@@ -1,0 +1,113 @@
+// Adding an item: words find it among the collection's, or it is written by hand.
+@use '../../../../../styles/tokens' as *;
+@use '../../../../../styles/mixins' as *;
+
+.atlas-vtt-plugin {
+  .atlas-inventory-add {
+    position: relative;
+  }
+
+  .atlas-inventory-add__icon {
+    position: absolute;
+    // Over the field, whose ground a look may frost.
+    z-index: 1;
+    inset-block-start: calc((var(--input-height) - #{$icon-s}) / 2);
+    inset-inline-start: $spacing-s;
+    width: $icon-s;
+    height: $icon-s;
+    color: var(--text-faint);
+    pointer-events: none;
+  }
+
+  input.atlas-inventory-add__field {
+    @include atlas-text-input;
+    padding-inline: ($spacing-s + $icon-s + $spacing-s) 96px;
+    text-overflow: ellipsis;
+
+    @include atlas-coarse-pointer {
+      height: $touch-target;
+    }
+  }
+
+  // How many are added, at the field's end.
+  .atlas-inventory-add__quantity {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 0;
+    inset-inline-end: $spacing-xs;
+    display: flex;
+    align-items: center;
+    height: var(--input-height);
+
+    @include atlas-coarse-pointer {
+      height: $touch-target;
+    }
+  }
+
+  :is(.atlas-inventory-add__quantity, .atlas-inventory-new__actions) .atlas-inventory-quantity__step {
+    opacity: 1;
+
+    // It keeps its place at one.
+    &:disabled {
+      visibility: visible;
+      opacity: 0.4;
+    }
+  }
+
+  .atlas-inventory-new__actions .atlas-inventory-quantity {
+    margin-inline-end: auto;
+  }
+
+  .atlas-inventory-add__says {
+    margin: 0;
+    padding: $spacing-xs $spacing-s;
+    color: var(--text-faint);
+  }
+
+  .atlas-inventory-add__name {
+    @include atlas-truncate;
+  }
+
+  .atlas-inventory-add__detail {
+    @include atlas-truncate;
+    flex: 1 1 0;
+    color: var(--text-faint);
+    font-size: $font-ui-smaller;
+    text-align: end;
+  }
+
+  // ── An item written by hand ──
+  .atlas-inventory-new {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: $spacing-m;
+    grid-column: 1 / -1;
+    padding: $spacing-m;
+    border-radius: $radius-m;
+    background: var(--background-secondary);
+  }
+
+  .atlas-inventory-new__line {
+    @include atlas-flex-col($spacing-xs);
+    min-width: 0;
+    color: var(--text-muted);
+    font-size: $font-ui-smaller;
+
+    input {
+      @include atlas-text-input;
+    }
+
+    textarea {
+      @include atlas-text-area;
+    }
+  }
+
+  :is(.atlas-inventory-new__line--name, .atlas-inventory-new__line--text, .atlas-inventory-new__actions) {
+    grid-column: 1 / -1;
+  }
+
+  .atlas-inventory-new__actions {
+    @include atlas-flex-row($spacing-s);
+    justify-content: flex-end;
+  }
+}

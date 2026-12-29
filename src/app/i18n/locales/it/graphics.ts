@@ -4,7 +4,6 @@ export const graphics = {
   'graphics.title': 'Impostazioni grafiche',
   'graphics.command': 'Impostazioni grafiche',
   'graphics.commandHint': 'Profili di qualità e impostazioni',
-  'graphics.open': 'Impostazioni grafiche…',
   'graphics.preset': 'Qualità',
   'graphics.presetLabel': 'Profilo',
   'graphics.presetHint': 'Un profilo configura tutte le impostazioni sottostanti.',

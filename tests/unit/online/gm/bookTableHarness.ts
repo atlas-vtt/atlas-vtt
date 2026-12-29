@@ -7,6 +7,7 @@ import type { BookChange } from '../../../../src/app/online/gm/book/campaignBook
 import { EMPTY_BOOK, isEmptyBook, type StoredBook } from '../../../../src/app/online/gm/book/bookStore.ts';
 import { OnlineControl } from '../../../../src/app/online/gm/OnlineControl.ts';
 import { boundOwnership, fakeCampaigns } from './fakeSeats.ts';
+import type { TableCampaigns } from '../../../../src/app/online/gm/tableCampaigns.ts';
 import type { Ownership } from '../../../../src/app/online/gm/ownership.ts';
 import type { LogStore } from '../../../../src/app/online/gm/log/logStore.ts';
 import type { SavedTable } from '../../../../src/app/online/gm/savedTable.ts';
@@ -79,7 +80,7 @@ export function keptBooks(): KeptBooks {
 export const DOOM = 31337;
 export const MIRA_DOOM = 27182;
 
-const SAVED: SavedTable = { code: 'a'.repeat(26), secret: 's'.repeat(43), maxPlayers: 12, campaignId: 'c1', mapPath: MAP, gate: { code: '483912', requireCode: false, askToJoin: false } };
+export const SAVED: SavedTable = { code: 'a'.repeat(26), secret: 's'.repeat(43), maxPlayers: 12, campaignId: 'c1', mapPath: MAP, gate: { code: '483912', requireCode: false, askToJoin: false } };
 
 /** The collection's resources: hit points players see, and a doom track hidden from players: only a character's own player sees theirs. */
 const RESOURCES: readonly ResourceDefinition[] = [
@@ -160,9 +161,9 @@ export interface OpenTable {
  * and Ben plays Mira unless `owners` says otherwise. The campaign being played names the world map
  * and has these players unless `campaign` names others (a player may join who it has not met).
  * The heroes' tokens are placed from no library token unless `heroes` gives them an `assetId`. The log starts
- * as `logStore` kept it.
+ * as `logStore` kept it. `campaigns` plays the campaign, which nothing stops unless a test gives its own.
  */
-export async function openTable(shelf: BookShelf, players: readonly PlayerInfo[], owners: Readonly<Record<string, string>> = { [BRANNOCH]: ANA, [MIRA]: BEN }, campaign: readonly PlayerInfo[] = players, heroes: Parameters<typeof cave>[0] = {}, logStore?: LogStore): Promise<OpenTable> {
+export async function openTable(shelf: BookShelf, players: readonly PlayerInfo[], owners: Readonly<Record<string, string>> = { [BRANNOCH]: ANA, [MIRA]: BEN }, campaign: readonly PlayerInfo[] = players, heroes: Parameters<typeof cave>[0] = {}, logStore?: LogStore, campaigns: TableCampaigns = fakeCampaigns(campaign, { owners, playerTokens: {} })): Promise<OpenTable> {
   workspace.files = vaultFiles();
   named = WORLD_MAP;
   tree = null;
@@ -186,7 +187,7 @@ export async function openTable(shelf: BookShelf, players: readonly PlayerInfo[]
   present(tab);
   const ownership = boundOwnership(campaign, { owners, playerTokens: {} });
   const relay = new FakeRelay();
-  const online = new OnlineControl(app, ownership, fakeCampaigns(campaign, { owners, playerTokens: {} }), undefined, storedAccount(), logStore, shelf, relay.open);
+  const online = new OnlineControl(app, ownership, campaigns, undefined, storedAccount(), logStore, shelf, relay.open);
   void online.resume(SAVED);
   await advanceSettled(0);
   relay.outbox.welcome(players);

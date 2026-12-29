@@ -183,6 +183,24 @@ export const CONVENTIONS = [
     good: ["import { mapTokens } from '../tokens/offMap';\nexport const tokensOf = (state: { objects: { tokens: Record<string, object> } }): object => mapTokens(state.objects);"],
   },
   {
+    name: 'log-to-players',
+    selectors: ["Property[key.name='t'] Literal[value=/^log(-entry)?$/]"],
+    message: 'Tell players of the log through src/app/online/gm/log/logFanout.ts (publishEntry, sendEntry, sendLog), which takes entries as the GM keeps them.',
+    why: 'An entry an older Atlas kept may hold the GM\'s comments, and one sent past that file is sent with them.',
+    files: ['src/app/online/gm/**/*.{ts,tsx}'],
+    owners: ['src/app/online/gm/log/logFanout.ts'],
+    ignores: [TEST_HELPERS],
+    filename: 'src/app/online/gm/example.ts',
+    bad: [
+      "export const told = (entry: object): object => ({ t: 'log-entry', entry });",
+      "export const told = (entries: readonly object[]): object => ({ t: 'log' as const, entries });",
+    ],
+    good: [
+      "export const gone = (id: string): object => ({ t: 'log-remove', id });",
+      "export const isLog = (body: { t: string }): boolean => body.t === 'log-entry';",
+    ],
+  },
+  {
     name: 'players-fight',
     // The literal selectors catch `state['initiative']`, the pattern selectors `({ initiative }) =>` and `const { initiative } = state`.
     selectors: [
@@ -214,6 +232,16 @@ export const CONVENTIONS = [
       'export const sceneOf = <F>(state: { initiative: F; mapPath: string }): { initiative: F } => ({ initiative: state.initiative });',
       'export const numberOf = (entry: { initiative: number }): number => entry.initiative;',
     ],
+  },
+  {
+    name: 'token-hud-layer',
+    selectors: ["NewExpression[callee.name='TokenUIRenderer']", "NewExpression[callee.name='HudRoom']"],
+    message: "Show tokens' names, bars and conditions with a TokenHudLayer (src/app/pixi/token-renderer/hud/TokenHudLayer.ts): tell it which tokens the view has and where, and it draws them.",
+    why: "The GM's map, the player window and the online players' page looked different as long as each drew the HUDs by itself; through the one layer they cannot.",
+    owners: ['src/app/pixi/token-renderer/hud/TokenHudLayer.ts'],
+    ignores: [TEST_HELPERS],
+    bad: ["import { TokenUIRenderer } from './TokenUIRenderer';\nexport const hud = new TokenUIRenderer();"],
+    good: ["import { TokenHudLayer, type TokenHudView } from './token-renderer/hud/TokenHudLayer';\nimport { Container } from 'pixi.js';\nexport const huds = (view: TokenHudView): TokenHudLayer => new TokenHudLayer(new Container(), view);"],
   },
   {
     name: 'players-hidden-tokens',

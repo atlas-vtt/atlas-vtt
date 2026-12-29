@@ -9,11 +9,13 @@ import type { LevelSurface, SceneLevel } from '../../../../src/app/types/sceneLe
 import type { TokenEntity } from '../../../../src/app/types';
 import type { WallSegment } from '../../../../src/app/types/wallTypes';
 import { PLAYER_SETTINGS } from './gmLighting.ts';
+import { LateCanvas, lateTab } from './hiddenLightTable.ts';
 import type { PlayerPage } from './playerPages.ts';
 import { sceneState, shareHarness, token, type ShareHarness } from './shareHarness.ts';
 import { lookRig, ownRing, RINGS } from './lookRig.ts';
 import { sha256Hex } from '../../../../src/app/online/gm/assetServe.ts';
-import { storedRef } from './fakeStoring.ts';
+import type { AssetStoring } from '../../../../src/app/online/gm/assets/assetUses.ts';
+import { fakeStoring, storedRef } from './fakeStoring.ts';
 
 /**
  * A gallery over a hall: the gallery's floor is open on x 1000 to 1400, y 500 to 900. What the opening shows of the
@@ -70,9 +72,9 @@ function gallery(changes: Partial<{ tokens: TokenEntity[]; fog: FogOperation[]; 
 
 interface Table extends ShareHarness { readonly drawn: BelowPictureRequest[] }
 
-async function started(state: SceneState, sharedVision = false): Promise<Table> {
+async function started(state: SceneState, sharedVision = false, late?: LateCanvas, stored?: AssetStoring): Promise<Table> {
   const seats: SeatSource = { onlinePlayers: () => [ANA, BEN], ownerOf: (id) => OWNERS[id], claimOf: (_map, id) => (OWNERS[id] === undefined ? null : 'taken') };
-  const table = Object.assign(shareHarness(state, IMAGES, seats), { drawn: [] as BelowPictureRequest[] });
+  const table = Object.assign(shareHarness(state, IMAGES, seats, undefined, stored), { drawn: [] as BelowPictureRequest[] });
   table.settings = { ...PLAYER_SETTINGS, sharedVision };
   table.pages.join(ANA, BEN);
   table.presented = 'lvl-gallery';
@@ -81,6 +83,7 @@ async function started(state: SceneState, sharedVision = false): Promise<Table> 
     levelArt: (background) => Promise.resolve(background === 'maps/landing.png' ? { width: SMALL, height: SMALL, alpha: null } : { width: SIDE, height: SIDE, alpha: null }),
     draw: (request) => (table.drawn.push(request), Promise.resolve({ openings: new Uint8Array([1, table.drawn.length]), picture: { bytes: new Uint8Array([2, table.drawn.length]), mime: 'image/webp' } })),
   };
+  if (late !== undefined) table.gmTab = lateTab(table, { width: SIDE, height: SIDE }, late);
   table.share.start();
   await table.set(state);
   for (let i = 0; i < 6; i++) await table.advance(500);
@@ -166,6 +169,21 @@ describe('what players on an open floor are told of the one below', () => {
   };
   const aura = { id: 'aura', kind: 'measure', shape: 'circle', points: [{ x: 0, y: 0 }, { x: 70, y: 0 }], follows: 'ghost', aura: 30, light: TORCH, level: 'lvl-hall' };
 
+  it('tells nothing of who stood in it either once the token goes or its light is put out, whatever light the GM\'s canvas still shows', async () => {
+    const lit = haunted({ x: 1350, y: 750, light: TORCH });
+    const { ghost, ...others } = lit.objects.tokens;
+    for (const tokens of [others, { ...others, ghost: { ...ghost!, light: undefined } as unknown as TokenEntity }]) {
+      const late = new LateCanvas();
+      const table = await started(lit, false, late);
+      late.waiting(true);
+      await table.set({ ...lit, objects: { ...lit.objects, tokens } } as SceneState);
+      await table.advance(1000);
+      const page = table.pages.of(ANA);
+      expect(seen(page)).toEqual(['1100,700']);
+      expect(said(page)).not.toContain('"x":1350');
+    }
+  });
+
   it('tells nothing of who stands in the light of a hidden token, carried or an aura\'s, nor of the walls that cut it', async () => {
     for (const state of [haunted({ x: 1350, y: 750, light: TORCH }), haunted({ x: 1350, y: 750 }, { aura })]) {
       const table = await started(state);
@@ -208,6 +226,56 @@ describe('what players on an open floor are told of the one below', () => {
     expect(seen(table.pages.of(BEN))).toEqual([]);
     const party = await started(gallery(), true);
     expect(seen(party.pages.of(BEN))).toEqual(['1100,700']);
+  });
+
+  it('tells a token down there in its last look while the next is read, and without one at once where it has none', async () => {
+    const rig = lookRig();
+    try {
+      for (const [id, picture] of [['ring-rat', 'Rat tails.webp'], ['ring-dweller', 'Dweller claws.webp']] as const) rig.rings.set(id, ownRing(id, picture));
+      const base = gallery();
+      const wearing = (ring: string | null): SceneState => ({ ...base, objects: { ...base.objects, tokens: { ...base.objects.tokens, rat: { ...base.objects.tokens.rat!, look: { ring } } } } });
+      const table = await started(wearing('ring-rat'));
+      const ana = table.pages.of(ANA);
+      const rings = (): (string | null)[] => ana.inbox.flatMap((body) => (body.t === 'below-sight' && body.floors[0]?.seen[0] !== undefined ? [body.looks?.[body.floors[0].seen[0].look ?? '']?.ring ?? null].map((name) => (name === null ? null : body.rings?.[name]?.picture.hash ?? null)) : []));
+      const [rat, dweller] = [await sha256Hex(RAT_RING), await sha256Hex(IMAGES.get(`${RINGS}/Dweller claws.webp`)!)];
+      const before = rings().length;
+      expect(rings().at(-1)).toBe(rat);
+      await table.set(wearing('ring-dweller'));
+      for (let i = 0; i < 4; i++) await table.advance(100);
+      expect([...new Set(rings().slice(before))]).toEqual([dweller]);
+      await table.set(wearing(null));
+      await table.advance(100);
+      expect(rings().at(-1)).toBeNull();
+      expect(last(ana, 'below-sight')?.keeps).toBe(true);
+    } finally {
+      rig.uninstall();
+    }
+  });
+
+  it('keeps nothing of a token down there while no opening shows it', async () => {
+    const rig = lookRig();
+    try {
+      for (const [id, picture] of [['ring-rat', 'Rat tails.webp'], ['ring-dweller', 'Dweller claws.webp']] as const) rig.rings.set(id, ownRing(id, picture));
+      const store = fakeStoring();
+      const slow = `${RINGS}/Dweller claws.webp`;
+      const stored: AssetStoring = { ...store, refOf: (bytes, mime, use, path) => (path === slow ? new Promise(() => undefined) : store.refOf(bytes, mime, use, path)) };
+      const wearing = (ring: string, open: boolean): SceneState => {
+        const base = gallery({ surfaces: open ? [OPENING] : [] });
+        return { ...base, objects: { ...base.objects, tokens: { ...base.objects.tokens, rat: { ...base.objects.tokens.rat!, look: { ring } } } } };
+      };
+      const table = await started(wearing('ring-rat', true), false, undefined, stored);
+      const ana = table.pages.of(ANA);
+      const later = async (state: SceneState): Promise<void> => { await table.set(state); for (let i = 0; i < 4; i++) await table.advance(500); };
+      expect(last(ana, 'below-sight')?.floors[0]?.seen[0]?.look).toBeDefined();
+      await later(wearing('ring-rat', false));
+      expect(last(ana, 'below')?.view).toBeNull();
+      await later(wearing('ring-dweller', true));
+      const sight = last(ana, 'below-sight');
+      expect(sight?.floors[0]?.seen).toHaveLength(1);
+      expect([sight?.floors[0]?.seen[0]?.look, sight?.rings]).toEqual([undefined, undefined]);
+    } finally {
+      rig.uninstall();
+    }
   });
 
   it('carries the colour of a token down there without a ring beside its look, where the look dyes something', async () => {

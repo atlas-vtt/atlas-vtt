@@ -41,6 +41,11 @@ export class TokenArtRefs {
     return tokenVideoMime(path) === null ? null : this.videos.get(path);
   }
 
+  /** Whether the still of `path` is being worked out: `art` answers null meanwhile, as it does for none. */
+  pending(path: string): boolean {
+    return this.stills.pending(path);
+  }
+
   /** Forgets every path: a new scene reads its art afresh. */
   clear(): void {
     this.stills.clear();

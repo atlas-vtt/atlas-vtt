@@ -102,7 +102,7 @@ describe('the players of an online table', () => {
     it('releases the token the player is shown by alone, and keeps their other tokens', () => {
       const { el, does } = list({ players: [ANA], playerTokens: [{ tokenId: 'cleric', label: 'Cleric', ownerId: ANA.id }, { tokenId: 'wolf', label: 'Wolf', ownerId: ANA.id }] });
       const entries = menuOf(el);
-      expect(titles(entries)).toEqual(['Assign selected tokens here', 'Release Cleric', 'Release all', 'Sees with', 'Clear drawings', 'New code', 'Rename…', 'Remove from table', 'Remove from campaign']);
+      expect(titles(entries)).toEqual(['Assign selected tokens here', 'Release Cleric', 'Release all', 'Sees with', 'Clear drawings', 'New code', 'Rename', 'Remove from table', 'Remove from campaign']);
       run(entries, 'Release Cleric');
       expect(does.release).toHaveBeenCalledWith(['cleric']);
       run(entries, 'Release all');
@@ -111,7 +111,7 @@ describe('the players of an online table', () => {
 
     it('offers one release for a player with one token, and none to run for a player without', () => {
       const one = menuOf(list({ players: [ANA], playerTokens: [{ tokenId: 'cleric', label: 'Cleric', ownerId: ANA.id }] }).el);
-      expect(titles(one)).toEqual(['Assign selected tokens here', 'Release Cleric', 'Sees with', 'Clear drawings', 'New code', 'Rename…', 'Remove from table', 'Remove from campaign']);
+      expect(titles(one)).toEqual(['Assign selected tokens here', 'Release Cleric', 'Sees with', 'Clear drawings', 'New code', 'Rename', 'Remove from table', 'Remove from campaign']);
       const none = menuOf(list({ players: [BEN], playerTokens: [] }).el);
       expect(none.find((entry) => entry.title === 'Release all')?.disabled).toBe(true);
     });
@@ -160,7 +160,7 @@ describe('a player of the campaign', () => {
     const { el, does } = list({ players: [ANA, BEN] });
     const entries = menuOf(el);
     run(entries, 'New code');
-    run(entries, 'Rename…');
+    run(entries, 'Rename');
     run(entries, 'Remove from table');
     run(entries, 'Remove from campaign');
     expect(does.newPlayerCode).toHaveBeenCalledWith(ANA.id);

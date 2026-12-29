@@ -77,7 +77,7 @@ function assetsOf(tab: Tab): AnyAsset[] {
     const base = { id: `${tab}-${index}`, name, thumbnailUrl: PIXEL, folderId: null, modifiedAt: 0 };
     if (tab === 'maps') return { ...base, type: 'maps', imageUrl: PIXEL, mapFilePath: 'map.webp' };
     if (tab === 'scenes') return { ...base, type: 'scenes' };
-    if (tab === 'encounters') return { ...base, type: 'encounters', tokens: [], tokenPreviews: [{ url: PIXEL }, { url: PIXEL }, { url: PIXEL }] };
+    if (tab === 'encounters') return { ...base, type: 'encounters', tokens: [], tokenPreviews: Array.from({ length: 3 }, () => ({ url: PIXEL, token: { imagePath: 'art/token.webp' } })) };
     return { ...base, type: 'tokens', imageUrl: PIXEL };
   });
 }
@@ -190,13 +190,26 @@ export async function openCreator(mode: 'token' | 'map'): Promise<Element> {
   return query('.atlas-token-creator__window');
 }
 
-/** The token creator's ring panel, open beside its first card. */
+/** The creator as it edits one saved token, whose whole art was kept. */
+export async function openEditToken(tags: string[]): Promise<void> {
+  const { app } = createInMemoryApp();
+  AssetService.resetInstance();
+  await AssetService.getInstance(app).initialize();
+  const url = URL.createObjectURL(await picture('Wolf.png'));
+  const token = { id: 'wolf', name: 'Wolf', imageUrl: url, imagePath: 'wolf.png', tags, showRing: true, wholeArtUrl: url, look: { ring: 'atlas:oak', art: { picture: 'wolf.png', scale: 1, x: 0, y: 0 } } };
+  render(
+    <AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}>
+      <TooltipProvider><div className="atlas-vtt-plugin"><TokenCreator isOpen mode="token" onClose={noop} editToken={token} /></div></TooltipProvider>
+    </AtlasUIContext.Provider>,
+  );
+  await expect.poll(() => document.querySelectorAll('.atlas-token-card__look').length).toBe(1);
+  await settle(400);
+}
+
+/** The token creator's ring sidebar. */
 export async function openCreatorRingPanel(): Promise<Element> {
   await openCreator('token');
-  fireEvent.click(query('.atlas-token-card .atlas-ring-button'));
-  await expect.poll(() => document.querySelector('.atlas-ring-popover')).not.toBeNull();
-  await settle(300);
-  return query('.atlas-ring-popover');
+  return query('.atlas-token-creator__rings');
 }
 
 const presetApps: App[] = [];

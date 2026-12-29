@@ -1,8 +1,9 @@
 import { isHexColor } from '../utils/hexColor';
 import { clamp } from '../utils/math';
 import { IRON_RING_ID } from './builtInRings';
-import { LOOK_SCALE, MAX_EFFECTS, type LookBackground, type LookHolder, type TokenLook } from './lookTypes';
-import { isAutoVellum } from './lookVellum';
+import { LOOK_SCALE, MAX_EFFECTS, type LookBackground, type LookHolder, type LookOver, type TokenLook } from './lookTypes';
+import { arcOf } from './overArc';
+import { isAutoVellum, takesAutoVellum } from './lookVellum';
 import type { PictureRef, ShownArt, ShownBackground, ShownEffect, ShownLook, ShownOver, ShownRing } from './shownLook';
 
 /** A placed token as a look is resolved for it: its own look and switch, and its live colour. */
@@ -66,12 +67,18 @@ function field<K extends keyof TokenLook>(placed: LookHolder, library: LookHolde
 }
 
 function shownBackground(stored: LookBackground | null | undefined, ring: ShownRing | null): ShownBackground | null {
-  // Vellum that came by itself with a ring goes with it.
-  if (stored === null || (ring === null && isAutoVellum(stored))) return null;
-  if (stored === undefined) return ring?.background ? { kind: 'picture', picture: ring.background } : null;
+  if (stored === null) return null;
+  // Vellum that came by itself with a ring goes with it, and gives way to a background the ring brings.
+  if (stored === undefined || (isAutoVellum(stored) && !takesAutoVellum(ring))) return ring?.background ? { kind: 'picture', picture: ring.background } : null;
   if ('colour' in stored) return { kind: 'colour', colour: stored.colour };
   if ('gradient' in stored) return { kind: 'gradient', colours: stored.gradient };
   return { kind: 'picture', picture: vault(stored.picture) };
+}
+
+function shownOver(over: LookOver | null | undefined): ShownOver | null {
+  const arc = arcOf(over);
+  if (arc) return { kind: 'arc', arc };
+  return over && typeof over === 'object' && 'mask' in over ? { kind: 'mask', mask: vault(over.mask) } : null;
 }
 
 const OWN_ART: ShownArt = Object.freeze({ picture: null, scale: 1, x: 0, y: 0 });
@@ -93,13 +100,12 @@ export function resolveShownLook(placed: LookedToken, library: LookHolder | null
     at: effect.at,
     tinted: effect.tint === true,
   }));
-  const shownOver: ShownOver | null = over === undefined || over === null ? null : over === 'top' ? { kind: 'top' } : { kind: 'mask', mask: vault(over.mask) };
   return {
     ring,
     colour: colourOf(placed.ringColor) ?? colourOf(field(placed, library, 'colour')),
     background: shownBackground(field(placed, library, 'background'), ring),
     art: art ? { picture: vault(art.picture), scale: inScale(art.scale), x: inReach(art.x), y: inReach(art.y) } : OWN_ART,
-    over: shownOver,
+    over: shownOver(over),
     effects: [...effects.filter(({ at }) => at === 'behind'), ...effects.filter(({ at }) => at === 'front')],
   };
 }

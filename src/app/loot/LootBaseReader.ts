@@ -1,8 +1,15 @@
 import { TFile, type App } from 'obsidian';
-import { baseViewNames, lootQueryConfig } from './lootBaseQuery';
-import { toLootItems, type LootItem } from './lootItem';
+import { baseViewNames, combinedViewsPlan, lootQueryConfig, type CombinedView, type CombinedViewsPlan } from './lootBaseQuery';
+import { roleProperties, toLootItems, type LootItem, type LootQuerySnapshot } from './lootItem';
 import { LootBaseQuery, lootBasesAvailable } from './lootQueryView';
 import { parseNoteYaml } from '../services/noteYaml';
+
+export interface LootBaseReaderOptions {
+  /** Read every view's items through one combined query when no view limits its rows. */
+  readonly combined?: boolean;
+  /** Runs each query's start; callers use this to yield between starts across several bases. */
+  readonly enqueue?: (start: () => Promise<void>) => void;
+}
 
 /**
  * Where a view's items stand: `loading` until Obsidian first ran its query,
@@ -59,6 +66,19 @@ function sameItems(a: readonly LootItem[], b: readonly LootItem[]): boolean {
   return a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
 }
 
+/**
+ * What a view alone would have given, out of a combined query: its own rows with its own columns and roles. A column
+ * another view shows stays out, since a GM may keep to themselves there what players would read on their item.
+ */
+function viewSnapshotOf(snapshot: LootQuerySnapshot, { order, formula }: CombinedView): LootQuerySnapshot {
+  const rows = formula === null ? snapshot.entries : snapshot.entries.filter(({ values }) => values[formula] === '1');
+  const present = new Set(rows.flatMap(({ values }) => Object.keys(values)));
+  const roles = Object.values(roleProperties([...order, ...(snapshot.allProperties ?? []).filter((id) => present.has(id))]));
+  const own = new Set([...order, ...roles]);
+  const entries = rows.map((row) => ({ ...row, values: Object.fromEntries(Object.entries(row.values).filter(([id]) => own.has(id))) }));
+  return { entries, order: [...order], displayNames: snapshot.displayNames };
+}
+
 /** The parsed base file, or null when it is no valid YAML. */
 export function readBase(text: string, path: string): unknown {
   try {
@@ -77,6 +97,7 @@ export function readBase(text: string, path: string): unknown {
  */
 export class LootBaseReader {
   private queries: LootBaseQuery[] = [];
+  private active = true;
   private run = 0;
   private base: LootBase;
 
@@ -84,8 +105,15 @@ export class LootBaseReader {
     private readonly app: App,
     private readonly path: string,
     private readonly onChange: (base: LootBase) => void,
+    private readonly options?: LootBaseReaderOptions,
   ) {
     this.base = { path, name: path, views: [], missing: false };
+  }
+
+  /** Pauses snapshot extraction while idle; resuming flushes any deferred update synchronously. */
+  setActive(active: boolean): void {
+    this.active = active;
+    for (const query of this.queries) query.setActive(active);
   }
 
   async load(): Promise<void> {
@@ -115,12 +143,15 @@ export class LootBaseReader {
     });
     if (status === 'unavailable') return;
 
+    const plan = this.options?.combined === true ? combinedViewsPlan(base) : null;
+    await (plan === null ? this.readEachView(run, file, base) : this.readCombined(run, file, base, plan));
+  }
+
+  /** Runs each view as a query of its own, which reads the vault once for each. */
+  private async readEachView(run: number, { basename }: TFile, base: unknown): Promise<void> {
     const update = (name: string, change: Partial<LootBaseView>): void => {
       if (run !== this.run) return;
-      this.publish({
-        ...this.base,
-        views: this.base.views.map((view) => (view.name === name ? { ...view, ...change } : view)),
-      });
+      this.publish({ ...this.base, views: this.base.views.map((view) => (view.name === name ? { ...view, ...change } : view)) });
     };
     // A view that cannot be read stops loading: the base's other views are rolled on without it
     const unreadable = (name: string, error: unknown): void => {
@@ -129,14 +160,14 @@ export class LootBaseReader {
       console.warn(`[Atlas] Could not read the view ${name} of ${this.path}:`, error);
       update(name, { items: [], status: 'unreadable' });
     };
-    const started = names.flatMap((name) => {
+    const started = baseViewNames(base).flatMap((name) => {
       const config = lootQueryConfig(base, name);
       if (!config) return [];
       const query = new LootBaseQuery(this.app, config, this.path, {
         onSnapshot: (snapshot) => {
           let items: LootItem[];
           try {
-            items = toLootItems(snapshot, [file.basename, name]);
+            items = toLootItems(snapshot, [basename, name]);
           } catch (error) {
             unreadable(name, error);
             return;
@@ -149,10 +180,48 @@ export class LootBaseReader {
         onUnavailable: () => update(name, { status: 'unavailable' }),
         onUnreadable: (error) => unreadable(name, error),
       });
-      return [{ name, query }];
+      return [{ query, onFailed: (error: unknown) => unreadable(name, error) }];
     });
+    await this.start(run, started);
+  }
+
+  /** Runs all views as one query and takes them apart again; where that fails, each view alone, so one that is broken costs the others nothing. */
+  private async readCombined(run: number, file: TFile, base: unknown, plan: CombinedViewsPlan): Promise<void> {
+    const onFailed = (): void => {
+      if (run !== this.run || !this.queries.includes(query)) return;
+      query.stop();
+      void this.readEachView(run, file, base);
+    };
+    const query: LootBaseQuery = new LootBaseQuery(this.app, plan.config, this.path, {
+      onSnapshot: (snapshot) => {
+        if (run !== this.run) return;
+        let views: LootBaseView[];
+        try {
+          views = plan.views.map((view) => ({
+            id: lootViewId(this.path, view.name), name: view.name, items: toLootItems(viewSnapshotOf(snapshot, view), [file.basename, view.name]), status: 'ready',
+          }));
+        } catch {
+          onFailed();
+          return;
+        }
+        if (this.base.views.every((view, index) => view.status === 'ready' && sameItems(view.items, views[index]?.items ?? []))) return;
+        this.publish({ ...this.base, views });
+      },
+      onUnavailable: onFailed,
+      onUnreadable: onFailed,
+    }, true);
+    await this.start(run, [{ query, onFailed }]);
+  }
+
+  private async start(run: number, started: readonly { readonly query: LootBaseQuery; readonly onFailed: (error: unknown) => void }[]): Promise<void> {
     this.queries = started.map(({ query }) => query);
-    await Promise.all(started.map(({ name, query }) => query.start().catch((error: unknown) => unreadable(name, error))));
+    for (const query of this.queries) query.setActive(this.active);
+    const starts = started.map(({ query, onFailed }) => async (): Promise<void> => {
+      if (run === this.run) await query.start().catch(onFailed);
+    });
+    const enqueue = this.options?.enqueue;
+    if (enqueue === undefined) await Promise.all(starts.map((start) => start()));
+    else starts.forEach(enqueue);
   }
 
   stop(): void {

@@ -17,6 +17,7 @@ import { clippedLine } from './bookTexts.ts';
 import { playerAccess } from './playerAccess.ts';
 import { sheetFieldOf, type SheetBuild } from './sheetFields.ts';
 import { cellRolls, rollableBlock, sheetRoll } from './sheetRolls.ts';
+import { valueForPlayers } from './valueForPlayers.ts';
 
 /** The most numbers one Metric holds on a sheet. */
 const MAX_METRIC_NUMBERS = 6;
@@ -232,10 +233,12 @@ function countersNode(build: SheetBuild, block: CountersBlock, display: BlockDis
   if (display.state !== 'value') return null;
   const known = build.shown.fields.get(block.field);
   const value = build.shown.reader(block.field);
-  const rows = known ? shownCounterRows(known, value) : null;
+  const held = known ? shownCounterRows(known, value) : null;
+  // The template's preset rows may hold the GM's comments, which a page that writes the rows back would write away
+  const rows = held && (valueForPlayers(held, 'a statblock') as CounterRow[]);
   const counters = rows && rows.length <= MAX_COUNTERS ? rows.map(sheetCounter) : null;
   if (!counters?.every((row): row is SheetCounter => row !== null)) return { k: 'value', value: sheetValue(build, label, valueText(value), 'plain', null, null) };
-  return { k: 'counters', label, counters, field: field && rows ? fieldAsShown(field, rows) : field };
+  return { k: 'counters', label, counters, field: field && rows && (rows === held ? fieldAsShown(field, rows) : null) };
 }
 
 /**

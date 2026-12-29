@@ -1,10 +1,8 @@
 import type { Translation } from '../../types';
 
 export const player: Translation = {
-  'player.frozen': '游戏已暂停',
-  'player.unfrozen': '游戏继续',
-  'player.windowFrozen': '玩家窗口已冻结',
-  'player.windowFollows': '玩家窗口重新跟随你',
+  'player.frozen': '玩家视图已暂停',
+  'player.unfrozen': '玩家视图已继续播放',
   'player.nothingToFreeze': '玩家还看不到这个场景',
   'player.notOpen': '玩家窗口未打开',
   'player.isMain': '错误：玩家窗口是主窗口',

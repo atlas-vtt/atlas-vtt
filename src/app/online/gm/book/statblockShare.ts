@@ -44,6 +44,9 @@ export function readOnlySheetText(path: string): string {
   return t('online.sheet.templateMissing', { note });
 }
 
+/** The links in a statblock drawn of the note at `path` (`sheetLinks`), with the note they stand in. */
+export const statblockLinks = (path: string | null, drawn: DrawnStatblock): LinkSource[] => (path === null ? [] : [{ source: path, targets: sheetLinks(drawn) }]);
+
 export const isStatblockEdit = (message: { readonly t: string }): message is StatblockEditMessage => message.t === 'book-field' || message.t === 'book-ability' || message.t === 'book-list';
 
 /** A player's edit checked by the check for its kind. */
@@ -101,7 +104,7 @@ export class StatblockShare {
   /** The links in what a player was last sent of their statblock (`sheetLinks`), with the note they stand in. */
   linksOf(player: string): LinkSource[] {
     const sent = this.sentTo.get(player);
-    return sent?.path == null ? [] : [{ source: sent.path, targets: sheetLinks(sent.drawn) }];
+    return sent === undefined ? [] : statblockLinks(sent.path, sent.drawn);
   }
 
   /** The player left: what they were sent no longer counts. */

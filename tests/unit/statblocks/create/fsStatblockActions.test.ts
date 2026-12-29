@@ -96,7 +96,7 @@ const choose = async (title: string): Promise<void> => {
   await vi.waitFor(() => expect(write).toHaveBeenCalled());
 };
 
-describe('Edit with an Atlas template… (§6.4)', () => {
+describe('Edit with an Atlas template (§6.4)', () => {
   it('imports the note\'s own layout, writes atlas-template alone, opens the note and reports the import', async () => {
     await offerFsAdoption(app, new TFile(GOBLIN), PLACE);
     expect(titles()).toEqual(['Marsh layout (Imports its layout)', 'Monster (Creature)']);

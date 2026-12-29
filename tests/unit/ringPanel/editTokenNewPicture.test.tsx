@@ -7,6 +7,7 @@ import { discardCreatorDrafts } from '../../../src/app/packages/components/asset
 import type { EditTokenInput } from '../../../src/app/packages/components/asset-manager/token-creator/types';
 import { AtlasUIContext } from '../../../src/app/react/root/AtlasUIContext';
 import { createInMemoryApp } from '../../mocks/inMemoryVault';
+import { RingLibrary } from '../../../src/app/services/rings/RingLibrary';
 import { stubLayout } from '../../mocks/jsdomLayout';
 
 const fake = vi.hoisted(() => ({ save: vi.fn() }));
@@ -45,11 +46,11 @@ function editOrc() {
 
 it('keeps the token\'s ring, colour and background, and its card, when Edit token gets a new picture', async () => {
   const { container } = editOrc();
-  expect(screen.getByRole('button', { name: 'Ring of Orc: Oak' })).toBeTruthy();
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Oak' }).getAttribute('aria-checked')).toBe('true'));
   const replacement = new File(['art'], 'Replacement.png', { type: 'image/png' });
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [replacement] } });
   await waitFor(() => expect(container.querySelector('.atlas-token-card__pending')).toBeNull());
-  expect(screen.getByRole('button', { name: 'Ring of Orc: Oak' })).toBeTruthy();
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Oak' }).getAttribute('aria-checked')).toBe('true'));
   fireEvent.click(screen.getByRole('button', { name: /Update/ }));
   await waitFor(() => expect(fake.save).toHaveBeenCalled());
   // The old whole art goes: the new picture is the art now.
@@ -58,16 +59,55 @@ it('keeps the token\'s ring, colour and background, and its card, when Edit toke
   })]);
 });
 
-it('leaves Enter, Ctrl+Enter and Escape typed in its ring panel to the panel', async () => {
+it('leaves Enter typed in the search for rings alone, and lets Escape end the search before it closes the window', async () => {
   const { onClose } = editOrc();
-  fireEvent.click(screen.getByRole('button', { name: 'Ring of Orc: Oak' }));
   const search = screen.getByRole('searchbox', { name: 'Search rings' });
   act(() => { search.focus(); });
   fireEvent.keyDown(search, { key: 'Enter' });
-  fireEvent.keyDown(search, { key: 'Enter', ctrlKey: true });
   await act(async () => { await Promise.resolve(); });
   expect(fake.save).not.toHaveBeenCalled();
+  fireEvent.change(search, { target: { value: 'oak' } });
+  expect(screen.queryByRole('radio', { name: 'Stone' })).toBeNull();
   fireEvent.keyDown(search, { key: 'Escape' });
-  expect(screen.queryByRole('searchbox', { name: 'Search rings' })).toBeNull();
+  expect(screen.getByRole('radio', { name: 'Stone' })).toBeTruthy();
   expect(onClose).not.toHaveBeenCalled();
+  fireEvent.keyDown(search, { key: 'Escape' });
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it('saves nothing over an opening being adjusted, whose keys are its own', async () => {
+  const { app } = createInMemoryApp({ files: {
+    'atlas-vtt/rings/ring_brass.json': JSON.stringify({ format: 1, id: 'ring_brass', name: 'Brass', picture: 'ring_brass.webp', opening: { x: 0, y: 0, radius: 0.7 }, span: 1.2, colouring: 'recolour' }),
+    'atlas-vtt/rings/ring_brass.webp': 'b',
+  } });
+  app.workspace = { trigger: vi.fn() };
+  const library = RingLibrary.forApp(app);
+  await library.load();
+  const onClose = vi.fn();
+  render(<AtlasUIContext.Provider value={{ app, view: null, pixiApp: null, renderer: null }}><TokenCreator isOpen onClose={onClose} editToken={ORC} /></AtlasUIContext.Provider>);
+  fireEvent.contextMenu(screen.getByRole('radio', { name: 'Brass' }));
+  act(() => { fireEvent.click(screen.getByRole('menuitem', { name: 'Adjust opening' })); });
+  const size = screen.getByRole('slider', { name: 'Size of the opening' });
+  expect(document.activeElement).toBe(size);
+  fireEvent.keyDown(size, { key: 'ArrowRight' });
+  fireEvent.keyDown(size, { key: 'Enter', ctrlKey: true });
+  await act(async () => { await Promise.resolve(); });
+  expect(fake.save).not.toHaveBeenCalled();
+  fireEvent.keyDown(size, { key: 'Escape' });
+  expect(screen.getByRole('radiogroup', { name: 'Rings' })).toBeTruthy();
+  expect(onClose).not.toHaveBeenCalled();
+  library.destroy();
+});
+
+it('keeps the window open while a question a ring asked is answered', async () => {
+  const { onClose } = editOrc();
+  const question = document.body.appendChild(document.createElement('div'));
+  question.className = 'atlas-text-dialog-backdrop';
+  const field = question.appendChild(document.createElement('input'));
+  field.focus();
+  fireEvent.keyDown(field, { key: 'Escape' });
+  fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
+  await act(async () => { await Promise.resolve(); });
+  expect(onClose).not.toHaveBeenCalled();
+  expect(fake.save).not.toHaveBeenCalled();
 });

@@ -16,18 +16,25 @@ export interface MaxEdit {
   readonly fixed: boolean;
 }
 
+/** What a player makes of a resource's current value: a number of theirs (`current`, as they sent it), or that much more or less than it holds when it is written (`add`). */
+export type CurrentEdit = { readonly current: number; readonly add?: undefined } | { readonly add: number; readonly current?: undefined };
+
+/** The current value after an edit of one that holds `held`; the writer clamps it to the resource's range. */
+export const currentAfter = (held: number, edit: CurrentEdit): number => (edit.add === undefined ? edit.current : held + edit.add);
+
 /**
  * A player's edit of their own character's resource, checked: written to the token in the shared
  * scene (`token`), or, while that scene holds no token of the character, to the values the played
- * campaign keeps of it (`character`). `current` is as the player sent it; the writer clamps it to
- * the value it writes over. A number the character's statblock tracks carries the value its sheet
+ * campaign keeps of it (`character`). Its change of the current value (`CurrentEdit`) is clamped to
+ * the value it is written over. A number the character's statblock tracks carries the value its sheet
  * offered (`tracked`): its maximum is the note's, and where nothing holds it yet it starts there.
  * With `max` the player set the maximum too; a maximum of the note (`route.kind === 'note'`) is
  * written there, and the token or the campaign take it as their own only by hand.
  */
-export type ResourceEdit =
-  | { readonly kind: 'token'; readonly from: string; readonly tokenId: string; readonly key: string; readonly current: number; readonly tracked?: ResourceValue; readonly max?: MaxEdit }
-  | { readonly kind: 'character'; readonly from: string; readonly placed: PlacedTokenSource; readonly key: string; readonly current: number; readonly tracked?: ResourceValue; readonly max?: MaxEdit };
+export type ResourceEdit = CurrentEdit & { readonly from: string; readonly key: string; readonly tracked?: ResourceValue; readonly max?: MaxEdit } & (
+  | { readonly kind: 'token'; readonly tokenId: string }
+  | { readonly kind: 'character'; readonly placed: PlacedTokenSource }
+);
 
 /**
  * The value a player may change of their own character's resource: one its token holds
@@ -81,7 +88,8 @@ export function checkResourceEdit(
   const asked = message.max === undefined ? 'editable' : 'maxEditable';
   const offered = character?.sheet.resources.find((resource) => resource.key === message.key && resource[asked]);
   if (character === null || offered === undefined) return null;
-  const { key, current } = message;
+  const { key } = message;
+  const change: CurrentEdit = message.add === undefined ? { current: message.current } : { add: message.add };
   const token = scene === null ? undefined : scene.tokens[character.tokenId];
   // No resource of the collection (a number the statblock tracks), or one the token holds no value of
   // (a gauge its template places): it starts at the value its sheet offered, where nothing holds one
@@ -92,7 +100,7 @@ export function checkResourceEdit(
   const max = maxEditOf(message, character, definitions, token, resolved);
   if (max === null) return null;
   const extra = { ...(tracked && { tracked }), ...(max && { max }) };
-  if (scene === null || token === undefined) return { kind: 'character', from, placed: character.placed, key, current, ...extra };
+  if (scene === null || token === undefined) return { kind: 'character', from, placed: character.placed, key, ...change, ...extra };
   if (ownerOf(character.tokenId) !== from || (!tracked && editableValue(token, scene.resources, key, undefined, max !== undefined) === null)) return null;
-  return { kind: 'token', from, tokenId: character.tokenId, key, current, ...extra };
+  return { kind: 'token', from, tokenId: character.tokenId, key, ...change, ...extra };
 }

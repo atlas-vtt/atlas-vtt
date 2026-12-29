@@ -5,7 +5,7 @@ import type { LootDraw } from '../../../../src/app/loot/lootRoller';
 import { BookShelf } from '../../../../src/app/online/gm/book/BookShelf.ts';
 import { PARTY_BOOK } from '../../../../src/app/online/gm/book/partyMoves.ts';
 import { ownBookOf } from '../../../../src/app/online/gm/book/playerWritings.ts';
-import { workspace } from './fakeTable.ts';
+import { workspace, stopNow } from './fakeTable.ts';
 import { ANA, ANA_OWN, BEN, BEN_OWN, BRANNOCH, BRANNOCH_BOOK, BRANNOCH_ART, CAL, cave, DOOM, keptBooks, MAP, MIRA_BOOK, MIRA_ART, MIRA_DOOM, openTable, traffic, WORLD_MAP } from './bookTableHarness.ts';
 import { toAll, type PageMessage, type PlayerPage } from './playerPages.ts';
 import { advanceSettled as advance } from './settled.ts';
@@ -127,7 +127,7 @@ describe('the players\' books at a running table', () => {
     for (const secret of [BRANNOCH_ART, MIRA_ART, WORLD_MAP, 'The Wide World', MAP, 'collections/', 'Items/', 'Vault of Secrets', 'Hidden Hoard', 'draw-7']) expect(sent).not.toContain(secret);
     const everyone = traffic(toAll(all).map(({ body }) => body));
     for (const secret of ['Doom', String(DOOM), String(MIRA_DOOM)]) expect(everyone).not.toContain(secret);
-    online.stop();
+    stopNow(online);
     expect(lootRecipients()).toEqual([]);
   });
 
@@ -171,7 +171,7 @@ describe('the players\' books at a running table', () => {
     expect(source.dump()).not.toContain('Stolen');
     expect(giveLoot(ANA, DRAW)).toBe(0);
     expect(lootRecipients()).toEqual([PARTY, { id: ANA, name: 'Ana', character: null }, { id: BEN, name: 'Ben', character: 'Brannoch' }]);
-    online.stop();
+    stopNow(online);
   });
 
   it('finds a character\'s book again at a new table with new players, from what was kept', async () => {
@@ -180,7 +180,7 @@ describe('the players\' books at a running table', () => {
     first.from(ANA, { t: 'book-note', note: { id: NOTE, title: 'Kept', body: SECRET_NOTE } });
     expect(giveLoot(ANA, DRAW)).toBe(1);
     await advance(100);
-    first.online.stop();
+    stopNow(first.online);
 
     // The campaign's file is all that is left; Cal joins a new table and is given Brannoch.
     const kept = new BookShelf(source);
@@ -191,6 +191,6 @@ describe('the players\' books at a running table', () => {
     // What is the character's goes with it; what Ana wrote is hers.
     expect(books(second.pages.of(CAL).read).at(-1)).toMatchObject({ character: { name: 'Brannoch' }, notes: [], items: [{ name: 'Moon Blade' }] });
     expect(kept.of(ownBookOf(ANA)).notes).toMatchObject([{ id: NOTE, title: 'Kept', body: SECRET_NOTE }]);
-    second.online.stop();
+    stopNow(second.online);
   });
 });

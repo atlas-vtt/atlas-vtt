@@ -43,7 +43,6 @@ export class FloorSight implements PictureBasis {
   private readonly builder: SceneModelBuilder;
   private readonly fog = new FogCoverageCache();
   private readonly membership = new FogMembership();
-  private lightNames: readonly string[] = [];
 
   /** `reflectedLight`: with the light walls reflect, as the GM's canvas has it. */
   constructor(private readonly ports: FloorSightPorts, { reflectedLight = false }: { readonly reflectedLight?: boolean } = {}) {
@@ -58,13 +57,7 @@ export class FloorSight implements PictureBasis {
     if (source === null) return CANNOT_TELL;
     const map = this.ports.map() ?? UNKNOWN_MAP;
     const { model } = this.builder.update(state, map, () => source.measurement(), () => source.rules(), this.ports.reach?.() ?? map);
-    this.lightNames = model.lights.map(({ key }) => key);
-    return { lit: true, lighting: { sight: model.sight, ambient: model.ambient, reaches: model.reaches } };
-  }
-
-  /** What each reach of the last `light` is the reach of, in its order: `light:`, `token:` or `measure:` and an id. */
-  lightKeys(): readonly string[] {
-    return this.lightNames;
+    return { lit: true, lighting: { sight: model.sight, ambient: model.ambient, reaches: model.reaches, lightKeys: model.lights.map(({ key }) => key) } };
   }
 
   /** `lit` under the floor's committed fog and, where the floor has one, a roof it cannot read. */

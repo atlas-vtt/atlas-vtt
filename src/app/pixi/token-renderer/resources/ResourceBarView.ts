@@ -1,79 +1,109 @@
 import { Container, Graphics, type Ticker } from 'pixi.js';
 import { barDimensions } from '../../../styles/designTokens';
-import { resourceColor } from '../../../resources/resourceColors';
 import type { VisibleResource } from '../../../resources/resourceTypes';
-import { ResourceBarLabel } from '../../ResourceBarLabel';
+import { canvasGrooveColor, canvasSurfaceColors } from '../../utils/canvasBadgeColors';
 import { destroyTree } from '../../utils/destroyTree';
-import { AnimatedBarFill } from '../AnimatedBarFill';
-import { squareCorners, uiCorner } from '../../utils/squareCorners';
+import { squareCorners } from '../../utils/squareCorners';
+import { drawFlat, drawRaised, type PartBox } from '../../utils/uiParts';
+import { RESTING_BAR_HEIGHT } from '../hud/hudLayout';
+import { PANEL } from '../hud/panelSize';
+import { BarNumbers } from './BarNumbers';
+import { GaugeFill } from './GaugeFill';
+import { barReading } from './barReading';
+import { carriesWhite, gaugeShellInk, GAUGE_LOOK } from './gaugeLook';
 
-/** The look every resource shares, bar or wheel: a thin grey border, a dark track, a fill set in from the border, faint ticks. */
-export const BAR_LOOK = {
-  border: 0.75,
-  borderColor: 0x888888,
-  trackColor: 0x1a1a1a,
-  fillInset: 1,
-  tickColor: 0x333333,
-  tickAlpha: 0.5,
-} as const;
+const { width: WIDTH, height: HEIGHT } = barDimensions.token;
+const mix = (a: number, b: number, share: number): number => a + (b - a) * share;
 
-const BORDER = BAR_LOOK.border;
-const FILL_INSET = BAR_LOOK.fillInset;
+/** A bar where another token stands right below, rim included, in UI units: its place is no taller than it is. */
+export const THIN_BAR_HEIGHT = 5.1;
 
-/** `#rrggbb` as the number PIXI takes. */
-export function colorNumber(color: string): number {
-  return Number.parseInt(color.slice(1), 16);
+/** A bar at rest, a mark and not a control, so slimmer than its place: its rim over the map. */
+const restingRim = (width: number, thin: boolean): PartBox => ({ x: -width / 2, y: thin ? 0 : (HEIGHT - RESTING_BAR_HEIGHT) / 2, width, height: thin ? THIN_BAR_HEIGHT : RESTING_BAR_HEIGHT });
+/** The gauge inside its rim. */
+const wellOf = ({ x, y, width, height }: PartBox): PartBox => ({ x: x + GAUGE_LOOK.rim, y: y + GAUGE_LOOK.rim, width: width - 2 * GAUGE_LOOK.rim, height: height - 2 * GAUGE_LOOK.rim });
+/** The same bar on a panel, larger; `large` of the way to a finger's. */
+function panelRim(large: number): PartBox {
+  const height = mix(PANEL.row, PANEL.largeBar, large);
+  return { x: -PANEL.barWidth / 2, y: (PANEL.row - height) / 2, width: PANEL.barWidth, height };
 }
+/** Width of the mark at a fill's end, in UI units, of which the panel's are twice as large on screen. */
+const REST_MARK = 1.5;
+const PANEL_MARK = 0.8;
+/** How much larger a finger's bar writes its numbers. */
+const LARGE_LABEL = 1.18;
+/** How strongly a point just spent glows on there. */
+const EMBERS = 0.55;
 
-/** One resource as a pill bar: dark track with tick marks, a fill in the resource's colour and "x / y". */
+/**
+ * One resource as a bar: a slim pill over the map at rest, and on the panel of a hovered or selected token
+ * the same one, larger, with "x / y" in it. A whole maximum of a few points is divided into them, spent ones too.
+ * A `thin` one stays over the map.
+ */
 export class ResourceBarView {
   readonly view = new Container();
+  private readonly rim = new Graphics();
   private readonly track = new Graphics();
-  private readonly fill: AnimatedBarFill;
-  private readonly label = new ResourceBarLabel();
-  private color = 0xffffff;
-  /** Top the track was last drawn at; the track is static, so it is only redrawn when it moves. */
-  private drawnTop: number | null = null;
-  /** Whether the track was drawn with square corners: it is drawn again when they turn. */
-  private drawnSquare = false;
+  private readonly fill: GaugeFill;
+  private readonly divisions = new Graphics();
+  private readonly label = new BarNumbers();
+  private rest: PartBox;
+  private well: PartBox;
+  /** The bar as it stands now, rim included. */
+  private outline: PartBox;
+  private panel = 0;
+  private large = 0;
+  private points = 1;
+  /** 0 to 1: how much of the bar is filled. */
+  private share = 0;
+  private color = 0;
+  /** What the still parts were last drawn for. */
+  private drawn = '';
 
-  constructor(ticker: Ticker | null) {
-    this.fill = new AnimatedBarFill(() => this.color, ticker);
-    this.label.alpha = 0;
-    this.view.addChild(this.track, this.fill.view, this.label);
+  constructor(ticker: Ticker | null, private readonly thin = false) {
+    this.rest = restingRim(WIDTH, thin);
+    this.outline = this.rest;
+    this.well = wellOf(this.rest);
+    this.fill = new GaugeFill((g, from, to, color, alpha, thickness = 1) => {
+      const { x, y, width, height } = this.well;
+      drawFlat(g, { x, y: y + (height * (1 - thickness)) / 2, width, height: height * thickness }, color, { alpha, from: from * width, to: to * width });
+    }, (g, from, to, color, alpha) => this.drawShells(g, from, to, this.panel > 0.5 ? color : gaugeShellInk(color), alpha), ticker, (beat) => this.label.setBeat(beat));
+    this.fill.markWidth = REST_MARK / this.well.width;
+    this.placeLabel();
+    this.view.addChild(this.rim, this.track, this.fill.view, this.divisions, this.label);
   }
 
-  /** Shows `resource` with the bar's top edge at `top`; returns the height it takes. */
-  update({ definition, value }: VisibleResource, top: number, animate: boolean): number {
-    const { width, height } = barDimensions.token;
-    this.color = colorNumber(resourceColor(definition, value));
-    const inner = { x: -width / 2 + BORDER / 2, y: top + BORDER / 2, width: width - BORDER, height: height - BORDER };
-    const square = squareCorners();
-    if (this.drawnTop !== top || this.drawnSquare !== square) {
-      this.drawnTop = top;
-      this.drawnSquare = square;
-      this.drawTrack(top, inner);
-    }
-    // A static value fills its bar: there is no share of it to show
-    const fixed = definition.direction === 'static';
-    this.fill.set(fixed ? 1 : value.max > 0 ? value.current / value.max : 0, {
-      x: inner.x + FILL_INSET,
-      y: inner.y + FILL_INSET,
-      width: inner.width - FILL_INSET * 2,
-      height: inner.height - FILL_INSET * 2,
-    }, animate);
-    if (fixed) this.label.setFixed(value.max);
+  /** Shows `resource`; `animate` moves the gauge there from what it shows. */
+  update(resource: VisibleResource, animate: boolean): void {
+    const { definition, value } = resource;
+    const reading = barReading(resource);
+    this.points = reading.points ? value.max : 1;
+    this.color = reading.color;
+    this.share = reading.share;
+    this.drawStill();
+    this.placeLabel();
+    this.fill.set(reading, animate);
+    if (definition.direction === 'static') this.label.setFixed(value.max);
     else this.label.setValue(value);
-    this.label.position.set(0, top + height / 2);
-    return height;
   }
 
-  get textAlpha(): number {
-    return this.label.alpha;
-  }
-
-  setTextAlpha(alpha: number): void {
-    this.label.alpha = alpha;
+  /** Puts the bar's top edge at `top`, `panel` of the way (0 to 1) from a bar over the map, `restWidth` wide, to that on the panel, `large` of the way to a finger's. */
+  place(top: number, panel: number, restWidth: number, large: number): void {
+    this.view.position.y = top;
+    const rim = restingRim(restWidth, this.thin);
+    if (panel === this.panel && large === this.large && rim.width === this.rest.width) return;
+    this.panel = panel;
+    this.large = large;
+    this.rest = rim;
+    const open = panelRim(large);
+    const between = (key: keyof PartBox): number => mix(rim[key], open[key], panel);
+    this.outline = { x: between('x'), y: between('y'), width: between('width'), height: between('height') };
+    this.well = wellOf(this.outline);
+    this.fill.markWidth = mix(REST_MARK, PANEL_MARK, panel) / this.well.width;
+    this.fill.numbered = panel;
+    this.placeLabel();
+    this.drawStill();
+    this.fill.repaint();
   }
 
   setResolution(resolution: number): void {
@@ -85,19 +115,37 @@ export class ResourceBarView {
     destroyTree(this.view);
   }
 
-  private drawTrack(top: number, inner: { x: number; y: number; width: number; height: number }): void {
-    const { width, height } = barDimensions.token;
-    this.track.clear()
-      .roundRect(-width / 2, top, width, height, uiCorner(height / 2))
-      .stroke({ width: BORDER, color: BAR_LOOK.borderColor, alpha: 1 })
-      .roundRect(inner.x, inner.y, inner.width, inner.height, uiCorner(inner.height / 2))
-      .fill({ color: BAR_LOOK.trackColor, alpha: 1 });
-    const tick = inner.width / 10;
-    for (let i = 1; i < 10; i++) {
-      this.track
-        .moveTo(inner.x + tick * i, inner.y + 1)
-        .lineTo(inner.x + tick * i, inner.y + inner.height - 1)
-        .stroke({ width: 0.5, color: BAR_LOOK.tickColor, alpha: BAR_LOOK.tickAlpha });
+  private placeLabel(): void {
+    this.label.place(this.well, mix(1, LARGE_LABEL, this.large), this.panel, this.share, carriesWhite(this.color) ? this.color : null);
+  }
+
+  private drawStill(): void {
+    const { face, border } = canvasSurfaceColors();
+    const groove = canvasGrooveColor(true);
+    const key = `${this.panel}|${this.large}|${this.rest.width}|${this.rest.height}|${this.points}|${squareCorners()}|${face}|${border}|${groove}`;
+    if (key === this.drawn) return;
+    this.drawn = key;
+    const { well } = this;
+    this.rim.clear();
+    drawRaised(this.rim, this.outline);
+    this.track.clear();
+    drawFlat(this.track, well, groove);
+    this.divisions.clear();
+    const step = well.width / this.points;
+    for (let i = 1; i < this.points; i++) this.divisions.rect(well.x + step * i - GAUGE_LOOK.division / 2, well.y, GAUGE_LOOK.division, well.height).fill(face);
+  }
+
+  /** The points between two shares, just spent: empty shells, or on the panel, under the numbers, what glows on of them. */
+  private drawShells(g: Graphics, from: number, to: number, color: number, alpha: number): void {
+    const { well, points } = this;
+    if (this.panel > 0.5) {
+      drawFlat(g, well, color, { alpha: alpha * EMBERS, from: from * well.width, to: to * well.width });
+      return;
+    }
+    const step = well.width / points;
+    for (let i = Math.round(from * points); i < Math.round(to * points); i++) {
+      const inset = GAUGE_LOOK.division / 2 + 0.3;
+      g.rect(well.x + step * i + inset, well.y + 0.3, step - 2 * inset, well.height - 0.6).stroke({ width: 0.6, color, alpha });
     }
   }
 }
