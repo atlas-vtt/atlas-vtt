@@ -64,23 +64,10 @@ export interface PlayerList {
   readonly writes?: readonly ListedWrite[];
 }
 
-/** What a page at the table is told as its player's list goes from `was` to `rev`: writes added, places that went, and what became of others. A page that holds another `rev` than `was` reads the list. */
-export interface ListChange {
-  readonly was: number;
-  readonly rev: number;
-  readonly added?: readonly ListedWrite[];
-  readonly dropped?: readonly number[];
-  readonly settled?: readonly SettledPlace[];
-}
-
-export interface SettledPlace extends Pick<ListedWrite, 'seq' | 'told'> {
-  readonly state: WriteState;
-}
-
 /** A write as the GM's Atlas is handed it. */
 export type HandedWrite = Pick<ListedWrite, 'seq' | 'edit' | 'needs'>;
 
-/** Writes the GM's Atlas is handed as they went in. `after`: the last place given before them; one that does not know that place collects instead. */
+/** Writes the GM's Atlas is handed as they went in, never while an earlier one is still `open`. `after`: the last place given before them; one that does not know that place collects instead. */
 export interface PushedWrites {
   readonly player: string;
   readonly after: number;
@@ -91,8 +78,8 @@ export interface PushedWrites {
 export type WaitingFrame =
   /** To the GM: writes, handed out as they went in; without `pushed`, there is something to collect. */
   | { readonly v: 1; readonly t: 'waiting-writes'; readonly pushed?: PushedWrites }
-  /** To the player's own page, before the GM hears of it: their list changed; without `change`, it is to be read. */
-  | { readonly v: 1; readonly t: 'waiting-list'; readonly change?: ListChange };
+  /** To the player's own page: their list changed and is to be read. */
+  | { readonly v: 1; readonly t: 'waiting-list' };
 
 const OUTCOMES: readonly unknown[] = ['taken', 'refused', 'both'];
 const STATES: readonly unknown[] = ['open', 'handed', ...OUTCOMES];
@@ -130,15 +117,11 @@ export function handedWrite(value: unknown): HandedWrite | null {
   return write === null || !isRecord(value) || !isCount(value.seq) ? null : { seq: value.seq, ...write };
 }
 
-function settledPlace(value: unknown): SettledPlace | null {
-  if (!isRecord(value) || !isCount(value.seq) || !STATES.includes(value.state)) return null;
-  const told = value.told === undefined ? undefined : stampName(value.told);
-  return told === null ? null : { seq: value.seq, state: value.state as WriteState, ...(told !== undefined && { told }) };
-}
-
 function listedWrite(value: unknown): ListedWrite | null {
-  const [write, place] = [newWrite(value), settledPlace(value)];
-  return write === null || place === null ? null : { ...write, ...place };
+  const write = newWrite(value);
+  if (write === null || !isRecord(value) || !isCount(value.seq) || !STATES.includes(value.state)) return null;
+  const told = value.told === undefined ? undefined : stampName(value.told);
+  return told === null ? null : { ...write, seq: value.seq, state: value.state as WriteState, ...(told !== undefined && { told }) };
 }
 
 const rises = (places: readonly { readonly seq: number }[]): boolean => places.every(({ seq }, at) => at === 0 || seq > (places[at - 1]?.seq ?? 0));
@@ -156,24 +139,15 @@ export function parsePlayerList(value: unknown): PlayerList | null {
   return writes === null ? null : { rev: value.rev, savedAt: value.savedAt, floor: parseTakenWrites(value.floor), ...(writes !== undefined && { writes }) };
 }
 
-function listChange(value: unknown): ListChange | null {
-  if (!isRecord(value) || !isCount(value.was) || !isCount(value.rev)) return null;
-  const [added, dropped, settled] = [inOrder(value.added ?? [], listedWrite), listOf(value.dropped ?? [], count), listOf(value.settled ?? [], settledPlace)];
-  return added === null || dropped === null || settled === null ? null : { was: value.was, rev: value.rev, added, dropped, settled };
-}
-
 function pushedWrites(value: unknown): PushedWrites | null {
   if (!isRecord(value) || !isPlayer(value.player) || !isCount(value.after)) return null;
   const writes = inOrder(value.writes, handedWrite);
   return writes === null ? null : { player: value.player, after: value.after, writes };
 }
 
-/** Such a frame as read: one whose writes or change do not read says only that there is something to collect, or to read. */
+/** Such a frame as read: one whose writes do not read says only that there is something to collect. */
 export function waitingFrame(t: WaitingFrame['t'], value: Readonly<Record<string, unknown>>): WaitingFrame {
-  if (t === 'waiting-writes') {
-    const pushed = pushedWrites(value.pushed);
-    return { v: 1, t, ...(pushed !== null && { pushed }) };
-  }
-  const change = listChange(value.change);
-  return { v: 1, t, ...(change !== null && { change }) };
+  if (t === 'waiting-list') return { v: 1, t };
+  const pushed = pushedWrites(value.pushed);
+  return { v: 1, t, ...(pushed !== null && { pushed }) };
 }

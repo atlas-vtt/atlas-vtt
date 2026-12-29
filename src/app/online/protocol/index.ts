@@ -56,7 +56,7 @@ export * from './rules.ts';
 export * from './savedBook.ts';
 export {
   holdsWrite, MAX_PUSHED_BYTES, MAX_WAITING_BYTES, MAX_WAITING_WRITES, parsePlayerList, WAITING_EDITS_GM_LEVEL,
-  type HandedWrite, type ListChange, type ListedWrite, type NewWrite, type PlayerList, type PushedWrites, type SettledPlace, type StampedEdit, type StampName, type WaitingFrame, type WriteState,
+  type HandedWrite, type ListedWrite, type NewWrite, type PlayerList, type PushedWrites, type StampedEdit, type StampName, type WaitingFrame, type WriteState,
 } from './waitingList.ts';
 export * from './waitingRequests.ts';
 export * from './seat.ts';

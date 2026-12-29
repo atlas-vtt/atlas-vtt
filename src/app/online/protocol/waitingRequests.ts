@@ -15,7 +15,7 @@ export interface ReadListRequest {
  * The body of `POST /api/tables/<code>/waiting/put`: one batch of a browser, taken whole or not at all. `by`, `b`:
  * the browser and its batches' count, by which one that comes again is answered and not done twice. `drop`: places of
  * writes that go, `open` or failed; only of the list at `rev`. 409 with the `PlayerList` of now, nothing done and `b`
- * free again: for another `rev` where one is named, and where a write needs one that failed or is not there.
+ * free again: for another `rev` where one is named, and where a write needs one that failed or is not there; one of the same batch before it counts as there.
  */
 export interface PutWritesRequest {
   readonly key: string;

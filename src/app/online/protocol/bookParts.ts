@@ -3,6 +3,7 @@ import { drawingsField, type BookMapDrawings } from './bookDrawings.ts';
 import { isMapId, parseMapOrder, parseMapSigns, parseNestedMaps, rootEntrances, type BookMapOrder, type BookNestedMap, type MapEntrance, type MapLock, type MapSign } from './bookLevels.ts';
 import { MAX_BOOK_QUESTS, MAX_MAP_TITLE, parseBookQuest, type BookQuest } from './bookMap.ts';
 import { locksField } from './bookPlaces.ts';
+import { isWriter } from './bookTaken.ts';
 import { bookLine } from './bookText.ts';
 import { veilField, type BookMapVeil } from './bookVeil.ts';
 import { isRecord } from './shape.ts';
@@ -46,7 +47,9 @@ export type BookPartMessage =
  * a map's veil over it (`BookMapVeil`); a GM that knows the word hands it the maps whose players' view
  * hides anything with their veils, and no such map to any other page. `bag`: it reads its character's
  * bag alone (`book-bag`); any other page gets its whole book when the bag changed by another hand.
- * `shared`: it reads what the other players share (`book-shared`), which no other page is sent.
+ * `shared`: it reads what the other players share (`book-shared`), which no other page is sent. `list`:
+ * the name its browser writes by in the player's list (`waitingList.ts`): it knows those writes and lays
+ * them over its book itself; after one of another name, and for a page that names none, its whole book follows.
  */
 export interface PlayerBookParts {
   readonly t: 'book-parts';
@@ -54,10 +57,11 @@ export interface PlayerBookParts {
   readonly fog?: true;
   readonly bag?: true;
   readonly shared?: true;
+  readonly list?: string;
 }
 
 /** A page's word that it reads its book in parts, as the GM reads it. */
-export const parseBookParts = (value: Record<string, unknown>): PlayerBookParts => ({ t: 'book-parts', ...(value.tiles === true && { tiles: true }), ...(value.fog === true && { fog: true }), ...(value.bag === true && { bag: true }), ...(value.shared === true && { shared: true }) });
+export const parseBookParts = (value: Record<string, unknown>): PlayerBookParts => ({ t: 'book-parts', ...(value.tiles === true && { tiles: true }), ...(value.fog === true && { fog: true }), ...(value.bag === true && { bag: true }), ...(value.shared === true && { shared: true }), ...(isWriter(value.list) && { list: value.list }) });
 
 /**
  * A page tells the GM whether its book covers the map now (sent when that changes, and on every
