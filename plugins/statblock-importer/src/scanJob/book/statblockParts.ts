@@ -1,4 +1,3 @@
-import type { Rect } from '../../geometry/rect';
 import type { Crop, DraftStatblock } from './bookDraft';
 import { boxesOf } from './ground';
 
@@ -29,8 +28,4 @@ export function numbered(parts: readonly Crop[]): NumberedPart[] {
 /** Every part of `statblocks` on `page`. */
 export function partsOn(statblocks: readonly DraftStatblock[], page: number): StatblockPart[] {
   return statblocks.flatMap((statblock) => numbered(boxesOf(statblock).parts).flatMap((part, at) => (part.page === page ? [{ ...part, statblock, main: at === 0, at }] : [])));
-}
-
-export function sameRect(a: Rect, b: Rect): boolean {
-  return a.every((side, at) => side === b[at]);
 }

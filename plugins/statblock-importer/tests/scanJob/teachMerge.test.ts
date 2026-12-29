@@ -3,7 +3,8 @@ import type { Rect } from '../../src/geometry/rect';
 import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftFile, parseDraft } from '../../src/scanJob/book/draftParse';
 import { draftReducer, type DraftAction } from '../../src/scanJob/book/draftReducer';
-import { boxedAnew, newId, workOf } from '../../src/scanJob/book/ownWork';
+import { framedBy, type Place } from '../../src/scanJob/book/ground';
+import { newId, workOf } from '../../src/scanJob/book/ownWork';
 import { parseDoubt } from '../../src/scanJob/doubtKind';
 import type { ReadStatblock, StatblockFields } from '../../src/scanJob/scanJobTypes';
 import { bookPdf } from './scanFixtures';
@@ -70,6 +71,13 @@ describe('a book read again through what the user taught', () => {
     expect(back.statblocks).toEqual(accepted.statblocks);
   });
 
+  it('shows of a statblock that is back in its frame before the reading no place of what was read in the other', () => {
+    const before = bookWith([read('statblock-0', 2, LEFT, { name: 'Moss Lurker', hp: 4 })]);
+    const drawn = applied(before, { type: 'box', id: 'statblock-0', frame: { parts: [{ page: 2, rect: [40, 20, 290, 400] }] } }, teach([read('x', 2, [40, 20, 290, 400], { name: 'Bog Imp' }, [], { of: 'statblock-0', regions: { name: [[42, 22, 90, 36]] } })]));
+    const back = draftReducer(drawn, { type: 'restore', work: workOf(before, 'statblock-0'), again: true });
+    expect([back.statblocks[0]?.rect, back.statblocks[0]?.regions]).toEqual([LEFT, undefined]);
+  });
+
   it('adds a statblock it finds anew, not ticked, under an id no statblock or import record has', () => {
     const before: BookDraft = { ...bookWith([read('statblock-0', 2, LEFT, { name: 'Moss Lurker' })]), saved: [{ of: { kind: 'note', id: 'at-3-320-60' }, path: 'Bestiary/Old.md', written: 'w', made: 'm' }] };
     const after = draftReducer(before, teach([read('a', 2, LEFT, { name: 'Moss Lurker' }), read('b', 2, RIGHT, { name: 'Reed Witch' }, [], { templateId: 'builtin:cairn-creature' })]));
@@ -131,7 +139,7 @@ describe('a book read again through what the user taught', () => {
 
   it('keeps the value a user confirmed while a new reading reads it otherwise, a confirmed empty value empty, and carries each statblock\'s kind into the draft file', () => {
     const before = bookWith([read('a', 2, LEFT, { name: 'Goblin', speed: '30 ft.' }), read('b', 4, LEFT, { name: 'Ogre', speed: '40 ft.' })]);
-    const pins = [{ statblock: { parts: [{ page: 2, rect: [41, 61, 291, 401] as Rect }] }, key: 'speed' }, { statblock: { parts: [{ page: 4, rect: LEFT }] }, key: 'armor' }];
+    const pins = [{ statblock: { id: 'a', parts: [{ page: 2, rect: [41, 61, 291, 401] as Rect }] }, key: 'speed' }, { statblock: { id: 'b', parts: [{ page: 4, rect: LEFT }] }, key: 'armor' }];
     const reading = [read('x', 2, LEFT, { name: 'Goblin', speed: '30 ft., climb 30 ft.' }, [], { kind: 'creature' }), read('y', 4, LEFT, { name: 'Ogre', speed: '40 ft., swim 10 ft.', armor: 11 }, [], { kind: 'creature' })];
     const after = draftReducer(before, { type: 'teach', statblocks: reading, template: null, pins });
     expect(after.statblocks.map((statblock) => [statblock.fields.speed, statblock.fields.armor, statblock.kind])).toEqual([['30 ft.', undefined, 'creature'], ['40 ft., swim 10 ft.', undefined, 'creature']]);
@@ -237,8 +245,8 @@ describe('a book read again through what the user taught', () => {
 
 describe('a box the user draws', () => {
   const boxAt = (draft: BookDraft, rect: Rect, firstLine: Rect | null = null): BookDraft => {
-    const start = { page: 2, rect, name: firstLine };
-    return draftReducer(draft, { type: 'box', id: boxedAnew(draft, start)?.id ?? newId(draft, start), frame: { parts: [{ page: 2, rect }] } });
+    const frame: Place = { parts: [{ page: 2, rect }], ...(firstLine ? { name: firstLine } : {}) };
+    return draftReducer(draft, { type: 'box', id: framedBy(draft.statblocks, frame)?.id ?? newId(draft, frame), frame });
   };
   const seen = (draft: BookDraft): unknown => draft.statblocks.map((statblock) => [statblock.id, statblock.rect, statblock.fields.hp]);
 
@@ -257,6 +265,17 @@ describe('a box the user draws', () => {
     const before = applied(bookWith([read('statblock-0', 2, [40, 140, 290, 400], { name: 'Moss Lurker', hp: 4 }, [], { regions: { name: [name] } })]), { type: 'setField', id: 'statblock-0', key: 'hp', value: 9 });
     expect(seen(boxAt(before, [36, 60, 294, 410], [42, 143, 200, 155]))).toEqual([['statblock-0', [36, 60, 294, 410], 9]]);
     expect(seen(boxAt(before, [36, 122, 294, 410], [42, 126, 200, 138]))).toEqual([['at-3-36-122', [36, 122, 294, 410], undefined], ['statblock-0', [40, 140, 290, 400], 9]]);
+  });
+
+  it('is one of its own where it starts a few points over a statblock worked on, at another name', () => {
+    const before = applied(bookWith([read('statblock-0', 2, [50, 100, 200, 200], { name: 'Moss Lurker', hp: 4 }, [], { regions: { name: [[54, 102, 130, 112]] } })]), { type: 'setField', id: 'statblock-0', key: 'hp', value: 9 });
+    expect(seen(boxAt(before, [50, 89, 200, 180], [54, 90, 140, 99]))).toEqual([['at-3-50-89', [50, 89, 200, 180], undefined], ['statblock-0', [50, 100, 200, 200], 9]]);
+  });
+
+  it('frames anew, where the page has no words, the statblock that starts in it right under its top, and none that starts above it', () => {
+    const before = applied(bookWith([read('statblock-0', 2, [50, 100, 200, 150], { name: 'Moss Lurker', hp: 4 })]), { type: 'setField', id: 'statblock-0', key: 'hp', value: 9 });
+    expect(seen(boxAt(before, [46, 70, 210, 160]))).toEqual([['statblock-0', [46, 70, 210, 160], 9]]);
+    expect(seen(boxAt(before, [50, 155, 200, 260]))).toEqual([['statblock-0', [50, 100, 200, 150], 9], ['at-3-50-155', [50, 155, 200, 260], undefined]]);
   });
 
   it('takes the place of what was found in it and nobody worked on, and leaves one that starts above it', () => {

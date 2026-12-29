@@ -17,6 +17,8 @@ export interface BoxPart {
 
 /** A statblock as boxes in reading order: more than one where it goes on in the next column or on the next page. */
 export interface BoxedStatblock {
+  /** The draft's statblock it is the frame of, whatever becomes of that one's frame; absent where nothing drawn or shown stands behind it. */
+  readonly id?: string;
   readonly parts: readonly BoxPart[];
 }
 
@@ -25,6 +27,8 @@ export interface Candidate extends BoxedStatblock {
   readonly certainty: number;
   /** The box the user drew it by, as an index into the boxes: taking that box back takes this statblock back. */
   readonly box?: number;
+  /** The box is another statblock's, which starts it: this one stands in it beside that one. */
+  readonly beside?: true;
 }
 
 /**

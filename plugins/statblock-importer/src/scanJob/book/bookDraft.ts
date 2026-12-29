@@ -6,7 +6,8 @@ import type { CreateMode } from '../../extract/extractionState';
 import type { FieldRegions } from '../fieldRegions';
 import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
 import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
-import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
+import { placeOf, type Place } from './ground';
+import { newId } from './ownWork';
 
 export type { DraftPdf };
 
@@ -69,6 +70,8 @@ export interface DraftStatblock {
   readonly unticked?: true;
   /** The user framed it, or framed it anew: its box, frame and further parts are theirs, whatever a reading frames there. */
   readonly boxed?: true;
+  /** Its frame was drawn or moved and nothing was read in it since: what is read next fits the frame to the statblock in it, and nothing after that does. */
+  readonly drawn?: true;
   /** The user set a value of it: a reading that no longer finds it leaves it. */
   readonly worked?: true;
   readonly art: DraftArt | null;
@@ -186,8 +189,8 @@ export interface BookDraft extends SavedRecord {
   readonly collectionId: string | null;
   /** In the order of the book. */
   readonly statblocks: readonly DraftStatblock[];
-  /** The frames of the statblocks the user removed, which no reading brings back; absent where none is. */
-  readonly removed?: readonly BoxedStatblock[];
+  /** Where the statblocks the user removed stood, which no reading brings back; absent where none is. */
+  readonly removed?: readonly Place[];
   readonly tokens: readonly DraftToken[];
   readonly saveScope: SaveScope;
   /** What the last save that wrote everything was made from (`savedContent`); `null` before one. */
@@ -211,13 +214,16 @@ export function readPlaces({ regions, regionsBeyond, tokenSources }: Pick<ReadSt
 
 /** A new draft of what was read: no statblock ticked, as the user chose none yet, no art, no tokens. */
 export function draftOf(pdf: DraftPdf, statblocks: readonly ReadStatblock[], choice: DraftChoice, schema: BookSchema | null = null): BookDraft {
+  const ids: string[] = [];
+  // A Book read by its own print is read again and again: a creature found anew has the id it had here.
+  if (schema) for (const statblock of statblocks) ids.push(newId({ statblocks: [], saved: [], library: [] }, placeOf(statblock), ids));
   return {
     version: 1,
     pdf,
     ...choice,
     collectionId: null,
-    statblocks: statblocks.map((statblock) => ({
-      id: statblock.id,
+    statblocks: statblocks.map((statblock, at) => ({
+      id: ids[at] ?? statblock.id,
       page: statblock.page,
       rect: statblock.rect,
       ...(statblock.continuation ? { continuation: statblock.continuation } : {}),

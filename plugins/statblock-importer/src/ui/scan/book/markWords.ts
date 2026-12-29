@@ -1,5 +1,6 @@
 import { containsPoint, rectCentre, unionAll, type Rect } from '../../../geometry/rect';
-import type { PrintedPlace, SchemaCorrection } from '../../../bookSchema/schemaTypes';
+import type { PrintedPlace } from '../../../bookSchema/schemaTypes';
+import type { Said } from '../../../ownSchema/bookCorrection';
 import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
 import { boxesOf } from '../../../scanJob/book/ground';
 import { placesAt } from '../../../scanJob/fieldRegions';
@@ -83,7 +84,7 @@ export const placeOf = (words: readonly PageWord[], page: number): PrintedPlace 
 export const textOfWords = (words: readonly PageWord[]): string => words.map((word) => word.text).join(' ').replace(/\s*:$/, '');
 
 /** What the user says of the mark: a value goes with its label, as it stands on the page or as typed. */
-export function correctionFor(kind: MarkKind, mark: Mark, words: LabelledWords, label: string): SchemaCorrection {
+export function correctionFor(kind: MarkKind, mark: Mark, words: LabelledWords, label: string): Said {
   if (kind !== 'value') return { kind, at: { page: mark.page, rects: mark.rects } };
   const printed = words.label.length > 0 && label.trim() === textOfWords(words.label);
   return { kind, at: placeOf(words.value, mark.page), label: printed ? placeOf(words.label, mark.page) : label.trim() };

@@ -202,8 +202,8 @@ describe('a draft of a book', () => {
   });
 
   it('gives a new statblock an id by where it starts, which no other and no record of an import has', () => {
-    const at = { page: 7, rect: [40.4, 10, 300, 60] } as const;
-    const once = apply(book(), { type: 'box', id: newId(book(), at), frame: { parts: [at] } });
+    const at = { parts: [{ page: 7, rect: [40.4, 10, 300, 60] }] } as const;
+    const once = apply(book(), { type: 'box', id: newId(book(), at), frame: at });
     expect(once.statblocks.map((statblock) => statblock.id)).toContain('at-8-40-10');
     expect(newId(once, at)).toBe('at-8-40-10-2');
     const recorded: BookDraft = { ...book(), saved: [{ of: { kind: 'note', id: 'at-8-40-10' }, path: 'Deep Dwellers/Gnoll.md', written: 'w', made: 'm' }] };

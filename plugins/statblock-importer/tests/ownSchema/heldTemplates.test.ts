@@ -42,6 +42,7 @@ describe('a book read again with more of its statblocks', () => {
   const values = hound?.fields ?? {};
   const lair = Object.keys(values).find((key) => values[key] === '3 caves') ?? '';
   const id = hound?.templateId ?? '';
+  const own = opened(alone).statblocks[0]?.id ?? '';
 
   it('drops a line of its own that only one of them prints, where nothing was written with it', () => {
     const draft = readAgain(opened(alone), read(5, alone));
@@ -49,7 +50,7 @@ describe('a book read again with more of its statblocks', () => {
   });
 
   it('keeps a field and a block, in its place, for every value a note already written holds', () => {
-    const written = { of: { kind: 'note', id: 'statblock-0' }, path: 'Bestiary/Marsh Hound.md', written: 'w', made: 'm', base: baseProperties(values, 'Marsh Hound', id) } as const;
+    const written = { of: { kind: 'note', id: own }, path: 'Bestiary/Marsh Hound.md', written: 'w', made: 'm', base: baseProperties(values, 'Marsh Hound', id) } as const;
     const template = templateOf(readAgain({ ...opened(alone), saved: [written] }, read(5, alone)), id);
     expect(undrawn(template, Object.keys(values))).toEqual([]);
     const order = (template?.layout.blocks ?? []).flatMap((block) => fieldsShownBy(block));
@@ -57,7 +58,7 @@ describe('a book read again with more of its statblocks', () => {
   });
 
   it('shows a value the user typed under a key the book has no line for any more', () => {
-    const typed = draftReducer(opened(alone), { type: 'setField', id: 'statblock-0', key: lair, value: '4 caves' });
+    const typed = draftReducer(opened(alone), { type: 'setField', id: own, key: lair, value: '4 caves' });
     const draft = readAgain(typed, read(5, alone));
     const [first] = draft.statblocks;
     expect(first?.fields[lair]).toBe('4 caves');

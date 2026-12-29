@@ -1,9 +1,9 @@
 import type { StoreApi } from 'zustand/vanilla';
+import type { StatblockTemplate } from '../atlasModel/statblocks/model/templateTypes';
 import type { ExtractionState } from '../extract/extractionState';
 import type { BookCorrection } from '../ownSchema/bookCorrection';
 import type { BookDraft } from '../scanJob/book/bookDraft';
 import { draftReducer, type DraftAction } from '../scanJob/book/draftReducer';
-import { statblockAt } from '../scanJob/book/ground';
 import { withWork, workOf, type DraftWork } from '../scanJob/book/ownWork';
 import type { ScanBook } from '../scanJob/book/ScanBook';
 import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
@@ -32,6 +32,8 @@ export interface Step {
   readonly place: StepPlace | null;
   readonly work: DraftWork;
   readonly teaching: BookTeaching;
+  /** The templates of the Book as they were then: the lines its values were typed on. */
+  readonly sheets: readonly StatblockTemplate[];
 }
 
 export interface BookHistoryDeps {
@@ -110,7 +112,7 @@ export class BookHistory {
   /** What the user did up to now, for a step about `place`; `null` where it is not known what is taught. */
   private now(place: StepPlace | null, draft: BookDraft | null = this.deps.store.getState().draft): Step | null {
     const teaching = this.taught();
-    return draft && teaching && { place, work: workOf(draft, place?.statblockId), teaching };
+    return draft && teaching && { place, work: workOf(draft, place?.statblockId), teaching, sheets: draft.schema?.templates ?? [] };
   }
 
   /** Remembers what the user did up to now, before a change. */
@@ -126,10 +128,12 @@ export class BookHistory {
     for (let step = from.pop(); step; step = from.pop()) {
       const now = this.now(step.place);
       if (!now) return null;
-      const again = step.teaching !== now.teaching;
+      // Only a reading brings back what was read of a statblock that is gone, or fits a frame that was just drawn.
+      const there = new Set(this.deps.store.getState().draft?.statblocks.map(({ id }) => id));
+      const again = step.teaching !== now.teaching || step.work.statblocks.some(({ id, drawn }) => drawn || !there.has(id));
       if (!again && JSON.stringify(step.work) === JSON.stringify(now.work)) continue;
       to.push(now);
-      this.deps.book().edit({ type: 'restore', work: step.work, again });
+      this.deps.book().edit({ type: 'restore', work: step.work, again, sheets: step.sheets });
       if (!this.deps.teaches()) this.deps.book().readAgain();
       if (again) this.deps.teacher()?.restore(step.teaching);
       return step;
@@ -144,11 +148,10 @@ export class BookHistory {
   }
 }
 
-/** Where the statblock framed as `about` stands, and which of the Draft's it is. */
-export function framePlace(draft: BookDraft | null, about: BoxedStatblock | null): StepPlace | null {
+/** Where the statblock framed as `about` stands, and which it is. */
+export function framePlace(about: BoxedStatblock | null): StepPlace | null {
   const page = about?.parts[0]?.page;
-  if (!about || page === undefined) return null;
-  return { page, statblockId: statblockAt(draft?.statblocks ?? [], about)?.id ?? null };
+  return page === undefined ? null : { page, statblockId: about?.id ?? null };
 }
 
 /** The statblock or token an action is about; `null` for one about none or many. */

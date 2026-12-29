@@ -1,8 +1,8 @@
 import { isPlainRecord } from '../atlasModel/statblocks/values/fieldValueOf';
-import type { PrintedPlace, SchemaCorrection } from '../bookSchema/schemaTypes';
+import type { PrintedPlace } from '../bookSchema/schemaTypes';
 import { isNumber, listOf, rectOf } from '../store/fileParse';
 import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
-import type { BookCorrection } from './bookCorrection';
+import type { BookCorrection, Said } from './bookCorrection';
 import { TOKEN_FIELDS } from './tokenFields';
 
 /** A correction read back from the teaching's file as untrusted data; `null` for anything else. */
@@ -13,7 +13,7 @@ function placeOf(value: unknown): PrintedPlace | null {
   return rects && rects.length > 0 ? { page: value.page, rects } : null;
 }
 
-function correctionOf(value: unknown): SchemaCorrection | null {
+function correctionOf(value: unknown): Said | null {
   if (!isPlainRecord(value)) return null;
   const at = placeOf(value.at);
   switch (value.kind) {

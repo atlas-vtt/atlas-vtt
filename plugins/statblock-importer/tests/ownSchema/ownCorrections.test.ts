@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { PrintedPlace, SchemaCorrection } from '../../src/bookSchema/schemaTypes';
+import type { PrintedPlace } from '../../src/bookSchema/schemaTypes';
+import type { Said } from '../../src/ownSchema/bookCorrection';
 import type { DraftStatblock } from '../../src/scanJob/book/bookDraft';
 import { boxesOf } from '../../src/scanJob/book/ground';
 import { regionOf } from '../../src/scanJob/fieldRegions';
@@ -36,7 +37,7 @@ function placeOf(statblock: DraftStatblock, key: string, from = 0, to = 1): Prin
 }
 
 /** `correction` said of the statblock, and the book read through it. */
-async function say(own: OwnBook, statblock: DraftStatblock, correction: SchemaCorrection): Promise<void> {
+async function say(own: OwnBook, statblock: DraftStatblock, correction: Said): Promise<void> {
   const { step } = own.extraction.store.getState().teach.state;
   await own.extraction.teacher?.correct({ statblock: boxesOf(statblock), correction });
   await vi.waitFor(() => expect(own.extraction.store.getState().teach.state).toMatchObject({ step: step + 1, phase: { kind: expect.not.stringMatching('reading') as string } }));

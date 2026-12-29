@@ -1,8 +1,7 @@
-import type { FieldValue } from '../../atlasModel/statblocks/model/templateTypes';
+import type { FieldValue, StatblockTemplate } from '../../atlasModel/statblocks/model/templateTypes';
 import type { CreateMode } from '../../extract/extractionState';
-import type { Rect } from '../../geometry/rect';
+import { sameRect, type Rect } from '../../geometry/rect';
 import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
-import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import type { BoxReading } from '../reading/statblockReader';
 import { folderPath } from '../noteNames';
 import { plainDoubt } from '../doubtKind';
@@ -10,16 +9,16 @@ import { seenPdf, type DraftPdf } from '../../book/pdfRecord';
 import { withArt, type BookDraft, type Crop, type DraftArt, type DraftStatblock, type PendingToken, type SavedRecord, type SaveScope } from './bookDraft';
 import { withoutPending, withPending, withPendingBatch } from './pendingTokens';
 import type { Matches } from './existingMatches';
-import { sameValue } from './fieldChanges';
+import { sameValue, withoutKeys } from './fieldChanges';
 import { linkExisting } from './linkExisting';
 import { savedContent } from './saveState';
 import { adoptNotes, movePaths, type VaultNote } from './vaultChanges';
 import { freeId } from './draftOrder';
+import type { Place } from './ground';
 import { withBoxed, withoutStatblock, withWork, workedOn, type DraftWork } from './ownWork';
 import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
 import { withTypedNumbers } from '../../ownSchema/tokenFields';
 import { tokenLabels } from '../../ownSchema/tokenLabels';
-import { sameRect } from './statblockParts';
 import { mergeOwn, mergeTeaching, type Pin } from './teachMerge';
 
 /** Every change to a draft, as one action each; `draftReducer` applies them. */
@@ -47,11 +46,11 @@ export type DraftAction =
   /** The user worked on the statblock where no value of the draft tells it (a fix taught): it is ticked, but where they took its tick away. */
   | { readonly type: 'workedOn'; readonly id: string }
   /** The user framed statblock `id` as `frame`, one there already or a new one (`newId`), as `withBoxed` says. `alone`: its box is read by itself next, and until it is nothing was. */
-  | { readonly type: 'box'; readonly id: string; readonly frame: BoxedStatblock; readonly alone?: boolean }
+  | { readonly type: 'box'; readonly id: string; readonly frame: Place; readonly alone?: boolean }
   /** The user removed the statblock: no reading brings it back. */
   | { readonly type: 'removeStatblock'; readonly id: string }
-  /** What the user did as it stood before what they take back, or after it (`BookHistory`); `again`: the book is read again for it next. */
-  | { readonly type: 'restore'; readonly work: DraftWork; readonly again: boolean }
+  /** What the user did as it stood before what they take back, or after it (`BookHistory`); `again`: the book is read again for it next; `sheets`: the templates it was done on. */
+  | { readonly type: 'restore'; readonly work: DraftWork; readonly again: boolean; readonly sheets?: readonly StatblockTemplate[] }
   /**
    * The book read again through what the user taught: its statblocks in place of the draft's, the user's work kept, and
    * with `adopt` the templates of the game system it was set to (`mergeTeaching`); `template`: the one the reading took for the book;
@@ -131,10 +130,6 @@ function movedToken(draft: BookDraft, id: string, rect: Rect): BookDraft {
   return { ...draft, tokens: draft.tokens.map((each) => (each === token ? { ...token, crop: { page: token.crop.page, rect } } : each)) };
 }
 
-function withoutKey(fields: DraftStatblock['fields'], key: string): DraftStatblock['fields'] {
-  return Object.fromEntries(Object.entries(fields).filter(([own]) => own !== key));
-}
-
 /** The draft with a line in its templates for every number typed for a token, which its statblocks and their notes hold though the Book prints none. */
 function showingNumbers(draft: BookDraft): BookDraft {
   const { schema, statblocks } = draft;
@@ -155,7 +150,7 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
       return withStatblock(draft, action.id, (statblock) => {
         const { key, value } = action;
         if (statblock.fields[key] === value) return statblock;
-        return workedOn({ ...statblock, fields: value === undefined ? withoutKey(statblock.fields, key) : { ...statblock.fields, [key]: value } });
+        return workedOn({ ...statblock, fields: value === undefined ? withoutKeys(statblock.fields, [key]) : { ...statblock.fields, [key]: value } });
       });
     case 'setFields':
       return withStatblock(draft, action.id, (statblock) => {
@@ -174,10 +169,13 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
     case 'resetField':
       return withStatblock(draft, action.id, (statblock) => {
         const read = statblock.read[action.key];
-        return { ...statblock, fields: read === undefined ? withoutKey(statblock.fields, action.key) : { ...statblock.fields, [action.key]: read } };
+        return { ...statblock, fields: read === undefined ? withoutKeys(statblock.fields, [action.key]) : { ...statblock.fields, [action.key]: read } };
       });
     case 'setArt':
-      return withStatblock(draft, action.id, (statblock) => (action.art ? workedOn(withArt(statblock, action.art)) : withArt(statblock, null)));
+      return withStatblock(draft, action.id, (statblock) => {
+        if (JSON.stringify(statblock.art) === JSON.stringify(action.art) && !statblock.artRemovedInVault) return statblock;
+        return action.art ? workedOn(withArt(statblock, action.art)) : withArt(statblock, null);
+      });
     case 'chooseTemplate':
       return withStatblock(draft, action.id, (statblock) => (statblock.templateId === action.templateId ? statblock : { ...statblock, templateId: action.templateId }));
     case 'chooseSystem': {
@@ -193,7 +191,7 @@ function reduced(draft: BookDraft, action: DraftAction): BookDraft {
     case 'removeStatblock':
       return withoutStatblock(draft, action.id);
     case 'restore':
-      return withWork(draft, action.work, action.again);
+      return withWork(draft, action.work, action.again, action.sheets);
     case 'teach':
       return action.schema ? mergeOwn(draft, action.statblocks, action.schema) : mergeTeaching(draft, action.statblocks, action.template, action.adopt, action.pins);
     case 'addToken':

@@ -11,7 +11,7 @@ import type { FieldFix, FixValue } from '../../../textReader/teach/fixes/fixType
 import { typedRead, typedValue } from '../../../textReader/teach/fixes/fixedValues';
 import { useBookWork, useOwnPrint, useTeaches } from '../useExtraction';
 import { useBookView } from './BookContext';
-import { ownActions, type OwnActions } from './ownActions';
+import { inOneStep, ownActions, type OwnActions } from './ownActions';
 import { insideStatblock, withoutLabel, type Pointed } from './pointWords';
 import { templateFields } from './useTemplateFields';
 import type { FollowUp } from './viewerState';
@@ -80,17 +80,13 @@ export function useFixActions(): FixActions {
       if (!teacher) dispatch({ type: 'fixedHere', statblockId: statblock.id, key });
     };
     const typedHere = (statblock: DraftStatblock, key: string, text: string): FieldValue => typedValue(fieldOf(work, statblock, key), text) ?? text;
-    const inOneStep = (statblock: DraftStatblock, run: () => void): void => {
-      if (work.history) work.history.step({ page: statblock.page, statblockId: statblock.id }, run);
-      else run();
-    };
     /** Every answer, by any path, of a value or of every value (`null`): the screen's subject goes with it (`subject.ts`). */
     const answered = (statblock: DraftStatblock, key: string | null): void => dispatch({ type: 'answered', statblockId: statblock.id, key });
     const actions: FixActions = {
       right: (statblock, key) => {
         answered(statblock, key);
         const flags = flagsOn(shownDoubts(statblock), key);
-        inOneStep(statblock, () => {
+        inOneStep(work, statblock, () => {
           void teacher?.fix(fix(statblock, key, { kind: 'right' }));
           if (flags.length > 0) edit({ type: 'acceptDoubts', id: statblock.id, flags });
         });
@@ -110,26 +106,27 @@ export function useFixActions(): FixActions {
           return null;
         }
         answered(statblock, key);
-        inOneStep(statblock, () => {
+        inOneStep(work, statblock, () => {
+          // Taught first: what it changed is told against the values the statblock shows now, those typed too.
+          void teacher.fix(fix(statblock, key, { kind: 'region', words: pointed.words }));
           // A step over the scan reader's reading may not find the statblock: it takes the words as they were pointed at.
           if (work.teachesOverScan) edit({ type: 'setField', id: statblock.id, key, value: typedHere(statblock, key, pointed.text) });
           else {
             edit({ type: 'workedOn', id: statblock.id });
             edit({ type: 'resetField', id: statblock.id, key });
           }
-          void teacher.fix(fix(statblock, key, { kind: 'region', words: pointed.words }));
         });
         return null;
       },
       addPart: (statblock, key, followUp) => {
         answered(statblock, key);
-        if (teacher) work.frames?.addPartWith(statblock.id, followUp.part, key, { kind: 'region', words: followUp.words });
+        if (teacher) work.frames?.addPart(statblock.id, followUp.part, (whole) => void teacher.fix(fix(whole, key, { kind: 'region', words: followUp.words })));
       },
       allRight: (statblock) => {
         answered(statblock, null);
         const keys = templateFields(statblock, work.store.getState().template, work.store.getState().kindTemplates).map((field) => field.key);
         const flags = shownDoubts(statblock).map((doubt) => doubt.flag);
-        inOneStep(statblock, () => {
+        inOneStep(work, statblock, () => {
           void teacher?.fixAll(keys.map((key) => fix(statblock, key, { kind: 'right' })));
           if (flags.length > 0) edit({ type: 'acceptDoubts', id: statblock.id, flags });
         });

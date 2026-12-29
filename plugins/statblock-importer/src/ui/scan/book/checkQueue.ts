@@ -2,7 +2,7 @@ import { isEmptyValue } from '../../../atlasModel/statblocks/values/emptyValue';
 import type { BookDraft, DraftStatblock } from '../../../scanJob/book/bookDraft';
 import { markOf, shownDoubts } from '../../../scanJob/book/doubts';
 import { nextStatblock, type ReadingPlace, type StatblockPlace } from '../../../scanJob/book/nextStatblock';
-import { statblockAt } from '../../../scanJob/book/ground';
+import { framedBy } from '../../../scanJob/book/ground';
 import { askedCandidate, askedValue, type TeachState } from '../../../teach/teachMachine';
 
 /**
@@ -47,7 +47,7 @@ export function askedItem(draft: BookDraft, state: TeachState): CheckItem | null
   const candidate = askedCandidate(state);
   const value = askedValue(state);
   const frame = candidate ?? value?.statblock;
-  const statblock = frame ? statblockAt(draft.statblocks, frame) : null;
+  const statblock = frame ? framedBy(draft.statblocks, frame) : null;
   if (!value) return statblock && candidate ? { statblockId: statblock.id, key: null } : null;
   return stands(statblock, value) ? { statblockId: statblock.id, key: value.key } : null;
 }
@@ -55,7 +55,7 @@ export function askedItem(draft: BookDraft, state: TeachState): CheckItem | null
 /** The values teaching will ask about that nothing was read for, as the draft names them: no mark stands for these, so only teaching knows of them. */
 export function emptyItems(draft: BookDraft, state: TeachState): CheckItem[] {
   return (state.unsure ?? []).flatMap((each) => {
-    const statblock = each.why === 'empty' ? statblockAt(draft.statblocks, each.statblock) : null;
+    const statblock = each.why === 'empty' ? framedBy(draft.statblocks, each.statblock) : null;
     return stands(statblock, each) ? [{ statblockId: statblock.id, key: each.key }] : [];
   });
 }

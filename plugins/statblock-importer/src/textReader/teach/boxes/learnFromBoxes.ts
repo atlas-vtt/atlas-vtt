@@ -89,7 +89,7 @@ function leastSure(candidates: readonly Candidate[]): Candidate | null {
   return candidates.reduce<Candidate | null>((least, candidate) => (!least || candidate.certainty < least.certainty ? candidate : least), null);
 }
 
-function bookOrder(a: BoxedStatblock, b: BoxedStatblock): number {
+export function bookOrder(a: BoxedStatblock, b: BoxedStatblock): number {
   const one = a.parts[0];
   const other = b.parts[0];
   if (!one || !other) return a.parts.length - b.parts.length;

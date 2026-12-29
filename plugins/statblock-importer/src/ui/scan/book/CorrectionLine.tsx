@@ -2,7 +2,6 @@ import React from 'react';
 import { t } from '../../../i18n';
 import type { CorrectionResult } from '../../../ownSchema/correctionResult';
 import { nextStatblock } from '../../../scanJob/book/nextStatblock';
-import { statblockAt } from '../../../scanJob/book/ground';
 import { Button } from '../../common/primitives';
 import { usePageCount } from '../../panel/PanelContext';
 import { useBookWork } from '../useExtraction';
@@ -14,8 +13,7 @@ export function CorrectionLine({ result }: { result: CorrectionResult }): React.
   const draft = useDraft();
   const { viewer, dispatch } = useBookView();
   const pageCount = usePageCount();
-  const own = statblockAt(draft.statblocks, result.correction.statblock)?.id ?? null;
-  const others = result.changed.filter((id) => id !== own);
+  const others = result.changed.filter((id) => id !== result.correction.statblock.id);
   const show = (): void => {
     const next = nextStatblock(draft, viewer, (statblock) => others.includes(statblock.id));
     if (next) dispatch({ type: 'goto', page: next.page, pageCount, show: next.statblockId });

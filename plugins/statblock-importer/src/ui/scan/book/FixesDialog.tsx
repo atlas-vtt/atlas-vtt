@@ -1,10 +1,10 @@
 import React from 'react';
 import { ListChecks, X } from 'lucide-react';
-import type { SchemaCorrection } from '../../../bookSchema/schemaTypes';
 import { t, type MessageKey } from '../../../i18n';
+import type { Said } from '../../../ownSchema/bookCorrection';
 import type { NumberedRole } from '../../../ownSchema/tokenFields';
+import { tokenLabels } from '../../../ownSchema/tokenLabels';
 import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
-import { statblockAt } from '../../../scanJob/book/ground';
 import { statblockName } from '../../../scanJob/scanJobTypes';
 import type { BoxedStatblock } from '../../../textReader/teach/boxes/boxTypes';
 import type { FieldFix } from '../../../textReader/teach/fixes/fixTypes';
@@ -12,7 +12,6 @@ import { Dialog } from '../../common/Dialog';
 import { Button, LabelTooltip } from '../../common/primitives';
 import { useExtraction, useExtractionState } from '../useExtraction';
 import { useDraft } from './BookContext';
-import { TOKEN_LABELS } from './TokenLine';
 import { templateFields } from './useTemplateFields';
 
 /** The fixes the user made, as a list names them: confirmations are no fixes. */
@@ -29,8 +28,8 @@ interface Taught {
   readonly remove: () => void;
 }
 
-const SAID: Readonly<Record<SchemaCorrection['kind'], MessageKey>> = { name: 'mark.name', value: 'mark.value', entry: 'mark.entry', joined: 'mark.joined', role: 'token.title', typed: 'mark.value' };
-const saidWord = (correction: SchemaCorrection): string => t(correction.kind === 'role' ? TOKEN_LABELS[correction.role as NumberedRole] : SAID[correction.kind]);
+const SAID: Readonly<Record<Said['kind'], MessageKey>> = { name: 'mark.name', value: 'mark.value', entry: 'mark.entry', joined: 'mark.joined', role: 'token.title' };
+const saidWord = (correction: Said): string => (correction.kind === 'role' ? tokenLabels()[correction.role as NumberedRole] : t(SAID[correction.kind]));
 
 /** The fixes taught the book, or for a book read by its own print what the user said of its words. */
 function useTaught(): readonly Taught[] {
@@ -41,7 +40,7 @@ function useTaught(): readonly Taught[] {
   const book = useExtractionState((state) => state.template);
   const kinds = useExtractionState((state) => state.kindTemplates);
   const row = (at: number, frame: BoxedStatblock, field: (statblock: DraftStatblock | null) => string, remove: () => void): Taught => {
-    const statblock = statblockAt(draft.statblocks, frame);
+    const statblock = draft.statblocks.find((each) => each.id === frame.id) ?? null;
     const name = statblock ? statblockName(statblock) ?? t('scan.unnamed') : t('fix.lost');
     return { key: `${at}`, label: t('fix.row', { field: field(statblock), name, page: (frame.parts[0]?.page ?? 0) + 1 }), lost: statblock === null, remove };
   };

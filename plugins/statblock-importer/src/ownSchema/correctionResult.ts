@@ -1,6 +1,5 @@
 import type { BookDraft } from '../scanJob/book/bookDraft';
 import { changedKeys } from '../scanJob/book/fieldChanges';
-import { statblockAt } from '../scanJob/book/ground';
 import type { BookCorrection } from './bookCorrection';
 
 /** What the user's last correction did: the statblocks that show other values than before, and those of them not looked at yet. */
@@ -17,6 +16,5 @@ export function correctionResult(correction: BookCorrection, before: BookDraft, 
     const old = was.get(statblock.id);
     return old !== undefined && changedKeys({ read: old.fields, fields: statblock.fields }).length > 0;
   }).map((statblock) => statblock.id);
-  const own = statblockAt(after.statblocks, correction.statblock)?.id ?? null;
-  return { correction, changed, unseen: changed.filter((id) => id !== own) };
+  return { correction, changed, unseen: changed.filter((id) => id !== correction.statblock.id) };
 }

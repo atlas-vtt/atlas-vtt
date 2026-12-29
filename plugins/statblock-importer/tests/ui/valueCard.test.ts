@@ -18,7 +18,7 @@ import { renderInBook, type BookHarness } from './bookViewHarness';
 
 const CHOICE = { templateId: 'builtin:5e-2024-monster', createMode: 'with', folder: 'Deep Dwellers' } as const;
 const SIZE = { width: 612, height: 792 };
-const FRAME = { parts: [{ page: 1, rect: [36, 72, 300, 400] as const }] };
+const FRAME = { id: 'statblock-1', parts: [{ page: 1, rect: [36, 72, 300, 400] as const }] };
 
 /** Three statblocks of one kind; the first lacks its speed. */
 function book(): BookDraft {
@@ -209,14 +209,14 @@ describe('the line over a fix\'s spread', () => {
     expect(harness.edits).toContainEqual({ type: 'resetField', id: 'statblock-2', key: 'speed' });
     harness.click(button(harness, 'Undo'));
     const [keptRight, undo] = taught.unfix.mock.calls.map((call) => call[0] as (each: FieldFix) => boolean);
-    expect(keptRight?.({ statblock: { parts: [{ page: 2, rect: [36, 72, 300, 400] }] }, key: 'speed', value: { kind: 'right' } })).toBe(true);
+    expect(keptRight?.({ statblock: { id: 'statblock-2', parts: [{ page: 2, rect: [36, 72, 300, 400] }] }, key: 'speed', value: { kind: 'right' } })).toBe(true);
     expect(keptRight?.(fix)).toBe(false);
     expect([undo?.(fix), undo?.({ ...fix })]).toEqual([true, false]);
   });
 
   it('says a fix that reached no other statblock fixed its own, and names the statblock other fixes now differ from', () => {
     const draft = book();
-    const other: FieldFix = { statblock: { parts: [{ page: 2, rect: [36, 72, 300, 400] }] }, key: 'speed', value: { kind: 'typed', text: '5 ft.' } };
+    const other: FieldFix = { statblock: { id: 'statblock-2', parts: [{ page: 2, rect: [36, 72, 300, 400] }] }, key: 'speed', value: { kind: 'typed', text: '5 ft.' } };
     const result = { fix, reach: 'statblock', changed: ['statblock-1'], kept: [], differ: [other], unseen: [] } as const;
     harness = renderInBook(React.createElement(() => React.createElement(StatusLine, { viewer: useBookView().viewer })), draft, null, { template: bookTemplate(draft), ...teach({ phase: { kind: 'settled' } }, { result }) }, 1, {}, { teacher: teacher(), teaches: true });
     expect(harness.host.querySelector('.asi-book-status--fix')?.textContent).toBe('Speed: fixed in this statblock.Undo1 differs from your fix on Aboleth.Show');

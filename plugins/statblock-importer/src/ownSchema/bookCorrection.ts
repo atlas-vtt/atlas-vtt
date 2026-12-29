@@ -1,12 +1,15 @@
 import type { PrintedPlace, SchemaCorrection } from '../bookSchema/schemaTypes';
 import type { BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
-import { sameFrame } from '../scanJob/book/ground';
+import { sameStatblock } from '../scanJob/book/ground';
 import { overlapArea, rectArea, type Rect } from '../geometry/rect';
+
+/** What a user says of words on the page: a value typed is an edit of its statblock instead, and teaches nothing. */
+export type Said = Exclude<SchemaCorrection, { readonly kind: 'typed' }>;
 
 /** What the user said of words on the page, on the statblock they said it of; the statblocks set alike follow it. */
 export interface BookCorrection {
   readonly statblock: BoxedStatblock;
-  readonly correction: SchemaCorrection;
+  readonly correction: Said;
 }
 
 const covered = (a: readonly Rect[], b: readonly Rect[]): number => a.reduce((sum, one) => sum + b.reduce((own, other) => own + overlapArea(one, other), 0), 0);
@@ -23,10 +26,9 @@ function samePlace(a: PrintedPlace, b: PrintedPlace): boolean {
  */
 function replaces(now: BookCorrection, before: BookCorrection): boolean {
   const [a, b] = [now.correction, before.correction];
-  const here = sameFrame(now.statblock, before.statblock);
+  const here = sameStatblock(now.statblock, before.statblock);
   if (a.kind === 'role' || b.kind === 'role') return a.kind === 'role' && b.kind === 'role' && a.role === b.role && (here || a.at === null || b.at === null);
   if (!here) return false;
-  if (a.kind === 'typed' || b.kind === 'typed') return a.kind === 'typed' && b.kind === 'typed' && a.property === b.property;
   return (a.kind === 'name' && b.kind === 'name') || samePlace(a.at, b.at);
 }
 

@@ -1,13 +1,11 @@
 import type { StoreApi } from 'zustand/vanilla';
-import type { Rect } from '../geometry/rect';
+import { sameRect, type Rect } from '../geometry/rect';
 import type { ExtractionState } from '../extract/extractionState';
 import type { DraftStatblock } from '../scanJob/book/bookDraft';
-import { boxesOf } from '../scanJob/book/ground';
-import { boxedAnew, newId } from '../scanJob/book/ownWork';
-import { sameRect } from '../scanJob/book/statblockParts';
+import { boxesOf, framedBy, type Place } from '../scanJob/book/ground';
+import { newId } from '../scanJob/book/ownWork';
 import type { ScanBook } from '../scanJob/book/ScanBook';
-import type { BoxedStatblock, BoxPart } from '../textReader/teach/boxes/boxTypes';
-import type { FieldFix, FixValue } from '../textReader/teach/fixes/fixTypes';
+import type { BoxPart } from '../textReader/teach/boxes/boxTypes';
 import type { BookHistory } from './BookHistory';
 import type { BookTeacher } from './BookTeacher';
 
@@ -22,7 +20,7 @@ import type { BookTeacher } from './BookTeacher';
 export interface BookFramesDeps {
   readonly store: Pick<StoreApi<ExtractionState>, 'getState'>;
   readonly book: Pick<ScanBook, 'edit' | 'readBox'>;
-  readonly teacher: Pick<BookTeacher, 'frame' | 'unframe' | 'fix'> | null;
+  readonly teacher: Pick<BookTeacher, 'frame' | 'unframe'> | null;
   /** A box drawn on the Book teaches it (`Extraction.teaches`). */
   readonly teaches: () => boolean;
   readonly history: Pick<BookHistory, 'step'>;
@@ -35,24 +33,20 @@ export class BookFrames {
   box(part: BoxPart, firstLine: Rect | null = null): string | null {
     const { draft } = this.deps.store.getState();
     if (!draft) return null;
-    const was = boxedAnew(draft, { ...part, name: firstLine });
-    const id = was?.id ?? newId(draft, part);
-    this.frame(id, was, { parts: [part] });
+    const box: Place = { parts: [part], ...(firstLine ? { name: firstLine } : {}) };
+    const was = framedBy(draft.statblocks, box);
+    const id = was?.id ?? newId(draft, box);
+    this.frame(id, was, box);
     return id;
   }
 
-  /** `part` belongs to statblock `id`, which goes on there. */
-  addPart(id: string, part: BoxPart): void {
-    const statblock = this.statblock(id);
-    if (statblock) this.frame(id, statblock, { parts: [...boxesOf(statblock).parts, part] });
-  }
-
-  /** `part` belongs to statblock `id`, and the value `key` stands in it, as `value` says. */
-  addPartWith(id: string, part: BoxPart, key: string, value: FixValue): void {
+  /** `part` belongs to statblock `id`, which goes on there; `then`: what the user says of it in the same step, now that it is whole. */
+  addPart(id: string, part: BoxPart, then?: (whole: DraftStatblock) => void): void {
     this.deps.history.step({ page: part.page, statblockId: id }, () => {
-      this.addPart(id, part);
       const statblock = this.statblock(id);
-      if (statblock) void this.deps.teacher?.fix({ statblock: boxesOf(statblock), key, value } satisfies FieldFix);
+      if (statblock) this.frame(id, statblock, { parts: [...boxesOf(statblock).parts, part] });
+      const whole = this.statblock(id);
+      if (whole) then?.(whole);
     });
   }
 
@@ -85,7 +79,7 @@ export class BookFrames {
     if (statblock && parts.length > 0) this.frame(id, statblock, { parts });
   }
 
-  private frame(id: string, was: DraftStatblock | null, to: BoxedStatblock): void {
+  private frame(id: string, was: DraftStatblock | null, to: Place): void {
     const { book, teacher, teaches, history } = this.deps;
     const [first] = to.parts;
     if (!first) return;
@@ -95,7 +89,7 @@ export class BookFrames {
     history.step({ page: changed?.page ?? first.page, statblockId: id }, () => {
       const taught = teaches();
       book.edit({ type: 'box', id, frame: to, ...(taught ? {} : { alone: true }) });
-      if (taught) void teacher?.frame(was && boxesOf(was), to);
+      if (taught) void teacher?.frame(was && boxesOf(was), { id, parts: to.parts });
       else void book.readBox(id, first);
     });
   }

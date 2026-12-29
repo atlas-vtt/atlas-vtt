@@ -1,8 +1,9 @@
 import React, { useEffect, useId, useState } from 'react';
 import { Crosshair, TriangleAlert } from 'lucide-react';
 import { rectHeight, rectWidth, unionAll, type Rect } from '../../../geometry/rect';
-import { t, type MessageKey } from '../../../i18n';
+import { t } from '../../../i18n';
 import { TOKEN_FIELDS, type NumberedRole } from '../../../ownSchema/tokenFields';
+import { tokenLabels } from '../../../ownSchema/tokenLabels';
 import type { DraftStatblock } from '../../../scanJob/book/bookDraft';
 import { flagsOn, shownDoubts } from '../../../scanJob/book/doubts';
 import { doubtText } from '../../../scanJob/doubt';
@@ -13,7 +14,6 @@ import { textOf } from './fieldValues';
 import { PrintPiece } from './PrintPiece';
 import type { OwnActions } from './ownActions';
 
-export const TOKEN_LABELS: Readonly<Record<NumberedRole, MessageKey>> = { 'hit-points': 'token.hitPoints', armour: 'token.armour', initiative: 'token.initiative' };
 /** The print beside a number: as high as its field allows, and as wide as the row has room. */
 const PRINT_HEIGHT = 22;
 const PRINT_WIDTH = 150;
@@ -40,7 +40,7 @@ function TokenRow({ statblock, role, field, actions }: { statblock: DraftStatblo
   const piece = pieceOf(statblock, field);
   const doubt = shownDoubts(statblock).find((each) => flagsOn([each], field).length > 0);
   const armed = viewer.tool.kind === 'point' && viewer.tool.statblockId === statblock.id && viewer.tool.key === field;
-  const label = t(TOKEN_LABELS[role]);
+  const label = tokenLabels()[role];
   const point = t('token.point');
   const commit = (): void => {
     if (text.trim() !== held) actions.typed(statblock, field, text);

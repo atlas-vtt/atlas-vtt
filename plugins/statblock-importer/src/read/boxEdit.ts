@@ -40,10 +40,6 @@ const DIRECTION: Readonly<Record<Corner | Edge, readonly [number, number]>> = {
 
 const clamp = (value: number, least: number, most: number): number => Math.min(Math.max(value, least), most);
 
-export function sameRect(a: Rect, b: Rect): boolean {
-  return a.every((value, index) => value === b[index]);
-}
-
 /** `rect` after the pointer held at `grip` went from `from` to `to`. */
 export function editBox(rect: Rect, grip: BoxGrip, from: PagePoint, to: PagePoint, page: PageSize, shape: BoxShape = 'square'): Rect {
   const dx = to.x - from.x;

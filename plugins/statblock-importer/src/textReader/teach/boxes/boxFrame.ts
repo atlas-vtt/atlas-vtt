@@ -6,7 +6,7 @@ import { pageLines } from './pageLines';
 import { complete, headOf, runOn } from './boxRunOn';
 import { mayName, startRow } from './boxStart';
 import { partsOfLines, sameGround } from './recordParts';
-import type { BoxBook, BoxedStatblock, BoxPart } from './boxTypes';
+import type { BoxBook, BoxedStatblock, BoxPart, Candidate } from './boxTypes';
 import { inside, linesInside } from './boxedRecords';
 
 /**
@@ -124,8 +124,8 @@ function clearOf(book: BoxBook, part: BoxPart, free: Free): BoxPart {
   return held.every(free) || !own ? part : { page: part.page, rect: [own[0] - ROOM, own[1] - ROOM, own[2] + ROOM, own[3] + ROOM] };
 }
 
-/** A statblock the user boxed, framed, and which of their boxes it came from. */
-export interface FramedBox extends BoxedStatblock {
+/** A statblock the user boxed, framed, which of their boxes it came from, and whether another starts that box. */
+export interface FramedBox extends BoxedStatblock, Pick<Candidate, 'beside'> {
   readonly box: number;
 }
 
@@ -142,7 +142,7 @@ export function framesOfBoxes(book: BoxBook, boxes: readonly BoxedStatblock[]): 
     const own = framesOf(book, drawn, free).map((frame) => ({ parts: frame.parts.map((part) => clearOf(book, part, free)) }));
     // Framed onto an earlier statblock's ground it would take that one's place: the box then stands as drawn.
     const clear = own.every((frame) => !others.some((other) => sameGround(other, frame)));
-    frames.push(...(clear ? own : [drawn]).map((frame) => ({ ...frame, box })));
+    frames.push(...(clear ? own : [drawn]).map((frame, at) => ({ parts: frame.parts, box, ...(at > 0 ? { beside: true as const } : {}) })));
   });
   return frames;
 }

@@ -1,9 +1,10 @@
 import type { BoxAnswer, BoxedStatblock } from '../textReader/teach/boxes/boxTypes';
 import { withCorrectionIn, type BookCorrection } from '../ownSchema/bookCorrection';
-import type { HeldStatblock } from '../textReader/teach/heldStatblocks';
 import type { FieldFix } from '../textReader/teach/fixes/fixTypes';
 import type { Pin } from '../scanJob/book/teachMerge';
-import { sameGround, sameParts } from '../scanJob/book/ground';
+import { framedBy, sameParts, sameStatblock, startsIn } from '../scanJob/book/ground';
+import { newId } from '../scanJob/book/ownWork';
+import type { BookDraft } from '../scanJob/book/bookDraft';
 
 /**
  * What a user taught a Book no profile knows: the statblocks they boxed, their answers to what the
@@ -24,9 +25,9 @@ export interface BookTeaching {
   readonly corrections?: readonly BookCorrection[];
 }
 
-/** What a step reads a Book through: what it was taught, and the statblocks of the draft it keeps. */
+/** What a step reads a Book through: what it was taught, and the statblocks of the draft it keeps in the frames they have, but for those boxed. */
 export interface TeachingStep extends BookTeaching {
-  readonly held?: readonly HeldStatblock[];
+  readonly held?: readonly BoxedStatblock[];
 }
 
 export const NO_TEACHING: BookTeaching = { version: 1, boxes: [], answers: [] };
@@ -55,23 +56,44 @@ function confirmedBy(answer: BoxAnswer): BoxedStatblock | null {
  * answer about another frame on that ground, a "no" too, was about what the user has now framed otherwise, and goes.
  */
 export function withFrame(teaching: BookTeaching, was: BoxedStatblock | null, to: BoxedStatblock): BookTeaching {
-  const earlier = (each: BoxedStatblock): boolean => sameParts(each, to) || (was !== null && sameParts(each, was));
+  const earlier = (each: BoxedStatblock): boolean => sameStatblock(each, to) || (was !== null && sameStatblock(each, was));
   const at = teaching.boxes.findIndex(earlier);
   const boxes = teaching.boxes.flatMap((each, index) => (index === at ? [to] : earlier(each) ? [] : [each]));
-  const answers = teaching.answers.filter((answer) => !sameGround(confirmedBy(answer) ?? answer.candidate, to) && !(was && sameParts(confirmedBy(answer) ?? answer.candidate, was)));
-  const onIt = <T extends { readonly statblock: BoxedStatblock }>(each: T): T => (was !== null && sameParts(each.statblock, was) ? { ...each, statblock: to } : each);
+  const answers = teaching.answers.filter((answer) => {
+    const about = confirmedBy(answer) ?? answer.candidate;
+    return !earlier(about) && !startsIn(about, to) && !startsIn(to, about);
+  });
+  const onIt = <T extends { readonly statblock: BoxedStatblock }>(each: T): T => (earlier(each.statblock) ? { ...each, statblock: to } : each);
   return { ...teaching, boxes: at < 0 ? [...boxes, to] : boxes, answers, ...(teaching.fixes ? { fixes: teaching.fixes.map(onIt) } : {}), ...(teaching.corrections ? { corrections: teaching.corrections.map(onIt) } : {}) };
 }
 
 /** The record without the statblock framed as `was`: its boxes and the answers that confirmed it; what its fixes taught of the others stays. */
 export function withoutFrame(teaching: BookTeaching, was: BoxedStatblock): BookTeaching {
-  const boxes = teaching.boxes.filter((each) => !sameParts(each, was));
+  const boxes = teaching.boxes.filter((each) => !sameStatblock(each, was));
   const answers = teaching.answers.filter((answer) => {
     const confirmed = confirmedBy(answer);
-    return confirmed === null || !sameParts(confirmed, was);
+    return confirmed === null || !sameStatblock(confirmed, was);
   });
   const same = boxes.length === teaching.boxes.length && answers.length === teaching.answers.length;
   return same ? teaching : { ...teaching, boxes, answers };
+}
+
+/**
+ * A record kept before its frames named their statblocks, with the ids of the draft's: the one a frame is about, and for
+ * a box about none of them an id of its own.
+ */
+export function withIds(teaching: BookTeaching, draft: BookDraft): BookTeaching {
+  const known = (frame: BoxedStatblock): BoxedStatblock => {
+    const about = framedBy(draft.statblocks, frame);
+    return about ? { id: about.id, ...frame } : frame;
+  };
+  const onIt = <T extends { readonly statblock: BoxedStatblock }>(each: T): T => ({ ...each, statblock: known(each.statblock) });
+  return {
+    ...teaching,
+    boxes: teaching.boxes.map((box) => ({ id: newId(draft, box), ...known(box) })),
+    ...(teaching.fixes ? { fixes: teaching.fixes.map(onIt) } : {}),
+    ...(teaching.corrections ? { corrections: teaching.corrections.map(onIt) } : {}),
+  };
 }
 
 /** The correction kept in place of an earlier one it takes back (`withCorrectionIn`), and last. */
@@ -97,7 +119,7 @@ export function withAnswer(teaching: BookTeaching, answer: BoxAnswer): BookTeach
  */
 export function withFix(teaching: BookTeaching, fix: FieldFix): BookTeaching {
   const fixes = teaching.fixes ?? [];
-  const same = (each: FieldFix): boolean => each.key === fix.key && sameParts(each.statblock, fix.statblock);
+  const same = (each: FieldFix): boolean => each.key === fix.key && sameStatblock(each.statblock, fix.statblock);
   if (fix.value.kind === 'right' && fixes.some((each) => same(each) && each.value.kind !== 'right')) return teaching;
   return { ...teaching, fixes: [...fixes.filter((each) => !same(each)), fix] };
 }

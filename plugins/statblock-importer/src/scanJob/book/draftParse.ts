@@ -6,7 +6,7 @@ import { isNumber, isString, listOf, rectOf } from '../../store/fileParse';
 import { bookSchemaOf } from '../../ownSchema/bookSchemaRecord';
 import { placesOf } from '../fieldRegions';
 import type { CreateMode } from '../../extract/extractionState';
-import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
+import type { Place } from './ground';
 import type { BookDraft, Crop, DraftArt, DraftStatblock, DraftToken, FileOf, LibraryToken, PendingToken, PendingTokens, SaveScope, TokenMade, WrittenFile } from './bookDraft';
 
 /**
@@ -55,14 +55,16 @@ function statblockOf(value: unknown): DraftStatblock | null {
   const removed = art === null && value.artRemovedInVault === true ? { artRemovedInVault: true as const } : {};
   const accepted = Array.isArray(value.accepted) && value.accepted.length > 0 && value.accepted.every(isString) ? { accepted: value.accepted } : {};
   const kind = isString(value.kind) ? { kind: value.kind } : {};
-  const own = { ...(value.ticked === true ? { ticked: true as const } : {}), ...(value.unticked === true ? { unticked: true as const } : {}), ...(value.boxed === true ? { boxed: true as const } : {}), ...(value.worked === true ? { worked: true as const } : {}) };
+  const own = { ...(value.ticked === true ? { ticked: true as const } : {}), ...(value.unticked === true ? { unticked: true as const } : {}), ...(value.boxed === true ? { boxed: true as const } : {}), ...(value.drawn === true ? { drawn: true as const } : {}), ...(value.worked === true ? { worked: true as const } : {}) };
   return { id: value.id, page: value.page, rect, ...(continuation ? { continuation } : {}), ...(further?.length ? { furtherParts: further } : {}), read, fields, doubts, ...placesOf(value), ...accepted, included: value.included, ...own, art, ...removed, templateId, ...kind };
 }
 
-/** The frame of a statblock the user removed. */
-function frameOf(value: unknown): BoxedStatblock | null {
-  const parts = isPlainRecord(value) ? listOf(value.parts, cropOf) : null;
-  return parts && parts.length > 0 ? { parts } : null;
+/** Where a statblock the user removed stood. */
+function removedOf(value: unknown): Place | null {
+  if (!isPlainRecord(value)) return null;
+  const parts = listOf(value.parts, cropOf);
+  const name = rectOf(value.name);
+  return parts && parts.length > 0 ? { parts, ...(name ? { name } : {}) } : null;
 }
 
 function tokenOf(value: unknown): DraftToken | null {
@@ -143,7 +145,7 @@ export function parseDraft(text: string, sha256: string): BookDraft | null {
   const library = listOf(raw.library ?? [], libraryTokenOf);
   const collectionId = raw.collectionId ?? null;
   // Drafts written before a save could leave out statblocks without art, or knew whether it still held, have neither.
-  const removed = Array.isArray(raw.removed) ? listOf(raw.removed, frameOf) : null;
+  const removed = Array.isArray(raw.removed) ? listOf(raw.removed, removedOf) : null;
   const saveScope = SCOPES.find((scope) => scope === raw.saveScope) ?? 'ticked';
   const savedContent = isString(raw.savedContent) ? raw.savedContent : null;
   const schema = raw.schema === undefined ? null : bookSchemaOf(raw.schema);

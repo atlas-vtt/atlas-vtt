@@ -3,7 +3,6 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { AtlasSource } from '../atlas/atlas';
 import type { PdfDocument } from '../book/pdfDocument';
 import { readStatblocks, type BookDraft, type DraftPdf } from '../scanJob/book/bookDraft';
-import { heldOf, worked } from '../scanJob/book/ownWork';
 import { watchNotes } from '../scanJob/book/noteWatch';
 import { vaultPicture } from '../scanJob/book/pictures';
 import { messageOf } from '../scanJob/book/bookSave';
@@ -13,6 +12,7 @@ import { nextTurn, obsidianNoteVault } from '../scanJob/noteWriter';
 import type { BookReading } from '../scanJob/reading/bookReading';
 import type { RoutedReader } from '../scanJob/reading/readingRoute';
 import { initialExtractionState, type ExtractionState, type ScanPhase } from './extractionState';
+import { worked } from '../scanJob/book/ownWork';
 import { ownReadingOf } from './ownReading';
 import { openingMode, type SystemChoice, type SystemMemory } from './bookSystem';
 import { ExtractionSystem } from './ExtractionSystem';
@@ -131,9 +131,9 @@ export class Extraction {
       sha256: pdf.sha256,
       files: deps.teachings,
       notify: (message) => showNotice(message),
-      teach: async (teaching, signal) => {
-        const reply = await document.readPages(signal, 0, (pages) => teach(pages, { ...teaching, held: heldOf(this.state.getState().draft) }, signal, this.system.into(), this.own));
-        return this.recognition ? this.recognition.laid(reply, teaching) : reply;
+      teach: async (step, signal) => {
+        const reply = await document.readPages(signal, 0, (pages) => teach(pages, step, signal, this.system.into(), this.own));
+        return this.recognition ? this.recognition.laid(reply, step) : reply;
       },
     });
     this.frames = new BookFrames({ store: this.state, book: this.book, teacher: this.teacher, teaches: () => this.teaches, history: this.history });

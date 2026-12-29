@@ -1,11 +1,11 @@
 import type { BookLine } from '../../../src/detect/detectTypes';
-import { boxesOf, sameParts } from '../../../src/scanJob/book/ground';
+import { sameParts } from '../../../src/scanJob/book/ground';
 import type { ReadStatblock } from '../../../src/scanJob/scanJobTypes';
 import { withAnswer, withFrame, withoutFixes, type BookTeaching } from '../../../src/teach/bookTeaching';
 import type { BoxedStatblock } from '../../../src/textReader/teach/boxes/boxTypes';
 import { statblockOverlap } from '../../../src/textReader/teach/boxes/recordParts';
 import type { TextTeaching } from '../../../src/textReader/teach/teachBook';
-import { allRight, dragRight, fixValue, right, slip } from './fixSteps';
+import { allRight, dragRight, fixValue, readFrame, right, slip } from './fixSteps';
 import type { InventedBook, TruthStatblock } from './inventedBooks';
 import { aboutOf, foundIn, type Fixed } from './ruleCheck';
 import { pick, type Random } from './seeded';
@@ -64,7 +64,7 @@ function answer(session: Session): Step | null {
 
 /** The frame truth statblock `at` stands in on the screen, which a box around it takes over; `null` where none does. */
 function shownAs(session: Session, at: number): BoxedStatblock | null {
-  return session.shown.map(boxesOf).find((frame) => aboutOf(session.book, frame) === at) ?? null;
+  return session.shown.map(readFrame).find((frame) => aboutOf(session.book, frame) === at) ?? null;
 }
 
 function missed(session: Session): number[] {

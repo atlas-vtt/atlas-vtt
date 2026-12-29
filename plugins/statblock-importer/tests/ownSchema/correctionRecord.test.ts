@@ -5,8 +5,8 @@ import { parseTeaching, teachingFile } from '../../src/teach/teachingParse';
 import type { PrintedPlace } from '../../src/bookSchema/schemaTypes';
 import type { BoxedStatblock } from '../../src/textReader/teach/boxes/boxTypes';
 
-const one: BoxedStatblock = { parts: [{ page: 2, rect: [40, 60, 290, 400] }] };
-const other: BoxedStatblock = { parts: [{ page: 5, rect: [40, 60, 290, 500] }] };
+const one: BoxedStatblock = { id: 'a', parts: [{ page: 2, rect: [40, 60, 290, 400] }] };
+const other: BoxedStatblock = { id: 'b', parts: [{ page: 5, rect: [40, 60, 290, 500] }] };
 const words = (top: number, page = 2): PrintedPlace => ({ page, rects: [[60, top, 120, top + 10]] });
 
 const armour: BookCorrection = { statblock: one, correction: { kind: 'role', role: 'armour', at: words(100) } };
@@ -31,7 +31,7 @@ describe('what the user said of words on the page', () => {
   it('goes along with its statblock to a new frame, and is gone once taken back', () => {
     const taught = withCorrection(withCorrection(NO_TEACHING, armour), entry);
     expect(nothingTaught(taught)).toBe(false);
-    const grown: BoxedStatblock = { parts: [{ page: 2, rect: [40, 60, 290, 480] }] };
+    const grown: BoxedStatblock = { id: 'a', parts: [{ page: 2, rect: [40, 60, 290, 480] }] };
     expect(withFrame(taught, one, grown).corrections?.map(({ statblock }) => statblock)).toEqual([grown, other]);
     expect(nothingTaught(withoutCorrection(withoutCorrection(taught, armour), entry))).toBe(true);
   });

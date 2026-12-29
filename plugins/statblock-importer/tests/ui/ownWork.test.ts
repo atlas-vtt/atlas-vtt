@@ -245,7 +245,7 @@ describe('going back', () => {
     expect(standing(screen)).toEqual(before);
   });
 
-  it('takes a tick back made while the book was read again, and keeps what that reading found', async () => {
+  it('takes a tick back made while the book was read again, and leaves what that reading found', async () => {
     const screen = await taughtScreen();
     const { extraction } = screen;
     await screen.change(() => {
@@ -254,8 +254,9 @@ describe('going back', () => {
     });
     const read = screen.draft().statblocks.map((statblock) => statblock.fields.name);
     await screen.key('z', { ctrl: true });
-    expect(screen.draft().statblocks.map((statblock) => statblock.fields.name)).toEqual(read);
-    expect(read).toContain('Mire Dragon');
+    // The tick alone kept the piece the book is no longer read as.
+    expect(read).toEqual(expect.arrayContaining(['Actions', 'Mire Dragon']));
+    expect(screen.draft().statblocks.map((statblock) => statblock.fields.name)).toEqual(read.filter((name) => name !== 'Actions'));
   });
 });
 

@@ -3,7 +3,6 @@ import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
 import { showingHeld, type HeldFor } from '../../ownSchema/heldTemplates';
 import { steadyRandom } from '../../ownSchema/stableTemplates';
 import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
-import { statblockOverlap } from '../../textReader/teach/boxes/recordParts';
 import { TEMPLATE_KEY } from '../noteText';
 import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
 import { readPlaces, type BookDraft, type DraftStatblock } from './bookDraft';
@@ -11,8 +10,8 @@ import { valueAt } from './doubts';
 import { bookOrder } from './draftOrder';
 import { editedOver } from './editedOver';
 import { changedKeys, sameValue } from './fieldChanges';
-import { boxesOf, framed, sameFrame, sameGround, startOf, startsIn, startTogether, statblockAt } from './ground';
-import { newId, worked } from './ownWork';
+import { boxesOf, framed, isOne, placeOf, sameParts, sameStatblock, startsIn } from './ground';
+import { newId, standsBeside, worked } from './ownWork';
 
 /**
  * A new reading of a book laid over its draft. A statblock the user worked on keeps its id, its frame and its work: it
@@ -29,26 +28,18 @@ export interface Pin {
   readonly key: string;
 }
 
-/** How surely what is read `now` is the draft's statblock `was`: read of it by its id, or starting where it does, or the statblock in the box the user drew; 0 for another creature. */
-function likeness(was: DraftStatblock, now: ReadStatblock): number {
-  if (now.of !== undefined) return now.of === was.id ? 3 : 0;
-  if (startTogether(startOf(was), startOf(now))) return 2;
-  return was.boxed && startsIn(startOf(now), boxesOf(was)) ? 1 : 0;
-}
-
-/** Each statblock read with the draft's statblock it is. */
+/** Each statblock read with the draft's statblock it is: the one the reading says it is of, else the one framed alike, or whose name stands where its does. */
 function paired(before: readonly DraftStatblock[], read: readonly ReadStatblock[]): Map<ReadStatblock, DraftStatblock> {
-  const pairs = read.flatMap((now) => before.flatMap((was) => {
-    const like = likeness(was, now);
-    return like > 0 ? [{ now, was, like, ground: statblockOverlap(boxesOf(was), boxesOf(now)) }] : [];
-  })).sort((a, b) => b.like - a.like || b.ground - a.ground);
   const out = new Map<ReadStatblock, DraftStatblock>();
-  const taken = new Set<DraftStatblock>();
-  for (const { now, was } of pairs) {
-    if (out.has(now) || taken.has(was)) continue;
+  const left = new Set(before);
+  const pair = (now: ReadStatblock, is: (was: DraftStatblock) => boolean): void => {
+    const was = [...left].find(is);
+    if (!was) return;
+    left.delete(was);
     out.set(now, was);
-    taken.add(was);
-  }
+  };
+  for (const now of read) if (now.of !== undefined) pair(now, (was) => was.id === now.of);
+  for (const is of [sameParts, isOne]) for (const now of read) if (now.of === undefined && !out.has(now)) pair(now, (was) => is(placeOf(was), placeOf(now)));
   return out;
 }
 
@@ -62,15 +53,15 @@ function stillAccepted({ accepted = [], doubts, read }: DraftStatblock, now: Rea
 
 const withoutGaps = (fields: Readonly<Record<string, FieldValue | undefined>>): StatblockFields => Object.fromEntries(Object.entries(fields).flatMap(([key, value]) => (value === undefined ? [] : [[key, value]])));
 
-/** `was` with what is read of it `now`: the work of the user stays, and where there is any (`own`) the frame, but for one read of the box they just drew. */
+/** `was` with what is read of it `now`: the work of the user stays, and where there is any (`own`) the frame, but for one they just drew. */
 export function readAs(was: DraftStatblock, now: ReadStatblock, own: boolean, templateId: string | null, pins: readonly Pin[] = []): DraftStatblock {
-  const { id, page: _page, rect: _rect, continuation: _frame, furtherParts: _further, read: _read, fields: _fields, doubts: _doubts, regions: _regions, regionsBeyond: _beyond, tokenSources: _sources, accepted: _accepted, templateId: _template, kind: _kind, ...work } = was;
+  const { id, page: _page, rect: _rect, continuation: _frame, furtherParts: _further, read: _read, fields: _fields, doubts: _doubts, regions: _regions, regionsBeyond: _beyond, tokenSources: _sources, accepted: _accepted, templateId: _template, kind: _kind, drawn, ...work } = was;
   const accepted = stillAccepted(was, now);
-  const pinned = pins.filter((pin) => statblockAt([was], pin.statblock) !== null).map(({ key }) => [key, was.fields[key]] as const);
+  const pinned = pins.filter((pin) => sameStatblock(pin.statblock, boxesOf(was))).map(({ key }) => [key, was.fields[key]] as const);
   const kept = changedKeys(was).length + pinned.length > 0;
   return {
     id,
-    ...(framed(boxesOf(own && now.of === undefined ? was : now)) ?? { page: now.page, rect: now.rect }),
+    ...(framed(boxesOf(own && !(drawn && now.of !== undefined) ? was : now)) ?? { page: now.page, rect: now.rect }),
     read: now.fields,
     fields: kept ? withoutGaps({ ...editedOver(was, now.fields), ...Object.fromEntries(pinned) }) : now.fields,
     doubts: now.doubts,
@@ -86,17 +77,20 @@ export function readAs(was: DraftStatblock, now: ReadStatblock, own: boolean, te
 function laidOver(draft: BookDraft, read: readonly ReadStatblock[], templateOf: (now: ReadStatblock, was: DraftStatblock | null) => string | null, pins: readonly Pin[] = []): DraftStatblock[] {
   const own = new Set(draft.statblocks.filter((statblock) => worked(statblock, draft)));
   const pairs = paired(draft.statblocks, read);
-  const known = new Map([...pairs].map(([now, was]) => [was, readAs(was, now, own.has(was), templateOf(now, was), pins)]));
-  const theirs = [...own].map((statblock) => known.get(statblock) ?? statblock);
-  const fresh = read.filter((now) => !pairs.has(now) && !theirs.some((each) => startsIn(startOf(now), boxesOf(each))) && draft.removed?.some((gone) => sameFrame(gone, boxesOf(now))) !== true);
-  const statblocks = [...theirs, ...[...known].flatMap(([was, now]) => (own.has(was) ? [] : [now]))];
-  for (const now of fresh) {
-    const { rect, page } = now;
-    const id = newId(draft, now, statblocks.map((each) => each.id));
-    statblocks.push(readAs({ id, page, rect, read: {}, fields: {}, doubts: [], included: false, art: null, templateId: null }, now, false, templateOf(now, null)));
+  const readOf = new Map([...pairs].map(([now, was]) => [was, now]));
+  const as = (was: DraftStatblock, now: ReadStatblock, found: DraftStatblock | null = was): DraftStatblock => readAs(was, now, own.has(was), templateOf(now, found), pins);
+  const theirs = [...own].map((was) => ((now) => (now ? as(was, now) : was))(readOf.get(was)));
+  const statblocks = [...theirs];
+  for (const now of read) {
+    const was = pairs.get(now);
+    if ((was && own.has(was)) || !standsBeside(placeOf(now), theirs, draft.removed)) continue;
+    const taken = statblocks.map((each) => each.id);
+    // One of a box taught whose statblock this draft never had keeps the id it is taught by.
+    const id = now.of !== undefined && !taken.includes(now.of) ? now.of : newId(draft, placeOf(now), taken);
+    statblocks.push(was ? as(was, now) : as({ id, page: now.page, rect: now.rect, read: {}, fields: {}, doubts: [], included: false, art: null, templateId: null }, now, null));
   }
   // One ticked with all the others stays until something else is read there.
-  const stays = draft.statblocks.filter((was) => !own.has(was) && !known.has(was) && was.included && !statblocks.some((each) => sameGround(boxesOf(each), boxesOf(was))));
+  const stays = draft.statblocks.filter((was) => !own.has(was) && !readOf.has(was) && was.included && !statblocks.some((each) => startsIn(placeOf(each), boxesOf(was)) || startsIn(placeOf(was), boxesOf(each))));
   return [...statblocks, ...stays].sort(bookOrder);
 }
 
@@ -119,9 +113,10 @@ export function mergeTeaching(draft: BookDraft, read: readonly ReadStatblock[], 
  */
 export function mergeOwn(draft: BookDraft, found: readonly ReadStatblock[], read: BookSchema): BookDraft {
   const merged = laidOver(draft, found, (now) => now.templateId ?? null);
-  const held: HeldFor[] = [...merged.map(({ templateId, fields }) => ({ templateId: templateId ?? '', fields })), ...draft.saved.flatMap(({ base = {} }) => {
-    const templateId = base[TEMPLATE_KEY];
-    return typeof templateId === 'string' ? [{ templateId, fields: base }] : [];
+  const held: HeldFor[] = [...merged.map(({ templateId, fields }) => ({ templateId: templateId ?? '', fields })), ...draft.saved.flatMap(({ of, base = {} }) => {
+    // A note goes over to its statblock's template of now, with the values the user wrote in it.
+    const now = of.kind === 'note' ? merged.find(({ id }) => id === of.id)?.templateId : undefined;
+    return [base[TEMPLATE_KEY], now].flatMap((templateId) => (typeof templateId === 'string' ? [{ templateId, fields: base }] : []));
   })];
   // A key once given stays with its line, whichever reading this is: a note may use it.
   const schema = { keys: { ...draft.schema?.keys, ...read.keys }, templates: showingHeld(read.templates, draft.schema?.templates ?? [], held, steadyRandom()) };

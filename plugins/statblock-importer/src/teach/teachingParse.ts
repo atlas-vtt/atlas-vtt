@@ -27,7 +27,7 @@ function partOf(value: unknown): BoxPart | null {
 
 function statblockOf(value: unknown): BoxedStatblock | null {
   const parts = isPlainRecord(value) ? listOf(value.parts, partOf) : null;
-  return parts && parts.length > 0 ? { parts } : null;
+  return isPlainRecord(value) && parts && parts.length > 0 ? { ...(typeof value.id === 'string' ? { id: value.id } : {}), parts } : null;
 }
 
 function answerOf(value: unknown): BoxAnswer | null {
