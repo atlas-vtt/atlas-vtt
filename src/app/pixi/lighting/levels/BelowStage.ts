@@ -1,5 +1,6 @@
 import { Container, type Matrix, type Renderer, type RenderTexture } from 'pixi.js';
 import { hasPendingChanges } from '../../RenderScheduler';
+import { seenFromAbove } from '../../token-renderer/look/depth/eye';
 import { destroyTree } from '../../utils/destroyTree';
 
 /** Over the map, beneath the tokens, as on the view's own stage (`MAP_LAYER_Z.liquids`). */
@@ -46,6 +47,7 @@ export class BelowStage {
     parts.fog.zIndex = FOG_Z;
     this.world.addChild(parts.map, parts.tokens, parts.lighting, parts.roof, parts.fog);
     this.root.addChild(this.world);
+    seenFromAbove(this.root);
   }
 
   /** Whether something in the stage changed since its last render. */

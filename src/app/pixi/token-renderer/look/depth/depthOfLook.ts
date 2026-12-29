@@ -29,13 +29,15 @@ function partsOf(layout: LookLayout, at: PartInputs, moves: boolean): DepthParts
   const artPart = laid('art');
   const ringTexture = ringFill(at);
   if (!art || !artPart || (look.ring && !ringTexture)) return null;
+  // An opening closed to a point shows no art, which only the flat drawing knows.
+  if (artPart.clip && 'radius' in artPart.clip && artPart.clip.radius <= 0) return null;
 
   const ringBox = laid('ring')?.box;
   const box = ringBox && scaledBox(ringBox, at.ringScale);
   const half = box ? box.width / 2 : 0;
   const ring = look.ring && ringTexture && box
     ? {
-      texture: ringTexture, box, tint: at.tint,
+      texture: ringTexture, box, tint: at.tint, clear: look.ring.builtIn,
       rim: { x: box.x + half * (1 + look.ring.opening.x), y: box.y + box.height / 2 + half * look.ring.opening.y, radius: half * look.ring.opening.radius },
     }
     : null;

@@ -17,8 +17,8 @@ export interface DepthParts {
   readonly moves: boolean;
   /** `shade`: how dark the art's shadow on it is, less where one is painted on it already. */
   readonly back: (Placed & { readonly tint: number; readonly shade: number }) | null;
-  /** The ring, and the circle its inner edge follows around (`x`, `y`). */
-  readonly ring: (Placed & { readonly tint: number; readonly rim: { readonly x: number; readonly y: number; readonly radius: number } }) | null;
+  /** The ring, the circle its inner edge follows around (`x`, `y`), and whether nothing of it lies inside that. */
+  readonly ring: (Placed & { readonly tint: number; readonly rim: { readonly x: number; readonly y: number; readonly radius: number }; readonly clear: boolean }) | null;
   /** What cuts the art and the background; `shape` is the picture of a clip that is a box. */
   readonly clip: LookClip;
   readonly shape: Texture | null;
@@ -29,6 +29,8 @@ export interface DepthParts {
 export const DEPTH_PART_LABEL = 'tokenDepth';
 /** How far past the token its shadows and what the view's edge shifts can reach, in radii. */
 const MARGIN = 0.45;
+/** How much of a clear opening its ring's wall never reaches into, however the token is seen. */
+const CLEAR_SHARE = 0.84;
 /** Texels a radius the shader's blur levels are counted from (`uLod`). */
 const BLUR_TEXELS = 128;
 
@@ -74,6 +76,8 @@ export function depthPart(parts: DepthParts): DrawnPart {
       uBackBox: scaled(back?.box ?? none),
       uRingBox: scaled(ring?.box ?? none),
       uOpening: vector(0, 0, disc / radius),
+      uShapeBox: scaled(clip && 'box' in clip ? clip.box : none),
+      uClear: { value: ring?.clear ? (rim.radius / radius) * CLEAR_SHARE : 0, type: 'f32' },
       uRim: vector(rim.x / radius, rim.y / radius, rim.radius / radius),
       uArc: vector(over?.at ?? 0, over?.width ?? 0, over?.picture ? 1 : 0),
       uHas: vector(ring ? 1 : 0, back ? 1 : 0, back?.shade ?? 0),

@@ -1,110 +1,29 @@
-import { CanvasSource, ColorMatrixFilter, Container, RenderTexture, Texture, WebGLRenderer } from 'pixi.js';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { GridSystem } from '../../src/app/grid/GridSystem';
+import { ColorMatrixFilter, Container } from 'pixi.js';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { composedPictureCount } from '../../src/app/pixi/token-renderer/look/composedPictures';
-import { DEPTH_PART_LABEL } from '../../src/app/pixi/token-renderer/look/depth/depthPart';
+import { seenFromAbove } from '../../src/app/pixi/token-renderer/look/depth/eye';
 import { LOOK_BEHIND_LABEL } from '../../src/app/pixi/token-renderer/look/lookParts';
-import { SpriteFactory } from '../../src/app/pixi/token-renderer/SpriteFactory';
-import type { TokenGroupContainer } from '../../src/app/pixi/token-renderer/types';
-import type { ShownLook } from '../../src/app/tokenLooks/shownLook';
-import type { TokenEntity } from '../../src/app/types';
-import { installTestLooks, ownRing, PLAIN_LOOK, picture, type TestLooks } from '../helpers/lookFixtures';
+import { depthLook as look, DepthView, isBlue, isGreen, isRed, redRing, type Pixels } from '../helpers/depthView';
+import { ownRing, picture } from '../helpers/lookFixtures';
 
-/** A token drawn with depth, through `SpriteFactory` in a view that pans as Atlas's does, read as pixels. */
+/** A token drawn with depth, read as pixels. */
 
-const CELL = 200;
-const SIDE = 800;
-const renderer = new WebGLRenderer();
-const target = RenderTexture.create({ width: SIDE, height: SIDE });
-const factory = new SpriteFactory({ getOptions: () => ({ size: CELL, type: 'square' }) } as unknown as GridSystem);
-/** The view: a render group that pans, as the viewport, around the tokens' own render group. */
-const stage = new Container();
-const viewport = new Container();
-const tokens = new Container({ isRenderGroup: true });
-stage.addChild(viewport);
-viewport.addChild(tokens);
-let looks: TestLooks;
-const groups: TokenGroupContainer[] = [];
+const view = new DepthView();
+const hasRing = (pixel: Pixels): boolean => isRed(pixel(0, -85));
 
-type Rgb = readonly [number, number, number];
-
-/** A green bar across the art's middle, from edge to edge, clear above and below. */
-function bar(): Texture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
-  const context = canvas.getContext('2d')!;
-  context.fillStyle = '#00ff00';
-  context.fillRect(0, 104, 256, 48);
-  return new Texture({ source: new CanvasSource({ resource: canvas, autoGenerateMipmaps: true }) });
-}
-
-const barFile = (): string => picture(256, 256, (context) => {
-  context.fillStyle = '#00ff00';
-  context.fillRect(0, 104, 256, 48);
-});
-
-const look = (changes: Partial<ShownLook> = {}): ShownLook => ({
-  ...PLAIN_LOOK,
-  ring: ownRing('ring.png', { opening: { x: 0, y: 0, radius: 0.7 } }),
-  background: { kind: 'colour', colour: '#0000ff' },
-  art: { picture: { kind: 'vault', path: 'bar.png' }, scale: 1.2, x: 0, y: 0 },
-  over: { kind: 'arc', arc: { at: 90, width: 90 } },
-  depth: true,
-  ...changes,
-});
-
-/** A round red ring, so its outer edge can be found. */
-const redRing = (): string => picture(256, 256, (context) => {
-  context.strokeStyle = '#ff0000';
-  context.lineWidth = 38;
-  context.beginPath();
-  context.arc(128, 128, 109, 0, Math.PI * 2);
-  context.stroke();
-});
-
-async function token(id: string, shown: ShownLook, size = 1): Promise<TokenGroupContainer> {
-  looks.set(id, shown);
-  const group = await factory.createTokenSprite({ kind: 'token', id, imagePath: `${id}.png`, x: 0, y: 0, size } as TokenEntity, bar());
-  tokens.addChild(group);
-  groups.push(group);
-  // Until its own ring has loaded it wears the default one.
-  await vi.waitFor(() => {
-    expect(depthOf(group) !== null).toBe(shown.depth);
-    if (shown.ring) expect(isRed(shownAt(400, 400)(0, -0.46 * group.tokenSize))).toBe(true);
-  }, { timeout: 5000, interval: 20 });
-  return group;
-}
-
-const depthOf = (group: Container): Container | null => group.getChildByLabel(DEPTH_PART_LABEL, true);
-
-/** The picture with the token's centre at (`x`, `y`) of it, and what lies `dx`, `dy` from that centre. */
-function shownAt(x: number, y: number): (dx: number, dy: number) => Rgb {
-  viewport.position.set(x, y);
-  renderer.render({ container: stage, target, clear: true, clearColor: [1, 1, 1, 1] });
-  const { pixels } = renderer.extract.pixels({ target });
-  return (dx, dy) => {
-    const o = (Math.round(y + dy) * SIDE + Math.round(x + dx)) * 4;
-    return [pixels[o]!, pixels[o + 1]!, pixels[o + 2]!];
-  };
-}
-
-const isGreen = ([r, g, b]: Rgb): boolean => g > 120 && g > r + 60 && g > b + 60;
-const isRed = ([r, g, b]: Rgb): boolean => r > 120 && r > g + 60 && r > b + 60;
 /** How far right of the centre the green bar still shows. */
-const reach = (pixel: (dx: number, dy: number) => Rgb): number => {
+const reach = (pixel: Pixels): number => {
   let far = 0;
   for (let dx = 0; dx < 190; dx++) if (isGreen(pixel(dx, 0))) far = dx;
   return far;
 };
 /** Where the ring's outer edge ends above the centre. */
-const top = (pixel: (dx: number, dy: number) => Rgb): number => {
+const top = (pixel: Pixels): number => {
   for (let dy = -130; dy < 0; dy++) if (isRed(pixel(0, dy))) return dy;
   return 0;
 };
-
-/** How far the ring reaches into its opening past its inner edge, 40 px below the middle: from the left and from the right. */
-const wall = (pixel: (dx: number, dy: number) => Rgb): { left: number; right: number } => {
-  const isBlue = ([r, g, b]: Rgb): boolean => b > 90 && b > r + 40 && b > g + 40;
+/** How far the ring reaches into its opening past its inner edge, 40 points below the middle: from the left and from the right. */
+const wall = (pixel: Pixels): { left: number; right: number } => {
   const from = (side: 1 | -1): number => {
     for (let dx = 90; dx > 0; dx--) if (isBlue(pixel(side * dx, 40))) return 90 - dx;
     return 90;
@@ -112,37 +31,18 @@ const wall = (pixel: (dx: number, dy: number) => Rgb): { left: number; right: nu
   return { left: from(-1), right: from(1) };
 };
 
-beforeAll(async () => {
-  await renderer.init({ width: SIDE, height: SIDE, antialias: false, backgroundAlpha: 1 });
-  viewport.enableRenderGroup();
-  await factory.preloadTokenRingTexture();
-});
-
-function start(): void {
-  looks = installTestLooks();
-  looks.files.set('ring.png', redRing());
-  looks.files.set('bar.png', barFile());
-}
-
-afterEach(() => {
-  for (const group of groups.splice(0)) factory.destroyTokenSprite(group);
-  looks.restore();
-});
-
-afterAll(() => {
-  target.destroy(true);
-  renderer.destroy();
-});
+beforeAll(() => view.init());
+beforeEach(() => view.start());
+afterEach(() => view.end());
 
 describe('a token drawn with depth', () => {
   it('lies in the middle of the view as the flat one does, art over the ring only in its slice', async () => {
-    start();
-    const flat = await token('flat', look({ depth: false }));
-    const before = shownAt(400, 400);
+    const flat = await view.token('flat', look({ depth: false }), hasRing);
+    const before = view.at(400, 400);
     const [flatReach, flatTop] = [reach(before), top(before)];
     flat.visible = false;
-    await token('deep', look());
-    const middle = shownAt(400, 400);
+    await view.token('deep', look(), hasRing);
+    const middle = view.at(400, 400);
     expect(Math.abs(reach(middle) - flatReach)).toBeLessThanOrEqual(2);
     expect(Math.abs(top(middle) - flatTop)).toBeLessThanOrEqual(1);
     // Left, outside the slice, the ring cuts the bar.
@@ -152,23 +52,21 @@ describe('a token drawn with depth', () => {
   });
 
   it('brings its art out away from the middle of the view, the ring staying on the footprint', async () => {
-    start();
-    await token('deep', look());
-    const middle = shownAt(400, 400);
-    const right = shownAt(600, 400);
-    const left = shownAt(200, 400);
+    await view.token('deep', look(), hasRing);
+    const middle = view.at(400, 400);
+    const right = view.at(600, 400);
+    const left = view.at(200, 400);
     expect(reach(right)).toBeGreaterThan(reach(middle) + 5);
     expect(reach(left)).toBeLessThan(reach(middle) - 5);
     for (const pixel of [right, left]) expect(Math.abs(top(pixel) - top(middle))).toBeLessThanOrEqual(1);
   });
 
   it('takes the lean from the screen, whatever its own turn', async () => {
-    start();
-    const deep = await token('deep', look({ over: null }));
-    factory.updateTokenRotation(deep, 180);
-    const turned = wall(shownAt(600, 400));
-    factory.updateTokenRotation(deep, 0);
-    const unturned = wall(shownAt(600, 400));
+    const deep = await view.token('deep', look({ over: null }), hasRing);
+    view.factory.updateTokenRotation(deep, 180);
+    const turned = wall(view.at(600, 400));
+    view.factory.updateTokenRotation(deep, 0);
+    const unturned = wall(view.at(600, 400));
     // Seen from its left, a token shows the wall of its ring on the right of its opening and none on the left.
     expect(unturned.right).toBeGreaterThan(unturned.left + 2);
     expect(Math.abs(turned.right - unturned.right)).toBeLessThanOrEqual(1);
@@ -176,74 +74,58 @@ describe('a token drawn with depth', () => {
   });
 
   it('keeps its lean under a filter, as a downed token\'s grey', async () => {
-    start();
-    const deep = await token('deep', look());
-    const without = reach(shownAt(600, 400));
+    const deep = await view.token('deep', look(), hasRing);
+    const without = reach(view.at(600, 400));
     const layer = deep.getChildByLabel(LOOK_BEHIND_LABEL)!;
     layer.filters = [new ColorMatrixFilter()];
-    expect(Math.abs(reach(shownAt(600, 400)) - without)).toBeLessThanOrEqual(1);
+    expect(Math.abs(reach(view.at(600, 400)) - without)).toBeLessThanOrEqual(1);
     layer.filters = null;
   });
 
-  it('is seen from the middle of each picture drawn of it', async () => {
-    start();
-    await token('deep', look());
-    const main = reach(shownAt(600, 400));
-    // The player window's frame: the same world, wider, so the token lies in its middle.
-    const wide = RenderTexture.create({ width: 1200, height: SIDE });
-    renderer.render({ container: stage, target: wide, clear: true, clearColor: [1, 1, 1, 1] });
-    const { pixels } = renderer.extract.pixels({ target: wide });
-    let far = 0;
-    for (let dx = 0; dx < 190; dx++) {
-      const o = (400 * 1200 + 600 + dx) * 4;
-      if (isGreen([pixels[o]!, pixels[o + 1]!, pixels[o + 2]!])) far = dx;
-    }
-    expect(far).toBeLessThan(main - 5);
-    expect(reach(shownAt(600, 400))).toBe(main);
-    wide.destroy(true);
+  it('is seen from the middle of each picture drawn of it, however sharp', async () => {
+    await view.token('deep', look(), hasRing);
+    const main = reach(view.at(600, 400));
+    // The player window's frame of the same world, wider: the token lies in its middle.
+    expect(reach(view.at(600, 400, { width: 1200 }))).toBeLessThan(main - 5);
+    expect(Math.abs(reach(view.at(600, 400, { resolution: 2 })) - main)).toBeLessThanOrEqual(1);
+    expect(reach(view.at(600, 400))).toBe(main);
   });
 
-  it('looks from the middle on a sharp screen too', async () => {
-    start();
-    await token('deep', look());
-    const main = reach(shownAt(600, 400));
-    const sharp = RenderTexture.create({ width: SIDE, height: SIDE, resolution: 2 });
-    renderer.render({ container: stage, target: sharp, clear: true, clearColor: [1, 1, 1, 1] });
-    const { pixels, width } = renderer.extract.pixels({ target: sharp, resolution: 2 });
-    let far = 0;
-    for (let dx = 0; dx < 190; dx++) {
-      const o = (800 * width + 2 * (600 + dx)) * 4;
-      if (isGreen([pixels[o]!, pixels[o + 1]!, pixels[o + 2]!])) far = dx;
-    }
-    expect(width).toBe(2 * SIDE);
-    expect(Math.abs(far - main)).toBeLessThanOrEqual(1);
-    sharp.destroy(true);
+  it('shows no lean in a picture kept while the view pans over it, as of a floor below', async () => {
+    const deep = await view.token('deep', look(), hasRing);
+    const middle = reach(view.at(400, 400));
+    expect(reach(view.at(600, 400))).toBeGreaterThan(middle);
+    const kept = new Container({ isRenderGroup: true });
+    seenFromAbove(kept);
+    view.tokens.parent!.addChild(kept);
+    kept.addChild(deep);
+    expect(Math.abs(reach(view.at(600, 400)) - middle)).toBeLessThanOrEqual(1);
+    view.tokens.addChild(deep);
+    kept.destroy();
   });
 
   it('stands over the map without a ring, and shows a hand-trimmed slice only where it was left', async () => {
-    start();
-    await token('bare', look({ ring: null, background: null }));
-    expect(isGreen(shownAt(400, 400)(85, 0))).toBe(true);
-    expect(isGreen(shownAt(400, 400)(-85, 0))).toBe(true);
-    groups.splice(0).forEach((group) => factory.destroyTokenSprite(group));
+    await view.token('bare', look({ ring: null, background: null }), (pixel) => isGreen(pixel(85, 0)));
+    expect(isGreen(view.at(400, 400)(85, 0))).toBe(true);
+    expect(isGreen(view.at(400, 400)(-85, 0))).toBe(true);
+    view.empty();
     // A stroke over the bar's right end, in ten-thousandths of the art's side from its middle.
-    await token('trimmed', look({ over: { kind: 'arc', arc: { at: 90, width: 90, erasures: [[1200, 4000, -200, 4000, 200]] } } }));
-    const pixel = shownAt(400, 400);
+    await view.token('trimmed', look({ over: { kind: 'arc', arc: { at: 90, width: 90, erasures: [[1200, 4000, -200, 4000, 200]] } } }), hasRing);
+    const pixel = view.at(400, 400);
     expect(isGreen(pixel(0, 0))).toBe(true);
     expect(isGreen(pixel(85, 0))).toBe(false);
     expect(pixel(85, 0)[0]).toBeGreaterThan(90);
   });
 
   it('lights a round body smoothly, without the grid its heights are kept on', async () => {
-    start();
-    looks.files.set('disc.png', picture(256, 256, (context) => {
+    view.looks.files.set('disc.png', picture(256, 256, (context) => {
       context.fillStyle = '#808080';
       context.beginPath();
       context.arc(128, 128, 100, 0, Math.PI * 2);
       context.fill();
     }));
-    await token('round', look({ over: null, art: { picture: { kind: 'vault', path: 'disc.png' }, scale: 1.4, x: 0, y: 0 } }), 2);
-    const pixel = shownAt(400, 400);
+    await view.token('round', look({ over: null, art: { picture: { kind: 'vault', path: 'disc.png' }, scale: 1.4, x: 0, y: 0 } }), (pixel) => isRed(pixel(0, -250)), 2);
+    const pixel = view.at(400, 400);
     const row = Array.from({ length: 201 }, (_, i) => pixel(i - 100, i - 100)[1]);
     // Away from the light a dome only darkens; the cells of its heights would show as steps up and down.
     expect(row[0]! - row.at(-1)!).toBeGreaterThan(6);
@@ -251,11 +133,77 @@ describe('a token drawn with depth', () => {
   });
 
   it('lets go of all it held', async () => {
-    start();
     const held = composedPictureCount();
-    await token('held', look({ background: { kind: 'gradient', colours: ['#000000', '#ffffff'] } }));
+    await view.token('held', look({ background: { kind: 'gradient', colours: ['#000000', '#ffffff'] } }), hasRing);
     expect(composedPictureCount()).toBe(held + 1);
-    factory.destroyTokenSprite(groups.pop()!);
+    view.empty();
     expect(composedPictureCount()).toBe(held);
+  });
+
+  it('gives art of any proportions its relief', async () => {
+    // 200 wide and 300 high: its heights are kept 43 cells wide, a width WebGL does not read rows of.
+    view.looks.files.set('tall.png', picture(200, 300, (context) => {
+      context.fillStyle = '#808080';
+      context.fillRect(20, 30, 160, 240);
+    }));
+    await view.token('tall', look({ over: null, art: { picture: { kind: 'vault', path: 'tall.png' }, scale: 1, x: 0, y: 0 } }), hasRing);
+    const pixel = view.at(400, 400);
+    expect(pixel(-45, -30)[1]).toBeGreaterThan(pixel(45, 30)[1] + 6);
+    expect(view.renderer.gl.getError()).toBe(0);
+  });
+
+  it('never tears thin art, at the edge of the widest view', async () => {
+    view.looks.files.set('strip.png', picture(256, 256, (context) => {
+      context.fillStyle = '#00ff00';
+      context.fillRect(160, 0, 18, 256);
+    }));
+    await view.token('strip', look({ background: null, over: { kind: 'arc', arc: { at: 0, width: 120 } }, art: { picture: { kind: 'vault', path: 'strip.png' }, scale: 2, x: 0, y: 0 } }), (pixel) => hasRing(pixel) && isGreen(pixel(53, -30)));
+    const pixel = view.at(1920, 288, { width: 2048, height: 576 });
+    // From where it stands out above the ring down into the opening.
+    const rows = Array.from({ length: 200 }, (_, i) => Array.from({ length: 128 }, (_column, dx) => pixel(dx, i - 180)).some(isGreen));
+    expect(rows.slice(rows.indexOf(true), 150)).not.toContain(false);
+  });
+
+  it('keeps a ring one can see through as clear as it is, however little the view moved', async () => {
+    view.looks.files.set('ring.png', redRing(0.36));
+    await view.token('glass', look({ background: null, over: null, art: { picture: { kind: 'vault', path: 'bar.png' }, scale: 0.5, x: 0, y: 0 } }), (pixel) => pixel(0, -85)[0] > pixel(0, -85)[1] + 60);
+    let before = view.at(400, 400)(0, -85);
+    for (let x = 402; x <= 600; x += 6) {
+      const now = view.at(x, 400)(0, -85);
+      expect(Math.abs(now[1] - before[1])).toBeLessThan(25);
+      expect(now[1]).toBeGreaterThan(90);
+      before = now;
+    }
+  });
+
+  it('shows what an own ring has inside its opening', async () => {
+    view.looks.files.set('ring.png', redRing(1, (context) => {
+      context.fillStyle = '#ff0000';
+      context.fillRect(118, 60, 20, 20);
+    }));
+    await view.token('gem', look({ over: null }), hasRing);
+    expect(isRed(view.at(400, 400)(0, -45))).toBe(true);
+  });
+
+  it('cuts its art by a ring\'s shape as the flat token does, however large the scene\'s rings are', async () => {
+    view.looks.files.set('shape.png', picture(256, 256, (context) => context.fillRect(64, 32, 128, 192)));
+    const ring = ownRing('ring.png', { opening: { x: 0, y: 0, radius: 0.5, reach: 0.75 }, shape: { kind: 'vault', path: 'shape.png' } });
+    const reaches: number[] = [];
+    for (const depth of [false, true]) {
+      const group = await view.token(`shaped${depth}`, look({ ring, over: null, depth }), hasRing);
+      view.factory.createTokenRing(group, null, group.tokenSize * 1.5);
+      reaches.push(reach(view.at(400, 400)));
+      view.empty();
+    }
+    expect(Math.abs(reaches[1]! - reaches[0]!)).toBeLessThanOrEqual(1);
+  });
+
+  it('shows no art through an opening closed to a point, as the flat token', async () => {
+    const ring = ownRing('ring.png', { opening: { x: 1, y: 0, radius: 0.5 } });
+    for (const depth of [false, true]) {
+      await view.token(`closed${depth}`, look({ ring, over: null, background: null, depth }), (pixel) => isRed(pixel(-185, 0)));
+      expect(isGreen(view.at(400, 400)(-100, 0))).toBe(false);
+      view.empty();
+    }
   });
 });

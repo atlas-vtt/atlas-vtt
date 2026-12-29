@@ -92,8 +92,7 @@ describe('how far a figure stands out', () => {
     // Heights a radius, across the figure's edge and across the way out to the overflow (a smoothstep over 0.85 radii, from 0.375 at the least).
     const body = (steepest * SIDE * RELIEF.body * range) / FULL_WIDTH;
     const lean = (1 - RELIEF.body) * range * 0.625 * (1.5 / 0.85);
-    // The corner of a 21:9 view lies 2.5 half heights from its middle.
-    const shift = (RELIEF.see * 2.5) / (1 + RELIEF.settle * 2.5);
-    expect((body + lean) * shift).toBeLessThan(0.85);
+    // Below this the shader's few steps close in on one place of the art, whatever the view's shape.
+    expect((body + lean) * RELIEF.most).toBeLessThan(0.65);
   });
 });

@@ -7,9 +7,9 @@
 /**
  * Heights in token radii: the art runs from `low` to `high`, `body` of that by how thick the figure is and the rest by
  * how far it leans out toward its overflow. `see` is how far a height of one shifts half the view's shorter side away
- * from its middle, `settle` how soon that stops growing past it. Steeper art or a longer shift would fold it.
+ * from its middle, `most` the shift it nears further out. Steeper art or a longer shift would fold or tear it.
  */
-export const RELIEF = { low: -0.2, high: 0.34, body: 0.38, see: 0.62, settle: 0.35 } as const;
+export const RELIEF = { low: -0.2, high: 0.34, body: 0.38, see: 0.62, most: 0.6 } as const;
 /** Art this wide in radii is as thick as `RELIEF` says; smaller art is thinner by as much, so it is never steeper. */
 export const FULL_WIDTH = 2.2;
 
@@ -33,7 +33,7 @@ uniform vec3 uEye;
 uniform float uRadius;
 
 const float SEE = ${glsl(RELIEF.see)};
-const float SETTLE = ${glsl(RELIEF.settle)};
+const float MOST = ${glsl(RELIEF.most)};
 /** The light falls from the top left of the screen, however the token is turned. */
 const vec2 FALL = vec2(0.6, 0.8);
 
@@ -42,7 +42,8 @@ void main() {
   vAt = aPosition / uRadius;
   vec2 from = (uTransformMatrix[2].xy - uEye.xy) * uEye.z;
   mat2 turn = mat2(normalize(uTransformMatrix[0].xy), normalize(uTransformMatrix[1].xy));
-  vLean = from * turn * SEE / (1.0 + SETTLE * length(from));
+  vec2 lean = from * turn * SEE;
+  vLean = lean / sqrt(1.0 + dot(lean, lean) / (MOST * MOST));
   vFall = FALL * turn;
 }`;
 
@@ -63,10 +64,13 @@ uniform sampler2D uSlice;
 uniform vec4 uArtBox;
 uniform vec4 uBackBox;
 uniform vec4 uRingBox;
-/** The opening's centre and the radius the art is cut at; a radius of 0 where a picture (uShape, over the ring's box) cuts it. */
+/** The opening's centre and the radius the art is cut at; a radius of 0 where a picture (uShape, over uShapeBox) cuts it. */
 uniform vec3 uOpening;
+uniform vec4 uShapeBox;
 /** The circle the ring's inner edge follows, for the shade it casts. */
 uniform vec3 uRim;
+/** The radius around the rim's middle within which the ring's picture is known to be clear. */
+uniform float uClear;
 /** The slice the art comes over the ring in: its middle and width in degrees; and 1 where a picture (uSlice, over the art's box) says what of it does. */
 uniform vec3 uArc;
 /** 1 where there is a ring, where there is a background; and how dark the art's shade on that is. */
@@ -137,15 +141,18 @@ vec4 ringAt(vec2 p, vec2 dx, vec2 dy, float pixel) {
   vec2 edge = pixel / uRingBox.zw;
   vec2 at = within(uRingBox, p);
   vec4 ring = textureGrad(uRing, at, rx, ry) * inside(at, edge);
-  if (ring.a > 0.996 || length(vLean) * WALL < pixel * 0.25) return ring;
+  // A wall thinner than a pixel comes in with its width, so a pan never makes it appear at once.
+  float shown = smoothstep(0.0, 1.0, length(vLean) * WALL / pixel);
+  if (ring.a > 0.996 || shown <= 0.0) return ring;
   vec4 tone = textureLod(uRing, within(uRingBox, p + 0.5 * WALL * vLean), uLod.y + 3.0);
   // The side that faces the light is the brighter one.
   vec3 side = tone.rgb / max(tone.a, 0.05) * (1.0 - 0.9 * dot(vLean, vFall));
   for (int i = 1; i <= SLICES; i++) {
     float down = float(i) / float(SLICES);
     at = within(uRingBox, p + down * WALL * vLean);
-    float a = textureGrad(uRing, at, rx, ry).a * inside(at, edge);
-    ring = over(ring, vec4(side * mix(0.72, 0.34, down), 1.0) * a);
+    // Slices lie in one another's shade, not on top of one another: a ring one can see through keeps its clearness.
+    float more = max(0.0, textureGrad(uRing, at, rx, ry).a * inside(at, edge) * shown - ring.a);
+    ring += vec4(side * mix(0.72, 0.34, down), 1.0) * more;
   }
   return ring;
 }
@@ -172,11 +179,10 @@ void main() {
 
   float hole = uOpening.z > 0.0
     ? 1.0 - smoothstep(-pixel, pixel, length(vAt - uOpening.xy) - uOpening.z)
-    : texture(uShape, within(uRingBox, vAt)).a * inside(within(uRingBox, vAt), pixel / uRingBox.zw);
+    : texture(uShape, within(uShapeBox, vAt)).a * inside(within(uShapeBox, vAt), pixel / uShapeBox.zw);
 
-  // The ring's top covers the footprint's edge; well inside its opening there is none of it.
   bool ringed = uHas.x > 0.5;
-  bool open = !ringed || (uOpening.z > 0.0 && length(vAt - uRim.xy) < uRim.z * 0.84);
+  bool open = !ringed || length(vAt - uRim.xy) < uClear;
   vec4 ring = vec4(0.0);
   if (!open) {
     ring = ringAt(vAt, dx, dy, pixel);

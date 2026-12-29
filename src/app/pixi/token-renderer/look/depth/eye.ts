@@ -21,6 +21,13 @@ function placeOf(root: Container): Matrix {
 }
 
 const eyes = new WeakMap<Container, Eye>();
+const fromAbove = new WeakSet<Container>();
+
+/**
+ * Shows the tokens of `root`'s render group from straight above, wherever its picture's middle is: for a picture drawn
+ * once and kept while the view pans over it, whose tokens could only lean toward a middle nobody looks from.
+ */
+export const seenFromAbove = (root: Container): void => { fromAbove.add(root); };
 
 /**
  * The eye over the tokens of `root`'s render group, one for all of them: a pan writes three numbers once, not something
@@ -39,7 +46,7 @@ export function eyeOver(root: Container): Eye {
       const { width, height } = renderer.renderTarget.rootRenderTarget;
       const place = placeOf(root);
       const { x, y } = place.applyInverse({ x: width / 2, y: height / 2 });
-      const reach = calm?.matches ? 0 : (Math.hypot(place.a, place.b) * 2) / Math.min(width, height);
+      const reach = calm?.matches || fromAbove.has(root) ? 0 : (Math.hypot(place.a, place.b) * 2) / Math.min(width, height);
       const value = group.uniforms.uEye;
       if (value[0] === Math.fround(x) && value[1] === Math.fround(y) && value[2] === Math.fround(reach)) return;
       value.set([x, y, reach]);
