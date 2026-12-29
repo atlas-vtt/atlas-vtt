@@ -118,13 +118,12 @@ it('keeps HP bars shown on new scenes after saving a collection that had no defa
   });
 });
 
-it('restores hpBar on save when stored defaultWidgets omitted it, while keeping an explicit hpBar: false', () => {
+it('saves stored bar switches as they are: a missing one can be a bar the GM hid', () => {
   const hp = { ...dnd5e.rules.resources![0]! };
-  const omitted = draftFor({ conditions: [], defaultWidgets: { initiativeTracker: true }, resources: [hp] });
-  expect(omitted.result.current.toSettings().defaultWidgets).toEqual({ initiativeTracker: true, hpBar: true });
-
-  const explicitOff = draftFor({ conditions: [], defaultWidgets: { hpBar: false }, resources: [hp] });
-  expect(explicitOff.result.current.toSettings().defaultWidgets).toEqual({ hpBar: false });
+  for (const defaultWidgets of [{}, { initiativeTracker: true }, { hpBar: false }]) {
+    const { result } = draftFor({ conditions: [], defaultWidgets, resources: [hp] });
+    expect(result.current.toSettings().defaultWidgets).toEqual(defaultWidgets);
+  }
 });
 
 it('keeps what players see of a resource when its system is applied again', () => {

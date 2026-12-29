@@ -9,7 +9,7 @@ import { parseMovementRules, savedMovementRules, type MovementRules } from '../.
 import { collectionResources } from '../../../resources/collectionResources';
 import { keepingPlayerVisibility, savedResources } from '../../../resources/resourceDefinitions';
 import type { ResourceDefinition } from '../../../resources/resourceTypes';
-import { barsToShowOnScenes, draftBarWidgets, withChangedBars } from '../../../resources/sceneVisibility';
+import { barsToShowOnScenes, UNSET_BAR_WIDGETS, withChangedBars } from '../../../resources/sceneVisibility';
 import type { CollectionGridDefaults, ConditionDefinition } from '../../../types/collectionSettingsTypes';
 import type { DiceRules } from '../../../types/diceRulesTypes';
 import type { DiceSet } from '../../../types/diceSetTypes';
@@ -94,7 +94,7 @@ export function useRulesDraft(): RulesDraft {
     loadedResources.current = loaded;
     systemApplied.current = false;
     setResources(loaded);
-    setDefaultWidgets(draftBarWidgets(settings.defaultWidgets, loaded));
+    setDefaultWidgets(settings.defaultWidgets ?? UNSET_BAR_WIDGETS);
     setDice(settings.dice);
     setDiceSetId(settings.diceSetId);
     setInitiative(parseInitiativeRules(settings.initiative));

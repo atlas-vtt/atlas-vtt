@@ -27,19 +27,11 @@ export function barWidgets(resources: readonly ResourceDefinition[]): { hpBar: b
 }
 
 /**
- * The default widgets a settings draft starts from. A collection that never stored `defaultWidgets`
- * (such as a fresh vault's default collection) takes the bars of its resources instead of `{}`,
- * which `hiddenOnNewScenes` reads as hiding HP on every new scene. A stored object that omitted
- * `hpBar` restores it while HP is defined; an explicit `hpBar: false` stays.
+ * The switches of a collection that never stored its default widgets: HP shows and the secondary bar is hidden, as a
+ * new map always did. Stored widgets are taken as they are, since a flag missing there can be a bar the GM switched
+ * off: older presets dropped flags that were off.
  */
-export function draftBarWidgets(
-  stored: Record<string, boolean> | undefined,
-  resources: readonly ResourceDefinition[],
-): Record<string, boolean> {
-  const bars = barWidgets(resources);
-  if (!stored) return bars;
-  return 'hpBar' in stored || !bars.hpBar ? stored : { ...stored, hpBar: true };
-}
+export const UNSET_BAR_WIDGETS: Readonly<Record<string, boolean>> = { hpBar: true, stressBar: false };
 
 /**
  * `widgets` after the collection's resources changed from `before` to `after`: a bar whose
@@ -81,12 +73,11 @@ export function barsToShowOnScenes(
 
 /**
  * What a new scene hides of the two bars: those the collection's default widgets do not
- * switch on. A collection that never set its default widgets shows HP and hides the
- * secondary bar, as a new map always did.
+ * switch on.
  */
 export function hiddenOnNewScenes(defaultWidgets: Record<string, boolean> | undefined): string[] {
-  if (!defaultWidgets) return [STRESS_RESOURCE.key];
-  return BAR_WIDGETS.filter(([widget]) => !defaultWidgets[widget]).map(([, key]) => key);
+  const widgets = defaultWidgets ?? UNSET_BAR_WIDGETS;
+  return BAR_WIDGETS.filter(([widget]) => !widgets[widget]).map(([, key]) => key);
 }
 
 /** The keys in the hidden list of token settings as they are in memory. */

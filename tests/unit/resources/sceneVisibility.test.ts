@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barWidgets, draftBarWidgets, hiddenOnNewScenes, newSceneTokenSettings, toggleHidden, withChangedBars } from '../../../src/app/resources/sceneVisibility';
+import { barWidgets, hiddenOnNewScenes, newSceneTokenSettings, toggleHidden, withChangedBars } from '../../../src/app/resources/sceneVisibility';
 import { AMMO, HP, STRESS } from '../../mocks/resourceFixtures';
 import { DEFAULT_TOKEN_SETTINGS } from '../../../src/app/types/viewState';
 import { sceneAdoption } from '../../../src/app/services/assetTransfer/sceneAdoption';
@@ -36,15 +36,6 @@ describe('scene visibility of resources', () => {
     expect(withChangedBars({ hpBar: true, stressBar: true }, [HP, STRESS], [HP])).toEqual({ hpBar: true, stressBar: false });
     // Resources that stay leave the switches as the collection had them
     expect(withChangedBars({ hpBar: false }, [HP, STRESS], [HP, STRESS, AMMO])).toEqual({ hpBar: false });
-  });
-
-  it('starts a draft from its resources\' bars when defaultWidgets was unset and restores omitted hpBar', () => {
-    expect(draftBarWidgets(undefined, [HP])).toEqual({ hpBar: true, stressBar: false });
-    expect(draftBarWidgets(undefined, [HP, STRESS])).toEqual({ hpBar: true, stressBar: true });
-    expect(draftBarWidgets({}, [HP])).toEqual({ hpBar: true });
-    expect(draftBarWidgets({ initiativeTracker: true }, [HP])).toEqual({ initiativeTracker: true, hpBar: true });
-    expect(draftBarWidgets({ hpBar: false }, [HP])).toEqual({ hpBar: false });
-    expect(draftBarWidgets({}, [AMMO])).toEqual({});
   });
 });
 
