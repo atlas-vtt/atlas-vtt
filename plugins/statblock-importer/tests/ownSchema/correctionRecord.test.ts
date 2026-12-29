@@ -16,11 +16,14 @@ const entry: BookCorrection = { statblock: other, correction: { kind: 'entry', a
 const fix = { statblock: one, key: 'hp', value: { kind: 'typed', text: '9' } } as const;
 
 describe('what the user said of words on the page', () => {
-  it('takes the place of what was said of the same words, of the same role, and of the name', () => {
+  it('takes the place of what was said of the same words, of the same role and of the name on one statblock', () => {
     expect(withCorrectionIn([armour, speed, entry], read)).toEqual([armour, entry, read]);
-    // One role is one thing for the whole book, whichever statblock it was shown on.
+    // Another layout of the book may print the role elsewhere: both words stand. That it prints none is said of the whole book.
     const elsewhere: BookCorrection = { statblock: other, correction: { kind: 'role', role: 'armour', at: words(80, 5) } };
-    expect(withCorrectionIn([armour, speed], elsewhere)).toEqual([speed, elsewhere]);
+    const nowhere: BookCorrection = { statblock: other, correction: { kind: 'role', role: 'armour', at: null } };
+    expect(withCorrectionIn([armour, speed], elsewhere)).toEqual([armour, speed, elsewhere]);
+    expect(withCorrectionIn([armour, speed, elsewhere], nowhere)).toEqual([speed, nowhere]);
+    expect(withCorrectionIn([speed, nowhere], armour)).toEqual([speed, armour]);
     const named = (top: number, statblock = one): BookCorrection => ({ statblock, correction: { kind: 'name', at: words(top) } });
     expect(withCorrectionIn([named(60), named(60, other)], named(90))).toEqual([named(60, other), named(90)]);
   });

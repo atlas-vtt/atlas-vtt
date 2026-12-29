@@ -17,11 +17,15 @@ function samePlace(a: PrintedPlace, b: PrintedPlace): boolean {
   return a.page === b.page && covered(a.rects, b.rects) >= 0.5 * Math.min(areaOf(a.rects), areaOf(b.rects));
 }
 
-/** `now` takes the place of `before`: the Book's word on that role, that statblock's name, or those words. */
+/**
+ * `now` takes the place of `before`: what was said of that statblock's role or name, or of those words. That the Book
+ * prints none of a role is said of the whole Book: it and any word on where the role stands take each other back.
+ */
 function replaces(now: BookCorrection, before: BookCorrection): boolean {
   const [a, b] = [now.correction, before.correction];
-  if (a.kind === 'role' || b.kind === 'role') return a.kind === 'role' && b.kind === 'role' && a.role === b.role;
-  if (!sameFrame(now.statblock, before.statblock)) return false;
+  const here = sameFrame(now.statblock, before.statblock);
+  if (a.kind === 'role' || b.kind === 'role') return a.kind === 'role' && b.kind === 'role' && a.role === b.role && (here || a.at === null || b.at === null);
+  if (!here) return false;
   if (a.kind === 'typed' || b.kind === 'typed') return a.kind === 'typed' && b.kind === 'typed' && a.property === b.property;
   return (a.kind === 'name' && b.kind === 'name') || samePlace(a.at, b.at);
 }
