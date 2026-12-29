@@ -29,9 +29,6 @@ const nextStamp = (): number => (lastStamp = Math.max(Date.now(), lastStamp + 1)
 
 const isNote = (path: string): boolean => path.toLowerCase().endsWith('.md');
 
-const codeOf = (error: unknown): unknown => (error instanceof Error && 'code' in error ? error.code : undefined);
-const isDiskFull = (error: unknown): boolean => ['ENOSPC', 'EDQUOT'].includes(String(codeOf(error)));
-
 /** A copy that was written. */
 interface Kept {
   readonly path: string;
@@ -47,7 +44,8 @@ const stillRunning = new Set<string>();
 /** Writes the copy of `text` for the file at `path`; null where files are written without one. No trouble with it stops the write itself. */
 function keep(app: App, path: string, text: string): Kept | null {
   const files = isNote(path) ? null : syncFilesOf(app.vault.adapter);
-  if (!files) return null;
+  // On a disk that is nearly full the copy could take the very room the file needs.
+  if (!files?.hasRoomBeside(text)) return null;
   const kept = `${folderOf(app)}/${hashText(path)}.${nextStamp()}.txt`;
   try {
     files.write(kept, `${JSON.stringify(path)}\n${text}`);
@@ -59,76 +57,42 @@ function keep(app: App, path: string, text: string): Kept | null {
   return { path: kept, letGo: () => files.remove(kept) };
 }
 
-/** Whether `current` is what a stopped write of `text` leaves: nothing, zeros, or its beginning. Anything else is someone's, however broken. */
-function isCutFrom(current: string, text: string): boolean {
-  const left = current.replace(/[\0\uFFFD]+$/, '');
-  return left.trim() === '' || (current !== text && text.startsWith(left));
+/** The write failed: its copy stays, so the next look mends the file if it was left cut. The file is not touched here, where the write may not be over. */
+function leave(kept: Kept | null, error: unknown): void {
+  const isOver = error instanceof Error && 'code' in error;
+  if (kept && !isOver) stillRunning.add(kept.path);
 }
 
-/** Gives the file `healed` where a write of `text` left it cut, in one step no other write comes between, and answers what it holds then. Rejects for a file that is not there. */
-const mend = ({ vault: { adapter } }: App, path: string, text: string, healed = text): Promise<string> =>
-  adapter.process(path, (current) => (isCutFrom(current, text) ? healed : current));
-
-/** Puts a file right whose write of `text` failed with `error`, and answers whether it holds the text after all; if not, it holds `before` again. */
-async function putRight(app: App, path: string, text: string, before: string, kept: Kept | null, error: unknown): Promise<boolean> {
-  if (codeOf(error) === undefined) {
-    if (kept) stillRunning.add(kept.path);
-    return false;
-  }
-  const isFull = isDiskFull(error);
-  // The room the copy takes may be all the file lacked.
-  if (isFull) kept?.letGo();
-  try {
-    if (isFull && (await mend(app, path, text).catch(() => '')) === text) return true;
-    const held = await mend(app, path, text, before);
-    kept?.letGo();
-    return held === text;
-  } catch (failed) {
-    if (isFull) keep(app, path, text);
-    console.error(`[Atlas] ${path} may be cut; its text is kept for the next start`, failed);
-    return false;
-  }
-}
-
-/**
- * `vault.process` for a JSON file, kept whole. A write that fails leaves the file as it was. A note is written as ever:
- * nothing could tell whether its text was cut.
- */
+/** `vault.process` for a JSON file, kept whole. A note is written as ever: nothing could tell whether its text was cut. */
 export async function processKept(app: App, file: TFile, change: (text: string) => string): Promise<string> {
   // The path Obsidian writes to, also where the file is renamed before its turn comes.
   const { path } = file;
-  const write = { before: '', text: '', kept: null as Kept | null };
+  const copy = { kept: null as Kept | null };
   try {
     const held = await app.vault.process(file, (current) => {
-      write.before = current;
-      write.text = change(current);
-      if (write.text !== current) write.kept = keep(app, path, write.text);
-      return write.text;
+      const text = change(current);
+      if (text !== current) copy.kept = keep(app, path, text);
+      return text;
     });
-    write.kept?.letGo();
+    copy.kept?.letGo();
     return held;
   } catch (error) {
-    if (write.text !== write.before && !isNote(path) && (await putRight(app, path, write.text, write.before, write.kept, error))) return write.text;
+    leave(copy.kept, error);
     throw error;
   }
 }
 
 /** `vault.create` for a JSON file, kept whole. */
 export async function createKept(app: App, path: string, text: string): Promise<TFile> {
-  const isTaken = (): boolean => app.vault.getAbstractFileByPath(path) !== null;
   // A path that is taken is refused, and the file there is not this one's to finish.
-  if (isTaken()) return app.vault.create(path, text);
-  const kept = keep(app, path, text);
+  const kept = app.vault.getAbstractFileByPath(path) ? null : keep(app, path, text);
   try {
     const file = await app.vault.create(path, text);
     kept?.letGo();
     return file;
   } catch (error) {
     if (error instanceof Error && /already exists/i.test(error.message)) kept?.letGo();
-    else if (!isNote(path) && (await putRight(app, path, text, text, kept, error))) {
-      const file = app.vault.getFileByPath(path);
-      if (file) return file;
-    }
+    else leave(kept, error);
     throw error;
   }
 }
@@ -153,11 +117,18 @@ function readCopy(copy: string, of: string): { path: string; text: string } | nu
   }
 }
 
+/** Whether `current` is what a stopped write of `text` leaves: nothing, zeros, or its beginning. Anything else is someone's, however broken. */
+function isCutFrom(current: string, text: string): boolean {
+  const left = current.replace(/[\0\uFFFD]+$/, '');
+  return left.trim() === '' || (current !== text && text.startsWith(left));
+}
+
 /** Finishes the write the copy was made for, where it was stopped, and removes the copy; it stays while its file is out of reach. */
 async function finishWrite(app: App, { kept, of, stamp }: Copy): Promise<void> {
   const { adapter } = app.vault;
   const copy = readCopy(await adapter.read(kept), of);
-  if (copy && (await adapter.exists(copy.path))) await mend(app, copy.path, copy.text);
+  // The check and the write are one step no other write comes between.
+  if (copy && (await adapter.exists(copy.path))) await adapter.process(copy.path, (current) => (isCutFrom(current, copy.text) ? copy.text : current));
   // Either way: a clock set back makes an old copy look younger than new.
   else if (copy && Math.abs(Date.now() - stamp) < MISSING_MS) return;
   await adapter.remove(kept);

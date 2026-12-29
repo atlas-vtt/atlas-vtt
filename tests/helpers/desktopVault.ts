@@ -13,6 +13,7 @@ const fs = {
     });
   }),
   mkdirSync: vi.fn((): void => undefined),
+  statfsSync: vi.fn(() => ({ bavail: 1e9, bsize: 4096, files: 0, ffree: 0 })),
   unlinkSync: vi.fn((full: string): void => {
     fileOf(full, (vault, path) => { if (!vault.files.delete(path)) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); });
   }),
@@ -28,7 +29,7 @@ export function onDesktop(vault: InMemoryApp): InMemoryApp {
   const index = vaults.push(vault) - 1;
   const { adapter } = vault.app.vault;
   Object.setPrototypeOf(adapter, FileSystemAdapter.prototype);
-  Object.assign(adapter, { getFullPath: (path: string) => `${index}:${path}` });
+  Object.assign(adapter, { getBasePath: () => 'disk', getFullPath: (path: string) => `${index}:${path}` });
   Platform.isDesktopApp = true;
   vi.stubGlobal('window', Object.assign(Object.create(globalThis) as object, { require: (name: string) => (name === 'fs' ? fs : null) }));
   return vault;
