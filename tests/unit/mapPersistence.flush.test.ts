@@ -44,15 +44,28 @@ describe('map save flushing', () => {
   it('reports an earlier failed save to a book that needs this scene on disk until a save succeeds', async () => {
     vi.useFakeTimers();
     const { app, files } = createInMemoryApp({ files: { [path]: '{}' } });
-    vi.mocked(app.vault.process).mockRejectedValueOnce(new Error('disk full'));
+    vi.mocked(app.vault.process).mockRejectedValueOnce(new Error('disk full')).mockRejectedValueOnce(new Error('still full'));
     const storage = createAtlasStorage(app, { getState: () => ({ mapPath: path }) });
     await storage.setItem('atlas', { state: { revision: 1 }, version: 4 });
     await vi.advanceTimersByTimeAsync(500);
     await expect(storage.flush(path)).rejects.toThrow('scene');
     expect(files.get(path)).toBe('{}');
-    await storage.setItem('atlas', { state: { revision: 2 }, version: 4 });
     await storage.flush(path);
-    expect(JSON.parse(files.get(path)!).state.revision).toBe(2);
+    expect(JSON.parse(files.get(path)!).state.revision).toBe(1);
+  });
+
+  it('does not retry a failed scene over one that was loaded since or report it as written', async () => {
+    vi.useFakeTimers();
+    const content = JSON.stringify({ version: 4, state: { revision: 0 } });
+    const { app, files } = createInMemoryApp({ files: { [path]: content } });
+    app.vault.getFileByPath = app.vault.getAbstractFileByPath;
+    vi.mocked(app.vault.process).mockRejectedValueOnce(new Error('disk full'));
+    const storage = createAtlasStorage(app, { getState: () => ({ mapPath: path }) });
+    await storage.setItem('atlas', { state: { revision: 1 }, version: 4 });
+    await vi.advanceTimersByTimeAsync(500);
+    await storage.getItem('atlas');
+    await expect(storage.flush(path)).rejects.toThrow('scene');
+    expect(files.get(path)).toBe(content);
   });
 
   it('serializes saves so a slow older write cannot replace a newer snapshot', async () => {
