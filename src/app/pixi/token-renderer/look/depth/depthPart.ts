@@ -11,7 +11,7 @@ import { LAMP_REACH } from './lamps';
 import { LampUniforms } from './lampUniforms';
 import type { Outlines } from './placeGlsl';
 import { paintedShade, type PaintedAt } from './paintedShade';
-import { FULL_WIDTH, RELIEF, ROUND } from './relief';
+import { FLOOR, FULL_WIDTH, RELIEF, ROUND } from './relief';
 import type { RingRelief } from './ringRelief';
 import { hidesWithin } from './solidPicture';
 import { SHADE_PAD, SHADE_WIDTHS, shadeOf } from './shadeMaps';
@@ -44,14 +44,12 @@ const BLUR_TEXELS = 128;
 const OPAQUE = 0.996;
 const NO_EYE = new UniformGroup({ uEye: { value: new Float32Array(3), type: 'vec3<f32>' } });
 
-/** How opaque `view` is drawn in its render group; 0 where it is not shown. */
+/** How opaque `view` is drawn; 0 where it is not shown. */
 function shownAlpha(view: Container): number {
   let alpha = 1;
-  let within = true;
   for (let at: Container | null = view; at; at = at.parent) {
     if (!at.visible || !at.renderable || at.alpha <= 0) return 0;
-    if (at.isRenderGroup) within = false;
-    if (within) alpha *= at.alpha;
+    alpha *= at.alpha;
   }
   return alpha;
 }
@@ -139,7 +137,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
   };
   const mapped = artShade !== null && (!ring || ringShade !== null);
   const inner = ring && back && disc > 0 ? Math.min(disc, rim.radius) * 0.9 : 0;
-  const hole = inner > 0 && back && (back.texture === Texture.WHITE || hidesWithin(back.texture.source, back.box, inner)) ? inner : 0;
+  const hole = inner > 0 && back && (back.texture === Texture.WHITE || hidesWithin(back.texture.source, back.box, inner, -FLOOR * RELIEF.most * radius)) ? inner : 0;
   const apart = new UniformGroup({ uApart: { value: mapped ? 1 : 0, type: 'f32' } });
   const outlines = (): Outlines => (!mapped ? 'live' : light.combined ? 'combined' : 'mapped');
   const body = new Shader({ glProgram: depthProgram(mapped ? 'body' : 'whole', outlines()), resources: bodyResources });

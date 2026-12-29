@@ -81,32 +81,41 @@ it('lets the map through a token half seen through as evenly as if it were one p
   token(false, false);
   const { view: drawn } = parts.at(-1)!;
   const whole = view.at(500, 300);
-  drawn.alpha = 0.5;
-  const half = view.at(500, 300);
-  // On the ring, on the art, and on the shadow beside them, over a white page.
-  for (const [dx, dy] of [[90, 0], [-90, 20], [0, 0], [104, 104], [0, 106]] as const) {
-    const [solid, thin] = [whole(dx, dy), half(dx, dy)];
-    solid.forEach((channel, i) => expect(Math.abs(thin[i]! - (channel + 255) / 2), `${dx},${dy}`).toBeLessThan(3));
+  // Faded itself, and with all that lies around it, which is drawn as a group of its own.
+  for (const faded of [drawn, view.tokens.parent!]) {
+    faded.alpha = 0.5;
+    const half = view.at(500, 300);
+    faded.alpha = 1;
+    // On the ring, on the art, and on the shadow beside them, over a white page.
+    for (const [dx, dy] of [[90, 0], [-90, 20], [0, 0], [104, 104], [0, 106]] as const) {
+      const [solid, thin] = [whole(dx, dy), half(dx, dy)];
+      solid.forEach((channel, i) => expect(Math.abs(thin[i]! - (channel + 255) / 2), `${dx},${dy}`).toBeLessThan(3));
+    }
   }
 });
 
 it('keeps the shade in the middle of a token whose background has a hole there', () => {
-  const holed = (hole: boolean): Texture => {
+  const holed = (hole: boolean | 'corners'): Texture => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 200;
     const context = canvas.getContext('2d')!;
     context.fillStyle = '#0000ff';
-    context.fillRect(0, 0, 200, 200);
-    if (hole) context.clearRect(70, 70, 60, 60);
+    if (hole === 'corners') {
+      context.arc(100, 100, 82, 0, Math.PI * 2);
+      context.fill();
+    } else context.fillRect(0, 0, 200, 200);
+    if (hole === true) context.clearRect(70, 70, 60, 60);
     const texture = new Texture({ source: new CanvasSource({ resource: canvas }) });
     textures.push(texture);
     return texture;
   };
-  const meshes = (hole: boolean): number => {
+  const meshes = (hole: boolean | 'corners'): number => {
     token(false, false, { texture: holed(hole), box, tint: 0xffffff, painted: null });
     const shadow = parts.at(-1)!.view.children[0] as Mesh<MeshGeometry, Shader>;
     return shadow.geometry.positions.length;
   };
   // Where the background hides the map, its shadow has a hole as well: as many corners again.
   expect(meshes(false)).toBe(2 * meshes(true));
+  // Seen from aside a round one no longer covers all of it.
+  expect(meshes('corners')).toBe(meshes(true));
 });

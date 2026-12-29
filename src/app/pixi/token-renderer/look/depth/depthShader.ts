@@ -93,7 +93,7 @@ void main() {
   if (!open && !mayBeAbove) {
     ring = drawnRing();
     if (ring.a >= 0.996) {
-      finalColor = ring * uColor;
+      finalColor = ring * uColor * uWorldColorAlpha;
       return;
     }
   }
@@ -144,11 +144,11 @@ void main() {
   }
 
   if (!ringed) {
-    finalColor = over(art, below) * uColor;
+    finalColor = over(art, below) * uColor * uWorldColorAlpha;
     return;
   }
   if (art.a <= 0.0) {
-    finalColor = over(ring, below) * uColor;
+    finalColor = over(ring, below) * uColor * uWorldColorAlpha;
     return;
   }
 
@@ -160,5 +160,5 @@ void main() {
     float sunkBy = (1.0 - freed(p)) * clamp(-z / 0.04, 0.0, 1.0);
     if (sunkBy > 0.0) sunk.rgb *= mix(vec3(1.0), lightLeft(p, min(z, -0.02), vec2(1.0, 0.0)), sunkBy);
   }
-  finalColor = mix(over(ring, over(sunk, below)), over(art, over(ring, below)), above) * uColor;
+  finalColor = mix(over(ring, over(sunk, below)), over(art, over(ring, below)), above) * uColor * uWorldColorAlpha;
 }`;

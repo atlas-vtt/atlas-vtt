@@ -89,7 +89,9 @@ uniform vec4 uShapeBox;
 uniform float uClear, uThick, uReaching;
 /** uArc: overflow slice (at, width, mask kind); uHas: (ring, back, painted paper); uLod: 128-texel mip levels and max art blur. */
 uniform vec3 uArc, uHas, uLod;
-uniform vec4 uTakes[${MAX_THROWN}], uColor;
+uniform vec4 uTakes[${MAX_THROWN}];
+/** How the token is tinted and faded: by its own render group, and by all around that. */
+uniform vec4 uColor, uWorldColorAlpha;
 
 const float LOW = ${glsl(RELIEF.low)}, HIGH = ${glsl(RELIEF.high)}, FLOOR = ${glsl(FLOOR)}, WALL = ${glsl(WALL)};
 /** Without a ring the figure stands on the map: its heights begin a little over it. */

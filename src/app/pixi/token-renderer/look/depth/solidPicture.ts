@@ -19,8 +19,11 @@ function read(picture: TextureSource): Uint8ClampedArray | null {
   }
 }
 
-/** Whether `picture`, drawn over `box`, hides all that lies within `radius` of the token's middle; false where that cannot be known. */
-export function hidesWithin(picture: TextureSource, box: LookBox, radius: number): boolean {
+/**
+ * Whether `picture`, drawn over `box`, hides all that lies within `radius` of the token's middle, also seen from aside,
+ * where it lies up to `shift` off; false where that cannot be known.
+ */
+export function hidesWithin(picture: TextureSource, box: LookBox, radius: number, shift: number): boolean {
   if (Math.min(-box.x, box.x + box.width, -box.y, box.y + box.height) < radius) return false;
   let rgba = alphas.get(picture);
   if (rgba === undefined) alphas.set(picture, rgba = read(picture));
@@ -29,7 +32,7 @@ export function hidesWithin(picture: TextureSource, box: LookBox, radius: number
   for (let i = 0; i < SIDE * SIDE; i++) {
     const x = box.x + ((i % SIDE) + 0.5) * cellX;
     const y = box.y + (Math.floor(i / SIDE) + 0.5) * cellY;
-    if (rgba[i * 4 + 3]! < 254 && Math.hypot(x, y) < radius + Math.max(cellX, cellY)) return false;
+    if (rgba[i * 4 + 3]! < 254 && Math.hypot(x, y) < radius + shift + Math.max(cellX, cellY)) return false;
   }
   return true;
 }

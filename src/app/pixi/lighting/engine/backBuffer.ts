@@ -42,16 +42,16 @@ function deferFilterResolves(renderer: WebGLRenderer): void {
   const back = internalsOf(renderer);
   const execute = pipe.execute.bind(pipe);
   const finish = targets.finishRenderPass.bind(targets);
-  let filtering = false;
+  let filtering = 0;
   targets.finishRenderPass = (): void => {
-    if (!filtering || targets.renderSurface !== back._backBufferTexture) finish();
+    if (filtering === 0 || targets.renderSurface !== back._backBufferTexture) finish();
   };
   pipe.execute = (instruction): void => {
-    filtering = true;
+    filtering++;
     try {
       execute(instruction);
     } finally {
-      filtering = false;
+      filtering--;
     }
   };
 }

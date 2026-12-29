@@ -314,7 +314,7 @@ void main() {
     }
     vec4 back = textureLod(uBackTexture, vTextureCoord, 0.0);
     float grid = uGrid > 0.5 && !hole ? clamp(1.0 - back.a, 0.0, 1.0) : 0.0;
-    vec3 drawn = uGrid > 0.5 || hole ? back.rgb / max(back.a, 1.0 / 255.0) : back.rgb;
+    vec3 drawn = uGrid > 0.5 || hole ? min(back.rgb / max(back.a, 1.0 / 255.0), 1.0) : back.rgb;
     float grey = dot(toLinear(drawn), LUMA);
     vec3 remembered = vec3(grey) * MEMORY_SHOWN * uExploredTint;
     vec3 color = max(mix(uUnexplored, remembered, explored), 0.0);
@@ -342,7 +342,7 @@ ${traced ? TRACED_ZONE_READ_GLSL : POLYGON_ZONE_READ_GLSL}
   vec4 back = textureLod(uBackTexture, vTextureCoord, 0.0);
   // A marked grid erased the alpha beneath it, premultiplied: what is left of the scene there is its colour scaled by the alpha.
   float grid = uGrid > 0.5 && !hole ? clamp(1.0 - back.a, 0.0, 1.0) : 0.0;
-  vec3 drawn = uGrid > 0.5 || hole ? back.rgb / max(back.a, 1.0 / 255.0) : back.rgb;
+  vec3 drawn = uGrid > 0.5 || hole ? min(back.rgb / max(back.a, 1.0 / 255.0), 1.0) : back.rgb;
   vec3 albedo = toLinear(drawn);
   // rgb: the lights' light; alpha: its luminance had every light its bright level here.
   vec4 lamps = textureLod(uLightMap, world / uLightWorld, 0.0);

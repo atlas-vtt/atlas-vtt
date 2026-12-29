@@ -44,5 +44,5 @@ void main() {
   dx = dFdx(vAt);
   dy = dFdy(vAt);
   pixel = max(length(dx), length(dy));
-  finalColor = vec4(0.0, 0.0, 0.0, mapShade()) * uColor.a;
+  finalColor = vec4(0.0, 0.0, 0.0, mapShade()) * uColor.a * uWorldColorAlpha.a;
 }`;
