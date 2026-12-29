@@ -44,6 +44,16 @@ describe('a frame drawn by hand', () => {
     expect(read(taller, page).map((own) => own.some((line) => / 30$/.test(line)))).toEqual([true, true, true, true, true]);
   });
 
+  it('leaves out a word over the names that every one of them has, where it ends clear of it', () => {
+    const page = lines.flatMap((line, at) => (at % 6 === 0 ? [{ x: 50, y: line.y - 10, runs: [plain('Beasts', { size: 6, color: 0x333333 })] }, line] : [line]));
+    const higher = frames.map(({ parts }) => ({ parts: parts.map(({ page: on, rect: [x0, y0, x1, y1] }) => ({ page: on, rect: [x0, y0 - 9, x1, y1] as const })) }));
+    const saysIt = (own: string[] | undefined): boolean => own?.some((line) => line.includes('Beasts')) === true;
+    expect(read(higher, page).map(saysIt)).toEqual([true, true, true, true, true]);
+    // The first drawn under it, right over the name.
+    const [first] = frames;
+    expect(read([{ parts: (first?.parts ?? []).map(({ page: on, rect: [x0, , x1, y1] }) => ({ page: on, rect: [x0, 50, x1, y1] as const })) }, ...higher.slice(1)], page).map(saysIt)).toEqual([false, true, true, true, true]);
+  });
+
   it('keeps a line that stands whole in it over the look the others begin with, but none that runs on into it or is another\u2019s', () => {
     const over = { x: 50, y: 54, runs: [plain('Old Tusk', { size: 8 })] };
     const page = [over, ...lines.map((line) => ({ ...line, y: line.y + 14 }))];

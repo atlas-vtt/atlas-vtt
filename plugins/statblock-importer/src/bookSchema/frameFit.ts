@@ -12,6 +12,8 @@ import { wordsOf, type GlyphsOf, type Word } from './frameWords';
 
 /** How far a hand slips, in shares of the part's size. */
 const SLIP = 0.12;
+/** An edge this far (pt) from a line was drawn beside it, not through it. */
+const CLEAR = 3;
 /** A gap this wide (em) parts two pieces of one line: a column's gutter, not a space. */
 const PIECE_GAP_EM = 1.2;
 
@@ -137,11 +139,14 @@ function topOf(fit: Fit, heads: Heads): number {
   const reach = fit.column.filter((piece) => heads.has(piece.look) && Math.abs(piece.y0 - fit.rect[1]) <= fit.slip);
   let top = [...reach].sort((a, b) => Math.abs(a.y0 - fit.rect[1]) - Math.abs(b.y0 - fit.rect[1]))[0];
   if (!top) return crossed(fit) ?? continued(fit, -1);
+  const name = top;
+  // A frame that holds the line whole and ends clear of what stands over it leaves that out on purpose.
+  const isLeftOut = (piece: Piece): boolean => name.y0 >= fit.rect[1] && piece.y1 <= fit.rect[1] - CLEAR;
   for (const piece of [...reach].reverse()) {
     const usual = (heads.get(piece.look) ?? 0) >= 0.6 * (heads.get(top.look) ?? 0);
     // A sentence over the name is the text before the statblock.
     const sentence = piece.words.length >= 6 && sizeOf(top) > 1.1 * sizeOf(piece);
-    if (usual && !sentence && piece.y0 < top.y0 && top.y0 - piece.y1 < 1.5 * (top.y1 - top.y0)) top = piece;
+    if (usual && !sentence && !isLeftOut(piece) && piece.y0 < top.y0 && top.y0 - piece.y1 < 1.5 * (top.y1 - top.y0)) top = piece;
   }
   if (middle(top) > fit.rect[1] && !opens(top, fit.column)) return continued(fit, -1);
   return top.y0 - 0.3 * (top.y1 - top.y0);
