@@ -19,7 +19,7 @@ beforeAll(() => {
 describe('a book\'s extraction', () => {
   const book = [fiveE(1, 'Aboleth', {}, ['CHA:doubtful']), fiveE(3, 'Goblin'), fiveE(5, 'Ogre', {}, ['hp-unchecked', 'name-unverified'])];
 
-  it('reads the book for the game system chosen, keeps the choice, and opens the book with every statblock ticked and kept as a draft', async () => {
+  it('reads the book for the game system chosen, keeps the choice, and opens the book with no statblock ticked and kept as a draft', async () => {
     const lastSystem = memoryLastSystem();
     const { extraction, drafts, books } = makeExtraction(book, 8, { lastSystem });
     const seen: string[] = [];
@@ -37,11 +37,11 @@ describe('a book\'s extraction', () => {
     expect(fitted.fits[0]).toMatchObject({ templateId: FIVE_E, share: 1 });
     const opened = extraction.store.getState();
     expect(opened.draft).toMatchObject({ templateId: FIVE_E, createMode: 'extended', folder: 'Deep Dwellers', tokens: [], saved: [] });
-    expect(opened.draft?.statblocks.map((statblock) => statblock.included)).toEqual([true, true, true]);
+    expect(opened.draft?.statblocks.map((statblock) => statblock.included)).toEqual([false, false, false]);
     expect(opened.template).toMatchObject({ made: false, template: { id: FIVE_E } });
     extraction.book.edit({ type: 'toggle', id: 'statblock-3' });
     await extraction.book.flush();
-    expect((await drafts.read(SHA))?.statblocks.map((statblock) => statblock.included)).toEqual([true, false, true]);
+    expect((await drafts.read(SHA))?.statblocks.map((statblock) => statblock.included)).toEqual([false, true, false]);
   });
 
   it('ranks the template its reader writes for before a template of the vault that holds the statblocks as well', async () => {
@@ -86,12 +86,13 @@ describe('a book\'s extraction', () => {
     const { extraction, vault, drafts } = makeExtraction(book, 8, { files: { 'Deep Dwellers/Goblin.md': 'A note that was there before.' } });
     extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
     await settled(extraction, (state) => state.step === 'book');
+    extraction.book.edit({ type: 'tickAll', included: true });
     extraction.book.edit({ type: 'toggle', id: 'statblock-5' });
     extraction.book.edit({ type: 'setField', id: 'statblock-1', key: 'ac', value: 18 });
     await extraction.book.save();
     const saved = extraction.store.getState();
     expect([saved.step, saved.saving.kind]).toEqual(['saved', 'idle']);
-    expect(saved.summary).toEqual({ statblocks: 2, pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: null, patched: 0, conflicts: 0, keptPictures: 0 });
+    expect(saved.summary).toEqual({ statblocks: 2, notes: [{ name: 'Aboleth', path: 'Deep Dwellers/Aboleth.md' }, { name: 'Goblin 2', path: 'Deep Dwellers/Goblin 2.md' }], pictures: 0, tokens: 0, folder: 'Deep Dwellers', library: null, patched: 0, conflicts: 0, keptPictures: 0 });
     expect([...vault.files.keys()].sort()).toEqual(['Deep Dwellers/Aboleth.md', 'Deep Dwellers/Goblin 2.md', 'Deep Dwellers/Goblin.md']);
     expect(vault.files.get('Deep Dwellers/Aboleth.md')).toContain('ac: 18');
     expect(vault.files.get('Deep Dwellers/Aboleth.md')).toContain(`atlas-template: ${FIVE_E}`);
@@ -119,6 +120,7 @@ describe('a book\'s extraction', () => {
     const { extraction, vault } = makeExtraction(ships, 3);
     extraction.start({ kind: 'another' });
     const fitted = await settled(extraction, (state) => state.step === 'book');
+    extraction.book.edit({ type: 'tickAll', included: true });
     expect([fitted.templateId, fitted.draft?.createMode]).toEqual([null, 'new']);
     const made = extraction.store.getState().template;
     expect(made).toMatchObject({ made: true, template: { name: 'Deep Dwellers', builtIn: false } });
@@ -257,6 +259,7 @@ describe('the scan jobs of a session', () => {
     const first = makeExtraction([fiveE(1, 'Aboleth'), fiveE(3, 'Goblin')], 12);
     first.extraction.start({ kind: 'template', templateId: 'builtin:5e-2024-monster' });
     await settled(first.extraction, (state) => state.step === 'book');
+    first.extraction.book.edit({ type: 'tickAll', included: true });
     first.extraction.book.edit({ type: 'toggle', id: 'statblock-3' });
     const left = first.extraction.store.getState().draft;
     if (!left) throw new Error('The book did not open.');
