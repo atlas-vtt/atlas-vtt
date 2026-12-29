@@ -3,6 +3,7 @@ import type { Translation } from '../../types';
 export const wall = {
   "wall.placeDoor": "Posiziona porta",
   "wall.placeSecretDoor": "Posiziona porta segreta",
+  'wall.statue': 'Statua (illuminata, proietta un’ombra)',
   "wall.direction": "Direzione della luce",
   "wall.blockBoth": "Blocca entrambi i lati",
   "wall.allowLeft": "Consenti da sinistra",

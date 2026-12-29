@@ -3,6 +3,7 @@ import type { Translation } from '../../types';
 export const rooms: Translation = {
   'rooms.carve': 'Escavar',
   'rooms.fill': 'Preencher',
+  'rooms.statue': 'Estátua',
   'rooms.door': 'Porta',
   'rooms.rectangle': 'Retângulo',
   'rooms.points': 'Pontos',
@@ -17,6 +18,7 @@ export const rooms: Translation = {
   'rooms.bucketFoundNothing': 'O balde não encontrou chão aqui. Experimente outro ponto ou outra sensibilidade',
   'rooms.carveTip': 'Escave uma sala na rocha. Segure Alt para preencher',
   'rooms.fillTip': 'Preencha de volta com rocha. Segure Alt para escavar',
+  'rooms.statueTip': 'Desenhe em volta de uma estátua ou pilar: fica iluminado, projeta sombra e não esconde nada. Segure Alt para remover',
   'rooms.rectangleTip': 'Segure Shift para encaixar na grade',
   'rooms.pointsTip': 'Clique nos cantos e de novo no primeiro para fechar. Shift encaixa na grade',
   'rooms.doorHint': 'Arraste através de uma abertura. Segure Alt para uma porta secreta',

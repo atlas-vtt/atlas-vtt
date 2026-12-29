@@ -26,6 +26,8 @@ interface JointDrag {
   plain: boolean;
 }
 
+type WallChanges = Partial<Pick<WallSegment, 'direction' | 'blocks' | 'limited'>>;
+
 /**
  * Handles wall interaction: multi-selection, joint dragging, door toggling, bulk type changes
  * and deletion. Lights join the selection through `selectLight` (their markers take the pointer
@@ -165,11 +167,11 @@ export class WallInteraction {
     this.wallRenderer.forceRedraw();
   }
 
-  /** Changes all selected walls alike, as one undo step: the side they let light through, what they block, whether they are limited. */
-  updateSelected(changes: Partial<Pick<WallSegment, 'direction' | 'blocks' | 'limited'>>): void {
+  /** Changes all selected walls alike, or each by its id, as one undo step: the side they let light through, what they block, whether they are limited. */
+  updateSelected(changes: WallChanges | ((id: string) => WallChanges)): void {
     this.keepShownSelection();
     const state = this.store.getState();
-    runHistoryTransaction(this.store, () => this.selectedWallIds.forEach((id) => state.patchObject('walls', id, changes)));
+    runHistoryTransaction(this.store, () => this.selectedWallIds.forEach((id) => state.patchObject('walls', id, typeof changes === 'function' ? changes(id) : changes)));
     this.wallRenderer.forceRedraw();
   }
 

@@ -9,6 +9,7 @@ import { lightMapFragment, lightMapVertex } from './lightMapShader';
 import { limitedFragment, limitedVertex } from './limitedShader';
 import { sightFragment, sightVertex } from './sightShader';
 import { tileFragment, tileVertex } from './tileShader';
+import { statueFragment, statueVertex } from './statueShader';
 import { tileSmoothFragment } from './tileSmoothShader';
 import { areaBlurFragment, areaDistanceFragment, areaTileFragment } from './areaTileShader';
 import { flatZoneFragment, zoneFragment } from './zoneShader';
@@ -40,6 +41,7 @@ export const ENGINE_SHADERS = {
   areaTile: { name: 'atlas-area-light-tile', vertex: tileVertex, fragment: areaTileFragment },
   areaBlur: { name: 'atlas-area-light-blur', vertex: tileVertex, fragment: areaBlurFragment },
   tileLimited: { name: 'atlas-visibility-tile-limited', vertex: limitedVertex, fragment: limitedFragment },
+  statueTile: { name: 'atlas-visibility-tile-statue', vertex: statueVertex, fragment: statueFragment },
   reflection: { name: 'atlas-reflected-light', vertex: reflectionVertex, fragment: reflectionFragment },
   reflectionBlur: { name: 'atlas-reflected-light-blur', vertex: reflectionBlurVertex, fragment: reflectionBlurFragment },
   lightMap: { name: 'atlas-light-map', vertex: lightMapVertex, fragment: lightMapFragment },

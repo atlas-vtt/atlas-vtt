@@ -38,7 +38,8 @@ export class RoomBucketTool {
     const { store, canvas, parent, mapImage, shown, carve } = deps;
     this.pouring = new BucketPouring({
       parent, mapImage, canvas, shown, carve,
-      floor: () => wallSpaces(levelObjects(store.getState()).walls),
+      // A statue stands on a room's floor: it closes no holes with it.
+      floor: () => (store.getState().roomTool.action === 'statue' ? [] : wallSpaces(levelObjects(store.getState()).walls)),
       nothingFound: () => showNotice(t('rooms.bucketFoundNothing')),
     });
     const onKey = (event: KeyboardEvent): void => {

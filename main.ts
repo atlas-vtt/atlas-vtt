@@ -73,6 +73,7 @@ import { supportSettingsSection } from './src/app/settings/supportSettingsSectio
 import { registerAtlasLeafSync } from './src/app/plugin/atlasLeaves';
 import { EXTENSION_ATLASMAP } from './src/app/utils/sceneFiles';
 import { registerColorSwatchIcons } from './src/app/plugin/colorSwatchIcons';
+import { registerStatueIcon } from './src/app/plugin/statueIcon';
 import { HeaderAutocompleteSuggest } from './src/app/plugin/HeaderAutocompleteSuggest';
 import { registerAtlasLinks } from './src/app/links/registerAtlasLinks';
 import { openDashboard, registerCommands } from './src/app/plugin/registerCommands';
@@ -335,6 +336,7 @@ export default class AtlasVTTPlugin extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       if (this.unloaded) return;
       registerColorSwatchIcons();
+      registerStatueIcon();
       this.imageDisplayService.registerContextMenu();
       registerChromeVisibility(this);
       warnOfPartUpdate(this.manifest.version);

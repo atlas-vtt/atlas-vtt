@@ -3,6 +3,7 @@ import type { Message } from '../../types';
 export const wall = {
   'wall.placeDoor': 'Place door',
   'wall.placeSecretDoor': 'Place secret door',
+  'wall.statue': 'Statue (lit, casts a shadow)',
   'wall.direction': 'Light direction',
   'wall.blockBoth': 'Block both sides',
   'wall.allowLeft': 'Allow from left',

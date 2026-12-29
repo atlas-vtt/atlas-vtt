@@ -3,6 +3,7 @@ import type { Translation } from '../../types';
 export const rooms: Translation = {
   'rooms.carve': '挖掘',
   'rooms.fill': '填回',
+  'rooms.statue': '雕像',
   'rooms.door': '门',
   'rooms.rectangle': '矩形',
   'rooms.points': '逐点',
@@ -17,6 +18,7 @@ export const rooms: Translation = {
   'rooms.bucketFoundNothing': '油漆桶在此处未找到地面。请换一个位置或调整灵敏度',
   'rooms.carveTip': '从岩石中挖出房间。按住 Alt 改为填回',
   'rooms.fillTip': '把岩石填回去。按住 Alt 改为挖掘',
+  'rooms.statueTip': '沿雕像或柱子绘制轮廓：它会被照亮并投下阴影，但不遮挡视线。按住 Alt 改为移除',
   'rooms.rectangleTip': '按住 Shift 吸附到网格',
   'rooms.pointsTip': '点击各个角，再点第一个闭合。Shift 吸附到网格',
   'rooms.doorHint': '拖过一个开口。按住 Alt 做成密门',

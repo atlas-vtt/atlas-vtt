@@ -17,20 +17,18 @@ function smoothTaps(): string {
 }
 
 /**
- * Smooths a raw tile (`uRaw`, same texel grid, the tile's `uTexels` in its corner). Each texel
- * becomes a Gaussian-weighted average of the texels closer than its clearance (and than
+ * `smoothedAt(texel)`: the raw tile (`uRaw`, same texel grid, the tile's `uTexels` in its corner)
+ * as a Gaussian-weighted average of the texels closer than the texel's clearance (and than
  * `TILE_SMOOTH` texels): that disc holds no wall, so every texel read lies in the same free
  * region as this one and light spreads within free space, never across a wall. Near walls the
  * disc shrinks, keeping contact shadows crisp; texels without clearance read no neighbours and
  * stay exactly 0, as the trace left them. The composite lights the capsule's edge (`wallPushGlsl`).
  */
-export const tileSmoothFragment = `${GLSL_VERSION}
-in vec2 vUv;
+export const TILE_SMOOTH_GLSL = `
 uniform vec4 uTileRect;
 uniform float uTexel;
 uniform vec2 uTexels;
 uniform sampler2D uRaw;
-out vec4 finalColor;
 ${TILE_CLEARANCE_GLSL}
 
 ivec2 here;
@@ -45,15 +43,24 @@ void tap(ivec2 offset, float q, float weight) {
   weights += weight;
 }
 
-void main() {
-  here = ivec2(gl_FragCoord.xy);
+float smoothedAt(ivec2 texel) {
   last = ivec2(uTexels) - 1;
+  here = clamp(texel, ivec2(0), last);
   float c = clearance(uTileRect.xy + (vec2(here) + 0.5) * uTexel);
   float reach = c / uTexel;
   reach2 = reach * max(reach, 0.0);
   sum = texelFetch(uRaw, here, 0).r;
-  if (reach2 <= 1.0) { finalColor = vec4(sum, 0.0, 0.0, 1.0); return; }
+  if (reach2 <= 1.0) return sum;
   weights = 1.0;
 ${smoothTaps()}
-  finalColor = vec4(sum / weights, 0.0, 0.0, 1.0);
+  return sum / weights;
+}`;
+
+/** Smooths a raw tile. */
+export const tileSmoothFragment = `${GLSL_VERSION}
+in vec2 vUv;
+out vec4 finalColor;
+${TILE_SMOOTH_GLSL}
+void main() {
+  finalColor = vec4(smoothedAt(ivec2(gl_FragCoord.xy)), 0.0, 0.0, 1.0);
 }`;

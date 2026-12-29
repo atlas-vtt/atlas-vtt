@@ -3,6 +3,7 @@ import type { Viewport } from 'pixi-viewport';
 import { strokePolygons } from '../../lighting/exploredEdits';
 import { roomDoor } from '../../lighting/roomDoor';
 import { areaOf, type RoomArea } from '../../lighting/rooms';
+import { statueEdit } from '../../lighting/statueShapes';
 import { carvedWalls, filledWalls } from '../../lighting/wallCarving';
 import { wallSpaces } from '../../lighting/wallSpaces';
 import { levelObjects } from '../../levels/levelObjects';
@@ -18,6 +19,7 @@ import { RoomBucketTool } from './roomBucketTool';
 import { RoomPointer } from './RoomPointer';
 import { RoomOverlay } from './RoomOverlay';
 import { roomSizesOf } from '../../stores/roomsSlice';
+import { onPointerLost } from '../utils/pointerLoss';
 import { wallEndReach } from './wallEnds';
 
 export interface RoomEditorDeps {
@@ -44,7 +46,8 @@ const DOOR_DRAG = 5;
  * corner, with a lasso or a brush, and filled back in the same ways. A room is its walls and
  * nothing else: carving writes walls like any others (`carvedWalls`), one write and one undo step, which the
  * walls mode then edits, and a shape carved into a room opens into it. A door is dragged across
- * an opening, its ends reaching the walls beside it.
+ * an opening, its ends reaching the walls beside it. A statue is drawn with the same shapes onto
+ * the floor (`statueEdit`).
  */
 export class RoomEditor {
   private readonly overlay: RoomOverlay;
@@ -59,6 +62,9 @@ export class RoomEditor {
   private door: { from: Point; secret: boolean } | null = null;
   /** The stroke under way fills rock back in. */
   private filling = false;
+  /** The stroke under way draws a statue, or with `filling` takes away from statues. */
+  private statue = false;
+  private unwatch: (() => void) | null = null;
   private readonly cleanups: Array<() => void> = [];
 
   constructor(private readonly deps: RoomEditorDeps) {
@@ -68,10 +74,7 @@ export class RoomEditor {
     this.bucket = new RoomBucketTool({
       store, canvas: deps.canvas, parent: this.overlay.view, mapImage: deps.mapImage, shown: () => this.shown,
       carve: (area, filling) => this.apply(area, filling),
-      onAlt: (held) => {
-        this.takeAlt(held);
-        this.draw();
-      },
+      onAlt: (held) => { this.takeAlt(held); this.draw(); },
     });
     const onSubMode = (subMode: WallToolSubMode): void => {
       const was = this.active;
@@ -140,6 +143,7 @@ export class RoomEditor {
       return true;
     }
     this.filling = (roomTool.action === 'fill') !== keys.altKey;
+    this.statue = roomTool.action === 'statue';
     this.bucket.altHeld = keys.altKey;
     if (roomTool.shape === 'polygon') {
       if (closesDraft(this.draft, point, this.zoom())) this.closeDraft();
@@ -229,15 +233,8 @@ export class RoomEditor {
   };
 
   private watchPointer(on: boolean): void {
-    const { canvas } = this.deps;
-    const win = canvas.ownerDocument.defaultView;
-    if (on) {
-      canvas.addEventListener('pointercancel', this.abort);
-      win?.addEventListener('blur', this.abort);
-    } else {
-      canvas.removeEventListener('pointercancel', this.abort);
-      win?.removeEventListener('blur', this.abort);
-    }
+    this.unwatch?.();
+    this.unwatch = on ? onPointerLost(this.deps.canvas, this.abort) : null;
   }
 
   private closeDraft(): void {
@@ -260,13 +257,14 @@ export class RoomEditor {
     state.editWalls(remove, add);
   }
 
-  /** Carves `area` or fills it in, as one edit of the level's walls and one undo step. */
+  /** Carves `area`, fills it in or makes a statue of it, as one edit of the level's walls and one undo step. */
   private apply(area: RoomArea, filling = this.filling): void {
     if (area.length === 0) return;
     const state = this.deps.store.getState();
     const walls = levelObjects(state).walls;
     const chain = `room_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const { remove, add } = (filling ? filledWalls : carvedWalls)(area, wallList(walls), wallSpaces(walls), chain);
+    const { remove, add } = this.statue ? statueEdit(area, wallList(walls), filling, chain)
+      : (filling ? filledWalls : carvedWalls)(area, wallList(walls), wallSpaces(walls), chain);
     if (remove.length === 0 && add.length === 0) return;
     state.editWalls(remove, add);
     // What was just carved shows at once.
