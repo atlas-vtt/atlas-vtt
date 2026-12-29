@@ -36,8 +36,9 @@ vec3 relit(vec3 ring, float alpha, vec2 q, vec2 uv) {
   vec2 lean = form.rg * 2.0 - 1.0;
   vec3 facing = normalize(vec3(lean, sqrt(max(1.0 - dot(lean, lean), 0.03))));
   float painted = exp2(form.b * 5.0 - 3.0);
-  // By daylight a ring that is not turned is as painted.
-  vec3 light = uSunShare > 0.0 ? vec3(uSunShare * litFrom(facing, vSunDir) / litFrom(facing, SUN_PAINTED_DIR)) : vec3(0.0);
+  // By daylight a ring that is not turned is as painted, and one painted evenly however it is turned.
+  float day = uPaintedBy.z > 0.5 ? max(1.0 + dot(vPainted, facing.xy), 0.2) / max(1.0 + dot(uPaintedBy.xy, facing.xy), 0.2) : litFrom(facing, vSunDir) / litFrom(facing, SUN_PAINTED_DIR);
+  vec3 light = vec3(uSunShare * day);
   vec3 shine = uSunShare > 0.0 && dot(vLean, vLean) > 1e-8 ? vec3(0.6 * uSunShare * max(shineOf(facing, vSunDir, vEyeDir) - shineOf(facing, vSunDir, vec3(0.0, 0.0, 1.0)), 0.0)) : vec3(0.0);
   for (int i = 0; i < ${MAX_LAMPS}; i++) {
     if (vLamps[i].w <= 0.0) break;
@@ -51,13 +52,14 @@ vec3 relit(vec3 ring, float alpha, vec2 q, vec2 uv) {
   const vec3 WEIGHTS = vec3(0.2126, 0.7152, 0.0722);
   float wholeLum = max(dot(vRingWhole.rgb, WEIGHTS), 1e-3);
   float bright = dot(lit, WEIGHTS);
-  lit = mix(lit, vRingWhole.rgb * bright / wholeLum, 0.8 * smoothstep(1.1, 2.6, much));
+  float ink = 1.0 - smoothstep(0.1, 0.3, dot(ring, WEIGHTS) / max(alpha, 0.01));
+  lit = mix(lit, vRingWhole.rgb * bright / wholeLum, 0.8 * ink * smoothstep(1.1, 2.6, much));
   // Its light places are worn smooth and shine most, its cracks not at all.
   float smoothness = smoothstep(0.35, 1.7, dot(ring, WEIGHTS) / painted / max(wholeLum * alpha / max(vRingWhole.a, 0.01), 1e-3));
   lit += uRelieved.y * shine * smoothness * alpha;
-  // Bright places near full light and keep their hue, however close the lamp.
+  // Places brighter than painted near full light and keep their hue, however close the lamp.
   float most = max(max(lit.r, lit.g), lit.b);
-  float knee = 0.62 * alpha;
+  float knee = max(0.62 * alpha, max(max(ring.r, ring.g), ring.b));
   float over = max(most - knee, 0.0) / max(alpha - knee, 1e-3);
   return over > 0.0 ? lit * (knee + (alpha - knee) * over / (1.0 + over)) / most : lit;
 }

@@ -23,9 +23,9 @@ export function useReplacedPicture(editTokens: readonly EditTokenInput[] | null,
     const shown = previews.current().find((preview) => preview.id === id) ?? editTokens?.find((token) => token.id === id);
     if (!shown) return;
     const { name, tags = [], showRing = true, size } = shown;
-    // Only the whole art the picture replaces goes from the look.
+    // Only the whole art the picture replaces goes from the look; a token without one stays so, whatever new tokens start with.
     const { art: _art, ...look } = shown.look ?? {};
-    previews.addImages([{ file, id, name, tags, showRing, size, ...(Object.keys(look).length > 0 && { look }) }]);
+    previews.addImages([{ file, id, name, tags, showRing, size, look: Object.keys(look).length > 0 ? look : undefined }]);
   };
   const latest = useRef(replaceOf);
   latest.current = replaceOf;

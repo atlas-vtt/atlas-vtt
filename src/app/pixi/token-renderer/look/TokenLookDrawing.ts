@@ -1,5 +1,5 @@
 import { Container, Texture, type TextureSource } from 'pixi.js';
-import { builtInRingRelief, IRON_RING_ID, shownBuiltInRing } from '../../../tokenLooks/builtInRings';
+import { IRON_RING_ID, shownBuiltInRing } from '../../../tokenLooks/builtInRings';
 import { layOutLook, type LaidPart, type LookBox, type LookClip, type LookLayout } from '../../../tokenLooks/lookLayout';
 import { lookSource } from '../../../tokenLooks/lookSource';
 import { tokenRingTint, UNTINTED_RING } from '../../../tokenLooks/ringTint';
@@ -11,6 +11,7 @@ import { boxKey, holdComposed, type ComposedHold, type Composition, type Placed 
 import { cutPart, cutsLive } from './cutMesh';
 import { holdLoadedPicture, holdPicture, type PictureHold } from './lookPictures';
 import { depthOfLook } from './depth/depthOfLook';
+import { ringReliefOf } from './depth/ringRelief';
 import { drawsFlat, hasShadowsOver, watchFlatShadows } from './depth/sceneLights';
 import { backgroundFill, overFill, ringFill, type PartInputs } from './partFills';
 import { LookMotion } from './LookMotion';
@@ -165,17 +166,17 @@ export class TokenLookDrawing {
   }
 
   /** Draws the look again by itself: a picture of it arrived. */
-  private again(): void {
+  private readonly again = (): void => {
     if (this.destroyed || !this.last) return;
     this.draw(this.last);
     this.onRedrawn();
-  }
+  };
 
   /** The ring drawn for `wanted`: its own once its picture is there, else the one shown before, the default ring, iron. */
-  private ringFor(wanted: ShownRing, hold: Hold, holdLoaded: Hold, relief: PictureHold | null): { ring: ShownRing; picture: PictureHold | null } {
+  private ringFor(wanted: ShownRing, hold: Hold, holdLoaded: Hold, reliefOf: PartInputs['reliefOf']): { ring: ShownRing; picture: PictureHold | null } {
     const own = hold(wanted.picture);
     // Drawn with depth another ring gives way to it once its form is here too, or the light on it would turn when that arrives.
-    if (own?.texture && (!relief || relief.texture || relief.failed || this.shownRing === wanted)) return { ring: wanted, picture: own };
+    if (own?.texture && (reliefOf(wanted, own) !== undefined || this.shownRing === wanted)) return { ring: wanted, picture: own };
     for (const ring of [this.shownRing, lookSource.defaultRing(), shownBuiltInRing(IRON_RING_ID)]) {
       const loaded = ring && ring !== wanted ? holdLoaded(ring.picture) : null;
       if (ring && loaded) return { ring, picture: loaded };
@@ -183,14 +184,14 @@ export class TokenLookDrawing {
     return { ring: wanted, picture: own?.texture ? own : null };
   }
 
-  private build(input: LookDraw, hold: Hold, holdLoaded: Hold, holdOwn: PartInputs['holdOwn']): void {
+  private build(input: LookDraw, hold: Hold, holdLoaded: Hold, holdOwn: (url: string) => PictureHold | null): void {
     let look = input.look;
     const flat = (this.drawnFlat = look.depth && drawsFlat(this.behind));
     const useDepth = look.depth && !flat;
+    const reliefOf: PartInputs['reliefOf'] = (ring, picture) => (useDepth ? ringReliefOf(ring, picture, holdOwn, this.again) : null);
     let ringPicture: PictureHold | null = null;
     if (look.ring) {
-      const relief = useDepth ? builtInRingRelief(look.ring.id) : null;
-      const chosen = this.ringFor(look.ring, hold, holdLoaded, relief && holdOwn(relief.picture));
+      const chosen = this.ringFor(look.ring, hold, holdLoaded, reliefOf);
       ringPicture = chosen.picture;
       if (chosen.ring !== look.ring) look = { ...look, ring: chosen.ring };
       if (ringPicture) this.shownRing = chosen.ring;
@@ -209,7 +210,7 @@ export class TokenLookDrawing {
     this.composedArt = null;
     this.flatWatch.sync(look.depth && !hasShadowsOver(this.behind));
     const at: PartInputs = {
-      look, art, artKey, shape, ringPicture, ringScale: input.ringScale, tint, colourTint, motion: this.motion, hold, holdOwn,
+      look, art, artKey, shape, ringPicture, ringScale: input.ringScale, tint, colourTint, motion: this.motion, hold, reliefOf,
       compose: (composition) => this.compose(composition).texture,
     };
     const depth = useDepth ? depthOfLook(layout, at, art !== null && moving.has(art.source)) : null;

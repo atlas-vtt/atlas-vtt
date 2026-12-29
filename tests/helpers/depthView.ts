@@ -1,3 +1,4 @@
+import { DEPTH_PART_LABEL } from '../../src/app/pixi/token-renderer/look/depth/depthPart';
 import { CanvasSource, Container, Rectangle, RenderTexture, Texture, WebGLRenderer } from 'pixi.js';
 import { expect, vi } from 'vitest';
 import type { GridSystem } from '../../src/app/grid/GridSystem';
@@ -90,6 +91,13 @@ export class DepthView {
     this.tokens.addChild(group);
     this.groups.push(group);
     await vi.waitFor(() => expect(ready(this.at(400, 400))).toBe(true), { timeout: 5000, interval: 20 });
+    return group;
+  }
+
+  /** The same once it is drawn with depth: until the form of its ring is read it stands there flat. */
+  async deepToken(...of: Parameters<DepthView['token']>): Promise<TokenGroupContainer> {
+    const group = await this.token(...of);
+    await vi.waitFor(() => expect(group.getChildByLabel(DEPTH_PART_LABEL, true)).not.toBeNull(), { timeout: 5000, interval: 20 });
     return group;
   }
 

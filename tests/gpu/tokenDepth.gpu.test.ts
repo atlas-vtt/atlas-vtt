@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { composedPictureCount } from '../../src/app/pixi/token-renderer/look/composedPictures';
 import { seenFromAbove } from '../../src/app/pixi/token-renderer/look/depth/eye';
 import { LOOK_BEHIND_LABEL } from '../../src/app/pixi/token-renderer/look/lookParts';
+import { DEPTH_PART_LABEL } from '../../src/app/pixi/token-renderer/look/depth/depthPart';
 import { depthLook as look, DepthView, isBlue, isGreen, isRed, redRing, type Pixels } from '../helpers/depthView';
 import { IRON_RING_ID, shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 import { ownRing, picture } from '../helpers/lookFixtures';
@@ -233,8 +234,9 @@ describe('a token drawn with depth', () => {
     const ring = ownRing('ring.png', { opening: { x: 0, y: 0, radius: 0.5, reach: 0.75 }, shape: { kind: 'vault', path: 'shape.png' } });
     const reaches: number[] = [];
     for (const depth of [false, true]) {
-      const group = await view.token(`shaped${depth}`, look({ ring, over: null, depth }), hasRing);
+      const group = await view[depth ? 'deepToken' : 'token'](`shaped${depth}`, look({ ring, over: null, depth }), hasRing);
       view.factory.createTokenRing(group, null, group.tokenSize * 1.5);
+      await expect.poll(() => group.getChildByLabel(DEPTH_PART_LABEL, true) !== null).toBe(depth);
       reaches.push(reach(view.at(400, 400)));
       view.empty();
     }

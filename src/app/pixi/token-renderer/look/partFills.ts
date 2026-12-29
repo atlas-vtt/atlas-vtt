@@ -2,10 +2,11 @@ import { Texture } from 'pixi.js';
 import type { LookBox } from '../../../tokenLooks/lookLayout';
 import type { ArcCut } from '../../../tokenLooks/overArc';
 import { tokenRingTint, UNTINTED_RING } from '../../../tokenLooks/ringTint';
-import type { PictureRef, ShownLook } from '../../../tokenLooks/shownLook';
+import type { PictureRef, ShownLook, ShownRing } from '../../../tokenLooks/shownLook';
 import type { Composition } from './composedPictures';
 import { gradientPainter } from './lookParts';
 import type { LookMotion } from './LookMotion';
+import type { RingRelief } from './depth/ringRelief';
 import { overflowMask } from './overflowMask';
 import { ringTexture, type PictureHold } from './lookPictures';
 
@@ -22,8 +23,8 @@ export interface PartInputs {
   readonly colourTint: number;
   readonly motion: LookMotion;
   readonly hold: (picture: PictureRef) => PictureHold | null;
-  /** The same of a picture that comes with Atlas, by its address. */
-  readonly holdOwn: (url: string) => PictureHold | null;
+  /** The form of a ring by its still picture (`ringReliefOf`). */
+  readonly reliefOf: (ring: ShownRing, picture: PictureHold) => RingRelief | null | undefined;
   readonly compose: (composition: Composition) => Texture;
 }
 

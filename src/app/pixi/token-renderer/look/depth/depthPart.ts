@@ -159,6 +159,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
       uMapped: vector(artShade ? 1 : 0, ringShade ? 1 : 0),
       uThick: { value: Math.min(1, art.box.width / radius / FULL_WIDTH, art.box.height / radius / FULL_WIDTH), type: 'f32' },
       uRelieved: vector(ring?.relief ? 1 : 0, ring?.relief?.gloss ?? 0, ring && ringShade ? roundingOf((disc - rim.radius) / radius) : 0),
+      uPaintedBy: vector(ring?.relief?.painted?.x ?? 0, ring?.relief?.painted?.y ?? 0, ring?.relief?.painted ? 1 : 0),
       uRingTint: vector(...rgb(ring?.tint ?? 0xffffff)),
       uBackTint: vector(...rgb(back?.tint ?? 0xffffff)),
     }),

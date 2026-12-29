@@ -24,8 +24,8 @@ const DOME = 0.6;
 /** Alpha below this is clear, whatever the figure is made of. */
 const CLEAR = 0.06;
 
-/** The alpha most of the figure has: 1 for most, less for one of slime or mist. */
-function bodyAlpha(rgba: Uint8ClampedArray, count: number): number {
+/** The alpha most of a figure or a ring has: 1 for most, less for one of slime, mist or glass. */
+export function bodyAlpha(rgba: ArrayLike<number>, count: number): number {
   const seen = Array.from({ length: count }, (_, i) => rgba[i * 4 + 3]! / 255).filter((alpha) => alpha > CLEAR).sort((a, b) => a - b);
   return seen[Math.floor(seen.length * 0.75)] ?? 1;
 }

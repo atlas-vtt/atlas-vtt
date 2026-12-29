@@ -117,6 +117,8 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: /Update/ }));
   await waitFor(() => expect(fake.save).toHaveBeenCalled());
   expect(fake.save.mock.lastCall![0].previews).toEqual([expect.objectContaining({ name: kept, file: replacement })]);
+  // It is no new token: flat before, it stays flat.
+  expect(fake.save.mock.lastCall![0].previews[0].look).toBeUndefined();
 });
 
 it('Escape dismisses the layout menu before closing the importer over an active map', async () => {

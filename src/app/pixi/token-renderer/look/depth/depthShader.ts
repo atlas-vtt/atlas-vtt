@@ -15,7 +15,7 @@ precision highp sampler2D;
 in vec2 aPosition;
 in vec2 aUV;
 out vec2 vAt;
-flat out vec2 vLean, vSun, vArcDir;
+flat out vec2 vLean, vSun, vPainted, vArcDir;
 flat out vec3 vEyeDir, vSunDir, vArcCos;
 flat out vec4 vRingWhole;
 flat out float vLeanLen;
@@ -24,7 +24,7 @@ flat out vec4 vThrown[${MAX_THROWN}];
 
 uniform mat3 uProjectionMatrix, uWorldTransformMatrix, uTransformMatrix;
 uniform sampler2D uRing;
-uniform vec3 uEye, uHas, uArc;
+uniform vec3 uEye, uHas, uArc, uPaintedBy;
 uniform vec4 uBounds;
 uniform float uRadius, uReaching;
 
@@ -42,6 +42,7 @@ void main() {
   vLean = lean / sqrt(1.0 + dot(lean, lean) / (MOST * MOST));
   vLeanLen = length(vLean);
   vSun = SUN * turn;
+  vPainted = uPaintedBy.xy * turn;
   float arcRad = radians(uArc.x);
   vArcDir = vec2(sin(arcRad), -cos(arcRad));
   float halfArc = uArc.y * 0.5;
@@ -78,7 +79,7 @@ export const DEPTH_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 vAt;
-flat in vec2 vLean, vSun, vArcDir;
+flat in vec2 vLean, vSun, vPainted, vArcDir;
 flat in vec3 vEyeDir, vSunDir, vArcCos;
 flat in vec4 vRingWhole;
 flat in float vLeanLen;
@@ -97,7 +98,7 @@ uniform vec4 uShapeBox;
 /** uClear: clear opening radius; uMeets: inner edge radius where art must rise over the ring; uThick: 1, less for small art. */
 uniform float uClear, uMeets, uThick, uSunShare, uReaching;
 /** uArc: overflow slice (at, width, mask kind); uHas: (ring, back, painted paper); uLod: 128-texel mip levels and max art blur. */
-uniform vec3 uArc, uHas, uLod, uRingTint, uBackTint;
+uniform vec3 uArc, uHas, uLod, uRingTint, uBackTint, uPaintedBy;
 uniform vec4 uHues[${MAX_LAMPS}], uTakes[${MAX_THROWN}], uColor;
 
 const float LOW = ${glsl(RELIEF.low)}, HIGH = ${glsl(RELIEF.high)}, FLOOR = ${glsl(FLOOR)}, WALL = ${glsl(WALL)};

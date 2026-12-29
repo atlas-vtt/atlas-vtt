@@ -1,6 +1,5 @@
 import type { Texture } from 'pixi.js';
 import { layOutLook, type LookBox, type LookLayout } from '../../../../tokenLooks/lookLayout';
-import { builtInRingRelief } from '../../../../tokenLooks/builtInRings';
 import { PORTRAIT_FOOTPRINT } from '../../../../tokenLooks/portraitLayout';
 import type { ShownLook } from '../../../../tokenLooks/shownLook';
 import { scaledBox, type DrawnPart } from '../lookParts';
@@ -8,7 +7,6 @@ import { withSmallerCopies } from '../LookMotion';
 import { backgroundFill, overFill, ringFill, type PartInputs } from '../partFills';
 import { depthPart, showsDepth, type DepthParts } from './depthPart';
 import type { PaintedAt } from './paintedShade';
-import { readRingRelief, type RingRelief } from './ringRelief';
 
 type OverPart = Extract<LookLayout['parts'][number], { part: 'over' }>;
 
@@ -32,16 +30,6 @@ function paintedAt(look: ShownLook, art: Texture): PaintedAt | null {
   return lay && back && back.width > 0 && back.height > 0 ? { art: lay, back } : null;
 }
 
-/** The form of the look's ring: the one it comes with, or one read from its picture; null where there is none, undefined while its picture loads. */
-function reliefOf({ look: { ring }, holdOwn, ringPicture }: PartInputs, moves: boolean): RingRelief | null | undefined {
-  if (!ring) return null;
-  const own = builtInRingRelief(ring.id);
-  if (!own) return ringPicture?.texture ? readRingRelief(ringPicture.texture.source, ring, moves) : null;
-  const hold = holdOwn(own.picture);
-  if (!hold || hold.failed) return null;
-  return hold.texture ? { texture: hold.texture, gloss: own.gloss } : undefined;
-}
-
 /** The parts of `layout` that lie at depths of their own; null while the ring or the art is not there. */
 function partsOf(layout: LookLayout, at: PartInputs, moves: boolean): DepthParts | null {
   const { look, art, shape } = at;
@@ -50,7 +38,7 @@ function partsOf(layout: LookLayout, at: PartInputs, moves: boolean): DepthParts
   const artPart = laid('art');
   const ringTexture = ringFill(at);
   const ringMoves = look.ring !== null && at.motion.ring(look.ring, at.tint) !== null;
-  const relief = reliefOf(at, ringMoves);
+  const relief = look.ring && at.ringPicture ? at.reliefOf(look.ring, at.ringPicture) : null;
   if (!art || !artPart || (look.ring && !ringTexture) || relief === undefined) return null;
   // An opening closed to a point shows no art, which only the flat drawing knows.
   if (artPart.clip && 'radius' in artPart.clip && artPart.clip.radius <= 0) return null;

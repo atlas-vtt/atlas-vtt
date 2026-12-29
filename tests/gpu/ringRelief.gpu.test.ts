@@ -91,10 +91,11 @@ describe.each(BUILT_IN_RING_IDS)('the ring %s in the light', (id) => {
 
 describe('a ring that brings no form', () => {
   const plain = (stroke: string): string => picture(256, 256, (context) => { context.strokeStyle = stroke; context.lineWidth = 30; context.beginPath(); context.arc(128, 128, 112, 0, Math.PI * 2); context.stroke(); });
-  const wearOwn = async (look: Partial<Parameters<typeof depthLook>[0]> = {}): Promise<void> => {
-    view.looks.files.set('own.png', plain('#808890'));
+  const wearOwn = async (look: Partial<Parameters<typeof depthLook>[0]> = {}, colour = '#808890'): Promise<Awaited<ReturnType<DepthView['token']>>> => {
+    view.looks.files.set('own.png', plain(colour));
     const ring = ownRing('own.png', { opening: { x: 0, y: 0, radius: 0.76 } });
-    await view.token('own', depthLook({ ring, background: { kind: 'colour', colour: '#ffffff' }, over: null, art: { picture: { kind: 'vault', path: 'dot.png' }, scale: 1, x: 0, y: 0 }, ...look }), (pixel) => pixel(0, 0)[1] > 100 && Math.abs(band(pixel, 0, 84, 90) - 136) < 12);
+    const bright = colour === '#ffffff' ? 255 : 136;
+    return view.deepToken('own', depthLook({ ring, background: { kind: 'colour', colour: '#ffffff' }, over: null, art: { picture: { kind: 'vault', path: 'dot.png' }, scale: 1, x: 0, y: 0 }, ...look }), (pixel) => pixel(0, 0)[1] > 100 && Math.abs(band(pixel, 0, 84, 90) - bright) < 12);
   };
 
   it('is lit by the form read from its picture, wherever the lamp stands, and as painted by daylight', async () => {
@@ -107,6 +108,20 @@ describe('a ring that brings no form', () => {
       expect(band(pixel, angle, 92, 97), `outer, lamp at ${angle}`).toBeGreaterThan(band(pixel, angle + 180, 92, 97) * 1.4);
       expect(band(pixel, angle + 180, 78, 82), `inner, lamp at ${angle}`).toBeGreaterThan(band(pixel, angle, 78, 82) * 1.25);
     }
+  });
+
+  it('stays as it is painted however it is turned by daylight, where no light is painted on it', async () => {
+    const token = await wearOwn();
+    for (const turn of [90, 180, 270]) {
+      view.factory.updateTokenRotation(token, turn);
+      const pixel = view.at(400, 400);
+      for (const angle of [45, 135, 225, 315]) expect(Math.abs(band(pixel, angle, 84, 97) - 136), `turned ${turn}, at ${angle}`).toBeLessThan(10);
+    }
+  });
+
+  it('gives a white ring no grey of its own by daylight', async () => {
+    await wearOwn({}, '#ffffff');
+    expect(band(view.at(400, 400), 90, 84, 92)).toBeGreaterThan(250);
   });
 
   it('throws the same shadow on the map however small the art within it is', async () => {
