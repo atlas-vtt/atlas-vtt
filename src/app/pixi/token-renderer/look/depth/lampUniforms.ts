@@ -73,6 +73,11 @@ export class LampUniforms {
 
   constructor(private readonly radius: number) {}
 
+  /** Follows the setting, so a lamp entering or leaving the scene never triggers shader compilation. */
+  get combined(): boolean {
+    return this.level === 'medium' || this.level === 'coarse';
+  }
+
   /** Reads the light on `view`, the token's own, for the picture about to be drawn. */
   follow(view: Container): void {
     const over = sceneOver(view);

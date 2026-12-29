@@ -58,3 +58,19 @@ it('shares a program for precomputed outlines and keeps live sampling when eithe
   expect(draw(false, true)).toBe(live);
   expect(draw(false, false)).toBe(still);
 });
+
+it('uses the single shadow program at Medium and Low, switching back to High on the same token', () => {
+  const shader = token(false, false);
+  const draw = (level: 'fine' | 'medium' | 'coarse'): GlProgram => {
+    shadeTokens(view.tokens, level);
+    const pixel = view.at(500, 300, { resolution: 2 });
+    expect(isGreen(pixel(0, 0))).toBe(true);
+    expect(isRed(pixel(90, 0))).toBe(true);
+    return shader.glProgram;
+  };
+  const full = draw('fine');
+  const one = draw('medium');
+  expect(one).not.toBe(full);
+  expect(draw('coarse')).toBe(one);
+  expect(draw('fine')).toBe(full);
+});

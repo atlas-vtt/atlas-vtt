@@ -75,7 +75,9 @@ void main() {
   vAt = at / uRadius;
 }`;
 
-export const depthFragment = (mapped: boolean): string => `#version 300 es
+export type DepthProgram = 'general' | 'mapped' | 'combined';
+
+export const depthFragment = (kind: DepthProgram): string => `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 vAt;
@@ -90,7 +92,7 @@ out vec4 finalColor;
 uniform sampler2D uArt, uBody, uBack, uRing, uShape, uSlice, uPainted;
 /** The art's and the ring's outlines blurred (\`shadeMaps.ts\`), and 1 for each that has them. */
 uniform sampler2D uArtShade, uRingShade;
-${mapped ? 'const vec2 uMapped = vec2(1.0);' : 'uniform vec2 uMapped;'}
+${kind === 'general' ? 'uniform vec2 uMapped;' : 'const vec2 uMapped = vec2(1.0);'}
 uniform vec4 uArtBox, uBackBox, uRingBox, uArtMap, uRingMap;
 /** The opening's centre and the radius the art is cut at; a radius of 0 where a picture (uShape, over uShapeBox) cuts it. */
 uniform vec3 uOpening, uRim;
@@ -105,6 +107,7 @@ const float LOW = ${glsl(RELIEF.low)}, HIGH = ${glsl(RELIEF.high)}, FLOOR = ${gl
 /** Without a ring the figure stands on the map: its heights begin a little over it. */
 const float STAND = 0.26, BODY = ${glsl(RELIEF.body)}, GROUND = ${glsl(GROUND)};
 const int SLICES = 12;
+const int SHADOWS = ${kind === 'combined' ? 1 : MAX_THROWN};
 const vec2 SOFT = vec2(-0.03, 0.03);
 
 vec4 over(vec4 top, vec4 under) { return top + under * (1.0 - top.a); }
