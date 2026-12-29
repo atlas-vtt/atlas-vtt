@@ -74,15 +74,9 @@ export function useFixActions(): FixActions {
     const teacher = teaches ? work.teacher : null;
     const fix = (statblock: DraftStatblock, key: string, value: FixValue): FieldFix => ({ statblock: boxesOf(statblock), key, value });
     const edit = (action: DraftAction): void => work.book.edit(action);
-    const setValue = (statblock: DraftStatblock, key: string, value: FieldValue | undefined): void => {
-      if (value === undefined) {
-        const { [key]: _gone, ...rest } = statblock.fields;
-        edit({ type: 'setFields', id: statblock.id, values: rest });
-      } else edit({ type: 'setField', id: statblock.id, key, value });
-    };
     /** On a book of scanned pages nothing teaches yet: a fix sets that value only, and the line says so. */
     const setHere = (statblock: DraftStatblock, key: string, value: FieldValue | undefined): void => {
-      setValue(statblock, key, value);
+      edit({ type: 'setField', id: statblock.id, key, value });
       dispatch({ type: 'fixedHere', statblockId: statblock.id, key });
     };
     /** Teaching over the scan reader's reading keeps its statblocks, which a step may not find: the fix sets its own value too. */
@@ -90,7 +84,7 @@ export function useFixActions(): FixActions {
       if (!teacher) return;
       work.history?.step({ page: statblock.page, statblockId: statblock.id }, () => {
         edit({ type: 'workedOn', id: statblock.id });
-        void teacher.fix(fix(statblock, key, value), work.teachesOverScan ? () => setValue(statblock, key, own()) : undefined);
+        void teacher.fix(fix(statblock, key, value), work.teachesOverScan ? { id: statblock.id, key, value: own() } : undefined);
       });
     };
     const typedHere = (statblock: DraftStatblock, key: string, text: string): FieldValue => typedValue(fieldOf(work, statblock, key), text) ?? text;
@@ -150,13 +144,11 @@ export function useFixActions(): FixActions {
         const keys = [...new Set([...Object.keys(statblock.fields), ...Object.keys(values)])].filter((key) => !sameValue(values[key], statblock.fields[key]));
         for (const key of keys) answered(statblock, key);
         if (!teacher || keys.length === 0) return;
-        // The words are looked up first; what they teach still belongs to the edit just made, one step back with it.
-        void words.of(statblock.page).then((page) => work.history?.quietly(() => {
-          for (const key of keys) {
-            const value = editedFix(statblock, key, values[key], (text) => onlyPlace(page, statblock.page, boxesOf(statblock).parts, text));
-            if (value) void teacher.fix(fix(statblock, key, value));
-          }
-        }));
+        // The words are looked up first; what they teach still belongs to the edit just made (`BookTeacher.edited`).
+        void words.of(statblock.page).then((page) => teacher.edited({ before: statblock, values, taught: keys.flatMap((key) => {
+          const value = editedFix(statblock, key, values[key], (text) => onlyPlace(page, statblock.page, boxesOf(statblock).parts, text));
+          return value ? [{ key, value }] : [];
+        }) }));
       },
     };
     return actions;

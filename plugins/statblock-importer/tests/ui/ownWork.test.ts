@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { Rect } from '../../src/geometry/rect';
-import { PRINTED } from './taughtBook';
+import { PRINTED, read } from './taughtBook';
 import { taughtScreen, type TaughtScreen } from './taughtScreen';
 
 /**
@@ -33,6 +33,13 @@ describe('the statblock the sheet shows', () => {
     expect([screen.named('Mire Dragon').fields.hp, screen.named('Gloom Owl').fields.hp]).toEqual([140, 1022]);
     await screen.press(owl?.querySelector('.asi-book-box__pick'));
     expect(screen.sheet()).toBe('Gloom Owl');
+  });
+
+  it('stays the one shown first, though a reading finds others before it', async () => {
+    const screen = await taughtScreen({ found: [read('statblock-0', { parts: [PRINTED.owl] }, { name: 'Gloom Owl', hp: 22 })] });
+    expect(screen.sheet()).toBe('Gloom Owl');
+    await screen.change(() => screen.extraction.frames.box({ page: 6, rect: around(PRINTED.moth.rect) }));
+    expect([screen.draft().statblocks[0]?.fields.name, screen.sheet()]).toEqual(['Mire Wyrmling', 'Gloom Owl']);
   });
 
   it('ticks a statblock by the mark on its frame alone, the sheet staying where it is', async () => {
@@ -151,18 +158,13 @@ describe('going back', () => {
     await done(screen.edit({ hp: 140 }));
     await screen.press(screen.button('Add part'));
     await done(screen.drag(1, [320, 420, 560, 700]));
-    const grip = screen.frame(id)?.querySelector('[data-edge="s"]');
-    const at = (type: string, y: number): Promise<void> => screen.change(() => { grip?.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: 80, clientY: y / 2 })); });
-    const moved = async (): Promise<void> => {
-      await at('pointerdown', 764);
-      await at('pointermove', 600);
-      await at('pointerup', 600);
-    };
-    await done(moved());
+    await done(screen.pull(id, 's', [160, 764], [160, 600]));
     expect(screen.draft().statblocks.find((statblock) => statblock.id === id)?.rect[3]).toBe(600);
     await done(screen.press(screen.button('Keep Gloom Owl')));
     await done(screen.press(screen.button('Remove statblock')));
     expect(screen.draft().statblocks.some((statblock) => statblock.id === id)).toBe(false);
+    // Removed, it teaches the book nothing more.
+    expect(screen.extraction.teacher?.taught?.teaching.boxes).toEqual([]);
     for (let back = steps.length - 2; back >= 0; back--) {
       expect(await screen.key('z', { ctrl: true })).toBe(true);
       expect(standing(screen), `back to step ${back}`).toEqual(steps[back]);
@@ -175,13 +177,32 @@ describe('going back', () => {
     }
   });
 
+  it('changes nothing and is no step where an edge is pressed and let go where it was', async () => {
+    const screen = await taughtScreen();
+    await boxed(screen, 'dragon');
+    const before = standing(screen);
+    await screen.pull(screen.named('Mire Dragon').id, 's', [160, 764], [160, 764]);
+    expect(standing(screen)).toEqual(before);
+    await screen.key('z', { ctrl: true });
+    expect(screen.draft().statblocks.map((statblock) => statblock.fields.name)).not.toContain('Mire Dragon');
+  });
+
+  it('goes back a hundred steps and no more', async () => {
+    const screen = await taughtScreen();
+    const { book, history } = screen.extraction;
+    const { id } = screen.named('Reactions');
+    await screen.change(() => { for (let hp = 1; hp <= 105; hp++) book.edit({ type: 'setField', id, key: 'hp', value: hp }); });
+    await screen.change(() => { for (let back = 0; back < 105; back++) history.undo(); });
+    expect(screen.named('Reactions').fields.hp).toBe(5);
+  });
+
   it('takes a value fixed back by the Undo of its line as by the keys, the tick it brought too', async () => {
     const screen = await taughtScreen();
     await boxed(screen, 'dragon');
     await screen.press(screen.frame(screen.named('Gloom Owl').id)?.querySelector('.asi-book-box__pick'));
     const before = standing(screen);
     await screen.edit({ hp: 25 });
-    expect([ticked(screen), screen.host.querySelector('.asi-book-status span')?.textContent]).toEqual([['Mire Dragon', 'Gloom Owl'], 'Hit Points: changed in 4 statblocks.']);
+    expect([ticked(screen), screen.host.querySelector('.asi-book-status span')?.textContent]).toEqual([['Mire Dragon', 'Gloom Owl'], 'Hit Points: changed in 5 statblocks.']);
     await screen.press(screen.button('Undo'));
     expect(standing(screen)).toEqual(before);
   });

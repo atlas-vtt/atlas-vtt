@@ -49,7 +49,7 @@ export interface ScanBookDeps {
   readonly pdf: DraftPdf;
   readonly names: PlanNames;
   readonly pause: () => Promise<void>;
-  /** Hears each change of the Draft before it is made. */
+  /** Hears each action on the Draft before it is done; one that changes nothing now may still change what the user took back. */
   readonly edited?: (before: BookDraft, after: BookDraft, action: DraftAction) => void;
   /**
    * An Import writes the Draft's tokens alone, whatever scope the Draft keeps, with no template, and takes nothing back
@@ -108,8 +108,8 @@ export class ScanBook {
     const { draft } = this.state;
     if (this.closed || !draft) return;
     const next = draftReducer(draft, action);
-    if (next === draft) return;
     this.deps.edited?.(draft, next, action);
+    if (next === draft) return;
     // What the last undo did is said until the book is changed again.
     this.deps.store.setState(this.state.undone && !QUIET_ACTIONS.has(action.type) ? { draft: next, undone: null } : { draft: next });
     if (action.type === 'chooseSystem' || action.type === 'chooseMode' || action.type === 'chooseTemplate') this.refit();
