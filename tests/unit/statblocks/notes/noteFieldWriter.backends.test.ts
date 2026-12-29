@@ -178,6 +178,15 @@ describe('NoteFieldWriter flushing, undo and echoes', () => {
     expect(harness.app.vault.process).not.toHaveBeenCalled();
   });
 
+  it('saves an editor that was switched to Reading before its save', async () => {
+    const view = harness.open(NOTE);
+    await writer.write(NOTE, [hp(14, 15)]);
+    vi.spyOn(view, 'getMode').mockReturnValue('preview');
+    await writer.flush(NOTE, true);
+    expect(view.save).toHaveBeenCalledOnce();
+    expect(harness.app.vault.process).not.toHaveBeenCalled();
+  });
+
   it('writes the editor’s patches to disk after a failed save and a close', async () => {
     const view = harness.open(NOTE);
     await writer.write(NOTE, [hp(14, 15)]);

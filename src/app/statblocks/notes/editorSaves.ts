@@ -60,7 +60,9 @@ export class EditorSaves {
     try {
       const current = this.app.vault.getFileByPath(file.path);
       if (current) {
-        if (view.file === file && loadedMarkdownViews(this.app).includes(view) && view.getMode() === 'source') await view.save();
+        const isOpen = view.file === file && loadedMarkdownViews(this.app).includes(view);
+        // A view just switched to Reading may hold a save of its own still; after a failure its buffer is no help there.
+        if (isOpen && (!note.failed || view.getMode() === 'source')) await view.save();
         // Obsidian normally saves on close. After a failure only the file can tell which patches still fit.
         else if (note.failed) await this.recover(current, patches.slice());
       }
