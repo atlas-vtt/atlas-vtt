@@ -1,5 +1,5 @@
 import type { OwnReading } from '../ownSchema/bookSchemaRecord';
-import { t } from '../i18n';
+import { tokenLabels } from '../ownSchema/tokenLabels';
 import type { BookDraft } from '../scanJob/book/bookDraft';
 import { withoutExtension } from '../scanJob/noteNames';
 import type { ExtractionDeps } from './Extraction';
@@ -9,7 +9,7 @@ export function ownReadingOf({ pdf, unnamed, document, reading }: Pick<Extractio
   return {
     name: withoutExtension(pdf.fileName) || unnamed,
     schema: draft?.schema ?? reading.schema,
-    labels: { 'hit-points': t('token.hitPoints'), armour: t('token.armour'), initiative: t('token.initiative') },
+    labels: tokenLabels(),
     pictured: (document.info.textCoverage.scanned?.length ?? 0) > 0,
   };
 }

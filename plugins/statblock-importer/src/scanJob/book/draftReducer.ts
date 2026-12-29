@@ -17,6 +17,8 @@ import { adoptNotes, movePaths, type VaultNote } from './vaultChanges';
 import { freeId } from './draftOrder';
 import { withBoxed, withoutStatblock, withWork, workedOn, type DraftWork } from './ownWork';
 import type { BookSchema } from '../../ownSchema/bookSchemaRecord';
+import { withTypedNumbers } from '../../ownSchema/tokenFields';
+import { tokenLabels } from '../../ownSchema/tokenLabels';
 import { sameRect } from './statblockParts';
 import { mergeOwn, mergeTeaching, type Pin } from './teachMerge';
 
@@ -133,8 +135,17 @@ function withoutKey(fields: DraftStatblock['fields'], key: string): DraftStatblo
   return Object.fromEntries(Object.entries(fields).filter(([own]) => own !== key));
 }
 
-/** The draft after `action`; the same object where nothing changed. Pure. */
-export function draftReducer(draft: BookDraft, action: DraftAction): BookDraft {
+/** The draft with a line in its templates for every number typed for a token, which its statblocks and their notes hold though the Book prints none. */
+function showingNumbers(draft: BookDraft): BookDraft {
+  const { schema, statblocks } = draft;
+  const templates = schema?.templates.map((template) => withTypedNumbers(template, statblocks.flatMap((statblock) => (statblock.templateId === template.id ? [statblock.fields] : [])), tokenLabels()));
+  return !schema || !templates || templates.every((template, at) => template === schema.templates[at]) ? draft : { ...draft, schema: { ...schema, templates } };
+}
+
+/** The draft after `action`; the same object where nothing changed. */
+export const draftReducer = (draft: BookDraft, action: DraftAction): BookDraft => showingNumbers(reduced(draft, action));
+
+function reduced(draft: BookDraft, action: DraftAction): BookDraft {
   switch (action.type) {
     case 'toggle':
       return withStatblock(draft, action.id, toggled);

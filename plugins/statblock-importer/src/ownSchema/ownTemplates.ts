@@ -1,13 +1,16 @@
-import { boundField } from '../atlasModel/statblocks/model/treeQueries';
-import type { StatblockTemplate } from '../atlasModel/statblocks/model/templateTypes';
+import { parseTemplate } from '../atlasModel/statblocks/format/parseTemplate';
+import type { StatblockTemplate, TemplateBlock } from '../atlasModel/statblocks/model/templateTypes';
 import { isPlainRecord } from '../atlasModel/statblocks/values/fieldValueOf';
 import { freeTemplateName } from '../atlas/vaultTemplates';
 import type { BookTemplate } from '../extract/extractionState';
 import type { BookDraft } from '../scanJob/book/bookDraft';
 import type { KindTemplates } from '../scanJob/kindTemplates';
 import { withoutExtension } from '../scanJob/noteNames';
+import { templateFileText } from '../scanJob/templateDraft';
 import type { FitTemplate } from '../scanJob/templateFit';
 import type { BookSchema } from './bookSchemaRecord';
+import { grafted } from './heldTemplates';
+import { steadyRandom } from './stableTemplates';
 import { asAtlasFile } from './tokenFields';
 
 /** The templates made of a Book as an import writes them: one file a kind, named after the Book, brought up to date by a later import. */
@@ -37,7 +40,7 @@ export function ownTemplates({ statblocks, saved, pdf }: Pick<BookDraft, 'statbl
 
 const listOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
 
-/** The template file the user changed in Atlas, with a field and its line at the end for every key a later reading of the Book uses that it lacks; `null` where it has them all or is no template. */
+/** The template file the user changed in Atlas, with a field and its line, in its place, for every key a later reading of the Book uses that it lacks; `null` where it has them all or is no template. */
 export function withNewFields(text: string, template: StatblockTemplate): string | null {
   let theirs: unknown;
   try {
@@ -45,11 +48,14 @@ export function withNewFields(text: string, template: StatblockTemplate): string
   } catch {
     return null;
   }
-  if (!isPlainRecord(theirs) || !isPlainRecord(theirs.layout)) return null;
+  if (!isPlainRecord(theirs) || !isPlainRecord(theirs.layout) || !parseTemplate(theirs).template) return null;
   const has = new Set(listOf(theirs.fields).flatMap((field) => (isPlainRecord(field) && typeof field.key === 'string' ? [field.key] : [])));
   const lacks = template.fields.filter((field) => !has.has(field.key));
   if (lacks.length === 0) return null;
   const keys = new Set(lacks.map((field) => field.key));
-  const blocks = template.layout.blocks.filter((block) => keys.has(boundField(block) ?? ''));
-  return `${JSON.stringify({ ...theirs, fields: [...listOf(theirs.fields), ...lacks], layout: { ...theirs.layout, blocks: [...listOf(theirs.layout.blocks), ...blocks] } }, null, 2)}\n`;
+  const { header, layout } = asAtlasFile(template);
+  const blocks = grafted(listOf(theirs.layout.blocks) as readonly TemplateBlock[], layout.blocks, keys, steadyRandom());
+  // Atlas draws the hit points in the header, where a Book that printed none had them hidden.
+  const hidden = isPlainRecord(theirs.header) ? { header: { ...theirs.header, hidden: listOf(theirs.header.hidden).filter((part) => typeof part !== 'string' || !keys.has(part) || header.hidden.includes(part)) } } : {};
+  return templateFileText({ ...theirs, ...hidden, fields: [...listOf(theirs.fields), ...lacks], layout: { ...theirs.layout, blocks } });
 }
