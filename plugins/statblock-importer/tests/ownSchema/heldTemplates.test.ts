@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { StatblockTemplate } from '../../src/atlasModel/statblocks/model/templateTypes';
+import type { StatblockTemplate, TemplateBlock } from '../../src/atlasModel/statblocks/model/templateTypes';
 import { fieldsShownBy, flattenReadingOrder } from '../../src/atlasModel/statblocks/model/treeQueries';
 import type { OwnReading } from '../../src/ownSchema/bookSchemaRecord';
+import { grafted } from '../../src/ownSchema/heldTemplates';
 import { readBySchema, type OwnRead } from '../../src/ownSchema/readBySchema';
 import { draftOf, type BookDraft } from '../../src/scanJob/book/bookDraft';
 import { draftReducer } from '../../src/scanJob/book/draftReducer';
@@ -63,5 +64,15 @@ describe('a book read again with more of its statblocks', () => {
     const [first] = draft.statblocks;
     expect(first?.fields[lair]).toBe('4 caves');
     expect(undrawn(templateOf(draft, first?.templateId ?? null), Object.keys(first?.fields ?? {}))).toEqual([]);
+  });
+});
+
+describe('a row brought over from an earlier sheet', () => {
+  const stat = (id: string, field: string): TemplateBlock => ({ id, type: 'stat', field, look: 'run-in' });
+  const row: TemplateBlock = { id: 'row', type: 'row', blocks: [stat('a', 'ac'), stat('b', 'initiative')] };
+
+  it('draws each value where a statblock has it, whichever of the others it lacks', () => {
+    const [own] = grafted([stat('s', 'speed')], [row, stat('t', 'speed')], new Set(['ac', 'initiative']), () => 0.5).filter((block) => block.type === 'row');
+    expect(own).toEqual({ ...row, blocks: [{ ...stat('a', 'ac'), showWhen: { field: 'ac', is: 'present' } }, { ...stat('b', 'initiative'), showWhen: { field: 'initiative', is: 'present' } }] });
   });
 });

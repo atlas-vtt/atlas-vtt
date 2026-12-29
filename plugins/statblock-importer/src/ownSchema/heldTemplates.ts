@@ -35,6 +35,13 @@ function withFreeIds(block: TemplateBlock, taken: Set<string>, random: RandomSou
   return isContainerBlock(block) ? { ...block, id, blocks: block.blocks.map((each) => withFreeIds(each, taken, random)) } : { ...block, id };
 }
 
+/** The block drawn only on a statblock that has one of `keys` it shows; of a row or section, each block in it by itself. */
+function whereHeld(block: TemplateBlock, keys: ReadonlySet<string>): TemplateBlock {
+  if (isContainerBlock(block)) return { ...block, blocks: block.blocks.map((each) => whereHeld(each, keys)) };
+  const own = fieldsShownBy(block).find((key) => keys.has(key));
+  return own === undefined ? block : { ...block, showWhen: { field: own, is: 'present' } };
+}
+
 /**
  * `now` with the blocks of `before` that show one of `keys`, each behind the one it stood behind there, in the row or
  * section it stood in where that is there still, and drawn only on a statblock that has it.
@@ -46,11 +53,10 @@ export function grafted(now: readonly TemplateBlock[], before: readonly Template
     const own = keysIn(block);
     const at = blocks.findIndex((each) => keysIn(each).some((key) => own.includes(key)));
     if (at >= 0) behind = at;
-    const [first] = own.filter((key) => keys.has(key));
     const there = blocks[at];
-    if (first === undefined) continue;
+    if (!own.some((key) => keys.has(key))) continue;
     if (there && isContainerBlock(there) && isContainerBlock(block)) blocks[at] = { ...there, blocks: grafted(there.blocks, block.blocks, keys, random, taken) };
-    else blocks.splice(++behind, 0, ...only([block], shows(keys)).map((each) => ({ ...withFreeIds(each, taken, random), showWhen: { field: first, is: 'present' } as const })));
+    else blocks.splice(++behind, 0, ...only([block], shows(keys)).map((each) => whereHeld(withFreeIds(each, taken, random), keys)));
   }
   return blocks;
 }
