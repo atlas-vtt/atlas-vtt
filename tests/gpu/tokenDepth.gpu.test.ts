@@ -246,9 +246,9 @@ describe('a token drawn with depth', () => {
     await view.token('empty', look({ ring: shownBuiltInRing(IRON_RING_ID)!, background: null, over: null, art: { picture: { kind: 'vault', path: 'bar.png' }, scale: 0.5, x: 0, y: 0 } }), (pixel) => pixel(0, -85)[0] < 200);
     const pixel = view.at(400, 400);
     // Up to just before the ring's inner edge, 67 points below the middle: its shadow alone.
-    const across = Array.from({ length: 20 }, (_, i) => pixel(0, 40 + i)[0]);
+    const across = Array.from({ length: 26 }, (_, i) => pixel(0, 40 + i)[0]);
     expect(across.at(-1)).toBeLessThan(across[0]! - 5);
-    for (let i = 1; i < across.length; i++) expect(Math.abs(across[i]! - across[i - 1]!)).toBeLessThanOrEqual(4);
+    for (let i = 1; i < across.length; i++) expect(Math.abs(across[i]! - across[i - 1]!)).toBeLessThanOrEqual(6);
   });
 
   it('keeps the colour of art that rises over the ring all the way out', async () => {

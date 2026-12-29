@@ -88,7 +88,7 @@ export function depthPart(parts: DepthParts): DrawnPart {
       uRim: vector(rim.x / radius, rim.y / radius, rim.radius / radius),
       uArc: vector(over?.at ?? 0, over?.width ?? 0, over?.picture ? (over.painted ? 2 : 1) : 0),
       uHas: vector(ring ? 1 : 0, back ? 1 : 0, painted?.paper ?? 0),
-      uLod: vector(blurLevel(art.texture, art.box, radius), ring ? blurLevel(ring.texture, ring.box, radius) : 0),
+      uLod: vector(blurLevel(art.texture, art.box, radius), ring ? blurLevel(ring.texture, ring.box, radius) : 0, moves ? 0.03 : 1),
       uThick: { value: Math.min(1, art.box.width / radius / FULL_WIDTH, art.box.height / radius / FULL_WIDTH), type: 'f32' },
       uRingTint: vector(...rgb(ring?.tint ?? 0xffffff)),
       uBackTint: vector(...rgb(back?.tint ?? 0xffffff)),

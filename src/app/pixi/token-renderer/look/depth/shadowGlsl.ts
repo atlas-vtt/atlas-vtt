@@ -13,8 +13,8 @@ export const SHADOW_GLSL = `
 const float SUN_SHADE = 0.46;
 const float LAMP_SHADE = 0.76;
 /** How much wider a shadow's edge gets by the height it falls from, and how wide it is at least, in radii. */
-const float SPREAD = 0.21;
-const float SHARPEST = 0.022;
+const float SPREAD = 0.14;
+const float SHARPEST = 0.018;
 /** The light from nowhere as a lamp so far that its light falls the same everywhere. */
 vec3 sunOver(vec2 g) { return vec3(g - vSun * 20.0, 46.0); }
 
@@ -34,7 +34,7 @@ float artCast(vec2 g, float ground, vec3 lamp) {
   }
   // What lies deeper than the place throws nothing up on it.
   if (rise <= 0.0) return 0.0;
-  float there = blurAlpha(uArt, uArtBox, q, uLod.x, SHARPEST + SPREAD * (z - ground));
+  float there = artAlpha(q, SHARPEST + SPREAD * (z - ground));
   if (there < 0.003) return 0.0;
   // Art the ring cuts off is not there to cast anything.
   float kept = uHas.x < 0.5 ? 1.0 : max(freed(q), 1.0 - smoothstep(0.94, 1.06, length(q - uRim.xy) / uRim.z));

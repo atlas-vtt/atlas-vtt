@@ -106,8 +106,8 @@ uniform float uMeets;
 uniform vec3 uArc;
 /** 1 where there is a ring, where there is a background, and how light its paper is where uPainted says what a painted shadow left of that; 0 where none is. */
 uniform vec3 uHas;
-/** The level of the art's and the ring's smaller copies that is 128 texels a token radius wide. */
-uniform vec2 uLod;
+/** The level of the art's and the ring's smaller copies that is 128 texels a token radius wide, and how wide the art can be blurred at most. */
+uniform vec3 uLod;
 /** How thick the art's figure is: 1, less for small art. */
 uniform float uThick;
 uniform vec3 uRingTint;
@@ -191,26 +191,31 @@ vec4 ringAt(vec2 p) {
     float l = uLod.y + 1.5;
     vec2 off = vec2(softAlpha(uRing, uRingBox, p - e.xy, l) - softAlpha(uRing, uRingBox, p + e.xy, l), softAlpha(uRing, uRingBox, p - e.yx, l) - softAlpha(uRing, uRingBox, p + e.yx, l));
     float much = min(length(off), 1.0);
-    if (much > 0.001) ring.rgb = min(ring.rgb * (1.0 + 1.5 * much * lampsOn(off / length(off), p)), vec3(ring.a));
+    if (much > 0.001) ring.rgb = min(ring.rgb * (1.0 + 1.1 * much * lampsOn(off / length(off), p)), vec3(ring.a));
   }
+  // The side of its top nearer to a lamp is lighter.
+  float side = 0.0;
+  for (int i = 0; i < ${MAX_LAMPS}; i++) side += vLamps[i].w * dot(fallOf(vLamps[i].xyz, p), p) * smoothstep(0.1, 0.9, length(vLamps[i].xy));
+  ring.rgb = min(ring.rgb * (1.0 - 0.2 * side), vec3(ring.a));
   // A wall thinner than a pixel comes in with its width, so a pan never makes it appear at once.
   float shown = smoothstep(0.0, 1.0, length(vLean) * WALL / pixel);
   if (ring.a > 0.996 || shown <= 0.0) return ring;
   vec4 tone = textureLod(uRing, within(uRingBox, p + 0.5 * WALL * vLean), uLod.y + 3.0);
   // Seen past the middle the way the light falls, a token shows the walls that face the light: outer ones face away from its middle, inner ones toward it.
-  vec3 light = vec3(clamp(1.0 + 0.9 * dot(vLean, vSun), 0.6, 1.4) * uSunShare + 0.75 * (1.0 - uSunShare));
+  vec3 light = vec3(clamp(1.0 + 0.9 * dot(vLean, vSun), 0.6, 1.4) * uSunShare + 0.65 * (1.0 - uSunShare));
   if (lamps) {
     vec2 from = p - uRim.xy;
     float far = max(length(from), 1e-4);
-    light += 1.3 * lampsOn(from / far * (far > uRim.z * 1.08 ? 1.0 : -1.0), p);
+    // A wall seen past the middle of the ring's width is its outer one.
+    light += 1.1 * lampsOn(from / far * (far > 0.5 * (uRim.z + 1.0) ? 1.0 : -1.0), p);
   }
-  vec3 side = min(tone.rgb / max(tone.a, 0.05) * light, 1.0);
+  vec3 wall = min(tone.rgb / max(tone.a, 0.05) * light, 1.0);
   for (int i = 1; i <= SLICES; i++) {
     float down = float(i) / float(SLICES);
     at = within(uRingBox, p + down * WALL * vLean);
     // Slices lie in one another's shade, not on top of one another: a ring one can see through keeps its clearness.
     float more = max(0.0, textureGrad(uRing, at, rx, ry).a * inside(at, edge) * shown - ring.a);
-    ring += vec4(side * mix(0.72, 0.34, down), 1.0) * more;
+    ring += vec4(wall * mix(0.72, 0.34, down), 1.0) * more;
   }
   return ring;
 }
@@ -264,14 +269,14 @@ void main() {
       }
       // Close under the art and in the corner of the wall hardly any light comes.
       float corner = ringed ? smoothstep(0.90, 1.12, length(deep - uRim.xy) / uRim.z) : 0.0;
-      back.rgb *= lightLeft(deep, ringed ? FLOOR : -WALL, vec2(1.0)) * (1.0 - 0.14 * blurAlpha(uArt, uArtBox, deep, uLod.x, 0.05)) * (1.0 - 0.30 * corner);
+      back.rgb *= lightLeft(deep, ringed ? FLOOR : -WALL, vec2(1.0)) * (1.0 - 0.14 * artAlpha(deep, 0.05)) * (1.0 - 0.22 * corner);
     }
     float dark = 0.0;
     if (back.a * hole < 0.996) {
       // The map lies as deep as the ring is high.
       vec2 ground = vAt + (ringed ? WALL : 0.0) * vLean;
       dark = 1.0 - dot(lightLeft(ground, -WALL, vec2(1.0, ringed && uArc.y == 0.0 ? 0.0 : 1.0)), vec3(0.30, 0.59, 0.11));
-      if (ringed) dark = max(dark, 0.42 * blurAlpha(uRing, uRingBox, ground, uLod.y, 0.05));
+      if (ringed) dark = max(dark, 0.36 * blurAlpha(uRing, uRingBox, ground, uLod.y, 0.04));
     }
     below = over(back * hole, vec4(0.0, 0.0, 0.0, dark));
   }

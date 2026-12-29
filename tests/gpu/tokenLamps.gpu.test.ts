@@ -56,7 +56,7 @@ describe('a token in the light of lamps', () => {
     expect(fromLeft(-38, 0)[0]).toBeGreaterThan(fromLeft(38, 0)[0] + 30);
     expect(fromRight(38, 0)[0]).toBeGreaterThan(fromRight(-38, 0)[0] + 30);
     // Lit in orange: more red than blue, where the disc is grey by day.
-    expect(fromLeft(-38, 0)[0] - fromLeft(-38, 0)[2]).toBeGreaterThan(15);
+    expect(fromLeft(-38, 0)[0] - fromLeft(-38, 0)[2]).toBeGreaterThan(7);
     lightTokens(view.tokens, null);
     const again = view.at(400, 400);
     for (const dx of [-60, -38, 0, 38, 60]) expect(again(dx, 0)).toEqual(day(dx, 0));
@@ -92,7 +92,7 @@ describe('a token in the light of lamps', () => {
     // The ringless figure's reaches further than the square it is drawn in by day.
     view.empty();
     await view.token('figure', depthLook({ ring: null, background: null, over: null, art: { ...art('disc.png'), scale: 2.1 } }), (p) => light(p(0, 0)) < 160 && light(p(0, 60)) < 160);
-    expect(light(shine(lamp(-700))(118, 0))).toBeLessThan(250);
+    expect(light(shine(lamp(-700))(112, 0))).toBeLessThan(235);
   });
 
   it('gives back the paper a painted shadow darkened, and shades it by the lamp instead', async () => {

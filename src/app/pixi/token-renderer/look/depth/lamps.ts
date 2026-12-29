@@ -42,7 +42,7 @@ export const LAMP_HEIGHT = 1.1;
 /** How much higher it hangs for each radius it is away: a far torch would else leave every sunken background in the shade of its ring. */
 export const LAMP_RISE = 0.35;
 /** How far past a token its shadows reach at most, in token radii: a low light throws them without end. */
-export const LAMP_REACH = 1.5;
+export const LAMP_REACH = 1;
 /** Light everyone has: in a dark that only a sense sees through, tokens keep the shape daylight gives them. */
 const LEAST = 0.01;
 
