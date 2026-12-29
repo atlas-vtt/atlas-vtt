@@ -51,6 +51,8 @@ export class LightingWorld {
   private readonly reflections: ReflectionTiles;
   private readonly pacer: GpuPacer;
   private readonly flicker = new LightFlicker();
+  /** How the flames burn in the light map as it is drawn, by their light's key; null while all are drawn steady. */
+  flames: ReadonlyMap<string, FlickerSample> | null = null;
   private walls: readonly WallSegment[] | null = null;
   private lights: readonly EngineLight[] = [];
   private albedo: Texture | null = null;
@@ -318,6 +320,7 @@ export class LightingWorld {
 
   /** Draws the light map, each light as `sample` has it; what was drawn, by light, in order. */
   private drawLightMap(sample: (light: EngineLight) => FlickerSample): Map<string, DrawnLight | DrawnDarkness> {
+    const flames = new Map<string, FlickerSample>();
     const tiles = this.tiles.tiles();
     const drawn = new Map<string, DrawnLight | DrawnDarkness>();
     for (const light of byPriority(this.lights)) {
@@ -327,11 +330,14 @@ export class LightingWorld {
       }
       const tile = tiles.get(light.key);
       if (!tile) continue;
-      const { intensity, radiusScale } = sample(light);
+      const flame = sample(light);
+      if (flame !== STEADY) flames.set(light.key, flame);
+      const { intensity, radiusScale } = flame;
       // Flicker breathes the bright radius only: where a light ends is where the rules end it.
       drawn.set(light.key, { tile, bright: light.bright * radiusScale, dim: light.dim, color: light.color, intensity: light.intensity * intensity, cone: light.cone, edge: light.edge, inner: light.inner, reflection: this.reflections.get(light.key) });
     }
     this.lightMap.draw([...drawn.values()]);
+    this.flames = flames.size > 0 ? flames : null;
     return drawn;
   }
 }

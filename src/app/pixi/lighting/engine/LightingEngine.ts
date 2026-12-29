@@ -3,6 +3,7 @@ import { exploredMemoryOn } from '../../../lighting/sceneLightingOptions';
 import { DEFAULT_LIGHTING_QUALITY, type LightingQuality } from '../../../lighting/lightingQuality';
 import type { UnlitGrid } from '../../../grid/gridLightingMark';
 import { destroyTree } from '../../utils/destroyTree';
+import type { FlickerSample } from '../lightFlicker';
 import { BackBufferHold } from './backBuffer';
 import { createCompositeFilter, NO_BELOW, type BelowPictures, type CompositeFilter, type CompositeStack, type LightingMode } from './compositeFilter';
 import { createEngineWorld, type EngineWorld } from './engineWorld';
@@ -195,6 +196,11 @@ export class LightingEngine {
   /** Builds what is still to build and redraws the flicker when due; `view` (world px) is where flicker is looked at (`LightingWorld.animate`). */
   animate(now: number, view?: Box): boolean {
     return this.attempt(() => this.currentWorld()?.animate(now, false, view)) ?? false;
+  }
+
+  /** How the flames burn in the picture as it is drawn now, by their light's key; null while all burn steadily. */
+  flames(): ReadonlyMap<string, FlickerSample> | null {
+    return this.world && 'flames' in this.world ? this.world.flames : null;
   }
 
   busy(): boolean {

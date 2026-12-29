@@ -4,9 +4,6 @@ import { withSmallerCopies } from '../LookMotion';
 import { backgroundFill, overFill, ringFill, type PartInputs } from '../partFills';
 import { depthPart, showsDepth, type DepthParts } from './depthPart';
 
-/** How dark the art's shade is on what lies behind it: a picture (a vellum) mostly has one painted on it, a colour none. */
-const SHADE = { picture: 0.1, plain: 0.24 } as const;
-
 type OverPart = Extract<LookLayout['parts'][number], { part: 'over' }>;
 
 /** Where the art comes over the ring; a painted mask says no direction, so its art leans out all round. */
@@ -51,7 +48,7 @@ function partsOf(layout: LookLayout, at: PartInputs, moves: boolean): DepthParts
     radius: layout.tokenDiameter / 2,
     art: { texture: art, box: artPart.box },
     moves,
-    back: fill && backPart ? { ...fill, box: backPart.box, shade: look.background?.kind === 'picture' ? SHADE.picture : SHADE.plain } : null,
+    back: fill && backPart ? { ...fill, box: backPart.box, picture: look.background?.kind === 'picture' } : null,
     ring,
     clip: artPart.clip,
     shape,

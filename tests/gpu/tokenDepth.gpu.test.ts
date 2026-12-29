@@ -2,11 +2,8 @@ import { ColorMatrixFilter, Container } from 'pixi.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { composedPictureCount } from '../../src/app/pixi/token-renderer/look/composedPictures';
 import { seenFromAbove } from '../../src/app/pixi/token-renderer/look/depth/eye';
-import type { EngineLight } from '../../src/app/pixi/lighting/engine/types';
-import { lightTokens } from '../../src/app/pixi/token-renderer/look/depth/sceneLights';
-import { DEFAULT_SCENE_LIGHTING } from '../../src/app/types/lightingTypes';
 import { LOOK_BEHIND_LABEL } from '../../src/app/pixi/token-renderer/look/lookParts';
-import { depthLook as look, DepthView, isBlue, isGreen, isRed, redRing, type Pixels, type Rgb } from '../helpers/depthView';
+import { depthLook as look, DepthView, isBlue, isGreen, isRed, redRing, type Pixels } from '../helpers/depthView';
 import { IRON_RING_ID, shownBuiltInRing } from '../../src/app/tokenLooks/builtInRings';
 import { ownRing, picture } from '../helpers/lookFixtures';
 
@@ -276,33 +273,5 @@ describe('a token drawn with depth', () => {
     view.looks.files.set('mask.png', picture(256, 256, (context) => context.fillRect(0, 0, 256, 256)));
     await view.token('painted', look({ over: { kind: 'mask', mask: { kind: 'vault', path: 'mask.png' } } }), (pixel) => hasRing(pixel) && isGreen(pixel(85, 0)));
     expect(isGreen(view.at(400, 400)(25, 0))).toBe(true);
-  });
-
-  it('is lit from where a lamp of the scene stands, in its colour, its shadow on the other side', async () => {
-    view.looks.files.set('disc.png', picture(256, 256, (context) => {
-      context.fillStyle = '#808080';
-      context.beginPath();
-      context.arc(128, 128, 60, 0, Math.PI * 2);
-      context.fill();
-    }));
-    await view.token('lit', look({ over: null, background: { kind: 'colour', colour: '#ffffff' }, art: { picture: { kind: 'vault', path: 'disc.png' }, scale: 1.2, x: 0, y: 0 } }), (pixel) => hasRing(pixel) && pixel(0, 0)[1] < 160);
-    const day = view.at(400, 400);
-    const lamp = (x: number): EngineLight => ({ key: 'lamp', x, y: 0, bright: 600, dim: 900, flame: 10, color: [1, 0.3, 0.05], intensity: 1, animation: 'none' });
-    const sides: { left: Rgb; right: Rgb; shadeLeft: number; shadeRight: number }[] = [];
-    for (const x of [-300, 300]) {
-      lightTokens(view.tokens, [lamp(x)], { ...DEFAULT_SCENE_LIGHTING, ambient: 0 });
-      const pixel = view.at(400, 400);
-      sides.push({ left: pixel(-38, 0), right: pixel(38, 0), shadeLeft: pixel(-60, 0)[1], shadeRight: pixel(60, 0)[1] });
-    }
-    const [fromLeft, fromRight] = sides;
-    expect(fromLeft!.left[0]).toBeGreaterThan(fromLeft!.right[0] + 40);
-    expect(fromRight!.right[0]).toBeGreaterThan(fromRight!.left[0] + 40);
-    // Lit in orange: more red than blue than in daylight, where the disc is grey.
-    expect(fromLeft!.left[0] - fromLeft!.left[2]).toBeGreaterThan(15);
-    expect(fromLeft!.shadeRight).toBeLessThan(fromLeft!.shadeLeft);
-    expect(fromRight!.shadeLeft).toBeLessThan(fromRight!.shadeRight);
-    lightTokens(view.tokens, null);
-    const again = view.at(400, 400);
-    for (const dx of [-60, -38, 0, 38, 60]) expect(again(dx, 0)).toEqual(day(dx, 0));
   });
 });

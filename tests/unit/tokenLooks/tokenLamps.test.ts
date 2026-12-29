@@ -1,82 +1,130 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineLight } from '../../../src/app/pixi/lighting/engine/types';
-import { DAYLIGHT, lightOn, SUN_FALL, type TokenLight } from '../../../src/app/pixi/token-renderer/look/depth/lamps';
+import { areaParts } from '../../../src/app/vision/areaReach';
+import { DAYLIGHT, lightOn, type SceneLights, type TokenLight } from '../../../src/app/pixi/token-renderer/look/depth/lamps';
 
 const R = 50;
 
 /** The circle of `radius` around (`x`, `y`), cut off at `right` as a wall there cuts a light's reach. */
 const circle = (x: number, y: number, radius: number, right = Infinity): { x: number; y: number }[] =>
   Array.from({ length: 96 }, (_, i) => ({ x: Math.min(right, x + radius * Math.cos((i * Math.PI) / 48)), y: y + radius * Math.sin((i * Math.PI) / 48) }));
+const box = (left: number, top: number, right: number, bottom: number): { x: number; y: number }[] => [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }];
 
 function torch(x: number, y: number, changes: Partial<EngineLight> = {}): EngineLight {
   const dim = changes.dim ?? 600;
   return { key: `${x},${y}`, x, y, bright: 300, dim, flame: 10, color: [1, 0.6, 0.2], intensity: 1, animation: 'none', area: circle(x, y, dim), ...changes };
 }
 
-const on = (lights: EngineLight[], x = 0, y = 0, ambient = 0.05): TokenLight => lightOn({ lights, ambientAt: () => ambient }, { x, y }, R);
+const on = (lights: EngineLight[], x = 0, y = 0, scene: Partial<SceneLights> = {}): TokenLight => lightOn({ lights, ambient: 0.05, ...scene }, { x, y }, R);
+const shares = (light: TokenLight): number => light.lamps.reduce((sum, { share }) => sum + share, 0);
+/** Which way the lamps of `light` stand together, by their shares. */
+const side = (light: TokenLight): [number, number] => light.lamps.reduce(([x, y], lamp) => [x + (lamp.x / Math.hypot(lamp.x, lamp.y, 1)) * lamp.share, y + (lamp.y / Math.hypot(lamp.x, lamp.y, 1)) * lamp.share], [0, 0]);
+
+/** The widest change of what the shader is told as the token moves a pixel at a time from `from` to `to` along `y`. */
+function widestStep(at: (x: number) => TokenLight, from: number, to: number): number {
+  const seen = (light: TokenLight): number[] => {
+    const hues = [0, 0, 0];
+    for (const { share, colour } of light.lamps) colour.forEach((channel, i) => { hues[i]! += channel * share; });
+    return [light.sun, ...hues, ...side(light)];
+  };
+  let before = seen(at(from));
+  let widest = 0;
+  for (let x = from + 1; x < to; x++) {
+    const now = seen(at(x));
+    now.forEach((value, i) => { widest = Math.max(widest, Math.abs(value - before[i]!)); });
+    before = now;
+  }
+  return widest;
+}
 
 describe('the light that shapes a token', () => {
   it('is daylight where no light reaches it', () => {
     expect(on([])).toBe(DAYLIGHT);
     expect(on([torch(700, 0)])).toBe(DAYLIGHT);
     expect(on([torch(200, 0, { darkness: true })])).toBe(DAYLIGHT);
-    // A wall between: the light's area ends at 150, the token stands at 300.
-    expect(on([torch(0, 0, { area: circle(0, 0, 600, 150) })], 300)).toBe(DAYLIGHT);
   });
 
-  it('comes from where the light stands, shadows falling away from it', () => {
-    const right = on([torch(200, 0)]);
-    expect(right.lamps).toHaveLength(1);
-    expect(right.lamps[0]).toMatchObject({ x: 4, y: 0 });
-    expect(right.fall[0]).toBeLessThan(-0.8);
-    expect(on([torch(-200, 0)]).fall[0]).toBeGreaterThan(0.8);
-    expect(right.lamps[0]!.colour[0]).toBe(1);
-    expect(right.lamps[0]!.colour[2]).toBeLessThan(right.lamps[0]!.colour[1]);
+  it('comes from where the light stands, in its hue', () => {
+    const [lamp, ...others] = on([torch(200, 0)]).lamps;
+    expect(others).toEqual([]);
+    expect(lamp).toMatchObject({ key: '200,0', x: 4, y: 0 });
+    expect(lamp!.colour[0]).toBe(1);
+    expect(lamp!.colour[2]).toBeLessThan(lamp!.colour[1]);
   });
 
-  it('falls from above from the light the token carries, and evens out between two', () => {
-    const carried = on([torch(0, 0)]);
-    expect(Math.hypot(...carried.fall)).toBeLessThan(0.08);
+  it('tells nothing of a light behind a wall, however near the wall the token stands', () => {
+    // The light's area ends at 150; the token's middle is just past it.
+    const behind = (x: number): EngineLight => torch(x, 0, { area: circle(x, 0, 600, 150) });
+    expect(on([behind(0)], 155)).toBe(DAYLIGHT);
+    expect(on([behind(60)], 155)).toBe(DAYLIGHT);
+    expect(shares(on([behind(0)], 125))).toBeGreaterThan(0.8);
+  });
+
+  it('tells nothing of a light a magical darkness swallows, unless the light is stronger', () => {
+    const darkness = torch(0, 0, { key: 'dark', darkness: true, dim: 200, priority: 1 });
+    expect(on([darkness, torch(120, 0)])).toBe(DAYLIGHT);
+    expect(on([darkness, torch(-120, 40)])).toBe(DAYLIGHT);
+    expect(on([darkness, torch(120, 0, { priority: 2 })]).lamps).toHaveLength(1);
+    // Behind a wall the darkness covers nothing.
+    expect(on([{ ...darkness, area: circle(0, 0, 200, 60) }, torch(200, 0)], 150).lamps).toHaveLength(1);
+  });
+
+  it('evens out between two lights, and comes from above from the one a token carries', () => {
     const between = on([torch(200, 0), torch(-200, 0)]);
-    expect(Math.hypot(...between.fall)).toBeLessThan(0.08);
-    expect(between.lamps.map(({ share }) => share)).toEqual([expect.closeTo(0.475, 1), expect.closeTo(0.475, 1)]);
+    expect(Math.hypot(...side(between))).toBeLessThan(0.01);
+    expect(shares(between)).toBeGreaterThan(0.9);
+    expect(on([torch(0, 0)]).lamps[0]).toMatchObject({ x: 0, y: 0 });
   });
 
-  it('gives way to daylight as the scene brightens', () => {
-    const shares = [0, 0.3, 1].map((ambient) => on([torch(200, 0)], 0, 0, ambient).lamps[0]!.share);
-    expect(shares[0]).toBeGreaterThan(0.95);
-    expect(shares[1]).toBeLessThan(shares[0]!);
-    expect(shares[2]).toBeLessThan(0.5);
+  it('keeps the light of many lamps alike, as one that stands among them', () => {
+    const three = on([torch(200, 0), torch(0, 200), torch(200, 200, { bright: 300 * Math.SQRT2 })]);
+    expect(shares(three)).toBeGreaterThan(0.9);
+    const [x, y] = side(three);
+    expect(x).toBeGreaterThan(0.5);
+    expect(y).toBeGreaterThan(0.5);
+    expect(on(Array.from({ length: 12 }, (_, i) => torch(150 + i, 0))).lamps.length).toBeLessThanOrEqual(3);
   });
 
-  it('comes from the nearest side of what glows', () => {
-    const lava = torch(500, 0, { dim: 300, bright: 100, surface: [{ x: 200, y: -300 }, { x: 800, y: -300 }, { x: 800, y: 300 }, { x: 200, y: 300 }], area: circle(500, 0, 900) });
+  it('gives way to daylight as the scene brightens, and not to a bright scene of a dark colour', () => {
+    const [dark, dusk, day] = [0, 0.3, 1].map((ambient) => shares(on([torch(200, 0)], 0, 0, { ambient })));
+    expect(dark).toBeGreaterThan(0.95);
+    expect(dusk).toBeLessThan(dark!);
+    expect(day).toBeLessThan(dusk!);
+    expect(shares(on([torch(200, 0)], 0, 0, { ambient: 1, ambientColor: '#101020' }))).toBeGreaterThan(0.9);
+  });
+
+  it('takes the light of the zone it stands in', () => {
+    const zones = [{ polygon: box(-300, -300, 300, 300), ambient: 1, soft: 0 }];
+    expect(shares(on([torch(200, 0)], 0, 0, { ambient: 0, zones }))).toBeLessThan(0.7);
+    expect(shares(on([torch(200, 0)], 320, 0, { ambient: 0, zones }))).toBeGreaterThan(0.95);
+  });
+
+  it('comes from the nearest side of what glows, on its shore as well as in it', () => {
+    const surface = box(200, -300, 800, 300);
+    const lava = torch(500, 0, { dim: 300, bright: 100, surface, area: surface, parts: areaParts(surface, 300, [], { spacing: 20, clearance: 0 }) });
     expect(on([lava], 0, 100).lamps[0]).toMatchObject({ x: 4, y: 0 });
+    expect(on([lava], 500, 0).lamps[0]).toMatchObject({ x: 0, y: 0 });
   });
 
-  it('never jumps: past a wall\'s edge, into a light\'s reach, or as a third light overtakes the second', () => {
+  it('is in a beam only where the beam falls, less toward its sides', () => {
+    const beam = torch(0, 0, { cone: { facing: 0, angle: Math.PI / 3 }, edge: 60 });
+    const [middle, near] = [on([beam], 200, 0), on([beam], 200, 100)].map(shares);
+    expect(middle).toBeGreaterThan(0.9);
+    expect(near).toBeLessThan(middle!);
+    expect(on([beam], 200, 130)).toBe(DAYLIGHT);
+    expect(on([beam], -200, 0)).toBe(DAYLIGHT);
+  });
+
+  // A pixel of a drag is a fiftieth of the token's radius; through a wall, out of a strong light into a weak one, it takes the most.
+  it('never jumps past a wall\'s edge, into a light\'s reach, or as a third light overtakes the second', () => {
     const lights = [torch(0, 0, { area: circle(0, 0, 600, 260) }), torch(420, 500, { color: [0.2, 0.4, 1] }), torch(900, -100), torch(700, 420, { color: [0.3, 1, 0.3], dim: 500, bright: 100 })];
-    /** What the shader adds up: the fall, and each light's hue by its share. */
-    const seen = (light: TokenLight): number[] => {
-      const hues = [0, 0, 0];
-      const sides = [0, 0];
-      for (const { share, colour, x, y } of light.lamps) {
-        colour.forEach((channel, i) => { hues[i]! += channel * share; });
-        const away = Math.hypot(x, y, 1);
-        sides[0]! += (x / away) * share;
-        sides[1]! += (y / away) * share;
-      }
-      return [light.sun, ...light.fall, ...hues, ...sides];
-    };
-    let before = seen(on(lights, -700, 60));
-    let widest = 0;
-    for (let x = -699; x < 1600; x++) {
-      const now = seen(on(lights, x, 60));
-      now.forEach((value, i) => { widest = Math.max(widest, Math.abs(value - before[i]!)); });
-      before = now;
-    }
-    // A pixel of a drag, a fiftieth of the token's radius: too little a change to see.
-    expect(widest).toBeLessThan(0.06);
-    expect(SUN_FALL).toEqual([0.6, 0.8]);
+    expect(widestStep((x) => on(lights, x, 60), -700, 1600)).toBeLessThan(0.16);
+  });
+
+  it('never jumps on the edge of a zone or of a magical darkness', () => {
+    const zones = [{ polygon: box(100, -300, 500, 300), ambient: 0.9, soft: 0 }];
+    expect(widestStep((x) => on([torch(200, 200)], x, 0, { zones }), -200, 600)).toBeLessThan(0.12);
+    const darkness = torch(300, 0, { key: 'dark', darkness: true, dim: 150, priority: 1 });
+    expect(widestStep((x) => on([torch(200, 300), darkness], x, 0), -200, 700)).toBeLessThan(0.12);
   });
 });

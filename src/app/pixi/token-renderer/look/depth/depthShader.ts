@@ -1,4 +1,6 @@
-import { LAMP_HEIGHT, SUN_FALL } from './lamps';
+import { LAMP_REACH, MAX_LAMPS } from './lamps';
+import { SHADOW_GLSL, SUN_GLSL } from './shadowGlsl';
+import { SHAPE_GLSL } from './shapeGlsl';
 
 /**
  * A token seen from an eye over the middle of the view: its ring stands on the map with its top on the footprint, its
@@ -33,9 +35,8 @@ in vec2 aPosition;
 in vec2 aUV;
 out vec2 vAt;
 flat out vec2 vLean;
-flat out vec2 vFall;
 flat out vec2 vSun;
-flat out vec4 vLamps;
+flat out vec4 vLamps[${MAX_LAMPS}];
 
 uniform mat3 uProjectionMatrix;
 uniform mat3 uWorldTransformMatrix;
@@ -45,21 +46,32 @@ uniform float uRadius;
 
 const float SEE = ${glsl(RELIEF.see)};
 const float MOST = ${glsl(RELIEF.most)};
-/** The way shadows fall and the light from nowhere does, and where two lights stand, along the map: the same however the token is turned. */
-uniform vec2 uFall;
-uniform vec4 uLamps;
-const vec2 SUN = vec2(${glsl(SUN_FALL[0])}, ${glsl(SUN_FALL[1])});
+/** Where the lamps stand from the token's middle along the map, their heights over it, and their shares of the light. */
+uniform vec4 uLamps[${MAX_LAMPS}];
+${SUN_GLSL}
+
+/** How far past the token a lamp's shadow falls on the map, toward the side away from it. */
+vec2 shadowOf(vec4 lamp) {
+  float away = length(lamp.xy);
+  return lamp.w > 0.0 && away > 1e-3 ? -lamp.xy / away * min(${glsl(LAMP_REACH)}, 0.62 * away) : vec2(0.0);
+}
 
 void main() {
-  gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
-  vAt = aPosition / uRadius;
   vec2 from = (uTransformMatrix[2].xy - uEye.xy) * uEye.z;
   mat2 turn = mat2(normalize(uTransformMatrix[0].xy), normalize(uTransformMatrix[1].xy));
   vec2 lean = from * turn * SEE;
   vLean = lean / sqrt(1.0 + dot(lean, lean) / (MOST * MOST));
-  vFall = uFall * turn;
   vSun = SUN * turn;
-  vLamps = vec4(uLamps.xy * turn, uLamps.zw * turn);
+  // The square grows to hold the shadows on the map; aUV says which corner this is.
+  vec4 grown = vec4(0.0);
+  for (int i = 0; i < ${MAX_LAMPS}; i++) {
+    vLamps[i] = vec4(uLamps[i].xy * turn, uLamps[i].zw);
+    vec2 shadow = shadowOf(vLamps[i]);
+    grown = vec4(min(grown.xy, shadow), max(grown.zw, shadow));
+  }
+  vec2 at = aPosition + uRadius * mix(grown.xy, grown.zw, aUV);
+  gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(at, 1.0)).xy, 0.0, 1.0);
+  vAt = at / uRadius;
 }`;
 
 export const DEPTH_FRAGMENT = `#version 300 es
@@ -67,9 +79,8 @@ precision highp float;
 precision highp sampler2D;
 in vec2 vAt;
 flat in vec2 vLean;
-flat in vec2 vFall;
 flat in vec2 vSun;
-flat in vec4 vLamps;
+flat in vec4 vLamps[${MAX_LAMPS}];
 out vec4 finalColor;
 
 uniform sampler2D uArt;
@@ -78,6 +89,7 @@ uniform sampler2D uBack;
 uniform sampler2D uRing;
 uniform sampler2D uShape;
 uniform sampler2D uSlice;
+uniform sampler2D uPainted;
 uniform vec4 uArtBox;
 uniform vec4 uBackBox;
 uniform vec4 uRingBox;
@@ -92,7 +104,7 @@ uniform float uClear;
 uniform float uMeets;
 /** The slice the art comes over the ring in: its middle and width in degrees; and 1 where a picture (uSlice, over the art's box) says what of it does, 2 where that is painted by hand. */
 uniform vec3 uArc;
-/** 1 where there is a ring, where there is a background; and how dark the art's shade on that is. */
+/** 1 where there is a ring, where there is a background, and how light its paper is where uPainted says what a painted shadow left of that; 0 where none is. */
 uniform vec3 uHas;
 /** The level of the art's and the ring's smaller copies that is 128 texels a token radius wide. */
 uniform vec2 uLod;
@@ -100,13 +112,11 @@ uniform vec2 uLod;
 uniform float uThick;
 uniform vec3 uRingTint;
 uniform vec3 uBackTint;
-/** The shares of the light from nowhere and of the two lights, and the lights' hues. */
-uniform vec3 uShares;
-uniform vec3 uHueA;
-uniform vec3 uHueB;
+/** The share of the light from nowhere, and the lamps' hues. */
+uniform float uSunShare;
+uniform vec4 uHues[${MAX_LAMPS}];
 uniform vec4 uColor;
 
-const float LAMP_HEIGHT = ${glsl(LAMP_HEIGHT)};
 const float LOW = ${glsl(RELIEF.low)};
 const float HIGH = ${glsl(RELIEF.high)};
 const float FLOOR = ${glsl(FLOOR)};
@@ -114,10 +124,6 @@ const float WALL = ${glsl(WALL)};
 /** Without a ring the figure stands on the map: its heights begin a little over it. */
 const float STAND = 0.26;
 const float BODY = ${glsl(RELIEF.body)};
-/** The shade of the ring's rim in its opening: warm, so what lies there keeps its colour. */
-const vec3 SHADE = vec3(0.30, 0.34, 0.36);
-/** How much stronger than daylight a lamp shapes what it falls on. */
-const float LAMP = 2.0;
 const int SLICES = 12;
 const vec2 SOFT = vec2(-0.03, 0.03);
 
@@ -136,12 +142,6 @@ float softAlpha(sampler2D picture, vec4 box, vec2 p, float lod) {
 vec2 dx;
 vec2 dy;
 float pixel;
-
-/** The light and dark of the art, blurred by soft steps of its smaller copies, and never finer than the screen shows it. */
-float toneAt(vec2 uv, float soft) { return dot(textureLod(uArt, uv, uLod.x + max(soft, log2(pixel * 128.0))), vec4(0.24, 0.40, 0.11, 0.25)); }
-
-/** The way a light at lamp falls on p along the token, the shorter the more it falls from above. */
-vec2 fallOf(vec2 lamp, vec2 p) { vec2 away = p - lamp; return away / length(vec3(away, LAMP_HEIGHT)); }
 
 /** How far around the token p lies from the slice's middle: 0 in it, 1 well past its ends. */
 float past(vec2 p, float inner, float outer) {
@@ -169,34 +169,8 @@ float freed(vec2 p) {
   return 1.0 - past(p, -3.0, 0.0);
 }
 
-/**
- * How much lighter or darker light falling along fall makes the art at p: by the bend of its body, read over more than
- * a cell of its heights or their grid would show, and finely by its own light and dark, as ink and paint catch it.
- */
-float shapeAt(vec2 p, vec2 uv, vec2 fall, float strength) {
-  float reach = 0.03 * max(uArtBox.z, uArtBox.w);
-  float bend = (bodyAt(p + fall * reach) - bodyAt(p - fall * reach)) * BODY * (HIGH - LOW) / (2.0 * reach);
-  vec2 lit = fall * 0.012 / uArtBox.zw;
-  float grain = toneAt(uv + lit, 1.0) - toneAt(uv - lit, 1.0);
-  return clamp(bend * 0.45 * strength, -0.12 * strength, 0.14 * strength) + clamp(grain * 0.55 * strength, -0.10 * strength, 0.16 * strength);
-}
-
-/**
- * How a lamp at lamp shapes the art at p: as daylight does and stronger, and by what daylight leaves out: the forms painted
- * between outline and ink, and the side of the whole figure that is nearer to it. Its light has its hue, its shade none.
- */
-vec3 lampGain(vec2 p, vec2 uv, vec2 lamp, vec3 hue) {
-  vec2 fall = fallOf(lamp, p);
-  vec2 lit = fall * 0.045 / uArtBox.zw;
-  float forms = clamp((toneAt(uv + lit, 3.2) - toneAt(uv - lit, 3.2)) * 0.9, -0.22, 0.26);
-  float shape = shapeAt(p, uv, fall, LAMP) + forms - 0.34 * dot(fall, p);
-  return shape > 0.0 ? shape * mix(vec3(1.0), hue * 1.5, 0.6) : vec3(max(shape, -0.6));
-}
-
-/** What a lamp adds to a ring's edge or wall that faces out, a unit vector. */
-vec3 catches(vec2 facing, vec2 p, vec2 lamp, vec3 hue) { return max(0.0, -dot(facing, fallOf(lamp, p))) * mix(vec3(1.0), hue * 1.5, 0.75); }
-vec3 lampsOn(vec2 facing, vec2 p) { return catches(facing, p, vLamps.xy, uHueA) * uShares.y + catches(facing, p, vLamps.zw, uHueB) * uShares.z; }
-
+${SHAPE_GLSL}
+${SHADOW_GLSL}
 /** How much of the art at p, seen here, lies over the ring: further in there is no ring for it to lie over. A painted mask is meant as painted. */
 float slice(vec2 p) {
   if (uHas.x < 0.5) return 1.0;
@@ -210,7 +184,7 @@ vec4 ringAt(vec2 p) {
   vec2 edge = pixel / uRingBox.zw;
   vec2 at = within(uRingBox, p);
   vec4 ring = textureGrad(uRing, at, rx, ry) * inside(at, edge);
-  bool lamps = uShares.y + uShares.z > 0.0;
+  bool lamps = vLamps[0].w + vLamps[1].w + vLamps[2].w > 0.0;
   if (lamps && ring.a > 0.0) {
     // The rounded edges of its top, where its blurred outline falls off, catch a lamp on the side that faces it.
     vec2 e = vec2(0.03, 0.0);
@@ -224,7 +198,7 @@ vec4 ringAt(vec2 p) {
   if (ring.a > 0.996 || shown <= 0.0) return ring;
   vec4 tone = textureLod(uRing, within(uRingBox, p + 0.5 * WALL * vLean), uLod.y + 3.0);
   // Seen past the middle the way the light falls, a token shows the walls that face the light: outer ones face away from its middle, inner ones toward it.
-  vec3 light = vec3(clamp(1.0 + 0.9 * dot(vLean, vSun), 0.6, 1.4) * uShares.x + 0.75 * (1.0 - uShares.x));
+  vec3 light = vec3(clamp(1.0 + 0.9 * dot(vLean, vSun), 0.6, 1.4) * uSunShare + 0.75 * (1.0 - uSunShare));
   if (lamps) {
     vec2 from = p - uRim.xy;
     float far = max(length(from), 1e-4);
@@ -254,11 +228,12 @@ void main() {
 
   vec2 uv = within(uArtBox, p);
   vec4 art = texture(uArt, uv) * inside(uv, pixel / uArtBox.zw);
-  // Shaped by each light by its share, and by the strength of a light close by, which paints its side in its hue.
-  vec3 gain = vec3(shapeAt(p, uv, vSun, 1.0) * uShares.x);
-  if (uShares.y > 0.0) gain += lampGain(p, uv, vLamps.xy, uHueA) * uShares.y;
-  if (uShares.z > 0.0) gain += lampGain(p, uv, vLamps.zw, uHueB) * uShares.z;
-  art.rgb = min(art.rgb * (1.0 + gain), vec3(art.a));
+  // Shaped by each light by its share.
+  if (art.a > 0.0) {
+    vec3 lit = art.rgb * shapeAt(p, uv, vSun, 1.0) * uSunShare;
+    for (int i = 0; i < ${MAX_LAMPS}; i++) if (vLamps[i].w > 0.0) lit += inLamp(art, p, uv, vLamps[i].xyz, uHues[i].rgb) * vLamps[i].w;
+    art.rgb = clamp(art.rgb + lit, vec3(0.0), vec3(art.a));
+  }
 
   float hole = uOpening.z > 0.0
     ? 1.0 - smoothstep(-pixel, pixel, length(vAt - uOpening.xy) - uOpening.z)
@@ -266,31 +241,39 @@ void main() {
 
   bool ringed = uHas.x > 0.5;
   bool open = !ringed || length(vAt - uRim.xy) < uClear;
+  // What the art over the ring, or all of it in the opening, leaves to be seen of what lies under it.
+  float above = slice(p);
+  float seen = 1.0 - art.a * mix(hole, 1.0, above);
   vec4 ring = vec4(0.0);
-  if (!open) {
+  if (!open && above * art.a < 0.996) {
     ring = ringAt(vAt);
     ring.rgb *= uRingTint;
-    vec2 near = vAt - vFall * 0.085;
-    if (ring.a > 0.0) ring.rgb *= 1.0 - 0.5 * softAlpha(uArt, uArtBox, near, uLod.x + 3.2) * slice(near);
+    if (ring.a > 0.0 && uArc.y > 0.0) ring.rgb *= lightLeft(vAt, 0.0, vec2(0.0, 1.0));
   }
 
   // Under the ring: the background sunk in the opening, with the shade of the art and of the rim on it, and past it the shadows on the map.
   vec4 below = vec4(0.0);
-  if (ring.a < 0.996) {
+  if (ring.a < 0.996 && seen > 0.004) {
     vec4 back = vec4(0.0);
     if (hole > 0.0 && uHas.y > 0.5) {
       vec2 deep = vAt - (ringed ? FLOOR : 0.0) * vLean;
       back = textureGrad(uBack, clamp(within(uBackBox, deep), 0.004, 0.996), dx / uBackBox.zw, dy / uBackBox.zw) * vec4(uBackTint, 1.0);
-      back.rgb *= 1.0 - uHas.z * softAlpha(uArt, uArtBox, deep - vFall * 0.10, uLod.x + 3.6);
-      if (ringed) back.rgb *= 1.0 - SHADE * smoothstep(0.86, 1.14, length(deep - uRim.xy - vFall * 0.09) / uRim.z);
+      if (uHas.z > 0.0) {
+        back.rgb /= max(texture(uPainted, clamp(within(uBackBox, deep), 0.0, 1.0)).r, 0.3);
+        back.rgb *= min(1.0, uHas.z * 1.02 / max(dot(back.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-3));
+      }
+      // Close under the art and in the corner of the wall hardly any light comes.
+      float corner = ringed ? smoothstep(0.90, 1.12, length(deep - uRim.xy) / uRim.z) : 0.0;
+      back.rgb *= lightLeft(deep, ringed ? FLOOR : -WALL, vec2(1.0)) * (1.0 - 0.14 * blurAlpha(uArt, uArtBox, deep, uLod.x, 0.05)) * (1.0 - 0.30 * corner);
     }
-    // The map lies as deep as the ring is high.
-    vec2 ground = vAt + (ringed ? WALL : 0.0) * vLean;
-    float ringShade = ringed ? softAlpha(uRing, uRingBox, ground - vFall * 0.07, uLod.y + 4.5) : 0.0;
-    vec2 far = ground - vFall * (ringed ? 0.20 : 0.10);
-    float artShade = softAlpha(uArt, uArtBox, far, uLod.x + 4.2);
-    if (artShade > 0.0) artShade *= slice(far);
-    below = over(back * hole, vec4(0.0, 0.0, 0.0, 0.5 * max(ringShade, artShade * 0.8)));
+    float dark = 0.0;
+    if (back.a * hole < 0.996) {
+      // The map lies as deep as the ring is high.
+      vec2 ground = vAt + (ringed ? WALL : 0.0) * vLean;
+      dark = 1.0 - dot(lightLeft(ground, -WALL, vec2(1.0, ringed && uArc.y == 0.0 ? 0.0 : 1.0)), vec3(0.30, 0.59, 0.11));
+      if (ringed) dark = max(dark, 0.42 * blurAlpha(uRing, uRingBox, ground, uLod.y, 0.05));
+    }
+    below = over(back * hole, vec4(0.0, 0.0, 0.0, dark));
   }
 
   if (!ringed) {
@@ -300,8 +283,9 @@ void main() {
 
   // Two whole pictures, the art under the ring and the art over it, and the slice says how much of each: laid over each other they would double the art's soft edges.
   vec4 sunk = art * hole;
-  // The rim shades what stays under it.
-  float free = freed(p);
-  sunk.rgb *= 1.0 - (1.0 - free) * 0.30 * smoothstep(0.84, 1.08, length(p - uRim.xy - vFall * 0.05) / uRim.z);
-  finalColor = mix(over(ring, over(sunk, below)), over(art, over(ring, below)), slice(p)) * uColor;
+  // The ring keeps the light from what lies deeper than its top.
+  float z = heightAt(p);
+  float sunkBy = (1.0 - freed(p)) * clamp(-z / 0.04, 0.0, 1.0);
+  if (sunkBy > 0.0) sunk.rgb *= mix(vec3(1.0), lightLeft(p, min(z, -0.02), vec2(1.0, 0.0)), sunkBy);
+  finalColor = mix(over(ring, over(sunk, below)), over(art, over(ring, below)), above) * uColor;
 }`;

@@ -200,14 +200,14 @@ export class BelowLevel {
       sightRadius: (state.grid?.size ?? DEFAULT_CELL_SIZE) * 0.5, cellSize: state.grid?.size ?? DEFAULT_CELL_SIZE,
       ...sceneLook(this.deps.unexploredColour ? { ...state.lighting, unexploredColor: this.deps.unexploredColour() } : state.lighting),
     });
-    lightTokens(this.stage.root, model.lights, model.ambient);
+    lightTokens(this.stage.world, { lights: model.lights, ambient: state.lighting.ambient, ambientColor: state.lighting.ambientColor, zones: model.zones });
     return { lighting: state.lighting, zones: model.ambient.zones ?? NO_ZONES, bounds, sight: player, tokens: mapTokens(everyLevelObjects(state)) };
   }
 
   /** A scene without lighting: nothing is lit, hidden or remembered; the roof is drawn as its image is (null). */
   private leaveUnlit(state: LightingState, bounds: MapBounds): null {
     this.rule = UNLIT_RULE;
-    lightTokens(this.stage.root, null);
+    lightTokens(this.stage.world, null);
     this.follow([state.grid?.size, bounds.width, bounds.height]);
     return null;
   }

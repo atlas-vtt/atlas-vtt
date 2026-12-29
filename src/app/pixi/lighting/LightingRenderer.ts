@@ -170,6 +170,7 @@ export class LightingRenderer implements SceneLightingView {
   private readonly unsubscribeQuality: () => void;
   private quality: LightingQuality;
   private readonly tick = (): void => this.run(() => this.animate());
+  private readonly flames = (): ReturnType<LightingEngine['flames']> => this.engine.flames();
 
   constructor(private readonly deps: LightingRendererDeps) {
     const { renderer } = deps.app;
@@ -413,7 +414,7 @@ export class LightingRenderer implements SceneLightingView {
     const gmSpots = gmSight === model.sight ? spots : this.gmSpots.update(model, state, this.deps.measurement, this.deps.rules, gmSight);
     this.albedo = this.deps.albedo();
     this.engine.update({ ...base, albedo: this.albedo, spots: gmSpots, ...(gmSight !== model.sight && { playerSight: model.sight, playerSpots: spots }), ...sceneLook(state.lighting) });
-    lightTokens(this.deps.viewport, base.lights, this.ambientLight());
+    lightTokens(this.deps.viewport, { lights: base.lights, ambient: state.lighting.ambient, ambientColor: state.lighting.ambientColor, zones: base.zones }, this.flames);
     this.levelsBelow?.update(state, bounds, { sight: model.sight, gmSight });
     if (this.levelsBelow?.failed()) this.engine.fail(new Error('The lighting of a level below stopped'));
     requestRender(this.deps.app);

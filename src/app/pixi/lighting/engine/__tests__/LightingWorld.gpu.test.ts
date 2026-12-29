@@ -65,6 +65,17 @@ describe('LightingWorld.animate', () => {
     expect(draw).toHaveBeenCalledTimes(5);
   });
 
+  it('says how the flames it drew burn, by their light, and nothing where none does', async () => {
+    const { world } = await setup();
+    const draw = vi.spyOn(world.lightMap, 'draw');
+    world.animate(START + 5 * FLICKER_INTERVAL_MS);
+    const { intensity, bright } = draw.mock.calls.at(-1)![0][0] as DrawnLight;
+    expect(world.flames?.get('torch')).toEqual({ intensity: expect.closeTo(intensity, 6) as number, radiusScale: expect.closeTo(bright / torch.bright, 6) as number });
+    world.update([], [{ ...torch, animation: 'none' }], null);
+    world.animate(START + 10 * FLICKER_INTERVAL_MS);
+    expect(world.flames).toBeNull();
+  });
+
   it('flickers the brightness and the bright radius of a light, never where it ends', async () => {
     const { world } = await setup();
     const draw = vi.spyOn(world.lightMap, 'draw');
