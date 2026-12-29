@@ -100,7 +100,7 @@ export const book = {
   'book.saved.library': { one: '{count} jeton dans la bibliothèque d\'Atlas', other: '{count} jetons dans la bibliothèque d\'Atlas' },
   'book.saved.updated': { one: '{count} jeton mis à jour dans la bibliothèque d\'Atlas', other: '{count} jetons mis à jour dans la bibliothèque d\'Atlas' },
   'book.saved.unchanged': { one: '{count} jeton inchangé', other: '{count} jetons inchangés' },
-  'book.saved.patched': { one: 'Tout le reste de cette note est resté tel quel.', other: 'Tout le reste de ces {count} notes est resté tel quel.' },
+  'book.saved.patched': 'Là où une note a été complétée, le reste est resté tel quel.',
   'book.saved.conflicts': { one: '{count} note a gardé les valeurs que vous avez modifiées dans le coffre là où le livre en contient d\'autres.', other: '{count} notes ont gardé les valeurs que vous avez modifiées dans le coffre là où le livre en contient d\'autres.' },
   'book.saved.keptPictures': { one: '{count} note a gardé l\'image que vous lui avez attribuée dans le coffre.', other: '{count} notes ont gardé les images que vous leur avez attribuées dans le coffre.' },
   'book.saved.back': 'Retour au livre',

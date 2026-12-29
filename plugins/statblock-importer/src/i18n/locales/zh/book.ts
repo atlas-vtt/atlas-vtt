@@ -100,7 +100,7 @@ export const book: Translation = {
   'book.saved.library': { other: '{count} 个指示物已加入 Atlas 素材库' },
   'book.saved.updated': { other: '{count} 个指示物在 Atlas 素材库中的位置已变更' },
   'book.saved.unchanged': { other: '{count} 个指示物未变动' },
-  'book.saved.patched': { other: '这 {count} 篇笔记的其他内容保持不变。' },
+  'book.saved.patched': '有内容加入的笔记，其余部分保持不变。',
   'book.saved.conflicts': { other: '{count} 篇笔记中与书籍不同的数值保留了你在仓库中的修改。' },
   'book.saved.keptPictures': { other: '{count} 篇笔记保留了你在仓库中为其指定的图片。' },
   'book.saved.back': '返回书籍',

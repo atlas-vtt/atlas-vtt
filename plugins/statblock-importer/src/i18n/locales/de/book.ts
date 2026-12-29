@@ -100,7 +100,7 @@ export const book = {
   'book.saved.library': { one: '{count} Token in der Atlas-Bibliothek', other: '{count} Tokens in der Atlas-Bibliothek' },
   'book.saved.updated': { one: '{count} Token wurde an seinem Platz in der Atlas-Bibliothek aktualisiert', other: '{count} Tokens wurden an ihrem Platz in der Atlas-Bibliothek aktualisiert' },
   'book.saved.unchanged': { one: '{count} Token unverändert', other: '{count} Tokens unverändert' },
-  'book.saved.patched': { one: 'Alles andere in dieser Notiz blieb, wie es war.', other: 'Alles andere in diesen {count} Notizen blieb, wie es war.' },
+  'book.saved.patched': 'Wo etwas eingefügt wurde, blieb der Rest der Notiz, wie er war.',
   'book.saved.conflicts': { one: '{count} Notiz behielt Werte, die du im Tresor geändert hast, wo das Buch andere enthält.', other: '{count} Notizen behielten Werte, die du im Tresor geändert hast, wo das Buch andere enthält.' },
   'book.saved.keptPictures': { one: '{count} Notiz behielt das Bild, das du ihr im Tresor gegeben hast.', other: '{count} Notizen behielten die Bilder, die du ihnen im Tresor gegeben hast.' },
   'book.saved.back': 'Zurück zum Buch',

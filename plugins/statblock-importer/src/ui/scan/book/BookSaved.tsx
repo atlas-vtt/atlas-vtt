@@ -56,7 +56,7 @@ export function savedLines(summary: SaveSummary, tokensOnly: boolean): SavedLine
     ...(pictures ? [{ text: pictures, muted: true }] : []),
     ...(changed && summary.unchanged && summary.unchanged > 0 ? [{ text: t('book.saved.unchanged', { count: summary.unchanged }), muted: true }] : []),
     ...(summary.withoutArt > 0 ? [{ text: t('book.saved.withoutArt', { count: summary.withoutArt }) }] : []),
-    ...(summary.patched > 0 ? [{ text: t('book.saved.patched', { count: summary.patched }) }] : []),
+    ...(summary.patched > 0 ? [{ text: t('book.saved.patched') }] : []),
     ...(summary.conflicts > 0 ? [{ text: t('book.saved.conflicts', { count: summary.conflicts }) }] : []),
     ...(summary.keptPictures > 0 ? [{ text: t('book.saved.keptPictures', { count: summary.keptPictures }) }] : []),
   ];
