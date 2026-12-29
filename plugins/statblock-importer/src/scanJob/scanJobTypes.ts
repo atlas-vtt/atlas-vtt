@@ -1,5 +1,6 @@
 import type { FieldValue } from '../atlasModel/statblocks/model/templateTypes';
 import type { Rect } from '../geometry/rect';
+import { asPrinted } from './bookText';
 import type { Doubt } from './doubtKind';
 import type { StatblockName } from '../read/bookSearch';
 import type { FieldRegions } from './fieldRegions';
@@ -41,10 +42,10 @@ export function ofBookTemplate<T extends Pick<ReadStatblock, 'templateId'>>(stat
   return statblocks.filter((statblock) => statblock.templateId === undefined);
 }
 
-/** The statblock's name as read, or `null` where none was. */
+/** The statblock's name as it reads, or `null` where none was read. */
 export function statblockName(statblock: Pick<ReadStatblock, 'fields'>): string | null {
   const name = statblock.fields.name;
-  return typeof name === 'string' && name.trim() ? name.trim() : null;
+  return typeof name === 'string' && name.trim() ? asPrinted(name).trim() : null;
 }
 
 /** The statblocks with a name, as Read finds and lists them, in their order. */

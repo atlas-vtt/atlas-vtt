@@ -8,6 +8,7 @@ import { boxesOf } from '../../../scanJob/book/ground';
 import type { StatblockFields } from '../../../scanJob/scanJobTypes';
 import type { BookWork } from '../../../book/bookWork';
 import type { FieldFix, FixValue } from '../../../textReader/teach/fixes/fixTypes';
+import { valueAsMarkdown } from '../../../scanJob/bookText';
 import { typedRead, typedValue } from '../../../textReader/teach/fixes/fixedValues';
 import { useBookWork, useOwnPrint, useTeaches } from '../useExtraction';
 import { useBookView } from './BookContext';
@@ -79,7 +80,8 @@ export function useFixActions(): FixActions {
       edit({ type: 'setField', id: statblock.id, key, value });
       if (!teacher) dispatch({ type: 'fixedHere', statblockId: statblock.id, key });
     };
-    const typedHere = (statblock: DraftStatblock, key: string, text: string): FieldValue => typedValue(fieldOf(work, statblock, key), text) ?? text;
+    /** Words typed on the card or taken on the page, as the statblock holds them. */
+    const typedHere = (statblock: DraftStatblock, key: string, text: string): FieldValue => valueAsMarkdown(typedValue(fieldOf(work, statblock, key), text) ?? text);
     /** Every answer, by any path, of a value or of every value (`null`): the screen's subject goes with it (`subject.ts`). */
     const answered = (statblock: DraftStatblock, key: string | null): void => dispatch({ type: 'answered', statblockId: statblock.id, key });
     const actions: FixActions = {

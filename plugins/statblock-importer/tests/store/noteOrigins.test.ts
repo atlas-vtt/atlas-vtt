@@ -58,6 +58,23 @@ describe('where an imported note came from', () => {
     expect([origins.of(GOBLIN), origins.of('Bestiary/Gix.md'), origins.of('Bestiary/Ogre.md')]).toEqual([null, null, null]);
   });
 
+  it('is known no more of a note an Undo took back, which another may be named like, after a restart either', async () => {
+    const { store, disk } = await kept(await imported());
+    await store.origins.forget([GOBLIN]);
+    expect([store.origins.of(GOBLIN), store.origins.of('Bestiary/Ogre.md')?.sha256, (await restarted(disk)).of(GOBLIN)]).toEqual([null, SHA, null]);
+  });
+
+  it('waits to be written from the moment it is learned, the file still being read too', async () => {
+    const disk = memoryAdapter();
+    disk.files.set(FILE, '{"version":1,"notes":{}}\n');
+    const { origins } = storeOn(disk);
+    const learned = origins.learn(await imported());
+    expect(origins.hasPending).toBe(true);
+    await learned;
+    await origins.flush();
+    expect([origins.hasPending, (await restarted(disk)).of(GOBLIN)?.sha256]).toEqual([false, SHA]);
+  });
+
   it('follows a statblock framed anew', async () => {
     const draft = await imported();
     const { store } = await kept(draft);

@@ -1,6 +1,7 @@
 import type { Rect } from '../../geometry/rect';
 import type { Doubt } from '../doubtKind';
 import type { NoteProperties } from '../noteText';
+import { fieldsAsMarkdown, fieldsAsPrinted } from '../bookText';
 import type { DraftPdf } from '../../book/pdfRecord';
 import type { CreateMode } from '../../extract/extractionState';
 import type { FieldRegions } from '../fieldRegions';
@@ -212,6 +213,12 @@ export function readPlaces({ regions, regionsBeyond, tokenSources }: Pick<ReadSt
   return { ...(regions ? { regions } : {}), ...(regionsBeyond ? { regionsBeyond } : {}), ...(tokenSources ? { tokenSources } : {}) };
 }
 
+/**
+ * A statblock as a reader hands it on, its values as a draft holds them: the only way what was read of a book comes into
+ * one. `own`: it was read by its own print, line by line, where a dash opening a line is one the Book prints.
+ */
+export const asDrafted = (statblock: ReadStatblock, own: boolean): ReadStatblock => ({ ...statblock, fields: fieldsAsMarkdown(statblock.fields, !own) });
+
 /** A new draft of what was read: no statblock ticked, as the user chose none yet, no art, no tokens. */
 export function draftOf(pdf: DraftPdf, statblocks: readonly ReadStatblock[], choice: DraftChoice, schema: BookSchema | null = null): BookDraft {
   const ids: string[] = [];
@@ -222,7 +229,7 @@ export function draftOf(pdf: DraftPdf, statblocks: readonly ReadStatblock[], cho
     pdf,
     ...choice,
     collectionId: null,
-    statblocks: statblocks.map((statblock, at) => ({
+    statblocks: statblocks.map((statblock) => asDrafted(statblock, schema !== null)).map((statblock, at) => ({
       id: ids[at] ?? statblock.id,
       page: statblock.page,
       rect: statblock.rect,
@@ -253,7 +260,7 @@ export function readStatblocks(draft: BookDraft): ReadStatblock[] {
     rect: statblock.rect,
     ...(statblock.continuation ? { continuation: statblock.continuation } : {}),
     ...(statblock.furtherParts ? { furtherParts: statblock.furtherParts } : {}),
-    fields: statblock.read,
+    fields: fieldsAsPrinted(statblock.read),
     doubts: statblock.doubts,
     ...(statblock.templateId === null ? {} : { templateId: statblock.templateId }),
     ...readPlaces(statblock),
@@ -264,6 +271,19 @@ export function readStatblocks(draft: BookDraft): ReadStatblock[] {
 export function withArt(statblock: DraftStatblock, art: DraftArt | null, removedInVault = false): DraftStatblock {
   const { artRemovedInVault: _mark, ...rest } = statblock;
   return art === null && removedInVault ? { ...rest, art, artRemovedInVault: true } : { ...rest, art };
+}
+
+/** Tokens of Atlas's library, by id, and pictures of the vault, by path, that are no more. */
+export interface GoneArt {
+  readonly tokens: readonly string[];
+  readonly pictures: readonly string[];
+}
+
+/** The draft without art that is no more; the same object where none of it was. */
+export function withoutGoneArt(draft: BookDraft, { tokens, pictures }: GoneArt): BookDraft {
+  const isGone = (art: DraftArt | null): boolean => (art?.kind === 'library' && tokens.includes(art.tokenId)) || (art?.kind === 'vault' && pictures.includes(art.path));
+  if (!draft.statblocks.some(({ art }) => isGone(art))) return draft;
+  return { ...draft, statblocks: draft.statblocks.map((statblock) => (isGone(statblock.art) ? withArt(statblock, null) : statblock)) };
 }
 
 /** The key a written file is found by. */

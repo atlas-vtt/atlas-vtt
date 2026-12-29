@@ -5,7 +5,7 @@ import { steadyRandom } from '../../ownSchema/stableTemplates';
 import type { BoxedStatblock } from '../../textReader/teach/boxes/boxTypes';
 import { TEMPLATE_KEY } from '../noteText';
 import type { ReadStatblock, StatblockFields } from '../scanJobTypes';
-import { readPlaces, type BookDraft, type DraftStatblock } from './bookDraft';
+import { asDrafted, readPlaces, type BookDraft, type DraftStatblock } from './bookDraft';
 import { valueAt } from './doubts';
 import { bookOrder } from './draftOrder';
 import { editedOver } from './editedOver';
@@ -101,7 +101,7 @@ export function mergeTeaching(draft: BookDraft, read: readonly ReadStatblock[], 
   const main = adopting || draft.createMode === 'new' ? readTemplate : draft.templateId;
   /** `null` where the statblock is keyed for the draft's template, whichever the reading took for the book. */
   const keyedFor = ({ templateId }: ReadStatblock): string | null => ((templateId ?? readTemplate) === main ? null : templateId ?? readTemplate);
-  const statblocks = laidOver(draft, read, (now, was) => (was && !adopting && Object.keys(was.read).length > 0 ? was.templateId : keyedFor(now)), pins);
+  const statblocks = laidOver(draft, read.map((now) => asDrafted(now, false)), (now, was) => (was && !adopting && Object.keys(was.read).length > 0 ? was.templateId : keyedFor(now)), pins);
   const templated = adopting ? { templateId: readTemplate, createMode: draft.createMode === 'with' ? 'with' : 'extended' } as const : { templateId: draft.templateId, createMode: draft.createMode };
   const same = JSON.stringify(statblocks) === JSON.stringify(draft.statblocks) && templated.templateId === draft.templateId && templated.createMode === draft.createMode;
   return same ? draft : { ...draft, ...templated, statblocks };
@@ -112,7 +112,7 @@ export function mergeTeaching(draft: BookDraft, read: readonly ReadStatblock[], 
  * reading made anew, and which keeps a line for every value written before.
  */
 export function mergeOwn(draft: BookDraft, found: readonly ReadStatblock[], read: BookSchema): BookDraft {
-  const merged = laidOver(draft, found, (now) => now.templateId ?? null);
+  const merged = laidOver(draft, found.map((now) => asDrafted(now, true)), (now) => now.templateId ?? null);
   const held: HeldFor[] = [...merged.map(({ templateId, fields }) => ({ templateId: templateId ?? '', fields })), ...draft.saved.flatMap(({ of, base = {} }) => {
     // A note goes over to its statblock's template of now, with the values the user wrote in it.
     const now = of.kind === 'note' ? merged.find(({ id }) => id === of.id)?.templateId : undefined;

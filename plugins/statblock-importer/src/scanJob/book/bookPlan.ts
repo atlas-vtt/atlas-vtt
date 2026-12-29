@@ -1,4 +1,4 @@
-import { freeName, MAX_NAME_LENGTH, pathIn, safeNoteName } from '../noteNames';
+import { freeName, MAX_NAME_LENGTH, nameKey, pathIn, safeNoteName } from '../noteNames';
 import { statblockName, type StatblockFields } from '../scanJobTypes';
 import { fileKey, inSaveScope, type BookDraft, type Crop, type DraftArt, type FileOf, type LibraryArt, type LibraryToken, type TokenMade, type WrittenFile } from './bookDraft';
 
@@ -131,7 +131,7 @@ function baseName(path: string): string {
 }
 
 function takenSet(names: readonly string[], saved: readonly WrittenFile[], kind: FileOf['kind']): Set<string> {
-  return new Set([...names, ...saved.filter((file) => file.of.kind === kind).map((file) => baseName(file.path))].map((name) => name.toLowerCase()));
+  return new Set([...names, ...saved.filter((file) => file.of.kind === kind).map((file) => baseName(file.path))].map(nameKey));
 }
 
 /** `collectionId` names the collection of Atlas's library the tokens go into; without one they are pictures. */

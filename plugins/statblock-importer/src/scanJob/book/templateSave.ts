@@ -2,7 +2,7 @@ import { TEMPLATE_EXTENSION, TEMPLATE_FOLDER, writeTemplateFile } from '../../at
 import type { BookTemplate } from '../../extract/extractionState';
 import { withNewFields } from '../../ownSchema/ownTemplates';
 import { textFingerprint } from '../fingerprint';
-import { freeName, pathIn } from '../noteNames';
+import { freeName, nameKey, pathIn } from '../noteNames';
 import type { NoteVault } from '../noteWriter';
 import { templateFileText } from '../templateDraft';
 import type { FileOf, WrittenFile } from './bookDraft';
@@ -30,7 +30,7 @@ export async function templateFile(vault: NoteVault, { template, made, own }: Bo
   if (there && !gone) return own && named ? templateNow(vault, { template, made }, there) : there;
   if (!made || !named) return null;
   const text = templateFileText(template.raw);
-  const name = freeName(template.name, new Set(vault.fileNames(TEMPLATE_FOLDER, TEMPLATE_EXTENSION).map((each) => each.toLowerCase())));
+  const name = freeName(template.name, new Set(vault.fileNames(TEMPLATE_FOLDER, TEMPLATE_EXTENSION).map(nameKey)));
   await writeTemplateFile(vault, name, text);
   const path = pathIn(TEMPLATE_FOLDER, `${name}.${TEMPLATE_EXTENSION}`);
   return { of, path, written: textFingerprint(text), made: textFingerprint(text), templateId: template.id };

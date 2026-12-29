@@ -39,9 +39,6 @@ function entryOf(item: SchemaItem, table: string | null): Record<string, FieldVa
   return { name: item.label, desc: item.value };
 }
 
-/** A line among others that Markdown would read as a list, a heading or a quote, written so it reads as printed. */
-const asLine = (text: string): string => text.replace(/^([-*+>]|#{1,6})(?=\s|$)/, '\\$1').replace(/^(\d{1,9})([.)])(?=\s|$)/, '$1\\$2');
-
 class Statblock {
   readonly fields: Record<string, FieldValue> = {};
   readonly doubts: WrittenDoubt[] = [];
@@ -63,7 +60,7 @@ class Statblock {
   /** A line under the lines there are. */
   line(key: string, item: SchemaItem): void {
     const held = this.fields[key];
-    this.fields[key] = typeof held === 'string' ? `${held}\n${asLine(item.value)}` : item.value;
+    this.fields[key] = typeof held === 'string' ? `${held}\n${item.value}` : item.value;
     this.mark(key, item);
   }
 

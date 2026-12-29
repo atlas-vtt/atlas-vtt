@@ -256,7 +256,7 @@ export class BookSessions {
       const reading = new BookReading({ reader: statblockReader, files: books.readings, pdf, kept: keptReading });
       const { app, atlas, unnamed, unnamedToken } = this.deps;
       const bookCollection = (): string | null => books.entry(pdf.sha256)?.collectionId ?? null;
-      return new Extraction({ app, document, pdf, reader: statblockReader, reading, extractable: readable !== null, draft: keptDraft, drafts: books.drafts, teachings: books.teachings, atlas, unnamed, unnamedToken, system, bookCollection, recognition });
+      return new Extraction({ app, document, pdf, reader: statblockReader, reading, extractable: readable !== null, draft: keptDraft, drafts: books.drafts, teachings: books.teachings, origins: books.origins, atlas, unnamed, unnamedToken, system, bookCollection, recognition });
     };
     return new BookSession({ ...parts, extraction, extracted: keptReading !== null || keptDraft !== null });
   }
